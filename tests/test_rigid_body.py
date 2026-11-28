@@ -200,3 +200,20 @@ def test_max_steps_drops_the_rest():
     assert tm.last_steps == 10 and tm.dropped == pytest.approx(1.0 - 10 * h)
     tm.advance(h)
     assert tm.last_steps == 1 and tm.dropped == 0.0
+
+
+def test_a_frame_turned_onto_the_principal_axes_sees_no_products():
+    from vib_tutorial.core.rigid_body import in_frame, products_share, snapped
+
+    body = Body(point=0.3, offset=(0.1, 0.08, -0.03))
+    I = body.inertia()
+    moments, P = body.principal()
+    assert products_share(I) > 0.05  # the box's own axes: products of inertia
+    assert products_share(in_frame(I, P)) < 1e-12 and np.allclose(np.diag(in_frame(I, P)), moments)
+    near = rotation.matrix(rotation.quaternion(P)) @ rotation.from_euler(0.02, 0.03, -0.01)  # a couple of degrees off
+    S = snapped(near, P, 5.0)
+    assert S is not None and products_share(in_frame(I, S)) < 1e-12 and np.linalg.det(S) == pytest.approx(1.0)
+    assert snapped(np.eye(3), P, 5.0) is None  # the box's axes are far from them
+    swapped = P[:, [1, 0, 2]] * np.array([1.0, -1.0, 1.0])  # the same axes, relabeled and one flipped
+    S = snapped(swapped, P, 5.0)
+    assert S is not None and np.allclose(S, swapped)  # it keeps the frame's own labels and signs

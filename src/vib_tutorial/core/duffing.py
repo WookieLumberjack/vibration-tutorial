@@ -82,6 +82,7 @@ import scipy.optimize
 
 from . import native
 from .foh import foh_discretize
+from .ode import rk4_step
 
 TWO_PI = 2.0 * math.pi
 MAX_STEP = 0.01  # s
@@ -457,18 +458,14 @@ def floquet_growth(zeta: float, ratios: np.ndarray, depths: np.ndarray, steps: i
     v = np.stack([np.zeros(shape), np.ones(shape)])
     h = TWO_PI / steps
 
-    def acc(tau, x, v):
-        return -damp * v - (1 + mu * math.cos(tau)) * inv_r2 * x
+    def rates(y: np.ndarray) -> np.ndarray:  # y = (x, v, τ), τ carried as a state so the pump steps with them
+        x, v, tau = y
+        return np.stack([v, -damp * v - (1 + mu * np.cos(tau)) * inv_r2 * x, np.ones_like(tau)])
 
-    tau = 0.0
+    y = np.stack([x, v, np.zeros_like(x)])
     for _ in range(steps):
-        k1x, k1v = v, acc(tau, x, v)
-        k2x, k2v = v + 0.5 * h * k1v, acc(tau + 0.5 * h, x + 0.5 * h * k1x, v + 0.5 * h * k1v)
-        k3x, k3v = v + 0.5 * h * k2v, acc(tau + 0.5 * h, x + 0.5 * h * k2x, v + 0.5 * h * k2v)
-        k4x, k4v = v + h * k3v, acc(tau + h, x + h * k3x, v + h * k3v)
-        x = x + h / 6 * (k1x + 2 * k2x + 2 * k3x + k4x)
-        v = v + h / 6 * (k1v + 2 * k2v + 2 * k3v + k4v)
-        tau += h
+        y = rk4_step(rates, y, h)
+    x, v = y[0], y[1]
     trace = x[0] + v[1]
     det = np.exp(-2 * TWO_PI * zeta / r) * np.ones(shape)
     root = np.sqrt((trace * trace - 4 * det).astype(complex))
