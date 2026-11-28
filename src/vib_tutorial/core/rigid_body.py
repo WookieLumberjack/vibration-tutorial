@@ -14,8 +14,10 @@ and its angular momentum about G in space, L. Each step is classical Runge–Kut
 
     q̇ = ½ q ⊗ (0, ω_body),   ω_body = I⁻¹ Bᵀ L,   L̇ = τ,
 
-(B the rotation matrix: Bᵀ L is L in the body's axes), q renormalized after each step. Torque-free, L is fixed
-and so is the energy ½ L·ω; RK4's drift in both falls as h⁴ (the *Check* tab shows it). The torque is held in
+(B the rotation matrix: Bᵀ L is L in the body's axes), q renormalized after each step, by `ode.rk4_step` with
+the torque's work W (Ẇ = τ·ω) stepped alongside, so the energy's books close to RK4's own error. Torque-free, L is
+fixed and so is the energy ½ L·ω; RK4's drift in both falls as h⁴. `set_body` changes the body as it turns,
+keeping L and the orientation (ω follows the new inertia) and returning the energy's jump. The torque is held in
 the body's axes (it turns with the body: a thruster) or in space's (a fixed push), and acts while t <
 `torque_until`, so a kick is a torque for a set time. The step is a set fraction of a turn at the body's
 current rate (`STEPS_PER_TURN`), capped at `MAX_STEP`.
@@ -26,6 +28,10 @@ rather than owing more each frame), and with `thin` keeps a sample only every `s
 torque acts (`STORE_PER_TURN` a turn), carried across calls. Every step under a torque is kept, so the work and
 impulse summed over the samples (the *Check* tab) stay exact: the steps left out had none.
 
+Finding the principal axes by hand (the page's *Principal axes* tab): a frame turned in the body, its axes R's
+columns, sees the tensor as `in_frame`'s RᵀIR; `products_share` says how far it is from diagonal, and `snapped`
+clicks it onto the principal axes once every axis is near one.
+
 Working on it: `tests/test_rigid_body.py` checks the tensors against the standard formulas, the principal axes,
 the conservation laws, the intermediate-axis flip and a kick's change in L.
 """
@@ -33,6 +39,7 @@ the conservation laws, the intermediate-axis flip and a kick's change in L.
 from __future__ import annotations
 
 import enum
+import functools
 import math
 from dataclasses import dataclass, field
 
@@ -118,6 +125,30 @@ class Body:
         return signs * half - self.centre()
 
 
+def in_frame(I: np.ndarray, R: np.ndarray) -> np.ndarray:
+    """The tensor I (in the body's axes) in the frame whose axes are R's columns (also in the body's): RᵀIR."""
+    return R.T @ I @ R
+
+
+def products_share(I: np.ndarray) -> float:
+    """How big the products of inertia are beside the moments: ‖off-diagonal‖ / ‖diagonal‖ (0 in principal axes)."""
+    off = I - np.diag(np.diag(I))
+    return float(np.linalg.norm(off) / max(np.linalg.norm(np.diag(I)), 1e-300))
+
+
+def snapped(R: np.ndarray, P: np.ndarray, within_deg: float) -> np.ndarray | None:
+    """The principal axes (P's columns, signed and ordered as R's nearest), if every one of R's axes lies within
+    `within_deg` of one of them; else None. A frame turned near the principal axes clicks onto them."""
+    cos = np.abs(R.T @ P)  # |cos| of the angle between R's axis i and principal axis j
+    order = np.argmax(cos, axis=1)
+    if len(set(order.tolist())) < 3 or float(cos[range(3), order].min()) < math.cos(math.radians(within_deg)):
+        return None
+    out = P[:, order] * np.sign(np.einsum("ij,ij->j", R, P[:, order]))
+    if np.linalg.det(out) < 0:
+        out[:, 2] = -out[:, 2]
+    return out
+
+
 class Torque(enum.Enum):
     NONE = "None"
     BODY = "Held in the body's axes (turns with it)"
@@ -133,10 +164,11 @@ class Samples:
     q: np.ndarray  # (n, 4)
     momentum: np.ndarray  # L in space (n, 3)
     torque: np.ndarray  # τ in space (n, 3), as it acted over the step ending at each sample
+    work: np.ndarray  # J: the torque's work ∫τ·ω dt since the start, stepped with the motion (n,)
 
 
 def _empty() -> Samples:
-    return Samples(np.zeros(0), np.zeros((0, 4)), np.zeros((0, 3)), np.zeros((0, 3)))
+    return Samples(np.zeros(0), np.zeros((0, 4)), np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0))
 
 
 @dataclass
@@ -154,6 +186,7 @@ class Tumbler:
     L: list[float] = field(default_factory=list)
     _clock: StepClock = field(default_factory=StepClock)
     _skipped: int = 0  # torque-free steps since the last one kept (`thin`)
+    work: float = 0.0  # J: the torque's work ∫τ·ω dt since the start
     last_steps: int = 0  # the steps the last `advance` took
     dropped: float = 0.0  # s of the time asked for that it left out, at `max_steps`
     _lead: bool = False  # a kick came after a step left out: the next thinned advance starts with the state now
@@ -164,6 +197,16 @@ class Tumbler:
         if not self.L:  # L in space: B I ω, ω in the body's axes
             B = rotation.matrix(np.asarray(self.q, dtype=float))
             self.L = [float(v) for v in B @ (self.I @ np.asarray(self.omega, dtype=float))]
+
+    def set_body(self, body: Body) -> float:
+        """A live change of the body (its shape, size, mass or point mass) as it turns: L (about G, in space) and
+        the orientation are kept, so ω = I⁻¹BᵀL follows the new inertia (a skater pulling in her arms). The
+        energy's jump, ½Lᵀ(I′⁻¹ − I⁻¹)L, is what the hand changing it did (J)."""
+        before = self.energy()
+        self.body = body
+        self.I = body.inertia()
+        self.I_inv = np.linalg.inv(self.I)
+        return self.energy() - before
 
     def kick(self, duration: float) -> None:
         """Apply the torque from now for `duration` s."""
@@ -193,14 +236,13 @@ class Tumbler:
         tau = np.asarray(self.torque, dtype=float)
         return rotation.matrix(q) @ tau if self.held is Torque.BODY else tau
 
-    def _rates(self, on: bool, q: np.ndarray, L: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        w = self.I_inv @ (rotation.matrix(q).T @ L)
-        a, b, c, d = q
-        x, y, z = w
-        qdot = 0.5 * np.array(
-            [-b * x - c * y - d * z, a * x + c * z - d * y, a * y - b * z + d * x, a * z + b * y - c * x]
-        )
-        return qdot, self._torque(on, q)
+    def _rates(self, on: bool, y: np.ndarray) -> np.ndarray:
+        """y = (q, L, W): q̇ = ½q ⊗ (0, ω), L̇ = τ, Ẇ = τ·ω (ω in space, B I⁻¹ Bᵀ L)."""
+        q, L = y[:4], y[4:7]
+        B = rotation.matrix(q)
+        w = self.I_inv @ (B.T @ L)
+        tau = self._torque(on, q)
+        return np.concatenate([_qdot(q, w), tau, [float(tau @ (B @ w))]])
 
     def store_stride(self, h: float) -> int:
         """Keep every this many torque-free steps of size h: at most STORE_PER_TURN a turn, none closer than
@@ -224,31 +266,28 @@ class Tumbler:
         q_out = np.empty((n + lead, 4))
         L_out = np.empty((n + lead, 3))
         tau_out = np.zeros((n + lead, 3))
-        q, L, t = np.asarray(self.q, dtype=float), np.asarray(self.L, dtype=float), self.t
-        if lead:
-            keep[0], t_out[0], q_out[0], L_out[0] = True, t, q, L  # no torque acted over the step ending here
+        W_out = np.empty(n + lead)
+        y = np.concatenate([self.q, self.L, [self.work]])
+        t = self.t
+        if lead:  # no torque acted over the step ending here
+            keep[0], t_out[0], q_out[0], L_out[0], W_out[0] = True, t, y[:4], y[4:7], y[7]
         for i in range(lead, n + lead):
             hh = h
             if t < self.torque_until < t + h:  # the torque stops within this step: end the step there instead,
                 hh = self.torque_until - t  # so a kick's impulse is τ times its duration
             on = t < self.torque_until  # the same all step: steps end where the torque stops
-            k1q, k1L = self._rates(on, q, L)
-            k2q, k2L = self._rates(on, q + hh / 2 * k1q, L + hh / 2 * k1L)
-            k3q, k3L = self._rates(on, q + hh / 2 * k2q, L + hh / 2 * k2L)
-            k4q, k4L = self._rates(on, q + hh * k3q, L + hh * k3L)
-            q = q + hh / 6 * (k1q + 2 * k2q + 2 * k3q + k4q)
-            q /= np.linalg.norm(q)
-            L = L + hh / 6 * (k1L + 2 * k2L + 2 * k3L + k4L)
+            y = rk4_step(functools.partial(self._rates, on), y, hh)
+            y[:4] /= np.linalg.norm(y[:4])
             t += hh
-            t_out[i], q_out[i], L_out[i] = t, q, L
-            tau_out[i] = self._torque(on, q)  # what acted over the step that ends here
+            t_out[i], q_out[i], L_out[i], W_out[i] = t, y[:4], y[4:7], y[7]
+            tau_out[i] = self._torque(on, y[:4])  # what acted over the step that ends here
             self._skipped += 1
-            if on or self._skipped >= stride:  # a step under a torque is always kept (the Check's sums)
+            if on or self._skipped >= stride:  # a step under a torque is always kept (the energy's sums)
                 keep[i], self._skipped = True, 0
-        self.q, self.L, self.t = [float(v) for v in q], [float(v) for v in L], t
+        self.q, self.L, self.work, self.t = [float(v) for v in y[:4]], [float(v) for v in y[4:7]], float(y[7]), t
         if stride == 1 and not lead:
-            return Samples(t_out, q_out, L_out, tau_out)
-        return Samples(t_out[keep], q_out[keep], L_out[keep], tau_out[keep])
+            return Samples(t_out, q_out, L_out, tau_out, W_out)
+        return Samples(t_out[keep], q_out[keep], L_out[keep], tau_out[keep], W_out[keep])
 
 
 @dataclass

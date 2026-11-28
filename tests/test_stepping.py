@@ -83,6 +83,7 @@ def test_every_simulator_is_a_stepper():
     from vib_tutorial.view_models.live_disc_block import LiveDiscBlock
     from vib_tutorial.view_models.live_mass import LiveMass
     from vib_tutorial.view_models.live_pendulum import LivePendulum
+    from vib_tutorial.view_models.live_rigid_body import LiveRigidBody
 
     simulators += [
         TopSimulator(Motion(Top(), 60.0, 0.3)),
@@ -94,6 +95,7 @@ def test_every_simulator_is_a_stepper():
         LiveBases(),
         DiscSteps(DiscBlock()),  # Deriving's disc on the block, and its live run
         LiveDiscBlock(),
+        LiveRigidBody(),  # 3D rigid body's live tumble
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__

@@ -43,13 +43,14 @@ def test_floats_arrays_and_many_systems_agree():
 def test_rk4_is_written_out_only_here_and_where_it_is_taught():
     """One home for the scheme: a model steps by `ode` (its extra books, a damper's work, as extra components),
     and only the Numerical integration page writes RK4 out, beside the schemes it compares. The Pendulums and
-    Deriving pages each had their own copy (#478); a new copy fails here."""
+    Deriving pages each had their own copy, and 3D rigid body's tumbler (stages named k2q, k2L) (#478); a new
+    copy fails here."""
     import re
     from pathlib import Path
 
     import vib_tutorial
 
-    weights = re.compile(r"\b\w+2\s*\+\s*2\s*\*\s*\w+3\b")  # k1 + 2*k2 + 2*k3 + k4, by any names
+    weights = re.compile(r"\b\w*2\w*\s*\+\s*2\s*\*\s*\w*3\w*\b")  # k1 + 2*k2 + 2*k3 + k4, k2q, by any names
     root = Path(vib_tutorial.__file__).parent
     found = sorted(
         str(p.relative_to(root)) for p in root.rglob("*.py") if weights.search(p.read_text(encoding="utf-8"))
