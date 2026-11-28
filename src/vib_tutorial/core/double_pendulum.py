@@ -26,8 +26,8 @@ energy holds to ~1e-9 of the swing's), beside the linear ones stepped by expm(A�
 a twin released `TWIN` rad further over and reports how far apart they drift: slowly for small swings,
 exponentially once the motion is chaotic.
 
-Stepped live (`view_models/live_double_pendulum.py`, the rebuilt page's): `rk4` steps the whole equations, the
-joints' dampers included (c₁ at the pivot, c₂ at the elbow: D = ½c₁θ̇₁² + ½c₂(θ̇₂ − θ̇₁)², `damping`; both 0 by
+Stepped live (`view_models/live_double_pendulum.py`, the rebuilt page's): `rk4` steps the whole equations (`ode.rk4_step_floats`, the
+dampers' work a fifth component), the joints' dampers included (c₁ at the pivot, c₂ at the elbow: D = ½c₁θ̇₁² + ½c₂(θ̇₂ − θ̇₁)², `damping`; both 0 by
 default, as the swings above are), `STEPS_A_PERIOD` steps a period of the faster mode (`step_size`); its linear
 ghost is `linear_system`, stepped exactly; `momenta` and `speeds` carry ∂T/∂θ̇ through a live change.
 
@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import enum
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -55,6 +56,7 @@ import scipy.integrate
 import scipy.linalg
 
 from .foh import free
+from .ode import rk4_step_floats
 
 TWO_PI = 2.0 * math.pi
 G = 9.81
@@ -275,26 +277,16 @@ def rk4(p: DoublePendulum, z: np.ndarray, h: float, n: int) -> np.ndarray:
     step's row is (θ₁, θ₂, θ̇₁, θ̇₂, W), W the joints' dampers' work ∫2D dt over the steps."""
     c1, c2 = p.pivot_damping, p.elbow_damping
 
-    def loss(w1: float, w2: float) -> float:
-        return c1 * w1 * w1 + c2 * (w2 - w1) ** 2
+    def rates(y: Sequence[float]) -> tuple[float, float, float, float, float]:  # W' = 2D, the dampers' work
+        t1, t2, w1, w2, _ = y
+        a1, a2 = accelerations(p, t1, t2, w1, w2)
+        return w1, w2, a1, a2, c1 * w1 * w1 + c2 * (w2 - w1) ** 2
 
     out = np.empty((n, 5))
-    t1, t2, w1, w2 = (float(a) for a in z)
-    work = 0.0
+    y: Sequence[float] = (*(float(a) for a in z[:4]), 0.0)
     for i in range(n):
-        a1, b1 = accelerations(p, t1, t2, w1, w2)
-        u1, v1 = w1 + 0.5 * h * a1, w2 + 0.5 * h * b1
-        a2, b2 = accelerations(p, t1 + 0.5 * h * w1, t2 + 0.5 * h * w2, u1, v1)
-        u2, v2 = w1 + 0.5 * h * a2, w2 + 0.5 * h * b2
-        a3, b3 = accelerations(p, t1 + 0.5 * h * u1, t2 + 0.5 * h * v1, u2, v2)
-        u3, v3 = w1 + h * a3, w2 + h * b3
-        a4, b4 = accelerations(p, t1 + h * u2, t2 + h * v2, u3, v3)
-        work += h * (loss(w1, w2) + 2 * loss(u1, v1) + 2 * loss(u2, v2) + loss(u3, v3)) / 6
-        t1 += h * (w1 + 2 * u1 + 2 * u2 + u3) / 6
-        t2 += h * (w2 + 2 * v1 + 2 * v2 + v3) / 6
-        w1 += h * (a1 + 2 * a2 + 2 * a3 + a4) / 6
-        w2 += h * (b1 + 2 * b2 + 2 * b3 + b4) / 6
-        out[i] = t1, t2, w1, w2, work
+        y = rk4_step_floats(rates, y, h)
+        out[i] = y
     return out
 
 

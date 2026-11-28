@@ -12,7 +12,7 @@ undamped period by quadrature of the energy, `duffing_period` the cubic's harmon
 motion from rest at θ₀, the whole equation stepped by `solve_ivp` beside the linear one.
 
 `rk4` is the live page's step (#478, `view_models/live_pendulum.py`): the whole equation and its linearized ghost
-side by side, with the damper's work, a fixed step at a time (`step_size`: 300 a period of the fastest swing the
+side by side, with the damper's work (a third component, W' = cθ'², stepped with them by `ode.rk4_step_floats`), a fixed step at a time (`step_size`: 300 a period of the fastest swing the
 moments allow, so the energy drifts by under a part in 10⁹ a period). The equation is nonlinear, so the chain's
 exact FOH update doesn't apply; the step is small for the stiffest pendulum the boxes allow, so it stays stable.
 It's Python (a few µs a step, ~400 steps a simulated second): a Rust kernel if it ever shows as hot.
@@ -27,12 +27,15 @@ from __future__ import annotations
 
 import enum
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import scipy.integrate
 import scipy.optimize
 import scipy.special
+
+from .ode import rk4_step_floats
 
 TWO_PI = 2.0 * math.pi
 G = 9.81
@@ -280,31 +283,22 @@ def rk4(p: Pendulum, state: tuple[float, float, float, float], h: float, n: int)
     J, c, kt, w, k = p.inertia, p.damping, p.torsion, p.weight_moment, p.stiffness
     sin = math.sin
 
-    def f(th: float, om: float) -> float:
-        return -(c * om + kt * th + w * sin(th)) / J
+    def whole(y: Sequence[float]) -> tuple[float, float, float]:  # (θ, θ', W): W' = cθ'², the damper's work
+        th, om, _ = y
+        return om, -(c * om + kt * th + w * sin(th)) / J, c * om * om
 
-    def g(th: float, om: float) -> float:
-        return -(c * om + k * th) / J
+    def linear(y: Sequence[float]) -> tuple[float, float]:
+        th, om = y
+        return om, -(c * om + k * th) / J
 
     out = np.empty((n, 5))
-    th, om, tl, ol = state
-    work = 0.0
+    y: Sequence[float] = (state[0], state[1], 0.0)
+    ghost: Sequence[float] = (state[2], state[3])
     for i in range(n):
-        k1, a1 = om, f(th, om)
-        k2, a2 = om + 0.5 * h * a1, f(th + 0.5 * h * k1, om + 0.5 * h * a1)
-        k3, a3 = om + 0.5 * h * a2, f(th + 0.5 * h * k2, om + 0.5 * h * a2)
-        k4, a4 = om + h * a3, f(th + h * k3, om + h * a3)
-        work += c * h * (k1 * k1 + 2 * k2 * k2 + 2 * k3 * k3 + k4 * k4) / 6
-        th += h * (k1 + 2 * k2 + 2 * k3 + k4) / 6
-        om += h * (a1 + 2 * a2 + 2 * a3 + a4) / 6
-        if tl == tl:  # not yet run away (NaN)
-            m1, b1 = ol, g(tl, ol)
-            m2, b2 = ol + 0.5 * h * b1, g(tl + 0.5 * h * m1, ol + 0.5 * h * b1)
-            m3, b3 = ol + 0.5 * h * b2, g(tl + 0.5 * h * m2, ol + 0.5 * h * b2)
-            m4, b4 = ol + h * b3, g(tl + h * m3, ol + h * b3)
-            tl += h * (m1 + 2 * m2 + 2 * m3 + m4) / 6
-            ol += h * (b1 + 2 * b2 + 2 * b3 + b4) / 6
-            if abs(tl) > GHOST_LIMIT:
-                tl = ol = math.nan
-        out[i] = th, om, tl, ol, work
+        y = rk4_step_floats(whole, y, h)
+        if ghost[0] == ghost[0]:  # not yet run away (NaN)
+            ghost = rk4_step_floats(linear, ghost, h)
+            if abs(ghost[0]) > GHOST_LIMIT:
+                ghost = (math.nan, math.nan)
+        out[i] = y[0], y[1], ghost[0], ghost[1], y[2]
     return out
