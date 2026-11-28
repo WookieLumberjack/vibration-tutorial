@@ -75,9 +75,12 @@ def test_every_simulator_is_a_stepper():
     ]
     from vib_tutorial.core.arm_mass import ArmMass, ArmSystem
     from vib_tutorial.core.bases import Steps, TwoMass
+    from vib_tutorial.core.disc_block import DiscBlock
+    from vib_tutorial.core.disc_block import Steps as DiscSteps
     from vib_tutorial.core.gyroscope import Motion, Top
     from vib_tutorial.core.sliding_top import RoundTop
     from vib_tutorial.view_models.live_bases import LiveBases
+    from vib_tutorial.view_models.live_disc_block import LiveDiscBlock
     from vib_tutorial.view_models.live_mass import LiveMass
     from vib_tutorial.view_models.live_pendulum import LivePendulum
 
@@ -89,6 +92,8 @@ def test_every_simulator_is_a_stepper():
         LivePendulum(),  # and its live pendulum
         Steps(*TwoMass().matrices()),  # Coordinates & bases' two masses, and the page's live run of them
         LiveBases(),
+        DiscSteps(DiscBlock()),  # Deriving's disc on the block, and its live run
+        LiveDiscBlock(),
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__
