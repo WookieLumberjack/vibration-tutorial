@@ -199,7 +199,7 @@ COURSE = (
             (
                 "deriving_page",
                 "Deriving the equations",
-                "free-body diagrams against Lagrange's equations: a car in bounce and pitch, and a double pendulum",
+                "free-body diagrams against Lagrange's equations: a disc rolling on a sliding block, and a double pendulum",
             ),
             (
                 "bases_page",
@@ -450,7 +450,8 @@ def next_html(attr: str) -> str:
     if attr not in pages or attr == pages[-1]:
         return ""
     after = pages[pages.index(attr) + 1]
-    return f'<p align="right"><a href="page:{after}"><b>Next: {title(after)} →</b></a></p>'
+    shown = title(after).replace("&&", "&amp;")  # a title's && is Qt's mnemonic escape for one &
+    return f'<p align="right"><a href="page:{after}"><b>Next: {shown} →</b></a></p>'
 
 
 PATHS = (
@@ -643,6 +644,7 @@ NOTES_MODULES = {
     "isolation_page": "isolation_trials",
     "forcing_page": "forcing_trials",
     "pendulum_page": "pendulum_trials",
+    "deriving_page": "deriving_trials",
     "bases_page": "bases_trials",
     "state_page": "state_space_trials",
 }

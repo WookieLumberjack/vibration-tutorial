@@ -398,6 +398,23 @@ def _live_forcing(trial: str, tab: str):
     return setup
 
 
+def _live_deriving(trial: str, tab: str):
+    """Deriving the equations' trial `trial`, live (its frame loop steps the disc on the block or the double
+    pendulum), on tab `tab` (a `view_models.deriving` TAB_ name), at 1× (#478 Phase 4)."""
+
+    def setup(w):
+        from vib_tutorial.gui import deriving
+        from vib_tutorial.view_models import deriving as view
+
+        page = w.deriving_page
+        w.pages.setCurrentWidget(page)
+        page.load_trial(next(i for i, t in enumerate(deriving.TRIALS) if t.name.startswith(trial)))
+        page.tabs.setCurrentIndex(getattr(view, tab))
+        return page, 1.0
+
+    return setup
+
+
 def _live_isolation(trial: str, tab: str):
     """Vibration isolation's trial `trial`, live (its frame loop steps the machine), on tab `tab` (a
     `view_models.isolation` TAB_ name), at 1× (#478 Phase 4)."""
@@ -488,6 +505,17 @@ SCENARIOS = (
             _live_pendulum("Nearly over the top", tab),
         )
         for name, tab in (("Period", "TAB_PERIOD"), ("Phase plane", "TAB_PHASE"), ("Energy", "TAB_ENERGY"))
+    ),
+    Scenario(
+        "Deriving the equations: the disc breaks the block loose, Two ways tab",
+        "the disc on the block stick-slipping, both free-body diagrams and the contact force from the run (#478 "
+        "Phase 4)",
+        _live_deriving("The disc breaks it loose", "TAB_TWO_WAYS"),
+    ),
+    Scenario(
+        "Deriving the equations: let go from 120° and 150°, Energy tab",
+        "the double pendulum with its ghost and twin, both bobs' diagrams and the energy balance (#478 Phase 4)",
+        _live_deriving("Let go from 120", "TAB_ENERGY"),
     ),
     Scenario(
         "Forcing an oscillator: a rectangular pulse, Convolution tab",

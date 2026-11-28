@@ -1,7 +1,7 @@
 <before>
 <a href="page:random_page#psd">The PSD and H G Hᴴ</a>
 <a href="page:isolation_page#damping-trade-off">Isolation's damping trade-off</a>
-<a href="page:deriving_page#road">A car driven by the road</a>
+<a href="page:deriving_page#lagrange">Lagrange's equations</a>
 </before>
 <goals page="quarter_car_page">
 <li trial="1" problem="bounce">find a car's body bounce and wheel hop;</li>
@@ -66,7 +66,7 @@ href="page:active_control_page">Active control</a> page's skyhook, later) are ho
 
 <h3><a name="wheelbase"></a>The whole car: wheelbase filtering</h3>
 <p>A car's rear wheels follow its front ones over the same road, a time <m>τ = L/v</m> later, <m>L</m> the
-wheelbase: the <a href="page:deriving_page#road">bounce–pitch car</a> with <m>y<sub>r</sub>(t) =
+wheelbase: a car's body bouncing and pitching on its two axles, its rear road input <m>y<sub>r</sub>(t) =
 y<sub>f</sub>(t − τ)</m>. At a frequency <m>f</m> the two inputs differ in phase by <m>2πfτ</m>, so their mean,
 which drives bounce, and their half-difference, which drives pitch, are the front's times</p>
 <eq>\Bigl|\frac{1 + \mathrm{e}^{-2\pi\mathrm{i} f\tau}}{2}\Bigr| = |\cos \pi f\tau|, \qquad \Bigl|\frac{1 - \mathrm{e}^{-2\pi\mathrm{i} f\tau}}{2}\Bigr| = |\sin \pi f\tau|</eq>
@@ -74,8 +74,8 @@ which drives bounce, and their half-difference, which drives pitch, are the fron
 <p>Bounce is not driven at all where the wheelbase holds an odd number of half wavelengths, <m>f = (2j + 1)/2τ</m>:
 one wheel on a crest, the other in a trough, the car only pitches. Pitch is not driven where it holds a whole
 number of wavelengths, <m>f = j/τ</m>. A quarter-car can't see this: it is why a car feels different at speeds
-whose filter nulls fall on its body modes, and why <a href="page:deriving_page#olley">Olley's rule</a> sets the front's
-frequency below the rear's.</p>
+whose filter nulls fall on its body modes, and why Olley's flat-ride rule sets the front's frequency below the
+rear's.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on a quarter of a family car: <m>m<sub>s</sub></m> = 300 kg, <m>k<sub>s</sub></m> = 20 kN/m,

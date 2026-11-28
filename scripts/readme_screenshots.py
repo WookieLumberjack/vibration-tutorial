@@ -1174,33 +1174,35 @@ def quarter_car():
 
 
 def deriving_equations():
-    from vib_tutorial.gui.deriving import TAB_FBD
+    from vib_tutorial.gui import deriving
+    from vib_tutorial.view_models.deriving import TAB_TWO_WAYS
 
     w = window()
     page = w.deriving_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(3)  # moments about the front axle
-    page.tabs.setCurrentIndex(TAB_FBD)
-    page.fbd.verticalScrollBar().setValue(page.fbd.verticalScrollBar().maximum())
-    settle()
-    page._restart()  # the mode at its full swing (t = 0), held there
+    page.load_trial(next(i for i, t in enumerate(deriving.TRIALS) if t.name.startswith("Pull the block")))
     page.loop.enabled = False
+    page.tabs.setCurrentIndex(TAB_TWO_WAYS)
+    page.step(1.2)  # the block and the disc trading the motion, the contact force plotted from the run
+    page._run(False)
+    settle()
     print(page.readout.text())
+    print(page.constraint_note.text())
     save(w, "deriving_equations")
 
 
 def deriving_pendulum():
-    from vib_tutorial.gui.deriving import TRIALS
+    from vib_tutorial.gui import deriving
 
     w = window()
     page = w.deriving_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Released at 120° and 120°"))
+    page.load_trial(next(i for i, t in enumerate(deriving.TRIALS) if t.name.startswith("Let go from 120")))
     page.loop.enabled = False
-    for _ in range(int(7.5 / 0.05)):  # well into the chaos, its trail looping
-        page.step(0.05)
+    page.step(9.5)  # well into the chaos: the twin and the ghost both far from it
+    page._run(False)
     settle()
-    print(page.chaos_note.text())
+    print(page.readout.text())
     save(w, "deriving_pendulum")
 
 

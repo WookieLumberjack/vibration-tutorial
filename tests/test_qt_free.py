@@ -34,7 +34,7 @@ COURSE_DATA = [
         "rotor_builder_trials",
         "rotor_practice",
         "rotor_tips",
-        "deriving_text",
+        "deriving_trials",  # Deriving the equations' trials, problems and notes (#478 Phase 4)
         "trials_text",  # the Things to try as the Theory lists them (#409 S-3)
         "matrix_table",  # the notes' matrices (#409 S-13)
         "cms_notes",

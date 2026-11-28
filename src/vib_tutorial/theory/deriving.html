@@ -1,12 +1,16 @@
 <before>
 <a href="page:sdof_page#equation">The equation of motion</a>
+<a href="page:sdof_page#coulomb">Coulomb friction</a>
 <a href="page:pendulum_page#rotation">The rotational form</a>
 </before>
 <goals page="deriving_page">
-<li trial="1" problem="bounce">derive a car's bounce and pitch equations by Lagrange, and find its two modes;</li>
-<li trial="3" problem="elastic-centre">see the coupling move between K and M as the coordinates change, the frequencies staying put;</li>
-<li trial="9" problem="pendulum-frequency">derive a double pendulum's equations and find its slower mode.</li>
+<li trial="2" problem="rolling-mass">derive a disc rolling on a sliding block's equations by Lagrange, and find its two modes;</li>
+<li trial="1" problem="contact-force">derive them again from free-body diagrams, and see the contact force Lagrange never needed;</li>
+<li trial="7" problem="pendulum-frequency">derive a double pendulum's equations and find its slower mode.</li>
 </goals>
+<p>This page builds on the mass on a spring and the pendulum: it joins a translation to a rotation, with friction
+under them, and derives their equations two ways. Every page after it starts from equations like these.</p>
+
 <h3><a name="two-ways"></a>Two ways to the equations</h3>
 <p>Every page from here on starts from</p>
 <eq>M\ddot q + C\dot q + K q = Q</eq>
@@ -22,24 +26,61 @@ hold the bodies together, and care over which point the moments are taken about.
 dissipation <m>D</m> in any coordinates <m>q</m> that describe the motion, and differentiate. Scalars only, no
 forces of constraint, and the matrices come out symmetric whatever the coordinates.</li>
 </ul>
-<p>Both give the same motion. The page derives two systems both ways, step by step, with their own numbers (the
-Free body and Lagrange tabs follow the controls): a car's body in bounce and pitch, linear from the start,
-and a double pendulum, whose whole equations are nonlinear and whose free-body diagram needs the rods' pulls
-(pick one under <i>System</i>).</p>
+<p>Both give the same motion. The page derives two systems both ways, step by step with their own numbers (the
+Equations and Two ways tabs follow the controls): a disc rolling on a sliding block, linear but for the floor's
+friction, and a double pendulum, whose whole equations are nonlinear (pick one under <i>System</i>). Both run
+live, and the free-body diagrams beside them show each body's forces as it moves.</p>
+
+<h3><a name="disc-block"></a>A disc rolling on a sliding block</h3>
+<p>A block of mass <m>m<sub>1</sub></m> slides on the floor, tied to the wall by a spring <m>k<sub>1</sub></m>
+and a damper <m>c<sub>1</sub></m>, with friction under it. A disc of mass <m>m<sub>2</sub></m> and radius
+<m>r</m> rolls without slipping on the block's top, its axle tied to a post on the block by <m>k<sub>2</sub></m>
+and <m>c<sub>2</sub></m>.</p>
+<table width="100%"><tr><td align="center"><img src="fig:disc-block" width="360" height="205"></td></tr></table>
+<p>Two coordinates describe it: the block's <m>x</m>, and the disc's travel <m>s</m> along the block, each from
+where its spring is slack. Rolling, the disc's foot doesn't slide on the block, so the disc turns
+<m>θ = s/r</m> (clockwise as it rolls forward): one coordinate covers both its motions, and that is the
+<b>constraint</b>. Its center moves <m>ẋ + ṡ</m>, so with <m>J</m> its moment of inertia about its center,</p>
+<eq>T = \tfrac12 m_1\dot x^2 + \tfrac12 m_2(\dot x + \dot s)^2 + \tfrac12 J\dot\theta^2, \qquad \dot\theta = \dot s/r</eq>
+<eq>V = \tfrac12 k_1 x^2 + \tfrac12 k_2 s^2, \qquad D = \tfrac12 c_1\dot x^2 + \tfrac12 c_2\dot s^2</eq>
+<p>The spin's term is <m>½(J/r²)ṡ²</m>. A uniform disc has <m>J = ½m<sub>2</sub>r²</m>, so
+<m>J/r² = ½m<sub>2</sub></m> <b>whatever <m>r</m> is</b>: a bigger disc has four times the inertia but turns half
+as far for each meter it rolls. Only how the mass is spread counts: a ring, all at the rim, has
+<m>J/r² = m<sub>2</sub></m>, and a block sliding on a frictionless top without turning has none. The Hessians
+(below) give</p>
+<eq>M = \begin{bmatrix} m_1 + m_2 & m_2 \\ m_2 & m_2 + J/r^2 \end{bmatrix}, \qquad K = \begin{bmatrix} k_1 & 0 \\ 0 & k_2 \end{bmatrix}</eq>
+<p>and <m>C</m> = diag(<m>c<sub>1</sub></m>, <m>c<sub>2</sub></m>). <m>K</m> is diagonal, each spring seeing one
+coordinate; <m>M</m> couples them through <m>m<sub>2</sub></m>: when the block accelerates, the disc riding on
+it has to as well. The earlier pages' masses were coupled only by springs; here it's the inertia. The first row
+is the whole system's push along <m>x</m>, the second the disc's alone.</p>
 
 <h3><a name="free-body"></a>Free-body diagrams</h3>
-<p>For a rigid body moving in a plane, rising <m>x<sub>G</sub></m> at its center of mass and turning
-<m>θ</m>:</p>
+<p>For a rigid body moving in a plane, its center of mass <m>G</m> moving <m>x<sub>G</sub></m> and the body
+turning <m>θ</m>:</p>
 <eq>m\ddot x_G = \sum F, \qquad J_G\ddot\theta = \sum M_G</eq>
-<p>with the moments taken about <m>G</m>. They may be taken about another point <m>P</m> instead, often to
-drop a force that passes through it, but then the inertia force <m>mẍ<sub>G</sub></m>, which acts at
-<m>G</m>, has a moment about <m>P</m> too. With <m>P</m> a distance <m>e</m> ahead of <m>G</m> (the figure
-below), and small turns,</p>
-<eq>\sum M_P = J_G\ddot\theta - m e\,\ddot x_G</eq>
-<p>Writing <m>ΣM<sub>P</sub> = J<sub>P</sub>θ̈</m> alone, with <m>J<sub>P</sub> = J<sub>G</sub> + me²</m>
-(true only when <m>P</m> is fixed, or is <m>G</m>), is the classic slip, and it gives wrong frequencies (the
-trial <i>Moments about the front axle</i>). The rows that come out are a force and a moment, so in other
-coordinates <m>M</m>, <m>C</m> and <m>K</m> need not be symmetric, though they're right.</p>
+<p>with the moments taken about <m>G</m>. Cut the disc and the block apart (the figure): at the disc's foot the
+block pushes it along the top with a force <m>F<sub>t</sub></m>, and the disc pushes the block back as hard.
+Nothing tells you <m>F<sub>t</sub></m> in advance: it's whatever keeps the disc rolling, an unknown.</p>
+<table width="100%"><tr><td align="center"><img src="fig:disc-cut" width="360" height="205"></td></tr></table>
+<ul>
+<li>The disc along <m>x</m>: <m>m<sub>2</sub>(ẍ + s̈) = F<sub>t</sub> − k<sub>2</sub>s − c<sub>2</sub>ṡ</m>.</li>
+<li>The disc's spin about its center: <m>Jθ̈ = −F<sub>t</sub>r</m>, and with <m>θ̈ = s̈/r</m>,
+<m>F<sub>t</sub> = −(J/r²)s̈</m>.</li>
+<li>The block along <m>x</m>: <m>m<sub>1</sub>ẍ = −k<sub>1</sub>x − c<sub>1</sub>ẋ + F + k<sub>2</sub>s +
+c<sub>2</sub>ṡ − F<sub>t</sub></m>, <m>F</m> the floor's friction.</li>
+</ul>
+<p>Three equations in <m>ẍ</m>, <m>s̈</m> and <m>F<sub>t</sub></m>. Put the second into the first and it's
+Lagrange's second row; add the first to the third and <m>F<sub>t</sub></m> and the axle's forces cancel, leaving
+his first. The same equations, but the free-body diagrams had to find <m>F<sub>t</sub></m> on the way and
+eliminate it. The Two ways tab works it out from the run: rolling needs a grip <m>|F<sub>t</sub>| ≤
+μ<sub>t</sub>m<sub>2</sub>g</m> from the block's top, or the disc slips and the constraint breaks.</p>
+<p>Moments may be taken about another point <m>P</m> instead of <m>G</m>, often to drop a force that passes
+through it, but then the inertia force <m>mẍ<sub>G</sub></m>, which acts at <m>G</m>, has a moment about
+<m>P</m> too. About the disc's foot, which drops <m>F<sub>t</sub></m>: <m>Jθ̈ + m<sub>2</sub>(ẍ + s̈)r =
+−(k<sub>2</sub>s + c<sub>2</sub>ṡ)r</m>, Lagrange's second row times <m>r</m>. Writing <m>ΣM<sub>P</sub> =
+J<sub>P</sub>θ̈</m> alone, with <m>J<sub>P</sub> = J<sub>G</sub> + me²</m> (<m>e</m> from <m>G</m> to
+<m>P</m>), is true only when <m>P</m> is fixed, or is <m>G</m>. The foot rides on the accelerating block, so it
+would lose <m>m<sub>2</sub>ẍr</m>: the classic slip.</p>
 
 <h3><a name="lagrange"></a>Lagrange's equations</h3>
 <p>Write the kinetic energy <m>T(q, q̇)</m>, the potential energy <m>V(q)</m> and Rayleigh's dissipation
@@ -48,119 +89,125 @@ function <m>D(q̇)</m>, half the sum of each damper's <m>c</m> times its stretch
 <eq>\frac{\mathrm{d}}{\mathrm{d}t}\frac{\partial T}{\partial \dot q_i} - \frac{\partial T}{\partial q_i} + \frac{\partial D}{\partial \dot q_i} + \frac{\partial V}{\partial q_i} = Q_i</eq>
 <p>The first two terms are the inertia, written from the energy rather than from accelerations; with the
 Lagrangian <m>ℒ = T − V</m> the conservative part is <m>d/dt(∂ℒ/∂q̇<sub>i</sub>) − ∂ℒ/∂q<sub>i</sub></m>.
-<m>Q<sub>i</sub></m> is the <b>generalized force</b>: the work the applied forces do in a small change
-<m>δq<sub>i</sub></m>, the other coordinates held, over <m>δq<sub>i</sub></m>. A force <m>F</m> pushing up on
-a body at a distance <m>a</m> ahead of <m>G</m> (the car's front axle, below), where it rises
-<m>δx<sub>G</sub> + aδθ</m>, does work <m>F(δx<sub>G</sub> + aδθ)</m>, so in <m>(x<sub>G</sub>, θ)</m> it is
-<m>Q = (F, aF)</m>: a force on the rise and a moment on the turn. The forces that hold the bodies together do no work in any motion the
-coordinates allow, so they never appear.</p>
+<m>Q<sub>i</sub></m> is the <b>generalized force</b>: the work the other forces do in a small change
+<m>δq<sub>i</sub></m>, the other coordinates held, over <m>δq<sub>i</sub></m>. The forces that hold the bodies
+together do no work in any motion the coordinates allow, so they never appear: the contact force at the disc's
+foot doesn't, since the foot doesn't slide, and neither does the floor's push up, since nothing moves up or
+down.</p>
 <p>For small motion about equilibrium the energies are quadratic,</p>
 <eq>T = \tfrac12\dot q^{\mathsf T} M \dot q, \qquad V = \tfrac12 q^{\mathsf T} K q, \qquad D = \tfrac12\dot q^{\mathsf T} C \dot q</eq>
 <p>and Lagrange's equations are <m>Mq̈ + Cq̇ + Kq = Q</m>: <b><m>M</m>, <m>K</m> and <m>C</m> are the
 Hessians of <m>T</m>, <m>V</m> and <m>D</m></b>, <m>M<sub>ij</sub> = ∂²T/∂q̇<sub>i</sub>∂q̇<sub>j</sub></m>, so
 they're symmetric. New coordinates <m>q′</m>, with <m>q = Sq′</m>, make them</p>
 <eq>M' = S^{\mathsf T} M S, \qquad C' = S^{\mathsf T} C S, \qquad K' = S^{\mathsf T} K S</eq>
-<p>and the free-body diagram's rows, mixed by <m>Sᵀ</m>, are the same equations. Measuring each spring from where
+<p>and the free-body diagrams' rows, mixed by <m>Sᵀ</m>, are the same equations. Measuring each spring from where
 it sits at rest drops gravity: its work cancels the springs' preload. (The Pendulums page's gravity stiffness
 is where it doesn't: there the weight's own potential curves.)</p>
 
-<h3><a name="bounce-pitch"></a>A car in bounce and pitch</h3>
-<p>A car's body on its springs, the wheels and tires left out: a rigid body of mass <m>m</m> and pitch
-inertia <m>J = mk<sub>G</sub>²</m> about <m>G</m>, on <m>k<sub>f</sub></m> and <m>c<sub>f</sub></m> a distance
-<m>a</m> ahead of <m>G</m> and <m>k<sub>r</sub></m> and <m>c<sub>r</sub></m> a distance <m>b</m> behind, the
-wheelbase <m>L = a + b</m>.</p>
-<table width="100%"><tr><td align="center"><img src="fig:car" width="360" height="205"></td></tr></table>
-<p>Two coordinates describe its motion, <m>x<sub>G</sub></m> and <m>θ</m> (nose up) for instance. The body
-above the front axle rises <m>x<sub>G</sub> + aθ</m> and above the rear <m>x<sub>G</sub> − bθ</m>, so</p>
-<eq>T = \tfrac12 m\dot x_G^2 + \tfrac12 J\dot\theta^2</eq>
-<eq>V = \tfrac12 k_f(x_G + a\theta)^2 + \tfrac12 k_r(x_G - b\theta)^2</eq>
-<p>and their Hessians are <m>M</m> = diag(<m>m</m>, <m>J</m>) and</p>
-<eq>K = \begin{bmatrix} k_f + k_r & k_f a - k_r b \\ k_f a - k_r b & k_f a^2 + k_r b^2 \end{bmatrix}</eq>
-<p>(<m>C</m> the same, with <m>c<sub>f</sub></m> and <m>c<sub>r</sub></m>). Pure bounce would be at <m>√((k<sub>f</sub> + k<sub>r</sub>)/m)</m>
-and pure pitch at <m>√((k<sub>f</sub>a² + k<sub>r</sub>b²)/J)</m>, but unless <m>k<sub>f</sub>a =
-k<sub>r</sub>b</m> the two couple. The natural frequencies <m>ω<sub>r</sub></m> are the roots of
-<m>det(K − ω²M) = 0</m>, a quadratic in <m>ω²</m>, and each mode is a turn about a <b>node</b>, the point that
-stays still: <m>x<sub>G</sub> + ℓθ = 0</m>, a distance <m>ℓ = −x<sub>G</sub>/θ</m> ahead of <m>G</m> in the
-mode's shape. It lies outside the wheelbase for the mostly bouncing mode, inside it for the mostly pitching
-one.</p>
-<p>Why that determinant: a <b>mode</b> is a motion in which every coordinate moves in step, <m>q = φ cos ωt</m>.
-Put it in <m>Mq̈ + Kq = 0</m> and <m>(K − ω²M)φ = 0</m>, which has a shape <m>φ ≠ 0</m> only at the
-<m>ω</m> where the matrix is singular. <a href="page:bases_page">Coordinates &amp; bases</a>, next, takes
-this up on two masses, and the <a href="page:sim_page#undamped-normal-modes-real">Simulation page</a>, later,
-for a chain of them.</p>
-
-<h3><a name="road"></a>Driven by the road</h3>
-<p>Over a bump the road lifts the front wheel <m>y<sub>f</sub>(t)</m> and the rear <m>y<sub>r</sub>(t) =
-y<sub>f</sub>(t − L/v)</m> at speed <m>v</m>. The front spring then stretches <m>x<sub>G</sub> + aθ −
-y<sub>f</sub></m>, and differentiating the new <m>V</m> and <m>D</m> leaves the same <m>M</m>, <m>C</m> and
-<m>K</m>, with the road on the right:</p>
-<eq>Q = \begin{bmatrix} 1 \\ a \end{bmatrix} (k_f y_f + c_f\dot y_f) + \begin{bmatrix} 1 \\ -b \end{bmatrix} (k_r y_r + c_r\dot y_r)</eq>
-<p>each wheel's spring and damper pushing at its axle, as the base motion did under the
-<a href="page:isolation_page#transmissibility">isolator's mount</a>. The Bump tab rides a speed hump this way,
-by the same exact step as the chain.</p>
+<h3><a name="friction"></a>Friction under the block</h3>
+<p>The floor pushes up <m>N = (m<sub>1</sub> + m<sub>2</sub>)g</m> whatever the motion, since nothing moves up or
+down, and Coulomb's friction <cite>coulomb</cite> under the block is the <a href="page:sdof_page#coulomb">Single oscillator's</a>: while the block
+slides, <m>μN</m> against its motion; while it's still, whatever holds it, up to <m>μN</m>. It does work only
+while the block slides, so it comes in as a generalized force on <m>x</m> alone, <m>Q = (F, 0)</m>:</p>
+<eq>F = -\mu N\,\mathrm{sgn}\,\dot x \quad \text{sliding}, \qquad |F| \le \mu N \quad \text{stuck}</eq>
+<p>It isn't a damper: no <m>D</m> gives it, and while it slides the equations are linear with a constant force,
+while it's stuck they're the disc's alone, <m>(m<sub>2</sub> + J/r²)s̈ + c<sub>2</sub>ṡ + k<sub>2</sub>s = 0</m>.
+Stuck, the floor holds the block with <m>F = m<sub>2</sub>s̈ + k<sub>1</sub>x</m> (its first row with
+<m>ẍ = 0</m>): the disc rolling back and forth on it pulls on the post and pushes along the top, and when that
+outgrows <m>μN</m> the block breaks free. With friction the motion has no modes: each swing of the block alone
+would lose <m>2μN/k<sub>1</sub></m>, the Single oscillator's straight-line decay, and it stops wherever the
+springs pull less than <m>μN</m>. The page steps it exactly between the moments it sticks or breaks free, found
+within a step, and books friction's heat apart from the dampers'.</p>
 
 <h3><a name="coupling"></a>Coordinates and coupling</h3>
-<p>Coupling belongs to the coordinates, not to the car. In <m>(x<sub>G</sub>, θ)</m> only <m>K</m> couples
-(<b>static coupling</b>). Take instead <m>x<sub>P</sub></m> at a point <m>P</m> a distance <m>e</m> ahead of
-<m>G</m>, so <m>x<sub>G</sub> = x<sub>P</sub> − eθ</m>. At the <b>elastic center</b></p>
-<eq>e^* = \frac{k_f a - k_r b}{k_f + k_r}</eq>
-<p>where a force pushes the body straight up, <m>K</m> is diagonal, and <m>M</m> couples through <m>−me</m>
-(<b>dynamic coupling</b>). In the ends' coordinates <m>(x<sub>f</sub>, x<sub>r</sub>)</m>, each spring sees one
-coordinate and <m>K</m> is diagonal again, while <m>M</m> couples by <m>(mab − J)/L²</m>. When <m>J = mab</m>,
-a <b>dynamic index</b> <m>k<sub>G</sub>²/(ab)</m> of 1, that vanishes too, and each end bounces on its own
-spring at <m>√(k<sub>f</sub>/m<sub>f</sub>)</m> and <m>√(k<sub>r</sub>/m<sub>r</sub>)</m>, with
-<m>m<sub>f</sub> = mb/L</m> and <m>m<sub>r</sub> = ma/L</m>: a bump under the front wheel leaves the rear alone.
-Cars are often laid out near 1, and Olley built his ride rig to vary it <cite>milliken</cite>. In every set
-of coordinates the frequencies are the same.</p>
+<p>Coupling belongs to the coordinates, not to the system. In <m>(x, s)</m> only <m>M</m> couples
+(<b>dynamic coupling</b>). Measure each body from its rest instead, the block's <m>x</m> and the disc's center
+<m>X = x + s</m>. Then <m>s = X − x</m>, <m>S</m> = [[1, 0], [−1, 1]], and</p>
+<eq>M' = \begin{bmatrix} m_1 + J/r^2 & -J/r^2 \\ -J/r^2 & m_2 + J/r^2 \end{bmatrix}, \qquad K' = \begin{bmatrix} k_1 + k_2 & -k_2 \\ -k_2 & k_2 \end{bmatrix}</eq>
+<p>Now the axle's spring sees both coordinates and <m>K</m> couples too (<b>static coupling</b>), while
+<m>M</m> couples only through the spin: a block sliding without turning would have <m>M</m> diagonal here. In
+every set of coordinates the frequencies are the same: they're the motion's, not the description's. A
+<b>mode</b> is a motion in which every coordinate moves in step, <m>q = φ cos ωt</m>; put it in <m>Mq̈ + Kq =
+0</m> and <m>(K − ω²M)φ = 0</m>, which has a shape <m>φ ≠ 0</m> only where <m>det(K − ω²M) = 0</m>.
+<a href="page:bases_page">Coordinates &amp; bases</a>, next, takes this up on two masses: coordinates in which
+both matrices are diagonal at once, the modes'.</p>
 
-<h3><a name="olley"></a>Flat ride</h3>
-<p>Over a bump the rear wheel arrives <m>L/v</m> after the front. Maurice Olley's rule, from his ride tests at
-Cadillac in the early 1930s: the front springs' static deflection some 30 % greater than the rear's
-<cite>milliken</cite>. Since <m>f<sub>n</sub> = √(g/δ)/2π</m>
-(<a href="page:isolation_page#static-deflection">static deflection</a>), the front's ride frequency is then
-about 12 % lower than the rear's (<m>1/√1.3</m> = 0.88), so the rear, hit later but quicker, catches the front
-up and the body bounces rather than pitches. The Bump tab rides a speed hump either way round.</p>
-
-<!--PENDULUM-->
+<h3><a name="double-pendulum"></a>A double pendulum</h3>
+<p>Two bobs <m>m<sub>1</sub></m> and <m>m<sub>2</sub></m> on light rods <m>L<sub>1</sub></m> and
+<m>L<sub>2</sub></m>, the second hung from the first, each rod at its angle <m>θ<sub>1</sub></m>,
+<m>θ<sub>2</sub></m> from the vertical.</p>
+<table width="100%"><tr><td align="center"><img src="fig:double-pendulum" width="360" height="205"></td></tr></table>
+<p>Its free-body diagram needs the rods' pulls, <m>R<sub>1</sub></m> and <m>R<sub>2</sub></m>. Bob 2 across its rod gives one equation, since rod 2's pull has
+no part there (the figure's right). But bob 1's needs rod 2's pull, found from bob 2 along its rod, and both
+bobs' accelerations have centripetal parts. Lagrange's equations need none of that. In the rods' angles</p>
+<eq>T = \tfrac12 (m_1 + m_2) L_1^2 \dot\theta_1^2 + \tfrac12 m_2 L_2^2 \dot\theta_2^2 + m_2 L_1 L_2 \cos(\theta_1 - \theta_2)\,\dot\theta_1 \dot\theta_2</eq>
+<eq>V = -(m_1 + m_2) g L_1 \cos\theta_1 - m_2 g L_2 \cos\theta_2</eq>
+<p>and two differentiations give the whole nonlinear equations; the rods' pulls never appear, because the
+coordinates keep the rods' lengths and those forces do no work. For small swings <m>M</m> and <m>K</m> are
+<m>T</m>'s and <m>V</m>'s Hessians at rest (<m>cos</m> → 1 in <m>T</m>, <m>V</m> to second order in the
+angles):</p>
+<eq>M = \begin{bmatrix} (m_1 + m_2) L_1^2 & m_2 L_1 L_2 \\ m_2 L_1 L_2 & m_2 L_2^2 \end{bmatrix}</eq>
+<eq>K = \begin{bmatrix} (m_1 + m_2) g L_1 & 0 \\ 0 & m_2 g L_2 \end{bmatrix}</eq>
+<p>Here <m>M</m> couples the angles and <m>K</m> doesn't. With equal bobs and rods,
+<m>det(K − ω²M) = 0</m> is <m>(ω²L/g)² − 4(ω²L/g) + 2 = 0</m>, so</p>
+<eq>\omega^2 = (2 \mp \sqrt{2})\,\frac{g}{L}</eq>
+<p>and the rods swing together (<m>θ<sub>2</sub> = √2 θ<sub>1</sub></m>) or against each other
+(<m>θ<sub>2</sub> = −√2 θ<sub>1</sub></m>). Taking the elbow's bend <m>φ = θ<sub>2</sub> − θ<sub>1</sub></m> as
+the second coordinate makes <m>K</m> couple too; the frequencies don't change.</p>
+<p>Large swings are another matter. Released in a mode's shape at 40°, its period is about 4 % longer and the
+shape doesn't hold. Released high, the motion is <b>chaotic</b> <cite>shinbrot</cite>: two releases a millionth
+of a radian apart drift apart exponentially, doubling their difference every third of a second or so from 120°
+and 150°, until nothing about one predicts the other. The page runs three side by side: the whole equations
+(drawn solid), the linear ones from the same release (the gray ghost) and the whole ones again from a millionth
+of a radian further over (the faint twin, its gap in the readout).</p>
+<p>The rods' pulls are the double pendulum's forces of constraint, as the contact force is the disc's: the
+free-body diagram needs them (bob 1's equation has rod 2's pull in it, found from bob 2 along its rod), and
+Lagrange's equations don't. The Two ways tab works them out from the run, each bob's mass times its acceleration
+less its weight: hanging still, rod 1 holds both bobs up and rod 2 the lower; swinging, they pull harder, the
+bobs' turning taking the rest.</p>
 <h3><a name="worked-example"></a>A worked example: the page as it opens</h3>
-<p>The page opens on the car in <m>(x<sub>G</sub>, θ)</m>: a 1200 kg body with <m>k<sub>G</sub></m> = 1.3 m,
-its axles <m>a</m> = 1.2 m ahead of <m>G</m> and <m>b</m> = 1.5 m behind, 40 kN/m and 2500 N·s/m at each.</p>
+<p>The page opens on the disc and the block in <m>(x, s)</m>: a 2 kg block and a 1 kg uniform disc, 400 N/m to
+the wall and 200 N/m from the post to the axle, 1 and 0.5 N·s/m beside them, <m>μ</m> = 0.02 under the block.</p>
 <ol>
-<li><b>The energies' Hessians.</b> <m>J = mk<sub>G</sub>²</m> = 1200 × 1.3² = 2028 kg·m², so <m>M</m> =
-diag(1200, 2028). <m>K<sub>11</sub> = k<sub>f</sub> + k<sub>r</sub></m> = 80,000 N/m, <m>K<sub>12</sub> =
-k<sub>f</sub>a − k<sub>r</sub>b</m> = 48,000 − 60,000 = −12,000 N, and <m>K<sub>22</sub> = k<sub>f</sub>a² +
-k<sub>r</sub>b²</m> = 57,600 + 90,000 = 147,600 N·m. <m>C</m> in the same way: 5000, −750 and 9225.</li>
-<li><b>Uncoupled.</b> Pure bounce would be <m>√(80,000/1200)</m> = 8.165 rad/s, 1.30 Hz, and pure pitch
-<m>√(147,600/2028)</m> = 8.531 rad/s, 1.36 Hz.</li>
+<li><b>The energies' Hessians.</b> <m>J/r² = ½m<sub>2</sub></m> = 0.5 kg, so <m>M<sub>11</sub> =
+m<sub>1</sub> + m<sub>2</sub></m> = 3 kg, <m>M<sub>12</sub> = m<sub>2</sub></m> = 1 kg and <m>M<sub>22</sub> =
+m<sub>2</sub> + J/r²</m> = 1.5 kg; <m>K</m> = diag(400, 200).</li>
+<li><b>Each alone.</b> The block with the disc held on it, <m>√(k<sub>1</sub>/(m<sub>1</sub> + m<sub>2</sub>))</m>
+= <m>√(400/3)</m> = 11.55 rad/s; the disc on a held block, <m>√(k<sub>2</sub>/(m<sub>2</sub> + J/r²))</m> =
+<m>√(200/1.5)</m>, the same: both 1.84 Hz.</li>
 <li><b>The frequencies.</b> <m>det(K − ω²M) = 0</m> is</li>
 </ol>
-<eq>2.434\times10^{6}\,\omega^4 - 3.394\times10^{8}\,\omega^2 + 1.166\times10^{10} = 0</eq>
-<p>(<m>mJ</m>, <m>mK<sub>22</sub> + JK<sub>11</sub></m> and <m>K<sub>11</sub>K<sub>22</sub> −
-K<sub>12</sub>²</m>), so <m>ω²</m> = 61.45 and 78.00 (rad/s)²: <b>1.25 Hz and 1.41 Hz</b>, one below both
-uncoupled frequencies and one above: with <m>M</m> diagonal, static coupling always pushes them apart.</p>
+<eq>3.5\,\omega^4 - 1200\,\omega^2 + 80{,}000 = 0</eq>
+<p>(<m>M<sub>11</sub>M<sub>22</sub> − M<sub>12</sub>²</m> = 4.5 − 1, <m>M<sub>11</sub>K<sub>22</sub> +
+M<sub>22</sub>K<sub>11</sub></m> = 600 + 600 and <m>K<sub>11</sub>K<sub>22</sub></m>), so <m>ω²</m> = 90.62 and
+252.2 (rad/s)²: <b>1.52 Hz and 2.53 Hz</b>, one below the 1.84 Hz each would have alone and one above.</p>
 <ol start="4">
-<li><b>The nodes.</b> In a mode, the first row of <m>(K − ω²M)q = 0</m> gives <m>x<sub>G</sub>/θ = −K<sub>12</sub>/(K<sub>11</sub>
-− ω²m)</m>. At 61.45, 12,000/(80,000 − 73,740) = 1.92 m, so the node is 1.92 m behind <m>G</m>, outside the
-wheelbase: mostly bounce. At 78.00, 12,000/(80,000 − 93,600) = −0.88 m: a node 0.88 m ahead of <m>G</m>,
-between the axles, mostly pitch.</li>
-<li><b>The other coordinates.</b> The elastic center is <m>e*</m> = −12,000/80,000 = −0.15 m, 0.15 m behind
-<m>G</m>, and the dynamic index 1.69/(1.2 × 1.5) = 0.939; the ends alone, <m>m<sub>f</sub></m> = 1200 × 1.5/2.7
-= 667 kg and <m>m<sub>r</sub></m> = 533 kg on 40 kN/m, would bounce at 1.23 and 1.38 Hz.</li>
+<li><b>The shapes.</b> The first row of <m>(K − ω²M)φ = 0</m> gives <m>s/x = (k<sub>1</sub> − ω²M<sub>11</sub>)/
+(ω²M<sub>12</sub>)</m>: (400 − 271.8)/90.62 = 1.41 at the lower frequency, the disc rolling forward on the block
+as the block goes forward, and (400 − 756.7)/252.2 = −1.41 at the higher, the disc rolling back as the block goes
+forward.</li>
+<li><b>The floor.</b> <m>N = (m<sub>1</sub> + m<sub>2</sub>)g</m> = 3 × 9.81 = 29.43 N, so the floor holds the
+block with up to <m>μN</m> = 0.589 N, and stops it within <m>μN/k<sub>1</sub></m> = 1.47 mm of where the wall's
+spring is slack (the disc at rest on it).</li>
+<li><b>From the walls.</b> In <m>(x, X)</m>, <m>M′</m> = [[2.5, −0.5], [−0.5, 1.5]] and <m>K′</m> = [[600, −200],
+[−200, 200]]: both couple, and the frequencies are 1.52 and 2.53 Hz again.</li>
 </ol>
-<p>These are the readouts under the matrices, and the Lagrange tab's last lines. Picking the double pendulum,
-two 1 kg bobs on 0.5 m rods, <m>ω²</m> = (2 ∓ √2) × 9.81/0.5 = 11.49 and 66.99 (rad/s)²: 0.540 and 1.30 Hz,
+<p>These are the readouts under the boxes and the Equations tab's last lines. Picking the double pendulum, two
+1 kg bobs on 0.5 m rods, <m>ω²</m> = (2 ∓ √2) × 9.81/0.5 = 11.49 and 66.99 (rad/s)²: 0.540 and 1.30 Hz,
 against 0.705 Hz for either rod alone.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up the car or the pendulum (Things to try, top left).</p>
+<p>Each of these sets up the disc and the block or the pendulum, and lets it go (Things to try, after the
+controls).</p>
 <!--TRIALS-->
 <takeaways>
-<li>Free-body diagrams: <m>mẍ<sub>G</sub> = ΣF</m> and <m>J<sub>G</sub>θ̈ = ΣM<sub>G</sub></m>; moments about another point need <m>G</m>'s inertia force too.</li>
-<li>Lagrange: write <m>T</m>, <m>V</m> and <m>D</m> in any coordinates; <m>M</m>, <m>K</m> and <m>C</m> are their Hessians, so always symmetric, and the forces come in as the work they do, <m>Q<sub>i</sub></m>.</li>
-<li>Coupling depends on the coordinates (static in <m>K</m>, dynamic in <m>M</m>); the frequencies don't.</li>
-<li>A car's bounce and pitch couple unless <m>k<sub>f</sub>a = k<sub>r</sub>b</m>; at a dynamic index of 1 its ends bounce apart.</li>
-<li>Lagrange needs no forces of constraint (a double pendulum's rod pulls); take the whole <m>T</m> and <m>V</m>, or their quadratic parts at rest, never a cruder linearization, and large swings, which the linear model can't follow, can be chaotic.</li>
+<li>Free-body diagrams: <m>mẍ<sub>G</sub> = ΣF</m> and <m>J<sub>G</sub>θ̈ = ΣM<sub>G</sub></m>, body by body, the forces between them unknowns to eliminate; moments about another point need <m>G</m>'s inertia force too.</li>
+<li>Lagrange: write <m>T</m>, <m>V</m> and <m>D</m> in any coordinates; <m>M</m>, <m>K</m> and <m>C</m> are their Hessians, so always symmetric, and the other forces come in as the work they do, <m>Q<sub>i</sub></m>. Forces that do no work, as rolling's, never appear.</li>
+<li>Rolling joins a rotation to a translation, θ = s/r; the spin adds <m>J/r²</m> to the mass, how the mass is spread mattering and the radius not.</li>
+<li>Coulomb friction is a generalized force, not a damper: the motion sticks and slips, and has no modes.</li>
+<li>Coupling depends on the coordinates (dynamic in <m>M</m>, static in <m>K</m>); the frequencies don't.</li>
+<li>Lagrange needs no forces of constraint (a double pendulum's rod pulls); take the whole <m>T</m> and <m>V</m>, or their quadratic parts at rest, and large swings, which the linear model can't follow, can be chaotic.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>q matrices Q_gen m x_G_P G_P theta J J_G F_sum M_sum energies V_theta D_diss S_coords car_axles k_fr omega_i ell_node road e_offset m_ends g pendulum2 phi_bend</notation>
-<reading>rao gillespie milliken</reading>
+<notation>q matrices Q_gen m x_G_P G_P e_offset theta J J_G F_sum M_sum energies V_theta D_diss S_coords masses12 disc_block disc_coords disc_springs contact_force friction_floor omega_i g pendulum2 phi_bend rod_pulls</notation>
+<reading>rao goldstein</reading>
