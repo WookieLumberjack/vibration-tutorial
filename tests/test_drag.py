@@ -349,7 +349,8 @@ def _turn_by_hand(view, dx: float, app) -> None:
 @pytest.mark.parametrize(
     "where",
     [
-        "rigid_body.BodyView",
+        "rigid_body_view.BodyView",  # pressed off the body (a fresh view has none drawn): a drag on it kicks
+        "rigid_body_view.FrameView",
         "gyroscope_view.TopView",
         "rigid_mounts.MountView",
         "rotor_view.RotorView",

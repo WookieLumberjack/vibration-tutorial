@@ -2216,14 +2216,24 @@ SYMBOLS = (
         "rigid_body_page",
         "inertia-tensor",
     ),
+    Symbol("rb_r", "r", "a bit of the body's position from G", "m", "rigid_body_page", "inertia-tensor"),
     Symbol(
-        "rb_tensor",
-        "r, I<sub>xx</sub>, I<sub>xy</sub>, P, d",
-        "a bit of the body's position from G; a moment and a product of inertia; the principal axes, as a rotation "
-        "matrix's columns; from G to the shape's center",
-        "m, kg·m², kg·m², –, m",
+        "rb_moments",
+        "I<sub>xx</sub>, I<sub>xy</sub>",
+        "a moment and a product of inertia",
+        "kg·m²",
         "rigid_body_page",
         "inertia-tensor",
+    ),
+    Symbol("rb_P", "P", "the principal axes, as a rotation matrix's columns", "–", "rigid_body_page", "principal-axes"),
+    Symbol("rb_d", "d", "from G to the shape's center", "m", "rigid_body_page", "inertia-tensor"),
+    Symbol(
+        "rb_frame",
+        "R, x′, y′, z′",
+        "a frame turned in the body by hand, its axes as R's columns (it sees the tensor as RᵀIR)",
+        "–",
+        "rigid_body_page",
+        "principal-axes",
     ),
     Symbol(
         "top_frames",
@@ -2235,14 +2245,23 @@ SYMBOLS = (
         "turning-axes",
     ),
     Symbol(
-        "rb_body",
-        "m, a, b, c, m<sub>p</sub>, p, G, E",
-        "a body: a bit of it, or the shape's mass; a box's sides (a cylinder's or sphere's radius a, a cylinder's "
-        "length c); a point mass and where it sits from the shape's center; the center of mass; the kinetic energy",
-        "kg, m, m, m, kg, m, –, J",
+        "rb_shape",
+        "m, a, b, c",
+        "a bit of the body, or the shape's mass; a box's sides (a cylinder's or sphere's radius a, a cylinder's "
+        "length c)",
+        "kg, m",
         "rigid_body_page",
         "inertia-tensor",
     ),
+    Symbol(
+        "rb_point",
+        "m<sub>p</sub>, p",
+        "a point mass, and where it sits from the shape's center",
+        "kg, m",
+        "rigid_body_page",
+        "inertia-tensor",
+    ),
+    Symbol("rb_G_E", "G, E", "the center of mass; the kinetic energy", "–, J", "rigid_body_page", "inertia-tensor"),
     Symbol(
         "rb_flip",
         "ω₀, λ, t",

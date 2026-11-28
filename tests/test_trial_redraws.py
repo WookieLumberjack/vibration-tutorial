@@ -16,7 +16,7 @@ import pytest
 pytestmark = pytest.mark.gui
 
 BUDGET = {  # 2026-11-18 (#409 P-7): every group marked; what's left is a curve emptied and then filled
-    "rigid_body_page": 2,  # its last trial empties the drift plot on restart, then its steps fill it
+    "rigid_body_page": 2,  # its "Step it three ways" trial empties the drift plot on restart, then fills it
     "self_excited_page": 2,  # its redraw empties every curve, then the oscillator's draw fills its own
 }
 
