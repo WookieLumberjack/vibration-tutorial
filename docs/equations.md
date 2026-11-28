@@ -69,27 +69,29 @@ runs, and dragging a point on a coordinate plane sets that pair.
 ## 3D rigid body
 
 A body free to turn any way, with no gravity and no support: a box, a cylinder or a sphere, with a point
-mass that can sit anywhere on it. Its inertia tensor about the center of mass comes from the shape's own
-moved there by parallel axes plus the point mass's, products of inertia and all, and its eigenvectors are
-the principal axes (the *Inertia* tab writes both out). Spun about one of them, L is along ω; about any
-other they point apart, L fixed in space and ω wandering round it. The notes derive L = Iω, the transport
-theorem for vectors in turning axes and Euler's equations, and why a body spun about its middle axis turns
-over and back (the tennis-racket effect: 1° off at 6 rad/s, the default box turns over in about 1.4 s).
-A torque held in space or in the body for a set time (or a *Kick*) changes L by its impulse. The
-*Components* tab plots ω, L, τ or the tensor in fixed, body or principal axes, with the equations written
-out with numbers at any instant, and *Check* compares the energy and L with what the torque put in.
+mass that can sit anywhere on it. It runs live, and it's handled as it turns: drag the rings on its faces to
+change its size, the ring on its corner for its mass, or the point mass to move it, and its angular
+momentum L is kept, so ω follows the new inertia (pull the point mass in and it spins up, as a skater does);
+drag across the body, or press *Kick*, to give it a torque impulse held in space or in the body. Its inertia
+tensor about the center of mass comes from the shape's own moved there by parallel axes plus the point mass's,
+products of inertia and all, and the *Principal axes* tab finds the axes in which it's diagonal by hand: turn a
+frame's arrows until the products vanish, and it clicks onto them. Spun about one of them, L is along ω;
+about any other they point apart, L fixed in space and ω wandering round it. The notes derive L = Iω, the
+transport theorem for vectors in turning axes and Euler's equations, and why a body spun about its middle
+axis turns over and back (the tennis-racket effect: 1° off at 6 rad/s, the default box turns over in about
+1.4 s). The *Components* tab plots ω, L, τ or the tensor in fixed, body or principal axes, with the equations
+written out with numbers at any instant, and *Energy* closes the energy through every kick and change.
 
 The *Orientation* tab writes how the body is turned four ways at once: the rotation matrix, Euler's z-x-z
 angles (with their rates, which blow up near the gimbal lock at θ = 0), the quaternion with its axis and angle,
 and the 4 × 4 homogeneous transform that carries the point mass to space. Its start pose is set there as
-Euler angles: at θ = 0 changing φ or ψ turns the body the same way. The *Drift* tab steps the same torque-free run as a
-rotation matrix, as Euler angles and as a quaternion at one coarse step and plots how far each drifts from the
-true orientation: the quaternion least, the matrix more (and it stops being a rotation), the Euler angles most,
-and from a start near the lock they fail. The view can trace ω's path in space or on the body itself, where,
-torque-free, it runs round a closed loop (Poinsot's polhode). The body is drawn with shaded faces, lit
-from the upper left, so its turning reads at a glance.
+Euler angles: at θ = 0 changing φ or ψ turns the body the same way. Its last part steps the same torque-free
+run as a rotation matrix, as Euler angles and as a quaternion at one coarse step and plots how far each drifts
+from the true orientation: the quaternion least, the matrix more (and it stops being a rotation), the Euler
+angles most, and from a start near the lock they fail. The view can trace ω's path in space or on the body
+itself, where, torque-free, it runs round a closed loop (Poinsot's polhode).
 
-![3D rigid body page, the default 30 × 20 × 10 cm box spun at 6 rad/s 1° off its middle axis: 2.5 s on it has turned over, its middle-axis rate ω<sub>2</sub> gone from +6 to −5.8 rad/s while |L| holds at 0.05001 N·m·s, and the Components tab writes Euler's equations out with that instant's numbers](images/rigid_body.png)
+![3D rigid body page: the box with a 300 g point mass off its axes, its principal axes (dashed) tipped from its own x, y, z; on the Principal axes tab a frame turned partway toward them sees products of inertia of 6.37 % of the moments, 8° from clicking on](images/rigid_body.png)
 
 ---
 

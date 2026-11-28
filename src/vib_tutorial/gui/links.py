@@ -645,6 +645,7 @@ NOTES_MODULES = {
     "forcing_page": "forcing_trials",
     "pendulum_page": "pendulum_trials",
     "deriving_page": "deriving_trials",
+    "rigid_body_page": "rigid_body_trials",
     "bases_page": "bases_trials",
     "state_page": "state_space_trials",
 }

@@ -1379,17 +1379,24 @@ def gyroscope_table():
 
 
 def rigid_body():
-    """The default box spun 1° off its middle axis, 2.5 s on: turned over, ω's components in its principal axes."""
+    """The box with a point mass off its axes, the frame turned partway to its principal axes, spun about its
+    greatest axis a second on."""
+    import numpy as np
+
+    from vib_tutorial.gui import rigid_body as r
+
     w = window()
     page = w.rigid_body_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(0)  # spun about the middle axis, it flips
+    page.load_trial(next(i for i, t in enumerate(r.TRIALS) if t.name.startswith("An off-center mass")))
     page.loop.enabled = False
-    page.running = False
-    page.step(2.5)
-    page._draw_tab()
+    page.rate.setValue(3.0)
+    page._on_frame_dragged(np.array([1.0, 0.0, 0.0]), np.array([1.0, 0.18, 0.0]))  # partway round toward axis 1
+    page.step(1.0)
+    page._run(False)
     settle()
     print(page.readout.text())
+    print(page.axes_note.text())
     save(w, "rigid_body")
 
 

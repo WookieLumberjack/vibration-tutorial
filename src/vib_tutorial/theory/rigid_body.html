@@ -1,125 +1,145 @@
 <before>
 <a href="page:pendulum_page#rotation">Turning instead of sliding</a>
 <a href="page:deriving_page#two-ways">Two ways to the equations</a>
+<a href="page:bases_page">Coordinates &amp; bases</a>
 </before>
 <goals page="rigid_body_page">
-<li trial="4" problem="point-product">find a body's inertia tensor and its principal axes;</li>
+<li trial="4" problem="point-product">find a body's inertia tensor and turn a frame onto its principal axes;</li>
 <li trial="1" problem="flip-rate">see why a spin about the middle axis is unstable, and how fast it flips;</li>
-<li trial="10" problem="euler-rate">see Euler angles' rates blow up at gimbal lock, and why quaternions don't.</li>
+<li trial="7" problem="euler-rate">see Euler angles' rates blow up at gimbal lock, and why quaternions don't.</li>
 </goals>
+<p>This page builds on the pendulum's turning about one axis and on Coordinates &amp; bases' frames: in 3D a body's
+inertia is a matrix, and the right frame makes it diagonal. Rigid body on mounts and the Gyroscope, later, stand
+on it.</p>
 <h3><a name="why"></a>Why a rigid body in 3D</h3>
 <p>The pendulum and the rolling disc turn about one fixed axis, where the angular momentum is a moment of inertia
-times the rate, one number times another. A body free to turn any way, a box tossed in the air, a satellite, a spinning top, a rotor
-on its bearings, needs more: its angular velocity <m>ω</m> and angular momentum <b>L</b> are vectors, and they
-needn't point the same way. This page builds the equations for that from Newton's, with no gravity and no
-support, so only the turning is left: the body is free in space, turning about its center of mass <m>G</m>.</p>
+times the rate, one number times another. A body free to turn any way, a box tossed in the air, a satellite, a
+spinning top, a rotor on its bearings, needs more: its angular velocity <m>ω</m> and angular momentum <m>L</m> are
+vectors, and they needn't point the same way. This page builds the equations for that from Newton's, with no
+gravity and no support, so only the turning is left: the body is free in space, turning about its center of mass
+<m>G</m>. It runs live: change it and kick it as it turns.</p>
 
 <h3><a name="inertia-tensor"></a>The inertia tensor</h3>
 <p><img src="fig:point"></p>
 <p>Cut the body into bits of mass <m>m</m>, each at <m>r</m> from <m>G</m>. Turning at <m>ω</m>, a bit moves at
-<m>ω</m> × <m>r</m>, and its moment of momentum about <m>G</m> is <m>r</m> × <m>m</m>(<m>ω</m> × <m>r</m>). Add
-them up, with <m>a</m> × (<m>b</m> × <m>c</m>) = <m>b</m>(<m>a</m>·<m>c</m>) − <m>c</m>(<m>a</m>·<m>b</m>):</p>
+<m>ω × r</m>, and its moment of momentum about <m>G</m> is <m>r × m(ω × r)</m>. Add them up, with
+<m>a × (b × c) = b(a·c) − c(a·b)</m>:</p>
 <eq>\mathbf{L} = \sum m\,\mathbf{r}\times(\boldsymbol{\omega}\times\mathbf{r})</eq>
 <eq>= \sum m\left(|\mathbf{r}|^2\boldsymbol{\omega} - \mathbf{r}\,(\mathbf{r}\cdot\boldsymbol{\omega})\right) = \mathbf{I}\,\boldsymbol{\omega},</eq>
 <p>linear in <m>ω</m>, so a 3 × 3 matrix, the <b>inertia tensor</b> about <m>G</m>:</p>
 <eq>\mathbf{I} = \sum m\left(|\mathbf{r}|^2\,\mathbf{1} - \mathbf{r}\,\mathbf{r}^{\mathsf T}\right),</eq>
 <eq>I_{xx} = \sum m(y^2+z^2),\quad I_{xy} = -\sum m\,xy.</eq>
 <p>On its diagonal are the <b>moments of inertia</b> about each axis (mass times distance squared from it, as the
-pendulum's); off it the <b>products of inertia</b>, which are zero when the mass is spread evenly either
-side of each axis, as in a uniform box about its center. The kinetic energy is
-<m>E</m> = ½Σ<m>m</m>|<m>ω</m> × <m>r</m>|² = ½<m>ω</m>·<b>I</b><m>ω</m> = ½<m>ω</m>·<b>L</b>.</p>
+pendulum's); off it the <b>products of inertia</b>, which are zero when the mass is spread evenly either side of
+each axis, as in a uniform box about its center. The kinetic energy is
+<m>E = ½Σm|ω × r|² = ½ω·Iω = ½ω·L</m>.</p>
 <p>For the page's shapes, about their centers: a box of sides <m>a</m>, <m>b</m>, <m>c</m> has
-<m>I<sub>xx</sub></m> = <m>m</m>(<m>b</m>² + <m>c</m>²)/12 and so on round; a cylinder of radius <m>a</m> and
-length <m>c</m>, <m>ma</m>²/2 about its axis and <m>m</m>(3<m>a</m>² + <m>c</m>²)/12 across it; a sphere,
-2<m>ma</m>²/5 about every axis. The page's default box, 1 kg and 30 × 20 × 10 cm, has 4.167, 8.333 and 10.83
-×10⁻³ kg·m².</p>
+<m>I<sub>xx</sub> = m(b² + c²)/12</m> and so on round; a cylinder of radius <m>a</m> and length <m>c</m>,
+<m>ma²/2</m> about its axis and <m>m(3a² + c²)/12</m> across it; a sphere, <m>2ma²/5</m> about every axis. The
+page's default box, 1 kg and 30 × 20 × 10 cm, has 4.167, 8.333 and 10.83 ×10⁻³ kg·m².</p>
 <p>A <b>point mass</b> <m>m<sub>p</sub></m> at <m>p</m> from the shape's center moves <m>G</m> toward it, to
-<m>m<sub>p</sub></m><m>p</m>/(<m>m</m> + <m>m<sub>p</sub></m>), and the tensor about the new <m>G</m> is the
-shape's own moved there by the <b>parallel-axis theorem</b>, <b>I</b> + <m>m</m>(|<m>d</m>|²<b>1</b> −
-<m>d</m><m>d</m>ᵀ) (<m>d</m> from <m>G</m> to the shape's center), plus the point mass's own
-<m>m<sub>p</sub></m>(|<m>r</m>|²<b>1</b> − <m>r</m><m>r</m>ᵀ). Off the body's axes it brings products of
-inertia: the <i>Inertia</i> tab writes the tensor out.</p>
+<m>m<sub>p</sub>p/(m + m<sub>p</sub>)</m>, and the tensor about the new <m>G</m> is the shape's own moved there by
+the <b>parallel-axis theorem</b>, <m>I + m(|d|²1 − ddᵀ)</m> (<m>d</m> from <m>G</m> to the shape's center, drawn
+on the body), plus the point mass's own <m>m<sub>p</sub>(|r|²1 − rrᵀ)</m>. Off the body's axes it brings products of
+inertia.</p>
 
 <h3><a name="principal-axes"></a>Principal axes</h3>
-<p><b>I</b> is symmetric, so it has three real eigenvalues and three perpendicular eigenvectors: the
-<b>principal moments</b> <m>I₁</m> ≤ <m>I₂</m> ≤ <m>I₃</m> and the <b>principal axes</b>. With the eigenvectors as
-the columns of a rotation matrix <m>P</m>,</p>
+<p><m>I</m> is symmetric, so it has three real eigenvalues and three perpendicular eigenvectors: the
+<b>principal moments</b> <m>I₁ ≤ I₂ ≤ I₃</m> and the <b>principal axes</b>. With the eigenvectors as the columns of
+a rotation matrix <m>P</m>,</p>
 <eq>\mathbf{I} = P\,\mathrm{diag}(I_1, I_2, I_3)\,P^{\mathsf T},</eq>
 <p>and in the principal axes the tensor is diagonal: no products of inertia. Spun about a principal axis,
-<b>L</b> = <m>I<sub>k</sub></m><m>ω</m> is along <m>ω</m>; about any other axis it isn't, and the body wobbles. A
-body with a symmetry has its principal axes along it (a box's are its edges' directions); a sphere's moments are
-all equal, so every axis is principal and <b>L</b> is always along <m>ω</m>.</p>
+<m>L = I<sub>k</sub>ω</m> is along <m>ω</m>; about any other axis it isn't, and the body wobbles. A body with a
+symmetry has its principal axes along it (a box's are its edges' directions); a sphere's moments are all equal, so
+every axis is principal and <m>L</m> is always along <m>ω</m>.</p>
+<p><b>Finding them by hand.</b> A frame turned in the body, its axes <m>x′</m>, <m>y′</m>, <m>z′</m> the columns
+of a rotation <m>R</m>, sees the tensor as <m>RᵀIR</m>, as Coordinates &amp; bases' masses saw <m>VᵀKV</m>: the
+same body, described in other axes. Turn the frame and the products of inertia change; they all vanish together
+only when the frame lies on the principal axes, and the diagonal then holds the principal moments. The
+<i>Principal axes</i> tab is that hunt: drag its arrows until the products are gone (within a few degrees the frame
+clicks on). The eigenvalue problem is the same hunt done by algebra.</p>
 
 <h3><a name="turning-axes"></a>Derivatives in turning axes</h3>
 <p>Newton's second law for turning, summed over the bits (their internal forces cancel in pairs), is
-d<b>L</b>/d<m>t</m> = <m>τ</m>, the torque about <m>G</m>, in fixed axes. But in fixed axes <b>I</b> changes as the
-body turns. Write <b>L</b> in axes that turn with the body instead: its axes are the columns of a rotation matrix
-<m>B</m>, so <b>L</b> = <m>B</m><b>L</b><sub>b</sub>, and in them <b>I</b><sub>body</sub> is constant, since the
-mass doesn't move in them. A unit vector fixed in the body moves at <m>ω</m> × it, so
-d<m>B</m>/d<m>t</m> applied to any <m>v</m> is <m>ω</m> × <m>Bv</m>, and</p>
+<m>dL/dt = τ</m>, the torque about <m>G</m>, in fixed axes. But in fixed axes <m>I</m> changes as the body turns.
+Write <m>L</m> in axes that turn with the body instead: its axes are the columns of a rotation matrix <m>B</m>, so
+<m>L = BL<sub>b</sub></m>, and in them <m>I<sub>body</sub></m> is constant, since the mass doesn't move in them. A
+unit vector fixed in the body moves at <m>ω</m> × it, so <m>dB/dt</m> applied to any <m>v</m> is <m>ω × Bv</m>,
+and</p>
 <eq>\frac{d\mathbf{L}}{dt} = B\frac{d\mathbf{L}_b}{dt} + \boldsymbol{\omega}\times\mathbf{L}:</eq>
 <p>a vector's rate in fixed axes is its rate in the turning axes plus <m>ω</m> × it, the change that comes only
-from the axes turning under it. In any frame turning at <m>Ω</m> the same holds with <m>Ω</m> for <m>ω</m>. This is
-the <b>transport theorem</b>, and the <i>Components</i> tab writes it out at any instant with the numbers, in fixed
-axes, the body's own or its principal axes.</p>
+from the axes turning under it. In any frame turning at <m>Ω</m> the same holds with <m>Ω</m> for <m>ω</m>. This
+is the <b>transport theorem</b>, and the <i>Components</i> tab writes it out at any instant with the numbers, in
+fixed axes, the body's own or its principal axes.</p>
 
 <h3><a name="euler-equations"></a>Euler's equations</h3>
-<p>In the body's axes, <b>L</b><sub>b</sub> = <b>I</b><sub>body</sub><m>ω</m> with <b>I</b><sub>body</sub>
-constant, so d<b>L</b>/d<m>t</m> = <m>τ</m> becomes</p>
+<p>In the body's axes, <m>L<sub>b</sub> = I<sub>body</sub>ω</m> with <m>I<sub>body</sub></m> constant, so
+<m>dL/dt = τ</m> becomes</p>
 <eq>\mathbf{I}\,\dot{\boldsymbol{\omega}} + \boldsymbol{\omega}\times(\mathbf{I}\,\boldsymbol{\omega}) = \boldsymbol{\tau},</eq>
-<p>everything in the body's axes. In its principal axes <b>I</b> is diagonal and the three components are
+<p>everything in the body's axes. In its principal axes <m>I</m> is diagonal and the three components are
 <b>Euler's equations</b> <cite>euler-1765</cite>:</p>
 <eq>I_1\dot\omega_1 + (I_3 - I_2)\,\omega_2\omega_3 = \tau_1,</eq>
 <eq>I_2\dot\omega_2 + (I_1 - I_3)\,\omega_3\omega_1 = \tau_2,</eq>
 <eq>I_3\dot\omega_3 + (I_2 - I_1)\,\omega_1\omega_2 = \tau_3.</eq>
 <p>The products of two rates are the gyroscopic terms: even with no torque <m>ω</m> changes, unless it lies along a
-principal axis (two of the three rates zero) or the moments are equal. Torque-free, two things stay fixed: <b>L</b>
-in space (its rate is the torque), so |<b>L</b>|, and the energy <m>E</m> = ½<m>ω</m>·<b>L</b> (its rate is
-<m>τ</m>·<m>ω</m>, the torque's power).</p>
-
+principal axis (two of the three rates zero) or the moments are equal. Torque-free, two things stay fixed:
+<m>L</m> in space (its rate is the torque), so <m>|L|</m>, and the energy <m>E = ½ω·L</m> (its rate is
+<m>τ·ω</m>, the torque's power).</p>
 <p>Where <m>ω</m> points, torque-free, follows from those two alone. In the body's axes <m>ω</m> must keep both
-2<m>E</m> = <m>ω</m>·<b>I</b><m>ω</m> and |<b>L</b>|² = |<b>I</b><m>ω</m>|², two ellipsoids' worth of conditions,
-so its tip runs round the closed curve where they meet: Poinsot's <b>polhode</b> <cite>poinsot</cite>, a loop round
-the least or the greatest axis, or, spun about the middle one, a path from that axis's one end to the other. In
-space it traces another curve round the fixed <b>L</b>. The view's <i>ω's path</i> draws either: on the body it
-turns with it.</p>
+<m>2E = ω·Iω</m> and <m>|L|² = |Iω|²</m>, two ellipsoids' worth of conditions, so its tip runs round the closed
+curve where they meet: Poinsot's <b>polhode</b> <cite>poinsot</cite>, a loop round the least or the greatest axis,
+or, spun about the middle one, a path from that axis's one end to the other. In space it traces another curve round
+the fixed <m>L</m>. The view's <i>ω's path</i> draws either: on the body it turns with it.</p>
 
 <h3><a name="intermediate-axis"></a>The intermediate axis</h3>
 <p>Spin the body at <m>ω₀</m> about principal axis 1 and nudge it: <m>ω₂</m> and <m>ω₃</m> small. To first order
 <m>ω₁</m> stays <m>ω₀</m> and the second and third equations give</p>
 <eq>\ddot\omega_2 = \frac{(I_3 - I_1)(I_1 - I_2)}{I_2 I_3}\,\omega_0^2\,\omega_2.</eq>
-<p>If <m>I₁</m> is the largest or the smallest moment the two brackets have opposite signs, the factor is
-negative, and the nudge just circles: the body wobbles at <m>ω₀</m>√((<m>I₁</m> − <m>I₂</m>)(<m>I₁</m> −
-<m>I₃</m>)/(<m>I₂</m><m>I₃</m>)). If <m>I₁</m> is the middle one the factor is positive and the nudge grows as
-e<sup><m>λt</m></sup>: the body turns over, and back, again and again. This is the <b>intermediate-axis</b> or
-tennis-racket theorem (and, seen on a wing nut in orbit, the Dzhanibekov effect) <cite>ashbaugh</cite>.</p>
+<p>If <m>I₁</m> is the largest or the smallest moment the two brackets have opposite signs, the factor is negative,
+and the nudge just circles: the body wobbles at <m>ω₀√((I₁ − I₂)(I₁ − I₃)/(I₂I₃))</m>. If <m>I₁</m> is the
+middle one the factor is positive and the nudge grows as <m>e<sup>λt</sup></m>: the body turns over, and back,
+again and again. This is the <b>intermediate-axis</b> or tennis-racket theorem (and, seen on a wing nut in orbit,
+the Dzhanibekov effect) <cite>ashbaugh</cite>.</p>
 <p>The page's box, spun at 6 rad/s about its middle axis, has <m>λ</m> = 6√((8.333 − 4.167)(10.83 −
 8.333)/(4.167 × 10.83)) = 2.88 /s; nudged 1° (0.01745 rad) off it, the nudge reaches about a radian in
 ln(57.3)/2.88 = 1.4 s, when it turns over. About its greatest axis it wobbles instead, at 6√((10.83 −
 4.167)(10.83 − 8.333)/(4.167 × 8.333)) = 4.16 rad/s.</p>
 
-<h3><a name="torques"></a>Torques held in the body or in space</h3>
-<p>A torque <m>τ</m> changes <b>L</b> by its impulse, ∫<m>τ</m> d<m>t</m>, and the energy by its work,
-∫<m>τ</m>·<m>ω</m> d<m>t</m>. Held in space (a push that keeps its direction), the impulse just adds up. Held in the
-body (a thruster fixed to it), the torque turns with the body: across a spin it points every way in turn, and
-<b>L</b> only wobbles round, which is why a spinning spacecraft fires its thrusters in pulses timed to the spin.
-The <i>Check</i> tab compares the simulation's energy and <b>L</b> with what the torque put in.</p>
+<h3><a name="changes"></a>Changing it as it turns</h3>
+<p>Change the body while it tumbles (its size, its mass, or the point mass dragged across it) and nothing outside
+acts on it, so its angular momentum about <m>G</m> is kept, in size and in direction, and so is its orientation.
+Its rate follows the new inertia, <m>ω = I′⁻¹BᵀL</m>: a skater pulling her arms in spins faster. The energy
+doesn't stay: <m>E = ½Lᵀ I⁻¹ L</m> (in the body's axes) jumps by <m>½Lᵀ(I′⁻¹ − I⁻¹)L</m>, the work the hand did
+pulling the mass in against the spin (or the spin did on the hand, letting it out). The fifth trial pulls a 500 g
+point mass in from 150 mm to the center of the box spinning at 4 rad/s about <m>z</m>: <m>I₃</m> falls from
+18.33×10⁻³ to the box's own 10.83×10⁻³ kg·m², the spin rises to 6.77 rad/s, and the energy from 0.147 J to
+0.248 J. The Energy tab books each change as its own term.</p>
+
+<h3><a name="torques"></a>Kicks, held in space or in the body</h3>
+<p>A torque <m>τ</m> changes <m>L</m> by its impulse, <m>∫τ dt</m>, and the energy by its work,
+<m>∫τ·ω dt</m>. The page's kick is an impulse over 50 ms: <i>Kick</i> about one of space's axes or one of the
+body's, or drag across the body itself and let go, as a hand flicking it (its impulse <m>r × </m> the drag, from
+where you pushed). Held in space (a push that keeps its direction), the impulse just adds to <m>L</m>, exactly.
+Held in the body (a thruster fixed to it), the torque turns with the body: across a fast spin it points every way
+in turn, and <m>L</m> only wobbles round, which is why a spinning spacecraft fires its thrusters in pulses timed to
+the spin. The Energy tab compares the energy with what the kicks put in.</p>
 
 <h3><a name="orientation"></a>Writing down how it's turned</h3>
 <p>Where the body points needs three numbers, and there are several ways to write them, each with its use. The
 <i>Orientation</i> tab writes the running body's all four ways at once.</p>
-<p><b>A rotation matrix</b> <m>B</m>, whose columns are the body's axes in space: nine numbers, tied together by
-<m>B</m>ᵀ<m>B</m> = <b>1</b> (six conditions) so that three are free. It takes a vector's components from the
-body's axes to space's, <m>v</m> = <m>B</m><m>v</m><sub>b</sub>, and turns compose by multiplying matrices. It
-has no awkward places, but stepped numerically it drifts from being a rotation and has to be put right.</p>
+<p><b>A rotation matrix</b> <m>B</m>, whose columns are the body's axes in space (drawn on it, from the shape's
+center): nine numbers, tied together by <m>BᵀB = 1</m> (six conditions) so that three are free. It takes a
+vector's components from the body's axes to space's, <m>v = Bv<sub>b</sub></m>, and turns compose by multiplying
+matrices. It has no awkward places, but stepped numerically it drifts from being a rotation and has to be put
+right.</p>
 <p><img src="fig:euler"></p>
 <p><b>Euler's angles</b>, three turns in a row: here z-x-z, as on the Gyroscope page later. Turn <m>φ</m> about
 <m>Z</m>, which carries <m>x</m> to the <b>line of nodes</b> <m>n̂</m>; then <m>θ</m> about <m>n̂</m>, which tips
 the body's <m>z</m> from <m>Z</m>; then <m>ψ</m> about the body's own <m>z</m>:</p>
 <eq>B = R_z(\varphi)\,R_x(\theta)\,R_z(\psi).</eq>
-<p>Three numbers, as few as can be, and easy to picture: a top's precession, tilt and spin. But at <m>θ</m> = 0
-(or 180°) the first and third turns are about the same axis, only <m>φ</m> + <m>ψ</m> counts, and a way to turn
-is lost: <b>gimbal lock</b>. Near it the angles' rates blow up whatever the body does,</p>
+<p>Three numbers, as few as can be, and easy to picture: a top's precession, tilt and spin. But at <m>θ = 0</m>
+(or 180°) the first and third turns are about the same axis, only <m>φ + ψ</m> counts, and a way to turn is lost:
+<b>gimbal lock</b>. Near it the angles' rates blow up whatever the body does,</p>
 <eq>\dot\varphi = \frac{\omega_1\sin\psi + \omega_2\cos\psi}{\sin\theta},</eq>
 <eq>\dot\theta = \omega_1\cos\psi - \omega_2\sin\psi,\quad \dot\psi = \omega_3 - \dot\varphi\cos\theta,</eq>
 <p>(<m>ω</m> in the body's axes) so a simulation that steps the angles fails there. Every set of three angles has
@@ -127,31 +147,32 @@ such a place: aircraft use z-y-x (yaw, pitch, roll), which locks at a pitch of �
 <p><b>A quaternion.</b> Euler's rotation theorem <cite>euler-1776</cite> says every orientation is a single turn
 <m>χ</m> about a single axis <m>n̂</m>. Hamilton's quaternion <cite>hamilton</cite> stores it as four numbers,</p>
 <eq>q = \left(\cos\tfrac{\chi}{2},\ \sin\tfrac{\chi}{2}\,\hat{\mathbf n}\right),\quad |q| = 1,</eq>
-<p>with <m>q</m> and −<m>q</m> the same turn. Turns compose by Hamilton's product, <m>q</m> ⊗ <m>p</m>, and the
-body turning at <m>ω</m> moves <m>q</m> at <m>q̇</m> = ½<m>q</m> ⊗ (0, <m>ω</m>): smooth everywhere, no locked place, and
-only one condition to keep (|<m>q</m>| = 1, by dividing by it). That is why the page steps <m>q</m>, and why
-spacecraft and games do.</p>
-<p>The <i>Drift</i> tab steps the same torque-free run all three ways at one coarse step (RK4 at 1/20 of a
-turn) and compares each with a fine reference. The page's last trial, tipped 50° and spun 20° off its least axis,
-ends 10 s later with the quaternion 0.047° off, the matrix 0.29° off and no longer quite a rotation
-(‖<m>B</m>ᵀ<m>B</m> − <b>1</b>‖ = 0.0038, which nothing pulls back), and the Euler angles 13° off, worst where
-1/sin <m>θ</m> was largest. From the rates trial's start, which passes the lock within 1.7°, the quaternion ends
-0.006° off and the Euler angles more than 150°: how much more depends on the computer's last digits, since
-passing that close to the lock magnifies every rounding error.</p>
+<p>with <m>q</m> and <m>−q</m> the same turn. Turns compose by Hamilton's product, <m>q ⊗ p</m>, and the body
+turning at <m>ω</m> moves <m>q</m> at <m>q̇ = ½q ⊗ (0, ω)</m>: smooth everywhere, no locked place, and only one
+condition to keep (<m>|q| = 1</m>, by dividing by it). That is why the page steps <m>q</m>, and why spacecraft and
+games do.</p>
+<p>The Orientation tab's last part steps the same torque-free run all three ways at one coarse step (RK4 at 1/20 of
+a turn) and compares each with a fine reference. The page's last trial, tipped 50° and spun 20° off its least
+axis, ends 10 s later with the quaternion 0.047° off, the matrix 0.29° off and no longer quite a rotation
+(<m>‖BᵀB − 1‖</m> = 0.0038, which nothing pulls back), and the Euler angles 13° off, worst where
+<m>1/sin θ</m> was largest. From the rates trial's start, which passes the lock within 1.7°, the quaternion ends
+0.006° off and the Euler angles more than 150°: how much more depends on the computer's last digits, since passing
+that close to the lock magnifies every rounding error.</p>
 <p><b>A homogeneous transform</b> adds a place to a turn: the 4 × 4 matrix</p>
 <eq>T = \begin{bmatrix} B & B\mathbf{d} \\ 0\;0\;0 & 1 \end{bmatrix}:</eq>
-<p>the turn, and in its fourth column where the frame's origin is in space. Here the frame is the shape's own,
-with its origin at the shape's center, which sits at <m>B</m><m>d</m> from <m>G</m>. A point of the body
-<m>p</m>, written (<m>p</m>, 1), goes to (<m>B</m><m>p</m> + <m>B</m><m>d</m>, 1) in space, and a direction,
-written (<m>v</m>, 0), only turns. Frames chained one after another (a robot arm's links, a camera on a moving
-car) multiply. The tab carries the point mass through <m>T</m>.</p>
+<p>the turn, and in its fourth column where the frame's origin is in space. Here the frame is the shape's own, with
+its origin at the shape's center, which sits at <m>Bd</m> from <m>G</m>. A point of the body <m>p</m>, written
+<m>(p, 1)</m>, goes to <m>(Bp + Bd, 1)</m> in space, and a direction, written <m>(v, 0)</m>, only turns. Frames
+chained one after another (a robot arm's links, a camera on a moving car) multiply. The tab carries the point mass
+through <m>T</m>.</p>
 
 <h3><a name="simulation"></a>The simulation</h3>
-<p>The page keeps the body's orientation as a unit quaternion <m>q</m>, from which <m>B</m> follows, and <b>L</b>
-in space, and steps <m>q̇</m> = ½<m>q</m> ⊗ (0, <m>ω</m>) and d<b>L</b>/d<m>t</m> = <m>τ</m> by classical Runge–Kutta
-(fourth order), with <m>ω</m> = <b>I</b><sub>body</sub><sup>−1</sup><m>B</m>ᵀ<b>L</b> worked out at every stage
-and <m>q</m> made unit length after each step. The step is 1/400 of a turn at the body's rate (at most 5 ms), and a
-torque's end falls on a step's, so its impulse is exact.</p>
+<p>The page keeps the body's orientation as a unit quaternion <m>q</m>, from which <m>B</m> follows, and <m>L</m>
+in space, and steps <m>q̇ = ½q ⊗ (0, ω)</m> and <m>dL/dt = τ</m> by classical Runge–Kutta (fourth order), with
+<m>ω = I<sub>body</sub>⁻¹BᵀL</m> worked out at every stage and <m>q</m> made unit length after each step. The
+kicks' work <m>∫τ·ω dt</m> is stepped alongside, so the energy's books close to the method's own error. The step
+is 1/400 of a turn at the body's rate (at most 5 ms), and a kick's end falls on a step's, so its impulse is
+exact.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page's defaults: a 1 kg box, 30 × 20 × 10 cm, spun at 6 rad/s about its middle axis and nudged 1° toward
@@ -160,32 +181,32 @@ its greatest.</p>
 <li><b>The moments.</b> About its center, <m>I<sub>xx</sub></m> = 1 × (0.2² + 0.1²)/12 = 4.167×10⁻³,
 <m>I<sub>yy</sub></m> = 1 × (0.3² + 0.1²)/12 = 8.333×10⁻³ and <m>I<sub>zz</sub></m> = 1 × (0.3² + 0.2²)/12 =
 10.83×10⁻³ kg·m², with no products: x, y, z are its principal axes 1, 2, 3.</li>
-<li><b>ω and L apart.</b> <m>ω</m> = 6(0, cos 1°, sin 1°) = (0, 5.999, 0.1047) rad/s, so
-<b>L</b> = <b>I</b><m>ω</m> = (0, 0.04999, 0.001134) N·m·s, |<b>L</b>| = 0.05001 N·m·s, and the energy
-½<m>ω</m>·<b>L</b> = 0.1500 J: the readout's numbers. <m>ω</m> is 1° from y but <b>L</b> is tan⁻¹(10.83/8.333 ×
-tan 1°) = 1.30°, so they are 0.30° apart, and the readout says so.</li>
+<li><b><m>ω</m> and <m>L</m> apart.</b> <m>ω</m> = 6(0, cos 1°, sin 1°) = (0, 5.999, 0.1047) rad/s, so
+<m>L = Iω</m> = (0, 0.04999, 0.001134) N·m·s, <m>|L|</m> = 0.05001 N·m·s, and the energy <m>½ω·L</m> = 0.1500 J:
+the readout's numbers. <m>ω</m> is 1° from y but <m>L</m> is tan⁻¹(10.83/8.333 × tan 1°) = 1.30°, so they are
+0.30° apart, and the readout says so.</li>
 <li><b>The flip.</b> As in <a href="#intermediate-axis">The intermediate axis</a>, <m>λ</m> = 2.88 /s and the 1°
 grows to a radian in about 1.4 s; the <i>Components</i> tab's <m>ω₂</m> drops through zero soon after.</li>
-<li><b>An off-center mass</b> (the fourth trial): 300 g at <m>p</m> = (100, 80, 0) mm. <m>G</m> moves
-0.3/1.3 of the way, to (23.1, 18.5, 0) mm. By parallel axes <m>I<sub>xx</sub></m> = 4.167×10⁻³ + 1 × 0.01846² +
-0.3 × (0.08 − 0.01846)² = 5.644×10⁻³ kg·m², and the product
-<m>I<sub>xy</sub></m> = −1 × 0.02308 × 0.01846 − 0.3 × (0.1 − 0.02308)(0.08 − 0.01846) = −1.846×10⁻³ kg·m², which is
-−(<m>m</m><m>m<sub>p</sub></m>/(<m>m</m> + <m>m<sub>p</sub></m>))<m>xy</m> = −(0.3/1.3) × 0.1 × 0.08: the
-<i>Inertia</i> tab's bold −0.00185. Its principal moments are 5.036, 11.25 and 14.62 ×10⁻³ kg·m², axis 1 turned
-18.2° from x toward y.</li>
+<li><b>An off-center mass</b> (the fourth trial): 300 g at <m>p</m> = (100, 80, 0) mm. <m>G</m> moves 0.3/1.3 of
+the way, to (23.1, 18.5, 0) mm. By parallel axes <m>I<sub>xx</sub></m> = 4.167×10⁻³ + 1 × 0.01846² + 0.3 ×
+(0.08 − 0.01846)² = 5.644×10⁻³ kg·m², and the product <m>I<sub>xy</sub></m> = −1 × 0.02308 × 0.01846 − 0.3 ×
+(0.1 − 0.02308)(0.08 − 0.01846) = −1.846×10⁻³ kg·m², which is <m>−(mm<sub>p</sub>/(m + m<sub>p</sub>))xy</m> =
+−(0.3/1.3) × 0.1 × 0.08: the Principal axes tab's bold −1.846 with its frame along x, y, z. Its principal moments
+are 5.036, 11.25 and 14.62 ×10⁻³ kg·m², axis 1 turned 18.2° from x toward y: turn the frame that far about
+<m>z</m> and the products vanish.</li>
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets the body up and lets it go (Things to try, top left).</p>
+<p>Each of these sets the body up and lets it go (Things to try, after the controls).</p>
 <!--TRIALS-->
 <takeaways>
-<li>A body's angular momentum about its center of mass is L = Iω, with I = Σm(|r|²1 − rrᵀ) a 3 × 3 tensor: moments on its diagonal, products of inertia off it.</li>
-<li>Its eigenvectors are the principal axes, in which it is diagonal; spun about one, L is along ω, about any other it isn't.</li>
-<li>A vector's rate in fixed axes is its rate in turning axes plus Ω × it; in the body's axes, where I is constant, dL/dt = τ becomes Euler's equations, Iω̇ + ω × Iω = τ.</li>
-<li>Torque-free, L and the energy are kept; spun about its middle principal axis a body turns over and back, about the least or greatest it only wobbles.</li>
-<li>A torque changes L by its impulse; held in the body across a spin, it turns with it and L only wobbles.</li>
+<li>A body's angular momentum about its center of mass is <m>L = Iω</m>, with <m>I = Σm(|r|²1 − rrᵀ)</m> a 3 × 3 tensor: moments on its diagonal, products of inertia off it.</li>
+<li>Its eigenvectors are the principal axes, in which it is diagonal (a frame turned onto them sees no products); spun about one, <m>L</m> is along <m>ω</m>, about any other it isn't.</li>
+<li>A vector's rate in fixed axes is its rate in turning axes plus <m>Ω</m> × it; in the body's axes, where <m>I</m> is constant, <m>dL/dt = τ</m> becomes Euler's equations, <m>Iω̇ + ω × Iω = τ</m>.</li>
+<li>Torque-free, <m>L</m> and the energy are kept; spun about its middle principal axis a body turns over and back, about the least or greatest it only wobbles.</li>
+<li>Changed as it turns, <m>L</m> is kept and <m>ω</m> follows the new inertia; a kick changes <m>L</m> by its impulse and the energy by its work.</li>
 <li>An orientation can be written as a rotation matrix, three Euler angles (which lock where two of their turns line up, and whose rates blow up near it), a unit quaternion (one turn about one axis, never singular: what simulations step) or, with a place, a 4 × 4 homogeneous transform.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>rigid_rates rb_tensor I_principal top_frames rb_body rb_flip rb_orient rb_transform</notation>
+<notation>rigid_rates rb_r rb_moments rb_P rb_d rb_frame I_principal top_frames rb_shape rb_point rb_G_E rb_flip rb_orient rb_transform</notation>
 <reading>goldstein kuipers</reading>
