@@ -409,7 +409,9 @@ def test_every_page_closes_with_a_link_to_the_next_and_the_keys_step_through_the
 
     pages = order()
     for name, after in itertools.pairwise(pages):
-        assert page_html(name).endswith(f'<a href="page:{after}"><b>Next: {title(after)} →</b></a></p>'), name
+        assert page_html(name).endswith(
+            f'<a href="page:{after}"><b>Next: {title(after).replace('&&', '&amp;')} →</b></a></p>'
+        ), name
     assert next_html(pages[-1]) == "" and "Next:" not in page_html(pages[-1])[-300:]
 
     w = main_window
@@ -424,3 +426,13 @@ def test_every_page_closes_with_a_link_to_the_next_and_the_keys_step_through_the
     w.show_page(pages[0])
     keys["Ctrl+PgUp"].activated.emit()  # the first has none before it
     assert w.page_name(w.pages.currentWidget()) == pages[0]
+
+
+def test_the_next_line_prints_an_ampersand_once():
+    """A course title's && is Qt's mnemonic escape for one &: the notes' "Next: … →" line shows one (the Theory
+    Notes Audit's P2: eight pages ended "Next: Coordinates && bases →")."""
+    from vib_tutorial.gui import links
+
+    lines = [links.next_html(attr) for attr in links.order()]
+    assert any("Coordinates &amp; bases" in line for line in lines)
+    assert not [line for line in lines if "&&" in line]

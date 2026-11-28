@@ -190,13 +190,6 @@ REFERENCES = (
         "where the dissipation function comes in",
     ),
     Reference(
-        "milliken",
-        "Milliken and Milliken 2002",
-        "W. F. Milliken and D. L. Milliken, <i>Chassis Design: Principles and Analysis</i> (from Maurice Olley's "
-        "notes), SAE International, 2002",
-        "Olley's own ride work, flat ride among it",
-    ),
-    Reference(
         "gillespie",
         "Gillespie 2021",
         "T. D. Gillespie, <i>Fundamentals of Vehicle Dynamics</i>, revised edition, SAE International, 2021",

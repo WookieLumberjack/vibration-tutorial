@@ -7,29 +7,31 @@ then a rigid body in 3D.
 
 The pages in the order the app's tabs take them.
 
-- [Deriving the equations](#deriving-the-equations): free-body diagrams against Lagrange's equations: a car in bounce and pitch, and a double pendulum
+- [Deriving the equations](#deriving-the-equations): free-body diagrams against Lagrange's equations: a disc rolling on a sliding block, and a double pendulum
 - [Coordinates & bases](#coordinates--bases): two masses whose motion is a point in a plane: any basis, the coupling it brings, the modes that remove it, and Rayleigh's quotient from one arrow
 - [3D rigid body](#3d-rigid-body): a body tumbling in space: its inertia tensor, principal axes, Euler's equations and the intermediate-axis flip
 
 ## Deriving the equations
 
-A car's body in bounce and pitch, one rigid body on a front and a rear spring, derived two ways with the
-page's own numbers written in: free-body diagrams (forces, and moments about G or another point) and
-Lagrange's equations (T, V and Rayleigh's D, then their derivatives). The coordinates can be the center
-of mass, any point P on the body, or the two ends: M, C and K change (static coupling in K, dynamic in
-M, the free-body diagram's rows not symmetric until mixed), the frequencies don't. The car swings in each
-mode about its node, the modes are swept against the rear spring, and it rides a speed hump to show
-Olley's flat ride.
+A disc rolls without slipping on a block that slides on the floor: the block tied to the wall by a spring and
+a damper, the disc's axle tied to a post on the block by another pair, Coulomb friction under the block. It
+joins a rotation to a translation, and its equations are derived two ways with the page's own numbers written
+in. Lagrange's equations (T, V and Rayleigh's D, the floor's friction as a generalized force) give a mass matrix
+coupled through the disc's mass, J/r² added for its spin whatever its size; the free-body diagrams, the block
+and the disc cut apart, need the contact force at the disc's foot as an unknown to eliminate, which Lagrange's
+never see. It runs live and exactly, the floor's friction sticking and slipping: pluck the block or the disc,
+change the masses, springs, dampers and the disc's size by their grips as it runs, and watch each body's forces
+beside it, the contact force in both, equal and opposite. The Two ways tab plots that force from the run and the
+grip it needs; measured from the walls instead, both matrices couple and the frequencies stay put.
 
-The page's second system is a double pendulum. Its free-body diagram needs rod 2's pull, found and
-eliminated; Lagrange's equations never see it. Its whole equations are nonlinear, and it is linearized only
-after differentiating, in the rods' angles or the elbow's bend. Released, it swings by the whole equations
-(DOP853, the energy held to 10⁻¹⁰) beside the linear model. Released high, a twin a millionth of a radian
-further over drifts away exponentially: chaos.
+The page's second system is a double pendulum. Its free-body diagrams need the rods' pulls, found and
+eliminated; Lagrange's equations never see them. Its whole equations are nonlinear and run live beside the
+linear ones from the same release, and a twin a millionth of a radian further over: let go from high up, the
+twin drifts away exponentially (chaos).
 
-![Deriving the equations page, moments about the front axle: in x<sub>P</sub> and θ at P = 1.2 m ahead of G both M and K couple, the free-body diagram's moment balance about P keeps G's inertia force, and leaving it out (J<sub>P</sub>θ̈ = ΣM<sub>P</sub>) would give 0.932 and 1.38 Hz instead of 1.25 and 1.41](images/deriving_equations.png)
+![Deriving the equations page: the block pulled and let go, the disc trading the motion with it; each body's forces beside them, the contact force F<sub>t</sub> on both, and the Two ways tab plotting it from the run](images/deriving_equations.png)
 
-![Deriving the equations page, the double pendulum released at 120° and 120°: two releases 10⁻⁶ rad apart drift apart exponentially, the difference doubling every 0.49 s, until by 8 s they are radians apart; the lower bob's trail loops over the top](images/deriving_pendulum.png)
+![Deriving the equations page: the double pendulum let go from 120° and 150°, its linear ghost far off and its twin, let go a millionth of a radian further over, already radians away](images/deriving_pendulum.png)
 
 ## Coordinates & bases
 

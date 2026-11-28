@@ -2690,7 +2690,7 @@ def test_every_theory_tab_fits_a_1280_px_window(app):
 
 
 def test_deriving_derivations_fit_a_1280_px_window(main_window, app):
-    """The Free body and Lagrange tabs' matrices sit two to a line: three side by side overflowed the tab at
+    """The Equations and Two ways tabs' matrices sit two to a line: three side by side overflowed the tab at
     1280 px, and before that wrapped their numbers ("12 / 00" for 1200)."""
     from PySide6 import QtGui
 
@@ -2721,9 +2721,9 @@ def test_deriving_derivations_fit_a_1280_px_window(main_window, app):
     p = w.deriving_page
     w.pages.setCurrentWidget(p)
     bad = []
-    for system in (deriving.CAR, deriving.PENDULUM):
+    for system in (deriving.DISC, deriving.PENDULUM):
         p.system.setCurrentIndex(system)
-        for browser in (p.fbd, p.lagrange):
+        for browser in (p.equations, p.two_ways):
             p.tabs.setCurrentWidget(browser)
             for _ in range(3):
                 app.processEvents()
@@ -5089,7 +5089,7 @@ def test_run_button_reads_start_pause_resume(app):
 def test_responses_wait_for_start_and_trials_start_them(app):
     """A page that simulates a response opens at rest, waiting for Start; a mode shape moves on its own; a trial
     starts the motion."""
-    from vib_tutorial.gui import deriving, frame_builder, rigid_mounts
+    from vib_tutorial.gui import frame_builder, rigid_mounts
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
@@ -5120,10 +5120,8 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     p = w.deriving_page
     w.pages.setCurrentWidget(p)
     app.processEvents()
-    assert p.show_box.currentIndex() != deriving.SHOW_MOTION and p.running  # a mode swings on its own
-    p.show_box.setCurrentIndex(deriving.SHOW_MOTION)
-    assert not p.running and p.run_button.text() == "Start" and p._time == 0.0
-    p.load_trial(next(i for i, t in enumerate(deriving.TRIALS) if t.show == deriving.SHOW_MOTION))
+    assert not p.running and p.run_button.text() == "Start" and p.live.t == 0.0  # live: at rest until plucked
+    p.load_trial(0)
     assert p.running and p.loop.timer.isActive()
 
     p = w.mounts_page
