@@ -6,8 +6,10 @@
 - `rk4(rhs, z0, h, steps, keep)`: many steps of an autonomous z' = rhs(z), every `keep`-th state; z may hold many
   systems side by side (z[state, case]), or one as floats (Self-excited's sweeps and runs).
 
-The Numerical integration page's RK4 (`core/integration.py`) stays its own: it is what that page teaches, written
-out beside the other schemes. Working on it: `tests/test_ode.py`; the models' own tests check their runs.
+A model with books to keep alongside (a damper's work) steps them as extra components of its state, so they get
+the same weights (Pendulums' and Deriving's steppers). The Numerical integration page's RK4 (`core/integration.py`)
+stays its own: it is what that page teaches, written out beside the other schemes; `tests/test_ode.py` fails on any
+other copy. Working on it: `tests/test_ode.py`; the models' own tests check their runs.
 """
 
 from __future__ import annotations
