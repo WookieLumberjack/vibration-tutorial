@@ -22,20 +22,11 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from ..core import (
-    ChainSystem,
-    ModalResult,
-    frf,
-    friction_frf,
-    friction_transmissibility,
-    modal_analysis,
-    transmissibility,
-)
-from ..view_models.text import number as sig
+from ..view_models import simulation as vm
+from ..view_models.simulation import ModeEntry, rotate
 from .axes import log_axes
 from .layouts import FitColumns, header_tip
-from .modes import Method, ModeEntry, time_constant_text
-from .style import colors
+from .style import colors, role
 from .theming import add_legend
 
 MAX_POINTS = 3000
@@ -328,117 +319,46 @@ class Decimator:
 
 
 class ModalTable(QtWidgets.QTableWidget):
-    CLASSICAL_HEADERS = ["Mode", "fₙ [Hz]", "ζ modal", "ζ exact", "f damped", "ζ friction"]
-    CLASSICAL_TIPS = [
-        "Mode number (ordered by undamped natural frequency)",
-        "Undamped natural frequency: Kφ = ω²Mφ",
-        "Modal damping ratio φᵀCφ / (2ωₙ) using the undamped (mass-normalized) mode shape. "
-        "Exact only for proportional damping.",
-        "Exact damping ratio from the complex eigenvalue λ of the state matrix: -Re(λ)/|λ|",
-        "Damped natural frequency Im(λ)/2π, in Hz",
-        "<p>Equivalent viscous damping ratio of the Coulomb friction, for the mode vibrating with "
-        "the <i>Initial displacement</i> below at the mass that moves most.</p>"
-        "<p>Friction takes a fixed amplitude ΔA per cycle out of the mode (4F<sub>f</sub>/k for a "
-        "single mass), whatever its size; a damper with ratio ζ takes about 2πζA. Matching the "
-        "two gives ζ = ΔA / 2πA, the energy-equivalent damper c<sub>eq</sub> = 4F<sub>f</sub>/πωX. "
-        "It falls as the amplitude grows: friction damps small motions most.</p>"
-        "<p>Add it to ζ exact for the total. It assumes the motion stays in the mode shape, which "
-        "friction, being nonlinear, only roughly allows.</p>",
-    ]
-    FRICTION_COLUMN = 5
-    STATE_SPACE_HEADERS = ["λ #", "λ [1/s]", "|λ|/2π [Hz]", "ζ", "f damped"]
-    STATE_SPACE_TIPS = [
-        "Eigenvalue number: all 2N eigenvalues of the state matrix A, ordered by |λ|. "
-        "λ* marks the complex conjugate of another row.",
-        "<p>Eigenvalue of A. Re(λ) = σ is the decay rate, Im(λ) = ±ω<sub>d</sub> the oscillation frequency. "
-        "Oscillatory eigenvalues come in conjugate pairs; real ones are non-oscillatory.</p>",
-        "Natural frequency ωₙ = |λ| (for a real eigenvalue this is only a decay rate)",
-        "Damping ratio -Re(λ)/|λ|, exact for any damping",
-        "Damped frequency |Im(λ)|/2π, in Hz. For a real eigenvalue: its decay time constant τ = -1/λ",
-    ]
+    """The modes as a table (`view_models.simulation.table_view`), one row a mode, its first cell in its color."""
+
     MAX_VISIBLE_ROWS = 10  # the 2N table scrolls beyond this
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(0, len(self.CLASSICAL_HEADERS), parent)
+        super().__init__(0, len(vm.CLASSICAL_HEADERS), parent)
         self.verticalHeader().setVisible(False)
         self.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
         FitColumns(self)
-        self.method: Method | None = None
+        self.headers: tuple[str, ...] = ()
 
-    def set_result(
-        self, result: ModalResult, method: Method, entries: list[ModeEntry], friction_zeta: np.ndarray | None = None
-    ) -> None:
-        """Show `result`; `friction_zeta` (one per mode) adds the classical table's friction column."""
-        if method is not self.method:
-            self.method = method
+    def set_view(self, view: vm.TableView) -> None:
+        """Show the table `view`; a new method's headers clear the selection."""
+        if view.headers != self.headers:
+            self.headers = view.headers
             self.clearSelection()
             self.setCurrentCell(-1, -1)
-            classical = method is Method.CLASSICAL
-            headers = self.CLASSICAL_HEADERS if classical else self.STATE_SPACE_HEADERS
-            tips = self.CLASSICAL_TIPS if classical else self.STATE_SPACE_TIPS
-            self.setColumnCount(len(headers))
-            self.setHorizontalHeaderLabels(headers)
-            for col, tip in enumerate(tips):
+            self.setColumnCount(len(view.headers))
+            self.setHorizontalHeaderLabels(list(view.headers))
+            for col, tip in enumerate(view.tips):
                 header_tip(self, col, tip)
-        if method is Method.CLASSICAL:
-            rows = self._classical_rows(result, friction_zeta)
-            self.setColumnHidden(self.FRICTION_COLUMN, friction_zeta is None)
-        else:
-            rows = self._state_space_rows(result)
+        for col in range(len(view.headers)):
+            self.setColumnHidden(col, col in view.hidden)
         selected = self.currentRow() if self.selectedItems() else -1
-        self.setRowCount(len(rows))
-        for r, (cells, entry) in enumerate(zip(rows, entries)):
+        self.setRowCount(len(view.rows))
+        for r, (cells, color) in enumerate(zip(view.rows, view.colors)):
             for c, text in enumerate(cells):
                 item = QtWidgets.QTableWidgetItem(text)
                 item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
                 if c == 0:
-                    item.setForeground(pg.mkColor(entry.color))
+                    item.setForeground(pg.mkColor(role(color)))
                 self.setItem(r, c, item)
-        if 0 <= selected < len(rows):
+        if 0 <= selected < len(view.rows):
             self.selectRow(selected)
         # Size to fit the rows so the mode-shape plot gets the spare space.
         height = self.horizontalHeader().height() + 2 * self.frameWidth()
         height += sum(self.rowHeight(r) for r in range(min(self.rowCount(), self.MAX_VISIBLE_ROWS)))
         self.setFixedHeight(height)
-
-    @staticmethod
-    def _classical_rows(result: ModalResult, friction_zeta: np.ndarray | None) -> list[list[str]]:
-        rows = []
-        for r, mode in enumerate(result.modes):
-            d = mode.damped
-            rows.append(
-                [
-                    str(mode.index),
-                    f"{sig(mode.fn_hz, 4)}",
-                    "rigid" if math.isnan(mode.zeta_modal) else f"{mode.zeta_modal:.4f}",
-                    f"{d.zeta:.4f}" if d else "overdamped",
-                    f"{sig(d.fd_hz, 4)}" if d else "—",
-                    "—" if friction_zeta is None or math.isnan(friction_zeta[r]) else f"{friction_zeta[r]:.4f}",
-                ]
-            )
-        return rows
-
-    @staticmethod
-    def _state_space_rows(result: ModalResult) -> list[list[str]]:
-        rows = []
-        for m in result.complex_modes:
-            lam = m.eigenvalue
-            if m.is_oscillatory:
-                conj = m.conjugate is not None and m.conjugate < m.index
-                rows.append(
-                    [
-                        f"{m.index} = λ{m.conjugate}*" if conj else str(m.index),
-                        f"{sig(lam.real, 4)} {'−' if lam.imag < 0 else '+'} {sig(abs(lam.imag), 4)}i",
-                        f"{sig(m.fn_hz, 4)}",
-                        f"{m.zeta:.4f}",
-                        f"{sig(m.fd_hz, 4)}",
-                    ]
-                )
-            else:
-                rows.append([str(m.index), f"{sig(lam.real, 4)}", "—", "real", time_constant_text(lam.real)])
-        return rows
 
 
 class ModeShapePlot(pg.PlotWidget):
@@ -479,9 +399,9 @@ class ModeShapePlot(pg.PlotWidget):
         self.curves = []
         for e in entries:
             curve = self.plot(
-                pen=pg.mkPen(e.color, width=2),
+                pen=pg.mkPen(role(e.color), width=2),
                 symbol="s",
-                symbolBrush=e.color,
+                symbolBrush=role(e.color),
                 symbolPen=None,
                 symbolSize=9,
             )
@@ -496,7 +416,7 @@ class ModeShapePlot(pg.PlotWidget):
     def set_highlight(self, r: int | None) -> None:
         self.highlight = r if r is not None and r < len(self.curves) else None
         for i, (c, e) in enumerate(zip(self.curves, self.entries)):
-            color = pg.mkColor(e.color)
+            color = pg.mkColor(role(e.color))
             dim = self.highlight is not None and i != self.highlight
             if dim:
                 color.setAlpha(50)
@@ -518,11 +438,6 @@ class ModeShapePlot(pg.PlotWidget):
         xs = np.arange(len(self.entries[0].shape) + 1)
         for c, e in zip(self.curves, self.entries):
             c.setData(xs, np.concatenate([[0.0], rotate(e, theta).real]))
-
-
-def rotate(entry: ModeEntry, theta: float) -> np.ndarray:
-    """ψ e^{±iθ}: a mode's complex amplitudes at phase theta (static if non-oscillatory)."""
-    return entry.shape * complex(math.cos(theta), entry.spin * math.sin(theta))
 
 
 class PhasorPlot(pg.PlotWidget):
@@ -656,38 +571,6 @@ class PhasorPanel(QtWidgets.QWidget):
                 self.table.setItem(i, c, item)
 
 
-UNDAMPED = 1e-9  # a mode's ζ at most this is undamped: its fₙ is left off the FRF grid
-
-
-def frequency_grid(result: ModalResult, points: int) -> np.ndarray:
-    """Log-spaced FRF frequencies [Hz] spanning the modes, plus every peak."""
-    freqs_n = np.array([m.fn_hz for m in result.modes])
-    # A rigid-body mode's frequency is 0 up to rounding; H is singular there.
-    freqs_n = freqs_n[freqs_n > 1e-6 * max(freqs_n.max(), 1e-300)]
-    lo = 0.2 * freqs_n.min() if freqs_n.size else 0.1
-    hi = 2.5 * freqs_n.max() if freqs_n.size else 10.0
-    f = np.geomspace(lo, hi, points)
-    # Include the damped peaks so lightly damped resonances are not clipped. An undamped mode's peak is
-    # infinite and H singular on it, so it gets two points either side instead (a single undamped mass's
-    # k − ω²m is exactly 0 there). Undamped up to rounding too: a damper at a mode's node leaves it a ζ of 1e-32.
-    peaks = [
-        m.damped.fd_hz
-        for m in result.modes
-        if m.damped is not None and m.damped.zeta > UNDAMPED and lo < m.damped.fd_hz < hi
-    ]
-    on = [m.fn_hz for m in result.modes if m.fn_hz in freqs_n and m.zeta_modal > UNDAMPED]
-    near = [
-        m.fn_hz * (1 + s)
-        for m in result.modes
-        if m.fn_hz in freqs_n and not m.zeta_modal > UNDAMPED
-        for s in (-1e-6, 1e-6)
-    ]
-    return np.unique(np.concatenate([f, peaks, on, near]))
-
-
-FRICTION_POINTS = 600  # describing-function curves: friction rounds the peaks, so fewer points do
-
-
 class FrfPlot(pg.GraphicsLayoutWidget):
     """Receptance |X_i / F| and phase for a force at the target mass, or transmissibility |X_i / X_g|."""
 
@@ -710,7 +593,7 @@ class FrfPlot(pg.GraphicsLayoutWidget):
         self.phase_curves: list[pg.PlotDataItem] = []
         self.mode_lines: list[pg.InfiniteLine] = []
         self.friction_curves: list[tuple[pg.PlotItem, pg.PlotDataItem]] = []
-        self._friction_args: tuple | None = None  # what the friction curves need; drawn when shown
+        self._friction_args: vm.FrictionArgs | None = None  # what the friction curves need; drawn when shown
         self._friction_stale = False  # the curves don't match _friction_args yet
         self.drive_lines = [pg.InfiniteLine(angle=90) for _ in range(2)]
         self.mag.addItem(self.drive_lines[0])
@@ -722,71 +605,33 @@ class FrfPlot(pg.GraphicsLayoutWidget):
         for line in self.drive_lines:
             line.setPen(pg.mkPen(colors.force, width=2, style=QtCore.Qt.PenStyle.DashLine))
 
-    def set_system(
-        self,
-        system: ChainSystem,
-        result: ModalResult,
-        input_dof: int,
-        base: bool = False,
-        reference: ChainSystem | None = None,
-        friction_amplitude: float | None = None,
-    ) -> None:
-        """Receptance for a force at input_dof, or with base=True the transmissibility from the ground.
-
-        A reference system (fewer masses: the chain without its absorber) is drawn thin and dashed,
-        unless the force is on a mass it lacks. With friction_amplitude (the force in N, or the
-        ground motion in m) and friction on the chain, the describing-function response at that
-        amplitude is drawn dash-dot; it takes a while, so only when the plot is on screen.
-        """
-        f = frequency_grid(result, 1500)
-        lo, hi = f[0], f[-1]
-        if reference is not None and not base and input_dof >= reference.n:
-            reference = None
-        if reference is not None:
-            # Its resonant peaks, so a lightly damped one is not clipped (its undamped fₙ is
-            # left out: an undamped absorber tuned to it would put an exact zero there).
-            peaks = [m.damped.fd_hz for m in modal_analysis(reference).modes if m.damped is not None]
-            f = np.union1d(f, [p for p in peaks if lo < p < hi])
-        freqs_n = np.array([m.fn_hz for m in result.modes if lo < m.fn_hz])
-        H = transmissibility(system, f) if base else frf(system, f, input_dof)
-        self.mag.setLabel("left", "|X / X<sub>g</sub>|" if base else "|X / F|  [m/N]")
-
+    def set_view(self, view: vm.FrfView) -> None:
+        """Draw `view` (`view_models.simulation.frf_view`): its describing-function curves, which take a while,
+        only once the plot is on screen."""
+        f = view.freqs
+        self.mag.setLabel("left", view.label)
         for c in self.mag_curves + self.mode_lines:
             self.mag.removeItem(c)
         for c in self.phase_curves:
             self.phase.removeItem(c)
         self.mag.legend.clear()
         self.mag_curves, self.phase_curves = [], []
-        for i in range(system.n):
-            pen = pg.mkPen(colors.mass[i], width=2)
-            self.mag_curves.append(self.mag.plot(f, np.abs(H[:, i]), pen=pen, name=f"x{i + 1}"))
-            ph = np.degrees(np.unwrap(np.angle(H[:, i])))
-            self.phase_curves.append(self.phase.plot(f, ph, pen=pen))
-        if reference is not None:
-            H0 = transmissibility(reference, f) if base else frf(reference, f, input_dof)
-            for i in range(reference.n):
-                pen = pg.mkPen(colors.mass[i], width=1.5, style=QtCore.Qt.PenStyle.DashLine)
-                self.mag_curves.append(self.mag.plot(f, np.abs(H0[:, i]), pen=pen))
-
+        for curve in view.curves:
+            pen = _pen(curve)
+            self.mag_curves.append(self.mag.plot(f, curve.magnitude, pen=pen, name=curve.name))
+            if curve.phase is not None:
+                self.phase_curves.append(self.phase.plot(f, curve.phase, pen=pen))
         self.mode_lines = []
-        for r, fn in enumerate(freqs_n):
+        for fn, color in view.mode_lines:
             line = pg.InfiniteLine(
-                pos=math.log10(fn),
-                angle=90,
-                pen=pg.mkPen(colors.mode[r % len(colors.mode)], width=1, style=QtCore.Qt.PenStyle.DotLine),
+                pos=math.log10(fn), angle=90, pen=pg.mkPen(role(color), width=1, style=QtCore.Qt.PenStyle.DotLine)
             )
             self.mag.addItem(line)
             self.mode_lines.append(line)
-        source = "Ground motion" if base else f"Force at m{input_dof + 1}"
-        without = f" · thin dashed: without m{system.n}" if reference is not None else ""
-        with_friction = ""
-        self._friction_args = None
-        if friction_amplitude and system.friction.any():
-            amount = f"{sig(1e3 * friction_amplitude)} mm" if base else f"{sig(friction_amplitude)} N"
-            with_friction = f" · dash-dot: friction at {amount}"
-            self._friction_args = (system, frequency_grid(result, FRICTION_POINTS), input_dof, base, friction_amplitude)
+        self._friction_args = view.friction
         self._friction_stale = True
-        self.mag.setTitle(f"{source} · dotted: fₙ · dashed: drive{without}{with_friction}", size="10pt")
+        self.mag.setTitle(view.title, size="10pt")
+        lo, hi = view.span
         self.mag.setXRange(math.log10(lo), math.log10(hi), padding=0)
         self._draw_friction()
 
@@ -799,24 +644,15 @@ class FrfPlot(pg.GraphicsLayoutWidget):
         if not (self._friction_stale and self.isVisible()):
             return  # up to date, or drawn when shown
         self._friction_stale = False
-        for plot, curve in self.friction_curves:
-            plot.removeItem(curve)
+        for plot, item in self.friction_curves:
+            plot.removeItem(item)
         self.friction_curves = []
         if self._friction_args is None:
             return
-        system, f, input_dof, base, amplitude = self._friction_args
-        response = (
-            friction_transmissibility(system, f, amplitude) if base else friction_frf(system, f, input_dof, amplitude)
-        )
-        H = response.X / amplitude
-        H[response.stuck] = np.nan  # a mass held by friction: no point on log axes
-        for i in range(system.n):
-            pen = pg.mkPen(colors.mass[i], width=2, style=QtCore.Qt.PenStyle.DashDotLine)
-            mag = np.abs(H[:, i])
-            ph = np.degrees(np.angle(H[:, i]))
-            ok = np.isfinite(ph)
-            ph[ok] = np.degrees(np.unwrap(np.radians(ph[ok])))
-            for plot, y in ((self.mag, mag), (self.phase, ph)):
+        f, curves = vm.friction_view(self._friction_args)
+        for curve in curves:
+            pen = _pen(curve)
+            for plot, y in ((self.mag, curve.magnitude), (self.phase, curve.phase)):
                 self.friction_curves.append((plot, plot.plot(f, y, pen=pen, connect="finite")))
 
     def set_drive(self, freq_hz: float | None) -> None:
@@ -824,3 +660,16 @@ class FrfPlot(pg.GraphicsLayoutWidget):
             line.setVisible(freq_hz is not None and freq_hz > 0)
             if freq_hz:
                 line.setValue(math.log10(freq_hz))
+
+
+STYLES = {
+    "solid": QtCore.Qt.PenStyle.SolidLine,
+    "dash": QtCore.Qt.PenStyle.DashLine,
+    "dashdot": QtCore.Qt.PenStyle.DashDotLine,
+}
+
+
+def _pen(curve: vm.FrfCurve):
+    """An FRF curve's pen: its role's color, thinner dashed for the chain without its absorber."""
+    width = 1.5 if curve.style == "dash" else 2
+    return pg.mkPen(role(curve.color), width=width, style=STYLES[curve.style])

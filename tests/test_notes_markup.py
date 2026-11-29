@@ -29,11 +29,7 @@ def files_of(page: str) -> list[str]:
     """The notes files page `page`'s module loads (`load_notes("name"`)."""
     from vib_tutorial.gui.links import page_module
 
-    if page == "sim_page":
-        module = "vib_tutorial.gui.background"
-    else:
-        module = page_module(page).__name__
-    return _notes_in(module)
+    return _notes_in(page_module(page).__name__)
 
 
 def _notes_in(module: str) -> list[str]:
@@ -43,7 +39,7 @@ def _notes_in(module: str) -> list[str]:
 
     source = Path(importlib.import_module(module).__file__ or "").read_text(encoding="utf-8")
     found = re.findall(r'load_notes\(\s*"([a-z_]+)"', source)
-    for name in re.findall(r"from \.(\w+) import [^\n]*\b(?:THEORY|NOTES|BACKGROUND)_HTML\b", source):
+    for name in re.findall(r"from \.(\w+) import [^\n]*\b(?:THEORY|NOTES)_HTML\b", source):
         found += _notes_in(module.rsplit(".", 1)[0] + "." + name)
     return found
 
@@ -244,7 +240,7 @@ def test_a_figures_labels_are_measured_without_qt_as_qt_would(app):
 # ------------------------------------------------------------------ the browser
 def test_every_theory_tab_is_a_notes_browser():
     """A browser given a page's notes is a NotesBrowser, or its equations and figures don't draw."""
-    notes = re.compile(r"(\S+)\.setHtml\((?:NOTES_HTML|THEORY_HTML|BACKGROUND_HTML|self\._notes_html|notes_html\(\))")
+    notes = re.compile(r"(\S+)\.setHtml\((?:NOTES_HTML|THEORY_HTML|self\._notes_html|notes_html\(\))")
     made = re.compile(r"(\S+) = (QtWidgets\.QTextBrowser|NotesBrowser)\(")
     bad = []
     for path in sorted(GUI.glob("*.py")):

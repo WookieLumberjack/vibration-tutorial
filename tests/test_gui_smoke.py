@@ -462,7 +462,7 @@ def test_state_space_method(app):
     import numpy as np
 
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.modes import Method
+    from vib_tutorial.view_models.simulation import Method
 
     w = MainWindow()
     w.sim_page.params.rows[0][3].setValue(15.0)  # non-proportional
@@ -974,13 +974,13 @@ def test_modal_coordinates_view(app):
     import numpy as np
 
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.modes import Method
+    from vib_tutorial.view_models.simulation import Method
 
     w = MainWindow()
     w.sim_page.params.rows[0][3].setValue(15.0)  # non-proportional: classical coordinates couple
     n = w.sim_page.sim.system.n
     w.sim_page.coords_combo.setCurrentIndex(1)
-    assert w.sim_page.modal_view and len(w.sim_page.time_plot.x_curves) == n
+    assert w.sim_page.coords == "Modal" and len(w.sim_page.time_plot.x_curves) == n
     assert w.sim_page.time_plot.x_curves[0].name() == "Mode 1"
 
     def release_and_run(row):
@@ -1029,11 +1029,11 @@ def test_energy_time_history(app):
     import numpy as np
 
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.simulation_page import ENERGY_CURVES
+    from vib_tutorial.view_models.simulation import ENERGY_CURVES
 
     w = MainWindow()
     w.sim_page.coords_combo.setCurrentIndex(2)
-    assert w.sim_page.energy_view and not w.sim_page.modal_view
+    assert w.sim_page.coords == "Energy"
     assert [c.name() for c in w.sim_page.time_plot.x_curves] == [name for name, _ in ENERGY_CURVES]
     w.sim_page.table.selectRow(0)
     w.sim_page._release_mode()
@@ -1081,10 +1081,10 @@ def test_static_friction_ratio_reaches_the_simulator(app):
 
 def test_modal_table_friction_column(app):
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.modes import Method
+    from vib_tutorial.view_models.simulation import CLASSICAL_HEADERS, FRICTION_COLUMN, STATE_SPACE_HEADERS, Method
 
     w = MainWindow()
-    table, column = w.sim_page.table, w.sim_page.table.FRICTION_COLUMN
+    table, column = w.sim_page.table, FRICTION_COLUMN
     assert table.isColumnHidden(column)  # no friction by default
     w.sim_page.params.rows[0][4].setValue(0.5)
     w.sim_page.params._copy_first_row()
@@ -1094,9 +1094,9 @@ def test_modal_table_friction_column(app):
     assert float(table.item(0, column).text()) == pytest.approx(zeta / 2, abs=1e-4)
     # The state-space table has one column fewer; coming back restores the friction column.
     w.sim_page.method_combo.setCurrentIndex(list(Method).index(Method.STATE_SPACE))
-    assert table.columnCount() == len(table.STATE_SPACE_HEADERS)
+    assert table.columnCount() == len(STATE_SPACE_HEADERS)
     w.sim_page.method_combo.setCurrentIndex(list(Method).index(Method.CLASSICAL))
-    assert table.columnCount() == len(table.CLASSICAL_HEADERS) and not table.isColumnHidden(column)
+    assert table.columnCount() == len(CLASSICAL_HEADERS) and not table.isColumnHidden(column)
     w.close()
 
 
@@ -1109,7 +1109,7 @@ def test_element_forces_view(app):
     w = MainWindow()
     assert not w.sim_page.element_combo.isVisibleTo(w)
     w.sim_page.coords_combo.setCurrentIndex(3)
-    assert w.sim_page.forces_view and w.sim_page.element_combo.isVisibleTo(w)
+    assert w.sim_page.practice_state().coords == "Element forces" and w.sim_page.element_combo.isVisibleTo(w)
     n = w.sim_page.sim.system.n
     assert [c.name() for c in w.sim_page.time_plot.x_curves] == [f"k{i + 1}" for i in range(n)]
     # A step force at the tip: once the motion settles, every spring carries it.
@@ -2633,7 +2633,7 @@ def test_rotor_hidden_tabs_draw_when_shown(app, monkeypatch):
 def test_window_fits_a_1280_px_screen(app, request):
     """No page holds the window wider than 1280 px or taller than 720, even with its widest controls showing."""
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.modes import Method
+    from vib_tutorial.view_models.simulation import Method
 
     request.addfinalizer(lambda font=app.font(): app.setFont(font))  # noqa: B008 (the font now, kept)
     _windows_font(app)
@@ -3455,7 +3455,7 @@ def test_history_keeps_every_stride_th_step_of_a_fast_chain(app):
 
     from vib_tutorial.core.model import ChainSystem
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.simulation_page import STORE_PER_PERIOD
+    from vib_tutorial.view_models.simulation import STORE_PER_PERIOD
 
     w = MainWindow()
     w.pages.setCurrentWidget(w.sim_page)
@@ -5649,13 +5649,13 @@ def test_the_simulation_page_hidden_draws_a_chain_sent_from_elsewhere_when_it_sh
     from vib_tutorial.gui import plots
 
     drawn: list[int] = []
-    set_system = plots.FrfPlot.set_system
+    set_view = plots.FrfPlot.set_view
 
-    def counted(self, system, *args, **kwargs):
-        drawn.append(system.n)
-        return set_system(self, system, *args, **kwargs)
+    def counted(self, view):
+        drawn.append(sum(c.style == "solid" for c in view.curves))  # a curve per mass
+        return set_view(self, view)
 
-    monkeypatch.setattr(plots.FrfPlot, "set_system", counted)
+    monkeypatch.setattr(plots.FrfPlot, "set_view", counted)
     w = main_window
     sim = w.sim_page
     w.pages.setCurrentWidget(w.energy_page)

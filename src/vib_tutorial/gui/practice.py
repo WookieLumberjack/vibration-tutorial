@@ -36,10 +36,6 @@ TICK = "✓ "
 
 def problems(name: str) -> tuple[Problem, ...]:
     """Page `name`'s practice problems, from its module (without building the page)."""
-    if name == "sim_page":
-        from .sim_trials import PROBLEMS
-
-        return PROBLEMS
     return getattr(links.page_module(name), "PROBLEMS", ())
 
 

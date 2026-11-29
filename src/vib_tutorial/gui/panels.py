@@ -8,12 +8,12 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..core import ChainSystem, ForceController, ForceKind, ForceSettings
 from ..core.model import DEFAULT_DAMPING, DEFAULT_MASS, DEFAULT_STIFFNESS
 from ..core.presets import Preset, presets
+from ..view_models.simulation import ModeEntry
 from ..view_models.text import fixed
 from ..view_models.text import number as sig
 from . import weak
 from .layouts import FlowLayout, ResetButton, form_layout, group, wrapped
 from .live_label import LiveLabel
-from .modes import ModeEntry
 from .style import MAX_DOF, colors, text_on
 from .theming import mute
 from .transport import space_to_focus, speed_text, watch_focus

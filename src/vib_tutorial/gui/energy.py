@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
-import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..view_models.simulation import EnergyState
 from ..view_models.text import fmt
 from .layouts import wrapped
 from .style import colors
@@ -50,22 +48,6 @@ BY_MODE_TIP = (
 
 def fmt_energy(joules: float) -> str:
     return "0 J" if abs(joules) < 1e-15 else fmt(joules, "J", largest="", smallest="p")
-
-
-@dataclass
-class EnergyState:
-    kinetic: float = 0.0
-    potential: float = 0.0
-    modal: np.ndarray = field(default_factory=lambda: np.zeros(0))
-    added: float = 0.0
-    work: float = 0.0
-    dissipated: float = 0.0
-    friction: float = 0.0
-    relative: bool = False  # modal holds the energy of the motion relative to a moving ground
-
-    @property
-    def stored(self) -> float:
-        return self.kinetic + self.potential
 
 
 class EnergyBars(QtWidgets.QWidget):
@@ -221,7 +203,7 @@ class EnergyPanel(QtWidgets.QWidget):
         self.view.setAccessibleName("Energy view")
         self.view.addItem("Energy: stored and balance", False)
         self.view.addItem("Energy: by mode", True)
-        self.view.currentIndexChanged.connect(self._on_view)
+        self.view.currentIndexChanged.connect(self.refresh_view)
         self.bars = EnergyBars()
         self.legend = wrapped()
         v = QtWidgets.QVBoxLayout(self)
@@ -229,13 +211,13 @@ class EnergyPanel(QtWidgets.QWidget):
         v.addWidget(self.view)
         v.addWidget(self.bars, 1)
         v.addWidget(self.legend)
-        self._on_view()
+        self.refresh_view()
 
     @property
     def by_mode(self) -> bool:
         return bool(self.view.currentData())
 
-    def _on_view(self) -> None:
+    def refresh_view(self) -> None:
         self.bars.by_mode = self.by_mode
         tip = BY_MODE_TIP if self.by_mode else BY_TYPE_TIP
         for w in (self.view, self.bars, self.legend):

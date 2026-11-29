@@ -428,10 +428,6 @@ def course_map(
 
 def trials_of(attr: str) -> tuple:
     """Page `attr`'s Things to try (its module imported, the page not built)."""
-    if attr == "sim_page":
-        from .sim_trials import TRIALS
-
-        return TRIALS
     return getattr(page_module(attr), "TRIALS", ())
 
 
@@ -648,12 +644,15 @@ NOTES_MODULES = {
     "rigid_body_page": "rigid_body_trials",
     "bases_page": "bases_trials",
     "state_page": "state_space_trials",
+    "sim_page": "sim_trials",
 }
 
 
 def page_module(attr: str):
-    """The module of page `attr` (imported now if it isn't yet: it imports Qt)."""
-    return importlib.import_module(f"vib_tutorial.gui.{PAGE_CLASSES[attr].split('.')[0]}")
+    """The module of page `attr` (imported now if it isn't yet: it imports Qt); the Simulation page's too, which the
+    main window builds itself."""
+    module = "simulation_page" if attr == "sim_page" else PAGE_CLASSES[attr].split(".")[0]
+    return importlib.import_module(f"vib_tutorial.gui.{module}")
 
 
 def page_class(attr: str) -> type:
