@@ -4,9 +4,11 @@ The page's state is a `PendulumTrial` (its trials, `practice_state()` and `load_
 a `live_pendulum.LivePendulum` built from it (`pendulum`), and each panel has a function here:
 
 - `info(p)`: J, the stiffness k<sub>θ</sub>, f<sub>n</sub> and T₀ under the boxes.
-- `free_body(p, θ, θ', ...)`: the moments about the pivot, a row each (the weight's, the spring's, the damper's, a
-  hand's holding it; the net Jθ''): the single oscillator's diagram turned. Under them, aside, the pull along the
-  string, rod or arm (`pull`), which passes through the pivot and has no moment.
+- `free_body(p, θ, θ', ...)`: the pendulum cut free at its pivot and drawn as it is (`free_body.Outline`): its
+  forces where they act (the weight at its center of mass, the string's pull or the pivot's push at the pivot;
+  their net ma at its center), then its moments about the pivot as arcs there (the weight's, the spring's, the
+  damper's, a hand's holding it; the net Jθ''): the single oscillator's diagram turned. The disk on its wire,
+  seen from above, has moments alone, its wire's pull (`pull`) listed but out of the plane.
 - The **Period** tab is built by hand, as the Single oscillator's frequency response is: each whole swing the
   pendulum makes lands a point, its measured period at its amplitude (`cycles`, `PeriodRecorder`), and the
   exact, Duffing and linear curves can be shown over the points once there are some (`period_view`). A damped
@@ -30,7 +32,7 @@ import numpy as np
 
 from ..core.pendulum import Kind, Pendulum, duffing_period, orbit, periods, phase_curve
 from ..core.practice import Placement, Prediction
-from .free_body import Arrow, ArrowScale, FreeBody, arrow
+from .free_body import Arrow, ArrowScale, FreeBody, Outline, arrow, force, turn_scale
 from .grips import Grip
 from .plot import Curve
 from .text import fmt
@@ -110,6 +112,20 @@ def pull(p: Pendulum, theta: float, omega: float) -> tuple[str, str, float]:
     return name, "Tₛ" if p.kind is Kind.SIMPLE else "R", m * (g * math.cos(theta) + p.arm * omega * omega)
 
 
+BODY = 1.2  # the body's length in the diagram (its units)
+BOB = 0.09  # a bob's radius there
+ARC = 0.16  # the first moment's arc's radius at the pivot, the next ones `ARC_STEP` further out
+ARC_STEP = 0.08
+
+
+def _axis(p: Pendulum, theta: float) -> tuple[np.ndarray, np.ndarray]:
+    """From the pivot toward the center of mass (a unit vector, y up), and the way it moves as θ grows."""
+    s, c = math.sin(theta), math.cos(theta)
+    if p.kind is Kind.INVERTED:
+        return np.array([s, c]), np.array([c, -s])
+    return np.array([s, -c]), np.array([c, s])
+
+
 def free_body(
     p: Pendulum,
     theta: float,
@@ -119,28 +135,105 @@ def free_body(
     aside_scale: ArrowScale | None = None,
     t: float = 0.0,
 ) -> FreeBody:
-    """The moments about the pivot at θ, θ' (+ along θ), N·m: the weight's ∓mgd sin θ (none on the disk, whose
-    weight hangs on the wire), the spring's −k<sub>t</sub>θ (the disk and the inverted pendulum), the damper's −cθ',
-    and while `held` the hand's, which balances them; the net Jθ''. Aside, the pull along the string (`pull`)."""
-    rows: list[Arrow] = []
-    if p.kind is not Kind.TORSION:
-        d = "L" if p.kind is not Kind.ROD else "d"
-        rows.append(
-            arrow("weight", f"mg{d} sin θ", -p.weight_moment * math.sin(theta), "energy.potential", "mg", "N·m")
+    """The pendulum cut free at its pivot, drawn as it is at θ: its forces where they act (the weight at its center
+    of mass, the pivot's push or the string's pull at the pivot, which together make its mass times its center's
+    acceleration, the dashed ma) and, under them, its moments about the pivot as arcs there (the weight's ∓mgd sin θ,
+    the spring's −k<sub>t</sub>θ, the damper's −cθ', and while `held` the hand's, which balances them; their sum
+    Jθ''). The disk on its wire, seen from above, has moments alone, its wire's pull (`pull`) out of the plane."""
+    if p.kind is Kind.TORSION:
+        return _disk(p, theta, omega, held, aside_scale, t)
+    m, g = p.mass, p.gravity
+    d = "L" if p.kind is not Kind.ROD else "d"
+    moments = [arrow("weight", f"mg{d} sin θ", -p.weight_moment * math.sin(theta), "energy.potential", unit="N·m")]
+    if p.kind is Kind.INVERTED:
+        moments.append(arrow("spring", "kₜθ", -p.torsion * theta, "energy.added", unit="N·m"))
+    moments.append(arrow("damper", "cθ̇", -p.damping * omega, "energy.dissipated", unit="N·m"))
+    if held:
+        moments.append(arrow("hand", "hand", float(p.moment(theta)), "muted", unit="N·m"))
+    total = math.fsum(a.value for a in moments)
+    moments.append(arrow("net", "Jθ̈", total, "strong", unit="N·m"))
+    alpha = total / p.inertia
+
+    e, tangent = _axis(p, theta)
+    a_g = p.arm * (alpha * tangent - omega * omega * e)  # the center of mass's acceleration
+    weight = np.array([0.0, -m * g])
+    reaction = m * a_g - weight
+    # the body along its axis from the pivot (0): the string or arm to its bob, the rod end to end
+    lo, hi = (p.arm - p.length / 2, p.arm + p.length / 2) if p.kind is Kind.ROD else (0.0, p.length)
+    lo, hi = min(lo, 0.0), max(hi, 0.0)
+    k = BODY / (hi - lo)
+    shift = 0.5 * (lo + hi) * k * e
+
+    def place(r: float) -> tuple[float, float]:
+        x, y = r * k * e - shift
+        return float(x), float(y)
+
+    pivot, centre = place(0.0), place(p.arm)
+    if p.kind is Kind.ROD:
+        a, b = place(p.arm - p.length / 2), place(p.arm + p.length / 2)
+        outline = Outline(bars=((*a, *b),), pins=(pivot,))
+    else:
+        outline = Outline(lines=((*pivot, *centre),), circles=((*centre, BOB),), pins=(pivot,))
+    name, symbol = ("string", "Tₛ") if p.kind is Kind.SIMPLE else ("pivot", "R")
+    forces = [
+        force("weight", "mg", weight, centre, "energy.potential"),
+        force(name, symbol, reaction, pivot, "structure"),
+    ]
+    net = force("net", "ma", m * a_g, centre, "strong")
+    largest = max(a.value for a in (*forces, net))
+    s = scale.update(t, largest) if scale is not None else (1.0 / largest if largest > 0 else 0.0)
+
+    # the arcs start pointing away from the body, + counterclockwise on the page (θ grows clockwise upright)
+    start = math.atan2(-e[1], -e[0])
+    sign = -1.0 if p.kind is Kind.INVERTED else 1.0
+    arcs = tuple(
+        Arrow(
+            a.name,
+            a.label,
+            sign * a.value,
+            a.role,
+            a.symbol,
+            a.unit,
+            pivot,
+            (math.cos(start), math.sin(start)),
+            ARC + ARC_STEP * i,
         )
-    if p.kind in (Kind.TORSION, Kind.INVERTED):
-        rows.append(arrow("spring", "kₜθ", -p.torsion * theta, "energy.added", unit="N·m"))
+        for i, a in enumerate(moments)
+    )
+    turn = turn_scale(aside_scale, t, max(abs(a.value) for a in arcs))
+    return FreeBody(tuple(forces), net, s, arcs, outline=outline, turn=turn)
+
+
+def _disk(p: Pendulum, theta: float, omega: float, held: bool, scale: ArrowScale | None, t: float) -> FreeBody:
+    """The disk seen from above, its moments about the wire as arcs (+ θ clockwise: the arcs' signs flipped), their
+    sum Jθ''; under them the wire's pull, which holds up its weight, out of the plane."""
+    rows = [arrow("spring", "kₜθ", -p.torsion * theta, "energy.added", unit="N·m")]
     rows.append(arrow("damper", "cθ̇", -p.damping * omega, "energy.dissipated", unit="N·m"))
     if held:
         rows.append(arrow("hand", "hand", float(p.moment(theta)), "muted", unit="N·m"))
     total = math.fsum(a.value for a in rows)
-    net = arrow("net", "Jθ̈", total, "strong", unit="N·m")
-    largest = max(abs(a.value) for a in (*rows, net))
-    s = scale.update(t, largest) if scale is not None else (1.0 / largest if largest > 0 else 0.0)
+    rows.append(arrow("net", "Jθ̈", total, "strong", unit="N·m"))
+    mark = (0.6 * math.sin(theta), 0.6 * math.cos(theta))
+    start = math.atan2(-mark[1], -mark[0])
+    arcs = [
+        Arrow(
+            a.name,
+            a.label,
+            -a.value,
+            a.role,
+            a.symbol,
+            a.unit,
+            (0.0, 0.0),
+            (math.cos(start), math.sin(start)),
+            0.2 + 0.1 * i,
+        )
+        for i, a in enumerate(rows)
+    ]
+    turn = turn_scale(scale, t, max(abs(a.value) for a in arcs))
     name, symbol, value = pull(p, theta, omega)
-    aside = arrow(name, symbol, value, "structure")
-    a = aside_scale.update(t, abs(value)) if aside_scale is not None else (1.0 / abs(value) if value else 0.0)
-    return FreeBody(tuple(rows), net, s, (aside,), a)
+    wire = arrow(name, symbol, value, "structure")
+    outline = Outline(lines=((0.0, 0.0, *mark),), circles=((0.0, 0.0, 0.6),), pins=((0.0, 0.0),))
+    return FreeBody(tuple(arcs[:-1]), arcs[-1], 0.0, (wire,), outline=outline, turn=turn)
 
 
 # ------------------------------------------------------------------ the period, built by hand

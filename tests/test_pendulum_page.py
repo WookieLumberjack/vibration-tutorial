@@ -124,9 +124,9 @@ def test_the_period_tabs_axes_keep_still_when_the_theory_is_shown(page):
     assert not points(page.points_item)
 
 
-def test_the_moments_beside_it_and_the_strings_pull_under_them(page):
+def test_the_pendulum_cut_free_beside_it_its_forces_then_its_moments(page):
     rows = page.forces.rows()
-    assert [s for s, _ in rows] == ["mg", "cθ̇", "Jθ̈", "Tₛ"]
+    assert [s for s, _ in rows] == ["mg", "Tₛ", "ma", "mgL sin θ", "cθ̇", "Jθ̈"]
     page.load_trial(trial("A disk"))
     page.forces._write_sizes()
     assert [s for s, _ in page.forces.rows()] == ["kₜθ", "cθ̇", "Jθ̈", "Tₛ"]

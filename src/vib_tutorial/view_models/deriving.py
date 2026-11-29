@@ -8,8 +8,8 @@ has a function here:
 - `disc_info`, `pendulum_info`: the system's numbers under its boxes.
 - `block_body`, `disc_body`: the forces on the block and on the disc now, each its own free-body diagram (+x), the
   contact force F<sub>t</sub> in both, equal and opposite; the disc's spin as an aside row (F<sub>t</sub>'s moment
-  about its center, Jθ̈). `bob_bodies`: each bob's forces across its rod (its equation of motion's direction),
-  its rod's pull aside.
+  about its center, Jθ̈). `bob_bodies`: each bob cut free at its rods, drawn as it is (`free_body.Outline`), its
+  weight, its rods' pulls along them and its mass times its acceleration in their own directions.
 - The **Equations** tab: `disc_equations` and `pendulum_equations`, Lagrange's derivation stepped through with the
   page's numbers in the coordinates picked (rich text).
 - The **Two ways** tab: `disc_two_ways` and `pendulum_two_ways`, the free-body diagrams' derivation beside
@@ -25,7 +25,7 @@ check the panels; the free-body diagrams' rows sum to the mass times the acceler
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -36,7 +36,7 @@ from ..core.double_pendulum import damping as joint_damping
 from ..core.practice import Placement, Prediction
 from . import live_disc_block as ldb
 from . import live_double_pendulum as ldp
-from .free_body import Arrow, ArrowScale, FreeBody, arrow
+from .free_body import ROOM, TURN, Arrow, ArrowScale, FreeBody, Outline, arrow, force, moment
 from .grips import Grip
 from .plot import Curve
 from .text import entry, fmt
@@ -184,7 +184,23 @@ def block_body(
     rows = _hand(rows, held)
     total = math.fsum(a.value for a in rows)
     net = arrow("net", "m₁ẍ", p.block * x_ddot if not held else total, "strong")
-    return _scaled(rows, net, (), scale, None, t)
+    body = _scaled(rows, net, (), scale, None, t)
+    left, top, post = -0.5 * BLOCK_W, 0.5 * BLOCK_H, -0.5 * BLOCK_W + 0.06
+    places = {
+        "wall spring": (left, 0.05),
+        "wall damper": (left, -0.07),
+        "floor": (0.0, -0.5 * BLOCK_H),
+        "axle spring": (post, POST_TOP),
+        "axle damper": (post, POST_TOP - 0.12),
+        "contact": (0.12, top),
+        "hand": (0.3, 0.0),
+        "net": (0.0, 0.0),
+    }
+    outline = Outline(
+        lines=((post, top, post, POST_TOP + 0.04),),
+        boxes=((left, -0.5 * BLOCK_H, 0.5 * BLOCK_W, 0.5 * BLOCK_H),),
+    )
+    return _in_plane(body, places, outline)
 
 
 def disc_body(
@@ -217,7 +233,35 @@ def disc_body(
     total = math.fsum(a.value for a in rows)
     net = arrow("net", "m₂(ẍ + s̈)", p.disc * (x_ddot + s_ddot) if not held else total, "strong")
     spin = arrow("spin", "Jθ̈", -fc * p.radius, "structure", unit="N·m")
-    return _scaled(rows, net, (spin,), scale, aside_scale, t)
+    body = _scaled(rows, net, (spin,), scale, aside_scale, t)
+    r = DISC_R
+    places = {
+        "axle spring": (0.0, 0.07),
+        "axle damper": (0.0, -0.07),
+        "contact": (0.0, -r),
+        "hand": (0.0, 0.2),
+        "net": (0.0, 0.0),
+    }
+    # Fₜ at the foot turns the disc counterclockwise on the page by r·Fₜ: the spin's arc, about its center
+    arc = moment("spin", "Jθ̈", fc * p.radius, "structure", (0.0, 0.0), math.pi / 2, 0.27)
+    room = ROOM * aside_scale.room if aside_scale is not None else 1.0  # the arc's share of the spin's scale
+    turn = TURN * body.aside_scale / room
+    planar = _in_plane(body, places, Outline(circles=((0.0, 0.0, r),), pins=((0.0, 0.0),), role="mass.1"))
+    return replace(planar, aside=(arc,), turn=turn)
+
+
+BLOCK_W, BLOCK_H = 1.2, 0.36  # the block cut free, in the diagram's units
+POST_TOP = 0.5  # its post's top, where the axle's spring and damper pull
+DISC_R = 0.45  # the disc cut free
+
+
+def _in_plane(body: FreeBody, places: dict[str, tuple[float, float]], outline: Outline) -> FreeBody:
+    """A body whose forces all lie along x, drawn as it is: each force from where it acts, + to the right."""
+
+    def placed(a: Arrow) -> Arrow:
+        return replace(a, value=abs(a.value), at=places[a.name], direction=(1.0 if a.value >= 0 else -1.0, 0.0))
+
+    return replace(body, arrows=tuple(placed(a) for a in body.arrows), net=placed(body.net), outline=outline)
 
 
 @dataclass(frozen=True)
@@ -255,39 +299,67 @@ def bob_forces(p: DoublePendulum, z: np.ndarray, held: bool = False) -> BobForce
     return BobForces(rod1, rod2, float(rod1 @ u1), float(rod2 @ u2))
 
 
+STUB = 0.5  # a rod's stub on a bob cut free (the diagram's units)
+BOB = 0.11
+
+
+def _bob(
+    k: str,
+    mass: float,
+    gravity: float,
+    rods: list[tuple[str, np.ndarray, np.ndarray]],
+    acc: np.ndarray,
+    held: bool,
+    scale: ArrowScale | None,
+    t: float,
+) -> FreeBody:
+    """Bob `k` cut free, drawn at 0 with its rods' stubs: its weight, each rod's pull along it, what else the rods
+    and joints push it with (their dampers' push across, or the hand's holding it) and the sum, its mass times its
+    acceleration. `rods`: each rod's (name, its force on the bob, the way along it from the bob)."""
+    at = (0.0, 0.0)
+    weight = np.array([0.0, -mass * gravity])
+    rows = [force("weight", f"m{k}g", weight, at, "energy.potential")]
+    along = np.zeros(2)
+    for name, push, way in rods:
+        pull = float(push @ way) * way
+        along += pull
+        rows.append(force(name, name, pull, at, "structure" if name == "rod 1" else "force"))
+    rest = mass * acc - weight - along  # across the rods: the dampers', or the hand's
+    if held:
+        rows.append(force("hand", "hand", rest, at, "muted"))
+    elif float(np.hypot(*rest)) > 1e-9 * mass * gravity:
+        rows.append(force("dampers", "dampers", rest, at, "energy.dissipated"))
+    net = force("net", f"m{k}a{k}", mass * acc, at, "strong")
+    largest = max(a.value for a in (*rows, net))
+    s = scale.update(t, largest) if scale is not None else (1.0 / largest if largest > 0 else 0.0)
+    stubs = tuple((BOB * float(w[0]), BOB * float(w[1]), STUB * float(w[0]), STUB * float(w[1])) for _, _, w in rods)
+    shape = Outline(lines=stubs, circles=((0.0, 0.0, BOB),), role="mass.0" if k == "₁" else "mass.1", room=1.8)
+    return FreeBody(tuple(rows), net, s, outline=shape)
+
+
 def bob_bodies(
     p: DoublePendulum,
     z: np.ndarray,
     held: bool = False,
     scales: tuple[ArrowScale, ArrowScale] | None = None,
-    aside: ArrowScale | None = None,
     t: float = 0.0,
 ) -> tuple[FreeBody, FreeBody]:
-    """Bob 1's and bob 2's forces across their rods (N, + the way its angle grows), where their equations of
-    motion are: the weight's part, rod 2's pull on bob 1, the joints' dampers (rods' pushes across, if any);
-    the net its mass times its acceleration across. Aside, each rod's pull along it."""
-    th1, th2 = float(z[0]), float(z[1])
+    """Each bob cut free at its rods, as it is now: its weight straight down, each rod's pull along the rod (rod 2
+    pulls bob 1 toward bob 2 as hard as it pulls bob 2 back), the joints' dampers' push across, or the hand's
+    while it holds them, and the net, its mass times its acceleration (its centripetal part along the rods too)."""
+    th1, th2, w1, w2 = (float(a) for a in z[:4])
     f = bob_forces(p, z, held)
-    n1 = np.array([math.cos(th1), math.sin(th1)])
-    n2 = np.array([math.cos(th2), math.sin(th2)])
-    g = p.gravity
-    w1 = -p.upper * g * math.sin(th1)
-    w2 = -p.lower * g * math.sin(th2)
-    rod2_on_1 = -float(f.rod2 @ n1)
-    own1 = float(f.rod1 @ n1) + float(f.rod2 @ n1)  # rod 1's own push across: its dampers' (0 without)
-    own2 = float(f.rod2 @ n2)
-    rows1 = [arrow("weight", "m₁g", w1, "energy.potential"), arrow("rod 2", "rod 2", rod2_on_1, "force")]
-    rows2 = [arrow("weight", "m₂g", w2, "energy.potential")]
-    if p.pivot_damping or p.elbow_damping:
-        rows1.append(arrow("dampers", "dampers", own1, "energy.dissipated"))
-        rows2.append(arrow("dampers", "dampers", own2, "energy.dissipated"))
-    rows1, rows2 = _hand(rows1, held), _hand(rows2, held)
-    net1 = arrow("net", "m₁a₁", math.fsum(a.value for a in rows1), "strong")
-    net2 = arrow("net", "m₂a₂", math.fsum(a.value for a in rows2), "strong")
+    if held:
+        acc1 = acc2 = np.zeros(2)
+    else:
+        acc1, acc2 = _kinematics(p, th1, th2, w1, w2, *swing_accelerations(p, th1, th2, w1, w2))
+    u1 = np.array([-math.sin(th1), math.cos(th1)])  # from bob 1 toward the pivot
+    u2 = np.array([-math.sin(th2), math.cos(th2)])  # from bob 2 toward bob 1
     s1, s2 = scales if scales is not None else (None, None)
-    pull1 = arrow("rod 1", "R₁", f.pull1, "structure")
-    pull2 = arrow("rod 2", "R₂", f.pull2, "structure")
-    return _scaled(rows1, net1, (pull1,), s1, aside, t), _scaled(rows2, net2, (pull2,), s2, aside, t)
+    rods1 = [("rod 1", f.rod1, u1), ("rod 2", -f.rod2, -u2)]
+    one = _bob("₁", p.upper, p.gravity, rods1, acc1, held, s1, t)
+    two = _bob("₂", p.lower, p.gravity, [("rod 2", f.rod2, u2)], acc2, held, s2, t)
+    return one, two
 
 
 # ------------------------------------------------------------------ the constraint forces from the run
