@@ -26,13 +26,13 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import ChainSystem, ModalResult, ModalTerm, frf_matrix, modal_analysis, modal_frf_terms
 from ..core.practice import Prediction, Problem, Question, Requirement, at_most, number, pick
+from ..view_models.simulation import frequency_grid
 from ..view_models.text import number as sig
 from . import chain_page, coalesce, frf_figures, weak
 from .layouts import ResetButton, form_layout, wrapped
 from .lesson import RunButton, TrialBox, three_panes
 from .links import load_notes, page_link
 from .notes_view import NotesBrowser
-from .plots import frequency_grid
 from .style import colors
 from .theming import add_legend, mute
 from .transport import Transport

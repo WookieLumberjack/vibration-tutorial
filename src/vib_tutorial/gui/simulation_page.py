@@ -7,8 +7,13 @@ chart and the energy panel draw from; the main window passes its chain on to the
 Working on it: each frame (`_tick`, from its `FrameLoop`) starts the steps to the frame's simulated time
 (`_start`, at most `FRAME_BUDGET` of work at the measured cost of a step) and records them at the next
 (`_collect`), keeping every `_store_stride`-th sample. `practice_state`/`load_setup` read and set it as a
-`SimTrial`, as Defaults and the Practice window do for every page. `tests/test_gui_smoke.py` checks the frame
-budget, the stride and the trials; `tests/test_practice.py` the problems in `sim_trials`.
+`SimTrial`, as Defaults and the Practice window do for every page.
+
+What each panel shows is worked out Qt-free in `view_models/simulation.py` (#478 items 7 and 9: the modes, the table
+and its note, the FRF, the strip chart's curves and rows, the energy bars); the controls that say how the page shows
+the chain are bound to `SimTrial`'s fields (`bindings`), so Defaults round-trips them. Its trials, problems and notes
+are `sim_trials`'s, Qt-free. `tests/test_gui_smoke.py` checks the frame budget, the stride and the trials;
+`tests/test_simulation_view.py` the view model; `tests/test_practice.py` the problems in `sim_trials`.
 """
 
 from __future__ import annotations
@@ -16,7 +21,6 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from dataclasses import replace
 
 import numpy as np
 from PySide6 import QtCore, QtWidgets
@@ -33,36 +37,31 @@ from ..core import (
     kinetic_energy,
     modal_analysis,
     modal_coordinate_map,
-    modal_energies,
     potential_energy,
 )
 from ..core.presets import Preset, without_absorber
 from ..core.stepping import Budget
+from ..view_models import simulation as vm
 from ..view_models.record import History
-from ..view_models.text import number as sig
+from ..view_models.simulation import COORDS, SPEEDS, Method, SimTrial
 from . import theming, weak
 from .animation import ChainView
-from .background import COUPLING_TIP, make_background_view
-from .energy import EnergyPanel, EnergyState
+from .bindings import Bindings
+from .energy import EnergyPanel
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll, FlowLayout, group, wrapped
-from .lesson import TrialBox
-from .modes import Method, mode_entries
+from .lesson import TrialBox, theory
 from .panels import ForcePanel, ParameterPanel, SimControls, spin
 from .plots import FrfPlot, ModalTable, ModeShapePlot, PhasorPanel, TimeHistoryPlot
 from .scrub import Scrub
-from .sim_trials import TRIALS as SIM_TRIALS
-from .sim_trials import SimTrial, chain
-from .style import colors
+from .sim_trials import COUPLING_TIP, NOTES_HTML, PROBLEMS, TRIALS
+from .style import role
 from .tab_groups import Deferred
 from .transport import Transport
 
+__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "SimulationPage"]
+
 PROBE_STEPS = 200  # steps in a frame while the cost of a step isn't known yet (a new system)
-# The history keeps samples at least STORE_DT apart, or STORE_PER_PERIOD to the fastest mode's or the
-# forcing's period (the steps take 40-80) where that's shorter, or a tenth of a pulse: a fast step
-# (a stiff chain) then doesn't fill it in a few seconds, or cost the recording of every step.
-STORE_DT = 1e-3  # s
-STORE_PER_PERIOD = 16
 
 MODE_ANIMATION_HZ = 0.5  # visual rate for the animated mode-shape plot
 
@@ -124,17 +123,6 @@ ENERGY_COORDS_TIP = (
     "<p>Release a mode: T and V swap twice per cycle while T + V decays and D rises to "
     "E<sub>0</sub>. Drive at resonance: W and D climb together once T + V has built up.</p>"
 )
-# Energy curves: (legend, key of Theme.energy_colors), in the order of energy_curves().
-ENERGY_CURVES = [
-    ("T", "kinetic"),
-    ("V", "potential"),
-    ("T + V", "stored"),
-    ("E₀", "added"),
-    ("W", "work"),
-    ("D", "dissipated"),
-    ("D<sub>f</sub>", "friction"),
-]
-MIN_ENERGY_SPAN = 1e-9  # J; smaller energies are the float noise of decayed motion
 FORCES_COORDS_TIP = (
     "<p><b>Element forces:</b> the tension in each spring and damper, in the colors of "
     "their rows under <i>System parameters</i>. Element i joins mass i−1 to mass i "
@@ -150,13 +138,6 @@ FORCES_COORDS_TIP = (
     "the inertia force of the masses beyond it. The damper force leads the spring force "
     "by a quarter cycle.</p>"
 )
-# Which element forces to plot: (combo text, key, legend format).
-ELEMENT_FORCES = [
-    ("Springs", "spring", "k{}"),
-    ("Dampers", "damper", "c{}"),
-    ("Spring + damper", "total", "k{0} + c{0}"),
-]
-MIN_FORCE_SPAN = 1e-4  # N
 COMPARE_TIP = (
     "<p>Also draws, thin and dashed, the frequency response of the chain with its last mass "
     "removed. When the last mass is a vibration absorber or tuned mass damper (see "
@@ -200,7 +181,7 @@ class SimulationPage(QtWidgets.QWidget):
         self.history = History(system.n)
         self.modal = modal_analysis(system)
         self.method = Method.CLASSICAL
-        self.entries = mode_entries(self.modal, self.method)
+        self.entries = vm.mode_entries(self.modal, self.method)
         # Drawn while the page shows, else when it next does. Qt asks the filter installed last first, so the modal
         # views catch up first: their modes reach the force panel, which asks for the FRF then, once.
         self._frf_view = Deferred(self, self._draw_frf)  # the FRF plot
@@ -216,19 +197,19 @@ class SimulationPage(QtWidgets.QWidget):
         self.force_panel = ForcePanel(self.force)
         self.controls = SimControls()
         self.trials = TrialBox(
-            [t.name for t in SIM_TRIALS],
+            [t.name for t in TRIALS],
             "<p>Sets up the chain and the controls to show one idea, and says what to look "
             "for. The Theory tab (F1) lists them all.</p>",
-            predictions=[t.predict for t in SIM_TRIALS],
+            predictions=[t.predict for t in TRIALS],
         )
-        self.trials.picked.connect(weak.slot(self, lambda self, i: self.apply_trial(SIM_TRIALS[i])))
+        self.trials.picked.connect(weak.slot(self, lambda self, i: self.apply_trial(TRIALS[i])))
         self.trials.show_note(
             "New here? Press <b>Space</b> to switch the force on, or pick one of these. Then read the "
             "<i>Theory</i> tab (F1)."
         )
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
-        for w in (self.trials, self.params, self.force_panel, self.controls):
+        for w in (self.params, self.force_panel, self.controls, self.trials):  # Things to try after the chain
             lv.addWidget(w)
         lv.addStretch(1)
         left_scroll = ColumnScroll(left)
@@ -245,7 +226,7 @@ class SimulationPage(QtWidgets.QWidget):
         self.coords_combo.addItem("Energy: T, V, work and dissipation", "energy")
         self.coords_combo.addItem("Element forces: springs and dampers", "forces")
         self.element_combo = QtWidgets.QComboBox()
-        for text, key, _ in ELEMENT_FORCES:
+        for text, key, _ in vm.ELEMENT_FORCES:
             self.element_combo.addItem(text, key)
         self.element_combo.setToolTip(FORCES_COORDS_TIP)
         self.element_combo.setVisible(False)
@@ -354,7 +335,7 @@ class SimulationPage(QtWidgets.QWidget):
         theming.mute(self.frf_friction_note)
         fv.addWidget(self.frf_friction_note)
         fv.addWidget(self.frf_plot, 1)
-        self.theory: QtWidgets.QTextBrowser = make_background_view()
+        self.theory = theory(NOTES_HTML)
         self.tabs: QtWidgets.QTabWidget = QtWidgets.QTabWidget()
         tabs = self.tabs
         tabs.addTab(modal_tab, "Modal analysis")
@@ -370,6 +351,17 @@ class SimulationPage(QtWidgets.QWidget):
         page = QtWidgets.QVBoxLayout(self)
         page.setContentsMargins(0, 0, 0, 0)
         page.addWidget(splitter)
+
+        # How the page shows the chain, bound to the state's fields: read back by practice_state, so Defaults puts
+        # them back (the chain and the force are the panels' own).
+        self.bindings = b = Bindings(SimTrial, self)
+        b.bind("coords", self.coords_combo, choices=COORDS)
+        b.bind("by_mode", self.energy.view, choices=(False, True))
+        b.bind("speed", self.controls.speed, choices=SPEEDS)
+        b.bind("window", self.controls.time_window)
+        b.bind("state_space", self.method_combo, choices=(False, True))
+        b.bind("amplitude", self.release_amp)
+        b.bind("animate", self.animate_modes)
 
         # --- wiring
         self.params.changed.connect(self._on_system_changed)
@@ -426,22 +418,10 @@ class SimulationPage(QtWidgets.QWidget):
         return Transport(c.run, c.reset, c.speed, label="Space switches the force on and off", space=False)
 
     def practice_state(self) -> SimTrial:
-        """The page's chain and force, as a trial: what a practice spec checks and Defaults puts back."""
-        system, s = self.sim.system, self.force.settings
-        return SimTrial(
-            "",
-            "",
-            n=system.n,
-            friction=float(system.friction.max()),
-            masses=tuple(float(v) for v in system.masses),
-            springs=tuple(float(v) for v in system.stiffness),
-            dampers=tuple(float(v) for v in system.damping),
-            kind=s.kind,
-            base=(1e3 * s.base_amplitude, s.freq_hz) if s.base else None,
-            target=s.target,
-            freq_hz=s.freq_hz,
-            force=s.amplitude,
-        )
+        """The page's chain and force, and how it shows them, as a trial: what a practice spec checks and Defaults
+        puts back."""
+        shown = self.bindings.read(SimTrial("", "", frf_tab=self.tabs.currentWidget() is self.frf_tab))
+        return vm.state_of(self.sim.system, self.force.settings, shown)
 
     def _on_system_changed(self, system: ChainSystem) -> None:
         self._collect()  # the steps in flight belong to the old system
@@ -479,33 +459,20 @@ class SimulationPage(QtWidgets.QWidget):
         self.trials.show_note(t.note)
         self.force.switch_off()
         if t.preset:
-            self.params.load_preset(next(p for p in self.params.presets if p.name.startswith(t.preset)))
+            preset = vm.preset(t)
+            assert preset is not None, "a trial with a preset's name"
+            self.params.load_preset(next(p for p in self.params.presets if p.name == preset.name))
         else:
-            system = chain(t)
+            system = vm.chain(t)
             self.params.set_system(system)
-            settings = ForceSettings(target=system.n - 1 if t.target is None else t.target)
-            if t.freq_hz is not None:
-                settings = replace(settings, freq_hz=t.freq_hz)
-            if t.force is not None:
-                settings = replace(settings, amplitude=t.force)
-            if t.kind is not None:
-                settings = replace(settings, kind=t.kind)
-            if t.sweep is not None:
-                settings = replace(settings, sweep_start_hz=t.sweep[0], sweep_end_hz=t.sweep[1], sweep_time=t.sweep[2])
-            if t.base is not None:
-                settings = replace(settings, base=True, base_amplitude=t.base[0] * 1e-3, freq_hz=t.base[1])
-            self.force_panel.load(settings)
+            self.force_panel.load(vm.force_settings(t, system.n))
             self.frf_compare.setChecked(False)
             self.tabs.setCurrentIndex(self.tabs.indexOf(self.frf_tab) if t.frf_tab else 0)
         if t.tune:
             self.force_panel.tune.activated.emit(t.tune)
-        self.method_combo.setCurrentIndex(1 if t.state_space else 0)
-        self.coords_combo.setCurrentIndex(self.coords_combo.findText(t.coords, QtCore.Qt.MatchFlag.MatchStartsWith))
-        self.energy.view.setCurrentIndex(1 if t.by_mode else 0)
-        self.controls.speed.setCurrentIndex(self.controls.SPEEDS.index(t.speed))
-        self.controls.time_window.setValue(t.window)
-        self.animate_modes.setChecked(t.animate)
-        self.release_amp.setValue(t.amplitude)
+        self.bindings.write(t)  # quietly: then what they show, once
+        self.energy.refresh_view()
+        self._on_method_changed()
         self._reset()
         if t.release is not None:
             self.table.selectRow(t.release)
@@ -539,7 +506,7 @@ class SimulationPage(QtWidgets.QWidget):
         """The current modal result's modes by the method picked, drawn now if the page shows, else when it next
         does: a trial on another page sends its chain through here (#409 P-7, P-11), and the page was redrawing
         its table and mode plots unseen, 20–70 ms each time (its chain and FRF too: `_draw_chain`, `_draw_frf`)."""
-        self.entries = mode_entries(self.modal, self.method)
+        self.entries = vm.mode_entries(self.modal, self.method)
         self._modal_views.request()
 
     def _draw_modal_views(self) -> None:
@@ -556,51 +523,13 @@ class SimulationPage(QtWidgets.QWidget):
             w.setToolTip(COORDS_TIP[self.method] + ENERGY_COORDS_TIP + FORCES_COORDS_TIP)
         self._modal_map = modal_coordinate_map(self.sim.system, self.modal, complex_modes=state_space)
         self._set_plot_curves()
-        self.modal_note.setText(self._modal_note())
+        self.modal_note.setText(vm.modal_note(self.sim.system, self.modal, self.method))
         self._on_force_changed()
 
     def _refresh_table(self) -> None:
         system = self.sim.system
         zf = friction_zeta(system, self.modal, self.release_amp.value() * 1e-3) if system.friction.any() else None
-        self.table.set_result(self.modal, self.method, self.entries, zf)
-
-    def _modal_note(self) -> str:
-        notes = []
-        n = self.sim.system.n
-        if self.method is Method.STATE_SPACE:
-            notes.append(
-                f"State-space form: N = {n} second-order equations → 2N = {2 * n} first-order "
-                "ones, so 2N eigenvalues. Oscillatory ones come in conjugate pairs λ, λ* that "
-                "together make one real motion x(t) = 2 Re(ψ e<sup>λt</sup>)."
-            )
-            if self.modal.is_proportional:
-                notes.append("Damping is <b>proportional</b>, so every ψ is real (phases 0° or 180°).")
-            else:
-                notes.append(
-                    "Damping is <b>non-proportional</b>, so the ψ are complex: the masses peak "
-                    "at different times (select a row to see the phases)."
-                )
-        elif self.modal.is_proportional:
-            notes.append(
-                "Damping is <b>proportional</b>: it does not couple the undamped modes, so the "
-                "modes are real and ζ modal = ζ exact."
-            )
-        else:
-            notes.append(
-                "Damping is <b>non-proportional</b>: it couples the undamped modes "
-                f"(coupling index {self.modal.coupling:.2f}; 0 = none, 1 = strong). The exact damped "
-                "modes are complex (masses peak at different times) and ζ modal is an approximation."
-            )
-        if self.method is Method.CLASSICAL and self.sim.system.friction.any():
-            notes.append(
-                "Friction is nonlinear, so the modes leave it out; <i>ζ friction</i> is its "
-                "equivalent damping at the initial displacement below, larger for smaller motions."
-            )
-        notes.append("<a href='#background'>Why?</a>")
-        if self.method is Method.CLASSICAL and self.modal.overdamped_roots:
-            roots = ", ".join(f"{sig(r)}" for r in self.modal.overdamped_roots)
-            notes.append(f"Non-oscillatory (overdamped) roots λ = {roots} 1/s.")
-        return " ".join(notes)
+        self.table.set_view(vm.table_view(self.modal, self.method, zf))
 
     def _on_mode_selected(self) -> None:
         r = self.table.currentRow() if self.table.selectedItems() else None
@@ -617,71 +546,29 @@ class SimulationPage(QtWidgets.QWidget):
             self.phasor_plot.animate(theta)
 
     @property
-    def modal_view(self) -> bool:
-        return self.coords_combo.currentData() == "modal"
-
-    @property
-    def energy_view(self) -> bool:
-        return self.coords_combo.currentData() == "energy"
-
-    @property
-    def forces_view(self) -> bool:
-        return self.coords_combo.currentData() == "forces"
-
-    def _set_plot_curves(self) -> None:
-        """Mass displacements, modal coordinates of the selected method, energies, or element forces."""
-        self.element_combo.setVisible(self.forces_view)
-        if self.forces_view:
-            label, _, fmt = ELEMENT_FORCES[self.element_combo.currentIndex()]
-            curves = [(fmt.format(i + 1), colors.mass[i]) for i in range(self.sim.system.n)]
-            self.time_plot.set_curves(f"Tension: {label.lower()}", curves, units="N", min_span=MIN_FORCE_SPAN)
-            return
-        if self.energy_view:
-            curves = [(name, colors.energy_colors[key]) for name, key in ENERGY_CURVES]
-            self.time_plot.set_curves("Energy", curves, units="J", min_span=MIN_ENERGY_SPAN)
-            return
-        if not self.modal_view:
-            self.time_plot.set_dof(self.sim.system.n)
-            return
-        # One coordinate per classical mode, conjugate pair or real root: the
-        # entries with a legend, in the column order of modal_coordinate_map.
-        # Legend text is e.g. "Mode 2: 3.1 Hz" or "λ3,4: 3.0 Hz"; keep the name.
-        curves = [(e.legend.split(":")[0], e.color) for e in self.entries if e.legend is not None]
-        self.time_plot.set_curves("Modal coordinate", curves)
-
-    def _element_curves(self, s_el: np.ndarray) -> np.ndarray:
-        """History element forces (n springs, n dampers) -> the selected element forces."""
-        n = s_el.shape[1] // 2
-        key = self.element_combo.currentData()
-        if key == "spring":
-            return s_el[:, :n]
-        if key == "damper":
-            return s_el[:, n:]
-        return s_el[:, :n] + s_el[:, n:]
+    def coords(self) -> str:
+        """The strip chart's coordinates picked (`view_models.simulation.COORDS`)."""
+        return COORDS[self.coords_combo.currentIndex()]
 
     def _plot_values(
         self, x: np.ndarray, v: np.ndarray, f: np.ndarray, e: np.ndarray, s_el: np.ndarray, g: np.ndarray
     ) -> Callable[[slice | np.ndarray], np.ndarray]:
-        """The strip chart's rows at an index into the window: the selected curves, then f.
+        """The strip chart's rows from the record's window (`view_models.simulation.plot_rows`)."""
+        return vm.plot_rows(self.coords, self.element_combo.currentIndex(), self._modal_map, x, v, f, e, s_el, g)
 
-        The plot derives only the rows it needs (new samples and the decimated ones),
-        so a long window isn't projected onto the modes, or summed, every frame.
-        """
-        view = self.coords_combo.currentData()
-        n, m = self.sim.system.n, self._modal_map
-
-        def rows(i: slice | np.ndarray) -> np.ndarray:
-            if view == "forces":
-                y = self._element_curves(s_el[i])
-            elif view == "energy":
-                y = energy_curves(e[i])
-            elif view == "modal":
-                y = (x[i] - g[i, :1]) @ m[:n] + (v[i] - g[i, 1:]) @ m[n:]
-            else:
-                y = x[i]
-            return np.column_stack([y, f[i]])
-
-        return rows
+    def _set_plot_curves(self) -> None:
+        """Mass displacements, modal coordinates of the selected method, energies, or element forces."""
+        coords = self.coords
+        self.element_combo.setVisible(coords == "Element forces")
+        view = vm.plot_curves(coords, self.element_combo.currentIndex(), self.sim.system.n, self.entries)
+        if not view.curves:
+            self.time_plot.set_dof(self.sim.system.n)
+            return
+        curves = [(name, role(color)) for name, color in view.curves]
+        if view.units is None:
+            self.time_plot.set_curves(view.title, curves)
+        else:
+            self.time_plot.set_curves(view.title, curves, units=view.units, min_span=view.min_span)
 
     def _on_force_changed(self) -> None:
         s = self.force.settings
@@ -698,16 +585,14 @@ class SimulationPage(QtWidgets.QWidget):
         system = self.sim.system
         reference = without_absorber(system) if self.frf_compare.isChecked() else None
         amplitude = s.base_amplitude if s.base else s.amplitude
-        self.frf_plot.set_system(
-            system, self.modal, s.target, base=s.base, reference=reference, friction_amplitude=amplitude
+        self.frf_plot.set_view(
+            vm.frf_view(system, self.modal, s.target, base=s.base, reference=reference, friction_amplitude=amplitude)
         )
         self._set_drive()
 
     def _set_drive(self) -> None:
         """Mark the drive frequency: the harmonic's, or where a running chirp has swept to."""
-        s = self.force.settings
-        chirping = s.kind is ForceKind.CHIRP and self.force.on
-        self.frf_plot.set_drive(self.force.frequency() if s.kind is ForceKind.HARMONIC or chirping else None)
+        self.frf_plot.set_drive(vm.drive_hz(self.force.settings, self.force.on, self.force.frequency()))
 
     def _on_auto_scale(self, on: bool) -> None:
         self.chain.auto_scale = on
@@ -738,7 +623,7 @@ class SimulationPage(QtWidgets.QWidget):
         self.force_panel.refresh()
         entry = self.entries[r]
         n = self.sim.system.n
-        z0 = entry.state0 * self.release_amp.value() * 1e-3
+        z0 = vm.release_state(entry, self.release_amp.value())
         self.sim.set_state(z0[:n], z0[n:])
         if self.controls.auto_scale.isChecked() and entry.freq_hz > 0:
             self.controls.fit_to_mode(entry.key)
@@ -763,23 +648,14 @@ class SimulationPage(QtWidgets.QWidget):
 
     def _update_energy(self, es: np.ndarray) -> None:
         """Show the energy now; the stored energy in recent samples es sets the bar scale."""
-        system, x, v = self.sim.system, self.sim.displacement, self.sim.velocity
-        xr, vr = x - self.sim.ground, v - self._ground_velocity  # relative to the ground
+        sim = self.sim
         if self.controls.auto_scale.isChecked() and es.size:
             self._energy_scale = float((es[:, 0] + es[:, 1]).max())
-        self.energy.bars.set_state(
-            EnergyState(
-                kinetic=float(kinetic_energy(system, v).sum()),
-                potential=float(potential_energy(system, xr).sum()),
-                modal=modal_energies(system, self.modal, xr, vr),
-                added=self.sim.energy_added,
-                work=self.sim.work,
-                dissipated=self.sim.dissipated,
-                friction=self.sim.friction_loss,
-                relative=bool(self.sim.ground or self._ground_velocity),
-            ),
-            self._energy_scale,
+        ledger = (sim.energy_added, sim.work, sim.dissipated, sim.friction_loss)
+        state = vm.energy_state(
+            sim.system, self.modal, sim.displacement, sim.velocity, sim.ground, self._ground_velocity, ledger
         )
+        self.energy.bars.set_state(state, self._energy_scale)
 
     def _runs(self) -> bool:
         return True  # paused or not, the page moves: the modes swing, a held mass shows its force
@@ -844,10 +720,7 @@ class SimulationPage(QtWidgets.QWidget):
             self._set_drive()
         if self.animate_modes.isChecked():
             self._animate_modes(2 * math.pi * MODE_ANIMATION_HZ * now)
-        if self.scrub.t is not None:
-            self.controls.time_label.setText(f"{self.scrub.t:8.3f} s   (looking back; paused at {self.sim.t:.3f} s)")
-        else:
-            self.controls.time_label.setText(f"{self.sim.t:8.3f} s   (step {sig(self.sim.step_size() * 1e3)} ms)")
+        self.controls.time_label.setText(vm.clock_text(self.sim.t, self.sim.step_size(), self.scrub.t))
         if steps and self._started is None:
             self._start()  # last, so that its steps run while this frame paints
 
@@ -868,15 +741,8 @@ class SimulationPage(QtWidgets.QWidget):
         self._started = (time.perf_counter() - began, base)
 
     def _store_stride(self) -> int:
-        """Steps between the samples the history keeps (STORE_DT, STORE_PER_PERIOD)."""
-        spacing = STORE_DT
-        f = self.sim.fastest_hz()
-        if f > 0:
-            spacing = min(spacing, 1.0 / (STORE_PER_PERIOD * f))
-        s = self.force.settings
-        if s.kind is ForceKind.PULSE:
-            spacing = min(spacing, s.pulse_duration / 10.0)
-        return max(1, int(spacing / self.sim.step_size()))
+        """Steps between the samples the history keeps (`view_models.simulation.store_stride`)."""
+        return vm.store_stride(self.sim.step_size(), self.sim.fastest_hz(), self.force.settings)
 
     def _collect(self) -> None:
         """Record the steps `_start` began in the history (waiting for them if they aren't done)."""
@@ -908,8 +774,3 @@ class SimulationPage(QtWidgets.QWidget):
         if steps and not waits:  # a dearer step counts at once, a cheaper one gradually
             # This thread's work and the steps' (where they run beside it): the slower sets the pace.
             self.budget.spent(max(spent + time.perf_counter() - began, self.sim.steps_time), steps)
-
-
-def energy_curves(e: np.ndarray) -> np.ndarray:
-    """History energy columns (T, V, E0, W, D, D_f) -> the ENERGY_CURVES (T, V, T + V, E0, W, D, D_f)."""
-    return np.column_stack([e[:, :2], e[:, 0] + e[:, 1], e[:, 2:]])

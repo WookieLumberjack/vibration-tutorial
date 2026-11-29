@@ -1,9 +1,8 @@
 """Every page's Theory notes as HTML, gathered without building a page or loading Qt itself (#478 item 9).
 
 `page_html(name)` is a page's notes as its Theory tab shows them (the Theory window's, the search's and the static
-export's source): the page module's `NOTES_HTML` or `THEORY_HTML` (the Simulation page's `BACKGROUND_HTML`, the
-Single oscillator's `notes_html()`, with its course map), its headings anchored and its "Next: …" line after them;
-or the glossary's. A page's notes are read from its module, so a page whose module is a Qt widget's still brings Qt
+export's source): the page module's `NOTES_HTML` or `THEORY_HTML` (the Single oscillator's `notes_html()`, with
+its course map), its headings anchored and its "Next: …" line after them; or the glossary's. A page's notes are read from its module, so a page whose module is a Qt widget's still brings Qt
 in with it; one rebuilt to #478's standard keeps its notes in a Qt-free module (`tests/test_readiness.py` checks
 the pages that have joined it). A rebuilt page names that module in `links.NOTES_MODULES`; with Qt loaded (the app),
 the page's own module is read instead, as it may add what only Qt can give (the Single oscillator's course map
@@ -32,11 +31,7 @@ def page_html(name: str) -> str:
         from .notation import glossary_html
 
         return anchored(links.load_notes("glossary", glossary=glossary_html()))
-    if name == "sim_page":
-        from .background import BACKGROUND_HTML
-
-        html = BACKGROUND_HTML
-    elif name in links.NOTES_MODULES and "PySide6" not in sys.modules:  # a rebuilt page's notes, without Qt
+    if name in links.NOTES_MODULES and "PySide6" not in sys.modules:  # a rebuilt page's notes, without Qt
         html = importlib.import_module(f"vib_tutorial.gui.{links.NOTES_MODULES[name]}").NOTES_HTML
     elif name == "sdof_page":
         from .sdof import notes_html

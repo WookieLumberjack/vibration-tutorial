@@ -12,7 +12,6 @@ from vib_tutorial.gui.links import COURSE, PAGE_TITLES
 def notes() -> dict[str, str]:
     from vib_tutorial.gui import (
         active_control,
-        background,
         bases,
         beams_plates,
         cms_notes,
@@ -47,6 +46,7 @@ def notes() -> dict[str, str]:
         self_excited,
         shock,
         signals,
+        sim_trials,
         state_space,
         test_planning,
         torsional,
@@ -61,7 +61,7 @@ def notes() -> dict[str, str]:
         "deriving_page": deriving.NOTES_HTML,
         "bases_page": bases.NOTES_HTML,
         "state_page": state_space.NOTES_HTML,
-        "sim_page": background.BACKGROUND_HTML,
+        "sim_page": sim_trials.NOTES_HTML,
         "frf_page": frf_matrix.THEORY_HTML,
         "complex_page": complex_modes.NOTES_HTML,
         "continuum_page": continuum.NOTES_HTML,

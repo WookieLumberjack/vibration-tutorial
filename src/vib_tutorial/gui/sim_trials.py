@@ -1,68 +1,29 @@
-"""Things to try on the Simulation page: each sets up the chain and the controls, and says what to look for.
+"""The Simulation page's Things to try, its practice problems and its notes, Qt-free (#478 item 9).
 
-`SimulationPage.apply_trial` applies a trial's settings; the Theory tab lists the same notes.
-`tests/test_tutorial_numbers.py` checks their numbers.
+Each trial sets up the chain and the controls, and says what to look for: a `SimTrial`, the page's state
+(`view_models/simulation.py`), which `SimulationPage.apply_trial` sets up. The Theory tab (`NOTES_HTML`, gathered
+without Qt: `links.NOTES_MODULES`) lists the same notes. `tests/test_tutorial_numbers.py` checks their numbers,
+`tests/test_practice.py` the problems.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
 
 import numpy as np
 
 from ..core import ChainSystem, ForceKind
 from ..core.modal import frf, modal_analysis
 from ..core.practice import Prediction, Problem, Question, Requirement, at_most, kept, number, pick, rounded
+from ..view_models.simulation import SimTrial, chain
 from ..view_models.text import number as sig
-from .links import page_link
+from . import background_figures
+from .links import load_notes, page_link
+from .trials_text import trials_html
+
+__all__ = ["COUPLING_TIP", "NOTES_HTML", "PROBLEMS", "TRIALS", "SimTrial", "chain"]
 
 TWO_PI = 2.0 * math.pi
-
-
-@dataclass(frozen=True)
-class SimTrial:
-    name: str
-    note: str
-    preset: str = ""  # a preset's name (or the start of it); else the uniform 4-mass chain, changed by:
-    n: int = 4
-    damping: dict[int, float] = field(default_factory=dict)  # element index -> c
-    friction: float = 0.0  # N on every mass
-    state_space: bool = False
-    coords: str = "Physical"  # the Plot coordinates entry it starts with
-    by_mode: bool = False  # the energy panel by mode
-    speed: float = 1.0
-    window: float = 10.0  # s of plot
-    release: int | None = None  # the modal table's row to release
-    amplitude: float = 20.0  # mm, the release's initial displacement
-    animate: bool = False
-    tune: int = 0  # mode to tune the harmonic force to (1-based), 0 to leave it
-    kind: ForceKind | None = None
-    sweep: tuple[float, float, float] | None = None  # chirp start, end (Hz) and time (s)
-    base: tuple[float, float] | None = None  # ground motion: amplitude (mm) and frequency (Hz)
-    apply: bool = False  # switch the force on
-    frf_tab: bool = False  # show the Frequency response tab
-    masses: tuple[float, ...] = ()  # each element's value, in place of the uniform chain's (n of them)
-    springs: tuple[float, ...] = ()
-    dampers: tuple[float, ...] = ()
-    target: int | None = None  # the mass the force is on (0-based), else the last
-    freq_hz: float | None = None  # the harmonic force's frequency
-    force: float | None = None  # its amplitude, N
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
-
-def chain(t: SimTrial) -> ChainSystem:
-    """The chain a trial (not a preset) sets up: the uniform one of `n` masses, or its own elements, then its
-    dampers changed and its friction."""
-    n = len(t.masses) if t.masses else t.n
-    system = ChainSystem.uniform(n)
-    for values, given in ((system.masses, t.masses), (system.stiffness, t.springs), (system.damping, t.dampers)):
-        if given:
-            values[:] = np.asarray(given, dtype=float)
-    for i, c in t.damping.items():
-        system.damping[i] = c
-    system.friction[:] = t.friction
-    return system
 
 
 TRIALS = (
@@ -107,7 +68,7 @@ TRIALS = (
         "non-proportional, and <m>ζ</m> modal and <m>ζ</m> exact separate. Mode 3's real shape is no longer an exact mode of the damped chain: "
         "released, it feeds modes 1 and 2, and within a second most of the energy left is in mode 1, which "
         "keeps ringing after mode 3 has died away.",
-        damping={0: 15.0},
+        damping=((0, 15.0),),
         coords="Modal",
         by_mode=True,
         speed=0.25,
@@ -135,7 +96,7 @@ TRIALS = (
         "conjugate pairs. Mode 3's <m>λ</m> is released with its velocities as well as its displacements, so it stays in one shape as it "
         "decays. The arrows in the complex plane fan out (phases other than 0° and 180°), and the shape never "
         "passes through zero everywhere at once. Release <m>λ*</m> instead: the motion is the same.",
-        damping={0: 15.0},
+        damping=((0, 15.0),),
         state_space=True,
         speed=0.25,
         window=2.12,
@@ -146,7 +107,7 @@ TRIALS = (
         "An overdamped pair (c1 = 200)",
         "A damper so strong that one pair of eigenvalues turns into two real ones, one slow and one very "
         "fast, listed with their time constants instead of a frequency. There are still <m>2N</m> in all.",
-        damping={0: 200.0},
+        damping=((0, 200.0),),
         state_space=True,
     ),
     SimTrial(
@@ -156,7 +117,7 @@ TRIALS = (
         "<m>4F<sub>f</sub>/k</m> = 5 mm, not the same fraction: after four cycles (1.3 s) it sticks, at rest. The "
         "modal table's ζ friction column is the equivalent viscous damping at the release amplitude.",
         n=1,
-        damping={0: 0.01},
+        damping=((0, 0.01),),
         friction=0.5,
         window=2.0,
         release=0,
@@ -303,7 +264,7 @@ def _proportional_zeta(rng: np.random.Generator) -> Question:
         beta * w / 2.0,
         f"C = βK keeps the modes real, and each mode's ζ = φᵀCφ/2ω = βω²/2ω = βω/2 = {sig(beta, 6)} × {number(w)}/2 = "
         f"{number(beta * w / 2)}: the higher modes are damped more.",
-        setup=dict(damping={i: 400.0 * beta for i in range(4)}, coords="Modal", release=r - 1),
+        setup=dict(damping=tuple((i, 400.0 * beta) for i in range(4)), coords="Modal", release=r - 1),
     )
 
 
@@ -366,7 +327,7 @@ def _one_strong_damper(rng: np.random.Generator) -> Question:
             "diagonal pass energy between the modes.",
             "They start with none to lose: only mode 3 was released.",
         ),
-        setup=dict(damping={0: 15.0}, coords="Modal", by_mode=True, speed=0.25, window=2.05, release=2),
+        setup=dict(damping=((0, 15.0),), coords="Modal", by_mode=True, speed=0.25, window=2.05, release=2),
         predict=True,
     )
 
@@ -514,3 +475,17 @@ PROBLEMS = tuple(
         ),
     )
 )
+
+
+COUPLING_TIP = (
+    "<p><b>Coupling index</b> = the largest off-diagonal term of the modal damping "
+    "matrix C<sub>m</sub> = Φ<sup>T</sup>CΦ, relative to its diagonal:</p>"
+    "<p>&nbsp;&nbsp;max<sub>r≠s</sub> |C<sub>m,rs</sub>| / √(C<sub>m,rr</sub> C<sub>m,ss</sub>)</p>"
+    "<p>0 means the damping does not couple the undamped modes (proportional damping). "
+    "It can never exceed 1, because C<sub>m</sub> is positive semidefinite. "
+    "Values near 1 mean the damping force from one mode's motion drives another mode "
+    "about as strongly as it damps its own. How much this matters also depends on how "
+    "close the modes' frequencies are. See the Theory tab.</p>"
+)
+
+NOTES_HTML = load_notes("background", figures=background_figures.FIGURES, trials=trials_html(TRIALS))
