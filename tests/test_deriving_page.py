@@ -85,7 +85,17 @@ def test_each_grip_changes_the_system_as_it_runs(page, app, name):
     assert page.disc_live.system == view.disc_block(page.practice_state()) and page.disc_live.edits
 
 
+def _along_x(a) -> float:
+    """A force drawn in the plane, + to the right."""
+    return a.value * a.direction[0]
+
+
+def _vector(a) -> np.ndarray:
+    return a.value * np.array(a.direction)
+
+
 def test_the_disc_on_the_blocks_diagrams_add_up(page):
+    """Each body drawn as it is, the block a block and the disc a disc, each force from where it acts."""
     page.load_trial(trial("Pull the block"))
     page.step(0.7)
     live = page.disc_live
@@ -94,14 +104,34 @@ def test_the_disc_on_the_blocks_diagrams_add_up(page):
         view.block_body(p, live.z, live.floor_force, live.stuck),
         view.disc_body(p, live.z, live.floor_force, live.stuck),
     )
+    assert block.outline is not None and block.outline.boxes and disc.outline is not None and disc.outline.circles
     x_ddot, s_ddot = accelerations(p, live.z, live.floor_force, live.stuck)
     x_ddot = 0.0 if live.stuck else x_ddot
-    assert math.fsum(a.value for a in block.arrows) == pytest.approx(block.net.value, abs=1e-9)
-    assert block.net.value == pytest.approx(p.block * x_ddot, abs=1e-9)
-    assert math.fsum(a.value for a in disc.arrows) == pytest.approx(p.disc * (x_ddot + s_ddot), abs=1e-9)
-    contact = next(a for a in disc.arrows if a.name == "contact").value
-    assert next(a for a in block.arrows if a.name == "contact").value == -contact  # equal and opposite
-    assert disc.aside[0].value == pytest.approx(p.inertia * s_ddot / p.radius)  # its spin: Jθ̈
+    assert math.fsum(_along_x(a) for a in block.arrows) == pytest.approx(_along_x(block.net), abs=1e-9)
+    assert _along_x(block.net) == pytest.approx(p.block * x_ddot, abs=1e-9)
+    assert math.fsum(_along_x(a) for a in disc.arrows) == pytest.approx(p.disc * (x_ddot + s_ddot), abs=1e-9)
+    on_disc = next(a for a in disc.arrows if a.name == "contact")
+    on_block = next(a for a in block.arrows if a.name == "contact")
+    assert _along_x(on_block) == -_along_x(on_disc)  # equal and opposite
+    assert on_disc.at == (0.0, -view.DISC_R), "at the disc's foot"
+    assert on_block.at[1] == 0.5 * view.BLOCK_H, "along the block's top"
+    spin = disc.aside[0]
+    assert spin.unit == "N·m" and spin.value == pytest.approx(-p.inertia * s_ddot / p.radius)  # Jθ̈, + ccw
+    page._run(False)
+    page.forces[0]._write_sizes()
+    assert all(z for _, z in page.forces[0].rows())
+
+
+def test_a_held_body_shows_its_rounding_as_zero(page):
+    """Held, the hand balances the block to within rounding: its m₁ẍ prints 0, not a power of ten over the
+    next row (the reader's report)."""
+    page.load_trial(trial("Pull the block"))
+    page._on_grabbed("block")
+    page._on_pulled(0.08, 0.008)
+    page.step(0.1)
+    page.forces[0]._write_sizes()
+    rows = dict(page.forces[0].rows())
+    assert rows["hand"] != "0 N" and rows["m₁ẍ"] == "0 N", rows
 
 
 def test_the_contact_force_is_taken_from_the_run(page):
@@ -117,6 +147,8 @@ def test_the_contact_force_is_taken_from_the_run(page):
 
 
 def test_the_bobs_diagrams_add_up_and_the_rods_pull(page):
+    """Each bob cut free at its rods: its weight down, each rod's pull along it, and its mass times its
+    acceleration, each in its own direction."""
     page.load_trial(trial("Let go from 120"))
     page.step(0.6)
     pl = page.pendulum_live
@@ -124,11 +156,23 @@ def test_the_bobs_diagrams_add_up_and_the_rods_pull(page):
     one, two = view.bob_bodies(q, pl.z)
     th1, th2, w1, w2 = (float(v) for v in pl.z)
     a1, a2 = swing(q, th1, th2, w1, w2)
-    assert one.net.value == pytest.approx(q.upper * q.upper_length * a1, rel=1e-9, abs=1e-9)
-    across2 = q.lower * (
-        q.lower_length * a2 + q.upper_length * (a1 * math.cos(th1 - th2) - w1 * w1 * math.sin(th1 - th2))
+    acc1 = q.upper_length * (
+        a1 * np.array([math.cos(th1), math.sin(th1)]) + w1**2 * np.array([-math.sin(th1), math.cos(th1)])
     )
-    assert two.net.value == pytest.approx(across2, rel=1e-9, abs=1e-9)
+    acc2 = acc1 + q.lower_length * (
+        a2 * np.array([math.cos(th2), math.sin(th2)]) + w2**2 * np.array([-math.sin(th2), math.cos(th2)])
+    )
+    for body, mass, acc in ((one, q.upper, acc1), (two, q.lower, acc2)):
+        assert np.allclose(_vector(body.net), mass * acc, atol=1e-9)
+        assert np.allclose(sum(_vector(a) for a in body.arrows), _vector(body.net), atol=1e-9)
+        assert body.arrows[0].direction == (0.0, -1.0), "the weight, straight down"
+    rod2_on_1 = next(a for a in one.arrows if a.name == "rod 2")
+    rod2_on_2 = next(a for a in two.arrows if a.name == "rod 2")
+    assert np.allclose(_vector(rod2_on_1), -_vector(rod2_on_2)), "rod 2 pulls both bobs, equal and opposite"
+    u1 = np.array([-math.sin(th1), math.cos(th1)])
+    assert abs(float(_vector(next(a for a in one.arrows if a.name == "rod 1")) @ np.array([u1[1], -u1[0]]))) < 1e-9, (
+        "along rod 1"
+    )
     hanging = view.bob_forces(q, np.zeros(4))
     assert (hanging.pull1, hanging.pull2) == pytest.approx(((q.upper + q.lower) * q.gravity, q.lower * q.gravity))
     page.tabs.setCurrentIndex(view.TAB_TWO_WAYS)

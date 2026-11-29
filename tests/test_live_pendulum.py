@@ -105,7 +105,13 @@ def test_an_inverted_pendulum_on_a_weak_spring_falls_over_and_settles_leaning():
     assert closes(live) < 1e-7
 
 
-def test_the_free_body_diagrams_moments_add_up_to_j_times_its_angular_acceleration():
+def _vector(a) -> np.ndarray:
+    return a.value * np.array(a.direction)
+
+
+def test_the_free_body_diagram_is_the_pendulum_cut_free_its_forces_and_moments_adding_up():
+    """Drawn as it is: its forces where they act add up to m times its center's acceleration, and its moments
+    about the pivot (arcs, + counterclockwise on the page) to Jθ̈. The disk, seen from above, has moments alone."""
     for p in (
         Pendulum(zeta=0.1),
         Pendulum(Kind.ROD, pivot=0.2, zeta=0.1),
@@ -115,14 +121,31 @@ def test_the_free_body_diagrams_moments_add_up_to_j_times_its_angular_accelerati
         live = plucked(p, 50)
         run(live, 0.37)
         body = v.free_body(p, live.theta, live.omega)
-        assert body.net.value == pytest.approx(p.inertia * live.acceleration)
-        names = [a.name for a in body.arrows]
+        assert body.outline is not None and impure(body) == []
+        names = [a.name for a in (*body.arrows, *body.aside)]
         assert ("weight" in names) == (p.kind is not Kind.TORSION)
         assert ("spring" in names) == (p.kind in (Kind.TORSION, Kind.INVERTED))
-        assert all("N·m" in a.label for a in (*body.arrows, body.net)) and "N" in body.aside[0].label
+        clockwise = p.kind in (Kind.TORSION, Kind.INVERTED)  # θ grows clockwise on the page
+        j_alpha = p.inertia * live.acceleration * (-1 if clockwise else 1)
+        if p.kind is Kind.TORSION:
+            assert body.net.value == pytest.approx(j_alpha)
+            assert math.fsum(a.value for a in body.arrows) == pytest.approx(body.net.value)
+            assert body.aside[0].at is None, "the wire's pull is out of the plane: listed, not drawn"
+            continue
+        e = np.array([math.sin(live.theta), (1 if p.kind is Kind.INVERTED else -1) * math.cos(live.theta)])
+        t = np.array([math.cos(live.theta), (-1 if p.kind is Kind.INVERTED else 1) * math.sin(live.theta)])
+        a_g = p.arm * (live.acceleration * t - live.omega**2 * e)
+        assert np.allclose(sum(_vector(a) for a in body.arrows), _vector(body.net))
+        assert np.allclose(_vector(body.net), p.mass * a_g, atol=1e-9)
+        *moments, net = body.aside
+        assert net.name == "net" and net.value == pytest.approx(j_alpha)
+        assert math.fsum(a.value for a in moments) == pytest.approx(net.value)
+        assert all(a.unit == "N·m" and a.at == body.arrows[1].at for a in body.aside), "about the pivot"
+        weight = body.arrows[0]
+        assert weight.direction == (0.0, -1.0) and weight.value == pytest.approx(p.mass * p.gravity)
         held = v.free_body(p, 0.4, 0.0, held=True)
-        assert held.net.value == pytest.approx(0.0, abs=1e-12), "the hand balances it"
-        assert impure(body) == []
+        assert held.aside[-1].value == pytest.approx(0.0, abs=1e-12), "the hand balances it"
+        assert held.net.value == pytest.approx(0.0, abs=1e-12)
 
 
 def test_the_strings_tension_is_most_at_the_bottom_and_turns_the_bob():
@@ -133,9 +156,12 @@ def test_the_strings_tension_is_most_at_the_bottom_and_turns_the_bob():
     assert tension == pytest.approx(3 * p.mass * p.gravity, rel=2e-3), (
         "from 90°: mg + mLθ̇² = 3mg (to the frame nearest the bottom)"
     )
-    scale, aside = ArrowScale(1.0), ArrowScale(1.0)
-    body = v.free_body(p, live.theta, live.omega, scale=scale, aside_scale=aside, t=live.t)
-    assert body.aside_scale * abs(body.aside[0].value) == pytest.approx(0.8), "its own scale fills its room"
+    scale, moments = ArrowScale(1.0), ArrowScale(1.0)
+    body = v.free_body(p, live.theta, live.omega, scale=scale, aside_scale=moments, t=live.t)
+    string = body.arrows[1]
+    assert string.symbol == "Tₛ" and string.value == pytest.approx(tension, rel=1e-3), "the pivot pulls with Tₛ"
+    assert string.direction == pytest.approx((0.0, 1.0), abs=0.05), "up the string, at the bottom"
+    assert body.scale * string.value == pytest.approx(0.8), "the largest fills its room"
 
 
 def test_each_swing_lands_its_period_and_a_damped_one_traces_the_curve():

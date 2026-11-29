@@ -2,7 +2,7 @@
 
 Each kind is drawn to scale in meters: a bob on a string, a rod on its pivot, a disk on a wire seen from above (θ its
 twist), or a mass upright on an arm with a torsion spring at its foot. A dashed line marks rest, and a faint ghost
-the linearized swing at the same moment. Its forces are drawn beside it, in moments about the pivot
+the linearized swing at the same moment. Its free-body diagram is drawn beside it, cut free at the pivot
 (`free_body_view.FreeBodyView`).
 
 `PendulumView` only draws and forwards what the hand does; what a drag means is the view model's

@@ -6,8 +6,9 @@ friction sticking and slipping), and a double pendulum (`live_double_pendulum.Li
 equations with the linear ghost and a twin beside them), picked by *System*. Left: the system's boxes, then the
 Things to try (setups to go back to; their predictions are asked once the reader has handled the system). Center:
 the system drawn (`deriving_view`: pluck it, or drag its grips to change it as it runs, the motion carried on by
-its momenta) with each body's forces beside it (two `free_body_view.FreeBodyView`s: the block's and the disc's, the
-contact force F<sub>t</sub> in both; or each bob's across its rod, its rod's pull aside), the run's controls, the
+its momenta) with each body cut free beside it (two `free_body_view.FreeBodyView`s, each body drawn as it is with
+its forces where they act: the block and the disc, the contact force F<sub>t</sub> on both; or each bob at its rods),
+the run's controls, the
 coordinates against time, and a readout. Right: the **Equations** tab (Lagrange's derivation with the system's
 numbers, in the coordinates picked), **Two ways** (the free-body diagrams' derivation, and the force of
 constraint they had to find, worked out from the run), **Energy** (the balance through every change, friction's
@@ -66,11 +67,12 @@ TIME_TIP = (
     "to see it then.</p>"
 )
 FORCES_TIP = (
-    "<p>Each body's forces now, a row each, cut apart as a free-body diagram cuts them: for the disc on the block, "
+    "<p>Each body's forces now, its symbol and size a row each, cut apart as a free-body diagram cuts them: for the disc on the block, "
     "the block's (top) and the disc's (bottom), the contact force F<sub>t</sub> on both, equal and opposite, which "
     "the free-body diagrams must solve for and Lagrange's equations never need; the disc's spin, F<sub>t</sub>'s "
-    "moment Jθ̈, aside. For the double pendulum, each bob's across its rod, where its equation of motion is, its rod's "
-    "pull aside. The dashed row is their sum, the mass times its acceleration.</p>"
+    "moment Jθ̈, as an arc. For the double pendulum, each bob cut free at its rods, as it is now: its weight straight "
+    "down and each rod's pull along the rod. Each body is drawn as it is, each force from where it acts; the dashed "
+    "arrow is their sum, the mass times its acceleration (a bob's has a part toward the pivot as it swings round).</p>"
 )
 CONSTRAINT_TIP = (
     "<p>The force of constraint the free-body diagrams had to find and Lagrange's equations never needed, worked "
@@ -203,8 +205,8 @@ class DerivingPage(QtWidgets.QWidget):
         cv = QtWidgets.QVBoxLayout(centre)
         cv.setContentsMargins(0, 0, 0, 0)
         top = QtWidgets.QHBoxLayout()
-        top.addWidget(self.bodies, 3)
-        top.addWidget(fbd, 2)
+        top.addWidget(self.bodies, 1)
+        top.addWidget(fbd, 1)  # the bodies cut free, drawn as they are, need the room
         cv.addLayout(top, 3)
         cv.addLayout(row)
         cv.addWidget(self.time_plot, 2)
@@ -346,7 +348,7 @@ class DerivingPage(QtWidgets.QWidget):
             label = self.coords_box.label(widget)
             if label is not None:
                 label.setVisible(shown)
-        titles = ("On the block", "On the disc") if disc else ("Bob 1, across rod 1", "Bob 2, across rod 2")
+        titles = ("On the block", "On the disc") if disc else ("On bob 1", "On bob 2")
         for label, text in zip(self.force_titles, titles, strict=True):
             label.setText(text)
         self.time_plot.setLabel("left", "Coordinates", units="mm" if disc else "°")
@@ -526,7 +528,7 @@ class DerivingPage(QtWidgets.QWidget):
                 (float(row[c["ghost1"]]), float(row[c["ghost2"]])),
                 (float(row[c["twin1"]]), float(row[c["twin2"]])),
             )
-            self._show_forces(*view.bob_bodies(q, z, False, self.scales, self.aside, t))
+            self._show_forces(*view.bob_bodies(q, z, False, self.scales, t))
         self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
 
     # ------------------------------------------------------------- drawing
@@ -627,7 +629,7 @@ class DerivingPage(QtWidgets.QWidget):
             ghost = None if held else (float(pl.ghost[0]), float(pl.ghost[1]))
             twin = None if held else (float(pl.twin[0]), float(pl.twin[1]))
             self.pendulum_view.show(float(z[0]), float(z[1]), ghost, twin)
-            self._show_forces(*view.bob_bodies(pl.pendulum, z, held, self.scales, self.aside, pl.t))
+            self._show_forces(*view.bob_bodies(pl.pendulum, z, held, self.scales, pl.t))
 
     def _draw_constraint(self) -> None:
         live = self.live

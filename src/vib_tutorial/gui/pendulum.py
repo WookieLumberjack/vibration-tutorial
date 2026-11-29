@@ -6,8 +6,8 @@ not a swing worked out in advance and played back. Left: the pendulum (a bob on 
 on a wire, or a mass upright on a spring), its size, the spring, gravity and damping, then the Things to try
 (setups to go back to; their predictions are asked once the reader has handled the pendulum). Center: the pendulum
 (`pendulum_view.PendulumView`: pluck it, or drag its grips to change L, m, k<sub>t</sub> and the rod's pivot as it
-swings, the angular momentum kept) with the moments on it beside it (`free_body_view.FreeBodyView`, the string's
-pull under them), the run's controls, the swing against time beside its ghost, which keeps what came before a change
+swings, the angular momentum kept) with it cut free at its pivot beside it (`free_body_view.FreeBodyView`: its
+forces where they act, then its moments about the pivot), the run's controls, the swing against time beside its ghost, which keeps what came before a change
 with the change marked, and the restoring moment against the angle. Right: the Period the reader builds swing by
 swing (each whole swing lands its period at its amplitude, the theory's curves shown over them on request), the
 Phase plane traced live over the orbits of constant energy, the Energy balance through every change, and the Theory.
@@ -84,10 +84,13 @@ PHASE_TIP = (
     "dividing swinging from going round.</p>"
 )
 MOMENTS_TIP = (
-    "<p>The moments about the pivot now, a row each, the single oscillator's forces turned: the weight's mgd sin θ "
-    "(the pendulum's spring), the torsion spring's, the damper's, your hand's while you hold it. The dashed row is "
-    "their sum, Jθ̈. Under it, the pull along the string (the rod's pivot, the arm, the wire): it passes through the "
-    "pivot, so it has no moment, but it's greatest at the bottom of a swing, where it also turns the bob.</p>"
+    "<p>The pendulum cut free at its pivot, as it is now. Its forces, where they act: its weight, straight down, and "
+    "the string's pull (the pivot's push on the rod or the arm), which is greatest at the bottom of a swing, where it "
+    "also turns the bob. Their sum, dashed, is its mass times its center's acceleration, ma. Under them its moments "
+    "about the pivot, as arcs there: the weight's mgd sin θ (the pendulum's spring), the torsion spring's, the "
+    "damper's, your hand's while you hold it, and (dashed) their sum, Jθ̈. The string's pull passes through the "
+    "pivot, so it has no moment. The disk on its wire, seen from above, has only moments; its wire's pull holds up "
+    "its weight, out of the page.</p>"
 )
 ENERGY_TIP = (
     "<p>Where the energy went: what your hand put in (a pluck), what the damper took out, what each change did "
@@ -110,7 +113,7 @@ class PendulumPage(QtWidgets.QWidget):
         self.recorder = view.PeriodRecorder()
         self.running = False
         self.arrows = ArrowScale(room=1.0)
-        self.pulls = ArrowScale(room=1.0)  # the string's pull, on a scale of its own
+        self.pulls = ArrowScale(room=1.0)  # the moments' arcs, on a scale of their own
         self._handled_at: float | None = None
         self._grip_start = 0.0
         self._measured_at = -1.0
@@ -191,8 +194,8 @@ class PendulumPage(QtWidgets.QWidget):
         cv = QtWidgets.QVBoxLayout(centre)
         cv.setContentsMargins(0, 0, 0, 0)
         top = QtWidgets.QHBoxLayout()
-        top.addWidget(self.view, 3)
-        top.addWidget(self.forces, 2)
+        top.addWidget(self.view, 1)
+        top.addWidget(self.forces, 1)  # the pendulum cut free, drawn as it is, needs the room
         cv.addLayout(top, 3)
         cv.addLayout(row)
         cv.addWidget(self.swing_plot, 2)
