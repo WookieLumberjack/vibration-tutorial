@@ -253,6 +253,24 @@ def _rayleigh(rng: np.random.Generator) -> Question:
     )
 
 
+def _dunkerley(rng: np.random.Generator) -> Question:
+    m1, m2, k1, k2 = _two_masses(rng)
+    s = m1 / k1 + m2 * (1 / k1 + 1 / k2)
+    exact = modal_analysis(ChainSystem(np.array([m1, m2]), np.array([k1, k2]), np.zeros(2))).modes[0].fn_hz
+    return Question(
+        f"Two masses: m<sub>1</sub> = {sig(m1, 6)} kg on k<sub>1</sub> = {sig(k1, 6)} N/m to the ground, m<sub>2</sub> = "
+        f"{sig(m2, 6)} kg on k<sub>2</sub> = {sig(k2, 6)} N/m to m<sub>1</sub>. What lower bound on f<sub>1</sub> does "
+        "Dunkerley's sum give?",
+        1 / math.sqrt(s) / TWO_PI,
+        f"The flexibilities at each mass: (K<sup>−1</sup>)<sub>11</sub> = 1/k<sub>1</sub>, (K<sup>−1</sup>)<sub>22</sub> = "
+        f"1/k<sub>1</sub> + 1/k<sub>2</sub>. 1/ω² ≈ m<sub>1</sub>(K<sup>−1</sup>)<sub>11</sub> + "
+        f"m<sub>2</sub>(K<sup>−1</sup>)<sub>22</sub> = {number(s)} s², so ω = {number(1 / math.sqrt(s))} rad/s, "
+        f"f = {number(1 / math.sqrt(s) / TWO_PI)} Hz, below the exact {number(exact)} Hz.",
+        unit="Hz",
+        setup=_two_mass_setup(m1, m2, k1, k2),
+    )
+
+
 def _proportional_zeta(rng: np.random.Generator) -> Question:
     beta = pick(rng, (0.002, 0.005, 0.01))
     r = int(pick(rng, (2, 3, 4)))
@@ -425,6 +443,7 @@ PROBLEMS = tuple(
             _shape_ratio,
         ),
         ("rayleigh", "Rayleigh's quotient", "rayleigh-quotient", "Estimating a frequency", "", _rayleigh),
+        ("dunkerley", "Dunkerley's sum", "dunkerley", "A lower bound: Dunkerley's sum", "", _dunkerley),
         (
             "proportional-zeta",
             "Proportional damping's ζ",

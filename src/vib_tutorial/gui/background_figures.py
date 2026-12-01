@@ -1,4 +1,5 @@
-"""The Simulation page's Theory figures (see `figures`): the chain, and an absorber on a primary mass."""
+"""The Simulation page's Theory figures (see `figures`): the chain, an absorber on a primary mass, and the
+flexibility Dunkerley's sum is built from."""
 
 from __future__ import annotations
 
@@ -77,4 +78,30 @@ def absorber_svg() -> str:
     return fig.svg(360, 135, "".join(parts))
 
 
-FIGURES = {"fig:chain": chain_svg, "fig:absorber": absorber_svg}
+def flexibility_svg() -> str:
+    """The chain without its masses, a 1 N force on point 2: springs 1 and 2 carry it and stretch; the rest
+    ride along unstretched. Point 2 moves (K⁻¹)₂₂ = 1/k₁ + 1/k₂."""
+    fg, muted, force = colors.foreground, colors.muted, colors.force
+    y, wall, gap = 56.0, 20.0, 64.0
+    parts = [fig.ground(wall, y - 24, y + 24, muted)]
+    x = wall
+    for i in range(4):
+        nxt = x + gap
+        carries = i < 2
+        parts += [
+            fig.spring(x, nxt - 6, y, fg if carries else muted, coils=4, amplitude=6.0),
+            fig.math_label((x + nxt) / 2 - 3, y - 15, f"k<sub>{i + 1}</sub>", fg),
+            fig.circle(nxt, y, 6.0, colors.mass[0] if i == 1 else muted, fill=colors.mass[0] if i == 1 else "none"),
+        ]
+        x = nxt + 6
+    p2 = wall + 2 * gap + 6
+    parts += [
+        fig.line(p2, y + 8, p2, y + 26, force, 2.0),
+        fig.arrow(p2, y + 26, p2 + 40, y + 26, force, 2.0),
+        fig.text(p2 + 46, y + 30, "1 N", fg, "start"),
+        fig.math_label(p2, y + 52, "(K<sup>−1</sup>)<sub>22</sub> = 1/k<sub>1</sub> + 1/k<sub>2</sub>", fg),
+    ]
+    return fig.svg(360, 125, "".join(parts))
+
+
+FIGURES = {"fig:chain": chain_svg, "fig:absorber": absorber_svg, "fig:flexibility": flexibility_svg}

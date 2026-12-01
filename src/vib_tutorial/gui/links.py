@@ -228,11 +228,6 @@ COURSE = (
                 "Simulation && modal analysis",
                 "one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction",
             ),
-            (
-                "energy_page",
-                "Energy methods",
-                "Rayleigh, Dunkerley, Rayleigh–Ritz and Holzer: frequencies from the energies, and how good they are",
-            ),
             ("frf_page", "FRF matrix", "every receptance H<sub>jk</sub>, and how the modes add up to it"),
             (
                 "complex_page",
@@ -551,7 +546,6 @@ PAGE_TITLES = {
     "state_page": "State-space modes page",
     "rigid_body_page": "3D rigid body page",
     "sim_page": "Simulation page",
-    "energy_page": "Energy methods page",
     "frf_page": "FRF matrix page",
     "complex_page": "Complex modes page",
     "mounts_page": "Rigid body on mounts page",
@@ -598,7 +592,6 @@ PAGE_CLASSES = {
     "bases_page": "bases.BasesPage",
     "state_page": "state_space.StateSpacePage",
     "rigid_body_page": "rigid_body.RigidBodyPage",
-    "energy_page": "energy_methods.EnergyMethodsPage",
     "frf_page": "frf_matrix.FrfMatrixPage",
     "complex_page": "complex_modes.ComplexModesPage",
     "mounts_page": "rigid_mounts.MountsPage",

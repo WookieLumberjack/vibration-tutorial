@@ -99,9 +99,31 @@ is also forgiving: an error in the shape gives a much smaller error in the frequ
 <b>Rayleigh–Ritz</b> method <cite>ritz</cite>, the small eigenproblem</p>
 <eq>(W^{\mathsf T} K W)\,a = \omega^2\,(W^{\mathsf T} M W)\,a</eq>
 <p>Its frequencies are upper bounds too, mode by mode (its first is above the chain's first, its second above
-the chain's second, …), and they fall toward the true ones as shapes are added. The
+the chain's second, …: the min–max theorem <cite>poincare</cite>), and they fall toward the true ones as shapes are added: the arrows of
+<a href="page:bases_page#rail">Coordinates &amp; bases</a>, dropped to fewer than the masses. The
 <a href="page:coupling_page">Modal coupling</a> and <a href="page:cms_page#basis">Substructuring</a> pages,
 later, build their reduced models this way.</p>
+<p>A good shape to guess is the <b>static deflection</b> under the masses' own weights: mode 1's inertia forces,
+<m>m<sub>i</sub>ω²x<sub>i</sub></m>, are spread much like the weights, so its shape is close to mode 1's. With
+<m>Kv</m> the weights, <m>vᵀKv = g Σ m<sub>i</sub>v<sub>i</sub></m>, and the quotient needs only the sag:</p>
+<eq>\omega_1^2 \approx g\,\frac{\sum_i m_i v_i}{\sum_i m_i v_i^2}</eq>
+
+<h3><a name="dunkerley"></a>A lower bound: Dunkerley's sum</h3>
+<p>Rayleigh's quotient bounds <m>ω<sub>1</sub></m> from above; Dunkerley's sum <cite>dunkerley</cite> bounds it
+from below, so the two bracket it without solving the eigenproblem: a quick check on any solver's
+<m>f<sub>1</sub></m>. It uses the <b>flexibility matrix</b> <m>K<sup>−1</sup></m>, which turns forces into
+deflections: its column <m>i</m> is the chain's sag under 1 N on mass <m>i</m>, and
+<m>(K<sup>−1</sup>)<sub>ii</sub></m> is how far mass <m>i</m> itself moves. On the chain the force is carried
+by the springs between mass <m>i</m> and the ground, and the rest ride along:</p>
+<table width="100%"><tr><td align="center"><img src="fig:flexibility" width="360" height="125"></td></tr></table>
+<eq>(K^{-1})_{ii} = \frac{1}{k_1} + \frac{1}{k_2} + \dots + \frac{1}{k_i}</eq>
+<p>The eigenvalues of <m>K<sup>−1</sup>M</m> are the <m>1/ω<sub>r</sub>²</m> (from <m>Kφ = ω²Mφ</m>), and a
+matrix's trace is the sum of its eigenvalues. With <m>M</m> diagonal the trace is
+<m>Σ m<sub>i</sub>(K<sup>−1</sup>)<sub>ii</sub></m>, so</p>
+<eq>\frac{1}{\omega_1^2} < \sum_r \frac{1}{\omega_r^2} = \sum_i m_i (K^{-1})_{ii} = \sum_i \frac{1}{\omega_{ii}^2}</eq>
+<p>Each <m>ω<sub>ii</sub></m> is mass <m>i</m> alone on the massless chain, so Dunkerley's estimate "adds up the
+masses one at a time". It is low by what the higher modes add to the sum, so it does best when one mode's
+term dominates: one heavy mass far from the ground.</p>
 
 <h3><a name="proportional-damping"></a>Proportional damping</h3>
 <p>If <m>C<sub>m</sub></m> <i>is</i> diagonal, every mode obeys its own independent single-mass equation</p>
@@ -314,6 +336,12 @@ mass the same way, the far end most.</li>
 4 × 400 = 1600, and <m>vᵀMv</m> = 1 + 4 + 9 + 16 = 30: <m>R</m> = 53.33, 7.303 rad/s, 1.162 Hz. That is
 5 % above 1.105, though <m>R</m> is 10.5 % above <m>ω<sub>1</sub>²</m> = 48.25: the square root halves the
 error.</li>
+<li><b>A better guess, and a lower bound.</b> Under 1 N on each mass the springs carry 4, 3, 2 and 1 N and
+stretch 4, 3, 2 and 1 (in 1/400 m), so the masses sag <m>v</m> = (4, 7, 9, 10)/400 m. With <m>Kv</m> the 1 N
+loads, <m>R</m> = 30 × 400 / (16 + 49 + 81 + 100) = 48.78: 1.112 Hz, only 0.55 % high. From below,
+<m>(K<sup>−1</sup>)<sub>ii</sub> = i/400</m> m/N, so Dunkerley's sum is 10/400 = 0.025 s², <m>ω</m> = √40 =
+6.325 rad/s and <m>f<sub>1</sub></m> ≥ 1.007 Hz, 8.9 % low. So 1.007 ≤ <m>f<sub>1</sub></m> ≤ 1.112 Hz, with
+no eigenvalue solved.</li>
 <li><b>The ground.</b> <m>Γ<sub>1</sub></m> = 0.228 + 0.429 + 0.577 + 0.657 = 1.890 √kg, so mode 1's effective
 mass is 3.57 of the 4 kg (89 %); modes 2, 3 and 4 carry 0.33, 0.08 and 0.01 kg, which is why a shaken base
 mostly excites mode 1.</li>
@@ -330,9 +358,10 @@ to look for.</p>
 <li>One mass on a spring and damper has a natural frequency <m>√(k/m)</m>, a damping ratio <m>ζ</m>, and a resonance <m>1/2ζ</m> times its static deflection, <m>2ζf<sub>n</sub></m> wide.</li>
 <li>A chain of <m>N</m> masses has <m>N</m> modes. With proportional damping each mode is one of those oscillators, in its own coordinate <m>q<sub>r</sub></m>, and the motion is their sum.</li>
 <li>The undamped shapes are orthogonal through <m>M</m> and <m>K</m>, so the energy splits mode by mode. Non-proportional damping couples them, and the exact damped modes become complex.</li>
-<li>A guessed shape gives a frequency through the Rayleigh quotient, always from above.</li>
+<li>A guessed shape gives a frequency through the Rayleigh quotient, always from above; Dunkerley's sum
+<m>Σ m<sub>i</sub>(K<sup>−1</sup>)<sub>ii</sub></m> gives one from below, and the two bracket it.</li>
 <li>A shaken base drives each mode through its effective mass; an absorber tuned to a mode splits it in two; friction is a damper that weakens as the motion grows.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x f omega_n zeta omega_d tau delta Q Omega H X chain_i N_dof matrices identity phi_i omega_i q C_m gamma_step R ritz alpha_beta energies V_theta x_g ones N_1 Gamma_r absorber mu friction F_s state lambda</notation>
+<notation>m x f omega_n zeta omega_d tau delta Q Omega H X chain_i N_dof matrices identity phi_i omega_i q C_m gamma_step R ritz g flex omega_ii alpha_beta energies V_theta x_g ones N_1 Gamma_r absorber mu friction F_s state lambda</notation>
 <reading>inman rao den-hartog</reading>

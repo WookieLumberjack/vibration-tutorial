@@ -73,7 +73,6 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 **[Modes](docs/modes.md)**
 
 - [Simulation & modal analysis](docs/modes.md#simulation--modal-analysis): one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction
-- [Energy methods](docs/modes.md#energy-methods): Rayleigh, Dunkerley, Rayleigh–Ritz and Holzer: frequencies from the energies, and how good they are
 - [FRF matrix](docs/modes.md#frf-matrix): every receptance H<sub>jk</sub>, and how the modes add up to it
 - [Complex modes](docs/modes.md#complex-modes): when damping makes the modes complex, and what the usual approximation misses
 - [Rigid body on mounts](docs/modes.md#rigid-body-on-mounts): a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them

@@ -60,7 +60,6 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - 3D rigid body (`rigid_body_page`): `gui/rigid_body.py` (#478 Phase 4, live: its view model `view_models/rigid_body.py`, stepping `view_models/live_rigid_body.py`; `rigid_body_trials.py`, its trials, problems and notes; `rigid_body_view.py`, the body drawn with its grips, point mass and kick, and the frame turned by hand; `equations_snapshot.py`; `components_tab.py`, the Components tab it shares with the Gyroscope); core `rigid_body`, `rotation`
 - Modes:
   - Simulation & modal analysis (`sim_page`): `gui/simulation_page.py` (on the Qt-free template, its content not yet rebuilt: its view model and state `view_models/simulation.py`; `sim_trials.py`, its trials, problems and notes; `panels.py`, the chain's and the force's boxes; `plots.py`, its table, mode shapes, phasors, FRF and strip chart; `animation.py`, the chain drawn); core `simulator`, `modal`, `model`, `forcing`, `energy`, `presets`
-  - Energy methods (`energy_page`): `gui/energy_methods.py`; core `energy_methods`
   - FRF matrix (`frf_page`): `gui/frf_matrix.py`; core `frf_matrix`
   - Complex modes (`complex_page`): `gui/complex_modes.py`; core `complex_modes`
   - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py`; core `rigid_mounts`
