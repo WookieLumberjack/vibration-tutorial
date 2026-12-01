@@ -7,7 +7,6 @@ A chain of masses: its modes, estimates from the energies, its frequency respons
 The pages in the order the app's tabs take them.
 
 - [Simulation & modal analysis](#simulation--modal-analysis): one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction
-- [Energy methods](#energy-methods): Rayleigh, Dunkerley, Rayleigh–Ritz and Holzer: frequencies from the energies, and how good they are
 - [FRF matrix](#frf-matrix): every receptance H<sub>jk</sub>, and how the modes add up to it
 - [Complex modes](#complex-modes): when damping makes the modes complex, and what the usual approximation misses
 - [Rigid body on mounts](#rigid-body-on-mounts): a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them
@@ -211,17 +210,6 @@ The receptance |X_i / F| and phase of every mass for a force at the selected mas
 natural frequencies are dotted and the current drive frequency is dashed.
 
 <img src="images/frequency_response.png" alt="Frequency response magnitude and phase" width="420">
-
-## Energy methods
-
-Frequencies from the energies, on the Simulation page's chain: Rayleigh's quotient (from the static
-deflection, a straight line, or a pass of inverse iteration), always above f₁ by a margin second order in
-the shape's error; Dunkerley's sum, below it; Rayleigh–Ritz with r shapes, every estimate above its mode
-and falling as r grows; and Holzer's table, stepping from the ground to the free end at a trial
-frequency until the force left over is zero. Drag the trial shape's points to draw your own, and watch
-Rayleigh's estimate follow and never go under f₁.
-
-![Energy methods page, Rayleigh–Ritz on the uniform chain: Rayleigh's quotient from the static deflection gives f₁ = 1.112 Hz (+0.55 %), Dunkerley 1.007 Hz (−8.95 %) from below, and two Ritz shapes give f₁ exact to four figures and f₂ = 3.298 Hz, 3.6 % above 3.183](images/energy_methods.png)
 
 ## FRF matrix
 

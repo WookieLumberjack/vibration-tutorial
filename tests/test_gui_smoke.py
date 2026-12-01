@@ -221,8 +221,8 @@ def test_theory_window_searches_the_notes_and_has_a_glossary(app):
     t.search_box.setText("Rayleigh's quotient")
     assert t.left.currentWidget() is t.hits and t.hits.count() >= 3
     pages = [t.hits.item(i).data(tw.PAGE_ROLE)[0] for i in range(t.hits.count())]
-    assert "energy_page" in pages and tw.GLOSSARY in pages
-    hit = next(t.hits.item(i) for i in range(t.hits.count()) if t.hits.item(i).data(tw.PAGE_ROLE)[0] == "energy_page")
+    assert "bases_page" in pages and tw.GLOSSARY in pages
+    hit = next(t.hits.item(i) for i in range(t.hits.count()) if t.hits.item(i).data(tw.PAGE_ROLE)[0] == "bases_page")
     t._on_hit(hit)
     app.processEvents()
     assert t.page == hit.data(tw.PAGE_ROLE)[0] and t.open_button.isEnabled()
@@ -4428,7 +4428,6 @@ def test_shock_page(app):
         "isolation_page",
         "deriving_page",
         "rigid_body_page",
-        "energy_page",
         "integration_page",
         "fatigue_page",
         "pendulum_page",
@@ -5658,7 +5657,7 @@ def test_the_simulation_page_hidden_draws_a_chain_sent_from_elsewhere_when_it_sh
     monkeypatch.setattr(plots.FrfPlot, "set_view", counted)
     w = main_window
     sim = w.sim_page
-    w.pages.setCurrentWidget(w.energy_page)
+    w.pages.setCurrentWidget(w.frf_page)
     QtWidgets.QApplication.processEvents()
     sim.params.set_system(ChainSystem.uniform(6))
     assert sim.sim.system.n == 6 and len(sim.entries) == 6  # the state follows at once

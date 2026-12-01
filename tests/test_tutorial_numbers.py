@@ -1306,6 +1306,23 @@ def test_background_worked_example():
     assert 1600 / 30 == pytest.approx(quoted("background", "53.33"), abs=0.005)
     assert 6.946**2 == pytest.approx(quoted("background", "48.25"), abs=0.005)
     assert 100 * (53.33 / 48.25 - 1) == pytest.approx(quoted("background", "10.5 %"), abs=0.05)
+    # the static deflection's guess, and Dunkerley's sum from below
+    sag = np.linalg.solve(K, np.ones(4))
+    assert 400 * sag == pytest.approx([4, 7, 9, 10])
+    assert np.diff(np.concatenate(([0.0], 400 * sag))) == pytest.approx([4, 3, 2, 1])
+    v = 400 * sag
+    assert 30 * 400 / (v @ v) == pytest.approx(quoted("background", "48.78"), abs=0.005)
+    f_ray = math.sqrt(v.sum() / (v @ M @ v) * 400) / (2 * math.pi)
+    assert f_ray == pytest.approx(quoted("background", "1.112"), abs=5e-4)
+    assert 100 * (f_ray / r.modes[0].fn_hz - 1) == pytest.approx(quoted("background", "0.55 %"), abs=0.005)
+    assert np.diag(np.linalg.inv(K)) == pytest.approx(np.arange(1, 5) / 400)
+    trace = float(np.diag(M) @ np.diag(np.linalg.inv(K)))
+    assert trace == pytest.approx(quoted("background", "0.025"))
+    assert 1 / trace == pytest.approx(40) and math.sqrt(40) == pytest.approx(quoted("background", "6.325"), abs=5e-4)
+    f_dunk = math.sqrt(40) / (2 * math.pi)
+    assert f_dunk == pytest.approx(quoted("background", "1.007"), abs=5e-4)
+    assert 100 * (1 - f_dunk / r.modes[0].fn_hz) == pytest.approx(quoted("background", "8.9 %"), abs=0.05)
+    assert f_dunk < r.modes[0].fn_hz < f_ray
     # the ground: mode 1's participation and effective mass
     assert 0.228 + 0.429 + 0.577 + 0.657 == pytest.approx(quoted("background", "1.890"), abs=0.0015)
     assert 1.890**2 == pytest.approx(quoted("background", "3.57"), abs=0.005)
@@ -1908,173 +1925,6 @@ def test_forcing_square_wave_worked_example_and_series():
     assert (exact.min() * 1e3, exact.max() * 1e3) == pytest.approx((-10.0, 10.0), abs=0.05)
     err = np.max(np.abs(series(X, 1.0, t) - exact)) / np.max(np.abs(exact))
     assert 100 * err == pytest.approx(quoted("forcing", "2.02 %"), abs=0.005)
-
-
-def test_energy_methods_trials():
-    from vib_tutorial.core.energy_methods import (
-        Basis,
-        Shape,
-        contaminated,
-        dunkerley,
-        dunkerley_terms,
-        exact,
-        holzer,
-        holzer_roots,
-        iterate,
-        rayleigh,
-        ritz_table,
-        trial_shape,
-    )
-    from vib_tutorial.gui.energy_methods import chain
-
-    def hz(w2):
-        return np.sqrt(w2) / (2 * np.pi)
-
-    s = chain()
-    f = exact(s)[0] / (2 * np.pi)
-    assert f == pytest.approx(
-        [
-            quoted("energy_methods", "1.105"),
-            quoted("energy_methods", "3.183"),
-            quoted("energy_methods", "4.877"),
-            quoted("energy_methods", "5.982"),
-        ],
-        abs=0.0005,
-    )
-
-    def ray(shape, eps=0.0, passes=0, system=s):
-        return hz(rayleigh(system, iterate(system, contaminated(system, trial_shape(system, shape), eps), passes)))
-
-    assert ray(Shape.STATIC) == pytest.approx(quoted("energy_methods", "1.112"), abs=0.0005)
-    assert ray(Shape.STATIC) / f[0] - 1 == pytest.approx(quoted("energy_methods", "0.55 %") / 100, abs=0.00005)
-    assert ray(Shape.LINEAR) / f[0] - 1 == pytest.approx(0.051, abs=0.0005)
-    assert ray(Shape.LINEAR, passes=1) / f[0] - 1 == pytest.approx(0.00063, abs=0.000005)
-    assert ray(Shape.SINE) == pytest.approx(f[0], rel=1e-12)
-    assert ray(Shape.SINE, 0.1) / f[0] - 1 == pytest.approx(0.046, abs=0.0005)
-    # 10 % of mode 2 (ε = 0.1) puts ω² about ε² = 1 % times (ω₂/ω₁)² − 1 high
-    eps = quoted("energy_methods", "0.1")
-    assert 100 * eps == quoted("energy_methods", "10 %")
-    assert 100 * eps**2 == pytest.approx(quoted("energy_methods", "1 %"))
-    assert (ray(Shape.SINE, eps) / f[0]) ** 2 - 1 == pytest.approx(eps**2 * ((f[1] / f[0]) ** 2 - 1), rel=0.3)
-    assert ray(Shape.SINE, 0.2) / f[0] - 1 == pytest.approx(0.166, abs=0.0005)
-    assert ray(Shape.TIP) == pytest.approx(quoted("energy_methods", "3.18"), abs=0.005)
-    assert ray(Shape.TIP) / f[0] - 1 == pytest.approx(1.88, abs=0.005)
-    assert ray(Shape.TIP, passes=1) / f[0] - 1 == pytest.approx(0.051, abs=0.0005)
-    assert ray(Shape.TIP, passes=2) / f[0] - 1 == pytest.approx(0.00063, abs=0.000005)
-    assert (f[0] / f[1]) ** 2 == pytest.approx(0.12, abs=0.005)
-    assert hz(dunkerley_terms(s)) == pytest.approx(
-        [
-            quoted("energy_methods", "3.18"),
-            quoted("energy_methods", "2.25"),
-            quoted("energy_methods", "1.84"),
-            quoted("energy_methods", "1.59"),
-        ],
-        abs=0.005,
-    )
-    assert hz(dunkerley(s)) == pytest.approx(quoted("energy_methods", "1.007"), abs=0.0005)
-    assert hz(dunkerley(s)) / f[0] - 1 == pytest.approx(-quoted("energy_methods", "8.9 %") / 100, abs=0.0005)
-    tip = chain(masses=(1.0, 1.0, 1.0, 5.0))
-    ft = exact(tip)[0] / (2 * np.pi)
-    assert hz(dunkerley_terms(tip))[-1] == pytest.approx(0.71, abs=0.005)
-    assert (hz(dunkerley(tip)), ft[0]) == pytest.approx((0.624, 0.653), abs=0.0005)
-    assert hz(dunkerley(tip)) / ft[0] - 1 == pytest.approx(-0.044, abs=0.0005)
-    assert ray(Shape.STATIC, system=tip) / ft[0] - 1 == pytest.approx(0.0025, abs=0.00005)
-    table = ritz_table(s, Basis.KRYLOV)
-    assert table[1, 0] == pytest.approx(f[0], abs=0.00005)
-    assert table[1, 1] == pytest.approx(3.30, abs=0.005)
-    assert table[1, 1] / f[1] - 1 == pytest.approx(quoted("energy_methods", "3.6 %") / 100, abs=0.0005)
-    assert (table[2, 1], table[2, 2]) == pytest.approx((3.184, 5.02), abs=0.005)
-    stiff = chain(stiffness=(4000.0, 400.0, 400.0, 400.0))
-    fs = exact(stiff)[0] / (2 * np.pi)
-    powers = ritz_table(stiff, Basis.POWERS)
-    assert (powers[1, 0], fs[0]) == pytest.approx((1.63, 1.38), abs=0.005)
-    assert powers[1, 0] / fs[0] - 1 == pytest.approx(0.18, abs=0.005)
-    assert (powers[1, 1], fs[1]) == pytest.approx((6.04, 3.89), abs=0.005)
-    assert ritz_table(stiff, Basis.KRYLOV)[0, 0] / fs[0] - 1 < 0.008
-    assert holzer(s, 2 * np.pi * 1.0)[-1].spring == pytest.approx(61, abs=0.5)
-    assert holzer_roots(s, 7.0) == pytest.approx(f, abs=0.0005)
-
-
-def test_energy_methods_worked_example():
-    """The Theory's worked example on the page's opening chain: Rayleigh from the sag, Dunkerley, two Krylov
-    shapes and a line of Holzer's table, each number from the solver and from the figures it quotes."""
-    from vib_tutorial.core.energy_methods import (
-        Basis,
-        dunkerley,
-        dunkerley_terms,
-        exact,
-        holzer,
-        rayleigh,
-        ritz_table,
-        static_deflection,
-    )
-    from vib_tutorial.gui.energy_methods import chain
-
-    s = chain()
-    M, _, K = s.matrices()
-    w, _ = exact(s)
-    assert w[0] ** 2 == pytest.approx(quoted("energy_methods", "48.246"), abs=0.0005)
-    v = static_deflection(s, s.masses)
-    assert 400 * v == pytest.approx([4, 7, 9, 10])
-    assert np.diag(np.linalg.inv(K)) * 400 == pytest.approx([1, 2, 3, 4])
-    assert 12000 / 246 == pytest.approx(48.78, abs=0.005) == rayleigh(s, v)
-    assert math.sqrt(48.78) == pytest.approx(quoted("energy_methods", "6.984"), abs=0.0005)
-    assert math.sqrt(rayleigh(s, v)) / (2 * math.pi) == pytest.approx(quoted("energy_methods", "1.112"), abs=0.0005)
-    assert math.sqrt(rayleigh(s, v)) / w[0] - 1 == pytest.approx(quoted("energy_methods", "0.55 %") / 100, abs=0.00005)
-    assert np.sqrt(dunkerley_terms(s)) == pytest.approx(
-        [20, quoted("energy_methods", "14.14"), quoted("energy_methods", "11.55"), 10], abs=0.005
-    )
-    assert dunkerley(s) == pytest.approx(40)
-    assert math.sqrt(40) == pytest.approx(quoted("energy_methods", "6.325"), abs=0.0005)
-    assert math.sqrt(40) / (2 * math.pi) == pytest.approx(quoted("energy_methods", "1.007"), abs=0.0005)
-    assert np.sum(1 / w**2) == pytest.approx(quoted("energy_methods", "0.025"))
-    assert 1 / w[0] ** 2 == pytest.approx(quoted("energy_methods", "0.0207"), abs=0.00005)
-    # two Krylov shapes, as the notes scale them
-    w1 = np.array([4.0, 7, 9, 10])
-    w2 = 400 * np.linalg.solve(K, M @ w1)
-    assert w2 == pytest.approx([30, 56, 75, 85])
-    W = np.column_stack([w1, w2])
-    assert W.T @ M @ W == pytest.approx(np.array([[246, 2037], [2037, 16886]]))
-    assert W.T @ K @ W == pytest.approx(400 * np.array([[30, 246], [246, 2037]]))
-    a, b, c = 246 * 16886 - 2037**2, 400 * (30 * 16886 + 2037 * 246 - 2 * 246 * 2037), 400**2 * (30 * 2037 - 246**2)
-    assert (a, b / 1e6, c / 1e7) == pytest.approx(
-        (4587, quoted("energy_methods", "2.1912"), quoted("energy_methods", "9.504")), abs=0.00005
-    )
-    roots = np.sort(np.roots([a, -b, c]))
-    assert roots == pytest.approx([quoted("energy_methods", "48.246"), quoted("energy_methods", "429.45")], abs=0.005)
-    ritz = ritz_table(s, Basis.KRYLOV)[1, :2]
-    assert ritz**2 * (2 * math.pi) ** 2 == pytest.approx(roots, rel=1e-9)
-    assert ritz == pytest.approx([quoted("energy_methods", "1.105"), quoted("energy_methods", "3.298")], abs=0.0005)
-    assert ritz[0] / w[0] * 2 * math.pi - 1 < 1e-5
-    assert ritz[1] / (w[1] / (2 * math.pi)) - 1 == pytest.approx(quoted("energy_methods", "3.6 %") / 100, abs=0.0005)
-    # Holzer at 1 Hz, the tab's start
-    from vib_tutorial.gui.energy_methods import EnergyTrial
-
-    assert EnergyTrial.holzer_hz == quoted("energy_methods", "1.00")
-    assert (2 * math.pi) ** 2 == pytest.approx(quoted("energy_methods", "39.48"), abs=0.005)
-    rows = holzer(s, 2 * math.pi)
-    assert [r.inertia for r in rows] == pytest.approx(
-        [
-            quoted("energy_methods", "39.5"),
-            quoted("energy_methods", "75.1"),
-            quoted("energy_methods", "103.2"),
-            quoted("energy_methods", "121.2"),
-        ],
-        abs=0.05,
-    )
-    assert [r.spring for r in rows] == pytest.approx(
-        [
-            quoted("energy_methods", "360.5"),
-            quoted("energy_methods", "285.5"),
-            quoted("energy_methods", "182.2"),
-            quoted("energy_methods", "61.0"),
-        ],
-        abs=0.05,
-    )
-    assert [r.x for r in rows][1:] == pytest.approx(
-        [quoted("energy_methods", "1.901"), quoted("energy_methods", "2.615"), quoted("energy_methods", "3.071")],
-        abs=0.0005,
-    )
 
 
 def test_integration_trials():

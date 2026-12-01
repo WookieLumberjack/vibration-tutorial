@@ -21,7 +21,6 @@ def notes() -> dict[str, str]:
         deriving,
         diagnostics,
         duffing,
-        energy_methods,
         fatigue,
         fluid_structure,
         forcing,
@@ -93,7 +92,6 @@ def notes() -> dict[str, str]:
         "self_excited_page": self_excited.NOTES_HTML,
         "fatigue_page": fatigue.NOTES_HTML,
         "integration_page": integration.NOTES_HTML,
-        "energy_page": energy_methods.NOTES_HTML,
         "gyroscope_page": gyroscope.NOTES_HTML,
         "rigid_body_page": rigid_body.NOTES_HTML,
     }

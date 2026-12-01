@@ -276,13 +276,6 @@ REFERENCES = (
         "",
     ),
     Reference(
-        "wilson-ritz",
-        "Wilson, Yuan and Dickens 1982",
-        "E. L. Wilson, M.-W. Yuan and J. M. Dickens, Dynamic analysis by direct superposition of Ritz vectors, "
-        "<i>Earthquake Engineering and Structural Dynamics</i> 10, 813–821, 1982",
-        "",
-    ),
-    Reference(
         "maxwell-1864",
         "Maxwell 1864",
         "J. C. Maxwell, On the calculation of the equilibrium and stiffness of frames, <i>Philosophical Magazine</i> "

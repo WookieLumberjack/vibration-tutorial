@@ -138,8 +138,6 @@
 - `core/double_pendulum.py`: a double pendulum: its whole equations (Lagrange's), small-swing M and K in
   the rods' angles or the elbow's bend, the free-body rows and how to mix them, the modes, a release
   stepped whole beside the linear model, and two releases drifting apart.
-- `core/energy_methods.py`: Rayleigh's quotient, inverse iteration, Dunkerley's sum, Rayleigh–Ritz and
-  Holzer's table on the chain.
 - `core/beams_plates.py`: a simply supported beam by Euler–Bernoulli, Rayleigh, shear and Timoshenko
   theory, wave speeds, rectangular and circular plates' modes and shapes, and mode counts.
 - `core/integration.py`: central difference, Newmark, HHT-α, RK4, explicit Euler and the exact update

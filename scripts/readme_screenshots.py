@@ -1153,10 +1153,6 @@ def state_space_modes():
     save(w, "state_space_modes")
 
 
-def energy_methods():
-    lesson("energy_page", 6, "energy_methods")  # Rayleigh–Ritz: two shapes, then three
-
-
 def beams_plates():
     lesson("beams_page", 4, "beams_plates")  # twin modes and Chladni's figures
 
@@ -1475,7 +1471,6 @@ SHOTS = [
     coordinates_bases,
     state_space_modes,
     rigid_body,
-    energy_methods,
     beams_plates,
     numerical_integration,
     fatigue,
