@@ -1,8 +1,8 @@
 
 <before>
 <a href="page:sim_page#start-with-one-mass">Start with one mass</a>
-<a href="page:complex_page#state-space">The state-space form</a>
-<a href="page:complex_page#sweep">Sweeping a damper</a>
+<a href="page:state_page#eigen">The state-space form</a>
+<a href="page:sim_page#damper-sweep">One damper, from nothing to rigid</a>
 </before>
 <goals page="rotor_page">
 <li trial="1" problem="critical">find a rotor's critical speed, and run it up through it;</li>
@@ -388,8 +388,8 @@ a Campbell diagram is hundreds of them.</li>
 modes that <m>M</m> and <m>K</m> both make orthogonal. The modes are complex, and adding them up the way
 the earlier pages did (modal superposition) no longer works.</li>
 <li><b>The damping is not proportional.</b> The dampers are at the supports, not spread like <m>M</m> or
-<m>K</m>, so even at rest the modes are complex (see <a href="page:complex_page#state-space">the
-state-space form</a>, Complex modes page).</li>
+<m>K</m>, so even at rest the modes are complex (see <a href="page:state_page#complex-shapes">complex
+shapes</a> on the State-space modes page).</li>
 </ul>
 <p><b>State space.</b> With the state <m>Z</m> = [<m>q</m>, <m>q̇</m>] the problem becomes a standard one,
 <m>Ż = A(Ω)Z + Bu</m>, with 0 and 1 the zero and identity blocks:</p>

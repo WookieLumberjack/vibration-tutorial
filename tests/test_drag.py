@@ -161,42 +161,6 @@ def test_dragging_a_pole_along_the_active_control_locus_sets_the_gain(main_windo
     assert all(d.param == pytest.approx(p.gain.value()) for d in shown)  # ... and every pole moves to it
 
 
-def test_dragging_a_pole_along_the_complex_modes_sweep_sets_the_element_on_release(main_window, app):
-    from vib_tutorial.gui.complex_modes import TAB_SWEEP
-
-    w = main_window
-    w.resize(1280, 800)
-    p = w.complex_page
-    w.pages.setCurrentWidget(p)
-    p.load_setup({"damping": (20.0, 0.0, 0.0, 0.0), "tab": TAB_SWEEP})  # c1 = 20 N·s/m, swept
-    p.locus.grab()
-    for _ in range(5):
-        app.processEvents()
-    sw = p.sweep_result
-    assert sw is not None and sw.element == 0
-    shown = [d for d in p.sweep_dots if d.isVisible()]
-    assert shown and all(d.param == pytest.approx(20.0, rel=0.1) for d in shown)
-    dot = shown[0]
-    start = scene_at(p.locus, dot.pos().x(), dot.pos().y())
-    j = int(np.argmin(np.abs(sw.values - 200.0)))  # to the top mode's pole at c1 ≈ 200 N·s/m, well away on screen
-    lam = sw.poles[j, -1]
-    assert np.isfinite(lam)
-    seen = []
-    dot.dragged.connect(seen.append)
-    end = scene_at(p.locus, lam.real, lam.imag / (2 * np.pi))
-    assert (end - start).manhattanLength() > 40
-    drag(p.locus, start, end, app)
-    assert seen and abs(math.log(seen[-1] / sw.values[j])) < 0.5  # a point of that locus near there on screen
-    snapped = sw.poles[int(np.argmin(np.abs(sw.values - seen[-1]))), -1]
-    assert (scene_at(p.locus, snapped.real, snapped.imag / (2 * np.pi)) - end).manhattanLength() < 6
-    # let go: the chain took it (as its box shows it, to 0.001 N·s/m), through the Simulation page
-    assert p.system.damping[0] == pytest.approx(seen[-1], abs=5.01e-4)
-    assert w.sim_page.sim.system.damping[0] == pytest.approx(seen[-1], abs=5.01e-4)
-    for _ in range(3):
-        app.processEvents()
-    assert all(d.param == pytest.approx(seen[-1], abs=5.01e-4) for d in p.sweep_dots if d.isVisible())  # redrawn
-
-
 def test_dragging_a_pole_along_the_flutter_locus_sets_the_speed(main_window, app):
     from vib_tutorial.gui.self_excited import TAB_SWEEP, Kind
 

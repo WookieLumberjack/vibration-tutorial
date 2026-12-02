@@ -5,9 +5,8 @@ into one damper and slides it along, `_on_damper_at`), chains to try, and the mo
 mode's exact shape ψ in the complex plane with its best-fit line, its snapshots over half a cycle with the
 shape swinging over them and its nodes marked (`mode_swing.ModeSwing`), and every mode's exact pole and shape against
 the proportional approximation's. Right: the FRF, exact and approximated; a free decay from an
-undamped mode's shape, and what leaks to the others; each mode's phase scatter; one element swept, with
-its root locus (drag a pole along it: the other modes' poles slide with it, and letting go sets the element,
-through the Simulation page, `_on_sweep_released`); the notes.
+undamped mode's shape, and what leaks to the others; each mode's phase scatter; an identification by real and complex modes; the notes. (One damper swept is the
+Simulation page's Damping tab.)
 Follows the chain from the Simulation page (friction left out: modes are linear).
 """
 
@@ -23,8 +22,6 @@ from PySide6 import QtCore, QtWidgets
 from ..core.complex_modes import (
     IdentificationResult,
     ModeComparison,
-    Parameter,
-    Sweep,
     compare,
     complexity,
     free_decay,
@@ -33,22 +30,20 @@ from ..core.complex_modes import (
     identify,
     made_proportional,
     strobe,
-    sweep,
 )
-from ..core.modal import TWO_PI, ModalResult, modal_analysis
+from ..core.modal import ModalResult, modal_analysis
 from ..core.model import ChainSystem
-from ..core.practice import Prediction, Problem, Question, Requirement, at_least, number, pick, rounded
+from ..core.practice import Prediction, Problem, Question, number, pick, rounded
 from ..core.presets import tuned_mass_damper
 from ..view_models.text import number as sig
 from . import chain_page, coalesce, complex_figures, maths, weak
-from .drag import DragDot
 from .layouts import ColumnScroll, FlowLayout, form_layout, group, plot_height, wrapped
 from .lesson import TrialBox, cell, plot
 from .links import load_notes, page_link
 from .mode_swing import ModeSwing
 from .notes_view import NotesBrowser
 from .panels import spin
-from .style import MAX_DOF, colors
+from .style import colors
 from .tab_groups import LazyTabs
 from .theming import add_legend, mute
 
@@ -89,17 +84,6 @@ DECAY_TIP = (
     "φ<sub>s</sub><sup>T</sup>Mx over time, exact. The approximation keeps the released mode alone, decaying at "
     "its ζ. With proportional damping the others stay at 0; otherwise the damping passes motion to them.</p>"
 )
-SWEEP_TIP = (
-    "<p>One damper (or spring) swept over a wide range, the rest of the chain as it is: each mode's exact pole "
-    "(the root locus), its damping ratio, exact and approximated, and its MPD. The dotted line and the dots: the "
-    "chain's own value.</p>"
-)
-LOCUS_TIP = (
-    "<p>The root locus: each mode's exact pole λ as the element changes, Re λ across (the decay rate), "
-    "Im λ/2π up (the damped frequency). Gray crosses: real roots, where a mode is overdamped. The large dots "
-    "are the chain's own value: drag one along its locus and every mode's pole slides with it; let go and the "
-    "chain takes that value.</p>"
-)
 IDENT_TIP = (
     "<p>The FRF column for a force on one mass, with a little noise, fitted by LSFD on the exact poles two ways: "
     "with complex modes (any complex residues) and with real modes (φ<sub>jr</sub>φ<sub>kr</sub>/(ω<sub>r</sub>² − Ω² + "
@@ -115,7 +99,7 @@ def _chain(damping: list[float]) -> ChainSystem:
     return ChainSystem(np.ones(4), np.full(4, 400.0), np.array(damping, dtype=float))
 
 
-TAB_FRF, TAB_DECAY, TAB_PHASES, TAB_SWEEP, TAB_IDENTIFICATION = range(5)
+TAB_FRF, TAB_DECAY, TAB_PHASES, TAB_IDENTIFICATION = range(4)
 
 
 @dataclass(frozen=True)
@@ -356,60 +340,6 @@ def _damper_at_top(rng: np.random.Generator) -> Question:
     )
 
 
-def _stiffer_damper(rng: np.random.Generator) -> Question:
-    return Question(
-        "A single damper at the base of the chain is made stiffer and stiffer. What does mode 1's exact damping ratio do?",
-        0,
-        "It rises to a peak and falls again: a stiff damper holds its ends together and stops working, and the "
-        "chain's modes become those with that joint locked. The approximation's ζ keeps rising.",
-        choices=("It rises, then falls", "It keeps rising", "It rises, then levels off"),
-        why=(
-            "",
-            "That's the proportional approximation, which keeps the undamped shape. A very stiff damper locks its "
-            "ends together and stops working, so the exact ζ falls again.",
-            "A damper too stiff to stretch takes no energy: the exact ζ falls back toward zero as it locks its joint.",
-        ),
-        setup=dict(damping=(20.0, 0.0, 0.0, 0.0), tab=TAB_SWEEP),
-        predict=True,
-    )
-
-
-def _best_damper_spec(rng: np.random.Generator) -> Question:
-    least = pick(rng, (0.12, 0.13, 0.14))
-
-    def goal(t: ComplexSetup):
-        system = t.system()
-        n = system.n
-        same = (
-            n == 4
-            and bool(np.allclose(system.masses, 1.0, rtol=0.005))
-            and bool(np.allclose(system.stiffness, 400.0, rtol=0.005))
-        )
-        others = float(np.sum(system.damping[1:])) if n > 1 else 0.0
-        d = modal_analysis(system).modes[0].damped
-        zeta = -d.eigenvalue.real / abs(d.eigenvalue) if d is not None else 0.0
-        return (
-            Requirement("The default chain's masses and springs", f"{n} masses", same),
-            Requirement(
-                "Only a damper at the base (c<sub>2</sub> … c<sub>4</sub> = 0)",
-                f"{number(others)} N·s/m besides",
-                others == 0,
-            ),
-            at_least("Mode 1's exact ζ", zeta, least),
-        )
-
-    return Question(
-        f"The default chain with only one damper, at its base. Choose c<sub>1</sub> (on the Simulation page) so mode "
-        f"1's exact damping ratio is at least {sig(least, 6)}.",
-        0,
-        "Mode 1's ζ rises with c<sub>1</sub> to a peak of 0.147 at about 60 N·s/m, then falls as the damper locks m1 "
-        "to the ground (the Sweep tab draws it); a stiffer damper is worse, not better. Anything near 60 N·s/m does.",
-        setup=dict(damping=(5.0, 0.0, 0.0, 0.0), tab=TAB_SWEEP),
-        goal=goal,
-        design=dict(damping=(60.0, 0.0, 0.0, 0.0), tab=TAB_SWEEP),
-    )
-
-
 PROBLEMS = tuple(
     Problem(key, title, "complex_page", f"See {page_link('complex_page', anchor, section)}{more}.", make)
     for key, title, anchor, section, more, make in (
@@ -426,15 +356,6 @@ PROBLEMS = tuple(
             _made_proportional,
         ),
         ("damper-at-top", "Predict: a damper at the top", "ignoring-it", "What ignoring it costs", "", _damper_at_top),
-        ("stiffer-damper", "Predict: a stiffer damper", "sweep", "Sweeping a damper", "", _stiffer_damper),
-        (
-            "best-damper-spec",
-            "Spec: the best damper",
-            "sweep",
-            "Sweeping a damper",
-            ": is the stiffest best?",
-            _best_damper_spec,
-        ),
     )
 )
 
@@ -616,40 +537,6 @@ class ComplexModesPage(QtWidgets.QWidget):
         pv.addWidget(self.scatter_plot, 1)
         pv.addWidget(self.scatter_note)
 
-        self.sweep_parameter = QtWidgets.QComboBox()
-        for prm in Parameter:
-            self.sweep_parameter.addItem(prm.value, prm)
-        self.sweep_element = QtWidgets.QComboBox()
-        for b in (self.sweep_parameter, self.sweep_element):
-            b.setToolTip(SWEEP_TIP)
-        self.locus = _plot("Im λ / 2π (Hz)", None, "Re λ (1/s)", None)
-        self.locus.setToolTip(LOCUS_TIP)
-        self.sweep_zeta = _plot("ζ", None, "", None, log=True)
-        self.sweep_zeta.setLogMode(x=True, y=False)
-        self.sweep_zeta.setToolTip(SWEEP_TIP)
-        self.sweep_zeta_legend = add_legend(self.sweep_zeta.getPlotItem(), offset=(10, 10))
-        self.sweep_mpd = _plot("MPD (°)", None, "", None, log=True)
-        self.sweep_mpd.setLogMode(x=True, y=False)
-        self.sweep_mpd.setXLink(self.sweep_zeta)
-        self.sweep_mpd.setToolTip(SWEEP_TIP)
-        for p in (self.sweep_zeta, self.sweep_mpd):
-            p.getAxis("left").enableAutoSIPrefix(False)
-        plot_height(self.locus, 150)
-        plot_height(self.sweep_zeta, 120)
-        plot_height(self.sweep_mpd, 100)
-        self.sweep_note = wrapped()
-        self.sweep_note.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        sweep_tab = QtWidgets.QWidget()
-        wv = QtWidgets.QVBoxLayout(sweep_tab)
-        row = FlowLayout()
-        row.addWidget(group("Sweep:", self.sweep_parameter, self.sweep_element))
-        wv.addLayout(row)
-        wv.addWidget(self.locus, 4)
-        wv.addWidget(self.sweep_zeta, 3)
-        wv.addWidget(self.sweep_mpd, 2)
-        wv.addWidget(self.sweep_note)
-        sweep_scroll = ColumnScroll(sweep_tab)
-
         self.ident_in = QtWidgets.QComboBox()
         self.ident_out = QtWidgets.QComboBox()
         self.ident_noise = spin(0.0, 20.0, 1.0, 1, " %")
@@ -681,28 +568,19 @@ class ComplexModesPage(QtWidgets.QWidget):
         iv.addWidget(self.ident_plot, 3)
         iv.addWidget(self.ident_table, 2)
         iv.addWidget(self.ident_note)
-        self.sweep_result: Sweep | None = None
-        self.sweep_dots = [
-            DragDot("<p>Drag the pole along its locus; let go to set the element.</p>", size=12) for _ in range(MAX_DOF)
-        ]
-        for dot in self.sweep_dots:
-            dot.dragged.connect(self._on_sweep_dragged)
-            dot.released.connect(self._on_sweep_released)
-        self.sweep_marks: list[pg.InfiniteLine] = []  # the element's value on the ζ and MPD plots
         self.ident_result: IdentificationResult | None = None
 
         self.notes = NotesBrowser()
         self.notes.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
         self.frf_tab, self.decay_tab, self.scatter_tab = frf_tab, decay_tab, scatter_tab
-        self.sweep_tab, self.ident_tab = sweep_scroll, ident_tab
+        self.ident_tab = ident_tab
         self.tabs.addTab(frf_tab, "FRF")
         self.tabs.addTab(decay_tab, "Free decay")
         self.tabs.addTab(scatter_tab, "Phases")
-        self.tabs.addTab(sweep_scroll, "Sweep")
         self.tabs.addTab(ident_tab, "Identification")
         self.tabs.addTab(self.notes, "Theory")
-        self.lazy = LazyTabs(self.tabs, {self.sweep_tab: self._work_sweep, self.ident_tab: self._work_identification})
+        self.lazy = LazyTabs(self.tabs, {self.ident_tab: self._work_identification})
 
         splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         splitter.addWidget(left_scroll)
@@ -720,8 +598,6 @@ class ComplexModesPage(QtWidgets.QWidget):
         self.table.itemSelectionChanged.connect(self._on_table_selection)
         self.frf_in.currentIndexChanged.connect(self._draw_frf)
         self.frf_out.currentIndexChanged.connect(self._draw_frf)
-        self.sweep_parameter.currentIndexChanged.connect(self._on_sweep_parameter)
-        self.sweep_element.currentIndexChanged.connect(weak.slot(self, lambda self, _: self.lazy.stale(self.sweep_tab)))
         self.ident_in.currentIndexChanged.connect(weak.slot(self, lambda self, _: self.lazy.stale(self.ident_tab)))
         self.ident_noise.valueChanged.connect(weak.slot(self, lambda self, _: self.lazy.stale(self.ident_tab)))
         self.ident_out.currentIndexChanged.connect(self._draw_identification)
@@ -751,15 +627,6 @@ class ComplexModesPage(QtWidgets.QWidget):
             self.mode.addItems([f"Mode {i + 1}" for i in range(system.n)])
             self.mode.setCurrentIndex(current if 0 <= current < system.n else 0)
             self.mode.blockSignals(False)
-            self._fill_elements()
-        if (
-            self.sweep_parameter.currentData() is Parameter.DAMPER
-            and system.damping.any()
-            and not (system.damping[self.sweep_element.currentIndex()])
-        ):
-            self.sweep_element.blockSignals(True)  # sweep a damper the chain has
-            self.sweep_element.setCurrentIndex(int(np.argmax(system.damping)))
-            self.sweep_element.blockSignals(False)
         self._sync_damper_at()
         if self.isVisible():
             self.recompute()
@@ -849,54 +716,6 @@ class ComplexModesPage(QtWidgets.QWidget):
         assert self.system is not None and self.result is not None, "there is a chain"
         return self.system, self.result
 
-    def _fill_elements(self) -> None:
-        n = self._chain()[0].n
-        letter = "c" if self.sweep_parameter.currentData() is Parameter.DAMPER else "k"
-        current = self.sweep_element.currentIndex()
-        self.sweep_element.blockSignals(True)
-        self.sweep_element.clear()
-        self.sweep_element.addItems([f"{letter}{i + 1}" for i in range(n)])
-        self.sweep_element.setCurrentIndex(current if 0 <= current < n else 0)
-        self.sweep_element.blockSignals(False)
-
-    def _on_sweep_parameter(self, _index: int) -> None:
-        self._fill_elements()
-        self.lazy.stale(self.sweep_tab)
-
-    def _work_sweep(self) -> None:
-        """The Sweep tab, worked out only while it shows (`lazy`)."""
-        if self.system is not None:
-            self.sweep_result = sweep(
-                self.system, self.sweep_parameter.currentData(), max(self.sweep_element.currentIndex(), 0)
-            )
-            self._draw_sweep()
-
-    def _on_sweep_dragged(self, value: float) -> None:
-        """A pole dragged along the locus: every mode's pole to that value (no chain change until let go)."""
-        sw = self.sweep_result
-        if sw is None:
-            return
-        j = int(np.argmin(np.abs(sw.values - value)))
-        for k, dot in enumerate(self.sweep_dots[: sw.poles.shape[1]]):
-            lam = sw.poles[j, k]
-            dot.setVisible(bool(np.isfinite(lam)))
-            if np.isfinite(lam):
-                dot.place(float(lam.real), float(lam.imag) / TWO_PI, float(sw.values[j]))
-        for line in self.sweep_marks:
-            line.setValue(math.log10(sw.values[j]))
-
-    def _on_sweep_released(self, value: float) -> None:
-        """Let go: the chain takes the swept element at that value, through the Simulation page."""
-        sw = self.sweep_result
-        if sw is None or self.system is None or not np.isfinite(value):
-            return
-        s = self.system
-        damping, stiffness = np.array(s.damping, dtype=float), np.array(s.stiffness, dtype=float)
-        (damping if sw.parameter is Parameter.DAMPER else stiffness)[sw.element] = value
-        system = ChainSystem(np.array(s.masses, dtype=float), stiffness, damping, s.friction, s.static_ratio)
-        self.trials.show_note("")
-        chain_page.hand_over(self, system.copy())
-
     def _work_identification(self) -> None:
         if self.system is not None:
             system, result = self._chain()
@@ -946,8 +765,6 @@ class ComplexModesPage(QtWidgets.QWidget):
         self._draw_frf()
         self._draw_decay()
         self._draw_scatter()
-        if self.sweep_result is not None:
-            self._draw_sweep()
         if self.ident_result is not None:
             self._draw_identification()
         measured = [(c.index, c.measures) for c in self.rows if c.measures is not None]
@@ -1149,97 +966,6 @@ class ComplexModesPage(QtWidgets.QWidget):
         p.setXRange(0.5, n + 0.5, padding=0)
         p.setYRange(-92, 92, padding=0)
         p.getAxis("bottom").setTicks([[(i + 1, str(i + 1)) for i in range(n)]])
-
-    def _draw_sweep(self) -> None:
-        sw = self.sweep_result
-        if sw is None:
-            return
-        n = sw.fn.shape[1]
-        system, _ = self._chain()
-        own = (system.damping if sw.parameter is Parameter.DAMPER else system.stiffness)[sw.element]
-        at = int(np.argmin(np.abs(sw.values - own)))
-        unit = "N·s/m" if sw.parameter is Parameter.DAMPER else "N/m"
-        name = f"{'c' if sw.parameter is Parameter.DAMPER else 'k'}{sw.element + 1}"
-        dot = QtCore.Qt.PenStyle.DotLine
-        p = self.locus
-        p.clear()
-        for k in range(n):
-            colour = colors.mode[k % len(colors.mode)]
-            lam = sw.poles[:, k]
-            p.plot(lam.real, lam.imag / TWO_PI, pen=pg.mkPen(colour, width=2), connect="finite")
-        finite = np.isfinite(sw.poles)  # every mode's locus is each dot's path, a point's parameter its value
-        path = sw.poles[finite]
-        values = np.broadcast_to(sw.values[:, None], sw.poles.shape)[finite]
-        for k, grip in enumerate(self.sweep_dots):
-            p.addItem(grip)
-            grip.apply_theme()
-            grip.set_path(path.real, path.imag / TWO_PI, values)
-            lam_k = sw.poles[at, k] if k < n else complex(np.nan)
-            grip.setVisible(bool(np.isfinite(lam_k)))
-            if np.isfinite(lam_k):
-                grip.place(float(lam_k.real), float(lam_k.imag) / TWO_PI, float(sw.values[at]))
-        real = np.concatenate(sw.roots) if sw.roots else np.zeros(0)
-        if real.size:
-            p.addItem(
-                pg.ScatterPlotItem(
-                    real, np.zeros(real.size), size=4, symbol="x", pen=None, brush=pg.mkBrush(colors.grey)
-                )
-            )
-        p.addItem(pg.InfiniteLine(0.0, angle=90, pen=pg.mkPen(colors.faint, width=1)))
-        finite = sw.poles[np.isfinite(sw.poles)]
-        if finite.size:
-            left = min(float(finite.real.min()), 0.0)
-            p.setXRange(max(left, -8 * float(finite.imag.max())), 0.0, padding=0.03)
-            p.setYRange(0.0, 1.05 * float(finite.imag.max()) / TWO_PI, padding=0)
-        p.setTitle(f"Root locus as {name} goes from {sig(sw.values[0])} to {sig(sw.values[-1])} {unit}", size="9pt")
-
-        z, m = self.sweep_zeta, self.sweep_mpd
-        z.clear()
-        m.clear()
-        self.sweep_zeta_legend.clear()
-        for k in range(n):
-            colour = colors.mode[k % len(colors.mode)]
-            curve = z.plot(sw.values, sw.zeta_exact[:, k], pen=pg.mkPen(colour, width=2), connect="finite")
-            z.plot(
-                sw.values,
-                np.minimum(sw.zeta_approx[:, k], 2.0),
-                pen=pg.mkPen(colour, width=1, style=QtCore.Qt.PenStyle.DashLine),
-                connect="finite",
-            )
-            self.sweep_zeta_legend.addItem(curve, f"Mode {k + 1}")
-            m.plot(sw.values, sw.mpd[:, k], pen=pg.mkPen(colour, width=2), connect="finite")
-        self.sweep_zeta_legend.addItem(
-            pg.PlotDataItem(pen=pg.mkPen(colors.grey, width=1, style=QtCore.Qt.PenStyle.DashLine)), "Approx."
-        )
-        self.sweep_marks = []
-        for p in (z, m):
-            if own > 0:
-                line = pg.InfiniteLine(math.log10(own), angle=90, pen=pg.mkPen(colors.muted, width=1, style=dot))
-                p.addItem(line)
-                self.sweep_marks.append(line)
-            p.setXRange(math.log10(sw.values[0]), math.log10(sw.values[-1]), padding=0)
-        z.setYRange(0.0, 1.05, padding=0)
-        m.setYRange(0.0, max(5.0, 1.1 * float(np.nanmax(sw.mpd, initial=0.0))), padding=0)
-        m.setLabel("bottom", f"{name} ({unit})")
-        lines = []
-        if sw.parameter is Parameter.DAMPER:
-            for k in range(n):
-                value, zeta = sw.peak(k)
-                if np.isfinite(zeta):
-                    lines.append(f"mode {k + 1} ζ = {sig(zeta)} at {sig(value)}")
-            self.sweep_note.setText(
-                f"Each mode's damping peaks, then falls as {name} locks its joint: "
-                + "; ".join(lines)
-                + f" N·s/m. The chain's {name} is {sig(own)} N·s/m. The approximation (dashed) rises for ever."
-            )
-        else:
-            mpd = np.where(np.isfinite(sw.mpd), sw.mpd, -1.0)
-            v, worst = np.unravel_index(int(np.argmax(mpd)), mpd.shape)
-            self.sweep_note.setText(
-                f"Mode {worst + 1} is most complex (MPD {sig(mpd[v, worst])}°) at {name} = {sig(sw.values[v])} N/m; "
-                f"the chain's {name} is {sig(own)} N/m. The springs move the modes; the dampers decide how much "
-                "they couple them."
-            )
 
     def _draw_identification(self) -> None:
         res = self.ident_result

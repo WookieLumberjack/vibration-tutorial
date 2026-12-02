@@ -4195,33 +4195,18 @@ def test_complex_modes_page(app):
     w.close()
 
 
-def test_complex_modes_sweep_and_identification(app):
-    """The complex modes page's Sweep tab follows the chain's damper through its root locus, and its
-    Identification tab fits the FRF with real and complex modes; both work out only while they show."""
-    from vib_tutorial.core.complex_modes import Parameter
+def test_complex_modes_identification(app):
+    """The complex modes page's Identification tab fits the FRF with real and complex modes, worked out only while
+    it shows."""
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
     w.show()
     p = w.complex_page
     w.pages.setCurrentWidget(p)
-    from vib_tutorial.gui.complex_modes import TRIALS
-
-    p.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "One damper, at the top"))
-    app.processEvents()
-    assert p.sweep_result is None and p.ident_result is None  # not worked out while hidden
-    p.tabs.setCurrentWidget(p.sweep_tab)
-    app.processEvents()
-    sw = p.sweep_result
-    assert sw.parameter is Parameter.DAMPER and sw.element == 3 and p.sweep_element.currentText() == "c4"
-    assert "as c4 locks its joint" in p.sweep_note.text() and "c4 is 20 N·s/m" in p.sweep_note.text()
-    p.sweep_parameter.setCurrentIndex(p.sweep_parameter.findData(Parameter.SPRING))
-    assert p.sweep_result.parameter is Parameter.SPRING and p.sweep_element.currentText() == "k4"
-    assert "most complex" in p.sweep_note.text()
-
     _pick(p, "One damper, at the base")
     app.processEvents()
-    assert p.sweep_result.parameter is Parameter.SPRING  # worked out again for the new chain, as it shows
+    assert p.ident_result is None  # not worked out while hidden
     p.tabs.setCurrentWidget(p.ident_tab)
     app.processEvents()
     assert p.ident_table.rowCount() == 4 and p.ident_table.item(2, 2).text() == "0.506"

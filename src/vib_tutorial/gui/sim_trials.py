@@ -14,7 +14,7 @@ import numpy as np
 
 from ..core import ChainSystem, ForceKind
 from ..core.modal import frf, modal_analysis
-from ..core.practice import Prediction, Problem, Question, Requirement, at_most, kept, number, pick, rounded
+from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
 from ..view_models.simulation import SimTrial, chain
 from ..view_models.text import number as sig
 from . import background_figures
@@ -461,6 +461,62 @@ def _absorber_spec(rng: np.random.Generator) -> Question:
     )
 
 
+def _stiffer_damper(rng: np.random.Generator) -> Question:
+    return Question(
+        "A single damper at the base of the chain is made stiffer and stiffer. What does mode 1's exact damping "
+        "ratio do?",
+        0,
+        "It rises to a peak and falls again: a stiff damper holds its ends together and stops working, and the "
+        "chain's modes become those with that joint locked. The approximation's ζ keeps rising.",
+        choices=("It rises, then falls", "It keeps rising", "It rises, then levels off"),
+        why=(
+            "",
+            "That's the modal-damping approximation, which keeps the undamped shape. A very stiff damper locks its "
+            "ends together and stops working, so the exact ζ falls again.",
+            "A damper too stiff to stretch takes no energy: the exact ζ falls back toward zero as it locks its joint.",
+        ),
+        setup=dict(dampers=(20.0, 0.0, 0.0, 0.0), damping_tab=True, curves=True),
+        predict=True,
+    )
+
+
+def _best_damper_spec(rng: np.random.Generator) -> Question:
+    least = pick(rng, (0.12, 0.13, 0.14))
+
+    def goal(t: SimTrial) -> tuple[Requirement, ...]:
+        system = chain(t)
+        n = system.n
+        same = (
+            n == 4
+            and bool(np.allclose(system.masses, 1.0, rtol=0.005))
+            and bool(np.allclose(system.stiffness, 400.0, rtol=0.005))
+        )
+        others = float(np.sum(system.damping[1:])) if n > 1 else 0.0
+        d = modal_analysis(system).modes[0].damped
+        zeta = -d.eigenvalue.real / abs(d.eigenvalue) if d is not None else 0.0
+        return (
+            Requirement("The default chain's masses and springs", f"{n} masses", same),
+            Requirement(
+                "Only a damper at the base (c<sub>2</sub> … c<sub>4</sub> = 0)",
+                f"{number(others)} N·s/m besides",
+                others == 0,
+            ),
+            at_least("Mode 1's exact ζ", zeta, least),
+        )
+
+    return Question(
+        f"The default chain with only one damper, at its base. Choose c<sub>1</sub> so mode 1's exact damping ratio "
+        f"is at least {sig(least, 6)}.",
+        0,
+        "Mode 1's ζ rises with c<sub>1</sub> to a peak of 0.147 at about 60 N·s/m, then falls as the damper locks "
+        "m1 to the wall (the Damping tab draws it); a stiffer damper is worse, not better. Anything near 60 N·s/m "
+        "does.",
+        setup=dict(dampers=(5.0, 0.0, 0.0, 0.0), damping_tab=True),
+        goal=goal,
+        design=dict(dampers=(60.0, 0.0, 0.0, 0.0), damping_tab=True),
+    )
+
+
 PROBLEMS = tuple(
     Problem(key, title, "sim_page", f"See {page_link('sim_page', anchor, section)}{more}.", make)
     for key, title, anchor, section, more, make in (
@@ -513,6 +569,15 @@ PROBLEMS = tuple(
             "Non-proportional damping",
             "",
             _one_strong_damper,
+        ),
+        ("stiffer-damper", "Predict: a stiffer damper", "damper-sweep", "One damper", "", _stiffer_damper),
+        (
+            "best-damper-spec",
+            "Spec: the best damper",
+            "damper-sweep",
+            "One damper",
+            ": is the stiffest best?",
+            _best_damper_spec,
         ),
         (
             "absorber-at-tuning",
