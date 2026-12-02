@@ -1,7 +1,7 @@
 <before>
 <a href="page:sim_page#vibration-absorbers-and-tuned-mass-dampers">Absorbers and tuned mass dampers</a>
 <a href="page:isolation_page#damping-trade-off">Isolation's damping trade-off</a>
-<a href="page:complex_page#state-space">The state-space form</a>
+<a href="page:state_page#state">The state-space form</a>
 </before>
 <goals page="active_control_page">
 <li trial="1" problem="modal-estimate">add damping by collocated velocity feedback, and estimate it mode by mode;</li>
@@ -49,7 +49,7 @@ is why practical active damping uses modest gains, roll-off filters, and colloca
 
 <h3><a name="state-feedback"></a>State feedback and observers</h3>
 <p>Velocity feedback uses one measurement. With the whole state <m>z</m> (every mass's displacement and velocity,
-as in the <a href="page:complex_page#state-space">state-space form</a>) the force can be any combination of it,
+as on the <a href="page:state_page#state">State-space modes</a> page) the force can be any combination of it,
 <m>u</m> = −<b>K</b><sub>c</sub><m>z</m>, and the closed loop is <m>ż</m> = (<b>A</b> −
 <b>BK</b><sub>c</sub>)<m>z</m>. If the actuators can reach every mode (the system is controllable), the gains can put
 the closed loop's poles anywhere (<b>pole placement</b>). On one mass <m>m</m>, with <m>u</m> = −<m>k<sub>p</sub>x</m>

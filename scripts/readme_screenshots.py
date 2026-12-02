@@ -892,22 +892,6 @@ def complex_modes():
     save(w, "complex_modes")
 
 
-def complex_sweep():
-    w = window()
-    page = w.complex_page
-    w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("One damper, at the base")
-    page.tabs.setCurrentWidget(page.sweep_tab)
-    settle()
-    print(page.sweep_note.text())
-    page.tabs.setCurrentWidget(page.ident_tab)
-    settle()
-    print(page.ident_note.text())
-    page.tabs.setCurrentWidget(page.sweep_tab)
-    settle()
-    save(w, "complex_sweep")
-
-
 def model_updating():
     w = window()
     page = w.updating_page
@@ -1443,7 +1427,6 @@ SHOTS = [
     random_vibration,
     random_statistics,
     complex_modes,
-    complex_sweep,
     model_updating,
     model_updating_springs,
     test_planning,

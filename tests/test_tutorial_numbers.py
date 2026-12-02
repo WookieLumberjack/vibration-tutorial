@@ -519,19 +519,24 @@ def test_frf_matrix_worked_example():
     assert abs(-((2 * np.pi * 50) ** 2) * frf(s, np.array([50.0]), 0)[0, 0]) == pytest.approx(1, abs=0.01)
 
 
-def test_complex_modes_base_damper_peak():
-    """A damper at the base of the default chain, its others taken out: mode 1's ζ peaks at 0.147, near 60 N·s/m."""
+def test_best_damper_spec_base_damper_peak():
+    """The Simulation page's best-damper spec: a damper at the base of the default chain, its others taken out,
+    gives mode 1's ζ a peak of 0.147, near 60 N·s/m, as its answer says."""
     from vib_tutorial.core.complex_modes import Parameter, sweep
+    from vib_tutorial.gui.sim_trials import PROBLEMS
 
     base = ChainSystem(np.ones(4), np.full(4, 400.0), np.array([20.0, 0, 0, 0]))
     value, zeta = sweep(base, Parameter.DAMPER, 0).peak(0)
-    assert value == pytest.approx(60, abs=1) and zeta == pytest.approx(quoted("complex_modes", "0.147"), abs=0.0005)
+    assert value == pytest.approx(60, abs=1) and zeta == pytest.approx(0.147, abs=0.0005)
+    spec = next(p for p in PROBLEMS if p.key == "best-damper-spec")
+    answer = spec.make(np.random.default_rng(0)).solution
+    assert "a peak of 0.147 at about 60 N·s/m" in answer
 
 
 def test_complex_modes_worked_example():
     """The Theory's worked example: one 20 N·s/m damper at the base of the default chain. The approximation's ζ
-    from φ₁ᵣ², the exact poles and shapes, the first-order shape and second-order frequency of mode 1, and the
-    locked damper's limit, each from the figures it quotes too."""
+    from φ₁ᵣ², the exact poles and shapes, the first-order shape and second-order frequency of mode 1, each
+    from the figures it quotes too."""
     from vib_tutorial.core.complex_modes import compare, complexity, free_decay
     from vib_tutorial.core.modal import modal_analysis
     from vib_tutorial.core.model import ChainSystem
@@ -600,11 +605,6 @@ def test_complex_modes_worked_example():
     assert rows[2].measures.mpd == pytest.approx(quoted("complex_modes", "28.9"), abs=0.05)
     assert min(rows, key=lambda c: c.measures.mpc).index == 3
     assert free_decay(base, r, 1).leak[0] == pytest.approx(quoted("complex_modes", "45 %") / 100, abs=0.005)
-    # locked at the base: the 3-mass chain above m1, H11's dips
-    held = modal_analysis(ChainSystem(np.ones(3), np.full(3, 400.0), np.zeros(3)))
-    assert [m.fn_hz for m in held.modes] == pytest.approx(
-        [quoted("complex_modes", "1.42"), quoted("complex_modes", "3.97"), quoted("complex_modes", "5.74")], abs=0.005
-    )
 
 
 def test_continuum_worked_example():

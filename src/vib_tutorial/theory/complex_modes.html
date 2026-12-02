@@ -130,26 +130,12 @@ proportional damping</p>
 damping is light and the modes are well apart (the pole's error is the second-order term above). It fails where
 a damper is strong enough to change the shapes. A damper that hardly moves in the exact mode (its two ends
 move together) is counted as if it stretched as in the undamped one, and the approximation's <m>ζ</m> can be
-ten times too high. It cannot see a mode go overdamped, or a damper lock a joint. The <i>FRF</i> tab compares
+ten times too high. It cannot see a mode go overdamped, or a damper lock a joint: the Simulation page's <a
+href="page:sim_page#damper-sweep">Damping tab</a>, earlier, sweeps one damper from nothing to rigid. The <i>FRF</i> tab compares
 the receptances, exact <m>(K − Ω<sup>2</sup>M + iΩC)<sup>−1</sup></m> and with <m>C<sub>p</sub></m>. The
 <i>Free decay</i> tab releases the chain in an undamped mode's shape: it stays in exactly that mode if the
 damping is proportional; otherwise the damping hands some of the motion to the other modes, close ones
 most.</p>
-
-<h3><a name="sweep"></a>Sweeping a damper</h3>
-<p>The <i>Sweep</i> tab follows each mode's exact pole as one damper goes from almost nothing to very stiff, the
-rest of the chain as it is: the <b>root locus</b>. With a light damper every mode's damping grows in proportion
-to it, as the approximation says. But a damper only works while its ends move apart. As it stiffens it holds
-them together, and the chain's modes turn into those of the chain with that joint rigid, whose frequencies are
-different and whose damping falls back toward zero. A damper at the base, locked, holds <m>m<sub>1</sub></m>
-still: the modes go to those of the 3-mass chain above it, at 1.42, 3.97 and 5.74 Hz, the same frequencies as
-<m>H<sub>11</sub></m>'s <a href="page:frf_page#antiresonances">dips</a>. So each mode's damping rises to a peak
-and falls again, and on the way one pair (the motion across the damper) leaves as two real, overdamped roots.
-There is a best damper for each mode, and it is not the stiffest. A damper at the base of the default chain, its
-other dampers taken out, gives mode 1 at most <m>ζ</m> = 0.147, at about 60 N·s/m; the approximation's <m>ζ</m>
-keeps growing for ever. The modes are most complex near those peaks, where the damper both works hard and
-changes the shapes. Sweeping a spring instead moves the modes, and how complex they get depends on how close
-they come.</p>
 
 <h3><a name="identification"></a>Identification</h3>
 <p>This tab looks ahead to the <a href="page:test_page#extraction">Virtual modal test</a> page, later, which
@@ -195,7 +181,6 @@ hands 45 % of it to mode 1.</p>
 <li>Proportional damping keeps the undamped modes: real shapes, nodes that stand still, and <m>ζ<sub>r</sub> = C<sub>m,rr</sub>/2ω<sub>r</sub></m> exactly.</li>
 <li>A damper that isn't proportional couples the modes; the exact modes, from the <m>2N × 2N</m> state matrix, are then complex, most of all where modes are close.</li>
 <li>The usual approximation keeps only the diagonal of <m>C<sub>m</sub></m>: right to first order for light damping and separated modes, wrong (even ten times) where a damper changes the shapes.</li>
-<li>A damper has a best size for each mode: past it, it locks its joint and damps less.</li>
 <li>MPC and MPD measure how complex a shape is; a measured mode is always a little complex, so only a large value means much.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
