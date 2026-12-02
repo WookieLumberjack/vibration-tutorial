@@ -67,6 +67,9 @@ class SimTrial:
     base: tuple[float, float] | None = None  # ground motion: amplitude (mm) and frequency (Hz)
     apply: bool = False  # switch the force on
     frf_tab: bool = False  # show the Frequency response tab
+    damping_tab: bool = False  # show the Damping tab
+    swept: int = 0  # the Damping tab's damper (0-based)
+    curves: bool = False  # the Damping tab's curves shown over its points
     masses: tuple[float, ...] = ()  # each element's value, in place of the uniform chain's (n of them)
     springs: tuple[float, ...] = ()
     dampers: tuple[float, ...] = ()

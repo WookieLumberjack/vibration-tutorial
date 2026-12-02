@@ -412,6 +412,7 @@ def _sim_views(state):
 
     from vib_tutorial.core import friction_zeta, modal_analysis, modal_coordinate_map
     from vib_tutorial.core.presets import without_absorber
+    from vib_tutorial.view_models import damper_sweep
     from vib_tutorial.view_models import simulation as v
 
     system, force = v.setup(state)
@@ -426,7 +427,11 @@ def _sim_views(state):
     modal_map = modal_coordinate_map(system, result, complex_modes=state.state_space)
     rows = [v.plot_rows(coords, 0, modal_map, x, vel, f, e, s_el, g)(slice(None)) for coords in v.COORDS]
     ledger = (0.1, 0.0, 0.02, 0.0)
+    swept = min(state.swept, n - 1)
+    record = damper_sweep.land(damper_sweep.DamperRecord(swept), system, swept)
     return (
+        damper_sweep.damping_view(record, system, swept, state.curves),
+        damper_sweep.damping_view(record, system, swept, True),
         entries,
         v.table_view(result, method, zf),
         v.modal_note(system, result, method),
