@@ -204,6 +204,21 @@ def base_excitation():
     save(w, "base_excitation")
 
 
+def damping_sweep():
+    w = window()
+    page = w.sim_page
+    page.tabs.setCurrentWidget(page.damping)
+    tune(page.force_panel, 1)
+    page.force_panel.button.click()
+    for c in (0.5, 2.0, 5.0, 15.0, 50.0, 200.0, 1000.0):
+        set_c1(w, c)
+        run(w, 0.8)
+        page._damping_work.wait()
+    page.damping.curves.setChecked(True)
+    page._damping_work.wait()
+    save(w, "damping_sweep")
+
+
 def tuned_mass_damper():
     w = window()
     w.sim_page.params.load_preset(next(pr for pr in w.sim_page.params.presets if "Den Hartog" in pr.name))
@@ -1406,6 +1421,7 @@ SHOTS = [
     pluck,
     chirp,
     base_excitation,
+    damping_sweep,
     tuned_mass_damper,
     classical_release_nonproportional,
     state_space_release,

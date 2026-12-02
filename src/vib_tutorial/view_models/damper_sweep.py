@@ -17,6 +17,8 @@ many times too high.
   again in its place.
 - `damping_view(record, system, element, curves)` is the tab's plain data: each mode's points, now and earlier,
   the curves when shown, the damper's present c, the ranges and the note.
+- `update(record, landing, system, element, curves)` is the page's job for a change: the values the damper took
+  since the last landed in turn, then the view (run off the GUI thread: a new chain's sweep takes 0.05–0.3 s).
 
 Each landed pole is given to a mode by `complex_modes.sweep`'s tracks (followed by continuity from the undamped
 modes, since heavy damping reshapes the modes past matching by shape): the pole nearest the track's pole at the
@@ -32,15 +34,16 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 import numpy as np
-import scipy.optimize
 
 from ..core import ChainSystem, modal_analysis
-from ..core.complex_modes import Parameter, Sweep, sweep, sweep_values
 from .simulation import mode_role
 from .text import number as sig
+
+if TYPE_CHECKING:
+    from ..core.complex_modes import Sweep
 
 SAME_C = 1e-6  # relative: a damper value already landed
 
@@ -81,6 +84,8 @@ def chain_key(system: ChainSystem, element: int) -> ChainKey:
 
 @lru_cache(maxsize=16)
 def _sweep(key: ChainKey) -> Sweep:
+    from ..core.complex_modes import Parameter, sweep, sweep_values  # scipy.optimize: not at the window's start
+
     system = ChainSystem(np.array(key.masses), np.array(key.stiffness), np.array(key.damping))
     values = sweep_values(system, Parameter.DAMPER, key.element)
     return sweep(system, Parameter.DAMPER, key.element, values)
@@ -101,6 +106,8 @@ def exact_zeta(system: ChainSystem, element: int) -> tuple[float, ...]:
     known = np.flatnonzero(np.isfinite(tracks.poles[near]))
     pairs = [m.eigenvalue for m in modal_analysis(system).complex_modes if m.is_oscillatory and m.eigenvalue.imag > 0]
     if pairs and known.size:
+        import scipy.optimize  # not at the window's start (`test_startup_skips_scipy_signal`)
+
         lams = np.array(pairs)
         ref = tracks.poles[near, known]
         cost = np.abs(lams[:, None] - ref[None, :]) / np.abs(ref[None, :])
@@ -229,11 +236,34 @@ def damping_note(system: ChainSystem, element: int, now: list[Landed], curves: b
         f"the chain with that joint rigid, at {locked_f} Hz.</p>"
     )
     if curves:
-        peaks = []
+        peaks, gone = [], []
         for r in range(system.n):
+            z = tracks.zeta_exact[:, r]
+            past = np.flatnonzero(np.isnan(z))
+            if past.size:  # it reaches ζ = 1 and leaves as two real roots
+                gone.append(f"mode {r + 1} past {sig(tracks.values[max(past[0] - 1, 0)], 2)} N·s/m")
+                continue
             value, zeta = tracks.peak(r)
             if np.isfinite(zeta):
-                peaks.append(f"mode {r + 1} ζ = {sig(zeta, 3)} at {sig(value, 3)} N·s/m")
+                peaks.append(f"mode {r + 1} ζ = {sig(zeta, 3)} at {sig(value, 2)} N·s/m")
         if peaks:
             text += "<p>Each mode's exact damping is greatest at one c: " + "; ".join(peaks) + ".</p>"
+        if gone:
+            text += (
+                "<p>Overdamped, leaving as two real roots: "
+                + "; ".join(gone)
+                + ". The approximation (dashed) only climbs.</p>"
+            )
     return text
+
+
+def update(
+    record: DamperRecord, landing: tuple[ChainSystem, ...], system: ChainSystem, element: int, curves: bool
+) -> tuple[DamperRecord, DampingView]:
+    """The tab's work for a change (the page runs it off the GUI thread): each chain in `landing` landed in turn
+    (the values the damper took since the last), then the view of `system`, the chain as it is now."""
+    element = min(element, system.n - 1)
+    for s in landing:
+        if s.n == system.n:
+            record = land(record, s, element)
+    return record, damping_view(record, system, element, curves)

@@ -7,7 +7,7 @@
 <goals page="sim_page">
 <li trial="1" problem="lowest-frequency">find a chain's natural frequencies, and see resonance build up at one;</li>
 <li trial="2" problem="proportional-zeta">see why proportional damping keeps each mode to itself;</li>
-<li trial="9" problem="absorber-stiffness">tune an absorber to hold a machine still.</li>
+<li trial="11" problem="absorber-stiffness">tune an absorber to hold a machine still.</li>
 </goals>
 <p>This page builds a chain from the <i>One oscillator</i> pages' oscillator. The pages in order are listed at the start
 of the <a href="page:sdof_page#course-map">Single oscillator page</a>, and in the Theory window.</p>
@@ -315,8 +315,30 @@ damping the eigenvectors are the real shapes <m>φ</m>. Otherwise they are compl
 <i>and a phase</i>, peaks at its own time, and the nodes drift, so the motion looks partly like a wave
 traveling along the chain. This is physics, not an artifact of the solver. <i>Method → State-space</i> on the
 <i>Modal analysis</i> tab shows these modes; the <a href="page:complex_page">Complex modes</a> page, later,
-explains them (why there are <m>2N</m> eigenvalues, what a real or overdamped root is, how to release one) and
-what the classical approximation misses.</p>
+explains them (why there are <m>2N</m> eigenvalues, what a real or overdamped root is, how to release
+one).</p>
+
+<h3><a name="damper-sweep"></a>One damper, from nothing to rigid</h3>
+<p>The table above stops at <m>c<sub>1</sub></m> = 50 N·s/m. The <i>Damping</i> tab carries on: pick a damper
+and change its <m>c</m> in the chain's boxes as the chain runs, and each value lands every mode's exact
+<m>ζ</m> (from <m>A</m>'s eigenvalues), so the plot is built a value at a time. A point from before another
+change to the chain stays, hollow. <i>Show the curves</i> then draws each mode's exact <m>ζ</m> over the whole
+range, and the approximation's, <m>ζ<sub>r</sub> = C<sub>m,rr</sub>/2ω<sub>r</sub></m>, dashed.</p>
+<p>A damper only works while its two ends move apart. A light one damps every mode in proportion to its
+<m>c</m>, as the approximation says. But as it stiffens it holds its ends together, and the chain's modes turn
+into those of the chain with that joint rigid: one fewer of them, at other frequencies, which the damper
+hardly damps. Damper 1, locked, holds <m>m<sub>1</sub></m> to the wall, and the three masses above it swing at
+1.42, 3.97 and 5.74 Hz (the same frequencies as the dips in <m>H<sub>11</sub></m> on the <a
+href="page:frf_page#antiresonances">FRF matrix</a> page, next). Any other damper, locked, makes its two masses
+one.</p>
+<p>So each mode's damping rises to a peak and falls back. On the default chain, its other dampers left at
+2 N·s/m, mode 1's <m>ζ</m> is greatest, 0.163, at about 60 N·s/m; mode 2's, 0.243, at about 25; mode 4's, 0.118,
+at about 17. Mode 3, which stretches the damper most, reaches <m>ζ</m> = 1 at 50.9 N·s/m and leaves as two real
+roots: the motion across the damper, overdamped. There is a best damper for each mode, and it is not the
+stiffest.</p>
+<p>The approximation can't see any of this. It counts the damper as stretching as it does in the undamped mode,
+so its <m>ζ</m> climbs in proportion to <m>c<sub>1</sub></m> forever. At 200 N·s/m it gives mode 1 0.758
+against the exact 0.082, nine times too high, and mode 2 1.70 (overdamped, it says) against 0.076.</p>
 
 <h3><a name="worked-example"></a>A worked example: the page as it opens</h3>
 <p>The page opens on four 1 kg masses joined by 400 N/m springs and 2 N·s/m dampers, the first to the wall.</p>
