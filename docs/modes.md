@@ -54,6 +54,7 @@ The pages in the order the app's tabs take them.
   vibration absorber, a tuned mass damper with Den Hartog's tuning, or a damper on the roof
   of a 4-story building shaken by the ground, each with the excitation that shows it off
   (below).
+- **Sweep one damper** on the *Damping* tab (below): each value you give it lands every mode's damping ratio.
 - **Slow motion** (0.05× to 2×) for the higher modes, and auto-scaled animation and plots
   so small motions stay visible.
 
@@ -95,6 +96,20 @@ The energy balance counts the work the moving ground does. Element forces, modal
 coordinates and energy by mode use the motion relative to the ground.
 
 ![Ground motion at 1.6 Hz, 5 mm: the wall moves, and the transmissibility is 1 at low frequency and peaks at each mode](images/base_excitation.png)
+
+### One damper, from nothing to rigid
+
+The *Damping* tab plots each mode's exact damping ratio ζ against one damper's c, on a log axis. Pick the
+damper, then change its c in the chain's boxes as the chain runs: each value lands a dot for every mode, in the
+mode's color, and a dot from before another change to the chain stays, hollow. *Show the curves* draws each
+mode's ζ over the whole range, and the usual modal-damping approximation, ζ = φᵀCφ/2ω, dashed.
+
+A damper only damps while its two ends move apart. Each mode's ζ climbs with c, peaks, and falls back as the
+damper grows stiff enough to hold its ends together: the modes go to those of the chain with that joint rigid
+(damper 1 locked: 1.42, 3.97 and 5.74 Hz), and one of them goes overdamped on the way. The approximation only
+climbs, and at 200 N·s/m it puts mode 1's ζ nine times too high.
+
+![Damper 1 swept from 0.5 to 1000 N·s/m on the default chain: every mode's damping peaks and falls back, while the approximation (dashed) climbs](images/damping_sweep.png)
 
 ### Vibration absorbers and tuned mass dampers
 

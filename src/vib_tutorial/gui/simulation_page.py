@@ -12,12 +12,18 @@ Working on it: each frame (`_tick`, from its `FrameLoop`) starts the steps to th
 What each panel shows is worked out Qt-free in `view_models/simulation.py` (#478 items 7 and 9: the modes, the table
 and its note, the FRF, the strip chart's curves and rows, the energy bars); the controls that say how the page shows
 the chain are bound to `SimTrial`'s fields (`bindings`), so Defaults round-trips them. Its trials, problems and notes
-are `sim_trials`'s, Qt-free. `tests/test_gui_smoke.py` checks the frame budget, the stride and the trials;
+are `sim_trials`'s, Qt-free.
+
+The Damping tab (`damping_tab.DampingTab`, its model `view_models/damper_sweep.py`) lands a point for each value
+the picked damper takes while it shows (`_land`; a value typed digit by digit lands once, `TYPING_S`), worked out in
+a `Recompute` (a new chain's sweep takes 0.05–0.3 s); a trial or Defaults starts its record afresh
+(`_restart_damping`). `tests/test_simulation_view.py` checks the landing and Defaults. `tests/test_gui_smoke.py` checks the frame budget, the stride and the trials;
 `tests/test_simulation_view.py` the view model; `tests/test_practice.py` the problems in `sim_trials`.
 """
 
 from __future__ import annotations
 
+import copy
 import math
 import time
 from collections.abc import Callable
@@ -41,22 +47,25 @@ from ..core import (
 )
 from ..core.presets import Preset, without_absorber
 from ..core.stepping import Budget
+from ..view_models import damper_sweep as ds
 from ..view_models import simulation as vm
 from ..view_models.record import History
 from ..view_models.simulation import COORDS, SPEEDS, Method, SimTrial
 from . import theming, weak
 from .animation import ChainView
 from .bindings import Bindings
+from .damping_tab import DampingTab
 from .energy import EnergyPanel
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll, FlowLayout, group, wrapped
 from .lesson import TrialBox, theory
 from .panels import ForcePanel, ParameterPanel, SimControls, spin
 from .plots import FrfPlot, ModalTable, ModeShapePlot, PhasorPanel, TimeHistoryPlot
+from .recompute import Recompute
 from .scrub import Scrub
 from .sim_trials import COUPLING_TIP, NOTES_HTML, PROBLEMS, TRIALS
 from .style import role
-from .tab_groups import Deferred
+from .tab_groups import Deferred, tucked_away
 from .transport import Transport
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "SimulationPage"]
@@ -64,6 +73,7 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "SimulationPage"]
 PROBE_STEPS = 200  # steps in a frame while the cost of a step isn't known yet (a new system)
 
 MODE_ANIMATION_HZ = 0.5  # visual rate for the animated mode-shape plot
+TYPING_S = 0.4  # s: a chain change this soon after the last replaces it in the Damping tab's landing (a value typed)
 
 METHOD_TIP = (
     "<p><b>Classical:</b> solve the undamped problem Kφ = ω²Mφ for N real mode shapes, "
@@ -341,6 +351,14 @@ class SimulationPage(QtWidgets.QWidget):
         tabs.addTab(modal_tab, "Modal analysis")
         self.frf_tab = frf_tab
         tabs.addTab(frf_tab, "Frequency response")
+        # The Damping tab: a point lands for each value the picked damper takes while it shows (`_land`).
+        self.damping = DampingTab()
+        self.damping.set_dampers(system.n)
+        self.damper_record = ds.DamperRecord()
+        self._landing: list[tuple[float, ChainSystem]] = []  # (when, chain) not landed yet
+        self._damping_work = Recompute(self._on_damping_done, self, delay_ms=int(1000 * TYPING_S) + 50)
+        self._damping_view = Deferred(self.damping, self._request_damping)  # drawn while it shows
+        tabs.addTab(self.damping, "Damping")
         tabs.addTab(self.theory, "Theory")
 
         splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
@@ -362,6 +380,8 @@ class SimulationPage(QtWidgets.QWidget):
         b.bind("state_space", self.method_combo, choices=(False, True))
         b.bind("amplitude", self.release_amp)
         b.bind("animate", self.animate_modes)
+        b.bind("swept", self.damping.damper)
+        b.bind("curves", self.damping.curves)
 
         # --- wiring
         self.params.changed.connect(self._on_system_changed)
@@ -379,6 +399,9 @@ class SimulationPage(QtWidgets.QWidget):
         self.chain.mass_grabbed.connect(self._on_mass_grabbed)
         self.chain.mass_dragged.connect(self._on_mass_dragged)
         self.chain.mass_released.connect(self._on_mass_released)
+        self.damping.damper.currentIndexChanged.connect(self._redraw_damping)
+        self.damping.curves.toggled.connect(self._redraw_damping)
+        self.damping.clear.clicked.connect(self._clear_points)
 
         self._apply_dof(system.n)
         self._refresh_modal()
@@ -406,6 +429,7 @@ class SimulationPage(QtWidgets.QWidget):
             self.frf_plot,
             self.params,
             self.energy,
+            self.damping,
         ):
             w.apply_theme()
         self.scrub.apply_theme()
@@ -420,7 +444,8 @@ class SimulationPage(QtWidgets.QWidget):
     def practice_state(self) -> SimTrial:
         """The page's chain and force, and how it shows them, as a trial: what a practice spec checks and Defaults
         puts back."""
-        shown = self.bindings.read(SimTrial("", "", frf_tab=self.tabs.currentWidget() is self.frf_tab))
+        tab = self.tabs.currentWidget()
+        shown = self.bindings.read(SimTrial("", "", frf_tab=tab is self.frf_tab, damping_tab=tab is self.damping))
         return vm.state_of(self.sim.system, self.force.settings, shown)
 
     def _on_system_changed(self, system: ChainSystem) -> None:
@@ -437,6 +462,11 @@ class SimulationPage(QtWidgets.QWidget):
             self._chain_view.request()
         self._mark_changes()
         self._refresh_modal(modal)
+        self.damping.set_dampers(system.n)
+        if self._damping_shows():
+            self._land(system)
+        else:
+            self._damping_view.request()  # the chain as it is, when the tab next shows
 
     def _mark_changes(self) -> None:
         """Mark the live changes on the strip chart, those the history still holds the trace either side of."""
@@ -467,10 +497,12 @@ class SimulationPage(QtWidgets.QWidget):
             self.params.set_system(system)
             self.force_panel.load(vm.force_settings(t, system.n))
             self.frf_compare.setChecked(False)
-            self.tabs.setCurrentIndex(self.tabs.indexOf(self.frf_tab) if t.frf_tab else 0)
+            tab = self.frf_tab if t.frf_tab else self.damping if t.damping_tab else None
+            self.tabs.setCurrentIndex(0 if tab is None else self.tabs.indexOf(tab))
         if t.tune:
             self.force_panel.tune.activated.emit(t.tune)
         self.bindings.write(t)  # quietly: then what they show, once
+        self._restart_damping(land=t.damping_tab)
         self.energy.refresh_view()
         self._on_method_changed()
         self._reset()
@@ -481,6 +513,58 @@ class SimulationPage(QtWidgets.QWidget):
             self.force_panel.button.click()
         if not self.running:
             self.controls.run.click()
+
+    # ------------------------------------------------------------------ the Damping tab
+
+    def _damping_shows(self) -> bool:
+        return not tucked_away(self.damping)
+
+    def _land(self, system: ChainSystem) -> None:
+        """Land the chain's damper value on the Damping tab (off the GUI thread): a change soon after the last
+        replaces it, so a value typed digit by digit lands once."""
+        now = time.monotonic()
+        if self._landing and now - self._landing[-1][0] < TYPING_S:
+            self._landing.pop()
+        self._landing.append((now, copy.deepcopy(system)))
+        self._request_damping()
+
+    def _damping_job(self) -> Callable[[], tuple[ds.DamperRecord, ds.DampingView, int]]:
+        """The Damping tab's work for the page as it is: a pure function of copies, for the worker."""
+        record, system = self.damper_record, copy.deepcopy(self.sim.system)
+        landing = tuple(s for _, s in self._landing)
+        element, curves = self.damping.damper.currentIndex(), self.damping.curves.isChecked()
+
+        def job() -> tuple[ds.DamperRecord, ds.DampingView, int]:
+            return (*ds.update(record, landing, system, element, curves), len(landing))
+
+        return job
+
+    def _redraw_damping(self, *_: object) -> None:
+        self._damping_view.request()
+
+    def _request_damping(self) -> None:
+        self._damping_work.request(self._damping_job())
+
+    def _on_damping_done(self, result: tuple[ds.DamperRecord, ds.DampingView, int]) -> None:
+        record, view, landed = result
+        self.damper_record = record
+        del self._landing[:landed]
+        self.damping.set_view(view)
+
+    def _restart_damping(self, land: bool) -> None:
+        """A new record for the picked damper (a trial, Defaults): with the chain's value landed if `land`, drawn
+        at once."""
+        self._landing = [(0.0, copy.deepcopy(self.sim.system))] if land else []
+        self.damper_record = ds.DamperRecord(self.damping.damper.currentIndex())
+        if self._damping_shows():
+            self._damping_work.now(self._damping_job())
+        else:
+            self._damping_view.request()
+
+    def _clear_points(self) -> None:
+        self._landing = []
+        self.damper_record = ds.DamperRecord(self.damping.damper.currentIndex())
+        self._redraw_damping()
 
     def _apply_dof(self, n: int) -> None:
         self.history.reset(n)

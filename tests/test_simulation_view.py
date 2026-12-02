@@ -134,3 +134,37 @@ def test_defaults_put_the_bound_controls_back(page, main_window):
     assert (shown.coords, shown.by_mode, shown.speed) == ("Modal", True, 0.25)
     main_window.restore_defaults()
     assert page.practice_state() == opening
+
+
+def test_the_damping_tab_lands_a_point_for_each_value_and_comes_back_with_defaults(page, main_window):
+    """Each value the picked damper takes while the tab shows lands a point (a value typed digit by digit, once);
+    a trial sets the tab up, and Defaults puts it back."""
+    opening = page.practice_state()
+    assert not opening.damping_tab
+    page.tabs.setCurrentWidget(page.damping)
+    box = page.params.rows[0][3]  # c1
+    for c in (5.0, 50.0):
+        box.setValue(c)
+        page._damping_work.wait()
+    box.setValue(2.0)
+    box.setValue(20.0)  # straight after: typed, so it replaces 2
+    page._damping_work.wait()
+    assert [p.c for p in page.damper_record.points] == [5.0, 50.0, 20.0]
+    view = page.damping.view
+    assert view is not None and not view.empty and view.marker == 20.0
+    page.params.rows[1][2].setValue(500.0)  # k2: another chain, the points now hollow
+    page._damping_work.wait()
+    assert page.damping.view.modes[0].earlier[0].size == 3
+    page.damping.clear.click()
+    page._damping_work.wait()
+    assert page.damper_record.points == ()
+
+    stiff = next(t for t in sim_trials.TRIALS if t.name.startswith("A stiff damper"))
+    page.apply_trial(stiff)
+    shown = page.practice_state()
+    assert (shown.damping_tab, shown.swept, shown.curves) == (True, 2, True)
+    assert page.tabs.currentWidget() is page.damping and [p.c for p in page.damper_record.points] == [1000.0]
+    assert "4.98 Hz" in page.damping.note.text()
+    main_window.restore_defaults()
+    back = page.practice_state()
+    assert (back.damping_tab, back.swept, back.curves) == (False, 0, False)

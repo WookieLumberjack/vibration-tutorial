@@ -111,6 +111,44 @@ TRIALS = (
         state_space=True,
     ),
     SimTrial(
+        "One damper, from nothing to rigid",
+        "The Damping tab, with damper 1 picked: it joins <m>m<sub>1</sub></m> to the wall. Change "
+        "<m>c<sub>1</sub></m> in the chain's boxes, 0.5, 2, 5, 15, 50, 200 and 1000 N·s/m, as the chain runs: each "
+        "value lands every mode's damping ratio. At first each mode's <m>ζ</m> climbs with "
+        "<m>c<sub>1</sub></m>; then it falls back, as the damper holds <m>m<sub>1</sub></m> to the wall. Then "
+        "<i>Show the curves</i>.",
+        damping_tab=True,
+        tune=1,
+        apply=True,
+    ),
+    SimTrial(
+        "A stiff damper between two masses",
+        "<m>c<sub>3</sub></m> = 1000 N·s/m holds <m>m<sub>2</sub></m> and <m>m<sub>3</sub></m> together: the "
+        "modes are a 3-mass chain's with a 2 kg mass in the middle, 1.21, 3.77 and 4.98 Hz, and the Modal "
+        "analysis tab's <m>f<sub>d</sub></m> are within 0.4 % of them. Each is damped only by the other dampers. "
+        "Bring <m>c<sub>3</sub></m> down to see the damping come back, and peak.",
+        damping=((2, 1000.0),),
+        damping_tab=True,
+        swept=2,
+        curves=True,
+        predict=Prediction(
+            "Damper 3 joins m2 and m3. Made very stiff, 1000 N·s/m, what do the chain's modes do?",
+            (
+                "They die out at once: the damper takes all the motion",
+                "They become a 3-mass chain's, with m2 and m3 moving as one, lightly damped",
+                "They are the undamped chain's, from 1.105 to 5.982 Hz, heavily damped",
+            ),
+            1,
+            why=(
+                "A damper only takes energy while its ends move apart. Stiff, it lets them barely move apart, so it "
+                "takes almost none.",
+                "",
+                "The stiff damper changes the chain: its two masses move as one, so there are three modes, at new "
+                "frequencies, and the damper hardly damps them.",
+            ),
+        ),
+    ),
+    SimTrial(
         "Friction: a straight-line decay",
         "One mass with 0.5 N of friction and a damper too weak to matter (0.01 N·s/m), released from 20 mm. "
         "Each cycle it loses the same "

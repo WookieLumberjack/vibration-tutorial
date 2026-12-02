@@ -5263,3 +5263,45 @@ def test_state_space_trials():
     one, two = state_modes(*v.system(trial("Mode 2 overdamped")).matrices())
     a, b = (e.real for e in two.eigenvalues)
     says("Mode 2 overdamped", f"−{-a:.1f}", f"−{-b:.1f} /s", f"{one.omega / TWO_PI:.3f} Hz", "18.8 N·s/m")
+
+
+def test_background_one_damper_from_nothing_to_rigid():
+    """The Simulation notes' damper sweep, and the Damping tab's two trials: damper 1 on the default chain."""
+    from vib_tutorial.core.complex_modes import Parameter, with_element
+    from vib_tutorial.gui.sim_trials import TRIALS
+    from vib_tutorial.view_models import damper_sweep as d
+
+    s = ChainSystem.uniform(4)
+    locked = [quoted("background", "1.42"), quoted("background", "3.97"), quoted("background", "5.74")]
+    assert d.locked_hz(s, 0) == pytest.approx(locked, abs=5e-3)
+    tracks = d.curves_of(s, 0)
+    peaks = {0: (quoted("background", "0.163"), 60), 1: (quoted("background", "0.243"), 25)}
+    peaks[3] = (quoted("background", "0.118"), 17)
+    for r, (zeta, at) in peaks.items():
+        value, peak = tracks.peak(r)
+        assert peak == pytest.approx(zeta, abs=5e-4) and value == pytest.approx(at, rel=0.05)
+
+    def oscillating(c: float) -> int:
+        modes = modal_analysis(with_element(s, Parameter.DAMPER, 0, c)).complex_modes
+        return sum(m.is_oscillatory and m.eigenvalue.imag > 0 for m in modes)
+
+    assert oscillating(quoted("background", "50.9") - 0.05) == 4 and oscillating(50.95) == 3  # mode 3 leaves
+    at_200 = with_element(s, Parameter.DAMPER, 0, 200.0)
+    exact = d.exact_zeta(at_200, 0)
+    approx = [m.zeta_modal for m in modal_analysis(at_200).modes]
+    assert approx[0] == pytest.approx(quoted("background", "0.758"), abs=5e-4)
+    assert exact[0] == pytest.approx(quoted("background", "0.082"), abs=5e-4)
+    assert approx[1] == pytest.approx(quoted("background", "1.70"), abs=5e-3)
+    assert exact[1] == pytest.approx(quoted("background", "0.076"), abs=5e-4)
+    assert round(approx[0] / exact[0]) == 9  # "nine times too high"
+
+    stiff = next(t for t in TRIALS if t.name.startswith("A stiff damper"))
+    held = d.locked_hz(s, 2)
+    assert [f"{f:.2f}" for f in held] == ["1.21", "3.77", "4.98"] and "1.21, 3.77 and 4.98 Hz" in stiff.note
+    damped = sorted(
+        m.eigenvalue.imag / (2 * np.pi)
+        for m in modal_analysis(with_element(s, Parameter.DAMPER, 2, 1000.0)).complex_modes
+        if m.is_oscillatory and m.eigenvalue.imag > 0
+    )
+    assert len(damped) == 3 and max(abs(a / b - 1) for a, b in zip(damped, held)) < 0.004
+    assert "within 0.4 %" in stiff.note
