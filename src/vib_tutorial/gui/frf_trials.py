@@ -119,6 +119,33 @@ TRIALS = (
         damping=(15.0, 2.0, 2.0, 2.0),
         expansion=Expansion.CLASSICAL,
     ),
+    FrfTrial(
+        "Opposite signs, two antiresonances anyway (H23)",
+        "<m>k<sub>1</sub></m> = 200 N/m, force at <m>m<sub>3</sub></m>, response at <m>m<sub>2</sub></m>, on the "
+        "Antiresonances tab. Modes 2 and 3 (2.86 and 4.67 Hz) have constants of opposite sign, so on their own they "
+        "add. Yet the sum crosses zero twice between their peaks: at 3.18 Hz, <m>m<sub>4</sub></m> on its spring "
+        "with <m>m<sub>3</sub></m> held, and at 3.90 Hz, <m>m<sub>1</sub></m> between <m>k<sub>1</sub></m> and "
+        "<m>k<sub>2</sub></m> with <m>m<sub>2</sub></m> held. Opposite signs give none or two; click "
+        "<m>H<sub>14</sub></m> for none.",
+        output=1,
+        inputs=(2,),
+        stiffness=(200.0, 400.0, 400.0, 400.0),
+        tab=1,
+        predict=Prediction(
+            "k1 softened to 200 N/m; force at m3, response at m2. Modes 2 and 3's constants φ<sub>2r</sub>φ<sub>3r</sub> "
+            "have opposite signs. How many antiresonances lie between their two peaks?",
+            ("None: opposite signs add", "One", "Two"),
+            2,
+            why=(
+                "Usually, but not here. With opposite signs the sum starts and ends on the same side of zero, so it "
+                "crosses an even number of times, and the other modes can make that two: the chain outside m2 to m3, "
+                "held, has two frequencies between the peaks.",
+                "One crossing takes constants of the same sign. With opposite signs the sum starts and ends on the "
+                "same side of zero between the peaks, so it crosses an even number of times.",
+                "",
+            ),
+        ),
+    ),
 )
 
 
@@ -288,6 +315,25 @@ def _driving_point_dips(rng: np.random.Generator) -> Question:
     )
 
 
+def _neighbor_signs(rng: np.random.Generator) -> Question:
+    return Question(
+        "Between two neighboring peaks of an undamped FRF, the two modes' constants φ<sub>jr</sub>φ<sub>kr</sub> "
+        "have opposite signs. How many antiresonances can lie between the peaks?",
+        0,
+        "None or two: just above the lower peak and just below the upper one the sum is on the same side of zero, "
+        "so it crosses an even number of times. Most often none; the other modes can make it two.",
+        choices=("None or two", "Always none", "Exactly one"),
+        why=(
+            "",
+            "Usually none, but the other modes can pull the sum through zero and back: two. Try k1 = 200 N/m and H23.",
+            "One crossing takes the sum from one side of zero to the other, which takes constants of the same "
+            "sign. With opposite signs it crosses an even number of times.",
+        ),
+        setup=dict(output=1, inputs=(2,), stiffness=(200.0, 400.0, 400.0, 400.0), tab=1),
+        predict=True,
+    )
+
+
 def _truncation_spec(rng: np.random.Generator) -> Question:
     cells = ((0, 0), (1, 1), (0, 1), (1, 3), (2, 2), (3, 3), (0, 3))
     while True:
@@ -360,6 +406,14 @@ PROBLEMS = tuple(
             "Every term is a sum of modes",
             "",
             _driving_point_dips,
+        ),
+        (
+            "neighbor-signs",
+            "Predict: opposite signs between two peaks",
+            "antiresonances",
+            "Where the dips are",
+            "",
+            _neighbor_signs,
         ),
         (
             "truncation-spec",

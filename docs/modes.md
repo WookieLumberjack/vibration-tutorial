@@ -247,10 +247,18 @@ plots (row: response, column: force), on shared axes so their sizes compare dire
   misses even with every mode when damping is non-proportional.
 - **Several forces at once**: Ctrl+click more plots in a row, or tick more forces, to see
   x<sub>j</sub> = Σ<sub>k</sub> H<sub>jk</sub>F<sub>k</sub> built from its terms.
+- **Antiresonances**: the selected term with no damping, each mode's term and their sum, with a dot
+  wherever the sum crosses zero. Between two neighboring peaks, modes whose constants
+  φ<sub>jr</sub>φ<sub>kr</sub> share a sign cancel there (one antiresonance, or three); opposite signs
+  give none, or two when the other modes pull the sum through zero and back. The tab names each pair,
+  and the chain held at the force and the response whose frequencies the antiresonances are; below,
+  the damped term with them marked, to see which survive as dips.
 - **Theory**: reciprocity, modal constants, why antiresonances appear (and how many), and
   truncation.
 
 ![FRF matrix page: mode 4 left out of the sum; the end-to-end term H14 misses above 5 Hz](images/frf_matrix.png)
+
+![Antiresonances tab: with k1 = 200 N/m, H23's modes 2 and 3 have constants of opposite sign, yet the undamped sum crosses zero twice between them, at 3.18 and 3.90 Hz](images/frf_antiresonances.png)
 
 ## Complex modes
 

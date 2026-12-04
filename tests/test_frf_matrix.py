@@ -1,6 +1,8 @@
 """The FRF matrix page: its build-up (the first r modal terms summed, stepped from one to all), and its grid
 kept across a new n."""
 
+from dataclasses import replace
+
 import numpy as np
 
 
@@ -67,3 +69,22 @@ def test_a_new_n_keeps_the_grids_shared_cells_and_draws_them_all(main_window):
     assert len(shown) == len(page.terms), "a curve per term, the spare ones hidden"
     x, _ = shown[0].getData()
     assert np.allclose(x, np.log10(page.data.freqs)), "log10 of the frequencies: the curves take the log themselves"
+
+
+def test_the_antiresonances_tab_draws_its_trial_and_defaults_comes_back(main_window):
+    from vib_tutorial.gui.frf_trials import TRIALS
+
+    w = main_window
+    page = w.frf_page
+    w.pages.setCurrentWidget(page)
+    opening = page.practice_state()
+    i = next(i for i, t in enumerate(TRIALS) if t.name.startswith("Opposite signs"))
+    page.load_trial(i)
+    tab = page.antiresonances
+    assert page.tabs.currentWidget() is tab and (page.output, page.inputs) == (1, {2})
+    assert tab.view is not None and len(tab.view.zeros) == 2 and "yet 2 antiresonances" in tab.note.text()
+    assert list(w.sim_page.params.system().stiffness) == [200.0, 400.0, 400.0, 400.0]
+    page._on_cell(1, 1, False)  # another cell: the tab follows
+    assert tab.view.zeros == page.antiresonances.view.zeros and len(tab.view.zeros) == 3
+    w.restore_defaults()  # all but the tab showing, which Defaults leaves
+    assert replace(page.practice_state(), tab=opening.tab) == opening

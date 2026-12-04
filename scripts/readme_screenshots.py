@@ -308,6 +308,18 @@ def frf_matrix():
     save(w, "frf_matrix")
 
 
+def frf_antiresonances():
+    from vib_tutorial.gui.frf_trials import TRIALS
+
+    w = window()
+    page = w.frf_page
+    w.pages.setCurrentWidget(page)
+    settle()
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name.startswith("Opposite signs")))
+    settle()
+    save(w, "frf_antiresonances")
+
+
 def modal_coupling():
     w = window()
     for i in (2, 3):
@@ -1415,6 +1427,7 @@ SHOTS = [
     element_forces,
     frequency_response,
     frf_matrix,
+    frf_antiresonances,
     modal_coupling,
     substructuring_three,
     substructuring_time,

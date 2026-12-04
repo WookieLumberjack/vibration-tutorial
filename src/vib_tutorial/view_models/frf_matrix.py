@@ -12,6 +12,9 @@ the chain's dampers (its trials set them, through the Simulation page).
   asked; `detail_view` the selected cell (or the row's sum for several forces) large, as two panels (magnitude
   and phase, or real and imaginary part), with the header that weighs the sum against the full solution.
 - `mode_items` are the mode check boxes' labels and colors.
+- `antiresonance_view` is the Antiresonances tab: the selected cell with no damping, each mode's term and their sum,
+  where they cancel and why (the signs of neighboring modes' constants, and the chain held at the force and the
+  response), then the damped cell with those frequencies marked (see `antiresonances`).
 
 Colors are theme roles' names (`gui/style.py`'s `role`); a header's colored words are `text.tint`ed, which the page
 paints (`style.paint`).
@@ -23,6 +26,7 @@ Working on it: Qt-free (the package's docstring); `tests/test_frf_view.py` check
 from __future__ import annotations
 
 import enum
+import itertools
 import math
 from dataclasses import dataclass
 
@@ -77,19 +81,23 @@ class FrfTrial:
 
     name: str
     note: str
-    output: int = 3  # mass index of the response
-    inputs: tuple[int, ...] = (3,)  # mass indices of the forces
+    output: int = 0  # mass index of the response
+    inputs: tuple[int, ...] = (0,)  # mass indices of the forces
     quantity: Quantity = Quantity.MAGNITUDE
     unticked: tuple[int, ...] = ()  # modes (1-based) left out of the sum
     damping: tuple[float, ...] = ()  # c_i, else the default 2 N·s/m each
     expansion: Expansion = Expansion.EXACT
     show_terms: bool = False  # each mode's term drawn in the grid too
+    stiffness: tuple[float, ...] = ()  # k_i, else the default 400 N/m each
+    tab: int = 0  # the right-hand tab: Selected, Antiresonances, Theory
     predict: Prediction | None = None  # asked before it runs (Things to try)
 
     def system(self) -> ChainSystem:
-        system = ChainSystem.uniform(4)
+        system = ChainSystem.uniform(len(self.damping) or len(self.stiffness) or 4)
         if self.damping:
             system.damping[:] = self.damping
+        if self.stiffness:
+            system.stiffness[:] = self.stiffness
         return system
 
 
@@ -400,3 +408,233 @@ def static_text(data: FrfData, j: int, inputs: tuple[int, ...], sel: np.ndarray)
         f"modes give {sig(partial, 4)} m/N, error {tint(_verdict_role(abs(err)), amount, bold=True)}. "
         f"{tint('muted', "Each mode's share (gray: not ticked):")} {', '.join(shares)}."
     )
+
+
+# ------------------------------------------------------------------ the Antiresonances tab
+
+NODE = 1e-8  # a modal constant below this share of the largest: the mode has a node at m_j or m_k
+SAME_HZ = 1e-6  # relative: a held piece's frequency on a hidden mode's own
+
+
+def _undamped(system: ChainSystem, result: ModalResult) -> tuple[np.ndarray, np.ndarray]:
+    """The undamped modes: ω_r (rad/s) and the mass-normalized shapes as columns."""
+    w = np.array([m.omega_n for m in result.modes])
+    phi = np.column_stack([m.shape_mass_normalized for m in result.modes])
+    return w, phi
+
+
+def _held_hz(system: ChainSystem, dofs: slice) -> list[float]:
+    """The natural frequencies (Hz) of the masses `dofs`, the masses either side held still."""
+    M, _, K = system.matrices()
+    k, m = K[dofs, dofs], np.diag(M)[dofs]
+    if not m.size:
+        return []
+    scaled = k / np.sqrt(np.outer(m, m))
+    return [math.sqrt(max(float(v), 0.0)) / (2 * math.pi) for v in np.linalg.eigvalsh(scaled)]
+
+
+@dataclass(frozen=True)
+class Antiresonances:
+    """Where the undamped H_jk is zero, and why."""
+
+    constants: np.ndarray  # φ_jr φ_kr, each mode's
+    hidden: tuple[int, ...]  # 0-based modes with a node at m_j or m_k: their term is missing
+    held: tuple[float, ...]  # Hz: the chain outside m_j … m_k, both held (the cofactor's zeros)
+    zeros: tuple[float, ...]  # Hz: the antiresonances, less any on a hidden mode's own frequency
+
+
+def antiresonances(system: ChainSystem, result: ModalResult, j: int, k: int) -> Antiresonances:
+    """H_jk's antiresonances, undamped. The chain is tridiagonal, so H_jk is (the springs between m_j and m_k)
+    times the determinants of the pieces outside them, each held at its end, over the whole chain's: it is zero at
+    those pieces' natural frequencies. A mode with a node at m_j or m_k is missing from H_jk, and one of the
+    pieces' frequencies falls on its own, where the two cancel."""
+    lo, hi = min(j, k), max(j, k)
+    w, phi = _undamped(system, result)
+    constants = phi[j] * phi[k]
+    largest = float(np.abs(constants).max()) if constants.size else 0.0
+    hidden = tuple(r for r, a in enumerate(constants) if abs(a) <= NODE * largest)
+    held = sorted(_held_hz(system, slice(0, lo)) + _held_hz(system, slice(hi + 1, system.n)))
+    zeros = [f for f in held if f > 0]
+    for r in hidden:
+        fn = w[r] / (2 * math.pi)
+        near = [f for f in zeros if abs(f - fn) <= SAME_HZ * fn]
+        if near:
+            zeros.remove(near[0])
+    return Antiresonances(constants, hidden, tuple(held), tuple(zeros))
+
+
+@dataclass(frozen=True)
+class Pair:
+    """Two neighboring peaks of H_jk (a hidden mode skipped) and the antiresonances between them."""
+
+    lower: int  # 0-based modes
+    upper: int
+    same: bool  # their modal constants have the same sign
+    zeros: tuple[float, ...]  # Hz
+
+
+def pairs(system: ChainSystem, result: ModalResult, found: Antiresonances) -> tuple[Pair, ...]:
+    """Each two neighboring peaks: same signs give an odd number of antiresonances between them (most often one),
+    opposite signs an even number (most often none)."""
+    w, _ = _undamped(system, result)
+    shown = [r for r in range(len(w)) if r not in found.hidden]
+    out = []
+    for a, b in itertools.pairwise(shown):
+        fa, fb = w[a] / (2 * math.pi), w[b] / (2 * math.pi)
+        between = tuple(f for f in found.zeros if fa < f < fb)
+        out.append(Pair(a, b, bool(found.constants[a] * found.constants[b] > 0), between))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class AntiresonanceView:
+    freqs: np.ndarray  # (F,) Hz
+    terms: tuple[Curve, ...]  # each mode's undamped term φ_jr φ_kr/(ω_r² − Ω²), m/N (a hidden mode's left out)
+    total: np.ndarray  # their sum: H_jk with no damping
+    y_range: tuple[float, float]  # the terms' plot, symmetric about 0
+    peaks: tuple[tuple[float, str], ...]  # (Hz, role) each shown mode's natural frequency
+    zeros: tuple[float, ...]  # Hz, the antiresonances
+    damped: np.ndarray  # |H_jk| with the chain's damping
+    damped_range: tuple[float, float]  # log10 m/N
+    header: str
+    note: str  # the pairs, and the held chain
+    single: bool  # one cell picked (several forces: no antiresonances to show)
+
+
+CLIP = 50.0  # a term's value past this many times the plot's height is left out: the line breaks at its peak
+
+
+def _term_scale(f: np.ndarray, terms: list[np.ndarray], total: np.ndarray, peaks: list[float]) -> float:
+    """The terms' plot's half-height: twice the largest term where the sum comes nearest zero between two peaks
+    (at an antiresonance, where the terms cancel), so the cancelling terms show; else the sum's typical size."""
+    sizes = []
+    for lo, hi in itertools.pairwise(peaks):
+        inside = np.flatnonzero((f > lo * 1.02) & (f < hi / 1.02))
+        if inside.size:
+            i = inside[int(np.argmin(np.abs(total[inside])))]
+            sizes.append(max(abs(float(t[i])) for t in terms))
+    if sizes:
+        return 2.0 * max(sizes)
+    return 3.0 * float(np.median(np.abs(total))) or 1.0
+
+
+def antiresonance_view(
+    system: ChainSystem, result: ModalResult, data: FrfData, output: int, inputs: tuple[int, ...]
+) -> AntiresonanceView:
+    """The Antiresonances tab for the selected cell (see the module)."""
+    f = data.freqs
+    empty = np.full(f.size, np.nan)
+    if len(inputs) != 1:
+        text = (
+            "Antiresonances belong to one FRF, H<sub>jk</sub>: click a single cell of the grid (several forces "
+            "at once sum a row, whose dips move with the forces' sizes)."
+        )
+        return AntiresonanceView(f, (), empty, (-1.0, 1.0), (), (), empty, (-6.0, 0.0), text, "", False)
+    j, k = output, inputs[0]
+    found = antiresonances(system, result, j, k)
+    w, _ = _undamped(system, result)
+    W = 2 * math.pi * f
+    roles = [mode_role(r) for r in range(len(w))]
+    with np.errstate(divide="ignore"):
+        raw = [found.constants[r] / (w[r] ** 2 - W**2) for r in range(len(w))]
+    shown = [r for r in range(len(w)) if r not in found.hidden]
+    total = np.sum([raw[r] for r in shown], axis=0) if shown else np.zeros(f.size)
+    scale = _term_scale(f, [raw[r] for r in shown], total, [w[r] / (2 * math.pi) for r in shown])
+    y_range = (-scale, scale)
+
+    def clipped(values: np.ndarray) -> np.ndarray:
+        return np.where(np.abs(values) <= CLIP * scale, values, np.nan)
+
+    terms = tuple(Curve(f"Mode {r + 1}", roles[r], clipped(raw[r])) for r in shown)
+    peaks = tuple((w[r] / (2 * math.pi), roles[r]) for r in shown)
+    damped = np.abs(data.H[:, j, k])
+    finite = damped[damped > 0]
+    damped_range = (math.log10(finite.min()) - 0.3, math.log10(finite.max()) + 0.3) if finite.size else (-6.0, 0.0)
+    return AntiresonanceView(
+        f,
+        terms,
+        clipped(total),
+        y_range,
+        peaks,
+        found.zeros,
+        damped,
+        damped_range,
+        antiresonance_header(j, k, found),
+        antiresonance_note(system, result, j, k, found),
+        True,
+    )
+
+
+def hz_list(values) -> str:
+    """1.42, 3.97 and 5.74 Hz."""
+    texts = [sig(v, 3, zeros=True) for v in values]
+    head = ", ".join(texts[:-1])
+    return f"{head} and {texts[-1]} Hz" if head else f"{texts[0]} Hz"
+
+
+def antiresonance_header(j: int, k: int, found: Antiresonances) -> str:
+    """What the upper plot shows, and each mode's constant with its sign."""
+    constants = []
+    for r, a in enumerate(found.constants):
+        value = "0 (a node)" if r in found.hidden else sig(a, 3, plus=True)
+        constants.append(tint(mode_role(r), f"mode {r + 1} {value}"))
+    return (
+        f"<b>H<sub>{j + 1}{k + 1}</sub> with no damping</b>: each mode's term "
+        f"φ<sub>{j + 1}r</sub>φ<sub>{k + 1}r</sub>/(ω<sub>r</sub>² − Ω²), and their sum (thick). Below its peak "
+        "a term has its constant's sign (it acts as a spring), above it the opposite sign (as a mass). Between two "
+        "peaks, two modes whose constants share a sign pull opposite ways and cancel somewhere: an antiresonance "
+        "(dot). The constants: " + ", ".join(constants) + "."
+    )
+
+
+def antiresonance_note(system: ChainSystem, result: ModalResult, j: int, k: int, found: Antiresonances) -> str:
+    """Each pair of neighboring peaks, then the held chain whose frequencies the antiresonances are."""
+    lines = []
+    _, phi = _undamped(system, result)
+    for r in found.hidden:
+        node = j if abs(phi[j, r]) <= abs(phi[k, r]) else k
+        lines.append(f"Mode {r + 1} has a node at m{node + 1}: its term is missing, and its peak with it.")
+    for p in pairs(system, result, found):
+        modes = f"Modes {p.lower + 1} and {p.upper + 1}"
+        count = len(p.zeros)
+        if p.same:
+            where = (
+                f"an antiresonance at {hz_list(p.zeros)}" if count == 1 else f"{count} of them, at {hz_list(p.zeros)}"
+            )
+            lines.append(f"{modes}: the same sign, so they cancel between their peaks: {where}.")
+        elif count == 0:
+            lines.append(f"{modes}: opposite signs, so they add: no antiresonance, only a minimum between them.")
+        else:
+            lines.append(
+                f"{modes}: opposite signs, yet {count} antiresonances, at {hz_list(p.zeros)}: the other modes pull "
+                "the sum through zero and back. (Opposite signs give none or two; the same sign one or three.)"
+            )
+    lo, hi = min(j, k), max(j, k)
+    held = [f for f in found.held if f > 0]
+    cancelled = list(held)
+    for z in found.zeros:
+        cancelled.remove(z)
+    if not held:
+        if system.n > 1:
+            lines.append(f"No chain lies outside m{lo + 1} to m{hi + 1}, so there are no antiresonances.")
+        return "".join(f"<p>{line}</p>" for line in lines)
+    who = (
+        f"With m{j + 1} held still, the rest of the chain"
+        if j == k
+        else (f"With m{lo + 1} and m{hi + 1} both held still, the chain outside them")
+    )
+    absorbs = f"where the outer chain takes the force, as a vibration absorber does, and m{j + 1} stands still"
+    text = f"{who} vibrates at {hz_list(held)}"
+    if not cancelled:
+        text += f": the antiresonances, {absorbs}."
+    else:
+        modes = " and ".join(f"mode {r + 1}" for r in found.hidden)
+        if found.zeros:
+            text += (
+                f". The one at {hz_list(cancelled)}, {modes}'s own frequency, cancels its peak; the rest are the "
+                f"antiresonances, {absorbs}."
+            )
+        else:
+            text += f": {modes}'s own frequency, where the two cancel, so no antiresonance is left."
+    lines.append(text)
+    return "".join(f"<p>{line}</p>" for line in lines)

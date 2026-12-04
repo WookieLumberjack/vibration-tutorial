@@ -77,3 +77,26 @@ def test_tinted_words_are_painted_in_their_roles_colors():
     theme = next(iter(THEMES.values()))
     html = paint(f"a {tint('force', 'b', bold=True)} c", theme)
     assert html == f"a <span style='color:{role('force', theme)}'><b>b</b></span> c"
+
+
+def test_the_antiresonances_tab():
+    """H22: three antiresonances, the chain held at m2; each where the undamped sum crosses zero. H33: mode 2's
+    node leaves its term out. Several forces: nothing to show."""
+    s = ChainSystem.uniform(4)
+    result = modal_analysis(s)
+    data = v.frf_data(s, result, Expansion.EXACT)
+    view = v.antiresonance_view(s, result, data, 1, (1,))
+    assert view.single and view.zeros == pytest.approx((1.967, 4.502, 5.150), abs=0.001)
+    for z in view.zeros:  # the undamped sum changes sign there
+        i = int(np.searchsorted(view.freqs, z))
+        assert view.total[i - 1] * view.total[i] < 0
+    assert "With m2 held still" in view.note and "1.97, 4.50 and 5.15 Hz" in view.note
+    assert view.note.count("the same sign") == 3 and '<span role="mode.0">mode 1 +0.184</span>' in view.header
+
+    h33 = v.antiresonance_view(s, result, data, 2, (2,))
+    assert [c.name for c in h33.terms] == ["Mode 1", "Mode 3", "Mode 4"] and "node at m3" in h33.note
+    h14 = v.antiresonance_view(s, result, data, 0, (3,))
+    assert h14.zeros == () and "no antiresonances" in h14.note and h14.note.count("opposite signs") == 3
+
+    several = v.antiresonance_view(s, result, data, 0, (1, 2))
+    assert not several.single and "single cell" in several.header

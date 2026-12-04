@@ -25,11 +25,11 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import ChainSystem, ModalResult, modal_analysis
 from ..view_models import frf_matrix as v
-from ..view_models.frf_matrix import DetailView, Expansion, FrfData, FrfTrial, GridView, Quantity
+from ..view_models.frf_matrix import AntiresonanceView, DetailView, Expansion, FrfData, FrfTrial, GridView, Quantity
 from . import chain_page, coalesce, weak
 from .bindings import Bindings
 from .frf_trials import NOTES_HTML, PROBLEMS, TRIALS
-from .layouts import ResetButton, form_layout, wrapped
+from .layouts import ColumnScroll, ResetButton, form_layout, plot_height, wrapped
 from .lesson import RunButton, TrialBox, three_panes
 from .notes_view import NotesBrowser
 from .style import colors, paint, role
@@ -39,6 +39,7 @@ from .transport import Transport
 __all__ = ["PROBLEMS", "THEORY_HTML", "TRIALS", "Expansion", "FrfMatrixPage", "FrfTrial", "Quantity"]
 
 BUILD_MS = 900  # each step of the build-up
+PLOTS_PX = 480  # the Antiresonances tab's two plots together, at least
 BUILD_TIP = (
     "<p>Sum the modal terms from the first: the slider ticks the first ones and leaves the rest out, and "
     "<i>Start</i> on the run bar (Build H, Space) steps it from one term to all of them, so each mode's term can "
@@ -330,6 +331,97 @@ class FrfDetail(QtWidgets.QWidget):
         self.top.setXRange(math.log10(f[0]), math.log10(f[-1]), padding=0)
 
 
+class AntiresonanceTab(ColumnScroll):
+    """The selected cell with no damping, its modes' terms and where they cancel; then the damped cell with those
+    frequencies marked (`view_models/frf_matrix.py`'s `antiresonance_view` says what)."""
+
+    def __init__(self) -> None:
+        inner = QtWidgets.QWidget()
+        super().__init__(inner)
+        self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.header = wrapped()
+        self.header.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        self.note = wrapped()
+        self.note.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        self.plots = pg.GraphicsLayoutWidget()
+        self.terms = self.plots.addPlot(row=0, col=0)
+        self.damped = self.plots.addPlot(row=1, col=0)
+        self.damped.setXLink(self.terms)
+        self.terms.setTitle("No damping: each mode's term and their sum", size="9pt")
+        self.damped.setTitle("With the chain's damping: |H|, the antiresonances marked", size="9pt")
+        self.terms.setLabel("left", "H  [m/N]")
+        self.damped.setLabel("left", "|H|  [m/N]")
+        self.damped.setLabel("bottom", "Frequency", units="Hz")
+        for p in (self.terms, self.damped):
+            p.showGrid(x=True, y=True, alpha=0.3)
+            p.getAxis("left").enableAutoSIPrefix(False)
+        self.legend = add_legend(self.terms, offset=(-5, 5))
+        self.plots.ci.layout.setRowStretchFactor(0, 3)
+        self.plots.ci.layout.setRowStretchFactor(1, 2)
+        plot_height(self.plots, PLOTS_PX)  # a short window scrolls the tab rather than squash them
+        self.view: AntiresonanceView | None = None
+        layout = QtWidgets.QVBoxLayout(inner)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.header)
+        layout.addWidget(self.plots, 1)
+        layout.addWidget(self.note)
+
+    def set_view(self, view: AntiresonanceView) -> None:
+        self.view = view
+        self._draw()
+
+    def _draw(self) -> None:
+        view = self.view
+        if view is None:
+            return
+        f = view.freqs
+        self.header.setText(paint(view.header))
+        self.note.setText(paint(view.note))
+        self.legend.clear()
+        top, bottom = self.terms, self.damped
+        for p in (top, bottom):
+            p.clear()
+        self.plots.setVisible(view.single)
+        if not view.single:
+            return
+        top.setLogMode(x=True, y=False)
+        bottom.setLogMode(x=True, y=True)
+        top.addItem(pg.InfiniteLine(pos=0.0, angle=0, pen=pg.mkPen(colors.muted, width=1)))
+        dotted = QtCore.Qt.PenStyle.DotLine
+        for fn, line_role in view.peaks:
+            for p in (top, bottom):
+                p.addItem(
+                    pg.InfiniteLine(pos=math.log10(fn), angle=90, pen=pg.mkPen(role(line_role), width=1, style=dotted))
+                )
+        for c in view.terms:
+            top.plot(f, c.values, pen=pg.mkPen(role(c.role), width=1.5), connect="finite")  # named in the header
+        top.plot(f, view.total, pen=pg.mkPen(colors.strong, width=2.5), name="Their sum: H, undamped", connect="finite")
+        dashed = QtCore.Qt.PenStyle.DashLine
+        if view.zeros:
+            zeros = np.array(view.zeros)
+            top.plot(
+                zeros,
+                np.zeros(zeros.size),
+                pen=None,
+                symbol="o",
+                symbolSize=9,
+                symbolPen=pg.mkPen(colors.strong, width=1),
+                symbolBrush=pg.mkBrush(colors.force),
+                name="Antiresonance",
+            )
+            for z in view.zeros:
+                bottom.addItem(
+                    pg.InfiniteLine(pos=math.log10(z), angle=90, pen=pg.mkPen(colors.force, width=1.5, style=dashed))
+                )
+        bottom.plot(f, view.damped, pen=pg.mkPen(colors.strong, width=2), connect="finite")
+        top.setYRange(*view.y_range, padding=0)
+        bottom.setYRange(*view.damped_range, padding=0)
+        ticks = v.log_ticks(f[0], f[-1], (1, 2, 5))
+        for p in (top, bottom):
+            p.getAxis("bottom").setTicks(ticks)
+        top.setXRange(math.log10(f[0]), math.log10(f[-1]), padding=0)
+
+
 class FrfMatrixPage(QtWidgets.QWidget):
     """Controls on the left, the N x N grid in the center, the selected term and theory on the right."""
 
@@ -489,8 +581,11 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.theory = NotesBrowser()
         self.theory.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
+        self.antiresonances = AntiresonanceTab()
         self.tabs.addTab(self.detail, "Selected")
+        self.tabs.addTab(self.antiresonances, "Antiresonances")
         self.tabs.addTab(self.theory, "Theory")
+        b.bind("tab", self.tabs)
 
         three_panes(self, left, centre, self.tabs, sizes=(350, 800, 550))
 
@@ -538,6 +633,7 @@ class FrfMatrixPage(QtWidgets.QWidget):
                 tuple(sorted(self.inputs)),
                 unticked=tuple(sorted(unticked)),
                 damping=tuple(float(c) for c in self.system.damping),
+                stiffness=tuple(float(k) for k in self.system.stiffness),
             )
         )
 
@@ -560,7 +656,6 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.output, self.inputs = trial.output, set(trial.inputs)
         self._sync_io()
         self.redraw()
-        self.tabs.setCurrentWidget(self.detail)
 
     def _on_changed(self, field: str) -> None:
         """A bound control changed: a new expansion splits H again; the rest only redraw."""
@@ -693,8 +788,7 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self._recompute_terms()
 
     def _build_io(self, n: int) -> None:
-        self.output = n - 1
-        self.inputs = {n - 1}
+        self.output, self.inputs = 0, {0}  # H11, the worked example's
         self.output_combo.blockSignals(True)
         self.output_combo.clear()
         self.output_combo.addItems([f"m{j + 1}  (x{j + 1})" for j in range(n)])
@@ -761,6 +855,10 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.grid.set_selection(self.output, self.inputs)
         self.grid_title.setText(paint(grid.title))
         self.detail.set_view(v.detail_view(data, q, self.output, tuple(self.inputs), sel))
+        if self.tabs.currentWidget() is self.antiresonances:  # drawn only while it shows
+            assert self.system is not None and self.result is not None, "data comes from them"
+            view = v.antiresonance_view(self.system, self.result, data, self.output, tuple(sorted(self.inputs)))
+            self.antiresonances.set_view(view)
 
 
 THEORY_HTML = NOTES_HTML  # the Theory tab's, the same as the Theory window's

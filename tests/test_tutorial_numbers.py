@@ -443,6 +443,33 @@ def test_frf_matrix_antiresonances_of_h22():
     )
 
 
+def test_frf_matrix_antiresonances_two_cases():
+    """Where the dips are: k1 = 200 N/m gives H23 two antiresonances between opposite-signed modes 2 and 3, the
+    held pieces' √(400/1)/2π and √(600/1)/2π; mode 2's node at m3 cancels a held frequency in H13 and H33."""
+    from vib_tutorial.core import modal_analysis
+    from vib_tutorial.view_models import frf_matrix as v
+
+    soft = v.FrfTrial("", "", stiffness=(200.0, 400.0, 400.0, 400.0)).system()
+    soft.damping[:] = 0.0
+    result = modal_analysis(soft)
+    fn = [m.fn_hz for m in result.modes]
+    assert fn[1:3] == pytest.approx([quoted("frf_matrix", "2.86"), quoted("frf_matrix", "4.67")], abs=0.005)
+    found = v.antiresonances(soft, result, 1, 2)
+    assert found.constants[1] * found.constants[2] < 0
+    held = [np.sqrt(400 / 1) / (2 * np.pi), np.sqrt(600 / 1) / (2 * np.pi)]
+    assert list(found.zeros) == pytest.approx(held, rel=1e-9)
+    assert held == pytest.approx([quoted("frf_matrix", "3.18"), quoted("frf_matrix", "3.90")], abs=0.005)
+    (pair,) = [p for p in v.pairs(soft, result, found) if p.zeros]
+    assert (pair.lower, pair.upper, pair.same, len(pair.zeros)) == (1, 2, False, 2)
+
+    uniform = ChainSystem.uniform(4)
+    result = modal_analysis(uniform)
+    assert v.antiresonances(uniform, result, 0, 2).zeros == ()
+    h33 = v.antiresonances(uniform, result, 2, 2)
+    assert h33.hidden == (1,) and len(h33.held) == 3
+    assert h33.zeros == pytest.approx([3.183, quoted("frf_matrix", "5.51")], abs=0.005)
+
+
 def test_frf_matrix_worked_example():
     """The Theory's worked example: H11 of the default chain from the closed-form modes, its static shares, the
     first peak, and the dips as the held 3-mass chain's frequencies, each from the figures it quotes too."""
