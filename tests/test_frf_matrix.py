@@ -66,4 +66,4 @@ def test_a_new_n_keeps_the_grids_shared_cells_and_draws_them_all(main_window):
     shown = [c for c in grid.terms[2][1] if c.isVisible()]
     assert len(shown) == len(page.terms), "a curve per term, the spare ones hidden"
     x, _ = shown[0].getData()
-    assert np.allclose(x, np.log10(page.freqs)), "log10 of the frequencies: the curves take the log themselves"
+    assert np.allclose(x, np.log10(page.data.freqs)), "log10 of the frequencies: the curves take the log themselves"

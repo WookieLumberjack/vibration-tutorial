@@ -14,6 +14,8 @@ below 10⁻⁵ a power of ten (2.5×10⁻⁶).
 - `plain(v, unit, digits)`: no prefix (a unit that takes none: g, dB, %).
 - `fixed(v, decimals)`: to a set number of decimals, trailing zeros dropped (a table's column).
 - `entry(v, scale, digits)`: a matrix's entry, 0 where it's negligible beside the matrix's largest, `scale`.
+- `tint(role, text, bold)`: words of a readout in a theme role's color, as `<span role="…">`, which the page paints
+  (`gui/style.py`'s `paint`) and another front end would too.
 
 Working on it: `tests/test_view_models.py` checks them; a page's own formatter (a length, an energy, a torque)
 is a call to `fmt` with its prefixes.
@@ -87,3 +89,9 @@ def fixed(value: float, decimals: int) -> str:
 def db(ratio: float) -> float:
     """20 log10 of an amplitude ratio."""
     return 20.0 * math.log10(ratio) if ratio > 0 else -math.inf
+
+
+def tint(role: str, text: str, bold: bool = False) -> str:
+    """`text` in theme role `role`'s color (see the module): plain rich text until the page paints it."""
+    inner = f"<b>{text}</b>" if bold else text
+    return f'<span role="{role}">{inner}</span>'

@@ -8,6 +8,7 @@ proxy; the widgets then redraw with it (see ``MainWindow.set_theme``).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 
 MAX_DOF = 8
@@ -335,3 +336,11 @@ def role(name: str, theme: Theme | None = None) -> str:
     if not isinstance(value, str):
         raise KeyError(f"{name!r} isn't a color role")
     return value
+
+
+_TINTED = re.compile(r'<span role="([\w.]+)">')
+
+
+def paint(html: str, theme: Theme | None = None) -> str:
+    """A view model's rich text with its `text.tint`ed words in their roles' colors."""
+    return _TINTED.sub(lambda m: f"<span style='color:{role(m.group(1), theme)}'>", html)
