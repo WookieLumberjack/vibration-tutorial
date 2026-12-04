@@ -639,6 +639,7 @@ NOTES_MODULES = {
     "bases_page": "bases_trials",
     "state_page": "state_space_trials",
     "sim_page": "sim_trials",
+    "frf_page": "frf_trials",
 }
 
 

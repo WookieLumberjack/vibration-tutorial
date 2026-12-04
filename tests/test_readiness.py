@@ -461,6 +461,37 @@ def _sim() -> Ready:
     )
 
 
+def _frf_views(state):
+    from vib_tutorial.core import modal_analysis
+    from vib_tutorial.view_models import frf_matrix as v
+
+    system = state.system()
+    data = v.frf_data(system, modal_analysis(system), state.expansion)
+    sel = v.selected(data, state.unticked)
+    return (
+        data,
+        v.mode_items(data),
+        v.grid_view(data, state.quantity, sel, state.show_terms),
+        v.detail_view(data, state.quantity, state.output, state.inputs, sel),
+        v.detail_view(data, state.quantity, state.output, (0, 1), sel),
+    )
+
+
+def _frf() -> Ready:
+    from vib_tutorial.gui import frf_trials
+    from vib_tutorial.view_models.frf_matrix import FrfTrial
+
+    return Ready(
+        "frf_page",
+        lambda: FrfTrial("", ""),
+        lambda setup: FrfTrial("", "", **setup),
+        _frf_views,
+        lambda: frf_trials.TRIALS,
+        lambda: frf_trials.PROBLEMS,
+        qt_free_notes=True,
+    )
+
+
 READY = {
     r.page: r
     for r in (
@@ -474,6 +505,7 @@ READY = {
         _state(),
         _rigid(),
         _sim(),
+        _frf(),
     )
 }
 QT_FREE_NOTES = ["glossary", *(name for name, r in READY.items() if r.qt_free_notes)]

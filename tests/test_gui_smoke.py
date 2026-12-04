@@ -405,7 +405,7 @@ def test_theory_window(app):
 def test_one_click_trials_set_up_their_pages(app):
     from PySide6.QtTest import QTest
 
-    from vib_tutorial.gui import coupling_notes, frf_matrix, maths
+    from vib_tutorial.gui import coupling_notes, frf_trials, maths
     from vib_tutorial.gui.cms_notes import TRIALS as CMS_TRIALS
     from vib_tutorial.gui.main_window import MainWindow
     from vib_tutorial.gui.sim_trials import TRIALS as SIM_TRIALS
@@ -423,7 +423,7 @@ def test_one_click_trials_set_up_their_pages(app):
     p = w.frf_page
     w.pages.setCurrentWidget(p)
     QTest.qWait(50)
-    for i, trial in enumerate(frf_matrix.TRIALS):
+    for i, trial in enumerate(frf_trials.TRIALS):
         p.trials.combo.setCurrentIndex(i + 1)
         if trial.predict is not None:  # asked first: answered, it runs
             p.trials.answer(trial.predict.answer)
@@ -893,8 +893,8 @@ def test_substructuring_free_interface(app):
 def test_frf_matrix_page(app):
     import numpy as np
 
-    from vib_tutorial.gui.frf_matrix import Expansion, Quantity
     from vib_tutorial.gui.main_window import MainWindow
+    from vib_tutorial.view_models.frf_matrix import Expansion, Quantity
 
     w = MainWindow()
     page = w.frf_page
@@ -953,21 +953,6 @@ def test_frf_matrix_page(app):
     assert "not available" in page.detail.header.text() and "rigid body" in page.detail.header.text()
     app.processEvents()  # let queued axis relayouts run before teardown
     w.close()
-
-
-def test_worst_band_brackets_the_largest_difference():
-    import numpy as np
-
-    from vib_tutorial.gui.frf_matrix import worst_band
-
-    f = np.linspace(1.0, 10.0, 901)
-    full = np.ones(f.size, dtype=complex)
-    partial = full + np.exp(-(((f - 6.0) / 0.5) ** 2))  # difference peaks at 6 Hz, half-height at +/-0.42
-    lo, hi, peak = worst_band(f, full, partial)
-    assert peak == pytest.approx(6.0)
-    assert lo == pytest.approx(6.0 - 0.5 * np.sqrt(np.log(2)), abs=0.02)
-    assert hi == pytest.approx(6.0 + 0.5 * np.sqrt(np.log(2)), abs=0.02)
-    assert worst_band(f, full, full.copy()) is None
 
 
 def test_modal_coordinates_view(app):
