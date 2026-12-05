@@ -286,7 +286,7 @@ def _turn_by_hand(view, dx: float, app) -> None:
         "rigid_body_view.BodyView",  # pressed off the body (a fresh view has none drawn): a drag on it kicks
         "rigid_body_view.FrameView",
         "gyroscope_view.TopView",
-        "rigid_mounts.MountView",
+        "mounts_view.MountView",  # a fresh view has no box drawn: a drag anywhere turns it
         "rotor_view.RotorView",
     ],
 )

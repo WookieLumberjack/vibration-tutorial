@@ -298,20 +298,24 @@ the noise's share.
 
 ## Rigid body on mounts
 
-A machine (a uniform box) on four mounts, each stiff along its axis and softer across it, moving in all
-six ways: K = Σ Tᵀ K<sub>m</sub> T against M, the six modes swinging in 3D, and each one's kinetic energy
-split among x, y, z, roll, pitch and yaw. Mounts below the center of mass couple sway with roll; an
-off-center center of mass couples bounce with pitch. The elastic center (where a force moves the body
-without turning it), each plane's beside the mounts' lines of action, and focalizing: tilting the mounts
-toward the middle lifts the roll plane's center to the center of mass, and sway and roll are pure again.
-Driven by a turning unbalance or a firing torque, (K(1 + iη) − ω²M)q = Q with rubber's loss factor: the
-force through each mount and the floor's total against the speed (isolated above √2 times the highest mode,
-amplified about 1/η at each), which modes the load drives, and the torque roll axis I⁻¹n that engine mounts
-are aimed at.
+A machine (a uniform box) on four mounts, each stiff along its axis and softer across it, carrying a spinning
+disc, moving in all six ways and stepped live as it runs: pull it and let it go, click a mode in the table to let
+it go in that shape, or drag its grips (the center of mass, a mount's foot and top, the disc and its axis, the
+mass) as it runs. K = Σ Tᵀ K<sub>m</sub> T against M, each mode's kinetic energy split among x, y, z, roll, pitch
+and yaw, and the forces on the box drawn beside it. Mounts below the center of mass couple sway with roll; an
+off-center center of mass couples bounce with pitch. The Frequencies tab lands a point for each mode as the
+reader changes the mounts' depth, tilt, the center of mass's place, the shear ratio or the speed. The elastic
+center (where a force moves the body without turning it), each plane's beside the mounts' lines of action, and
+focalizing: tilting the mounts toward the middle lifts the roll plane's center to the center of mass, and sway
+and roll are pure again. The mounts' dampers are proportional to their springs; the disc's spin couples pitch
+and yaw through its gyroscopic matrix and pushes their frequencies apart. Driven by a turning unbalance or a
+firing torque, the Floor force tab builds each turn's largest force through each mount and the floor's total as
+the speed runs up and down (isolated above √2 times the highest mode, amplified about 1/2ζ at each), and the
+torque roll axis I⁻¹n that engine mounts are aimed at.
 
-![Rigid body on mounts page, driven: 2 kg·mm of unbalance at 955 rpm, where it turns at the bounce mode's 15.9 Hz, puts 201 N through the floor, ten times its own 20 N; the Response tab shows the floor's force against the speed, falling below the load's own above about 1350 rpm](images/rigid_mounts_response.png)
+![Rigid body on mounts page, run up: 2 kg·mm of unbalance run up from standstill to 3000 rpm in 8 s; the Floor force tab has built each turn's largest force on the floor against the speed, peaking near the bounce mode's 957 rpm and falling to 23 N of the load's 197 N at 3000 rpm, beside the steady theory (dotted)](images/rigid_mounts_response.png)
 
-![Rigid body on mounts page: a 20 kg box on four mounts 80 mm below its center of mass, swinging in its 6.90 Hz mode, 67 % sway and 33 % roll; the elastic center has dropped to the mounts' plane, and the sweep shows sway and roll veering apart as the mounts go lower](images/rigid_mounts.png)
+![Rigid body on mounts page: a 20 kg box on four mounts 80 mm below its center of mass, let go in its 6.90 Hz mode, 67 % sway and 33 % roll; the Frequencies tab shows how sway and roll veer apart as the mounts go lower](images/rigid_mounts.png)
 
 ---
 

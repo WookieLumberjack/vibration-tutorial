@@ -25,7 +25,7 @@ center (offset ≠ 0), bounce couples to pitch. Tilting the mounts raises the ro
 
     z_e = t(k_a − k_s) sin β cos β / (k_a sin²β + k_s cos²β)
 
-above them (t the track, β the tilt; `roll_centre`), so at the tilt `focus_tilt` it reaches the center of mass
+above them (s_y the track, β the tilt; `roll_centre`), so at the tilt `focus_tilt` it reaches the center of mass
 and lateral and roll decouple again: with u = tan β, h u² − t(1 − ρ)u + hρ = 0 (ρ = k_s/k_a, h the drop).
 
 Working on it
