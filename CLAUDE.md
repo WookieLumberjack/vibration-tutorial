@@ -62,7 +62,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Simulation & modal analysis (`sim_page`): `gui/simulation_page.py` (on the Qt-free template, its content not yet rebuilt: its view model and state `view_models/simulation.py`; `sim_trials.py`, its trials, problems and notes; `panels.py`, the chain's and the force's boxes; `plots.py`, its table, mode shapes, phasors, FRF and strip chart; `animation.py`, the chain drawn; `damping_tab.py`, the Damping tab, one damper swept by hand, its model `view_models/damper_sweep.py`); core `simulator`, `modal`, `model`, `forcing`, `energy`, `presets`
   - FRF matrix (`frf_page`): `gui/frf_matrix.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/frf_matrix.py`, the Antiresonances tab's model too; `frf_trials.py`, its trials, problems and notes); core `frf_matrix`
   - Complex modes (`complex_page`): `gui/complex_modes.py`; core `complex_modes`
-  - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py`; core `rigid_mounts`
+  - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py` (#478 Phase 4, live, a spinning disc on the box: its view model `view_models/mounts.py`, stepping `view_models/live_mounts.py`; `mounts_trials.py`, its trials, problems and notes; `mounts_view.py`, the box in 3D with its grips and its forces beside it); core `rigid_mounts`
 - Building models:
   - Modal coupling (`coupling_page`): `gui/modal_coupling.py`; core `modal_coupling`
   - Substructuring (CMS) (`cms_page`): `gui/substructuring.py`; core `substructure`, `back_expansion`

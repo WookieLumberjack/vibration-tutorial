@@ -1290,32 +1290,34 @@ def frame_response():
 
 
 def rigid_mounts():
+    from vib_tutorial.gui.mounts_trials import TRIALS
+
     w = window()
     page = w.mounts_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(1)  # mounts below the center of mass: sway and roll couple
     page.loop.enabled = False
-    page.running = False
-    page._phase = 0.5 * math.pi
-    page._show_mode()
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Mounts below the center of mass"))
+    page.curves.setChecked(True)  # where the modes go as the mounts go lower
+    page.step(1.4)
+    page._run(False)
     settle()
-    print(page.readout.text())
+    print(page.modes_note.text(), page.freq_note.text())
     save(w, "rigid_mounts")
 
 
 def rigid_mounts_response():
-    from vib_tutorial.gui.rigid_mounts import TRIALS
+    from vib_tutorial.gui.mounts_trials import TRIALS
 
     w = window()
     page = w.mounts_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Running at the bounce: amplified"))
     page.loop.enabled = False
-    page.running = False
-    page._phase = 0.5 * math.pi
-    page._show_mode()
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Run up through the modes"))
+    page.step(8.5)
+    page.theory.setChecked(True)
+    page._run(False)
     settle()
-    print(page.response_note.text())
+    print(page.force_note.text())
     save(w, "rigid_mounts_response")
 
 

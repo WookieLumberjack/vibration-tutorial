@@ -5058,7 +5058,7 @@ def test_run_button_reads_start_pause_resume(app):
 def test_responses_wait_for_start_and_trials_start_them(app):
     """A page that simulates a response opens at rest, waiting for Start; a mode shape moves on its own; a trial
     starts the motion."""
-    from vib_tutorial.gui import frame_builder, rigid_mounts
+    from vib_tutorial.gui import frame_builder
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
@@ -5096,11 +5096,9 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     p = w.mounts_page
     w.pages.setCurrentWidget(p)
     app.processEvents()
-    assert p.running and p.run_button.text() == "Pause"
-    p.mode.setCurrentIndex(rigid_mounts.FORCED)
-    assert not p.running and p.run_button.text() == "Start"
-    assert np.allclose(p.view.motion, 0.0)  # at rest until started
-    p.load_trial(next(i for i, t in enumerate(rigid_mounts.TRIALS) if t.mode == rigid_mounts.FORCED))
+    assert not p.running and p.run_button.text() == "Start" and p.live.t == 0.0  # live: at rest until set going
+    assert np.allclose(p.live.q, 0.0)
+    p.load_trial(0)
     assert p.running and p.loop.timer.isActive()
 
     p = w.frame_page
@@ -5753,7 +5751,7 @@ def test_duffings_chart_works_out_on_its_worker_after_the_damping_changes(main_w
 
 def test_a_mode_swinging_on_its_own_runs_at_30_frames_a_second(main_window, app):
     """A mode swing (a cycle a second or two) frames every SWING_MS, not FRAME_MS: Coupling's and Complex modes'
-    swings, the mounts' box, the rotor builder's whirl; the Frame builder only while it swings a mode, not while it
+    swings, the rotor builder's whirl (the mounts' box is live now, at FRAME_MS); the Frame builder only while it swings a mode, not while it
     plays its response back (#409 P-18)."""
     from vib_tutorial.gui import frame_builder as fb
     from vib_tutorial.gui.frame_loop import FRAME_MS, SWING_MS
@@ -5761,7 +5759,7 @@ def test_a_mode_swinging_on_its_own_runs_at_30_frames_a_second(main_window, app)
     w = main_window
     assert w.coupling_page.findChild(type(w.coupling_page.shapes.swing_loop)).loop.frame_ms == SWING_MS
     assert w.complex_page.swing.loop.frame_ms == SWING_MS
-    assert w.mounts_page.loop.frame_ms == SWING_MS and w.rotor_builder_page.loop.frame_ms == SWING_MS
+    assert w.mounts_page.loop.frame_ms == FRAME_MS and w.rotor_builder_page.loop.frame_ms == SWING_MS
     page = w.frame_page
     page.loop.enabled = False
     page.swing.setCurrentIndex(fb.SWINGS.index(fb.Swing.MODE))

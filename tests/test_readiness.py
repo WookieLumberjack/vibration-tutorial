@@ -492,6 +492,42 @@ def _frf() -> Ready:
     )
 
 
+def _mounts_views(state):
+    import numpy as np
+
+    from vib_tutorial.view_models import mounts as v
+    from vib_tutorial.view_models.live_mounts import LiveMounts
+
+    live = LiveMounts(v.layout(state), v.drive(state))
+    live.set_speed(state.rpm)
+    live.advance(0.1)
+    rpm, peaks = np.array([400.0, 500.0]), np.array([[5.0, 5.0, 5.0, 5.0, 20.0], [6.0, 6.0, 6.0, 6.0, 24.0]])
+    return (
+        v.modes_view(state, live.rpm),
+        v.frequencies_view(state, [v.point(state)], True),
+        v.frequencies_view(state, [], False),
+        v.centre_view(state),
+        v.force_view(state, rpm, peaks, True),
+        v.free_body(live),
+        v.readout(live),
+    )
+
+
+def _mounts() -> Ready:
+    from vib_tutorial.gui import mounts_trials
+    from vib_tutorial.view_models.mounts import MountsTrial
+
+    return Ready(
+        "mounts_page",
+        lambda: MountsTrial("", ""),
+        lambda setup: MountsTrial("", "", **setup),
+        _mounts_views,
+        lambda: mounts_trials.TRIALS,
+        lambda: mounts_trials.PROBLEMS,
+        qt_free_notes=True,
+    )
+
+
 READY = {
     r.page: r
     for r in (
@@ -506,6 +542,7 @@ READY = {
         _rigid(),
         _sim(),
         _frf(),
+        _mounts(),
     )
 }
 QT_FREE_NOTES = ["glossary", *(name for name, r in READY.items() if r.qt_free_notes)]

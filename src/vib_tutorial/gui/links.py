@@ -509,6 +509,7 @@ PATHS = (
             "pendulum_page",
             "isolation_page",
             "deriving_page",
+            "rigid_body_page",
             "sim_page",
             "frf_page",
             "mounts_page",
@@ -640,6 +641,7 @@ NOTES_MODULES = {
     "state_page": "state_space_trials",
     "sim_page": "sim_trials",
     "frf_page": "frf_trials",
+    "mounts_page": "mounts_trials",
 }
 
 

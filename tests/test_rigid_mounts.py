@@ -134,29 +134,29 @@ def test_box_inertia():
 
 
 def test_trials():
-    from vib_tutorial.gui.rigid_mounts import FOCUS, TRIALS
+    """The trials' notes' frequencies, as the modes table shows them."""
+    from vib_tutorial.gui.mounts_trials import FOCUS, TRIALS
+    from vib_tutorial.view_models.mounts import layout
 
     by = {t.name: t for t in TRIALS}
 
     def table(name):
-        m = by[name].layout.modes()
-        return {m.name(j): round(float(m.frequencies[j]), 2) for j in range(6)}, m
+        m = layout(by[name]).modes()
+        return {m.name(j): round(float(m.frequencies[j]), 2) for j in range(6)}
 
-    level, _ = table("Level with the center of mass: six pure modes")
+    level = table("Level with the center of mass: six pure modes")
     assert sorted(level.values()) == pytest.approx([7.96, 7.96, 8.47, 9.79, 15.92, 16.24], abs=0.006)
-    dropped, _ = table("Mounts below the center of mass")
+    dropped = table("Mounts below the center of mass")
     assert dropped["y 67 %, roll 33 %"] == pytest.approx(6.90) and dropped["roll 67 %, y 33 %"] == pytest.approx(9.77)
     assert dropped["x 99 %"] == pytest.approx(7.83)
-    assert elastic_centre(by["Mounts below the center of mass"].layout.mounts())[0][2] == pytest.approx(-0.08)
+    assert elastic_centre(layout(by["Mounts below the center of mass"]).mounts())[0][2] == pytest.approx(-0.08)
     assert FOCUS == pytest.approx(16.95)
-    focused, _ = table("Tilted to the focus: decoupled again")
+    focused = table("Tilted to the focus: decoupled again")
     assert focused["roll 100 %"] == pytest.approx(7.56) and focused["y 100 %"] == pytest.approx(8.91, abs=0.015)
-    offset, _ = table("Center of mass off-center")
+    offset = table("Center of mass off-center")
     assert offset["z 61 %, pitch 39 %"] == pytest.approx(13.68, abs=0.015)
     assert offset["pitch 61 %, z 39 %"] == pytest.approx(18.89)
     assert offset["y 83 %, yaw 17 %"] == pytest.approx(7.30) and offset["yaw 83 %, y 17 %"] == pytest.approx(10.67)
-    stiff = by["Stiff in shear: no focus to be had"].layout
-    assert math.isnan(stiff.focus_tilt())
 
 
 # ------------------------------------------------------------------ the forced response
@@ -221,50 +221,48 @@ def test_the_torque_roll_axis():
 
 
 def test_drive_trials():
-    from vib_tutorial.gui.rigid_mounts import TRIALS
+    """The driven trials' notes: the run up's peak and its isolation, the torque's modes, the spinning disc's."""
+    from vib_tutorial.core.rigid_mounts import spinning_modes
+    from vib_tutorial.gui.mounts_trials import TRIALS
+    from vib_tutorial.view_models.mounts import drive, layout, modes_view
 
     by = {t.name: t for t in TRIALS}
+    t = by["Run up through the modes"]
+    sp = spectrum(layout(t), 0.0, drive(t), np.linspace(100.0, 3000.0, 29001))
+    peak = int(np.argmax(sp.total))
+    assert sp.rpm[peak] == pytest.approx(957, abs=1)
+    assert (sp.applied[peak], sp.total[peak]) == pytest.approx((20.1, 201), abs=0.5)
+    assert sp.total[peak] / sp.applied[peak] == pytest.approx(10.0, abs=0.05)
+    assert (sp.total[-1], sp.applied[-1]) == pytest.approx((23.3, 197), abs=0.5)
+    assert 100 * sp.total[-1] / sp.applied[-1] == pytest.approx(11.8, abs=0.05)
 
-    def through(name):
-        t = by[name]
-        q = response(t.layout.body, t.layout.mounts(), t.loss, t.drive.frequency(), t.drive.load())
-        f = mount_forces(t.layout.mounts(), t.loss, q)
-        return float(amplitude(t.drive.load()[:3])), float(amplitude(f.sum(axis=0)))
-
-    applied, floor = through("An unbalance at 3000 rpm: isolated")
-    assert (applied, floor, 100 * floor / applied) == pytest.approx((197, 22.4, 11.3), abs=0.5)
-    sp = spectrum(LEVEL, 0.1, Drive(), np.linspace(1000.0, 3000.0, 2001))
-    assert sp.rpm[np.flatnonzero(sp.total < sp.applied)[0]] == pytest.approx(1350, abs=10)
-    applied, floor = through("Running at the bounce: amplified")
-    assert (applied, floor, floor / applied) == pytest.approx((20.0, 201, 10.1), abs=0.05 * 10)
-    applied, floor = through("Lossier rubber")
-    assert (floor, floor / applied) == pytest.approx((70.0, 3.5), abs=0.05)
-    lossy = by["Lossier rubber"]
-    t = lossy.layout
-    q = response(t.body, t.mounts(), 0.3, Drive(rpm=3000.0).frequency(), Drive(rpm=3000.0).load())
-    assert amplitude(mount_forces(t.mounts(), 0.3, q).sum(axis=0)) == pytest.approx(23.2, abs=0.05)
     t = by["A firing torque"]
-    shares = participation(t.layout.modes(), t.drive.load())
-    assert (shares > 1e-9).sum() == 1
-    t = by["Mounts below: the torque drives two modes"]
-    shares = participation(t.layout.modes(), t.drive.load())
-    assert sorted(shares[shares > 1e-9]) == pytest.approx([0.70, 1.0], abs=0.005)
+    driven = modes_view(t, t.rpm).driven
+    assert (driven > 1e-9).sum() == 1
+
     t = by["A tilted crank: the torque roll axis"]
-    a = torque_roll_axis(t.layout.body, t.drive.axis())
+    a = torque_roll_axis(layout(t).body, drive(t).axis())
     assert math.degrees(math.atan2(a[2], a[0])) == pytest.approx(14.0, abs=0.05)
-    shares = participation(t.layout.modes(), t.drive.load())
-    assert sorted(shares[shares > 1e-9]) == pytest.approx([0.30, 1.0], abs=0.005)
+    driven = modes_view(t, t.rpm).driven
+    assert sorted(driven[driven > 1e-9]) == pytest.approx([0.30, 1.0], abs=0.005)
+
+    t = by["The disc's spin: pitch and yaw split"]
+    still = spinning_modes(layout(t), drive(t), 0.0).frequencies
+    spun = spinning_modes(layout(t), drive(t), t.rpm).frequencies
+    assert (still[3], still[5]) == pytest.approx((9.79, 16.2), abs=0.05)  # yaw and pitch, standing still
+    assert (spun[3], spun[5]) == pytest.approx((9.27, 17.2), abs=0.05)
+    assert np.delete(spun, [3, 5]) == pytest.approx(np.delete(still, [3, 5]), rel=1e-9)  # the others untouched
 
 
 def test_a_leaning_spring_keeps_its_zigzag_on_one_side():
     # Mode 1 leans the springs along x; past ~26° the side used to flip, for a frame or two at each extreme.
-    from vib_tutorial.gui.rigid_mounts import _coil
+    from vib_tutorial.gui.mounts_view import coil as zigzag
 
     rest = np.array([0.0, 0.0, 1.0])
     bottom = np.zeros(3)
     sides = []
     for lean in np.radians(np.linspace(-45.0, 45.0, 91)):
-        coil = _coil(bottom, np.array([math.sin(lean), 0.0, math.cos(lean)]), rest)
+        coil = zigzag(bottom, np.array([math.sin(lean), 0.0, math.cos(lean)]), rest)
         sides.append(coil[2] - (coil[2] @ coil[-1]) * coil[-1])  # the first zig, off the axis
     assert all(s[1] > 0 for s in sides) or all(s[1] < 0 for s in sides)
 

@@ -1,12 +1,15 @@
 <before>
 <a href="page:isolation_page#transmissibility">Transmissibility</a>
-<a href="page:sim_page#undamped-normal-modes-real">Undamped normal modes</a>
-<a href="page:sdof_page#hysteretic">Hysteretic damping</a>
+<a href="page:rigid_body_page#inertia-tensor">The inertia tensor</a>
+<a href="page:deriving_page#coupling">Coordinates and coupling</a>
 </before>
+<p>This page builds on Vibration isolation's machine on its mounts, which could only move up and down, and on the
+3D rigid body page's inertia: here the machine is a rigid body free to move all six ways, and it carries a spinning
+disc. The Gyroscope and rotor pages, later, need its gyroscopic coupling.</p>
 <goals page="mounts_page">
 <li trial="1" problem="bounce">find a machine's six modes on its mounts;</li>
 <li trial="3" problem="focus">tilt the mounts to decouple sway and roll;</li>
-<li trial="6" problem="transmitted">work out how much of an unbalance's force reaches the floor.</li>
+<li trial="5" problem="transmitted">work out how much of an unbalance's force reaches the floor.</li>
 </goals>
 <h3><a name="six-dof"></a>Six degrees of freedom</h3>
 <p>The Vibration isolation page put a machine on mounts that let it move one way, up and down. A real machine
@@ -26,78 +29,110 @@ across it:</p>
 <p>A point at <m>r</m> from the center of mass moves <m>u + θ × r</m> when the body moves <m>u</m> and turns by a
 small <m>θ</m>. Written as a matrix, <m>θ × r = −r × θ = −[r]<sub>×</sub>θ</m>, so the mount's end moves
 <m>Tq</m> with <m>T = [I, −[r]<sub>×</sub>]</m>. Its spring's energy is
-<m>½(Tq)<sup>T</sup>K<sub>m</sub>(Tq)</m>, and the body's stiffness is the mounts' together:</p>
+<m>½(Tq)<sup>T</sup>K<sub>m</sub>(Tq)</m>, and the body's stiffness is the sum of the mounts':</p>
 <eq>K = \sum T^{\mathsf T} K_m T, \qquad K\varphi = \omega^2 M\varphi</eq>
-<p>six modes, as the chain's (the Simulation page's <i>Undamped normal modes</i>), but of one body. Four upright
-mounts level with the center of mass, <m>±s<sub>x</sub></m> fore and aft and <m>±t</m> either side: bounce has
-<m>4k<sub>a</sub></m> against <m>m</m>, sway and fore-and-aft <m>4k<sub>s</sub></m>, roll
-<m>4k<sub>a</sub>t<sup>2</sup></m> against <m>I<sub>xx</sub></m>, pitch <m>4k<sub>a</sub>s<sub>x</sub><sup>2</sup></m>
-against <m>I<sub>yy</sub></m> and yaw <m>4k<sub>s</sub>(s<sub>x</sub><sup>2</sup> + t<sup>2</sup>)</m> against
-<m>I<sub>zz</sub></m>.</p>
+<p>six modes, as the chain's (the Simulation page's <i>Undamped normal modes</i>), but of one body. Take four
+upright mounts level with the center of mass, <m>±s<sub>x</sub></m> fore and aft and <m>±s<sub>y</sub></m> either
+side. Bounce has a stiffness of <m>4k<sub>a</sub></m> against the mass <m>m</m>; sway and fore-and-aft have
+<m>4k<sub>s</sub></m>; roll has <m>4k<sub>a</sub>s<sub>y</sub><sup>2</sup></m> against <m>I<sub>xx</sub></m>, pitch
+<m>4k<sub>a</sub>s<sub>x</sub><sup>2</sup></m> against <m>I<sub>yy</sub></m>, and yaw
+<m>4k<sub>s</sub>(s<sub>x</sub><sup>2</sup> + s<sub>y</sub><sup>2</sup>)</m> against <m>I<sub>zz</sub></m>.</p>
 
 <h3><a name="modes"></a>Six modes, and how pure they are</h3>
 <p><m>K</m>'s off-diagonal block, <m>K<sub>tr</sub> = −Σ K<sub>m</sub>[r]<sub>×</sub></m>, couples translation to
 rotation: a mount below the center of mass, pushed sideways by its shear, also rolls the body. Then the modes mix
-the coordinates. How much each mode has of each is measured by its kinetic energy,
-<m>M<sub>ii</sub>φ<sub>i</sub><sup>2</sup></m> over the whole (the table under the 3D view): 100 % in one
-coordinate is a pure, <b>decoupled</b> mode, the figure mount makers quote. A coupled pair rocks about a point:
-the lower-frequency one below the center of mass, the other above it.</p>
+the coordinates. How much each mode has of each is measured by its kinetic energy: the share of coordinate
+<m>i</m> is <m>M<sub>ii</sub>φ<sub>i</sub><sup>2</sup></m> over the whole (the table under the box). A mode with
+100 % in one coordinate is pure, or <b>decoupled</b>: the figure mount makers quote. A coupled pair rocks about a
+point, the lower-frequency mode about a point below the center of mass and the other about one above it.</p>
 <p>Why care? A machine's forces are mostly along one coordinate: an engine's firing torque about its crankshaft,
 a fan's unbalance sideways. A pure mode is driven only by its own coordinate's force, and each can be placed
 (by its mounts) away from what drives it. Coupled modes spread every force over several resonances, and a
-vertical force can rock the machine.</p>
+vertical force can rock the machine. Click a row of the table and the box is let go in that mode's shape: a pure
+mode swings alone, in one coordinate; a coupled one moves in two at once.</p>
 
 <h3><a name="elastic-centre"></a>The elastic center</h3>
-<p>Taken about another point <m>c</m>, the mounts sit at <m>r − c</m>, and <m>K<sub>tr</sub></m> changes,
-linearly in <m>c</m>. The point where it vanishes, so that a force through it moves the body without turning
-it, is the <b>elastic center</b>. If it is the center of mass (and the mounts' principal axes the body's),
-<m>M</m> and <m>K</m> are both block-diagonal, and every mode is a pure translation or a pure rotation. Mounts all
-upright and alike have it in their own plane, over their middle; below the center of mass it is below it, and
-with the center of mass off the middle, it is off too, under the mounts' middle. In general no single point
-clears all of <m>K<sub>tr</sub></m>, but each plane can have its own (the <i>Elastic center</i> tab).</p>
+<p>Deriving's <a href="page:deriving_page#coupling">Coordinates and coupling</a> found that coupling belongs to the
+coordinates. The same holds here. Taken about another point <m>p</m>, the mounts sit at <m>r − p</m>, and
+<m>K<sub>tr</sub></m> changes, linearly in <m>p</m>. The point where it vanishes, so that a force through it moves
+the body without turning it, is the <b>elastic center</b>. If it is the center of mass (and the mounts' principal
+axes are the body's), <m>M</m> and <m>K</m> are both block-diagonal, and every mode is a pure translation or a pure
+rotation. Mounts that are all upright and alike have it in their own plane, over their middle: below the center
+of mass when they are below it, and behind it when the center of mass sits ahead of their middle. In general no
+single point clears all of <m>K<sub>tr</sub></m>, but each plane can have its own (the <i>Elastic center</i>
+tab).</p>
 
 <h3><a name="decoupling"></a>Decoupling</h3>
 <p>Two ways to bring the elastic center to the center of mass:</p>
 <ul>
 <li><b>Move the mounts</b>: level with the center of mass, evenly about it (or with stiffnesses in inverse
 proportion to their distances). Often impossible: the mounts go where the floor is.</li>
-<li><b>Tilt them</b> toward the middle, a <b>focalized</b> system <cite>harris</cite>: a pair <m>t</m> either side,
-each leaning <m>β</m>, has its lines of action meet above them.</li>
+<li><b>Tilt them</b> toward the middle, a <b>focalized</b> system <cite>harris</cite>: a pair
+<m>s<sub>y</sub></m> either side, each leaning <m>β</m>, has its lines of action meet above them.</li>
 </ul>
 <table width="100%"><tr><td align="center"><img src="fig:focus" width="310" height="170"></td></tr></table>
-<p>A mount leaning <m>β</m> has its axis <m>a = (±sin β, cos β)</m> in the roll plane, so by <m>K<sub>m</sub></m>
-above it is <m>k<sub>a</sub>sin<sup>2</sup>β + k<sub>s</sub>cos<sup>2</sup>β</m> stiff sideways, and a sideways
-push also lifts it by <m>(k<sub>a</sub> − k<sub>s</sub>)sin β cos β</m> per unit, the two mounts' lifts in
-opposite senses. That couple, over the pair's sideways stiffness, puts the roll plane's elastic center at</p>
-<eq>z_e = \frac{t\,(k_a - k_s)\sin\beta\cos\beta}{k_a\sin^2\beta + k_s\cos^2\beta}</eq>
+<p>A mount leaning <m>β</m> has its axis <m>a = (±sin β, cos β)</m> in the roll plane. By <m>K<sub>m</sub></m>
+above, its sideways stiffness is <m>k<sub>a</sub>sin<sup>2</sup>β + k<sub>s</sub>cos<sup>2</sup>β</m>, and a
+sideways push also lifts it by <m>(k<sub>a</sub> − k<sub>s</sub>)sin β cos β</m> per unit, the two mounts' lifts in
+opposite senses. That couple, divided by the pair's sideways stiffness, puts the roll plane's elastic center at</p>
+<eq>z_e = \frac{s_y\,(k_a - k_s)\sin\beta\cos\beta}{k_a\sin^2\beta + k_s\cos^2\beta}</eq>
 <p>above the mounts. Setting <m>z<sub>e</sub> = d</m>, the center of mass's height above them, with
 <m>s<sub>β</sub> = tan β</m> and <m>ρ<sub>s</sub> = k<sub>s</sub>/k<sub>a</sub></m>:</p>
-<eq>d\,s_\beta^2 - t\,(1 - \rho_s)\,s_\beta + d\,\rho_s = 0</eq>
-<p>whose smaller root is the focal tilt. It has one only while <m>d ≤ t(1 − ρ<sub>s</sub>)/2√ρ<sub>s</sub></m>: a
-mount as stiff across as along can't be focused at all. Engine mounts are focused on the engine's torque roll
+<eq>d\,s_\beta^2 - s_y\,(1 - \rho_s)\,s_\beta + d\,\rho_s = 0</eq>
+<p>The smaller root is the focal tilt. There is one only while <m>d ≤ s<sub>y</sub>(1 − ρ<sub>s</sub>)/2√ρ<sub>s</sub></m>:
+a mount as stiff across as along can't be focused at all. Engine mounts are focused on the engine's torque roll
 axis, so that its firing torque rolls it about that axis and nothing else.</p>
 
+<h3><a name="damping"></a>The mounts' damping</h3>
+<p>Each mount also has a damper, its damping matrix in proportion to its stiffness:</p>
+<eq>C_m = \frac{2\zeta}{\omega_b}\,K_m, \qquad \omega_b = \sqrt{4k_a/m}</eq>
+<p>so the body's <m>C</m> is <m>K</m> times the same factor, and the modes of <m>M</m> and <m>K</m> stay the modes
+with damping too (<a href="page:state_page">State-space modes</a>' proportional damping). Mode <m>j</m>, at
+<m>ω<sub>j</sub></m>, has the damping ratio <m>ζ<sub>j</sub> = ζω<sub>j</sub>/ω<sub>b</sub></m>: the bounce has
+exactly <m>ζ</m>, a lower mode less and a higher one more, as a stiffness-proportional damper always gives.</p>
+
 <h3><a name="forced"></a>The forced response</h3>
-<p>A running machine drives itself: an unbalance <m>m<sub>e</sub>e</m> turning with its shaft at <m>Ω</m> pushes
-<m>m<sub>e</sub>eΩ<sup>2</sup></m> round the shaft's axis, and an engine's firing turns its block with a torque
-<m>τ</m> at a multiple <m>n<sub>o</sub>Ω</m> of its speed. Either is a generalized force <m>Q</m> about the center
-of mass (a force <m>F</m> and its moment <m>r × F</m>, or a torque <m>τn</m>), steady at its frequency
-<m>ω</m>. Rubber mounts lose the same energy per cycle at every frequency, so they are modeled with a loss
-factor <m>η</m>, <m>K(1 + iη)</m> (the Single oscillator's hysteretic damping), and</p>
-<eq>\bigl(K(1 + \mathrm{i}\eta) - \omega^2 M\bigr)\,q = Q</eq>
-<p>How hard the load drives each mode is its modal force <m>φ<sub>j</sub><sup>T</sup>Q</m> (the <i>Drive</i> tab):
-a load that only one mode's shape can feel drives only that mode.</p>
+<p>A running machine drives itself. An unbalance <m>m<sub>e</sub>e</m> turning with its shaft at <m>Ω</m> pushes
+<m>m<sub>e</sub>eΩ<sup>2</sup></m> around the shaft's axis <m>n</m>; an engine's firing turns its block with a
+torque <m>τ</m> at a multiple <m>n<sub>o</sub>Ω</m> of its speed (twice a turn here). Either is a generalized
+force <m>Q</m> about the center of mass: a force <m>F</m> and its moment <m>r × F</m>, or a torque <m>τn</m>. The
+box obeys</p>
+<eq>M\ddot q + (C + G)\,\dot q + Kq = Q</eq>
+<p>(<m>G</m>, the disc's spin, comes next), and at a steady speed, with the load's frequency <m>ω</m>,
+<m>(K + iω(C + G) − ω<sup>2</sup>M)q = Q</m>. How hard the load drives each mode is its modal force
+<m>φ<sub>j</sub><sup>T</sup>Q</m> (the table's <i>driven</i> column, each over the largest): a load that only one
+mode's shape can feel drives only that mode.</p>
+
+<h3><a name="spin"></a>The spinning disc</h3>
+<p>The disc, of inertia <m>J<sub>p</sub></m> about its axis <m>n</m>, carries the angular momentum
+<m>J<sub>p</sub>Ωn</m>. When the box turns at <m>θ̇</m>, it turns that angular momentum with it, which takes the
+moment <m>θ̇ × J<sub>p</sub>Ωn</m> (the 3D rigid body page's
+<a href="page:rigid_body_page#euler-equations">Euler equations</a>). Written as a matrix on <m>θ̇</m>:</p>
+<eq>G = \begin{bmatrix} 0 & 0 \\ 0 & -[J_p \Omega n]_\times \end{bmatrix}</eq>
+<p><m>G</m> is skew-symmetric, so <m>q̇<sup>T</sup>Gq̇ = 0</m>: it takes no energy out and puts none in, unlike
+<m>C</m>. It couples the two rotations at right angles to <m>n</m>, pitch and yaw for a disc on <m>x</m>, and pushes
+their frequencies apart as the speed rises, the lower one down and the upper one up. Both modes then whirl (the
+box's end traces an ellipse) rather than swing in a line. A turn about <m>n</m> itself, roll here, and the three
+translations aren't touched. The Gyroscope and rotor pages, later, are built on this coupling.</p>
+
+<h3><a name="live"></a>Changing it as it runs</h3>
+<p>The page steps the box as it runs, exactly between frames (the Single oscillator's
+<a href="page:sdof_page#live-changes">rules for live changes</a>): a change to the box or its mounts keeps
+where the box is and its momentum <m>Mq̇</m>, and the motion goes on from there by the new system's physics.
+Pull the box and let go, and it swings in all the modes that pull touched. A Run up or Run down changes the speed
+smoothly, and the disc's angular acceleration adds the moment <m>−J<sub>p</sub>Ω̇n</m> that turns it up to speed.</p>
 
 <h3><a name="floor"></a>What reaches the floor</h3>
-<p>Each mount pushes the floor with <m>K<sub>m</sub>(1 + iη)Tq</m> (the <i>Response</i> tab). Bolted down, the
-machine would pass its whole load straight on. On its mounts, a pure mode of frequency <m>f<sub>n</sub></m>
-passes on</p>
-<eq>T_r = \frac{|1 + \mathrm{i}\eta|}{|1 - (f/f_n)^2 + \mathrm{i}\eta|}</eq>
-<p>of its share: below the mode all of it, near it about <m>1/η</m> times as much, and above <m>√2</m> times it
-less, falling as <m>(f<sub>n</sub>/f)<sup>2</sup></m>: the Vibration isolation page's transmissibility, once per
-mode. So mounts are chosen to put every mode well below the running speed. A loss factor tames the resonances,
-and costs almost no isolation above them, since <m>|1 + iη|</m> is the same at every frequency (a viscous
-damper's <m>iωc</m> is not).</p>
+<p>Each mount pushes the floor with <m>K<sub>m</sub>Tq + C<sub>m</sub>Tq̇</m> (the <i>Floor force</i> tab, as each
+turn's largest force against the speed). Bolted down, the machine would pass its whole load straight on. On its
+mounts, a pure mode of frequency <m>f<sub>n</sub></m>, driven at <m>f</m> with <m>r = f/f<sub>n</sub></m>, passes on
+the fraction</p>
+<eq>T_r = \frac{|1 + 2\mathrm{i}\zeta_j r|}{|1 - r^2 + 2\mathrm{i}\zeta_j r|}</eq>
+<p>of its share of the load: the Vibration isolation page's transmissibility, once per mode. Well below the mode,
+all of the share passes on; at the mode, about <m>1/2ζ<sub>j</sub></m> times as much; above <m>√2</m> times the
+mode's frequency, less than the whole, falling as <m>(f<sub>n</sub>/f)<sup>2</sup></m>. So mounts are chosen to put
+every mode well below the running speed. More damping tames the resonances, but costs some isolation above
+them.</p>
 
 <h3><a name="torque-roll-axis"></a>The torque roll axis</h3>
 <p>A free body under a torque <m>τn</m> starts to turn with <m>Iα = τn</m>: about <m>I<sup>−1</sup>n</m>, not
@@ -111,9 +146,9 @@ little else on. A crank tilted <m>γ</m> up from <m>x</m> in a box's <m>x–z</m
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on a 20 kg box 0.6 × 0.5 × 0.6 m on four mounts of <m>k<sub>a</sub></m> = 50 kN/m and
-<m>k<sub>s</sub></m> = 12.5 kN/m, level with its center of mass, <m>s<sub>x</sub></m> = 0.25 m and <m>t</m> = 0.12 m
-from it. Its inertias are <m>I<sub>xx</sub> = I<sub>zz</sub></m> = 20(0.25 + 0.36)/12 = 1.017 and
-<m>I<sub>yy</sub></m> = 20(0.36 + 0.36)/12 = 1.2 kg·m², and every mode is pure:</p>
+<m>k<sub>s</sub></m> = 12.5 kN/m, level with its center of mass, <m>s<sub>x</sub></m> = 0.25 m and
+<m>s<sub>y</sub></m> = 0.12 m from it. Its inertias are <m>I<sub>xx</sub> = I<sub>zz</sub></m> = 20(0.25 + 0.36)/12
+= 1.017 and <m>I<sub>yy</sub></m> = 20(0.36 + 0.36)/12 = 1.2 kg·m², and with the disc still every mode is pure:</p>
 <ul>
 <li>fore-and-aft and sway: <m>√(4 × 12\,500/20)/2π</m> = 7.96 Hz;</li>
 <li>roll: <m>4 × 50\,000 × 0.12<sup>2</sup></m> = 2880 N·m/rad on 1.017, 8.47 Hz;</li>
@@ -121,24 +156,30 @@ from it. Its inertias are <m>I<sub>xx</sub> = I<sub>zz</sub></m> = 20(0.25 + 0.3
 <li>bounce: <m>√(4 × 50\,000/20)/2π</m> = 15.9 Hz;</li>
 <li>pitch: <m>4 × 50\,000 × 0.25<sup>2</sup></m> = 12 500 N·m/rad on 1.2, 16.2 Hz.</li>
 </ul>
-<p>At 1500 rpm (25 Hz) the 2 kg·mm unbalance, 0.1 m ahead and 0.1 m up, pushes
-<m>0.002 × (2π × 25)<sup>2</sup></m> = 49.3 N, turning in the <m>y–z</m> plane. Its vertical part goes through
-bounce alone: <m>f/f<sub>n</sub></m> = 25/15.9 = 1.571, <m>T<sub>r</sub> = 1.005/|1 − 2.467 + 0.1i|</m> = 0.683.
-Its sideways part goes through sway, 25/7.96 = 3.14 times higher, 0.113. So the largest force on the floor is
-<m>0.683 × 49.3</m> = 33.7 N: the modes are all below 25 Hz, but bounce isn't far enough below to isolate much.</p>
+<p>At 1500 rpm (25 Hz) the disc's 0.1 kg·m² spins pitch and yaw apart, to 9.64 and 16.5 Hz; the other four stay
+put. Its 2 kg·mm unbalance, 0.1 m ahead and 0.1 m up, pushes <m>0.002 × (2π × 25)<sup>2</sup></m> = 49.3 N, turning
+in the <m>y–z</m> plane. The four mounts sit evenly about the center of mass, so the pitch and roll its moments
+drive push the front and rear mounts (or the two sides) in opposite senses, and add nothing to the floor's total.
+The vertical part goes through the bounce, with <m>ζ<sub>j</sub> = ζ</m> = 0.05: <m>r</m> = 25/15.9 = 1.571, and
+<m>T<sub>r</sub> = |1 + 0.157i|/|1 − 2.467 + 0.157i|</m> = 0.686. The sideways part goes through sway, whose
+<m>ζ<sub>j</sub></m> is only 0.025, at <m>r</m> = 3.14: 0.114. So the largest total force on the floor is
+<m>0.686 × 49.3</m> = 33.8 N. The modes are all below 25 Hz, but the bounce isn't far enough below to isolate
+much.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up the box and its mounts (Things to try, top left).</p>
+<p>Each of these sets up the box, its mounts and its disc, and sets it going (Things to try, under the disc's
+boxes).</p>
 <!--TRIALS-->
 <takeaways>
 <li>A body on mounts has six modes; <m>K = ΣT<sup>T</sup>K<sub>m</sub>T</m> couples them wherever the mounts act off the center of mass.</li>
-<li>Each mode's kinetic energy split among the six coordinates says how pure it is.</li>
+<li>Each mode's kinetic energy, split among the six coordinates, says how pure it is.</li>
 <li>The elastic center is where a force moves the body without turning it; at the center of mass, every mode is pure.</li>
-<li>Mounts below the center of mass couple sway with roll; an off-center center of mass couples bounce with pitch.</li>
+<li>Mounts below the center of mass couple sway with roll; a center of mass off the mounts' middle couples bounce with pitch.</li>
 <li>Tilting the mounts toward the middle lifts the elastic center: focused on the center of mass, sway and roll decouple again.</li>
-<li>Driven, <m>(K(1 + iη) − ω<sup>2</sup>M)q = Q</m>: the mounts isolate above <m>√2</m> times the highest mode, and a loss factor tames the resonances at little cost to that.</li>
+<li>The mounts isolate above <m>√2</m> times the highest mode; damping tames the resonances at some cost to that.</li>
+<li>A spinning disc couples the rotations across its axis without taking energy out, and pushes their frequencies apart.</li>
 <li>A torque turns a free body about <m>I<sup>−1</sup>n</m>, the torque roll axis; decoupled mounts let it drive one mode.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>body_q box_dims matrices identity mount_k mount_geom phi_i omega_n focus_tilt load_q speeds_rot eta T_r tra</notation>
+<notation>mt_ut mt_q mt_lwh mt_I matrices identity mt_ka mt_a mt_Km mt_r mt_T mt_Ktr mt_s phi_i omega_n mt_p mt_beta mt_ze mt_d mt_sb mt_rho zeta mt_wb mt_Cm mt_zj mt_Q mt_F mt_me mt_tau speeds_rot mt_Jp mt_G T_r mt_alpha mt_gamma</notation>
 <reading>harris rivin</reading>
