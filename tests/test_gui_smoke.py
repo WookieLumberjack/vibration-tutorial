@@ -405,7 +405,7 @@ def test_theory_window(app):
 def test_one_click_trials_set_up_their_pages(app):
     from PySide6.QtTest import QTest
 
-    from vib_tutorial.gui import coupling_notes, frf_trials, maths
+    from vib_tutorial.gui import coupling_trials, frf_trials, maths
     from vib_tutorial.gui.cms_notes import TRIALS as CMS_TRIALS
     from vib_tutorial.gui.main_window import MainWindow
     from vib_tutorial.gui.sim_trials import TRIALS as SIM_TRIALS
@@ -433,7 +433,7 @@ def test_one_click_trials_set_up_their_pages(app):
 
     p = w.coupling_page
     w.pages.setCurrentWidget(p)
-    for trial in coupling_notes.TRIALS:
+    for trial in coupling_trials.TRIALS:
         _pick(p, trial.name)
         assert p.split == trial.split and p.a_mass.currentData() == trial.a_mass and p.system.n == trial.system().n
 
@@ -1786,7 +1786,8 @@ def test_modal_coupling_page(app):
     assert page.sub_table.rowCount() == 4 and page.sub_table.item(0, 0).text().startswith("A1")
     assert page.result_table.rowCount() == 2 and page.result_table.item(0, 3).text() == "mode 1"
     assert "Rayleigh–Ritz" in page.result_note.text() and "strongly coupled" in page.summary.text()
-    assert page.veering.data is not None and page.veering.data.full.shape[1] == 4
+    view = page.veering.view
+    assert view is not None and sum(c.role.startswith("mode.") for c in view.curves) == 4  # the chain's modes
     # The result table is laid out in full, with no scroll bar.
     assert (
         page.result_table.height() >= page.result_table.horizontalHeader().height() + 2 * page.result_table.rowHeight(0)
@@ -1822,7 +1823,7 @@ def test_modal_coupling_page(app):
 
     # Sweep the mass ratio instead of the frequency.
     page.veering.kind.setCurrentIndex(1)
-    assert page.veering.data.kind == "mass"
+    assert page.veering.view.kind == "mass" and page.practice_state().sweep == "mass"
     for tab in range(page.tabs.count()):
         page.tabs.setCurrentIndex(tab)
         app.processEvents()

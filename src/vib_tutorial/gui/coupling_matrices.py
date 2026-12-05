@@ -1,144 +1,21 @@
-"""Text for the Modal coupling page: the theory notes, the notation, and the live step-by-step matrices."""
+"""The Modal coupling page's Matrices tab: every step from the chain to the 2-DOF model, with the current numbers,
+as rich text in the theme's colors (`matrix_table`'s tables), ending with the notes' own notation table.
+
+Qt-free (`tests/test_qt_free.py`); `tests/test_gui_smoke.py`'s `test_modal_coupling_page` reads it on the page.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 
-from ..core import ChainSystem, ModalResult
+from ..core import ModalResult
 from ..core.modal_coupling import CoupledModel
-from ..core.practice import Prediction
-from ..core.presets import presets
 from ..view_models.text import entry
 from ..view_models.text import number as sig
-from . import coupling_figures, links, notation
-from .links import load_notes
+from . import links, notation
 from .matrix_table import matrix_html, side_by_side
 from .style import colors
-from .trials_text import trials_html
 
-
-@dataclass(frozen=True)
-class CouplingTrial:
-    """A chain for the Simulation page, and how this page splits and couples it."""
-
-    name: str
-    note: str
-    chain: str  # "absorber", "uniform", "light" or "eight"
-    split: int  # A is masses 1..split
-    mode_a: int = 0  # 0-based
-    mode_b: int = 0
-    a_mass: str = "tip"
-    tab: int = 0  # the right-hand tab: veering, shapes, FRF
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
-    def system(self) -> ChainSystem:
-        if self.chain == "absorber":
-            return next(p.system for p in presets() if p.name.startswith("Vibration absorber")).copy()
-        if self.chain == "eight":
-            return ChainSystem.uniform(8)
-        system = ChainSystem.uniform(4)
-        if self.chain == "light":  # B a tenth of A, tuned to it, still C = K/200
-            system.masses[2:] = 0.1
-            system.stiffness[2:] = 40.0
-            system.damping[2:] = 0.2
-        return system
-
-
-TRIALS = (
-    CouplingTrial(
-        "An absorber is already a 2-DOF model",
-        "The Vibration absorber chain, split after m1: A is the machine, B the absorber, tuned to it with "
-        "<m>μ</m> = 0.1. The 2-DOF model is the chain itself, so the errors are 0. The two modes sit "
-        "<m>√0.1</m> ≈ 32% of <m>f<sub>A</sub></m> apart, one either side.",
-        "absorber",
-        split=1,
-    ),
-    CouplingTrial(
-        "Two equal halves",
-        "The uniform chain split after m2. Both halves have the same mode 1, so <m>f<sub>B</sub> = "
-        "f<sub>A</sub></m>, but <m>μ</m> = 1.27 is large: the modes are pushed far apart. The upper one is 4.9% too "
-        "high, with a MAC of 0.96, because the halves' second modes aren't far off and are left out.",
-        "uniform",
-        split=2,
-        predict=Prediction(
-            "The uniform chain split after m2: both halves have the same mode 1 (f<sub>B</sub> = f<sub>A</sub>), but "
-            "B is heavy (μ = 1.27). How far apart are the two coupled modes?",
-            (
-                "Close together, as under a light absorber",
-                "Far apart",
-                "At the same frequency",
-            ),
-            1,
-            why=(
-                'A close pair comes from a light B, μ small. Here B is the heavier half, μ = 1.27, and the splitting grows with √μ.',
-                '',
-                "Equal frequencies don't stay equal once coupled: the interface pushes them apart, the more the heavier B is.",
-            ),
-        ),
-    ),
-    CouplingTrial(
-        "A light half, tuned",
-        "m3 and m4 at 0.1 kg on 40 N/m springs: B is tuned to A with <m>μ</m> = 0.14, and the 2-DOF model is "
-        "within 0.2% and 0.3%, both above the chain (the Rayleigh–Ritz bound). The Veering tab sweeps B's "
-        "frequency: the two curves veer apart instead of crossing. Switch it to the mass ratio to see the "
-        "splitting shrink as B gets lighter.",
-        "light",
-        split=2,
-        predict=Prediction(
-            "A light B (μ = 0.14) tuned to A. Where do the 2-DOF model's two frequencies fall against the chain's?",
-            (
-                "Below them",
-                "One either side",
-                "At or above them, within a fraction of a percent",
-            ),
-            2,
-            ordered=True,
-            why=(
-                "The 2-DOF model holds the chain to two shapes, a Rayleigh–Ritz model: its frequencies can't fall below the true ones.",
-                'Both err high: holding the structure to fewer shapes (Rayleigh–Ritz) only stiffens it.',
-                '',
-            ),
-        ),
-    ),
-    CouplingTrial(
-        "The wrong mass for A",
-        "The same light half, with A's oscillator given its effective mass instead of its modal mass at the "
-        "interface. The errors grow to 2.9% and −2.2%: no longer Rayleigh–Ritz, so they can have either sign.",
-        "light",
-        split=2,
-        a_mass="effective",
-        predict=Prediction(
-            "A's oscillator given its effective mass instead of its modal mass at the interface. What happens to the "
-            "2-DOF model's frequencies against the chain's?",
-            (
-                "Nothing: either mass will do",
-                "They stay upper bounds, just less close",
-                "Their errors grow, and can have either sign",
-            ),
-            2,
-            why=(
-                "The modal mass at the interface is what makes the oscillator A's mode. With the effective mass it's another model: 2.9 % and −2.2 % off.",
-                "The bound holds only for a Rayleigh–Ritz model. With the effective mass it's no longer one, and the errors take either sign.",
-                '',
-            ),
-        ),
-    ),
-    CouplingTrial(
-        "A mode left out (8 masses)",
-        "Eight masses split after m6, A's mode 2 coupled with B's mode 1. The pair now stands for the "
-        "chain's modes 2 and 3, but the lower is 14% too low with a MAC of 0.63: A's mode 1 moves the tip "
-        "too and couples to B's just as much, but it is left out. The bound still holds by mode number: "
-        "the 2-DOF mode 1 is above the chain's mode 1. The Mode shapes tab shows the mismatch.",
-        "eight",
-        split=6,
-        mode_a=1,
-        tab=1,
-    ),
-)
-
-THEORY_HTML = load_notes("coupling_notes", figures=coupling_figures.FIGURES, trials=trials_html(TRIALS))
 # The Matrices tab ends with the notes' own notation table.
 _NOTES = (links.THEORY / "coupling_notes.html").read_text(encoding="utf-8")
 _FOUND = notation.NOTATION.search(_NOTES)
