@@ -48,6 +48,7 @@ from .mode_swing import ModeSwing, SwingLoop
 from .notes_view import NotesBrowser
 from .style import colors, paint, role, text_on
 from .theming import add_legend
+from .view_tables import pen, set_rows, setup_table
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TAB_SHAPES", "TRIALS", "CouplingTrial", "ModalCouplingPage"]
 
@@ -93,52 +94,10 @@ FRF_POINT_TIP = (
     "removed and its base on the ground. Their peaks are the modes the oscillators stand for.</p>"
 )
 FRF_POINT_NAMES = {"interface": "A's tip (the interface)", "free": "B's tip (the free end)"}
-STYLES = {"solid": QtCore.Qt.PenStyle.SolidLine, "dash": DASH, "dot": DOT}
 
 
 def sub_color(name: str) -> str:
     return colors.sub["AB".index(name)]
-
-
-def _fit_table(table: QtWidgets.QTableWidget) -> None:
-    # The header's size hint, not its height: a hidden table has not laid its header out yet.
-    header = table.horizontalHeader()
-    height = max(header.height(), header.sizeHint().height()) + 2 * table.frameWidth()
-    height += sum(table.rowHeight(r) for r in range(table.rowCount()))
-    table.setFixedHeight(height)
-
-
-def _table(headers: list[str], tips: list[str]) -> QtWidgets.QTableWidget:
-    table = QtWidgets.QTableWidget(0, len(headers))
-    table.setHorizontalHeaderLabels(headers)
-    for col, tip in enumerate(tips):
-        header_tip(table, col, tip)
-    table.verticalHeader().setVisible(False)
-    table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-    table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
-    FitColumns(table)
-    return table
-
-
-def _set_rows(table: QtWidgets.QTableWidget, rows: tuple[Row, ...]) -> None:
-    """A view model's rows into `table`: each cell's text, its role's color and bold."""
-    table.setRowCount(len(rows))
-    for r, row in enumerate(rows):
-        for col, cell in enumerate(row.cells):
-            item = QtWidgets.QTableWidgetItem(cell.text)
-            item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-            if cell.role:
-                item.setForeground(pg.mkColor(role(cell.role)))
-            if cell.bold:
-                font = item.font()
-                font.setBold(True)
-                item.setFont(font)
-            table.setItem(r, col, item)
-    _fit_table(table)
-
-
-def _pen(curve: v.Curve) -> pg.QtGui.QPen:
-    return pg.mkPen(role(curve.role), width=curve.width, style=STYLES[curve.style])
 
 
 class CouplingSchematic(pg.PlotWidget):
@@ -273,7 +232,7 @@ class SubsystemTable(QtWidgets.QTableWidget):
 
     def set_rows(self, rows: tuple[Row, ...]) -> None:
         self.rows = [(row.sub, row.mode) for row in rows]
-        _set_rows(self, rows)
+        set_rows(self, rows)
 
 
 class VeeringPlot(QtWidgets.QWidget):
@@ -319,7 +278,7 @@ class VeeringPlot(QtWidgets.QWidget):
             return
         self.view = view
         for c in view.curves:
-            self.plot.plot(c.x, c.y, pen=_pen(c), name=c.name or None)
+            self.plot.plot(c.x, c.y, pen=pen(c), name=c.name or None)
         now = pg.InfiniteLine(
             pos=math.log10(view.x_now),
             angle=90,
@@ -454,7 +413,7 @@ class DrivePointFrf(QtWidgets.QWidget):
             p.setTitle("")
             return
         for c in view.curves:
-            p.plot(c.x, c.y, pen=_pen(c), name=c.name)
+            p.plot(c.x, c.y, pen=pen(c), name=c.name)
         for fr in view.lines:
             p.addItem(pg.InfiniteLine(pos=math.log10(fr), angle=90, pen=pg.mkPen(colors.grey, width=1, style=DOT)))
         p.setTitle(view.title, size="10pt")
@@ -535,7 +494,8 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.sub_table = SubsystemTable()
         self.sub_table.cellClicked.connect(self._on_sub_row)
         self.osc_title = QtWidgets.QLabel("<b>Equivalent oscillators</b>")
-        self.osc_table = _table(
+        self.osc_table = setup_table(
+            QtWidgets.QTableWidget(),
             ["Oscillator", "m [kg]", "k [N/m]", "c [N·s/m]", "fₙ [Hz]", "ζ"],
             [
                 "The mode each oscillator stands for",
@@ -548,7 +508,8 @@ class ModalCouplingPage(QtWidgets.QWidget):
             ],
         )
         self.result_title = QtWidgets.QLabel("<b>Coupled: the 2-DOF model against the whole chain</b>")
-        self.result_table = _table(
+        self.result_table = setup_table(
+            QtWidgets.QTableWidget(),
             ["2-DOF\nmode", "fₙ 2-DOF\n[Hz]", "ζ 2-DOF", "Chain\nmode", "fₙ chain\n[Hz]", "ζ chain", "Error", "MAC"],
             [
                 "<p>Mode of the 2-DOF model (ground – k<sub>a</sub> – m<sub>a</sub> – k<sub>b</sub> – m<sub>b</sub>)</p>",
@@ -785,8 +746,8 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.schematic.set_view(v.schematic_view(c))
         self.summary.setText(paint(v.summary(c)))
         model = c.model
-        _set_rows(self.osc_table, v.oscillator_rows(model) if model is not None else ())
-        _set_rows(self.result_table, v.result_rows(c.comparisons))
+        set_rows(self.osc_table, v.oscillator_rows(model) if model is not None else ())
+        set_rows(self.result_table, v.result_rows(c.comparisons))
         self.result_note.setText(v.result_note(c))
         self.veering.set_view(v.veering_view(c, state.sweep))
         self.shapes.set_view(v.shapes_view(c))

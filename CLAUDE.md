@@ -65,7 +65,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py` (#478 Phase 4, live, a spinning disc on the box: its view model `view_models/mounts.py`, stepping `view_models/live_mounts.py`; `mounts_trials.py`, its trials, problems and notes; `mounts_view.py`, the box in 3D with its grips and its forces beside it); core `rigid_mounts`
 - Building models:
   - Modal coupling (`coupling_page`): `gui/modal_coupling.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/coupling.py`; `coupling_trials.py`, its trials, problems and notes; `coupling_matrices.py`, the Matrices tab); core `modal_coupling`
-  - Substructuring (CMS) (`cms_page`): `gui/substructuring.py`; core `substructure`, `back_expansion`
+  - Substructuring (CMS) (`cms_page`): `gui/substructuring.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/cms.py`; `cms_trials.py`, its trials, problems and notes; `cms_matrices.py`, the Matrices tab; `cms_time.py` and `cms_recovery.py`, the Time response and Back expansion tabs' live runs; `view_tables.py` draws its and Modal coupling's tables); core `substructure`, `back_expansion`
   - Numerical integration (`integration_page`): `gui/integration.py`; core `integration`
 - Continuous systems:
   - Continuous systems (`continuum_page`): `gui/continuum.py` (with `continuum_waves_view.py`); core `continuum`, `continuum_waves`

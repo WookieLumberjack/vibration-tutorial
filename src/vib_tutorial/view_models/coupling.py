@@ -47,10 +47,11 @@ from ..core.modal_coupling import (
 from ..core.practice import Prediction
 from ..core.presets import presets
 from .simulation import mode_role
+from .table import Cell, Row, error_role, zeta_text
 from .text import number as sig
 from .text import tint
 
-__all__ = ["A_MASSES", "FRF_POINTS", "SWEEPS", "CouplingTrial", "chain"]
+__all__ = ["A_MASSES", "FRF_POINTS", "SWEEPS", "Cell", "CouplingTrial", "Row", "chain", "error_role", "zeta_text"]
 
 TAB_VEERING, TAB_SHAPES, TAB_FRF, TAB_MATRICES = range(4)
 SUB_ROLES = {"A": "sub.0", "B": "sub.1"}
@@ -147,31 +148,6 @@ def couple(state: CouplingTrial, full: ModalResult, system: ChainSystem | None =
 
 
 # ------------------------------------------------------------------ the left column
-
-
-def zeta_text(zeta: float | None) -> str:
-    return "overdamped" if zeta is None else f"{zeta:.4f}"
-
-
-def error_role(err: float) -> str:
-    """A frequency error's color: good under 0.1 %, fair under 5 %, poor beyond."""
-    if abs(err) < 1e-3:
-        return "good"
-    return "fair" if abs(err) < 0.05 else "poor"
-
-
-@dataclass(frozen=True)
-class Cell:
-    text: str
-    role: str | None = None  # its color, else the table's
-    bold: bool = False
-
-
-@dataclass(frozen=True)
-class Row:
-    cells: tuple[Cell, ...]
-    sub: str = ""  # a subsystem's row: "A" or "B"
-    mode: int = 0  # its mode, 0-based
 
 
 def mode_choices(c: Coupling) -> tuple[tuple[str, ...], tuple[str, ...]]:

@@ -1,80 +1,84 @@
 """Substructuring page: component mode synthesis of the chain.
 
-The chain from the Simulation page is cut at interface masses into
-substructures A, B, C, ... (or left whole, as one substructure). The boundary (master) DOFs are the interfaces and
-the tip, where the force is applied. The page reduces the chain by Craig-Bampton
-(fixed interface), Rubin or MacNeal (free interface), compares the reduced
-model's modes and tip FRF with the full model's, runs both in time, recovers
-the interior DOFs from the coupled solve (back expansion), compares the three
-methods, and walks through the matrices.
+The chain from the Simulation page is cut at interface masses into substructures A, B, C, ... (or left whole, as one
+substructure). The boundary (master) DOFs are the interfaces and the tip, where the force is applied. The page
+reduces the chain by Craig–Bampton (fixed interface), Rubin or MacNeal (free interface), compares the reduced model's
+modes and tip FRF with the full model's, runs both in time, recovers the interior DOFs from the coupled solve (back
+expansion), compares the three methods, and walks through the matrices.
+
+On the Qt-free template (#478 item 7): its state is `view_models/cms.py`'s `CmsTrial`, `v.reduce` works out what
+every panel draws, and one function a panel there gives the panel its view; this module only binds the controls to
+the state and the views to the widgets. The method and the tab are bound (`Bindings`); the cuts and the modes kept,
+whose controls are rebuilt with the chain, the page keeps as it wants them, fitted to the chain when drawn, so
+Defaults puts them back. Things to try come after the controls (#478 item 4). The Time response and Back expansion
+tabs are live runs of their own (`cms_time.py`, `cms_recovery.py`).
+
+Working on it: `tests/test_cms_view.py` checks the view model, `tests/test_gui_smoke.py` the page.
 """
 
 from __future__ import annotations
 
-import functools
-import itertools
 import math
+from dataclasses import replace
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core import (
-    METHOD_NAMES,
-    METHODS,
-    ChainSystem,
-    CMSModel,
-    ComponentMode,
-    ModalResult,
-    ModeComparison,
-    compare_modes,
-    component_mode_synthesis,
-    component_modes,
-    frf,
-    kept_ranges,
-    modal_analysis,
-    reduced_frf,
-)
-from ..core.practice import Problem, Question, Requirement, at_most, number, pick
-from ..core.substructure import METHOD_SHORT, SUBSTRUCTURE_NAMES
+from ..core import ChainSystem, ComponentMode, ModalResult, modal_analysis
+from ..core.substructure import METHODS, CMSModel
+from ..view_models import cms as v
+from ..view_models.cms import BasisView, CmsTrial, ConvergenceView, FrfView, SchematicView, ShapeView
 from ..view_models.text import number as sig
 from . import chain_page, coalesce, weak
 from .animation import MASS_WIDTH, spring_path
 from .axes import log_axes
-from .cms_notes import THEORY_HTML, TRIALS, CmsTrial, matrices_html
+from .bindings import Bindings
+from .cms_matrices import matrices_html
 from .cms_recovery import BackExpansionView
 from .cms_time import CMSTimeView
-from .layouts import ColumnScroll, FitColumns, form_layout, header_tip, wrapped
+from .cms_trials import NOTES_HTML, PROBLEMS, TRIALS
+from .layouts import ColumnScroll, form_layout, wrapped
 from .lesson import TrialBox
-from .links import page_link
 from .notes_view import NotesBrowser
-from .style import MAX_DOF, colors, current, text_on
+from .style import MAX_DOF, colors, current, paint, role, text_on
 from .theming import add_legend, mute, restyle_plot_item
+from .view_tables import pen, set_headers, set_rows, setup_table
 
-SUB_NAMES = SUBSTRUCTURE_NAMES
+__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "CmsTrial", "SubstructuringPage"]
+
 INTERFACE_TIP = (
-    "<p>Cut the chain at these masses: click a mass to add or remove a cut. Each interface becomes a boundary (master) DOF shared by the substructures on "
-    "either side, A from the ground, then B, C, ... The tip, where the force acts, is always a "
-    "boundary DOF too.</p>"
+    "<p>Cut the chain at these masses: click a mass to add or remove a cut. Each interface becomes a boundary (master) "
+    "DOF shared by the substructures on either side, A from the ground, then B, C, ... The tip, where the force acts, "
+    "is always a boundary DOF too.</p>"
     "<p>With no cut the whole chain is one substructure and the tip is its only boundary DOF: "
     "the smallest model, and the largest error.</p>"
     "<p>More cuts make smaller substructures, each with fewer modes to keep, but every interface "
     "stays in the reduced model as a physical DOF.</p>"
 )
+METHOD_ITEMS = (
+    "Craig–Bampton (fixed interface)",
+    "Rubin (free interface)",
+    "MacNeal (free interface, massless residual)",
+)
+DASH = QtCore.Qt.PenStyle.DashLine
+DOT = QtCore.Qt.PenStyle.DotLine
 
 
-def sub_color(s: int | str) -> str:
-    """Color of substructure s (an index or its letter); the palette repeats, never next to itself."""
-    if isinstance(s, str):
-        s = SUB_NAMES.index(s)
-    return colors.sub[s % len(colors.sub)]
-
-
-CB_PEN_STYLE = QtCore.Qt.PenStyle.DashLine
+def _plot(plot, curve: v.Curve, **extra):
+    """A view's curve on `plot`: its pen, and its markers filled or outlined in its color."""
+    color = role(curve.role)
+    if curve.symbol:
+        extra.update(symbol=curve.symbol, symbolSize=9 if curve.filled else 11)
+        if curve.filled:
+            extra.update(symbolBrush=color, symbolPen=None)
+        else:
+            extra.update(symbolBrush=None, symbolPen=pg.mkPen(color, width=2))
+    return plot.plot(curve.x, curve.y, pen=pen(curve), name=curve.name or None, **extra)
 
 
 class SubstructureSchematic(pg.PlotWidget):
-    """Static drawing of the chain with the substructures and master DOFs marked."""
+    """The chain with the substructures banded and the boundary (master) DOFs outlined."""
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
@@ -93,46 +97,29 @@ class SubstructureSchematic(pg.PlotWidget):
         self._items.append(item)
         return item
 
-    def set_model(self, n: int, model: CMSModel | None) -> None:
+    def set_view(self, view: SchematicView) -> None:
         for item in self._items:
             self.removeItem(item)
         self._items = []
+        n = view.n
         self._add(pg.PlotDataItem([0, 0], [-0.35, 0.35], pen=pg.mkPen(colors.structure, width=4)))
-        boundary = set() if model is None else {int(b) for b in model.boundary}
-        owner = np.zeros(n, dtype=int)  # substructure owning each element
-        if model is not None:
-            for s, sub in enumerate(model.substructures):
-                owner[sub.elements] = s
-                left = 0.0 if s == 0 else sub.boundary[0] + 1.0
-                right = sub.boundary[-1] + 1.0
-                y0, y1 = (-0.62, 0.45) if s % 2 == 0 else (-0.55, 0.52)  # overlap at the interface
-                x0, x1 = left - 0.3, right + 0.3
-                band = QtWidgets.QGraphicsRectItem(QtCore.QRectF(x0, y0, x1 - x0, y1 - y0))
-                color = pg.mkColor(sub_color(s))
-                band.setPen(pg.mkPen(color, width=1.5, style=QtCore.Qt.PenStyle.DashLine))
-                color.setAlpha(45 if current().dark else 28)
-                band.setBrush(pg.mkBrush(color))
-                band.setZValue(-5)
-                self._add(band)
-                # A's label above its left edge, B's below its right edge, so a narrow
-                # band's label runs across the other band instead of off the view.
-                kind = "free" if sub.free else "clamped"
-                if len(model.substructures) > 2:  # short, so neighbors on the same side do not collide
-                    text = f"{sub.name}: keep {sub.n_kept} of {sub.ni}"
-                else:
-                    text = (
-                        f"{sub.name}: {sub.ni} interior, keep {sub.n_kept} {kind} mode{'s' if sub.n_kept != 1 else ''}"
-                    )
-                above = s % 2 == 0
-                label = pg.TextItem(text, color=sub_color(s), anchor=(0.0, 1.0) if above else (1.0, 0.0))
-                label.setPos(x0 if above else x1, y1 if above else y0)
-                self._add(label)
-
+        for band in view.bands:
+            rect = QtWidgets.QGraphicsRectItem(QtCore.QRectF(band.x0, band.y0, band.x1 - band.x0, band.y1 - band.y0))
+            color = pg.mkColor(role(band.role))
+            rect.setPen(pg.mkPen(color, width=1.5, style=DASH))
+            color.setAlpha(45 if current().dark else 28)
+            rect.setBrush(pg.mkBrush(color))
+            rect.setZValue(-5)
+            self._add(rect)
+            label = pg.TextItem(band.label, color=role(band.role), anchor=(0.0, 1.0) if band.above else (1.0, 0.0))
+            label.setPos(band.x0 if band.above else band.x1, band.y1 if band.above else band.y0)
+            self._add(label)
+        boundary = set(view.boundary)
         right_prev = 0.0
         for i in range(n):
             xc = i + 1.0
-            pen = pg.mkPen(sub_color(int(owner[i])) if model is not None else colors.structure, width=2)
-            self._add(pg.PlotDataItem(*spring_path(right_prev, xc - MASS_WIDTH / 2, 0.0), pen=pen))
+            spring = pg.mkPen(role(view.springs[i]), width=2)
+            self._add(pg.PlotDataItem(*spring_path(right_prev, xc - MASS_WIDTH / 2, 0.0), pen=spring))
             right_prev = xc + MASS_WIDTH / 2
             master = i in boundary
             rect = QtWidgets.QGraphicsRectItem(QtCore.QRectF(xc - MASS_WIDTH / 2, -0.2, MASS_WIDTH, 0.4))
@@ -144,16 +131,15 @@ class SubstructureSchematic(pg.PlotWidget):
             name.setPos(xc, 0)
             name.setZValue(6)
             self._add(name)
-            if model is not None:
-                role = pg.TextItem(
+            if view.marked:
+                text = pg.TextItem(
                     "boundary" if master else "interior",
                     color=colors.strong if master else colors.muted,
                     anchor=(0.5, 0.0),
                 )
-                role.setPos(xc, -0.2)
-                self._add(role)
-
-        # Force at the tip.
+                text.setPos(xc, -0.2)
+                self._add(text)
+        # The force at the tip.
         y = 0.28
         self._add(pg.PlotDataItem([n + MASS_WIDTH / 2, n + 0.6], [y, y], pen=pg.mkPen(colors.force, width=3)))
         self._add(pg.ArrowItem(pos=(n + 0.6, y), angle=180, headLen=12, tipAngle=40, brush=colors.force, pen=None))
@@ -163,184 +149,28 @@ class SubstructureSchematic(pg.PlotWidget):
         self.setRange(QtCore.QRectF(-0.4, -0.95, n + 1.4, 1.75), padding=0)
 
 
-class ComparisonTable(QtWidgets.QTableWidget):
-    HEADERS = ["Mode", "fₙ true\n[Hz]", "fₙ {m}\n[Hz]", "Error", "ζ true", "ζ {m}", "MAC"]
-    TIPS = [
-        "Mode number, ordered by frequency",
-        "Natural frequency of the full N-DOF model (Kφ = ω²Mφ)",
-        "Natural frequency of the {name} reduced model (K̂η = ω²M̂η). "
-        "Blank when the reduced model has fewer modes than this mode number.",
-        "<p>(f<sub>{m}</sub> − f<sub>true</sub>) / f<sub>true</sub>. {bound}</p>",
-        "Exact damping ratio of the full model (from its damped eigenvalue λ: −Re λ / |λ|)",
-        "Exact damping ratio of the reduced model M̂η̈ + Ĉη̇ + K̂η = 0. "
-        "Colored by its error relative to ζ true, which can have either sign. With stiffness-"
-        "proportional damping it tracks the frequency error; with non-proportional damping it "
-        "can be much worse.",
-        "Modal assurance criterion between the true shape φ and the recovered {m} shape Tη: "
-        "(φᵀx)² / (φᵀφ · xᵀx). 1 = identical shape, 0 = unrelated.",
-    ]
-    BOUNDS = {
-        "craig-bampton": "Never negative: Craig–Bampton is a Rayleigh–Ritz method, so it can only "
-        "over-estimate stiffness.",
-        "rubin": "Never negative: Rubin's method is a Rayleigh–Ritz method, so it can only over-estimate stiffness.",
-        "macneal": "Either sign in principle: MacNeal drops the residual mass, so it is not a "
-        "Rayleigh–Ritz method and gives no bound.",
-    }
-
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(0, len(self.HEADERS), parent)
-        self.set_method("craig-bampton")
-        self.verticalHeader().setVisible(False)
-        self.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
-        self.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
-        FitColumns(self)
-
-    def set_method(self, method: str) -> None:
-        fill = {"m": METHOD_SHORT[method], "name": METHOD_NAMES[method], "bound": self.BOUNDS[method]}
-        self.setHorizontalHeaderLabels([h.format(**fill) for h in self.HEADERS])
-        for col, tip in enumerate(self.TIPS):
-            header_tip(self, col, tip.format(**fill))
-
-    def set_rows(self, comparisons) -> None:
-        selected = self.currentRow() if self.selectedItems() else 0
-        self.setRowCount(len(comparisons))
-        for r, c in enumerate(comparisons):
-            err = c.error
-            cells = [
-                str(c.index),
-                f"{sig(c.fn_true, 4)}",
-                "—" if c.fn_red is None else f"{sig(c.fn_red, 4)}",
-                "not in model" if c.fn_red is None else ("—" if err is None else f"{sig(100 * err, plus=True)}%"),
-                zeta_text(c.zeta_true),
-                "—" if c.fn_red is None else zeta_text(c.zeta_red),
-                "—" if c.mac is None else f"{c.mac:.3f}",
-            ]
-            for col, text in enumerate(cells):
-                item = QtWidgets.QTableWidgetItem(text)
-                item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-                if col == 0:
-                    item.setForeground(pg.mkColor(colors.mode[r % len(colors.mode)]))
-                elif col == 3 and err is not None:
-                    item.setForeground(pg.mkColor(error_color(err)))
-                elif col == 5 and c.zeta_error is not None:
-                    item.setForeground(pg.mkColor(error_color(c.zeta_error)))
-                    item.setToolTip(f"{sig(100 * c.zeta_error, plus=True)}% vs ζ true")
-                elif c.fn_red is None:
-                    item.setForeground(pg.mkColor(colors.grey))
-                self.setItem(r, col, item)
-        height = self.horizontalHeader().height() + 2 * self.frameWidth()
-        height += sum(self.rowHeight(r) for r in range(self.rowCount()))
-        self.setFixedHeight(height)
-        self.selectRow(min(selected, len(comparisons) - 1))
-
-
 class ComponentTable(QtWidgets.QTableWidget):
-    """Each substructure's own modes (boundary clamped) and the coupled mode each one becomes."""
-
-    HEADERS = ["Mode", "fₙ alone [Hz]", "ζ alone", "Kept", "Becomes", "fₙ [Hz]", "Share"]
-    TIPS = {
-        False: [
-            "Fixed-interface mode r of substructure A, B, ...",
-            "<p>Natural frequency of the substructure on its own, with its boundary masses held fixed: "
-            "K<sub>ii</sub> φ = ω² M<sub>ii</sub> φ</p>",
-            "<p>Exact damping ratio of the substructure on its own (boundary held), from the damped "
-            "eigenvalues of M<sub>ii</sub>, C<sub>ii</sub>, K<sub>ii</sub></p>",
-            "Whether this mode is one of the fixed-interface modes kept in the reduced model",
-            "The mode of the full, coupled chain that this component mode contributes most to",
-            "Natural frequency of that coupled mode: compare with fₙ alone to see how coupling "
-            "through the interface shifts it",
-            "Fraction of the coupled mode's strain energy carried by this component mode. Each coupled "
-            "mode is written in Craig–Bampton coordinates (fixed-interface amplitudes q plus boundary "
-            "motion); component mode r holds ω_r² q_r² of its energy ω². Well below 100% means the "
-            "coupled mode mixes several component modes and boundary motion.",
-        ],
-        True: [
-            "Free-interface mode r of substructure A, B, ...",
-            "Natural frequency of the substructure on its own, with its boundary masses free: "
-            "Kφ = ω²Mφ over all its DOFs (the interface mass split half and half). 0 = rigid body.",
-            "Exact damping ratio of the substructure on its own (boundary free), from the damped "
-            "eigenvalues of its M, C, K",
-            "Whether this mode is one of the free-interface modes kept in the reduced model. "
-            "Rigid-body modes are always kept.",
-            "The mode of the full, coupled chain that this component mode contributes most to",
-            "Natural frequency of that coupled mode: compare with fₙ alone to see how coupling "
-            "through the interface shifts it",
-            "Fraction of the coupled mode's kinetic energy carried by this component mode. The free "
-            "modes of a substructure describe any motion of it, so each coupled mode's motion there "
-            "is a sum of free modes with amplitudes q; mode r holds q_r² of its kinetic energy "
-            "(rigid-body modes included). Summed over all substructures the shares make 100%.",
-        ],
-    }
+    """Each substructure's own modes (boundary held or free) and the coupled mode each one becomes; clicking the
+    selected row again clears it."""
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(0, len(self.HEADERS), parent)
-        self.setHorizontalHeaderLabels(self.HEADERS)
-        self.set_free(False)
-        self.verticalHeader().setVisible(False)
-        self.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
-        self.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
+        super().__init__(parent)
+        setup_table(self, v.COMPONENT_HEADERS, v.component_tips(v.CB), selectable=True)
         self.setToolTip(
             "Click a row to draw this component mode over the coupled mode it becomes "
             "(Modes & FRF tab). Click it again to clear."
         )
-        FitColumns(self)
 
     def mousePressEvent(self, event) -> None:
-        # Clicking the selected row again clears the overlay.
         index = self.indexAt(event.position().toPoint())
         if index.isValid() and self.selectionModel().isRowSelected(index.row()):
             self.clearSelection()
             return
         super().mousePressEvent(event)
 
-    def set_free(self, free: bool) -> None:
-        for col, tip in enumerate(self.TIPS[free]):
-            header_tip(self, col, tip)
-
-    def set_rows(self, modes: list[ComponentMode]) -> None:
-        self.clearSelection()
-        self.setRowCount(len(modes))
-        for r, m in enumerate(modes):
-            rigid = m.fn_hz < 1e-9
-            cells = [
-                f"{m.substructure}{m.index}",
-                "0 (rigid)" if rigid else f"{sig(m.fn_hz, 4)}",
-                "—" if rigid else zeta_text(m.zeta),
-                "yes" if m.kept else "no",
-                f"mode {m.closest}",
-                f"{sig(m.closest_fn_hz, 4)}",
-                f"{100 * m.share:.0f}%",
-            ]
-            color = sub_color(m.substructure)
-            for col, text in enumerate(cells):
-                item = QtWidgets.QTableWidgetItem(text)
-                item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-                if col == 0:
-                    item.setForeground(pg.mkColor(color))
-                elif col == 4:
-                    item.setForeground(pg.mkColor(colors.mode[(m.closest - 1) % len(colors.mode)]))
-                elif col == 3 and not m.kept:
-                    item.setForeground(pg.mkColor(colors.grey))
-                self.setItem(r, col, item)
-        height = self.horizontalHeader().height() + 2 * self.frameWidth()
-        height += sum(self.rowHeight(r) for r in range(self.rowCount()))
-        self.setFixedHeight(height)
-
-
-def zeta_text(zeta: float | None) -> str:
-    return "overdamped" if zeta is None else f"{zeta:.4f}"
-
-
-def error_color(err: float) -> str:
-    if abs(err) < 1e-3:
-        return colors.good
-    return colors.fair if abs(err) < 0.05 else colors.poor
-
 
 class ComparisonPlots(pg.GraphicsLayoutWidget):
-    """Selected mode shape (true vs reduced) above the tip FRF (true vs reduced)."""
+    """The mode picked (true and reduced, and a substructure's own mode over it) above the tip FRF."""
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
@@ -351,7 +181,7 @@ class ComparisonPlots(pg.GraphicsLayoutWidget):
         self.shape.setMouseEnabled(x=False, y=False)
         # Headroom above +1 for a one-row legend, so it never covers a shape.
         self.shape.setYRange(-1.15, 1.5, padding=0)
-        self.shape.getAxis("left").setTicks([[(v, f"{sig(v, 6)}") for v in (-1, -0.5, 0, 0.5, 1)]])
+        self.shape.getAxis("left").setTicks([[(y, f"{sig(y, 6)}") for y in (-1, -0.5, 0, 0.5, 1)]])
         self.shape_legend = add_legend(self.shape, offset=(5, 2), colCount=3)
         self.frf = self.addPlot(row=1, col=0, axisItems=log_axes())
         self.frf.setLogMode(x=True, y=True)
@@ -363,136 +193,57 @@ class ComparisonPlots(pg.GraphicsLayoutWidget):
         self.ci.layout.setRowStretchFactor(1, 3)
         self._shape_items: list = []
         self._frf_items: list = []
-        self.comparisons: list[ModeComparison] = []
-        self.short = "CB"
-        self.free = False
         self.apply_theme()
 
     def apply_theme(self) -> None:
-        """The mode-shape legend's opaque background; the curves are drawn in set_comparisons."""
+        """The mode-shape legend's opaque background; the curves are drawn from their views."""
         self.shape_legend.setBrush(colors.legend_brush())
 
-    def set_comparisons(self, comparisons, model: CMSModel | None) -> None:
-        self.comparisons = comparisons
-        self.short = model.short_name if model is not None else "CB"
-        self.free = model is not None and model.free
+    def set_shape(self, view: ShapeView | None) -> None:
         for item in self._shape_items:
             self.shape.removeItem(item)
         self._shape_items = []
-        n = len(comparisons[0].shape_true) if comparisons else 0
-        if model is not None:
-            for b in model.boundary[:-1]:  # interface masses
-                line = pg.InfiniteLine(
-                    pos=b + 1,
-                    angle=90,
-                    pen=pg.mkPen(colors.grey, width=1, style=CB_PEN_STYLE),
-                    label="interface",
-                    labelOpts={"position": 0.08, "color": colors.muted},
-                )
-                self.shape.addItem(line)
-                self._shape_items.append(line)
-        self._true_curve = self.shape.plot(symbol="s", symbolSize=9, symbolPen=None)
-        self._cb_curve = self.shape.plot(symbol="o", symbolSize=11, symbolBrush=None)
-        self._component_curve = self.shape.plot(symbol="t", symbolSize=11)
-        self._shape_items += [self._true_curve, self._cb_curve, self._component_curve]
-        self.component: ComponentMode | None = None
-        self.shape.setXRange(0, n, padding=0.05)
-        self.shape.getAxis("bottom").setTicks([[(0, "ground")] + [(i, f"m{i}") for i in range(1, n + 1)]])
-
-    def set_highlight(self, r: int) -> None:
         self.shape_legend.clear()
-        if not (0 <= r < len(self.comparisons)):
+        if view is None:
+            self.shape.setTitle("")
             return
-        c = self.comparisons[r]
-        color = colors.mode[r % len(colors.mode)]
-        xs = np.arange(c.shape_true.size + 1)
-        self._true_curve.setData(xs, np.concatenate([[0.0], c.shape_true]))
-        self._true_curve.setPen(pg.mkPen(color, width=3))
-        self._true_curve.setSymbolBrush(color)
-        self.shape_legend.addItem(self._true_curve, f"Mode {c.index} true: {sig(c.fn_true, 4)} Hz")
-        if c.shape_red is None:
-            self._cb_curve.setData([], [])
-            self.shape.setTitle(f"Mode {c.index} is not in the reduced model", size="10pt")
-        else:
-            self._cb_curve.setData(xs, np.concatenate([[0.0], c.shape_red]))
-            self._cb_curve.setPen(pg.mkPen(colors.strong, width=2, style=CB_PEN_STYLE))
-            self._cb_curve.setSymbolPen(pg.mkPen(colors.strong, width=2))
-            self.shape_legend.addItem(self._cb_curve, f"Mode {c.index} {self.short}: {sig(c.fn_red, 4)} Hz")
-            # No relative error for a rigid-body mode (f_true = 0 when k1 = 0).
-            err = "—" if c.error is None else f"{sig(100 * c.error, plus=True)}%"
-            self.shape.setTitle(f"Mode {c.index}: error {err}, MAC {c.mac:.3f}", size="10pt")
-        # Keep an overlay only while it belongs to this coupled mode.
-        keep = self.component is not None and self.component.closest == c.index
-        self.set_component(self.component if keep else None)
+        for x in view.interfaces:
+            line = pg.InfiniteLine(
+                pos=x,
+                angle=90,
+                pen=pg.mkPen(colors.grey, width=1, style=DASH),
+                label="interface",
+                labelOpts={"position": 0.08, "color": colors.muted},
+            )
+            self.shape.addItem(line)
+            self._shape_items.append(line)
+        for curve in view.curves:
+            self._shape_items.append(_plot(self.shape, curve))
+        self.shape.setXRange(0, view.n, padding=0.05)
+        self.shape.getAxis("bottom").setTicks([[(0, "ground")] + [(i, f"m{i}") for i in range(1, view.n + 1)]])
+        self.shape.setTitle(view.title, size="10pt")
 
-    def set_component(self, comp: ComponentMode | None) -> None:
-        """Overlay one substructure's own mode shape (boundary held or free), or clear it."""
-        self.component = comp
-        if comp is None:
-            self._component_curve.setData([], [])
-            return
-        xs, ys = comp.dofs + 1.0, comp.shape
-        if comp.substructure == SUB_NAMES[0]:  # A starts at the ground
-            xs, ys = np.concatenate([[0.0], xs]), np.concatenate([[0.0], ys])
-        color = sub_color(comp.substructure)
-        self._component_curve.setData(xs, ys)
-        self._component_curve.setPen(pg.mkPen(color, width=3, style=QtCore.Qt.PenStyle.DotLine))
-        self._component_curve.setSymbolBrush(color)
-        self._component_curve.setSymbolPen(None)
-        self.shape_legend.addItem(
-            self._component_curve,
-            f"{comp.substructure}{comp.index} alone, boundary {'free' if self.free else 'held'}: "
-            f"{sig(comp.fn_hz, 4)} Hz "
-            f"({100 * comp.share:.0f}% of mode {comp.closest})",
-        )
-
-    def set_frf(self, system: ChainSystem, full: ModalResult, model: CMSModel | None) -> None:
+    def set_frf(self, view: FrfView) -> None:
         for item in self._frf_items:
             self.frf.removeItem(item)
         self._frf_items = []
         self.frf_legend.clear()
-        tip = system.n - 1
-        fn = np.array([m.fn_hz for m in full.modes if m.fn_hz > 0])
-        lo = 0.2 * fn.min() if fn.size else 0.1
-        hi = 1.5 * fn.max() if fn.size else 10.0
-        f = np.geomspace(lo, hi, 2000)
-        peaks = [m.damped.fd_hz for m in full.modes if m.damped is not None]
-        if model is not None:
-            peaks += list(model.fn_hz[model.fn_hz > 0])
-        f = np.unique(np.concatenate([f, fn, [p for p in peaks if lo < p < hi]]))
-        H = frf(system, f, tip)
-        Hr = reduced_frf(model, f, tip) if model is not None else None
-        dofs = [tip] if model is None else [tip] + [int(b) for b in model.boundary[:-1]]
-        for d in dofs:
-            name = "tip" if d == tip else "interface"
-            pen = pg.mkPen(colors.mass[d], width=2)
-            self._frf_items.append(self.frf.plot(f, np.abs(H[:, d]), pen=pen, name=f"x{d + 1} ({name}) true"))
-            if model is not None and Hr is not None:
-                pen = pg.mkPen(colors.strong if d == tip else colors.mass[d], width=2, style=CB_PEN_STYLE)
-                self._frf_items.append(self.frf.plot(f, np.abs(Hr[:, d]), pen=pen, name=f"x{d + 1} {model.short_name}"))
-        if model is not None:
-            for fr in model.fn_hz:
-                if lo < fr < hi:
-                    line = pg.InfiniteLine(
-                        pos=math.log10(fr),
-                        angle=90,
-                        pen=pg.mkPen(colors.grey, width=1, style=QtCore.Qt.PenStyle.DotLine),
-                    )
-                    self.frf.addItem(line)
-                    self._frf_items.append(line)
-        short = "reduced" if model is None else model.short_name
-        self.frf.setTitle(
-            f"Force at m{tip + 1} (tip) · solid: full model · dashed: {short} · dotted: {short} fₙ", size="10pt"
-        )
+        for curve in view.curves:
+            self._frf_items.append(self.frf.plot(curve.x, curve.y, pen=pen(curve), name=curve.name))
+        for fr in view.lines:
+            line = pg.InfiniteLine(pos=math.log10(fr), angle=90, pen=pg.mkPen(colors.grey, width=1, style=DOT))
+            self.frf.addItem(line)
+            self._frf_items.append(line)
+        self.frf.setTitle(view.title, size="10pt")
+        lo, hi = view.span
         self.frf.setXRange(math.log10(lo), math.log10(hi), padding=0)
 
 
 class BasisPlots(QtWidgets.QWidget):
     """Every column of the global T drawn as a shape along the chain: the reduced model's basis.
 
-    The plots are pooled and reused rather than rebuilt: destroying a PlotItem
-    that has been in a GraphicsLayout can leave the scene pointing at freed
-    C++ objects, which crashed the app after a few changes of N.
+    The plots are pooled and reused rather than rebuilt: destroying a PlotItem that has been in a GraphicsLayout can
+    leave the scene pointing at freed C++ objects, which crashed the app after a few changes of N.
     """
 
     COLS = 2
@@ -513,81 +264,35 @@ class BasisPlots(QtWidgets.QWidget):
         return self._slots[c]
 
     def apply_theme(self) -> None:
-        """The pooled plots, including those not in the layout now; the curves are drawn in set_model."""
+        """The pooled plots, including those not in the layout now; the curves are drawn from their view."""
         for slot in self._slots:
             slot.apply_theme()
 
-    def set_model(self, model: CMSModel | None) -> None:
+    def set_view(self, view: BasisView | None) -> None:
         # Take the plots out of the layout, but keep them (and so their C++ objects) alive.
         for slot in self._slots[: self.shown]:
             self.plots.ci.removeItem(slot.plot)
         self.shown = 0
-        if model is None:
+        if view is None:
             self.header.setText("")
             return
-        n = model.system.n
-        if model.free:
-            detail = (
-                "Modal columns q start from the substructures' own <i>free</i> modes, with the part "
-                "that the boundary columns already describe taken out, so they are zero at every "
-                "boundary mass (and outside their substructure). Boundary columns x<sub>b</sub> are "
-                "residual attachment modes: the static deflection under a force at that boundary "
-                "mass, using only the flexibility of the discarded modes, scaled to 1 there and 0 at "
-                "the other boundary masses. That is why x<sub>b</sub> stays a physical displacement. "
-                "Compare them with Craig–Bampton's straight-line constraint modes."
-            )
-        else:
-            detail = (
-                "Modal columns q are the substructures' own clamped modes (zero outside their "
-                "substructure and at every boundary mass). Boundary columns x<sub>b</sub> are "
-                "constraint modes: 1 at that boundary mass, 0 at the others, and the static shape "
-                "in between. That is why x<sub>b</sub> stays a physical displacement."
-            )
-        self.header.setText(
-            f"<b>The reduced model's basis ({model.name}):</b> x = T [q; x<sub>b</sub>]. Each of the "
-            f"{model.n_red} columns of T is one shape over the whole chain, and every motion the reduced "
-            f"model can make is a combination of these {model.n_red} shapes (the full model has {n}). "
-            f"<span style='color:{colors.muted}'>{detail}</span>"
-        )
-        xs = np.arange(n + 1)
-        ticks = [[(0, "gnd")] + [(i, f"m{i}") for i in range(1, n + 1)]]
-        freqs = {
-            f"q_{sub.name}{k + 1}": sub.omegas[k] / (2 * math.pi)
-            for sub in model.substructures
-            for k in range(sub.n_kept)
-        }
-        for c, label in enumerate(model.labels):
+        self.header.setText(paint(view.header))
+        xs = np.arange(view.n + 1)
+        ticks = [[(0, "gnd")] + [(i, f"m{i}") for i in range(1, view.n + 1)]]
+        for c, column in enumerate(view.columns):
             slot = self._slot(c)
             p = slot.plot
             self.plots.addItem(p, row=c // self.COLS, col=c % self.COLS)
-            p.setXRange(0, n, padding=0.05)
+            p.setXRange(0, view.n, padding=0.05)
             p.getAxis("bottom").setTicks(ticks)
-            col = model.T[:, c]
-            if label.startswith("q_"):
-                name = label[2]
-                color = sub_color(name)
-                f = freqs[label]
-                if not model.free:
-                    what = f"clamped mode {label[3:]} ({sig(f)} Hz)"
-                elif f < 1e-9:
-                    what = f"free mode {label[3:]}, rigid body, minus its boundary part"
-                else:
-                    what = f"free mode {label[3:]} ({sig(f)} Hz) minus its boundary part"
-                title = f"q<sub>{label[2:]}</sub>: {name}'s {what}"
-                ys = col / np.abs(col).max()
-                p.setYRange(-1.15, 1.15, padding=0)
-            else:
-                color = colors.strong
-                kind = "residual attachment" if model.free else "constraint"
-                title = f"{label}: {kind} mode ({label} = 1, others held)"
-                ys = col
-                p.setYRange(min(-0.1, 1.1 * ys.min()), max(1.15, 1.1 * ys.max()), padding=0)
-            p.setTitle(title, size="9pt")
-            slot.set_boundaries(model.boundary)
-            slot.curve.setData(xs, np.concatenate([[0.0], ys]))
+            p.setYRange(*column.y_range, padding=0)
+            p.setTitle(column.title, size="9pt")
+            slot.set_boundaries(view.boundary)
+            color = role(column.role)
+            slot.curve.setData(xs, column.y)
             slot.curve.setPen(pg.mkPen(color, width=2))
             slot.curve.setSymbolBrush(color)
-        self.shown = len(model.labels)
+        self.shown = len(view.columns)
 
 
 class _BasisSlot:
@@ -608,43 +313,26 @@ class _BasisSlot:
         restyle_plot_item(self.plot)
         self.zero.setPen(pg.mkPen(colors.faint, width=1))
         for line in self.lines:
-            line.setPen(pg.mkPen(colors.faint, width=1, style=CB_PEN_STYLE))
+            line.setPen(pg.mkPen(colors.faint, width=1, style=DASH))
 
-    def set_boundaries(self, boundary) -> None:
+    def set_boundaries(self, boundary: tuple[float, ...]) -> None:
         while len(self.lines) < len(boundary):
-            line = pg.InfiniteLine(angle=90, pen=pg.mkPen(colors.faint, width=1, style=CB_PEN_STYLE))
+            line = pg.InfiniteLine(angle=90, pen=pg.mkPen(colors.faint, width=1, style=DASH))
             self.plot.addItem(line)
             self.lines.append(line)
         for i, line in enumerate(self.lines):
             line.setVisible(i < len(boundary))
             if i < len(boundary):
-                line.setPos(boundary[i] + 1)
-
-
-ERROR_FLOOR = 1e-9  # relative; smaller errors (exact models) are drawn at this level on the log plot
+                line.setPos(boundary[i])
 
 
 class MethodComparison(QtWidgets.QWidget):
     """The same cut reduced by all three methods: errors now, and how they converge."""
 
-    HEADERS = ["Mode", "fₙ true [Hz]"] + [f"{METHOD_SHORT[m]} error" for m in METHODS]
-
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.header = wrapped()
-        self.table = QtWidgets.QTableWidget(0, len(self.HEADERS))
-        self.table.setHorizontalHeaderLabels(self.HEADERS)
-        for col, m in enumerate(METHODS, start=2):
-            header_tip(
-                self.table,
-                col,
-                f"<p>(f − f<sub>true</sub>) / f<sub>true</sub> for the {METHOD_NAMES[m]} model with the same "
-                "interfaces and the same number of modes kept in each substructure as on the left</p>",
-            )
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
-        FitColumns(self.table)
+        self.table = setup_table(QtWidgets.QTableWidget(), v.METHODS_HEADERS, ("", "", *v.METHODS_TIPS))
         self.plot = pg.PlotWidget(axisItems=log_axes())
         self.plot.setLogMode(y=True)
         self.plot.showGrid(x=True, y=True, alpha=0.3)
@@ -652,402 +340,52 @@ class MethodComparison(QtWidgets.QWidget):
         self.plot.setLabel("left", "|frequency error|  [%]")
         self.plot.setMouseEnabled(x=False, y=False)
         self.legend = add_legend(self.plot, offset=(-5, 5))
-        self.note = wrapped(muted=True)
+        self.note = wrapped(v.CONVERGENCE_NOTE, muted=True)
+        self.note.hide()
         layout = QtWidgets.QVBoxLayout(self)
         layout.addWidget(self.header)
         layout.addWidget(self.table)
         layout.addWidget(self.plot, 1)
         layout.addWidget(self.note)
-        self.sweeps: dict[str, list[tuple[int, np.ndarray]]] = {}  # method -> [(n_red, errors per mode)]
-        self.current: dict[str, CMSModel | None] = {}
-        self.errors: dict[str, str] = {}  # method -> why it has no model
-        self.full: ModalResult | None = None
+        self.methods: v.Methods | None = None
 
-    def set_system(self, system: ChainSystem, full: ModalResult, interfaces: list[int], kept: list[int]) -> None:
-        """Reduce with every method at these settings, and sweep the number of modes kept."""
-        self.full = full
-        self.current, self.sweeps, self.errors = {}, {}, {}
-        for method in METHODS:
-            ranges = kept_ranges(system, interfaces, method)
-            try:
-                self.current[method] = component_mode_synthesis(system, interfaces, kept, method)
-            except ValueError as exc:
-                self.current[method], self.errors[method] = None, str(exc)
-            points = []
-            configs = self._sweep(ranges)
-            for config in configs:
-                try:
-                    model = component_mode_synthesis(system, interfaces, config, method)
-                except ValueError:
-                    continue
-                points.append((model.n_red, self._errors(model)))
-            self.sweeps[method] = points
-        self._fill_table()
+    @property
+    def current(self) -> dict[str, CMSModel | None]:
+        """Each method's model now, by its key (None: it has none)."""
+        return dict(zip(METHODS, self.methods.current)) if self.methods is not None else {}
 
-    def clear(self, reason: str) -> None:
-        self.full, self.current, self.sweeps, self.errors = None, {}, {}, {}
-        self.table.setRowCount(0)
-        self.header.setText(reason)
-        self.set_mode(0)
+    def set_methods(self, methods: v.Methods) -> None:
+        self.methods = methods
+        set_rows(self.table, v.methods_rows(methods))
+        self.header.setText(paint(v.methods_header(methods)))
 
-    @staticmethod
-    def _sweep(ranges: list[tuple[int, int]]) -> list[list[int]]:
-        """From the fewest modes to all of them, one more at a time, taking turns between substructures."""
-        kept = [lo for lo, _ in ranges]
-        configs = [list(kept)]
-        while any(k < hi for k, (_, hi) in zip(kept, ranges)):
-            for s, (_, hi) in enumerate(ranges):
-                if kept[s] < hi:
-                    kept[s] += 1
-                    configs.append(list(kept))
-        return configs
-
-    def _errors(self, model: CMSModel) -> np.ndarray:
-        """Relative frequency error of each true mode; NaN where the model has no such mode."""
-        assert self.full is not None, "models are only compared once there is a chain"
-        return np.array([np.nan if c.error is None else c.error for c in compare_modes(model, self.full)])
-
-    def _fill_table(self) -> None:
-        assert self.full is not None, "filled once there is a chain"
-        modes = self.full.modes
-        self.table.setRowCount(len(modes))
-        for r, mode in enumerate(modes):
-            cells = [(str(r + 1), colors.mode[r % len(colors.mode)]), (f"{sig(mode.fn_hz, 4)}", None)]
-            for method in METHODS:
-                model = self.current[method]
-                err = self._errors(model)[r] if model is not None else np.nan
-                if model is None:
-                    cells.append(("—", colors.grey))
-                elif r >= model.omegas.size:
-                    cells.append(("not in model", colors.grey))
-                elif np.isnan(err):
-                    cells.append(("—", None))
-                else:
-                    cells.append((f"{sig(100 * err, plus=True)}%", error_color(err)))
-            for col, (text, color) in enumerate(cells):
-                item = QtWidgets.QTableWidgetItem(text)
-                item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-                if color:
-                    item.setForeground(pg.mkColor(color))
-                self.table.setItem(r, col, item)
-        height = self.table.horizontalHeader().height() + 2 * self.table.frameWidth()
-        height += sum(self.table.rowHeight(r) for r in range(self.table.rowCount()))
-        self.table.setFixedHeight(height)
-        sizes = {m: model.n_red for m, model in self.current.items() if model is not None}
-        n_red = next(iter(sizes.values()), None)
-        macneal = self.current.get("macneal")
-        self.header.setText(
-            "<b>Three methods, same cut, same modes kept</b> (as set on the left). "
-            + ("" if n_red is None else f"Each reduced model has {n_red} coordinates. ")
-            + (
-                ""
-                if macneal is None
-                else f"MacNeal's boundary coordinates have no mass, so it has only {macneal.omegas.size} modes. "
-            )
-            + "".join(
-                f"<br><span style='color:{colors.poor}'>{METHOD_NAMES[m]}: {e}</span>" for m, e in self.errors.items()
-            )
-        )
-
-    def set_mode(self, r: int) -> None:
-        """Draw how the error of true mode r converges as each method keeps more modes."""
+    def set_view(self, view: ConvergenceView | None) -> None:
+        """How the picked mode's error converges as each method keeps more modes."""
         self.plot.clear()
         self.legend.clear()
-        if self.full is None or not (0 <= r < len(self.full.modes)):
+        self.note.setVisible(view is not None)
+        if view is None:
             self.plot.setTitle("")
-            self.note.setText("")
             return
-        for method in METHODS:
-            pts = [(n, e[r]) for n, e in self.sweeps.get(method, []) if not np.isnan(e[r])]
-            color = colors.method[method]
-            if pts:
-                xs, ys = np.array(pts).T
-                ys = 100 * np.maximum(np.abs(ys), ERROR_FLOOR)
-                self.plot.plot(
-                    xs,
-                    ys,
-                    pen=pg.mkPen(color, width=2),
-                    symbol="o",
-                    symbolSize=7,
-                    symbolBrush=color,
-                    symbolPen=None,
-                    name=METHOD_NAMES[method],
-                )
-            model = self.current.get(method)
-            if model is not None and r < model.omegas.size:
-                err = self._errors(model)[r]
-                if not np.isnan(err):
-                    self.plot.plot(
-                        [model.n_red],
-                        [100 * max(abs(err), ERROR_FLOOR)],
-                        pen=None,
-                        symbol="o",
-                        symbolSize=15,
-                        symbolBrush=None,
-                        symbolPen=pg.mkPen(color, width=2),
-                    )
-        sizes = [n for pts in self.sweeps.values() for n, _ in pts]
-        if sizes:
-            self.plot.getAxis("bottom").setTicks([[(n, str(n)) for n in range(min(sizes), max(sizes) + 1)]])
-        self.plot.setTitle(
-            f"Mode {r + 1} ({sig(self.full.modes[r].fn_hz, 4)} Hz): error as more modes are kept", size="10pt"
-        )
-        self.note.setText(
-            "Each curve starts from the fewest modes (none for Craig–Bampton; B's rigid-body mode for "
-            "the free-interface methods) and adds one mode at a time, taking turns between the substructures. "
-            "Large open circles: the settings on the left. Errors below 10⁻⁷% (exact models) are "
-            "drawn at 10⁻⁷%. Select a mode in the table on the left to plot it."
-        )
-
-
-# ------------------------------------------------------------------ practice problems
-# Each question's numbers are printed round, and its answer is worked from them as printed. The chain is the
-# course's uniform one: 1 kg masses on 400 N/m springs, so √(k/m) = 20 rad/s.
-TWO_PI = 2.0 * math.pi
-ROOT = 20.0  # √(k/m), rad/s
-CB = "craig-bampton"
-
-
-def _kept_list(t: CmsTrial, count: int) -> list[int]:
-    """The modes kept in each of `count` substructures, as the page reads a trial's (the last repeated)."""
-    return [t.kept[min(s, len(t.kept) - 1)] for s in range(count)]
-
-
-def _reduced_dofs(rng: np.random.Generator) -> Question:
-    cuts = sorted(int(c) for c in rng.choice(np.arange(1, 7), size=int(pick(rng, (1, 2))), replace=False))
-    system = ChainSystem.uniform(8)
-    ranges = kept_ranges(system, cuts, CB)
-    kept = [int(rng.integers(0, hi + 1)) for _, hi in ranges]
-    model = component_mode_synthesis(system, cuts, kept, CB)
-    where = " and ".join(f"m{c + 1}" for c in cuts)
-    each = ", ".join(f"{k} in {SUB_NAMES[s]}" for s, k in enumerate(kept))
-    return Question(
-        f"The 8-mass chain is cut at {where} and reduced by Craig–Bampton, keeping {each}. How many coordinates "
-        "has the reduced model?",
-        model.n_red,
-        f"The boundary DOFs stay: the {len(cuts)} interface{'s' if len(cuts) > 1 else ''} and the tip, "
-        f"{len(cuts) + 1}; each kept fixed-interface mode adds one modal coordinate, {sum(kept)}: "
-        f"{model.n_red} in all, against 8.",
-        unit="coordinates",
-        tolerance=0.01,
-        setup=dict(interfaces=tuple(cuts), kept=tuple(kept)),
-    )
-
-
-def _guyan(n: int) -> float:
-    """The uniform chain's Guyan frequency (Hz) with only the tip kept: k/n over Σ m(i/n)²."""
-    return math.sqrt((400.0 / n) / ((n + 1) * (2 * n + 1) / (6 * n))) / TWO_PI
-
-
-def _guyan_frequency(rng: np.random.Generator) -> Question:
-    n = int(pick(rng, (3, 4, 5, 6, 8)))
-    f = _guyan(n)
-    mass = (n + 1) * (2 * n + 1) / (6 * n)
-    return Question(
-        f"A chain of {n} masses of 1 kg on {n} springs of 400 N/m, fixed at the ground, is reduced by Guyan to its tip "
-        "alone (no cut, no modes kept). At what frequency is its one mode?",
-        f,
-        f"The constraint mode is the static shape under a tip force, a straight line x<sub>i</sub> = i/{n}: the tip "
-        f"sees the springs in series, k/{n} = {number(400 / n)} N/m, and a mass Σ m(i/{n})² = (n + 1)(2n + 1)/6n = "
-        f"{number(mass)} kg. f = √({number(400 / n)}/{number(mass)})/2π = {number(f)} Hz: Rayleigh's quotient with "
-        "a straight line.",
-        unit="Hz",
-        setup=dict(n=n, kept=(0,), tab=4),
-    )
-
-
-def _guyan_error(rng: np.random.Generator) -> Question:
-    n = int(pick(rng, (3, 4, 5, 6, 8)))
-    f = _guyan(n)
-    true = 2 * ROOT * math.sin(math.pi / (2 * (2 * n + 1))) / TWO_PI
-    error = 100 * (f / true - 1)
-    return Question(
-        f"The same chain of {n} masses (1 kg, 400 N/m), reduced by Guyan to its tip. By how many percent is its "
-        "frequency above the chain's first mode?",
-        error,
-        f"Guyan gives {number(f)} Hz (k/{n} over Σ m(i/{n})²). A uniform fixed–free chain's modes are "
-        f"ω<sub>j</sub> = 2√(k/m) sin((2j − 1)π/2(2n + 1)), so f<sub>1</sub> = 40 sin(π/{2 * (2 * n + 1)})/2π = "
-        f"{number(true)} Hz: Guyan is {number(error)} % high, and never low.",
-        unit="%",
-        tolerance=0.03,
-        setup=dict(n=n, kept=(0,)),
-    )
-
-
-def _fixed_mode(rng: np.random.Generator) -> Question:
-    cut = int(pick(rng, (3, 4, 5, 6)))  # the interface mass, 1-based
-    side = int(pick(rng, (0, 1)))
-    inner = cut - 1 if side == 0 else 7 - cut
-    w = 2 * ROOT * math.sin(math.pi / (2 * (inner + 1)))
-    held = f"the ground and m{cut}" if side == 0 else f"m{cut} and the tip"
-    return Question(
-        f"The 8-mass chain (1 kg, 400 N/m) is cut at m{cut} for Craig–Bampton. At what frequency is substructure "
-        f"{SUB_NAMES[side]}'s first fixed-interface mode?",
-        w / TWO_PI,
-        f"{SUB_NAMES[side]}'s interior is the {inner} mass{'es' if inner > 1 else ''} between {held}, both held: a "
-        f"fixed–fixed chain, ω<sub>j</sub> = 2√(k/m) sin(jπ/2(p + 1)) with p = {inner}: ω₁ = 40 sin(π/{2 * (inner + 1)}) "
-        f"= {number(w)} rad/s, {number(w / TWO_PI)} Hz.",
-        unit="Hz",
-        setup=dict(interfaces=(cut - 1,), kept=(1,)),
-    )
-
-
-def _upper_bound(rng: np.random.Generator) -> Question:
-    return Question(
-        "The 8-mass chain cut at m4, one fixed-interface mode kept in each half. How do the reduced model's "
-        "frequencies compare with the chain's?",
-        0,
-        "Each is at or above the true one (0.02 % up to 7 % here): Craig–Bampton is a Rayleigh–Ritz projection, so "
-        "it can only stiffen.",
-        choices=("Each at or above the true one", "Each at or below", "Some above, some below"),
-        why=(
-            "",
-            "Craig–Bampton is a Rayleigh–Ritz projection: restricting the motion can only stiffen, never soften.",
-            "A Rayleigh–Ritz model's frequencies are each at or above the true one they stand for, every one.",
-        ),
-        setup=dict(interfaces=(3,), kept=(1,)),
-        predict=True,
-    )
-
-
-def _all_modes(rng: np.random.Generator) -> Question:
-    return Question(
-        "Cut at m4, Craig–Bampton keeps every fixed-interface mode of both halves. How far off are its frequencies?",
-        0,
-        "Not at all: the basis then spans every motion the chain has, so it's the same model in other coordinates, "
-        "however different its matrices look.",
-        choices=("They're exact", "Within a percent", "A few percent high"),
-        why=(
-            "",
-            "With every mode kept the basis spans every motion the chain has: it's the same model in other "
-            "coordinates, exact.",
-            "The error comes from the modes left out; with none left out there's nothing to stiffen it.",
-        ),
-        setup=dict(interfaces=(3,), kept=(8,), tab=5),
-        predict=True,
-    )
-
-
-def _macneal_all(rng: np.random.Generator) -> Question:
-    return Question(
-        "Cut at m4, MacNeal's method keeps every free-interface mode of both halves. Is the reduced model exact?",
-        0,
-        "No: MacNeal's residual flexibility has no mass, so the boundary DOFs carry no inertia, and the model has only "
-        "six modes (mode 5 is 3.9 % high, mode 6 66 %). Rubin, which keeps the residual mass, is exact here.",
-        choices=("No: it drops the boundary's inertia", "Yes, as Craig–Bampton would be"),
-        why=(
-            "",
-            "MacNeal's residual flexibility has no mass, so the boundary carries no inertia and the model has "
-            "fewer modes than the chain: it isn't exact (Rubin's, with the residual mass, is).",
-        ),
-        setup=dict(interfaces=(3,), kept=(8,), method="macneal"),
-        predict=True,
-    )
-
-
-def _late_cut(rng: np.random.Generator) -> Question:
-    return Question(
-        "The interface moves to m7 (B is just the last spring), and A keeps only one fixed-interface mode. How good "
-        "is mode 3?",
-        0,
-        "Badly off, 51 % high (MAC 0.27): B has no interior, so all the reduction is in A, and one mode can't describe "
-        "the third mode across A's six interior masses. Keep three in A and modes 1 to 4 are within 0.2 %.",
-        choices=("Badly off", "Within a percent", "Exact"),
-        why=(
-            "",
-            "B has no interior, so all the reduction is in A, and one mode of A's six interior masses can't "
-            "describe mode 3.",
-            "Exact needs every interior mode kept, and A keeps one of its six.",
-        ),
-        setup=dict(interfaces=(6,), kept=(1, 0)),
-        predict=True,
-    )
-
-
-@functools.cache
-def _fewest(modes: int, worst: float) -> tuple[int, tuple[int, ...], tuple[int, ...]]:
-    """The fewest Craig–Bampton coordinates that keep the 8-mass chain's first `modes` modes within `worst` %, up
-    to two cuts: (count, cuts, kept)."""
-    system = ChainSystem.uniform(8)
-    full = modal_analysis(system)
-    best = None
-    cutsets = [()] + [(a,) for a in range(7)] + list(itertools.combinations(range(7), 2))
-    for cuts in cutsets:
-        ranges = kept_ranges(system, list(cuts), CB)
-        for kept in itertools.product(*[range(lo, hi + 1) for lo, hi in ranges]):
-            model = component_mode_synthesis(system, list(cuts), list(kept), CB)
-            errors = [c.error for c in compare_modes(model, full)[:modes]]
-            if all(e is not None and 100 * e <= worst for e in errors) and (best is None or model.n_red < best[0]):
-                best = (model.n_red, tuple(cuts), tuple(kept))
-    assert best is not None
-    return best
-
-
-def _fewest_spec(rng: np.random.Generator) -> Question:
-    modes, worst = int(pick(rng, (2, 3, 4))), pick(rng, (0.1, 0.5, 1))
-    count, cuts, kept = _fewest(modes, worst)
-
-    def goal(t: CmsTrial):
-        system = t.system()
-        ranges = kept_ranges(system, list(t.interfaces), t.method)
-        wanted = [int(np.clip(k, lo, hi)) for k, (lo, hi) in zip(_kept_list(t, len(ranges)), ranges)]
-        model = component_mode_synthesis(system, list(t.interfaces), wanted, t.method)
-        errors = [c.error for c in compare_modes(model, modal_analysis(system))[:modes]]
-        known = [e for e in errors if e is not None]
-        error = math.inf if len(known) < len(errors) else 100 * max(known)
-        return (
-            Requirement(
-                "The 8-mass chain, as the Simulation page's trials set it",
-                f"{t.n} masses" + (", changed" if t.changed or t.floating else ""),
-                t.n == 8 and not t.changed and not t.floating,
-            ),
-            Requirement("Craig–Bampton", METHOD_NAMES[t.method], t.method == CB),
-            at_most(f"Modes 1 to {modes}'s largest error", error, worst, "%"),
-            at_most("The reduced model's coordinates", model.n_red, count),
-        )
-
-    if cuts:
-        each = ", ".join(f"{k} in {SUB_NAMES[s]}" for s, k in enumerate(kept))
-        design = f"cut at {' and '.join(f'm{c + 1}' for c in cuts)}, keeping {each},"
-    else:
-        design = f"no cut, keeping {kept[0]} modes,"
-    return Question(
-        f"Reduce the 8-mass chain by Craig–Bampton (cut it where you like, keep what modes you like) so that its first "
-        f"{modes} modes are within {sig(worst, 6)} %, with no more than {count} coordinates.",
-        0,
-        f"Each cut adds a boundary coordinate that a kept mode could have used, so cutting rarely pays here: "
-        f"{design} is {count} coordinates (the fewest with up to two cuts). A cut can pay where it leaves a "
-        "substructure with no interior, as one at m7 does.",
-        setup=dict(kept=(0,)),
-        goal=goal,
-        design=dict(interfaces=cuts, kept=kept),
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "cms_page", f"See {page_link('cms_page', anchor, section)}.", make)
-    for key, title, anchor, section, make in (
-        ("reduced-dofs", "The reduced model's size", "boundary", "Boundary (master) and interior DOFs", _reduced_dofs),
-        ("guyan-frequency", "Guyan's frequency", "basis", "What is a basis?", _guyan_frequency),
-        ("guyan-error", "Guyan's error", "properties", "Properties worth knowing", _guyan_error),
-        ("fixed-mode", "A fixed-interface mode", "craig-bampton", "The Craig–Bampton basis", _fixed_mode),
-        ("upper-bound", "Predict: above or below", "properties", "Properties worth knowing", _upper_bound),
-        ("all-modes", "Predict: every mode kept", "properties", "Properties worth knowing", _all_modes),
-        ("macneal-all", "Predict: MacNeal, every mode", "free", "Free-interface methods", _macneal_all),
-        ("late-cut", "Predict: the interface at m7", "craig-bampton", "The Craig–Bampton basis", _late_cut),
-        (
-            "fewest-spec",
-            "Spec: the fewest coordinates",
-            "boundary",
-            "Boundary (master) and interior DOFs",
-            _fewest_spec,
-        ),
-    )
-)
+        for curve in view.curves:
+            _plot(self.plot, curve)
+        for point in view.now:
+            self.plot.plot(
+                point.x,
+                point.y,
+                pen=None,
+                symbol="o",
+                symbolSize=15,
+                symbolBrush=None,
+                symbolPen=pg.mkPen(role(point.role), width=2),
+            )
+        if view.ticks:
+            self.plot.getAxis("bottom").setTicks([[(n, str(n)) for n in view.ticks]])
+        self.plot.setTitle(view.title, size="10pt")
 
 
 class SubstructuringPage(QtWidgets.QWidget):
-    """Controls, schematic and comparison on the left; plots, matrices and theory on the right."""
+    """Controls, Things to try, schematic and tables on the left; plots, matrices and theory on the right."""
 
     dof_requested = QtCore.Signal(int)  # the user changed N here; the main window owns the system
     edit_parameters = QtCore.Signal()  # the user wants the Simulation page's parameter panel
@@ -1057,36 +395,20 @@ class SubstructuringPage(QtWidgets.QWidget):
         super().__init__(parent)
         self.system: ChainSystem | None = None
         self.full: ModalResult | None = None
-        self.model: CMSModel | None = None
-        self.comparisons: list[ModeComparison] = []
-        self.components: list[ComponentMode] = []
+        self.cms: v.Cms | None = None
         self._dirty = False
-        self._updating = False  # true while controls are being synced to the model
-        self._kept_wanted = [1] * len(SUB_NAMES)  # per substructure, remembered across changes; clipped to fit
+        self._interfaces_wanted: tuple[int, ...] = ()
+        self._kept_wanted = [1] * len(v.SUB_NAMES)  # per substructure, kept across changes; fitted to the chain
+        self._component: int | None = None  # the component mode drawn over the coupled one, if any
 
         # --- controls
-        self.trials = TrialBox(
-            [t.name for t in TRIALS],
-            "<p>Each loads the 8-mass chain into the Simulation page and sets the cut, the "
-            "modes kept and the method to show one idea from the Theory tab.</p>",
-            predictions=[t.predict for t in TRIALS],
-        )
-        self.trials.picked.connect(self.load_trial)
-
         box = QtWidgets.QGroupBox("Component mode synthesis")
         form = form_layout(box)
         self.dof = chain_page.dof_box(self)
         form.addRow("Number of masses:", self.dof)
         self.method = QtWidgets.QComboBox()
-        for m, text in zip(
-            METHODS,
-            (
-                "Craig–Bampton (fixed interface)",
-                "Rubin (free interface)",
-                "MacNeal (free interface, massless residual)",
-            ),
-        ):
-            self.method.addItem(text, m)
+        for key, text in zip(METHODS, METHOD_ITEMS):
+            self.method.addItem(text, key)
         # sized to its longest item, the combo set the pane's minimum and left the tabs too little on macOS
         self.method.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.method.setMinimumContentsLength(22)
@@ -1097,7 +419,6 @@ class SubstructuringPage(QtWidgets.QWidget):
             "flexibility has no mass, so the boundary DOFs carry no inertia.\n"
             "The Compare methods tab shows all three side by side."
         )
-        self.method.currentIndexChanged.connect(self._on_method)
         form.addRow("Method:", self.method)
         cuts = QtWidgets.QWidget()
         cuts.setToolTip(INTERFACE_TIP)
@@ -1130,8 +451,16 @@ class SubstructuringPage(QtWidgets.QWidget):
         )
         form.addRow(link)
 
+        self.trials = TrialBox(
+            [t.name for t in TRIALS],
+            "<p>Each loads the 8-mass chain into the Simulation page and sets the cut, the "
+            "modes kept and the method to show one idea from the Theory tab.</p>",
+            predictions=[t.predict for t in TRIALS],
+        )
+        self.trials.picked.connect(self.load_trial)
+
         self.schematic = SubstructureSchematic()
-        self.table = ComparisonTable()
+        self.table = setup_table(QtWidgets.QTableWidget(), *v.comparison_headers(v.CB), selectable=True)
         self.component_title = wrapped()
         self.component_table = ComponentTable()
         self.component_note = wrapped(muted=True)
@@ -1140,8 +469,8 @@ class SubstructuringPage(QtWidgets.QWidget):
         self.summary = wrapped()
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
-        lv.addWidget(self.trials)
         lv.addWidget(box)
+        lv.addWidget(self.trials)
         lv.addWidget(self.schematic)
         lv.addWidget(self.summary)
         lv.addWidget(self.table)
@@ -1156,7 +485,7 @@ class SubstructuringPage(QtWidgets.QWidget):
         self.plots = ComparisonPlots()
         self.matrices = QtWidgets.QTextBrowser()
         self.theory = NotesBrowser()
-        self.theory.setHtml(THEORY_HTML)
+        self.theory.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
         self.basis = BasisPlots()
         self.compare = MethodComparison()
@@ -1170,6 +499,11 @@ class SubstructuringPage(QtWidgets.QWidget):
         self.tabs.addTab(self.matrices, "Matrices (step by step)")
         self.tabs.addTab(self.theory, "Theory")
 
+        self.bindings = b = Bindings(CmsTrial, self)
+        b.bind("method", self.method, choices=METHODS)
+        b.bind("tab", self.tabs)
+        b.changed.connect(self._on_changed)
+
         splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         splitter.addWidget(left_scroll)
         splitter.addWidget(self.tabs)
@@ -1181,70 +515,67 @@ class SubstructuringPage(QtWidgets.QWidget):
         self.apply_theme()
 
     def apply_theme(self) -> None:
-        """Recolour the labels now; everything drawn from the model is redrawn when the page shows."""
-        self._style_kept_rows()
+        """Recolor the labels now; everything drawn from the model is redrawn when the page shows."""
         self.plots.apply_theme()
         self.basis.apply_theme()
         self.time.apply_theme()
         self.recovery.apply_theme()
         scroll = self.theory.verticalScrollBar().value()
-        self.theory.setHtml(THEORY_HTML)  # its links, in the new link color
+        self.theory.setHtml(NOTES_HTML)  # its links, in the new link color
         self.theory.verticalScrollBar().setValue(scroll)
         if self.system is not None:
             self._dirty = True
             if self.isVisible():
                 self.refresh()
 
+    # ------------------------------------------------------------ what it shows
     @property
     def method_key(self) -> str:
         return self.method.currentData()
 
-    def _apply_method(self) -> None:
-        """Labels, tooltips and presets that depend on the chosen method."""
-        method = self.method_key
-        free = method != "craig-bampton"
-        self._style_kept_rows()
-        if free:
-            self.guyan_button.setText("Fewest modes")
-            self.guyan_button.setToolTip(
-                "Keep only the rigid-body modes (none in A): the residual flexibility stands in for every other mode."
-            )
-        else:
-            self.guyan_button.setText("Guyan (0 modes)")
-            self.guyan_button.setToolTip(
-                "Keep no fixed-interface modes: only the boundary DOFs remain (static condensation)."
-            )
-        if method == "macneal":
-            self.exact_button.setText("All modes")
-            self.exact_button.setToolTip(
-                "Keep as many free-interface modes as there are interior DOFs. "
-                "MacNeal is still not exact: the discarded modes' mass is dropped."
-            )
-        else:
-            self.exact_button.setText("All modes (exact)")
-            self.exact_button.setToolTip(
-                "Keep every mode there is room for: no reduction, so the result must be exact."
-            )
-        self.component_title.setText(
-            f"<b>Substructures on their own</b> (boundary masses {'free' if free else 'held fixed'}), "
-            "and the coupled mode each one becomes"
-        )
-        self.table.set_method(method)
-        self.component_table.set_free(free)
+    @property
+    def model(self) -> CMSModel | None:
+        """The reduced model shown, if the chain could be reduced."""
+        return self.cms.model if self.cms is not None else None
 
-    def _style_kept_rows(self) -> None:
-        """Each "Modes kept in X" label in its substructure's color, and the spin boxes' tooltips."""
-        free = self.method_key != "craig-bampton"
-        for s, (label, spin) in enumerate(zip(self.kept_labels, self.kept)):
-            name = SUB_NAMES[s]
-            label.setText(f"<b style='color:{sub_color(s)}'>Modes kept in {name}:</b>")
-            spin.setToolTip(
-                f"Number of free-interface modes of {name} kept in the reduced model (lowest first). "
-                "Rigid-body modes are always kept, so a floating substructure keeps at least one."
-                if free
-                else f"Number of fixed-interface normal modes of {name} kept in the reduced model "
-                "(lowest first). 0 = Guyan (static) condensation of that substructure."
-            )
+    @property
+    def comparisons(self) -> tuple:
+        return self.cms.comparisons if self.cms is not None else ()
+
+    @property
+    def components(self) -> tuple[ComponentMode, ...]:
+        return self.cms.components if self.cms is not None else ()
+
+    @property
+    def component(self) -> ComponentMode | None:
+        """The component mode drawn over the coupled one, if any."""
+        if self._component is None or not 0 <= self._component < len(self.components):
+            return None
+        return self.components[self._component]
+
+    @property
+    def interfaces(self) -> list[int]:
+        """The interface masses (0-based), in order along the chain."""
+        return [i for i, b in enumerate(self.cut_buttons) if b.isChecked()]
+
+    def set_interfaces(self, interfaces: list[int]) -> None:
+        """Cut the chain at these masses (0-based, each below the tip; none = one substructure)."""
+        if self.system is not None and not all(0 <= i < self.system.n - 1 for i in interfaces):
+            raise ValueError("each interface must be between the first and the last mass")
+        self._interfaces_wanted = tuple(sorted(set(interfaces)))
+        self.refresh()
+
+    def _apply_method(self) -> None:
+        """The presets' texts and the tables' headers, for the method."""
+        method = self.method_key
+        text = v.method_text(method)
+        self.guyan_button.setText(text.fewest)
+        self.guyan_button.setToolTip(text.fewest_tip)
+        self.exact_button.setText(text.most)
+        self.exact_button.setToolTip(text.most_tip)
+        self.component_title.setText(text.components_title)
+        set_headers(self.table, *v.comparison_headers(method))
+        set_headers(self.component_table, v.COMPONENT_HEADERS, v.component_tips(method))
 
     def _build_kept_rows(self, count: int) -> None:
         if count == len(self.kept):
@@ -1255,7 +586,7 @@ class SubstructuringPage(QtWidgets.QWidget):
         for s in range(count):
             row = QtWidgets.QHBoxLayout()
             spin = QtWidgets.QSpinBox()
-            spin.valueChanged.connect(weak.slot(self, lambda self, v, s=s: self._on_kept(s, v)))
+            spin.valueChanged.connect(weak.slot(self, lambda self, value, s=s: self._on_kept(s, value)))
             info = QtWidgets.QLabel()
             mute(info)
             row.addWidget(spin)
@@ -1266,11 +597,9 @@ class SubstructuringPage(QtWidgets.QWidget):
             self.kept.append(spin)
             self.kept_info.append(info)
             self.kept_labels.append(label)
-        if hasattr(self, "method"):
-            self._style_kept_rows()
 
     def _build_cut_buttons(self, n: int) -> None:
-        """One toggle per mass that can be an interface (all but the tip), all off: one substructure."""
+        """One toggle per mass that can be an interface (all but the tip)."""
         for b in self.cut_buttons:
             self.cut_row.removeWidget(b)
             b.deleteLater()
@@ -1283,126 +612,98 @@ class SubstructuringPage(QtWidgets.QWidget):
             b.toggled.connect(weak.slot(self, lambda self, on, i=i: self._on_cut(i, on)))
             self.cut_row.addWidget(b, 1)
             self.cut_buttons.append(b)
-        self._style_cut_buttons()
 
-    def _style_cut_buttons(self) -> None:
-        """A cut reads as such in any theme: scissors and bold, not only the button's pressed shade."""
+    def _sync_controls(self, c: v.Cms) -> None:
+        """The cut buttons and the kept boxes fitted to the chain, as the model has them, quietly."""
+        n = c.system.n
+        if len(self.cut_buttons) != n - 1:
+            self._build_cut_buttons(n)
         for i, b in enumerate(self.cut_buttons):
-            b.setText(f"✂ m{i + 1}" if b.isChecked() else f"m{i + 1}")
-            font = b.font()
-            font.setBold(b.isChecked())
-            b.setFont(font)
-
-    @property
-    def interfaces(self) -> list[int]:
-        """The interface masses (0-based), in order along the chain."""
-        return [i for i, b in enumerate(self.cut_buttons) if b.isChecked()]
-
-    def set_interfaces(self, interfaces: list[int]) -> None:
-        """Cut the chain at these masses (0-based, each below the tip; none = one substructure)."""
-        wanted = set(interfaces)
-        if not wanted <= set(range(len(self.cut_buttons))):
-            raise ValueError("each interface must be between the first and the last mass")
-        for i, b in enumerate(self.cut_buttons):
+            on = i in c.interfaces
             b.blockSignals(True)
-            b.setChecked(i in wanted)
+            b.setChecked(on)
             b.blockSignals(False)
-        self._style_cut_buttons()
-        if self.system is not None:
-            self.refresh()
+            # A cut reads as such in any theme: scissors and bold, not only the button's pressed shade.
+            b.setText(f"✂ m{i + 1}" if on else f"m{i + 1}")
+            font = b.font()
+            font.setBold(on)
+            b.setFont(font)
+        rows = v.kept_rows(c)
+        self._build_kept_rows(len(rows))
+        for spin, label, info, row in zip(self.kept, self.kept_labels, self.kept_info, rows):
+            spin.blockSignals(True)
+            spin.setRange(row.lo, row.hi)
+            spin.setValue(row.value)
+            spin.setSuffix(f" of {row.hi}")
+            spin.setEnabled(row.hi > row.lo)
+            spin.setToolTip(row.tip)
+            spin.blockSignals(False)
+            label.setText(paint(row.label))
+            info.setText(row.info)
 
+    # ------------------------------------------------------------ the state
     def load_trial(self, index: int) -> None:
-        """Load TRIALS[index]: its chain (through the Simulation page), cut, modes kept, method and tab."""
+        """TRIALS[index]: its chain (through the Simulation page), cut, modes kept, method and tab, then its row of
+        the table and its force."""
         trial = TRIALS[index]
-        self.trials.show_note(trial.note)
-        system = trial.system()
-        chain_page.hand_over(self, system)
-        if self._dirty:
-            self.refresh()
-        self._kept_wanted = [trial.kept[min(s, len(trial.kept) - 1)] for s in range(len(SUB_NAMES))]
-        self.method.blockSignals(True)
-        self.method.setCurrentIndex(self.method.findData(trial.method))
-        self.method.blockSignals(False)
-        self._apply_method()
-        self.set_interfaces(list(trial.interfaces))
+        self.apply_trial(trial)
+        self.refresh()
         self._finish_trial(trial)
 
-    @coalesce.coalesced
-    def _finish_trial(self, trial) -> None:
-        """A trial's mode row, tab and response, on the model `refresh` made: in a trial's batch it waits for
-        that refresh, as it's asked for after it."""
-        if trial.mode:
-            self.table.selectRow(trial.mode - 1)
-        view = (self.time, self.recovery)[trial.tab == 2] if trial.force is not None else None
-        self.tabs.setCurrentIndex(trial.tab)
-        if view is not None:
-            view.reset()
-            view.kind.setCurrentIndex(view.kind.findData(trial.force))
-            if trial.tune and self.full is not None:
-                view.freq.setValue(self.full.modes[trial.tune - 1].omega_n / (2 * np.pi))
-            if view is self.recovery:
-                view.select(1, 1)  # m2 and k2
-            view.button.click()
-
     def load_setup(self, setup: dict) -> None:
-        """Set the page up as a practice problem's `setup` says: its chain (through the Simulation page), cut,
-        modes kept, method and tab. Worked out now only if the page shows."""
-        t = CmsTrial("", "", **setup)
-        system = t.system()
-        self.trials.show_note("")
-        chain_page.hand_over(self, system)
-        self._kept_wanted = [t.kept[min(s, len(t.kept) - 1)] for s in range(len(SUB_NAMES))]
-        self.method.blockSignals(True)
-        self.method.setCurrentIndex(self.method.findData(t.method))
-        self.method.blockSignals(False)
+        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
+        self.apply_trial(CmsTrial("", "", **setup))
+
+    def apply_trial(self, trial: CmsTrial) -> None:
+        """A state: its chain (through the Simulation page), then how it's cut and reduced and what shows. Worked
+        out now only if the page shows."""
+        self.trials.show_note(trial.note)
+        self.bindings.write(trial)  # quietly: worked out and drawn once, below
         self._apply_method()
-        if len(self.cut_buttons) != system.n - 1:
-            self._build_cut_buttons(system.n)
-        for i, b in enumerate(self.cut_buttons):
-            b.blockSignals(True)
-            b.setChecked(i in t.interfaces)
-            b.blockSignals(False)
-        self._style_cut_buttons()
-        self._updating = True
-        try:
-            self._sync_controls(system.n)
-        finally:
-            self._updating = False
-        self.tabs.setCurrentIndex(t.tab)
+        self._kept_wanted = trial.kept_in(len(v.SUB_NAMES))
+        self._component = None
+        chain_page.hand_over(self, trial.system())
+        self._interfaces_wanted = tuple(trial.interfaces)  # after the chain: a new N clears them
         self._dirty = True
         if self.isVisible():
             self.refresh()
 
-    def practice_state(self) -> CmsTrial:
-        """The chain, cut, modes kept and method, as a trial: what a practice spec checks."""
-        system = self.system
-        n = system.n if system is not None else 8
-        floating = system is not None and n > 2 and not system.stiffness[:2].any()
-        own = CmsTrial("", "", n=n, floating=floating).system()
-        changed = system is None or not all(
-            np.allclose(a, b)
-            for a, b in ((system.masses, own.masses), (system.stiffness, own.stiffness), (system.damping, own.damping))
-        )
-        return CmsTrial(
-            "",
-            "",
-            interfaces=tuple(self.interfaces),
-            kept=tuple(s.value() for s in self.kept),
-            method=self.method_key,
-            tab=self.tabs.currentIndex(),
-            floating=floating,
-            n=n,
-            changed=changed,
-        )
+    @coalesce.coalesced
+    def _finish_trial(self, trial: CmsTrial) -> None:
+        """A trial's mode row and force, on the model `refresh` made: in a trial's batch it waits for that refresh,
+        as it's asked for after it."""
+        if trial.mode:
+            self.table.selectRow(trial.mode - 1)
+        if trial.force is None:
+            return
+        view = self.recovery if trial.tab == v.TAB_RECOVERY else self.time
+        view.reset()
+        view.kind.setCurrentIndex(view.kind.findData(trial.force))
+        if trial.tune and self.full is not None:
+            view.freq.setValue(self.full.modes[trial.tune - 1].omega_n / (2 * np.pi))
+        if view is self.recovery:
+            self.recovery.select(1, 1)  # m2 and k2
+        view.button.click()
 
-    def _on_cut(self, i: int, on: bool) -> None:
-        self._style_cut_buttons()
-        if self.system is not None:
-            self.refresh()
+    def state(self) -> CmsTrial:
+        """The chain and how it's cut and reduced, as the page's state (the cuts and modes fitted to the chain)."""
+        s = self.system
+        wanted = CmsTrial("", "", interfaces=self._interfaces_wanted, kept=tuple(self._kept_wanted))
+        if s is None:
+            return self.bindings.read(replace(wanted, masses=(), springs=(), dampers=()))
+        state = self.bindings.read(replace(wanted, **v.elements(s)))
+        interfaces, _, kept = v.fit(state, s)
+        return replace(state, interfaces=interfaces, kept=kept)
+
+    def practice_state(self) -> CmsTrial:
+        """The page's state: what a practice spec checks."""
+        return self.state()
 
     # ------------------------------------------------------------ inputs
     def set_system(self, system: ChainSystem, full: ModalResult | None = None) -> None:
         """New chain parameters. Recomputed now if visible, else when the page is shown."""
+        if self.system is not None and system.n != self.system.n:
+            self._interfaces_wanted = ()  # a new N starts again from one substructure
         self.system = system
         self.full = full
         self._dirty = True
@@ -1414,208 +715,92 @@ class SubstructuringPage(QtWidgets.QWidget):
         if self._dirty:
             self.refresh()
 
-    def _on_method(self) -> None:
-        self._apply_method()
-        if self.system is not None:
+    def _on_changed(self, field: str) -> None:
+        """A bound control changed: a new method reduces again; the tab only shows."""
+        if field == "method":
+            self._apply_method()
             self.refresh()
 
+    def _on_cut(self, i: int, on: bool) -> None:
+        self._interfaces_wanted = tuple(sorted(set(self._interfaces_wanted) ^ {i}))
+        self.refresh()
+
     def _on_kept(self, s: int, value: int) -> None:
-        if self._updating:
-            return
         self._kept_wanted[s] = value
         self.refresh()
 
     def _set_all_kept(self, value: int) -> None:
-        self._kept_wanted = [value] * len(SUB_NAMES)
+        self._kept_wanted = [value] * len(v.SUB_NAMES)
         self.refresh()
 
     def _on_component_row(self) -> None:
         rows = self.component_table.selectionModel().selectedRows()
         if not rows or not self.components:
-            self.plots.set_component(None)
-            self.plots.set_highlight(self.table.currentRow())
+            self._component = None
+            self._draw_mode()
             return
-        comp = self.components[rows[0].row()]
-        self.plots.component = comp
+        self._component = rows[0].row()
+        comp = self.components[self._component]
         self.table.selectRow(comp.closest - 1)  # shows the coupled mode, which keeps the overlay
-        self.plots.set_highlight(comp.closest - 1)
+        self._draw_mode()
         self.tabs.setCurrentWidget(self.plots)
 
     @coalesce.coalesced
     def _on_row(self) -> None:
-        if self.plots.component is not None and self.table.currentRow() != self.plots.component.closest - 1:
+        comp = self.component
+        if comp is not None and self.table.currentRow() != comp.closest - 1:
             self.component_table.clearSelection()  # a different coupled mode: drop the overlay
-        self.plots.set_highlight(self.table.currentRow())
-        self.compare.set_mode(self.table.currentRow())
+            self._component = None
+        self._draw_mode()
+
+    def _draw_mode(self) -> None:
+        """The mode picked in the table, on the Modes & FRF and Compare methods tabs."""
+        if self.cms is None:
+            return
+        r = self.table.currentRow()
+        self.plots.set_shape(v.shape_view(self.cms, r, self._component))
+        if self.compare.methods is not None:
+            self.compare.set_view(v.convergence_view(self.compare.methods, r))
 
     # ----------------------------------------------------------- compute
+    @coalesce.coalesced
     def refresh(self) -> None:
-        """The controls fitted to the chain now (what's set next checks against them: the interfaces), the model
-        and its views rebuilt in `_rebuild` (once a trial, at its end)."""
         if self.system is None:
             return
         self._dirty = False
-        n = self.system.n
-        self._updating = True
-        try:
-            chain_page.show_count(self.dof, n)
-            self._sync_controls(n)
-        finally:
-            self._updating = False
-        self._rebuild()
-
-    @coalesce.coalesced
-    def _rebuild(self) -> None:
-        if self.system is None:
-            return
         system = self.system
-        n = system.n
+        chain_page.show_count(self.dof, system.n)
         full = self.full if self.full is not None else modal_analysis(system)
         self.full = full
-
-        model: CMSModel | None = None
-        error = ""  # why there is no model
-        cuts = self.interfaces
-        kept = [s.value() for s in self.kept]
-        try:
-            model = component_mode_synthesis(system, cuts, kept, self.method_key)
-        except ValueError as exc:
-            error = str(exc)
-        self.compare.set_system(system, full, cuts, kept)
-        self.model = model
-        self.comparisons = compare_modes(model, full) if model is not None else []
-
-        self.schematic.set_model(n, model)
-        for s, info in enumerate(self.kept_info):
-            info.setText(self._fixed_text(model.substructures[s]) if model else "")
+        self.cms = c = v.reduce(self.state(), full, system)
+        self._sync_controls(c)
+        self.schematic.set_view(v.schematic_view(c))
+        self.summary.setText(paint(v.summary(c)))
+        selected = self.table.currentRow() if self.table.selectedItems() else 0
+        set_rows(self.table, v.comparison_rows(c))
+        self.component_table.clearSelection()
+        self._component = None
+        set_rows(self.component_table, v.component_rows(c))
+        self.component_note.setText(v.component_note(c))
+        self.compare.set_methods(v.methods(c))
+        self.plots.set_frf(v.frf_view(c))
+        self.basis.set_view(v.basis_view(c))
+        model = c.model
         if model is None:
-            reason = error
-            self.summary.setText(f"<b style='color:{colors.poor}'>{reason}</b>")
-            self.table.setRowCount(0)
-            self.component_table.setRowCount(0)
-            self.component_note.setText("")
-            self.matrices.setHtml(f"<p>{reason}</p>")
-            self.plots.set_comparisons([], None)
-            self.plots.set_frf(system, full, None)
-            self.basis.set_model(None)
-            self.time.set_model(None, full, reason)
-            self.recovery.set_model(None, full, reason)
-            self.compare.set_mode(0)  # the other methods may still work
+            self.plots.set_shape(None)
+            methods = self.compare.methods
+            assert methods is not None, "set above"
+            self.compare.set_view(v.convergence_view(methods, 0))  # the other methods may still work
+            self.time.set_model(None, full, c.reason)
+            self.recovery.set_model(None, full, c.reason)
+            self.matrices.setHtml(f"<p>{c.reason}</p>")
             return
-
-        comparisons = self.comparisons
-        self.summary.setText(self._summary(model, comparisons))
-        self.plots.set_comparisons(comparisons, model)
-        self.table.set_rows(comparisons)
-        self.plots.component = None
-        self.components = components = component_modes(model, full)
-        self.component_table.set_rows(components)
-        self.component_note.setText(self._component_note(model, components))
-        self._on_row()
-        self.plots.set_frf(system, full, model)
-        self.basis.set_model(model)
+        self.table.blockSignals(True)
+        self.table.selectRow(min(selected, len(c.comparisons) - 1))
+        self.table.blockSignals(False)
+        self._draw_mode()
         self.time.set_model(model, full)
         self.recovery.set_model(model, full)
         scroll = self.matrices.verticalScrollBar().value()
         self.matrices.setHtml(matrices_html(model, full))
         self.matrices.verticalScrollBar().setValue(scroll)
-
-    def _sync_controls(self, n: int) -> None:
-        """Fit the interface choices and kept-mode ranges to the current N."""
-        if len(self.cut_buttons) != n - 1:  # N changed: start again from one substructure
-            self._build_cut_buttons(n)
-        assert self.system is not None, "the controls follow a chain"
-        ranges = kept_ranges(self.system, self.interfaces, self.method_key)
-        self._build_kept_rows(len(ranges))
-        for spin, (lo, hi), wanted in zip(self.kept, ranges, self._kept_wanted):
-            spin.blockSignals(True)
-            spin.setRange(lo, hi)
-            spin.setValue(int(np.clip(wanted, lo, hi)))
-            spin.setSuffix(f" of {hi}")
-            spin.setEnabled(hi > lo)
-            spin.blockSignals(False)
-
-    @staticmethod
-    def _fixed_text(sub) -> str:
-        if not sub.ni:
-            return "no interior DOFs"
-        freqs = [f"{sig(f)}" if f > 1e-9 else "0" for f in sub.omegas / (2 * math.pi)]
-        kept = ", ".join(freqs[: sub.n_kept]) or "none"
-        rigid = f", {sub.n_rigid} rigid" if sub.n_rigid else ""
-        nxt = f"  (next: {freqs[sub.n_kept]} Hz)" if sub.n_kept < sub.omegas.size else ""
-        return f"kept: {kept}{' Hz' if sub.n_kept else ''}{rigid}{nxt}"
-
-    @staticmethod
-    def _component_note(model: CMSModel, components: list[ComponentMode]) -> str:
-        empty = [s.name for s in model.substructures if not s.ni]
-        note = ""
-        if empty:
-            note = (
-                f"{' and '.join(empty)} has no interior masses, so it is kept as its physical "
-                "boundary DOFs, with no modes of its own. "
-            )
-        if not components:
-            return note
-        if model.free:
-            return note + (
-                "Each substructure's free modes include its interface masses, so the interface moves "
-                "in every one of them. A floating substructure (B) has a rigid-body mode at 0 Hz: it "
-                "carries B's share of every low coupled mode, and is always kept. The "
-                f"{model.name} model keeps the <i>kept</i> rows as its modal coordinates q, and the "
-                "residual flexibility of the others ties them to the boundary DOFs."
-            )
-        return note + (
-            "Coupling through the interface shifts each substructure's modes and mixes them: a "
-            "share well below 100% means the coupled mode is built from several component modes "
-            "plus boundary motion. The Craig–Bampton model keeps the <i>kept</i> rows as its "
-            "modal coordinates q and lets the boundary DOFs do the coupling."
-        )
-
-    @staticmethod
-    def _summary(model: CMSModel, comparisons) -> str:
-        n = model.system.n
-        coords = ", ".join(f"q<sub>{l[2:]}</sub>" if l.startswith("q_") else l for l in model.labels)
-        fewest = model.n_modal == sum(s.n_rigid for s in model.substructures)
-        if not model.free:
-            kind = (
-                "Guyan (static) condensation: no fixed-interface modes kept."
-                if fewest
-                else "All fixed-interface modes kept: no reduction, so the result is exact."
-                if model.n_red == n
-                else ""
-            )
-        elif model.method == "rubin":
-            kind = (
-                ("Fewest modes: only rigid-body modes kept" if model.n_modal else "No modes kept")
-                + "; the residual flexibility stands in for the rest."
-                if fewest
-                else "All the modes there is room for: no reduction, so the result is exact."
-                if model.n_red == n
-                else ""
-            )
-        else:
-            kind = (
-                f"The boundary DOFs have no mass and are condensed out, so the model has "
-                f"<b>{model.omegas.size} modes</b>. "
-            )
-            if model.n_red == n:
-                kind += "Not exact even now: the mass of the discarded modes is dropped."
-        if len(model.substructures) == 1:
-            kind = (
-                "No cut: the whole chain is one substructure, and the tip is its only boundary DOF. "
-                + (
-                    "Its modes with the tip held, plus the static shape of a tip displacement. "
-                    if not model.free
-                    else "Its free-interface modes are the chain's own modes, so the kept ones are exact, "
-                    "and the residual flexibility adds the static response of the rest. "
-                )
-                + kind
-            )
-        worst = max((c.error for c in comparisons if c.error is not None), key=abs, default=0.0)
-        worst_zeta = max((c.zeta_error for c in comparisons if c.zeta_error is not None), key=abs, default=0.0)
-        return (
-            f"{model.name} reduced model: <b>{model.n_red} DOF{'s' if model.n_red != 1 else ''}</b> instead of {n} "
-            f"({model.n_modal} modal + {model.boundary.size} boundary): [{coords}]. {kind} "
-            f"Largest frequency error: <b style='color:{error_color(worst)}'>{sig(100 * worst, plus=True)}%</b>; "
-            f"damping ratio: <b style='color:{error_color(worst_zeta)}'>{sig(100 * worst_zeta, plus=True)}%</b>."
-        )
