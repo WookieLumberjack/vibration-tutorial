@@ -12,6 +12,9 @@ by dragging. Its forces are drawn beside it, on a mass held still (`free_body_vi
 The motion is drawn magnified (the scale bar under it): the largest recent swing fills `SWING` display units. The
 scale holds still under the hand, so a pluck doesn't rescale as it's let go.
 
+The mass is drawn in its `role`'s color (`mass.0` by default; Numerical integration's are its schemes'). Shown at
+`x = None` it's gone (a run that blew up): only the ghost is drawn.
+
 Working on it: `tests/test_sdof_page.py` drags the grips and plucks with synthetic mouse events and checks the page
 follows. Colors come through `style.role`, so `apply_theme` redraws them.
 """
@@ -28,6 +31,7 @@ from ..view_models.text import number as sig
 from .animation import damper_path, spring_path
 from .drag import Grabbable
 from .style import colors, text_on
+from .style import role as role_color
 
 REST_X = 1.3  # the mass's center at rest (display units; the wall at 0)
 SIDE = 0.42  # the reference mass's side
@@ -55,8 +59,9 @@ class LiveMassView(Grabbable, pg.PlotWidget):
     grip_moved = QtCore.Signal(str, float)  # the grip, display units dragged since it was taken
     grip_released = QtCore.Signal(str)
 
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+    def __init__(self, parent: QtWidgets.QWidget | None = None, role: str = "mass.0") -> None:
         super().__init__(parent)
+        self.role = role
         self.setAccessibleName("The mass on its spring and damper, moving")
         self.setToolTip(TIP)
         self.setMouseTracking(True)
@@ -109,11 +114,12 @@ class LiveMassView(Grabbable, pg.PlotWidget):
         for item in (self.hatch, self.spring, self.damper):
             item.setPen(pen)
         self.rest.setPen(pg.mkPen(colors.grey, width=1))
-        self.block.setBrush(pg.mkBrush(colors.mass[0]))
+        fill = role_color(self.role)
+        self.block.setBrush(pg.mkBrush(fill))
         self.block.setPen(pg.mkPen(colors.structure, width=1.5))
         self.ghost.setBrush(QtGui.QBrush(QtCore.Qt.BrushStyle.NoBrush))
         self.ghost.setPen(pg.mkPen(colors.grey, width=2, style=QtCore.Qt.PenStyle.DashLine))
-        self.mass_label.setColor(text_on(colors.mass[0]))
+        self.mass_label.setColor(text_on(fill))
         for label in (self.k_label, self.c_label):
             label.setColor(colors.muted)
         for grip in self.grips.values():
@@ -142,9 +148,14 @@ class LiveMassView(Grabbable, pg.PlotWidget):
         target = SWING / max(peak, MIN_PEAK)
         self.gain = target if at_once or target < self.gain else self.gain + 0.03 * (target - self.gain)
 
-    def show(self, x: float, ghost: float | None = None) -> None:
-        """The mass at displacement x (m); `ghost`, another mass's displacement, outlined."""
-        self._place(self.gain * x)
+    def show(self, x: float | None, ghost: float | None = None) -> None:
+        """The mass at displacement x (m), or gone (None); `ghost`, another mass's displacement, outlined."""
+        gone = x is None
+        for item in (self.block, self.mass_label, self.spring, self.damper, self.k_label, self.c_label):
+            item.setVisible(not gone)
+        for grip in self.grips.values():
+            grip.setVisible(not gone)
+        self._place(self.gain * (x if x is not None else (ghost or 0.0)))
         self.ghost.setVisible(ghost is not None)
         if ghost is not None:
             s = self._side

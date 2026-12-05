@@ -162,10 +162,13 @@ model's $x_b(t)$, so it keeps every interior mode and its only error is the erro
 
 What the usual time-stepping schemes do to a vibration: central difference, Newmark (average and linear
 acceleration), HHT-α, Runge–Kutta 4 and explicit Euler, against the exact first-order-hold update the app
-uses. A run at any step per period beside the exact motion, each scheme's spectral radius, period error
-and numerical damping against ωΔt, and a stiff second mode that breaks the explicit schemes.
+uses. The oscillator runs live: two schemes, picked as it runs, each step their own copy of the mass, which jumps
+once a step against a dashed outline of the true motion, its steps dots on the trace. Change Δt, m, k or c, or hang
+a stiff second mode on, while it runs; a scheme past its limit blows up, and a pluck starts it again. The spectral
+radius, period error and numerical damping against Δt/T are built by hand: each run lands a point measured from its
+own steps, and dragging the step on the plot tries another Δt, with the amplification matrices' curves to compare.
 
-![Numerical integration page at 3 steps a period (ωΔt = 2.09): central difference, past its limit ωΔt ≤ 2, blows up by 2.5 s, while Newmark's average acceleration stays bounded with its period 30 % long](images/numerical_integration.png)
+![Numerical integration page at 3 steps a period (ωΔt = 2.09): central difference, past its limit ωΔt ≤ 2, has blown up at 838 ms, while Newmark's average acceleration runs on with its period 30 % long; each run's measured ρ on its theory curve](images/numerical_integration.png)
 
 ---
 

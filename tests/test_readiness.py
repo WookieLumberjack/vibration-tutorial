@@ -602,6 +602,41 @@ def _mounts() -> Ready:
     )
 
 
+def _integration_views(state):
+    from vib_tutorial.view_models import integration as v
+
+    live = v.live(state)
+    recorder = v.SpectralRecorder()
+    for _ in range(60):
+        live.advance(1 / 60)
+        recorder.take(live)
+    return (
+        v.info(live.model),
+        v.step_text(live.model, live.h),
+        v.body_view(live),
+        v.time_view(live),
+        v.error_view(live),
+        v.scheme_rows(live),
+        v.limit_text(live.schemes),
+        *(v.spectral_view(tab, live, recorder, theory) for tab in range(3) for theory in (False, True)),
+    )
+
+
+def _integration() -> Ready:
+    from vib_tutorial.gui import integration_trials
+    from vib_tutorial.view_models.integration import IntegrationTrial
+
+    return Ready(
+        "integration_page",
+        lambda: IntegrationTrial("", ""),
+        lambda setup: IntegrationTrial("", "", **setup),
+        _integration_views,
+        lambda: integration_trials.TRIALS,
+        lambda: integration_trials.PROBLEMS,
+        qt_free_notes=True,
+    )
+
+
 READY = {
     r.page: r
     for r in (
@@ -619,6 +654,7 @@ READY = {
         _coupling(),
         _cms(),
         _mounts(),
+        _integration(),
     )
 }
 QT_FREE_NOTES = ["glossary", *(name for name, r in READY.items() if r.qt_free_notes)]

@@ -1,779 +1,564 @@
-"""Numerical integration page: what a time-stepping scheme does to a vibration, and why the app steps exactly.
+"""Numerical integration page (#478 Phase 4): what a time-stepping scheme does to a vibration, watched as it steps.
 
-Left: the oscillator (optionally with a stiff second mode), the time step, the start and the force, and which
-schemes to run. Center: the first mass's motion by each scheme against the closed form, and each one's error.
-Right: each scheme's spectral radius, period error and numerical damping against Δt/T, with the step set marked
-for each mode. The page has its own model (core/integration.py).
+The oscillator runs live (`view_models/live_integration.LiveIntegration`): its true motion in closed form, and two
+schemes stepping it beside it, each in a slot the reader picks (A and B). Left: the oscillator (m, k, c, and a
+stiff mode hung from it), the force, the step and the two schemes, then the Things to try (setups to go back to;
+their predictions asked once the reader has handled the run). Center: each scheme's mass (the Single oscillator's
+`live_body`, in its slot's color), jumping once a step and waiting for the next, against a dashed outline of where
+the mass really is; pluck either, or drag its grips to change m, k and c as it runs. Under them the run's controls,
+the first mass's displacement (the true motion as a line, each scheme's steps as dots) and each scheme's error.
+Right: the Spectral radius, Period error and Numerical damping against Δt/T, built by hand (#478 item 3): each run
+lands a point measured from its own steps, and dragging the step line on the plot tries another Δt; the theory's
+curves come on with *Show the theory*. Then the Theory.
+
+What the page shows is `view_models/integration.py`'s and `live_integration.py`'s; its trials, problems, tips and
+notes are `integration_trials.py`'s (no Qt). The controls are bound to the state (`IntegrationTrial`) by
+`bindings.Bindings`, so Defaults round-trips by construction. The start x₀ isn't a control: a trial sets it, a
+pluck replaces it, and Reset goes back to it.
+
+Working on it: `tests/test_integration_page.py` (the page live: the strobe, a step dragged landing points, a blow
+up and a pluck, a live change of k keeping Δt, the schemes picked, predictions after play, Defaults),
+`test_live_integration.py` (the Qt-free run), `test_integration_view.py` (the panels), `test_readiness.py`.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.integration import (
-    SCHEMES,
-    STABLE_LIMIT,
-    TWO_PI,
-    Load,
-    Model,
-    Scheme,
-    exact,
-    simulate,
-    spectral,
-    spectral_curves,
-)
-from ..core.practice import Prediction, Problem, Question, Requirement, at_most, kept, number, pick, rounded
+from ..core.integration import SCHEMES, Scheme
+from ..view_models import integration as view
+from ..view_models.grips import Grip
+from ..view_models.integration import TABS, IntegrationTrial, SpectralRecorder
+from ..view_models.live_integration import COL, period
+from ..view_models.text import fmt, tint
 from ..view_models.text import number as sig
-from . import coalesce, integration_figures, settle_plots
-from .lesson import (
-    Form,
-    TrialBox,
-    column,
-    connect_all,
-    fmt,
-    note_label,
-    plot,
-    readout_label,
-    set_quietly,
-    stack,
-    theory,
-    three_panes,
+from . import coalesce
+from .bindings import Bindings
+from .drag import DragLine
+from .frame_loop import FrameLoop
+from .integration_trials import (
+    BODY_TIP,
+    ERROR_TIP,
+    NOTES_HTML,
+    PROBLEMS,
+    SPECTRAL_TIP,
+    STEP_TIP,
+    TIME_TIP,
+    TIPS,
+    TRIALS,
 )
-from .links import load_notes, page_link
-from .style import colors
-from .theming import add_legend
-from .trials_text import trials_html
+from .layouts import FlowLayout
+from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, three_panes
+from .live_body import LiveMassView
+from .live_parts import ChangeMarks, run_row
+from .notes_view import NotesBrowser
+from .plots import SteadyRange
+from .scrub import Scrub
+from .style import colors, paint, role
+from .transport import Transport
 
-TAB_RADIUS, TAB_PERIOD, TAB_DAMPING = range(3)
-MOST_STEPS = 20000  # per scheme per run
-RATIOS = np.logspace(-2, 1, 241)  # Δt/T for the spectral plots
-POINTS = 2000  # of the closed form drawn
+__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "IntegrationPage"]
 
-
-@dataclass(frozen=True)
-class IntegrationTrial:
-    name: str
-    note: str
-    per_period: float = 10.0  # Δt = T₁ / this
-    periods: float = 10.0
-    damping: float = 0.0
-    stiff_hz: float = 0.0
-    x0: float = 0.01
-    force: float = 0.0
-    freq_hz: float = 2.0
-    schemes: tuple[Scheme, ...] = (Scheme.CENTRAL, Scheme.AVERAGE, Scheme.LINEAR, Scheme.RK4)
-    alpha: float = -0.1
-    tab: int = TAB_PERIOD
-    mass: float = 1.0
-    stiffness: float = 400.0
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
-
-TRIALS = (
-    IntegrationTrial(
-        "Ten steps a period",
-        "1 kg on 400 N/m (3.18 Hz), let go from 10 mm, ten steps a period. No scheme blows up, but each gets the "
-        "period wrong: central difference 1.7 % short, Newmark's average acceleration 3.2 % long, linear "
-        "acceleration 1.6 % long, RK4 0.11 % long. Over ten periods those errors pile up as phase: the "
-        "average-acceleration solution is a third of a cycle behind. RK4's amplitude also shrinks, by "
-        "0.065 % damping that nobody put in.",
-    ),
-    IntegrationTrial(
-        "Central difference's limit: Δt < T/π",
-        "Central difference is explicit, and stable only for <m>ωΔt ≤ 2</m>, <m>Δt ≤ T/π</m>. At 3.0 steps a period "
-        "(<m>ωΔt</m> = 2.09) its error doubles every few steps and the run stops; at 3.2 (<m>ωΔt</m> = 1.96) it is stable "
-        "but its period is 29 % short. Newmark's average acceleration runs at any step, its period 30 % long.",
-        per_period=3.0,
-        schemes=(Scheme.CENTRAL, Scheme.AVERAGE),
-        tab=TAB_RADIUS,
-    ),
-    IntegrationTrial(
-        "One step a period",
-        "<m>Δt = T</m>. Average acceleration is unconditionally stable: the amplitude holds at 10 mm, but the motion it "
-        "computes has a period 2.5 times too long, nothing like the oscillator's. Linear acceleration needs "
-        "<m>ωΔt ≤ 2√3</m> (<m>Δt ≤ 0.55T</m>) and blows up. Stable is not the same as accurate.",
-        per_period=1.0,
-        periods=10.0,
-        schemes=(Scheme.AVERAGE, Scheme.LINEAR),
-        tab=TAB_RADIUS,
-        predict=Prediction(
-            "Δt = T: one step a period. What does the motion Newmark's average acceleration computes do?",
-            (
-                "It follows the true motion closely",
-                "It dies away",
-                "It blows up",
-                "It keeps its amplitude, its period far too long",
-            ),
-            3,
-            why=(
-                "Stable isn't accurate: at one step a period the method can't follow a swing at all, and its period comes out 2.5 times too long.",
-                'Average acceleration adds no numerical damping at any step: the amplitude holds at 10 mm.',
-                "That's linear acceleration, which needs Δt ≤ 0.55T. Average acceleration is unconditionally stable.",
-                '',
-            ),
-        ),
-    ),
-    IntegrationTrial(
-        "RK4's numerical damping",
-        "Five steps a period. RK4 is the most accurate here in period (1.1 % long), but it shrinks the "
-        "amplitude by 2.2 % a step: numerical damping of <m>ζ̄</m> = 1.8 %, so after ten periods only 33 % is left. "
-        "Average acceleration keeps the amplitude exactly, its period 12 % long.",
-        per_period=5.0,
-        schemes=(Scheme.AVERAGE, Scheme.RK4),
-        tab=TAB_DAMPING,
-    ),
-    IntegrationTrial(
-        "Explicit Euler grows",
-        "Fifty steps a period, which would be plenty for any other scheme. Explicit Euler steps along the "
-        "tangent, which always points outwards from the circle the motion should go round: the amplitude grows "
-        "by 0.8 % a step, 48 % a period, 50 times over ten periods. Its spectral radius is above 1 at every "
-        "<m>Δt</m> for an undamped oscillator.",
-        per_period=50.0,
-        schemes=(Scheme.EULER, Scheme.CENTRAL),
-        tab=TAB_RADIUS,
-    ),
-    IntegrationTrial(
-        "A stiff mode beside the slow one",
-        "A 0.1 kg mass on a stiff spring hangs from the first: a 1049 Hz mode beside the 3.03 Hz one, as a fine "
-        "mesh has. The run takes 50 steps per period of the slow mode, which gives the stiff one <m>ωΔt</m> = 43, a "
-        "seventh of a step per period. Central difference and RK4 blow up within 20 ms, although nothing that "
-        "matters happens up there. Average acceleration doesn't: what limits an explicit step is the fastest mode "
-        "in the model, not the one you want.",
-        per_period=50.0,
-        periods=5.0,
-        stiff_hz=1000.0,
-        schemes=(Scheme.CENTRAL, Scheme.RK4, Scheme.AVERAGE),
-        tab=TAB_RADIUS,
-        predict=Prediction(
-            "A light mass on a stiff spring adds a 1049 Hz mode beside the 3.03 Hz one. Stepped by central difference"
-            " with 50 steps per period of the slow mode, what happens?",
-            (
-                "It runs, the stiff mode's period wrong",
-                "It runs, the stiff mode damped out",
-                "It runs, the slow mode accurate",
-                "It blows up",
-            ),
-            3,
-            why=(
-                'Below ωΔt = 2 it would be; at 43 the stiff mode is unstable and grows every step.',
-                "Central difference adds no damping: past its limit of ωΔt = 2 a mode grows every step; it isn't damped.",
-                "An explicit step has to resolve every mode in the model. The stiff one's ωΔt = 43 is far past central difference's limit of 2, so it blows up whatever the slow mode does.",
-                '',
-            ),
-        ),
-    ),
-    IntegrationTrial(
-        "HHT-α damps what it can't resolve",
-        "The same stiff mode. It is in the closed form too (let go from rest, <m>m<sub>1</sub></m> sets it ringing), but no step "
-        "this long can follow it, so average acceleration turns it into jagged noise that never dies (<m>ρ</m> = 1 at "
-        "any step). HHT-α with <m>α</m> = −0.3 has <m>ρ</m> = 0.57 a step at <m>ωΔt</m> = 43: the noise is gone within a few steps, "
-        "and the 3.03 Hz mode loses only <m>ζ̄</m> = 0.004 %. That is what finite-element codes use it for.",
-        per_period=50.0,
-        periods=5.0,
-        stiff_hz=1000.0,
-        schemes=(Scheme.AVERAGE, Scheme.HHT),
-        alpha=-0.3,
-        tab=TAB_DAMPING,
-    ),
-    IntegrationTrial(
-        "The exact update and a sine force",
-        "A 1 N sine at 2 Hz from rest, ten steps a period. The first-order-hold update every other page uses is "
-        "exact for the oscillator at any Δt; its only error comes from treating the force as straight between "
-        "samples: 1.3 % of the swing here. RK4's error is 3 %; central difference's and average "
-        "acceleration's, 41 and 61 %: the start sets the undamped mass ringing at its natural frequency as well, and their "
-        "period errors put that ringing out of phase.",
-        x0=0.0,
-        force=1.0,
-        schemes=(Scheme.FOH, Scheme.CENTRAL, Scheme.AVERAGE, Scheme.RK4),
-        tab=TAB_PERIOD,
-    ),
-)
-
-# ------------------------------------------------------------------ practice problems
-# Each question's numbers are printed round, and its answer is worked from them as printed.
-
-
-def _central_limit(rng: np.random.Generator) -> Question:
-    m, k = pick(rng, (0.5, 1, 2, 5)), pick(rng, (100, 400, 1000, 2500))
-    w = math.sqrt(k / m)
-    dt = 2 / w
-    return Question(
-        f"A {sig(m, 6)} kg mass on a {sig(k, 6)} N/m spring, undamped, stepped by central difference. What is the longest time "
-        "step that stays stable?",
-        1000 * dt,
-        f"Central difference is stable while ωΔt ≤ 2. ω = √(k/m) = {number(w)} rad/s, so Δt ≤ 2/ω = "
-        f"{number(1000 * dt)} ms: T/π, with T = {number(1000 * TWO_PI / w)} ms.",
-        unit="ms",
-        setup=dict(mass=m, stiffness=k, per_period=3.2, schemes=(Scheme.CENTRAL,), tab=TAB_RADIUS),
-    )
-
-
-def _average_period(rng: np.random.Generator) -> Question:
-    n = int(pick(rng, (4, 5, 8, 10, 20)))
-    O = TWO_PI / n
-    error = 100 * spectral(Scheme.AVERAGE, O).period_error
-    return Question(
-        f"Newmark's average acceleration steps an undamped oscillator with {n} steps a period. By how many percent "
-        "does the period it computes come out long?",
-        error,
-        f"Its amplification matrix turns the motion by θ = 2 arctan(Ω/2) a step, against Ω = ωΔt = 2π/{n} = "
-        f"{number(O)}: θ = {number(2 * math.atan(O / 2))}. The period is Ω/θ = {number(1 + error / 100, 4)} times "
-        f"the true one, {number(error)} % long. (About Ω²/12 = {number(100 * O * O / 12)} % for small steps.)",
-        unit="%",
-        tolerance=0.02,
-        setup=dict(per_period=float(n), schemes=(Scheme.AVERAGE,), tab=TAB_PERIOD),
-    )
-
-
-def _euler_growth(rng: np.random.Generator) -> Question:
-    n = int(pick(rng, (20, 50, 100, 200)))
-    O = TWO_PI / n
-    growth = 100 * ((1 + O * O) ** (n / 2) - 1)
-    return Question(
-        f"Explicit Euler steps an undamped oscillator with {n} steps a period. By how many percent does the "
-        "amplitude grow over one period?",
-        growth,
-        f"Its amplification matrix I + AΔt has |λ| = ρ = √(1 + Ω²), Ω = 2π/{n} = {number(O)}: ρ = "
-        f"{number(math.sqrt(1 + O * O), 5)} a step, ρ<sup>{n}</sup> = {number(1 + growth / 100, 4)} a period, "
-        f"{number(growth)} % up.",
-        unit="%",
-        tolerance=0.02,
-        setup=dict(per_period=float(n), schemes=(Scheme.EULER,), tab=TAB_RADIUS),
-    )
-
-
-def _rk4_damping(rng: np.random.Generator) -> Question:
-    n = int(pick(rng, (4, 5, 6, 8, 10)))
-    O = TWO_PI / n
-    s = spectral(Scheme.RK4, O)
-    return Question(
-        f"Classical Runge–Kutta (RK4) steps an undamped oscillator with {n} steps a period. What damping ratio does "
-        "the motion it computes have?",
-        100 * s.damping,
-        f"Its amplification matrix is the Taylor series of e<sup>AΔt</sup> to Ω⁴/24, Ω = 2π/{n} = {number(O)}; its "
-        f"eigenvalues have ρ = {number(s.radius, 5)} a step, and ζ̄ = −ln ρ / |ln λ| = {number(100 * s.damping)} %: "
-        "damping nobody put in.",
-        unit="%",
-        tolerance=0.03,
-        setup=dict(per_period=float(n), schemes=(Scheme.RK4,), tab=TAB_DAMPING),
-    )
-
-
-def _stiff_steps(rng: np.random.Generator) -> Question:
-    stiff = pick(rng, (500, 1000, 2000))
-    f = Model(stiff_hz=stiff).frequencies_hz()
-    slow, fast = rounded(f[0]), rounded(f[-1])
-    steps = math.pi * fast / slow
-    return Question(
-        f"A model's modes are at {number(slow)} Hz and {number(fast)} Hz. Stepped by central difference, how many "
-        f"steps per period of the {number(slow)} Hz mode does it need at least to stay stable?",
-        steps,
-        f"The step has to keep ωΔt ≤ 2 for the fastest mode: Δt ≤ 1/(π × {number(fast)}) = "
-        f"{number(1000 / (math.pi * fast))} ms. The slow mode's period is {number(1000 / slow)} ms, so that's "
-        f"π × {number(fast)}/{number(slow)} = {number(steps)} steps a period, though nothing that matters happens up "
-        "there.",
-        unit="steps",
-        tolerance=0.02,
-        setup=dict(stiff_hz=stiff, per_period=50.0, periods=2.0, schemes=(Scheme.CENTRAL,), tab=TAB_RADIUS),
-    )
-
-
-def _halve_step(rng: np.random.Generator) -> Question:
-    return Question(
-        "Central difference with ten steps a period gets the period 1.7 % short. What happens to that error at twenty "
-        "steps a period?",
-        0,
-        "It falls about four times, to 0.41 %: central difference is second order, its period error ≈ −(ωΔt)²/24.",
-        choices=("It falls about four times", "It halves", "It stays about the same", "It falls about sixteen times"),
-        why=(
-            "",
-            "Central difference is second order: its period error goes as (ωΔt)², so half the step gives a quarter.",
-            "The error depends on the step, as (ωΔt)²/24: half the step, a quarter of the error.",
-            "That would be a fourth-order method; central difference is second order.",
-        ),
-        setup=dict(per_period=20.0, schemes=(Scheme.CENTRAL,), tab=TAB_PERIOD),
-        predict=True,
-    )
-
-
-def _one_step(rng: np.random.Generator) -> Question:
-    return Question(
-        "Newmark's average acceleration steps an undamped oscillator one step a period (Δt = T). What does the motion "
-        "it computes do?",
-        0,
-        "Its amplitude holds (ρ = 1 at any step: unconditionally stable), but its period is 2.5 times too long, "
-        "nothing like the oscillator's. Stable is not accurate.",
-        choices=(
-            "It keeps its amplitude, with the period far too long",
-            "It blows up",
-            "It dies away",
-            "It follows the true motion closely",
-        ),
-        why=(
-            "",
-            "Average acceleration is unconditionally stable: ρ = 1 at any step, for an undamped oscillator.",
-            "Average acceleration adds no numerical damping: ρ = 1 at any step.",
-            "One step a period can't follow a swing: the scheme's period comes out 2.5 times too long. Stable "
-            "isn't accurate.",
-        ),
-        setup=dict(per_period=1.0, schemes=(Scheme.AVERAGE,), tab=TAB_RADIUS),
-        predict=True,
-    )
-
-
-def _stiff_explicit(rng: np.random.Generator) -> Question:
-    return Question(
-        "A light mass on a stiff spring adds a 1049 Hz mode beside the 3.03 Hz one. Stepped by central difference "
-        "with 50 steps per period of the slow mode, what happens?",
-        0,
-        "It blows up within a few steps: the stiff mode has ωΔt = 43, far past central difference's 2. What "
-        "limits an explicit step is the fastest mode in the model.",
-        choices=(
-            "It blows up",
-            "It runs, the slow mode accurate",
-            "It runs, the stiff mode damped out",
-            "It runs, the stiff mode's period wrong",
-        ),
-        why=(
-            "",
-            "An explicit step has to resolve every mode in the model. The stiff one's ωΔt = 43 is far past "
-            "central difference's limit of 2, so it blows up whatever the slow mode does.",
-            "Central difference adds no damping: past its limit of ωΔt = 2 a mode grows every step; it isn't damped.",
-            "Below ωΔt = 2 it would be; at 43 the stiff mode is unstable and grows every step.",
-        ),
-        setup=dict(per_period=50.0, periods=5.0, stiff_hz=1000.0, schemes=(Scheme.CENTRAL,), tab=TAB_RADIUS),
-        predict=True,
-    )
-
-
-def _exact_big_step(rng: np.random.Generator) -> Question:
-    return Question(
-        "The exact (FOH) update steps a free, damped oscillator with two steps a period. How far off are the values "
-        "it computes at the steps?",
-        0,
-        "Not at all, round-off aside: e<sup>AΔt</sup> is the oscillator's own free motion over a step, at any Δt. "
-        "Only a force varying between samples brings in an error.",
-        choices=("They're exact", "A few percent", "It's unstable at that step", "Its period comes out long"),
-        why=(
-            "",
-            "The exact update is the oscillator's own free motion over a step, e<sup>AΔt</sup>, at any Δt: "
-            "nothing is approximated.",
-            "e<sup>AΔt</sup> of a damped oscillator shrinks at any step: it can't be unstable.",
-            "That's what an approximate scheme such as average acceleration does at a big step; the exact update "
-            "has no period error.",
-        ),
-        setup=dict(per_period=2.0, damping=0.8, schemes=(Scheme.FOH, Scheme.AVERAGE), tab=TAB_PERIOD),
-        predict=True,
-    )
-
-
-def _step_spec(rng: np.random.Generator) -> Question:
-    stiff = pick(rng, (500, 1000, 2000))
-    worst = pick(rng, (0.5, 1, 2))  # % period error
-    O = TWO_PI / np.arange(1, 1000, 0.1)
-    fewest = TWO_PI / O[np.argmax([100 * spectral(Scheme.AVERAGE, o).period_error <= worst for o in O])]
-    most = math.ceil(1.25 * fewest)
-
-    def goal(t: IntegrationTrial):
-        f = Model(t.mass, t.stiffness, t.damping, t.stiff_hz).frequencies_hz()
-        h = 1 / (f[0] * t.per_period)
-        run = [s for s in t.schemes]
-        rows = [(s, [spectral(s, TWO_PI * v * h, 0.0, t.alpha) for v in f]) for s in run]
-        radius = max((r.radius for _, sp in rows for r in sp), default=math.nan)
-        errors = [abs(sp[0].period_error) for _, sp in rows]
-        error = 100 * max((e if math.isfinite(e) else math.inf for e in errors), default=math.nan)
-        return (
-            kept("Mass", t.mass, 1.0, "kg"),
-            kept("Stiffness", t.stiffness, 400.0, "N/m"),
-            kept("Stiff mode", t.stiff_hz, stiff, "Hz"),
-            Requirement(
-                "A stepping scheme, not the exact update",
-                ", ".join(s.value for s in run) or "none",
-                bool(run) and Scheme.FOH not in run,
-            ),
-            Requirement(
-                "Every scheme run stable at both modes (ρ ≤ 1)", f"ρ = {number(radius, 4)}", radius <= 1 + 1e-9
-            ),
-            at_most("The slow mode's period error", error, worst, "%"),
-            at_most("Steps a period", t.per_period, most),
-        )
-
-    return Question(
-        f"The 1 kg, 400 N/m oscillator has a stiff {sig(stiff, 6)} Hz mode hung from it. Choose the schemes and the step so "
-        f"that every scheme run is stable and gets the slow mode's period within {sig(worst, 6)} %, with no more than "
-        f"{most} steps a period (not the exact update: it's a stand-in for a nonlinear model).",
-        0,
-        f"An explicit scheme needs ωΔt ≤ 2 or so at the stiff mode, hundreds of steps a period, so it has to be "
-        f"implicit. Newmark's average acceleration's period error ≈ (ωΔt)²/12 is under {sig(worst, 6)} % from "
-        f"{number(fewest)} steps a period; {most} steps with it alone meet the spec (HHT-α, a little longer, may too).",
-        setup=dict(stiff_hz=stiff, per_period=50.0, periods=5.0, schemes=(Scheme.CENTRAL, Scheme.RK4)),
-        goal=goal,
-        design=dict(stiff_hz=stiff, per_period=float(most), periods=5.0, schemes=(Scheme.AVERAGE,)),
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "integration_page", f"See {page_link('integration_page', anchor, section)}.", make)
-    for key, title, anchor, section, make in (
-        ("central-limit", "Central difference's step", "central", "Central difference", _central_limit),
-        ("average-period", "Average acceleration's period", "newmark", "Newmark and HHT-α", _average_period),
-        ("euler-growth", "Explicit Euler's growth", "rk4", "Runge–Kutta", _euler_growth),
-        ("rk4-damping", "RK4's numerical damping", "rk4", "Runge–Kutta", _rk4_damping),
-        ("stiff-steps", "A stiff mode's toll", "central", "Central difference", _stiff_steps),
-        ("halve-step", "Predict: half the step", "central", "Central difference", _halve_step),
-        ("one-step", "Predict: one step a period", "newmark", "Newmark and HHT-α", _one_step),
-        ("stiff-explicit", "Predict: a stiff mode", "central", "Central difference", _stiff_explicit),
-        ("exact-big-step", "Predict: the exact update", "exact", "The exact update", _exact_big_step),
-        ("step-spec", "Spec: a scheme and a step", "newmark", "Newmark and HHT-α", _step_spec),
-    )
-)
-
-TIPS = {
-    "mass": "<p>The mass m.</p>",
-    "stiffness": "<p>The spring k.</p>",
-    "damping": "<p>The damper c.</p>",
-    "stiff": "<p>A second mass, a tenth of the first, hung from it on a spring stiff enough that alone it would "
-    "vibrate at this frequency: a mode far above the first, as a fine mesh has. 0: none.</p>",
-    "per_period": "<p>The time step, as steps per period of the first mode: Δt = T₁ / this.</p>",
-    "periods": "<p>How long to run, in periods of the first mode.</p>",
-    "x0": "<p>The first mass starts here, at rest.</p>",
-    "force": "<p>A sine force F sin 2πft on the first mass.</p>",
-    "freq": "<p>Its frequency.</p>",
-    "alpha": "<p>HHT-α's α, from −1/3 to 0 (0 is the average acceleration scheme): the more negative, the more "
-    "it damps motion it can't resolve.</p>",
-    "schemes": "<p>Which schemes to run.</p>",
+PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
+SYSTEM_FIELDS = ("mass", "stiffness", "damping", "stiff_hz")
+GRIPS = {  # the Single oscillator's
+    "mass": Grip("mass", 0.01, 1e4, per=0.4),
+    "stiffness": Grip("stiffness", 0.01, 1e8, per=0.3),
+    "damping": Grip("damping", 0.01, 1e6, per=0.3, zero_below=0.02),
 }
-TIME_TIP = (
-    "<p>The first mass's displacement by each scheme (dots at the steps), against the closed form "
-    "(dashed). A scheme that blows up stops.</p>"
-)
-ERROR_TIP = "<p>Each scheme's error against the closed form.</p>"
-RADIUS_TIP = (
-    "<p>The spectral radius ρ of each scheme's one-step map of a free, undamped vibration against "
-    "Δt/T: above 1 the motion grows every step (unstable); below 1 the scheme damps it. The dotted lines "
-    "are the step set, for each mode.</p>"
-)
-PERIOD_TIP = "<p>The period of the motion each scheme computes, against the true one, against Δt/T.</p>"
-DAMPING_TIP = (
-    "<p>The damping ratio of the motion each scheme computes for an undamped oscillator (numerical "
-    "damping), against Δt/T. Negative: it grows.</p>"
-)
-
-NOTES_HTML = load_notes("integration", figures=integration_figures.FIGURES, trials=trials_html(TRIALS))
+RATIO_BOUNDS = (0.01, 10.0)  # Δt/T the step line drags between (the plots' span)
 
 
-class IntegrationPage(QtWidgets.QWidget):
-    """Controls on the left, the motion and its error in the center, the schemes' curves on the right."""
-
-    follows_chain = False  # MainWindow: this page has its own model, not the chain
+class SpectralPanel(QtWidgets.QWidget):
+    """One spectral tab: the points the runs measured, the theory's curves, the step to drag (see the module)."""
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.model = Model()
-        self.load = Load()
-        self.T = self.h = 1.0  # set from the inputs below
+        v = QtWidgets.QVBoxLayout(self)
+        self.theory = QtWidgets.QCheckBox("Show the theory")
+        self.theory.setToolTip(TIPS["theory"])
+        self.clear_button = QtWidgets.QPushButton("Clear points")
+        self.clear_button.setToolTip(TIPS["clear"])
+        buttons = FlowLayout()
+        buttons.add(self.clear_button, self.theory)
+        v.addLayout(buttons)
+        self.plot = plot("", None, "Δt / T", None, log_x=True, height=200)
+        self.plot.setToolTip(SPECTRAL_TIP)
+        self.plot.setMouseEnabled(x=False, y=False)
+        self.plot.enableAutoRange(False)
+        self.plot.setXRange(math.log10(RATIO_BOUNDS[0]), math.log10(RATIO_BOUNDS[1]), padding=0)
+        self.curves = [pg.PlotDataItem() for _ in view.ROLES]
+        self.points = [pg.PlotDataItem(pen=None, symbol="o", symbolSize=9) for _ in view.ROLES]
+        self.faded = pg.PlotDataItem(pen=None, symbol="o", symbolSize=7)
+        self.unit_line = pg.InfiniteLine(angle=0, pos=1.0)
+        self.others = pg.InfiniteLine(angle=90)  # the stiff mode's Δt/T
+        self.step = DragLine(STEP_TIP, log=True, bounds=RATIO_BOUNDS, role="strong")
+        self.step.clearMarkers()
+        self.step.addMarker("<|>", position=0.985, size=12)  # at the top: clear of the points (a blown ρ of 1.84)
+        for item in (self.unit_line, self.others, *self.curves, self.faded, *self.points, self.step):
+            self.plot.addItem(item)
+        self.note = note_label()
+        v.addWidget(self.plot, 1)
+        v.addWidget(self.note)
+        self._range: tuple[float, float] | None = None
 
-        self.trials = TrialBox(
-            [t.name for t in TRIALS],
-            "<p>Each sets up the oscillator, the step and the schemes to show one idea from the Theory tab.</p>",
-            predictions=[t.predict for t in TRIALS],
-        )
-        self.trials.picked.connect(self.load_trial)
+    def apply_theme(self) -> None:
+        for i, r in enumerate(view.ROLES):
+            color = role(r)
+            self.curves[i].setPen(pg.mkPen(color, width=2))
+            self.points[i].setSymbolBrush(pg.mkBrush(color))
+            self.points[i].setSymbolPen(pg.mkPen(colors.structure, width=1))
+        self.faded.setSymbolBrush(pg.mkBrush(colors.faint))
+        self.faded.setSymbolPen(pg.mkPen(colors.grey, width=1))
+        self.unit_line.setPen(pg.mkPen(colors.faint, width=1))
+        self.others.setPen(pg.mkPen(colors.grey, width=1.5, style=QtCore.Qt.PenStyle.DotLine))
+        self.step.apply_theme()
 
+    def draw(self, v: view.SpectralView) -> None:
+        self.plot.setTitle(v.title)
+        self.plot.setLabel("left", v.left, units=v.units)
+        if v.y_range != self._range:
+            self._range = v.y_range
+            self.plot.setYRange(*v.y_range, padding=0)
+        self.unit_line.setVisible(v.unit_line is not None)
+        by_role = {c.role: c for c in v.curves}
+        for i, r in enumerate(view.ROLES):
+            c = by_role.get(r)
+            self.curves[i].setData(*((c.x, c.y) if c is not None else ([], [])))
+        mine = {m.role: m for m in v.points if not m.faded}
+        for i, r in enumerate(view.ROLES):
+            m = mine.get(r)
+            self.points[i].setData(*((m.x, m.y) if m is not None else ([], [])))
+        faded = [m for m in v.points if m.faded]
+        if faded:
+            self.faded.setData(np.concatenate([m.x for m in faded]), np.concatenate([m.y for m in faded]))
+        else:
+            self.faded.setData([], [])
+        self.step.set_value(v.steps[0])
+        self.others.setVisible(len(v.steps) > 1)
+        if len(v.steps) > 1:
+            self.others.setValue(math.log10(max(v.steps[-1], 1e-9)))
+        self.note.setText(v.note)
+
+
+class IntegrationPage(QtWidgets.QWidget):
+    """The oscillator and the schemes on the left, the masses and their traces in the center, the tabs right."""
+
+    follows_chain = False  # MainWindow: this page has its own model, not the chain
+
+    def transport(self) -> Transport:
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.x0 = IntegrationTrial("", "").x0
+        self.live = view.live(IntegrationTrial("", ""))
+        self.recorder = SpectralRecorder()
+        self.running = False
+        self._handled_at: float | None = None
+        self._grip_start = 0.0
+        self._captions: list[str] = ["", ""]
+        self.bindings = Bindings(IntegrationTrial, self)
+
+        # --- left: the oscillator, the force, the stepping, the Things to try
         osc = Form("Oscillator")
-        self.mass = osc.number("Mass m:", 0.001, 1e4, 1.0, 3, " kg", TIPS["mass"])
+        self.mass = osc.number("Mass m:", 0.01, 1e4, 1.0, 3, " kg", TIPS["mass"])
         self.stiffness = osc.number("Stiffness k:", 0.01, 1e8, 400.0, 2, " N/m", TIPS["stiffness"])
         self.damping = osc.number("Damping c:", 0.0, 1e6, 0.0, 3, " N·s/m", TIPS["damping"])
         self.stiff = osc.number("Stiff mode:", 0.0, 1e5, 0.0, 1, " Hz", TIPS["stiff"])
-        self.osc_info = note_label()
-        osc.row(self.osc_info)
+        self.info = note_label()
+        osc.row(self.info)
 
-        run = Form("Run")
-        self.per_period = run.number("Steps a period:", 0.2, 1000.0, 10.0, 2, "", TIPS["per_period"])
-        self.periods = run.number("Periods:", 0.5, 100.0, 10.0, 1, "", TIPS["periods"])
-        self.x0 = run.number("Start x₀:", -1.0, 1.0, 0.01, 4, " m", TIPS["x0"])
-        self.force = run.number("Force F:", 0.0, 1e4, 0.0, 3, " N", TIPS["force"])
-        self.freq = run.number("at f:", 0.01, 1e4, 2.0, 3, " Hz", TIPS["freq"])
-        self.step_info = note_label()
-        run.row(self.step_info)
+        force = Form("Force")
+        self.force = force.number("Force F:", 0.0, 1e4, 0.0, 3, " N", TIPS["force"])
+        self.freq = force.number("at f:", 0.01, 1e4, 2.0, 3, " Hz", TIPS["freq"])
 
-        pick = Form("Schemes")
-        self.checks: dict[Scheme, QtWidgets.QCheckBox] = {}
-        for s in SCHEMES:
-            box = QtWidgets.QCheckBox(s.value)
-            box.setToolTip(TIPS["schemes"])
-            self.checks[s] = box
-            pick.row(box)
-        self.alpha = pick.number("HHT α:", -1 / 3, 0.0, -0.1, 3, "", TIPS["alpha"])
+        stepping = Form("Stepping")
+        self.per_period = stepping.number("Steps a period:", 0.1, 1000.0, 10.0, 2, "", TIPS["per_period"])
+        names = [s.value for s in SCHEMES]
+        self.scheme_a = combo(names, TIPS["scheme"])
+        self.scheme_b = combo(names, TIPS["scheme"])
+        for box in (self.scheme_a, self.scheme_b):
+            box.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        stepping.add("Scheme A:", self.scheme_a, TIPS["scheme"])
+        stepping.add("Scheme B:", self.scheme_b, TIPS["scheme"])
+        self.alpha = stepping.number("HHT α:", -1 / 3, 0.0, -0.1, 3, "", TIPS["alpha"])
         self.alpha.setSingleStep(0.05)
+        self.alpha_label = stepping.label(self.alpha)
+        self.step_info = note_label()
+        stepping.row(self.step_info)
 
-        connect_all(
-            (
-                self.mass,
-                self.stiffness,
-                self.damping,
-                self.stiff,
-                self.per_period,
-                self.periods,
-                self.x0,
-                self.force,
-                self.freq,
-                self.alpha,
-                *self.checks.values(),
-            ),
-            self._on_inputs,
+        self.trials = TrialBox(
+            [t.name for t in TRIALS],
+            "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the run, "
+            "some ask you to predict what you'll see first.</p>",
+            predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
         )
+        self.trials.picked.connect(self.load_trial)
 
-        # --- center
-        self.time_plot = plot("Displacement x₁", "m", "Time", "s", height=150)
-        self.time_plot.setToolTip(TIME_TIP)
-        add_legend(self.time_plot.getPlotItem(), offset=(-10, 10))
-        self.exact_item = pg.PlotDataItem(name="closed form")
-        self.time_plot.addItem(self.exact_item)
-        self.err_plot = plot("Error", "m", "Time", "s", log_y=True, height=120)
+        left = QtWidgets.QWidget()
+        lv = QtWidgets.QVBoxLayout(left)
+        for w in (osc, force, stepping, self.trials):
+            lv.addWidget(w)
+        lv.addStretch(1)
+
+        # --- center: the two masses, the run, the trace and the error
+        self.bodies = [LiveMassView(role=r) for r in view.ROLES]
+        for body in self.bodies:
+            body.setToolTip(BODY_TIP)
+            body.setMinimumHeight(120)
+            body.grabbed.connect(self._on_grabbed)
+            body.pulled.connect(self._on_pulled)
+            body.let_go.connect(self._on_let_go)
+            body.grip_taken.connect(self._on_grip_taken)
+            body.grip_moved.connect(self._on_grip_moved)
+        self.bodies[0].setAccessibleName("The mass as scheme A steps it")
+        self.bodies[1].setAccessibleName("The mass as scheme B steps it")
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Back to the start at t = 0; the measured points are kept.</p>")
+        self.reset_button.clicked.connect(self.reset)
+
+        self.x_plot = plot("Displacement x₁", "m", "Time", "s", height=130)
+        self.x_plot.setToolTip(TIME_TIP)
+        self.x_plot.setMouseEnabled(x=False, y=False)
+        self.true_item = pg.PlotDataItem()
+        self.dots = [pg.PlotDataItem(pen=None, symbol="o", symbolSize=6) for _ in view.ROLES]
+        for item in (self.true_item, *self.dots):
+            self.x_plot.addItem(item)
+        self.err_plot = plot("Error", "m", "Time", "s", log_y=True, height=100)
         self.err_plot.setToolTip(ERROR_TIP)
-        self.err_plot.setXLink(self.time_plot)
-        self.run_items: dict[Scheme, pg.PlotDataItem] = {}
-        self.err_items: dict[Scheme, pg.PlotDataItem] = {}
-        for s in SCHEMES:
-            self.run_items[s] = pg.PlotDataItem(name=s.value)
-            self.err_items[s] = pg.PlotDataItem()
-            self.time_plot.addItem(self.run_items[s])
-            self.err_plot.addItem(self.err_items[s])
-        self.readout = readout_label()
+        self.err_plot.setMouseEnabled(x=False, y=False)
+        self.err_plot.setXLink(self.x_plot)
+        self.err_items = [pg.PlotDataItem() for _ in view.ROLES]
+        for item in self.err_items:
+            self.err_plot.addItem(item)
+        self.x_range = SteadyRange(self.x_plot, "y")
+        self.err_range = SteadyRange(self.err_plot, "y")
+        self.marks = ChangeMarks(self.x_plot, self.err_plot)
+        self.scrub = Scrub(self.x_plot, self.err_plot)
+        self.scrub.scrubbed.connect(self._on_scrubbed)
+        self.readout = LiveLabel(wrap=True)
+        self.readout.setMinimumHeight(3 * self.readout.fontMetrics().lineSpacing())
 
-        # --- right
-        def curve_plot(left: str, units: str | None, tip: str) -> tuple[pg.PlotWidget, dict, list]:
-            p = plot(left, units, "Δt / T", None, log_x=True, height=200)
-            p.setToolTip(tip)
-            p.setMouseEnabled(x=False, y=False)
-            add_legend(p.getPlotItem(), offset=(10, 10))
-            items = {s: pg.PlotDataItem(name=s.value) for s in SCHEMES}
-            marks = [pg.InfiniteLine(angle=90), pg.InfiniteLine(angle=90)]
-            for item in (*marks, *items.values()):
-                p.addItem(item)
-            return p, items, marks
+        self.captions = [LiveLabel() for _ in self.bodies]
+        pair = QtWidgets.QHBoxLayout()
+        for caption, body in zip(self.captions, self.bodies):
+            one = QtWidgets.QVBoxLayout()
+            one.addWidget(caption)
+            one.addWidget(body, 1)
+            pair.addLayout(one, 1)
 
-        self.radius_plot, self.radius_items, self.radius_marks = curve_plot("Spectral radius ρ", None, RADIUS_TIP)
-        self.unit_line = pg.InfiniteLine(angle=0, pos=1.0)
-        self.radius_plot.addItem(self.unit_line)
-        self.period_plot, self.period_items, self.period_marks = curve_plot("Period error", "%", PERIOD_TIP)
-        self.damp_plot, self.damp_items, self.damp_marks = curve_plot("Numerical damping ζ̄", "%", DAMPING_TIP)
-        self.curve_note = note_label()
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.addLayout(pair, 3)
+        cv.addLayout(row)
+        cv.addWidget(self.x_plot, 3)
+        cv.addWidget(self.err_plot, 2)
+        cv.addWidget(self.readout)
 
-        self.notes = theory(NOTES_HTML)
+        # --- right: the three spectral tabs, the Theory
+        self.panels = [SpectralPanel() for _ in TABS]
         self.tabs = QtWidgets.QTabWidget()
-        self.tabs.addTab(column(self.radius_plot, stretch=False), "Spectral radius")
-        self.tabs.addTab(column(self.period_plot, stretch=False), "Period error")
-        self.tabs.addTab(column(self.damp_plot, stretch=False), "Numerical damping")
+        for panel, name in zip(self.panels, TABS):
+            self.tabs.addTab(panel, name)
+            panel.step.dragged.connect(self._on_step_dragged)
+            panel.clear_button.clicked.connect(self.clear_points)
+            panel.theory.toggled.connect(self._on_theory)
+        self.notes = NotesBrowser()
+        self.notes.setHtml(NOTES_HTML)
         self.tabs.addTab(self.notes, "Theory")
-        self.tabs.currentChanged.connect(self._draw_curves)
-        right = QtWidgets.QWidget()
-        rv = QtWidgets.QVBoxLayout(right)
-        rv.setContentsMargins(0, 0, 0, 0)
-        rv.addWidget(self.tabs, 1)
-        rv.addWidget(self.curve_note)
+        self.tabs.currentChanged.connect(self._draw_tab)
 
-        three_panes(
-            self,
-            column(self.trials, osc, run, pick),
-            stack((self.time_plot, 3), (self.err_plot, 2), (self.readout, 0)),
-            right,
-        )
-        self.load_trial(0, note=False)
+        three_panes(self, left, centre, self.tabs, sizes=(320, 760, 560))
+
+        self.bindings.bind("scheme_a", self.scheme_a, choices=SCHEMES)
+        self.bindings.bind("scheme_b", self.scheme_b, choices=SCHEMES)
+        for field, widget in (
+            ("mass", self.mass),
+            ("stiffness", self.stiffness),
+            ("damping", self.damping),
+            ("stiff_hz", self.stiff),
+            ("force", self.force),
+            ("freq_hz", self.freq),
+            ("per_period", self.per_period),
+            ("alpha", self.alpha),
+            ("tab", self.tabs),
+            ("theory", self.panels[0].theory),
+        ):
+            self.bindings.bind(field, widget)
+        self.bindings.write(IntegrationTrial("", ""))
+        self.bindings.changed.connect(self._on_field)
+
+        self.loop = FrameLoop(self, "Numerical integration", self._tick, self._runs, self._sim_t)
         self.apply_theme()
+        self._show_fields()
+        self._draw_live()
+        self._draw_tab()
 
-    # ------------------------------------------------------------- inputs
-    def load_trial(self, index: int, note: bool = True) -> None:
-        self.apply_trial(TRIALS[index], note)
+    # ------------------------------------------------------------- the state
+    def practice_state(self) -> IntegrationTrial:
+        """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
+        return self.bindings.read(IntegrationTrial("", "", x0=self.x0))
+
+    def load_trial(self, index: int) -> None:
+        self.apply_trial(TRIALS[index])
 
     def load_setup(self, setup: dict) -> None:
         """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
-        self.apply_trial(IntegrationTrial("", "", **setup), note=False)
+        self.apply_trial(IntegrationTrial("", "", **setup))
 
-    def practice_state(self) -> IntegrationTrial:
-        """The page's settings, as a trial: what a practice spec checks."""
-        return IntegrationTrial(
-            "",
-            "",
-            per_period=self.per_period.value(),
-            periods=self.periods.value(),
-            damping=self.damping.value(),
-            stiff_hz=self.stiff.value(),
-            x0=self.x0.value(),
-            force=self.force.value(),
-            freq_hz=self.freq.value(),
-            schemes=tuple(self._chosen()),
-            alpha=self.alpha.value(),
-            tab=self.tabs.currentIndex(),
-            mass=self.mass.value(),
-            stiffness=self.stiffness.value(),
-        )
+    def apply_trial(self, t: IntegrationTrial) -> None:
+        """A setup: the oscillator, the step and the schemes as it says, let go from its start at t = 0."""
+        self.bindings.write(t)
+        self._sync_theory(t.theory)
+        self.x0 = t.x0
+        self.live = view.live(t)
+        self.recorder.clear()
+        self._handled_at = None
+        self.trials.show_note(t.note)
+        self._show_fields()
+        self.scrub.hide()
+        self._run(True)
+        self._draw_live()
+        self._draw_tab()
 
-    def apply_trial(self, t: IntegrationTrial, note: bool = True) -> None:
-        box: QtWidgets.QWidget
-        for box, value in (
-            (self.mass, t.mass),
-            (self.stiffness, t.stiffness),
-            (self.damping, t.damping),
-            (self.stiff, t.stiff_hz),
-            (self.per_period, t.per_period),
-            (self.periods, t.periods),
-            (self.x0, t.x0),
-            (self.force, t.force),
-            (self.freq, t.freq_hz),
-            (self.alpha, t.alpha),
-        ):
-            set_quietly(box, value)
-        for s, box in self.checks.items():
-            set_quietly(box, s in t.schemes)
-        if note:
-            self.trials.show_note(t.note)
-        self.tabs.setCurrentIndex(t.tab)
-        self._on_inputs()
+    # ------------------------------------------------------------- what the reader changes
+    def _on_field(self, field: str) -> None:
+        state = self.practice_state()
+        if field in SYSTEM_FIELDS:
+            self._handled()
+            self.live.set_model(state.model())
+            set_quietly(self.per_period, period(self.live.model) / self.live.h)  # Δt kept in seconds
+        elif field == "per_period":
+            self._handled()
+            self.live.set_step(state.step())
+        elif field in ("force", "freq_hz"):
+            self._handled()
+            self.live.set_drive(state.drive())
+        elif field in ("scheme_a", "scheme_b"):
+            self._handled()
+            self.live.set_schemes(state.schemes)
+        elif field == "alpha":
+            self._handled()
+            self.live.set_alpha(state.alpha)
+        elif field == "theory":
+            self._sync_theory(state.theory)
+        self._show_fields()
+        if not self.running:
+            self._draw_live()
+        self._draw_tab()
 
-    def _on_inputs(self) -> None:
-        self.model = Model(self.mass.value(), self.stiffness.value(), self.damping.value(), self.stiff.value())
-        self.load = Load(self.x0.value(), self.force.value(), self.freq.value())
-        f = self.model.frequencies_hz()
-        self.T = 1.0 / f[0] if f[0] > 0 else 1.0
-        self.h = self.T / self.per_period.value()
-        self.osc_info.setText(
-            "Modes: " + ", ".join(f"{sig(v, 4)} Hz" for v in f) + f"; T₁ = {fmt(self.T, 's')}, ζ = "
-            f"{sig(self.model.damping / (2 * math.sqrt(self.model.stiffness * self.model.mass)))}."
-        )
-        self.step_info.setText(
-            f"Δt = {fmt(self.h, 's')}: ωΔt = "
-            + ", ".join(f"{sig(TWO_PI * v * self.h)}" for v in f)
-            + " (mode by mode); Δt/T = "
-            + ", ".join(f"{sig(v * self.h)}" for v in f)
-            + "."
-        )
-        self.redraw()
+    def _handled(self) -> None:
+        self.scrub.hide()
+        if self._handled_at is None:
+            self._handled_at = self.live.t
+
+    def _on_theory(self, on: bool) -> None:
+        """A tab's own box: the state's one (bound to the first tab's)."""
+        if self.panels[0].theory.isChecked() != on:
+            self.panels[0].theory.setChecked(on)  # → bindings.changed("theory")
+        self._sync_theory(on)
+
+    def _sync_theory(self, on: bool) -> None:
+        for panel in self.panels:
+            set_quietly(panel.theory, on)
+
+    def _on_step_dragged(self, ratio: float) -> None:
+        """The step line dragged on a spectral plot, to Δt/T₁ = `ratio`."""
+        set_quietly(self.per_period, 1.0 / ratio)
+        self._on_field("per_period")
+
+    def _show_fields(self) -> None:
+        live = self.live
+        hht = Scheme.HHT in live.schemes
+        self.alpha.setVisible(hht)
+        self.alpha_label.setVisible(hht)
+        self.info.setText(view.info(live.model))
+        self.step_info.setText(view.step_text(live.model, live.h))
+        for body in self.bodies:
+            body.set_values(live.model.mass, live.model.stiffness, live.model.damping)
+        self._caption()
+
+    def _caption(self) -> None:
+        """Each mass's name above it, in its color; and when it blew up."""
+        live = self.live
+        for i, (label, s) in enumerate(zip(self.captions, live.schemes)):
+            blew = live.blew_at[i]
+            text = tint(view.ROLES[i], f"{'AB'[i]}: {s.value}", bold=True)
+            if blew is not None:
+                text += f": blew up at t = {fmt(blew, 's')}"
+            if text != self._captions[i]:
+                self._captions[i] = text
+                label.setText(paint(text))
+
+    # ------------------------------------------------------------- the hand
+    def _on_grabbed(self) -> None:
+        self._handled()
+        x = self.live.held if self.live.held is not None else self.live.x
+        for body in self.bodies:
+            body.start_pluck(x)
+        self.live.hold(x)
+
+    def _on_pulled(self, x: float) -> None:
+        self.live.hold(x)
+        self._draw_bodies()
+
+    def _on_let_go(self) -> None:
+        self.live.let_go()
+        if not self.running:
+            self._run(True)  # a pluck sets it going
+
+    def _grip_box(self, name: str) -> QtWidgets.QDoubleSpinBox:
+        return {"mass": self.mass, "stiffness": self.stiffness, "damping": self.damping}[name]
+
+    def _on_grip_taken(self, name: str) -> None:
+        self._grip_start = self._grip_box(name).value()
+
+    def _on_grip_moved(self, name: str, distance: float) -> None:
+        set_quietly(self._grip_box(name), GRIPS[name].dragged(self._grip_start, distance))
+        self._on_field(name)
+
+    # ------------------------------------------------------------- the run
+    def _on_run(self, on: bool) -> None:
+        self.running = on
+        if on:
+            self.scrub.hide()
+            self.loop.start()
+        else:
+            self._show_scrub()
+
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
+
+    def _runs(self) -> bool:
+        return self.running
+
+    def _sim_t(self) -> float:
+        return self.live.t
+
+    def reset(self) -> None:
+        """Back to the start at t = 0, waiting; the measured points kept."""
+        self.live.x0 = self.x0
+        self.live.reset()
+        self.scrub.hide()
+        self.running = False
+        self.run_button.rest()
+        self._draw_live()
+
+    def _tick(self, dt: float) -> None:
+        self._advance(dt * float(self.speed.currentData()))
+        self._draw_live()
+
+    def step(self, duration: float) -> None:
+        """Run on by `duration` s of simulated time at once (tests), measuring and drawing as the frames would."""
+        end = self.live.t + duration
+        while self.live.t < end - 1e-9 and self.live.held is None:
+            self._advance(min(1 / 60, end - self.live.t) + 1e-12)
+        self._draw_live()
+        self._draw_tab()
+
+    def _advance(self, duration: float) -> None:
+        self.live.advance(duration)
+        if self.recorder.take(self.live):
+            self._draw_tab()
+        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
+            self.trials.set_played()
+
+    def clear_points(self) -> None:
+        self.recorder.clear()
+        self._draw_tab()
+
+    # ------------------------------------------------------------- scrubbing
+    def _show_scrub(self) -> None:
+        r = self.live.record
+        if r.size > 1:
+            lo = view.time_view(self.live).span[0]
+            self.scrub.show(float(r.t[r.size - 1]), max(lo, float(r.t[0])))
+
+    def _on_scrubbed(self, t: float) -> None:
+        """Paused and scrubbed back: each mass where its last step before t left it, the outline where it was."""
+        live = self.live
+        r = live.record
+        true = float(np.interp(t, r.t[: r.size], r.y[: r.size, 0]))
+        for i, body in enumerate(self.bodies):
+            b = live.steps[i]
+            k = int(np.searchsorted(b.t[: b.size], t, side="right")) - 1
+            blew = live.blew_at[i]
+            gone = k < 0 or (blew is not None and t >= blew)
+            body.show(None if gone else float(b.y[k, COL["x"]]), true)
+        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(live.t, 4)} s)")
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
         c = colors
-        # 1 px: dashed, it's stroked as one line, and at 2 px a stiff mode's zigzag took 220 ms a paint (plot_patches)
-        self.exact_item.setPen(pg.mkPen(c.strong, width=1, style=QtCore.Qt.PenStyle.DashLine))
-        for i, s in enumerate(SCHEMES):
-            color = c.mass[i % len(c.mass)]
-            for item in (self.run_items[s], self.radius_items[s], self.period_items[s], self.damp_items[s]):
-                item.setPen(pg.mkPen(color, width=2))
-            self.run_items[s].setSymbolBrush(pg.mkBrush(color))
-            self.run_items[s].setSymbolPen(None)
-            self.err_items[s].setPen(pg.mkPen(color, width=1.5))
-        for line in (*self.radius_marks, *self.period_marks, *self.damp_marks):
-            line.setPen(pg.mkPen(c.grey, width=1.5, style=QtCore.Qt.PenStyle.DotLine))
-        self.unit_line.setPen(pg.mkPen(c.faint, width=1))
-        self.redraw()
-
-    def redraw(self) -> None:
-        self._draw_runs()
-        self._draw_curves()
-        settle_plots(self)
-
-    def _chosen(self) -> list[Scheme]:
-        return [s for s, box in self.checks.items() if box.isChecked()]
-
-    @staticmethod
-    def _legend(p: pg.PlotWidget, entries: list[tuple[pg.PlotDataItem, str]]) -> None:
-        legend = p.getPlotItem().legend
-        legend.clear()
-        for item, name in entries:
-            legend.addItem(item, name)
-
-    def _draw_runs(self) -> None:
-        h, model, load = self.h, self.model, self.load
-        span = self.periods.value() * self.T
-        steps = min(MOST_STEPS, max(1, round(span / h)))
-        span = steps * h
-        tf = np.linspace(0.0, span, POINTS + 1)
-        self.exact_item.setData(tf, exact(model, load, tf))
-        t = np.arange(steps + 1) * h
-        reference = exact(model, load, t)
-        swing = float(np.max(np.abs(reference))) or 1.0
-        lines = []
-        dots = steps <= 200
-        for s in SCHEMES:
-            item, err = self.run_items[s], self.err_items[s]
-            if s not in self._chosen():
-                item.setData([], [])
-                err.setData([], [])
-                continue
-            x = simulate(s, model, load, h, steps, self.alpha.value())
-            ok = np.isfinite(x)
-            item.setData(t[ok], x[ok], symbol="o" if dots else None, symbolSize=5)
-            e = np.abs(x - reference)
-            good = ok & (e > 0)
-            err.setData(t[good], e[good])
-            if ok.all():
-                lines.append(f"{s.value}: largest error {sig(100 * float(np.max(e)) / swing)} % of the swing")
-            else:
-                gone = t[np.argmin(ok)]
-                lines.append(f"{s.value}: <b>blew up</b> by t = {fmt(float(gone), 's')}")
-        chosen = self._chosen()
-        self._legend(
-            self.time_plot, [(self.exact_item, "closed form")] + [(self.run_items[s], s.value) for s in chosen]
-        )
-        errors = [
-            item.yData
-            for s, item in self.err_items.items()
-            if s in chosen and item.yData is not None and item.yData.size
-        ]
-        if errors:
-            top = max(float(np.max(e)) for e in errors)
-            floor = max(min(float(np.min(e)) for e in errors), 1e-7 * swing)
-            self.err_plot.setYRange(math.log10(floor), math.log10(max(top, floor * 10)) + 0.3, padding=0)
-        self.time_plot.setXRange(0.0, span, padding=0.01)
-        lo, hi = float(np.min(reference)), float(np.max(reference))
-        pad = 0.25 * (hi - lo or abs(hi) or 1.0)
-        self.time_plot.setYRange(lo - pad, hi + pad, padding=0)
-        self.readout.setText(
-            f"{steps} steps of {fmt(h, 's')}. " + "; ".join(lines) + "." if lines else "Pick a scheme on the left."
-        )
+        for body in self.bodies:
+            body.apply_theme()
+        for panel in self.panels:
+            panel.apply_theme()
+        self.scrub.apply_theme()
+        self.marks.apply_theme()
+        self.true_item.setPen(pg.mkPen(c.strong, width=1))
+        for i, r in enumerate(view.ROLES):
+            color = role(r)
+            self.dots[i].setSymbolBrush(pg.mkBrush(color))
+            self.dots[i].setSymbolPen(None)
+            self.err_items[i].setPen(pg.mkPen(color, width=1.5))
+        self._captions = ["", ""]
+        self._caption()
+        self._draw_live()
+        self._draw_tab()
 
     @coalesce.coalesced
-    def _draw_curves(self) -> None:
+    def _draw_live(self) -> None:
+        """What moves: the masses, the trace, the error, the clock and the readout."""
+        live = self.live
+        tv = view.time_view(live)
+        self.true_item.setData(tv.t, tv.x)
+        for item, d in zip(self.dots, tv.dots):
+            item.setData(d.t, d.y)
+        self.x_plot.setXRange(*tv.span, padding=0)
+        self.x_range.fit(*tv.y_range)
+        ev = view.error_view(live)
+        logs = []
+        for item, d in zip(self.err_items, ev.curves):
+            item.setData(d.t, d.y)
+            if d.y.size:
+                logs += [float(np.log10(d.y.min())), float(np.log10(d.y.max()))]
+        if logs:
+            self.err_range.fit(min(logs) - 0.5, max(logs) + 0.5)
+        self.marks.draw(live.edits, tv.span[0])
+        self._draw_bodies(max(abs(tv.y_range[1]) / 1.4, 1e-9))
+        self.clock.setText(f"t = {sig(live.t, 4)} s")
+        rows = view.scheme_rows(live)
+        self.readout.setText(paint("<br>".join(tint(r.role, "■") + " " + r.text for r in rows)))
+        self._caption()
+
+    def _draw_bodies(self, peak: float | None = None) -> None:
+        bv = view.body_view(self.live)
+        held = self.live.held
+        for body, b in zip(self.bodies, bv.bodies):
+            if peak is not None:
+                body.fit(peak)
+            if held is not None:
+                body.show(held, held)
+            else:
+                body.show(None if b.x is None else float(b.x[0]), float(bv.true[0]))
+
+    @coalesce.coalesced
+    def _draw_tab(self, *_: object) -> None:
         i = self.tabs.currentIndex()
-        if i > TAB_DAMPING:
+        if i >= len(self.panels):
             return
-        zeta = 0.0
-        alpha = self.alpha.value()
-        O = TWO_PI * RATIOS
-        plot_, items, marks = (
-            (self.radius_plot, self.radius_items, self.radius_marks),
-            (self.period_plot, self.period_items, self.period_marks),
-            (self.damp_plot, self.damp_items, self.damp_marks),
-        )[i]
-        for s in SCHEMES:
-            if s not in self._chosen():
-                items[s].setData([], [])
-                continue
-            radius, period, damping = spectral_curves(s, O, zeta, alpha)
-            y = (radius, 100 * period, 100 * damping)[i]
-            ok = np.isfinite(y)
-            items[s].setData(RATIOS[ok], y[ok], connect="finite")
-        self._legend(plot_, [(items[s], s.value) for s in self._chosen()])
-        f = self.model.frequencies_hz()
-        for line, v in zip(marks, (*f, None, None)):
-            line.setVisible(v is not None)
-            if v is not None:
-                line.setValue(math.log10(max(v * self.h, 1e-6)))
-        plot_.setXRange(-2, 1, padding=0)
-        if i == TAB_RADIUS:
-            plot_.setYRange(0.0, 2.0, padding=0)
-        elif i == TAB_PERIOD:
-            plot_.setYRange(-50.0, 100.0, padding=0)
-        else:
-            plot_.setYRange(-10.0, 20.0, padding=0)
-        limits = [f"{s.value} ωΔt ≤ {sig(STABLE_LIMIT[s])}" for s in self._chosen() if 0 < STABLE_LIMIT[s] < math.inf]
-        self.curve_note.setText(
-            "Undamped oscillator; dotted: this Δt for each mode. "
-            + ("Stable while " + ", ".join(limits) + "." if limits else "")
-        )
+        theory = self.panels[0].theory.isChecked()
+        self.panels[i].draw(view.spectral_view(i, self.live, self.recorder, theory))
+
+    def frame_context(self) -> str:
+        return ", ".join(s.value for s in self.live.schemes)

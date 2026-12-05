@@ -8,6 +8,9 @@
 <li trial="2" problem="central-limit">find central difference's stability limit;</li>
 <li trial="6" problem="stiff-steps">see why a stiff mode needs an implicit scheme.</li>
 </goals>
+<p>This page steps the <a href="page:sdof_page">Single oscillator</a>'s mass the way a finite-element code steps
+its model, beside the exact update every page so far has used; the mesh of
+<a href="page:continuum_page">Continuous systems</a>, next, has the fast modes that make the choice matter.</p>
 <h3><a name="stepping"></a>Stepping an equation of motion</h3>
 <p>Most structures are solved in time by stepping <m>Mẍ + Cẋ + Kx = f(t)</m> with a fixed time step
 <m>Δt</m>, from <m>x<sub>n</sub></m> at <m>t<sub>n</sub> = nΔt</m> to <m>x<sub>n+1</sub></m>. A scheme replaces
@@ -28,6 +31,26 @@ eigenvalues</p>
 <p>All of these depend only on <m>ωΔt = 2πΔt/T</m>, so each scheme's behavior is a set of curves against
 <m>Δt/T</m> (the tabs on the right).</p>
 <table width="100%"><tr><td align="center"><img src="fig:phase" width="340" height="170"></td></tr></table>
+
+<h3><a name="watching"></a>Watching it step</h3>
+<p>The page runs the oscillator live, three ways at once. The dashed outline is the true motion, worked out in
+closed form, exact at every instant. Each scheme you pick (A and B) steps its own copy of the mass: it jumps to its
+next <m>x<sub>n+1</sub></m> when the clock passes <m>t<sub>n</sub> + Δt</m> and waits there, so the time plot shows
+its steps as dots against the true motion's line, and the error plot how far each is off. A scheme whose motion
+grows past 50 times the true swing has blown up: its mass is gone until you pluck it, pick it again or reset.</p>
+<p>Everything changes while it runs. <m>Δt</m> is kept in seconds when you change <m>m</m> or <m>k</m>, as a code's
+fixed step would be: a stiffer spring is fewer steps a period, and can take central difference past its limit
+under your hand. A heavier mass keeps the momentum, a lighter one the speed, as on the Single oscillator.</p>
+<h4><a name="measuring"></a>Measuring a scheme from its steps</h4>
+<p>The tabs on the right start empty: you build them. Each run's free steps obey a two-term recurrence, since its
+two eigenvalues <m>λ = ρe<sup>±iθ</sup></m> are the roots of <m>λ<sup>2</sup> − pλ − q = 0</m>:</p>
+<eq>x_{n+1} = p\,x_n + q\,x_{n-1}, \qquad p = 2\rho\cos\theta, \quad q = -\rho^2</eq>
+<p>Ten steps after a change, the page fits <m>p</m> and <m>q</m> to the run's steps by least squares (leaving out
+the first two, where a Newmark scheme's third eigenvalue is still dying away) and reads <m>ρ</m> and <m>θ</m> off
+them: a point at that run's <m>Δt/T</m> on each tab. Drag the step line on a plot and wait ten steps, and another
+point lands; a run that blows up lands its point after four. The points match the amplification matrices'
+curves (<i>Show the theory</i>) to four or five figures. Only a free run of one mass is measured: a force, or the
+stiff mode, puts a second motion into <m>x<sub>1</sub></m> that two numbers can't fit.</p>
 
 <h3><a name="central"></a>Central difference</h3>
 <p>Central difference takes the acceleration from three positions:</p>
@@ -103,15 +126,24 @@ the true one, 1.7 % short.</li>
 <li><b>Linear acceleration</b>: 1.6 % long.</li>
 <li><b>RK4</b>: <m>ρ</m> = 0.99959 and 0.11 % long, with numerical damping <m>ζ̄</m> = 0.065 %.</li>
 </ul>
-<p>Over the ten periods, 100 steps, the errors pile up as phase. Average acceleration has turned
-<m>100 × 0.609</m> = 60.9 rad where the oscillator turned 62.8, 1.95 rad (0.31 of a cycle) behind, so it ends at
-<m>10 cos 1.95</m> = −3.7 mm where the mass is back at 10 mm. Central difference, 1.08 rad ahead, ends at
-4.7 mm. RK4 is only 0.07 rad behind, but <m>ρ<sup>100</sup></m> = 0.960, so it ends at 9.6 mm. Against the 10 mm
-swing, the readout's largest errors are 98 % (central difference), 165 % (average acceleration), 91.9 % (linear
-acceleration) and 7.58 % (RK4): ten steps a period is enough for stability, not for ten periods of phase.</p>
+<p>The readout under the plots says the same for the two schemes it opens on (A, central difference: <i>ρ = 1,
+period 1.7 % short</i>; B, average acceleration: <i>3.2 % long</i>), and their first points land at a tenth on
+the tabs. Over ten periods, 100 steps, the errors pile up as phase. Average acceleration has turned
+<m>100 × 0.609</m> = 60.9 rad where the oscillator turned 62.8, 1.95 rad (0.31 of a cycle) behind, so its mass
+is at <m>10 cos 1.95</m> = −3.7 mm when the outline is back at 10 mm. Central difference, 1.08 rad ahead, is at
+4.7 mm. Pick RK4 for B: only 0.07 rad behind, but <m>ρ<sup>100</sup></m> = 0.960, so it's at 9.6 mm. Ten steps a
+period is enough for stability, not for ten periods of phase.</p>
+
+<h3><a name="computing"></a>How this page computes it</h3>
+<p>The true motion is the closed form from the state at the last change: the free motion from it (the matrix
+exponential of <m>A</m> times the time since), plus the steady response to the sine force, sampled 200 times a
+period for the line. Each scheme steps the same equations from the same state, with its
+own matrices worked out once per change; a change reaches a run between its steps, so it takes a part step up to
+the instant first. The FOH update stays on the true motion through any change.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up the oscillator, the step and the schemes (Things to try, top left).</p>
+<p>Each of these sets up the oscillator, the step and the two schemes, and lets the mass go (Things to try,
+under the schemes).</p>
 <!--TRIALS-->
 <takeaways>
 <li>One step of a scheme on a free oscillator is a matrix: its eigenvalues give stability (<m>ρ ≤ 1</m>), period error and numerical damping, all functions of <m>ωΔt</m>.</li>
@@ -121,5 +153,5 @@ acceleration) and 7.58 % (RK4): ten steps a period is enough for stability, not 
 <li>For a linear model the FOH update is exact at any step, apart from the force between samples.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x f matrices identity state omega_T dt_n amp_eig num_err newmark foh_gamma zeta</notation>
+<notation>m x f matrices identity state omega_T dt_n amp_eig fit_pq num_err newmark foh_gamma zeta</notation>
 <reading>hughes geradin-rixen</reading>

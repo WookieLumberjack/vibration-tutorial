@@ -207,8 +207,8 @@ class SchemeRow:
 
 
 def scheme_rows(run: LiveIntegration) -> tuple[SchemeRow, SchemeRow]:
-    """Each scheme at this step, from its amplification matrix: stable or not, mode by mode, and what it does to
-    the first mode; or when it blew up."""
+    """Each scheme at this step, from its amplification matrix: what it does to the first mode, ρ at the others,
+    whether it's stable mode by mode, and when it blew up."""
     f = run.model.frequencies_hz()
     z = zeta(run.model)
     rows = []
@@ -218,9 +218,12 @@ def scheme_rows(run: LiveIntegration) -> tuple[SchemeRow, SchemeRow]:
         parts = [f"ρ = {number(first.radius, 5)}"]
         if math.isfinite(first.period_error):
             parts.append(f"period {_signed(first.period_error)}")
-            parts.append(f"numerical damping {number(100 * (first.damping - z), 2)} %")
+            added = first.damping - z
+            parts.append(f"numerical damping {number(100 * added if abs(added) > 1e-9 else 0.0, 2)} %")
         else:
             parts.append("no longer swings")
+        for k, v in enumerate(f[1:], start=2):
+            parts.append(f"ρ = {number(spectral(s, TWO_PI * v * run.h, z, run.alpha).radius, 3)} at mode {k}")
         if unstable:
             which = " and ".join(f"mode {k + 1}" for k in unstable)
             parts.append(f"<b>unstable</b> at {which}")
