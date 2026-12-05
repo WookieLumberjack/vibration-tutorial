@@ -42,7 +42,17 @@ Driven (`Drive`: an unbalance turning round the crank axis, or a torque about it
 crank in the x–z plane), the mounts are hysteretic, K(1 + iη) (`dynamic_stiffness`, `response`), each mount's
 force on the floor K_m(1 + iη) T q (`mount_forces`), and a force's size is its peak over a cycle (`amplitude`:
 the larger principal value of [Re f, Im f], so a turning force reads its steady size, not √2 times it).
-`spectrum` sweeps the speed, `participation` gives the modal forces, `torque_roll_axis` I⁻¹n. The page
+`spectrum` sweeps the speed, `participation` gives the modal forces, `torque_roll_axis` I⁻¹n.
+
+Live (`view_models/live_mounts.py` steps it): each mount also has a damper along with its spring, C_m = βK_m
+(`Layout.zeta`, `beta`: a pure bounce has the damping ratio ζ, a mode at ω has ζω/ω_b), and the crank is a disc of
+polar inertia J_p (`Drive.spin_inertia`) whose spin h = J_pΩn, carried round as the body turns, adds a gyroscopic
+G(Ω) = −[h]× to the rotations' equations (`Drive.gyroscopic`): M q'' + (C + G)q' + Kq = Q. `live_system` is that as
+a state space with the mounts' forces on the floor, `loads_in_time` the load at each instant (with the motor's
+reaction −J_pΩ'n while the speed changes), `spinning_modes` the undamped modes with the spin (complex where G
+couples them; modes sharing a frequency turned back to the still ones), `carry` a live change's state (place,
+momentum and angular momentum kept) and `corner_motion` how far the box's farthest corner moves. Both default to
+zero, which leaves the hysteretic model above as it was; `spectrum` takes both. The page
 animates the mode picked, or the forced response (the Show combo's last item, `FORCED`), at its own pace
 (`SHOW_HZ`) on its own frame loop. `tests/test_rigid_mounts.py` checks K, the closed forms, Newton's balance
 on the mounts' forces, the modal sum, and the trials' numbers.
@@ -209,6 +219,7 @@ class Layout:
     tilt: float = 0.0  # rad, each mount's axis leaning toward the middle (a V seen from the front)
     stiffness: float = 50e3  # N/m, each mount's along its axis
     shear_ratio: float = 0.25  # k_s/k_a
+    zeta: float = 0.0  # each mount's damper, C_m = βK_m, set so a pure bounce has this damping ratio
 
     def mounts(self) -> tuple[Mount, ...]:
         s, c = math.sin(self.tilt), math.cos(self.tilt)
@@ -227,6 +238,16 @@ class Layout:
 
     def modes(self) -> Modes:
         return modes(self.body, self.mounts())
+
+    def beta(self) -> float:
+        """β (s), each mount's damper over its spring, C_m = βK_m: 2ζ/ω_b, ω_b = √(4k_a/m) the bounce of the
+        box on level mounts, so a pure bounce has the damping ratio ζ (each mount's axial c = ζ√(k_a m), the
+        Single oscillator's 2ζ√(km) with a quarter of the mass on each). A mode at ω has ζω/ω_b."""
+        return 2.0 * self.zeta / math.sqrt(4.0 * self.stiffness / self.body.mass)
+
+    def damping(self) -> np.ndarray:
+        """C = Σ Tᵀ C_m T = βK (6 × 6): the mounts' dampers, each along with its spring."""
+        return self.beta() * stiffness_matrix(self.mounts())
 
     def roll_centre(self) -> float:
         """The roll plane's elastic center's height (m) above the mounts: t(k_a − k_s) sin β cos β /
@@ -287,6 +308,7 @@ class Drive:
     torque: float = 10.0  # N·m
     order: int = 2
     crank: float = 0.0  # rad
+    spin_inertia: float = 0.0  # kg·m², J_p: the disc's (the crank's) about its axis, spinning at the speed
 
     def axis(self) -> np.ndarray:
         """n, the crank axis."""
@@ -308,6 +330,15 @@ class Drive:
         v = np.cross(n, u)
         F = self.unbalance * speed * speed * (u - 1j * v)
         return np.concatenate([F, np.cross(np.array(self.at), F)])
+
+    def gyroscopic(self, rpm: float | None = None) -> np.ndarray:
+        """G (6 × 6, skew): the disc's spin h = J_pΩn, carried round as the body turns, puts θ' × h = −[h]×θ' in
+        the body's equations, M q'' + (C + G)q' + Kq = Q (a turn about an axis across n tips h, which takes a
+        moment about the third axis: pitch and yaw couple for a crank along x)."""
+        speed = (self.rpm if rpm is None else rpm) * TWO_PI / 60.0
+        G = np.zeros((6, 6))
+        G[3:, 3:] = -cross_matrix(self.spin_inertia * speed * self.axis())
+        return G
 
     def loads(self, rpm: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """`load` and `frequency` at every speed in `rpm` at once: Q (len(rpm), 6) and ω (len(rpm))."""
@@ -357,15 +388,21 @@ class Spectrum:
 
 def spectrum(layout: Layout, loss: float, drive: Drive, rpm: np.ndarray) -> Spectrum:
     """The forced response at every speed in `rpm` at once: Z(ω) q = Q solved for all of them in one batch, K, M
-    and each mount's K_m T_m built once (a Python loop rebuilt them per speed, ~80 ms a redraw; #409 P-9)."""
+    and each mount's K_m T_m built once (a Python loop rebuilt them per speed, ~80 ms a redraw; #409 P-9). The
+    mounts' rubber has the loss factor η (`loss`), their dampers βK (`Layout.zeta`), and the disc's spin adds its
+    gyroscopic G(Ω): Z = K(1 + iη + iωβ) + iωG(Ω) − ω²M, each mount's force on the floor K_m(1 + iη + iωβ)T q."""
     rpm = np.asarray(rpm, dtype=float)
     mounts = layout.mounts()
-    K, M = stiffness_matrix(mounts) * (1 + 1j * loss), layout.body.mass_matrix()
+    K, M = stiffness_matrix(mounts), layout.body.mass_matrix()
     Q, omega = drive.loads(rpm)
-    Z = K[None] - (omega * omega)[:, None, None] * M[None]
+    rubber = 1 + 1j * loss + 1j * omega * layout.beta()  # (speeds,)
+    G1 = drive.gyroscopic(60.0 / TWO_PI)  # at Ω = 1 rad/s: it scales with Ω
+    spin = rpm * TWO_PI / 60.0
+    Z = rubber[:, None, None] * K[None] + (1j * omega * spin)[:, None, None] * G1[None]
+    Z = Z - (omega * omega)[:, None, None] * M[None]
     q = np.linalg.solve(Z, Q[..., None])[..., 0]
     KT = np.array([m.stiffness() @ m.transform() for m in mounts]).reshape(len(mounts), 3, 6)
-    f = (1 + 1j * loss) * np.einsum("mij,nj->nmi", KT, q)  # (speeds, mounts, 3)
+    f = rubber[:, None, None] * np.einsum("mij,nj->nmi", KT, q)  # (speeds, mounts, 3)
     return Spectrum(rpm, amplitude(f), amplitude(f.sum(axis=1)), amplitude(Q[:, :3]))
 
 
@@ -380,3 +417,140 @@ def torque_roll_axis(body: Body, axis: np.ndarray) -> np.ndarray:
     is a principal axis. Engine mounts are aimed at it."""
     a = np.asarray(axis) / np.array(body.inertia)
     return a / np.linalg.norm(a)
+
+
+# ------------------------------------------------------------------ live: stepped in time
+
+
+@dataclass(frozen=True)
+class LiveSystem:
+    """z' = A z + B Q, z = (q, q'), driven by the generalized force Q (6: the force on the center of mass and the
+    moment about it); the mounts' forces on the floor are D z (12: mount i's is rows 3i to 3i + 2)."""
+
+    A: np.ndarray
+    B: np.ndarray
+    D: np.ndarray
+
+
+def live_system(layout: Layout, drive: Drive, rpm: float) -> LiveSystem:
+    """The box on its mounts as a state space, the disc spinning at `rpm`: M q'' + (C + G(Ω))q' + Kq = Q."""
+    mounts = layout.mounts()
+    K, M, C = stiffness_matrix(mounts), layout.body.mass_matrix(), layout.damping()
+    G = drive.gyroscopic(rpm)
+    Minv = np.diag(1.0 / np.diag(M))
+    A = np.block([[np.zeros((6, 6)), np.eye(6)], [-Minv @ K, -Minv @ (C + G)]])
+    B = np.vstack([np.zeros((6, 6)), Minv])
+    KT = np.vstack([m.stiffness() @ m.transform() for m in mounts])  # (12, 6)
+    return LiveSystem(A, B, np.hstack([KT, layout.beta() * KT]))
+
+
+def loads_in_time(drive: Drive, speed: np.ndarray, phase: np.ndarray, accel: np.ndarray) -> np.ndarray:
+    """Q (len(speed), 6) at each instant, the shaft at `speed` (rad/s), turned through `phase` (rad) and speeding up
+    at `accel` (rad/s²): the unbalance m_e e(Ω² r̂ + Ω' t̂), r̂ = u cos φ + v sin φ round the crank axis (at a
+    steady speed Re(`Drive.load` e^{iφ})), with its moment about the center of mass; or the torque T cos(nφ) about
+    the crank. Either way the disc's motor, speeding it up, turns the body back by −J_pΩ'n."""
+    n = drive.axis()
+    u = np.array([0.0, 1.0, 0.0])
+    v = np.cross(n, u)
+    Q = np.zeros((speed.size, 6))
+    if drive.kind is Excitation.TORQUE:
+        Q[:, 3:] = (drive.torque * np.cos(drive.order * phase))[:, None] * n[None]
+    else:
+        c, s = np.cos(phase), np.sin(phase)
+        radial = c[:, None] * u[None] + s[:, None] * v[None]
+        along = -s[:, None] * u[None] + c[:, None] * v[None]
+        F = drive.unbalance * ((speed * speed)[:, None] * radial + accel[:, None] * along)
+        Q[:, :3] = F
+        Q[:, 3:] = np.cross(np.array(drive.at)[None], F)
+    Q[:, 3:] -= (drive.spin_inertia * accel)[:, None] * n[None]
+    return Q
+
+
+@dataclass(frozen=True)
+class SpinningModes:
+    """The undamped modes with the disc spinning: frequencies (Hz, ascending), each one's state (12 × 6, complex:
+    z = Re(ψ e^{iωt}) swings in that mode alone, its largest displacement real) and its kinetic energy's split among
+    the six coordinates (as `Modes.energy`, from |φ|²)."""
+
+    frequencies: np.ndarray
+    states: np.ndarray
+    energy: np.ndarray
+
+    def name(self, mode: int) -> str:
+        """'roll 97 %, y 3 %', as `Modes.name`."""
+        share = self.energy[:, mode]
+        order = [i for i in np.argsort(share)[::-1] if share[i] >= 0.01]
+        return ", ".join(f"{DOF[i]} {100 * share[i]:.0f} %" for i in order)
+
+
+SAME_FREQUENCY = 1e-6  # relative: modes this close share a frequency, and are told apart by the still ones
+
+
+def spinning_modes(layout: Layout, drive: Drive, rpm: float) -> SpinningModes:
+    """The six modes of M q'' + G(Ω)q' + Kq = 0 (no damping). Worked in the still modes' coordinates η (q = Φη):
+    η'' + gη' + Λη = 0, g = ΦᵀGΦ skew, whose state matrix has eigenvalues ±iω. With no spin they are `modes`'
+    own, (φ, iωφ); spinning, G turns the shapes it couples complex, a whirl, and pushes their frequencies apart.
+    Modes that share a frequency (the level box's x and y) are any mix of each other to an eigensolver, so each
+    such group is turned back to the still modes nearest it."""
+    still = modes(layout.body, layout.mounts())
+    Phi = still.shapes
+    w = TWO_PI * still.frequencies
+    g = Phi.T @ drive.gyroscopic(rpm) @ Phi
+    if not np.any(g):
+        psi = np.vstack([np.eye(6), 1j * np.diag(w)]).astype(complex)
+        lam = 1j * w
+    else:
+        S = np.block([[np.zeros((6, 6)), np.eye(6)], [-np.diag(w * w), -g]])
+        lam, vecs = np.linalg.eig(S)
+        keep = np.argsort(lam.imag)[6:]  # the six with ω > 0, slowest first
+        lam, psi = lam[keep], vecs[:, keep]
+        psi = _aligned(lam.imag, psi, w)
+    # Each mode's largest displacement real and positive, its displacement part at most 1.
+    for r in range(6):
+        i = int(np.argmax(np.abs(psi[:6, r])))
+        psi[:, r] *= np.exp(-1j * np.angle(psi[i, r])) / np.abs(psi[i, r])
+    states = np.vstack([Phi @ psi[:6], Phi @ psi[6:]])
+    M = np.diag(layout.body.mass_matrix())
+    kinetic = M[:, None] * np.abs(states[:6]) ** 2
+    return SpinningModes(np.abs(lam.imag) / TWO_PI, states, kinetic / kinetic.sum(axis=0))
+
+
+def _aligned(omega: np.ndarray, psi: np.ndarray, still: np.ndarray) -> np.ndarray:
+    """psi with each group of modes at one frequency turned to the still modes (unit η, at the nearest frequencies)
+    it spans: a least-squares fit of those modes' states within the group's."""
+    psi = psi.copy()
+    used: set[int] = set()
+    r = 0
+    while r < len(omega):
+        group = [r]
+        while group[-1] + 1 < len(omega) and abs(omega[group[-1] + 1] - omega[r]) <= SAME_FREQUENCY * omega[r]:
+            group.append(group[-1] + 1)
+        if len(group) > 1:
+            near = [int(i) for i in np.argsort(np.abs(still - omega[r])) if int(i) not in used][: len(group)]
+            used.update(near)
+            ref = np.zeros((psi.shape[0], len(group)), dtype=complex)
+            for j, i in enumerate(near):
+                ref[i, j] = 1.0
+                ref[6 + i, j] = 1j * still[i]
+            V = psi[:, group]
+            psi[:, group] = V @ np.linalg.lstsq(V, ref, rcond=None)[0]
+        r = group[-1] + 1
+    return psi
+
+
+def corner_motion(body: Body, q: np.ndarray) -> float:
+    """The largest distance a corner of the box moves (m) under the small displacement q: |u + θ × r| at most."""
+    half = np.array([body.length, body.width, body.height]) / 2.0
+    corners = np.array([[sx, sy, sz] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]) * half
+    q = np.asarray(q)
+    moved = q[None, :3] + np.cross(q[None, 3:], corners)
+    return float(np.max(np.linalg.norm(moved, axis=1)))
+
+
+def carry(old: Layout, new: Layout, z: np.ndarray) -> np.ndarray:
+    """The state after a change from `old` to `new` while it runs (#478 item 4, as `Simulator.set_system`): the box
+    keeps its place, and its momentum and its angular momentum about its center of mass (a heavier box moves
+    slower, M′q′ = Mq′); the mounts moved, stiffened or tilted carry on from where the box is."""
+    q, v = np.asarray(z[:6], dtype=float), np.asarray(z[6:], dtype=float)
+    v = np.diag(old.body.mass_matrix()) / np.diag(new.body.mass_matrix()) * v
+    return np.concatenate([q, v])
