@@ -134,6 +134,27 @@ mode's frequency, less than the whole, falling as <m>(f<sub>n</sub>/f)<sup>2</su
 every mode well below the running speed. More damping tames the resonances, but costs some isolation above
 them.</p>
 
+<h3><a name="hysteretic"></a>A rubber's loss factor</h3>
+<p>The page's dampers are viscous, <m>C<sub>m</sub> = (2ζ/ω<sub>b</sub>)K<sub>m</sub></m>. At a steady frequency
+<m>ω</m> that is the complex stiffness <m>K<sub>m</sub>(1 + iη(ω))</m> with a loss factor
+<m>η(ω) = 2ζω/ω<sub>b</sub></m> that grows with the frequency. A rubber mount's loss per cycle hardly depends on the
+frequency: tests find a loss factor <m>η</m> that is close to fixed, the Single oscillator's
+<a href="page:sdof_page#hysteretic">hysteretic damping</a>. So a frequency-domain analysis puts it in the mounts as</p>
+<eq>\bigl(K(1 + \mathrm{i}\eta) + \mathrm{i}\omega G - \omega^2 M\bigr)\,q = Q</eq>
+<p>and each mount pushes the floor with <m>K<sub>m</sub>(1 + iη)Tq</m>. Every mode then has the same loss, so a pure
+mode passes on</p>
+<eq>T_r = \frac{|1 + \mathrm{i}\eta|}{|1 - r^2 + \mathrm{i}\eta|}</eq>
+<p>and peaks at about <m>1/η</m> at its own frequency. The viscous mounts give the lower modes less damping and the
+higher ones more, and they pass on more at high frequencies, where their loss has grown. The rubber's
+loss stays the same, so it tames each resonance by the same amount and costs less isolation above the modes. The
+page still runs viscous dampers because a fixed <m>η</m> has no honest form in time (the Single oscillator
+explains why), so the rubber is worked here in frequency only.</p>
+<p>Take <m>η</m> = 0.1, which gives the bounce the same peak as <m>ζ</m> = 0.05. At 1500 rpm,
+<m>r</m> = 1.571, the bounce passes on <m>|1 + 0.1i|/|1 − 2.467 + 0.1i|</m> = 0.683 of its share, against the
+viscous 0.686. That is a little less, because the viscous loss there is already
+<m>2ζr</m> = 0.157. At 3000 rpm, <m>r</m> = 3.14, it passes on 0.113 against 0.118. At ten times the bounce's
+frequency it passes on 0.0102 against 0.0143, where the viscous loss has grown to 1.</p>
+
 <h3><a name="torque-roll-axis"></a>The torque roll axis</h3>
 <p>A free body under a torque <m>τn</m> starts to turn with <m>Iα = τn</m>: about <m>I<sup>−1</sup>n</m>, not
 <m>n</m>, unless <m>n</m> is a principal axis. That line through the center of mass is the <b>torque roll
@@ -177,9 +198,10 @@ boxes).</p>
 <li>Mounts below the center of mass couple sway with roll; a center of mass off the mounts' middle couples bounce with pitch.</li>
 <li>Tilting the mounts toward the middle lifts the elastic center: focused on the center of mass, sway and roll decouple again.</li>
 <li>The mounts isolate above <m>√2</m> times the highest mode; damping tames the resonances at some cost to that.</li>
+<li>A rubber's loss factor <m>η</m> is the same at every frequency, unlike the viscous mounts' <m>2ζω/ω<sub>b</sub></m>: it tames every mode alike and costs less isolation above them. It is worked in frequency only.</li>
 <li>A spinning disc couples the rotations across its axis without taking energy out, and pushes their frequencies apart.</li>
 <li>A torque turns a free body about <m>I<sup>−1</sup>n</m>, the torque roll axis; decoupled mounts let it drive one mode.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>mt_ut mt_q mt_lwh mt_I matrices identity mt_ka mt_a mt_Km mt_r mt_T mt_Ktr mt_s phi_i omega_n mt_p mt_beta mt_ze mt_d mt_sb mt_rho zeta mt_wb mt_Cm mt_zj mt_Q mt_F mt_me mt_tau speeds_rot mt_Jp mt_G T_r mt_alpha mt_gamma</notation>
+<notation>mt_ut mt_q mt_lwh mt_I matrices identity mt_ka mt_a mt_Km mt_r mt_T mt_Ktr mt_s phi_i omega_n mt_p mt_beta mt_ze mt_d mt_sb mt_rho zeta mt_wb mt_Cm mt_zj eta mt_Q mt_F mt_me mt_tau speeds_rot mt_Jp mt_G T_r mt_alpha mt_gamma</notation>
 <reading>harris rivin</reading>
