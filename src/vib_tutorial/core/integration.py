@@ -8,9 +8,15 @@ vibration plus the harmonic force's steady state). For one undamped or damped os
 each scheme's one-step map of the free motion, and `spectral` reads from it the spectral radius (stable when
 ≤ 1), the period's error and the damping the scheme adds, against Ω = ωΔt.
 
+`Run` steps one scheme from a state, a step at a time, the step free to change between steps: `simulate` runs
+one from the load's start, and the live page (`view_models/live_integration.py`) one for each scheme it shows.
+`closed_form` is the exact state from any state, the force at any phase: the live page's true motion, carried on
+from each change.
+
 Working on it
 -------------
-Each scheme is its one-step amplification matrix.
+Each scheme is its one-step amplification matrix (`tests/test_integration.py` checks `Run` against it, and each
+scheme's order).
 """
 
 from __future__ import annotations
@@ -122,26 +128,145 @@ class Load:
         return x
 
 
-def exact(model: Model, load: Load, t: np.ndarray) -> np.ndarray:
-    """The first mass's displacement in closed form: the steady state under the sine plus the free motion that
-    makes up the start, z = e^{At}(z₀ − z_p(0)) + z_p(t)."""
+def closed_form(
+    model: Model, z0: np.ndarray, force: float, freq_hz: float, phase: float, tau: np.ndarray
+) -> np.ndarray:
+    """The state z = [x; ẋ] τ after it was `z0`, the force F sin(2πf τ + phase) on the first mass, in closed form:
+    the steady state under the sine plus the free motion that makes up the start,
+    z = e^{Aτ}(z₀ − z_p(0)) + z_p(τ). A row of 2n a τ."""
     A, B = model.state_space()
     n = model.n
-    w = TWO_PI * load.freq_hz
+    w = TWO_PI * freq_hz
     b = np.zeros(n)
-    b[0] = load.force
-    # F sin wt = Im(F e^{iwt}): z_p = Im(Z e^{iwt}), (iw − A) Z = B F
-    Z = np.linalg.solve(1j * w * np.eye(2 * n) - A, B @ b) if load.force else np.zeros(2 * n, dtype=complex)
-    z0 = np.concatenate([load.start(model), np.zeros(n)]) - Z.imag
-    t = np.asarray(t, dtype=float)
-    # e^{At} by the eigen-decomposition (A is small); fall back to expm each step if it's defective
+    b[0] = force
+    # F sin(wτ + φ) = Im(F e^{i(wτ + φ)}): z_p = Im(Z e^{i(wτ + φ)}), (iw − A) Z = B F
+    Z = np.linalg.solve(1j * w * np.eye(2 * n) - A, B @ b) if force else np.zeros(2 * n, dtype=complex)
+    start = np.asarray(z0, dtype=float) - (Z * np.exp(1j * phase)).imag
+    tau = np.atleast_1d(np.asarray(tau, dtype=float))
+    # e^{Aτ} by the eigen-decomposition (A is small); expm at each τ if it's defective
     lam, V = np.linalg.eig(A)
     if np.linalg.cond(V) < 1e10:
-        c = np.linalg.solve(V, z0.astype(complex))
-        free = ((V[0] * c)[None, :] * np.exp(np.outer(t, lam))).sum(axis=1).real
+        c = np.linalg.solve(V, start.astype(complex))
+        free = ((np.exp(np.outer(tau, lam)) * c) @ V.T).real
     else:
-        free = np.array([(scipy.linalg.expm(A * s) @ z0)[0] for s in t])
-    return free + (Z[0] * np.exp(1j * w * t)).imag
+        free = np.array([scipy.linalg.expm(A * s) @ start for s in tau])
+    return free + np.outer(np.exp(1j * (w * tau + phase)), Z).imag
+
+
+def exact(model: Model, load: Load, t: np.ndarray) -> np.ndarray:
+    """The first mass's displacement in closed form (`closed_form` from the load's start at rest)."""
+    z0 = np.concatenate([load.start(model), np.zeros(model.n)])
+    return closed_form(model, z0, load.force, load.freq_hz, 0.0, t)[:, 0]
+
+
+class Run:
+    """One scheme stepping the model from a state at a time `t`, a step at a time: what `simulate` steps, and the
+    live page's runs (`view_models/live_integration.py`). `force(t)` is the force vector at t.
+
+    The step may change from one `step(h)` to the next, and `restart(model, x, v)` carries on from a state on a
+    new model (a live change): each scheme keeps what it needs. Newmark's and HHT-α's acceleration is worked out
+    again from the equation; central difference, a two-step scheme, starts again from x and its velocity
+    estimate, x<sub>n−1</sub> = x − hẋ + ½h²ẍ, as at the start."""
+
+    def __init__(
+        self,
+        scheme: Scheme,
+        model: Model,
+        x: np.ndarray,
+        v: np.ndarray,
+        t: float,
+        force: Callable[[float], np.ndarray],
+        alpha: float = -0.1,
+    ) -> None:
+        self.scheme, self.force, self.alpha, self.t = scheme, force, alpha, t
+        self.restart(model, x, v)
+
+    def restart(self, model: Model, x: np.ndarray, v: np.ndarray) -> None:
+        self.model = model
+        self.M, self.C, self.K = model.matrices()
+        self.Mi = np.linalg.inv(self.M)
+        self._x = np.array(x, dtype=float)
+        self._v = np.array(v, dtype=float)
+        self._a = self.Mi @ (self.force(self.t) - self.C @ self._v - self.K @ self._x)
+        self._prev: np.ndarray | None = None  # central difference's x_{n−1}, seeded at the next step
+        self._h = math.nan  # the step the factors below are for
+        self._solve: tuple[np.ndarray, np.ndarray] | None = None
+        self._maps: tuple[np.ndarray, ...] = ()
+
+    @property
+    def x(self) -> np.ndarray:
+        return self._x
+
+    @property
+    def v(self) -> np.ndarray:
+        """The velocity now: central difference's estimated from its last two positions, the others' their own."""
+        if self.scheme is Scheme.CENTRAL and self._prev is not None:
+            h = self._h
+            v_half = (self._x - self._prev) / h
+            a = self.Mi @ (self.force(self.t) - self.C @ v_half - self.K @ self._x)
+            return v_half + 0.5 * h * a
+        return self._v
+
+    def _prepare(self, h: float) -> None:
+        if h == self._h:
+            return
+        M, C, K = self.M, self.C, self.K
+        if self.scheme is Scheme.CENTRAL:
+            if self._prev is not None:  # a new step: start again from x and ẋ
+                self._v = self.v
+                self._a = self.Mi @ (self.force(self.t) - C @ self._v - K @ self._x)
+            self._prev = self._x - h * self._v + 0.5 * h * h * self._a
+            self._solve = scipy.linalg.lu_factor(M / h**2 + C / (2 * h))
+            self._maps = (M / h**2 - C / (2 * h), K - 2 * M / h**2)
+        elif self.scheme in (Scheme.AVERAGE, Scheme.LINEAR, Scheme.HHT):
+            al, g, b = newmark_parameters(self.scheme, self.alpha)
+            self._solve = scipy.linalg.lu_factor(M + (1 + al) * (g * h * C + b * h * h * K))
+        else:
+            A, B = self.model.state_space()
+            self._maps = foh_discretize(A, B, h) if self.scheme is Scheme.FOH else (A, B)
+        self._h = h
+
+    def step(self, h: float) -> None:
+        """One step of h, from t to t + h."""
+        self._prepare(h)
+        t0, t1 = self.t, self.t + h
+        f, s = self.force, self.scheme
+        if s is Scheme.CENTRAL:
+            assert self._solve is not None and self._prev is not None, "set by _prepare"
+            right_prev, mid = self._maps
+            x_next = scipy.linalg.lu_solve(self._solve, f(t0) - mid @ self._x - right_prev @ self._prev)
+            self._prev, self._x = self._x, x_next
+        elif s in (Scheme.AVERAGE, Scheme.LINEAR, Scheme.HHT):
+            assert self._solve is not None, "set by _prepare"
+            al, g, b = newmark_parameters(s, self.alpha)
+            C, K, x, v, a = self.C, self.K, self._x, self._v, self._a
+            xt = x + h * v + h * h * (0.5 - b) * a
+            vt = v + h * (1 - g) * a
+            rhs = f((1 + al) * t1 - al * t0) - (1 + al) * (C @ vt + K @ xt) + al * (C @ v + K @ x)
+            self._a = scipy.linalg.lu_solve(self._solve, rhs)
+            self._x, self._v = xt + b * h * h * self._a, vt + g * h * self._a
+        else:
+            n = self.model.n
+            z = np.concatenate([self._x, self._v])
+            if s is Scheme.FOH:
+                Phi, G0, G1 = self._maps
+                z = Phi @ z + G0 @ f(t0) + G1 @ f(t1)
+            else:
+                A, B = self._maps
+
+                def rate(t: float, z: np.ndarray) -> np.ndarray:
+                    return A @ z + B @ f(t)
+
+                if s is Scheme.EULER:
+                    z = z + h * rate(t0, z)
+                else:
+                    k1 = rate(t0, z)
+                    k2 = rate(t0 + h / 2, z + h / 2 * k1)
+                    k3 = rate(t0 + h / 2, z + h / 2 * k2)
+                    k4 = rate(t1, z + h * k3)
+                    z = z + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            self._x, self._v = z[:n], z[n:]
+        self.t = t1
 
 
 def simulate(
@@ -149,74 +274,15 @@ def simulate(
 ) -> np.ndarray:
     """The first mass's displacement at t = 0, h, …, steps·h. Once it passes `limit` times the start (the scheme
     has blown up) the rest is NaN."""
-    M, C, K = model.matrices()
-    n = model.n
-    f = load.at(model)
-    x = load.start(model)
-    v = np.zeros(n)
+    run = Run(scheme, model, load.start(model), np.zeros(model.n), 0.0, load.at(model), alpha)
     out = np.full(steps + 1, np.nan)
-    out[0] = x[0]
+    out[0] = run.x[0]
     bound = limit * (abs(load.x0) + abs(load.force) / model.stiffness + 1e-12)
-    Mi = np.linalg.inv(M)
-    a = Mi @ (f(0.0) - C @ v - K @ x)
-
-    if scheme is Scheme.CENTRAL:
-        left = M / h**2 + C / (2 * h)
-        right_prev = M / h**2 - C / (2 * h)
-        mid = K - 2 * M / h**2
-        solve = scipy.linalg.lu_factor(left)
-        x_prev = x - h * v + 0.5 * h * h * a
-        for i in range(1, steps + 1):
-            x_next = scipy.linalg.lu_solve(solve, f((i - 1) * h) - mid @ x - right_prev @ x_prev)
-            x_prev, x = x, x_next
-            out[i] = x[0]
-            if not abs(x[0]) < bound:
-                out[i] = np.nan
-                break
-        return out
-
-    if scheme in (Scheme.AVERAGE, Scheme.LINEAR, Scheme.HHT):
-        al, g, b = newmark_parameters(scheme, alpha)
-        solve = scipy.linalg.lu_factor(M + (1 + al) * (g * h * C + b * h * h * K))
-        for i in range(1, steps + 1):
-            t0, t1 = (i - 1) * h, i * h
-            xt = x + h * v + h * h * (0.5 - b) * a
-            vt = v + h * (1 - g) * a
-            rhs = f((1 + al) * t1 - al * t0) - (1 + al) * (C @ vt + K @ xt) + al * (C @ v + K @ x)
-            a = scipy.linalg.lu_solve(solve, rhs)
-            x, v = xt + b * h * h * a, vt + g * h * a
-            out[i] = x[0]
-            if not abs(x[0]) < bound:
-                out[i] = np.nan
-                break
-        return out
-
-    A, B = model.state_space()
-    z = np.concatenate([x, v])
-    if scheme is Scheme.FOH:
-        Phi, G0, G1 = foh_discretize(A, B, h)
-        for i in range(1, steps + 1):
-            z = Phi @ z + G0 @ f((i - 1) * h) + G1 @ f(i * h)
-            out[i] = z[0]
-        return out
-
-    def rate(t: float, z: np.ndarray) -> np.ndarray:
-        return A @ z + B @ f(t)
-
     for i in range(1, steps + 1):
-        t = (i - 1) * h
-        if scheme is Scheme.EULER:
-            z = z + h * rate(t, z)
-        else:
-            k1 = rate(t, z)
-            k2 = rate(t + h / 2, z + h / 2 * k1)
-            k3 = rate(t + h / 2, z + h / 2 * k2)
-            k4 = rate(t + h, z + h * k3)
-            z = z + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
-        out[i] = z[0]
-        if not abs(z[0]) < bound:
-            out[i] = np.nan
+        run.step(h)
+        if not abs(run.x[0]) < bound:
             break
+        out[i] = run.x[0]
     return out
 
 
