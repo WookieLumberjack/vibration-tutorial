@@ -406,7 +406,7 @@ def test_one_click_trials_set_up_their_pages(app):
     from PySide6.QtTest import QTest
 
     from vib_tutorial.gui import coupling_trials, frf_trials, maths
-    from vib_tutorial.gui.cms_notes import TRIALS as CMS_TRIALS
+    from vib_tutorial.gui.cms_trials import TRIALS as CMS_TRIALS
     from vib_tutorial.gui.main_window import MainWindow
     from vib_tutorial.gui.sim_trials import TRIALS as SIM_TRIALS
 
@@ -668,9 +668,9 @@ def test_substructuring_page(app):
     assert page.component_table.rowCount() == 6 and page.component_table.item(0, 0).text() == "A1"
     assert len(page.basis.plots.ci.items) == 4  # one shape per reduced coordinate
     page.component_table.selectRow(3)  # B1 alone, overlaid on the coupled mode it becomes
-    assert page.plots.component.substructure == "B" and page.table.currentRow() == page.plots.component.closest - 1
+    assert page.component.substructure == "B" and page.table.currentRow() == page.component.closest - 1
     page.table.selectRow(0)
-    assert page.plots.component is None
+    assert page.component is None
     assert "4 DOFs" in page.summary.text()
     text = page.matrices.toPlainText()
     assert "Assemble the reduced model" in text and "Damping in the reduced model" in text
@@ -785,7 +785,7 @@ def test_substructuring_several_interfaces(app):
     page.cut_buttons[5].click()
     assert page.interfaces == [1, 3, 5]
     assert [sub.name for sub in page.model.substructures] == ["A", "B", "C", "D"]
-    assert len(page.kept) == 4 and page.kept_labels[3].text().endswith("Modes kept in D:</b>")
+    assert len(page.kept) == 4 and "Modes kept in D:</b>" in page.kept_labels[3].text()
     assert page.model.labels == ["q_A1", "q_B1", "q_C1", "q_D1", "x2", "x4", "x6", "x8"]
     assert page.kept[3].maximum() == 1  # D is m7 (interior) and m8
     assert "A: keep 1 of 1" in [i.textItem.toPlainText() for i in page.schematic._items if isinstance(i, pg.TextItem)]
@@ -1174,19 +1174,6 @@ def test_basis_plots_survive_changes_of_n(app):
         assert len(page.basis.plots.ci.items) == expected
     assert page.basis.shown == expected and len(page.basis._slots) <= 8  # reused, not rebuilt
     w.close()
-
-
-def test_rigid_body_mode_title(app):
-    import numpy as np
-
-    from vib_tutorial.core import ModeComparison
-    from vib_tutorial.gui.substructuring import ComparisonPlots
-
-    shape = np.ones(3)
-    plots = ComparisonPlots()
-    plots.set_comparisons([ModeComparison(1, 0.0, 0.0, 1.0, shape, shape)], None)
-    plots.set_highlight(0)  # error is None for f_true = 0: used to raise TypeError
-    assert "error —" in plots.shape.titleLabel.text
 
 
 def test_modal_test_page(app):

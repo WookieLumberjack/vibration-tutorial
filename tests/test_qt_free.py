@@ -38,7 +38,8 @@ COURSE_DATA = [
         "rigid_body_trials",  # 3D rigid body's
         "trials_text",  # the Things to try as the Theory lists them (#409 S-3)
         "matrix_table",  # the notes' matrices (#409 S-13)
-        "cms_notes",
+        "cms_trials",  # Substructuring's trials, problems and notes (#478 Phase 4)
+        "cms_matrices",  # its step-by-step matrices
         "coupling_trials",  # Modal coupling's trials, problems and notes (#478 Phase 4)
         "coupling_matrices",  # its step-by-step matrices
         "rotor_notes",
