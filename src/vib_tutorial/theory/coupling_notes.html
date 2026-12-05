@@ -1,8 +1,9 @@
 
 <before>
 <a href="page:sim_page#undamped-normal-modes-real">Undamped normal modes</a>
-<a href="page:sim_page#rayleigh-quotient">Estimating a frequency from a guessed shape</a>
+<a href="page:bases_page#rail">One arrow: a reduced basis, and Rayleigh's quotient</a>
 <a href="page:sim_page#vibration-absorbers-and-tuned-mass-dampers">Vibration absorbers and tuned mass dampers</a>
+<a href="page:sim_page#sweeps-and-ground-motion">Sweeps and ground motion</a>
 </before>
 <goals page="coupling_page">
 <li trial="1" problem="tuned-gap">see a tuned half split a mode in two, by about √μ;</li>
@@ -65,7 +66,9 @@ strain energies (<m>Kφ = ω<sup>2</sup>Mφ</m>) are</p>
 <eq>\tfrac12\,\omega^2 \Bigl(\frac{\varphi}{\varphi_{\text{tip}}}\Bigr)^{\!\mathsf{T}} M \Bigl(\frac{\varphi}{\varphi_{\text{tip}}}\Bigr) u_a^2 = \frac{\omega^2 u_a^2}{2\varphi_{\text{tip}}^2}</eq>
 <p>An oscillator with the same energies at the same tip displacement has</p>
 <eq>m_a = \frac{1}{\varphi_{\text{tip}}^2}, \qquad k_a = \omega^2 m_a</eq>
-<p>the <b>modal mass at the interface</b>. The driving-point FRF says the same thing: near
+<p>the <b>modal mass at the interface</b>. Ewins calls it the mode's <i>effective mass</i> at that point,
+<m>(m<sub>jj</sub>)<sub>r</sub> = 1/φ<sub>jr</sub><sup>2</sup></m> <cite>ewins</cite>; this page keeps that name for B's
+mass below, the effective mass of a base excitation, as the other pages do. The driving-point FRF says the same thing: near
 resonance the tip receptance is</p>
 <eq>H_{\text{tip,tip}} \approx \frac{\varphi_{\text{tip}}^2}{\omega_r^2 - \omega^2} = \frac{1}{m_a(\omega_r^2 - \omega^2)}</eq>
 <p>so to a force at its tip A responds like an oscillator of mass <m>1/φ<sub>tip</sub><sup>2</sup></m>.
@@ -105,7 +108,8 @@ others (plus lever arms for rotations). The chain has only <m>x</m> DOFs, so the
 direction, and <m><b>r</b></m> is all ones. Then</p>
 <eq>\ddot q + \omega^2 q = -\Gamma \ddot u, \qquad \Gamma = \varphi^{\mathsf{T}} M \mathbf{r} = \sum_i m_i \varphi_i</eq>
 <p>with the <b>participation factor</b> <m>Γ</m> (<m>M</m> is B's own mass matrix, the diagonal of
-its masses), and the force on the base is</p>
+its masses): the Simulation page's <a href="page:sim_page#sweeps-and-ground-motion">Γ<sub>r</sub></a>, which this
+section derives, and which the Random vibration, Shock spectrum and Seismic pages, later, use. The force on the base is</p>
 <eq>F = m_B \ddot u + \Gamma \ddot q</eq>
 <p>With <m>y = q/Γ</m> the base sees exactly two things:</p>
 <ul>
@@ -164,8 +168,9 @@ in <m>q</m> and <m>u</m>,</p>
 <p>is the effective mass plus the residual mass in other coordinates. For A it is one
 free-interface mode with no residual flexibility.</p>
 <p>Being Rayleigh–Ritz, the 2-DOF frequencies are <b>upper bounds</b>: its mode 1 is never
-below the chain's mode 1, nor its mode 2 below the chain's mode 2. The model is stiffer than
-the chain because it allows fewer shapes. (Couple higher modes, and a 2-DOF mode can pair by
+below the chain's mode 1, nor its mode 2 below the chain's mode 2. This is Coordinates &amp; bases'
+<a href="page:bases_page#rail">reduced basis</a> with two arrows, the columns of <m>T</m>: held to fewer shapes, the
+chain can only be stiffer. (Couple higher modes, and a 2-DOF mode can pair by
 shape with a higher chain mode and fall below it: the bound is by mode number.) Leave out the residual
 mass, or use A's effective mass, and that guarantee is gone.</p>
 
@@ -255,15 +260,15 @@ out. Leaving out the residual mass makes it worse: 2.0 % and 7.8 %.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
 <p>Each of these loads a chain into the Simulation page and sets the split and the modes (Things to try,
-top left).</p>
+under the controls).</p>
 <!--TRIALS-->
 <takeaways>
-<li>Two parts' modes joined stay apart when their frequencies differ by much more than √μ, and split into two either side when they're closer; tuned, exactly √μ ω apart.</li>
-<li>A part joined at a point that moves in its mode (A's tip) acts with its modal mass there, 1/φ<sub>tip</sub>²; a part whose modes hold the joint still (B) acts with its effective mass Γ², plus a residual mass that rides along.</li>
+<li>Two parts' modes joined stay apart when their frequencies differ by much more than <m>√μ</m>, and split into two either side when they're closer; tuned, exactly <m>√μ ω<sub>a</sub></m> apart.</li>
+<li>A part joined at a point that moves in its mode (A's tip) acts with its modal mass there, <m>1/φ<sub>tip</sub><sup>2</sup></m>; a part whose modes hold the joint still (B) acts with its effective mass <m>Γ<sup>2</sup></m>, plus a residual mass that rides along.</li>
 <li>With those two masses the 2-DOF model is a Rayleigh–Ritz model of the chain, so its frequencies are upper bounds, mode by mode.</li>
 <li>A MAC well below 1 means modes left out take part.</li>
 <li>Joined by their FRFs, two parts' dynamic stiffnesses add at the joint: frequency-based substructuring.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>N_dof chain_i matrices coupling_sub omega_i phi_i psi_scaled phi_tip ones influence Gamma_r q coupling_osc mu T_ritz zeta MAC coupling_frf</notation>
+<notation>N_dof chain_i matrices cp_AB cp_j cp_mAB omega_i phi_i psi_scaled cp_phitip cp_etip ones cp_r cp_u cp_F Gamma_r q cp_y cp_mres cp_m cp_k cp_c cp_ua cp_w cp_mu T_ritz zeta MAC cp_HA cp_ZB cp_Hj</notation>
 <reading>ewins de-klerk</reading>
