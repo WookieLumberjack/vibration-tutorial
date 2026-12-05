@@ -21,7 +21,7 @@ from ..core import (
 )
 from ..core.modal import TWO_PI
 from ..core.practice import Prediction, Problem, Question, Requirement, at_most, number, pick
-from ..view_models.cms import CB, SUB_NAMES, CmsTrial, chain
+from ..view_models.cms import CB, SUB_NAMES, TAB_RECOVERY, CmsTrial, chain
 from ..view_models.text import number as sig
 from . import cms_figures
 from .links import load_notes, page_link
@@ -44,24 +44,6 @@ TRIALS = (
         kept=(1,),
     ),
     CmsTrial(
-        "Guyan, in time",
-        "A step force at the tip on the Guyan model. It can only move in its one straight-line shape, so it "
-        "rings at the wrong frequency and drifts in and out of phase with the full chain: the error swings "
-        "between a small fraction and most of the tip motion. Raise the modes kept and watch the two "
-        "chains lock together.",
-        kept=(0,),
-        tab=1,
-        force=STEP,
-    ),
-    CmsTrial(
-        "One substructure: Rubin",
-        "Rubin with 1 mode. The free-interface modes of the only substructure are the chain's own modes, so "
-        "mode 1 is exact, but mode 2 is 16% high: the residual flexibility gets the statics right, not the "
-        "next mode.",
-        kept=(1,),
-        method="rubin",
-    ),
-    CmsTrial(
         "Cut at m4, one mode each",
         "4 DOFs (<m>q<sub>A1</sub>, q<sub>B1</sub>, x<sub>4</sub>, x<sub>8</sub></m>) instead of 8. Mode 1 is "
         "within 0.03%, mode 4 is 7% high with MAC 0.84, and modes 5 to 8 aren't in the model at all. "
@@ -69,14 +51,6 @@ TRIALS = (
         "mode at 2.44 Hz each; coupled, they split into modes 3 (2.84 Hz) and 4 (3.84 Hz), each carrying "
         "about half its energy.",
         interfaces=(3,),
-    ),
-    CmsTrial(
-        "Cut at m4: Guyan",
-        "Only the two boundary DOFs are left: mode 1 is still within 2%, mode 2 is 11% high. The reduced "
-        "FRF matches at low frequency and drifts above mode 1. Click <i>All modes (exact)</i>: every error "
-        "drops to zero, although the matrices look nothing like M and K.",
-        interfaces=(3,),
-        kept=(0,),
     ),
     CmsTrial(
         "Cut at m4, two modes each",
@@ -103,30 +77,6 @@ TRIALS = (
         ),
     ),
     CmsTrial(
-        "The interface at m7: the rule of thumb",
-        "B is just the last spring, with no interior, so all the reduction happens in A. Here A keeps 3 "
-        "modes (up to 3.97 Hz) and modes 1 to 4 are within 0.2%. Set A's modes kept to 1: 3 DOFs, and mode "
-        "3 is 50% too high (MAC 0.27).",
-        interfaces=(6,),
-        kept=(3, 1),
-        predict=Prediction(
-            "The interface at m7 (B is just the last spring). If A keeps only one fixed-interface mode, how good is "
-            "mode 3?",
-            (
-                "Exact",
-                "Within a percent",
-                "Badly off",
-            ),
-            2,
-            ordered=True,
-            why=(
-                'Exact needs every interior mode kept, and A keeps one of its six.',
-                "B has no interior, so all the reduction is in A, and one mode of A's six interior masses can't describe mode 3.",
-                '',
-            ),
-        ),
-    ),
-    CmsTrial(
         "Driving at mode 4",
         "Cut at m4, 1 mode each, a harmonic force at the full chain's mode 4 (3.84 Hz). The Craig–Bampton "
         "model resonates at 4.11 Hz instead, so its tip moves 30% less and lags behind: the error is about "
@@ -138,42 +88,15 @@ TRIALS = (
         tune=4,
     ),
     CmsTrial(
-        "Three substructures",
-        "Cut at m3 and m6, 1 mode in each of A, B and C: 6 DOFs, as with one cut at m4 and 2 modes each, "
-        "but 3 of them are interfaces and the tip, and mode 4 is 2.3% high (one cut, 2 modes each: within "
-        "0.71%). Click <i>Guyan</i>: 3 physical DOFs, and mode 3 is 16% high.",
-        interfaces=(2, 5),
-    ),
-    CmsTrial(
         "Free interface: Rubin",
         "Cut at m4, 1 mode each, Rubin. B's one kept mode is now its rigid-body mode (B1 at 0 Hz, carrying "
         "83% of coupled mode 1's kinetic energy). Mode 1 is within 0.003% (Craig–Bampton: 0.02%) and mode 2 "
         "within 0.9%, but mode 4 is 10% high against Craig–Bampton's 7%. In the Basis tab the boundary "
-        "columns are residual attachment modes, which already bend like the higher modes.",
+        "columns are residual attachment modes, which already bend like the higher modes. Pick "
+        "<i>MacNeal</i>: still 4 coordinates, but its boundary DOFs are massless, so there are only 2 modes, mode 1 0.6% "
+        "high and mode 2 22%.",
         interfaces=(3,),
         method="rubin",
-    ),
-    CmsTrial(
-        "Free interface: MacNeal",
-        "Still 4 coordinates, but the boundary DOFs are massless, so there are only 2 modes: mode 1 is 0.6% "
-        "high and mode 2 22%. Click <i>All modes</i>: 6 modes now, still not exact (mode 6 is 66% high), "
-        "because the mass of B's discarded modes is gone. Drive it at mode 1 (Time response): the 0.6% "
-        "matters on a mode this lightly damped, and the tip error grows to about half the motion.",
-        interfaces=(3,),
-        method="macneal",
-        predict=Prediction(
-            "Cut at m4 by MacNeal's method. If it kept every free-interface mode of both halves, would the reduced "
-            "model be exact?",
-            (
-                "Yes, as Craig–Bampton's would be",
-                "No: it drops the boundary's inertia",
-            ),
-            1,
-            why=(
-                "Craig–Bampton keeps the boundary's DOFs with their mass. MacNeal's are massless, so even with every mode kept the model lacks inertia: mode 6 is 66 % high.",
-                '',
-            ),
-        ),
     ),
     CmsTrial(
         "Three methods compared",
@@ -186,15 +109,6 @@ TRIALS = (
         mode=3,
     ),
     CmsTrial(
-        "Parts that float",
-        "<m>k<sub>1</sub> = k<sub>2</sub></m> = 0, so m1 and m2 aren't held by anything but the interface. "
-        "Craig–Bampton fails (m1 and m2 float when the boundary is held: switch to it and see), but the "
-        "free-interface methods simply find more rigid-body modes in A.",
-        interfaces=(3,),
-        method="rubin",
-        **chain(floating=True),
-    ),
-    CmsTrial(
         "Back expansion after a step",
         "Cut at m4, 1 mode each, a step force; m2 and spring k2 plotted. The hollow masses are recovered, the "
         "solid ones come straight from the coupled solve. Once the ringing dies away every recovery agrees "
@@ -204,18 +118,6 @@ TRIALS = (
         interfaces=(3,),
         tab=2,
         force=STEP,
-    ),
-    CmsTrial(
-        "Recovering a force",
-        "2 modes each, driven at mode 4. <m>x<sub>b</sub></m> is within about 9%, the coupled recovery of x2 within "
-        "15%, but its force in k2 is off by nearly 40%: a force is a difference of displacements, which "
-        "brings out the truncated higher modes. The enhanced recovery puts them back (about 12%). Keep 3 "
-        "(all) modes and every recovery but the boundary-only one is exact.",
-        interfaces=(3,),
-        kept=(2,),
-        tab=2,
-        force=HARMONIC,
-        tune=4,
     ),
 )
 
@@ -377,6 +279,61 @@ def _late_cut(rng: np.random.Generator) -> Question:
     )
 
 
+def _rubin_one(rng: np.random.Generator) -> Question:
+    return Question(
+        "The 8-mass chain, uncut, reduced by Rubin's method with one free-interface mode kept. How good is its first "
+        "frequency?",
+        0,
+        "Exact: with no cut, the only substructure's free-interface modes are the chain's own modes, so the one kept "
+        "is mode 1 itself. The residual flexibility gets the statics right, not the next mode: mode 2 is 16 % high.",
+        choices=("Exact", "Within a percent", "A few percent high"),
+        why=(
+            "",
+            "Uncut, the free-interface modes are the chain's own modes: the one kept is mode 1 itself, exact.",
+            "Rubin's kept mode is the chain's mode 1 itself here, so nothing is held to the wrong shape.",
+        ),
+        setup=dict(kept=(1,), method="rubin"),
+        predict=True,
+    )
+
+
+def _floating_parts(rng: np.random.Generator) -> Question:
+    return Question(
+        "The 8-mass chain with k<sub>1</sub> = k<sub>2</sub> = 0, so m1 and m2 hang on the rest, cut at m4. Which "
+        "method can't reduce it?",
+        0,
+        "Craig–Bampton: it holds A's boundary and asks for A's modes, but with m4 held m1 and m2 still float, so "
+        "K<sub>ii</sub> is singular. The free-interface methods just find more rigid-body modes in A, and keep them.",
+        choices=("Craig–Bampton", "Rubin", "None: all three work"),
+        why=(
+            "",
+            "Free-interface methods expect a floating part: its rigid-body modes are kept, as B's always are.",
+            "Craig–Bampton's fixed-interface modes need A to stand with its boundary held, and m1 and m2 don't.",
+        ),
+        setup=dict(**chain(floating=True), interfaces=(3,), method="rubin"),
+        predict=True,
+    )
+
+
+def _recovered_force(rng: np.random.Generator) -> Question:
+    return Question(
+        "Cut at m4, two modes kept each side, driven at the chain's mode 4. Which does the coupled model recover "
+        "worse: m2's displacement, or the force in spring k<sub>2</sub>?",
+        0,
+        "The force, off by nearly 40 % where x<sub>2</sub> is off by about 15 %: a force is a difference of "
+        "displacements, which brings out the truncated higher modes. The enhanced recovery puts them back.",
+        choices=("The force in k2", "m2's displacement", "Both about the same"),
+        why=(
+            "",
+            "A spring's force is the difference of its ends' displacements, which weights the short, truncated modes "
+            "more: it's the worse of the two.",
+            "Differencing two displacements brings out the higher modes the model left out, so the force is worse.",
+        ),
+        setup=dict(interfaces=(3,), kept=(2,), tab=TAB_RECOVERY, force=HARMONIC, tune=4),
+        predict=True,
+    )
+
+
 @functools.cache
 def _fewest(modes: int, worst: float) -> tuple[int, tuple[int, ...], tuple[int, ...]]:
     """The fewest Craig–Bampton coordinates that keep the 8-mass chain's first `modes` modes within `worst` %, up
@@ -441,23 +398,26 @@ def _fewest_spec(rng: np.random.Generator) -> Question:
 PROBLEMS = tuple(
     Problem(key, title, "cms_page", f"See {page_link('cms_page', anchor, section)}.", make)
     for key, title, anchor, section, make in (
-        ("reduced-dofs", "The reduced model's size", "boundary", "Boundary (master) and interior DOFs", _reduced_dofs),
-        ("guyan-frequency", "Guyan's frequency", "basis", "What is a basis?", _guyan_frequency),
-        ("guyan-error", "Guyan's error", "properties", "Properties worth knowing", _guyan_error),
+        ("reduced-dofs", "The reduced model's size", "boundary", "Boundary and interior DOFs", _reduced_dofs),
+        ("guyan-frequency", "Guyan's frequency", "guyan", "Guyan reduction", _guyan_frequency),
+        ("guyan-error", "Guyan's error", "guyan", "Guyan reduction", _guyan_error),
         ("fixed-mode", "A fixed-interface mode", "craig-bampton", "The Craig–Bampton basis", _fixed_mode),
-        ("upper-bound", "Predict: above or below", "properties", "Properties worth knowing", _upper_bound),
-        ("all-modes", "Predict: every mode kept", "properties", "Properties worth knowing", _all_modes),
-        ("macneal-all", "Predict: MacNeal, every mode", "free", "Free-interface methods", _macneal_all),
+        ("upper-bound", "Predict: above or below", "basis", "Reduction: a tall basis", _upper_bound),
+        ("all-modes", "Predict: every mode kept", "craig-bampton", "The Craig–Bampton basis", _all_modes),
         ("late-cut", "Predict: the interface at m7", "craig-bampton", "The Craig–Bampton basis", _late_cut),
+        ("rubin-one", "Predict: Rubin, uncut", "free", "Free-interface methods", _rubin_one),
+        ("macneal-all", "Predict: MacNeal, every mode", "free", "Free-interface methods", _macneal_all),
+        ("floating-parts", "Predict: parts that float", "free", "Free-interface methods", _floating_parts),
+        ("recovered-force", "Predict: a recovered force", "recovery", "Back expansion", _recovered_force),
         (
             "fewest-spec",
             "Spec: the fewest coordinates",
             "boundary",
-            "Boundary (master) and interior DOFs",
+            "Boundary and interior DOFs",
             _fewest_spec,
         ),
     )
 )
 
 
-NOTES_HTML = load_notes("cms_notes", figures=cms_figures.FIGURES, trials=trials_html(TRIALS))
+NOTES_HTML = load_notes("cms_notes", figures=cms_figures.FIGURES, problems=PROBLEMS, trials=trials_html(TRIALS))

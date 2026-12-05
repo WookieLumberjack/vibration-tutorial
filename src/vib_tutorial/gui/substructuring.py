@@ -131,12 +131,9 @@ class SubstructureSchematic(pg.PlotWidget):
             name.setPos(xc, 0)
             name.setZValue(6)
             self._add(name)
-            if view.marked:
-                text = pg.TextItem(
-                    "boundary" if master else "interior",
-                    color=colors.strong if master else colors.muted,
-                    anchor=(0.5, 0.0),
-                )
+            if view.marks:
+                color = pg.mkColor(colors.strong if master else colors.muted).name()
+                text = pg.TextItem(html=f'<span style="color:{color}">{view.marks[i]}</span>', anchor=(0.5, 0.0))
                 text.setPos(xc, -0.2)
                 self._add(text)
         # The force at the tip.

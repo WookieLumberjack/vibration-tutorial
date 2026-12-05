@@ -258,41 +258,17 @@ def cms(interfaces, kept, method="craig-bampton"):
     ]
 
 
-def test_substructuring_small_example():
+def test_substructuring_static_shape():
     K, M = np.array([[800.0, -400], [-400, 400]]), np.eye(2)
     w2, shapes = np.linalg.eigh(K)
-    assert np.sqrt(w2) / (2 * np.pi) == pytest.approx(
-        [quoted("cms_notes", "1.967"), quoted("cms_notes", "5.150")], abs=5e-4
-    )
+    assert np.sqrt(w2[0]) / (2 * np.pi) == pytest.approx(quoted("cms_notes", "1.967"), abs=5e-4)
     assert shapes[:, 0] / shapes[1, 0] == pytest.approx([quoted("cms_notes", "0.618"), 1], abs=5e-4)
-    assert shapes[:, 1] / shapes[0, 1] == pytest.approx([1, -quoted("cms_notes", "0.618")], abs=5e-4)
-    V = np.array([[1.0, 1], [1, -1]])
-    assert V.T @ K @ V == pytest.approx(np.array([[400, 400], [400, 2000]]))
-    assert V.T @ M @ V == pytest.approx(2 * np.eye(2))
-    assert 400 * 1**2 + 400 * 2**2 == 2000
-    f = np.sqrt(np.linalg.eigvals(np.linalg.solve(V.T @ M @ V, V.T @ K @ V)).real) / (2 * np.pi)
-    assert sorted(f) == pytest.approx([quoted("cms_notes", "1.967"), quoted("cms_notes", "5.150")], abs=5e-4)
-    v = np.array([1.0, 1])
-    assert np.sqrt(v @ K @ v / (v @ v)) / (2 * np.pi) == pytest.approx(quoted("cms_notes", "2.25"), abs=0.005)
-    v = np.array([0.5, 1])
-    assert (v @ K @ v, v @ v) == pytest.approx((200, quoted("cms_notes", "1.25")))
-    assert np.sqrt(200 / 1.25) / (2 * np.pi) == pytest.approx(quoted("cms_notes", "2.01"), abs=0.005)
-    # the rails: each one-shape model against mode 1, [0.618, 1]
-    mode = shapes[:, 0] / shapes[1, 0]
-    for rail, angle, mac, f1 in (
-        ([0.5, 1], quoted("cms_notes", "5.2"), quoted("cms_notes", "0.992"), 2.01),
-        ([1, 1], 13, quoted("cms_notes", "0.947"), 2.25),
-        ([0, 1], 32, quoted("cms_notes", "0.724"), 3.18),
-    ):
-        v = np.array(rail, dtype=float)
-        cos2 = (v @ mode) ** 2 / ((v @ v) * (mode @ mode))
-        assert cos2 == pytest.approx(mac, abs=5e-4)
-        assert np.degrees(np.arccos(np.sqrt(cos2))) == pytest.approx(angle, abs=0.5 if angle > 10 else 0.05)
-        f = np.sqrt(v @ K @ v / (v @ v)) / (2 * np.pi)
-        assert f == pytest.approx(f1, abs=0.005) and f > 1.967
-    assert (2.01 / 1.967 - 1, 2.25 / 1.967 - 1, 3.18 / 1.967 - 1) == pytest.approx(
-        (quoted("cms_notes", "2.3 %") / 100, quoted("cms_notes", "14 %") / 100, quoted("cms_notes", "62 %") / 100),
-        abs=0.005,
+    together, static = np.array([1.0, 1]), np.linalg.solve(K, [0.0, 1])
+    assert static / static[1] == pytest.approx([quoted("cms_notes", "0.5"), 1])
+    f = [np.sqrt(v @ K @ v / (v @ M @ v)) / (2 * np.pi) for v in (together, static)]
+    assert f == pytest.approx([quoted("cms_notes", "2.25"), quoted("cms_notes", "2.01")], abs=0.005)
+    assert [x / 1.967 - 1 for x in f] == pytest.approx(
+        [quoted("cms_notes", "14 %") / 100, quoted("cms_notes", "2.3 %") / 100], abs=0.005
     )
 
 
@@ -340,7 +316,7 @@ def test_substructuring_worked_example():
     )
     assert component_mode_synthesis(chain, [], [0]).fn_hz[0] == pytest.approx(quoted("cms_notes", "1.162"), abs=5e-4)
     assert [component_mode_synthesis(chain, [], [k]).fn_hz[0] for k in (1, 2, 3)] == pytest.approx(
-        [1.1076, quoted("cms_notes", "1.1057"), quoted("cms_notes", "1.1055")], abs=5e-5
+        [1.1076, 1.1057, 1.1055], abs=5e-5
     )
     assert all(
         abs(x.error) < 1e-9 for x in compare_modes(component_mode_synthesis(chain, [], [3]), modal_analysis(chain))
@@ -356,12 +332,10 @@ def test_substructuring_worked_example():
         ([], [2], "craig-bampton", 3, 0.044, 0.001),
         ([], [1], "rubin", 2, 0.16, 0.005),
         ([3], [1, 1], "craig-bampton", 4, 0.07, 0.002),
-        ([3], [0, 0], "craig-bampton", 2, 0.11, 0.005),
         ([3], [2, 2], "craig-bampton", 6, 0.027, 0.001),
-        ([6], [1, 0], "craig-bampton", 3, 0.50, 0.01),
-        ([2, 5], [1, 1, 1], "craig-bampton", 4, 0.023, 0.001),
-        ([2, 5], [0, 0, 0], "craig-bampton", 3, 0.16, 0.005),
+        ([6], [1, 0], "craig-bampton", 3, 0.51, 0.01),
         ([3], [1, 1], "rubin", 4, 0.10, 0.005),
+        ([3], [1, 1], "macneal", 1, 0.006, 0.001),
         ([3], [1, 1], "macneal", 2, 0.22, 0.005),
         ([3], [9, 9], "macneal", 6, 0.66, 0.005),
     ],

@@ -75,7 +75,11 @@ def test_the_summary_names_the_reduction():
 def test_the_schematic_bands_each_substructure():
     view = v.schematic_view(reduce(interfaces=(2, 5)))
     assert [b.role for b in view.bands] == ["sub.0", "sub.1", "sub.2"] and view.boundary == (2, 5, 7)
-    assert view.springs[:3] == ("sub.0",) * 3 and view.springs[3] == "sub.1" and view.marked
+    assert view.springs[:3] == ("sub.0",) * 3 and view.springs[3] == "sub.1"
+    assert view.marks[2] == "x<sub>b</sub>" and view.marks[0] == "x<sub>i</sub>"  # 8 masses: too many for words
+    small = v.schematic_view(reduce(**chain(4)))
+    assert small.marks == ("interior",) * 3 + ("boundary",)
+    assert v.schematic_view(reduce(**chain(floating=True), interfaces=(3,))).marks == ()  # no model
 
 
 def test_the_shape_is_the_chains_and_a_component_draws_over_the_mode_it_becomes():

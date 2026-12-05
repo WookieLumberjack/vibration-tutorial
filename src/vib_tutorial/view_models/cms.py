@@ -468,14 +468,17 @@ class SchematicView:
     bands: tuple[Band, ...]
     springs: tuple[str, ...]  # each spring's color, its substructure's
     boundary: tuple[int, ...]  # 0-based boundary masses
-    marked: bool  # each mass marked boundary or interior (there's a model)
+    marks: tuple[str, ...]  # each mass's mark, boundary or interior, as HTML (none without a model)
+
+
+WORDS_UP_TO = 5  # masses whose marks are spelled out
 
 
 def schematic_view(c: Cms) -> SchematicView:
     n = c.system.n
     model = c.model
     if model is None:
-        return SchematicView(n, (), ("structure",) * n, (), False)
+        return SchematicView(n, (), ("structure",) * n, (), ())
     owner = np.zeros(n, dtype=int)
     bands = []
     many = len(model.substructures) > 2
@@ -493,7 +496,13 @@ def schematic_view(c: Cms) -> SchematicView:
         # band instead of off the view.
         bands.append(Band(left - 0.3, right + 0.3, y0, y1, sub_role(s), text, s % 2 == 0))
     springs = tuple(sub_role(int(s)) for s in owner)
-    return SchematicView(n, tuple(bands), springs, tuple(int(b) for b in model.boundary), True)
+    boundary = tuple(int(b) for b in model.boundary)
+    words = n <= WORDS_UP_TO  # past it, the words run into each other at 1280 px: x_i and x_b, as the notes write
+    marks = tuple(
+        ("boundary" if words else "x<sub>b</sub>") if i in boundary else ("interior" if words else "x<sub>i</sub>")
+        for i in range(n)
+    )
+    return SchematicView(n, tuple(bands), springs, boundary, marks)
 
 
 # ------------------------------------------------------------------ the tabs
