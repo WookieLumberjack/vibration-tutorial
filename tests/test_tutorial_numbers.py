@@ -1124,6 +1124,44 @@ def test_rigid_mounts_worked_example():
     assert math.atan(s) == pytest.approx(lay.focus_tilt(), rel=1e-6)
 
 
+def test_rigid_mounts_rubber_loss_factor():
+    """The notes' rubber: a fixed loss factor η = 0.1 against the viscous mounts' growing 2ζω/ω_b, the bounce's
+    share passed on at 1500 rpm, 3000 rpm and ten times its frequency, each way; and the page's own spectrum
+    agreeing at 1500 and 3000 rpm (the floor's total over the load, both ways)."""
+    import dataclasses
+
+    from vib_tutorial.core.rigid_mounts import spectrum
+    from vib_tutorial.view_models.mounts import MountsTrial, drive, layout
+
+    eta, zeta = quoted("rigid_mounts", "0.1"), quoted("rigid_mounts", "0.05")
+    assert eta == pytest.approx(2 * zeta)  # the same peak at the bounce's resonance
+
+    def rubber(r):
+        return abs(1 + 1j * eta) / abs(1 - r * r + 1j * eta)
+
+    def viscous(r):
+        return abs(1 + 2j * zeta * r) / abs(1 - r * r + 2j * zeta * r)
+
+    r = quoted("rigid_mounts", "1.571")
+    assert 2 * zeta * r == pytest.approx(quoted("rigid_mounts", "0.157"), abs=0.0005)
+    assert rubber(r) == pytest.approx(quoted("rigid_mounts", "0.683"), abs=0.0005)
+    assert viscous(r) == pytest.approx(quoted("rigid_mounts", "0.686"), abs=0.0005)
+    r = quoted("rigid_mounts", "3.14")
+    assert rubber(r) == pytest.approx(quoted("rigid_mounts", "0.113"), abs=0.0005)
+    assert viscous(r) == pytest.approx(quoted("rigid_mounts", "0.118"), abs=0.0005)
+    assert rubber(10) == pytest.approx(quoted("rigid_mounts", "0.0102"), abs=0.00005)
+    assert viscous(10) == pytest.approx(quoted("rigid_mounts", "0.0143"), abs=0.00005)
+    assert 2 * zeta * 10 == pytest.approx(1)  # the viscous loss grown to 1
+    t = MountsTrial("", "")
+    L, D = layout(t), drive(t)
+    rpm = np.array([1500.0, 3000.0])
+    hyst = spectrum(dataclasses.replace(L, zeta=0.0), eta, D, rpm)
+    visc = spectrum(L, 0.0, D, rpm)
+    # the floor's largest total is the bounce's vertical share (sway's sideways one is smaller), so its ratio is T_r
+    assert (hyst.total / hyst.applied) == pytest.approx([0.683, 0.113], abs=0.001)
+    assert (visc.total / visc.applied) == pytest.approx([0.686, 0.118], abs=0.001)
+
+
 def test_shock_worked_example():
     """The Theory's worked example: the default 10 g, 100 ms half-sine at Q = 10, its velocity change, the
     spectrum's impulse end, its peak and its stiff end, and the softest oscillator's stretch."""
