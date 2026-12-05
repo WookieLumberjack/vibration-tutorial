@@ -132,11 +132,11 @@ For each substructure, partitioned into interior $i$ and boundary $b$ DOFs,
 $$\begin{bmatrix}x_i\\ x_b\end{bmatrix} = \underbrace{\begin{bmatrix}\Phi_k & \Psi\\ 0 & I\end{bmatrix}}_{T}\begin{bmatrix}q\\ x_b\end{bmatrix},
 \qquad \Psi = -K_{ii}^{-1}K_{ib},\qquad \hat M = T^TMT,\ \hat K = T^TKT$$
 
-where $\Phi_k$ are the $k$ lowest mass-normalized modes of $K_{ii}\phi = \omega^2 M_{ii}\phi$.
+where $\Phi_k$ are the $n_k$ lowest mass-normalized modes of $K_{ii}\phi = \omega^2 M_{ii}\phi$.
 $\hat K$ is block diagonal, $\mathrm{diag}(\omega_k^2)$ and $K_{bb} - K_{bi}K_{ii}^{-1}K_{ib}$, while
 $\hat M$ couples $q$ to $x_b$.
 
-The free-interface methods use the lowest $k$ modes $\Phi_k$ of the whole substructure,
+The free-interface methods use the lowest $n_k$ modes $\Phi_k$ of the whole substructure,
 $K\phi = \omega^2 M\phi$, and keep the static response of the discarded ones through the
 residual flexibility $G_d = \Phi_d\Lambda_d^{-1}\Phi_d^T$. Writing
 $x = \Phi_k q + G_d E_b f_b$ and eliminating the interface forces $f_b$ with the boundary

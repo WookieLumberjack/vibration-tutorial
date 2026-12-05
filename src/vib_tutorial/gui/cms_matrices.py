@@ -445,7 +445,7 @@ def _recovery_step(model: CMSModel) -> str:
     """Step 10: each substructure's output (OTM) and loads (LTM) transformation matrices."""
     out = [
         "<h3>10. Back expansion (data recovery)</h3>",
-        "<p>The coupled solve gives r = [q, x<sub>b</sub>] only. Each substructure recovers its "
+        "<p>The coupled solve gives p = [q, x<sub>b</sub>] only. Each substructure recovers its "
         "interior from its own q and boundary DOFs with its rows of T (the output transformation "
         "matrix, OTM), and its spring forces k<sub>e</sub>(x<sub>e</sub> − x<sub>e−1</sub>) with "
         "the loads transformation matrix (LTM). The <i>Back expansion</i> tab applies them in "

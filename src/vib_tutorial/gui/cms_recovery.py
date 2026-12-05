@@ -1,6 +1,6 @@
 """Back expansion tab of the Substructuring page: recovering the interior DOFs after the coupled solve.
 
-The coupled (reduced) model only solves for r = [q, x_b]. This tab runs it beside the
+The coupled (reduced) model only solves for p = [q, x_b]. This tab runs it beside the
 full chain, as the Time response tab does, and then recovers the interior masses from r
 three ways: by the reduced model's own T (x_i = T_ib x_b + T_iq q), from the boundary
 motion alone (static), and by re-solving each substructure's interior with x_b(t)
@@ -33,7 +33,7 @@ CAPACITY = 100_000  # samples kept for the plots
 HEADROOM = 1.6  # y range above the data, relative to below it: room for the legend
 TIP = (
     "<p>The system-level (coupled) analysis solves only for the reduced coordinates "
-    "r = [q, x<sub>b</sub>]: the kept component modes and the boundary DOFs. The interior masses "
+    "p = [q, x<sub>b</sub>]: the kept component modes and the boundary DOFs. The interior masses "
     "are not in it. Afterwards each substructure <b>back-expands</b> them from r, and so recovers "
     "their motion and the forces in their springs (data recovery).</p>"
     "<p><b>Coupled solution:</b> the reduced model's own rows of T, "

@@ -1,15 +1,20 @@
 
 <before>
+<a href="page:bases_page#basis">A basis: two arrows</a>
+<a href="page:bases_page#rail">One arrow: a reduced basis, and Rayleigh's quotient</a>
 <a href="page:sim_page#undamped-normal-modes-real">Undamped normal modes</a>
-<a href="page:sim_page#rayleigh-quotient">Estimating a frequency from a guessed shape</a>
 <a href="page:coupling_page#rayleigh-ritz">Why this works: it is a Rayleigh–Ritz model</a>
 </before>
 <goals page="cms_page">
 <li trial="1" problem="guyan-frequency">reduce a chain to a few coordinates by Guyan, and see what it costs;</li>
-<li trial="5" problem="reduced-dofs">cut it into substructures and couple them by Craig–Bampton;</li>
+<li trial="3" problem="reduced-dofs">cut it into substructures and couple them by Craig–Bampton;</li>
 <li trial="2" problem="fixed-mode">add fixed-interface modes, and watch the errors fall.</li>
 </goals>
 <p><i>Symbols are defined in the <a href="#notation">Notation</a> table at the end.</i></p>
+<p>This page builds on <a href="page:coupling_page">Modal coupling</a>, which joined two parts by a
+few of their own modes and found the joined model too stiff, and on <a href="page:bases_page#rail">Coordinates
+&amp; bases</a>' reduced basis. It turns them into the method finite-element codes use to cut large models
+down, which the <a href="page:frame_page">Frame builder</a>, later, puts to work.</p>
 <h3><a name="why"></a>Why substructure?</h3>
 <p>Real structures are built from components: an engine on a frame, a wing on a fuselage,
 a payload on a launcher. <b>Dynamic substructuring</b> models each component on its own,
@@ -29,189 +34,34 @@ from the ground: each interface is shared by the two on either side of it, and e
 substructure keeps its own number of modes.</p>
 <table width="100%"><tr><td align="center"><img src="fig:cut" width="310" height="120"></td></tr></table>
 <p>The <i>Method</i> selector chooses how each substructure is reduced: <b>Craig–Bampton</b>
-(fixed interface, the next few sections) or <b>Rubin</b> and <b>MacNeal</b> (free interface,
+(fixed interface, after <a href="#guyan">Guyan</a>) or <b>Rubin</b> and <b>MacNeal</b> (free interface,
 from <a href="#free">Free-interface methods</a> on). The <i>Compare methods</i> tab runs all
 three on the same cut.</p>
 
-<h3><a name="basis"></a>What is a basis? (the key idea)</h3>
-<p>Every method on this page, and modal analysis itself, rests on one idea: <b>describing the
-motion with a different set of shapes</b>. It is worth getting this clear before looking at
-any Craig–Bampton matrix.</p>
+<h3><a name="basis"></a><a name="reduction"></a>Reduction: a tall basis</h3>
+<p>Every method on this page is the move <a href="page:bases_page#basis">Coordinates &amp; bases</a> made:
+describe the motion in a basis of shapes, <m>x = Vq</m>, and multiply the equations by <m>Vᵀ</m>, which
+gives the matrices <m>VᵀMV</m> and <m>VᵀKV</m> that the energies give (<a
+href="page:deriving_page#lagrange">Lagrange's equations</a> in <m>q</m>). A square basis only rewrites the
+problem: same frequencies, other coordinates. Modal analysis is the square basis <m>V = Φ</m>, in which
+the equations come apart one mode at a time. A <b>tall</b> basis, fewer shapes than masses, is a
+reduction: the model is the chain held to those shapes, so, as <a href="page:bases_page#rail">one
+arrow</a> showed, it can only be stiffer, its frequencies are upper bounds, and each shape added brings them
+down toward the truth (Rayleigh–Ritz <cite>ritz</cite>).</p>
+<p>So a reduction is all in the choice of shapes, and two things are new here. The shapes are chosen
+<i>per component</i>, from that component alone, so that nobody has to solve the whole model first. And the
+best shapes to start from are <b>static</b> ones. On two 1 kg masses on 400 N/m springs (ground – spring –
+<m>m<sub>1</sub></m> – spring – <m>m<sub>2</sub></m>), whose first mode is 1.967 Hz in the shape
+[0.618, 1], the easy shape [1, 1], both together, gives 2.25 Hz, 14 % high. The static deflection under a
+tip load, [0.5, 1], gives 2.01 Hz, only 2.3 % high, with a single coordinate. A static shape holds most of
+the low-frequency motion, and every method below starts from one.</p>
 
-<h4>Coordinates are amplitudes of shapes</h4>
-<p>A displacement of the chain is a vector <m>x</m> of <m>N</m> numbers. Any such vector can be
-built as a sum of <m>N</m> independent <i>basis vectors</i> (shapes) <m>v<sub>1</sub></m> …
-<m>v<sub>N</sub></m>, each multiplied by an amplitude <m>c<sub>j</sub></m>:</p>
-<eq>x = v_1 c_1 + v_2 c_2 + \dots = V c, \qquad V = [\,v_1\ \ v_2\ \cdots\,]</eq>
-<p>The amplitudes <m>c</m> are the <b>coordinates</b> in that basis. The physical DOFs are just
-one choice: <m>V = I</m>, where shape <m>j</m> is "move mass <m>j</m> by 1 m, hold all the
-others". Nothing makes that choice special. It is convenient for building <m>M</m> and
-<m>K</m>, but usually a poor way to <i>describe</i> the motion, because every mass moves in every
-mode.</p>
-<p>An everyday analogy: a point on a map can be given as (east, north) or as (distance,
-bearing) along a road. Same point, different coordinates. And a vibrating guitar string is
-naturally described by the amplitudes of its sine-shaped harmonics, not by the displacement
-of each point.</p>
-
-<h4>What a change of basis does to the equations</h4>
-<p>Substitute <m>x = Vc</m> into <m>Mẍ + Cẋ + Kx = f</m> and premultiply by
-<m>V<sup>T</sup></m>:</p>
-<eq>(V^{\mathsf{T}} M V)\,\ddot c + (V^{\mathsf{T}} C V)\,\dot c + (V^{\mathsf{T}} K V)\,c = V^{\mathsf{T}} f</eq>
-<h4><a name="why-vt"></a>Why premultiply by <m>V<sup>T</sup></m>?</h4>
-<p>After substituting, there are still <m>N</m> equations, one per mass, but only as many unknowns
-as there are shapes. With fewer shapes than masses (a reduction) they can't all hold: the true
-motion isn't one the shapes can make, so some force is left over,</p>
-<eq>r = f - (M V \ddot c + C V \dot c + K V c)</eq>
-<p>the force that would be needed to hold the chain to those shapes. Some <m>m</m> combinations of
-the <m>N</m> equations have to be chosen to keep, and premultiplying by a matrix <m>W<sup>T</sup></m>
-is that choice. So a reduction makes two choices, and they are different in kind:</p>
-<ul>
-<li><b>The shapes</b>, <m>V</m>: which motions the model can make. This one is free, and it decides
-how good the model is (the small example below, and the rest of this page, are about choosing
-it well).</li>
-<li><b>The equations kept</b>, <m>W</m>: once <m>V</m> is chosen, this one is not free. Mechanics
-says <m>W = V</m>, for the reasons below. (Methods with <m>W ≠ V</m> exist, Petrov–Galerkin in
-numerical analysis, and give up what follows.)</li>
-</ul>
-<p><m>W = V</m> keeps <m>v<sub>j</sub><sup>T</sup>r</m> = 0 for every shape: the leftover force
-does <b>no work on any motion the model allows</b>. That is how a frictionless guide behaves: it
-pushes the body across the path, never along it, so it doesn't change the energy.</p>
-<p>The smallest case shows it. Join two masses by a rigid link, the one shape <m>v</m> = [1, 1]. The
-link pulls on them with some force <m>R</m> you don't know, <m>+R</m> on one and <m>−R</m> on the
-other:</p>
-<eq>m_1\ddot x_1 + \dots = f_1 + R, \qquad m_2\ddot x_2 + \dots = f_2 - R</eq>
-<p>Premultiplying by <m>v<sup>T</sup></m> adds the two, the unknown <m>R</m> cancels, and what is left
-is the equation for the pair as one body: what a free-body diagram drawn round both masses gives.
-With any other shape the guide's forces aren't equal and opposite, but they still do no work along
-<m>v</m>, and <m>v<sup>T</sup></m> still removes them. This is the principle of virtual work (in
-numerical methods, a <b>Galerkin</b> projection).</p>
-<p>Energy gives the same answer. In the new coordinates the kinetic energy (a mass times its speed
-squared, halved, summed over the masses) and the strain energy are</p>
-<eq>\tfrac12 \dot x^{\mathsf{T}} M \dot x = \tfrac12 \dot c^{\mathsf{T}} (V^{\mathsf{T}} M V)\,\dot c</eq>
-<eq>\tfrac12 x^{\mathsf{T}} K x = \tfrac12 c^{\mathsf{T}} (V^{\mathsf{T}} K V)\,c</eq>
-<p>so <m>V<sup>T</sup>MV</m> is the mass the kinetic energy sees in the new coordinates, and
-<m>V<sup>T</sup>KV</m> the stiffness the strain energy sees. The force's power is <m>f<sup>T</sup>ẋ =
-(V<sup>T</sup>f)<sup>T</sup>ċ</m>, so <m>V<sup>T</sup>f</m> is the generalized force on each shape.
-<a href="page:deriving_page#lagrange">Lagrange's equations</a>, applied to those energies in the
-coordinates <m>c</m>, give exactly the premultiplied equation: <m>V<sup>T</sup></m> isn't a separate
-choice, it is what writing the energies in <m>c</m> gives.</p>
-<p>Any other choice of combinations (keeping just some of the rows, say) still makes <m>m</m>
-equations, but loses three things <m>V<sup>T</sup></m> keeps: the reduced <m>M</m> and <m>K</m> stay
-symmetric; the model can't create or destroy energy; and, because the model is the true one held to
-a smaller set of motions, its frequencies are upper bounds (Rayleigh–Ritz). The <a
-href="#craig-bampton">Craig–Bampton</a> bounds below rest on that.</p>
-<p>That gives a practical way to <b>read</b> any transformed matrix:</p>
-<ul>
-<li>Diagonal entry <m>(V<sup>T</sup>KV)<sub>jj</sub> = v<sub>j</sub><sup>T</sup>Kv<sub>j</sub></m>:
-twice the strain energy of shape <m>j</m> at unit amplitude, a "generalized stiffness".</li>
-<li>Off-diagonal entry <m>v<sub>j</sub><sup>T</sup>Kv<sub>k</sub></m>: how much shapes <m>j</m>
-and <m>k</m> interact elastically. Zero means they are <i>stiffness-orthogonal</i>: they can move
-independently without exchanging strain energy. The same holds for <m>M</m> (inertia coupling)
-and <m>C</m>.</li>
-</ul>
-
-<h4>Modal analysis is already a change of basis</h4>
-<p>The same substitution, with the system's own mass-normalized mode shapes as the basis:
-<m>V = Φ</m>, whose columns are the modes <m>φ<sub>r</sub></m>. The coordinates <m>c</m> are then the
-<b>modal coordinates</b>, usually written <m>q</m>: <m>x = Φq</m>, each <m>q<sub>r</sub></m> how much of
-mode <m>r</m> the motion holds. Premultiplying by <m>Φ<sup>T</sup></m> as above gives</p>
-<eq>(\Phi^{\mathsf{T}} M \Phi)\,\ddot q + (\Phi^{\mathsf{T}} C \Phi)\,\dot q + (\Phi^{\mathsf{T}} K \Phi)\,q = \Phi^{\mathsf{T}} f</eq>
-<p>The modes are orthogonal through both <m>M</m> and <m>K</m>, so <m>Φ<sup>T</sup>MΦ = I</m> and
-<m>Φ<sup>T</sup>KΦ</m> = diag(<m>ω<sub>r</sub><sup>2</sup></m>): every off-diagonal term vanishes. With
-damping that is diagonal in the modes too (proportional damping, <m>Φ<sup>T</sup>CΦ</m> =
-diag(<m>2ζ<sub>r</sub>ω<sub>r</sub></m>)), the <m>N</m> coupled equations come apart into <m>N</m>
-separate single oscillators, one per mode:</p>
-<eq>\ddot q_r + 2\zeta_r \omega_r \dot q_r + \omega_r^2 q_r = \varphi_r^{\mathsf{T}} f</eq>
-<p>That is <i>why</i> modal coordinates are so useful, not a coincidence of the solver: in this one
-basis the shapes don't exchange energy, so each can be solved on its own. Keep only the lowest few
-modes and it is a reduction like any other (modal truncation), with <m>Φ</m> a tall matrix.</p>
-
-<h4>A small example (2 masses, 1 kg and 400 N/m each)</h4>
-<p>The chain is ground – spring – <m>m<sub>1</sub></m> – spring – <m>m<sub>2</sub></m>, so
-<m>K</m> = [800 −400; −400 400] and <m>M = I</m>. True frequencies: 1.967 and 5.150 Hz, with mode
-shapes [0.618, 1] and [1, −0.618].</p>
-<p>A basis is always a set of <i>displacement</i> shapes, chosen freely: a column [1, 1] means "mass 1
-moves 1 m and mass 2 moves 1 m", and its coordinate says how far. The energy argument above only says
-how to weigh each shape once it is chosen, and each entry of <m>V<sup>T</sup>KV</m> can be read off the
-springs as the strain energy of those displacements.</p>
-<ol>
-<li><b>A full, different basis.</b> Take <m>v<sub>1</sub></m> = [1, 1] (both masses move the same way,
-together) and <m>v<sub>2</sub></m> = [1, −1] (they move opposite ways). These are easy to picture, not
-the chain's modes. Then
-<ul>
-<li><m>v<sub>1</sub><sup>T</sup>Kv<sub>1</sub></m> = 400: moving both by 1 stretches only the first
-spring, by 1;</li>
-<li><m>v<sub>2</sub><sup>T</sup>Kv<sub>2</sub></m> = 2000: the first spring stretches by 1 and the second
-by 2, 400 × 1<sup>2</sup> + 400 × 2<sup>2</sup>;</li>
-<li><m>v<sub>1</sub><sup>T</sup>Kv<sub>2</sub></m> = 400: the strain energy the two shapes share when both
-are present, which is what couples them;</li>
-<li><m>V<sup>T</sup>MV</m> = [2 0; 0 2]: in either shape both 1 kg masses move at the shape's speed, and
-the two shapes share no kinetic energy.</li>
-</ul>
-So <m>V<sup>T</sup>KV</m> = [400 400; 400 2000]. The matrices look nothing like <m>K</m> and <m>M</m>,
-and the off-diagonal 400 says the two shapes are coupled, yet solving gives exactly 1.967 and 5.150 Hz. A
-<b>square</b> (complete) basis only rewrites the problem; it cannot change the answer. Any shapes would
-do, provided none is a combination of the others (else <m>V</m> can't be inverted and some motion is
-missing). The frequencies come out the same in every such basis; the mode shapes come out as
-coordinates <m>η</m> in it, and <m>x = Vη</m> turns them back into displacements.</li>
-<li><b>Truncate it.</b> Keep only <m>v<sub>1</sub></m>: one equation, <m>ω<sup>2</sup></m> =
-400/2, <m>f</m> = 2.25 Hz, 14% high. The masses are now forced to move together, which is a
-constraint, so the structure is stiffer and the frequency can only go up (the Rayleigh quotient,
-<m>ω<sup>2</sup> = v<sup>T</sup>Kv/v<sup>T</sup>Mv</m>).</li>
-<li><b>Choose a better shape.</b> Use the static deflection under a tip load instead,
-<m>v</m> = [0.5, 1]: <m>ω<sup>2</sup></m> = 200/1.25, <m>f</m> = 2.01 Hz, only 2.3% high with a
-single coordinate. (The true mode 1 is [0.618, 1].) A static shape captures most of the
-low-frequency motion. That is exactly why Craig–Bampton uses static constraint modes.</li>
-</ol>
-
-<h4><a name="reduction"></a>Reduction = a tall basis</h4>
-<p>When <m>V</m> has fewer columns than rows (<m>N × m</m>, <m>m</m> &lt; <m>N</m>),
-<m>x = Vc</m> <i>restricts</i> the motion to combinations of <m>m</m> shapes: the model can only
-move along those "rails". Everything then depends on whether the true motion lies (nearly) inside
-that set of shapes.</p>
-<p>The two-mass chain above shows it literally. Its displacements are points (<m>x<sub>1</sub>,
-x<sub>2</sub></m>) in a plane, and its first mode is a direction in that plane, [0.618, 1] (solid).
-A basis of one shape is a line through the origin: the only motions the one-coordinate model can
-make. Its frequency is Rayleigh's quotient along that line, and the further the line from the mode,
-the higher it is:</p>
-<table width="100%"><tr><td align="center"><img src="fig:rails" width="310" height="186"></td></tr></table>
-<table border="1" cellspacing="0" cellpadding="4" align="center">
-<tr><th>shape (rail)</th><th>angle to mode 1</th><th>MAC</th><th>frequency</th><th>error</th></tr>
-<tr><td>[0.5, 1], the static deflection under a tip load</td><td align="right">5.2°</td><td align="right">0.992</td><td align="right">2.01 Hz</td><td align="right">+2.3 %</td></tr>
-<tr><td>[1, 1], both together</td><td align="right">13°</td><td align="right">0.947</td><td align="right">2.25 Hz</td><td align="right">+14 %</td></tr>
-<tr><td>[0, 1], mass 2 alone</td><td align="right">32°</td><td align="right">0.724</td><td align="right">3.18 Hz</td><td align="right">+62 %</td></tr>
-<tr><td>both [1, 1] and [1, −1]: the whole plane</td><td align="right">0°</td><td align="right">1</td><td align="right">1.967 Hz</td><td align="right">exact</td></tr>
-</table>
-<p>No rail does better than the mode itself, so every error is positive: the model is the chain held
-to the rail, and holding it can only stiffen it. The MAC is the cosine of the angle, squared: the
-MAC column of the page's comparison table measures exactly this, how close the true mode lies to what
-the reduced model can make. Adding a shape turns the line into a plane (here the whole plane, and the
-answer is exact); in general it enlarges the set, so the frequencies can only fall, toward the true
-ones from above <cite>ritz</cite>. The <a href="#worked-example">worked example</a> shows it on the
-four-mass chain: 1.162, 1.108, 1.1057 Hz with 0, 1, 2 modes kept, and the exact 1.1055 Hz with all
-3.</p>
-<p><b>In short.</b></p>
-<ul>
-<li>Any independent set of shapes is a valid basis, and premultiplying by <m>V<sup>T</sup></m> makes the
-reduced model's energies equal the full model's for every motion it can make.</li>
-<li>A <b>square</b> basis rewrites the problem: same frequencies, same modes, in other coordinates.</li>
-<li>A <b>tall</b> basis changes the answer. The reduced model is the full one held to the chosen
-shapes, so it <i>approximates</i> the dynamics, never too soft, and only as well as those shapes allow.
-Reduction is therefore all about choosing the shapes, which is what the rest of this page is
-about.</li>
-</ul>
-
-<h3><a name="craig-bampton"></a>The Craig–Bampton basis, built up</h3>
-<p>Craig–Bampton is one particular way of choosing <m>V</m> for a component, and the method has its own
-names for the pieces. They come in one at a time below, each with the page's default to look at: the
-four-mass chain, uncut, loaded at its tip.</p>
-
-<h4><a name="boundary"></a>1. Boundary and interior DOFs</h4>
+<h3><a name="boundary"></a>Boundary and interior DOFs</h3>
 <ul>
 <li><b>Boundary DOFs</b>, <m>x<sub>b</sub></m> (also called masters), are kept as physical
 displacements. They are the interface masses, each shared by the substructures either side of it,
-and the last mass of the chain, where the force is applied. In the default, only the tip:
-<m>x<sub>b</sub> = x<sub>4</sub></m>.</li>
+and the last mass of the chain, where the force is applied. In the four-mass default, uncut, only the
+tip: <m>x<sub>b</sub> = x<sub>4</sub></m>.</li>
 <li><b>Interior DOFs</b>, <m>x<sub>i</sub></m>, are every other mass. Each belongs to exactly one
 substructure and will be described by a few shapes instead. In the default, <m>x<sub>1</sub></m> to
 <m>x<sub>3</sub></m>.</li>
@@ -219,26 +69,47 @@ substructure and will be described by a few shapes instead. In the default, <m>x
 <p>The subscripts <m>i</m> and <m>b</m> also split the matrices into blocks: <m>K<sub>ii</sub></m>
 couples interior DOFs to each other, <m>K<sub>ib</sub></m> interior to boundary, and so on.</p>
 
-<h4>2. Two families of shapes</h4>
-<ul>
-<li><b>Constraint modes</b>, <m>Ψ</m>: move one boundary DOF by 1 m, hold any others, and let the
-interior settle where the springs put it, statically. One shape per boundary DOF. In the default it is
-a straight line from the ground to the tip, <m>Ψ</m> = [0.25, 0.5, 0.75] over <m>m<sub>1</sub></m> to
-<m>m<sub>3</sub></m>. It describes the motion the boundary <i>forces</i> on the interior: if the
-boundary moves slowly, the interior follows exactly this.</li>
-<li><b>Fixed-interface modes</b>, <m>Φ</m>: hold every boundary DOF still and find the interior's own
-mode shapes, as on the Simulation page. In the default that is a three-mass chain fixed at both
-ends; its first mode, at 2.44 Hz, is <m>φ</m> = [0.5, 0.707, 0.5]. They describe the interior's own
-vibration on top of what the boundary forces. Only the lowest <m>k</m> are kept, since low-frequency
-loading excites them most: <m>Φ<sub>k</sub></m>, with coordinates <m>q</m> (how much of each, the
-modal coordinates of the section above).</li>
-</ul>
+<h3><a name="guyan"></a>Guyan reduction: the boundary alone</h3>
+<p>The simplest choice keeps the boundary DOFs and nothing else. Move one boundary DOF by 1 m, hold
+any others, and let the interior settle where the springs put it, statically:</p>
+<eq>K_{ii}\,x_i + K_{ib}\,x_b = 0 \quad\Rightarrow\quad x_i = \Psi x_b, \qquad \Psi = -K_{ii}^{-1}K_{ib}</eq>
+<p>The columns of <m>Ψ</m> are the <b>constraint modes</b>, one per boundary DOF: the motion the boundary
+<i>forces</i> on the interior. In the default it is a straight line from the ground to the tip,
+<m>Ψ</m> = [0.25, 0.5, 0.75] over <m>m<sub>1</sub></m> to <m>m<sub>3</sub></m>. The basis is <m>T</m> =
+[<m>Ψ</m>; <m>I</m>], and the reduced stiffness is the boundary's static stiffness,</p>
+<eq>\hat K_{bb} = K_{bb} - K_{bi} K_{ii}^{-1} K_{ib}</eq>
+<p>(a Schur complement: here the four springs in series), while the reduced mass is the interior's mass
+carried along the constraint modes. This is <b>Guyan reduction</b>, which Guyan introduced as <i>static
+condensation</i> <cite>guyan</cite>: keep a set of master DOFs and let the rest follow statically.
+Finite-element codes still offer it. It is exact at 0 Hz and good for the low modes when little mass is
+"hidden" in the interior. On the default it gives one frequency, 5.1 % above the chain's first (the <a
+href="#worked-example">worked example</a> works it out). What it can't do is let the interior vibrate on
+its own: the interior moves only in the static shape, however fast the boundary moves, and so it misses
+every resonance of the interior. That is what Craig–Bampton adds.</p>
 
-<h4>3. The basis, <m>T</m></h4>
-<p>Put both families side by side as columns, and that is the Craig–Bampton basis: the <m>V</m> of the
-sections above. Texts on the method call it <m>T</m> (for <i>transformation</i>), and its coordinates,
-the <m>c</m> above, are the kept modes' <m>q</m> together with the boundary displacements:</p>
-<eq>\begin{bmatrix} x_i \\ x_b \end{bmatrix} = T \begin{bmatrix} q \\ x_b \end{bmatrix}, \qquad T = \begin{bmatrix} \Phi_k & \Psi \\ 0 & I \end{bmatrix}</eq>
+<recap problems="guyan-frequency guyan-error">
+<li>A reduction is the model held to fewer shapes, <m>x = Vq</m> with <m>V</m> tall: its matrices are <m>VᵀMV</m> and <m>VᵀKV</m>, and its frequencies are upper bounds.</li>
+<li>Guyan keeps only the boundary DOFs, the interior following in the static constraint modes <m>Ψ = −K<sub>ii</sub><sup>−1</sup>K<sub>ib</sub></m>: exact statically, too stiff as soon as the interior's own vibration matters.</li>
+</recap>
+
+<h3><a name="craig-bampton"></a>The Craig–Bampton basis, built up</h3>
+<p>Craig–Bampton keeps Guyan's constraint modes and adds, for each component, a few of its own modes
+with its boundary held. Its pieces come in one at a time below, each with the page's default to look at:
+the four-mass chain, uncut, loaded at its tip.</p>
+
+<h4>1. Fixed-interface modes</h4>
+<p>Hold every boundary DOF still and find the interior's own mode shapes, as on the Simulation page. In
+the default that is a three-mass chain fixed at both ends; its first mode, at 2.44 Hz, is <m>φ</m> =
+[0.5, 0.707, 0.5]. They describe the interior's own vibration on top of what the boundary forces. Only
+the lowest <m>n<sub>k</sub></m> are kept, since low-frequency loading excites them most:
+<m>Φ<sub>k</sub></m>, with coordinates <m>q</m>, how much of each.</p>
+
+<h4>2. The basis, <m>T</m></h4>
+<p>Put both families side by side as columns, and that is the Craig–Bampton basis: the <m>V</m> of
+Coordinates &amp; bases. Texts on the method call it <m>T</m> (for <i>transformation</i>), and its
+coordinates, the reduced coordinates <m>p</m>, are the kept modes' <m>q</m> together with the boundary
+displacements:</p>
+<eq>\begin{bmatrix} x_i \\ x_b \end{bmatrix} = T p = T \begin{bmatrix} q \\ x_b \end{bmatrix}, \qquad T = \begin{bmatrix} \Phi_k & \Psi \\ 0 & I \end{bmatrix}</eq>
 <p>Read it by rows. The interior moves as <m>x<sub>i</sub> = Φ<sub>k</sub>q + Ψx<sub>b</sub></m>: its own
 vibration plus what the boundary forces on it. The boundary's row, [0 <m>I</m>], says
 <m>x<sub>b</sub> = x<sub>b</sub></m>: the boundary coordinates are the boundary's displacements
@@ -247,20 +118,20 @@ themselves. In the default with one mode kept, <m>T</m> has two columns, [0.5, 0
 <p><m>T</m> has a column for each kept mode and each boundary DOF. Keep every fixed-interface mode and
 it has as many columns as rows: <b>square</b>, and invertible (no column is a combination of the
 others), so it only rewrites the problem and nothing is lost. Keep fewer and it is <b>tall</b>: a
-reduction, with the rails above.</p>
+reduction. With none, it is Guyan's.</p>
 
-<h4>4. The reduced matrices: what the hats mean</h4>
-<p>Substitute and premultiply exactly as before. The results are the matrices of the
-<b>reduced model</b>, and a hat marks them:</p>
+<h4>3. The reduced matrices: what the hats mean</h4>
+<p>Substitute and premultiply as before. The results are the matrices of the <b>reduced model</b>, and a
+hat marks them:</p>
 <eq>\hat M = T^{\mathsf{T}} M T, \quad \hat C = T^{\mathsf{T}} C T, \quad \hat K = T^{\mathsf{T}} K T, \quad \hat f = T^{\mathsf{T}} f</eq>
-<p>These are <m>V<sup>T</sup>MV</m> and its kin from above, renamed: the hat says "the same quantity,
-in the reduced coordinates", one row and column per column of <m>T</m>. In the default,</p>
+<p>The hat says "the same quantity, in the reduced coordinates", one row and column per column of
+<m>T</m>. In the default,</p>
 <eq>\hat M = \begin{bmatrix} 1 & 0.854 \\ 0.854 & 1.875 \end{bmatrix}, \qquad \hat K = \begin{bmatrix} 234 & 0 \\ 0 & 100 \end{bmatrix}</eq>
 <p>(the <a href="#worked-example">worked example</a> works each entry out). Their blocks are named by
 the coordinates they join: <m>M̂<sub>qq</sub></m> modes with modes, <m>M̂<sub>qb</sub></m> modes with
-the boundary, <m>M̂<sub>bb</sub></m> the boundary with itself.</p>
+the boundary, <m>M̂<sub>bb</sub></m> the boundary with itself, which is Guyan's mass.</p>
 
-<h4>5. Why this choice: what the basis buys</h4>
+<h4>4. Why this choice: what the basis buys</h4>
 <p>Ordering the DOFs [interior | boundary] is only bookkeeping, so that the blocks are easy to name;
 it changes nothing. What matters is the choice of shapes, which does two jobs: accuracy with few
 shapes, and components that can be reduced apart and joined.</p>
@@ -268,7 +139,7 @@ shapes, and components that can be reduced apart and joined.</p>
 <li><b>Accurate with few shapes.</b> The constraint modes are exact static solutions, so slow,
 low-frequency motion is captured exactly, whatever is left out; the few lowest fixed-interface modes add
 the interior's own vibration on top. The low modes of the assembled structure then lie almost inside
-what the basis can make: the small angle of the rails picture, and so a small error.</li>
+what the basis can make, and, as with an arrow near a mode, the error is small.</li>
 <li><b>The boundary coordinates stay physical.</b> Every fixed-interface mode is zero on the
 boundary, and each constraint mode is 1 on its own boundary DOF and 0 on the others. So the
 coordinate multiplying constraint mode <m>j</m> <i>is</i> the displacement <m>x<sub>b,j</sub></m>.
@@ -294,6 +165,7 @@ both components when the interface moves) and a ramp for <m>x<sub>8</sub></m> (z
 rising to the tip). Every motion the reduced model can make is a combination of those four
 shapes.</p>
 
+
 <h3><a name="loads"></a>Why the force is on a boundary DOF</h3>
 <p>A force on a boundary DOF enters the reduced model unchanged (<m>f̂ = T<sup>T</sup>f</m> = [0;
 <m>f<sub>b</sub></m>]) and the response there is read directly, so any difference from the full
@@ -314,7 +186,7 @@ matrices are their sum, <m>K = ΣL<sub>s</sub><sup>T</sup>K<sup>(s)</sup>L<sub>s
 <tr><td><b>Ordering</b></td><td>masses 1…<m>N</m> along the chain</td>
 <td>per component: [interior | boundary]</td></tr>
 <tr><td><b>Basis</b></td><td><m>x = Ix</m></td>
-<td><m>x<sup>(s)</sup> = T<sup>(s)</sup>[q; x<sub>b</sub>]</m>, <m>T</m> = [<m>Φ<sub>k</sub></m>
+<td><m>x<sup>(s)</sup> = T<sup>(s)</sup>p</m>, <m>p</m> = [<m>q</m>; <m>x<sub>b</sub></m>], <m>T</m> = [<m>Φ<sub>k</sub></m>
 <m>Ψ</m>; 0 <m>I</m>]</td></tr>
 <tr><td><b>Stiffness</b></td><td>tridiagonal <m>K</m></td>
 <td><m>K̂</m> = [<m>Λ<sub>k</sub></m> 0; 0 <m>K̂<sub>bb</sub></m>]: block diagonal, modes and
@@ -326,7 +198,7 @@ modes couple to the boundary through inertia only</td></tr>
 T<sup>T</sup>CT</m> on the undamped basis: not block diagonal unless <m>C<sup>(s)</sup> ∝
 K<sup>(s)</sup></m></td></tr>
 <tr><td><b>Force</b></td><td><m>f</m></td><td><m>f̂ = T<sup>T</sup>f</m></td></tr>
-<tr><td><b>Size</b></td><td><m>N</m></td><td><m>Σk<sub>s</sub> + n<sub>b</sub></m></td></tr>
+<tr><td><b>Size</b></td><td><m>N</m></td><td><m>n<sub>k</sub> + n<sub>b</sub></m>, the modes kept in all the components and the boundary DOFs</td></tr>
 <tr><td><b>Accuracy</b></td><td>exact</td>
 <td>exact if every fixed-interface mode is kept; otherwise each frequency is an upper bound on the
 true one, converging as more modes are kept</td></tr>
@@ -339,7 +211,7 @@ true one, converging as more modes are kept</td></tr>
 <m>M<sub>ib</sub></m> = 0):
 <eq>\begin{bmatrix} M_{ii} & M_{ib} \\ M_{bi} & M_{bb} \end{bmatrix}\begin{bmatrix} \ddot x_i \\ \ddot x_b \end{bmatrix} + \begin{bmatrix} K_{ii} & K_{ib} \\ K_{bi} & K_{bb} \end{bmatrix}\begin{bmatrix} x_i \\ x_b \end{bmatrix} = \begin{bmatrix} f_i \\ f_b \end{bmatrix}</eq></li>
 <li><b>Fixed-interface normal modes.</b> Clamp the boundary (<m>x<sub>b</sub></m> = 0) and solve
-<m>K<sub>ii</sub>φ = ω<sup>2</sup>M<sub>ii</sub>φ</m>. Keep the <m>k</m> lowest, mass-normalized,
+<m>K<sub>ii</sub>φ = ω<sup>2</sup>M<sub>ii</sub>φ</m>. Keep the <m>n<sub>k</sub></m> lowest, mass-normalized,
 as <m>Φ<sub>k</sub></m>. These capture the component's own dynamics.</li>
 <li><b>Constraint modes.</b> Move one boundary DOF by 1 m, hold the others, and let the interior
 find its static equilibrium: <m>Ψ = −K<sub>ii</sub><sup>−1</sup>K<sub>ib</sub></m>. One column per
@@ -351,8 +223,7 @@ and <m>K̂ = T<sup>T</sup>KT</m>. Because <m>Ψ</m> is a static solution, the st
 decouples:
 <eq>\hat K_{qq} = \Lambda_k = \mathrm{diag}(\omega_r^2), \qquad \hat K_{qb} = 0</eq>
 <eq>\hat K_{bb} = K_{bb} - K_{bi} K_{ii}^{-1} K_{ib}</eq>
-<m>K̂<sub>bb</sub></m> is the component's static stiffness seen from its boundary (a Schur
-complement, the same as Guyan condensation). The mass keeps a coupling term:
+<m>K̂<sub>bb</sub></m> is the component's static stiffness seen from its boundary (Guyan's, <a href="#guyan">above</a>). The mass keeps a coupling term:
 <eq>\hat M_{qq} = I, \qquad \hat M_{qb} = \Phi_k^{\mathsf{T}}(M_{ii}\Psi + M_{ib})</eq>
 <eq>\hat M_{bb} = M_{bb} + M_{bi}\Psi + \Psi^{\mathsf{T}} M_{ib} + \Psi^{\mathsf{T}} M_{ii} \Psi</eq></li>
 <li><b>Assemble.</b> The reduced components share their boundary DOFs: the interface <m>x</m>
@@ -376,6 +247,12 @@ of spacecraft on launchers).</p>
 <p>Other CMS families use <i>free-interface</i> component modes instead (MacNeal, Rubin,
 Craig–Chang), which are closer to what a modal test measures but need residual-flexibility
 corrections. They are next.</p>
+
+<recap problems="fixed-mode reduced-dofs upper-bound all-modes late-cut">
+<li>Craig–Bampton adds each component's lowest modes with its boundary held, <m>T</m> = [<m>Φ<sub>k</sub></m> <m>Ψ</m>; 0 <m>I</m>]: the boundary coordinates stay physical displacements, so components join by sharing them.</li>
+<li><m>K̂</m> is block diagonal, since the constraint modes are static; <m>M̂</m> couples the modes to the boundary through <m>M̂<sub>qb</sub></m>, the interior's inertia.</li>
+<li>The model has <m>n<sub>k</sub> + n<sub>b</sub></m> coordinates; its frequencies are upper bounds that fall as modes are kept, and it is exact with every mode kept.</li>
+</recap>
 
 <h3><a name="free"></a>Free-interface methods: MacNeal and Rubin</h3>
 <h4>Why a free interface?</h4>
@@ -467,14 +344,20 @@ Craig–Bampton for the higher ones: the residual flexibility is a <i>static</i>
 helps most well below the discarded frequencies. Also, B's first kept free mode is its rigid-body
 mode, which Craig–Bampton gets for free inside its constraint modes.</p>
 
+<recap problems="rubin-one macneal-all floating-parts">
+<li>Free-interface modes are what a test on bungees measures; alone they are far too stiff at the interface, and the residual flexibility <m>G<sub>d</sub></m> puts back the static part of the modes left out.</li>
+<li>Rubin projects the mass too: upper bounds, exact with every mode. MacNeal drops the residual mass: no bound, never exact.</li>
+<li>A component that floats has rigid-body modes, always kept; Craig–Bampton has no trouble while its boundary holds it, and fails where its boundary doesn't.</li>
+</recap>
+
 <h3><a name="recovery"></a>Back expansion (data recovery)</h3>
 <h4>The coupled model does not contain the interior</h4>
 <p>In practice a substructure is reduced once, often by someone else (a supplier, another team),
 and delivered as its reduced matrices <m>M̂, Ĉ, K̂</m>. The system-level analysis couples it with
-other models on the boundary DOFs and solves for the reduced coordinates <m>r</m> =
+other models on the boundary DOFs and solves for the reduced coordinates <m>p</m> =
 [<m>q, x<sub>b</sub></m>] only. But the questions asked afterwards are usually about the
 <i>inside</i> of the substructure: how far does this interior point move, how hard is this spring
-or bolt loaded? Answering them means going back from <m>r</m> to the interior DOFs: <b>back
+or bolt loaded? Answering them means going back from <m>p</m> to the interior DOFs: <b>back
 expansion</b>, or <b>data recovery</b>.</p>
 <h4>Recovery from the coupled solution</h4>
 <p>Each substructure recovers its own interior from its rows of <m>T</m>, using only its own
@@ -487,7 +370,7 @@ relative to it. The matrix [<m>Φ<sub>k</sub></m> <m>Ψ</m>] is what a supplier 
 reduced model as an <i>output transformation matrix</i> (OTM), so the system analyst can recover
 the interior without the full model. Recovered spring forces come the same way: a spring's force
 is a fixed combination of displacements, <m>k<sub>e</sub>(x<sub>e</sub> − x<sub>e−1</sub>)</m>, so
-it too is a matrix times <m>r</m> (a displacement-based <i>loads transformation matrix</i>,
+it too is a matrix times <m>p</m> (a displacement-based <i>loads transformation matrix</i>,
 LTM).</p>
 <p>The recovery can be no better than the reduced model, and it inherits the truncation: the
 discarded modes are not in <m>q</m>, so their motion is missing from <m>x<sub>i</sub></m>. Forces
@@ -528,18 +411,18 @@ truth, stands still. Read its <i>Error</i> plot, in meters, instead.</p>
 recovery together in one exact update, and compares all three recoveries of one interior mass and
 one spring with the truth.</p>
 
+<recap problems="recovered-force">
+<li>The coupled model holds only <m>p</m> = [<m>q, x<sub>b</sub></m>]; each substructure recovers its interior from its own rows of <m>T</m>, with what was truncated still missing.</li>
+<li>A recovered force is less accurate than the displacements it comes from: it weights the higher modes more.</li>
+<li>Enhanced recovery solves the interior again under the boundary's motion: exact wherever <m>x<sub>b</sub></m> is, but it amplifies <m>x<sub>b</sub></m>'s error near the interior's own resonances.</li>
+</recap>
+
 <h3><a name="properties"></a>Properties worth knowing</h3>
 <ul>
-<li><b>No modes kept = Guyan reduction.</b> Only the constraint modes remain, so the model is
-exact statically (at 0 Hz) and good for low modes when little mass is "hidden" in the interior.
-Guyan introduced it as <i>static condensation</i> <cite>guyan</cite>: keep a set of master DOFs and
-let the rest follow statically. Finite-element codes still offer it, and it is the starting point
-that Craig–Bampton improves on.</li>
 <li><b>All modes kept = exact.</b> <m>T</m> is then square and invertible: nothing is thrown away,
 the problem is only rewritten in new coordinates.</li>
-<li><b>Upper bounds.</b> Craig–Bampton is a Rayleigh–Ritz method: it restricts the motion to a
-subspace, which can only make the structure stiffer. Every Craig–Bampton frequency is ≥ the true
-one, and the error shrinks monotonically as modes are added.</li>
+<li><b>Upper bounds.</b> Craig–Bampton is a Rayleigh–Ritz method (<a href="#basis">above</a>): every
+frequency is ≥ the true one, and the error shrinks monotonically as modes are added.</li>
 <li><b>Rule of thumb.</b> Keep fixed-interface modes up to about 1.5–2 times the highest frequency
 of interest. The Matrices tab lists each component's fixed-interface frequencies, kept and
 discarded.</li>
@@ -596,16 +479,16 @@ make it exact.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
 <p>Each of these loads the uniform 8-mass chain into the Simulation page and sets the cut, the modes
-kept and the method (Things to try, top left). The percentages on the time tabs are RMS errors over
+kept and the method. The percentages on the time tabs are RMS errors over
 the plot window and move a little as it runs.</p>
 <!--TRIALS-->
 <takeaways>
-<li>Reducing a model is describing its motion with fewer shapes: <m>x = Tq</m>, <m>M̂ = T<sup>T</sup>MT</m>, <m>K̂ = T<sup>T</sup>KT</m>.</li>
+<li>Reducing a model is describing its motion with fewer shapes: <m>x = Tp</m>, <m>M̂ = T<sup>T</sup>MT</m>, <m>K̂ = T<sup>T</sup>KT</m>.</li>
 <li>Craig–Bampton keeps each part's modes with its boundary held plus one static constraint mode per boundary DOF; it is Rayleigh–Ritz, so every frequency is an upper bound that falls as modes are added.</li>
 <li>Keep fixed-interface modes up to about 1.5–2 times the highest frequency you care about.</li>
 <li>Free-interface methods (Rubin, MacNeal) use the modes a test would measure, corrected by the residual flexibility of the ones left out.</li>
 <li>A model good to a fraction of a percent in frequency can still be far off at a resonance, and a recovered force is worse than a recovered displacement.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>N_dof cms_chain x f matrices identity cms_sub cms_parts cms_blocks basis_V phi_i omega_i cms_kept cms_psi q T_cms cms_reduced cms_eta omega_n lambda zeta alpha_beta MAC cms_free cms_resid cms_otm</notation>
+<notation>N_dof cms_chain x f matrices identity V_basis q cms_sub cms_L cms_ib cms_xib cms_fb cms_nb cms_blocks cms_psi cms_Kbb phi_i omega_i cms_kept cms_nk cms_lambda T_cms cms_p cms_reduced cms_fhat cms_Mqb cms_eta omega_n zeta alpha_beta MAC cms_free cms_discarded cms_Gd cms_Gblocks cms_Eb cms_R cms_ke cms_otm</notation>
 <reading>craig-kurdila de-klerk</reading>
