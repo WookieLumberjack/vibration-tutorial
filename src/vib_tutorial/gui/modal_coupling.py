@@ -1,55 +1,55 @@
 """Modal coupling page: two subsystems, one mode each, joined as a 2-DOF system.
 
-The chain from the Simulation page is split into A (grounded, masses 1..j) and
-B (the rest, its first spring and damper tied to ground). One mode of each
-becomes an equivalent oscillator, and the two oscillators are joined B's on
-A's. The page compares the 2-DOF model's modes with the chain's, and shows how
-the two modes veer apart as B's frequency or mass is swept: the mode splitting
-of a vibration absorber, which happens whether or not it was intended.
+The chain from the Simulation page is split into A (grounded, masses 1..j) and B (the rest, its first spring and
+damper tied to ground). One mode of each becomes an equivalent oscillator, and the two oscillators are joined B's on
+A's. The page compares the 2-DOF model's modes with the chain's, and shows how the two modes veer apart as B's
+frequency or mass is swept: the mode splitting of a vibration absorber, which happens whether or not it was intended.
+
+What each panel shows is `view_models/coupling.py`'s (the page's state, `CouplingTrial`, and one function a panel);
+its trials, problems and notes are `coupling_trials`'s, its Matrices tab `coupling_matrices`'s. The page follows the
+Simulation page's chain, keeps the split and the modes picked, and binds its other controls to the state
+(`Bindings`), so Defaults puts them back.
+
+Working on it: `tests/test_gui_smoke.py`'s `test_modal_coupling_page` drives it; `tests/test_coupling_view.py`
+checks the panels.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core import ChainSystem, ModalResult, frf, modal_analysis
-from ..core.modal_coupling import (
-    A_MASS_NAMES,
-    A_MASSES,
-    FRF_POINTS,
-    SWEEPS,
-    CoupledComparison,
-    CoupledModel,
-    Subsystem,
-    Sweep,
-    alone_frf,
-    chain_dof,
-    compare_coupled,
-    coupled_frf,
-    coupled_model,
-    subsystems,
-    sweep,
+from ..core import ChainSystem, ModalResult, modal_analysis
+from ..core.modal_coupling import A_MASS_NAMES, A_MASSES, FRF_POINTS, SWEEPS, CoupledModel
+from ..view_models import coupling as v
+from ..view_models.coupling import (
+    TAB_SHAPES,
+    Coupling,
+    CouplingTrial,
+    FrfView,
+    Row,
+    SchematicView,
+    ShapePanel,
+    VeeringView,
 )
-from ..core.practice import Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
 from ..view_models.text import number as sig
 from . import chain_page, coalesce, weak
 from .animation import MASS_WIDTH, spring_path
 from .axes import log_axes
-from .coupling_notes import THEORY_HTML, TRIALS, CouplingTrial, matrices_html
+from .bindings import Bindings
+from .coupling_matrices import matrices_html
+from .coupling_trials import NOTES_HTML, PROBLEMS, TRIALS
 from .layouts import ColumnScroll, FitColumns, form_layout, header_tip, wrapped
 from .lesson import TrialBox
-from .links import page_link
 from .mode_swing import ModeSwing, SwingLoop
 from .notes_view import NotesBrowser
-from .style import colors, text_on
-from .substructuring import error_color, zeta_text
+from .style import colors, paint, role, text_on
 from .theming import add_legend
+
+__all__ = ["NOTES_HTML", "PROBLEMS", "TAB_SHAPES", "TRIALS", "CouplingTrial", "ModalCouplingPage"]
 
 DASH = QtCore.Qt.PenStyle.DashLine
 DOT = QtCore.Qt.PenStyle.DotLine
@@ -93,317 +93,7 @@ FRF_POINT_TIP = (
     "removed and its base on the ground. Their peaks are the modes the oscillators stand for.</p>"
 )
 FRF_POINT_NAMES = {"interface": "A's tip (the interface)", "free": "B's tip (the free end)"}
-
-
-# ------------------------------------------------------------------ practice problems
-TAB_VEERING, TAB_SHAPES, TAB_FRF, TAB_MATRICES = range(4)
-TWO_PI = 2.0 * math.pi
-
-
-@dataclass(frozen=True)
-class CouplingSetup:
-    """A practice problem's setup: a chain (for the Simulation page) and how this page splits and couples it."""
-
-    masses: tuple[float, ...] = (1.0, 1.0, 0.1, 0.1)
-    springs: tuple[float, ...] = (400.0, 400.0, 40.0, 40.0)
-    dampers: tuple[float, ...] = (2.0, 2.0, 0.2, 0.2)
-    split: int = 2  # A is masses 1..split
-    mode_a: int = 0  # 0-based
-    mode_b: int = 0
-    a_mass: str = "tip"
-    residual: bool = True
-    tab: int = TAB_VEERING
-
-    def system(self) -> ChainSystem:
-        return ChainSystem(np.array(self.masses), np.array(self.springs), np.array(self.dampers))
-
-
-PRACTICE_SETUP = CouplingSetup  # what a practice problem's setup and the page's practice_state are
-
-
-def _chain(system: ChainSystem) -> dict:
-    """A chain as a setup's elements."""
-    return dict(
-        masses=tuple(float(v) for v in system.masses),
-        springs=tuple(float(v) for v in system.stiffness),
-        dampers=tuple(float(v) for v in system.damping),
-    )
-
-
-# Each question's numbers are printed round, and its answer is worked from them as printed.
-
-
-def _tip_mass(rng: np.random.Generator) -> Question:
-    m1, m2 = pick(rng, (1, 2, 5)), pick(rng, (0.5, 1, 2))
-    k1, k2 = pick(rng, (400, 1000)), pick(rng, (200, 400, 1000))
-    chain: dict[str, Any] = dict(masses=(m1, m2, 0.1, 0.1), springs=(k1, k2, 40.0, 40.0), dampers=(0.0,) * 4)
-    A, _ = subsystems(CouplingSetup(**chain).system(), 2)
-    psi = rounded(A.Phi[0, 0] / A.Phi[1, 0], 3)
-    m_tip = m1 * psi * psi + m2
-    return Question(
-        f"A is two masses, m1 = {sig(m1, 6)} kg and m2 = {sig(m2, 6)} kg (its tip). Its mode 1, scaled to 1 at the tip, is "
-        f"ψ = ({number(psi)}, 1). What is its modal mass at the interface, the mass of A's oscillator?",
-        m_tip,
-        f"m<sub>tip</sub> = 1/φ<sub>tip</sub>² = ψ<sup>T</sup>Mψ with ψ scaled to 1 at the tip: {sig(m1, 6)} × "
-        f"{number(psi)}² + {sig(m2, 6)} × 1² = {number(m_tip)} kg, less than A's {sig(m1 + m2, 6)} kg: per unit of tip motion the "
-        "mode looks light.",
-        unit="kg",
-        setup=dict(**chain, tab=TAB_MATRICES),
-    )
-
-
-def _effective_mass(rng: np.random.Generator) -> Question:
-    m3, m4 = pick(rng, (0.1, 0.2, 0.5)), pick(rng, (0.1, 0.2, 0.5))
-    k3, k4 = pick(rng, (40, 100)), pick(rng, (20, 40, 100))
-    chain: dict[str, Any] = dict(masses=(1.0, 1.0, m3, m4), springs=(400.0, 400.0, k3, k4), dampers=(0.0,) * 4)
-    _, B = subsystems(CouplingSetup(**chain).system(), 2)
-    phi = B.Phi[:, 0]
-    psi = rounded(phi[0] / phi[1], 3)
-    gamma2 = (m3 * psi + m4) ** 2 / (m3 * psi * psi + m4)
-    return Question(
-        f"B is two masses on a held base, m3 = {sig(m3, 6)} kg and m4 = {sig(m4, 6)} kg. Its mode 1, scaled to 1 at m4, is "
-        f"ψ = ({number(psi)}, 1). What is its effective mass, the mass of B's oscillator?",
-        gamma2,
-        f"For any scaling, Γ² = (ψ<sup>T</sup>M<b>1</b>)²/(ψ<sup>T</sup>Mψ) = ({sig(m3, 6)} × {number(psi)} + {sig(m4, 6)})² / "
-        f"({sig(m3, 6)} × {number(psi)}² + {sig(m4, 6)}) = {number((m3 * psi + m4) ** 2)}/{number(m3 * psi * psi + m4)} = "
-        f"{number(gamma2)} kg. The rest of B's {sig(m3 + m4, 6)} kg, {number(m3 + m4 - gamma2)} kg, is residual mass.",
-        unit="kg",
-        setup=dict(**chain, tab=TAB_MATRICES),
-    )
-
-
-def _oscillator_stiffness(rng: np.random.Generator) -> Question:
-    m, f = pick(rng, (0.05, 0.1, 0.2, 0.5, 1.4)), pick(rng, (2, 5, 10, 20))
-    k = m * (TWO_PI * f) ** 2
-    return Question(
-        f"A mode at {sig(f, 6)} Hz has an effective mass of {sig(m, 6)} kg. What stiffness does its equivalent oscillator get?",
-        k,
-        f"The oscillator keeps the mode's frequency: k = mω² = {sig(m, 6)} × (2π × {sig(f, 6)})² = {number(k)} N/m.",
-        unit="N/m",
-    )
-
-
-def _tuned_gap(rng: np.random.Generator) -> Question:
-    fa, mu = pick(rng, (2, 5, 10, 50)), pick(rng, (0.01, 0.02, 0.05, 0.1, 0.2))
-    gap = math.sqrt(mu) * fa
-    return Question(
-        f"Two oscillators are tuned to the same {sig(fa, 6)} Hz and joined, B's on A's, with a mass ratio μ = {sig(mu, 6)}. How "
-        "far apart are the two modes they split into?",
-        gap,
-        f"Tuned, the roots' product is ω<sub>a</sub>⁴ and their sum (2 + μ)ω<sub>a</sub>², so (ω₂ − ω₁)² = "
-        f"μω<sub>a</sub>²: Δf = √μ f<sub>a</sub> = √{sig(mu, 6)} × {sig(fa, 6)} = {number(gap)} Hz, whatever μ is.",
-        unit="Hz",
-        tolerance=0.01,
-    )
-
-
-def _tuned_lower(rng: np.random.Generator) -> Question:
-    fa, mu = pick(rng, (2, 5, 10, 50)), pick(rng, (0.01, 0.05, 0.1, 0.2, 0.5))
-    lower = fa * math.sqrt(1 + mu / 2 - math.sqrt(mu + mu * mu / 4))
-    return Question(
-        f"Two oscillators are tuned to {sig(fa, 6)} Hz and joined, B's on A's, with μ = {sig(mu, 6)}. Where is the lower of the "
-        "two modes?",
-        lower,
-        f"Tuned, ω²/ω<sub>a</sub>² = 1 + μ/2 ± √(μ + μ²/4): with the minus, "
-        f"{number(1 + mu / 2 - math.sqrt(mu + mu * mu / 4), 4)}, so f₁ = {sig(fa, 6)} × √that = {number(lower)} Hz.",
-        unit="Hz",
-        tolerance=0.01,
-    )
-
-
-LIGHT = dict(masses=(1.0, 1.0, 0.1, 0.1), springs=(400.0, 400.0, 40.0, 40.0), dampers=(2.0, 2.0, 0.2, 0.2))
-
-
-def _wrong_mass(rng: np.random.Generator) -> Question:
-    return Question(
-        "A's oscillator is given its effective mass Γ² instead of its modal mass at the interface. What happens to the "
-        "2-DOF model's frequencies against the chain's?",
-        0,
-        "They're no longer an upper bound: here mode 1 comes out 2.9 % high and mode 2 2.2 % low, against 0.2 % and "
-        "0.3 % high with the modal mass at the interface. Only that mass (with the residual mass) makes the model "
-        "Rayleigh–Ritz.",
-        choices=(
-            "Their errors grow, and can now have either sign",
-            "They stay upper bounds, just less close",
-            "Nothing: either mass will do",
-        ),
-        why=(
-            "",
-            "Only the modal mass at the interface (with the residual mass) makes the model Rayleigh–Ritz, whose "
-            "frequencies are bounds; with the effective mass mode 2 comes out low.",
-            "The two masses differ, and only the modal mass at the interface keeps the model a Rayleigh–Ritz one: "
-            "the effective mass moves both frequencies.",
-        ),
-        setup=dict(**LIGHT, a_mass="effective"),
-        predict=True,
-    )
-
-
-def _no_residual(rng: np.random.Generator) -> Question:
-    return Question(
-        "B's residual mass is left off A's oscillator. Which way do the 2-DOF model's frequencies move?",
-        0,
-        "Up: the model loses mass that does move with A's tip (B's other modes, riding rigidly on it), so both "
-        "frequencies rise, here from 0.2 % to 0.35 % high and from 0.33 % to 0.55 % high.",
-        choices=("Both up", "Both down", "They don't move"),
-        why=(
-            "",
-            "Leaving out mass raises a frequency: the residual mass rides with A's tip, and without it the model is "
-            "lighter there.",
-            "B's other modes ride rigidly on A's tip; their mass, the residual, moves with it, and leaving it off "
-            "lightens the model.",
-        ),
-        setup=dict(**LIGHT, residual=False),
-        predict=True,
-    )
-
-
-def _heavier_b(rng: np.random.Generator) -> Question:
-    return Question(
-        "B stays tuned to A, but is made four times as heavy (its masses and springs both ×4). What happens to the two "
-        "coupled modes?",
-        0,
-        "They split further apart: at tuning they're √μ f<sub>A</sub> apart, and μ grew four times, so the gap "
-        "about doubles (the chain's 1.63 and 2.35 Hz become 1.35 and 2.75 Hz).",
-        choices=("They split about twice as far apart", "They split four times as far", "They move closer", "Nothing"),
-        why=(
-            "",
-            "The split at tuning is √μ f<sub>A</sub>: four times the mass ratio is √4 = 2 times the split.",
-            "A heavier absorber couples more strongly, pushing the two modes further apart, not closer.",
-            "Tuned the same, B's frequency stays, but the mass ratio μ sets the split, √μ f<sub>A</sub>, and it "
-            "grew four times.",
-        ),
-        setup=dict(masses=(1.0, 1.0, 0.4, 0.4), springs=(400.0, 400.0, 160.0, 160.0), dampers=(2.0, 2.0, 0.8, 0.8)),
-        predict=True,
-    )
-
-
-def _detuned(rng: np.random.Generator) -> Question:
-    return Question(
-        "B is retuned to twice A's frequency (its springs ×4). What does coupling do to the two modes, against A's "
-        "and B's own frequencies?",
-        0,
-        "It pushes them apart: the lower mode, mostly A, comes out below A's 1.97 Hz (1.81 Hz); the upper, mostly B, "
-        "above B's 3.93 Hz (4.10 Hz). Far apart they don't split, each keeps its mode, shifted outwards.",
-        choices=(
-            "The lower moves below A's, the upper above B's",
-            "Both stay where they were",
-            "Both move up",
-            "They meet in the middle",
-        ),
-        why=(
-            "",
-            "Coupling always pushes the modes apart: far from tuning they don't split, but each still shifts "
-            "outwards a little.",
-            "Coupling pushes the two apart: the lower goes down, the upper up.",
-            "Coupled modes repel, never meet: the lower goes below A's, the upper above B's.",
-        ),
-        setup=dict(masses=(1.0, 1.0, 0.1, 0.1), springs=(400.0, 400.0, 160.0, 160.0), dampers=(2.0, 2.0, 0.8, 0.8)),
-        predict=True,
-    )
-
-
-def _shared_damping(rng: np.random.Generator) -> Question:
-    absorber = _chain(CouplingTrial("", "", "absorber", 1).system())
-    return Question(
-        "A machine with ζ = 0.025 carries an undamped absorber tuned to it. What damping do the two coupled modes get?",
-        0,
-        "About half each, the average: at exact tuning each coupled mode is half machine and half absorber, and here "
-        "both come out at ζ = 0.012. That's how a tuned mass damper shares damping.",
-        choices=("About half the machine's each", "The machine's 0.025 and 0", "None", "0.025 each"),
-        why=(
-            "",
-            "At exact tuning each coupled mode is half machine and half absorber, so each gets about half the "
-            "machine's damping.",
-            "The machine's damper still works in both coupled modes, each of which is half machine.",
-            "The machine's damping is shared, not copied: each mode is half machine, so it gets about half, 0.012.",
-        ),
-        setup=dict(**absorber, split=1),
-        predict=True,
-    )
-
-
-def _split_spec(rng: np.random.Generator) -> Question:
-    base = ChainSystem.uniform(3)
-    A, _ = subsystems(base, 2)
-    fa = float(A.fn_hz[0])
-    md = pick(rng, (0.05, 0.08, 0.1, 0.15, 0.2))
-
-    def chain(m3: float, ratio: float) -> dict:
-        k3 = round(m3 * (TWO_PI * fa * ratio) ** 2, 2)
-        return dict(masses=(1.0, 1.0, m3), springs=(400.0, 400.0, k3), dampers=(2.0, 2.0, 0.0))
-
-    def gap(t: CouplingSetup) -> float:
-        f = sorted(m.fn_hz for m in modal_analysis(t.system()).modes)
-        return (f[1] - f[0]) / fa
-
-    wanted = rounded(100 * gap(CouplingSetup(**chain(md, 1.0))) / 1.05, 2)
-    heaviest = rounded(1.25 * md, 2)
-
-    def goal(t: CouplingSetup):
-        three = len(t.masses) == 3
-        tuned = math.sqrt(t.springs[2] / t.masses[2]) / TWO_PI / fa if three else math.nan
-        return (
-            Requirement("Three masses", f"{len(t.masses)}", three),
-            *(
-                kept(what, now, given, unit)
-                for what, now, given, unit in (
-                    ("m1", t.masses[0], 1.0, "kg"),
-                    ("m2", t.masses[1] if three else math.nan, 1.0, "kg"),
-                    ("k1", t.springs[0], 400.0, "N/m"),
-                    ("k2", t.springs[1] if three else math.nan, 400.0, "N/m"),
-                )
-            ),
-            Requirement(
-                f"B tuned to A: f<sub>B</sub> within 2 % of {number(fa)} Hz",
-                f"f<sub>B</sub>/f<sub>A</sub> = {number(tuned, 4)}",
-                abs(tuned - 1) <= 0.02,
-            ),
-            at_least(
-                "The chain's modes 1 and 2 apart, over f<sub>A</sub>", 100 * gap(t) if three else 0.0, wanted, "%"
-            ),
-            at_most("B's mass m3", t.masses[2] if three else math.inf, heaviest, "kg"),
-        )
-
-    return Question(
-        f"A is the uniform chain's m1 and m2 (1 kg, 400 N/m each; its mode 1 at {number(fa)} Hz). On the Simulation "
-        f"page, choose B, a single m3 on k3, so that B is tuned to A and the chain's first two modes split at least "
-        f"{number(wanted, 2)} % of f<sub>A</sub> apart, with m3 no more than {number(heaviest, 2)} kg.",
-        0,
-        f"Tuned, the modes are √μ f<sub>A</sub> apart, μ = m3/m<sub>tip</sub> with A's modal mass at the interface "
-        f"m<sub>tip</sub> = {number(float(A.tip_masses()[0]))} kg (B has no residual mass: it is one mass). So m3 ≥ "
-        f"({number(wanted / 100, 3)})² × {number(float(A.tip_masses()[0]))} ≈ "
-        f"{number((wanted / 100) ** 2 * float(A.tip_masses()[0]))} kg, and k3 = m3 (2π × {number(fa)})² keeps it "
-        f"tuned: m3 = {sig(md, 6)} kg on k3 = {number(chain(md, 1.0)['springs'][2])} N/m splits them "
-        f"{number(100 * gap(CouplingSetup(**chain(md, 1.0))))} %.",
-        setup=dict(**chain(md, 1.5), split=2),
-        goal=goal,
-        design=dict(**chain(md, 1.0), split=2),
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "coupling_page", f"See {page_link('coupling_page', anchor, section)}.", make)
-    for key, title, anchor, section, make in (
-        (
-            "tip-mass",
-            "A's modal mass at the interface",
-            "a-modal-mass",
-            "A: its modal mass at the interface",
-            _tip_mass,
-        ),
-        ("effective-mass", "B's effective mass", "effective-mass", "B: its effective mass", _effective_mass),
-        ("oscillator-stiffness", "An oscillator's spring", "masses", "Which mass?", _oscillator_stiffness),
-        ("tuned-gap", "Split by tuning", "splitting", "The 2-DOF system and mode splitting", _tuned_gap),
-        ("tuned-lower", "The lower mode", "splitting", "The 2-DOF system and mode splitting", _tuned_lower),
-        ("wrong-mass", "Predict: the wrong mass for A", "rayleigh-ritz", "Why this works", _wrong_mass),
-        ("no-residual", "Predict: no residual mass", "effective-mass", "B: its effective mass", _no_residual),
-        ("heavier-b", "Predict: a heavier B", "splitting", "The 2-DOF system and mode splitting", _heavier_b),
-        ("detuned", "Predict: B far off", "splitting", "The 2-DOF system and mode splitting", _detuned),
-        ("shared-damping", "Predict: shared damping", "damping", "Damping", _shared_damping),
-        ("split-spec", "Spec: a split to order", "splitting", "The 2-DOF system and mode splitting", _split_spec),
-    )
-)
+STYLES = {"solid": QtCore.Qt.PenStyle.SolidLine, "dash": DASH, "dot": DOT}
 
 
 def sub_color(name: str) -> str:
@@ -418,33 +108,37 @@ def _fit_table(table: QtWidgets.QTableWidget) -> None:
     table.setFixedHeight(height)
 
 
-def _table(headers: list[str], tips: list[str], selectable: bool = False) -> QtWidgets.QTableWidget:
+def _table(headers: list[str], tips: list[str]) -> QtWidgets.QTableWidget:
     table = QtWidgets.QTableWidget(0, len(headers))
     table.setHorizontalHeaderLabels(headers)
     for col, tip in enumerate(tips):
         header_tip(table, col, tip)
     table.verticalHeader().setVisible(False)
     table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-    if selectable:
-        table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
-        table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
-    else:
-        table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
+    table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
     FitColumns(table)
     return table
 
 
-def _set_row(table: QtWidgets.QTableWidget, r: int, cells: list[tuple[str, str | None]]) -> None:
-    for col, (text, color) in enumerate(cells):
-        item = QtWidgets.QTableWidgetItem(text)
-        item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        if color:
-            item.setForeground(pg.mkColor(color))
-        table.setItem(r, col, item)
+def _set_rows(table: QtWidgets.QTableWidget, rows: tuple[Row, ...]) -> None:
+    """A view model's rows into `table`: each cell's text, its role's color and bold."""
+    table.setRowCount(len(rows))
+    for r, row in enumerate(rows):
+        for col, cell in enumerate(row.cells):
+            item = QtWidgets.QTableWidgetItem(cell.text)
+            item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            if cell.role:
+                item.setForeground(pg.mkColor(role(cell.role)))
+            if cell.bold:
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
+            table.setItem(r, col, item)
+    _fit_table(table)
 
 
-def _g(value: float, digits: int = 4) -> str:
-    return sig(value, digits)
+def _pen(curve: v.Curve) -> pg.QtGui.QPen:
+    return pg.mkPen(role(curve.role), width=curve.width, style=STYLES[curve.style])
 
 
 class CouplingSchematic(pg.PlotWidget):
@@ -499,10 +193,11 @@ class CouplingSchematic(pg.PlotWidget):
         item.setPos(x, y)
         self._add(item)
 
-    def set_model(self, n: int, split: int, model: CoupledModel | None) -> None:
+    def set_view(self, view: SchematicView) -> None:
         for item in self._items:
             self.removeItem(item)
         self._items = []
+        n, split = view.n, view.split
         half = MASS_WIDTH / 2
         # --- top: A and B on their own
         y = 0.75
@@ -527,22 +222,17 @@ class CouplingSchematic(pg.PlotWidget):
         self._wall(0.0, y)
         xa, xb = 1.5, 3.2
         w = 0.6
-        if model is None:
+        if not view.model:
             self._text("—", 1.5, y, colors.muted)
         else:
             self._spring(0.0, xa - w / 2, y, sub_color("A"))
             self._spring(xa + w / 2, xb - w / 2, y, sub_color("B"))
             self._mass(xa, y, sub_color("A"), "m<sub>a</sub>", w=w)
             self._mass(xb, y, sub_color("B"), "m<sub>b</sub>", w=w)
-            self._text(f"A{model.mode_a + 1}", xa / 2 - 0.1, y + 0.3, sub_color("A"))
-            self._text(f"B{model.mode_b + 1}", (xa + xb) / 2, y + 0.3, sub_color("B"))
-            res = f" + {sig(model.m_residual)}" if model.residual and model.m_residual > 1e-9 else ""
-            self._text(
-                f"m<sub>a</sub> = {sig(model.osc_a.m)}{res} kg", xa, y - 0.25, colors.foreground, anchor=(0.5, 0.0)
-            )
-            self._text(
-                f"m<sub>b</sub> = {sig(model.osc_b.m)} kg", xb + 0.2, y - 0.25, colors.foreground, anchor=(0.0, 0.0)
-            )
+            self._text(view.label_a, xa / 2 - 0.1, y + 0.3, sub_color("A"))
+            self._text(view.label_b, (xa + xb) / 2, y + 0.3, sub_color("B"))
+            self._text(view.mass_a, xa, y - 0.25, colors.foreground, anchor=(0.5, 0.0))
+            self._text(view.mass_b, xb + 0.2, y - 0.25, colors.foreground, anchor=(0.0, 0.0))
         self.setRange(QtCore.QRectF(-0.4, -1.45, n + 1.0 + self.GAP + 0.2, 2.55), padding=0)
 
 
@@ -581,34 +271,9 @@ class SubsystemTable(QtWidgets.QTableWidget):
         FitColumns(self)
         self.rows: list[tuple[str, int]] = []  # (subsystem, 0-based mode) of each row
 
-    def set_subsystems(self, A: Subsystem, B: Subsystem, mode_a: int, mode_b: int, a_mass: str) -> None:
-        self.rows = [("A", r) for r in range(A.omegas.size)] + [("B", r) for r in range(B.omegas.size)]
-        self.setRowCount(len(self.rows))
-        for row, (name, r) in enumerate(self.rows):
-            sub = A if name == "A" else B
-            used = r == (mode_a if name == "A" else mode_b)
-            meff = sub.effective_masses[r]
-            rigid = sub.omegas[r] < 1e-9
-            tip = sub.tip_masses()[r] if name == "A" else None
-            # The mass the oscillator takes is shown bold.
-            used_col = (5 if a_mass == "tip" else 3) if name == "A" else 3
-            cells = [
-                (f"{name}{r + 1}" + ("  ◀" if used else ""), sub_color(name)),
-                ("0 (rigid)" if rigid else _g(sub.fn_hz[r]), None),
-                ("—" if rigid else f"{sub.zetas[r]:.4f}", None),
-                (_g(meff, 3), None),
-                (f"{100 * meff / sub.total_mass:.1f}%", None),
-                ("—" if tip is None else ("∞" if not np.isfinite(tip) else _g(tip, 3)), None),
-            ]
-            _set_row(self, row, cells)
-            if used:
-                for col in (0, used_col):
-                    item = self.item(row, col)
-                    assert item is not None, "_set_row filled the row"
-                    font = item.font()
-                    font.setBold(True)
-                    item.setFont(font)
-        _fit_table(self)
+    def set_rows(self, rows: tuple[Row, ...]) -> None:
+        self.rows = [(row.sub, row.mode) for row in rows]
+        _set_rows(self, rows)
 
 
 class VeeringPlot(QtWidgets.QWidget):
@@ -638,45 +303,25 @@ class VeeringPlot(QtWidgets.QWidget):
         layout.addLayout(top)
         layout.addWidget(self.plot, 1)
         layout.addWidget(self.note)
-        self.data: Sweep | None = None
+        self.view: VeeringView | None = None
 
     def apply_theme(self) -> None:
         self.legend.setBrush(colors.legend_brush())
 
-    def clear(self, reason: str) -> None:
-        self.data = None
+    def set_view(self, view: VeeringView | str) -> None:
+        """Draw a `VeeringView`, or say why there's none."""
         self.plot.clear()
         self.legend.clear()
-        self.plot.setTitle("")
-        self.note.setText(reason)
-
-    def set_model(self, model: CoupledModel, comparisons: list[CoupledComparison]) -> None:
-        self.plot.clear()
-        self.legend.clear()
-        kind = self.kind.currentData()
-        try:
-            self.data = s = sweep(model, kind)
-        except ValueError as exc:
-            self.clear(str(exc))
+        if isinstance(view, str):
+            self.view = None
+            self.plot.setTitle("")
+            self.note.setText(view)
             return
-        paired = {c.full_index - 1 for c in comparisons}
-        for r in range(s.full.shape[1]):
-            color = colors.mode[r % len(colors.mode)]
-            width = 3 if r in paired else 1.5
-            self.plot.plot(
-                s.x, s.full[:, r], pen=pg.mkPen(color, width=width), name="chain (every mode)" if r == 0 else None
-            )
-        for r in range(2):
-            self.plot.plot(
-                s.x,
-                s.two_dof[:, r],
-                pen=pg.mkPen(colors.strong, width=2, style=DASH),
-                name="2-DOF model" if r == 0 else None,
-            )
-        self.plot.plot(s.x, s.f_a, pen=pg.mkPen(sub_color("A"), width=2, style=DOT), name=f"A{model.mode_a + 1} alone")
-        self.plot.plot(s.x, s.f_b, pen=pg.mkPen(sub_color("B"), width=2, style=DOT), name=f"B{model.mode_b + 1} alone")
+        self.view = view
+        for c in view.curves:
+            self.plot.plot(c.x, c.y, pen=_pen(c), name=c.name or None)
         now = pg.InfiniteLine(
-            pos=math.log10(s.x_now),
+            pos=math.log10(view.x_now),
             angle=90,
             pen=pg.mkPen(colors.grey, width=1),
             label="now",
@@ -684,55 +329,19 @@ class VeeringPlot(QtWidgets.QWidget):
         )
         self.plot.addItem(now)
         self.plot.plot(
-            [s.x_now, s.x_now],
-            list(model.fn_hz),
+            [view.x_now] * len(view.now),
+            list(view.now),
             pen=None,
             symbol="o",
             symbolSize=10,
             symbolBrush=None,
             symbolPen=pg.mkPen(colors.strong, width=2),
         )
-        top = 1.4 * max(s.two_dof.max(), 1e-9)
-        bottom = max(min(s.two_dof.min(), s.f_a.min()), 1e-9) / 1.4
-        self.plot.setYRange(math.log10(bottom), math.log10(top), padding=0)
-        self.plot.setXRange(math.log10(s.x[0]), math.log10(s.x[-1]), padding=0)
-        if kind == "frequency":
-            self.plot.setLabel("bottom", "f<sub>B</sub> / f<sub>A</sub> (B's springs scaled)")
-            self.plot.setTitle(f"μ = {sig(model.mass_ratio)} fixed", size="10pt")
-            gap = self._gap_at_tuning(s)
-            self.note.setText(
-                "Solid: the chain's natural frequencies (thick: the two the 2-DOF modes stand for). "
-                "Dashed: the 2-DOF model. Dotted: A's and B's modes on their own. Far from f<sub>B</sub> = "
-                "f<sub>A</sub> each coupled mode follows one of them. Near it the two modes <i>veer</i> "
-                "apart instead of crossing, and trade shapes: the mode splitting of a vibration absorber. "
-                + (
-                    f"At f<sub>B</sub> = f<sub>A</sub> the 2-DOF modes are {sig(100 * gap)}% of f<sub>A</sub> "
-                    f"apart; two oscillators tuned exactly are √μ = {sig(100 * math.sqrt(model.mass_ratio))}% "
-                    "apart, whatever μ. "
-                    if gap is not None
-                    else ""
-                )
-                + "Circles: the current parameters."
-            )
-        else:
-            self.plot.setLabel("bottom", "μ = m<sub>b</sub> / m<sub>a</sub> (all of B scaled)")
-            self.plot.setTitle(f"f<sub>B</sub> / f<sub>A</sub> = {sig(model.freq_ratio)} fixed", size="10pt")
-            self.note.setText(
-                "Solid: the chain's natural frequencies (thick: the two the 2-DOF modes stand for). "
-                "Dashed: the 2-DOF model. Dotted: A's and B's modes on their own, which do not change. "
-                "A light B barely moves A's mode; the heavier B, the more the two modes are pushed apart. "
-                "The closer f<sub>B</sub>/f<sub>A</sub> is to 1, the smaller the mass ratio it takes. "
-                "Circles: the current parameters."
-            )
-
-    @staticmethod
-    def _gap_at_tuning(s: Sweep) -> float | None:
-        """(f2 - f1) / f_A where f_B = f_A, if the sweep reaches it."""
-        if not (s.x[0] <= 1.0 <= s.x[-1]):
-            return None
-        f1 = np.interp(0.0, np.log(s.x), s.two_dof[:, 0])
-        f2 = np.interp(0.0, np.log(s.x), s.two_dof[:, 1])
-        return float((f2 - f1) / s.f_a[0])
+        self.plot.setYRange(*(math.log10(y) for y in view.y_range), padding=0)
+        self.plot.setXRange(*(math.log10(x) for x in view.x_range), padding=0)
+        self.plot.setLabel("bottom", view.bottom)
+        self.plot.setTitle(view.title, size="10pt")
+        self.note.setText(view.note)
 
 
 class ShapePlots(pg.GraphicsLayoutWidget):
@@ -747,7 +356,7 @@ class ShapePlots(pg.GraphicsLayoutWidget):
             p.showGrid(x=True, y=True, alpha=0.3)
             p.setMouseEnabled(x=False, y=False)
             p.setYRange(-1.15, 1.6, padding=0)
-            p.getAxis("left").setTicks([[(v, f"{sig(v, 6)}") for v in (-1, -0.5, 0, 0.5, 1)]])
+            p.getAxis("left").setTicks([[(y, sig(y, 6)) for y in (-1, -0.5, 0, 0.5, 1)]])
             p.setLabel("left", "Normalized amplitude")
             self.plots.append(p)
             self.legends.append(add_legend(p, offset=(5, 2), colCount=2))
@@ -760,62 +369,47 @@ class ShapePlots(pg.GraphicsLayoutWidget):
         for legend in self.legends:
             legend.setBrush(colors.legend_brush())
 
-    def set_model(self, model: CoupledModel | None, full: ModalResult, comparisons: list[CoupledComparison]) -> None:
+    def set_view(self, panels: tuple[ShapePanel, ...]) -> None:
         for p, legend, swing in zip(self.plots, self.legends, self.swings):
             p.clear()
             legend.clear()
             p.setTitle("")
             swing.set_shape(np.zeros(0), np.zeros(0, complex))
-        if model is None:
-            return
-        n = model.system.n
-        xs = np.arange(n + 1)
-        for r, (p, c) in enumerate(zip(self.plots, comparisons)):
-            line = pg.InfiniteLine(
-                pos=model.split + 0.5,
-                angle=90,
-                pen=pg.mkPen(colors.grey, width=1, style=DASH),
-                label="split",
-                labelOpts={"position": 0.08, "color": colors.muted},
+        for p, swing, panel in zip(self.plots, self.swings, panels):
+            p.addItem(
+                pg.InfiniteLine(
+                    pos=panel.split_at,
+                    angle=90,
+                    pen=pg.mkPen(colors.grey, width=1, style=DASH),
+                    label="split",
+                    labelOpts={"position": 0.08, "color": colors.muted},
+                )
             )
-            p.addItem(line)
             p.addItem(pg.InfiniteLine(pos=0, angle=0, pen=pg.mkPen(colors.faint, width=1)))
-            true = full.modes[c.full_index - 1].shape
-            red = model.shapes[:, r]
-            if red @ true < 0:
-                red = -red
-            color = colors.mode[(c.full_index - 1) % len(colors.mode)]
+            color = role(panel.role)
             p.plot(
-                xs,
-                np.concatenate([[0.0], true]),
+                panel.x,
+                panel.chain,
                 pen=pg.mkPen(color, width=3),
                 symbol="s",
                 symbolSize=9,
                 symbolPen=None,
                 symbolBrush=color,
-                name=f"chain mode {c.full_index}: {sig(c.fn_full, 4)} Hz",
+                name=panel.chain_name,
             )
             p.plot(
-                xs,
-                np.concatenate([[0.0], red]),
+                panel.x,
+                panel.model,
                 pen=pg.mkPen(colors.strong, width=2, style=DASH),
                 symbol="o",
                 symbolSize=11,
                 symbolBrush=None,
                 symbolPen=pg.mkPen(colors.strong, width=2),
-                name=f"2-DOF mode {r + 1}: {sig(c.fn, 4)} Hz",
+                name=panel.model_name,
             )
-            ua, ub = model.eta[:, r] / np.abs(model.eta[:, r]).max()
-            phase = "in phase" if ua * ub > 0 else "in opposite phase"
-            err = "—" if c.error is None else f"{sig(100 * c.error, plus=True)}%"
-            p.setTitle(
-                f"2-DOF mode {r + 1}: m<sub>a</sub> and m<sub>b</sub> {phase} (u<sub>b</sub>/u<sub>a</sub> = {sig(ub / ua)}) · error {err}, "
-                f"MAC {c.mac:.3f}"
-                if abs(ua) > 1e-12
-                else f"2-DOF mode {r + 1}: m<sub>a</sub> still · error {err}, MAC {c.mac:.3f}",
-                size="10pt",
-            )
-            self.swings[r].set_shape(xs, np.concatenate([[0.0], true / np.abs(true).max()]), color)
+            p.setTitle(panel.title, size="10pt")
+            swing.set_shape(panel.x, panel.chain.astype(complex), color)
+            n = int(panel.x[-1])
             p.setXRange(0, n, padding=0.05)
             p.getAxis("bottom").setTicks([[(0, "ground")] + [(i, f"m{i}") for i in range(1, n + 1)]])
 
@@ -848,51 +442,23 @@ class DrivePointFrf(QtWidgets.QWidget):
         layout = QtWidgets.QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.plot, 1)
-        self.point.currentIndexChanged.connect(self._redraw)
-        self._args: tuple[CoupledModel | None, ChainSystem, ModalResult] | None = None
 
     def apply_theme(self) -> None:
         self.legend.setBrush(colors.legend_brush())
 
-    def set_model(self, model: CoupledModel | None, system: ChainSystem, full: ModalResult) -> None:
-        self._args = (model, system, full)
-        self._redraw()
-
-    def _redraw(self) -> None:
+    def set_view(self, view: FrfView | None) -> None:
         p = self.plot
         p.clear()
         self.legend.clear()
-        model, system, full = self._args if self._args is not None else (None, None, None)
-        if model is None or system is None or full is None:
+        if view is None:
             p.setTitle("")
             return
-        point = self.point.currentData()
-        dof = chain_dof(model, point)
-        fn = np.array([m.fn_hz for m in full.modes if m.fn_hz > 0])
-        ref = np.concatenate([fn, model.fn_hz[model.fn_hz > 0]])
-        lo = 0.2 * ref.min() if ref.size else 0.1
-        hi = 1.5 * ref.max() if ref.size else 10.0
-        f = np.unique(np.concatenate([np.geomspace(lo, hi, 2000), ref[(ref > lo) & (ref < hi)]]))
-        x = f"x{dof + 1} / F{dof + 1}"
-        p.plot(f, np.abs(frf(system, f, dof)[:, dof]), pen=pg.mkPen(colors.strong, width=2), name=f"chain: {x}")
-        p.plot(
-            f,
-            np.abs(coupled_frf(model, f, point)),
-            pen=pg.mkPen(colors.force, width=2, style=DASH),
-            name=f"2-DOF: {x}" if point == "free" else "2-DOF: u<sub>a</sub> / F",
-        )
-        n = system.n
-        for side, name in (
-            ("A", f"A alone at m{model.split} (B removed)"),
-            ("B", f"B alone at m{n} (A removed, base on ground)"),
-        ):
-            p.plot(f, np.abs(alone_frf(model, f, side)), pen=pg.mkPen(sub_color(side), width=1.5, style=DOT), name=name)
-        for fr in model.fn_hz:
-            if lo < fr < hi:
-                p.addItem(pg.InfiniteLine(pos=math.log10(fr), angle=90, pen=pg.mkPen(colors.grey, width=1, style=DOT)))
-        where = "A's tip (the interface)" if point == "interface" else "B's tip (the free end)"
-        p.setTitle(f"Force at m{dof + 1}, {where} · dotted lines: 2-DOF fₙ", size="10pt")
-        p.setXRange(math.log10(lo), math.log10(hi), padding=0)
+        for c in view.curves:
+            p.plot(c.x, c.y, pen=_pen(c), name=c.name)
+        for fr in view.lines:
+            p.addItem(pg.InfiniteLine(pos=math.log10(fr), angle=90, pen=pg.mkPen(colors.grey, width=1, style=DOT)))
+        p.setTitle(view.title, size="10pt")
+        p.setXRange(math.log10(view.freqs[0]), math.log10(view.freqs[-1]), padding=0)
 
 
 class ModalCouplingPage(QtWidgets.QWidget):
@@ -906,8 +472,7 @@ class ModalCouplingPage(QtWidgets.QWidget):
         super().__init__(parent)
         self.system: ChainSystem | None = None
         self.full: ModalResult | None = None
-        self.model: CoupledModel | None = None
-        self.comparisons: list[CoupledComparison] = []
+        self.coupling: Coupling | None = None
         self._dirty = False
         self._split_wanted: int | None = None  # None: the middle of the chain
         self._modes_wanted = [0, 0]
@@ -952,14 +517,12 @@ class ModalCouplingPage(QtWidgets.QWidget):
         for key in A_MASSES:
             self.a_mass.addItem(A_MASS_NAMES[key][0].upper() + A_MASS_NAMES[key][1:], key)
         self.a_mass.setToolTip(A_MASS_TIP)
-        self.a_mass.currentIndexChanged.connect(self.refresh)
         a_mass_label = QtWidgets.QLabel("Mass of A's oscillator:")
         a_mass_label.setToolTip(A_MASS_TIP)
         form.addRow(a_mass_label, self.a_mass)
         self.residual = QtWidgets.QCheckBox("Add B's residual mass to A")
         self.residual.setChecked(True)
         self.residual.setToolTip(RESIDUAL_TIP)
-        self.residual.toggled.connect(self.refresh)
         form.addRow(self.residual)
         link = chain_page.edit_link(
             self, "Masses, springs and dampers are edited on the <a href='#sim'>Simulation page</a>."
@@ -1005,8 +568,8 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.result_note = wrapped(muted=True)
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
-        lv.addWidget(self.trials)
         lv.addWidget(box)
+        lv.addWidget(self.trials)  # Things to try after the system (#478 item 4)
         lv.addWidget(self.schematic)
         lv.addWidget(self.summary)
         lv.addSpacing(6)
@@ -1023,18 +586,25 @@ class ModalCouplingPage(QtWidgets.QWidget):
         left_scroll = ColumnScroll(left)
 
         self.veering = VeeringPlot()
-        self.veering.kind.currentIndexChanged.connect(self._on_sweep_kind)
         self.shapes = ShapePlots()
         self.frf = DrivePointFrf()
         self.matrices = QtWidgets.QTextBrowser()
         self.theory = NotesBrowser()
-        self.theory.setHtml(THEORY_HTML)
+        self.theory.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.addTab(self.veering, "Veering && splitting")
         self.tabs.addTab(self.shapes, "Mode shapes")
         self.tabs.addTab(self.frf, "Drive-point FRF")
         self.tabs.addTab(self.matrices, "Matrices (step by step)")
         self.tabs.addTab(self.theory, "Theory")
+
+        self.bindings = b = Bindings(CouplingTrial, self)
+        b.bind("a_mass", self.a_mass, choices=A_MASSES)
+        b.bind("residual", self.residual)
+        b.bind("sweep", self.veering.kind, choices=SWEEPS)
+        b.bind("frf_point", self.frf.point, choices=FRF_POINTS)
+        b.bind("tab", self.tabs)
+        b.changed.connect(self._on_changed)
 
         splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         splitter.addWidget(left_scroll)
@@ -1046,14 +616,14 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.apply_theme()
 
     def apply_theme(self) -> None:
-        """Recolour the labels now; everything drawn from the model is redrawn when the page shows."""
+        """Recolor the labels now; everything drawn from the model is redrawn when the page shows."""
         for name, label in zip("AB", self.mode_labels):
             label.setText(f"<b style='color:{sub_color(name)}'>Mode of {name}:</b>")
         self.veering.apply_theme()
         self.shapes.apply_theme()
         self.frf.apply_theme()
         scroll = self.theory.verticalScrollBar().value()
-        self.theory.setHtml(THEORY_HTML)  # its links, in the new link color
+        self.theory.setHtml(NOTES_HTML)  # its links, in the new link color
         self.theory.verticalScrollBar().setValue(scroll)
         if self.system is not None:
             self._dirty = True
@@ -1061,6 +631,11 @@ class ModalCouplingPage(QtWidgets.QWidget):
                 self.refresh()
 
     # ------------------------------------------------------------ inputs
+    @property
+    def model(self) -> CoupledModel | None:
+        """The 2-DOF model shown, if the chain can be split."""
+        return self.coupling.model if self.coupling is not None else None
+
     @property
     def split(self) -> int:
         """Number of masses in A (split after mass `split`); 0 when the chain cannot be split."""
@@ -1092,55 +667,56 @@ class ModalCouplingPage(QtWidgets.QWidget):
 
     def load_trial(self, index: int) -> None:
         """Load TRIALS[index]: its chain (through the Simulation page), split, modes and A's mass."""
-        trial = TRIALS[index]
-        self.trials.show_note(trial.note)
-        system = trial.system()
-        chain_page.hand_over(self, system)
-        self.a_mass.blockSignals(True)
-        self.a_mass.setCurrentIndex(self.a_mass.findData(trial.a_mass))
-        self.a_mass.blockSignals(False)
-        self.residual.blockSignals(True)
-        self.residual.setChecked(True)
-        self.residual.blockSignals(False)
-        self._split_wanted = trial.split
-        self._modes_wanted = [trial.mode_a, trial.mode_b]
-        self.refresh()
-        self.tabs.setCurrentIndex(trial.tab)
+        self.apply_trial(TRIALS[index])
 
     def load_setup(self, setup: dict) -> None:
-        """Set the page up as a practice problem's `setup` says: its chain (through the Simulation page), then how
-        it's split and coupled. Worked out now only if the page shows."""
-        t = CouplingSetup(**setup)
-        self.trials.show_note("")
-        system = t.system()
-        chain_page.hand_over(self, system)
-        self.a_mass.blockSignals(True)
-        self.a_mass.setCurrentIndex(self.a_mass.findData(t.a_mass))
-        self.a_mass.blockSignals(False)
-        self.residual.blockSignals(True)
-        self.residual.setChecked(t.residual)
-        self.residual.blockSignals(False)
-        self._split_wanted = t.split
-        self._modes_wanted = [t.mode_a, t.mode_b]
-        self.tabs.setCurrentIndex(t.tab)
+        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
+        self.apply_trial(CouplingTrial("", "", **setup))
+
+    def apply_trial(self, trial: CouplingTrial) -> None:
+        """A state: its chain (through the Simulation page), then how it's split and coupled and what shows. Worked
+        out now only if the page shows."""
+        self.trials.show_note(trial.note)
+        self.bindings.write(trial)  # quietly: worked out and drawn once, below
+        self._split_wanted = trial.split
+        self._modes_wanted = [trial.mode_a, trial.mode_b]
+        chain_page.hand_over(self, trial.system())
         self._dirty = True
         if self.isVisible():
             self.refresh()
 
-    def practice_state(self) -> CouplingSetup:
-        """The chain and how it's split and coupled, as a setup: what a practice spec checks."""
+    def state(self) -> CouplingTrial:
+        """The chain and how it's split and coupled, as the page's state (the split and modes clipped to the
+        chain)."""
         s = self.system
         n = s.n if s is not None else 0
         split = int(np.clip(self._split_wanted or n // 2, 1, max(n - 1, 1)))
-        return CouplingSetup(
-            **(_chain(s) if s is not None else dict(masses=(), springs=(), dampers=())),
-            split=split,
-            mode_a=int(np.clip(self._modes_wanted[0], 0, max(split - 1, 0))),
-            mode_b=int(np.clip(self._modes_wanted[1], 0, max(n - split - 1, 0))),
-            a_mass=self.a_mass.currentData(),
-            residual=self.residual.isChecked(),
-            tab=self.tabs.currentIndex(),
+        return self.bindings.read(
+            CouplingTrial(
+                "",
+                "",
+                **(v.elements(s) if s is not None else dict(masses=(), springs=(), dampers=())),
+                split=split,
+                mode_a=int(np.clip(self._modes_wanted[0], 0, max(split - 1, 0))),
+                mode_b=int(np.clip(self._modes_wanted[1], 0, max(n - split - 1, 0))),
+            )
         )
+
+    def practice_state(self) -> CouplingTrial:
+        """The page's state: what a practice spec checks."""
+        return self.state()
+
+    def _on_changed(self, field: str) -> None:
+        """A bound control changed: the sweep and the FRF's point redraw their tab; the rest couple again."""
+        c = self.coupling
+        if field == "tab":
+            return
+        if field == "sweep" and c is not None:
+            self.veering.set_view(v.veering_view(c, self.veering.kind.currentData()))
+        elif field == "frf_point" and c is not None:
+            self.frf.set_view(v.frf_view(c, self.frf.point.currentData()))
+        else:
+            self.refresh()
 
     def _on_split(self, i: int) -> None:
         self._split_wanted = i + 1
@@ -1153,10 +729,6 @@ class ModalCouplingPage(QtWidgets.QWidget):
     def _on_sub_row(self, row: int, _col: int) -> None:
         name, r = self.sub_table.rows[row]
         self._on_mode("AB".index(name), r)
-
-    def _on_sweep_kind(self) -> None:
-        if self.model is not None:
-            self.veering.set_model(self.model, self.comparisons)
 
     def _build_split_buttons(self, n: int) -> None:
         for b in self.split_buttons:
@@ -1173,12 +745,9 @@ class ModalCouplingPage(QtWidgets.QWidget):
             self.split_row.addWidget(b, 1)
             self.split_buttons.append(b)
 
-    def _sync_controls(self, n: int) -> None:
+    def _sync_controls(self, n: int, split: int) -> None:
         if len(self.split_buttons) != n - 1:
             self._build_split_buttons(n)
-        if n < 2:
-            return
-        split = int(np.clip(self._split_wanted or n // 2, 1, n - 1))
         for i, b in enumerate(self.split_buttons):
             b.blockSignals(True)
             b.setChecked(i == split - 1)
@@ -1188,18 +757,14 @@ class ModalCouplingPage(QtWidgets.QWidget):
             b.setFont(font)
             b.blockSignals(False)
 
-    def _fill_mode_combos(self, A: Subsystem, B: Subsystem) -> list[int]:
-        chosen = []
-        for s, (combo, sub) in enumerate(zip((self.mode_a, self.mode_b), (A, B))):
-            r = int(np.clip(self._modes_wanted[s], 0, sub.omegas.size - 1))
+    def _fill_mode_combos(self, c: Coupling) -> None:
+        for combo, items, r in zip((self.mode_a, self.mode_b), v.mode_choices(c), (c.mode_a, c.mode_b)):
             combo.blockSignals(True)
             combo.clear()
-            for k, f in enumerate(sub.fn_hz):
-                combo.addItem(f"{sub.name}{k + 1}: {sig(f, 4)} Hz")
-            combo.setCurrentIndex(r)
+            combo.addItems(list(items))
+            if items:
+                combo.setCurrentIndex(r)
             combo.blockSignals(False)
-            chosen.append(r)
-        return chosen
 
     # ----------------------------------------------------------- compute
     @coalesce.coalesced
@@ -1210,148 +775,22 @@ class ModalCouplingPage(QtWidgets.QWidget):
         system = self.system
         n = system.n
         chain_page.show_count(self.dof, n)
-        self._sync_controls(n)
         full = self.full if self.full is not None else modal_analysis(system)
         self.full = full
-        if n < 2:
-            self._clear("Modal coupling needs two subsystems: use at least 2 masses.", n)
-            return
-        split = self.split
-        A, B = subsystems(system, split)
-        mode_a, mode_b = self._fill_mode_combos(A, B)
-        a_mass = self.a_mass.currentData()
-        self.sub_table.set_subsystems(A, B, mode_a, mode_b, a_mass)
-        try:
-            model = coupled_model(system, split, mode_a, mode_b, a_mass, self.residual.isChecked())
-        except ValueError as exc:
-            self._clear(str(exc), n, split)
-            return
-        self.model = model
-        self.comparisons = comparisons = compare_coupled(model, full)
-        self.schematic.set_model(n, split, model)
-        self.summary.setText(self._summary(model))
-        self._fill_oscillators(model)
-        self.result_table.setRowCount(2)
-        for r, c in enumerate(comparisons):
-            color = colors.mode[(c.full_index - 1) % len(colors.mode)]
-            _set_row(
-                self.result_table,
-                r,
-                [
-                    (str(c.index), None),
-                    (_g(c.fn), None),
-                    (zeta_text(c.zeta), None),
-                    (f"mode {c.full_index}", color),
-                    (_g(c.fn_full), None),
-                    (zeta_text(c.zeta_full), None),
-                    (
-                        "—" if c.error is None else f"{sig(100 * c.error, plus=True)}%",
-                        None if c.error is None else error_color(c.error),
-                    ),
-                    (f"{c.mac:.3f}", colors.poor if c.mac < 0.8 else None),
-                ],
-            )
-        _fit_table(self.result_table)
-        self.result_note.setText(self._result_note(model, full, comparisons))
-        self.veering.set_model(model, comparisons)
-        self.shapes.set_model(model, full, comparisons)
-        self.frf.set_model(model, system, full)
+        state = self.state()
+        self.coupling = c = v.couple(state, full, system)
+        self._sync_controls(n, c.split)
+        self._fill_mode_combos(c)
+        self.sub_table.set_rows(v.subsystem_rows(c))
+        self.schematic.set_view(v.schematic_view(c))
+        self.summary.setText(paint(v.summary(c)))
+        model = c.model
+        _set_rows(self.osc_table, v.oscillator_rows(model) if model is not None else ())
+        _set_rows(self.result_table, v.result_rows(c.comparisons))
+        self.result_note.setText(v.result_note(c))
+        self.veering.set_view(v.veering_view(c, state.sweep))
+        self.shapes.set_view(v.shapes_view(c))
+        self.frf.set_view(v.frf_view(c, state.frf_point))
         scroll = self.matrices.verticalScrollBar().value()
-        self.matrices.setHtml(matrices_html(model, full))
+        self.matrices.setHtml(matrices_html(model, full) if model is not None else f"<p>{c.reason}</p>")
         self.matrices.verticalScrollBar().setValue(scroll)
-
-    def _clear(self, reason: str, n: int, split: int = 0) -> None:
-        self.model, self.comparisons = None, []
-        self.schematic.set_model(n, split if split else n, None)
-        self.summary.setText(f"<b style='color:{colors.poor}'>{reason}</b>")
-        self.osc_table.setRowCount(0)
-        self.result_table.setRowCount(0)
-        self.result_note.setText("")
-        if not split:
-            self.sub_table.setRowCount(0)
-            for combo in (self.mode_a, self.mode_b):
-                combo.clear()
-        self.veering.clear(reason)
-        self.matrices.setHtml(f"<p>{reason}</p>")
-        assert self.system is not None and self.full is not None, "cleared while showing a chain"
-        self.shapes.set_model(None, self.full, [])
-        self.frf.set_model(None, self.system, self.full)
-
-    def _fill_oscillators(self, model: CoupledModel) -> None:
-        self.osc_table.setRowCount(2)
-        a, b = model.osc_a, model.osc_b
-        res = f" + {sig(model.m_residual)}" if model.residual and model.m_residual > 1e-9 else ""
-        for r, (name, mode, osc, m_text) in enumerate(
-            (("A", model.mode_a, a, _g(a.m, 3) + res), ("B", model.mode_b, b, _g(b.m, 3)))
-        ):
-            _set_row(
-                self.osc_table,
-                r,
-                [
-                    (f"{name}{mode + 1}", sub_color(name)),
-                    (m_text, None),
-                    (_g(osc.k, 4), None),
-                    (_g(osc.c, 3), None),
-                    (_g(osc.fn_hz), None),
-                    (zeta_text(osc.zeta) if osc.k > 0 else "—", None),
-                ],
-            )
-        _fit_table(self.osc_table)
-
-    @staticmethod
-    def _summary(model: CoupledModel) -> str:
-        mu, ratio = model.mass_ratio, model.freq_ratio
-        f1, f2 = model.fn_hz
-        fa, fb = model.osc_a.fn_hz, model.osc_b.fn_hz
-        tuned = ""
-        if np.isfinite(ratio) and ratio > 0:
-            detune = abs(math.log(ratio))
-            if detune < math.sqrt(mu):
-                tuned = (
-                    "f<sub>B</sub>/f<sub>A</sub> is within about √μ of 1, so the modes are "
-                    "<b>strongly coupled</b>: each coupled mode is a mix of A's and B's, and they split "
-                    "apart either side."
-                )
-            else:
-                tuned = (
-                    "The two modes are far apart compared with √μ, so they are <b>weakly coupled</b>: "
-                    "each coupled mode is mostly A's or B's, shifted a little."
-                )
-        return (
-            f"A (m1–m{model.split}) mode {model.mode_a + 1} at {sig(fa, 4)} Hz and B "
-            f"(m{model.split + 1}–m{model.system.n}) mode {model.mode_b + 1} at {sig(fb, 4)} Hz, "
-            f"f<sub>B</sub>/f<sub>A</sub> = <b>{sig(ratio)}</b>, mass ratio "
-            f"μ = m<sub>b</sub>/m<sub>a</sub> = <b>{sig(mu)}</b>. Joined, they become <b>{sig(f1, 4)}</b> and "
-            f"<b>{sig(f2, 4)} Hz</b>. {tuned}"
-        )
-
-    @staticmethod
-    def _result_note(model: CoupledModel, full: ModalResult, comparisons: list[CoupledComparison]) -> str:
-        if model.rayleigh_ritz:
-            note = (
-                "With the modal mass at the interface and B's residual mass, the 2-DOF model is a "
-                "Rayleigh–Ritz model of the chain (A's mode shape, and B's on a fixed base), so its "
-                "frequencies are upper bounds of the chain's lowest two"
-            )
-            if model.a_mass == "effective":
-                note += " (A is one mass, so its effective mass and its modal mass at the interface are the same)"
-            if [c.full_index for c in comparisons] == [1, 2]:
-                note += ". "
-            else:
-                note += (
-                    f" ({sig(model.fn_hz[0], 4)} ≥ {sig(full.modes[0].fn_hz, 4)} Hz and {sig(model.fn_hz[1], 4)} ≥ "
-                    f"{sig(full.modes[1].fn_hz, 4)} Hz), not of the modes they are paired with here. "
-                )
-        else:
-            note = (
-                "Without "
-                + ("B's residual mass" if not model.residual else "A's modal mass at the interface")
-                + " the 2-DOF model is no longer a Rayleigh–Ritz model, so "
-                "its errors can have either sign. "
-            )
-        if min(c.mac for c in comparisons) < 0.8:
-            note += (
-                "A MAC well below 1: the other modes of A or B, which the 2-DOF model leaves out, "
-                "take part in that chain mode. "
-            )
-        return note + "The chain's other modes come from the modes of A and B that are not coupled here."

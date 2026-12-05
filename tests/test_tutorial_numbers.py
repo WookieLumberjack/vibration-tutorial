@@ -1410,7 +1410,7 @@ def test_background_worked_example():
 
 def test_frf_and_coupling_trials():
     from vib_tutorial.core.modal_coupling import coupled_model as model
-    from vib_tutorial.gui.coupling_notes import TRIALS as COUPLING
+    from vib_tutorial.gui.coupling_trials import TRIALS as COUPLING
 
     s = ChainSystem.uniform(4)
     _, _, K = s.matrices()

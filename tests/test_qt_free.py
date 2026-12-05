@@ -39,7 +39,8 @@ COURSE_DATA = [
         "trials_text",  # the Things to try as the Theory lists them (#409 S-3)
         "matrix_table",  # the notes' matrices (#409 S-13)
         "cms_notes",
-        "coupling_notes",
+        "coupling_trials",  # Modal coupling's trials, problems and notes (#478 Phase 4)
+        "coupling_matrices",  # its step-by-step matrices
         "rotor_notes",
         "rotor_readouts",
         "equations_snapshot",
