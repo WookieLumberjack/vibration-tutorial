@@ -40,8 +40,7 @@ import math
 import numpy as np
 
 from ..core.pendulum import Pendulum, rk4, step_size
-from ..core.simulator import MAX_STEPS_PER_ADVANCE
-from ..core.stepping import StepClock
+from ..core.stepping import MAX_STEPS, StepClock
 from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
 
@@ -120,7 +119,7 @@ class LivePendulum(LiveRun):
             return 0
         p = self.pendulum
         h = step_size(p)
-        n = self.clock.steps(duration, h, MAX_STEPS_PER_ADVANCE)
+        n = self.clock.steps(duration, h, MAX_STEPS)
         if n == 0:
             return 0
         y = rk4(p, (self.theta, self.omega, self.ghost, self.ghost_omega), h, n)

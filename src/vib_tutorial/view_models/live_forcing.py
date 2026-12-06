@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..core.foh import FohSteps
+from ..core.foh import FohSteps, free
 from ..core.periodic import Forcing, Wave
 from ..core.sdof import TWO_PI, Oscillator, impulse_response
 from ..core.stepping import StepClock
@@ -301,10 +301,8 @@ class LiveForcing(LiveRun):
     def _blow_within(self, at: float, impulse: float) -> None:
         """A blow at `at`, inside the step just taken: its momentum jump I/m, carried on freely to the step's end
         (the system is linear: the jump's own response adds), so it lands at its own instant, not a step's."""
-        import scipy.linalg
-
         A, _ = self.osc.matrices()
-        self.z = self.z + scipy.linalg.expm(A * (self.t - at)) @ np.array([0.0, impulse / self.osc.mass])
+        self.z = self.z + free(A, self.t - at, 1, np.array([0.0, impulse / self.osc.mass]))[-1]
         self.hits.append((at, impulse))
         self._steps = {}  # the stepper restarts from the new state
 

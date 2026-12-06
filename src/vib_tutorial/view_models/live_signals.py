@@ -56,10 +56,9 @@ from dataclasses import dataclass
 from enum import Enum
 
 import numpy as np
-import scipy.signal
 
 from ..core import foh
-from ..core.signals import FILTER_POLES, FILTER_RATIO, Spectrum, Window, block_power, scaled, window
+from ..core.signals import FILTER_POLES, FILTER_RATIO, Spectrum, Window, anti_alias, block_power, scaled, window
 from ..core.stepping import StepClock
 from .record import SampleBuffer
 
@@ -178,9 +177,7 @@ class Truth:
 
 def _filter(fs: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The anti-alias filter's state space (A, B, C): 8 poles at f_s/2.56, unit gain at 0 Hz."""
-    z, p, k = scipy.signal.butter(FILTER_POLES, TWO_PI * fs / FILTER_RATIO, analog=True, output="zpk")
-    A, B, C, _ = scipy.signal.zpk2ss(z, p, k)
-    return A, B[:, 0], C[0]
+    return anti_alias(fs, FILTER_POLES, FILTER_RATIO)
 
 
 def steps_a_sample(excitation: Excitation, acquisition: Acquisition) -> int:

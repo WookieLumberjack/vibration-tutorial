@@ -46,16 +46,15 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.linalg
 
-from .foh import free
+from .foh import MapCache, free
 from .model import held
 from .simulator import first_root, quadratic_integrals
-from .stepping import StepClock
+from .stepping import MAX_STEPS, StepClock
 
 TWO_PI = 2.0 * math.pi
 G = 9.81
 STEPS_PER_PERIOD = 100  # of the fastest mode
 MAX_STEP = 0.005  # s
-MAX_STEPS = 20_000  # an advance's most; past it the rest is dropped (`StepClock`)
 EVENTS_PER_STEP = 6  # stick–slip events handled within one step (then the rest is stepped as is)
 
 
@@ -209,7 +208,7 @@ class Steps:
         self.clock = StepClock()
         self.slide, self.stick, self.P = _systems(p)
         self.fastest_hz = float(max(p.frequencies()))
-        self._maps: dict[tuple[bool, float], tuple[np.ndarray, np.ndarray]] = {}
+        self._maps: MapCache[tuple[np.ndarray, np.ndarray]] = MapCache()
         self.stuck, self.way = self._state(0.0)
 
     # ------------------------------------------------------------- the floor
@@ -239,16 +238,14 @@ class Steps:
 
     def _map(self, stuck: bool, s: float, h: float) -> tuple[np.ndarray, np.ndarray]:
         """(Φ, W) over s: the state's map and the dampers' loss form; cached for whole steps."""
-        key = (stuck, h)
-        if s == h and key in self._maps:
-            return self._maps[key]
         A = self.stick if stuck else self.slide
         Q = np.zeros((5, 5))
         Q[2, 2], Q[3, 3] = self.p.c1, self.p.c2
-        out = (scipy.linalg.expm(A * s), quadratic_integrals(A, s, [Q])[0])
-        if s == h:
-            self._maps[key] = out
-        return out
+
+        def make() -> tuple[np.ndarray, np.ndarray]:
+            return scipy.linalg.expm(A * s), quadratic_integrals(A, s, [Q])[0]
+
+        return self._maps.get((stuck, h), make) if s == h else make()
 
     def step_size(self) -> float:
         """STEPS_PER_PERIOD a period of the fastest mode, at most MAX_STEP, rounded down to a power of two."""

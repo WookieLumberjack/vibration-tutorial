@@ -28,7 +28,6 @@ Working on it: Qt-free (the package's docstring); `tests/test_live_double_pendul
 from __future__ import annotations
 
 import numpy as np
-import scipy.linalg
 
 from ..core import foh
 from ..core.double_pendulum import (
@@ -41,8 +40,7 @@ from ..core.double_pendulum import (
     speeds,
     step_size,
 )
-from ..core.simulator import MAX_STEPS_PER_ADVANCE
-from ..core.stepping import StepClock
+from ..core.stepping import MAX_STEPS, StepClock
 from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
 
@@ -91,7 +89,7 @@ class LiveDoublePendulum(LiveRun):
         self.changed_at = 0.0
         self.edits: list[float] = []
         self.dissipated = self.released = self.changes = 0.0
-        self._maps: dict[float, np.ndarray] = {}
+        self._maps: foh.MapCache[np.ndarray] = foh.MapCache()
 
     @property
     def stored(self) -> float:
@@ -102,10 +100,7 @@ class LiveDoublePendulum(LiveRun):
         return float(wrapped(self.z[:2] - self.twin[:2]).sum())
 
     def _phi(self, h: float) -> np.ndarray:
-        Phi = self._maps.get(h)
-        if Phi is None:
-            Phi = self._maps[h] = scipy.linalg.expm(linear_system(self.pendulum) * h)
-        return Phi
+        return self._maps.get(h, lambda: foh.transition(linear_system(self.pendulum), h))
 
     # ------------------------------------------------------------- what the reader does
     def set_pendulum(self, p: DoublePendulum) -> None:
@@ -118,7 +113,7 @@ class LiveDoublePendulum(LiveRun):
             z[2:] = speeds(p, z[0], z[1], momenta(old, *z))
         self.ghost[2:] = np.linalg.solve(matrices(p).M, matrices(old).M @ self.ghost[2:])
         self.pendulum = p
-        self._maps = {}
+        self._maps.clear()
         self.changes += self.stored - before
         self.mark_change()
 
@@ -150,7 +145,7 @@ class LiveDoublePendulum(LiveRun):
             return 0
         p = self.pendulum
         h = step_size(p)
-        n = self.clock.steps(duration, h, MAX_STEPS_PER_ADVANCE)
+        n = self.clock.steps(duration, h, MAX_STEPS)
         if n == 0:
             return 0
         whole = rk4(p, self.z, h, n)

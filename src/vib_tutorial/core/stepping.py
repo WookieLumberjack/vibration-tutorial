@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
+MAX_STEPS = 20_000  # an advance's most steps by default; past it the rest is dropped (`StepClock.dropped`)
 FRAME_BUDGET = 0.012  # s of computing a frame may spend on its simulation: past it a page runs slower than asked
 EASE = 0.2  # a cheaper measured cost's weight a frame
 
@@ -45,7 +46,7 @@ class StepClock:
         self.owed = 0.0  # s asked for and not yet stepped (under a step)
         self.dropped = 0.0  # s the last call dropped past `most`
 
-    def steps(self, duration: float, h: float, most: int) -> int:
+    def steps(self, duration: float, h: float, most: int = MAX_STEPS) -> int:
         """The whole steps of size `h` that `duration` and what's owed make, at most `most` (the rest dropped)."""
         owed = self.owed + duration
         want = int(owed / h + 1e-9)  # a whole number of steps asked for stays whole

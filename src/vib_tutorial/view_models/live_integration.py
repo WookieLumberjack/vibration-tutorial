@@ -46,7 +46,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.integration import TWO_PI, Model, Run, Scheme, closed_form
-from ..core.simulator import MAX_STEPS_PER_ADVANCE
+from ..core.stepping import MAX_STEPS
 from .live_run import after
 from .record import SampleBuffer
 
@@ -243,11 +243,11 @@ class LiveIntegration:
         return None if run is None else run.x
 
     def advance(self, duration: float) -> int:
-        """Run on by `duration` s (see the module): the true motion's samples taken. Past `MAX_STEPS_PER_ADVANCE`
+        """Run on by `duration` s (see the module): the true motion's samples taken. Past `MAX_STEPS`
         steps of a run it runs on less far, so a fine step on a stiff spring runs slower than asked, not wrong."""
         if self.held is not None or duration <= 0:
             return 0
-        t0, t1 = self.t, self.t + min(duration, MAX_STEPS_PER_ADVANCE * self.h)
+        t0, t1 = self.t, self.t + min(duration, MAX_STEPS * self.h)
         dt = sample_step(self.model, self.drive)
         grid = np.arange(math.floor(t0 / dt) + 1, math.floor(t1 / dt + 1e-9) + 1) * dt
         if grid.size:

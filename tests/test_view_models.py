@@ -39,6 +39,16 @@ def test_view_models_load_no_qt():
     assert loaded.strip() == ""
 
 
+def test_view_models_leave_the_numerics_to_core():
+    """No view model imports SciPy (#574 item 4): an exponential, a filter, a fit or an interpolation is core's, so a
+    view model stays what a page shows, worked out from core's results."""
+    from pathlib import Path
+
+    for path in Path(view_models.__file__).parent.glob("*.py"):
+        code = re.sub(r"#.*", "", path.read_text())
+        assert not re.search(r"^\s*(import scipy|from scipy)", code, re.M), path.name
+
+
 # ------------------------------------------------------------------ Vibration isolation
 
 

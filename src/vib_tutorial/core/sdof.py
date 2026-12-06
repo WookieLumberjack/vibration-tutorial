@@ -263,3 +263,10 @@ def response(osc: Oscillator, h: float, u: np.ndarray, x0: float = 0.0, v0: floa
     """The displacement under the force samples u (h apart, linear between them), exactly."""
     A, B = osc.matrices()
     return respond(A, B, h, u, np.array([x0, v0]))[:, 0]
+
+
+def monotone(x: np.ndarray, y: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """y through the points (x increasing) at `at`, by a monotone cubic (PCHIP): it never overshoots a point."""
+    from scipy.interpolate import PchipInterpolator  # here: the page opens without SciPy's interpolate
+
+    return PchipInterpolator(x, y)(at)

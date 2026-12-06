@@ -116,10 +116,11 @@ from . import native
 from .energy import kinetic_energy, potential_energy, stored_energy
 from .forcing import ForceController, ForceKind
 from .model import ChainSystem, held, state_space
+from .stepping import MAX_STEPS
 
 MAX_STEP = 1e-3  # s
 STEPS_PER_PERIOD = 40
-MAX_STEPS_PER_ADVANCE = 20_000
+MAX_STEPS_PER_ADVANCE = MAX_STEPS  # `stepping`'s default
 EVENTS_PER_MASS = 4  # stick-slip events handled within one step, per mass (then the rest is stepped as is)
 # Where `Simulator.start` runs the Rust steps (they release the GIL, so the caller draws meanwhile).
 _STEPS = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vib-steps")
