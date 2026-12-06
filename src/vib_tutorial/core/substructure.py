@@ -59,7 +59,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.linalg
 
-from .modal import TWO_PI, ModalResult, normal_modes, receptance
+from .modal import TWO_PI, ModalResult, fix_signs, normal_modes, receptance
 from .model import ChainSystem, assemble_chain
 
 SUBSTRUCTURE_NAMES = "ABCDEFGH"
@@ -321,7 +321,7 @@ def undamped_modes(K: np.ndarray, M: np.ndarray) -> tuple[np.ndarray, np.ndarray
     """
     massless = np.all(M == 0.0, axis=1)
     if not massless.any():
-        return scipy.linalg.eigh(K, M)
+        return normal_modes(K, M)
     m, z = ~massless, massless
     if not m.any():
         raise ValueError("the reduced model has no mass")
@@ -331,14 +331,14 @@ def undamped_modes(K: np.ndarray, M: np.ndarray) -> tuple[np.ndarray, np.ndarray
     eta = np.zeros((K.shape[0], w2.size))
     eta[m] = eta_m
     eta[z] = back @ eta_m
-    return w2, eta
+    return w2, fix_signs(eta)
 
 
 def _reduce_fixed(name, elements, interior, boundary, M, C, K, n_kept) -> Substructure:
     ni, nb = interior.size, boundary.size
     i, b = slice(0, ni), slice(ni, ni + nb)
     if ni:
-        w2, Phi = scipy.linalg.eigh(K[i, i], M[i, i])
+        w2, Phi = normal_modes(K[i, i], M[i, i])  # signs fixed: they're T's, so the reduced matrices' (#574 item 9)
         if w2[0] <= 1e-9 * max(1.0, abs(w2[-1])):
             raise ValueError(
                 f"substructure {name} has an interior mass that is free to move with its "

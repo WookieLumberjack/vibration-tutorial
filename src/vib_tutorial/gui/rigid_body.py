@@ -36,7 +36,7 @@ from ..core.rotation import Turning
 from ..core.stepping import FRAME_BUDGET, Budget
 from ..view_models import live_rigid_body as lrb
 from ..view_models import rigid_body as view
-from ..view_models.components import SHOW_I, SHOW_L, SHOW_W, series
+from ..view_models.components import series
 from ..view_models.rigid_body import FRAMES, Axes, RigidTrial
 from ..view_models.text import entry
 from ..view_models.text import number as sig
@@ -502,25 +502,14 @@ class RigidBodyPage(QtWidgets.QWidget):
             return
         y = live.record.y[n - 1]
         q, L, tau = y[lrb.Q], y[lrb.MOMENTUM], y[lrb.TORQUE]
-        I_inv = np.linalg.inv(self.body.inertia())
         _, ys = live.record.window(TRAIL)
         k = slice(None, None, max(1, len(ys) // 600))
-        B = rotation.matrix(ys[k, lrb.Q])
-        omega = np.einsum(
-            "nij,nj->ni", B, np.einsum("ij,nj->ni", I_inv, np.einsum("nji,nj->ni", B, ys[k, lrb.MOMENTUM]))
-        )
-        size = np.linalg.norm(omega, axis=1)
-        trail = omega[size > 1e-12] / size[size > 1e-12, None]
+        trail = view.directions(view.spin_in_space(self.body, ys[k, lrb.Q], ys[k, lrb.MOMENTUM]))
         _, ys = live.record.window(POLHODE)
         k = slice(None, None, max(1, len(ys) // 1200))
-        w_body = np.einsum(
-            "ij,nj->ni", I_inv, np.einsum("nji,nj->ni", rotation.matrix(ys[k, lrb.Q]), ys[k, lrb.MOMENTUM])
-        )
-        size = np.linalg.norm(w_body, axis=1)
-        on_body = w_body[size > 1e-12] / size[size > 1e-12, None]
+        on_body = view.directions(view.spin_in_body(self.body, ys[k, lrb.Q], ys[k, lrb.MOMENTUM]))
         self.view.draw(q, L, tau, trail, on_body)
-        B0 = rotation.matrix(q[None])[0]
-        w = B0 @ (I_inv @ (B0.T @ L))
+        w = view.spin_in_space(self.body, q[None], L[None])[0]
         self.clock.setText(f"t = {sig(live.t, 4)} s")
         self.readout.setText(
             view.readout(live.t, w, L, 0.5 * float(w @ L), view.nudge_note(self.practice_state()), self._pace)
@@ -573,7 +562,7 @@ class RigidBodyPage(QtWidgets.QWidget):
         t, y = r.t[:n], r.y[:n]
         first = 0 if span is None else int(np.searchsorted(t, t[-1] - span))
         k = slice(first, n, max(1, -(-(n - first) // CHECK_POINTS)))
-        return t[k], _rows(y[k, lrb.Q]), y[k, lrb.MOMENTUM], y[k, lrb.TORQUE]
+        return t[k], view.body_rows(y[k, lrb.Q]), y[k, lrb.MOMENTUM], y[k, lrb.TORQUE]
 
     def _draw_components(self) -> None:
         tab = self.components
@@ -584,19 +573,7 @@ class RigidBodyPage(QtWidgets.QWidget):
             tab.clear("Let it go to see its components.")
             return
         t, rows, momentum, torque = data
-        I_body = self.body.inertia()
-        _, P = self.body.principal()
-        axes = frame_rows(frame, rows, P)
-        if show == SHOW_I:
-            turn = np.einsum("nij,nkj->nik", axes, rows)
-            in_axes = np.einsum("nik,kl,njl->nij", turn, I_body, turn)
-        else:
-            if show == SHOW_W:
-                body_L = np.einsum("nij,nj->ni", rows, momentum)
-                vector = np.einsum("nji,nj->ni", rows, np.linalg.solve(I_body, body_L.T).T)
-            else:
-                vector = momentum if show == SHOW_L else torque
-            in_axes = np.einsum("nij,nj->ni", axes, vector)
+        in_axes = view.components(self.body, show, frame, rows, momentum, torque)
         kicked = bool(np.abs(torque).max() > 0)
         tab.draw(t, series(show, view.AXIS_NAMES[frame], in_axes), view.components_note(show, frame, kicked))
         if not self.running or self._frames % SNAPSHOT_FRAMES == 0:
@@ -617,12 +594,12 @@ class RigidBodyPage(QtWidgets.QWidget):
         k = self._instant()
         near = slice(max(k - 2, 0), min(k + 3, n))
         y = r.y[near]
-        rows = _rows(y[:, lrb.Q])
+        rows = view.body_rows(y[:, lrb.Q])
         frame = FRAMES[self.components.frame_box.currentIndex()]
         _, P = self.body.principal()
         turning = Turning.FIXED if frame is Axes.SPACE else Turning.BODY
         return rotation.snapshot(
-            t[near], rows, frame_rows(frame, rows, P), y[:, lrb.MOMENTUM], y[:, lrb.TORQUE], self.body.inertia(),
+            t[near], rows, view.frame_rows(frame, rows, P), y[:, lrb.MOMENTUM], y[:, lrb.TORQUE], self.body.inertia(),
             turning, k - near.start, kind=frame,
         )  # fmt: skip
 
@@ -723,17 +700,3 @@ class RigidBodyPage(QtWidgets.QWidget):
         for item, values in zip(self.strayed_items, (d.orthogonality, d.length), strict=True):
             item.setData(d.t, np.maximum(values, floor))
         self.drift_note.setText(view.drift_note(d, h))
-
-
-def _rows(q: np.ndarray) -> np.ndarray:
-    """The body's axes in space as rows (n, 3, 3), for quaternions q (n, 4)."""
-    return np.transpose(rotation.matrix(q), (0, 2, 1))
-
-
-def frame_rows(frame: Axes, body_rows: np.ndarray, P: np.ndarray) -> np.ndarray:
-    """A frame's axes in space as rows (n, 3, 3): space's, the body's, or its principal axes (P's columns)."""
-    if frame is Axes.SPACE:
-        return np.broadcast_to(np.eye(3), body_rows.shape).copy()
-    if frame is Axes.BODY:
-        return body_rows
-    return np.einsum("ji,njk->nik", P, body_rows)

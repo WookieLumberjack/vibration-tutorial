@@ -85,3 +85,25 @@ def test_start_rate_tips_toward_the_next_axis():
     _, P = body.principal()
     w = start_rate(body, 1, 5.0, 90.0)
     assert np.allclose(w, 5.0 * P[:, 2])
+
+
+def test_the_spin_and_components_from_the_record_are_omega_from_L():
+    # ω = B I⁻¹ Bᵀ L in space, I⁻¹ Bᵀ L in the body, the Components tab's ω in the body's axes the latter.
+    from vib_tutorial.core import rotation
+    from vib_tutorial.view_models import rigid_body as view
+    from vib_tutorial.view_models.components import SHOW_W
+    from vib_tutorial.view_models.rigid_body import Axes
+
+    live = LiveRigidBody()
+    live.start(0, 2.0, 5.0)
+    live.advance(0.5)
+    y = live.record.y[: live.record.size]
+    q, L = y[:, 0:4], y[:, MOMENTUM]
+    B = rotation.matrix(q)
+    I_inv = np.linalg.inv(live.body.inertia())
+    in_body = np.einsum("ij,nkj,nk->ni", I_inv, B, L)
+    np.testing.assert_allclose(view.spin_in_body(live.body, q, L), in_body, atol=1e-12)
+    np.testing.assert_allclose(view.spin_in_space(live.body, q, L), np.einsum("nij,nj->ni", B, in_body), atol=1e-12)
+    w = view.components(live.body, SHOW_W, Axes.BODY, view.body_rows(q), L, 0 * L)
+    np.testing.assert_allclose(w, in_body, atol=1e-12)
+    np.testing.assert_allclose(np.linalg.norm(view.directions(in_body), axis=1), 1.0)

@@ -34,6 +34,7 @@ import numpy as np
 from ..core import rotation
 from ..core.practice import Prediction
 from ..core.rigid_body import Body, Drift, Shape, Torque, in_frame, products_share, snapped
+from .components import SHOW_I, SHOW_L, SHOW_W
 from .grips import Grip
 from .text import fmt
 from .text import number as sig
@@ -335,3 +336,54 @@ def nudge_note(t: RigidTrial) -> str:
         f" ω started {sig(t.nudge)}° off principal axis {t.spin_axis + 1} (dashed), toward axis "
         f"{(t.spin_axis + 1) % 3 + 1}: the nudge."
     )
+
+
+# ------------------------------------------------------------------ the spin, from the record
+def body_rows(q: np.ndarray) -> np.ndarray:
+    """The body's axes in space as rows (n, 3, 3), for quaternions q (n, 4)."""
+    return np.transpose(rotation.matrix(q), (0, 2, 1))
+
+
+def spin_in_body(body: Body, q: np.ndarray, L: np.ndarray) -> np.ndarray:
+    """ω in the body's axes (n, 3), from the orientations q (n, 4) and the momenta L in space (n, 3): I⁻¹ Bᵀ L."""
+    return np.linalg.solve(body.inertia(), np.einsum("nji,nj->ni", rotation.matrix(q), L).T).T
+
+
+def spin_in_space(body: Body, q: np.ndarray, L: np.ndarray) -> np.ndarray:
+    """ω in space (n, 3): B I⁻¹ Bᵀ L."""
+    return np.einsum("nij,nj->ni", rotation.matrix(q), spin_in_body(body, q, L))
+
+
+def directions(v: np.ndarray) -> np.ndarray:
+    """The rows of v as unit vectors, those of ~zero length left out (a trail's points)."""
+    size = np.linalg.norm(v, axis=1)
+    keep = size > 1e-12
+    return v[keep] / size[keep, None]
+
+
+def frame_rows(frame: Axes, rows: np.ndarray, P: np.ndarray) -> np.ndarray:
+    """A frame's axes in space as rows (n, 3, 3): space's, the body's (`rows`), or its principal axes (P's
+    columns)."""
+    if frame is Axes.SPACE:
+        return np.broadcast_to(np.eye(3), rows.shape).copy()
+    if frame is Axes.BODY:
+        return rows
+    return np.einsum("ji,njk->nik", P, rows)
+
+
+def components(
+    body: Body, show: int, frame: Axes, rows: np.ndarray, momentum: np.ndarray, torque: np.ndarray
+) -> np.ndarray:
+    """What the Components tab plots: for SHOW_I the inertia tensor in the frame's axes (n, 3, 3); else ω, L or τ's
+    components in them (n, 3). `rows` are the body's axes in space (`body_rows`), L and τ in space."""
+    axes = frame_rows(frame, rows, body.principal()[1])
+    if show == SHOW_I:
+        turn = np.einsum("nij,nkj->nik", axes, rows)
+        return np.einsum("nik,kl,njl->nij", turn, body.inertia(), turn)
+    if show == SHOW_W:
+        vector = np.einsum(
+            "nji,nj->ni", rows, np.linalg.solve(body.inertia(), np.einsum("nij,nj->ni", rows, momentum).T).T
+        )
+    else:
+        vector = momentum if show == SHOW_L else torque
+    return np.einsum("nij,nj->ni", axes, vector)
