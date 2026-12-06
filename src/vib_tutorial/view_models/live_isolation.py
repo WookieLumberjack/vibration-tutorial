@@ -53,6 +53,7 @@ import numpy as np
 from ..core.foh import FohSteps
 from ..core.isolation import Isolator, LiveSystem, Mount, carry, held, live_system
 from ..core.sdof import TWO_PI
+from ..core.signals import phasor
 from ..core.stepping import StepClock
 from .free_body import ArrowScale, FreeBody, arrow
 from .grips import Grip
@@ -272,25 +273,13 @@ def dwell(live: LiveIsolation) -> Measurement | None:
         i0, i1 = np.searchsorted(t, [end - span, end], side="right")
         if i1 - i0 < 8 * PERIODS:
             return None
-        (a, rest_a), (b, _) = (_sine(t[i0:i1], v[i0:i1], f) for v in (out, inp))
+        (a, rest_a), (b, _) = (phasor(t[i0:i1], v[i0:i1], f) for v in (out, inp))
         if b == 0:
             return None
         estimates.append(a / b)
         clean = clean and rest_a <= CLEAN * abs(a) / math.sqrt(2)
     now, before = estimates
     return Measurement(f, now, bool(clean and abs(now - before) <= TOLERANCE * abs(now)))
-
-
-def _sine(t: np.ndarray, y: np.ndarray, freq_hz: float) -> tuple[complex, float]:
-    """y's sine at `freq_hz` as a phasor c (y ≈ Re(c e^(iωt)) and a constant), fitted by least squares, and the
-    rms of what's left. A fit, not a Fourier sum: the samples needn't make whole turns. What's left shows the
-    mounts' own ring not yet died away: the two windows' estimates can agree while it repeats nearly the same in
-    each (at 3.5 f<sub>n</sub>, three turns are nearly one of the ring's periods)."""
-    w = TWO_PI * freq_hz
-    basis = np.column_stack([np.cos(w * t), np.sin(w * t), np.ones_like(t)])
-    coef, *_ = np.linalg.lstsq(basis, y, rcond=None)
-    rest = y - basis @ coef
-    return complex(coef[0], -coef[1]), float(np.sqrt(np.mean(rest * rest)))
 
 
 def by_speed(t: np.ndarray, speed_hz: np.ndarray, phase: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

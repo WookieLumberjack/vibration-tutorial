@@ -28,7 +28,6 @@ from dataclasses import dataclass
 from enum import Enum
 
 import numpy as np
-from scipy.signal import windows as sw
 
 TWO_PI = 2.0 * math.pi
 FILTER_RATIO = 2.56  # the anti-alias filter's corner is f_s/2.56, as analyzers set it
@@ -117,6 +116,8 @@ def apparent(freq: float, fs: float) -> float:
 
 def window(kind: Window, n: int) -> np.ndarray:
     """The window's n points, periodic (the DFT's own period), as analyzers use them."""
+    from scipy.signal import windows as sw  # deferred: scipy.signal adds to startup, and phasor's users load this
+
     if kind is Window.HANN:
         return sw.hann(n, sym=False)
     if kind is Window.FLAT_TOP:
@@ -271,3 +272,22 @@ def anti_alias(fs: float, poles: int, ratio: float) -> tuple[np.ndarray, np.ndar
     z, p, k = scipy.signal.butter(poles, TWO_PI * fs / ratio, analog=True, output="zpk")
     A, B, C, _ = scipy.signal.zpk2ss(z, p, k)
     return A, B[:, 0], C[0]
+
+
+def phasors(t: np.ndarray, Y: np.ndarray, freq_hz: float) -> tuple[np.ndarray, np.ndarray]:
+    """Each column's sine at `freq_hz` as a phasor c (y ≈ Re(c e^(iωt)) + a constant), fitted by least squares, and
+    the rms of what's left: (c, rest), one each a column. A fit, not a Fourier sum, so the samples needn't make
+    whole turns; what's left shows what isn't the sine (a ring not yet died away, noise). Every stepped sine and
+    dwell is measured so: the recorder's, Isolation's, the virtual modal test's."""
+    Y = np.asarray(Y, dtype=float)
+    w = TWO_PI * freq_hz
+    basis = np.column_stack([np.cos(w * t), np.sin(w * t), np.ones_like(t)])
+    coef, *_ = np.linalg.lstsq(basis, Y.reshape(len(t), -1), rcond=None)
+    rest = Y.reshape(len(t), -1) - basis @ coef
+    return coef[0] - 1j * coef[1], np.sqrt(np.mean(rest * rest, axis=0))
+
+
+def phasor(t: np.ndarray, y: np.ndarray, freq_hz: float) -> tuple[complex, float]:
+    """`phasors` for one signal: (c, rest)."""
+    c, rest = phasors(t, y, freq_hz)
+    return complex(c[0]), float(rest[0])
