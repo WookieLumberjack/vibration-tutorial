@@ -670,6 +670,38 @@ def _continuum() -> Ready:
     )
 
 
+def _frame_views(state):
+    from vib_tutorial.view_models import frame_builder as v
+
+    run = v.live(state)
+    if run.model is not None:
+        run.advance(20 * run.step_size())
+    display = v.Display()
+    return (
+        v.summary(state),
+        v.mode_rows(state),
+        v.canvas_view(state, run, display),
+        v.assembly_view(state),
+        v.response_view(state, run),
+        v.formulations_view(state),
+    )
+
+
+def _frame() -> Ready:
+    from vib_tutorial.gui import frame_builder_trials
+    from vib_tutorial.view_models.frame_builder import FrameState
+
+    return Ready(
+        "frame_page",
+        lambda: FrameState("", ""),
+        lambda setup: FrameState("", "", **setup),
+        _frame_views,
+        lambda: frame_builder_trials.TRIALS,
+        lambda: frame_builder_trials.PROBLEMS,
+        qt_free_notes=True,
+    )
+
+
 READY = {
     r.page: r
     for r in (
@@ -689,6 +721,7 @@ READY = {
         _mounts(),
         _integration(),
         _continuum(),
+        _frame(),
     )
 }
 QT_FREE_NOTES = ["glossary", *(name for name, r in READY.items() if r.qt_free_notes)]

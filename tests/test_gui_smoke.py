@@ -4526,11 +4526,10 @@ def test_frame_builder_by_hand(app, main_window):
     assert kinds == [Kind.BEAM, Kind.BEAM, Kind.MASS, Kind.SPRING, Kind.BAR]
     assert page.frame.elements[3].anchor == (2.0, 1.0)
     assert page.result is not None and page.result.mechanisms == 0 and page.table.rowCount() == 6
-    # the bar's share is tinted on the Assembly tab; its matrices on the Element tab
-    page.tabs.setCurrentIndex(fb.TAB_ASSEMBLY)
+    # the bar's share is tinted on the Assembly tab, its own matrices under the global one
     assert page.picked == 4 and "bar 5" in page.assembly_note.text()
-    page.tabs.setCurrentIndex(fb.TAB_ELEMENT)
-    assert "Bar 5" in page.element_view.toPlainText() and "Tᵀk'T" in page.element_view.toPlainText()
+    text = page.assembly_view.toPlainText()
+    assert "Bar 5" in text and "Tᵀk'T" in text
     # select and edit: the node's mass, then a beam's section
     use(fb.Tool.SELECT)
     c.press(np.array([1.0, 1.0]))
@@ -4708,52 +4707,74 @@ def test_rotor_builder_by_hand(app, main_window):
     assert not page.loop.timer.isActive()
 
 
-def test_frame_builder_loads_and_formulations(app, main_window):
-    """A load and a response DOF from the left; the Response and Formulations tabs; the swing in each mode."""
+def test_frame_builder_runs_live(app, main_window):
+    """The hand plucks and taps; a mode's row sets it swinging; the shaker drives it, dragged on the Response tab; a
+    value's change carries the run on and a node's stops it; the Formulations tab."""
     import numpy as np
 
-    from vib_tutorial.core.frame_response import LoadKind
     from vib_tutorial.gui import frame_builder as fb
 
     w = main_window
     page = w.frame_page
     w.pages.setCurrentWidget(page)
-    page.canvas.release()  # (a press without its release, as the test before may leave, holds the swing still)
+    c = page.canvas
+    page.canvas.release()  # (a press without its release, as the test before may leave)
     names = [t.name for t in fb.TRIALS]
+    page.load_trial(names.index("A cantilever in four beams"))
+    assert page.running and page.live.displacements().any()  # it opens swinging in mode 1
+    page.reset()
+    assert not page.running and not page.live.displacements().any()
+    # the hand: a pull holds the tip down, letting go plucks it
+    page.tool_buttons.button(fb.TOOLS.index(fb.Tool.HAND)).click()
+    c.press(np.array([1.0, 0.0]))
+    c.drag_to(np.array([1.0, -0.05]))
+    assert page.live._hand[0] == 4 and page.live.displacements()[13] < 0
+    c.release()
+    assert page.live.held is None and page.running and page.live.jumps[-1].cause == "pluck"
+    page.step(0.2)
+    assert page.live.t > 0 and "times larger" in page.live_text.text()
+    # a tap
+    page.reset()
+    c.press(np.array([0.5, 0.0]))
+    c.release()
+    assert page.running and page.live.jumps[-1].cause == "tap"
+    # the bending moment shades the beams, and the root's reaction pushes back
+    page.step(0.1)
+    assert c.strokes and c.reactions and c.reactions[0].node == 0
+    # a mode's row sets it swinging in that mode
+    page.table.selectRow(1)
+    assert page.mode == 1 and page.running
+    # a value's change carries on; a node's stops it at rest
+    page.zeta.setValue(1.0)
+    assert page.running and page.frame.zeta == 0.01 and page.live.displacements().any()
+    page.tool_buttons.button(fb.TOOLS.index(fb.Tool.NODE)).click()
+    c.press(np.array([0.5, 0.5]))
+    assert not page.running and not page.live.displacements().any()
+    page.undo()
+    # the shaker, its frequency dragged on the Response tab
+    page.tabs.setCurrentIndex(fb.TAB_RESPONSE)
+    page.shake.setChecked(True)
+    assert page.running and page.live.drive.on and c.shaker == (4, 1)
+    page._on_freq_dragged(30.0)
+    assert page.freq.value() == 30.0 and page.live.drive.hz == 30.0
+    page.step(0.2)
+    assert page.trace_curve.getData()[0].size > 0 and "agree" in page.response_note.text()
+    page.drive_node.setValue(1)  # the clamped root
+    assert "held by a support" in page.response_note.text()
+    # the damper: the two models part, and a damped mode's row sets it swinging in it
     page.load_trial(names.index("A damper in the first story"))
-    assert page.tabs.currentIndex() == fb.TAB_FORMULATIONS and page.forms is not None
+    assert page.tabs.currentIndex() == fb.TAB_FORMULATIONS and page.running
     assert page.forms_table.rowCount() > 2 and "Not proportional" in page.forms_note.text()
     assert "MPC = 0.796" in page.argand_note.text()
     page.forms_table.selectRow(1)
     assert page.mode == 1 and "Mode 2" in page.argand_note.text()
-    q0 = page.swing_shape()
+    q0 = page.live.displacements()
     page.step(0.05)
-    q1 = page.swing_shape()
-    assert q0 is not None and q1 is not None and not np.allclose(q0, q1)
-    # the Response tab: the two models part
+    assert not np.allclose(q0, page.live.displacements())
     page.tabs.setCurrentIndex(fb.TAB_RESPONSE)
-    assert page.runs is not None and "They part" in page.response_note.text()
-    assert page.curves["time"][0].getData()[0].size == page.runs.t.size
-    # a harmonic load shows its frequency, and the playhead follows the swung response
-    page.load_kind.setCurrentIndex(fb.LOAD_KINDS.index(LoadKind.HARMONIC))
-    assert page.load.kind is LoadKind.HARMONIC and page.load_form.form.isRowVisible(page.load_hz)
-    page.load_hz.setValue(3.6)
-    assert page.load.hz == 3.6 and page.drive_line.isVisible()
-    page.swing.setCurrentIndex(fb.SWINGS.index(fb.Swing.RESPONSE))
-    page.step(0.5)
-    assert page._played > 0 and page.playhead.isVisible() and page.playhead.value() == page._played
-    # Rayleigh damping alone: the two agree
-    page.load_trial(names.index("Rayleigh damping: one answer"))
-    assert page.zeta.value() == 2.0 and "agree" in page.response_note.text()
-    page.zeta.setValue(5.0)
-    assert page.frame.zeta == 0.05
-    page.undo()
-    assert page.frame.zeta == 0.02
-    # a load on a clamped base does nothing; a node that's gone sends it back to the default
-    page.load_node.setValue(1)
-    assert "held by a support" in page.response_note.text() and page.swing_shape() is None
+    assert "They part" in page.response_note.text()
     page.clear_button.click()
-    assert page.load.node == 0 and page.frame.zeta == 0.02
+    assert not page.frame.nodes and not page.running
     page.load_trial(0)
     w.pages.setCurrentWidget(w.sim_page)
     assert not page.loop.timer.isActive()
@@ -4952,10 +4973,8 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     p = w.frame_page
     w.pages.setCurrentWidget(p)
     app.processEvents()
-    assert p.running
-    p.swing.setCurrentIndex(frame_builder.SWINGS.index(frame_builder.Swing.RESPONSE))
-    assert not p.running and p.run_button.text() == "Start" and p._played == 0.0
-    p.load_trial(next(i for i, t in enumerate(frame_builder.TRIALS) if t.swing is frame_builder.Swing.RESPONSE))
+    assert not p.running and p.run_button.text() == "Start" and p.live.t == 0.0  # live: at rest until plucked
+    p.load_trial(next(i for i, t in enumerate(frame_builder.TRIALS) if t.shake))
     assert p.running and p.loop.timer.isActive()
     w.close()
 
@@ -5599,20 +5618,12 @@ def test_duffings_chart_works_out_on_its_worker_after_the_damping_changes(main_w
 
 def test_a_mode_swinging_on_its_own_runs_at_30_frames_a_second(main_window, app):
     """A mode swing (a cycle a second or two) frames every SWING_MS, not FRAME_MS: Coupling's and Complex modes'
-    swings, the rotor builder's whirl (the mounts' box is live now, at FRAME_MS); the Frame builder only while it swings a mode, not while it
-    plays its response back (#409 P-18)."""
-    from vib_tutorial.gui import frame_builder as fb
+    swings, the rotor builder's whirl (the mounts' box and the Frame builder are live now, at FRAME_MS) (#409
+    P-18)."""
     from vib_tutorial.gui.frame_loop import FRAME_MS, SWING_MS
 
     w = main_window
     assert w.coupling_page.findChild(type(w.coupling_page.shapes.swing_loop)).loop.frame_ms == SWING_MS
     assert w.complex_page.swing.loop.frame_ms == SWING_MS
     assert w.mounts_page.loop.frame_ms == FRAME_MS and w.rotor_builder_page.loop.frame_ms == SWING_MS
-    page = w.frame_page
-    page.loop.enabled = False
-    page.swing.setCurrentIndex(fb.SWINGS.index(fb.Swing.MODE))
-    page.step(0.02)
-    assert page.loop.frame_ms == SWING_MS
-    page.swing.setCurrentIndex(fb.SWINGS.index(fb.Swing.RESPONSE))
-    page.step(0.02)
-    assert page.loop.frame_ms == (FRAME_MS if page.runs is not None else SWING_MS)
+    assert w.frame_page.loop.frame_ms == FRAME_MS

@@ -241,22 +241,22 @@ def test_editing():
 
 # ------------------------------------------------------------------ the trials' numbers
 def test_trials():
-    from vib_tutorial.gui.frame_builder_trials import SQUARE, TRIALS
+    from vib_tutorial.gui.frame_builder_trials import DEEP, SQUARE, TRIALS
 
     by = {t.name: t for t in TRIALS}
     m = modes(by["A cantilever in four beams"].frame)
     assert m.hz[:4] == pytest.approx([41.78, 262.1, 738.7, 1301], abs=0.6)
     assert euler_cantilever() == pytest.approx([41.78, 261.8, 733.1], abs=0.05)
     assert m.energy[0, 3] > 0.999
-    one = modes(by["One beam element"].frame).hz
+    one = modes(cantilever(1.0, 1)).hz  # the one-element problem
     exact = euler_cantilever()
     assert (one[0], one[1]) == pytest.approx((41.97, 413.6), abs=0.05)
     assert 100 * (one[0] / exact[0] - 1) == pytest.approx(0.5, abs=0.05)
     assert 100 * (one[1] / exact[1] - 1) == pytest.approx(58, abs=0.5)
-    m = modes(by["Lumped mass"].frame)
+    m = modes(dataclasses.replace(cantilever(1.0, 4), lumped=True))
     assert m.hz[:3] == pytest.approx([40.61, 238.7, 632.1], abs=0.05)
     assert m.condensed == 4 and m.hz.size == 8
-    deep = by["A deep beam: Timoshenko"].frame
+    deep = dataclasses.replace(simply_supported(1.0, 8, DEEP), theory=Theory.TIMOSHENKO)
     m = modes(deep)
     assert bending(m) == pytest.approx([441.0, 1539, 2992], abs=0.6)
     assert m.hz[1] == pytest.approx(1295, abs=0.5) and m.energy[0, 1] > 0.999
