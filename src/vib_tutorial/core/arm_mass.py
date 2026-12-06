@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import foh
 from .forcing import ForceController
 from .simulator import MAX_STEP, STEPS_PER_PERIOD, foh_input_step, foh_quadratic_integrals
 
@@ -170,12 +171,7 @@ class ArmMass:
         Phi, g0, g1, Wd, Ww = self._maps(h)
         fs = self.force.samples(h, steps)
         ts = np.cumsum(np.concatenate([[self.t], np.full(steps, h)]))[1:]
-        zs = np.empty((steps, 3))
-        z, f0 = self.state.copy(), self._u
-        for k, f1 in enumerate(fs):
-            z = Phi @ z + g0 * f0 + g1 * f1
-            zs[k] = z
-            f0 = f1
+        zs = foh.run(Phi, g0[:, None], g1[:, None], np.concatenate([[self._u], fs]), self.state)[1:]
         z0s = np.vstack([self.state, zs[:-1]])
         f0s = np.concatenate([[self._u], fs[:-1]])
         w = np.column_stack([z0s, f0s, (fs - f0s) / h])

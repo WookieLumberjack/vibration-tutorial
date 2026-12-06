@@ -47,7 +47,7 @@ import numpy as np
 
 from . import native
 from .fluid_bearing import full_film_damping, pi_film
-from .foh import foh_discretize
+from .foh import drift, foh_discretize
 from .rotor import (
     N_DOF,
     SLIP,
@@ -495,10 +495,9 @@ class RotorSimulator:
                 if rubs is not None:
                     z = self._rub_steps(Phi, G0, G1, drive, w1, qs[k : k + n], rubs[k : k + n])
                 else:
-                    z = self.state
-                    for j in range(n):
-                        z = Phi @ z + drive[:, j]
-                        qs[k + j] = z[:n_dof]
+                    zs = drift(Phi, drive.T, self.state)
+                    qs[k : k + n] = zs[1:, :n_dof]
+                    z = zs[-1]
             self.state = z
             if bows is not None:
                 assert rubs is not None  # the heat comes from a rub

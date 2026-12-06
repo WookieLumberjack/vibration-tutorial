@@ -30,6 +30,7 @@ from __future__ import annotations
 import numpy as np
 import scipy.linalg
 
+from ..core import foh
 from ..core.double_pendulum import (
     TWIN,
     DoublePendulum,
@@ -158,12 +159,7 @@ class LiveDoublePendulum:
             return 0
         whole = rk4(p, self.z, h, n)
         twin = rk4(p, self.twin, h, n)
-        Phi = self._phi(h)
-        ghost = np.empty((n, 4))
-        g = self.ghost
-        for i in range(n):
-            g = Phi @ g
-            ghost[i] = g
+        ghost = foh.drift(self._phi(h), np.zeros((n, 4)), self.ghost)[1:]
         ts = self.t + h * np.arange(1, n + 1)
         rows = np.empty((n, len(COLUMNS)))
         rows[:, COL["th1"] : COL["w2"] + 1] = whole[:, :4]

@@ -47,6 +47,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.linalg
 
+from ..core import foh
 from ..core.frame import TWO_PI, Assembly, Frame, FrameError, Modes, assemble, member_forces, modes
 from ..core.frame_response import StateModel, exact_model, rayleigh
 from ..core.stepping import StepClock
@@ -387,11 +388,8 @@ class LiveFrame:
             return 0
         phi = self._phi(h)
         size = self.model.size
-        z = np.empty((n, phi.shape[0]))
-        zk = np.concatenate([self.x, [math.sin(self.theta), math.cos(self.theta)]]) if phi.shape[0] > size else self.x
-        for i in range(n):
-            zk = phi @ zk
-            z[i] = zk
+        z0 = np.concatenate([self.x, [math.sin(self.theta), math.cos(self.theta)]]) if phi.shape[0] > size else self.x
+        z = foh.drift(phi, np.zeros((n, phi.shape[0])), z0)[1:]
         self.x = z[-1, :size].copy()
         if phi.shape[0] > size:
             self.theta = math.atan2(z[-1, size], z[-1, size + 1])

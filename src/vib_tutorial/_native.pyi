@@ -41,6 +41,9 @@ def viv_steps(
 ) -> Floats:
     """(rows, 4 × cases): `self_excited.viv_steps_reference`."""
 
+def linear_drift(phi: Floats, z: Floats, drive: Floats, out: Floats) -> None:
+    """z₁ = Φ z₀ + d from z through the drives, each state into out: `foh.drift_reference`."""
+
 def expm(a: Floats) -> Floats:
     """e^A, for the tests to check against SciPy's."""
 

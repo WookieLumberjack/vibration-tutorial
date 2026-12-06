@@ -282,11 +282,12 @@ def test_linear_steps_match_the_reference(case, monkeypatch):
 
 
 @needs_native
-@pytest.mark.parametrize("inputs", [1, 2])
+@pytest.mark.parametrize("inputs", [1, 2, 3])
 def test_respond_matches_the_reference(inputs, monkeypatch):
-    # foh.respond runs the kernel once per input and adds the states: as the Python steps them, from a set state.
+    # foh.respond works out every input's part of each step, then drifts in one kernel pass: as the Python steps
+    # it, from a set state.
     A, B = state_space(ChainSystem([1.0, 2.0, 1.5], [400.0, 300.0, 500.0], [2.0, 1.0, 3.0]))
-    B = B[:, [0, 2][:inputs]]
+    B = B[:, [0, 2, 1][:inputs]]
     u = np.random.default_rng(1).standard_normal((2000, inputs))
     z0 = np.array([0.01, -0.02, 0.005, 0.0, 0.1, 0.0])
     got = foh.respond(A, B, 1 / 500, u, z0)
@@ -295,6 +296,21 @@ def test_respond_matches_the_reference(inputs, monkeypatch):
         want = foh.respond(A, B, 1 / 500, u, z0)
     np.testing.assert_allclose(got, want, rtol=0, atol=1e-12 * np.abs(want).max())
     np.testing.assert_array_equal(got[0], z0)
+
+
+@needs_native
+def test_drift_matches_the_reference():
+    # The kernel's z[k] = Φ z[k-1] + d[k-1] is the Python's, sample for sample, and a free decay (no drive) too.
+    rng = np.random.default_rng(2)
+    A, _ = state_space(ChainSystem([1.0, 2.0, 1.5], [400.0, 300.0, 500.0], [2.0, 1.0, 3.0]))
+    Phi = scipy.linalg.expm(A / 500)
+    z0 = rng.standard_normal(6)
+    for drive in (rng.standard_normal((3000, 6)), np.zeros((3000, 6)), np.zeros((0, 6))):
+        got, want = foh.drift(Phi, drive, z0), foh.drift_reference(Phi, drive, z0)
+        assert got.shape == (len(drive) + 1, 6)
+        np.testing.assert_allclose(got, want, rtol=0, atol=1e-12 * np.abs(want).max())
+    with pytest.raises(ValueError):
+        native.module.linear_drift(Phi, z0[:5], np.zeros((3, 6)), np.empty((3, 6)))
 
 
 FRICTION_CASES = {
