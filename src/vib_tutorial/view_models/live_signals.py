@@ -58,6 +58,7 @@ from enum import Enum
 import numpy as np
 
 from ..core import foh
+from ..core.model import change_masses
 from ..core.signals import FILTER_POLES, FILTER_RATIO, Spectrum, Window, anti_alias, block_power, scaled, window
 from ..core.stepping import StepClock
 from .record import SampleBuffer
@@ -354,8 +355,8 @@ class LiveSignals:
         if body == self.body:
             return
         before = self.energy()
-        if body.mass != self.body.mass:
-            self.x[1] *= self.body.mass / body.mass  # the momentum kept
+        # a heavier body captures its extra at rest (momentum kept), a lighter one drops a piece at its speed
+        self.x[1] = change_masses(np.array([self.body.mass]), np.array([body.mass]), self.x[1:2]).rates[0]
         self.body = body
         self._build()
         self._book(before, "body")

@@ -46,6 +46,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core.integration import TWO_PI, Model, Run, Scheme, closed_form
+from ..core.model import change_masses
 from ..core.stepping import MAX_STEPS
 from .live_run import after
 from .record import SampleBuffer
@@ -172,8 +173,8 @@ class LiveIntegration:
 
         def carried(z: np.ndarray, n_old: int) -> np.ndarray:
             x, v = z[:n_old], z[n_old:]
-            if model.mass > old.mass:  # a capture keeps the momentum
-                v = v * old.mass / model.mass
+            # both masses scale with m (the stiff one is 0.1 m): a capture keeps the momentum, a drop the speed
+            v = change_masses(np.full(v.size, old.mass), np.full(v.size, model.mass), v).rates
             if model.n > n_old:  # the light mass hung on at the first's place and speed
                 x, v = np.append(x, x[0]), np.append(v, v[0])
             return np.concatenate([x[: model.n], v[: model.n]])

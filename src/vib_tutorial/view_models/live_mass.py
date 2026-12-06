@@ -38,7 +38,7 @@ import numpy as np
 
 from ..core.arm_mass import ArmMass, ArmSystem
 from ..core.forcing import ForceController, ForceKind, ForceSettings
-from ..core.model import ChainSystem
+from ..core.model import ChainSystem, change_masses
 from ..core.sdof import TWO_PI, Oscillator, peaks
 from ..core.simulator import Simulator
 from ..core.stepping import MAX_STEPS, StepClock
@@ -176,10 +176,8 @@ class LiveMass(LiveRun):
         x, v = self.x, self.v
         y_old = old.arm if isinstance(old, ArmMass) else x
         m_old, m_new = self.params.mass, params.mass
-        if m_new > m_old:
-            v_new, capture, carried = m_old * v / m_new, 0.5 * m_old * v * v * (m_new - m_old) / m_new, 0.0
-        else:
-            v_new, capture, carried = v, 0.0, 0.5 * (m_old - m_new) * v * v
+        change = change_masses(np.array([m_old]), np.array([m_new]), np.array([v]))
+        v_new, capture, carried = float(change.rates[0]), change.capture_loss, change.carried_off
         spring = params.potential(x, x) - self.params.potential(x, y_old)
         new.t, new._u = old.t, old._u
         for name in ("work", "dissipated", "friction_loss", "released", "spring_work", "capture_loss", "carried_off"):

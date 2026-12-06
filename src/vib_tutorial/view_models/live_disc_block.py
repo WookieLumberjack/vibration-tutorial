@@ -30,6 +30,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.disc_block import DiscBlock, Steps, accelerations, contact
+from ..core.model import change_masses
 from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
 
@@ -58,9 +59,7 @@ KINETIC = ("block_ke", "disc_ke", "spin_ke")
 POTENTIAL = ("wall_pe", "axle_pe")
 
 
-def _inertia(block: float, disc: float, spin: float) -> np.ndarray:
-    """𝐌 on (x, s) for the three pieces' masses."""
-    return np.array([[block + disc, disc], [disc, disc + spin]])
+PIECES = np.array([[1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])  # the block's, the disc's and its spin's speeds from (ẋ, ṡ)
 
 
 class LiveDiscBlock(LiveRun):
@@ -135,16 +134,12 @@ class LiveDiscBlock(LiveRun):
         old = self.system
         x, s, v, w = (float(a) for a in self.z)
         q, qd = np.array([x, s]), np.array([v, w])
-        speeds = np.array([v, v + w, w])  # each piece's
         m_old = np.array([old.block, old.disc, old.spin])
         m_new = np.array([system.block, system.disc, system.spin])
-        kept = np.minimum(m_old, m_new)
-        self.books["carried_off"] += 0.5 * float(((m_old - kept) * speeds * speeds).sum())
-        qd_new = qd
-        if not np.array_equal(m_old, m_new):
-            middle, heavier = _inertia(*kept), _inertia(*m_new)
-            qd_new = np.linalg.solve(heavier, middle @ qd)  # the momenta 𝐌q̇ kept through the capture
-            self.books["capture_loss"] += 0.5 * float(qd @ middle @ qd) - 0.5 * float(qd_new @ heavier @ qd_new)
+        change = change_masses(m_old, m_new, qd, PIECES)  # the momenta 𝐌q̇ kept through a capture
+        self.books["carried_off"] += change.carried_off
+        self.books["capture_loss"] += change.capture_loss
+        qd_new = change.rates
         self.books["spring_work"] += 0.5 * ((system.k1 - old.k1) * x * x + (system.k2 - old.k2) * s * s)
         self.system = system
         if self.held is not None:

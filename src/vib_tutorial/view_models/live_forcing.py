@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..core.foh import FohSteps, free
+from ..core.model import change_masses
 from ..core.periodic import Forcing, Wave
 from ..core.sdof import TWO_PI, Oscillator, impulse_response
 from ..core.stepping import StepClock
@@ -219,8 +220,8 @@ class LiveForcing(LiveRun):
         """m, k or c changed as it runs (see the module)."""
         if osc == self.osc:
             return
-        if osc.mass > self.osc.mass and self.held_at is None:
-            self.z[1] *= self.osc.mass / osc.mass  # captured at rest: momentum kept
+        if self.held_at is None:  # a heavier mass captures its extra at rest, a lighter one keeps its speed
+            self.z[1] = change_masses(np.array([self.osc.mass]), np.array([osc.mass]), self.z[1:2]).rates[0]
         self.osc = osc
         self._steps = {}
         self.since = self.t

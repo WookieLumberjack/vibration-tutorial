@@ -1311,3 +1311,38 @@ def test_craig_bamptons_kept_modes_have_their_signs_fixed():
         modes = sub.T[: sub.ni, : sub.n_kept]
         big = modes[np.abs(modes).argmax(axis=0), np.arange(sub.n_kept)]
         assert (big > 0).all()
+
+
+def test_a_live_change_of_masses_keeps_momentum_on_a_capture_and_speed_on_a_drop():
+    # One piece: heavier keeps m v (the capture's loss booked), lighter keeps v (what it drops carried off at its
+    # speed). Several pieces moving at E q̇ (Deriving's disc on its block): each piece by the same rule, and the
+    # books close: the old kinetic energy is the new plus what was carried off and lost.
+    from vib_tutorial.core.model import change_masses
+
+    up = change_masses(np.array([2.0]), np.array([3.0]), np.array([1.5]))
+    assert up.rates[0] == pytest.approx(1.0) and up.carried_off == 0.0
+    assert up.capture_loss == pytest.approx(0.5 * 2 * 1.5**2 - 0.5 * 3 * 1.0**2)
+    down = change_masses(np.array([2.0]), np.array([1.0]), np.array([1.5]))
+    assert down.rates[0] == 1.5 and down.carried_off == pytest.approx(0.5 * 1.5**2) and down.capture_loss == 0.0
+    E = np.array([[1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])
+    m_old, m_new, q = np.array([2.0, 1.0, 0.5]), np.array([1.5, 2.0, 0.5]), np.array([0.7, -0.4])
+    change = change_masses(m_old, m_new, q, E)
+    kept = np.minimum(m_old, m_new)
+    np.testing.assert_allclose(E.T @ (m_new * (E @ change.rates)), E.T @ (kept * (E @ q)))  # the momenta, kept
+    before, after = 0.5 * m_old @ (E @ q) ** 2, 0.5 * m_new @ (E @ change.rates) ** 2
+    assert before == pytest.approx(after + change.carried_off + change.capture_loss)
+
+
+def test_a_lighter_box_on_its_mounts_keeps_its_speed():
+    # #574 item 6: the mounts' carry kept the momentum on a drop too, so a lighter box sped up.
+    import dataclasses
+
+    from vib_tutorial.core.rigid_mounts import Layout, carry
+
+    old = Layout()
+    new = dataclasses.replace(old, body=dataclasses.replace(old.body, mass=0.5 * old.body.mass))
+    z = np.r_[np.zeros(6), np.arange(1.0, 7.0)]
+    v = carry(old, new, z)[6:]
+    np.testing.assert_allclose(v, z[6:])
+    heavier = dataclasses.replace(old, body=dataclasses.replace(old.body, mass=2 * old.body.mass))
+    np.testing.assert_allclose(carry(old, heavier, z)[6:9], 0.5 * z[6:9])

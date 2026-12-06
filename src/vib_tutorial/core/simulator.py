@@ -115,7 +115,7 @@ import scipy.linalg
 from . import native
 from .energy import kinetic_energy, potential_energy, stored_energy
 from .forcing import ForceController, ForceKind
-from .model import ChainSystem, held, state_space
+from .model import ChainSystem, change_masses, held, state_space
 from .stepping import MAX_STEPS
 
 MAX_STEP = 1e-3  # s
@@ -261,14 +261,11 @@ class Simulator:
         old = self.system
         n_old, n = old.n, system.n
         k = min(n_old, n)
-        m_old, m_new = old.masses[:k], system.masses[:k]
-        v_kept = v_old[:k]
-        heavier = m_new > m_old
+        change = change_masses(old.masses[:k], system.masses[:k], v_old[:k])
         v_new = np.zeros(n)
-        v_new[:k] = np.where(heavier, m_old * v_kept / m_new, v_kept)  # a capture keeps the momentum m v
-        capture = float((0.5 * m_old * v_kept**2 * (m_new - m_old) / m_new)[heavier].sum())
-        carried = float((0.5 * (m_old - m_new) * v_kept**2)[~heavier].sum())
-        carried += float(kinetic_energy(old, v_old)[k:].sum())  # the masses a smaller chain drops
+        v_new[:k] = change.rates
+        capture = change.capture_loss
+        carried = change.carried_off + float(kinetic_energy(old, v_old)[k:].sum())  # and the masses a chain drops
         x_new = np.zeros(n)
         x_new[:k] = x_old[:k]  # a mass the chain gains starts at x = 0, at rest
         spring = float(potential_energy(system, x_new - xg).sum() - potential_energy(old, x_old - xg).sum())

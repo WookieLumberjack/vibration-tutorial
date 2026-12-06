@@ -221,6 +221,35 @@ def drag_shape(system: ChainSystem, x: np.ndarray, dof: int, x_dof: float) -> np
     return y
 
 
+@dataclass(frozen=True)
+class MassChange:
+    """What a live change of masses does (`change_masses`): the new rates, and the energy it books."""
+
+    rates: np.ndarray  # q̇ after
+    carried_off: float  # J: the kinetic energy of what a lighter piece dropped, at its speed
+    capture_loss: float  # J: what a heavier piece's capture at rest lost (momentum kept, energy not)
+
+
+def change_masses(
+    m_old: np.ndarray, m_new: np.ndarray, rates: np.ndarray, pieces: np.ndarray | None = None
+) -> MassChange:
+    """A live change of masses, by `Simulator.set_system`'s rule (#478 item 4), for every live model: each piece's
+    speed is u = E q̇ (E = `pieces`, I by default: a piece a coordinate). A lighter piece drops what it loses at its
+    speed; then a heavier one captures its extra at rest, keeping the momentum Eᵀ diag(m) E q̇. One piece alone: a
+    heavier mass keeps m v, a lighter one keeps v."""
+    m_old, m_new = np.asarray(m_old, dtype=float), np.asarray(m_new, dtype=float)
+    rates = np.asarray(rates, dtype=float)
+    E = np.eye(rates.size) if pieces is None else np.asarray(pieces, dtype=float)
+    u = E @ rates
+    kept = np.minimum(m_old, m_new)
+    carried = 0.5 * float(((m_old - kept) * u * u).sum())
+    if np.array_equal(kept, m_new):  # nothing heavier: each piece keeps its speed
+        return MassChange(rates.copy(), carried, 0.0)
+    middle, heavier = E.T @ (kept[:, None] * E), E.T @ (m_new[:, None] * E)
+    new = np.linalg.solve(heavier, middle @ rates)
+    return MassChange(new, carried, 0.5 * float(rates @ middle @ rates) - 0.5 * float(new @ heavier @ new))
+
+
 def second_order(
     M: np.ndarray,
     C: np.ndarray,

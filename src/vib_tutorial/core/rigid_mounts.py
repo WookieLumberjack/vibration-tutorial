@@ -67,7 +67,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .modal import normal_modes
-from .model import second_order
+from .model import change_masses, second_order
 
 DOF = ("x", "y", "z", "roll", "pitch", "yaw")
 TWO_PI = 2.0 * math.pi
@@ -548,8 +548,9 @@ def corner_motion(body: Body, q: np.ndarray) -> float:
 
 def carry(old: Layout, new: Layout, z: np.ndarray) -> np.ndarray:
     """The state after a change from `old` to `new` while it runs (#478 item 4, as `Simulator.set_system`): the box
-    keeps its place, and its momentum and its angular momentum about its center of mass (a heavier box moves
-    slower, M′q′ = Mq′); the mounts moved, stiffened or tilted carry on from where the box is."""
-    q, v = np.asarray(z[:6], dtype=float), np.asarray(z[6:], dtype=float)
-    v = np.diag(old.body.mass_matrix()) / np.diag(new.body.mass_matrix()) * v
+    keeps its place; a heavier (or harder to turn) box captures its extra at rest, keeping its momentum or its
+    angular momentum about its center of mass (M′q′ = Mq′), and a lighter one drops a piece at its speed; the mounts
+    moved, stiffened or tilted carry on from where the box is."""
+    q = np.asarray(z[:6], dtype=float)
+    v = change_masses(np.diag(old.body.mass_matrix()), np.diag(new.body.mass_matrix()), z[6:]).rates
     return np.concatenate([q, v])
