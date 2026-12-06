@@ -21,7 +21,7 @@ from enum import Enum
 
 import numpy as np
 
-from .foh import respond
+from .foh import drift, respond
 from .sdof import TWO_PI, Oscillator, free_response, receptance
 
 STEPS = 4000  # first-order-hold steps per period for the exact steady state
@@ -175,15 +175,10 @@ def from_rest(
     A, B = osc.matrices()
     if forcing.wave is Wave.IMPULSES:
         Phi, _, _ = _step(osc, h)
-        z = np.zeros((n + 1, 2))
-        state = np.array([0.0, forcing.amplitude / osc.mass])
-        z[0] = state
-        for i in range(1, n + 1):
-            state = Phi @ state
-            if i % per_period == 0:
-                state = state + np.array([0.0, forcing.amplitude / osc.mass])
-            z[i] = state
-        return t, z[:, 0]
+        kick = forcing.amplitude / osc.mass
+        jumps = np.zeros((n, 2))
+        jumps[per_period - 1 :: per_period, 1] = kick  # a velocity jump at the end of each period's last step
+        return t, drift(Phi, jumps, np.array([0.0, kick]))[:, 0]
     f = _sampled(forcing, t)
     f[0] = forcing.force(t[:1])[0]  # switched on at t = 0: nothing before
     return t, respond(A, B, h, f)[:, 0]

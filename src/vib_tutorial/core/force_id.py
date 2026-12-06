@@ -33,7 +33,7 @@ from enum import Enum
 
 import numpy as np
 
-from .foh import foh_discretize
+from .foh import drift, foh_discretize
 from .model import ChainSystem
 
 TWO_PI = 2.0 * math.pi
@@ -119,13 +119,10 @@ def markov(system: ChainSystem, force: int, sensors: tuple[int, ...], output: Ou
             rows[r] = A[n + s]
             direct[r] = Minv[s, force]
     # the response at sample k to a unit force sample at 0 (and nothing else): z_0 = g1, z_1 = Φg1 + g0, then Φ
-    pulse = np.zeros((samples, len(sensors)))
-    z = g1.copy()
-    pulse[0] = rows @ z + direct
-    z = Phi @ z + g0
-    for k in range(1, samples):
-        pulse[k] = rows @ z
-        z = Phi @ z
+    kick = np.zeros((samples - 1, 2 * n))
+    kick[:1] = g0
+    pulse = drift(Phi, kick, g1) @ rows.T
+    pulse[0] += direct
     G = np.zeros((len(sensors) * samples, samples))
     for r in range(len(sensors)):
         block = G[r * samples : (r + 1) * samples]

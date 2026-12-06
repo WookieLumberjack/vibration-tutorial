@@ -7,12 +7,14 @@ the virtual modal test's chain, the OMA and random-vibration records and the sho
 way. A defective Φ (a free chain's rigid-body λ = 0, at a small h) has no diagonal form to trust: then `FohSteps`
 steps z itself.
 
-A record from a given state, `respond` (and `free`, with no input; `run` on an update a stepper keeps), steps the update directly, in Rust
-(`native.LinearSteps`, an input at a time, the states added) where it's built and in Python otherwise
-(`respond_reference`): the One mass pages, the bounce–pitch car, the quarter-car's drive, the frame's loads, the
-complex modes' free decays and the double pendulum's linear swing.
+A record from a given state, `respond` (and `free`, with no input; `run` on an update a stepper keeps), steps
+the update directly: its inputs' part worked out first (Γ₀ f[k-1] + Γ₁ f[k], every input at once), then `drift`,
+z[k] = Φ z[k-1] + d[k-1], in Rust (`linear_drift`) where it's built and in Python otherwise (`drift_reference`):
+the One mass pages, the bounce–pitch car, the quarter-car's drive, the frame's loads and free swing, the complex
+modes' free decays, the double pendulum's linear swing, the round rotor, the arm on a mass, the periodic
+impulses and the force identification's pulse response. A loop stepping Φ z by hand belongs here instead.
 
-Working on it: keep `respond` and `respond_reference` the same update, sample for sample (`tests/test_native.py`
+Working on it: keep `drift` and `drift_reference` the same update, sample for sample (`tests/test_native.py`
 compares them), and `FohSteps` the same as stepping it (`tests/test_foh.py`). The chain's `Simulator` keeps its own
 cached `LinearSteps`, as it steps a frame at a time with an energy ledger.
 """
@@ -60,9 +62,7 @@ def respond(A: np.ndarray, B: np.ndarray, h: float, u: np.ndarray, z0: np.ndarra
 
 def free(A: np.ndarray, h: float, steps: int, z0: np.ndarray) -> np.ndarray:
     """The states (steps + 1, n) of z' = A z from z0, h apart: z[k] = expm(A h)ᵏ z0."""
-    n = A.shape[0]
-    zero = np.zeros((n, 1))
-    return _steps(scipy.linalg.expm(A * h), zero, zero, np.zeros((steps + 1, 1)), z0)
+    return drift(scipy.linalg.expm(A * h), np.zeros((steps, A.shape[0])), z0)
 
 
 def run(Phi, G0, G1, u: np.ndarray, z0: np.ndarray | None = None) -> np.ndarray:
@@ -74,32 +74,30 @@ def run(Phi, G0, G1, u: np.ndarray, z0: np.ndarray | None = None) -> np.ndarray:
 def _steps(Phi, G0, G1, u: np.ndarray, z0: np.ndarray | None) -> np.ndarray:
     n = Phi.shape[0]
     z0 = np.zeros(n) if z0 is None else np.asarray(z0, dtype=float)
-    if native.module is None or not len(u):
-        return respond_reference(Phi, G0, G1, u, z0)
-    # One kernel run per input, from z0 on the first and rest on the others: the states add (the update's linear).
-    Phi = np.ascontiguousarray(Phi)
-    z = np.empty((len(u), n))
+    if not len(u):
+        return np.empty((0, n))
+    return drift(Phi, u[:-1] @ np.asarray(G0).T + u[1:] @ np.asarray(G1).T, z0)
+
+
+def drift(Phi: np.ndarray, drive: np.ndarray, z0: np.ndarray) -> np.ndarray:
+    """The states (len(drive) + 1, n) of z[k] = Φ z[k-1] + d[k-1] from z[0] = z0: the update with its inputs'
+    part worked out (any number of inputs, or none: zeros for a free decay), in one pass of the Rust
+    `linear_drift` where it's built."""
+    z0 = np.asarray(z0, dtype=float)
+    drive = np.asarray(drive, dtype=float).reshape(-1, Phi.shape[0])
+    if native.module is None:
+        return drift_reference(Phi, drive, z0)
+    z = np.empty((len(drive) + 1, Phi.shape[0]))
     z[0] = z0
-    part = np.empty((len(u) - 1, n))
-    for j in range(u.shape[1]):
-        native.LinearSteps(Phi, np.ascontiguousarray(G0[:, j]), np.ascontiguousarray(G1[:, j])).advance(
-            z0 if j == 0 else np.zeros(n), float(u[0, j]), np.ascontiguousarray(u[1:, j]), part
-        )
-        if j == 0:
-            z[1:] = part
-        else:
-            z[1:] += part
+    native.module.linear_drift(np.ascontiguousarray(Phi, dtype=float), z0, np.ascontiguousarray(drive), z[1:])
     return z
 
 
-def respond_reference(Phi, G0, G1, u: np.ndarray, z0: np.ndarray) -> np.ndarray:
-    """`respond`'s steps in Python: z[k] = Φ z[k-1] + Γ₀ u[k-1] + Γ₁ u[k], from z[0] = z0."""
-    z = np.empty((len(u), Phi.shape[0]))
-    if not len(u):
-        return z
-    drive = u[:-1] @ G0.T + u[1:] @ G1.T
+def drift_reference(Phi: np.ndarray, drive: np.ndarray, z0: np.ndarray) -> np.ndarray:
+    """`drift`'s steps in Python: z[k] = Φ z[k-1] + d[k-1], from z[0] = z0."""
+    z = np.empty((len(drive) + 1, Phi.shape[0]))
     z[0] = z0
-    for k in range(1, len(u)):
+    for k in range(1, len(z)):
         z[k] = Phi @ z[k - 1] + drive[k - 1]
     return z
 
@@ -140,12 +138,8 @@ class FohSteps:
         before = np.vstack([self.f_prev[None, :], f[:-1]])
         self.f_prev = f[-1].copy()
         if not self.modal:
-            z = np.empty((len(f), self._z.size))
-            zk = self._z
-            for k in range(len(f)):
-                zk = self.Phi @ zk + self.G0 @ before[k] + self.G1 @ f[k]
-                z[k] = zk
-            self._z = zk
+            z = drift(self.Phi, before @ self.G0.T + f @ self.G1.T, self._z)[1:]
+            self._z = z[-1].copy()
             return z
         drive = before @ self._b0.T + f @ self._b1.T
         eta = np.empty(drive.shape, dtype=complex)

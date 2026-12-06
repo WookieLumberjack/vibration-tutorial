@@ -479,6 +479,22 @@ fn viv_steps<'py>(
     to_numpy(py, Mat::from_rows(rows, cols, out))
 }
 
+/// z₁ = Φ z₀ + d from z through the drives (steps × len(z)), each step's state into `out` (`linear::drift`).
+#[pyfunction]
+fn linear_drift(
+    py: Python<'_>,
+    phi: PyReadonlyArray2<f64>,
+    z: PyReadonlyArray1<f64>,
+    drive: PyReadonlyArray2<f64>,
+    mut out: PyReadwriteArray2<f64>,
+) -> PyResult<()> {
+    let (phi, z) = (mat(&phi), vec1(&z));
+    let drive: Vec<f64> = drive.as_array().iter().copied().collect();
+    raise(with_rows(&mut out, |rows| {
+        py.detach(|| linear::drift(&phi, &z, &drive, rows))
+    }))
+}
+
 /// e^A, for the tests to check against SciPy's.
 #[pyfunction(name = "expm")]
 fn expm_py<'py>(py: Python<'py>, a: PyReadonlyArray2<'py, f64>) -> PyResult<Array<'py>> {
@@ -517,6 +533,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(full_film_damping, m)?)?;
     m.add_function(wrap_pyfunction!(srs_peaks, m)?)?;
     m.add_function(wrap_pyfunction!(viv_steps, m)?)?;
+    m.add_function(wrap_pyfunction!(linear_drift, m)?)?;
     m.add_class::<FilmSteps>()?;
     m.add_class::<FrictionSteps>()?;
     m.add_class::<RubSteps>()?;
