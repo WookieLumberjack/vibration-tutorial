@@ -13,45 +13,13 @@ import subprocess
 import sys
 
 import vib_tutorial.core as core
-import vib_tutorial.gui as gui
+import vib_tutorial.course as course
 
 CORE = [f"vib_tutorial.core.{m.name}" for m in pkgutil.iter_modules(core.__path__)]
 
-# The course's data in gui/: what a front end needs to know about the pages besides drawing them.
-COURSE_DATA = [
-    f"vib_tutorial.gui.{name}"
-    for name in (
-        "links",  # COURSE, PATHS, KEYS, load_notes, page_link
-        "notes_pages",  # page_html: a page's notes, gathered (#478 item 9)
-        "notes_export",  # the notes as static HTML and SVG
-        "references",
-        "style",  # the themes' colors
-        "sim_trials",
-        "sdof_trials",  # the Single oscillator's trials, problems and notes (#478 Phase 3)
-        "damping_trials",  # its damping laws' trials and problems
-        "frame_builder_trials",
-        "gyroscope_trials",
-        "rotor_builder_trials",
-        "rotor_practice",
-        "rotor_tips",
-        "deriving_trials",  # Deriving the equations' trials, problems and notes (#478 Phase 4)
-        "rigid_body_trials",  # 3D rigid body's
-        "trials_text",  # the Things to try as the Theory lists them (#409 S-3)
-        "matrix_table",  # the notes' matrices (#409 S-13)
-        "cms_trials",  # Substructuring's trials, problems and notes (#478 Phase 4)
-        "cms_matrices",  # its step-by-step matrices
-        "coupling_trials",  # Modal coupling's trials, problems and notes (#478 Phase 4)
-        "coupling_matrices",  # its step-by-step matrices
-        "rotor_notes",
-        "rotor_readouts",
-        "equations_snapshot",
-        "figures",  # the notes' figures as SVG (#316 D7), measured by font_metrics
-        "font_metrics",
-        "maths",  # the notes' math: inline markup, equations as SVG
-    )
-] + [  # every page's figures
-    f"vib_tutorial.gui.{m.name}" for m in pkgutil.iter_modules(gui.__path__) if m.name.endswith("_figures")
-]
+# The course's content (`vib_tutorial/course/`, #574 item 10): what a front end needs to know about the pages besides
+# drawing them. The package is the boundary: every module in it, so a new one is checked without a list to keep.
+COURSE_DATA = [f"vib_tutorial.course.{m.name}" for m in pkgutil.iter_modules(course.__path__)]
 
 
 def qt_loaded_by(modules: list[str]) -> dict[str, list[str]]:
@@ -87,7 +55,7 @@ def test_the_notes_figures_and_equations_draw_without_qt():
     figure_modules = [name for name in COURSE_DATA if name.endswith("_figures")]
     code = (
         "import sys, importlib\n"
-        "from vib_tutorial.gui import maths\n"
+        "from vib_tutorial.course import maths\n"
         "n = 0\n"
         f"for name in {figure_modules!r}:\n"
         "    for draw in importlib.import_module(name).FIGURES.values():\n"

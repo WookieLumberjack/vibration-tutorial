@@ -20,9 +20,9 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import colors
 from . import coalesce
 from .animation import damper_path, spring_path
-from .style import colors
 
 AHEAD = 4.0  # m of road drawn either side of the car
 TYRE_H, WHEEL_H, SUSP_H, BODY_H = 0.45, 0.3, 0.7, 0.45  # the drawing's heights at rest (its units)

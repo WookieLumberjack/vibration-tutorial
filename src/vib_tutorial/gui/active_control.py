@@ -3,7 +3,7 @@
 Left: the sensor and actuator masses, the gain and the actuator's lag, the disturbance and response masses, and a
 tuned mass damper to compare. Center: the receptance without control, with it, and with the TMD, and each mode's
 damping. Right: the root locus as the gain rises (drag a pole along it to set the gain: `DragDot`s), each mode's damping against the gain, skyhook isolation, and the
-Theory (its figures: gui/active_control_figures.py).
+Theory (its figures: course/active_control_figures.py).
 """
 
 from __future__ import annotations
@@ -29,8 +29,12 @@ from ..core.active_control import (
 )
 from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, kept, number, pick
+from ..course import active_control_figures
+from ..course.links import load_notes, page_link
+from ..course.style import MAX_DOF, colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import active_control_figures, chain_page, coalesce, settle_plots
+from . import chain_page, coalesce, settle_plots
 from .challenge import ChallengeBox
 from .drag import DragDot
 from .lesson import (
@@ -48,10 +52,7 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
-from .style import MAX_DOF, colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_LOCUS, TAB_GAIN, TAB_SKYHOOK = range(3)
 GAINS = np.concatenate([[0.0], np.geomspace(0.05, 2000.0, 160)])  # N·s/m, for the locus and the damping plot

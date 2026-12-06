@@ -22,9 +22,9 @@ import weakref
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import colors
 from ..view_models.text import number as sig
 from . import plot_export
-from .style import colors
 
 INSTALLED = "crosshair"  # the view property that marks one done
 

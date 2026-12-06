@@ -52,18 +52,19 @@ from ..core.random_vibration import (
     suggested_duration,
     welch,
 )
+from ..course import maths, random_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
 from ..view_models.text import number as sig
 from ..view_models.text import plain
-from . import chain_page, maths, random_figures, weak
+from . import chain_page, weak
 from .drag import DragLine
 from .layouts import ColumnScroll, form_layout, form_row, group, plot_height, wrapped
 from .lesson import TrialBox, plot
-from .links import load_notes, page_link
 from .notes_view import NotesBrowser
 from .panels import spin
 from .plots import decimate
 from .recompute import Recompute
-from .style import colors
 from .theming import add_legend, mute
 
 RECOMPUTE_MS = 150  # the parameters settle this long before the record is made again

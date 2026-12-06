@@ -47,6 +47,8 @@ from ..core import (
 )
 from ..core.presets import Preset, without_absorber
 from ..core.stepping import Budget
+from ..course.sim_trials import COUPLING_TIP, NOTES_HTML, PROBLEMS, TRIALS
+from ..course.style import role
 from ..view_models import damper_sweep as ds
 from ..view_models import simulation as vm
 from ..view_models.record import History
@@ -63,8 +65,6 @@ from .panels import ForcePanel, ParameterPanel, SimControls, spin
 from .plots import FrfPlot, ModalTable, ModeShapePlot, PhasorPanel, TimeHistoryPlot
 from .recompute import Recompute
 from .scrub import Scrub
-from .sim_trials import COUPLING_TIP, NOTES_HTML, PROBLEMS, TRIALS
-from .style import role
 from .tab_groups import Deferred, tucked_away
 from .transport import Transport
 

@@ -24,8 +24,8 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.style import colors
 from . import coalesce
-from .style import colors
 
 
 class Body(enum.Enum):

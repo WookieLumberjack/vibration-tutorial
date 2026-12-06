@@ -9,7 +9,7 @@ import pytest
 
 from vib_tutorial.core import ChainSystem, ForceKind, ForceSettings, modal_analysis, modal_coordinate_map
 from vib_tutorial.core.presets import without_absorber
-from vib_tutorial.gui import sim_trials, style
+from vib_tutorial.course import sim_trials, style
 from vib_tutorial.view_models import simulation as v
 
 

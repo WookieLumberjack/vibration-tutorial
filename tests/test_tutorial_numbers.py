@@ -524,7 +524,7 @@ def test_best_damper_spec_base_damper_peak():
     """The Simulation page's best-damper spec: a damper at the base of the default chain, its others taken out,
     gives mode 1's ζ a peak of 0.147, near 60 N·s/m, as its answer says."""
     from vib_tutorial.core.complex_modes import Parameter, sweep
-    from vib_tutorial.gui.sim_trials import PROBLEMS
+    from vib_tutorial.course.sim_trials import PROBLEMS
 
     base = ChainSystem(np.ones(4), np.full(4, 400.0), np.array([20.0, 0, 0, 0]))
     value, zeta = sweep(base, Parameter.DAMPER, 0).peak(0)
@@ -711,7 +711,7 @@ def test_thick_beam_and_plate_worked_example():
         rect_modes,
         wave_speeds,
     )
-    from vib_tutorial.gui.continuum_trials import DEEP_BEAM, STEEL
+    from vib_tutorial.course.continuum_trials import DEEP_BEAM, STEEL
 
     assert (DEEP_BEAM["length"], DEEP_BEAM["depth"], DEEP_BEAM["width"]) == (1.0, 0.1, 0.05)
     assert (STEEL.E, STEEL.rho) == (210e9, 7850.0) and STEEL.nu == quoted("continuum", "0.3")
@@ -845,7 +845,7 @@ def test_random_vibration_worked_example():
     from vib_tutorial.core.modal import modal_analysis
     from vib_tutorial.core.model import ChainSystem
     from vib_tutorial.core.random_vibration import Input, Output, Quantity, RandomInput, predict, rice
-    from vib_tutorial.gui import random_figures
+    from vib_tutorial.course import random_figures
     from vib_tutorial.gui.random_vibration import RandomSetup
 
     t = RandomSetup()
@@ -958,7 +958,7 @@ def test_fatigue_worked_example():
     rate from its rounded figures, Dirlik's and the record's lives; a notch and a mean stress; the Eurocode
     knee and cut-off; the FDS's time compression."""
     from vib_tutorial.core.fatigue import Curve, Stress, dirlik_damage, narrow_band_damage, rates, record
-    from vib_tutorial.gui import fatigue_figures
+    from vib_tutorial.course import fatigue_figures
     from vib_tutorial.gui.fatigue import FatigueTrial
 
     t = FatigueTrial("", "")
@@ -1258,7 +1258,7 @@ def test_modal_coupling_absorber_damping_is_shared():
 
 
 def test_background_friction_trial_loses_5_mm_a_cycle_and_sticks_after_four():
-    from vib_tutorial.gui.sim_trials import TRIALS
+    from vib_tutorial.course.sim_trials import TRIALS
 
     note = next(t.note for t in TRIALS if t.name.startswith("Friction"))
     sim = Simulator(ChainSystem([1.0], [400.0], [0.01], [0.5]))
@@ -1418,7 +1418,7 @@ def test_background_worked_example():
 
 def test_frf_and_coupling_trials():
     from vib_tutorial.core.modal_coupling import coupled_model as model
-    from vib_tutorial.gui.coupling_trials import TRIALS as COUPLING
+    from vib_tutorial.course.coupling_trials import TRIALS as COUPLING
 
     s = ChainSystem.uniform(4)
     _, _, K = s.matrices()
@@ -1843,7 +1843,7 @@ def test_signals_trials():
     import math
 
     from vib_tutorial.core.signals import Window, mass_loaded, nearest_line_reading, usable_band, window_props
-    from vib_tutorial.gui.signals_trials import TRIALS
+    from vib_tutorial.course.signals_trials import TRIALS
     from vib_tutorial.view_models import signals as v
 
     def trial(name):
@@ -3003,7 +3003,7 @@ def test_variability_worked_example():
         sweep_grid,
         whitehead,
     )
-    from vib_tutorial.gui.variability_figures import pair_modes
+    from vib_tutorial.course.variability_figures import pair_modes
 
     vk = quoted("variability", "5 %") / 100  # the springs' scatter
     s2 = math.log(1 + vk**2)
@@ -3096,7 +3096,7 @@ def test_variability_worked_example():
     assert np.ptp(swept.max(axis=0)) == pytest.approx(0.0, abs=1e-9)
 
     (a0, b0, p0), (a1, b1, p1), (a5, b5, p5) = pair_modes()
-    from vib_tutorial.gui.variability_figures import RATIOS
+    from vib_tutorial.course.variability_figures import RATIOS
 
     assert RATIOS[1] == 1.0 and 100 * 0.01 == quoted("variability", "1 %")  # pair_modes' k_c = 0.01 k: blades 1 % apart
     assert (a0, b0, p0) == pytest.approx((0.707, 0.707, 2.00), abs=5e-3)
@@ -3133,7 +3133,7 @@ def test_torsional_worked_example():
         separation,
     )
     from vib_tutorial.core.torsional_startup import FAN_START, running_torques, steady_speed
-    from vib_tutorial.gui.torsional_figures import node_fraction
+    from vib_tutorial.course.torsional_figures import node_fraction
 
     w2 = 180_000 * 12 / 20
     assert w2 == pytest.approx(108_000)
@@ -3789,7 +3789,7 @@ def test_deriving_trials():
 
     from vib_tutorial.core.disc_block import DiscBlock, Shape, pull
     from vib_tutorial.core.double_pendulum import DoublePendulum, modes
-    from vib_tutorial.gui import deriving_trials as dt
+    from vib_tutorial.course import deriving_trials as dt
     from vib_tutorial.view_models.deriving import disc_block
     from vib_tutorial.view_models.live_disc_block import COL, LiveDiscBlock
     from vib_tutorial.view_models.live_double_pendulum import COL as PC
@@ -4478,7 +4478,7 @@ def test_test_planning_worked_example():
         shares,
         undamped_modes,
     )
-    from vib_tutorial.gui.planning_figures import ellipse_axes
+    from vib_tutorial.course.planning_figures import ellipse_axes
 
     chain = ChainSystem.uniform(4)
     assert (chain.masses[0], chain.stiffness[0], chain.damping[0]) == (1.0, 400.0, 2.0)
@@ -5121,7 +5121,7 @@ def test_rigid_body_notes():
     """The 3D rigid body notes' numbers: the default box's moments, the flip's growth rate and time, and the
     wobble about the greatest axis; and the trials' (a 0.02 N·m push for 1 s)."""
     from vib_tutorial.core.rigid_body import Body, Tumbler
-    from vib_tutorial.gui import rigid_body_trials as page
+    from vib_tutorial.course import rigid_body_trials as page
     from vib_tutorial.view_models.live_rigid_body import start_rate
 
     box = Body()
@@ -5153,7 +5153,7 @@ def test_rigid_body_euler_rates_trial():
     """The trial's z passes 1.7° from Z, where φ̇ reaches about 67 rad/s, 33 times its 2 rad/s."""
     from vib_tutorial.core import rotation
     from vib_tutorial.core.rigid_body import Tumbler
-    from vib_tutorial.gui import rigid_body_trials as page
+    from vib_tutorial.course import rigid_body_trials as page
     from vib_tutorial.view_models.live_rigid_body import start_rate
     from vib_tutorial.view_models.rigid_body import body_of, pose
 
@@ -5230,7 +5230,7 @@ def test_rigid_body_drift_numbers():
     start, which passes the lock."""
     from vib_tutorial.core import rotation
     from vib_tutorial.core.rigid_body import compare
-    from vib_tutorial.gui import rigid_body_trials as page
+    from vib_tutorial.course import rigid_body_trials as page
     from vib_tutorial.view_models.live_rigid_body import start_rate
     from vib_tutorial.view_models.rigid_body import body_of, pose
 
@@ -5264,7 +5264,7 @@ def test_rigid_body_skater_numbers():
     energy 0.147 to 0.248 J, run live."""
     import dataclasses
 
-    from vib_tutorial.gui import rigid_body_trials as page
+    from vib_tutorial.course import rigid_body_trials as page
     from vib_tutorial.view_models.live_rigid_body import LiveRigidBody
     from vib_tutorial.view_models.rigid_body import body_of
 
@@ -5327,7 +5327,7 @@ def test_bases_trials():
     import math
 
     from vib_tutorial.core.bases import TwoMass, angle, direction, rayleigh_hz, transformed
-    from vib_tutorial.gui.bases_trials import TRIALS
+    from vib_tutorial.course.bases_trials import TRIALS
     from vib_tutorial.view_models.bases import basis, system
 
     def note(name: str) -> str:
@@ -5424,7 +5424,7 @@ def test_state_space_trials():
     """The numbers State-space modes' Things to try quote."""
     from vib_tutorial.core.bases import TWO_PI, Steps
     from vib_tutorial.core.state_modes import state_modes
-    from vib_tutorial.gui.state_space_trials import TRIALS
+    from vib_tutorial.course.state_space_trials import TRIALS
     from vib_tutorial.view_models import state_space as v
 
     def trial(name: str):
@@ -5464,7 +5464,7 @@ def test_state_space_trials():
 def test_background_one_damper_from_nothing_to_rigid():
     """The Simulation notes' damper sweep, and the Damping tab's two trials: damper 1 on the default chain."""
     from vib_tutorial.core.complex_modes import Parameter, with_element
-    from vib_tutorial.gui.sim_trials import TRIALS
+    from vib_tutorial.course.sim_trials import TRIALS
     from vib_tutorial.view_models import damper_sweep as d
 
     s = ChainSystem.uniform(4)
@@ -5509,7 +5509,7 @@ def test_continuum_trials_numbers():
 
     from vib_tutorial.core.beams_plates import Beam, beam_omega, rect_modes
     from vib_tutorial.core.continuum import FEModel, Scheme, errors
-    from vib_tutorial.gui.continuum_trials import TRIALS
+    from vib_tutorial.course.continuum_trials import TRIALS
     from vib_tutorial.view_models import continuum as v
 
     by = {t.name: t for t in TRIALS}

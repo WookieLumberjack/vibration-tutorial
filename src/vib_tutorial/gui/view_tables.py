@@ -11,9 +11,9 @@ from typing import Protocol
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import role
 from ..view_models.table import Row
 from .layouts import FitColumns, header_tip
-from .style import role
 
 STYLES = {
     "solid": QtCore.Qt.PenStyle.SolidLine,

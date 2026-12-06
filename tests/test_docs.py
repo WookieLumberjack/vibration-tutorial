@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from vib_tutorial.gui.links import COURSE
+from vib_tutorial.course.links import COURSE
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]

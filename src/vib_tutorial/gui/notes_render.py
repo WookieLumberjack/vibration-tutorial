@@ -18,7 +18,7 @@ import re
 
 from PySide6 import QtCore, QtGui, QtSvg
 
-from . import figures, maths
+from ..course import figures, maths
 
 SCALE = 2  # drawn at twice their size, for high-density screens
 UI_FONT = "IBM Plex Sans"  # the app's text, bundled (#316 D10): it measures the same on every platform

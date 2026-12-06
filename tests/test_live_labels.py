@@ -15,7 +15,8 @@ DT = 1 / 60
 
 
 def test_no_frame_loop_rewrites_a_qlabel_every_frame(main_window, monkeypatch):
-    from vib_tutorial.gui import links, settle_plots
+    from vib_tutorial.course import links
+    from vib_tutorial.gui import settle_plots
     from vib_tutorial.gui.frame_loop import FrameLoop
 
     changed: dict[int, tuple[QtWidgets.QLabel, int]] = {}

@@ -42,6 +42,10 @@ from ..core.frame import (
 )
 from ..core.practice import number
 from ..core.undo import UndoStack
+from ..course.frame_builder_trials import NOTES_HTML as NOTES_HTML
+from ..course.frame_builder_trials import PROBLEMS as PROBLEMS
+from ..course.frame_builder_trials import TRIALS as TRIALS
+from ..course.style import colors, paint, rgb
 from ..view_models import frame_builder as view
 from ..view_models.frame_builder import (
     COLORS,
@@ -62,15 +66,11 @@ from .bindings import Bindings
 from .challenge import ChallengeBox
 from .drag import DragLine
 from .frame_builder_canvas import TOOL_HINTS, TOOLS, FrameCanvas, Tool
-from .frame_builder_trials import NOTES_HTML as NOTES_HTML
-from .frame_builder_trials import PROBLEMS as PROBLEMS
-from .frame_builder_trials import TRIALS as TRIALS
 from .frame_loop import FrameLoop
 from .layouts import FitColumns, FlowLayout, group
 from .lesson import Form, TrialBox, column, combo, note_label, plot, readout_label, set_quietly, theory, three_panes
 from .live_label import LiveLabel
 from .live_parts import run_row
-from .style import colors, paint, rgb
 from .theming import add_legend, mute
 from .transport import Transport
 

@@ -34,11 +34,11 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.isolation import Mount
+from ..course.style import colors
 from ..view_models.text import number as sig
 from . import coalesce
 from .animation import damper_path, spring_path
 from .drag import Grabbable
-from .style import colors
 
 FLOOR_HALF = 1.6
 MOUNT_X = 0.6  # the mounts' centers, either side

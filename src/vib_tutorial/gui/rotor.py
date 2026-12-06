@@ -50,9 +50,23 @@ from ..core.rotor_sweep import (
     probe,
 )
 from ..core.stepping import FRAME_BUDGET, Budget
+from ..course import rotor_practice
+from ..course.rotor_notes import THEORY_HTML, matrices_html, whirl_name
+from ..course.rotor_practice import RotorSetup
+from ..course.rotor_readouts import fmt_len, instability_causes, onset_text, shaft_note
+from ..course.rotor_tips import (
+    HOLD_SWEEPS_TIP,
+    ORDER_TIPS,
+    REPEAT_TAP_TIP,
+    SAG_TIP,
+    SPEED_TIP,
+    SWEEP_TIP,
+    TAP_TIP,
+)
+from ..course.style import colors
 from ..view_models.record import SampleBuffer
 from ..view_models.text import number as sig
-from . import rotor_practice, weak
+from . import weak
 from .challenge import ChallengeBox
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll, FlowLayout, ResetButton, form_layout, group, wrapped
@@ -65,25 +79,12 @@ from .rotor_bearing import BearingPanel
 from .rotor_bode import SWEEP_COLORS, BodePlots, PolarPlot, SweepPlots, nice_marks
 from .rotor_editor import FILMS, MAGNETS, RotorEditor
 from .rotor_magnet import MagnetPanel
-from .rotor_notes import THEORY_HTML, matrices_html, whirl_name
 from .rotor_plots import DAMPED, MIN_PEAK, ORDERS, CampbellPlot, OrbitPlots, TimePlots, critical_speeds
-from .rotor_practice import RotorSetup
-from .rotor_readouts import fmt_len, instability_causes, onset_text, shaft_note
 from .rotor_rub import SPIRAL_POINTS, RubPanel
 from .rotor_stability import MEASURES, AsymmetryPlot, FullSpectrum, StabilityMap
-from .rotor_tips import (
-    HOLD_SWEEPS_TIP,
-    ORDER_TIPS,
-    REPEAT_TAP_TIP,
-    SAG_TIP,
-    SPEED_TIP,
-    SWEEP_TIP,
-    TAP_TIP,
-)
 from .rotor_view import RotorView
 from .rotor_waterfall import WaterfallTab
 from .scrub import Scrub
-from .style import colors
 from .tab_groups import TabGroups
 from .theming import mute
 from .transport import Transport, speed_text

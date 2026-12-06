@@ -20,13 +20,7 @@ from PySide6 import QtCore, QtWidgets
 from ..core.fluid_bearing import JournalBearing
 from ..core.magnetic_bearing import MagneticBearing
 from ..core.rotor import CRACK_DEPTH_MAX, STEEL, Bearing, Crack, PlaneWeight, RotorSystem
-from . import accessible
-from .layouts import form_layout, wrapped
-from .panels import NumberBox, spin
-from .rotor_bearing import BearingPanel
-from .rotor_magnet import MagnetPanel
-from .rotor_rub import RubPanel
-from .rotor_tips import (
+from ..course.rotor_tips import (
     ASYMMETRY_TIP,
     BOW_TIP,
     CRACK_TIP,
@@ -41,6 +35,12 @@ from .rotor_tips import (
     SKEW_TIP,
     SWIRL_TIP,
 )
+from . import accessible
+from .layouts import form_layout, wrapped
+from .panels import NumberBox, spin
+from .rotor_bearing import BearingPanel
+from .rotor_magnet import MagnetPanel
+from .rotor_rub import RubPanel
 
 SUPPORTS = ("Springs and dampers", "Oil-film journal bearings", "Magnetic bearings")
 SPRINGS, FILMS, MAGNETS = range(len(SUPPORTS))

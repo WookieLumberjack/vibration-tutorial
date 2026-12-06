@@ -14,7 +14,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 from vib_tutorial.core import ForceKind  # noqa: E402
-from vib_tutorial.gui import maths  # noqa: E402
+from vib_tutorial.course import maths  # noqa: E402
 from vib_tutorial.view_models.components import SHOWS  # noqa: E402
 
 
@@ -74,7 +74,7 @@ def test_window_interactions(app):
 
 
 def test_secondary_pages_build_when_opened(app):
-    from vib_tutorial.gui.links import COURSE
+    from vib_tutorial.course.links import COURSE
     from vib_tutorial.gui.main_window import LAZY_PAGES, MainWindow
     from vib_tutorial.gui.modal_test import ModalTestPage
 
@@ -123,8 +123,8 @@ def test_every_page_builds_in_its_tab_with_its_notes(app, main_window):
     """Reading a page's attribute builds it in its own tab; the Theory window shows the same notes as its tab."""
     from PySide6 import QtGui
 
+    from vib_tutorial.course.notes_pages import page_html
     from vib_tutorial.gui.main_window import LAZY_PAGES
-    from vib_tutorial.gui.notes_pages import page_html
 
     w = main_window
     for name, _ in LAZY_PAGES:  # reading one builds it, without switching to it
@@ -141,7 +141,7 @@ def test_every_page_builds_in_its_tab_with_its_notes(app, main_window):
 def test_theory_button_f1_and_links_between_pages(app):
     from PySide6 import QtGui
 
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
@@ -162,7 +162,7 @@ def test_theory_button_f1_and_links_between_pages(app):
 
 
 def test_app_opens_on_the_course_s_first_page(app):
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
@@ -266,7 +266,7 @@ def test_find_readies_the_theory_windows_search_from_either_window(main_window):
     as the platform writes it."""
     from PySide6.QtTest import QTest
 
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
 
     w = main_window
     w.show_page("sdof_page")
@@ -293,7 +293,8 @@ def test_a_pages_first_show_opens_its_theory(app):
     About box list the keys, every main-window shortcut among them, ⌘ on macOS."""
     from PySide6 import QtGui
 
-    from vib_tutorial.gui import links, theming
+    from vib_tutorial.course import links
+    from vib_tutorial.gui import theming
     from vib_tutorial.gui.main_window import ABOUT_HTML, INTRODUCED, MainWindow
 
     theming.settings().remove(INTRODUCED)
@@ -344,7 +345,7 @@ def test_theory_window(app):
     from PySide6 import QtGui
     from PySide6.QtTest import QTest
 
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
@@ -405,10 +406,10 @@ def test_theory_window(app):
 def test_one_click_trials_set_up_their_pages(app):
     from PySide6.QtTest import QTest
 
-    from vib_tutorial.gui import coupling_trials, frf_trials, maths
-    from vib_tutorial.gui.cms_trials import TRIALS as CMS_TRIALS
+    from vib_tutorial.course import coupling_trials, frf_trials, maths
+    from vib_tutorial.course.cms_trials import TRIALS as CMS_TRIALS
+    from vib_tutorial.course.sim_trials import TRIALS as SIM_TRIALS
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.sim_trials import TRIALS as SIM_TRIALS
 
     w = MainWindow()
     w.show()
@@ -1583,8 +1584,8 @@ def test_base_excitation_and_chirp(app):
 def test_make_app_themes(app):
     import pyqtgraph as pg
 
+    from vib_tutorial.course.style import colors
     from vib_tutorial.gui import make_app, theming
-    from vib_tutorial.gui.style import colors
 
     try:
         assert make_app("Light") is app
@@ -1604,9 +1605,9 @@ def test_switch_themes_live(app, monkeypatch):
     import numpy as np
     import pyqtgraph as pg
 
+    from vib_tutorial.course.style import THEMES, colors
     from vib_tutorial.gui import display_size, theming
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.style import THEMES, colors
 
     monkeypatch.setattr(display_size, "projector_offer", lambda window, theme: None)  # its dialog, modal
     w = MainWindow()
@@ -1999,8 +2000,8 @@ def test_modal_test_draws_the_describing_function_for_a_stepped_sine(app):
 def test_rotor_page(app):
     from vib_tutorial.core.rotor import Bearing, RotorSystem
     from vib_tutorial.core.rotor_simulator import RPM
+    from vib_tutorial.course.style import colors
     from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.style import colors
 
     w = MainWindow()
     p = w.rotor_page
@@ -2911,10 +2912,10 @@ def test_rotor_on_magnetic_bearings(app):
     from vib_tutorial.core.magnetic_bearing import MagneticBearing
     from vib_tutorial.core.rotor import XA, XB, YA, YB
     from vib_tutorial.core.rotor_simulator import RPM
+    from vib_tutorial.course.rotor_notes import matrices_html
     from vib_tutorial.gui.main_window import MainWindow
     from vib_tutorial.gui.rotor import CUSTOM
     from vib_tutorial.gui.rotor_editor import MAGNETS, SPRINGS
-    from vib_tutorial.gui.rotor_notes import matrices_html
 
     w = MainWindow()
     p = w.rotor_page
@@ -4144,7 +4145,7 @@ def test_shock_page(app):
     """The shock spectrum page follows the chain, sets its pulse from it, records again only when the pulse changes,
     picks an oscillator from the spectrum, runs each trial, and follows the chain's size."""
     from vib_tutorial.core.shock import Response, Shape
-    from vib_tutorial.gui import maths
+    from vib_tutorial.course import maths
     from vib_tutorial.gui.main_window import MainWindow
     from vib_tutorial.gui.shock import TRIALS
 
@@ -4463,8 +4464,8 @@ def test_grid_is_opaque_and_under_the_data(app):
     import pyqtgraph as pg
 
     from vib_tutorial import gui
+    from vib_tutorial.course.style import colors
     from vib_tutorial.gui import plot_patches
-    from vib_tutorial.gui.style import colors
 
     gui.make_app("Light")
     w = pg.PlotWidget()

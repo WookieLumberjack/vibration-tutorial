@@ -54,20 +54,21 @@ from ..core.oma import (
     ssi_modes,
 )
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
+from ..course import oma_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import chain_page, oma_figures
+from . import chain_page
 from .layouts import ColumnScroll, FitColumns, FlowLayout, form_layout, form_row, group, plot_height, wrapped
 from .lesson import TrialBox, plot
-from .links import load_notes, page_link
 from .modal_extraction import ResultsView, StabilizationPlot, colored
 from .modal_test import suggested_fs
 from .notes_view import NotesBrowser
 from .panels import spin
 from .plots import decimate
 from .recompute import Recompute
-from .style import colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 BLOCKS = (256, 512, 1024, 2048, 4096, 8192, 16384)
 CYCLES = 2000  # the record's default length, in periods of the slowest mode

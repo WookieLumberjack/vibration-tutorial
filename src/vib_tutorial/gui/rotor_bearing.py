@@ -20,13 +20,13 @@ from PySide6 import QtCore, QtWidgets
 from ..core.fluid_bearing import GRAVITY, JournalBearing, attitude, rigid_threshold
 from ..core.rotor_simulator import RPM
 from ..core.rotor_stability import Onset
+from ..course.style import colors
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from . import accessible
 from .layouts import plot_height, wrapped
 from .live_label import LiveLabel
 from .panels import spin
-from .style import colors
 from .tab_groups import Deferred
 from .theming import mute
 

@@ -34,6 +34,10 @@ from ..core import rotation
 from ..core.rigid_body import Drift, Shape, Torque, compare
 from ..core.rotation import Turning
 from ..core.stepping import FRAME_BUDGET, Budget
+from ..course.equations_snapshot import bracket, equation, snapshot_html
+from ..course.matrix_table import table_html
+from ..course.rigid_body_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
+from ..course.style import colors
 from ..view_models import live_rigid_body as lrb
 from ..view_models import rigid_body as view
 from ..view_models.components import series
@@ -43,15 +47,11 @@ from ..view_models.text import number as sig
 from . import coalesce
 from .bindings import Bindings
 from .components_tab import ComponentsTab
-from .equations_snapshot import bracket, equation, snapshot_html
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll
 from .lesson import Form, LiveLabel, TrialBox, column, combo, note_label, plot, theory, three_panes
 from .live_parts import SPEEDS, ChangeMarks, EnergyTab, run_row
-from .matrix_table import table_html
-from .rigid_body_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from .rigid_body_view import BodyView, FrameView
-from .style import colors
 from .theming import add_legend
 from .transport import Transport
 

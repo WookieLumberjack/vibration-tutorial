@@ -16,6 +16,7 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core import CMSModel
 from ..core.back_expansion import RECOVERIES, RECOVERY_NAMES, Recovery, RecoveryResponse
+from ..course.style import colors
 from ..view_models.record import SampleBuffer
 from ..view_models.text import number as sig
 from . import coalesce
@@ -24,7 +25,6 @@ from .cms_time import MIN_SPAN, CMSRunView, _fmt
 from .layouts import FlowLayout, group
 from .live_label import LiveLabel
 from .plots import decimate
-from .style import colors
 from .theming import add_legend, mute
 
 DASH, DOT, DASH_DOT = (QtCore.Qt.PenStyle.DashLine, QtCore.Qt.PenStyle.DotLine, QtCore.Qt.PenStyle.DashDotLine)

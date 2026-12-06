@@ -16,7 +16,7 @@ the chain's dampers (its trials set them, through the Simulation page).
   where they cancel and why (the signs of neighboring modes' constants, and the chain held at the force and the
   response), then the damped cell with those frequencies marked (see `antiresonances`).
 
-Colors are theme roles' names (`gui/style.py`'s `role`); a header's colored words are `text.tint`ed, which the page
+Colors are theme roles' names (`course/style.py`'s `role`); a header's colored words are `text.tint`ed, which the page
 paints (`style.paint`).
 
 Working on it: Qt-free (the package's docstring); `tests/test_frf_view.py` checks the panels against H, and

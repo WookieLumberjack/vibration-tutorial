@@ -22,8 +22,8 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.rotor_simulator import RPM
 from ..core.rotor_sweep import TrackedSweep, phase_degrees
+from ..course.style import colors
 from .polar_grid import PolarGrid
-from .style import colors
 from .theming import add_legend
 
 DASH = QtCore.Qt.PenStyle.DashLine

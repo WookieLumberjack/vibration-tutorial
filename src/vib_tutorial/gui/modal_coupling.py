@@ -24,6 +24,9 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core import ChainSystem, ModalResult, modal_analysis
 from ..core.modal_coupling import A_MASS_NAMES, A_MASSES, FRF_POINTS, SWEEPS, CoupledModel
+from ..course.coupling_matrices import matrices_html
+from ..course.coupling_trials import NOTES_HTML, PROBLEMS, TRIALS
+from ..course.style import colors, paint, role, text_on
 from ..view_models import coupling as v
 from ..view_models.coupling import (
     TAB_SHAPES,
@@ -40,13 +43,10 @@ from . import chain_page, coalesce, weak
 from .animation import MASS_WIDTH, spring_path
 from .axes import log_axes
 from .bindings import Bindings
-from .coupling_matrices import matrices_html
-from .coupling_trials import NOTES_HTML, PROBLEMS, TRIALS
 from .layouts import ColumnScroll, FitColumns, form_layout, header_tip, wrapped
 from .lesson import TrialBox
 from .mode_swing import ModeSwing, SwingLoop
 from .notes_view import NotesBrowser
-from .style import colors, paint, role, text_on
 from .theming import add_legend
 from .view_tables import pen, set_rows, setup_table
 

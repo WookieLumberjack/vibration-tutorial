@@ -19,8 +19,8 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtGui, QtWidgets
 
+from ..course.style import colors
 from . import coalesce
-from .style import colors
 
 BAY = 1.0  # a column's x, either side
 SLAB = 1.2  # a slab's half-length

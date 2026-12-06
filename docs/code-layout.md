@@ -171,8 +171,13 @@
   estimate, tracked damping, a tuned mass damper to compare, and skyhook isolation.
 - `core/diagnostics.py`: a gearbox's synthesized vibration (mesh, gear and bearing faults), a run-up
   with order tracking by angular resampling, envelope analysis and the cepstrum.
+- `course/`: the course's content without Qt: its order and links (`links.py`), symbols (`notation.py`),
+  reading (`references.py`) and color themes (`style.py`); each page's trials, problems and notes
+  (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered and exported (`notes_pages.py`,
+  `notes_export.py`). It imports `core/` and `view_models/` but never Qt or `gui/`
+  (`tests/test_qt_free.py`), so a second front end (a web one) imports the same package.
 - `gui/`: the PySide6 and pyqtgraph interface. It runs on a ~60 fps timer that advances
-  the simulator by wall-clock time × speed. `gui/style.py` holds the color themes; every
+  the simulator by wall-clock time × speed. `course/style.py` holds the color themes; every
   widget reads its colors from the current one (`colors.mass[i]`, `colors.force`) and
   redraws in a new one through its `apply_theme()`. Log axes use `gui/axes.py`, which labels
   only as many ticks as fit. What the reader drags on a plot is `gui/drag.py`'s: a `DragLine` (a value,
@@ -193,12 +198,12 @@
   elsewhere; the page's widget only binds them. Every page rebuilt to #478's standard has one, and Duffing &
   Mathieu (`view_models/duffing.py`: a page that runs keeps its run's record there too);
   `tests/test_view_models.py` checks them.
-- The Theory notes are HTML files in `theory/`, read by `gui/links.py`'s `load_notes`. Their display
+- The Theory notes are HTML files in `theory/`, read by `course/links.py`'s `load_notes`. Their display
   equations are written in LaTeX and typeset by [ziamath](https://github.com/cdelker/ziamath)
-  (`gui/maths.py`); the app's text is set in the bundled IBM Plex Sans and inline math in the bundled STIX Two Text font (`fonts/`, both under the SIL Open
-  Font License). Each page's table of symbols and the glossary come from one list, `gui/notation.py`, and
-  its *Further reading* from `gui/references.py`. The figures are SVG drawn in the theme's colors
-  (`gui/figures.py`), and `gui/notes_view.py`'s browser draws the equations and figures.
+  (`course/maths.py`); the app's text is set in the bundled IBM Plex Sans and inline math in the bundled STIX Two Text font (`fonts/`, both under the SIL Open
+  Font License). Each page's table of symbols and the glossary come from one list, `course/notation.py`, and
+  its *Further reading* from `course/references.py`. The figures are SVG drawn in the theme's colors
+  (`course/figures.py`), and `gui/notes_view.py`'s browser draws the equations and figures.
 
 To measure the frame rate on your own display, start the app with `VIB_FRAME_STATS=1`
 (e.g. `VIB_FRAME_STATS=1 uv run vib-tutorial`): an overlay in the corner shows the running

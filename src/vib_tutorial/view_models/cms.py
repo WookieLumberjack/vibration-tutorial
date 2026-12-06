@@ -16,8 +16,8 @@ tab showing, and what a trial does there (a force on the Time response or Back e
   `methods_rows`, `methods_header` and `convergence_view` the Compare methods tab (the same cut reduced all three
   ways, and each mode's error as more modes are kept).
 
-Colors are theme roles' names (`gui/style.py`'s `role`); a text's colored words are `text.tint`ed, which the page
-paints (`style.paint`). The step-by-step matrices are `gui/cms_matrices.py`'s (theme-colored HTML); the Time
+Colors are theme roles' names (`course/style.py`'s `role`); a text's colored words are `text.tint`ed, which the page
+paints (`style.paint`). The step-by-step matrices are `course/cms_matrices.py`'s (theme-colored HTML); the Time
 response and Back expansion tabs are live runs of their own (`gui/cms_time.py`, `gui/cms_recovery.py`).
 
 Working on it: Qt-free (the package's docstring); `tests/test_cms_view.py` checks the panels against the core, and

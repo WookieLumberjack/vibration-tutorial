@@ -135,7 +135,7 @@ def test_box_inertia():
 
 def test_trials():
     """The trials' notes' frequencies, as the modes table shows them."""
-    from vib_tutorial.gui.mounts_trials import FOCUS, TRIALS
+    from vib_tutorial.course.mounts_trials import FOCUS, TRIALS
     from vib_tutorial.view_models.mounts import layout
 
     by = {t.name: t for t in TRIALS}
@@ -223,7 +223,7 @@ def test_the_torque_roll_axis():
 def test_drive_trials():
     """The driven trials' notes: the run up's peak and its isolation, the torque's modes, the spinning disc's."""
     from vib_tutorial.core.rigid_mounts import spinning_modes
-    from vib_tutorial.gui.mounts_trials import TRIALS
+    from vib_tutorial.course.mounts_trials import TRIALS
     from vib_tutorial.view_models.mounts import drive, layout, modes_view
 
     by = {t.name: t for t in TRIALS}

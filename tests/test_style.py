@@ -8,7 +8,7 @@ import re
 import numpy as np
 import pytest
 
-from vib_tutorial.gui import style
+from vib_tutorial.course import style
 
 # Machado, Oliveira & Fernandes (2009), severity 1: linear RGB -> what a dichromat sees.
 DEUTERANOPIA = np.array(
@@ -142,9 +142,9 @@ def test_no_underscored_symbols_in_what_the_reader_sees():
     """A symbol in a label, a readout, a title or a tooltip has a proper subscript (k<sub>f</sub>, fₙ), not
     an underscore (k_f) beside the real ones; plain text (a combo's items, a table's headers) says it in words
     (#409 U-20). Docstrings, and strings with no space or colon (keys, names), are left out."""
-    root = pathlib.Path(style.__file__).parent
+    package = pathlib.Path(style.__file__).parent.parent
     found = []
-    for path in sorted(root.glob("*.py")):
+    for path in sorted([*(package / "gui").glob("*.py"), *(package / "course").glob("*.py")]):
         if path.name in NOT_SHOWN:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))

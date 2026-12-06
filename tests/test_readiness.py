@@ -72,7 +72,7 @@ def _isolation_views(state):
 
 
 def _isolation() -> Ready:
-    from vib_tutorial.gui import isolation_trials
+    from vib_tutorial.course import isolation_trials
     from vib_tutorial.view_models.isolation import IsolationTrial
 
     return Ready(
@@ -159,7 +159,7 @@ def _forcing_views(state):
 
 
 def _forcing() -> Ready:
-    from vib_tutorial.gui import forcing_trials
+    from vib_tutorial.course import forcing_trials
     from vib_tutorial.view_models.forcing import ForcingTrial
 
     return Ready(
@@ -206,7 +206,7 @@ def _deriving_views(state):
 
 
 def _deriving() -> Ready:
-    from vib_tutorial.gui import deriving_trials
+    from vib_tutorial.course import deriving_trials
     from vib_tutorial.view_models.deriving import DerivingTrial
 
     return Ready(
@@ -248,7 +248,7 @@ def _rigid_views(state):
 
 
 def _rigid() -> Ready:
-    from vib_tutorial.gui import rigid_body_trials
+    from vib_tutorial.course import rigid_body_trials
     from vib_tutorial.view_models.rigid_body import RigidTrial
 
     return Ready(
@@ -263,7 +263,7 @@ def _rigid() -> Ready:
 
 
 def _sdof() -> Ready:
-    from vib_tutorial.gui import sdof_trials
+    from vib_tutorial.course import sdof_trials
     from vib_tutorial.view_models.sdof import SdofTrial
 
     return Ready(
@@ -307,7 +307,7 @@ def _pendulum_views(state):
 
 
 def _pendulum() -> Ready:
-    from vib_tutorial.gui import pendulum_trials
+    from vib_tutorial.course import pendulum_trials
     from vib_tutorial.view_models.pendulum import PendulumTrial
 
     return Ready(
@@ -349,7 +349,7 @@ def _bases_views(state):
 
 
 def _bases() -> Ready:
-    from vib_tutorial.gui import bases_trials
+    from vib_tutorial.course import bases_trials
     from vib_tutorial.view_models.bases import BasesTrial
 
     return Ready(
@@ -393,7 +393,7 @@ def _state_views(state):
 
 
 def _state() -> Ready:
-    from vib_tutorial.gui import state_space_trials
+    from vib_tutorial.course import state_space_trials
     from vib_tutorial.view_models.state_space import StateTrial
 
     return Ready(
@@ -447,7 +447,7 @@ def _sim_views(state):
 
 
 def _sim() -> Ready:
-    from vib_tutorial.gui import sim_trials
+    from vib_tutorial.course import sim_trials
     from vib_tutorial.view_models.simulation import SimTrial
 
     return Ready(
@@ -478,7 +478,7 @@ def _frf_views(state):
 
 
 def _frf() -> Ready:
-    from vib_tutorial.gui import frf_trials
+    from vib_tutorial.course import frf_trials
     from vib_tutorial.view_models.frf_matrix import FrfTrial
 
     return Ready(
@@ -513,7 +513,7 @@ def _coupling_views(state):
 
 
 def _coupling() -> Ready:
-    from vib_tutorial.gui import coupling_trials
+    from vib_tutorial.course import coupling_trials
     from vib_tutorial.view_models.coupling import CouplingTrial
 
     return Ready(
@@ -552,7 +552,7 @@ def _cms_views(state):
 
 
 def _cms() -> Ready:
-    from vib_tutorial.gui import cms_trials
+    from vib_tutorial.course import cms_trials
     from vib_tutorial.view_models.cms import CmsTrial
 
     return Ready(
@@ -588,7 +588,7 @@ def _mounts_views(state):
 
 
 def _mounts() -> Ready:
-    from vib_tutorial.gui import mounts_trials
+    from vib_tutorial.course import mounts_trials
     from vib_tutorial.view_models.mounts import MountsTrial
 
     return Ready(
@@ -623,7 +623,7 @@ def _integration_views(state):
 
 
 def _integration() -> Ready:
-    from vib_tutorial.gui import integration_trials
+    from vib_tutorial.course import integration_trials
     from vib_tutorial.view_models.integration import IntegrationTrial
 
     return Ready(
@@ -656,7 +656,7 @@ def _continuum_views(state):
 
 
 def _continuum() -> Ready:
-    from vib_tutorial.gui import continuum_trials
+    from vib_tutorial.course import continuum_trials
     from vib_tutorial.view_models.continuum import ContinuumState
 
     return Ready(
@@ -688,7 +688,7 @@ def _frame_views(state):
 
 
 def _frame() -> Ready:
-    from vib_tutorial.gui import frame_builder_trials
+    from vib_tutorial.course import frame_builder_trials
     from vib_tutorial.view_models.frame_builder import FrameState
 
     return Ready(
@@ -723,7 +723,7 @@ def _signals_views(state):
 
 
 def _signals() -> Ready:
-    from vib_tutorial.gui import signals_trials
+    from vib_tutorial.course import signals_trials
     from vib_tutorial.view_models.signals import SignalsState
 
     return Ready(
@@ -805,7 +805,7 @@ def test_a_ready_pages_view_model_returns_plain_data(page):
 def test_a_ready_pages_notes_gather_without_qt(page):
     code = (
         "import sys\n"
-        "from vib_tutorial.gui.notes_pages import page_html\n"
+        "from vib_tutorial.course.notes_pages import page_html\n"
         f"assert page_html({page!r})\n"
         "print(sorted({m.split('.')[0] for m in sys.modules} & {'PySide6', 'shiboken6', 'pyqtgraph'}))\n"
     )

@@ -38,9 +38,9 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.style import colors, role
 from ..view_models.free_body import Arrow, FreeBody, Outline
 from ..view_models.text import fmt
-from .style import colors, role
 
 HALF = 0.1  # the body's half-width
 ROOM = 1.0  # the largest arrow's length, either side of the body

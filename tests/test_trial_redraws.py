@@ -27,7 +27,8 @@ def test_each_pages_trials_set_each_curve_once(main_window, monkeypatch):
     import pyqtgraph as pg
     from PySide6 import QtWidgets
 
-    from vib_tutorial.gui import frame_loop, lesson, links
+    from vib_tutorial.course import links
+    from vib_tutorial.gui import frame_loop, lesson
     from vib_tutorial.gui.recompute import Recompute
 
     counts: collections.Counter[int] = collections.Counter()

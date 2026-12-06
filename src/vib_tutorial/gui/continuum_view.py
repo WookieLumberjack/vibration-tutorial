@@ -28,9 +28,9 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.continuum import End
+from ..course.style import colors
 from ..view_models import continuum as view
 from .drag import Grabbable
-from .style import colors
 
 ROW = 1.0  # the continuum's row at +ROW, the mesh's at −ROW
 REACH = 0.75  # of a row the largest displacement reaches

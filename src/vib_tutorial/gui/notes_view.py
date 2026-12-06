@@ -26,8 +26,9 @@ from functools import partial
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import figures, maths, notes_render, progress
-from .style import colors
+from ..course import figures, maths
+from ..course.style import colors
+from . import notes_render, progress
 from .theming import settings
 
 

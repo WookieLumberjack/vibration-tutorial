@@ -9,7 +9,8 @@ pytestmark = pytest.mark.gui
 def test_no_page_opens_with_no_sensors(main_window):
     """Nonlinearity & forces built its sensor boxes unticked while its state said m1: it opened on "No sensors" and
     an empty force panel, and Defaults put that back."""
-    from vib_tutorial.gui import links, theming
+    from vib_tutorial.course import links
+    from vib_tutorial.gui import theming
 
     app = theming.application()
     w = main_window

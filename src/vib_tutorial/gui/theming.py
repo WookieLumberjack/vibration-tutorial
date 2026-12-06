@@ -12,8 +12,9 @@ import os
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import legend_place, style
-from .style import SYSTEM, THEMES, Theme
+from ..course import style
+from ..course.style import SYSTEM, THEMES, Theme
+from . import legend_place
 
 SETTINGS = ("vib-tutorial", "vib-tutorial")  # QSettings organization, application
 SETTINGS_DIR = "VIB_SETTINGS"  # if set, a directory: the settings go in an INI file there instead

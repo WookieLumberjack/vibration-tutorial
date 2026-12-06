@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from vib_tutorial.gui import links, maths, notation, notes_render, references
+from vib_tutorial.course import links, maths, notation, references
+from vib_tutorial.gui import notes_render
 
-GUI = Path(links.__file__).parent
+GUI = Path(links.__file__).parent.parent / "gui"  # the pages' modules
 
 
 ORDER = {page: i for i, (page, _, _) in enumerate(p for _, pages in links.COURSE for p in pages)}
@@ -20,14 +21,14 @@ ORDER = {page: i for i, (page, _, _) in enumerate(p for _, pages in links.COURSE
 
 def all_notes() -> dict[str, str]:
     """Every page's notes as shown, and the glossary's: loading them fills `maths.EQUATIONS`."""
-    from vib_tutorial.gui.notes_pages import GLOSSARY, page_html
+    from vib_tutorial.course.notes_pages import GLOSSARY, page_html
 
     return {name: page_html(name) for name in [GLOSSARY, *ORDER]}
 
 
 def files_of(page: str) -> list[str]:
     """The notes files page `page`'s module loads (`load_notes("name"`)."""
-    from vib_tutorial.gui.links import page_module
+    from vib_tutorial.course.links import page_module
 
     return _notes_in(page_module(page).__name__)
 
@@ -39,8 +40,9 @@ def _notes_in(module: str) -> list[str]:
 
     source = Path(importlib.import_module(module).__file__ or "").read_text(encoding="utf-8")
     found = re.findall(r'load_notes\(\s*"([a-z_]+)"', source)
-    for name in re.findall(r"from \.(\w+) import (?:\([^)]*|[^\n]*)\b(?:THEORY|NOTES)_HTML\b", source):
-        found += _notes_in(module.rsplit(".", 1)[0] + "." + name)
+    pattern = r"from \.(\.course\.)?(\w+) import (?:\([^)]*|[^\n]*)\b(?:THEORY|NOTES)_HTML\b"
+    for course, name in re.findall(pattern, source):  # its own package's, or the course's (`..course.x_trials`)
+        found += _notes_in(("vib_tutorial.course" if course else module.rsplit(".", 1)[0]) + "." + name)
     return found
 
 
@@ -165,7 +167,7 @@ def test_every_reference_is_used_and_every_citation_known():
 
 
 def test_further_reading_closes_a_page_and_its_citations_land():
-    from vib_tutorial.gui.links import next_html
+    from vib_tutorial.course.links import next_html
 
     html = all_notes()["sdof_page"].removesuffix(next_html("sdof_page"))  # then the link on to the next page
     assert html.rstrip().endswith("</ul>") and '<a name="further-reading"></a>Further reading' in html
@@ -175,7 +177,7 @@ def test_further_reading_closes_a_page_and_its_citations_land():
 
 # ------------------------------------------------------------------ figures
 def test_every_figure_named_in_the_notes_exists():
-    from vib_tutorial.gui import figures
+    from vib_tutorial.course import figures
 
     named = set()
     for html in all_notes().values():
@@ -188,7 +190,7 @@ def test_figures_follow_the_theme(app):
     bundles (a generic family, `sans-serif`, made Qt search the Mac's aliases and draw in the system's)."""
     from PySide6 import QtCore, QtGui
 
-    from vib_tutorial.gui import figures, font_metrics, maths, style
+    from vib_tutorial.course import figures, font_metrics, maths, style
     from vib_tutorial.gui.notes_view import NotesBrowser
 
     browser = NotesBrowser()
@@ -219,7 +221,8 @@ def test_a_figures_labels_are_measured_without_qt_as_qt_would(app):
     the tables (another machine's UI font may differ: in the app, Qt measures)."""
     from PySide6 import QtGui
 
-    from vib_tutorial.gui import figures, font_metrics, notes_render
+    from vib_tutorial.course import figures, font_metrics
+    from vib_tutorial.gui import notes_render
 
     used = set()
     for draw in figures.all_figures().values():
@@ -269,7 +272,7 @@ def test_notes_browser_redraws_its_equations_in_a_new_colour(app):
         assert isinstance(image, QtGui.QImage) and not image.isNull()
         return {image.pixel(x, y) & 0xFFFFFF for x in range(image.width()) for y in range(image.height())}
 
-    from vib_tutorial.gui import style
+    from vib_tutorial.course import style
 
     before = style.current()
     try:
@@ -316,7 +319,7 @@ def test_the_app_sets_its_text_in_the_bundled_ui_font(app):
 
 def test_a_typeset_equation_is_kept_and_read_back_in_any_colour(tmp_path, monkeypatch):
     """`equation_svg` typesets once, keeps it in the cache (`VIB_CACHE`), and reads it back in any color."""
-    from vib_tutorial.gui import maths
+    from vib_tutorial.course import maths
 
     monkeypatch.setenv(maths.CACHE_ENV, str(tmp_path))
     typeset: list[str] = []

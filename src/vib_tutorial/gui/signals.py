@@ -27,6 +27,18 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.signals import WINDOWS
+from ..course.signals_trials import (
+    NOTES_HTML,
+    PROBLEMS,
+    SENSOR_TIP,
+    SPECTROGRAM_TIP,
+    SPECTRUM_TIP,
+    TIME_TIP,
+    TIPS,
+    TRIALS,
+    WINDOWS_TIP,
+)
+from ..course.style import colors
 from ..view_models import signals as view
 from ..view_models.free_body import ArrowScale
 from ..view_models.grips import Grip
@@ -43,19 +55,7 @@ from .live_label import LiveLabel
 from .live_parts import run_row
 from .notes_view import NotesBrowser
 from .plots import SteadyRange, decimate
-from .signals_trials import (
-    NOTES_HTML,
-    PROBLEMS,
-    SENSOR_TIP,
-    SPECTROGRAM_TIP,
-    SPECTRUM_TIP,
-    TIME_TIP,
-    TIPS,
-    TRIALS,
-    WINDOWS_TIP,
-)
 from .signals_view import SignalsBodyView
-from .style import colors
 from .theming import add_legend
 from .transport import Transport
 

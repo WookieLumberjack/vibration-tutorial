@@ -23,8 +23,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..core.rotor_modes import Campbell, WhirlModes
 from ..core.rotor_simulator import RPM
 from ..core.rotor_stability import AsymmetryChart, Onset, log_decrement, whirl_lines
+from ..course.style import colors
 from . import legend_place
-from .style import colors
 
 DASH = QtCore.Qt.PenStyle.DashLine
 DOT = QtCore.Qt.PenStyle.DotLine

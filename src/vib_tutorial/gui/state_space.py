@@ -34,6 +34,9 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.bases import TwoMass
 from ..core.stepping import FRAME_BUDGET, Budget
+from ..course.matrix_table import side_by_side, table_html
+from ..course.state_space_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
+from ..course.style import colors
 from ..view_models import state_space as view
 from ..view_models.live_bases import COL, LiveBases
 from ..view_models.state_space import MM, StateTrial
@@ -47,11 +50,8 @@ from .layouts import FlowLayout, group
 from .lesson import Form, LiveLabel, TrialBox, plot, theory, three_panes
 from .live_parts import ChangeMarks, run_row
 from .matrix_label import MatricesLabel, scrolling
-from .matrix_table import side_by_side, table_html
 from .scrub import Scrub
 from .state_planes import PairPlane, PlaneRow, ShapePlane
-from .state_space_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
-from .style import colors
 from .theming import add_legend, mute
 from .transport import Transport
 

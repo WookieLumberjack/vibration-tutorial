@@ -185,7 +185,8 @@ def run() -> int:
     # while the reader's first look at the page was still settling; #409 P-16).
     QtCore.QTimer.singleShot(PRELOAD_MS, preload.start)
     if "--smoke-test" in sys.argv:  # release builds check the packaged app starts, then quit
-        from . import figures, notes_render  # the pages are built lazily: check QtSvg and ziamath's font are packaged
+        from ..course import figures
+        from . import notes_render  # the pages are built lazily: check QtSvg and ziamath's font are packaged
 
         if any(notes_render.figure(build()).isNull() for build in figures.all_figures().values()):
             return 1

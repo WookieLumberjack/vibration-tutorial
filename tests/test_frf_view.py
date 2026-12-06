@@ -71,7 +71,7 @@ def test_worst_band_brackets_the_largest_difference():
 
 
 def test_tinted_words_are_painted_in_their_roles_colors():
-    from vib_tutorial.gui.style import THEMES, paint, role
+    from vib_tutorial.course.style import THEMES, paint, role
     from vib_tutorial.view_models.text import tint
 
     theme = next(iter(THEMES.values()))

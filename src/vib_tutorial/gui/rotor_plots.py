@@ -14,13 +14,13 @@ from ..core.rotor_stability import Onset
 from ..core.rotor_sweep import (
     STATIONS,
 )
+from ..course.rotor_notes import whirl_name
+from ..course.style import colors
 from ..view_models.text import number as sig
 from . import weak
 from .drag import DragLine
 from .lesson import Dot
 from .plots import decimate
-from .rotor_notes import whirl_name
-from .style import colors
 from .theming import add_legend
 
 DASH = QtCore.Qt.PenStyle.DashLine

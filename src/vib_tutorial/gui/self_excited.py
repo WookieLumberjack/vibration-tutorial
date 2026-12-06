@@ -7,7 +7,7 @@ flutter the two modes' frequencies and damping against the speed. Right: the Mot
 it's let go), the sweep (the steady amplitude against
 the parameter that drives it, which shows the Hopf point and any hysteresis; for flutter the root locus, a pole
 dragged along it setting the speed), and the Theory (its figures:
-gui/self_excited_figures.py). The page has its own models (core/self_excited.py).
+course/self_excited_figures.py). The page has its own models (core/self_excited.py).
 """
 
 from __future__ import annotations
@@ -32,8 +32,12 @@ from ..core.self_excited import (
     galloping_branches,
     settled_amplitude,
 )
+from ..course import self_excited_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import coalesce, self_excited_figures, settle_plots
+from . import coalesce, settle_plots
 from .drag import DragDot
 from .lesson import (
     Form,
@@ -52,13 +56,10 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
 from .playback import Playback
 from .plots import decimate
 from .self_excited_view import Body, SectionView
-from .style import colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 
 class Kind(enum.Enum):

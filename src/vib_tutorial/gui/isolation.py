@@ -30,6 +30,19 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.isolation import Mount, deflection_for
+from ..course.isolation_trials import (
+    CHART_TIP,
+    FORCE_TIP,
+    FORCES_TIP,
+    NOTES_HTML,
+    PROBLEMS,
+    SPEED_LINE_TIP,
+    STRIP_TIP,
+    TIPS,
+    TR_TIP,
+    TRIALS,
+)
+from ..course.style import colors
 from ..view_models import isolation as view
 from ..view_models import live_isolation as li
 from ..view_models import recorder as rec
@@ -44,18 +57,6 @@ from .challenge import ChallengeBox
 from .drag import DragLine
 from .frame_loop import FrameLoop
 from .free_body_view import FreeBodyView
-from .isolation_trials import (
-    CHART_TIP,
-    FORCE_TIP,
-    FORCES_TIP,
-    NOTES_HTML,
-    PROBLEMS,
-    SPEED_LINE_TIP,
-    STRIP_TIP,
-    TIPS,
-    TR_TIP,
-    TRIALS,
-)
 from .isolation_view import IsolationView
 from .layouts import FlowLayout
 from .lesson import ActionToggle, Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, three_panes
@@ -63,7 +64,6 @@ from .live_parts import ChangeMarks, run_row
 from .notes_view import NotesBrowser
 from .plots import decimate
 from .scrub import Scrub
-from .style import colors
 from .theming import add_legend
 from .transport import Transport
 

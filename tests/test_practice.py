@@ -12,7 +12,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 from vib_tutorial.core.practice import Placement, Prediction, Question, check, number, parse_number, rounded  # noqa: E402
-from vib_tutorial.gui.links import COURSE  # noqa: E402
+from vib_tutorial.course.links import COURSE  # noqa: E402
 from vib_tutorial.gui.practice import pages, problems  # noqa: E402
 
 SEEDS = range(50)
@@ -66,10 +66,10 @@ def _state(page: str, setup: dict):
     aren't a class, its setup class) with those fields."""
 
     if page == "sim_page":
-        from vib_tutorial.gui.sim_trials import SimTrial
+        from vib_tutorial.course.sim_trials import SimTrial
 
         return SimTrial("", "", **setup)
-    from vib_tutorial.gui.links import page_module
+    from vib_tutorial.course.links import page_module
 
     module = page_module(page)
     setup_class = getattr(module, "PRACTICE_SETUP", None)  # where the trials aren't a class to set up
@@ -132,7 +132,7 @@ def test_a_wrong_choice_says_why_and_the_reasons_shuffle_with_the_choices():
 
 
 def test_every_problems_figure_is_drawn():
-    from vib_tutorial.gui import figures
+    from vib_tutorial.course import figures
 
     with_figure = [p for p in ALL if p.figure]
     assert len(with_figure) >= 4
@@ -186,8 +186,8 @@ def test_hints_link_to_sections_that_exist():
 
 # ------------------------------------------------------------------ the window
 def test_every_setup_loads_on_its_page(app):
+    from vib_tutorial.course.links import page_class
     from vib_tutorial.gui import close_graphics
-    from vib_tutorial.gui.links import page_class
     from vib_tutorial.gui.main_window import MainWindow
 
     for name in pages():
@@ -357,7 +357,7 @@ def test_course_map_counts_the_problems_solved(app, main_window):
 
 def _trial_predictions():
     """Every trial's Prediction in the course, once each."""
-    from vib_tutorial.gui import links, sim_trials
+    from vib_tutorial.course import links, sim_trials
 
     found = {}
     for attr in links.order():
@@ -389,7 +389,7 @@ def test_the_right_prediction_isnt_where_the_buttons_give_it_away():
 def test_every_wrong_prediction_says_why():
     """A trial's Prediction gives a reason for each wrong choice, shown when it's picked (#409 I-7), as a Practice
     choice does; the right one's is empty."""
-    from vib_tutorial.gui import links, sim_trials
+    from vib_tutorial.course import links, sim_trials
 
     missing = []
     for _, members in links.COURSE:

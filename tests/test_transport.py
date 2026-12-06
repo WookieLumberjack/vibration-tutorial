@@ -48,7 +48,7 @@ def test_every_page_with_a_start_gives_the_bar_its_motion(main_window):
     """On every page and tab, a Start button showing means the bar drives it: pressing the bar's starts it."""
     from PySide6 import QtWidgets
 
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
     from vib_tutorial.gui.transport import transport_of
 
     w = main_window

@@ -15,10 +15,10 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.rotation import project_y_up
 from ..core.rotor_builder import DISC_LIBRARY, TWO_PI, Bearing, BearingKind, Disc, Rotor, Seal, Selection, deflection
+from ..course.rotor_builder_trials import EMPTY
+from ..course.style import colors
 from . import coalesce
 from .edit_canvas import EditCanvas
-from .rotor_builder_trials import EMPTY
-from .style import colors
 
 PICK_PX = 8  # how near a click has to be to pick a part
 AXIAL = 4.0  # the 3D view's display length of the shaft

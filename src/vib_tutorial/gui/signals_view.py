@@ -14,9 +14,9 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.signals_trials import BODY_TIP
+from ..course.style import colors
 from .live_body import LiveMassView
-from .signals_trials import BODY_TIP
-from .style import colors
 
 SENSOR_SHARE = (0.12, 0.7)  # the case's width over the mass's side, smallest and largest
 

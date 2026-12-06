@@ -25,16 +25,16 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.practice import Placement, Prediction
+from ..course.maths import markup
+from ..course.style import colors, text_on
 from ..view_models.text import db as db  # re-exported for the pages
 from ..view_models.text import fmt as fmt
 from . import accessible, coalesce, drag, progress, weak
 from .axes import log_axes
 from .layouts import form_layout, plot_height
 from .live_label import LiveLabel as LiveLabel  # re-exported for the pages
-from .maths import markup
 from .notes_view import NotesBrowser
 from .panels import space_bar, spin
-from .style import colors, text_on
 from .theming import mute
 
 

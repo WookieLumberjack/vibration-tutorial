@@ -25,13 +25,13 @@ from ..core.rotor import RotorSystem
 from ..core.rotor_simulator import RPM
 from ..core.rotor_sweep import STATIONS
 from ..core.rotor_waterfall import SpectrumBlock, Waterfall
+from ..course.rotor_readouts import fmt_len
+from ..course.rotor_tips import BLOCK_TIP
+from ..course.style import colors
 from ..view_models.text import number as sig
 from . import weak
 from .layouts import FlowLayout, group, wrapped
 from .panels import spin
-from .rotor_readouts import fmt_len
-from .rotor_tips import BLOCK_TIP
-from .style import colors
 
 DOT = QtCore.Qt.PenStyle.DotLine
 MAX_LINES = 120  # at most this many spectra are drawn; more are thinned evenly

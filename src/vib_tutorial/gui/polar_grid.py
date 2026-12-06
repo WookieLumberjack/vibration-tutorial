@@ -23,8 +23,8 @@ import math
 import numpy as np
 import pyqtgraph as pg
 
+from ..course.style import colors
 from ..view_models.text import fmt
-from .style import colors
 
 SPOKE_DEG = 30
 RING_POINTS = 121

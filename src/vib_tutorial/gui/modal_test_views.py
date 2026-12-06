@@ -29,9 +29,9 @@ from ..core import (
     transfer,
 )
 from ..core.measurement import SINE_AMPLITUDE
+from ..course.style import colors
 from ..view_models.text import number as sig
 from .axes import log_axes
-from .style import colors
 from .theming import add_legend
 
 

@@ -110,7 +110,7 @@ def test_stepping_trials_while_presenting_shows_the_note_large(window):
     """B15: with the controls folded away, Alt+PgDown shows the step's note over the page; Esc hides it."""
     from PySide6 import QtWidgets
 
-    from vib_tutorial.gui import sim_trials
+    from vib_tutorial.course import sim_trials
 
     w = window
     w.show()

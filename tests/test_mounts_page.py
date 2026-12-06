@@ -14,7 +14,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
-from vib_tutorial.gui import mounts_trials, rigid_mounts  # noqa: E402
+from vib_tutorial.course import mounts_trials  # noqa: E402
+from vib_tutorial.gui import rigid_mounts  # noqa: E402
 from vib_tutorial.view_models import mounts as view  # noqa: E402
 
 

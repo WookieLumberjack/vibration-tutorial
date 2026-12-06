@@ -35,6 +35,7 @@ from ..core.torsional_startup import (
     running_torques,
     steady_speed,
 )
+from ..course.style import colors
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from . import weak
@@ -45,7 +46,6 @@ from .live_label import LiveLabel
 from .panels import spin
 from .plots import Decimator, decimate
 from .scrub import Scrub
-from .style import colors
 from .theming import add_legend, mute
 from .transport import speed_text
 

@@ -12,7 +12,7 @@ its critical speeds, the unbalance response's Bode plot, and the stability map; 
 picked part's share tinted, the part's own matrices, and the Theory. The page has its own model (core/rotor_builder.py) and swings the mode on its own frame loop while it
 shows.
 
-The trials and practice problems are gui/rotor_builder_trials.py's (re-exported here, where the practice window and
+The trials and practice problems are course/rotor_builder_trials.py's (re-exported here, where the practice window and
 the Theory tab look for them); the side view and the 3D whirl are gui/rotor_builder_views.py's `RotorCanvas` and
 `WhirlView`.
 """
@@ -57,8 +57,28 @@ from ..core.rotor_builder import (
 )
 from ..core.rotor_builder_sweep import N_BRANCHES, Sweep, lag, orbit, sweep, unbalance_response
 from ..core.undo import UndoStack
+from ..course import rotor_builder_figures
+from ..course.links import load_notes
+from ..course.rotor_builder_trials import (
+    EMPTY,
+    MATRICES,
+    SWINGS,
+    TAB_ASSEMBLY,
+    TAB_CAMPBELL,
+    TAB_ELEMENT,
+    TAB_STABILITY,
+    TAB_UNBALANCE,
+    TAB_WHIRL,
+    Matrix,
+    RotorTrial,
+    Swing,
+)
+from ..course.rotor_builder_trials import PROBLEMS as PROBLEMS
+from ..course.rotor_builder_trials import TRIALS as TRIALS
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import rotor_builder_figures, settle_plots, weak
+from . import settle_plots, weak
 from .frame_builder import matrix_html
 from .frame_loop import SWING_MS, FrameLoop
 from .layouts import FitColumns, FlowLayout, ResetButton, group
@@ -77,29 +97,10 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes
 from .recompute import Recompute
-from .rotor_builder_trials import (
-    EMPTY,
-    MATRICES,
-    SWINGS,
-    TAB_ASSEMBLY,
-    TAB_CAMPBELL,
-    TAB_ELEMENT,
-    TAB_STABILITY,
-    TAB_UNBALANCE,
-    TAB_WHIRL,
-    Matrix,
-    RotorTrial,
-    Swing,
-)
-from .rotor_builder_trials import PROBLEMS as PROBLEMS
-from .rotor_builder_trials import TRIALS as TRIALS
 from .rotor_builder_views import TOOL_HINTS, TOOLS, RotorCanvas, Tool, WhirlView
-from .style import colors
 from .theming import add_legend, mute
 from .transport import Transport
-from .trials_text import trials_html
 
 SWEEP_TABS = (TAB_CAMPBELL, TAB_UNBALANCE, TAB_STABILITY)
 RESPONSE_SPEEDS = 241  # the unbalance response's speeds, 0 to the top one

@@ -33,6 +33,8 @@ import pyqtgraph as pg
 from PySide6 import QtWidgets
 
 from ..core.stepping import FRAME_BUDGET, Budget
+from ..course.deriving_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
+from ..course.style import colors
 from ..view_models import deriving as view
 from ..view_models import live_disc_block as ldb
 from ..view_models import live_double_pendulum as ldp
@@ -43,7 +45,6 @@ from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from . import coalesce
 from .bindings import Bindings
-from .deriving_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from .deriving_view import DiscBlockView, DoublePendulumView
 from .frame_loop import FrameLoop
 from .free_body_view import FreeBodyView
@@ -51,7 +52,6 @@ from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, theory, 
 from .live_parts import ChangeMarks, EnergyTab, run_row
 from .plots import decimate
 from .scrub import Scrub
-from .style import colors
 from .theming import add_legend, mute
 from .transport import Transport
 

@@ -35,15 +35,16 @@ from ..core.modal import ModalResult, modal_analysis
 from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, number, pick, rounded
 from ..core.presets import tuned_mass_damper
+from ..course import complex_figures, maths
+from ..course.links import load_notes, page_link
+from ..course.style import colors
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, complex_figures, maths, weak
+from . import chain_page, coalesce, weak
 from .layouts import ColumnScroll, FlowLayout, form_layout, group, plot_height, wrapped
 from .lesson import TrialBox, cell, plot
-from .links import load_notes, page_link
 from .mode_swing import ModeSwing
 from .notes_view import NotesBrowser
 from .panels import spin
-from .style import colors
 from .tab_groups import LazyTabs
 from .theming import add_legend, mute
 

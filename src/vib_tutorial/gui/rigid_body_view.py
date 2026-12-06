@@ -33,11 +33,11 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import rotation
 from ..core.rigid_body import Body, Shape
+from ..course.style import colors
 from ..view_models.rigid_body import PATH_BODY, PATH_BOTH, PATH_SPACE, drag_kick
 from . import coalesce
 from .lesson import Dot
 from .orbit_view import OrbitView
-from .style import colors
 
 STRIPS = 24  # a cylinder's side, in flat faces
 BODY_AXES = 6  # the body's axes' color, colors.mass[k], as on the Gyroscope page

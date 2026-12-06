@@ -22,10 +22,10 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import colors
 from ..view_models.bases import MM, PLUCK, PlaneView
 from .drag import Grabbable
 from .lesson import Dot
-from .style import colors
 
 TIP_R = 2.2  # mm: an arrow's handle
 GRAB = 5.0  # mm: how near an arrow's tip a press takes it

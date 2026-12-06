@@ -34,12 +34,12 @@ from ..core.rotor import PlaneWeight
 from ..core.rotor_balance import PROBES, corrections, influence_matrix, weight, weight_parts
 from ..core.rotor_simulator import RPM
 from ..core.rotor_sweep import STATIONS, phase_degrees, probe, steady_vectors
+from ..course.style import colors
 from ..view_models.text import number as sig
 from . import weak
 from .layouts import FlowLayout, form_layout, group, plot_height, wrapped
 from .panels import spin
 from .polar_grid import PolarGrid
-from .style import colors
 from .tab_groups import Deferred
 from .theming import add_legend, mute
 

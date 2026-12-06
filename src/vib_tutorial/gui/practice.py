@@ -24,10 +24,11 @@ from typing import Any
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.practice import Problem, Question, check
-from . import links, notes_view
+from ..course import links
+from ..course.style import colors
+from . import notes_view
 from . import progress as progress_record  # the module; `progress()` here is the course map's counts
 from .notes_view import NotesBrowser
-from .style import colors
 from .theming import settings
 
 PROBLEM_ROLE = QtCore.Qt.ItemDataRole.UserRole  # (page, problem key) of a problem's item, (page, "") a page's

@@ -35,8 +35,12 @@ from ..core.test_planning import (
     spectrum_grid,
     undamped_modes,
 )
+from ..course import planning_figures
+from ..course.links import load_notes, page_link
+from ..course.style import MAX_DOF, colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, planning_figures, settle_plots
+from . import chain_page, coalesce, settle_plots
 from .layouts import FlowLayout
 from .lesson import (
     Form,
@@ -54,10 +58,7 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
-from .style import MAX_DOF, colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_PLACEMENT, TAB_NOISE, TAB_ODS, TAB_THEORY = range(4)
 UNIFORM = (1.0,) * 8

@@ -32,9 +32,9 @@ def page_html(name: str) -> str:
 
         return anchored(links.load_notes("glossary", glossary=glossary_html()))
     if name in links.NOTES_MODULES and "PySide6" not in sys.modules:  # a rebuilt page's notes, without Qt
-        html = importlib.import_module(f"vib_tutorial.gui.{links.NOTES_MODULES[name]}").NOTES_HTML
+        html = importlib.import_module(f"vib_tutorial.course.{links.NOTES_MODULES[name]}").NOTES_HTML
     elif name == "sdof_page":
-        from .sdof import notes_html
+        from ..gui.sdof import notes_html
 
         html = notes_html()  # its course map with the problems solved
     else:
