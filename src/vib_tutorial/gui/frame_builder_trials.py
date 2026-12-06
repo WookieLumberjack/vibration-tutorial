@@ -148,7 +148,8 @@ TRIALS = (
         "Two stories: the chain again",
         "Columns 50 × 20 mm, 1 m high, clamped; floors 1.5 m long, 100 × 20 mm, with 100 kg on each. The two sway "
         "modes are at 3.44 and 9.14 Hz. As a chain (the Simulation page's) each story is "
-        "<m>k = 2 × 12EI/ℓ<sup>3</sup></m> = 168 kN/m (<m>ℓ</m> = 1 m, a column's height), and each floor 131.4 kg "
+        "<m>k = 2 × 12EI/L<sub>c</sub><sup>3</sup></m> = 168 kN/m (<m>L<sub>c</sub></m> = 1 m, a column's height), and "
+        "each floor 131.4 kg "
         "(its 100 kg, the 23.6 kg floor beam, and half the columns, 7.9 kg): 3.52 and 9.21 Hz. The frame's are a "
         "little lower: its floors bend, so the columns' tops turn.",
         frame=storeys(),

@@ -860,8 +860,8 @@ SYMBOLS = (
     ),
     Symbol(
         "beam_wave",
-        "a, β<sub>n</sub>",
-        "a beam's √(EI/ρA), ω = aκ²; mode n's wavenumber, a root of its ends' equation",
+        "a, β<sub>n</sub>, f<sub>n</sub>",
+        "a beam's √(EI/ρA), ω = aκ²; mode n's wavenumber, a root of its ends' equation; its frequency",
         "m²/s, rad/m",
         "frame_page",
         "",
@@ -1975,8 +1975,8 @@ SYMBOLS = (
     ),
     Symbol(
         "L_member",
-        "L, ℓ",
-        "a finite element's length; a whole member's (the beam the elements cut)",
+        "L, L<sub>c</sub>",
+        "a finite element's length; a whole member's (a cantilever, a column: the beam the elements cut)",
         "m",
         "frame_page",
         "elements",
@@ -2026,8 +2026,25 @@ SYMBOLS = (
         "φ<sub>s</sub>",
         "a Timoshenko element's shear parameter, 12EI/κ<sub>s</sub>GAL²: shear's deflection over bending's",
         "–",
+        "rotor_page",
+        "beam-elements",
+    ),
+    Symbol(
+        "chi_shear",
+        "χ",
+        "a Timoshenko element's shear parameter, 12EI/κ<sub>s</sub>GAL²: shear's deflection over bending's (the "
+        "rotor pages' φ<sub>s</sub>)",
+        "–",
         "frame_page",
         "timoshenko",
+    ),
+    Symbol(
+        "member_forces",
+        "P, V, M<sub>b</sub>",
+        "a member's axial force (tension positive), its shear force and its bending moment",
+        "N, N, N·m",
+        "frame_page",
+        "member-forces",
     ),
     Symbol(
         "maxwell",

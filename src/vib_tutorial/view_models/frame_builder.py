@@ -80,8 +80,8 @@ MATRICES = tuple(Matrix)
 
 class Color(Enum):
     PLAIN = "Plain"
-    AXIAL = "Axial force N"
-    BENDING = "Bending moment M"
+    AXIAL = "Axial force"
+    BENDING = "Bending moment"
 
 
 COLORS = tuple(Color)
@@ -382,9 +382,9 @@ def _live_text(state: FrameState, run: LiveFrame, forces: np.ndarray, gain: floa
         if state.color is Color.AXIAL:
             k = int(np.argmax(np.abs(members[:, 0])))
             n = float(members[k, 0])
-            parts.append(f"Largest N now {fmt(abs(n), 'N')} ({'tension' if n >= 0 else 'compression'}).")
+            parts.append(f"Largest axial force now {fmt(abs(n), 'N')} ({'tension' if n >= 0 else 'compression'}).")
         else:
-            parts.append(f"Largest M now {fmt(float(np.abs(members[:, 1:]).max()), 'N·m')}.")
+            parts.append(f"Largest bending moment now {fmt(float(np.abs(members[:, 1:]).max()), 'N·m')}.")
     if run.held is not None:
         parts.append("Held: let go to pluck it.")
     elif state.shake:
@@ -508,19 +508,19 @@ def element_blocks(frame: Frame, assembly: Assembly, k: int, matrix: Matrix) -> 
     if e.kind.member or e.kind.link:
         c, s = math.cos(part.angle), math.sin(part.angle)
         lines.append(
-            f" ℓ = {fmt(part.length, 'm')}, γ = {number(math.degrees(part.angle), 4)}° (cos γ = {c:.3f}, "
+            f" L = {fmt(part.length, 'm')}, γ = {number(math.degrees(part.angle), 4)}° (cos γ = {c:.3f}, "
             f"sin γ = {s:.3f})."
         )
     if e.kind.member:
         sec, mat = e.section, e.material
         lines.append(
-            f" {mat.name}, A = {number(sec.area * 1e6, 4)} mm², I = {number(sec.inertia * 1e12, 4)} mm⁴: EA/ℓ = "
+            f" {mat.name}, A = {number(sec.area * 1e6, 4)} mm², I = {number(sec.inertia * 1e12, 4)} mm⁴: EA/L = "
             f"{fmt(mat.E * sec.area / part.length, 'N/m')}"
         )
         if e.kind is Kind.BEAM:
-            lines.append(f", EI/ℓ³ = {fmt(mat.E * sec.inertia / part.length**3, 'N/m')}")
+            lines.append(f", EI/L³ = {fmt(mat.E * sec.inertia / part.length**3, 'N/m')}")
             if frame.theory is Theory.TIMOSHENKO:
-                lines.append(f", φ<sub>s</sub> = 12EI/κ<sub>s</sub>GAℓ² = {number(part.phi)}")
+                lines.append(f", χ = 12EI/κ<sub>s</sub>GAL² = {number(part.phi)}")
         lines.append(".")
     elif e.kind is Kind.MASS:
         lines.append(f" m = {fmt(e.value, 'kg')}, J = {number(e.inertia, 4)} kg·m².")

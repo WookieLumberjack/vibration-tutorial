@@ -3927,6 +3927,13 @@ def test_frame_builder_worked_example():
     assert (1000 * 1000 / (3 * E * I), 1000 * 1000 / (2 * E * I)) == pytest.approx(
         (quoted("frame_builder", "3.048"), quoted("frame_builder", "4.571")), abs=5e-4
     )
+    from vib_tutorial.core.frame import member_forces
+
+    full = np.zeros(frame.n_dof)
+    full[a.free] = q
+    forces = member_forces(a, full)  # each beam's moment: F times the distance to the tip, no axial force
+    assert forces[:, 1] == pytest.approx([1000, 750, 500, 250], rel=1e-9) and abs(forces[3, 2]) < 1e-6
+    assert np.abs(forces[:, 0]).max() < 1e-6
     c = math.sqrt(E * I / (rho * A))
     roots = [scipy.optimize.brentq(lambda b: math.cos(b) * math.cosh(b) + 1, a, a + 2) for a in (1.0, 4.0, 7.0)]
     assert roots == pytest.approx(
