@@ -30,9 +30,8 @@ import numpy as np
 
 from ..core import rotation
 from ..core.rigid_body import MAX_STEPS_PER_ADVANCE, Body, Torque, Tumbler
-from .live_mass import EnergyRow, EnergyView
+from .live_run import EnergyRow, EnergyView, balance
 from .record import SampleBuffer
-from .text import fmt, number
 
 KICK_TIME = 0.05  # s a kick's impulse is spread over
 MARK_GAP = 0.25  # s: changes closer than this (a grip's drag) share one mark
@@ -173,17 +172,11 @@ def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
     changes = y[:, c["changes"]] - y[0, c["changes"]]
     taken_out = np.zeros_like(stored)
     start = float(stored[0])
-    residual = float(start + put_in[-1] + changes[-1] - stored[-1])
     rows = (
         EnergyRow("At the start", start, "muted"),
         EnergyRow("Put in by the kicks", float(put_in[-1]), "force"),
         EnergyRow("Changing the body", float(changes[-1]), "energy.added"),
         EnergyRow("Stored now (½ω·L)", float(stored[-1]), "energy.stored"),
     )
-    scale = max(abs(r.value) for r in rows)
-    text = (
-        f"Stored now {fmt(float(stored[-1]), 'J')}: what it started with, plus what the kicks did and the changes' "
-        f"own terms. It closes to {fmt(abs(residual), 'J', 2, smallest='p')}"
-        + (f" ({number(abs(residual) / scale, 2)} of the largest term)." if scale > 0 else ".")
-    )
-    return EnergyView(t, stored, start + put_in, taken_out, changes, rows, residual, text)
+    story = "what it started with, plus what the kicks did and the changes' own terms"
+    return balance(t, stored, start + put_in, taken_out, changes, rows, story)

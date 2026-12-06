@@ -38,7 +38,7 @@ from ..view_models import live_disc_block as ldb
 from ..view_models import live_double_pendulum as ldp
 from ..view_models.deriving import DISC, PENDULUM, DerivingTrial
 from ..view_models.free_body import ArrowScale
-from ..view_models.live_mass import EnergyView
+from ..view_models.live_run import EnergyView
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from . import coalesce

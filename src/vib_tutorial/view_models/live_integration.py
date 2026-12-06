@@ -47,6 +47,7 @@ import numpy as np
 
 from ..core.integration import TWO_PI, Model, Run, Scheme, closed_form
 from ..core.simulator import MAX_STEPS_PER_ADVANCE
+from .live_run import after
 from .record import SampleBuffer
 
 COLUMNS = ("x", "x2")  # the true motion's samples (x2: NaN without the stiff mode)
@@ -293,7 +294,4 @@ class LiveIntegration:
 
     def since_change(self, i: int) -> tuple[np.ndarray, np.ndarray]:
         """Slot i's steps after its last change: (t, columns)."""
-        b = self.steps[i]
-        t, y = b.t[: b.size], b.y[: b.size]
-        i0 = int(np.searchsorted(t, self.changed_at[i] + 1e-12))
-        return t[i0:], y[i0:]
+        return after(self.steps[i], self.changed_at[i])

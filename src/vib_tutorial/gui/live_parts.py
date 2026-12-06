@@ -23,7 +23,8 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.damping_models import MODELS
 from ..view_models.damping import ROLES, SHORT, LoopView, LossView
-from ..view_models.live_mass import EnergyView, energy_view
+from ..view_models.live_mass import energy_view
+from ..view_models.live_run import EnergyView
 from ..view_models.record import SampleBuffer
 from ..view_models.text import fmt
 from .layouts import FlowLayout, ResetButton
