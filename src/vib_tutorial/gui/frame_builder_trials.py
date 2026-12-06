@@ -144,7 +144,7 @@ TRIALS = (
         "A steel beam 1 m long and 200 mm deep (<m>ℓ/h</m> = 5), pinned and on a roller, in eight Timoshenko beams: "
         "441.0, 1539 and 2992 Hz in bending (1295 Hz stretches it); Euler–Bernoulli (Beams, on the left) gives "
         "469.1, 1877 and 4227. Shear and the sections' turning inertia soften it, the higher modes more: −6 %, "
-        "−18 %, −29 %. The Beams & plates page's closed forms are 440.8, 1529 and 2921 Hz.",
+        "−18 %, −29 %. The Continuous systems page's closed forms are 440.8, 1529 and 2921 Hz.",
         frame=dataclasses.replace(simply_supported(1.0, 8, DEEP), theory=Theory.TIMOSHENKO),
         grid=0.125,
         predict=Prediction(

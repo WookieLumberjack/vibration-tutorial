@@ -174,7 +174,7 @@ def group_speed(plate: Plate, f: float | np.ndarray) -> np.ndarray:
 
 
 def plate_modal_density(plate: Plate) -> float:
-    """Modes per Hz, S/2 √(ρh/D) (Beams & plates' asymptote): the same at every frequency."""
+    """Modes per Hz, S/2 √(ρh/D) (Continuous systems' asymptote for a plate): the same at every frequency."""
     return plate.area / (2 * plate.scale)
 
 

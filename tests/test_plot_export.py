@@ -112,13 +112,10 @@ def test_held_curves_stay_as_the_page_redraws_and_defaults_clears_them(main_wind
     page = getattr(w, name)
     w.pages.setCurrentWidget(page)
 
-    def trial(i: int) -> None:  # from code (a prediction isn't asked), or the Continuum's preset
-        if hasattr(page, "load_trial"):
-            page.load_trial(i)
-        else:
-            from vib_tutorial.gui.continuum import PRESETS
+    picks = {"continuum_page": (2, 4)}.get(name, (0, 1))  # two with the theory's curves drawn
 
-            page.load_preset(PRESETS[i].name)
+    def trial(i: int) -> None:  # from code (a prediction isn't asked)
+        page.load_trial(picks[i])
 
     trial(0)
     for _ in range(3):

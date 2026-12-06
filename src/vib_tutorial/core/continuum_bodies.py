@@ -723,11 +723,28 @@ class Waveguide(_Phased):
         self._base = self.drive_value(t) - old  # the pushed end's integral runs on
 
     def start(self, t: float, u: np.ndarray, v: np.ndarray) -> None:
-        """From a displacement and velocity at the cells: r = (u − D)/2, l = (u + D)/2, D = ∫v/c dx."""
+        """From a displacement and velocity at the cells: r = (u − D)/2, l = (u + D)/2, with D = P/Z, P = ∫μv dx
+        the momentum up to x and Z = μc the impedance there (dD/dx = v/c within a stretch). Still stretches have
+        r = K, l = −K, which every end and the joint pass on as they are only if K goes as 1/Z across the joint
+        (P is continuous there) and P's constant suits the ends: a matched end lets no wave in (l = 0 there), a
+        free end reflects r whole (D = 0 there). Else a still stretch would send out a front that isn't there."""
         self.t = t
-        d = _cumulative(v / self.speed, self.x)
+        mu = np.full(self.x.size, self.continuum.mass_per_length)
+        if self.junction is not None:
+            mu[self.junction + 1 :] = self.far.mass_per_length
+        z = mu * self.speed
+        p = _cumulative(mu * v, self.x)
+        if self.rho_right == 0.0:  # matched: no wave comes in, l(L) = 0
+            p = p - p[-1] - z[-1] * u[-1]
+        elif self.rho_right > 0 and not self.left_free:  # free right end: D(L) = 0
+            p = p - p[-1]
+        d = p / z
         self.r, self.l = 0.5 * (u - d), 0.5 * (u + d)
         self._r_in = 0.0
+        j = self.junction
+        if j is not None:  # the joint's cell: its l and the r arriving are the near side's, its r the far side's
+            self._r_in = float(self.r[j])
+            self.r[j] = 0.5 * (u[j] - p[j] / (self.far.mass_per_length * self.far.speed))
 
     def steps(self, until: float) -> list[float]:
         """Step on to `until` (whole steps); the times stepped to."""

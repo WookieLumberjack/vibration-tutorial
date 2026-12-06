@@ -201,14 +201,16 @@ def _live_sdof(trial: str):
     return setup
 
 
-def _waves(preset: str):
-    """A wave preset on the Continuous systems page's Waves tab (it starts the pulse); its speed is the page's."""
+def _live_continuum(trial: str):
+    """Continuous systems' trial `trial`, live (the continuum and its mesh, or the plate), at 1×."""
 
     def setup(w):
+        from vib_tutorial.gui import continuum
+
         page = w.continuum_page
         w.pages.setCurrentWidget(page)
-        page.load_preset(preset)
-        return page, float("nan")
+        page.load_trial(next(i for i, t in enumerate(continuum.TRIALS) if t.name.startswith(trial)))
+        return page, 1.0
 
     return setup
 
@@ -223,8 +225,6 @@ def stop(w, page) -> None:
 
         while _UNHELD:
             _UNHELD.pop().setCacheMode(QtWidgets.QGraphicsItem.CacheMode.DeviceCoordinateCache)
-    elif page is w.continuum_page:
-        page.waves_view.reset()
     elif hasattr(page, "_run"):
         page._run(False)
     elif page is w.sim_page and w.sim_page.force.active:
@@ -579,7 +579,14 @@ SCENARIOS = (
         _playback("quarter_car_page", "car_view"),
     ),
     Scenario(
-        "Continuous systems: a pulse on 40 beads", "the Waves tab's frame loop", _waves("Waves: a pulse on 40 beads")
+        "Continuous systems: a string shaken, its dispersion plot",
+        "both bodies live and sampled for the Dispersion plot (#478 Phase 4)",
+        _live_continuum("Building the dispersion curve"),
+    ),
+    Scenario(
+        "Continuous systems: a plate pushed at a point",
+        "the plate's image and its nodal lines every frame (#478 Phase 4)",
+        _live_continuum("A plate's nodal lines"),
     ),
     Scenario("Gyroscope: the first trial, Potential tab", "baseline for the Check tab", _gyroscope("TAB_POTENTIAL")),
     Scenario(

@@ -68,8 +68,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Substructuring (CMS) (`cms_page`): `gui/substructuring.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/cms.py`; `cms_trials.py`, its trials, problems and notes; `cms_matrices.py`, the Matrices tab; `cms_time.py` and `cms_recovery.py`, the Time response and Back expansion tabs' live runs; `view_tables.py` draws its and Modal coupling's tables); core `substructure`, `back_expansion`
   - Numerical integration (`integration_page`): `gui/integration.py` (#478 Phase 4, live: two schemes' masses stepping beside the true motion, Δt dragged on the spectral plots; its view model `view_models/integration.py`, stepping `view_models/live_integration.py`; `integration_trials.py`, its trials, problems and notes; the masses drawn by `live_body.py`); core `integration`
 - Continuous systems:
-  - Continuous systems (`continuum_page`): `gui/continuum.py` (with `continuum_waves_view.py`); core `continuum`, `continuum_waves`
-  - Beams & plates (`beams_page`): `gui/beams_plates.py`; core `beams_plates`
+  - Continuous systems (`continuum_page`): `gui/continuum.py` (#478 Phase 4, live, Beams & plates merged in: a string, bar, beam or plate above, the mesh that copies it below; its view model `view_models/continuum.py`, stepping `view_models/live_continuum.py`; `continuum_trials.py`, its trials, problems and notes; `continuum_view.py`, both bodies drawn with their grips, and the plate from above); core `continuum`, `continuum_bodies`, `beams_plates` (`continuum_waves`, the waveguide's reference)
   - Frame builder (`frame_page`): `gui/frame_builder.py` (with `frame_builder_trials.py`, its trials and problems; `frame_builder_canvas.py`, the canvas); core `frame`, `frame_response`
 - Signals and random:
   - Signals & spectra (`signals_page`): `gui/signals.py`; core `signals`

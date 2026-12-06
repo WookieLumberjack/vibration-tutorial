@@ -123,10 +123,15 @@
 - `core/continuum.py`: a string, a bar or an Euler–Bernoulli beam: the exact modes (the beam's from
   its ends' frequency equation), meshes of N elements with lumped, consistent or mixed mass, their
   dispersion (in closed form, or a node's Bloch wave), each mode's error and its convergence with
-  N, and the page's presets.
+  N.
+- `core/continuum_bodies.py`: the Continuous systems page's live bodies, each exact at any instant:
+  the continuum by its modes (a thick beam's frequencies Timoshenko's; a plate's), or d'Alembert's
+  waves where a matched end or a joint leaves no modes; the mesh by its own modes, or its state's with
+  a dashpot; a shaken or pushed end; and the wavenumber read off a driven pattern.
 - `core/continuum_waves.py`: a pulse on the continuum (a digital waveguide carrying d'Alembert's
   waves, with the ends, a dashpot and a step scattering them in closed form, or a beam's exact
-  modes) and on the mesh (stepped by its exact matrix exponential), and the wave presets.
+  modes) and on the mesh (stepped by its exact matrix exponential): the reference the live bodies
+  are checked against.
 - `core/pendulum.py`: pendulums (simple, a rod, a torsion disk, inverted): the exact period by
   quadrature, Duffing's estimate, the swing by `solve_ivp`, the phase plane's orbits, and a rod's
   best pivot.

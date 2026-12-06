@@ -259,12 +259,8 @@ COURSE = (
             (
                 "continuum_page",
                 "Continuous systems",
-                "a string, a bar or a beam cut into a chain: which of its modes to trust",
-            ),
-            (
-                "beams_page",
-                "Beams && plates",
-                "Timoshenko's thick beam, a plate's modes and nodal lines, and modal density",
+                "a string, a bar, a beam or a plate live beside the chain that copies it: dispersion, cut-off, "
+                "thick beams and modal density",
             ),
             (
                 "frame_page",
@@ -552,7 +548,6 @@ PAGE_TITLES = {
     "complex_page": "Complex modes page",
     "mounts_page": "Rigid body on mounts page",
     "continuum_page": "Continuous systems page",
-    "beams_page": "Beams & plates page",
     "coupling_page": "Modal coupling page",
     "cms_page": "Substructuring page",
     "integration_page": "Numerical integration page",
@@ -601,7 +596,6 @@ PAGE_CLASSES = {
     "cms_page": "substructuring.SubstructuringPage",
     "integration_page": "integration.IntegrationPage",
     "continuum_page": "continuum.ContinuumPage",
-    "beams_page": "beams_plates.BeamsPlatesPage",
     "frame_page": "frame_builder.FramePage",
     "signals_page": "signals.SignalsPage",
     "random_page": "random_vibration.RandomVibrationPage",
@@ -645,6 +639,7 @@ NOTES_MODULES = {
     "cms_page": "cms_trials",
     "mounts_page": "mounts_trials",
     "integration_page": "integration_trials",
+    "continuum_page": "continuum_trials",
 }
 
 

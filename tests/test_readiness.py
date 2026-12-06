@@ -637,6 +637,39 @@ def _integration() -> Ready:
     )
 
 
+def _continuum_views(state):
+    from vib_tutorial.view_models import continuum as v
+
+    run = v.live(state)
+    for _ in range(20):
+        run.advance(0.002)
+    bodies = (v.plate_view(run),) if state.plate else (v.body_view(run),)
+    return (
+        v.info(state),
+        v.mesh_text(state),
+        *bodies,
+        v.dispersion_view(state, run, False),
+        v.dispersion_view(state, run, True),
+        v.error_view(state),
+        v.density_view(state),
+    )
+
+
+def _continuum() -> Ready:
+    from vib_tutorial.gui import continuum_trials
+    from vib_tutorial.view_models.continuum import ContinuumState
+
+    return Ready(
+        "continuum_page",
+        lambda: ContinuumState("", ""),
+        lambda setup: ContinuumState("", "", **setup),
+        _continuum_views,
+        lambda: continuum_trials.TRIALS,
+        lambda: continuum_trials.PROBLEMS,
+        qt_free_notes=True,
+    )
+
+
 READY = {
     r.page: r
     for r in (
@@ -655,6 +688,7 @@ READY = {
         _cms(),
         _mounts(),
         _integration(),
+        _continuum(),
     )
 }
 QT_FREE_NOTES = ["glossary", *(name for name, r in READY.items() if r.qt_free_notes)]

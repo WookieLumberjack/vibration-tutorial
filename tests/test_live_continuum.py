@@ -240,3 +240,24 @@ def test_a_pushed_free_end_on_a_matched_string_moves_by_the_drives_amplitude():
     expected = 1e-3 * math.sin(cb.TWO_PI * 50.0 * live.t)
     assert u[0] == pytest.approx(expected, abs=2e-6) and w[0] == pytest.approx(expected, abs=2e-6)
     np.testing.assert_allclose(np.interp(nodes, x, u), w, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    "left, right, matched, joint", [(End.FIXED, End.FREE, True, None), (End.FIXED, End.FREE, True, 0.5),
+                                    (End.FIXED, End.FIXED, False, 0.5), (End.FREE, End.FIXED, False, 0.5)],
+)  # fmt: skip
+@pytest.mark.parametrize("at", [0.2, 0.7])
+def test_a_tap_on_a_waveguide_sends_out_only_its_own_fronts(left, right, matched, joint, at):
+    """A still stretch's waves (r = K, l = −K) are passed on unchanged by every end and the joint only when K
+    goes as 1/Z and suits the ends (`Waveguide.start`): else a matched end, a joint or a free end would send out
+    a front of its own. The waveguide and a fine mesh tapped alike agree, front for front."""
+    c = STRING.with_(left=left, right=right)
+    live = LiveContinuum(Setup(c, MeshSpec(400, matched=matched, joint_at=joint, joint_ratio=2.0), damping=0.0))
+    live.tap(at, 1.0)
+    plateau = 0.5 * TAP_WIDTH * 1.0 / (2 * c.speed / 2.0)  # ∫v/2c on the slower, heavier side: the largest
+    for t in (0.0, 0.002, 0.004, 0.012, 0.03):
+        while live.t < t - 1e-12:
+            live.advance(min(0.001, t - live.t))
+        x, u = live.continuum_shape()
+        nodes, w = live.mesh_shape()
+        assert np.max(np.abs(np.interp(nodes, x, u) - w)) < 0.15 * plateau, t

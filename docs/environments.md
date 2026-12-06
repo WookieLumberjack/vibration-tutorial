@@ -90,7 +90,7 @@ reversals (Step, Back, and Start on the run bar), the stack ringed and each cycl
 
 ## Vibro-acoustics & SEA
 
-How a vibrating panel makes sound. The panel is Beams & plates' simply supported rectangle, set in a
+How a vibrating panel makes sound. The panel is Continuous systems' simply supported rectangle, set in a
 baffle with air on one side. Its bending waves are slower than sound at low frequency and faster at high:
 they meet at the **critical frequency** f<sub>c</sub> = (c²/2π)√(ρh/D), 3.99 kHz for 3 mm of steel. Below
 it, neighboring half waves cancel each other's sound, and only a mode's corners or edges radiate. The
