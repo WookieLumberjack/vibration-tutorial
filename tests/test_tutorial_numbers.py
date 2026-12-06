@@ -1837,47 +1837,92 @@ def test_isolation_worked_example():
 
 
 def test_signals_trials():
-    from vib_tutorial.core.signals import (
-        Kind,
-        Source,
-        Window,
-        mass_loaded,
-        nearest_line_reading,
-        sample,
-        usable_band,
-        window_props,
-    )
-    from vib_tutorial.core.signals import spectrum as averaged
+    """Each trial's note on the live run (`view_models/live_signals.py`), as the page shows it; the notes' own
+    numbers on `core/signals.py`."""
+    import dataclasses
+    import math
 
-    def reading(source, f, window, block=1024, averages=1, filtered=True):
-        n = block + (averages - 1) * block // 2
-        _, x = sample(source, 1024.0, n, filtered)
-        return nearest_line_reading(averaged(x, 1024.0, block, window, quoted("signals", "50 %") / 100), f)[1]
+    from vib_tutorial.core.signals import Window, mass_loaded, nearest_line_reading, usable_band, window_props
+    from vib_tutorial.gui.signals_trials import TRIALS
+    from vib_tutorial.view_models import signals as v
 
-    assert reading(Source(f1=50.0, a2=0.0), 50.0, Window.RECTANGULAR) == pytest.approx(
-        quoted("signals", "1.000"), abs=5e-4
-    )
-    pair = Source(f1=50.5, f2=70.0, a2=0.001)
-    assert reading(pair, 50.5, Window.RECTANGULAR) == pytest.approx(0.64, abs=0.005)
-    assert reading(pair, 70.0, Window.RECTANGULAR) == pytest.approx(0.015, abs=0.0005)
-    assert reading(pair, 50.5, Window.HANN) == pytest.approx(0.85, abs=0.005)
-    assert reading(pair, 70.0, Window.HANN) == pytest.approx(0.0010, abs=0.00005)
-    assert reading(pair, 50.5, Window.FLAT_TOP) == pytest.approx(0.999, abs=0.0005)
-    flat = window_props(Window.FLAT_TOP)
-    assert flat.main_lobe == 5 and flat.enbw == pytest.approx(3.8, abs=0.05)
-    alias = Source(f1=900.0, a2=0.0)
-    assert reading(alias, 124.0, Window.HANN, filtered=False) == pytest.approx(quoted("signals", "1.000"), abs=5e-4)
-    assert reading(alias, 124.0, Window.HANN) == pytest.approx(0.0015, abs=0.00005)
-    assert 1024 / 2.56 == 400
-    assert 0.5**2 / 512 == pytest.approx(4.9e-4, abs=5e-6)
+    def trial(name):
+        return next(t for t in TRIALS if t.name == name)
+
+    def ran(state, seconds):
+        run = v.live(state)
+        while run.t < seconds:
+            run.advance(min(1.0, seconds - run.t + 1e-9))
+        spec = run.spectrum()
+        assert spec is not None
+        return run, spec
+
+    def line(spec, hz):
+        return float(spec.amplitude[round(hz / spec.df)])
+
+    # between lines, no window: 0.64 of the truth, and the leak 19 times the small tone
+    between = trial("A tone between lines")
+    run, spec = ran(between, 1.01)
+    big, small = run.tone_truth()
+    assert nearest_line_reading(spec, 50.5)[1] / big.acceleration == pytest.approx(0.64, abs=0.005)
+    assert -window_props(Window.RECTANGULAR).scalloping_db == pytest.approx(3.9, abs=0.05)
+    assert small.acceleration == pytest.approx(0.0012, abs=5e-5)
+    assert line(spec, 70.0) / small.acceleration == pytest.approx(19, abs=0.5)
+    # Hann, and flat top
+    windows = trial("Windows")
+    run, spec = ran(windows, 1.01)
+    big, small = run.tone_truth()
+    assert nearest_line_reading(spec, 50.5)[1] / big.acceleration == pytest.approx(0.85, abs=0.005)
+    assert -window_props(Window.HANN).scalloping_db == pytest.approx(1.4, abs=0.05)
+    assert line(spec, 70.0) / small.acceleration == pytest.approx(0.99, abs=0.005)
+    run, spec = ran(dataclasses.replace(windows, window=Window.FLAT_TOP), 1.01)
+    assert nearest_line_reading(spec, 50.5)[1] / big.acceleration == pytest.approx(0.999, abs=0.0005)
+    assert window_props(Window.FLAT_TOP).main_lobe == 5
+    # aliasing: 900 Hz at 124 Hz, 0.99 m/s²; filtered, 0.0015 of itself, −56 dB
+    alias = trial("Aliasing")
+    run, spec = ran(alias, 1.01)
+    (tone,) = run.tone_truth()
+    assert (1024 - 900, 1024 / 2, 1024 / 2.56) == (124, 512, 400)
+    assert line(spec, 124.0) == pytest.approx(0.99, abs=0.005) and tone.acceleration == pytest.approx(0.99, abs=0.005)
+    run, spec = ran(dataclasses.replace(alias, filtered=True), 1.01)
+    assert line(spec, 124.0) / tone.acceleration == pytest.approx(0.0015, abs=5e-5)
+    assert 20 * math.log10(line(spec, 124.0) / tone.acceleration) == pytest.approx(-56, abs=0.5)
+    # a tone in noise: 0.054 m/s² against levels of 0.019 (4096) and 0.077 (256), 2.8 times
+    noisy = trial("A tone in noise")
+    run = v.live(noisy)
+    (tone,) = run.tone_truth()
+    assert tone.acceleration == pytest.approx(0.054, abs=5e-4) and noisy.force1 == 0.05 and noisy.noise == 0.5
     hann = window_props(Window.HANN)
     for block, level in ((4096, 0.019), (256, 0.077)):
-        assert 2 * 0.5 * np.sqrt(hann.enbw / block) == pytest.approx(level, abs=0.0005)
-    assert 0.05 / 0.019 == pytest.approx(2.6, abs=0.05)
-    ringing = Source(Kind.RINGING, f1=50.0, zeta=0.01)
-    assert 2 * ringing.zeta * ringing.f1 == pytest.approx(1.0) and 1024 / 4096 == 0.25
+        assert 2 * 0.5 * math.sqrt(hann.enbw / block) == pytest.approx(level, abs=0.0005)
+    assert tone.acceleration / (2 * 0.5 * math.sqrt(hann.enbw / 4096)) == pytest.approx(2.8, abs=0.05)
+    # noise, averaged: a single block's line scatters by 100 %; 64 averages, an eighth; the mode 1.2 Hz wide
+    averaged = trial("Noise, averaged")
+    assert 1 / math.sqrt(averaged.averages) == 1 / 8 and averaged.fs / averaged.block == 4
+    assert 2 * v.zeta(averaged) * v.natural_hz(averaged) == pytest.approx(1.2, abs=0.05)
+    assert v.natural_hz(averaged, loaded=False) == pytest.approx(30, abs=0.01)
+    # a struck mode: 49.75 Hz, 1 Hz wide, four lines across it in a 4 s block; its peak on the truth
+    struck = trial("A struck mode")
+    assert v.natural_hz(struck, loaded=False) == pytest.approx(50, abs=0.005) and v.zeta(struck) == pytest.approx(
+        0.01, abs=5e-5
+    )
+    assert v.natural_hz(struck) == pytest.approx(49.75, abs=0.005)
+    assert 2 * v.zeta(struck) * v.natural_hz(struck) == pytest.approx(1, abs=0.01)
+    assert struck.fs / struck.block == 0.25
+    run, spec = ran(struck, 4.1)
+    truth = v.spectrum_view(run, struck).truth.y
+    assert float(np.max(spec.amplitude)) == pytest.approx(float(np.max(truth)), rel=0.03)
+    # a chirp: blocks of 0.25 s, 75 % overlap, Δf Δt = 1
+    chirp = trial("A chirp's spectrogram")
+    assert chirp.block / chirp.fs == 0.25 and chirp.overlap == 75 and (chirp.fs / chirp.block) * 0.25 == 1
+    # a heavy accelerometer: 49.75 Hz to 44.72 Hz, √(1/1.25) of 50 Hz
+    heavy = trial("A heavy accelerometer")
+    assert v.natural_hz(heavy) == pytest.approx(44.72, abs=0.005) == 50 * math.sqrt(1 / 1.25)
+    assert usable_band(0.01) == pytest.approx(0.22, abs=0.005) and 0.218 * 30000 == pytest.approx(6.5e3, abs=60)
+
+    # the notes' own numbers
+    assert quoted("signals", "50 %") == 50
     assert usable_band(0.01) == pytest.approx(quoted("signals", "0.22"), abs=0.005)
-    assert 0.218 * 30000 == pytest.approx(6.5e3, abs=60)
     assert usable_band(0.7, accelerometer=False) == pytest.approx(quoted("signals", "1.7"), abs=0.05)
     assert usable_band(0.7, accelerometer=False) * quoted("signals", "4.5") == pytest.approx(
         7.6, abs=0.05

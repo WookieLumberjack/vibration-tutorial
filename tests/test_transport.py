@@ -36,7 +36,7 @@ def test_the_bar_follows_the_page_and_says_when_nothing_runs(main_window):
     w.run_bar.run.click()  # the simulation's Pause
     _settle(w)
     assert w.run_bar.run.isChecked() == sim.controls.run.isChecked()
-    w.show_page("signals_page")  # spectra of a signal: nothing plays
+    w.show_page("planning_page")  # where to put sensors: nothing plays
     _settle(w)
     assert w.run_bar.source is None and not w.run_bar.run.isEnabled() and "Nothing" in w.run_bar.what.text()
     w.show_page("sim_page")

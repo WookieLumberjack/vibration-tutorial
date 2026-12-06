@@ -11,15 +11,20 @@ The pages in the order the app's tabs take them.
 
 ## Signals & spectra
 
-Before the measuring pages, the signal processing they use. An analog signal (two tones, a chirp or a
-struck mode, plus noise) is sampled, with or without an anti-alias filter, cut into blocks, windowed and
-averaged, as a peak amplitude spectrum or a PSD, with each tone's true amplitude marked where it should
-show. Its tabs compare the windows' spectra (rectangular, Hann, flat top: main lobe, sidelobes,
-scalloping loss, noise bandwidth), draw a spectrogram, and show the transducers as base-excited
-oscillators: an accelerometer below its resonance, a seismometer above it, and a sensor's mass lowering
-the mode it measures.
+Before the measuring pages, the signal processing they use, on one channel. A body (a mass on its spring
+and damper, an accelerometer on it) runs live: a shaker drives it with two tones, a chirp or a random force,
+and a hammer strikes it (click the mass, or at each block's start, as a triggered test does); m, k and c
+change as it runs, on its grips and in the boxes. Both channels (the acceleration and the force) are sampled
+as it runs, through an anti-alias filter or not, and the analyzer builds the spectrum by hand: the samples
+fall as dots on the block filling now with its window drawn over it, and each full block joins the average,
+read as a peak amplitude or a PSD against the truth (each tone's true value where it should show, folded if
+it's above Nyquist; a random force's or a triggered blow's true spectrum through the body; the measurement
+noise's expected level). Its tabs compare the windows' spectra (rectangular, Hann, flat top: main lobe,
+sidelobes, scalloping loss, noise bandwidth), fill a spectrogram as the blocks land, and show the
+accelerometer as a base-excited oscillator (true below its resonance; a seismometer above it) whose mass
+lowers the mode it measures. The two channels' ratio, an FRF, is the [Virtual modal test](testing.md#virtual-modal-test)'s.
 
-![Signals & spectra page: a tone of 1 m/s² at 50.5 Hz, half-way between lines, and one of 0.001 m/s² at 70 Hz, through a Hann window: the big tone reads 0.849 (−1.42 dB, the scalloping loss) and its skirts fall fast enough that the small one reads 0.0010; beside it the three windows' spectra about a line](images/signals_spectra.png)
+![Signals & spectra page: the body jiggled by a random force of RMS 1 N, its accelerometer sampled at 1024 Hz in blocks of 256 through a Hann window; 63 blocks averaged, the PSD lies on the dashed truth with its peak at the body's 30 Hz mode and falls away past 400 Hz, where the anti-alias filter cuts in](images/signals_spectra.png)
 
 ## Random vibration
 

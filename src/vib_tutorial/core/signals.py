@@ -183,7 +183,7 @@ def block_power(x: np.ndarray, w: np.ndarray) -> np.ndarray:
 def scaled(power: np.ndarray, fs: float, w: np.ndarray, blocks: int) -> Spectrum:
     """Averaged line powers (`block_power`'s mean) as a peak amplitude spectrum and a one-sided PSD."""
     block = w.size
-    one_sided = np.full(power.size, 2.0)
+    one_sided = np.full(power.shape[-1], 2.0)  # a row a block, or one row
     one_sided[0] = 1.0
     if block % 2 == 0:
         one_sided[-1] = 1.0
