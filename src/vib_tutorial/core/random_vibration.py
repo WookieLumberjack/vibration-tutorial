@@ -38,6 +38,12 @@ right when they are well apart). It misses what isn't resonant: a mass line unde
 (acceleration = force / mass far above the modes), modes outside the band, and the cross
 terms of close modes.
 
+A live run's input (`view_models/live_random.py`) can't be flat with nothing outside its band: it's made as it
+runs, from white knots `step` apart, linear between, through a filter with Butterworth `edges` at f_lo and f_hi
+(`band_filter`). `RandomInput.psd` with `edges` is what that makes, the filter's |B|² times the knots' sinc⁴(f h),
+so everything here (H G Hᴴ, its moments, Miles' equation at each mode's own input) is the truth for the run. Its
+skirts reach past the band (`reach`, followed down SKIRT_DB), and the grid with them.
+
 Statistics
 ----------
 A Gaussian response is described by its RMS σ and, for how often it does things, by its
@@ -120,6 +126,7 @@ BLOCKS_IN_RECORD = 16  # Welch's blocks in a suggested record (31 half-overlappi
 MAX_SAMPLES = 400_000  # kept, per record
 CHUNK = 1 << 15
 BLOCKS = tuple(2**k for k in range(8, 18))  # Welch's block lengths
+SKIRT_DB = 80.0  # dB: a band's skirts (with Butterworth edges) are followed down this far
 
 
 class Input(enum.Enum):
@@ -143,12 +150,16 @@ class RandomInput:
     f_lo: float = 0.0
     f_hi: float = 10.0
     mass: int = 0
+    edges: int = 0  # Butterworth poles at each of the band's edges (a live run's); 0: flat, nothing outside
+    step: float = 0.0  # s: white knots this far apart, linear between (a live run's FOH input); 0: none
 
     def __post_init__(self) -> None:
         if not self.level > 0:
             raise ValueError("the level must be positive")
         if not 0 <= self.f_lo < self.f_hi:
             raise ValueError("the band needs 0 ≤ f_lo < f_hi")
+        if self.edges and self.kind is Input.BASE and self.f_lo <= 0:
+            raise ValueError("a shaken base needs a band from above 0 Hz: below it, the base would wander off")
 
     @property
     def si_level(self) -> float:
@@ -156,14 +167,26 @@ class RandomInput:
         return self.level * G * G if self.kind is Input.BASE else self.level
 
     def psd(self, f) -> np.ndarray:
-        """The one-sided PSD in SI at f."""
+        """The one-sided PSD in SI at f: flat across the band, or, with `edges`, the band's filter's |B|² times the
+        knots' sinc⁴(f h)."""
         f = np.asarray(f, dtype=float)
-        return np.where((f >= self.f_lo) & (f <= self.f_hi), self.si_level, 0.0)
+        if not self.edges:
+            return np.where((f >= self.f_lo) & (f <= self.f_hi), self.si_level, 0.0)
+        knots = np.sinc(f * self.step) ** 4 if self.step else 1.0
+        return self.si_level * band_gain(self, f) * knots
 
     @property
     def rms(self) -> float:
-        """The input's RMS: N, or g for the base."""
+        """The input's RMS: N, or g for the base (the flat band's: its nominal one, with `edges`)."""
         return math.sqrt(self.level * (self.f_hi - self.f_lo))
+
+    @property
+    def reach(self) -> tuple[float, float]:
+        """The frequencies (Hz) the input reaches: the band, or with `edges` its skirts too, down to SKIRT_DB."""
+        if not self.edges:
+            return self.f_lo, self.f_hi
+        spread = 10.0 ** (SKIRT_DB / (20.0 * self.edges))  # where an edge's |B|² is SKIRT_DB down
+        return self.f_lo / spread, self.f_hi * spread
 
     def patterns(self, system: ChainSystem) -> np.ndarray:
         """Each independent input's force on the masses per unit of it, a column each."""
@@ -208,6 +231,38 @@ class Output:
         return r
 
 
+def band_filter(inp: RandomInput) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The band's filter as a state space (A, b, c), white noise in, the input out: Butterworth low-pass of `edges`
+    poles at f_hi, and high-pass at f_lo if it's above 0, unit gain across the band."""
+    import scipy.signal  # deferred: scipy.signal adds to startup
+
+    z, p, k = _band_zpk(inp)
+    A, B, C, D = scipy.signal.zpk2ss(z, p, k)
+    if np.any(D):
+        raise ValueError("the band's filter must not pass the noise straight through")
+    return A, B[:, 0], C[0]
+
+
+def band_gain(inp: RandomInput, f) -> np.ndarray:
+    """|B(i2πf)|², the band's filter's power gain at f (Hz)."""
+    z, p, k = _band_zpk(inp)
+    s = 1j * TWO_PI * np.asarray(f, dtype=float)
+    num = k * np.prod(s[..., None] - np.asarray(z, dtype=complex), axis=-1) if len(z) else k * np.ones_like(s)
+    return np.abs(num / np.prod(s[..., None] - p, axis=-1)) ** 2
+
+
+def _band_zpk(inp: RandomInput) -> tuple[np.ndarray, np.ndarray, float]:
+    import scipy.signal
+
+    if not inp.edges:
+        raise ValueError("a flat band has no filter")
+    z, p, k = scipy.signal.butter(inp.edges, TWO_PI * inp.f_hi, analog=True, output="zpk")
+    if inp.f_lo > 0:
+        zh, ph, kh = scipy.signal.butter(inp.edges, TWO_PI * inp.f_lo, btype="highpass", analog=True, output="zpk")
+        z, p, k = np.concatenate([z, zh]), np.concatenate([p, ph]), k * kh
+    return np.asarray(z), np.asarray(p), float(k)
+
+
 def linear(system: ChainSystem) -> ChainSystem:
     """The chain without its friction: random vibration needs it linear."""
     return ChainSystem(system.masses, system.stiffness, system.damping)
@@ -233,14 +288,16 @@ def response_psd(system: ChainSystem, inp: RandomInput, out: Output, f: np.ndarr
 
 
 def frequency_grid(inp: RandomInput, result: ModalResult) -> np.ndarray:
-    """The band's lines: uniform, with more packed across each mode's half-power width inside it."""
-    lo = inp.f_lo if inp.f_lo > 0 else min(1e-3 * inp.f_hi, 1e-3)
-    parts = [np.linspace(lo, inp.f_hi, GRID_POINTS)]
+    """The lines the input reaches (its band, or its skirts too): uniform, with more packed across each mode's
+    half-power width among them."""
+    lo, hi = inp.reach
+    lo = lo if lo > 0 else min(1e-3 * inp.f_hi, 1e-3)
+    parts = [np.linspace(lo, hi, GRID_POINTS)]
     for m in result.modes:
         z = m.zeta_modal
         if m.fn_hz > 0 and math.isfinite(z) and z > 0:
             f = m.fn_hz * (1.0 + max(z, 1e-4) * np.linspace(-MODE_REACH, MODE_REACH, MODE_POINTS))
-            parts.append(f[(f >= lo) & (f <= inp.f_hi)])
+            parts.append(f[(f >= lo) & (f <= hi)])
     return np.unique(np.concatenate(parts))
 
 
@@ -282,7 +339,7 @@ def miles(
         if not (fn > 0 and math.isfinite(z) and z > 0 and inp.f_lo <= fn <= inp.f_hi):
             continue
         phi = m.shape_mass_normalized
-        g_q = float(np.sum((phi @ b) ** 2)) * inp.si_level
+        g_q = float(np.sum((phi @ b) ** 2)) * float(inp.psd(fn))  # the input at the mode's own frequency
         w = m.omega_n
         sigma_q = math.sqrt(0.5 * math.pi * fn * g_q / (2.0 * z)) / (w * w)
         sigma = abs(row @ phi) * sigma_q
