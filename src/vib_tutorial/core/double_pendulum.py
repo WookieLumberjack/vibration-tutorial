@@ -56,6 +56,7 @@ import scipy.integrate
 import scipy.linalg
 
 from .foh import free
+from .model import second_order
 from .ode import rk4_step_floats
 
 TWO_PI = 2.0 * math.pi
@@ -227,7 +228,7 @@ def swing(p: DoublePendulum, start: tuple[float, float], duration: float = 20.0,
     t = np.arange(round(duration * fs) + 1) / fs
     whole = _whole(p, start, t)
     m = matrices(p)
-    A = np.block([[np.zeros((2, 2)), np.eye(2)], [-np.linalg.solve(m.M, m.K), np.zeros((2, 2))]])
+    A = second_order(m.M, np.zeros((2, 2)), m.K)[0]
     linear = free(A, 1.0 / fs, t.size - 1, np.array([start[0], start[1], 0.0, 0.0]))
     kinetic, potential = p.energies(*whole.T)
     rest = float(sum(p.energies(0.0, 0.0, 0.0, 0.0)))
@@ -293,8 +294,7 @@ def rk4(p: DoublePendulum, z: np.ndarray, h: float, n: int) -> np.ndarray:
 def linear_system(p: DoublePendulum) -> np.ndarray:
     """A in z' = Az for small swings, z = (θ₁, θ₂, θ̇₁, θ̇₂): M, C and K from Lagrange's T, D and V."""
     m = matrices(p)
-    Minv = np.linalg.inv(m.M)
-    return np.block([[np.zeros((2, 2)), np.eye(2)], [-Minv @ m.K, -Minv @ damping(p)]])
+    return second_order(m.M, damping(p), m.K)[0]
 
 
 def momenta(p: DoublePendulum, th1: float, th2: float, w1: float, w2: float) -> np.ndarray:

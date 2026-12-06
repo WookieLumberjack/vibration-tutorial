@@ -38,6 +38,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 
 from .foh import respond
+from .model import second_order
 from .sdof import TWO_PI
 
 G = 9.80665  # m/s²
@@ -178,9 +179,7 @@ class Isolator:
             A = np.array([[0.0, 1.0, 0.0], [-(k + k1) / m, 0.0, k1 / m], [k1 / c, 0.0, -k1 / c]])
             return A, np.array([[0.0], [1.0 / m], [0.0]]), np.array([k + k1, 0.0, -k1])
         M, C, K = self._two_stage()
-        Minv = np.linalg.inv(M)
-        A = np.block([[np.zeros((2, 2)), np.eye(2)], [-Minv @ K, -Minv @ C]])
-        B = np.concatenate([np.zeros(2), Minv[:, 0]])[:, None]
+        A, B = second_order(M, C, K, inputs=np.array([1.0, 0.0]))
         k2, c2 = K[1, 1] - K[0, 0], C[1, 1] - C[0, 0]
         return A, B, np.array([0.0, k2, 0.0, c2])
 
@@ -297,10 +296,8 @@ def live_system(iso: Isolator) -> LiveSystem:
         return LiveSystem(A, B, np.array([k + k1, 0.0, -k1]), np.array([0.0, -k, 0.0]), 1)
     M, C, K = iso._two_stage()
     k2, c2 = K[1, 1] - K[0, 0], C[1, 1] - C[0, 0]
-    Minv = np.linalg.inv(M)
-    A = np.block([[np.zeros((2, 2)), np.eye(2)], [-Minv @ K, -Minv @ C]])
     inputs = np.array([[1.0, 0.0, 0.0], [0.0, k2, c2]])  # the force on each mass from f, g and ġ
-    B = np.vstack([np.zeros((2, 3)), Minv @ inputs])
+    A, B = second_order(M, C, K, inputs=inputs)
     return LiveSystem(A, B, np.array([0.0, k2, 0.0, c2]), np.array([0.0, -k2, -c2]), 2)
 
 

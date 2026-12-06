@@ -221,18 +221,32 @@ def drag_shape(system: ChainSystem, x: np.ndarray, dof: int, x_dof: float) -> np
     return y
 
 
+def second_order(
+    M: np.ndarray,
+    C: np.ndarray,
+    K: np.ndarray,
+    G: np.ndarray | None = None,
+    inputs: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """(A, B): M q'' + (C + G) q' + K q = E u as z' = A z + B u, z = [q, q'], with A = [[0, I], [−M⁻¹K, −M⁻¹(C + G)]]
+    and B = [0; M⁻¹E]. E (`inputs`, n × inputs, or one column as a vector) maps the inputs to the generalized
+    forces: a force on each coordinate by default (E = I). G is a gyroscopic (skew) matrix, added to the damping.
+    Every model's first-order form is this one: M⁻¹ by one `solve`, never an inverse."""
+    M = np.atleast_2d(np.asarray(M, dtype=float))
+    n = M.shape[0]
+    D = np.asarray(C, dtype=float) if G is None else np.asarray(C, dtype=float) + G
+    E = np.eye(n) if inputs is None else np.asarray(inputs, dtype=float).reshape(n, -1)
+    rates = np.linalg.solve(M, np.hstack([np.asarray(K, dtype=float).reshape(n, n), D.reshape(n, n), E]))
+    A = np.zeros((2 * n, 2 * n))
+    A[:n, n:] = np.eye(n)
+    A[n:, :n] = -rates[:, :n]
+    A[n:, n:] = -rates[:, n : 2 * n]
+    return A, np.vstack([np.zeros((n, E.shape[1])), rates[:, 2 * n :]])
+
+
 def state_space(system: ChainSystem) -> tuple[np.ndarray, np.ndarray]:
-    """First-order form z' = A z + B f with z = [x, v].
+    """First-order form z' = A z + B f with z = [x, v] (`second_order`).
 
     B maps a force vector (one entry per mass) into the state derivative.
     """
-    _M, C, K = system.matrices()
-    n = system.n
-    Minv = np.diag(1.0 / system.masses)
-    A = np.zeros((2 * n, 2 * n))
-    A[:n, n:] = np.eye(n)
-    A[n:, :n] = -Minv @ K
-    A[n:, n:] = -Minv @ C
-    B = np.zeros((2 * n, n))
-    B[n:, :] = Minv
-    return A, B
+    return second_order(*system.matrices())

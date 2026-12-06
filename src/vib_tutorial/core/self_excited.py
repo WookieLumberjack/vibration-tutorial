@@ -32,6 +32,7 @@ from typing import Any
 import numpy as np
 
 from . import native
+from .model import second_order
 from .ode import Rhs, rk4
 
 TWO_PI = 2.0 * math.pi
@@ -367,9 +368,7 @@ class Flutter:
 
     def poles(self, speed: float) -> np.ndarray:
         """The four eigenvalues of the section at this speed, the two with Im ≥ 0 first by frequency."""
-        M, C, K = self.matrices(speed)
-        Mi = np.linalg.inv(M)
-        A = np.block([[np.zeros((2, 2)), np.eye(2)], [-Mi @ K, -Mi @ C]])
+        A = second_order(*self.matrices(speed))[0]
         lam = np.linalg.eigvals(A)
         return lam[np.argsort(-lam.imag)]
 
@@ -421,9 +420,7 @@ class Flutter:
         """The least stable oscillating mode at this speed: its pole λ (Im > 0), and its plunge h and pitch θ as
         complex amplitudes (the motion is Re(h e^{λt}), Re(θ e^{λt})), scaled so the larger of |h|/b and |θ| is 1
         and θ is real (h's phase is then its lead on the pitch). (0, 0, 0) when no mode oscillates."""
-        M, C, K = self.matrices(speed)
-        Mi = np.linalg.inv(M)
-        A = np.block([[np.zeros((2, 2)), np.eye(2)], [-Mi @ K, -Mi @ C]])
+        A = second_order(*self.matrices(speed))[0]
         lam, vec = np.linalg.eig(A)
         up = np.flatnonzero(lam.imag > 1e-9)
         if not up.size:

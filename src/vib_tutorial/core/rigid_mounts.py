@@ -67,6 +67,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .modal import normal_modes
+from .model import second_order
 
 DOF = ("x", "y", "z", "roll", "pitch", "yaw")
 TWO_PI = 2.0 * math.pi
@@ -437,9 +438,7 @@ def live_system(layout: Layout, drive: Drive, rpm: float) -> LiveSystem:
     mounts = layout.mounts()
     K, M, C = stiffness_matrix(mounts), layout.body.mass_matrix(), layout.damping()
     G = drive.gyroscopic(rpm)
-    Minv = np.diag(1.0 / np.diag(M))
-    A = np.block([[np.zeros((6, 6)), np.eye(6)], [-Minv @ K, -Minv @ (C + G)]])
-    B = np.vstack([np.zeros((6, 6)), Minv])
+    A, B = second_order(M, C, K, G)
     KT = np.vstack([m.stiffness() @ m.transform() for m in mounts])  # (12, 6)
     return LiveSystem(A, B, np.hstack([KT, layout.beta() * KT]))
 

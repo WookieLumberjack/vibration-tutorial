@@ -54,6 +54,7 @@ import numpy as np
 import scipy.linalg
 
 from .foh import respond
+from .model import second_order
 
 TWO_PI = 2.0 * math.pi
 RIDE_PER_PERIOD = 60  # the ride's samples per period of the faster mode (and per bump's passing, at least)
@@ -260,10 +261,10 @@ def ride(car: Car, bump: Bump, lead: float = 0.3) -> Ride:
     """
     m = matrices(car, Coordinates.CENTRE)
     E = car.deflections()
-    Mi = np.linalg.inv(m.M)
     Ek, Ec = E.T @ np.diag([car.k_front, car.k_rear]), E.T @ np.diag([car.c_front, car.c_rear])
-    A = np.block([[np.zeros((2, 2)), np.eye(2)], [-Mi @ m.K, -Mi @ m.C]])
-    B = np.vstack([Mi @ Ec, Mi @ (Ek - m.C @ Mi @ Ec)])
+    A, Bk = second_order(m.M, m.C, m.K, inputs=Ek)
+    MiEc = np.linalg.solve(m.M, Ec)
+    B = np.vstack([MiEc, Bk[2:] - np.linalg.solve(m.M, m.C @ MiEc)])
     fast = modes(car)[1].frequency
     h = min(1.0 / (RIDE_PER_PERIOD * fast), bump.length / bump.speed / RIDE_PER_PERIOD)
     leaves = lead + (car.wheelbase + bump.length) / bump.speed

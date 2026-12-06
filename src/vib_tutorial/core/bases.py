@@ -36,6 +36,7 @@ import numpy as np
 import scipy.linalg
 
 from .foh import free
+from .model import second_order
 from .simulator import quadratic_integrals
 from .stepping import StepClock
 
@@ -115,10 +116,8 @@ def direction(degrees: float) -> np.ndarray:
 
 
 def state_matrix(M: np.ndarray, C: np.ndarray, K: np.ndarray) -> np.ndarray:
-    """A in z' = Az, z = [x, v]."""
-    n = M.shape[0]
-    Minv = np.linalg.inv(M)
-    return np.block([[np.zeros((n, n)), np.eye(n)], [-Minv @ K, -Minv @ C]])
+    """A in z' = Az, z = [x, v] (`model.second_order`'s)."""
+    return second_order(M, C, K)[0]
 
 
 class Steps:
