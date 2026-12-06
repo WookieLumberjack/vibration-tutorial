@@ -5193,7 +5193,7 @@ def test_no_table_splits_its_width_evenly():
     import pathlib
 
     gui = pathlib.Path(__file__).parents[1] / "src" / "vib_tutorial" / "gui"
-    assert [p.name for p in sorted(gui.glob("*.py")) if "ResizeMode.Stretch" in p.read_text()] == []
+    assert [p.name for p in sorted(gui.glob("*.py")) if "ResizeMode.Stretch" in p.read_text(encoding="utf-8")] == []
 
 
 def test_the_oma_and_cms_tables_show_their_cells_whole_at_1280_px(main_window):

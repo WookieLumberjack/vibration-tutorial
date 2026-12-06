@@ -58,6 +58,7 @@ import numpy as np
 import scipy.linalg
 
 from .bases import state_matrix, unit
+from .modal import SIGN_TIE
 
 BASES = ("mass", "undamped", "state")
 LEAST_SWING = 1e-3  # a guessed shape's λ swings at least this of |λ| (`fitted_eigenvalue`)
@@ -109,12 +110,13 @@ class StateMode:
 
 def _as_real(p: np.ndarray) -> complex:
     """The factor that scales the complex displacements p to unit length and turns them as real as they go: pᵀp real
-    and positive, the larger of the real parts positive."""
+    and positive, the larger of the real parts positive (the first, if they tie)."""
     n = float(np.linalg.norm(p))
     turn = cmath.exp(-0.5j * cmath.phase(complex(p @ p))) / n
     q = p * turn
-    lead = int(np.argmax(np.abs(q.real)))
-    return turn if q.real[lead] > 0 else -turn
+    size = np.abs(q.real)
+    lead = int(np.argmax(size >= (1 - SIGN_TIE) * size.max()))  # the first of a tie (a symmetric chain's ±): as
+    return turn if q.real[lead] > 0 else -turn  # `fix_signs`, or the last bit of LAPACK's rounding picks the sign
 
 
 def _real_shape(y: np.ndarray) -> np.ndarray:
