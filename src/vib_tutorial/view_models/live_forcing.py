@@ -66,7 +66,6 @@ TOLERANCE = 0.005  # the two estimates' relative difference that counts as stead
 FITTED = 50  # harmonics fitted in a window, whatever's shown
 SUB = 128  # points a step the force is averaged over
 QUIET = 0.01  # a pulse lands its peak only if the mass was within this of the pulse's own response, at rest
-MARK_GAP = 0.25  # s: changes closer than this share one mark
 COLUMNS = ("x", "v", "f")
 COL = {name: i for i, name in enumerate(COLUMNS)}
 
@@ -104,6 +103,8 @@ class LiveForcing(LiveRun):
     capacity: int = 400_000
 
     def __post_init__(self) -> None:
+        self.edits: list[float] = []  # the changes' marks (`LiveRun.mark`)
+        self.changed_at = 0.0
         self.record = SampleBuffer(len(COLUMNS), self.capacity)
         self.clock = StepClock()
         self.reset()
@@ -119,9 +120,7 @@ class LiveForcing(LiveRun):
         self._next_blow = math.inf  # a hammer train's next blow
         self.held_at: float | None = None
         self.since = 0.0  # the last reset, let-go or change of m, k or c: where Duhamel's integral starts
-        self.changed_at = 0.0
-        self.edits: list[float] = []
-        self.record.clear()
+        self.clear_run()
         self.clock.reset()
         self._steps: dict[float, FohSteps] = {}
 
@@ -132,13 +131,6 @@ class LiveForcing(LiveRun):
     @property
     def v(self) -> float:
         return float(self.z[1])
-
-    def _changed(self) -> None:
-        self.changed_at = self.t
-        if self.edits and self.t - self.edits[-1] < MARK_GAP:
-            self.edits[-1] = self.t
-        else:
-            self.edits.append(self.t)
 
     def force_at(self, t: np.ndarray) -> np.ndarray:
         """Every force acting at the times t but the impulses (N)."""
@@ -186,7 +178,7 @@ class LiveForcing(LiveRun):
         if pulse.kind is PulseKind.IMPULSE:
             self._hit(pulse.amplitude)
         self._steps = {}
-        self._changed()
+        self.mark_change()
         return push
 
     def release(self) -> None:
@@ -195,7 +187,7 @@ class LiveForcing(LiveRun):
             if p.end == math.inf and p.pulse.kind in (PulseKind.STEP, PulseKind.RAMP):
                 p.end = self.t
         self._steps = {}
-        self._changed()
+        self.mark_change()
 
     def holding(self) -> bool:
         """A step or a ramp is being held."""
@@ -221,7 +213,7 @@ class LiveForcing(LiveRun):
             else math.inf
         )
         self._steps = {}
-        self._changed()
+        self.mark_change()
 
     def set_params(self, osc: Oscillator) -> None:
         """m, k or c changed as it runs (see the module)."""
@@ -232,7 +224,7 @@ class LiveForcing(LiveRun):
         self.osc = osc
         self._steps = {}
         self.since = self.t
-        self._changed()
+        self.mark_change()
 
     def hold(self, x: float) -> None:
         self.held_at = x
@@ -243,7 +235,7 @@ class LiveForcing(LiveRun):
             return
         self.held_at = None
         self.since = self.t
-        self._changed()
+        self.mark_change()
 
     def _hit(self, impulse: float) -> None:
         self.z[1] += impulse / self.osc.mass

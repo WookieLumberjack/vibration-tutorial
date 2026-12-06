@@ -242,9 +242,8 @@ class LiveMass(LiveRun):
     def reset(self) -> None:
         """Back to t = 0 at rest, the record cleared, the parameters and the drive as they are."""
         self.sim.reset()
-        self.record.clear()
+        self.clear_run()
         self.held = None
-        self.changed_at = 0.0
         self.clock.reset()
         self._apply_drive(self.drive)
 

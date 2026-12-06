@@ -93,8 +93,7 @@ class LivePendulum(LiveRun):
         self.ghost_omega *= ratio
         self.pendulum = p
         self.changes += self.stored - before
-        self.edits.append(self.t)
-        self.changed_at = self.t
+        self.mark_change()
 
     def hold(self, theta: float) -> None:
         """A hand holds the pendulum still at θ (see the module); the ghost is set there too."""
@@ -109,12 +108,10 @@ class LivePendulum(LiveRun):
 
     def reset(self) -> None:
         """Back to t = 0 hanging (or standing) still, the record and the books cleared, the pendulum as it is."""
-        self.record.clear()
+        self.clear_run()
         self.clock.reset()
         self.t = self.theta = self.omega = self.ghost = self.ghost_omega = 0.0
         self.held = None
-        self.changed_at = 0.0
-        self.edits = []
         self.dissipated = self.released = self.changes = 0.0
 
     def advance(self, duration: float) -> int:

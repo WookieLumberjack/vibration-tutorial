@@ -1,7 +1,9 @@
 """What every live model shares (#574 item 1): its record since the last change, and its energy books.
 
 A live model (`live_mass`, `live_pendulum`, `live_bases`, ...) keeps a `SampleBuffer` record and `changed_at`, the
-time of the last change that starts something new (the system, the drive, a let-go). `LiveRun.since_change` is the
+time of the last change that starts something new (the system, the drive, a let-go), set by `mark_change`, which
+marks it on the time plots too (`edits`; a drag's run of changes is one mark). A reset's `clear_run` clears them.
+What a hold keeps and a reset puts back differs by model, so `hold`, `let_go` and `reset` stay each model's own. `LiveRun.since_change` is the
 record after it: the samples stepped under what the reader set last, not the one sample at `changed_at` stepped
 before the change (`after`, `side="right"`; the Single oscillator, Pendulums and Forcing took it in, a sample of the
 old system, till #574).
@@ -17,6 +19,7 @@ model's tests check its balance closes.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 
@@ -31,11 +34,48 @@ def after(record: SampleBuffer, t0: float) -> tuple[np.ndarray, np.ndarray]:
     return t[i0:], y[i0:]
 
 
-class LiveRun:
-    """A live model's record (`record`) and the time of its last change (`changed_at`), which it sets."""
+class _Clocked(Protocol):
+    """What `LiveRun`'s methods use: a model's `t` and `edits` may be its stepper's (read-only properties)."""
 
     record: SampleBuffer
     changed_at: float
+
+    @property
+    def t(self) -> float: ...
+
+    @property
+    def edits(self) -> list[float]: ...
+
+    def mark(self) -> None: ...
+
+
+MARK_GAP = 0.25  # s: changes closer than this (a grip's drag) share one mark on the time plots
+
+
+class LiveRun:
+    """A live model's record (`record`), its clock (`t`), the time of its last change (`changed_at`) and the
+    changes' marks (`edits`, for the time plots)."""
+
+    record: SampleBuffer
+    changed_at: float
+
+    def mark(self: _Clocked) -> None:
+        """A change's mark now: a drag's run of changes, each within MARK_GAP of the last, is one mark."""
+        if self.edits and self.t - self.edits[-1] < MARK_GAP:
+            self.edits[-1] = self.t
+        else:
+            self.edits.append(self.t)
+
+    def mark_change(self: _Clocked, at: float | None = None) -> None:
+        """A change now (or something new from `at`, if later): measured from, and marked."""
+        self.changed_at = max(self.t if at is None else at, self.changed_at)
+        self.mark()
+
+    def clear_run(self: _Clocked) -> None:
+        """The record, the last change and the marks cleared (a reset's)."""
+        self.record.clear()
+        self.changed_at = 0.0
+        self.edits.clear()  # in place: a model's may be its stepper's (`LiveMass.edits`)
 
     def since_change(self) -> tuple[np.ndarray, np.ndarray]:
         """The record's samples after the last change (`changed_at`): (t, columns)."""

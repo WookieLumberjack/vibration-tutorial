@@ -120,8 +120,7 @@ class LiveDoublePendulum(LiveRun):
         self.pendulum = p
         self._maps = {}
         self.changes += self.stored - before
-        self.edits.append(self.t)
-        self.changed_at = self.t
+        self.mark_change()
 
     def hold(self, th1: float, th2: float) -> None:
         """A hand holds the rods still at (θ₁, θ₂); the ghost there too, the twin TWIN further over."""
@@ -138,13 +137,11 @@ class LiveDoublePendulum(LiveRun):
 
     def reset(self) -> None:
         """Back to t = 0 hanging still, the record and books cleared, the pendulum as it is."""
-        self.record.clear()
+        self.clear_run()
         self.clock.reset()
         self.t = 0.0
         self.z, self.ghost, self.twin = np.zeros(4), np.zeros(4), np.zeros(4)
         self.held = None
-        self.changed_at = 0.0
-        self.edits = []
         self.dissipated = self.released = self.changes = 0.0
 
     def advance(self, duration: float) -> int:
