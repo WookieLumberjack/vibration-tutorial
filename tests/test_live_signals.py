@@ -20,6 +20,9 @@ from vib_tutorial.view_models.live_signals import (
     LiveSignals,
     Sensor,
     accelerance,
+    accelerances,
+    blow_spectrum,
+    random_psd,
     steps_a_sample,
 )
 
@@ -209,3 +212,43 @@ def test_accelerance_is_the_massed_bodys():
     body, sensor = Body.tuned(30.0, 0.02), Sensor(mass=0.0001, hz=1e6)
     w = 2 * math.pi * 30.0
     assert abs(accelerance(body, sensor, 30.0)) == pytest.approx(w * w / (body.damping * w), rel=1e-3)
+
+
+def test_the_random_forces_rms_and_psd():
+    live = LiveSignals(
+        excitation=Excitation(drive=Drive.NOISE, random=2.0),
+        acquisition=Acquisition(fs=4096.0, block=1024, channel=Channel.FORCE, filtered=False, averages=200),
+    )
+    while live.t < 40.0:
+        live.advance(1.0)
+    _, y = live.samples.window(100.0)
+    assert float(np.sqrt(np.mean(y[:, 1] ** 2))) == pytest.approx(2.0, rel=0.02)
+    spec = live.spectrum()
+    assert spec is not None
+    fs = 4096.0  # unfiltered, what lies above Nyquist folds back onto it: the samples' truth is the folded PSD
+    truth = sum(random_psd(2.0, np.abs(spec.freqs + k * fs)) for k in range(-6, 7))
+    band = (spec.freqs > 10) & (spec.freqs < 1500)
+    assert np.mean(spec.psd[band] / truth[band]) == pytest.approx(1.0, rel=0.02)
+    hz = np.linspace(0, 1e5, 400001)
+    assert np.sum(random_psd(1.0, hz)) * (hz[1] - hz[0]) == pytest.approx(1.0, rel=1e-3)
+
+
+def test_accelerances_and_the_blow():
+    body, sensor = Body.tuned(30.0, 0.02), Sensor()
+    hz = np.array([10.0, 30.0, 50.0])
+    np.testing.assert_allclose(accelerances(body, sensor, hz), [accelerance(body, sensor, f) for f in hz])
+    T = 0.002
+    assert blow_spectrum(100.0, T, np.array([0.0]))[0] == pytest.approx(100.0 * 2 * T / math.pi)
+    t = np.linspace(0, T, 20001)
+    f = 250.0  # ωT = π: the formula's 0/0, worked out at a nudge
+    direct = np.trapezoid(100.0 * np.sin(np.pi * t / T) * np.exp(-2j * np.pi * f * t), t)
+    assert blow_spectrum(100.0, T, np.array([f]))[0] == pytest.approx(direct, abs=1e-6)
+
+
+def test_each_block_joins_the_history():
+    live = LiveSignals(acquisition=Acquisition(block=256, overlap=0.5))
+    live.advance(1.0)
+    assert len(live.history) == live.blocks == 7
+    mids = [t for t, _ in live.history]
+    assert np.allclose(np.diff(mids), 128 / 1024)
+    assert mids[0] == pytest.approx((1 + 127.5) / 1024)  # the first sample at 1/f_s, the middle (N − 1)/2 on

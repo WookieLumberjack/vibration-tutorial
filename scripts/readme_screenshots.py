@@ -1102,7 +1102,23 @@ def vibration_isolation():
 
 
 def signals_spectra():
-    lesson("signals_page", 2, "signals_spectra")  # a Hann window finds the small tone
+    """The body jiggled by a random force, live: 63 blocks of 256 averaged, the PSD on its dashed truth (the 30 Hz
+    mode), the anti-alias filter's roll-off past 400 Hz."""
+    from PySide6 import QtWidgets
+
+    from vib_tutorial.gui import signals
+
+    w = window()
+    page = w.signals_page
+    w.pages.setCurrentWidget(page)
+    page.load_trial(next(i for i, t in enumerate(signals.TRIALS) if t.name == "Noise, averaged"))
+    page.step(8.0)
+    page._run(False)
+    settle()
+    for label in page.findChildren(QtWidgets.QLabel):
+        if label.isVisible() and len(label.text()) > 40:
+            print(" ", label.text())
+    save(w, "signals_spectra")
 
 
 def pendulums():

@@ -641,6 +641,7 @@ NOTES_MODULES = {
     "integration_page": "integration_trials",
     "continuum_page": "continuum_trials",
     "frame_page": "frame_builder_trials",
+    "signals_page": "signals_trials",
 }
 
 

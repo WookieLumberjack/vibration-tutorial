@@ -22,7 +22,9 @@ reading) and the force, each through its filter or not (`Acquisition.filtered`),
 (overlapping by `overlap`), windows each, and keeps the line powers of the last `averages` of them
 (`core/signals.block_power`); `spectrum()` is their mean, scaled as `core/signals.spectrum` scales it (so a live
 spectrum reads what that function reads of the same record: the tests check it). `filling()` is the block
-filling now. With `Excitation.auto_hit` the hammer strikes as each block starts: a triggered impact measurement.
+filling now, `history` each block's line powers (the spectrogram). The truths a spectrum is read against:
+`accelerances` (the body's, the sensor on it), `blow_spectrum` (a blow's force) and `random_psd` (the random
+force's: white knots, linear between, scaled so its RMS is `Excitation.random`). With `Excitation.auto_hit` the hammer strikes as each block starts: a triggered impact measurement.
 
 What the reader does, and what each does to the run (the interaction logic, here rather than in Qt handlers):
 
@@ -38,7 +40,7 @@ What the reader does, and what each does to the run (the interaction logic, here
 - `advance(duration)`: run on. It's a `stepping.Stepper`.
 
 What's drawn from it: `trace` (every step: the body's and the seismic mass's displacement, the analog reading and
-force), `samples` (every sample: the two channels as sampled), `spectrum()`, `filling()`, `tone_truth()` (each
+force, then the two as the filters pass them: what the sampler sees), `samples` (every sample: the two channels as sampled), `spectrum()`, `filling()`, `tone_truth()` (each
 tone's true acceleration and force, for the spectrum to mark).
 
 Working on it: Qt-free (the package's docstring); `tests/test_live_signals.py` checks the tones exact on a line,
@@ -63,12 +65,14 @@ from .record import SampleBuffer
 
 TWO_PI = 2.0 * math.pi
 SAMPLES_A_PERIOD = 16  # steps a period of the fastest thing in the force or the filters
-NOISE_RATE = 8192.0  # Hz: the random force's knots, linear between (white to about a third of this)
+NOISE_RATE = 7919.0  # Hz: the random force's knots, linear between (white to about a third of this; a prime, so no sampling rate lands every sample on a knot)
 MAX_STEPS = 200_000  # in one `advance`
 P = 20  # the plant's states: y, ẏ, w, ẇ, the acceleration's filter (8), the force's (8)
 ACC_FILTER = slice(4, 4 + FILTER_POLES)
 FORCE_FILTER = slice(4 + FILTER_POLES, 4 + 2 * FILTER_POLES)
-TRACE_COLUMNS = ("body", "seismic mass", "reading", "force")
+TRACE_COLUMNS = ("body", "seismic mass", "reading", "force", "reading filtered", "force filtered")
+HISTORY = 240  # blocks kept for the spectrogram
+KNOT_SCALE = math.sqrt(1.5)  # linear between unit knots has a variance of 2/3: the force's RMS is `random`
 SAMPLE_COLUMNS = ("acceleration", "force")
 
 
@@ -90,7 +94,7 @@ class Body:
 
     mass: float = 1.0
     stiffness: float = 35_530.6  # 30 Hz with 1 kg
-    damping: float = 15.08  # ζ = 2 %
+    damping: float = 7.54  # ζ = 2 %
 
     @staticmethod
     def tuned(hz: float, zeta: float, mass: float = 1.0) -> Body:
@@ -221,6 +225,29 @@ def model(
     return A, B, reading, force
 
 
+def accelerances(body: Body, sensor: Sensor, hz: np.ndarray) -> np.ndarray:
+    """The body's acceleration per newton of force at each frequency (m/s² per N), the sensor's mass on it."""
+    A, B, _, _ = model(body, sensor, Excitation(drive=Drive.NONE), 1024.0)
+    w = TWO_PI * np.asarray(hz, dtype=float)
+    M = 1j * w[:, None, None] * np.eye(4) - A[:4, :4]
+    x = np.linalg.solve(M, np.broadcast_to(B[:4], (w.size, 4))[..., None])[..., 0]
+    return -w * w * x[:, 0]
+
+
+def blow_spectrum(force: float, tip: float, hz: np.ndarray) -> np.ndarray:
+    """A half-sine blow's Fourier transform F(f) (N·s): of `force` N over `tip` s."""
+    u = TWO_PI * np.asarray(hz, dtype=float) * tip
+    near = np.abs(u * u - math.pi**2) < 1e-9
+    u = np.where(near, math.pi + 1e-6, u)
+    return force * math.pi * tip * (1.0 + np.exp(-1j * u)) / (math.pi**2 - u * u)
+
+
+def random_psd(rms: float, hz: np.ndarray) -> np.ndarray:
+    """The random force's one-sided PSD (N²/Hz): white knots `NOISE_RATE` a second, linear between, so
+    3σ²/R · sinc⁴(f/R), whose area is σ²."""
+    return 3.0 * rms * rms / NOISE_RATE * np.sinc(np.asarray(hz, dtype=float) / NOISE_RATE) ** 4
+
+
 def accelerance(body: Body, sensor: Sensor, hz: float) -> complex:
     """The body's acceleration per newton of force at `hz` (m/s² per N), the sensor's mass on it: the truth a
     tone's line should read."""
@@ -298,6 +325,7 @@ class LiveSignals:
         self._pending_t = np.zeros(0)
         self._pending = np.zeros(0)
         self._powers: deque[np.ndarray] = deque()
+        self.history: deque[tuple[float, np.ndarray]] = deque(maxlen=HISTORY)  # (mid-time, line powers) a block
         self._sum = np.zeros(self.acquisition.block // 2 + 1)
         self._window = window(self.acquisition.window, self.acquisition.block)
         self.blocks = 0  # blocks taken since the restart
@@ -402,7 +430,7 @@ class LiveSignals:
             self._knot0, self._knots = first, np.zeros(0)
         need = last - self._knot0 + 1 - self._knots.size
         if need > 0:
-            self._knots = np.concatenate([self._knots, self._noise_rng.standard_normal(need)])
+            self._knots = np.concatenate([self._knots, KNOT_SCALE * self._noise_rng.standard_normal(need)])
         drop = first - self._knot0
         if drop > 0:
             self._knots, self._knot0 = self._knots[drop:], first
@@ -442,7 +470,7 @@ class LiveSignals:
         z = foh.run(Phi, G0, G1, u, self.x)
         out = z @ self._out.T
         out[:, 1] += u  # (the FOH force reaches the force's filter through B)
-        self.trace.extend(t[1:], np.column_stack([z[1:, 0], z[1:, 2], out[1:, 0], out[1:, 1]]))
+        self.trace.extend(t[1:], np.column_stack([z[1:, 0], z[1:, 2], out[1:, 0], out[1:, 1], out[1:, 2], out[1:, 3]]))
         # the samples: every K steps from the last
         first = self.K - self._since
         idx = np.arange(first, n + 1, self.K)
@@ -485,6 +513,7 @@ class LiveSignals:
         while self._pending.size >= acq.block:
             power = block_power(self._pending[: acq.block], self._window)
             self._powers.append(power)
+            self.history.append((float(self._pending_t[0] + 0.5 * (acq.block - 1) / acq.fs), power))
             self._sum += power
             while len(self._powers) > acq.averages:
                 self._sum -= self._powers.popleft()
@@ -497,6 +526,24 @@ class LiveSignals:
         if not self._powers:
             return None
         return scaled(self._sum / len(self._powers), self.acquisition.fs, self._window, len(self._powers))
+
+    @property
+    def averaged(self) -> int:
+        """Blocks in the average now (up to `averages`)."""
+        return len(self._powers)
+
+    def next_sample(self) -> float:
+        """When the next sample is taken (s)."""
+        return self.t + (self.K - self._since) * self.h
+
+    def spectrogram(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(each kept block's mid-time, the lines' frequencies, a row a block of their peak amplitudes)."""
+        if not self.history:
+            return np.empty(0), np.empty(0), np.empty((0, 0))
+        times = np.array([t for t, _ in self.history])
+        power = np.stack([p for _, p in self.history])
+        spec = scaled(power, self.acquisition.fs, self._window, 1)  # row by row: the same scaling
+        return times, spec.freqs, spec.amplitude
 
     def filling(self) -> tuple[np.ndarray, np.ndarray]:
         """(t, x) of the block filling now (under one block's samples)."""

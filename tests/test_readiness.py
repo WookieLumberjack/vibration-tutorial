@@ -702,6 +702,41 @@ def _frame() -> Ready:
     )
 
 
+def _signals_views(state):
+    from vib_tutorial.view_models import signals as v
+
+    run = v.live(state)
+    run.hit()
+    while run.blocks < 2:
+        run.advance(0.5)
+    return (
+        v.info(state),
+        v.acquisition_note(state),
+        v.time_view(run, state),
+        v.spectrum_view(run, state),
+        v.free_body(run),
+        v.readout(run, state),
+        v.windows_view(state),
+        v.spectrogram_view(run, state),
+        v.sensor_view(state),
+    )
+
+
+def _signals() -> Ready:
+    from vib_tutorial.gui import signals_trials
+    from vib_tutorial.view_models.signals import SignalsState
+
+    return Ready(
+        "signals_page",
+        lambda: SignalsState("", ""),
+        lambda setup: SignalsState("", "", **setup),
+        _signals_views,
+        lambda: signals_trials.TRIALS,
+        lambda: signals_trials.PROBLEMS,
+        qt_free_notes=True,
+    )
+
+
 READY = {
     r.page: r
     for r in (
@@ -722,6 +757,7 @@ READY = {
         _integration(),
         _continuum(),
         _frame(),
+        _signals(),
     )
 }
 QT_FREE_NOTES = ["glossary", *(name for name, r in READY.items() if r.qt_free_notes)]
