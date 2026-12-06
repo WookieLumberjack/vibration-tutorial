@@ -454,3 +454,11 @@ def identify(
     complex_fit = fit(ident.modes, ident.synthesize(freqs) if ident.modes else np.zeros_like(H))
     real_fit = fit(*real_mode_lsfd(freqs, H, poles)) if poles else complex_fit
     return IdentificationResult(freqs, H, exact, [m.index - 1 for m in fitted], complex_fit, real_fit)
+
+
+def match_poles(poles: np.ndarray, reference: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(rows, cols): each pole paired with the reference pole it's nearest, relatively, one to one (the assignment
+    with the least total |λ − λ_ref| / |λ_ref|)."""
+    cost = np.abs(poles[:, None] - reference[None, :]) / np.abs(reference[None, :])
+    rows, cols = scipy.optimize.linear_sum_assignment(cost)
+    return rows, cols

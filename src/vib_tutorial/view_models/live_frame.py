@@ -45,7 +45,6 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-import scipy.linalg
 
 from ..core import foh
 from ..core.frame import TWO_PI, Assembly, Frame, FrameError, Modes, assemble, member_forces, modes
@@ -134,7 +133,7 @@ class LiveFrame:
         self.assembly: Assembly = assemble(frame)
         self.result: Modes | None = None
         self.model: StateModel | None = None
-        self._phis: dict[tuple, np.ndarray] = {}
+        self._phis: foh.MapCache[np.ndarray] = foh.MapCache()
         try:
             self.result = modes(frame, self.assembly)
             self.model = exact_model(frame, self.assembly, self.result)
@@ -193,20 +192,15 @@ class LiveFrame:
         assert self.model is not None, "only a frame that runs steps"
         drives = self._drives()
         key = (h, self.drive) if drives else (h,)
-        if key not in self._phis:
-            n = self.model.size
-            if drives:
-                omega = TWO_PI * self.drive.hz
-                A = np.zeros((n + 2, n + 2))
-                A[:n, :n] = self.model.A
-                A[:n, n] = self.model.B[:, self.drive.index] * self.drive.force
-                A[n, n + 1], A[n + 1, n] = omega, -omega  # (s, c)' = Ω (c, −s): s = sin θ
-            else:
-                A = self.model.A
-            if len(self._phis) > 8:
-                self._phis.clear()
-            self._phis[key] = scipy.linalg.expm(A * h)
-        return self._phis[key]
+        m, drive = self.model, self.drive
+
+        def make() -> np.ndarray:
+            if not drives:
+                return foh.transition(m.A, h)
+            # s = sin θ: the drive's two states under the frame
+            return foh.transition(foh.with_harmonic(m.A, m.B[:, drive.index] * drive.force, TWO_PI * drive.hz), h)
+
+        return self._phis.get(key, make)
 
     # ------------------------------------------------------------- the state, every DOF's
     def _force(self) -> np.ndarray:

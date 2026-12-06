@@ -40,7 +40,7 @@ import numpy as np
 
 from ..core.damping_models import Matched, Model
 from ..core.practice import Placement, Prediction
-from ..core.sdof import TWO_PI, Oscillator, frequency_grid, receptance
+from ..core.sdof import TWO_PI, Oscillator, frequency_grid, monotone, receptance
 from .live_mass import FORCE, UNBALANCE, Drive, Params
 from .plot import Curve
 from .recorder import Point
@@ -241,16 +241,14 @@ def _joined(points: Sequence[Point], p: Params, kind: int) -> tuple[Curve, Curve
     by_f = sorted(points, key=lambda q: q.freq_hz)
     if len({q.freq_hz for q in by_f}) < 2 or len(by_f) != len({q.freq_hz for q in by_f}):
         return Curve.empty(), Curve.empty(), Curve.empty()
-    from scipy.interpolate import PchipInterpolator  # here: the page opens without SciPy's interpolate
-
     f = np.array([q.freq_hz for q in by_f])
     h = np.array([q.response for q in by_f])
     u = np.log(f)
     fine_u = np.concatenate([*(np.linspace(a, b, JOIN_STEPS, endpoint=False) for a, b in pairwise(u)), u[-1:]])
     fine_f = np.exp(fine_u)
-    amp = np.exp(PchipInterpolator(u, np.log(_amplification(p, kind, f, h)))(fine_u))
-    lag = PchipInterpolator(u, _lag(h))(fine_u)
-    re, im = PchipInterpolator(u, h.real)(fine_u), PchipInterpolator(u, h.imag)(fine_u)
+    amp = np.exp(monotone(u, np.log(_amplification(p, kind, f, h)), fine_u))
+    lag = monotone(u, _lag(h), fine_u)
+    re, im = monotone(u, h.real, fine_u), monotone(u, h.imag, fine_u)
     return Curve(fine_f, amp), Curve(fine_f, lag), Curve(re, im)
 
 

@@ -53,7 +53,7 @@ import scipy.linalg
 import scipy.optimize
 
 from .complex_modes import Complexity, complexity
-from .foh import free
+from .foh import free, with_harmonic
 from .frame import TWO_PI, Assembly, Frame, FrameError, Modes, assemble, condense, modes
 from .modal import mac, state_receptance
 
@@ -310,11 +310,8 @@ def response(model: StateModel, load: Load, t: np.ndarray) -> np.ndarray:
         A[:n, :n], A[:n, n] = model.A, b
         z0 = np.zeros(n + 1)
         z0[n] = 1.0
-    else:  # (s, c)' = Ω (c, −s) from (0, 1): s = sin Ωt
-        omega = TWO_PI * load.hz
-        A = np.zeros((n + 2, n + 2))
-        A[:n, :n], A[:n, n] = model.A, b
-        A[n, n + 1], A[n + 1, n] = omega, -omega
+    else:  # (s, c) from (0, 1): s = sin Ωt
+        A = with_harmonic(model.A, b, TWO_PI * load.hz)
         z0 = np.zeros(n + 2)
         z0[n + 1] = 1.0
     h = float(t[1] - t[0]) if t.size > 1 else 0.0

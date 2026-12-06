@@ -21,6 +21,8 @@ cached `LinearSteps`, as it steps a frame at a time with an energy ledger.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Hashable
+
 import numpy as np
 import scipy.linalg
 
@@ -58,6 +60,11 @@ def respond(A: np.ndarray, B: np.ndarray, h: float, u: np.ndarray, z0: np.ndarra
     B, u = _inputs(B, u)
     Phi, G0, G1 = foh_discretize(A, B, h)
     return _steps(Phi, G0, G1, u, z0)
+
+
+def transition(A: np.ndarray, h: float) -> np.ndarray:
+    """Φ = e^{A h}: z' = A z's exact step over h."""
+    return scipy.linalg.expm(A * h)
 
 
 def free(A: np.ndarray, h: float, steps: int, z0: np.ndarray) -> np.ndarray:
@@ -100,6 +107,36 @@ def drift_reference(Phi: np.ndarray, drive: np.ndarray, z0: np.ndarray) -> np.nd
     for k in range(1, len(z)):
         z[k] = Phi @ z[k - 1] + drive[k - 1]
     return z
+
+
+def with_harmonic(A: np.ndarray, b: np.ndarray, omega: float) -> np.ndarray:
+    """A sine drive as two more states: z' = A z + b sin Ωt becomes w' = A' w for w = (z, s, c), with
+    (s, c)' = Ω (c, −s), so that from (s, c) = (sin θ, cos θ) the drive is s and e^{A' h} steps it exactly."""
+    n = A.shape[0]
+    out = np.zeros((n + 2, n + 2))
+    out[:n, :n], out[:n, n] = A, b
+    out[n, n + 1], out[n + 1, n] = omega, -omega
+    return out
+
+
+class MapCache[T]:
+    """A stepper's maps (e^{A h}, an FOH update, its quadratic integrals) by key, worked out once: `get(key, make)`.
+    Kept small (the step sizes and setups a page goes back to): past `size` entries it starts again."""
+
+    def __init__(self, size: int = 8) -> None:
+        self.size = size
+        self._maps: dict[Hashable, T] = {}
+
+    def get(self, key: Hashable, make: Callable[[], T]) -> T:
+        if key not in self._maps:
+            if len(self._maps) >= self.size:
+                self._maps.clear()
+            self._maps[key] = make()
+        return self._maps[key]
+
+    def clear(self) -> None:
+        """Forget them all (the system changed)."""
+        self._maps.clear()
 
 
 class FohSteps:

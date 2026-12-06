@@ -40,8 +40,8 @@ from ..core.arm_mass import ArmMass, ArmSystem
 from ..core.forcing import ForceController, ForceKind, ForceSettings
 from ..core.model import ChainSystem
 from ..core.sdof import TWO_PI, Oscillator, peaks
-from ..core.simulator import MAX_STEPS_PER_ADVANCE, Simulator
-from ..core.stepping import StepClock
+from ..core.simulator import Simulator
+from ..core.stepping import MAX_STEPS, StepClock
 from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
 from .text import number
@@ -252,7 +252,7 @@ class LiveMass(LiveRun):
         if self.held is not None or duration <= 0:
             return 0
         h = self.sim.step_size()
-        steps = self.clock.steps(duration, h, MAX_STEPS_PER_ADVANCE)
+        steps = self.clock.steps(duration, h, MAX_STEPS)
         if steps == 0:
             return 0
         ts, xs, vs, fs = self.sim.advance(steps * h)

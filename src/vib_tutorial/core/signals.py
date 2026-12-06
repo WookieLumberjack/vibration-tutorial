@@ -261,3 +261,13 @@ def mass_loaded(natural_hz: float, modal_mass: float, sensor_mass: float) -> flo
     """A mode's frequency with a sensor of `sensor_mass` added where the mode's modal mass (scaled to a unit
     motion there) is `modal_mass`: f √(m/(m + m_s)), its stiffness unchanged."""
     return natural_hz * math.sqrt(modal_mass / (modal_mass + sensor_mass))
+
+
+def anti_alias(fs: float, poles: int, ratio: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """An anti-alias filter's state space (A, b, c): a Butterworth of `poles` poles, its corner at f_s/`ratio`, unit
+    gain at 0 Hz."""
+    import scipy.signal  # deferred: scipy.signal adds to startup
+
+    z, p, k = scipy.signal.butter(poles, TWO_PI * fs / ratio, analog=True, output="zpk")
+    A, B, C, _ = scipy.signal.zpk2ss(z, p, k)
+    return A, B[:, 0], C[0]

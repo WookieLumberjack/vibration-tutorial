@@ -5,7 +5,7 @@ and up)."""
 import numpy as np
 import pytest
 
-from vib_tutorial.core.foh import FohSteps, foh_discretize, free, respond
+from vib_tutorial.core.foh import FohSteps, MapCache, foh_discretize, free, respond, transition, with_harmonic
 from vib_tutorial.core.model import ChainSystem
 from vib_tutorial.core.simulator import state_space
 
@@ -60,3 +60,31 @@ def test_respond_and_free_step_the_update():
     zf = free(A, h, 50, z0)
     np.testing.assert_allclose(zf[-1], np.linalg.matrix_power(Phi, 50) @ z0, rtol=0, atol=1e-12)
     assert zf.shape == (51, 6)
+
+
+def test_a_sine_drive_as_two_states_is_stepped_exactly():
+    # z' = A z + b sin Ωt from rest, stepped as w = (z, s, c) from (0, 1), is the FOH response to the sampled sine
+    # (its error the FOH's on a sine: small at 200 samples a period).
+    A, B = state_space(ChainSystem([1.0, 2.0], [400.0, 300.0], [2.0, 1.0]))
+    b, omega, h = B[:, 1], 9.0, 2 * np.pi / 9.0 / 200
+    w = free(with_harmonic(A, b, omega), h, 400, np.r_[np.zeros(4), 0.0, 1.0])
+    t = np.arange(401) * h
+    np.testing.assert_allclose(w[:, 4:], np.column_stack([np.sin(omega * t), np.cos(omega * t)]), atol=1e-12)
+    z = respond(A, b[:, None], h, np.sin(omega * t))
+    np.testing.assert_allclose(w[:, :4], z, atol=1e-4 * np.abs(z).max())
+
+
+def test_a_map_cache_makes_each_map_once_and_starts_again_when_full():
+    made = []
+    cache: MapCache[float] = MapCache(size=2)
+
+    def make(h):
+        return lambda: made.append(h) or h
+
+    assert [cache.get(h, make(h)) for h in (1.0, 1.0, 2.0)] == [1.0, 1.0, 2.0] and made == [1.0, 2.0]
+    cache.get(3.0, make(3.0))  # full: forgets 1 and 2
+    cache.get(1.0, make(1.0))
+    assert made == [1.0, 2.0, 3.0, 1.0]
+    A = np.array([[0.0, 1.0], [-4.0, 0.0]])
+    z0 = np.array([0.3, -1.0])
+    np.testing.assert_allclose(transition(A, 0.1) @ z0, free(A, 0.1, 1, z0)[1])  # e^{Ah}: free's one step

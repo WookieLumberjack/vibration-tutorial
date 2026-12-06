@@ -77,7 +77,7 @@ class ArmMass:
         self.edits: list[float] = []
         self.ledger = np.empty((0, 4))
         self.arm_track = np.empty(0)  # y at each sample of the last advance
-        self._cache: dict[float, tuple] = {}
+        self._cache: foh.MapCache[tuple] = foh.MapCache()
 
     # ------------------------------------------------------------- as Simulator is
     @property
@@ -147,19 +147,20 @@ class ArmMass:
 
     # ------------------------------------------------------------- stepping
     def _maps(self, h: float) -> tuple:
-        if h not in self._cache:
-            A, b = self.system.matrices()
-            Phi, g0, g1 = foh_input_step(A, b, None, h)
-            s = self.system
-            Qd = np.zeros((5, 5))  # w = [x, ẋ, y, u, du]: c ẋ² + c₁ ẏ², ẏ = (k₁/c₁)(x − y)
-            Qd[1, 1] = s.damping
-            a = np.array([1.0, 0.0, -1.0, 0.0, 0.0])
-            Qd += (s.arm_stiffness**2 / s.arm_damping) * np.outer(a, a)
-            Qw = np.zeros((5, 5))
-            Qw[3, 1] = Qw[1, 3] = 0.5  # u ẋ
-            Wd, Ww = foh_quadratic_integrals(A, b, h, [Qd, Qw])
-            self._cache[h] = (Phi, g0, g1, Wd, Ww)
-        return self._cache[h]
+        return self._cache.get(h, lambda: self._make_maps(h))
+
+    def _make_maps(self, h: float) -> tuple:
+        A, b = self.system.matrices()
+        Phi, g0, g1 = foh_input_step(A, b, None, h)
+        s = self.system
+        Qd = np.zeros((5, 5))  # w = [x, ẋ, y, u, du]: c ẋ² + c₁ ẏ², ẏ = (k₁/c₁)(x − y)
+        Qd[1, 1] = s.damping
+        a = np.array([1.0, 0.0, -1.0, 0.0, 0.0])
+        Qd += (s.arm_stiffness**2 / s.arm_damping) * np.outer(a, a)
+        Qw = np.zeros((5, 5))
+        Qw[3, 1] = Qw[1, 3] = 0.5  # u ẋ
+        Wd, Ww = foh_quadratic_integrals(A, b, h, [Qd, Qw])
+        return (Phi, g0, g1, Wd, Ww)
 
     def advance(self, duration: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Step on by about `duration` s: the samples (t, x, ẋ, f), shaped as `Simulator.advance`'s."""

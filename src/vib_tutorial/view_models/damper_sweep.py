@@ -106,12 +106,10 @@ def exact_zeta(system: ChainSystem, element: int) -> tuple[float, ...]:
     known = np.flatnonzero(np.isfinite(tracks.poles[near]))
     pairs = [m.eigenvalue for m in modal_analysis(system).complex_modes if m.is_oscillatory and m.eigenvalue.imag > 0]
     if pairs and known.size:
-        import scipy.optimize  # not at the window's start (`test_startup_skips_scipy_signal`)
+        from ..core.complex_modes import match_poles  # scipy.optimize: not at the window's start
 
         lams = np.array(pairs)
-        ref = tracks.poles[near, known]
-        cost = np.abs(lams[:, None] - ref[None, :]) / np.abs(ref[None, :])
-        rows, cols = scipy.optimize.linear_sum_assignment(cost)
+        rows, cols = match_poles(lams, tracks.poles[near, known])
         for i, j in zip(rows, cols):
             zeta[int(known[j])] = -lams[i].real / abs(lams[i])
     return tuple(float(z) for z in zeta)

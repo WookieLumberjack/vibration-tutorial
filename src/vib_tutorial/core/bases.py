@@ -38,12 +38,11 @@ import scipy.linalg
 from .foh import free
 from .model import second_order
 from .simulator import quadratic_integrals
-from .stepping import StepClock
+from .stepping import MAX_STEPS, StepClock
 
 TWO_PI = 2.0 * math.pi
 STEPS_PER_PERIOD = 100  # of the fastest mode: the plane's path is drawn smooth from the samples
 MAX_STEP = 0.005  # s
-MAX_STEPS = 20_000  # an advance's most; past it the rest is dropped (`StepClock`)
 
 
 @dataclass(frozen=True)
