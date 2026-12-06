@@ -31,9 +31,10 @@ adds Tᵀk'T over every DOF and marks `fixed` and `unused` (no element touches i
 condenses free DOFs without mass exactly (Guyan), and counts mechanisms from K's null space scaled to a unit
 diagonal (`mechanisms`), not from ω² against the largest: a fine mesh's bending is ~10⁹ below its stretch.
 Timoshenko's matrices are Friedman–Kosmatka's (φ = 12EI/κGAL²; at φ = 0, Euler–Bernoulli's: a test checks, and
-the static tip deflection). `member_curve` draws a beam by its Hermite cubics. The canvas (`FrameCanvas`)
-takes its clicks through `press`/`move`/`release` in view coordinates, so tests build frames without mouse
-events. The Assembly and Element tabs are rich-text tables (`matrix_html`), drawn only while they show.
+the static tip deflection). `member_curve` draws a beam by its Hermite cubics; `member_forces` gives each
+member's N, M₁, M₂ from its ends' displacements (the live page colors the members by them). The canvas
+(`FrameCanvas`) takes its clicks through `press`/`move`/`release` in view coordinates, so tests build frames
+without mouse events. The Assembly and Element tabs are rich-text tables (`matrix_html`), drawn only while they show.
 `tests/test_frame.py` checks the model and the trials' notes.
 """
 
@@ -611,6 +612,23 @@ def strain_shares(a: Assembly, shapes: np.ndarray) -> np.ndarray:
             out[2] += np.einsum("im,ij,jm->m", d, part.k, d)
     total = out.sum(axis=0)
     return np.divide(out, total, out=np.zeros_like(out), where=total > 0)
+
+
+def member_forces(a: Assembly, q: np.ndarray) -> np.ndarray:
+    """(n_elements, 3): each member's axial force N (tension positive) and its bending moment at its two ends,
+    M₁ and M₂ (positive bending it concave toward its local y, which is x turned 90° counterclockwise), from its
+    stiffness and its ends' displacements q (every DOF), as a static frame's would be. A bar's moments are 0; a
+    row that isn't a member is NaN. A beam's moment is straight between its ends: no load acts along it."""
+    out = np.full((len(a.locals), 3), np.nan)
+    for k, part in enumerate(a.locals):
+        if part.k_axial is None:
+            continue
+        f = part.k @ (part.T @ q[list(part.dofs)])  # the ends' forces on the member, in its axes
+        if part.k_bending is None:  # a bar: (u′1, v′1, u′2, v′2)
+            out[k] = f[2], 0.0, 0.0
+        else:  # a beam: (u′1, v′1, θ1, u′2, v′2, θ2)
+            out[k] = f[3], -f[2], f[5]
+    return out
 
 
 def member_curve(frame: Frame, k: int, q: np.ndarray, points: int = 16) -> tuple[np.ndarray, np.ndarray]:

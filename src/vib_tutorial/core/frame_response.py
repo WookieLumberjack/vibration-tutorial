@@ -110,6 +110,8 @@ class StateModel:
     A: np.ndarray
     B: np.ndarray  # (states, n_dof)
     out: np.ndarray  # (n_dof, states)
+    kept: np.ndarray | None = None  # the state space's: the DOF each displacement state is (the first kept.size)
+    moving: np.ndarray | None = None  # ... and which of them have a velocity state (in order, after them)
 
     @property
     def size(self) -> int:
@@ -159,7 +161,7 @@ def exact_model(frame: Frame, a: Assembly, result: Modes) -> StateModel:
     B[:, free] = Bk @ R.T
     out = np.zeros((frame.n_dof, nk + nm))
     out[free, :nk] = R
-    return StateModel(A, B, out)
+    return StateModel(A, B, out, free[keep], qm)
 
 
 def modal_damping(frame: Frame, a: Assembly, result: Modes) -> np.ndarray:
