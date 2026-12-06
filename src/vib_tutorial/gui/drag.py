@@ -30,7 +30,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui
 
-from .style import colors
+from ..course.style import colors
 
 HAND = QtCore.Qt.CursorShape.PointingHandCursor
 

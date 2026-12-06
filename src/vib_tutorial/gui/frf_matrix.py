@@ -24,15 +24,15 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import ChainSystem, ModalResult, modal_analysis
+from ..course.frf_trials import NOTES_HTML, PROBLEMS, TRIALS
+from ..course.style import colors, paint, role
 from ..view_models import frf_matrix as v
 from ..view_models.frf_matrix import AntiresonanceView, DetailView, Expansion, FrfData, FrfTrial, GridView, Quantity
 from . import chain_page, coalesce, weak
 from .bindings import Bindings
-from .frf_trials import NOTES_HTML, PROBLEMS, TRIALS
 from .layouts import ColumnScroll, ResetButton, form_layout, plot_height, wrapped
 from .lesson import RunButton, TrialBox, three_panes
 from .notes_view import NotesBrowser
-from .style import colors, paint, role
 from .theming import add_legend, mute
 from .transport import Transport
 

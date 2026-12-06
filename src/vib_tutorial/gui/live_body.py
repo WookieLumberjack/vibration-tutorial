@@ -25,13 +25,13 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.style import colors, text_on
+from ..course.style import role as role_color
 from ..view_models.grips import body_size
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from .animation import damper_path, spring_path
 from .drag import Grabbable
-from .style import colors, text_on
-from .style import role as role_color
 
 REST_X = 1.3  # the mass's center at rest (display units; the wall at 0)
 SIDE = 0.42  # the reference mass's side

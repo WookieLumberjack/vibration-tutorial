@@ -53,7 +53,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import style
+from ..course import style
 
 PIXMAP_CACHE_MB = 96  # QPixmapCache's limit: held curves' pixmaps (see the module's docstring)
 

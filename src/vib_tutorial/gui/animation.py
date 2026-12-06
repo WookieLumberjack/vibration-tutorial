@@ -6,10 +6,10 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import colors, text_on
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from .drag import Grabbable
-from .style import colors, text_on
 
 SPACING = 1.0  # display units between mass centers at rest
 MASS_WIDTH = 0.4

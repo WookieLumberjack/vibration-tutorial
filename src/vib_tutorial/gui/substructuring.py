@@ -27,6 +27,9 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core import ChainSystem, ComponentMode, ModalResult, modal_analysis
 from ..core.substructure import METHODS, CMSModel
+from ..course.cms_matrices import matrices_html
+from ..course.cms_trials import NOTES_HTML, PROBLEMS, TRIALS
+from ..course.style import MAX_DOF, colors, current, paint, role, text_on
 from ..view_models import cms as v
 from ..view_models.cms import BasisView, CmsTrial, ConvergenceView, FrfView, SchematicView, ShapeView
 from ..view_models.text import number as sig
@@ -34,14 +37,11 @@ from . import chain_page, coalesce, weak
 from .animation import MASS_WIDTH, spring_path
 from .axes import log_axes
 from .bindings import Bindings
-from .cms_matrices import matrices_html
 from .cms_recovery import BackExpansionView
 from .cms_time import CMSTimeView
-from .cms_trials import NOTES_HTML, PROBLEMS, TRIALS
 from .layouts import ColumnScroll, form_layout, wrapped
 from .lesson import TrialBox
 from .notes_view import NotesBrowser
-from .style import MAX_DOF, colors, current, paint, role, text_on
 from .theming import add_legend, mute, restyle_plot_item
 from .view_tables import pen, set_headers, set_rows, setup_table
 

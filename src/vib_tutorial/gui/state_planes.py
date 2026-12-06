@@ -23,10 +23,10 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.style import colors
 from ..view_models.state_space import MM, REACH, PlaneLabels, XPlane
 from .drag import Grabbable
 from .lesson import Dot
-from .style import colors
 
 MIN_SIDE = 120  # px: a plane's smallest side
 SMALLEST = 1.0  # mm: a pair's plane zooms in no further than ±this

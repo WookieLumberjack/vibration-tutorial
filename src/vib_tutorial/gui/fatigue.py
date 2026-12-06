@@ -35,8 +35,12 @@ from ..core.fatigue import (
     reversals,
 )
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
+from ..course import fatigue_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import coalesce, fatigue_figures, settle_plots
+from . import coalesce, settle_plots
 from .layouts import FlowLayout
 from .lesson import (
     Form,
@@ -52,11 +56,8 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
-from .style import colors
 from .theming import add_legend
 from .transport import Transport
-from .trials_text import trials_html
 
 TAB_RAINFLOW, TAB_RANGES, TAB_DAMAGE, TAB_SN = range(4)
 RF_SHOW = 20  # the record's first reversals, counted a step at a time

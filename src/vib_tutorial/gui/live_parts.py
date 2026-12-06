@@ -22,6 +22,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.damping_models import MODELS
+from ..course.style import colors, role
 from ..view_models.damping import ROLES, SHORT, LoopView, LossView
 from ..view_models.live_mass import energy_view
 from ..view_models.live_run import EnergyView
@@ -30,7 +31,6 @@ from ..view_models.text import fmt
 from .layouts import FlowLayout, ResetButton
 from .lesson import LiveLabel, RunButton, plot
 from .plots import decimate
-from .style import colors, role
 from .theming import add_legend, mute
 from .transport import speed_text
 

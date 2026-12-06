@@ -72,7 +72,7 @@ def test_a_new_n_keeps_the_grids_shared_cells_and_draws_them_all(main_window):
 
 
 def test_the_antiresonances_tab_draws_its_trial_and_defaults_comes_back(main_window):
-    from vib_tutorial.gui.frf_trials import TRIALS
+    from vib_tutorial.course.frf_trials import TRIALS
 
     w = main_window
     page = w.frf_page

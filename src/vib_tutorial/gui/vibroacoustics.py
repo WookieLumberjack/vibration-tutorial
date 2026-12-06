@@ -63,10 +63,14 @@ from ..core.sea import (
     junction_transmission,
     oscillator_pair,
 )
+from ..course import acoustics_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models import vibroacoustics as view
 from ..view_models.text import number as sig
 from ..view_models.vibroacoustics import F_LOW, MAX_MODES
-from . import acoustics_figures, settle_plots
+from . import settle_plots
 from .layouts import ColumnScroll
 from .lesson import (
     TAB_ROOM,
@@ -85,12 +89,9 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
 from .recompute import Recompute
-from .style import colors
 from .tab_groups import LazyTabs
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_RADIATION, TAB_DRIVEN, TAB_TRANSMISSION, TAB_OSCILLATORS, TAB_SEA = range(5)
 F_TOP = 20e3  # Hz, the plots' highest frequency (their lowest is the view model's F_LOW)

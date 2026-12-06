@@ -30,17 +30,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.integration import SCHEMES, Scheme
-from ..view_models import integration as view
-from ..view_models.grips import Grip
-from ..view_models.integration import TABS, IntegrationTrial, SpectralRecorder
-from ..view_models.live_integration import COL, period
-from ..view_models.text import fmt, tint
-from ..view_models.text import number as sig
-from . import coalesce
-from .bindings import Bindings
-from .drag import DragLine
-from .frame_loop import FrameLoop
-from .integration_trials import (
+from ..course.integration_trials import (
     BODY_TIP,
     ERROR_TIP,
     NOTES_HTML,
@@ -51,6 +41,17 @@ from .integration_trials import (
     TIPS,
     TRIALS,
 )
+from ..course.style import colors, paint, role
+from ..view_models import integration as view
+from ..view_models.grips import Grip
+from ..view_models.integration import TABS, IntegrationTrial, SpectralRecorder
+from ..view_models.live_integration import COL, period
+from ..view_models.text import fmt, tint
+from ..view_models.text import number as sig
+from . import coalesce
+from .bindings import Bindings
+from .drag import DragLine
+from .frame_loop import FrameLoop
 from .layouts import FlowLayout
 from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, three_panes
 from .live_body import LiveMassView
@@ -58,7 +59,6 @@ from .live_parts import ChangeMarks, run_row
 from .notes_view import NotesBrowser
 from .plots import SteadyRange
 from .scrub import Scrub
-from .style import colors, paint, role
 from .transport import Transport
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "IntegrationPage"]

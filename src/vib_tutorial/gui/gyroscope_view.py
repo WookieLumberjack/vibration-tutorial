@@ -13,9 +13,9 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.gyroscope import Frame, Shape, Top, frame_axes
 from ..core.sliding_top import RoundTop
+from ..course.style import colors
 from .lesson import Dot
 from .orbit_view import OrbitView
-from .style import colors
 
 BODY_AXES = 6  # the body's axes' color, colors.mass[k], apart from the vectors', the trail's and the disk's in every
 # theme; the axis frame's are drawn dashed in the axis's own color, as they go with it

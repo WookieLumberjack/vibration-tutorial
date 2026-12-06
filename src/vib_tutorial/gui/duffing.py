@@ -4,7 +4,7 @@ Left: the oscillator, the drive and the playback. Center: the amplitude against 
 frequency (harmonic balance's branches, backbone and folds, for the drive's first harmonic
 and the pump's half harmonic, under each drive cycle's measured ones) and the displacement's
 strip chart. Right: the phase plane with its Poincaré section, the Ince–Strutt chart of the
-pumped spring's tongues, and the notes (their figures: gui/duffing_figures.py). The page has its own model
+pumped spring's tongues, and the notes (their figures: course/duffing_figures.py). The page has its own model
 (core/duffing.py), not the chain.
 
 What it draws and prints is worked out in its view model (`view_models/duffing.py`, no Qt), which also keeps the
@@ -34,22 +34,23 @@ from ..core.duffing import (
 )
 from ..core.practice import Problem, Question, Requirement, at_least, kept, number, pick, rounded
 from ..core.stepping import Budget
+from ..course import duffing_figures
+from ..course.links import load_notes, page_link
+from ..course.maths import markup
+from ..course.style import colors
 from ..view_models import duffing as view
 from ..view_models.duffing import CHART_DEPTHS, CHART_RATIOS, GROWTH_TOP, LEGEND, LEGS, DuffingSetup
 from ..view_models.text import number as sig
-from . import duffing_figures, plot_patches, weak
+from . import plot_patches, weak
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll, FlowLayout, ResetButton, form_layout, form_row, plot_height, wrapped
 from .lesson import Dot, RunButton, StartHint, plot
-from .links import load_notes, page_link
 from .live_label import LiveLabel
-from .maths import markup
 from .notes_view import NotesBrowser
 from .panels import spin
 from .plots import SteadyRange
 from .recompute import Recompute
 from .scrub import Scrub
-from .style import colors
 from .theming import add_legend, mute
 from .transport import Transport, speed_text
 

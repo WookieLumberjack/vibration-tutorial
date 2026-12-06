@@ -39,18 +39,19 @@ from ..core.model_updating import (
     update,
 )
 from ..core.practice import Prediction, Problem, Question, Requirement, at_most, number, pick
+from ..course import updating_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import chain_page, updating_figures, weak
+from . import chain_page, weak
 from .layouts import ColumnScroll, FlowLayout, form_layout, group, plot_height, wrapped
 from .lesson import TAB_ROOM, TrialBox, cell, plot
-from .links import load_notes, page_link
 from .modal_extraction import MacPlot, colored
 from .notes_view import NotesBrowser
 from .panels import spin
 from .recompute import Recompute
-from .style import colors
 from .theming import add_legend, mute
-from .trials_text import trials_html
 
 RECOMPUTE_MS = 150  # the model's errors settle this long before it is correlated again
 

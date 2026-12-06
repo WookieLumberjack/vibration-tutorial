@@ -63,7 +63,7 @@ class Held(pg.PlotDataItem):
         self.apply_theme()
 
     def apply_theme(self) -> None:
-        from .style import colors
+        from ..course.style import colors
 
         if self.line:
             self.setPen(pg.mkPen(colors.grey, width=1.5, style=QtCore.Qt.PenStyle.DashLine))

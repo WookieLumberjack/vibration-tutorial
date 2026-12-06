@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.style import colors
 from ..view_models.simulation import EnergyState
 from ..view_models.text import fmt
 from .layouts import wrapped
-from .style import colors
 
 # Below this the motion has decayed to float noise, so shares are meaningless
 # (a 400 N/m spring stretched 1e-7 m holds 2e-12 J).

@@ -29,6 +29,8 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.periodic import Wave
 from ..core.transient import PulseKind
+from ..course.forcing_trials import CONV_TIP, F_TIP, HARM_TIP, NOTES_HTML, PROBLEMS, PULSE_TIP, TIPS, TRIALS, X_TIP
+from ..course.style import colors
 from ..view_models import forcing as view
 from ..view_models import live_forcing as lf
 from ..view_models.forcing import KINDS, SPECTRUM_KINDS, WAVES, ForcingTrial
@@ -38,7 +40,6 @@ from ..view_models.live_forcing import COL, LiveForcing, PulsePeak, Push
 from ..view_models.text import number as sig
 from . import coalesce
 from .bindings import Bindings
-from .forcing_trials import CONV_TIP, F_TIP, HARM_TIP, NOTES_HTML, PROBLEMS, PULSE_TIP, TIPS, TRIALS, X_TIP
 from .frame_loop import FrameLoop
 from .free_body_view import FreeBodyView
 from .layouts import FlowLayout
@@ -48,7 +49,6 @@ from .live_parts import ChangeMarks, run_row
 from .notes_view import NotesBrowser
 from .plots import decimate
 from .scrub import Scrub
-from .style import colors
 from .theming import add_legend
 from .transport import Transport
 

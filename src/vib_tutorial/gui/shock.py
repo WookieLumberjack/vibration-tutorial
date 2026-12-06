@@ -46,18 +46,19 @@ from ..core.shock import (
     target,
     target_band,
 )
+from ..course import maths, shock_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
-from . import chain_page, maths, shock_figures, weak
+from . import chain_page, weak
 from .drag import DragLine
 from .layouts import ColumnScroll, FitColumns, FlowLayout, form_layout, form_row, group, plot_height, wrapped
 from .lesson import TrialBox, cell, plot
-from .links import load_notes, page_link
 from .notes_view import NotesBrowser
 from .panels import spin
 from .plots import decimate
 from .recompute import Recompute
-from .style import colors
 from .tab_groups import LazyTabs
 from .theming import add_legend
 

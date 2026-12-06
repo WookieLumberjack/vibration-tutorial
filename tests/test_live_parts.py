@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from vib_tutorial.core.sdof import TWO_PI, receptance
-from vib_tutorial.gui import style
+from vib_tutorial.course import style
 from vib_tutorial.view_models import free_body, grips, recorder
 from vib_tutorial.view_models.live_mass import (
     COL,

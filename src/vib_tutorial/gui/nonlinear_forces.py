@@ -24,8 +24,12 @@ from ..core import force_id as fid
 from ..core import nonlinear_test as nl
 from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, Requirement, at_most, kept, number, pick
+from ..course import nonlinear_figures
+from ..course.links import load_notes, page_link
+from ..course.style import MAX_DOF, colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, nonlinear_figures, settle_plots, weak
+from . import chain_page, coalesce, settle_plots, weak
 from .layouts import FlowLayout
 from .lesson import (
     Form,
@@ -43,11 +47,8 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
 from .recompute import Recompute
-from .style import MAX_DOF, colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_DISTORTION, TAB_LCURVE, TAB_PICARD, TAB_THEORY = range(4)
 BAND = (0.6, 1.6)  # the stepped sine's band, as multiples of the mode's frequency

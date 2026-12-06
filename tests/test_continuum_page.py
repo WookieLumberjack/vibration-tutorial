@@ -16,7 +16,8 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 from vib_tutorial.core.continuum import End  # noqa: E402
-from vib_tutorial.gui import continuum, continuum_trials  # noqa: E402
+from vib_tutorial.course import continuum_trials  # noqa: E402
+from vib_tutorial.gui import continuum  # noqa: E402
 from vib_tutorial.view_models import continuum as view  # noqa: E402
 
 

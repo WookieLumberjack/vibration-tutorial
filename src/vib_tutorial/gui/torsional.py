@@ -53,17 +53,17 @@ from ..core.torsional_startup import (
     MotorKind,
     crossings,
 )
+from ..course import torsional_figures
+from ..course.links import load_notes, page_link
+from ..course.maths import markup
+from ..course.style import colors
 from ..view_models.text import number as sig
-from . import torsional_figures
 from .drag import DragLine
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll, FlowLayout, form_layout, form_row, group, plot_height, wrapped
 from .lesson import RunButton, TrialBox, plot
-from .links import load_notes, page_link
-from .maths import markup
 from .notes_view import NotesBrowser
 from .panels import spin
-from .style import colors
 from .theming import add_legend, mute
 from .torsional_editor import TrainEditor
 from .torsional_startup_view import StartUpView, fmt_torque

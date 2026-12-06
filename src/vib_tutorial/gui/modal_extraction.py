@@ -15,10 +15,10 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.identification import Method, ModeMatch, Stability, Stabilization
+from ..course.style import colors, text_on
 from ..view_models.text import number as sig
 from .layouts import FitColumns, form_layout, header_tip, wrapped
 from .panels import spin
-from .style import colors, text_on
 from .theming import add_legend
 
 METHOD_TIPS = {

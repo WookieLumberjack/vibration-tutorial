@@ -64,7 +64,7 @@ class Scenario:
 
 
 def _sim(w, **trial):
-    from vib_tutorial.gui.sim_trials import SimTrial
+    from vib_tutorial.course.sim_trials import SimTrial
 
     w.pages.setCurrentWidget(w.sim_page)
     w.sim_page.apply_trial(SimTrial("timing", "", **trial))
@@ -88,7 +88,7 @@ def _stiff(friction: float):
 
 
 def _sim_trial(w):
-    from vib_tutorial.gui.sim_trials import TRIALS
+    from vib_tutorial.course.sim_trials import TRIALS
 
     w.pages.setCurrentWidget(w.sim_page)
     w.sim_page.apply_trial(TRIALS[0])

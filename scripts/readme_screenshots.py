@@ -309,7 +309,7 @@ def frf_matrix():
 
 
 def frf_antiresonances():
-    from vib_tutorial.gui.frf_trials import TRIALS
+    from vib_tutorial.course.frf_trials import TRIALS
 
     w = window()
     page = w.frf_page
@@ -1180,7 +1180,7 @@ def state_space_modes():
 
 def numerical_integration():
     """Central difference past its limit, blown up, beside average acceleration, each run's ρ landed."""
-    from vib_tutorial.gui.integration_trials import TRIALS
+    from vib_tutorial.course.integration_trials import TRIALS
 
     w = window()
     page = w.integration_page
@@ -1310,7 +1310,7 @@ def frame_response():
 
 
 def rigid_mounts():
-    from vib_tutorial.gui.mounts_trials import TRIALS
+    from vib_tutorial.course.mounts_trials import TRIALS
 
     w = window()
     page = w.mounts_page
@@ -1326,7 +1326,7 @@ def rigid_mounts():
 
 
 def rigid_mounts_response():
-    from vib_tutorial.gui.mounts_trials import TRIALS
+    from vib_tutorial.course.mounts_trials import TRIALS
 
     w = window()
     page = w.mounts_page

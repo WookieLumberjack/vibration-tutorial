@@ -18,10 +18,10 @@ import math
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import colors, role
 from ..view_models.damper_sweep import DampingView
 from .layouts import FlowLayout, group, plot_height, wrapped
 from .lesson import plot
-from .style import colors, role
 from .theming import add_legend
 
 TIP = (

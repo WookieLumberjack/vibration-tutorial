@@ -16,7 +16,8 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 from vib_tutorial.core.integration import Scheme, spectral  # noqa: E402
-from vib_tutorial.gui import integration, integration_trials  # noqa: E402
+from vib_tutorial.course import integration_trials  # noqa: E402
+from vib_tutorial.gui import integration  # noqa: E402
 from vib_tutorial.view_models import integration as view  # noqa: E402
 from vib_tutorial.view_models.live_integration import period  # noqa: E402
 

@@ -31,6 +31,9 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.bases import TwoMass, angle, unit
 from ..core.stepping import FRAME_BUDGET, Budget
+from ..course.bases_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
+from ..course.matrix_table import side_by_side, table_html
+from ..course.style import colors, role
 from ..view_models import bases as view
 from ..view_models import live_bases as lb
 from ..view_models.bases import MM, BasesTrial
@@ -38,7 +41,6 @@ from ..view_models.live_bases import COL, LiveBases
 from ..view_models.text import number as sig
 from . import coalesce
 from .bases_plane import Plane
-from .bases_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from .bases_view import ChainView
 from .bindings import Bindings
 from .frame_loop import FrameLoop
@@ -46,10 +48,8 @@ from .layouts import FlowLayout
 from .lesson import Form, LiveLabel, TrialBox, plot, theory, three_panes
 from .live_parts import ChangeMarks, EnergyTab, run_row
 from .matrix_label import MatricesLabel, scrolling
-from .matrix_table import side_by_side, table_html
 from .plots import SteadyRange, decimate
 from .scrub import Scrub
-from .style import colors, role
 from .theming import add_legend, mute
 from .transport import Transport
 

@@ -18,10 +18,10 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.frame import MAX_NODES, TWO_PI, Element, Frame, Kind, Support, member_curve
+from ..course.style import colors, role
 from ..view_models.frame_builder import LEVELS, ROLES, Reaction, Stroke
 from . import coalesce
 from .edit_canvas import EditCanvas
-from .style import colors, role
 
 NODE_PX, ELEMENT_PX = 10, 7  # how near a click has to be to pick a node or an element
 

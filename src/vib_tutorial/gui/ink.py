@@ -21,7 +21,7 @@ import enum
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from .style import colors
+from ..course.style import colors
 
 INK_WIDTH = 4.0
 POINTER_RADIUS = 9.0

@@ -31,11 +31,11 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.disc_block import DiscBlock, Shape
 from ..core.double_pendulum import DoublePendulum
+from ..course.style import colors
 from ..view_models.grips import body_size
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from .drag import Grabbable
-from .style import colors
 
 DISC_TIP = (
     "<p>The block on the floor, tied to the wall, and the disc rolling on it, tied to the post (drawn to scale). "

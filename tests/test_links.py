@@ -6,17 +6,23 @@ import re
 
 import pytest
 
-from vib_tutorial.gui.links import COURSE, PAGE_TITLES
+from vib_tutorial.course.links import COURSE, PAGE_TITLES
 
 
 def notes() -> dict[str, str]:
+    from vib_tutorial.course import (
+        cms_trials,
+        continuum_trials,
+        coupling_trials,
+        frf_trials,
+        integration_trials,
+        rotor_notes,
+        sim_trials,
+    )
     from vib_tutorial.gui import (
         active_control,
         bases,
-        cms_trials,
         complex_modes,
-        continuum_trials,
-        coupling_trials,
         deriving,
         diagnostics,
         duffing,
@@ -24,9 +30,7 @@ def notes() -> dict[str, str]:
         fluid_structure,
         forcing,
         frame_builder,
-        frf_trials,
         gyroscope,
-        integration_trials,
         isolation,
         modal_test,
         model_updating,
@@ -38,13 +42,11 @@ def notes() -> dict[str, str]:
         rigid_body,
         rigid_mounts,
         rotor_builder,
-        rotor_notes,
         sdof,
         seismic,
         self_excited,
         shock,
         signals,
-        sim_trials,
         state_space,
         test_planning,
         torsional,
@@ -105,7 +107,7 @@ def test_the_course_lists_every_page_once():
 def test_every_page_but_the_main_windows_names_its_class():
     from PySide6 import QtWidgets
 
-    from vib_tutorial.gui.links import PAGE_CLASSES, page_class
+    from vib_tutorial.course.links import PAGE_CLASSES, page_class
 
     assert list(PAGE_CLASSES) == [name for name in ORDER if name != "sim_page"], "in the course's order"
     for name in PAGE_CLASSES:
@@ -139,7 +141,7 @@ def test_every_page_ends_with_its_takeaways(page):
 
 
 def test_notes_files_write_out_their_tags(tmp_path, monkeypatch):
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
 
     (tmp_path / "page.html").write_text(
         '<before>\n<a href="page:sdof_page#equation">The equation</a>\n</before>\n<h3>Text</h3>\n<!--TRIALS-->\n'
@@ -163,18 +165,21 @@ def test_notes_files_write_out_their_tags(tmp_path, monkeypatch):
 def test_every_notes_file_is_loaded():
     from pathlib import Path
 
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
 
-    gui = Path(links.__file__).parent
+    package = Path(links.__file__).parent.parent  # course/ and gui/: a page's notes load in either
     loaded = set(
-        re.findall(r'load_notes\(\s*"([a-z_]+)"', "".join(p.read_text(encoding="utf-8") for p in gui.glob("*.py")))
+        re.findall(
+            r'load_notes\(\s*"([a-z_]+)"',
+            "".join(p.read_text(encoding="utf-8") for d in ("course", "gui") for p in (package / d).glob("*.py")),
+        )
     )
     files = {p.stem for p in Path(str(links.THEORY)).glob("*.html")}
     assert files == loaded
 
 
 def test_the_glossarys_links_land():
-    from vib_tutorial.gui.notes_pages import page_html
+    from vib_tutorial.course.notes_pages import page_html
 
     html = notes()
     anchors = {p: set(re.findall(r'<a name=["\']([^"\']+)["\']', h)) for p, h in html.items()}
@@ -213,7 +218,7 @@ ENTITIES = {"amp", "lt", "gt", "nbsp"}
 def test_notes_files_parse_strictly():
     """Every `<` in a notes file opens a known tag or a comment, and every `&` an entity: Qt reads "k < k<sub>x"
     as the start of a tag and drops the text up to the next `>`, on the page and in the search index alike."""
-    from vib_tutorial.gui.links import THEORY
+    from vib_tutorial.course.links import THEORY
 
     bad = []
     for path in sorted(THEORY.iterdir()):
@@ -237,8 +242,8 @@ AHEAD = re.compile(r"\blater\b|\bahead\b|\bnext\b", re.I)
 def forward_links() -> list[str]:
     """The links in each page's notes (not its "Before this page") to a page later in the course whose sentence
     doesn't say it's later ("later", "ahead", "next")."""
-    from vib_tutorial.gui.links import course_map, paths_html
-    from vib_tutorial.gui.notes_pages import page_html
+    from vib_tutorial.course.links import course_map, paths_html
+    from vib_tutorial.course.notes_pages import page_html
 
     order = [name for _, pages in COURSE for name, *_ in pages]
     found = []
@@ -264,8 +269,8 @@ def pointers_the_wrong_way() -> list[str]:
     """The links whose sentence points the wrong way through the course (#478, the Theory notes audit's A1: the
     reorder left "next" and "later" on pages that had moved): to an earlier page while saying "later", "ahead" or
     "next", to a later page while saying "earlier" or "the page before", or "next" to a page that isn't the next."""
-    from vib_tutorial.gui.links import course_map, paths_html
-    from vib_tutorial.gui.notes_pages import page_html
+    from vib_tutorial.course.links import course_map, paths_html
+    from vib_tutorial.course.notes_pages import page_html
 
     order = [name for _, pages in COURSE for name, *_ in pages]
     found = []
@@ -314,8 +319,8 @@ def test_prose_says_when_a_link_goes_ahead():
 def test_paths_hold_every_page_they_build_on():
     """Each path has, for each of its pages, every page that one's "Before this page" names (and theirs), once
     each and in the course's order, so it reads front to back like the course."""
-    from vib_tutorial.gui.links import PATHS
-    from vib_tutorial.gui.notes_pages import page_html
+    from vib_tutorial.course.links import PATHS
+    from vib_tutorial.course.notes_pages import page_html
 
     order = [name for _, pages in COURSE for name, *_ in pages]
     needs = {}
@@ -330,7 +335,7 @@ def test_paths_hold_every_page_they_build_on():
 
 
 def test_headings_without_an_anchor_get_one_for_the_contents():
-    from vib_tutorial.gui.notes_pages import anchored
+    from vib_tutorial.course.notes_pages import anchored
 
     html = anchored('<h3>One</h3><p>text</p><h3><a name="two"></a>Two</h3><h3>Three</h3>')
     assert html == (
@@ -344,14 +349,14 @@ def test_headings_without_an_anchor_get_one_for_the_contents():
 def test_goals_set_up_the_pages_own_trials_and_problems(page):
     """A goal's or a recap's `trial:` and `practice:` links name its own page, a Thing to try it has and a problem
     it asks."""
-    from vib_tutorial.gui.links import page_module
+    from vib_tutorial.course.links import page_module
     from vib_tutorial.gui.practice import problems
 
     text = notes()[page]
     found = re.findall(r'href="(trial|practice):([a-z_]+)#([^"]+)"', text)
     if not found:
         return
-    from vib_tutorial.gui import sim_trials
+    from vib_tutorial.course import sim_trials
 
     trials = sim_trials.TRIALS if page == "sim_page" else getattr(page_module(page), "TRIALS", ())
     keys = {p.key for p in problems(page)}
@@ -367,7 +372,7 @@ def test_goals_set_up_the_pages_own_trials_and_problems(page):
 
 def test_a_parts_recap_links_its_problems_by_title():
     from vib_tutorial.core.practice import Problem
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
 
     found = Problem("spin", "A spin", "rotor_page", "", lambda rng: None)  # type: ignore[arg-type, return-value]
     html = links.RECAP.sub(
@@ -384,7 +389,7 @@ def test_a_parts_recap_links_its_problems_by_title():
 
 
 def test_goals_are_written_out_with_their_links():
-    from vib_tutorial.gui.links import GOAL, GOALS, goals
+    from vib_tutorial.course.links import GOAL, GOALS, goals
 
     html = '<goals page="sdof_page">\n<li trial="2" problem="quickest-return">see it;</li>\n</goals>'
     out = GOALS.sub(lambda m: goals(m.group(1), *GOAL.findall(m.group(2))), html)
@@ -400,8 +405,8 @@ def test_every_page_closes_with_a_link_to_the_next_and_the_keys_step_through_the
     Ctrl+PgDown and Ctrl+PgUp step through the course in its order."""
     from PySide6 import QtGui
 
-    from vib_tutorial.gui.links import next_html, order, title
-    from vib_tutorial.gui.notes_pages import page_html
+    from vib_tutorial.course.links import next_html, order, title
+    from vib_tutorial.course.notes_pages import page_html
 
     pages = order()
     for name, after in itertools.pairwise(pages):
@@ -427,7 +432,7 @@ def test_every_page_closes_with_a_link_to_the_next_and_the_keys_step_through_the
 def test_the_next_line_prints_an_ampersand_once():
     """A course title's && is Qt's mnemonic escape for one &: the notes' "Next: … →" line shows one (the Theory
     Notes Audit's P2: eight pages ended "Next: Coordinates && bases →")."""
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
 
     lines = [links.next_html(attr) for attr in links.order()]
     assert any("Coordinates &amp; bases" in line for line in lines)

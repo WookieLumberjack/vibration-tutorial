@@ -1,11 +1,11 @@
-"""The notes exported as static HTML and SVG (`gui/notes_export.py`, `scripts/export_notes.py`)."""
+"""The notes exported as static HTML and SVG (`course/notes_export.py`, `scripts/export_notes.py`)."""
 
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-from vib_tutorial.gui import links, notes_export
+from vib_tutorial.course import links, notes_export
 
 ROOT = Path(__file__).resolve().parent.parent
 LEFT_BEHIND = re.compile(r'src="(?:eq|fig):|href="(?:page|trial|practice):')
@@ -37,7 +37,7 @@ def test_the_export_draws_without_qt(tmp_path):
     code = (
         "import sys\n"
         "from pathlib import Path\n"
-        "from vib_tutorial.gui import notes_export\n"
+        "from vib_tutorial.course import notes_export\n"
         f"notes_export.export(Path({str(tmp_path)!r}), 'Light', ['glossary'])\n"
         "print(sorted({m.split('.')[0] for m in sys.modules} & {'PySide6', 'shiboken6', 'pyqtgraph'}))\n"
     )

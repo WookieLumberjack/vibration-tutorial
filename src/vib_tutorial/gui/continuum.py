@@ -30,6 +30,19 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.continuum import End
+from ..course.continuum_trials import (
+    BODY_TIP,
+    DENSITY_TIP,
+    DISPERSION_TIP,
+    ERROR_TIP,
+    FREQ_TIP,
+    NOTES_HTML,
+    PLATE_TIP,
+    PROBLEMS,
+    TIPS,
+    TRIALS,
+)
+from ..course.style import colors, paint, role
 from ..view_models import continuum as view
 from ..view_models.continuum import (
     LEFT_ENDS,
@@ -47,18 +60,6 @@ from ..view_models.text import number as sig
 from ..view_models.text import tint
 from . import coalesce
 from .bindings import Bindings
-from .continuum_trials import (
-    BODY_TIP,
-    DENSITY_TIP,
-    DISPERSION_TIP,
-    ERROR_TIP,
-    FREQ_TIP,
-    NOTES_HTML,
-    PLATE_TIP,
-    PROBLEMS,
-    TIPS,
-    TRIALS,
-)
 from .continuum_view import ContinuumView, PlateView
 from .drag import DragLine
 from .frame_loop import FrameLoop
@@ -66,7 +67,6 @@ from .layouts import FlowLayout, group
 from .lesson import Form, LiveLabel, TrialBox, combo, mark, marker, note_label, plot, set_quietly, three_panes
 from .live_parts import run_row
 from .notes_view import NotesBrowser
-from .style import colors, paint, role
 from .theming import add_legend
 from .transport import Transport
 

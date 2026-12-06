@@ -21,13 +21,13 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import colors
 from ..view_models.components import SHOWS, SPANS, Series
 from .drag import DragLine
 from .layouts import ColumnScroll, form_layout, form_row
 from .lesson import column, combo, plot, relabel
 from .live_label import LiveLabel
 from .plots import SteadyRange
-from .style import colors
 from .theming import add_legend, mute
 
 CURVES = 6  # at most: the tensor's six entries

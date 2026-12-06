@@ -182,7 +182,7 @@ def test_the_reduced_model_matches_the_full_one():
 
 
 def test_a_critical_is_where_a_branch_meets_1x():
-    from vib_tutorial.gui.rotor_builder_trials import OVERHUNG
+    from vib_tutorial.course.rotor_builder_trials import OVERHUNG
 
     a = assemble(OVERHUNG)
     s = sweep(a, 12000.0)
@@ -453,7 +453,7 @@ def test_a_crossing_is_found_in_a_few_steps_and_keeps_the_bisections_rules():
 
 def test_a_sweep_solves_the_modes_at_its_speeds_and_a_few_more_for_each_crossing(monkeypatch):
     from vib_tutorial.core import rotor_builder_sweep as rbs
-    from vib_tutorial.gui.rotor_builder_trials import TRIALS
+    from vib_tutorial.course.rotor_builder_trials import TRIALS
 
     t = TRIALS[0]
     a = assemble(t.rotor)

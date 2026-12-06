@@ -52,8 +52,12 @@ from ..core.seismic import (
     time_history,
     with_tank,
 )
+from ..course import seismic_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, seismic_figures, settle_plots
+from . import chain_page, coalesce, settle_plots
 from .challenge import ChallengeBox
 from .lesson import (
     Form,
@@ -72,13 +76,10 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
 from .playback import Playback
 from .recompute import Recompute
 from .seismic_view import BuildingView
-from .style import colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_BUILDING, TAB_FLOORS, TAB_CORRELATION, TAB_GROUND = range(4)
 PERIODS = np.linspace(0.0, 4.0, 801)[1:]

@@ -21,8 +21,8 @@ from typing import Protocol
 from PySide6 import QtCore, QtWidgets
 
 from ..core.model import ChainSystem
+from ..course.style import MAX_DOF
 from .layouts import wrapped
-from .style import MAX_DOF
 
 DOF_TIP = "Same chain as the Simulation page; changing it here changes it there too."
 

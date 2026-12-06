@@ -1,7 +1,7 @@
 """The notes' figures: SVG drawn from the theme's colors when the notes are laid out.
 
 A notes file shows a figure with ``<img src="fig:<name>" width=… height=…>`` in a centered table cell, and a
-figure module builds it (``gui/<page>_figures.py``): a function returning SVG text from `colors` (so it follows
+figure module builds it (``course/<page>_figures.py``): a function returning SVG text from `colors` (so it follows
 the theme, as the plots do), named in that module's ``FIGURES`` dict. The page module passes that dict to the
 notes that show it, ``load_notes(<file>, figures=<page>_figures.FIGURES, …)``, which `register`s it, so a
 new figure module touches no shared list. `notes_view.NotesBrowser` finds a name (`build`) and draws it

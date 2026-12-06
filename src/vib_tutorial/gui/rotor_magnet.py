@@ -22,12 +22,12 @@ from ..core.rotor import RotorSystem
 from ..core.rotor_modes import whirl_modes
 from ..core.rotor_simulator import RPM
 from ..core.rotor_stability import Onset
+from ..course.style import colors
 from ..view_models.text import number as sig
 from . import accessible
 from .layouts import plot_height, wrapped
 from .panels import spin
 from .rotor_bearing import _si
-from .style import colors
 from .tab_groups import Deferred
 
 DASH = QtCore.Qt.PenStyle.DashLine

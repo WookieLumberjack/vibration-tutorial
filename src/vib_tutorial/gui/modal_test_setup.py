@@ -31,11 +31,11 @@ from ..core import (
     impact_spectrum,
 )
 from ..core.measurement import AA_CUTOFF, FORCE_RMS, IMPACT_PEAK, SINE_AMPLITUDE
+from ..course.style import colors
 from ..view_models.text import number as sig
 from . import chain_page
 from .layouts import form_layout, wrapped
 from .panels import spin
-from .style import colors
 from .theming import mute
 
 BLOCK_SIZES = [256, 512, 1024, 2048, 4096, 8192]

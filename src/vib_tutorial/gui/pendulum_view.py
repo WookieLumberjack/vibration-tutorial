@@ -33,11 +33,11 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.pendulum import Kind, Pendulum
+from ..course.style import colors
 from ..view_models.grips import body_size
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from .drag import Grabbable
-from .style import colors
 
 TIP = (
     "<p>The pendulum, swinging (drawn to scale). The faint ghost is the linearized swing, sin θ ≈ θ, at the same "

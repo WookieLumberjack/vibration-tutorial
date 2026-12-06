@@ -1,4 +1,4 @@
-"""`gui/rotor_readouts.py`: the rotor page's readout texts, without the page."""
+"""`course/rotor_readouts.py`: the rotor page's readout texts, without the page."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import math
 
 from vib_tutorial.core.rotor import Bearing, Crack, RotorSystem
 from vib_tutorial.core.rotor_stability import Onset
-from vib_tutorial.gui.rotor_readouts import fmt_len, instability_causes, onset_text, shaft_note
+from vib_tutorial.course.rotor_readouts import fmt_len, instability_causes, onset_text, shaft_note
 
 
 def test_fmt_len_picks_its_unit():

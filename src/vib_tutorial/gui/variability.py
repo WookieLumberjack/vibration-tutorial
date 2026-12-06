@@ -41,8 +41,12 @@ from ..core.variability import (
     tuned_band,
     whitehead,
 )
+from ..course import variability_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, settle_plots, variability_figures
+from . import chain_page, coalesce, settle_plots
 from .lesson import (
     Form,
     TrialBox,
@@ -58,11 +62,8 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
 from .recompute import Recompute
-from .style import colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_HISTOGRAM, TAB_MODES, TAB_FORCED = range(3)
 TWO_PI = 2.0 * math.pi

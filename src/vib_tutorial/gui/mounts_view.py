@@ -30,12 +30,12 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.rigid_mounts import Drive, Excitation, Layout, torque_roll_axis
+from ..course.style import colors, role
 from ..view_models.mounts import FreeBody3
 from ..view_models.text import number as sig
 from . import coalesce
 from .lesson import Dot, LiveLabel
 from .orbit_view import OrbitView
-from .style import colors, role
 
 SPRING = 0.12  # m, a mount's drawn length
 COILS = 6

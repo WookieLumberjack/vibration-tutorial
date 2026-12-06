@@ -8,7 +8,7 @@ Right: the added-mass coefficient against the wall's distance, the frequency's f
 a plate in water (its own controls: each mode's AVMI factor and its wet frequency); sloshing in a rectangular tank
 (its own controls: the frequencies and the spring–mass analog's masses against depth); a tuned liquid damper on
 a structure (its own controls; the tank is the sloshing tab's: its response, and its peak against depth); and the
-Theory (its figures: gui/fluid_structure_figures.py). While the sloshing or the damper tab shows, the center shows
+Theory (its figures: course/fluid_structure_figures.py). While the sloshing or the damper tab shows, the center shows
 the tank instead of the body: the mode's surface at its extremes and its flow as it passes level. The page has its own models (core/added_mass.py,
 core/sloshing.py) and no frame loop: a control change redraws at once.
 
@@ -66,8 +66,12 @@ from ..core.sloshing import (
     slosh_mass,
     tank_flow,
 )
+from ..course import fluid_structure_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import coalesce, fluid_structure_figures, settle_plots
+from . import coalesce, settle_plots
 from .layouts import ColumnScroll
 from .lesson import (
     Form,
@@ -86,12 +90,9 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
 from .recompute import Recompute
-from .style import colors
 from .tab_groups import LazyTabs, tucked_away
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_BODY, TAB_PLATE, TAB_SLOSH, TAB_DAMPER = range(4)
 GRID = 161  # points across the flow picture

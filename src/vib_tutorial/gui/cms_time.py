@@ -13,6 +13,7 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core import CMSModel, ForceController, ForceKind, ForceSettings, ModalResult
 from ..core.cms_response import CMSResponse
+from ..course.style import colors
 from ..view_models.record import SampleBuffer
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
@@ -23,7 +24,6 @@ from .layouts import FlowLayout, ResetButton, group, wrapped
 from .live_label import LiveLabel
 from .panels import spin
 from .plots import decimate
-from .style import colors
 from .theming import add_legend, mute
 from .transport import speed_text
 

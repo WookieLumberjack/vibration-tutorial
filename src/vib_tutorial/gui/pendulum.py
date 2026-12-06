@@ -33,6 +33,8 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.pendulum import KINDS, Kind, Pendulum, period
 from ..core.stepping import FRAME_BUDGET, Budget
+from ..course.pendulum_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
+from ..course.style import colors
 from ..view_models import live_pendulum as lp
 from ..view_models import pendulum as view
 from ..view_models.free_body import ArrowScale
@@ -46,11 +48,9 @@ from .free_body_view import FreeBodyView
 from .layouts import FlowLayout
 from .lesson import Dot, Form, LiveLabel, TrialBox, combo, note_label, plot, theory, three_panes
 from .live_parts import ChangeMarks, EnergyTab, run_row
-from .pendulum_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from .pendulum_view import PendulumView
 from .plots import decimate
 from .scrub import Scrub
-from .style import colors
 from .theming import add_legend
 from .transport import Transport
 

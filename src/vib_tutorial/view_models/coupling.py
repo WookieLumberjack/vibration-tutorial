@@ -14,8 +14,8 @@ FRF is taken, and the tab showing.
   `shapes_view` the Mode shapes tab (each 2-DOF mode on the chain over the chain's own), `frf_view` the drive-point
   FRF (the chain, the model, and A and B alone).
 
-Colors are theme roles' names (`gui/style.py`'s `role`); a text's colored words are `text.tint`ed, which the page
-paints (`style.paint`). The step-by-step matrices are `gui/coupling_matrices.py`'s (theme-colored HTML).
+Colors are theme roles' names (`course/style.py`'s `role`); a text's colored words are `text.tint`ed, which the page
+paints (`style.paint`). The step-by-step matrices are `course/coupling_matrices.py`'s (theme-colored HTML).
 
 Working on it: Qt-free (the package's docstring); `tests/test_coupling_view.py` checks the panels against the core,
 and `tests/test_readiness.py` that they're plain.

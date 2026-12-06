@@ -91,7 +91,7 @@ def test_the_dispersion_view_draws_the_theory_only_when_asked():
 
 
 def _ruler() -> dict:
-    from vib_tutorial.gui.continuum_trials import RULER
+    from vib_tutorial.course.continuum_trials import RULER
 
     return dict(RULER)
 

@@ -26,9 +26,9 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore
 
+from ..course.style import colors
 from . import coalesce
 from .frame_loop import SWING_MS, FrameLoop
-from .style import colors
 
 SECONDS_PER_CYCLE = 2.0
 

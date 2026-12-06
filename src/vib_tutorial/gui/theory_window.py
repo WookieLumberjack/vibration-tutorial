@@ -23,8 +23,9 @@ from dataclasses import dataclass
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from . import links, notes_view, weak
-from .notes_pages import ANCHOR, GLOSSARY, HEADING, page_html
+from ..course import links
+from ..course.notes_pages import ANCHOR, GLOSSARY, HEADING, page_html
+from . import notes_view, weak
 from .notes_view import NotesBrowser
 from .theming import settings
 

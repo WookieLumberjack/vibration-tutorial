@@ -9,10 +9,10 @@ Right: the effective potential the tilt moves in (on a table, the least energy J
 steady precession rates against the spin, the axis's path from above (on a table, the tip's track), the
 components of ω, L, τ and the inertia tensor in fixed, body or axis-frame axes (core/gyroscope.py's `frame_axes`,
 `inertia_in`), with the equations written out at one instant under the plot (`snapshot`, drawn by
-gui/equations_snapshot.py), the simulation's check against what is conserved, and the Theory (its figures: gui/gyroscope_figures.py). The page
+course/equations_snapshot.py), the simulation's check against what is conserved, and the Theory (its figures: course/gyroscope_figures.py). The page
 has its own models (core/gyroscope.py, core/sliding_top.py), stepped on its own frame loop while it shows.
 
-The trials and practice problems are gui/gyroscope_trials.py's (re-exported here, where the practice window and the
+The trials and practice problems are course/gyroscope_trials.py's (re-exported here, where the practice window and the
 Theory tab look for them), and the 3D view is gui/gyroscope_view.py's `TopView`.
 """
 
@@ -47,14 +47,9 @@ from ..core.gyroscope import (
     tilt_and_azimuth,
 )
 from ..core.sliding_top import COLUMNS, RoundTop, SlideSamples, SlidingSimulator, contact_torque
-from ..view_models.components import SHOW_I, SHOW_L, SHOW_W, series
-from ..view_models.record import SampleBuffer
-from ..view_models.text import number as sig
-from . import coalesce, gyroscope_figures
-from .components_tab import ComponentsTab
-from .equations_snapshot import snapshot_html
-from .frame_loop import FrameLoop
-from .gyroscope_trials import (
+from ..course import gyroscope_figures
+from ..course.equations_snapshot import snapshot_html
+from ..course.gyroscope_trials import (
     PLAYBACK,
     REAL_TIME,
     SETTINGS,
@@ -67,8 +62,17 @@ from .gyroscope_trials import (
     GyroTrial,
     Setting,
 )
-from .gyroscope_trials import PROBLEMS as PROBLEMS
-from .gyroscope_trials import TRIALS as TRIALS
+from ..course.gyroscope_trials import PROBLEMS as PROBLEMS
+from ..course.gyroscope_trials import TRIALS as TRIALS
+from ..course.links import load_notes
+from ..course.style import colors
+from ..course.trials_text import trials_html
+from ..view_models.components import SHOW_I, SHOW_L, SHOW_W, series
+from ..view_models.record import SampleBuffer
+from ..view_models.text import number as sig
+from . import coalesce
+from .components_tab import ComponentsTab
+from .frame_loop import FrameLoop
 from .gyroscope_view import AXES_SHOWN, TopView
 from .layouts import ResetButton
 from .lesson import (
@@ -93,13 +97,10 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes
 from .live_label import LiveLabel
 from .plots import SteadyRange, decimate, thin
-from .style import colors
 from .theming import add_legend, mute
 from .transport import Transport
-from .trials_text import trials_html
 
 NODS = 6  # nutation periods the tilt plot spans
 TRAIL_POINTS = 1500  # at most, on the 3D view's trail

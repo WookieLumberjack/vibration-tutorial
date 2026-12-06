@@ -1,4 +1,4 @@
-"""Export every page's Theory notes as static HTML and SVG (#478 item 9): `gui/notes_export.py` says how.
+"""Export every page's Theory notes as static HTML and SVG (#478 item 9): `course/notes_export.py` says how.
 
     uv run python scripts/export_notes.py OUT [--theme Light]
 
@@ -12,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from vib_tutorial.gui import notes_export, style
+from vib_tutorial.course import notes_export, style
 
 
 def main(argv: list[str] | None = None) -> int:

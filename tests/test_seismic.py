@@ -67,8 +67,8 @@ def test_the_building_sways_under_the_record_its_drifting_storey_reddened(main_w
     force color; story 1's box edits the chain (the Simulation page's too)."""
     from PySide6 import QtGui, QtWidgets
 
+    from vib_tutorial.course.style import colors
     from vib_tutorial.gui.seismic import TAB_BUILDING, TRIALS
-    from vib_tutorial.gui.style import colors
 
     w = main_window
     page = w.seismic_page

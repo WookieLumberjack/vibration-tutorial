@@ -13,6 +13,8 @@ from ..core import (
     ChainSystem,
     ModalResult,
 )
+from ..course import links
+from ..course.style import SYSTEM, colors
 from . import (
     accessible,
     coalesce,
@@ -20,7 +22,6 @@ from . import (
     display_size,
     errors,
     frame_stats,
-    links,
     notes_render,
     notes_view,
     plot_export,
@@ -36,7 +37,6 @@ from .lesson import RunButton, TabRoom, TrialBox, TrialCombo
 from .notes_view import NotesBrowser
 from .plot_export import install as install_plot_menus
 from .simulation_page import SimulationPage
-from .style import SYSTEM, colors
 from .tab_groups import PageGroups
 from .transport import TransportBar, transport_of
 from .trial_overlay import TrialOverlay

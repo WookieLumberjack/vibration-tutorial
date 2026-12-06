@@ -20,10 +20,10 @@ from __future__ import annotations
 
 import re
 
+from ..course.trials_text import ANSWER as ANSWER  # re-exported: the trials' Theory list and `marks`
+from ..course.trials_text import NOTES as NOTES
+from ..course.trials_text import prompt_key as prompt_key
 from .theming import settings
-from .trials_text import ANSWER as ANSWER  # re-exported: the trials' Theory list and `marks`
-from .trials_text import NOTES as NOTES
-from .trials_text import prompt_key as prompt_key
 
 SOLVED = "practice/solved"  # "page/key" of each problem solved
 TRIED = "progress/tried"  # "page#n" of each trial tried

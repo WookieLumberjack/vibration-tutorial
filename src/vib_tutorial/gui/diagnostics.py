@@ -38,8 +38,12 @@ from ..core.diagnostics import (
     sidebands,
 )
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, number, pick
+from ..course import diagnostics_figures
+from ..course.links import load_notes, page_link
+from ..course.style import colors
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import diagnostics_figures, settle_plots
+from . import settle_plots
 from .drag import DragLine
 from .lesson import (
     Form,
@@ -57,10 +61,7 @@ from .lesson import (
     theory,
     three_panes,
 )
-from .links import load_notes, page_link
-from .style import colors
 from .theming import add_legend
-from .trials_text import trials_html
 
 TAB_RUNUP, TAB_ORDERS, TAB_SIDEBANDS, TAB_ENVELOPE, TAB_CEPSTRUM = range(5)
 GEAR_FAULTS = tuple(GearFault)

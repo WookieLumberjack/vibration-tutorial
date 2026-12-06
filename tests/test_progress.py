@@ -24,7 +24,7 @@ def record(app):
 
 
 def test_a_goal_ticks_its_trial_and_problem_and_itself_once_both_are_done(record):
-    from vib_tutorial.gui import links
+    from vib_tutorial.course import links
 
     html = "<ul><li>an earlier list</li></ul>" + links.goals(
         "sdof_page", ("1", "log-decrement", "measure the damping;")
@@ -43,7 +43,7 @@ def test_a_goal_ticks_its_trial_and_problem_and_itself_once_both_are_done(record
 
 
 def test_an_answered_predictions_note_shows_in_the_theorys_list(record):
-    from vib_tutorial.gui import trials_text
+    from vib_tutorial.course import trials_text
 
     class Trial:
         name = "A trial"
@@ -62,7 +62,7 @@ def test_counts_of_trials_tried(record):
     record.mark_tried("sdof_page", 3)
     record.mark_tried("sdof_page", 99)  # since removed: not counted
     assert record.tried_counts({"sdof_page": 8, "pendulum_page": 7}) == {"sdof_page": (2, 8)}
-    from vib_tutorial.gui.links import course_map
+    from vib_tutorial.course.links import course_map
 
     line = course_map({"sdof_page": (1, 9)}, {"sdof_page": (2, 8), "pendulum_page": (7, 7)})
     assert "(1 of 9 solved · 2 of 8 tried)" in line and "(✓ all 7 tried)" in line

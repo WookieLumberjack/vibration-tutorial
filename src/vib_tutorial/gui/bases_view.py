@@ -26,13 +26,13 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.style import colors, text_on
 from ..view_models.bases import PLUCK
 from ..view_models.grips import body_size
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from .animation import damper_path, spring_path
 from .drag import Grabbable
-from .style import colors, text_on
 
 WALL_L, WALL_R = 0.0, 3.6
 REST = (1.2, 2.4)  # the masses' centers at rest (display units)

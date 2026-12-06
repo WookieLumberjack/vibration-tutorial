@@ -17,6 +17,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.rotor import XD, YD, RotorSystem, Stator
+from ..course.style import colors
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from . import accessible
@@ -26,7 +27,6 @@ from .panels import spin
 from .plots import SteadyRange, decimate
 from .polar_grid import PolarGrid
 from .rotor_bearing import _si
-from .style import colors
 
 NOTE = (
     "Once the disk's whirl reaches the ring, the ring pushes it back and its friction drags the disk's rim "

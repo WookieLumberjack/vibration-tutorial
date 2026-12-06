@@ -1,4 +1,4 @@
-"""Write `src/vib_tutorial/gui/font_metrics.py`: how wide each character sets in the figures' two fonts, so a
+"""Write `src/vib_tutorial/course/font_metrics.py`: how wide each character sets in the figures' two fonts, so a
 figure's labels can be placed without Qt (#316 D7).
 
     uv run python scripts/font_metrics.py
@@ -20,9 +20,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6 import QtGui, QtWidgets
 
-from vib_tutorial.gui import figures, maths, notes_render
+from vib_tutorial.course import figures, maths
+from vib_tutorial.gui import notes_render
 
-OUT = Path(__file__).resolve().parents[1] / "src" / "vib_tutorial" / "gui" / "font_metrics.py"
+OUT = Path(__file__).resolve().parents[1] / "src" / "vib_tutorial" / "course" / "font_metrics.py"
 SIZE = 1000
 
 

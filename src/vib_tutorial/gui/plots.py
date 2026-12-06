@@ -22,11 +22,11 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.style import colors, role
 from ..view_models import simulation as vm
 from ..view_models.simulation import ModeEntry, rotate
 from .axes import log_axes
 from .layouts import FitColumns, header_tip
-from .style import colors, role
 from .theming import add_legend
 
 MAX_POINTS = 3000

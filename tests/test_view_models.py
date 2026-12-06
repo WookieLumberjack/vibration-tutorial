@@ -16,7 +16,7 @@ from notes_quoting import quoted
 
 import vib_tutorial.view_models as view_models
 from vib_tutorial.core.isolation import Isolator, Mount, deflection_for
-from vib_tutorial.gui.isolation_trials import TRIALS
+from vib_tutorial.course.isolation_trials import TRIALS
 from vib_tutorial.view_models import duffing
 from vib_tutorial.view_models import isolation as view
 from vib_tutorial.view_models.isolation import IsolationTrial, isolator
@@ -361,7 +361,7 @@ def test_no_page_prints_with_a_g_or_e_format_code():
 
     root = Path(view_models.__file__).parent.parent
     found = []
-    for path in sorted([*(root / "gui").glob("*.py"), *(root / "view_models").glob("*.py")]):
+    for path in sorted(p for d in ("gui", "course", "view_models") for p in (root / d).glob("*.py")):
         if path.name in G_FORMAT_KEPT or path.name.endswith("_figures.py"):
             continue
         for n, line in enumerate(path.read_text().splitlines(), 1):
@@ -373,10 +373,10 @@ def test_no_page_prints_with_a_g_or_e_format_code():
 def test_numbers_print_one_way():
     """`view_models/text.py` (#316 D8): figures with trailing zeros dropped unless asked, no −0, SI prefixes in
     a range, and the pages' own formatters are calls to it."""
+    from vib_tutorial.course.rotor_readouts import fmt_len
     from vib_tutorial.gui.animation import _fmt_len
     from vib_tutorial.gui.cms_time import _fmt as cms_length
     from vib_tutorial.gui.energy import fmt_energy
-    from vib_tutorial.gui.rotor_readouts import fmt_len
     from vib_tutorial.gui.rotor_rub import _fmt_um
     from vib_tutorial.gui.torsional_startup_view import fmt_torque
     from vib_tutorial.view_models.duffing import fmt_length, sig3

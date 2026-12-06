@@ -26,9 +26,9 @@ EXCLUDES = [
 a = Analysis(
     ["launcher.py"],
     excludes=EXCLUDES,
-    # The pages' modules are imported by name when a page is first built (links.PAGE_CLASSES), which
-    # PyInstaller can't follow.
-    hiddenimports=collect_submodules("vib_tutorial.gui"),
+    # The pages' modules are imported by name when a page is first built (links.PAGE_CLASSES), and their notes'
+    # modules when the Theory window shows them (links.NOTES_MODULES), which PyInstaller can't follow.
+    hiddenimports=collect_submodules("vib_tutorial.gui") + collect_submodules("vib_tutorial.course"),
     # The pages' notes and their maths font; ziamath's maths font and latex2mathml's symbol table.
     datas=collect_data_files("vib_tutorial", includes=["theory/*.html", "fonts/*"])
     + collect_data_files("ziamath")

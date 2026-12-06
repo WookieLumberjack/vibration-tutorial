@@ -16,11 +16,11 @@ from ..core.rotor import (
 from ..core.rotor_sweep import (
     STATIONS,
 )
+from ..course.style import colors
 from ..view_models.text import number as sig
 from .lesson import Dot
 from .orbit_view import OrbitView
 from .rotor_plots import MIN_PEAK
-from .style import colors
 
 DASH = QtCore.Qt.PenStyle.DashLine
 

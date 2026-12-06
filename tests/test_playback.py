@@ -361,7 +361,7 @@ def test_every_pages_predictions_are_asked_before_its_trials_run(main_window, ap
     set up until it's answered, the verdict and the note (the explanation) follow, and a trial's name doesn't give
     the answer away (it shows before the question)."""
     from vib_tutorial.core.practice import Placement
-    from vib_tutorial.gui import links, sim_trials
+    from vib_tutorial.course import links, sim_trials
 
     w = main_window
     checked = 0

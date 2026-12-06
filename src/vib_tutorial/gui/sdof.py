@@ -33,6 +33,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.damping_models import MODELS, Model
 from ..core.stepping import FRAME_BUDGET, Budget
+from ..course.sdof_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
+from ..course.style import colors, role
 from ..view_models import damping as laws
 from ..view_models import recorder as rec
 from ..view_models import sdof as view
@@ -55,8 +57,6 @@ from .notes_view import NotesBrowser
 from .panels import spin
 from .plots import decimate
 from .scrub import Scrub
-from .sdof_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
-from .style import colors, role
 from .transport import Transport
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "SdofPage", "notes_html"]
@@ -108,9 +108,9 @@ PHASOR_TIP = (
 
 def notes_html() -> str:
     """The notes with the course map's progress as it stands (the reader's problems solved, trials tried)."""
-    from . import links
+    from ..course import links
+    from ..course.links import course_map
     from . import progress as record
-    from .links import course_map
     from .practice import progress
 
     solved = progress()

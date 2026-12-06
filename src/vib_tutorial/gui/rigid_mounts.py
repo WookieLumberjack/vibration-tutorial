@@ -29,6 +29,20 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.rigid_mounts import DOF, EXCITATIONS, TWO_PI, Excitation, elastic_centre
+from ..course.mounts_trials import (
+    CENTRE_TIP,
+    FORCE_TIP,
+    FORCES_TIP,
+    FREQUENCIES_TIP,
+    NOTES_HTML,
+    PROBLEMS,
+    STRIP_TIP,
+    TABLE_TIP,
+    TIPS,
+    TRIALS,
+    VIEW_TIP,
+)
+from ..course.style import colors
 from ..view_models import mounts as view
 from ..view_models.free_body import ArrowScale
 from ..view_models.grips import Grip
@@ -53,24 +67,10 @@ from .lesson import (
     three_panes,
 )
 from .live_parts import ChangeMarks, run_row
-from .mounts_trials import (
-    CENTRE_TIP,
-    FORCE_TIP,
-    FORCES_TIP,
-    FREQUENCIES_TIP,
-    NOTES_HTML,
-    PROBLEMS,
-    STRIP_TIP,
-    TABLE_TIP,
-    TIPS,
-    TRIALS,
-    VIEW_TIP,
-)
 from .mounts_view import SPRING, ForcesView, MountView
 from .notes_view import NotesBrowser
 from .plots import decimate
 from .scrub import Scrub
-from .style import colors
 from .theming import add_legend
 from .transport import Transport
 

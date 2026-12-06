@@ -58,18 +58,19 @@ from ..core.identification import (
 )
 from ..core.measurement import AA_CUTOFF
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, number, pick
+from ..course import modal_test_figures
+from ..course.links import load_notes, page_link
+from ..course.trials_text import trials_html
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, frame_stats, modal_test_figures, settle_plots
+from . import chain_page, coalesce, frame_stats, settle_plots
 from .layouts import ColumnScroll, wrapped
 from .lesson import RunButton, TrialBox
-from .links import load_notes, page_link
 from .modal_extraction import ExtractionControls, ResultsView, StabilizationPlot
 from .modal_test_setup import BLOCK_SIZES, TestSetup, setup_check, suggested_fs
 from .modal_test_views import FrfView, SignalView
 from .notes_view import NotesBrowser
 from .theming import settings
 from .transport import Transport, speed_text
-from .trials_text import trials_html
 
 FRAME_MS = 30
 STEP_BUDGET_MS = 25  # measuring per frame, so the page stays responsive

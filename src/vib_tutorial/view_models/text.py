@@ -15,7 +15,7 @@ below 10⁻⁵ a power of ten (2.5×10⁻⁶).
 - `fixed(v, decimals)`: to a set number of decimals, trailing zeros dropped (a table's column).
 - `entry(v, scale, digits)`: a matrix's entry, 0 where it's negligible beside the matrix's largest, `scale`.
 - `tint(role, text, bold)`: words of a readout in a theme role's color, as `<span role="…">`, which the page paints
-  (`gui/style.py`'s `paint`) and another front end would too.
+  (`course/style.py`'s `paint`) and another front end would too.
 
 Working on it: `tests/test_view_models.py` checks them; a page's own formatter (a length, an energy, a torque)
 is a call to `fmt` with its prefixes.
