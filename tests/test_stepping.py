@@ -75,11 +75,13 @@ def test_every_simulator_is_a_stepper():
     ]
     from vib_tutorial.core.arm_mass import ArmMass, ArmSystem
     from vib_tutorial.core.bases import Steps, TwoMass
+    from vib_tutorial.core.continuum import PRESETS as CONTINUA
     from vib_tutorial.core.disc_block import DiscBlock
     from vib_tutorial.core.disc_block import Steps as DiscSteps
     from vib_tutorial.core.gyroscope import Motion, Top
     from vib_tutorial.core.sliding_top import RoundTop
     from vib_tutorial.view_models.live_bases import LiveBases
+    from vib_tutorial.view_models.live_continuum import LiveContinuum, Setup
     from vib_tutorial.view_models.live_disc_block import LiveDiscBlock
     from vib_tutorial.view_models.live_integration import LiveIntegration
     from vib_tutorial.view_models.live_mass import LiveMass
@@ -98,6 +100,7 @@ def test_every_simulator_is_a_stepper():
         LiveDiscBlock(),
         LiveRigidBody(),  # 3D rigid body's live tumble
         LiveIntegration(),  # Numerical integration's true motion and two schemes' runs
+        LiveContinuum(Setup(CONTINUA[0].continuum)),  # Continuous systems' continuum and its mesh
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__
