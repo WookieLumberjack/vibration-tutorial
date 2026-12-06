@@ -85,8 +85,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 
 **[Continuous systems](docs/continuous-systems.md)**
 
-- [Continuous systems](docs/continuous-systems.md#continuous-systems): a string, a bar or a beam cut into a chain: which of its modes to trust
-- [Beams & plates](docs/continuous-systems.md#beams--plates): Timoshenko's thick beam, a plate's modes and nodal lines, and modal density
+- [Continuous systems](docs/continuous-systems.md#continuous-systems): a string, a bar, a beam or a plate live beside the chain that copies it: dispersion, cut-off, thick beams and modal density
 - [Frame builder](docs/continuous-systems.md#frame-builder): build a frame or truss from beams, bars and springs: assembly, supports, modes
 
 **[Signals and random](docs/signals-and-random.md)**

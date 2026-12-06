@@ -1,1010 +1,700 @@
-"""Continuous systems page: a string, a bar or a beam against the meshes of masses and springs that approximate it.
+"""Continuous systems page (#478 Phase 4): a string, a bar, a beam or a plate, live, beside the mesh of masses that
+copies it.
 
-Left: the preset, the medium (its kind, size, material and ends), the mesh (how many
-elements, which ways of sharing out the mass to show, the mode to look at) and the waves
-(the pulse, the mesh's mass, a dashpot on the far end, a step in the section). Center,
-three tabs: the dispersion curves, the continuum's and each mesh's, with the modes on them;
-the frequency errors, against the mode number and, for the chosen mode, against the number
-of elements; and a pulse running along the continuum and the mesh. Right: the chosen mode's
-shape, the frequencies in a table, and the notes. The page has its own model
-(core/continuum.py and core/continuum_waves.py), not the chain.
+The medium runs live (`view_models/live_continuum.LiveContinuum`), each body exact at any instant: the continuum
+above, its mesh below, plucked, tapped and shaken alike (a plate alone, from above). Left: the medium (its kind,
+size, material and ends, and Timoshenko's theory for a thick beam), the mesh (elements, how the mass is shared out,
+two masses a cell, a joint to a heavier stretch), the drive and the damping, then the Things to try (setups to go
+back to; their predictions asked once the reader has handled the run). Center: the bodies (`continuum_view`): drag
+either to pluck it, click to tap it, drag the ring at the right end to change the length and the joint along it;
+the run's controls under them. Right: the Dispersion plot, built by driving (#478 item 3): a point lands for each
+body once its swing settles, and dragging the frequency line tries another; the theory's curves come on with
+*Show the theory*. The Mesh error tab (each way of sharing out the mass, mode by mode and against N), Modes per
+hertz, and the Theory.
 
-Working on it: the Waves tab, its controls and its run are `continuum_waves_view.WavesView`, which the page
-gives each medium and mesh (`set_medium`); the page keeps `running`, `play_button` and `loop` for the main
-window and the tests. The Errors tab is drawn only while it shows (`LazyTabs`).
+What the page shows is `view_models/continuum.py`'s and `live_continuum.py`'s; its trials, problems, tips and notes
+are `continuum_trials.py`'s (no Qt). The controls are bound to the state (`ContinuumState`) by `bindings.Bindings`
+(the right end's box by hand: its matched dashpot is a field of its own), so Defaults round-trips by construction.
+
+Working on it: `tests/test_continuum_page.py` (the page live: a pluck and a tap, a drive landing points, a dragged
+frequency, live changes, the grips, the plate, predictions after play, Defaults), `test_live_continuum.py` and
+`test_continuum_bodies.py` (the Qt-free run), `test_continuum_view.py` (the panels), `test_readiness.py`.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.continuum import (
-    CONVERGENCE_COUNTS,
-    ENDS,
-    MAX_ELEMENTS,
-    PRESETS,
-    SCHEMES,
-    TWO_PI,
-    Continuum,
-    End,
-    FEModel,
-    Kind,
-    Scheme,
-    convergence,
-    dispersion,
-    errors,
-    flexible_hz,
-    order,
-    string_dispersion,
+from ..core.continuum import End
+from ..view_models import continuum as view
+from ..view_models.continuum import (
+    LEFT_ENDS,
+    MASSES,
+    MEDIA,
+    TAB_DENSITY,
+    TAB_DISPERSION,
+    TAB_ERRORS,
+    TABS,
+    ContinuumState,
+    Medium,
 )
-from ..core.continuum_waves import (
-    WAVE_PRESETS,
-    WavePreset,
-    Waves,
-)
-from ..core.practice import Problem, Question, Requirement, at_most, number, pick
+from ..view_models.live_continuum import pace
 from ..view_models.text import number as sig
-from . import continuum_figures
-from .continuum_waves_view import WavesView
+from ..view_models.text import tint
+from . import coalesce
+from .bindings import Bindings
+from .continuum_trials import (
+    BODY_TIP,
+    DENSITY_TIP,
+    DISPERSION_TIP,
+    ERROR_TIP,
+    FREQ_TIP,
+    NOTES_HTML,
+    PLATE_TIP,
+    PROBLEMS,
+    TIPS,
+    TRIALS,
+)
+from .continuum_view import ContinuumView, PlateView
+from .drag import DragLine
 from .frame_loop import FrameLoop
-from .layouts import ColumnScroll, FlowLayout, form_layout, form_row, group, plot_height, wrapped
-from .lesson import RunButton, TrialBox, cell, fmt, plot
-from .links import load_notes, page_link
+from .layouts import FlowLayout, group
+from .lesson import Form, LiveLabel, TrialBox, combo, mark, marker, note_label, plot, set_quietly, three_panes
+from .live_parts import run_row
 from .notes_view import NotesBrowser
-from .panels import spin
-from .style import colors
-from .tab_groups import LazyTabs
+from .style import colors, paint, role
 from .theming import add_legend
 from .transport import Transport
-from .trials_text import trials_html
 
-CUSTOM = "Custom"
-ALL_PRESETS = (*PRESETS, *WAVE_PRESETS)
-TRIALS = ALL_PRESETS  # its Things to try are the presets (goals' trial: links count them)
-KAPPA_POINTS = 241  # samples of each mesh's dispersion curve
-SHAPE_POINTS = 801
-PAST_CUTOFF = 1.25  # the dispersion plot runs this far past the mesh's cut-off, π/h
+__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "ContinuumPage"]
 
-TIPS = {
-    "kind": "<p><b>String</b>: transverse waves under tension, c = √(T/μ). <b>Bar</b>: axial (lengthwise) "
-    "waves, c = √(E/ρ). Both obey the wave equation, so every wave travels at c. <b>Beam</b>: bending "
-    "(Euler–Bernoulli), ω = √(EI/ρA) κ²: short waves travel faster than long ones.</p>",
-    "length": "<p>The length between the ends.</p>",
-    "tension": "<p>The string's tension T.</p>",
-    "line_density": "<p>The string's mass per unit length μ.</p>",
-    "modulus": "<p>Young's modulus E: steel 210 GPa, aluminum 69, wood about 10 along the grain.</p>",
-    "density": "<p>The material's density ρ: steel 7850 kg/m³, aluminum 2700.</p>",
-    "section": "<p>The rectangular section, width × depth. A beam bends across its depth (I = b d³/12), so its "
-    "frequencies go as the depth and don't depend on the width; nor do a bar's on either.</p>",
-    "ends": "<p>How each end is held. String and bar: <b>fixed</b> (held still) or <b>free</b> (a string's end "
-    "on a ring that slides on a rod). Beam: <b>clamped</b> (no deflection, no slope), <b>pinned</b> "
-    "(no deflection, free to turn) or <b>free</b>.</p>",
-    "elements": "<p>The number of equal elements the length is cut into. Lumped, a string is then beads on a "
-    "massless string, and a bar the chain of the first page.</p>",
-    "schemes": "<p>How each element's mass is shared out. <b>Lumped</b>: half to each end node (a beam's "
-    "slopes get none). <b>Consistent</b>: from the same shape functions as the stiffness: an "
-    "upper bound on every frequency. <b>Mixed</b>: their average.</p>",
-    "mode": "<p>The flexible mode to look at (the rigid ones, at 0 Hz, are left out): its shape, where it sits on "
-    "the dispersion curves, and how its error falls with the number of elements. Or click a mode on "
-    "the error plot.</p>",
-}
-DISPERSION_TIP = (
-    "<p>Frequency against wavenumber κ = 2π/λ. The continuum's (black) is a straight line for a string or "
-    "bar (every wave at the same speed) and a parabola for a beam. Each mesh's bends away from it and stops at "
-    "κ = π/h, two elements a wavelength: the shortest wave the nodes can carry. The dots are the mesh's "
-    "modes, each at its exact mode's wavenumber. A beam's consistent or mixed mesh has a second branch "
-    "(dashed), where the slopes swing against the deflections, drawn from π/h on to 2π/h: the mesh's modes past "
-    "π/h are on it, its nodes seeing a shorter wave's deflections as a longer one's.</p>"
-)
-ERROR_TIP = (
-    "<p>Each mode's frequency on the mesh against the exact one, (f<sub>mesh</sub> − f) / f. The low modes "
-    "span many elements and come out nearly right; the high ones are wrong by tens of percent. Click a "
-    "mode to choose it.</p>"
-)
-CONVERGENCE_TIP = (
-    "<p>The chosen mode's error against the number of elements, both logarithmic: a straight line of slope "
-    "−p is an error going as N<sup>−p</sup>. The dotted line marks the mesh shown. Points stop where the "
-    "error reaches the eigensolver's round-off.</p>"
-)
-SHAPE_TIP = (
-    "<p>The chosen mode's shape: the exact one (black) and each mesh's, the nodes as dots and the elements' own "
-    "shape functions between them (straight for a string or bar, cubic for a beam), largest +1.</p>"
-)
-
-VIEW_DISPERSION, VIEW_ERRORS, VIEW_WAVES = range(3)
+PLAYED_AFTER = 2.0  # s of the page's run after the reader's first change: they've handled it, predictions on
+RIGHT_ITEMS = (*LEFT_ENDS, "matched")  # the right end's box: the four ends, then a matched dashpot
+MATCHED = len(LEFT_ENDS)
+FREQ_BOUNDS = (1.0, 1e5)
+DRIVE_FIELDS = ("shake", "freq_hz")
 
 
-@dataclass(frozen=True)
-class ContinuumSetup:
-    """A practice problem's setup (and the page's `practice_state`): the medium, the mesh, the view and the mode."""
-
-    continuum: Continuum = field(default_factory=lambda: PRESETS[0].continuum)
-    elements: int = 12
-    view: int = VIEW_DISPERSION
-    mode: int = 1
-
-
-PRACTICE_SETUP = ContinuumSetup  # what a practice problem's setup and the page's practice_state are
-
-
-def _string(length: float = 1.0, tension: float = 100.0, line_density: float = 0.01) -> Continuum:
-    return Continuum(Kind.STRING, length, End.FIXED, End.FIXED, tension=tension, line_density=line_density)
-
-
-# ------------------------------------------------------------------ practice problems
-# Each question's numbers are printed round, and its answer is worked from them as printed.
-
-
-def _string_fundamental(rng: np.random.Generator) -> Question:
-    length = pick(rng, (0.33, 0.5, 0.65, 1))
-    tension = pick(rng, (50, 70, 100, 150))
-    mu = pick(rng, (1, 2, 5, 10))  # g/m
-    c = _string(length, tension, mu / 1e3)
-    f = float(c.exact_hz(1)[0])
-    return Question(
-        f"A string {sig(length, 6)} m long, fixed at both ends, under {sig(tension, 6)} N, weighing {sig(mu, 6)} g/m. What is its "
-        "fundamental frequency?",
-        f,
-        f"c = √(T/μ) = √({sig(tension, 6)}/{number(mu / 1e3)}) = {number(c.speed)} m/s, and half a wavelength fits: "
-        f"f<sub>1</sub> = c/2L = {number(f)} Hz, the overtones whole multiples.",
-        unit="Hz",
-        setup=ContinuumSetup(c, 12).__dict__,
-    )
-
-
-def _bar_fundamental(rng: np.random.Generator) -> Question:
-    length = pick(rng, (0.5, 1, 2, 3))
-    c = Continuum(Kind.BAR, length, End.FIXED, End.FREE, modulus=210e9, density=7850.0, width=0.02, depth=0.02)
-    f = float(c.exact_hz(1)[0])
-    return Question(
-        f"A steel bar (E = 210 GPa, ρ = 7850 kg/m³) {sig(length, 6)} m long is fixed at one end and free at the other. "
-        "What is its first axial natural frequency?",
-        f,
-        f"c = √(E/ρ) = {number(c.speed)} m/s; fixed–free, a quarter wavelength fits: f<sub>1</sub> = c/4L = "
-        f"{number(f)} Hz (then 3, 5, 7 times it).",
-        unit="Hz",
-        setup=ContinuumSetup(c, 10).__dict__,
-    )
-
-
-def _cantilever_second(rng: np.random.Generator) -> Question:
-    f1 = pick(rng, (5, 10, 12, 20, 50))
-    beam = Continuum(Kind.BEAM, 1.0, End.CLAMPED, End.FREE)
-    ratio = float(beam.exact_hz(2)[1] / beam.exact_hz(1)[0])
-    return Question(
-        f"A cantilever's first bending mode is at {sig(f1, 6)} Hz. Where is its second?",
-        f1 * ratio,
-        f"cos βL cosh βL = −1 gives β<sub>1</sub>L = 1.875 and β<sub>2</sub>L = 4.694, and ω ∝ β²: f<sub>2</sub> = "
-        f"(4.694/1.875)² f<sub>1</sub> = {number(ratio)} × {sig(f1, 6)} = {number(f1 * ratio)} Hz. A beam's overtones are "
-        "no multiples.",
-        unit="Hz",
-        setup=ContinuumSetup(beam, 8, mode=2).__dict__,
-    )
-
-
-def _lumped_mode(rng: np.random.Generator) -> Question:
-    n_el = int(pick(rng, (4, 6, 8, 12)))
-    n = int(pick(rng, (1, 2, 3)))
-    c = _string()
-    f = float(flexible_hz(FEModel(c, n_el, Scheme.LUMPED))[n - 1])
-    exact = float(c.exact_hz(n)[-1])
-    return Question(
-        f"A string fixed at both ends (c = 100 m/s, 1 m long) is modeled as {n_el} lumped elements (beads on "
-        f"springs). Where does the model put mode {n}?",
-        f,
-        f"The mesh's modes sit on its dispersion curve at the exact κ<sub>n</sub> = nπ/L: ω = (2c/h) sin(κh/2) with "
-        f"h = {number(1 / n_el)} m, so f = (c/πh) sin(nπ/2N) = {number(f)} Hz, below the exact {number(exact)} Hz "
-        f"by {number(100 * (1 - f / exact))} %.",
-        unit="Hz",
-        tolerance=0.005,
-        setup=ContinuumSetup(c, n_el, mode=n).__dict__,
-    )
-
-
-def _cut_off(rng: np.random.Generator) -> Question:
-    n_el = int(pick(rng, (5, 10, 20, 50)))
-    speed = pick(rng, (100, 200, 343))
-    h = 1.0 / n_el
-    f = speed / (math.pi * h)
-    return Question(
-        f"A 1 m string with a wave speed of {sig(speed, 6)} m/s is cut into {n_el} lumped elements. What is the highest "
-        "frequency a wave on the endless chain of such elements can have (its cut-off)?",
-        f,
-        f"ω = (2c/h) sin(κh/2) tops out at κh = π: ω = 2c/h, f = c/πh = {sig(speed, 6)}/(π × {number(h)}) = {number(f)} Hz. "
-        "Nothing faster travels on the mesh.",
-        unit="Hz",
-        setup=ContinuumSetup(_string(), n_el).__dict__,
-    )
-
-
-def _matched_dashpot(rng: np.random.Generator) -> Question:
-    tension = pick(rng, (50, 100, 200))
-    mu = pick(rng, (1, 5, 10))
-    z = math.sqrt(tension * mu / 1e3)
-    return Question(
-        f"A string under {sig(tension, 6)} N weighing {sig(mu, 6)} g/m ends on a dashpot. What dashpot coefficient lets a wave "
-        "arrive without reflecting at all?",
-        z,
-        f"An end reflects (Z − c<sub>d</sub>)/(Z + c<sub>d</sub>) of a wave, so none when c<sub>d</sub> = Z, the "
-        f"string's impedance √(Tμ) = √({sig(tension, 6)} × {number(mu / 1e3)}) = {number(z)} N·s/m: it takes the wave as "
-        "an endless string would.",
-        unit="N·s/m",
-    )
-
-
-def _consistent_side(rng: np.random.Generator) -> Question:
-    return Question(
-        "A bar is meshed with consistent masses (the finite element method's). Where do its frequencies lie?",
-        0,
-        "Above the exact ones, every one: the consistent mesh is a Rayleigh–Ritz model, and Rayleigh–Ritz frequencies "
-        "are upper bounds. (Lumped masses come out below.)",
-        choices=("Above the exact ones", "Below the exact ones", "Some above, some below"),
-        why=(
-            "",
-            "That's the lumped mesh. Consistent masses make the mesh a Rayleigh–Ritz model, whose frequencies are "
-            "upper bounds.",
-            "A Rayleigh–Ritz model's frequencies are each above the exact one they stand for, every one.",
-        ),
-        setup=ContinuumSetup(PRESETS[1].continuum, 10, VIEW_ERRORS).__dict__,
-        predict=True,
-    )
-
-
-def _halved_elements(rng: np.random.Generator) -> Question:
-    return Question(
-        "A string's lumped mesh is refined to elements half as long. What happens to its low modes' frequency errors?",
-        0,
-        "They fall to a quarter: the lumped error is −(κh)²/24 for long waves, second order in h. (The mixed mass's "
-        "falls 16 times.)",
-        choices=("They fall to a quarter", "They halve", "They fall 16 times"),
-        why=(
-            "",
-            "The lumped mesh's error is second order in the element's length, (κh)²/24: half the length, a "
-            "quarter of the error.",
-            "That's the mixed mass, whose error is fourth order. The lumped mesh's is second order: a quarter.",
-        ),
-        setup=ContinuumSetup(_string(), 24, VIEW_ERRORS).__dict__,
-        predict=True,
-    )
-
-
-def _beam_overtones(rng: np.random.Generator) -> Question:
-    return Question(
-        "A guitar string's overtones are whole multiples of its fundamental. Are a cantilever beam's?",
-        0,
-        "No: 1 : 6.27 : 17.5. Bending waves are dispersive, ω = aκ², and the clamped and free ends give a "
-        "transcendental equation for κ, not a whole number of half wavelengths.",
-        choices=("No: 1 : 6.27 : 17.5", "Yes: 1 : 2 : 3", "Yes, the odd ones: 1 : 3 : 5"),
-        why=(
-            "",
-            "That's a string's: its waves travel at one speed whatever their length. Bending waves are "
-            "dispersive, ω = aκ², so a beam's overtones spread far wider and aren't whole multiples.",
-            "Odd multiples are a string or bar fixed at one end and free at the other. Bending waves are "
-            "dispersive, ω = aκ², and a beam's overtones spread far wider.",
-        ),
-        setup=ContinuumSetup(Continuum(Kind.BEAM, 1.0, End.CLAMPED, End.FREE), 8).__dict__,
-        predict=True,
-    )
-
-
-def _mesh_spec(rng: np.random.Generator) -> Question:
-    n = int(pick(rng, (2, 3, 5)))
-    most = pick(rng, (0.5, 1, 2))
-    c = _string()
-    fewest = next(N for N in range(n + 1, 201) if abs(errors(FEModel(c, N, Scheme.LUMPED))[1][n - 1]) * 100 <= most)
-
-    def goal(t: ContinuumSetup):
-        m = t.continuum
-        string = m.kind is Kind.STRING and m.left is End.FIXED and m.right is End.FIXED
-        found = errors(FEModel(m, t.elements, Scheme.LUMPED))[1]
-        err = abs(found[n - 1]) * 100 if found.size >= n else 100.0
-        return (
-            Requirement("A string fixed at both ends", f"{m.kind.value}, {m.left.value}–{m.right.value}", string),
-            at_most(f"The lumped mesh's error in mode {n}", err, most, "%"),
-            at_most("Elements", t.elements, fewest),
-        )
-
-    return Question(
-        f"Mesh a string fixed at both ends with lumped masses: the fewest elements that get mode {n} within {sig(most, 6)} %.",
-        0,
-        f"The lumped error is about −(κh)²/24 with κ = nπ/L and h = L/N: (nπ/N)²/24 ≤ {sig(most / 100, 6)} needs N ≥ "
-        f"nπ/√(24 × {sig(most / 100, 6)}) ≈ {number(n * math.pi / math.sqrt(24 * most / 100))}, so {fewest} elements "
-        "(the Frequencies tab lists the errors).",
-        setup=ContinuumSetup(c, n + 1).__dict__,
-        goal=goal,
-        design=ContinuumSetup(c, fewest).__dict__,
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "continuum_page", f"See {page_link('continuum_page', anchor, section)}{more}.", make)
-    for key, title, anchor, section, more, make in (
-        (
-            "string-fundamental",
-            "A string's fundamental",
-            "continuum-waves",
-            "The continuum's waves",
-            "",
-            _string_fundamental,
-        ),
-        ("bar-fundamental", "A bar's fundamental", "continuum-waves", "The continuum's waves", "", _bar_fundamental),
-        (
-            "cantilever-second",
-            "A cantilever's second mode",
-            "continuum-waves",
-            "The continuum's waves",
-            "",
-            _cantilever_second,
-        ),
-        ("lumped-mode", "A lumped mesh's mode", "dispersion", "The chain's waves", "", _lumped_mode),
-        ("cut-off", "The mesh's cut-off", "dispersion", "The chain's waves", "", _cut_off),
-        ("matched-dashpot", "A matched end", "reflections", "Waves and reflections", "", _matched_dashpot),
-        (
-            "consistent-side",
-            "Predict: consistent masses",
-            "mass-schemes",
-            "Lumped and consistent masses",
-            "",
-            _consistent_side,
-        ),
-        (
-            "halved-elements",
-            "Predict: half the element length",
-            "mass-schemes",
-            "Lumped and consistent masses",
-            "",
-            _halved_elements,
-        ),
-        (
-            "beam-overtones",
-            "Predict: a beam's overtones",
-            "continuum-waves",
-            "The continuum's waves",
-            "",
-            _beam_overtones,
-        ),
-        ("mesh-spec", "Spec: just enough elements", "dispersion", "The chain's waves", "", _mesh_spec),
-    )
-)
-
-
-NOTES_HTML = load_notes("continuum", figures=continuum_figures.FIGURES, trials=trials_html(ALL_PRESETS))
-
-
-def fmt_hz(f: float) -> str:
-    return fmt(f, "Hz", 4, largest="k", smallest="")
-
-
-def scheme_color(scheme: Scheme) -> str:
-    return {Scheme.LUMPED: colors.mode[0], Scheme.CONSISTENT: colors.mode[1], Scheme.MIXED: colors.mode[3]}[scheme]
-
-
-class ContinuumPage(QtWidgets.QWidget):
-    """Controls on the left, dispersion and errors in the center, the mode's shape, the table and the notes on the right."""
-
-    follows_chain = False  # MainWindow: this page has its own model, not the chain
-
-    def transport(self) -> Transport | None:
-        """The run bar drives the Waves tab's run while it shows (the mode shapes swing on their own)."""
-        w = self.waves_view
-        return (
-            Transport(w.play_button, w.restart_button, w.playback, label="Waves")
-            if self.views.currentWidget() is w
-            else None
-        )
+class DispersionPanel(QtWidgets.QWidget):
+    """The Dispersion tab: the points the drive landed, the theory's curves, the frequency to drag."""
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.continuum: Continuum = PRESETS[0].continuum
-        self.models: dict[Scheme, FEModel] = {}
-        self._loading = False
+        v = QtWidgets.QVBoxLayout(self)
+        self.theory = QtWidgets.QCheckBox("Show the theory")
+        self.theory.setToolTip(TIPS["theory"])
+        self.clear_button = QtWidgets.QPushButton("Clear points")
+        self.clear_button.setToolTip(TIPS["clear"])
+        buttons = FlowLayout()
+        buttons.add(self.clear_button, self.theory)
+        v.addLayout(buttons)
+        self.plot = plot("Frequency", "Hz", "Wavenumber κ", "rad/m", height=220)
+        self.plot.setToolTip(DISPERSION_TIP)
+        self.plot.setMouseEnabled(x=False, y=False)
+        self.plot.enableAutoRange(False)
+        self.legend = add_legend(self.plot.getPlotItem())
+        self.curves: list[pg.PlotDataItem] = []
+        self.marks: list[pg.PlotDataItem] = []
+        self.cut = pg.InfiniteLine(angle=90)
+        self.freq = DragLine(FREQ_TIP, angle=0, bounds=FREQ_BOUNDS, role="force")
+        self.plot.addItem(self.cut, ignoreBounds=True)
+        self.plot.addItem(self.freq)
+        self.note = note_label()
+        v.addWidget(self.plot, 1)
+        v.addWidget(self.note)
+        self._ranges: tuple | None = None
+        self._view: view.DispersionView | None = None
 
-        # --- left: the preset, the medium, the mesh
-        # The presets are the Things to try: one with a `predict` asks it before it loads.
-        self.trials = TrialBox(
-            [p.name for p in ALL_PRESETS],
-            "<p>Load a medium and mesh that show one effect clearly (a wave preset starts its pulse). Change any "
-            "setting and it becomes your own.</p>",
-            predictions=[p.predict for p in ALL_PRESETS],
-        )
-        self._preset_name = CUSTOM  # the preset loaded, or CUSTOM
+    def apply_theme(self) -> None:
+        self.cut.setPen(pg.mkPen(colors.faint, width=1, style=QtCore.Qt.PenStyle.DotLine))
+        self.freq.apply_theme()
+        if self._view is not None:
+            self.draw(self._view, force=True)
 
-        medium = QtWidgets.QGroupBox("Medium")
-        mf = form_layout(medium)
-        self.kind = QtWidgets.QComboBox()
-        self.kind.addItems([k.value for k in Kind])
-        self.length = spin(0.01, 100.0, 1.0, 3, " m")
-        form_row(mf, "Kind:", self.kind, TIPS["kind"])
-        form_row(mf, "Length:", self.length, TIPS["length"])
-        self.material = QtWidgets.QStackedWidget()
-        string_page = QtWidgets.QWidget()
-        form = form_layout(string_page)
-        form.setContentsMargins(0, 0, 0, 0)
-        self.tension = spin(0.01, 1e6, 100.0, 2, " N")
-        self.line_density = spin(0.001, 1e5, 10.0, 3, " g/m")
-        form_row(form, "Tension T:", self.tension, TIPS["tension"])
-        form_row(form, "Mass per length μ:", self.line_density, TIPS["line_density"])
-        self.material.addWidget(string_page)
-        solid_page = QtWidgets.QWidget()
-        form = form_layout(solid_page)
-        form.setContentsMargins(0, 0, 0, 0)
-        self.modulus = spin(0.001, 1000.0, 210.0, 3, " GPa")
-        self.density = spin(1.0, 30000.0, 7850.0, 0, " kg/m³")
-        self.section_width = spin(0.01, 1000.0, 20.0, 2, " mm")
-        self.section_depth = spin(0.01, 1000.0, 10.0, 2, " mm")
-        form_row(form, "Modulus E:", self.modulus, TIPS["modulus"])
-        form_row(form, "Density ρ:", self.density, TIPS["density"])
-        form_row(form, "Section:", group(self.section_width, "×", self.section_depth), TIPS["section"])
-        self.material.addWidget(solid_page)
-        mf.addRow(self.material)
-        self.left_end = QtWidgets.QComboBox()
-        self.right_end = QtWidgets.QComboBox()
-        form_row(mf, "Ends:", group(self.left_end, "–", self.right_end), TIPS["ends"])
-        self.medium_info = wrapped(muted=True)
-        mf.addRow(self.medium_info)
+    def draw(self, v: view.DispersionView, force: bool = False) -> None:
+        self._view = v
+        ranges = (v.x_range, v.y_range)
+        if ranges != self._ranges or force:
+            self._ranges = ranges
+            self.plot.setXRange(*v.x_range, padding=0)
+            self.plot.setYRange(*v.y_range, padding=0)
+        while len(self.curves) < len(v.curves):
+            item = pg.PlotDataItem()
+            self.plot.addItem(item)
+            self.curves.append(item)
+        self.legend.clear()
+        for item, c in zip(self.curves, v.curves):
+            style = QtCore.Qt.PenStyle.DashLine if c.dashed else QtCore.Qt.PenStyle.SolidLine
+            item.setPen(pg.mkPen(role(c.role), width=2, style=style))
+            item.setData(c.x, c.y)
+            item.setVisible(True)
+            if not c.dashed:
+                self.legend.addItem(item, c.name)
+        for item in self.curves[len(v.curves) :]:
+            item.setVisible(False)
+        while len(self.marks) < len(v.points):
+            item = marker(9)
+            self.plot.addItem(item)
+            self.marks.append(item)
+        for item, m in zip(self.marks, v.points):
+            mark(item, role(m.role), filled=not m.hollow)
+            item.setData(m.x, m.y)
+            item.setVisible(True)
+        for item in self.marks[len(v.points) :]:
+            item.setVisible(False)
+        self.cut.setVisible(v.cut_off is not None)
+        if v.cut_off is not None:
+            self.cut.setValue(v.cut_off)
+        self.freq.set_value(v.freq_hz)
+        self.note.setText(v.note)
 
-        mesh = QtWidgets.QGroupBox("Mesh")
-        sf = form_layout(mesh)
+
+class ErrorPanel(QtWidgets.QWidget):
+    """The Mesh error tab: each scheme's error mode by mode; the chosen mode's against N."""
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
+        v = QtWidgets.QVBoxLayout(self)
+        self.errors = plot("Frequency error", "%", "Mode", None, height=150)
+        self.errors.setToolTip(ERROR_TIP)
+        self.errors.setMouseEnabled(x=False, y=False)
+        self.errors_legend = add_legend(self.errors.getPlotItem())
+        self.convergence = plot("|Frequency error|", None, "Elements N", None, log_x=True, log_y=True, height=150)
+        self.convergence.setToolTip(ERROR_TIP)
+        self.convergence.setMouseEnabled(x=False, y=False)
+        self.chosen = pg.InfiniteLine(angle=90)
+        self.elements = pg.InfiniteLine(angle=90)
+        self.errors.addItem(self.chosen, ignoreBounds=True)
+        self.convergence.addItem(self.elements, ignoreBounds=True)
+        self.lines = [pg.PlotDataItem(symbol="o", symbolSize=5) for _ in range(3)]
+        self.conv = [pg.PlotDataItem(symbol="o", symbolSize=5) for _ in range(3)]
+        for item in self.lines:
+            self.errors.addItem(item)
+        for item in self.conv:
+            self.convergence.addItem(item)
+        self.note = note_label()
+        v.addWidget(self.errors, 1)
+        v.addWidget(self.convergence, 1)
+        v.addWidget(self.note)
+
+    def apply_theme(self) -> None:
+        self.chosen.setPen(pg.mkPen(colors.muted, width=1, style=QtCore.Qt.PenStyle.DotLine))
+        self.elements.setPen(pg.mkPen(colors.muted, width=1, style=QtCore.Qt.PenStyle.DotLine))
+
+    def draw(self, v: view.ErrorView) -> None:
+        self.errors_legend.clear()
+        for item, c in zip(self.lines, (*v.curves, None, None, None)):
+            if c is None:
+                item.setData([], [])
+                continue
+            color = role(c.role)
+            item.setPen(pg.mkPen(color, width=1.5))
+            item.setSymbolBrush(pg.mkBrush(color))
+            item.setSymbolPen(None)
+            item.setData(c.x, c.y)
+            self.errors_legend.addItem(item, c.name)
+        for item, c in zip(self.conv, (*v.convergence, None, None, None)):
+            if c is None:
+                item.setData([], [])
+                continue
+            color = role(c.role)
+            item.setPen(pg.mkPen(color, width=1.5))
+            item.setSymbolBrush(pg.mkBrush(color))
+            item.setSymbolPen(None)
+            item.setData(c.x, c.y)
+        self.chosen.setVisible(bool(v.curves))
+        self.chosen.setValue(v.chosen)
+        self.elements.setVisible(bool(v.convergence))
+        self.elements.setValue(math.log10(max(v.elements, 1)))
+        if v.curves:
+            self.errors.setXRange(0.5, v.modes + 0.5, padding=0)
+        self.note.setText(v.note)
+
+    def mode_at(self, scene_pos) -> int | None:
+        vb = self.errors.getPlotItem().vb
+        if not vb.sceneBoundingRect().contains(scene_pos):
+            return None
+        return round(vb.mapSceneToView(scene_pos).x())
+
+
+class DensityPanel(QtWidgets.QWidget):
+    """The Modes per hertz tab."""
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
+        v = QtWidgets.QVBoxLayout(self)
+        self.plot = plot("Modes below f", None, "Frequency f", "Hz", height=220)
+        self.plot.setToolTip(DENSITY_TIP)
+        self.plot.setMouseEnabled(x=False, y=False)
+        self.legend = add_legend(self.plot.getPlotItem())
+        self.cont = pg.PlotDataItem()
+        self.mesh = pg.PlotDataItem()
+        self.asym = pg.PlotDataItem()
+        for item in (self.asym, self.mesh, self.cont):
+            self.plot.addItem(item)
+        self.note = note_label()
+        v.addWidget(self.plot, 1)
+        v.addWidget(self.note)
+
+    def draw(self, v: view.DensityView) -> None:
+        self.legend.clear()
+        self.cont.setPen(pg.mkPen(role(v.continuum.role), width=2))
+        self.cont.setData(v.continuum.x, v.continuum.y)
+        self.legend.addItem(self.cont, v.continuum.name)
+        if v.mesh is not None:
+            self.mesh.setPen(pg.mkPen(role(v.mesh.role), width=2))
+            self.mesh.setData(v.mesh.x, v.mesh.y)
+            self.legend.addItem(self.mesh, v.mesh.name)
+        else:
+            self.mesh.setData([], [])
+        self.asym.setPen(pg.mkPen(role(v.asymptote.role), width=1.5, style=QtCore.Qt.PenStyle.DashLine))
+        self.asym.setData(v.asymptote.x, v.asymptote.y)
+        self.legend.addItem(self.asym, v.asymptote.name)
+        self.plot.setXRange(0.0, v.top, padding=0)
+        top = max(float(np.max(v.continuum.y)) if v.continuum.y.size else 1.0, float(np.max(v.asymptote.y)))
+        self.plot.setYRange(0.0, 1.05 * top, padding=0)
+        self.note.setText(v.note)
+
+
+class ContinuumPage(QtWidgets.QWidget):
+    """The medium on the left, its bodies in the center, the tabs right."""
+
+    follows_chain = False  # MainWindow: this page has its own model, not the chain
+
+    def transport(self) -> Transport:
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.state = ContinuumState("", "")
+        self.live = view.live(self.state)
+        self.running = False
+        self._handled = False
+        self._played = 0.0
+        self._grip_start = 0.0
+        self._marks: tuple | None = None
+        self._at: object = None  # what the hand holds: s along a 1D body, (x, y) on a plate
+        self.bindings = Bindings(ContinuumState, self)
+
+        # --- left: the medium, the mesh, the drive, the Things to try
+        med = Form("Medium")
+        self.medium = combo([m.value for m in MEDIA], TIPS["medium"])
+        med.add("Medium:", self.medium, TIPS["medium"])
+        self.length = med.number("Length L:", 0.01, 100.0, 0.648, 3, " m", TIPS["length"])
+        self.length_label = med.label(self.length)
+        self.side = med.number("Side b:", 0.01, 100.0, 0.4, 3, " m", TIPS["side"])
+        self.tension = med.number("Tension T:", 0.01, 1e6, 73.0, 2, " N", TIPS["tension"])
+        self.line_density = med.number("Mass per length μ:", 0.001, 1e5, 6.4, 3, " g/m", TIPS["line_density"])
+        self.modulus = med.number("Modulus E:", 0.001, 1000.0, 210.0, 3, " GPa", TIPS["modulus"])
+        self.density = med.number("Density ρ:", 1.0, 30000.0, 7850.0, 0, " kg/m³", TIPS["density"])
+        self.section_depth = med.number("Depth h:", 0.01, 1000.0, 10.0, 2, " mm", TIPS["depth"])
+        self.thickness = med.number("Thickness h:", 0.01, 1000.0, 3.0, 2, " mm", TIPS["depth"])
+        self.left_end = combo([e.value for e in LEFT_ENDS], TIPS["ends"])
+        self.right_end = combo([*(e.value for e in LEFT_ENDS), "Matched"], TIPS["ends"])
+        for box in (self.left_end, self.right_end):
+            box.setMinimumContentsLength(7)
+        self.ends = group(self.left_end, "–", self.right_end)
+        med.add("Ends:", self.ends, TIPS["ends"])
+        self.thick = QtWidgets.QCheckBox("Thick (Timoshenko)")
+        self.thick.setToolTip(TIPS["thick"])
+        med.row(self.thick)
+        self.info = note_label()
+        med.row(self.info)
+
+        mesh = Form("Mesh")
         self.elements = QtWidgets.QSpinBox()
-        self.elements.setRange(1, MAX_ELEMENTS)
+        self.elements.setRange(2, 200)
         self.elements.setKeyboardTracking(False)
-        form_row(sf, "Elements N:", self.elements, TIPS["elements"])
-        self.shown: dict[Scheme, QtWidgets.QCheckBox] = {}
-        row = FlowLayout()
-        for scheme in SCHEMES:
-            check = QtWidgets.QCheckBox(scheme.value)
-            check.setChecked(True)
-            check.setToolTip(TIPS["schemes"])
-            self.shown[scheme] = check
-            row.add(check)
-        label = QtWidgets.QLabel("Mass:")
-        label.setToolTip(TIPS["schemes"])
-        sf.addRow(label, _holder(row))
-        self.mode = QtWidgets.QSpinBox()
-        self.mode.setRange(1, 1)
-        self.mode.setKeyboardTracking(False)
-        form_row(sf, "Mode:", self.mode, TIPS["mode"])
-        self.mesh_info = wrapped(muted=True)
-        sf.addRow(self.mesh_info)
+        mesh.add("Elements N:", self.elements, TIPS["elements"])
+        self.masses = combo([m.value for m in MASSES], TIPS["masses"])
+        mesh.add("Masses:", self.masses, TIPS["masses"])
+        self.cell_ratio = mesh.number("Heavy / light:", 1.1, 20.0, 3.0, 2, "", TIPS["cell_ratio"])
+        self.cell_label = mesh.label(self.cell_ratio)
+        self.joint = QtWidgets.QCheckBox("A joint to a heavier stretch")
+        self.joint.setToolTip(TIPS["joint"])
+        mesh.row(self.joint)
+        self.joint_ratio = mesh.number("Impedance ratio:", 0.1, 10.0, 2.0, 2, "", TIPS["joint_ratio"])
+        self.joint_label = mesh.label(self.joint_ratio)
+        self.mesh_info = note_label()
+        mesh.row(self.mesh_info)
 
-        self.waves_view = WavesView()  # the Waves pane (its controls) and tab
+        drive = Form("Drive")
+        self.shake = QtWidgets.QCheckBox("Shake the left end")
+        self.shake.setToolTip(TIPS["shake"])
+        drive.row(self.shake)
+        self.freq = drive.number("Frequency f:", FREQ_BOUNDS[0], FREQ_BOUNDS[1], 200.0, 1, " Hz", TIPS["freq"])
+        self.damping = drive.number("Damping ζ:", 0.0, 50.0, 3.0, 2, " %", TIPS["damping"])
+
+        self.trials = TrialBox(
+            [t.name for t in TRIALS],
+            "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the run, "
+            "some ask you to predict what you'll see first.</p>",
+            predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
+        )
+        self.trials.picked.connect(self.load_trial)
 
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
-        lv.addWidget(self.trials)
-        lv.addWidget(medium)
-        lv.addWidget(mesh)
-        lv.addWidget(self.waves_view.controls)
+        for w in (med, mesh, drive, self.trials):
+            lv.addWidget(w)
         lv.addStretch(1)
-        left_scroll = ColumnScroll(left)
 
-        # --- center: dispersion, errors
-        self.dispersion = plot("Frequency", "Hz", "Wavenumber κ", "rad/m")
-        self.dispersion.setToolTip(DISPERSION_TIP)
-        plot_height(self.dispersion, 260)
-        self.dispersion_legend = add_legend(self.dispersion.getPlotItem(), offset=(10, 10))  # top left
-        self.readout = wrapped()
-        self.readout.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        dispersion_tab = QtWidgets.QWidget()
-        dv = QtWidgets.QVBoxLayout(dispersion_tab)
-        dv.addWidget(self.dispersion, 1)
-        dv.addWidget(self.readout)
+        # --- center: the bodies and the run
+        self.body = ContinuumView()
+        self.body.setToolTip(BODY_TIP)
+        self.body.setMinimumHeight(220)
+        self.body.grabbed.connect(self._on_grabbed)
+        self.body.pulled.connect(self._on_pulled)
+        self.body.released.connect(self._on_released)
+        self.body.tapped.connect(self._on_tapped)
+        self.body.grip_taken.connect(self._on_grip_taken)
+        self.body.grip_moved.connect(self._on_grip_moved)
+        self.plate = PlateView()
+        self.plate.setToolTip(PLATE_TIP)
+        self.plate.setMinimumHeight(220)
+        self.plate.grabbed.connect(self._on_grabbed)
+        self.plate.pulled.connect(self._on_pulled)
+        self.plate.released.connect(self._on_released)
+        self.plate.tapped.connect(self._on_tapped)
+        self.bodies = QtWidgets.QStackedWidget()
+        self.bodies.addWidget(self.body)
+        self.bodies.addWidget(self.plate)
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Back to t = 0 at rest; the measured points are kept.</p>")
+        self.reset_button.clicked.connect(self.reset)
+        self.readout = LiveLabel(wrap=True)
+        self.readout.setMinimumHeight(2 * self.readout.fontMetrics().lineSpacing())
 
-        self.errors = plot("Frequency error", "%", "Mode", None)
-        self.errors.setToolTip(ERROR_TIP)
-        plot_height(self.errors, 180)
-        self.errors_legend = add_legend(self.errors.getPlotItem(), offset=(10, 10))  # top left
-        self.errors.scene().sigMouseClicked.connect(self._on_errors_click)
-        self.convergence = plot("|Frequency error|", None, "Elements N", None, log_ready=True)
-        self.convergence.setLogMode(x=True, y=True)
-        self.convergence.setToolTip(CONVERGENCE_TIP)
-        plot_height(self.convergence, 180)
-        self.convergence_legend = add_legend(self.convergence.getPlotItem(), offset=(-10, 10))  # top right
-        self.convergence_note = wrapped()
-        self.convergence_note.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        errors_tab = QtWidgets.QWidget()
-        ev = QtWidgets.QVBoxLayout(errors_tab)
-        ev.addWidget(self.errors, 1)
-        ev.addWidget(self.convergence, 1)
-        ev.addWidget(self.convergence_note)
-        self.views = QtWidgets.QTabWidget()
-        self.dispersion_tab = dispersion_tab
-        self.errors_tab = errors_tab
-        self.views.addTab(dispersion_tab, "Dispersion")
-        self.views.addTab(errors_tab, "Errors")
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.addWidget(self.bodies, 1)
+        cv.addLayout(row)
+        cv.addWidget(self.readout)
 
-        self.waves_tab = self.waves_view
-        self.views.addTab(self.waves_view, "Waves")
-        # The Errors tab is drawn only while it shows: the convergence study is ~2 s of eigensolves for a new kind
-        # or set of ends (cached after), which made the page's first opening hang.
-        self.lazy = LazyTabs(self.views, {self.errors_tab: self._draw_errors})
-
-        # --- right: the mode's shape, the table, the notes
-        self.shape = plot("Deflection", None, "Position x", "m")
-        self.shape.setMouseEnabled(x=False, y=False)
-        self.shape.setToolTip(SHAPE_TIP)
-        plot_height(self.shape, 200)
-        self.shape_legend = add_legend(self.shape.getPlotItem(), offset=(10, 5), colCount=2)  # along the top
-        self.shape_note = wrapped()
-        self.shape_note.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        shape_tab = QtWidgets.QWidget()
-        sv = QtWidgets.QVBoxLayout(shape_tab)
-        sv.addWidget(self.shape, 1)
-        sv.addWidget(self.shape_note)
-
-        self.table = QtWidgets.QTableWidget()
-        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setToolTip(
-            "<p>Each flexible mode's exact frequency and each mesh's, with its error. "
-            "Pick a row to choose the mode.</p>"
-        )
-        self.table.itemSelectionChanged.connect(self._on_table_selection)
-
+        # --- right: the tabs, the Theory
+        self.dispersion = DispersionPanel()
+        self.dispersion.freq.dragged.connect(self._on_freq_dragged)
+        self.dispersion.clear_button.clicked.connect(self.clear_points)
+        self.error_panel = ErrorPanel()
+        self.error_panel.errors.scene().sigMouseClicked.connect(self._on_errors_click)
+        self.density_panel = DensityPanel()
+        self.tabs = QtWidgets.QTabWidget()
+        for panel, name in zip((self.dispersion, self.error_panel, self.density_panel), TABS):
+            self.tabs.addTab(panel, name)
         self.notes = NotesBrowser()
         self.notes.setHtml(NOTES_HTML)
-        self.tabs = QtWidgets.QTabWidget()
-        self.shape_tab = shape_tab
-        self.tabs.addTab(shape_tab, "Mode shape")
-        self.tabs.addTab(self.table, "Frequencies")
         self.tabs.addTab(self.notes, "Theory")
+        self.tabs.currentChanged.connect(self._draw_tab)
 
-        splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
-        splitter.addWidget(left_scroll)
-        splitter.addWidget(self.views)
-        splitter.addWidget(self.tabs)
-        splitter.setSizes([340, 810, 550])
-        layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(splitter)
+        three_panes(self, left, centre, self.tabs, sizes=(320, 760, 560))
 
-        # --- wiring
-        self.trials.picked.connect(self._on_preset)
-        self.kind.currentIndexChanged.connect(self._on_kind)
-        for box in (
-            self.length,
-            self.tension,
-            self.line_density,
-            self.modulus,
-            self.density,
-            self.section_width,
-            self.section_depth,
+        self.bindings.bind("medium", self.medium, choices=MEDIA)
+        self.bindings.bind("masses", self.masses, choices=MASSES)
+        self.bindings.bind("left", self.left_end, choices=LEFT_ENDS)
+        for field, widget, scale in (
+            ("length", self.length, 1.0),
+            ("side", self.side, 1.0),
+            ("tension", self.tension, 1.0),
+            ("line_density", self.line_density, 1e-3),
+            ("modulus", self.modulus, 1e9),
+            ("density", self.density, 1.0),
+            ("depth", self.section_depth, 1e-3),
+            ("thickness", self.thickness, 1e-3),
+            ("thick", self.thick, 1.0),
+            ("elements", self.elements, 1.0),
+            ("cell_ratio", self.cell_ratio, 1.0),
+            ("joint", self.joint, 1.0),
+            ("joint_ratio", self.joint_ratio, 1.0),
+            ("shake", self.shake, 1.0),
+            ("freq_hz", self.freq, 1.0),
+            ("damping", self.damping, 0.01),
+            ("tab", self.tabs, 1.0),
+            ("theory", self.dispersion.theory, 1.0),
         ):
-            box.valueChanged.connect(self._on_edit)
-        self.left_end.currentIndexChanged.connect(self._on_edit)
-        self.right_end.currentIndexChanged.connect(self._on_edit)
-        self.elements.valueChanged.connect(self._on_edit)
-        for check in self.shown.values():
-            check.toggled.connect(self.redraw)
-        self.mode.valueChanged.connect(self._on_mode)
+            self.bindings.bind(field, widget, scale=scale)
+        self.right_end.currentIndexChanged.connect(self._on_right_end)
+        self.bindings.changed.connect(self._on_field)
 
-        self.load_preset(PRESETS[0].name)
+        self.loop = FrameLoop(self, "Continuous systems", self._tick, self._runs, self._sim_t)
+        self._write(self.state)
+        self.apply_theme()
+        self._draw_live()
+        self._draw_tab()
 
-    # ------------------------------------------------------------- inputs
-    def load_preset(self, name: str) -> None:
-        """A preset's medium and mesh; a wave preset's pulse too, on the Waves tab, started (as a trial is)."""
-        p = next(p for p in ALL_PRESETS if p.name == name)
-        self._load(p.continuum, p.elements, name, p.note, p.waves if isinstance(p, WavePreset) else Waves())
-        if isinstance(p, WavePreset):
-            self.waves_view.play()
-            self.views.setCurrentWidget(self.waves_view)
+    # ------------------------------------------------------------- the state
+    def practice_state(self) -> ContinuumState:
+        """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
+        i = self.right_end.currentIndex()
+        right = End.FREE if i == MATCHED else LEFT_ENDS[i]
+        base = self.state.with_(name="", note="", predict=None, right=right, matched=i == MATCHED)
+        return self.bindings.read(base)
+
+    def _write(self, state: ContinuumState) -> None:
+        """The controls set to `state` (made one the run can take), quietly, and shown as its medium has them."""
+        s = view.coerced(state)
+        self.bindings.write(s)
+        set_quietly(self.right_end, MATCHED if s.matched else LEFT_ENDS.index(s.right))
+        self.state = s
+        self._show_fields()
+
+    def load_trial(self, index: int) -> None:
+        self.apply_trial(TRIALS[index])
 
     def load_setup(self, setup: dict) -> None:
-        """Set the page up as a practice problem's `setup` says (a `ContinuumSetup`'s fields)."""
-        t = ContinuumSetup(**setup)
-        self._load(t.continuum, t.elements, CUSTOM, "", Waves())
-        self.views.setCurrentIndex(t.view)
-        self.mode.setValue(t.mode)
+        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
+        self.apply_trial(ContinuumState("", "", **setup))
 
-    def practice_state(self) -> ContinuumSetup:
-        """The medium, the mesh, the view and the mode: what a practice spec checks."""
-        return ContinuumSetup(self.continuum, self.elements.value(), self.views.currentIndex(), self.mode.value())
+    def apply_trial(self, t: ContinuumState) -> None:
+        """A setup: the medium and its mesh as it says, set off from t = 0."""
+        self._write(t)
+        self.state = view.coerced(t).with_(name="", note="", predict=None)
+        recorder = self.live.recorder
+        recorder.clear()
+        self.live = view.live(self.state)
+        self.live.recorder = recorder
+        self._handled = False
+        self._played = 0.0
+        self.trials.show_note(t.note)
+        self._run(True)
+        self._draw_live()
+        self._draw_tab()
 
-    def _load(self, c: Continuum, elements: int, name: str, note: str, waves: Waves) -> None:
-        self._loading = True
-        self._show_preset(name, note)
-        self.kind.setCurrentText(c.kind.value)
-        self._fill_ends(c.kind)
-        self.length.setValue(c.length)
-        self.tension.setValue(c.tension)
-        self.line_density.setValue(c.line_density * 1e3)
-        self.modulus.setValue(c.modulus / 1e9)
-        self.density.setValue(c.density)
-        self.section_width.setValue(c.width * 1e3)
-        self.section_depth.setValue(c.depth * 1e3)
-        self.left_end.setCurrentText(c.left.value)
-        self.right_end.setCurrentText(c.right.value)
-        self.elements.setValue(elements)
-        self.waves_view.load(waves, c.kind)
-        self._loading = False
-        self.mode.blockSignals(True)
-        self.mode.setValue(1)
-        self.mode.blockSignals(False)
-        self.set_continuum(c, elements)
+    # ------------------------------------------------------------- what the reader changes
+    def _on_right_end(self, _index: int) -> None:
+        self._on_field("right")
 
-    def frame_context(self) -> str:
-        """For the frame log (frame_stats): the preset showing."""
-        return self.preset_name()
-
-    def preset_name(self) -> str:
-        """The preset loaded, or CUSTOM (not the combo's text: a preset asking its prediction isn't loaded)."""
-        return self._preset_name
-
-    def _show_preset(self, name: str, note: str) -> None:
-        """Show `name` picked in Things to try, with its note, or none for CUSTOM."""
-        self._preset_name = name
-        combo = self.trials.combo
-        if name == CUSTOM:
-            combo.unpick()
-            self.trials.show_note("")
+    def _on_field(self, field: str) -> None:
+        old = self.state
+        state = view.coerced(self.practice_state())
+        if state != self.practice_state():
+            self._write(state)  # the ends the kind has, what goes with what
+        self.state = state
+        self._show_fields()
+        if field in ("tab", "theory"):
+            self._draw_tab()
             return
-        combo.blockSignals(True)
-        combo.setCurrentIndex([p.name for p in ALL_PRESETS].index(name) + combo.first)
-        combo.blockSignals(False)
-        self.trials.show_note(note)
-
-    def _on_preset(self, index: int) -> None:
-        self.load_preset(ALL_PRESETS[index].name)
-
-    def _fill_ends(self, kind: Kind) -> None:
-        for box in (self.left_end, self.right_end):
-            old = box.currentText()
-            box.blockSignals(True)
-            box.clear()
-            box.addItems([e.value for e in ENDS[kind]])
-            if old in [e.value for e in ENDS[kind]]:
-                box.setCurrentText(old)
-            box.blockSignals(False)
-        self.material.setCurrentIndex(0 if kind is Kind.STRING else 1)
-        for i in range(self.material.count()):  # only the page showing sets the height
-            page = self.material.widget(i)
-            assert page is not None, "i < count"
-            policy = (
-                QtWidgets.QSizePolicy.Policy.Preferred
-                if i == self.material.currentIndex()
-                else QtWidgets.QSizePolicy.Policy.Ignored
-            )
-            page.setSizePolicy(policy, policy)
-
-    def _on_kind(self, _index: int) -> None:
-        if self._loading:
-            return
-        kind = Kind(self.kind.currentText())
-        self._fill_ends(kind)
-        self._loading = True
-        self.waves_view.load(self.waves_view.waves(kind), kind)  # a beam's pulse starts at rest, on its own ends
-        self._loading = False
-        self._on_edit()
-
-    def _read(self) -> Continuum:
-        return Continuum(
-            Kind(self.kind.currentText()),
-            self.length.value(),
-            End(self.left_end.currentText()),
-            End(self.right_end.currentText()),
-            tension=self.tension.value(),
-            line_density=self.line_density.value() / 1e3,
-            modulus=self.modulus.value() * 1e9,
-            density=self.density.value(),
-            width=self.section_width.value() / 1e3,
-            depth=self.section_depth.value() / 1e3,
-        )
-
-    def _on_edit(self, *_args) -> None:
-        if self._loading:
-            return
-        self._show_preset(CUSTOM, "")
-        self.set_continuum(self._read(), self.elements.value())
-
-    def set_continuum(self, c: Continuum, elements: int) -> None:
-        """Mesh the medium every way and redraw."""
-        self.continuum = c
-        self.models = {s: FEModel(c, elements, s) for s in SCHEMES}
-        count = max(flexible_hz(m).size for m in self.models.values())
-        self._exact_kappa = c.exact_wavenumbers(count) if count else np.zeros(0)
-        self.mode.blockSignals(True)
-        self.mode.setRange(1, max(count, 1))
-        self.mode.setEnabled(count > 0)
-        self.mode.blockSignals(False)
-        self.shape.setLabel("left", "Displacement (along the bar)" if c.kind is Kind.BAR else "Deflection")
-        self._show_info()
-        self._fill_table()
-        self.redraw()
-        self.waves_view.set_medium(c, elements)
-
-    # ------------------------------------------------------------- the waves' run
-    @property
-    def running(self) -> bool:
-        """The pulse playing (the page's one motion)."""
-        return self.waves_view.running
-
-    @property
-    def play_button(self) -> RunButton:
-        return self.waves_view.play_button
-
-    @property
-    def loop(self) -> FrameLoop:
-        return self.waves_view.loop
-
-    def _shown(self) -> list[Scheme]:
-        return [s for s in SCHEMES if self.shown[s].isChecked()]
-
-    def _show_info(self) -> None:
-        c = self.continuum
-        h = c.length / self.elements.value()
-        if c.kind is Kind.BEAM:
-            speed = f"a = √(EI/ρA) = {sig(c.speed, 4)} m²/s (ω = aκ²)"
+        self._touched()
+        if field in DRIVE_FIELDS:
+            self.live.set_drive(view.drive(state))
         else:
-            speed = f"wave speed c = {sig(c.speed, 4)} m/s"
-        rigid = {0: "", 1: "; one rigid-body mode", 2: "; two rigid-body modes"}[c.rigid_modes]
-        self.medium_info.setText(f"{speed}; mass {fmt(1000 * c.mass_per_length * c.length, 'g', 4)}{rigid}.")
-        cut = math.pi / h
-        tops = []
-        for s in SCHEMES:
-            top = self._mesh_omega(s, np.array([cut]))[0, 0] / TWO_PI
-            tops.append(f"{s.value.lower()} {fmt_hz(top)}")
-        self.mesh_info.setText(
-            f"h = {sig(h * 1e3, 4)} mm. Cut-off at κ = π/h = {sig(cut, 4)} rad/m (λ = 2h), where the "
-            f"continuum is at {fmt_hz(float(c.omega(cut)) / TWO_PI)}; the meshes top out "
-            f"at {', '.join(tops)}."
-        )
+            if state.medium != old.medium:
+                self.body.scale.size = 0.0
+                self.plate.scale.size = 0.0
+            self.live.set_setup(view.setup(state))
+            self.live.set_drive(view.drive(state))
+        if not self.running:
+            self._draw_live()
+        self._draw_tab()
 
-    def _mesh_omega(self, scheme: Scheme, kappa: np.ndarray) -> np.ndarray:
-        """A mesh's dispersion (rad/s), a column per branch: the string's and bar's in closed form."""
-        c, h = self.continuum, self.continuum.length / self.elements.value()
-        if c.kind is Kind.BEAM:
-            return dispersion(c, h, scheme, kappa)
-        return string_dispersion(c, h, scheme, kappa)[:, None]
+    def _touched(self) -> None:
+        self._handled = True
 
-    def _fill_table(self) -> None:
-        exact_count = self._exact_kappa.size
-        exact = self.continuum.omega(self._exact_kappa) / TWO_PI
-        self.table.blockSignals(True)
-        self.table.clear()
-        self.table.setColumnCount(2 + 2 * len(SCHEMES))
-        self.table.setHorizontalHeaderLabels(["Mode", "Exact"] + [x for s in SCHEMES for x in (s.value, "error")])
-        self.table.setRowCount(exact_count)
-        for i in range(exact_count):
-            self.table.setItem(i, 0, cell(f"{i + 1}"))
-            self.table.setItem(i, 1, cell(fmt_hz(exact[i])))
-        for j, s in enumerate(SCHEMES):
-            f = flexible_hz(self.models[s])
-            for i, fi in enumerate(f):
-                self.table.setItem(i, 2 + 2 * j, cell(fmt_hz(fi)))
-                self.table.setItem(i, 3 + 2 * j, cell(f"{sig(100 * (fi / exact[i] - 1), plus=True)} %"))
-        self.table.resizeColumnsToContents()
-        self.table.blockSignals(False)
+    def _show_fields(self) -> None:
+        s = self.state
+        plate, kind = s.plate, s.kind
+        string = s.medium is Medium.STRING
+        solid = s.medium in (Medium.BAR, Medium.BEAM)
+        for w, on in (
+            (self.side, s.medium is Medium.RECT),
+            (self.tension, string),
+            (self.line_density, string),
+            (self.modulus, not string),
+            (self.density, not string),
+            (self.section_depth, solid),
+            (self.thickness, plate),
+            (self.thick, s.medium is Medium.BEAM),
+            (self.ends, not plate),
+        ):
+            w.setVisible(on)
+            label = self._label(w)
+            if label is not None:
+                label.setVisible(on)
+        self.length_label.setText({Medium.RECT: "Side a:", Medium.CIRCLE: "Radius a:"}.get(s.medium, "Length L:"))
+        string_like = kind is not None and kind.value != "Beam"
+        for box, ends in ((self.left_end, LEFT_ENDS), (self.right_end, LEFT_ENDS)):
+            listing = box.view()
+            assert isinstance(listing, QtWidgets.QListView), "a combo's own list"
+            for i, end in enumerate(ends):
+                listing.setRowHidden(i, kind is None or end not in view.ENDS[kind])
+        right_list, mass_list = self.right_end.view(), self.masses.view()
+        assert isinstance(right_list, QtWidgets.QListView) and isinstance(mass_list, QtWidgets.QListView)
+        right_list.setRowHidden(MATCHED, not string_like or s.masses is view.Masses.TWO)
+        two = s.masses is view.Masses.TWO
+        mass_list.setRowHidden(MASSES.index(view.Masses.TWO), not string_like or s.joint or s.matched)
+        for w in (self.elements, self.masses):
+            w.setEnabled(not plate)
+        self.cell_ratio.setVisible(two)
+        self.cell_label.setVisible(two)
+        self.joint.setVisible(string_like and not two)
+        self.joint_ratio.setVisible(string_like and s.joint and not two)
+        self.joint_label.setVisible(string_like and s.joint and not two)
+        self.info.setText(view.info(s))
+        self.mesh_info.setText(view.mesh_text(s))
+        self.bodies.setCurrentWidget(self.plate if plate else self.body)
+        free = s.left is End.FREE and not plate
+        self.shake.setText("Push the plate" if plate else "Push the left end" if free else "Shake the left end")
 
-    def _on_mode(self, n: int) -> None:
-        self.redraw()
-        self.table.blockSignals(True)
-        self.table.selectRow(n - 1)
-        self.table.blockSignals(False)
+    def _label(self, w: QtWidgets.QWidget) -> QtWidgets.QWidget | None:
+        for form in self.findChildren(Form):
+            label = form.form.labelForField(w)
+            if label is not None:
+                return label
+        return None
 
-    def _on_table_selection(self) -> None:
-        rows = self.table.selectionModel().selectedRows()
-        if rows:
-            self.mode.setValue(rows[0].row() + 1)
+    def _on_freq_dragged(self, f: float) -> None:
+        set_quietly(self.freq, f)
+        self._on_field("freq_hz")
 
     def _on_errors_click(self, event) -> None:
-        vb = self.errors.getPlotItem().vb
-        if not self.mode.isEnabled() or not vb.sceneBoundingRect().contains(event.scenePos()):
+        mode = self.error_panel.mode_at(event.scenePos())
+        if mode is None or mode < 1:
             return
-        x = vb.mapSceneToView(event.scenePos()).x()
-        self.mode.setValue(int(np.clip(round(x), 1, self.mode.maximum())))
+        self.state = self.state.with_(mode=mode)
+        self._draw_tab()
 
-    # ------------------------------------------------------------- waves
+    def clear_points(self) -> None:
+        self.live.recorder.clear()
+        self._marks = None
+        self._draw_tab()
+
+    # ------------------------------------------------------------- the hand
+    def _on_grabbed(self, at) -> None:
+        self._touched()
+        self._at = at
+        (self.plate if self.state.plate else self.body).ready(view.start_size(self.state))
+
+    def _on_pulled(self, value: float) -> None:
+        if self.live.hold(self._at, value):
+            self._draw_bodies()
+
+    def _on_released(self) -> None:
+        self.live.let_go()
+        if not self.running:
+            self._run(True)  # a pluck sets it going
+
+    def _on_tapped(self, at) -> None:
+        self._touched()
+        (self.plate if self.state.plate else self.body).ready(view.start_size(self.state))
+        self.live.tap(at, view.tap_speed(self.state))
+        if not self.running:
+            self._run(True)
+
+    def _on_grip_taken(self, name: str) -> None:
+        self._grip_start = self.length.value() if name == "length" else self.state.joint_at
+
+    def _on_grip_moved(self, name: str, value: float) -> None:
+        if name == "length":
+            set_quietly(self.length, self._grip_start * value)
+            self._on_field("length")
+            return
+        self.state = self.state.with_(joint_at=value)
+        self._on_field("joint_at")
+
+    # ------------------------------------------------------------- the run
+    def _on_run(self, on: bool) -> None:
+        self.running = on
+        if on:
+            self.loop.start()
+
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
+
+    def _runs(self) -> bool:
+        return self.running
+
+    def _sim_t(self) -> float:
+        return self.live.t
+
+    def reset(self) -> None:
+        """Back to t = 0 at rest, waiting; the measured points kept."""
+        self.live.reset()
+        self.running = False
+        self.run_button.rest()
+        self._draw_live()
+        self._draw_tab()
+
+    def _tick(self, dt: float) -> None:
+        self._advance(dt * float(self.speed.currentData()))
+        self._draw_live()
+
+    def step(self, seconds: float) -> None:
+        """Run on by `seconds` of the page's run at 1× (tests), measuring and drawing as the frames would."""
+        frames = max(1, round(seconds * 60))
+        for _ in range(frames):
+            self._advance(seconds / frames)
+        self._draw_live()
+        self._draw_tab()
+
+    def _advance(self, wall: float) -> None:
+        self.live.advance(wall * pace(self.live.setup))
+        if self._handled:
+            self._played += wall
+            if self._played >= PLAYED_AFTER:
+                self.trials.set_played()
+        marks = (len(self.live.recorder.points), tuple(w.landed for w in self.live.windows.values()))
+        if marks != self._marks:
+            self._marks = marks
+            if self.tabs.currentIndex() == TAB_DISPERSION:
+                self._draw_tab()
+
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
-        self.waves_view.apply_theme()
-        self.redraw()
+        self.body.apply_theme()
+        self.plate.apply_theme()
+        self.dispersion.apply_theme()
+        self.error_panel.apply_theme()
+        self._draw_live()
+        self._draw_tab()
 
-    def redraw(self) -> None:
-        self._draw_dispersion()
-        self.lazy.stale(self.errors_tab)
-        self._draw_mode()
+    @coalesce.coalesced
+    def _draw_live(self) -> None:
+        """What moves: the bodies, the clock and the readout."""
+        self._draw_bodies()
+        live = self.live
+        self.clock.setText(f"t = {sig(live.t, 4)} s")
+        self.readout.setText(paint(self._readout()))
 
-    def _draw_dispersion(self) -> None:
-        p, c = self.dispersion, self.continuum
-        p.clear()
-        self.dispersion_legend.clear()
-        h = c.length / self.elements.value()
-        cut = math.pi / h
-        kappa = np.linspace(0.0, cut, KAPPA_POINTS)
-        shown = self._shown()
-        count = max((flexible_hz(self.models[s]).size for s in shown), default=0)
-        right = max(PAST_CUTOFF * cut, 1.02 * self._exact_kappa[count - 1] if count else 0.0)
-        far = np.linspace(0.0, right, KAPPA_POINTS)
-        exact = p.plot(far, c.omega(far) / TWO_PI, pen=pg.mkPen(colors.strong, width=2))
-        self.dispersion_legend.addItem(exact, "Continuum")
-        top = float(c.omega(cut)) / TWO_PI
-        for s in shown:
-            color = scheme_color(s)
-            w = self._mesh_omega(s, kappa) / TWO_PI
-            curve = p.plot(kappa, w[:, 0], pen=pg.mkPen(color, width=2))
-            self.dispersion_legend.addItem(curve, s.value)
-            for b in range(1, w.shape[1]):  # the slopes' branch, in the next zone: from π/h on to 2π/h
-                p.plot(2 * cut - kappa, w[:, b], pen=pg.mkPen(color, width=1.5, style=QtCore.Qt.PenStyle.DashLine))
-            f = flexible_hz(self.models[s])
-            if f.size:
-                p.plot(
-                    self._exact_kappa[: f.size],
-                    f,
-                    pen=None,
-                    symbol="o",
-                    symbolSize=6,
-                    symbolBrush=color,
-                    symbolPen=pg.mkPen(colors.background),
-                )
-            top = max(top, float(w.max()))
-        line = pg.InfiniteLine(
-            cut,
-            angle=90,
-            pen=pg.mkPen(colors.muted, width=1, style=QtCore.Qt.PenStyle.DashLine),
-            label="π/h",
-            labelOpts={"position": 0.95, "color": colors.muted},
-        )
-        p.addItem(line)
-        n = self.mode.value() if self.mode.isEnabled() else 0
-        if n:
-            k = self._exact_kappa[n - 1]
-            p.addItem(
-                pg.InfiniteLine(k, angle=90, pen=pg.mkPen(colors.force, width=1, style=QtCore.Qt.PenStyle.DotLine))
-            )
-        p.setXRange(0.0, right, padding=0.02)
-        p.setYRange(0.0, 1.1 * top, padding=0.0)
-        self._show_readout()
+    def _readout(self) -> str:
+        live, s = self.live, self.state
+        if not s.shake:
+            return "Drag a body to pluck it, or click to tap it; shake the left end to build the Dispersion plot."
+        if s.plate:
+            return f"Pushed at {sig(s.freq_hz, 4)} Hz."
+        landed = [
+            tint("strong" if name == "continuum" else "mode.0", name.capitalize(), bold=True)
+            + (": landed" if w.landed else ": settling")
+            for name, w in live.windows.items()
+        ]
+        return f"Shaken at {sig(s.freq_hz, 4)} Hz. " + ", ".join(landed) + "."
 
-    def _show_readout(self) -> None:
-        c = self.continuum
-        if not self.mode.isEnabled():
-            self.readout.setText("No flexible mode: one element between two held ends has nothing free to move.")
+    def _draw_bodies(self) -> None:
+        if self.state.plate:
+            pv = view.plate_view(self.live)
+            self.plate.show(pv)
             return
-        n = self.mode.value()
-        h = c.length / self.elements.value()
-        k = self._exact_kappa[n - 1]
-        per = 2 * math.pi / (k * h)
-        exact = float(c.omega(k)) / TWO_PI
-        parts = []
-        for s in self._shown():
-            f = flexible_hz(self.models[s])
-            if f.size >= n:
-                parts.append(f"{s.value.lower()} {fmt_hz(f[n - 1])} ({sig(100 * (f[n - 1] / exact - 1), plus=True)} %)")
-        found = "; ".join(parts) if parts else "no mesh shown"
-        self.readout.setText(
-            f"<b>Mode {n}</b>: κ = {sig(k, 4)} rad/m, a wavelength of {sig(2 * math.pi / k, 4)} m, "
-            f"<b>{sig(per)} elements</b> (κh = {sig(k * h)}). Exact {fmt_hz(exact)}; {found}."
-        )
+        bv = view.body_view(self.live)
+        self.body.fit(bv)
+        self.body.show(bv)
 
-    def _draw_errors(self) -> None:
-        p = self.errors
-        p.clear()
-        self.errors_legend.clear()
-        p.addItem(pg.InfiniteLine(0.0, angle=0, pen=pg.mkPen(colors.faint, width=1)))
-        exact = self.continuum.omega(self._exact_kappa) / TWO_PI
-        for s in self._shown():
-            f = flexible_hz(self.models[s])
-            if not f.size:
-                continue
-            err = 100 * (f / exact[: f.size] - 1)
-            curve = p.plot(
-                np.arange(1, f.size + 1),
-                err,
-                pen=pg.mkPen(scheme_color(s), width=1.5),
-                symbol="o",
-                symbolSize=5,
-                symbolBrush=scheme_color(s),
-                symbolPen=None,
-            )
-            self.errors_legend.addItem(curve, s.value)
-        n = self.mode.value() if self.mode.isEnabled() else 0
-        if n:
-            p.addItem(
-                pg.InfiniteLine(n, angle=90, pen=pg.mkPen(colors.force, width=1, style=QtCore.Qt.PenStyle.DotLine))
-            )
-        self._draw_convergence()
+    @coalesce.coalesced
+    def _draw_tab(self, *_: object) -> None:
+        i = self.tabs.currentIndex()
+        s = self.state
+        if i == TAB_DISPERSION:
+            self.dispersion.draw(view.dispersion_view(s, self.live, self.dispersion.theory.isChecked()))
+        elif i == TAB_ERRORS:
+            self.error_panel.draw(view.error_view(s))
+        elif i == TAB_DENSITY:
+            self.density_panel.draw(view.density_view(s))
 
-    def _draw_convergence(self) -> None:
-        p = self.convergence
-        p.clear()
-        self.convergence_legend.clear()
-        if not self.mode.isEnabled():
-            self.convergence_note.setText("")
-            return
-        n = self.mode.value()
-        rates = []
-        for s in self._shown():
-            counts, errs = convergence(self.continuum, s, n)
-            if not counts.size:
-                continue
-            curve = p.plot(
-                counts,
-                np.abs(errs),
-                pen=pg.mkPen(scheme_color(s), width=1.5),
-                symbol="o",
-                symbolSize=5,
-                symbolBrush=scheme_color(s),
-                symbolPen=None,
-            )
-            self.convergence_legend.addItem(curve, s.value)
-            rate = order(counts, errs)
-            if rate is not None:
-                rates.append(f"{s.value.lower()} N<sup>−{sig(rate, 2)}</sup>")
-        p.addItem(
-            pg.InfiniteLine(
-                math.log10(self.elements.value()),
-                angle=90,
-                pen=pg.mkPen(colors.muted, width=1, style=QtCore.Qt.PenStyle.DotLine),
-            )
-        )
-        p.setXRange(0.0, math.log10(CONVERGENCE_COUNTS[-1]), padding=0.03)
-        self.convergence_note.setText(
-            f"Mode {n}'s error falls as " + ", ".join(rates) + " (the three finest meshes' slopes)."
-            if rates
-            else f"No mesh shown has a mode {n} yet."
-        )
-
-    def _draw_mode(self) -> None:
-        p, c = self.shape, self.continuum
-        p.clear()
-        self.shape_legend.clear()
-        if not self.mode.isEnabled():
-            self.shape_note.setText("")
-            return
-        n = self.mode.value()
-        x = np.linspace(0.0, c.length, SHAPE_POINTS)
-        k = self._exact_kappa[n - 1]
-        exact = c.exact_shape(k, x)
-        p.addItem(pg.InfiniteLine(0.0, angle=0, pen=pg.mkPen(colors.faint, width=1)))
-        curve = p.plot(x, exact, pen=pg.mkPen(colors.strong, width=2))
-        self.shape_legend.addItem(curve, "Exact")
-        notes = []
-        reach = 1.0
-        for s in self._shown():
-            model = self.models[s]
-            hz, shapes = model.modes()
-            i = n - 1 + c.rigid_modes
-            if i >= hz.size:
-                continue
-            shape = np.array(shapes[:, i])
-            nodes = model.deflections(shape)
-            sign = np.sign(nodes @ c.exact_shape(k, model.nodes)) or 1.0
-            color = scheme_color(s)
-            field = sign * model.field(shape, x)
-            reach = max(reach, float(np.max(np.abs(field))))
-            line = p.plot(x, field, pen=pg.mkPen(color, width=1.5))
-            p.plot(
-                model.nodes,
-                sign * nodes,
-                pen=None,
-                symbol="o",
-                symbolSize=7,
-                symbolBrush=color,
-                symbolPen=pg.mkPen(colors.background),
-            )
-            self.shape_legend.addItem(line, s.value)
-            at = c.exact_shape(k, model.nodes)
-            mac = (nodes @ at) ** 2 / ((nodes @ nodes) * (at @ at))
-            notes.append(f"{s.value.lower()} {mac:.6f}")
-        p.setXRange(0.0, c.length, padding=0.02)
-        p.setYRange(-1.1 * reach, 1.65 * reach, padding=0.0)  # room for the legend at the top
-        per = 2 * math.pi / (k * c.length / self.elements.value())
-        self.shape_note.setText(
-            f"Mode {n}, {sig(per)} elements a wavelength. The MAC of each mesh's nodes against the exact shape "
-            "there (1: the same shape): " + ", ".join(notes) + "."
-            if notes
-            else f"Mode {n}: no mesh shown has it."
-        )
-
-
-def _holder(layout: QtWidgets.QLayout) -> QtWidgets.QWidget:
-    w = QtWidgets.QWidget()
-    w.setLayout(layout)
-    return w
+    def frame_context(self) -> str:
+        s = self.state
+        return f"{s.medium.value}, {s.masses.value}"

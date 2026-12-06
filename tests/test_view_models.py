@@ -365,8 +365,6 @@ def test_numbers_print_one_way():
     a range, and the pages' own formatters are calls to it."""
     from vib_tutorial.gui.animation import _fmt_len
     from vib_tutorial.gui.cms_time import _fmt as cms_length
-    from vib_tutorial.gui.continuum import fmt_hz
-    from vib_tutorial.gui.continuum_waves_view import _fmt_time
     from vib_tutorial.gui.energy import fmt_energy
     from vib_tutorial.gui.rotor_readouts import fmt_len
     from vib_tutorial.gui.rotor_rub import _fmt_um
@@ -400,8 +398,7 @@ def test_numbers_print_one_way():
     )
     # the pages' own (#409 S-13): calls to fmt
     assert _fmt_um(2.5e-5) == "25 µm" and _fmt_um(0.0012) == "1.2 mm" and cms_length(3e-9) == "3 nm"
-    assert _fmt_len(1.5) == "1.5 m" and _fmt_len(0.02) == "20 mm" and _fmt_time(0.004) == "4 ms"
-    assert fmt_hz(523.25) == "523.2 Hz" and fmt_hz(12_345.0) == "12.35 kHz"
+    assert _fmt_len(1.5) == "1.5 m" and _fmt_len(0.02) == "20 mm"
 
 
 def test_record_buffers_keep_the_latest():

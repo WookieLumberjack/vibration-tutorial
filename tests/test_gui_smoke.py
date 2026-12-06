@@ -3227,17 +3227,14 @@ def test_frame_timers_keep_the_frame_rate(app, monkeypatch):
     w.cms_page.tabs.setCurrentWidget(w.cms_page.time)
     app.processEvents()
     frame_ms = frame_loop.FRAME_MS
-    for p in (w.cms_page.time, w.rotor_page, w.duffing_page, w.torsional_page, w.continuum_page):
+    for p in (w.cms_page.time, w.rotor_page, w.duffing_page, w.torsional_page):
         w.pages.setCurrentWidget(w.cms_page if p is w.cms_page.time else p)
         app.processEvents()
         if p is w.torsional_page:
             p.start()  # it plays only once started
-        elif p is w.continuum_page:
-            p.views.setCurrentWidget(p.waves_tab)  # it plays only on its Waves tab, once started
-            p.play_button.click()
         elif p is not w.cms_page.time:
             p.run_button.click()  # it waits at rest for Start
-        stepper = getattr(p, "startup_view", None) or getattr(p, "waves_view", p)  # Torsional's, Continuum's views
+        stepper = getattr(p, "startup_view", None) or p  # Torsional's view
         monkeypatch.setattr(stepper, "step", lambda *_, **__: time.sleep(0.008))
         p.loop._frame()
         assert p.loop.timer.isActive()
@@ -3889,142 +3886,6 @@ def test_oma_page(app):
     w.close()
 
 
-def test_continuum_page(app):
-    """The continuous systems page loads each preset, picks a mode (spin box, table, a click on the error plot),
-    switches the kind (the ends refill), meshes it finer and coarser, hides a scheme, and survives a theme switch."""
-    from PySide6.QtCore import QPointF
-
-    from vib_tutorial.core.continuum import PRESETS, End, Kind, Scheme
-    from vib_tutorial.gui import maths
-    from vib_tutorial.gui.main_window import MainWindow
-
-    w = MainWindow()
-    w.show()
-    p = w.continuum_page
-    w.pages.setCurrentWidget(p)
-    app.processEvents()
-    assert w.pages.tabText(w.pages.currentIndex()) == "Continuous systems"
-    assert p.preset_name() == "Guitar string (low E)" and p.frame_context() == p.preset_name()
-    assert "wave speed c = 106.8 m/s" in p.medium_info.text()
-    p.mode.setValue(6)
-    assert "<b>Mode 6</b>" in p.readout.text() and "4 elements</b>" in p.readout.text()
-    assert "lumped 445.2 Hz (-9.97 %)" in p.readout.text()
-    assert "lumped 1.000000" in p.shape_note.text()  # the nodes are the exact shape's, only f is off
-    assert p.table.currentRow() == 5 and p.table.item(5, 3).text() == "-9.97 %"
-    p.views.setCurrentWidget(p.errors_tab)
-    app.processEvents()
-    assert "lumped N<sup>−2</sup>" in p.convergence_note.text() and "mixed N<sup>−4</sup>" in p.convergence_note.text()
-
-    vb = p.errors.getPlotItem().getViewBox()
-
-    class Click:
-        def __init__(self, x, y):
-            self.at = vb.mapViewToScene(QPointF(x, y))
-
-        def scenePos(self):
-            return self.at
-
-    p._on_errors_click(Click(3.2, 0.0))
-    assert p.mode.value() == 3
-    p.table.selectRow(8)
-    assert p.mode.value() == 9
-
-    for preset in (*PRESETS[1:], PRESETS[0]):
-        p.load_preset(preset.name)
-        assert p.continuum == preset.continuum and p.elements.value() == preset.elements
-        assert p.trials.note.text() == maths.markup(preset.note) and p.mode.value() == 1
-
-    p.kind.setCurrentText("Bar")
-    assert p.preset_name() == "Custom" and p.continuum.kind is Kind.BAR
-    assert [p.left_end.itemText(i) for i in range(p.left_end.count())] == ["Fixed", "Free"]
-    assert p.continuum.left is End.FIXED and p.material.currentIndex() == 1
-    p.kind.setCurrentText("String")
-    assert p.material.currentIndex() == 0 and p.continuum.kind is Kind.STRING
-    p.elements.setValue(1)  # fixed–fixed, one element: nothing free
-    assert not p.mode.isEnabled() and "No flexible mode" in p.readout.text()
-    p.elements.setValue(40)
-    assert p.mode.isEnabled() and p.mode.maximum() == 39
-    p.shown[Scheme.LUMPED].setChecked(False)
-    assert "lumped" not in p.readout.text() and "consistent" in p.readout.text()
-
-    w.set_theme("Dark")
-    p.tabs.setCurrentWidget(p.table)
-    w.set_theme("Light")
-    w.close()
-
-
-def test_continuum_waves_tab(app):
-    """The Waves tab: a wave preset opens it and plays; the pulse runs, pauses and restarts; the dashpot and the
-    step reach the run; a beam turns them off; leaving the tab stops the frames."""
-    from vib_tutorial.core.continuum import Kind, Scheme
-    from vib_tutorial.core.continuum_waves import FRAMES_PER_TRANSIT
-    from vib_tutorial.gui.main_window import MainWindow
-
-    w = MainWindow()
-    w.show()
-    p = w.continuum_page
-    w.pages.setCurrentWidget(p)
-    app.processEvents()
-    assert p.waves_view.run is None  # not built until the tab shows
-    p.load_preset("Waves: a pulse on 40 beads")
-    assert p.views.currentWidget() is p.waves_tab and p.waves_view.run is not None and p.loop.timer.isActive()
-    assert p.waves_view.run.elements == 40 and p.waves_view.run.waves.moving and p.play_button.text() == "Pause"
-    p.loop.timer.stop()
-    p.waves_view.step(FRAMES_PER_TRANSIT)
-    assert (
-        "t = 1.00 crossings (10 ms" in p.waves_view.wave_status.text()
-        and "keeps <b>100 %</b>" in p.waves_view.wave_status.text()
-    )
-    assert p.waves_view.mesh_nodes.getData()[0].size == 41
-    p.play_button.click()
-    assert not p.running and not p.loop.timer.isActive() and p.play_button.text() == "Resume"
-    p.waves_view.restart_button.click()
-    assert p.waves_view.run.t == 0.0 and not p.loop.timer.isActive() and p.play_button.text() == "Start"
-
-    p.load_preset("Waves: a matched end")
-    assert (
-        p.waves_view.run.waves.dashpot == 1.0
-        and p.waves_view.end_line.isVisible()
-        and "reflects 0 of a wave" in p.waves_view.wave_info.text()
-    )
-    p.loop.timer.stop()
-    p.waves_view.step(2 * FRAMES_PER_TRANSIT)
-    assert "keeps <b>17.3 %</b>" in p.waves_view.wave_status.text()
-    p.waves_view.wave_scheme.setCurrentText("Consistent")
-    assert (
-        p.waves_view.run.waves.scheme is Scheme.CONSISTENT
-        and p.waves_view.run.t == 0.0
-        and p.preset_name() == "Waves: a matched end"
-    )
-    p.waves_view.playback.setCurrentIndex(0)
-    assert p.waves_view.run.playback == 0.25
-
-    p.load_preset("Waves: a light string tied to a heavy one")
-    assert p.waves_view.step_region.isVisible() and p.waves_view.run.step_x == pytest.approx(0.5)
-    assert "reflects -0.333 and passes 0.667" in p.waves_view.wave_info.text()
-    p.waves_view.step_on.setChecked(False)
-    assert (
-        p.waves_view.run.step_x is None
-        and not p.waves_view.step_region.isVisible()
-        and not p.waves_view.step_at.isEnabled()
-    )
-
-    p.kind.setCurrentText("Beam")
-    assert (
-        p.continuum.kind is Kind.BEAM
-        and not p.waves_view.moving.isEnabled()
-        and not p.waves_view.dashpot_on.isEnabled()
-    )
-    assert p.waves_view.run.waves.dashpot is None and not p.waves_view.run.moving
-
-    p.views.setCurrentWidget(p.errors_tab)
-    assert not p.loop.timer.isActive()
-    p.views.setCurrentWidget(p.waves_tab)
-    w.set_theme("Dark")
-    w.set_theme("Light")
-    w.close()
-
-
 def test_random_vibration_page(app):
     """The random vibration page follows the chain, predicts the response's PSD and RMS and checks them against a
     simulated record and Miles' equation, re-records only when the input changes, runs each trial, and survives a
@@ -4387,11 +4248,11 @@ def test_shock_page(app):
         "deriving_page",
         "rigid_body_page",
         "integration_page",
+        "continuum_page",
         "fatigue_page",
         "pendulum_page",
         "bases_page",
         "state_page",
-        "beams_page",
         "self_excited_page",
         "active_control_page",
         "gyroscope_page",
@@ -5063,9 +4924,8 @@ def test_responses_wait_for_start_and_trials_start_them(app):
         assert getattr(page, button).text() == "Start", page
     p = w.continuum_page
     w.pages.setCurrentWidget(p)
-    p.views.setCurrentWidget(p.waves_tab)
     app.processEvents()
-    assert p.waves_view.run is not None and not p.running and p.play_button.text() == "Start"
+    assert not p.running and p.run_button.text() == "Start" and p.live.t == 0.0  # live: at rest until plucked
 
     p = w.gyroscope_page
     w.pages.setCurrentWidget(p)

@@ -828,43 +828,41 @@ def torsional_startup():
     save(w, "torsional_startup")
 
 
-def continuum_string():
+def _continuum(trial: int, seconds: float, tab: int | None = None, until_landed: bool = False):
+    """The Continuous systems page on one of its trials, run on by `seconds` of its run (or until its points
+    land)."""
     w = window()
     page = w.continuum_page
     w.pages.setCurrentWidget(page)
-    page.load_preset("Guitar string (low E)")
-    page.mode.setValue(6)
+    page.load_trial(trial)
+    page.loop.enabled = False
+    for _ in range(12 if until_landed else 1):
+        page.step(seconds)
+        if not until_landed or all(x.landed for x in page.live.windows.values()):
+            break
+    page.running = False
+    if tab is not None:
+        page.tabs.setCurrentIndex(tab)
     settle()
-    print(page.readout.text())
+    print(page.info.text())
     print(page.mesh_info.text())
-    save(w, "continuum_string")
+    return w
+
+
+def continuum_string():
+    save(_continuum(0, 0.6), "continuum_string")  # the string and its beads, plucked
 
 
 def continuum_beam():
-    w = window()
-    page = w.continuum_page
-    w.pages.setCurrentWidget(page)
-    page.load_preset("Steel ruler, clamped–free")
-    page.views.setCurrentWidget(page.errors_tab)
-    page.mode.setValue(3)
-    settle()
-    print(page.convergence_note.text())
-    print(page.shape_note.text())
-    save(w, "continuum_beam")
+    save(_continuum(4, 5.0, until_landed=True), "continuum_beam")  # the thick beam's point off the mesh's
 
 
 def continuum_waves():
-    w = window()
-    page = w.continuum_page
-    w.pages.setCurrentWidget(page)
-    page.load_preset("Waves: a light string tied to a heavy one")
-    page.loop.enabled = False
-    page.waves_view.running = False
-    page.waves_view.step(120)  # half a crossing: the reflection and the transmitted pulse apart
-    settle()
-    print(page.waves_view.wave_status.text())
-    print(page.waves_view.wave_info.text())
-    save(w, "continuum_waves")
+    save(_continuum(5, 0.25), "continuum_waves")  # a tap's fronts, one reflected at the joint
+
+
+def continuum_plate():
+    save(_continuum(7, 30.0), "continuum_plate")  # the plate's steady pattern and its nodal lines
 
 
 def random_vibration():
@@ -1162,10 +1160,6 @@ def state_space_modes():
     page.tabs.setCurrentIndex(0)  # the Matrices, its red terms
     settle()
     save(w, "state_space_modes")
-
-
-def beams_plates():
-    lesson("beams_page", 4, "beams_plates")  # twin modes and Chladni's figures
 
 
 def numerical_integration():
@@ -1498,7 +1492,7 @@ SHOTS = [
     coordinates_bases,
     state_space_modes,
     rigid_body,
-    beams_plates,
+    continuum_plate,
     numerical_integration,
     fatigue,
     quarter_car,

@@ -1,6 +1,6 @@
 """Sound radiated by a vibrating plate: radiation efficiency, coincidence, radiated power and the mass law.
 
-The *Vibro-acoustics & SEA* page. The plate is Beams & plates' simply supported rectangle (`beams_plates.Plate`),
+The *Vibro-acoustics & SEA* page. The plate is Continuous systems' simply supported rectangle (`beams_plates.Plate`),
 set in an infinite rigid baffle with air on one side. A bending wave on it radiates freely only once it outruns
 sound: the bending wavenumber k_b = (ω²ρh/D)^¼ meets the acoustic one k = ω/c at the *critical* (coincidence)
 frequency f_c = (c²/2π)√(ρh/D). Below it, only the parts of a mode its half waves don't cancel radiate (the corners

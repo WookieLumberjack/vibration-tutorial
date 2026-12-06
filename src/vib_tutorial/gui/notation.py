@@ -918,7 +918,7 @@ SYMBOLS = (
         "G, ν",
         "shear modulus, E/2(1 + ν); Poisson's ratio",
         "Pa, –",
-        "beams_page",
+        "continuum_page",
         "thick-beams",
     ),
     Symbol(
@@ -926,7 +926,7 @@ SYMBOLS = (
         "κ<sub>s</sub>",
         "shear coefficient: a section's shear stiffness over GA (5/6 for a rectangle)",
         "–",
-        "beams_page",
+        "continuum_page",
         "thick-beams",
     ),
     Symbol(
@@ -934,7 +934,7 @@ SYMBOLS = (
         "h",
         "a beam's depth (in the plane it bends); a plate's thickness",
         "m",
-        "beams_page",
+        "continuum_page",
         "thick-beams",
     ),
     Symbol(
@@ -942,7 +942,7 @@ SYMBOLS = (
         "w, ψ, γ, W, Ψ",
         "deflection; the section's rotation; the shear angle w<sub>x</sub> − ψ; the amplitudes of w and ψ",
         "m, rad, rad",
-        "beams_page",
+        "continuum_page",
         "thick-beams",
     ),
     Symbol(
@@ -950,7 +950,7 @@ SYMBOLS = (
         "ω<sub>EB</sub>, ω<sub>mn</sub>",
         "a beam's mode n, by Euler–Bernoulli; a rectangular plate's mode (m, n)",
         "rad/s",
-        "beams_page",
+        "continuum_page",
         "thick-beams",
     ),
     Symbol(
@@ -958,7 +958,7 @@ SYMBOLS = (
         "c<sub>b</sub>, c<sub>s</sub>",
         "a bar's (lengthwise) and a shear wave's speed, √(E/ρ) and √(κ<sub>s</sub>G/ρ)",
         "m/s",
-        "beams_page",
+        "continuum_page",
         "dispersion-limit",
     ),
     Symbol(
@@ -966,7 +966,7 @@ SYMBOLS = (
         "D",
         "a plate's bending stiffness, Eh³/12(1 − ν²)",
         "N·m",
-        "beams_page",
+        "continuum_page",
         "plates",
     ),
     Symbol(
@@ -974,7 +974,7 @@ SYMBOLS = (
         "a, b",
         "a rectangular plate's sides; a circular plate's radius a",
         "m",
-        "beams_page",
+        "continuum_page",
         "plates",
     ),
     Symbol(
@@ -982,7 +982,7 @@ SYMBOLS = (
         "m, n",
         "a plate mode's half waves along a and along b; a circular plate's nodal diameters n (a beam's mode number n)",
         "–",
-        "beams_page",
+        "continuum_page",
         "plates",
     ),
     Symbol(
@@ -990,7 +990,7 @@ SYMBOLS = (
         "r, θ",
         "polar coordinates on a circular plate",
         "m, rad",
-        "beams_page",
+        "continuum_page",
         "plates",
     ),
     Symbol(
@@ -998,7 +998,7 @@ SYMBOLS = (
         "J<sub>n</sub>, I<sub>n</sub>",
         "Bessel functions of order n: ordinary and modified",
         "–",
-        "beams_page",
+        "continuum_page",
         "plates",
     ),
     Symbol(
@@ -1006,7 +1006,7 @@ SYMBOLS = (
         "λ",
         "a clamped circular plate's root: its mode at λ²√(D/ρh)/a²",
         "–",
-        "beams_page",
+        "continuum_page",
         "plates",
     ),
     Symbol(
@@ -1014,7 +1014,7 @@ SYMBOLS = (
         "N(f), f, S",
         "the number of modes below the frequency f; a plate's area ab",
         "–, Hz, m²",
-        "beams_page",
+        "continuum_page",
         "modal-density",
     ),
     Symbol(

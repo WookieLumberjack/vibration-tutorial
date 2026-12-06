@@ -1,6 +1,6 @@
 """Vibro-acoustics & SEA page: how a vibrating panel makes sound, and how much of it gets through.
 
-Left: the panel (a simply supported rectangle in a baffle, from Beams & plates), its material and loss factor, the
+Left: the panel (a simply supported rectangle in a baffle, from Continuous systems), its material and loss factor, the
 mode to look at and where a point force drives it. Center: the mode's shape with the drive point, and the
 wavenumbers: the bending wave's k_b against sound's k = ω/c, crossing at the critical frequency, with the mode's own
 k_x and k_y. Right: the radiation efficiency (the mode's against frequency; every mode's at its resonance with
