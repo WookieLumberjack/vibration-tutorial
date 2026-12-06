@@ -27,7 +27,7 @@ def notes() -> dict[str, str]:
         frame_builder,
         frf_trials,
         gyroscope,
-        integration,
+        integration_trials,
         isolation,
         modal_test,
         model_updating,
@@ -91,7 +91,7 @@ def notes() -> dict[str, str]:
         "active_control_page": active_control.NOTES_HTML,
         "self_excited_page": self_excited.NOTES_HTML,
         "fatigue_page": fatigue.NOTES_HTML,
-        "integration_page": integration.NOTES_HTML,
+        "integration_page": integration_trials.NOTES_HTML,
         "gyroscope_page": gyroscope.NOTES_HTML,
         "rigid_body_page": rigid_body.NOTES_HTML,
     }

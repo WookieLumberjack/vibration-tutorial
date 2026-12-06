@@ -736,12 +736,19 @@ def test_beams_plates_worked_example():
 
 def test_integration_worked_example():
     """The Theory's worked example: the page's default (1 kg on 400 N/m from 10 mm, ten steps a period), each
-    scheme's step from its closed form, the phase after ten periods, and the readout's largest errors."""
+    scheme's step from its closed form and as the readout prints it, the first points' Δt/T, and where each
+    scheme's mass is after ten periods."""
     from vib_tutorial.core.integration import Load, Model, Scheme, exact, simulate, spectral
-    from vib_tutorial.gui.integration import IntegrationTrial
+    from vib_tutorial.view_models import integration as v
+    from vib_tutorial.view_models.integration import IntegrationTrial
 
     t = IntegrationTrial("", "")
-    assert (t.mass, t.stiffness, t.damping, t.x0, t.per_period, t.periods, t.force) == (1, 400, 0, 0.01, 10, 10, 0)
+    assert (t.mass, t.stiffness, t.damping, t.x0, t.per_period, t.force) == (1, 400, 0, 0.01, 10, 0)
+    assert t.schemes == (Scheme.CENTRAL, Scheme.AVERAGE)
+    live = v.live(t)
+    central, average = v.scheme_rows(live)
+    assert "ρ = 1, period 1.7 % short" in central.text and "3.2 % long" in average.text
+    assert live.h / (2 * math.pi / 20) == pytest.approx(0.1)  # the first points land at a tenth
     model, load = Model(), Load()
     w = math.sqrt(400)
     assert w == 20 and w / (2 * math.pi) == pytest.approx(quoted("integration", "3.18"), abs=0.005)
@@ -782,10 +789,9 @@ def test_integration_worked_example():
     steps = 100
     times = np.arange(steps + 1) * h
     reference = exact(model, load, times)
-    largest = {}
+    assert 1000 * reference[-1] == pytest.approx(10.0)  # the outline back at 10 mm
     for s in sp:
         x = simulate(s, model, load, h, steps, t.alpha)
-        largest[s] = 100 * float(np.max(np.abs(x - reference))) / float(np.max(np.abs(reference)))
         assert 1000 * x[-1] == pytest.approx(
             {
                 Scheme.CENTRAL: quoted("integration", "4.7"),
@@ -795,13 +801,6 @@ def test_integration_worked_example():
             }[s],
             abs=0.05,
         )
-    assert [round(largest[s], 1) for s in sp] == pytest.approx(
-        [98.0, 164.5, quoted("integration", "91.9 %"), 7.6], abs=0.06
-    )
-    assert float(f"{largest[Scheme.AVERAGE]:.3g}") == quoted("integration", "165 %")  # the readout's 3 figures
-    assert float(f"{largest[Scheme.CENTRAL]:.3g}") == quoted("integration", "98 %")
-    assert float(f"{largest[Scheme.LINEAR]:.3g}") == quoted("integration", "91.9 %")
-    assert float(f"{largest[Scheme.RK4]:.3g}") == quoted("integration", "7.58 %")
 
 
 def test_random_vibration_worked_example():

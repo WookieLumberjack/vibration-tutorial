@@ -1169,7 +1169,20 @@ def beams_plates():
 
 
 def numerical_integration():
-    lesson("integration_page", 1, "numerical_integration")  # central difference's limit
+    """Central difference past its limit, blown up, beside average acceleration, each run's ρ landed."""
+    from vib_tutorial.gui.integration_trials import TRIALS
+
+    w = window()
+    page = w.integration_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Central difference's limit"))
+    page.panels[0].theory.setChecked(True)
+    page.step(1.3)
+    page._run(False)
+    settle()
+    print(page.readout.text(), page.captions[0].text())
+    save(w, "numerical_integration")
 
 
 def fatigue():

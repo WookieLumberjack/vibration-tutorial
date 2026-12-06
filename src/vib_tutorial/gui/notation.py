@@ -1066,6 +1066,14 @@ SYMBOLS = (
         "exact",
     ),
     Symbol(
+        "fit_pq",
+        "p, q",
+        "the two numbers fitted to a run's steps, x<sub>n+1</sub> = p x<sub>n</sub> + q x<sub>n−1</sub>",
+        "–",
+        "integration_page",
+        "measuring",
+    ),
+    Symbol(
         "S_range",
         "S, N, X, Y",
         "a cycle's stress range; the cycles to failure at it; rainflow's latest two ranges",

@@ -644,6 +644,7 @@ NOTES_MODULES = {
     "coupling_page": "coupling_trials",
     "cms_page": "cms_trials",
     "mounts_page": "mounts_trials",
+    "integration_page": "integration_trials",
 }
 
 
