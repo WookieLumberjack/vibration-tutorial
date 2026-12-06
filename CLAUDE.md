@@ -69,7 +69,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Numerical integration (`integration_page`): `gui/integration.py` (#478 Phase 4, live: two schemes' masses stepping beside the true motion, Δt dragged on the spectral plots; its view model `view_models/integration.py`, stepping `view_models/live_integration.py`; `integration_trials.py`, its trials, problems and notes; the masses drawn by `live_body.py`); core `integration`
 - Continuous systems:
   - Continuous systems (`continuum_page`): `gui/continuum.py` (#478 Phase 4, live, Beams & plates merged in: a string, bar, beam or plate above, the mesh that copies it below; its view model `view_models/continuum.py`, stepping `view_models/live_continuum.py`; `continuum_trials.py`, its trials, problems and notes; `continuum_view.py`, both bodies drawn with their grips, and the plate from above); core `continuum`, `continuum_bodies`, `beams_plates` (`continuum_waves`, the waveguide's reference)
-  - Frame builder (`frame_page`): `gui/frame_builder.py` (with `frame_builder_trials.py`, its trials and problems; `frame_builder_canvas.py`, the canvas); core `frame`, `frame_response`
+  - Frame builder (`frame_page`): `gui/frame_builder.py` (#478 Phase 4, live: plucked, tapped and shaken by hand, its members shaded by their forces; its view model `view_models/frame_builder.py`, stepping `view_models/live_frame.py`; `frame_builder_trials.py`, its trials, problems and notes; `frame_builder_canvas.py`, the canvas, built and handled); core `frame`, `frame_response`
 - Signals and random:
   - Signals & spectra (`signals_page`): `gui/signals.py`; core `signals`
   - Random vibration (`random_page`): `gui/random_vibration.py`; core `random_vibration`

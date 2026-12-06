@@ -373,7 +373,7 @@ def test_the_right_prediction_isnt_where_the_buttons_give_it_away():
     """The trials' choices are shuffled as they show (#409 C-7: the right one was written last in 98 of 157), the
     same each time, and an ordered scale only reversed or not."""
     predictions = _trial_predictions()
-    assert len(predictions) >= 140  # 2026-12-05: Continuous systems and Beams & plates merged, their trials cut
+    assert len(predictions) >= 139  # 2026-12-06: the Frame builder's trials cut to 8 (three predictions went)
     shown = [p.shown_order() for p in predictions]
     for p, order in zip(predictions, shown):
         assert sorted(order) == list(range(len(p.choices))) and order == p.shown_order()  # the same each time

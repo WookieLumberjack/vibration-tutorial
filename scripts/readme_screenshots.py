@@ -1226,15 +1226,13 @@ def frame_builder():
     w = window()
     page = w.frame_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "A portal frame: sway"))
     page.loop.enabled = False
-    page.running = False
-    page._phase = 0.5 * math.pi
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "A portal frame: sway"))
     page.tabs.setCurrentIndex(TAB_ASSEMBLY)
-    settle()
     column = next(k for k, e in enumerate(page.frame.elements) if e.i == 0)  # the left column's foot
     page.canvas.select(("element", column))
-    page._show_mode()
+    page.step(1 / 0.6)  # a period of the swing on screen: back at its full sway
+    page._run(False)
     settle()
     print(page.canvas.selection, page.assembly_note.text())
     print(page.readout.text())
@@ -1284,13 +1282,12 @@ def frame_response():
     w = window()
     page = w.frame_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "A tuned mass damper"))
     page.loop.enabled = False
-    page.running = False
-    page._phase = 0.5 * math.pi
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "A tuned mass damper"))
     page.tabs.setCurrentIndex(TAB_RESPONSE)
-    settle()
-    page._show_mode()
+    for _ in range(150):  # the shaken swing builds up
+        page.step(0.1)
+    page._run(False)
     settle()
     print(page.response_note.text())
     save(w, "frame_response")

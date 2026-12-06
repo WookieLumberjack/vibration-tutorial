@@ -1,16 +1,21 @@
-"""Frame builder page: build a plane frame or truss on a grid, watch its matrices assemble, see its modes.
+"""Frame builder page (#478 Phase 4, live): build a plane frame or truss on a grid, watch its matrices assemble, and
+handle it as it runs: pluck a node, tap it, shake it, change it.
 
-Left: Things to try, the selected item's properties (a node's position, support, point mass and torsion spring;
-a member's kind, material and section; a spring's or damper's value), the model's settings (consistent or lumped
-mass, Euler–Bernoulli or Timoshenko beams) and what to show. Center: the tools, the canvas (click to place nodes,
-click two nodes to join them, drag a node to move it), swinging in the mode picked, and the modes' table. Right:
-the global matrix with the picked element's entries tinted and the struck-out rows and columns grayed, the
-element's own matrices and its transformation, and the Theory. The page has its own model (core/frame.py) and
-animates the mode on its own frame loop while it shows.
+Left: Things to try, the challenges, the selected item's properties (a node's position, support, point mass and
+torsion spring; a member's kind, material and section; a spring's or damper's value), the model (consistent or
+lumped mass, Euler–Bernoulli or Timoshenko beams, Rayleigh damping, the grid), the shaker and what to show. Center:
+the tools, the canvas (the Hand plucks and taps; the others build: click to place nodes, click two nodes to join
+them, drag a node to move it), the run's controls, and the modes' table (a click sets the frame swinging in that
+mode). Right: the Assembly tab (the global matrix, the picked element's share tinted, its own matrices and T under
+it), the Response tab (the receptance from the shaker, its frequency dragged on it, and the plotted DOF's trace), the
+Formulations tab (the undamped modes beside the state space's), and the Theory.
 
-The trials and practice problems are gui/frame_builder_trials.py's (re-exported here, where the practice window and
-the Theory tab look for them), and the canvas is gui/frame_builder_canvas.py's `FrameCanvas`. `matrix_html` stays
-here: the Rotor builder's Assembly tab draws its matrices with it too.
+The frame runs live (`view_models/live_frame.py`): a change of values carries the motion on; a node, member or
+support added or removed stops it at rest (the run pauses). What each panel shows is `view_models/frame_builder.py`'s
+(no Qt); the state is its `FrameState`, its trials and problems `frame_builder_trials.py`'s (re-exported here, where
+the practice window and the Theory tab look for them), the notes there too (Qt-free). The canvas is
+`frame_builder_canvas.py`'s `FrameCanvas`. `matrix_html` stays here: the Rotor builder's Assembly tab draws its
+matrices with it too.
 """
 
 from __future__ import annotations
@@ -28,70 +33,65 @@ from ..core.frame import (
     SHAPES,
     SUPPORTS,
     THEORIES,
-    TWO_PI,
-    Assembly,
     Element,
     Frame,
-    FrameError,
     Kind,
-    Modes,
     Node,
     Section,
     Shape,
-    Theory,
-    assemble,
-    dof_label,
-    modes,
 )
-from ..core.frame_response import LOAD_KINDS, Formulations, Load, LoadKind, Responses, formulations, responses
 from ..core.practice import number
 from ..core.undo import UndoStack
-from ..view_models.text import number as sig
-from . import frame_figures, plot_patches, weak
-from .challenge import ChallengeBox
-from .frame_builder_canvas import NAN2, TOOL_HINTS, TOOLS, FrameCanvas, Tool, _segments
-from .frame_builder_trials import (
+from ..view_models import frame_builder as view
+from ..view_models.frame_builder import (
+    COLORS,
     MATRICES,
-    SWINGS,
     TAB_ASSEMBLY,
-    TAB_ELEMENT,
     TAB_FORMULATIONS,
     TAB_RESPONSE,
-    FrameTrial,
-    Matrix,
-    Swing,
+    TABS,
+    Block,
+    Display,
+    FrameState,
+    Start,
 )
+from ..view_models.live_frame import pace
+from ..view_models.text import number as sig
+from . import coalesce, weak
+from .bindings import Bindings
+from .challenge import ChallengeBox
+from .drag import DragLine
+from .frame_builder_canvas import TOOL_HINTS, TOOLS, FrameCanvas, Tool
+from .frame_builder_trials import NOTES_HTML as NOTES_HTML
 from .frame_builder_trials import PROBLEMS as PROBLEMS
 from .frame_builder_trials import TRIALS as TRIALS
-from .frame_loop import FRAME_MS, SWING_MS, FrameLoop
-from .layouts import FitColumns, FlowLayout, ResetButton, group
-from .lesson import (
-    Form,
-    RunButton,
-    TrialBox,
-    column,
-    combo,
-    fmt,
-    note_label,
-    plot,
-    readout_label,
-    set_quietly,
-    theory,
-    three_panes,
-)
-from .links import load_notes
-from .style import colors, rgb
+from .frame_loop import FrameLoop
+from .layouts import FitColumns, FlowLayout, group
+from .lesson import Form, TrialBox, column, combo, note_label, plot, readout_label, set_quietly, theory, three_panes
+from .live_label import LiveLabel
+from .live_parts import run_row
+from .style import colors, paint, rgb
 from .theming import add_legend, mute
 from .transport import Transport
-from .trials_text import trials_html
 
-SHOW_HZ = 0.6  # the animation's own pace: every mode swings at it
-SWING = 0.08  # the largest displacement drawn, as a fraction of the frame's size
-MODE_ROWS = 20  # modes listed at most
+__all__ = [
+    "NOTES_HTML",
+    "PROBLEMS",
+    "SUPPORTS",
+    "TAB_ASSEMBLY",
+    "TAB_FORMULATIONS",
+    "TAB_RESPONSE",
+    "TOOLS",
+    "TRIALS",
+    "FramePage",
+    "Tool",
+    "matrix_html",
+]
+
 GRIDS = (0.05, 0.1, 0.125, 0.25, 0.5, 1.0)  # m
-MATRIX_LIMIT = 90  # DOFs: beyond this the Assembly tab lists the free ones only
-PLAY_S = 8.0  # s: a response's record plays over this long on the canvas
 DOF_CHOICES = ("u, along x", "v, along y", "θ, a turn")
+PLAYED_AFTER = 2.0  # s of run after the reader's first handling: predictions on
+FREQ_BOUNDS = (0.01, 1e5)  # Hz
 
 
 TIPS = {
@@ -109,42 +109,42 @@ TIPS = {
     "depth": "<p>The section's depth in the frame's plane (a tube's outer diameter): I grows as its cube.</p>",
     "width": "<p>The rectangle's width, out of the plane.</p>",
     "wall": "<p>The tube's wall thickness.</p>",
-    "divide": "<p>Cut the member into this many equal members, adding nodes between.</p>",
+    "divide": "<p>Cut the member into this many equal members, adding nodes between (the run stops: its DOFs "
+    "change).</p>",
     "value": "<p>The spring's stiffness or the damper's coefficient.</p>",
     "lumped": "<p>Consistent mass comes from the same shape functions as the stiffness (Rayleigh–Ritz: the "
     "frequencies are upper bounds); lumped puts half each member's mass at each end.</p>",
     "theory": "<p>Euler–Bernoulli beams bend only; Timoshenko's also shear, and their sections' turning has "
     "inertia, which matters for deep beams and high modes.</p>",
     "grid": "<p>The spacing new nodes snap to.</p>",
-    "matrix": "<p>The matrix the Assembly and Element tabs show.</p>",
+    "matrix": "<p>The matrix the Assembly tab shows.</p>",
     "free_only": "<p>List only the free DOFs: the matrix the eigenproblem solves.</p>",
-    "animate": "<p>Swing the frame (slowed to the same pace whatever its frequency, and exaggerated): a mode "
-    "on its own, the response to the load from Start. Space.</p>",
-    "swing": "<p>What the frame swings in: the undamped mode picked in the table; the state space's mode beside "
-    "it, each node with its own phase; or the exact response to the load, slowed so its record lasts "
-    f"{sig(PLAY_S, 6)} s.</p>",
+    "color": "<p>Shade each member by its axial force N (tension and compression in two colors) or its bending "
+    "moment M, from its stiffness and its ends' moves, as it runs: the darker, the nearer the largest since the "
+    "last pluck, tap or change.</p>",
     "zeta": "<p>Rayleigh damping C = αM + βK, with this ζ at the first two modes (between them it's less, "
     "beyond them more). It's proportional: on its own it leaves the modes real. The dampers come on top.</p>",
-    "load_kind": "<p>The load, from rest: a harmonic force F sin Ωt, an impulse (F × 1 s, in N·s), or a step F.</p>",
-    "load_at": "<p>The node and the DOF the load acts on (a moment on a turn). The arrow on the canvas.</p>",
-    "load_size": "<p>The load's size: N, N·m on a turn; an impulse's N·s.</p>",
-    "load_hz": "<p>The harmonic force's frequency.</p>",
-    "out_at": "<p>The node and the DOF whose response the Response tab plots (the ring on the canvas).</p>",
+    "shake": "<p>A shaker on one DOF of a node, F sin 2πft: the arrow on the canvas. Its frequency is the line on "
+    "the Response tab; drag it there.</p>",
+    "drive_at": "<p>The node and the DOF the shaker drives (a moment on a turn).</p>",
+    "force": "<p>The shaker's force amplitude: N, N·m on a turn.</p>",
+    "freq": "<p>The shaker's frequency.</p>",
+    "out_at": "<p>The node and the DOF the Response tab plots (the square on the canvas).</p>",
 }
 TABLE_TIP = (
     "<p>The modes: each one's frequency and how its strain energy splits between the members' stretching, their "
-    "bending (and shear), and the springs. Click a row to show it.</p>"
+    "bending (and shear), and the springs. Click a row to set the frame swinging in that mode.</p>"
 )
 FORMS_TIP = (
     "<p>Each undamped mode (its f and the conventional ζ = φᵀCφ/2ω) beside the state space's mode that pairs "
-    "with it (|λ|/2π and −Re λ/|λ|), and how complex that is: MPC 1 for a real mode. Click a row to show it.</p>"
+    "with it (|λ|/2π and −Re λ/|λ|), and how complex that is: MPC 1 for a real mode. Click a row to set the frame "
+    "swinging in that damped mode.</p>"
 )
 ASSEMBLY_TIP = (
     "<p>The global matrix over every DOF: tinted, the picked element's share Tᵀk'T; grayed and struck out, the "
-    "DOFs a support holds or no element touches. A dot is an exact zero.</p>"
+    "DOFs a support holds or no element touches. A dot is an exact zero. Under it, the picked element's own "
+    "matrices.</p>"
 )
-
-NOTES_HTML = load_notes("frame_builder", figures=frame_figures.FIGURES, trials=trials_html(TRIALS))
 
 
 # ------------------------------------------------------------------ the matrices as tables
@@ -171,8 +171,8 @@ def _power(scale: int) -> str:
 
 def matrix_html(
     A: np.ndarray,
-    rows: list[str],
-    cols: list[str],
+    rows: list[str] | tuple[str, ...],
+    cols: list[str] | tuple[str, ...],
     tint: np.ndarray | None = None,
     struck_rows: np.ndarray | None = None,
     struck_cols: np.ndarray | None = None,
@@ -211,72 +211,14 @@ def matrix_html(
     return "".join(out)
 
 
-def element_html(frame: Frame, assembly: Assembly, k: int, matrix: Matrix) -> str:
-    """Element k: what it is, its own matrix, its T, and Tᵀ(matrix)T with the global DOFs it lands on."""
-    e = frame.elements[k]
-    part = assembly.locals[k]
-    name = f"{e.kind.value} {k + 1}"
-    ends = f"node {e.i + 1}" + (f" to node {e.j + 1}" if e.j is not None else " to the ground")
-    lines = [f"<p><b>{name}</b>: {ends}."]
-    if e.kind.member or e.kind.link:
-        c, s = math.cos(part.angle), math.sin(part.angle)
-        lines.append(
-            f" L = {fmt(part.length, 'm')}, γ = {sig(math.degrees(part.angle), 4)}° (cos γ = {c:.3f}, sin γ = {s:.3f})."
-        )
-    if e.kind.member:
-        sec, mat = e.section, e.material
-        lines.append(
-            f" {mat.name}, A = {number(sec.area * 1e6, 4)} mm², I = {number(sec.inertia * 1e12, 4)} mm⁴: EA/L = "
-            f"{fmt(mat.E * sec.area / part.length, 'N/m')}"
-        )
-        if e.kind is Kind.BEAM:
-            lines.append(f", EI/L³ = {fmt(mat.E * sec.inertia / part.length**3, 'N/m')}")
-            if frame.theory is Theory.TIMOSHENKO:
-                lines.append(f", φ<sub>s</sub> = 12EI/κ<sub>s</sub>GAL² = {sig(part.phi)}")
-        lines.append(".")
-    elif e.kind is Kind.MASS:
-        lines.append(f" m = {fmt(e.value, 'kg')}, J = {sig(e.inertia, 4)} kg·m².")
-    else:
-        unit = {Kind.SPRING: "N/m", Kind.DAMPER: "N·s/m", Kind.TORSION_SPRING: "N·m/rad"}.get(e.kind, "N·m·s/rad")
-        lines.append(f" {'c' if e.kind.damper else 'k'} = {fmt(e.value, unit)}.")
-    lines.append("</p>")
-    own = {Matrix.K: part.k, Matrix.M: part.m, Matrix.C: part.c}[matrix]
-    whole = part.T.T @ own @ part.T
-    sym = {Matrix.K: "k'", Matrix.M: "m'", Matrix.C: "c'"}[matrix]
-    glob = [dof_label(d) for d in part.dofs]
-    tables = [
-        f"<p>In its own axes ({', '.join(part.local)}):</p>",
-        matrix_html(own, list(part.local), list(part.local), title=sym),
-    ]
-    if not np.allclose(part.T, np.eye(*part.T.shape)):
-        tables += [
-            "<p>d = T q<sub>e</sub>, from the global DOFs to its own:</p>",
-            matrix_html(part.T, list(part.local), glob, title="T"),
-        ]
-    tables += [
-        f"<p>Tᵀ{sym}T, added to {matrix.name} at rows and columns {', '.join(glob)} (tinted on the Assembly tab):</p>",
-        matrix_html(whole, glob, glob, title=f"Tᵀ{sym}T"),
-    ]
-    return "".join(lines) + "".join(tables)
-
-
-def node_html(frame: Frame, assembly: Assembly, i: int) -> str:
-    node = frame.nodes[i]
-    dofs = [3 * i + d for d in range(3)]
-    names = ", ".join(dof_label(d) for d in dofs)
-    held = [dof_label(d) for d in dofs if assembly.fixed[d]]
-    unused = [dof_label(d) for d in dofs if assembly.unused[d]]
-    out = [
-        f"<p><b>Node {i + 1}</b> at ({sig(node.x, 4)}, {sig(node.y, 4)}) m: DOFs {names}, rows {dofs[0] + 1}–{dofs[2] + 1}."
-    ]
-    if held:
-        out.append(f" {node.support.value}: {', '.join(held)} held, struck out.")
-    if unused:
-        out.append(f" No element touches {', '.join(unused)}: struck out.")
-    on = [k for k, e in enumerate(frame.elements) if i in (e.i, e.j)]
-    if on:
-        out.append(" On it: " + ", ".join(f"{frame.elements[k].kind.value.lower()} {k + 1}" for k in on) + ".")
-    out.append("</p><p>Pick an element (the Select tool) to see its matrices.</p>")
+def blocks_html(blocks: tuple[Block, ...]) -> str:
+    """The view model's blocks typeset: paragraphs as they are, matrices as tables."""
+    out = []
+    for b in blocks:
+        if b.matrix is None:
+            out.append(b.text)
+        else:
+            out.append(matrix_html(b.matrix, b.rows, b.cols, b.tint, b.struck_rows, b.struck_cols, title=b.title))
     return "".join(out)
 
 
@@ -350,24 +292,44 @@ class Properties(QtWidgets.QGroupBox):
         return next(w for w in (self.empty, self.node, self.member, self.link) if not w.isHidden())
 
 
-def default_load(frame: Frame, assembly: Assembly | None = None) -> Load:
-    """An impulse along y at the last node free to move so (else on the first free DOF)."""
-    free = (assembly if assembly is not None else assemble(frame)).free
-    for i in reversed(range(len(frame.nodes))):
-        if free[3 * i + 1]:
-            return Load(node=i, dof=1)
-    dofs = np.flatnonzero(free)
-    return Load(node=int(dofs[0]) // 3, dof=int(dofs[0]) % 3) if dofs.size else Load()
+def _dof_boxes(form: Form, label: str, tip: str) -> tuple[QtWidgets.QSpinBox, QtWidgets.QComboBox]:
+    node = QtWidgets.QSpinBox()
+    node.setRange(1, MAX_NODES)
+    node.setKeyboardTracking(False)
+    dof = combo(DOF_CHOICES, tip)
+    row = QtWidgets.QHBoxLayout()
+    row.addWidget(node)
+    row.addWidget(dof, 1)
+    holder = QtWidgets.QWidget()
+    holder.setLayout(row)
+    row.setContentsMargins(0, 0, 0, 0)
+    form.add(label, holder, tip)
+    return node, dof
 
 
-def _percent(zeta: float) -> str:
-    """ζ in %, an axial mode's next to nothing said so rather than in full."""
-    return f"{sig(100 * zeta)} %" if zeta >= 1e-4 else "< 0.01 %"
+def _table(columns: list[str], tip: str) -> QtWidgets.QTableWidget:
+    t = QtWidgets.QTableWidget(0, len(columns))
+    t.setToolTip(tip)
+    t.setHorizontalHeaderLabels(columns)
+    t.verticalHeader().setVisible(False)
+    t.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+    t.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+    t.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
+    FitColumns(t)
+    return t
 
 
-def _reach(q: np.ndarray) -> float:
-    """The largest node translation in q (complex or real; rows of every DOF, or one column)."""
-    return float(np.max(np.hypot(np.abs(q[0::3]), np.abs(q[1::3])), initial=0.0))
+def _fill(table: QtWidgets.QTableWidget, rows, selected: int) -> None:
+    table.blockSignals(True)
+    table.setRowCount(len(rows))
+    for i, texts in enumerate(rows):
+        for col, text in enumerate(texts):
+            item = QtWidgets.QTableWidgetItem(text)
+            item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            table.setItem(i, col, item)
+    if rows:
+        table.selectRow(min(selected, len(rows) - 1))
+    table.blockSignals(False)
 
 
 class FramePage(QtWidgets.QWidget):
@@ -376,31 +338,26 @@ class FramePage(QtWidgets.QWidget):
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
     def transport(self) -> Transport:
-        """The run bar drives the frame's swing."""
-        return Transport(self.run_button, self.reset_button)
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.frame = Frame()
-        self.assembly: Assembly = assemble(self.frame)
-        self.result: Modes | None = None
-        self.error = ""
-        self.mode = 0
-        self.picked: int | None = None  # the element on the Element tab
-        self.load = Load()
-        self.out = self.load.index
-        self.forms: Formulations | None = None  # worked out while the Response or Formulations tab, or a
-        self.runs: Responses | None = None  # damped swing, needs them (None: not yet, since the last change)
-        self.response_error = ""
-        self.running = True  # a mode swings on its own; the response waits for Start (_on_swing)
-        self._phase = math.pi / 2  # a mode starts at its full swing
-        self._played = 0.0  # s into the response's record
+        self.state = FrameState("", "")
+        self.live = view.live(self.state)
+        self.display = Display()
+        self.running = False
+        self._handled = False
+        self._played = 0.0
+        self._grab_gain = 1.0
         self.edits: UndoStack[Frame] = UndoStack()  # the frames before, for Undo and Redo
+        self.bindings = Bindings(FrameState, self)
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Each loads a frame, to show one idea from the Theory tab. It's then yours to change.</p>",
+            "<p>Frames to come back to, each showing one idea from the Theory tab; then they're yours to change. "
+            "Once you've handled the frame, some ask you to predict what you'll see first.</p>",
             predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
         )
         self.trials.picked.connect(self.load_trial)
         self.challenge = ChallengeBox(self, PROBLEMS)
@@ -431,18 +388,18 @@ class FramePage(QtWidgets.QWidget):
         self.zeta.valueChanged.connect(self._on_model)
         self.grid.currentIndexChanged.connect(self._on_grid)
 
-        loading = Form("Load")
-        self.load_kind = combo([k.value for k in LOAD_KINDS], TIPS["load_kind"])
-        loading.add("Kind:", self.load_kind, TIPS["load_kind"])
-        self.load_node, self.load_dof = self._dof_boxes(loading, "At node:", TIPS["load_at"])
-        self.load_size = loading.number("Size:", -1e7, 1e7, 100.0, 3, " N", TIPS["load_size"])
-        self.load_hz = loading.number("Frequency:", 0.01, 1e5, 10.0, 3, " Hz", TIPS["load_hz"])
-        self.out_node, self.out_dof = self._dof_boxes(loading, "Response at:", TIPS["out_at"])
-        self.load_form = loading
-        for choice in (self.load_kind, self.load_dof, self.out_dof):
-            choice.currentIndexChanged.connect(self._on_load)
-        for field in (self.load_node, self.out_node, self.load_size, self.load_hz):
-            field.valueChanged.connect(self._on_load)
+        shaker = Form("Shaker")
+        self.shake = QtWidgets.QCheckBox("Shake the frame")
+        self.shake.setToolTip(TIPS["shake"])
+        shaker.row(self.shake)
+        self.drive_node, self.drive_dof = _dof_boxes(shaker, "At node:", TIPS["drive_at"])
+        self.force = shaker.number("Force F:", -1e7, 1e7, 100.0, 3, " N", TIPS["force"])
+        self.freq = shaker.number("Frequency f:", *FREQ_BOUNDS, 10.0, 3, " Hz", TIPS["freq"])
+        self.out_node, self.out_dof = _dof_boxes(shaker, "Plot at:", TIPS["out_at"])
+        for choice in (self.drive_dof, self.out_dof):
+            choice.currentIndexChanged.connect(self._on_places)
+        for spin in (self.drive_node, self.out_node):
+            spin.valueChanged.connect(self._on_places)
 
         show = Form("Show")
         self.matrix = combo([m.value for m in MATRICES], TIPS["matrix"])
@@ -450,27 +407,17 @@ class FramePage(QtWidgets.QWidget):
         self.free_only = QtWidgets.QCheckBox("Free DOFs only")
         self.free_only.setToolTip(TIPS["free_only"])
         show.row(self.free_only)
-        self.swing = combo([w.value for w in SWINGS], TIPS["swing"])
-        show.add("Swing:", self.swing, TIPS["swing"])
-        self.run_button = RunButton()
-        self.run_button.set_running(True)
-        self.run_button.setToolTip(TIPS["animate"])
-        self.reset_button = ResetButton()
-        self.reset_button.setToolTip("<p>Back to the start of the swing; the response waits for Start.</p>")
-        buttons = QtWidgets.QHBoxLayout()
-        buttons.addWidget(self.run_button)
-        buttons.addWidget(self.reset_button)
-        show.row(buttons)
-        self.matrix.currentIndexChanged.connect(self._draw_tabs)
-        self.free_only.toggled.connect(self._draw_tabs)
-        self.run_button.toggled.connect(self._on_animate)
-        self.reset_button.clicked.connect(self.reset)
-        self.swing.currentIndexChanged.connect(self._on_swing)
+        self.color = combo([c.value for c in COLORS], TIPS["color"])
+        show.add("Shade by:", self.color, TIPS["color"])
 
-        # --- center: the tools, the canvas, the modes
+        # --- center: the tools, the canvas, the run, the modes
         self.canvas: FrameCanvas = FrameCanvas()
         self.canvas.edited.connect(self._on_edit)
         self.canvas.selected.connect(self._on_selected)
+        self.canvas.grabbed.connect(self._on_grabbed)
+        self.canvas.pulled.connect(self._on_pulled)
+        self.canvas.released.connect(self._on_released)
+        self.canvas.tapped.connect(self._on_tapped)
         tools = QtWidgets.QWidget()
         flow = FlowLayout(tools)
         flow.setContentsMargins(0, 0, 0, 0)
@@ -497,29 +444,21 @@ class FramePage(QtWidgets.QWidget):
         self.clear_button.setToolTip("<p>Start again from an empty grid (Undo brings it back).</p>")
         self.undo_button.clicked.connect(self.undo)
         self.redo_button.clicked.connect(self.redo)
-        self.clear_button.clicked.connect(
-            weak.slot(
-                self,
-                lambda self: self._set_frame(
-                    Frame(lumped=self.frame.lumped, theory=self.frame.theory, zeta=self.frame.zeta)
-                ),
-            )
-        )
+        self.clear_button.clicked.connect(self.clear)
         flow.add(group(self.support_kind), self.undo_button, self.redo_button, self.clear_button)
         for keys, slot in (("Ctrl+Z", self.undo), ("Ctrl+Shift+Z", self.redo), ("Ctrl+Y", self.redo)):
             shortcut = QtGui.QShortcut(QtGui.QKeySequence(keys), self)
             shortcut.setContext(QtCore.Qt.ShortcutContext.WidgetWithChildrenShortcut)
             shortcut.activated.connect(slot)
-        self.hint = note_label(TOOL_HINTS[Tool.SELECT])
+        self.hint = note_label(TOOL_HINTS[Tool.HAND])
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Back to t = 0 at rest.</p>")
+        self.reset_button.clicked.connect(self.reset)
+        self.live_text = LiveLabel(wrap=True)
+        self.live_text.setMinimumHeight(2 * self.live_text.fontMetrics().lineSpacing())
 
-        self.table = QtWidgets.QTableWidget(0, 5)
-        self.table.setToolTip(TABLE_TIP)
-        self.table.setHorizontalHeaderLabels(["Mode", "f (Hz)", "Axial", "Bending", "Springs"])
-        self.table.verticalHeader().setVisible(False)
-        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
-        FitColumns(self.table)
+        self.table = _table(["Mode", "f (Hz)", "Axial", "Bending", "Springs"], TABLE_TIP)
         self.table.itemSelectionChanged.connect(self._on_row)
         self.readout = readout_label()
 
@@ -528,34 +467,23 @@ class FramePage(QtWidgets.QWidget):
         self.assembly_view.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.NoWrap)
         self.assembly_view.setToolTip(ASSEMBLY_TIP)
         self.assembly_note = note_label()
-        self.element_view = QtWidgets.QTextBrowser()
-        self.element_view.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.NoWrap)
         self.notes = theory(NOTES_HTML)
 
         self.response_note = note_label()
         self.frf_mag = plot("|H|", None, "Frequency", "Hz", log_x=True, log_y=True)
         self.frf_phase = plot("Phase", "°", "Frequency", "Hz", log_x=True)
-        self.time_plot = plot("Displacement", "m", "Time", "s")
+        self.trace = plot("Displacement", "m", "Time", "s")
         self.frf_legend = add_legend(self.frf_mag, offset=(-10, 10))
-        self.playhead = pg.InfiniteLine(angle=90)
-        self.time_plot.addItem(self.playhead, ignoreBounds=True)
-        plot_patches.hold_still(self.time_plot)  # the playhead moves over still curves (16 ms a frame → 0.5)
-        self.drive_line = pg.InfiniteLine(angle=90)
+        self.drive_line = DragLine("<p>The shaker's frequency: drag it.</p>", log=True, bounds=FREQ_BOUNDS)
+        self.drive_line.dragged.connect(self._on_freq_dragged)
         self.frf_mag.addItem(self.drive_line, ignoreBounds=True)
         self.curves = {name: (p.plot(), p.plot()) for name, p in (("mag", self.frf_mag), ("phase", self.frf_phase))}
-        self.curves["time"] = (self.time_plot.plot(), self.time_plot.plot())
+        self.trace_curve = self.trace.plot()
         self.frf_legend.addItem(self.curves["mag"][0], "State space (exact)")
         self.frf_legend.addItem(self.curves["mag"][1], "Conventional (real modes)")
 
         self.forms_note = note_label()
-        self.forms_table = QtWidgets.QTableWidget(0, 6)
-        self.forms_table.setToolTip(FORMS_TIP)
-        self.forms_table.setHorizontalHeaderLabels(["Mode", "f (Hz)", "ζ", "f exact", "ζ exact", "MPC"])
-        self.forms_table.verticalHeader().setVisible(False)
-        self.forms_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.forms_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
-        self.forms_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.SingleSelection)
-        FitColumns(self.forms_table)
+        self.forms_table = _table(["Mode", "f (Hz)", "ζ", "f exact", "ζ exact", "MPC"], FORMS_TIP)
         self.forms_table.itemSelectionChanged.connect(self._on_forms_row)
         self.argand = plot("Im ψ", None, "Re ψ", None, height=200)
         self.argand.setAspectLocked(True)
@@ -566,16 +494,15 @@ class FramePage(QtWidgets.QWidget):
         self.argand_note = note_label()
 
         self.tabs = QtWidgets.QTabWidget()
-        self.tabs.addTab(column(self.assembly_note, self.assembly_view, stretch=False), "Assembly")
-        self.tabs.addTab(self.element_view, "Element")
-        self.tabs.addTab(
-            column(self.response_note, self.frf_mag, self.frf_phase, self.time_plot, stretch=False), "Response"
+        panels = (
+            column(self.assembly_note, self.assembly_view, stretch=False),
+            column(self.response_note, self.frf_mag, self.frf_phase, self.trace, stretch=False),
+            column(self.forms_note, self.forms_table, self.argand_note, self.argand, stretch=False),
         )
-        self.tabs.addTab(
-            column(self.forms_note, self.forms_table, self.argand_note, self.argand, stretch=False), "Formulations"
-        )
+        for panel, name in zip(panels, TABS, strict=True):
+            self.tabs.addTab(panel, name)
         self.tabs.addTab(self.notes, "Theory")
-        self.tabs.currentChanged.connect(self._draw_tabs)
+        self.tabs.currentChanged.connect(self._draw_tab)
 
         centre = QtWidgets.QWidget()
         v = QtWidgets.QVBoxLayout(centre)
@@ -583,93 +510,113 @@ class FramePage(QtWidgets.QWidget):
         v.addWidget(tools)
         v.addWidget(self.hint)
         v.addWidget(self.canvas, 4)
+        v.addLayout(row)
+        v.addWidget(self.live_text)
         v.addWidget(self.table, 0)
         v.addWidget(self.readout, 0)
-        three_panes(self, column(self.trials, self.challenge, self.props, model, loading, show), centre, self.tabs)
+        three_panes(self, column(self.trials, self.challenge, self.props, model, shaker, show), centre, self.tabs)
+
+        bound = self.bindings
+        bound.bind("matrix", self.matrix, choices=MATRICES)
+        bound.bind("free_only", self.free_only)
+        bound.bind("color", self.color, choices=COLORS)
+        bound.bind("shake", self.shake)
+        bound.bind("force", self.force)
+        bound.bind("freq_hz", self.freq)
+        bound.bind("tab", self.tabs)
+        bound.changed.connect(self._on_field)
 
         self.loop = FrameLoop(self, "Frame builder", self._tick, self._runs, self._sim_t)
         self._on_tool(0)
-        self.apply_trial(TRIALS[0], keep_history=False)
+        self.apply_trial(TRIALS[0].with_(note="", start=Start.REST), keep_history=False)  # at rest until handled
         self.apply_theme()
 
-    # ------------------------------------------------------------- trials and practice
+    # ------------------------------------------------------------- the state
+    @property
+    def frame(self) -> Frame:
+        return self.state.frame
+
+    @property
+    def result(self):
+        return view.solved(self.frame).result
+
+    @property
+    def assembly(self):
+        return view.solved(self.frame).assembly
+
+    @property
+    def mode(self) -> int:
+        return self.state.mode
+
+    @property
+    def picked(self) -> int | None:
+        return self.state.picked
+
+    def practice_state(self) -> FrameState:
+        """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
+        return self.bindings.read(self.state.with_(name="", note="", predict=None, grid=self.canvas.grid))
+
     def load_trial(self, index: int) -> None:
         self.apply_trial(TRIALS[index])
 
     def load_setup(self, setup: dict) -> None:
         """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
-        self.apply_trial(FrameTrial("", "", **setup))
+        self.apply_trial(FrameState("", "", **setup))
 
-    def practice_state(self) -> FrameTrial:
-        """The page's settings, as a trial: what a practice spec checks."""
-        return FrameTrial(
-            "",
-            "",
-            frame=self.frame,
-            mode=self.mode,
-            tab=self.tabs.currentIndex(),
-            picked=self.picked,
-            matrix=MATRICES[self.matrix.currentIndex()],
-            grid=self.canvas.grid,
-            load=self.load,
-            out=self.out,
-            swing=SWINGS[self.swing.currentIndex()],
-        )
-
-    def apply_trial(self, t: FrameTrial, keep_history: bool = True) -> None:
-        set_quietly(self.matrix, MATRICES.index(t.matrix))
+    def apply_trial(self, t: FrameState, keep_history: bool = True) -> None:
+        """A setup: its frame, set going as it says (in its mode, or shaken), from t = 0."""
+        if keep_history and t.frame != self.frame:
+            self.edits.record(self.frame)
+        self.trials.show_note(t.note)
+        self.state = t.with_(name="", note="", predict=None)
+        self.bindings.write(self.state)
         self.canvas.grid = t.grid
         set_quietly(self.grid, int(np.argmin([abs(g - t.grid) for g in GRIDS])))
-        self.mode = t.mode
-        set_quietly(self.swing, SWINGS.index(t.swing))
-        self.load = t.load if t.load is not None else default_load(t.frame)
-        self.out = t.out if t.out is not None else self.load.index
-        self._played = 0.0
-        self.trials.show_note(t.note)
-        self._set_frame(t.frame, record=keep_history, selection=("element", t.picked) if t.picked is not None else None)
-        self.tabs.setCurrentIndex(t.tab)
-        self._phase = math.pi / 2
-        self.running = True  # a trial starts it
-        self.run_button.set_running(True)
-        self._show_mode()
-        self.loop.start()
+        self.live = view.live(self.state)
+        self.display.reset()
+        selection = ("element", t.picked) if t.picked is not None else None
+        self._show_frame(selection=selection, fit=True)
+        self._run(t.start is not Start.REST or t.shake)
 
     # ------------------------------------------------------------- editing
-    def _set_frame(
-        self, frame: Frame, record: bool = True, selection: tuple[str, int] | None = None, fit: bool = True
-    ) -> None:
+    def _set_frame(self, frame: Frame, record: bool = True, selection=None, fit: bool = True) -> None:
+        """The frame edited: its run carries on, or stops at rest if its layout changed."""
         if record and frame != self.frame:
             self.edits.record(self.frame)
-        self.frame = frame
-        set_quietly(self.lumped, int(frame.lumped))
-        set_quietly(self.theory, THEORIES.index(frame.theory))
-        set_quietly(self.zeta, 100 * frame.zeta)
-        self.assembly = assemble(frame)
-        self.forms = self.runs = None
-        self.response_error = ""
-        self._fit_load()
-        try:
-            self.result = modes(frame, self.assembly)
-            self.error = ""
-        except FrameError as error:
-            self.result, self.error = None, str(error)
-        count = self.result.hz.size if self.result is not None else 0
-        self.mode = min(self.mode, max(count - 1, 0))
-        self.canvas.selection = selection
-        self.canvas.load, self.canvas.probe = self.load, self.out
+        picked = self.state.picked
         if selection is not None and selection[0] == "element":
-            self.picked = selection[1]
-        elif self.picked is not None and self.picked >= len(frame.elements):
-            self.picked = None
-        self.canvas.set_frame(frame, fit=fit)
+            picked = selection[1]
+        elif picked is not None and picked >= len(frame.elements):
+            picked = None
+        self.state = self.state.with_(frame=frame, picked=picked)
+        carried = self.live.set_frame(frame)
+        self.live.set_drive(view.drive(self.state))
+        self.display.reset()
+        if not carried and self.running:
+            self._run(False)
+        self._show_frame(selection=selection, fit=fit)
+
+    def _show_frame(self, selection=None, fit: bool = True) -> None:
+        """Everything the frame shows, after it changed."""
+        f = self.frame
+        set_quietly(self.lumped, int(f.lumped))
+        set_quietly(self.theory, THEORIES.index(f.theory))
+        set_quietly(self.zeta, 100 * f.zeta)
+        r = self.result
+        count = r.hz.size if r is not None else 0
+        if self.state.mode >= max(count, 1):
+            self.state = self.state.with_(mode=max(count - 1, 0))
+        self.canvas.selection = selection
+        self.canvas.set_frame(f, fit=fit, draw=False)  # drawn with its motion, by _draw_live
+        self._fill_places()
         self._fill_props()
-        self._fill_table()
-        self._fill_readout()
-        self._draw_tabs()
-        self._show_mode()
+        _fill(self.table, view.mode_rows(self.state), self.state.mode)
+        self._size_table()
+        self.readout.setText(paint(view.summary(self.state)))
         self.undo_button.setEnabled(self.edits.can_undo)
         self.redo_button.setEnabled(self.edits.can_redo)
-        self.loop.start()
+        self._draw_live()
+        self._draw_tab()
 
     def undo(self) -> None:
         if (back := self.edits.undo(self.frame)) is not None:
@@ -679,14 +626,18 @@ class FramePage(QtWidgets.QWidget):
         if (forward := self.edits.redo(self.frame)) is not None:
             self._set_frame(forward, record=False)
 
+    def clear(self) -> None:
+        f = self.frame
+        self._set_frame(Frame(lumped=f.lumped, theory=f.theory, zeta=f.zeta))
+
     def _on_edit(self, frame: Frame, selection) -> None:
         self._set_frame(frame, selection=selection)
 
     def _on_selected(self, selection) -> None:
         if selection is not None and selection[0] == "element":
-            self.picked = selection[1]
+            self.state = self.state.with_(picked=selection[1])
         self._fill_props()
-        self._draw_tabs()
+        self._draw_tab()
 
     def _on_tool(self, index: int) -> None:
         tool = TOOLS[index]
@@ -699,6 +650,7 @@ class FramePage(QtWidgets.QWidget):
 
     def _on_grid(self, index: int) -> None:
         self.canvas.grid = GRIDS[index]
+        self.state = self.state.with_(grid=GRIDS[index])
         self.canvas.fit()
         self.canvas.draw()
 
@@ -711,91 +663,43 @@ class FramePage(QtWidgets.QWidget):
         )
         self._set_frame(frame, selection=self.canvas.selection, fit=False)
 
-    # ------------------------------------------------------------- the load
-    def _dof_boxes(self, form: Form, label: str, tip: str) -> tuple[QtWidgets.QSpinBox, QtWidgets.QComboBox]:
-        node = QtWidgets.QSpinBox()
-        node.setRange(1, MAX_NODES)
-        node.setKeyboardTracking(False)
-        dof = combo(DOF_CHOICES, tip)
-        row = QtWidgets.QHBoxLayout()
-        row.addWidget(node)
-        row.addWidget(dof, 1)
-        holder = QtWidgets.QWidget()
-        holder.setLayout(row)
-        row.setContentsMargins(0, 0, 0, 0)
-        form.add(label, holder, tip)
-        return node, dof
+    def _on_field(self, name: str) -> None:
+        self.state = self.bindings.read(self.state)
+        if name in ("shake", "force", "freq_hz"):
+            self.live.set_drive(view.drive(self.state))
+            self._fill_places()  # the shaker's arrow (its line is the Response tab's)
+            if name == "shake" and self.state.shake and not self.running:
+                self._run(True)  # switched on, it sets the frame going
+        self._draw_live()
+        self._draw_tab()
 
-    def _fit_load(self) -> None:
-        """Keep the load and the response on nodes that exist (else back to the default)."""
-        n = len(self.frame.nodes)
-        if self.load.node >= n:
-            self.load = default_load(self.frame, self.assembly)
-        if self.out // 3 >= n:
-            self.out = self.load.index
-        self._fill_load()
+    def _on_freq_dragged(self, hz: float) -> None:
+        set_quietly(self.freq, hz)
+        self._on_field("freq_hz")
 
-    def _fill_load(self) -> None:
-        load = self.load
+    def _on_places(self) -> None:
+        node, dof = self.drive_node.value() - 1, self.drive_dof.currentIndex()
+        out = 3 * (self.out_node.value() - 1) + self.out_dof.currentIndex()
+        self.state = self.state.with_(drive_node=node, drive_dof=dof, out=out)
+        self.live.set_drive(view.drive(self.state))
+        self._fill_places()
+        self._draw_live()
+        self._draw_tab()
+
+    def _fill_places(self) -> None:
+        node, dof = view.drive_at(self.state)
+        out = view.out_at(self.state)
         top = max(len(self.frame.nodes), 1)
-        for box, node in ((self.load_node, load.node), (self.out_node, self.out // 3)):
+        for box, value in ((self.drive_node, node), (self.out_node, out // 3)):
             box.blockSignals(True)
             box.setMaximum(top)
-            box.setValue(node + 1)
+            box.setValue(value + 1)
             box.blockSignals(False)
-        set_quietly(self.load_kind, LOAD_KINDS.index(load.kind))
-        set_quietly(self.load_dof, load.dof)
-        set_quietly(self.out_dof, self.out % 3)
-        set_quietly(self.load_size, load.size)
-        set_quietly(self.load_hz, load.hz)
-        unit = "N·m" if load.dof == 2 else "N"
-        self.load_size.setSuffix(f" {unit}·s" if load.kind is LoadKind.IMPULSE else f" {unit}")
-        self.load_form.form.setRowVisible(self.load_hz, load.kind is LoadKind.HARMONIC)
-
-    def _on_load(self) -> None:
-        self.load = Load(
-            self.load_node.value() - 1,
-            self.load_dof.currentIndex(),
-            LOAD_KINDS[self.load_kind.currentIndex()],
-            self.load_size.value(),
-            self.load_hz.value(),
-        )
-        self.out = 3 * (self.out_node.value() - 1) + self.out_dof.currentIndex()
-        self.runs = None
-        self._played = 0.0
-        self._fill_load()
-        self.canvas.load, self.canvas.probe = self.load, self.out
-        self._draw_tabs()
-        self._show_mode()
-
-    def _on_swing(self) -> None:
-        self.reset()
-        self._draw_tabs()
-
-    def reset(self) -> None:
-        """A mode back at its full swing, still swinging; the response back at t = 0, waiting for Start."""
-        self._played, self._phase = 0.0, math.pi / 2
-        self.running = SWINGS[self.swing.currentIndex()] is not Swing.RESPONSE
-        if self.running:
-            self.run_button.set_running(True)
-        else:
-            self.run_button.rest()
-        self._show_mode()
-        self.loop.start()
-
-    def _work(self, runs: bool) -> bool:
-        """Work out the two formulations (and, if `runs`, their responses) if they aren't yet: True if they are."""
-        if self.result is None or self.response_error:
-            return False
-        if self.forms is None:
-            try:
-                self.forms = formulations(self.frame, self.assembly, self.result)
-            except FrameError as error:
-                self.response_error = str(error)
-                return False
-        if runs and self.runs is None:
-            self.runs = responses(self.forms, self.load, self.out)
-        return True
+        set_quietly(self.drive_dof, dof)
+        set_quietly(self.out_dof, out % 3)
+        self.force.setSuffix(" N·m" if dof == 2 else " N")
+        self.canvas.shaker = (node, dof) if self.state.shake else None
+        self.canvas.probe = out
 
     def _selected(self) -> tuple[str, int] | None:
         return self.canvas.selection
@@ -841,7 +745,8 @@ class FramePage(QtWidgets.QWidget):
                 drop.append(k)
         for k in sorted(drop, reverse=True):
             f = f.without_element(k)
-        self._set_frame(f, selection=("node", i), fit=False)
+        if f != self.frame:
+            self._set_frame(f, selection=("node", i), fit=False)
 
     def _on_member_box(self) -> None:
         sel = self._selected()
@@ -927,8 +832,8 @@ class FramePage(QtWidgets.QWidget):
             length = self.frame.length(e)
             r = math.sqrt(sec.inertia / sec.area)
             p.member_info.setText(
-                f"L = {sig(length, 4)} m, A = {number(sec.area * 1e6, 4)} mm², I = {number(sec.inertia * 1e12, 4)} mm⁴, L/r = "
-                f"{sig(length / r)} (slenderness)."
+                f"ℓ = {sig(length, 4)} m, A = {number(sec.area * 1e6, 4)} mm², I = {number(sec.inertia * 1e12, 4)} "
+                f"mm⁴, ℓ/r = {sig(length / r)} (slenderness)."
             )
             p.member.setTitle(f"{e.kind.value} {index + 1}: nodes {e.i + 1}–{e.j + 1}")
             p.show_form(p.member)
@@ -946,372 +851,201 @@ class FramePage(QtWidgets.QWidget):
             return
         p.show_form(p.empty)
 
-    def _fill_table(self) -> None:
-        self.table.blockSignals(True)
-        r = self.result
-        count = min(r.hz.size, MODE_ROWS) if r is not None else 0
-        self.table.setRowCount(count)
-        for i in range(count):
-            assert r is not None
-            texts = [str(i + 1), f"{sig(r.hz[i], 4)}" if r.hz[i] > 0 else "0 (mechanism)"]
-            texts += [f"{100 * r.energy[j, i]:.0f} %" if r.hz[i] > 0 else "" for j in range(3)]
-            for col, text in enumerate(texts):
-                item = QtWidgets.QTableWidgetItem(text)
-                item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-                self.table.setItem(i, col, item)
-        if count:
-            self.table.selectRow(min(self.mode, count - 1))
-        self.table.blockSignals(False)
+    def _size_table(self) -> None:
+        count = self.table.rowCount()
         rows = sum(self.table.rowHeight(i) for i in range(min(count, 5))) if count else 0
         self.table.setFixedHeight(self.table.horizontalHeader().height() + rows + 2 * self.table.frameWidth() + 2)
 
-    def _fill_readout(self) -> None:
-        a = self.assembly
-        f = self.frame
-        n = f.n_dof
-        text = (
-            f"{len(f.nodes)} nodes, {len(f.elements)} elements: {n} DOFs, {int(a.fixed.sum())} held by supports, "
-            f"{int(a.unused.sum())} unused, {int(a.free.sum())} free"
-        )
-        if self.result is not None:
-            r = self.result
-            if r.condensed:
-                text += f", {r.condensed} of them massless (condensed out)"
-            text += f": {r.hz.size} modes."
-            if r.mechanisms:
-                text += f" <b>{r.mechanisms} at 0 Hz</b>: a mechanism, or the frame isn't held."
-        else:
-            text += "." + (f" <span style='color:{colors.force}'>{self.error}</span>" if self.error else "")
-        self.readout.setText(text)
+    # ------------------------------------------------------------- the modes: a click starts one
+    def _on_row(self) -> None:
+        rows = self.table.selectionModel().selectedRows()
+        if rows:
+            self._start_mode(rows[0].row(), Start.MODE)
 
-    def _draw_tabs(self) -> None:
+    def _on_forms_row(self) -> None:
+        rows = self.forms_table.selectionModel().selectedRows()
+        if rows:
+            self._start_mode(rows[0].row(), Start.DAMPED)
+
+    def _start_mode(self, mode: int, start: Start) -> None:
+        """The frame set swinging in a mode (undamped, or the state space's), from its full swing."""
+        self._touched()
+        self.state = self.state.with_(mode=mode, start=start)
+        for table in (self.table, self.forms_table):
+            if mode < table.rowCount():
+                table.blockSignals(True)
+                table.selectRow(mode)
+                table.blockSignals(False)
+        begin = view.mode_start(self.state)
+        if begin is not None:
+            self.live.start(*begin)
+            self.display.reset()
+            self._run(True)
+        self._draw_live()
+        self._draw_tab()
+
+    # ------------------------------------------------------------- the hand
+    def _touched(self) -> None:
+        self._handled = True
+
+    def _on_grabbed(self, node: int) -> None:
+        self._touched()
+        self._grab_gain = self.display.gain(self.frame)
+
+    def _on_pulled(self, node: int, dx: float, dy: float) -> None:
+        if self.live.hold(node, (dx / self._grab_gain, dy / self._grab_gain)):
+            self._draw_live()
+
+    def _on_released(self) -> None:
+        self.live.let_go()
+        self.display.reset()
+        if not self.running:
+            self._run(True)  # a pluck sets it going
+
+    def _on_tapped(self, node: int) -> None:
+        self._touched()
+        impulse = view.tap_impulse(self.live, node)
+        if impulse == (0.0, 0.0):
+            return
+        self.live.tap(node, impulse)
+        self.display.reset()
+        if not self.running:
+            self._run(True)
+
+    # ------------------------------------------------------------- the run
+    def _on_run(self, on: bool) -> None:
+        self.running = on
+        if on:
+            self.loop.start()
+
+    def _run(self, on: bool) -> None:
+        if on:
+            self.run_button.set_running(True)
+        elif self.live.t == 0.0:
+            self.run_button.rest()
+        else:
+            self.run_button.set_running(False)
+        self._on_run(on)
+
+    def _runs(self) -> bool:
+        return self.running and self.live.model is not None
+
+    def _sim_t(self) -> float:
+        return self.live.t
+
+    def reset(self) -> None:
+        """Back to t = 0 at rest, waiting."""
+        self.live.reset()
+        self.display.reset()
+        self.running = False
+        self.run_button.rest()
+        self._draw_live()
+        self._draw_tab()
+
+    def _tick(self, dt: float) -> None:
+        self.step(dt * float(self.speed.currentData()))
+
+    def step(self, seconds: float) -> None:
+        """Run on by `seconds` of the page's run at 1× (not while a node is dragged to a new place), and draw."""
+        if self.canvas._drag is not None:
+            return
+        self.live.advance(seconds * pace(self.live.result) if self.live.result is not None else 0.0)
+        if self._handled:
+            self._played += seconds
+            if self._played >= PLAYED_AFTER:
+                self.trials.set_played()
+        self._draw_live()
+        if self.tabs.currentIndex() == TAB_RESPONSE:
+            self._draw_trace()
+
+    def frame_context(self) -> str:
+        f = self.frame
+        return f"{len(f.nodes)} nodes, {len(f.elements)} elements, {self.state.color.name.lower()}"
+
+    # ------------------------------------------------------------- drawing
+    @coalesce.coalesced
+    def _draw_live(self) -> None:
+        """What moves: the frame, its forces, the clock and the readout."""
+        cv = view.canvas_view(self.state, self.live, self.display)
+        c = self.canvas
+        c.q, c.strokes, c.reactions = cv.q, cv.strokes, cv.reactions
+        c.draw()
+        self.clock.setText(f"t = {sig(self.live.t, 4)} s")
+        self.live_text.setText(cv.text)
+
+    @coalesce.coalesced
+    def _draw_tab(self, *_: object) -> None:
         i = self.tabs.currentIndex()
         if i == TAB_ASSEMBLY:
             self._draw_assembly()
-        elif i == TAB_ELEMENT:
-            self._draw_element()
         elif i == TAB_RESPONSE:
             self._draw_response()
         elif i == TAB_FORMULATIONS:
             self._draw_formulations()
 
     def _draw_assembly(self) -> None:
-        a = self.assembly
-        matrix = MATRICES[self.matrix.currentIndex()]
-        A = {Matrix.K: a.K, Matrix.M: a.M, Matrix.C: a.C}[matrix]
-        n = A.shape[0]
-        if n == 0:
-            self.assembly_view.setHtml("<p>Nothing built yet.</p>")
-            self.assembly_note.setText("")
-            return
-        tint = np.zeros((n, n), dtype=bool)
-        if self.picked is not None and self.picked < len(a.locals):
-            part = a.locals[self.picked]
-            own = {Matrix.K: part.stiffness, Matrix.M: part.mass, Matrix.C: part.damping}[matrix]()
-            dofs = list(part.dofs)
-            tint[np.ix_(dofs, dofs)] = own != 0
-        struck = ~a.free
-        keep = np.arange(n)
-        if self.free_only.isChecked() or n > MATRIX_LIMIT:
-            keep = a.free_dofs
-        labels = [dof_label(int(d)) for d in keep]
-        idx = np.ix_(keep, keep)
-        self.assembly_view.setHtml(
-            matrix_html(A[idx], labels, labels, tint[idx], struck[keep], struck[keep], title=matrix.name)
-        )
-        picked = (
-            f" Tinted: {self.frame.elements[self.picked].kind.value.lower()} {self.picked + 1}'s share."
-            if self.picked is not None and self.picked < len(self.frame.elements)
-            else " Pick an element to tint its share."
-        )
-        unit = {Matrix.K: "N/m, N/rad and N·m/rad", Matrix.M: "kg and kg·m²", Matrix.C: "N·s/m and N·m·s/rad"}[matrix]
-        self.assembly_note.setText(
-            f"{matrix.value} over {'the free' if len(keep) < n else 'all ' + str(n)} DOFs ({unit}).{picked} "
-            "Grayed and struck: held by a support, or unused."
-        )
-
-    def _draw_element(self) -> None:
-        matrix = MATRICES[self.matrix.currentIndex()]
         sel = self._selected()
-        if self.picked is not None and self.picked < len(self.frame.elements) and (sel is None or sel[0] == "element"):
-            html = element_html(self.frame, self.assembly, self.picked, matrix)
-        elif sel is not None and sel[0] == "node":
-            html = node_html(self.frame, self.assembly, sel[1])
-        else:
-            html = "<p>Pick an element (the Select tool) to see its matrices here.</p>"
-        self.element_view.setHtml(html)
+        node = sel[1] if sel is not None and sel[0] == "node" else None
+        state = self.state if node is None else self.state.with_(picked=None)
+        av = view.assembly_view(state, node)
+        self.assembly_note.setText(av.note)
+        self.assembly_view.setHtml(blocks_html(av.blocks))
 
     def _draw_response(self) -> None:
-        mag, phase, time = self.curves["mag"], self.curves["phase"], self.curves["time"]
-        load = self.load
-        if not self._work(runs=True) or not self.assembly.free[load.index]:
-            for exact, conventional in (mag, phase, time):
+        rv = view.response_view(self.state, self.live)
+        mag, phase = self.curves["mag"], self.curves["phase"]
+        if rv.freqs.size == 0:
+            for exact, conventional in (mag, phase):
                 exact.setData([], [])
                 conventional.setData([], [])
-            self.drive_line.hide()
-            self.playhead.hide()
-            if self.result is None:
-                self.response_note.setText(self.error or "Nothing to drive yet.")
-            elif self.response_error:
-                self.response_note.setText(self.response_error)
-            else:
-                self.response_note.setText(
-                    f"The load's DOF, {dof_label(load.index)}, is held by a support or unused: the frame doesn't "
-                    "feel it. Move the load (on the left)."
-                )
-            return
-        r = self.runs
-        assert r is not None
-        f = r.freqs
-        for (exact, conventional), (a, b) in (
-            (mag, (np.maximum(np.abs(r.frf_exact), 1e-300), np.maximum(np.abs(r.frf_conventional), 1e-300))),
-            (phase, (np.degrees(np.angle(r.frf_exact)), np.degrees(np.angle(r.frf_conventional)))),
-        ):
-            exact.setData(f, a)
-            conventional.setData(f, b)
-        self.frf_phase.setYRange(-185, 185, padding=0)
-        for p in (self.frf_mag, self.frf_phase):
-            p.setXRange(math.log10(f[0]), math.log10(f[-1]), padding=0)
-        peak = float(np.max(np.abs(r.frf_exact)))
-        if peak > 0:
-            self.frf_mag.setYRange(math.log10(peak) - 5, math.log10(peak) + 0.5, padding=0)
-        turn = self.out % 3 == 2
-        units = ("rad" if turn else "m") + "/" + ("N·m" if load.dof == 2 else "N")
-        self.frf_mag.setLabel("left", f"|{dof_label(self.out)} / F on {dof_label(load.index)}| ({units})")
-        harmonic = load.kind is LoadKind.HARMONIC
-        self.drive_line.setVisible(harmonic)
-        if harmonic:
-            self.drive_line.setPos(math.log10(load.hz))
-        time[0].setData(r.t, r.exact[:, self.out])
-        time[1].setData(r.t, r.conventional[:, self.out])
-        self.time_plot.setLabel("left", dof_label(self.out), units="rad" if turn else "m")
-        self.time_plot.setXRange(0.0, float(r.t[-1]), padding=0)
-        self._place_playhead()
-        top = max(peak, 1e-300)
-        frf_gap = float(np.max(np.abs(r.frf_exact - r.frf_conventional))) / top
-        reach = float(np.max(np.abs(r.exact[:, self.out]), initial=0.0))
-        time_gap = float(np.max(np.abs(r.exact[:, self.out] - r.conventional[:, self.out]))) / reach if reach else 0.0
-        kind = {
-            LoadKind.HARMONIC: f"F sin Ωt at {sig(load.hz, 4)} Hz (the red line)",
-            LoadKind.IMPULSE: "an impulse",
-            LoadKind.STEP: "a step",
-        }[load.kind]
-        gap = (
-            "The two models agree (the damping is proportional)."
-            if frf_gap < 1e-6 and time_gap < 1e-6
-            else f"They part: the conventional FRF is off by up to <b>{sig(100 * frf_gap)} %</b> of the exact peak, "
-            f"its time response by <b>{sig(100 * time_gap)} %</b> of the exact one's largest."
-        )
-        undamped = (
-            " No damping: each peak is infinite (the grid steps round them), and a harmonic load's response "
-            "never settles."
-            if self.frame.zeta == 0 and not self.assembly.C.any()
-            else ""
-        )
-        self.response_note.setText(
-            f"From {dof_label(load.index)} (the arrow) to {dof_label(self.out)} (the square): the receptance, and "
-            f"the response to {kind} from rest. Solid: the state space, exact; dashed: the conventional real modes. "
-            f"{gap}{undamped}"
-        )
+        else:
+            f = rv.freqs
+            for (exact, conventional), (a, b) in (
+                (mag, (np.maximum(np.abs(rv.exact), 1e-300), np.maximum(np.abs(rv.conventional), 1e-300))),
+                (phase, (np.degrees(np.angle(rv.exact)), np.degrees(np.angle(rv.conventional)))),
+            ):
+                exact.setData(f, a)
+                conventional.setData(f, b)
+            self.frf_phase.setYRange(-185, 185, padding=0)
+            for p in (self.frf_mag, self.frf_phase):
+                p.setXRange(math.log10(f[0]), math.log10(f[-1]), padding=0)
+            peak = float(np.max(np.abs(rv.exact)))
+            if peak > 0:
+                self.frf_mag.setYRange(math.log10(peak) - 5, math.log10(peak) + 0.5, padding=0)
+        self.frf_mag.setLabel("left", rv.magnitude_label)
+        self.drive_line.set_value(rv.drive_hz)
+        self.response_note.setText(rv.note)
+        self.trace.setLabel("left", rv.trace_label, units=rv.trace_unit)
+        self._draw_trace(rv)
 
-    def _place_playhead(self) -> None:
-        on = SWINGS[self.swing.currentIndex()] is Swing.RESPONSE and self.runs is not None
-        self.playhead.setVisible(on)
-        if on:
-            self.playhead.setPos(self._played)
+    def _draw_trace(self, rv=None) -> None:
+        rv = rv if rv is not None else view.response_view(self.state, self.live)
+        self.trace_curve.setData(rv.t, rv.y)
+        end = float(rv.t[-1]) if rv.t.size else 0.0
+        self.trace.setXRange(max(end - rv.span, 0.0), max(end, rv.span), padding=0)
 
     def _draw_formulations(self) -> None:
-        t = self.forms_table
-        t.blockSignals(True)
-        if not self._work(runs=False):
-            t.setRowCount(0)
-            t.blockSignals(False)
-            self.forms_note.setText(self.response_error or self.error or "Nothing built yet.")
-            self.argand_lines.setData([], [])
-            self.argand_dots.setData([], [])
-            self.argand_note.setText("")
-            return
-        forms = self.forms
-        assert forms is not None
-        rows = forms.modes[:MODE_ROWS]
-        t.setRowCount(len(rows))
-        for i, m in enumerate(rows):
-            if m.hz == 0:
-                texts = [str(i + 1), "0 (mechanism)", "", "", "", ""]
-            elif m.pole is None:
-                texts = [str(i + 1), f"{sig(m.hz, 4)}", _percent(m.zeta_conventional), "overdamped", "", ""]
-            else:
-                assert m.measures is not None
-                texts = [
-                    str(i + 1),
-                    f"{sig(m.hz, 4)}",
-                    _percent(m.zeta_conventional),
-                    f"{sig(m.hz_exact, 4)}",
-                    _percent(m.zeta_exact),
-                    f"{m.measures.mpc:.3f}",
-                ]
-            for col, text in enumerate(texts):
-                item = QtWidgets.QTableWidgetItem(text)
-                item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-                t.setItem(i, col, item)
-        if rows:
-            t.selectRow(min(self.mode, len(rows) - 1))
-        t.blockSignals(False)
-        n_conv, n_exact = forms.conventional.size, forms.exact.size
-        first = n_exact - n_conv
-        text = (
-            "Proportional: ΦᵀCΦ is diagonal, so the state space's modes are the undamped ones, real, and its poles "
-            "are the conventional model's."
-            if forms.proportional
-            else "Not proportional: the dampers' ΦᵀCΦ has terms off its diagonal, which the conventional model drops. "
-            "The state space keeps them: its modes are complex, and its f and ζ move."
-        )
-        text += f" The conventional model has {n_conv // 2} oscillators; the state space {n_exact} states"
-        text += f" ({first} first-order: a damper on a massless DOF)." if first else "."
-        if forms.roots.size:
-            tau = -1.0 / forms.roots[0]
-            text += (
-                f" {forms.roots.size} of its roots are real (overdamped modes, or relaxations), the slowest "
-                f"dying away as e<sup>−t/τ</sup>, τ = {fmt(tau, 's')}."
-            )
-        self.forms_note.setText(text)
-        self._draw_argand()
-
-    def _draw_argand(self) -> None:
-        forms = self.forms
-        m = forms.modes[self.mode] if forms is not None and self.mode < len(forms.modes) else None
-        if m is None or m.shape is None or m.measures is None:
-            self.argand_lines.setData([], [])
-            self.argand_dots.setData([], [])
-            self.argand_note.setText(
-                f"Mode {self.mode + 1} has no oscillating counterpart in the state space." if m is not None else ""
-            )
-            return
-        moves = np.concatenate([m.shape[0::3], m.shape[1::3]])
-        moves = moves[np.abs(moves) > 1e-9]
-        lines = [p for z in moves for p in ([0.0, 0.0], [z.real, z.imag], NAN2)]
-        self.argand_lines.setData(*_segments(lines))
-        self.argand_dots.setData(moves.real, moves.imag)
+        fv = view.formulations_view(self.state)
+        _fill(self.forms_table, fv.rows, self.state.mode)
+        self.forms_note.setText(fv.note)
+        self.argand_lines.setData(fv.x, fv.y)
+        self.argand_dots.setData(fv.dots_x, fv.dots_y)
         self.argand.setXRange(-1.05, 1.05, padding=0)
         self.argand.setYRange(-1.05, 1.05, padding=0)
-        self.argand_note.setText(
-            f"Mode {self.mode + 1}'s shape ψ in the state space: each node's u and v as a point in the complex "
-            f"plane. A real mode's lie on one line through 0. MPC = {m.measures.mpc:.3f}, MPD = "
-            f"{sig(m.measures.mpd)}°."
-        )
-
-    def _on_forms_row(self) -> None:
-        rows = self.forms_table.selectionModel().selectedRows()
-        if rows:
-            self.mode = rows[0].row()
-            self.table.blockSignals(True)
-            if self.mode < self.table.rowCount():
-                self.table.selectRow(self.mode)
-            self.table.blockSignals(False)
-            self._draw_argand()
-            self._show_mode()
-
-    # ------------------------------------------------------------- the modes
-    def _on_row(self) -> None:
-        rows = self.table.selectionModel().selectedRows()
-        if rows:
-            self.mode = rows[0].row()
-            self._show_mode()
-            if self.tabs.currentIndex() == TAB_FORMULATIONS:
-                self._draw_formulations()
-
-    def _on_animate(self, on: bool) -> None:
-        self.running = on
-        self._show_mode()
-        self.loop.start()
-
-    def mode_shape(self) -> np.ndarray | None:
-        """The mode picked, scaled so its largest displacement is SWING of the frame's size (None if none)."""
-        r = self.result
-        if r is None or self.mode >= r.hz.size or not self.frame.nodes:
-            return None
-        phi = r.shapes[:, self.mode]
-        moves = np.hypot(phi[0::3], phi[1::3])
-        reach = float(moves.max())
-        x0, x1, y0, y1 = self.frame.extent()
-        size = max(x1 - x0, y1 - y0, 1e-3)
-        if reach < 1e-12:  # a mode that only turns nodes: scale by the turns
-            reach = float(np.abs(phi[2::3]).max()) * size
-        return phi * (SWING * size / reach) if reach > 0 else None
-
-    def _size(self) -> float:
-        x0, x1, y0, y1 = self.frame.extent()
-        return max(x1 - x0, y1 - y0, 1e-3)
-
-    def swing_shape(self) -> np.ndarray | None:
-        """The displacement drawn now (every DOF), as Swing says: the undamped mode at the animation's phase,
-        the state space's (complex) mode at it, or the response at the record's time played; None for none."""
-        swing = SWINGS[self.swing.currentIndex()]
-        phase = self._phase
-        if swing is Swing.RESPONSE:
-            if not self._work(runs=True) or not self.assembly.free[self.load.index]:
-                return None
-            r = self.runs
-            assert r is not None
-            reach = _reach(r.exact.T)
-            if reach <= 0:
-                return None
-            k = min(round(float(self._played / r.t[-1]) * (r.t.size - 1)), r.t.size - 1)
-            return r.exact[k] * (SWING * self._size() / reach)
-        if swing is Swing.COMPLEX and self._work(runs=False):
-            forms = self.forms
-            assert forms is not None
-            m = forms.modes[self.mode] if self.mode < len(forms.modes) else None
-            if m is not None and m.shape is not None:
-                reach = _reach(m.shape)
-                if reach > 0:
-                    return (m.shape * np.exp(1j * phase)).imag * (SWING * self._size() / reach)
-        shape = self.mode_shape()
-        return shape * math.sin(phase) if shape is not None else None
-
-    def _show_mode(self) -> None:
-        self.canvas.q = self.swing_shape()
-        self.canvas.draw()
-
-    def _runs(self) -> bool:
-        return self.running and self.result is not None
-
-    def _sim_t(self) -> float:
-        return self._phase
-
-    def _tick(self, dt: float) -> None:
-        self.step(dt)
-
-    def frame_context(self) -> str:
-        swing = SWINGS[self.swing.currentIndex()].name.lower()
-        return f"{len(self.frame.nodes)} nodes, {len(self.frame.elements)} elements, mode {self.mode + 1}, {swing}"
-
-    def step(self, dt: float) -> None:
-        """Swing the mode on by dt seconds at the animation's own pace (not while a node is dragged)."""
-        if self.canvas._drag is not None:
-            return
-        playing = SWINGS[self.swing.currentIndex()] is Swing.RESPONSE and self.runs is not None
-        self.loop.frame_ms = FRAME_MS if playing else SWING_MS  # a response played back smoothly, a mode at 30
-        if playing:
-            assert self.runs is not None, "playing only with runs"
-            end = float(self.runs.t[-1])
-            self._played = (self._played + dt * end / PLAY_S) % end
-            if self.tabs.currentIndex() == TAB_RESPONSE:
-                self._place_playhead()
-        else:
-            self._phase = (self._phase + TWO_PI * SHOW_HZ * dt) % TWO_PI
-        self._show_mode()
+        self.argand_note.setText(fv.shape_note)
 
     def apply_theme(self) -> None:
         self.canvas.apply_theme()
+        self.drive_line.apply_theme()
         mute(self.hint)
         dash = QtCore.Qt.PenStyle.DashLine
         for exact, conventional in self.curves.values():
             exact.setPen(pg.mkPen(colors.strong, width=2))
             conventional.setPen(pg.mkPen(colors.fit, width=2, style=dash))
-        for line in (self.playhead, self.drive_line):
-            line.setPen(pg.mkPen(colors.force, width=1.5, style=dash))
+        self.trace_curve.setPen(pg.mkPen(colors.strong, width=1.5))
         self.argand_lines.setPen(pg.mkPen(colors.mode[0], width=1.5))
         self.argand_dots.setSymbolBrush(pg.mkBrush(colors.mode[0]))
         self.argand_dots.setSymbolPen(None)
-        self._draw_tabs()
+        self.readout.setText(paint(view.summary(self.state)))
+        self._draw_live()
+        self._draw_tab()

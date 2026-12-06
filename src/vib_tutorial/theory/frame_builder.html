@@ -9,8 +9,8 @@
 </before>
 <goals page="frame_page">
 <li trial="1" problem="tip-mass">build a cantilever from beam elements and find its modes, a mass on its tip too;</li>
-<li trial="6" problem="truss-dofs">count a truss's free DOFs, and see its bars only stretch;</li>
-<li trial="11" problem="step">see a step load overshoot to twice the static deflection.</li>
+<li trial="3" problem="truss-dofs">count a truss's free DOFs, and see its bars only stretch;</li>
+<li trial="7" problem="step">shake a frame at its first mode and watch the swing grow; and see a step load overshoot to twice the static deflection.</li>
 </goals>
 <h3><a name="building"></a>Building a model</h3>
 <p>Every model so far came with its equations: a chain, a shaft, a box on mounts. A real structure is drawn,
@@ -171,11 +171,12 @@ each damped on its own. <b>Dampers</b> (between two nodes, to the ground, or on 
 their <m>T<sup>T</sup>c′T</m>, just as springs go into <m>K</m>; they are rarely proportional.</p>
 
 <h3><a name="forced"></a>Loads and responses</h3>
-<p>The <i>Load</i> box puts a force (or a moment on a turn) on one DOF: the arrow. The <i>Response</i> tab
-plots the receptance <m>H(Ω)</m> from it to another DOF (the square), and the response there from rest: to
-a harmonic force <m>F sin Ωt</m>, an impulse, or a step.</p>
-<p>Both models are stepped exactly. The load is given states of its own: a constant for a step; a sine and
-a cosine turning at <m>Ω</m> for a harmonic force (each one's rate is <m>Ω</m> times the other). These are
+<p>The <i>Shaker</i> box puts a harmonic force <m>F sin Ωt</m> (or a moment on a turn) on one DOF: the
+arrow. The <i>Response</i> tab plots the receptance <m>H(Ω)</m> from it to another DOF (the square), the
+shaker's frequency a line on it to drag, and that DOF's motion as the frame runs. A tap of the Hand is an
+impulse; a pull let go, a release from the shape the pull held.</p>
+<p>The frame is stepped exactly. The shaker is given states of its own: a sine and a cosine turning at
+<m>Ω</m> (each one's rate is <m>Ω</m> times the other); a step load, a constant. These are
 stacked under the structure's states, so one matrix exponential carries both over each step
 <m>Δt</m> without approximating either; at resonance too, where the closed-form steady state breaks down.
 (The Simulation page's FOH update is exact for a force that is linear between samples; this is exact for a
@@ -196,7 +197,7 @@ point is two close modes and a damper between them.</p>
 
 <h3><a name="complex"></a>Complex modes</h3>
 <p>The state space's eigenvectors <m>ψ</m> are complex: each node has its own phase, so with a damper the
-nodes no longer pass through zero together (<i>Swing: Damped mode</i>), and the shape's points spread off a
+nodes no longer pass through zero together (click its row on the <i>Formulations</i> tab to set the frame swinging in it), and the shape's points spread off a
 line in the complex plane (the <i>Formulations</i> tab; MPC 1 for a real mode, as the Complex modes page
 measured it). A heavy damper also moves the frequencies, which the conventional model's
 <m>ζ<sub>r</sub></m> can't. A DOF with a damper on it and no mass (a torsion damper on a lumped beam's node)

@@ -1,6 +1,6 @@
-"""The Frame builder page's Things to try and practice problems: its trial dataclass and the tabs, matrices and
-swings it names, the trials' frames, and the problems, each worked from its printed numbers with core/frame.py and
-core/frame_response.py.
+"""The Frame builder page's Things to try and practice problems: its trials (each a `FrameState`, the page's state,
+`view_models/frame_builder.py`) and their frames, and the problems, each worked from its printed numbers with
+core/frame.py and core/frame_response.py.
 
 `FramePage.apply_trial` applies a trial; the page re-exports `TRIALS` and `PROBLEMS`, where the practice window and
 the Theory tab look for them. `tests/test_tutorial_numbers.py` checks the trials' numbers, `tests/test_practice.py`
@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import dataclasses
 import math
-from dataclasses import dataclass
-from enum import Enum
 
 import numpy as np
 
@@ -34,48 +32,21 @@ from ..core.frame import (
     storeys,
     warren,
 )
-from ..core.frame_response import Load, LoadKind, formulations, rayleigh
+from ..core.frame_response import formulations, rayleigh
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, kept, number, pick
+from ..view_models.frame_builder import (
+    TAB_ASSEMBLY,
+    TAB_FORMULATIONS,
+    TAB_RESPONSE,
+    Color,
+    FrameState,
+    Matrix,
+    Start,
+)
 from ..view_models.text import number as sig
-from .links import page_link
-
-TAB_ASSEMBLY, TAB_ELEMENT, TAB_RESPONSE, TAB_FORMULATIONS, TAB_THEORY = range(5)
-EMPTY = Frame()
-
-
-class Matrix(Enum):
-    K = "Stiffness K"
-    M = "Mass M"
-    C = "Damping C"
-
-
-MATRICES = tuple(Matrix)
-
-
-class Swing(Enum):
-    MODE = "Undamped mode"
-    COMPLEX = "Damped mode (complex)"
-    RESPONSE = "Response to the load"
-
-
-SWINGS = tuple(Swing)
-
-
-@dataclass(frozen=True)
-class FrameTrial:
-    name: str
-    note: str
-    frame: Frame = EMPTY
-    mode: int = 0
-    tab: int = TAB_ASSEMBLY
-    picked: int | None = None  # the element shown on the Element tab (and tinted on the Assembly tab)
-    matrix: Matrix = Matrix.K
-    grid: float = 0.25
-    load: Load | None = None  # None: a vertical impulse at the last node free to move so (`default_load`)
-    out: int | None = None  # the DOF the Response tab plots (None: the load's)
-    swing: Swing = Swing.MODE
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
+from . import frame_figures
+from .links import load_notes, page_link
+from .trials_text import trials_html
 
 SQUARE = Frame(
     (Node(0.0, 0.0, Support.PINNED), Node(1.0, 0.0, Support.PINNED), Node(1.0, 1.0), Node(0.0, 1.0)),
@@ -93,84 +64,24 @@ TUNED = (
 )
 
 TRIALS = (
-    FrameTrial(
+    FrameState(
         "A cantilever in four beams",
-        "A steel beam 50 × 50 mm, 1 m long, clamped at its left end and cut into four beam elements: 41.78, 262.1 "
-        "and 738.7 Hz, against Euler's exact 41.78, 261.8 and 733.1. Each is a little high, the higher ones more: "
-        "the mesh is a Rayleigh–Ritz model, so it can only be too stiff. Mode 4 (1301 Hz) stretches it: all its "
-        "strain energy is axial. The first beam is picked: its matrices are on the Element tab, tinted where they "
-        "land in K.",
+        "A steel beam 50 × 50 mm, 1 m long, clamped at its left end and cut into four beam elements, swinging in "
+        "its first mode: 41.78, 262.1 and 738.7 Hz, against Euler's exact 41.78, 261.8 and 733.1. Each is a little "
+        "high, the higher ones more: the mesh is a Rayleigh–Ritz model, so it can only be too stiff. Mode 4 (1301 "
+        "Hz) stretches it: all its strain energy is axial. Drag the tip and let go, or click a node to tap it: the "
+        "shading is the bending moment, largest at the root. The first beam is picked: its matrices are under K, "
+        "tinted where they land.",
         frame=cantilever(1.0, 4),
         picked=0,
         grid=0.125,
     ),
-    FrameTrial(
-        "One beam element",
-        "The same cantilever as a single beam: 41.97 Hz, only 0.5 % high, but 413.6 Hz for the second mode, 58 % "
-        "high: one element's two cubics can't bend into the second mode's shape. Select the beam and divide it "
-        "(Divide into, on the left) to watch the frequencies come down onto Euler's.",
-        frame=cantilever(1.0, 1),
-        picked=0,
-        tab=TAB_ELEMENT,
-    ),
-    FrameTrial(
-        "Lumped mass",
-        "The four-beam cantilever with each beam's mass lumped at its ends: 40.61, 238.7 and 632.1 Hz, now below "
-        "Euler's, and further below than the consistent mass was above. The turns have no mass, so their four DOFs "
-        "are condensed out (the readout): 8 DOFs with mass are left, and 8 modes.",
-        frame=dataclasses.replace(cantilever(1.0, 4), lumped=True),
-        matrix=Matrix.M,
-        grid=0.125,
-        predict=Prediction(
-            "The four-beam cantilever's mass switched from consistent to lumped (half each beam's at each end). What "
-            "happens to its frequencies?",
-            (
-                "Only the axial modes change",
-                "They don't change",
-                "They rise",
-                "They fall",
-            ),
-            3,
-            why=(
-                "The bending modes change most: lumping gives the sections' turning no inertia and puts each element's mass at its ends.",
-                'The mass matrix sets the frequencies as much as the stiffness does: lumping it moves them, by several percent at the higher modes.',
-                'Consistent masses make the mesh a Rayleigh–Ritz model, whose frequencies are upper bounds; lumped masses at the nodes come out below them.',
-                '',
-            ),
-        ),
-    ),
-    FrameTrial(
-        "A deep beam: Timoshenko",
-        "A steel beam 1 m long and 200 mm deep (<m>ℓ/h</m> = 5), pinned and on a roller, in eight Timoshenko beams: "
-        "441.0, 1539 and 2992 Hz in bending (1295 Hz stretches it); Euler–Bernoulli (Beams, on the left) gives "
-        "469.1, 1877 and 4227. Shear and the sections' turning inertia soften it, the higher modes more: −6 %, "
-        "−18 %, −29 %. The Continuous systems page's closed forms are 440.8, 1529 and 2921 Hz.",
-        frame=dataclasses.replace(simply_supported(1.0, 8, DEEP), theory=Theory.TIMOSHENKO),
-        grid=0.125,
-        predict=Prediction(
-            "A deep beam (its length 5 times its depth) switched from Euler–Bernoulli to Timoshenko beams. What "
-            "happens to its bending frequencies?",
-            (
-                "They don't change",
-                "They rise, the higher modes most",
-                "They fall, all by the same fraction",
-                "They fall, the higher modes most",
-            ),
-            3,
-            why=(
-                "At five depths long, shear and the sections' turning matter: −6 % for mode 1, more above.",
-                "Shear flexibility and rotary inertia both lower a frequency, and Timoshenko's beam adds both.",
-                'Shear and rotary inertia matter more as the half waves shorten toward the depth, so the higher modes fall most.',
-                '',
-            ),
-        ),
-    ),
-    FrameTrial(
+    FrameState(
         "A portal frame: sway",
         "Two columns 1.5 m high and a girder 2 m long, 50 × 50 mm steel, the bases clamped: the first mode, 14.90 "
-        "Hz, sways the girder sideways on its columns, which bend in double curvature. Pin the bases (Select a "
-        "base, Support on the left) and it drops to 6.78 Hz: the columns now bend in single curvature, like "
-        "cantilevers held at the top by the girder.",
+        "Hz, sways the girder sideways on its columns, which bend in double curvature, their moment largest at "
+        "both ends. Pin the bases (Select a base, Support on the left) and it drops to 6.78 Hz: the columns now "
+        "bend in single curvature, like cantilevers held at the top by the girder.",
         frame=portal(2.0, 1.5, 4),
         predict=Prediction(
             "The portal frame, its bases clamped, sways at 14.90 Hz. If its bases were pinned instead, what would the"
@@ -183,32 +94,38 @@ TRIALS = (
             ),
             3,
             why=(
-                "Pinned bases let the columns' feet turn, but the girder's rigid joints still hold the frame square: it sways more easily, not freely.",
-                'Clamped, the columns bend in double curvature; pinned, as cantilevers held at the top, far softer: 6.78 Hz.',
+                "Pinned bases let the columns' feet turn, but the girder's rigid joints still hold the frame square: "
+                "it sways more easily, not freely.",
+                "Clamped, the columns bend in double curvature; pinned, as cantilevers held at the top, far softer: "
+                "6.78 Hz.",
                 "Freeing the bases to turn takes stiffness away; it can't add any.",
-                '',
+                "",
             ),
         ),
     ),
-    FrameTrial(
+    FrameState(
         "A Warren truss: bars only",
         "Four bays of 1 m, 0.8 m high, 50 × 50 mm steel bars, pinned at the left and on a roller at the right. A "
         "bar carries no moment, so nothing turns its nodes: their nine turns are unused, struck out with the "
         "supports' three DOFs, leaving 2 × 9 − 3 = 15. The first mode, 112.6 Hz, bends the truss as a whole, but "
-        "every bar only stretches: its strain energy is all axial.",
+        "every bar only stretches: its strain energy is all axial. The shading is each bar's force, tension and "
+        "compression in turn: as the truss sags, the bottom chord pulls and the top chord pushes.",
         frame=warren(),
-        tab=TAB_ASSEMBLY,
         grid=0.1,
+        color=Color.AXIAL,
     ),
-    FrameTrial(
+    FrameState(
         "A square of bars",
         "Four bars, the bottom two corners pinned: four free DOFs, but mode 1 is at 0 Hz, a parallelogram folding "
-        "with no bar stretching. Maxwell's count, <m>2j = b + r</m> (2 × 4 = 4 + 4), says it might be rigid, but the "
-        "bottom bar joins two pins and holds nothing (a state of self-stress): the count is needed, not enough. Add a diagonal (the Bar "
-        "tool, node 1 to node 3) and the first mode is at 276.9 Hz.",
+        "with no bar stretching. Tap a top corner and it folds away, never coming back. Maxwell's count, "
+        "<m>2j = b + r</m> (2 × 4 = 4 + 4), says it might be rigid, but the bottom bar joins two pins and holds "
+        "nothing (a state of self-stress): the count is needed, not enough. Add a diagonal (the Bar tool, node 1 "
+        "to node 3) and the first mode is at 276.9 Hz.",
         frame=SQUARE,
+        start=Start.REST,
+        color=Color.AXIAL,
         predict=Prediction(
-            'Four bars make a square, its bottom two corners pinned. How many of its modes are at 0 Hz?',
+            "Four bars make a square, its bottom two corners pinned. How many of its modes are at 0 Hz?",
             (
                 "Four",
                 "Two",
@@ -217,86 +134,59 @@ TRIALS = (
             ),
             3,
             why=(
-                "The three bars that work hold three of the top joints' four DOFs; only one, the fold into a parallelogram, is free.",
-                "The three bars that work leave one of the top joints' four DOFs free: a single fold into a parallelogram.",
-                "Maxwell's count (8 = 4 + 4) is needed but not enough: the bottom bar between two pins does nothing, and the square folds into a parallelogram.",
-                '',
+                "The three bars that work hold three of the top joints' four DOFs; only one, the fold into a "
+                "parallelogram, is free.",
+                "The three bars that work leave one of the top joints' four DOFs free: a single fold into a "
+                "parallelogram.",
+                "Maxwell's count (8 = 4 + 4) is needed but not enough: the bottom bar between two pins does nothing, "
+                "and the square folds into a parallelogram.",
+                "",
             ),
         ),
     ),
-    FrameTrial(
+    FrameState(
         "Two stories: the chain again",
         "Columns 50 × 20 mm, 1 m high, clamped; floors 1.5 m long, 100 × 20 mm, with 100 kg on each. The two sway "
-        "modes are at 3.44 and 9.14 Hz. As a chain (the Simulation page's) each story is <m>k = 2 × 12EI/ℓ<sup>3</sup></m> = 168 "
-        "kN/m (<m>ℓ</m> = 1 m, a column's height), and each floor 131.4 kg (its 100 kg, the 23.6 kg floor beam, and half the columns, 7.9 kg): "
-        "3.52 and 9.21 Hz. The frame's are a little lower: its floors bend, so the columns' tops turn.",
+        "modes are at 3.44 and 9.14 Hz. As a chain (the Simulation page's) each story is "
+        "<m>k = 2 × 12EI/ℓ<sup>3</sup></m> = 168 kN/m (<m>ℓ</m> = 1 m, a column's height), and each floor 131.4 kg "
+        "(its 100 kg, the 23.6 kg floor beam, and half the columns, 7.9 kg): 3.52 and 9.21 Hz. The frame's are a "
+        "little lower: its floors bend, so the columns' tops turn.",
         frame=storeys(),
-        grid=0.25,
     ),
-    FrameTrial(
-        "Rayleigh damping: one answer",
-        "The two-story frame with Rayleigh damping, <m>C = αM + βK</m>, set to <m>ζ</m> = 2 % at its two sway modes (3.44 and "
-        "9.14 Hz), and an impulse of 10 N·s across its top floor. The state space (solid) and the conventional "
-        "real modes (dashed) lie on each other, FRF and time response alike: <m>C</m> is proportional, <m>Φ<sup>T</sup>CΦ</m> is diagonal, "
-        "and the conventional model drops nothing. On the Formulations tab every MPC is 1.000. Beyond mode 2, "
-        "Rayleigh's <m>βω</m> takes over: the floors' bending at 92.02 Hz has <m>ζ</m> = 14.7 %.",
-        frame=dataclasses.replace(storeys(), zeta=0.02),
-        tab=TAB_RESPONSE,
-        load=Load(6, 0, LoadKind.IMPULSE, 10.0),
-        swing=Swing.RESPONSE,
-    ),
-    FrameTrial(
+    FrameState(
         "A damper in the first story",
-        "The same frame, undamped, with a 5000 N·s/m damper from its first floor to the ground. The conventional "
-        "model keeps <m>Φ<sup>T</sup>CΦ</m>'s diagonal: modes at 3.44 and 9.14 Hz with <m>ζ</m> = 23.9 and 23.2 %. The state space's are "
-        "at 3.64 and 8.65 Hz, with <m>ζ</m> = 24.6 and 23.7 %, and complex: MPC 0.796 and 0.833 (the floors swing out of "
-        "step, and their points spread on the Argand plot). On the Response tab, at the damper's floor, the "
-        "conventional FRF is off by 25.8 % of the exact peak.",
+        "The two-story frame, undamped, with a 5000 N·s/m damper from its first floor to the ground, swinging in "
+        "its first damped mode. The conventional model keeps <m>Φ<sup>T</sup>CΦ</m>'s diagonal: modes at 3.44 and "
+        "9.14 Hz with <m>ζ</m> = 23.9 and 23.2 %. The state space's are at 3.64 and 8.65 Hz, with <m>ζ</m> = 24.6 "
+        "and 23.7 %, and complex: MPC 0.796 and 0.833 (the floors swing out of step, and their points spread on "
+        "the Argand plot). On the Response tab, at the damper's floor, the conventional FRF is off by 25.8 % of the "
+        "exact peak. Delete the damper and give the frame Rayleigh damping instead (Damping <m>ζ</m>, on the left): "
+        "every MPC is 1.000, and the two models agree.",
         frame=storeys().with_element(FIRST_FLOOR_DAMPER),
         tab=TAB_FORMULATIONS,
-        load=Load(2, 0, LoadKind.IMPULSE, 10.0),
-        swing=Swing.COMPLEX,
+        start=Start.DAMPED,
+        drive_node=2,
+        drive_dof=0,
+        force=10.0,
+        freq_hz=3.6,
     ),
-    FrameTrial(
-        "A step at the tip",
-        "The four-beam cantilever, undamped, and a step of 1000 N up at its tip. Held there slowly, the tip would "
-        "rise <m>Fℓ<sup>3</sup>/3EI</m> = 3.05 mm; put on at once, it overshoots to 6.08 mm, 1.997 times as far, and swings about "
-        "3.05 mm for ever. Give it some damping (Damping ζ, on the left) and it settles there.",
-        frame=cantilever(1.0, 4),
-        tab=TAB_RESPONSE,
-        load=Load(4, 1, LoadKind.STEP, 1000.0),
-        swing=Swing.RESPONSE,
-        grid=0.125,
-        predict=Prediction(
-            "1000 N put on the cantilever's tip at once, undamped. Held there slowly, the tip would rise 3.05 mm. How"
-            " far does it go?",
-            (
-                "3.05 mm, and it settles there",
-                "About twice as far, and it swings on",
-                "About ten times as far",
-            ),
-            1,
-            ordered=True,
-            why=(
-                "That's the force put on slowly, or with damping. Put on at once, undamped, the tip overshoots to twice and swings on.",
-                '',
-                'A sudden step at most doubles the static deflection: 6.08 mm.',
-            ),
-        ),
-    ),
-    FrameTrial(
+    FrameState(
         "Resonance from rest",
-        "The cantilever with 1 % Rayleigh damping, driven at its first mode, 41.78 Hz, by 100 N at its tip. From "
-        "rest the swing grows toward 14.8 mm, 48.5 times the static 0.305 mm (<m>1/2ζ</m> = 50 for one mode on its "
-        "own). After the record's 20 cycles (0.48 s) it has reached 10.6 mm: it grows as <m>1 − e<sup>−ζω<sub>1</sub>t</sup></m>, "
-        "and <m>1/ζω<sub>1</sub></m> is 0.38 s.",
+        "The cantilever with 1 % Rayleigh damping, shaken at its first mode, 41.78 Hz, by 100 N at its tip. From "
+        "rest the swing grows toward 14.8 mm, 48.5 times the static 0.305 mm (<m>1/2ζ</m> = 50 for one mode on "
+        "its own). After 20 cycles (0.48 s) it has reached 10.6 mm: it grows as "
+        "<m>1 − e<sup>−ζω<sub>1</sub>t</sup></m>, and <m>1/ζω<sub>1</sub></m> is 0.38 s. Drag the line on the "
+        "Response tab off the peak and the swing beats, then settles far lower.",
         frame=dataclasses.replace(cantilever(1.0, 4), zeta=0.01),
         tab=TAB_RESPONSE,
-        load=Load(4, 1, LoadKind.HARMONIC, 100.0, 41.78),
-        swing=Swing.RESPONSE,
+        start=Start.REST,
+        shake=True,
+        drive_node=4,
+        force=100.0,
+        freq_hz=41.78,
         grid=0.125,
     ),
-    FrameTrial(
+    FrameState(
         "A tuned mass damper",
         "A 0.25 kg mass on a guide at the cantilever's tip, held by a 15.6 kN/m spring and a 16.0 N·s/m damper, "
         "with 1 % Rayleigh damping: Den Hartog's tuning for <m>μ</m> = 0.25/4.91 = 5.1 % of the first mode's modal "
@@ -304,10 +194,14 @@ TRIALS = (
         "has two nearly equal peaks, at 37.4 and 44.0 Hz, 5.61 and 5.53 times the static deflection, where the "
         "bare beam's is 48.5. The conventional model gives 3.74 and 3.86: the damper couples the two close modes "
         "strongly (MPC 0.833 and 0.596), the conventional model drops that, and its peaks are a third too low, "
-        "on the unsafe side.",
+        "on the unsafe side. Drag the shaker's line across the two peaks and watch the small mass work.",
         frame=TUNED,
         tab=TAB_RESPONSE,
-        load=Load(4, 1, LoadKind.HARMONIC, 100.0, 40.0),
+        start=Start.REST,
+        shake=True,
+        drive_node=4,
+        force=100.0,
+        freq_hz=40.0,
         out=13,
         grid=0.125,
     ),
@@ -335,7 +229,7 @@ def _bar_entry(rng: np.random.Generator) -> Question:
         f"MN/m, and T takes u<sub>2</sub> into it as cos γ. So Tᵀk′T has (EA/L) cos²γ there: "
         f"{number(k)} MN/m.",
         unit="MN/m",
-        setup=dict(frame=frame, picked=0, tab=TAB_ELEMENT),
+        setup=dict(frame=frame, picked=0, tab=TAB_ASSEMBLY),
     )
 
 
@@ -471,13 +365,39 @@ def _timoshenko(rng: np.random.Generator) -> Question:
     )
 
 
+def _one_element(rng: np.random.Generator) -> Question:
+    return Question(
+        "A cantilever is modeled as one beam element. Its first mode comes out 0.5 % above Euler's exact value. "
+        "About how far off is its second?",
+        0,
+        "About 58 % high (413.6 Hz against 261.8 for a 1 m, 50 × 50 mm steel beam): one element's two cubics "
+        "can't bend into the second mode's shape, with its node along the beam. Divide the beam (Into, on the left) "
+        "and the frequencies come down onto Euler's, from above: a consistent-mass mesh is a Rayleigh–Ritz model.",
+        choices=(
+            "About 58 % high",
+            "About 0.5 % high, like the first",
+            "A little low",
+            "About 5 % high",
+        ),
+        why=(
+            "",
+            "The first mode's shape is close to a cubic, so one element gets it; the second has a node along the "
+            "beam, which one element's cubics can't make.",
+            "A consistent-mass mesh is a Rayleigh–Ritz model: its frequencies can only be too high.",
+            "Far worse than that: the second mode's shape is beyond one element's cubics, so it comes out 58 % high.",
+        ),
+        setup=dict(frame=cantilever(1.0, 1), picked=0),
+        predict=True,
+    )
+
+
 def _brace_spec(rng: np.random.Generator) -> Question:
     span, height = pick(rng, (2.0, 3.0)), pick(rng, (1.5, 2.0))
     start = portal(span, height, 2, base=Support.PINNED)
     f0 = float(modes(start).hz[0])
     target = 3 * float(number(f0))
 
-    def goal(t: FrameTrial):
+    def goal(t: FrameState):
         try:
             f1 = float(modes(t.frame).hz[0])
         except FrameError:
@@ -538,7 +458,7 @@ def _step(rng: np.random.Generator) -> Question:
         f"{number(2000 * static)} mm. A suddenly applied load does as much work on the way as the spring stores "
         "when it stops, F x = ½ k x², so x = 2F/k; the frame's other modes change it by a fraction of a percent.",
         unit="mm",
-        setup=dict(frame=frame, load=Load(4, 1, LoadKind.STEP, force), tab=TAB_RESPONSE, grid=0.125),
+        setup=dict(frame=frame, grid=0.125),
     )
 
 
@@ -546,7 +466,7 @@ def _damper_spec(rng: np.random.Generator) -> Question:
     target = pick(rng, (8.0, 10.0, 12.0))
     start = storeys()
 
-    def goal(t: FrameTrial):
+    def goal(t: FrameState):
         try:
             first = formulations(t.frame).modes[0]
         except FrameError:
@@ -579,6 +499,7 @@ PROBLEMS = tuple(
     Problem(key, title, "frame_page", f"See {page_link('frame_page', anchor, section)}.", make)
     for key, title, anchor, section, make in (
         ("bar-entry", "A bar's share of K", "transformation", "From the element's axes to the frame's", _bar_entry),
+        ("one-element", "Predict: one beam element", "modes", "The modes", _one_element),
         ("truss-dofs", "A truss's free DOFs", "constraints", "Supports and struck-out DOFs", _truss_dofs),
         ("tip-mass", "A mass on a cantilever", "elements", "The elements' matrices", _tip_mass),
         ("square", "Predict: a square of bars", "mechanisms", "Mechanisms", _square),
@@ -591,3 +512,5 @@ PROBLEMS = tuple(
         ("damper-spec", "Spec: damp a two-story frame", "complex", "Complex modes", _damper_spec),
     )
 )
+
+NOTES_HTML = load_notes("frame_builder", figures=frame_figures.FIGURES, trials=trials_html(TRIALS))

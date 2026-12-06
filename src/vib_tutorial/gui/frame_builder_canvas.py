@@ -1,6 +1,10 @@
 """The Frame builder page's canvas, `FrameCanvas`: the frame on its grid, built with the tool picked (place and
-drag nodes, join them with members, add springs, dampers and supports), swinging in the mode picked or playing the
-load's response, with the load's arrow and the plotted DOF's ring; and the helpers that draw its parts.
+drag nodes, join them with members, add springs, dampers and supports) and handled with the Hand (drag a node to
+pull it and let go, click one to tap it), drawn as it moves: its members shaded by their forces, the supports'
+reactions as arrows, the shaker's arrow and the plotted DOF's square; and the helpers that draw its parts.
+
+The hand's gestures are signals (`grabbed(node)`, `pulled(node, dx, dy)` in the drawing's meters, `released()`,
+`tapped(node)`); what they do to the run is the page's (`view_models/frame_builder.py`).
 """
 
 from __future__ import annotations
@@ -11,18 +15,19 @@ from enum import Enum
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.frame import MAX_NODES, TWO_PI, Element, Frame, Kind, Support, member_curve
-from ..core.frame_response import Load
+from ..view_models.frame_builder import LEVELS, ROLES, Reaction, Stroke
 from . import coalesce
 from .edit_canvas import EditCanvas
-from .style import colors
+from .style import colors, role
 
 NODE_PX, ELEMENT_PX = 10, 7  # how near a click has to be to pick a node or an element
 
 
 class Tool(Enum):
+    HAND = "Hand"
     SELECT = "Select"
     NODE = "Node"
     BEAM = "Beam"
@@ -36,6 +41,7 @@ class Tool(Enum):
 
 TOOLS = tuple(Tool)
 TOOL_HINTS = {
+    Tool.HAND: "Drag a node to pull it, and let go: a pluck. Click a node to tap it. The other tools build.",
     Tool.SELECT: "Click a node or an element to edit it on the left; drag a node to move it. Delete removes it.",
     Tool.NODE: "Click the grid to place a node.",
     Tool.BEAM: "Click two nodes (or grid points, which become nodes) to join them with a beam; keep clicking to "
@@ -50,8 +56,9 @@ TOOL_HINTS = {
 }
 
 CANVAS_TIP = (
-    "<p>The frame on its grid. Pick a tool above. Dotted: the frame at rest, while it swings in the mode picked. "
-    "Numbers are the nodes'.</p>"
+    "<p>The frame on its grid, moving (exaggerated: the readout below says how much). Pick a tool above: the "
+    "Hand plucks and taps it, the others build it. Dotted: the frame at rest. Shaded: each member's force; arrows "
+    "at the supports, their reactions. Numbers are the nodes'.</p>"
 )
 
 
@@ -187,6 +194,18 @@ def _arrow(at: np.ndarray, dof: int, sign: float, h: float) -> list:
     return [tail, at, NAN2, at - 0.6 * h * d + 0.35 * h * side, at, at - 0.6 * h * d - 0.35 * h * side, NAN2]
 
 
+def _push(at: np.ndarray, force: np.ndarray, h: float) -> list:
+    """A force's arrow pushing on `at`: its tail back along it, 3h long at full size (`force` a fraction of it)."""
+    size = float(np.hypot(*force))
+    if size < 0.05:
+        return []
+    d = force / size
+    side = np.array([-d[1], d[0]])
+    tail = at - 3.0 * h * size * d
+    head = 0.5 * h
+    return [tail, at, NAN2, at - head * d + 0.35 * head * 2 * side, at, at - head * d - 0.35 * head * 2 * side, NAN2]
+
+
 def _segments(points: list) -> tuple[np.ndarray, np.ndarray]:
     if not points:
         return np.array([]), np.array([])
@@ -207,6 +226,10 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
 
     edited = QtCore.Signal(object, object)
     selected = QtCore.Signal(object)
+    grabbed = QtCore.Signal(int)  # the Hand took a node
+    pulled = QtCore.Signal(int, float, float)  # ... and pulled it by (dx, dy), m in the drawing
+    released = QtCore.Signal()  # ... and let it go
+    tapped = QtCore.Signal(int)  # the Hand clicked a node without pulling it
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
@@ -224,15 +247,20 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
         self.viewport().setMouseTracking(True)
         self.setMouseTracking(True)
         self.frame = Frame()
-        self.tool = Tool.SELECT
+        self.tool = Tool.HAND
         self.support = Support.PINNED
         self.grid = 0.25
         self.selection: tuple[str, int] | None = None
         self.pending: int | None = None  # the first node of a two-click tool
         self.pointer: np.ndarray | None = None
         self.q: np.ndarray | None = None  # the displacement drawn
-        self.load: Load | None = None  # drawn as an arrow
+        self.shaker: tuple[int, int] | None = None  # (node, DOF) the shaker drives: drawn as an arrow
         self.probe: int | None = None  # the DOF whose response is plotted: a square round its node
+        self.strokes: tuple[Stroke, ...] = ()  # the members' forces, shaded
+        self.reactions: tuple[Reaction, ...] = ()
+        self._hand: int | None = None  # the node the Hand holds
+        self._hand_from = np.zeros(2)
+        self._pulled = False
         self.unit = 0.1  # m: symbols' size, from the view's
         self._drag: int | None = None
         self._dragged: Frame | None = None
@@ -257,6 +285,12 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
         self.ring = pg.PlotDataItem(pen=None, symbol="o", symbolSize=16)
         self.arrow = pg.PlotCurveItem(connect="finite")
         self.probe_mark = pg.PlotDataItem(pen=None, symbol="s", symbolSize=18)
+        self.reaction_arrows = pg.PlotCurveItem(connect="finite")
+        self.shades = {  # a curve for each shade of each force, made once
+            (name, level): pg.PlotCurveItem(connect="finite")
+            for name in sorted(set(ROLES.values()))
+            for level in range(1, LEVELS + 1)
+        }
         for item in (
             self.ghost,
             self.supports,
@@ -270,19 +304,25 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
             self.ring,
             self.arrow,
             self.probe_mark,
+            self.reaction_arrows,
         ):
             plot.addItem(item)
+        for shade in self.shades.values():
+            shade.setZValue(1)
+            plot.addItem(shade)
         self.labels: list[pg.TextItem] = []
         self.apply_theme()
 
     # --------------------------------------------------------- state
-    def set_frame(self, frame: Frame, fit: bool = True) -> None:
+    def set_frame(self, frame: Frame, fit: bool = True, draw: bool = True) -> None:
+        """A new frame; `draw=False` leaves the drawing to the caller (the page draws it with its motion)."""
         self.frame = frame
         if self.pending is not None and self.pending >= len(frame.nodes):
             self.pending = None
         if fit:
             self.fit()
-        self.draw()
+        if draw:
+            self.draw()
 
     def set_tool(self, tool: Tool) -> None:
         self.tool = tool
@@ -357,7 +397,11 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
         hit = self.node_near(p)
         s = self.snap(p)
         tool = self.tool
-        if tool is Tool.SELECT:
+        if tool is Tool.HAND:
+            if hit is not None:
+                self._hand, self._hand_from, self._pulled = hit, np.array(p, dtype=float), False
+                self.grabbed.emit(hit)
+        elif tool is Tool.SELECT:
             if hit is not None:
                 self._drag, self._dragged = hit, None
                 self.select(("node", hit))
@@ -412,7 +456,13 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
 
     def drag_to(self, p: np.ndarray) -> None:
         self.pointer = p
-        if self._drag is not None:
+        if self._hand is not None:
+            d = np.asarray(p, dtype=float) - self._hand_from
+            if float(np.hypot(*d)) > 2 * self._pixel():
+                self._pulled = True
+            if self._pulled:
+                self.pulled.emit(self._hand, float(d[0]), float(d[1]))
+        elif self._drag is not None:
             s = self.snap(p)
             other = self.frame.node_at(*s)
             if other is None or other == self._drag:
@@ -425,6 +475,14 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
             self.draw()
 
     def release(self) -> None:
+        if self._hand is not None:
+            node, pulled = self._hand, self._pulled
+            self._hand, self._pulled = None, False
+            if pulled:
+                self.released.emit()
+            else:
+                self.tapped.emit(node)
+            return
         if self._drag is not None and self._dragged is not None:
             self._commit(self._dragged, ("node", self._drag))
         self._drag, self._dragged = None, None
@@ -512,9 +570,10 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
                     lit = [at(e.i), b, NAN2]
         self.highlight.setData(*_segments(lit))
         self.ring.setData([at(i)[0] for i in ring], [at(i)[1] for i in ring])
-        load = self.load
-        arrow = _arrow(at(load.node), load.dof, load.size, h) if load is not None and load.node < len(f.nodes) else []
+        shaker = self.shaker
+        arrow = _arrow(at(shaker[0]), shaker[1], 1.0, h) if shaker is not None and shaker[0] < len(f.nodes) else []
         self.arrow.setData(*_segments(arrow))
+        self._draw_forces(f if frame is None else None, at, h)
         probe = self.probe if self.probe is not None and self.probe // 3 < len(f.nodes) else None
         self.probe_mark.setData(*(([at(probe // 3)[0]], [at(probe // 3)[1]]) if probe is not None else ([], [])))
         if self.pending is not None and self.pointer is not None and self.pending < len(f.nodes):
@@ -524,6 +583,33 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
             self.rubber.setData([a[0], end[0]], [a[1], end[1]])
         else:
             self.rubber.setData([], [])
+
+    def _draw_forces(self, f: Frame | None, at, h: float) -> None:
+        """The members' shading and the reactions' arrows (not while a node is dragged to a new place)."""
+        strokes = self.strokes if f is not None else ()
+        seen = set()
+        for s in strokes:
+            key = (s.role, s.level)
+            seen.add(key)
+            self.shades[key].setData(s.x, s.y)
+        for key, curve in self.shades.items():
+            if key not in seen and curve.xData is not None and curve.xData.size:
+                curve.setData([], [])
+        arrows: list = []
+        if f is not None:
+            for r in self.reactions:
+                if r.node >= len(f.nodes):
+                    continue
+                p = at(r.node)
+                arrows += _push(p, np.array([r.fx, r.fy]), h)
+                if abs(r.moment) >= 0.05:
+                    arrows += _arrow(p, 2, r.moment, h * (0.4 + 0.6 * abs(r.moment)))
+        self.reaction_arrows.setData(*_segments(arrows))
+
+    def _shade_pen(self, key: tuple[str, int]) -> None:
+        color = QtGui.QColor(role(key[0]))
+        color.setAlphaF(key[1] / LEVELS)
+        self.shades[key].setPen(pg.mkPen(color, width=6))
 
     def _label(self, points: np.ndarray) -> None:
         while len(self.labels) < len(points):
@@ -558,6 +644,9 @@ class FrameCanvas(EditCanvas, pg.PlotWidget):
         self.arrow.setPen(pg.mkPen(c.force, width=2.5))
         self.probe_mark.setSymbolBrush(None)
         self.probe_mark.setSymbolPen(pg.mkPen(c.strong, width=1.5))
+        self.reaction_arrows.setPen(pg.mkPen(c.fit, width=2))
+        for key in self.shades:
+            self._shade_pen(key)
         for label in self.labels:
             label.setColor(c.muted)
         self.draw()

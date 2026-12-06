@@ -200,8 +200,7 @@ def test_trials():
     from vib_tutorial.gui.frame_builder import TRIALS
 
     by = {t.name: t for t in TRIALS}
-    t = by["Rayleigh damping: one answer"]
-    forms = formulations(t.frame)
+    forms = formulations(dataclasses.replace(storeys(), zeta=0.02))  # Rayleigh damping: one answer
     assert forms.proportional
     assert [m.hz for m in forms.modes[:3]] == pytest.approx([3.44, 9.14, 92.02], abs=0.005)
     assert [m.zeta_conventional for m in forms.modes[:3]] == pytest.approx([0.02, 0.02, 0.147], abs=5e-4)
@@ -215,24 +214,27 @@ def test_trials():
     assert (one.hz_exact, two.hz_exact) == pytest.approx((3.64, 8.65), abs=0.005)
     assert (one.zeta_exact, two.zeta_exact) == pytest.approx((0.246, 0.237), abs=5e-4)
     assert (one.measures.mpc, two.measures.mpc) == pytest.approx((0.796, 0.833), abs=5e-4)
-    r = responses(forms, t.load, t.load.index)
+    assert (t.drive_node, t.drive_dof) == (2, 0)
+    r = responses(forms, Load(2, 0, LoadKind.IMPULSE, 10.0), 6)
     assert np.abs(r.frf_exact - r.frf_conventional).max() / np.abs(r.frf_exact).max() == pytest.approx(0.258, abs=5e-4)
 
-    t = by["A step at the tip"]
-    e = t.frame.elements[0]
+    step = Load(4, 1, LoadKind.STEP, 1000.0)  # the step problem's
+    e = cantilever(1.0, 4).elements[0]
     static = 1000.0 / (3 * e.material.E * e.section.inertia)
-    r = responses(formulations(t.frame), t.load, t.load.index)
-    peak = r.exact[:, t.load.index].max()
+    r = responses(formulations(cantilever(1.0, 4)), step, step.index)
+    peak = r.exact[:, step.index].max()
     assert (1000 * static, 1000 * peak, peak / static) == pytest.approx((3.05, 6.08, 1.997), abs=0.005)
 
     t = by["Resonance from rest"]
+    load = Load(t.drive_node, t.drive_dof, LoadKind.HARMONIC, t.force, t.freq_hz)
+    assert t.shake
     forms = formulations(t.frame)
-    assert forms.result.hz[0] == pytest.approx(t.load.hz, abs=0.005)
-    i = t.load.index
-    steady = abs(frf(forms.exact, np.array([t.load.hz]), i, i)[0]) * t.load.size
-    still = t.load.size / (3 * e.material.E * e.section.inertia)
+    assert forms.result.hz[0] == pytest.approx(load.hz, abs=0.005)
+    i = load.index
+    steady = abs(frf(forms.exact, np.array([load.hz]), i, i)[0]) * load.size
+    still = load.size / (3 * e.material.E * e.section.inertia)
     assert (1000 * steady, 1000 * still, steady / still) == pytest.approx((14.8, 0.305, 48.5), abs=0.05)
-    r = responses(forms, t.load, i)
+    r = responses(forms, load, i)
     assert r.t[-1] == pytest.approx(0.48, abs=0.005)
     assert 1000 * np.abs(r.exact[:, i]).max() == pytest.approx(10.6, abs=0.05)
     assert 1 / (0.01 * TWO_PI * forms.result.hz[0]) == pytest.approx(0.38, abs=0.005)
@@ -250,14 +252,16 @@ def test_trials():
     assert (m, m * (TWO_PI * tuned) ** 2 / 1e3, 2 * zeta * m * TWO_PI * tuned) == pytest.approx(
         (0.25, 15.6, 16.0), abs=0.05
     )
+    load = Load(t.drive_node, t.drive_dof, LoadKind.HARMONIC, t.force, t.freq_hz)
+    assert t.out == 13
     forms = formulations(t.frame)
-    r = responses(forms, t.load, 13)
+    r = responses(forms, load, 13)
     f, a = peaks(r.freqs, r.frf_exact)
     assert f[:2] == pytest.approx([37.4, 44.0], abs=0.05)
-    assert a[:2] / still * t.load.size == pytest.approx([5.61, 5.53], abs=0.005)
+    assert a[:2] / still * load.size == pytest.approx([5.61, 5.53], abs=0.005)
     _, b = peaks(r.freqs, r.frf_conventional)
-    assert b[:2] / still * t.load.size == pytest.approx([3.74, 3.86], abs=0.005)
+    assert b[:2] / still * load.size == pytest.approx([3.74, 3.86], abs=0.005)
     plain = formulations(dataclasses.replace(cantilever(1.0, 4), zeta=0.01))
-    alone = abs(frf(plain.exact, plain.result.hz[:1], 13, 13)[0]) / still * t.load.size
+    alone = abs(frf(plain.exact, plain.result.hz[:1], 13, 13)[0]) / still * load.size
     assert alone == pytest.approx(48.5, abs=0.05)
     assert [mode.measures.mpc for mode in forms.modes[:2]] == pytest.approx([0.833, 0.596], abs=5e-4)
