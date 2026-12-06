@@ -45,7 +45,7 @@ def test_view_models_leave_the_numerics_to_core():
     from pathlib import Path
 
     for path in Path(view_models.__file__).parent.glob("*.py"):
-        code = re.sub(r"#.*", "", path.read_text())
+        code = re.sub(r"#.*", "", path.read_text(encoding="utf-8"))
         assert not re.search(r"^\s*(import scipy|from scipy)", code, re.M), path.name
 
 
@@ -364,7 +364,7 @@ def test_no_page_prints_with_a_g_or_e_format_code():
     for path in sorted(p for d in ("gui", "course", "view_models") for p in (root / d).glob("*.py")):
         if path.name in G_FORMAT_KEPT or path.name.endswith("_figures.py"):
             continue
-        for n, line in enumerate(path.read_text().splitlines(), 1):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if G_FORMAT.search(line) and 'float(f"' not in line:
                 found.append(f"{path.name}:{n}: {line.strip()}")
     assert not found, "\n".join(found)

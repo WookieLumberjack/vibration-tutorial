@@ -70,13 +70,16 @@ def test_every_page_with_a_start_gives_the_bar_its_motion(main_window):
                 t = transport_of(page)
                 if starts and t is None:
                     missed.append((name, tabs.tabText(i) if tabs is not None else ""))
-                if t is not None and name not in driven and t.run.isEnabled() and not t.run.isChecked():
+                if t is not None and name not in driven and t.run.isEnabled():
+                    # a still page starts and pauses; one running on its own (the modal test measures as it
+                    # shows, still at it on a slow machine) pauses and resumes
+                    was = t.run.isChecked()
                     w.run_bar.run.click()
                     _settle(w)
-                    assert t.run.isChecked() and w.run_bar.run.isChecked(), name
-                    w.run_bar.run.click()  # and pauses it again
+                    assert t.run.isChecked() != was and w.run_bar.run.isChecked() == t.run.isChecked(), name
+                    w.run_bar.run.click()
                     _settle(w)
-                    assert not t.run.isChecked(), name
+                    assert t.run.isChecked() == was, name
                     driven.add(name)
     assert not missed, f"a Start the bar doesn't drive: {missed}"
     assert {"duffing_page", "rotor_page", "gyroscope_page", "torsional_page", "continuum_page", "sdof_page"} <= driven

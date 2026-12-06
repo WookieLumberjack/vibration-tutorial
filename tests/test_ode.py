@@ -53,6 +53,6 @@ def test_rk4_is_written_out_only_here_and_where_it_is_taught():
     weights = re.compile(r"\b\w*2\w*\s*\+\s*2\s*\*\s*\w*3\w*\b")  # k1 + 2*k2 + 2*k3 + k4, k2q, by any names
     root = Path(vib_tutorial.__file__).parent
     found = sorted(
-        str(p.relative_to(root)) for p in root.rglob("*.py") if weights.search(p.read_text(encoding="utf-8"))
+        p.relative_to(root).as_posix() for p in root.rglob("*.py") if weights.search(p.read_text(encoding="utf-8"))
     )
     assert found == ["core/integration.py", "core/ode.py"]

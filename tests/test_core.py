@@ -1309,8 +1309,9 @@ def test_craig_bamptons_kept_modes_have_their_signs_fixed():
     model = craig_bampton(ChainSystem.uniform(7), [3], [2, 2])
     for sub in model.substructures:
         modes = sub.T[: sub.ni, : sub.n_kept]
-        big = modes[np.abs(modes).argmax(axis=0), np.arange(sub.n_kept)]
-        assert (big > 0).all()
+        size = np.abs(modes)
+        lead = (size >= (1 - 1e-9) * size.max(axis=0)).argmax(axis=0)  # the first of a tie, as fix_signs takes it
+        assert (modes[lead, np.arange(sub.n_kept)] > 0).all()
 
 
 def test_a_live_change_of_masses_keeps_momentum_on_a_capture_and_speed_on_a_drop():
