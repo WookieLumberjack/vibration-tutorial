@@ -38,7 +38,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 
 from .foh import respond
-from .model import second_order
+from .model import change_masses, second_order
 from .sdof import TWO_PI
 
 G = 9.80665  # m/s²
@@ -325,9 +325,8 @@ def carry(old: Isolator, new: Isolator, z: np.ndarray, g: float = 0.0) -> np.nda
     stretch; one put in starts unstretched. An intermediate mass kept keeps its place, and its momentum as the
     machine's; one put in starts at rest where its springs balance."""
     lo, hi = live_system(old).velocity, live_system(new).velocity
-    x, v = float(z[0]), float(z[lo])
-    if new.total > old.total:
-        v *= old.total / new.total
+    x = float(z[0])
+    v = float(change_masses(np.array([old.total]), np.array([new.total]), z[lo : lo + 1]).rates[0])
     if new.mount is Mount.VISCOUS:
         return np.array([x, v])
     if new.mount is Mount.RELAXATION:
@@ -335,8 +334,10 @@ def carry(old: Isolator, new: Isolator, z: np.ndarray, g: float = 0.0) -> np.nda
         return np.array([x, v, y])
     if old.mount is Mount.TWO_STAGE:
         x2, v2 = float(z[1]), float(z[hi + 1])
-        m_old, m_new = old.stage_mass * old.total, new.stage_mass * new.total
-        if m_new > m_old:
-            v2 *= m_old / m_new
+        v2 = float(
+            change_masses(
+                np.array([old.stage_mass * old.total]), np.array([new.stage_mass * new.total]), np.array([v2])
+            ).rates[0]
+        )
         return np.array([x, x2, v, v2])
     return np.array([x, _settled_stage(new, x, g), v, 0.0])

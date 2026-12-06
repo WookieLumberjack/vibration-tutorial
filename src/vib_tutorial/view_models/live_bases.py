@@ -33,6 +33,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.bases import Steps, TwoMass, transformed, unit
+from ..core.model import change_masses
 from ..core.sdof import peaks
 from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
@@ -118,16 +119,12 @@ class LiveBases(LiveRun):
             return
         old = self.system
         B = self.basis
-        x, v = self.x, self.v
-        m_old = np.array([old.m1, old.m2])
-        m_new = np.array([system.m1, system.m2])
-        kept = np.minimum(m_old, m_new)  # a lighter mass's piece leaves at its speed ...
-        self.books["carried_off"] += 0.5 * float(((m_old - kept) * v * v).sum())
-        s_dot = self.s_dot
-        middle = transformed(B, np.diag(kept))  # ... then a heavier one captures its extra, keeping BᵀMv
-        heavier = transformed(B, np.diag(m_new))
-        s_dot_new = np.linalg.solve(heavier, middle @ s_dot)
-        self.books["capture_loss"] += 0.5 * float(s_dot @ middle @ s_dot) - 0.5 * float(s_dot_new @ heavier @ s_dot_new)
+        x = self.x
+        # each mass's speed is B ṡ: a lighter one's piece leaves at it, then a heavier one captures, keeping BᵀMv
+        change = change_masses(np.array([old.m1, old.m2]), np.array([system.m1, system.m2]), self.s_dot, B)
+        self.books["carried_off"] += change.carried_off
+        self.books["capture_loss"] += change.capture_loss
+        s_dot_new = change.rates
         _, _, K_old = old.matrices()
         _, _, K_new = system.matrices()
         self.books["spring_work"] += 0.5 * float(x @ (K_new - K_old) @ x)

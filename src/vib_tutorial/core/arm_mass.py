@@ -31,6 +31,7 @@ import numpy as np
 
 from . import foh
 from .forcing import ForceController
+from .model import change_masses
 from .simulator import MAX_STEP, STEPS_PER_PERIOD, foh_input_step, foh_quadratic_integrals
 
 
@@ -129,12 +130,8 @@ class ArmMass:
         """A live change (see the module)."""
         old = self.system
         x, v, y = (float(q) for q in self.state)
-        if system.mass > old.mass:
-            v_new = old.mass * v / system.mass
-            capture, carried = 0.5 * old.mass * v * v * (system.mass - old.mass) / system.mass, 0.0
-        else:
-            v_new = v
-            capture, carried = 0.0, 0.5 * (old.mass - system.mass) * v * v
+        change = change_masses(np.array([old.mass]), np.array([system.mass]), np.array([v]))
+        v_new, capture, carried = float(change.rates[0]), change.capture_loss, change.carried_off
         spring = system.potential(x, y) - old.potential(x, y)
         self.state = np.array([x, v_new, y])
         self.system = system
