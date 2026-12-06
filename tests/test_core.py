@@ -1346,3 +1346,19 @@ def test_a_lighter_box_on_its_mounts_keeps_its_speed():
     np.testing.assert_allclose(v, z[6:])
     heavier = dataclasses.replace(old, body=dataclasses.replace(old.body, mass=2 * old.body.mass))
     np.testing.assert_allclose(carry(old, heavier, z)[6:9], 0.5 * z[6:9])
+
+
+def test_a_box_resized_on_its_mounts_keeps_its_angular_momentum():
+    # The same mass spread over a new size: nothing arrives or leaves, so I ω is kept (a longer box turns slower
+    # about its long-ways axes) and the speed of its center is untouched.
+    import dataclasses
+
+    from vib_tutorial.core.rigid_mounts import Layout, carry
+
+    old = Layout()
+    new = dataclasses.replace(old, body=dataclasses.replace(old.body, length=2 * old.body.length))
+    z = np.r_[np.zeros(6), np.arange(1.0, 7.0)]
+    v = carry(old, new, z)[6:]
+    np.testing.assert_allclose(v[:3], z[6:9])
+    np.testing.assert_allclose(np.array(new.body.inertia) * v[3:], np.array(old.body.inertia) * z[9:])
+    assert v[3] == z[9] and v[4] < z[10] and v[5] < z[11]  # about x, along the length, I is unchanged

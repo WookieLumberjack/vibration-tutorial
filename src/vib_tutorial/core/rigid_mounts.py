@@ -60,6 +60,7 @@ on the mounts' forces, the modal sum, and the trials' numbers.
 
 from __future__ import annotations
 
+import dataclasses
 import enum
 import math
 from dataclasses import dataclass
@@ -548,9 +549,14 @@ def corner_motion(body: Body, q: np.ndarray) -> float:
 
 def carry(old: Layout, new: Layout, z: np.ndarray) -> np.ndarray:
     """The state after a change from `old` to `new` while it runs (#478 item 4, as `Simulator.set_system`): the box
-    keeps its place; a heavier (or harder to turn) box captures its extra at rest, keeping its momentum or its
-    angular momentum about its center of mass (M′q′ = Mq′), and a lighter one drops a piece at its speed; the mounts
-    moved, stiffened or tilted carry on from where the box is."""
+    keeps its place. A change of its mass adds or takes material evenly, at its size: a heavier box captures its
+    extra at rest, keeping its momentum and its angular momentum about its center of mass, and a lighter one drops a
+    piece at its speed and spin (`change_masses`; I goes as m). A change of its size, at its mass, only spreads the
+    material differently, so nothing arrives or leaves: its angular momentum I ω is kept (a box made longer turns
+    slower about its long-ways axes, as a skater with arms out). Both at once: the mass first, then the size. The
+    mounts moved, stiffened or tilted carry on from where the box is."""
     q = np.asarray(z[:6], dtype=float)
-    v = change_masses(np.diag(old.body.mass_matrix()), np.diag(new.body.mass_matrix()), z[6:]).rates
+    massed = dataclasses.replace(old.body, mass=new.body.mass)  # the new mass at the old size
+    v = change_masses(np.diag(old.body.mass_matrix()), np.diag(massed.mass_matrix()), z[6:]).rates
+    v[3:] *= np.array(massed.inertia) / np.array(new.body.inertia)  # the new size: L = I ω kept
     return np.concatenate([q, v])
