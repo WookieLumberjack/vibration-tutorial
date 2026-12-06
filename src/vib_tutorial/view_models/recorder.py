@@ -6,8 +6,8 @@ frequencies (`sweep_frequencies`), dwelling at each until its point lands. So th
 they measured, point by point, the way a test rig's stepped sine does (the theory's curve can be shown over it
 afterwards).
 
-`measure(t, out, inp, freq_hz, since)` is one frequency's single-bin Fourier coefficient of the response and of
-the drive over the last `PERIODS` whole periods (after `since`, the last change: the drive's frequency or the
+`measure(t, out, inp, freq_hz, since)` is one frequency's phasor (`core/signals.phasor`, a least-squares fit) of the
+response and of the drive over the last `PERIODS` whole periods (after `since`, the last change: the drive's frequency or the
 system), and the same over the periods before them; `Measurement.steady` is whether the two agree within
 `TOLERANCE` in size and phase, so a swing still growing, or beating (undamped, off resonance), never lands.
 
@@ -26,6 +26,8 @@ from collections.abc import Hashable
 from dataclasses import dataclass
 
 import numpy as np
+
+from ..core.signals import phasor
 
 PERIODS = 3  # whole periods in each estimate
 TOLERANCE = 0.005  # the two estimates' relative difference that counts as steady
@@ -46,12 +48,6 @@ class Point:
     key: Hashable  # the system it was measured on
 
 
-def _coefficient(t: np.ndarray, y: np.ndarray, omega: float) -> complex:
-    """The single-bin Fourier coefficient of y over t (whole periods), by the trapezium rule."""
-    e = y * np.exp(-1j * omega * t)
-    return complex(np.trapezoid(e, t)) * 2.0 / (t[-1] - t[0])
-
-
 def measure(
     t: np.ndarray, out: np.ndarray, inp: np.ndarray, freq_hz: float, since: float = -math.inf
 ) -> Measurement | None:
@@ -64,17 +60,16 @@ def measure(
     span = PERIODS * period
     if end - 2 * span < max(since, float(t[0])):
         return None
-    omega = 2.0 * math.pi * freq_hz
     estimates = []
     for start in (end - span, end - 2 * span):
         i0, i1 = np.searchsorted(t, [start, start + span])
         if i1 - i0 < 8 * PERIODS:
             return None
         ts = t[i0:i1]
-        f = _coefficient(ts, inp[i0:i1], omega)
+        f = phasor(ts, inp[i0:i1], freq_hz)[0]
         if abs(f) == 0:
             return None
-        estimates.append(_coefficient(ts, out[i0:i1], omega) / f)
+        estimates.append(phasor(ts, out[i0:i1], freq_hz)[0] / f)
     now, before = estimates
     steady = abs(now - before) <= TOLERANCE * abs(now)
     return Measurement(freq_hz, now, bool(steady))

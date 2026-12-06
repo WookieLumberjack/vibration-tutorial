@@ -67,6 +67,7 @@ from .foh import FohSteps
 from .forcing import ForceController, ForceSettings
 from .modal import TWO_PI, ModalResult, modal_analysis, receptance_at
 from .model import ChainSystem, state_space
+from .signals import phasors
 from .simulator import Simulator
 
 # At force level 1:
@@ -549,10 +550,7 @@ class Acquisition:
         rng = np.random.default_rng([self.noise_seed, len(self.points)])
         nf = rng.standard_normal(n_meas)
         nx = rng.standard_normal((n_meas, self.n))
-        # Least-squares fit of c cos + s sin + offset: amplitude c - i s.
-        basis = np.column_stack([np.cos(w * tm), np.sin(w * tm), np.ones(n_meas)])
-        coef = np.linalg.lstsq(basis, np.column_stack([f, x, nf, nx]), rcond=None)[0]
-        amp = coef[0] - 1j * coef[1]
+        amp, _ = phasors(tm, np.column_stack([f, x, nf, nx]), freq)  # c cos + s sin + offset: c − i s
         n = self.n
         self.points.append(SinePoint(freq, amp[0], amp[1 : n + 1], amp[n + 1], amp[n + 2 :]))
         self.last_sine = (tm, f, x, nf, nx)

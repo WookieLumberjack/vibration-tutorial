@@ -7,6 +7,7 @@ import pytest
 from scipy.signal import welch
 
 from vib_tutorial.core.signals import (
+    TWO_PI,
     WINDOWS,
     Kind,
     Source,
@@ -94,3 +95,18 @@ def test_base_excited_sensor():
     up = usable_band(0.01)
     assert base_excited(np.array([up * 0.999]), 0.01)[0][0] == pytest.approx(1.05, abs=1e-3)
     assert mass_loaded(200.0, 0.5, 0.03) == pytest.approx(200 * math.sqrt(0.5 / 0.53))
+
+
+def test_a_phasor_is_the_sines_size_and_phase_and_the_rest_what_isnt():
+    # y = 2 cos(ωt − 0.7) + 0.3 + a tone elsewhere: c = 2 e^(−0.7i), whatever the offset, over 2.4 turns (not whole);
+    # what's left is the other tone's rms. Columns are fitted alike.
+    from vib_tutorial.core.signals import phasor, phasors
+
+    t = np.linspace(0.0, 2.4, 2000)
+    y = 2 * np.cos(TWO_PI * t - 0.7) + 0.3
+    c, rest = phasor(t, y, 1.0)
+    assert c == pytest.approx(2 * np.exp(-0.7j), abs=1e-12) and rest == pytest.approx(0.0, abs=1e-12)
+    other = 0.5 * np.sin(TWO_PI * 7.3 * t)
+    cs, rests = phasors(t, np.column_stack([y, y + other]), 1.0)
+    assert cs[1] == pytest.approx(2 * np.exp(-0.7j), abs=0.02)
+    assert rests[1] == pytest.approx(0.5 / np.sqrt(2), rel=0.02)
