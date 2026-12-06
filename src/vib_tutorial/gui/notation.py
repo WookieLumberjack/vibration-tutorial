@@ -2180,6 +2180,31 @@ SYMBOLS = (
     ),
     Symbol("m_sensor", "m<sub>s</sub>", "a sensor's mass", "kg", "signals_page", "mass-loading"),
     Symbol(
+        "sensor_own",
+        "ω<sub>a</sub>, f<sub>a</sub>, ζ<sub>a</sub>, r<sub>a</sub>",
+        "a seismic sensor's own natural frequency (not f<sub>s</sub>, the sampling rate); its damping ratio; "
+        "f/f<sub>a</sub>",
+        "rad/s, Hz, –, –",
+        "signals_page",
+        "transducers",
+    ),
+    Symbol(
+        "H_aa",
+        "H<sub>aa</sub>",
+        "the anti-alias filter's frequency response: what it passes of a tone",
+        "–",
+        "signals_page",
+        "anti-alias",
+    ),
+    Symbol(
+        "f_shown",
+        "f<sub>shown</sub>",
+        "the frequency a sampled tone shows at: its alias",
+        "Hz",
+        "signals_page",
+        "aliasing",
+    ),
+    Symbol(
         "H1",
         "H1, H2",
         "FRF estimators from averaged spectra: G<sub>xf</sub>/G<sub>ff</sub> (unbiased by response noise) and G<sub>xx</sub>/G<sub>fx</sub> (by force noise)",
@@ -2200,8 +2225,8 @@ SYMBOLS = (
         "A",
         "accelerance, −Ω²H: acceleration per unit force (A<sub>kk</sub> at the drive point)",
         "1/kg",
-        "test_page",
-        "measured",
+        "signals_page",
+        "truth",
     ),
     Symbol(
         "test_block",
