@@ -656,11 +656,10 @@ class ModalCouplingPage(QtWidgets.QWidget):
             CouplingTrial(
                 "",
                 "",
-                **(v.elements(s) if s is not None else dict(masses=(), springs=(), dampers=())),
                 split=split,
                 mode_a=int(np.clip(self._modes_wanted[0], 0, max(split - 1, 0))),
                 mode_b=int(np.clip(self._modes_wanted[1], 0, max(n - split - 1, 0))),
-            )
+            ).with_system(s)
         )
 
     def practice_state(self) -> CouplingTrial:

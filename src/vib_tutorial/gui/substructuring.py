@@ -687,8 +687,8 @@ class SubstructuringPage(QtWidgets.QWidget):
         s = self.system
         wanted = CmsTrial("", "", interfaces=self._interfaces_wanted, kept=tuple(self._kept_wanted))
         if s is None:
-            return self.bindings.read(replace(wanted, masses=(), springs=(), dampers=()))
-        state = self.bindings.read(replace(wanted, **v.elements(s)))
+            return self.bindings.read(wanted.with_system(None))
+        state = self.bindings.read(wanted.with_system(s))
         interfaces, _, kept = v.fit(state, s)
         return replace(state, interfaces=interfaces, kept=kept)
 

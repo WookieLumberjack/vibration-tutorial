@@ -37,6 +37,7 @@ from ..core.describing import friction_frf, friction_transmissibility
 from ..core.modal import frf, transmissibility
 from ..core.practice import Prediction
 from ..core.presets import Preset, presets
+from .chain_state import ChainFields
 from .text import number as sig
 
 TWO_PI = 2.0 * math.pi
@@ -46,11 +47,11 @@ TWO_PI = 2.0 * math.pi
 
 
 @dataclass(frozen=True)
-class SimTrial:
+class SimTrial(ChainFields):
     name: str
     note: str
     preset: str = ""  # a preset's name (or the start of it); else the uniform 4-mass chain, changed by:
-    n: int = 4
+    n: int = 4  # masses in the uniform chain, unless the trial gives its own elements (`masses`, ...)
     damping: tuple[tuple[int, float], ...] = ()  # (element index, c) pairs
     friction: float = 0.0  # N on every mass
     state_space: bool = False
@@ -70,9 +71,6 @@ class SimTrial:
     damping_tab: bool = False  # show the Damping tab
     swept: int = 0  # the Damping tab's damper (0-based)
     curves: bool = False  # the Damping tab's curves shown over its points
-    masses: tuple[float, ...] = ()  # each element's value, in place of the uniform chain's (n of them)
-    springs: tuple[float, ...] = ()
-    dampers: tuple[float, ...] = ()
     target: int | None = None  # the mass the force is on (0-based), else the last
     freq_hz: float | None = None  # the harmonic force's frequency
     force: float | None = None  # its amplitude, N
@@ -130,14 +128,11 @@ def setup(t: SimTrial) -> tuple[ChainSystem, ForceSettings]:
 def state_of(system: ChainSystem, s: ForceSettings, shown: SimTrial) -> SimTrial:
     """The page's state: its chain and force, on `shown` (how the page shows it: its bound controls' fields)."""
     return replace(
-        shown,
+        shown.with_system(system),
         name="",
         note="",
         n=system.n,
         friction=float(system.friction.max()),
-        masses=tuple(float(v) for v in system.masses),
-        springs=tuple(float(v) for v in system.stiffness),
-        dampers=tuple(float(v) for v in system.damping),
         kind=s.kind,
         sweep=(s.sweep_start_hz, s.sweep_end_hz, s.sweep_time) if s.kind is ForceKind.CHIRP else None,
         base=(1e3 * s.base_amplitude, s.freq_hz) if s.base else None,
