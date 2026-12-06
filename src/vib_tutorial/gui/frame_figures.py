@@ -1,5 +1,6 @@
 """The Frame builder page's Theory figures (see `figures`): an element at an angle with its global and local
-DOFs, the beam element's four Hermite cubics, and two elements' matrices overlapping where they share a node."""
+DOFs, the beam element's four Hermite cubics, two elements' matrices overlapping where they share a node, and a
+beam element's end forces with its bending moment between them."""
 
 from __future__ import annotations
 
@@ -124,4 +125,48 @@ def assembly_svg() -> str:
     return fig.svg(310, 194, "".join(parts))
 
 
-FIGURES = {"fig:element": element_svg, "fig:hermite": hermite_svg, "fig:assembly": assembly_svg}
+def member_forces_svg() -> str:
+    """A beam element cut free: at each end its axial force P (in tension, pulling out), its shear V and its
+    bending moment; below, the bending moment along it, a straight line from one end's to the other's, since
+    nothing loads it between its nodes."""
+    fg, muted, force, bend = colors.foreground, colors.muted, colors.force, colors.mass[1]
+    x1, x2, y = 70.0, 240.0, 58.0
+    parts = [
+        fig.line(x1, y, x2, y, fg, 5.0),
+        fig.circle(x1, y, 4.0, fg, colors.background),
+        fig.circle(x2, y, 4.0, fg, colors.background),
+        fig.text(x1, y + 44, "end 1", fg),
+        fig.text(x2, y + 44, "end 2", fg),
+        # the axial force, pulling out at both ends
+        fig.arrow(x1, y, x1 - 44, y, force, 2.0),
+        fig.math_label(x1 - 48, y - 6, "P", fg, "end"),
+        fig.arrow(x2, y, x2 + 44, y, force, 2.0),
+        fig.math_label(x2 + 48, y - 6, "P", fg, "start"),
+        # the shear, a couple balancing the moments
+        fig.arrow(x1, y + 30, x1, y + 2, force, 1.6),
+        fig.math_label(x1 + 6, y + 30, "V", fg, "start"),
+        fig.arrow(x2, y - 30, x2, y - 2, force, 1.6),
+        fig.math_label(x2 - 6, y - 24, "V", fg, "end"),
+        # the end moments
+        fig.arc(x1, y, 18, 100, 250, bend, 1.6, arrow=True),
+        fig.math_label(x1 - 22, y - 22, "M<sub>b1</sub>", fg, "end"),
+        fig.arc(x2, y, 18, -80, 70, bend, 1.6, arrow=True),
+        fig.math_label(x2 + 24, y + 30, "M<sub>b2</sub>", fg, "start"),
+        # the moment along it: a straight line between the ends
+        fig.line(x1, 160, x2, 160, muted, 1.0),
+        fig.line(x1, 160, x1, 128, bend, 1.2),
+        fig.line(x2, 160, x2, 178, bend, 1.2),
+        fig.line(x1, 128, x2, 178, bend, 2.2),
+        fig.math_label(x1 - 6, 132, "M<sub>b1</sub>", fg, "end"),
+        fig.math_label(x2 + 6, 182, "M<sub>b2</sub>", fg, "start"),
+        fig.text(0.5 * (x1 + x2), 200, "the bending moment along it", muted),
+    ]
+    return fig.svg(310, 210, "".join(parts))
+
+
+FIGURES = {
+    "fig:element": element_svg,
+    "fig:hermite": hermite_svg,
+    "fig:assembly": assembly_svg,
+    "fig:member_forces": member_forces_svg,
+}

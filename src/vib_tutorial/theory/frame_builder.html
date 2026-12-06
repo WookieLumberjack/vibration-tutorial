@@ -3,13 +3,13 @@
 <a href="page:sim_page#rayleigh-quotient">Rayleigh–Ritz</a>
 <a href="page:continuum_page#mass-schemes">Lumped and consistent mass</a>
 <a href="page:continuum_page#thick-beams">Thick beams</a>
-<a href="page:cms_page#basis">Reduced models</a>
-<a href="page:state_page#eigen">The state-space form</a>
+<a href="page:bases_page#basis">A change of basis</a>
+<a href="page:state_page#state">The state-space form</a>
 <a href="page:sim_page#damper-sweep">What the modal-damping approximation misses</a>
 </before>
 <goals page="frame_page">
-<li trial="1" problem="tip-mass">build a cantilever from beam elements and find its modes, a mass on its tip too;</li>
-<li trial="3" problem="truss-dofs">count a truss's free DOFs, and see its bars only stretch;</li>
+<li trial="1" problem="tip-mass">build a cantilever from beam elements, pluck it, and find its modes, a mass on its tip too;</li>
+<li trial="3" problem="truss-dofs">count a truss's free DOFs, and watch its bars pull and push but never bend;</li>
 <li trial="7" problem="step">shake a frame at its first mode and watch the swing grow; and see a step load overshoot to twice the static deflection.</li>
 </goals>
 <h3><a name="building"></a>Building a model</h3>
@@ -19,7 +19,9 @@ stiffness and mass. The <b>finite element method</b> adds their shares up into t
 <m>C</m> and <m>K</m>, and the rest is the eigenproblem the Simulation page solved. Its matrix form for
 frames, the <b>direct stiffness method</b>, was set out for aircraft structures in the 1950s
 <cite>turner</cite>. This page lets you build one: a plane frame (beams, which bend and stretch) or a truss
-(bars, which only stretch), with springs, dampers, point masses and supports.</p>
+(bars, which only stretch), with springs, dampers, point masses and supports, and then handle it as it
+runs. It builds on the <a href="page:continuum_page#mass-schemes">Continuous systems</a> page's mesh, a
+beam cut into elements, now joined at angles; the Rotor builder, later, assembles a shaft the same way.</p>
 <p>The frame lies in the <m>x</m>–<m>y</m> plane, <m>x</m> across and <m>y</m> up. Each node has three DOFs:
 <m>u</m> along <m>x</m>, <m>v</m> along <m>y</m>, and <m>θ</m>, a turn counterclockwise. They are stacked into
 one vector <m>q</m>, node by node: node <m>i</m>'s are rows <m>3i − 2</m>, <m>3i − 1</m> and <m>3i</m>
@@ -54,8 +56,9 @@ A beam's <m>k′</m> is this on <m>(v′, θ)</m> plus the bar's on <m>u′</m>:
 uncoupled in its own axes.</p>
 <p>The <b>mass</b> is where the approximation comes in. The <b>consistent</b> mass matrix
 <cite>archer</cite> takes the same shapes for the motion, <m>m′ = ∫ρA N<sup>T</sup>N dx</m> (the kinetic
-energy written through the end DOFs). For a bar it is <m>(ρAL/6)</m>[[2, 1], [1, 2]], along it and across
-it; for a beam's bending,</p>
+energy written through the end DOFs). For a bar, along it and across it,</p>
+<eq>m'_{\text{bar}} = \frac{\rho A L}{6}\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}</eq>
+<p>and for a beam's bending,</p>
 <eq>m'_{\text{bend}} = \frac{\rho A L}{420}\begin{bmatrix} 156 & 22L & 54 & -13L \\ 22L & 4L^2 & 13L & -3L^2 \\ 54 & 13L & 156 & -22L \\ -13L & -3L^2 & -22L & 4L^2 \end{bmatrix}</eq>
 <p>A vibrating beam doesn't bend in static shapes, so this is only close. The <b>lumped</b> mass puts half
 each element's mass <m>ρAL</m> at each end, on <m>u</m> and <m>v</m> only, as the Continuous systems page
@@ -77,11 +80,11 @@ element's own six DOFs and <m>q<sub>e</sub></m> its nodes' six in the frame's ax
 <p>The strain energy is the same whichever axes it's written in:</p>
 <eq>\tfrac12 d^{\mathsf{T}} k' d = \tfrac12 q_e^{\mathsf{T}} (T^{\mathsf{T}} k' T)\, q_e</eq>
 <p>so the element's stiffness in the frame's axes is <b><m>T<sup>T</sup>k′T</m></b>, and its mass
-<m>T<sup>T</sup>m′T</m>. It is the Substructuring page's change of basis again, for the same reason: a
-change of coordinates that keeps the energy. A bar's <m>T</m> keeps only
+<m>T<sup>T</sup>m′T</m>: the <a href="page:bases_page#basis">change of basis</a> Coordinates &amp; bases
+made, <m>V<sup>T</sup>KV</m>, with <m>T</m> for <m>V</m>. A bar's <m>T</m> keeps only
 <m>u′</m>, so a bar at 45° puts <m>EA/2L</m> on each of <m>u</m> and <m>v</m> and on the <m>u</m>–<m>v</m>
-coupling. The <i>Element</i> tab shows the picked element's <m>k′</m> (or <m>m′</m>), its <m>T</m> and
-<m>T<sup>T</sup>k′T</m>, with the global DOFs each row lands on.</p>
+coupling. Under the global matrix, the <i>Assembly</i> tab shows the picked element's <m>k′</m> (or
+<m>m′</m>), its <m>T</m> and <m>T<sup>T</sup>k′T</m>, with the global DOFs each row lands on.</p>
 
 <h3><a name="assembly"></a>Assembly</h3>
 <table width="100%"><tr><td align="center"><img src="fig:assembly" width="310" height="194"></td></tr></table>
@@ -106,7 +109,8 @@ assemble the same way.</p>
 </table>
 <p>(and the rollers and guides the other way round). A held DOF's column in <m>K</m> multiplies a zero, and
 its row is the force the support has to supply, its reaction; neither enters the motion, so both are
-struck out. DOFs that no element touches are struck out too: a node joined only by bars has a <m>θ</m> with
+struck out (the canvas draws the reactions as arrows at the supports: below). DOFs that no element touches
+are struck out too: a node joined only by bars has a <m>θ</m> with
 no stiffness and no mass (bars have pinned ends), which would be a mode at 0 Hz with nothing in it. What's
 left is the free DOFs' <m>M</m>, <m>C</m> and <m>K</m>.</p>
 
@@ -122,27 +126,42 @@ alone, with stiffness</p>
 what it leaves out has no mass. (The Substructuring page uses the same step on DOFs that <i>do</i> have mass,
 where it is only an approximation.)</p>
 
+<h3><a name="member-forces"></a>Forces in the members</h3>
+<table width="100%"><tr><td align="center"><img src="fig:member_forces" width="310" height="210"></td></tr></table>
+<p>The same matrices give each member's forces. Its ends' displacements in its own axes, <m>d = Tq<sub>e</sub></m>,
+times its stiffness are the forces its ends take:</p>
+<eq>f' = k' T q_e</eq>
+<p>Along it that is the <b>axial force</b> <m>P</m> (positive in tension); across it, a <b>shear</b>
+<m>V</m> and a <b>bending moment</b> <m>M<sub>b</sub></m> at each end. Nothing loads a member between its
+nodes (its own mass is lumped into <m>m′</m>, at the nodes), so <m>V</m> is the same all along it and
+<m>M<sub>b</sub></m> changes linearly from one end's value to the other's. The canvas shades each member by
+one of them as it moves (<i>Shade by</i>): a bar's <m>P</m> in two colors, tension and compression, or a
+beam's <m>M<sub>b</sub></m> along it, darker the nearer the largest since the last pluck, tap or change.</p>
+<p>A support's <b>reaction</b> is the row of <m>Mq̈ + Cq̇ + Kq − f</m> that was struck out: the force (and,
+at a clamp, the moment) it supplies to hold its DOF at zero. The canvas draws it as an arrow pushing on the
+frame. Held still, the reactions balance the loads; swinging, they also carry the frame's inertia.</p>
+
 <h3><a name="modes"></a>The modes</h3>
-<p>Then <m>Kφ = ω<sup>2</sup>Mφ</m>, as on the Simulation page, with each mode drawn on the frame: beams bend
-along their Hermite cubics between the nodes. The table splits each mode's strain energy,
+<p>Then <m>Kφ = ω<sup>2</sup>Mφ</m>, as on the Simulation page. The table splits each mode's strain energy,
 <m>½φ<sup>T</sup>Kφ</m>, among the members' stretching, their bending, and the springs: a frame's low
-modes bend, a truss's members only ever stretch.</p>
+modes bend, a truss's members only ever stretch. Click a mode's row and the frame swings in it, its beams
+bending along their Hermite cubics between the nodes.</p>
 <p>A beam element's cubics are its exact <i>static</i> shapes, not its vibrating ones, so a mesh is a
-Rayleigh–Ritz model (the Simulation page's): the frame held to motions the cubics can make. With
-consistent mass every frequency is an upper bound, and falls as the mesh is refined. Lumped mass breaks the
+<a href="page:sim_page#rayleigh-quotient">Rayleigh–Ritz</a> model: the frame held to motions the cubics can
+make. With consistent mass every frequency is an upper bound, and falls as the mesh is refined. Lumped mass breaks the
 bound, and its frequencies usually come out low. Either way a mode needs a few elements per half wave: the
 highest modes of any mesh are wrong.</p>
 
 <h3><a name="timoshenko"></a>Timoshenko beams</h3>
 <p>A deep beam also shears, and its sections' turning has inertia (the Continuous systems page's thick
 beams, Timoshenko's theory <cite>timoshenko</cite>). Timoshenko's element keeps the same DOFs, with</p>
-<eq>\varphi_s = \frac{12EI}{\kappa_s G A L^2}</eq>
+<eq>\chi = \frac{12EI}{\kappa_s G A L^2}</eq>
 <p>the ratio of a cantilever's shear deflection under a tip load to its bending deflection, over an element.
 Here <m>κ<sub>s</sub></m> is the shear coefficient: 5/6 for a rectangle, and Cowper's formula
 <cite>cowper</cite> for a tube. Its bending stiffness is</p>
-<eq>k'_{\text{bend}} = \frac{EI}{(1 + \varphi_s)L^3}\begin{bmatrix} 12 & 6L & \cdots \\ 6L & (4 + \varphi_s)L^2 & \cdots \\ \vdots & & \ddots \end{bmatrix}</eq>
+<eq>k'_{\text{bend}} = \frac{EI}{(1 + \chi)L^3}\begin{bmatrix} 12 & 6L & \cdots \\ 6L & (4 + \chi)L^2 & \cdots \\ \vdots & & \ddots \end{bmatrix}</eq>
 <p>exact statically again, and its mass adds <m>ρI</m> terms for the turning (Friedman and Kosmatka's
-element <cite>friedman-kosmatka</cite>). At <m>φ<sub>s</sub></m> = 0 it is Euler–Bernoulli's. A beam's
+element <cite>friedman-kosmatka</cite>). At <m>χ</m> = 0 it is Euler–Bernoulli's. A beam's
 depth <m>h</m> needs to be well under a tenth of a half wave before the difference fades.</p>
 
 <h3><a name="mechanisms"></a>Mechanisms</h3>
@@ -166,48 +185,58 @@ Model box). Each undamped mode then has</p>
 <p>and <m>α</m> and <m>β</m> are chosen to give <m>ζ</m> at the first two modes:</p>
 <eq>\alpha = \frac{2\zeta\,\omega_1\omega_2}{\omega_1 + \omega_2}, \qquad \beta = \frac{2\zeta}{\omega_1 + \omega_2}</eq>
 <p>Between them it dips a little, and beyond them it grows without end: the high modes die fast. Rayleigh
-damping is <b>proportional</b>, <m>Φ<sup>T</sup>CΦ</m> diagonal: the modes stay those of the undamped frame,
-each damped on its own. <b>Dampers</b> (between two nodes, to the ground, or on a turn) go into <m>C</m> as
+damping is <a href="page:sim_page#proportional-damping"><b>proportional</b></a>, <m>Φ<sup>T</sup>CΦ</m>
+diagonal: the modes stay those of the undamped frame, each damped on its own. <b>Dampers</b> (between two nodes, to the ground, or on a turn) go into <m>C</m> as
 their <m>T<sup>T</sup>c′T</m>, just as springs go into <m>K</m>; they are rarely proportional.</p>
 
-<h3><a name="forced"></a>Loads and responses</h3>
-<p>The <i>Shaker</i> box puts a harmonic force <m>F sin Ωt</m> (or a moment on a turn) on one DOF: the
-arrow. The <i>Response</i> tab plots the receptance <m>H(Ω)</m> from it to another DOF (the square), the
-shaker's frequency a line on it to drag, and that DOF's motion as the frame runs. A tap of the Hand is an
-impulse; a pull let go, a release from the shape the pull held.</p>
-<p>The frame is stepped exactly. The shaker is given states of its own: a sine and a cosine turning at
-<m>Ω</m> (each one's rate is <m>Ω</m> times the other); a step load, a constant. These are
-stacked under the structure's states, so one matrix exponential carries both over each step
-<m>Δt</m> without approximating either; at resonance too, where the closed-form steady state breaks down.
-(The Simulation page's FOH update is exact for a force that is linear between samples; this is exact for a
-sine.) An impulse is the state it leaves: at <m>t</m> = 0⁺ the velocities are <m>M<sup>−1</sup></m> times
-the impulse.</p>
+<h3><a name="forced"></a>Handling it as it runs</h3>
+<p>The frame runs live, stepped exactly: one matrix exponential carries its state over each step <m>Δt</m>.
+Its motion is millimeters on a frame of meters, so the canvas draws it larger (the readout says how much).
+The <i>Hand</i> handles it:</p>
+<ul>
+<li><b>A pull</b> on a node holds it where the hand puts it, and the rest of the frame takes its static shape
+around it: the free rows of <m>Kq = 0</m> with the held node's two translations given. Nothing moves while
+it's held. <b>Let go</b> and it swings from that shape, the strain energy the pull stored now its to
+spend.</li>
+<li><b>A click</b> taps the node: an impulse, which leaves the velocities <m>M<sup>−1</sup></m> times it at
+<m>t</m> = 0⁺, and every mode with a share of that node rings.</li>
+<li><b>The shaker</b> (<i>Shaker</i>, on the left) drives one DOF with <m>F sin Ωt</m> (a moment on a turn):
+the arrow. It is given states of its own, a sine and a cosine turning at <m>Ω</m>, stacked under the
+frame's, so the same matrix exponential steps it exactly, at resonance too.</li>
+</ul>
+<p>The <i>Response</i> tab plots the receptance <m>H(Ω)</m> from the shaker's DOF to another (the square on
+the canvas), the shaker's frequency a line to drag across it, and under it that DOF's motion as it runs:
+drag the line onto a peak and the swing grows, off it and it beats, then settles lower.</p>
+<p>Change a section, a material, a point mass, a spring, a damper or <m>ζ</m> while it runs, and the motion
+carries on by the <a href="page:sdof_page#live-changes">Single oscillator's rules</a>: a mass change keeps
+the momentum, a stiffness change keeps the shape and books the strain energy it adds or takes. Add or
+remove a node, a member or a support and the frame's DOFs change: it stops at rest.</p>
 
 <h3><a name="two-ways"></a>Two formulations</h3>
 <p>The <b>conventional</b> model takes the undamped modes, mass-normalized, and keeps them for the damping
 too: <m>q = Σ φ<sub>r</sub>η<sub>r</sub></m>, each mode a single oscillator,</p>
 <eq>\ddot\eta_r + 2\zeta_r\omega_r\,\dot\eta_r + \omega_r^2\,\eta_r = \varphi_r^{\mathsf{T}} f, \qquad 2\zeta_r\omega_r = \varphi_r^{\mathsf{T}} C \varphi_r</eq>
-<p>It drops <m>Φ<sup>T</sup>CΦ</m>'s off-diagonal terms. The <b>state space</b> keeps everything: it
-carries <m>q</m> and <m>q̇</m> together, one first-order equation for each,</p>
-<eq>\frac{d}{dt}\begin{bmatrix} q \\ \dot q \end{bmatrix} = \begin{bmatrix} \dot q \\ M^{-1}(f - C\dot q - Kq) \end{bmatrix}</eq>
-<p>twice the size, its eigenvalues <m>λ</m> the damped poles. With proportional damping the two are the same
+<p>It drops <m>Φ<sup>T</sup>CΦ</m>'s off-diagonal terms. The <a href="page:state_page#state"><b>state
+space</b></a> keeps everything: it carries <m>q</m> and <m>q̇</m> together, twice the size, its eigenvalues
+<m>λ</m> the damped poles, and it is what the page steps. With proportional damping the two are the same
 model. With a damper they part, by as much as the damper couples the modes, and most when the modes it
-couples are close together. A tuned mass damper is the worst case <cite>den-hartog</cite>, since its whole
-point is two close modes and a damper between them.</p>
+couples are close together. A <a href="page:sim_page#vibration-absorbers-and-tuned-mass-dampers">tuned mass
+damper</a> is the worst case <cite>den-hartog</cite>, since its whole point is two close modes and a damper
+between them.</p>
 
 <h3><a name="complex"></a>Complex modes</h3>
 <p>The state space's eigenvectors <m>ψ</m> are complex: each node has its own phase, so with a damper the
-nodes no longer pass through zero together (click its row on the <i>Formulations</i> tab to set the frame swinging in it), and the shape's points spread off a
-line in the complex plane (the <i>Formulations</i> tab; MPC 1 for a real mode, as the Complex modes page
+nodes no longer pass through zero together (click its row on the <i>Formulations</i> tab and the frame
+swings in it), and the shape's points spread off a line in the complex plane (the <i>Formulations</i> tab; MPC 1 for a real mode, as the Complex modes page
 measured it). A heavy damper also moves the frequencies, which the conventional model's
 <m>ζ<sub>r</sub></m> can't. A DOF with a damper on it and no mass (a torsion damper on a lumped beam's node)
 has a first-order row, <m>Cq̇ + Kq = f</m>: it adds a real root, a relaxation <m>e<sup>−t/τ</sup></m>, not a
 mode; so does an overdamped mode, two of them.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
-<p>The page opens on a steel cantilever, 50 × 50 mm and <m>ℓ</m> = 1 m long, clamped at node 1 and cut into
-four beams of <m>L</m> = 0.25 m (<m>E</m> = 210 GPa, <m>ρ</m> = 7850 kg/m³). Pick the first beam to follow
-the numbers on the Element and Assembly tabs.</p>
+<p>The page opens on a steel cantilever, 50 × 50 mm and <m>L<sub>c</sub></m> = 1 m long, clamped at node 1
+and cut into four beams of <m>L</m> = 0.25 m (<m>E</m> = 210 GPa, <m>ρ</m> = 7850 kg/m³). The first beam is
+picked: its numbers are on the <i>Assembly</i> tab, its own matrices under <m>K</m>.</p>
 <ol>
 <li><b>The section.</b> <m>A</m> = 2500 mm², <m>I</m> = 50<sup>4</sup>/12 = 5.208 × 10<sup>5</sup> mm⁴, so
 <m>EA</m> = 525 MN, <m>EI</m> = 109.4 kN·m², and <m>ρA</m> = 19.63 kg/m.</li>
@@ -222,15 +251,20 @@ cancels, −10.5 + 10.5 = 0: beam 1 sees node 2 as its far end, beam 2 as its ne
 way: <m>M<sub>v2v2</sub></m> = 2 × 156/420 × <m>ρAL</m> = 2 × 0.3714 × 4.906 = 3.645 kg.</li>
 <li><b>Supports.</b> The clamp strikes out node 1's three DOFs: 15 − 3 = 12 free DOFs, so 12 modes.</li>
 <li><b>Statics, exact.</b> Solving <m>Kq = f</m> for 1000 N up at the tip gives 3.048 mm and a turn of
-4.571 mrad there: exactly <m>Fℓ<sup>3</sup>/3EI</m> and <m>Fℓ<sup>2</sup>/2EI</m>, since the cubics are
-the beam's static shapes.</li>
-<li><b>The modes.</b> Euler's cantilever has <m>f = (β<sub>n</sub>ℓ)<sup>2</sup>a/2πℓ<sup>2</sup></m> with
-<m>a</m> = √(<m>EI/ρA</m>) = 74.65 m²/s and <m>β<sub>n</sub>ℓ</m> = 1.875, 4.694, 7.855: 41.78, 261.8
-and 733.1 Hz. The mesh gives 41.78, 262.1 and 738.7 Hz: +0.003 %, +0.12 % and +0.77 %, each above, the
+4.571 mrad there: exactly <m>FL<sub>c</sub><sup>3</sup>/3EI</m> and <m>FL<sub>c</sub><sup>2</sup>/2EI</m>,
+since the cubics are the beam's static shapes. Each beam's <m>f′ = k′Tq<sub>e</sub></m> gives its
+bending moment, <m>F</m> times the distance to the tip: 1000 N·m at the clamp, falling straight to zero at the
+tip, and no axial force. Pull the tip with the Hand and the shading shows that line, darkest at the clamp,
+whose reaction pushes back.</li>
+<li><b>The modes.</b> Euler's cantilever has
+<m>f<sub>n</sub> = (β<sub>n</sub>L<sub>c</sub>)<sup>2</sup>a/2πL<sub>c</sub><sup>2</sup></m> with
+<m>a</m> = √(<m>EI/ρA</m>) = 74.65 m²/s and <m>β<sub>n</sub>L<sub>c</sub></m> = 1.875, 4.694, 7.855: 41.78,
+261.8 and 733.1 Hz. The mesh gives 41.78, 262.1 and 738.7 Hz: +0.003 %, +0.12 % and +0.77 %, each above, the
 higher more. Mode 4, 1301 Hz, is the first stretching mode, against the bar's
-<m>√(E/ρ)/4ℓ</m> = 5172/4 = 1293 Hz (+0.6 %).</li>
+<m>√(E/ρ)/4L<sub>c</sub></m> = 5172/4 = 1293 Hz (+0.6 %). Click its row and the beam swings in it; pluck
+the tip instead and the first mode, with nearly all of the energy a tip pull stores, is what you see.</li>
 </ol>
-<p>Refining the mesh (select a beam, <i>Divide into</i>) brings the bending frequencies down onto Euler's,
+<p>Refining the mesh (select a beam, <i>Into</i> and <i>Divide</i>) brings the bending frequencies down onto Euler's,
 from above, as Rayleigh–Ritz promises:</p>
 <table border="1" cellspacing="0" cellpadding="4" align="center">
 <tr><th>Elements</th><th>Mode 1, Hz</th><th>Mode 2, Hz</th><th>Mode 3, Hz</th></tr>
@@ -242,22 +276,16 @@ from above, as Rayleigh–Ritz promises:</p>
 </table>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these loads a frame (Things to try, top left). Change it from there: it's yours to edit.</p>
+<p>Each of these loads a frame and sets it going (Things to try, top left). Change it from there: it's yours to
+edit and handle.</p>
 <!--TRIALS-->
 <takeaways>
-<li>Each element knows its own <m>k′</m> and <m>m′</m> in its own axes; <m>T<sup>T</sup>k′T</m> turns them into the frame's.</li>
-<li>A beam's Hermite cubics are its exact static shapes: its stiffness is exact, its consistent mass an approximation.</li>
-<li>Assembly adds every element's share at its DOFs: <m>K</m> is sparse, banded and symmetric.</li>
-<li>Supports strike out rows and columns; so does a DOF no element touches (a truss node's turn).</li>
-<li>A DOF with no mass follows the rest statically: condensing it out is exact.</li>
-<li>Consistent mass gives upper bounds that fall as the mesh is refined; lumped mass usually comes out low.</li>
-<li>Timoshenko's beams shear and have turning inertia: deep beams and high modes come out lower.</li>
+<li>Each element knows its own <m>k′</m> and <m>m′</m> in its own axes; <m>T<sup>T</sup>k′T</m> turns them into the frame's, and assembly adds them up at their DOFs, a support striking its DOFs out.</li>
+<li>A beam's Hermite cubics are its exact static shapes: its stiffness is exact, its consistent mass a Rayleigh–Ritz approximation whose frequencies fall onto the true ones as the mesh is refined.</li>
+<li>The same <m>k′</m> gives each member's forces: a bar's axial force, a beam's bending moment, straight between its ends; the struck-out rows are the supports' reactions.</li>
 <li>A mode at 0 Hz is a mechanism (or a rigid motion): Maxwell's count can miss one, Calladine's can't.</li>
-<li>Rayleigh damping <m>αM + βK</m> is proportional: the modes stay real, and the conventional model is exact.</li>
-<li>A damper couples the modes through <m>Φ<sup>T</sup>CΦ</m>'s off-diagonal terms: the state space keeps them, the conventional model drops them, worst for close modes (a tuned mass damper).</li>
-<li>The state space's modes are complex: each node has its own phase (MPC &lt; 1).</li>
-<li>Giving the load states of its own steps a step or a sine exactly, resonance included.</li>
+<li>Rayleigh damping is proportional and keeps the modes real; a damper couples them, and the conventional model, which drops the coupling, is worst for close modes (a tuned mass damper).</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>frame_xy frame_dofs q f H matrices section rho L_member frame_local frame_kprime hermite m k_theta J frame_T condense phi_i omega_i G_nu kappa_s phi_s h_thick maxwell zeta alpha_beta mu Omega_load dt_n eta_r lambda psi mpc tau beam_wave</notation>
+<notation>frame_xy frame_dofs q f H matrices section rho L_member frame_local frame_kprime hermite m k_theta J frame_T member_forces condense phi_i omega_i G_nu kappa_s chi_shear h_thick maxwell zeta alpha_beta mu Omega_load dt_n eta_r lambda psi mpc tau beam_wave</notation>
 <reading>petyt geradin-rixen</reading>

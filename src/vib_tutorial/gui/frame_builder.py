@@ -119,8 +119,8 @@ TIPS = {
     "grid": "<p>The spacing new nodes snap to.</p>",
     "matrix": "<p>The matrix the Assembly tab shows.</p>",
     "free_only": "<p>List only the free DOFs: the matrix the eigenproblem solves.</p>",
-    "color": "<p>Shade each member by its axial force N (tension and compression in two colors) or its bending "
-    "moment M, from its stiffness and its ends' moves, as it runs: the darker, the nearer the largest since the "
+    "color": "<p>Shade each member by its axial force (tension and compression in two colors) or its bending "
+    "moment, from its stiffness and its ends' moves, as it runs: the darker, the nearer the largest since the "
     "last pluck, tap or change.</p>",
     "zeta": "<p>Rayleigh damping C = αM + βK, with this ζ at the first two modes (between them it's less, "
     "beyond them more). It's proportional: on its own it leaves the modes real. The dampers come on top.</p>",
@@ -832,8 +832,8 @@ class FramePage(QtWidgets.QWidget):
             length = self.frame.length(e)
             r = math.sqrt(sec.inertia / sec.area)
             p.member_info.setText(
-                f"ℓ = {sig(length, 4)} m, A = {number(sec.area * 1e6, 4)} mm², I = {number(sec.inertia * 1e12, 4)} "
-                f"mm⁴, ℓ/r = {sig(length / r)} (slenderness)."
+                f"L = {sig(length, 4)} m, A = {number(sec.area * 1e6, 4)} mm², I = {number(sec.inertia * 1e12, 4)} "
+                f"mm⁴, L/r = {sig(length / r)} (slenderness)."
             )
             p.member.setTitle(f"{e.kind.value} {index + 1}: nodes {e.i + 1}–{e.j + 1}")
             p.show_form(p.member)
