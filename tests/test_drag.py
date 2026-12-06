@@ -221,9 +221,10 @@ def test_dragging_the_torsional_speed_line_sets_the_running_speed(main_window, a
 
 
 def test_dragging_the_random_band_edges_sets_the_band(main_window, app):
+    """The input's band edges dragged on its PSD: the boxes follow as it moves, the run takes the band once let go."""
     p = main_window.random_page
     _show(main_window, p, app)
-    p.recompute()
+    p.loop.enabled = False
     app.processEvents()
     lo_line, hi_line = p.band_lines
     hi0 = p.f_hi.value()
@@ -233,16 +234,12 @@ def test_dragging_the_random_band_edges_sets_the_band(main_window, app):
     target = 0.5 * hi0
     drag(p.input_plot, scene_at(p.input_plot, hi_line.value(), y), scene_at(p.input_plot, math.log10(target), y), app)
     assert p.f_hi.value() == pytest.approx(target, rel=0.03)
-    p.worker.wait()
-    app.processEvents()
-    assert p.record.input.f_hi == p.f_hi.value()  # made again with the new band, once let go
+    assert p.live.input.f_hi == pytest.approx(p.f_hi.value())  # the run's input, once let go
     assert hi_line.getViewBox() is not None and hi_line.data_value() == pytest.approx(p.f_hi.value())
-    # The bottom edge: the band from 0 starts where the plot does; dragged in, it starts there.
-    lo = 0.3 * p.f_hi.value()
-    drag(p.input_plot, scene_at(p.input_plot, lo_line.value(), y), scene_at(p.input_plot, math.log10(lo), y), app)
-    assert p.f_lo.value() == pytest.approx(lo, rel=0.03) and p.f_lo.value() < p.f_hi.value()
-    p.worker.wait()
-    assert p.record.input.f_lo == p.f_lo.value()
+    lo0 = p.f_lo.value()
+    assert lo_line.isVisible() and lo_line.data_value() == pytest.approx(lo0)
+    drag(p.input_plot, scene_at(p.input_plot, lo_line.value(), y), scene_at(p.input_plot, math.log10(2 * lo0), y), app)
+    assert p.f_lo.value() == pytest.approx(2 * lo0, rel=0.03) and p.live.input.f_lo == pytest.approx(p.f_lo.value())
 
 
 @pytest.mark.parametrize("which", [0, 2])  # the frequency map (the Run-up tab) and the order tracks (Orders)

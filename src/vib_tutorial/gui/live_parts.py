@@ -254,13 +254,16 @@ class ChangeMarks:
             line.setPen(self._pen())
 
 
-def run_row(page: QtWidgets.QWidget) -> tuple[FlowLayout, QtWidgets.QComboBox, RunButton, ResetButton, LiveLabel]:
-    """The run's controls: (the row, speed, Start/Pause, Reset, clock). The page connects them."""
+def run_row(
+    page: QtWidgets.QWidget, speeds: tuple[float, ...] = SPEEDS
+) -> tuple[FlowLayout, QtWidgets.QComboBox, RunButton, ResetButton, LiveLabel]:
+    """The run's controls: (the row, speed, Start/Pause, Reset, clock), the speeds `speeds` (1× among them). The
+    page connects them."""
     speed = QtWidgets.QComboBox(page)
     speed.setAccessibleName("Playback speed")
-    for s in SPEEDS:
+    for s in speeds:
         speed.addItem(speed_text(s), s)
-    speed.setCurrentIndex(SPEEDS.index(1.0))
+    speed.setCurrentIndex(speeds.index(1.0))
     speed.setToolTip("<p>Simulated seconds per second.</p>")
     run = RunButton()
     reset = ResetButton()

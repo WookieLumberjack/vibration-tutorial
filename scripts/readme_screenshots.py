@@ -865,27 +865,35 @@ def continuum_plate():
     save(_continuum(7, 30.0), "continuum_plate")  # the plate's steady pattern and its nodal lines
 
 
-def random_vibration():
+def _random(name: str, seconds: float, tab: int | None = None):
+    """Random vibration's trial `name`, run live for `seconds` of simulated time, then paused."""
     w = window()
     page = w.random_page
     w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("Base shake")
-    page.recompute()
+    page.loop.enabled = False
+    page.trials.combo.pick(name)
+    if tab is not None:
+        page.tabs.setCurrentIndex(tab)
+    page.step(seconds)
+    page._run(False)
     settle()
     print(page.readout.text())
-    print(page.record_info.text())
+    return w, page
+
+
+def random_vibration():
+    """The default chain's base shaken live for 20 minutes: Welch's estimate on the exact PSD, the RMS settled."""
+    w, page = _random("Base shake", 1200.0)
+    print(page.psd_note.text())
     save(w, "random_vibration")
 
 
 def random_statistics():
-    w = window()
-    page = w.random_page
-    w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("The base spring's force")
-    page.tabs.setCurrentWidget(page.stats_tab)
-    page.recompute()
-    settle()
-    print(page.largest_note.text())
+    """The base spring's force after 20 minutes: its values on the Gaussian, its peaks on Rice's."""
+    from vib_tutorial.view_models.random_vibration import TAB_STATISTICS
+
+    w, page = _random("The base spring's force", 1200.0, TAB_STATISTICS)
+    print(page.largest.text())
     save(w, "random_statistics")
 
 

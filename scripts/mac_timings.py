@@ -255,6 +255,24 @@ def _rigid_body(tab: str, trial: str = "Spun about the middle", rate: float | No
     return setup
 
 
+def _random(tab: str):
+    """Random vibration's first trial at its fastest, 100×, on tab `tab` (a `view_models.random_vibration` TAB_
+    name): the most steps a frame the page takes."""
+
+    def setup(w):
+        from vib_tutorial.course.random_trials import TRIALS
+        from vib_tutorial.view_models import random_vibration as view
+
+        page = w.random_page
+        w.pages.setCurrentWidget(page)
+        page.trials.combo.pick(TRIALS[0].name)  # starts it
+        page.speed.setCurrentIndex(view.SPEEDS.index(100.0))
+        page.tabs.setCurrentIndex(getattr(view, tab))
+        return page, 100.0
+
+    return setup
+
+
 def _gyroscope(tab: str):
     def setup(w):
         from vib_tutorial.gui import gyroscope
@@ -619,6 +637,16 @@ SCENARIOS = (
         "3D rigid body: 30 rad/s at 5×, Components tab",
         "the page's fastest spin: ~160 NumPy RK4 steps a frame (#574 item 7: a Rust kernel?)",
         _rigid_body("TAB_COMPONENTS", rate=30.0, speed=5.0),
+    ),
+    Scenario(
+        "Random vibration: base shake at 100×, PSD tab",
+        "the chain shaken live, ~32,000 steps a frame, Welch's blocks landing (#478 Phase 4)",
+        _random("TAB_PSD"),
+    ),
+    Scenario(
+        "Random vibration: base shake at 100×, Statistics tab",
+        "the histograms and the table redrawn four times a second (#478 Phase 4)",
+        _random("TAB_STATISTICS"),
     ),
 )
 

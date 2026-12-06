@@ -202,8 +202,8 @@ def test_the_bar_says_when_the_page_is_updating(main_window):
     from vib_tutorial.gui import recompute
 
     w = main_window
-    w.show_page("random_page")
-    page = w.random_page
+    w.show_page("updating_page")
+    page = w.updating_page
     _settle(w)
     assert w.run_bar.source is None and not w.run_bar.updating.isVisible()
     job = recompute.Recompute(lambda _result: None, page, delay_ms=0)
@@ -214,7 +214,7 @@ def test_the_bar_says_when_the_page_is_updating(main_window):
     w.show_page("sim_page")
     _settle(w)
     assert not w.run_bar.updating.isVisible()  # another page's work
-    w.show_page("random_page")
+    w.show_page("updating_page")
     job.wait()
     _settle(w)
     assert not w.run_bar.updating.isVisible()
