@@ -42,8 +42,9 @@ from ..core.model import ChainSystem
 from ..core.sdof import TWO_PI, Oscillator, peaks
 from ..core.simulator import MAX_STEPS_PER_ADVANCE, Simulator
 from ..core.stepping import StepClock
+from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
-from .text import fmt, number
+from .text import number
 
 FORCE, UNBALANCE = 0, 1  # the drive's kinds
 COLUMNS = (
@@ -117,7 +118,7 @@ class Drive:
         return self.amplitude * (TWO_PI * self.freq_hz) ** 2 if self.kind == UNBALANCE else self.amplitude
 
 
-class LiveMass:
+class LiveMass(LiveRun):
     """One mass, stepped live and changed as it runs (see the module)."""
 
     def __init__(self, params: Params | None = None, drive: Drive | None = None, capacity: int = 200_000) -> None:
@@ -277,12 +278,6 @@ class LiveMass:
         self.record.extend(ts, rows)
         return ts.size
 
-    def since_change(self) -> tuple[np.ndarray, np.ndarray]:
-        """The record's samples after the last change (`changed_at`): (t, columns)."""
-        t, y = self.record.t[: self.record.size], self.record.y[: self.record.size]
-        i0 = int(np.searchsorted(t, self.changed_at))
-        return t[i0:], y[i0:]
-
 
 # ------------------------------------------------------------------ what the page shows from the record
 
@@ -319,25 +314,6 @@ def ring_down(t: np.ndarray, x: np.ndarray) -> RingDown | None:
     return RingDown(times, heights, ratio, decrement, zeta, text)
 
 
-@dataclass(frozen=True)
-class EnergyRow:
-    name: str
-    value: float  # J
-    role: str  # its color, as a theme role's name
-
-
-@dataclass(frozen=True)
-class EnergyView:
-    t: np.ndarray
-    stored: np.ndarray  # kinetic + potential
-    put_in: np.ndarray  # the drive's work and the hand's
-    taken_out: np.ndarray  # by the damper and friction
-    changes: np.ndarray  # the live changes' net: spring work − capture loss − carried off
-    rows: tuple[EnergyRow, ...]  # the ledger now
-    residual: float  # what the balance misses by (J): rounding
-    text: str
-
-
 def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
     """The energy balance over the record `(t, y)` (its `COLUMNS`) and the ledger at its end, or None if empty."""
     if t.size == 0:
@@ -348,7 +324,6 @@ def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
     taken_out = y[:, c["dissipated"]] + y[:, c["friction"]]
     changes = y[:, c["spring_work"]] - y[:, c["capture_loss"]] - y[:, c["carried_off"]]
     end = y[-1]
-    residual = float(put_in[-1] + changes[-1] - taken_out[-1] - stored[-1])
     rows = (
         EnergyRow("Put in by the drive", float(end[c["work"]]), "force"),
         EnergyRow("Put in by your hand", float(end[c["released"]]), "muted"),
@@ -359,10 +334,12 @@ def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
         EnergyRow("Taken out by friction", -float(end[c["friction"]]), "energy.friction"),
         EnergyRow("Stored now", float(stored[-1]), "energy.stored"),
     )
-    scale = max(abs(r.value) for r in rows)
-    text = (
-        f"Stored now {fmt(float(stored[-1]), 'J')}: what was put in, less what was taken out, with the changes' "
-        f"own terms. It closes to {fmt(abs(residual), 'J', 2, smallest='p')}"
-        + (f" ({number(abs(residual) / scale, 2)} of the largest term)." if scale > 0 else ".")
+    return balance(
+        t,
+        stored,
+        put_in,
+        taken_out,
+        changes,
+        rows,
+        "what was put in, less what was taken out, with the changes' own terms",
     )
-    return EnergyView(t, stored, put_in, taken_out, changes, rows, residual, text)

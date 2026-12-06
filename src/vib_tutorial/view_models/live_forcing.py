@@ -52,6 +52,7 @@ from ..core.periodic import Forcing, Wave
 from ..core.sdof import TWO_PI, Oscillator, impulse_response
 from ..core.stepping import StepClock
 from ..core.transient import Pulse, PulseKind
+from .live_run import LiveRun
 from .record import SampleBuffer
 
 STEPS = 100  # steps a period of the oscillator
@@ -96,7 +97,7 @@ class Push:
 
 
 @dataclass
-class LiveForcing:
+class LiveForcing(LiveRun):
     """One mass, forced as it runs (see the module)."""
 
     osc: Oscillator = field(default_factory=Oscillator)
@@ -314,12 +315,6 @@ class LiveForcing:
         self.z = self.z + scipy.linalg.expm(A * (self.t - at)) @ np.array([0.0, impulse / self.osc.mass])
         self.hits.append((at, impulse))
         self._steps = {}  # the stepper restarts from the new state
-
-    def since_change(self) -> tuple[np.ndarray, np.ndarray]:
-        n = self.record.size
-        t = self.record.t[:n]
-        i = int(np.searchsorted(t, self.changed_at))
-        return t[i:], self.record.y[i:n]
 
 
 # ------------------------------------------------------------------ what's measured

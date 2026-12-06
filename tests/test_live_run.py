@@ -1,0 +1,32 @@
+"""The live models' shared parts (`view_models/live_run.py`)."""
+
+import numpy as np
+import pytest
+
+from vib_tutorial.view_models.live_run import EnergyRow, LiveRun, after, balance
+from vib_tutorial.view_models.record import SampleBuffer
+
+
+def test_since_change_is_what_came_after_it():
+    # The sample at the change was stepped before it, so it isn't in: on every page alike.
+    run = LiveRun()
+    run.record = SampleBuffer(1, 16)
+    t = np.arange(8) * 0.5
+    run.record.extend(t, t[:, None])
+    run.changed_at = 1.5
+    ts, ys = run.since_change()
+    np.testing.assert_array_equal(ts, [2.0, 2.5, 3.0, 3.5])
+    np.testing.assert_array_equal(ys[:, 0], ts)
+    assert after(run.record, -1.0)[0].size == 8 and after(run.record, 3.5)[0].size == 0
+
+
+def test_balance_closes_the_books_and_says_how_closely():
+    t = np.array([0.0, 1.0])
+    stored, put_in, taken_out, changes = (np.array(a) for a in ([0.0, 2.0], [0.0, 3.0], [0.0, 0.5], [0.0, -0.5]))
+    rows = (EnergyRow("Put in", 3.0, "force"), EnergyRow("Stored now", 2.0, "energy.stored"))
+    view = balance(t, stored, put_in, taken_out, changes, rows, "what was put in, less what was taken out")
+    assert view.residual == pytest.approx(0.0)
+    assert view.text.startswith("Stored now 2 J: what was put in, less what was taken out. It closes to 0")
+    off = balance(t, stored + 0.003, put_in, taken_out, changes, rows, "story")
+    assert off.residual == pytest.approx(-0.003)
+    assert "(0.001 of the largest term)" in off.text

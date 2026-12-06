@@ -43,9 +43,8 @@ from ..core.double_pendulum import (
 )
 from ..core.simulator import MAX_STEPS_PER_ADVANCE
 from ..core.stepping import StepClock
-from .live_mass import EnergyRow, EnergyView
+from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
-from .text import fmt, number
 
 COLUMNS = (
     "th1",
@@ -77,7 +76,7 @@ def wrapped(d: np.ndarray) -> np.ndarray:
     return np.abs(np.angle(np.exp(1j * np.asarray(d))))
 
 
-class LiveDoublePendulum:
+class LiveDoublePendulum(LiveRun):
     """The double pendulum, stepped live and changed as it swings (see the module)."""
 
     def __init__(self, pendulum: DoublePendulum | None = None, capacity: int = 200_000) -> None:
@@ -177,12 +176,6 @@ class LiveDoublePendulum:
         self.dissipated += float(whole[-1, 4])
         return n
 
-    def since_change(self) -> tuple[np.ndarray, np.ndarray]:
-        """The record's samples after the last change (`changed_at`): (t, columns)."""
-        t, y = self.record.t[: self.record.size], self.record.y[: self.record.size]
-        i0 = int(np.searchsorted(t, self.changed_at, side="right"))
-        return t[i0:], y[i0:]
-
 
 def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
     """The energy balance over the record `(t, y)` (its `COLUMNS`) and the ledger at its end, or None if empty."""
@@ -194,17 +187,18 @@ def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
     taken_out = y[:, c["dissipated"]]
     changes = y[:, c["changes"]]
     end = y[-1]
-    residual = float(put_in[-1] + changes[-1] - taken_out[-1] - stored[-1])
     rows = (
         EnergyRow("Put in by your hand", float(end[c["released"]]), "muted"),
         EnergyRow("Changing the pendulum", float(end[c["changes"]]), "energy.added"),
         EnergyRow("Taken out by the joints' dampers", -float(end[c["dissipated"]]), "energy.dissipated"),
         EnergyRow("Stored now", float(stored[-1]), "energy.stored"),
     )
-    scale = max(abs(r.value) for r in rows)
-    text = (
-        f"Stored now {fmt(float(stored[-1]), 'J')}: what your hand put in, less what the dampers took out, with "
-        f"the changes' own work. It closes to {fmt(abs(residual), 'J', 2, smallest='p')}"
-        + (f" ({number(abs(residual) / scale, 2)} of the largest term)." if scale > 0 else ".")
+    return balance(
+        t,
+        stored,
+        put_in,
+        taken_out,
+        changes,
+        rows,
+        "what your hand put in, less what the dampers took out, with the changes' own work",
     )
-    return EnergyView(t, stored, put_in, taken_out, changes, rows, residual, text)

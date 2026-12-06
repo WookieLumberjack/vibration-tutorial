@@ -30,9 +30,8 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.disc_block import DiscBlock, Steps, accelerations, contact
-from .live_mass import EnergyRow, EnergyView
+from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
-from .text import fmt, number
 
 COLUMNS = (
     "x",
@@ -65,7 +64,7 @@ def _inertia(block: float, disc: float, spin: float) -> np.ndarray:
     return np.array([[block + disc, disc], [disc, disc + spin]])
 
 
-class LiveDiscBlock:
+class LiveDiscBlock(LiveRun):
     """The disc on the block, stepped live and changed as it runs (see the module)."""
 
     def __init__(self, system: DiscBlock | None = None, capacity: int = 200_000) -> None:
@@ -205,12 +204,6 @@ class LiveDiscBlock:
         self.record.extend(ts, rows)
         return ts.size
 
-    def since_change(self) -> tuple[np.ndarray, np.ndarray]:
-        """The record's samples after the last change (`changed_at`): (t, columns)."""
-        t, y = self.record.t[: self.record.size], self.record.y[: self.record.size]
-        i0 = int(np.searchsorted(t, self.changed_at, side="right"))
-        return t[i0:], y[i0:]
-
 
 def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
     """The energy balance over the record `(t, y)` (its `COLUMNS`) and the ledger at its end, or None if empty."""
@@ -222,7 +215,6 @@ def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
     taken_out = y[:, c["dissipated"]] + y[:, c["heat"]]
     changes = y[:, c["spring_work"]] - y[:, c["capture_loss"]] - y[:, c["carried_off"]]
     end = y[-1]
-    residual = float(put_in[-1] + changes[-1] - taken_out[-1] - stored[-1])
     rows = (
         EnergyRow("Put in by your hand", float(end[c["released"]]), "muted"),
         EnergyRow("Changing the system", float(changes[-1]), "energy.added"),
@@ -230,10 +222,12 @@ def energy_view(t: np.ndarray, y: np.ndarray) -> EnergyView | None:
         EnergyRow("Taken out by the floor's friction", -float(end[c["heat"]]), "force"),
         EnergyRow("Stored now", float(stored[-1]), "energy.stored"),
     )
-    scale = max(abs(r.value) for r in rows)
-    text = (
-        f"Stored now {fmt(float(stored[-1]), 'J')}: what your hand put in, less what the dampers and the floor took "
-        f"out, with the changes' own terms. It closes to {fmt(abs(residual), 'J', 2, smallest='p')}"
-        + (f" ({number(abs(residual) / scale, 2)} of the largest term)." if scale > 0 else ".")
+    return balance(
+        t,
+        stored,
+        put_in,
+        taken_out,
+        changes,
+        rows,
+        "what your hand put in, less what the dampers and the floor took out, with the changes' own terms",
     )
-    return EnergyView(t, stored, put_in, taken_out, changes, rows, residual, text)
