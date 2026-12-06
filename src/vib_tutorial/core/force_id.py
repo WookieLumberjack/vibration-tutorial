@@ -34,7 +34,7 @@ from enum import Enum
 import numpy as np
 
 from .foh import drift, foh_discretize
-from .model import ChainSystem
+from .model import ChainSystem, state_space
 
 TWO_PI = 2.0 * math.pi
 SAMPLES = 300
@@ -100,14 +100,8 @@ def force_history(shape: Shape, samples: int, h: float, width: float, seed: int 
 def markov(system: ChainSystem, force: int, sensors: tuple[int, ...], output: Output, h: float, samples: int):
     """G (len(sensors)·samples, samples): every sensor's sample k from the force's sample j, stacked by sensor."""
     n = system.n
-    M, C, K = system.matrices()
-    Minv = np.linalg.inv(M)
-    A = np.zeros((2 * n, 2 * n))
-    A[:n, n:] = np.eye(n)
-    A[n:, :n] = -Minv @ K
-    A[n:, n:] = -Minv @ C
-    b = np.zeros((2 * n, 1))
-    b[n:, 0] = Minv[:, force]
+    A, B = state_space(system)
+    b = B[:, [force]]
     Phi, G0, G1 = foh_discretize(A, b, h)
     g0, g1 = G0[:, 0], G1[:, 0]
     rows = np.zeros((len(sensors), 2 * n))
@@ -117,7 +111,7 @@ def markov(system: ChainSystem, force: int, sensors: tuple[int, ...], output: Ou
             rows[r, s] = 1.0
         else:
             rows[r] = A[n + s]
-            direct[r] = Minv[s, force]
+            direct[r] = B[n + s, force]
     # the response at sample k to a unit force sample at 0 (and nothing else): z_0 = g1, z_1 = Φg1 + g0, then Φ
     kick = np.zeros((samples - 1, 2 * n))
     kick[:1] = g0

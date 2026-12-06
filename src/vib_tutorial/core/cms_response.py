@@ -30,21 +30,10 @@ import math
 import numpy as np
 
 from .forcing import ForceController, ForceKind
-from .model import state_space
+from .model import second_order, state_space
 from .simulator import MAX_STEP, MAX_STEPS_PER_ADVANCE, STEPS_PER_PERIOD, foh_input_step
 from .stepping import StepClock
 from .substructure import CMSModel
-
-
-def second_order_state_space(M: np.ndarray, C: np.ndarray, K: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(A, Minv): z' = A z + [0; Minv] u for z = [x, v], with a full (non-diagonal) M."""
-    n = M.shape[0]
-    Minv = np.linalg.inv(M)
-    A = np.zeros((2 * n, 2 * n))
-    A[:n, n:] = np.eye(n)
-    A[n:, :n] = -Minv @ K
-    A[n:, n:] = -Minv @ C
-    return A, Minv
 
 
 def condensation(model: CMSModel, dof: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -103,11 +92,8 @@ class CMSResponse:
         A, B = state_space(model.system)
         self._full = _Stepper(A, B[:, self.dof], None)
         M, C, K, g, g_du, self._X, self._xf = condensed(model, self.dof)
-        Ar, Minv = second_order_state_space(M, C, K)
-        nm = M.shape[0]
-        b = np.concatenate([np.zeros(nm), Minv @ g])
-        b_du = np.concatenate([np.zeros(nm), Minv @ g_du]) if np.any(g_du) else None
-        self._red = _Stepper(Ar, b, b_du)
+        Ar, Br = second_order(M, C, K, inputs=np.column_stack([g, g_du]))
+        self._red = _Stepper(Ar, Br[:, 0], Br[:, 1] if np.any(g_du) else None)
         self.t = 0.0
         self._u = 0.0  # the force where the last step ended
         self._clock = StepClock()  # the part of a step asked for and not yet stepped, carried

@@ -23,6 +23,7 @@ import numpy as np
 import scipy.special
 
 from .foh import respond
+from .model import second_order
 
 TWO_PI = 2.0 * math.pi
 G = 9.80665
@@ -200,9 +201,7 @@ def drive(car: Car, road: Road, duration: float = 60.0, fs: float = 400.0, seed:
     """The car over a synthesized road, by the exact FOH update (the road linear between samples)."""
     t, z = road_profile(road, duration, fs, seed)
     M, C, K = car.matrices()
-    Mi = np.linalg.inv(M)
-    A = np.block([[np.zeros((2, 2)), np.eye(2)], [-Mi @ K, -Mi @ C]])
-    B = np.concatenate([np.zeros(2), Mi @ np.array([0.0, car.tyre])])[:, None]
+    A, B = second_order(M, C, K, inputs=np.array([0.0, car.tyre]))
     # start on the road's steady state at its first height (both masses lifted by z[0])
     states = respond(A, B, 1.0 / fs, z, np.array([z[0], z[0], 0.0, 0.0]))
     acc = states @ A[2].T + B[2, 0] * z

@@ -139,6 +139,24 @@ def test_live_parameter_change_keeps_state():
     assert sim.state.size == 6
 
 
+def test_second_order_is_the_first_order_form():
+    # M q'' + (C + G) q' + K q = E u as z' = A z + B u: A z + B u gives back q' and M⁻¹(E u − (C + G) q' − K q), a
+    # full M and a skew G included; E is I by default, and a vector is one input.
+    from vib_tutorial.core.model import second_order
+
+    rng = np.random.default_rng(3)
+    L = rng.standard_normal((3, 3))
+    M, C, K = L @ L.T + 3 * np.eye(3), np.diag([1.0, 2.0, 0.5]), np.array([[4.0, -1, 0], [-1, 3, -1], [0, -1, 2]])
+    G = np.array([[0.0, 2, 0], [-2, 0, 1], [0, -1, 0]])
+    E = rng.standard_normal((3, 2))
+    q, v, u = rng.standard_normal(3), rng.standard_normal(3), rng.standard_normal(2)
+    A, B = second_order(M, C, K, G, E)
+    np.testing.assert_allclose(A @ np.r_[q, v] + B @ u, np.r_[v, np.linalg.solve(M, E @ u - (C + G) @ v - K @ q)])
+    _, B = second_order(M, C, K)
+    np.testing.assert_allclose(B, np.vstack([np.zeros((3, 3)), np.linalg.inv(M)]), atol=1e-14)
+    assert second_order(M, C, K, inputs=E[:, 0])[1].shape == (6, 1)
+
+
 def test_state_space_modes_are_2n_eigenpairs():
     s = ChainSystem([1.0, 2.0, 0.5, 1.0], [400.0, 300.0, 500.0, 200.0], [20.0, 0.0, 1.0, 0.0])
     res = modal_analysis(s)

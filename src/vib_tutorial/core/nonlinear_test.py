@@ -61,7 +61,7 @@ import numpy as np
 
 from . import native
 from .foh import foh_discretize
-from .model import ChainSystem
+from .model import ChainSystem, state_space
 
 TWO_PI = 2.0 * math.pi
 TOL = 1e-10  # Newton: the residual's norm below this × the force
@@ -340,14 +340,7 @@ def steady_response(
     """The chain's steady response to F cos ωt on mass `force`, stepped in time from harmonic balance's state
     (or `start`, its complex amplitudes) until one cycle repeats the last."""
     n = system.n
-    M, C, K = system.matrices()
-    Minv = np.linalg.inv(M)
-    A = np.zeros((2 * n, 2 * n))
-    A[:n, n:] = np.eye(n)
-    A[n:, :n] = -Minv @ K
-    A[n:, n:] = -Minv @ C
-    B = np.zeros((2 * n, n))
-    B[n:] = Minv
+    A, B = state_space(system)
     omega = TWO_PI * hz
     h = 1.0 / (hz * STEPS_PER_CYCLE)
     Phi, G0, G1 = foh_discretize(A, B, h)

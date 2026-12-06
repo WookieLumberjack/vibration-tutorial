@@ -30,6 +30,7 @@ import numpy as np
 import scipy.linalg
 
 from .foh import foh_discretize
+from .model import second_order
 
 TWO_PI = 2.0 * math.pi
 
@@ -90,16 +91,7 @@ class Model:
         return (np.diag([m, m2]), np.array([[c, 0.0], [0.0, 0.0]]), np.array([[k + k2, -k2], [-k2, k2]]))
 
     def state_space(self) -> tuple[np.ndarray, np.ndarray]:
-        M, C, K = self.matrices()
-        n = self.n
-        Mi = np.linalg.inv(M)
-        A = np.zeros((2 * n, 2 * n))
-        A[:n, n:] = np.eye(n)
-        A[n:, :n] = -Mi @ K
-        A[n:, n:] = -Mi @ C
-        B = np.zeros((2 * n, n))
-        B[n:] = Mi
-        return A, B
+        return second_order(*self.matrices())
 
     def frequencies_hz(self) -> np.ndarray:
         M, _, K = self.matrices()
