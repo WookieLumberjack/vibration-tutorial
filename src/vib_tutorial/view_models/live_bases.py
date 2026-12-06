@@ -52,7 +52,6 @@ COLUMNS = (
     "rail_work",
 )
 COL = {name: i for i, name in enumerate(COLUMNS)}
-MARK_GAP = 0.25  # s: changes closer than this (a grip's or the rail's drag) share one mark on the time plot
 BOOKS = ("released", "spring_work", "capture_loss", "carried_off", "rail_work")
 
 
@@ -112,14 +111,6 @@ class LiveBases(LiveRun):
         """The stepper rebuilt for the system and rail now, from (s, s'), the clock and the loss carried on."""
         self.steps = self._stepper(np.concatenate([s, s_dot]), self.t, self.steps.dissipated)
 
-    def _changed(self) -> None:
-        """A change now: measured from, and marked (a drag's run of changes, within MARK_GAP, as one mark)."""
-        self.changed_at = self.t
-        if self.edits and self.t - self.edits[-1] < MARK_GAP:
-            self.edits[-1] = self.t
-        else:
-            self.edits.append(self.t)
-
     # ------------------------------------------------------------- what the reader does
     def set_system(self, system: TwoMass) -> None:
         """A live change of m, k or c (see the module)."""
@@ -142,7 +133,7 @@ class LiveBases(LiveRun):
         self.books["spring_work"] += 0.5 * float(x @ (K_new - K_old) @ x)
         self.system = system
         self._restart(self.s, s_dot_new)
-        self._changed()
+        self.mark_change()
 
     def set_rail(self, u: np.ndarray | None) -> None:
         """Put the masses on a rail along `u`, turn the rail to `u`, or take it away (None): see the module."""
@@ -152,7 +143,7 @@ class LiveBases(LiveRun):
             x, v = self.x, self.v
             self.rail = None
             self._restart(x, v)
-            self._changed()
+            self.mark_change()
             return
         u = unit(u)
         if self.rail is not None and np.allclose(u, self.rail, atol=1e-12):
@@ -170,7 +161,7 @@ class LiveBases(LiveRun):
             s_dot = 0.0
         self._restart(np.array([s]), np.array([s_dot]))
         self.books["rail_work"] += self.stored() - before
-        self._changed()
+        self.mark_change()
 
     def hold(self, x: np.ndarray) -> None:
         """A hand holds the masses still at x (on a rail, at its nearest place on it)."""
@@ -197,10 +188,8 @@ class LiveBases(LiveRun):
 
     def reset(self) -> None:
         """Back to t = 0 at rest, the record and books cleared; the system and rail as they are."""
-        self.record.clear()
+        self.clear_run()
         self.held = None
-        self.changed_at = 0.0
-        self.edits = []
         self.books = dict.fromkeys(BOOKS, 0.0)
         n = 2 if self.rail is None else 1
         self.steps = self._stepper(np.zeros(2 * n), 0.0, 0.0)

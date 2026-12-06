@@ -30,3 +30,20 @@ def test_balance_closes_the_books_and_says_how_closely():
     off = balance(t, stored + 0.003, put_in, taken_out, changes, rows, "story")
     assert off.residual == pytest.approx(-0.003)
     assert "(0.001 of the largest term)" in off.text
+
+
+def test_a_drags_changes_share_one_mark_and_a_reset_clears_them():
+    # Changes within MARK_GAP of the last mark move it on (a drag); a later one is a mark of its own. A change from
+    # `at` counts from then if that's later; clear_run empties the marks in place (a stepper's list, as LiveMass's).
+    run = LiveRun()
+    run.record, run.changed_at, run.edits = SampleBuffer(1, 4), 0.0, []
+    marks = run.edits
+    for t in (1.0, 1.1, 1.2, 2.0):
+        run.t = t
+        run.mark_change()
+    assert run.edits == [1.2, 2.0] and run.changed_at == 2.0
+    run.mark_change(at=3.5)
+    assert run.changed_at == 3.5 and run.edits == [1.2, 2.0]  # marked now (t = 2), merged with the last
+    run.record.extend(np.array([0.0]), np.zeros((1, 1)))
+    run.clear_run()
+    assert run.edits is marks and not marks and run.changed_at == 0.0 and run.record.size == 0

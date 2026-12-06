@@ -53,7 +53,6 @@ COLUMNS = (
     "carried_off",
 )
 COL = {name: i for i, name in enumerate(COLUMNS)}
-MARK_GAP = 0.25  # s: changes closer than this (a grip's drag) share one mark on the time plot
 BOOKS = ("released", "spring_work", "capture_loss", "carried_off")
 KINETIC = ("block_ke", "disc_ke", "spin_ke")
 POTENTIAL = ("wall_pe", "axle_pe")
@@ -128,13 +127,6 @@ class LiveDiscBlock(LiveRun):
         self.steps = Steps(self.system, z, old.t)
         self.steps.dissipated, self.steps.heat = old.dissipated, old.heat
 
-    def _changed(self) -> None:
-        self.changed_at = self.t
-        if self.edits and self.t - self.edits[-1] < MARK_GAP:
-            self.edits[-1] = self.t
-        else:
-            self.edits.append(self.t)
-
     # ------------------------------------------------------------- what the reader does
     def set_system(self, system: DiscBlock) -> None:
         """A live change (see the module)."""
@@ -158,7 +150,7 @@ class LiveDiscBlock(LiveRun):
         if self.held is not None:
             qd_new = np.zeros(2)
         self._restart(np.concatenate([q, qd_new]))
-        self._changed()
+        self.mark_change()
 
     def hold(self, x: float, s: float) -> None:
         """A hand holds the block at x and the disc at s on it, still."""
@@ -176,10 +168,8 @@ class LiveDiscBlock(LiveRun):
 
     def reset(self) -> None:
         """Back to t = 0 at rest, the record and books cleared; the system as it is."""
-        self.record.clear()
+        self.clear_run()
         self.held = None
-        self.changed_at = 0.0
-        self.edits = []
         self.books = dict.fromkeys(BOOKS, 0.0)
         self.steps = Steps(self.system)
 

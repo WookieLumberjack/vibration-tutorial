@@ -56,6 +56,7 @@ from ..core.sdof import TWO_PI
 from ..core.stepping import StepClock
 from .free_body import ArrowScale, FreeBody, arrow
 from .grips import Grip
+from .live_run import LiveRun
 from .record import SampleBuffer
 from .recorder import PERIODS, TOLERANCE, Measurement
 
@@ -67,7 +68,6 @@ STEPS_PER_TURN = 100  # a turn of the speed: the drive, linear between samples, 
 MAX_STEP = 1.0 / 256  # s: the longest step, with nothing fast
 MAX_STEPS = 50_000  # in one advance
 CLEAN = 0.002  # a dwell's output: what's left after one sine at the speed, at most this of its size
-MARK_GAP = 0.25  # s: changes closer than this (a grip's drag) share one mark
 COLUMNS = ("x", "v", "stage", "g", "unbalance", "floor", "speed", "phase")
 COL = {name: i for i, name in enumerate(COLUMNS)}
 GRIPS = {
@@ -77,12 +77,14 @@ GRIPS = {
 }
 
 
-class LiveIsolation:
+class LiveIsolation(LiveRun):
     """The machine on its mounts, stepped as it runs (see the module)."""
 
     def __init__(self, iso: Isolator | None = None, shaking: int = MACHINE, capacity: int = 200_000) -> None:
         self.iso = iso or Isolator()
         self.shaking = shaking
+        self.edits: list[float] = []  # the changes' marks (`LiveRun.mark`)
+        self.changed_at = 0.0
         self.record = SampleBuffer(len(COLUMNS), capacity)
         self.clock = StepClock()
         self._steps: dict[float, FohSteps] = {}
@@ -99,9 +101,7 @@ class LiveIsolation:
         self.target = self.omega
         self.rate = 0.0  # rad/s² toward the target (0: there)
         self.held_at: float | None = None
-        self.changed_at = 0.0
-        self.edits: list[float] = []
-        self.record.clear()
+        self.clear_run()
         self.clock.reset()
         self._steps = {}
 
@@ -141,13 +141,6 @@ class LiveIsolation:
         """The force the mounts put on the floor now (N, + along x)."""
         return float(self.system.D @ self.z + self.system.E @ self.inputs())
 
-    def _changed(self, at: float | None = None) -> None:
-        self.changed_at = max(self.t if at is None else at, self.changed_at)
-        if self.edits and self.t - self.edits[-1] < MARK_GAP:
-            self.edits[-1] = self.t
-        else:
-            self.edits.append(self.t)
-
     # ------------------------------------------------------------- what the reader does
     def set_isolator(self, iso: Isolator) -> None:
         """A live change of the mounts, the machine or the kind (see the module); the speed is `set_speed`'s."""
@@ -159,7 +152,7 @@ class LiveIsolation:
         self.iso = iso
         self.system = live_system(iso)
         self._steps = {}
-        self._changed()
+        self.mark_change()
 
     def set_speed(self, rpm: float, seconds: float = 0.0) -> None:
         """To `rpm` at once (`seconds` 0) or at a steady rate over `seconds` (see the module)."""
@@ -168,10 +161,10 @@ class LiveIsolation:
         self.iso = replace(self.iso, rpm=max(rpm, 0.0))
         if seconds <= 0 or target == self.omega:
             self.omega, self.rate = target, 0.0
-            self._changed()
+            self.mark_change()
         else:
             self.rate = abs(target - self.omega) / seconds
-            self._changed(self.t + seconds)
+            self.mark_change(self.t + seconds)
         self._steps = {}
 
     def set_shaking(self, which: int) -> None:
@@ -182,7 +175,7 @@ class LiveIsolation:
             self.phase = -math.pi / 2  # the floor starts from its place: g = Y cos φ = 0
         for steps in self._steps.values():
             steps.f_prev = self.inputs()
-        self._changed()
+        self.mark_change()
 
     def hold(self, x: float) -> None:
         """A hand holds the machine still at x, the rest settled round it; the clock stops."""
@@ -193,7 +186,7 @@ class LiveIsolation:
         if self.held_at is None:
             return
         self.held_at = None
-        self._changed()
+        self.mark_change()
 
     # ------------------------------------------------------------- stepping
     def step_size(self) -> float:

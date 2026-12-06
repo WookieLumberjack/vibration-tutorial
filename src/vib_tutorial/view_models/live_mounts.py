@@ -55,6 +55,7 @@ from ..core.rigid_mounts import (
 )
 from ..core.stepping import StepClock
 from .live_isolation import by_speed
+from .live_run import LiveRun
 from .record import SampleBuffer
 
 __all__ = ["COL", "COLUMNS", "LiveMounts", "by_speed"]
@@ -64,18 +65,19 @@ STEPS_PER_TURN = 100  # a turn of the load: linear between samples, it is then w
 MAX_STEP = 1.0 / 256  # s: the longest step, with nothing fast
 MAX_STEPS = 50_000  # in one advance
 RAMP_STEP = 0.01  # a ramp's system is held for at most this fraction of the speed's change (or 1 rad/s)
-MARK_GAP = 0.25  # s: changes closer than this (a grip's drag) share one mark
 MOUNTS = 4
 COLUMNS = (*DOF, *(f"mount{i + 1}" for i in range(MOUNTS)), "floor", "speed", "phase")
 COL = {name: i for i, name in enumerate(COLUMNS)}
 
 
-class LiveMounts:
+class LiveMounts(LiveRun):
     """The box on its mounts, stepped as it runs (see the module)."""
 
     def __init__(self, layout: Layout | None = None, drive: Drive | None = None, capacity: int = 200_000) -> None:
         self.layout = layout or Layout()
         self.drive = drive or Drive()
+        self.edits: list[float] = []  # the changes' marks (`LiveRun.mark`)
+        self.changed_at = 0.0
         self.record = SampleBuffer(len(COLUMNS), capacity)
         self.clock = StepClock()
         self._steps: dict[tuple[float, float], FohSteps] = {}
@@ -92,8 +94,7 @@ class LiveMounts:
         self.target = self.omega
         self.rate = 0.0  # rad/s² toward the target (0: there)
         self.held = False
-        self.edits: list[float] = []
-        self.record.clear()
+        self.clear_run()
         self.clock.reset()
         self._forget()
 
@@ -140,12 +141,6 @@ class LiveMounts:
     def _accel(self) -> float:
         return math.copysign(self.rate, self.target - self.omega) if self.ramping else 0.0
 
-    def _changed(self) -> None:
-        if self.edits and self.t - self.edits[-1] < MARK_GAP:
-            self.edits[-1] = self.t
-        else:
-            self.edits.append(self.t)
-
     # ------------------------------------------------------------- what the reader does
     def set_layout(self, layout: Layout) -> None:
         """A live change of the box or its mounts (see the module)."""
@@ -155,7 +150,7 @@ class LiveMounts:
             self.z = carry(self.layout, layout, self.z)
         self.layout = layout
         self._forget()
-        self._changed()
+        self.mark()
 
     def set_drive(self, drive: Drive) -> None:
         """A change of the load or the disc (see the module); the speed stays `set_speed`'s."""
@@ -164,7 +159,7 @@ class LiveMounts:
             return
         self.drive = drive
         self._forget()
-        self._changed()
+        self.mark()
 
     def set_speed(self, rpm: float, seconds: float = 0.0) -> None:
         """To `rpm` at once (`seconds` 0) or at a steady rate over `seconds` (see the module)."""
@@ -175,7 +170,7 @@ class LiveMounts:
             self.omega, self.rate = target, 0.0
         else:
             self.rate = abs(target - self.omega) / seconds
-        self._changed()
+        self.mark()
 
     def hold(self, q) -> None:
         """A hand holds the box still at q (6); the clock stops."""
@@ -186,7 +181,7 @@ class LiveMounts:
         if not self.held:
             return
         self.held = False
-        self._changed()
+        self.mark()
 
     def release(self, mode: int, size: float) -> None:
         """Let go from mode `mode`'s shape at the present speed, its farthest corner `size` (m) from rest."""
@@ -194,7 +189,7 @@ class LiveMounts:
         reach = corner_motion(self.layout.body, state[:6])
         self.z = state * (size / reach if reach > 0 else 0.0)
         self.held = False
-        self._changed()
+        self.mark()
 
     # ------------------------------------------------------------- stepping
     def step_size(self) -> float:

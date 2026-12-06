@@ -30,11 +30,10 @@ import numpy as np
 
 from ..core import rotation
 from ..core.rigid_body import MAX_STEPS_PER_ADVANCE, Body, Torque, Tumbler
-from .live_run import EnergyRow, EnergyView, balance
+from .live_run import EnergyRow, EnergyView, LiveRun, balance
 from .record import SampleBuffer
 
 KICK_TIME = 0.05  # s a kick's impulse is spread over
-MARK_GAP = 0.25  # s: changes closer than this (a grip's drag) share one mark
 COLUMNS = ("q0", "q1", "q2", "q3", "L1", "L2", "L3", "tau1", "tau2", "tau3", "kinetic", "work", "changes")
 COL = {name: i for i, name in enumerate(COLUMNS)}
 Q, MOMENTUM, TORQUE = slice(0, 4), slice(4, 7), slice(7, 10)
@@ -47,7 +46,7 @@ def start_rate(body: Body, axis: int, rate: float, nudge_deg: float) -> np.ndarr
     return rate * (math.cos(d) * P[:, axis] + math.sin(d) * P[:, (axis + 1) % 3])
 
 
-class LiveRigidBody:
+class LiveRigidBody(LiveRun):
     """The body, tumbling live, changed and kicked as it turns (see the module)."""
 
     def __init__(self, body: Body | None = None, capacity: int = 200_000) -> None:
@@ -98,21 +97,14 @@ class LiveRigidBody:
         row = np.concatenate([self.q, self.L, self.torque(), [self.kinetic(), self.sim.work, self.changes]])
         self.record.extend(np.array([self.t]), row[None])
 
-    def _changed(self) -> None:
-        if self.edits and self.t - self.edits[-1] < MARK_GAP:
-            self.edits[-1] = self.t
-        else:
-            self.edits.append(self.t)
-
     # ------------------------------------------------------------- what the reader does
     def start(self, axis: int, rate: float, nudge: float, pose: tuple[float, float, float] = (0.0, 0.0, 0.0)) -> None:
         """Let it go from the start: see the module. The record and the books start again."""
         omega = start_rate(self.body, axis, rate, nudge)
         self.start_q = rotation.quaternion(rotation.from_euler(*np.radians(pose)))
         self.sim = Tumbler(self.body, (float(omega[0]), float(omega[1]), float(omega[2])), q=list(self.start_q))
-        self.record.clear()
+        self.clear_run()
         self.changes = 0.0
-        self.edits = []
         self._sample()
 
     def set_body(self, body: Body) -> None:
@@ -121,7 +113,7 @@ class LiveRigidBody:
             return
         self.body = body
         self.changes += self.sim.set_body(body)
-        self._changed()
+        self.mark()
         self._sample()
 
     def kick(self, impulse: tuple[float, float, float] | np.ndarray, held: Torque = Torque.SPACE) -> None:
@@ -134,7 +126,7 @@ class LiveRigidBody:
         tau = J / KICK_TIME
         sim.torque = (float(tau[0]), float(tau[1]), float(tau[2]))
         sim.kick(KICK_TIME)
-        self._changed()
+        self.mark()
 
     def advance(self, duration: float, max_steps: int = MAX_STEPS_PER_ADVANCE) -> int:
         """Step on by about `duration` s (at most `max_steps`): the number of samples recorded."""
