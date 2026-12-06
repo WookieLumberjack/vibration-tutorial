@@ -231,17 +231,25 @@ def stop(w, page) -> None:
         w.sim_page.force.switch_off()
 
 
-def _rigid_body(tab: str, trial: str = "Spun about the middle"):
-    """3D rigid body's trial `trial`, live, on tab `tab` (a `view_models.rigid_body` TAB_ name), at its speed."""
+def _rigid_body(tab: str, trial: str = "Spun about the middle", rate: float | None = None, speed: float | None = None):
+    """3D rigid body's trial `trial`, live, on tab `tab` (a `view_models.rigid_body` TAB_ name), at its speed; with
+    `rate` (rad/s) let go again spinning at it, and with `speed` run at it (the steps a frame grow with both: #574
+    item 7, whether its stepping needs a Rust kernel)."""
 
     def setup(w):
         from vib_tutorial.gui import rigid_body
+        from vib_tutorial.gui.live_parts import SPEEDS
         from vib_tutorial.view_models import rigid_body as view
 
         page = w.rigid_body_page
         w.pages.setCurrentWidget(page)
         page.trials.combo.pick(next(t.name for t in rigid_body.TRIALS if t.name.startswith(trial)))  # starts it
         page.tabs.setCurrentIndex(getattr(view, tab))
+        if speed is not None:
+            page.speed.setCurrentIndex(SPEEDS.index(speed))
+        if rate is not None:
+            page.rate.setValue(rate)  # lets it go again
+            page._run(True)
         return page, float(page.speed.currentData())
 
     return setup
@@ -606,6 +614,11 @@ SCENARIOS = (
         "3D rigid body: a kick from rest, Energy tab",
         "the live body, its vectors and the energy balance (#478 Phase 4)",
         _rigid_body("TAB_ENERGY", "A kick from rest"),
+    ),
+    Scenario(
+        "3D rigid body: 30 rad/s at 5×, Components tab",
+        "the page's fastest spin: ~160 NumPy RK4 steps a frame (#574 item 7: a Rust kernel?)",
+        _rigid_body("TAB_COMPONENTS", rate=30.0, speed=5.0),
     ),
 )
 
