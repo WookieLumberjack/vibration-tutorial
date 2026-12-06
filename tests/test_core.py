@@ -1299,3 +1299,15 @@ def test_shapes_signs_are_fixed_one_way_whatever_the_lapack_build():
     assert mac(phi[:, 0], phi[:, 0] * 1j) == pytest.approx(1.0) and mac(np.zeros(3), phi[:3, 0]) == 0.0
     assert log_decrement(0.05) == pytest.approx(2 * np.pi * 0.05 / np.sqrt(1 - 0.0025))
     assert np.isfinite(log_decrement(np.array([1.0, -1.5]))).all()  # held within ±0.999999: a plot stays drawable
+
+
+def test_craig_bamptons_kept_modes_have_their_signs_fixed():
+    # The fixed-interface modes are T's columns, so their signs are the reduced matrices' coupling terms' (#574 item
+    # 9): each kept mode's largest entry positive, whatever sign LAPACK gave it.
+    from vib_tutorial.core.substructure import craig_bampton
+
+    model = craig_bampton(ChainSystem.uniform(7), [3], [2, 2])
+    for sub in model.substructures:
+        modes = sub.T[: sub.ni, : sub.n_kept]
+        big = modes[np.abs(modes).argmax(axis=0), np.arange(sub.n_kept)]
+        assert (big > 0).all()
