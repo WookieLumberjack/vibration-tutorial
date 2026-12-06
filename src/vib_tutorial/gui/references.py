@@ -881,8 +881,9 @@ REFERENCES = (
     ),
     Reference(
         "brandt",
-        "Brandt 2011",
-        "A. Brandt, <i>Noise and Vibration Analysis: Signal Analysis and Experimental Procedures</i>, Wiley, 2011",
+        "Brandt 2023",
+        "A. Brandt, <i>Noise and Vibration Analysis: Signal Analysis and Experimental Procedures</i>, 2nd edition, "
+        "Wiley, 2023",
         "the measurement side in full: sampling, windows, spectra and their errors, filters, transducers",
     ),
     Reference(

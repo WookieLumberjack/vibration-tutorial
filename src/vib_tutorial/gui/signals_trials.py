@@ -195,7 +195,7 @@ TRIALS = (
         "A sine swept from 10 to 400 Hz every 4 s, in blocks of 256 (0.25 s) overlapping by 75 %. The averaged "
         "spectrum can't say when each frequency was there; the spectrogram, filling as each block lands, shows "
         "the sweep as a line, brightest as it passes the body's 30 Hz mode. A shorter block places it better in "
-        "time and worse in frequency: <m>Δf Δt</m> = 1.",
+        "time and worse in frequency: <m>Δf T</m> = 1.",
         drive=Drive.CHIRP,
         f1=10.0,
         f2=400.0,

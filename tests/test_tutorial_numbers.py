@@ -4014,65 +4014,126 @@ def test_frame_builder_worked_example():
 
 
 def test_signals_worked_example():
-    from vib_tutorial.core.signals import Source, Window, sample, spectrum, window_props
+    """The page's opening state, started from rest (`view_models/signals.py`'s readouts), and the notes' other
+    numbers."""
+    import dataclasses
 
-    fs, n = 1024.0, 1024
-    source = Source()  # the page's opening tones: 1 at 50 Hz, 0.1 at 120 Hz
-    assert (n / fs, fs / n, fs / 2, fs / 2.56) == (1.0, 1.0, 512.0, 400.0)
-    from vib_tutorial.core.signals import FILTER_RATIO
+    from vib_tutorial.core.signals import FILTER_RATIO, Source, Window, window_props
+    from vib_tutorial.view_models import signals as v
+    from vib_tutorial.view_models.live_signals import blow_spectrum
 
+    s = v.SignalsState("", "")
+    m, ms = s.mass, s.sensor_mass
+    assert (m, ms, s.damping, s.force1, s.force2) == (
+        1.0,
+        0.01,
+        quoted("signals", "7.54"),
+        1.0,
+        quoted("signals", "0.1"),
+    )
+    assert s.stiffness == 35_000 + quoted("signals", "530.6")  # printed 35,530.6
+    assert (s.f1, s.f2, s.fs, s.block, s.window, s.overlap, s.averages) == (50, 120, 1024, 1024, Window.HANN, 50, 1)
+    # the body
+    assert v.natural_hz(s, loaded=False) == pytest.approx(30, abs=5e-4)
+    assert m + ms == quoted("signals", "1.01") and v.natural_hz(s) == pytest.approx(
+        quoted("signals", "29.85"), abs=0.005
+    )
+    assert v.zeta(s) == pytest.approx(quoted("signals", "0.0199"), abs=5e-5) and round(v.zeta(s), 2) == quoted(
+        "signals", "0.02"
+    )
+    # the truth: |A| at 50 and 120 Hz, near 1/(m + m_s) above the mode
+    w50, w120 = 2 * math.pi * 50, 2 * math.pi * 120
+    real, imag = s.stiffness - (m + ms) * w50**2, w50 * s.damping
+    assert (round(w50**2), round(real), round(imag), round(math.hypot(real, imag))) == (98_696, -64_152, 2_369, 64_196)
+    run = v.live(s)
+    big, small = run.tone_truth()
+    assert big.acceleration == pytest.approx(w50**2 / math.hypot(real, imag), rel=1e-5)
+    assert big.acceleration == pytest.approx(quoted("signals", "1.537"), abs=5e-4)
+    assert small.acceleration / small.force == pytest.approx(quoted("signals", "1.055"), abs=5e-4)
+    assert small.acceleration == pytest.approx(quoted("signals", "0.1055"), abs=5e-5) and 1 / (m + ms) == pytest.approx(
+        quoted("signals", "0.990"), abs=5e-4
+    )
+    # lines and the filter
+    assert (s.block / s.fs, s.fs / s.block, s.fs / 2, s.fs / FILTER_RATIO) == (1.0, 1.0, 512.0, 400.0)
     assert FILTER_RATIO == quoted("signals", "2.56")
-    assert 2.56 * 120 / fs == pytest.approx(quoted("signals", "0.3"))
+    source = Source()
+    assert 2.56 * 120 / s.fs == pytest.approx(quoted("signals", "0.3"))
     assert 0.3**16 * 1e9 == pytest.approx(quoted("signals", "4.3"), abs=0.05)
-    assert 2.56 * 624 / fs == pytest.approx(quoted("signals", "1.56"))
-    gains = source.gain(np.array([120.0, 400.0, 624.0]), fs, True)
-    assert gains[0] == pytest.approx(quoted("signals", "1.000"), abs=1e-8)
-    assert gains[1] == pytest.approx(1 / math.sqrt(2))
+    assert 2.56 * 624 / s.fs == pytest.approx(quoted("signals", "1.56"))
+    gains = source.gain(np.array([120.0, 400.0, 624.0]), s.fs, True)
+    assert gains[0] == pytest.approx(1, abs=1e-8) and gains[1] == pytest.approx(1 / math.sqrt(2))
     assert (1.56**16, gains[2], 20 * math.log10(gains[2])) == pytest.approx(
         (1230, quoted("signals", "0.0285"), -quoted("signals", "30.9")), rel=2e-3
     )
-    _, x = sample(source, fs, n, True)
-    spec = spectrum(x, fs, n, Window.HANN)
+    # started from rest: the first block, and the steady ones after
+    run.advance(1.01)  # the first block (0 to 1 s) shown
+    first = run.spectrum()
+    assert first is not None
+    assert float(np.sum(first.psd) * first.df) == pytest.approx(quoted("signals", "1.206"), abs=5e-4)
+    while run.t < 3.01:
+        run.advance(0.5)
+    spec = run.spectrum()
+    assert spec is not None
     props = window_props(Window.HANN)
-    assert (props.coherent_gain, props.enbw) == (0.5, 1.5)
-    readings = [
-        quoted("signals", "0.500"),
-        quoted("signals", "1.000"),
-        quoted("signals", "0.500"),
-        quoted("signals", "0.050"),
-        quoted("signals", "0.100"),
-        quoted("signals", "0.050"),
-    ]
-    assert spec.amplitude[[49, 50, 51, 119, 120, 121]] == pytest.approx(readings, abs=5e-4)
-    assert 20 * math.log10(spec.amplitude[50]) == pytest.approx(quoted("signals", "0.00"), abs=0.005)  # +0.00 dB
-    assert props.coherent_gain == quoted("signals", "0.5")
-    assert spec.amplitude[49] == pytest.approx(quoted("signals", "0.5"), abs=5e-4)
-    assert spec.amplitude[119] == pytest.approx(quoted("signals", "0.05"), abs=5e-4)
-    assert spec.amplitude[120] == pytest.approx(quoted("signals", "0.1"), abs=5e-4)
-    assert float(np.mean(x**2)) == pytest.approx(quoted("signals", "0.505"))
-    assert float(np.sum(spec.psd) * spec.df) == pytest.approx(quoted("signals", "0.505"))
-    assert (
-        spec.psd[50]
-        == pytest.approx(quoted("signals", "0.5") / quoted("signals", "1.5"))
-        == pytest.approx(quoted("signals", "0.333"), abs=5e-4)
+    assert (props.coherent_gain, props.coherent_gain * s.block, props.enbw) == (
+        quoted("signals", "0.5"),
+        512,
+        quoted("signals", "1.5"),
     )
-    assert 1 / math.sqrt(2) == pytest.approx(quoted("signals", "0.707"), abs=5e-4)
-    level = 20 * math.log10(1 / math.sqrt(2) / 1e-6)
-    assert (level, level - 20) == pytest.approx((quoted("signals", "117.0"), quoted("signals", "97.0")), abs=0.05)
+    assert spec.amplitude[[49, 50, 51, 119, 120, 121]] == pytest.approx(
+        [
+            quoted("signals", "0.769"),
+            quoted("signals", "1.537"),
+            quoted("signals", "0.769"),
+            quoted("signals", "0.0528"),
+            quoted("signals", "0.1055"),
+            quoted("signals", "0.0528"),
+        ],
+        abs=5e-4,
+    )
+    view = v.spectrum_view(run, s)
+    assert "reads 1.537 at 50 Hz (0.00 dB)" in view.note and "reads 0.1055 at 120 Hz (0.00 dB)" in view.note
+    assert 20 * math.log10(spec.amplitude[50] / big.acceleration) == pytest.approx(quoted("signals", "0.00"), abs=0.005)
+    mean_square = (big.acceleration**2 + small.acceleration**2) / 2
+    assert float(np.sum(spec.psd) * spec.df) == pytest.approx(mean_square, rel=1e-3)
+    assert mean_square == pytest.approx(quoted("signals", "1.187"), abs=5e-4)
+    assert big.acceleration**2 / 2 == pytest.approx(quoted("signals", "1.18"), abs=0.005)
+    assert spec.psd[50] == pytest.approx(big.acceleration**2 / 2 / 1.5, rel=1e-4)
+    assert spec.psd[50] == pytest.approx(quoted("signals", "0.788"), abs=5e-4)
+    assert (
+        "its power 1.18 (m/s²)² spread over 1.5 lines"
+        in v.spectrum_view(run, dataclasses.replace(s, scale=v.Scale.PSD)).note
+    )
+    # levels and bands
+    rms50, rms120 = big.acceleration / math.sqrt(2), small.acceleration / math.sqrt(2)
+    assert (rms50, rms120) == pytest.approx((quoted("signals", "1.087"), quoted("signals", "0.0746")), abs=5e-4)
+    levels = 20 * np.log10(np.array([rms50, rms120]) / 1e-6)
+    assert levels == pytest.approx([quoted("signals", "120.7"), quoted("signals", "97.5")], abs=0.05)
     third = 1000 * 10 ** np.array([-1.3, -0.9])
-    edges = np.array([third * 10**-0.05, third * 10**0.05])
+    edges = np.array([third * 10 ** -quoted("signals", "0.05"), third * 10 ** quoted("signals", "0.05")])
     assert edges.T.ravel() == pytest.approx(
         [quoted("signals", "44.7"), quoted("signals", "56.2"), quoted("signals", "112.2"), quoted("signals", "141.3")],
         abs=0.05,
     )
-    w50, w120 = 2 * math.pi * 50, 2 * math.pi * 120
-    assert (1000 / w50, 1e6 / w50**2, 100 / w120, 1e5 / w120**2) == pytest.approx(
-        (quoted("signals", "3.18"), quoted("signals", "10.1"), quoted("signals", "0.133"), quoted("signals", "0.176")),
-        rel=4e-3,
+    # integrated
+    a, b = big.acceleration, small.acceleration
+    assert (1000 * a / w50, 1e6 * a / w50**2, 1000 * b / w120, 1e6 * b / w120**2) == pytest.approx(
+        (quoted("signals", "4.89"), quoted("signals", "15.6"), quoted("signals", "0.140"), quoted("signals", "0.186")),
+        rel=2e-3,
     )
-    assert ((1 / w50**2) / (0.1 / w120**2), (120 / 50) ** 2) == pytest.approx(
-        (57.6, quoted("signals", "5.76")), rel=1e-3
+    assert (a / b, (120 / 50) ** 2) == pytest.approx((quoted("signals", "14.6"), quoted("signals", "5.76")), abs=0.05)
+    assert (a / w50**2) / (b / w120**2) == pytest.approx(84, abs=0.5)
+    # mass loading
+    assert 30 * math.sqrt(m / (m + ms)) == pytest.approx(quoted("signals", "29.85"), abs=0.005)
+    assert 1 - math.sqrt(0.5 / 0.53) == pytest.approx(quoted("signals", "2.9 %") / 100, abs=5e-4)
+    # the hammer: a half-sine of 100 N over 1 ms
+    assert (s.hammer, s.tip) == (100, quoted("signals", "0.001"))
+    blow = np.abs(blow_spectrum(s.hammer, s.tip, np.array([0.0, 333.0, 1500.0])))
+    assert blow[0] == pytest.approx(2 * 100 * 0.001 / math.pi) and blow[0] == pytest.approx(
+        quoted("signals", "0.064"), abs=5e-4
     )
+    assert 1 - blow[1] / blow[0] == pytest.approx(quoted("signals", "10 %") / 100, abs=0.005)
+    assert blow[2] / blow[0] < 1e-5 and quoted("signals", "1.5") / s.tip == 1500
     # the notes' other numbers: a drift, octave and third ratios
     drift = quoted("signals", "0.01")
     assert (drift * 10, 0.5 * drift * 10**2) == pytest.approx((quoted("signals", "0.1"), quoted("signals", "0.5")))

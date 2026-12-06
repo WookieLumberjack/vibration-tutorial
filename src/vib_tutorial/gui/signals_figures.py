@@ -1,4 +1,5 @@
-"""The Signals & spectra page's Theory figures (see `figures`): a seismic transducer in its case, and the octave and
+"""The Signals & spectra page's Theory figures (see `figures`): a block joined end to end as the DFT sees it (a whole
+number of cycles, and two and a half), a seismic transducer in its case on the body, and the octave and
 one-third-octave bands with the page's two default tones in them."""
 
 from __future__ import annotations
@@ -9,16 +10,45 @@ from . import figures as fig
 from .style import colors
 
 
+def wrap_svg() -> str:
+    """Two rows, each one block (solid) and its copies either side (dashed), as the DFT takes it to repeat: three
+    whole cycles join smoothly; two and a half jump at each join, which is the leakage."""
+    fg, muted, block, jump = colors.foreground, colors.muted, colors.mass[0], colors.force
+    width, x0 = 96.0, 11.0  # a block's width; the first copy's left
+
+    def row(y: float, cycles: float, label: str) -> str:
+        parts = [fig.text(x0, y - 26, label, fg, "start")]
+        for copy in range(3):
+            left = x0 + copy * width
+            points = [(left + width * i / 120, y - 16 * math.cos(2 * math.pi * cycles * i / 120)) for i in range(121)]
+            parts.append(
+                fig.curve(points, block if copy == 1 else muted, 1.8 if copy == 1 else 1.2, "" if copy == 1 else "3,3")
+            )
+            if copy:
+                parts.append(fig.line(left, y - 22, left, y + 22, muted, 1.0, dash="1,3"))
+        if cycles != round(cycles):
+            for copy in (1, 2):
+                left = x0 + copy * width
+                end = y - 16 * math.cos(2 * math.pi * cycles)  # where the last copy ended; the next starts at y − 16
+                parts.append(fig.line(left, end, left, y - 16, jump, 2.4))
+            parts.append(fig.text(x0 + 2 * width, y + 36, "a jump at each join", fg))
+        return "".join(parts)
+
+    body = row(46, 3.0, "3 cycles in the block: it joins on") + row(128, 2.5, "2.5 cycles: it jumps")
+    body += fig.text(x0 + 1.5 * width, 186, "one block, solid; its copies, dashed", muted)
+    return fig.svg(310, 196, body)
+
+
 def seismic_svg() -> str:
-    """A case fixed to the structure, moving y; inside, a mass m on a spring k and a damper c to the case's floor.
-    The sensor reads z, the mass's motion relative to the case."""
+    """A case fixed to the body, moving x with it; inside, a seismic mass m_s on a spring and a damper to the case's
+    floor. The sensor reads z, the mass's motion relative to the case."""
     fg, muted, mass = colors.foreground, colors.muted, colors.mass[0]
     left, right, top, floor = 70.0, 210.0, 20.0, 150.0
     my, mh = 48.0, 34.0  # the mass's top and height
     parts = [
         # the structure under the case
         fig.rect(left - 10, floor, right - left + 20, 22, fg, colors.background, 1.5),
-        fig.text(right + 18, floor + 16, "structure", fg, "start"),
+        fig.text(right + 18, floor + 16, "body", fg, "start"),
         # the case
         fig.line(left, floor, left, top, fg, 2.0),
         fig.line(right, floor, right, top, fg, 2.0),
@@ -26,18 +56,16 @@ def seismic_svg() -> str:
         fig.text(left + 6, top + 16, "case", muted, "start"),
         # the mass, its spring and damper down to the case's floor
         fig.rect(110, my, 60, mh, mass, mass, 2.0, opacity=0.25),
-        fig.math_label(140, my + 23, "m", fg),
+        fig.math_label(140, my + 23, "m<sub>s</sub>", fg),
         fig.upright(124, my + mh, floor, lambda a, b, x: fig.spring(a, b, x, fg, coils=4, amplitude=6.0)),
         fig.upright(156, my + mh, floor, lambda a, b, x: fig.damper(a, b, x, fg, half=6.0)),
-        fig.math_label(110, 122, "k", fg, "end"),
-        fig.math_label(170, 122, "c", fg, "start"),
         # z, relative to the case
         fig.line(172, my + mh / 2, 196, my + mh / 2, muted, 1.0, dash="2,2"),
         fig.arrow(190, my + mh / 2, 190, my - 6, colors.force, 1.5),
         fig.math_label(196, my + 2, "z", fg, "start"),
-        # y, the structure's motion
+        # x, the body's motion
         fig.arrow(46, floor + 10, 46, floor - 26, colors.force, 1.5),
-        fig.math_label(40, floor - 10, "y", fg, "end"),
+        fig.math_label(40, floor - 10, "x", fg, "end"),
     ]
     return fig.svg(310, 196, "".join(parts))
 
@@ -78,4 +106,4 @@ def bands_svg() -> str:
     return fig.svg(310, 184, "".join(parts))
 
 
-FIGURES = {"fig:seismic": seismic_svg, "fig:bands": bands_svg}
+FIGURES = {"fig:wrap": wrap_svg, "fig:seismic": seismic_svg, "fig:bands": bands_svg}
