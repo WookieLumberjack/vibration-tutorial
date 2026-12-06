@@ -18,7 +18,7 @@ def _ends(y: float) -> str:
 
 def beads_svg() -> str:
     """Above: a string fixed at both ends, in its first mode, μ per length under T. Below: the same cut into
-    N = 6 elements of length h, a bead of μh at each inner node, straight pieces between."""
+    N = 6 elements of length Δx, a bead of μΔx at each inner node, straight pieces between."""
     fg, muted, mass = colors.foreground, colors.muted, colors.mass[0]
     top, low, amp = 40.0, 112.0, 22.0
     span = RIGHT - LEFT
@@ -39,10 +39,50 @@ def beads_svg() -> str:
         fig.line(x2, low + 14, x2, low + 26, muted, 1.0),
         fig.arrow(x1 + (x2 - x1) / 2, low + 20, x2 - 1, low + 20, muted, 1.0),
         fig.arrow(x1 + (x2 - x1) / 2, low + 20, x1 + 1, low + 20, muted, 1.0),
-        fig.math_label((x1 + x2) / 2, low + 36, "h", fg),
-        fig.math_label(nodes[4][0] + 10, nodes[4][1] - 12, "μh", fg, "start"),
+        fig.math_label((x1 + x2) / 2, low + 36, "Δx", fg),
+        fig.math_label(nodes[4][0] + 10, nodes[4][1] - 12, "μΔx", fg, "start"),
     ]
     return fig.svg(340, 150, "".join(parts))
+
+
+def cell_svg() -> str:
+    """Two masses a cell: light beads m₁ and heavy beads m₂ in turn, Δx apart on the same springs k_e; a cell, 2Δx
+    long, bracketed. Above, the top of the lower branch (the light beads still, the heavy ones swinging); below, the
+    bottom of the upper one (the heavy beads still)."""
+    fg, muted, mass = colors.foreground, colors.muted, colors.mass[0]
+    gap = (RIGHT - LEFT) / 8
+    parts = []
+    for row, (y, still) in enumerate(((44.0, 1), (112.0, 0))):
+        xs = [LEFT + gap * j for j in range(9)]
+        heights = []
+        for j in range(9):
+            if j in (0, 8) or j % 2 == still:
+                heights.append(0.0)
+            else:
+                heights.append(16.0 * (1 if (j // 2) % 2 == 0 else -1))
+        points = [(x, y - h) for x, h in zip(xs, heights)]
+        parts.append(_ends(y))
+        parts.append(fig.line(LEFT, y, RIGHT, y, muted, 1.0, dash="3,3"))
+        parts.append(fig.curve(points, fg, 1.5))
+        for j, (x, yy) in enumerate(points[1:-1], start=1):
+            heavy = j % 2 == 0
+            parts.append(fig.circle(x, yy, 8.5 if heavy else 5.0, mass, fill=mass))
+        if row == 0:
+            parts += [
+                fig.math_label(xs[1], y - 14, "m<sub>1</sub>", fg),
+                fig.math_label(xs[2] + 22, y + 24, "m<sub>2</sub>", fg, "start"),
+                fig.math_label((xs[5] + xs[6]) / 2, y - 22, "k<sub>e</sub>", fg),
+            ]
+    x1, x2 = LEFT + gap * 3, LEFT + gap * 5
+    low = 140.0
+    parts += [
+        fig.line(x1, low - 6, x1, low + 6, muted, 1.0),
+        fig.line(x2, low - 6, x2, low + 6, muted, 1.0),
+        fig.arrow((x1 + x2) / 2, low, x2 - 1, low, muted, 1.0),
+        fig.arrow((x1 + x2) / 2, low, x1 + 1, low, muted, 1.0),
+        fig.math_label(x2 + 8, low + 5, "2Δx", fg, "start"),
+    ]
+    return fig.svg(340, 160, "".join(parts))
 
 
 def _pulse(centre: float, y: float, width: float, height: float, color: str) -> str:
@@ -136,4 +176,4 @@ def sections_svg() -> str:
     return fig.svg(340, 140, "".join(parts))
 
 
-FIGURES = {"fig:beads": beads_svg, "fig:step": step_svg, "fig:sections": sections_svg}
+FIGURES = {"fig:beads": beads_svg, "fig:cell": cell_svg, "fig:step": step_svg, "fig:sections": sections_svg}

@@ -646,6 +646,42 @@ def test_continuum_worked_example():
     assert c.exact_hz(11)[10] == pytest.approx(quoted("continuum", "906.5"), abs=0.05)
     assert 100 * err[Scheme.LUMPED][10] == pytest.approx(-quoted("continuum", "31 %"), abs=0.5)
     assert math.sqrt(c.tension * c.line_density) == pytest.approx(quoted("continuum", "0.684"), abs=0.0005)
+    # the page's readouts say the same: the Medium box's and the Mesh box's lines
+    from vib_tutorial.core.continuum import string_dispersion
+    from vib_tutorial.view_models import continuum as view
+
+    state = view.ContinuumState("", "")
+    assert "82.41 Hz" in view.info(state) and "0.684 N·s/m" in view.info(state)
+    assert math.pi / h == pytest.approx(quoted("continuum", "58.2"), abs=0.05)
+    assert "κ = π/Δx = 58.2 rad/m, 629.5 Hz" in view.mesh_text(state)
+    # shaken at 200 Hz: the string's wave and the beads', which the lumped curve puts a little further on
+    omega = 2 * math.pi * 200
+    assert omega / c.speed == pytest.approx(quoted("continuum", "11.8"), abs=0.05)
+    beads = 2 / h * math.asin(omega * h / (2 * c.speed))
+    assert beads == pytest.approx(quoted("continuum", "12.0"), abs=0.05)
+    assert float(string_dispersion(c, h, Scheme.LUMPED, beads)) == pytest.approx(omega)
+    # at 700 Hz, past the cut-off: cosh(αΔx/2) = ωΔx/2c, and the endless chain's own ratio from mass to mass
+    omega = 2 * math.pi * 700
+    assert omega * h / (2 * c.speed) == pytest.approx(quoted("continuum", "1.112"), abs=0.0005)
+    alpha_dx = 2 * math.acosh(omega * h / (2 * c.speed))
+    assert alpha_dx == pytest.approx(quoted("continuum", "0.938"), abs=0.0005)
+    k, m = c.tension / h, c.line_density * h
+    b = 2 - m * omega**2 / k  # x_(j+1) + x_(j−1) = b x_j: its roots r and 1/r
+    ratio = abs((b + math.sqrt(b * b - 4)) / 2)
+    assert ratio == pytest.approx(math.exp(-alpha_dx)) and ratio == pytest.approx(
+        quoted("continuum", "0.39"), abs=0.005
+    )
+    # two masses a cell, 3 to 1, the string's mass kept: the gap, and the upper branch's top at κ = 0
+    from vib_tutorial.core import continuum_bodies as cb
+
+    lo, hi = view.gap_hz(c, h, 3.0)
+    assert (lo, hi) == pytest.approx((quoted("continuum", "363.5"), quoted("continuum", "629.5")), abs=0.05)
+    m1, m2 = c.line_density * h / 2, 1.5 * c.line_density * h
+    assert (m1 + m2, m2 / m1) == pytest.approx((2 * c.line_density * h, 3.0))
+    assert hi == pytest.approx(c.speed / (math.pi * h))  # 2c/Δx: the even chain's cut-off
+    top = float(cb.diatomic_dispersion(c, h, 3.0, np.array([0.0]))[0, 1]) / (2 * math.pi)
+    assert top == pytest.approx(quoted("continuum", "726.9"), abs=0.05)
+    assert top == pytest.approx(math.sqrt(2 * k * (1 / m1 + 1 / m2)) / (2 * math.pi))
     # the notes' general claims: the cut-off error and a cantilever's ratios
     assert 2 / math.pi - 1 == pytest.approx(-quoted("continuum", "36 %") / 100, abs=0.005)
     import scipy.optimize

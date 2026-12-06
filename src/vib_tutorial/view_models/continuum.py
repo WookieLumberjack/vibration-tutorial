@@ -285,7 +285,7 @@ def info(state: ContinuumState) -> str:
         mass = m.surface_mass * m.area
         return f"√(D/ρh) = {number(m.scale, 4)} m²/s; the first mode at {f1}; mass {fmt(mass, 'kg', 3)}."
     if m.kind is Kind.BEAM:
-        speed = f"a = √(EI/ρA) = {number(m.speed, 4)} m²/s (ω = aκ²)"
+        speed = f"√(EI/ρA) = {number(m.speed, 4)} m²/s (ω = κ²√(EI/ρA))"
         if state.thick:
             speed += f"; L/h = {number(m.length / m.depth, 3)}"
     else:
@@ -318,7 +318,7 @@ def mesh_text(state: ContinuumState) -> str:
         return "A plate has no mesh here: its modes are its own."
     spec = mesh_spec(state)
     h = m.length / spec.elements
-    text = f"h = {fmt(h, 'm', 3)}; waves stop at κ = π/h = {number(math.pi / h, 3)} rad/m"
+    text = f"Δx = {fmt(h, 'm', 3)}; waves stop at κ = π/Δx = {number(math.pi / h, 3)} rad/m"
     if spec.cell_ratio != 1.0:
         lo, hi = gap_hz(m, h, spec.cell_ratio)
         return f"{text}. The two masses leave a gap from {fmt(lo, 'Hz', 4)} to {fmt(hi, 'Hz', 4)}."
