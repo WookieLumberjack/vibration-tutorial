@@ -846,10 +846,11 @@ def test_random_vibration_worked_example():
     from vib_tutorial.core.model import ChainSystem
     from vib_tutorial.core.random_vibration import Input, Output, Quantity, RandomInput, predict, rice
     from vib_tutorial.course import random_figures
-    from vib_tutorial.gui.random_vibration import RandomSetup
+    from vib_tutorial.course.random_trials import OPENING
+    from vib_tutorial.view_models.random_vibration import resolve
 
-    t = RandomSetup()
-    assert (t.kind, t.f_lo, t.f_hi, t.quantity, t.mass) == (Input.BASE, 0.0, 10.0, Quantity.ACCELERATION, -1)
+    t = resolve(OPENING, ChainSystem.uniform(4))
+    assert (t.kind, t.f_hi, t.quantity, t.index) == (Input.BASE, 10.0, Quantity.ACCELERATION, 3)
     assert t.level == quoted("random_vibration", "0.01")
     # the shaker example: 0.01 g²/Hz from 20 to 2000 Hz
     assert 0.01 * (2000 - 20) == pytest.approx(quoted("random_vibration", "19.8"))

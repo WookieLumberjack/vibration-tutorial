@@ -182,6 +182,7 @@ class LiveRandom:
         """A, B (a column a stream), the output's row and the trace's rows, from the chain and the input."""
         n, inp = self.n, self.input
         Af, bf, cf = band_filter(inp)
+        self._cf = cf
         nf = Af.shape[0]
         self.h = inp.step
         self.nf = nf
@@ -237,6 +238,7 @@ class LiveRandom:
     def reset(self) -> None:
         """Back to t = 0 at rest, nothing counted."""
         self.t = 0.0
+        self.dropped = 0.0  # s of the time last asked for that `advance` left out
         self.clock.reset()
         self._rng = np.random.default_rng(self.seed)
         self.jumps: list[Jump] = []
@@ -381,9 +383,11 @@ class LiveRandom:
     def step_size(self) -> float:
         return self.h
 
-    def advance(self, duration: float) -> int:
-        """Run on by `duration` (s): the steps taken."""
-        steps = self.clock.steps(duration, self.h, MAX_STEPS)
+    def advance(self, duration: float, most: int = MAX_STEPS) -> int:
+        """Run on by `duration` (s), in at most `most` steps (past them the rest is dropped, `dropped` s): the steps
+        taken."""
+        steps = self.clock.steps(duration, self.h, min(most, MAX_STEPS))
+        self.dropped = self.clock.dropped
         if steps == 0:
             return 0
         Phi, G0, G1 = self._update()
@@ -452,6 +456,19 @@ class LiveRandom:
     @property
     def fs(self) -> float:
         return sample_rate(self.input)
+
+    def acting(self) -> tuple[np.ndarray, float]:
+        """What the input does now: the force on each mass (N) and the base's acceleration (m/s²)."""
+        n, nf = self.n, self.nf
+        forces = np.zeros(n)
+        base = 0.0
+        for j in range(self.streams):
+            value = float(self._cf @ self.x[2 * n + 2 + j * nf : 2 * n + 2 + (j + 1) * nf])
+            if self.input.kind is Input.BASE:
+                base = value
+            else:
+                forces[j if self.input.kind is Input.FORCE_ALL else self.input.mass] = value
+        return forces, base
 
     def rms(self) -> float:
         """The response's RMS so far (about 0: the mean square)."""

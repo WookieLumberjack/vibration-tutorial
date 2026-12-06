@@ -28,45 +28,48 @@ lowers the mode it measures. The two channels' ratio, an FRF, is the [Virtual mo
 
 ## Random vibration
 
-The **Random vibration** page drives the chain with a stationary random input given by its power
-spectral density, flat over a band: a force on one mass or on every mass (N²/Hz), or the base's
-acceleration, as on a shaker table (g²/Hz). It follows the chain on the Simulation page, without its
-friction.
+The **Random vibration** page shakes the chain live with a stationary random input, its power spectral
+density flat over a band with Butterworth edges: a force on one mass or on every mass (N²/Hz), or the
+base's acceleration, as on a shaker table (g²/Hz; its band starts above 0 Hz, or the base would wander
+off). It follows the chain on the Simulation page, without its friction. On this page the chain can be
+changed as it runs, by the handles on its masses, springs and dampers or in the boxes, and that change
+stays on this page (Defaults puts back the chain it opened with). The run goes up to 100× real time,
+because a lightly damped mode takes minutes of record to resolve.
 
-- **The response's PSD**: exact, G<sub>y</sub> = H G<sub>u</sub> H<sup>H</sup>, for a mass's
-  displacement (relative to the base), its acceleration (absolute, in g) or a spring's force, with
-  the record's Welch estimate on top.
-- **The RMS**: the cumulative RMS √∫G df climbs a step at each mode, showing each one's share; its
-  end is the RMS, against the record's standard deviation and its expected scatter.
-- **Miles' equation**: each mode as a single oscillator under white input at its frequency, its RMS
-  √((π/2) f<sub>n</sub> Q G) through the mode shape, and the modes combined by SRSS, in a table beside
-  the exact RMS. It misses what isn't resonant, such as a forced mass's acceleration above the modes
-  (the mass line).
-- **The record**: the input synthesized to the PSD asked for, the chain stepped by the exact FOH
-  update, sized from the narrowest peak (four Welch lines across its half-power width, sixteen blocks),
-  with the block length and a new record at a click.
-- **Statistics** (*Statistics* tab): the record's values against the Gaussian (the fraction beyond
-  ±1, 2 and 3σ, skewness and kurtosis), and its peaks against Rice's distribution for the response's
-  irregularity α = ν₀/ν<sub>p</sub>. Rice's rates from the PSD's spectral moments, ν₀ = √(m₂/m₀) upward
-  zero crossings and ν<sub>p</sub> = √(m₄/m₂) peaks a second, sit beside the counts. Then the
-  expected largest peak over a stretch, Davenport's (independent crossings) and Vanmarcke's (crossings
-  clumped on a narrow band's envelope), against the record's stretches' largest values.
+- **The response as it runs**: a mass's displacement (relative to the base), its acceleration
+  (absolute, in g) or a spring's force, between ±σ and ±3σ of the exact RMS. Below it is the RMS so
+  far, settling toward the exact one within the scatter a record that long is expected to have,
+  1/(2√(BT)).
+- **The PSD** (*PSD* tab): the input's PSD, its band's edges dragged on the plot, and the response's,
+  exact (G<sub>y</sub> = H G<sub>u</sub> H<sup>H</sup>). Welch's estimate fills in on top of it block by
+  block. The cumulative RMS √∫G df climbs a step at each mode, showing each mode's share, beside
+  Miles' estimate.
+- **Statistics** (*Statistics* tab): the run's values against the Gaussian (the fraction beyond ±1, 2
+  and 3σ, skewness and kurtosis), and its peaks against Rice's distribution for the response's
+  irregularity α = ν₀/ν<sub>p</sub>. Rice's rates come from the PSD's spectral moments: ν₀ = √(m₂/m₀)
+  upward zero crossings and ν<sub>p</sub> = √(m₄/m₂) peaks a second, beside the counts. Then each
+  stretch's largest value against the expected largest peak, Davenport's (independent crossings) and
+  Vanmarcke's (crossings clumped on a narrow band's envelope).
+- **Miles' equation** (*Miles* tab): each mode as a single oscillator under the input at its frequency,
+  its RMS √((π/2) f<sub>n</sub> Q G) through the mode shape, and the modes combined by SRSS, beside the
+  exact RMS. It misses what isn't resonant, such as a forced mass's acceleration above the modes (the
+  mass line).
 - **Things to try**: a base shake, a force on the last mass, forces on every mass, the base spring's
-  force, a short record, coarse lines (the peak comes out low but the RMS keeps its area), and a
-  narrow band on mode 2.
+  force, coarse lines (the peak comes out low but the RMS keeps its area), a narrow band on mode 2, one
+  mode's Rayleigh peaks, and the largest peak over ten-minute stretches.
 
-![Random vibration page: the default chain's base shaken flat at 0.01 g²/Hz to 10 Hz. The input's PSD from the record lies on the level; the last mass's acceleration PSD peaks at the four modes, the 2621 s record's Welch estimate following the exact H G Hᴴ; the cumulative RMS climbs mostly at mode 1 to 0.9109 g, the record's 0.9108 g and Miles' 0.9129 g beside it; the Miles table gives mode 1 92 % of the mean square](images/random_vibration.png)
+![Random vibration page: the default chain's base shaken at 0.01 g²/Hz from 0.5 to 10 Hz for 20 minutes. The last mass's acceleration runs between ±1σ and ±3σ; its RMS so far, 0.885 g, has settled within its ±3.9 % scatter of the exact 0.907 g; 10 blocks of Welch's estimate lie on the exact PSD's four peaks, and the cumulative RMS climbs mostly at mode 1](images/random_vibration.png)
 
-Shaken at 0.01 g²/Hz, 0.32 g RMS, the default chain's last mass sees 0.91 g RMS, 92 % of its mean
-square from mode 1 (Q = 29). Miles' equation, mode by mode, is 0.2 % off; the simulated record's RMS
-is within its ±2.6 % scatter.
+Shaken at 0.01 g²/Hz, 0.31 g RMS, the default chain's last mass sees 0.91 g RMS, most of it from
+mode 1 (Q = 29). After 20 minutes the run's RMS is 0.885 g, within the ±3.9 % a record that long is
+expected to scatter by.
 
-![Random vibration page, the Statistics tab for the base spring's force: the record's values follow the Gaussian (31.7 % beyond ±1σ, 32.2 % measured; kurtosis 2.91), its peaks Rice's distribution for α = 0.66; Rice's 1.14 upward zero crossings and 1.74 peaks a second against the record's 1.14 and 1.73; over 60 s Davenport expects a largest peak of 3.11σ and Vanmarcke 2.84σ, and the record's 43 stretches of 60 s average 2.79σ](images/random_statistics.png)
+![Random vibration page, the Statistics tab for the base spring's force after 20 minutes: the run's values follow the Gaussian (30.5 % beyond ±1σ against 31.7 %; kurtosis 2.91), its peaks Rice's distribution; 1.13 upward zero crossings and 1.72 peaks a second against Rice's 1.15 and 1.74; each minute's largest value averages 2.75σ over 20 minutes, against Davenport's 3.11σ and Vanmarcke's 2.82σ](images/random_statistics.png)
 
-The force in the spring that carries the chain off the base crosses zero 1.14 times a second, as Rice
-says from its spectrum. Over a minute Davenport expects its largest peak at 3.11σ; but most of it is
-mode 1, a narrow band whose peaks come in clumps, and Vanmarcke's 2.84σ is closer to the record's
-2.79σ.
+The force in the spring that carries the chain off the base crosses zero about 1.1 times a second, as
+Rice predicts from its spectrum. Over a minute Davenport expects its largest peak at 3.11σ. But most of
+the force is mode 1, a narrow band whose peaks come in clumps, and Vanmarcke's 2.82σ is closer to the
+2.75σ the run averages.
 
 ---
 
