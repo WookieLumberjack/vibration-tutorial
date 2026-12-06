@@ -6,7 +6,7 @@ aliases. An optional anti-alias filter (an 8-pole Butterworth at f_s/2.56, appli
 so it is exact for tones and quasi-static for the chirp) runs before the sampler. `spectrum` takes blocks of
 N samples, windows them, and averages them (Welch, with overlap) as a peak amplitude spectrum (corrected by
 the window's coherent gain, so a tone on a line reads its amplitude) or a one-sided PSD (corrected by its
-noise power, so noise reads its density whatever the window). `window_table` gives each window's coherent
+noise power, so noise reads its density whatever the window): `block_power` and `scaled` are its two halves, which the live analyzer adds a block at a time. `window_table` gives each window's coherent
 gain, noise bandwidth, scalloping loss and highest sidelobe, worked out from the window itself.
 
 `base_excited` is a transducer: a seismic mass on a spring and damper in a case on the structure, reading its
@@ -175,6 +175,23 @@ def blocks_needed(block: int, averages: int, overlap: float) -> int:
     return block + (averages - 1) * step
 
 
+def block_power(x: np.ndarray, w: np.ndarray) -> np.ndarray:
+    """|X|² of one block windowed by w: the line powers an average adds up."""
+    return np.abs(np.fft.rfft(w * x)) ** 2
+
+
+def scaled(power: np.ndarray, fs: float, w: np.ndarray, blocks: int) -> Spectrum:
+    """Averaged line powers (`block_power`'s mean) as a peak amplitude spectrum and a one-sided PSD."""
+    block = w.size
+    one_sided = np.full(power.size, 2.0)
+    one_sided[0] = 1.0
+    if block % 2 == 0:
+        one_sided[-1] = 1.0
+    amplitude = np.sqrt(power) * one_sided / np.sum(w)  # 2|X|/Σw: a tone on a line reads its amplitude
+    psd = power * one_sided / (fs * np.sum(w * w))
+    return Spectrum(np.fft.rfftfreq(block, 1.0 / fs), amplitude, psd, blocks, fs / block)
+
+
 def spectrum(x: np.ndarray, fs: float, block: int, kind: Window, overlap: float = 0.0) -> Spectrum:
     """Averaged spectra of x over blocks of `block` samples (Welch): the peak amplitude and the PSD."""
     w = window(kind, block)
@@ -183,19 +200,11 @@ def spectrum(x: np.ndarray, fs: float, block: int, kind: Window, overlap: float 
     power = np.zeros(block // 2 + 1)
     count = 0
     for s in starts:
-        X = np.fft.rfft(w * x[s : s + block])
-        power += np.abs(X) ** 2
+        power += block_power(x[s : s + block], w)
         count += 1
     if count == 0:
         raise ValueError("the record is shorter than one block")
-    power /= count
-    one_sided = np.full(power.size, 2.0)
-    one_sided[0] = 1.0
-    if block % 2 == 0:
-        one_sided[-1] = 1.0
-    amplitude = np.sqrt(power) * one_sided / np.sum(w)  # 2|X|/Σw: a tone on a line reads its amplitude
-    psd = power * one_sided / (fs * np.sum(w * w))
-    return Spectrum(np.fft.rfftfreq(block, 1.0 / fs), amplitude, psd, count, fs / block)
+    return scaled(power / count, fs, w, count)
 
 
 def spectrogram(

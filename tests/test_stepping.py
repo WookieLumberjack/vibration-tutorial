@@ -89,6 +89,7 @@ def test_every_simulator_is_a_stepper():
     from vib_tutorial.view_models.live_mass import LiveMass
     from vib_tutorial.view_models.live_pendulum import LivePendulum
     from vib_tutorial.view_models.live_rigid_body import LiveRigidBody
+    from vib_tutorial.view_models.live_signals import LiveSignals
 
     simulators += [
         TopSimulator(Motion(Top(), 60.0, 0.3)),
@@ -104,6 +105,7 @@ def test_every_simulator_is_a_stepper():
         LiveIntegration(),  # Numerical integration's true motion and two schemes' runs
         LiveContinuum(Setup(CONTINUA[0].continuum)),  # Continuous systems' continuum and its mesh
         LiveFrame(cantilever()),  # Frame builder's frame
+        LiveSignals(),  # Signals & spectra's shaken mass, its accelerometer and analyzer
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__

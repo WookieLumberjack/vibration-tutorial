@@ -7,7 +7,7 @@ the virtual modal test's chain, the OMA and random-vibration records and the sho
 way. A defective Φ (a free chain's rigid-body λ = 0, at a small h) has no diagonal form to trust: then `FohSteps`
 steps z itself.
 
-A record from a given state, `respond` (and `free`, with no input), steps the update directly, in Rust
+A record from a given state, `respond` (and `free`, with no input; `run` on an update a stepper keeps), steps the update directly, in Rust
 (`native.LinearSteps`, an input at a time, the states added) where it's built and in Python otherwise
 (`respond_reference`): the One mass pages, the bounce–pitch car, the quarter-car's drive, the frame's loads, the
 complex modes' free decays and the double pendulum's linear swing.
@@ -63,6 +63,12 @@ def free(A: np.ndarray, h: float, steps: int, z0: np.ndarray) -> np.ndarray:
     n = A.shape[0]
     zero = np.zeros((n, 1))
     return _steps(scipy.linalg.expm(A * h), zero, zero, np.zeros((steps + 1, 1)), z0)
+
+
+def run(Phi, G0, G1, u: np.ndarray, z0: np.ndarray | None = None) -> np.ndarray:
+    """`respond`'s steps on an update already discretized (`foh_discretize`), for a stepper that keeps its own:
+    the states (len(u), n), z[0] = z0."""
+    return _steps(Phi, G0, G1, np.asarray(u, dtype=float).reshape(len(u), -1), z0)
 
 
 def _steps(Phi, G0, G1, u: np.ndarray, z0: np.ndarray | None) -> np.ndarray:
