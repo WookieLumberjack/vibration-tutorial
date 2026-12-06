@@ -39,7 +39,7 @@ def _notes_in(module: str) -> list[str]:
 
     source = Path(importlib.import_module(module).__file__ or "").read_text(encoding="utf-8")
     found = re.findall(r'load_notes\(\s*"([a-z_]+)"', source)
-    for name in re.findall(r"from \.(\w+) import [^\n]*\b(?:THEORY|NOTES)_HTML\b", source):
+    for name in re.findall(r"from \.(\w+) import (?:\([^)]*|[^\n]*)\b(?:THEORY|NOTES)_HTML\b", source):
         found += _notes_in(module.rsplit(".", 1)[0] + "." + name)
     return found
 

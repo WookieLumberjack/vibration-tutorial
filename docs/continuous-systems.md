@@ -22,7 +22,7 @@ which of the mesh's modes to trust.
   height in color and its nodal lines. Each end fixed or free (a beam's clamped, pinned or free), or the
   string's or bar's right end *Matched*: a dashpot that takes every wave away.
 - **The mesh**: 1 to 200 elements, linear for the string and bar and Hermite cubics for the beam, its
-  mass *lumped* (beads on a string, or the first page's chain), *consistent* or *mixed*, or *two a
+  mass *lumped* (beads on a string, or the Simulation page's chain), *consistent* or *mixed*, or *two a
   cell*, light and heavy beads in turn, which open a gap no wave crosses. A *joint* to a heavier
   stretch, dragged along the body, reflects (Z₁ − Z₂)/(Z₁ + Z₂) of a wave and passes 2Z₁/(Z₁ + Z₂).
   A plate has no mesh here.
@@ -31,7 +31,7 @@ which of the mesh's modes to trust.
   every control changes as it runs, the motion carrying on from where it is.
 - **Dispersion** (tab): shaking the end at f lands a point for each body once its swing has settled,
   its wavenumber read off the pattern; drag the frequency line to land another. Past the mesh's
-  cut-off, κ = π/h, the wave doesn't travel and its point is hollow. *Show the theory* draws each
+  cut-off, κ = π/Δx, the wave doesn't travel and its point is hollow. *Show the theory* draws each
   body's curve (and a beam's consistent mesh's second branch, or the two-a-cell mesh's two).
 - **Mesh error** (tab): each mode's frequency error with each mass scheme against its number, and
   the chosen mode's against the number of elements on log scales, with the slope.

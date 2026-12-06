@@ -97,7 +97,7 @@ TRIALS = (
         "Past the cut-off",
         "Shaken at 700 Hz, above the beads' cut-off at 629.5 Hz: the string carries the wave, but on the beads "
         "the shaking dies within a few beads, each swinging against its neighbors. Its point lands hollow, at "
-        "<m>κ = π/h</m>: a wave that doesn't travel.",
+        "<m>κ = π/Δx</m>: a wave that doesn't travel.",
         shake=True,
         freq_hz=700.0,
         theory=True,
@@ -105,7 +105,7 @@ TRIALS = (
     ContinuumState(
         "A ruler's overtones",
         "300 mm of a 1 mm steel ruler over a desk's edge, flicked at its tip: 9.28 Hz, then 58.2 and 163 Hz, "
-        "not whole multiples. A beam's waves are dispersive, <m>ω = aκ<sup>2</sup></m>, so the short ones run "
+        "not whole multiples. A beam's waves are dispersive, <m>ω = κ<sup>2</sup>√(EI/ρA)</m>, so the short ones run "
         "ahead and the flick's shape doesn't come back.",
         start=Start.PLUCK,
         start_at=1.0,
@@ -255,8 +255,8 @@ def _lumped_mode(rng: np.random.Generator) -> Question:
         f"A string fixed at both ends (c = 100 m/s, 1 m long) is modeled as {n_el} lumped elements (beads on "
         f"springs). Where does the model put mode {n}?",
         f,
-        f"The mesh's modes sit on its dispersion curve at the exact κ<sub>n</sub> = nπ/L: ω = (2c/h) sin(κh/2) "
-        f"with h = {number(1 / n_el)} m, so f = (c/πh) sin(nπ/2N) = {number(f)} Hz, below the exact "
+        f"The mesh's modes sit on its dispersion curve at the exact κ<sub>n</sub> = nπ/L: ω = (2c/Δx) sin(κΔx/2) "
+        f"with Δx = {number(1 / n_el)} m, so f = (c/πΔx) sin(nπ/2N) = {number(f)} Hz, below the exact "
         f"{number(exact)} Hz by {number(100 * (1 - f / exact))} %.",
         unit="Hz",
         tolerance=0.005,
@@ -273,7 +273,7 @@ def _cut_off(rng: np.random.Generator) -> Question:
         f"A 1 m string with a wave speed of {sig(speed, 6)} m/s is cut into {n_el} lumped elements. What is the "
         "highest frequency a wave on the endless chain of such elements can have (its cut-off)?",
         f,
-        f"ω = (2c/h) sin(κh/2) tops out at κh = π: ω = 2c/h, f = c/πh = {sig(speed, 6)}/(π × {number(h)}) = "
+        f"ω = (2c/Δx) sin(κΔx/2) tops out at κΔx = π: ω = 2c/Δx, f = c/πΔx = {sig(speed, 6)}/(π × {number(h)}) = "
         f"{number(f)} Hz. Nothing faster travels on the mesh.",
         unit="Hz",
         setup=_of(_string(), n_el, theory=True),
@@ -318,12 +318,12 @@ def _halved_elements(rng: np.random.Generator) -> Question:
     return Question(
         "A string's lumped mesh is refined to elements half as long. What happens to its low modes' frequency errors?",
         0,
-        "They fall to a quarter: the lumped error is −(κh)²/24 for long waves, second order in h. (The mixed "
+        "They fall to a quarter: the lumped error is −(κΔx)²/24 for long waves, second order in Δx. (The mixed "
         "mass's falls 16 times.)",
         choices=("They fall to a quarter", "They halve", "They fall 16 times"),
         why=(
             "",
-            "The lumped mesh's error is second order in the element's length, (κh)²/24: half the length, a "
+            "The lumped mesh's error is second order in the element's length, (κΔx)²/24: half the length, a "
             "quarter of the error.",
             "That's the mixed mass, whose error is fourth order. The lumped mesh's is second order: a quarter.",
         ),
@@ -336,15 +336,15 @@ def _beam_overtones(rng: np.random.Generator) -> Question:
     return Question(
         "A guitar string's overtones are whole multiples of its fundamental. Are a cantilever beam's?",
         0,
-        "No: 1 : 6.27 : 17.5. Bending waves are dispersive, ω = aκ², and the clamped and free ends give a "
+        "No: 1 : 6.27 : 17.5. Bending waves are dispersive, ω = κ²√(EI/ρA), and the clamped and free ends give a "
         "transcendental equation for κ, not a whole number of half wavelengths.",
         choices=("No: 1 : 6.27 : 17.5", "Yes: 1 : 2 : 3", "Yes, the odd ones: 1 : 3 : 5"),
         why=(
             "",
             "That's a string's: its waves travel at one speed whatever their length. Bending waves are "
-            "dispersive, ω = aκ², so a beam's overtones spread far wider and aren't whole multiples.",
+            "dispersive, ω = κ²√(EI/ρA), so a beam's overtones spread far wider and aren't whole multiples.",
             "Odd multiples are a string or bar fixed at one end and free at the other. Bending waves are "
-            "dispersive, ω = aκ², and a beam's overtones spread far wider.",
+            "dispersive, ω = κ²√(EI/ρA), and a beam's overtones spread far wider.",
         ),
         setup=_of(Continuum(Kind.BEAM, 1.0, End.CLAMPED, End.FREE), 8, start=Start.PLUCK, start_at=1.0),
         predict=True,
@@ -372,7 +372,7 @@ def _mesh_spec(rng: np.random.Generator) -> Question:
         f"Mesh a string fixed at both ends with lumped masses: the fewest elements that get mode {n} within "
         f"{sig(most, 6)} %.",
         0,
-        f"The lumped error is about −(κh)²/24 with κ = nπ/L and h = L/N: (nπ/N)²/24 ≤ {sig(most / 100, 6)} needs "
+        f"The lumped error is about −(κΔx)²/24 with κ = nπ/L and Δx = L/N: (nπ/N)²/24 ≤ {sig(most / 100, 6)} needs "
         f"N ≥ nπ/√(24 × {sig(most / 100, 6)}) ≈ {number(n * math.pi / math.sqrt(24 * most / 100))}, so {fewest} "
         "elements (the Mesh error tab plots the errors).",
         setup=_of(c, n + 1, mode=n, tab=TAB_ERRORS),
@@ -571,10 +571,10 @@ def _diatomic_gap(rng: np.random.Generator) -> Question:
         f"{sig(ratio, 6)} times the light, the pairs keeping the string's mass. Where does its stop band start "
         "(the lower branch's top)?",
         lo,
-        f"At the band's edge, κ·2h = π, the light beads stand still and the heavy ones swing on their two springs: "
-        f"ω² = 2k/m<sub>2</sub>, k = T/h = {number(k)} N/m and m<sub>2</sub> = 2μh·{sig(ratio, 6)}/"
+        f"At the band's edge, κ·2Δx = π, the light beads stand still and the heavy ones swing on their two springs: "
+        f"ω² = 2k<sub>e</sub>/m<sub>2</sub>, k<sub>e</sub> = T/Δx = {number(k)} N/m and m<sub>2</sub> = 2μΔx·{sig(ratio, 6)}/"
         f"(1 + {sig(ratio, 6)}) = {number(m2 * 1e3)} g, so f = {number(lo)} Hz. (The upper branch starts at "
-        f"√(2k/m<sub>1</sub>)/2π = {number(math.sqrt(2 * k / m1) / TWO_PI)} Hz.)",
+        f"√(2k<sub>e</sub>/m<sub>1</sub>)/2π = {number(math.sqrt(2 * k / m1) / TWO_PI)} Hz.)",
         unit="Hz",
         setup=_of(c, n_el, masses=Masses.TWO, cell_ratio=float(ratio), theory=True, shake=True, freq_hz=rounded(lo, 2)),
     )

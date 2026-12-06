@@ -359,7 +359,7 @@ REFERENCES = (
     Reference(
         "graff",
         "Graff 1975",
-        "K. F. Graff, <i>Wave Motion in Elastic Solids</i>, 1975 (Dover reprint, 1991)",
+        "K. F. Graff, <i>Wave Motion in Elastic Solids</i>, Ohio State University Press, 1975 (Dover reprint, 1991)",
         "waves in strings, bars, beams and plates: reflection, impedance and dispersion, worked in full",
     ),
     Reference(

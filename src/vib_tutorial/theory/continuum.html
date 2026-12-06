@@ -13,13 +13,15 @@ beam, and it's needed for every structure a later page meshes.</p>
 <li trial="8" problem="plate-mode">find a plate's modes and their nodal lines.</li>
 </goals>
 <h3><a name="from-a-chain"></a>From a chain to a continuum</h3>
-<p>Cut a string, a bar or a beam of length <m>L</m> into <m>N</m> equal elements of length <m>h = L/N</m> and it
+<p>Cut a string, a bar or a beam of length <m>L</m> into <m>N</m> equal elements of length <m>Δx = L/N</m> and it
 becomes a chain of masses and springs, with about <m>N</m> modes where the continuum has infinitely many. A
 string under tension <m>T</m>, with mass <m>μ</m> per length, becomes a string of beads: masses
-<m>μh</m> on massless pieces of string, each pulling sideways like a spring of <m>T/h</m>. A bar (Young's modulus
-<m>E</m>, section <m>A</m>, density <m>ρ</m>) becomes the <a href="page:sim_page">Simulation page</a>'s chain, <m>k = EA/h</m> and
-<m>m = ρAh</m>. How good are their modes? The clearest way to compare them with the continuum is through the
-waves each can carry.</p>
+<m>m<sub>e</sub> = μΔx</m> on massless pieces of string, each pulling sideways like a spring of
+<m>k<sub>e</sub> = T/Δx</m>. A bar (Young's modulus <m>E</m>, section <m>A</m>, density <m>ρ</m>) becomes the
+<a href="page:sim_page">Simulation page</a>'s chain, <m>k<sub>e</sub> = EA/Δx</m> and <m>m<sub>e</sub> = ρAΔx</m>.
+How good are their modes? The clearest way to compare them with the continuum is through the waves each can
+carry. The page runs both side by side, the continuum above and its mesh below: drag either to pluck them both,
+click to tap them, or shake the left end.</p>
 <table width="100%"><tr><td align="center"><img src="fig:beads" width="340" height="150"></td></tr></table>
 
 <h3><a name="continuum-waves"></a>The continuum's waves</h3>
@@ -32,91 +34,112 @@ on its ends the same way. Both give the <b>wave equation</b> <cite>dalembert</ci
 <p>A wave <m>e<sup>i(κx − ωt)</sup></m> of wavenumber <m>κ = 2π/λ</m> solves it when <m>ω = cκ</m>, with</p>
 <eq>c = \sqrt{T/\mu} \quad\text{or}\quad c = \sqrt{E/\rho}</eq>
 <p>Every wavelength travels at the same speed: the medium is <b>non-dispersive</b>, so a pulse keeps its shape.
-D'Alembert's solution says so directly: any <m>w = r(x − ct) + l(x + ct)</m> solves it, a shape running right
-and another running left, unchanged.</p>
+D'Alembert's solution says so directly: any <m>w = w<sup>+</sup>(x − ct) + w<sup>−</sup>(x + ct)</m> solves it,
+a shape running right and another running left, unchanged.</p>
 <p>A beam's bending <cite>euler-1744</cite> is resisted by its stiffness <m>EI</m> (<m>I</m> the section's second
 moment of area), through the fourth derivative:</p>
-<eq>\rho A\,w_{tt} = -EI\,w_{xxxx}, \qquad \omega = a\kappa^2, \quad a = \sqrt{EI/\rho A}</eq>
+<eq>\rho A\,w_{tt} = -EI\,w_{xxxx}, \qquad \omega = \kappa^2\sqrt{EI/\rho A}</eq>
 <p>Short waves outrun long ones (the beam is <b>dispersive</b>), and a pulse spreads into ripples.</p>
 <p>A mode is a standing wave that fits the ends. Fixed at both ends, a whole number of half wavelengths fits:
 <m>κ<sub>n</sub> = nπ/L</m> and <m>f<sub>n</sub> = nc/2L</m>, every overtone a whole multiple (a guitar
 string). Fixed at one end and free at the other, an odd number of quarters: <m>f<sub>n</sub> = (2n −
-1)c/4L</m>, 1 : 3 : 5. A beam's ends give a transcendental equation for <m>β = κ</m>, for a cantilever</p>
+1)c/4L</m>, 1 : 3 : 5. A beam's ends give a transcendental equation for its wavenumbers <m>β<sub>n</sub></m>,
+for a cantilever</p>
 <eq>\cos\beta L\,\cosh\beta L = -1</eq>
-<p>whose roots are <m>β<sub>n</sub>L</m> = 1.875, 4.694, 7.855, …, and mode <m>n</m> is at <m>aβ<sub>n</sub><sup>2</sup></m> rad/s, so its overtones are no multiples at all: 1 : 6.27 :
-17.5.</p>
+<p>whose roots are <m>β<sub>n</sub>L</m> = 1.875, 4.694, 7.855, …, and mode <m>n</m> is at
+<m>β<sub>n</sub><sup>2</sup>√(EI/ρA)</m> rad/s, so its overtones are no multiples at all: 1 : 6.27 : 17.5.</p>
 
 <h3><a name="dispersion"></a>The chain's waves</h3>
-<p>On an endless chain of masses <m>m = μh</m> joined by springs <m>k = T/h</m>, mass <m>j</m> obeys</p>
-<eq>m\,\ddot x_j = k\,(x_{j+1} - 2x_j + x_{j-1})</eq>
-<p>Try the continuum's wave sampled at the masses, <m>x<sub>j</sub> = e<sup>i(κjh − ωt)</sup></m>. The
-neighbors are the same wave a step <m>h</m> along, so the bracket is <m>(2 cos κh − 2)x<sub>j</sub> =
-−4 sin<sup>2</sup>(κh/2) x<sub>j</sub></m>, and with <m>k/m = c<sup>2</sup>/h<sup>2</sup></m>
-<cite>brillouin</cite>,</p>
-<eq>\omega = \frac{2c}{h}\,\sin\frac{\kappa h}{2}</eq>
-<p>For long waves (<m>κh ≪ 1</m>) the sine is its argument and <m>ω = cκ</m>: the chain is the continuum.
-Shorter waves go slower, and at <m>κh = π</m>, two elements a wavelength, the curve tops out at <m>2c/h</m>: the
-chain's <b>cut-off</b>. Nothing faster can travel on it, and its <b>group velocity</b>, the speed a pulse's
-energy travels at,</p>
-<eq>c_g = \frac{\mathrm{d}\omega}{\mathrm{d}\kappa} = c\,\cos\frac{\kappa h}{2}</eq>
-<p>falls to zero there. A wave beyond <m>κ = π/h</m> looks, at the masses, exactly like a longer one
+<p>On an endless chain of masses <m>m<sub>e</sub> = μΔx</m> joined by springs <m>k<sub>e</sub> = T/Δx</m>, mass
+<m>j</m> obeys</p>
+<eq>m_e\,\ddot x_j = k_e\,(x_{j+1} - 2x_j + x_{j-1})</eq>
+<p>Try the continuum's wave sampled at the masses, <m>x<sub>j</sub> = e<sup>i(κjΔx − ωt)</sup></m>. The
+neighbors are the same wave a step <m>Δx</m> along, so the bracket is <m>(2 cos κΔx − 2)x<sub>j</sub> =
+−4 sin<sup>2</sup>(κΔx/2) x<sub>j</sub></m>, and with <m>k<sub>e</sub>/m<sub>e</sub> =
+c<sup>2</sup>/Δx<sup>2</sup></m> <cite>brillouin</cite>,</p>
+<eq>\omega = \frac{2c}{\Delta x}\,\sin\frac{\kappa\Delta x}{2}</eq>
+<p>For long waves (<m>κΔx ≪ 1</m>) the sine is its argument and <m>ω = cκ</m>: the chain is the continuum.
+Shorter waves go slower, and at <m>κΔx = π</m>, two elements a wavelength, the curve tops out at <m>2c/Δx</m>:
+the chain's <b>cut-off</b>. Its <b>group velocity</b>, the speed a pulse's energy travels at,</p>
+<eq>c_g = \frac{\mathrm{d}\omega}{\mathrm{d}\kappa} = c\,\cos\frac{\kappa\Delta x}{2}</eq>
+<p>falls to zero there. A wave beyond <m>κ = π/Δx</m> looks, at the masses, exactly like a longer one
 (aliasing): the chain can't tell them apart.</p>
+<p>Shaken faster than the cut-off, the chain can't carry a wave at all. Its masses then swing against their
+neighbors, each a little less than the last: <m>x<sub>j</sub> ∝ (−1)<sup>j</sup> e<sup>−αjΔx</sup></m>, and the
+same bracket, now <m>−(2 + 2 cosh αΔx)x<sub>j</sub></m>, gives</p>
+<eq>\cosh\frac{\alpha\Delta x}{2} = \frac{\omega\Delta x}{2c}</eq>
+<p>The swing dies within a few masses of the end that's shaken (an <b>evanescent</b> wave), and the faster the
+shaking, the sooner. Nothing travels, so no energy is carried away.</p>
 <p>A chain with ends has the same modes as the continuum in shape: the sampled standing waves, at the same
 <m>κ<sub>n</sub></m>. Its frequencies are the dispersion curve's at those <m>κ<sub>n</sub></m>, so the low modes
-come out nearly right, and the high ones, crowding toward <m>κ = π/h</m>, far too low. Expanding the sine,
+come out nearly right, and the high ones, crowding toward <m>κ = π/Δx</m>, far too low. Expanding the sine,
 the lumped string's error is</p>
-<eq>\frac{\sin(\kappa h/2)}{\kappa h/2} - 1 \approx -\frac{(\kappa h)^2}{24}</eq>
+<eq>\frac{\sin(\kappa\Delta x/2)}{\kappa\Delta x/2} - 1 \approx -\frac{(\kappa\Delta x)^2}{24}</eq>
 <p>to begin with, and −36 % at the cut-off (<m>2/π − 1</m>).</p>
+<p>The <i>Dispersion</i> tab is built from the run: shake the left end at <m>f</m> and, once each body's swing
+has settled, the page reads the wave's length off its swing along the body and a point lands at
+<m>(κ, f)</m> for each. Drag the frequency line and another pair lands. Past the cut-off the mesh's point lands
+hollow at <m>κ = π/Δx</m>, a swing that doesn't travel.</p>
 
 <h3><a name="two-masses"></a>Two masses a cell</h3>
 <p>Let the beads alternate, light <m>m<sub>1</sub></m> and heavy <m>m<sub>2</sub></m>, on the same springs
-<m>k</m>. The chain repeats every two beads, a cell <m>2h</m> long, and its waves come in two branches. On the
-lower one neighbors swing together, as on the even chain; on the upper one each light bead swings against its
-heavy neighbors. Between the lower branch's top, <m>√(2k/m<sub>2</sub>)</m>, where the light beads stand still,
-and the upper's bottom, <m>√(2k/m<sub>1</sub>)</m>, where the heavy ones do, no wave travels at all: a
-<b>stop band</b>. Shaken in it, the chain's swing dies away from the end it's shaken at.</p>
+<m>k<sub>e</sub></m> (the page keeps the string's mass: <m>m<sub>1</sub> + m<sub>2</sub> = 2μΔx</m>). The chain
+repeats every two beads, a cell <m>2Δx</m> long. The same trial wave, a cell along, now has two amplitudes, one
+for each kind of bead, and the two equations give two frequencies for each <m>κ</m> <cite>brillouin</cite>:</p>
+<eq>\frac{\omega^2}{k_e} = \frac{1}{m_1} + \frac{1}{m_2} \pm \sqrt{\Bigl(\frac{1}{m_1} - \frac{1}{m_2}\Bigr)^2 + \frac{4\cos^2\kappa\Delta x}{m_1 m_2}}</eq>
+<p>The lower sign is the <b>lower branch</b>, on which neighbors swing together, as on the even chain: for long
+waves it's the string again. The upper sign is the <b>upper branch</b>, on which each light bead swings against
+its heavy neighbors. At the cell's cut-off, <m>κ = π/2Δx</m>, the cosine is zero and the two branches end at</p>
+<eq>\omega = \sqrt{2k_e/m_2} \quad\text{and}\quad \omega = \sqrt{2k_e/m_1}</eq>
+<p>the first with the light beads still, the second with the heavy ones still (the figure, above and below).
+Between them no wave travels at
+all: a <b>stop band</b>. Shaken in it, the chain's swing dies away from the end it's shaken at, as past the even
+chain's cut-off. A chain built of repeated cells is a filter, and its gaps are what a periodic structure (a
+ribbed panel, a railway track on its sleepers, a crystal's atoms) is designed for, or must be checked for.</p>
+<table width="100%"><tr><td align="center"><img src="fig:cell" width="340" height="160"></td></tr></table>
 
 <h3><a name="mass-schemes"></a>Lumped and consistent masses</h3>
 <p>Lumping is one way to share an element's mass out: half to each end. The finite element method's
 <b>consistent</b> mass <cite>archer</cite> takes it from the same straight-line shape functions as the stiffness,
 <m>ψ<sub>1</sub> = 1 − ξ</m> and <m>ψ<sub>2</sub> = ξ</m>, <m>ξ</m> the fraction of the way along it: each
-entry is <m>ρAh</m> times the integral over <m>ξ</m> of two of them multiplied (<m>∫ψ<sub>1</sub><sup>2</sup>dξ</m> =
+entry is <m>ρAΔx</m> times the integral over <m>ξ</m> of two of them multiplied (<m>∫ψ<sub>1</sub><sup>2</sup>dξ</m> =
 1/3, <m>∫ψ<sub>1</sub>ψ<sub>2</sub>dξ</m> = 1/6):</p>
-<eq>M_e = \frac{\rho A h}{6}\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \qquad K_e = \frac{EA}{h}\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}</eq>
-<p>The mesh is then a Rayleigh–Ritz approximation <cite>ritz</cite> (its shapes the straight-line pieces), and every
-frequency is an upper bound. Each mass now feels its neighbors' accelerations too, and the same sampled wave
-gives</p>
-<eq>\omega^2 = \frac{c^2}{h^2}\,\frac{2(1 - \cos\kappa h)}{1 - (1 - \cos\kappa h)/3}</eq>
-<p>which is high by <m>(κh)<sup>2</sup>/24</m> for long waves: the same as lumping's error, the other way. Their
-average, the <b>mixed</b> mass, cancels it, and its error goes as <m>(κh)<sup>4</sup></m>. A mode's
-<m>κh = nπ/N</m>, so halving the elements' length cuts the lumped or consistent error 4 times
-(<m>N<sup>−2</sup></m>) and the mixed 16 times (<m>N<sup>−4</sup></m>): the <i>Mesh error</i> tab's convergence plot
-shows the slopes, <m>p</m> = 2 or 4.</p>
-<p>A beam's elements are cubics in its deflection (Hermite's), with a deflection and a slope at each node. Its
-consistent mass is far better than its lumped one (<m>N<sup>−4</sup></m> against <m>N<sup>−2</sup></m>), and here
-averaging only halves the lumped error. With two unknowns a node, the endless mesh has two waves for each
-<m>κ</m>: the bending wave, and a second branch far above it in which the slopes swing against the deflections,
-which the continuum doesn't have. Lumped, the slopes carry no mass, and are condensed out exactly.</p>
+<eq>M_e = \frac{\rho A \Delta x}{6}\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \qquad K_e = \frac{EA}{\Delta x}\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}</eq>
+<p>The mesh is then a Rayleigh–Ritz model <cite>ritz</cite>, its shapes the straight-line pieces, and so every
+frequency is an upper bound (the <a href="page:sim_page#rayleigh-quotient">Simulation page</a>'s argument).
+Each mass now feels its neighbors' accelerations too, and the same sampled wave gives</p>
+<eq>\omega^2 = \frac{c^2}{\Delta x^2}\,\frac{2(1 - \cos\kappa\Delta x)}{1 - (1 - \cos\kappa\Delta x)/3}</eq>
+<p>which is high by <m>(κΔx)<sup>2</sup>/24</m> for long waves: the same as lumping's error, the other way. Their
+average, the <b>mixed</b> mass, cancels it, and its error goes as <m>(κΔx)<sup>4</sup></m>. A mode's
+<m>κΔx = nπ/N</m>, so halving the elements' length cuts the lumped or consistent error 4 times
+(<m>N<sup>−2</sup></m>) and the mixed 16 times (<m>N<sup>−4</sup></m>): the <i>Mesh error</i> tab's convergence
+plot shows the slopes, <m>p</m> = 2 or 4.</p>
+<p>A beam's elements are cubics in its deflection (Hermite's), with a deflection and a slope at each node; the
+<a href="page:frame_page#elements">Frame builder</a> page, next, writes out their matrices. Its consistent mass
+is far better than its lumped one (<m>N<sup>−4</sup></m> against <m>N<sup>−2</sup></m>), and here averaging only
+halves the lumped error. With two unknowns a node, the endless mesh has two waves for each <m>κ</m>: the bending
+wave, and a second branch far above it in which the slopes swing against the deflections, which the continuum
+doesn't have. Lumped, the slopes carry no mass, and are condensed out exactly.</p>
 
 <h3><a name="reflections"></a>Waves and reflections</h3>
-<p>Pluck the string, or tap it, and the continuum and the mesh carry the same start side by side. On a string or bar the
-continuum's pulse keeps its shape, and comes back from a fixed end upside down (the end must stay still, so
-the reflection cancels it there) and from a free end upright (doubling there). On the mesh the pulse is made
+<p>Pluck the string, or tap it, and the continuum and the mesh carry the same start side by side. On a string or
+bar the continuum's pulse keeps its shape, and comes back from a fixed end upside down (the end must stay still,
+so the reflection cancels it there) and from a free end upright (doubling there). On the mesh the pulse is made
 of waves the mesh carries at their own speeds: lumped, its short waves go slow, and the pulse leaves ripples
 behind it; consistent, they go fast and the ripples lead. Nothing shorter than two elements travels at all.
 With few elements across the pulse, it falls apart.</p>
 <p>What a wave meets reflects some of it, set by the <b>impedance</b> <m>Z</m>, the force a wave needs per unit
-of velocity. For a wave <m>r(x − ct)</m> on a string the sideways force is <m>−Tw<sub>x</sub> = −Tr′</m> and
-the velocity <m>−cr′</m>, so</p>
+of velocity. For a wave <m>w<sup>+</sup>(x − ct)</m> on a string the sideways force is <m>−Tw<sub>x</sub> =
+−Tw<sup>+</sup>′</m> and the velocity <m>−cw<sup>+</sup>′</m>, so</p>
 <eq>Z = T/c = \sqrt{T\mu} \quad\text{(string)}, \qquad Z = \rho c A \quad\text{(bar)}</eq>
 <p>A <b>dashpot</b> <m>c<sub>d</sub></m> on the end at <m>x = L</m> must take the string's force,
-<m>−Tw<sub>x</sub> = c<sub>d</sub>w<sub>t</sub></m>. With an incoming <m>r</m> and an outgoing <m>l = Rr</m> there,
-the incoming wave pushes with <m>Z</m> times its velocity and the outgoing with <m>−Z</m> times its own, so
-<m>Z(1 − R) = c<sub>d</sub>(1 + R)</m>:</p>
+<m>−Tw<sub>x</sub> = c<sub>d</sub>w<sub>t</sub></m>. With an incoming <m>w<sup>+</sup></m> and an outgoing
+<m>w<sup>−</sup> = Rw<sup>+</sup></m> there, the incoming wave pushes with <m>Z</m> times its velocity and the
+outgoing with <m>−Z</m> times its own, so <m>Z(1 − R) = c<sub>d</sub>(1 + R)</m>:</p>
 <eq>R = \frac{Z - c_d}{Z + c_d}</eq>
 <p><m>c<sub>d</sub> = Z</m> is a <b>matched</b>, non-reflecting end, which absorbs the wave as an endless medium
 would carry it off; <m>c<sub>d</sub> → ∞</m> is a fixed end (<m>R = −1</m>), <m>c<sub>d</sub> = 0</m> a free
-one (<m>R = 1</m>). A <b>step</b> from <m>Z<sub>1</sub></m> to <m>Z<sub>2</sub></m> is the same, with the second
+one (<m>R = 1</m>). A <b>joint</b> from <m>Z<sub>1</sub></m> to <m>Z<sub>2</sub></m> is the same, with the second
 medium as the dashpot. Its deflection and force must match across the joint, and that gives</p>
 <eq>R = \frac{Z_1 - Z_2}{Z_1 + Z_2}, \qquad \tau = \frac{2Z_1}{Z_1 + Z_2}</eq>
 <p>upside down into something heavier. The energy is shared <m>R<sup>2</sup> : τ<sup>2</sup>Z<sub>2</sub>/Z<sub>1</sub></m>,
@@ -125,15 +148,14 @@ which add to 1.</p>
 <p>The mesh's impedance is the continuum's only for long waves: a dashpot matched to the continuum reflects the
 mesh's short ones. That is why an absorbing boundary on a model is never quite silent, and why the mesh's high
 modes, the short waves, are the ones not to trust.</p>
-<p>A beam's bending waves are dispersive on the continuum too, <m>ω = aκ<sup>2</sup></m>: a bump released on it
-spreads into ripples. Their group velocity <m>2aκ</m> is twice their phase speed <m>aκ</m>, so the short ones run
-ahead at twice the speed of waves twice as long.</p>
+<p>A beam's bending waves are dispersive on the continuum too, <m>ω = κ<sup>2</sup>√(EI/ρA)</m>: a bump released
+on it spreads into ripples. Their group velocity, <m>2κ√(EI/ρA)</m>, is twice their phase speed, so the short
+ones run ahead at twice the speed of waves twice as long.</p>
 
 <h3><a name="thick-beams"></a>When a beam is thick</h3>
-<p>The beam above (Euler and Bernoulli's)
-assumes that plane sections stay plane <i>and normal to the axis</i>, and that only the axis's sideways motion
-has inertia. On a simply supported beam of length <m>L</m> every theory's modes are the sines
-<m>w = sin κx</m>, <m>κ = nπ/L</m>, and Euler–Bernoulli's frequencies are</p>
+<p>The beam above (Euler and Bernoulli's) assumes that plane sections stay plane <i>and normal to the axis</i>,
+and that only the axis's sideways motion has inertia. On a simply supported beam of length <m>L</m> every
+theory's modes are the sines <m>w = sin κx</m>, <m>κ = nπ/L</m>, and Euler–Bernoulli's frequencies are</p>
 <eq>\omega_{\mathrm{EB}} = \kappa^2\sqrt{EI/\rho A}</eq>
 <p>Both assumptions fail once a wavelength is no longer long against the depth <m>h</m>:</p>
 <ul>
@@ -160,15 +182,17 @@ rectangle <m>I/A = h<sup>2</sup>/12</m>, and to first order in <m>(κh)<sup>2</s
 <eq>\frac{\omega_{\text{Timoshenko}}}{\omega_{\mathrm{EB}}} \approx 1 - \frac{(\kappa h)^2}{24}\Bigl(1 + \frac{E}{\kappa_s G}\Bigr)</eq>
 <p>The 1 is the rotary inertia's share and <m>E/κ<sub>s</sub>G</m> the shear's, about three times as much. The
 correction depends on the wavelength over the depth: under 2 % for the first mode of a beam with
-<m>L/h</m> = 10, a quarter by the fifth.</p>
+<m>L/h</m> = 10, a quarter by the fifth. Check <i>Thick</i> on a beam and the page runs it by Timoshenko's
+frequencies; its mesh stays Euler–Bernoulli's, so shaken high enough the two bodies' wavelengths part.</p>
 
 <h3><a name="dispersion-limit"></a>Waves that can't outrun sound</h3>
-<p>Euler–Bernoulli's bending wave has <m>ω = κ<sup>2</sup>√(EI/ρA)</m>, so its speed <m>c = ω/κ</m> grows without
+<p>Euler–Bernoulli's bending wave has <m>ω = κ<sup>2</sup>√(EI/ρA)</m>, so its speed <m>ω/κ</m> grows without
 limit as <m>κ</m> does. A real beam can't carry a disturbance faster than its material's waves, and Timoshenko's
-doesn't. As <m>κ → ∞</m> its two roots' speeds tend to the material's two wave speeds,</p>
-<eq>c_b = \sqrt{E/\rho}, \qquad c_s = \sqrt{\kappa_s G/\rho}</eq>
-<p>the bending branch to the lower, the shear wave's <m>c<sub>s</sub></m>, and the thickness-shear branch to the
-bar's <m>c<sub>b</sub></m>. At <m>κ = 0</m> the thickness-shear branch starts at a cut-off,
+doesn't. As <m>κ → ∞</m> its two roots' speeds tend to the material's two wave speeds, the longitudinal and the
+shear,</p>
+<eq>c_L = \sqrt{E/\rho}, \qquad c_s = \sqrt{\kappa_s G/\rho}</eq>
+<p>the bending branch to the lower, the shear wave's <m>c<sub>s</sub></m>, and the thickness-shear branch to
+<m>c<sub>L</sub></m>. At <m>κ = 0</m> the thickness-shear branch starts at a cut-off,
 <m>ω = √(κ<sub>s</sub>GA/ρI)</m>, below which it doesn't travel. Wherever a beam is driven with wavelengths near
 its depth (impact, high-frequency machinery, ultrasonics), Timoshenko is the model to use.</p>
 
@@ -184,51 +208,76 @@ their squares' sum:</p>
 <eq>\omega_{mn} = \pi^2\Bigl(\frac{m^2}{a^2} + \frac{n^2}{b^2}\Bigr)\sqrt{\frac{D}{\rho h}}</eq>
 <p>Mode <m>(m, n)</m> has <m>m − 1</m> nodal lines across <m>a</m> and <m>n − 1</m> across <m>b</m>. A clamped
 circle of radius <m>a</m>, in polar coordinates <m>r, θ</m>, has the modes</p>
-<eq>\Bigl[J_n\Bigl(\frac{\lambda r}{a}\Bigr) - \frac{J_n(\lambda)}{I_n(\lambda)}\,I_n\Bigl(\frac{\lambda r}{a}\Bigr)\Bigr]\cos n\theta</eq>
+<eq>\Bigl[J_n(\beta r) - \frac{J_n(\beta a)}{I_n(\beta a)}\,I_n(\beta r)\Bigr]\cos n\theta</eq>
 <p>where <m>J<sub>n</sub></m> and <m>I<sub>n</sub></m> are Bessel functions, ordinary and modified. Each sits at
-<m>ω = λ<sup>2</sup>√(D/ρh)/a<sup>2</sup></m>, with <m>λ</m> a root of the clamped edge's equation
-<cite>leissa</cite>. It has <m>n</m> nodal diameters, and a nodal circle for each root past the first. When two
-modes share a frequency (a square plate's <m>(m, n)</m> and <m>(n, m)</m>, a circle's <m>cos nθ</m> and
-<m>sin nθ</m>), every mix of them is a mode too: Chladni's sand figures <cite>chladni</cite> are such mixes on
-free plates.</p>
+<m>ω = β<sup>2</sup>√(D/ρh)</m>, with <m>βa</m> a root of the clamped edge's equation <cite>leissa</cite>: the
+plate's wavenumbers, as a beam's <m>β<sub>n</sub></m> are. It has <m>n</m> nodal diameters, and a nodal circle for
+each root past the first. When two modes share a frequency (a square plate's <m>(m, n)</m> and <m>(n, m)</m>, a
+circle's <m>cos nθ</m> and <m>sin nθ</m>), every mix of them is a mode too: Chladni's sand figures
+<cite>chladni</cite> are such mixes on free plates.</p>
+<p>The page draws the plate from above, its height in color and its nodal lines black. Pushed at a point near a
+mode's frequency, it settles into that mode's pattern. A plate's waves run every way at once, so the
+<i>Dispersion</i> tab only draws its curve, <m>ω = κ<sup>2</sup>√(D/ρh)</m>, a beam's law; and the page meshes
+no plate.</p>
 
 <h3><a name="modal-density"></a>Modal density</h3>
-<p>Count the modes below <m>f</m>. Each rectangle's mode is a point <m>(mπ/a, nπ/b)</m> in the plane of
-wavenumbers, one to every <m>π<sup>2</sup>/S</m> of it (<m>S = ab</m> the area). The modes below <m>ω</m> lie
-inside a quarter circle of radius <m>κ</m>, with <m>κ<sup>2</sup> = ω√(ρh/D)</m>, so there are about</p>
+<p>Count the modes below <m>f</m>. A string's or bar's are one every <m>f<sub>1</sub></m>, so
+<m>N(f) ≈ 2Lf/c</m>: evenly spaced, <m>2L/c</m> per hertz. A beam's are one to every <m>π/L</m> of
+wavenumber, <m>N = κL/π</m> with <m>κ ∝ √f</m>, so they spread apart. Each rectangle's mode is a point
+<m>(mπ/a, nπ/b)</m> in the plane of wavenumbers, one to every <m>π<sup>2</sup>/S</m> of it (<m>S = ab</m> the
+area). The modes below <m>ω</m> lie inside a quarter circle of radius <m>κ</m>, with
+<m>κ<sup>2</sup> = ω√(ρh/D)</m>, so there are about</p>
 <eq>N(f) \approx \frac{\pi\kappa^2/4}{\pi^2/S} = \frac{S}{4\pi}\,\omega\sqrt{\frac{\rho h}{D}}</eq>
 <p>That grows in proportion to <m>f</m>, so a plate has a constant modal density,
-<m>dN/df = (S/2)√(ρh/D)</m> modes per hertz, whatever its shape (the edges change only the next term). A beam's
-modes are one to every <m>π/L</m> of a line, <m>N = κL/π</m> with <m>κ ∝ √f</m>, so they spread apart; a
-room's or a solid's count grows as <m>f<sup>3</sup></m>, so its modes crowd together. At high frequencies, with
-many modes in every band, mode-by-mode analysis gives way to energy and statistics (statistical energy
-analysis, on the <a href="page:acoustics_page">Vibro-acoustics</a> page, later).</p>
+<m>dN/df = (S/2)√(ρh/D)</m> modes per hertz, whatever its shape (the edges change only the next term). A room's
+or a solid's count grows as <m>f<sup>3</sup></m>, so its modes crowd together. At high frequencies, with many
+modes in every band, mode-by-mode analysis gives way to energy and statistics (statistical energy analysis, on
+the <a href="page:acoustics_page">Vibro-acoustics</a> page, later). The <i>Modes per hertz</i> tab counts the
+medium's modes and its mesh's against these lines.</p>
+
+<h3><a name="computing"></a>How the page computes it</h3>
+<p>Both bodies are exact at every instant, not stepped by a scheme. The continuum is a sum of its modes, each
+swinging in closed form (a plate's too); with a matched end or a joint, which leave a string or bar no modes, it is
+d'Alembert's two waves carried along, scattered at the ends and the joint by the <m>R</m> and <m>τ</m> above. The
+mesh is a sum of its own modes, or of its state's when a dashpot damps it unevenly. A thick beam takes
+Timoshenko's frequencies on Euler–Bernoulli's mode shapes: exact for a simply supported beam, whose shapes are
+the same sines, and an approximation for any other ends. A change while it runs carries each body on from its
+shape: a heavier medium keeps its momentum, a stiffer one its shape, and a new mesh leaves the continuum alone.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on the guitar's low E string: <m>L</m> = 0.648 m at <m>T</m> = 73 N, with <m>μ</m> = 6.40 g/m,
-cut into 12 lumped, consistent and mixed elements. Its wave speed and fundamental are</p>
+cut into 12 lumped elements. Its wave speed and fundamental, which the <i>Medium</i> box reads out, are</p>
 <eq>c = \sqrt{73/0.0064} = 106.8\ \text{m/s}, \qquad f_1 = \frac{c}{2L} = 82.41\ \text{Hz}</eq>
-<p>The elements are <m>h</m> = 0.054 m long, and mode <m>n</m> has <m>κ<sub>n</sub>h = nπ/12</m>. Mode 1,
-24 elements a wavelength, has <m>κh</m> = 0.262, so the lumped mesh is <m>(κh)<sup>2</sup>/24</m> = 0.29 % low:
-82.17 Hz, and the consistent 0.29 % high, 82.64 Hz. The mixed mesh's 82.41 Hz is out by 0.001 %. At mode 6,
-<m>κh = π/2</m> and four elements a wavelength, the lumped mode is</p>
+<p>and its impedance <m>√(Tμ)</m> = 0.684 N·s/m: the dashpot that would end this string without an echo. The
+elements are <m>Δx</m> = 0.054 m long, so the mesh's waves stop at <m>κ = π/Δx</m> = 58.2 rad/m, where the
+lumped beads' curve tops out at <m>c/πΔx</m> = 629.5 Hz (the <i>Mesh</i> box's line).</p>
+<p>Mode <m>n</m> has <m>κ<sub>n</sub>Δx = nπ/12</m>. Mode 1, 24 elements a wavelength, has <m>κΔx</m> = 0.262,
+so the lumped mesh is <m>(κΔx)<sup>2</sup>/24</m> = 0.29 % low: 82.17 Hz; with consistent masses it would be
+0.29 % high, 82.64 Hz, and with mixed 82.41 Hz, out by 0.001 %. At mode 6, <m>κΔx = π/2</m> and four elements a
+wavelength, the lumped mode is</p>
 <eq>f_6 = 6f_1\,\frac{\sin(\pi/4)}{\pi/4} = 494.4 \times 0.900 = 445\ \text{Hz}</eq>
 <p>10.0 % low; the consistent is 10.3 % high and the mixed 1.4 % low. The 12 elements, held at both ends, have
-11 free nodes and so 11 modes. The lumped cut-off is <m>c/πh</m> = 629.5 Hz, and its mode 11 sits just below it at
-624.2 Hz, 31 % under the string's 906.5 Hz. The impedance is <m>√(Tμ)</m> = 0.684 N·s/m: the dashpot that would
-end this string without an echo.</p>
-
-
-<p>Take a simply supported steel beam (<m>E</m> = 210 GPa, <m>ν</m> = 0.3, <m>ρ</m> = 7850 kg/m³),
-1 m long, 100 mm deep and 50 mm wide, on mode 1. Then <m>A</m> = 0.005 m², <m>I</m> = 4.167 × 10⁻⁶ m⁴ and</p>
+11 free nodes and so 11 modes; the lumped mode 11 sits just below the cut-off at 624.2 Hz, 31 % under the
+string's 906.5 Hz.</p>
+<p>Shaken at 200 Hz, the string's wave is <m>κ = ω/c</m> = 11.8 rad/m. The beads' is a little shorter: from
+<m>sin(κΔx/2) = ωΔx/2c</m>, 12.0 rad/m. Shaken at 700 Hz, past the cut-off, <m>ωΔx/2c</m> = 1.112, so
+<m>αΔx</m> = 0.938: each bead swings against the last at 0.39 of its swing.</p>
+<p>With two masses a cell, 3 to 1 (<m>m<sub>2</sub> = 3m<sub>1</sub></m>, <m>m<sub>1</sub> = μΔx/2</m>), the
+gap runs from <m>√(2k<sub>e</sub>/m<sub>2</sub>)</m> to <m>√(2k<sub>e</sub>/m<sub>1</sub>)</m>: 363.5 to
+629.5 Hz. With these masses the gap's top, <m>√(2k<sub>e</sub>/m<sub>1</sub>) = 2c/Δx</m>, is the even chain's
+cut-off, and the upper branch climbs from it to 726.9 Hz at <m>κ = 0</m>. Joined halfway to a string of twice the impedance, a wave meets <m>R</m> = −1/3 and passes
+<m>τ</m> = 2/3.</p>
+<p>The thick-beam trial is a simply supported steel beam (<m>E</m> = 210 GPa, <m>ν</m> = 0.3,
+<m>ρ</m> = 7850 kg/m³), 1 m long, 100 mm deep and 50 mm wide. On mode 1, <m>A</m> = 0.005 m²,
+<m>I</m> = 4.167 × 10⁻⁶ m⁴ and</p>
 <eq>\sqrt{EI/\rho A} = 149.3\ \text{m}^2/\text{s}, \qquad \kappa = \pi\ \text{rad/m}</eq>
 <eq>\omega_1 = \pi^2 \times 149.3 = 1474\ \text{rad/s}, \quad 234.5\ \text{Hz}</eq>
 <p>With <m>(κh)<sup>2</sup>/12</m> = 0.00822, rotary inertia alone gives 233.6 Hz. <m>G</m> = 80.8 GPa and
 <m>κ<sub>s</sub>G</m> = 67.3 GPa, so <m>E/κ<sub>s</sub>G</m> = 3.12 and shear alone gives 231.6 Hz. The
 first-order formula gives <m>1 − 0.00411 × 4.12</m> = 0.9831 of 234.5 Hz, 230.5 Hz; the determinant's
 root, Timoshenko's, is 230.7 Hz, 1.64 % below Euler–Bernoulli. The thickness-shear root at
-<m>κ = π</m> is 16.4 kHz, just above its cut-off, 16.1 kHz. The wave speeds are <m>c<sub>b</sub></m> = 5172 m/s and
-<m>c<sub>s</sub></m> = 2928 m/s.</p>
+<m>κ = π</m> is 16.4 kHz, just above its cut-off, 16.1 kHz. The wave speeds are <m>c<sub>L</sub></m> = 5172 m/s
+and <m>c<sub>s</sub></m> = 2928 m/s.</p>
 <p>The plate trials use a 600 × 400 mm steel plate 3 mm thick: <m>D</m> = 519 N·m, <m>ρh</m> = 23.55 kg/m² and
 <m>√(D/ρh)</m> = 4.696 m²/s. Mode (1, 1) is at <m>π<sup>2</sup>(1/0.36 + 1/0.16)</m> × 4.696 = 418.4 rad/s,
 66.6 Hz, and the plate has <m>(0.24/2)/4.696</m> = 0.026 modes per hertz, one every 39 Hz.</p>
@@ -237,15 +286,14 @@ root, Timoshenko's, is 230.7 Hz, 1.64 % below Euler–Bernoulli. The thickness-s
 <p>Each sets up the medium and its mesh and sets them going (Things to try, under the controls):</p>
 <!--TRIALS-->
 <takeaways>
-<li>A mesh is a low-pass filter on the continuum: it carries the long waves correctly, its short ones too slowly (lumped) or too fast (consistent), and nothing shorter than two elements.</li>
-<li>Its low modes are good and its top modes are artefacts of the mesh: ten elements a wavelength (<m>κh</m> ≈ 0.63) keeps a string's lumped error under 2 %, and the rule of thumb is 6 to 10.</li>
+<li>A mesh is a low-pass filter on the continuum: it carries the long waves correctly, its short ones too slowly (lumped) or too fast (consistent), and nothing shorter than two elements; shaken past its cut-off, its swing dies within a few masses.</li>
+<li>Its low modes are good and its top modes are artifacts of the mesh: ten elements a wavelength (<m>κΔx</m> ≈ 0.63) keeps a string's lumped error under 2 %, and the rule of thumb is 6 to 10.</li>
 <li>A consistent mass makes the mesh Rayleigh–Ritz (upper bounds); mixing lumped and consistent cancels the leading error.</li>
+<li>Two masses a cell split the waves into two branches with a stop band between, where nothing travels.</li>
 <li>Waves reflect at every change of impedance; a matched dashpot absorbs them.</li>
-<li>Shear deflection and rotary inertia lower a beam's frequencies once a wavelength nears the depth; Timoshenko's beam keeps both, the shear about three times the rotation.</li>
-<li>Euler–Bernoulli's bending waves speed up without limit; Timoshenko's level off at the shear wave's speed.</li>
-<li>A plate's modes have nodal lines in two directions; modes sharing a frequency mix into Chladni's figures.</li>
-<li>A plate has a constant modal density, <m>(S/2)√(ρh/D)</m> per hertz; a beam's thins out as <m>1/√f</m>.</li>
+<li>Shear deflection and rotary inertia lower a beam's frequencies once a wavelength nears the depth; Timoshenko's beam keeps both, and its waves level off at the shear wave's speed.</li>
+<li>A plate's modes have nodal lines in two directions, and come at a constant <m>(S/2)√(ρh/D)</m> per hertz; a beam's thin out as <m>1/√f</m>.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>mk_mesh g h_el section rho mu_line w_u x wavenumber lambda_wave dispersion_w beam_wave n_mode shape_fn p_order dalembert Z_imp refl_coef G_nu kappa_s h_thick w_psi omega_mn c_bs D_plate plate_ab mn_modes r_theta bessel lambda_plate N_count</notation>
+<notation>mk_mesh g h_el section rho mu_line w_u x wavenumber lambda_wave dispersion_w alpha_decay beta_n n_mode shape_fn p_order dalembert Z_imp refl_coef G_nu kappa_s h_thick w_psi omega_mn c_bs D_plate plate_ab mn_modes r_theta bessel lambda_plate N_count</notation>
 <reading>graff rao-continuous inman leissa</reading>
