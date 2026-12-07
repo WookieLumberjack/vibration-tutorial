@@ -58,7 +58,7 @@ A new page touches several places. Each is checked by a test, but here is the li
    pages before it.
 5. The main window's protocols in `gui/main_window.py`, if the window calls something new
    on it.
-6. `tests/test_gui_smoke.py`'s `test_lesson_pages_trials_and_tabs` list, and the notes'
+6. `tests/smoke/test_smoke_window.py`'s `test_lesson_pages_trials_and_tabs` list, and the notes'
    numbers in `tests/numbers/test_numbers_<notes file>.py`.
 7. Optional: `PROBLEMS` for the Practice window, with `load_setup`.
 8. A `##` section in its group's `docs/<group>.md`, and a line in the README's Contents.

@@ -7,7 +7,7 @@ mode keeps its color: filled dots for points on the chain as it is, hollow ones 
 (dashed); a dotted line at the damper's present c.
 
 Working on it: the widget only draws; what lands and when is the page's (`SimulationPage._land`), the sweep behind
-the curves runs in its `Recompute`. `tests/test_gui_smoke.py` checks a value changed on the tab lands a point and
+the curves runs in its `Recompute`. `tests/smoke/test_smoke_modes.py` checks a value changed on the tab lands a point and
 Defaults puts the tab back.
 """
 

@@ -20,7 +20,7 @@ It holds the page and its methods weakly (`weakref.WeakMethod`), and is a QObjec
 a bound method held strongly would keep the window alive through C++ (see `weak`).
 
 Working on it: `tests/test_frame_loop.py` checks the timing, the show/hide and the weak references;
-`test_gui_smoke.py`'s frame test runs it on the pages that use it.
+`tests/smoke/test_smoke_plots.py`'s frame test runs it on the pages that use it.
 """
 
 from __future__ import annotations

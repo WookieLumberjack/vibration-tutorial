@@ -16,7 +16,7 @@ hands the page each train it builds (`built`); the start-up, its controls and it
 (`torsional_startup_view.StartUpView`), which the page gives each new train; and this page, which holds the
 train and its modes and draws the interference diagram, the response, the drawing and the mode shapes. The
 page keeps `start`, `running`, `pause_button` and `loop` for the main window and the tests (its one motion is
-the start-up). `test_torsional_page` and `test_torsional_start_up` in `test_gui_smoke.py` check it.
+the start-up). `test_torsional_page` and `test_torsional_start_up` in `tests/smoke/test_smoke_rotating.py` check it.
 """
 
 from __future__ import annotations

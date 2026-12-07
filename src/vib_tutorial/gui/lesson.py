@@ -11,7 +11,7 @@
   `TabRoom` (room for the right-hand tabs and the notes), `theory` (the Theory tab's `NotesBrowser`).
 - Re-exported for the pages: `fmt` and `db` (`view_models/text.py`), `LiveLabel`.
 
-Working on it: no module of its own; `tests/test_gui_smoke.py` (`test_lesson_pages_trials_and_tabs`, the
+Working on it: no module of its own; `tests/smoke/test_smoke_window.py` (`test_lesson_pages_trials_and_tabs`, the
 TrialCombo and RunButton tests), `test_drag.py` and `test_plots.py` check its pieces through the pages.
 """
 

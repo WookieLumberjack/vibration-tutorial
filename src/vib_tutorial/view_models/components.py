@@ -4,7 +4,7 @@ A run's ω, L or τ, as its three components in the axes picked and its size, or
 entries: the page works out the vector or the tensor in those axes from its own record, and `series` names and
 lays out the curves. The widget is `gui/components_tab.py`.
 
-Working on it: `tests/test_gui_smoke.py`'s Components tests of both pages draw every show in every frame.
+Working on it: `tests/smoke/test_smoke_rotating.py`'s Components tests of both pages draw every show in every frame.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """The Modal coupling page's Matrices tab: every step from the chain to the 2-DOF model, with the current numbers,
 as rich text in the theme's colors (`matrix_table`'s tables), ending with the notes' own notation table.
 
-Qt-free (`tests/test_qt_free.py`); `tests/test_gui_smoke.py`'s `test_modal_coupling_page` reads it on the page.
+Qt-free (`tests/test_qt_free.py`); `tests/smoke/test_smoke_building_models.py`'s `test_modal_coupling_page` reads it on the page.
 """
 
 from __future__ import annotations

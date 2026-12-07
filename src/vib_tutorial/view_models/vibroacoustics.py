@@ -12,7 +12,7 @@ out 0.15–0.3 s each, so the page runs these on a `Recompute` worker; each is a
 - `sea(net)`: SEA's network in third octaves, and the room's level from each plate alone.
 
 Working on it: keep it free of Qt (see the package's docstring). The page's drawing from these is quick; the
-tests drive it through the page (`tests/test_gui_smoke.py`'s Vibro-acoustics test).
+tests drive it through the page (`tests/smoke/test_smoke_environments.py`'s Vibro-acoustics test).
 """
 
 from __future__ import annotations

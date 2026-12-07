@@ -13,7 +13,7 @@ whose controls are rebuilt with the chain, the page keeps as it wants them, fitt
 Defaults puts them back. Things to try come after the controls (#478 item 4). The Time response and Back expansion
 tabs are live runs of their own (`cms_time.py`, `cms_recovery.py`).
 
-Working on it: `tests/test_cms_view.py` checks the view model, `tests/test_gui_smoke.py` the page.
+Working on it: `tests/test_cms_view.py` checks the view model, `tests/smoke/test_smoke_building_models.py` the page.
 """
 
 from __future__ import annotations

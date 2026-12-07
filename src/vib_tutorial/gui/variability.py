@@ -8,7 +8,7 @@ mistuning, and the Theory.
 
 Working on it: the scattered chains (`core.variability.monte_carlo`, 85 ms for the default 200, 0.85 s for 2,000) are
 worked out on a `Recompute` worker when a scatter or the count changes (`_draw_chain(now=False)`), and now for a
-trial, a new chain or the page showing; `_on_chains` draws them. `tests/test_gui_smoke.py`'s
+trial, a new chain or the page showing; `_on_chains` draws them. `tests/smoke/test_smoke_testing.py`'s
 `test_variability_chains_are_drawn_on_the_worker` checks it.
 """
 

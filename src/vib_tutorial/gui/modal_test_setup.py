@@ -8,7 +8,7 @@ force level...) says `remeasure`; one that only processes the same data again (t
 noise) says `reprocess`; the number of averages says `averages_changed`, since the record carries on. A
 trial's settings are set by the page's `apply_trial`, its signals held, without any of them.
 
-Working on it: `test_gui_smoke.py`'s modal test tests set the controls through `page.test_setup`.
+Working on it: `tests/smoke/test_smoke_testing.py`'s modal test tests set the controls through `page.test_setup`.
 """
 
 from __future__ import annotations

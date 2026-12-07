@@ -10,7 +10,7 @@ its trials, problems and notes are `coupling_trials`'s, its Matrices tab `coupli
 Simulation page's chain, keeps the split and the modes picked, and binds its other controls to the state
 (`Bindings`), so Defaults puts them back.
 
-Working on it: `tests/test_gui_smoke.py`'s `test_modal_coupling_page` drives it; `tests/test_coupling_view.py`
+Working on it: `tests/smoke/test_smoke_building_models.py`'s `test_modal_coupling_page` drives it; `tests/test_coupling_view.py`
 checks the panels.
 """
 
