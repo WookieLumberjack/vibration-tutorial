@@ -344,3 +344,24 @@ def test_the_phasors_add_up_to_the_drive():
         assert drive.end == pytest.approx(mass.end) and math.hypot(*drive.end) == pytest.approx(2.0)
         assert spring.end == loss.start and loss.end == mass.start
     assert damping.phasors(_damping(Model.VISCOUS), 0.0) == ()
+
+
+def test_the_arc_turns_the_drive_back_to_the_motion():
+    """X = HF on the phasor plot: the arc starts along F and ends along the spring's kX, φ back; a quarter turn at
+    resonance."""
+    from vib_tutorial.core.damping_models import Model
+    from vib_tutorial.view_models import damping, sdof
+
+    for freq in (0.5, 2.5, 6.0):
+        t = _damping(Model.VISCOUS, drive=True, freq_hz=freq, amplitude=2.0)
+        spring, *_, drive = damping.phasors(t, 0.37)
+        turn = damping.turn(t, 0.37)
+        assert turn is not None
+        first = math.atan2(turn.arc.y[0], turn.arc.x[0])
+        last = math.atan2(turn.arc.y[-1], turn.arc.x[-1])
+        assert math.cos(first - math.atan2(drive.end[1], drive.end[0])) == pytest.approx(1.0)
+        assert math.cos(last - math.atan2(spring.end[1], spring.end[0])) == pytest.approx(1.0)
+        assert "turned back by φ" in turn.note
+    resonant = _damping(Model.VISCOUS, drive=True, freq_hz=sdof.matched(t).natural_hz, amplitude=2.0)
+    assert "φ = 90°" in damping.turn(resonant, 0.0).note
+    assert damping.turn(_damping(Model.VISCOUS), 0.0) is None

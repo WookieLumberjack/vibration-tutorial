@@ -127,12 +127,9 @@ def _phasor(name: str, start: complex, end: complex, role: str) -> Phasor:
     return Phasor(name, (start.real, start.imag), (end.real, end.imag), role)
 
 
-def phasors(t: SdofTrial, time: float) -> tuple[Phasor, ...]:
-    """The steady state's forces at `time` as phasors (N), rotating at the drive's Ω: kX, then iΩc<sub>eq</sub>X (the
-    model's loss), then −Ω²mX (the mass's), head to tail, which add up to the drive F. Empty while it doesn't drive.
-    Friction's by its describing function (none where it would stick)."""
-    if not t.drive:
-        return ()
+def _steady(t: SdofTrial) -> tuple[float, float, complex]:
+    """The driven steady state: the drive's Ω (rad/s), its force F (N) and the receptance H = X/F there (m/N).
+    Friction's by its describing function, its phase where that function's stiffness puts it."""
     m = matched(t)
     f = drive_freq(t)
     omega = TWO_PI * f
@@ -141,6 +138,17 @@ def phasors(t: SdofTrial, time: float) -> tuple[Phasor, ...]:
     if t.model is Model.COULOMB:  # magnitude only: put the phase where the describing function's stiffness does
         K = complex(m.dynamic_stiffness(Model.COULOMB, np.array([omega]), max(abs(h) * force, 1e-12))[0])
         h = abs(h) * np.exp(-1j * np.angle(K - omega * omega * t.mass)) if abs(h) > 0 else 0j
+    return omega, force, h
+
+
+def phasors(t: SdofTrial, time: float) -> tuple[Phasor, ...]:
+    """The steady state's forces at `time` as phasors (N), rotating at the drive's Ω: kX, then iΩc<sub>eq</sub>X (the
+    model's loss), then −Ω²mX (the mass's), head to tail, which add up to the drive F. Empty while it doesn't drive.
+    Friction's by its describing function (none where it would stick)."""
+    if not t.drive:
+        return ()
+    m = matched(t)
+    omega, force, h = _steady(t)
     X = h * force * np.exp(1j * omega * time)
     K = complex(m.dynamic_stiffness(t.model, np.array([omega]), max(abs(X), 1e-12))[0])
     spring = K.real * X
@@ -152,6 +160,36 @@ def phasors(t: SdofTrial, time: float) -> tuple[Phasor, ...]:
         _phasor("mass", spring + loss, spring + loss + inertia, "energy.kinetic"),
         _phasor("drive", 0j, spring + loss + inertia, "force"),
     )
+
+
+@dataclass(frozen=True)
+class Turn:
+    """X = HF drawn on the phasors: multiplying by the complex H turns F back by the lag and scales it."""
+
+    arc: Curve  # N, from the drive's direction back to the motion's (the spring's kX lies along it)
+    note: str
+
+
+TURN_RADIUS = 0.4  # the arc's radius, a fraction of the longer of F and kX (the plot's scale)
+
+
+def turn(t: SdofTrial, time: float) -> Turn | None:
+    """The lag between the drive F and the motion X = HF at `time`, as an arc on the phasor plot, and the note that
+    reads H as a turn and a scale. None while it doesn't drive."""
+    if not t.drive:
+        return None
+    omega, force, h = _steady(t)
+    start = omega * time  # F's angle
+    lag = -np.angle(h) if abs(h) > 0 else 0.0
+    angles = start - np.linspace(0.0, lag, 33)
+    k = matched(t).stiffness
+    r = TURN_RADIUS * force * max(1.0, k * abs(h))
+    arc = Curve(r * np.cos(angles), r * np.sin(angles))
+    note = (
+        f"X = HF: the motion is the drive turned back by φ = {sig(math.degrees(lag), 3)}° and scaled by "
+        f"|H| = {fmt(abs(h), 'm/N', largest='')} (k|H| = {sig(k * abs(h), 3)}, the spring's kX over F)."
+    )
+    return Turn(arc, note)
 
 
 def decay_readout(t: SdofTrial, ts: np.ndarray, x: np.ndarray, still: bool) -> str:

@@ -100,7 +100,9 @@ STRIP_TIP = (
 PHASOR_TIP = (
     "<p>The driven steady state's forces as phasors, turning at the drive's frequency: the spring's kX, the "
     "damping's (a quarter turn ahead of the motion) and the mass's −Ω²mX, head to tail, add up to the drive F. "
-    "At resonance the spring's and the mass's cancel, and the damping's alone meets the drive.</p>"
+    "At resonance the spring's and the mass's cancel, and the damping's alone meets the drive. The arc is the lag: "
+    "the motion X = HF is the drive turned back by φ and scaled by |H|, which is all multiplying by a complex "
+    "number does.</p>"
 )
 
 
@@ -332,12 +334,17 @@ class SdofPage(QtWidgets.QWidget, LivePage):
         self.phasor_items = {name: pg.PlotDataItem() for name in ("spring", "damping", "mass", "drive")}
         for item in self.phasor_items.values():
             self.phasor_plot.addItem(item)
+        self.turn_item = pg.PlotDataItem()  # the lag from F back to X = HF
+        self.phasor_plot.addItem(self.turn_item)
+        self.turn_note = LiveLabel(wrap=True)  # rewritten each frame the phasors are
+        self.turn_note.setToolTip(PHASOR_TIP)
         planes = QtWidgets.QHBoxLayout()
         planes.addWidget(self.nyq_plot, 1)
         planes.addWidget(self.phasor_plot, 1)
         fv.addWidget(self.mag_plot, 3)
         fv.addWidget(self.lag_plot, 2)
         fv.addLayout(planes, 2)
+        fv.addWidget(self.turn_note)
         self.frf_note = note_label()
         fv.addWidget(self.frf_note)
 
@@ -871,6 +878,14 @@ class SdofPage(QtWidgets.QWidget, LivePage):
                 continue
             item.setData([ph.start[0], ph.end[0]], [ph.start[1], ph.end[1]])
             item.setPen(pg.mkPen(role(ph.role), width=3))
+        turn = laws.turn(self.practice_state(), self.live.t)
+        if turn is None:
+            self.turn_item.setData([], [])
+            self.turn_note.setText("")
+            return
+        self.turn_item.setData(turn.arc.x, turn.arc.y)
+        self.turn_item.setPen(pg.mkPen(colors.grey, width=1.5))
+        self.turn_note.setText(turn.note)
 
     @coalesce.coalesced
     def _draw_frf(self, *_: object) -> None:

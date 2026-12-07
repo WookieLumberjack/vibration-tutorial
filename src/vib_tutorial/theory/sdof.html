@@ -251,6 +251,17 @@ the resonance into nearly a circle of diameter <m>1/cω<sub>n</sub></m>, which c
 <m>f<sub>n</sub></m>, where the points race round fastest. (The mobility, <m>iΩH</m>, makes an exact
 circle.) Modal testing fits circles like this to find each mode's frequency and damping.</p>
 
+<h3><a name="rotate-scale"></a>Multiplying by H: a turn and a scale</h3>
+<p>A steady swing is a <b>phasor</b>: <m>x = Re(Xe<sup>iΩt</sup>)</m>, a complex amplitude <m>X</m> turning
+at <m>Ω</m>. The drive is another, <m>F</m>, and <m>X = HF</m>. Writing <m>H = |H|e<sup>−iφ</sup></m>, the
+product scales <m>F</m>'s length by <m>|H|</m> and turns it back by <m>φ</m>: lengths multiply and angles add,
+which is all multiplying by a complex number does. The Frequency response tab's phasor plot draws it: the arc
+runs from <m>F</m> back to the motion's direction, <m>φ</m> wide, and the note under it gives the turn and the
+scale. Each force is the motion turned and scaled the same way: the spring's by <m>k</m>, no turn; the
+damper's by <m>Ωc</m>, a quarter turn ahead; the mass's by <m>Ω<sup>2</sup>m</m>, a half turn. Head to tail
+they add up to <m>F</m>. Slow, the arc is nearly closed; at resonance it is a quarter turn; well above, nearly
+a half turn.</p>
+
 <h3><a name="phase-plane"></a>The phase plane</h3>
 <p>The state of the oscillator is two numbers, position and velocity. Plotting <m>ẋ/ω<sub>n</sub></m>
 against <m>x</m> turns undamped motion into a circle (its energy, <m>½kx² + ½mẋ²</m>, is constant) and damped
