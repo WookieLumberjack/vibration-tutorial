@@ -63,7 +63,6 @@ SECTIONS = 41  # a bar's sections drawn
 SCHEME_ROLES = {Scheme.LUMPED: "mode.0", Scheme.CONSISTENT: "mode.1", Scheme.MIXED: "mode.3"}
 CONTINUUM_ROLE = "strong"
 MESH_ROLE = "mode.0"
-DENSITY_MODES = 400  # a plate's modes counted
 
 
 class Medium(Enum):

@@ -103,13 +103,6 @@ class Car:
         mf, mr = self.end_masses
         return math.sqrt(self.k_front / mf) / TWO_PI, math.sqrt(self.k_rear / mr) / TWO_PI
 
-    def uncoupled_frequencies(self) -> tuple[float, float]:
-        """Pure bounce √((k_f + k_r)/m) and pure pitch √((k_f a² + k_r b²)/J), over 2π (Hz)."""
-        a, b = self.front, self.rear
-        bounce = math.sqrt((self.k_front + self.k_rear) / self.mass)
-        pitch = math.sqrt((self.k_front * a * a + self.k_rear * b * b) / self.inertia)
-        return bounce / TWO_PI, pitch / TWO_PI
-
     def elastic_centre(self) -> float:
         """e* (m ahead of G): where a force pushes the body straight, (k_f a − k_r b)/(k_f + k_r)."""
         return (self.k_front * self.front - self.k_rear * self.rear) / (self.k_front + self.k_rear)

@@ -49,7 +49,7 @@ from ..core.random_vibration import (
     rms_scatter,
 )
 from .chain_state import ChainFields
-from .live_random import LiveRandom, sample_rate, suggested_block
+from .live_random import LiveRandom, suggested_block
 from .plot import Curve
 from .text import fixed, fmt
 from .text import number as sig
@@ -165,11 +165,6 @@ def configure(run: LiveRandom, s: RandomState) -> None:
 # ------------------------------------------------------------- the panels
 def _unit(out: Output) -> str:
     return out.unit()
-
-
-def _modes_in(live: LiveRandom) -> list[float]:
-    lo, hi = live.input.f_lo, live.input.f_hi
-    return [m.fn_hz for m in live.result.modes if lo <= m.fn_hz <= hi]
 
 
 def info(live: LiveRandom) -> str:
@@ -444,8 +439,3 @@ def readout(live: LiveRandom) -> str:
         f"RMS over {sig(counted, 3)} s: {sig(live.rms(), 3)} {unit}; exact {sig(p.rms, 3)} {unit}, which a run this "
         f"long matches to about ±{sig(100 * scatter, 2)} % (1/(2√(BT)))."
     )
-
-
-def sample_rate_of(s: RandomState) -> float:
-    """The analyzer's samples a second for a resolved state."""
-    return sample_rate(random_input(s))

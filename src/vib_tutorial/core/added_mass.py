@@ -36,7 +36,6 @@ import numpy as np
 from .beams_plates import TWO_PI, Plate
 
 WATER = 1000.0  # kg/m³
-SEAWATER = 1025.0
 AIR = 1.21
 
 

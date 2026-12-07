@@ -149,10 +149,6 @@ class Mode:
     shape: np.ndarray  # in the angles asked for
     ratio: float  # θ₂/θ₁ (absolute), whatever the angles
 
-    @property
-    def in_phase(self) -> bool:
-        return self.ratio > 0
-
 
 def modes(p: DoublePendulum, angles: Angles = Angles.ABSOLUTE) -> tuple[Mode, Mode]:
     """The two small-swing modes, slower first, each scaled to θ₁ = 1."""
