@@ -1,0 +1,41 @@
+# The quick loop on every pull request (#574 N5): the tests not marked gui or slow (the math, the notes, the
+# trials' numbers, the view models), with the Rust kernels built as the release ships them. About a minute of
+# CI. The GUI tests and the slow ones stay local (run the whole suite before pushing) and run in the release
+# builds (release.yml).
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tags since v8
+
+      # Collecting the GUI tests' modules (skipped by the mark) still imports PySide6, which needs these.
+      - name: Install Qt's X11 libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxcb-shape0
+
+      # The runners come with rustup; the package's build (maturin) compiles native/ with it.
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Quick loop
+        timeout-minutes: 15
+        run: uv run pytest -m "not gui and not slow" -o faulthandler_timeout=300
