@@ -1452,6 +1452,7 @@ def test_drag_a_mass_and_let_go(app):
     # A press away from the masses is not a grab.
     QTest.mousePress(view.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=pixel(0.5 * SPACING, 0.4))
     assert view.held is None
+    QTest.mouseRelease(view.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=pixel(0.5 * SPACING, 0.4))
     w.close()
 
 

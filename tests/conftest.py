@@ -64,6 +64,18 @@ def main_window(request):
     request.node.funcargs.pop("main_window", None)  # pytest keeps it there until after `free_windows` checks
 
 
+@pytest.fixture(autouse=True)
+def _forget_progress():
+    """After every test, forget the trials tried, predictions answered and problems solved it recorded, once Qt's
+    progress module is loaded (`free_windows` does it for the GUI tests; this catches the others that record
+    them). Kept, a later test in the worker read them: the Single oscillator's notes, built with Qt loaded, show
+    the course map's progress (`test_links`' forward links found "2 of 8 tried", #574 N3)."""
+    yield
+    progress = sys.modules.get("vib_tutorial.gui.progress")
+    if progress is not None:
+        progress.reset()
+
+
 @pytest.fixture
 def free_windows(request):
     """Tear down the windows a test built and check they're freed: the GUI modules' autouse fixtures use it.
@@ -71,14 +83,21 @@ def free_windows(request):
     `close_graphics` clears their plots and blocks their signals, and once the test has dropped them `gc` frees
     them (their pages' own cycles need it). One still alive after that is held by something that lives on: a
     lambda or closure over `self` connected to a signal of the window's own (`gui/weak.py`). Not checked after
-    a failed test, whose traceback still holds its window.
+    a failed test, whose traceback still holds its window: that window's C++ side is deleted here instead. Left
+    to `gc`, it was freed whenever a later test's allocations ran a collection, in the middle of that test, and
+    `QApplication::notify` segfaulted in its destructor (#574 N3: a failed keyboard test, then a crash in
+    `test_trial_redraws`, every run once the test files were split; #409 S-14's crash, likely the same).
+
+    It fails a test that leaves a mouse button pressed (a synthetic press with no release), too: Qt keeps the
+    button down for every later test in the worker, and `transport`'s focus watch then took a Tab to a check box
+    for a click (#574 N3: `test_drag`'s canvas test, then `test_transport`'s keyboard test, in one worker).
 
     It fails a test in which a slot raised, too: Qt only prints the exception, and `sys.last_exc` keeps it,
     with the frames that hold the window.
 
     And it forgets what the test tried, answered and solved (`progress.reset`): the course map counts them, so
     a later test in the worker would read another's progress in the first page's notes."""
-    from PySide6 import QtCore, QtWidgets
+    from PySide6 import QtCore, QtGui, QtWidgets
 
     from vib_tutorial.gui import progress
 
@@ -93,10 +112,45 @@ def free_windows(request):
     QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
     gc.collect()
     report = getattr(request.node, "rep_call", None)
-    if report is not None and report.passed:
+    passed = report is not None and report.passed
+    if not passed:  # its traceback holds its windows, so `gc` would free them later, mid-test (see the docstring)
+        _delete_now([ref() for _, ref in refs])
+    held = QtGui.QGuiApplication.mouseButtons()
+    if held != QtCore.Qt.MouseButton.NoButton:
+        _release(held)  # for the tests after this one
+    if passed:
         assert raised is None, f"a slot raised during the test:\n{raised}"
         alive = [name for name, ref in refs if ref() is not None]
         assert not alive, f"windows still alive after the test: {alive} (see gui/weak.py)"
+        assert held == QtCore.Qt.MouseButton.NoButton, f"a mouse button pressed and never released: {held}"
+
+
+def _release(held) -> None:
+    """Release the mouse buttons a test left pressed, over a window of its own."""
+    from PySide6 import QtCore, QtTest, QtWidgets
+
+    w = QtWidgets.QWidget()
+    w.show()
+    for button in (
+        QtCore.Qt.MouseButton.LeftButton,
+        QtCore.Qt.MouseButton.RightButton,
+        QtCore.Qt.MouseButton.MiddleButton,
+    ):
+        if held & button:
+            QtTest.QTest.mouseRelease(w, button)
+    w.close()
+    _delete_now([w])
+
+
+def _delete_now(windows: list) -> None:
+    """Delete still-alive windows' C++ objects now, while the app is between tests."""
+    from PySide6 import QtCore
+    from shiboken6 import isValid
+
+    for w in windows:
+        if w is not None and isValid(w):
+            w.deleteLater()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
 
 
 def _forget_exception() -> str | None:

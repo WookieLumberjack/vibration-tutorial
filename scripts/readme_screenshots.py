@@ -173,7 +173,11 @@ def pluck():
     QTest.mouseMove(view.viewport(), pixel(2 * SPACING - 0.5 * MAX_DRAG))
     for _ in range(5):
         w.sim_page._tick()
-    save(w, "pluck")
+    settle()
+    write_png(w.grab(), OUT / "pluck.png")  # held, mid-drag
+    print("saved pluck")
+    QTest.mouseRelease(view.viewport(), left, pos=pixel(2 * SPACING - 0.5 * MAX_DRAG))  # or Qt holds it down
+    done(w)
 
 
 def chirp():
