@@ -82,7 +82,8 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "RandomVibrationPage"]
 DECADES_SHOWN = (3, 6)  # below the top of the input's PSD, and of the response's: their skirts fall far further
 PLAYED_AFTER = 5.0  # s of run after the reader's first change: they've handled it, predictions on
 PROBE_STEPS = 2000  # steps in a frame while a step's cost isn't known
-STATISTICS_EVERY = 0.25  # s (real) between redraws of the Statistics tab while it runs
+STATISTICS_EVERY = 15  # frames between redraws of the Statistics tab while it runs (4 a second at 60 fps; by
+# frames, not real time: a frame slower than the time apart redrew it every frame)
 GRIPS = {
     "mass": Grip("mass", 0.001, 1e5, per=0.4),
     "stiffness": Grip("stiffness", 0.01, 1e9, per=0.3),
@@ -116,7 +117,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
         self._handled_at: float | None = None
         self._grip_start = 0.0
         self._blocks = -1  # the run's block count when the PSD was last drawn
-        self._stats_at = 0.0  # when the Statistics tab was last drawn (real time)
+        self._stats_frames = 0  # frames since the Statistics tab was last drawn
         self._budget = Budget()
         self._loading = False
         self.bindings = Bindings(RandomState, self)
@@ -575,7 +576,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
             steps = self.live.advance(duration, most)
             self._budget.spent(time.perf_counter() - began, steps)
         if budget is None:
-            self._stats_at = 0.0  # a test's step: the tab showing drawn, whatever the time
+            self._stats_frames = STATISTICS_EVERY  # a test's step: the tab showing drawn, however soon
         if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
             self.trials.set_played()
         self._draw_live()
@@ -615,7 +616,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
     def redraw(self) -> None:
         """Everything, at once (a setup, a change, a theme)."""
         self._blocks = self.live.blocks  # the tab showing drawn once, by `_draw_tab`, not by `_draw_live` too
-        self._stats_at = time.monotonic()
+        self._stats_frames = 0
         self.time_y.reset()
         self._place_band_lines()
         self._draw_live()
@@ -624,6 +625,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
     def _draw_live(self) -> None:
         """What moves: the chain, the response, the RMS so far, and the tab showing when it has news."""
         live = self.live
+        self._stats_frames += 1
         d = view.chain_view(live)
         self.chain_view.update_state(d.x, d.peak, d.force, d.target, d.force_scale, d.ground)
         self.clock.setText(f"t = {sig(live.t, 4)} s")
@@ -650,7 +652,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
             self._draw_psd()
         elif tab == view.TAB_PSD and live.blocks == 0:  # the first block filling: its share (unchanged, not laid out)
             self.psd_note.setText(view.psd_view(live).note)
-        elif tab == view.TAB_STATISTICS and time.monotonic() - self._stats_at >= STATISTICS_EVERY:
+        elif tab == view.TAB_STATISTICS and self._stats_frames >= STATISTICS_EVERY:
             self._draw_statistics()
 
     def _marks(self, marks: tuple[float, ...]) -> None:
@@ -708,7 +710,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
         self.psd_note.setText(pv.note)
 
     def _draw_statistics(self) -> None:
-        self._stats_at = time.monotonic()
+        self._stats_frames = 0
         sv = view.statistics_view(self.live)
         self.hist_item.setData(sv.histogram.x, sv.histogram.y[:-1])
         self.gauss_item.setData(*sv.gaussian)
