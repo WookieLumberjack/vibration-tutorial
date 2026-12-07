@@ -397,6 +397,62 @@ balanced = skewed.with_(plane_weights=tuple(p._replace(weight=w) for p, w in zip
 ```
 
 
+## The pages, module by module
+
+Each page in the course's order (`links.COURSE`): its GUI module and the core modules it uses. Paths are under `src/vib_tutorial/`; a page's `*_trials.py` and `*_figures.py` are in `course/`. `links.PAGE_CLASSES` is the registry the window builds the pages from.
+
+- One oscillator:
+  - Single oscillator (`sdof_page`): `gui/sdof.py` (#478's pilot, live, with the Damping models page merged in: its damper's law picked as it runs; its view model `view_models/sdof.py`, the laws' panels `view_models/damping.py`; `sdof_trials.py`, its trials, problems and notes, the laws' from `damping_trials.py`; `live_body.py`, the mass drawn with its grips; `free_body_view.py`, its forces beside it; `live_parts.py`, the Energy and Loop & loss tabs; `bindings.py`); core `sdof`, `simulator`, `damping_models`, `arm_mass`
+  - Pendulums (`pendulum_page`): `gui/pendulum.py` (#478 Phase 4's first, live: its view model `view_models/pendulum.py`, stepping `view_models/live_pendulum.py`; `pendulum_trials.py`, its trials, problems and notes; `pendulum_view.py`, the pendulum drawn with its grips; the moments beside it by `free_body_view.py`; the Energy tab `live_parts.py`'s); core `pendulum`
+  - Vibration isolation (`isolation_page`): `gui/isolation.py` (#478 Phase 4, live: its view model `view_models/isolation.py`, stepping `view_models/live_isolation.py`, shaken by the machine or the floor; `isolation_trials.py`, its trials, problems and notes; `isolation_view.py`, the machine on its mounts drawn with its grips; its forces beside it by `free_body_view.py`); core `isolation`, `sdof`
+  - Forcing an oscillator (`forcing_page`): `gui/forcing.py` (#478 Phase 4, live, Transient response and Periodic forcing merged: its view model `view_models/forcing.py`, stepping `view_models/live_forcing.py`; `forcing_trials.py`, its trials, problems and notes; `forcing_figures.py`, both halves' figures; the mass drawn by `live_body.py`, its forces by `free_body_view.py`); core `sdof`, `transient`, `periodic`
+- Equations:
+  - Deriving the equations (`deriving_page`): `gui/deriving.py` (#478 Phase 4, live: a disc rolling on a sliding block, or a double pendulum; its view model `view_models/deriving.py`, stepping `view_models/live_disc_block.py` and `live_double_pendulum.py`; `deriving_trials.py`, its trials, problems and notes; `deriving_view.py`, both bodies drawn with their grips; each body's forces by `free_body_view.py`); core `disc_block`, `double_pendulum` (`bounce_pitch`, the car, waits for Quarter-car's rebuild)
+  - Coordinates & bases (`bases_page`): `gui/bases.py` (#478 Phase 4's new page, live: its view model `view_models/bases.py`, stepping `view_models/live_bases.py`; `bases_trials.py`, its trials, problems and notes; `bases_view.py`, the two masses drawn with their grips; `bases_plane.py`, the (x₁, x₂) plane with the basis's arrows; the Energy tab `live_parts.py`'s); core `bases`
+  - State-space modes (`state_page`): `gui/state_space.py` (#478 Phase 4, live, after Coordinates & bases on its masses: its view model `view_models/state_space.py`, stepping `view_models/live_bases.py`; `state_space_trials.py`, its trials, problems and notes; `state_planes.py`, the (x₁, x₂) plane with the modes' shapes and the coordinate pairs' planes; the masses drawn by `bases_view.py`); core `bases`, `state_modes`
+  - 3D rigid body (`rigid_body_page`): `gui/rigid_body.py` (#478 Phase 4, live: its view model `view_models/rigid_body.py`, stepping `view_models/live_rigid_body.py`; `rigid_body_trials.py`, its trials, problems and notes; `rigid_body_view.py`, the body drawn with its grips, point mass and kick, and the frame turned by hand; `equations_snapshot.py`; `components_tab.py`, the Components tab it shares with the Gyroscope); core `rigid_body`, `rotation`
+- Modes:
+  - Simulation & modal analysis (`sim_page`): `gui/simulation_page.py` (on the Qt-free template, its content not yet rebuilt: its view model and state `view_models/simulation.py`; `sim_trials.py`, its trials, problems and notes; `panels.py`, the chain's and the force's boxes; `plots.py`, its table, mode shapes, phasors, FRF and strip chart; `animation.py`, the chain drawn; `damping_tab.py`, the Damping tab, one damper swept by hand, its model `view_models/damper_sweep.py`); core `simulator`, `modal`, `model`, `forcing`, `energy`, `presets`
+  - FRF matrix (`frf_page`): `gui/frf_matrix.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/frf_matrix.py`, the Antiresonances tab's model too; `frf_trials.py`, its trials, problems and notes); core `frf_matrix`
+  - Complex modes (`complex_page`): `gui/complex_modes.py`; core `complex_modes`
+  - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py` (#478 Phase 4, live, a spinning disc on the box: its view model `view_models/mounts.py`, stepping `view_models/live_mounts.py`; `mounts_trials.py`, its trials, problems and notes; `mounts_view.py`, the box in 3D with its grips and its forces beside it); core `rigid_mounts`
+- Building models:
+  - Modal coupling (`coupling_page`): `gui/modal_coupling.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/coupling.py`; `coupling_trials.py`, its trials, problems and notes; `coupling_matrices.py`, the Matrices tab); core `modal_coupling`
+  - Substructuring (CMS) (`cms_page`): `gui/substructuring.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/cms.py`; `cms_trials.py`, its trials, problems and notes; `cms_matrices.py`, the Matrices tab; `cms_time.py` and `cms_recovery.py`, the Time response and Back expansion tabs' live runs; `view_tables.py` draws its and Modal coupling's tables); core `substructure`, `back_expansion`
+  - Numerical integration (`integration_page`): `gui/integration.py` (#478 Phase 4, live: two schemes' masses stepping beside the true motion, Δt dragged on the spectral plots; its view model `view_models/integration.py`, stepping `view_models/live_integration.py`; `integration_trials.py`, its trials, problems and notes; the masses drawn by `live_body.py`); core `integration`
+- Continuous systems:
+  - Continuous systems (`continuum_page`): `gui/continuum.py` (#478 Phase 4, live, Beams & plates merged in: a string, bar, beam or plate above, the mesh that copies it below; its view model `view_models/continuum.py`, stepping `view_models/live_continuum.py`; `continuum_trials.py`, its trials, problems and notes; `continuum_view.py`, both bodies drawn with their grips, and the plate from above); core `continuum`, `continuum_bodies`, `beams_plates` (`continuum_waves`, the waveguide's reference)
+  - Frame builder (`frame_page`): `gui/frame_builder.py` (#478 Phase 4, live: plucked, tapped and shaken by hand, its members shaded by their forces; its view model `view_models/frame_builder.py`, stepping `view_models/live_frame.py`; `frame_builder_trials.py`, its trials, problems and notes; `frame_builder_canvas.py`, the canvas, built and handled); core `frame`, `frame_response`
+- Signals and random:
+  - Signals & spectra (`signals_page`): `gui/signals.py` (#478 Phase 4, live: a body shaken or struck, an accelerometer on it, sampled and analyzed as it runs, the spectrum built block by block against the truth; its view model `view_models/signals.py`, stepping `view_models/live_signals.py`; `signals_trials.py`, its trials, problems and notes; `signals_view.py`, the body drawn with its accelerometer and grips; its forces beside it by `free_body_view.py`); core `signals`
+  - Random vibration (`random_page`): `gui/random_vibration.py` (#478 Phase 4, live: the chain shaken as it runs, its response's RMS, PSD and statistics counted against the exact ones, up to 100×; follows the Simulation page's chain, changed live on this page only; its view model `view_models/random_vibration.py`, stepping `view_models/live_random.py`; `random_trials.py`, its trials, problems and notes; `random_chain_view.py`, the chain drawn with its handles); core `random_vibration`
+- Rotating machines:
+  - Gyroscope (`gyroscope_page`): `gui/gyroscope.py` (with `gyroscope_trials.py`, its trials and problems; `gyroscope_view.py`, the 3D view; `equations_snapshot.py`; `components_tab.py`); core `gyroscope`, `rotation`, `sliding_top`
+  - Torsional vibration (`torsional_page`): `gui/torsional.py` (with `torsional_editor.py`, `torsional_startup_view.py`); core `torsional`, `torsional_startup`
+  - Jeffcott rotor (`rotor_page`): `gui/rotor.py` (with `rotor_editor.py`, the rotor's boxes; `rotor_readouts.py`, its notes' texts; `rotor_waterfall.py`'s `WaterfallTab`; and the other `rotor_*.py` tabs and panels); core `rotor`, `rotor_modes`, `rotor_simulator`, `rotor_sweep`, `rotor_stability`, `rotor_analysis`, `rotor_balance`, `rotor_waterfall`, `rotor_presets`, `fluid_bearing`, `magnetic_bearing`
+  - Rotor builder (`rotor_builder_page`): `gui/rotor_builder.py` (with `rotor_builder_trials.py`, its trials and problems; `rotor_builder_views.py`, the side view and the 3D whirl); core `rotor_builder`, `rotor_builder_sweep`, `fluid_bearing`, `magnetic_bearing`
+  - Machinery diagnostics (`diagnostics_page`): `gui/diagnostics.py`; core `diagnostics`
+- Testing:
+  - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_test_setup.py`, `modal_test_views.py`); core `identification`, `measurement`
+  - Model updating (`updating_page`): `gui/model_updating.py`; core `complex_modes`, `model_updating`
+  - Operational modal analysis (`oma_page`): `gui/oma.py`; core `identification`, `measurement`, `oma`
+  - Test planning (`planning_page`): `gui/test_planning.py`; core `test_planning`
+  - Variability & localization (`variability_page`): `gui/variability.py`; core `random_vibration`, `variability`
+- Environments:
+  - Shock spectrum (`shock_page`): `gui/shock.py`; core `random_vibration`, `shock`
+  - Quarter-car (`quarter_car_page`): `gui/quarter_car.py` (with `quarter_car_view.py`, the car driven over its road); core `quarter_car`
+  - Fatigue (`fatigue_page`): `gui/fatigue.py`; core `fatigue`
+  - Vibro-acoustics & SEA (`acoustics_page`): `gui/vibroacoustics.py` (its slow tabs' work `view_models/vibroacoustics.py`); core `beams_plates`, `radiation`, `sea`
+- Nonlinear and flow:
+  - Duffing & Mathieu (`duffing_page`): `gui/duffing.py` (its view model `view_models/duffing.py`); core `duffing`
+  - Fluid–structure (`fluid_page`): `gui/fluid_structure.py`; core `added_mass`, `beams_plates`, `sloshing`
+  - Self-excited vibration (`self_excited_page`): `gui/self_excited.py`; core `self_excited`
+- Control:
+  - Active control (`active_control_page`): `gui/active_control.py`; core `active_control`
+- Appendix:
+  - Seismic response (`seismic_page`): `gui/seismic.py`; core `random_vibration`, `seismic`
+  - Nonlinearity & forces (`nonlinear_page`): `gui/nonlinear_forces.py`; core `nonlinear_test`, `force_id`
+
 ## Running in a browser (Pyodide)
 
 The numerics (`core/`), the course's data, the view models and the notes' figures and math load without Qt

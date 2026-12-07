@@ -7,6 +7,10 @@ Long curves, one policy by kind of curve (#316 E2):
 - A path (an orbit, a phase plane, a 3D trail: x goes back and forth): `thin(n, most)`, every k-th point.
   Peak downsampling would join a path's minima and maxima, and clipping to view assumes x increases.
 - The Simulation page's live strip chart: `Decimator`, which keeps each bucket's min and max as samples come in.
+  It caches each curve's min and max per bucket (a bucket a pixel column) by absolute sample number
+  (`History.offset`), and `update_data` gets a `values(index)` callback so only new rows are derived: if the
+  plotted values of samples already seen change (other curves, a new modal map), go through `set_curves`, which
+  resets the cache.
 
 A plot whose curves stay still under a moving cursor is `plot_patches.hold_still` besides. A live plot whose data
 wanders a little every frame takes a `SteadyRange` per axis rather than autoranging: a new range lays out its
