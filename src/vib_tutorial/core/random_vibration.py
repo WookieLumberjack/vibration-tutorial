@@ -473,15 +473,17 @@ def suggested_duration(inp: RandomInput, result: ModalResult) -> float:
     return min(BLOCKS_IN_RECORD * block, MAX_SAMPLES) / fs
 
 
-def rms_scatter(prediction: Prediction, duration: float) -> float:
-    """The record's RMS's expected relative scatter, 1 / (2√(B T)), with B the response's statistical bandwidth
-    (∫G)² / ∫G²."""
+def statistical_bandwidth(prediction: Prediction) -> float:
+    """The response's statistical bandwidth B = (∫G)² / ∫G² (Hz); 0 for no response."""
     f, g = prediction.f, prediction.psd
     area = np.trapezoid(g, f)
-    if area <= 0:
-        return 0.0
-    bandwidth = area * area / np.trapezoid(g * g, f)
-    return 1.0 / (2.0 * math.sqrt(bandwidth * duration))
+    return float(area * area / np.trapezoid(g * g, f)) if area > 0 else 0.0
+
+
+def rms_scatter(prediction: Prediction, duration: float) -> float:
+    """The record's RMS's expected relative scatter, 1 / (2√(B T)), with B the response's statistical bandwidth."""
+    bandwidth = statistical_bandwidth(prediction)
+    return 1.0 / (2.0 * math.sqrt(bandwidth * duration)) if bandwidth > 0 else 0.0
 
 
 # ------------------------------------------------------------- statistics

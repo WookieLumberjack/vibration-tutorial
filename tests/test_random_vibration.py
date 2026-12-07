@@ -204,3 +204,12 @@ def test_the_records_statistics_match_rice(inp, out):
     largest = np.mean(segment_maxima(y, rec.fs, 60.0)) / r.sigma
     assert r.clumped_peak_factor(60.0) == pytest.approx(largest, rel=0.04)
     assert r.peak_factor(60.0) > r.clumped_peak_factor(60.0)
+
+
+def test_the_scatter_is_one_over_twice_root_bt():
+    from vib_tutorial.core.random_vibration import Prediction, statistical_bandwidth
+
+    f = np.linspace(0.0, 100.0, 1001)
+    flat = Prediction(f, np.where((f >= 10) & (f <= 20), 1.0, 0.0), np.zeros_like(f), [])
+    assert statistical_bandwidth(flat) == pytest.approx(10.0, rel=0.02)  # a flat band: its width
+    assert rms_scatter(flat, 40.0) == pytest.approx(1 / (2 * math.sqrt(statistical_bandwidth(flat) * 40.0)))
