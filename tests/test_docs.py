@@ -63,8 +63,10 @@ def test_the_readme_lists_every_page():
             assert f"[{tab.replace('&&', '&')}](docs/{group_file(group).name}#" in text, tab
 
 
-def test_claude_md_indexes_every_page():
-    text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+def test_code_layout_indexes_every_page():
+    """docs/code-layout.md's list of the pages' modules (CLAUDE.md points to it) has every page, by a GUI module
+    that exists."""
+    text = (ROOT / "docs" / "code-layout.md").read_text(encoding="utf-8")
     for _, pages in COURSE:
         for attr, _, _ in pages:
             line = re.search(rf"^  - .*\(`{attr}`\): `gui/(\w+)\.py`", text, re.M)

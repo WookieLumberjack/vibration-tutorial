@@ -1,5 +1,16 @@
 """Main window: the course's pages in their groups (built on first use), and what spans them: the chain the pages
-follow (the Simulation page's), Defaults, the Theory and Practice windows, the theme, the present mode and the keys."""
+follow (the Simulation page's), Defaults, the Theory and Practice windows, the theme, the present mode and the keys.
+
+`gui.run()` opens on the page last shown (`open_start_page`, `LAST_PAGE` in the settings), the first time on the
+course's first page (`open_first_page`); a bare `MainWindow()` shows the Simulation page, so tests and screenshots
+build no lazy page. A page once built stays built, its state as the reader left it (all 41 pages ~710 MB against
+~170 MB, measured 2026-11-16; the trade #316 E8 made). With `introduce_pages` on (`gui.run()` sets it), each page's
+first show ever opens its Theory tab at the top, on its *Start here*.
+
+*Defaults* (`restore_defaults`, Ctrl+R) puts the page showing back as it first showed: its `practice_state()` then
+(`_opening`, read in `_on_page_changed`) through `load_setup` (less the trial's name, note and tab), and for a page
+that follows the chain the chain it showed with (`_opening_chain`); then its Reset if it had started, and its
+`TrialCombo`s back at the prompt. `tests/test_defaults.py` checks every page after its last trial or preset."""
 
 from __future__ import annotations
 
