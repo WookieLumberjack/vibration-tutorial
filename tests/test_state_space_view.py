@@ -216,7 +216,7 @@ def test_written_complex_the_matrices_are_y_and_a_diagonal_y_inverse_a_y():
     s = TwoMass(m2=2.0, c=3.0)
     own = v.matrices_view(s, v.STATE, written=v.COMPLEX)
     assert own.basis.symbol == "Y" and own.product.symbol == "Y⁻¹AY"
-    assert own.basis.cols == ("η₁", "η̄₁", "η₂", "η̄₂") and own.product.rows == own.basis.cols
+    assert own.basis.cols == ("p₁", "p̄₁", "p₂", "p̄₂") and own.product.rows == own.basis.cols
     assert all(own.product.entries[i][j] == "0" for i in range(4) for j in range(4) if i != j)  # λ, λ̄ alone
     lam = v.modes(s)[0].eigenvalues[0]
     assert own.product.entries[0][0] == v._complex(lam) and own.product.entries[1][1] == v._complex(lam.conjugate())
@@ -228,4 +228,4 @@ def test_written_complex_the_matrices_are_y_and_a_diagonal_y_inverse_a_y():
     over = v.matrices_view(TwoMass(m2=2.0, c=20.0), v.STATE, written=v.COMPLEX)
     assert over.basis.cols[2:] == v.names(TwoMass(m2=2.0, c=20.0), v.STATE)[2:]  # an overdamped mode's stay real
     shape = v.pair_shapes(s, v.STATE, written=v.COMPLEX)[0]
-    assert shape.columns.startswith("Y's η₁ and η̄₁ are y = [ψ; λψ] and its conjugate ȳ")
+    assert shape.columns.startswith("Y's p₁ and p̄₁ are y = [ψ; λψ] and its conjugate ȳ")

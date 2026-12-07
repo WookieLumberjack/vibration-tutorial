@@ -133,9 +133,9 @@ def _tip_mass(rng: np.random.Generator) -> Question:
     m_tip = m1 * psi * psi + m2
     return Question(
         f"A is two masses, m1 = {sig(m1, 6)} kg and m2 = {sig(m2, 6)} kg (its tip). Its mode 1, scaled to 1 at the tip, is "
-        f"ψ = ({number(psi)}, 1). What is its modal mass at the interface, the mass of A's oscillator?",
+        f"φ̃ = ({number(psi)}, 1). What is its modal mass at the interface, the mass of A's oscillator?",
         m_tip,
-        f"m<sub>tip</sub> = 1/φ<sub>tip</sub>² = ψ<sup>T</sup>Mψ with ψ scaled to 1 at the tip: {sig(m1, 6)} × "
+        f"m<sub>tip</sub> = 1/φ<sub>tip</sub>² = φ̃<sup>T</sup>Mφ̃ with φ̃ scaled to 1 at the tip: {sig(m1, 6)} × "
         f"{number(psi)}² + {sig(m2, 6)} × 1² = {number(m_tip)} kg, less than A's {sig(m1 + m2, 6)} kg: per unit of tip motion the "
         "mode looks light.",
         unit="kg",
@@ -153,9 +153,9 @@ def _effective_mass(rng: np.random.Generator) -> Question:
     gamma2 = (m3 * psi + m4) ** 2 / (m3 * psi * psi + m4)
     return Question(
         f"B is two masses on a held base, m3 = {sig(m3, 6)} kg and m4 = {sig(m4, 6)} kg. Its mode 1, scaled to 1 at m4, is "
-        f"ψ = ({number(psi)}, 1). What is its effective mass, the mass of B's oscillator?",
+        f"φ̃ = ({number(psi)}, 1). What is its effective mass, the mass of B's oscillator?",
         gamma2,
-        f"For any scaling, Γ² = (ψ<sup>T</sup>M<b>1</b>)²/(ψ<sup>T</sup>Mψ) = ({sig(m3, 6)} × {number(psi)} + {sig(m4, 6)})² / "
+        f"For any scaling, Γ² = (φ̃<sup>T</sup>M<b>1</b>)²/(φ̃<sup>T</sup>Mφ̃) = ({sig(m3, 6)} × {number(psi)} + {sig(m4, 6)})² / "
         f"({sig(m3, 6)} × {number(psi)}² + {sig(m4, 6)}) = {number((m3 * psi + m4) ** 2)}/{number(m3 * psi * psi + m4)} = "
         f"{number(gamma2)} kg. The rest of B's {sig(m3 + m4, 6)} kg, {number(m3 + m4 - gamma2)} kg, is residual mass.",
         unit="kg",

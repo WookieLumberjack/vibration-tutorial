@@ -108,8 +108,8 @@ def matrices_html(model: CoupledModel, full: ModalResult) -> str:
     # 2. Modes of each
     parts.append("<h3>2. The modes of each, on its own</h3>")
     parts.append(
-        "<p>Kψ = ω²Mψ for each subsystem. The eigenproblem fixes each mode's <i>shape</i> "
-        "but not its size: any multiple of ψ is the same mode.</p>"
+        "<p>Kφ̃ = ω²Mφ̃ for each subsystem. The eigenproblem fixes each mode's <i>shape</i> "
+        "but not its size: any multiple of φ̃ is the same mode.</p>"
     )
     for sub, r in ((A, ra), (B, rb)):
         freqs = ", ".join(
@@ -129,9 +129,9 @@ def matrices_html(model: CoupledModel, full: ModalResult) -> str:
     gm_b = float(psi_b @ B.M @ psi_b)
     parts.append("<h3>3. Giving each mode a size: generalized mass and mass normalization</h3>")
     parts.append(
-        "<p>Pick a scale, ψ, dimensionless. Its <b>generalized mass</b> ψ<sup>T</sup>Mψ = Σ m<sub>i</sub>ψ<sub>i</sub>² "
+        "<p>Pick a scale, φ̃, dimensionless. Its <b>generalized mass</b> φ̃<sup>T</sup>Mφ̃ = Σ m<sub>i</sub>φ̃<sub>i</sub>² "
         "is in kg, and depends on the scale. The <b>mass-normalized</b> mode divides the shape by its square root, "
-        "φ = ψ/√(ψ<sup>T</sup>Mψ), so φ<sup>T</sup>Mφ = 1 whatever ψ was, and φ is in <b>1/√kg</b>.</p>"
+        "φ = φ̃/√(φ̃<sup>T</sup>Mφ̃), so φ<sup>T</sup>Mφ = 1 whatever φ̃ was, and φ is in <b>1/√kg</b>.</p>"
     )
     parts.append(f"<p><b>A{ra + 1}</b>, scaled to 1 at its tip x{j} (the interface):</p>")
     parts.append(
@@ -139,23 +139,23 @@ def matrices_html(model: CoupledModel, full: ModalResult) -> str:
             [
                 "",
                 "m<sub>i</sub> [kg]",
-                "ψ<sub>i</sub>",
-                "m<sub>i</sub>ψ<sub>i</sub>² [kg]",
-                "φ<sub>i</sub> = ψ<sub>i</sub>/√(ψ<sup>T</sup>Mψ) [1/√kg]",
+                "φ̃<sub>i</sub>",
+                "m<sub>i</sub>φ̃<sub>i</sub>² [kg]",
+                "φ<sub>i</sub> = φ̃<sub>i</sub>/√(φ̃<sup>T</sup>Mφ̃) [1/√kg]",
             ],
             [ma_diag, psi_a, ma_diag * psi_a**2, phi_a],
             la,
-            ["", "", f"ψ<sup>T</sup>Mψ = {_g(gm_a)}", ""],
+            ["", "", f"φ̃<sup>T</sup>Mφ̃ = {_g(gm_a)}", ""],
             bold_row=j - 1,
         )
     )
     parts.append(f"<p><b>B{rb + 1}</b>, scaled to 1 at its largest entry, {lb[peak]}:</p>")
     parts.append(
         _vec_table(
-            ["", "m<sub>i</sub> [kg]", "ψ<sub>i</sub>", "m<sub>i</sub>ψ<sub>i</sub>² [kg]", "φ<sub>i</sub> [1/√kg]"],
+            ["", "m<sub>i</sub> [kg]", "φ̃<sub>i</sub>", "m<sub>i</sub>φ̃<sub>i</sub>² [kg]", "φ<sub>i</sub> [1/√kg]"],
             [mb_diag, psi_b, mb_diag * psi_b**2, phi_b],
             lb,
-            ["", "", f"ψ<sup>T</sup>Mψ = {_g(gm_b)}", ""],
+            ["", "", f"φ̃<sup>T</sup>Mφ̃ = {_g(gm_b)}", ""],
         )
     )
 
@@ -240,7 +240,7 @@ def matrices_html(model: CoupledModel, full: ModalResult) -> str:
         f"of mass 1/φ<sub>tip</sub>². The participation appears <i>twice</i> (in how F drives q, and in how q moves "
         f"the tip) and <i>divides</i>: a large tip motion per unit q makes the mode look light.</p>"
         f"<p>&nbsp;&nbsp;m<sub>tip</sub> = 1/φ<sub>tip</sub>² = 1/{_g(tip)}² = <b>{_g(m_tip)} kg</b> = "
-        f"ψ<sup>T</sup>Mψ of step 3 ({_g(gm_a)} kg): the tip-scaled shape's generalized mass. Normalizing put the "
+        f"φ̃<sup>T</sup>Mφ̃ of step 3 ({_g(gm_a)} kg): the tip-scaled shape's generalized mass. Normalizing put the "
         "whole mode's mass into the tip entry, and squaring and inverting it gets that mass back.</p>"
     )
     parts.append(
@@ -249,7 +249,7 @@ def matrices_html(model: CoupledModel, full: ModalResult) -> str:
         f"ÿ + ω²y = −ü and a base force Γ²ÿ + m<sub>B</sub>ü: an oscillator of mass Γ² on the base. The "
         f"participation again appears twice (driving and pushing back) and here <i>multiplies</i>.</p>"
         f"<p>&nbsp;&nbsp;m<sub>eff</sub> = Γ² = {_g(gamma)}² = <b>{_g(gamma**2)} kg</b>; scale-free, "
-        f"(ψ<sup>T</sup>M<b>r</b>)²/(ψ<sup>T</sup>Mψ) = {_g(float(psi_b @ B.M @ r_vec))}²/{_g(gm_b)} = "
+        f"(φ̃<sup>T</sup>M<b>r</b>)²/(φ̃<sup>T</sup>Mφ̃) = {_g(float(psi_b @ B.M @ r_vec))}²/{_g(gm_b)} = "
         f"{_g(float(psi_b @ B.M @ r_vec) ** 2 / gm_b)} kg.</p>"
     )
     eff = B.effective_masses
@@ -314,7 +314,7 @@ def matrices_html(model: CoupledModel, full: ModalResult) -> str:
     parts.append(side_by_side(_mat(model.K, l2, "q", "K"), _mat(model.C, l2, "q", "C"), _mat(model.M, l2, "q", "M")))
     zs = ", ".join("overdamped" if z is None else f"{z:.4f}" for z in model.zetas)
     parts.append(
-        f"<p>K η = ω² M η gives <b>{_g(model.fn_hz[0])}</b> and <b>{_g(model.fn_hz[1])} Hz</b> (ζ = {zs}, exact, "
+        f"<p>K φ = ω² M φ gives <b>{_g(model.fn_hz[0])}</b> and <b>{_g(model.fn_hz[1])} Hz</b> (ζ = {zs}, exact, "
         f"from the damped eigenvalues). The chain's lowest two: {_g(full.modes[0].fn_hz)}"
         + (f" and {_g(full.modes[1].fn_hz)}" if len(full.modes) > 1 else "")
         + " Hz. μ = m<sub>b</sub>/m<sub>a</sub> "

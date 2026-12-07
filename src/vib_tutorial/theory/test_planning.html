@@ -19,11 +19,11 @@ place a sensor could go (here, every mass: the <b>candidates</b>), and that is a
 
 <h3><a name="fisher"></a>What a placement is worth</h3>
 <p>At the sensors the response is the target modes' shapes there, <m>Φ<sub>s</sub></m> (a row per sensor, a
-column per target), times the modal coordinates <m>η</m>, plus each sensor's noise, of standard deviation
+column per target), times the modal coordinates <m>p</m>, plus each sensor's noise, of standard deviation
 <m>σ</m>:</p>
-<eq>y = \Phi_s\,\eta + \text{noise}, \qquad \hat\eta = (\Phi_s^{T}\Phi_s)^{-1}\,\Phi_s^{T}\,y</eq>
-<p>The least-squares fit <m>η̂</m> has covariance <m>σ²(Φ<sub>s</sub>ᵀΦ<sub>s</sub>)⁻¹</m>:
-<m>Φ<sub>s</sub>ᵀΦ<sub>s</sub></m> is the <b>Fisher information</b> <cite>fisher</cite> about <m>η</m>. Its
+<eq>y = \Phi_s\,p + \text{noise}, \qquad \hat p = (\Phi_s^{T}\Phi_s)^{-1}\,\Phi_s^{T}\,y</eq>
+<p>The least-squares fit <m>p̂</m> has covariance <m>σ²(Φ<sub>s</sub>ᵀΦ<sub>s</sub>)⁻¹</m>:
+<m>Φ<sub>s</sub>ᵀΦ<sub>s</sub></m> is the <b>Fisher information</b> <cite>fisher</cite> about <m>p</m>. Its
 inverse sets the noise on each fitted coordinate, and its determinant the volume of the noise's ellipsoid,
 inversely: the larger the determinant, the tighter the fit. If it is singular (fewer sensors than targets, or
 sensors that see two modes alike) the modes can't be separated at all.</p>
@@ -72,10 +72,10 @@ misses (<a href="page:test_page#references">More than one reference</a>).</p>
 <h3><a name="ods"></a>Operational deflection shapes</h3>
 <p>An <b>ODS</b> <cite>richardson-ods</cite> is how the structure deflects at one frequency <m>Ω</m> under the
 forces it runs with:</p>
-<eq>X(\Omega) = H(\Omega)\,F = \sum_r \phi_r\,\eta_r</eq>
+<eq>X(\Omega) = H(\Omega)\,F = \sum_r \phi_r\,p_r</eq>
 <p>complex, each mass with its own phase. It is not a mode shape. Its modal coordinates come from the
 undamped modes, solved together (so they add up to <m>X</m> exactly, whatever the damping):</p>
-<eq>\eta = \bigl(\mathrm{diag}(\omega_r^2) - \Omega^2 I + i\,\Omega\,\Phi^{T} C\,\Phi\bigr)^{-1}\,\Phi^{T} F</eq>
+<eq>p = \bigl(\mathrm{diag}(\omega_r^2) - \Omega^2 I + i\,\Omega\,\Phi^{T} C\,\Phi\bigr)^{-1}\,\Phi^{T} F</eq>
 <p>Near a lightly damped mode its term grows as <m>1/2ζ</m> and the ODS looks like the mode; between modes
 it's a mix; and it changes when the force moves, which a mode doesn't. That's what an ODS is for: to see how
 the machine moves where it runs, and so where to stiffen or damp it.</p>
@@ -138,5 +138,5 @@ whole response's 0.0496: mode 1's share is 0.977, and the ODS's MAC with mode 1 
 <li>Measure an ODS against a reference where it moves most.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>matrices identity phi_i omega_i modal_const eta_r Omega H f X zeta MAC placement ods</notation>
+<notation>matrices identity phi_i omega_i modal_const p_r Omega H f X zeta MAC placement ods</notation>
 <reading>ewins friswell-mottershead</reading>

@@ -130,6 +130,50 @@ def test_a_page_lists_only_symbols_known_by_then_and_each_letter_once():
         assert not twice, f"{page}'s notation gives {sorted(twice)} two meanings"
 
 
+# A reserved letter's other uses on pages not yet rebuilt: each goes when its page is rebuilt (#478's decision,
+# 2026-12-07), so this only shrinks.
+RESERVED_PENDING = {
+    ("η", "ec8_ag"),  # Seismic: the damping correction
+    ("η", "slosh"),  # Fluid–structure: the surface's height
+    ("η", "ppf"),  # Active control: the PPF filter's output
+    ("η", "rotor_eigen"),  # Jeffcott rotor: a mode's coordinate
+    ("η", "S_sommerfeld"),  # Jeffcott rotor: the oil's viscosity
+    ("Γ", "gamma_fn"),  # Fatigue: the gamma function
+    ("κ", "duffing"),  # Duffing: the first-harmonic stiffness κ(a)
+    ("κ", "crack"),  # Jeffcott rotor: a crack's compliance
+    ("J", "updating"),  # Model updating: the sensitivity (Jacobian)
+    ("J", "rotor_matrices"),  # Jeffcott rotor: the matrix that turns x into the turning frame
+    ("J", "J_top"),  # Gyroscope: Jellett's constant
+    ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
+    ("g", "nl_element"),  # Nonlinearity & forces: a gap's clearance
+    ("g", "dvf"),  # Active control: the gain
+    ("g", "rotor_element"),  # Jeffcott rotor: an element's gyroscopic matrix
+    ("φ", "phi_s"),  # Jeffcott rotor: Timoshenko's shear parameter
+    ("φ", "potential_flow"),  # Fluid–structure: the velocity potential
+}
+
+
+def test_a_reserved_letter_keeps_its_one_meaning():
+    """#478's decision on the Theory notes audit's N1: η is only a loss factor, Γ only a participation factor, and
+    so on (`notation.RESERVED`). A row that writes a reserved letter must be one its entry lists, or one of a page
+    not yet rebuilt (`RESERVED_PENDING`), so a new row can't take the letter for another job."""
+    used = set()
+    for s in notation.SYMBOLS:
+        for written in notation.letters(s):
+            letter = notation.base_letter(written)
+            if letter in notation.RESERVED:
+                used.add((letter, s.key))
+    stray = {
+        (letter, key)
+        for letter, key in used
+        if key not in notation.RESERVED[letter][1] and (letter, key) not in RESERVED_PENDING
+    }
+    assert not stray, f"reserved letters given another job: {sorted(stray)} (see notation.RESERVED)"
+    listed = {(letter, key) for letter, (_, keys) in notation.RESERVED.items() for key in keys}
+    assert not listed - used, f"listed but not written: {sorted(listed - used)}"
+    assert RESERVED_PENDING <= used, f"pending rows that no longer write the letter: {sorted(RESERVED_PENDING - used)}"
+
+
 def test_a_symbols_other_meanings_name_their_page_not_above_or_below():
     """A row's "also …" caveat prints on every page whose table shows the row, and in the glossary, so "above" or
     "below" is false on some of them (the Theory notes audit's A2: Vibration isolation's T and N rows said "a

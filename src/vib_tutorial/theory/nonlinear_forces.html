@@ -71,10 +71,10 @@ too. Harmonics where the input was a pure sine are a second test of linearity.</
 <h3><a name="forces"></a>Which force made this response?</h3>
 <p>Sometimes the force is what's wanted, and it can't be measured: a wheel on a rail, a gust, an impact inside
 a machine. The response can. With the force on one mass, sampled every <m>h</m> and linear between samples,
-the exact FOH update, <m>z<sub>k</sub></m> = <m>Φz<sub>k−1</sub> + Γ<sub>0</sub>f<sub>k−1</sub> +
-Γ<sub>1</sub>f<sub>k</sub></m>, read by a sensor as <m>y<sub>k</sub></m> = <m>c z<sub>k</sub> +
+the exact FOH update, <m>z<sub>k</sub></m> = <m>A<sub>d</sub>z<sub>k−1</sub> + B<sub>0</sub>f<sub>k−1</sub> +
+B<sub>1</sub>f<sub>k</sub></m>, read by a sensor as <m>y<sub>k</sub></m> = <m>c z<sub>k</sub> +
 d f<sub>k</sub></m>, makes every sample a sum over the force's samples so far: <b><m>y = G f</m></b>, with</p>
-<eq>G_{kk} = c\,\Gamma_1 + d, \qquad G_{kj} = c\,\Phi^{\,k-j-1}(\Phi\Gamma_1 + \Gamma_0) \quad (j < k)</eq>
+<eq>G_{kk} = c\,B_1 + d, \qquad G_{kj} = c\,A_d^{\,k-j-1}(A_d B_1 + B_0) \quad (j < k)</eq>
 <p>and zero above the diagonal (a response can't come before its force). The entries are the <b>Markov
 parameters</b> <cite>juang</cite>, the sampled impulse response: each column is it, shifted down to start at
 its own sample.</p>

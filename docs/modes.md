@@ -168,7 +168,7 @@ directly with the physical plot. The curves follow the *Method* selector:
 - **Classical**: q = Φ<sup>T</sup>Mx with the real mode shapes, so x = Σ φ<sub>r</sub>q<sub>r</sub>
   exactly. With non-proportional damping these coordinates are coupled. Release mode 3 with
   `c1` = 15 and modes 1 and 2 pick up motion.
-- **State-space**: η = V<sup>−1</sup>z with the complex eigenvectors, one curve 2 Re(η) per
+- **State-space**: p = V<sup>−1</sup>z with the complex eigenvectors, one curve 2 Re(p) per
   conjugate pair. These decouple for any damping. A released complex mode moves only its
   own curve.
 

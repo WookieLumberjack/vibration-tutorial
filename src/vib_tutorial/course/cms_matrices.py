@@ -421,7 +421,7 @@ def _assembly_steps(model: CMSModel, full: ModalResult | None) -> list[str]:
 
     parts.append("<h3>8. Solve and recover</h3>")
     parts.append(
-        "<p>K̂η = ω²M̂η gives the reduced model's modes; the physical shapes are x = Tη, with "
+        "<p>K̂φ̂ = ω²M̂φ̂ gives the reduced model's modes; the physical shapes are x = Tφ̂, with "
         "the global T below (rows: physical DOFs, columns: reduced coordinates). The comparison "
         "table and the Modes &amp; FRF tab compare them with the full model.</p>"
     )
@@ -521,7 +521,7 @@ def _damped_comparison(model: CMSModel, full: ModalResult | None) -> str:
         "<h3>9. Damping in the reduced model</h3>",
         "<p>The frequencies above ignore damping. The reduced model does include it: Ĉ is used "
         "for the FRF on the Modes &amp; FRF tab, and the damped eigenvalues of "
-        "M̂η̈ + Ĉη̇ + K̂η = 0 give its damping ratios. Both columns are exact (state-space) "
+        "M̂p̈ + Ĉṗ + K̂p = 0 give its damping ratios. Both columns are exact (state-space) "
         "values, so any difference comes from the reduction alone. The comparison table on the left shows the same two columns.</p>",
     ]
     if full is None:

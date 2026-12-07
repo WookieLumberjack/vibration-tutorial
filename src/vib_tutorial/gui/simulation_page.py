@@ -118,9 +118,9 @@ COORDS_TIP = {
     "q<sub>r</sub> is an independent damped oscillator: release a mode and only its curve "
     "moves. With <b>non-proportional</b> damping the damping couples them, so the other "
     "curves pick up motion too.</p>",
-    Method.STATE_SPACE: COORDS_TIP_COMMON + "<p><b>State-space:</b> η = V<sup>−1</sup>z with the complex eigenvectors "
+    Method.STATE_SPACE: COORDS_TIP_COMMON + "<p><b>State-space:</b> p = V<sup>−1</sup>z with the complex eigenvectors "
     "V = [ψ; λψ], using velocities as well as displacements. A conjugate pair adds "
-    "2 Re(ψη) to x, so its curve is 2 Re(η); a real root's curve is η. These decouple "
+    "2 Re(ψp) to x, so its curve is 2 Re(p); a real root's curve is p. These decouple "
     "for <i>any</i> damping: release a complex mode and only its curve moves.</p>",
 }
 ENERGY_COORDS_TIP = (

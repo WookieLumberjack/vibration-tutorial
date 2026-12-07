@@ -1198,18 +1198,18 @@ do not change with the speed. The rotor has none of these (see <i>Solving: modes
 speed</i> in part 2), so it is solved in the first-order form <m>Ż = A(Ω)Z + Bu</m>. The eigenvalues of A
 give each mode's frequency, damping and whirl direction, and the time response is stepped exactly.</p>
 <p>As on the other pages, each step is the exact first-order-hold matrix-exponential update,
-<m>Z<sub>k+1</sub> = ΦZ<sub>k</sub> + Γ<sub>0</sub>u<sub>k</sub> + Γ<sub>1</sub>u<sub>k+1</sub></m>, with
-<m>Φ = e<sup>AΔt</sup></m> for a step <m>Δt</m>. It is stable however stiff the shaft. While the speed ramps, <m>A(Ω)</m> is
+<m>Z<sub>k+1</sub> = A<sub>d</sub>Z<sub>k</sub> + B<sub>0</sub>u<sub>k</sub> + B<sub>1</sub>u<sub>k+1</sub></m>, with
+<m>A<sub>d</sub> = e<sup>AΔt</sup></m> for a step <m>Δt</m>. It is stable however stiff the shaft. While the speed ramps, <m>A(Ω)</m> is
 updated every 2 ms of simulated time, and the unbalance force follows the exact angle <m>φ</m>, including the
 <m>Ω̇</m> term. The ramp's gyroscopic term <m>I<sub>p</sub>Ω̇θ</m> is left out: at 5000 rpm/s it is about 0.03% of the
 disk's tilt stiffness.</p>
 
 <h3>Stepping the whole film</h3>
-<p>The films' whole force is not linear, so no one <m>Φ</m> steps it. Each step is still the exact update, of
+<p>The films' whole force is not linear, so no one <m>A<sub>d</sub></m> steps it. Each step is still the exact update, of
 the films linearized, with the rest of their force, the remainder <m>r<sub>f</sub></m>, as a load on the
 journals, linear over the step as the loads are:</p>
-<eq>Z_{k+1} = \Phi Z_k + \Gamma_0(u_k + r_{f,k})</eq>
-<eq>+ \Gamma_1(u_{k+1} + r_{f,k+1})</eq>
+<eq>Z_{k+1} = A_d Z_k + B_0(u_k + r_{f,k})</eq>
+<eq>+ B_1(u_{k+1} + r_{f,k+1})</eq>
 <p><m>r<sub>f,k+1</sub></m> depends on <m>Z<sub>k+1</sub></m>, so it is found by Newton's method. It has to be: a film damps
 its journal in microseconds, far faster than the step. That speed is also the trap. If the exact update
 carried the films' damping at the journals' rest, the remainder near the wall, many times stiffer, would
@@ -1217,7 +1217,7 @@ make the update ring from step to step and throw the journal through the wall. S
 <m>C<sub>b</sub></m> instead: the damping of the whole film, uncavitated, where the journal is. The film's
 damping is a sum of positive terms over the half carrying pressure, so it is never more than
 <m>C<sub>b</sub></m>, whatever the velocity. The remainder is then never stiffer than the update, and the step
-stays second order in <m>Δt</m>. As the journal moves round, <m>C<sub>b</sub></m> is taken afresh, and <m>Φ</m> with it.</p>
+stays second order in <m>Δt</m>. As the journal moves round, <m>C<sub>b</sub></m> is taken afresh, and <m>A<sub>d</sub></m> with it.</p>
 <p>The film's force is also minus the gradient, in the journal's velocity, of its dissipation <m>Ψ</m>, which
 is convex. So each step's journal velocities are where a convex function is least, and a Newton step
 that does not lower it is cut back. That keeps Newton right where the film's force bends sharply: at the
@@ -1227,7 +1227,7 @@ a hundred times more. Past what a frame can compute, the page runs slower than t
 
 <h3>Stepping the rub</h3>
 <p>The ring's force goes in as the films' remainder does: a load on the disk, linear over the step,
-<m>Z<sub>k+1</sub> = ΦZ<sub>k</sub> + Γ<sub>0</sub>(u<sub>k</sub> + r<sub>k</sub>) + Γ<sub>1</sub>(u<sub>k+1</sub>
+<m>Z<sub>k+1</sub> = A<sub>d</sub>Z<sub>k</sub> + B<sub>0</sub>(u<sub>k</sub> + r<sub>k</sub>) + B<sub>1</sub>(u<sub>k+1</sub>
 + r<sub>k+1</sub>)</m>, with <m>r<sub>k</sub></m> the ring's force at step <m>k</m> and <m>r<sub>k+1</sub></m> found by Newton's method, since it depends on <m>Z<sub>k+1</sub></m>.
 That is the trapezoidal rule on the ring's force: a rim rolling on the ring is held there by a drag of
 <m>μF<sub>N</sub>/v<sub>0</sub></m>, hundreds of kN·s/m in dry whirl, which would ring an explicit step. The step also resolves the disk
@@ -1438,4 +1438,4 @@ settling at 5.9 µm with the bow at 2.4 µm. Set <m>a<sub>T</sub></m> to 0 and n
 
 <reading>friswell-rotating childs-1993 vance-rotordynamics genta-rotating muszynska-2005</reading>
 <h2><a name="notation"></a>Notation</h2>
-<notation>rotor_span g rotor_shaft rho m I_p rotor_supports rotor_k rotor_xy whirl_w Omega_spin one_x phi_turn omega_n r_spin X_rotor zeta delta s_rotor rotor_matrices rotor_q rotor_state dt_n foh_gamma rotor_derivation rotor_element phi_s kappa_s rotor_eigen shaft_modes turning_axes unbalance U_unbalance bow skew balancing asymmetric crack crack_stations cross_coupling S_sommerfeld epsilon film_coefficients squeeze_film lund whole_film magnet magnet_control stator_ring rub_friction newkirk</notation>
+<notation>rotor_span g rotor_shaft rho m I_p rotor_supports rotor_k rotor_xy whirl_w Omega_spin one_x phi_turn omega_n r_spin X_rotor zeta delta s_rotor rotor_matrices rotor_q rotor_state dt_n foh_B rotor_derivation rotor_element phi_s kappa_s rotor_eigen shaft_modes turning_axes unbalance U_unbalance bow skew balancing asymmetric crack crack_stations cross_coupling S_sommerfeld epsilon film_coefficients squeeze_film lund whole_film magnet magnet_control stator_ring rub_friction newkirk</notation>

@@ -668,7 +668,7 @@ class StateSpacePage(QtWidgets.QWidget, LivePage):
             "page's x = Vq, for the state). Then Tẇ = ATw, and ẇ alone takes T⁻¹: T⁻¹AT"
             if m.basis.symbol == "T"
             else "1. The same basis written complex, as an eigensolver gives A's modes: each pair's y = [ψ; λψ] "
-            "(above) and its conjugate ȳ as Y's columns, z = Yη. Its coordinates come in conjugates, η = (w₁ − iw₂)/2, "
+            "(above) and its conjugate ȳ as Y's columns, z = Yp. Its coordinates come in conjugates, p = (w₁ − iw₂)/2, "
             "so z stays real. Then Y⁻¹AY: diagonal, λ and λ̄, where the pair is A's own"
         )
         return (

@@ -299,15 +299,15 @@ def comparison_headers(method: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
     tips = (
         "Mode number, ordered by frequency",
         "Natural frequency of the full N-DOF model (Kφ = ω²Mφ)",
-        f"Natural frequency of the {name} reduced model (K̂η = ω²M̂η). "
+        f"Natural frequency of the {name} reduced model (K̂φ̂ = ω²M̂φ̂). "
         "Blank when the reduced model has fewer modes than this mode number.",
         f"<p>(f<sub>{m}</sub> − f<sub>true</sub>) / f<sub>true</sub>. {_COMPARISON_BOUNDS[method]}</p>",
         "Exact damping ratio of the full model (from its damped eigenvalue λ: −Re λ / |λ|)",
-        "Exact damping ratio of the reduced model M̂η̈ + Ĉη̇ + K̂η = 0. "
+        "Exact damping ratio of the reduced model M̂p̈ + Ĉṗ + K̂p = 0. "
         "Colored by its error relative to ζ true, which can have either sign. With stiffness-"
         "proportional damping it tracks the frequency error; with non-proportional damping it "
         "can be much worse.",
-        f"Modal assurance criterion between the true shape φ and the recovered {m} shape Tη: "
+        f"Modal assurance criterion between the true shape φ and the recovered {m} shape Tφ̂: "
         "(φᵀx)² / (φᵀφ · xᵀx). 1 = identical shape, 0 = unrelated.",
     )
     return headers, tips

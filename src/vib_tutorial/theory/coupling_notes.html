@@ -76,13 +76,13 @@ The tip moves more than the rest of A, so per unit of tip motion the mode looks 
 <m>m<sub>a</sub></m> is less than A's total mass. This is the same modal mass the vibration
 absorber presets use for their primary.</p>
 <p><b>Why one entry of φ, squared, is a mass.</b> A mode shape by itself has no size: the
-eigenproblem fixes only its <i>shape</i>. Scaled to 1 at the tip, <m>ψ = φ/φ<sub>tip</sub></m> is
+eigenproblem fixes only its <i>shape</i>. Scaled to 1 at the tip, <m>φ̃ = φ/φ<sub>tip</sub></m> is
 dimensionless (meters per meter of tip motion), and its <i>generalized mass</i>
-<m>ψ<sup>T</sup>Mψ = Σm<sub>i</sub>ψ<sub>i</sub><sup>2</sup></m> is in kg. Mass-normalizing divides the
-shape by the square root of that mass, <m>φ = ψ/√(ψ<sup>T</sup>Mψ)</m>, so every entry of <m>φ</m> has
-units of 1/√kg, and the tip entry is <m>φ<sub>tip</sub> = 1/√(ψ<sup>T</sup>Mψ)</m>. Squaring and
+<m>φ̃<sup>T</sup>Mφ̃ = Σm<sub>i</sub>φ̃<sub>i</sub><sup>2</sup></m> is in kg. Mass-normalizing divides the
+shape by the square root of that mass, <m>φ = φ̃/√(φ̃<sup>T</sup>Mφ̃)</m>, so every entry of <m>φ</m> has
+units of 1/√kg, and the tip entry is <m>φ<sub>tip</sub> = 1/√(φ̃<sup>T</sup>Mφ̃)</m>. Squaring and
 inverting it only undoes the normalization:</p>
-<eq>\frac{1}{\varphi_{\text{tip}}^2} = \psi^{\mathsf{T}} M \psi = \sum_i m_i \Bigl(\frac{\varphi_i}{\varphi_{\text{tip}}}\Bigr)^2</eq>
+<eq>\frac{1}{\varphi_{\text{tip}}^2} = \tilde\varphi^{\mathsf{T}} M \tilde\varphi = \sum_i m_i \Bigl(\frac{\varphi_i}{\varphi_{\text{tip}}}\Bigr)^2</eq>
 <p>The one entry stands for the whole sum, because the normalization put the whole mode's mass
 into it.</p>
 <p><b>Why only one entry.</b> Compare B's participation <m>Γ = φ<sup>T</sup>M<b>r</b></m>, the mode
@@ -123,7 +123,7 @@ there.</li>
 </ul>
 <p>Units: <m>φ</m> is in 1/√kg and <m>M<b>r</b></m> in kg, so <m>Γ</m> is in √kg and
 <m>Γ<sup>2</sup></m> in kg. Like the tip modal mass, it does not depend on how the mode is scaled: for
-any scaling <m>ψ</m>, <m>Γ<sup>2</sup> = (ψ<sup>T</sup>M<b>r</b>)<sup>2</sup>/ψ<sup>T</sup>Mψ</m>. The
+any scaling <m>φ̃</m>, <m>Γ<sup>2</sup> = (φ̃<sup>T</sup>M<b>r</b>)<sup>2</sup>/φ̃<sup>T</sup>Mφ̃</m>. The
 effective masses of all of B's modes add up to B's total mass, <m><b>r</b><sup>T</sup>M<b>r</b> =
 m<sub>B</sub></m>. The lowest mode of a chain usually
 carries most of it; the table lists each mode's share.</p>
@@ -134,7 +134,7 @@ carries most of it; the table lists each mode's share.</p>
 <tr><td>Joined</td><td>at its free tip</td><td>at its base</td></tr>
 <tr><td>Its modes</td><td>interface free: it moves</td><td>interface held: it does not move</td></tr>
 <tr><td>Couples through</td><td>the displacement at the interface</td><td>the force on the base (inertia)</td></tr>
-<tr><td>Formula</td><td><m>1/φ<sub>tip</sub><sup>2</sup> = ψ<sup>T</sup>Mψ</m>, <m>ψ = φ/φ<sub>tip</sub></m></td>
+<tr><td>Formula</td><td><m>1/φ<sub>tip</sub><sup>2</sup> = φ̃<sup>T</sup>Mφ̃</m>, <m>φ̃ = φ/φ<sub>tip</sub></m></td>
 <td><m>(φ<sup>T</sup>M<b>r</b>)<sup>2</sup></m>, <m><b>r</b> = <b>1</b></m> here</td></tr>
 <tr><td>Answers</td><td>"a force at the tip: how heavy does the mode feel?"</td>
 <td>"the base shakes: how much mass swings on the spring?"</td></tr>
@@ -270,5 +270,5 @@ under the controls).</p>
 <li>Joined by their FRFs, two parts' dynamic stiffnesses add at the joint: frequency-based substructuring.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>N_dof chain_i matrices cp_AB cp_j cp_mAB omega_i phi_i psi_scaled cp_phitip cp_etip ones cp_r cp_u cp_F Gamma_r q cp_y cp_mres cp_m cp_k cp_c cp_ua cp_w cp_mu T_ritz zeta MAC cp_HA cp_ZB cp_Hj</notation>
+<notation>N_dof chain_i matrices cp_AB cp_j cp_mAB omega_i phi_i phi_scaled cp_phitip cp_etip ones cp_r cp_u cp_F Gamma_r q cp_y cp_mres cp_m cp_k cp_c cp_ua cp_w cp_mu T_ritz zeta MAC cp_HA cp_ZB cp_Hj</notation>
 <reading>ewins de-klerk</reading>

@@ -234,7 +234,7 @@ def test_the_basis_written_complex_shows_y_and_counts_as_no_handling(page):
     page._handled_at = None
     page.written.setCurrentIndex(view.COMPLEX)
     html = page.matrices.text()
-    assert "Y⁻¹AY" in html and "η̄₁" in html and "T⁻¹AT" not in html and "conjugate" in html
-    assert page.own_columns[0].text().startswith("Y's η₁ and η̄₁")
+    assert "Y⁻¹AY" in html and "p̄₁" in html and "T⁻¹AT" not in html and "conjugate" in html
+    assert page.own_columns[0].text().startswith("Y's p₁ and p̄₁")
     assert page._handled_at is None  # how it's written isn't handling the system
     assert page.practice_state().written == view.COMPLEX

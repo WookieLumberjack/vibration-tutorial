@@ -106,9 +106,9 @@ step.</p>
 <h3><a name="exact"></a>The exact update</h3>
 <p>For a linear model there is a better way. Over a step the free motion is exactly
 <m>z<sub>n+1</sub> = e<sup>AΔt</sup>z<sub>n</sub></m>. If the force is taken as straight between samples (a
-first-order hold), its part is exact too, two fixed matrices <m>Γ<sub>0</sub></m> and <m>Γ<sub>1</sub></m> worked
+first-order hold), its part is exact too, two fixed matrices <m>B<sub>0</sub></m> and <m>B<sub>1</sub></m> worked
 out once:</p>
-<eq>z_{n+1} = \mathrm{e}^{A\Delta t} z_n + \Gamma_0 f_n + \Gamma_1 f_{n+1}</eq>
+<eq>z_{n+1} = \mathrm{e}^{A\Delta t} z_n + B_0 f_n + B_1 f_{n+1}</eq>
 <p>This <b>FOH update</b> is what the Simulation page and the One oscillator pages use. It is stable and exact in
 period and amplitude at any <m>Δt</m>, for any stiffness (<m>ρ = e<sup>−ζωΔt</sup></m>, the oscillator's own).
 Its only error is in the force between samples, which is second order in <m>Δt</m>. It needs the matrix
@@ -153,5 +153,5 @@ under the schemes).</p>
 <li>For a linear model the FOH update is exact at any step, apart from the force between samples.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x f matrices identity state omega_T dt_n amp_eig fit_pq num_err newmark foh_gamma zeta</notation>
+<notation>m x f matrices identity state omega_T dt_n amp_eig fit_pq num_err newmark foh_B zeta</notation>
 <reading>hughes geradin-rixen</reading>
