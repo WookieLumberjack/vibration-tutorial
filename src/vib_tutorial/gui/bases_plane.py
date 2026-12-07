@@ -9,6 +9,9 @@ hand does:
 - **Anywhere else:** a hand takes the masses there: `grabbed()`, `pulled(x₁, x₂)` (m, within the pluck's reach)
   as it moves, `released()`.
 
+Mass-weighted (`view_models/bases.py`'s `weights`), everything is drawn in √(m/m̄)·x and the hand's places are
+reported as drawn: the page takes them back to x (`unweighted`).
+
 The plane's range is fixed (`REACH`), so the arrows and the path keep their size.
 
 Working on it: `tests/test_bases_page.py` drags an arrow and plucks the point with synthetic mouse events.
@@ -60,6 +63,7 @@ class Plane(Grabbable, pg.PlotWidget):
         self.setLabel("left", "x₂", units="mm")
         for side in ("bottom", "left"):
             self.getAxis(side).enableAutoSIPrefix(False)
+        self.axes = ("x₁", "x₂")
         self.held: object = False  # "point", or an arrow's index
         self.tips: tuple[tuple[float, float], ...] = ()
         self.span = PLUCK * MM
@@ -114,6 +118,10 @@ class Plane(Grabbable, pg.PlotWidget):
             self.span = s
             self.setRange(QtCore.QRectF(-s, -s, 2 * s, 2 * s), padding=0.02)
             self.axes_lines.setData([-s, s, math.nan, 0, 0], [0, 0, math.nan, -s, s])
+        if v.axes != self.axes:
+            self.axes = v.axes
+            self.setLabel("bottom", v.axes[0], units="mm")
+            self.setLabel("left", v.axes[1], units="mm")
         self.grid.setData(*v.grid)
         for i in range(2):
             on = i < len(v.modes)
@@ -143,7 +151,7 @@ class Plane(Grabbable, pg.PlotWidget):
     def show_motion(
         self, trail: tuple[np.ndarray, np.ndarray], x: np.ndarray, box: tuple[np.ndarray, np.ndarray]
     ) -> None:
-        """The path (mm), the point now (m) and its parallelogram (mm)."""
+        """The path (mm), the point now (m) and its parallelogram (mm), all as drawn (weighted, if it is)."""
         self.trail.setData(*trail)
         self.point.setPos(float(x[0]) * MM, float(x[1]) * MM)
         self.parallelogram.setData(*box)

@@ -101,6 +101,26 @@ def test_an_arrow_snaps_onto_a_mode_and_the_coordinates_uncouple(page, app):
     assert np.ptp(q1) > 0 and page.shares_note.text().startswith("Uncoupled")
 
 
+def test_on_the_mass_weighted_plane_the_modes_are_square_and_drags_land_in_x(page, app):
+    page.load_trial(trial("Unequal masses, mass-weighted"))
+    v = page.plane
+    w = view.weights(page.system, True)
+    assert v.axes == view.axis_labels(True) and page.weighted.isChecked()
+    (x1, y1), (x2, y2) = v.tips  # the arrows on the modes, drawn at right angles
+    assert (x1 * x2 + y1 * y2) / (x1 * x1 + y1 * y1) == pytest.approx(0.0, abs=1e-5)  # the arrows rounded to 6 places
+    page.step(0.3)
+    ys = v.point.pos().y()
+    assert ys == pytest.approx(page.live.x[1] * w[1] * 1e3)  # the point drawn weighted
+    # Arrow 1 dragged along the plane's first axis: in x it lies along x₁ too, at its drawn length over w₁.
+    drag(v, v.press_point(0), QtCore.QPointF(view.ARROW * 1e3, 0.0), app)
+    assert page.v1 == pytest.approx((1 / w[0], 0.0), abs=0.01)  # to the pixel
+    # A pluck dragged to the drawn (20, 20) mm holds the masses at x = (20/w₁, 20/w₂) mm.
+    drag(v, QtCore.QPointF(5.0, 5.0), QtCore.QPointF(20.0, 20.0), app)
+    assert page.live.x == pytest.approx([0.02 / w[0], 0.02 / w[1]], abs=5e-4)  # to the pixel
+    page.weighted.setChecked(False)
+    assert v.axes == ("x₁", "x₂") and page.v1[1] == 0.0
+
+
 def test_the_grips_change_m_k_and_c_as_it_runs(page, app):
     page.load_trial(trial("Pluck one mass"))
     page.c.setValue(1.0)

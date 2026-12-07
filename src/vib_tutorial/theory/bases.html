@@ -69,6 +69,19 @@ is exactly the two off-diagonal terms vanishing <cite>thomson</cite>. It isn't t
 angles in the plane: with <m>m<sub>1</sub> = m<sub>2</sub></m> the modes are perpendicular, but with
 <m>m<sub>2</sub> = 2m<sub>1</sub></m> they are 80.1° apart. Drag an arrow near a mode and it snaps onto
 it; snap both, and both matrices show zero off the diagonal.</p>
+<p><a name="weighted"></a><b>A plane in which they are at right angles.</b> Orthogonal through <m>M</m> becomes
+plain perpendicular if the plane is stretched by the masses: draw it in</p>
+<eq>y = \sqrt{M/\bar m}\;x, \qquad \bar m = \sqrt{m_1 m_2}</eq>
+<p>each axis scaled by <m>√(m<sub>i</sub>/m̄)</m> (<m>m̄</m>, the masses' geometric mean, keeps the plane's
+size). Then the kinetic energy, <m>½ẋᵀMẋ = ½m̄|ẏ|²</m>, is the point's speed squared, as for one mass, and
+<m>v<sub>s</sub>ᵀMv<sub>r</sub> = 0</m> is the ordinary right angle between the arrows as drawn there. In
+<m>y</m> the equations are</p>
+<eq>\ddot y + \hat K y = 0, \qquad \hat K = M^{-1/2} K M^{-1/2}</eq>
+<p>with <m>K̂</m> symmetric, and a symmetric matrix's eigenvectors are perpendicular: this is how the modes are
+usually computed. Tick <i>Mass-weighted plane</i> and the modes are at right angles whatever the masses: with
+<m>m<sub>2</sub></m> = 2 kg, <m>x<sub>1</sub></m> is drawn 0.841 times as long and <m>x<sub>2</sub></m> 1.189
+times, and the 80.1° opens to 90°. Only the kinetic energy is made round: the potential energy,
+<m>½yᵀm̄K̂y</m>, still isn't, so the arrows along the axes are still coupled through the springs.</p>
 <p>When the system is symmetric (<m>m<sub>1</sub> = m<sub>2</sub></m>, <m>k<sub>1</sub> = k<sub>3</sub></m>),
 symmetry fixes the modes at ±45° whatever the coupling spring: in phase, the coupling spring isn't
 stretched, <m>ω<sub>1</sub>² = k<sub>1</sub>/m</m>; opposed, it's stretched twice as much on each mass,
@@ -199,10 +212,10 @@ predict what you'll see first.</p>
 <takeaways>
 <li>A two-mass system's configuration is a point in a plane; a basis is any two arrows there, <m>x = Vq</m>.</li>
 <li>In a basis the matrices are <m>VᵀMV</m> and <m>VᵀKV</m>; their off-diagonal terms, the coupling, depend on the basis, but the frequencies don't.</li>
-<li>Along the modes both matrices are diagonal: the modes are orthogonal through <m>M</m> and <m>K</m>, not always at right angles.</li>
+<li>Along the modes both matrices are diagonal: the modes are orthogonal through <m>M</m> and <m>K</m>, not always at right angles, until the plane is drawn mass-weighted, in <m>√M·x</m>.</li>
 <li>Coupled coordinates trade energy (the beat); uncoupled ones keep theirs.</li>
 <li>With fewer arrows than masses, a reduced basis, the frequency is Rayleigh's quotient <m>vᵀKv/vᵀMv</m>: never below <m>ω<sub>1</sub>²</m>, exact along mode 1, and nearly right near it. That's why reduced models (Rayleigh–Ritz) work, and why their frequencies err high.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x matrices V_basis q omega_i phi_mode R energies_coord</notation>
+<notation>m x matrices V_basis q omega_i phi_mode R energies_coord mass_weighted</notation>
 <reading>strang thomson inman rayleigh-sound lissajous</reading>
