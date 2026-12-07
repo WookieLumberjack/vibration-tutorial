@@ -47,6 +47,7 @@ from ..core.random_vibration import (
     linear,
     peak_pdf,
     rms_scatter,
+    statistical_bandwidth,
 )
 from .chain_state import ChainFields
 from .live_random import LiveRandom, suggested_block
@@ -271,7 +272,9 @@ def rms_view(live: LiveRandom) -> RmsView:
     rms = np.array([p[1] for p in live.rms_history])
     exact = live.prediction.rms
     keep = t > 0
-    scatter = np.minimum([rms_scatter(live.prediction, float(d)) for d in t[keep]], SCATTER_SHOWN)
+    bandwidth = statistical_bandwidth(live.prediction)  # once a frame, not once a point: the history is long
+    spread = 1.0 / (2.0 * np.sqrt(bandwidth * t[keep])) if bandwidth > 0 else np.zeros(int(keep.sum()))
+    scatter = np.minimum(spread, SCATTER_SHOWN)
     return RmsView(
         Curve(t, rms),
         exact,
