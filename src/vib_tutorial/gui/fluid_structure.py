@@ -16,7 +16,7 @@ Working on it
 -------------
 Each tab is worked out only while it shows (`LazyTabs`); the plate's modal added masses are the slow part
 (~0.5 s for 24 modes the first time; `added_mass._plate_integral` caches them by the plate's size). The damper's
-peak against depth sweeps DEPTHS tanks (~20 ms). Trials' numbers are in `tests/test_tutorial_numbers.py`, the
+peak against depth sweeps DEPTHS tanks (~20 ms). Trials' numbers are in `tests/numbers/test_numbers_fluid_structure.py`, the
 core's in `tests/test_added_mass.py` and `tests/test_sloshing.py`.
 """
 

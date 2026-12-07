@@ -6,7 +6,7 @@ puts them after the oscillator's own, and its notes hold theirs. A trial is a se
 law, plucks the mass from `x0_mm` or drives it (or sweeps), and says what to look for; its prediction is asked once
 the reader has handled the system.
 
-Working on it: `tests/test_tutorial_numbers.py` checks the trials' numbers, `tests/test_practice.py` the problems,
+Working on it: `tests/numbers/test_numbers_sdof.py` checks the trials' numbers, `tests/test_practice.py` the problems,
 `tests/test_qt_free.py` that this loads no Qt.
 """
 

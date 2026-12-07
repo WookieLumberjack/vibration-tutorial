@@ -7,7 +7,7 @@ trial is a setup to go back to: it sets the oscillator and the force, and from r
 the system (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried. The problems are the two old
 pages' eighteen, their setups in the merged state's fields, each starting what it sets up.
 
-Working on it: `tests/test_tutorial_numbers.py` checks the trials' numbers, `tests/test_practice.py` the problems,
+Working on it: `tests/numbers/test_numbers_forcing.py` checks the trials' numbers, `tests/test_practice.py` the problems,
 `tests/test_qt_free.py` that this loads no Qt.
 """
 

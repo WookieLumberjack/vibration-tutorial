@@ -34,7 +34,7 @@ how you checked it.
 ## Notes and numbers
 
 A page's notes live in `src/vib_tutorial/theory/<module>.html`. A number the notes quote
-is checked in `tests/test_tutorial_numbers.py` (or in the page's own test module, where it is
+is checked in `tests/numbers/test_numbers_<notes file>.py` (or in the page's own test module, where it is
 worked out already), tied to the notes with `quoted("<notes file>", "1.7 %")` from
 `tests/notes_quoting.py`: a test fails on a decimal or percentage in the notes that no
 `quoted` call in any test module ties and `tests/notes_unchecked_numbers.txt` doesn't list
@@ -59,7 +59,7 @@ A new page touches several places. Each is checked by a test, but here is the li
 5. The main window's protocols in `gui/main_window.py`, if the window calls something new
    on it.
 6. `tests/test_gui_smoke.py`'s `test_lesson_pages_trials_and_tabs` list, and the notes'
-   numbers in `tests/test_tutorial_numbers.py`.
+   numbers in `tests/numbers/test_numbers_<notes file>.py`.
 7. Optional: `PROBLEMS` for the Practice window, with `load_setup`.
 8. A `##` section in its group's `docs/<group>.md`, and a line in the README's Contents.
 9. The page in CLAUDE.md's *Pages* list.

@@ -10,7 +10,7 @@ Working on it
 -------------
 `sdof.receptance` is infinite at an undamped f<sub>n</sub>, so `frequency_grid` steps round it.
 `tests/test_one_mass.py` checks this module and the other One mass pages' (`transient`, `damping_models`,
-`isolation`), `tests/test_tutorial_numbers.py` their trials' notes.
+`isolation`), `tests/numbers/` their trials' notes.
 """
 
 from __future__ import annotations
