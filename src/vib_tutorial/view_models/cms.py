@@ -27,7 +27,7 @@ Working on it: Qt-free (the package's docstring); `tests/test_cms_view.py` check
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -49,6 +49,7 @@ from ..core import (
 )
 from ..core.practice import Prediction
 from ..core.substructure import METHOD_SHORT, SUBSTRUCTURE_NAMES, Substructure
+from .chain_state import ChainFields, elements
 from .simulation import mode_role
 from .table import Cell, Row, error_role, zeta_text
 from .text import number as sig
@@ -80,25 +81,16 @@ def chain(n: int = 8, floating: bool = False) -> dict:
     return elements(system)
 
 
-def elements(system: ChainSystem) -> dict:
-    """A chain as a state's masses, springs and dampers."""
-    return dict(
-        masses=tuple(float(v) for v in system.masses),
-        springs=tuple(float(v) for v in system.stiffness),
-        dampers=tuple(float(v) for v in system.damping),
-    )
-
-
 @dataclass(frozen=True)
-class CmsTrial:
+class CmsTrial(ChainFields):
     """The page's state: a chain (for the Simulation page) and how this page cuts and reduces it. A trial is one;
     `practice_state` reads one back."""
 
     name: str
     note: str
-    masses: tuple[float, ...] = (1.0,) * 8
-    springs: tuple[float, ...] = (400.0,) * 8
-    dampers: tuple[float, ...] = (2.0,) * 8
+    masses: tuple[float, ...] = field(default=(1.0,) * 8, kw_only=True)
+    springs: tuple[float, ...] = field(default=(400.0,) * 8, kw_only=True)
+    dampers: tuple[float, ...] = field(default=(2.0,) * 8, kw_only=True)
     interfaces: tuple[int, ...] = ()  # 0-based interface masses
     kept: tuple[int, ...] = (1,)  # modes kept per substructure, the last repeated
     method: str = CB  # one of METHODS
@@ -107,9 +99,6 @@ class CmsTrial:
     tune: int = 0  # a trial's harmonic force at this mode (1-based) of the full chain
     mode: int = 0  # the comparison table's row a trial selects (1-based), 0 to leave it
     predict: Prediction | None = None  # asked before it runs (Things to try)
-
-    def system(self) -> ChainSystem:
-        return ChainSystem(np.array(self.masses), np.array(self.springs), np.array(self.dampers))
 
     def kept_in(self, count: int) -> list[int]:
         """The modes kept in each of `count` substructures (the last repeated)."""

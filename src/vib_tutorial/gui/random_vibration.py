@@ -74,7 +74,7 @@ from .live_parts import run_row
 from .notes_view import NotesBrowser
 from .plots import SteadyRange, decimate
 from .random_chain_view import RandomChainView
-from .theming import add_legend
+from .theming import add_legend, mute
 from .transport import Transport
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "RandomVibrationPage"]
@@ -265,7 +265,8 @@ class RandomVibrationPage(QtWidgets.QWidget):
         decimate(self.psd_plot, self.cumulative_plot)
         for p in (self.psd_plot, self.cumulative_plot):
             p.setXLink(self.input_plot)
-        self.psd_note = note_label()
+        self.psd_note = LiveLabel(wrap=True)  # rewritten every frame while the first block fills
+        mute(self.psd_note)
         pv.addWidget(self.input_plot, 2)
         pv.addWidget(self.psd_plot, 4)
         pv.addWidget(self.cumulative_plot, 3)
@@ -368,7 +369,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
     # ------------------------------------------------------------- the state
     def practice_state(self) -> RandomState:
         """The chain and the page's settings, as a setup: what a practice spec checks, and Defaults puts back."""
-        return replace(self.bindings.read(OPENING), **view.chain_of(self.live.system), settled=False)
+        return replace(self.bindings.read(OPENING).with_system(self.live.system), settled=False)
 
     def load_trial(self, index: int) -> None:
         self.apply_trial(TRIALS[index])
@@ -383,7 +384,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
         starts as a trial does."""
         self.trials.combo.unpick()
         t = RandomState("", "", **setup)
-        system = t.system()
+        system = t.chain()
         if system is not None:
             chain_page.hand_over(self, system)
         self._setup(t, system or self.live.system, start=t.settled)

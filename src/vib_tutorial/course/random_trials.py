@@ -414,7 +414,7 @@ def _welch_spec(rng: np.random.Generator) -> Question:
     def goal(t: RandomState):
         assert t.f_hi is not None and t.block is not None, "the page's state has them all"
         rate = 1.0 / (KEEP / (STEPS_A_PERIOD * t.f_hi))
-        system = t.system()
+        system = t.chain()
         modes = modal_analysis(system).modes if system is not None else []
         width = 2 * modes[0].zeta_modal * modes[0].fn_hz if modes else math.nan
         return (

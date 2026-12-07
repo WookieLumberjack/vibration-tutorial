@@ -48,6 +48,7 @@ from ..core.random_vibration import (
     peak_pdf,
     rms_scatter,
 )
+from .chain_state import ChainFields
 from .live_random import LiveRandom, sample_rate, suggested_block
 from .plot import Curve
 from .text import fixed, fmt
@@ -69,12 +70,9 @@ EULER = 0.5772156649015329
 
 
 @dataclass(frozen=True)
-class RandomState:
+class RandomState(ChainFields):
     name: str
     note: str
-    masses: tuple[float, ...] = ()  # the chain; empty: the one the page follows
-    springs: tuple[float, ...] = ()
-    dampers: tuple[float, ...] = ()
     kind: Input = Input.BASE
     level: float | None = None  # g²/Hz for the base, N²/Hz for a force
     f_lo: float | None = None
@@ -91,11 +89,6 @@ class RandomState:
     settled: bool = True  # a trial starts it as a long-shaken chain would be, and sets it going
     predict: Prediction | None = None  # asked once the reader has played (Things to try)
 
-    def system(self) -> ChainSystem | None:
-        if not self.masses:
-            return None
-        return ChainSystem(np.array(self.masses), np.array(self.springs), np.array(self.dampers))
-
 
 def _nice(x: float) -> float:
     """x rounded up to 1, 2 or 5 times a power of ten."""
@@ -107,15 +100,6 @@ def _nice_down(x: float) -> float:
     """x rounded down to 1, 2 or 5 times a power of ten."""
     p = 10.0 ** math.floor(math.log10(x))
     return next(m * p for m in (5.0, 2.0, 1.0) if m * p <= x * (1 + 1e-9))
-
-
-def chain_of(system: ChainSystem) -> dict:
-    """A chain as a state's fields."""
-    return dict(
-        masses=tuple(float(v) for v in system.masses),
-        springs=tuple(float(v) for v in system.stiffness),
-        dampers=tuple(float(v) for v in system.damping),
-    )
 
 
 def resolve(s: RandomState, system: ChainSystem, result: ModalResult | None = None) -> RandomState:
@@ -132,8 +116,7 @@ def resolve(s: RandomState, system: ChainSystem, result: ModalResult | None = No
         hi = round(s.band[1] * f2, 2) if s.f_hi is None else hi
     level = DEFAULT_LEVEL[s.kind] if s.level is None else s.level
     resolved = replace(
-        s,
-        **chain_of(system),
+        s.with_system(system),
         level=level,
         f_lo=lo,
         f_hi=hi,
@@ -161,7 +144,7 @@ def output(s: RandomState) -> Output:
 def live(s: RandomState, seed: int = 1) -> LiveRandom:
     """A run of a resolved state from rest (settled, if it says so)."""
     system = s.system()
-    assert system is not None and s.block is not None, "a resolved state"
+    assert s.block is not None, "a resolved state"
     run = LiveRandom(system, random_input(s), output(s), s.block, s.stretch, seed)
     if s.settled:
         run.settle()
@@ -171,7 +154,7 @@ def live(s: RandomState, seed: int = 1) -> LiveRandom:
 def configure(run: LiveRandom, s: RandomState) -> None:
     """The run changed to a resolved state as it runs (`LiveRandom`'s rules)."""
     system = s.system()
-    assert system is not None and s.block is not None, "a resolved state"
+    assert s.block is not None, "a resolved state"
     run.set_system(system)
     run.set_input(random_input(s))
     run.set_output(output(s))

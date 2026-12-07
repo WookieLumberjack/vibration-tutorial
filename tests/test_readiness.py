@@ -741,7 +741,7 @@ def _random_views(state):
     from vib_tutorial.core.model import ChainSystem
     from vib_tutorial.view_models import random_vibration as v
 
-    resolved = v.resolve(state, state.system() or ChainSystem.uniform())
+    resolved = v.resolve(state, state.chain() or ChainSystem.uniform())
     run = v.live(replace(resolved, block=256))
     for _ in range(60):
         run.advance(1.0)

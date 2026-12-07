@@ -24,7 +24,7 @@ and `tests/test_readiness.py` that they're plain.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -46,6 +46,7 @@ from ..core.modal_coupling import (
 )
 from ..core.practice import Prediction
 from ..core.presets import presets
+from .chain_state import ChainFields, elements
 from .simulation import mode_role
 from .table import Cell, Row, error_role, zeta_text
 from .text import number as sig
@@ -74,25 +75,16 @@ def chain(kind: str) -> dict:
     return elements(system)
 
 
-def elements(system: ChainSystem) -> dict:
-    """A chain as a state's masses, springs and dampers."""
-    return dict(
-        masses=tuple(float(v) for v in system.masses),
-        springs=tuple(float(v) for v in system.stiffness),
-        dampers=tuple(float(v) for v in system.damping),
-    )
-
-
 @dataclass(frozen=True)
-class CouplingTrial:
+class CouplingTrial(ChainFields):
     """The page's state: a chain (for the Simulation page) and how this page splits and couples it. A trial is one;
     `practice_state` reads one back."""
 
     name: str
     note: str
-    masses: tuple[float, ...] = (1.0, 1.0, 1.0, 1.0)
-    springs: tuple[float, ...] = (400.0, 400.0, 400.0, 400.0)
-    dampers: tuple[float, ...] = (2.0, 2.0, 2.0, 2.0)
+    masses: tuple[float, ...] = field(default=(1.0,) * 4, kw_only=True)
+    springs: tuple[float, ...] = field(default=(400.0,) * 4, kw_only=True)
+    dampers: tuple[float, ...] = field(default=(2.0,) * 4, kw_only=True)
     split: int = 2  # A is masses 1..split
     mode_a: int = 0  # 0-based
     mode_b: int = 0
@@ -102,9 +94,6 @@ class CouplingTrial:
     frf_point: str = "interface"  # where the drive-point FRF is taken, one of FRF_POINTS
     tab: int = TAB_VEERING  # the right-hand tab: Veering, Mode shapes, Drive-point FRF, Matrices, Theory
     predict: Prediction | None = None  # asked before it runs (Things to try)
-
-    def system(self) -> ChainSystem:
-        return ChainSystem(np.array(self.masses), np.array(self.springs), np.array(self.dampers))
 
 
 # ------------------------------------------------------------------ the numbers
