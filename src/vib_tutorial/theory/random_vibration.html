@@ -1,13 +1,17 @@
 <before>
+<a href="page:signals_page#averaging">Averaging</a>
 <a href="page:sim_page#sweeps-and-ground-motion">Sweeps and ground motion</a>
 <a href="page:frf_page#sum-of-modes">Every term is a sum of modes</a>
 </before>
 <goals page="random_page">
 <li trial="1" problem="miles-base">estimate a random response's RMS mode by mode with Miles' equation;</li>
-<li trial="6" problem="lines">read a PSD from a record: blocks, lines and averaging;</li>
-<li trial="4" problem="davenport">find how often a response crosses a level, and its largest peak.</li>
+<li trial="5" problem="lines">read a PSD from a run: lines across a peak, and how long it takes;</li>
+<li trial="8" problem="davenport">find how often a response crosses a level, and its largest peak.</li>
 </goals>
 <h3><a name="psd"></a>Random vibration</h3>
+<p>Signals &amp; spectra measured one body's signal and estimated its PSD block by block. Here the Simulation
+page's chain is shaken by a random input as it runs, and its response's PSD, RMS and statistics are built up the
+same way, against the exact ones.</p>
 <p>Wind, a road, a rocket's engines: many inputs are random, never the same twice, but their statistics are
 steady. A stationary random signal is described by its <b>power spectral density</b> (PSD) <m>G(f)</m>, its
 mean square per hertz at the frequency <m>f</m>: the RMS <m>σ</m> is the root of the area under it,</p>
@@ -15,6 +19,10 @@ mean square per hertz at the frequency <m>f</m>: the RMS <m>σ</m> is the root o
 <p>A flat PSD across a band is band-limited white noise. A random shaker test is usually specified as such a
 band, giving the base's acceleration PSD in g²/Hz. For example, 0.01 g²/Hz from 20 to 2000 Hz has an area of
 0.01 × 1980 = 19.8 g², so its RMS is √19.8 = 4.4 g (written 4.4 Grms).</p>
+<p>The page's input is such a band, from <m>f<sub>lo</sub></m> to <m>f<sub>hi</sub></m>, its edges falling
+48 dB an octave outside it (a Butterworth filter's <cite>butterworth</cite>, eight poles at each edge, half the
+level at the edge itself). A shaken base's band starts above 0 Hz: a table can't hold a steady acceleration, and a
+base shaken down to 0 Hz would wander off.</p>
 
 <h3><a name="response"></a>The response</h3>
 <p>A linear system turns a random input into a random output, Gaussian if the input is. Each frequency's share
@@ -39,11 +47,14 @@ acceleration's is <m>1 + 4ζ<sup>2</sup></m> times that). So a single mass on a 
 <eq>a_{\mathrm{RMS}} = \sqrt{\frac{\pi}{2}\,f_n\,Q\,G_a(f_n)}</eq>
 <p>the most used formula in random vibration. On the chain each mode is such a system in its modal coordinate,
 driven by the modal force <m>φ<sub>r</sub><sup>T</sup>f</m>: on a shaken base that is
-<m>−Γ<sub>r</sub>a<sub>g</sub></m>, its participation factor times the base's acceleration. Its RMS follows,
-each response takes the mode shape's share of it, and the modes combine by the square root of the sum of their
-squares (SRSS). The <i>Miles</i> tab lists them. It is good where the response is resonant and the modes are
-well apart. It misses what isn't resonant: a forced mass's acceleration far above the modes is the force over
-the mass (the <b>mass line</b>), modes outside the band, and a band edge that cuts across a peak.</p>
+<m>−Γ<sub>r</sub>a<sub>g</sub></m>, its participation factor <m>Γ<sub>r</sub> = φ<sub>r</sub><sup>T</sup>M1</m>
+times the base's acceleration, with <m>φ<sub>r</sub></m> mass-normalized (the
+<a href="page:coupling_page#effective-mass">Modal coupling</a> page derives it, and its effective mass
+<m>Γ<sub>r</sub><sup>2</sup></m>). Its RMS follows, each response takes the mode shape's share of it, and the
+modes combine by the square root of the sum of their squares (SRSS). The <i>Miles</i> tab lists them. It is good
+where the response is resonant and the modes are well apart. It misses what isn't resonant: a forced mass's
+acceleration far above the modes is the force over the mass (the <b>mass line</b>), modes outside the band, and
+a band edge that cuts across a peak.</p>
 
 <h3><a name="statistics"></a>How often, how high</h3>
 <p>A linear system's response to a Gaussian input is Gaussian: 68.3 % of the time within <m>±σ</m>, 95.4 %
@@ -55,32 +66,47 @@ the PSD's <b>spectral moments</b>,</p>
 <eq>\nu_0 = \sqrt{m_2/m_0}, \qquad \nu_p = \sqrt{m_4/m_2}</eq>
 <eq>\nu_b = \nu_0\,\mathrm{e}^{-b^2/2\sigma^2}</eq>
 <p>Their ratio, the <b>irregularity factor</b> <m>α<sub>i</sub> = ν<sub>0</sub>/ν<sub>p</sub></m>, says how narrow
-its band is. At 1 there is one peak per cycle, their heights Rayleigh distributed. Toward 0 there are many
-small peaks riding on the big swings, some below zero, their heights nearly Gaussian.</p>
+its band is. At 1 there is one peak per cycle, their heights Rayleigh distributed <cite>rayleigh-1880</cite>.
+Toward 0 there are many small peaks riding on the big swings, some below zero, their heights nearly Gaussian.</p>
 <p>The <b>largest peak</b> in a time <m>T</m> grows only slowly with <m>T</m>. Counting each upward crossing as
 independent, Davenport <cite>davenport</cite> finds its expected value</p>
 <eq>\sigma\Bigl(\sqrt{2\ln\nu_0 T} + \frac{0.577}{\sqrt{2\ln\nu_0 T}}\Bigr)</eq>
 <p>about <m>3.2σ</m> over a hundred cycles, <m>4.1σ</m> over three thousand, <m>5.1σ</m> over 270,000. "<m>3σ</m>"
-is not a maximum: a long life sees more. A narrow-band response's crossings come in clumps, on the swells of
-its slowly varying envelope, so there are fewer independent chances than <m>ν<sub>0</sub>T</m>, and Davenport
-overestimates the largest peak, most over short times. Vanmarcke <cite>vanmarcke</cite> counts the clumps,
-through the band's width <m>δ<sub>b</sub> = √(1 − m<sub>1</sub><sup>2</sup>/m<sub>0</sub>m<sub>2</sub>)</m>. The
-<i>Statistics</i> tab compares both with the record's own largest values, stretch by stretch.</p>
+is not a maximum: a long life sees more.</p>
+<p>A narrow-band response's crossings come in clumps. It swings at nearly one frequency under a slowly varying
+<b>envelope</b>, and crosses a high level only while a swell of the envelope reaches it, several cycles in a row,
+then not again until the next swell:</p>
+<table width="100%"><tr><td align="center"><img src="fig:clumps" width="340" height="150"></td></tr></table>
+<p>So there are fewer independent chances than <m>ν<sub>0</sub>T</m>, and Davenport overestimates the largest
+peak, most over short times. Vanmarcke <cite>vanmarcke</cite> counts the clumps, through the band's width
+<m>δ<sub>b</sub> = √(1 − m<sub>1</sub><sup>2</sup>/m<sub>0</sub>m<sub>2</sub>)</m>. The <i>Statistics</i> tab
+compares both with the run's own largest values, stretch by stretch.</p>
 
-<h3><a name="welch"></a>Estimating it from a record</h3>
-<p><b>Welch's method</b> <cite>welch</cite> cuts the record into blocks, windows each (Hann), Fourier transforms
-them and averages <m>|Y|<sup>2</sup></m>. (<a href="page:signals_page#windows">Signals &amp; spectra</a>, the page
-before this one, takes the windows and the averaging apart.) Two errors trade against each other:</p>
-<ul>
-<li><b>Bias</b>: the lines are <m>Δf = f<sub>s</sub></m>/block apart, and the window smears each over a few. A
-peak narrower than that comes out low and wide. Put four or more lines across the half-power width
-<m>2ζf<sub>n</sub></m>.</li>
-<li><b>Random error</b>: one block's estimate scatters by 100 %; averaging <m>n<sub>d</sub></m> blocks cuts it to
-<m>1/√n<sub>d</sub></m>.</li>
-</ul>
-<p>Fine lines need long blocks and many averages need many blocks: a lightly damped mode needs a long record.
-The RMS itself is less fussy, a whole area: its scatter is about <m>1/(2√(BT))</m> for a record <m>T</m> long,
-<m>B</m> the response's bandwidth.</p>
+<h3><a name="welch"></a>Reading it from the run</h3>
+<p>The page estimates the response's PSD as an analyzer does, by Welch's method <cite>welch</cite>: Hann blocks,
+half overlapping, every block since the last restart averaged (the <a href="page:signals_page#averaging">Signals
+&amp; spectra</a> page takes the blocks, the window and the averaging apart). Two things are particular to a
+lightly damped structure.</p>
+<p><b>Lines across the peak.</b> The lines are <m>Δf = f<sub>s</sub>/N</m> apart, and the window smears each
+over a few. A peak narrower than that comes out low and wide (the area, and so the RMS, is kept). Put four or
+more lines across the half-power width <m>2ζf<sub>n</sub></m>: a lightly damped mode needs long blocks, and a
+long block takes a long run to fill.</p>
+<p><b>How long the RMS takes.</b> The RMS so far, a whole area, settles sooner than any one line, but a record
+<m>T</m> long still gets it right only to within a relative scatter of about</p>
+<eq>\frac{1}{2\sqrt{BT}}, \qquad B = \frac{\bigl(\int G\,\mathrm{d}f\bigr)^2}{\int G^2\,\mathrm{d}f}</eq>
+<p><m>B</m> the response's statistical bandwidth <cite>bendat-piersol</cite>. A response with one sharp peak has
+a narrow <m>B</m>, and needs a long record. The page's <i>RMS</i> plot draws that scatter's band round the exact
+RMS: the run's RMS wanders inside it, the band closing as the run goes on.</p>
+
+<h3><a name="handling"></a>Handling it as it runs</h3>
+<p>The chain is the Simulation page's (its changes there follow it here); on this page it can be changed as it
+runs, this page's copy only. Drag a handle on a mass, a spring or a damper, or type in the boxes, and the chain
+carries on by the rules the <a href="page:sdof_page#live-changes">Single oscillator</a> sets out: it keeps its
+place, a heavier mass its momentum and a lighter one its speed, and a new spring keeps its stretch. The
+estimates start again, since they are of another chain now, and the trace marks the change. A new input (its
+level, band or kind) restarts them too; a new response, block or stretch restarts what's counted, and the chain
+runs on. A trial starts its chain as a long-shaken one would be, already stationary, so its counting doesn't
+include the start.</p>
 
 <h3><a name="test-specs"></a>Test specifications</h3>
 <p>A random vibration test drives a shaker so that the acceleration at the item's mounting follows a
@@ -114,42 +140,54 @@ The test adds sines, fixed or swept, to the random profile. A sine of amplitude 
 fatigue damage: the <a href="page:fatigue_page">Fatigue</a> page, later.</p>
 
 <h3><a name="computing"></a>How this page computes it</h3>
-<p>The simulated record comes from the exact update, its input synthesized to have the PSD asked for, so the
-differences between the record's estimates and the exact PSD are the estimates', not the simulation's. The
-record holds 2.5 samples per period of the band's top: enough to describe it, since it has nothing above the
-band, but not to see its peaks. It is interpolated eightfold before they are counted.</p>
+<p>The chain is stepped by the exact update the Simulation page uses, 32 steps a period of <m>f<sub>hi</sub></m>.
+The input is white Gaussian values, one a step and straight lines between (so stepping it is exact too), passed
+through the band's filters, which are carried as more states of the same update. So the input's PSD is known
+exactly, and the dashed curves are the truth for what the run is driven by: the differences between the run's
+estimates and them are the estimates', not the simulation's. The statistics (the histogram, the crossings, the
+peaks, the largest values) are counted from every step, which is fine enough to see the peaks without
+interpolating. Every 8th step is kept for the analyzer, <m>f<sub>s</sub> = 4f<sub>hi</sub></m>, where the band's
+edge is already 48 dB down at <m>f<sub>s</sub>/2</m>.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
-<p>The page opens on the default chain (four 1 kg masses, 400 N/m springs and 2 N·s/m dampers) on a base shaken
-at 0.01 g²/Hz from 0 to 10 Hz, an input of <m>√(0.01 × 10)</m> = 0.316 Grms, looking at the last mass's
-acceleration. Every mode's damping is <m>ζ<sub>r</sub> = ω<sub>r</sub>/400</m>, so <m>f<sub>r</sub>Q<sub>r</sub>
-= f<sub>r</sub>/2ζ<sub>r</sub> = 200/2π</m> = 31.83 Hz for every mode, and every mode's Miles factor is the
+<p>The page opens on the Simulation page's chain (four 1 kg masses, 400 N/m springs and 2 N·s/m dampers), its
+modes at 1.11, 3.18, 4.88 and 5.98 Hz, on a base shaken at 0.01 g²/Hz from 0.5 to 10 Hz, looking at the last
+mass's acceleration. The input's RMS is <m>√(0.01 × 9.5)</m> = 0.308 g (the edges' skirts add a little: 0.309
+g). Every mode's damping is <m>ζ<sub>r</sub> = ω<sub>r</sub>/400</m>, so <m>f<sub>r</sub>Q<sub>r</sub> =
+f<sub>r</sub>/2ζ<sub>r</sub> = 200/2π</m> = 31.83 Hz for every mode, and every mode's Miles factor is the
 same:</p>
 <eq>\sqrt{\frac{\pi}{2} \times 31.83 \times 0.01} = 0.707\ \text{g}</eq>
-<p>Mode <m>r</m> responds at the last mass with that times <m>|Γ<sub>r</sub>φ<sub>4r</sub>|</m>, its share of
-the base's push and of the last mass's motion: 1.241, 0.333, 0.120 and 0.028, so 0.878, 0.236, 0.085 and
-0.020 g. Their SRSS is <m>√(0.878<sup>2</sup> + 0.236<sup>2</sup> + 0.085<sup>2</sup> + 0.020<sup>2</sup>)</m> =
-0.913 g, against the exact 0.911 g from <m>H G Hᴴ</m>: Miles is 0.2 % high. Mode 1 is almost all of it.</p>
+<p>(mode 4's is 0.706: the band's top edge already takes a little off at 6 Hz). Mode <m>r</m> responds at the last
+mass with that times <m>|Γ<sub>r</sub>φ<sub>4r</sub>|</m>, its share of the base's push and of the last mass's
+motion: 1.241, 0.333, 0.120 and 0.0277, so 0.878, 0.236, 0.0847 and 0.0195 g, as the <i>Miles</i> tab lists them.
+Their SRSS is <m>√(0.878<sup>2</sup> + 0.236<sup>2</sup> + 0.0847<sup>2</sup> + 0.0195<sup>2</sup>)</m> =
+0.913 g, against the exact 0.907 g from <m>H G Hᴴ</m>: Miles is 0.59 % high. Mode 1 is almost all of it.</p>
 <p>The response's moments give <m>ν<sub>0</sub></m> = 1.40 crossings a second and <m>ν<sub>p</sub></m> = 2.47
-peaks a second, <m>α<sub>i</sub></m> = 0.565: mode 1's swings with mode 2's wiggles on them. Over the
-Statistics tab's 60 s stretches, <m>ν<sub>0</sub>T</m> = 83.8, and Davenport expects the largest peak at
-<m>3.17σ</m> = 2.89 g; Vanmarcke, counting the clumps (<m>δ<sub>b</sub></m> = 0.43), at <m>3.05σ</m>.</p>
+peaks a second, <m>α<sub>i</sub></m> = 0.567: mode 1's swings with mode 2's wiggles on them. Over the
+Statistics tab's 60 s stretches, <m>ν<sub>0</sub>T</m> = 84.1, and Davenport expects the largest peak at
+<m>3.17σ</m> = 2.88 g; Vanmarcke, counting the clumps (<m>δ<sub>b</sub></m> = 0.43), at <m>3.05σ</m>.</p>
+<p>Reading it from the run: the analyzer samples at <m>f<sub>s</sub></m> = 40 Hz in blocks of 8192, lines
+4.88 mHz apart, 7.9 of them across mode 1's half-power width <m>2ζ<sub>1</sub>f<sub>1</sub></m> = 0.0384 Hz. But
+a block is 205 s of the run, and one is added every 102 s: at 1× the first estimate takes over three minutes,
+which is why the trials about estimates run faster. The RMS needs no blocks. The response's statistical bandwidth
+is <m>B</m> = 0.138 Hz, so after a minute the run's RMS is expected within ±17 % of the exact 0.907 g, after ten
+minutes ±5.5 %, after an hour ±2.2 %.</p>
 <p>A test profile, by way of the formula above: 0.01 g²/Hz at 20 Hz rising at +3 dB/oct (<m>p</m> = 1, near enough) to
 0.04 g²/Hz at 80 Hz, flat to 500 Hz, then falling at −6 dB/oct (<m>p</m> = −2) to 2000 Hz. The three areas are
 <m>(0.01 × 20/2)(4<sup>2</sup> − 1)</m> = 1.5, 0.04 × 420 = 16.8 and <m>(0.04 × 500/(−1))(4<sup>−1</sup> − 1)</m> =
 15 g², 33.3 g² in all: 5.77 Grms.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets the input and the response (Things to try, top left):</p>
+<p>Each of these sets the input and the response (Things to try, under the controls):</p>
 <!--TRIALS-->
 <takeaways>
 <li>A random input is described by its PSD; a linear system's response PSD is <m>HGHᴴ</m>, and its RMS is the root of the area under it.</li>
 <li>The cumulative RMS steps up at each mode: the steps say which modes matter.</li>
 <li>Miles' equation, <m>√((π/2)f<sub>n</sub>QG)</m>, gives a lightly damped mode's RMS from the input at its own frequency.</li>
 <li>The response is Gaussian, but the largest peak in a record grows with its length: <m>3σ</m> is not a maximum.</li>
-<li>A PSD estimate trades resolution (long blocks) against scatter (many averages).</li>
+<li>A lightly damped mode needs long blocks to resolve and a long run to settle: its RMS's scatter falls only as <m>1/(2√(BT))</m>.</li>
 <li>A test profile's Grms is the root of its segments' areas; notching keeps a stiff shaker from over-testing an item's resonances.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>psd psd_io sigma Omega H matrices m chain_i omega_n zeta Q phi_i Gamma_r a_base moments rice_rates irregularity delta_b T_rec n_avg s_slope</notation>
+<notation>psd psd_io sigma Omega bands H matrices m chain_i omega_n zeta Q phi_i Gamma_r a_base moments rice_rates irregularity delta_b T_rec N_block s_slope A_swing</notation>
 <reading>bendat-piersol newland</reading>
