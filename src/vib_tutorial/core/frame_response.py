@@ -3,8 +3,8 @@
 Conventional
 ------------
 The undamped modes (K φ = ω² M φ, `frame.modes`, mass-normalized) uncouple M and K. The usual model keeps them for
-the damping too: each mode a single oscillator, η̈_r + c_r η̇_r + ω_r² η_r = φ_rᵀ f, with c_r = φ_rᵀ C φ_r (so
-ζ_r = c_r / 2ω_r) and the off-diagonal φ_rᵀ C φ_s dropped, and q = Σ φ_r η_r. That is exact when the damping is
+the damping too: each mode a single oscillator, p̈_r + c_r ṗ_r + ω_r² p_r = φ_rᵀ f, with c_r = φ_rᵀ C φ_r (so
+ζ_r = c_r / 2ω_r) and the off-diagonal φ_rᵀ C φ_s dropped, and q = Σ φ_r p_r. That is exact when the damping is
 proportional (ΦᵀCΦ diagonal): Rayleigh's C = αM + βK, say, which gives ζ_r = (α/ω_r + βω_r)/2, chosen here to
 be the frame's ζ at its first two modes (`rayleigh`). A damper somewhere (between two nodes, or to the ground)
 is not proportional: its share of ΦᵀCΦ couples the modes, and the conventional model ignores that.
@@ -170,7 +170,7 @@ def modal_damping(frame: Frame, a: Assembly, result: Modes) -> np.ndarray:
 
 
 def conventional_model(frame: Frame, a: Assembly, result: Modes) -> StateModel:
-    """One oscillator per undamped mode, ΦᵀCΦ's diagonal kept: η'' + c_r η' + ω_r² η = φ_rᵀ f, q = Φ η."""
+    """One oscillator per undamped mode, ΦᵀCΦ's diagonal kept: p'' + c_r p' + ω_r² p = φ_rᵀ f, q = Φ p."""
     phi = result.shapes
     n = phi.shape[1]
     w = TWO_PI * result.hz

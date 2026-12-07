@@ -101,9 +101,9 @@ ribbed panel, a railway track on its sleepers, a crystal's atoms) is designed fo
 <h3><a name="mass-schemes"></a>Lumped and consistent masses</h3>
 <p>Lumping is one way to share an element's mass out: half to each end. The finite element method's
 <b>consistent</b> mass <cite>archer</cite> takes it from the same straight-line shape functions as the stiffness,
-<m>ψ<sub>1</sub> = 1 − ξ</m> and <m>ψ<sub>2</sub> = ξ</m>, <m>ξ</m> the fraction of the way along it: each
-entry is <m>ρAΔx</m> times the integral over <m>ξ</m> of two of them multiplied (<m>∫ψ<sub>1</sub><sup>2</sup>dξ</m> =
-1/3, <m>∫ψ<sub>1</sub>ψ<sub>2</sub>dξ</m> = 1/6):</p>
+<m>N<sub>1</sub> = 1 − ξ</m> and <m>N<sub>2</sub> = ξ</m>, <m>ξ</m> the fraction of the way along it: each
+entry is <m>ρAΔx</m> times the integral over <m>ξ</m> of two of them multiplied (<m>∫N<sub>1</sub><sup>2</sup>dξ</m> =
+1/3, <m>∫N<sub>1</sub>N<sub>2</sub>dξ</m> = 1/6):</p>
 <eq>M_e = \frac{\rho A \Delta x}{6}\begin{bmatrix} 2 & 1 \\ 1 & 2 \end{bmatrix}, \qquad K_e = \frac{EA}{\Delta x}\begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}</eq>
 <p>The mesh is then a Rayleigh–Ritz model <cite>ritz</cite>, its shapes the straight-line pieces, and so every
 frequency is an upper bound (the <a href="page:sim_page#rayleigh-quotient">Simulation page</a>'s argument).

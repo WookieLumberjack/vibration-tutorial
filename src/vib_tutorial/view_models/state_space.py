@@ -316,13 +316,13 @@ def mode_line(r: int, m: StateMode) -> str:
 
 
 def complex_names(s: TwoMass, which: int) -> tuple[str, ...]:
-    """The coordinates η = Y⁻¹z of the basis `which` written complex: η and η̄ a swinging pair, an overdamped mode's
+    """The coordinates p = Y⁻¹z of the basis `which` written complex: p and p̄ a swinging pair, an overdamped mode's
     two real ones as they were."""
     real = names(s, which)
     return tuple(
         n
         for r, swings in enumerate(pairs_swing(s, which))
-        for n in ((f"η{'₁₂'[r]}", f"η̄{'₁₂'[r]}") if swings else real[2 * r : 2 * r + 2])
+        for n in ((f"p{'₁₂'[r]}", f"p̄{'₁₂'[r]}") if swings else real[2 * r : 2 * r + 2])
     )
 
 

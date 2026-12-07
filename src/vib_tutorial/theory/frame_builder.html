@@ -214,8 +214,8 @@ remove a node, a member or a support and the frame's DOFs change: it stops at re
 
 <h3><a name="two-ways"></a>Two formulations</h3>
 <p>The <b>conventional</b> model takes the undamped modes, mass-normalized, and keeps them for the damping
-too: <m>q = Σ φ<sub>r</sub>η<sub>r</sub></m>, each mode a single oscillator,</p>
-<eq>\ddot\eta_r + 2\zeta_r\omega_r\,\dot\eta_r + \omega_r^2\,\eta_r = \varphi_r^{\mathsf{T}} f, \qquad 2\zeta_r\omega_r = \varphi_r^{\mathsf{T}} C \varphi_r</eq>
+too: <m>q = Σ φ<sub>r</sub>p<sub>r</sub></m>, each mode a single oscillator,</p>
+<eq>\ddot p_r + 2\zeta_r\omega_r\,\dot p_r + \omega_r^2\,p_r = \varphi_r^{\mathsf{T}} f, \qquad 2\zeta_r\omega_r = \varphi_r^{\mathsf{T}} C \varphi_r</eq>
 <p>It drops <m>Φ<sup>T</sup>CΦ</m>'s off-diagonal terms. The <a href="page:state_page#state"><b>state
 space</b></a> keeps everything: it carries <m>q</m> and <m>q̇</m> together, twice the size, its eigenvalues
 <m>λ</m> the damped poles, and it is what the page steps. With proportional damping the two are the same
@@ -287,5 +287,5 @@ edit and handle.</p>
 <li>Rayleigh damping is proportional and keeps the modes real; a damper couples them, and the conventional model, which drops the coupling, is worst for close modes (a tuned mass damper).</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>frame_xy frame_dofs q f H matrices section rho L_member frame_local frame_kprime hermite m k_theta J frame_T member_forces condense phi_i omega_i G_nu kappa_s chi_shear h_thick maxwell zeta alpha_beta mu Omega_load dt_n eta_r lambda psi mpc tau beam_wave</notation>
+<notation>frame_xy frame_dofs q f H matrices section rho L_member frame_local frame_kprime hermite m k_theta J frame_T member_forces condense phi_i omega_i G_nu kappa_s chi_shear h_thick maxwell zeta alpha_beta mu Omega_load dt_n p_r lambda psi mpc tau beam_wave</notation>
 <reading>petyt geradin-rixen</reading>

@@ -92,9 +92,9 @@ non-proportional). When the damping is proportional the two agree to machine pre
 is the classical <m>ζ</m>, which describes the damped chain with the <i>undamped</i> shapes; the time simulation
 always uses the full <m>M</m>, <m>C</m> and <m>K</m>.</p>
 <p><a name="state-space-coordinates"></a><b>Modal coordinates in state space.</b> With the eigenvectors
-<m>[ψ; λψ]</m> as the columns of <m>Y</m>, the state's modal coordinates are <m>η = Y<sup>−1</sup>z</m>. They
+<m>[ψ; λψ]</m> as the columns of <m>Y</m>, the state's modal coordinates are <m>p = Y<sup>−1</sup>z</m>. They
 need the velocities as well as the displacements. The coordinates of <m>λ</m> and <m>λ*</m> are conjugates, so
-each pair is one curve, <m>2 Re η</m>, in the Simulation page's modal plot. They are independent for <i>any</i>
+each pair is one curve, <m>2 Re p</m>, in the Simulation page's modal plot. They are independent for <i>any</i>
 damping: each is a pure decaying oscillation (or decay) unless a force drives it. (The energy panel still
 splits the energy with the classical modes: the complex ones are not orthogonal through <m>M</m> and <m>K</m>,
 so their energies have cross terms.)</p>
@@ -184,5 +184,5 @@ hands 45 % of it to mode 1.</p>
 <li>MPC and MPD measure how complex a shape is; a measured mode is always a little complex, so only a large value means much.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x N_dof matrices identity q phi_i omega_i gamma_step C_m alpha_beta zeta a_sr psi state lambda omega_d tau eta_state mpc MAC C_p Omega H_jk modal_const</notation>
+<notation>m x N_dof matrices identity q phi_i omega_i gamma_step C_m alpha_beta zeta a_sr psi state lambda omega_d tau p_state mpc MAC C_p Omega H_jk modal_const</notation>
 <reading>ewins inman adhikari</reading>

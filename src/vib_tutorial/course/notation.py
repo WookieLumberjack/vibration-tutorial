@@ -7,11 +7,14 @@ glossary (`theory/glossary.html`'s ``<!--GLOSSARY-->``) lists them all, a table 
 (`glossary_html`). So a symbol's meaning is written once, and a page's table and the glossary can't disagree.
 
 A letter that does two jobs gets a row for each, with its own key (``T_trans``, transmissibility; ``energies``,
-kinetic and potential energy): a page lists the one it means.
+kinetic and potential energy): a page lists the one it means. A few letters keep one meaning through the whole
+course (`RESERVED`, decided in #478 on the Theory notes audit's N1): a row that writes one is a row that letter
+lists.
 
-Working on it: `tests/test_notation.py` checks every key a page lists is here, that no page lists a symbol
-brought in on a later page, that no page's table gives one letter two meanings, and that each row's page is
-in the course.
+Working on it: `tests/test_notes_markup.py` checks every key a page lists is here, that no page lists a symbol
+brought in on a later page, that no page's table gives one letter two meanings, that each row's page is in the
+course, and that a reserved letter is written only by the rows it lists (a page not yet rebuilt has its other
+uses in the test's `RESERVED_PENDING`, taken off when the page is rebuilt).
 """
 
 from __future__ import annotations
@@ -698,8 +701,8 @@ SYMBOLS = (
     ),
     Symbol(
         "foh",
-        "Φ, Γ<sub>0</sub>, Γ<sub>1</sub>, h",
-        "the exact first-order-hold step z<sub>k+1</sub> = Φ z<sub>k</sub> + Γ<sub>0</sub> u<sub>k</sub> + Γ<sub>1</sub> u<sub>k+1</sub>; the step h",
+        "A<sub>d</sub>, B<sub>0</sub>, B<sub>1</sub>, h",
+        "the exact first-order-hold step z<sub>k+1</sub> = A<sub>d</sub>z<sub>k</sub> + B<sub>0</sub>u<sub>k</sub> + B<sub>1</sub>u<sub>k+1</sub>, A<sub>d</sub> = e<sup>Ah</sup>; the step h",
         "–, s",
         "sim_page",
     ),
@@ -776,10 +779,10 @@ SYMBOLS = (
         "complex-shapes",
     ),
     Symbol(
-        "eta_state",
-        "η, Y, y<sub>r</sub>",
+        "p_state",
+        "p, Y, y<sub>r</sub>",
         "the state's modal coordinates, Y<sup>−1</sup>z; Y the eigenvectors y<sub>r</sub> = [ψ<sub>r</sub>; "
-        "λ<sub>r</sub>ψ<sub>r</sub>] and their conjugates as columns (η is also a loss factor)",
+        "λ<sub>r</sub>ψ<sub>r</sub>] and their conjugates as columns",
         "–",
         "state_page",
         "complex-form",
@@ -901,7 +904,7 @@ SYMBOLS = (
     ),
     Symbol(
         "shape_fn",
-        "ψ<sub>1</sub>, ψ<sub>2</sub>, ξ, M<sub>e</sub>, K<sub>e</sub>",
+        "N<sub>1</sub>, N<sub>2</sub>, ξ, M<sub>e</sub>, K<sub>e</sub>",
         "an element's shape functions, 1 − ξ and ξ, ξ the fraction of the way along it; its mass and stiffness matrices",
         "–, –, –, kg, N/m",
         "continuum_page",
@@ -1085,8 +1088,8 @@ SYMBOLS = (
         "newmark",
     ),
     Symbol(
-        "foh_gamma",
-        "Γ<sub>0</sub>, Γ<sub>1</sub>",
+        "foh_B",
+        "B<sub>0</sub>, B<sub>1</sub>",
         "the FOH update's matrices for the force at the step's start and end",
         "–",
         "integration_page",
@@ -1696,12 +1699,20 @@ SYMBOLS = (
         "effective-mass",
     ),
     Symbol(
-        "psi_scaled",
-        "ψ, ψ<sup>T</sup>Mψ",
-        "a mode shape at any scale (here 1 at a chosen mass); its generalized mass Σm<sub>i</sub>ψ<sub>i</sub>²",
+        "phi_scaled",
+        "φ̃, φ̃<sup>T</sup>Mφ̃",
+        "a mode shape at any scale (here 1 at a chosen mass); its generalized mass Σm<sub>i</sub>φ̃<sub>i</sub>²",
         "m/m, kg",
         "coupling_page",
         "a-modal-mass",
+    ),
+    Symbol(
+        "psi_scaled",
+        "ψ, ψ<sup>T</sup>Mψ",
+        "a mode shape as a test finds it: at any scale, and complex in general; its generalized mass",
+        "–, kg",
+        "updating_page",
+        "mac",
     ),
     Symbol(
         "cp_phitip",
@@ -1928,7 +1939,7 @@ SYMBOLS = (
         "cms_page",
         "craig-bampton",
     ),
-    Symbol("cms_eta", "η", "a reduced model's mode shape, in p (x = Tη)", "mixed", "cms_page", "steps"),
+    Symbol("cms_phi_hat", "φ̂", "a reduced model's mode shape, in p (x = Tφ̂)", "mixed", "cms_page", "steps"),
     Symbol(
         "cms_free",
         "Φ<sub>ik</sub>, Φ<sub>bk</sub>",
@@ -2065,9 +2076,9 @@ SYMBOLS = (
     ),
     Symbol("Omega_load", "Ω", "a harmonic load's frequency", "rad/s", "frame_page", "forced"),
     Symbol(
-        "eta_r",
-        "η<sub>r</sub>",
-        "mode r's coordinate: q = Σ φ<sub>r</sub>η<sub>r</sub>",
+        "p_r",
+        "p<sub>r</sub>",
+        "mode r's coordinate: q = Σ φ<sub>r</sub>p<sub>r</sub>",
         "m·√kg",
         "frame_page",
         "two-ways",
@@ -2328,7 +2339,7 @@ SYMBOLS = (
     ),
     Symbol(
         "placement",
-        "Φ<sub>s</sub>, y, η̂, σ, E<sub>j</sub>, DPR<sub>j</sub>, a",
+        "Φ<sub>s</sub>, y, p̂, σ, E<sub>j</sub>, DPR<sub>j</sub>, a",
         "sensor placement: the target modes' rows at the sensors; the sensors' readings; the fitted modal "
         "coordinates; each sensor's noise (its standard deviation); candidate j's share of the information; its "
         "driving-point residue; a candidate's row of Φ",
@@ -2622,7 +2633,7 @@ SYMBOLS = (
         "rigid_body_page",
         "inertia-tensor",
     ),
-    Symbol("rb_G_E", "G, E", "the center of mass; the kinetic energy", "–, J", "rigid_body_page", "inertia-tensor"),
+    Symbol("rb_G_T", "G, T", "the center of mass; the kinetic energy", "–, J", "rigid_body_page", "inertia-tensor"),
     Symbol(
         "rb_flip",
         "ω₀, λ, t",
@@ -2643,7 +2654,7 @@ SYMBOLS = (
     ),
     Symbol(
         "rb_transform",
-        "T, v",
+        "H, v",
         "a homogeneous transform, 4 × 4: a turn and, in its fourth column, a place; a direction",
         "–, –",
         "rigid_body_page",
@@ -2874,7 +2885,7 @@ SYMBOLS = (
     ),
     Symbol(
         "rotor_state",
-        "Z, u, A(Ω), B, Φ",
+        "Z, u, A(Ω), B, A<sub>d</sub>",
         "the state [q, q̇] (and x<sub>c</sub>, with magnetic bearings); the loads; the state and input matrices; "
         "the exact update's e<sup>AΔt</sup>",
         "–",
@@ -3282,10 +3293,77 @@ NOTATION = re.compile(r"<notation>(.*?)</notation>", re.S)
 HEAD = '<tr><th align="left">Symbol</th><th align="left">Meaning</th><th align="left">Units</th>{more}</tr>'
 
 
+RESERVED: dict[str, tuple[str, frozenset[str]]] = {
+    # letter: (its one meaning, the rows that may write it). The Latin m, k, c, M, C, K, x, q, f and ω keep their
+    # meanings by the one-job-a-page rule instead: their textbook second uses (m, n a plate mode's half waves; p, q
+    # a fit's coefficients) are too common to take away.
+    "ζ": (
+        "a damping ratio",
+        frozenset({"zeta", "absorber", "num_err", "mt_zj", "sensor_own", "state_fb", "ppf", "skyhook_z", "zeta_d"}),
+    ),
+    "η": ("a loss factor", frozenset({"eta", "sea_terms", "room", "eta_rad", "eta_ij"})),
+    "Γ": ("a participation factor", frozenset({"Gamma_r"})),
+    "κ": (
+        "a wavenumber (and κ<sub>s</sub>, by convention, a beam's shear coefficient)",
+        frozenset({"wavenumber", "kappa_s", "plate_fluid", "slosh"}),
+    ),
+    "J": (
+        "a moment of inertia (and J<sub>n</sub>, by convention, a Bessel function)",
+        frozenset({"J", "J_G", "M_sum", "disc_block", "bessel", "mt_Jp", "torsion_train", "gears"}),
+    ),
+    "g": ("gravity", frozenset({"g", "tyre_w", "top_body"})),
+    "φ": (
+        "a real mode shape (φ<sub>r</sub>, φ̃, φ̂); bare, a phase or an angle",
+        frozenset(
+            {
+                "phi",
+                "phi_turn",
+                "phi_bend",
+                "phi_mode",
+                "phi_i",
+                "modal_const",
+                "phi_scaled",
+                "cp_phitip",
+                "cms_phi_hat",
+                "rb_orient",
+                "maidanik_terms",
+                "duffing",
+                "asymmetric",
+            }
+        ),
+    ),
+    "ψ": (
+        "a complex mode shape, or one a test finds; bare, an angle",
+        frozenset({"psi", "rho_shape", "w_psi", "psi_scaled", "gears", "rb_orient", "rotor_eigen", "U_unbalance"}),
+    ),
+    "Ω": (
+        "a drive, spin or turning frequency",
+        frozenset(
+            {
+                "Omega",
+                "phi_turn",
+                "speeds_rot",
+                "Omega_load",
+                "motor",
+                "viv",
+                "top_frames",
+                "Omega_spin",
+                "turning_axes",
+            }
+        ),
+    ),
+}
+
+
 def letters(symbol: Symbol) -> list[str]:
     """The separate symbols a row writes (``m, k, c``: three), as plain text."""
     text = re.sub(r"<[^>]+>", "", symbol.symbol)
     return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def base_letter(written: str) -> str:
+    """The letter a written symbol starts with (``1/φ<sub>tip</sub>`` → φ, ``J/r²`` → J), or ``""``."""
+    return next((ch for ch in written if ch.isalpha()), "")
 
 
 def notation_html(keys: list[str]) -> str:
