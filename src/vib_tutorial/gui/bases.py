@@ -161,8 +161,11 @@ class BasesPage(QtWidgets.QWidget, LivePage):
         self.rail.setToolTip(TIPS["rail"])
         self.modes = QtWidgets.QCheckBox("Draw the modes")
         self.modes.setToolTip(TIPS["modes"])
+        self.weighted = QtWidgets.QCheckBox("Mass-weighted plane: √(m/m̄)·x")
+        self.weighted.setToolTip(TIPS["weighted"])
         bl.addWidget(self.rail)
         bl.addWidget(self.modes)
+        bl.addWidget(self.weighted)
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
@@ -340,7 +343,13 @@ class BasesPage(QtWidgets.QWidget, LivePage):
 
         for field in SYSTEM_FIELDS:
             self.bindings.bind(field, getattr(self, field))
-        for field, widget in (("rail", self.rail), ("modes", self.modes), ("theory", self.theory), ("tab", self.tabs)):
+        for field, widget in (
+            ("rail", self.rail),
+            ("modes", self.modes),
+            ("weighted", self.weighted),
+            ("theory", self.theory),
+            ("tab", self.tabs),
+        ):
             self.bindings.bind(field, widget)
         self.bindings.write(BasesTrial("", ""))
         self.bindings.changed.connect(self._on_field)
@@ -360,6 +369,11 @@ class BasesPage(QtWidgets.QWidget, LivePage):
     @property
     def system(self) -> TwoMass:
         return self.live.system
+
+    @property
+    def weights(self) -> np.ndarray:
+        """What the plane scales x₁ and x₂ by (`view.weights`)."""
+        return view.weights(self.live.system, self.weighted.isChecked())
 
     @property
     def basis(self) -> np.ndarray:
@@ -396,6 +410,9 @@ class BasesPage(QtWidgets.QWidget, LivePage):
             self._draw_tab()
         elif field == "modes":
             self._draw_still()
+        elif field == "weighted":
+            self._draw_still()
+            self._draw_body()
         else:
             self._handled()
             self._push_system()
@@ -427,8 +444,9 @@ class BasesPage(QtWidgets.QWidget, LivePage):
         self._handled()
         self._push_system()
 
-    def _on_arrow_moved(self, i: int, x1: float, x2: float) -> None:
-        v, _ = view.arrow_dragged((x1, x2), view.snap_targets(self.live.system))
+    def _on_arrow_moved(self, i: int, y1: float, y2: float) -> None:
+        tip = view.unweighted(self.weights, (y1, y2))
+        v, _ = view.arrow_dragged(tip, view.snap_targets(self.live.system))
         other = self.v2 if i == 0 else self.v1
         if not self.rail.isChecked() and abs(v[0] * other[1] - v[1] * other[0]) < 1e-9:
             return  # onto the other arrow: no basis, so it stays where it was
@@ -465,8 +483,9 @@ class BasesPage(QtWidgets.QWidget, LivePage):
         self.scrub.hide()
         self._handled()
 
-    def _on_point_pulled(self, x1: float, x2: float) -> None:
-        self.live.hold(np.array([x1, x2]))
+    def _on_point_pulled(self, y1: float, y2: float) -> None:
+        x = np.clip(view.unweighted(self.weights, (y1, y2)), -view.PLUCK, view.PLUCK)
+        self.live.hold(x)
         self._draw_body()
 
     def _on_mass_grabbed(self, _i: int) -> None:
@@ -550,7 +569,8 @@ class BasesPage(QtWidgets.QWidget, LivePage):
         x = np.array([float(np.interp(t, ts, r.y[: r.size, COL[c]])) for c in ("x1", "x2")])
         self.chain.show_at(x)
         V, rail = self.basis, self.rail.isChecked()
-        self.plane.show_motion(self._trail(t), x, view.projection(V, rail, x))
+        w = self.weights
+        self.plane.show_motion(self._trail(t), w * x, view.projection(V, rail, x, w))
         self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
 
     # ------------------------------------------------------------- drawing
@@ -590,7 +610,7 @@ class BasesPage(QtWidgets.QWidget, LivePage):
     def _draw_still(self, *_: object) -> None:
         """What moves only when the reader changes something: the plane's arrows, grid and lines, the matrices."""
         s, V, rail = self.live.system, self.basis, self.rail.isChecked()
-        p = view.plane_view(s, V, rail, self.modes.isChecked())
+        p = view.plane_view(s, V, rail, self.modes.isChecked(), self.weighted.isChecked())
         self.plane.set_still(p)
         now = time.monotonic()
         if self._still_due_matrices(now):
@@ -660,7 +680,8 @@ class BasesPage(QtWidgets.QWidget, LivePage):
         start = int(np.searchsorted(t, t[max(stop - 1, 0)] - TRAIL_SECONDS))
         start = max(start, int(np.searchsorted(t, self.live.changed_at if end is None else 0.0)))
         y = r.y[start:stop]
-        return y[:, COL["x1"]] * MM, y[:, COL["x2"]] * MM
+        w = self.weights
+        return y[:, COL["x1"]] * (w[0] * MM), y[:, COL["x2"]] * (w[1] * MM)
 
     @coalesce.coalesced
     def _draw_live(self, frame: bool = False) -> None:
@@ -743,7 +764,8 @@ class BasesPage(QtWidgets.QWidget, LivePage):
     def _draw_body(self) -> None:
         x = self.live.x
         self.chain.show_at(x)
-        self.plane.show_motion(self._trail(), x, view.projection(self.basis, self.rail.isChecked(), x))
+        w = self.weights
+        self.plane.show_motion(self._trail(), w * x, view.projection(self.basis, self.rail.isChecked(), x, w))
 
     def _show_readout(self) -> None:
         live = self.live

@@ -578,6 +578,15 @@ SYMBOLS = (
         "energy",
     ),
     Symbol(
+        "mass_weighted",
+        "y, m̄, K̂",
+        "the mass-weighted coordinates √(M/m̄)x; the masses' geometric mean √(m<sub>1</sub>m<sub>2</sub>); "
+        "M<sup>−1/2</sup>KM<sup>−1/2</sup>, symmetric, its eigenvectors the modes in y",
+        "m, kg, 1/s²",
+        "bases_page",
+        "weighted",
+    ),
+    Symbol(
         "chain_i",
         "m<sub>i</sub>, k<sub>i</sub>, c<sub>i</sub>, x<sub>i</sub>",
         "the chain's mass i; the spring and damper between it and the mass before (the first's, the wall); its "

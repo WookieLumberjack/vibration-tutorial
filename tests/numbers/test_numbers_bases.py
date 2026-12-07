@@ -86,3 +86,26 @@ def test_bases_trials():
     says("One arrow along x₁", "500 N/m", "3.559 Hz")
     says("One arrow along x₁", "11.8 %", "3.183 Hz", "0.3 % at 38.7°")
     assert rayleigh_hz(direction(38.7), M, K) / rayleigh_hz(direction(45.0), M, K) - 1 == pytest.approx(0.003, abs=5e-4)
+
+
+def test_bases_mass_weighted():
+    """The mass-weighted plane (the notes' *A plane in which they are at right angles*, and its trial): the scales,
+    and the modes at right angles there whatever the masses."""
+    from vib_tutorial.core.bases import TwoMass
+    from vib_tutorial.course.bases_trials import TRIALS
+    from vib_tutorial.view_models.bases import mode_angle, plane_view, system, weights
+
+    s = TwoMass(m2=2.0)
+    w = weights(s, True)
+    assert w == pytest.approx((quoted("bases", "0.841"), quoted("bases", "1.189")), abs=5e-4)
+    assert w[0] * w[1] == pytest.approx(1.0)
+    assert mode_angle(s, False) == pytest.approx(quoted("bases", "80.1"), abs=0.05)
+    for m2 in (0.2, 2.0, 10.0, 50.0):
+        assert mode_angle(TwoMass(m2=m2), True) == pytest.approx(90.0, abs=1e-9)
+    t = next(t for t in TRIALS if t.name == "Unequal masses, mass-weighted")
+    assert t.weighted and system(t) == s
+    assert mode_angle(TwoMass(m2=10.0), False) == pytest.approx(78.8, abs=0.05)  # the prediction's why
+    p = plane_view(s, np.eye(2), False, True, True)
+    a, b = (np.array([xs[1], ys[1]]) for xs, ys in p.modes)
+    assert float(a @ b) == pytest.approx(0.0, abs=1e-9)  # drawn at right angles
+    assert p.axes == ("√(m₁/m̄) x₁", "√(m₂/m̄) x₂")

@@ -151,6 +151,31 @@ TRIALS = (
         modes=True,
         pluck=(0.05, 0.0),
     ),
+    BasesTrial(
+        "Unequal masses, mass-weighted",
+        "<m>m<sub>2</sub></m> = 2 kg, the arrows on the modes, and the plane mass-weighted: <m>x<sub>1</sub></m> "
+        "drawn 0.841 times as long and <m>x<sub>2</sub></m> 1.189 times. The modes, 80.1° apart in <m>x</m>, "
+        "are at right angles here: orthogonal through <m>M</m> is perpendicular once the plane is stretched by "
+        "<m>√M</m>. The point's path is the same motion, drawn in <m>y</m>. Untick it to see the plane go back.",
+        m2=2.0,
+        v1=_modes(UNEQUAL)[0],
+        v2=_modes(UNEQUAL)[1],
+        modes=True,
+        weighted=True,
+        pluck=(0.05, 0.0),
+        predict=Prediction(
+            "m₂ made 10 kg instead of 2, the plane still mass-weighted. The modes are drawn…",
+            ("closer together than 90°", "at right angles", "further apart than 90°"),
+            1,
+            why=(
+                "The weighting is made from the masses themselves: whatever they are, the modes are orthogonal "
+                "through M, and in √M·x that is a right angle.",
+                "",
+                "The angle between the modes in x does change with the masses (78.8° at 10 kg), but the weighted "
+                "plane is stretched by them too, and there the modes are always at 90°.",
+            ),
+        ),
+    ),
 )
 
 
@@ -289,6 +314,9 @@ TIPS = {
     "line; drag the arrow to turn it.</p>",
     "modes": "<p>Draw the two mode directions on the plane. Arrows dragged near a mode (or an axis) snap onto it "
     "either way.</p>",
+    "weighted": "<p>Draw the plane mass-weighted, each axis scaled by √(m/m̄), m̄ = √(m₁m₂): the kinetic energy is "
+    "then the point's speed squared, and the modes, orthogonal through M, are at right angles whatever the "
+    "masses. Drags on the plane work as before.</p>",
     "theory": "<p>Draw Rayleigh's quotient for every angle over the points, with f₁ and f₂ and the modes' angles.</p>",
 }
 

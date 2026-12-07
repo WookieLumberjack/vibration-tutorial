@@ -64,6 +64,7 @@ class BasesTrial:
     v2: tuple[float, float] = (0.0, 1.0)
     rail: bool = False  # on a rail along v₁ (v₂ taken away)
     modes: bool = False  # the mode lines drawn on the plane
+    weighted: bool = False  # the plane drawn mass-weighted, in √(m/m̄)·x (`weights`)
     theory: bool = False  # Rayleigh's quotient drawn on the One arrow tab
     pluck: tuple[float, float] = (0.0, 0.0)  # m: plucked from here and let go ((0, 0): at rest, as it opens)
     tab: int = TAB_MATRICES
@@ -152,6 +153,35 @@ def arrow_dragged(tip: Sequence[float], targets: Sequence[np.ndarray] = ()) -> t
 # ------------------------------------------------------------------ the plane
 
 
+def weights(s: TwoMass, weighted: bool) -> np.ndarray:
+    """What the plane multiplies x₁ and x₂ by: 1 and 1, or mass-weighted, √(mᵢ/m̄) with m̄ = √(m₁m₂), so that the
+    plane keeps its size (the two scales' product is 1) while the kinetic energy is ½m̄ times the point's speed
+    squared, and the modes, orthogonal through M, are at right angles."""
+    if not weighted:
+        return np.ones(2)
+    m = np.array([s.m1, s.m2])
+    return np.sqrt(m / math.sqrt(s.m1 * s.m2))
+
+
+def axis_labels(weighted: bool) -> tuple[str, str]:
+    return ("√(m₁/m̄) x₁", "√(m₂/m̄) x₂") if weighted else ("x₁", "x₂")
+
+
+def unweighted(w: np.ndarray, at: Sequence[float]) -> tuple[float, float]:
+    """A place on the plane (m, as drawn) back in x (m): where a drag on a weighted plane puts the masses or an
+    arrow's tip."""
+    return float(at[0] / w[0]), float(at[1] / w[1])
+
+
+def mode_angle(s: TwoMass, weighted: bool) -> float:
+    """The angle between the two modes as drawn (°, 0–90): 90 on the weighted plane, whatever the masses."""
+    _, shapes = s.modes()
+    w = weights(s, weighted)
+    a, b = w * shapes[:, 0], w * shapes[:, 1]
+    c = abs(float(a @ b)) / float(np.hypot(*a) * np.hypot(*b))
+    return math.degrees(math.acos(min(c, 1.0)))
+
+
 @dataclass(frozen=True)
 class PlaneView:
     arrows: tuple[tuple[float, float], ...]  # the arrows' tips (mm), one on a rail
@@ -165,6 +195,7 @@ class PlaneView:
     rail: tuple[np.ndarray, np.ndarray]  # the rail (mm), or empty
     span: float  # the plane's half-width (mm)
     note: str
+    axes: tuple[str, str] = ("x₁", "x₂")  # the plane's axes (`axis_labels`)
 
 
 def _line(d: np.ndarray, reach: float) -> tuple[np.ndarray, np.ndarray]:
@@ -194,13 +225,18 @@ def _grid(V: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return np.array(xs), np.array(ys)
 
 
-def plane_view(s: TwoMass, V: np.ndarray, rail: bool, show_modes: bool) -> PlaneView:
-    """The plane's still parts (see the module): redrawn when the arrows, the system or what's shown change."""
+def plane_view(s: TwoMass, V: np.ndarray, rail: bool, show_modes: bool, weighted: bool = False) -> PlaneView:
+    """The plane's still parts (see the module): redrawn when the arrows, the system or what's shown change. Weighted,
+    every part is drawn in √(m/m̄)·x (`weights`); the arrows are the same arrows, drawn there."""
+    w = weights(s, weighted)
+    flat = rail or singular(V)
+    V = w[:, None] * V
     tips = tuple((float(V[0, i] * ARROW * MM), float(V[1, i] * ARROW * MM)) for i in range(1 if rail else 2))
     labels = ("v₁",) if rail else ("v₁", "v₂")
-    flat = rail or singular(V)
     grid = (np.empty(0), np.empty(0)) if flat else _grid(V)
     _, shapes = s.modes()
+    shapes = w[:, None] * shapes
+    shapes = shapes / np.hypot(shapes[0], shapes[1])
     modes = tuple(_line(shapes[:, i], REACH * 1.2) for i in range(2)) if show_modes else ()
     mode_tips = (
         tuple((float(-shapes[0, i] * 0.85 * REACH * MM), float(-shapes[1, i] * 0.85 * REACH * MM)) for i in range(2))
@@ -214,15 +250,22 @@ def plane_view(s: TwoMass, V: np.ndarray, rail: bool, show_modes: bool) -> Plane
         note = "The arrows lie along one line: they don't make a basis, and most motions can't be written in them."
     else:
         note = "Drag the arrows' tips to change the basis as it runs; drag anywhere else to pluck the masses."
-    return PlaneView(tips, labels, grid, modes, mode_tips, rail_line, REACH * MM, note)
+    if weighted:
+        note += (
+            f" Mass-weighted: each axis scaled by √(m/m̄), m̄ = √(m₁m₂), so the modes are at "
+            f"{sig(mode_angle(s, True), 3)}° (in x, {sig(mode_angle(s, False), 3)}°)."
+        )
+    return PlaneView(tips, labels, grid, modes, mode_tips, rail_line, REACH * MM, note, axis_labels(weighted))
 
 
-def projection(V: np.ndarray, rail: bool, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The point's parallelogram in the plane (mm, NaN-broken): from x along v₂ to q₁v₁ and along v₁ to q₂v₂; on a
-    rail, nothing (the point is on it)."""
+def projection(V: np.ndarray, rail: bool, x: np.ndarray, w: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """The point's parallelogram in the plane (mm, NaN-broken): from x along v₂ to q₁v₁ and along v₁ to q₂v₂, drawn
+    scaled by `w` (`weights`); on a rail, nothing (the point is on it)."""
     if rail or singular(V):
         return np.empty(0), np.empty(0)
     q = np.linalg.solve(V, x)
+    if w is not None:
+        V, x = w[:, None] * V, w * x
     a, b = q[0] * V[:, 0], q[1] * V[:, 1]
     xs = np.array([a[0], x[0], b[0], math.nan, 0.0, a[0], math.nan, 0.0, b[0]]) * MM
     ys = np.array([a[1], x[1], b[1], math.nan, 0.0, a[1], math.nan, 0.0, b[1]]) * MM
