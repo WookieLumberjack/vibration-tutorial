@@ -359,7 +359,7 @@ def update(
     errors: Errors,
     test: Test,
     params: list[Parameter],
-    what: Residuals = Residuals(),  # noqa: B008 (frozen: one shared default is safe)
+    what: Residuals = Residuals(),
     regularization: float = 0.0,
     iterations: int = 10,
 ) -> Update:
