@@ -459,6 +459,13 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "rayleigh-1880",
+        "Rayleigh 1880",
+        "Lord Rayleigh, On the resultant of a large number of vibrations of the same pitch and of arbitrary phase, "
+        "<i>Philosophical Magazine</i> (5th series) 10, 73–78, 1880",
+        "",
+    ),
+    Reference(
         "davenport",
         "Davenport 1964",
         "A. G. Davenport, Note on the distribution of the largest value of a random function with application to gust "

@@ -2124,18 +2124,10 @@ SYMBOLS = (
     Symbol(
         "T_rec",
         "T, B",
-        "a record's (or a stretch's) length; the response's bandwidth",
+        "a record's (or a stretch's) length; the response's statistical bandwidth, (∫G df)²/∫G² df",
         "s, Hz",
         "signals_page",
         "dft-lines",
-    ),
-    Symbol(
-        "n_avg",
-        "n<sub>d</sub>, Y, Δf, f<sub>s</sub>",
-        "the blocks Welch's method averages; a block's Fourier transform; its lines' spacing; the sampling rate",
-        "–, –, Hz, Hz",
-        "random_page",
-        "welch",
     ),
     Symbol(
         "s_slope",

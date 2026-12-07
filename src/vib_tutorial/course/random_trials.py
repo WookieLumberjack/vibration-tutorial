@@ -94,7 +94,7 @@ TRIALS = (
     _trial(
         "Force on the last mass",
         "A random force on the last mass, its own acceleration: above the modes the estimate stays up, the force "
-        "over the mass (the mass line), not a resonance, and Miles' equation misses it: the wider the band, the "
+        "over the mass, <m>F/m</m> (the mass line), not a resonance, and Miles' equation misses it: the wider the band, the "
         "more.",
         kind=Input.FORCE_ONE,
         tab=TAB_MILES,
@@ -109,7 +109,7 @@ TRIALS = (
             1,
             why=(
                 "Miles' equation counts each mode's peak. Pushed and measured at the same mass, the acceleration "
-                "above the modes is F/m, the mass line, which no peak includes.",
+                "above the modes is <m>F/m</m>, the mass line, which no peak includes.",
                 "",
                 "Each peak is counted once. What it leaves out is the mass line above the modes, so it comes out low.",
             ),
@@ -175,7 +175,7 @@ TRIALS = (
     _trial(
         "One mode: Rayleigh peaks",
         "The base shaken only round mode 1, the last mass's displacement: one mode, a narrow band. On the "
-        "Statistics tab, α comes near 1, one peak a cycle, and the peaks' heights fill in Rayleigh's distribution, "
+        "Statistics tab, <m>α<sub>i</sub></m> comes near 1, one peak a cycle, and the peaks' heights fill in Rayleigh's distribution, "
         "none below zero.",
         band=(0.15, 0.55),
         quantity=Quantity.DISPLACEMENT,
@@ -186,7 +186,7 @@ TRIALS = (
         "The largest peak",
         "Ten-minute stretches, at 100 times the speed: each one's largest value, against Davenport's and "
         "Vanmarcke's. Then try ten seconds: a stretch sixty times shorter loses only about a third of its largest "
-        "peak. 3σ isn't a maximum.",
+        "peak. <m>3σ</m> isn't a maximum.",
         stretch=600.0,
         speed=100.0,
         tab=TAB_STATISTICS,
@@ -197,9 +197,9 @@ TRIALS = (
             0,
             why=(
                 "",
-                "A longer stretch has more cycles, and more chances of a rare large value: it grows, as √(2 ln ν₀T).",
-                "The largest value grows only as √(2 ln ν₀T): sixty times the time, about a third more.",
-                "σ doesn't change with the stretch, only the chance of a rare peak, which grows slowly.",
+                "A longer stretch has more cycles, and more chances of a rare large value: it grows, as <m>√(2 ln ν<sub>0</sub>T)</m>.",
+                "The largest value grows only as <m>√(2 ln ν<sub>0</sub>T)</m>: sixty times the time, about a third more.",
+                "<m>σ</m> doesn't change with the stretch, only the chance of a rare peak, which grows slowly.",
             ),
         ),
     ),
