@@ -34,7 +34,6 @@ def _modes(s: TwoMass) -> tuple[tuple[float, float], tuple[float, float]]:
 
 
 UNEQUAL = TwoMass(m2=2.0)
-STIFFER = TwoMass(m2=2.0, k2=400.0)
 
 TRIALS = (
     BasesTrial(

@@ -41,7 +41,6 @@ RHO_AIR = 1.21  # kg/m³
 C_AIR = 343.0  # m/s
 FIELD_LIMIT = math.radians(78.0)  # field incidence: a diffuse field's angles up to 78°
 P_REF = 2e-5  # Pa, for levels
-W_REF = 1e-12  # W
 
 
 @dataclass(frozen=True)

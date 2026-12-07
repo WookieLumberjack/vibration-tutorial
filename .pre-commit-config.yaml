@@ -26,3 +26,12 @@ repos:
         types_or: [python, pyi]
         pass_filenames: false
         require_serial: true
+
+      # Dead code (#574 N7): a name nothing calls, unless vulture_whitelist.txt keeps it with its reason.
+      - id: vulture
+        name: vulture
+        entry: uvx vulture src/vib_tutorial scripts vulture_whitelist.txt --min-confidence 60
+        language: system
+        types: [python]
+        pass_filenames: false
+        require_serial: true

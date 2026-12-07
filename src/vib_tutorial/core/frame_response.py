@@ -73,9 +73,6 @@ class LoadKind(Enum):
     STEP = "Step"
 
 
-LOAD_KINDS = tuple(LoadKind)
-
-
 @dataclass(frozen=True)
 class Load:
     """A force on one DOF (N; a moment on a turn, N·m), from rest at t = 0: F sin Ωt, an impulse of F·1 s

@@ -71,10 +71,6 @@ class Beam:
         """r = √(I/A) = h/√12."""
         return math.sqrt(self.inertia / self.area)
 
-    @property
-    def slenderness(self) -> float:
-        return self.length / self.gyration
-
 
 def beam_omega(beam: Beam, k: float | np.ndarray, theory: Theory = Theory.TIMOSHENKO, branch: int = 0) -> np.ndarray:
     """ω for the wave sin(kx) (k = nπ/L on the simply supported beam): the lower root (bending), or with
@@ -258,10 +254,3 @@ def counting(freqs: np.ndarray, f: np.ndarray, weights: np.ndarray | None = None
 def plate_asymptote(plate: Plate, f: np.ndarray) -> np.ndarray:
     """N ≈ S ω / 4π √(ρh/D): a plate's modal density, S/2 √(ρh/D) modes per Hz, doesn't depend on f."""
     return plate.area * TWO_PI * np.asarray(f) / (4 * math.pi * plate.scale)
-
-
-def beam_asymptote(beam: Beam, f: np.ndarray) -> np.ndarray:
-    """Euler–Bernoulli: k = (ρAω²/EI)^¼ and N ≈ kL/π, so ∝ √f."""
-    m = beam.material
-    k = (m.rho * beam.area * (TWO_PI * np.asarray(f)) ** 2 / (m.E * beam.inertia)) ** 0.25
-    return k * beam.length / math.pi

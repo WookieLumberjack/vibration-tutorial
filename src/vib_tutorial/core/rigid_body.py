@@ -155,9 +155,6 @@ class Torque(enum.Enum):
     SPACE = "Held in space's axes (a fixed push)"
 
 
-TORQUES = tuple(Torque)
-
-
 @dataclass
 class Samples:
     t: np.ndarray

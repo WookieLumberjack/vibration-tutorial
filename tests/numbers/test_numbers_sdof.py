@@ -191,3 +191,9 @@ def test_damping_models_worked_example():
     loss = np.trapezoid(drag * v * np.abs(v) * v, th / omega)  # ∮F dx = ∫F ẋ dt
     assert loss == pytest.approx(8 / 3 * drag * omega**2 * X**3, rel=1e-6)
     assert loss / (math.pi * omega * X**2) == pytest.approx(8 * drag * omega * X / (3 * math.pi), rel=1e-6)
+
+
+def test_the_dwell_lands_when_two_estimates_agree_to_half_a_percent():
+    from vib_tutorial.view_models.recorder import TOLERANCE
+
+    assert TOLERANCE * 100 == quoted("sdof", "0.5 %")
