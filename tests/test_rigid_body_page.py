@@ -252,7 +252,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("Spun about the middle"))
     page.mass.setValue(2.0)  # the reader handles it ...
-    page.step(page_module.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("Pull the point mass in")
     box.combo.pick(TRIALS[asked].name)

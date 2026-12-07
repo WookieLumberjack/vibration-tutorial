@@ -25,14 +25,12 @@ sticking), `test_live_parts.py` (the Qt-free parts, the laws' physics), `test_re
 
 from __future__ import annotations
 
-import time
-
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.damping_models import MODELS, Model
-from ..core.stepping import FRAME_BUDGET, Budget
+from ..core.stepping import Budget
 from ..course.sdof_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from ..course.style import colors, role
 from ..view_models import damping as laws
@@ -52,6 +50,7 @@ from .free_body_view import FreeBodyView
 from .layouts import FlowLayout, group
 from .lesson import ActionToggle, Dot, Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, three_panes
 from .live_body import LiveMassView
+from .live_page import LivePage
 from .live_parts import ChangeMarks, EnergyTab, LoopTab, run_row
 from .notes_view import NotesBrowser
 from .panels import spin
@@ -75,7 +74,6 @@ DRIVE_TEXTS = (  # the drive's button, off and on: a force, an unbalance
 )
 PEAK_SECONDS = 3.0  # the body's scale fits the largest swing this recent
 MEASURE_EVERY = 0.2  # s of run between the recorder's looks
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 GRIPS = {
     "mass": Grip("mass", 0.01, 1e4, per=0.4),
     "stiffness": Grip("stiffness", 0.01, 1e8, per=0.3),
@@ -122,8 +120,10 @@ def notes_html() -> str:
     return NOTES_HTML.replace(course_map(), course_map(solved, tried))
 
 
-class SdofPage(QtWidgets.QWidget):
+class SdofPage(QtWidgets.QWidget, LivePage):
     """The oscillator's controls on the left, the live mass and its time plots in the center, the tabs on the right."""
+
+    SCRUB_SPAN = STRIP_SECONDS
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -588,23 +588,12 @@ class SdofPage(QtWidgets.QWidget):
         self._draw_poles()  # the range held while dragging, fitted again
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._show_scrub()
+    def _held(self) -> bool:
+        return self.live.held is not None
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def reset(self) -> None:
         """Back to rest at t = 0, waiting for Start; the measured points kept."""
@@ -618,31 +607,6 @@ class SdofPage(QtWidgets.QWidget):
         if self.sweep is not None:
             self.sweep = rec.Sweep(self.sweep.freqs)
             self._set_sweep_freq()
-        self._draw_live()
-
-    def _tick(self, dt: float) -> None:
-        duration = dt * float(self.speed.currentData())
-        duration = min(duration, self._budget.allows(duration, FRAME_BUDGET))
-        start = time.perf_counter()
-        before = self.live.t
-        self._advance(duration)
-        if self.live.t > before:
-            self._budget.spent(time.perf_counter() - start, self.live.t - before)
-        self._measure()
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-        self._draw_live(frame=True)
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), measuring and drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9:
-            if self.live.held is not None:
-                break
-            self._advance(min(0.05, end - self.live.t) + 1e-12)
-            self._measure()
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
         self._draw_live()
 
     def _advance(self, duration: float) -> None:
@@ -701,12 +665,6 @@ class SdofPage(QtWidgets.QWidget):
         self._draw_frf()
 
     # ------------------------------------------------------------- scrubbing
-    def _show_scrub(self) -> None:
-        r = self.live.record
-        if r.size > 1:
-            end = float(r.t[r.size - 1])
-            self.scrub.show(end, max(float(r.t[0]), end - STRIP_SECONDS))
-
     def _on_scrubbed(self, t: float) -> None:
         r = self.live.record
         ts = r.t[: r.size]

@@ -142,7 +142,7 @@ def test_predictions_come_after_play(page):
     assert box.asking is None and page.running
     page.load_trial(trial("Pluck one mass"))
     page.k2.setValue(150.0)  # the reader handles it ...
-    page.step(bases.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     unasked = trial("One arrow along")
     box.combo.pick(bases.TRIALS[unasked].name)

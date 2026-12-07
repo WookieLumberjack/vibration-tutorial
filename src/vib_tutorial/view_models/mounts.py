@@ -62,6 +62,9 @@ TAB_FREQUENCIES, TAB_CENTRE, TAB_FORCE = range(3)
 START_RUN, START_RUN_UP = range(2)  # a trial's start: at its speed from rest, or run up from standstill
 ORDER = 2  # the firing torque's order: a four-stroke four-cylinder fires twice a turn
 CURVE_POINTS = 61
+PEAK_SECONDS = 2.0  # the drawing's magnification fits the largest motion this recent
+SWING = 0.05  # m: the largest recent motion of a corner, as drawn
+MAX_MAGNIFICATION = 1e5
 SPEEDS = np.geomspace(60.0, 12000.0, 400)  # rpm, the theory's on the Floor force tab
 
 
@@ -458,6 +461,17 @@ class FreeBody3:
     net: Force3  # their sum, m times the center of mass's acceleration, at the center of mass
     moment: str  # their moment about the center of mass, as text
     scale: float  # display meters a newton
+
+
+def magnification(live: LiveMounts, t: np.ndarray, y: np.ndarray) -> float:
+    """How much the drawing magnifies the motion: the largest swing of a corner in the last PEAK_SECONDS (`t`, `y`
+    the record's window, its first six columns the box's coordinates) or now, drawn at SWING; at least 1, at most
+    MAX_MAGNIFICATION."""
+    body = live.layout.body
+    reach = 0.5 * math.hypot(body.length, body.width, body.height)
+    q = np.vstack([y[t >= live.t - PEAK_SECONDS][:, :6], np.asarray(live.q)[None, :6]])
+    peak = float(np.max(np.linalg.norm(q[:, :3], axis=1) + reach * np.linalg.norm(q[:, 3:], axis=1)))
+    return min(max(SWING / peak, 1.0), MAX_MAGNIFICATION) if peak > 0 else 1.0
 
 
 def free_body(live: LiveMounts, scale: ArrowScale | None = None) -> FreeBody3:

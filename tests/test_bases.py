@@ -113,3 +113,20 @@ def test_a_rail_is_a_one_mass_oscillator_at_rayleighs_frequency():
     ts, zs, _ = steps.advance(2.0)
     w = math.sqrt(rayleigh(u[:, 0], M, K))
     assert zs[:, 0] == pytest.approx(0.03 * np.cos(w * ts), abs=1e-12)
+
+
+def test_the_readout_says_x_in_the_arrows_coordinates():
+    from vib_tutorial.view_models import bases as view
+
+    V = np.array([[1.0, 1.0], [0.0, 1.0]])
+    x = np.array([0.003, 0.001])  # = 2 mm v1 + 1 mm v2
+    say = view.readout(x, V, held=False, plucked=True, rail=None, hz=None)
+    assert say == "x = (3, 1) mm = 2 v₁ + 1 v₂ (q in mm)."
+    assert view.readout(x, V, held=True, plucked=True, rail=None, hz=None).startswith("Held at x = (3, 1) mm")
+    assert view.readout(x, V, held=False, plucked=False, rail=None, hz=None).startswith("Pluck them")
+    assert "no basis" in view.readout(
+        x, np.array([[1.0, 2.0], [1.0, 2.0]]), held=False, plucked=True, rail=None, hz=None
+    )
+    rail = np.array([1.0, 0.0])
+    assert view.readout(x, V, held=False, plucked=True, rail=rail, hz=None) == "One arrow at 0°: timing its swing…"
+    assert view.readout(x, V, held=False, plucked=True, rail=rail, hz=1.5) == "One arrow at 0°: 1.5 Hz, measured."

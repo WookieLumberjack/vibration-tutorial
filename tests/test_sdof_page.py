@@ -268,7 +268,7 @@ def test_predictions_come_after_play_about_a_case_not_yet_tried(page):
     assert not box.invite.isVisible()
     page.load_trial(trial("Ringing down"))
     page.stiffness.setValue(500.0)  # the reader handles it ...
-    page.step(sdof.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played and box.invite.isVisible() and "asks what you'll see" in box.invite.text()
     unasked = trial("Undamped, just off")
     box.combo.pick(sdof.TRIALS[unasked].name)

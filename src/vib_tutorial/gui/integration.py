@@ -55,6 +55,7 @@ from .frame_loop import FrameLoop
 from .layouts import FlowLayout
 from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, three_panes
 from .live_body import LiveMassView
+from .live_page import LivePage
 from .live_parts import ChangeMarks, run_row
 from .notes_view import NotesBrowser
 from .plots import SteadyRange
@@ -63,7 +64,6 @@ from .transport import Transport
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "IntegrationPage"]
 
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 SYSTEM_FIELDS = ("mass", "stiffness", "damping", "stiff_hz")
 GRIPS = {  # the Single oscillator's
     "mass": Grip("mass", 0.01, 1e4, per=0.4),
@@ -145,8 +145,10 @@ class SpectralPanel(QtWidgets.QWidget):
         self.note.setText(v.note)
 
 
-class IntegrationPage(QtWidgets.QWidget):
+class IntegrationPage(QtWidgets.QWidget, LivePage):
     """The oscillator and the schemes on the left, the masses and their traces in the center, the tabs right."""
+
+    STEP = 1 / 60
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -426,23 +428,19 @@ class IntegrationPage(QtWidgets.QWidget):
         self._on_field(name)
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._show_scrub()
+    def _held(self) -> bool:
+        return self.live.held is not None
+
+    def _measure(self) -> None:
+        if self.recorder.take(self.live):
+            self._draw_tab()
+
+    def _drawn_after_step(self) -> None:
+        self._draw_tab()
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def reset(self) -> None:
         """Back to the start at t = 0, waiting; the measured points kept."""
@@ -452,25 +450,6 @@ class IntegrationPage(QtWidgets.QWidget):
         self.running = False
         self.run_button.rest()
         self._draw_live()
-
-    def _tick(self, dt: float) -> None:
-        self._advance(dt * float(self.speed.currentData()))
-        self._draw_live()
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), measuring and drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9 and self.live.held is None:
-            self._advance(min(1 / 60, end - self.live.t) + 1e-12)
-        self._draw_live()
-        self._draw_tab()
-
-    def _advance(self, duration: float) -> None:
-        self.live.advance(duration)
-        if self.recorder.take(self.live):
-            self._draw_tab()
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
 
     def clear_points(self) -> None:
         self.recorder.clear()
@@ -517,7 +496,7 @@ class IntegrationPage(QtWidgets.QWidget):
         self._draw_tab()
 
     @coalesce.coalesced
-    def _draw_live(self) -> None:
+    def _draw_live(self, frame: bool = False) -> None:
         """What moves: the masses, the trace, the error, the clock and the readout."""
         live = self.live
         tv = view.time_view(live)

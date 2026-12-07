@@ -13,12 +13,16 @@ other than Qt (a Rust UI, WebAssembly) could take it over. A page joins with a m
   loading Qt (so they live in a Qt-free module, not the page's widget's). The glossary is the first. The static
   export itself is `test_notes_export`'s. Duffing & Mathieu, a view-model pilot not yet rebuilt, is the one
   ready page whose notes aren't Qt-free yet.
+- **Its widgets do no sums** (#574 N6): its `gui/` modules (the page's and those named after it, `rigid_body_view`)
+  call nothing in `np.linalg` but `norm`: a solve, an inverse or an eigenproblem belongs in its view model or
+  `core/`, where another front end finds it.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from dataclasses import replace
@@ -101,3 +105,16 @@ def test_a_ready_pages_notes_gather_without_qt(page):
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
     assert out.strip() == "[]", f"{page}'s notes load Qt: they belong in a Qt-free module"
+
+
+GUI = Path(__file__).resolve().parents[1] / "src" / "vib_tutorial" / "gui"
+LINALG = re.compile(r"np\.linalg\.(\w+)")
+
+
+@pytest.mark.parametrize("page", READY)
+def test_a_ready_pages_widgets_do_no_sums(page):
+    stem = "simulation_page" if page == "sim_page" else links.PAGE_CLASSES[page].split(".")[0]
+    for path in [GUI / f"{stem}.py", *sorted(GUI.glob(f"{stem}_*.py"))]:
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for call in LINALG.findall(line):
+                assert call in ("norm", "LinAlgError"), f"{path.name}:{n} calls np.linalg.{call}: a view model's sum"

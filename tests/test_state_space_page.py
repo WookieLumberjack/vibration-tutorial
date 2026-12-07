@@ -166,7 +166,7 @@ def test_predictions_come_after_play(page):
     asked = trial("The dampers couple the modes")
     page.load_trial(trial("Each mass"))
     page.k2.setValue(150.0)  # the reader handles it ...
-    page.step(state_space.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     box.combo.pick(state_space.TRIALS[asked].name)
     assert box.asking == asked and box.ask.isVisible()

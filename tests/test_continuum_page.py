@@ -165,7 +165,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("A string in beads"))
     page.damping.setValue(5.0)  # the reader handles it ...
-    page.step(continuum.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("Building the dispersion")
     box.combo.pick(continuum_trials.TRIALS[asked].name)

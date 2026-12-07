@@ -136,7 +136,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("A blow"))
     page.damping.setValue(4.0)  # the reader handles it ...
-    page.step(forcing.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("A half-sine")
     box.combo.pick(forcing.TRIALS[asked].name)

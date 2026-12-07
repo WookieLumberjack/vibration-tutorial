@@ -34,7 +34,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..core import rotation
 from ..core.rigid_body import Body, Shape
 from ..course.style import colors
-from ..view_models.rigid_body import PATH_BODY, PATH_BOTH, PATH_SPACE, drag_kick
+from ..view_models.rigid_body import PATH_BODY, PATH_BOTH, PATH_SPACE, drag_kick, spin_in_space
 from . import coalesce
 from .lesson import Dot
 from .orbit_view import OrbitView
@@ -356,8 +356,7 @@ class BodyView(OrbitView, pg.PlotWidget):
             self._line(self.axes[k], self.axis_labels[k], B[:, k], 0.8 * R, True, origin=C)
             shown = self.show_principal or k == self.nudged
             self._line(self.principal[k], self.principal_labels[k], B @ P[:, k], 0.95 * R, shown)
-        I_inv = np.linalg.inv(body.inertia())
-        omega = B @ (I_inv @ (B.T @ momentum))
+        omega = spin_in_space(body, np.asarray(q)[None], np.asarray(momentum)[None])[0]
         for item, label, v, length in zip(self.vectors, self.labels, (momentum, omega, torque), (1.2, 1.05, 0.7)):
             if not self.show_vectors or float(np.linalg.norm(v)) < 1e-12:
                 item.setData([], [])
