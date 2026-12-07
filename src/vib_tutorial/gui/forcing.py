@@ -45,6 +45,7 @@ from .free_body_view import FreeBodyView
 from .layouts import FlowLayout
 from .lesson import ActionToggle, Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, three_panes
 from .live_body import LiveMassView
+from .live_page import LivePage
 from .live_parts import ChangeMarks, run_row
 from .notes_view import NotesBrowser
 from .plots import decimate
@@ -58,7 +59,6 @@ STRIP_SECONDS = 8.0  # the time plots' window
 PEAK_SECONDS = 3.0  # the body's scale fits the largest swing this recent
 MEASURE_EVERY = 0.25  # s of run between the harmonics' and the pulses' looks
 TAB_EVERY = 0.1  # s of run between the Convolution tab's redraws
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 SYSTEM_FIELDS = ("mass", "stiffness", "damping")
 WAVE_FIELDS = ("wave", "wave_amplitude", "freq_hz", "duty", "tune")
 GRIPS = {  # the Single oscillator's
@@ -69,8 +69,10 @@ GRIPS = {  # the Single oscillator's
 MARKERS = {"RECTANGLE": "s", "HALF_SINE": "o", "RAMP": "t"}  # each pulse kind's points on the spectrum
 
 
-class ForcingPage(QtWidgets.QWidget):
+class ForcingPage(QtWidgets.QWidget, LivePage):
     """The oscillator and its forces on the left, the live mass and its time plots in the center, the tabs right."""
+
+    SCRUB_SPAN = STRIP_SECONDS
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -466,24 +468,21 @@ class ForcingPage(QtWidgets.QWidget):
         self._push_system()
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self._scrubbed = None
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._show_scrub()
+    def _held(self) -> bool:
+        return self.live.held_at is not None
+
+    def _measure_stepped(self) -> None:
+        self._measure(force=True)
+
+    def _drawn_after_step(self) -> None:
+        self._draw_tab()
+
+    def _resumed(self) -> None:
+        self._scrubbed = None
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def reset(self) -> None:
         """Back to rest at t = 0, every force off, waiting; the spectrum's points kept."""
@@ -500,24 +499,6 @@ class ForcingPage(QtWidgets.QWidget):
         self.scrub.hide()
         self.running = False
         self.run_button.rest()
-        self._draw_live()
-        self._draw_tab()
-
-    def _tick(self, dt: float) -> None:
-        self.live.advance(dt * float(self.speed.currentData()))
-        self._measure()
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-        self._draw_live(frame=True)
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), measuring and drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9 and self.live.held_at is None:
-            self.live.advance(min(0.05, end - self.live.t) + 1e-12)
-            self._measure(force=True)
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
         self._draw_live()
         self._draw_tab()
 
@@ -547,12 +528,6 @@ class ForcingPage(QtWidgets.QWidget):
         self._draw_pulse()
 
     # ------------------------------------------------------------- scrubbing
-    def _show_scrub(self) -> None:
-        r = self.live.record
-        if r.size > 1:
-            end = float(r.t[r.size - 1])
-            self.scrub.show(end, max(float(r.t[0]), end - STRIP_SECONDS))
-
     def _on_scrubbed(self, t: float) -> None:
         r = self.live.record
         ts = r.t[: r.size]

@@ -32,7 +32,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtWidgets
 
-from ..core.stepping import FRAME_BUDGET, Budget
+from ..core.stepping import Budget
 from ..course.deriving_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from ..course.style import colors
 from ..view_models import deriving as view
@@ -49,6 +49,7 @@ from .deriving_view import DiscBlockView, DoublePendulumView
 from .frame_loop import FrameLoop
 from .free_body_view import FreeBodyView
 from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, theory, three_panes
+from .live_page import LivePage
 from .live_parts import ChangeMarks, EnergyTab, run_row
 from .plots import decimate
 from .scrub import Scrub
@@ -58,7 +59,6 @@ from .transport import Transport
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "DerivingPage"]
 
 STRIP_SECONDS = 10.0  # the time plot's window
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 CONSTRAINT_EVERY = 0.15  # s between redraws of the Two ways tab's plot while it runs
 TIME_TIP = (
     "<p>The coordinates as it runs, the last 10 s. The disc on the block: the block's x and the disc's travel along "
@@ -85,8 +85,11 @@ ENERGY_TIP = (
 )
 
 
-class DerivingPage(QtWidgets.QWidget):
+class DerivingPage(QtWidgets.QWidget, LivePage):
     """The system's controls on the left, the live system and its forces in the center, the tabs on the right."""
+
+    SCRUB_SPAN = STRIP_SECONDS
+    STEP = 0.1
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -440,23 +443,15 @@ class DerivingPage(QtWidgets.QWidget):
             self._run(True)  # a pluck sets it going
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._show_scrub()
+    def _held(self) -> bool:
+        return self.live.held is not None
+
+    def _measure_stepped(self) -> None:
+        self._constraint_at = -math.inf  # a test's step: the constraint's readout drawn now
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def frame_context(self) -> str:
         return view.SYSTEMS[self.system.currentIndex()]
@@ -472,37 +467,7 @@ class DerivingPage(QtWidgets.QWidget):
         self._constraint_at = -math.inf
         self._draw_live()
 
-    def _tick(self, dt: float) -> None:
-        duration = dt * float(self.speed.currentData())
-        duration = min(duration, self._budget.allows(duration, FRAME_BUDGET))
-        start = time.perf_counter()
-        live = self.live
-        before = live.t
-        live.advance(duration)
-        if live.t > before:
-            self._budget.spent(time.perf_counter() - start, live.t - before)
-        if self._handled_at is not None and live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-        self._draw_live(frame=True)
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), drawing as the frames would."""
-        live = self.live
-        end = live.t + duration
-        while live.t < end - 1e-9 and live.held is None:
-            live.advance(min(0.1, end - live.t) + 1e-12)
-        if self._handled_at is not None and live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-        self._constraint_at = -math.inf
-        self._draw_live()
-
     # ------------------------------------------------------------- scrubbing
-    def _show_scrub(self) -> None:
-        r = self.live.record
-        if r.size > 1:
-            end = float(r.t[r.size - 1])
-            self.scrub.show(end, max(float(r.t[0]), end - STRIP_SECONDS))
-
     def _on_scrubbed(self, t: float) -> None:
         r = self.live.record
         ts, y = r.t[: r.size], r.y[: r.size]

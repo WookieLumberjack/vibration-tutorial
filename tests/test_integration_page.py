@@ -143,7 +143,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("Ten steps"))
     page.damping.setValue(0.5)  # the reader handles it ...
-    page.step(integration.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("One step")
     box.combo.pick(integration_trials.TRIALS[asked].name)

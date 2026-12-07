@@ -220,7 +220,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("Pull the block"))
     page.friction.setValue(0.05)  # the reader handles it ...
-    page.step(deriving.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("A ring")
     box.combo.pick(deriving.TRIALS[asked].name)

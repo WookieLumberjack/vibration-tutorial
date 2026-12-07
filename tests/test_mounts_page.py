@@ -15,7 +15,6 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 from vib_tutorial.course import mounts_trials  # noqa: E402
-from vib_tutorial.gui import rigid_mounts  # noqa: E402
 from vib_tutorial.view_models import mounts as view  # noqa: E402
 
 
@@ -142,7 +141,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("Level with"))
     page.drop.setValue(20.0)  # the reader handles it ...
-    page.step(rigid_mounts.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("Mounts below")
     box.combo.pick(mounts_trials.TRIALS[asked].name)

@@ -24,7 +24,6 @@ Qt-free parts), `test_readiness.py`.
 from __future__ import annotations
 
 import math
-import time
 from dataclasses import replace
 
 import numpy as np
@@ -32,7 +31,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.pendulum import KINDS, Kind, Pendulum, period
-from ..core.stepping import FRAME_BUDGET, Budget
+from ..core.stepping import Budget
 from ..course.pendulum_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from ..course.style import colors
 from ..view_models import live_pendulum as lp
@@ -47,6 +46,7 @@ from .frame_loop import FrameLoop
 from .free_body_view import FreeBodyView
 from .layouts import FlowLayout
 from .lesson import Dot, Form, LiveLabel, TrialBox, combo, note_label, plot, theory, three_panes
+from .live_page import LivePage
 from .live_parts import ChangeMarks, EnergyTab, run_row
 from .pendulum_view import PendulumView
 from .plots import decimate
@@ -60,7 +60,6 @@ STRIP_SECONDS = 20.0  # the swing plot's window: ten swings of the 1 m pendulum
 PEAK_SECONDS = 4.0  # the drawing's half or whole plane, and the moment plot's reach, follow the swing this recent
 TRAIL_PERIODS = 1.5  # the phase plane's trail
 MEASURE_EVERY = 0.2  # s of run between the period recorder's looks
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 REACH_STEP = math.radians(10.0)  # the phase plane's and moment plot's reach is redrawn in steps of this
 SWING_TIP = (
     "<p>The angle as it swings, the last 20 s: the whole equation (color) and the linearized one, sin θ ≈ θ "
@@ -99,8 +98,11 @@ ENERGY_TIP = (
 )
 
 
-class PendulumPage(QtWidgets.QWidget):
+class PendulumPage(QtWidgets.QWidget, LivePage):
     """The pendulum's controls on the left, the live pendulum and its plots in the center, the tabs on the right."""
+
+    SCRUB_SPAN = STRIP_SECONDS
+    STEP = 0.1
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -379,23 +381,12 @@ class PendulumPage(QtWidgets.QWidget):
             self._run(True)  # a pluck sets it going
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._show_scrub()
+    def _held(self) -> bool:
+        return self.live.held is not None
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def reset(self) -> None:
         """Back to rest at t = 0, waiting for Start; the measured periods kept."""
@@ -407,29 +398,6 @@ class PendulumPage(QtWidgets.QWidget):
         self.scrub.hide()
         self.running = False
         self.run_button.rest()
-        self._draw_live()
-
-    def _tick(self, dt: float) -> None:
-        duration = dt * float(self.speed.currentData())
-        duration = min(duration, self._budget.allows(duration, FRAME_BUDGET))
-        start = time.perf_counter()
-        before = self.live.t
-        self.live.advance(duration)
-        if self.live.t > before:
-            self._budget.spent(time.perf_counter() - start, self.live.t - before)
-        self._measure()
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-        self._draw_live(frame=True)
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), measuring and drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9 and self.live.held is None:
-            self.live.advance(min(0.1, end - self.live.t) + 1e-12)
-            self._measure()
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
         self._draw_live()
 
     # ------------------------------------------------------------- the period, built by hand
@@ -461,12 +429,6 @@ class PendulumPage(QtWidgets.QWidget):
         self.period_note.setText(v.note)
 
     # ------------------------------------------------------------- scrubbing
-    def _show_scrub(self) -> None:
-        r = self.live.record
-        if r.size > 1:
-            end = float(r.t[r.size - 1])
-            self.scrub.show(end, max(float(r.t[0]), end - STRIP_SECONDS))
-
     def _on_scrubbed(self, t: float) -> None:
         r = self.live.record
         ts = r.t[: r.size]

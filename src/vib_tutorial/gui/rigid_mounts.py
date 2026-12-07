@@ -47,7 +47,16 @@ from ..view_models import mounts as view
 from ..view_models.free_body import ArrowScale
 from ..view_models.grips import Grip
 from ..view_models.live_mounts import COL, LiveMounts, by_speed
-from ..view_models.mounts import AGAINST, START_RUN, START_RUN_UP, TAB_CENTRE, TAB_FORCE, TAB_FREQUENCIES, MountsTrial
+from ..view_models.mounts import (
+    AGAINST,
+    START_RUN,
+    START_RUN_UP,
+    SWING,
+    TAB_CENTRE,
+    TAB_FORCE,
+    TAB_FREQUENCIES,
+    MountsTrial,
+)
 from ..view_models.text import number as sig
 from . import coalesce
 from .bindings import Bindings
@@ -66,6 +75,7 @@ from .lesson import (
     set_quietly,
     three_panes,
 )
+from .live_page import LivePage
 from .live_parts import ChangeMarks, run_row
 from .mounts_view import SPRING, ForcesView, MountView
 from .notes_view import NotesBrowser
@@ -78,14 +88,10 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "THEORY_HTML", "TRIALS", "MountsPage"]
 
 THEORY_HTML = NOTES_HTML
 STRIP_SECONDS = 6.0  # the time plots' window
-PEAK_SECONDS = 2.0  # the drawing's magnification fits the largest motion this recent
-SWING = 0.05  # m: the largest recent motion of a corner, as drawn
-MAX_MAGNIFICATION = 1e5
 RELEASE = 0.005  # m: a mode let go with its farthest corner this far from rest
 FORCE_EVERY = 0.1  # s of run between the Floor force tab's redraws
 TABLE_EVERY = 0.2  # s of run between the modes table's updates while the speed changes
 SPEED_POINT = 0.01  # against the speed: a point lands each time it has moved this fraction
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 LAYOUT_FIELDS = (
     "mass",
     "length",
@@ -105,8 +111,10 @@ GRIPS = {"mass": Grip("mass", 0.5, 1000.0, per=0.15)}
 TWO_PI_RPM = TWO_PI / 60.0
 
 
-class MountsPage(QtWidgets.QWidget):
+class MountsPage(QtWidgets.QWidget, LivePage):
     """The box's controls on the left, the live box and its modes in the center, the tabs on the right."""
+
+    SCRUB_SPAN = STRIP_SECONDS
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -552,23 +560,15 @@ class MountsPage(QtWidgets.QWidget):
         self._draw_live()
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._show_scrub()
+    def _held(self) -> bool:
+        return bool(self.live.held)
+
+    def _drawn_after_step(self) -> None:
+        self._draw_tab()
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def frame_context(self) -> str:
         return f"{sig(self.live.rpm, 4)} rpm, depth {sig(self.drop.value(), 4)} mm, tilt {sig(self.tilt.value(), 4)}°"
@@ -591,24 +591,9 @@ class MountsPage(QtWidgets.QWidget):
         self._draw_table()
         self._draw_tab()
 
-    def _tick(self, dt: float) -> None:
-        self.live.advance(dt * float(self.speed.currentData()))
-        self._after_step()
-        self._draw_live(frame=True)
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9 and not self.live.held:
-            self.live.advance(min(0.05, end - self.live.t) + 1e-12)
-            self._after_step()
-        self._draw_live()
-        self._draw_tab()
-
-    def _after_step(self) -> None:
+    def _measure(self) -> None:
+        """The table and the point against speed, as the machine runs up or down."""
         live = self.live
-        if self._handled_at is not None and live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
         moved = abs(live.rpm - self._tabled_rpm) > max(SPEED_POINT * self._tabled_rpm, 1.0)
         if moved and live.t - self._tabled_at >= TABLE_EVERY:
             self._draw_table()
@@ -619,12 +604,6 @@ class MountsPage(QtWidgets.QWidget):
                 self._land(rpm=live.rpm)
 
     # ------------------------------------------------------------- scrubbing
-    def _show_scrub(self) -> None:
-        r = self.live.record
-        if r.size > 1:
-            end = float(r.t[r.size - 1])
-            self.scrub.show(end, max(float(r.t[0]), end - STRIP_SECONDS))
-
     def _on_scrubbed(self, t: float) -> None:
         r = self.live.record
         ts = r.t[: r.size]
@@ -685,14 +664,7 @@ class MountsPage(QtWidgets.QWidget):
         self.moves.setXRange(max(0.0, end - STRIP_SECONDS), max(end, STRIP_SECONDS), padding=0)
         self.marks.draw(live.edits, end - STRIP_SECONDS)
         if not live.held:
-            recent = t >= end - PEAK_SECONDS
-            reach = 0.5 * math.hypot(live.layout.body.length, live.layout.body.width, live.layout.body.height)
-            peak = 0.0
-            if recent.any():
-                q = y[recent][:, :6]
-                peak = float(np.max(np.linalg.norm(q[:, :3], axis=1) + reach * np.linalg.norm(q[:, 3:], axis=1)))
-            peak = max(peak, float(np.linalg.norm(live.q[:3]) + reach * np.linalg.norm(live.q[3:])))
-            self.magnification = min(max(SWING / peak, 1.0), MAX_MAGNIFICATION) if peak > 0 else 1.0
+            self.magnification = view.magnification(live, t, y)
         self._draw_body()
         way = (" ▲" if live.target > live.omega else " ▼") if live.ramping else ""
         self.clock.setText(f"t = {sig(end, 4)} s, {live.rpm:.0f} rpm{way}")

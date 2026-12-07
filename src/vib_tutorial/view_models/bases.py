@@ -90,6 +90,26 @@ def singular(V: np.ndarray) -> bool:
     return abs(float(np.linalg.det(V))) < 1e-3 * float(np.hypot(*a) * np.hypot(*b))
 
 
+def readout(
+    x: np.ndarray, V: np.ndarray, *, held: bool, plucked: bool, rail: np.ndarray | None, hz: float | None
+) -> str:
+    """The sentence under the plane: x (m) held, waiting for a pluck, one arrow's frequency (`rail` the arrow, `hz`
+    measured or None while it times the swing), or x in the arrows' coordinates, q = V⁻¹x (in mm)."""
+    xm = x * MM
+    at = f"({sig(xm[0], 3)}, {sig(xm[1], 3)}) mm"
+    if held:
+        return f"Held at x = {at}: let go to pluck them."
+    if not plucked:
+        return "Pluck them: drag the point on the plane, or a mass, and let go."
+    if rail is not None:
+        where = f"One arrow at {sig(angle(rail), 3)}°"
+        return f"{where}: {sig(hz, 4)} Hz, measured." if hz else f"{where}: timing its swing…"
+    if singular(V):
+        return f"x = {at}: the arrows make no basis."
+    q = np.linalg.solve(V, x) * MM
+    return f"x = {at} = {sig(q[0], 3)} v₁ + {sig(q[1], 3)} v₂ (q in mm)."
+
+
 # ------------------------------------------------------------------ the grips and arrows
 
 GRIPS = {

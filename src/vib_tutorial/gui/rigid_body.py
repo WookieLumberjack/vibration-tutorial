@@ -50,6 +50,7 @@ from .components_tab import ComponentsTab
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll
 from .lesson import Form, LiveLabel, TrialBox, column, combo, note_label, plot, theory, three_panes
+from .live_page import LivePage
 from .live_parts import SPEEDS, ChangeMarks, EnergyTab, run_row
 from .rigid_body_view import BodyView, FrameView
 from .theming import add_legend
@@ -62,7 +63,6 @@ CHECK_POINTS = 2000  # the plots' samples, at most
 TRAIL = 3.0  # s of ω's direction drawn
 POLHODE = 20.0  # s of ω's path on the body drawn
 SNAPSHOT_FRAMES = 10  # while it runs the snapshot and the orientation are rewritten every this many frames
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 SNAPSHOT_TIP = (
     "<p>The equations of motion at one instant, in the axes picked, with the numbers. While it runs it is the "
     "latest instant; pause it and drag the line across the plot to see any other.</p>"
@@ -84,7 +84,7 @@ AXES_TIP = (
 )
 
 
-class RigidBodyPage(QtWidgets.QWidget):
+class RigidBodyPage(QtWidgets.QWidget, LivePage):
     """Controls on the left, the body in the center, its axes, components, energy and orientation on the right."""
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
@@ -433,22 +433,15 @@ class RigidBodyPage(QtWidgets.QWidget):
         self._draw_tab()
         self._draw_now()
 
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.loop.start()
-        else:
-            self._draw_tab()
+    def _frame(self, duration: float) -> None:
+        self.step(duration, FRAME_BUDGET)
+
+    def _paused(self) -> None:
+        self._draw_tab()
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def frame_context(self) -> str:
         return f"{self.shape.currentText()}, {self.spin_axis.currentText()}, {sig(self.rate.value())} rad/s"
@@ -458,9 +451,6 @@ class RigidBodyPage(QtWidgets.QWidget):
         self.running = False
         self.run_button.rest()
         self.restart()
-
-    def _tick(self, dt: float) -> None:
-        self.step(dt * float(self.speed.currentData()), FRAME_BUDGET)
 
     def step(self, duration: float, budget: float | None = None) -> None:
         """Run the body on by `duration` s of simulated time and redraw. With a `budget` (s of computing: the frame
@@ -473,8 +463,7 @@ class RigidBodyPage(QtWidgets.QWidget):
             self._budget.spent(time.perf_counter() - began, self.live.last_steps)
         if duration > 0:
             self._pace = 0.8 * self._pace + 0.2 * (1.0 - self.live.dropped / duration)
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
+        self._check_played()
         self._draw_now()
         self._draw_live_tab()
 

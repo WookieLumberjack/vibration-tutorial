@@ -29,8 +29,8 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.bases import TwoMass, angle, unit
-from ..core.stepping import FRAME_BUDGET, Budget
+from ..core.bases import TwoMass, angle
+from ..core.stepping import Budget
 from ..course.bases_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from ..course.matrix_table import side_by_side, table_html
 from ..course.style import colors, role
@@ -46,6 +46,7 @@ from .bindings import Bindings
 from .frame_loop import FrameLoop
 from .layouts import FlowLayout
 from .lesson import Form, LiveLabel, TrialBox, plot, theory, three_panes
+from .live_page import LivePage
 from .live_parts import ChangeMarks, EnergyTab, run_row
 from .matrix_label import MatricesLabel, scrolling
 from .plots import SteadyRange, decimate
@@ -59,7 +60,6 @@ STRIP_SECONDS = 10.0  # the coordinates' and the Coupling tab's window: seven be
 TRAIL_SECONDS = 3.0  # the plane's path
 MATRICES_EVERY = 0.1  # s: the matrices' steps redrawn at most this often while an arrow's dragged as it runs
 MEASURE_EVERY = 0.2  # s of run between the rail's looks
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 SYSTEM_FIELDS = ("m1", "m2", "k1", "k2", "k3", "c")
 COORDS_TIP = (
     "<p>The coordinates q₁ and q₂ in the basis the arrows make, the last 10 s: x = q₁v₁ + q₂v₂. With the arrows "
@@ -122,8 +122,11 @@ class SquarePlot(pg.PlotWidget):
         return QtCore.QSize(160, 160)
 
 
-class BasesPage(QtWidgets.QWidget):
+class BasesPage(QtWidgets.QWidget, LivePage):
     """The masses' controls on the left, the masses, the plane and the coordinates in the center, the tabs right."""
+
+    SCRUB_SPAN = STRIP_SECONDS
+    STEP = MEASURE_EVERY
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -480,24 +483,19 @@ class BasesPage(QtWidgets.QWidget):
             self._run(True)  # a pluck sets it going
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._flush_still()
-            self._show_scrub()
+    def _held(self) -> bool:
+        return self.live.held is not None
+
+    def _before_draw(self) -> None:
+        self._flush_still()
+
+    def _paused(self) -> None:
+        self._flush_still()
+        self._show_scrub()
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def reset(self) -> None:
         """Back to rest at t = 0, waiting for Start; the rails measured kept."""
@@ -506,33 +504,6 @@ class BasesPage(QtWidgets.QWidget):
         self.scrub.hide()
         self.running = False
         self.run_button.rest()
-        self._draw_live()
-
-    def _tick(self, dt: float) -> None:
-        duration = dt * float(self.speed.currentData())
-        duration = min(duration, self._budget.allows(duration, FRAME_BUDGET))
-        start = time.perf_counter()
-        before = self.live.t
-        self.live.advance(duration)
-        if self.live.t > before:
-            self._budget.spent(time.perf_counter() - start, self.live.t - before)
-        self._measure()
-        self._played()
-        self._flush_still()
-        self._draw_live(frame=True)
-
-    def _played(self) -> None:
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), measuring and drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9 and self.live.held is None:
-            self.live.advance(min(MEASURE_EVERY, end - self.live.t) + 1e-12)
-            self._measure()
-        self._played()
-        self._flush_still()
         self._draw_live()
 
     # ------------------------------------------------------------- the rail, built by hand
@@ -573,12 +544,6 @@ class BasesPage(QtWidgets.QWidget):
         self.rail_note.setText(v.note)
 
     # ------------------------------------------------------------- scrubbing
-    def _show_scrub(self) -> None:
-        r = self.live.record
-        if r.size > 1:
-            end = float(r.t[r.size - 1])
-            self.scrub.show(end, max(float(r.t[0]), end - STRIP_SECONDS))
-
     def _on_scrubbed(self, t: float) -> None:
         r = self.live.record
         ts = r.t[: r.size]
@@ -782,27 +747,6 @@ class BasesPage(QtWidgets.QWidget):
 
     def _show_readout(self) -> None:
         live = self.live
-        x = live.x * MM
-        if live.held is not None:
-            self.readout.setText(f"Held at x = ({sig(x[0], 3)}, {sig(x[1], 3)}) mm: let go to pluck them.")
-            return
-        if live.record.size < 2:
-            self.readout.setText("Pluck them: drag the point on the plane, or a mass, and let go.")
-            return
-        if live.rail is not None:
-            hz = self.rail_hz if live.t - live.changed_at > MEASURE_EVERY else None
-            where = f"One arrow at {sig(angle(live.rail), 3)}°"
-            self.readout.setText(f"{where}: {sig(hz, 4)} Hz, measured." if hz else f"{where}: timing its swing…")
-            return
-        V = self.basis
-        if view.singular(V):
-            self.readout.setText(f"x = ({sig(x[0], 3)}, {sig(x[1], 3)}) mm: the arrows make no basis.")
-            return
-        q = np.linalg.solve(V, live.x) * MM
-        self.readout.setText(
-            f"x = ({sig(x[0], 3)}, {sig(x[1], 3)}) mm = {sig(q[0], 3)} v₁ + {sig(q[1], 3)} v₂ (q in mm)."
-        )
-
-    def unit_arrow(self, i: int) -> np.ndarray:
-        """Arrow i's direction (tests)."""
-        return unit(np.array(self.v1 if i == 0 else self.v2))
+        hz = self.rail_hz if live.rail is not None and live.t - live.changed_at > MEASURE_EVERY else None
+        held, plucked = live.held is not None, live.record.size >= 2
+        self.readout.setText(view.readout(live.x, self.basis, held=held, plucked=plucked, rail=live.rail, hz=hz))

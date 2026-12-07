@@ -52,6 +52,7 @@ from .free_body_view import FreeBodyView
 from .layouts import ColumnScroll, FlowLayout
 from .lesson import Form, TrialBox, combo, note_label, plot, set_quietly, three_panes
 from .live_label import LiveLabel
+from .live_page import LivePage
 from .live_parts import run_row
 from .notes_view import NotesBrowser
 from .plots import SteadyRange, decimate
@@ -61,7 +62,6 @@ from .transport import Transport
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "SignalsPage"]
 
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 BLOW_SHOWN = 0.12  # s (on screen, at the run's speed) the hammer's arrow shows after a blow
 BODY_FIELDS = ("mass", "stiffness", "damping", "sensor_mass", "sensor_hz", "sensor_zeta")
 FORCE_FIELDS = ("drive", "f1", "force1", "f2", "force2", "sweep", "random", "hammer", "tip", "auto_hit")
@@ -74,8 +74,10 @@ GRIPS = {  # the Single oscillator's
 OPENING = SignalsState("", "")  # the page opens on it, at rest
 
 
-class SignalsPage(QtWidgets.QWidget):
+class SignalsPage(QtWidgets.QWidget, LivePage):
     """The body, the force and the analyzer on the left, the body and its spectrum in the center, the tabs right."""
+
+    STEP = 0.5
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -433,11 +435,6 @@ class SignalsPage(QtWidgets.QWidget):
         self._on_field(name)
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.loop.start()
-
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
@@ -446,12 +443,6 @@ class SignalsPage(QtWidgets.QWidget):
         self.running = False
         self.run_button.rest()
 
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
-
     def reset(self) -> None:
         """Back to rest at t = 0, the analyzer emptied, waiting."""
         self.live.reset()
@@ -459,21 +450,6 @@ class SignalsPage(QtWidgets.QWidget):
         self.time_y.reset()
         self._stop()
         self.redraw()
-
-    def _tick(self, dt: float) -> None:
-        self.live.advance(dt * float(self.speed.currentData()))
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-        self._draw_live()
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9:
-            self.live.advance(min(0.5, end - self.live.t) + 1e-12)
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-        self._draw_live()
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
@@ -519,7 +495,7 @@ class SignalsPage(QtWidgets.QWidget):
         self._draw_live()
         self._draw_tab()
 
-    def _draw_live(self) -> None:
+    def _draw_live(self, frame: bool = False) -> None:
         """What moves: the body and its forces, the block filling, the readout, and the spectrum (and the
         spectrogram) when a block has joined the average."""
         live, state = self.live, self.practice_state()

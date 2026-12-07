@@ -139,7 +139,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("Windows"))
     page.averages.setValue(4)  # the reader handles it ...
-    page.step(signals.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("Aliasing")
     box.combo.pick(signals.TRIALS[asked].name)

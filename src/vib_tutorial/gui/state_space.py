@@ -26,14 +26,13 @@ from __future__ import annotations
 
 import dataclasses
 import math
-import time
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.bases import TwoMass
-from ..core.stepping import FRAME_BUDGET, Budget
+from ..core.stepping import Budget
 from ..course.matrix_table import side_by_side, table_html
 from ..course.state_space_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from ..course.style import colors
@@ -48,6 +47,7 @@ from .drag import DragPoint
 from .frame_loop import FrameLoop
 from .layouts import FlowLayout, group
 from .lesson import Form, LiveLabel, TrialBox, plot, theory, three_panes
+from .live_page import LivePage
 from .live_parts import ChangeMarks, run_row
 from .matrix_label import MatricesLabel, scrolling
 from .scrub import Scrub
@@ -60,7 +60,6 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "StateSpacePage"]
 STRIP_SECONDS = 8.0  # the coordinates' and the Sizes tab's window
 TRAIL_SECONDS = 2.0  # the planes' paths
 OWN_HEIGHT = 200  # px: your own basis's drag plots, above the matrices
-PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 SYSTEM_FIELDS = ("m1", "m2", "k1", "k2", "k3", "c")
 COORDS_TIP = (
     "<p>The state's four coordinates in the basis picked, the last 8 s (mm): each pair a thick line and a thin "
@@ -100,8 +99,11 @@ def _square(plot_: pg.PlotWidget, height: int = OWN_HEIGHT) -> None:
     plot_.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
 
 
-class StateSpacePage(QtWidgets.QWidget):
+class StateSpacePage(QtWidgets.QWidget, LivePage):
     """The controls on the left, the masses, the planes and the coordinates in the center, the tabs right."""
+
+    SCRUB_SPAN = STRIP_SECONDS
+    STEP = 0.2
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -495,23 +497,12 @@ class StateSpacePage(QtWidgets.QWidget):
             self._run(True)  # a pluck sets it going
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.scrub.hide()
-            self.loop.start()
-        else:
-            self._show_scrub()
+    def _held(self) -> bool:
+        return self.live.held is not None
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def reset(self) -> None:
         """Back to rest at t = 0, waiting for Start."""
@@ -523,36 +514,7 @@ class StateSpacePage(QtWidgets.QWidget):
         self.run_button.rest()
         self._draw_live()
 
-    def _tick(self, dt: float) -> None:
-        duration = dt * float(self.speed.currentData())
-        duration = min(duration, self._budget.allows(duration, FRAME_BUDGET))
-        start = time.perf_counter()
-        before = self.live.t
-        self.live.advance(duration)
-        if self.live.t > before:
-            self._budget.spent(time.perf_counter() - start, self.live.t - before)
-        self._played()
-        self._draw_live(frame=True)
-
-    def _played(self) -> None:
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
-
-    def step(self, duration: float) -> None:
-        """Run on by `duration` s of simulated time at once (tests), drawing as the frames would."""
-        end = self.live.t + duration
-        while self.live.t < end - 1e-9 and self.live.held is None:
-            self.live.advance(min(0.2, end - self.live.t) + 1e-12)
-        self._played()
-        self._draw_live()
-
     # ------------------------------------------------------------- scrubbing
-    def _show_scrub(self) -> None:
-        r = self.live.record
-        if r.size > 1:
-            end = float(r.t[r.size - 1])
-            self.scrub.show(end, max(float(r.t[0]), end - STRIP_SECONDS))
-
     def _on_scrubbed(self, t: float) -> None:
         r = self.live.record
         ts = r.t[: r.size]

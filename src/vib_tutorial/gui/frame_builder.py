@@ -70,6 +70,7 @@ from .frame_loop import FrameLoop
 from .layouts import FitColumns, FlowLayout, group
 from .lesson import Form, TrialBox, column, combo, note_label, plot, readout_label, set_quietly, theory, three_panes
 from .live_label import LiveLabel
+from .live_page import LivePage
 from .live_parts import run_row
 from .theming import add_legend, mute
 from .transport import Transport
@@ -90,7 +91,6 @@ __all__ = [
 
 GRIDS = (0.05, 0.1, 0.125, 0.25, 0.5, 1.0)  # m
 DOF_CHOICES = ("u, along x", "v, along y", "θ, a turn")
-PLAYED_AFTER = 2.0  # s of run after the reader's first handling: predictions on
 FREQ_BOUNDS = (0.01, 1e5)  # Hz
 
 
@@ -332,8 +332,10 @@ def _fill(table: QtWidgets.QTableWidget, rows, selected: int) -> None:
     table.blockSignals(False)
 
 
-class FramePage(QtWidgets.QWidget):
+class FramePage(QtWidgets.QWidget, LivePage):
     """Controls on the left, the canvas and its modes in the center, the matrices on the right."""
+
+    STEP = math.inf  # a test's step runs in one go
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -346,8 +348,8 @@ class FramePage(QtWidgets.QWidget):
         self.live = view.live(self.state)
         self.display = Display()
         self.running = False
-        self._handled = False
-        self._played = 0.0
+        self._handled_at = None
+        self._run_time = 0.0
         self._grab_gain = 1.0
         self.edits: UndoStack[Frame] = UndoStack()  # the frames before, for Undo and Redo
         self.bindings = Bindings(FrameState, self)
@@ -886,7 +888,8 @@ class FramePage(QtWidgets.QWidget):
 
     # ------------------------------------------------------------- the hand
     def _touched(self) -> None:
-        self._handled = True
+        if self._handled_at is None:
+            self._handled_at = self._run_time
 
     def _on_grabbed(self, node: int) -> None:
         self._touched()
@@ -913,10 +916,23 @@ class FramePage(QtWidgets.QWidget):
             self._run(True)
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.loop.start()
+    def _runs(self) -> bool:
+        return self.running and self.live.model is not None
+
+    def _tick(self, dt: float) -> None:
+        if self.canvas._drag is None:  # not while a node is dragged to a new place
+            super()._tick(dt)
+
+    def _run_t(self) -> float:
+        return self._run_time
+
+    def _advance(self, seconds: float) -> None:
+        self.live.advance(seconds * pace(self.live.result) if self.live.result is not None else 0.0)
+        self._run_time += seconds
+
+    def _before_draw(self) -> None:
+        if self.tabs.currentIndex() == TAB_RESPONSE:
+            self._draw_trace()
 
     def _run(self, on: bool) -> None:
         if on:
@@ -927,12 +943,6 @@ class FramePage(QtWidgets.QWidget):
             self.run_button.set_running(False)
         self._on_run(on)
 
-    def _runs(self) -> bool:
-        return self.running and self.live.model is not None
-
-    def _sim_t(self) -> float:
-        return self.live.t
-
     def reset(self) -> None:
         """Back to t = 0 at rest, waiting."""
         self.live.reset()
@@ -942,29 +952,13 @@ class FramePage(QtWidgets.QWidget):
         self._draw_live()
         self._draw_tab()
 
-    def _tick(self, dt: float) -> None:
-        self.step(dt * float(self.speed.currentData()))
-
-    def step(self, seconds: float) -> None:
-        """Run on by `seconds` of the page's run at 1× (not while a node is dragged to a new place), and draw."""
-        if self.canvas._drag is not None:
-            return
-        self.live.advance(seconds * pace(self.live.result) if self.live.result is not None else 0.0)
-        if self._handled:
-            self._played += seconds
-            if self._played >= PLAYED_AFTER:
-                self.trials.set_played()
-        self._draw_live()
-        if self.tabs.currentIndex() == TAB_RESPONSE:
-            self._draw_trace()
-
     def frame_context(self) -> str:
         f = self.frame
         return f"{len(f.nodes)} nodes, {len(f.elements)} elements, {self.state.color.name.lower()}"
 
     # ------------------------------------------------------------- drawing
     @coalesce.coalesced
-    def _draw_live(self) -> None:
+    def _draw_live(self, frame: bool = False) -> None:
         """What moves: the frame, its forces, the clock and the readout."""
         cv = view.canvas_view(self.state, self.live, self.display)
         c = self.canvas

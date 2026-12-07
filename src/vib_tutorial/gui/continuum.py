@@ -65,6 +65,7 @@ from .drag import DragLine
 from .frame_loop import FrameLoop
 from .layouts import FlowLayout, group
 from .lesson import Form, LiveLabel, TrialBox, combo, mark, marker, note_label, plot, set_quietly, three_panes
+from .live_page import LivePage
 from .live_parts import run_row
 from .notes_view import NotesBrowser
 from .theming import add_legend
@@ -72,7 +73,6 @@ from .transport import Transport
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "ContinuumPage"]
 
-PLAYED_AFTER = 2.0  # s of the page's run after the reader's first change: they've handled it, predictions on
 RIGHT_ITEMS = (*LEFT_ENDS, "matched")  # the right end's box: the four ends, then a matched dashpot
 MATCHED = len(LEFT_ENDS)
 FREQ_BOUNDS = (1.0, 1e5)
@@ -260,8 +260,10 @@ class DensityPanel(QtWidgets.QWidget):
         self.note.setText(v.note)
 
 
-class ContinuumPage(QtWidgets.QWidget):
+class ContinuumPage(QtWidgets.QWidget, LivePage):
     """The medium on the left, its bodies in the center, the tabs right."""
+
+    STEP = 1 / 60  # a frame's
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
@@ -273,8 +275,8 @@ class ContinuumPage(QtWidgets.QWidget):
         self.state = ContinuumState("", "")
         self.live = view.live(self.state)
         self.running = False
-        self._handled = False
-        self._played = 0.0
+        self._handled_at = None
+        self._run_time = 0.0
         self._grip_start = 0.0
         self._marks: tuple | None = None
         self._at: object = None  # what the hand holds: s along a 1D body, (x, y) on a plate
@@ -459,8 +461,8 @@ class ContinuumPage(QtWidgets.QWidget):
         recorder.clear()
         self.live = view.live(self.state)
         self.live.recorder = recorder
-        self._handled = False
-        self._played = 0.0
+        self._handled_at = None
+        self._run_time = 0.0
         self.trials.show_note(t.note)
         self._run(True)
         self._draw_live()
@@ -494,7 +496,8 @@ class ContinuumPage(QtWidgets.QWidget):
         self._draw_tab()
 
     def _touched(self) -> None:
-        self._handled = True
+        if self._handled_at is None:
+            self._handled_at = self._run_time
 
     def _show_fields(self) -> None:
         s = self.state
@@ -598,20 +601,24 @@ class ContinuumPage(QtWidgets.QWidget):
         self._on_field("joint_at")
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.loop.start()
+    def _run_t(self) -> float:
+        return self._run_time
+
+    def _advance(self, wall: float) -> None:
+        self.live.advance(wall * pace(self.live.setup))
+        self._run_time += wall
+        marks = (len(self.live.recorder.points), tuple(w.landed for w in self.live.windows.values()))
+        if marks != self._marks:
+            self._marks = marks
+            if self.tabs.currentIndex() == TAB_DISPERSION:
+                self._draw_tab()
+
+    def _drawn_after_step(self) -> None:
+        self._draw_tab()
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
         self._on_run(on)
-
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
 
     def reset(self) -> None:
         """Back to t = 0 at rest, waiting; the measured points kept."""
@@ -620,30 +627,6 @@ class ContinuumPage(QtWidgets.QWidget):
         self.run_button.rest()
         self._draw_live()
         self._draw_tab()
-
-    def _tick(self, dt: float) -> None:
-        self._advance(dt * float(self.speed.currentData()))
-        self._draw_live()
-
-    def step(self, seconds: float) -> None:
-        """Run on by `seconds` of the page's run at 1× (tests), measuring and drawing as the frames would."""
-        frames = max(1, round(seconds * 60))
-        for _ in range(frames):
-            self._advance(seconds / frames)
-        self._draw_live()
-        self._draw_tab()
-
-    def _advance(self, wall: float) -> None:
-        self.live.advance(wall * pace(self.live.setup))
-        if self._handled:
-            self._played += wall
-            if self._played >= PLAYED_AFTER:
-                self.trials.set_played()
-        marks = (len(self.live.recorder.points), tuple(w.landed for w in self.live.windows.values()))
-        if marks != self._marks:
-            self._marks = marks
-            if self.tabs.currentIndex() == TAB_DISPERSION:
-                self._draw_tab()
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
@@ -655,7 +638,7 @@ class ContinuumPage(QtWidgets.QWidget):
         self._draw_tab()
 
     @coalesce.coalesced
-    def _draw_live(self) -> None:
+    def _draw_live(self, frame: bool = False) -> None:
         """What moves: the bodies, the clock and the readout."""
         self._draw_bodies()
         live = self.live

@@ -70,6 +70,7 @@ from .frame_loop import FrameLoop
 from .layouts import ColumnScroll, FitColumns, wrapped
 from .lesson import Form, TrialBox, combo, note_label, plot, set_quietly, three_panes
 from .live_label import LiveLabel
+from .live_page import LivePage
 from .live_parts import run_row
 from .notes_view import NotesBrowser
 from .plots import SteadyRange, decimate
@@ -80,7 +81,6 @@ from .transport import Transport
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "RandomVibrationPage"]
 
 DECADES_SHOWN = (3, 6)  # below the top of the input's PSD, and of the response's: their skirts fall far further
-PLAYED_AFTER = 5.0  # s of run after the reader's first change: they've handled it, predictions on
 PROBE_STEPS = 2000  # steps in a frame while a step's cost isn't known
 STATISTICS_EVERY = 15  # frames between redraws of the Statistics tab while it runs (4 a second at 60 fps; by
 # frames, not real time: a frame slower than the time apart redrew it every frame)
@@ -100,9 +100,11 @@ MILES_TIP = (
 )
 
 
-class RandomVibrationPage(QtWidgets.QWidget):
+class RandomVibrationPage(QtWidgets.QWidget, LivePage):
     """The chain's element, the input, the response and the analyzer on the left; the chain and its response in the
     center; the PSD, Statistics, Miles and Theory tabs on the right."""
+
+    PLAYED_AFTER = 5.0  # s: a random run needs longer than a swing to show what changed
 
     dof_requested = QtCore.Signal(int)
     edit_parameters = QtCore.Signal()
@@ -532,10 +534,11 @@ class RandomVibrationPage(QtWidgets.QWidget):
         hi_line.set_value(hi)
 
     # ------------------------------------------------------------- the run
-    def _on_run(self, on: bool) -> None:
-        self.running = on
-        if on:
-            self.loop.start()
+    def _speed(self) -> float:
+        return SPEEDS[self.speed.currentIndex()]
+
+    def _frame(self, duration: float) -> None:
+        self.step(duration, FRAME_BUDGET)
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
@@ -545,12 +548,6 @@ class RandomVibrationPage(QtWidgets.QWidget):
         self.running = False
         self.run_button.rest()
 
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.live.t
-
     def reset(self) -> None:
         """Back to rest at t = 0, everything counted emptied, waiting."""
         self.live.reset()
@@ -558,9 +555,6 @@ class RandomVibrationPage(QtWidgets.QWidget):
         self.time_y.reset()
         self._stop()
         self.redraw()
-
-    def _tick(self, dt: float) -> None:
-        self.step(dt * SPEEDS[self.speed.currentIndex()], FRAME_BUDGET)
 
     def step(self, duration: float, budget: float | None = None) -> None:
         """Run on by `duration` s of simulated time and draw. With a `budget` (s of computing: the frame loop's),
@@ -577,8 +571,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
             self._budget.spent(time.perf_counter() - began, steps)
         if budget is None:
             self._stats_frames = STATISTICS_EVERY  # a test's step: the tab showing drawn, however soon
-        if self._handled_at is not None and self.live.t - self._handled_at >= PLAYED_AFTER:
-            self.trials.set_played()
+        self._check_played()
         self._draw_live()
 
     # ------------------------------------------------------------- drawing
@@ -622,7 +615,7 @@ class RandomVibrationPage(QtWidgets.QWidget):
         self._draw_live()
         self._draw_tab()
 
-    def _draw_live(self) -> None:
+    def _draw_live(self, frame: bool = False) -> None:
         """What moves: the chain, the response, the RMS so far, and the tab showing when it has news."""
         live = self.live
         self._stats_frames += 1

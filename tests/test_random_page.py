@@ -132,7 +132,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("Base shake"))
     page.element_m.setValue(1.5)  # the reader handles it ...
-    page.step(random_vibration.PLAYED_AFTER + 0.5)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.5)  # ... and watches
     assert box.played
     asked = trial("Force on the last mass")
     box.combo.pick(random_vibration.TRIALS[asked].name)

@@ -167,7 +167,7 @@ def test_predictions_come_after_play(page):
     box = page.trials
     page.load_trial(trial("Soft mounts"))
     page.zeta.setValue(0.1)  # the reader handles it ...
-    page.step(isolation.PLAYED_AFTER + 0.1)  # ... and watches
+    page.step(page.PLAYED_AFTER + 0.1)  # ... and watches
     assert box.played
     asked = trial("Two stages")
     box.combo.pick(isolation.TRIALS[asked].name)
