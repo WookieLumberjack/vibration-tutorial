@@ -7,7 +7,7 @@ Its prediction is asked only once the reader has handled the system (`lesson.Tri
 about a case they haven't tried. One channel throughout: the two channels' ratio (an FRF, coherence) is the
 Virtual modal test's, later.
 
-Working on it: `tests/test_tutorial_numbers.py` checks the trials' numbers on the live run, `tests/test_practice.py`
+Working on it: `tests/numbers/test_numbers_signals.py` checks the trials' numbers on the live run, `tests/test_practice.py`
 the problems, `tests/test_qt_free.py` that this loads no Qt.
 """
 

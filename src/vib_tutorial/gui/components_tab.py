@@ -10,7 +10,7 @@ axes picked), not every frame (that, and the y axis autoranged every frame, held
 the Gyroscope to 44); the y range is held while the curves fit it (`SteadyRange`); the note and the snapshot are
 LiveLabels.
 
-Working on it: `tests/test_gui_smoke.py`'s Components tests of both pages; `tests/test_live_labels.py`.
+Working on it: `tests/smoke/test_smoke_rotating.py`'s Components tests of both pages; `tests/test_live_labels.py`.
 """
 
 from __future__ import annotations

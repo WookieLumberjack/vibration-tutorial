@@ -2,7 +2,7 @@
 names, and the problems, each worked from its printed numbers with core/gyroscope.py and core/sliding_top.py.
 
 `GyroscopePage.apply_trial` applies a trial; the page re-exports `TRIALS` and `PROBLEMS`, where the practice window
-and the Theory tab look for them. `tests/test_tutorial_numbers.py` checks the trials' numbers, `tests/test_practice.py`
+and the Theory tab look for them. `tests/numbers/test_numbers_gyroscope.py` checks the trials' numbers, `tests/test_practice.py`
 the problems.
 """
 

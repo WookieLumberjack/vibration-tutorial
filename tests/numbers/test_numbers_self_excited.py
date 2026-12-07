@@ -1,0 +1,147 @@
+"""The numbers `theory/self_excited.html` quotes and its page's trials' notes, worked out again (see
+`tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call)."""
+
+import math
+
+import numpy as np
+import pytest
+from notes_quoting import quoted
+
+
+def test_self_excited_trials():
+    from vib_tutorial.core.self_excited import (
+        Flutter,
+        Galloping,
+        VanDerPol,
+        Viv,
+        dominant_hz,
+        galloping_branches,
+        settled_amplitude,
+    )
+
+    v = VanDerPol()
+    t, x, _ = v.simulate(60)
+    assert settled_amplitude(x) == pytest.approx(0.0089, abs=0.00005)
+    assert -v.eps / 2 == pytest.approx(-quoted("self_excited", "0.1"))
+    t, x, _ = VanDerPol(eps=5.0).simulate(20)
+    assert 1 / dominant_hz(x, t[1] - t[0]) == pytest.approx(1.84, abs=0.03)
+    g = Galloping()
+    assert g.onset == pytest.approx(quoted("self_excited", "3.81"), abs=0.005)
+    U = np.linspace(4.0, 7.5, 351)
+    pairs = [b for b in galloping_branches(g, U) if not b.stable]
+    band = U[np.isfinite(pairs[0].amplitude)]
+    assert (band.min(), band.max()) == pytest.approx((4.7, 7.0), abs=0.05)
+    at6 = sorted(b.amplitude[0] / g.side for b in galloping_branches(g, np.array([6.0])) if b.stable)
+    assert at6 == pytest.approx([quoted("self_excited", "0.51"), quoted("self_excited", "1.28")], abs=0.005)
+    for start, want in ((0.001, 0.51), (0.12, 1.28)):
+        _, y, _ = Galloping(speed=6.0, start=start).simulate(600)
+        assert settled_amplitude(y) / g.side == pytest.approx(want, abs=0.01)
+    _, y, _ = Galloping(speed=12.0).simulate(200)
+    assert settled_amplitude(y) / g.side == pytest.approx(2.7, abs=0.05) and 12 / g.onset == pytest.approx(3.1, abs=0.1)
+    viv = Viv()
+    assert viv.mass_ratio == pytest.approx(quoted("self_excited", "10.2"), abs=0.05)
+    assert viv.strouhal * 5.5 == pytest.approx(quoted("self_excited", "1.1"))
+    amp, freq = viv.sweep(np.array([4.0, 4.5, 5.5, 6.25, 6.5, 9.0]))
+    assert amp[2] == pytest.approx(0.21, abs=0.005) and freq[2] == pytest.approx(1.0, abs=0.01)
+    assert freq[1:4] == pytest.approx([1.0, 1.0, 1.0], abs=0.04) and abs(freq[4] - 1) > 0.04
+    assert abs(freq[0] - 1) > 0.04
+    assert amp[5] == pytest.approx(0.019, abs=0.0005) and freq[5] == pytest.approx(1.7, abs=0.02)
+    # steady lift: coalescence, mass balance removes it
+    f = Flutter()
+    assert f.flutter_speed() == pytest.approx(quoted("self_excited", "20.7"), abs=0.05)
+    assert f.divergence_speed() == pytest.approx(39, abs=0.5)
+    fr, _ = f.modes(np.array([0.0, 20.0]))
+    assert fr[0] == pytest.approx([quoted("self_excited", "2.93"), quoted("self_excited", "6.71")], abs=0.1)
+    assert fr[1] == pytest.approx([3.6, 4.7], abs=0.05)
+    undamped = Flutter(zeta=0.0)
+    U0 = undamped.flutter_speed()
+    assert U0 == pytest.approx(quoted("self_excited", "20.9"), abs=0.05)
+    fr, _ = undamped.modes(np.array([1.0001 * U0]))
+    assert fr[0] == pytest.approx([quoted("self_excited", "4.07")] * 2, abs=0.01)  # merged
+    assert math.isnan(Flutter(x_cg=0.0).flutter_speed()) and math.isnan(Flutter(x_cg=-0.2).flutter_speed())
+    assert Flutter(x_cg=0.1).flutter_speed() == pytest.approx(22.8, abs=0.05)
+    # quasi-steady lift: the pitch-like mode alone, the frequencies apart; mass balance doesn't save it
+    q = Flutter(quasi_steady=True)
+    assert q.flutter_speed() == pytest.approx(quoted("self_excited", "19.1"), abs=0.05)
+    fr, z = q.modes(np.array([19.0]))
+    assert fr[0] == pytest.approx([quoted("self_excited", "3.4"), quoted("self_excited", "5.0")], abs=0.05)
+    assert z[0, 0] == pytest.approx(0.1, abs=0.01) and z[0, 1] < 0.002  # the plunge damped, the pitch near zero
+    assert q.at(x_cg=0.0).flutter_speed() == pytest.approx(quoted("self_excited", "17.7"), abs=0.05)
+
+
+def test_self_excited_worked_example():
+    """The Self-excited vibration page's worked example: each model on the page's defaults."""
+    from vib_tutorial.core import self_excited as se
+    from vib_tutorial.gui.self_excited import DEFAULTS
+
+    d = DEFAULTS
+    # van der Pol: ζ −0.1 at rest, 2 × 10 × √0.2 = 8.94 mm
+    assert (d["vdp_freq"], d["vdp_eps"], d["vdp_ref"]) == (1.0, quoted("self_excited", "0.2"), 0.01)
+    vdp = se.VanDerPol(1.0, 0.2, 0.01)
+    assert -vdp.eps / 2 == pytest.approx(-quoted("self_excited", "0.1"))
+    assert float(vdp.theory_amplitude(0.2)) * 1e3 == pytest.approx(quoted("self_excited", "8.94"), abs=0.005)
+    # galloping: 0.628 against the wind's 0.989 at 6 m/s; U_g 3.81 m/s; 0.51 D, 0.91 D (unstable), 1.28 D
+    assert (d["g_side"], d["g_mass"], d["g_fn"], d["g_speed"]) == (0.1, 5.0, 2.0, 6.0)
+    assert d["g_zeta"] == quoted("self_excited", "0.005")
+    assert 100 * d["g_zeta"] == pytest.approx(quoted("self_excited", "0.5 %"))
+    g = se.Galloping(0.1, 5.0, 2.0, 0.005, 6.0)
+    assert g.rho == quoted("self_excited", "1.225") and se.PARKINSON[0] == quoted("self_excited", "2.69")
+    assert 2 * math.pi * 2 == pytest.approx(quoted("self_excited", "12.57"), abs=0.005)
+    assert 2 * 5 * 0.005 * 4 * math.pi == pytest.approx(quoted("self_excited", "0.628"), abs=0.0005)
+    assert 4 * 5 * 0.005 * 12.57 / (1.225 * 0.1 * 2.69) == pytest.approx(quoted("self_excited", "3.81"), abs=0.005)
+    assert g.onset == pytest.approx(quoted("self_excited", "3.81"), abs=0.005)
+    assert 0.5 * 1.225 * 6 * 0.1 * 2.69 == pytest.approx(quoted("self_excited", "0.989"), abs=0.0005)
+    branches = se.galloping_branches(g, np.array([6.0]))
+    found = sorted((float(b.amplitude[0]) / g.side, b.stable) for b in branches)
+    assert [a for a, _ in found] == pytest.approx(
+        [quoted("self_excited", "0.51"), quoted("self_excited", "0.91"), quoted("self_excited", "1.28")], abs=0.005
+    )
+    assert [s for _, s in found] == [True, False, True]
+    # vortex shedding: m* 10.2, m_a 1.96 kg/m, 0.275 m/s, 1.1 f_n, lock-in near 5
+    assert (d["v_d"], d["v_mass"], d["v_fn"], d["v_reduced"]) == (
+        quoted("self_excited", "0.05"),
+        20.0,
+        1.0,
+        quoted("self_excited", "5.5"),
+    )
+    v = se.Viv(0.05, 20.0, 1.0)
+    assert v.strouhal == quoted("self_excited", "0.2") and v.gamma == quoted("self_excited", "0.8")
+    assert v.mass_ratio == pytest.approx(quoted("self_excited", "10.2"), abs=0.05)
+    assert v.added_mass == pytest.approx(quoted("self_excited", "1.96"), abs=0.005)
+    assert 5.5 * 1 * 0.05 == pytest.approx(quoted("self_excited", "0.275"))
+    assert v.strouhal * 5.5 == pytest.approx(quoted("self_excited", "1.1"))
+    assert v.lock_in_at == pytest.approx(5.0)
+    # flutter at rest: S 0.3, I 0.05625, k_h 3553, k_θ 79.94; 0.4725ω⁴ − 999.3ω² + 284 000 = 0 → 2.93, 6.71 Hz
+    assert (d["f_plunge"], d["f_pitch"], d["f_cg"], d["f_e"]) == (3.0, 6.0, 0.2, 0.3)
+    f = se.Flutter()
+    assert (f.semichord, f.mass, f.radius) == (quoted("self_excited", "0.15"), 10.0, quoted("self_excited", "0.5"))
+    M, _, K = f.matrices(0.0)
+    assert M[0, 1] == pytest.approx(quoted("self_excited", "0.3"))
+    assert M[1, 1] == pytest.approx(quoted("self_excited", "0.05625"))
+    assert K[0, 0] == pytest.approx(3553, abs=0.5)
+    assert K[1, 1] == pytest.approx(quoted("self_excited", "79.94"), abs=0.005)
+    assert 10 * 0.05625 - 0.3**2 == pytest.approx(quoted("self_excited", "0.4725"))
+    assert 3553 * 0.05625 + 79.94 * 10 == pytest.approx(quoted("self_excited", "999.3"), abs=0.05)
+    assert 3553 * 79.94 == pytest.approx(284_000, abs=500)
+    roots = np.sort(np.roots([0.4725, -999.3, 284_000.0]))
+    assert np.sqrt(roots) / (2 * math.pi) == pytest.approx(
+        [quoted("self_excited", "2.93"), quoted("self_excited", "6.71")], abs=0.005
+    )
+    fr, _ = f.modes(np.array([0.0]))
+    assert fr[0] == pytest.approx([quoted("self_excited", "2.93"), quoted("self_excited", "6.71")], abs=0.005)
+    # divergence 39.2 m/s; steady flutter 20.7 m/s at 3.8 and 4.4 Hz (none with the cg on the axis); quasi-steady
+    # 19.1 m/s at 3.4 and 5.0 Hz, 17.7 with the cg on the axis
+    assert math.sqrt(79.94 / (2 * math.pi * 1.225 * 0.15**2 * 0.3)) == pytest.approx(
+        quoted("self_excited", "39.2"), abs=0.05
+    )
+    assert f.divergence_speed() == pytest.approx(quoted("self_excited", "39.2"), abs=0.05)
+    Uf = f.flutter_speed()
+    assert Uf == pytest.approx(quoted("self_excited", "20.7"), abs=0.05)
+    fr, _ = f.modes(np.array([0.999 * Uf]))
+    assert fr[0] == pytest.approx([quoted("self_excited", "3.8"), quoted("self_excited", "4.4")], abs=0.05)
+    assert math.isnan(f.at(x_cg=0.0).flutter_speed())
+    q = f.at(quasi_steady=True)
+    assert q.flutter_speed() == pytest.approx(quoted("self_excited", "19.1"), abs=0.05)
+    fr, _ = q.modes(np.array([0.999 * q.flutter_speed()]))
+    assert fr[0] == pytest.approx([3.4, 5.0], abs=0.05)
+    assert q.at(x_cg=0.0).flutter_speed() == pytest.approx(quoted("self_excited", "17.7"), abs=0.05)

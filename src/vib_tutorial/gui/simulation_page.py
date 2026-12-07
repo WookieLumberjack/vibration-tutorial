@@ -17,7 +17,7 @@ are `sim_trials`'s, Qt-free.
 The Damping tab (`damping_tab.DampingTab`, its model `view_models/damper_sweep.py`) lands a point for each value
 the picked damper takes while it shows (`_land`; a value typed digit by digit lands once, `TYPING_S`), worked out in
 a `Recompute` (a new chain's sweep takes 0.05–0.3 s); a trial or Defaults starts its record afresh
-(`_restart_damping`). `tests/test_simulation_view.py` checks the landing and Defaults. `tests/test_gui_smoke.py` checks the frame budget, the stride and the trials;
+(`_restart_damping`). `tests/test_simulation_view.py` checks the landing and Defaults. `tests/smoke/test_smoke_modes.py` checks the frame budget, the stride and the trials;
 `tests/test_simulation_view.py` the view model; `tests/test_practice.py` the problems in `sim_trials`.
 """
 

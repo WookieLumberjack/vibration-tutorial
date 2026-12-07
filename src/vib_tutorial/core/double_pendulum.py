@@ -40,7 +40,7 @@ differences), small-swing M and K in the rods' angles or the elbow's bend, `newt
 makes them Lagrange's), `swing` by `solve_ivp` (DOP853, tight: the energy holds to ~1e-10) beside the linear
 model by expm, and `divergence`'s twins (each angle's difference wrapped to ±π). One trial dataclass
 (`DerivingTrial`) holds both systems' fields; each system shows its own tabs (`SYSTEM_TABS`, `setTabVisible`).
-The page animates on its own frame loop while it shows. `tests/test_tutorial_numbers.py` checks the trials'
+The page animates on its own frame loop while it shows. `tests/numbers/test_numbers_deriving.py` checks the trials'
 notes.
 """
 

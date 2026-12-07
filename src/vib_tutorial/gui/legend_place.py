@@ -19,7 +19,7 @@ data (decimated, in log units on a log axis), and only while the plot has a size
 under a millisecond (`tests/test_legend_place.py`). Dragging the legend by hand turns it off for that legend.
 
 Working on it: `coverage` and `best` are pure (cells and rectangles in px); `tests/test_legend_place.py`
-checks them and a plot's legend moving off a curve, and `test_no_legend_hides_data` in `test_gui_smoke`
+checks them and a plot's legend moving off a curve, and `test_no_legend_hides_data` in `tests/smoke/test_smoke_plots.py`
 walks every page's tabs at 1280×800 for a legend over more than a sliver of its plot's data.
 """
 

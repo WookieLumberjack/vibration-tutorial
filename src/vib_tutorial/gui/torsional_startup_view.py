@@ -9,7 +9,7 @@ line), `shown_wanted` asks it to show this tab (Start or Resume).
 
 Working on it: the curves keep each one's min and max per pixel column of the run's whole span (`plots.Decimator`,
 reset with the run or the link shown), and the ringing link's pen is 1 px: every step drawn, or a wider pen's
-joins on its zigzag, made it 20 fps at 2× on a Mac. `test_gui_smoke.py`'s `test_torsional_start_up` checks the
+joins on its zigzag, made it 20 fps at 2× on a Mac. `tests/smoke/test_smoke_rotating.py`'s `test_torsional_start_up` checks the
 points and extremes.
 """
 

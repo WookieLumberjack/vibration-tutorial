@@ -15,7 +15,7 @@ the shape never passes through zero all at once and its nodes slide along the ch
 Used by Complex modes (the mode looked at, on its snapshots) and Modal coupling (the chain's two modes).
 
 Working on it: `tests/test_complex_modes.py` checks a proportional mode's node stays put and a complex one's
-travels; `test_gui_smoke.py`'s frame test runs its loop.
+travels; `tests/smoke/test_smoke_plots.py`'s frame test runs its loop.
 """
 
 from __future__ import annotations

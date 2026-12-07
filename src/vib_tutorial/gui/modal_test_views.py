@@ -2,7 +2,7 @@
 estimated FRF against the exact one with its coherence (`FrfView`). The page (`modal_test.py`) feeds them each
 estimate; they hold no measurement of their own.
 
-Working on it: `test_gui_smoke.py`'s modal test tests read them through `page.signals` and `page.frf_view`.
+Working on it: `tests/smoke/test_smoke_testing.py`'s modal test tests read them through `page.signals` and `page.frf_view`.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """A view model's tables and curves drawn in Qt: `view_models/table.py`'s rows into a QTableWidget, a curve's role,
 width and style as a pen. The Modal coupling and Substructuring pages' (each the chain's, on the template).
 
-Working on it: their pages' tests (`tests/test_gui_smoke.py`) fill them.
+Working on it: their pages' tests (`tests/smoke/test_smoke_building_models.py`) fill them.
 """
 
 from __future__ import annotations

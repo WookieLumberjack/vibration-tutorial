@@ -26,7 +26,7 @@ Under another law than viscous, a *ghost*, the viscous mass with the same start 
 - `ring_down` (`live_mass`): the strip chart's readout after a pluck (friction's, `damping.decay_readout`).
 
 Working on it: Qt-free (the package's docstring). `tests/test_sdof_page.py` checks the views and the page;
-`tests/test_live_parts.py` the laws run as matched; `tests/test_tutorial_numbers.py` the trials' notes.
+`tests/test_live_parts.py` the laws run as matched; `tests/numbers/test_numbers_sdof.py` the trials' notes.
 """
 
 from __future__ import annotations

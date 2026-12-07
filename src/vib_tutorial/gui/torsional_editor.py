@@ -6,7 +6,7 @@ the page by `built` (the page then shows it everywhere, this editor too); an edi
 in its info line, and the page keeps the last train. `picked` says which element is chosen (the page's drawing
 marks it); `select` chooses one from the page (a click on the drawing).
 
-Working on it: `test_gui_smoke.py`'s `test_torsional_page` edits through it.
+Working on it: `tests/smoke/test_smoke_rotating.py`'s `test_torsional_page` edits through it.
 """
 
 from __future__ import annotations

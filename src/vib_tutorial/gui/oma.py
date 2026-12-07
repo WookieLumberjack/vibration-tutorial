@@ -12,7 +12,7 @@ test), and the notes. The page follows the chain (core/oma.py).
 
 Working on it: a control's change makes the record (0.1 s) and processes it (FDD, EFDD, SSI: ~70 ms) on a
 `recompute.Recompute` worker (`_job`, `_processor`: plain values in), the plots keeping the last ones meanwhile;
-`recompute()`, a new record and a click on a peak or a pole do it at once. `test_gui_smoke`'s `test_oma_page`
+`recompute()`, a new record and a click on a peak or a pole do it at once. `tests/smoke/test_smoke_testing.py`'s `test_oma_page`
 checks both.
 """
 

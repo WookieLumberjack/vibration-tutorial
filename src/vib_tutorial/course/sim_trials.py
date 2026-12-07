@@ -2,7 +2,7 @@
 
 Each trial sets up the chain and the controls, and says what to look for: a `SimTrial`, the page's state
 (`view_models/simulation.py`), which `SimulationPage.apply_trial` sets up. The Theory tab (`NOTES_HTML`, gathered
-without Qt: `links.NOTES_MODULES`) lists the same notes. `tests/test_tutorial_numbers.py` checks their numbers,
+without Qt: `links.NOTES_MODULES`) lists the same notes. `tests/numbers/test_numbers_background.py` checks their numbers,
 `tests/test_practice.py` the problems.
 """
 

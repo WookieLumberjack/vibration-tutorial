@@ -4,7 +4,7 @@ Its state, `FrfTrial`, is `view_models/frf_matrix.py`'s, which `FrfMatrixPage.ap
 chain goes to the Simulation page. The Theory tab (`NOTES_HTML`, gathered without Qt by `notes_pages.page_html`) is
 `theory/frf_matrix.html` with these trials' notes.
 
-Working on it: `tests/test_tutorial_numbers.py` checks the numbers the notes and trials quote; `tests/test_practice.py`
+Working on it: `tests/numbers/test_numbers_frf_matrix.py` checks the numbers the notes and trials quote; `tests/test_practice.py`
 the problems over 50 seeds; `tests/test_readiness.py` that the trials and problems survive JSON.
 """
 

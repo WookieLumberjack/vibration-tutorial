@@ -4,7 +4,7 @@ Its state, `CouplingTrial`, is `view_models/coupling.py`'s, which `ModalCoupling
 trial's chain goes to the Simulation page. The Theory tab (`NOTES_HTML`, gathered without Qt by
 `notes_pages.page_html`) is `theory/coupling_notes.html` with these trials' notes.
 
-Working on it: `tests/test_tutorial_numbers.py` checks the numbers the notes and trials quote; `tests/test_practice.py`
+Working on it: `tests/numbers/test_numbers_coupling.py` checks the numbers the notes and trials quote; `tests/test_practice.py`
 the problems over 50 seeds; `tests/test_readiness.py` that the trials and problems survive JSON.
 """
 

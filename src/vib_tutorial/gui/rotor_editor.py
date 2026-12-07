@@ -8,7 +8,7 @@ boxes and the film, magnet and rub panels (the page's tabs, given to it), `load(
 exercise hides (`hide_unbalance`, `reveal_unbalance`). `changed` fires on any box's change; the page then
 works the rotor out again (`RotorPage._on_params`).
 
-Working on it: the rotor page's tests in `tests/test_gui_smoke.py` drive these boxes (`page.editor.<box>`).
+Working on it: the rotor page's tests in `tests/smoke/test_smoke_rotating.py` drive these boxes (`page.editor.<box>`).
 """
 
 from __future__ import annotations

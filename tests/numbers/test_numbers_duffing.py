@@ -1,0 +1,104 @@
+"""The numbers `theory/duffing.html` quotes and its page's trials' notes, worked out again (see
+`tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call)."""
+
+import math
+
+import numpy as np
+import pytest
+from notes_quoting import quoted
+
+
+def test_duffing_worked_example():
+    """The Duffing & Mathieu page's worked example: the opening hardening spring and the parametric presets."""
+    from vib_tutorial.core import duffing as d
+
+    osc = d.PRESETS[0].osc
+    assert (osc.mass, osc.stiffness, osc.damping, osc.cubic, osc.force) == (1.0, 400.0, 1.0, 1e5, 2.0)
+    # small swings: f_n 3.18 Hz, ζ 0.025, 2m/c = 2 s
+    assert osc.natural_hz == pytest.approx(quoted("duffing", "3.18"), abs=0.005)
+    assert osc.zeta == pytest.approx(quoted("duffing", "0.025"))
+    assert 100 * osc.zeta == pytest.approx(quoted("duffing", "2.5 %"))
+    assert 2 * osc.mass / osc.damping == 2.0
+    # the backbone at 50 mm: κ 587.5 N/m, 3.86 Hz
+    assert osc.stiffness + quoted("duffing", "0.75") * osc.cubic * quoted("duffing", "0.05") ** 2 == pytest.approx(
+        quoted("duffing", "587.5")
+    )
+    assert osc.kappa(0.05) == pytest.approx(quoted("duffing", "587.5"))
+    assert float(osc.backbone_hz(0.05)) == pytest.approx(quoted("duffing", "3.86"), abs=0.005)
+    # the peak: 71.5 mm on the backbone, κ 783.4, Ω 27.99 rad/s (4.45 Hz), F/cΩ = 71.5 mm, the cubic +96 %
+    curve = d.response_curve(osc, 6.0)
+    assert curve.tip == pytest.approx(quoted("duffing", "0.0715"), abs=0.00005)
+    assert curve.tip * 1e3 == pytest.approx(quoted("duffing", "71.5"), abs=0.05)
+    assert osc.kappa(0.0715) == pytest.approx(quoted("duffing", "783.4"), abs=0.05)
+    assert osc.kappa(0.0715) - osc.stiffness == pytest.approx(quoted("duffing", "383.4"), abs=0.05)
+    assert math.sqrt(783.4) == pytest.approx(quoted("duffing", "27.99"), abs=0.005)
+    assert math.sqrt(783.4) / (2 * math.pi) == pytest.approx(quoted("duffing", "4.45"), abs=0.005)
+    assert 2 / 27.99 == pytest.approx(quoted("duffing", "0.0715"), abs=0.00005)
+    assert 100 * 383.4 / 400 == pytest.approx(quoted("duffing", "96 %"), abs=0.5)
+    assert 100 * 0.75 * osc.cubic * curve.tip**2 / osc.stiffness == pytest.approx(
+        quoted("duffing", "95.8 %"), abs=0.05
+    )  # the readout
+    assert osc.force / (osc.damping * 20.0) == pytest.approx(quoted("duffing", "0.1"))
+    # the folds: 4.45 Hz (71.4 mm drops to 5.23 mm) and 3.64 Hz (24.0 mm jumps to 46.2 mm)
+    hi, lo = sorted(curve.folds, key=lambda f: -f.freq_hz)
+    assert (hi.freq_hz, hi.amplitude * 1e3, hi.lands_at * 1e3) == pytest.approx(
+        (quoted("duffing", "4.45"), quoted("duffing", "71.4"), quoted("duffing", "5.23")), abs=0.005, rel=2e-3
+    )
+    assert hi.down and not lo.down
+    assert lo.freq_hz == pytest.approx(quoted("duffing", "3.64"), abs=0.005)
+    assert lo.amplitude * 1e3 == pytest.approx(quoted("duffing", "24.0"), abs=0.05)
+    assert lo.lands_at * 1e3 == pytest.approx(quoted("duffing", "46.2"), abs=0.05)
+    # inside the band at 4 Hz: 8.80, 52.0 (unstable), 58.3 mm; the upper checks to 1.99 N
+    a, stable = d.amplitudes(osc, 4.0)
+    assert a * 1e3 == pytest.approx(
+        [quoted("duffing", "8.80"), quoted("duffing", "52.0"), quoted("duffing", "58.3")], abs=0.05
+    )
+    assert list(stable) == [True, False, True]
+    # the simulated dots sit on the curve to about 1 %, on the upper branch too (κ 1.6 times k)
+    for start in (a[0], a[2]):
+        sim = d.DuffingSimulator(osc, d.Drive(freq_hz=4.0))
+        sim.start_on(start)
+        cycles = []
+        while sim.t < 40.0 - 1e-9:
+            cycles += sim.advance(min(5.0, 40.0 - sim.t)).cycles
+        settled = np.mean([c.amplitude for c in cycles[-10:]])
+        assert 100 * abs(settled / start - 1) < quoted("duffing", "1 %")
+    w = 2 * math.pi * 4.0
+    assert w == pytest.approx(quoted("duffing", "25.13"), abs=0.005)
+    assert w * w == pytest.approx(quoted("duffing", "631.7"), abs=0.05)
+    assert a[2] == pytest.approx(quoted("duffing", "0.0583"), abs=5e-5)
+    assert osc.kappa(0.0583) == pytest.approx(quoted("duffing", "654.9"), abs=0.05)
+    assert 654.9 - 631.7 == pytest.approx(quoted("duffing", "23.2"))
+    assert 0.0583 * math.hypot(23.2, 25.13) == pytest.approx(quoted("duffing", "1.99"), abs=0.005)
+    # the pump: μ 0.3 at 6.37 Hz, threshold 4ζ = 0.1, growth 1.0 /s against Floquet's 0.0498 ω_n = 0.996 /s
+    lin = next(p.osc for p in d.PRESETS if p.name == "Parametric resonance")
+    hard = next(p for p in d.PRESETS if p.name == "Parametric resonance, hardening")
+    assert lin.pump == quoted("duffing", "0.3") and hard.osc.pump == 0.3
+    assert hard.freq_hz == pytest.approx(quoted("duffing", "6.37"), abs=0.005)
+    assert 4 * lin.zeta == pytest.approx(quoted("duffing", "0.1"))
+    assert (0.3 / 4 - 0.025) * 20 == pytest.approx(quoted("duffing", "1.0"))
+    growth = float(d.floquet_growth(lin.zeta, np.array([2.0]), np.array([0.3]))[0, 0])
+    assert growth == pytest.approx(quoted("duffing", "0.0498"), abs=0.00005)
+    assert 0.0498 * 20 == pytest.approx(quoted("duffing", "0.996"))
+    # the tongue: undamped 5.87 to 6.83 Hz, the page's 5.89 to 6.80
+    assert (1 - lin.pump / 2, 1 + lin.pump / 2) == pytest.approx(
+        (quoted("duffing", "0.85"), quoted("duffing", "1.15"))
+    )  # 1 ± μ/2
+    assert 6.37 * math.sqrt(0.85) == pytest.approx(quoted("duffing", "5.87"), abs=0.005)
+    assert 6.37 * math.sqrt(1.15) == pytest.approx(quoted("duffing", "6.83"), abs=0.005)
+    assert d.tongue_hz(lin) == pytest.approx((quoted("duffing", "5.89"), quoted("duffing", "6.80")), abs=0.005)
+    # the hardening spring's settled swing: mΩ²/4 = 400, √(60² − 20²) = 56.6, κ 456.6, a = 27.5 mm
+    w = 2 * math.pi * hard.freq_hz
+    assert w * w / 4 == pytest.approx(400.0)
+    assert math.sqrt(60.0**2 - 20.0**2) == pytest.approx(quoted("duffing", "56.6"), abs=0.05)
+    assert 400 + 56.6 == pytest.approx(quoted("duffing", "456.6"))
+    assert math.sqrt(56.6 / 75_000) * 1e3 == pytest.approx(quoted("duffing", "27.5"), abs=0.05)
+    swing = d.parametric_amplitudes(hard.osc, hard.freq_hz)[0].max()
+    assert swing * 1e3 == pytest.approx(quoted("duffing", "27.5"), abs=0.05)
+    ueda = next(p.osc for p in d.PRESETS if p.name == "Chaos (Ueda)")
+    assert (ueda.stiffness, ueda.damping, ueda.cubic, ueda.force) == (
+        0.0,
+        quoted("duffing", "0.05"),
+        1.0,
+        quoted("duffing", "7.5"),
+    )

@@ -384,6 +384,7 @@ def test_a_builders_canvas_turns_mouse_and_keys_into_edits(main_window, app, pag
     QTest.mouseMove(canvas.viewport(), middle + QtCore.QPoint(10, 0))
     QTest.mouseRelease(canvas.viewport(), QtCore.Qt.MouseButton.LeftButton, pos=middle + QtCore.QPoint(10, 0))
     QTest.mousePress(canvas.viewport(), QtCore.Qt.MouseButton.RightButton, pos=middle)
+    QTest.mouseRelease(canvas.viewport(), QtCore.Qt.MouseButton.RightButton, pos=middle)  # or Qt holds it down
     QTest.keyClick(canvas, QtCore.Qt.Key.Key_Delete)
     QTest.keyClick(canvas, QtCore.Qt.Key.Key_Escape)
     assert calls[:3] == ["press left", "drag", "release"] and "press right" in calls

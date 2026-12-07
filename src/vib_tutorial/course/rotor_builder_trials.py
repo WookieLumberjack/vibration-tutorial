@@ -3,7 +3,7 @@ swings it names, the trials' rotors, and the problems, each worked from its prin
 core/rotor_builder.py (`first_mode`: a rotor's slowest mode at a speed).
 
 `RotorBuilderPage.apply_trial` applies a trial; the page re-exports `TRIALS` and `PROBLEMS`, where the practice
-window and the Theory tab look for them. `tests/test_tutorial_numbers.py` checks the trials' numbers,
+window and the Theory tab look for them. `tests/numbers/test_numbers_rotor_builder.py` checks the trials' numbers,
 `tests/test_practice.py` the problems.
 """
 

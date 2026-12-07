@@ -6,7 +6,7 @@ one of its modes (`release`, the disc still), starts it at its speed from rest o
 what to look for. Its prediction is asked only once the reader has handled the box
 (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
 
-Working on it: `tests/test_tutorial_numbers.py` checks the trials' numbers, `tests/test_practice.py` the problems,
+Working on it: `tests/numbers/test_numbers_rigid_mounts.py` checks the trials' numbers, `tests/test_practice.py` the problems,
 `tests/test_qt_free.py` that this loads no Qt.
 """
 

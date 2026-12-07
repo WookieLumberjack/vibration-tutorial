@@ -17,7 +17,7 @@ correction W, the heavy spot H while shown) sit where they are on the disk: belo
 about opposite the reading. Under it, the Bode plot: amplitude and phase against speed, as found and now.
 
 Working on it: `tests/test_rotor_balance.py` checks the arithmetic and that the correction lands opposite the
-reading below the critical; `tests/test_gui_smoke.py` balances a mystery rotor through the tab.
+reading below the critical; `tests/smoke/test_smoke_rotating.py` balances a mystery rotor through the tab.
 """
 
 from __future__ import annotations

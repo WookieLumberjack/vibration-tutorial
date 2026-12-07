@@ -24,7 +24,7 @@ the core's. The page runs it live (`live_mounts.LiveMounts`), and each panel has
 - `readout(live, state)`, `focus_note(state)`: the texts.
 
 Working on it: keep it free of Qt (see the package's docstring). `tests/test_mounts_view.py` checks the panels;
-`tests/test_tutorial_numbers.py` ties the readouts to the notes.
+`tests/numbers/test_numbers_rigid_mounts.py` ties the readouts to the notes.
 """
 
 from __future__ import annotations

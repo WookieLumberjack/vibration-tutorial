@@ -18,8 +18,8 @@ panel's size; the driven panel's modal sum; SEA's network solved three times, bo
 alone): it's `view_models/vibroacoustics.py`'s, run on each tab's `Recompute` worker after a control's change
 (`_deferring`) and now for a trial, Defaults or a tab picked. The modes are kept for the panel they were worked out
 for (`_keep_modes`): Radiation and Driven panel both use them. Trials' numbers are in
-`tests/test_tutorial_numbers.py`, the core's in `tests/test_radiation.py` and `tests/test_sea.py`;
-`tests/test_gui_smoke.py`'s `test_vibroacoustics_slow_tabs_work_on_their_workers` the workers.
+`tests/numbers/test_numbers_vibroacoustics.py`, the core's in `tests/test_radiation.py` and `tests/test_sea.py`;
+`tests/smoke/test_smoke_environments.py`'s `test_vibroacoustics_slow_tabs_work_on_their_workers` the workers.
 """
 
 from __future__ import annotations
