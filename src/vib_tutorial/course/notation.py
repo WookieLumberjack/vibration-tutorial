@@ -2662,10 +2662,10 @@ SYMBOLS = (
     ),
     Symbol(
         "top_body",
-        "m, r, l, s, w, b, g, I<sub>x</sub>, I<sub>y</sub>, β",
-        "a top: its mass; a disk's radius; its center's height up the stem; a square's side; a rectangle's sides; "
-        "gravity; a plate's moments about two lines across its axis, and the angle of a third between them",
-        "kg, m, m, m, m, m, m/s², kg·m², rad",
+        "m, r, l, s, g, I<sub>x</sub>, I<sub>y</sub>, β",
+        "a top: its mass; a disk's radius; its center's height up the stem; a square's side; gravity; a plate's "
+        "moments about two lines across its axis, and the angle of a third between them",
+        "kg, m, m, m, m/s², kg·m², rad",
         "gyroscope_page",
         "rigid-body",
     ),
@@ -2704,21 +2704,12 @@ SYMBOLS = (
         "nutation",
     ),
     Symbol(
-        "poinsot",
-        "I<sub>a</sub>, I<sub>b</sub>, I<sub>c</sub>, M, λ",
-        "a free asymmetric top (Euler–Poinsot): its moments in order, smallest first; |L|; the rate of its Jacobi "
-        "elliptic functions",
-        "kg·m², kg·m², kg·m², kg·m²/s, 1/s",
-        "gyroscope_page",
-        "asymmetric",
-    ),
-    Symbol(
         "round_tip",
-        "R, a, α, G, P, N, F, v<sub>P</sub>, v<sub>G</sub>, D, E<sub>J</sub>",
+        "R, a, α, G, P, N, F, v<sub>P</sub>, v<sub>G</sub>, D, E<sub>λ</sub>",
         "a top on a table: its tip's radius; how far the tip's center sits below the center of mass (negative: "
         "above, a tippe top's), and α = −a/R; the center of mass; the contact point; the table's push and its "
-        "friction; the contact's slip and the center of mass's velocity; the inertia J's energy uses; the least "
-        "energy at a given J",
+        "friction; the contact's slip and the center of mass's velocity; the inertia in E<sub>λ</sub>; the least "
+        "energy at a given Jellett's λ",
         "m, m, –, –, –, N, N, m/s, m/s, kg·m², J",
         "gyroscope_page",
         "on-a-table",
@@ -3161,8 +3152,8 @@ SYMBOLS = (
         "principal-axes",
     ),
     Symbol(
-        "J_top",
-        "J (top)",
+        "lambda_J",
+        "λ",
         "Jellett's constant L·(a e₃ + R ẑ): what survives a sliding top's friction",
         "kg·m³/s",
         "gyroscope_page",

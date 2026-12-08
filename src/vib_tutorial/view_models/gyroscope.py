@@ -4,7 +4,7 @@ pure function a panel.
 - `path_view`: the axis's tip seen from above since the last change (in the cup), or the tip's track on the table.
 - `potential_view`: the effective potential the tilt moves in, from what the top has *now* (its spin momentum
   p_ψ = L·e₃, its momentum about the vertical p_φ = L·ẑ, its energy), so a push or a spin-up moves the curve and
-  the turning points as it runs; on a table, `table_potential_view`, the least energy Jellett's J allows, E_J(θ).
+  the turning points as it runs; on a table, `table_potential_view`, the least energy Jellett's λ allows, E_λ(θ).
 - `measured_precession` and `PrecessionLog`: the Precession tab built by hand (#478 item 3). Each stretch of
   running since a change, once it has run `DWELL` s, lands as a point (the spin, the mean precession rate
   measured from the axis's turning), one point a stretch, moved as it runs on; `precession_view` puts them
@@ -105,7 +105,7 @@ def launch_info(motion: Motion, launch: Launch) -> str:
 
 def readout(live: LiveTop) -> str:
     """What it's doing now: in the cup the turning points it has now and its precession since the last change; on
-    a table Jellett's J and where it takes the top; then the energy's books."""
+    a table Jellett's λ and where it takes the top; then the energy's books."""
     row = live.last()
     e3, L = row[AXIS], row[MOMENTUM]
     parts = []
@@ -115,8 +115,8 @@ def readout(live: LiveTop) -> str:
         J = float(row[COL["jellett"]])
         least = math.degrees(table.least_tilt(J))
         parts.append(
-            f"Jellett's J = {sig(J * 1e4)} kg·cm²/s stays put while friction takes energy out, so it heads for "
-            f"E<sub>J</sub>'s least, at {sig(least)}°."
+            f"Jellett's λ = {sig(J * 1e6)} kg·cm³/s stays put while friction takes energy out, so it heads for "
+            f"E<sub>λ</sub>'s least, at {sig(least)}°."
         )
         if live.stopped:
             parts.append(f"<b>Stopped at {sig(live.t)} s: {live.stopped}.</b>")
@@ -158,7 +158,7 @@ def path_view(top: LiveTop) -> PathView:
 @dataclass(frozen=True)
 class PotentialView:
     theta: np.ndarray  # degrees
-    U: np.ndarray  # J: the effective potential (cup), or E_J (table)
+    U: np.ndarray  # J: the effective potential (cup), or E_λ (table)
     level: float  # J: the energy it has for the tilt (E′ in the cup, E on the table)
     now: float  # degrees: the tilt now
     turns: tuple[float, float]  # degrees: where U meets the level either side of now (the nod's ends); NaN: none
@@ -182,7 +182,7 @@ def potential_view(top: Top, L: np.ndarray, e3: np.ndarray, energy: float) -> Po
 
 
 def table_potential_view(table: RoundTop, jellett: float, e3: np.ndarray, energy: float) -> PotentialView:
-    """On a table: E_J(θ), the least energy Jellett's J allows at each tilt, and the energy now, which friction
+    """On a table: E_λ(θ), the least energy Jellett's λ allows at each tilt, and the energy now, which friction
     lowers onto it."""
     hi = table.rim_tilt()
     theta = np.linspace(0.0, hi, 361)

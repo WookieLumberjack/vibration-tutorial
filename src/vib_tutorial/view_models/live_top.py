@@ -17,7 +17,7 @@ table). What the reader does to it, each a physical event (#478 item 4) with its
 - `advance(duration)`: step on, the samples into `record` (every `RECORD_DT`). It's a `stepping.Stepper`.
 
 The record (`COLUMNS`) keeps each sample's axis e₃, the disk's mark, L, G, the contact, and on a table
-Jellett's J, the normal force and friction, and the ledger (the energy, the hand's work, friction's, the
+Jellett's λ, the normal force and friction, and the ledger (the energy, the hand's work, friction's, the
 changes), so `energy_view` shows the balance closing through every push and change; `edits` keeps the
 changes' times.
 

@@ -1323,13 +1323,6 @@ REFERENCES = (
         "",
     ),
     Reference(
-        "jacobi-1850",
-        "Jacobi 1850",
-        "C. G. J. Jacobi, Sur la rotation d'un corps, <i>Journal für die reine und angewandte Mathematik</i> 39, "
-        "293–350, 1850",
-        "",
-    ),
-    Reference(
         "ashbaugh",
         "Ashbaugh, Chicone and Cushman 1991",
         "M. S. Ashbaugh, C. C. Chicone and R. H. Cushman, The twisting tennis racket, <i>Journal of Dynamics and "

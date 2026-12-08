@@ -204,9 +204,9 @@ TRIALS = (
         "On a slippery table",
         "Out of the cup: a disk 20 mm up a stem whose tip is rounded to 10 mm, let go at 20° spinning at 1500 rpm "
         "on a table with <m>μ</m> = 0.01. Its tip slides, and friction raises it: under 10° in 12 s, 5° in 19 s. Jellett's "
-        "<m>J</m> = <m>I₃ω₃</m>(<m>a</m> + <m>R</m> cos <m>θ</m>) stays put as friction takes energy out, and the least energy J allows (the Potential "
+        "<m>λ</m> = <m>I₃ω₃</m>(<m>a</m> + <m>R</m> cos <m>θ</m>) stays put as friction takes energy out, and the least energy <m>λ</m> allows (the Potential "
         "tab) is upright. Below 4.6° (sin <m>θ</m> = <m>μI₃</m>/<m>maR</m>) friction can make its tip roll instead, and the rise stalls "
-        "there, spinning at 1457 rpm (upright, J would leave 1455). On wood (<m>μ</m> = 0.3) its tip catches and rolls, "
+        "there, spinning at 1457 rpm (upright, <m>λ</m> would leave 1455). On wood (<m>μ</m> = 0.3) its tip catches and rolls, "
         "and it doesn't rise.",
         setting=Setting.TABLE,
         height=0.02,
@@ -220,7 +220,7 @@ TRIALS = (
             ("It falls over", "It rises toward upright", "Nothing: it holds at 20°"),
             1,
             why=(
-                "Friction takes energy out, and with Jellett's J held the least energy is upright: it rises.",
+                "Friction takes energy out, and with Jellett's λ held the least energy is upright: it rises.",
                 "",
                 "The tip slides, and friction at it turns the top up: from 20° to under 10° in 12 s.",
             ),
@@ -230,8 +230,8 @@ TRIALS = (
         "A tippe top spun fast",
         "A 20 g ball 15 mm in radius, weighted 4.5 mm below its center (<m>α</m> = 0.3), with <m>I₁</m>/<m>I₃</m> = 0.8, spun at "
         "1200 rpm on its bottom, 5° off upright. 1 − <m>α</m> &lt; <m>I₁</m>/<m>I₃</m> &lt; 1 + <m>α</m> and it spins faster than 468 rpm, so "
-        "turned over is the least energy Jellett's <m>J</m> allows: friction turns it over, past 90° in 1.8 s, and it ends "
-        "on its top spinning at <m>J</m>/<m>I₃</m>(<m>R</m> − <m>a</m>) = 643 rpm, the same way seen from above but the other way about its "
+        "turned over is the least energy Jellett's <m>λ</m> allows: friction turns it over, past 90° in 1.8 s, and it ends "
+        "on its top spinning at <m>λ</m>/<m>I₃</m>(<m>R</m> − <m>a</m>) = 643 rpm, the same way seen from above but the other way about its "
         "own axis. Its center of mass rises 9 mm, and half its energy goes in the friction. At 400 rpm, under 468, "
         "it stays up.",
         setting=Setting.TIPPE,
@@ -250,7 +250,7 @@ TRIALS = (
             ),
             1,
             why=(
-                "Spun this fast, friction at the table turns it over: inverted is the least energy its Jellett's J allows.",
+                "Spun this fast, friction at the table turns it over: inverted is the least energy its Jellett's λ allows.",
                 '',
                 'It passes 90° on the way over, in 1.8 s, and goes on to its top.',
             ),
@@ -585,7 +585,7 @@ def _rising_end(rng: np.random.Generator) -> Question:
         f"{sig(l * 1000, 6)} mm above the end of the stem. Let go at {sig(tilt, 6)}° on a slippery table, it rises. If it rose "
         "all the way upright, how fast would it spin?",
         end,
-        f"Friction keeps Jellett's J = I₃ω₃(a + R cos θ), with a = l − R = {number(a * 1000)} mm the disk's center "
+        f"Friction keeps Jellett's λ = I₃ω₃(a + R cos θ), with a = l − R = {number(a * 1000)} mm the disk's center "
         f"above the tip's. Upright cos θ = 1: ω₃ = {sig(rpm, 6)} × ({number(a * 1000)} + {sig(R * 1000, 6)} cos {sig(tilt, 6)}°)/"
         f"({number(a * 1000)} + {sig(R * 1000, 6)}) = {number(end)} rpm, a little slower.",
         unit="rpm",
@@ -612,8 +612,8 @@ def _tippe_end(rng: np.random.Generator) -> Question:
         f"center. Spun at {sig(rpm, 6)} rpm on its bottom, {sig(tilt, 6)}° off upright, it turns over. How fast does it spin on "
         "its top, seen from above?",
         end,
-        f"Friction keeps Jellett's J = I₃ω₃(a + R cos θ), with a = −{sig(low * 1000, 6)} mm (the weight below the center). "
-        f"Turned over J = I₃Ω(R − a), so Ω = {sig(rpm, 6)} × ({sig(R * 1000, 6)} cos {sig(tilt, 6)}° − {sig(low * 1000, 6)})/"
+        f"Friction keeps Jellett's λ = I₃ω₃(a + R cos θ), with a = −{sig(low * 1000, 6)} mm (the weight below the center). "
+        f"Turned over λ = I₃Ω(R − a), so Ω = {sig(rpm, 6)} × ({sig(R * 1000, 6)} cos {sig(tilt, 6)}° − {sig(low * 1000, 6)})/"
         f"({sig(R * 1000, 6)} + {sig(low * 1000, 6)}) = {number(end)} rpm. About its own axis it now spins the other way.",
         unit="rpm",
         setup=dict(
@@ -638,21 +638,21 @@ def _tippe_turns(rng: np.random.Generator) -> Question:
         "It rolls onto its side and spins there",
     )
     if ratio < 0.7:
-        choices, why = (up, over, side), "under 1 − α, so upright stays E<sub>J</sub>'s least: it stays up."
+        choices, why = (up, over, side), "under 1 − α, so upright stays E<sub>λ</sub>'s least: it stays up."
     elif ratio < 1.3:
-        choices, why = (over, up, side), "between them, so turned over is E<sub>J</sub>'s least: it turns over."
+        choices, why = (over, up, side), "between them, so turned over is E<sub>λ</sub>'s least: it turns over."
     else:
         choices, why = (
             (side, over, up),
-            "over 1 + α, so turned over is no minimum either: E<sub>J</sub> is least past its side, and it ends there.",
+            "over 1 + α, so turned over is no minimum either: E<sub>λ</sub> is least past its side, and it ends there.",
         )
     reasons = {
         up: ""
         if ratio < 0.7
-        else f"Upright stays E<sub>J</sub>'s least only for I₁/I₃ under 1 − α = 0.7; here it's {sig(ratio, 6)}.",
+        else f"Upright stays E<sub>λ</sub>'s least only for I₁/I₃ under 1 − α = 0.7; here it's {sig(ratio, 6)}.",
         over: ""
         if 0.7 <= ratio < 1.3
-        else f"Turned over is E<sub>J</sub>'s least only for I₁/I₃ between 0.7 and 1.3; here it's {sig(ratio, 6)}.",
+        else f"Turned over is E<sub>λ</sub>'s least only for I₁/I₃ between 0.7 and 1.3; here it's {sig(ratio, 6)}.",
         side: ""
         if ratio >= 1.3
         else f"It ends on its side only for I₁/I₃ over 1 + α = 1.3; here it's {sig(ratio, 6)}.",
