@@ -645,6 +645,7 @@ NOTES_MODULES = {
     "frame_page": "frame_builder_trials",
     "signals_page": "signals_trials",
     "random_page": "random_trials",
+    "gyroscope_page": "gyroscope_trials",
 }
 
 

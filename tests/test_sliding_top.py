@@ -92,12 +92,14 @@ def test_events():
 
 
 def test_trials():
-    from vib_tutorial.gui.gyroscope import TRIALS
+    from dataclasses import replace
+
+    from vib_tutorial.course.gyroscope_trials import TRIALS, GyroTrial, Setting
 
     by = {t.name: t for t in TRIALS}
 
     def go(name, duration):
-        t = by[name]
+        t = by[name] if isinstance(name, str) else name
         top, m = t.round_top, t.motion
         sim = SlidingSimulator(top, m.spin, m.tilt)
         s = sim.advance(duration)
@@ -108,14 +110,16 @@ def test_trials():
     def first(t, mask):
         return t[np.flatnonzero(mask)[0]]
 
-    top, J, s, theta = go("On a slippery table: it rises", 30.0)
+    top, J, s, theta = go("On a slippery table", 30.0)
     assert top.least_tilt(J) == 0.0 and math.degrees(top.rolling_tilt()) == pytest.approx(4.6, abs=0.05)
     assert first(s.t, theta < 10) == pytest.approx(12, abs=0.5) and first(s.t, theta < 5) == pytest.approx(19, abs=0.5)
     assert 4.0 < theta[-1] < 4.6
     spin = np.sum(s.momentum * s.axis, axis=1) / top.polar / RPM
     assert spin[-1] == pytest.approx(1457, abs=0.5) and top.end_spin(J) / RPM == pytest.approx(1455, abs=0.5)
 
-    top, J, s, theta = go("On a rough table: it rolls instead", 12.0)
+    top, J, s, theta = go(
+        GyroTrial("", "", setting=Setting.TABLE, height=0.02, friction=0.3, tilt=20.0), 12.0
+    )  # on wood
     assert top.rolling_tilt() == 0.5 * math.pi
     assert theta[s.t > 0.5] == pytest.approx(16.2, abs=0.05)
     across = np.max(np.hypot(s.centre[:, 0], s.centre[:, 1]))  # let go on the circle: its diameter
@@ -130,10 +134,10 @@ def test_trials():
     assert 1000 * (s.centre[-1, 2] - s.centre[0, 2]) == pytest.approx(9.0, abs=0.05)
     assert s.work[-1] / (s.energy[0] + s.work[0]) == pytest.approx(0.5, abs=0.03)
 
-    top, J, s, theta = go("A tippe top spun too slowly", 10.0)
+    top, J, s, theta = go(replace(by["A tippe top spun fast"], spin_rpm=400.0), 10.0)
     assert top.least_tilt(J) == 0.0 and theta.max() < 6
 
-    top, J, s, theta = go("A tippe top that can't turn over", 15.0)
+    top, J, s, theta = go(replace(by["A tippe top spun fast"], ratio=1.4), 15.0)
     assert math.degrees(top.least_tilt(J)) == pytest.approx(108.6, abs=0.05)
     assert np.mean(theta[s.t > 5]) == pytest.approx(110, abs=3)
 

@@ -1,6 +1,17 @@
-"""The Gyroscope page's 3D view of the top: an orthographic projection, turned by dragging, that draws the disk (or
-a tippe top's ball) on its stem, the axis's trail and the turning points' circles, the vectors ω, L and τ (or the
-friction F on a table), and the body's and the axis frame's axes. The page passes it each frame's state (`draw`).
+"""The Gyroscope page's 3D view of the top (#478 Phase 5): an orthographic projection, turned by dragging off the
+top, that draws the disk (or a tippe top's ball) on its stem, the axis's trail and the turning points' circles, and
+the vectors ω, L and τ (or the friction F on a table). The page passes it each frame's state (`draw`).
+
+It forwards what the hand does to the top as it runs; what each means is the view model's
+(`view_models/gyroscope.py`):
+
+- **A push:** drag from the end of the axis (the dot) and let go: `pushed(drag, at)`, the drag in space (m) and
+  where it was taken, from the tip; the drag is drawn as an arrow while it lasts.
+- **A spin:** hold the ring on the disk's rim (it stays put as the disk spins under it) and drag along the rim:
+  `spin_held(way)`, +1 with the spin (it spins up) or −1 against it, sent again as the way changes;
+  `spin_released()` when let go.
+
+Working on it: `tests/smoke/test_smoke_rotating.py`'s Gyroscope tests push and spin it (`press_point`).
 """
 
 from __future__ import annotations
@@ -11,28 +22,31 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
-from ..core.gyroscope import Frame, Shape, Top, frame_axes
+from ..core.gyroscope import Shape, Top
 from ..core.sliding_top import RoundTop
 from ..course.style import colors
 from .lesson import Dot
 from .orbit_view import OrbitView
 
-BODY_AXES = 6  # the body's axes' color, colors.mass[k], apart from the vectors', the trail's and the disk's in every
-# theme; the axis frame's are drawn dashed in the axis's own color, as they go with it
-AXES_NONE, AXES_BODY, AXES_HELD, AXES_BOTH = range(4)  # the axes the 3D view draws on the top
-AXES_SHOWN = ("None", "Body's (turn with the top)", "Axis frame's (not the spin)", "Both")
+GRIP_PX = 7.0  # the rim's grip's radius on screen
+NEAR_PX = 12.0  # how near a press must be to the axis's end or the rim's grip
 VIEW_TIP = (
-    "<p>The top on its tip, in 3D: drag to turn the view, double-click to reset it. The line through the disk "
-    "is its axis and the tick on the disk a mark that turns with it; the thin line is where the end of the "
-    "axis has been, between the dotted circles at the turning points. With <i>Vectors</i> ticked: the "
-    "angular momentum L, the angular velocity ω and gravity's moment τ, each scaled to fit. <i>Axes</i> draws the "
-    "body's axes e₁, e₂ (solid) and the axis frame's e₁′, e₂′ (dashed) at the disk's center, about the axis e₃ "
-    "they share.</p>"
+    "<p>The top on its tip, in 3D: drag off the top to turn the view, double-click to reset it. The line through "
+    "the disk is its axis and the tick on the disk a mark that turns with it; the thin line is where the end of the "
+    "axis has been, between the dotted circles at the turning points it has now. With <i>Vectors</i> ticked: the "
+    "angular momentum L, the angular velocity ω and gravity's moment τ (on a table, friction F), each scaled to "
+    "fit.</p>"
+    "<p><b>Handle it as it runs:</b> drag from the end of its axis and let go to <b>push</b> it; hold the ring "
+    "on its rim and drag along the rim to <b>spin it</b> up (with the spin) or down (against it).</p>"
 )
 
 
 class TopView(OrbitView, pg.PlotWidget):
-    """The top in 3D, orthographically projected; drag to turn it."""
+    """The top in 3D, orthographically projected; drag off it to turn it, on its grips to push or spin it."""
+
+    pushed = QtCore.Signal(object, object)  # (the drag in space (m), where it was taken: the axis's end)
+    spin_held = QtCore.Signal(int)  # +1 with the spin, −1 against it
+    spin_released = QtCore.Signal()
 
     YAW, PITCH = math.radians(25.0), math.radians(20.0)
     RIM = 48  # points round the disk
@@ -55,8 +69,12 @@ class TopView(OrbitView, pg.PlotWidget):
         self.reach = 1.0  # the drawn axis's length (m)
         self.turning: tuple[float, ...] = (0.0, 0.0)
         self.show_vectors = True
-        self.show_axes = AXES_NONE
         self._last: tuple | None = None
+        self._hold: tuple[str, QtCore.QPointF] | None = None  # a grip taken: "end" or "rim", and where
+        self._way = 0  # the rim's drag: +1 with the spin, −1 against it
+        self._rim_at = np.zeros(3)  # the rim's grip, in space (m)
+        self._end_at = np.zeros(3)  # the axis's end
+        self._spin_dir = np.zeros(3)  # which way the rim moves at the grip as it spins
 
         plot = self.getPlotItem()
         self.table = QtWidgets.QGraphicsPathItem()
@@ -73,13 +91,9 @@ class TopView(OrbitView, pg.PlotWidget):
         self.vectors = [pg.PlotCurveItem() for _ in range(3)]  # L, ω, τ
         self.labels = [pg.TextItem(t, anchor=(0.5, 0.5)) for t in ("L", "ω", "τ")]
         self.end = Dot(7)
-        self.frame_lines = [pg.PlotCurveItem() for _ in range(4)]  # e₁, e₂ (the body's), e₁′, e₂′ (the axis frame's)
-        # an apostrophe for the prime: the view's font has no ′
-        self.frame_labels = [pg.TextItem(t, anchor=(0.5, 0.5)) for t in ("e₁", "e₂", "e₁'", "e₂'", "e₃")]
-        bigger = QtGui.QFont()
-        bigger.setPointSizeF(bigger.pointSizeF() * 1.25)
-        for label in self.frame_labels:
-            label.setFont(bigger)
+        self.push_line = pg.PlotCurveItem()  # a push's drag, while it lasts
+        self.rim_grip = QtWidgets.QGraphicsEllipseItem()
+        self.rim_grip.setZValue(30)
         for item in (
             self.table,
             self.vertical,
@@ -92,10 +106,10 @@ class TopView(OrbitView, pg.PlotWidget):
             self.rim,
             self.spoke,
             self.axis_line,
-            *self.frame_lines,
             *self.vectors,
             *self.labels,
-            *self.frame_labels,
+            self.push_line,
+            self.rim_grip,
         ):
             plot.addItem(item)
         plot.addItem(self.end, ignoreBounds=True)
@@ -236,35 +250,22 @@ class TopView(OrbitView, pg.PlotWidget):
         else:
             self.track.setData([], [])
         self._draw_vectors(axis, mark, momentum, np.zeros(3) if centre is None else G, force)
-        self._draw_axes(axis, mark, G, anchor + R * axis)
+        self._place_grip(axis, G, momentum, end)
 
-    def _draw_axes(self, axis: np.ndarray, mark: np.ndarray, G: np.ndarray, end: np.ndarray) -> None:
-        """The body's e₁, e₂ and the axis frame's e₁′, e₂′ from the disk's center G, as `show_axes` picks, and e₃
-        named at the axis's end."""
-        body = self.show_axes in (AXES_BODY, AXES_BOTH)
-        held = self.show_axes in (AXES_HELD, AXES_BOTH)
-        length = 0.75 * self.reach
-        b = frame_axes(axis[None], mark[None], Frame.BODY)[0]
-        a = frame_axes(axis[None], mark[None], Frame.AXIS)[0]
-        for item, label, v, on in zip(
-            self.frame_lines, self.frame_labels, (b[0], b[1], a[0], a[1]), (body, body, held, held)
-        ):
-            if not on:
-                item.setData([], [])
-                label.hide()
-                continue
-            x, y = self.project(np.array([G, G + length * v]))
-            item.setData(x, y)
-            lx, ly = self.project(G + 1.12 * length * v)
-            label.setPos(float(lx), float(ly))
-            label.show()
-        e3 = self.frame_labels[4]
-        if body or held:
-            ex, ey = self.project(end + 0.1 * self.reach * axis)
-            e3.setPos(float(ex), float(ey))
-            e3.show()
-        else:
-            e3.hide()
+    def _place_grip(self, axis: np.ndarray, G: np.ndarray, momentum: np.ndarray, end: np.ndarray) -> None:
+        """The rim's grip, where the rim crosses the horizontal through G (it doesn't spin with the disk), and the
+        way the rim moves there as it spins (for the drag's sign)."""
+        across = np.cross([0.0, 0.0, 1.0], axis)
+        size = float(np.linalg.norm(across))
+        across = across / size if size > 1e-9 else np.array([1.0, 0.0, 0.0])
+        rim = self.round.radius if self.ball and self.round is not None else self.top.corner
+        self._rim_at = G + rim * across
+        spin = float(momentum @ axis)
+        self._spin_dir = (1.0 if spin >= 0 else -1.0) * np.cross(axis, across)
+        self._end_at = end
+        r = GRIP_PX * self._px()
+        x, y = self.project(self._rim_at)
+        self.rim_grip.setRect(QtCore.QRectF(float(x) - r, float(y) - r, 2 * r, 2 * r))
 
     def _draw_vectors(
         self, axis: np.ndarray, mark: np.ndarray, momentum: np.ndarray, origin: np.ndarray, force: np.ndarray | None
@@ -326,9 +327,83 @@ class TopView(OrbitView, pg.PlotWidget):
         for item, label, color in zip(self.vectors, self.labels, (c.force, c.mass[2], c.mass[3])):
             item.setPen(pg.mkPen(color, width=2.5))
             label.setColor(color)
-        dash = QtCore.Qt.PenStyle.DashLine
-        for k, (item, label) in enumerate(zip(self.frame_lines, self.frame_labels)):
-            color = c.mass[BODY_AXES] if k < 2 else c.strong
-            item.setPen(pg.mkPen(color, width=2, style=QtCore.Qt.PenStyle.SolidLine if k < 2 else dash))
-            label.setColor(color)
-        self.frame_labels[4].setColor(c.strong)
+        self.push_line.setPen(pg.mkPen(c.force, width=2.5))
+        self.rim_grip.setPen(pg.mkPen(c.strong, width=2))
+        self.rim_grip.setBrush(QtGui.QBrush(QtCore.Qt.BrushStyle.NoBrush))
+
+    # ------------------------------------------------------------- the hand
+    def _px(self) -> float:
+        """View units (meters) a pixel."""
+        vb = self.getPlotItem().vb
+        return vb.viewRect().width() / max(vb.width(), 1.0)
+
+    def _axes(self) -> tuple[np.ndarray, np.ndarray]:
+        """The screen's x and y directions, in space."""
+        cy, sy = math.cos(self.yaw), math.sin(self.yaw)
+        cp, sp = math.cos(self.pitch), math.sin(self.pitch)
+        return np.array([cy, -sy, 0.0]), np.array([sy * sp, cy * sp, cp])
+
+    def press_point(self, name: str) -> QtCore.QPointF:
+        """Where the axis's end ("end") or the rim's grip ("rim") is, in view coordinates (tests take them)."""
+        x, y = self.project(self._end_at if name == "end" else self._rim_at)
+        return QtCore.QPointF(float(x), float(y))
+
+    def _view_pos(self, event) -> QtCore.QPointF:
+        return self.getPlotItem().vb.mapSceneToView(self.mapToScene(event.position().toPoint()))
+
+    def _hit(self, pos: QtCore.QPointF) -> str | None:
+        if self._last is None:  # nothing drawn yet
+            return None
+        near = NEAR_PX * self._px()
+        for name in ("end", "rim"):
+            p = self.press_point(name)
+            if math.hypot(pos.x() - p.x(), pos.y() - p.y()) <= near:
+                return name
+        return None
+
+    def _dragged(self, start: QtCore.QPointF, pos: QtCore.QPointF) -> np.ndarray:
+        ex, ey = self._axes()
+        return (pos.x() - start.x()) * ex + (pos.y() - start.y()) * ey
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == QtCore.Qt.MouseButton.LeftButton:
+            pos = self._view_pos(event)
+            what = self._hit(pos)
+            if what is not None:
+                self._hold = (what, pos)
+                self._way = 0
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._hold is None:
+            super().mouseMoveEvent(event)
+            return
+        what, start = self._hold
+        pos = self._view_pos(event)
+        if what == "end":
+            self.push_line.setData([start.x(), pos.x()], [start.y(), pos.y()])
+        else:
+            along = float(self._dragged(start, pos) @ self._spin_dir)
+            way = 0 if abs(along) < 2 * self._px() else (1 if along > 0 else -1)
+            if way and way != self._way:
+                self._way = way
+                self.spin_held.emit(way)
+        event.accept()
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._hold is None:
+            super().mouseReleaseEvent(event)
+            return
+        what, start = self._hold
+        self._hold = None
+        if what == "end":
+            self.push_line.setData([], [])
+            drag = self._dragged(start, self._view_pos(event))
+            if float(np.linalg.norm(drag)) > 0:
+                self.pushed.emit(drag, self._end_at.copy())
+        elif self._way:
+            self._way = 0
+            self.spin_released.emit()
+        event.accept()

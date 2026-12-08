@@ -1,19 +1,19 @@
-"""Gyroscope page: a spinning top, from Euler's equations to precession and nutation, and on a table.
+"""Gyroscope page (#478 Phase 5, live): a spinning top, pushed, spun up and changed as it runs; why it doesn't fall.
 
-Left: the setting (a disk on a light stem with its tip in a cup, the same disk on a round tip on a table, or a
-tippe top on a table), the top (its mass and size, the round tip and the friction on a table, and gravity), how it
-is let go (the spin, the tilt, and in the cup the precession: at rest, at either steady rate, or set), and the
-playback. Center: the top in 3D (drag to turn it), with its axis's path and the vectors ω, L and the moment (on a
-table the friction), then its tilt against time, beside the turning points worked out in closed form in the cup.
-Right: the effective potential the tilt moves in (on a table, the least energy Jellett's constant allows), the
-steady precession rates against the spin, the axis's path from above (on a table, the tip's track), the
-components of ω, L, τ and the inertia tensor in fixed, body or axis-frame axes (core/gyroscope.py's `frame_axes`,
-`inertia_in`), with the equations written out at one instant under the plot (`snapshot`, drawn by
-course/equations_snapshot.py), the simulation's check against what is conserved, and the Theory (its figures: course/gyroscope_figures.py). The page
-has its own models (core/gyroscope.py, core/sliding_top.py), stepped on its own frame loop while it shows.
+Left: the top (in a cup, or on a table: a disk on a round tip, or a tippe top; its mass, size, height, gravity, and
+on a table its tip and friction), how it's let go (its spin, tilt and precession), then the Things to try. Center:
+the top in 3D (`gyroscope_view.TopView`: drag the end of its axis to push it, hold the ring on its rim to spin it
+up or down) beside it cut free (`free_body_view.FreeBodyView`: its weight and the cup's push, or the table's N and
+friction, side on), the run, its tilt against time with each change marked, and what it's doing now. Right: the
+path from above, the precession built by dwelling, the potential with what it has now, and the Theory.
 
-The trials and practice problems are course/gyroscope_trials.py's (re-exported here, where the practice window and the
-Theory tab look for them), and the 3D view is gui/gyroscope_view.py's `TopView`.
+The model is `view_models/live_top.LiveTop` (core/gyroscope.py's TopSimulator in the cup, core/sliding_top.py's
+SlidingSimulator on a table), stepped as it runs; each panel is `view_models/gyroscope.py`'s. Mass, size, height,
+gravity and friction change it as it runs (its angular momentum kept); the setting, shape, tip and how it's let
+go let it go again. The trials, problems and notes are `course/gyroscope_trials.py`'s.
+
+Working on it: `tests/smoke/test_smoke_rotating.py`'s Gyroscope tests drive it (a push, a spin, a live change, a
+dwell's point); `tests/test_live_top.py` the model.
 """
 
 from __future__ import annotations
@@ -22,274 +22,140 @@ import math
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6 import QtCore, QtWidgets
 
-from ..core.gyroscope import (
-    LAUNCHES,
-    RPM,
-    SHAPES,
-    Frame,
-    FreeSpin,
-    Launch,
-    Motion,
-    Shape,
-    Top,
-    TopSimulator,
-    angular_velocity,
-    body_rates,
-    frame_axes,
-    gravity_torque,
-    in_frame,
-    inertia_in,
-    least_spin,
-    snapshot,
-    steady_precession,
-    tilt_and_azimuth,
-)
-from ..core.sliding_top import COLUMNS, RoundTop, SlideSamples, SlidingSimulator, contact_torque
-from ..course import gyroscope_figures
-from ..course.equations_snapshot import snapshot_html
-from ..course.gyroscope_trials import (
-    PLAYBACK,
-    REAL_TIME,
-    SETTINGS,
-    TAB_CHAOS,
-    TAB_CHECK,
-    TAB_COMPONENTS,
-    TAB_PATH,
-    TAB_POTENTIAL,
-    TAB_PRECESSION,
-    GyroTrial,
-    Setting,
-)
+from ..core.gyroscope import LAUNCHES, Launch, Shape
+from ..core.stepping import Budget
+from ..course.gyroscope_trials import NOTES_HTML as NOTES_HTML
+from ..course.gyroscope_trials import PLAYBACK, SETTINGS, TAB_PATH, TAB_POTENTIAL, TAB_PRECESSION, GyroTrial, Setting
 from ..course.gyroscope_trials import PROBLEMS as PROBLEMS
 from ..course.gyroscope_trials import TRIALS as TRIALS
-from ..course.links import load_notes
 from ..course.style import colors
-from ..course.trials_text import trials_html
-from ..view_models.components import SHOW_I, SHOW_L, SHOW_W, series
-from ..view_models.record import SampleBuffer
+from ..view_models import gyroscope as view
+from ..view_models.free_body import ArrowScale
+from ..view_models.live_top import AXIS, CONTACT, LiveTop
 from ..view_models.text import number as sig
 from . import coalesce
-from .components_tab import ComponentsTab
+from .bindings import Bindings
 from .frame_loop import FrameLoop
-from .gyroscope_view import AXES_SHOWN, TopView
-from .layouts import ResetButton
-from .lesson import (
-    TAB_ROOM,
-    Dot,
-    Form,
-    RunButton,
-    StartHint,
-    TrialBox,
-    column,
-    combo,
-    connect_all,
-    fmt,
-    mark,
-    marker,
-    note_label,
-    plot,
-    readout_label,
-    relabel,
-    set_quietly,
-    stack,
-    theory,
-    three_panes,
-)
-from .live_label import LiveLabel
-from .plots import SteadyRange, decimate, thin
-from .theming import add_legend, mute
+from .free_body_view import FreeBodyView
+from .gyroscope_view import TopView
+from .layouts import FlowLayout
+from .lesson import Dot, Form, LiveLabel, TrialBox, combo, mark, marker, note_label, plot, theory, three_panes
+from .live_page import LivePage
+from .live_parts import ChangeMarks, run_row
+from .plots import decimate, thin
+from .scrub import Scrub
+from .theming import add_legend
 from .transport import Transport
 
-NODS = 6  # nutation periods the tilt plot spans
-TRAIL_POINTS = 1500  # at most, on the 3D view's trail
-PATH_POINTS = 4000  # at most, on the path from above
-CHECK_POINTS = 2000
-FRAMES = tuple(Frame)
-AXIS_NAMES = {Frame.SPACE: ("x", "y", "z"), Frame.BODY: ("1", "2", "3"), Frame.AXIS: ("1′", "2′", "3")}
-WHERE = {
-    Frame.SPACE: "in fixed axes (x, y, z up)",
-    Frame.BODY: "in the body's axes (e₁ the mark, e₃ the axis)",
-    Frame.AXIS: "in the axis frame (e₃ the axis, e₁′ horizontal across it)",
-}  # the Components tab's snapshot: whose axes
-SNAPSHOT_FRAMES = 10  # while it runs the Components tab's snapshot is rewritten every this many frames
-CHECK_FRAMES = 30  # the Check tab's text is worked out over the whole run, every this many frames
-SECTION_FRAMES = 10  # the Chaos tab is redrawn every this many frames
-HISTORY = 400_000  # samples kept
-TWIN = 1e-8  # rad: the Chaos tab's second top is let go this much further over
-SECTION_POINTS = 8000  # the Poincaré section's, at most
-APART_STRIDE = 20  # samples of the two tops' separation, one kept in this many
-SKEW_TRAIL, SKEW_TILT, SKEW_PATH = 3.0, 5.0, 10.0  # s of an asymmetric top's trail, tilt and path
-SLIDE_HISTORY = 200_000  # samples kept on a table (RECORD_DT apart)
-SLIDE_TILT_SPAN = 60.0  # s, at most, of the tilt on a table
-TRACK_SPAN = 10.0  # s of the tip's track on the table
-TRACK_POINTS = 3000
-TABLE_TRAIL = 1.0  # s of the axis's trail and the tip's track in the 3D view, on a table
+SHAPES = (Shape.DISC, Shape.SQUARE)  # a symmetric top: the rectangle is 3D rigid body's
+LIVE_FIELDS = ("mass", "radius", "height", "gravity", "friction")  # changed as it runs, L kept
+TILT_SECONDS, TABLE_SECONDS = 10.0, 60.0  # s of the tilt shown, in the cup and on a table
+TRAIL_SECONDS, TABLE_TRAIL = 3.0, 1.0  # s of the axis's trail in the 3D view
+TRAIL_POINTS = 1500
+PATH_POINTS = 4000
+MEASURE_EVERY = 0.25  # s of run between the dwell's looks
+TEXT_EVERY = 6  # frames between the readout's rewrites
 
 TIPS = {
-    "comp_show": "<p>What to plot as the top runs: its angular velocity ω, its angular momentum L = Iω (about the "
-    "tip, or about G on a table), the torque τ that turns L, or the six numbers of its inertia tensor I.</p>",
-    "comp_frame": "<p>Whose axes the components are in. <b>Space</b>: fixed, z up. <b>Body</b>: e₁ the mark, e₃ "
-    "the axis, turning with the top, spin and all. <b>Axis frame</b>: e₃ the axis, e₁ horizontal across it; it "
-    "follows the axis as it precesses and nods, but not the spin about it.</p>",
-    "comp_span": "<p>How much of the run to plot.</p>",
-    "mass": "<p>The disk's mass (the stem's is left out).</p>",
-    "radius": "<p>The disk's radius: I₃ = mr²/2.</p>",
-    "side": "<p>The square's side: I₃ = ms²/6, the same as a disk of radius s/√3.</p>",
-    "shape": "<p>A disk, or a square plate: a quarter turn leaves the square as it was, so its moment is the same "
-    "about every line across its axis, and it is a symmetric top too. A rectangle isn't (I₁ ≠ I₂): an asymmetric top, "
-    "in the cup only.</p>",
-    "breadth": "<p>The rectangle's other side b, across its mark: I₁ = m(b²/12 + l²), I₂ = m(w²/12 + l²), "
-    "I₃ = m(w² + b²)/12.</p>",
-    "side_a": "<p>The rectangle's side w, along its mark (the thick line on it).</p>",
-    "height": "<p>From the tip to the disk's center, l: gravity's arm, and I₁ = m(r²/4 + l²) about the tip.</p>",
-    "gravity": "<p>g: 9.81 m/s² on Earth; 0 for a free top.</p>",
-    "spin": "<p>ω₃, the spin about the axis (ψ̇ + φ̇ cos θ), which stays constant. Negative spins it the other way.</p>",
-    "tilt": "<p>The axis's angle from the vertical when it is let go, its tilt not changing then (a turning "
-    "point).</p>",
-    "launch": "<p>How it is let go: not precessing (φ̇ = 0), at the slow or fast steady rate (where there is "
-    "one), or at the rate set below.</p>",
-    "precession": "<p>φ̇, the axis's rate round the vertical when it is let go (with <i>Set φ̇ below</i>).</p>",
-    "playback": "<p>Simulated time per real second. The top spins far too fast to see: slow it down.</p>",
-    "axes": "<p>Draw a frame's axes on the top, at the disk's center. The <b>body's</b> e₁ (the mark) and e₂ turn "
-    "with the top, spin and all; the <b>axis frame's</b> e₁′ (kept horizontal) and e₂′ follow the axis as it "
-    "precesses and nods, but not the spin. Both share e₃, the axis, and differ by the spin angle ψ about it. Slow "
-    "the playback (0.02×) to see the body's whirl round while the axis frame's only lean and swing.</p>",
     "setting": "<p>The disk (or square) with its tip held in a cup (it can turn there but not slide), the same on a "
-    "round tip that slides and rolls on a table, or a tippe top (a ball weighted low) on a table.</p>",
+    "round tip that slides and rolls on a table, or a tippe top (a ball weighted low) on a table. Changing it lets "
+    "the top go again.</p>",
+    "shape": "<p>A disk, or a square plate: a quarter turn leaves the square as it was, so its moment is the same "
+    "about every line across its axis, and it is a symmetric top too. Changing it lets the top go again.</p>",
+    "mass": "<p>The disk's mass (the stem's left out). Changed as it runs, its angular momentum is kept: a heavier top "
+    "precesses faster, right there.</p>",
+    "radius": "<p>The disk's radius: I₃ = mr²/2. Changed as it runs, its angular momentum is kept.</p>",
+    "side": "<p>The square's side: I₃ = ms²/6, the same as a disk of radius s/√3.</p>",
+    "ball": "<p>The tippe top's ball's radius R (its stem left out).</p>",
+    "height": "<p>From the tip to the disk's center, l: gravity's arm, and I₁ = m(r²/4 + l²) about the tip. Changed "
+    "as it runs, its angular momentum is kept.</p>",
+    "gravity": "<p>g: 9.81 m/s² on Earth; 0 for a free top. Set it to 0 as it precesses and it wobbles freely.</p>",
     "tip_radius": "<p>The round tip's radius R: its center is R up the axis from the end of the stem, and the disk's "
-    "center a = l − R above that.</p>",
+    "center a = l − R above that. Changing it lets the top go again.</p>",
     "friction": "<p>μ, Coulomb's friction between the tip and the table: μN against the slip (smoothed below "
-    "5 mm/s). 0.01 is a polished, oiled surface; 0.3 is wood.</p>",
+    "5 mm/s). 0.01 is a polished, oiled surface; 0.3 is wood. It changes as it runs.</p>",
     "low": "<p>How far the tippe top's center of mass sits below the ball's center, −a (a &lt; 0): α = −a/R.</p>",
     "ratio": "<p>I₁/I₃ about the center of mass (I₃ = 0.4mR², a ball's). It turns over if 1 − α &lt; I₁/I₃ &lt; "
     "1 + α.</p>",
-    "ball": "<p>The tippe top's ball's radius R (its stem left out).</p>",
+    "spin": "<p>ω₃, the spin about the axis it's let go with (ψ̇ + φ̇ cos θ). Negative spins it the other way. To "
+    "change it as it runs, hold the ring on its rim.</p>",
+    "tilt": "<p>The axis's angle from the vertical when it's let go, its tilt not changing then (a turning point).</p>",
+    "launch": "<p>How it's let go: not precessing (φ̇ = 0), at the slow or fast steady rate (where there is one), "
+    "or at the rate set below.</p>",
+    "precession": "<p>φ̇, the axis's rate round the vertical when it's let go.</p>",
+    "vectors": "<p>Draw L, ω and gravity's moment τ (on a table, friction F) on the top.</p>",
+    "theory": "<p>Draw the steady precession rates at the tilt now against the spin, beside your points.</p>",
 }
 TILT_TIP = (
-    "<p>The axis's tilt from the vertical as it runs, the last few nods. Dashed: the turning points the "
-    "energy and the two momenta give, in closed form.</p>"
+    "<p>The axis's tilt from the vertical as it runs, each change marked. Dashed: the turning points it has now, "
+    "from its energy and its two momenta.</p>"
 )
+TABLE_TILT_TIP = "<p>The axis's tilt from the vertical as it runs, the last minute, each change marked.</p>"
 POTENTIAL_TIP = (
-    "<p>The tilt moves in U(θ) = (p<sub>φ</sub> − p<sub>ψ</sub> cos θ)²/2I₁ sin²θ + mgl cos θ with energy "
-    "E': it nods between where U = E' (dashed). The dot is the tilt now.</p>"
+    "<p>The tilt moves in U(θ) = (p<sub>φ</sub> − p<sub>ψ</sub> cos θ)²/2I₁ sin²θ + mgl cos θ with energy E′, from "
+    "the momenta it has now: it nods between where U = E′ (dashed). A push or a spin moves the curve. The dot is "
+    "the tilt now.</p>"
 )
-PRECESSION_TIP = (
-    "<p>The two steady precession rates at this tilt against the spin (solid), and the fast top's estimates "
-    "mgl/I₃ω₃ and I₃ω₃/I₁ cos θ (dashed). Under the least spin (dotted) the top can't precess steadily at this "
-    "tilt. The dot is this spin's slow rate.</p>"
-)
-PATH_TIP = "<p>The end of the axis, seen from above, the axis's length 1. Dotted: the turning points' circles.</p>"
 ENERGY_TIP = (
     "<p>E<sub>J</sub>(θ), the least energy the top can have at each tilt with its Jellett's J, which friction can't "
     "change (solid), and its energy against its tilt as it runs (thin), down to the dot, now. Friction takes energy "
     "out, so it sinks onto the curve, toward its lowest point.</p>"
 )
-TRACK_TIP = (
-    "<p>The tip's track on the table (solid, mm) and its center of mass's (dotted), seen from above, the last 10 s.</p>"
+PRECESSION_TIP = (
+    "<p>Your points: each run let go or changed, once it has run 3 s, lands at its spin and the precession rate "
+    "measured from its axis turning round (and moves as it runs on). <i>Show the theory</i> draws the two steady "
+    "rates at the tilt now.</p>"
 )
-LEDGER_TIP = (
-    "<p>The energy and the work friction has done, together (constant but for the step's error), and Jellett's J "
-    "(constant whatever the contact force), each against what it was let go with.</p>"
+PATH_TIP = (
+    "<p>The end of the axis, seen from above since the last change, the axis's length 1. Dotted: the turning "
+    "points it has now.</p>"
 )
-SECTION_TIP = (
-    "<p>A Poincaré section: each time the tilt peaks, a dot at the spin angle ψ (from the line of nodes, mod 180°) "
-    "and the spin ω₃. A symmetric top keeps ω₃: a line. Regular motion draws closed curves; chaos, a scatter.</p>"
-)
-APART_TIP = (
-    "<p>How far apart (rad, log scale) the axes of two tops let go 10⁻⁸ rad apart have got. Straight up: chaos.</p>"
-)
-TABLE_TILT_TIP = "<p>The axis's tilt from the vertical as it runs, the last minute.</p>"
-SNAPSHOT_TIP = (
-    "<p>The equations of motion at one instant, in the axes picked, with the numbers: the rotation matrices that "
-    "place the body, its inertia tensor in these axes, L = Iω, and dL/dt + Ω × L = τ. While the top runs it is "
-    "the latest instant; pause it and drag the line across the plot to see any other.</p>"
-)
-COMPONENTS_TIP = (
-    "<p>The components of ω, L, τ or I in the axes picked, as the top runs; for a vector, its size dashed (the "
-    "same in every frame). The text says what to look for.</p>"
-)
-CHECK_TIP = (
-    "<p>How far the simulation's energy has strayed (over mgl), and its two momenta's (over I₃ω₃: round-off "
-    "only). The text compares what it has run with the closed forms.</p>"
+TRACK_TIP = "<p>The tip's track on the table (mm), seen from above, since the last change.</p>"
+FORCES_TIP = (
+    "<p>The top cut free, seen side on in the plane of its axis: its weight mg at its center of mass and the cup's "
+    "push R at its tip (on a table, the normal force N and friction F where it touches), which add up to its mass "
+    "times its center's acceleration (ma, dashed). Under them, out of this plane: gravity's moment about the tip, "
+    "which turns L round (the precession), each force's part across the plane, and the hand's.</p>"
 )
 
-NOTES_HTML = load_notes("gyroscope", figures=gyroscope_figures.FIGURES, trials=trials_html(TRIALS))
 
+class GyroscopePage(QtWidgets.QWidget, LivePage):
+    """The top's controls on the left, the live top and its tilt in the center, the tabs on the right."""
 
-def _section(axis: np.ndarray, mark: np.ndarray, momentum: np.ndarray, top: Top) -> tuple[np.ndarray, np.ndarray]:
-    """The Poincaré section's coordinates where the tilt peaks: the spin angle ψ (°, mod 180, a rectangle's
-    period), the mark's angle from the line of nodes n = ẑ × e₃, and ω₃ (rpm). With L·ẑ and the energy kept and φ
-    left out, that is all the state there is: θ̇ = 0 there, and θ follows from the energy."""
-    nodes = np.stack([-axis[:, 1], axis[:, 0], np.zeros(len(axis))], axis=1)
-    nodes /= np.maximum(np.linalg.norm(nodes, axis=1), 1e-300)[:, None]
-    psi = np.degrees(np.arctan2(np.sum(mark * np.cross(axis, nodes), 1), np.sum(mark * nodes, 1))) % 180.0
-    return psi, np.sum(momentum * axis, 1) / top.polar / RPM
-
-
-def _columns(s: SlideSamples) -> np.ndarray:
-    """A table's samples as the history keeps them: `SlideSamples.of`'s columns after t."""
-    return np.column_stack(
-        [
-            s.axis,
-            s.mark,
-            s.centre,
-            s.contact,
-            s.energy,
-            s.work,
-            s.jellett,
-            s.normal,
-            s.friction,
-            s.momentum,
-            s.slip,
-            s.hand,
-        ]
-    )
-
-
-class GyroscopePage(QtWidgets.QWidget):
-    """Controls on the left, the top and its tilt in the center, the closed forms and the check on the right."""
+    STEP = 0.05
+    SCRUB_SPAN = TILT_SECONDS
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
     def transport(self) -> Transport:
-        """The run bar drives the top's run and its playback speed."""
-        return Transport(self.pause_button, self.restart_button, self.playback)
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.motion = TRIALS[0].motion
-        self.round: RoundTop | None = None  # on a table
-        self.sim: TopSimulator | SlidingSimulator = TopSimulator(self.motion)
-        self.history = SampleBuffer(10, HISTORY)  # axis, mark, energy, L
-        self.slides = SampleBuffer(COLUMNS - 1, 1)  # on a table: a sample's columns after t (made full size there)
-        self._track_span: tuple[float, float, float] | None = None  # the Path tab's view on a table: x, y, half
-        self._launch_energy = self._launch_jellett = 0.0  # on a table, let go
-        self.twin: TopSimulator | None = None  # in the cup: the same top let go TWIN further over
-        self.section = SampleBuffer(2, SECTION_POINTS)  # where the tilt peaks: ψ (°, mod 180) and ω₃ (rpm)
-        self.apart = SampleBuffer(1, HISTORY // APART_STRIDE)  # how far apart the two tops' axes are
-        self._peaks = (math.nan, math.nan)  # the last two samples' e₃·ẑ, to find a peak across two frames
-        self.running = False  # held at the launch until started
+        first = TRIALS[0]
+        self.live = LiveTop(first.motion, first.round_top)
+        self.log = view.PrecessionLog()
+        self.running = False
+        self.arrows = ArrowScale(room=1.0)
+        self.asides = ArrowScale(room=1.0)
+        self._handled_at: float | None = None
+        self._measured_at = -1.0
         self._frames = 0
+        self._budget = Budget()
+        self.bindings = Bindings(GyroTrial, self)
 
-        self.trials = TrialBox(
-            [t.name for t in TRIALS],
-            "<p>Each sets up the top and lets it go, to show one idea from the Theory tab.</p>",
-            predictions=[t.predict for t in TRIALS],
-        )
-        self.trials.picked.connect(self.load_trial)
-
+        # --- left: the top, how it's let go, then the Things to try
         body = Form("Top")
         self.body_form = body.form
-        self.setting = combo([setting.value for setting in SETTINGS], TIPS["setting"])
+        self.setting = combo([s.value for s in SETTINGS], TIPS["setting"])
         body.add("Setting:", self.setting, TIPS["setting"])
-        self.shape = combo([shape.value for shape in SHAPES], TIPS["shape"])
+        self.shape = combo([s.value for s in SHAPES], TIPS["shape"])
         body.add("Shape:", self.shape, TIPS["shape"])
         self.mass = body.number("Mass m:", 0.001, 100.0, 0.5, 3, " kg", TIPS["mass"])
         self.radius = body.number("Disk radius r:", 1.0, 500.0, 40.0, 2, " mm", TIPS["radius"])
         self.radius_label = body.label(self.radius)
-        self.breadth = body.number("Breadth b:", 1.0, 500.0, 40.0, 2, " mm", TIPS["breadth"])
         self.top_height = body.number("Height l:", 1.0, 500.0, 30.0, 1, " mm", TIPS["height"])
         self.tip_radius = body.number("Tip radius R:", 0.5, 100.0, 10.0, 1, " mm", TIPS["tip_radius"])
         self.low = body.number("Weight below center:", 0.0, 100.0, 4.5, 2, " mm", TIPS["low"])
@@ -309,88 +175,64 @@ class GyroscopePage(QtWidgets.QWidget):
         self.launch_info = note_label()
         release.row(self.launch_info)
 
-        play = Form("Run")
-        self.playback = combo([f"{sig(p, 6)}×" for p in PLAYBACK], TIPS["playback"])
-        self.playback.setCurrentIndex(REAL_TIME)
-        play.add("Playback:", self.playback, TIPS["playback"])
-        self.pause_button = RunButton()
-        self.pause_button.toggled.connect(self._on_pause)
-        self.restart_button = ResetButton()
-        self.restart_button.setToolTip("<p>Back to the launch, held until started.</p>")
-        self.restart_button.clicked.connect(self.reset)
-        buttons = QtWidgets.QHBoxLayout()
-        buttons.addWidget(self.pause_button)
-        buttons.addWidget(self.restart_button)
-        play.row(buttons)
-        self.vectors = QtWidgets.QCheckBox("Vectors L, ω, τ")
-        self.vectors.setChecked(True)
-        self.vectors.toggled.connect(self._on_vectors)
-        play.row(self.vectors)
-        self.axes_shown = combo(AXES_SHOWN, TIPS["axes"])
-        self.axes_shown.currentIndexChanged.connect(self._on_axes_shown)
-        play.add("Axes:", self.axes_shown, TIPS["axes"])
-
-        connect_all(
-            (
-                self.setting,
-                self.shape,
-                self.mass,
-                self.radius,
-                self.breadth,
-                self.top_height,
-                self.tip_radius,
-                self.low,
-                self.ratio,
-                self.friction,
-                self.gravity,
-                self.spin,
-                self.tilt,
-                self.launch,
-                self.rate,
-            ),
-            self._on_inputs,
+        self.trials = TrialBox(
+            [t.name for t in TRIALS],
+            "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the top, "
+            "some ask you to predict what you'll see first.</p>",
+            predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
         )
+        self.trials.picked.connect(self.load_trial)
 
-        # --- center
+        left = QtWidgets.QWidget()
+        lv = QtWidgets.QVBoxLayout(left)
+        lv.addWidget(body)
+        lv.addWidget(release)
+        lv.addWidget(self.trials)
+        lv.addStretch(1)
+
+        # --- center: the top and its forces, the run, its tilt, what it's doing
         self.view = TopView()
-        self.tilt_plot = plot("Tilt θ", None, "Time", "s", height=130)
+        self.view.setMinimumHeight(220)
+        self.view.pushed.connect(self._on_pushed)
+        self.view.spin_held.connect(self._on_spin_held)
+        self.view.spin_released.connect(self._on_spin_released)
+        self.forces = FreeBodyView(name="The forces on the top", tip=FORCES_TIP)
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, PLAYBACK)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Let it go again, held there until started; your points are kept.</p>")
+        self.reset_button.clicked.connect(self.reset)
+        self.vectors = QtWidgets.QCheckBox("Vectors")
+        self.vectors.setChecked(True)
+        self.vectors.setToolTip(TIPS["vectors"])
+        self.vectors.toggled.connect(self._on_vectors)
+        row.add(self.vectors)
+
+        self.tilt_plot = plot("Tilt θ", "°", "Time", "s", height=130)
         self.tilt_plot.setToolTip(TILT_TIP)
-        self.start_hint = StartHint(self.tilt_plot)
+        self.tilt_plot.setMouseEnabled(x=False, y=False)
         self.tilt_item = pg.PlotDataItem()
         self.turn_lines = [pg.InfiniteLine(angle=0), pg.InfiniteLine(angle=0)]
         for item in (*self.turn_lines, self.tilt_item):
             self.tilt_plot.addItem(item)
-        self.tilt_plot.setLabel("left", "Tilt θ (°)")
-        self.readout = readout_label()
+        decimate(self.tilt_plot)
+        self.marks = ChangeMarks(self.tilt_plot)
+        self.scrub = Scrub(self.tilt_plot)
+        self.scrub.scrubbed.connect(self._on_scrubbed)
+        self.readout = LiveLabel(wrap=True)  # rewritten as it runs: no layout pass each time
 
-        # --- right
-        self.potential_plot = plot("U", "J", "Tilt θ", None, height=200)
-        self.potential_plot.setToolTip(POTENTIAL_TIP)
-        self.potential_item = pg.PlotDataItem()
-        self.energy_line = pg.InfiniteLine(angle=0)
-        self.potential_turns = [pg.InfiniteLine(angle=90), pg.InfiniteLine(angle=90)]
-        self.potential_now = Dot(10)
-        self.potential_trace = pg.PlotDataItem()  # on a table: the energy against the tilt as it runs
-        for item in (*self.potential_turns, self.energy_line, self.potential_trace, self.potential_item):
-            self.potential_plot.addItem(item)
-        self.potential_plot.addItem(self.potential_now, ignoreBounds=True)
-        self.potential_plot.setLabel("bottom", "Tilt θ (°)")
-        self.potential_note = note_label()
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        pair = QtWidgets.QHBoxLayout()
+        pair.addWidget(self.view, 1)
+        pair.addWidget(self.forces, 1)  # the top cut free, drawn as it is, needs the room
+        cv.addLayout(pair, 3)
+        cv.addLayout(row)
+        cv.addWidget(self.tilt_plot, 2)
+        cv.addWidget(self.readout)
 
-        self.precession_plot = plot("Precession rate", "rad/s", "Spin", "rpm", log_y=True, height=200)
-        self.precession_plot.setToolTip(PRECESSION_TIP)
-        add_legend(self.precession_plot.getPlotItem(), offset=(-10, 10))
-        self.slow_item = pg.PlotDataItem(name="slow")
-        self.fast_item = pg.PlotDataItem(name="fast")
-        self.slow_guess = pg.PlotDataItem(name="mgl/I₃ω₃")
-        self.fast_guess = pg.PlotDataItem(name="I₃ω₃/I₁ cos θ")
-        self.least_line = pg.InfiniteLine(angle=90)
-        self.precession_now = marker(11)
-        for item in (self.least_line, self.slow_guess, self.fast_guess, self.slow_item, self.fast_item):
-            self.precession_plot.addItem(item)
-        self.precession_plot.addItem(self.precession_now)
-        self.precession_note = note_label()
-
+        # --- right: Path, Precession, Potential, Theory
         self.path_plot = plot("", None, "", None, height=260)
         self.path_plot.setToolTip(PATH_TIP)
         self.path_plot.setAccessibleName("The end of the axis, seen from above")
@@ -402,73 +244,92 @@ class GyroscopePage(QtWidgets.QWidget):
             self.path_plot.addItem(item)
         self.path_plot.addItem(self.path_now, ignoreBounds=True)
         self.path_note = note_label()
+        path_tab = QtWidgets.QWidget()
+        pv = QtWidgets.QVBoxLayout(path_tab)
+        pv.addWidget(self.path_plot, 1)
+        pv.addWidget(self.path_note)
 
-        self.check_plot = plot("Error", None, "Time", "s", height=200)
-        self.check_plot.setToolTip(CHECK_TIP)
-        add_legend(self.check_plot.getPlotItem(), offset=(10, 10))
-        self.energy_item = pg.PlotDataItem(name="energy, ΔE/mgl")
-        self.momentum_item = pg.PlotDataItem(name="momenta, ΔL/I₃ω₃")
-        for item in (self.energy_item, self.momentum_item):
-            self.check_plot.addItem(item)
-        self.check_legend = self.check_plot.getPlotItem().legend
-        # Time plots drawn whole, each pixel column's extremes (thinning to every k-th sample dropped the nods'
-        # peaks; #409 P-15); the Check plot's error held until it outgrows its range, its time axis from 0 grown
-        # by a quarter as the run passes it, not autoranged every frame.
-        decimate(self.tilt_plot, self.check_plot)
-        self.check_range = SteadyRange(self.check_plot, "y")
-        self.check_plot.getPlotItem().enableAutoRange(axis="x", enable=False)
-        self._check_t = 0.0  # the Check plot's time axis runs 0 to this
-        self.check_note = note_label()
+        self.precession_plot = plot("Precession rate", "rad/s", "Spin", "rpm", log_y=True, height=240)
+        self.precession_plot.setToolTip(PRECESSION_TIP)
+        add_legend(self.precession_plot.getPlotItem(), offset=(-10, 10))
+        self.slow_item = pg.PlotDataItem(name="slow steady")
+        self.fast_item = pg.PlotDataItem(name="fast steady")
+        self.points_item = marker(10)
+        self.precession_plot.addItem(self.slow_item)
+        self.precession_plot.addItem(self.fast_item)
+        self.precession_plot.addItem(self.points_item)
+        self.show_theory = QtWidgets.QCheckBox("Show the theory")
+        self.show_theory.setToolTip(TIPS["theory"])
+        self.show_theory.toggled.connect(self._draw_precession)
+        self.clear_button = QtWidgets.QPushButton("Clear points")
+        self.clear_button.setToolTip("<p>Forget your measured points.</p>")
+        self.clear_button.clicked.connect(self.clear_points)
+        self.precession_note = note_label()
+        precession_tab = QtWidgets.QWidget()
+        rv = QtWidgets.QVBoxLayout(precession_tab)
+        buttons = FlowLayout()
+        buttons.add(self.show_theory, self.clear_button)
+        rv.addLayout(buttons)
+        rv.addWidget(self.precession_plot, 1)
+        rv.addWidget(self.precession_note)
 
-        self.components = ComponentsTab(
-            [f.value for f in FRAMES],
-            {"show": TIPS["comp_show"], "frame": TIPS["comp_frame"], "span": TIPS["comp_span"]},
-            SNAPSHOT_TIP,
-            COMPONENTS_TIP,
-        )
-        self.components.changed.connect(self._draw_components)
-        self.components.dragged.connect(self._on_snapshot_dragged)
-        self._snap_t: float | None = None  # the instant dragged to; None: the latest
-
-        self.section_plot = plot("ω₃", "rpm", "ψ at each peak of the tilt", None, height=220)
-        self.section_plot.setToolTip(SECTION_TIP)
-        self.section_plot.setLabel("bottom", "ψ at each peak of the tilt (°, mod 180)")
-        self.section_plot.getAxis("left").enableAutoSIPrefix(False)
-        self.section_item = marker(3)
-        self.section_plot.addItem(self.section_item)
-        self.section_plot.setXRange(0, 180, padding=0)
-        self.apart_plot = plot("Apart", None, "Time", "s", log_y=True, height=150)
-        self.apart_plot.setToolTip(APART_TIP)
-        self.apart_item = pg.PlotDataItem()
-        self.apart_plot.addItem(self.apart_item)
-        self.chaos_note = LiveLabel(wrap=True)  # the count of peaks grows as it runs (#409 P-2)
-        mute(self.chaos_note)
+        self.potential_plot = plot("U", "J", "Tilt θ", "°", height=240)
+        self.potential_plot.setToolTip(POTENTIAL_TIP)
+        self.potential_plot.setMouseEnabled(x=False, y=False)
+        self.potential_item = pg.PlotDataItem()
+        self.potential_trace = pg.PlotDataItem()  # on a table: the energy against the tilt as it runs
+        self.energy_line = pg.InfiniteLine(angle=0)
+        self.potential_turns = [pg.InfiniteLine(angle=90), pg.InfiniteLine(angle=90)]
+        for item in (*self.potential_turns, self.energy_line, self.potential_trace, self.potential_item):
+            self.potential_plot.addItem(item)
+        self.potential_now = Dot(10)
+        self.potential_plot.addItem(self.potential_now, ignoreBounds=True)
+        self.potential_note = note_label()
+        potential_tab = QtWidgets.QWidget()
+        uv = QtWidgets.QVBoxLayout(potential_tab)
+        uv.addWidget(self.potential_plot, 1)
+        uv.addWidget(self.potential_note)
 
         self.notes = theory(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
-        self.tabs.addTab(column(self.potential_plot, self.potential_note, stretch=False), "Potential")
-        self.tabs.addTab(column(self.precession_plot, self.precession_note, stretch=False), "Precession")
-        self.tabs.addTab(column(self.path_plot, self.path_note, stretch=False), "Path")
-        self.tabs.addTab(self.components, "Components")
-        self.tabs.addTab(column(self.check_plot, self.check_note, stretch=False), "Check")
-        self.tabs.addTab(column(self.section_plot, self.apart_plot, self.chaos_note, stretch=False), "Chaos")
+        self.tabs.addTab(path_tab, "Path")
+        self.tabs.addTab(precession_tab, "Precession")
+        self.tabs.addTab(potential_tab, "Potential")
         self.tabs.addTab(self.notes, "Theory")
-        self.tabs.currentChanged.connect(self._draw_tab)
 
-        three_panes(
-            self,
-            column(self.trials, body, release, play),
-            stack((self.view, 4), (self.tilt_plot, 2), (self.readout, 0)),
-            self.tabs,
-            sizes=TAB_ROOM,
-        )
+        three_panes(self, left, centre, self.tabs, sizes=(300, 700, 500))
+
+        self.bindings.bind("setting", self.setting, choices=SETTINGS)
+        self.bindings.bind("shape", self.shape, choices=SHAPES)
+        self.bindings.bind("launch", self.launch, choices=LAUNCHES)
+        for field, widget, scale in (
+            ("mass", self.mass, 1.0),
+            ("radius", self.radius, 1e-3),
+            ("height", self.top_height, 1e-3),
+            ("tip_radius", self.tip_radius, 1e-3),
+            ("low", self.low, 1e-3),
+            ("ratio", self.ratio, 1.0),
+            ("friction", self.friction, 1.0),
+            ("gravity", self.gravity, 1.0),
+            ("spin_rpm", self.spin, 1.0),
+            ("tilt", self.tilt, 1.0),
+            ("precession", self.rate, 1.0),
+            ("playback", self.speed, 1.0),
+            ("tab", self.tabs, 1.0),
+        ):
+            self.bindings.bind(field, widget, scale=scale)
+        self.bindings.write(first)
+        self.bindings.changed.connect(self._on_field)
 
         self.loop = FrameLoop(self, "Gyroscope", self._tick, self._runs, self._sim_t)
-        self.tabs.setCurrentIndex(TAB_PATH)
-        self._on_inputs()
         self.apply_theme()
+        self._let_go()
 
-    # ------------------------------------------------------------- inputs
+    # ------------------------------------------------------------- the state
+    def practice_state(self) -> GyroTrial:
+        """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
+        return self.bindings.read(GyroTrial("", ""))
+
     def load_trial(self, index: int) -> None:
         self.apply_trial(TRIALS[index])
 
@@ -476,102 +337,88 @@ class GyroscopePage(QtWidgets.QWidget):
         """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
         self.apply_trial(GyroTrial("", "", **setup))
 
-    def practice_state(self) -> GyroTrial:
-        """The page's settings, as a trial: what a practice spec checks."""
-        return GyroTrial(
-            "",
-            "",
-            mass=self.mass.value(),
-            radius=self.radius.value() / 1000,
-            height=self.top_height.value() / 1000,
-            gravity=self.gravity.value(),
-            setting=SETTINGS[self.setting.currentIndex()],
-            shape=SHAPES[self.shape.currentIndex()],
-            breadth=self.breadth.value() / 1000,
-            tip_radius=self.tip_radius.value() / 1000,
-            friction=self.friction.value(),
-            low=self.low.value() / 1000,
-            ratio=self.ratio.value(),
-            spin_rpm=self.spin.value(),
-            tilt=self.tilt.value(),
-            launch=LAUNCHES[self.launch.currentIndex()],
-            precession=self.rate.value(),
-            playback=self.playback.currentIndex(),
-            tab=self.tabs.currentIndex(),
-        )
-
     def apply_trial(self, t: GyroTrial) -> None:
-        for box, value in (
-            (self.setting, SETTINGS.index(t.setting)),
-            (self.shape, SHAPES.index(t.shape)),
-            (self.breadth, t.breadth * 1000),
-            (self.tip_radius, t.tip_radius * 1000),
-            (self.friction, t.friction),
-            (self.low, t.low * 1000),
-            (self.ratio, t.ratio),
-            (self.mass, t.mass),
-            (self.radius, t.radius * 1000),
-            (self.top_height, t.height * 1000),
-            (self.gravity, t.gravity),
-            (self.spin, t.spin_rpm),
-            (self.tilt, t.tilt),
-            (self.launch, LAUNCHES.index(t.launch)),
-            (self.rate, t.precession),
-            (self.playback, t.playback),
-        ):
-            set_quietly(box, value)
+        """A setup: the top as it says, let go and running."""
+        self.bindings.write(t)
+        self._handled_at = None
         self.trials.show_note(t.note)
-        self.tabs.setCurrentIndex(t.tab)
-        self.running = True  # a trial lets the top go
-        self.pause_button.set_running(True)
-        self._on_inputs()
+        self._let_go()
+        self._run(True)
 
-    def _on_inputs(self) -> None:
+    # ------------------------------------------------------------- what the reader changes
+    def _on_field(self, field: str) -> None:
+        if field == "tab":
+            self._draw_tab()
+            return
+        if field == "playback":
+            self._draw_tab()
+            return
+        self._handled()
         state = self.practice_state()
-        if state.setting is not Setting.CUP and state.shape is Shape.RECTANGLE:  # a symmetric top only, on a table
-            set_quietly(self.shape, SHAPES.index(Shape.DISC))
-            state = self.practice_state()
+        if field in LIVE_FIELDS and self.live.set_top(state.top, state.round_top):
+            self._show_info(state)
+            self._draw_all()
+            return
+        self._let_go()
+
+    def _handled(self) -> None:
+        if self._handled_at is None:
+            self._handled_at = self.live.t
+
+    def _on_pushed(self, drag: np.ndarray, at: np.ndarray) -> None:
+        live = self.live
+        about = None
+        if live.on_table:
+            about = np.array([0.0, 0.0, float(live.last()[view.CENTRE][2])])  # G, drawn over the middle
+        live.push(view.push_torque(view.live_mass(live), self.view.reach, at, drag, about))
+        self._handled()
+        self._draw_all()
+
+    def _on_spin_held(self, way: int) -> None:
+        live = self.live
+        row = live.last()
+        polar = live.table.polar if live.on_table and live.table is not None else live.motion.top.polar
+        spin = float(row[view.MOMENTUM] @ row[AXIS])
+        live.spin(view.rim_torque(polar, spin, way))
+        self._handled()
+
+    def _on_spin_released(self) -> None:
+        self.live.spin(0.0)
+        self._draw_all()
+
+    def _on_vectors(self, on: bool) -> None:
+        self.view.show_vectors = on
+        self._draw_body()
+
+    def clear_points(self) -> None:
+        self.log.clear()
+        self._draw_precession()
+
+    def _let_go(self) -> None:
+        """The top let go as the controls say (running if it was; held there if not)."""
+        state = self.practice_state()
         self._show_rows(state.setting, state.shape)
-        self.rate.setEnabled(state.launch is Launch.SET)
-        self.motion = state.motion
-        self.round = state.round_top
-        if self.round is not None:
-            self._on_table(state)
-            self.restart()
-            return
-        top = self.motion.top
-        if not top.symmetric:
-            self._on_skewed(state)
-            self.restart()
-            return
-        self.info.setText(
-            (
-                f"I₁ = {sig(top.transverse * 1e4, 4)} kg·cm², I₃ = {sig(top.polar * 1e4, 4)} kg·cm², mgl = "
-                f"{fmt(top.weight_moment, 'N·m')}. It sleeps above {sig(top.sleeping_spin / RPM, 4)} rpm."
-                if top.weight_moment > 0
-                else f"I₁ = {sig(top.transverse * 1e4, 4)} kg·cm², I₃ = {sig(top.polar * 1e4, 4)} kg·cm²; no gravity: a free top."
-            )
-            + (
-                f" A disk of radius s/√3 = {sig(top.radius * 1000 / math.sqrt(3), 4)} mm would move the same."
-                if top.shape is Shape.SQUARE
-                else ""
-            )
-        )
-        slow, fast = steady_precession(top, self.motion.spin, self.motion.tilt)
-        if state.launch in (Launch.SLOW, Launch.FAST) and not math.isfinite(
-            slow if state.launch is Launch.SLOW else fast
-        ):
-            least = least_spin(top, self.motion.tilt) / RPM
-            self.launch_info.setText(
-                f"No such steady precession at this tilt under {sig(least, 4)} rpm: let go at rest instead."
-            )
-        else:
-            rates = ", ".join(f"{sig(r, 4)}" for r in (slow, fast) if math.isfinite(r))
-            self.launch_info.setText(
-                f"φ̇₀ = {sig(self.motion.precession, 4)} rad/s. Steady rates at this tilt: "
-                + (f"{rates} rad/s." if rates else "none.")
-            )
-        self.restart()
+        self.live.start(state.motion, state.round_top)
+        self.view.set_top(state.top, (), state.round_top)
+        self.arrows.reset()
+        self.asides.reset()
+        self._measured_at = -1.0
+        self._show_info(state)
+        cup = state.setting is Setting.CUP
+        self.tilt_plot.setToolTip(TILT_TIP if cup else TABLE_TILT_TIP)
+        self.path_plot.setToolTip(PATH_TIP if cup else TRACK_TIP)
+        self.potential_plot.setToolTip(POTENTIAL_TIP if cup else ENERGY_TIP)
+        self.potential_plot.setLabel("left", "U (J)" if cup else "E (J)")
+        self.tabs.setTabEnabled(TAB_PRECESSION, cup)
+        if not cup and self.tabs.currentIndex() == TAB_PRECESSION:
+            self.tabs.setCurrentIndex(TAB_PATH)
+        self._draw_all()
+        self.loop.start()
+
+    def _show_info(self, state: GyroTrial) -> None:
+        table = state.round_top
+        self.info.setText(view.info(state.top) if table is None else view.table_info(table))
+        self.launch_info.setText(view.launch_info(state.motion, state.launch))
 
     def _show_rows(self, setting: Setting, shape: Shape) -> None:
         """Show the controls this setting uses."""
@@ -586,914 +433,253 @@ class GyroscopePage(QtWidgets.QWidget):
             (self.friction, not cup),
         ):
             self.body_form.setRowVisible(box, shown)
-        for box in (self.launch, self.rate, self.launch_info):
+        for box in (self.launch, self.launch_info):
             self.release_form.setRowVisible(box, cup)
-        rectangle = shape is Shape.RECTANGLE and cup
-        self.body_form.setRowVisible(self.breadth, rectangle)
-        shapes = self.shape.model()
-        assert isinstance(shapes, QtGui.QStandardItemModel), "a combo box's own model"
-        shapes.item(SHAPES.index(Shape.RECTANGLE)).setEnabled(cup)
-        label = self.radius_label
+        self.release_form.setRowVisible(self.rate, cup and LAUNCHES[self.launch.currentIndex()] is Launch.SET)
         square = shape is Shape.SQUARE and not ball
-        label.setText(
-            "Ball radius R:" if ball else "Side s:" if square else "Side w:" if rectangle else "Disk radius r:"
-        )
-        self.radius.setToolTip(
-            TIPS["ball"] if ball else TIPS["side"] if square else TIPS["side_a"] if rectangle else TIPS["radius"]
-        )
-        label.setToolTip(self.radius.toolTip())
-        self.vectors.setText("Vectors L, ω, τ" if cup else "Vectors L, ω, F")
-        skewed = rectangle and self.breadth.value() != self.radius.value()
-        for tab, on in (
-            (TAB_POTENTIAL, not skewed),
-            (TAB_PRECESSION, cup and not skewed),
-            (TAB_CHAOS, cup),
-        ):
-            self.tabs.setTabEnabled(tab, on)
-        if not self.tabs.isTabEnabled(self.tabs.currentIndex()):
-            self.tabs.setCurrentIndex(TAB_PATH)
-        for plot_, cup_tip, table_tip in (
-            (self.potential_plot, POTENTIAL_TIP, ENERGY_TIP),
-            (self.path_plot, PATH_TIP, TRACK_TIP),
-            (self.check_plot, CHECK_TIP, LEDGER_TIP),
-            (self.tilt_plot, TILT_TIP, TABLE_TILT_TIP),
-        ):
-            plot_.setToolTip(cup_tip if cup else table_tip)
-        relabel(self.potential_plot, "left", "U" if cup else "E", "J")
-        self.check_legend.clear()
-        self.check_legend.addItem(self.energy_item, "energy, ΔE/mgl" if cup else "energy + friction's work, ΔE/E₀")
-        self.check_legend.addItem(
-            self.momentum_item,
-            "Jellett's J, ΔJ/J₀" if not cup else "L·ẑ, ΔL/I₃ω₃" if skewed else "momenta, ΔL/I₃ω₃",
-        )
+        self.radius_label.setText("Ball radius R:" if ball else "Side s:" if square else "Disk radius r:")
+        self.radius.setToolTip(TIPS["ball"] if ball else TIPS["side"] if square else TIPS["radius"])
+        self.radius_label.setToolTip(self.radius.toolTip())
 
-    def _on_skewed(self, state: GyroTrial) -> None:
-        """The info lines for an asymmetric top."""
-        top = self.motion.top
-        i1, i2, i3 = (v * 1e4 for v in top.moments)
-        self.info.setText(
-            f"I₁ = {sig(i1, 4)}, I₂ = {sig(i2, 4)}, I₃ = {sig(i3, 4)} kg·cm²"
-            + (f", mgl = {fmt(top.weight_moment, 'N·m')}." if top.weight_moment > 0 else "; no gravity: a free top.")
-        )
-        self.launch_info.setText(
-            f"φ̇₀ = {sig(self.motion.precession, 4)} rad/s. An asymmetric top has no steady precession to start at"
-            + (": let go at rest." if state.launch in (Launch.SLOW, Launch.FAST) else ".")
-        )
-
-    def _on_table(self, state: GyroTrial) -> None:
-        """The info lines for a top on a table."""
-        rt = self.round
-        assert rt is not None  # only called on a table
-        self.info.setText(
-            f"I₁ = {sig(rt.central * 1e4, 4)} kg·cm² (about G), I₃ = {sig(rt.polar * 1e4, 4)} kg·cm²; its center of mass "
-            + (
-                f"{sig(rt.offset * 1000)} mm above the round tip's center."
-                if rt.offset >= 0
-                else f"{sig(-rt.offset * 1000)} mm below the ball's center: α = {sig(rt.alpha)}."
-            )
-        )
-
-    def restart(self) -> None:
-        """Let the top go again from the launch set (if it is running; held there if not)."""
-        self._snap_t = None
-        self._track_span = None
-        if self.round is not None:
-            self.sim = SlidingSimulator(self.round, self.motion.spin, self.motion.tilt)
-            if self.slides.t.size < SLIDE_HISTORY:  # first time on a table: its 34 MB only once it's needed
-                self.slides = SampleBuffer(COLUMNS - 1, SLIDE_HISTORY)
-            self.slides.clear()
-            first = self.sim.sample()
-            self.slides.extend(first.t, _columns(first))
-            self._launch_energy, self._launch_jellett = float(first.energy[0]), float(first.jellett[0])
-            self.view.set_top(self.motion.top, (), self.round)
-            for line in self.turn_lines:
-                line.hide()
-            self._show_table_forms()
-            self._draw_tab()
-            self._draw_now()
-            self._update_buttons()
-            self.loop.start()
-            return
-        m = self.motion
-        self.sim = TopSimulator(m)
-        self.twin = TopSimulator(Motion(m.top, m.spin, m.tilt + TWIN, m.precession))
-        self.history.clear()
-        self.section.clear()
-        self.apart.clear()
-        self._peaks = (math.nan, math.nan)
-        skewed = not m.top.symmetric
-        self.view.set_top(m.top, () if skewed else m.turning())
-        for line, th in zip(self.turn_lines, m.turning()):
-            line.setPos(math.degrees(th))
-            line.setVisible(not skewed)
-        if skewed:
-            self._show_skewed_forms()
-        else:
-            self._show_closed_forms()
-        self._draw_tab()
-        self._draw_now()
-        self._update_buttons()
-        self.loop.start()
-
-    def _on_vectors(self, on: bool) -> None:
-        self.view.show_vectors = on
-        self._draw_now()
-
-    def _on_axes_shown(self, index: int) -> None:
-        self.view.show_axes = index
-        self._draw_now()
-
-    def _on_pause(self, on: bool) -> None:
-        self.running = on
-        if not on and self.tabs.currentIndex() == TAB_COMPONENTS:
-            self._draw_snapshot()  # the instant it stopped at (while running it is rewritten every few frames)
-        self.loop.start()
-
-    def _update_buttons(self) -> None:
-        self.pause_button.set_running(self.running)
+    # ------------------------------------------------------------- the run
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
 
     def reset(self) -> None:
-        """Back to the launch, held there until started."""
+        """Let it go again, held there until started; the points kept."""
         self.running = False
-        self.pause_button.rest()
-        self.restart()
+        self.run_button.rest()
+        self.scrub.hide()
+        self._let_go()
 
-    # ------------------------------------------------------------- the loop
+    def _held(self) -> bool:
+        """A top stopped on the table (it would hop, or its rim touched) goes no further; a hand on it doesn't
+        hold it still (it runs on under the push or the spin)."""
+        return bool(self.live.stopped)
 
-    def _runs(self) -> bool:
-        return self.running
-
-    def _sim_t(self) -> float:
-        return self.sim.t
-
-    def _tick(self, dt: float) -> None:
-        self.step(dt * PLAYBACK[self.playback.currentIndex()])
+    def _measure(self) -> None:
+        live = self.live
+        if live.on_table or live.t - self._measured_at < MEASURE_EVERY:
+            return
+        self._measured_at = live.t
+        if self.log.offer(live, live.motion.top.polar) is not None and self.tabs.currentIndex() == TAB_PRECESSION:
+            self._draw_precession()
 
     def frame_context(self) -> str:
-        launch = self.launch.currentText() if self.round is None else self.setting.currentText()
-        return f"{sig(self.spin.value(), 6)} rpm, {sig(self.tilt.value(), 6)}°, {launch}"
+        return f"{self.setting.currentText()}, {sig(self.spin.value(), 6)} rpm, {sig(self.tilt.value(), 6)}°"
 
-    def step(self, duration: float) -> None:
-        """Run the top on by `duration` s of simulated time and redraw."""
-        if isinstance(self.sim, SlidingSimulator):
-            stopped = self.sim.event is not None
-            slide = self.sim.advance(duration)
-            if slide.t.size:
-                self.slides.extend(slide.t, _columns(slide))
-            if self.sim.event is not None and not stopped:
-                self._show_table_forms()
-        else:
-            s = self.sim.advance(duration)
-            if s.t.size:
-                self.history.extend(s.t, np.concatenate([s.axis, s.mark, s.energy[:, None], s.momentum], axis=1))
-                self._record_chaos(s)
-        self._draw_now()
-        self._draw_live_tab()
-
-    def _record_chaos(self, s) -> None:
-        """The Chaos tab's records: the twin's separation, and the Poincaré section's points (where e₃·ẑ is least:
-        the tilt peaks, θ̇ = 0), each kept whether or not the tab shows."""
-        assert self.twin is not None  # set with the cup's simulator
-        other = self.twin.advance(float(s.t[-1]) - self.twin.t)
-        n = min(len(other.t), len(s.t))
-        k = slice(0, n, APART_STRIDE)
-        self.apart.extend(s.t[k], np.linalg.norm(s.axis[k] - other.axis[k], axis=1)[:, None])
-        ez = np.concatenate([self._peaks, s.axis[:, 2]])
-        self._peaks = (float(ez[-2]), float(ez[-1]))
-        j = np.flatnonzero((ez[1:-1] < ez[:-2]) & (ez[1:-1] <= ez[2:])) + 1 - 2  # in this chunk
-        j = j[j >= 0]
-        if j.size:
-            psi, spin = _section(s.axis[j], s.mark[j], s.momentum[j], self.motion.top)
-            self.section.extend(s.t[j], np.column_stack([psi, spin]))
-
-    def table_samples(self, seconds: float | None = None) -> SlideSamples:
-        """The samples kept on a table: the last `seconds` of them, or all."""
-        n = self.slides.size
-        if seconds is None:
-            t, y = self.slides.t[:n], self.slides.y[:n]
-        else:
-            t, y = self.slides.window(seconds)
-        return SlideSamples.of(np.column_stack([t, y]))
+    def _on_scrubbed(self, t: float) -> None:
+        r = self.live.record
+        i = min(int(np.searchsorted(r.t[: r.size], t)), r.size - 1)
+        row = r.y[i]
+        self.view.draw(row[AXIS], row[3:6], row[view.MOMENTUM], np.zeros((0, 3)))
+        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
         c = colors
         self.view.apply_theme()
+        self.forces.apply_theme()
+        self.marks.apply_theme()
         self.tilt_item.setPen(pg.mkPen(c.mass[0], width=2))
+        dash = QtCore.Qt.PenStyle.DashLine
         for line in (*self.turn_lines, *self.potential_turns):
-            line.setPen(pg.mkPen(c.fit, width=1, style=QtCore.Qt.PenStyle.DashLine))
+            line.setPen(pg.mkPen(c.fit, width=1, style=dash))
         self.potential_item.setPen(pg.mkPen(c.mass[0], width=2))
         self.potential_trace.setPen(pg.mkPen(c.mass[1], width=1))
-        self.energy_line.setPen(pg.mkPen(c.force, width=1.5, style=QtCore.Qt.PenStyle.DashLine))
+        self.energy_line.setPen(pg.mkPen(c.force, width=1.5, style=dash))
         self.potential_now.setBrush(pg.mkBrush(c.strong))
         self.potential_now.setPen(pg.mkPen(None))
         self.slow_item.setPen(pg.mkPen(c.mass[0], width=2))
         self.fast_item.setPen(pg.mkPen(c.mass[1], width=2))
-        self.slow_guess.setPen(pg.mkPen(c.mass[0], width=1, style=QtCore.Qt.PenStyle.DashLine))
-        self.fast_guess.setPen(pg.mkPen(c.mass[1], width=1, style=QtCore.Qt.PenStyle.DashLine))
-        self.least_line.setPen(pg.mkPen(c.grey, width=1, style=QtCore.Qt.PenStyle.DotLine))
-        mark(self.precession_now, c.strong, filled=True)
+        mark(self.points_item, c.strong, filled=True)
         self.path_circles.setPen(pg.mkPen(c.fit, width=1, style=QtCore.Qt.PenStyle.DotLine))
         self.path_item.setPen(pg.mkPen(c.mass[1], width=1.5))
         self.path_now.setBrush(pg.mkBrush(c.strong))
         self.path_now.setPen(pg.mkPen(None))
-        # 1 px: the errors zigzag at every step, and Qt strokes a wider antialiased zigzag ~100x slower (the Check
-        # tab painted in 140 ms a frame at 2 px and 1.5 px, 1.5 ms at 1 px).
-        self.energy_item.setPen(pg.mkPen(c.mass[0], width=1))
-        self.momentum_item.setPen(pg.mkPen(c.grey, width=1))
-        self.components.apply_theme()
-        mark(self.section_item, c.mass[0], filled=True)
-        self.apart_item.setPen(pg.mkPen(c.mass[1], width=1.5))
+        self._draw_all()
+
+    def _draw_all(self) -> None:
+        self._draw_live(tab=False)
         self._draw_tab()
-        self._draw_now()
 
-    def _show_closed_forms(self) -> None:
-        m = self.motion
-        hi, lo = (math.degrees(v) for v in m.turning())
-        mean = m.mean_precession()
-        if abs(mean) > 1e-9:
-            prec = f"precesses at {sig(mean, 4)} rad/s on average, a turn in {sig(2 * math.pi / abs(mean), 4)} s"
-        else:
-            prec = "doesn't precess on average"
-        if m.steady:
-            nod = f"It holds at {sig(hi, 4)}°: steady precession at {sig(mean, 4)} rad/s."
-        else:
-            nod = (
-                f"It nods between {sig(hi, 4)}° and {sig(lo, 4)}°, {sig(m.nutation_hz(), 4)} times a second, and {prec}. "
-                f"Path: {m.path().value}."
+    def _draw_live(self, frame: bool = False, tab: bool = True) -> None:
+        """What moves: the top and its forces, its tilt, the clock and the readout, and the tab showing (unless
+        `_draw_all` draws it next)."""
+        self._frames += 1
+        self._draw_body()
+        self.forces.show(view.free_body(self.live, self.arrows, self.asides))
+        self._draw_tilt()
+        self.clock.setText(f"t = {sig(self.live.t, 4)} s")
+        if not frame or self._frames % TEXT_EVERY == 0:
+            self.readout.setText(view.readout(self.live))
+        if tab:
+            self._draw_live_tab()
+
+    def _draw_body(self) -> None:
+        live = self.live
+        r = live.record
+        t, y = r.window(TABLE_TRAIL if live.on_table else TRAIL_SECONDS)
+        row = live.last()
+        trail = y[thin(t.size, TRAIL_POINTS), AXIS]
+        if live.on_table:
+            self.view.draw(
+                row[AXIS],
+                row[3:6],
+                row[view.MOMENTUM],
+                trail,
+                row[view.CENTRE],
+                y[thin(t.size, TRAIL_POINTS), view.CENTRE],
+                y[:, CONTACT],
+                np.array([row[view.COL["fx"]], row[view.COL["fy"]]]),
             )
-        self.readout.setText(nod)
-
-    def _launch_rates(self) -> np.ndarray:
-        """ω in the body's axes when let go: φ̇₀ about the vertical, which leans θ₀ from the axis about the body's
-        x axis, and ω₃ about the axis."""
-        m = self.motion
-        return np.array([0.0, m.precession * math.sin(m.tilt), m.spin])
-
-    def _show_skewed_forms(self) -> None:
-        """The readout for an asymmetric top: what's lost, and what's left in closed form."""
-        m = self.motion
-        top = m.top
-        i1, i2, i3 = top.moments
-        middle = min(i1, i2) < i3 < max(i1, i2)
-        parts = [
-            "I₁ ≠ I₂: an asymmetric top. ω₃ isn't kept, so there's no effective potential for the tilt, no turning "
-            "points and no nutation period in closed form: only the energy and L·ẑ are kept."
-        ]
-        if top.weight_moment == 0:
-            free = FreeSpin.of(top, self._launch_rates())
-            parts.append(
-                "Without gravity Euler–Poinsot's solution holds: ω in the body goes as Jacobi's cn, sn and dn "
-                + (f"(k² = {sig(free.k2, 4)})" if free.k2 < 0.999 else f"(1 − k² = {sig(1 - free.k2, 2)})")
-                + f", back every {sig(free.period, 4)} s"
-                + (
-                    f"; spun about its middle axis, it flips over every {sig(0.5 * free.period, 4)} s."
-                    if middle
-                    else "."
-                )
-            )
-        elif middle:
-            parts.append("Spun about its middle axis, with gravity, it tumbles: chaos (the Chaos tab).")
         else:
-            parts.append("With gravity no closed form is left at all: the Chaos tab shows whether it stays regular.")
-        self.readout.setText(" ".join(parts))
+            self.view.draw(row[AXIS], row[3:6], row[view.MOMENTUM], trail)
 
-    def _show_table_forms(self) -> None:
-        """The readout on a table: Jellett's constant and where it takes the top; why it stopped, if it did."""
-        rt = self.round
-        assert rt is not None  # only on a table
-        m = self.motion
-        J = rt.jellett(m.spin, m.tilt)
-        least = math.degrees(rt.least_tilt(J))
-        parts = [
-            f"Jellett's J = I₃ω₃(a + R cos θ₀) = {sig(J * 1e4)} kg·cm²/s stays put while friction takes energy out, so "
-            f"it heads for E<sub>J</sub>'s least, at {sig(least)}°."
-        ]
-        turn = rt.turning_spin()
-        if rt.offset > 0:
-            if math.isfinite(turn):
-                parts.append(
-                    f"Upright is least above {sig(turn / RPM, 4)} rpm, where J would leave it sleeping at "
-                    f"{sig(rt.end_spin(J) / RPM, 4)} rpm."
-                )
-            roll = rt.rolling_tilt()
-            if roll < 0.5 * math.pi:
-                parts.append(
-                    f"But its tip can roll instead of slide below about {sig(math.degrees(roll))}° (sin θ = "
-                    "μI₃/maR), and it stops rising there."
-                )
-            else:
-                parts.append("Its friction can make its tip roll at any tilt: it travels instead of rising.")
-        elif rt.inverts:
-            parts.append(
-                f"With 1 − α = {sig(1 - rt.alpha)} &lt; I₁/I₃ = {sig(rt.ratio)} &lt; 1 + α = {sig(1 + rt.alpha)}, "
-                f"turned over is least above {sig(turn / RPM, 4)} rpm: it would end spinning at "
-                f"{sig(rt.end_spin(J, upright=False) / RPM, 4)} rpm, the other way about its own axis."
-            )
-        elif rt.offset < 0:
-            parts.append(
-                f"I₁/I₃ = {sig(rt.ratio)} lies outside 1 ± α ({sig(1 - rt.alpha)} to {sig(1 + rt.alpha)}): turned over is "
-                "no minimum, so it doesn't turn over."
-            )
-        sim = self.sim
-        if isinstance(sim, SlidingSimulator) and sim.event is not None:
-            parts.append(f"<b>Stopped at {sig(sim.t)} s: {sim.event.value}.</b>")
-        self.readout.setText(" ".join(parts))
-        hi = 180.0 if self.view.ball else min(math.degrees(rt.rim_tilt()) + 2.0, 180.0)
-        self.tilt_plot.setYRange(0.0, hi, padding=0)
+    def _turns(self) -> tuple[float, float]:
+        """The turning points it has now (degrees; NaN on a table)."""
+        live = self.live
+        if live.on_table:
+            return math.nan, math.nan
+        row = live.last()
+        pv = view.potential_view(live.motion.top, row[view.MOMENTUM], row[AXIS], float(row[view.COL["energy"]]))
+        return pv.turns
 
-    def _draw_table_now(self) -> None:
-        s = self.table_samples(TRACK_SPAN)
-        i0 = int(np.searchsorted(s.t, s.t[-1] - TABLE_TRAIL))
-        trail = slice(i0, None, max(1, -(-(s.t.size - i0) // TRAIL_POINTS)))
-        self.view.draw(
-            s.axis[-1],
-            s.mark[-1],
-            s.momentum[-1],
-            s.axis[trail],
-            s.centre[-1],
-            s.centre[trail],
-            s.contact[trail],
-            s.friction[-1],
-        )
-        t, y = self.slides.window(SLIDE_TILT_SPAN)
-        self.tilt_item.setData(t, np.degrees(np.arccos(np.clip(y[:, 2], -1, 1))))
-        t1 = max(float(t[-1]), 10.0)
-        self.tilt_plot.setXRange(max(0.0, t1 - SLIDE_TILT_SPAN), t1, padding=0)
-
-    def _draw_now(self) -> None:
-        if self.round is not None:
-            self._draw_table_now()
-            return
-        n = self.history.size
-        if n:
-            last = self.history.y[n - 1]
-            axis, mark_, momentum = last[0:3], last[3:6], last[7:10]
-        else:
-            th = self.motion.tilt
-            axis = np.array([0.0, -math.sin(th), math.cos(th)])
-            mark_ = np.array([1.0, 0.0, 0.0])
-            momentum = self.motion.angular_momentum()
-        trail = np.zeros((0, 3))
-        skewed = not self.motion.top.symmetric
-        if n:
-            mean = abs(self.motion.mean_precession())
-            span = min(2 * math.pi / mean, 20.0) if mean > 1e-9 else 3 * self.motion.nutation_period()
-            t, y = self.history.window(SKEW_TRAIL if skewed else span)
-            trail = y[thin(t.size, TRAIL_POINTS), 0:3]
-        self.view.draw(axis, mark_, momentum, trail)
-        self.start_hint.waiting(n == 0)
-        if skewed:
-            self._skewed_tilt()
-            return
-        if n:
-            window = min(NODS * self.motion.nutation_period(), 20.0)
-            t, y = self.history.window(window)
-            self.tilt_item.setData(t, np.degrees(np.arccos(np.clip(y[:, 2], -1, 1))))
-            t1 = max(float(t[-1]), window)
-            self.tilt_plot.setXRange(t1 - window, t1, padding=0)
-        else:
-            self.tilt_item.setData([], [])
-            self.tilt_plot.setXRange(0, min(NODS * self.motion.nutation_period(), 20.0), padding=0)
-        hi, lo = (math.degrees(v) for v in self.motion.turning())
-        pad = max(0.15 * (lo - hi), 0.05 * max(hi, 1.0), 0.05)
-        self.tilt_plot.setYRange(hi - pad, lo + pad, padding=0)
-
-    def _skewed_tilt(self) -> None:
-        """An asymmetric top's tilt, the last few seconds, ranged to what it has done (no turning points)."""
-        t, y = self.history.window(SKEW_TILT)
-        if not t.size:
-            self.tilt_item.setData([], [])
-            return
-        theta = np.degrees(np.arccos(np.clip(y[:, 2], -1, 1)))
+    def _draw_tilt(self) -> None:
+        live = self.live
+        span = TABLE_SECONDS if live.on_table else TILT_SECONDS
+        t, y = live.record.window(span)
+        theta = np.degrees(np.arccos(np.clip(y[:, 2], -1.0, 1.0)))
         self.tilt_item.setData(t, theta)
-        t1 = max(float(t[-1]), SKEW_TILT)
-        self.tilt_plot.setXRange(t1 - SKEW_TILT, t1, padding=0)
-        lo, hi = float(theta.min()), float(theta.max())
-        pad = max(0.1 * (hi - lo), 0.5)
+        end = max(float(t[-1]) if t.size else 0.0, span)
+        self.tilt_plot.setXRange(end - span, end, padding=0)
+        self.marks.draw(live.edits, end - span)
+        turns = self._turns()
+        for line, th in zip(self.turn_lines, turns):
+            line.setVisible(math.isfinite(th))
+            if math.isfinite(th):
+                line.setPos(th)
+        seen = [float(theta.min()), float(theta.max())] if theta.size else [0.0, 90.0]
+        seen += [th for th in turns if math.isfinite(th)]
+        lo, hi = min(seen), max(seen)
+        pad = max(0.15 * (hi - lo), 0.5)
         self.tilt_plot.setYRange(max(lo - pad, 0.0), min(hi + pad, 180.0), padding=0)
 
     @coalesce.coalesced
     def _draw_tab(self) -> None:
         i = self.tabs.currentIndex()
-        if i == TAB_CHAOS:
-            self._draw_chaos()
-            return
-        if self.round is not None:
-            if i == TAB_POTENTIAL:
-                self._draw_energy()
-            elif i == TAB_PATH:
-                self._draw_track()
-            elif i == TAB_CHECK:
-                self._draw_ledger()
-            elif i == TAB_COMPONENTS:
-                self._draw_components()
-            return
-        if i == TAB_POTENTIAL:
-            self._draw_potential()
+        if i == TAB_PATH:
+            self._draw_path()
         elif i == TAB_PRECESSION:
             self._draw_precession()
-        elif i == TAB_PATH:
-            self._draw_path()
-        elif i == TAB_CHECK:
-            self._draw_check()
-        elif i == TAB_COMPONENTS:
-            self._draw_components()
+        elif i == TAB_POTENTIAL:
+            self._draw_potential()
 
     def _draw_live_tab(self) -> None:
         i = self.tabs.currentIndex()
-        if i == TAB_COMPONENTS:
-            self._frames += 1
-            self._draw_components()
-            return
-        if self.round is not None:
-            if i == TAB_POTENTIAL:
-                self._energy_dot()
-            elif i == TAB_PATH:
-                self._track_trace()
-            elif i == TAB_CHECK:
-                self._frames += 1
-                self._draw_ledger(text=self._frames % CHECK_FRAMES == 0)
-            return
-        if i == TAB_CHAOS:
-            self._frames += 1
-            if self._frames % SECTION_FRAMES == 0:
-                self._draw_chaos()
+        if i == TAB_PATH:
+            self._draw_path()
         elif i == TAB_POTENTIAL:
-            self._potential_dot()
-        elif i == TAB_PATH:
-            self._path_trace()
-        elif i == TAB_CHECK:
-            self._frames += 1
-            self._draw_check(text=self._frames % CHECK_FRAMES == 0)
-
-    # ------------------------------------------------------------- components
-    def _component_samples(self):
-        """(t, axis, mark, L, τ, moments) over the span picked, thinned to CHECK_POINTS; None before a run."""
-        span = self.components.span()
-        if self.round is None:
-            buffer = self.history
-        else:
-            buffer = self.slides
-        n = buffer.size
-        if n < 2:
-            return None
-        t, y = buffer.t[:n], buffer.y[:n]
-        first = 0 if span is None else int(np.searchsorted(t, t[-1] - span))
-        k = slice(first, n, max(1, -(-(n - first) // CHECK_POINTS)))
-        t, y = t[k], y[k]
-        axis, mark = y[:, 0:3], y[:, 3:6]
-        if self.round is None:
-            top = self.motion.top
-            return t, axis, mark, y[:, 7:10], gravity_torque(axis, top.weight_moment), top.moments
-        rt = self.round
-        torque = contact_torque(y[:, 6:9], y[:, 9:11], y[:, 14], y[:, 15:17])
-        return t, axis, mark, y[:, 17:20], torque, (rt.central, rt.central, rt.polar)
-
-    def _draw_components(self) -> None:
-        tab = self.components
-        show = tab.show_box.currentIndex()
-        frame = FRAMES[tab.frame_box.currentIndex()]
-        data = self._component_samples()
-        if data is None:
-            tab.clear("Start the top to see its components.")
-            return
-        t, axis, mark, momentum, torque, moments = data
-        axes = frame_axes(axis, mark, frame)
-        if show == SHOW_I:
-            in_axes = inertia_in(axis, mark, moments, axes)
-        else:
-            vector = (
-                angular_velocity(axis, mark, momentum, moments)
-                if show == SHOW_W
-                else momentum
-                if show == SHOW_L
-                else torque
-            )
-            in_axes = in_frame(vector, axes)
-        tab.draw(t, series(show, AXIS_NAMES[frame], in_axes), self._components_note(show, frame))
-        if not self.running or self._frames % SNAPSHOT_FRAMES == 0:
-            self._draw_snapshot()
-
-    def snapshot_now(self):
-        """The `Snapshot` the tab shows: at the instant dragged to (paused), else the latest with two samples after
-        it; None before a run. Only the five samples around it are read (the torque is worked out per sample)."""
-        buffer = self.history if self.round is None else self.slides
-        n = buffer.size
-        if n < 2:
-            return None
-        t = buffer.t[:n]
-        if self._snap_t is None or self.running:
-            k = max(n - 3, 0)
-        else:
-            k = int(min(np.searchsorted(t, self._snap_t), n - 1))
-        near = slice(max(k - 2, 0), min(k + 3, n))
-        t, y = t[near], buffer.y[near]
-        axis, mark = y[:, 0:3], y[:, 3:6]
-        if self.round is None:
-            top = self.motion.top
-            momentum, torque, moments = y[:, 7:10], gravity_torque(axis, top.weight_moment), top.moments
-        else:
-            rt = self.round
-            momentum, moments = y[:, 17:20], (rt.central, rt.central, rt.polar)
-            torque = contact_torque(y[:, 6:9], y[:, 9:11], y[:, 14], y[:, 15:17])
-        frame = FRAMES[self.components.frame_box.currentIndex()]
-        return snapshot(t, axis, mark, momentum, torque, moments, frame, k - near.start)
-
-    def _draw_snapshot(self) -> None:
-        s = self.snapshot_now()
-        if s is None:
-            self.components.set_snapshot(None, "")
-            return
-        self.components.set_snapshot(
-            s.t,
-            snapshot_html(
-                s,
-                WHERE[s.kind],
-                frame_note="AᵀB is a turn by ψ about e₃.",
-                turning_note="precession and nodding, not the spin",
-            ),
-        )
-
-    def _on_snapshot_dragged(self, t: float) -> None:
-        self._snap_t = t
-        self._draw_snapshot()
-
-    def _components_note(self, show: int, frame: Frame) -> str:
-        """What to look for in this plot."""
-        table = self.round is not None
-        symmetric = table or self.motion.top.symmetric
-        free = not table and self.motion.top.weight_moment == 0
-        if show == SHOW_I:
-            return {
-                Frame.BODY: "Constant: the mass doesn't move in the body's own axes, which is why Euler's equations "
-                "are written in them. The products of inertia are zero: these are its principal axes.",
-                Frame.SPACE: "In fixed axes I = R I<sub>body</sub> R<sup>T</sup> changes as the body turns, and "
-                "products of inertia appear. "
-                + (
-                    "Here only the axis's tilt and precession change it: spinning about its own axis maps a "
-                    "symmetric top onto itself."
-                    if symmetric
-                    else "The rectangle's spin changes it too: its two moments across the axis differ."
-                ),
-                Frame.AXIS: "Constant: the axis frame keeps up with the axis, and the spin about it maps a symmetric "
-                "top onto itself."
-                if symmetric
-                else "It swings at twice the spin: the rectangle's two moments across the axis take turns.",
-            }[frame]
-        where = {
-            Frame.SPACE: "In fixed axes, z up.",
-            Frame.BODY: "In the body's axes (e₁ the mark, e₃ the axis), turning with the top, spin and all: the "
-            "components swing at the spin rate.",
-            Frame.AXIS: "In the axis frame (e₃ the axis, e₁ horizontal across it), which follows the axis but not "
-            "the spin.",
-        }[frame]
-        if show == SHOW_W:
-            what = (
-                "ω = I<sup>−1</sup>L isn't along L, as I₃ ≠ I₁: compare L in the same axes. Its part along the "
-                "axis, ω₃, is the spin."
-            )
-        elif show == SHOW_L:
-            what = (
-                "No torque: L stays fixed in space, and only its components in turning axes change."
-                if free
-                else "The table's forces at the contact turn L about G, and friction changes its size."
-                if table
-                else "dL/dt = τ. Gravity's moment is horizontal, so L's vertical part stays put while the rest turns "
-                "with the precession."
-            )
-        else:
-            what = (
-                "The normal force and friction at the contact P, about G: (P − G) × F. Gravity acts at G and has none."
-                if table
-                else "Gravity's moment about the tip, mgl e₃ × (−ẑ): always horizontal and across the axis, so it "
-                "has no part along the axis (ω₃ stays) or up (L<sub>z</sub> stays)."
-            )
-        return f"{what} {where}"
-
-    # ------------------------------------------------------------- on a table
-    def _draw_energy(self) -> None:
-        rt = self.round
-        assert rt is not None  # only on a table
-        m = self.motion
-        J = rt.jellett(m.spin, m.tilt)
-        hi = rt.rim_tilt()
-        theta = np.linspace(0.0, hi, 500)
-        least = rt.least_energy(J, theta)
-        self.potential_item.setData(np.degrees(theta), least)
-        for line in (*self.potential_turns, self.energy_line):
-            line.hide()
-        start = self._launch_energy
-        top, base = max(start, float(np.max(least))), float(np.min(least))
-        pad = 0.08 * max(top - base, 1e-9 * abs(top))
-        self.potential_plot.setXRange(0.0, math.degrees(hi), padding=0)
-        self.potential_plot.setYRange(base - pad, top + pad, padding=0)
-        where = math.degrees(rt.least_tilt(J))
-        self.potential_note.setText(
-            f"J = {sig(J * 1e4)} kg·cm²/s. E<sub>J</sub> is least at {sig(where)}°: upright it is {fmt(float(least[0]), 'J')}"
-            + (f", turned over {fmt(float(least[-1]), 'J')}." if self.view.ball else ".")
-            + f" Let go, it has {fmt(start, 'J')}."
-        )
-        self._energy_dot()
-
-    def _energy_dot(self) -> None:
-        n = self.slides.size
-        y = self.slides.y[:n]
-        k = thin(n, 2000)
-        theta = np.degrees(np.arccos(np.clip(y[k, 2], -1, 1)))
-        self.potential_trace.setData(theta, y[k, 11])
-        last = y[n - 1]
-        self.potential_now.setData([math.degrees(math.acos(min(1.0, max(-1.0, float(last[2])))))], [float(last[11])])
-
-    def _draw_track(self) -> None:
-        self._track_span = None
-        self.path_note.setText(
-            f"From above, in mm, the last {sig(TRACK_SPAN, 6)} s: where the tip has touched the table (solid) and where its "
-            "center of mass has been (dotted). Sliding, the tip scrawls; rolling, it runs round smooth curves."
-        )
-        self._track_trace()
-
-    def _track_trace(self) -> None:
-        s = self.table_samples(TRACK_SPAN)
-        k = thin(s.t.size, TRACK_POINTS)
-        tip, centre = 1000 * s.contact[k], 1000 * s.centre[k, :2]
-        self.path_item.setData(tip[:, 0], tip[:, 1])
-        self.path_circles.setData(centre[:, 0], centre[:, 1])
-        self.path_now.setData([tip[-1, 0]], [tip[-1, 1]])
-        both = np.concatenate([tip, centre])
-        lo, hi = both.min(axis=0), both.max(axis=0)
-        span = self._track_span
-        if span is None or np.any(lo < np.array(span[:2]) - span[2]) or np.any(hi > np.array(span[:2]) + span[2]):
-            mid = 0.5 * (lo + hi)
-            half = max(0.65 * float(np.max(hi - lo)), 5.0)
-            self._track_span = (float(mid[0]), float(mid[1]), half)
-            self.path_plot.setRange(
-                xRange=(mid[0] - half, mid[0] + half), yRange=(mid[1] - half, mid[1] + half), padding=0
-            )
-
-    def _draw_ledger(self, text: bool = True) -> None:
-        rt = self.round
-        assert rt is not None  # only on a table
-        s = self.table_samples()
-        start, J0 = self._launch_energy, self._launch_jellett
-        ledger = (s.energy + s.work - start) / start
-        drift = (s.jellett - J0) / (abs(J0) or 1.0)
-        self.energy_item.setData(s.t, ledger)
-        self.momentum_item.setData(s.t, drift)
-        self._fit_check(s.t, ledger, drift)
-        if not text:
-            return
-        sim = self.sim
-        assert isinstance(sim, SlidingSimulator)  # on a table
-        axis, L = s.axis[-1], s.momentum[-1]
-        along = float(L @ axis)
-        spin = along / rt.polar
-        above = L[2] / rt.central + (1 / rt.polar - 1 / rt.central) * along * axis[2]
-        parts = [
-            f"h = {sig(sim.h * 1e3)} ms. Jellett's J held to {sig(np.max(np.abs(drift)), 2)} of itself, and the energy "
-            f"with friction's work to {sig(np.max(np.abs(ledger)), 2)}. Friction has taken {sig(100 * s.work[-1] / start)} % "
-            f"of it. The table pushed up with at least {sig(s.normal.min() / rt.weight)} mg.",
-            f"Now at {sig(math.degrees(math.acos(min(1.0, max(-1.0, float(axis[2]))))))}°, slipping at "
-            f"{sig(1000 * s.slip[-1])} mm/s, spinning at {sig(spin / RPM, 4)} rpm about its axis ({sig(above / RPM, 4)} rpm "
-            "seen from above).",
-            f"Upright, J would leave it {sig(rt.end_spin(J0) / RPM, 4)} rpm"
-            + (
-                f"; turned over, {sig(rt.end_spin(J0, upright=False) / RPM, 4)} rpm seen from above."
-                if self.view.ball
-                else "."
-            ),
-        ]
-        if sim.event is not None:
-            parts.append(f"Stopped at {sig(sim.t)} s: {sim.event.value}.")
-        self.check_note.setText(" ".join(parts))
-
-    # ------------------------------------------------------------- in the cup
-    def _draw_potential(self) -> None:
-        m = self.motion
-        for line in (*self.potential_turns, self.energy_line):
-            line.show()
-        self.potential_trace.setData([], [])
-        hi, lo = m.turning()
-        span = max(lo - hi, math.radians(2.0))
-        a, b = max(hi - 1.5 * span, math.radians(0.2)), min(lo + 1.5 * span, math.radians(179.8))
-        theta = np.linspace(a, b, 600)
-        U = m.effective_potential(theta)
-        self.potential_item.setData(np.degrees(theta), U)
-        self.energy_line.setPos(m.energy)
-        for line, th in zip(self.potential_turns, (hi, lo)):
-            line.setPos(math.degrees(th))
-        inside = U[(theta >= hi - 0.5 * span) & (theta <= lo + 0.5 * span)]
-        top = max(float(np.max(inside)) if inside.size else m.energy, m.energy)
-        base = float(np.min(U))
-        pad = 0.15 * max(top - base, 1e-9 * max(abs(top), 1e-12))
-        self.potential_plot.setXRange(math.degrees(a), math.degrees(b), padding=0)
-        self.potential_plot.setYRange(base - pad, top + pad, padding=0)
-        self._potential_dot()
-        top_ = m.top
-        if top_.weight_moment > 0:
-            sleeps = abs(m.spin) > top_.sleeping_spin
-            self.potential_note.setText(
-                f"E' = {fmt(m.energy, 'J')}. Upright it {'sleeps' if sleeps else 'would fall'}: "
-                f"|ω₃| = {sig(abs(m.spin) / RPM, 4)} rpm against the {sig(top_.sleeping_spin / RPM, 4)} rpm that "
-                "I₃ω₃ &gt; 2√(I₁mgl) asks."
-            )
-        else:
-            self.potential_note.setText(f"E' = {fmt(m.energy, 'J')}. No gravity: U is the precession's energy alone.")
-
-    def _potential_dot(self) -> None:
-        n = self.history.size
-        if not n:
-            th = self.motion.tilt
-        else:
-            th = math.acos(min(1.0, max(-1.0, float(self.history.y[n - 1, 2]))))
-        self.potential_now.setData([math.degrees(th)], [float(self.motion.effective_potential(th))])
-
-    def _draw_precession(self) -> None:
-        m = self.motion
-        top, th = m.top, m.tilt
-        here = abs(m.spin) / RPM
-        least = least_spin(top, th) / RPM
-        hi = max(4.0 * here, 3.0 * least, 100.0)
-        rpm = np.geomspace(max(least * 1.0005, hi / 1e3), hi, 400)
-        pairs = np.array([steady_precession(top, r * RPM, th) for r in rpm])
-        slow, fast = (np.where(np.abs(v) > 0, np.abs(v), np.nan) for v in pairs.T)
-        p = top.polar * rpm * RPM
-        self.slow_item.setData(rpm, slow, connect="finite")
-        self.fast_item.setData(rpm, fast, connect="finite")
-        self.slow_guess.setData(rpm, top.weight_moment / p if top.weight_moment > 0 else np.full_like(rpm, np.nan))
-        c = math.cos(th)
-        self.fast_guess.setData(rpm, p / (top.transverse * c) if c > 1e-9 else np.full_like(rpm, np.nan))
-        self.least_line.setPos(least if least > 0 else -1.0)
-        self.least_line.setVisible(least > 0)
-        s, f = steady_precession(top, m.spin, th)
-        on = math.isfinite(s) and s != 0
-        self.precession_now.setData([here] if on else [], [abs(s)] if on else [])
-        self.precession_plot.setXRange(0, hi, padding=0)
-        self.precession_plot.setLabel("bottom", "Spin |ω₃| (rpm)")
-        if top.weight_moment <= 0:
-            self.precession_note.setText(
-                f"No gravity: no slow precession, and the fast one, {sig(abs(f), 4)} rad/s at {sig(here, 4)} rpm, is the free "
-                "top's wobble."
-                if math.isfinite(f)
-                else "No gravity and lying flat: no steady precession but the spin."
-            )
-        elif least > 0 and here < least:
-            self.precession_note.setText(
-                f"At {sig(math.degrees(th), 4)}° it needs {sig(least, 4)} rpm to precess steadily; at {sig(here, 4)} rpm it "
-                "can only nod."
-            )
-        else:
-            fast_text = f" and {sig(abs(f), 4)}" if math.isfinite(f) else ""
-            self.precession_note.setText(
-                f"At {sig(math.degrees(th), 4)}° and {sig(here, 4)} rpm: {sig(abs(s), 4)}{fast_text} rad/s (the estimates "
-                f"{sig(top.weight_moment / (top.polar * abs(m.spin)), 4)}"
-                + (f" and {sig(top.polar * abs(m.spin) / (top.transverse * c), 4)}" if c > 1e-9 else "")
-                + ")."
-                + (f" Under {sig(least, 4)} rpm (dotted) it can't." if least > 0 else "")
-            )
+            self._draw_potential()
 
     def _draw_path(self) -> None:
-        if not self.motion.top.symmetric:
+        pv = view.path_view(self.live)
+        k = thin(pv.x.size, PATH_POINTS)
+        if pv.track:
+            self.path_item.setData(1000 * pv.x[k], 1000 * pv.y[k])
+            self.path_now.setData([1000 * pv.now[0]], [1000 * pv.now[1]])
             self.path_circles.setData([], [])
-            self.path_plot.setRange(xRange=(-1.05, 1.05), yRange=(-1.05, 1.05), padding=0)
-            self.path_note.setText(
-                f"From above, the last {sig(SKEW_PATH, 6)} s. With no turning points to draw it against, the path no longer "
-                "keeps between two circles."
-            )
-            self._path_trace()
+            self.path_note.setText("The tip's track on the table (mm), since the last change.")
             return
-        ring = np.linspace(0, 2 * math.pi, 241)
+        self.path_item.setData(pv.x[k], pv.y[k])
+        self.path_now.setData([pv.now[0]], [pv.now[1]])
+        ring = np.linspace(0.0, 2 * math.pi, 121)
         xs, ys = [], []
-        for th in self.motion.turning():
-            xs += list(math.sin(th) * np.cos(ring)) + [np.nan]
-            ys += list(math.sin(th) * np.sin(ring)) + [np.nan]
-        self.path_circles.setData(xs, ys)
-        reach = max(math.sin(th) for th in self.motion.turning())
-        if max(self.motion.turning()) > math.pi / 2:
-            reach = 1.0
-        span = max(1.1 * reach, 0.02)
-        self.path_plot.setRange(xRange=(-span, span), yRange=(-span, span), padding=0)
+        for th in self._turns():
+            if math.isfinite(th):
+                r = math.sin(math.radians(th))
+                xs += [*(r * np.cos(ring)), np.nan]
+                ys += [*(r * np.sin(ring)), np.nan]
+        self.path_circles.setData(np.array(xs), np.array(ys))
         self.path_note.setText(
-            f"From above, the last two turns: {self.motion.path().value}. Let go at the bottom of the plot, it "
-            + (
-                f"precesses {'counterclockwise' if self.motion.mean_precession() > 0 else 'clockwise'}."
-                if abs(self.motion.mean_precession()) > 1e-9
-                else "doesn't precess on average: it circles L."
-            )
+            "The end of the axis from above since the last change: a circle is steady precession; waves, cusps or "
+            "loops, nodding as it goes."
         )
-        self._path_trace()
 
-    def _path_trace(self) -> None:
-        n = self.history.size
-        if not n:
-            self.path_item.setData([], [])
-            self.path_now.setData([], [])
-            return
-        mean = abs(self.motion.mean_precession())
-        if not self.motion.top.symmetric:
-            span = SKEW_PATH
+    def _draw_precession(self) -> None:
+        live = self.live
+        points = self.log.points
+        self.points_item.setData([p.spin for p in points], [abs(p.rate) for p in points])
+        if self.show_theory.isChecked() and not live.on_table:
+            row = live.last()
+            tilt = math.degrees(math.acos(max(-1.0, min(1.0, float(row[AXIS][2])))))
+            most = max([abs(p.spin) for p in points] + [abs(self.spin.value()), 100.0]) * 2.0
+            pv = view.precession_view(live.motion.top, tilt, points, most)
+            self.slow_item.setData(pv.spin, pv.slow)
+            self.fast_item.setData(pv.spin, pv.fast)
         else:
-            span = min(4 * math.pi / mean, 40.0) if mean > 1e-9 else 6 * self.motion.nutation_period()
-        _, y = self.history.window(span)
-        k = thin(len(y), PATH_POINTS)
-        self.path_item.setData(y[k, 0], y[k, 1])
-        self.path_now.setData([y[-1, 0]], [y[-1, 1]])
-
-    def _skewed_check(self, t: np.ndarray, y: np.ndarray, scale_e: float, scale_l: float) -> None:
-        """An asymmetric top's check: what's kept, ω₃ not, and without gravity Jacobi's ω."""
-        m = self.motion
-        top = m.top
-        spin = np.sum(y[:, 7:10] * y[:, 0:3], axis=1) / top.polar / RPM
-        parts = [
-            f"h = {sig(self.sim.h * 1e3)} ms. Largest energy error {sig(np.max(np.abs(y[:, 6] - m.total_energy)) / scale_e, 2)}"
-            f"{' mgl' if top.weight_moment > 0 else ' of it'}, L·ẑ's {sig(np.max(np.abs(y[:, 9] - m.vertical_momentum)) / scale_l, 2)} "
-            f"of I₃ω₃. ω₃ isn't kept: it has run between {sig(spin.min(), 4)} and {sig(spin.max(), 4)} rpm."
-        ]
-        if top.weight_moment == 0:
-            omega = body_rates(y[:, 0:3], y[:, 3:6], y[:, 7:10], top)
-            exact = FreeSpin.of(top, self._launch_rates()).omega(t)
-            error = np.max(np.linalg.norm(omega - exact, axis=1)) / max(abs(m.spin), 1e-12)
-            parts.append(f"ω in the body against Euler–Poinsot's (Jacobi's cn, sn, dn): within {sig(error, 2)} of ω₃.")
-        self.check_note.setText(" ".join(parts))
-
-    def _draw_chaos(self) -> None:
-        """The Poincaré section and the two tops' separation."""
-        n = self.section.size
-        self.section_item.setData(self.section.y[:n, 0], self.section.y[:n, 1])
-        a = self.apart.size
-        t, d = self.apart.t[:a], self.apart.y[:a, 0]
-        keep = d > 0
-        self.apart_item.setData(t[keep], d[keep])
-        if a:
-            self.apart_plot.setXRange(0.0, max(float(t[-1]), 1.0), padding=0)
-        self.apart_plot.setYRange(math.log10(TWIN) - 1, math.log10(2.5), padding=0)
-        now = float(d[-1]) if a else TWIN
-        symmetric = self.motion.top.symmetric
-        self.chaos_note.setText(
-            f"{n} peaks of the tilt so far. "
-            + (
-                "A symmetric top keeps ω₃, so its points lie on one line."
-                if symmetric
-                else "Closed curves: the motion is regular; a scatter that fills an area: chaos."
+            self.slow_item.setData([], [])
+            self.fast_item.setData([], [])
+        most = max([abs(p.spin) for p in points] + [abs(self.spin.value()), 100.0])
+        self.precession_plot.setXRange(0.0, 1.2 * most, padding=0)
+        if points:
+            p = points[-1]
+            self.precession_note.setText(
+                f"Your latest point: {sig(p.spin, 4)} rpm, {sig(abs(p.rate), 4)} rad/s at about {sig(p.tilt, 3)}° "
+                f"({len(points)} point{'s' if len(points) != 1 else ''}). Let it run 3 s after each change for "
+                "another."
             )
-            + f" Below, a second top let go {sig(TWIN, 6)} rad further over: {sig(now, 2)} rad apart now. Regular motion "
-            "drifts apart slowly, in proportion to the time; chaos doubles the gap over and over, a straight line on "
-            "this log scale, until they're as far apart as two axes can be."
-        )
-
-    def _fit_check(self, t: np.ndarray, *errors: np.ndarray) -> None:
-        """The Check plot's ranges: the errors' span held (`SteadyRange`), the time from 0 grown as the run goes."""
-        if not t.size:
-            return
-        self.check_range.fit(min(float(np.min(e)) for e in errors), max(float(np.max(e)) for e in errors))
-        t1 = float(t[-1])
-        if t1 > self._check_t or t1 < 0.5 * self._check_t:
-            self._check_t = max(1.25 * t1, 1.0)
-            self.check_plot.setXRange(0.0, self._check_t, padding=0)
-
-    def _draw_check(self, text: bool = True) -> None:
-        n = self.history.size
-        m = self.motion
-        top = m.top
-        scale_e = top.weight_moment if top.weight_moment > 0 else max(abs(m.total_energy), 1e-12)
-        scale_l = max(abs(m.spin_momentum), 1e-12)
-        if not n:
-            self.energy_item.setData([], [])
-            self.momentum_item.setData([], [])
-            self.check_range.reset()
-            self._check_t = 0.0
-            self.check_note.setText("Run it to compare.")
-            return
-        t, y = self.history.t[:n], self.history.y[:n]
-        energy = (y[:, 6] - m.total_energy) / scale_e
-        self.energy_item.setData(t, energy)
-        along = np.sum(y[:, 7:10] * y[:, 0:3], axis=1)
-        drift = np.abs(y[:, 9] - m.vertical_momentum) / scale_l
-        if top.symmetric:
-            drift = np.maximum(drift, np.abs(along - m.spin_momentum) / scale_l)
-        self.momentum_item.setData(t, drift)
-        self._fit_check(t, energy, drift)
-        if not text:
-            return
-        if not top.symmetric:
-            self._skewed_check(t, y, scale_e, scale_l)
-            return
-        theta, phi = tilt_and_azimuth(y[:, 0:3])
-        parts = [
-            f"h = {sig(self.sim.h * 1e3)} ms. Largest energy error {sig(np.max(np.abs(y[:, 6] - m.total_energy)) / scale_e, 2)} mgl."
-        ]
-        hi, lo = (math.degrees(v) for v in m.turning())
-        parts.append(
-            f"Tilt run between {sig(math.degrees(theta.min()), 4)}° and {sig(math.degrees(theta.max()), 4)}° "
-            f"(closed form {sig(hi, 4)}° and {sig(lo, 4)}°)."
-        )
-        T = m.nutation_period()
-        if not m.steady and t[-1] - t[0] > 2 * T:
-            whole = int((t[-1] - t[0]) / T)
-            i = min(int(np.searchsorted(t, t[0] + whole * T)), n - 1)
-            rate = (phi[i] - phi[0]) / (t[i] - t[0])
-            parts.append(
-                f"Over {whole} whole nods it precessed at {sig(rate, 4)} rad/s on average (closed form "
-                f"{sig(m.mean_precession(), 4)})."
+        else:
+            self.precession_note.setText(
+                "Let it run 3 s and its precession lands here as a point; change its spin (on the rim, or let it go "
+                "again) and let it run for another."
             )
-        self.check_note.setText(" ".join(parts))
+
+    def _draw_potential(self) -> None:
+        live = self.live
+        row = live.last()
+        if live.on_table:
+            table = live.table
+            assert table is not None, "on a table"
+            pv = view.table_potential_view(
+                table, float(row[view.COL["jellett"]]), row[AXIS], float(row[view.COL["energy"]])
+            )
+            self.potential_item.setData(pv.theta, pv.U)
+            t, y = live.since_change()
+            k = thin(t.size, 2000)
+            self.potential_trace.setData(np.degrees(np.arccos(np.clip(y[k, 2], -1.0, 1.0))), y[k, view.COL["energy"]])
+            self.energy_line.hide()
+            for line in self.potential_turns:
+                line.hide()
+            self.potential_now.setData([pv.now], [pv.level])
+            self.potential_plot.enableAutoRange()
+            self.potential_note.setText(
+                "Friction takes energy out but leaves Jellett's J, so the energy sinks onto E<sub>J</sub>, toward "
+                "its lowest point."
+            )
+            return
+        self.potential_trace.setData([], [])
+        pv = view.potential_view(live.motion.top, row[view.MOMENTUM], row[AXIS], float(row[view.COL["energy"]]))
+        lo = [th for th in pv.turns if math.isfinite(th)]
+        a = min(lo + [pv.now]) - 15.0
+        b = max(lo + [pv.now]) + 15.0
+        keep = (pv.theta >= max(a, 0.0)) & (pv.theta <= min(b, 180.0))
+        self.potential_item.setData(pv.theta[keep], pv.U[keep])
+        self.energy_line.show()
+        self.energy_line.setPos(pv.level)
+        for line, th in zip(self.potential_turns, pv.turns):
+            line.setVisible(math.isfinite(th))
+            if math.isfinite(th):
+                line.setPos(th)
+        self.potential_now.setData([pv.now], [pv.level])
+        shown = pv.U[keep]
+        if shown.size:
+            low = float(np.min(shown))
+            span = max(pv.level - low, 1e-6 * abs(low) + 1e-9)
+            self.potential_plot.setXRange(max(a, 0.0), min(b, 180.0), padding=0)
+            self.potential_plot.setYRange(low - 0.2 * span, pv.level + 1.5 * span, padding=0)
+        self.potential_note.setText(
+            "The well the tilt moves in, from what the top has now: it nods between where the curve meets its "
+            "energy (dashed). Push it or spin it, and the well moves."
+        )

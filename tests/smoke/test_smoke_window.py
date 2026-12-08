@@ -644,7 +644,7 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     for page, button in (
         (w.duffing_page, "run_button"),
         (w.rotor_page, "run_button"),
-        (w.gyroscope_page, "pause_button"),
+        (w.gyroscope_page, "run_button"),
         (w.torsional_page, "pause_button"),
     ):
         w.pages.setCurrentWidget(page)
@@ -659,9 +659,9 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     p = w.gyroscope_page
     w.pages.setCurrentWidget(p)
     p.load_trial(0)
-    assert p.running and p.loop.timer.isActive() and p.pause_button.text() == "Pause"
+    assert p.running and p.loop.timer.isActive() and p.run_button.text() == "Pause"
     p.reset()
-    assert not p.running and p.sim.t == 0.0 and p.pause_button.text() == "Start"
+    assert not p.running and p.live.t == 0.0 and p.run_button.text() == "Start"
 
     p = w.deriving_page
     w.pages.setCurrentWidget(p)
@@ -769,7 +769,7 @@ def test_notes_text_size_is_one_for_all_and_remembered(app):
 
 def test_pages_waiting_for_start_say_so_on_their_empty_plots(main_window):
     """Before Start, Duffing's strip chart and phase plane span what the run will need (not pyqtgraph's 0 to 1) and,
-    like Gyroscope's tilt plot, say that Start runs it; the word goes once it runs (#409 U-22)."""
+    say that Start runs it; the word goes once it runs (#409 U-22)."""
     from PySide6 import QtWidgets
 
     w = main_window
@@ -788,14 +788,6 @@ def test_pages_waiting_for_start_say_so_on_their_empty_plots(main_window):
     assert not any(h.isVisible() for h in page.start_hints)
     page.reset()
     assert all(h.isVisible() for h in page.start_hints)
-
-    w.show_page("gyroscope_page")
-    gyro = w.gyroscope_page
-    QtWidgets.QApplication.processEvents()
-    assert not gyro.running and gyro.start_hint.isVisible()
-    gyro.pause_button.click()
-    gyro._tick(0.05)
-    assert not gyro.start_hint.isVisible()
 
 
 def test_things_to_try_step_in_order(main_window):

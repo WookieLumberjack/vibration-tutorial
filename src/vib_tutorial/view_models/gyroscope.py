@@ -24,15 +24,117 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from ..core.gyroscope import RPM, Top, effective_potential, steady_precession, turning_points
+from ..core.gyroscope import (
+    RPM,
+    Launch,
+    Motion,
+    Top,
+    effective_potential,
+    least_spin,
+    steady_precession,
+    turning_points,
+)
 from ..core.sliding_top import RoundTop, SlidingSimulator
 from .free_body import ArrowScale, FreeBody, Outline, arrow, force
 from .live_run import after
 from .live_top import AXIS, CENTRE, COL, CONTACT, MOMENTUM, LiveTop
+from .text import fmt
+from .text import number as sig
 
 DWELL = 3.0  # s a stretch runs before its precession lands as a point
+PUSH_GAIN = 1.0  # a push's force over mg, for a drag the length of the drawn axis
+SPIN_RATE = 500.0  # rpm a second the hand on the rim spins it up or down
+G_HAND = 9.81  # m/s²: the push's scale (its weight on Earth, whatever g is set to)
 PATH_SECONDS = 20.0  # s of the path from above, at most
 BODY = 1.2  # the top's length in the free-body diagram (its units)
+
+
+# ----------------------------------------------------------------- the hand
+def push_torque(
+    mass: float, reach: float, at: np.ndarray, drag: np.ndarray, about: np.ndarray | None = None
+) -> np.ndarray:
+    """A drag from the axis's end as the hand's push (N·m, in space, held `live_top.PUSH_TIME`): a force
+    PUSH_GAIN × mg × drag/reach at `at`, its moment about the tip (or about G, `about`, on a table)."""
+    arm = np.asarray(at, dtype=float) - (np.zeros(3) if about is None else np.asarray(about, dtype=float))
+    return PUSH_GAIN * mass * G_HAND * np.cross(arm, np.asarray(drag, dtype=float)) / reach
+
+
+def rim_torque(polar: float, spin: float, way: int) -> float:
+    """The hand on the rim (N·m about the axis): SPIN_RATE's worth, +1 `way` with the spin (up), −1 against it."""
+    return way * (1.0 if spin >= 0 else -1.0) * polar * SPIN_RATE * RPM
+
+
+# ----------------------------------------------------------------- the texts
+def info(top: Top) -> str:
+    """The top's moments and gravity's moment, and the spin it sleeps above."""
+    moments = f"I₁ = {sig(top.transverse * 1e4, 4)} kg·cm², I₃ = {sig(top.polar * 1e4, 4)} kg·cm²"
+    text = (
+        f"{moments}, mgl = {fmt(top.weight_moment, 'N·m')}. It sleeps above {sig(top.sleeping_spin / RPM, 4)} rpm."
+        if top.weight_moment > 0
+        else f"{moments}; no gravity: a free top."
+    )
+    if top.shape.name == "SQUARE":
+        text += f" A disk of radius s/√3 = {sig(top.radius * 1000 / math.sqrt(3), 4)} mm would move the same."
+    return text
+
+
+def table_info(table: RoundTop) -> str:
+    where = (
+        f"{sig(table.offset * 1000)} mm above the round tip's center."
+        if table.offset >= 0
+        else f"{sig(-table.offset * 1000)} mm below the ball's center: α = {sig(table.alpha)}."
+    )
+    return (
+        f"I₁ = {sig(table.central * 1e4, 4)} kg·cm² (about G), I₃ = {sig(table.polar * 1e4, 4)} kg·cm²; its center "
+        f"of mass {where}"
+    )
+
+
+def launch_info(motion: Motion, launch: Launch) -> str:
+    """The precession it's let go with, and the steady rates at its tilt."""
+    top = motion.top
+    slow, fast = steady_precession(top, motion.spin, motion.tilt)
+    if launch in (Launch.SLOW, Launch.FAST) and not math.isfinite(slow if launch is Launch.SLOW else fast):
+        least = least_spin(top, motion.tilt) / RPM
+        return f"No such steady precession at this tilt under {sig(least, 4)} rpm: let go at rest instead."
+    rates = ", ".join(f"{sig(r, 4)}" for r in (slow, fast) if math.isfinite(r))
+    return f"φ̇₀ = {sig(motion.precession, 4)} rad/s. Steady rates at this tilt: " + (
+        f"{rates} rad/s." if rates else "none."
+    )
+
+
+def readout(live: LiveTop) -> str:
+    """What it's doing now: in the cup the turning points it has now and its precession since the last change; on
+    a table Jellett's J and where it takes the top; then the energy's books."""
+    row = live.last()
+    e3, L = row[AXIS], row[MOMENTUM]
+    parts = []
+    if live.on_table:
+        table = live.table
+        assert table is not None, "on a table"
+        J = float(row[COL["jellett"]])
+        least = math.degrees(table.least_tilt(J))
+        parts.append(
+            f"Jellett's J = {sig(J * 1e4)} kg·cm²/s stays put while friction takes energy out, so it heads for "
+            f"E<sub>J</sub>'s least, at {sig(least)}°."
+        )
+        if live.stopped:
+            parts.append(f"<b>Stopped at {sig(live.t)} s: {live.stopped}.</b>")
+    else:
+        top = live.motion.top
+        hi, lo = potential_view(top, np.asarray(L), np.asarray(e3), float(row[COL["energy"]])).turns
+        if math.isfinite(hi) and math.isfinite(lo):
+            parts.append(
+                f"It holds at {sig(hi, 4)}°." if lo - hi < 0.01 else f"It nods between {sig(hi, 4)}° and {sig(lo, 4)}°."
+            )
+        t, y = live.since_change()
+        rate = measured_precession(t, y[:, AXIS]) if t.size and t[-1] - t[0] >= 1.0 else math.nan
+        if math.isfinite(rate):
+            parts.append(f"Since the last change it has precessed at {sig(rate, 3)} rad/s on average.")
+    books = live.energy_view()
+    if books is not None and live.t > 0:
+        parts.append(books.text)
+    return " ".join(parts)
 
 
 # ----------------------------------------------------------------- the path from above

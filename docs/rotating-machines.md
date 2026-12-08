@@ -6,7 +6,7 @@ Spinning bodies: tops, drive trains, rotors on their bearings, and diagnosing a 
 
 The pages in the order the app's tabs take them.
 
-- [Gyroscope](#gyroscope): a spinning top: Euler's equations, steady precession, nutation and the sleeping top
+- [Gyroscope](#gyroscope): a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top
 - [Torsional vibration](#torsional-vibration): a drive train of disks, shafts and gears, and its start-up
 - [Jeffcott rotor](#jeffcott-rotor): a spinning shaft: critical speeds, balancing, bearings, stability, rub
 - [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
@@ -14,36 +14,28 @@ The pages in the order the app's tabs take them.
 
 ## Gyroscope
 
-A spinning top with its tip held in a cup, from Euler's equations to the closed forms and a simulation.
-Lagrange's top keeps the spin and the angular momentum about the vertical, so the tilt moves on its own
-in an effective potential: steady precession at either root of I₁ cos θ φ'² − I₃ω₃φ' + mgl = 0, nutation
-between the turning points (the roots of a cubic, the period an elliptic integral), and the cusps, loops
-and waves the axis traces. Upright, the top sleeps above I₃ω₃ = 2√(I₁mgl). The 3D view steps the whole
-rigid body (a quaternion and L, split into gravity's moment and the free top, each exact), which doesn't
-mind the Euler angles' lock upright, and checks it against the closed forms. A square plate in place of
-the disk moves exactly as a disk of radius s/√3 does: its moment is the same about every line across its
-axis, so it is a symmetric top too. A rectangle isn't: with I₁ ≠ I₂ the spin isn't kept and every closed
-form goes. Without gravity Euler–Poinsot's solution in Jacobi's elliptic functions remains, and spun about its
-middle axis the plate flips over and back (the tennis-racket effect); with gravity there's none, and the
-*Chaos* tab's Poincaré section and two tops let go 10⁻⁸ rad apart show the motion turn chaotic. Its last section links the
-top's two precessions to the rotor's forward and backward whirl. The *Components* tab plots ω, L, τ and the inertia
-tensor as the top runs, in fixed axes, the body's or the axis frame (following the axis, not the spin): I is
-constant in the body's axes and turns in space, and L isn't along ω. Under the plot it writes out, at one
-instant, the rotation matrices that place the body, I in those axes, L = Iω and dL/dt + Ω × L = τ with the numbers;
-pause it and drag the line to pick the instant. The 3D view's *Axes* box draws the body's axes, the
-axis frame's or both on the top, so the two frames' difference, the spin about the axis, can be seen.
+Why a spinning top doesn't fall. The top runs live, its tip in a cup, and you handle it as it runs: drag the
+end of its axis to push it (it nods), hold the ring on its rim to spin it up or down, and change its mass,
+size or gravity in the boxes, its angular momentum kept, each change marked on its tilt. Beside it, the top
+cut free: its weight and the cup's push, and gravity's moment, which turns L round instead of tipping it. Its
+tabs build the ideas from the run: the *Path* the end of its axis traces from above (a circle, waves, cusps or
+loops), the *Precession* a point per steady run (let it run 3 s and its rate lands against its spin, the
+theory's two steady rates on request), and the *Potential* the well its tilt nods in, with the turning
+points it has now. Lagrange's top keeps the spin and the angular momentum about the vertical: steady
+precession at either root of I₁ cos θ φ'² − I₃ω₃φ' + mgl = 0, nutation between the turning points, and
+upright it sleeps above I₃ω₃ = 2√(I₁mgl). A square plate in place of the disk moves exactly as a disk of
+radius s/√3 does. The simulation steps the whole rigid body (a quaternion and L, gravity's moment and the
+free top each exact), your hand's couples added to gravity's, each jump booked in the energy.
 
 Out of the cup, a round tip slides on a table with Coulomb friction. Only Jellett's constant
 J = L·(a e₃ + R ẑ) survives it, so the energy sinks onto the least energy that J allows at each tilt:
-on a slippery table a disk on a round tip rises toward sleeping (until its tip starts to roll, at
-sin θ = μI₃/maR; on a rough one it rolls round a circle instead), and a tippe top turns over onto its
-top if 1 − α < I₁/I₃ < 1 + α, ending with its own spin reversed at the rate J gives.
+on a slippery table a disk on a round tip rises toward sleeping, and a tippe top turns over onto its
+top if 1 − α < I₁/I₃ < 1 + α, ending with its own spin reversed at the rate J gives. An asymmetric body
+(the tennis-racket flip) runs on the 3D rigid body page.
 
-![Gyroscope page, a rectangular plate spun about its middle axis with gravity: it tumbles, the Poincaré section's dots scatter, and two tops let go 10⁻⁸ rad apart are a radian apart within 5 s](images/gyroscope_chaos.png)
+![Gyroscope page, a tippe top on a table: a 20 g ball weighted 4.5 mm below its center, spun at 1200 rpm, turned past 150° in 2 s, its energy sinking onto the least that Jellett's constant allows](images/gyroscope_table.png)
 
-![Gyroscope page, a tippe top on a table: a 20 g ball weighted 4.5 mm below its centre, spun at 1200 rpm, has turned over in 2 s, its energy sunk onto the least that Jellett's constant allows, which is turned over](images/gyroscope_table.png)
-
-![Gyroscope page, let go at rest: a 0.5 kg disc 40 mm in radius, 30 mm up its stem, spun at 1500 rpm and let go at 30° nods between 30° and 31.48° 14.73 times a second while precessing at 2.392 rad/s, its axis tracing cusps](images/gyroscope.png)
+![Gyroscope page, let go at rest: a 0.5 kg disk 40 mm in radius, 30 mm up its stem, spun at 1500 rpm and let go at 30° nods between 30° and 31.48° while it precesses, its axis tracing cusps, the forces on it drawn beside it](images/gyroscope.png)
 
 ## Torsional vibration
 

@@ -1,5 +1,7 @@
-"""The Gyroscope page's Things to try and practice problems: its trial dataclass, the settings and the tabs it
-names, and the problems, each worked from its printed numbers with core/gyroscope.py and core/sliding_top.py.
+"""The Gyroscope page's Things to try, practice problems and notes (#478 Phase 5): its trial dataclass (the page's
+state: Defaults, trials and problems share it), the settings and the tabs it names, the eight trials, and the
+problems, each worked from its printed numbers with core/gyroscope.py and core/sliding_top.py; `NOTES_HTML`, the
+Theory, gathered without Qt.
 
 `GyroscopePage.apply_trial` applies a trial; the page re-exports `TRIALS` and `PROBLEMS`, where the practice window
 and the Theory tab look for them. `tests/numbers/test_numbers_gyroscope.py` checks the trials' numbers, `tests/test_practice.py`
@@ -19,9 +21,11 @@ from ..core.gyroscope import RPM, Launch, Motion, Shape, Top, least_spin, steady
 from ..core.practice import Prediction, Problem, Question, Requirement, kept, number, pick, rounded
 from ..core.sliding_top import RoundTop
 from ..view_models.text import number as sig
-from .links import page_link
+from . import gyroscope_figures
+from .links import load_notes, page_link
+from .trials_text import trials_html
 
-TAB_POTENTIAL, TAB_PRECESSION, TAB_PATH, TAB_COMPONENTS, TAB_CHECK, TAB_CHAOS = range(6)
+TAB_PATH, TAB_PRECESSION, TAB_POTENTIAL, TAB_THEORY = range(4)
 PLAYBACK = (0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0)
 REAL_TIME = PLAYBACK.index(1.0)
 
@@ -102,75 +106,48 @@ TRIALS = (
     GyroTrial(
         "Steady precession",
         "The same top let go already precessing at the slow steady rate, 2.39 rad/s: the root of "
-        "<m>I₁</m> cos <m>θ φ̇</m>² − <m>I₃ω₃φ̇</m> + <m>mgl</m> = 0. It doesn't nod at all, and its axis traces a circle. "
-        "<m>mgl</m>/<m>I₃ω₃</m> = 2.34 rad/s is the fast top's estimate of it.",
+        "<m>I₁</m> cos <m>θ φ̇</m>² − <m>I₃ω₃φ̇</m> + <m>mgl</m> = 0. It doesn't nod at all, and its axis traces a circle; "
+        "after a few seconds its rate lands on the Precession tab. <m>mgl</m>/<m>I₃ω₃</m> = 2.34 rad/s is the fast "
+        "top's estimate of it. Push its axis across (drag the end of it) and it nods.",
         launch=Launch.SLOW,
-    ),
-    GyroTrial(
-        "Fast precession",
-        "The quadratic's other root, 109 rad/s (17 turns a second): steady too, near <m>I₃ω₃</m>/<m>I₁</m> cos <m>θ</m> = 112 rad/s, "
-        "the free top's own wobble. Watch it at 0.05× speed.",
-        launch=Launch.FAST,
-        playback=PLAYBACK.index(0.05),
-    ),
-    GyroTrial(
-        "Pushed back",
-        "Let go precessing backward at −2 rad/s: it drops to 32.7°, and the precession turns forward on the way "
-        "down and back at the top of each nod, so the path loops. On average it still precesses forward at "
-        "2.39 rad/s.",
-        launch=Launch.SET,
-        precession=-2.0,
+        tab=TAB_PRECESSION,
         predict=Prediction(
-            "The same top let go pushed backward, against the way it precesses, at 2 rad/s. What does the tip of its axis trace?",
-            ("Cusps", "Loops", "Smooth waves", "A circle, the other way round"),
-            1,
-            why=(
-                'Cusps come from starting at rest. Pushed back, the precession turns backward at the top of each nod, and the path loops.',
-                '',
-                'Waves need it never to stop precessing forward. Pushed back, it runs backward at the top of each nod: loops.',
-                'On average it still precesses forward, at 2.39 rad/s, nodding as it goes: loops.',
-            ),
-        ),
-    ),
-    GyroTrial(
-        "Pushed along",
-        "Let go precessing forward at 1.2 rad/s, half the steady rate: it drops less, to 30.7°, and never stops "
-        "precessing, so the path waves. Faster than the steady rate (try 4 rad/s) it rises instead.",
-        launch=Launch.SET,
-        precession=1.2,
-        predict=Prediction(
-            "Let go pushed forward at 1.2 rad/s, half its steady precession rate. What does the tip of its axis trace?",
+            "Let go already turning round at the slow steady rate. What does the tip of its axis trace?",
             ("Cusps", "Loops", "Smooth waves", "A circle"),
-            2,
+            3,
             why=(
-                'Cusps come from starting at rest. Pushed forward at half the steady rate, it never stops precessing: waves.',
-                'Loops need the precession to turn backward at the top of each nod. Pushed forward, it never does.',
-                '',
-                'A circle needs the steady rate, 2.39 rad/s. At half of it, it still nods as it goes: waves.',
+                "Cusps come from starting at rest. At the steady rate it has just the push round it needs: a circle.",
+                "Loops need it let go turning backward. At the steady rate it doesn't nod at all: a circle.",
+                "Waves need it let go turning round slower or faster than the steady rate. At that rate it holds its tilt.",
+                "",
             ),
         ),
     ),
     GyroTrial(
-        "Spun slowly: deep nods",
+        "Spun slowly",
         "At 600 rpm the nods are deep, from 30° to 43.9°, and slow, 4.53 a second; the precession is 6.70 rad/s "
         "on average. The fast top's estimates (nods 2<m>I₁mgl</m> sin <m>θ</m>/(<m>I₃ω₃</m>)² = 8.7° deep, at <m>I₃ω₃</m>/2π<m>I₁</m> = 6.2 Hz) no "
-        "longer hold.",
+        "longer hold. Spin it up by the rim as it runs and watch the nods shrink.",
         spin_rpm=600.0,
         playback=PLAYBACK.index(0.25),
-    ),
-    GyroTrial(
-        "A sleeping top",
-        "Nearly upright (2°) at 1000 rpm, over the 467 rpm that <m>I₃ω₃</m> &gt; 2√(<m>I₁mgl</m>) asks: it stays up, nodding "
-        "between 2° and 2.26°. Upright, the Euler angles <m>φ</m> and <m>ψ</m> turn about the same axis, so their equations "
-        "are singular there; the simulation steps the orientation as a quaternion and doesn't notice.",
-        spin_rpm=1000.0,
-        tilt=2.0,
+        predict=Prediction(
+            "The first trial's top spun at 600 rpm instead of 1500, let go at rest at 30°. How do its nods change?",
+            ("Deeper and slower", "Shallower and faster", "Just the same", "It falls over"),
+            0,
+            why=(
+                "",
+                "Less spin is less angular momentum for gravity to turn: it dips further before it's turned, and nods more slowly.",
+                "The nods depend on the spin: with less, gravity's moment turns it further, from 30° to 43.9°, 4.53 times a second.",
+                "It still has enough spin to be turned round rather than fall: it dips to 43.9° and comes back.",
+            ),
+        ),
     ),
     GyroTrial(
         "Nearly upright at 400 rpm",
-        "At 400 rpm, under 467, upright is unstable: let go at 2°, it falls to 62.2° before it comes back up, "
-        "nearly a second a nod. A real top's spin dies away in the friction at its tip, and once under 467 rpm it "
-        "starts to wobble.",
+        "At 400 rpm, under the 467 rpm that <m>I₃ω₃</m> &gt; 2√(<m>I₁mgl</m>) asks, upright is unstable: let go at 2°, it "
+        "falls to 62.2° before it comes back up, nearly a second a nod. At 1000 rpm it sleeps, nodding between 2° "
+        "and 2.26°. A real top's spin dies away in the friction at its tip, and once under 467 rpm it starts to "
+        "wobble.",
         spin_rpm=400.0,
         tilt=2.0,
         tab=TAB_POTENTIAL,
@@ -192,34 +169,11 @@ TRIALS = (
         ),
     ),
     GyroTrial(
-        "Lying flat",
-        "At 90°, as a bicycle wheel held by one end of its axle, steady precession has the one root, "
-        "<m>mgl</m>/<m>I₃ω₃</m> = 2.34 rad/s exactly: a turn in 2.68 s. Gravity's moment mgl turns the angular momentum I₃ω₃ "
-        "round without changing its size.",
-        tilt=90.0,
-        launch=Launch.SLOW,
-    ),
-    GyroTrial(
-        "Spun the other way",
-        "At −1500 rpm it does everything in mirror: the precession is −2.39 rad/s. The precession always "
-        "turns the angular momentum toward the moment.",
-        spin_rpm=-1500.0,
-        predict=Prediction(
-            "The first trial's top, spun the other way (−1500 rpm) and let go the same way. Which way does it precess?",
-            ("The same way as before", "The opposite way", "It doesn't precess: it falls"),
-            1,
-            why=(
-                'The precession turns the angular momentum toward the moment. Spun the other way, L points the other way, and it precesses the other way.',
-                '',
-                'At −1500 rpm it has as much spin as before: it precesses just as well, the other way round.',
-            ),
-        ),
-    ),
-    GyroTrial(
         "No gravity: nutation is the free wobble",
         "With g = 0 and let go precessing at 5 rad/s, nothing acts on it, so <b>L</b> stays put, 28.5° from the "
         "vertical, and the axis turns round L once every 2π<m>I₁</m>/|<b>L</b>| = 65.0 ms. Seen from the vertical, its tilt "
-        "nods between 27.0° and 30°: nutation is this free wobble, which gravity's precession carries round.",
+        "nods between 27.0° and 30°: nutation is this free wobble, which gravity's precession carries round. Set g "
+        "back to 9.81 as it runs and watch gravity carry it round.",
         gravity=0.0,
         launch=Launch.SET,
         precession=5.0,
@@ -227,98 +181,50 @@ TRIALS = (
         tab=TAB_PATH,
     ),
     GyroTrial(
-        "A square top: just like a disk",
+        "A square top",
         "A 0.5 kg square plate 69.28 mm on a side in place of the disk: <m>I₃</m> = <m>ms</m>²/6 = 4 kg·cm², the first trial's "
         "disk's <m>mr</m>²/2 (<m>r</m> = <m>s</m>/√3 = 40 mm), and about every line across its axis <m>ms</m>²/12, that disk's <m>mr</m>²/4. So it "
         "does just what the disk did: drops to 31.5°, nods 14.7 times a second and precesses at 2.39 rad/s. Its "
         "corners make no difference; only its moments do.",
         shape=Shape.SQUARE,
         radius=0.06928,
-    ),
-    GyroTrial(
-        "A rectangle: ω₃ isn't kept",
-        "A 0.5 kg plate 100 × 40 mm, 30 mm up its stem: <m>I₁</m> = 5.17, <m>I₂</m> = 8.67 and <m>I₃</m> = 4.83 kg·cm², so <m>I₁</m> ≠ <m>I₂</m>. Its "
-        "spin <m>ω₃</m> now wanders, between 596.7 and 601.1 rpm, so the tilt has no potential of its own: it nods between "
-        "28.0° and 40.7°, which no closed form gives. It spins about its smallest moment and stays regular: the Chaos "
-        "tab's dots lie on closed curves, and a second top let go 10⁻⁸ rad further over is still only 10⁻⁷ rad away "
-        "after 20 s.",
-        shape=Shape.RECTANGLE,
-        radius=0.1,
-        breadth=0.04,
-        spin_rpm=600.0,
-        playback=PLAYBACK.index(0.25),
-        tab=TAB_CHAOS,
-    ),
-    GyroTrial(
-        "No gravity: spun about the middle axis",
-        "A plate 100 × 20 mm, 15 mm up its stem, with g = 0: <m>I₁</m> = 1.29 &lt; <m>I₃</m> = 4.33 &lt; <m>I₂</m> = 5.29 kg·cm², so it "
-        "spins about its middle axis, with nothing acting on it. It flips upside down and back, crossing the "
-        "horizontal every 0.455 s: half the period 4<m>K</m>(<m>k</m>)/<m>λ</m> = 0.910 s of Euler–Poinsot's solution in Jacobi's "
-        "elliptic functions (<m>k</m>² = 1 − 1.2 × 10⁻⁷: near the separatrix, where the period grows without bound). The "
-        "Check tab compares <m>ω</m> with it. The free asymmetric top still has a closed form, if a much harder one.",
-        shape=Shape.RECTANGLE,
-        radius=0.1,
-        breadth=0.02,
-        height=0.015,
-        gravity=0.0,
-        spin_rpm=600.0,
-        tilt=2.0,
-        launch=Launch.SET,
-        precession=0.5,
-        playback=PLAYBACK.index(0.1),
-        tab=TAB_CHECK,
         predict=Prediction(
-            "A plate 100 × 20 mm spun about its stem, its middle axis, with no gravity and a little off the axis. What does it do?",
-            (
-                "It keeps spinning steadily about its stem",
-                "It flips over and back, again and again",
-                "It slowly settles onto its longest axis",
-            ),
-            1,
+            "The first trial's disk swapped for a square plate of the same mass, 69.28 mm on a side, let go the same way. "
+            "How does it move?",
+            ("Just as the disk did", "It wobbles four times a turn, at its corners", "It precesses faster"),
+            0,
             why=(
-                'Spin about the greatest or least axis is stable, but the stem is the middle one: a nudge grows, and it flips.',
-                '',
-                'Settling needs something to lose energy, and nothing does here: it flips over and back for ever.',
+                "",
+                "Its motion depends only on its moments of inertia, and the square's equal the disk's: no wobble from its corners.",
+                "Its moments equal the disk's, so it precesses at the disk's 2.39 rad/s.",
             ),
         ),
     ),
     GyroTrial(
-        "Gravity and the middle axis: chaos",
-        "The same plate with gravity, let go at 30°: it tumbles, and no closed form exists. Two tops let go "
-        "10⁻⁸ rad apart are 10⁻⁶ rad apart at 1.1 s, 10⁻² at 3.0 s and a whole radian at 5.0 s: the gap multiplies "
-        "over and over, the mark of chaos, and the Chaos tab's dots scatter. Spun faster it is no tamer.",
-        shape=Shape.RECTANGLE,
-        radius=0.1,
-        breadth=0.02,
-        height=0.015,
-        spin_rpm=600.0,
-        playback=PLAYBACK.index(0.25),
-        tab=TAB_CHAOS,
-    ),
-    GyroTrial(
-        "On a slippery table: it rises",
+        "On a slippery table",
         "Out of the cup: a disk 20 mm up a stem whose tip is rounded to 10 mm, let go at 20° spinning at 1500 rpm "
         "on a table with <m>μ</m> = 0.01. Its tip slides, and friction raises it: under 10° in 12 s, 5° in 19 s. Jellett's "
         "<m>J</m> = <m>I₃ω₃</m>(<m>a</m> + <m>R</m> cos <m>θ</m>) stays put as friction takes energy out, and the least energy J allows (the Potential "
         "tab) is upright. Below 4.6° (sin <m>θ</m> = <m>μI₃</m>/<m>maR</m>) friction can make its tip roll instead, and the rise stalls "
-        "there, spinning at 1457 rpm (upright, J would leave 1455).",
+        "there, spinning at 1457 rpm (upright, J would leave 1455). On wood (<m>μ</m> = 0.3) its tip catches and rolls, "
+        "and it doesn't rise.",
         setting=Setting.TABLE,
         height=0.02,
         friction=0.01,
         tilt=20.0,
         playback=PLAYBACK.index(2.0),
         tab=TAB_POTENTIAL,
-    ),
-    GyroTrial(
-        "On a rough table: it rolls instead",
-        "The same top on wood, <m>μ</m> = 0.3: its tip catches and rolls, so friction takes hardly any energy and it "
-        "doesn't rise. It drops to 16.2° at once, then rolls round a circle about 1.35 m across (the Path tab), "
-        "tilted all the way.",
-        setting=Setting.TABLE,
-        height=0.02,
-        friction=0.3,
-        tilt=20.0,
-        tab=TAB_PATH,
+        predict=Prediction(
+            "Out of the cup, on a slippery table: a disk on a round tip let go at 20°, spinning fast. Its tip slides. "
+            "What does friction do to its tilt?",
+            ("It falls over", "It rises toward upright", "Nothing: it holds at 20°"),
+            1,
+            why=(
+                "Friction takes energy out, and with Jellett's J held the least energy is upright: it rises.",
+                "",
+                "The tip slides, and friction at it turns the top up: from 20° to under 10° in 12 s.",
+            ),
+        ),
     ),
     GyroTrial(
         "A tippe top spun fast",
@@ -326,7 +232,8 @@ TRIALS = (
         "1200 rpm on its bottom, 5° off upright. 1 − <m>α</m> &lt; <m>I₁</m>/<m>I₃</m> &lt; 1 + <m>α</m> and it spins faster than 468 rpm, so "
         "turned over is the least energy Jellett's <m>J</m> allows: friction turns it over, past 90° in 1.8 s, and it ends "
         "on its top spinning at <m>J</m>/<m>I₃</m>(<m>R</m> − <m>a</m>) = 643 rpm, the same way seen from above but the other way about its "
-        "own axis. Its center of mass rises 9 mm, and half its energy goes in the friction.",
+        "own axis. Its center of mass rises 9 mm, and half its energy goes in the friction. At 400 rpm, under 468, "
+        "it stays up.",
         setting=Setting.TIPPE,
         mass=0.02,
         radius=0.015,
@@ -348,31 +255,6 @@ TRIALS = (
                 'It passes 90° on the way over, in 1.8 s, and goes on to its top.',
             ),
         ),
-    ),
-    GyroTrial(
-        "A tippe top spun too slowly",
-        "The same tippe top at 400 rpm, under the 468 rpm at which upright stops being <m>E<sub>J</sub></m>'s least: it stays up, "
-        "wobbling a few degrees.",
-        setting=Setting.TIPPE,
-        mass=0.02,
-        radius=0.015,
-        spin_rpm=400.0,
-        tilt=5.0,
-        playback=PLAYBACK.index(0.25),
-        tab=TAB_POTENTIAL,
-    ),
-    GyroTrial(
-        "A tippe top that can't turn over",
-        "With <m>I₁</m>/<m>I₃</m> = 1.4, over 1 + <m>α</m> = 1.3, turned over is no minimum: <m>E<sub>J</sub></m> is least at 108.6°, and the ball "
-        "rolls over past its side and spins there, near 110°.",
-        setting=Setting.TIPPE,
-        mass=0.02,
-        radius=0.015,
-        ratio=1.4,
-        spin_rpm=1200.0,
-        tilt=5.0,
-        playback=PLAYBACK.index(0.25),
-        tab=TAB_POTENTIAL,
     ),
 )
 
@@ -423,66 +305,6 @@ def _square_swap(rng: np.random.Generator) -> Question:
             "The nod depends on the moments too, and with s = √3 × 40 mm the square's are the disk's.",
         ),
         setup=dict(shape=Shape.SQUARE, radius=0.06928, tab=TAB_PATH),
-        predict=True,
-    )
-
-
-def _rectangle_moments(rng: np.random.Generator) -> Question:
-    m, l = pick(rng, (0.2, 0.5, 1.0)), pick(rng, (0.01, 0.02, 0.03))
-    a, b = pick(rng, (0.08, 0.1, 0.12)), pick(rng, (0.02, 0.03, 0.04))
-    top = Top(m, a, l, shape=Shape.RECTANGLE, breadth=b)
-    return Question(
-        f"A top is a {sig(m, 6)} kg rectangular plate {sig(a * 1000, 6)} × {sig(b * 1000, 6)} mm on a light stem, its center "
-        f"{sig(l * 1000, 6)} mm above the tip. What is its moment of inertia about the line through the tip parallel to "
-        f"its {sig(b * 1000, 6)} mm sides, in kg·cm²?",
-        top.second * 1e4,
-        f"About a line through its center parallel to the {sig(b * 1000, 6)} mm sides the plate has mw²/12, w = "
-        f"{sig(a * 1000, 6)} mm being how far it reaches across that line; moved l up the axis it gains ml²: I₂ = m(w²/12 + l²) = "
-        f"{number(top.second * 1e4)} kg·cm². (Parallel to the other sides, I₁ = m(b²/12 + l²) = "
-        f"{number(top.transverse * 1e4)} kg·cm²: unequal, an asymmetric top.)",
-        unit="kg·cm²",
-        setup=dict(mass=m, radius=a, breadth=b, height=l, shape=Shape.RECTANGLE),
-    )
-
-
-def _racket(rng: np.random.Generator) -> Question:
-    l = pick(rng, (0.005, 0.015, 0.025, 0.035))
-    top = Top(0.5, 0.1, l, 0.0, Shape.RECTANGLE, 0.02)
-    i1, i2, i3 = top.moments
-    middle = min(i1, i2) < i3 < max(i1, i2)
-    flips, keeps = "It flips over and back, again and again", "It keeps spinning steadily about its axis"
-    return Question(
-        f"A plate 100 × 20 mm on a stem, its center {sig(l * 1000, 6)} mm above the tip, is spun about its stem with no "
-        "gravity, a little off the axis. What does it do?",
-        0,
-        f"I₁ = m(b²/12 + l²) = {number(i1 * 1e4)}, I₂ = m(w²/12 + l²) = {number(i2 * 1e4)} and I₃ = m(w² + b²)/12 = "
-        f"{number(i3 * 1e4)} kg·cm²: I₃ is the "
-        + ("middle one, and spin about the middle axis is unstable: the tennis-racket flip." if middle else "")
-        + ("" if middle else f"{'largest' if i3 > max(i1, i2) else 'smallest'}, and spin about it is stable."),
-        choices=(flips, keeps) if middle else (keeps, flips),
-        why=(
-            "",
-            (
-                "I₃ is the middle moment here, and spin about the middle axis is unstable: a nudge grows into the flip."
-                if middle
-                else "It flips only about the middle axis; here I₃ is the "
-                + ("largest" if i3 > max(i1, i2) else "smallest")
-                + ", and a nudge only circles."
-            ),
-        ),
-        setup=dict(
-            shape=Shape.RECTANGLE,
-            radius=0.1,
-            breadth=0.02,
-            height=l,
-            gravity=0.0,
-            spin_rpm=600.0,
-            tilt=2.0,
-            launch=Launch.SET,
-            precession=0.5,
-            playback=PLAYBACK.index(0.1),
-            tab=TAB_CHECK,
-        ),
         predict=True,
     )
 
@@ -863,8 +685,6 @@ PROBLEMS = tuple(
         ("moments", "A disk on a stem", "rigid-body", "A rigid body turning", _moments),
         ("square-moments", "A square on a stem", "square", "A rigid body turning", _square_moments),
         ("square-swap", "Predict: a square for the disk", "square", "A rigid body turning", _square_swap),
-        ("rectangle-moments", "A rectangle on a stem", "asymmetric", "The asymmetric top", _rectangle_moments),
-        ("racket", "Predict: the tennis-racket flip", "asymmetric", "The asymmetric top", _racket),
         ("flat-precession", "A wheel on a pivot", "precession", "Steady precession", _flat_precession),
         ("steady-tilted", "Steady precession", "precession", "Steady precession", _steady_tilted),
         ("sleeping", "A sleeping top", "sleeping", "The sleeping top", _sleeping),
@@ -881,3 +701,5 @@ PROBLEMS = tuple(
         ("tippe-turns", "Predict: will it turn over?", "jellett", JELLETT, _tippe_turns),
     )
 )
+
+NOTES_HTML = load_notes("gyroscope", figures=gyroscope_figures.FIGURES, trials=trials_html(TRIALS))
