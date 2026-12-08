@@ -28,9 +28,9 @@ radius s/√3 does. The simulation steps the whole rigid body (a quaternion and 
 free top each exact), your hand's couples added to gravity's, each jump booked in the energy.
 
 Out of the cup, a round tip slides on a table with Coulomb friction. Only Jellett's constant
-J = L·(a e₃ + R ẑ) survives it, so the energy sinks onto the least energy that J allows at each tilt:
+λ = L·(a e₃ + R ẑ) survives it, so the energy sinks onto the least energy that λ allows at each tilt:
 on a slippery table a disk on a round tip rises toward sleeping, and a tippe top turns over onto its
-top if 1 − α < I₁/I₃ < 1 + α, ending with its own spin reversed at the rate J gives. An asymmetric body
+top if 1 − α < I₁/I₃ < 1 + α, ending with its own spin reversed at the rate λ gives. An asymmetric body
 (the tennis-racket flip) runs on the 3D rigid body page.
 
 ![Gyroscope page, a tippe top on a table: a 20 g ball weighted 4.5 mm below its center, spun at 1200 rpm, turned past 150° in 2 s, its energy sinking onto the least that Jellett's constant allows](images/gyroscope_table.png)

@@ -143,7 +143,6 @@ RESERVED_PENDING = {
     ("κ", "crack"),  # Jeffcott rotor: a crack's compliance
     ("J", "updating"),  # Model updating: the sensitivity (Jacobian)
     ("J", "rotor_matrices"),  # Jeffcott rotor: the matrix that turns x into the turning frame
-    ("J", "J_top"),  # Gyroscope: Jellett's constant
     ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
     ("g", "nl_element"),  # Nonlinearity & forces: a gap's clearance
     ("g", "dvf"),  # Active control: the gain

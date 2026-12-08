@@ -150,7 +150,7 @@ def test_on_a_table(page, app):
         page.tabs.setCurrentIndex(tab)
         for _ in range(3):
             page.step(0.3)
-    assert "Jellett's J" in page.readout.text()
+    assert "Jellett's λ" in page.readout.text()
     page.friction.setValue(0.2)  # changes as it runs
     assert page.live.t > 0.5
     page.load_setup(dict(setting=course.Setting.TABLE, height=0.02, tip_radius=0.01, spin_rpm=100.0, tilt=20.0))

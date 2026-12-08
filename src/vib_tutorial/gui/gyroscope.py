@@ -99,7 +99,7 @@ POTENTIAL_TIP = (
     "the tilt now.</p>"
 )
 ENERGY_TIP = (
-    "<p>E<sub>J</sub>(θ), the least energy the top can have at each tilt with its Jellett's J, which friction can't "
+    "<p>E<sub>λ</sub>(θ), the least energy the top can have at each tilt with its Jellett's λ, which friction can't "
     "change (solid), and its energy against its tilt as it runs (thin), down to the dot, now. Friction takes energy "
     "out, so it sinks onto the curve, toward its lowest point.</p>"
 )
@@ -655,7 +655,7 @@ class GyroscopePage(QtWidgets.QWidget, LivePage):
             self.potential_now.setData([pv.now], [pv.level])
             self.potential_plot.enableAutoRange()
             self.potential_note.setText(
-                "Friction takes energy out but leaves Jellett's J, so the energy sinks onto E<sub>J</sub>, toward "
+                "Friction takes energy out but leaves Jellett's λ, so the energy sinks onto E<sub>λ</sub>, toward "
                 "its lowest point."
             )
             return
