@@ -231,7 +231,20 @@ def _section(axis: np.ndarray, mark: np.ndarray, momentum: np.ndarray, top: Top)
 def _columns(s: SlideSamples) -> np.ndarray:
     """A table's samples as the history keeps them: `SlideSamples.of`'s columns after t."""
     return np.column_stack(
-        [s.axis, s.mark, s.centre, s.contact, s.energy, s.work, s.jellett, s.normal, s.friction, s.momentum, s.slip]
+        [
+            s.axis,
+            s.mark,
+            s.centre,
+            s.contact,
+            s.energy,
+            s.work,
+            s.jellett,
+            s.normal,
+            s.friction,
+            s.momentum,
+            s.slip,
+            s.hand,
+        ]
     )
 
 

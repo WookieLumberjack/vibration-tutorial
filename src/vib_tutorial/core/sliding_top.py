@@ -42,7 +42,9 @@ height, and only Jellett's J = L·(a e₃ + R ẑ) is kept, so the energy sinks 
 least (`least_tilt`) is where the top goes, unless the tip starts to roll (`rolling_tilt`). Nothing splits off
 exactly, so `SlidingSimulator` is RK4 in plain floats (~6 µs a step), its step from the spin, the wobble about
 G and the smoothed friction's rate, keeping a sample every `RECORD_DT`; it stops at an `Event` (the table
-would have to pull: a hop; a disk's rim touches) rather than model it. On a table the page's Potential tab
+would have to pull: a hop; a disk's rim touches) rather than model it. The hand's couple (a push, a spin about the
+axis) is in the field, its work the state's last entry, and `set_top` changes the mass, friction or gravity as it runs
+(L about G and G's momentum kept). On a table the page's Potential tab
 draws E_J, Path the tip's track, Check J and the energy with friction's work; Precession is disabled.
 `tests/test_sliding_top.py` checks J, the energy ledger, RK4's order against `reference` (`solve_ivp`), E_J,
 and the table trials' numbers.
@@ -69,7 +71,7 @@ FRICTION_STEP = 1.0  # the step over the smoothed friction's time constant (RK4 
 MAX_STEP = 1e-3  # s
 RECORD_DT = 1e-3  # s between the samples kept
 MAX_STEPS_PER_ADVANCE = 200_000
-COLUMNS = 22  # a sample's: see `_row`
+COLUMNS = 23  # a sample's: see `_row`
 
 
 class Event(enum.Enum):
@@ -201,11 +203,28 @@ class RoundTop:
 def launch_state(top: RoundTop, spin: float, tilt: float) -> list[float]:
     """Let go at rest at tilt θ, leaning toward −y, spinning at ω₃ about its axis; G over the origin."""
     s, c = math.sin(tilt), math.cos(tilt)
-    return [math.cos(0.5 * tilt), math.sin(0.5 * tilt), 0.0, 0.0, 0.0, -spin * s, spin * c, 0.0, 0.0, 0.0, 0.0, 0.0]
+    return [
+        math.cos(0.5 * tilt),
+        math.sin(0.5 * tilt),
+        0.0,
+        0.0,
+        0.0,
+        -spin * s,
+        spin * c,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+    ]
 
 
-def _field(top: RoundTop):
-    """The state's rate, with N and the friction (Fx, Fy). State: q (w, x, y, z), ω, v_G (x, y), G (x, y), work."""
+def _field(top: RoundTop, hand: list[float] | None = None):
+    """The state's rate, with N and the friction (Fx, Fy). State: q (w, x, y, z), ω, v_G (x, y), G (x, y), the
+    work friction has taken out, and the hand's. `hand` (read at each call, so the simulator can change it) is
+    the hand's torque about G: (τx, τy, τz) in space and a torque about the top's own axis."""
+    hand = hand if hand is not None else [0.0, 0.0, 0.0, 0.0]
     m, i1, i3, a, R, mu, g = (
         top.mass,
         top.central,
@@ -220,7 +239,7 @@ def _field(top: RoundTop):
     j = (i3 - i1) / i3
 
     def rates(s):
-        w, x, y, z, ox, oy, oz, vx, vy, _, _, _ = s
+        w, x, y, z, ox, oy, oz, vx, vy = s[:9]
         ex, ey, ez = 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)
         rx, ry, rz = -a * ex, -a * ey, -a * ez - R  # P − G
         dex, dey, dez = oy * ez - oz * ey, oz * ex - ox * ez, ox * ey - oy * ex  # e₃' = ω × e₃
@@ -233,6 +252,14 @@ def _field(top: RoundTop):
         # ω' = N A + B: I₁ω' = τ − (I₃ − I₁)(ω₃' e₃ + ω₃ e₃'), I₃ω₃' = τ·e₃
         Ax, Ay, Az = (tx - t3 * ex) / i1, (ty - t3 * ey) / i1, (tz - t3 * ez) / i1
         Bx, By, Bz = -k * w3 * dex, -k * w3 * dey, -k * w3 * dez
+        hx, hy, hz, axial = hand
+        if hx or hy or hz or axial:  # the hand's couple T: I₁ω' gains T − (1 − I₁/I₃)(T·e₃)e₃
+            hx, hy, hz = hx + axial * ex, hy + axial * ey, hz + axial * ez
+            h3 = j * (hx * ex + hy * ey + hz * ez)
+            Bx, By, Bz = Bx + (hx - h3 * ex) / i1, By + (hy - h3 * ey) / i1, Bz + (hz - h3 * ez) / i1
+            power = hx * ox + hy * oy + hz * oz
+        else:
+            power = 0.0
         # m z_G'' = N − mg, z_G'' = a((ω' × e₃)·ẑ + (ω × e₃')·ẑ)
         N = m * (g + a * (Bx * ey - By * ex + ox * dey - oy * dex)) / (1 - m * a * (Ax * ey - Ay * ex))
         return (
@@ -249,6 +276,7 @@ def _field(top: RoundTop):
                 vx,
                 vy,
                 -N * (fx * sx + fy * sy),  # the work friction has taken out
+                power,  # the hand's
             ],
             N,
             N * fx,
@@ -259,9 +287,10 @@ def _field(top: RoundTop):
 
 
 def _row(top: RoundTop, t: float, s, N: float, Fx: float, Fy: float) -> list[float]:
-    """A sample: t, e₃, the mark, G (x, y, z), P (x, y), E, the work, J, N, F (x, y), L, the slip's speed."""
+    """A sample: t, e₃, the mark, G (x, y, z), P (x, y), E, the work, J, N, F (x, y), L, the slip's speed, the
+    hand's work."""
     m, i1, i3, a, R = top.mass, top.central, top.polar, top.offset, top.radius
-    w, x, y, z, ox, oy, oz, vx, vy, gx, gy, work = s
+    w, x, y, z, ox, oy, oz, vx, vy, gx, gy, work, hand = s
     ex, ey, ez = 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)
     w3 = ox * ex + oy * ey + oz * ez
     Lx, Ly, Lz = i1 * ox + (i3 - i1) * w3 * ex, i1 * oy + (i3 - i1) * w3 * ey, i1 * oz + (i3 - i1) * w3 * ez
@@ -293,6 +322,7 @@ def _row(top: RoundTop, t: float, s, N: float, Fx: float, Fy: float) -> list[flo
         Ly,
         Lz,
         math.hypot(sx, sy),
+        hand,
     ]
 
 
@@ -313,6 +343,7 @@ class SlideSamples:
     friction: np.ndarray  # (n, 2)
     momentum: np.ndarray  # (n, 3)
     slip: np.ndarray
+    hand: np.ndarray  # J: the hand's work so far
 
     @classmethod
     def of(cls, rows: np.ndarray) -> SlideSamples:
@@ -329,6 +360,7 @@ class SlideSamples:
             rows[:, 16:18],
             rows[:, 18:21],
             rows[:, 21],
+            rows[:, 22],
         )
 
 
@@ -341,20 +373,71 @@ def contact_torque(centre: np.ndarray, contact: np.ndarray, normal: np.ndarray, 
 
 
 class SlidingSimulator:
-    """The top on the table, stepped by RK4 from let go at rest (`launch_state`)."""
+    """The top on the table, stepped by RK4 from let go at rest (`launch_state`).
+
+    The hand acts as on the cup's top (`gyroscope.TopSimulator`): `push(torque, duration)` a couple in space for
+    `duration` s, `axial` a couple about the top's axis while set, their work integrated with the motion (the
+    state's last entry). `set_top` changes its mass, friction or gravity as it turns: L about G and G's
+    momentum kept, the energy's jump returned (its shape, the tip and the weight's place, can't change live)."""
 
     def __init__(self, top: RoundTop, spin: float, tilt: float, per_period: int = PER_PERIOD) -> None:
         self.top = top
+        self.per_period = per_period
         self.state = launch_state(top, spin, tilt)
         self.t = 0.0
         self.event: Event | None = None
-        self._rates = _field(top)
-        turning = max(abs(spin), abs(spin) * top.polar / top.central, 1.0)
-        self.h = min(2 * math.pi / turning / per_period, FRICTION_STEP / max(top.contact_rate(), 1e-9), MAX_STEP)
-        self.stride = max(1, round(RECORD_DT / self.h))
+        self.hand = [0.0, 0.0, 0.0, 0.0]  # the hand's couple (N·m): in space, and about the axis
+        self.push_left = 0.0
+        self._rates = _field(top, self.hand)
         self._clock = StepClock()  # the part of a step asked for and not yet stepped, carried
         self._count = 0
+        self._sized(spin)
+
+    def _sized(self, spin: float) -> None:
+        top = self.top
+        turning = max(abs(spin), abs(spin) * top.polar / top.central, 1.0)
+        self.h = min(2 * math.pi / turning / self.per_period, FRICTION_STEP / max(top.contact_rate(), 1e-9), MAX_STEP)
+        self.stride = max(1, round(RECORD_DT / self.h))
         self._rim = top.rim_tilt()
+
+    @property
+    def axial(self) -> float:
+        return self.hand[3]
+
+    @axial.setter
+    def axial(self, torque: float) -> None:
+        self.hand[3] = float(torque)
+
+    def spin(self) -> float:
+        """ω₃, the spin about the axis now (rad/s)."""
+        w, x, y, z, ox, oy, oz = self.state[:7]
+        return ox * 2 * (x * z + w * y) + oy * 2 * (y * z - w * x) + oz * (1 - 2 * (x * x + y * y))
+
+    def push(self, torque: tuple[float, float, float], duration: float) -> None:
+        """The hand's couple (N·m, in space) for `duration` s from now."""
+        self.hand[0:3] = [float(torque[0]), float(torque[1]), float(torque[2])]
+        self.push_left = duration
+
+    def set_top(self, top: RoundTop) -> float:
+        """A live change of its mass, friction or gravity: L about G and G's horizontal momentum kept; the
+        energy's jump (J). Its shape (the tip's radius, the weight's place) can't change as it runs."""
+        if (top.offset, top.radius, top.rim) != (self.top.offset, self.top.radius, self.top.rim):
+            raise ValueError("a top's shape can't change as it runs: let it go again")
+        before = float(self.sample().energy[0])
+        s = self.state
+        w, x, y, z, ox, oy, oz = s[:7]
+        ex, ey, ez = 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)
+        old = self.top
+        w3 = ox * ex + oy * ey + oz * ez
+        L = [old.central * o + (old.polar - old.central) * w3 * e for o, e in zip((ox, oy, oz), (ex, ey, ez))]
+        along = L[0] * ex + L[1] * ey + L[2] * ez
+        gain = (1 / top.polar - 1 / top.central) * along
+        s[4:7] = [L[i] / top.central + gain * e for i, e in enumerate((ex, ey, ez))]
+        s[7:9] = [v * old.mass / top.mass for v in s[7:9]]
+        self.top = top
+        self._rates = _field(top, self.hand)
+        self._sized(self.spin())
+        return float(self.sample().energy[0]) - before
 
     def sample(self) -> SlideSamples:
         """The state now, as one sample."""
@@ -366,8 +449,11 @@ class SlidingSimulator:
         return self._clock.steps(duration, self.h, MAX_STEPS_PER_ADVANCE)
 
     def advance(self, duration: float) -> SlideSamples:
-        """Step on by `duration` (whole steps, the part of one left over carried to the next call; at most MAX_STEPS_PER_ADVANCE), keeping every
-        `stride`-th step; stops at an `Event`."""
+        """Step on by `duration` (whole steps, the part of one left over carried to the next call; at most
+        MAX_STEPS_PER_ADVANCE), keeping every `stride`-th step; stops at an `Event`. A push ends at the step that
+        passes its time."""
+        if self.axial or self.push_left > 0:
+            self._sized(self.spin())  # the hand's spin may want finer steps
         n = self._steps(duration)
         rows: list[list[float]] = []
         if self.event is not None:
@@ -379,6 +465,7 @@ class SlidingSimulator:
         def derivative(z):
             return rates(z)[0]
 
+        hand = self.hand
         for _ in range(n):
             k1, N, Fx, Fy = rates(s)
             if N < 0:
@@ -389,6 +476,10 @@ class SlidingSimulator:
             s[0:4] = [v / norm for v in s[0:4]]
             t += h
             self._count += 1
+            if self.push_left > 0:  # a push holds for whole steps, ending with the one that passes its time
+                self.push_left -= h
+                if self.push_left <= 0:
+                    hand[0:3] = [0.0, 0.0, 0.0]
             ez = 1 - 2 * (s[1] * s[1] + s[2] * s[2])
             if ez < rim_cos:
                 self.event = Event.RIM
