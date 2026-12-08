@@ -164,7 +164,7 @@ def test_trials():
     assert math.degrees(m.turning()[1]) == pytest.approx(31.5, abs=0.05)
     assert m.nutation_hz() == pytest.approx(14.7, abs=0.05) and m.mean_precession() == pytest.approx(2.39, abs=0.005)
     assert 2 * math.pi / m.mean_precession() == pytest.approx(2.63, abs=0.005) and m.path() is Path.CUSPS
-    m = by["A square top: just like a disk"].motion
+    m = by["A square top"].motion
     assert m.top.polar * 1e4 == pytest.approx(4.0, abs=5e-4) and m.top.radius / math.sqrt(3) == pytest.approx(
         0.04, abs=5e-6
     )
@@ -173,33 +173,18 @@ def test_trials():
     m = by["Steady precession"].motion
     assert m.precession == pytest.approx(2.39, abs=0.005) and m.steady
     assert TOP.weight_moment / (TOP.polar * 1500 * RPM) == pytest.approx(2.34, abs=0.005)
-    m = by["Fast precession"].motion
-    assert m.precession == pytest.approx(109, abs=0.5) and m.precession / (2 * math.pi) == pytest.approx(17, abs=0.5)
-    assert TOP.polar * 1500 * RPM / (TOP.transverse * math.cos(math.radians(30))) == pytest.approx(112, abs=0.5)
-    m = by["Pushed back"].motion
-    assert math.degrees(m.turning()[1]) == pytest.approx(32.7, abs=0.05) and m.path() is Path.LOOPS
-    assert m.mean_precession() == pytest.approx(2.39, abs=0.005)
-    m = by["Pushed along"].motion
-    assert math.degrees(m.turning()[1]) == pytest.approx(30.7, abs=0.05) and m.path() is Path.WAVES
-    assert Motion(TOP, 1500 * RPM, math.radians(30), 4.0).turning()[0] < math.radians(30)  # it rises
-    m = by["Spun slowly: deep nods"].motion
+    m = by["Spun slowly"].motion
     assert math.degrees(m.turning()[1]) == pytest.approx(43.9, abs=0.05)
     assert (m.nutation_hz(), m.mean_precession()) == pytest.approx((4.53, 6.70), abs=0.005)
     w3 = 600 * RPM
     depth = 2 * TOP.transverse * TOP.weight_moment * math.sin(math.radians(30)) / (TOP.polar * w3) ** 2
     assert math.degrees(depth) == pytest.approx(8.7, abs=0.05)
     assert TOP.polar * w3 / TOP.transverse / (2 * math.pi) == pytest.approx(6.2, abs=0.05)
-    m = by["A sleeping top"].motion
+    m = Motion(TOP, 1000 * RPM, math.radians(2.0))  # sleeping
     assert TOP.sleeping_spin / RPM == pytest.approx(467, abs=0.5)
     assert math.degrees(m.turning()[1]) == pytest.approx(2.26, abs=0.005)
     m = by["Nearly upright at 400 rpm"].motion
     assert math.degrees(m.turning()[1]) == pytest.approx(62.2, abs=0.05) and 0.9 < m.nutation_period() < 1.1
-    m = by["Lying flat"].motion
-    assert m.precession == pytest.approx(2.34, abs=0.005) and 2 * math.pi / m.precession == pytest.approx(
-        2.68, abs=5e-3
-    )
-    m = by["Spun the other way"].motion
-    assert m.mean_precession() == pytest.approx(-2.39, abs=0.005)
     m = by["No gravity: nutation is the free wobble"].motion
     L = m.angular_momentum()
     assert math.degrees(math.acos(L[2] / np.linalg.norm(L))) == pytest.approx(28.5, abs=0.05)
@@ -263,39 +248,27 @@ def test_the_middle_axis_flips(height, flips):
     assert (np.degrees(np.arccos(s.axis[:, 2].min())) > 170) == flips
 
 
-def test_the_section():
-    """A symmetric top keeps ω₃: its section is one line; an asymmetric one's isn't."""
-    from vib_tutorial.gui.gyroscope import _section
+def test_asymmetric_tops():
+    """The asymmetric tops the notes describe (3D rigid body's page runs them now): a rectangle spun about its
+    smallest moment stays regular, one spun about its middle axis flips at Jacobi's period, and with gravity it is
+    chaotic."""
 
-    for top, kept in ((Top(), True), (Top(0.5, 0.1, 0.03, shape=Shape.RECTANGLE, breadth=0.04), False)):
-        s = TopSimulator(Motion(top, 600 * RPM, math.radians(30))).advance(5.0)
-        ez = s.axis[:, 2]
-        j = np.flatnonzero((ez[1:-1] < ez[:-2]) & (ez[1:-1] <= ez[2:])) + 1
-        psi, spin = _section(s.axis[j], s.mark[j], s.momentum[j], top)
-        assert j.size > 20 and np.all((psi >= 0) & (psi < 180))
-        assert (np.ptp(spin) < 1e-6) == kept
-
-
-def test_asymmetric_trials():
-    from vib_tutorial.gui.gyroscope import TRIALS
-
-    by = {t.name: t for t in TRIALS}
-
-    def run(name, duration):
-        m = by[name].motion
+    def run(m, duration):
         a = TopSimulator(m)
         b = TopSimulator(Motion(m.top, m.spin, m.tilt + 1e-8, m.precession))
         s, other = a.advance(duration), b.advance(duration)
         return m, s, np.linalg.norm(s.axis - other.axis, axis=1), np.degrees(np.arccos(np.clip(s.axis[:, 2], -1, 1)))
 
-    m, s, apart, theta = run("A rectangle: ω₃ isn't kept", 20.0)
+    m, s, apart, theta = run(
+        Motion(Top(0.5, 0.1, 0.03, shape=Shape.RECTANGLE, breadth=0.04), 600 * RPM, math.radians(30)), 20.0
+    )
     assert [round(v * 1e4, 2) for v in m.top.moments] == [5.17, 8.67, 4.83]
     spin = np.sum(s.momentum * s.axis, axis=1) / m.top.polar / RPM
     assert (spin.min(), spin.max()) == pytest.approx((596.7, 601.1), abs=0.05)
     assert (theta.min(), theta.max()) == pytest.approx((28.0, 40.7), abs=0.05)
     assert apart[-1] == pytest.approx(1e-7, rel=0.3)
 
-    m, s, _, _ = run("No gravity: spun about the middle axis", 3.0)
+    m, s, _, _ = run(Motion(Top(0.5, 0.1, 0.015, 0.0, Shape.RECTANGLE, 0.02), 600 * RPM, math.radians(2), 0.5), 3.0)
     i1, i2, i3 = (round(v * 1e4, 2) for v in m.top.moments)
     assert (i1, i3, i2) == (1.29, 4.33, 5.29)
     free = FreeSpin.of(m.top, np.array([0.0, m.precession * math.sin(m.tilt), m.spin]))
@@ -304,7 +277,9 @@ def test_asymmetric_trials():
     assert np.diff(crossings) == pytest.approx(0.5 * free.period, abs=1e-3)
     assert 0.5 * free.period == pytest.approx(0.455, abs=5e-4)
 
-    m, s, apart, _ = run("Gravity and the middle axis: chaos", 6.0)
+    m, s, apart, _ = run(
+        Motion(Top(0.5, 0.1, 0.015, shape=Shape.RECTANGLE, breadth=0.02), 600 * RPM, math.radians(30)), 6.0
+    )
 
     def first(limit):
         return s.t[np.flatnonzero(apart > limit)[0]]

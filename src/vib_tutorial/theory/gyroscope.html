@@ -7,8 +7,8 @@
 </before>
 <goals page="gyroscope_page">
 <li trial="2" problem="steady-tilted">work out the steady precession rate, and see a top let go at it hold its tilt;</li>
-<li trial="10" problem="reverse">see which way a top precesses, and why the moment decides it;</li>
-<li trial="7" problem="sleeping">find how fast a top must spin to sleep upright.</li>
+<li trial="3" problem="faster-spin">see how the spin sets how deep and how fast it nods, and how fast it precesses;</li>
+<li trial="4" problem="sleeping">find how fast a top must spin to sleep upright.</li>
 </goals>
 <h3><a name="rigid-body"></a>A rigid body turning</h3>
 <p>The <a href="page:rigid_body_page#inertia-tensor">3D rigid body</a> page built the tools; in brief: a body
@@ -21,20 +21,15 @@ where <b>I</b> = diag(<m>I₁</m>, <m>I₂</m>, <m>I₃</m>) is constant, that i
 <eq>I_3\dot\omega_3 + (I_2 - I_1)\,\omega_1\omega_2 = \tau_3.</eq>
 <p>A <b>symmetric top</b> has <m>I₁</m> = <m>I₂</m>, so the third reads <m>I₃ω̇₃</m> = <m>τ₃</m>, and gravity's
 moment, across the axis, leaves <m>ω₃</m> (the spin) constant. Here the point is the tip, held in its cup, not the
-center of mass. The <i>Components</i> tab plots <m>ω</m>, <b>L</b>, <m>τ</m> and <b>I</b> as the top runs, in
-fixed axes, in the body's, or in the axis frame, which follows the axis as it precesses and nods but not the spin
-about it.</p>
+center of mass. The <a href="page:rigid_body_page#turning-axes">3D rigid body</a> page's <i>Components</i> tab plots
+<m>ω</m>, <b>L</b>, <m>τ</m> and <b>I</b> as a body runs, in fixed axes, in the body's, or in a frame that follows
+the axis as it precesses and nods but not the spin about it.</p>
 <p><img src="fig:frames"></p>
 <p>The two turning frames share the axis <b>e</b>₃. The axis frame's <b>e</b>₁′ is kept horizontal (along
 <m>ẑ</m> × <b>e</b>₃, the line of nodes) and <b>e</b>₂′ runs up the disk's slope, so it moves only as the axis
 precesses and nods. The body's <b>e</b>₁ (the mark) and <b>e</b>₂ are those turned by the spin angle <m>ψ</m> about
-<b>e</b>₃, which keeps growing at the spin rate. The <i>Axes</i> box draws either or both on the running top: at
-0.02× playback the body's whirl round the axis while the axis frame's only lean and swing with it.</p>
-<p>Under the plot the tab writes the equations out at one instant with the numbers, as the 3D rigid body page's
-does: the body's axes <m>B</m>, the frame's <m>A</m>, <b>I</b> in the frame's axes and the
-<a href="page:rigid_body_page#turning-axes">transport theorem</a>, d<b>L</b>/d<m>t</m>|<sub>axes</sub> +
-<m>Ω</m> × <b>L</b> = <m>τ</m>, with <m>Ω</m> = 0 in fixed axes, <m>ω</m> in the body's, and in the axis frame
-<m>ω</m> less the spin about the axis. Pause the top and drag the line across the plot to see any instant.</p>
+<b>e</b>₃, which keeps growing at the spin rate: the body's whirl round the axis while the axis frame's only lean
+and swing with it.</p>
 <p><img src="fig:top"></p>
 <p>The top here is a disk of mass <m>m</m> and radius <m>r</m> on a light stem, its center a height <m>l</m> above
 the tip: <m>I₃</m> = <m>mr</m>²/2 along the axis, and <m>I₁</m> = <m>m</m>(<m>r</m>²/4 + <m>l</m>²) across it about
@@ -72,7 +67,7 @@ Spun about its largest or smallest axis, it wobbles round it. Spun about its <b>
 <cite>ashbaugh</cite> (or Dzhanibekov's, after the cosmonaut who saw a wing nut do it in orbit). The orientation,
 not only <m>ω</m>, needs one integral more.</p>
 <p>With gravity there is no closed form at all, and the motion can be <b>chaotic</b>: two tops let go a hair
-apart drift apart exponentially, until they have nothing in common. The <i>Chaos</i> tab shows it two ways. A
+apart drift apart exponentially, until they have nothing in common. A
 <b>Poincaré section</b> <cite>poincare-celeste</cite> marks the spin angle <m>ψ</m> and <m>ω₃</m> each time the tilt
 peaks: with <b>L</b>·<m>ẑ</m> and the energy kept, that is the whole state there. Regular motion draws closed
 curves (a symmetric top, which keeps <m>ω₃</m>, one line); chaos scatters dots over an area. Below it, a second
@@ -202,8 +197,12 @@ axis turned round it by |<b>L</b>|<m>h</m>/<m>I₁</m> and the body about its ax
 1/<m>I₁</m>)<m>L₃h</m>), and gravity's other half. This splitting is <b>symplectic</b>, as the Numerical
 integration page's central difference is: the energy's error stays bounded rather than drifting, and falls as
 <m>h</m>². Both momenta are kept to round-off, since the moment is at right angles to the vertical and to the axis.
-The step resolves the free wobble with 200 steps a turn. The <i>Check</i> tab compares the run with the closed
-forms.</p>
+The step resolves the free wobble with 200 steps a turn. The page's tests hold the run to the closed forms: the
+turning points, the nods' period and the steady precession.</p>
+<p>Your hand comes in with gravity: a push on the axis is a couple held for 50 ms, and a hand on the rim a couple
+about the axis, each added to gravity's moment in the half-steps, its work booked as it goes. A change of mass,
+size or gravity as it runs keeps how it's turned and <b>L</b>, so its spin and tilt rates jump, and the energy's
+jump is booked as its own term.</p>
 <p>An asymmetric top's free motion splits further: its energy is the symmetric top's with <m>I₁</m> across both
 axes, plus (1/<m>I₂</m> − 1/<m>I₁</m>)<m>L₂</m>²/2, whose flow just turns the body about its own <m>y</m> axis by
 (1/<m>I₂</m> − 1/<m>I₁</m>)<m>L₂h</m> (<m>L₂</m> = <b>L</b>·<b>e</b>₂, which that turn keeps). So each step is
@@ -214,7 +213,7 @@ the symmetric top's step exactly.</p>
 <b>v</b><sub>G</sub> in space, <m>G</m>'s place, and friction's work) is stepped by the classic fourth-order
 Runge–Kutta step instead: 64 steps a turn of the spin or of the wobble about <m>G</m>, shorter where friction,
 smoothed below 5 mm/s, would make the step unstable. <m>J</m> and the energy with friction's work hold to about
-10⁻⁷ (the <i>Check</i> tab). The tip stays on the table: the run stops if the table would have to pull it down (it
+10⁻⁷. The tip stays on the table: the run stops if the table would have to pull it down (it
 would hop), or a disk's rim touches it.</p>
 
 <h3><a name="to-the-rotor"></a>From the top to the rotor</h3>
@@ -246,7 +245,7 @@ roots are 2.39 and 109 rad/s, against the estimates 0.14715/0.06283 = 2.34 and 0
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up the top and lets it go (Things to try, top left).</p>
+<p>Each of these sets up the top and lets it go (Things to try, under the controls).</p>
 <!--TRIALS-->
 <takeaways>
 <li>Gravity's moment turns a spinning top's angular momentum round instead of tipping it over: it precesses, at about mgl/I₃ω₃, slower the faster it spins.</li>

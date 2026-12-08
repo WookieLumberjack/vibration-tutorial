@@ -282,8 +282,8 @@ def _gyroscope(tab: str):
         page.trials.combo.pick(gyroscope.TRIALS[0].name)  # starts it
         page.tabs.setCurrentIndex(getattr(gyroscope, tab))  # a TAB_ name
         if not page.running:
-            page.pause_button.click()
-        return page, gyroscope.PLAYBACK[page.playback.currentIndex()]
+            page.run_button.click()
+        return page, gyroscope.PLAYBACK[page.speed.currentIndex()]
 
     return setup
 
@@ -614,15 +614,8 @@ SCENARIOS = (
         "the plate's image and its nodal lines every frame (#478 Phase 4)",
         _live_continuum("A plate's nodal lines"),
     ),
-    Scenario("Gyroscope: the first trial, Potential tab", "baseline for the Check tab", _gyroscope("TAB_POTENTIAL")),
-    Scenario(
-        "Gyroscope: the first trial, Check tab", "the Check plot, reported slow on the Mac", _gyroscope("TAB_CHECK")
-    ),
-    Scenario(
-        "Gyroscope: the first trial, Components tab",
-        "its legend kept between frames (#409 P-4: 44 fps)",
-        _gyroscope("TAB_COMPONENTS"),
-    ),
+    Scenario("Gyroscope: the first trial, Potential tab", "the well redrawn as it runs", _gyroscope("TAB_POTENTIAL")),
+    Scenario("Gyroscope: the first trial, Path tab", "the path from above as it runs", _gyroscope("TAB_PATH")),
     Scenario(
         "3D rigid body: the first trial, Components tab",
         "its legend kept between frames (#409 P-4: 38 fps)",

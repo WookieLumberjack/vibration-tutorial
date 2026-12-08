@@ -23,9 +23,6 @@ def test_gyroscope_worked_example():
         quoted("gyroscope", "0.03"),
     )
     assert (trial.spin_rpm, trial.tilt) == (1500.0, 30.0) and trial.gravity == quoted("gyroscope", "9.81")
-    from vib_tutorial.gui.gyroscope import PLAYBACK
-
-    assert quoted("gyroscope", "0.02") in PLAYBACK  # the slowest playback
     top, motion = trial.top, trial.motion
     # the top: I₃ 4.0, I₁ 6.5 kg·cm², mgl 0.14715 N·m, ω₃ 157.1 rad/s
     i1, _, i3 = top.moments

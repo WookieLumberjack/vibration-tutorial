@@ -1225,7 +1225,7 @@ def deriving_equations():
     page.load_trial(next(i for i, t in enumerate(deriving.TRIALS) if t.name.startswith("Pull the block")))
     page.loop.enabled = False
     page.tabs.setCurrentIndex(TAB_TWO_WAYS)
-    page.step(1.2)  # the block and the disc trading the motion, the contact force plotted from the run
+    page.step(2.0)  # the block and the disc trading the motion, the contact force plotted from the run
     page._run(False)
     settle()
     print(page.readout.text())
@@ -1380,28 +1380,11 @@ def gyroscope():
     w.pages.setCurrentWidget(page)
     page.load_trial(0)  # let go at rest: cusps
     page.loop.enabled = False
-    page.running = False
+    page.reset()
     page.step(2.0)
     settle()
     print(page.readout.text())
     save(w, "gyroscope")
-
-
-def gyroscope_chaos():
-    from vib_tutorial.gui.gyroscope import TRIALS
-
-    w = window()
-    page = w.gyroscope_page
-    w.pages.setCurrentWidget(page)
-    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Gravity and the middle axis: chaos"))
-    page.loop.enabled = False
-    page.running = False
-    for _ in range(80):
-        page.step(0.25)
-    page._draw_tab()
-    settle()
-    print(page.readout.text())
-    save(w, "gyroscope_chaos")
 
 
 def gyroscope_table():
@@ -1412,8 +1395,8 @@ def gyroscope_table():
     w.pages.setCurrentWidget(page)
     page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "A tippe top spun fast"))
     page.loop.enabled = False
-    page.running = False
-    page.step(4.0)
+    page.reset()
+    page.step(2.0)
     settle()
     print(page.readout.text())
     save(w, "gyroscope_table")
@@ -1531,7 +1514,6 @@ SHOTS = [
     self_excited,
     active_control,
     gyroscope,
-    gyroscope_chaos,
     gyroscope_table,
     rotor_builder,
     rotor_builder_campbell,
