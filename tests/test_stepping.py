@@ -91,6 +91,7 @@ def test_every_simulator_is_a_stepper():
     from vib_tutorial.view_models.live_random import LiveRandom
     from vib_tutorial.view_models.live_rigid_body import LiveRigidBody
     from vib_tutorial.view_models.live_signals import LiveSignals
+    from vib_tutorial.view_models.live_top import LiveTop
 
     simulators += [
         TopSimulator(Motion(Top(), 60.0, 0.3)),
@@ -108,6 +109,7 @@ def test_every_simulator_is_a_stepper():
         LiveFrame(cantilever()),  # Frame builder's frame
         LiveSignals(),  # Signals & spectra's shaken mass, its accelerometer and analyzer
         LiveRandom(ChainSystem.uniform()),  # Random vibration's shaken chain
+        LiveTop(Motion(Top(), 60.0, 0.3)),  # Gyroscope's top, in the cup
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__

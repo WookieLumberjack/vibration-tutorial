@@ -39,7 +39,10 @@ rates. `TopSimulator` steps the whole body, not the Euler angles (singular uprig
 in space, Strang-split into gravity's moment over half steps (exact: it depends on the orientation alone) and
 the free symmetric top over a whole step (exact: about L at |L|/I₁ and about its axis), so it is symplectic
 and second order, both momenta are kept to round-off, and the step only has to resolve the free wobble
-(`PER_PERIOD` a turn), not the spin; ~1.5 µs a step in plain Python floats. `euler_reference` (the Euler-angle
+(`PER_PERIOD` a turn), not the spin; ~1.5 µs a step in plain Python floats. The hand acts in gravity's half steps too
+(a push in space, a spin about the axis; exact there, their work summed as the kinetic energy's exact change), and
+`set_top` changes the top as it turns, q and L kept (#478 Phase 5: the live page, `view_models/live_top.py`).
+`euler_reference` (the Euler-angle
 equations by `solve_ivp`) is for the tests. A rectangular plate (`Shape.RECTANGLE`, sides `radius` along the
 mark and `breadth`) is an asymmetric top, I₁ ≠ I₂ (`Top.moments`; `Top.symmetric`): its free energy is the
 symmetric one with I₁ plus (1/I₂ − 1/I₁)L₂²/2, whose exact flow turns the body about its own y axis
@@ -58,7 +61,7 @@ from __future__ import annotations
 
 import enum
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import scipy.integrate
@@ -177,6 +180,28 @@ def least_spin(top: Top, tilt: float) -> float:
     it is the sleeping top's; below the horizontal (cos θ < 0) any spin will do."""
     c = math.cos(tilt)
     return 2.0 * math.sqrt(top.transverse * top.weight_moment * c) / top.polar if c > 1e-12 else 0.0
+
+
+def effective_potential(top: Top, p_psi: float, p_phi: float, theta):
+    """U(θ) = (p_φ − p_ψ cos θ)²/2I₁ sin²θ + mgl cos θ (J), with any momenta (`Motion.effective_potential` is
+    its let-go's): the live page's, as a push or a spin-up changes them."""
+    c, s = np.cos(theta), np.sin(theta)
+    return (p_phi - p_psi * c) ** 2 / (2 * top.transverse * s * s) + top.weight_moment * c
+
+
+def turning_points(top: Top, p_psi: float, p_phi: float, energy: float) -> tuple[float, float]:
+    """The tilts (rad, uppermost first) the axis nods between with momenta p_ψ, p_φ and energy E′ (less the spin's
+    ½I₃ω₃²): f(u) = (α − βu)(1 − u²) − (b − au)²'s roots in [−1, 1] (`Motion.roots`, from any state). NaN: none."""
+    i1 = top.transverse
+    a, b, alpha, beta = p_psi / i1, p_phi / i1, 2 * energy / i1, 2 * top.weight_moment / i1
+    roots = np.roots([beta, -(alpha + a * a), 2 * a * b - beta, alpha - b * b])
+    scale = max(1.0, float(np.max(np.abs(roots)))) if roots.size else 1.0
+    real = np.sort(roots.real[np.abs(roots.imag) <= 1e-6 * scale])
+    inside = real[(real >= -1 - 1e-9) & (real <= 1 + 1e-9)]
+    if inside.size < 2:
+        return math.nan, math.nan
+    u1, u2 = np.clip(inside[-2:], -1.0, 1.0)
+    return math.acos(float(u2)), math.acos(float(u1))
 
 
 class Launch(enum.Enum):
@@ -353,24 +378,61 @@ class TopSamples:
     mark: np.ndarray  # (n, 3)
     energy: np.ndarray
     momentum: np.ndarray  # (n, 3): L in space
+    work: np.ndarray  # J: the hand's work so far (its pushes and its spinning)
 
 
 class TopSimulator:
-    """The whole rigid body, stepped by the split above: orientation q (a unit quaternion, body to space) and L."""
+    """The whole rigid body, stepped by the split above: orientation q (a unit quaternion, body to space) and L.
+
+    The hand acts on it too, a torque held in the gravity's half steps (exact there: L moves, q doesn't): a push,
+    `push(torque, duration)`, a torque in space for `duration` s (whole half steps cut at its end, so L jumps by
+    exactly torque × duration), and a spin, `axial`, a torque about the top's own axis while it's set (its
+    hand on the disk's rim). Each kick's work at the fixed orientation is the kinetic energy's exact change,
+    ΔL·ω(L + ΔL/2), summed in `work`. `set_top` changes the top as it turns (`Motion.top`): nothing outside
+    acts in that instant, so q and L are kept and the energy's jump is returned for the books."""
 
     def __init__(self, motion: Motion, per_period: int = PER_PERIOD) -> None:
         self.motion = motion
-        top = motion.top
-        self.i1, self.i3, self.w = top.transverse, top.polar, top.weight_moment
-        self.skew = 1.0 / top.second - 1.0 / top.transverse  # a rectangle's: 0 for a symmetric top
+        self.per_period = per_period
+        self._moments(motion.top)
         half = 0.5 * motion.tilt  # a turn by θ about x: the axis leans toward −y
         self.q = [math.cos(half), math.sin(half), 0.0, 0.0]
         self.L = [float(v) for v in motion.angular_momentum()]
         self.t = 0.0
-        least = min(self.i1, top.second)
-        rate = max(math.sqrt(sum(v * v for v in self.L)) / least, math.sqrt(abs(self.w) / least), 1e-3)
-        self.h = min(2.0 * math.pi / rate / per_period, MAX_STEP)
+        self.work = 0.0  # J: the hand's
+        self.torque = (0.0, 0.0, 0.0)  # N·m in space: the hand's push, for `push_left` s more
+        self.push_left = 0.0
+        self.axial = 0.0  # N·m about the top's axis: the hand spinning it up (+) or down, while set
+        self.h = self._step()
         self._clock = StepClock()  # the part of a step asked for and not yet stepped, carried
+
+    def _moments(self, top: Top) -> None:
+        self.i1, self.i3, self.w = top.transverse, top.polar, top.weight_moment
+        self.second = top.second
+        self.skew = 1.0 / top.second - 1.0 / top.transverse  # a rectangle's: 0 for a symmetric top
+
+    def _step(self) -> float:
+        """A step resolving the fastest turning now: the axis about L (|L|/I₁) or the fall (√(mgl/I₁))."""
+        least = min(self.i1, self.second)
+        rate = max(math.sqrt(sum(v * v for v in self.L)) / least, math.sqrt(abs(self.w) / least), 1e-3)
+        return min(2.0 * math.pi / rate / self.per_period, MAX_STEP)
+
+    def set_top(self, top: Top) -> float:
+        """A live change of the top (its mass, size, height or gravity): q and L kept; the energy's jump (J)."""
+        before = self.energy()
+        self.motion = replace(self.motion, top=top)
+        self._moments(top)
+        self.h = self._step()
+        return self.energy() - before
+
+    def push(self, torque: tuple[float, float, float], duration: float) -> None:
+        """The hand's torque (N·m, in space) for `duration` s from now, after any push still going."""
+        self.torque = (float(torque[0]), float(torque[1]), float(torque[2]))
+        self.push_left = duration
+
+    def omega(self) -> tuple[float, float, float]:
+        """ω in space: L/I₁ + (1/I₃ − 1/I₁)(L·e₃)e₃ (+ a rectangle's (1/I₂ − 1/I₁)(L·e₂)e₂)."""
+        return _omega(self.q, self.L, self.i1, self.i3, self.skew)
 
     def axis(self) -> tuple[float, float, float]:
         w, x, y, z = self.q
@@ -395,9 +457,14 @@ class TopSimulator:
 
     def advance(self, duration: float) -> TopSamples:
         """Step on by `duration` (whole steps, the part of one left over carried to the next call; at most MAX_STEPS_PER_ADVANCE)."""
+        if self.axial or self.push_left > 0:  # the hand's spin may want finer steps (else the step stays put)
+            self.h = self._step()
         n = self._steps(duration)
-        out = np.empty((n, 11))
+        out = np.empty((n, 12))
         h, i1, i3, wgt, skew = self.h, self.i1, self.i3, self.w, self.skew
+        half = 0.5 * h
+        tx, ty, tz = self.torque
+        axial, left, work = self.axial, self.push_left, self.work
         kick = 0.5 * h * wgt
         spin_gain = (1.0 / i3 - 1.0 / i1) * h
         skew_gain = 0.5 * skew * h  # half a step of a rectangle's part, about its own y axis
@@ -405,6 +472,10 @@ class TopSimulator:
         lx, ly, lz = self.L
         t = self.t
         for k in range(n):
+            if axial or left > 0:  # the hand's half step, before gravity's
+                lx, ly, lz, left, work = _hand(
+                    w, x, y, z, lx, ly, lz, tx, ty, tz, axial, left, half, work, i1, i3, skew
+                )
             # gravity, half a step: τ = mgl(−e₃y, e₃x, 0)
             ex, ey = 2 * (x * z + w * y), 2 * (y * z - w * x)
             lx -= kick * ey
@@ -430,10 +501,14 @@ class TopSimulator:
                 )
             if skew:
                 w, x, y, z = _about_y(w, x, y, z, lx, ly, lz, skew_gain)
-            # gravity's other half
+            # gravity's other half, then the hand's
             ex, ey = 2 * (x * z + w * y), 2 * (y * z - w * x)
             lx -= kick * ey
             ly += kick * ex
+            if axial or left > 0:
+                lx, ly, lz, left, work = _hand(
+                    w, x, y, z, lx, ly, lz, tx, ty, tz, axial, left, half, work, i1, i3, skew
+                )
             t += h
             ez = 1 - 2 * (x * x + y * y)
             along = lx * ex + ly * ey + lz * ez
@@ -453,12 +528,38 @@ class TopSimulator:
                 lx,
                 ly,
                 lz,
+                work,
             )
-        norm = math.sqrt(w * w + x * x + y * y + z * z)
-        self.q = [w / norm, x / norm, y / norm, z / norm]
+        if n:
+            norm = math.sqrt(w * w + x * x + y * y + z * z)
+            self.q = [w / norm, x / norm, y / norm, z / norm]
         self.L = [lx, ly, lz]
-        self.t = t
-        return TopSamples(out[:, 0], out[:, 1:4], out[:, 4:7], out[:, 7], out[:, 8:11])
+        self.t, self.push_left, self.work = t, left, work
+        return TopSamples(out[:, 0], out[:, 1:4], out[:, 4:7], out[:, 7], out[:, 8:11], out[:, 11])
+
+
+def _omega(q, L, i1: float, i3: float, skew: float) -> tuple[float, float, float]:
+    """ω in space from q and L: L/I₁ + (1/I₃ − 1/I₁)(L·e₃)e₃ + skew (L·e₂)e₂."""
+    w, x, y, z = q
+    lx, ly, lz = L
+    ex, ey, ez = 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)
+    gain = (1 / i3 - 1 / i1) * (lx * ex + ly * ey + lz * ez)
+    ox, oy, oz = lx / i1 + gain * ex, ly / i1 + gain * ey, lz / i1 + gain * ez
+    if skew:
+        fx, fy, fz = 2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)
+        g2 = skew * (lx * fx + ly * fy + lz * fz)
+        ox, oy, oz = ox + g2 * fx, oy + g2 * fy, oz + g2 * fz
+    return ox, oy, oz
+
+
+def _hand(w, x, y, z, lx, ly, lz, tx, ty, tz, axial, left, half, work, i1, i3, skew):
+    """The hand's half step at a fixed orientation: its push (what's left of it) and its spin about the axis, L
+    moved by them and their work, ΔL·ω(L + ΔL/2), the kinetic energy's exact change, added."""
+    dt = min(half, left) if left > 0 else 0.0
+    ex, ey, ez = 2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)
+    dx, dy, dz = tx * dt + axial * half * ex, ty * dt + axial * half * ey, tz * dt + axial * half * ez
+    ox, oy, oz = _omega((w, x, y, z), (lx + 0.5 * dx, ly + 0.5 * dy, lz + 0.5 * dz), i1, i3, skew)
+    return lx + dx, ly + dy, lz + dz, left - dt, work + dx * ox + dy * oy + dz * oz
 
 
 def _about_y(w, x, y, z, lx, ly, lz, gain):
