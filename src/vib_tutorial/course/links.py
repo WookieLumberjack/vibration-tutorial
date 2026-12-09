@@ -289,7 +289,16 @@ COURSE = (
                 "a spinning top: Euler's equations, steady precession, nutation and the sleeping top",
             ),
             ("torsional_page", "Torsional vibration", "a drive train run up and twisted: its criticals, built by hand"),
-            ("rotor_page", "Jeffcott rotor", "a spinning shaft: critical speeds, balancing, bearings, stability, rub"),
+            (
+                "rotor_page",
+                "Jeffcott rotor",
+                "a disk on a spinning shaft: its critical speeds, run up through and balanced",
+            ),
+            (
+                "rotor_old_page",
+                "Rotor stability and bearings (old)",
+                "the old rotor page, kept until its stability and bearing topics are rebuilt: oil whip, rub, seals",
+            ),
             (
                 "rotor_builder_page",
                 "Rotor builder",
@@ -494,6 +503,7 @@ PATHS = (
             "random_page",
             "torsional_page",
             "rotor_page",
+            "rotor_old_page",
             "diagnostics_page",
         ),
     ),
@@ -569,6 +579,7 @@ PAGE_TITLES = {
     "gyroscope_page": "Gyroscope page",
     "torsional_page": "Torsional vibration page",
     "rotor_page": "Jeffcott rotor page",
+    "rotor_old_page": "Rotor stability and bearings (old) page",
     "rotor_builder_page": "Rotor builder page",
     "diagnostics_page": "Machinery diagnostics page",
     "active_control_page": "Active control page",
@@ -603,7 +614,8 @@ PAGE_CLASSES = {
     "random_page": "random_vibration.RandomVibrationPage",
     "gyroscope_page": "gyroscope.GyroscopePage",
     "torsional_page": "torsional.TorsionalPage",
-    "rotor_page": "rotor.RotorPage",
+    "rotor_page": "jeffcott.JeffcottPage",
+    "rotor_old_page": "rotor.RotorPage",
     "rotor_builder_page": "rotor_builder.RotorBuilderPage",
     "diagnostics_page": "diagnostics.DiagnosticsPage",
     "test_page": "modal_test.ModalTestPage",
@@ -647,6 +659,7 @@ NOTES_MODULES = {
     "random_page": "random_trials",
     "gyroscope_page": "gyroscope_trials",
     "torsional_page": "torsional_trials",
+    "rotor_page": "jeffcott_trials",
 }
 
 

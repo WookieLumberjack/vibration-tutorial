@@ -28,7 +28,8 @@ def test_f5_steps_every_page_through_the_levels_and_back(window):
     w = window
     w.show()
     pages = (w.sim_page, w.sdof_page, w.signals_page, w.rotor_page)  # the Simulation page is its own splitter
-    QtWidgets.QApplication.processEvents()
+    w.pages.setCurrentWidget(w.sdof_page)  # the run bar's text (so the window's width) follows the page showing:
+    QtWidgets.QApplication.processEvents()  # measured on the one it ends on
     wide = w.minimumSizeHint().width()
     for level in (1, 2, 0):
         w.step_present()

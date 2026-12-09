@@ -129,9 +129,15 @@ def test_the_free_body_diagram_and_the_drawing(run_up):
         "shaft",
     ]  # the bearings damp it, through the shaft; no gravity, no hand
     assert fb.net is not None and fb.outline is not None
-    d = view.drawing(run_up, view.WhirlScale())
-    assert np.hypot(d.orbits[..., 0], d.orbits[..., 1]).max() == pytest.approx(view.SWING, rel=1e-6)
-    assert d.xy.shape == (4, 2) and d.rpm == pytest.approx(3000, abs=1)
+    assert len(view.free_body(run_up, hidden=True).outline.circles) == 1  # balancing blind: no heavy spot
+    b = view.body(run_up)
+    assert b.q.shape == (run_up.system.n_dof,) and len(b.trails) == 4 and b.rpm == pytest.approx(3000, abs=1)
+    assert b.peak == pytest.approx(max(np.hypot(tr[:, 0], tr[:, 1]).max() for tr in b.trails))
+    back = view.body(run_up, at=run_up.t - 0.5)  # scrubbed back: q from the record, its own revolutions
+    assert back.q[1] == pytest.approx(run_up.value("xD", view._row(run_up, run_up.t - 0.5)))
+    assert view.free_body(run_up, at=run_up.t - 0.5).net is not None
+    push = view.hand_force(run_up.system, view.SWING + 0j)  # a full drag holds the disk HAND_REACH off
+    assert push.real == pytest.approx(27.5e3 * view.HAND_REACH, rel=0.02) and push.imag == 0
     s = view.strip(run_up)
     assert s.t.size == s.x.size == s.rpm.size
 
@@ -144,7 +150,7 @@ def test_balancing_by_hand_in_one_plane():
     assert view.balancing(log).influence.startswith("Read it as found")
     found = log.measure(lr)
     assert found is not None and abs(found.readings[0]) == pytest.approx(46.6e-6, rel=0.01)
-    lr.add_weight(20e-6 + 0j)
+    lr.set_system(lr.system.with_(weights=(20e-6 + 0j,)))
     lr.advance(3.0)
     assert log.measure(lr) is not None
     v = view.balancing(log)

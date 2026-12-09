@@ -101,7 +101,7 @@ def _rotor(preset: str, rpm: float | None = None, speed: float = 1.0, tab: str |
     def setup(w):
         from vib_tutorial.gui import rotor
 
-        page = w.rotor_page
+        page = w.rotor_old_page
         w.pages.setCurrentWidget(page)
         page.load_preset(preset)
         if tab is not None:
@@ -126,6 +126,22 @@ def _duffing(preset: str, speed: float):
         page.sim_speed.setCurrentIndex(duffing.SPEEDS.index(speed))
         page._run(True)
         return page, speed
+
+    return setup
+
+
+def _jeffcott(trial: str, tab: int | None = None):
+    def setup(w):
+        from vib_tutorial.gui import jeffcott
+
+        page = w.rotor_page
+        w.pages.setCurrentWidget(page)
+        page.trials.combo.pick(trial)  # starts it
+        if tab is not None:
+            page.tabs.setCurrentIndex(tab)
+        if not page.running:
+            page.run_button.click()
+        return page, jeffcott.PLAYBACK[page.speed.currentIndex()]
 
     return setup
 
@@ -503,6 +519,18 @@ SCENARIOS = (
         seconds=2.5,
     ),
     Scenario(
+        "Jeffcott: the run-up through the critical, Response tab",
+        "the live rotor in 3D, its free-body diagram and the Bode plot built as it runs (#478)",
+        _jeffcott("Through the critical"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Jeffcott: the off-center disk at speed, Campbell tab",
+        "the gyroscopic rotor stepped at speed, the Campbell diagram drawn",
+        _jeffcott("Tap it at speed", tab=1),
+        seconds=2.5,
+    ),
+    Scenario(
         "Single oscillator: live, a sweep building its FRF",
         "the live mass, its free-body diagram and the recorder (#478)",
         _live_sdof("Building the frequency response"),
@@ -803,7 +831,7 @@ def wait(app, seconds: float) -> None:
 def rotor_opening(app, w) -> str:
     """How long the rotor page takes to build, to show, and to show its analysis (#204)."""
     began = time.perf_counter()
-    page = w.rotor_page
+    page = w.rotor_old_page
     built = time.perf_counter() - began
     w.pages.setCurrentWidget(page)
     app.processEvents()

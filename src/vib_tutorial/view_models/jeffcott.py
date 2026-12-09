@@ -1,9 +1,9 @@
 """What the Jeffcott rotor page shows (#478 Phase 5), worked out from the live rotor with no Qt: one function per
 panel.
 
-- `drawing`: the shaft at its four stations (bearing A, the disk, midspan, bearing B), its whirl magnified by
-  `WhirlScale` so the largest of the last seconds shows about `SWING`; the disk's slopes; the mark's angle, the
-  heavy spot's and each weight's; the orbits of the last revolutions at each station.
+- `body`: what the 3D view draws (`gui/rotor_view.RotorView`, which magnifies the whirl itself): the
+  displacements, the mark's angle, the orbits of the last revolutions at each station (bearing A, the disk,
+  midspan, bearing B); now, or as recorded when scrubbing back. `hand_force`: a drag on the disk as a push.
 - `free_body`: the disk cut free, seen end on (#478 item 2): the unbalance's pull at the heavy spot's angle, the
   shaft's spring, the damping, gravity and the hand's push, each where it acts, and their sum m a; the bearings'
   axis marked where it is from the disk's center, so the shaft's spring is seen pulling the disk back toward it
@@ -26,22 +26,21 @@ model.
 from __future__ import annotations
 
 import math
-from collections import deque
 from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from ..core.rotor import PlaneWeight, RotorSystem
+from ..core.rotor import XD, PlaneWeight, RotorSystem
 from ..core.rotor_balance import corrections
 from ..core.rotor_modes import campbell as whirl_branches
+from ..core.rotor_modes import whirl_modes
 from ..core.rotor_simulator import RPM
-from ..core.rotor_sweep import STATIONS, phase_degrees, probe, station_positions, steady_vectors
+from ..core.rotor_sweep import STATIONS, phase_degrees, probe, steady_vectors
 from .free_body import Arrow, ArrowScale, FreeBody, Outline, force
 from .live_rotor import COL, STATION_NAMES, LiveRotor
 from .text import fmt, number
 
-SWING = 0.5  # the drawing's units: the largest whirl of the last seconds is magnified to this
-SHRINK_AFTER = 3.0  # s the whirl scale holds a peak
+SWING = 0.5  # the 3D view's units: the largest whirl is magnified to this (gui/rotor_view.SWING)
 DISK_R = 0.5  # the free-body diagram's disk's radius
 AXIS_ROOM = 0.35  # the free-body diagram's units: the largest whirl puts the bearings' axis this far off
 ORBIT_REVS = 3  # revolutions of orbit drawn
@@ -88,14 +87,27 @@ def element_names(system: RotorSystem) -> list[str]:
     return list(ELEMENTS)
 
 
-def element_boxes(system: RotorSystem, element: int) -> tuple[Box, ...]:
-    """The picked part's boxes: the disk's m, a/L and U; the shaft's d and L; a bearing's k_x, k_y and c."""
+def rest_hz(system: RotorSystem, count: int = 3) -> list[float]:
+    """What the rotor rings at, at rest (Hz): its first `count` lightly damped natural frequencies, the
+    forward and backward whirls' one."""
+    m = whirl_modes(system, 0.0)
+    out: list[float] = []
+    for f, z in zip(m.freq_hz, m.zeta):
+        if z < CRITICAL_ZETA and all(abs(f - g) > 1e-3 * f for g in out):
+            out.append(float(f))
+    return out[:count]
+
+
+def element_boxes(system: RotorSystem, element: int, hidden: bool = False) -> tuple[Box, ...]:
+    """The picked part's boxes: the disk's m, a/L and U (not when `hidden`: balancing blind); the shaft's d and L;
+    a bearing's k_x, k_y and c."""
     if element == 0:
-        return (
+        disk = (
             Box("Mass m:", " kg", system.disc_mass, 1.0, 0.05, 100.0, 2, TIPS["mass"]),
             Box("Position a/L:", "", system.position, 1.0, -0.6, 1.6, 2, TIPS["position"]),
             Box("Unbalance U:", " g·mm", system.unbalance * 1e6, 1e-6, 0.0, 1e4, 1, TIPS["unbalance"]),
         )
+        return disk[:2] if hidden else disk
     if element == 1:
         return (
             Box("Diameter d:", " mm", system.diameter * 1e3, 1e-3, 2.0, 200.0, 1, TIPS["diameter"]),
@@ -123,69 +135,63 @@ def edited(system: RotorSystem, element: int, which: int, shown: float) -> Rotor
 
 
 # ----------------------------------------------------------------- the body
-class WhirlScale:
-    """Meters of whirl to the drawing's units: the largest whirl of the last `SHRINK_AFTER` s fills `room`."""
-
-    def __init__(self, room: float = SWING) -> None:
-        self.room = room
-        self._recent: deque[tuple[float, float]] = deque()
-
-    def update(self, t: float, largest: float) -> float:
-        recent = self._recent
-        if recent and t < recent[-1][0]:
-            recent.clear()
-        while recent and recent[-1][1] <= largest:
-            recent.pop()
-        recent.append((t, largest))
-        while recent[0][0] < t - SHRINK_AFTER:
-            recent.popleft()
-        top = recent[0][1]
-        return self.room / top if top > 0 else 0.0
-
-    def reset(self) -> None:
-        self._recent.clear()
-
-
 @dataclass(frozen=True)
-class Drawing:
-    z: np.ndarray  # (4,) the stations along the shaft (m from bearing A)
-    xy: np.ndarray  # (4, 2) each station's whirl, magnified (the drawing's units)
-    slope: tuple[float, float]  # the disk's slopes θx, θy (rad, as they are)
-    mark: float  # the keyphasor mark's angle (rad)
-    heavy: float  # the heavy spot's angle (rad, the disk's net unbalance with the weights)
-    weights: tuple[float, ...]  # each weight's angle (rad)
-    orbits: np.ndarray  # (k, 4, 2) the last revolutions at each station, magnified
-    gain: float  # the drawing's units a meter of whirl
+class Body:
+    """What the 3D view draws (`gui/rotor_view.RotorView.update_state`): the displacements q, the mark's angle, each
+    station's orbit over the last revolutions (m, (k, 2) each) and the largest whirl in them (m)."""
+
+    q: np.ndarray
+    phase: float
+    trails: tuple[np.ndarray, ...]
+    peak: float
     rpm: float
 
 
-def _xy(row: np.ndarray) -> np.ndarray:
-    return np.array([[row[COL[f"x{s}"]], row[COL[f"y{s}"]]] for s in STATION_NAMES])
-
-
-def drawing(live: LiveRotor, scale: WhirlScale | None = None, row: np.ndarray | None = None) -> Drawing:
-    """The rotor as it is at `row` (the latest by default), its whirl magnified (see the module)."""
+def body(live: LiveRotor, at: float | None = None) -> Body:
+    """The rotor as it is now, or as recorded at time `at` (scrubbing back): there q is the stations' whirl and
+    the disk's slopes, which are the whole of a massless shaft's (a shaft with its own mass is drawn without its
+    modes)."""
     s = live.system
-    row = live.last() if row is None else row
+    r = live.record
+    t_all, y_all = r.t[: r.size], r.y[: r.size]
+    if at is None:
+        row = live.last()
+        q = np.array(live.sim.state[: s.n_dof], dtype=float)
+        end = t_all.size
+    else:
+        end = min(int(np.searchsorted(t_all, at, side="right")), t_all.size)
+        row = y_all[max(end - 1, 0)]
+        q = np.zeros(s.n_dof)
+        q[:8] = [row[COL[c]] for c in ("xA", "xD", "tx", "xB", "yA", "yD", "ty", "yB")]
     w = abs(row[COL["rpm"]]) / RPM
     span = min(2.0, ORBIT_REVS * 2 * math.pi / w) if w > 0 else 2.0
-    _, y = live.record.window(span)
-    trail = np.stack([np.column_stack([y[:, COL[f"x{n}"]], y[:, COL[f"y{n}"]]]) for n in STATION_NAMES], axis=1)
-    largest = float(np.hypot(trail[..., 0], trail[..., 1]).max()) if trail.size else 0.0
-    gain = scale.update(live.t, largest) if scale is not None else (SWING / largest if largest > 0 else 0.0)
-    mark = float(row[COL["phase"]])
-    u = s.mass_unbalance
-    return Drawing(
-        station_positions(s),
-        _xy(row) * gain,
-        (float(row[COL["tx"]]), float(row[COL["ty"]])),
-        mark,
-        mark + math.atan2(u.imag, u.real) if u else math.nan,
-        tuple(mark + math.atan2(wt.imag, wt.real) for wt in s.weights),
-        trail * gain,
-        gain,
-        float(row[COL["rpm"]]),
-    )
+    begin = int(np.searchsorted(t_all, (t_all[end - 1] if end else 0.0) - span)) if end else 0
+    y = y_all[begin:end]
+    trails = tuple(np.column_stack([y[:, COL[f"x{n}"]], y[:, COL[f"y{n}"]]]) for n in STATION_NAMES)
+    peak = max((float(np.hypot(tr[:, 0], tr[:, 1]).max()) for tr in trails if tr.size), default=0.0)
+    return Body(q, float(row[COL["phase"]]), trails, peak, float(row[COL["rpm"]]))
+
+
+def in_plane(drag: tuple[float, float], ex: tuple[float, float], ey: tuple[float, float]) -> complex:
+    """A drag on the screen as a displacement in the disk's plane (x + iy): `ex` and `ey` are where the view
+    draws the plane's x and y axes (screen units each); seen edge on, no push."""
+    A = np.array([[ex[0], ey[0]], [ex[1], ey[1]]])
+    if abs(np.linalg.det(A)) < 1e-6:
+        return 0j
+    x, y = np.linalg.solve(A, drag)
+    return complex(x, y)
+
+
+HAND_REACH = 0.5e-3  # m: a drag of SWING display units pushes as hard as holds the disk this far off
+
+
+def hand_force(system: RotorSystem, drag: complex) -> complex:
+    """The push (N, x + iy) of a drag on the disk (display units, x + iy in its plane): the force that would hold
+    it HAND_REACH off for each SWING of drag, against the shaft and bearings' stiffness at the disk."""
+    K = system.stiffness(0.0)
+    compliance = float(np.linalg.inv(K)[XD, XD]) if np.linalg.det(K) else 0.0
+    k = 1.0 / compliance if compliance > 0 else 0.0
+    return k * HAND_REACH * drag / SWING
 
 
 SYMBOLS = {
@@ -197,12 +203,24 @@ SYMBOLS = {
 }
 
 
-def free_body(live: LiveRotor, scale: ArrowScale | None = None, row: np.ndarray | None = None) -> FreeBody:
+def _row(live: LiveRotor, at: float | None) -> np.ndarray:
+    """The record's latest row, or the one at time `at`."""
+    if at is None:
+        return live.last()
+    r = live.record
+    i = min(int(np.searchsorted(r.t[: r.size], at, side="right")), r.size) - 1
+    return r.y[max(i, 0)]
+
+
+def free_body(
+    live: LiveRotor, scale: ArrowScale | None = None, at: float | None = None, hidden: bool = False
+) -> FreeBody:
     """The disk cut free, seen end on along the spin axis (x right, y up, turning counterclockwise): its forces at
-    its center, a dot at the heavy spot, its mark turning, and the bearings' axis where it is from the disk's
-    center (the whirl magnified so the largest of the last seconds is `AXIS_ROOM` off): see the module."""
+    its center, a dot at the heavy spot (unless `hidden`, for balancing blind), its mark turning, and the bearings'
+    axis where it is from the disk's center (the whirl magnified so the largest of the last second is `AXIS_ROOM`
+    off): see the module. Now, or as recorded at time `at`."""
     s = live.system
-    row = live.last() if row is None else row
+    row = _row(live, at)
     vec = {f: (float(row[COL[f"{f}_x"]]), float(row[COL[f"{f}_y"]])) for f in (*SYMBOLS, "net")}
     arrows: list[Arrow] = []
     for name, (symbol, role) in SYMBOLS.items():
@@ -224,7 +242,7 @@ def free_body(live: LiveRotor, scale: ArrowScale | None = None, row: np.ndarray 
     whirl = float(np.hypot(y[:, COL["xD"]], y[:, COL["yD"]]).max()) if y.size else 0.0
     off = -d * (AXIS_ROOM / whirl) if whirl > 0 else np.zeros(2)  # the axis, seen from the disk's center
     circles = [(0.0, 0.0, DISK_R)]
-    if u:  # the heavy spot
+    if u and not hidden:  # the heavy spot
         circles.append((0.8 * DISK_R * math.cos(heavy), 0.8 * DISK_R * math.sin(heavy), 0.05))
     outline = Outline(
         lines=((0.0, 0.0, DISK_R * math.cos(mark), DISK_R * math.sin(mark)),),
@@ -275,13 +293,14 @@ def response(live: LiveRotor, station: int, direction: str, top_rpm: float, show
     return ResponseView(tuple(traces), rpm, theory, crit, STATIONS[station], direction)
 
 
+BRANCHES = 10  # the whirl modes the Campbell diagram follows: an off-center disk's tilting pair is its 7th and 8th
 CRITICAL_ZETA = 0.25  # a crossing more damped than this isn't a critical: the unbalance raises no peak there
 
 
 def criticals(system: RotorSystem, top_rpm: float) -> tuple[float, ...]:
     """The critical speeds (rpm) where the unbalance, turning forward, drives a lightly damped mode: a forward
     whirl or a straight-line one, never a backward one."""
-    found = whirl_branches(system, top_rpm / RPM, 81).criticals
+    found = whirl_branches(system, top_rpm / RPM, 81, BRANCHES).criticals
     return tuple(w * RPM for w, whirl, zeta in found if whirl > -0.5 and zeta < CRITICAL_ZETA)
 
 
@@ -294,7 +313,7 @@ class CampbellView:
     size: np.ndarray  # their share of their ring's largest (0..1]
     top_rpm: float
     branches_rpm: np.ndarray  # asked for: (n,), and each branch's frequency (n, modes), NaN where none
-    branches_hz: np.ndarray
+    branches_hz: np.ndarray  # NaN where a mode is damped past CRITICAL_ZETA: a tap rings it at nothing
     branches_forward: np.ndarray  # (n, modes) bool
     criticals: tuple[float, ...]
 
@@ -309,9 +328,10 @@ def campbell(live: LiveRotor, top_rpm: float, show_theory: bool) -> CampbellView
     if not show_theory:
         empty = np.empty((0, 0))
         return CampbellView(rpm, hz, forward, size, top_rpm, np.empty(0), empty, empty.astype(bool), ())
-    c = whirl_branches(live.system, top_rpm / RPM, 81)
+    c = whirl_branches(live.system, top_rpm / RPM, 81, BRANCHES)
     crit = tuple(w * RPM for w, whirl, zeta in c.criticals if whirl > -0.5 and zeta < CRITICAL_ZETA)
-    return CampbellView(rpm, hz, forward, size, top_rpm, c.omega * RPM, c.freq_hz, c.whirl >= 0, crit)
+    branches = np.where(c.zeta < CRITICAL_ZETA, c.freq_hz, np.nan)  # a mode damped past it rings at nothing
+    return CampbellView(rpm, hz, forward, size, top_rpm, c.omega * RPM, branches, c.whirl >= 0, crit)
 
 
 # ----------------------------------------------------------------- balancing by hand
@@ -463,9 +483,9 @@ def strip(live: LiveRotor, seconds: float = 5.0) -> StripView:
     return StripView(t, y[:, COL["xD"]] * 1e6, y[:, COL["yD"]] * 1e6, y[:, COL["rpm"]], tuple(live.edits))
 
 
-def readout(live: LiveRotor) -> str:
+def readout(live: LiveRotor, hidden: bool = False) -> str:
     """The speed (and where it's heading), and the disk's whirl: its size and how far the high spot lags the
-    heavy spot."""
+    heavy spot (not when the heavy spot is `hidden`, balancing blind)."""
     parts = [f"The rotor turns at {number(live.rpm, 4)} rpm"]
     if abs(live.set_rpm - live.rpm) > 0.5:
         parts[0] += f", heading for {number(live.set_rpm, 4)}"
@@ -475,9 +495,9 @@ def readout(live: LiveRotor) -> str:
     if len(sweep) and live.rpm > 0:
         v = np.asarray(sweep.vectors[-1])[1]  # the disk's (x, y)
         forward = 0.5 * (v[0] + 1j * v[1])
-        size = fmt(float(np.abs(probe(v, "orbit"))) * 1e6, "µm")
+        size = fmt(float(np.abs(probe(v, "orbit"))), "m")
         text = f"The disk whirls {size}"
-        if u and forward:
+        if u and forward and not hidden:
             lag = math.degrees(math.atan2(u.imag, u.real) - math.atan2(forward.imag, forward.real)) % 360
             text += f", its high spot {number(lag, 3)}° behind the heavy spot"
         parts.append(text + ".")

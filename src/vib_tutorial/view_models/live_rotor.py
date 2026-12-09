@@ -11,7 +11,7 @@ The run steps `core/rotor_simulator.RotorSimulator`. What the reader does to it,
 - `set_speed(rpm)`: the rotor heads for a new speed at the ramp rate (`set_ramp`).
 - `hand(force)`: the reader's push on the disk (N, f_x + i f_y) while held; 0 lets go, and the rotor rings.
   `tap()`: a sharp hit on the disk; it rings too.
-- `add_weight(w)`: a balance weight stuck on the disk (m r e^{iθ}, kg·m from the mark), as it runs.
+- A balance weight stuck on (the page's Balancing tab) is a `set_system` too: the rotor with its weights.
 - `advance(duration)`: step on, a row every `RECORD_DT` into `record`, every step into the sweep and the ring.
 
 The record's columns (`COLUMNS`): the speed and the mark's angle; the shaft's center at bearing A, the disk,
@@ -218,13 +218,6 @@ class LiveRotor(LiveRun):
         self.sim.tap(impulse.real, impulse.imag, tilt.real, tilt.imag)
         self.mark_change()
         self._start_ring()
-
-    def add_weight(self, weight: complex) -> None:
-        """A balance weight stuck on the disk (kg·m from the mark), as it runs."""
-        self.set_system(self.system.with_(weights=(*self.system.weights, weight)))
-
-    def clear_weights(self) -> None:
-        self.set_system(self.system.with_(weights=(), plane_weights=()))
 
     def clear_sweeps(self) -> None:
         self.sweeps.clear()

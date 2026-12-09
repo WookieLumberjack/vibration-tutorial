@@ -518,6 +518,9 @@ bearings' share of it back on the journals, {bow_journals}.</p>
 THEORY_HTML = load_notes(
     "rotor_notes", figures=rotor_figures.FIGURES, problems=rotor_practice.PROBLEMS
 )  # its parts' recaps link their problems
+# The old rotor page's own notes (kept until Rotor stability and Bearings are rebuilt, #478): what it keeps, and
+# its problems; its Theory tab shows THEORY_HTML.
+OLD_NOTES_HTML = load_notes("rotor_old", problems=rotor_practice.PROBLEMS)
 
 
 def _crack_note(s: RotorSystem) -> str:
