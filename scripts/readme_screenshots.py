@@ -826,6 +826,28 @@ def jeffcott_live():
     save(w, "jeffcott_live")
 
 
+def stability_live():
+    """Rotor stability: internal damping tapped at three held speeds, the Stability tab landing ζ on the theory."""
+    from vib_tutorial.course.stability_trials import TAB_STABILITY, TRIALS
+
+    w = window()
+    page = w.stability_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial([t.name for t in TRIALS].index("Internal damping"))
+    page.tabs.setCurrentIndex(TAB_STABILITY)
+    page.show_theory.setChecked(True)
+    for rpm in (1000.0, 2000.0, 3000.0):
+        page.set_speed.setValue(rpm)
+        page.step(6.0)
+        page.tap()
+        page.step(1.2)
+    settle()
+    print(page.readout.text())
+    print(page.stability_note.text())
+    save(w, "stability_live")
+
+
 def _torsional(trial: str, seconds: float, tab: int, theory: bool = True):
     from vib_tutorial.gui import torsional
 
@@ -1509,6 +1531,7 @@ SHOTS = [
     torsional_runup,
     torsional_compressor,
     jeffcott_live,
+    stability_live,
     continuum_string,
     continuum_beam,
     continuum_waves,

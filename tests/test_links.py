@@ -19,6 +19,7 @@ def notes() -> dict[str, str]:
         jeffcott_trials,
         rotor_notes,
         sim_trials,
+        stability_trials,
     )
     from vib_tutorial.gui import (
         active_control,
@@ -81,6 +82,7 @@ def notes() -> dict[str, str]:
         "duffing_page": duffing.NOTES_HTML,
         "fluid_page": fluid_structure.NOTES_HTML,
         "rotor_page": jeffcott_trials.NOTES_HTML,
+        "stability_page": stability_trials.NOTES_HTML,
         "rotor_old_page": rotor_notes.THEORY_HTML,
         "rotor_builder_page": rotor_builder.NOTES_HTML,
         "diagnostics_page": diagnostics.NOTES_HTML,

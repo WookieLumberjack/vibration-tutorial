@@ -146,6 +146,22 @@ def _jeffcott(trial: str, tab: int | None = None):
     return setup
 
 
+def _stability(trial: str, tab: int | None = None):
+    def setup(w):
+        from vib_tutorial.gui import stability
+
+        page = w.stability_page
+        w.pages.setCurrentWidget(page)
+        page.trials.combo.pick(trial)  # starts it
+        if tab is not None:
+            page.tabs.setCurrentIndex(tab)
+        if not page.running:
+            page.run_button.click()
+        return page, stability.PLAYBACK[page.speed.currentIndex()]
+
+    return setup
+
+
 def _torsional(trial: str):
     def setup(w):
         from vib_tutorial.gui import torsional
@@ -528,6 +544,12 @@ SCENARIOS = (
         "Jeffcott: the off-center disk at speed, Campbell tab",
         "the gyroscopic rotor stepped at speed, the Campbell diagram drawn",
         _jeffcott("Tap it at speed", tab=1),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Rotor stability: oil whirl in plain bearings, Waterfall tab",
+        "the whole oil film stepped live, the waterfall stacked as it runs (#478)",
+        _stability("Oil whirl, then whip"),
         seconds=2.5,
     ),
     Scenario(

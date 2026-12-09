@@ -401,8 +401,8 @@ def _rub_whirl(rng: np.random.Generator) -> Question:
     )
 
 
-# The problems the rebuilt Jeffcott rotor page keeps (#478 Phase 5); the rest are the old page's, kept beside it
-# until Rotor stability and Bearings take them.
+# The problems the rebuilt Jeffcott rotor page keeps (#478 Phase 5); the rest are Rotor stability's, their hints
+# pointing at the old page's notes until its own notes take those sections.
 STAYS = (
     "critical",
     "whirl-radius",
@@ -417,12 +417,13 @@ STAYS = (
     "ramp-rate",
 )
 OLD_PAGE = "rotor_old_page"
+STABILITY_PAGE = "stability_page"
 
 PROBLEMS = tuple(
     Problem(
         key,
         title,
-        "rotor_page" if key in STAYS else OLD_PAGE,
+        "rotor_page" if key in STAYS else STABILITY_PAGE,
         f"See {page_link('rotor_page' if key in STAYS else OLD_PAGE, anchor, section)}.",
         make,
         figure="fig:spots" if key == "phase-lag" else "",  # heavy spot, high spot

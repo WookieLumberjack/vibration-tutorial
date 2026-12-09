@@ -1,0 +1,52 @@
+<before>
+<a href="page:rotor_page#classic">The Jeffcott rotor: the classic case</a>
+<a href="page:rotor_page#solving">Solving: modes that move with the speed</a>
+<a href="page:rotor_page#run-up">Run-up and coast-down</a>
+</before>
+<goals page="stability_page">
+<li trial="4" problem="oil-whip">find where oil whip sets in, and see why more damping doesn't move it;</li>
+<li trial="5" problem="gravity-critical">see an asymmetric shaft's unstable band, and gravity's critical at half its speed;</li>
+<li trial="7" problem="rub-whirl">see a rub drive a whirl rather than only damp it.</li>
+</goals>
+<h2>Rotor stability</h2>
+<p>The Jeffcott rotor page's disk, on the same shaft and supports, is run here where the unbalance is no
+longer the story: its free whirl grows by itself. Everything on the Jeffcott page was forced vibration,
+and however hard the rotor shook at a critical, a tap died away. Here a push at right angles to the
+disk's displacement, from the shaft's own damping, from a seal's swirling fluid or from the oil in a
+plain bearing, feeds the forward whirl, and past an onset speed it grows whatever the balance.</p>
+<p>The page's own notes on the theory come with its next revision. Until then the theory is in the old
+rotor page's notes, later in the course: <a href="page:rotor_old_page#cross-coupling">Cross-coupling and
+internal damping</a>, <a href="page:rotor_old_page#asymmetric">The asymmetric shaft</a>, <a
+href="page:rotor_old_page#waterfall">Waterfall and cascade plots</a> and <a
+href="page:rotor_old_page#rub">Rotor–stator rub</a>.</p>
+
+<h3><a name="cross-coupling"></a>On the page: whirls that grow by themselves</h3>
+<p>The disk is drawn cut free beside the rotor, its forces as they act now. Besides the unbalance's
+pull, the shaft's spring and the damping, it shows the <b>cross-coupled</b> push, at right angles to the
+disk's displacement and along its forward whirl. It does work on the whirl each turn where the damping
+takes work out. Change the speed, the shaft's internal damping, the seal's damping, swirl and fixed
+cross-coupling, or the supports, as it runs.</p>
+<p>The <i>Stability</i> tab is built by tapping. Hold a speed, tap the disk, and a second later the
+damping ratio <m>ζ</m> of its least damped whirl lands at that speed, measured from how fast the ring died
+away (or grew: <m>ζ</m> below zero). <i>Show the theory</i> draws every lightly damped mode's <m>ζ</m> against
+the speed and marks the onset, where the first crosses zero. Past it the whirl grows until the run trips
+at a whirl of 10 mm, as a machine's protection would stop it.</p>
+
+<h3><a name="asymmetric"></a>On the page: a shaft stiffer one way, and rub</h3>
+<p>The <i>Waterfall</i> tab stacks the disk's full spectrum, half a second at a time, as the run goes:
+forward whirl at positive frequencies, backward at negative. The unbalance shows at 1X and moves with
+the speed; a whirl that grows by itself stays at its own frequency. A shaft stiffer one way than the
+other grows between its two axes' critical speeds, locked to the speed, and its weight drives 2X. A ring
+round the disk, rubbed, kicks it half as often as it turns (½X), or drags it backward round the ring.</p>
+
+<h2>Things to try</h2>
+<!--TRIALS-->
+<takeaways>
+<li>A push at right angles to the disk's displacement, along its forward whirl, feeds the whirl: past the speed where it outruns the damping, the rotor whirls by itself, whatever its balance.</li>
+<li>The whirl that grows is at the rotor's own frequency, not the speed: on a waterfall it stays put while 1X moves.</li>
+<li>Oil and seal swirl push in proportion to the speed and to the damping, so more damping doesn't move their onset; less swirl does.</li>
+<li>A shaft stiffer one way is unstable between its two axes' criticals, and a rub's friction can drive a backward whirl rather than only damp one.</li>
+</takeaways>
+<reading>friswell-rotating childs-1993 vance-rotordynamics muszynska-2005</reading>
+<h2><a name="notation"></a>Notation</h2>
+<notation>Omega_spin one_x zeta</notation>

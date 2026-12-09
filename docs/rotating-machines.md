@@ -9,6 +9,7 @@ The pages in the order the app's tabs take them.
 - [Gyroscope](#gyroscope): a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top
 - [Torsional vibration](#torsional-vibration): a drive train run up and twisted: its criticals, built by hand
 - [Jeffcott rotor](#jeffcott-rotor): a disk on a spinning shaft: its critical speeds, run up through and balanced
+- [Rotor stability](#rotor-stability): a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub
 - [Rotor stability and bearings (old)](#rotor-stability-and-bearings-old): the old rotor page, kept until its stability and bearing topics are rebuilt: oil whip, rub, seals
 - [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
 - [Machinery diagnostics](#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum
@@ -111,11 +112,38 @@ to balance it. It builds on the Single oscillator's unbalance and the Gyroscope'
 Run up through the critical, the Response tab builds the Bode plot as it goes: the whirl peaks a little past
 1584 rpm, late at 200 rpm a second, and above it the high spot swings round to nearly opposite the heavy spot.
 
+## Rotor stability
+
+The **Rotor stability** page runs the Jeffcott rotor page's disk where its free whirl grows by itself: the shaft's
+internal damping, a seal's cross-coupling and swirl, oil whirl and whip, a two-pole shaft and rub. It builds on the
+Jeffcott rotor page's live rotor.
+
+- **The body**: the Jeffcott page's rotor whirling in 3D, and the disk cut free beside it, end on: besides the
+  unbalance's pull, the shaft's spring, the damping and your push, the cross-coupled push, at right angles to the
+  disk's displacement and along its forward whirl, and a ring's push where the rotor has one. Press the disk and
+  drag to push it; press a bearing or the shaft to pick it.
+- **Handled as it runs**: the speed; the disk's mass and unbalance, the shaft's diameter and internal damping, the
+  supports' stiffness, damping and swirl, the seal's damping, swirl and fixed cross-coupling, and the ring's
+  clearance and friction. Past its onset the whirl grows until the run trips at 10 mm, as a machine's protection
+  would stop it; Start then runs it again from rest.
+- **Stability**: built by tapping: held at a speed, a tap's ring lands how damped the disk's least damped whirl
+  is, ζ, negative where it grew; *Show the theory* adds every lightly damped mode's ζ against the speed and the
+  onset.
+- **Waterfall**: the disk's full spectrum each half second of the run, forward and backward, stacked up in time,
+  with 1X and ½X.
+- **Things to try**: internal damping's onset, a fixed cross-coupling, a seal's swirl and a swirl brake, oil whirl
+  turning into whip, a two-pole shaft's unstable band, a partial rub's ½X and a full rub's backward whirl.
+
+![Rotor stability page, the classic rotor with the shaft's internal damping, tapped at 1000, 2000 and 3000 rpm: the Stability tab's three points fall on the least damped forward whirl's ζ, through zero at the 2526 rpm onset (dotted); at 3000 rpm the whirl grows on the strip, and the disk's cross-coupled push shows on its free-body diagram](images/stability_live.png)
+
+Tapped at three held speeds, the Stability tab lands ζ falling with the speed, on the theory's curve; past the
+2526 rpm onset the third tap's whirl grows instead of dying away.
+
 ## Rotor stability and bearings (old)
 
-The old rotor page, kept until Rotor stability and Bearings rebuild its topics (#478 Phase 5): oil whip and whirl,
-internal damping, cross-coupling and seals, rub, the asymmetric and cracked shafts, the Newkirk effect and
-magnetic bearings. It is described here as it was.
+The old rotor page, kept until Bearings rebuilds its topics (#478 Phase 5; Rotor stability, before it, has
+taken its problems): oil whip and whirl, internal damping, cross-coupling and seals, rub, the asymmetric and cracked
+shafts, the Newkirk effect and magnetic bearings. It is described here as it was.
 
 The page spins a disk on a flexible shaft, between two bearings
 or overhung past one, each bearing on springs and dampers to ground, horizontally and vertically (or in an oil film,
