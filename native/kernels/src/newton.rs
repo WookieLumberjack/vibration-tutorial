@@ -42,6 +42,35 @@ pub enum Law {
         force: f64,
         smooth: f64,
     },
+    /// A torque at an order of a disk's angle (`torsional_run.Pulse`): a sin(nθ + φ) + b n θ' cos(nθ + φ),
+    /// θ = z_angle and θ' = z_speed, times each weight into its input (a firing order; a mesh's transmission
+    /// error, whose b is the mesh's damping).
+    Pulse(Pulse),
+}
+
+/// A torque at an order of an angle (`Law::Pulse`).
+#[derive(Clone, Debug)]
+pub struct Pulse {
+    pub cols: Vec<(usize, f64)>, // (input, weight)
+    pub angle: usize,
+    pub speed: usize,
+    pub order: f64,
+    pub phase: f64,
+    pub sine: f64, // a
+    pub rate: f64, // b
+}
+
+impl Pulse {
+    /// (T, dT/dθ, dT/dθ') at an angle and speed.
+    fn at(&self, angle: f64, speed: f64) -> (f64, f64, f64) {
+        let n = self.order;
+        let (s, c) = (n * angle + self.phase).sin_cos();
+        (
+            self.sine * s + self.rate * n * speed * c,
+            self.sine * n * c - self.rate * n * n * speed * s,
+            self.rate * n * c,
+        )
+    }
 }
 
 /// A spring's force on its stretch.
@@ -89,12 +118,33 @@ pub struct Motor {
     pub field: f64,
     pub field_slip: f64,
     pub field_on: bool,
+    /// A drive's ramp (`torsional_startup.Ramp`): the line's ω_e from `ramp_from` at time `ramp_t0`, moving at
+    /// `ramp_rate` (rad/s², signed) until it reaches `ramp_to`; the synchronous speed follows it. A rate of 0
+    /// keeps `sync_speed`.
+    pub ramp_t0: f64,
+    pub ramp_from: f64,
+    pub ramp_rate: f64,
+    pub ramp_to: f64,
 }
 
 impl Motor {
+    /// The synchronous speed at time t: `Ramp.sync_speed`.
+    fn sync(&self, t: f64) -> f64 {
+        if self.ramp_rate == 0.0 {
+            return self.sync_speed;
+        }
+        let w = self.ramp_from + self.ramp_rate * (t - self.ramp_t0).max(0.0);
+        let w = if self.ramp_rate > 0.0 {
+            w.min(self.ramp_to)
+        } else {
+            w.max(self.ramp_to)
+        };
+        w / self.pole_pairs
+    }
+
     /// (T, dT/dθ, dT/dΩ) at time t, shaft angle and speed: `Motor.torque`, line for line.
     fn torque(&self, t: f64, angle: f64, speed: f64) -> (f64, f64, f64) {
-        let ws = self.sync_speed;
+        let ws = self.sync(t);
         let (s, sb) = (1.0 - speed / ws, self.breakdown_slip);
         let d = s * s + sb * sb;
         let tc = 2.0 * self.breakdown * s * sb / d;
@@ -156,16 +206,24 @@ impl Law {
                 u[col] -= force * t;
                 du.set(col, i, du.at(col, i) - force * (1.0 - t * t) / smooth);
             }
+            Law::Pulse(p) => {
+                let (t, d_angle, d_speed) = p.at(z[p.angle], z[p.speed]);
+                for &(col, w) in &p.cols {
+                    u[col] += w * t;
+                    du.set(col, p.angle, du.at(col, p.angle) + w * d_angle);
+                    du.set(col, p.speed, du.at(col, p.speed) + w * d_speed);
+                }
+            }
         }
     }
 
-    /// At a step's start: a synchronous motor's field latches on once the slip is below `field_slip`.
-    fn start_step(&mut self, z: &[f64]) {
+    /// At a step's start (time t): a synchronous motor's field latches on once the slip is below `field_slip`.
+    fn start_step(&mut self, z: &[f64], t: f64) {
         if let Law::Motor(m) = self
             && m.synchronous
             && m.field > 0.0
             && !m.field_on
-            && 1.0 - z[m.speed] / m.sync_speed < m.field_slip
+            && 1.0 - z[m.speed] / m.sync(t) < m.field_slip
         {
             m.field_on = true;
         }
@@ -179,6 +237,7 @@ impl Law {
                 col < nu && back.is_none_or(|b| b < nu) && i < ns && j.is_none_or(|j| j < ns)
             }
             &Law::Friction { col, i, .. } => col < nu && i < ns,
+            Law::Pulse(p) => p.angle < ns && p.speed < ns && p.cols.iter().all(|&(c, _)| c < nu),
         }
     }
 }
@@ -274,7 +333,7 @@ impl NewtonSteps {
         let mut zt = vec![0.0; ns];
         for (k, &m) in clock.iter().enumerate() {
             let a = applied.row(k);
-            self.laws.iter_mut().for_each(|law| law.start_step(&z));
+            self.laws.iter_mut().for_each(|law| law.start_step(&z, m));
             p.fill(0.0);
             self.phi.mul_add(&z, &mut p);
             self.g0.mul_add(&u, &mut p);
@@ -407,6 +466,10 @@ mod tests {
             field: 500.0,
             field_slip: 0.05,
             field_on: true,
+            ramp_t0: 0.0,
+            ramp_from: 0.0,
+            ramp_rate: 0.0,
+            ramp_to: 0.0,
         };
         let laws = vec![
             Law::Cubic {
@@ -424,7 +487,25 @@ mod tests {
             Law::Motor(motor.clone()),
             Law::Motor(Motor {
                 synchronous: false,
+                ..motor.clone()
+            }),
+            Law::Motor(Motor {
+                synchronous: false,
+                transient: 0.0,
+                ramp_t0: 0.01,
+                ramp_from: 200.0,
+                ramp_rate: 900.0,
+                ramp_to: 400.0,
                 ..motor
+            }),
+            Law::Pulse(Pulse {
+                cols: vec![(1, 0.08), (2, -0.32)],
+                angle: 2,
+                speed: 3,
+                order: 2.5,
+                phase: 0.3,
+                sine: 40.0,
+                rate: 0.02,
             }),
             Law::Spring {
                 col: 1,
@@ -475,5 +556,34 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_ramp_moves_the_synchronous_speed_to_its_target_and_stops() {
+        let m = Motor {
+            col: 0,
+            angle: 0,
+            speed: 1,
+            sync_speed: 50.0,
+            line: 314.0,
+            breakdown: 1.0,
+            breakdown_slip: 0.2,
+            transient: 0.0,
+            time_constant: 0.05,
+            synchronous: false,
+            pole_pairs: 2.0,
+            pulsating: 0.0,
+            field: 0.0,
+            field_slip: 0.05,
+            field_on: false,
+            ramp_t0: 1.0,
+            ramp_from: 100.0,
+            ramp_rate: -20.0,
+            ramp_to: 60.0,
+        };
+        assert_eq!(m.sync(0.5), 50.0); // before the ramp's start: where it starts
+        assert!((m.sync(2.0) - 40.0).abs() < 1e-12); // (100 − 20)/2
+        assert_eq!(m.sync(10.0), 30.0); // held at the target, 60/2
+        assert_eq!(Motor { ramp_rate: 0.0, ..m }.sync(10.0), 50.0);
     }
 }

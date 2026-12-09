@@ -287,6 +287,44 @@ def natural_hz(train: DriveTrain) -> np.ndarray:
     return np.array([md.freq_hz for md in modes(train)])
 
 
+@dataclass(frozen=True)
+class HolzerWalk:
+    """Holzer's walk at one frequency, along the train referred to the motor's shaft: each disk's swing (the
+    first 1), the torque each shaft carries out of it, and the torque left over past the last disk."""
+
+    omega: float  # rad/s
+    angles: np.ndarray
+    torques: np.ndarray  # into each shaft (the last: past the last disk)
+    residual: float  # N·m a radian of the first disk's swing: zero at a natural frequency
+    inertia: float  # Σ J, referred
+
+    @property
+    def share(self) -> float:
+        """The residual over the whole train's inertia torque Σ J ω²: 1 at rest (it all turns together),
+        zero at a mode."""
+        return self.residual / (self.inertia * self.omega**2) if self.omega > 0 else 1.0
+
+
+def holzer(train: DriveTrain, omega: float) -> HolzerWalk:
+    """Holzer's method (the notes' *Two disks on one shaft*): swing the first disk by 1 at ω, and walk out along
+    the train, each disk adding J ω² θ to the torque the next shaft carries, which twists it by that torque
+    over its k. Undamped, referred to the motor's shaft (a mesh a shaft of k_m (r s)²)."""
+    ref = train.referred()
+    n = ref.n
+    w2 = omega * omega
+    angles = np.empty(n)
+    torques = np.empty(n)
+    angles[0] = 1.0
+    torque = 0.0
+    for i, d in enumerate(ref.discs):
+        if i:
+            angles[i] = angles[i - 1] - torques[i - 1] / ref.links[i - 1].stiffness
+        torque += d.inertia * w2 * angles[i]
+        torques[i] = torque
+    total = float(sum(d.inertia for d in ref.discs))
+    return HolzerWalk(omega, angles, torques, float(torques[-1]), total)
+
+
 # ------------------------------------------------------------------ excitation
 @dataclass(frozen=True)
 class Source:
