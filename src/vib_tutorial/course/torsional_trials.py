@@ -442,7 +442,7 @@ def _faster_running(rng: np.random.Generator) -> Question:
         "The motor and fan are run 10 % faster. What happens to the torsional critical speeds?",
         0,
         "Nothing: the train's frequencies don't depend on its speed, so the criticals stay where they are. Only the "
-        "band round the running speed moves, here onto the 2× critical at 1569 rpm.",
+        "band around the running speed moves, here onto the 2× critical at 1569 rpm.",
         choices=(
             "They stay where they are",
             "They rise 10 %",
