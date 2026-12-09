@@ -5,7 +5,8 @@ panel.
   displacements, the mark's angle, the orbits of the last revolutions at each station (bearing A, the disk,
   midspan, bearing B); now, or as recorded when scrubbing back. `hand_force`: a drag on the disk as a push.
 - `free_body`: the disk cut free, seen end on (#478 item 2): the unbalance's pull at the heavy spot's angle, the
-  shaft's spring, the damping, gravity and the hand's push, each where it acts, and their sum m a; the bearings'
+  shaft's spring, the damping, gravity and the hand's push (and, on Rotor stability's rotors, the cross-coupled
+  push and a ring's), each where it acts, and their sum m a; the bearings'
   axis marked where it is from the disk's center, so the shaft's spring is seen pulling the disk back toward it
   and, through a critical, swinging round from behind the heavy spot to opposite it.
 - `response`: the Bode plot built from the run (#478 item 3): the 1X amplitude and phase at the picked station
@@ -197,10 +198,18 @@ def hand_force(system: RotorSystem, drag: complex) -> complex:
 SYMBOLS = {
     "unbalance": ("UΩ²", "force"),
     "shaft": ("shaft", "structure"),
+    "cross": ("cross", "energy.added"),  # cross-coupled: at right angles to the whirl, feeding it
     "damping": ("damping", "energy.dissipated"),
+    "rub": ("ring", "energy.friction"),
     "gravity": ("mg", "energy.potential"),
     "hand": ("hand", "muted"),
 }
+
+
+def cross_coupled(system: RotorSystem) -> bool:
+    """True if anything pushes the disk at right angles to its whirl: internal damping or a seal's cross-coupling."""
+    seal = system.seal
+    return bool(system.internal_damping) or (seal is not None and bool(seal.kxy or seal.swirl * seal.c))
 
 
 def _row(live: LiveRotor, at: float | None) -> np.ndarray:
@@ -226,6 +235,10 @@ def free_body(
     for name, (symbol, role) in SYMBOLS.items():
         if name == "damping" and not s.damping(0.0)[1].any() and not s.internal_damping:
             continue  # nothing damps the disk itself: no row for it
+        if name == "cross" and not cross_coupled(s):
+            continue
+        if name == "rub" and s.stator is None:
+            continue
         if name == "gravity" and not s.gravity:
             continue
         if name == "hand" and not live.held and vec["hand"] == (0.0, 0.0):
