@@ -149,6 +149,11 @@ center, the ring pushes it back and its friction drags the disk's rim against
 its slip over the ring (stator_force). That is not linear in anything, so the
 ring is in the time response only; every analysis is the rotor's without it.
 
+A seal at the disk (`seal`, a `Seal`), unlike the ring, is linear: the fluid in its
+gap pushes the disk with a direct stiffness and damping and a cross-coupled
+stiffness, k_xy fixed (as a turbine wheel's) plus λ c Ω from the fluid swirling
+round with the shaft. It is in K, C and H at the disk, so in every analysis.
+
 Time stepping uses the state z = [q, q'], z' = A(Ω) z + B u, with the same exact
 first-order-hold matrix-exponential update as the chain's Simulator. A depends
 on Ω, so while the speed ramps A is held at the speed at the middle of each short
@@ -454,6 +459,25 @@ class Bearing:
         )
 
 
+@dataclass(frozen=True)
+class Seal:
+    """An annular seal round the disk (or the fluid round a wheel): linear, its push on the disk
+    f = -k [x, y] - c [x', y'] - (k_xy + λ c Ω) [y, -x].
+
+    The cross-coupled stiffness pushes the disk along its whirl, forward for k_xy > 0: a fixed one (`kxy`), and
+    the swirling fluid's, λ c Ω, which grows with the speed (as a swirling bearing's, `Bearing.swirl`).
+    """
+
+    k: float = 0.0  # N/m, direct stiffness
+    c: float = 0.0  # N·s/m, direct damping
+    kxy: float = 0.0  # N/m, fixed cross-coupled stiffness
+    swirl: float = 0.0  # λ, the fluid's swirl ratio
+
+    def cross(self, omega: float) -> float:
+        """Its cross-coupled stiffness at speed Ω (N/m): k_xy + λ c Ω."""
+        return self.kxy + self.swirl * self.c * omega
+
+
 class PlaneWeight(NamedTuple):
     """A balance weight in a plane at axial position z (m from bearing A): m r e^{iθ} (kg·m) from the mark.
 
@@ -498,6 +522,7 @@ class RotorSystem:
     crack: Crack | None = None  # a transverse crack in the shaft
     nonlinear_films: bool = False  # the time response takes the oil films' whole force, not their linearization
     stator: Stator | None = None  # a ring round the disk that it rubs on (time response only)
+    seal: Seal | None = None  # a seal round the disk: direct and cross-coupled stiffness and damping (linear)
 
     def __post_init__(self) -> None:
         if min(abs(self.position), abs(self.position - 1.0)) < MIN_GAP:
@@ -517,6 +542,8 @@ class RotorSystem:
             raise ValueError("the internal damping cannot be negative")
         if min(self.bearing_a.swirl, self.bearing_b.swirl) < 0.0:
             raise ValueError("the fluid swirls with the shaft: the swirl ratio cannot be negative")
+        if self.seal is not None and (min(self.seal.k, self.seal.c, self.seal.swirl) < 0.0):
+            raise ValueError("the seal's stiffness, damping and swirl ratio cannot be negative")
         if self.gravity < 0.0:
             raise ValueError("gravity pulls down (-y): give its size")
         if self.bow < 0.0 or self.skew < 0.0:
@@ -1051,6 +1078,10 @@ class RotorSystem:
             k, c = bearing.springs()
             K[np.ix_([j, j + 4], [j, j + 4])] += k
             C[np.ix_([j, j + 4], [j, j + 4])] += c
+        if (seal := self.seal) is not None:
+            d = [XD, YD]
+            K[np.ix_(d, d)] += [[seal.k, seal.kxy], [-seal.kxy, seal.k]]
+            C[np.ix_(d, d)] += seal.c * np.eye(2)
         # Id θx'' + Ω Ip θy' = moment in x-z;  Id θy'' - Ω Ip θx' = moment in y-z. The shaft's own
         # sections do the same, with twice their diametral rotary inertia.
         gp = 2.0 * self._reduced[3]
@@ -1064,7 +1095,7 @@ class RotorSystem:
         The shaft's internal damping η K_shaft acts on the bending rate seen in the
         rotating shaft, q' - Ω J q, J turning x toward y. Its -Ω J part moves to the
         left side as Ω H, with H = η [0 K_shaft; -K_shaft 0]. Each fluid-film
-        bearing's cross-coupling λ c Ω adds λ c where K has k_xy.
+        bearing's cross-coupling λ c Ω adds λ c where K has k_xy, and so does a swirling seal at the disk.
         """
         return self._circulatory.copy()
 
@@ -1077,6 +1108,9 @@ class RotorSystem:
             if bearing.swirling:
                 H[j, j + 4] += bearing.swirl * bearing.damping
                 H[j + 4, j] -= bearing.swirl * bearing.damping
+        if self.seal is not None:
+            H[XD, YD] += self.seal.swirl * self.seal.c
+            H[YD, XD] -= self.seal.swirl * self.seal.c
         return H
 
     @property
@@ -1094,8 +1128,11 @@ class RotorSystem:
 
     @property
     def speed_dependent(self) -> bool:
-        """True if the stiffness changes with the speed: internal damping, a swirling bearing or an oil film."""
-        return bool(self.internal_damping or self.bearing_a.swirling or self.bearing_b.swirling or self.films)
+        """True if the stiffness changes with the speed: internal damping, a swirling bearing or seal, an oil film."""
+        swirling_seal = self.seal is not None and bool(self.seal.swirl * self.seal.c)
+        return bool(
+            self.internal_damping or self.bearing_a.swirling or self.bearing_b.swirling or swirling_seal or self.films
+        )
 
     def cross_coupling(self, omega: float) -> tuple[float, float]:
         """Each bearing's cross-coupled stiffness k_xy at speed Ω (N/m), A then B: k_xy + λ c Ω, or the film's."""

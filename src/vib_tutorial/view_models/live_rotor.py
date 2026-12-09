@@ -16,24 +16,33 @@ The run steps `core/rotor_simulator.RotorSimulator`. What the reader does to it,
 
 The record's columns (`COLUMNS`): the speed and the mark's angle; the shaft's center at bearing A, the disk,
 midspan and bearing B, about where gravity holds it (the vibration, as a probe reads it) and the disk's slopes;
-and the forces on the disk, cut free (`DISK_FORCES`): the unbalance's, the shaft's spring, the damping, gravity,
-the hand's, and their sum, the disk's mass times its acceleration.
+and the forces on the disk, cut free (`DISK_FORCES`): the unbalance's, the shaft's spring, the cross-coupled push
+(the stiffness's skew part: internal damping's, a seal's), the damping, a stator ring's, gravity, the hand's, and
+their sum, the disk's mass times its acceleration.
 
 `sweeps` holds the run's 1X vectors, a revolution a point (`core/rotor_sweep.RevolutionTracker`, as a tracking
 filter takes them from a keyphasor), one `Sweep` for each rotor the run has had: the Response tab's Bode and polar
 points (#478 item 3). `rings` holds what each tap or let-go rang at: the disk's whirl over `RING_TIME`, its 1X
 taken out, the peaks of its full spectrum (`core/rotor_stability.whirl_spectrum`), forward and backward, and of its
 tilt's; each is
-a point on the Campbell diagram at the speed it rang at, built by hand.
+a point on the Campbell diagram at the speed it rang at, built by hand. `decays` holds how each ring's least damped
+whirl died away (`ring_decay`: the matrix pencil's damped exponentials, its ζ, negative where it grew), a point on
+Rotor stability's Stability tab.
+
+For Rotor stability (#478 Phase 5): `watch_spectra` feeds `waterfall` the disk's whirl, a full spectrum a block;
+`trip` (m) stops the run once the disk's whirl passes it (`tripped`), as a machine's protection would, since a
+rotor past its onset whirls on without bound; `start` clears it.
 
 Working on it: Qt-free (the package's docstring); `tests/test_live_rotor.py` checks the record, the forces adding
-up to m·a, a live change, the hand, the tracker against the steady response and a ring against the whirl modes.
+up to m·a, a live change, the hand, the tracker against the steady response and a ring against the whirl modes;
+`tests/test_live_stability.py` the cross-coupled and ring forces, a ring's decay against the eigenvalues, the trip
+and the waterfall.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -41,6 +50,7 @@ from ..core.rotor import XD, YD, RotorSystem
 from ..core.rotor_simulator import RPM, RotorSamples, RotorSimulator
 from ..core.rotor_stability import whirl_spectrum
 from ..core.rotor_sweep import RevolutionTracker, TrackedSweep, station_motion, vibration
+from ..core.rotor_waterfall import Waterfall
 from .live_run import LiveRun
 from .record import SampleBuffer
 
@@ -55,8 +65,16 @@ RING_POINTS = 4096  # samples the ring's spectrum is taken over (resampled evenl
 TAP_IMPULSE = 5e-3  # N·s: a tap on the disk, downward
 TAP_TILT = 2.5e-4j  # N·m·s: and on its face 50 mm off center, tilting it
 RAMP = 500.0  # rpm/s, the default ramp rate
+DECAY_POINTS = 1200  # samples a ring's decay is fitted over (Nyquist 600 Hz over a second)
+DECAY_ORDER = 8  # the most damped whirls it is split into
+DECAY_RANK = 1e-3  # singular values below this share of the largest are noise
+DECAY_FLOOR = 0.1  # a whirl under this share of the largest isn't the one measured
+MIN_DECAY = 0.2  # s: a ring cut shorter (by a trip) measures no decay
+MIN_HZ = 2.0  # a pole slower than this is the sag settling, not a whirl
+WATERFALL_BLOCK = 0.5  # s a spectrum
+WATERFALL_HZ = 300.0  # the spectra's reach, forward and backward
 STATION_NAMES = ("A", "D", "M", "B")
-DISK_FORCES = ("unbalance", "shaft", "damping", "gravity", "hand", "net")
+DISK_FORCES = ("unbalance", "shaft", "cross", "damping", "rub", "gravity", "hand", "net")
 COLUMNS = (
     ("rpm", "phase")
     + tuple(f"{a}{s}" for s in STATION_NAMES for a in "xy")
@@ -86,6 +104,17 @@ class RingPoint:
     size: float
 
 
+@dataclass(frozen=True)
+class DecayPoint:
+    """What a ring's least damped whirl did: the speed it rang at (rpm), its frequency (Hz, + forward,
+    − backward) and its damping ratio, measured from how fast it died away (negative: it grew)."""
+
+    rpm: float
+    hz: float
+    zeta: float
+    rotor: int = 0  # which of the run's rotors it rang on (its sweep's index): one since changed is stale
+
+
 @dataclass
 class _Ring:
     t0: float
@@ -97,12 +126,20 @@ class _Ring:
 
 
 def disk_forces(
-    sim: RotorSimulator, q: np.ndarray, qdot: np.ndarray, phase: np.ndarray, omega: np.ndarray, alpha: np.ndarray
+    sim: RotorSimulator,
+    q: np.ndarray,
+    qdot: np.ndarray,
+    phase: np.ndarray,
+    omega: np.ndarray,
+    alpha: np.ndarray,
+    rub: np.ndarray | None = None,
 ) -> np.ndarray:
     """The forces on the disk, cut free, each f_x + i f_y (N), (k, len(DISK_FORCES)): the unbalance's (the disk's
-    mass unbalance and the weights on it, U (Ω² − iΩ') e^{iφ}), the shaft's spring (its bending, and a bow's),
-    the damping (the shaft's own and, on a gyroscopic or internally damped rotor, what moves with the speed),
-    gravity, the hand's, and their sum: the disk's mass times its acceleration."""
+    mass unbalance and the weights on it, U (Ω² − iΩ') e^{iφ}), the shaft's spring (its bending, a turning shaft's
+    at its angle, and a bow's; a seal's direct stiffness), the cross-coupled push (the skew part of the stiffness:
+    internal damping's Ω H and a seal's k_xy + λcΩ, at right angles to the whirl), the damping (the shaft's own, a
+    seal's and, on a gyroscopic rotor, what moves with the speed), a stator ring's push and drag (`rub`, the
+    simulator's (k, 4)), gravity, the hand's, and their sum: the disk's mass times its acceleration."""
     s = sim.system
     w = float(np.mean(omega)) if omega.size else 0.0
     every = sim.force(phase, omega, alpha, w)  # (k, n_dof): unbalance, bow, gravity, hand
@@ -110,10 +147,18 @@ def disk_forces(
     grav = complex(s.gravity_load(w)[XD], s.gravity_load(w)[YD]) * np.ones_like(unb)
     hand = sim.hand * np.ones_like(unb)
     K = s.stiffness(w)
+    skew = 0.5 * (K - K.T)
+    cross = -(q @ skew[XD]) - 1j * (q @ skew[YD])
+    if s.periodic:  # a turning shaft's stiffness at its angle, each row's own
+        Kt = s.stiffness_at(w, phase)[:, [XD, YD], :] - skew[[XD, YD]]
+        bend = -np.einsum("kn,kn->k", q, Kt[:, 0]) - 1j * np.einsum("kn,kn->k", q, Kt[:, 1])
+    else:
+        bend = -(q @ (K - skew)[XD]) - 1j * (q @ (K - skew)[YD])
+    spring = bend + (every[:, XD] + 1j * every[:, YD]) - unb - grav - hand
     C = s.damping(w) + w * s.matrices()[2]
-    spring = -(q @ K[XD]) - 1j * (q @ K[YD]) + (every[:, XD] + 1j * every[:, YD]) - unb - grav - hand
     damp = -(qdot @ C[XD]) - 1j * (qdot @ C[YD])
-    parts = np.column_stack([unb, spring, damp, grav, hand])
+    ring = rub[:, 0] + 1j * rub[:, 1] if rub is not None else np.zeros_like(unb)
+    parts = np.column_stack([unb, spring, cross, damp, ring, grav, hand])
     return np.column_stack([parts, parts.sum(axis=1)])
 
 
@@ -127,6 +172,10 @@ class LiveRotor(LiveRun):
         self.sim = RotorSimulator(system)
         self.sweeps: list[Sweep] = []
         self.rings: list[RingPoint] = []
+        self.decays: list[DecayPoint] = []
+        self.waterfall: Waterfall | None = None  # fed the disk's whirl once `watch_spectra` asks for it
+        self.trip: float | None = None  # m: the disk's whirl past which the run trips (None: never)
+        self.tripped = False
         self._ring: _Ring | None = None
         self._tracker: RevolutionTracker | None = None
         self._next_row = 0.0
@@ -175,6 +224,11 @@ class LiveRotor(LiveRun):
         self.clear_run()
         self.sweeps.clear()
         self.rings.clear()
+        self.decays.clear()
+        self.tripped = False
+        if self.waterfall is not None:
+            self.waterfall.clear()
+            self.waterfall.system = system
         self._ring = None
         self._next_row = 0.0
         self._new_sweep()
@@ -189,6 +243,8 @@ class LiveRotor(LiveRun):
             n = system.n_dof
             self.sim.state[[n + XD, n + YD]] *= old.disc_mass / system.disc_mass
         self.mark_change()
+        if self.waterfall is not None:
+            self.waterfall.system = system
         for s in self.sweeps:
             s.stale = True
         self._new_sweep()
@@ -225,6 +281,11 @@ class LiveRotor(LiveRun):
 
     def clear_rings(self) -> None:
         self.rings.clear()
+        self.decays.clear()
+
+    def watch_spectra(self, block: float = WATERFALL_BLOCK, f_max: float = WATERFALL_HZ) -> None:
+        """Take the disk's full spectrum a block at a time from now on (`waterfall`), for a waterfall plot."""
+        self.waterfall = Waterfall(block, f_max, self.system)
 
     def _new_sweep(self) -> None:
         self.sweeps.append(Sweep(TrackedSweep(self.sim.accel * RPM, True)))
@@ -235,10 +296,10 @@ class LiveRotor(LiveRun):
 
     # ------------------------------------------------------------- stepping
     def advance(self, duration: float) -> int:
-        """Step on by `duration` s (looping over the simulator's cap); the steps taken."""
+        """Step on by `duration` s (looping over the simulator's cap); the steps taken. Tripped, nothing."""
         end = self.t + duration
         steps = 0
-        while self.t < end - 1e-12:
+        while self.t < end - 1e-12 and not self.tripped:
             s = self.sim.advance(end - self.t)
             if not s.t.size:
                 break
@@ -252,9 +313,18 @@ class LiveRotor(LiveRun):
         xy = station_motion(system, vib)  # (k, 4, 2)
         assert self._tracker is not None, "set in start"
         self._tracker.feed(s.phase, s.omega, xy)
+        z = xy[:, 1, 0] + 1j * xy[:, 1, 1]  # the disk's whirl
+        if self.waterfall is not None:
+            self.waterfall.feed(s.t, z, s.omega)
         if self._ring is not None:
-            self._feed_ring(s, xy[:, 1, 0] + 1j * xy[:, 1, 1], vib[:, XD + 1] + 1j * vib[:, YD + 1])
+            self._feed_ring(s, z, vib[:, XD + 1] + 1j * vib[:, YD + 1])
         k = self._rows(s.t)
+        if self.trip is not None and np.abs(z).max() > self.trip:  # the protection trips: the run stops here
+            self.tripped = True
+            first = int(np.argmax(np.abs(z) > self.trip))
+            k = np.r_[k[k < first], first]
+            if self._ring is not None:
+                self._end_ring()
         if k.size:
             self.record.extend(s.t[k], self._table(s, k, xy))
 
@@ -274,7 +344,8 @@ class LiveRotor(LiveRun):
         else:
             qdot = np.array([self.sim.qdot])
             alpha = np.zeros(1)
-        f = disk_forces(self.sim, q[k], qdot[k], s.phase[k], s.omega[k], alpha[k])
+        rub = s.rub[k] if s.rub is not None else None
+        f = disk_forces(self.sim, q[k], qdot[k], s.phase[k], s.omega[k], alpha[k], rub)
         rows = np.empty((k.size, len(COLUMNS)))
         rows[:, 0] = s.omega[k] * RPM
         rows[:, 1] = np.mod(s.phase[k], 2 * math.pi)
@@ -295,21 +366,78 @@ class LiveRotor(LiveRun):
         ring.tilt.append(tilt)
         ring.phase.append(s.phase)
         if self.t - ring.t0 >= RING_TIME:
-            self._ring = None
-            t, phase = np.concatenate(ring.t), np.concatenate(ring.phase)
-            z, tilt = np.concatenate(ring.z), np.concatenate(ring.tilt)
-            short = t <= t[0] + SHORT_RING  # a well damped mode has died away long before the ring's end
-            found: list[RingPoint] = []
-            for part in (
-                ring_peaks(ring.rpm, t, z, phase),
-                ring_peaks(ring.rpm, t, tilt, phase, TILT_FLOOR),  # the tilting modes
-                ring_peaks(ring.rpm, t[short], tilt[short], phase[short], TILT_FLOOR),
-            ):
-                found += [p for p in part if all(abs(p.hz - q.hz) > 3.0 / SHORT_RING for q in found)]
-            self.rings.extend(found)
+            self._end_ring()
+
+    def _end_ring(self) -> None:
+        """The ring is over (its time is up, or the run tripped): land its peaks and its decay."""
+        ring = self._ring
+        assert ring is not None
+        self._ring = None
+        if not ring.t:
+            return
+        t, phase = np.concatenate(ring.t), np.concatenate(ring.phase)
+        z, tilt = np.concatenate(ring.z), np.concatenate(ring.tilt)
+        short = t <= t[0] + SHORT_RING  # a well damped mode has died away long before the ring's end
+        found: list[RingPoint] = []
+        for part in (
+            ring_peaks(ring.rpm, t, z, phase),
+            ring_peaks(ring.rpm, t, tilt, phase, TILT_FLOOR),  # the tilting modes
+            ring_peaks(ring.rpm, t[short], tilt[short], phase[short], TILT_FLOOR),
+        ):
+            found += [p for p in part if all(abs(p.hz - q.hz) > 3.0 / SHORT_RING for q in found)]
+        self.rings.extend(found)
+        decay = ring_decay(ring.rpm, t, z, phase)
+        if decay is not None:
+            self.decays.append(replace(decay, rotor=len(self.sweeps) - 1))
 
     def value(self, name: str, row: np.ndarray | None = None) -> float:
         return float((self.last() if row is None else row)[COL[name]])
+
+
+def _without_1x(t: np.ndarray, z: np.ndarray, phase: np.ndarray) -> np.ndarray:
+    """z less its steady part, a constant and 1X forward and backward, fitted by least squares."""
+    basis = np.column_stack([np.ones_like(z), np.exp(1j * phase), np.exp(-1j * phase)])
+    fit, *_ = np.linalg.lstsq(basis, z, rcond=None)
+    return z - basis @ fit
+
+
+def pencil_poles(z: np.ndarray, dt: float, order: int = DECAY_ORDER) -> tuple[np.ndarray, np.ndarray]:
+    """The poles s (1/s, complex) of the damped complex exponentials that make up z, evenly sampled at dt, and
+    their amplitudes: the matrix pencil method (Hua and Sarkar), keeping at most `order` of them, the singular
+    values above DECAY_RANK of the largest."""
+    n = z.size
+    L = n // 3
+    Y = np.lib.stride_tricks.sliding_window_view(z, L + 1)
+    _, sv, Vh = np.linalg.svd(Y, full_matrices=False)
+    m = min(order, int(np.count_nonzero(sv > DECAY_RANK * sv[0])))
+    if m == 0:
+        return np.empty(0, dtype=complex), np.empty(0)
+    V = Vh[:m]  # Y's rows, each a sum of the exponentials' runs [1, λ, λ², …], span the same space as these
+    lam = np.linalg.eigvals(V[:, 1:] @ np.linalg.pinv(V[:, :-1]))
+    lam = lam[np.abs(lam) > 1e-12]
+    amps, *_ = np.linalg.lstsq(lam[None, :] ** np.arange(n)[:, None], z, rcond=None)
+    return np.log(lam) / dt, np.abs(amps)
+
+
+def ring_decay(rpm: float, t: np.ndarray, z: np.ndarray, phase: np.ndarray) -> DecayPoint | None:
+    """How the ring's least damped whirl died away (or grew): z's steady 1X taken out, the rest resampled evenly
+    (DECAY_POINTS over the ring) and split into damped whirls by the matrix pencil; of those at least DECAY_FLOOR
+    of the largest, the least damped. None if the ring is too short or nothing rang."""
+    if t.size < 64 or t[-1] - t[0] < MIN_DECAY:
+        return None
+    rest = _without_1x(t, z, phase)
+    even = np.linspace(t[0], t[-1], DECAY_POINTS)
+    zs = np.interp(even, t, rest.real) + 1j * np.interp(even, t, rest.imag)
+    poles, amps = pencil_poles(zs, even[1] - even[0])
+    if not poles.size:
+        return None
+    w = poles.imag
+    keep = (amps >= DECAY_FLOOR * amps.max()) & (np.abs(w) > 2 * math.pi * MIN_HZ)
+    if not keep.any():
+        return None
+    zeta = -poles.real / np.abs(poles)
+    i = np.flatnonzero(keep)[np.argmin(zeta[keep])]
+    return DecayPoint(rpm, float(w[i] / (2 * math.pi)), float(zeta[i]))
 
 
 def ring_peaks(
@@ -320,9 +448,7 @@ def ring_peaks(
     RING_FLOOR of the largest, each refined between its bins."""
     if t.size < 64 or t[-1] <= t[0]:
         return []
-    basis = np.column_stack([np.ones_like(z), np.exp(1j * phase), np.exp(-1j * phase)])
-    fit, *_ = np.linalg.lstsq(basis, z, rcond=None)
-    rest = z - basis @ fit
+    rest = _without_1x(t, z, phase)
     n = min(RING_POINTS, t.size)
     even = np.linspace(t[0], t[-1], n)
     zs = np.interp(even, t, rest.real) + 1j * np.interp(even, t, rest.imag)
