@@ -4,7 +4,7 @@
 <a href="page:continuum_page#thick-beams">When a beam is thick</a>
 <a href="page:gyroscope_page#to-the-rotor">From the top to the rotor</a>
 <a href="page:rotor_page#equations">The equations of motion</a>
-<a href="page:rotor_page#cross-coupling">Cross-coupling and internal damping</a>
+<a href="page:rotor_old_page#cross-coupling">Cross-coupling and internal damping</a>
 </before>
 <goals page="rotor_builder_page">
 <li trial="1" problem="section-inertia">build a rotor from shaft sections and find its modes;</li>
@@ -62,8 +62,8 @@ inertia <m>I<sub>d</sub></m> on <m>θ<sub>x</sub></m> and <m>θ<sub>y</sub></m>,
 2 × 2 matrices on the node's <m>x</m> and <m>y</m>. With <b>springs and dampers</b> they are what you give:
 <m>k<sub>xx</sub></m> and <m>k<sub>yy</sub></m> may differ (a pedestal stiffer sideways than up), and cross terms
 <m>k<sub>xy</sub></m> and <m>k<sub>yx</sub></m> may couple them.</p>
-<p><a name="films"></a>An <b>oil film</b> (a plain journal bearing, as on the Jeffcott rotor page's
-<a href="page:rotor_page#cross-coupling">Fluid-film bearing</a> tab) has no stiffness of its own: the journal
+<p><a name="films"></a>An <b>oil film</b> (a plain journal bearing, as on the old rotor page's
+<a href="page:rotor_old_page#cross-coupling">Fluid-film bearing</a> tab) has no stiffness of its own: the journal
 floats where the film's pressure holds up its load <m>W</m>. So each bearing's load comes first: its share of the
 rotor's weight with every bearing held. On a vertical rotor there is none, and the film runs centered. From
 <m>W</m>, the oil's viscosity <m>η</m>, the bearing's size and the speed, short-bearing theory
@@ -177,15 +177,15 @@ about twice a mode's frequency (oil whip), a seal's swirl, and the shaft's inter
 
 <h3><a name="internal"></a>Internal damping</h3>
 <p>A shaft's material damping, or a shrink fit slipping on it, resists its bending as the shaft feels it,
-turning with it. The bending rate in the shaft is <m>q̇ − ΩJq</m>, with <m>J</m> turning <m>x</m> toward
-<m>y</m>. So the damping force is <m>−τ<sub>i</sub>K<sub>shaft</sub>(q̇ − ΩJq)</m>, with <m>τ<sub>i</sub></m>
+turning with it. The bending rate in the shaft is <m>q̇ − ΩR<sub>90</sub>q</m>, with <m>R<sub>90</sub></m> turning <m>x</m> toward
+<m>y</m>. So the damping force is <m>−τ<sub>i</sub>K<sub>shaft</sub>(q̇ − ΩR<sub>90</sub>q)</m>, with <m>τ<sub>i</sub></m>
 its loss time: ordinary damping <m>τ<sub>i</sub>K<sub>shaft</sub></m> in <m>C</m>, and a skew
 <m>τ<sub>i</sub>K<sub>shaft</sub></m> between the planes in <m>ΩH</m>. Below a critical speed the whirl
 outruns the shaft and it damps. At a forward critical the whirl is synchronous, the turning shaft doesn't flex
 at all, and it does nothing. Above, the shaft outruns its whirl, and the damping drags the whirl on round,
 feeding it. With damping <m>c<sub>e</sub></m> in the bearings, the onset comes above the first critical, at
 roughly <m>ω<sub>c</sub>(1 + c<sub>e</sub>/c<sub>i</sub>)</m> (see
-<a href="page:rotor_page#cross-coupling">Cross-coupling and internal damping</a>, Jeffcott rotor page). More
+<a href="page:rotor_old_page#cross-coupling">Cross-coupling and internal damping</a>, the old rotor page). More
 internal damping brings it down, and more external damping pushes it up. That is why built-up rotors with
 shrink fits whirled themselves apart in the 1920s <cite>kimball-1924</cite>, and why the cure is damping in
 the bearings.</p>

@@ -136,18 +136,15 @@ RESERVED_PENDING = {
     ("η", "ec8_ag"),  # Seismic: the damping correction
     ("η", "slosh"),  # Fluid–structure: the surface's height
     ("η", "ppf"),  # Active control: the PPF filter's output
-    ("η", "rotor_eigen"),  # Jeffcott rotor: a mode's coordinate
     ("η", "S_sommerfeld"),  # Jeffcott rotor: the oil's viscosity
     ("Γ", "gamma_fn"),  # Fatigue: the gamma function
     ("κ", "duffing"),  # Duffing: the first-harmonic stiffness κ(a)
     ("κ", "crack"),  # Jeffcott rotor: a crack's compliance
     ("J", "updating"),  # Model updating: the sensitivity (Jacobian)
-    ("J", "rotor_matrices"),  # Jeffcott rotor: the matrix that turns x into the turning frame
     ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
     ("g", "nl_element"),  # Nonlinearity & forces: a gap's clearance
     ("g", "dvf"),  # Active control: the gain
-    ("g", "rotor_element"),  # Jeffcott rotor: an element's gyroscopic matrix
-    ("φ", "phi_s"),  # Jeffcott rotor: Timoshenko's shear parameter
+    ("φ", "phi_s"),  # Rotor builder: Timoshenko's shear parameter
     ("φ", "potential_flow"),  # Fluid–structure: the velocity potential
 }
 

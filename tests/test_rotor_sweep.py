@@ -159,10 +159,10 @@ def test_the_notes_run_up_peaks():
     s = RotorSystem()
     ss_amp, _ = steady_peak(s)
     for rate, up_share, down_share in (
-        (100.0, quoted("rotor_notes", "100 %"), None),
-        (500.0, quoted("rotor_notes", "95 %"), quoted("rotor_notes", "87 %")),
-        (2000.0, quoted("rotor_notes", "78 %"), None),
-        (5000.0, quoted("rotor_notes", "60 %"), quoted("rotor_notes", "50 %")),  # "about"
+        (100.0, quoted("jeffcott", "100 %"), None),
+        (500.0, quoted("jeffcott", "95 %"), quoted("jeffcott", "87 %")),
+        (2000.0, quoted("jeffcott", "78 %"), None),
+        (5000.0, quoted("jeffcott", "60 %"), quoted("jeffcott", "50 %")),  # "about"
     ):
         up, down = sweep(s, rate, 800.0, 2400.0)
         loose = 3.0 if rate == 5000.0 else 0.5
@@ -172,5 +172,5 @@ def test_the_notes_run_up_peaks():
     damped = RotorSystem(bearing_a=DAMPED, bearing_b=DAMPED)
     ss_amp, _ = steady_peak(damped)
     up, down = sweep(damped, 500.0, 800.0, 2400.0)
-    assert 100 * up.peak(1, "x")[0] / ss_amp == pytest.approx(quoted("rotor_notes", "101 %"), abs=0.5)
-    assert 100 * down.peak(1, "x")[0] / ss_amp == pytest.approx(quoted("rotor_notes", "96 %"), abs=0.5)
+    assert 100 * up.peak(1, "x")[0] / ss_amp == pytest.approx(quoted("jeffcott", "101 %"), abs=0.5)
+    assert 100 * down.peak(1, "x")[0] / ss_amp == pytest.approx(quoted("jeffcott", "96 %"), abs=0.5)

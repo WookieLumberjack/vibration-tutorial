@@ -102,12 +102,12 @@ def test_theory_slow_roll_taken_too_fast():
         v = reading(s.with_(weights=(w,)), 1584.0, DISC)
         out[slow_rpm] = (round(abs(w) / 0.02 * 1e3, 2), round(abs(v) * 1e6, 1), round(abs(v - runout) * 1e6, 1))
     assert out == {
-        100.0: (quoted("rotor_notes", "1.41"), quoted("rotor_notes", "19.5"), quoted("rotor_notes", "0.9")),
-        300.0: (quoted("rotor_notes", "1.37"), quoted("rotor_notes", "16.6"), quoted("rotor_notes", "8.6")),
+        100.0: (quoted("jeffcott", "1.41"), quoted("jeffcott", "19.5"), quoted("jeffcott", "0.9")),
+        300.0: (quoted("jeffcott", "1.37"), quoted("jeffcott", "16.6"), quoted("jeffcott", "8.6")),
     }
     # balanced on the raw reading instead: zero at 1200 rpm by leaving the rotor out of balance
     v0, v1 = reading(s, 1200.0, DISC), reading(s.with_(weights=(TRIAL,)), 1200.0, DISC)
-    assert grams(correction(v0, influence(v0, v1, TRIAL))) == (quoted("rotor_notes", "1.95"), 243)
+    assert grams(correction(v0, influence(v0, v1, TRIAL))) == (quoted("jeffcott", "1.95"), 243)
 
 
 def test_theory_off_centre_bow_leaves_only_a_skew():
@@ -122,7 +122,7 @@ def test_theory_off_centre_bow_leaves_only_a_skew():
         return max(abs(reading(fixed, r, DISC) - reading(fixed, 1.0, DISC)) for r in speeds)
 
     bowed = RotorSystem(position=0.3, bow=20e-6, bow_angle=math.radians(90.0))
-    assert round(left(bowed) * 1e6, 2) == quoted("rotor_notes", "0.08")
+    assert round(left(bowed) * 1e6, 2) == quoted("jeffcott", "0.08")
     assert left(bowed.with_(ip=1e-3, id=1e-3)) < 1e-3 * left(bowed)
     assert left(RotorSystem(bow=20e-6, bow_angle=math.radians(90.0))) < 0.15 * left(bowed)
 
@@ -171,7 +171,7 @@ def test_one_plane_cannot_cancel_a_couple_unbalance_at_every_speed():
     # the notes' skewed disk, read at the disk and balanced at 1200 rpm: 72 µm at the critical falls only so far
     v0, v1 = reading(SKEWED, 1200.0, DISC), reading(SKEWED.with_(weights=(TRIAL,)), 1200.0, DISC)
     one = SKEWED.with_(weights=(correction(v0, influence(v0, v1, TRIAL)),))
-    assert round(abs(reading(one, 1752.5, DISC)) * 1e6, 1) == quoted("rotor_notes", "5.7")
+    assert round(abs(reading(one, 1752.5, DISC)) * 1e6, 1) == quoted("jeffcott", "5.7")
     assert round(abs(reading(one, 6000.0, DISC)) * 1e6) == 9
 
 
@@ -179,7 +179,7 @@ def test_the_default_trial_weight_moves_the_reading_enough():
     """The page's trial (0.5 g at 20 mm) changes the defaults' reading by the notes' 30 % or more."""
     s = RotorSystem()
     v0, v1 = reading(s, 1200.0, DISC), reading(s.with_(weights=(TRIAL,)), 1200.0, DISC)
-    assert abs(v1 - v0) / abs(v0) >= quoted("rotor_notes", "30 %") / 100
+    assert abs(v1 - v0) / abs(v0) >= quoted("jeffcott", "30 %") / 100
 
 
 def test_the_measurement_settles_to_the_steady_state():
@@ -285,8 +285,8 @@ def test_two_planes_on_the_disc_balance_it_at_every_speed():
     found = np.abs(readings(s, grid, [(DISC, "x")]))[:, 0]
     assert round(found.max() * 1e6) == 72 and grid[found.argmax()] == pytest.approx(1752.5)
     fixed, w, alpha = balance_two(s, 1200.0, faces(s, 0.04))
-    assert [grams(x) for x in w] == [(quoted("rotor_notes", "7.32"), 180), (quoted("rotor_notes", "6.32"), 0)]
-    assert round(np.linalg.cond(alpha), 1) == quoted("rotor_notes", "27.6")
+    assert [grams(x) for x in w] == [(quoted("jeffcott", "7.32"), 180), (quoted("jeffcott", "6.32"), 0)]
+    assert round(np.linalg.cond(alpha), 1) == quoted("jeffcott", "27.6")
     assert abs(fixed.mass_unbalance) < 1e-9 * abs(s.mass_unbalance)
     assert abs(fixed.couple_unbalance) < 1e-9 * abs(s.couple_unbalance)
     assert np.abs(readings(fixed, grid, [(DISC, "x"), *PROBES])).max() < 1e-9 * found.max()
@@ -301,23 +301,23 @@ def test_two_planes_on_the_shaft_balance_only_at_the_balancing_speed():
         return abs(readings(system, rpm, [(DISC, "x")])[0, 0]) * 1e6
 
     near, w, _ = balance_two(s, 1200.0, (PlaneWeight(0.1, 0j), PlaneWeight(0.2, 0j)))
-    assert [grams(x) for x in w] == [(quoted("rotor_notes", "3.23"), 180), (quoted("rotor_notes", "2.22"), 0)]
+    assert [grams(x) for x in w] == [(quoted("jeffcott", "3.23"), 180), (quoted("jeffcott", "2.22"), 0)]
     assert [grams(x) for x in balance_two(s, 1200.0, faces(s, 0.1))[1]] == [
-        (quoted("rotor_notes", "3.23"), 180),
-        (quoted("rotor_notes", "2.23"), 0),
+        (quoted("jeffcott", "3.23"), 180),
+        (quoted("jeffcott", "2.23"), 0),
     ]
     assert np.abs(readings(near, 1200.0)).max() < 1e-12
-    assert round(disc(near, crit), 1) == quoted("rotor_notes", "2.7") and round(disc(near, 6000.0), 1) == quoted(
-        "rotor_notes", "1.2"
+    assert round(disc(near, crit), 1) == quoted("jeffcott", "2.7") and round(disc(near, 6000.0), 1) == quoted(
+        "jeffcott", "1.2"
     )
     far, w, alpha = balance_two(s, 1200.0, (PlaneWeight(0.02, 0j), PlaneWeight(0.48, 0j)))
     assert [grams(x) for x in w] == [
-        (quoted("rotor_notes", "1.25"), 180),
-        (quoted("rotor_notes", "0.33"), 0),
-    ] and round(np.linalg.cond(alpha), 1) == quoted("rotor_notes", "1.5")
+        (quoted("jeffcott", "1.25"), 180),
+        (quoted("jeffcott", "0.33"), 0),
+    ] and round(np.linalg.cond(alpha), 1) == quoted("jeffcott", "1.5")
     assert np.abs(readings(far, 1200.0)).max() < 1e-12
-    assert round(disc(far, crit), 1) == quoted("rotor_notes", "12.8")
-    assert round(disc(s, 6000.0), 1) == quoted("rotor_notes", "13.6")
+    assert round(disc(far, crit), 1) == quoted("jeffcott", "12.8")
+    assert round(disc(s, 6000.0), 1) == quoted("jeffcott", "13.6")
 
 
 def test_planes_close_together_amplify_errors_in_the_readings():
@@ -378,9 +378,9 @@ def test_the_notes_phase_conventions_example():
     lead = round(math.degrees(np.angle(v0))) % 360
     mass, angle = weight_parts(w, 0.02)
     at = round(math.degrees(angle)) % 360
-    assert round(abs(v0) * 1e6, 1) == quoted("rotor_notes", "26.6")
+    assert round(abs(v0) * 1e6, 1) == quoted("jeffcott", "26.6")
     assert (lead, 60 - lead) == (51, 9)
-    assert round(mass * 1e3, 2) == quoted("rotor_notes", "1.00") and at == 240
+    assert round(mass * 1e3, 2) == quoted("jeffcott", "1.00") and at == 240
     lag, against = (360 - lead) % 360, (360 - at) % 360  # the field's way round
     assert (lag, against) == (309, 120)
     assert lag - against == 189 and lag - at == 69
