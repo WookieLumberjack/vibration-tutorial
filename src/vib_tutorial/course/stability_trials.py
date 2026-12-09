@@ -4,7 +4,7 @@ problems share it), the seven trials, and the problems it takes over from the ol
 The state is a `rotor_practice.RotorSetup` (a preset and what's changed on it, as the problems set it) with the
 page's own fields: the seal at the disk and the bearings' swirl where a trial sets them, the part picked, the tab,
 the theory, the playback and the ramp rate. `tests/test_live_stability.py` checks the trials' numbers,
-`tests/test_practice.py` the problems.
+`tests/test_practice.py` the problems; `NOTES_HTML`, the Theory (`theory/stability.html`), gathered without Qt.
 """
 
 from __future__ import annotations
@@ -14,8 +14,10 @@ from dataclasses import dataclass, replace
 from ..core.practice import Prediction
 from ..core.rotor import RotorSystem, Seal
 from ..core.rotor_presets import RotorPreset, rotor_presets
+from .links import load_notes
 from .rotor_practice import CLASSIC, RotorSetup
 from .rotor_practice import PROBLEMS as ROTOR_PROBLEMS
+from .trials_text import trials_html
 
 TAB_STABILITY, TAB_WATERFALL, TAB_THEORY = range(3)
 PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
@@ -41,7 +43,8 @@ class StabilityTrial(RotorSetup):
     """The page's state, and a trial: a rotor (a preset, what's changed on it), the speed it heads for
     (`target_rpm`, None: the preset's), the seal at the disk (its damping, swirl ratio and fixed cross-coupling;
     all None: the preset's seal, if any) and the bearings' swirl ratio where a trial sets them, the part picked
-    (`stability.element_names`), the tab, the theory shown, the playback and the rate it changes speed at."""
+    (`stability.element_names`), the tab, the theory shown, the waterfall's scale (log or linear), the playback
+    and the rate it changes speed at."""
 
     name: str = ""
     note: str = ""
@@ -52,6 +55,7 @@ class StabilityTrial(RotorSetup):
     element: int = 0
     tab: int = TAB_STABILITY
     theory: bool = False
+    log: bool = True  # the waterfall's scale
     playback: int = REAL_TIME
     ramp: float = 200.0  # rpm/s
     predict: Prediction | None = None  # asked once the reader has played
@@ -217,4 +221,6 @@ TRIALS = (
 
 PROBLEMS = tuple(p for p in ROTOR_PROBLEMS if p.key in MOVES)
 
-__all__ = ["CLASSIC", "MOVES", "PRACTICE_SETUP", "PROBLEMS", "TRIALS", "TRIP", "StabilityTrial"]
+NOTES_HTML = load_notes("stability", problems=PROBLEMS, trials=trials_html(TRIALS))
+
+__all__ = ["CLASSIC", "MOVES", "NOTES_HTML", "PRACTICE_SETUP", "PROBLEMS", "TRIALS", "TRIP", "StabilityTrial"]

@@ -156,10 +156,17 @@ def test_the_stability_tab_lands_each_tap_and_marks_the_old_rotors_stale():
     tapped(lr, 1.0)
     v = view.stability(lr, t.top(), True)
     assert v.rpm.tolist() == [1000.0, 1000.0] and v.stale.tolist() == [True, False]
+    sweeps, decays = list(lr.sweeps), list(lr.decays)
+    lr.start(lr.system, 1000.0)  # Reset: the points kept, as the page keeps them, the same rotor's still fresh
+    lr.sweeps[:0], lr.decays[:0] = sweeps, decays
+    assert view.stability(lr, t.top(), False).stale.tolist() == [True, False]
     assert v.zeta[1] > v.zeta[0]  # below the critical, more internal damping damps the whirl more
     assert v.onset == pytest.approx(2064, abs=2)  # the prediction's: lower, nearer the critical
     assert v.stable_again is None
     assert np.isfinite(v.theory_zeta).any() and np.nanmax(np.abs(v.theory_zeta)) < view.SHOWN_ZETA
+    least = v.theory_zeta[:, 0]  # the least damped forward whirl: one unbroken curve, through zero at the onset
+    assert v.theory_forward[:, 0].all() and np.isfinite(least).all()
+    assert np.interp(0.0, -least, v.theory_rpm) == pytest.approx(2064, abs=10)
     bare = view.stability(lr, t.top(), False)
     assert bare.onset is None and bare.theory_rpm.size == 0
 
@@ -275,8 +282,13 @@ def test_the_waterfall_view_holds_the_runs_spectra():
     lr = live(t.system(), 1000.0, 500.0, spectra=True)
     lr.advance(3.0)
     w = view.waterfall(lr, t.top())
-    assert w.amps.shape == (w.rpm.size, w.hz.size) and w.rpm.size >= 8
+    assert w.amps.shape == w.heights.shape == (w.rpm.size, w.hz.size) and w.rpm.size >= 8
     assert np.all(np.diff(w.t) > 0) and w.rpm[-1] == pytest.approx(1000)
+    assert w.one_x[-1] == pytest.approx(1000 / 60) and w.reach == pytest.approx(1.25 * t.top() / 60)
+    assert w.heights.max() == pytest.approx(1.0) and w.heights.min() >= 0.0
+    assert w.tallest is not None and w.tallest[0] == pytest.approx(1000 / 60, abs=2.0)  # 1X, below its critical
+    flat = view.waterfall(lr, t.top(), log=False)
+    assert flat.heights.max() == pytest.approx(1.0) and flat.heights.mean() < w.heights.mean()
     assert view.waterfall(LiveRotor(), 1000.0).rpm.size == 0
 
 

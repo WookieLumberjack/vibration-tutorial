@@ -21,8 +21,9 @@ and the disk can tilt as well as move sideways.</p>
 equations of motion, where they come from and how they are solved; how the response is measured; and what
 drives the rotor once per revolution, and balancing. How the page computes it, a worked example on the
 defaults and the <i>Things to try</i> follow, and the notation is listed last. When a rotor whirls by
-itself, and what its bearings do, come next: on the <a href="page:rotor_old_page#cross-coupling">old rotor
-page</a> until the Rotor stability and Bearings pages are rebuilt.</p>
+itself comes next, on the <a href="page:stability_page#cross-coupling">Rotor stability page</a>. What its bearings do
+comes later, on the <a href="page:rotor_old_page#cross-coupling">old rotor page</a> until the Bearings page
+is rebuilt.</p>
 
 <h2>1. Fundamentals</h2>
 
@@ -146,8 +147,8 @@ excitations.</p>
 </table>
 <p>Other excitations come at other multiples of the speed: 2X from a shaft stiffer one way than the
 other, or from misalignment, and ½X from the oil in a plain bearing. Where they meet a branch is a
-critical of its own kind, which the <a href="page:rotor_old_page#asymmetric">old rotor page</a>, next, takes
-up.</p>
+critical of its own kind, which the <a href="page:stability_page#asymmetric">Rotor stability page</a>, next,
+takes up.</p>
 <p><b>Measured by tapping.</b> A tap sets every mode ringing at once, each at its own whirl frequency,
 forward and backward, and the rotor's response holds them all until they die away. Take the spectrum of
 the ring, a forward and a backward peak for each mode, and plot them at the speed the tap came at: a
@@ -316,7 +317,7 @@ share.</li>
 <li><b><m>H</m></b>: the stiffness that grows with the speed and is skew. The shaft's internal damping acts
 on the bending rate seen from the turning shaft, so it puts <m>τ<sub>i</sub>K<sub>shaft</sub></m> between
 the planes; a bearing's swirling oil puts in a term of the same kind. On this page's rotors <m>H</m> = 0:
-the <a href="page:rotor_old_page#cross-coupling">old rotor page</a>, next, takes it up.</li>
+the <a href="page:stability_page#cross-coupling">Rotor stability page</a>, next, takes it up.</li>
 </ul>
 <p>On the defaults, in kN/m, kN/rad and kN·m/rad,</p>
 <eq>K_{\text{shaft}} = \begin{bmatrix} 18.85 & -18.85 & 4.712 & 0 \\ -18.85 & 37.70 & 0 & -18.85 \\ 4.712 & 0 & 2.356 & -4.712 \\ 0 & -18.85 & -4.712 & 18.85 \end{bmatrix}</eq>
@@ -331,8 +332,8 @@ the terms of each kind collect into</p>
 <p><m>M</m> and <m>K<sub>sym</sub></m> store energy. <m>C</m> only takes it out, since
 <m>q̇<sup>T</sup>Cq̇</m> ≥ 0. <m>G</m> is not there at all. The skew stiffnesses neither store energy nor
 always take it out: on a forward circle they feed it in. A rotor goes unstable when they feed in more than
-<m>C</m> takes out, which is the next page's subject (for now the <a
-href="page:rotor_old_page#cross-coupling">old rotor page</a>, next).</p>
+<m>C</m> takes out, which is the next page's subject (the <a
+href="page:stability_page#cross-coupling">Rotor stability page</a>).</p>
 
 <h3><a name="beam-elements"></a>Beam finite elements</h3>
 <p>A shaft with mass needs DOFs along it, so it is cut into beam elements. Each is the Frame builder's

@@ -4,12 +4,14 @@ set) and shares its body, free-body diagram and strip (`jeffcott`).
 
 - `stability`: the Stability tab, built by hand (#478 item 3): each tap's or let-go's ring at a held speed lands
   how fast its least damped whirl died away (ζ, negative where it grew), a point against the speed it rang at,
-  the current rotor's and the changed ones' apart; asked for, every lightly damped mode's ζ against the speed,
-  forward and backward, and the onset, where the first goes negative (and, an asymmetric shaft's, where it is
-  stable again).
+  the current rotor's and those on a rotor since changed apart; asked for, every lightly damped mode's ζ against
+  the speed, forward and backward, ranked by ζ at each speed so each curve is unbroken (the k-th least damped
+  forward whirl), and the onset, where the first goes negative (and, an asymmetric shaft's, where it is stable
+  again).
 - `waterfall`: the Waterfall tab: the disk's full spectrum a block at a time from the run, forward whirl at
-  positive frequencies and backward at negative, each block at the speed it was taken at; and the 1X and ½X
-  lines.
+  positive frequencies and backward at negative, each block a line at the time it was taken (a hold's lines
+  would stack on one speed), its rise on a log or a linear scale; and the speed at each, 1X, where the unbalance
+  drives (½X is half it).
 - `readout`: what the run is doing, in words: the speed, the disk's whirl and the frequency it whirls at, and a
   trip.
 - `element_names`, `element_boxes`, `edited`: the picked part's boxes: the disk, the shaft (its internal damping),
@@ -39,6 +41,9 @@ BRANCHES = 8  # the whirl modes the theory follows
 MODE_HZ = 150.0  # the theory shows modes below this (the journals' own, far above, a tap on the disk hardly rings)
 SHOWN_ZETA = 0.5  # nor those damped past this
 ELEMENTS = ("Disk", "Shaft", "Bearings", "Seal", "Ring")
+WATERFALL_LINES = 120  # the waterfall's latest blocks, a line each: a minute of the run
+DECADES = 3.0  # the log scale's range: 60 dB below the tallest line
+MIN_REACH = 20.0  # Hz: the waterfall shows at least ± this
 
 TIPS = {
     "mass": "<p>The disk's mass m. Changed as it runs, its momentum is kept.</p>",
@@ -131,9 +136,9 @@ class StabilityView:
     hz: np.ndarray  # and its frequency (+ forward, − backward)
     stale: np.ndarray  # bool: measured on a rotor since changed
     top_rpm: float
-    theory_rpm: np.ndarray  # asked for: (n,), and each mode's ζ (n, modes), NaN where it isn't shown
-    theory_zeta: np.ndarray
-    theory_forward: np.ndarray  # (n, modes) bool
+    theory_rpm: np.ndarray  # asked for: (n,), and the k-th least damped forward and backward whirls' ζ (n, curves),
+    theory_zeta: np.ndarray  # NaN where there are fewer
+    theory_forward: np.ndarray  # (n, curves) bool: forward curves first
     onset: float | None  # rpm, where the first mode's ζ goes negative (asked for)
     stable_again: float | None  # rpm, where it is stable again, below the top speed
 
@@ -141,45 +146,73 @@ class StabilityView:
 def stability(live: LiveRotor, top_rpm: float, show_theory: bool) -> StabilityView:
     """The rings' decay points; asked for, the modes' ζ against the speed and the onset (see the module)."""
     pts = live.decays
-    current = len(live.sweeps) - 1
     rpm = np.array([p.rpm for p in pts])
     zeta = np.array([p.zeta for p in pts])
     hz = np.array([p.hz for p in pts])
-    stale = np.array([p.rotor < current for p in pts], dtype=bool)
+    stale = np.array([p.rotor >= len(live.sweeps) or live.sweeps[p.rotor].stale for p in pts], dtype=bool)
     if not show_theory:
         empty = np.empty((0, 0))
         return StabilityView(rpm, zeta, hz, stale, top_rpm, np.empty(0), empty, empty.astype(bool), None, None)
     s = live.system
     c = whirl_branches(s, top_rpm / RPM, 81, BRANCHES)
     shown = (np.abs(c.freq_hz) < MODE_HZ) & (c.zeta < SHOWN_ZETA)
+    forward = c.whirl >= 0
+    # The branches come sorted by frequency, so one heavily damped mode crossing the others swaps them: drawn as
+    # they come, the curves would break. Ranked by ζ at each speed instead, forward and backward apart, the k-th
+    # least damped forward whirl is one unbroken curve.
+    ranked = np.full((c.zeta.shape[0], 2 * BRANCHES), np.nan)
+    for i in range(c.zeta.shape[0]):
+        for side, way in ((0, forward[i]), (BRANCHES, ~forward[i])):
+            z = np.sort(c.zeta[i][shown[i] & way])
+            ranked[i, side : side + z.size] = z
+    used = np.isfinite(ranked).any(axis=0)
     o = stability_onset(s, top_rpm / RPM)
     onset = None if o is None else o.omega * RPM
     again = None if o is None or not math.isfinite(o.end) else o.end * RPM
-    return StabilityView(
-        rpm, zeta, hz, stale, top_rpm, c.omega * RPM, np.where(shown, c.zeta, np.nan), c.whirl >= 0, onset, again
-    )
+    ways = np.broadcast_to(np.arange(2 * BRANCHES) < BRANCHES, ranked.shape)
+    return StabilityView(rpm, zeta, hz, stale, top_rpm, c.omega * RPM, ranked[:, used], ways[:, used], onset, again)
 
 
 # ----------------------------------------------------------------- the Waterfall tab
 @dataclass(frozen=True)
 class WaterfallView:
-    hz: np.ndarray  # (f,) the spectra's frequencies: + forward, − backward
+    hz: np.ndarray  # (f,) the spectra's frequencies shown: + forward, − backward
     rpm: np.ndarray  # (blocks,) the speed each block was taken at
-    t: np.ndarray  # (blocks,) its middle (s)
+    t: np.ndarray  # (blocks,) its middle (s): each line's baseline
     amps: np.ndarray  # (blocks, f) µm
+    heights: np.ndarray  # (blocks, f) each line's rise, 0 to 1: log over DECADES below the tallest, or linear
+    one_x: np.ndarray  # (blocks,) Hz: the speed at each block, where the unbalance drives
+    reach: float  # Hz: the frequencies shown, ± this
+    tallest: tuple[float, float] | None  # the tallest line's (Hz, µm)
     top_rpm: float
 
 
-def waterfall(live: LiveRotor, top_rpm: float) -> WaterfallView:
-    """The disk's full spectra from the run, a block a row (see the module)."""
+def waterfall(live: LiveRotor, top_rpm: float, log: bool = True) -> WaterfallView:
+    """The disk's full spectra from the run, the latest `WATERFALL_LINES` blocks a line each (see the module): out
+    to 1.25 times the top speed, or past the tallest line if it's further."""
     wf = live.waterfall
-    if wf is None or not wf.blocks:
-        hz = np.empty(0) if wf is None else wf.freqs
-        return WaterfallView(hz, np.empty(0), np.empty(0), np.empty((0, hz.size)), top_rpm)
-    blocks = wf.blocks
+    blocks = [] if wf is None else wf.blocks[-WATERFALL_LINES:]
+    if wf is None or not blocks:
+        hz = np.empty(0)
+        none = np.empty((0, 0))
+        return WaterfallView(hz, hz, hz, none, none, hz, 1.25 * top_rpm / 60, None, top_rpm)
     amps = np.array([b.amps[0] for b in blocks], dtype=float) * 1e6
+    k, j = np.unravel_index(int(np.argmax(amps)), amps.shape)
+    peak_hz, peak = float(wf.freqs[j]), float(amps[k, j])
+    reach = min(float(np.abs(wf.freqs).max()), max(1.25 * top_rpm / 60, 1.2 * abs(peak_hz), MIN_REACH))
+    inside = np.abs(wf.freqs) <= reach
+    amps = amps[:, inside]
+    if peak <= 0:
+        heights = np.zeros_like(amps)
+    elif log:
+        floor = peak * 10.0**-DECADES
+        heights = np.log10(np.maximum(amps, floor) / floor) / DECADES
+    else:
+        heights = amps / peak
+    rpm = np.array([b.omega * RPM for b in blocks])
+    t = np.array([b.t for b in blocks])
     return WaterfallView(
-        wf.freqs, np.array([b.omega * RPM for b in blocks]), np.array([b.t for b in blocks]), amps, top_rpm
+        wf.freqs[inside], rpm, t, amps, heights, rpm / 60, reach, (peak_hz, peak) if peak > 0 else None, top_rpm
     )
 
 
@@ -191,7 +224,7 @@ def readout(live: LiveRotor) -> str:
         trip = fmt(live.trip or 0.0, "m")
         return (
             f"Tripped at {number(live.rpm, 4)} rpm: the disk's whirl passed {trip}, and the run stopped, as a "
-            "machine's protection would stop it. Change the rotor, or start again."
+            "machine's protection would stop it. Start runs it again from rest: change the rotor first if you like."
         )
     parts = [f"The rotor turns at {number(live.rpm, 4)} rpm"]
     if abs(live.set_rpm - live.rpm) > 0.5:

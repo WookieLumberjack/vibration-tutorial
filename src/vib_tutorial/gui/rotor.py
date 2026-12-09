@@ -92,7 +92,7 @@ from .transport import Transport, speed_text
 SPEEDS = (0.1, 0.25, 0.5, 1.0, 2.0)  # simulation speed, × real time
 TOP_RPM = 10_000.0  # the default speed range
 MAX_TOP_RPM = 60_000.0  # the widest it can be set to
-PROBLEMS = tuple(p for p in rotor_practice.PROBLEMS if p.page == rotor_practice.OLD_PAGE)  # those not yet rebuilt
+PROBLEMS = tuple(p for p in rotor_practice.PROBLEMS if p.page == rotor_practice.OLD_PAGE)  # none: all rebuilt
 TRIALS = tuple(rotor_presets())  # its Things to try are the presets (goals' trial: links count them)
 NOTES_HTML = THEORY_HTML  # what the Theory window shows for this page
 PRACTICE_SETUP = RotorSetup  # what a practice problem's setup and the page's practice_state are
