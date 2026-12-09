@@ -184,7 +184,7 @@ def test_damping_sets_a_threshold_asymmetry():
         b = Bearing(cx=c, cy=c)
         return stability_onset(RotorSystem(asymmetry=delta, bearing_a=b, bearing_b=b), 3000.0 / RPM) is not None
 
-    for delta, c in ((quoted("rotor_notes", "0.123"), 100.0), (quoted("rotor_notes", "0.178"), 400.0)):
+    for delta, c in ((quoted("stability", "0.123"), 100.0), (quoted("stability", "0.178"), 400.0)):
         assert not unstable(delta - 0.001, c) and unstable(delta + 0.001, c)
 
 
@@ -208,8 +208,8 @@ def test_two_pole_preset_numbers():
     assert [round(w * RPM) for w, r, z in campbell(s, 3000.0 / RPM).criticals if r > 0.1] == [1491, 1665]
     band = stability_onset(s, 3000.0 / RPM)
     assert (round(band.omega * RPM), round(band.end * RPM)) == (1527, 1631)
-    assert 1.0 / growth_rate(s, 1580.0 / RPM) == pytest.approx(quoted("rotor_notes", "0.56"), abs=0.005)
-    assert least_damped(s, 1580.0 / RPM)[1] == pytest.approx(quoted("rotor_notes", "26.3"), abs=0.05)
+    assert 1.0 / growth_rate(s, 1580.0 / RPM) == pytest.approx(quoted("stability", "0.56"), abs=0.005)
+    assert least_damped(s, 1580.0 / RPM)[1] == pytest.approx(quoted("stability", "26.3"), abs=0.05)
     w = np.linspace(500.0, 1100.0, 6001) / RPM
     v2 = np.abs(probe(steady_vectors(s, w, order=2)[:, 1], "orbit"))
     i = int(np.argmax(v2))
@@ -220,7 +220,7 @@ def test_two_pole_preset_numbers():
     sim.accel = 200.0 / RPM
     legs = RunUpCoastDown(sim, 500.0 / RPM, 1200.0 / RPM).run()
     shares = [100 * leg.peak(1, "orbit", 2)[0] / v2[i] for leg in legs]
-    assert shares == pytest.approx([quoted("rotor_notes", "93 %"), quoted("rotor_notes", "94 %")], abs=0.5)
+    assert shares == pytest.approx([quoted("stability", "93 %"), quoted("stability", "94 %")], abs=0.5)
 
 
 def test_unbalance_angle_from_the_stiff_axis():
@@ -228,9 +228,9 @@ def test_unbalance_angle_from_the_stiff_axis():
 
     w = np.linspace(1300.0, 1900.0, 6001) / RPM
 
-    assert 100 * quoted("rotor_notes", "0.10") == quoted("rotor_notes", "10 %")  # the trial's asymmetry
+    assert 100 * quoted("stability", "0.10") == 10  # the trial's asymmetry
 
-    def peaks(angle: float, delta: float = quoted("rotor_notes", "0.10")) -> list[tuple[int, int]]:
+    def peaks(angle: float, delta: float = quoted("stability", "0.10")) -> list[tuple[int, int]]:
         s = RotorSystem(asymmetry=delta, unbalance_angle=math.radians(angle))
         v = np.abs(probe(steady_vectors(s, w)[:, 1], "orbit"))
         return [(round(w[i] * RPM), round(v[i] * 1e6)) for i in find_peaks(v)[0]]

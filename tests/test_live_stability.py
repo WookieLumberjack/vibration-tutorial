@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 import pytest
+from notes_quoting import quoted
 
 from vib_tutorial.core.rotor import Bearing, RotorSystem, Seal
 from vib_tutorial.core.rotor_modes import whirl_modes
@@ -73,8 +74,8 @@ def test_a_seals_fixed_cross_coupling_feeds_the_forward_whirl_and_damps_the_back
     m = whirl_modes(s, 0.0)
     first = np.argsort(np.abs(m.freq_hz))[:2]
     zeta = {m.whirl[i] > 0: m.zeta[i] for i in first}
-    assert zeta[True] == pytest.approx(0.0099, abs=1e-4)
-    assert zeta[False] == pytest.approx(0.083, abs=1e-3)
+    assert zeta[True] == pytest.approx(quoted("stability", "0.0099"), abs=1e-4)
+    assert zeta[False] == pytest.approx(quoted("stability", "0.083"), abs=1e-3)
     with pytest.raises(ValueError):
         RotorSystem(seal=Seal(swirl=-0.1))
 
@@ -130,7 +131,7 @@ def test_a_tap_measures_the_least_damped_whirls_damping(system, rpm):
     disk = np.abs(m.freq_hz) < 100  # the disk's whirls, not the journals'
     i = np.flatnonzero(disk)[np.argmin(m.zeta[disk])]
     assert d.rpm == pytest.approx(rpm)
-    assert d.zeta == pytest.approx(m.zeta[i], abs=2e-4)
+    assert d.zeta == pytest.approx(m.zeta[i], abs=quoted("stability", "0.0002"))
     assert abs(d.hz) == pytest.approx(m.freq_hz[i], rel=1e-3)
     assert d.hz > 0  # each case's least damped whirl is forward
 
@@ -210,7 +211,7 @@ def test_pushed_along_its_whirl_trial():
     grown = s.with_(seal=Seal(kxy=3000.0))
     for rpm in (1000.0, 3000.0):  # and the prediction: the speed doesn't enter
         z = whirl_modes(grown, rpm / RPM)
-        assert z.zeta[np.abs(z.freq_hz) < 100].min() == pytest.approx(-0.0084, abs=2e-4)
+        assert z.zeta[np.abs(z.freq_hz) < 100].min() == pytest.approx(-quoted("stability", "0.0084"), abs=2e-4)
 
 
 def test_a_seals_swirl_trial():

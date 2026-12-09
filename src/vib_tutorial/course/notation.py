@@ -2975,7 +2975,7 @@ SYMBOLS = (
         "rotor_page",
         "single-plane",
     ),
-    Symbol("block_length", "T<sub>b</sub>", "a spectrum's block length", "s", "rotor_old_page"),
+    Symbol("block_length", "T<sub>b</sub>", "a spectrum's block length", "s", "stability_page"),
     # stiffness that turns
     Symbol(
         "asymmetric",
@@ -2983,7 +2983,7 @@ SYMBOLS = (
         "the displacement along a shaft's stiff and soft axes, turning with it; its asymmetry, EI(1 ± Δ); the "
         "stiff axis's angle from the mark, and from x (φ + β<sub>s</sub>); the stiffness at the shaft's angle φ, and less its mean",
         "m, –, rad, N/m",
-        "rotor_old_page",
+        "stability_page",
     ),
     Symbol(
         "crack",
@@ -3011,7 +3011,16 @@ SYMBOLS = (
         "shaft's internal damping and the external damping, at the disk; the swirl ratio, the oil's speed "
         "round the bearing over the shaft's",
         "N/m, N·s/m, –",
-        "rotor_old_page",
+        "stability_page",
+        "cross-coupling",
+    ),
+    Symbol(
+        "seal_stability",
+        "c<sub>s</sub>, c<sub>eq</sub>, β, R<sub>90</sub>",
+        "a seal's damping at the disk; the supports' damping seen at the disk, 2ζk<sub>eq</sub>/ω; the shaft's "
+        "bend's share of the disk's motion, k<sub>eq</sub>/k<sub>s</sub>; the quarter turn taking x to y",
+        "N·s/m, –",
+        "stability_page",
         "cross-coupling",
     ),
     Symbol(
@@ -3098,7 +3107,7 @@ SYMBOLS = (
         "ring's center; the ring's mount stiffness and damping; its push on the disk; unit vectors out from the "
         "ring's center and along it, with the spin; the ring as a spring at the disk in a full rub",
         "m, N/m, N·s/m, N, –",
-        "rotor_old_page",
+        "stability_page",
     ),
     Symbol(
         "rub_friction",
@@ -3106,7 +3115,7 @@ SYMBOLS = (
         "the rim's friction coefficient on the ring; the disk's radius, √(2I<sub>p</sub>/m); the disk's velocity "
         "along the ring; the slip over which the friction is smoothed; the ring's force at step k",
         "–, m, m/s, m/s, N",
-        "rotor_old_page",
+        "stability_page",
     ),
     Symbol(
         "newkirk",

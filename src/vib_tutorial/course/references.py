@@ -1142,6 +1142,15 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "hopf-1942",
+        "Hopf 1942",
+        "E. Hopf, Abzweigung einer periodischen Lösung von einer stationären Lösung eines Differentialsystems, "
+        "<i>Berichte der Mathematisch-Physischen Klasse der Sächsischen Akademie der Wissenschaften zu Leipzig</i> "
+        "94, 3–22, 1942",
+        "translated in J. E. Marsden and M. McCracken, <i>The Hopf Bifurcation and Its Applications</i>, Springer, "
+        "1976",
+    ),
+    Reference(
         "van-der-pol-strutt",
         "van der Pol and Strutt 1928",
         "B. van der Pol and M. J. O. Strutt, On the stability of the solutions of Mathieu's equation, "
