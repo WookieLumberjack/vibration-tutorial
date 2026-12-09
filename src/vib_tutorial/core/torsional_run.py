@@ -9,7 +9,10 @@ those inputs, stepped by the exact FOH update with Newton on the laws at each st
 - **the motor** on the first disk (`torsional_startup.Motor`): an induction motor started direct on line, a
   synchronous one on its cage, or a **drive** (`MotorKind.DRIVE`): an induction motor on a variable-frequency
   supply, its synchronous speed ramped (`Ramp`) to the speed the reader sets, so the train runs up, dwells and
-  coasts down. With no switch-on transient, Kloss's curve about the moving synchronous speed is a speed governor
+  coasts down. At constant V/f its curve keeps its shape in slip speed (the slip a share of the rated
+  synchronous speed), and like a drive with slip compensation it sets the synchronous speed that slip above the
+  speed asked for, where the motor's curve carries the train's steady drag (`steady_slip`), so the motor runs at
+  the speed set. With no switch-on transient, Kloss's curve about the moving synchronous speed is a speed governor
   with a torque limit; an engine held to a speed by its governor (the diesel set) is one too;
 - **the load** on the last disk, rising as its speed squared (`load` N·m at the motor's rated speed, referred);
 - **the pulses** (`Pulse`, `pulses`): each excitation order a torque a sin(nθ) at n times its disk's angle, so
@@ -47,7 +50,7 @@ from . import native
 from .foh import foh_discretize
 from .stepping import StepClock
 from .torsional import TWO_PI, DriveTrain, Mesh, modes
-from .torsional_startup import MODE_CAP, NEWTON_ITERATIONS, Motor, MotorKind
+from .torsional_startup import MODE_CAP, NEWTON_ITERATIONS, Motor, MotorKind, StartUp, drag
 
 STEPS_PER_PERIOD = 40  # steps to the fastest mode and the motor's pulsation
 STEPS_PER_PULSE = 20  # steps to a pulse's period: a tooth-pass is kilohertz, and its amplitude is what's read
@@ -162,12 +165,27 @@ class TrainSamples:
         return self.speeds[:, 0] * 60.0 / TWO_PI
 
 
+def steady_slip(train: DriveTrain, motor: Motor, load: float, speed: float) -> float:
+    """The slip at which an induction motor's curve carries the train's steady drag at the motor speed `speed`
+    (rad/s): on a drive, a share of its rated synchronous speed, which its synchronous speed must be above
+    `speed` by. At most the breakdown slip (beyond it, it can't)."""
+    need = drag(train, StartUp(motor, load), speed)
+    sb = motor.breakdown_slip
+    if need <= 0:
+        return 0.0
+    if need >= motor.breakdown:
+        return sb
+    # Kloss: 2 T_b s s_b/(s² + s_b²) = T, the root below s_b
+    r = motor.breakdown / need
+    return sb * (r - math.sqrt(r * r - 1.0))
+
+
 class TrainSimulator:
     """Steps the train live (see the module)."""
 
     def __init__(self, train: DriveTrain, motor: Motor, load: float, rpm: float | None = None) -> None:
-        """At rest at time 0. A drive (`MotorKind.DRIVE`) runs up to `rpm` (its synchronous speed; the motor's
-        own by default)."""
+        """At rest at time 0. A drive (`MotorKind.DRIVE`) runs up to `rpm` (the motor's speed, a slip below its
+        synchronous speed; the motor's synchronous speed by default)."""
         if load < 0:
             raise ValueError("the load can't be negative")
         self.motor = motor
@@ -177,8 +195,9 @@ class TrainSimulator:
         self.field_on = False
         self.hand_disc = 0
         self.hand_torque = 0.0
-        rated = motor.sync_speed
-        target = rated if rpm is None else rpm * TWO_PI / 60.0
+        self.train = train
+        self._target = motor.sync_speed * 60.0 / TWO_PI if rpm is None else rpm
+        target = self._sync_for(self._target) if rpm is not None else motor.sync_speed
         p = motor.pole_pairs
         start = min(TWO_PI * START_HZ, target * p)
         self.ramp = Ramp(0.0, start, RAMP_RPM_PER_S * TWO_PI / 60.0 * p, target * p)
@@ -252,8 +271,21 @@ class TrainSimulator:
 
     @property
     def set_rpm(self) -> float:
-        """Where the drive is heading: its synchronous speed's target (rpm)."""
-        return self.ramp.to / self.motor.pole_pairs * 60.0 / TWO_PI
+        """The speed the drive is set to (rpm): the motor's, its synchronous speed a slip above."""
+        return self._target
+
+    def _slip_base(self) -> float | None:
+        """What a drive's slip is a share of: its rated synchronous speed (constant V/f keeps the curve's slip
+        speed at every frequency); None for a motor on the line (its synchronous speed)."""
+        return self.motor.sync_speed if self.motor.kind is MotorKind.DRIVE else None
+
+    def _sync_for(self, rpm: float) -> float:
+        """The synchronous speed (rad/s) that runs the motor at `rpm` on a drive (`steady_slip`, a share of the
+        rated synchronous speed)."""
+        speed = rpm * TWO_PI / 60.0
+        if self.motor.kind is not MotorKind.DRIVE or speed <= 0:
+            return speed
+        return speed + steady_slip(self.train, self.motor, self.load, speed) * self.motor.sync_speed
 
     @property
     def sync_rpm(self) -> float:
@@ -267,15 +299,20 @@ class TrainSimulator:
 
     def damped(self, rpm: float | None = None) -> DriveTrain:
         """The train with what the motor and the load do to a small swing at the motor's speed `rpm` (now's by
-        default) as dampers on their disks: the induction cage's slope −dT/dΩ about the drive's synchronous speed
-        now, and the load's 2 T Ω/Ω_ref². How the steady response is worked out for a train on its motor: an
-        induction motor damps the train it drives."""
+        default) as dampers on their disks: the induction cage's slope −dT/dΩ (a drive's at the slip it would run
+        that speed at, `steady_slip`; a motor on the line's about its synchronous speed, none past its breakdown,
+        where it would push the swing on), and the load's 2 T Ω/Ω_ref². How the steady response is worked out for
+        a train on its motor: an induction motor damps the train it drives."""
         om = (self.rpm if rpm is None else rpm) * TWO_PI / 60.0
         discs = list(self.train.discs)
-        if self.motor.kind is not MotorKind.SYNCHRONOUS:
-            ws = self._sync(self.t)
-            slope = self.motor.cage(1.0 - om / ws)[1] / ws
-            discs[0] = dataclasses.replace(discs[0], damping=discs[0].damping + slope)
+        m = self.motor
+        slope = 0.0
+        if m.kind is MotorKind.DRIVE:
+            slope = m.cage(steady_slip(self.train, m, self.load, abs(om)))[1] / m.sync_speed
+        elif m.kind is MotorKind.INDUCTION:
+            ws = m.sync_speed
+            slope = max(m.cage((ws - om) / ws)[1] / ws, 0.0)
+        discs[0] = dataclasses.replace(discs[0], damping=discs[0].damping + slope)
         load = 2.0 * self.load * abs(om) * self.train.speeds[-1] / self._load_speed**2
         discs[-1] = dataclasses.replace(discs[-1], damping=discs[-1].damping + load)
         return self.train.with_(discs=tuple(discs))
@@ -295,17 +332,28 @@ class TrainSimulator:
         assert self.ramp.to == top
         self.z[n:] *= j0 / np.diag(self._m)  # each disk's J θ' kept
         self._totals[5] += self.stored() - before
+        self._retarget()
         self._u = self._inputs_now()
         self._power = self._powers(self.z[None, :], self._u[None, :])[0]
         return True
 
     def set_speed(self, rpm: float) -> None:
-        """The drive's new speed (its synchronous speed, rpm), ramped to at RAMP_RPM_PER_S from where it is."""
+        """The drive's new speed (the motor's, rpm), its synchronous speed ramped at RAMP_RPM_PER_S from where it
+        is to a slip above it."""
+        if self.motor.kind is not MotorKind.DRIVE:
+            return
+        self._target = rpm
+        self._retarget()
+
+    def _retarget(self) -> None:
+        """Ramp a drive's synchronous speed to what runs it at the speed set (the drag changed, or the speed)."""
         if self.motor.kind is not MotorKind.DRIVE:
             return
         p = self.motor.pole_pairs
         now = self.ramp.line(self.t)
-        to = rpm * TWO_PI / 60.0 * p
+        to = self._sync_for(self._target) * p
+        if math.isclose(to, self.ramp.to, rel_tol=1e-12):
+            return
         rate = math.copysign(RAMP_RPM_PER_S * TWO_PI / 60.0 * p, to - now) if to != now else 0.0
         self.ramp = Ramp(self.t, now, rate, to)
         if self.step_size() != self.h:  # faster or slower pulses: another step
@@ -318,6 +366,7 @@ class TrainSimulator:
             raise ValueError("another kind of motor starts again")
         self.motor, self.load = motor, load
         self._load_speed = motor.sync_speed * self.train.speeds[-1]
+        self._retarget()
 
     def hand(self, disc: int, torque: float) -> None:
         """The reader's torque on a disk while held (N·m, + with the turning); 0 lets go."""
@@ -442,6 +491,7 @@ class TrainSimulator:
             m.field,
             m.field_slip,
             *(self.ramp.terms() if drive else [0.0, 0.0, 0.0, 0.0]),
+            self._slip_base() or 0.0,
         ]
 
     def _steps(
@@ -478,7 +528,7 @@ class TrainSimulator:
         m = self.motor
         drive = m.kind is MotorKind.DRIVE
         torque, d_angle, d_speed = dataclasses.replace(m, transient=0.0 if drive else m.transient).torque(
-            t, z[0], z[n], field_on, sync_speed=self._sync(t)
+            t, z[0], z[n], field_on, sync_speed=self._sync(t), slip_base=self._slip_base()
         )
         u[0] += torque
         du[0, 0] += d_angle

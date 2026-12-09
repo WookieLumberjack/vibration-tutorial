@@ -75,18 +75,29 @@ def test_a_dwell_swings_as_the_steady_response_says(train, breakdown, load, rpm)
 
 
 def test_the_drive_ramps_to_its_speed_and_holds_it():
+    """Its synchronous speed ramps at RAMP_RPM_PER_S to a slip above the speed set, where the motor's curve carries
+    the train's drag (slip compensation): the motor then runs at the speed set."""
     sim = run_.TrainSimulator(tor.FAN, DRIVE, 300.0, rpm=600.0)
-    assert sim.set_rpm == pytest.approx(600.0)
+    assert sim.set_rpm == 600.0
     run(sim, 1.0)
     assert sim.sync_rpm == pytest.approx(run_.START_HZ * 60 / 2 + run_.RAMP_RPM_PER_S, rel=1e-9)  # 1 Hz on 2 pole pairs
-    run(sim, 6.0)
-    assert sim.sync_rpm == pytest.approx(600.0) and 580.0 < sim.rpm < 600.0  # below it by the slip
+    run(sim, 8.0)
+    slip = run_.steady_slip(tor.FAN, DRIVE, 300.0, 600.0 * run_.TWO_PI / 60)
+    assert sim.sync_rpm == pytest.approx(600.0 + slip * 1500.0) and sim.rpm == pytest.approx(600.0, rel=1e-3)
     sim.set_speed(300.0)
     t0 = sim.t
     run(sim, t0 + 1.0)
-    assert sim.sync_rpm == pytest.approx(600.0 - run_.RAMP_RPM_PER_S, rel=1e-9)
-    run(sim, t0 + 4.0)
-    assert sim.sync_rpm == pytest.approx(300.0) and 290.0 < sim.rpm < 300.5
+    assert sim.sync_rpm == pytest.approx(600.0 + slip * 1500.0 - run_.RAMP_RPM_PER_S, rel=1e-9)
+    run(sim, t0 + 5.0)
+    assert sim.rpm == pytest.approx(300.0, rel=1e-3)
+
+
+def test_slip_compensation_meets_the_drag():
+    speed = 1480 * run_.TWO_PI / 60
+    s = run_.steady_slip(tor.FAN, DRIVE, 300.0, speed)
+    assert DRIVE.cage(s)[0] == pytest.approx(st.drag(tor.FAN, st.StartUp(DRIVE, 300.0), speed), rel=1e-12)
+    assert 0 < s < DRIVE.breakdown_slip
+    assert run_.steady_slip(tor.FAN, DRIVE, 1e6, speed) == DRIVE.breakdown_slip  # more than it can carry
 
 
 def test_a_faster_setting_shortens_the_step_for_its_pulses():
@@ -94,7 +105,7 @@ def test_a_faster_setting_shortens_the_step_for_its_pulses():
     sim = run_.TrainSimulator(train, DRIVE, 300.0, rpm=1500.0)
     h = sim.h
     sim.set_speed(3000.0)
-    assert sim.h == h / 2
+    assert sim.h <= h / 2  # twice as fast, its slip more: a power of two at least half
 
 
 def test_a_heavier_disk_keeps_its_momentum_and_the_jump_is_booked():

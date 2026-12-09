@@ -73,22 +73,19 @@ def test_duffing_scrubs_its_strip_chart_onto_the_phase_plane(main_window):
     assert not p.scrub.shown and not p.scrub_dot.isVisible() and "Looking back" not in p.drive_state.text()
 
 
-def test_the_torsional_start_up_scrubs_its_run(main_window):
+def test_the_torsional_train_scrubs_its_strip(main_window):
     w = main_window
     p = w.torsional_page
     w.pages.setCurrentWidget(p)
-    v = p.startup_view
-    p.pause_button.click()  # Start
-    v.step(0.5)
-    assert not v.scrub.shown
-    p.pause_button.click()  # Pause
-    k = v._k
-    assert v.scrub.shown and v.scrub.lines[1].data_value() == pytest.approx(v._t[k - 1])
-    v.scrub.lines[1].dragged.emit(0.2)
-    rpm = np.interp(0.2, v._t[:k], v._rpm[:k])
-    assert "Looking back at t = 0.200 s" in v.startup_status.text() and f"at {rpm:.0f} rpm" in v.startup_status.text()
-    p.pause_button.click()  # Resume
-    assert not v.scrub.shown
+    p.loop.enabled = False
+    p._run(True)
+    p.step(1.0)
+    p._run(False)
+    assert p.scrub.shown
+    p.scrub.lines[0].dragged.emit(0.5)
+    assert "paused at" in p.clock.text()
+    p._run(True)
+    assert not p.scrub.shown
 
 
 def test_the_rotor_scrubs_its_strip_chart_onto_the_orbits(main_window):

@@ -7,7 +7,7 @@ Spinning bodies: tops, drive trains, rotors on their bearings, and diagnosing a 
 The pages in the order the app's tabs take them.
 
 - [Gyroscope](#gyroscope): a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top
-- [Torsional vibration](#torsional-vibration): a drive train of disks, shafts and gears, and its start-up
+- [Torsional vibration](#torsional-vibration): a drive train run up and twisted: its criticals, built by hand
 - [Jeffcott rotor](#jeffcott-rotor): a spinning shaft: critical speeds, balancing, bearings, stability, rub
 - [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
 - [Machinery diagnostics](#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum
@@ -39,51 +39,47 @@ top if 1 − α < I₁/I₃ < 1 + α, ending with its own spin reversed at the r
 
 ## Torsional vibration
 
-The **Torsional vibration** page takes a drive train apart: a line of discs (a motor, couplings,
-gears, a fan, an engine's cranks, a generator) on shafts, each disc twisting against the next. Gear
-meshes keep both gears' inertias and join them by the teeth's stiffness along the line of action, so
-the far shaft turns at z<sub>in</sub>/z<sub>out</sub> times the near one's speed.
+The **Torsional vibration** page runs a drive train live: a line of disks (a motor, couplings, gears, a fan, an
+engine's cranks, a generator) on shafts, turning whole while each disk twists against the next. Gear meshes keep
+both gears' inertias and join them by the teeth's stiffness along the line of action, so the far shaft turns at
+z<sub>in</sub>/z<sub>out</sub> times the near one's speed. It builds on Pendulums' disk on a twisting shaft and the
+chain of masses, turned on its side.
 
-- **The train**: pick a disk or a link (or click it in the *Drive train* drawing) to change its
-  inertia, stiffness or damping; make a shaft a gear mesh (teeth, base radius, mesh stiffness,
-  transmission error) or a mesh a shaft; add and remove disks.
-- **The interference diagram**: the natural frequencies, flat since nothing depends on the speed,
-  against the orders that excite them: the train's own pulsating torque (an engine's firing
-  orders, a compressor's, a misaligned coupling's 2×), each mesh's tooth-pass, and 1× and 2× of
-  each shaft's speed. Where an order crosses a mode is a torsional critical speed; those within
-  ±10 % of the running speed are filled red. Log scales show a mesh's kilohertz mode with the
-  couplings'.
-- **The steady response**: the dynamic torque in any shaft or mesh against the motor's speed,
-  each order on its own and their sum, from (K − ω²M + iωC) Θ = T at each speed.
-- **Mode shapes**: each mode's swing referred to the motor's shaft and which link it twists, and
-  the n² reflection checked: the train referred to one shaft (inertias and stiffnesses × s²) has
-  the same frequencies, while making the gears rigid keeps the lower modes and loses the mesh's.
-- **The start-up** (center, *Start-up* tab): a motor on the first disk runs the train up from rest
-  against a load on the last that rises as its speed squared. An induction motor follows its
-  speed–torque curve (Kloss's), with the line-frequency torque of switching it on direct on line;
-  a synchronous motor starts on its cage, its poles adding a torque at twice the slip frequency
-  that sweeps down from twice the line frequency through the modes below (drawn on the
-  interference diagram too), and its field pulls it into step. The plots show a link's torque and
-  the motor's speed as it plays, and each link's peak against what it carries running. Each step
-  is the exact FOH update with the motor's and the load's torques solved at its end by Newton.
-- **Presets**: a motor and fan on a coupling (two inertias, against the closed form), a geared
-  compressor whose tooth-pass meets its mesh mode near the running speed, and a diesel generator
-  set's firing orders against its crankshaft and flexible coupling. The fan starts on an induction
-  motor and the compressor on a synchronous one.
+- **The body**: the train side on, drawn turning with it so what shows is the twist (each disk's mark rises or
+  falls with it, magnified), each shaft drawn heavier the more torque it carries, a dial with the motor's turn,
+  and the picked disk cut free beside it, end on, the torques on it as arcs adding up to J θ̈. Drag a disk up or
+  down to twist it and let go: the train rings at its modes.
+- **The motor**: a drive set to a speed (an induction motor on a variable-frequency supply, ramping at 200 rpm a
+  second and holding the speed set), an induction motor switched straight on to the line, or a synchronous motor
+  started on its cage and pulled into step by its field. Its torque falls as it speeds up, so an induction motor
+  damps the train it drives. The load on the last disk rises as its speed squared.
+- **Handled as it runs**: each disk's inertia and damping, each shaft's stiffness and damping, a mesh's stiffness
+  and transmission error, and the excitation's orders change as it runs, each disk's angular momentum kept and
+  each jump in energy booked; a disk added or removed, another train or motor starts it again. The strip chart
+  shows the picked shaft's torque, a tooth-pass's kilohertz shaded in its band.
+- **Criticals**: the interference diagram built from the run: each order's swing in the picked shaft, measured
+  where it ran (order tracking against the motor's angle), drawn at that speed and the order's frequency, larger
+  the bigger it is. Run up, coast down or dwell to add points. *Show the theory* adds the modes, the orders' lines
+  and where they cross, and the steady response the points lie on, the motor and the load counted as dampers.
+- **Modes**: each mode's shape referred to the motor's shaft, the gears made rigid beside it (the lower modes
+  stay, the mesh's own goes), and Holzer's walk by hand: what's left over past the last disk at a frequency you
+  pick, zero at a mode.
+- **Things to try**: a disk twisted by hand, a run-up through the fan's critical, a coupling softened as it runs,
+  a direct-on-line start, damping at a critical, the gears' own mode, a synchronous start and a diesel's firing
+  orders.
 
-![Torsional vibration page, the Geared compressor preset: a 10 kg·m² motor drives a 4:1 speed-up gearbox and a compressor through two couplings. On the log-log interference diagram the modes at 38.9 and 83.1 Hz (the couplings) and 2688 Hz (the mesh) cross the orders; the tooth-pass (120× the motor's speed) meets the mesh mode at 1344 rpm, 9.8 % below the 1490 rpm running speed, inside the ±10 % band; the dashed red curve is the synchronous motor's start-up pulsation, at twice the slip frequency, falling through the two coupling modes](images/torsional_compressor.png)
+![Torsional vibration page, the motor and fan run up to 1800 rpm: on the interference diagram the misalignment's 2× points trace a line through the origin, growing where it crosses the coupling's 52.3 Hz mode at 1569 rpm; below, the coupling's measured swing peaks there at about 61 N·m on the steady response's curve](images/torsional_runup.png)
 
-The geared compressor's couplings make two modes, at 38.9 and 83.1 Hz, and the teeth a third, the
-two gears bouncing on the mesh at 2688 Hz. Made rigid, the n² reflection keeps the first two to
-within 0.1 % but loses that one, and it is the one the tooth-pass meets at 1344 rpm, inside the
-band round the 1490 rpm running speed.
+Run up to 1800 rpm, the motor and fan's misalignment twists the coupling twice a turn, and the Criticals tab
+traces it as it goes: the swing peaks where 2× meets the coupling's 52.3 Hz mode at 1569 rpm, a little after it
+running up, on the steady response's curve.
 
-![Torsional vibration page, the Geared compressor's synchronous start-up: the low-speed coupling's torque against time rings as the motor's 2× slip pulsation passes mode 2 (83.1 Hz) at 254 rpm and mode 1 (38.9 Hz) at 916 rpm, peaking at 11.3 kN·m, 4.5× its running torque; below, the motor's speed runs up to 1500 rpm and the field pulls it into step](images/torsional_startup.png)
+![Torsional vibration page, the geared compressor at 1344 rpm: the bull gear's 120-tooth tooth-pass meets the mesh's own 2688 Hz mode; the strip chart's band shows the mesh's torque swinging ±7.1 kN·m about the 2.0 kN·m it carries; the Modes tab shows the three modes at 38.9, 83.1 and 2688 Hz, the first two unchanged with the gears rigid](images/torsional_compressor.png)
 
-Started on a synchronous motor, the same compressor's poles pulse at 100 Hz at rest, falling as it
-runs up: they pass the 83.1 Hz mode at 254 rpm and the 38.9 Hz one at 916 rpm. The second rings the
-low-speed coupling up to 11.3 kN·m, 4.5× what it carries running, before the field pulls the motor
-into step at 1500 rpm.
+The geared compressor's couplings make two modes, at 38.9 and 83.1 Hz, and the teeth a third, the two gears
+bouncing on the mesh at 2688 Hz. Made rigid, the n² reflection keeps the first two to within 0.1 % but loses that
+one, and it is the one the tooth-pass meets at 1344 rpm: there the mesh swings ±7.1 kN·m about the 2.0 kN·m it
+carries.
 
 ## Jeffcott rotor
 

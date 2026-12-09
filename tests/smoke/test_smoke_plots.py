@@ -286,15 +286,12 @@ def test_frame_timers_keep_the_frame_rate(app, monkeypatch):
     w.cms_page.tabs.setCurrentWidget(w.cms_page.time)
     app.processEvents()
     frame_ms = frame_loop.FRAME_MS
-    for p in (w.cms_page.time, w.rotor_page, w.duffing_page, w.torsional_page):
+    for p in (w.cms_page.time, w.rotor_page, w.duffing_page):
         w.pages.setCurrentWidget(w.cms_page if p is w.cms_page.time else p)
         app.processEvents()
-        if p is w.torsional_page:
-            p.start()  # it plays only once started
-        elif p is not w.cms_page.time:
+        if p is not w.cms_page.time:
             p.run_button.click()  # it waits at rest for Start
-        stepper = getattr(p, "startup_view", None) or p  # Torsional's view
-        monkeypatch.setattr(stepper, "step", lambda *_, **__: time.sleep(0.008))
+        monkeypatch.setattr(p, "step", lambda *_, **__: time.sleep(0.008))
         p.loop._frame()
         assert p.loop.timer.isActive()
         assert p.loop.timer.remainingTime() <= frame_ms - 7

@@ -114,13 +114,21 @@ class Motor:
         return 2.0 * self.breakdown * slip * sb / d, 2.0 * self.breakdown * sb * (sb * sb - slip * slip) / (d * d)
 
     def torque(
-        self, t: float, angle: float, speed: float, field_on: bool, sync_speed: float | None = None
+        self,
+        t: float,
+        angle: float,
+        speed: float,
+        field_on: bool,
+        sync_speed: float | None = None,
+        slip_base: float | None = None,
     ) -> tuple[float, float, float]:
         """The air-gap torque at time t, shaft angle and speed: (T, dT/dθ, dT/dΩ); about `sync_speed` (rad/s, a
-        drive's ramped one) if given."""
+        drive's ramped one) if given, its slip a share of `slip_base` if given (a drive's rated synchronous
+        speed: constant V/f keeps the curve's slip speed) and of the synchronous speed if not."""
         ws = self.sync_speed if sync_speed is None else sync_speed
-        tc, slope = self.cage(1.0 - speed / ws)
-        d_speed = -slope / ws
+        base = ws if slip_base is None else slip_base
+        tc, slope = self.cage((ws - speed) / base)
+        d_speed = -slope / base
         if self.kind is not MotorKind.SYNCHRONOUS:
             we = TWO_PI * self.line_hz
             return tc + self.transient * math.exp(-t / self.time_constant) * math.sin(we * t), 0.0, d_speed
@@ -335,6 +343,7 @@ class StartUpSimulator:
             0.0,
             0.0,
             0.0,
+            0.0,  # the slip a share of the synchronous speed
         ]
         kernel = native.NewtonSteps(
             self._phi,

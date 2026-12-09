@@ -1,1082 +1,751 @@
-"""Torsional vibration page: a drive train of disks, shafts and gear meshes, its torsional criticals and forced
-response, and a motor starting it.
+"""Torsional vibration page (#478 Phase 5, live): a drive train run up, held at a speed, twisted by hand and
+changed as it runs; where its twisting resonates, and how to keep the running speed clear.
 
-Left: the preset, the train (pick a disk or a link to edit it, or click it in the drawing),
-the excitation, the speeds and the start-up's motor and load. Center, two tabs: the
-interference (Campbell) diagram, natural frequencies against the orders that excite them,
-with the steady dynamic torque in a link against the motor's speed; and the start-up, the
-shafts' torque and the motor's speed against time as it runs. Right: the train drawn, its
-mode shapes, and the notes. The page has its own model (core/torsional.py and
-core/torsional_startup.py), not the chain.
+Left: the train (a preset; its motor, a drive set to a speed or a motor on the line; the disk or shaft picked and
+its two boxes, add and remove; the excitation's order picked and its amplitude), then the Things to try. Center:
+the train turning (`torsional_view.TrainView`: drag a disk to twist it) beside the picked disk cut free
+(`free_body_view.FreeBodyView`, end on: the torques on it as arcs), the run, the picked shaft's torque against
+time with each change marked, and what it's doing now. Right: Criticals (the interference diagram built from the
+run, each order's swing measured where it ran, with the theory and the steady response asked for), Modes (the
+shapes, the gears made rigid, Holzer's walk by hand) and the Theory.
 
-Working on it
--------------
-The page is three parts: the drive-train editor and the excitation (`torsional_editor.TrainEditor`), which
-hands the page each train it builds (`built`); the start-up, its controls and its tab, on its own frame loop
-(`torsional_startup_view.StartUpView`), which the page gives each new train; and this page, which holds the
-train and its modes and draws the interference diagram, the response, the drawing and the mode shapes. The
-page keeps `start`, `running`, `pause_button` and `loop` for the main window and the tests (its one motion is
-the start-up). `test_torsional_page` and `test_torsional_start_up` in `tests/smoke/test_smoke_rotating.py` check it.
+The model is `view_models/live_train.LiveTrain` (core/torsional_run.py's TrainSimulator), stepped as it runs; each
+panel is `view_models/torsional.py`'s. J, k and damping change it as it runs (each disk's angular momentum kept);
+the drive's speed ramps there; a disk added or removed, another preset or another kind of motor starts it again,
+held until Start. The trials, problems and notes are `course/torsional_trials.py`'s.
+
+Working on it: `tests/test_torsional_page.py` drives it (a trial, a live change, the hand, a dwell's point, Holzer);
+`tests/test_live_train.py` the model.
 """
 
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass
+import dataclasses
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtGui, QtWidgets
+from PySide6 import QtCore, QtWidgets
 
-from ..core.practice import Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
-from ..core.torsional import (
-    FAN,
-    PRESETS,
-    Disc,
-    DriveTrain,
-    Mesh,
-    Shaft,
-    TorsionalMode,
-    TorsionalPreset,
-    criticals,
-    forced_response,
-    modes,
-    natural_hz,
-    order_lines,
-    response_speeds,
-    separation,
-    sources,
-    two_inertia_hz,
-)
-from ..core.torsional_startup import (
-    STARTUPS,
-    MotorKind,
-    crossings,
-)
-from ..course import torsional_figures
-from ..course.links import load_notes, page_link
-from ..course.maths import markup
+from ..core.stepping import Budget
+from ..core.torsional import PRESETS, DriveTrain, modes
 from ..course.style import colors
+from ..course.torsional_trials import (
+    MARGIN,
+    MOTOR_KINDS,
+    MOTOR_NAMES,
+    PLAYBACK,
+    TAB_CRITICALS,
+    TAB_MODES,
+    TorsionalTrial,
+)
+from ..course.torsional_trials import NOTES_HTML as NOTES_HTML
+from ..course.torsional_trials import PROBLEMS as PROBLEMS
+from ..course.torsional_trials import TRIALS as TRIALS
+from ..view_models import torsional as view
+from ..view_models.free_body import ArrowScale
+from ..view_models.live_train import LiveTrain
 from ..view_models.text import number as sig
-from .drag import DragLine
+from . import coalesce
+from .bindings import Bindings
 from .frame_loop import FrameLoop
-from .layouts import ColumnScroll, FlowLayout, form_layout, form_row, group, plot_height, wrapped
-from .lesson import RunButton, TrialBox, plot
-from .notes_view import NotesBrowser
-from .panels import spin
-from .theming import add_legend, mute
-from .torsional_editor import TrainEditor
-from .torsional_startup_view import StartUpView, fmt_torque
+from .free_body_view import FreeBodyView
+from .layouts import FlowLayout
+from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, theory, three_panes
+from .live_page import LivePage
+from .live_parts import ChangeMarks, run_row
+from .plots import decimate, thin
+from .scrub import Scrub
+from .theming import add_legend
+from .torsional_view import TrainView
 from .transport import Transport
 
-CUSTOM = "Custom"
-TRIALS = PRESETS  # its Things to try are the presets (goals' trial: links count them)
-SHAPES_SHOWN = 6  # modes drawn on the shape plot
-MARGIN = 10.0  # % either side of the running speed a critical should stay out of (API 617's 10 %)
-TWO_PI = 2.0 * math.pi
-
-
-@dataclass(frozen=True)
-class TorsionalSetup:
-    """A practice problem's setup: a preset to start from, the train instead of its own (None: the preset's), the
-    speeds (None: the preset's) and whether the mode shapes show. The page's state comes back as one too."""
-
-    preset: str = PRESETS[0].name
-    train: DriveTrain | None = None
-    operating_rpm: float | None = None
-    top_rpm: float | None = None
-    shapes: bool = False
-
-    def drive_train(self) -> DriveTrain:
-        return self.train if self.train is not None else _preset(self.preset).train
-
-    def running_rpm(self) -> float:
-        return self.operating_rpm if self.operating_rpm is not None else _preset(self.preset).operating_rpm
-
-
-PRACTICE_SETUP = TorsionalSetup  # what a practice problem's setup and the page's practice_state are
-
-
-def _preset(name: str) -> TorsionalPreset:
-    return next((p for p in PRESETS if p.name == name), PRESETS[0])
-
-
-# ------------------------------------------------------------------ practice problems
-# Each question's numbers are printed round, and its answer is worked from them as printed.
-FAN_PRESET, COMPRESSOR_PRESET = PRESETS[0].name, PRESETS[1].name
-
-
-def _fan(j1: float, j2: float, k: float) -> DriveTrain:
-    """The fan preset's train with its inertias and coupling changed."""
-    t = FAN.with_disc(0, Disc("Motor", j1)).with_disc(1, Disc("Fan", j2, FAN.discs[1].damping))
-    return t.with_link(0, Shaft(k, FAN.links[0].damping, "Coupling"))
-
-
-def _two_discs(rng: np.random.Generator) -> Question:
-    j1, j2 = pick(rng, (0.5, 1, 2, 4)), pick(rng, (5, 10, 20, 50))
-    k = pick(rng, (20, 50, 100, 200, 500))  # kN·m/rad
-    f = two_inertia_hz(j1, j2, 1000 * k)
-    return Question(
-        f"A {sig(j1, 6)} kg·m² motor drives a {sig(j2, 6)} kg·m² fan through a coupling of {sig(k, 6)} kN·m/rad. At what frequency "
-        "does the train twist?",
-        f,
-        f"Two disks on one shaft: f = √(k (J₁ + J₂) / J₁J₂) / 2π = √({sig(k, 6)}×10³ × {sig(j1 + j2, 6)} / {sig(j1 * j2, 6)}) / 2π = "
-        f"{number(TWO_PI * f)}/2π = {number(f)} Hz. (The train's other mode is the whole of it turning, at 0 Hz.)",
-        unit="Hz",
-        setup=dict(preset=FAN_PRESET, train=_fan(j1, j2, 1000 * k), shapes=True),
-    )
-
-
-def _shaft_stiffness(rng: np.random.Generator) -> Question:
-    d, length = pick(rng, (30, 50, 80, 100)), pick(rng, (0.5, 1, 2))
-    J = math.pi * (d / 1000) ** 4 / 32
-    k = 80e9 * J / length
-    return Question(
-        f"A solid steel shaft (G = 80 GPa) {sig(d, 6)} mm across and {sig(length, 6)} m long. What is its torsional stiffness?",
-        k / 1000,
-        f"J = πd⁴/32 = {number(J * 1e8)}×10⁻⁸ m⁴, so k = GJ/L = 80×10⁹ × {number(J * 1e8)}×10⁻⁸ / {sig(length, 6)} = "
-        f"{number(k / 1000)} kN·m/rad. It goes as d⁴: twice as thick is 16 times as stiff.",
-        unit="kN·m/rad",
-    )
-
-
-def _referred(rng: np.random.Generator) -> Question:
-    z_in, z_out = int(pick(rng, (60, 90, 120))), int(pick(rng, (20, 30, 40)))
-    j = pick(rng, (0.05, 0.1, 0.3, 0.5))
-    ratio = z_in / z_out
-    referred = j * ratio**2
-    return Question(
-        f"A compressor wheel of {sig(j, 6)} kg·m² turns on a pinion of {z_out} teeth, driven by a bull gear of {z_in} on "
-        "the motor's shaft. What inertia does it add, referred to the motor's shaft?",
-        referred,
-        f"The pinion turns {z_in}/{z_out} = {number(ratio)} times as fast, so its kinetic energy is that of "
-        f"J n² on the motor's shaft: {sig(j, 6)} × {number(ratio)}² = {number(referred)} kg·m². A small wheel at high speed "
-        "weighs a lot on the motor.",
-        unit="kg·m²",
-        setup=dict(preset=COMPRESSOR_PRESET, shapes=True),
-    )
-
-
-def _critical(rng: np.random.Generator) -> Question:
-    f, order = pick(rng, (12, 20, 35, 52.3, 97.3)), pick(rng, (1, 2, 3, 6))
-    rpm = 60 * f / order
-    return Question(
-        f"A drive train's mode is at {sig(f, 6)} Hz. At what speed does a {sig(order, 6)}× excitation meet it?",
-        rpm,
-        f"The order's frequency is {sig(order, 6)} × rpm/60; it equals {sig(f, 6)} Hz at 60 × {sig(f, 6)}/{sig(order, 6)} = {number(rpm)} rpm.",
-        unit="rpm",
-    )
-
-
-def _margin(rng: np.random.Generator) -> Question:
-    f, rpm = pick(rng, (45, 50, 52.3, 55, 60)), pick(rng, (1200, 1480, 1500, 1780))
-    order = 2.0
-    critical = 60 * f / order
-    margin = 100 * separation(critical, rpm)
-    return Question(
-        f"A misaligned coupling excites 2× the running speed of {sig(rpm, 6)} rpm; the train's mode is at {sig(f, 6)} Hz. How far "
-        "is that critical from the running speed, as a percentage of it?",
-        margin,
-        f"The 2× line meets {sig(f, 6)} Hz at 60 × {sig(f, 6)}/2 = {number(critical)} rpm, {number(margin)} % "
-        f"{'above' if critical > rpm else 'below'} {sig(rpm, 6)} rpm. API 617 asks for 10 %.",
-        unit="%",
-        tolerance=0.02,
-    )
-
-
-def _tooth_pass(rng: np.random.Generator) -> Question:
-    teeth, f = int(pick(rng, (40, 60, 90, 120))), pick(rng, (1500, 2000, 2688, 3000))
-    rpm = 60 * f / teeth
-    return Question(
-        f"A gear of {teeth} teeth turns at the motor's speed, and the mesh's own mode is at {sig(f, 6)} Hz. At what motor "
-        "speed does the tooth-pass meet it?",
-        rpm,
-        f"The teeth pass at z × rpm/60 = {teeth} × rpm/60 Hz, which is {sig(f, 6)} Hz at 60 × {sig(f, 6)}/{teeth} = "
-        f"{number(rpm)} rpm.",
-        unit="rpm",
-        setup=dict(preset=COMPRESSOR_PRESET),
-    )
-
-
-def _node(rng: np.random.Generator) -> Question:
-    j1, j2 = pick(rng, (1, 2, 4)), pick(rng, (5, 10, 20))
-    share = 100 * j2 / (j1 + j2)
-    return Question(
-        f"A {sig(j1, 6)} kg·m² motor and a {sig(j2, 6)} kg·m² fan on one shaft twist in their mode. How far along the shaft from "
-        "the motor is the node, the point that doesn't swing, as a percentage of its length?",
-        share,
-        f"The two swing opposite, J₁θ₁ = −J₂θ₂ (no net momentum), so θ₁/θ₂ = −{sig(j2, 6)}/{sig(j1, 6)}, and the twist falls "
-        f"linearly along the shaft: the node is J₂/(J₁ + J₂) = {number(share)} % of the way, near the heavier disk.",
-        unit="%",
-        tolerance=0.01,
-        setup=dict(preset=FAN_PRESET, train=_fan(j1, j2, FAN.links[0].stiffness), shapes=True),
-    )
-
-
-def _softer_coupling(rng: np.random.Generator) -> Question:
-    return Question(
-        "The motor and fan's coupling is made four times softer. What happens to the train's frequency?",
-        0,
-        "It halves, 52.3 Hz to 26.2 Hz: f ∝ √k. The 2× critical moves from 1569 to 785 rpm, below the running speed, "
-        "passed on the way up.",
-        choices=("It halves", "It falls to a quarter", "It falls by about a quarter", "It stays the same"),
-        why=(
-            "",
-            "f ∝ √k: a quarter of the stiffness is half the frequency, not a quarter of it.",
-            "f ∝ √k, so four times softer halves it: 52.3 to 26.2 Hz.",
-            "The coupling is the train's spring: softer, and its frequency falls, as √k.",
-        ),
-        setup=dict(preset=FAN_PRESET, train=_fan(2.0, 10.0, FAN.links[0].stiffness / 4)),
-        predict=True,
-    )
-
-
-def _rigid_gears(rng: np.random.Generator) -> Question:
-    return Question(
-        "The geared compressor's mesh is treated as rigid, the two gears merged into one inertia. What happens to "
-        "its two lower modes, 38.9 and 83.1 Hz?",
-        0,
-        "They barely move (0.05 % and 0.01 %): the mesh is far stiffer than the couplings, so they hardly twist it. "
-        "Only the 2688 Hz mode, the gears bouncing on their teeth, is lost.",
-        choices=("They barely move", "They rise a lot", "They fall a lot", "They disappear"),
-        why=(
-            "",
-            "The mesh was already far stiffer than the couplings, so the lower modes hardly twist it: making it "
-            "rigid barely moves them.",
-            "Merging the gears keeps their inertia, and the lower modes hardly twist the mesh: they barely move.",
-            "Only the mode of the gears bouncing on their teeth, at 2688 Hz, is lost; the lower two hardly twist "
-            "the mesh.",
-        ),
-        setup=dict(preset=COMPRESSOR_PRESET, shapes=True),
-        predict=True,
-    )
-
-
-def _faster_running(rng: np.random.Generator) -> Question:
-    return Question(
-        "The motor and fan are run 10 % faster. What happens to the torsional critical speeds?",
-        0,
-        "Nothing: the train's frequencies don't depend on its speed, so the criticals stay where they are. Only the "
-        "band round the running speed moves, here onto the 2× critical at 1569 rpm.",
-        choices=(
-            "They stay where they are",
-            "They rise 10 %",
-            "They fall 10 %",
-            "They rise as the speed squared",
-        ),
-        why=(
-            "",
-            "The train's frequencies come from its inertias and stiffnesses, not its speed: the criticals stay, and "
-            "the running speed moves toward them.",
-            "The train's frequencies come from its inertias and stiffnesses, not its speed: the criticals stay, and "
-            "the running speed moves toward them.",
-            "A forcing's size can grow with the speed; the frequencies, from J and k, don't move.",
-        ),
-        setup=dict(preset=FAN_PRESET, operating_rpm=1630.0),
-        predict=True,
-    )
-
-
-def _coupling_spec(rng: np.random.Generator) -> Question:
-    j1, j2 = pick(rng, (1, 2, 4)), pick(rng, (5, 10, 20))
-    rpm = pick(rng, (1000, 1480, 1780, 2960))
-    stiff = j1 * j2 / (j1 + j2)  # k = (2πf)² J₁J₂/(J₁ + J₂)
-
-    def k_at(ratio: float) -> float:
-        """The coupling (N·m/rad) whose 2× critical is at `ratio` × the running speed."""
-        return (TWO_PI * 2 * ratio * rpm / 60) ** 2 * stiff
-
-    softest, stiffest = rounded(k_at(0.95) / 1000), rounded(k_at(1.35) / 1000)  # kN·m/rad
-    design = rounded(k_at(1.2) / 1000)
-    start = rounded(k_at(1.0) / 1000)
-
-    def goal(t: TorsionalSetup):
-        train = t.drive_train()
-        running = t.running_rpm()
-        band = [c for c in criticals(train, 1e9) if separation(c.rpm, running) < MARGIN / 100]
-        two = train.n == 2 and isinstance(train.links[0], Shaft)
-        k = train.links[0].stiffness / 1000 if two else math.nan
-        near = min((separation(c.rpm, running) for c in criticals(train, 1e9)), default=math.inf)
-        return (
-            Requirement("Two disks on a coupling", f"{train.n} disks", two),
-            kept("The motor's inertia", train.discs[0].inertia, j1, "kg·m²"),
-            kept("The fan's inertia", train.discs[-1].inertia, j2, "kg·m²"),
-            kept("The running speed", running, rpm, "rpm"),
-            Requirement(
-                f"No critical within {sig(MARGIN, 6)} % of the running speed",
-                f"the nearest {number(100 * near)} % away",
-                two and not band,
-            ),
-            at_least("The coupling (it must carry the torque)", k, softest, "kN·m/rad"),
-            at_most("The coupling (stiffer ones cost more)", k, stiffest, "kN·m/rad"),
-        )
-
-    return Question(
-        f"A {sig(j1, 6)} kg·m² motor drives a {sig(j2, 6)} kg·m² fan at {sig(rpm, 6)} rpm, and the coupling's misalignment excites 2×. "
-        f"Choose the coupling's stiffness, between {number(softest)} and {number(stiffest)} kN·m/rad, so no torsional "
-        f"critical is within {sig(MARGIN, 6)} % of the running speed.",
-        0,
-        f"The 2× line meets f = √(k (J₁ + J₂)/J₁J₂)/2π at 30 f rpm, so the critical goes as √k. Within {sig(MARGIN, 6)} % "
-        f"is from {number(k_at(0.9) / 1000)} to {number(k_at(1.1) / 1000)} kN·m/rad; the softest coupling allowed "
-        f"is above the lower end, so it has to be stiffer: {number(k_at(1.1) / 1000)} kN·m/rad or more ({sig(design, 6)} "
-        f"puts the critical 20 % above). The 1× critical is twice as fast, far above.",
-        setup=dict(preset=FAN_PRESET, train=_fan(j1, j2, 1000 * start), operating_rpm=rpm, top_rpm=2 * rpm),
-        goal=goal,
-        design=dict(preset=FAN_PRESET, train=_fan(j1, j2, 1000 * design), operating_rpm=rpm, top_rpm=2 * rpm),
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "torsional_page", f"See {page_link('torsional_page', anchor, section)}.", make)
-    for key, title, anchor, section, make in (
-        ("two-discs", "Two disks on a shaft", "torsion", "Torsional vibration", _two_discs),
-        ("shaft-stiffness", "A shaft's stiffness", "torsion", "Torsional vibration", _shaft_stiffness),
-        ("referred", "An inertia through a gear", "gears", "Gears", _referred),
-        ("critical", "A critical speed", "interference", "The interference diagram", _critical),
-        ("margin", "The margin to a critical", "interference", "The interference diagram", _margin),
-        ("tooth-pass", "Tooth-pass meets the mesh", "gears", "Gears", _tooth_pass),
-        ("node", "Where the node is", "torsion", "Torsional vibration", _node),
-        ("softer-coupling", "Predict: a softer coupling", "torsion", "Torsional vibration", _softer_coupling),
-        ("rigid-gears", "Predict: rigid gears", "gears", "Gears", _rigid_gears),
-        ("faster-running", "Predict: running faster", "interference", "The interference diagram", _faster_running),
-        ("coupling-spec", "Spec: a coupling's stiffness", "interference", "The interference diagram", _coupling_spec),
-    )
-)
-
+STRIP_SECONDS = 5.0
+STRIP_POINTS = 2500
+TEXT_EVERY = 6  # frames between the readout's rewrites
+RESPONSE_SPEEDS = 240  # the steady response's speeds
+HOLZER_TOP = 1.3  # the Holzer curve runs to this times the highest mode it shows
 
 TIPS = {
-    "operating": "<p>The motor's running speed: the interference diagram and the response mark a band of "
-    "±10 % round it, where no torsional critical should be.</p>",
-    "top": "<p>The highest motor speed the diagram and the response show.</p>",
+    "preset": "<p>A drive train: a motor and a fan on a coupling; a motor driving a compressor through a gearbox; a "
+    "six-cylinder diesel and its generator. Changing it starts again, held until Start.</p>",
+    "motor": "<p>What turns the train: a drive (a variable-frequency supply) that runs it up to the speed set and "
+    "holds it there; an induction motor switched straight on to the line; or a synchronous motor started on its "
+    "cage, pulled into step by its field. Changing it starts again.</p>",
+    "speed": "<p>The speed the drive runs the motor at; it ramps there at 200 rpm a second. Change it as it runs to "
+    "run up, dwell or coast down.</p>",
+    "element": "<p>The disk or shaft to change: or press it in the drawing.</p>",
+    "add": "<p>Add a copy of the picked disk after it, on a copy of its shaft. It starts again.</p>",
+    "remove": "<p>Take the picked disk away with its shaft. It starts again.</p>",
+    "order": "<p>One of the excitation's orders: a torque on that disk pulsing that many times a turn (a "
+    "misaligned coupling's 2×, an engine's firing).</p>",
+    "amplitude": "<p>The picked order's torque amplitude. It changes as it runs.</p>",
+    "theory": "<p>Draw the train's modes (flat lines), the orders (lines through the origin) and where they cross, "
+    "and the steady response the measured points should lie on.</p>",
 }
 INTERFERENCE_TIP = (
-    "<p>The interference (Campbell) diagram. The flat lines are the natural frequencies: they don't change "
-    "with speed. Each line through the origin is an order: an excitation at that multiple of the motor's "
-    "speed (solid: the train's own excitation and tooth-pass; dashed: 1× and 2× of each shaft's speed, which "
-    "a standard asks to check). Where an order crosses a mode is a torsional critical speed; filled red "
-    "inside the band round the running speed.</p>"
-)
-SPEED_LINE_TIP = (
-    "<p>The running speed. Drag it along the diagram to run the train faster or slower: the band of ±10 % "
-    "round it, the Running speed box and the response follow, and an order crossing a mode inside the band "
-    "turns red when you let go.</p>"
+    "<p>The interference (Campbell) diagram, built as it runs: each point an order's swing in the picked shaft, "
+    "measured at the speed it ran and the order's frequency there, larger the bigger the swing. The band is "
+    f"±{sig(MARGIN, 2)} % round the running speed, the line the speed now. <i>Show the theory</i> adds the modes "
+    "(flat: they don't change with speed), the orders' lines and where they cross: the critical speeds.</p>"
 )
 RESPONSE_TIP = (
-    "<p>The steady dynamic torque in the chosen link (a mesh: its force times the near gear's base radius), "
-    "the amplitude of each order on its own and their sum (the peak when they line up), against the motor's "
-    "speed. Each peaks where its order meets a mode the link twists in.</p>"
+    "<p>The picked shaft's swing at each order against the motor's speed: your measured points, and with the "
+    "theory, the steady response, the motor and the load counted as the dampers they are.</p>"
+)
+STRIP_TIP = (
+    "<p>The picked shaft's torque as it runs, each millisecond's highest and lowest shaded (a tooth-pass's "
+    "kilohertz fills the band) and the line through their middle, each change marked.</p>"
+)
+SHAPES_TIP = (
+    "<p>Each mode's swing at each disk, referred to the motor's shaft (θ / speed ratio, so the whole train turning "
+    "would be flat), largest +1. A shaft the curve crosses zero over holds a node, and twists.</p>"
+)
+HOLZER_TIP = (
+    "<p>Holzer's walk: swing the motor's disk by 1 at a frequency, and walk out along the train, each disk adding "
+    "J ω² θ to the torque the next shaft carries, which twists it. What's left past the last disk, over the whole "
+    "train's J ω², is plotted: it's zero at a natural frequency. Walk at a few frequencies and close in on a zero; "
+    "<i>Show the curve</i> draws the whole of it.</p>"
+)
+FORCES_TIP = (
+    "<p>The picked disk cut free, seen end on: the torques on it as arcs (the shafts' either side, the motor's or "
+    "the load's, the pulsing torque, its damper's, your hand's), which add up to J θ̈.</p>"
 )
 
 
-def presets_html() -> str:
-    """The presets as the Theory tab lists them, each with its start-up's note where it has one."""
-    items = []
-    for p in PRESETS:
-        start = STARTUPS.get(p.name)
-        more = f" <i>Start-up:</i> {markup(start.note)}" if start is not None else ""
-        items.append(f"<li><b>{p.name}.</b> {markup(p.note)}{more}</li>")
-    return "<ol>" + "".join(items) + "</ol>"
+class TorsionalPage(QtWidgets.QWidget, LivePage):
+    """The train's controls on the left, the turning train and its torque in the center, the tabs on the right."""
 
-
-NOTES_HTML = load_notes("torsional", figures=torsional_figures.FIGURES, presets=presets_html())
-
-
-class TorsionalPage(QtWidgets.QWidget):
-    """Controls on the left, the interference diagram and the response in the center, drawing and shapes on the right."""
+    STEP = 0.02
+    SCRUB_SPAN = STRIP_SECONDS
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
     def transport(self) -> Transport:
-        """The run bar drives the start-up's run (its controls are in the left pane; Start shows its tab)."""
-        s = self.startup_view
-        return Transport(s.pause_button, s.reset_button, s.playback, label="Start-up")
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.train: DriveTrain = PRESETS[0].train
-        self._loading = False
-        self._modes: list[TorsionalMode] = []
-        self._unreached = 0  # modes above every order in the speed range, left off the interference diagram
+        first = TRIALS[0]
+        self.train: DriveTrain = first.drive_train()
+        self.live = LiveTrain(self.train, first.drive_motor(), first.load, first.rpm)
+        self.running = False
+        self.twist = view.TwistScale()
+        self.arcs = ArrowScale(room=1.0)
+        self.holzer_log = view.HolzerLog()
+        self._handled_at: float | None = None
+        self._frames = 0
+        self._budget = Budget()
+        self._response: tuple[object, np.ndarray, np.ndarray] | None = None  # (key, speeds, steady)
+        self.bindings = Bindings(TorsionalTrial, self)
 
-        # --- left: the preset, the train, the excitation, the speeds
-        # The presets are the Things to try: one with a `predict` asks it before it loads.
+        # --- left: the train, then the Things to try
+        form = Form("Drive train")
+        self.form = form.form
+        self.preset = combo([p.name for p in PRESETS], TIPS["preset"])
+        form.add("Train:", self.preset, TIPS["preset"])
+        self.motor = combo([MOTOR_NAMES[k] for k in MOTOR_KINDS], TIPS["motor"])
+        form.add("Motor:", self.motor, TIPS["motor"])
+        self.set_speed = form.number("Speed:", 0.0, 6000.0, 1480.0, 0, " rpm", TIPS["speed"])
+        self.element = combo([], TIPS["element"])
+        form.add("Picked:", self.element, TIPS["element"])
+        self.box_a = form.number("Inertia J:", 0.0, 1e7, 1.0, 4, "", "")
+        self.box_a_label = form.label(self.box_a)
+        self.box_b = form.number("Damping:", 0.0, 1e7, 0.0, 2, "", "")
+        self.box_b_label = form.label(self.box_b)
+        self.add_button = QtWidgets.QPushButton("Add a disk")
+        self.add_button.setToolTip(TIPS["add"])
+        self.add_button.clicked.connect(self.add_disc)
+        self.remove_button = QtWidgets.QPushButton("Remove it")
+        self.remove_button.setToolTip(TIPS["remove"])
+        self.remove_button.clicked.connect(self.remove_disc)
+        buttons = FlowLayout()
+        buttons.add(self.add_button, self.remove_button)
+        form.form.addRow(buttons)
+        self.order = combo([], TIPS["order"])
+        form.add("Order:", self.order, TIPS["order"])
+        self.amplitude = form.number("Amplitude:", 0.0, 1e6, 50.0, 1, " N·m", TIPS["amplitude"])
+        self.info = note_label()
+        form.row(self.info)
+
         self.trials = TrialBox(
-            [p.name for p in PRESETS],
-            "<p>Load a drive train with its running speed, and its start-up where it has one. Change any disk, "
-            "link or speed and it becomes your own train.</p>",
-            predictions=[p.predict for p in PRESETS],
+            [t.name for t in TRIALS],
+            "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the train, "
+            "some ask you to predict what you'll see first.</p>",
+            predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
         )
-        self._preset_name = CUSTOM  # the preset loaded, or CUSTOM
-
-        self.train_editor = TrainEditor()  # the Drive train and Excitation panes
-
-        speeds = QtWidgets.QGroupBox("Speeds")
-        sf = form_layout(speeds)
-        self.operating = spin(1.0, 1e5, 1480.0, 0, " rpm")
-        self.top = spin(10.0, 1e5, 3600.0, 0, " rpm")
-        form_row(sf, "Running speed:", self.operating, TIPS["operating"])
-        form_row(sf, "Show up to:", self.top, TIPS["top"])
-        self.log_scales = QtWidgets.QCheckBox("Log scales on the interference diagram")
-        self.log_scales.setToolTip(
-            "<p>Both axes logarithmic: every order is then a parallel line, and modes "
-            "decades apart (a mesh's and the couplings') all show. On by itself when "
-            "a train loads whose modes span more than a decade.</p>"
-        )
-        sf.addRow(self.log_scales)
-
-        self.startup_view = StartUpView()  # the Start-up pane (its controls) and tab
+        self.trials.picked.connect(self.load_trial)
 
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
+        lv.addWidget(form)
         lv.addWidget(self.trials)
-        for pane in (self.train_editor, self.train_editor.excitation_box, speeds, self.startup_view.controls):
-            lv.addWidget(pane)
         lv.addStretch(1)
-        left_scroll = ColumnScroll(left)
 
-        # --- center: the interference diagram, the readout, the response
-        self.interference = plot("Frequency", "Hz", "Motor speed", "rpm", log_ready=True)
-        self.interference.setToolTip(INTERFERENCE_TIP)
-        plot_height(self.interference, 220)
-        self.speed_line = DragLine(SPEED_LINE_TIP, bounds=(1.0, 3600.0))
-        self.speed_line.dragged.connect(self._on_speed_dragged)
-        self.speed_line.released.connect(self._on_speed_released)
-        self._dragging = False
-        self._interference_band: pg.LinearRegionItem | None = None
-        self.readout = wrapped()
-        self.readout.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        self.response_link = QtWidgets.QComboBox()
-        self.response_link.setSizeAdjustPolicy(
-            QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        # --- center: the train and the picked disk's torques, the run, the strip, what it's doing
+        self.view = TrainView()
+        self.view.setMinimumHeight(200)
+        self.view.picked.connect(self._on_picked)
+        self.view.twisted.connect(self._on_twisted)
+        self.view.let_go.connect(self._on_let_go)
+        self.forces = FreeBodyView(name="The torques on the picked disk", tip=FORCES_TIP)
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, PLAYBACK)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip(
+            "<p>Start the train again from rest, held until started; your points are kept.</p>"
         )
-        self.response_link.setMinimumContentsLength(18)
-        self.response_link.setToolTip(RESPONSE_TIP)
-        self.response = plot("Dynamic torque", "N·m", "Motor speed", "rpm", log_ready=True)
+        self.reset_button.clicked.connect(self.reset)
+
+        self.strip = plot("Torque", "N·m", "Time", "s", height=130)
+        self.strip.setToolTip(STRIP_TIP)
+        self.strip.setMouseEnabled(x=False, y=False)
+        self.strip_high = pg.PlotDataItem()
+        self.strip_low = pg.PlotDataItem()
+        self.strip_band = pg.FillBetweenItem(self.strip_high, self.strip_low)
+        self.strip_line = pg.PlotDataItem()
+        for item in (self.strip_band, self.strip_high, self.strip_low, self.strip_line):
+            self.strip.addItem(item)
+        decimate(self.strip)
+        self.marks = ChangeMarks(self.strip)
+        self.scrub = Scrub(self.strip)
+        self.scrub.scrubbed.connect(self._on_scrubbed)
+        self.readout = LiveLabel(wrap=True)
+
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        pair = QtWidgets.QHBoxLayout()
+        pair.addWidget(self.view, 3)
+        pair.addWidget(self.forces, 2)
+        cv.addLayout(pair, 3)
+        cv.addLayout(row)
+        cv.addWidget(self.strip, 2)
+        cv.addWidget(self.readout)
+
+        # --- right: Criticals, Modes, Theory
+        self.interference = plot("Frequency", "Hz", "Motor speed", "rpm", height=230)
+        self.interference.setToolTip(INTERFERENCE_TIP)
+        add_legend(self.interference.getPlotItem(), offset=(10, 10))
+        self.band = pg.LinearRegionItem(movable=False)
+        self.band.setZValue(-10)
+        self.now_line = pg.InfiniteLine(angle=90)
+        self.interference.addItem(self.band)
+        self.interference.addItem(self.now_line, ignoreBounds=True)
+        self.traced: list[pg.ScatterPlotItem] = []
+        self.theory_items: list[pg.GraphicsObject] = []
+        self.show_theory = QtWidgets.QCheckBox("Show the theory")
+        self.show_theory.setToolTip(TIPS["theory"])
+        self.clear_button = QtWidgets.QPushButton("Clear points")
+        self.clear_button.setToolTip("<p>Forget the measured points.</p>")
+        self.clear_button.clicked.connect(self.clear_points)
+        self.response = plot("Swing", "N·m", "Motor speed", "rpm", height=170, log_ready=True)
         self.response.setLogMode(x=False, y=True)
         self.response.setToolTip(RESPONSE_TIP)
-        plot_height(self.response, 180)
-        self.response_legend = add_legend(self.response.getPlotItem(), offset=(-10, 10))  # top right
-        self.response_note = wrapped()
-        self.response_note.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        mute(self.response_note)
-        center = QtWidgets.QWidget()
-        cv = QtWidgets.QVBoxLayout(center)
-        cv.addWidget(self.interference, 3)
-        cv.addWidget(self.readout)
-        row = FlowLayout()
-        row.add(group("Dynamic torque in:", self.response_link))
-        cv.addLayout(row)
-        cv.addWidget(self.response, 2)
-        cv.addWidget(self.response_note)
+        self.response_points: list[pg.PlotDataItem] = []
+        self.response_curves: list[pg.PlotDataItem] = []
+        self.criticals_note = note_label()
+        criticals_tab = QtWidgets.QWidget()
+        kv = QtWidgets.QVBoxLayout(criticals_tab)
+        top = FlowLayout()
+        top.add(self.show_theory, self.clear_button)
+        kv.addLayout(top)
+        kv.addWidget(self.interference, 3)
+        kv.addWidget(self.response, 2)
+        kv.addWidget(self.criticals_note)
 
-        self.views = QtWidgets.QTabWidget()
-        self.criticals_tab = center
-        self.startup_tab = self.startup_view
-        self.views.addTab(center, "Criticals")
-        self.views.addTab(self.startup_view, "Start-up")
-
-        # --- right: the train drawn, the mode shapes, the notes
-        self.drawing = pg.PlotWidget()
-        self.drawing.setAccessibleName("The train: motor, shafts, disks and gears")
-        self.drawing.setMenuEnabled(False)
-        self.drawing.hideButtons()
-        self.drawing.hideAxis("left")
-        self.drawing.hideAxis("bottom")
-        self.drawing.setMouseEnabled(x=False, y=False)
-        self.drawing.setAspectLocked(True)
-        self.drawing.scene().sigMouseClicked.connect(self._on_drawing_click)
-        self.drawing.setToolTip(
-            "<p>The train, motor on the left: disks (taller the more inertia), shafts, and "
-            "gear pairs, the far shaft stepped down. Click a disk or a link to edit it (the list above the editor "
-            "names the links).</p>"
-        )
-        self.drawing_note = wrapped(muted=True)
-        drawing_tab = QtWidgets.QWidget()
-        dv = QtWidgets.QVBoxLayout(drawing_tab)
-        dv.addWidget(self.drawing, 1)
-        dv.addWidget(self.drawing_note)
-
-        self.shapes = plot("Swing (referred to the motor's shaft)", None, "Disk", None, log_ready=True)
+        self.shapes = plot("Swing (referred)", None, "Disk", None, height=170)
+        self.shapes.setToolTip(SHAPES_TIP)
         self.shapes.setMouseEnabled(x=False, y=False)
-        self.shapes.setToolTip(
-            "<p>Each mode's swing at each disk, referred to the motor's shaft (θ / s, so a "
-            "rigid turn of the whole train would be flat), largest +1. A link the curve "
-            "crosses zero over holds a node, and twists.</p>"
-        )
-        self.shapes_legend = add_legend(self.shapes.getPlotItem(), offset=(10, 10))
-        self.mode_list = wrapped()
-        self.mode_list.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        self.check = wrapped()
-        self.check.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        mute(self.check)
-        shapes_tab = QtWidgets.QWidget()
-        sv = QtWidgets.QVBoxLayout(shapes_tab)
-        sv.addWidget(self.shapes, 1)
-        sv.addWidget(self.mode_list)
-        sv.addWidget(self.check)
+        self.shapes.getAxis("bottom").setTickSpacing(1, 1)
+        add_legend(self.shapes.getPlotItem(), offset=(10, 10))
+        self.mode_list = note_label()
+        self.holzer_hz = QtWidgets.QDoubleSpinBox()
+        self.holzer_hz.setRange(0.1, 1e5)
+        self.holzer_hz.setDecimals(1)
+        self.holzer_hz.setValue(40.0)
+        self.holzer_hz.setSuffix(" Hz")
+        self.holzer_hz.setAccessibleName("Holzer's frequency")
+        self.holzer_hz.setToolTip(HOLZER_TIP)
+        self.walk_button = QtWidgets.QPushButton("Walk the train")
+        self.walk_button.setToolTip(HOLZER_TIP)
+        self.walk_button.clicked.connect(self.walk)
+        self.holzer_curve_box = QtWidgets.QCheckBox("Show the curve")
+        self.holzer_curve_box.setToolTip(HOLZER_TIP)
+        self.holzer_curve_box.toggled.connect(self._draw_holzer)
+        self.holzer = plot("Left over", None, "Frequency", "Hz", height=150)
+        self.holzer.setToolTip(HOLZER_TIP)
+        self.holzer_curve = pg.PlotDataItem()
+        self.holzer_points = pg.PlotDataItem(pen=None, symbol="o", symbolSize=8)
+        self.holzer_zero = pg.InfiniteLine(angle=0, pos=0.0)
+        for item in (self.holzer_zero, self.holzer_curve, self.holzer_points):
+            self.holzer.addItem(item)
+        self.holzer_note = note_label()
+        modes_tab = QtWidgets.QWidget()
+        mv = QtWidgets.QVBoxLayout(modes_tab)
+        mv.addWidget(self.shapes, 2)
+        mv.addWidget(self.mode_list)
+        walk = FlowLayout()
+        walk.add(self.holzer_hz, self.walk_button, self.holzer_curve_box)
+        mv.addLayout(walk)
+        mv.addWidget(self.holzer, 2)
+        mv.addWidget(self.holzer_note)
 
-        self.notes = NotesBrowser()
-        self.notes.setHtml(NOTES_HTML)
+        self.notes = theory(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
-        self.drawing_tab = drawing_tab
-        self.shapes_tab = shapes_tab
-        self.tabs.addTab(drawing_tab, "Drive train")
-        self.tabs.addTab(shapes_tab, "Mode shapes")
+        self.tabs.addTab(criticals_tab, "Criticals")
+        self.tabs.addTab(modes_tab, "Modes")
         self.tabs.addTab(self.notes, "Theory")
 
-        splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
-        splitter.addWidget(left_scroll)
-        splitter.addWidget(self.views)
-        splitter.addWidget(self.tabs)
-        splitter.setSizes([340, 810, 550])
-        layout = QtWidgets.QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(splitter)
+        three_panes(self, left, centre, self.tabs, sizes=(300, 700, 500))
 
-        # --- wiring
-        self.trials.picked.connect(self._on_preset)
-        self.train_editor.built.connect(self.set_train)
-        self.train_editor.picked.connect(self._on_picked)
-        self.startup_view.edited.connect(self._on_startup_edited)
-        self.startup_view.shown_wanted.connect(self._show_startup)
-        self.operating.valueChanged.connect(self._on_speeds)
-        self.top.valueChanged.connect(self._on_speeds)
-        self.log_scales.toggled.connect(self._draw_interference)
-        self.response_link.currentIndexChanged.connect(self._draw_response)
+        self.bindings.bind("preset", self.preset, choices=tuple(p.name for p in PRESETS))
+        self.bindings.bind("motor", self.motor, choices=MOTOR_KINDS)
+        self.bindings.bind("rpm", self.set_speed)
+        self.bindings.bind("playback", self.speed)
+        self.bindings.bind("tab", self.tabs)
+        self.bindings.bind("theory", self.show_theory)
+        self.bindings.changed.connect(self._on_field)
+        for box, which in ((self.box_a, 0), (self.box_b, 1)):
+            box.valueChanged.connect(self._on_box_a if which == 0 else self._on_box_b)
+        self.element.currentIndexChanged.connect(self._on_element)
+        self.order.currentIndexChanged.connect(self._on_order)
+        self.amplitude.valueChanged.connect(self._on_amplitude)
 
-        self.load_preset(PRESETS[0].name)
+        self.loop = FrameLoop(self, "Torsional", self._tick, self._runs, self._sim_t)
+        self._apply(first)
+        self.apply_theme()
 
-    # ------------------------------------------------------------- inputs
-    def load_preset(self, name: str) -> None:
-        p = next(p for p in PRESETS if p.name == name)
-        self._loading = True
-        self.operating.setValue(p.operating_rpm)
-        self.top.setValue(p.top_rpm)
-        self._preset_name = name
-        combo = self.trials.combo
-        combo.blockSignals(True)
-        combo.setCurrentIndex(PRESETS.index(p) + combo.first)
-        combo.blockSignals(False)
-        self.trials.show_note(p.note)
-        self._loading = False
-        self.train_editor.selected = 0
-        self.response_link.blockSignals(True)
-        self.response_link.setCurrentIndex(-1)  # set_train picks the slowest mode's link
-        self.response_link.blockSignals(False)
-        f = natural_hz(p.train)
-        self.log_scales.blockSignals(True)
-        self.log_scales.setChecked(bool(f.size and f[-1] > 10 * f[0]))
-        self.log_scales.blockSignals(False)
-        self.startup_view.load(STARTUPS.get(name))
-        self.set_train(p.train, custom=False)
+    # ------------------------------------------------------------- the state
+    def practice_state(self) -> TorsionalTrial:
+        """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
+        base = TorsionalTrial(element=self.element.currentIndex(), harmonic=max(self.order.currentIndex(), 0))
+        state = self.bindings.read(base)
+        own = next(p.train for p in PRESETS if p.name == state.preset)
+        return dataclasses.replace(state, train=None if self.train == own else self.train)
+
+    def load_trial(self, index: int) -> None:
+        self.apply_trial(TRIALS[index])
 
     def load_setup(self, setup: dict) -> None:
-        """Set the page up as a practice problem's `setup` says: the preset, then its train and speeds if given
-        (Custom, unless they're the preset's own). The start-up isn't started."""
-        t = TorsionalSetup(**setup)
-        self.load_preset(_preset(t.preset).name)
-        if t.train is not None and t.train != self.train:  # the preset's own: still the preset
-            self.set_train(t.train)
-        speeds = (self.operating.value(), self.top.value())
-        if (t.operating_rpm, t.top_rpm) != (None, None) and (t.operating_rpm, t.top_rpm) != speeds:
-            self._loading = True
-            if t.operating_rpm is not None:
-                self.operating.setValue(t.operating_rpm)
-            if t.top_rpm is not None:
-                self.top.setValue(t.top_rpm)
-            self._loading = False
-            self._to_custom()
-            self.redraw()
-        self.tabs.setCurrentIndex(1 if t.shapes else 0)
+        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
+        self.apply_trial(TorsionalTrial(**setup))
 
-    def practice_state(self) -> TorsionalSetup:
-        """The train and the speeds, as a setup: what a practice spec checks."""
-        return TorsionalSetup(
-            self.preset_name(),
-            self.train,
-            self.operating.value(),
-            self.top.value(),
-            self.tabs.currentIndex() == 1,
-        )
+    def apply_trial(self, t: TorsionalTrial) -> None:
+        """A setup: the train as it says, started and running."""
+        self._apply(t)
+        self.trials.show_note(t.note)
+        self._run(True)
+
+    def _apply(self, t: TorsionalTrial) -> None:
+        self.bindings.write(t)
+        self.train = t.drive_train()
+        self._handled_at = None
+        self._fill_lists(t.element, t.harmonic)
+        self._start()
+
+    # ------------------------------------------------------------- what the reader changes
+    def _state(self) -> TorsionalTrial:
+        return self.practice_state()
+
+    def _on_field(self, field: str) -> None:
+        if field in ("tab", "playback"):
+            self._draw_tab()
+            return
+        if field == "theory":
+            self._draw_criticals()
+            return
+        self._handled()
+        state = self._state()
+        if field == "rpm":
+            self.live.set_speed(state.rpm)
+            self._draw_all()
+            return
+        if field == "preset":
+            self.train = next(p.train for p in PRESETS if p.name == state.preset)
+            self._fill_lists(1, 0)
+        self._start()
+
+    def _handled(self) -> None:
+        if self._handled_at is None:
+            self._handled_at = self.live.t
+
+    def _on_picked(self, element: int) -> None:
+        self.element.setCurrentIndex(element)
+
+    def _on_element(self, _index: int) -> None:
+        self._show_boxes()
+        self.view.select(self.element.currentIndex())
+        self.arcs.reset()
+        self._draw_all()
+
+    def _on_box_a(self, value: float) -> None:
+        self._edit(0, value)
+
+    def _on_box_b(self, value: float) -> None:
+        self._edit(1, value)
+
+    def _edit(self, which: int, value: float) -> None:
+        self._handled()
+        self._set_train(view.edited(self.train, self.element.currentIndex(), which, value))
+
+    def _on_order(self, _index: int) -> None:
+        self._show_amplitude()
+
+    def _on_amplitude(self, value: float) -> None:
+        if self.order.currentIndex() < 0:
+            return
+        self._handled()
+        self._set_train(view.with_amplitude(self.train, self.order.currentIndex(), value))
+
+    def _set_train(self, train: DriveTrain) -> None:
+        """A change as it runs; a new shape starts again."""
+        if train == self.train:
+            return
+        self.train = train
+        if not self.live.set_train(train):
+            self._start()
+            return
+        self._show_info()
+        self._draw_all()
+
+    def add_disc(self) -> None:
+        i = self.element.currentIndex() // 2
+        self._handled()
+        self.train = self.train.inserted(i)
+        self._fill_lists(2 * (i + 1), self.order.currentIndex())
+        self._start()
+
+    def remove_disc(self) -> None:
+        i = self.element.currentIndex() // 2
+        if not view.can_remove(self.train, i):
+            return
+        self._handled()
+        self.train = self.train.removed(i)
+        self._fill_lists(max(0, 2 * i - 2), 0)
+        self._start()
+
+    def _on_twisted(self, disc: int, drag: float) -> None:
+        self._handled()
+        self.live.hand(disc, view.hand_torque(self.live.motor.breakdown, drag))
+
+    def _on_let_go(self) -> None:
+        self.live.hand(self.live.sim.hand_disc, 0.0)
+        self._draw_all()
+
+    def clear_points(self) -> None:
+        self.live.tracker.clear()
+        self._draw_criticals()
+
+    def walk(self) -> None:
+        """Holzer's walk at the frequency in the box."""
+        self.holzer_log.walk(self.train, self.holzer_hz.value())
+        self._draw_holzer()
+
+    # ------------------------------------------------------------- the lists and boxes
+    def _fill_lists(self, element: int, harmonic: int) -> None:
+        for w in (self.element, self.order):
+            w.blockSignals(True)
+        self.element.clear()
+        self.element.addItems(view.element_names(self.train))
+        self.element.setCurrentIndex(min(element, self.element.count() - 1))
+        self.order.clear()
+        self.order.addItems(view.order_names(self.train))
+        self.order.setCurrentIndex(min(harmonic, self.order.count() - 1))
+        for w in (self.element, self.order):
+            w.blockSignals(False)
+        self._show_boxes()
+        self._show_amplitude()
+
+    def _show_boxes(self) -> None:
+        element = self.element.currentIndex()
+        if element < 0:
+            return
+        for box, label, spec in zip(
+            (self.box_a, self.box_b), (self.box_a_label, self.box_b_label), view.element_boxes(self.train, element)
+        ):
+            box.blockSignals(True)
+            box.setDecimals(spec.decimals)
+            box.setRange(spec.low, spec.high)
+            box.setSuffix(spec.unit)
+            box.setValue(spec.value)
+            box.setToolTip(spec.tip)
+            box.blockSignals(False)
+            label.setText(spec.label)
+            label.setToolTip(spec.tip)
+            box.setAccessibleName(spec.label.rstrip(":"))
+        disc = element % 2 == 0
+        self.add_button.setEnabled(disc and view.can_add(self.train))
+        self.remove_button.setEnabled(disc and view.can_remove(self.train, element // 2))
+
+    def _show_amplitude(self) -> None:
+        exc = self.train.excitation
+        k = self.order.currentIndex()
+        on = exc is not None and k >= 0
+        self.form.setRowVisible(self.amplitude, on)
+        self.form.setRowVisible(self.order, on)
+        if on:
+            assert exc is not None, "checked"
+            self.amplitude.blockSignals(True)
+            self.amplitude.setValue(exc.harmonics[k][1])
+            self.amplitude.blockSignals(False)
+
+    # ------------------------------------------------------------- the run
+    def _start(self) -> None:
+        """From rest as the controls say (running if it was; held there if not)."""
+        state = self._state()
+        self.form.setRowVisible(self.set_speed, state.motor.name == "DRIVE")
+        self.live.start(self.train, state.drive_motor(), state.load, state.rpm)
+        self.view.set_train(self.train, self.element.currentIndex())
+        self.twist.reset()
+        self.arcs.reset()
+        self._response = None
+        self._show_info()
+        self._draw_all()
+        self.loop.start()
+
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
+
+    def reset(self) -> None:
+        """From rest again, held there until started; the points kept."""
+        self.running = False
+        self.run_button.rest()
+        self.scrub.hide()
+        points = list(self.live.tracker.points)
+        self._start()
+        self.live.tracker.points.extend(points)
+        self._draw_criticals()
 
     def frame_context(self) -> str:
-        """For the frame log (frame_stats): the preset showing."""
-        return self.preset_name()
+        return f"{self.preset.currentText()}, {sig(self.live.sim.rpm, 4)} rpm"
 
-    def preset_name(self) -> str:
-        """The preset loaded, or CUSTOM (not the combo's text: a preset asking its prediction isn't loaded)."""
-        return self._preset_name
+    def _on_scrubbed(self, t: float) -> None:
+        r = self.live.record
+        i = min(int(np.searchsorted(r.t[: r.size], t)), r.size - 1)
+        row = r.y[i]
+        self.view.draw(view.drawing(self.live, self.twist, row))
+        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
 
-    def _on_preset(self, index: int) -> None:
-        self.load_preset(PRESETS[index].name)
+    def _picked_link(self) -> int:
+        """The shaft the strip and the Criticals show: the picked one, or the picked disk's (its far one, the last
+        disk's near one)."""
+        element = max(self.element.currentIndex(), 0)
+        return min(element // 2, self.train.n - 2) if element % 2 == 0 else element // 2
 
-    def _to_custom(self) -> None:
-        self._preset_name = CUSTOM
-        self.trials.combo.unpick()
-        self.trials.show_note("")
-        self.startup_view.clear_note()
+    def _picked_disc(self) -> int:
+        """The disk the free-body diagram cuts free: the picked one, or the picked shaft's near one."""
+        return max(self.element.currentIndex(), 0) // 2
 
-    def set_train(self, train: DriveTrain, custom: bool = True) -> None:
-        """Show a new train: every view redrawn, the editors refilled."""
-        self.train = train
-        self._modes = modes(train)
-        if custom:
-            self._to_custom()
-        self.train_editor.show_train(train)
-        self._fill_response_links()
-        self.redraw()
-        self.startup_view.set_train(train, self._modes)
-
-    def _fill_response_links(self) -> None:
-        t = self.train
-        shown = self.response_link.currentIndex()
-        self.response_link.blockSignals(True)
-        self.response_link.clear()
-        self.response_link.addItems([link.name for link in t.links])
-        if not 0 <= shown < len(t.links):
-            # the link the slowest mode twists most, by default
-            shown = self._modes[0].link if self._modes else 0
-        self.response_link.setCurrentIndex(shown)
-        self.response_link.blockSignals(False)
-
-    @property
-    def selected(self) -> int:
-        """The element being edited: 2i the i-th disk, 2i + 1 the link after it."""
-        return self.train_editor.selected
-
-    def select(self, element: int) -> None:
-        """Edit element `element`: 2i the i-th disk, 2i + 1 the link after it."""
-        self.train_editor.select(element)
-        self._draw_train()
-
-    def _on_picked(self, _element: int) -> None:
-        self._draw_train()
-
-    # ------------------------------------------------------------- start-up
-    def _on_startup_edited(self) -> None:
-        self._to_custom()
-        self._draw_interference()
-
-    def _show_startup(self) -> None:
-        self.views.setCurrentWidget(self.startup_view)
-
-    def start(self) -> None:
-        """Start the train from rest, and show it."""
-        self.startup_view.start()
-
-    @property
-    def running(self) -> bool:
-        """The start-up playing (the page's one motion)."""
-        return self.startup_view.running
-
-    @property
-    def pause_button(self) -> RunButton:
-        return self.startup_view.pause_button
-
-    @property
-    def loop(self) -> FrameLoop:
-        return self.startup_view.loop
-
-    def _on_speeds(self) -> None:
-        if self._loading:
-            return
-        self._to_custom()
-        if self._dragging:  # the diagram stays (redrawing it would drop the line from under the pointer)
-            self._place_band()
-            self._draw_response()
-        else:
-            self.redraw()
-
-    def _on_speed_dragged(self, rpm: float) -> None:
-        self._dragging = True
-        self.operating.setValue(rpm)
-
-    def _on_speed_released(self, _rpm: float) -> None:
-        self._dragging = False
-        self.redraw()  # the criticals in the band, red
-
-    # ------------------------------------------------------------- start-up
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
-        self.speed_line.apply_theme()
-        self.redraw()
-        self.startup_view.apply_theme()
-
-    def redraw(self) -> None:
-        self._draw_interference()
-        self._draw_response()
-        self._draw_train()
-        self._draw_shapes()
-
-    def _band(self) -> tuple[float, float]:
-        op = self.operating.value()
-        return op * (1 - MARGIN / 100), op * (1 + MARGIN / 100)
-
-    def _band_item(self) -> pg.LinearRegionItem:
-        lo, hi = self._band()
-        band = pg.LinearRegionItem((lo, hi), movable=False, brush=pg.mkBrush(*colors.band_shade))
-        for line in band.lines:
+        c = colors
+        self.view.apply_theme()
+        self.forces.apply_theme()
+        self.marks.apply_theme()
+        self.strip_line.setPen(pg.mkPen(c.mass[0], width=1.5))
+        self.strip_high.setPen(pg.mkPen(c.mass[0], width=0.5))
+        self.strip_low.setPen(pg.mkPen(c.mass[0], width=0.5))
+        fill = pg.mkColor(c.mass[0])
+        fill.setAlpha(70)
+        self.strip_band.setBrush(pg.mkBrush(fill))
+        self.band.setBrush(pg.mkBrush(*c.band_shade))
+        for line in self.band.lines:
             line.setPen(pg.mkPen(None))
-        return band
+        self.now_line.setPen(pg.mkPen(c.strong, width=1, style=QtCore.Qt.PenStyle.DotLine))
+        self.holzer_curve.setPen(pg.mkPen(c.mass[0], width=2))
+        self.holzer_points.setSymbolBrush(pg.mkBrush(c.strong))
+        self.holzer_points.setSymbolPen(pg.mkPen(None))
+        self.holzer_zero.setPen(pg.mkPen(c.muted, width=1, style=QtCore.Qt.PenStyle.DashLine))
+        self._draw_all()
 
-    def _place_band(self) -> None:
-        """The interference diagram's band round the running speed, where it is now."""
-        if self._interference_band is None:
-            return
-        log = self.speed_line.log
-        lo, hi = (math.log10(v) if log else v for v in self._band())
-        self._interference_band.setRegion((lo, hi))
+    def _show_info(self) -> None:
+        ms = [m for m in modes(self.train) if m.freq_hz > 1e-6]
+        text = ", ".join(f"{sig(m.freq_hz, 4)} Hz" for m in ms[:4])
+        self.info.setText(f"Modes: {text}{', …' if len(ms) > 4 else ''}.")
 
-    def _draw_interference(self) -> None:
-        p = self.interference
-        p.clear()
-        t, top = self.train, self.top.value()
-        log = self.log_scales.isChecked()
-        if log != p.getPlotItem().ctrl.logXCheck.isChecked():
-            # through a range that reads the same both ways: 0..3600 read as log10 overflows
-            p.getPlotItem().getViewBox().setRange(xRange=(0, 1), yRange=(0, 1), padding=0)
-            p.setLogMode(x=log, y=log)
-        lines = order_lines(t)
-        crits = criticals(t, top, lines)
-        # up to the fastest mode an order reaches in the speed range (or the slowest, if none does)
-        reached = max((c.mode for c in crits), default=0)
-        freqs = [md.freq_hz for md in self._modes[: reached + 1]]
-        y_top = (2.0 if log else 1.2) * max(freqs) if freqs else 100.0
-        y_lo = 0.5 * min(freqs) if log and freqs else 0.0
-        x_lo = top / 100.0 if log else 0.0
+    def _draw_all(self) -> None:
+        self._draw_live(tab=False)
+        self._draw_tab()
 
-        def at(x: float, y: float) -> tuple[float, float]:
-            """A point in the view's coordinates (log10 of each on log scales), for the items pyqtgraph
-            doesn't map itself (text, lines)."""
-            return (math.log10(x), math.log10(y)) if log else (x, y)
+    def _draw_live(self, frame: bool = False, tab: bool = True) -> None:
+        """What moves: the train and its torques, the strip, the clock and the readout, and the Criticals tab's
+        line and points."""
+        self._frames += 1
+        live = self.live
+        self.view.draw(view.drawing(live, self.twist))
+        self.forces.show(view.free_body(live, self._picked_disc(), self.arcs))
+        self._draw_strip()
+        self.clock.setText(f"t = {sig(live.t, 4)} s")
+        if not frame or self._frames % TEXT_EVERY == 0:
+            self.readout.setText(view.readout(live, self._picked_link()))
+        if tab and self.tabs.currentIndex() == TAB_CRITICALS:
+            self.now_line.setPos(live.sim.rpm)
+            if not frame or self._frames % TEXT_EVERY == 0:
+                self._draw_traced()
 
-        band = pg.LinearRegionItem((0.0, 1.0), movable=False, brush=pg.mkBrush(*colors.band_shade))
-        for line in band.lines:
-            line.setPen(pg.mkPen(None))
-        p.addItem(band)
-        self._interference_band = band
-        self.speed_line.set_scale(log, (max(1.0, x_lo), top))  # first: the band reads its scale
-        self._place_band()
-        self.speed_line.set_value(self.operating.value())
-        p.addItem(self.speed_line)
-        n_sources = len(sources(t))  # order_lines puts them first
-        for j, (label, order) in enumerate(lines):
-            own = j < n_sources
-            color = colors.mass[j % len(colors.mass)] if own else colors.grey
-            pen = pg.mkPen(
-                color,
-                width=1.5 if own else 1,
-                style=QtCore.Qt.PenStyle.SolidLine if own else QtCore.Qt.PenStyle.DashLine,
-            )
-            # from the bottom (or left) of the plot to its top, or the speed range's end
-            start = max(x_lo, 60.0 * y_lo / order)
-            end = min(top, 60.0 * y_top / order)
-            if end <= start:
-                continue
-            p.plot([start, end], [order * start / 60.0, order * end / 60.0], pen=pen)
-            text = pg.TextItem(label, color=color, anchor=(1, 1) if end < top else (1, 0.5))
-            text.setPos(*at(end, order * end / 60.0))
-            p.addItem(text)
-        motor = self.startup_view.startup.motor
-        if self.startup_view.motor_on and motor.kind is MotorKind.SYNCHRONOUS:
-            # the poles' 2 s f pulsation, falling from 2f at rest to nothing at synchronism
-            xs = np.linspace(max(x_lo, 1e-9), min(top, motor.sync_rpm), 200)
-            ys = 2.0 * motor.line_hz * (1.0 - xs / motor.sync_rpm)
-            keep = ys > max(y_lo, 1e-9)
-            p.plot(xs[keep], ys[keep], pen=pg.mkPen(colors.force, width=1.5, style=QtCore.Qt.PenStyle.DashLine))
-            x = 0.45 * min(top, motor.sync_rpm)  # the label ends on the line, below it (it falls to the right)
-            text = pg.TextItem("2× slip (start-up)", color=colors.force, anchor=(1, 0))
-            text.setPos(*at(x, 2.0 * motor.line_hz * (1.0 - x / motor.sync_rpm)))
-            p.addItem(text)
-            cs = [c for c in crossings(t, motor) if c.mode < len(freqs) and c.rpm >= x_lo]
-            if cs:
-                p.plot(
-                    [c.rpm for c in cs],
-                    [c.freq_hz for c in cs],
-                    pen=None,
-                    symbol="d",
-                    symbolSize=10,
-                    symbolPen=pg.mkPen(colors.force, width=1.5),
-                    symbolBrush=pg.mkBrush(colors.background),
+    def _draw_strip(self) -> None:
+        sv = view.strip(self.live, self._picked_link(), STRIP_SECONDS)
+        k = thin(sv.t.size, STRIP_POINTS)
+        self.strip_high.setData(sv.t[k], sv.high[k])
+        self.strip_low.setData(sv.t[k], sv.low[k])
+        self.strip_line.setData(sv.t[k], 0.5 * (sv.high[k] + sv.low[k]))  # the band's middle: no aliasing
+        end = max(float(sv.t[-1]) if sv.t.size else 0.0, STRIP_SECONDS)
+        self.strip.setXRange(end - STRIP_SECONDS, end, padding=0)
+        self.marks.draw(self.live.edits, end - STRIP_SECONDS)
+
+    @coalesce.coalesced
+    def _draw_tab(self) -> None:
+        i = self.tabs.currentIndex()
+        if i == TAB_CRITICALS:
+            self._draw_criticals()
+        elif i == TAB_MODES:
+            self._draw_modes()
+            self._draw_holzer()
+
+    def _top_rpm(self) -> float:
+        return self._state().top_rpm()
+
+    def _draw_criticals(self) -> None:
+        c = colors
+        plot_item = self.interference.getPlotItem()
+        for item in self.theory_items:
+            self.interference.removeItem(item)
+        self.theory_items = []
+        top = self._top_rpm()
+        running = self._state().running_rpm()
+        self.band.setRegion((running * (1 - MARGIN / 100), running * (1 + MARGIN / 100)))
+        cv = view.criticals(self.live, self._picked_link(), top, self.show_theory.isChecked())
+        if cv.theory is not None:
+            for j, hz in enumerate(cv.theory.modes_hz):
+                if 0 < hz <= cv.top_hz:
+                    line = pg.InfiniteLine(angle=0, pos=hz, pen=pg.mkPen(c.mode[j % len(c.mode)], width=1.5))
+                    self.interference.addItem(line)
+                    self.theory_items.append(line)
+            for _label, order in cv.theory.lines:
+                item = pg.PlotDataItem(
+                    [0.0, top],
+                    [0.0, order * top / 60.0],
+                    pen=pg.mkPen(c.muted, width=1, style=QtCore.Qt.PenStyle.DashLine),
                 )
-        for j, f in enumerate(freqs):
-            p.plot([max(x_lo, 1e-9), top], [f, f], pen=pg.mkPen(colors.strong, width=1.5))
-            text = pg.TextItem(f"Mode {j + 1}, {sig(f, 4)} Hz", color=colors.strong, anchor=(0, 1))
-            text.setPos(*at(max(x_lo, 1e-9), f))
-            p.addItem(text)
-        lo, hi = self._band()
-        inside = [c for c in crits if lo <= c.rpm <= hi]
-        outside = [c for c in crits if not lo <= c.rpm <= hi and c.rpm >= x_lo]
-        if outside:
-            p.plot(
-                [c.rpm for c in outside],
-                [c.freq_hz for c in outside],
+                self.interference.addItem(item)
+                self.theory_items.append(item)
+            at = [(r, h) for r, h, _ in cv.theory.crossings if h <= cv.top_hz]
+            cross = pg.PlotDataItem(
+                [r for r, _ in at],
+                [h for _, h in at],
                 pen=None,
-                symbol="o",
-                symbolSize=8,
-                symbolPen=pg.mkPen(colors.strong, width=1.5),
-                symbolBrush=pg.mkBrush(colors.background),
-            )
-        if inside:
-            p.plot(
-                [c.rpm for c in inside],
-                [c.freq_hz for c in inside],
-                pen=None,
-                symbol="o",
+                symbol="x",
                 symbolSize=10,
-                symbolPen=pg.mkPen(colors.force, width=1.5),
-                symbolBrush=pg.mkBrush(colors.force),
+                symbolPen=pg.mkPen(c.strong, width=2),
             )
-        p.getPlotItem().getViewBox().setRange(
-            xRange=(at(x_lo or 1, 1)[0] if log else 0.0, at(top, 1)[0]),
-            yRange=(at(1, y_lo)[1] if log else 0.0, at(1, y_top)[1]),
-            padding=0,
-        )
-        self._unreached = len(self._modes) - len(freqs)
-        self._show_readout(crits, inside)
+            self.interference.addItem(cross)
+            self.theory_items.append(cross)
+        plot_item.setXRange(0.0, top, padding=0.02)
+        plot_item.setYRange(0.0, cv.top_hz, padding=0.02)
+        self._draw_traced()
 
-    def _show_readout(self, crits, inside) -> None:
-        op = self.operating.value()
+    def _draw_traced(self) -> None:
+        c = colors
+        link = self._picked_link()
+        traces = view.traces(self.live, link)
+        while len(self.traced) < len(traces):
+            k = len(self.traced)
+            item = pg.ScatterPlotItem(name=traces[k].label)
+            self.interference.addItem(item)
+            self.traced.append(item)
+            points = pg.PlotDataItem(pen=None, symbol="o", symbolSize=5, name=None)
+            curve = pg.PlotDataItem()
+            self.response.addItem(curve)
+            self.response.addItem(points)
+            self.response_points.append(points)
+            self.response_curves.append(curve)
+        top = max((float(tr.swing.max()) for tr in traces if tr.swing.size), default=0.0)
+        for k, item in enumerate(self.traced):
+            if k >= len(traces) or not traces[k].rpm.size:
+                item.setData([], [])
+                self.response_points[k].setData([], [])
+                continue
+            tr = traces[k]
+            color = c.mass[k % len(c.mass)]
+            sizes = 2.0 + 9.0 * np.sqrt(tr.swing / top) if top > 0 else 2.0
+            item.setData(tr.rpm, tr.hz, size=sizes, brush=pg.mkBrush(color), pen=pg.mkPen(None))
+            keep = tr.swing > 0
+            self.response_points[k].setData(tr.rpm[keep], tr.swing[keep])
+            self.response_points[k].setSymbolBrush(pg.mkBrush(color))
+            self.response_points[k].setSymbolPen(pg.mkPen(None))
+        self._draw_response(traces)
+        n = sum(tr.rpm.size for tr in traces)
+        self.criticals_note.setText(
+            f"{n} point{'s' if n != 1 else ''} measured in the {self.train.links[link].name.lower()}: run up, coast "
+            "down or dwell to add more. Each point is an order's swing where it ran."
+        )
+
+    def _draw_response(self, traces) -> None:
+        c = colors
+        if not self.show_theory.isChecked():
+            for curve in self.response_curves:
+                curve.setData([], [])
+            return
+        key = (self.train, self.live.motor, self.live.sim.load, round(self.live.sim.set_rpm, 3))
+        if self._response is None or self._response[0] != key:
+            rpm = np.linspace(self._top_rpm() / RESPONSE_SPEEDS, self._top_rpm(), RESPONSE_SPEEDS)
+            self._response = (key, rpm, view.steady_response(self.live.sim, rpm))
+        _, rpm, steady = self._response
+        rv = view.response(self.live, self._picked_link(), rpm, steady)
+        for k, curve in enumerate(self.response_curves):
+            if k < rv.theory.shape[0]:
+                y = rv.theory[k]
+                keep = y > 0
+                curve.setData(rv.rpm[keep], y[keep])
+                curve.setPen(pg.mkPen(c.mass[k % len(c.mass)], width=1.5))
+            else:
+                curve.setData([], [])
+
+    def _draw_modes(self) -> None:
+        c = colors
+        self.shapes.clear()
+        shapes = view.mode_shapes(self.train)
+        x = np.arange(1, self.train.n + 1)
         lines = []
-        if not self._modes:
-            self.readout.setText("No flexible modes.")
-            return
-        if inside:
-            listed = "; ".join(
-                f"<b>{c.label} meets mode {c.mode + 1} ({sig(c.freq_hz, 4)} Hz) at {c.rpm:.0f} rpm</b>, "
-                f"{100 * separation(c.rpm, op):.1f} % {'above' if c.rpm > op else 'below'}"
-                for c in inside
-            )
-            lines.append(f"Inside ±{sig(MARGIN, 6)} % of {op:.0f} rpm: {listed}.")
-        else:
-            near = min(crits, key=lambda c: separation(c.rpm, op), default=None)
-            if near is None:
-                lines.append(f"No order meets a mode below {self.top.value():.0f} rpm.")
-            else:
-                lines.append(
-                    f"No torsional critical within ±{sig(MARGIN, 6)} % of {op:.0f} rpm: the nearest, {near.label} "
-                    f"on mode {near.mode + 1} ({sig(near.freq_hz, 4)} Hz), is at {near.rpm:.0f} rpm, "
-                    f"{100 * separation(near.rpm, op):.1f} % {'above' if near.rpm > op else 'below'}."
-                )
-        if self._unreached:
-            lines.append(
-                f"{self._unreached} faster mode{'s' if self._unreached > 1 else ''} no order reaches "
-                f"below {self.top.value():.0f} rpm (not drawn)."
-            )
-        below = [c for c in crits if c.rpm < op * (1 - MARGIN / 100)]
-        if below:
-            lines.append(
-                f"A start-up passes {len(below)} below it, the last {below[-1].label} on mode "
-                f"{below[-1].mode + 1} at {below[-1].rpm:.0f} rpm."
-            )
-        self.readout.setText(" ".join(lines))
-
-    def _draw_response(self) -> None:
-        p = self.response
-        p.clear()
-        self.response_legend.clear()
-        t, top = self.train, self.top.value()
-        link = self.response_link.currentIndex()
-        if not 0 <= link < len(t.links):
-            return
-        rpm = response_speeds(t, top)
-        fr = forced_response(t, rpm)
-        if not fr.sources:
-            self.response_note.setText(
-                "No excitation: pick a disk to put a torque on, or give a mesh a transmission error."
-            )
-            p.setXRange(0.0, top, padding=0)
-            return
-        p.addItem(self._band_item())
-        legend = self.response_legend
-        curves = [
-            (src.label, fr.torque[a, link], colors.mass[a % len(colors.mass)], 1.5) for a, src in enumerate(fr.sources)
-        ]
-        total = fr.total()[link]
-        if len(fr.sources) > 1:
-            curves.append(("Sum", total, colors.strong, 2.0))
-        peak = float(total.max())
-        floor = peak * 1e-4 if peak > 0 else 1e-9
-        for label, y, color, width in curves:
-            item = p.plot(rpm, np.maximum(y, floor), pen=pg.mkPen(color, width=width))
-            legend.addItem(item, label)
-        p.addItem(
-            pg.InfiniteLine(
-                self.operating.value(), angle=90, pen=pg.mkPen(colors.muted, width=1, style=QtCore.Qt.PenStyle.DashLine)
-            )
-        )
-        p.setXRange(0.0, top, padding=0)
-        y_top = peak * 3.0 if peak > 0 else 1.0
-        p.setYRange(math.log10(floor), math.log10(y_top), padding=0)
-        op = self.operating.value()
-        at_op = float(np.interp(op, rpm, total))
-        lo, hi = self._band()
-        band = (rpm >= lo) & (rpm <= hi)
-        worst = float(total[band].max()) if band.any() else at_op
-        i = int(np.argmax(total))
-        name = t.links[link].name
-        self.response_note.setText(
-            f"{name}: ±{fmt_torque(at_op)} at {op:.0f} rpm, up to ±{fmt_torque(worst)} within ±{sig(MARGIN, 6)} %; "
-            f"the most, ±{fmt_torque(peak)}, at {rpm[i]:.0f} rpm."
-        )
-
-    def _layout(self) -> tuple[list[tuple[float, float, float]], float]:
-        """Each disk's (x, axis height, half height) in the drawing, and the width of a disk."""
-        t = self.train
-        width = 0.5
-        jmax = max(d.inertia for d in t.discs)
-        h = [0.25 + 0.75 * (d.inertia / jmax) ** 0.25 for d in t.discs]
-        out: list[tuple[float, float, float]] = []
-        x, y = 0.0, 0.0
-        for i, _d in enumerate(t.discs):
-            if i:
-                link = t.links[i - 1]
-                if isinstance(link, Mesh):
-                    # the gears on one line across: sized by their teeth, touching
-                    near = out[-1]
-                    r_in = near[2]
-                    r_out = r_in * link.teeth_out / link.teeth_in
-                    h[i] = r_out
-                    y = near[1] - r_in - r_out
-                    x = near[0]
-                else:
-                    x += 1.6
-            out.append((x, y, h[i]))
-        return out, width
-
-    def _draw_train(self) -> None:
-        p = self.drawing
-        p.clear()
-        t = self.train
-        spots, width = self._layout()
-        structure = colors.structure
-        for i in range(t.n - 1):
-            (x0, y0, h0), (x1, y1, h1) = spots[i], spots[i + 1]
-            chosen = self.selected == 2 * i + 1
-            color = colors.force if chosen else structure
-            if isinstance(t.links[i], Mesh):
-                p.plot(
-                    [x0, x0],
-                    [y0 - h0, y1 + h1],
-                    pen=pg.mkPen(color, width=3 if chosen else 1.5),
-                    symbol="o",
-                    symbolSize=6,
-                    symbolBrush=pg.mkBrush(color),
-                    symbolPen=None,
-                )
-            else:
-                p.plot([x0 + width / 2, x1 - width / 2], [y0, y1], pen=pg.mkPen(color, width=4 if chosen else 2.5))
-        for i, (x, y, h) in enumerate(spots):
-            chosen = self.selected == 2 * i
-            rect = QtWidgets.QGraphicsRectItem(x - width / 2, y - h, width, 2 * h)
-            rect.setPen(pg.mkPen(colors.force if chosen else structure, width=3 if chosen else 1.5))
-            rect.setBrush(pg.mkBrush(colors.mass[i % len(colors.mass)]))
-            p.addItem(rect)
-            label = pg.TextItem(t.discs[i].name, color=colors.foreground, anchor=(0.5, 1))
-            label.setPos(x, y + h + 0.05)
-            label.setFont(_small_font())
-            p.addItem(label)
-        if t.excitation is not None:
-            x, y, h = spots[t.excitation.disc]
-            arrow = pg.ArrowItem(
-                angle=90, tipAngle=40, headLen=14, tailLen=12, tailWidth=3, pen=None, brush=pg.mkBrush(colors.force)
-            )
-            arrow.setPos(x, y - h)
-            p.addItem(arrow)
-        xs = [x for x, _, _ in spots]
-        ys = [y - h for _, y, h in spots] + [y + h for _, y, h in spots]
-        p.getPlotItem().getViewBox().setRange(
-            xRange=(min(xs) - 1.0, max(xs) + 1.0), yRange=(min(ys) - 0.6, max(ys) + 0.4), padding=0
-        )
-        s = t.speeds
-        if t.meshes:
-            speeds = (
-                "Each shaft's speed over the motor's: "
-                + ", ".join(
-                    f"{d.name} {sig(s[i])}×" for i, d in enumerate(t.discs) if i and not math.isclose(s[i], s[i - 1])
-                )
-                + "."
-            )
-        else:
-            speeds = "One shaft: every disk turns at the motor's speed."
-        if t.excitation is not None:
-            speeds += f" The arrow is the excitation, on the {t.discs[t.excitation.disc].name.lower()}."
-        self.drawing_note.setText(speeds)
-
-    def _on_drawing_click(self, event) -> None:
-        vb = self.drawing.getPlotItem().getViewBox()
-        pos = vb.mapSceneToView(event.scenePos())
-        spots, width = self._layout()
-        best, dist = None, math.inf
-        for i, (x, y, h) in enumerate(spots):
-            if abs(pos.x() - x) <= width / 2 and abs(pos.y() - y) <= h:
-                best, dist = 2 * i, 0.0
+        for j, ms in enumerate(s for s in shapes if s.hz > 1e-6):
+            if j >= 6:
                 break
-        if best is None:
-            for i in range(len(spots) - 1):
-                (x0, y0, _), (x1, y1, _) = spots[i], spots[i + 1]
-                d = math.hypot(pos.x() - 0.5 * (x0 + x1), pos.y() - 0.5 * (y0 + y1))
-                if d < dist:
-                    best, dist = 2 * i + 1, d
-            if best is None or dist > 1.0:
-                return
-        self.select(best)
-
-    def _draw_shapes(self) -> None:
-        p = self.shapes
-        p.clear()
-        self.shapes_legend.clear()
-        t = self.train
-        x = np.arange(t.n)
-        p.addItem(pg.InfiniteLine(0.0, angle=0, pen=pg.mkPen(colors.faint, width=1)))
-        for j, md in enumerate(self._modes[:SHAPES_SHOWN]):
-            color = colors.mode[j % len(colors.mode)]
-            item = p.plot(
+            self.shapes.plot(
                 x,
-                md.shape,
-                pen=pg.mkPen(color, width=2),
+                ms.shape,
+                pen=pg.mkPen(c.mode[j % len(c.mode)], width=2),
                 symbol="o",
                 symbolSize=6,
-                symbolBrush=pg.mkBrush(color),
-                symbolPen=None,
+                symbolBrush=pg.mkBrush(c.mode[j % len(c.mode)]),
+                name=f"{sig(ms.hz, 4)} Hz",
             )
-            self.shapes_legend.addItem(item, f"Mode {j + 1}, {sig(md.freq_hz, 4)} Hz")
-        p.getAxis("bottom").setTicks([[(i, d.name) for i, d in enumerate(t.discs)]])
-        p.setXRange(-0.3, t.n - 0.7, padding=0)
-        p.setYRange(-1.1, 1.1, padding=0)
-        rows = []
-        for j, md in enumerate(self._modes):
-            share = md.twist[md.link]
-            rows.append(
-                f"Mode {j + 1}: {sig(md.freq_hz, 4)} Hz, ζ = {sig(100 * md.zeta, 2)} %, twisting "
-                f"{t.links[md.link].name.lower()} ({100 * share:.0f} %)"
+            rigid = (
+                f", {sig(ms.rigid_hz, 4)} Hz with the gears rigid"
+                if ms.rigid_hz is not None
+                else (", gone with the gears rigid" if self.train.meshes else "")
             )
-        self.mode_list.setText("<br>".join(rows) if rows else "No flexible modes.")
-        self._show_check()
+            lines.append(f"{sig(ms.hz, 4)} Hz, ζ = {sig(ms.zeta, 2)}{rigid}")
+        self.shapes.addItem(pg.InfiniteLine(angle=0, pos=0.0, pen=pg.mkPen(c.muted, width=1)))
+        self.mode_list.setText("The modes: " + "; ".join(lines) + "." if lines else "")
 
-    def _show_check(self) -> None:
-        t = self.train
-        f = natural_hz(t)
-        ref = natural_hz(t.referred())
-        text = (
-            "Referred to the motor's shaft (inertias and stiffnesses × s², each mesh a shaft of "
-            "k<sub>m</sub>(r s)²): " + ", ".join(f"{sig(v, 4)}" for v in ref) + " Hz, the same."
-        )
-        if t.meshes:
-            try:
-                rigid = natural_hz(t.rigid_gears())
-            except ValueError:
-                rigid = np.empty(0)
-            lost = f.size - rigid.size
-            text += (
-                " With the gears rigid (the n² reflection): "
-                + (", ".join(f"{sig(v, 4)}" for v in rigid) + " Hz" if rigid.size else "no modes")
-                + f", {lost} mode{'s' if lost != 1 else ''} lost."
+    def _draw_holzer(self) -> None:
+        ms = [m.freq_hz for m in modes(self.train) if m.freq_hz > 1e-6]
+        shown = [f for f in ms if f <= max(ms[0], 1.0) * 6.0] if ms else []
+        top = HOLZER_TOP * (shown[-1] if shown else 100.0)
+        hv = view.holzer_view(self.train, self.holzer_log, top, self.holzer_curve_box.isChecked())
+        self.holzer_curve.setData(hv.hz, np.clip(hv.share, -2.0, 2.0))
+        points = [p for p in hv.points if p.hz <= top]
+        self.holzer_points.setData([p.hz for p in points], [float(np.clip(p.share, -2.0, 2.0)) for p in points])
+        self.holzer.getPlotItem().setXRange(0.0, top, padding=0.02)
+        self.holzer.getPlotItem().setYRange(-2.0, 2.0, padding=0.02)
+        if hv.points:
+            p = hv.points[-1]
+            self.holzer_note.setText(
+                f"At {sig(p.hz, 4)} Hz, {sig(p.share, 3)} of the train's J ω² is left over past the last disk: "
+                + ("about zero, a mode." if abs(p.share) < 0.01 else "not a mode yet; try another frequency.")
             )
-        self.check.setText(text)
-
-
-def _small_font() -> QtGui.QFont:
-    font = QtGui.QFont()
-    font.setPointSizeF(font.pointSizeF() * 0.85)
-    return font
+        else:
+            self.holzer_note.setText(
+                "Walk the train at a frequency: what's left over past the last disk is zero at a natural frequency."
+            )

@@ -59,7 +59,7 @@ with exactly the same frequencies. That is the textbook <b>n² reflection</b>.</
 <p>The mesh is far stiffer than the couplings, so its own mode, the two gears bouncing on their teeth, is
 usually kilohertz. Treat the mesh as rigid and the two gears merge into one inertia,
 <m>J<sub>in</sub>n<sub>in</sub>²</m> + <m>J<sub>out</sub>n<sub>out</sub>²</m>: the lower modes barely move, but that
-mode is gone (the <i>Mode shapes</i> tab compares). It matters because the teeth excite it. No gear is perfect,
+mode is gone (the <i>Modes</i> tab compares). It matters because the teeth excite it. No gear is perfect,
 and the <b>transmission error</b> <m>ε</m>, the far gear's lag behind where perfect teeth would put it, repeats at
 every tooth: at <m>z</m> times the shaft's speed (the tooth-pass frequency).</p>
 
@@ -99,7 +99,7 @@ earlier, shows what dropping the rest costs). At a critical, a single mode's res
 1/2<m>ζ<sub>r</sub></m> times the share of the excitation that shaft carries quasi-statically.</p>
 
 <h3><a name="startup"></a>Starting up</h3>
-<p>The <i>Start-up</i> tab starts the train from rest with a motor on its first disk and a load on its last that
+<p>The page runs the train from rest with a motor on its first disk and a load on its last that
 rises as its speed squared. The angles are then the whole turn, and the train's free turning (the 0 Hz mode)
 carries it up to speed while the shafts twist on top. The motor's torque depends on the motor's angle and speed,
 and the load's on its speed, so each step solves for them at its end by Newton, on the exact FOH update of the
@@ -125,8 +125,8 @@ frequency at rest and nothing at synchronism. It sweeps down through every mode 
 pulls the rotor into step. A fast start passes the resonances before they build up; a slow one, against a heavy
 load, lets them grow. That is why such drives get a torsional analysis of the start, and couplings sized for its
 peaks.</p>
-<p>The tab compares each link's peak torque with the torque it carries in steady running: the power drawn by
-the load and the dampers beyond it, divided by the link's speed.</p>
+<p>A link's steady running torque is the power drawn by the load and the dampers beyond it, divided by the
+link's speed.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on the motor and fan: a 2 kg·m² motor and a 10 kg·m² fan on a coupling of 180 kN·m/rad
@@ -143,10 +143,11 @@ along the coupling, by the fan.</li>
 <li><b>The critical.</b> The 2× line meets 52.3 Hz at 60 × 52.3/2 = 1569 rpm, 6.0 % above the running speed:
 inside the 10 % band.</li>
 <li><b>The torque there.</b> Slowly, a torque on the fan accelerates both disks, and the coupling carries the
-motor's share, 50 × 2/12 = 8.33 N·m. At the critical that is multiplied by 27.3: 227 N·m, against the response
-tab's peak of 228.</li>
+motor's share, 50 × 2/12 = 8.33 N·m. At the critical that is multiplied by 27.3: 227 N·m, against the steady
+response's peak of 228 with the coupling's damping alone (the motor's, on the page, takes it down to 56).</li>
 <li><b>At the running speed.</b> 2 × 1480/60 = 49.3 Hz is a frequency ratio of 0.943. One mode gives
-8.33/√((1 − 0.943²)² + (2 × 0.0183 × 0.943)²) = 71.8 N·m, against the page's 72.1.</li>
+8.33/√((1 − 0.943²)² + (2 × 0.0183 × 0.943)²) = 71.8 N·m, against the steady response's 72.1 (the
+coupling's damping alone).</li>
 <li><b>A softer coupling.</b> To put the critical 10 % below the running speed, <m>f</m> ≤ 0.9 × 49.3 = 44.4 Hz:
 <m>k</m> ≤ (2π × 44.4)² × 20/12 = 130 kN·m/rad.</li>
 <li><b>The motor.</b> Two pole pairs on 50 Hz: <m>Ω<sub>s</sub></m> is 1500 rpm. With <m>T<sub>b</sub></m> =
@@ -161,8 +162,8 @@ slip), where the fan and its damper take 580 N·m.</li>
 1344 rpm.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each preset (top left) sets up a train, and its start-up where it has one:</p>
-<!--PRESETS-->
+<p>Each of these sets up a train and runs it (Things to try, under the controls).</p>
+<!--TRIALS-->
 <takeaways>
 <li>A drive train in torsion is the chain again, with inertias and shaft stiffnesses, free at both ends so its first mode is rigid turning.</li>
 <li>Gears refer to one shaft by the square of the speed ratio; a stiff mesh has its own mode, excited at tooth-pass.</li>

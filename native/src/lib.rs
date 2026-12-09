@@ -300,7 +300,7 @@ impl RubSteps {
 /// A motor: (col, angle, speed, [sync_speed, line, breakdown, breakdown_slip, transient, time_constant,
 /// pole_pairs, pulsating, field, field_slip, ramp_t0, ramp_from, ramp_rate, ramp_to], synchronous, field_on),
 /// as `newton::Motor` names them.
-type Motor = (usize, usize, usize, [f64; 14], bool, bool);
+type Motor = (usize, usize, usize, [f64; 15], bool, bool);
 
 /// A pulse: ([(col, weight)], angle, speed, order, phase, sine, rate), as `newton::Pulse` names them.
 type PulseLaw = (Vec<(usize, f64)>, usize, usize, f64, f64, f64, f64);
@@ -374,6 +374,7 @@ impl NewtonSteps {
                 ramp_from,
                 ramp_rate,
                 ramp_to,
+                slip_base,
             ] = terms;
             laws.push(newton::Law::Motor(newton::Motor {
                 col,
@@ -395,6 +396,7 @@ impl NewtonSteps {
                 ramp_from,
                 ramp_rate,
                 ramp_to,
+                slip_base,
             }));
         }
         laws.extend(pulse.into_iter().map(|(cols, angle, speed, order, phase, sine, rate)| {

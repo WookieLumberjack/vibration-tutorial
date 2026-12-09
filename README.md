@@ -96,7 +96,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 **[Rotating machines](docs/rotating-machines.md)**
 
 - [Gyroscope](docs/rotating-machines.md#gyroscope): a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top
-- [Torsional vibration](docs/rotating-machines.md#torsional-vibration): a drive train of disks, shafts and gears, and its start-up
+- [Torsional vibration](docs/rotating-machines.md#torsional-vibration): a drive train run up and twisted: its criticals, built by hand
 - [Jeffcott rotor](docs/rotating-machines.md#jeffcott-rotor): a spinning shaft: critical speeds, balancing, bearings, stability, rub
 - [Rotor builder](docs/rotating-machines.md#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
 - [Machinery diagnostics](docs/rotating-machines.md#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum

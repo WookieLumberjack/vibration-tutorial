@@ -130,16 +130,16 @@ def _duffing(preset: str, speed: float):
     return setup
 
 
-def _startup(preset: str, speed: float = 1.0):
+def _torsional(trial: str):
     def setup(w):
-        from vib_tutorial.gui import torsional_startup_view
+        from vib_tutorial.gui import torsional
 
         page = w.torsional_page
         w.pages.setCurrentWidget(page)
-        page.load_preset(preset)
-        page.startup_view.playback.setCurrentIndex(torsional_startup_view.PLAYBACK.index(speed))
-        page.start()
-        return page, speed
+        page.trials.combo.pick(trial)  # starts it
+        if not page.running:
+            page.run_button.click()
+        return page, torsional.PLAYBACK[page.speed.currentIndex()]
 
     return setup
 
@@ -491,9 +491,15 @@ SCENARIOS = (
         _duffing("Hardening spring: the jump", 50.0),
     ),
     Scenario(
-        "Torsional: geared compressor start-up, 1×",
-        "FOH + Newton stepper (#130, low priority)",
-        _startup("Geared compressor"),
+        "Torsional: the gears' own mode, 1×",
+        "the tooth-pass resolved: the Newton stepper at 7.6 µs",
+        _torsional("The gears' own mode"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Torsional: the run-up through a critical, Criticals tab",
+        "the interference diagram traced as it runs",
+        _torsional("Run up through a critical"),
         seconds=2.5,
     ),
     Scenario(

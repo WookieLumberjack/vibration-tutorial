@@ -1,6 +1,7 @@
 """The numbers `theory/torsional.html` quotes and its page's trials' notes, worked out again (see
 `tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call)."""
 
+import dataclasses
 import math
 
 import numpy as np
@@ -90,3 +91,127 @@ def test_torsional_worked_example():
     assert natural_hz(COMPRESSOR)[2] == pytest.approx(2688, abs=0.5)
     tooth = next(c for c in criticals(COMPRESSOR, 1800) if c.mode == 2)
     assert (tooth.order, tooth.rpm) == pytest.approx((120, 1344), abs=0.5)
+
+
+def _run(live, until):
+    while live.t < until - 1e-9:
+        live.advance(min(1 / 60, until - live.t))
+
+
+def _note(name):
+    from vib_tutorial.course.torsional_trials import TRIALS
+
+    t = next(t for t in TRIALS if t.name == name)
+    return t, t.note + (t.predict.prompt + " ".join(t.predict.choices) if t.predict else "")
+
+
+def test_torsional_trials_closed_forms():
+    """The trials' numbers that come straight from the train: modes, criticals, the predictions' cases."""
+    import dataclasses
+
+    from vib_tutorial.core.torsional import COMPRESSOR, FAN, GENSET, modes
+
+    _, note = _note("Run up through a critical")
+    f = modes(FAN)[0].freq_hz
+    assert f"{f:.1f}" == "52.3" and "52.3 Hz" in note and f"{30 * f:.0f}" == "1569" and "1569 rpm" in note
+    soft = modes(FAN.with_link(0, dataclasses.replace(FAN.links[0], stiffness=4.5e4)))[0].freq_hz
+    assert f"{30 * soft:.0f}" == "785" and "785 rpm" in note
+    _, note = _note("A softer coupling, as it runs")
+    half = modes(FAN.with_link(0, dataclasses.replace(FAN.links[0], stiffness=9e4)))[0].freq_hz
+    assert f"{half:.1f}" == "37.0" and "37.0 Hz" in note and f"{30 * half:.0f}" == "1110" and "1110 rpm" in note
+    assert f"{2 * 1480 / 60:.1f}" == "49.3" and "49.3 Hz" in note
+    _, note = _note("Twist it by hand")
+    heavy = modes(FAN.with_disc(1, dataclasses.replace(FAN.discs[1], inertia=20.0)))[0].freq_hz
+    assert f"{heavy:.1f}" == "50.1"  # the prediction's why
+    assert f"{modes(FAN)[0].zeta:.3f}" == "0.018" and "0.018" in note
+    _, note = _note("The gears' own mode")
+    ms = [m.freq_hz for m in modes(COMPRESSOR)]
+    assert [f"{m:.1f}" for m in ms[:2]] == ["38.9", "83.1"] and "38.9" in note and "83.1" in note
+    assert f"{ms[2]:.0f}" == "2688" and f"{60 * ms[2] / 120:.0f}" == "1344" and "1344 rpm" in note
+    _, note = _note("A synchronous start")
+    assert f"{60 * (1 - ms[1] / 100) * 1500 / 60:.0f}" == "254" and f"{(1 - ms[0] / 100) * 1500:.0f}" == "916"
+    assert "254 rpm" in note and "916 rpm" in note
+    _, note = _note("The diesel's firing")
+    g = modes(GENSET)[0].freq_hz
+    assert f"{g:.1f}" == "18.9" and f"{60 * g / 6:.0f}" == "189" and f"{60 * g / 3:.0f}" == "378"
+    stiff = modes(GENSET.with_link(7, dataclasses.replace(GENSET.links[7], stiffness=4e5)))[0].freq_hz
+    assert f"{stiff:.1f}" == "37.4" and f"{20 * stiff:.0f}" == "748"
+
+
+@pytest.mark.slow
+def test_torsional_trials_runs():
+    """The trials' numbers measured from the live run: each trial's setup, run as the page runs it."""
+    from vib_tutorial.core.torsional import modes
+    from vib_tutorial.view_models import torsional as view
+    from vib_tutorial.view_models.live_train import LiveTrain
+
+    def live(t):
+        return LiveTrain(t.drive_train(), t.drive_motor(), t.load, t.rpm)
+
+    t, note = _note("Twist it by hand")
+    lt = live(t)
+    _run(lt, 9.0)
+    assert f"{modes(lt.sim.damped())[0].zeta:.3f}" == "0.076" and "0.076" in note
+
+    t, note = _note("Run up through a critical")
+    lt = live(t)
+    _run(lt, 11.0)
+    tr = view.traces(lt, 0)[0]
+    peak = float(tr.swing.max())
+    assert f"{peak:.0f}" == "61" and "about 61 N·m" in note
+    assert f"{peak / tr.swing[-1]:.1f}" == "2.6" and "two and a half times" in note
+
+    t, note = _note("A softer coupling, as it runs")
+    lt = live(t)
+    _run(lt, 12.0)
+    assert f"{lt.tracker.points[-1].swing[0, 0]:.0f}" == "47" and "±47 N·m" in note
+    lt.set_train(lt.train.with_link(0, dataclasses.replace(lt.train.links[0], stiffness=9e4)))
+    _run(lt, 16.0)
+    assert f"{lt.tracker.points[-1].swing[0, 0]:.0f}" == "10" and "±10 N·m" in note
+
+    t, note = _note("Direct on line")
+    lt = live(t)
+    _run(lt, 4.0)
+    y = lt.record.y[: lt.record.size]
+    k = int(np.argmax(y[:, lt.col["high0"]]))
+    assert f"{y[k, lt.col['high0']] / 1000:.1f}" == "6.0" and f"{lt.record.t[k]:.2f}" == "0.07"
+    running = float(np.mean(y[-500:, lt.col["link0"]]))
+    assert f"{running:.0f}" == "580" and f"{lt.sim.rpm:.0f}" == "1444" and "580 N·m" in note and "1444 rpm" in note
+    assert round(y[k, lt.col["high0"]] / running) == 10 and "10 times" in note
+
+    t, note = _note("Damping at a critical")
+    for c, swing, zeta in ((20.0, "56", "0.075"), (40.0, "45", "0.093")):
+        train = t.drive_train().with_link(0, dataclasses.replace(t.drive_train().links[0], damping=c))
+        lt = LiveTrain(train, t.drive_motor(), t.load, t.rpm)
+        _run(lt, 14.0)
+        p = lt.tracker.points[-1]
+        assert f"{p.swing[0, 0]:.0f}" == swing and f"±{swing} N·m" in note
+        z = modes(lt.sim.damped())[0].zeta
+        assert f"{z:.3f}" == zeta and zeta in note
+        if c == 20.0:
+            static = 50 * 2 / 12
+            assert f"{static:.2f}" == "8.33" and f"{p.swing[0, 0] / static:.1f}" == "6.8" and "6.8 times" in note
+            assert f"{1 / (2 * z):.1f}" == "6.7" and "1/2<m>ζ</m> = 6.7" in note
+
+    t, note = _note("The gears' own mode")
+    lt = live(t)
+    _run(lt, 10.0)
+    p = lt.tracker.points[-1]
+    assert f"{p.swing[1, 1] / 1000:.1f}" == "7.1" and "±7.1 kN·m" in note
+    steady = float(np.mean(lt.record.window(0.5)[1][:, lt.col["link1"]]))
+    assert f"{steady / 1000:.1f}" == "2.0" and "2.0 kN·m" in note
+
+    t, note = _note("A synchronous start")
+    lt = live(t)
+    _run(lt, 4.0)
+    y = lt.record.y[: lt.record.size]
+    peak = np.maximum(np.abs(y[:, lt.col["high0"]]), np.abs(y[:, lt.col["low0"]])).max()
+    assert f"{peak / 1000:.1f}" == "11.5" and "11.5 kN·m" in note and lt.sim.field_on
+
+    t, note = _note("The diesel's firing")
+    lt = live(t)
+    _run(lt, 6.0)
+    tr = view.traces(lt, 7)[0]
+    i = int(np.argmax(tr.swing))
+    assert 6500 <= tr.swing[i] <= 7500 and 378 < tr.rpm[i] < 420 and "about 7 kN·m just after 378 rpm" in note
+    assert round(tr.swing[i] / tr.swing[-1]) == 6 and "six times" in note

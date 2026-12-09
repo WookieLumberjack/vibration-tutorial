@@ -809,27 +809,32 @@ def mathieu_sweep():
     save(w, "mathieu_sweep")
 
 
-def torsional_compressor():
+def _torsional(trial: str, seconds: float, tab: int, theory: bool = True):
+    from vib_tutorial.gui import torsional
+
     w = window()
     page = w.torsional_page
     w.pages.setCurrentWidget(page)
-    page.load_preset("Geared compressor")
-    page.tabs.setCurrentWidget(page.shapes_tab)
+    page.loop.enabled = False
+    page.load_trial([t.name for t in torsional.TRIALS].index(trial))
+    page.tabs.setCurrentIndex(tab)
+    page.show_theory.setChecked(theory)
+    page.step(seconds)
     settle()
     print(page.readout.text())
-    save(w, "torsional_compressor")
+    return w
 
 
-def torsional_startup():
-    w = window()
-    page = w.torsional_page
-    w.pages.setCurrentWidget(page)
-    page.load_preset("Geared compressor")
-    page.start()
-    page.startup_view.step(page.startup_view.startup.duration)
-    settle()
-    print(page.startup_view.startup_note.text())
-    save(w, "torsional_startup")
+def torsional_runup():
+    from vib_tutorial.course.torsional_trials import TAB_CRITICALS
+
+    save(_torsional("Run up through a critical", 9.5, TAB_CRITICALS), "torsional_runup")
+
+
+def torsional_compressor():
+    from vib_tutorial.course.torsional_trials import TAB_MODES
+
+    save(_torsional("The gears' own mode", 8.0, TAB_MODES), "torsional_compressor")
 
 
 def _continuum(trial: int, seconds: float, tab: int | None = None, until_landed: bool = False):
@@ -1484,8 +1489,8 @@ SHOTS = [
     mathieu_sweep,
     fluid_structure,
     liquid_damper,
+    torsional_runup,
     torsional_compressor,
-    torsional_startup,
     continuum_string,
     continuum_beam,
     continuum_waves,

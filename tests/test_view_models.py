@@ -378,9 +378,9 @@ def test_numbers_print_one_way():
     from vib_tutorial.gui.cms_time import _fmt as cms_length
     from vib_tutorial.gui.energy import fmt_energy
     from vib_tutorial.gui.rotor_rub import _fmt_um
-    from vib_tutorial.gui.torsional_startup_view import fmt_torque
     from vib_tutorial.view_models.duffing import fmt_length, sig3
     from vib_tutorial.view_models.text import entry, fixed, fmt, number, plain
+    from vib_tutorial.view_models.torsional import fmt_torque
 
     assert number(2.5) == "2.5" and number(2.5, zeros=True) == "2.50" and number(-1e-9, 2) == "-1×10⁻⁹"
     assert number(-0.0001, 1) == "-0.0001" and number(float("inf")) == "∞" and number(float("nan")) == "–"
