@@ -2861,12 +2861,19 @@ SYMBOLS = (
     # its equations
     Symbol(
         "rotor_matrices",
-        "M, C, G, K, H, J",
+        "M, C, G, K, H",
         "the mass, damping, gyroscopic, stiffness and circulatory matrices, M q̈ + (C + ΩG)q̇ + (K + ΩH)q = f "
-        "(G and H skew-symmetric); the matrix that turns x toward y in each pair of planes",
+        "(G and H skew-symmetric)",
         "–",
         "rotor_page",
         "gyroscopic",
+    ),
+    Symbol(
+        "rotor_turn",
+        "R<sub>90</sub>",
+        "the matrix that turns x toward y in each pair of planes, a quarter turn the way the shaft spins",
+        "–",
+        "rotor_old_page",
     ),
     Symbol(
         "rotor_q",
@@ -2899,11 +2906,11 @@ SYMBOLS = (
         "and its nX harmonic; the harmonic spacing of a turning stiffness (2Ω, or Ω for a breathing crack); a "
         "harmonic's number",
         "–, m, m, rad/s, –",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "rotor_derivation",
-        "L<sub>a</sub>, T<sub>k</sub>, V<sub>p</sub>, D<sub>v</sub>, K<sub>sym</sub>, K<sub>skew</sub>",
+        "L<sub>a</sub>, T, V<sub>p</sub>, D<sub>v</sub>, K<sub>sym</sub>, K<sub>skew</sub>",
         "the disk's angular momentum; the rotor's kinetic and strain energy; a kinetic energy term linear in "
         "the velocities, q̇<sup>T</sup>D<sub>v</sub>q, which gives ΩG = D<sub>v</sub> − D<sub>v</sub><sup>T</sup>; "
         "the symmetric and skew parts of K",
@@ -2914,7 +2921,7 @@ SYMBOLS = (
     Symbol(
         "rotor_element",
         "L<sub>e</sub>, z̄, N<sub>1</sub>, N<sub>2</sub>, N<sub>3</sub>, N<sub>4</sub>, w<sub>1</sub>, "
-        "θ<sub>1</sub>, w<sub>2</sub>, θ<sub>2</sub>, k<sub>e</sub>, m<sub>t</sub>, m<sub>r</sub>, g<sub>e</sub>, "
+        "θ<sub>1</sub>, w<sub>2</sub>, θ<sub>2</sub>, k<sub>e</sub>, m<sub>t</sub>, m<sub>r</sub>, G<sub>e</sub>, "
         "G<sub>m</sub>, A<sub>s</sub>",
         "a shaft element's length and the fraction of the way along it; its Hermite cubics; its nodes' "
         "deflections and slopes in one plane; its stiffness, translational and rotary mass and gyroscopic "
@@ -2925,7 +2932,7 @@ SYMBOLS = (
     ),
     Symbol(
         "rotor_eigen",
-        "ψ<sub>j</sub>, ψ̃<sub>j</sub>, η<sub>j</sub>, s<sub>j</sub>",
+        "ψ<sub>j</sub>, ψ̃<sub>j</sub>, p<sub>j</sub>, s<sub>j</sub>",
         "mode j's right eigenvector (how it moves) and left eigenvector (how a force excites it), its "
         "coordinate, ψ̃<sub>j</sub><sup>T</sup>Z/ψ̃<sub>j</sub><sup>T</sup>ψ<sub>j</sub>, and its eigenvalue",
         "–, –, –, 1/s",
@@ -2958,16 +2965,17 @@ SYMBOLS = (
     ),
     Symbol(
         "balancing",
-        "V, V<sub>s</sub>, V<sub>0</sub>, V<sub>j</sub>, ΔV, T, W<sub>c</sub>, U<sub>w</sub>, α, α<sub>+</sub>, "
-        "α<sub>−</sub>, T<sub>b</sub>",
+        "V, V<sub>s</sub>, V<sub>0</sub>, V<sub>j</sub>, ΔV, W<sub>t</sub>, W<sub>c</sub>, U<sub>w</sub>, α, "
+        "α<sub>+</sub>, α<sub>−</sub>",
         "a 1X vector (amplitude |V|, phase arg V, a lead: the lag is −arg V); the readings at slow roll, as found and with the trial "
         "weight in plane j; V<sub>0</sub> − V<sub>s</sub>; the trial and correction weights and any other balance "
         "weight (mass × radius at an angle from the keyphasor mark, the way the shaft turns); the influence coefficient (V<sub>1</sub> − V<sub>0</sub>)/T, or "
-        "matrix, and on an asymmetric shaft those of U and Ū; a spectrum's block length",
-        "m; kg·m (g·mm); m per kg·m; s",
+        "matrix, and on an asymmetric shaft those of U and Ū",
+        "m; kg·m (g·mm); m per kg·m",
         "rotor_page",
         "single-plane",
     ),
+    Symbol("block_length", "T<sub>b</sub>", "a spectrum's block length", "s", "rotor_old_page"),
     # stiffness that turns
     Symbol(
         "asymmetric",
@@ -2975,7 +2983,7 @@ SYMBOLS = (
         "the displacement along a shaft's stiff and soft axes, turning with it; its asymmetry, EI(1 ± Δ); the "
         "stiff axis's angle from the mark, and from x (φ + β<sub>s</sub>); the stiffness at the shaft's angle φ, and less its mean",
         "m, –, rad, N/m",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "crack",
@@ -2984,7 +2992,7 @@ SYMBOLS = (
         "the jump in slope it opens, Δθ = κM<sub>b</sub>; the compliance, opening the crack and across it; the "
         "stress intensity factor at its front",
         "m, rad, N·m, rad, rad/(N·m), Pa·√m",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "crack_stations",
@@ -2993,7 +3001,7 @@ SYMBOLS = (
         "in slope there; how open a breathing crack is, 0 (shut) to 1; its loss of stiffness on the stations: "
         "the mean, held open along and across the mouth, and its nX harmonic",
         "N, N·m/rad, –, N/m",
-        "rotor_page",
+        "rotor_old_page",
     ),
     # stability and the bearings
     Symbol(
@@ -3003,7 +3011,7 @@ SYMBOLS = (
         "shaft's internal damping and the external damping, at the disk; the swirl ratio, the oil's speed "
         "round the bearing over the shaft's",
         "N/m, N·s/m, –",
-        "rotor_page",
+        "rotor_old_page",
         "cross-coupling",
     ),
     Symbol(
@@ -3013,14 +3021,14 @@ SYMBOLS = (
         "the attitude angle from the load line; the Sommerfeld number (ηNL<sub>b</sub>D<sub>b</sub>/W)"
         "(R<sub>b</sub>/c<sub>r</sub>)², N the speed in rev/s",
         "m, Pa·s, N, rad, –, 1/s",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "epsilon",
         "ε",
         "a journal's eccentricity ratio in its bearing, its offset over c<sub>r</sub>",
         "–",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "film_coefficients",
@@ -3030,14 +3038,14 @@ SYMBOLS = (
         "Cc<sub>r</sub>Ω/W; on the rotor, the films' stiffness and damping, the journals' equilibrium and the "
         "films' constant load W + K<sub>f</sub>q<sub>J</sub>",
         "N/m, N·s/m, –, m, N",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "squeeze_film",
         "C<sub>sq</sub>",
         "a squeeze-film damper's damping, on a centered circular orbit",
         "N·s/m",
-        "rotor_page",
+        "rotor_old_page",
         "other-bearings",
     ),
     Symbol(
@@ -3046,7 +3054,7 @@ SYMBOLS = (
         "Lund's rigid rotor: its mass per bearing, its whirl frequency at the threshold, the film's equivalent "
         "stiffness",
         "kg, rad/s, N/m",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "whole_film",
@@ -3055,7 +3063,7 @@ SYMBOLS = (
         "stepping the whole film, the rest of its force on the journals, and the whole uncavitated film's "
         "damping, which bounds the film's",
         "rad, W, N, N·s/m",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "magnet",
@@ -3066,7 +3074,7 @@ SYMBOLS = (
         "A<sub>p</sub>/4; a magnet pair's negative stiffness 4Λi<sub>0</sub>²/h<sub>0</sub>³ and current gain "
         "4Λi<sub>0</sub>/h<sub>0</sub>²",
         "m, A, m², –, H/m, N·m²/A², N/m, N/A",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "magnet_control",
@@ -3079,7 +3087,7 @@ SYMBOLS = (
         "the controllers' states, ẋ<sub>c</sub> = A<sub>c</sub>x<sub>c</sub> + B<sub>c</sub>q, and their push "
         "on q, F<sub>c</sub>x<sub>c</sub>",
         "A/m, A/(m·s), A·s/m, rad/s; A/m, N/m, N·s/m",
-        "rotor_page",
+        "rotor_old_page",
     ),
     # rub
     Symbol(
@@ -3090,7 +3098,7 @@ SYMBOLS = (
         "ring's center; the ring's mount stiffness and damping; its push on the disk; unit vectors out from the "
         "ring's center and along it, with the spin; the ring as a spring at the disk in a full rub",
         "m, N/m, N·s/m, N, –",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "rub_friction",
@@ -3098,7 +3106,7 @@ SYMBOLS = (
         "the rim's friction coefficient on the ring; the disk's radius, √(2I<sub>p</sub>/m); the disk's velocity "
         "along the ring; the slip over which the friction is smoothed; the ring's force at step k",
         "–, m, m/s, m/s, N",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "newkirk",
@@ -3106,7 +3114,7 @@ SYMBOLS = (
         "a rub's heat, the drag's work on the slip; the thermal bow at the disk; the bow per watt, settled; its "
         "time constant",
         "W, m, m/W, s",
-        "rotor_page",
+        "rotor_old_page",
     ),
     Symbol(
         "m_a",

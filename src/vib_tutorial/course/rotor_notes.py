@@ -1,4 +1,5 @@
-"""Text for the Jeffcott rotor page: the theory notes and the live equations and matrices."""
+"""Text for the old rotor page (Rotor stability and bearings, until those pages are rebuilt): its theory notes and
+the live equations and matrices; `whirl_name` for both rotor pages."""
 
 from __future__ import annotations
 
@@ -515,12 +516,9 @@ bearings' share of it back on the journals, {bow_journals}.</p>
 """
 
 
-THEORY_HTML = load_notes(
-    "rotor_notes", figures=rotor_figures.FIGURES, problems=rotor_practice.PROBLEMS
-)  # its parts' recaps link their problems
-# The old rotor page's own notes (kept until Rotor stability and Bearings are rebuilt, #478): what it keeps, and
-# its problems; its Theory tab shows THEORY_HTML.
-OLD_NOTES_HTML = load_notes("rotor_old", problems=rotor_practice.PROBLEMS)
+# The old rotor page's notes (kept until Rotor stability and Bearings are rebuilt, #478): what the Jeffcott rotor's
+# notes (`jeffcott_trials.NOTES_HTML`) leave to the pages after it; its parts' recaps link their problems.
+THEORY_HTML = load_notes("rotor_notes", figures=rotor_figures.FIGURES, problems=rotor_practice.PROBLEMS)
 
 
 def _crack_note(s: RotorSystem) -> str:

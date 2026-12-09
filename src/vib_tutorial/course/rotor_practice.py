@@ -423,7 +423,7 @@ PROBLEMS = tuple(
         key,
         title,
         "rotor_page" if key in STAYS else OLD_PAGE,
-        f"See {page_link('rotor_page', anchor, section)}.",
+        f"See {page_link('rotor_page' if key in STAYS else OLD_PAGE, anchor, section)}.",
         make,
         figure="fig:spots" if key == "phase-lag" else "",  # heavy spot, high spot
     )

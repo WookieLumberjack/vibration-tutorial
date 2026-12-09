@@ -4,8 +4,9 @@ Rotor stability, next).
 
 The state is a `rotor_practice.RotorSetup` (a preset and what's changed on it, as the problems set it) with the
 page's own fields: the unbalance and skew where a trial hides them, the part picked, the station and probe read,
-the tab, the theory, the polar plot, the playback, the balancing planes and the ramp rate. `tests/numbers/
-test_numbers_jeffcott.py` checks the trials' numbers, `tests/test_practice.py` the problems.
+the tab, the theory, the polar plot, the playback, the balancing planes and the ramp rate. `tests/
+test_live_rotor.py` checks the trials' numbers, `tests/test_practice.py` the problems; `NOTES_HTML`, the Theory
+(`theory/jeffcott.html`), gathered without Qt.
 """
 
 from __future__ import annotations
@@ -16,9 +17,11 @@ from dataclasses import dataclass
 from ..core.practice import Prediction
 from ..core.rotor import RotorSystem
 from ..core.rotor_presets import RotorPreset, rotor_presets
-from .rotor_notes import THEORY_HTML as NOTES_HTML
+from . import rotor_figures
+from .links import load_notes
 from .rotor_practice import CLASSIC, STAYS, RotorSetup
 from .rotor_practice import PROBLEMS as ROTOR_PROBLEMS
+from .trials_text import trials_html
 
 TAB_RESPONSE, TAB_CAMPBELL, TAB_BALANCING, TAB_THEORY = range(4)
 PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
@@ -105,7 +108,7 @@ TRIALS = (
     ),
     JeffcottTrial(
         name="It centers itself",
-        note="Held at 4800 rpm, three times the critical, the disk whirls about 23 µm: just over e, how far its "
+        note="Held at 4800 rpm, three times the critical, the disk whirls about 23 µm: just over <m>e</m>, how far its "
         "center of mass sits off the shaft's axis (20 g·mm on 1 kg is 20 µm). It spins about its own center of "
         "mass, the heavy spot on the inside of its orbit. Push the disk by hand and let go: it rings at 1584 rpm's "
         "26.4 Hz and settles back.",
@@ -116,7 +119,7 @@ TRIALS = (
             0,
             why=(
                 "",
-                "Well above the critical the disk whirls about e = U/m: twice the unbalance, twice e.",
+                "Well above the critical the disk whirls about <m>e = U/m</m>: twice the unbalance, twice <m>e</m>.",
                 "The whirl goes as the unbalance, not its square.",
             ),
         ),
@@ -124,7 +127,7 @@ TRIALS = (
     JeffcottTrial(
         name="Tap it at speed",
         preset=OFF_CENTER,
-        note="The disk at a/L = 0.3 tilts as it whirls. Tap it at rest, then at 3000 and 6000 rpm, each time held "
+        note="The disk at <m>a</m>/<m>L</m> = 0.3 tilts as it whirls. Tap it at rest, then at 3000 and 6000 rpm, each time held "
         "a second: the Campbell tab lands what it rings at. The first mode hardly moves, but the disk's tilting "
         "mode splits: 360 Hz at rest, 289 Hz backward and 465 Hz forward at 6000 rpm. <i>Show the theory</i> "
         "draws the branches.",
@@ -185,5 +188,7 @@ TRIALS = (
 )
 
 PROBLEMS = tuple(p for p in ROTOR_PROBLEMS if p.key in STAYS)
+
+NOTES_HTML = load_notes("jeffcott", figures=rotor_figures.FIGURES, problems=PROBLEMS, trials=trials_html(TRIALS))
 
 __all__ = ["CLASSIC", "NOTES_HTML", "PRACTICE_SETUP", "PROBLEMS", "STAYS", "TRIALS", "JeffcottTrial"]

@@ -16,6 +16,7 @@ def notes() -> dict[str, str]:
         coupling_trials,
         frf_trials,
         integration_trials,
+        jeffcott_trials,
         rotor_notes,
         sim_trials,
     )
@@ -79,8 +80,8 @@ def notes() -> dict[str, str]:
         "torsional_page": torsional.NOTES_HTML,
         "duffing_page": duffing.NOTES_HTML,
         "fluid_page": fluid_structure.NOTES_HTML,
-        "rotor_page": rotor_notes.THEORY_HTML,
-        "rotor_old_page": rotor_notes.OLD_NOTES_HTML,
+        "rotor_page": jeffcott_trials.NOTES_HTML,
+        "rotor_old_page": rotor_notes.THEORY_HTML,
         "rotor_builder_page": rotor_builder.NOTES_HTML,
         "diagnostics_page": diagnostics.NOTES_HTML,
         "variability_page": variability.NOTES_HTML,

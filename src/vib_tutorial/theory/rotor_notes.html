@@ -1,511 +1,22 @@
-
 <before>
-<a href="page:sim_page#start-with-one-mass">Start with one mass</a>
-<a href="page:state_page#eigen">The state-space form</a>
-<a href="page:sim_page#damper-sweep">One damper, from nothing to rigid</a>
+<a href="page:rotor_page#classic">The Jeffcott rotor: the classic case</a>
+<a href="page:rotor_page#solving">Solving: modes that move with the speed</a>
+<a href="page:rotor_page#run-up">Run-up and coast-down</a>
 </before>
-<goals page="rotor_page">
-<li trial="1" problem="critical">find a rotor's critical speed, and run it up through it;</li>
-<li trial="4" problem="overhung">see the spin split a tilting disk's whirl into forward and backward;</li>
-<li trial="7" problem="balance">balance a rotor by hand from its readings, with a trial weight.</li>
+<goals page="rotor_old_page">
+<li trial="8" problem="oil-whip">find where oil whip sets in, and see why more damping doesn't move it;</li>
+<li trial="6" problem="gravity-critical">see an asymmetric shaft's unstable band, and gravity's critical at half its speed;</li>
+<li trial="11" problem="rub-whirl">see a rub drive a whirl rather than only damp it.</li>
 </goals>
-<h2>The Jeffcott rotor</h2>
-<p>A disk on a flexible, massless shaft between two bearings is the simplest model of a rotating
-machine. H. H. Jeffcott's 1919 paper <cite>jeffcott-1919</cite> (and A. Föppl's of 1895 <cite>foppl-1895</cite>, hence also the <i>Laval</i> or
-<i>Föppl–Jeffcott</i> rotor) used it to explain why a turbine can run smoothly above the speed at which
-its shaft whirls most violently. Here the bearings stand on flexible supports, springs and dampers in
-the horizontal (<m>x</m>) and vertical (<m>y</m>) directions, and the disk can tilt as well as move sideways.</p>
-<p>The notes come in eight parts: the fundamentals; the equations of motion, where they come from and how
-they are solved; how the response is measured; what drives the rotor once per revolution, and balancing; gravity, and shafts whose stiffness turns with them; stability; rub;
-and the numerics. Each section gives the idea, its equation and where that comes from, then the numbers on
-the defaults, and ends with where to find it on the page. The <i>Things to try</i> follow the first seven
-parts, and the notation is listed last.</p>
+<h2>The rotor's stability and its bearings</h2>
+<p>This is the rotor page as it was before the Jeffcott rotor was rebuilt, kept until the <b>Rotor
+stability</b> and <b>Bearings</b> pages, coming next, rebuild its topics. The Jeffcott rotor page, before
+this one, holds the fundamentals: the critical speeds, the gyroscopic effect, the equations and how
+they are solved, the run-up and balancing. These notes are the rest: the waterfall; gravity, and shafts
+whose stiffness turns with them; stability and the bearings; and rub. The <i>Things to try</i> follow,
+and the notation is listed last.</p>
 
-<h2>1. Fundamentals</h2>
-
-<h3>Degrees of freedom</h3>
-<p>The shaft spins about its axis <m>z</m>. In each plane, x–z and y–z, four numbers describe its bending: the
-journal displacements at bearings A and B, the disk's displacement, and the shaft's slope at the disk.
-That makes 8 degrees of freedom (DOFs) and, in state space, 16 states. The shaft's shape anywhere follows
-from them, since between the stations a massless beam bends as a cubic. (A shaft with mass needs more
-DOFs: see <i>The shaft's own mass</i> below.)</p>
-
-<h3>Whirl in complex coordinates</h3>
-<p>Each point of the shaft moves in its own plane, so one complex number holds both of its
-displacements: <m>w = x + iy</m>. The spin turns <m>x</m> toward <m>y</m>, so <m>w = r<sub>w</sub>e<sup>iωt</sup></m> (<m>ω</m> &gt; 0) is a
-circle traced the way the shaft spins: a <b>forward</b> whirl. <m>w = r<sub>w</sub>e<sup>−iωt</sup></m> is a
-<b>backward</b> one. A force that turns with the shaft is written the same way, <m>f<sub>x</sub> +
-if<sub>y</sub></m>, a constant times <m>e<sup>iφ</sup></m>, with <m>φ</m> the angle the shaft has turned.</p>
-<p>Any orbit at one frequency is an ellipse, and any ellipse is a forward circle plus a backward one:</p>
-<eq>w = w_f\,\mathrm{e}^{\mathrm{i}\omega t} + w_b\,\mathrm{e}^{-\mathrm{i}\omega t}</eq>
-<p>Its semi-axes are <m>|w<sub>f</sub>| + |w<sub>b</sub>|</m> and <m>||w<sub>f</sub>| − |w<sub>b</sub>||</m>, and it
-is traced forward when <m>|w<sub>f</sub>| &gt; |w<sub>b</sub>|</m>. The <b>whirl ratio</b>
-<m>(|w<sub>f</sub>|² − |w<sub>b</sub>|²)/(|w<sub>f</sub>|² + |w<sub>b</sub>|²)</m> is +1 for a forward circle,
-−1 for a backward one and 0 for a straight line. A probe in <m>x</m> alone cannot tell forward from backward,
-since <m>x</m> = Re <m>w</m> is the same for <m>w</m> and its mirror image. Two probes at right angles can: their orbit, or the
-<i>full spectrum</i> of <m>w</m>, which puts forward whirl at positive frequencies and backward at negative.</p>
-<p><b>On the page.</b> The modes table on the <i>Equations &amp; matrices</i> tab lists each mode's whirl ratio, with each station's motion weighted
-by its mass. <i>Orbit</i> beside the probe reads the 1X ellipse's major semi-axis,
-<m>|w<sub>f</sub>| + |w<sub>b</sub>|</m>.</p>
-
-<h3><a name="classic"></a>The classic case: disk at midspan</h3>
-<p>With the disk at midspan on identical bearings, the problem is symmetric about the disk, so the
-disk's translation and its tilt are uncoupled. The translation sees the shaft's midspan stiffness
-<m>k<sub>s</sub> = 48EI/L³</m> in series with the two supports in parallel, <m>2k<sub>b</sub></m>. With light
-journals,</p>
-<eq>\omega_c = \sqrt{k_{eq}/m}, \qquad \frac{1}{k_{eq}} = \frac{1}{k_s} + \frac{1}{2k_b}</eq>
-<p>With the defaults (<m>d</m> = 10 mm, <m>L</m> = 0.5 m, steel), <m>k<sub>s</sub></m> = 37,700 N/m and
-<m>k<sub>b</sub></m> = 50,000 N/m, so <m>ω<sub>c</sub></m> = 165.5 rad/s, <b>1580 rpm</b>. The full model, with its
-0.1 kg journals, puts it at 1584 rpm. Flexible supports lower the critical speed: on rigid bearings it
-would be 1854 rpm.</p>
-
-<h3><a name="unbalance"></a>Unbalance response: heavy spot and high spot</h3>
-<p>The disk's center of mass sits a distance <m>e</m> from the shaft's axis: an unbalance <m>U = me</m>. Spinning at
-<m>Ω</m>, it pulls the shaft round with a force <m>meΩ²</m> that turns with it. So the disk whirls once per revolution
-(synchronous, 1X), forward, and in a circle if the rotor is isotropic.</p>
-<p>Take the classic case as one mass <m>m</m> on a spring <m>k</m> with a damper <m>c</m>, the heavy spot at the keyphasor
-mark, so that <m>φ = Ωt</m>. In <m>w = x + iy</m> the two planes' equations become one:</p>
-<eq>m\ddot{w} + c\dot{w} + kw = me\Omega^2\,\mathrm{e}^{\mathrm{i}\Omega t}</eq>
-<p>Its steady state is a forward circle, <m>w = Xe<sup>iΩt</sup></m>. With <m>r = Ω/ω<sub>c</sub></m> and the damping
-ratio <m>ζ = c/(2mω<sub>c</sub>) = c/(2√(km))</m>,</p>
-<eq>X = \frac{me\Omega^2}{k - m\Omega^2 + \mathrm{i}c\Omega} = \frac{er^2}{1 - r^2 + 2\mathrm{i}\zeta r}</eq>
-<p>So the whirl's radius is <m>|X| = er²/√((1 − r²)² + (2ζr)²)</m>, and the phase lag, <m>−arg X</m>, has
-<m>tan(lag) = 2ζr/(1 − r²)</m>.</p>
-<p>The <b>heavy spot</b> (where the unbalance is) leads the <b>high spot</b> (where the shaft is
-displaced most) by a phase lag. The lag is 0° well below the critical speed, about 90° near it, and 180°
-well above it. Above the critical speed the shaft deflects away from the heavy spot. As <m>r</m> → ∞ the disk
-spins about its own center of mass, and the shaft's center whirls on a circle of radius <m>e</m>. This
-<b>self-centering</b> is what lets machines run supercritically.</p>
-<table align='center' width='340' cellspacing='0' cellpadding='0'>
-<tr><td align='center'><img src="fig:spots"></td></tr>
-<tr><td><i>The disk seen end on, from beyond bearing B (z toward you), whirling about the bearings' center O. The keyphasor mark is at φ from +x, with the heavy spot at it here (in general at ψ from it). The high spot, the rim's point farthest from O, lags the heavy spot: here by 60°, below the critical speed.</i></td></tr>
-</table>
-<p>With the defaults (<m>e</m> = 20 µm) the disk whirls 2.2 µm at 500 rpm, with 2° of lag. At the 1584 rpm
-critical the lag is 88°, and the peak, 217 µm, comes at 1589 rpm. At 3000 rpm the whirl is 28 µm, with
-176° of lag. (The page's Bode plot counts phase as a lead, so it shows these as −2°, −88° and −176°: see
-<a href="#phase-convention">Which way phase is counted</a>.) At <m>r</m> = 1 the equation gives <m>X = e/(2iζ)</m>: a lag of 90° and a whirl of <m>e/(2ζ)</m>. The first mode's
-<m>ζ</m> is 0.0464, so <m>e/(2ζ)</m> = 216 µm, within 1% of the peak.</p>
-<p>The lag reaches 90° at 1586 rpm, not quite at the critical, and the peak comes later still. The peak
-is late even for one mass on a spring: an unbalance response peaks at <m>r = 1/√(1 − 2ζ²)</m>, just above the
-critical. The lag is late because the damping is at the supports, in series with the shaft, not at the
-disk. As the speed rises the dampers stiffen the supports a little, so the rotor is not quite the
-one-mass oscillator above.</p>
-
-<h3><a name="gyroscopic"></a>The gyroscopic effect</h3>
-<p>A spinning disk has angular momentum <m>I<sub>p</sub>Ω</m> along its axis. Tilted by the slopes, the axis
-points along (<m>θ<sub>x</sub></m>, <m>θ<sub>y</sub></m>, 1), so the angular momentum has a sideways part
-<m>I<sub>p</sub>Ω(θ<sub>x</sub>, θ<sub>y</sub>)</m>. As the disk whirls and its tilt changes, that part changes
-at <m>I<sub>p</sub>Ω(θ̇<sub>x</sub>, θ̇<sub>y</sub>)</m>, and changing an angular momentum takes a moment, about
-an axis at right angles to the change. So tilting the disk in one plane takes a moment in the other. With
-the tilt's own inertia, <m>I<sub>d</sub>θ̈</m>, the slopes' equations are:</p>
-<eq>I_d\ddot\theta_x + \Omega I_p\dot\theta_y = M_x,</eq>
-<eq>I_d\ddot\theta_y - \Omega I_p\dot\theta_x = M_y</eq>
-<p>So the gyroscopic term multiplies the velocities and sits beside the damping:
-<m>Mq̈ + (C + ΩG)q̇ + Kq = f</m>. But <m>G</m> is <b>skew-symmetric</b>, so the power it absorbs,
-<m>q̇<sup>T</sup>ΩGq̇</m>, is zero. It does no work, and so it cannot damp anything. Instead it couples the two
-planes' tilts and makes the natural frequencies depend on the speed.</p>
-<p>Each whirl mode splits into a <b>forward</b> whirl (the same way as the spin) and a <b>backward</b>
-whirl. In a forward whirl the gyroscopic moment resists the tilting, as if the shaft were stiffer, so the
-frequency rises with speed. In a backward whirl it does the opposite. For the disk's tilt on its own (on a
-rigid support of stiffness <m>k<sub>θ</sub></m>):</p>
-<eq>I_d\,\omega^2 \mp I_p\Omega\,\omega - k_\theta = 0</eq>
-<p>The forward root meets the 1X line, <m>ω = Ω</m>, where <m>(I<sub>d</sub> − I<sub>p</sub>)Ω² = k<sub>θ</sub></m>.
-That has no solution whenever <m>I<sub>p</sub> ≥ I<sub>d</sub></m>: for a disk, or a solid cylinder shorter than
-√3 times its radius. Then an unbalance can never make the tilting mode resonate forward. For a thin disk
-<m>I<sub>p</sub> = 2I<sub>d</sub></m>, and the forward tilting frequency tends to <m>2Ω</m>. A long rotor
-(<m>I<sub>d</sub> &gt; I<sub>p</sub></m>) does have a forward conical critical speed.</p>
-<p><b>Why the classic case hides it.</b> At midspan, on identical bearings, the disk whirls without
-tilting, so the gyroscopic moment never enters the first mode. Only the disk's own tilting (conical)
-mode, high above, splits. Move the disk off center, or make the bearings different, and the translation
-and tilt couple. Then the first mode splits too, and its critical speed moves.</p>
-<p>The two whirls are a spinning top's two precessions (see <a href="page:gyroscope_page#to-the-rotor">From the
-top to the rotor</a>, Gyroscope page): the forward one its fast precession, near <m>I<sub>p</sub>Ω/I<sub>d</sub></m>,
-the backward one its slow precession.</p>
-
-<h3>The Campbell diagram and critical speeds</h3>
-<p>Plotting each damped natural frequency against the spin speed gives the Campbell diagram
-<cite>campbell-1924</cite>. The
-unbalance turns once per revolution, so it drives at <m>Ω</m>/2π: the 1X line. Where a whirl frequency
-crosses the 1X line, the unbalance drives that mode at its own natural frequency: a <b>critical
-speed</b>. In an isotropic rotor the unbalance is a purely forward rotating force, so it drives only the
-forward branches. The backward crossings are critical only for an anisotropic rotor, or for other
-excitations.</p>
-<table align='center' width='340' cellspacing='0' cellpadding='0'>
-<tr><td align='center'><img src="fig:campbell"></td></tr>
-<tr><td><i>A schematic Campbell diagram. Spinning, a mode splits into a forward branch and a backward one. The unbalance drives the forward crossing of the 1X line, the critical speed. The backward crossing matters only on an anisotropic rotor. <i>Also draw</i> adds the 2X, 3X and ½X lines.</i></td></tr>
-</table>
-<p>Other excitations come at other multiples of the speed:</p>
-<ul>
-<li><b>2X</b>: a shaft stiffer one way than the other (a keyway, a crack) flexes twice per revolution
-under its own weight, and misalignment pulls twice per revolution. Where a forward branch meets 2X, at
-about half its critical speed, such a rotor has a <i>secondary critical</i> (see <i>The asymmetric
-shaft</i>).</li>
-<li><b>3X</b>: a breathing crack's stiffness changes with 3X in it too, so its weight drives 3X near a
-third of the critical speed (see <i>The cracked shaft</i>).</li>
-<li><b>½X</b>: the oil in a plain journal bearing circulates at about half the shaft's speed, so its
-instability begins near ½X (see <i>Stability</i>).</li>
-</ul>
-<p><b>On the page.</b> <i>Also draw</i> adds these lines to the Campbell diagram, up to the speed set in
-<i>Speeds up to</i>. Set an asymmetry or a crack on a horizontal rotor to see a secondary critical.</p>
-
-<h3><a name="overhung"></a>The overhung rotor</h3>
-<p>Fans, pump impellers and many small turbines carry their disk outside the bearings, on an overhang ℓ
-(a/L &gt; 1 past bearing B, or below 0 past A). The shaft is then a span between the bearings and a
-cantilever beyond, and at the disk its stiffness is <m>3EI/(ℓ²(L + ℓ))</m>. Pushed sideways, the overhung disk
-tilts as much as it moves: in the first mode its slope is about 1/ℓ of its displacement. So the
-gyroscopic moment, small for a disk between the bearings, acts on the first mode in full, and the forward
-and backward criticals separate strongly.</p>
-<p>The <i>Overhung rotor</i> preset puts a 3 kg disk of radius 150 mm 100 mm past bearing B, on
-supports of 200,000 N/m. At rest its first mode is 14.5 Hz (870 rpm). Spinning, the forward whirl
-stiffens and the backward one softens: 21.4 and 8.6 Hz at 1284 rpm, 28.9 and 3.1 Hz at 5000 rpm. The
-backward branch meets the 1X line at 664 rpm, and the forward one at <b>1284 rpm</b>. That is 48% above
-the critical speed the same rotor would have without the gyroscopic effect (870 rpm, with
-<m>I<sub>p</sub></m> = 0), and above the textbook estimate that ignores the tilt (1046 rpm). The unbalance
-drives only the forward crossing, so that is the one critical speed it shows. The disk's conical mode
-(53 Hz at rest) has a forward branch rising faster than 1X (<m>I<sub>p</sub> = 2I<sub>d</sub></m>), so it is
-never critical.</p>
-
-<h3><a name="anisotropic"></a>Anisotropic supports and backward whirl</h3>
-<p>Supports stiffer vertically than horizontally are common: gravity, foundations and oil-film bearings
-all make them so. They split each mode into a horizontal one and a vertical one, with two critical
-speeds, and the orbits become ellipses. Between the two criticals the horizontal response already lags by
-more than 90° while the vertical one does not yet. There the shaft whirls <b>backward</b>, against its
-spin, while the unbalance still turns forward. A shaft whirling backward is bent back and forth once per
-revolution as it spins: a fatigue loading that a forward synchronous whirl does not cause.</p>
-
-<h3>The shaft's own mass: beam finite elements</h3>
-<p>Jeffcott's shaft has no mass: it only holds the disk. That keeps the model small, because a massless
-shaft bends as a cubic between the stations, and four DOFs in each plane describe it exactly. A shaft
-with mass, spread along it, also has its sections' rotary inertia and their gyroscopic moment. Its shape
-is then no longer set by the stations alone, so it is cut into beam <b>finite elements</b>. Each bends
-as a cubic between two nodes, and each node has a displacement and a slope in each plane.</p>
-<p>A light shaft changes little. The defaults' steel shaft weighs 0.31 kg beside the 1 kg disk, and it
-takes the first critical speed from 1584 to 1458 rpm. The old rule adds 17/35 of a simply supported
-shaft's mass to the disk, which gives 1477 rpm. (The rule is Rayleigh's method <cite>rayleigh-sound</cite>, taking the shaft's shape
-as its static deflection under a load at the disk.)</p>
-<p>But a shaft has bending modes of its own, and a heavier one brings them down into the speed range.
-In the <i>Long shaft</i> preset (a 2 kg disk on a 1 m, 20 mm shaft of 2.47 kg) the critical speeds are
-1589 and 6582 rpm. The massless model puts the first at 2146 rpm, 35% high, and it has no second: its
-next modes are the journals bouncing on their supports, heavily damped. Gravity shows the difference
-too: the disk sags 375 µm, not the massless model's 200 µm.</p>
-<p><b>Consistent or lumped mass.</b> The consistent mass matrix spreads each element's mass with the
-same cubic shapes as its stiffness. It is a Rayleigh–Ritz model, so at rest and undamped its frequencies
-are never too low, and they come down as elements are added. On the <i>Long shaft</i> the second critical
-comes out at 7393, 6591 and 6582 rpm with 2, 4 and 8 elements. A lumped mass matrix, half of each
-element's mass at each end, is simpler but has no such bound. Here it gives 8187, 6733 and 6620 rpm,
-because with few elements much of the mass sits on the bearings, where it hardly moves.</p>
-<p><b>On the page.</b> Tick <i>Shaft mass</i> to give the shaft its mass, and set the number of
-<i>Beam elements</i> and the kind of mass beside it. The Campbell diagram draws the massless model's
-branches dashed beside the real ones. How the elements are built is under <i>Beam finite elements</i> in
-part 2, and how the model is kept fast under <i>Numerics</i>.</p>
-
-<recap problems="critical whirl-radius phase-lag high-spot conical overhung anisotropic stiff-shaft">
-<li>A disk on a massless shaft whirls at its critical speed, <m>√(k/m)</m> with the shaft and the supports in series; the unbalance drives it once a revolution, so the response peaks when the speed reaches it.</li>
-<li>The high spot lags the heavy spot: a little below the critical, 90° at it and nearly 180° well above, where the disk spins about its own center of mass.</li>
-<li>Spin splits each mode into a forward and a backward whirl, and the unbalance finds the critical speeds where 1X crosses the forward branches; an overhung disk's tilt and anisotropic supports move and split them.</li>
-</recap>
-
-<h2><a name="equations"></a>2. The equations of motion</h2>
-<p>Part 1 showed what the gyroscopic effect does. This part derives it, twice: from the disk's angular
-momentum, then from its energy by Lagrange's equations, which also show why the gyroscopic matrix is
-skew-symmetric. It then builds the rotor's equations piece by piece, the beam elements that give a shaft
-its own mass, and shows why solving them is harder than for the chains of the earlier pages. Everything
-else on the page rests on these equations. The Rotor builder page, later in the course, builds whole
-machines from the same pieces.</p>
-
-<h3><a name="gyro-derivation"></a>The gyroscopic moment from angular momentum</h3>
-<p>Hold the disk's center still and let it tilt by the small slopes <m>θ<sub>x</sub></m> and
-<m>θ<sub>y</sub></m>. Its axis then points along (<m>θ<sub>x</sub></m>, <m>θ<sub>y</sub></m>, 1). Its
-angular momentum <m>L<sub>a</sub></m> has two parts. The spin's, <m>I<sub>p</sub>Ω</m> along the axis, is
-by far the larger. The tilting adds a smaller one: the axis turning at (<m>θ̇<sub>x</sub></m>,
-<m>θ̇<sub>y</sub></m>) is a rotation about the y and x axes, (−<m>θ̇<sub>y</sub></m>,
-<m>θ̇<sub>x</sub></m>), resisted by the diametral inertia <m>I<sub>d</sub></m>. To first order in the
-tilt,</p>
-<eq>\mathbf{L}_a \approx I_p\Omega\,(\theta_x,\ \theta_y,\ 1)</eq>
-<eq>+\ I_d\,(-\dot\theta_y,\ \dot\theta_x,\ 0)</eq>
-<p>A moment is what changes an angular momentum, so the moment on the disk is <m>dL<sub>a</sub>/dt</m>. At a
-steady speed that is <m>I<sub>p</sub>Ω</m>(<m>θ̇<sub>x</sub></m>, <m>θ̇<sub>y</sub></m>, 0) +
-<m>I<sub>d</sub></m>(−<m>θ̈<sub>y</sub></m>, <m>θ̈<sub>x</sub></m>, 0). Now name the moments by the
-planes they bend: a moment about +y turns the axis toward +x, so it is the <m>M<sub>x</sub></m> that drives
-<m>θ<sub>x</sub></m>, and one about −x is the <m>M<sub>y</sub></m> that drives <m>θ<sub>y</sub></m>.
-The y component and minus the x component then give part 1's two equations:</p>
-<eq>I_d\ddot\theta_x + \Omega I_p\dot\theta_y = M_x,</eq>
-<eq>I_d\ddot\theta_y - \Omega I_p\dot\theta_x = M_y</eq>
-<table align='center' width='340' cellspacing='0' cellpadding='0'>
-<tr><td align='center'><img src="fig:gyro"></td></tr>
-<tr><td><i>The disk's axis seen end on, as in the heavy-spot figure, its tip whirling forward round the bearings' line. The spin's angular momentum has a sideways part I<sub>p</sub>Ω(θ<sub>x</sub>, θ<sub>y</sub>), pointing where the axis leans. As the tilt whirls, that part turns, at I<sub>p</sub>Ω(θ̇<sub>x</sub>, θ̇<sub>y</sub>): along the circle, at right angles to the lean. Turning it takes a moment about that direction, which bends the shaft in the plane at right angles to the one it leans in.</i></td></tr>
-</table>
-<p>The figure shows what the new term does. For a whirl at <m>ω</m> with the tilt <m>θ</m> on a circle,
-the sideways angular momentum turns at <m>I<sub>p</sub>Ωωθ</m>. That moment is in step with the tilt, as a
-spring's is. On a forward whirl it adds to the shaft's <m>k<sub>θ</sub></m>, as a spring of
-<m>I<sub>p</sub>Ωω</m> would, so the frequency rises. On a backward whirl it takes from it. Written in <m>θ = θ<sub>x</sub> + iθ<sub>y</sub></m>, the two equations become one,
-<m>I<sub>d</sub>θ̈ − iΩI<sub>p</sub>θ̇ = M<sub>x</sub> + iM<sub>y</sub></m>. With
-<m>θ = θ<sub>0</sub>e<sup>±iωt</sup></m> and the shaft's <m>−k<sub>θ</sub>θ</m> on the right, it gives
-part 1's <m>I<sub>d</sub>ω² ∓ I<sub>p</sub>Ωω − k<sub>θ</sub></m> = 0. The two roots are
-<m>ω<sub>f</sub></m> and <m>ω<sub>b</sub></m>, and their difference is exactly
-<m>ω<sub>f</sub> − ω<sub>b</sub> = (I<sub>p</sub>/I<sub>d</sub>)Ω</m>, whatever the stiffness.</p>
-<p><b>On the defaults.</b> The disk at midspan has <m>I<sub>p</sub></m> = 1.25 × 10<sup>−3</sup> kg·m² and
-<m>I<sub>d</sub></m> = 6.25 × 10<sup>−4</sup> kg·m². On rigid bearings its shaft resists its tilt with
-<m>k<sub>θ</sub> = 12EI/L</m> = 2356 N·m/rad, since <m>EI</m> = 98.17 N·m². At rest it tilts at
-√(<m>k<sub>θ</sub>/I<sub>d</sub></m>), 309.0 Hz. At 6000 rpm, <m>I<sub>p</sub>Ω</m> = 0.785 N·m·s and the
-roots are 424.8 Hz forward and 224.8 Hz backward. They are 200 Hz apart, twice the speed's 100 Hz, as
-<m>I<sub>p</sub> = 2I<sub>d</sub></m> says. Make both supports rigid on the page (<m>k<sub>x</sub></m> = 10<sup>10</sup>
-N/m), and its modes table gives the same two.</p>
-
-<h3><a name="lagrange"></a>The same from Lagrange's equations</h3>
-<p>Lagrange's equations <cite>lagrange</cite> (see <a href="page:deriving_page#lagrange">the Deriving the equations page</a>) reach
-the same equations from energies. They also show where the skew symmetry comes from. To second order in
-the tilts, the disk's kinetic energy is</p>
-<eq>T_k = \tfrac12 m(\dot x^2 + \dot y^2) + \tfrac12 I_d(\dot\theta_x^2 + \dot\theta_y^2)</eq>
-<eq>+\ \tfrac12 I_p\Omega^2 + I_p\Omega\,\dot\theta_x\theta_y</eq>
-<p>The last term is the spin's: with the axis tilted, the disk's rate of turning about its own axis picks up
-<m>θ̇<sub>x</sub>θ<sub>y</sub></m>. (Defining the angles another way changes the term only by the time
-derivative of a function of the angles, and such a term drops out of Lagrange's equations.) The term is
-linear in the velocities, and that is what makes it gyroscopic. In the equation for <m>θ<sub>x</sub></m>,
-<m>d/dt(∂T<sub>k</sub>/∂θ̇<sub>x</sub>) − ∂T<sub>k</sub>/∂θ<sub>x</sub></m>, it gives
-<m>d/dt(I<sub>p</sub>Ωθ<sub>y</sub>) = I<sub>p</sub>Ωθ̇<sub>y</sub></m>. In the equation for
-<m>θ<sub>y</sub></m> it gives <m>−∂T<sub>k</sub>/∂θ<sub>y</sub> = −I<sub>p</sub>Ωθ̇<sub>x</sub></m>.
-With the shaft's strain energy <m>V<sub>p</sub></m> on the right, these are the equations above.</p>
-<p>In general a kinetic energy term <m>q̇<sup>T</sup>D<sub>v</sub>q</m>, with <m>D<sub>v</sub></m> a constant
-matrix, gives <m>D<sub>v</sub>q̇</m> from the first part of Lagrange's equation and
-<m>−D<sub>v</sub><sup>T</sup>q̇</m> from the second, so</p>
-<eq>\Omega G = D_v - D_v^{\mathsf T}</eq>
-<p>That is skew-symmetric whatever <m>D<sub>v</sub></m> is. So <m>G</m> is skew because it comes from a term
-linear in the velocities, and since <m>q̇<sup>T</sup>Gq̇</m> = 0 for any skew <m>G</m>, it never does
-work. Here <m>D<sub>v</sub></m> holds <m>I<sub>p</sub>Ω</m> in the <m>θ<sub>x</sub></m> row and the
-<m>θ<sub>y</sub></m> column, and nothing else.</p>
-
-<h3><a name="assembly"></a>Building M, C, G, K and H</h3>
-<p>The rotor's equations are</p>
-<eq>M\ddot q + (C + \Omega G)\dot q + (K + \Omega H)q = f</eq>
-<p>on the eight DOFs <m>q</m> = [<m>x<sub>A</sub></m>, <m>x<sub>D</sub></m>, <m>θ<sub>x</sub></m>,
-<m>x<sub>B</sub></m>, <m>y<sub>A</sub></m>, <m>y<sub>D</sub></m>, <m>θ<sub>y</sub></m>,
-<m>y<sub>B</sub></m>]: the x plane, then the y plane. Each matrix collects what each part of the rotor
-adds to it.</p>
-<ul>
-<li><b><m>M</m></b>: the disk's <m>m</m> on <m>x<sub>D</sub></m> and <m>y<sub>D</sub></m> and its
-<m>I<sub>d</sub></m> on <m>θ<sub>x</sub></m> and <m>θ<sub>y</sub></m>, and each journal's 0.1 kg on its two
-displacements. With a massless shaft that is all, and <m>M</m> is diagonal.</li>
-<li><b><m>K</m></b>: the shaft's stiffness <m>K<sub>shaft</sub></m>, the same 4 × 4 in each plane, plus each
-support's <m>k<sub>x</sub></m> and <m>k<sub>y</sub></m> on its journal, and any cross-coupled
-<m>k<sub>xy</sub></m> between the planes. <m>K<sub>shaft</sub></m> comes from beam elements (below) from
-bearing to disk and disk to bearing. Those also have slopes at the bearings, but no force or inertia acts
-there, so the slopes take whatever shape the stations give them. Condensing them out (the Frame builder's
-<a href="page:frame_page#condensation">static condensation</a>) leaves the stations' stiffness. On the
-defaults it is given below.</li>
-<li><b><m>C</m></b>: the supports' dampers at the journals, and the shaft's internal damping,
-<m>τ<sub>i</sub>K<sub>shaft</sub></m> in each plane.</li>
-<li><b><m>G</m></b>: <m>I<sub>p</sub></m> in the <m>θ<sub>x</sub></m> row and <m>θ<sub>y</sub></m> column,
-<m>−I<sub>p</sub></m> the other way round, as the last section derived. A shaft with mass adds its sections'
-share.</li>
-<li><b><m>H</m></b>: the stiffness that grows with the speed and is skew. The internal damping acts on the
-bending rate seen from the turning shaft, so it puts <m>τ<sub>i</sub>K<sub>shaft</sub></m> between the
-planes (see <i>Cross-coupling and internal damping</i>). A bearing's oil swirl puts <m>λc</m> where
-<m>K</m> has <m>k<sub>xy</sub></m>.</li>
-</ul>
-<p>On the defaults, in kN/m, kN/rad and kN·m/rad,</p>
-<eq>K_{\text{shaft}} = \begin{bmatrix} 18.85 & -18.85 & 4.712 & 0 \\ -18.85 & 37.70 & 0 & -18.85 \\ 4.712 & 0 & 2.356 & -4.712 \\ 0 & -18.85 & -4.712 & 18.85 \end{bmatrix}</eq>
-<p>Its middle entry is part 1's <m>k<sub>s</sub> = 48EI/L³</m>, and its <m>θ<sub>x</sub></m> entry the
-<m>k<sub>θ</sub> = 12EI/L</m> above. It takes no force to move the shaft rigidly: a rigid shift,
-[1, 1, 0, 1], times each row adds up to zero.</p>
-<p><b>What each does to the energy.</b> Split <m>K</m> into its symmetric part <m>K<sub>sym</sub></m> and its
-skew part <m>K<sub>skew</sub></m> (the cross-coupling). Multiply the equations by <m>q̇<sup>T</sup></m>, and
-the terms of each kind collect into</p>
-<eq>\frac{d}{dt}\Bigl(\tfrac12\dot q^{\mathsf T}M\dot q + \tfrac12 q^{\mathsf T}K_{\text{sym}}q\Bigr) = \dot q^{\mathsf T}f</eq>
-<eq>-\ \dot q^{\mathsf T}C\dot q - \dot q^{\mathsf T}(K_{\text{skew}} + \Omega H)\,q</eq>
-<p><m>M</m> and <m>K<sub>sym</sub></m> store energy. <m>C</m> only takes it out, since
-<m>q̇<sup>T</sup>Cq̇</m> ≥ 0. <m>G</m> is not there at all. The skew stiffnesses neither store energy nor
-always take it out: on a forward circle they feed it in, as <i>Stability</i> works out. A rotor goes
-unstable when they feed in more than <m>C</m> takes out.</p>
-
-<h3><a name="beam-elements"></a>Beam finite elements</h3>
-<p>A shaft with mass needs DOFs along it, so it is cut into beam elements. Each is the Frame builder's
-bending element (see <a href="page:frame_page#elements">The elements' matrices</a>), once in each plane, and
-three things are added for a shaft that spins.</p>
-<table align='center' width='340' cellspacing='0' cellpadding='0'>
-<tr><td align='center'><img src="fig:shaft-element"></td></tr>
-<tr><td><i>A shaft element of length L<sub>e</sub> in the x–z plane: each node's deflection w and slope θ = dw/dz. In the y–z plane it is the same with y and θ<sub>y</sub>, so the element has eight DOFs.</i></td></tr>
-</table>
-<p><b>The shape.</b> Between its nodes the element bends as a cubic, set by its four end DOFs. With
-<m>z̄</m> = z/<m>L<sub>e</sub></m> the fraction of the way along,</p>
-<eq>w = N_1 w_1 + N_2\theta_1 + N_3 w_2 + N_4\theta_2</eq>
-<p>with the Hermite cubics <m>N<sub>1</sub></m> = 1 − 3<m>z̄</m>² + 2<m>z̄</m>³ and <m>N<sub>2</sub></m> =
-<m>L<sub>e</sub></m>(<m>z̄</m> − 2<m>z̄</m>² + <m>z̄</m>³) at node 1, and <m>N<sub>3</sub></m> =
-3<m>z̄</m>² − 2<m>z̄</m>³ and <m>N<sub>4</sub></m> = <m>L<sub>e</sub></m>(<m>z̄</m>³ − <m>z̄</m>²) at node 2.
-A beam with no load between its ends bends exactly as a cubic. So a massless shaft is modeled exactly
-by one element per stretch between stations, which is why Jeffcott's model needs only the stations.</p>
-<p><b>Stiffness and mass.</b> The bending energy <m>½∫EI w″² dz</m>, written through the nodes, gives the
-element's stiffness <m>k<sub>e</sub></m>, and the kinetic energy of its slices' sideways motion gives the
-consistent mass <m>m<sub>t</sub></m>, with <m>I</m> = πd⁴/64 the section's second moment of area:</p>
-<eq>k_e = \frac{EI}{L_e^3}\begin{bmatrix} 12 & 6L_e & -12 & 6L_e \\ 6L_e & 4L_e^2 & -6L_e & 2L_e^2 \\ -12 & -6L_e & 12 & -6L_e \\ 6L_e & 2L_e^2 & -6L_e & 4L_e^2 \end{bmatrix}</eq>
-<eq>m_t = \frac{\rho\pi d^2 L_e}{1680}\begin{bmatrix} 156 & 22L_e & 54 & -13L_e \\ 22L_e & 4L_e^2 & 13L_e & -3L_e^2 \\ 54 & 13L_e & 156 & -22L_e \\ -13L_e & -3L_e^2 & -22L_e & 4L_e^2 \end{bmatrix}</eq>
-<p>(ρπ<m>d</m>²/4 is the mass per length, and 1680 = 4 × 420.)</p>
-<p><b>Rotary inertia.</b> Each slice <m>dz</m> also tilts, by <m>w′</m>, and resists that with its own
-diametral inertia, <m>ρI dz</m>. Its kinetic energy <m>½∫ρI w′² dz</m> gives a second mass matrix, the
-rotary inertia:</p>
-<eq>m_r = \frac{\rho I}{30L_e}\begin{bmatrix} 36 & 3L_e & -36 & 3L_e \\ 3L_e & 4L_e^2 & -3L_e & -L_e^2 \\ -36 & -3L_e & 36 & -3L_e \\ 3L_e & -L_e^2 & -3L_e & 4L_e^2 \end{bmatrix}</eq>
-<p>A beam with it is a <i>Rayleigh beam</i>.</p>
-<p><b>The element's gyroscopic matrix.</b> Each slice also spins, and it is a thin disk: a round section's
-polar second moment is twice its diametral one, so its polar inertia is <m>2ρI dz</m>. The disk's argument
-then applies slice by slice, with each slice's slopes <m>θ = w′</m>. It gives a term
-<m>2ρIΩθ̇<sub>x</sub>θ<sub>y</sub></m> per length in the kinetic energy, linear in the velocities. Written
-through the same cubics as the rotary inertia, it gives a gyroscopic matrix twice the rotary inertia's:</p>
-<eq>g_e = 2m_r, \qquad G \mathrel{+}= \begin{bmatrix} 0 & g_e \\ -g_e & 0 \end{bmatrix}</eq>
-<p>on the element's x-plane and y-plane DOFs. Nelson and McVaugh's rotating beam element is this one <cite>nelson-mcvaugh</cite>.
-Nelson later added shear <cite>nelson-1980</cite>.</p>
-<p><b>Shear.</b> A short, thick element also shears. Timoshenko's element <cite>timoshenko</cite> (see
-<a href="page:frame_page#timoshenko">Timoshenko beams</a>) keeps the same DOFs, with the shear parameter
-<m>φ<sub>s</sub></m>. For a round shaft it is</p>
-<eq>\varphi_s = \frac{12EI}{\kappa_s G_m A_s L_e^2} = \frac{3(1 + \nu)}{2\kappa_s}\Bigl(\frac{d}{L_e}\Bigr)^2</eq>
-<p>with <m>G<sub>m</sub></m> = E/2(1 + ν) the shear modulus and <m>A<sub>s</sub></m> the section's area. The
-shear coefficient <m>κ<sub>s</sub></m> is Cowper's <cite>cowper</cite> 6(1 + ν)/(7 + 6ν) for a solid circle, 0.886 for
-steel. This page's elements are Rayleigh beams, without shear. The Rotor builder, later in the course,
-uses Timoshenko's, which matter for short, thick sections like a turbine's.</p>
-<p><b>Assembly.</b> Each element's matrices go in at its two nodes' DOFs, in both planes, adding where
-neighbors share a node, and each <m>g<sub>e</sub></m> goes into the blocks between the planes. The disk
-and the supports add their own terms at their nodes. A shaft with mass is reduced to the stations and its
-own lowest modes before any of this is solved (see <i>Keeping a shaft with mass fast</i>).</p>
-<p><b>On the defaults with <i>Shaft mass</i>.</b> The shaft is cut into 8 elements of
-<m>L<sub>e</sub></m> = 62.5 mm, so <m>12EI/L<sub>e</sub>³</m> = 4.83 MN/m. Its mass per length is
-0.6165 kg/m. For a rigid shift, [1, 0, 1, 0], <m>m<sub>t</sub></m> gives the element's mass, 0.0385 kg,
-and the eight together give the shaft's 0.308 kg. The diagonal of <m>m<sub>r</sub></m> is 0.52% of
-<m>m<sub>t</sub></m>'s on the deflections and 2.2% on the slopes, so rotary inertia barely matters in so slender a shaft. Its polar inertia,
-3.85 × 10<sup>−6</sup> kg·m² in all, is 0.3% of the disk's. Shear matters even less. Over one element,
-<m>φ<sub>s</sub></m> = 0.056. But the shaft bends over its whole span, and over the span
-<m>φ<sub>s</sub></m> is 0.00088. That is how much shear would add to the midspan deflection, and it would
-lower the critical speed by less than 0.05%. The 36 DOFs of the 9 nodes in both planes reduce to the 8
-stations' and two shaft modes per plane, which makes 12 DOFs and 24 states.</p>
-
-<h3><a name="solving"></a>Solving: modes that move with the speed</h3>
-<p>Try <m>q = ψe<sup>st</sup></m>, as for any linear system:</p>
-<eq>\bigl(s^2M + s(C + \Omega G) + K + \Omega H\bigr)\psi = 0</eq>
-<p>This is a <b>quadratic eigenvalue problem</b>, and three things make it harder than the chain's
-<m>(K − ω²M)ψ = 0</m>.</p>
-<ul>
-<li><b>It changes with the speed.</b> <m>Ω</m> sits in the coefficients, so every speed is a new problem, and
-a Campbell diagram is hundreds of them.</li>
-<li><b>It is not symmetric.</b> <m>G</m>, <m>H</m> and any cross-coupling are skew. So there are no real
-modes that <m>M</m> and <m>K</m> both make orthogonal. The modes are complex, and adding them up the way
-the earlier pages did (modal superposition) no longer works.</li>
-<li><b>The damping is not proportional.</b> The dampers are at the supports, not spread like <m>M</m> or
-<m>K</m>, so even at rest the modes are complex (see <a href="page:state_page#complex-shapes">complex
-shapes</a> on the State-space modes page).</li>
-</ul>
-<p><b>State space.</b> With the state <m>Z</m> = [<m>q</m>, <m>q̇</m>] the problem becomes a standard one,
-<m>Ż = A(Ω)Z + Bu</m>, with 0 and 1 the zero and identity blocks:</p>
-<eq>A(\Omega) = \begin{bmatrix} 0 & 1 \\ -M^{-1}(K + \Omega H) & -M^{-1}(C + \Omega G) \end{bmatrix}</eq>
-<p>On the defaults it is 16 × 16, and its 16 eigenvalues come as 8 conjugate pairs, one pair a mode. Each
-<m>s = −ζ|s| ± i|s|√(1 − ζ²)</m> gives the mode's damped frequency and damping ratio, and its eigenvector's
-x and y parts say which way it whirls. At 3000 rpm the first pair is <m>s</m> = −7.714 ± 165.9i 1/s:
-26.40 Hz, <m>ζ</m> = 0.0464. It comes twice, once whirling forward and once backward, since the midspan
-disk does not tilt in this mode.</p>
-<p><b>Left and right eigenvectors.</b> Because <m>A</m> is not symmetric, each mode has two vectors. The
-right eigenvector, <m>Aψ<sub>j</sub> = s<sub>j</sub>ψ<sub>j</sub></m>, is how the mode moves. The left one,
-<m>ψ̃<sub>j</sub><sup>T</sup>A = s<sub>j</sub>ψ̃<sub>j</sub><sup>T</sup></m>, is how much a force at each
-DOF excites it. They are biorthogonal: <m>ψ̃<sub>i</sub><sup>T</sup>ψ<sub>j</sub></m> = 0 unless
-<m>i = j</m>. So a state splits into modes, <m>Z = Σψ<sub>j</sub>η<sub>j</sub></m> with
-<m>η<sub>j</sub> = ψ̃<sub>j</sub><sup>T</sup>Z/ψ̃<sub>j</sub><sup>T</sup>ψ<sub>j</sub></m>, and each mode's
-coordinate obeys <m>η̇<sub>j</sub> = s<sub>j</sub>η<sub>j</sub></m> plus its share of the force. For a
-rotor with symmetric <m>M</m>, <m>C</m> and <m>K</m>, the left vectors have a meaning of their own.
-Transposing the equations flips the sign of <m>G</m> and <m>H</m>, as reversing the spin does. So the
-left eigenvectors at <m>Ω</m> (in the second-order form above) are the right ones at −<m>Ω</m>. Reversing
-the spin swaps forward and backward whirl, so a forward mode is excited through the shape of its mirror
-backward one. At 3000 rpm the defaults' conical mode whirls backward at 271.5 Hz and forward at 368.0 Hz.
-At −3000 rpm the same two frequencies come back, with the directions swapped.</p>
-<p><b>What the page actually solves.</b> It never adds up modes. The steady 1X response solves the
-dynamic stiffness at each speed directly,
-<m>(K + ΩH − Ω²M + iΩ(C + ΩG))Q = F</m>. The time response steps the state exactly. The modes are for the
-Campbell diagram, the stability map and the modes table.</p>
-<p><b>Following a mode through the speeds.</b> At each speed the eigenvalues come out sorted by frequency,
-and nothing says which belongs to which branch at the last speed. Where two branches truly cross (a
-forward and a backward one, which do not interact on an isotropic rotor), sorting by frequency swaps their
-labels there. Where two modes that do interact approach, they <b>veer</b> instead: they come close, trade
-shapes and turn away without crossing. Telling the two apart takes the shapes, by comparing each mode's
-shape with those at the speed before. The page draws each speed's modes as dots, colored by their whirl
-ratio, so no line has to choose. It finds a critical speed where a frequency-sorted branch meets the 1X
-line, then closes in on it with secant steps on <m>2πf(Ω) − Ω</m>.</p>
-<p><b>Stepping it in time.</b> A rotor's model is stiff: its journals on stiff supports or oil films, and a
-shaft's higher modes, have frequencies far above anything the speed drives. An explicit integrator's step
-has to stay below about 2/<m>ω</m> of the fastest of them, or it blows up. The exact first-order-hold
-update (see <a href="page:integration_page#exact">The exact update</a>, Numerical integration page) is
-stable at any step, so the step only has to resolve what the rotor does (see <i>Numerics</i>).</p>
-
-<recap problems="gyro-matrix">
-<li>The gyroscopic moment is the spin's angular momentum turned by the disk's tilt: a skew term <m>ΩG</m> that grows with the speed (Lagrange's equations give the same).</li>
-<li><m>M</m>, <m>C</m>, <m>G</m>, <m>K</m> and <m>H</m> are assembled part by part, and beam elements give the shaft its own mass and its higher modes.</li>
-<li>The modes come from a quadratic eigenvalue problem that changes with the speed and isn't symmetric: complex modes, found again at every speed.</li>
-</recap>
-
-<h2>3. Measuring the response</h2>
-
-<h3><a name="run-up"></a>Run-up and coast-down: Bode and polar plots</h3>
-<p>On a real machine the response is measured as the speed changes. A <b>keyphasor</b>, a once-per-turn
-mark on the shaft, starts each revolution as it passes +x. (The heavy spot is at the mark unless you move
-it.) A <b>tracking filter</b> takes the 1X component over one revolution:</p>
-<eq>V = \frac{1}{\pi}\int x(\varphi)\,\mathrm{e}^{-\mathrm{i}\varphi}\,\mathrm{d}\varphi, \qquad x \approx |V|\cos(\varphi + \arg V)</eq>
-<p>|V| is the 1X amplitude and <m>arg V</m> its <b>phase</b>, counted on this page as a lead (see below): the
-probe's positive peak comes when the shaft has turned <m>−arg V</m> past the keyphasor, so a lag shows as a
-negative phase. The <b>Bode plot</b> draws both against speed. The <b>polar plot</b> draws <m>V</m> as a point, its
-angle the phase, counter-clockwise from the keyphasor at 0°: a lag turns it clockwise. In steady state,
-through a lightly damped critical speed, <m>V</m> traces very nearly a circle, at −90° (lagging 90°) near the
-critical. A probe in <m>y</m> reads 90° less than one in <m>x</m> on a circular orbit, since the shaft turns 90° more
-before the high spot reaches it.</p>
-<h3><a name="phase-convention"></a>Which way phase is counted</h3>
-<p>An angle on a rotor can be counted either way round, and both ways are in use. This page counts every
-angle one way: <b>counter-clockwise, the way the shaft turns</b>, seen from beyond bearing B, as the polar
-plots' keys show (an arrow for the rotation and one for a positive phase, from the keyphasor mark at 0°). A
-reading's phase is a <b>lead</b>, <m>arg V</m>: positive if the probe's peak comes before the mark passes,
-negative, a lag, if after. The heavy spot's angle, a weight's, the bow's and every other on the rotor count
-from the keyphasor mark the same way. Solvers count like this: they write the response as
-<m>x = Re(X e<sup>iΩt</sup>)</m>, so <m>arg X</m> is a lead, and the phase plots elsewhere in the course fall as the
-response lags.</p>
-<p>Field instruments mostly count the other way. A balancing instrument times the probe's peak after the
-keyphasor's pulse and calls that delay the <b>phase lag</b>, positive. Its polar plot runs clockwise,
-against the rotation, and weights are placed by angles counted against the rotation from the mark, so
-that the plot lies over the machine. To convert, lag = −lead, or 360° − lead for an angle between 0° and
-360°; an angle against the rotation is 360° minus the same angle with it. A plot drawn one way is the
-other's mirror image, flipped about its 0° line.</p>
-<p>Either works if the readings and the weights are counted the same way. Then, read at an <m>x</m> probe
-beside the keyphasor (0° here), a reading points at the high spot, and below the critical, where the high
-spot is near the heavy spot, the correction lands about opposite the reading. Mixed, the numbers mislead.
-Take the defaults with the heavy spot at 60°, read at the disk at 1200 rpm with a 0.5 g trial at 30°. Here
-the reading as found is 26.6 µm ∠ 51° (a lead: 9° behind the heavy spot) and the correction 1.00 g at
-20 mm, 240°: opposite the high spot. A field instrument shows the same reading as 309° of lag and puts the
-correction at 120° against the rotation: 189° from the reading, opposite again. But read 309° of lag beside
-a weight at 240° with the spin, and the weight looks only 69° from the reading, though it sits opposite the
-high spot. So each tab here says how it counts, and so should any balancing record.</p>
-<p>Swept through a critical at a finite rate, the response differs from the steady state in four
-ways:</p>
-<ul>
-<li><b>The transient peak is lower than the steady-state one, and lower the faster the ramp.</b> The
-whirl builds up with the mode's time constant, <m>1/(ζω<sub>c</sub>)</m>. A ramp at <m>Ω̇</m> (rad/s²) crosses the
-half-power band <m>2ζω<sub>c</sub></m> in <m>2ζω<sub>c</sub>/Ω̇</m>. So the ramp is slow enough to reach the
-steady-state peak only when <m>Ω̇/ω<sub>c</sub>²</m> is well below <m>2ζ²</m>. With the defaults (<m>ζ</m> = 0.046,
-<m>2ζ²</m> = 0.0043, the peak 217 µm at 1589 rpm), sweeping 800 to 2400 rpm, a run-up at 100 rpm/s
-(<m>Ω̇/ω<sub>c</sub>²</m> = 0.0004) peaks at 100% of it. At 500 rpm/s (0.0019) it peaks at 95%, at
-2000 rpm/s at 78%, and at 5000 rpm/s (0.019) at about 60%.</li>
-<li><b>The peak comes after the critical speed on a run-up, and before it on a coast-down.</b> The
-response lags the sweep. At 500 rpm/s the run-up peaks at 1672 rpm (82 rpm late) and the coast-down at
-1498 rpm (92 rpm early). At 5000 rpm/s they peak some 350 rpm late and 250 to 350 rpm early. (That fast,
-the speed changes by 160 rpm in one revolution near the critical, so the tracked curve is coarse: one
-point per revolution.) The coast-down peaks lower, at 87% of the steady-state peak at 500 rpm/s and about
-50% at 5000 rpm/s, because its peak comes at a lower speed, where the unbalance force <m>UΩ²</m> is smaller.</li>
-<li><b>Beating just past the critical.</b> The whirl built up at the critical speed rings on as free
-vibration at the natural frequency <m>ω<sub>c</sub></m>, while the unbalance keeps driving at <m>Ω</m>. The two beat
-at <m>Ω − ω<sub>c</sub></m>, faster as the speed moves on. So the 1X amplitude wobbles after the peak. The
-largest displacement over each revolution (the dots) wobbles more, since it includes the free vibration
-in full. On the polar plot the tracked vector loops around the steady-state circle.</li>
-<li><b>The parameter that matters is <m>Ω̇/ω<sub>c</sub>²</m>, against <m>ζ</m>.</b> Measure time in units of
-<m>1/ω<sub>c</sub></m>, and a single mode accelerated through resonance has only two parameters left: <m>ζ</m> and the
-dimensionless acceleration <m>Ω̇/ω<sub>c</sub>²</m>. So the ratio of the transient peak to the steady-state
-one, and how far the peak is shifted, depend on these alone. F. M. Lewis first worked this out <cite>lewis-1932</cite>, and much later work on passage through
-resonance builds on it.</li>
-</ul>
-<p><b>On the page.</b> <i>Run up and coast down</i> ramps to the first speed and waits for the
-start-up transient to die away. It then runs up to the second speed and back at the ramp rate, tracking
-each revolution. Tick <i>Hold earlier sweeps</i> to compare ramp rates. The summary under the Bode plot
-gives each sweep's peak against the steady-state one, and how many rpm away from it the peak came.</p>
-
+<h2>1. Measuring by spectra</h2>
 <h3><a name="waterfall"></a>Waterfall and cascade plots</h3>
 <p>A spectrum analyzer on a machine takes the spectrum of a block of signal, then of the next, and so
 on. Stacked against time the spectra make a <b>waterfall</b> plot; against the speed during a run-up or
@@ -531,153 +42,7 @@ speed. The Bode plot's once-per-revolution 1X vector is that kind of measurement
 blocks of 0.5 s by default, each starting halfway through the last. <i>Tap the disk every</i> taps it as
 it runs.</p>
 
-<recap problems="ramp-rate">
-<li>A tracking filter takes each revolution's 1X: the Bode plot draws its amplitude and phase against speed, the polar plot its vector, nearly a circle through a critical.</li>
-<li>Swept at a finite rate, a run-up peaks lower and later than the steady state and a coast-down lower and earlier; <m>Ω̇/ω<sub>c</sub>²</m> against <m>2ζ²</m> says how much.</li>
-<li>A waterfall or cascade stacks spectra against time or speed: the 1X ridge moves with the speed, a free whirl stays at its frequency.</li>
-</recap>
-
-<h2>4. Once-per-revolution forces and balancing</h2>
-
-<h3>Other 1X sources: a bent shaft and a skewed disk</h3>
-<p>Unbalance is not the only thing that turns with the shaft. Anything fixed to the rotor and off its
-axis drives it once per revolution, and two more are common.</p>
-<p><b>A bent shaft (initial bow).</b> A shaft can keep a bend: a thermal bow after a hot shutdown, a sag
-left after standing, or a bent repair. Say it is <m>δ<sub>b</sub></m> at the disk, in the shape a load at the
-disk would give. Its elastic force is <m>K<sub>shaft</sub>(q − q<sub>bow</sub>)</m>, so the bow acts as a force
-<m>K<sub>shaft</sub>q<sub>bow</sub></m> turning with the shaft, <m>kδ<sub>b</sub></m> at the disk. Unlike the
-unbalance's <m>meΩ²</m>, it does not grow with speed. For the classic Jeffcott rotor, with the heavy spot at the
-mark,</p>
-<eq>(k - m\Omega^2 + \mathrm{i}c\Omega)\,X = me\Omega^2 + k\delta_b\,\mathrm{e}^{\mathrm{i}\beta_b}</eq>
-<p>with <m>β<sub>b</sub></m> the bow's angle from the mark. So:</p>
-<ul>
-<li><b>At low speed the probes read the bow itself.</b> The shaft just carries its bend round: the
-<i>slow-roll runout</i>. The bow's forces on the disk and the journals balance, so the bearings carry
-nothing. The 1X response starts at <m>δ<sub>b</sub></m>, not at zero, and on the polar plot the curve starts at
-the bow vector, not at the origin.</li>
-<li><b>Well above the critical the disk's whirl dies away.</b> The disk stays on the bearings' axis, and
-the shaft bends round it to cancel the bow. The unbalance's response, by contrast, tends to <m>e</m>.</li>
-<li><b>With an unbalance, the angle between them decides.</b> In phase they add: with the defaults and
-<m>δ<sub>b</sub></m> = 20 µm, the peak doubles to 435 µm. Opposite (<m>β<sub>b</sub></m> = 180°), the bow's response falls with
-speed while the unbalance's grows, and they cancel at one speed, where <m>meΩ² = kδ<sub>b</sub></m> in the
-classic case. Choose <m>δ<sub>b</sub> = e</m>, opposite, and the disk's center of mass sits exactly on the
-bearings' axis. Then nothing whirls at any speed, and the probe reads a steady 20 µm, the bow.</li>
-</ul>
-<p>Measured from its bent shape, the shaft's deflection <m>Y = X − δ<sub>b</sub>e<sup>iβ<sub>b</sub></sup></m> obeys
-<m>(k − mΩ² + icΩ)Y = (me + mδ<sub>b</sub>e<sup>iβ<sub>b</sub></sup>)Ω² − icΩδ<sub>b</sub>e<sup>iβ<sub>b</sub></sup></m>. Relative to
-its bow, the shaft sees the disk's mass carried round on the bow: an unbalance <m>mδ<sub>b</sub></m>. The last term
-is a damper on the disk itself dragged round the bow; here the damping is at the bearings, which the bow
-doesn't move, so it drops out. The probe adds the bow itself, as runout. With the disk at midspan the bow is
-flat there, so the unbalance is all of it, and one weight can take out
-every force the bow makes, at every speed, but not the runout. That is why the <b>slow-roll vector is
-subtracted</b> from the 1X readings before balancing (see <i>Single-plane balancing</i> below).</p>
-<p>Off center, the bow also tilts the disk, by the bowed shaft's slope <m>θ<sub>b</sub></m> there. The disk's
-inertia carried round on that tilt is a skew (see <i>A skewed disk</i> below), a moment
-<m>(I<sub>d</sub> − I<sub>p</sub>)θ<sub>b</sub>Ω²</m>, and one weight cannot cancel a moment at every speed. On
-the defaults' light disk it is tiny: at <m>a</m>/<m>L</m> = 0.3, a 20 µm bow balanced at 1200 rpm leaves at most
-0.08 µm beyond the runout up to 6000 rpm, and none at all with <m>I<sub>d</sub> = I<sub>p</sub></m>.</p>
-<p><b>A skewed disk (couple unbalance).</b> A disk mounted out of square has its principal axis tilted by
-<m>τ</m> from the shaft's. Its inertia acts on its own axis, so spinning it takes a moment
-<m>(I<sub>d</sub> − I<sub>p</sub>)τΩ²</m> that turns with the shaft. That is the unbalance force's form, with <m>U</m>
-replaced by <m>(I<sub>d</sub> − I<sub>p</sub>)τ</m>. A thin disk (<m>I<sub>p</sub> &gt; I<sub>d</sub></m>) is pushed
-toward square to the spin axis: as <m>Ω</m> → ∞ the shaft bends at the disk by <m>−τ</m>, and the disk spins flat. A
-long rotor (<m>I<sub>d</sub> &gt; I<sub>p</sub></m>) is pushed the other way, and its forward conical mode can
-then meet the 1X line. At midspan on identical bearings the skew only tilts the disk. Move the disk off
-center and the tilt and the translation couple, so the skew moves the disk too. A <i>static</i>
-unbalance (the mass off the axis) can be corrected by one weight in one plane. A <i>couple</i>
-unbalance needs two weights in two planes, equal and opposite.</p>
-
-<h3><a name="single-plane"></a>Single-plane balancing</h3>
-<p>Balancing puts a weight on the rotor to cancel its unbalance. Where the heavy spot is cannot be seen,
-and the phase lag between it and the high spot depends on the speed. So it is found from measurements, by
-<b>influence coefficients</b>:</p>
-<ol>
-<li>Turn slowly and read the 1X vector: the <b>slow roll</b> <m>V<sub>s</sub></m>, runout that no unbalance
-causes (a bow, or on a real machine a scratch or a magnetic spot on the probe's track).</li>
-<li>Run at the balancing speed and read the vector <b>as found</b>, <m>V<sub>0</sub></m>.</li>
-<li>Stop, add a known <b>trial weight</b> <m>T</m> (mass × radius, at an angle from the keyphasor mark), run
-again and read <m>V<sub>1</sub></m>. The rotor is linear, so the weight's effect is <m>V<sub>1</sub> − V<sub>0</sub></m>,
-and the <b>influence coefficient</b> is <m>α = (V<sub>1</sub> − V<sub>0</sub>)/T</m>: microns, and degrees of
-phase, per g·mm of weight.</li>
-<li>Take the trial off, put on the <b>correction</b> <m>W<sub>c</sub> = −(V<sub>0</sub> − V<sub>s</sub>)/α</m>,
-then run and check.</li>
-</ol>
-<p>All the quantities are vectors (complex numbers). A reading's angle is its phase lead from the
-keyphasor, and a weight's is its angle on the rotor from the mark, both counter-clockwise, the way the
-shaft turns (<a href="#phase-convention">Which way phase is counted</a> says why, and how to convert to
-the lag most instruments show). Read at the <m>x</m> probe below the critical, the correction lands about
-opposite the reading. A trial weight should change the reading by a good
-fraction (30% or more) without making the rotor unsafe to run. For an unbalance at the disk alone, the
-one weight balances the rotor at every speed, since unbalance and weight both make forces growing as <m>Ω²</m>
-at the same place.</p>
-<p><b>Why the slow roll is subtracted.</b> Take the defaults with a bow of 20 µm at 90°, read at the
-disk, balancing at 1200 rpm. The disk reads 20 µm at 100 rpm, 52 µm at 1200 rpm and 293 µm at the
-critical. With the slow roll subtracted, the correction is 1.41 g at 20 mm, 225°. It cancels both the
-unbalance and the bow's <m>mδ<sub>b</sub></m>, and from then on the disk reads about 20 µm at every speed: the
-runout alone, with no force behind it. Balanced on the raw reading instead, the weight (1.95 g at 243°)
-zeroes the reading at 1200 rpm by leaving the rotor out of balance: 162 µm at the critical, 41 µm at
-3000 rpm. A bowed rotor cannot be made to read zero at every speed with one weight.</p>
-<p>Taking the slow roll too fast spoils the balance. At 300 rpm the reading already holds some
-unbalance response, so the weight comes out a little light (1.37 g instead of 1.41 g). At the critical
-the disk then moves 8.6 µm beyond its runout, against 0.9 µm with the slow roll taken at 100 rpm. The
-total readings there hide this: 16.6 µm looks better than 19.5 µm only because the leftover unbalance's
-response happens to partly cancel the runout. Judge a balance by the motion beyond the slow roll,
-<m>|V − V<sub>s</sub>|</m>, not by the total.</p>
-<p><b>What one plane cannot do.</b> A weight in the disk's plane makes a force, and a skewed disk makes
-a moment. Off center, both move the disk. So a single weight can cancel the reading at the balancing
-speed, but not at every speed. With <m>a</m>/<m>L</m> = 0.3 and a skew of 0.5°, balanced at 1200 rpm, the 72 µm at
-the critical falls only to 5.7 µm, and 9 µm is left at 6000 rpm. A couple unbalance needs <b>two-plane
-balancing</b>, with weights in two planes and the influence coefficients forming a 2 × 2 matrix.</p>
-<p><b>On the page.</b> The <i>Balancing</i> tab takes the readings in order. <i>Subtract slow roll</i>
-chooses whether the correction uses <m>V<sub>0</sub> − V<sub>s</sub></m> or <m>V<sub>0</sub></m>, and <i>Mystery
-unbalance</i> hides the heavy spot for you to find.</p>
-
-<h3>Two-plane balancing</h3>
-<p>A rigid body's unbalance is a force and a couple, so canceling it takes two weights in two planes,
-and two probes to see it. The procedure is the single-plane one with vectors. Read the slow roll
-<m>V<sub>s</sub></m> and the readings as found, <m>V<sub>0</sub></m> (one per probe). Put the trial weight <m>T</m> in plane 1
-alone and read <m>V<sub>1</sub></m>, then move it to plane 2 and read <m>V<sub>2</sub></m>. Each trial run gives a
-column of the <b>influence matrix</b>:</p>
-<eq>\alpha_{ij} = \frac{(V_j - V_0)_i}{T},</eq>
-<p>and the correction</p>
-<eq>W_c = -\alpha^{-1}(V_0 - V_s)</eq>
-<p>That is a weight for each plane, with both trials taken off. With more probes than planes, the same
-formula gives the least-squares weights.</p>
-<p><b>Where the planes are matters.</b> Take the same rotor as above (<m>a</m>/<m>L</m> = 0.3, skew 0.5°, the default
-20 g·mm unbalance), with probes at the two bearings, balanced at 1200 rpm and read at the disk. Every
-weight below is a mass at a 20 mm radius.</p>
-<ul>
-<li><b>On the disk's faces</b>, 40 mm apart: 7.32 g at 180° and 6.32 g at 0°. They are nearly equal and
-opposite, so mostly a couple. Together they make a force and a moment on the disk, the same form as the
-unbalance and the skew, so they cancel both exactly. The rotor is then balanced at <i>every</i> speed:
-the 72 µm at the critical falls to nothing, as does the 13.6 µm at 6000 rpm.</li>
-<li><b>On the shaft</b>, 50 mm either side of the disk: 3.23 g and 2.22 g, almost what faces 100 mm apart
-would need (3.23 g and 2.23 g). But the shaft between them and the disk bends, so they are not quite a
-force and a couple on the disk. Both probes read zero at 1200 rpm, and 2.7 µm is left at the critical,
-1.2 µm at 6000 rpm.</li>
-<li><b>On the shaft near the bearings</b> (20 and 480 mm): small weights, 1.25 g and 0.33 g, since the
-planes are far apart. But the forces are now far from the unbalance. The probes read zero at 1200 rpm,
-yet at the critical the disk still reads 12.8 µm. A flexible rotor balanced away from its unbalance is
-balanced only at the balancing speed. (With more planes it can be balanced at more speeds: <i>modal
-balancing</i> puts a set of weights against each mode in turn.)</li>
-</ul>
-<p><b>Planes close together are hard to tell apart.</b> A weight in one face of the disk moves the
-probes almost as one in the other face does, so the columns of <m>α</m> are nearly parallel. Their difference,
-which is what the couple acts through, is small, and dividing by it inflates the weights and any error in
-the readings. The <b>condition number</b> of <m>α</m> measures this: 27.6 for faces 40 mm apart, 11 at 100 mm,
-1.5 for planes near the bearings. With 1% random error in every reading (the simulation's readings have
-none), faces 40 mm apart leave a median of about 18 µm at the critical instead of 0, and faces 100 mm
-apart about 8 µm. Real balancing machines put the planes as far apart as the rotor allows.</p>
-<p><b>On the page.</b> Choose <i>Two planes</i> on the <i>Balancing</i> tab, on the disk's faces or on
-the shaft.</p>
-
-<recap problems="balance">
-<li>Anything fixed to the rotor off its axis drives 1X: unbalance, a bent shaft, a skewed disk.</li>
-<li>Single-plane balancing reads the 1X vector with and without a trial weight; the influence coefficient then gives the weight that cancels it.</li>
-<li>A rigid rotor's unbalance is a force and a couple: two weights in two planes, read by two probes through an influence matrix.</li>
-</recap>
-
-<h2>5. Gravity, and stiffness that turns</h2>
+<h2>2. Gravity, and stiffness that turns</h2>
 
 <h3>Gravity on a horizontal rotor</h3>
 <p>Laid horizontal, the rotor carries its own weight. The disk's mg bends the shaft, and the bearings'
@@ -751,9 +116,9 @@ reading is</p>
 <eq>V = \alpha_+ U + \alpha_-\bar{U}</eq>
 <p>with Ū the complex conjugate of <m>U</m>, and <m>α<sub>−</sub></m> = 0 on a round shaft. One trial weight cannot
 find two coefficients, so the single influence coefficient of <i>Single-plane balancing</i> is wrong.
-Two trials at right angles, <m>T</m> and iT, reading <m>V<sub>1</sub></m> and <m>V<sub>2</sub></m>, find both:</p>
-<eq>\alpha_+ = \frac{(V_1 - V_0) - \mathrm{i}(V_2 - V_0)}{2T},</eq>
-<eq>\alpha_- = \frac{(V_1 - V_0) + \mathrm{i}(V_2 - V_0)}{2\bar{T}}</eq>
+Two trials at right angles, <m>W<sub>t</sub></m> and <m>iW<sub>t</sub></m>, reading <m>V<sub>1</sub></m> and <m>V<sub>2</sub></m>, find both:</p>
+<eq>\alpha_+ = \frac{(V_1 - V_0) - \mathrm{i}(V_2 - V_0)}{2W_t},</eq>
+<eq>\alpha_- = \frac{(V_1 - V_0) + \mathrm{i}(V_2 - V_0)}{2\bar{W}_t}</eq>
 <p>The correction then solves <m>α<sub>+</sub>W<sub>c</sub> + α<sub>−</sub>W̄<sub>c</sub></m> = −ΔV, with
 <m>ΔV = V<sub>0</sub> − V<sub>s</sub></m>. With its conjugate that is two equations for <m>W<sub>c</sub></m> and
 <m>W̄<sub>c</sub></m>:</p>
@@ -851,13 +216,13 @@ with its mouth's angle from the keyphasor mark and its place along the shaft. Un
 hold it open, as a sawn notch. The 3D view draws it as a dark tick on the shaft, pointing at its mouth,
 thick while it is open.</p>
 
-<recap problems="">
+<recap problems="gravity-critical">
 <li>On a round shaft gravity only moves the equilibrium: the rotor whirls about its sagged position.</li>
 <li>A shaft stiffer one way than the other (a two-pole rotor, a keyway) turns its stiffness with it, so its weight drives 2X, with a resonance at half a critical.</li>
 <li>A crack is a hinge that opens and closes as the shaft turns: under gravity it too drives 2X and above.</li>
 </recap>
 
-<h2>6. Stability</h2>
+<h2><a name="stability"></a>3. Stability</h2>
 
 <h3><a name="cross-coupling"></a>Cross-coupling and internal damping</h3>
 <p>Everything so far is forced vibration. The unbalance drives the rotor, and however hard it shakes at a
@@ -876,14 +241,14 @@ the orbits are circles, this balance is exact, with <m>ω</m> the whirl frequenc
 is <m>k<sub>xy</sub></m> = 16,419 N/m at both bearings, exactly <m>cω</m> for their 100 N·s/m at 26.13 Hz.</p>
 <p><b>Oil whirl and oil whip.</b> In a real fluid-film bearing <m>k<sub>xy</sub></m> is not constant. The oil
 film is dragged round at a fraction <m>λ</m> of the shaft's speed, so the bearing's damping <m>c</m> acts on the
-journal's motion relative to the swirling oil. Oil carried round at <m>λΩ</m> moves at <m>λΩJq</m>, with <m>J</m> turning <m>x</m>
+journal's motion relative to the swirling oil. Oil carried round at <m>λΩ</m> moves at <m>λΩR<sub>90</sub>q</m>, with <m>R<sub>90</sub></m> turning <m>x</m>
 toward <m>y</m>, so</p>
-<eq>f = -c(\dot{q} - \lambda\Omega Jq) = -c\dot{q} + \lambda c\Omega Jq</eq>
+<eq>f = -c(\dot{q} - \lambda\Omega R_{90}q) = -c\dot{q} + \lambda c\Omega R_{90}q</eq>
 <p>The second term is <m>f<sub>x</sub> = −λcΩy</m>, <m>f<sub>y</sub> = +λcΩx</m>: a cross-coupling
 <m>k<sub>xy</sub> = λcΩ</m> that grows with the speed. The oil sticks to the turning journal and to the still
 bearing, so <m>λ</m> is about ½: exactly ½ in short-bearing theory, and just under it (about 0.42 to 0.48) in
 real plain bearings. If a bearing's dampers differ in <m>x</m> and <m>y</m>, the same algebra with the damping matrix
-<m>C</m> gives the cross-coupled stiffness <m>−λΩCJ</m>. The page takes <m>k<sub>xy</sub> = λcΩ</m> with <m>c</m> the mean of the
+<m>C</m> gives the cross-coupled stiffness <m>−λΩCR<sub>90</sub></m>. The page takes <m>k<sub>xy</sub> = λcΩ</m> with <m>c</m> the mean of the
 two, which is the same for equal dampers.</p>
 <p>The energy balance above then reads <m>λcΩ</m> against <m>cω</m>. The forward whirl at <m>ω</m> grows once <b><m>λΩ</m> &gt;
 <m>ω</m></b>, the oil's swirl outrunning the whirl, whatever the damping. With <m>λ</m> = ½ the rotor goes unstable at
@@ -906,7 +271,7 @@ critical speed (<m>ω &gt; Ω</m>) internal damping damps the whirl like any oth
 turns faster than it whirls, and the bend moves backward through the shaft. The internal damping force
 then points forward along the orbit, and it drives the whirl.</p>
 <p>That is the swirl's algebra again, with the whole shaft turning (<m>λ</m> = 1): the damper acts on
-<m>q̇ − ΩJq</m>, the bending rate seen from the shaft. In fixed coordinates it gives ordinary damping
+<m>q̇ − ΩR<sub>90</sub>q</m>, the bending rate seen from the shaft. In fixed coordinates it gives ordinary damping
 <m>c<sub>i</sub>q̇</m> plus a cross-coupling <m>k<sub>xy</sub> = c<sub>i</sub>Ω</m>, the <m>ΩH</m> of the equations. On a
 forward circle at <m>ω</m>, an external damper <m>c<sub>e</sub></m> and the <m>c<sub>i</sub>q̇</m> take out
 <m>2π(c<sub>e</sub> + c<sub>i</sub>)ωr<sub>w</sub>²</m> per cycle, and the cross-coupling puts in
@@ -930,7 +295,7 @@ modes in and near the running range: the defaults' lightly damped conical mode, 
 <p><b>Beyond the onset</b> a tap, or just the unbalance's start-up transient, sets off a whirl that
 grows exponentially at the mode's own natural frequency, not at the speed: a <b>subsynchronous</b> whirl.
 With <m>c<sub>i</sub></m> = 20 N·s/m at 5,000 rpm it is at 26.9 Hz (0.32×), growing ×e every 0.28 s, while the
-unbalance still turns at 83 Hz. No balancing removes it. The <b>full spectrum</b> transforms <m>w = x + iy</m> of
+unbalance still turns at 83 Hz. No balancing block_length removes it. The <b>full spectrum</b> transforms <m>w = x + iy</m> of
 the orbit, forward whirl at positive frequencies and backward at negative. The unbalance shows at +1X,
 and the instability as a growing line below it on the forward side. The model is linear, so the whirl
 would grow for ever. In a machine it grows until something rubs, or the bearing's nonlinearity holds it to
@@ -1122,13 +487,13 @@ geared machine's model the mesh spring joins the torsional DOFs to the lateral o
 mode mix, and a torsional resonance can show at the bearings, and a lateral one in the torque. Neither
 this page nor the Torsional page models that coupling.</p>
 
-<recap problems="">
+<recap problems="oil-whip internal-onset oil-damping">
 <li>Cross-coupled stiffness, from oil films, seals or internal damping, can make a free whirl grow by itself: above an onset speed the rotor is unstable, whatever its balance.</li>
 <li>Oil swirling round at a fraction <m>λ</m> of the speed drives the forward whirl once <m>λΩ</m> passes its frequency, and more damping in the bearings doesn't move that onset.</li>
 <li>A fluid-film bearing's stiffness and damping come from Reynolds' equation and change with the speed; a magnetic bearing's come from its controller.</li>
 </recap>
 
-<h2>7. Rub</h2>
+<h2>4. Rub</h2>
 
 <h3><a name="rub"></a>Rotor–stator rub</h3>
 <p>Seals and casings sit close round a rotor. A ring round the disk, a radial clearance <m>δ<sub>c</sub></m> larger
@@ -1185,24 +550,12 @@ spiral: each revolution's 1X vector at the disk (in the probe's direction) and t
 when the speed settled. The ring is drawn round the disk in the 3D
 view and on its orbit. A ring needs a round shaft, with the oil films linearized.</p>
 
-<recap problems="">
+<recap problems="rub-whirl">
 <li>A ring pushes back only once the disk passes the clearance, and its friction drags the rim against its slip: enough of it flips the whirl backward, into dry whirl.</li>
 <li>A rub heats the shaft on one side and bows it; below the critical the bow feeds the rub (the Newkirk effect).</li>
 </recap>
 
-<h2>8. Numerics</h2>
-
-<h3>Why state space</h3>
-<p>Real modes and modal superposition need symmetric matrices, damping in proportion to them, and modes that
-do not change with the speed. The rotor has none of these (see <i>Solving: modes that move with the
-speed</i> in part 2), so it is solved in the first-order form <m>Ż = A(Ω)Z + Bu</m>. The eigenvalues of A
-give each mode's frequency, damping and whirl direction, and the time response is stepped exactly.</p>
-<p>As on the other pages, each step is the exact first-order-hold matrix-exponential update,
-<m>Z<sub>k+1</sub> = A<sub>d</sub>Z<sub>k</sub> + B<sub>0</sub>u<sub>k</sub> + B<sub>1</sub>u<sub>k+1</sub></m>, with
-<m>A<sub>d</sub> = e<sup>AΔt</sup></m> for a step <m>Δt</m>. It is stable however stiff the shaft. While the speed ramps, <m>A(Ω)</m> is
-updated every 2 ms of simulated time, and the unbalance force follows the exact angle <m>φ</m>, including the
-<m>Ω̇</m> term. The ramp's gyroscopic term <m>I<sub>p</sub>Ω̇θ</m> is left out: at 5000 rpm/s it is about 0.03% of the
-disk's tilt stiffness.</p>
+<h2>How the page computes it</h2>
 
 <h3>Stepping the whole film</h3>
 <p>The films' whole force is not linear, so no one <m>A<sub>d</sub></m> steps it. Each step is still the exact update, of
@@ -1236,121 +589,16 @@ steady state above (a frictionless one and one with <m>μ</m> = 0.1, to a part i
 a step four times finer. The steps run in Rust, at well under a microsecond each, so even a full rub
 runs in real time.</p>
 
-<h3>Keeping a shaft with mass fast</h3>
-<p>Every beam element adds modes. The highest are at tens of kHz, far above anything the rotor does at
-these speeds, but the time stepping would still have to resolve them. So the model is reduced the way
-the <i>Substructuring</i> page reduces a substructure (Craig–Bampton <cite>craig-bampton</cite>). The stations' DOFs are kept as
-they are. The rest of the shaft moves in the static shape they give it, which is all a massless shaft
-ever does, plus its lowest modes with the stations held, up to 1000 Hz. Those modes' amplitudes <m>ξ</m> join <m>q</m>,
-after the stations. The reduced model's modes are within 0.2% of the full element model's below 500 Hz,
-and within 1% up to 1000 Hz (60,000 rpm, the top of the speed range). With a massless shaft there are no
-such modes, and the reduction is exactly the Jeffcott model.</p>
-
-<h3><a name="worked-example"></a>Worked example: the defaults</h3>
-<p>Every number here can be read off the page as it opens.</p>
-<ol>
-<li><b>The critical speed by hand.</b> The 10 mm steel shaft, 0.5 m between bearings, has
-<m>EI</m> = 98.17 N·m², so <m>k<sub>s</sub> = 48EI/L³</m> = 37,699 N/m at midspan. The two supports
-of <m>k<sub>b</sub></m> = 50,000 N/m side by side give 100,000 N/m in series with it:
-<m>k<sub>eq</sub></m> = 27,378 N/m. With the 1 kg disk, <m>ω<sub>c</sub> = √(k<sub>eq</sub>/m)</m> =
-165.46 rad/s, 1580 rpm. The page's Campbell diagram puts the critical at 1584 rpm: the full model also has the journals' 0.1 kg
-each and the supports' dampers, which the estimate leaves out.</li>
-<li><b>The damping.</b> The modes table gives the first mode at 26.40 Hz with <m>ζ</m> = 0.0464, whirling
-forward and backward at the same frequency (the midspan disk does not tilt). Its log decrement is
-<m>δ = 2πζ/√(1 − ζ²)</m> = 0.292, well above API 684's 0.1.</li>
-<li><b>The unbalance response, one mass.</b> The disk's 20 µm eccentricity at 3000 rpm pulls with
-<m>meΩ²</m> = 1.97 N, turning with the shaft. There <m>r</m> = 3000/1584 = 1.894, and the one-mass formula
-gives <m>|X|</m> = 20 × 1.894²/√((1 − 1.894²)² + (2 × 0.0464 × 1.894)²) = 27.7 µm, lagging by 176.1°. The
-page reads 28.0 µm at 175.9° on the Bode plot. At 500 rpm (<m>r</m> = 0.3157) the formula gives 2.21 µm and
-1.9°, the page 2.22 µm and 1.8°.</li>
-<li><b>At the critical.</b> <m>X = e/(2iζ)</m> gives 20/(2 × 0.0464) = 216 µm, lagging 90°. The page gives
-217 µm at 1584 rpm, lagging 88°. Its damping is at the supports, not at the disk, so the one-mass model is
-close but not exact (see <i>Unbalance response</i>).</li>
-<li><b>The matrices.</b> The <i>Equations &amp; matrices</i> tab shows <m>K<sub>shaft</sub></m> as in part
-2, with 37.70 kN/m on <m>x<sub>D</sub></m>, and <m>G</m> holding only <m>I<sub>p</sub></m> = 1.25 ×
-10<sup>−3</sup> kg·m² between <m>θ<sub>x</sub></m> and <m>θ<sub>y</sub></m>. At 3000 rpm the first pair of
-eigenvalues of the 16 × 16 <m>A(Ω)</m> is −7.714 ± 165.9i 1/s.</li>
-</ol>
-
-<recap problems="">
-<li>The rotor's matrices aren't symmetric and change with the speed, so it's solved in state space and stepped exactly; the films' and the rub's forces go in as loads, found by Newton's method each step.</li>
-<li>A shaft with mass is reduced as a substructure (Craig–Bampton), so its highest modes don't slow the stepping.</li>
-</recap>
-
 <h2>Things to try</h2>
-<h3>1. Fundamentals</h3>
+<h3>1. Measuring by spectra</h3>
 <ol>
-<li>Ramp from 1000 to 3000 rpm at 500 rpm/s and watch the disk's orbit grow through 1584 rpm and shrink
-again toward the 20 µm eccentricity (28 µm at 3000 rpm), while the heavy spot swings round to the
-opposite side of the orbit. Then try 5000 rpm/s: the whirl has no time to build, and the peak is much
-lower.</li>
-<li>Set the target to 1584 rpm and read the phase: the heavy spot leads the high spot by about 90°.</li>
-<li>Pause near the critical speed and turn the 3D view: the shaft bows in one plane, which turns with the
-spin, rather than flapping back and forth.</li>
-<li>Bearing damping has an optimum. With the defaults the first mode has <m>ζ</m> = 0.046 at <m>c</m> = 100 N·s/m and
-0.089 at 400 N·s/m, but only 0.005 at 10,000 N·s/m. Dampers that stiff lock the journals, so the supports
-stop moving and nothing is left to damp. The critical speed then climbs toward the rigid-bearing
-value.</li>
-<li>Move the disk to <m>a</m>/<m>L</m> = 0.3. The first critical splits slightly, into 1731 rpm backward and 1737 rpm
-forward, and the disk's tilting mode splits strongly with speed (from 360 Hz at rest to 465 Hz forward and
-289 Hz backward at 6000 rpm). Tap the disk at speed and the orbit becomes a rosette.</li>
-<li>Load the <i>Overhung rotor</i> preset and look at the Campbell diagram: the first mode's forward and
-backward branches fan out from 14.5 Hz. Run up and coast down from 600 to 2000 rpm: one critical, at
-1284 rpm. Then set the disk's polar inertia <m>I<sub>p</sub></m> to a tiny value. With the gyroscopic moment gone,
-the critical drops to 870 rpm, the natural frequency at rest.</li>
-<li>Untick <i>Isotropic</i> and set <m>k<sub>x</sub></m> = 20,000 N/m and <m>k<sub>y</sub></m> = 80,000 N/m on A
-(B follows). The critical splits into 1365 rpm (horizontal) and 1668 rpm (vertical). Run between them,
-say at 1500 rpm, and the orbit is a backward ellipse (backward from about 1413 to 1632 rpm).</li>
-<li>Load the <i>Long shaft</i> preset and run up from 800 to 8000 rpm at 1000 rpm/s. Past 6582 rpm the
-shaft bends in its second mode, the one the dashed massless model doesn't have. Then set <i>Beam
-elements</i> to 2 and to 4, consistent and lumped, and watch the second critical move on the Campbell
-diagram.</li>
-</ol>
-<h3>2. The equations of motion</h3>
-<ol>
-<li>Set both supports' <m>k<sub>x</sub></m> to 10<sup>10</sup> N/m (with <i>Isotropic</i> ticked), run at
-6000 rpm and open the <i>Equations &amp; matrices</i> tab. The modes table lists the disk's tilt at 224.8 Hz
-backward and 424.8 Hz forward, 200 Hz apart. Set <m>I<sub>p</sub></m> to 6.25 × 10<sup>−4</sup> kg·m², the
-same as <m>I<sub>d</sub></m>: now they are 263.0 and 363.0 Hz, 100 Hz apart, since the gap is
-<m>(I<sub>p</sub>/I<sub>d</sub>)Ω</m>.</li>
-<li>On the same tab, look at <m>ΩG</m> as the speed rises: only the <m>θ<sub>x</sub></m>–<m>θ<sub>y</sub></m>
-entries are filled, equal and opposite. Tick <i>Shaft mass</i> and the shaft's own share appears beside
-them, on its modes' coordinates too.</li>
-</ol>
-<h3>3. Measuring the response</h3>
-<ol>
-<li>Run up and coast down from 800 to 2400 rpm at 500 rpm/s, then again at 5000 rpm/s with <i>Hold
-earlier sweeps</i> ticked, and compare them with the steady-state curve on the Bode and polar plots. Then
-raise the support damping to 400 N·s/m (<m>ζ</m> = 0.089, and the peak moves up to 1758 rpm). At 500 rpm/s the
-sweeps now come within a few percent of the steady-state peak (101% up, 96% down), since <m>2ζ²</m> has grown
-fourfold.</li>
 <li>Load the <i>Overhung rotor</i> preset, set the ramp rate to 200 rpm/s and tick <i>Tap the disk
 every</i> 0.5 s. Then set the target to 2,500 rpm and watch the <i>Waterfall</i> tab: the taps' peaks
 follow the dots of the forward and backward branches (backward from 14.5 down to 5.6 Hz), and the 1X ridge
 grows where it crosses the forward branch. Switch to <i>Time</i> and set a steady speed: the taps' peaks
 then stay at one frequency.</li>
 </ol>
-<h3>4. Once-per-revolution forces and balancing</h3>
-<ol>
-<li>Set the unbalance to 0 and the shaft bow to 20 µm. Turning slowly, the disk's orbit is 20 µm round,
-the bow. It peaks at 218 µm at the critical and falls to 8 µm at 3000 rpm (toward zero, not toward <m>e</m>).
-Run up and coast down and look at the polar plot: it starts at the bow vector.</li>
-<li>Put the 20 g·mm unbalance back and set the bow's angle to 180°: the disk's orbit stays at 20 µm at
-every speed. Now set the bow to 10 µm: the orbit dips to about 1 µm at 1116 rpm, where the bow and the
-unbalance cancel, and still peaks at 110 µm at the critical.</li>
-<li>Set the unbalance to 0 and skew the disk by 0.1°. At midspan only the disk tilts (watch it wobble in
-the 3D view). Move it to <m>a</m>/<m>L</m> = 0.3 and the disk whirls too, peaking at 14 µm at 1752 rpm.</li>
-<li>On the <i>Balancing</i> tab, press <i>Mystery unbalance</i> and balance the rotor in four steps: slow
-roll, as found, trial run, correct and check. The check should read well under 1% of the reading as
-found; <i>Reveal</i> then shows the unbalance you canceled.</li>
-<li>Set a bow of 20 µm at 90°, put the probe on the disk, and balance at 1200 rpm with and without
-<i>Subtract slow roll</i>. Compare the curves as found and now under the vectors.</li>
-<li>Move the disk to <m>a</m>/<m>L</m> = 0.3, choose <i>Two planes: the disk's faces</i> on the <i>Balancing</i> tab
-and press <i>Mystery unbalance</i>: now the disk is skewed too, by a hidden angle. Balance it in five
-steps, and the curve <i>Now</i> stays flat at every speed. Then try <i>Two planes on the shaft</i>, near
-the bearings, and see the critical come back.</li>
-</ol>
-<h3>5. Gravity, and stiffness that turns</h3>
+<h3>2. Gravity, and stiffness that turns</h3>
 <ol>
 <li>Tick <i>Gravity</i>: the rotor sags, 378 µm at the disk, and whirls about the sagged position, the
 orbits sitting below the bearings' center. Untick <i>Static sag</i> to look at the vibration alone: it is
@@ -1377,7 +625,7 @@ resonance three times as fast as the speed. Untick <i>Breathing</i>: the 3X is g
 Tick it again and turn the crack's angle to 180°, opposite the heavy spot: the 1X at the critical speed
 falls from 164 to 52 µm.</li>
 </ol>
-<h3>6. Stability</h3>
+<h3>3. Stability</h3>
 <ol>
 <li>Set the internal damping <m>c<sub>i</sub></m> to 20 N·s/m and look at the <i>Stability</i> tab. The forward
 first mode's damping falls with speed and crosses zero at 3,910 rpm, while the backward mode's rises.
@@ -1413,7 +661,7 @@ unstable at rest. Ten times the integral gain (350,000) pushes the band's bottom
 first mode at 25 Hz, which then grows.</li>
 </ol>
 
-<h3>7. Rub</h3>
+<h3>4. Rub</h3>
 <ol>
 <li>Load the <i>Partial rub</i> preset and open the <i>Rub</i> tab: the disk has 7 µm to the ring below
 it at rest. Through the critical it hits the ring every turn; at 4400 rpm, every other turn. Watch the
@@ -1429,13 +677,12 @@ target to 3200 rpm and Reset: through the critical the bow grows to about 26 µm
 settling at 5.9 µm with the bow at 2.4 µm. Set <m>a<sub>T</sub></m> to 0 and nothing grows below the critical either.</li>
 </ol>
 <takeaways>
-<li>A rotor's unbalance response peaks at the critical speeds, and the heavy spot leads the high spot by 90° there and by about 180° well above: run above a critical and the disk centers itself.</li>
-<li>Spin splits each mode into a forward and a backward whirl (the gyroscopic effect), so the critical speeds are where the 1X line crosses the Campbell diagram's forward branches.</li>
-<li>Balancing measures the 1X vector with and without a trial weight; the influence coefficients then give the weight that cancels it, plane by plane.</li>
+<li>A waterfall or cascade stacks spectra against time or speed: the 1X ridge moves with the speed, a free whirl stays at its frequency.</li>
 <li>Gravity only moves the equilibrium on a round shaft, but on an asymmetric or cracked one it drives 2X, with a peak at half a critical.</li>
 <li>Cross-coupled stiffness (oil films, seals, internal damping) feeds the forward whirl and sets an onset speed above which the rotor is unstable, whatever its balance.</li>
+<li>A rub's friction is a cross-coupled force too: it can drive a backward whirl rather than only damp one.</li>
 </takeaways>
 
 <reading>friswell-rotating childs-1993 vance-rotordynamics genta-rotating muszynska-2005</reading>
 <h2><a name="notation"></a>Notation</h2>
-<notation>rotor_span g rotor_shaft rho m I_p rotor_supports rotor_k rotor_xy whirl_w Omega_spin one_x phi_turn omega_n r_spin X_rotor zeta delta s_rotor rotor_matrices rotor_q rotor_state dt_n foh_B rotor_derivation rotor_element phi_s kappa_s rotor_eigen shaft_modes turning_axes unbalance U_unbalance bow skew balancing asymmetric crack crack_stations cross_coupling S_sommerfeld epsilon film_coefficients squeeze_film lund whole_film magnet magnet_control stator_ring rub_friction newkirk</notation>
+<notation>rotor_span g rotor_shaft rho m I_p rotor_supports rotor_k rotor_xy whirl_w Omega_spin one_x phi_turn omega_n r_spin X_rotor zeta delta s_rotor rotor_matrices rotor_turn rotor_q rotor_state dt_n foh_B rotor_derivation rotor_eigen shaft_modes turning_axes unbalance U_unbalance bow skew balancing block_length asymmetric crack crack_stations cross_coupling S_sommerfeld epsilon film_coefficients squeeze_film lund whole_film magnet magnet_control stator_ring rub_friction newkirk</notation>
