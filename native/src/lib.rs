@@ -298,15 +298,19 @@ impl RubSteps {
 }
 
 /// A motor: (col, angle, speed, [sync_speed, line, breakdown, breakdown_slip, transient, time_constant,
-/// pole_pairs, pulsating, field, field_slip], synchronous, field_on), as `newton::Motor` names them.
-type Motor = (usize, usize, usize, [f64; 10], bool, bool);
+/// pole_pairs, pulsating, field, field_slip, ramp_t0, ramp_from, ramp_rate, ramp_to], synchronous, field_on),
+/// as `newton::Motor` names them.
+type Motor = (usize, usize, usize, [f64; 14], bool, bool);
+
+/// A pulse: ([(col, weight)], angle, speed, order, phase, sine, rate), as `newton::Pulse` names them.
+type PulseLaw = (Vec<(usize, f64)>, usize, usize, f64, f64, f64, f64);
 
 /// A spring: (col, back, i, j, "cubic" or "gap", k3 or the gap, the gap's k), as `newton::Law::Spring`.
 type SpringLaw = (usize, Option<usize>, usize, Option<usize>, String, f64, f64);
 
 /// A linear update under force laws, Newton at each step's end (`newton::NewtonSteps`). Each law kind is a
 /// keyword: `cubic`, a (col, i, k3, k1) per spring; `quadratic`, a (col, i, k, reference) per drag; `motor`;
-/// `spring`, a `SpringLaw` each; `friction`, a (col, i, force, smooth) each.
+/// `spring`, a `SpringLaw` each; `friction`, a (col, i, force, smooth) each; `pulse`, a `PulseLaw` each.
 #[pyclass(module = "vib_tutorial._native")]
 struct NewtonSteps(newton::NewtonSteps);
 
@@ -316,7 +320,7 @@ impl NewtonSteps {
     #[allow(clippy::too_many_arguments)]
     #[pyo3(signature = (
         phi, g0, g1, tol, iterations, watch=None, cubic=vec![], quadratic=vec![], motor=None, spring=vec![],
-        friction=vec![]
+        friction=vec![], pulse=vec![]
     ))]
     fn new(
         phi: PyReadonlyArray2<f64>,
@@ -330,6 +334,7 @@ impl NewtonSteps {
         motor: Option<Motor>,
         spring: Vec<SpringLaw>,
         friction: Vec<(usize, usize, f64, f64)>,
+        pulse: Vec<PulseLaw>,
     ) -> PyResult<Self> {
         let mut laws: Vec<newton::Law> = cubic
             .into_iter()
@@ -365,6 +370,10 @@ impl NewtonSteps {
                 pulsating,
                 field,
                 field_slip,
+                ramp_t0,
+                ramp_from,
+                ramp_rate,
+                ramp_to,
             ] = terms;
             laws.push(newton::Law::Motor(newton::Motor {
                 col,
@@ -382,8 +391,23 @@ impl NewtonSteps {
                 field,
                 field_slip,
                 field_on,
+                ramp_t0,
+                ramp_from,
+                ramp_rate,
+                ramp_to,
             }));
         }
+        laws.extend(pulse.into_iter().map(|(cols, angle, speed, order, phase, sine, rate)| {
+            newton::Law::Pulse(newton::Pulse {
+                cols,
+                angle,
+                speed,
+                order,
+                phase,
+                sine,
+                rate,
+            })
+        }));
         raise(newton::NewtonSteps::new(
             mat(&phi),
             mat(&g0),

@@ -9,7 +9,17 @@ import numpy as np
 import pytest
 import scipy.linalg
 
-from vib_tutorial.core import duffing, fluid_bearing, foh, native, nonlinear_test, shock, torsional, torsional_startup
+from vib_tutorial.core import (
+    duffing,
+    fluid_bearing,
+    foh,
+    native,
+    nonlinear_test,
+    shock,
+    torsional,
+    torsional_run,
+    torsional_startup,
+)
 from vib_tutorial.core.foh import foh_discretize
 from vib_tutorial.core.forcing import ForceKind
 from vib_tutorial.core.model import ChainSystem, state_space
@@ -452,6 +462,48 @@ def test_startup_steps_match_the_reference(name):
         np.testing.assert_allclose(got.links, want.links, rtol=0, atol=1e-6 * np.abs(want.links).max())
     assert sims[0].field_on == sims[1].field_on
     np.testing.assert_allclose(sims[0].peaks, sims[1].peaks, rtol=1e-6)
+
+
+TRAIN_CASES = {
+    "fan on a drive, set faster as it ramps, held by hand": (
+        torsional.FAN,
+        torsional_startup.Motor(torsional_startup.MotorKind.DRIVE, 50.0, 2, 1600.0, 0.2),
+        300.0,
+    ),
+    "compressor started synchronous, its tooth-pass pulsing": (
+        torsional.COMPRESSOR,
+        torsional_startup.COMPRESSOR_START.motor,
+        torsional_startup.COMPRESSOR_START.load,
+    ),
+    "diesel set on a drive, firing": (
+        torsional.GENSET,
+        torsional_startup.Motor(torsional_startup.MotorKind.DRIVE, 50.0, 2, 2e4, 0.2),
+        1000.0,
+    ),
+}
+
+
+@needs_native
+@pytest.mark.parametrize("case", TRAIN_CASES)
+def test_train_steps_match_the_reference(case):
+    # The kernel's motor (with the drive's ramp), load and pulse laws step as TrainSimulator._steps_reference
+    # does, with the hand's torque applied: the same angles, speeds and inputs.
+    train, motor, load = TRAIN_CASES[case]
+    sims = [torsional_run.TrainSimulator(train, motor, load, rpm=600.0) for _ in range(2)]
+    sims[1]._steps = sims[1]._steps_reference
+    for k in range(6):
+        if k == 2:
+            for s in sims:
+                s.set_speed(900.0)
+                s.hand(1, -200.0)
+        if k == 4:
+            for s in sims:
+                s.hand(1, 0.0)
+        got, want = (s.advance(0.004) for s in sims)
+        np.testing.assert_allclose(got.speeds, want.speeds, rtol=1e-9, atol=1e-9)
+        np.testing.assert_allclose(got.angles, want.angles, rtol=1e-9, atol=1e-12)
+        np.testing.assert_allclose(got.links, want.links, rtol=0, atol=1e-7 * max(np.abs(want.links).max(), 1.0))
+    assert sims[0].field_on == sims[1].field_on
 
 
 STEADY_CASES = {

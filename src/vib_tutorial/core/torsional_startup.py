@@ -11,6 +11,8 @@ one of two kinds:
   starts with a DC part that the rotor's currents pull against, a torque at the line
   frequency that dies away in a few cycles, T_t e^{−t/τ} sin(ω_e t). A mode near the line
   frequency is struck by it at once.
+- **Drive** (`MotorKind.DRIVE`): an induction motor on a variable-frequency supply, run live by
+  `core/torsional_run.py`, which ramps its synchronous speed; here it starts as an induction motor would.
 - **Synchronous**, started asynchronously on its damper (amortisseur) cage. The cage gives
   Kloss's average torque, and the salient poles a pulsating one, T_p sin 2δ, with
   δ = ω_e t − p θ the rotor's electrical lag behind the stator's field (p the pole pairs).
@@ -70,6 +72,7 @@ NEWTON_ITERATIONS = 8
 class MotorKind(Enum):
     INDUCTION = "Induction"
     SYNCHRONOUS = "Synchronous"
+    DRIVE = "Drive"  # an induction motor on a variable-frequency supply (`torsional_run`)
 
 
 @dataclass(frozen=True)
@@ -110,12 +113,15 @@ class Motor:
         d = slip * slip + sb * sb
         return 2.0 * self.breakdown * slip * sb / d, 2.0 * self.breakdown * sb * (sb * sb - slip * slip) / (d * d)
 
-    def torque(self, t: float, angle: float, speed: float, field_on: bool) -> tuple[float, float, float]:
-        """The air-gap torque at time t, shaft angle and speed: (T, dT/dθ, dT/dΩ)."""
-        ws = self.sync_speed
+    def torque(
+        self, t: float, angle: float, speed: float, field_on: bool, sync_speed: float | None = None
+    ) -> tuple[float, float, float]:
+        """The air-gap torque at time t, shaft angle and speed: (T, dT/dθ, dT/dΩ); about `sync_speed` (rad/s, a
+        drive's ramped one) if given."""
+        ws = self.sync_speed if sync_speed is None else sync_speed
         tc, slope = self.cage(1.0 - speed / ws)
         d_speed = -slope / ws
-        if self.kind is MotorKind.INDUCTION:
+        if self.kind is not MotorKind.SYNCHRONOUS:
             we = TWO_PI * self.line_hz
             return tc + self.transient * math.exp(-t / self.time_constant) * math.sin(we * t), 0.0, d_speed
         delta = TWO_PI * self.line_hz * t - self.pole_pairs * angle
@@ -325,6 +331,10 @@ class StartUpSimulator:
             m.pulsating,
             m.field,
             m.field_slip,
+            0.0,  # no ramp: the line's frequency is the motor's own
+            0.0,
+            0.0,
+            0.0,
         ]
         kernel = native.NewtonSteps(
             self._phi,

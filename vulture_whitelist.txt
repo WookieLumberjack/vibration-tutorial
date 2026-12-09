@@ -170,3 +170,14 @@ _.end_spin  # unused method (core/sliding_top.py)
 _.turning_spin  # unused method (core/sliding_top.py)
 _.rolling_tilt  # unused method (core/sliding_top.py)
 contact_torque  # unused function (core/sliding_top.py)
+
+# The live train's books (core/torsional_run.py), read by name (`live_train.BOOKS`) into its record.
+_.motor_work  # unused variable (core/torsional_run.py)
+_.load_work  # unused variable (core/torsional_run.py)
+_.pulse_work  # unused variable (core/torsional_run.py)
+_.hand_work  # unused variable (core/torsional_run.py)
+# The Torsional page's live panels (#478 Phase 5): its page PR, next, calls them; take these out then.
+_.rigid_hz  # unused variable (view_models/torsional.py)
+mode_shapes  # unused function (view_models/torsional.py)
+_.walk  # unused method (view_models/torsional.py)
+holzer_view  # unused function (view_models/torsional.py)

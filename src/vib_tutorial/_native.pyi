@@ -117,6 +117,7 @@ class NewtonSteps:
         motor: tuple[int, int, int, list[float], bool, bool] | None = None,
         spring: list[tuple[int, int | None, int, int | None, str, float, float]] = ...,
         friction: list[tuple[int, int, float, float]] = ...,
+        pulse: list[tuple[list[tuple[int, float]], int, int, float, float, float, float]] = ...,
     ) -> None: ...
     def run(self, z: Floats, u0: Floats, applied: Floats, clock: Floats, out: Floats, inputs: Floats) -> int: ...
     @property
