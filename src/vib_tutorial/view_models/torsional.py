@@ -25,6 +25,7 @@ model.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from dataclasses import dataclass, field
 
@@ -40,6 +41,140 @@ from .text import fmt, number
 TWIST_ROOM = 0.6  # rad: the largest twist of the last seconds shows turned this far
 SPACING = 1.0  # between disks along the drawing
 LARGEST_DISK = 0.42  # the heaviest disk's radius, in the drawing's units
+
+
+# ----------------------------------------------------------------- what the reader edits
+HAND_REACH = 0.5  # drawing units: a disk dragged this far, the hand gives the motor's breakdown torque
+MOST_DISCS = 12
+
+
+def fmt_torque(t: float) -> str:
+    return fmt(t, "N·m", largest="k", smallest="")
+
+
+def hand_torque(breakdown: float, drag: float) -> float:
+    """The hand's torque on a disk dragged `drag` up (drawing units; + with the turning): the motor's breakdown
+    torque at HAND_REACH, enough to twist any shaft the motor can drive."""
+    return breakdown * drag / HAND_REACH
+
+
+def element_names(train: DriveTrain) -> list[str]:
+    """The picker's items: 2i a disk, 2i + 1 the link after it."""
+    out = []
+    for i, d in enumerate(train.discs):
+        out.append(f"Disk {i + 1}: {d.name}")
+        if i < len(train.links):
+            link = train.links[i]
+            if isinstance(link, Mesh):
+                out.append(f"  Gear mesh {link.teeth_in}:{link.teeth_out}")
+            else:
+                out.append(f"  Shaft: {link.name}")
+    return out
+
+
+@dataclass(frozen=True)
+class Box:
+    """One of the picked element's two boxes: its label, unit, value as shown, the field's scale (SI = shown ×
+    scale), range, decimals and tooltip."""
+
+    label: str
+    unit: str
+    value: float
+    scale: float
+    low: float
+    high: float
+    decimals: int
+    tip: str
+
+
+TIPS = {
+    "inertia": "<p>The disk's polar moment of inertia J about its shaft. Changed as it runs, its angular momentum "
+    "J θ̇ is kept: heavier, it turns slower at once.</p>",
+    "disc_damping": "<p>A damper from the disk to ground: a fan's or pump's load rising with speed, or windage. "
+    "It damps every mode the disk swings in.</p>",
+    "stiffness": "<p>The shaft's (or coupling's) torsional stiffness: torque per radian of twist, GJ/L for a plain "
+    "shaft. Changed as it runs, it keeps its twist, so its strain energy jumps by ½Δk·twist².</p>",
+    "shaft_damping": "<p>The shaft's damping: torque per rad/s of twist rate. A rubber coupling has a lot; steel "
+    "very little.</p>",
+    "mesh_stiffness": "<p>The mesh's stiffness along the line of action: the teeth bending and the contact "
+    "flattening, about 14 N/µm per mm of face width for steel spur gears.</p>",
+    "error": "<p>The transmission error: how far the far gear lags or leads where perfect teeth would put it, one "
+    "harmonic at the tooth-pass frequency (teeth × speed). It drives the mesh as a stretch it imposes.</p>",
+}
+
+
+def element_boxes(train: DriveTrain, element: int) -> tuple[Box, Box]:
+    """The picked element's two boxes: a disk's J and damping; a shaft's k and damping; a mesh's stiffness and
+    transmission error."""
+    i = element // 2
+    if element % 2 == 0:
+        d = train.discs[i]
+        return (
+            Box("Inertia J:", " kg·m²", d.inertia, 1.0, 1e-4, 1e4, 4, TIPS["inertia"]),
+            Box("Damping to ground:", " N·m·s/rad", d.damping, 1.0, 0.0, 1e6, 2, TIPS["disc_damping"]),
+        )
+    link = train.links[i]
+    if isinstance(link, Mesh):
+        return (
+            Box("Mesh stiffness:", " N/µm", link.stiffness / 1e6, 1e6, 1.0, 1e5, 1, TIPS["mesh_stiffness"]),
+            Box("Transmission error:", " µm", link.error * 1e6, 1e-6, 0.0, 1e3, 2, TIPS["error"]),
+        )
+    return (
+        Box("Stiffness k:", " kN·m/rad", link.stiffness / 1e3, 1e3, 0.01, 1e7, 2, TIPS["stiffness"]),
+        Box("Damping c:", " N·m·s/rad", link.damping, 1.0, 0.0, 1e6, 2, TIPS["shaft_damping"]),
+    )
+
+
+def edited(train: DriveTrain, element: int, which: int, shown: float) -> DriveTrain:
+    """`train` with the picked element's box `which` (0 or 1) set to `shown` (in the box's units)."""
+    box = element_boxes(train, element)[which]
+    value = shown * box.scale
+    i = element // 2
+    if element % 2 == 0:
+        d = train.discs[i]
+        d = dataclasses.replace(d, inertia=value) if which == 0 else dataclasses.replace(d, damping=value)
+        return train.with_disc(i, d)
+    link = train.links[i]
+    if isinstance(link, Mesh):
+        mesh = dataclasses.replace(link, stiffness=value) if which == 0 else dataclasses.replace(link, error=value)
+        return train.with_link(i, mesh)
+    shaft = dataclasses.replace(link, stiffness=value) if which == 0 else dataclasses.replace(link, damping=value)
+    return train.with_link(i, shaft)
+
+
+def order_names(train: DriveTrain) -> list[str]:
+    """The excitation's orders, for its picker."""
+    exc = train.excitation
+    if exc is None:
+        return []
+    disc = train.discs[exc.disc].name
+    return [f"{sig_order(o)}× on the {disc.lower()}" for o, _ in exc.harmonics]
+
+
+def sig_order(order: float) -> str:
+    return number(order, 3)
+
+
+def with_amplitude(train: DriveTrain, harmonic: int, amplitude: float) -> DriveTrain:
+    """`train` with its excitation's `harmonic` at `amplitude` N·m."""
+    exc = train.excitation
+    assert exc is not None, "a train with orders to set"
+    h = list(exc.harmonics)
+    h[harmonic] = (h[harmonic][0], amplitude)
+    return train.with_(excitation=dataclasses.replace(exc, harmonics=tuple(h)))
+
+
+def can_add(train: DriveTrain) -> bool:
+    return train.n < MOST_DISCS
+
+
+def can_remove(train: DriveTrain, disc: int) -> bool:
+    """A disk can go if two stay and it isn't a gear (a mesh needs both)."""
+    if train.n <= 2:
+        return False
+    near = train.links[disc - 1] if disc > 0 else None
+    far = train.links[disc] if disc < len(train.links) else None
+    return not isinstance(near, Mesh) and not isinstance(far, Mesh)
 
 
 # ----------------------------------------------------------------- the train drawn
@@ -375,5 +510,5 @@ def readout(live: LiveTrain, link: int) -> str:
         mean = float(np.mean(y[:, live.col[f"link{link}"]]))
         hi = float(np.max(y[:, live.col[f"high{link}"]]))
         lo = float(np.min(y[:, live.col[f"low{link}"]]))
-        parts.append(f"The {name.lower()} carries {fmt(mean, 'N·m')}, swinging ±{fmt(0.5 * (hi - lo), 'N·m')}.")
+        parts.append(f"The {name.lower()} carries {fmt_torque(mean)}, swinging ±{fmt_torque(0.5 * (hi - lo))}.")
     return " ".join(parts)

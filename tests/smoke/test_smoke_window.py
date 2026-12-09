@@ -576,6 +576,7 @@ def test_record_startup(app, tmp_path):
         "diagnostics_page",
         "signals_page",
         "random_page",
+        "torsional_page",
     ],
 )
 def test_lesson_pages_trials_and_tabs(app, main_window, name):
@@ -645,7 +646,7 @@ def test_responses_wait_for_start_and_trials_start_them(app):
         (w.duffing_page, "run_button"),
         (w.rotor_page, "run_button"),
         (w.gyroscope_page, "run_button"),
-        (w.torsional_page, "pause_button"),
+        (w.torsional_page, "run_button"),
     ):
         w.pages.setCurrentWidget(page)
         app.processEvents()

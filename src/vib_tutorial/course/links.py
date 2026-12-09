@@ -288,7 +288,7 @@ COURSE = (
                 "Gyroscope",
                 "a spinning top: Euler's equations, steady precession, nutation and the sleeping top",
             ),
-            ("torsional_page", "Torsional vibration", "a drive train of disks, shafts and gears, and its start-up"),
+            ("torsional_page", "Torsional vibration", "a drive train run up and twisted: its criticals, built by hand"),
             ("rotor_page", "Jeffcott rotor", "a spinning shaft: critical speeds, balancing, bearings, stability, rub"),
             (
                 "rotor_builder_page",
@@ -646,6 +646,7 @@ NOTES_MODULES = {
     "signals_page": "signals_trials",
     "random_page": "random_trials",
     "gyroscope_page": "gyroscope_trials",
+    "torsional_page": "torsional_trials",
 }
 
 

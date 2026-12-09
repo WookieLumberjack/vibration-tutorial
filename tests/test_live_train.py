@@ -58,14 +58,15 @@ def test_a_dwell_lands_the_steady_swing(fan_dwell):
 @pytest.mark.slow
 def test_a_slow_run_up_traces_the_critical():
     """The coupling's 2× meets its 52.3 Hz mode at 1569 rpm (the trial's prediction): run up through it, the
-    traced swing peaks there."""
+    traced swing peaks there, just after."""
     live = LiveTrain(tor.FAN, rpm=1400.0)
     run(live, 9.0)
     live.set_speed(1750.0)
     run(live, 12.0)
     tr = view.traces(live, 0)[0]
     peak = tr.rpm[np.argmax(tr.swing)]
-    assert peak == pytest.approx(60 * tor.modes(tor.FAN)[0].freq_hz / 2.0, rel=0.01)
+    # a little late: run up at 200 rpm/s, the swing takes its time to build (a dwell finds it exactly)
+    assert peak == pytest.approx(60 * tor.modes(tor.FAN)[0].freq_hz / 2.0, rel=0.02) and peak > 1569
 
 
 def test_a_live_change_carries_on_and_a_new_shape_does_not():

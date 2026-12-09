@@ -87,23 +87,6 @@ def test_every_page_with_a_start_gives_the_bar_its_motion(main_window):
     assert {"fatigue_page", "frf_page", "test_page"} <= driven
 
 
-def test_resuming_torsionals_start_up_shows_its_tab(main_window):
-    """The bar's Resume ran the start-up on a hidden tab; Start already showed it (#409 U-16)."""
-    w = main_window
-    w.show_page("torsional_page")
-    page = w.torsional_page
-    _settle(w)
-    w.run_bar.run.click()  # Start: its tab shows
-    _settle(w)
-    assert page.views.currentWidget() is page.startup_view and page.startup_view.running
-    w.run_bar.run.click()  # Pause, then look at the criticals
-    page.views.setCurrentIndex(0)
-    _settle(w)
-    w.run_bar.run.click()  # Resume: the start-up's tab again
-    _settle(w)
-    assert page.views.currentWidget() is page.startup_view and page.startup_view.running
-
-
 def test_space_goes_to_a_control_reached_by_the_keyboard(main_window):
     """With a check box tabbed to, Space ticks it and the run stays put; clicked (a click keeps a button's focus
     on Linux and Windows), Space runs the page as before. The same for a page's own Start (the Simulation's force

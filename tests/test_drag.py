@@ -197,29 +197,6 @@ def test_dragging_a_pole_along_the_flutter_locus_sets_the_speed(main_window, app
     assert not any(d.isVisible() for d in dots)
 
 
-@pytest.mark.parametrize("log", [False, True])
-def test_dragging_the_torsional_speed_line_sets_the_running_speed(main_window, app, log):
-    p = main_window.torsional_page
-    _show(main_window, p, app)
-    p.log_scales.setChecked(log)
-    app.processEvents()
-    line = p.speed_line
-    assert line.data_value() == pytest.approx(p.operating.value()) and line.getViewBox() is not None
-    lo, hi = p._interference_band.getRegion()  # the band drawn on the scale just switched to
-    edges = [10**v for v in (lo, hi)] if log else [lo, hi]
-    assert edges == pytest.approx([0.9 * p.operating.value(), 1.1 * p.operating.value()], rel=1e-6)
-    (_, _), (y0, y1) = p.interference.getPlotItem().getViewBox().viewRange()
-    y = 0.5 * (y0 + y1)
-    target = 2000.0
-    end = math.log10(target) if log else target
-    drag(p.interference, scene_at(p.interference, line.value(), y), scene_at(p.interference, end, y), app)
-    assert p.operating.value() == pytest.approx(target, rel=0.02)
-    lo, hi = p._interference_band.getRegion()
-    edges = [10**v for v in (lo, hi)] if log else [lo, hi]
-    assert edges == pytest.approx([0.9 * p.operating.value(), 1.1 * p.operating.value()], rel=1e-6)
-    assert line.getViewBox() is not None and line.data_value() == pytest.approx(p.operating.value())
-
-
 def test_dragging_the_random_band_edges_sets_the_band(main_window, app):
     """The input's band edges dragged on its PSD: the boxes follow as it moves, the run takes the band once let go."""
     p = main_window.random_page

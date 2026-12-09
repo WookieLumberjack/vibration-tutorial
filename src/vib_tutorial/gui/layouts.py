@@ -255,16 +255,6 @@ def form_row(form: QtWidgets.QFormLayout, text: str, box: QtWidgets.QWidget, tip
     return label
 
 
-def show_in_stack(stack: QtWidgets.QStackedWidget, page: int) -> None:
-    """Show a stack's page `page`, the stack as tall as it rather than its tallest."""
-    for k in range(stack.count()):
-        widget = stack.widget(k)
-        assert widget is not None, "k < count"
-        policy = QtWidgets.QSizePolicy.Policy.Preferred if k == page else QtWidgets.QSizePolicy.Policy.Ignored
-        widget.setSizePolicy(policy, policy)
-    stack.setCurrentIndex(page)
-
-
 def wrapped(text: str = "", muted: bool = False) -> QtWidgets.QLabel:
     """A label that wraps, muted if asked; its text rich or plain as Qt reads it (a plain one keeps its line
     breaks, which `note_label`'s rich text would fold)."""

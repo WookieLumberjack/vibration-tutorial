@@ -125,6 +125,9 @@ pub struct Motor {
     pub ramp_from: f64,
     pub ramp_rate: f64,
     pub ramp_to: f64,
+    /// The speed the slip is a share of (rad/s): a drive's rated synchronous speed, so its curve keeps its slip
+    /// speed at every frequency (constant V/f); 0 for the synchronous speed itself.
+    pub slip_base: f64,
 }
 
 impl Motor {
@@ -145,11 +148,12 @@ impl Motor {
     /// (T, dT/dθ, dT/dΩ) at time t, shaft angle and speed: `Motor.torque`, line for line.
     fn torque(&self, t: f64, angle: f64, speed: f64) -> (f64, f64, f64) {
         let ws = self.sync(t);
-        let (s, sb) = (1.0 - speed / ws, self.breakdown_slip);
+        let base = if self.slip_base > 0.0 { self.slip_base } else { ws };
+        let (s, sb) = ((ws - speed) / base, self.breakdown_slip);
         let d = s * s + sb * sb;
         let tc = 2.0 * self.breakdown * s * sb / d;
         let slope = 2.0 * self.breakdown * sb * (sb * sb - s * s) / (d * d);
-        let d_speed = -slope / ws;
+        let d_speed = -slope / base;
         if !self.synchronous {
             return (
                 tc + self.transient * (-t / self.time_constant).exp() * (self.line * t).sin(),
@@ -470,6 +474,7 @@ mod tests {
             ramp_from: 0.0,
             ramp_rate: 0.0,
             ramp_to: 0.0,
+            slip_base: 0.0,
         };
         let laws = vec![
             Law::Cubic {
@@ -496,6 +501,7 @@ mod tests {
                 ramp_from: 200.0,
                 ramp_rate: 900.0,
                 ramp_to: 400.0,
+                slip_base: 160.0,
                 ..motor
             }),
             Law::Pulse(Pulse {
@@ -580,10 +586,32 @@ mod tests {
             ramp_from: 100.0,
             ramp_rate: -20.0,
             ramp_to: 60.0,
+            slip_base: 0.0,
         };
         assert_eq!(m.sync(0.5), 50.0); // before the ramp's start: where it starts
         assert!((m.sync(2.0) - 40.0).abs() < 1e-12); // (100 − 20)/2
         assert_eq!(m.sync(10.0), 30.0); // held at the target, 60/2
-        assert_eq!(Motor { ramp_rate: 0.0, ..m }.sync(10.0), 50.0);
+        assert_eq!(
+            Motor {
+                ramp_rate: 0.0,
+                ..m.clone()
+            }
+            .sync(10.0),
+            50.0
+        );
+        // constant V/f: a slip base keeps the curve's slip speed, so 10 rad/s below 40 synchronous gives the
+        // torque and slope the line's own curve gives 10 rad/s below its 50
+        let vf = Motor {
+            slip_base: 50.0,
+            ..m.clone()
+        };
+        let (a, _, da) = vf.torque(2.0, 0.0, 30.0);
+        let (b, _, db) = Motor {
+            ramp_rate: 0.0,
+            sync_speed: 50.0,
+            ..m
+        }
+        .torque(2.0, 0.0, 40.0);
+        assert!((a - b).abs() < 1e-12 && (da - db).abs() < 1e-12);
     }
 }
