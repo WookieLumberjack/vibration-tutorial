@@ -21,7 +21,6 @@ def test_torsional_worked_example():
         forced_response,
         modes,
         natural_hz,
-        response_speeds,
         separation,
     )
     from vib_tutorial.core.torsional_startup import FAN_START, running_torques, steady_speed
@@ -40,28 +39,78 @@ def test_torsional_worked_example():
 
     assert mode.zeta == pytest.approx(quoted("torsional", "0.0183"), abs=5e-5)
     assert 1 / (2 * mode.zeta) == pytest.approx(quoted("torsional", "27.3"), abs=0.05)
+
+    # On the drive at 1480 rpm: the running torque, the slip, the motor's and the load's damping, the mode's ζ
+    from vib_tutorial.core.torsional_run import TrainSimulator, drag, steady_slip
+    from vib_tutorial.core.torsional_startup import StartUp
+    from vib_tutorial.course import torsional_trials as course
+    from vib_tutorial.course.torsional_figures import DRIVE, drive_point
+
+    assert course.motor_for(course.FAN_NAME, course.MotorKind.DRIVE) == DRIVE
+    assert course.DRIVES[course.FAN_NAME].load == 300.0 == FAN_START.load
+    ws = DRIVE.sync_speed
+    assert ws == pytest.approx(quoted("torsional", "157.1"), abs=0.05)
+    om = 1480 * 2 * math.pi / 60
+    assert om == pytest.approx(quoted("torsional", "155.0"), abs=0.05)
+    assert 300 * (1480 / 1500) ** 2 == pytest.approx(292, abs=0.5) and 2 * om == pytest.approx(310, abs=0.5)
+    need = drag(FAN, StartUp(DRIVE, 300.0), om)
+    assert need == pytest.approx(602, abs=0.5)
+    r = 1600 / 602
+    assert r == pytest.approx(quoted("torsional", "2.658"), abs=5e-4)
+    s, sync, torque, c_e = drive_point()
+    assert s == pytest.approx(steady_slip(FAN, DRIVE, 300.0, om))
+    assert 0.2 * (r - math.sqrt(r**2 - 1)) == pytest.approx(quoted("torsional", "0.0391"), abs=5e-5)
+    assert s == pytest.approx(0.0391, abs=5e-5) and torque == pytest.approx(602, abs=0.5)
+    assert 0.0391 * 1500 == pytest.approx(59, abs=0.5) and s * 1500 == pytest.approx(59, abs=0.5)
+    assert sync == pytest.approx(1539, abs=0.5)
+    assert quoted("torsional", "0.04") == pytest.approx(0.2**2)
+    assert c_e == pytest.approx(quoted("torsional", "90.9"), abs=0.05)
+    assert 2 * 1600 * 0.2 * (0.04 - 0.0391**2) / (157.1 * (0.0391**2 + 0.04) ** 2) == pytest.approx(90.9, abs=0.1)
+    assert 2 * 1600 / (0.2 * 157.1) == pytest.approx(102, abs=0.5)
+    c_load = 2 * 300 * 155.0 / 157.1**2
+    assert c_load == pytest.approx(quoted("torsional", "3.77"), abs=5e-3)
+    sim = TrainSimulator(FAN, DRIVE, 300.0, 1480.0)
+    damped = sim.damped(1480.0)
+    assert damped.discs[0].damping == pytest.approx(c_e) and damped.discs[1].damping == pytest.approx(
+        2 + 3.77, abs=5e-3
+    )
+    assert 20 * 1.2**2 == pytest.approx(quoted("torsional", "28.8"))
+    assert (2 + 3.77) * 0.2**2 == pytest.approx(quoted("torsional", "0.23"), abs=5e-3)
+    assert 28.8 + 90.9 + 0.23 == pytest.approx(quoted("torsional", "119.9"), abs=0.05)
+    assert 2 + 10 * 0.2**2 == pytest.approx(quoted("torsional", "2.4"))
+    zeta = modes(damped)[0].zeta
+    assert 119.9 / (2 * 328.6 * 2.4) == pytest.approx(quoted("torsional", "0.0760"), abs=5e-5)
+    assert zeta == pytest.approx(0.0760, abs=5e-5)
+    assert c_e / 119.9 == pytest.approx(0.75, abs=0.02)  # three quarters
+    assert zeta / mode.zeta == pytest.approx(4, abs=0.25)  # the takeaway's four times
+
     crit = criticals(FAN, 3600)[0]
     assert (crit.order, crit.rpm) == pytest.approx((2.0, 1569), abs=0.5)
     assert 60 * 52.3 / 2 == pytest.approx(1569, abs=0.5)
     assert 100 * separation(crit.rpm, 1480) == pytest.approx(quoted("torsional", "6.0 %"), abs=0.05)
-    from vib_tutorial.gui.torsional import MARGIN
+    from vib_tutorial.course.torsional_trials import MARGIN
 
     assert MARGIN == quoted("torsional", "10 %")
     assert 100 * separation(crit.rpm, 1480) < MARGIN  # API 617's band: inside it
 
     assert 50 * 2 / 12 == pytest.approx(quoted("torsional", "8.33"), abs=5e-3)
-    rpm = response_speeds(FAN, 3600)
-    peak = forced_response(FAN, rpm).total()[0].max()
-    assert peak == pytest.approx(228, abs=0.5)
+    at_crit = sim.damped(1569.0)
+    z_crit = modes(at_crit)[0].zeta
+    assert z_crit == pytest.approx(quoted("torsional", "0.0747"), abs=5e-5)
+    assert 1 / (2 * 0.0747) == pytest.approx(quoted("torsional", "6.69"), abs=5e-3)
+    assert 8.33 * 6.69 == pytest.approx(quoted("torsional", "55.7"), abs=0.05)
+    assert forced_response(at_crit, np.array([1569.0])).total()[0, 0] == pytest.approx(
+        quoted("torsional", "56.3"), abs=0.05
+    )
     assert 8.33 * 27.3 == pytest.approx(227, abs=0.5)
     r = 2 * 1480 / 60 / mode.freq_hz
     assert 2 * 1480 / 60 == pytest.approx(quoted("torsional", "49.3"), abs=0.05)
     assert r == pytest.approx(quoted("torsional", "0.943"), abs=5e-4)
-    assert 8.33 / math.sqrt((1 - 0.943**2) ** 2 + (2 * 0.0183 * 0.943) ** 2) == pytest.approx(
-        quoted("torsional", "71.8"), abs=0.05
+    assert 8.33 / math.sqrt((1 - 0.943**2) ** 2 + (2 * 0.0760 * 0.943) ** 2) == pytest.approx(
+        quoted("torsional", "46.0"), abs=0.05
     )
-    assert forced_response(FAN, np.array([1480.0])).total()[0, 0] == pytest.approx(
-        quoted("torsional", "72.1"), abs=0.05
+    assert forced_response(damped, np.array([1480.0])).total()[0, 0] == pytest.approx(
+        quoted("torsional", "47.0"), abs=0.05
     )
     assert 1 - MARGIN / 100 == pytest.approx(quoted("torsional", "0.9"))
     assert 0.9 * 49.3 == pytest.approx(quoted("torsional", "44.4"), abs=0.05)
@@ -165,6 +214,7 @@ def test_torsional_trials_runs():
     lt = live(t)
     _run(lt, 12.0)
     assert f"{lt.tracker.points[-1].swing[0, 0]:.0f}" == "47" and "±47 N·m" in note
+    assert "carries 603 N·m, swinging ±47 N·m" in view.readout(lt, 0)  # the worked example's readout, the defaults
     lt.set_train(lt.train.with_link(0, dataclasses.replace(lt.train.links[0], stiffness=9e4)))
     _run(lt, 16.0)
     assert f"{lt.tracker.points[-1].swing[0, 0]:.0f}" == "10" and "±10 N·m" in note

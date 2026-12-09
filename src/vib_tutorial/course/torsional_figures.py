@@ -1,7 +1,7 @@
 """The Torsional vibration page's Theory figures (see `figures`): the motor-and-fan preset's one mode, its twist
 along the shaft with the node near the heavier disk; a gear mesh, its spring along the line of action between the
-base circles; and the fan's induction motor's speed–torque curve (Kloss's) against the load, from the page's own
-functions."""
+base circles; the fan's induction motor's speed–torque curve (Kloss's) against the load; and the same curve on
+the drive near where it runs, its slope the damper the motor puts on its disk; from the page's own functions."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ import math
 import numpy as np
 
 from ..core.torsional import FAN, modes
-from ..core.torsional_startup import FAN_START, drag, steady_speed
+from ..core.torsional_run import steady_slip
+from ..core.torsional_startup import FAN_START, Motor, MotorKind, StartUp, drag, steady_speed
 from . import figures as fig
 from .style import colors
 
@@ -140,4 +141,60 @@ def kloss_svg() -> str:
     return fig.svg(302, 166, "".join(parts))
 
 
-FIGURES = {"fig:node": node_svg, "fig:mesh": mesh_svg, "fig:kloss": kloss_svg}
+DRIVE = Motor(MotorKind.DRIVE, 50.0, 2, 1600.0, 0.2)  # the page's default: a 4-pole drive on 50 Hz
+RUNNING_RPM = 1480.0
+
+
+def drive_point() -> tuple[float, float, float, float]:
+    """The fan on the drive at its running speed: the slip (a share of the rated synchronous speed), the drive's
+    synchronous speed (rpm), the torque it carries (N·m), and the motor's damping −dT/dΩ (N·m·s/rad)."""
+    speed = RUNNING_RPM * 2 * math.pi / 60
+    s = steady_slip(FAN, DRIVE, FAN_START.load, speed)
+    torque, slope = DRIVE.cage(s)
+    return s, RUNNING_RPM + 60 * s * DRIVE.sync_speed / (2 * math.pi), torque, slope / DRIVE.sync_speed
+
+
+def drive_svg() -> str:
+    """The drive's curve near where the fan runs (its field turning 1539 rpm to hold the motor at 1480) and the
+    fan's drag; where they meet, the curve's slope: a speed a little high loses torque, a little low gains it, so
+    the motor pushes back on the swing as a damper to ground would."""
+    fg, muted, force, strong = colors.foreground, colors.muted, colors.force, colors.strong
+    _, sync, torque_run, c_e = drive_point()
+    lo, hi, top = 1100.0, 1560.0, 1800.0
+    x0, y0, w, h = 44.0, 140.0, 236.0, 112.0
+
+    def at(r: float, t: float) -> tuple[float, float]:
+        return x0 + w * (r - lo) / (hi - lo), y0 - h * t / top
+
+    base = DRIVE.sync_speed * 60 / (2 * math.pi)
+    rpm = np.linspace(lo, sync, 121)
+    torque = [DRIVE.cage((sync - r) / base)[0] for r in rpm]
+    every = np.linspace(lo, hi, 121)
+    load = [drag(FAN, StartUp(DRIVE, FAN_START.load), r * 2 * math.pi / 60) for r in every]
+    rx, ry = at(RUNNING_RPM, torque_run)
+    dr = 50.0  # the slope's triangle: a step down in speed, and the torque it gains
+    slope = c_e * 2 * math.pi / 60  # N·m an rpm
+    back = at(RUNNING_RPM - dr, torque_run + slope * dr)
+    corner = at(RUNNING_RPM, torque_run + slope * dr)
+    parts = [
+        fig.arrow(x0, y0, x0 + w + 12, y0, muted, 1.0),
+        fig.arrow(x0, y0, x0, y0 - h - 14, muted, 1.0),
+        fig.curve([at(r, t) for r, t in zip(rpm, torque, strict=True)], strong, 2.0),
+        fig.curve([at(r, t) for r, t in zip(every, load, strict=True)], force, 2.0),
+        fig.line(*back, *corner, muted, 1.2),
+        fig.line(*corner, rx, ry, muted, 1.2),
+        fig.circle(rx, ry, 3.5, fg, fg),
+        fig.text(at(1150, 0)[0], at(0, DRIVE.cage((sync - 1150) / base)[0])[1] - 8, "drive", strong, "start"),
+        fig.text(at(1150, 0)[0], at(0, float(np.interp(1150, every, load)))[1] + 16, "load", force, "start"),
+        fig.math_label((back[0] + corner[0]) / 2 + 4, corner[1] - 6, "ΔΩ", fg),
+        fig.math_label(corner[0] + 5, (corner[1] + ry) / 2 + 4, "c<sub>e</sub>ΔΩ", fg, "start"),
+        fig.math_label(x0 - 6, y0 - h - 4, "T", fg, "end"),
+        fig.math_label(x0 + w + 12, y0 - 8, "Ω", fg, "end"),
+        fig.text(at(sync, 0)[0], y0 + 16, "1539", muted),
+        fig.text(at(RUNNING_RPM, 0)[0] - 4, y0 + 16, "1480", muted, "end"),
+        fig.text(x0, y0 + 16, "1100 rpm", muted, "start"),
+    ]
+    return fig.svg(302, 166, "".join(parts))
+
+
+FIGURES = {"fig:node": node_svg, "fig:mesh": mesh_svg, "fig:kloss": kloss_svg, "fig:drive": drive_svg}

@@ -2420,12 +2420,14 @@ SYMBOLS = (
     ),
     Symbol(
         "motor",
-        "p, f<sub>e</sub>, Ω<sub>s</sub>, T<sub>b</sub>, s<sub>b</sub>, T<sub>t</sub>, τ, T<sub>p</sub>, "
-        "T<sub>f</sub>, δ",
+        "p, f<sub>e</sub>, Ω<sub>s</sub>, T<sub>b</sub>, s<sub>b</sub>, r, c<sub>e</sub>, T<sub>L</sub>, "
+        "T<sub>0</sub>, T<sub>t</sub>, τ, T<sub>p</sub>, T<sub>f</sub>, δ",
         "a motor: its pole pairs; the line frequency; its synchronous speed, 2πf<sub>e</sub>/p; the breakdown "
-        "torque and its slip (Kloss); the switch-on torque and its decay time; a synchronous motor's pole torque, "
-        "its field's pull-out torque, and the rotor's electrical lag behind the stator's field",
-        "–, Hz, rad/s, N·m, –, N·m, s, N·m, N·m, rad",
+        "torque and its slip (Kloss); the breakdown torque over the torque carried; its electrical damping, "
+        "−dT/dΩ; the load's torque, and its torque at Ω<sub>s</sub>; the switch-on torque and its decay time; a "
+        "synchronous motor's pole torque, its field's pull-out torque, and the rotor's electrical lag behind the "
+        "stator's field",
+        "–, Hz, rad/s, N·m, –, –, N·m·s/rad, N·m, N·m, N·m, s, N·m, N·m, rad",
         "torsional_page",
         "startup",
     ),

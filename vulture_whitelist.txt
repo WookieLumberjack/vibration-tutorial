@@ -183,4 +183,4 @@ StartUpSimulator  # unused class (core/torsional_startup.py)
 STARTUPS  # unused variable (core/torsional_startup.py)
 _.pulsation_hz  # unused method (core/torsional_startup.py)
 running_torques  # unused function (core/torsional_startup.py)
-response_speeds  # unused function (core/torsional.py): the steady response's speeds, the notes' numbers' (tests/numbers)
+response_speeds  # unused function (core/torsional.py): the steady response's speeds, kept for its tests

@@ -36,8 +36,9 @@ disk 1: nearer the heavier disk.</p>
 <p>Longer trains have no such formula. <b>Holzer's method</b> <cite>holzer</cite>, the classic hand calculation,
 guesses <m>ω</m>, swings the first disk by 1, and walks along the train: each disk adds
 <m>J<sub>i</sub>ω²θ<sub>i</sub></m> to the torque the next shaft carries, which twists it by that torque over
-<m>k<sub>i</sub></m>. At a natural frequency the torque left over past the last disk is zero. The page solves the
-eigenproblem <m>Kφ</m> = <m>ω²Mφ</m> instead, which is the same condition all at once.</p>
+<m>k<sub>i</sub></m>. At a natural frequency the torque left over past the last disk is zero. The <i>Modes</i>
+tab walks it by hand at any frequency you pick, and draws the leftover torque against frequency. The page's modes
+come from the eigenproblem <m>Kφ</m> = <m>ω²Mφ</m>, which is the same condition all at once.</p>
 
 <h3><a name="gears"></a>Gears</h3>
 <p>A gear pair with <m>z<sub>in</sub></m> teeth on the motor's side and <m>z<sub>out</sub></m> on the far side turns
@@ -77,7 +78,12 @@ the cylinders' torques add, are the multiples of <m>N</m>/2: 3× and 6× for six
 </ul>
 <p>Where an order's line crosses a natural frequency <m>f<sub>r</sub></m> is a <b>torsional critical speed</b>,
 <m>Ω</m> = 2π<m>f<sub>r</sub></m>/<m>n<sub>o</sub></m>: the order there drives the mode at its resonance.</p>
-<p>A design keeps every critical out of a band round the running speed. API 617 <cite>api-617</cite> asks for the
+<p>The <i>Criticals</i> tab builds the diagram from the run, as a test rig's analyzer would. It fits each shaft's
+torque, over the last fraction of a second, with a sinusoid at each order of the motor's angle (order tracking),
+and lands a point at the motor's speed for each order, sized by its swing. A slow run-up traces each order's
+line, its points swelling where it crosses a mode; a dwell lands one point. The mode lines and crossings are the
+theory, shown when asked for.</p>
+<p>A design keeps every critical out of a band around the running speed. API 617 <cite>api-617</cite> asks for the
 train's torsional natural frequencies to be at least 10 % away from every excitation in the operating speed range.
 A start-up still passes the criticals below, briefly. Not every crossing matters: an order applied at a disk the
 mode barely moves (near its node) hardly excites it, and the response tells which do.</p>
@@ -98,20 +104,48 @@ earlier, shows what dropping the rest costs). At a critical, a single mode's res
 1/2<m>ζ<sub>r</sub></m> times what the same torque would do slowly. So the peak torque in a shaft is about
 1/2<m>ζ<sub>r</sub></m> times the share of the excitation that shaft carries quasi-statically.</p>
 
-<h3><a name="startup"></a>Starting up</h3>
-<p>The page runs the train from rest with a motor on its first disk and a load on its last that
-rises as its speed squared. The angles are then the whole turn, and the train's free turning (the 0 Hz mode)
-carries it up to speed while the shafts twist on top. The motor's torque depends on the motor's angle and speed,
-and the load's on its speed, so each step solves for them at its end by Newton, on the exact FOH update of the
-linear train.</p>
+<h3><a name="startup"></a>The motor</h3>
+<p>The page drives the train with a motor on its first disk, against a load on its last that rises as its speed
+squared, <m>T<sub>L</sub></m> = <m>T<sub>0</sub></m>(<m>Ω</m>/<m>Ω<sub>s</sub></m>)². The angles are then the whole
+turn, and the train's free turning (the 0 Hz mode) carries it up to speed while the shafts twist on top. The
+motor's torque depends on its angle and speed, and the load's on its speed, so each step solves for them at its
+end by Newton, on the exact FOH update of the linear train.</p>
 <p>An <b>induction motor</b> with <m>p</m> pole pairs on a supply of <m>f<sub>e</sub></m> turns just below its
-synchronous speed <m>Ω<sub>s</sub></m> = 2π<m>f<sub>e</sub></m>/<m>p</m>. Its torque follows a speed–torque curve,
-here Kloss's, in the slip <m>s</m> = 1 − <m>Ω</m>/<m>Ω<sub>s</sub></m>:</p>
+synchronous speed <m>Ω<sub>s</sub></m> = 2π<m>f<sub>e</sub></m>/<m>p</m>, the speed of the stator's field. Its
+torque follows a speed–torque curve, here Kloss's, in the slip <m>s</m> =
+1 − <m>Ω</m>/<m>Ω<sub>s</sub></m>:</p>
 <eq>T = \frac{2\,T_b\,s\,s_b}{s^2 + s_b^2}</eq>
 <p>It peaks at the breakdown torque <m>T<sub>b</sub></m> at the slip <m>s<sub>b</sub></m>, gives
 2<m>T<sub>b</sub>s<sub>b</sub></m>/(1 + <m>s<sub>b</sub></m>²) at rest, and nothing at synchronism. The train runs
 where the curve meets the load, on the steep side below <m>s<sub>b</sub></m>:</p>
 <p><img src="fig:kloss"></p>
+<p>Solving Kloss's curve for the slip that carries a torque <m>T</m>, the root on the steep side is</p>
+<eq>s = s_b\left(r - \sqrt{r^2 - 1}\right), \qquad r = \frac{T_b}{T}</eq>
+<p><b>On a drive.</b> A variable-frequency drive sets the supply's frequency, and so where the field turns. It keeps
+the voltage in proportion to the frequency (constant V/f), which keeps the curve's shape in slip <i>speed</i>: the
+same torque at the same <m>Ω<sub>s</sub></m> − <m>Ω</m> at any frequency, with <m>s</m> measured against the rated
+synchronous speed. To hold the motor at the speed you set, the drive turns its field faster by the slip speed the
+train's torque needs there (slip compensation). The <i>Speed</i> box sets it as the train runs, and the drive
+ramps to it.</p>
+
+<h3><a name="motor-damping"></a>The motor damps the train</h3>
+<p>Where the train runs, the curve falls steeply: a little faster and the motor gives less torque, a little slower
+and it gives more. A swing in the motor's speed is pushed back in proportion to it, as a damper to ground on the
+motor's disk would:</p>
+<p><img src="fig:drive"></p>
+<eq>c_e = -\frac{dT}{d\Omega} = \frac{2\,T_b\,s_b\,(s_b^2 - s^2)}{\Omega_s\,(s^2 + s_b^2)^2} \approx \frac{2\,T_b}{s_b\,\Omega_s}</eq>
+<p>the last for a slip well below <m>s<sub>b</sub></m>. This <b>electrical damping</b> is
+there only because the motor runs on a slip: a synchronous motor locked to its field has none (its rotor swings
+on the field instead, a spring). The load adds its own, <m>dT<sub>L</sub>/dΩ</m> =
+2<m>T<sub>0</sub>Ω</m>/<m>Ω<sub>s</sub></m>², at its disk. Both are dampers to ground, so they enter <m>C</m>'s
+diagonal, and the mode's damping ratio takes them in as it takes the shafts' dampers: weighted by the square of
+each disk's swing. A mode the motor swings in is damped by it far more than by a coupling. A mode with its node
+near the motor is barely damped by it.</p>
+<p>The page's steady response, and its theory lines, take both in at each speed. Beyond the breakdown slip the
+curve rises with speed, and the slope would push a swing on: a motor on the line starting up passes there, but
+runs on the steep side.</p>
+
+<h3><a name="dol"></a>Starting on the line</h3>
 <p>Direct on line, the motor also gives a torque at the line frequency for the first few cycles,
 <m>T<sub>t</sub></m>e<sup>−t/τ</sup> sin 2π<m>f<sub>e</sub></m>t: the stator's flux starts with a DC part the rotor's
 currents pull against. A mode near the line frequency is struck by it at once, while the train has barely
@@ -128,31 +162,53 @@ peaks.</p>
 <p>A link's steady running torque is the power drawn by the load and the dampers beyond it, divided by the
 link's speed.</p>
 
+<h3><a name="by-hand"></a>Handling it</h3>
+<p>Press a disk and drag it up or down: your hand puts a torque on it, in proportion to the drag, while you hold
+it. Let go and the train rings in its modes, dying away at their damping. The free-body diagram beside the train
+shows the picked disk end on, cut free: the shafts' torques on either side, the motor's or the load's, your hand's,
+all adding to <m>J<sub>i</sub>θ̈<sub>i</sub></m>. Changing an inertia or a stiffness as it runs keeps each disk's
+momentum and books the shafts' stored energy's jump, by the rules of the
+<a href="page:sdof_page#live-changes">Single oscillator</a>; a new shape (a disk added) starts the run again.</p>
+
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on the motor and fan: a 2 kg·m² motor and a 10 kg·m² fan on a coupling of 180 kN·m/rad
-(damping 20 N·m·s/rad, and 2 N·m·s/rad of the fan's to ground), running at 1480 rpm. A misaligned coupling puts
-50 N·m at 2× on the fan.</p>
+(damping 20 N·m·s/rad, and 2 N·m·s/rad of the fan's to ground), on a 4-pole drive (<m>T<sub>b</sub></m> =
+1600 N·m at <m>s<sub>b</sub></m> = 0.2, rated on 50 Hz, so <m>Ω<sub>s</sub></m> = 1500 rpm = 157.1 rad/s) set to
+1480 rpm. The fan takes <m>T<sub>0</sub></m> = 300 N·m at 1500 rpm. A misaligned coupling puts 50 N·m at 2× on the
+fan.</p>
 <ol>
 <li><b>The mode.</b> <m>ω</m>² = 180 000 × 12/20 = 108 000, so <m>ω</m> = 328.6 rad/s and
 <m>f</m> = 52.3 Hz. The fan swings −2/10 = −0.2 of the motor's swing, and the node is 10/12 = 83 % of the way
 along the coupling, by the fan.</li>
 <li><b>Holzer's check.</b> At <m>ω</m>² = 108 000, swing the motor by 1: the coupling carries 2 × 108 000 =
 216 000 N·m per radian and twists by 216 000/180 000 = 1.2, leaving the fan at −0.2. The fan adds
-10 × 108 000 × (−0.2) = −216 000: nothing is left over.</li>
-<li><b>The damping.</b> <m>ζ</m> = 0.0183, so 1/2<m>ζ</m> = 27.3.</li>
+10 × 108 000 × (−0.2) = −216 000: nothing is left over (the <i>Modes</i> tab's walk at 52.3 Hz).</li>
+<li><b>The running torque.</b> At 1480 rpm (155.0 rad/s) the fan takes 300 × (1480/1500)² = 292 N·m and its
+damper 2 × 155.0 = 310: the coupling carries 602 N·m (the readout's 603 is a quarter second's mean, which takes in
+part of a swing).</li>
+<li><b>The drive's slip.</b> <m>r</m> = 1600/602 = 2.658, so <m>s</m> = 0.2 × (<m>r</m> − √(<m>r</m>² − 1)) = 0.0391, a
+slip speed of 0.0391 × 1500 = 59 rpm: the drive turns its field at 1539 rpm to hold the motor at 1480.</li>
+<li><b>The motor's damping.</b> <m>c<sub>e</sub></m> = 2 × 1600 × 0.2 × (0.04 − 0.0391²)/(157.1 ×
+(0.0391² + 0.04)²) = 90.9 N·m·s/rad (2 × 1600/(0.2 × 157.1) = 102 for a small slip). The fan's load adds
+2 × 300 × 155.0/157.1² = 3.77 at the fan.</li>
+<li><b>The damping ratio.</b> With the shape (1, −0.2), <m>φ</m><sup>T</sup><m>Cφ</m> = 20 × 1.2² + 90.9 +
+(2 + 3.77) × 0.2² = 28.8 + 90.9 + 0.23 = 119.9 and <m>φ</m><sup>T</sup><m>Mφ</m> = 2 + 10 × 0.2² = 2.4, so
+<m>ζ</m> = 119.9/(2 × 328.6 × 2.4) = 0.0760. The coupling alone would give 0.0183 (1/2<m>ζ</m> = 27.3): the motor
+swings five times as far as the fan, and its damper, counted by that swing squared, does three quarters of the
+work.</li>
 <li><b>The critical.</b> The 2× line meets 52.3 Hz at 60 × 52.3/2 = 1569 rpm, 6.0 % above the running speed:
 inside the 10 % band.</li>
 <li><b>The torque there.</b> Slowly, a torque on the fan accelerates both disks, and the coupling carries the
-motor's share, 50 × 2/12 = 8.33 N·m. At the critical that is multiplied by 27.3: 227 N·m, against the steady
-response's peak of 228 with the coupling's damping alone (the motor's, on the page, takes it down to 56).</li>
+motor's share, 50 × 2/12 = 8.33 N·m. At 1569 rpm the drive runs at a little more slip, and <m>ζ</m> = 0.0747:
+1/2<m>ζ</m> = 6.69, so 8.33 × 6.69 = 55.7 N·m, against the steady response's 56.3 and the ±56 a dwell there
+measures (<i>Damping at a critical</i>). On the coupling's damping alone it would be 8.33 × 27.3 = 227.</li>
 <li><b>At the running speed.</b> 2 × 1480/60 = 49.3 Hz is a frequency ratio of 0.943. One mode gives
-8.33/√((1 − 0.943²)² + (2 × 0.0183 × 0.943)²) = 71.8 N·m, against the steady response's 72.1 (the
-coupling's damping alone).</li>
+8.33/√((1 − 0.943²)² + (2 × 0.0760 × 0.943)²) = 46.0 N·m, against the steady response's 47.0 and the readout's
+±47.</li>
 <li><b>A softer coupling.</b> To put the critical 10 % below the running speed, <m>f</m> ≤ 0.9 × 49.3 = 44.4 Hz:
 <m>k</m> ≤ (2π × 44.4)² × 20/12 = 130 kN·m/rad.</li>
-<li><b>The motor.</b> Two pole pairs on 50 Hz: <m>Ω<sub>s</sub></m> is 1500 rpm. With <m>T<sub>b</sub></m> =
-1600 N·m at <m>s<sub>b</sub></m> = 0.2 it starts with 2 × 1600 × 0.2/1.04 = 615 N·m. It runs at 1444 rpm (a 3.75 %
-slip), where the fan and its damper take 580 N·m.</li>
+<li><b>On the line.</b> Switched straight onto 50 Hz, the motor's field turns at 1500 rpm. It starts with
+2 × 1600 × 0.2/1.04 = 615 N·m and runs at 1444 rpm (a 3.75 % slip), where the fan and its damper take 580 N·m.</li>
 </ol>
 <p><b>The gears.</b> The geared compressor's bull gear (3 kg·m², 120 teeth, base radius 0.3 m) drives a pinion
 (0.05 kg·m², 30 teeth, 0.075 m) through a 2 GN/m mesh. Referred to the pinion's shaft, the bull gear weighs
@@ -167,8 +223,9 @@ slip), where the fan and its damper take 580 N·m.</li>
 <takeaways>
 <li>A drive train in torsion is the chain again, with inertias and shaft stiffnesses, free at both ends so its first mode is rigid turning.</li>
 <li>Gears refer to one shaft by the square of the speed ratio; a stiff mesh has its own mode, excited at tooth-pass.</li>
-<li>Criticals are where an excitation order's line crosses a natural frequency; keep them out of a band round the running speed.</li>
-<li>At a critical, a shaft's torque is about 1/2ζ times its quasi-static share of the excitation.</li>
+<li>Criticals are where an excitation order's line crosses a natural frequency; keep them out of a band around the running speed.</li>
+<li>At a critical, a shaft's torque is about 1/2<m>ζ</m> times its quasi-static share of the excitation.</li>
+<li>An induction motor's falling speed–torque curve is a damper on its disk: on the fan it takes the mode's damping ratio to four times the coupling's.</li>
 <li>A start-up sweeps the excitations through the modes below running speed: a slow start lets them build up.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
