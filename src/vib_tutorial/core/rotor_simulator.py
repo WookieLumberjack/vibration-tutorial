@@ -36,6 +36,10 @@ as a cross-coupled spring at the disk; a test checks it. With `thermal_gain` the
 `rub`) bows the shaft (Newkirk): `RotorSimulator.thermal_bow`, complex from the mark, held over chunks of at
 most τ/`THERMAL_STEPS` and moved on by `_warm` (exact first-order lag), loads the shaft as the residual bow
 does (`bow_load`, in `force`). The page records the spiral (`_record_spiral`) at a steady speed only.
+
+The live Jeffcott page (`view_models/live_rotor.py`, #478) pushes the disk by hand (`hand`, N as x + iy, a load
+on the disk in `force`, held over each chunk) and taps it (`tap`: an impulse and, off center, an angular one,
+so the tilting modes ring too); `tests/test_live_rotor.py` checks the forces sum to m a and the tap's ring.
 """
 
 from __future__ import annotations
@@ -288,6 +292,7 @@ class RotorSimulator:
         self._f_still = self._highest_freq(0.0)
         self._films = _Films(self.system) if self.system.whole_films else None
         self.thermal_bow = 0j  # the rub's thermal bow at the disk (m), turning with the shaft, from the mark
+        self.hand = 0j  # the reader's push on the disk (N, f_x + i f_y), held over each advance
 
     # ------------------------------------------------------------- setup
     def set_system(self, system: RotorSystem) -> None:
@@ -338,13 +343,16 @@ class RotorSimulator:
         """Back to rest, not spinning (the target speed is kept)."""
         self.t = self.phase = self.omega = self._alpha = 0.0
         self.thermal_bow = 0j
+        self.hand = 0j
         self.state = self._rest()
 
-    def tap(self, impulse_x: float = 0.0, impulse_y: float = 0.0) -> None:
-        """Hit the disk: an impulse (N·s) in x and y changes the velocities at once, by M^{-1} times it."""
+    def tap(self, impulse_x: float = 0.0, impulse_y: float = 0.0, tilt_x: float = 0.0, tilt_y: float = 0.0) -> None:
+        """Hit the disk: an impulse (N·s) in x and y, and an angular impulse (N·m·s) on its slopes θx and θy (a hit
+        on its face, off center, tilts it), change the velocities at once, by M^{-1} times them."""
         Minv = self.system.mass_inverse
         n = self.system.n_dof
-        self.state[n : 2 * n] += Minv[:, XD] * impulse_x + Minv[:, YD] * impulse_y
+        hit = Minv[:, XD] * impulse_x + Minv[:, YD] * impulse_y + Minv[:, XD + 1] * tilt_x + Minv[:, YD + 1] * tilt_y
+        self.state[n : 2 * n] += hit
 
     @property
     def q(self) -> np.ndarray:
@@ -433,7 +441,8 @@ class RotorSimulator:
     def force(
         self, phase: np.ndarray | float, omega: np.ndarray | float, alpha: np.ndarray | float, held: float = 0.0
     ) -> np.ndarray:
-        """The load f (..., n_dof) on q: the 1X unbalance, skew moment and bow force, and gravity.
+        """The load f (..., n_dof) on q: the 1X unbalance, skew moment and bow force, gravity, and the hand's push
+        on the disk.
 
         Gravity's load with oil films is taken at the speed `held`, as A(Ω) is.
         """
@@ -441,7 +450,11 @@ class RotorSimulator:
         if self.thermal_bow:  # the thermal bow loads the shaft as the residual bow does
             p = p + self.thermal_bow * self.system.bow_load
         p = p * np.exp(1j * np.asarray(phase))[..., None]
-        return self.system.plane_load(p) + self._gravity(held)
+        f = self.system.plane_load(p) + self._gravity(held)
+        if self.hand:
+            f[..., XD] += self.hand.real
+            f[..., YD] += self.hand.imag
+        return f
 
     def _gravity(self, omega: float) -> np.ndarray:
         if not self.system.films:

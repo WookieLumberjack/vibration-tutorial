@@ -184,3 +184,16 @@ STARTUPS  # unused variable (core/torsional_startup.py)
 _.pulsation_hz  # unused method (core/torsional_startup.py)
 running_torques  # unused function (core/torsional_startup.py)
 response_speeds  # unused function (core/torsional.py): the steady response's speeds, kept for its tests
+# The Jeffcott page's live rotor and panels (view_models/live_rotor.py, view_models/jeffcott.py, #478 Phase 5),
+# landed before the page (gui/rotor.py's rebuild) that calls them; tests/test_live_rotor.py uses them meanwhile.
+TWO_PLANES  # unused variable (course/jeffcott_trials.py)
+_.theory_rpm  # unused variable (view_models/jeffcott.py)
+_.branches_rpm  # unused variable (view_models/jeffcott.py)
+_.branches_hz  # unused variable (view_models/jeffcott.py)
+_.branches_forward  # unused variable (view_models/jeffcott.py)
+corrected  # unused function (view_models/jeffcott.py)
+_.ringing  # unused property (view_models/live_rotor.py)
+_.set_ramp  # unused method (view_models/live_rotor.py)
+_.add_weight  # unused method (view_models/live_rotor.py)
+_.clear_weights  # unused method (view_models/live_rotor.py)
+_.clear_rings  # unused method (view_models/live_rotor.py)
