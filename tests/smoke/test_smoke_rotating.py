@@ -24,7 +24,7 @@ def test_rotor_page(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     # The page opens with its analysis on its way from the worker; work it out here instead.
@@ -273,7 +273,7 @@ def test_rotor_presets_speed_range_and_overhung_disc(app):
     from vib_tutorial.gui.rotor import CUSTOM
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     # The defaults are the classic preset.
@@ -339,7 +339,7 @@ def test_rotor_waterfall(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -394,7 +394,7 @@ def test_rotor_shaft_mass(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -448,7 +448,7 @@ def test_rotor_asymmetric_shaft(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -519,7 +519,7 @@ def test_rotor_cracked_shaft(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -592,7 +592,7 @@ def test_rotor_hidden_tabs_draw_when_shown(app, monkeypatch):
     from vib_tutorial.gui.rotor_bearing import BearingPanel
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -629,7 +629,7 @@ def test_rotor_fluid_film_bearing(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -675,7 +675,7 @@ def test_rotor_on_oil_film_bearings(app):
     from vib_tutorial.gui.rotor_editor import FILMS, SPRINGS
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -747,7 +747,7 @@ def test_rotor_on_magnetic_bearings(app):
     from vib_tutorial.gui.rotor_editor import MAGNETS, SPRINGS
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     p.running = False
@@ -817,7 +817,7 @@ def test_rotor_rub(app):
     from vib_tutorial.gui.rotor_editor import FILMS
 
     w = MainWindow()
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.timer.stop()
     panel = p.rub_panel
@@ -917,7 +917,7 @@ def test_rotor_plots_paint_once_per_frame(app):
     w = MainWindow()
     w.resize(1700, 900)
     w.show()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     page._refresh_analysis()
     page.tabs.show_page(page.bode.parentWidget())

@@ -37,7 +37,7 @@ def test_the_grid_counts_counter_clockwise_from_the_mark(main_window):
     for r in (3e-6, 26.6e-6, 1e-4, 4.4e-4, 2e-3):
         step, count = nice_ring(r)
         assert step * (count - 1) < r <= step * count * (1 + 1e-9) and 2 <= count <= 4
-    p = main_window.rotor_page
+    p = main_window.rotor_old_page
     main_window.pages.setCurrentWidget(p)
     grid: PolarGrid = p.balancing.grid
     grid.fit(30e-6)
@@ -60,7 +60,7 @@ def test_the_grid_counts_counter_clockwise_from_the_mark(main_window):
 
 def test_the_balancing_tab_draws_the_correction_opposite_the_reading(main_window):
     """Below the critical, read at the x probe beside the keyphasor: V₀ near the heavy spot, W opposite."""
-    p = main_window.rotor_page
+    p = main_window.rotor_old_page
     main_window.pages.setCurrentWidget(p)
     p.loop.enabled = False
     system = RotorSystem(unbalance_angle=math.radians(HEAVY))
@@ -100,7 +100,7 @@ def test_the_balancing_tab_draws_the_correction_opposite_the_reading(main_window
 
 
 def test_the_bode_tab_and_the_panel_say_how_they_count(main_window):
-    p = main_window.rotor_page
+    p = main_window.rotor_old_page
     main_window.pages.setCurrentWidget(p)
     p.loop.enabled = False
     p.set_system(RotorSystem())

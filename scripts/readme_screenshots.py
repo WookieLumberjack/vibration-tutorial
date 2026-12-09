@@ -453,7 +453,7 @@ def oma_ssi():
 # ------------------------------------------------------------------ Jeffcott rotor
 def jeffcott_rotor():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -468,7 +468,7 @@ def jeffcott_rotor():
 
 def jeffcott_run_up():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -486,7 +486,7 @@ def jeffcott_run_up():
 
 def jeffcott_bow():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -506,7 +506,7 @@ def jeffcott_bow():
 
 def jeffcott_balancing():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -527,7 +527,7 @@ def jeffcott_balancing():
 
 def jeffcott_two_plane():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -548,7 +548,7 @@ def jeffcott_two_plane():
 
 def jeffcott_stability():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -569,7 +569,7 @@ def jeffcott_stability():
 
 def jeffcott_oil_whirl():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -587,7 +587,7 @@ def jeffcott_oil_whirl():
 
 def jeffcott_magnetic():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -609,7 +609,7 @@ def jeffcott_magnetic():
 
 def jeffcott_rub():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -628,7 +628,7 @@ def jeffcott_rub():
 
 def jeffcott_newkirk():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -645,7 +645,7 @@ def jeffcott_newkirk():
 
 def jeffcott_overhung():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -663,7 +663,7 @@ def jeffcott_overhung():
 
 def jeffcott_waterfall():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -683,7 +683,7 @@ def jeffcott_waterfall():
 
 def jeffcott_shaft_mass():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -702,7 +702,7 @@ def jeffcott_shaft_mass():
 
 def jeffcott_asymmetric():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -726,7 +726,7 @@ def jeffcott_asymmetric():
 
 def jeffcott_asymmetry_chart():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -747,7 +747,7 @@ def jeffcott_asymmetry_chart():
 
 def jeffcott_cracked():
     w = window()
-    page = w.rotor_page
+    page = w.rotor_old_page
     w.pages.setCurrentWidget(page)
     settle()
     page.loop.enabled = False
@@ -807,6 +807,23 @@ def mathieu_sweep():
         page.step(1.0)
     print(page.readout.text())
     save(w, "mathieu_sweep")
+
+
+def jeffcott_live():
+    """The rebuilt Jeffcott rotor run up through its critical, the Bode plot built from the run."""
+    from vib_tutorial.course.jeffcott_trials import TAB_RESPONSE, TRIALS
+
+    w = window()
+    page = w.rotor_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial([t.name for t in TRIALS].index("Through the critical"))
+    page.tabs.setCurrentIndex(TAB_RESPONSE)
+    page.show_theory.setChecked(True)
+    page.step(9.0)
+    settle()
+    print(page.readout.text())
+    save(w, "jeffcott_live")
 
 
 def _torsional(trial: str, seconds: float, tab: int, theory: bool = True):
@@ -1491,6 +1508,7 @@ SHOTS = [
     liquid_damper,
     torsional_runup,
     torsional_compressor,
+    jeffcott_live,
     continuum_string,
     continuum_beam,
     continuum_waves,

@@ -94,8 +94,8 @@ def test_the_rotor_strip_chart_shows_its_ranges_before_start(main_window):
     """At rest, before anything's recorded, the strip chart spans its window in s and the speed up past the first
     critical, not pyqtgraph's 0 to 1 (whose ticks stacked round the lone critical line, in ms) (#409 U-10)."""
     w = main_window
-    w.show_page("rotor_page")
-    page = w.rotor_page
+    w.show_page("rotor_old_page")
+    page = w.rotor_old_page
     chart = page.time
     end = time.perf_counter() + 60.0  # the critical speeds come from the analysis, on a worker
     while not chart.crit_lines and time.perf_counter() < end:

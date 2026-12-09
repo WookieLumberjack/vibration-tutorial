@@ -51,7 +51,7 @@ from ..core.rotor_sweep import (
 )
 from ..core.stepping import FRAME_BUDGET, Budget
 from ..course import rotor_practice
-from ..course.rotor_notes import THEORY_HTML, matrices_html, whirl_name
+from ..course.rotor_notes import OLD_NOTES_HTML, matrices_html, whirl_name
 from ..course.rotor_practice import RotorSetup
 from ..course.rotor_readouts import fmt_len, instability_causes, onset_text, shaft_note
 from ..course.rotor_tips import (
@@ -92,8 +92,9 @@ from .transport import Transport, speed_text
 SPEEDS = (0.1, 0.25, 0.5, 1.0, 2.0)  # simulation speed, × real time
 TOP_RPM = 10_000.0  # the default speed range
 MAX_TOP_RPM = 60_000.0  # the widest it can be set to
-PROBLEMS = rotor_practice.PROBLEMS  # the page's practice problems, kept beside it in rotor_practice
+PROBLEMS = tuple(p for p in rotor_practice.PROBLEMS if p.page == rotor_practice.OLD_PAGE)  # those not yet rebuilt
 TRIALS = tuple(rotor_presets())  # its Things to try are the presets (goals' trial: links count them)
+NOTES_HTML = OLD_NOTES_HTML  # what the Theory window shows for this page: its own short notes
 PRACTICE_SETUP = RotorSetup  # what a practice problem's setup and the page's practice_state are
 CUSTOM = "Custom"  # the preset box's entry for a rotor that is none of the presets  # other orders of the speed the Campbell diagram can draw
 DIRECTION_NAMES = ("x (horizontal probe)", "y (vertical probe)", "Orbit (major axis)")
@@ -304,7 +305,7 @@ class RotorPage(QtWidgets.QWidget):
         self.balancing = BalancingPanel(self)
         self.matrices = QtWidgets.QTextBrowser()
         self.theory = NotesBrowser()
-        self.theory.setHtml(THEORY_HTML)
+        self.theory.setHtml(NOTES_HTML)
         self.tabs = TabGroups()
         self.tabs.add_group("Modes", (campbell_tab, "Campbell diagram"), (stability_tab, "Stability"))
         self.tabs.add_group(

@@ -28,7 +28,7 @@ def test_window_fits_a_1280_px_screen(app, request):
     w.sim_page.method_combo.setCurrentIndex(
         list(Method).index(Method.STATE_SPACE)
     )  # the complex plane beside the shapes
-    p = w.rotor_page
+    p = w.rotor_old_page
     p.loop.timer.stop()
     p.balancing.mode.setCurrentIndex(2)  # two planes on the shaft: two probes, five steps
     p.orbits.set_midspan_shown(True)  # four orbits

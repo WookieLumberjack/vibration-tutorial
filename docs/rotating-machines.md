@@ -8,7 +8,8 @@ The pages in the order the app's tabs take them.
 
 - [Gyroscope](#gyroscope): a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top
 - [Torsional vibration](#torsional-vibration): a drive train run up and twisted: its criticals, built by hand
-- [Jeffcott rotor](#jeffcott-rotor): a spinning shaft: critical speeds, balancing, bearings, stability, rub
+- [Jeffcott rotor](#jeffcott-rotor): a disk on a spinning shaft: its critical speeds, run up through and balanced
+- [Rotor stability and bearings (old)](#rotor-stability-and-bearings-old): the old rotor page, kept until its stability and bearing topics are rebuilt: oil whip, rub, seals
 - [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
 - [Machinery diagnostics](#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum
 
@@ -83,7 +84,40 @@ carries.
 
 ## Jeffcott rotor
 
-The **Jeffcott rotor** page spins a disk on a flexible shaft, between two bearings
+The **Jeffcott rotor** page runs a disk on a flexible shaft live, between two bearings or overhung past one, each
+bearing on springs and dampers: why a spinning shaft has critical speeds, what unbalance does through them, and how
+to balance it. It builds on the Single oscillator's unbalance and the Gyroscope's moment.
+
+- **The body**: the shaft whirling in 3D, magnified, with the orbits of the bearings, the disk and midspan, and
+  the disk cut free beside it, end on: the unbalance's pull through the heavy spot, the shaft's spring pulling it
+  back toward the bearings' axis, any damping and your push, adding up to m a. Through the critical the shaft's
+  pull swings round from behind the heavy spot to opposite it. Press the disk and drag to push it, and let go: it
+  rings. Press a bearing or the shaft to pick it.
+- **Handled as it runs**: the speed it ramps to at 200 rpm a second; the disk's mass, position and unbalance, the
+  shaft's diameter and span, and each bearing's stiffness both ways and damping, the disk's momentum kept; another
+  rotor starts it again. *Tap the disk* hits it a little off center, so its tilting modes ring too.
+- **Response**: the Bode plot built from the run, the 1X at a station and probe a revolution a point, or the polar
+  plot; *Show the theory* adds the steady response and the critical speeds.
+- **Campbell**: built by tapping: a second after a tap at a steady speed, what the disk rang at lands there,
+  forward and backward; *Show the theory* adds the whirl modes' branches and where 1X meets them.
+- **Balancing**: by hand, in one plane (the disk's) or two (near the bearings): read it as found, stick a trial
+  weight on and read again, and put on the correction the readings call for.
+- **Things to try**: a run-up through the critical, the disk centering itself far above it, an off-center disk
+  tapped at speed, an overhung disk, supports stiffer one way, a shaft with its own mass, and balancing in one
+  plane and in two, the heavy spot hidden.
+
+![Jeffcott rotor page, the classic rotor run up at 200 rpm a second, now at 1800 rpm: the Bode plot built from the run a revolution a point peaks at about 0.22 mm just past the 1584 rpm critical (dotted), on the steady response (dashed), its phase falling through 90° there to nearly 180° behind; the disk, cut free, shows the shaft's pull opposite the unbalance's](images/jeffcott_live.png)
+
+Run up through the critical, the Response tab builds the Bode plot as it goes: the whirl peaks a little past
+1584 rpm, late at 200 rpm a second, and above it the high spot swings round to nearly opposite the heavy spot.
+
+## Rotor stability and bearings (old)
+
+The old rotor page, kept until Rotor stability and Bearings rebuild its topics (#478 Phase 5): oil whip and whirl,
+internal damping, cross-coupling and seals, rub, the asymmetric and cracked shafts, the Newkirk effect and
+magnetic bearings. It is described here as it was.
+
+The page spins a disk on a flexible shaft, between two bearings
 or overhung past one, each bearing on springs and dampers to ground, horizontally and vertically (or in an oil film,
 or floating in an active magnetic bearing). The disk has a mass,
 polar and diametral moments of inertia, and a mass unbalance; the disk can also be skewed on

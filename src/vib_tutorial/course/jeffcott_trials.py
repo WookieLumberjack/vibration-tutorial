@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from ..core.practice import Prediction
 from ..core.rotor import RotorSystem
 from ..core.rotor_presets import RotorPreset, rotor_presets
-from .rotor_practice import CLASSIC, RotorSetup
+from .rotor_notes import THEORY_HTML as NOTES_HTML
+from .rotor_practice import CLASSIC, STAYS, RotorSetup
 from .rotor_practice import PROBLEMS as ROTOR_PROBLEMS
 
 TAB_RESPONSE, TAB_CAMPBELL, TAB_BALANCING, TAB_THEORY = range(4)
@@ -28,6 +29,7 @@ OFF_CENTER, OVERHUNG, ANISOTROPIC, LONG = (
     "Anisotropic supports",
     "Long shaft, with its mass",
 )
+PRESETS = (CLASSIC, OFF_CENTER, ANISOTROPIC, OVERHUNG, LONG)  # the rotors the page offers
 TWO_PLANES = (0.1, 0.9)  # the two-plane trial's planes, as shares of the span
 
 
@@ -61,6 +63,8 @@ class JeffcottTrial(RotorSetup):
 
     def system(self) -> RotorSystem:
         s = super().system()
+        if self.rotor is not None:  # the whole rotor, as it was changed
+            return s
         changes: dict[str, float] = {}
         if self.unbalance is not None:
             changes["unbalance"] = self.unbalance * 1e-6
@@ -157,9 +161,9 @@ TRIALS = (
     ),
     JeffcottTrial(
         name="Balance it by hand",
-        note="The unbalance is hidden. At a steady 1200 rpm, read it as found (Balancing tab), stick a trial "
-        "weight on the disk by clicking its rim, and read it again: the two readings give the influence "
-        "coefficient, and the weight that cancels the unbalance. Stick that on and read it a third time.",
+        note="The heavy spot is hidden. At a steady 1200 rpm, read it as found (Balancing tab), stick a trial "
+        "weight on the disk and read it again: the two readings give the influence coefficient, and the weight "
+        "that cancels the unbalance. Put that on and read it a third time.",
         unbalance=35.0,
         unbalance_angle=130.0,
         target_rpm=1200.0,
@@ -180,19 +184,6 @@ TRIALS = (
     ),
 )
 
-STAYS = (
-    "critical",
-    "whirl-radius",
-    "phase-lag",
-    "conical",
-    "balance",
-    "high-spot",
-    "overhung",
-    "anisotropic",
-    "stiff-shaft",
-    "gyro-matrix",
-    "ramp-rate",
-)
 PROBLEMS = tuple(p for p in ROTOR_PROBLEMS if p.key in STAYS)
 
-__all__ = ["CLASSIC", "PRACTICE_SETUP", "PROBLEMS", "TRIALS", "JeffcottTrial"]
+__all__ = ["CLASSIC", "NOTES_HTML", "PRACTICE_SETUP", "PROBLEMS", "STAYS", "TRIALS", "JeffcottTrial"]

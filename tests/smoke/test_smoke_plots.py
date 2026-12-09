@@ -243,7 +243,7 @@ def test_frame_stats_overlay_is_off_unless_asked_for(app, monkeypatch, tmp_path)
             app.processEvents()
         row = w.pages.groups.currentWidget()
         bar = row.tabBar()
-        tab = next(i for i in range(bar.count()) if bar.tabText(i) == "Jeffcott rotor")
+        tab = next(i for i in range(bar.count()) if bar.tabText(i) == "Rotor stability and bearings (old)")
         QTest.mouseClick(bar, QtCore.Qt.MouseButton.LeftButton, pos=bar.tabRect(tab).center())
         for _ in range(3):
             app.processEvents()
@@ -255,11 +255,11 @@ def test_frame_stats_overlay_is_off_unless_asked_for(app, monkeypatch, tmp_path)
         inputs = [r["detail"] for r in rows if r["kind"] == "input"]
         assert inputs[0].startswith("1 m [kg]: ") and inputs[1:] == [
             "tab: Rotating machines",
-            "tab: Jeffcott rotor",
+            "tab: Rotor stability and bearings (old)",
             "Gravity: on",
         ]
         views = [r for r in rows if r["kind"] == "view"]  # a frame can land after the last view on a slow box
-        assert views[-1]["detail"].startswith("Rotating machines > Jeffcott rotor > [Custom] > ")
+        assert views[-1]["detail"].startswith("Rotating machines > Rotor stability and bearings (old) > [Custom] > ")
         # A combo alone in its group is named by its tooltip, not by a label outside the group;
         # scrolling a panel isn't an input.
         assert frame_stats.describe_input(page.editor.supports, "click") == (
@@ -286,7 +286,7 @@ def test_frame_timers_keep_the_frame_rate(app, monkeypatch):
     w.cms_page.tabs.setCurrentWidget(w.cms_page.time)
     app.processEvents()
     frame_ms = frame_loop.FRAME_MS
-    for p in (w.cms_page.time, w.rotor_page, w.duffing_page):
+    for p in (w.cms_page.time, w.rotor_old_page, w.duffing_page):
         w.pages.setCurrentWidget(w.cms_page if p is w.cms_page.time else p)
         app.processEvents()
         if p is not w.cms_page.time:

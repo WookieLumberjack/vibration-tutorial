@@ -90,7 +90,7 @@ def test_the_torsional_train_scrubs_its_strip(main_window):
 
 def test_the_rotor_scrubs_its_strip_chart_onto_the_orbits(main_window):
     w = main_window
-    p = w.rotor_page
+    p = w.rotor_old_page
     w.pages.setCurrentWidget(p)
     p.loop.enabled = False
     p._run(True)
