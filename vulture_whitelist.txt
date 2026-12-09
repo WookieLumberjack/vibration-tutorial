@@ -192,3 +192,14 @@ _.watch_spectra  # unused method (view_models/live_rotor.py)
 _.theory_zeta  # unused variable (view_models/stability.py)
 _.theory_forward  # unused variable (view_models/stability.py)
 _.stable_again  # unused variable (view_models/stability.py)
+# The Bearings page's live model, panels and trials (view_models/live_bearing.py, view_models/bearings.py,
+# course/bearings_trials.py, #478 Phase 5), landed before the page that calls them; tests/test_live_bearing.py uses
+# them meanwhile. The state's film fields are read by name (FILM_FIELDS).
+_.bearing_length  # unused variable (course/bearings_trials.py)
+_.bearing_diameter  # unused variable (course/bearings_trials.py)
+_.trail_y  # unused variable (view_models/bearings.py)
+_.theory_x  # unused variable (view_models/bearings.py)
+_.theory_y  # unused variable (view_models/bearings.py)
+_.theory_hz  # unused variable (view_models/bearings.py)
+_.theory_k  # unused variable (view_models/bearings.py)
+_.theory_c  # unused variable (view_models/bearings.py)

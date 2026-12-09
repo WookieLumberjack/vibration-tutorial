@@ -38,7 +38,8 @@ most τ/`THERMAL_STEPS` and moved on by `_warm` (exact first-order lag), loads t
 does (`bow_load`, in `force`). The page records the spiral (`_record_spiral`) at a steady speed only.
 
 The live Jeffcott page (`view_models/live_rotor.py`, #478) pushes the disk by hand (`hand`, N as x + iy, a load
-on the disk in `force`, held over each chunk) and taps it (`tap`: an impulse and, off center, an angular one,
+on the disk in `force`, held over each chunk; the Bearings page pushes a journal, `hand_at`, and shakes journal A,
+`shake` at `shake_hz`, a load in `force` at each step's time) and taps it (`tap`: an impulse and, off center, an angular one,
 so the tilting modes ring too); `tests/test_live_rotor.py` checks the forces sum to m a and the tap's ring.
 """
 
@@ -91,6 +92,8 @@ class RotorSamples:
     rub: np.ndarray | None = None  # (k, 4) with a stator: its force on the disk (f_x, f_y), the normal force N
     # and the friction's heat (W)
     bow: np.ndarray | None = None  # (k,) complex with a thermal bow: the bow at the disk (m), from the mark
+    control: np.ndarray | None = None  # (k, n_control) with magnets: their controllers' states (NaN where a ring
+    # or a turning shaft is stepped, which keep only the last)
 
 
 class _Films:
@@ -292,7 +295,10 @@ class RotorSimulator:
         self._f_still = self._highest_freq(0.0)
         self._films = _Films(self.system) if self.system.whole_films else None
         self.thermal_bow = 0j  # the rub's thermal bow at the disk (m), turning with the shaft, from the mark
-        self.hand = 0j  # the reader's push on the disk (N, f_x + i f_y), held over each advance
+        self.hand = 0j  # the reader's push (N, f_x + i f_y) at `hand_at`, held over each advance
+        self.hand_at = XD  # where the hand pushes: the disk (XD) or a journal (XA, XB), its x; its y is 4 on
+        self.shake = 0j  # a shaker's amplitude at journal A (N, f_x + i f_y): it pushes shake cos(ω_s t)
+        self.shake_hz = 0.0  # its frequency ω_s/2π (Hz)
 
     # ------------------------------------------------------------- setup
     def set_system(self, system: RotorSystem) -> None:
@@ -439,10 +445,15 @@ class RotorSimulator:
         return out
 
     def force(
-        self, phase: np.ndarray | float, omega: np.ndarray | float, alpha: np.ndarray | float, held: float = 0.0
+        self,
+        phase: np.ndarray | float,
+        omega: np.ndarray | float,
+        alpha: np.ndarray | float,
+        held: float = 0.0,
+        t: np.ndarray | float | None = None,
     ) -> np.ndarray:
-        """The load f (..., n_dof) on q: the 1X unbalance, skew moment and bow force, gravity, and the hand's push
-        on the disk.
+        """The load f (..., n_dof) on q: the 1X unbalance, skew moment and bow force, gravity, the hand's push
+        (at `hand_at`) and, at the times `t`, the shaker's on journal A.
 
         Gravity's load with oil films is taken at the speed `held`, as A(Ω) is.
         """
@@ -452,8 +463,12 @@ class RotorSimulator:
         p = p * np.exp(1j * np.asarray(phase))[..., None]
         f = self.system.plane_load(p) + self._gravity(held)
         if self.hand:
-            f[..., XD] += self.hand.real
-            f[..., YD] += self.hand.imag
+            f[..., self.hand_at] += self.hand.real
+            f[..., self.hand_at + 4] += self.hand.imag
+        if self.shake and t is not None:
+            push = np.cos(2.0 * math.pi * self.shake_hz * np.asarray(t))
+            f[..., XA] += self.shake.real * push
+            f[..., XA + 4] += self.shake.imag * push
         return f
 
     def _gravity(self, omega: float) -> np.ndarray:
@@ -480,6 +495,8 @@ class RotorSimulator:
         ws, phis = np.empty(steps), np.empty(steps)
         rubs = np.zeros((steps, 4)) if self.system.stator is not None else None
         bows = np.empty(steps, dtype=complex) if self.thermal else None
+        nc = self.system.n_control
+        ctrl = np.full((steps, nc), np.nan) if nc else None
         chunk = max(1, int(CHUNK_TIME / h))
         # A thermal bow is held over each chunk, then moved on by the chunk's heat.
         stator = self.system.stator
@@ -494,8 +511,9 @@ class RotorSimulator:
             phi1 = self.phase + np.cumsum(0.5 * h * (w0 + w1))  # exact for Ω linear over each step
             # A is held at the chunk's mean speed (exactly the speed when it is steady).
             held = float(np.mean(w1)) if not steady else self.omega
-            u0 = self.force(self.phase, self.omega, self._alpha, held)
-            u = self.force(phi1, w1, alpha, held)
+            t1 = self.t + h * np.arange(1, n + 1)
+            u0 = self.force(self.phase, self.omega, self._alpha, held, self.t)
+            u = self.force(phi1, w1, alpha, held, t1)
             # A turning shaft standing still has a fixed stiffness: stepped exactly, like a round one.
             still = self.system.periodic and steady and self.omega == 0.0
             if self._films is not None:
@@ -510,18 +528,20 @@ class RotorSimulator:
                 else:
                     zs = drift(Phi, drive.T, self.state)
                     qs[k : k + n] = zs[1:, :n_dof]
+                    if ctrl is not None:
+                        ctrl[k : k + n] = zs[1:, 2 * n_dof :]
                     z = zs[-1]
             self.state = z
             if bows is not None:
                 assert rubs is not None  # the heat comes from a rub
                 bows[k : k + n] = self.thermal_bow
                 self._warm(n * h, rubs[k : k + n, 3], qs[k : k + n], phi1)
-            ts[k : k + n] = self.t + h * np.arange(1, n + 1)
+            ts[k : k + n] = t1
             ws[k : k + n], phis[k : k + n] = w1, phi1
             self.t = float(ts[k + n - 1])
             self.omega, self.phase, self._alpha = float(w1[-1]), float(phi1[-1]), float(alpha[-1])
             k += n
-        return RotorSamples(ts, qs, ws, phis, rubs, bows)
+        return RotorSamples(ts, qs, ws, phis, rubs, bows, ctrl)
 
     def _warm(self, span: float, heat: np.ndarray, q: np.ndarray, phase: np.ndarray) -> None:
         """Move the thermal bow on over `span` s of the rub's `heat` (W) at each step, the disk at q.
@@ -691,7 +711,7 @@ class RotorSimulator:
         wm = 0.5 * (w0 + w1)
         phi0 = np.concatenate([[self.phase], self.phase + np.cumsum(0.5 * h * (w0 + w1))[:-1]])
         phim = phi0 + 0.25 * h * (w0 + wm)  # exact for Ω linear over the step
-        um = self.force(phim, wm, alpha, held)
+        um = self.force(phim, wm, alpha, held, self.t + h * (np.arange(n) + 0.5))
         before = np.vstack([u0, u[:-1]])
         first = G0 @ before.T + G1 @ um.T
         second = G0 @ um.T + G1 @ u.T
