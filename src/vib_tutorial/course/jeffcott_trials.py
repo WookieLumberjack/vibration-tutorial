@@ -1,0 +1,198 @@
+"""The Jeffcott rotor page's Things to try and practice problems (#478 Phase 5): its state (Defaults, trials and
+problems share it), the eight trials, and the problems that stay with it when the page splits (the rest go to
+Rotor stability, next).
+
+The state is a `rotor_practice.RotorSetup` (a preset and what's changed on it, as the problems set it) with the
+page's own fields: the unbalance and skew where a trial hides them, the part picked, the station and probe read,
+the tab, the theory, the polar plot, the playback, the balancing planes and the ramp rate. `tests/numbers/
+test_numbers_jeffcott.py` checks the trials' numbers, `tests/test_practice.py` the problems.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from ..core.practice import Prediction
+from ..core.rotor import RotorSystem
+from ..core.rotor_presets import RotorPreset, rotor_presets
+from .rotor_practice import CLASSIC, RotorSetup
+from .rotor_practice import PROBLEMS as ROTOR_PROBLEMS
+
+TAB_RESPONSE, TAB_CAMPBELL, TAB_BALANCING, TAB_THEORY = range(4)
+PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
+REAL_TIME = PLAYBACK.index(1.0)
+OFF_CENTER, OVERHUNG, ANISOTROPIC, LONG = (
+    "Off-center disk",
+    "Overhung rotor",
+    "Anisotropic supports",
+    "Long shaft, with its mass",
+)
+TWO_PLANES = (0.1, 0.9)  # the two-plane trial's planes, as shares of the span
+
+
+def _preset(name: str) -> RotorPreset:
+    return next(p for p in rotor_presets() if p.name == name)
+
+
+@dataclass(frozen=True)
+class JeffcottTrial(RotorSetup):
+    """The page's state, and a trial: a rotor (a preset, what's changed on it), the speed it heads for
+    (`target_rpm`, None: the preset's), its unbalance and skew where a trial sets them (g·mm and degrees from the
+    mark; None: the preset's), the part picked (`jeffcott.ELEMENTS`), the station and probe the Response tab
+    reads, the tab, the theory and polar plot shown, the playback, the balancing planes (one: the disk's; two:
+    planes along the shaft, read at the bearings) and the rate it changes speed at."""
+
+    name: str = ""
+    note: str = ""
+    unbalance: float | None = None  # g·mm
+    unbalance_angle: float | None = None  # degrees from the mark
+    skew: float | None = None  # degrees, the disk's tilt on the shaft
+    element: int = 0
+    station: int = 1  # the disk
+    direction: str = "x"
+    tab: int = TAB_RESPONSE
+    theory: bool = False
+    polar: bool = False
+    playback: int = REAL_TIME
+    planes: int = 1
+    ramp: float = 200.0  # rpm/s
+    predict: Prediction | None = None  # asked once the reader has played
+
+    def system(self) -> RotorSystem:
+        s = super().system()
+        changes: dict[str, float] = {}
+        if self.unbalance is not None:
+            changes["unbalance"] = self.unbalance * 1e-6
+        if self.unbalance_angle is not None:
+            changes["unbalance_angle"] = math.radians(self.unbalance_angle)
+        if self.skew is not None:
+            changes["skew"] = math.radians(self.skew)
+        return s.with_(**changes) if changes else s
+
+    def running_rpm(self) -> float:
+        return self.target_rpm if self.target_rpm is not None else self.base.target_rpm
+
+    def top(self) -> float:
+        """The speeds the plots show."""
+        return self.top_rpm if self.top_rpm is not None else max(self.base.top_rpm / 2, 1.25 * self.running_rpm())
+
+
+PRACTICE_SETUP = JeffcottTrial
+
+TRIALS = (
+    JeffcottTrial(
+        name="Through the critical",
+        note="The disk at midspan runs up to 3000 rpm at 200 rpm a second, and the Response tab plots the disk's "
+        "1X a revolution a point. It peaks just past the critical speed, 1584 rpm, at about 0.22 mm, and its phase swings "
+        "from in step with the heavy spot, through 90° behind it at the critical, to nearly opposite it above. "
+        "Watch the free-body diagram as it passes: the shaft's pull swings round with it.",
+        target_rpm=3000.0,
+        predict=Prediction(
+            "Now well above the critical, at 3000 rpm. Where is the disk's high spot, the way it is pushed out?",
+            ("Nearly opposite the heavy spot", "At the heavy spot", "90° behind it"),
+            0,
+            why=(
+                "",
+                "That's below the critical, where the shaft's spring outweighs the disk's inertia.",
+                "90° is the critical itself, where only the damping holds it.",
+            ),
+        ),
+    ),
+    JeffcottTrial(
+        name="It centers itself",
+        note="Held at 4800 rpm, three times the critical, the disk whirls about 23 µm: just over e, how far its "
+        "center of mass sits off the shaft's axis (20 g·mm on 1 kg is 20 µm). It spins about its own center of "
+        "mass, the heavy spot on the inside of its orbit. Push the disk by hand and let go: it rings at 1584 rpm's "
+        "26.4 Hz and settles back.",
+        target_rpm=4800.0,
+        predict=Prediction(
+            "The unbalance doubled to 40 g·mm, still at 4800 rpm. How far does the disk whirl?",
+            ("About twice as far", "About the same", "Four times as far"),
+            0,
+            why=(
+                "",
+                "Well above the critical the disk whirls about e = U/m: twice the unbalance, twice e.",
+                "The whirl goes as the unbalance, not its square.",
+            ),
+        ),
+    ),
+    JeffcottTrial(
+        name="Tap it at speed",
+        preset=OFF_CENTER,
+        note="The disk at a/L = 0.3 tilts as it whirls. Tap it at rest, then at 3000 and 6000 rpm, each time held "
+        "a second: the Campbell tab lands what it rings at. The first mode hardly moves, but the disk's tilting "
+        "mode splits: 360 Hz at rest, 289 Hz backward and 465 Hz forward at 6000 rpm. <i>Show the theory</i> "
+        "draws the branches.",
+        target_rpm=3000.0,
+        top_rpm=8000.0,
+        tab=TAB_CAMPBELL,
+    ),
+    JeffcottTrial(
+        name="An overhung disk",
+        preset=OVERHUNG,
+        note="A large disk 100 mm past bearing B tilts as much as it moves, and its first mode, 870 rpm at rest, "
+        "splits with the speed. Running up to 2000 rpm, the unbalance finds only the forward branch, at 1284 "
+        "rpm; the backward one, met at 664 rpm, it passes by.",
+        target_rpm=2000.0,
+        predict=_preset(OVERHUNG).predict,
+    ),
+    JeffcottTrial(
+        name="Supports stiffer one way",
+        preset=ANISOTROPIC,
+        note="The supports are four times stiffer up and down than sideways. Running up to 2500 rpm, the probe "
+        "in x peaks at 1365 rpm and the one in y (pick it) at 1668 rpm; between them the disk whirls backward, "
+        "against the spin, on a flat ellipse.",
+        target_rpm=2500.0,
+        predict=_preset(ANISOTROPIC).predict,
+    ),
+    JeffcottTrial(
+        name="A shaft with its own mass",
+        preset=LONG,
+        note="A 2 kg disk on a 1 m shaft that weighs more than it does. Running up to 8000 rpm, it passes two "
+        "criticals, 1589 and 6582 rpm: the second is the shaft's own bending, which a massless shaft (the "
+        "Jeffcott model) would miss.",
+        target_rpm=8000.0,
+        top_rpm=8000.0,
+    ),
+    JeffcottTrial(
+        name="Balance it by hand",
+        note="The unbalance is hidden. At a steady 1200 rpm, read it as found (Balancing tab), stick a trial "
+        "weight on the disk by clicking its rim, and read it again: the two readings give the influence "
+        "coefficient, and the weight that cancels the unbalance. Stick that on and read it a third time.",
+        unbalance=35.0,
+        unbalance_angle=130.0,
+        target_rpm=1200.0,
+        tab=TAB_BALANCING,
+    ),
+    JeffcottTrial(
+        name="Two planes",
+        preset=OFF_CENTER,
+        note="The disk is skewed on its shaft as well as unbalanced: a couple, which one weight on the disk can't "
+        "cancel at both bearings. Read the probes at the bearings, try a weight in each plane in turn, and the "
+        "three readings give the two weights that cancel both.",
+        unbalance=20.0,
+        unbalance_angle=60.0,
+        skew=0.05,
+        target_rpm=1200.0,
+        tab=TAB_BALANCING,
+        planes=2,
+    ),
+)
+
+STAYS = (
+    "critical",
+    "whirl-radius",
+    "phase-lag",
+    "conical",
+    "balance",
+    "high-spot",
+    "overhung",
+    "anisotropic",
+    "stiff-shaft",
+    "gyro-matrix",
+    "ramp-rate",
+)
+PROBLEMS = tuple(p for p in ROTOR_PROBLEMS if p.key in STAYS)
+
+__all__ = ["CLASSIC", "PRACTICE_SETUP", "PROBLEMS", "TRIALS", "JeffcottTrial"]
