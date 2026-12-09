@@ -2,155 +2,21 @@
 <a href="page:rotor_page#classic">The Jeffcott rotor: the classic case</a>
 <a href="page:rotor_page#solving">Solving: modes that move with the speed</a>
 <a href="page:rotor_page#run-up">Run-up and coast-down</a>
+<a href="page:stability_page#cross-coupling">Whirls that grow by themselves</a>
+<a href="page:stability_page#asymmetric">A shaft stiffer one way</a>
 </before>
-<h2>The rotor's stability and its bearings</h2>
+<h2>The rotor's bearings, a crack and the Newkirk effect</h2>
 <p>This is the rotor page as it was before the Jeffcott rotor was rebuilt, kept until the <b>Bearings</b>
-page rebuilds its bearings. The Jeffcott rotor page, before this one, holds the fundamentals: the critical
-speeds, the gyroscopic effect, the equations and how they are solved, the run-up and balancing. The Rotor
-stability page, just before this one, runs the instabilities, the waterfall and rub live, and its
-problems are there; until its own notes are written, their theory is here. These notes are the rest: the
-waterfall; gravity, and shafts whose stiffness turns with them; stability and the bearings; and rub. The
-<i>Things to try</i> follow, and the notation is listed last.</p>
+page rebuilds its bearings. The Jeffcott rotor page holds the fundamentals: the critical speeds, the
+gyroscopic effect, the equations and how they are solved, the run-up and balancing. The Rotor stability
+page, just before this one, holds whirls that grow by themselves (cross-coupling, internal damping, oil
+whip), the asymmetric shaft, the waterfall and rub, and its problems. These notes are the rest: the
+cracked shaft; the bearings, a fluid film's and a magnet's; and the Newkirk effect. The <i>Things to
+try</i> follow, and the notation is listed last.</p>
 
-<h2>1. Measuring by spectra</h2>
-<h3><a name="waterfall"></a>Waterfall and cascade plots</h3>
-<p>A spectrum analyzer on a machine takes the spectrum of a block of signal, then of the next, and so
-on. Stacked against time the spectra make a <b>waterfall</b> plot; against the speed during a run-up or
-coast-down, a <b>cascade</b>. The unbalance makes a ridge along +1X that moves with the speed and peaks
-at the critical. Whatever sets the rotor ringing (the passage through the critical, a tap, an
-instability) shows at the free whirl frequencies. These stay put, or move only as the gyroscopic effect
-moves them, while the 1X ridge sweeps past. That is how a natural frequency is told from a forced
-response on a running machine.</p>
-<p><b>A measured Campbell diagram.</b> Tap the disk every half second through a run-up, and each tap
-rings both whirls of each mode at the speed it came at. So the peaks trace the Campbell diagram's
-branches. On the <i>Overhung rotor</i> preset, from rest to 2,500 rpm, the first mode's backward whirl
-falls from 14.5 to 5.6 Hz and its forward whirl rises to 25.5 Hz. The 1X ridge grows where it crosses
-the forward branch, at the critical speed (1284 rpm), and peaks just after it, as on the Bode plot. On a
-full spectrum the backward branch lies on the other side of zero, so the +1X ridge never meets it. The
-backward crossing on the Campbell diagram (664 rpm) is not a critical for an isotropic rotor.</p>
-<p><b>Block length.</b> A block of <m>T<sub>b</sub></m> seconds resolves frequencies <m>1/T<sub>b</sub></m> apart:
-2 Hz for 0.5 s. A longer block resolves more finely, but while the speed ramps at <m>Ω̇</m> it changes by
-<m>Ω̇T<sub>b</sub></m> over the block, smearing the 1X ridge. That is 100 rpm (1.7 Hz) at 200 rpm/s, but
-2500 rpm (42 Hz) at 5000 rpm/s, where the ridge is a smear. Analyzers get round this by <i>order
-tracking</i>: sampling at fixed shaft angles, from the keyphasor, so that 1X stays in one bin whatever the
-speed. The Bode plot's once-per-revolution 1X vector is that kind of measurement.</p>
-<p><b>On the page.</b> The <i>Waterfall</i> tab takes the full spectrum of the orbit at a station, in
-blocks of 0.5 s by default, each starting halfway through the last. <i>Tap the disk every</i> taps it as
-it runs.</p>
+<h2>1. A cracked shaft</h2>
 
-<h2>2. Gravity, and stiffness that turns</h2>
-
-<h3>Gravity on a horizontal rotor</h3>
-<p>Laid horizontal, the rotor carries its own weight. The disk's mg bends the shaft, and the bearings'
-share of it, with the journals' own weight, compresses the supports. With the defaults the disk sags
-378 µm and the journals 118 µm, nineteen times the unbalance's 20 µm eccentricity. The rotor whirls about
-that sagged position, so its orbits sit below the bearings' center. A DC-coupled proximity probe, which
-reads the gap, sees the orbit offset by the sag. An AC-coupled one sees only the vibration.</p>
-<p>The model is linear, so the sag is a static deflection, <m>q<sub>s</sub> = (K + ΩH)<sup>−1</sup>f<sub>g</sub></m>,
-and the vibration about it is exactly what it would be without gravity. In particular gravity alone makes
-no whirl, however different the supports' stiffness vertically and horizontally: a constant force on a
-linear rotor only moves its equilibrium. There are three exceptions, each below. A shaft stiffer one way
-than the other bends more under its weight twice per turn, a 2X excitation (<i>The asymmetric
-shaft</i>). A crack is opened and shut by the weight as the shaft turns (<i>The cracked shaft</i>). And a
-fluid-film bearing's stiffness depends on the load it carries (<i>The fluid-film bearing</i>).</p>
-<p>The sag need not be straight down. Where the stiffness is not symmetric, the weight also pushes
-sideways. With cross-coupled bearings, <m>k<sub>xy</sub></m> = 15,000 N/m, the journals settle 17° from the
-vertical in the direction of rotation, much as a fluid-film journal sits at an <i>attitude angle</i>.
-With internal damping the shaft turns through its own sag, bent the same way at every angle, and the
-damping resists that. With <m>c<sub>i</sub></m> = 20 N·s/m the disk moves sideways by 14 µm at 1000 rpm,
-42 µm at 3000 rpm and 78 µm at 6000 rpm.</p>
-<p><b>On the page.</b> Tick <i>Horizontal rotor</i>. The <i>Static sag</i> box switches the drawing
-between the two probes' views. The tracking, the spectrum and the phase are always of the vibration.</p>
-
-<h3><a name="asymmetric"></a>The asymmetric shaft: a two-pole rotor</h3>
-<p>The rotor of a two-pole generator has slots for its winding cut along two sides, so it is stiffer
-bending one way than the other. A keyway or a flat does the same on a smaller scale, and a crack that
-opens and closes is a cousin. Bending toward its stiff axis the shaft has EI(1 + <m>Δ</m>), and across it
-EI(1 − <m>Δ</m>). The stiff axis is at <m>β<sub>s</sub></m> from the keyphasor mark, and it turns with the shaft. So,
-seen from the bearings, the stiffness changes twice per revolution: <m>K(φ) = K + ΔK(2(φ + β<sub>s</sub>))</m>.
-The equations have a periodic coefficient, and three things follow.</p>
-<p><b>Two critical speeds, and an unstable band between them.</b> Seen from axes turning with the
-shaft, the stiffness stands still (and so does everything else, on isotropic supports). But the
-centrifugal force <m>−mΩ²</m> and the Coriolis force join in. To hold a deflection along an axis, the shaft needs
-more stiffness there than <m>mΩ²</m>. Below the soft axis's critical speed it has it both ways. Between the two
-axes' critical speeds the centrifugal force beats the soft axis but not the stiff one, so a bend along the
-soft axis grows. It turns with the shaft, so from the bearings it is a growing forward whirl locked at
-exactly 1X.</p>
-<p>For the classic Jeffcott rotor on rigid bearings, with <m>x<sub>r</sub></m> and <m>y<sub>r</sub></m> along the
-stiff and soft axes, undamped:</p>
-<eq>m(\ddot{x}_r - 2\Omega\dot{y}_r - \Omega^2x_r) + k(1 + \Delta)x_r = 0,</eq>
-<eq>m(\ddot{y}_r + 2\Omega\dot{x}_r - \Omega^2y_r) + k(1 - \Delta)y_r = 0</eq>
-<p>The <m>−Ω²</m> terms are the centrifugal force and the <m>2Ω</m> terms the Coriolis force. Try <m>e<sup>st</sup></m>: the
-determinant is a quadratic in s², and its constant term is <m>(k(1 + Δ) − mΩ²)(k(1 − Δ) − mΩ²)</m>. Between the
-axes' critical speeds, k(1 − <m>Δ</m>) &lt; <m>mΩ²</m> &lt; k(1 + <m>Δ</m>), that is negative, so one root s² is positive. Its
-s is real and positive: a bend that grows without turning in these axes. Outside the band both roots s²
-are negative, and the undamped rotor neither grows nor decays.</p>
-<p>Undamped, that band runs exactly between the critical speeds of round shafts as stiff as each axis:
-with <m>Δ</m> = 0.15 and undamped supports, 1479 to 1645 rpm. Damping narrows it, and below a threshold
-asymmetry there is none: <m>Δ</m> = 0.123 with the defaults' 100 N·s/m supports, 0.178 with 400 N·s/m. Unlike
-the instabilities of <i>Stability</i>, it ends: past the stiff axis's critical speed the rotor is stable
-again. Mapped against <m>Δ</m> and the speed, it is an Ince–Strutt chart <cite>ince</cite>, like a Mathieu equation's <cite>mathieu</cite>. It has one
-tongue between the two critical speeds, its tip lifted off <m>Δ</m> = 0 by the damping. The <i>Two-pole
-rotor</i> preset (<m>Δ</m> = 0.15) has critical speeds of 1491 and 1665 rpm, and it is unstable from 1527 to
-1631 rpm. Tapped at 1580 rpm, its whirl grows ×e every 0.56 s at 26.3 Hz: the speed, not a natural
-frequency.</p>
-<p><b>The gravity critical.</b> Laid horizontal, the shaft's weight is a constant force on a stiffness
-that turns, so the rotor never settles. Its deflection swings twice per revolution about a mean sag: a
-<b>2X</b> whirl, largest where <m>2Ω</m> meets a natural frequency, near <b>half the critical speed</b>. The
-preset's disk whirls 447 µm at 2X at 785 rpm, more than its mean sag of 384 µm. Run up and coast down
-from 500 to 1200 rpm at 200 rpm/s, and the 2X reaches 93% and 94% of the steady-state peak. A 2X peak at
-half the first critical speed on a run-up is the classic signature of a two-pole generator (or of a
-cracked shaft). Balancing does nothing to it.</p>
-<p><b>The unbalance angle.</b> With an asymmetric shaft, the 1X response depends on where the heavy
-spot sits from the stiff axis, not only on its size. Take <m>Δ</m> = 0.10, the supports' damping holding it
-stable, and the 20 g·mm unbalance. Along the stiff axis the disk's orbit peaks at 827 µm (1589 rpm), and
-along the soft axis at 848 µm (1576 rpm). At 45° between them it has two lower peaks, 201 µm at 1547 rpm
-and 195 µm at 1624 rpm. A round shaft peaks at 217 µm. So the response is no longer a complex number
-times the unbalance: turn the heavy spot by 90° and the response does not turn by 90°.</p>
-<p><b>Balancing it.</b> The response is still linear, but in the unbalance's two parts separately. A
-reading is</p>
-<eq>V = \alpha_+ U + \alpha_-\bar{U}</eq>
-<p>with Ū the complex conjugate of <m>U</m>, and <m>α<sub>−</sub></m> = 0 on a round shaft. One trial weight cannot
-find two coefficients, so the single influence coefficient of <i>Single-plane balancing</i> is wrong.
-Two trials at right angles, <m>W<sub>t</sub></m> and <m>iW<sub>t</sub></m>, reading <m>V<sub>1</sub></m> and <m>V<sub>2</sub></m>, find both:</p>
-<eq>\alpha_+ = \frac{(V_1 - V_0) - \mathrm{i}(V_2 - V_0)}{2W_t},</eq>
-<eq>\alpha_- = \frac{(V_1 - V_0) + \mathrm{i}(V_2 - V_0)}{2\bar{W}_t}</eq>
-<p>The correction then solves <m>α<sub>+</sub>W<sub>c</sub> + α<sub>−</sub>W̄<sub>c</sub></m> = −ΔV, with
-<m>ΔV = V<sub>0</sub> − V<sub>s</sub></m>. With its conjugate that is two equations for <m>W<sub>c</sub></m> and
-<m>W̄<sub>c</sub></m>:</p>
-<eq>W_c = \frac{\alpha_-\overline{\Delta V} - \bar{\alpha}_+ \Delta V}{|\alpha_+|^2 - |\alpha_-|^2}</eq>
-<p>Take the rotor above (<m>Δ</m> = 0.10) with the heavy spot at 45°, read at the disk and balanced at
-1200 rpm with a 0.5 g trial at 20 mm. One trial, at 0°, gives 1.18 g at 237°. The check run still reads
-9 µm, and through the critical the orbit peaks at 283 µm, worse than the 201 µm before. Two trials, at 0°
-and 90°, give 1.00 g at 225°, exactly opposite the unbalance. The orbit then peaks at 0.7 µm, left by the
-slow roll's own small response at 100 rpm. (One trial does work when it happens to lie in line with the
-heavy spot, at the same angle or opposite: then <m>W<sub>c</sub></m> = −U exactly.) The <i>Balancing</i> tab
-takes one trial per plane, so the two-trial method is for working by hand.</p>
-<p><b>How it is worked out.</b> In axes turning with the shaft, on isotropic supports, the rotor is
-time-invariant, so its modes are exact. Each is seen from the bearings as a forward and a backward
-circle, at s ± <m>iΩ</m>, and is listed at the one with more kinetic energy. On anisotropic supports the modes
-come from Hill's method <cite>hill-1886</cite>: the Floquet exponents <cite>floquet</cite> of the periodic system, from its harmonics up to
-±3 × <m>2Ω</m>. The steady states (the unbalance's 1X, gravity's mean sag and 2X) come from harmonic balance:
-guess the response as a sum of the harmonics the forces and the turning stiffness make, each with an
-unknown amplitude, put it in the equations of motion, and match each harmonic's cosine and sine on the two
-sides. The rotor is linear, so that gives linear equations for the amplitudes, exact once the harmonics
-kept are enough. (The <a href="page:duffing_page#harmonic-balance">Duffing &amp; Mathieu page</a>, later,
-uses the same idea on a nonlinear spring, where it is an approximation.)
-The turning stiffness ties each harmonic <m>n</m> to <m>n</m> ± 2. That closes at once on isotropic supports (1X stays
-1X, and the sag gives a forward 2X), and is cut at ±6X otherwise. The time stepping splits each step:
-half a step of the rest (the exact update), the kick of the turning stiffness on the velocities at
-mid-step, and the other half step. It agrees with the harmonic balance to about <m>10<sup>−5</sup></m>.</p>
-<p>A Floquet mode's frequency is defined only up to a multiple of the stiffness's harmonic spacing
-<m>Ω<sub>s</sub></m> (<m>2Ω</m> here, <m>Ω</m> for a breathing crack). The same mode can be listed at s + <m>inΩ<sub>s</sub></m>
-for any whole <m>n</m>, and its <m>ζ</m> changes with the <m>n</m> chosen, but its growth rate, Re s, does not. So on the
-stability map of a shaft whose stiffness turns, the onset (<m>ζ</m> = 0) holds whichever harmonic is listed.
-Read the size of <m>ζ</m> away from zero as a growth rate.</p>
-<p><b>On the page.</b> Set the <i>Asymmetry</i> <m>±Δ</m> and its angle in the <i>Shaft and disk</i> box; the
-3D view draws the stiff axis as the dashed diameter across the disk. Choose <i>2X</i> beside the probe
-on the Bode plot for the gravity critical, and <i>Asymmetry chart</i> on the <i>Stability</i> tab for
-the unstable band.</p>
-
-<h3>The cracked shaft</h3>
+<h3><a name="crack"></a>The cracked shaft</h3>
 <p>A fatigue crack grows across a shaft from its surface, often where the bending stress is highest, at
 a shoulder or a shrink fit. Its depth from the surface is <m>a<sub>c</sub></m>, up to half the shaft's diameter
 <m>d</m>.</p>
@@ -173,8 +39,8 @@ by <m>Δθ</m> there, and the shaft, resisting the jump with a stiffness <m>k<su
 <m>Δθ = κb<sub>h</sub><sup>T</sup>q/(1 + κk<sub>h</sub>)</m>. Put back, it takes</p>
 <eq>\frac{b_h b_h^{\mathsf{T}}\,\kappa}{1 + \kappa k_h}</eq>
 <p>off the stations' stiffness. A crack with no compliance (<m>κ</m> = 0) takes nothing, and a free hinge
-(<m>κ</m> → ∞) takes <m>b<sub>h</sub>b<sub>h</sub><sup>T</sup>/k<sub>h</sub></m>. Open, the crack makes an asymmetric
-shaft, its two axes along and across the mouth, softened.</p>
+(<m>κ</m> → ∞) takes <m>b<sub>h</sub>b<sub>h</sub><sup>T</sup>/k<sub>h</sub></m>. Open, the crack makes an <a href="page:stability_page#asymmetric">asymmetric
+shaft</a>, its two axes along and across the mouth, softened.</p>
 <p><b>Breathing.</b> A real crack is shut most of the time, its faces pressed together, unless the
 bending stretches its side of the shaft. On a horizontal rotor the shaft's weight bends it far more than
 its vibration does (<i>weight dominance</i>, as in Mayes and Davies' model <cite>mayes-davies</cite>), so the weight sets it. It is
@@ -212,94 +78,7 @@ with its mouth's angle from the keyphasor mark and its place along the shaft. Un
 hold it open, as a sawn notch. The 3D view draws it as a dark tick on the shaft, pointing at its mouth,
 thick while it is open.</p>
 
-<recap problems="">
-<li>On a round shaft gravity only moves the equilibrium: the rotor whirls about its sagged position.</li>
-<li>A shaft stiffer one way than the other (a two-pole rotor, a keyway) turns its stiffness with it, so its weight drives 2X, with a resonance at half a critical.</li>
-<li>A crack is a hinge that opens and closes as the shaft turns: under gravity it too drives 2X and above.</li>
-</recap>
-
-<h2><a name="stability"></a>3. Stability</h2>
-
-<h3><a name="cross-coupling"></a>Cross-coupling and internal damping</h3>
-<p>Everything so far is forced vibration. The unbalance drives the rotor, and however hard it shakes at a
-critical speed, every free whirl dies away. Two effects can instead make a free whirl grow by itself, and
-both are stiffnesses that are not symmetric.</p>
-<p><b>Cross-coupled stiffness.</b> In a fluid-film bearing (or a seal, or an impeller's clearance) the
-fluid is dragged round by the shaft. So pushing the journal in <m>x</m> raises the pressure ahead of it and
-pushes it in <m>y</m> too: <m>f<sub>x</sub> = −k<sub>xy</sub>y</m>, <m>f<sub>y</sub> = +k<sub>xy</sub>x</m>. On a circular
-forward orbit of radius <m>r<sub>w</sub></m>, that force always points along the orbit, the way the journal
-moves. It does work on the whirl, <m>2πk<sub>xy</sub>r<sub>w</sub>²</m> per cycle, where a damper <m>c</m> takes out
-<m>2πcωr<sub>w</sub>²</m>. So the forward modes lose damping and the backward ones gain it, and once
-<m>k<sub>xy</sub></m> passes <m>cω</m> the forward mode grows. When all the damping is at the bearings, as here, and
-the orbits are circles, this balance is exact, with <m>ω</m> the whirl frequency at the onset.</p>
-<p>As <m>k<sub>xy</sub></m> rises, the forward mode's <m>ζ</m> falls, 0.046 → 0.033 → 0.019 → 0.004 at 0, 5,000,
-10,000 and 15,000 N/m, and its frequency slips from 26.4 Hz to 26.13 Hz. The threshold with the defaults
-is <m>k<sub>xy</sub></m> = 16,419 N/m at both bearings, exactly <m>cω</m> for their 100 N·s/m at 26.13 Hz.</p>
-<p><b>Oil whirl and oil whip.</b> In a real fluid-film bearing <m>k<sub>xy</sub></m> is not constant. The oil
-film is dragged round at a fraction <m>λ</m> of the shaft's speed, so the bearing's damping <m>c</m> acts on the
-journal's motion relative to the swirling oil. Oil carried round at <m>λΩ</m> moves at <m>λΩR<sub>90</sub>q</m>, with <m>R<sub>90</sub></m> turning <m>x</m>
-toward <m>y</m>, so</p>
-<eq>f = -c(\dot{q} - \lambda\Omega R_{90}q) = -c\dot{q} + \lambda c\Omega R_{90}q</eq>
-<p>The second term is <m>f<sub>x</sub> = −λcΩy</m>, <m>f<sub>y</sub> = +λcΩx</m>: a cross-coupling
-<m>k<sub>xy</sub> = λcΩ</m> that grows with the speed. The oil sticks to the turning journal and to the still
-bearing, so <m>λ</m> is about ½: exactly ½ in short-bearing theory, and just under it (about 0.42 to 0.48) in
-real plain bearings. If a bearing's dampers differ in <m>x</m> and <m>y</m>, the same algebra with the damping matrix
-<m>C</m> gives the cross-coupled stiffness <m>−λΩCR<sub>90</sub></m>. The page takes <m>k<sub>xy</sub> = λcΩ</m> with <m>c</m> the mean of the
-two, which is the same for equal dampers.</p>
-<p>The energy balance above then reads <m>λcΩ</m> against <m>cω</m>. The forward whirl at <m>ω</m> grows once <b><m>λΩ</m> &gt;
-<m>ω</m></b>, the oil's swirl outrunning the whirl, whatever the damping. With <m>λ</m> = ½ the rotor goes unstable at
-<b>twice its first natural frequency</b>. The <i>Oil swirl λ = ½</i> preset's onset is 3136 rpm, twice
-the forward whirl's 26.1 Hz, and just there the whirl is at exactly ½X. Faster, it stays locked at the
-natural frequency (26.3 Hz, 0.32×, at 5000 rpm, growing ×e every 0.22 s): <i>oil whip</i>, its ratio
-to the speed falling as the speed rises.</p>
-<p>With a constant <m>λ</m> the whirl turns straight into whip at the onset. On real machines <i>oil
-whirl</i> often comes first: a limit cycle near 0.45X that follows the speed up, and locks into whip once
-it reaches the natural frequency. Raising the damping does not help, since it raises the cross-coupling
-with it. Real machines use bearings that break up the swirl (tilting pads, pressure dams), or lower <m>λ</m>
-with anti-swirl devices. A real oil film also stiffens as the journal moves off-center, so the whirl
-settles to a limit cycle about the size of the clearance, where a linear model grows for ever. The
-page's journal bearings show both (<i>The fluid-film bearing</i>, below).</p>
-<p><b>Internal (rotating) damping.</b> Damping in the shaft itself (material hysteresis, friction in
-shrink fits, splines and couplings) resists the bending rate that the spinning shaft sees, not the one
-seen from the bearings. In a forward whirl at <m>ω</m> the shaft is bent toward the orbit's center, and that
-bend turns at <m>ω</m> while the shaft turns at <m>Ω</m>. So, seen from the shaft, the bend moves at <m>ω − Ω</m>. Below the
-critical speed (<m>ω &gt; Ω</m>) internal damping damps the whirl like any other damping. Above it the shaft
-turns faster than it whirls, and the bend moves backward through the shaft. The internal damping force
-then points forward along the orbit, and it drives the whirl.</p>
-<p>That is the swirl's algebra again, with the whole shaft turning (<m>λ</m> = 1): the damper acts on
-<m>q̇ − ΩR<sub>90</sub>q</m>, the bending rate seen from the shaft. In fixed coordinates it gives ordinary damping
-<m>c<sub>i</sub>q̇</m> plus a cross-coupling <m>k<sub>xy</sub> = c<sub>i</sub>Ω</m>, the <m>ΩH</m> of the equations. On a
-forward circle at <m>ω</m>, an external damper <m>c<sub>e</sub></m> and the <m>c<sub>i</sub>q̇</m> take out
-<m>2π(c<sub>e</sub> + c<sub>i</sub>)ωr<sub>w</sub>²</m> per cycle, and the cross-coupling puts in
-<m>2πc<sub>i</sub>Ωr<sub>w</sub>²</m>. The whirl grows once <m>c<sub>e</sub>ω + c<sub>i</sub>(ω − Ω)</m> &lt; 0. For
-the classic Jeffcott rotor on rigid bearings, with <m>c<sub>e</sub></m> at the disk, the whirl is at
-<m>ω<sub>n</sub></m>, so</p>
-<eq>\Omega_{onset} = \omega_n\Bigl(1 + \frac{c_e}{c_i}\Bigr)</eq>
-<p>It is always above the critical speed, and with no external damping exactly at it. (On flexible
-supports only the shaft's share of the motion is damped internally, so the onset rises further.) This was
-the cause of the supercritical whirl of early built-up rotors, studied by Kimball <cite>kimball-1924</cite> and Newkirk <cite>newkirk-1924</cite> in the
-1920s. The model makes the internal damping viscous, a force in proportion to the bending rate. Real
-material damping is closer to hysteretic, a fixed loss per cycle whatever the rate, and the onset speed
-depends on which is assumed.</p>
-<p>With the defaults and <m>c<sub>i</sub></m> = 20 N·s/m the rotor is stable up to 3,910 rpm. 10 N·s/m moves
-the onset up to 6,220 rpm, and 40 N·s/m down to 2,760 rpm. Below the critical, internal damping helps: at
-rest the first mode's <m>ζ</m> rises from 0.046 to 0.078 with <m>c<sub>i</sub></m> = 20 N·s/m.</p>
-<p><b>The stability map</b> draws the damping ratio of each mode against speed, or its log decrement
-<m>δ = 2πζ/√(1 − ζ²)</m>. The <b>onset speed</b> is where the first forward mode crosses zero. Industry practice
-(API 684 <cite>api-684</cite>) asks for <m>δ</m> ≥ 0.1 at the running speed; the defaults' first mode has <m>δ</m> = 0.29. (The criterion is for the
-modes in and near the running range: the defaults' lightly damped conical mode, at 315 Hz, is far above it.)</p>
-<p><b>Beyond the onset</b> a tap, or just the unbalance's start-up transient, sets off a whirl that
-grows exponentially at the mode's own natural frequency, not at the speed: a <b>subsynchronous</b> whirl.
-With <m>c<sub>i</sub></m> = 20 N·s/m at 5,000 rpm it is at 26.9 Hz (0.32×), growing ×e every 0.28 s, while the
-unbalance still turns at 83 Hz. No balancing block_length removes it. The <b>full spectrum</b> transforms <m>w = x + iy</m> of
-the orbit, forward whirl at positive frequencies and backward at negative. The unbalance shows at +1X,
-and the instability as a growing line below it on the forward side. The model is linear, so the whirl
-would grow for ever. In a machine it grows until something rubs, or the bearing's nonlinearity holds it to
-a limit cycle.</p>
-<p><b>On the page.</b> Set <m>k<sub>xy</sub></m> and <m>λ</m> in the bearing table, and <m>c<sub>i</sub></m> under
-<i>Internal damping</i>. The <i>Stability</i> tab draws the stability map, with the full spectrum under
-it. The onset is marked on the Campbell diagram too, and the growing modes there are crossed. The page
-pauses when a growing whirl reaches 2% of the span.</p>
+<h2><a name="bearings"></a>2. The bearings</h2>
 
 <h3>The fluid-film bearing</h3>
 <p>A plain journal bearing has no balls or rollers. The journal turns in a sleeve a little larger than
@@ -329,7 +108,7 @@ the load. Every short bearing travels the same path, the <b>locus</b>, only at a
 <p>For small motions about that point the film acts as springs and dampers, eight coefficients:
 <m>f = −KΔq − CΔq̇</m>, with <m>K = (W/c<sub>r</sub>)K̄(ε)</m> and <m>C = (W/(c<sub>r</sub>Ω))C̄(ε)</m>, <m>K̄</m> and <m>C̄</m>
 dimensionless. The film's sideways push makes <m>K</m> far from symmetric: at 3,000 rpm,
-<m>k<sub>xy</sub></m> = 1.36 MN/m but <m>k<sub>yx</sub></m> = −1.81 MN/m. Its skew part is the cross-coupling above.
+<m>k<sub>xy</sub></m> = 1.36 MN/m but <m>k<sub>yx</sub></m> = −1.81 MN/m. Its skew part is the <a href="page:stability_page#oil-whip">cross-coupling</a> of the Rotor stability page.
 For the short bearing it is exactly <m>k<sub>xy</sub> − k<sub>yx</sub> = ½Ω(c<sub>xx</sub> + c<sub>yy</sub>)</m>,
 at every load: the oil swirls at half the shaft's speed, the swirl ratio <m>λ</m> = ½. As the speed rises the
 cross-coupling grows with it, while the direct stiffness and damping level off.</p>
@@ -348,7 +127,7 @@ speed, through <m>ε</m>, so the threshold has to be searched for. At each speed
 goes unstable at 21,324 rpm and whirls at 0.50×. Heavily loaded bearings (<m>ε</m> above 0.756) are stable at
 any speed. That is a result of short-bearing theory with the <m>π-film</m>; other bearings and film models put
 the limit elsewhere. It is one reason a lightly loaded bearing is the one that whirls. A flexible rotor
-goes unstable much sooner, near twice its first critical speed: the oil whip above.</p>
+goes unstable much sooner, near twice its first critical speed: the Rotor stability page's oil whip.</p>
 <p><b>On the rotor.</b> Each film carries its share of the rotor's weight. On a midspan disk that is
 half of it and its own journal's; on an overhung one the far bearing is pulled up instead. So the two may
 sit at different points of the locus. Each film is linearized about where its journal settles,
@@ -484,45 +263,12 @@ mode mix, and a torsional resonance can show at the bearings, and a lateral one 
 this page nor the Torsional page models that coupling.</p>
 
 <recap problems="">
-<li>Cross-coupled stiffness, from oil films, seals or internal damping, can make a free whirl grow by itself: above an onset speed the rotor is unstable, whatever its balance.</li>
-<li>Oil swirling round at a fraction <m>λ</m> of the speed drives the forward whirl once <m>λΩ</m> passes its frequency, and more damping in the bearings doesn't move that onset.</li>
 <li>A fluid-film bearing's stiffness and damping come from Reynolds' equation and change with the speed; a magnetic bearing's come from its controller.</li>
 </recap>
 
-<h2>4. Rub</h2>
+<h2>3. A rub that bows the shaft</h2>
 
-<h3><a name="rub"></a>Rotor–stator rub</h3>
-<p>Seals and casings sit close round a rotor. A ring round the disk, a radial clearance <m>δ<sub>c</sub></m> larger
-than it, does nothing until the disk's center moves <m>δ<sub>c</sub></m> off the ring's center. Past that, by <m>δ<sub>p</sub></m>,
-the ring pushes the disk back toward its center with <m>F<sub>N</sub> = k<sub>ring</sub>δ<sub>p</sub> + c<sub>ring</sub>δ̇<sub>p</sub></m>, never
-pulling (<m>k<sub>ring</sub></m> and <m>c<sub>ring</sub></m> are the ring's mount; the rim and the ring are rigid), and its
-friction drags the rim against its slip over the ring with <m>μF<sub>N</sub></m>. The slip is the rim's speed <m>R<sub>d</sub>Ω</m>, <m>R<sub>d</sub></m> the
-disk's radius, plus the disk's center moving along the ring, <m>v<sub>t</sub></m>:</p>
-<eq>f = -F_N\hat{n} - \mu F_N\,\mathrm{sat}(R_d\Omega + v_t)\,\hat{t},</eq>
-<eq>\mathrm{sat}(v) = \frac{v}{\sqrt{v^2 + v_0^2}}</eq>
-<p><m>n̂</m> points out from the ring's center to the disk's, <m>t̂</m> along the ring in the direction of spin, and
-<m>v<sub>0</sub></m> = 1 cm/s smooths Coulomb's <cite>coulomb</cite> step at zero slip, so that a rim rolling on the ring is held there
-by a steep drag rather than a jump. The force is not linear in anything, so the ring is in the time
-response only: the Campbell diagram, the stability map and the steady-state curves are the rotor's
-without it.</p>
-<p><b>Partial rub.</b> A ring offset from the rotor, or a rotor sagging toward its ring, is reached on one
-side only, and the disk bounces off it. Each hit is a kick, so the orbit's spectrum has harmonics of the
-speed. Above twice a critical speed the disk's free whirl, kicked once a revolution, can lock to every
-other kick instead, so the orbit closes every two revolutions: ½X, and further up ⅓X, the rub's signature
-sub-harmonics. On the <i>Partial rub</i> preset (horizontal, a 385 µm seal round a disk that sags 378 µm)
-the disk brushes the ring's bottom once a turn above the critical and every other turn past about 4000
-rpm: at 4400 rpm the full spectrum's tallest line is ½X, 36.7 Hz.</p>
-<p><b>Full rub and backward whirl.</b> Held against the ring all round, the disk whirls forward with the
-unbalance, and the ring is a spring <m>k<sub>full</sub> = k<sub>ring</sub>(1 − δ<sub>c</sub>/r<sub>d</sub>)</m> at the disk on an orbit of
-radius <m>r<sub>d</sub></m>. Its friction acts along <m>t̂</m>: <m>−μk<sub>full</sub></m>, a cross-coupled stiffness, and since the rim slips forward over
-the ring (<m>R<sub>d</sub>Ω</m> is far faster than the whirl) it pushes the disk backward round the ring. Enough of it flips
-the whirl backward. The disk then whirls at its frequency on the ring,
-<m>√((k + k<sub>ring</sub>)/m)</m>, <m>k</m> the rotor's own stiffness at the disk, far above the speed, and the friction
-keeps feeding it until the rim rolls round the ring without slipping: <m>|ω|r<sub>d</sub> = R<sub>d</sub>Ω</m>. So the orbit's radius is
-<m>R<sub>d</sub>Ω/|ω|</m>, set by the speed and not by the clearance: <b>dry whirl</b>, the most violent rub there is. On the
-<i>Full rub</i> preset (a 30 µm ring, <m>μ</m> = 0.3) the whirl flips at 1545 rpm, to 227 Hz backward, and at
-2000 rpm the orbit is 7.3 mm, the ring pushed back with 15 kN.</p>
-<h3>The Newkirk effect: a rub that bows the shaft</h3>
+<h3><a name="newkirk"></a>The Newkirk effect: a rub that bows the shaft</h3>
 <p>The rub's friction heats the shaft where it touches, and a shaft hotter on one side grows longer there
 and bows toward it. Newkirk <cite>newkirk-1926</cite> saw what follows: below the critical speed the disk's high spot is
 close to its heavy spot, so the rub heats the high spot, the bow pushes the high spot further out, the
@@ -531,7 +277,7 @@ rub gets harder, and the vibration grows without limit. Here the heat is the dra
 bow <m>δ<sub>T</sub></m> at the disk follows it with a first-order lag:</p>
 <eq>\tau_T\dot{\delta}_T = a_T P_h - \delta_T</eq>
 <p><m>a<sub>T</sub></m> is the bow per watt once it has settled, <m>τ<sub>T</sub></m> how slowly it does. The bow loads the shaft as a residual
-bow does (part 4), turning with it. Because the rotor's response lags the bow a little, each turn of
+bow does (the Jeffcott page's bent shaft), turning with it. Because the rotor's response lags the bow a little, each turn of
 the loop moves the high spot a little behind the hot spot: the 1X vector grows and turns <b>against</b>
 the spin, its lag growing, the <b>Newkirk spiral</b>. Above the critical the rotor's response to the bow
 is nearly opposite to it: the bow pulls the high spot away from the hot spot, the rub eases, and it heals
@@ -546,10 +292,6 @@ spiral: each revolution's 1X vector at the disk (in the probe's direction) and t
 when the speed settled. The ring is drawn round the disk in the 3D
 view and on its orbit. A ring needs a round shaft, with the oil films linearized.</p>
 
-<recap problems="">
-<li>A ring pushes back only once the disk passes the clearance, and its friction drags the rim against its slip: enough of it flips the whirl backward, into dry whirl.</li>
-<li>A rub heats the shaft on one side and bows it; below the critical the bow feeds the rub (the Newkirk effect).</li>
-</recap>
 
 <h2>How the page computes it</h2>
 
@@ -574,45 +316,10 @@ half-speed whirl, which oil whirl circles. The step need only resolve the spin a
 journals, so it is coarser than the linear films' (10 steps a period of the fastest mode), but each costs
 a hundred times more. Past what a frame can compute, the page runs slower than the speed set.</p>
 
-<h3>Stepping the rub</h3>
-<p>The ring's force goes in as the films' remainder does: a load on the disk, linear over the step,
-<m>Z<sub>k+1</sub> = A<sub>d</sub>Z<sub>k</sub> + B<sub>0</sub>(u<sub>k</sub> + r<sub>k</sub>) + B<sub>1</sub>(u<sub>k+1</sub>
-+ r<sub>k+1</sub>)</m>, with <m>r<sub>k</sub></m> the ring's force at step <m>k</m> and <m>r<sub>k+1</sub></m> found by Newton's method, since it depends on <m>Z<sub>k+1</sub></m>.
-That is the trapezoidal rule on the ring's force: a rim rolling on the ring is held there by a drag of
-<m>μF<sub>N</sub>/v<sub>0</sub></m>, hundreds of kN·s/m in dry whirl, which would ring an explicit step. The step also resolves the disk
-bouncing on the ring, <m>√((k + k<sub>ring</sub>)/m)</m>, as well as the rotor's own modes. Checked against the full rub's
-steady state above (a frictionless one and one with <m>μ</m> = 0.1, to a part in 10<sup>6</sup>) and against
-a step four times finer. The steps run in Rust, at well under a microsecond each, so even a full rub
-runs in real time.</p>
 
 <h2>Things to try</h2>
-<h3>1. Measuring by spectra</h3>
+<h3>1. A cracked shaft</h3>
 <ol>
-<li>Load the <i>Overhung rotor</i> preset, set the ramp rate to 200 rpm/s and tick <i>Tap the disk
-every</i> 0.5 s. Then set the target to 2,500 rpm and watch the <i>Waterfall</i> tab: the taps' peaks
-follow the dots of the forward and backward branches (backward from 14.5 down to 5.6 Hz), and the 1X ridge
-grows where it crosses the forward branch. Switch to <i>Time</i> and set a steady speed: the taps' peaks
-then stay at one frequency.</li>
-</ol>
-<h3>2. Gravity, and stiffness that turns</h3>
-<ol>
-<li>Tick <i>Gravity</i>: the rotor sags, 378 µm at the disk, and whirls about the sagged position, the
-orbits sitting below the bearings' center. Untick <i>Static sag</i> to look at the vibration alone: it is
-the same as without gravity. Make the supports anisotropic with no unbalance: the rotor sags, spins up and
-stays still.</li>
-<li>Load the <i>Two-pole rotor</i> preset, choose <i>Orbit</i> and <i>2X</i> beside the probe, and run up
-and coast down from 500 to 1200 rpm at 200 rpm/s: the 2X peaks at 785 rpm, half the critical speeds. On
-the <i>Stability</i> tab choose <i>Asymmetry chart</i>, set the target to 1580 rpm and tap the disk: the
-dot sits inside the tongue, and the whirl grows at exactly 1X. Raise the support damping to 400 N·s/m
-(both directions) and the band is gone: the threshold rises to <m>Δ</m> = 0.178.</li>
-<li>Untick <i>Horizontal rotor</i> on the <i>Two-pole rotor</i> preset, set the asymmetry to 10% and the
-unbalance to 20 g·mm, and look at the disk's orbit on the Bode plot with the heavy spot at 0°, 45° and
-90°: one tall peak, two short ones, one tall one.</li>
-<li>Keep that rotor with the heavy spot at 45° and balance it on the <i>Balancing</i> tab, reading at the
-disk, with the trial at 0°. The correction comes out near 1.18 g at 237°, not the 1 g at 225° that would
-cancel the unbalance: the check run still reads about 9 µm, and the orbit now peaks near 283 µm at the
-critical, against 201 µm before. One trial cannot balance an asymmetric shaft (see <i>Balancing it</i>
-under <i>The asymmetric shaft</i>).</li>
 <li>Load the <i>Cracked shaft</i> preset, choose <i>Orbit</i> and <i>3X</i> beside the probe, set the
 ramp rate to 100 rpm/s and run up and coast down from 400 to 1000 rpm. The 3X peaks at 547 rpm going up
 and 499 rpm coming down, either side of the steady state's 522 rpm (a third of the critical speed), and
@@ -621,19 +328,8 @@ resonance three times as fast as the speed. Untick <i>Breathing</i>: the 3X is g
 Tick it again and turn the crack's angle to 180°, opposite the heavy spot: the 1X at the critical speed
 falls from 164 to 52 µm.</li>
 </ol>
-<h3>3. Stability</h3>
+<h3>2. The bearings</h3>
 <ol>
-<li>Set the internal damping <m>c<sub>i</sub></m> to 20 N·s/m and look at the <i>Stability</i> tab. The forward
-first mode's damping falls with speed and crosses zero at 3,910 rpm, while the backward mode's rises.
-Ramp to 5,000 rpm and tap the disk: the whirl grows at 26.9 Hz, a line at 0.32× on the full spectrum,
-until the page pauses it. Lower the target to 3,000 rpm and Reset: below the onset the tap dies away.</li>
-<li>Set <m>c<sub>i</sub></m> back to 0 and give both bearings <m>k<sub>xy</sub></m> = 15,000 N/m. The forward mode's <m>ζ</m>
-drops to 0.004 at every speed, and the backward one's rises to 0.074. Above 16,419 N/m the rotor is
-unstable even at rest. More support damping raises the threshold.</li>
-<li>Load the <i>Oil swirl λ = ½</i> preset and tick ½X on the Campbell diagram. Run at 2500 rpm and tap
-the disk: the tap dies away. Set the target to 4000 rpm (past the onset, 3136 rpm, where ½X crosses the
-first mode) and tap again: the whirl grows at 26 Hz, 0.39× on the full spectrum, not at ½X. Double the
-support damping: the onset does not move.</li>
 <li>Load the <i>Journal bearings</i> preset, tick <i>Static sag</i> and run up to 3000 rpm. The bearings'
 orbits climb from where the journals rest, (4.8, −12.6) µm, toward the center along the locus on the
 <i>Fluid-film bearing</i> tab. Then set the target to 5000 rpm and tap the disk: the whirl grows at
@@ -656,27 +352,18 @@ journals sag instead, B by 244 µm. Set <m>k<sub>p</sub></m> below 1000 A/m and 
 unstable at rest. Ten times the integral gain (350,000) pushes the band's bottom up to 49.7 Hz, past the
 first mode at 25 Hz, which then grows.</li>
 </ol>
-
-<h3>4. Rub</h3>
+<h3>3. A rub that bows the shaft</h3>
 <ol>
-<li>Load the <i>Partial rub</i> preset and open the <i>Rub</i> tab: the disk has 7 µm to the ring below
-it at rest. Through the critical it hits the ring every turn; at 4400 rpm, every other turn. Watch the
-disk's orbit close every two revolutions (its keyphasor dots in two places) and the full spectrum on the
-<i>Stability</i> tab: ½X is the tallest line. Lower the target to 3000 rpm: the ½X goes.</li>
-<li>Load the <i>Full rub</i> preset and watch the waterfall against speed: through the critical the 1X
-line gives way at 1545 rpm to a line at −227 Hz, backward whirl at the disk's frequency on the ring.
-Set <m>μ</m> to 0.1 and Reset: the disk still reaches the ring, but whirls forward round it, held to about
-31 µm at 2000 rpm.</li>
 <li>Load the <i>Newkirk effect</i> preset, open the <i>Rub</i> tab and watch the polar plot: the 1X vector
 and the thermal bow spiral out together, turning clockwise (more lag), until the page pauses. Set the
 target to 3200 rpm and Reset: through the critical the bow grows to about 26 µm, and then fades, the disk
 settling at 5.9 µm with the bow at 2.4 µm. Set <m>a<sub>T</sub></m> to 0 and nothing grows below the critical either.</li>
 </ol>
 <takeaways>
-<li>A waterfall or cascade stacks spectra against time or speed: the 1X ridge moves with the speed, a free whirl stays at its frequency.</li>
-<li>Gravity only moves the equilibrium on a round shaft, but on an asymmetric or cracked one it drives 2X, with a peak at half a critical.</li>
-<li>Cross-coupled stiffness (oil films, seals, internal damping) feeds the forward whirl and sets an onset speed above which the rotor is unstable, whatever its balance.</li>
-<li>A rub's friction is a cross-coupled force too: it can drive a backward whirl rather than only damp one.</li>
+<li>A crack is a hinge that opens and closes as the shaft turns: under gravity it drives 2X and 3X, and a 3X at a third of a critical points to it.</li>
+<li>A fluid-film bearing's stiffness and damping change with the speed and the load; a heavily loaded plain bearing resists whirl.</li>
+<li>A magnetic bearing's stiffness and damping are its controller's, and its amplifier's lag sets how fast a mode it can hold.</li>
+<li>A rub heats the shaft on one side and bows it; below the critical the bow feeds the rub (the Newkirk effect), above it the rub heals itself.</li>
 </takeaways>
 
 <reading>friswell-rotating childs-1993 vance-rotordynamics genta-rotating muszynska-2005</reading>

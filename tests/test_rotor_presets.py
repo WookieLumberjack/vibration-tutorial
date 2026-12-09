@@ -42,7 +42,7 @@ def test_overhung_rotor():
     s = PRESETS["Overhung rotor"].system
     assert s.overhang == pytest.approx(0.1)
     assert round(whirl_modes(s, 0.0).freq_hz[0] * 60) == 870
-    assert whirl_modes(s, 0.0).freq_hz[0] == pytest.approx(quoted("rotor_notes", "14.5"), abs=0.05)
+    assert whirl_modes(s, 0.0).freq_hz[0] == pytest.approx(14.5, abs=0.05)
     # spinning, the forward whirl stiffens and the backward one softens
     for rpm, backward, forward in (
         (1284, 8.6, quoted("jeffcott", "21.4")),
@@ -79,7 +79,7 @@ def test_long_shaft_needs_its_mass():
 
 def test_two_pole_rotor():
     p = PRESETS["Two-pole rotor (asymmetric shaft)"]
-    assert p.system.asymmetry == quoted("rotor_notes", "0.15") and p.system.gravity > 0
+    assert p.system.asymmetry == quoted("stability", "0.15") and p.system.gravity > 0
     assert criticals("Two-pole rotor (asymmetric shaft)", forward=True) == [1491, 1665]
     band = stability_onset(p.system, p.top_rpm / RPM)
     assert (round(band.omega * RPM), round(band.end * RPM)) == (1527, 1631)

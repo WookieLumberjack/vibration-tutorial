@@ -117,7 +117,7 @@ def test_rotor_worked_example():
     wc = math.sqrt(keq / s.disc_mass)
     assert (kb, round(keq), round(wc, 2), round(wc * rpm)) == (50000.0, 27378, quoted("jeffcott", "165.46"), 1580)
     assert round(wc, 1) == quoted("jeffcott", "165.5")
-    assert s.bearing_a.mass == s.bearing_b.mass == quoted("rotor_notes", "0.1")  # the journals' 0.1 kg
+    assert s.bearing_a.mass == s.bearing_b.mass == quoted("stability", "0.1")  # the journals' 0.1 kg
     crit = campbell(s, 3000 / rpm, n_speeds=121, n_modes=4).criticals
     assert {round(w * rpm) for w, _, _ in crit} == {1584}
     m = whirl_modes(s, 0.0)
@@ -193,7 +193,7 @@ def test_rotor_damping_and_measuring():
         return float(whirl_modes(RotorSystem(bearing_a=b, bearing_b=b), 0.0).zeta[0])
 
     zeta = first_zeta(100.0)
-    assert round(zeta, 3) == quoted("rotor_notes", "0.046")
+    assert round(zeta, 3) == quoted("stability", "0.046")
     assert round(first_zeta(400.0), 3) == quoted("jeffcott", "0.089")
     assert round(first_zeta(10_000.0), 3) == quoted("jeffcott", "0.005")  # the journals locked
     assert round(2 * zeta**2, 4) == quoted("jeffcott", "0.0043")
@@ -201,14 +201,14 @@ def test_rotor_damping_and_measuring():
     for rate, ratio, digits in (
         (100, quoted("jeffcott", "0.0004"), 4),
         (500, quoted("jeffcott", "0.0019"), 4),
-        (5000, quoted("rotor_notes", "0.019"), 3),
+        (5000, 0.019, 3),
     ):
         assert round((rate / RPM) / wc**2, digits) == ratio  # Ω̇/ω_c²
     # The overhung rotor's first mode from rest to 2,500 rpm, as the taps trace it.
     overhung = next(p for p in rotor_presets() if p.name == "Overhung rotor").system
     back, forward = whirl_modes(overhung, 2500.0 / RPM).freq_hz[:2]
-    assert (round(back, 1), round(forward, 1)) == (quoted("rotor_notes", "5.6"), quoted("rotor_notes", "25.5"))
-    assert round(200 * 0.5 / 60, 1) == quoted("rotor_notes", "1.7")  # Ω̇T_b: 100 rpm over a 0.5 s block
+    assert (round(back, 1), round(forward, 1)) == (5.6, 25.5)
+    assert round(200 * 0.5 / 60, 1) == quoted("stability", "1.7")  # Ω̇T_b: 100 rpm over a 0.5 s block
 
 
 def test_the_numbers_the_jeffcott_notes_share_with_the_old_pages():

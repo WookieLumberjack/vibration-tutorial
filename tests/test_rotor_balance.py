@@ -141,7 +141,7 @@ def test_theory_asymmetric_shaft_needs_two_trials():
 
     one = correction(v0, influence(v0, v1, TRIAL), slow)
     mass, angle = weight_parts(one, 0.02)
-    assert (round(mass * 1e3, 2), round(math.degrees(angle))) == (quoted("rotor_notes", "1.18"), 237)
+    assert (round(mass * 1e3, 2), round(math.degrees(angle))) == (quoted("stability", "1.18"), 237)
     assert abs(reading(s.with_(weights=(one,)), 1200.0, DISC)) == pytest.approx(9.3e-6, abs=0.1e-6)
     assert (round(peak(s) * 1e6), round(peak(s.with_(weights=(one,))) * 1e6)) == (201, 283)
 
@@ -155,8 +155,8 @@ def test_theory_asymmetric_shaft_needs_two_trials():
     r = v0 - slow
     two = (minus * np.conj(r) - np.conj(plus) * r) / (abs(plus) ** 2 - abs(minus) ** 2)
     mass, angle = weight_parts(two, 0.02)
-    assert (round(mass * 1e3, 2), round(math.degrees(angle))) == (quoted("rotor_notes", "1.00"), 225)
-    assert round(peak(s.with_(weights=(two,))) * 1e6, 1) == quoted("rotor_notes", "0.7")
+    assert (round(mass * 1e3, 2), round(math.degrees(angle))) == (quoted("stability", "1.00"), 225)
+    assert round(peak(s.with_(weights=(two,))) * 1e6, 1) == quoted("stability", "0.7")
     # A trial in line with the heavy spot happens to work on its own.
     in_line = weight(0.5e-3, 0.02, math.radians(45.0))
     w = correction(v0, influence(v0, reading(s.with_(weights=(in_line,)), 1200.0, DISC), in_line))

@@ -401,8 +401,7 @@ def _rub_whirl(rng: np.random.Generator) -> Question:
     )
 
 
-# The problems the rebuilt Jeffcott rotor page keeps (#478 Phase 5); the rest are Rotor stability's, their hints
-# pointing at the old page's notes until its own notes take those sections.
+# The problems the rebuilt Jeffcott rotor page keeps (#478 Phase 5); the rest are Rotor stability's.
 STAYS = (
     "critical",
     "whirl-radius",
@@ -416,7 +415,6 @@ STAYS = (
     "gyro-matrix",
     "ramp-rate",
 )
-OLD_PAGE = "rotor_old_page"
 STABILITY_PAGE = "stability_page"
 
 PROBLEMS = tuple(
@@ -424,7 +422,7 @@ PROBLEMS = tuple(
         key,
         title,
         "rotor_page" if key in STAYS else STABILITY_PAGE,
-        f"See {page_link('rotor_page' if key in STAYS else OLD_PAGE, anchor, section)}.",
+        f"See {page_link('rotor_page' if key in STAYS else STABILITY_PAGE, anchor, section)}.",
         make,
         figure="fig:spots" if key == "phase-lag" else "",  # heavy spot, high spot
     )
@@ -434,12 +432,12 @@ PROBLEMS = tuple(
         ("phase-lag", "Heavy spot to high spot", "unbalance", "Unbalance response", _phase_lag),
         ("conical", "A forward conical critical", "gyroscopic", "The gyroscopic effect", _conical),
         ("balance", "A balance weight", "single-plane", "Single-plane balancing", _balance),
-        ("oil-whip", "Oil whip's onset", "cross-coupling", "Cross-coupling and internal damping", _oil_whip),
+        ("oil-whip", "Oil whip's onset", "oil-whip", "Oil whirl and oil whip", _oil_whip),
         (
             "internal-onset",
             "Internal damping's onset",
-            "cross-coupling",
-            "Cross-coupling and internal damping",
+            "internal-damping",
+            "Internal damping",
             _internal_onset,
         ),
         ("high-spot", "Predict: above the critical", "unbalance", "Unbalance response", _high_spot),
@@ -448,8 +446,8 @@ PROBLEMS = tuple(
         (
             "oil-damping",
             "Predict: more damping against oil whip",
-            "cross-coupling",
-            "Cross-coupling and internal damping",
+            "oil-whip",
+            "Oil whirl and oil whip",
             _oil_damping,
         ),
         ("stiff-shaft", "Spec: a stiff shaft", "classic", "The classic case", _stiff_shaft),
@@ -461,7 +459,7 @@ PROBLEMS = tuple(
             _gyro_matrix,
         ),
         ("ramp-rate", "A ramp slow enough", "run-up", "Run-up and coast-down", _ramp_rate),
-        ("gravity-critical", "The gravity critical", "asymmetric", "The asymmetric shaft", _gravity_critical),
+        ("gravity-critical", "The gravity critical", "gravity-critical", "The gravity critical", _gravity_critical),
         ("rub-whirl", "Which way a rub pushes", "rub", "Rotor–stator rub", _rub_whirl),
     )
 )

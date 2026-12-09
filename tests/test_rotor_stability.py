@@ -92,9 +92,9 @@ def test_cross_coupling_threshold_is_exactly_c_omega_at_the_onset_whirl():
 
     k = brentq(lambda k: least_damped(cross_coupled(k), 0.0)[0], 1e4, 2e4, xtol=1e-6)
     _, f, _ = least_damped(cross_coupled(k), 0.0)
-    assert round(k) == 16_419 and round(f, 2) == quoted("rotor_notes", "26.13")
+    assert round(k) == 16_419 and round(f, 2) == 26.13
     assert k == pytest.approx(Bearing().cx * 2 * math.pi * f, rel=1e-9)
-    assert whirl_modes(RotorSystem(), 0.0).freq_hz[0] == pytest.approx(quoted("rotor_notes", "26.4"), abs=0.005)
+    assert whirl_modes(RotorSystem(), 0.0).freq_hz[0] == pytest.approx(quoted("stability", "26.4"), abs=0.005)
 
 
 def test_steady_synchronous_response_matches_the_simulation_with_both_terms():
@@ -201,19 +201,19 @@ def test_the_notes_stability_figures():
         return m.zeta[(m.whirl > 0.5) & (m.zeta < 0.3)][0], m.zeta[(m.whirl < -0.5) & (m.zeta < 0.3)][0]
 
     forward = [round(first_pair(k)[0], 3) for k in (5e3, 1e4, 1.5e4)]
-    assert forward == [quoted("rotor_notes", "0.033"), quoted("rotor_notes", "0.019"), quoted("rotor_notes", "0.004")]
-    assert round(first_pair(1.5e4)[1], 3) == quoted("rotor_notes", "0.074")
+    assert forward == [0.033, 0.019, 0.004]
+    assert round(first_pair(1.5e4)[1], 3) == 0.074
     # The oil swirl preset: unstable at twice the forward whirl, then locked near the natural frequency.
     whip = next(p for p in rotor_presets() if p.name.startswith("Oil swirl")).system
     onset = stability_onset(whip, MAX)
-    assert round(onset.freq_hz, 1) == quoted("rotor_notes", "26.1")
-    for rpm, order in ((4000.0, quoted("rotor_notes", "0.39")), (5000.0, quoted("rotor_notes", "0.32"))):
+    assert round(onset.freq_hz, 1) == quoted("stability", "26.1")
+    for rpm, order in ((4000.0, 0.39), (5000.0, quoted("rotor_notes", "0.32"))):
         f = least_damped(whip, rpm / RPM)[1]
         assert round(f * 60 / rpm, 2) == order
     # Internal damping: more damping at rest, a subsynchronous whirl past the onset.
     s = RotorSystem(internal_damping=20.0)
-    assert round(whirl_modes(s, 0.0).zeta[0], 3) == quoted("rotor_notes", "0.078")
-    assert round(log_decrement(whirl_modes(RotorSystem(), 0.0).zeta[0]), 2) == quoted("rotor_notes", "0.29")
+    assert round(whirl_modes(s, 0.0).zeta[0], 3) == quoted("stability", "0.078")
+    assert round(log_decrement(whirl_modes(RotorSystem(), 0.0).zeta[0]), 2) == quoted("stability", "0.29")
     zeta, f, _ = least_damped(s, 5000.0 / RPM)
-    assert (round(f, 1), round(f * 60 / 5000, 2)) == (quoted("rotor_notes", "26.9"), 0.32)
-    assert round(1 / (-zeta * 2 * math.pi * f), 2) == quoted("rotor_notes", "0.28")
+    assert (round(f, 1), round(f * 60 / 5000, 2)) == (quoted("stability", "26.9"), 0.32)
+    assert round(1 / (-zeta * 2 * math.pi * f), 2) == quoted("stability", "0.28")

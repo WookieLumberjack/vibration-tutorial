@@ -38,8 +38,7 @@ def test_onset_text():
 
 
 def test_a_whirl_of_2_percent_of_the_span_pauses_the_page():
-    from notes_quoting import quoted
 
     from vib_tutorial.gui.rotor import RUB
 
-    assert 100 * RUB == quoted("rotor_notes", "2 %")
+    assert 100 * RUB == 2

@@ -155,7 +155,7 @@ def test_partial_rub_preset_whirls_at_half_the_speed():
     freqs, amps = full_spectrum(t[last], x[last], y[last])
     top = abs(freqs[np.argmax(amps)])
     assert top == pytest.approx(0.5 * 4400.0 / 60.0, abs=0.4)
-    assert round(0.5 * 4400.0 / 60.0, 1) == quoted("rotor_notes", "36.7")  # ½X
+    assert round(0.5 * 4400.0 / 60.0, 1) == quoted("stability", "36.7")  # ½X
     half = amps[np.abs(np.abs(freqs) - top) < 0.5].max()
     once = amps[np.abs(freqs - 4400.0 / 60.0) < 0.5].max()
     assert half > once
@@ -175,7 +175,7 @@ def test_full_rub_preset_flips_to_backward_whirl():
     # Rolling: the rim's slip R Ω + ω ρ is nil, so ρ = R Ω / |ω|.
     omega = 2000.0 / RPM
     assert r[-1] == pytest.approx(s.disc_radius * omega / (227 * 2 * math.pi), rel=0.01)
-    assert round(r[-1] * 1e3, 1) == quoted("rotor_notes", "7.3")
+    assert round(r[-1] * 1e3, 1) == quoted("stability", "7.3")
 
 
 def test_things_to_try():
