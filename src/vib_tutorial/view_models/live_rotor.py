@@ -145,7 +145,7 @@ def disk_forces(
     every = sim.force(phase, omega, alpha, w)  # (k, n_dof): unbalance, bow, gravity, hand
     unb = s.mass_unbalance * (omega**2 - 1j * alpha) * np.exp(1j * phase)
     grav = complex(s.gravity_load(w)[XD], s.gravity_load(w)[YD]) * np.ones_like(unb)
-    hand = sim.hand * np.ones_like(unb)
+    hand = (sim.hand if sim.hand_at == XD else 0j) * np.ones_like(unb)
     K = s.stiffness(w)
     skew = 0.5 * (K - K.T)
     cross = -(q @ skew[XD]) - 1j * (q @ skew[YD])

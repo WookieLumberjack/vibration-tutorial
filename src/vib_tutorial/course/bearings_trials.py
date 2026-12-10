@@ -1,0 +1,324 @@
+"""The Bearings page's Things to try and practice problems (#478 Phase 5): its state (Defaults, trials and problems
+share it), the seven trials and its problems.
+
+The state is a `rotor_practice.RotorSetup` (a rotor and what's changed on it) with the page's own fields: the
+bearings' oil film (length, diameter, clearance, viscosity) or magnet (gains, bias, amplifier), both bearings alike,
+the part picked, the tab, the theory, the shaker and the playback. Its rotors: the Jeffcott rotor in plain journal
+bearings (horizontal, the bearings carrying its weight) and in active magnetic bearings (`MAGNETIC`, the disk at
+midspan, so each journal carries half its weight; not one of `rotor_presets`). `tests/test_live_bearing.py` checks
+the trials' numbers and the problems.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, replace
+from typing import Any
+
+import numpy as np
+
+from ..core.fluid_bearing import JournalBearing, attitude, eccentricity
+from ..core.magnetic_bearing import MagneticBearing
+from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, pick, rounded
+from ..core.rotor import Bearing, RotorSystem
+from ..core.rotor_presets import RotorPreset
+from ..core.rotor_simulator import RPM
+from ..core.rotor_stability import stability_onset
+from ..view_models.text import number
+from .links import page_link
+from .rotor_practice import RotorSetup
+
+PAGE = "bearings_page"
+TAB_FILM, TAB_MAGNET, TAB_THEORY = range(3)
+PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
+REAL_TIME = PLAYBACK.index(1.0)
+JOURNAL, MAGNETIC = "Journal bearings (oil whip)", "Magnetic bearings (midspan)"
+PRESETS = (JOURNAL, MAGNETIC)  # the rotors the page offers
+TRIP = 10e-3  # m: the disk's whirl past which the run trips
+SHAKE = 2.0  # N: the shaker's amplitude, along x
+FILM_FIELDS = ("bearing_length", "bearing_diameter", "clearance", "viscosity")
+MAGNET_FIELDS = ("kp", "ki", "kd", "bias", "amplifier_hz")
+MAGNETIC_ROTOR = RotorSystem(
+    bearing_a=Bearing(magnet=MagneticBearing()), bearing_b=Bearing(magnet=MagneticBearing()), gravity=9.81
+)
+MAGNETIC_PRESET = RotorPreset(
+    MAGNETIC,
+    MAGNETIC_ROTOR,
+    10_000.0,
+    3000.0,
+    "The Jeffcott rotor floating in active magnetic bearings, horizontal: the integral holds each journal at the "
+    "center under half the rotor's weight.",
+)
+
+
+@dataclass(frozen=True)
+class BearingsTrial(RotorSetup):
+    """The page's state, and a trial: a rotor (`JOURNAL` or `MAGNETIC`, what's changed on it), the speed it heads
+    for (None: the rotor's), the bearings' film or magnet (None: as the rotor has them, both bearings alike), the part
+    picked, the tab, the theory shown, the shaker's frequency (None: off) and the playback and ramp."""
+
+    preset: str = JOURNAL
+    name: str = ""
+    note: str = ""
+    bearing_length: float | None = None  # m, L
+    bearing_diameter: float | None = None  # m, D
+    clearance: float | None = None  # m, c
+    viscosity: float | None = None  # Pa·s, μ_oil
+    kp: float | None = None  # A/m
+    ki: float | None = None  # A/(m·s)
+    kd: float | None = None  # A·s/m
+    bias: float | None = None  # A
+    amplifier_hz: float | None = None  # Hz
+    element: int = 0
+    tab: int = TAB_FILM
+    theory: bool = False
+    shake_hz: float | None = None  # the shaker on journal A, SHAKE N along x (None: off)
+    playback: int = REAL_TIME
+    ramp: float = 500.0  # rpm/s
+    predict: Prediction | None = None  # asked once the reader has played
+
+    @property
+    def base(self) -> RotorPreset:
+        return MAGNETIC_PRESET if self.preset == MAGNETIC else super().base
+
+    def system(self) -> RotorSystem:
+        s = super().system()
+        if self.rotor is not None:  # the whole rotor, as it was changed
+            return s
+        film = {f.split("_")[-1]: v for f in FILM_FIELDS if (v := getattr(self, f)) is not None}
+        magnet = {f: v for f in MAGNET_FIELDS if (v := getattr(self, f)) is not None}
+
+        def bearing(b: Bearing) -> Bearing:
+            if b.film is not None and film:
+                return replace(b, film=replace(b.film, **film))
+            if b.magnet is not None and magnet:
+                changes: dict[str, Any] = magnet  # every one a float
+                return replace(b, magnet=replace(b.magnet, **changes))
+            return b
+
+        return s.with_(bearing_a=bearing(s.bearing_a), bearing_b=bearing(s.bearing_b))
+
+    def running_rpm(self) -> float:
+        return self.target_rpm if self.target_rpm is not None else self.base.target_rpm
+
+    def top(self) -> float:
+        return self.top_rpm if self.top_rpm is not None else self.base.top_rpm
+
+
+PRACTICE_SETUP = BearingsTrial
+
+TRIALS = (
+    BearingsTrial(
+        name="Off center, sideways",
+        note="Each plain journal bearing (D 10 mm, L 5 mm, clearance 15 µm, oil of 30 mPa·s) carries half the "
+        "rotor's weight, 5.9 N. Held at 1000 rpm the journal settles 48% of its clearance off center (ε = 0.478), "
+        "not straight below it but 55° round from the load line, the way the shaft turns: the film's pressure, "
+        "drawn round the journal, lifts it by pushing sideways. Hold the speed a second and the Fluid film tab "
+        "lands its place.",
+        target_rpm=1000.0,
+        predict=Prediction(
+            "The rotor runs at 3000 rpm instead. Where does the journal settle?",
+            ("Nearer the center, further round", "Lower, nearer the wall", "In the same place"),
+            0,
+            why=(
+                "",
+                "Faster, the film drags more oil into the narrowing gap: its pressure lifts the journal toward the "
+                "center.",
+                "The film's lift grows with the speed, so the journal moves: up toward the center.",
+            ),
+        ),
+    ),
+    BearingsTrial(
+        name="Up the locus",
+        note="Hold 500, 1000, 2000 and 3000 rpm in turn, a few seconds each: each speed lands a point, ε = 0.61 at "
+        "46° from the load line rising to 0.248 at 72°, on the short bearing's locus (Show the theory). Faster, the "
+        "journal climbs toward the center and swings round: a short bearing's journal always lies on this one "
+        "curve, wherever its speed and load put it.",
+        target_rpm=500.0,
+        theory=True,
+    ),
+    BearingsTrial(
+        name="A heavier rotor",
+        note="A 4 kg disk loads each bearing with 20.6 N: held at 1000 rpm the journal sinks to ε = 0.697, only 39° "
+        "round. The film stiffens as the journal nears the wall, so the eight coefficients grow with the load.",
+        target_rpm=1000.0,
+        disc_mass=4.0,
+        predict=Prediction(
+            "Back on the 1 kg rotor at 1000 rpm, the oil hotter and a third as thick (10 mPa·s). What does the "
+            "journal do?",
+            ("Sinks toward the wall", "Rises toward the center", "Stays where it was"),
+            0,
+            why=(
+                "",
+                "Thinner oil lifts less at the same speed: the journal sinks until the narrower gap makes up for it.",
+                "The film's lift is in proportion to the viscosity: thinner oil, the journal sinks.",
+            ),
+        ),
+    ),
+    BearingsTrial(
+        name="Push it, past the onset",
+        note="At 3000 rpm push the journal (drag it on the drawing) and let go: it spirals back to its place. Past "
+        "3576 rpm, a little below twice the rotor's critical, the film's sideways push outruns its damping: run at "
+        "4000 rpm and in a few seconds the journal circles at about 25 Hz, the rotor's own whirl, not ½X's 33 Hz, "
+        "nearly touching its wall: oil whip, held there by the film's stiffening.",
+        target_rpm=3000.0,
+        top_rpm=6000.0,
+        predict=Prediction(
+            "The bearings made half as long, 2.5 mm, and twice as loose, 30 µm. Where does the whip set in now?",
+            ("Far higher, about twice as fast", "A little lower", "About the same, near 3576 rpm"),
+            0,
+            why=(
+                "",
+                "Carried on less film, the journal sinks low in its clearance, where the film's direct stiffness and "
+                "damping outgrow its sideways push: it whips only at 7134 rpm.",
+                "A heavily loaded film resists whirl: the journal sinks to ε 0.79, and the onset moves up to 7134 rpm.",
+            ),
+        ),
+    ),
+    BearingsTrial(
+        name="Held in the middle",
+        preset=MAGNETIC,
+        note="The same rotor in active magnetic bearings: four electromagnets round each journal, a sensor and a "
+        "controller setting their currents. At 3000 rpm the journal stays within a few µm of the center, the "
+        "integral pulling it back under its 5.9 N, with a steady 0.29 A of control current added to the upper "
+        "magnet and taken from the lower.",
+        target_rpm=3000.0,
+        tab=TAB_MAGNET,
+        element=1,
+        predict=Prediction(
+            "Set the integral gain k<sub>I</sub> to 0. What does the journal do?",
+            ("Sags a little below the center", "Stays at the center", "Falls onto its backup bearing"),
+            0,
+            why=(
+                "",
+                "Only the integral holds it at the center under a steady load: without it the proportional gain "
+                "holds it 117 µm low.",
+                "The proportional gain still beats the magnets' pull: it holds the journal, only lower.",
+            ),
+        ),
+    ),
+    BearingsTrial(
+        name="Too little gain",
+        preset=MAGNETIC,
+        note="The magnets pull the journal toward whichever is nearer, a negative stiffness k<sub>m</sub> of 20.1 "
+        "kN/m. With the proportional gain at 0.8 A/mm the current can't outpull them (k<sub>i</sub>k<sub>p</sub> "
+        "&lt; k<sub>m</sub>): the journal falls and lands on its backup bearing within a second. 1 A/mm is the "
+        "least, and the integral's and the amplifier's lags ask for more.",
+        target_rpm=0.0,
+        kp=800.0,
+        tab=TAB_MAGNET,
+        element=1,
+    ),
+    BearingsTrial(
+        name="A slow amplifier",
+        preset=MAGNETIC,
+        note="The shaker pushes journal A at 100 Hz: once it has run half a second the Magnetic tab lands the "
+        "bearing's push back as a spring, 58.8 kN/m, and a damper, 85.9 N·s/m. Try 300, 1000 and 1500 Hz: the "
+        "spring stiffens, but the damper falls, and past 1297 Hz the amplifier's lag turns it negative. Now slow "
+        "the amplifier to 100 Hz: its lag turns the damping negative at every frequency, and the rotor whirls at "
+        "107 Hz until a journal lands.",
+        target_rpm=0.0,
+        shake_hz=100.0,
+        tab=TAB_MAGNET,
+        element=1,
+        theory=True,
+    ),
+)
+
+
+# ------------------------------------------------------------------ problems
+def _attitude(rng: np.random.Generator) -> Question:
+    eps = pick(rng, (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8))
+    chi = math.degrees(attitude(eps))
+    return Question(
+        f"A short plain journal bearing carries its load with the journal {number(100 * eps)}% of its clearance off "
+        "center (ε = " + number(eps) + "). How far round from the load line, in degrees, does the journal sit?",
+        chi,
+        f"tan χ = π√(1 − ε²)/(4ε) = {number(math.tan(math.radians(chi)))}, so χ = {number(chi)}°, turned the way the "
+        "shaft spins.",
+        unit="°",
+    )
+
+
+def _eccentricity(rng: np.random.Generator) -> Question:
+    load = pick(rng, (5.0, 10.0, 20.0))
+    rpm = pick(rng, (1000.0, 2000.0, 3000.0))
+    mu = pick(rng, (0.01, 0.03))
+    f = JournalBearing(viscosity=mu, load=load)
+    ss = float(f.modified_sommerfeld(rpm / RPM))
+    eps = eccentricity(ss)
+    return Question(
+        f"A short plain bearing, D = 10 mm, L = 5 mm, c = 15 µm, with oil of {number(mu * 1e3)} mPa·s, carries "
+        f"{number(load)} N at {number(rpm)} rpm. Its Ocvirk number S<sub>s</sub> = DΩμL³/(8Wc²) is {number(ss)}. "
+        "What is its eccentricity ε?",
+        eps,
+        f"Solve S<sub>s</sub>ε√(π²(1 − ε²) + 16ε²) = (1 − ε²)² for ε: ε = {number(eps)}.",
+        tolerance=0.02,
+    )
+
+
+def _min_gain(rng: np.random.Generator) -> Question:
+    gap, bias = pick(rng, (0.5e-3, 1e-3)), pick(rng, (0.5, 1.0, 2.0))
+    m = MagneticBearing(gap=gap, bias=bias)
+    kp = m.negative_stiffness / m.current_gain
+    return Question(
+        f"A magnet pair with air gaps of {number(gap * 1e3)} mm and a bias of {number(bias)} A has a negative "
+        f"stiffness k<sub>m</sub> = {number(m.negative_stiffness)} N/m and a current gain k<sub>i</sub> = "
+        f"{number(m.current_gain)} N/A. What is the least proportional gain k<sub>p</sub> (A/mm) that holds the "
+        "journal?",
+        kp / 1e3,
+        "The current has to push back harder than the magnets pull: k<sub>i</sub>k<sub>p</sub> &gt; k<sub>m</sub>, so "
+        f"k<sub>p</sub> &gt; k<sub>m</sub>/k<sub>i</sub> = {number(kp / 1e3)} A/mm: i<sub>0</sub>/s<sub>0</sub>, "
+        "whatever the magnets' size and turns. (The integral's and the amplifier's lags ask for a little more.)",
+        unit="A/mm",
+    )
+
+
+def _below_whip(rng: np.random.Generator) -> Question:
+    run = pick(rng, (4000.0, 4500.0, 5000.0))
+    lowest = rounded(1.05 * run)
+    top = 12_000.0 / RPM
+
+    def onset(t: BearingsTrial) -> float:
+        o = stability_onset(t.system(), top)
+        return math.inf if o is None else o.omega * RPM
+
+    def goal(t: BearingsTrial) -> tuple[Requirement, ...]:
+        s = t.system()
+        f = s.bearing_a.film
+        assert f is not None, "the journal-bearing rotor"
+        eps = f.with_load(abs(s.bearing_loads[0])).on_rotor(run / RPM).eccentricity
+        return (
+            kept("Disk mass", s.disc_mass, 1.0, "kg"),
+            kept("Journal diameter D", f.diameter * 1e3, 10.0, "mm"),
+            kept("Oil viscosity", f.viscosity * 1e3, 30.0, "mPa·s"),
+            at_least("The whip's onset", onset(t), lowest, "rpm"),
+            at_most("The journal's eccentricity at the running speed", eps, 0.8),
+        )
+
+    return Question(
+        f"The 1 kg rotor in its plain bearings (D = 10 mm, oil of 30 mPa·s) is to run at {number(run)} rpm, its "
+        f"oil whip's onset at least 5% above that ({number(lowest)} rpm), the journal no more than 0.8 of its "
+        "clearance off center there. Choose the bearings' clearance and length.",
+        0,
+        "A heavily loaded film resists whirl: the journal sits low in its clearance, where the film's direct "
+        "stiffness and damping outgrow its sideways push. So a shorter or looser bearing, carrying the same load on "
+        "less film, whips later, but sinks nearer the wall. L = 2.5 mm with c = 25 µm whips only at 5720 rpm, the "
+        "journal at ε = 0.73 to 0.76.",
+        setup={"preset": JOURNAL, "target_rpm": run},
+        goal=goal,
+        design={"preset": JOURNAL, "bearing_length": 2.5e-3, "clearance": 25e-6, "target_rpm": run},
+    )
+
+
+PROBLEMS = tuple(
+    Problem(key, title, PAGE, f"See {page_link(PAGE, anchor, section)}.", make)
+    for key, title, anchor, section, make in (
+        ("attitude", "The attitude angle", "film", "The fluid-film bearing", _attitude),
+        ("eccentricity", "Where the journal sits", "film", "The fluid-film bearing", _eccentricity),
+        ("magnet-gain", "Enough gain to hold it", "magnetic", "Active magnetic bearings", _min_gain),
+        ("below-whip", "Spec: below oil whip", "film", "The fluid-film bearing", _below_whip),
+    )
+)
+
+__all__ = ["JOURNAL", "MAGNETIC", "PRACTICE_SETUP", "PRESETS", "PROBLEMS", "SHAKE", "TRIALS", "TRIP", "BearingsTrial"]
