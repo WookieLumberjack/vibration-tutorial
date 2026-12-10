@@ -1,7 +1,7 @@
 """The rotor's whirl: its modes at a speed (Floquet modes for a shaft whose stiffness turns, in axes turning
 with it where they're exact, Hill's method otherwise), the Campbell diagram and its criticals, and the steady
-states: the synchronous response, harmonic balance, gravity's, every harmonic together. The model is
-core.rotor's; the time response is core.rotor_simulator's.
+states: the synchronous response, harmonic balance, gravity's, every harmonic together; and the Morton effect's
+loop (`morton_loop`). The model is core.rotor's; the time response is core.rotor_simulator's.
 """
 
 from __future__ import annotations
@@ -14,6 +14,8 @@ import scipy.linalg
 
 from .rotor import (
     N_DOF,
+    XA,
+    YA,
     RotorSystem,
 )
 
@@ -352,6 +354,42 @@ def synchronous_response(system: RotorSystem, omegas: np.ndarray) -> np.ndarray:
         Z = system.stiffness(w) - w * w * M + 1j * w * (system.damping(w) + w * G)
         out[i] = system.dynamic_solve(Z, f[i], 1j * w)
     return out
+
+
+@dataclass(frozen=True)
+class MortonLoop:
+    """The Morton effect's loop at each speed (`morton_loop`): the bow feeding itself through journal A's whirl."""
+
+    omegas: np.ndarray  # rad/s
+    gain: np.ndarray  # λ (complex): the bow the film settles to per meter of bow at the disk, the loop's gain
+    bow: np.ndarray  # its fixed point (m, complex from the mark): where it settles if Re λ < 1, spirals from if not
+    rate: np.ndarray  # s = (λ - 1)/τ (1/s): its real part the bow's growth, its imaginary part its turning
+
+    @property
+    def stable(self) -> np.ndarray:
+        return self.gain.real < 1.0
+
+
+def _forward(Q: np.ndarray) -> np.ndarray:
+    """Journal A's forward 1X orbit F_A from the synchronous response Q (…, n_dof): (Q_x + i Q_y)/2."""
+    return 0.5 * (Q[..., XA] + 1j * Q[..., YA])
+
+
+def morton_loop(system: RotorSystem, omegas: np.ndarray) -> MortonLoop:
+    """The Morton effect linearized (`RotorSystem.morton`), at each speed: τ b' = β e^{-iψ} F_A - b, with
+    F_A = F_u + G b, the unbalance's high spot at journal A and G its response to a unit bow at the disk, so
+    τ b' = (λ - 1) b + β e^{-iψ} F_u, λ = β e^{-iψ} G, β = g Ω/Ω_ref. The bow settles at β e^{-iψ} F_u / (1 - λ)
+    while Re λ < 1, spiralling in; past it the spiral grows. The thermal lag is far slower than the whirl, so
+    F_A is the steady response at each moment."""
+    morton = system.morton
+    assert morton is not None, "a rotor with the Morton effect"
+    omegas = np.atleast_1d(np.asarray(omegas, dtype=float))
+    bowed = system.with_(unbalance=0.0, weights=(), plane_weights=(), skew=0.0, bow=1.0, bow_angle=0.0)
+    G = _forward(synchronous_response(bowed, omegas))
+    F_u = _forward(synchronous_response(system.with_(bow=0.0), omegas))
+    beta = morton.gain * omegas * (60.0 / (2.0 * math.pi)) / morton.reference_rpm * np.exp(-1j * morton.lag)
+    lam = beta * G
+    return MortonLoop(omegas, lam, beta * F_u / (1.0 - lam), (lam - 1.0) / morton.time_constant)
 
 
 def _rotating_force(system: RotorSystem, omegas: np.ndarray) -> np.ndarray:

@@ -36,6 +36,10 @@ as a cross-coupled spring at the disk; a test checks it. With `thermal_gain` the
 `rub`) bows the shaft (Newkirk): `RotorSimulator.thermal_bow`, complex from the mark, held over chunks of at
 most τ/`THERMAL_STEPS` and moved on by `_warm` (exact first-order lag), loads the shaft as the residual bow
 does (`bow_load`, in `force`). The page records the spiral (`_record_spiral`) at a steady speed only.
+With `RotorSystem.morton` the film at journal A bows it too (the Morton effect): `film_bow`, moved on over the
+same chunks by `_warm_film` (the journal's high spot seen on the shaft, its mean over the chunk), loads the shaft
+beside the rub's; each `RotorSamples.bow` is their sum. `tests/test_morton.py` checks it against
+`rotor_modes.morton_loop`.
 
 The live Jeffcott page (`view_models/live_rotor.py`, #478) pushes the disk by hand (`hand`, N as x + iy, a load
 on the disk in `force`, held over each chunk; the Bearings page pushes a journal, `hand_at`, and shakes journal A,
@@ -45,6 +49,7 @@ so the tilting modes ring too); `tests/test_live_rotor.py` checks the forces sum
 
 from __future__ import annotations
 
+import cmath
 import math
 from dataclasses import dataclass
 
@@ -59,6 +64,7 @@ from .rotor import (
     XA,
     XB,
     XD,
+    YA,
     YD,
     RotorSystem,
     Stator,
@@ -295,6 +301,7 @@ class RotorSimulator:
         self._f_still = self._highest_freq(0.0)
         self._films = _Films(self.system) if self.system.whole_films else None
         self.thermal_bow = 0j  # the rub's thermal bow at the disk (m), turning with the shaft, from the mark
+        self.film_bow = 0j  # the oil film's at journal A (the Morton effect), the same way
         self.hand = 0j  # the reader's push (N, f_x + i f_y) at `hand_at`, held over each advance
         self.hand_at = XD  # where the hand pushes: the disk (XD) or a journal (XA, XB), its x; its y is 4 on
         self.shake = 0j  # a shaker's amplitude at journal A (N, f_x + i f_y): it pushes shake cos(ω_s t)
@@ -330,11 +337,18 @@ class RotorSimulator:
         self._films = _Films(system) if system.whole_films else None
         if not self.thermal:
             self.thermal_bow = 0j
+        if system.morton is None:
+            self.film_bow = 0j
 
     @property
     def thermal(self) -> bool:
         """True if the rub bows the shaft (a stator with a thermal gain)."""
         return self.system.stator is not None and self.system.stator.thermal_gain > 0.0
+
+    @property
+    def bowing(self) -> bool:
+        """True if anything bows the shaft as it runs: a rub (`thermal`) or the film at journal A (Morton)."""
+        return self.thermal or self.system.morton is not None
 
     def _rest(self) -> np.ndarray:
         """The state at rest: the shaft in its bowed shape (which loads nothing), sagging under gravity."""
@@ -348,7 +362,7 @@ class RotorSimulator:
     def reset(self) -> None:
         """Back to rest, not spinning (the target speed is kept)."""
         self.t = self.phase = self.omega = self._alpha = 0.0
-        self.thermal_bow = 0j
+        self.thermal_bow = self.film_bow = 0j
         self.hand = 0j
         self.state = self._rest()
 
@@ -458,8 +472,9 @@ class RotorSimulator:
         Gravity's load with oil films is taken at the speed `held`, as A(Ω) is.
         """
         p = self.system.rotating_load(omega, alpha)
-        if self.thermal_bow:  # the thermal bow loads the shaft as the residual bow does
-            p = p + self.thermal_bow * self.system.bow_load
+        bow = self.thermal_bow + self.film_bow
+        if bow:  # the thermal bow loads the shaft as the residual bow does
+            p = p + bow * self.system.bow_load
         p = p * np.exp(1j * np.asarray(phase))[..., None]
         f = self.system.plane_load(p) + self._gravity(held)
         if self.hand:
@@ -494,13 +509,14 @@ class RotorSimulator:
         ts, qs = np.empty(steps), np.empty((steps, n_dof))
         ws, phis = np.empty(steps), np.empty(steps)
         rubs = np.zeros((steps, 4)) if self.system.stator is not None else None
-        bows = np.empty(steps, dtype=complex) if self.thermal else None
+        bows = np.empty(steps, dtype=complex) if self.bowing else None
         nc = self.system.n_control
         ctrl = np.full((steps, nc), np.nan) if nc else None
         chunk = max(1, int(CHUNK_TIME / h))
         # A thermal bow is held over each chunk, then moved on by the chunk's heat.
-        stator = self.system.stator
-        warm = max(1, int(stator.thermal_lag / (THERMAL_STEPS * h))) if self.thermal and stator else steps
+        stator, morton = self.system.stator, self.system.morton
+        lags = ([stator.thermal_lag] if self.thermal and stator else []) + ([morton.time_constant] if morton else [])
+        warm = max(1, int(min(lags) / (THERMAL_STEPS * h))) if lags else steps
         k = 0
         while k < steps:
             steady = self.omega == self.target
@@ -533,9 +549,12 @@ class RotorSimulator:
                     z = zs[-1]
             self.state = z
             if bows is not None:
-                assert rubs is not None  # the heat comes from a rub
-                bows[k : k + n] = self.thermal_bow
-                self._warm(n * h, rubs[k : k + n, 3], qs[k : k + n], phi1)
+                bows[k : k + n] = self.thermal_bow + self.film_bow
+                if self.thermal:
+                    assert rubs is not None  # the heat comes from a rub
+                    self._warm(n * h, rubs[k : k + n, 3], qs[k : k + n], phi1)
+                if morton is not None:
+                    self._warm_film(n * h, qs[k : k + n], phi1, w1)
             ts[k : k + n] = t1
             ws[k : k + n], phis[k : k + n] = w1, phi1
             self.t = float(ts[k + n - 1])
@@ -556,6 +575,21 @@ class RotorSimulator:
         hot = heat * np.exp(1j * (np.arctan2(q[:, YD] - cy, q[:, XD] - cx) - phase))
         decay = math.exp(-span / stator.thermal_lag)
         self.thermal_bow = self.thermal_bow * decay + stator.thermal_gain * (1.0 - decay) * complex(np.mean(hot))
+
+    def _warm_film(self, span: float, q: np.ndarray, phase: np.ndarray, omega: np.ndarray) -> None:
+        """Move the film's bow on over `span` s, journal A at q (its high spot from the sag), turning at Ω.
+
+        Seen on the shaft (from the mark), the journal's whirl is z e^{-iφ}: its mean over the span is the
+        1X orbit's forward part, the high spot. The hot spot lags it by ψ, and the bow it settles to grows
+        with the speed: τ b' = g (Ω/Ω_ref) e^{-iψ} F_A - b, exact for the span's mean held.
+        """
+        morton = self.system.morton
+        assert morton is not None  # only a film with the Morton effect heats it
+        sag = self.system.static_deflection(float(np.mean(omega)))
+        z = (q[:, XA] - sag[XA]) + 1j * (q[:, YA] - sag[YA])
+        hot = complex(np.mean(z * np.exp(-1j * phase) * omega)) * RPM / morton.reference_rpm
+        decay = math.exp(-span / morton.time_constant)
+        self.film_bow = self.film_bow * decay + morton.gain * (1.0 - decay) * hot * cmath.exp(-1j * morton.lag)
 
     def _rub_steps(
         self,

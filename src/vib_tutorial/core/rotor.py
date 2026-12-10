@@ -149,6 +149,12 @@ center, the ring pushes it back and its friction drags the disk's rim against
 its slip over the ring (stator_force). That is not linear in anything, so the
 ring is in the time response only; every analysis is the rotor's without it.
 
+Journal A's oil film may heat it unevenly as it whirls (`morton`, a `Morton`): the
+side nearest the wall runs hotter and the shaft bows toward it, the Morton effect.
+The bow is in the time response (`RotorSimulator.film_bow`, a first-order lag on
+the journal's high spot); its linear loop, the bow driving the whirl that heats
+it, is `rotor_modes.morton_loop`. The rotor's other analyses leave it out.
+
 A seal at the disk (`seal`, a `Seal`), unlike the ring, is linear: the fluid in its
 gap pushes the disk with a direct stiffness and damping and a cross-coupled
 stiffness, k_xy fixed (as a turbine wheel's) plus λ c Ω from the fluid swirling
@@ -357,6 +363,24 @@ class Stator:
         return self.offset * math.cos(self.offset_angle), self.offset * math.sin(self.offset_angle)
 
 
+@dataclass(frozen=True)
+class Morton:
+    """The Morton effect: the oil film heats journal A unevenly as it whirls, and the shaft bows.
+
+    Whirling once a turn, the journal keeps one side nearest the bearing's wall, where the film is
+    thinnest and shears hardest: that side runs hotter, and a shaft hotter on one side bows toward it.
+    The hot spot is the journal's high spot, seen on the shaft (its 1X orbit from the mark, F_A), lagging it
+    by `lag` against the spin; the bow at the disk settles to `gain` (Ω / Ω_ref) times it, the film's
+    heating growing with the speed, through a first-order lag τ: τ b' = β(Ω) e^{-iψ} F_A - b. Since F_A
+    is itself the response to the bow (and the unbalance), the loop can feed itself: `rotor_modes.morton_loop`.
+    """
+
+    gain: float = 2.0  # the bow at the disk per meter of journal A's high spot, at `reference_rpm`
+    reference_rpm: float = 1000.0  # the gain grows in proportion to the speed
+    lag: float = math.radians(20.0)  # rad, ψ: the hot spot behind the high spot, against the spin
+    time_constant: float = 10.0  # s, τ (a real journal's is minutes; shortened to watch it)
+
+
 def stator_force(
     stator: Stator, radius: float, x: float, y: float, vx: float, vy: float, omega: float
 ) -> tuple[float, float, float, list[float]]:
@@ -523,6 +547,7 @@ class RotorSystem:
     nonlinear_films: bool = False  # the time response takes the oil films' whole force, not their linearization
     stator: Stator | None = None  # a ring round the disk that it rubs on (time response only)
     seal: Seal | None = None  # a seal round the disk: direct and cross-coupled stiffness and damping (linear)
+    morton: Morton | None = None  # the film at journal A heating it unevenly (Morton effect; time response only)
 
     def __post_init__(self) -> None:
         if min(abs(self.position), abs(self.position - 1.0)) < MIN_GAP:
@@ -572,6 +597,10 @@ class RotorSystem:
                 raise ValueError("the thermal bow's time constant must be positive")
             if self.periodic or self.whole_films:
                 raise ValueError("a stator rubs only on a round shaft, with its oil films linearized")
+        if self.morton is not None and (self.morton.gain < 0.0 or self.morton.reference_rpm <= 0.0):
+            raise ValueError("the Morton bow's gain cannot be negative, and its reference speed must be positive")
+        if self.morton is not None and self.morton.time_constant <= 0.0:
+            raise ValueError("the Morton bow's time constant must be positive")
 
     def with_(self, **changes) -> RotorSystem:
         return replace(self, **changes)
