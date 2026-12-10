@@ -2042,18 +2042,10 @@ SYMBOLS = (
         "condensation",
     ),
     Symbol(
-        "phi_s",
-        "φ<sub>s</sub>",
-        "a Timoshenko element's shear parameter, 12EI/κ<sub>s</sub>GAL²: shear's deflection over bending's",
-        "–",
-        "rotor_page",
-        "beam-elements",
-    ),
-    Symbol(
         "chi_shear",
         "χ",
         "a Timoshenko element's shear parameter, 12EI/κ<sub>s</sub>GAL²: shear's deflection over bending's (the "
-        "rotor pages' φ<sub>s</sub>)",
+        "Rotor builder's γ<sub>s</sub>)",
         "–",
         "frame_page",
         "timoshenko",
@@ -3180,6 +3172,15 @@ SYMBOLS = (
         "m",
         "rotor_builder_page",
         "discs",
+    ),
+    Symbol(
+        "gamma_shear",
+        "γ<sub>s</sub>",
+        "a Timoshenko element's shear parameter, 12EI/κ<sub>s</sub>G<sub>m</sub>A<sub>s</sub>L<sub>e</sub>²: shear's "
+        "deflection over bending's (χ on the Frame builder and the Jeffcott rotor)",
+        "–",
+        "rotor_builder_page",
+        "elements",
     ),
     Symbol(
         "builder_bearing",
