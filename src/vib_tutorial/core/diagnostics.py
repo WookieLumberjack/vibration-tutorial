@@ -1,7 +1,9 @@
 """Machinery diagnostics: order tracking under a run-up, gear-mesh sidebands, bearing defects by envelope
 analysis, and the cepstrum.
 
-The *Machinery diagnostics* page. Its own model: an accelerometer on a gearbox's casing, its signal synthesized.
+The *Machinery diagnostics* page's casing: an accelerometer on a gearbox's casing, its signal synthesized. The
+page runs the live casing (below); the steady `Machine`, its `record` and the `RunUp` are what its notes work
+from.
 
 - A steady `Machine`: the shaft's 1X and 2X, the pinion's mesh (`teeth` × the shaft's speed, three harmonics),
   modulated by a gear fault (`GearFault`: an eccentric pinion modulates it once a turn, a cracked tooth gives a

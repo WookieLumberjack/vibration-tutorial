@@ -11,7 +11,7 @@ The pages in the order the app's tabs take them.
 - [Jeffcott rotor](#jeffcott-rotor): a disk on a spinning shaft: its critical speeds, run up through and balanced
 - [Rotor stability](#rotor-stability): a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub
 - [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability
-- [Machinery diagnostics](#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum
+- [Machinery diagnostics](#machinery-diagnostics): one machine run live, its faults read from its signals: a run-up's orders, gear-mesh sidebands, bearing defects by the envelope, and a cracked, rubbing or hot shaft
 
 ## Gyroscope
 
@@ -197,14 +197,29 @@ negative stiffness).
 
 ## Machinery diagnostics
 
-A gearbox's casing acceleration, synthesized: the shaft's 1X and 2X, the pinion's mesh, a gear fault
-(an eccentric pinion or a cracked tooth) and a rolling bearing's defect (outer race, inner race or ball)
-ringing a casing resonance. A run-up's spectrum against frequency and against order (resampled at
-equal angles), each order tracked against its steady state; the sidebands round the mesh; envelope
-analysis, which finds the bearing's strikes the plain spectrum hides; and the cepstrum, which gathers
-a family of sidebands into one peak.
+The **Machinery diagnostics** page runs one machine live and reads its faults from its signals: a shaft on two
+bearings, the Jeffcott rotor's, driving a 27-tooth pinion in a gearbox, watched by an accelerometer on the casing
+and two proximity probes at the disk. It builds on the Bearings page's live shaft.
 
-![Machinery diagnostics page: an outer race defect in a noisy machine; the plain spectrum reads 0.049 m/s² at BPFO = 107.4 Hz, on a floor of 0.043, but the band round the 3 kHz resonance has a kurtosis of 5.65 and its envelope spectrum reads 0.45, 0.34 and 0.23 m/s² at BPFO and its harmonics](images/machinery_diagnostics.png)
+- **The body**: the gearbox end on, the pinion meshing with its wheel, the accelerometer on top; beside them the
+  pinion's ball bearing, magnified, its balls rolling round on their cage and a defect flashing as a ball strikes
+  it; and the shaft side on, its whirl magnified, a crack's tick opening and shutting. Press the casing to knock
+  it: it rings at its 3 kHz resonance, where the envelope's band belongs. The accelerometer is fed the shaft's
+  own angle every step, so the gearbox turns with the shaft.
+- **Handled as it runs**: the speed; the pinion's teeth; a gear fault (an eccentric pinion, a cracked tooth); the
+  bearing's defect (outer race, inner race, ball); a shaft fault (a breathing crack, a rub that bows it, a
+  journal its film heats on one side); the noise; a run-up to a speed over a time. Each change is marked and the
+  spectra start from it. Past its onset a rub's or a hot journal's bow grows until the protection trips.
+- **Run-up**: the run-up's spectrum against frequency and against order (resampled at equal angles), built as
+  it runs up, and its 1X and 2X tracked against their steady curves.
+- **Gear & bearing**: the casing's spectrum, the whole of it or round the mesh, or its cepstrum; the envelope's
+  band dragged on it; and the envelope's spectrum, which finds the bearing's strikes the plain spectrum hides.
+- **Shaft**: the probes' orbit, the 1X vector's polar trend (a rub's or a hot journal's spiral), and the 1X, 2X
+  and 3X against the speed (a crack's 2X at half the critical).
+- **Things to try**: a healthy gearbox, an eccentric pinion, a cracked tooth, outer and inner race defects, a
+  run-up through a resonance, a cracked shaft run up, and the Newkirk then the Morton effect.
+
+![Machinery diagnostics page: an outer race defect in a noisy machine at 1797 rpm, the spall flashing at the bottom of the magnified bearing as a ball strikes it; the plain spectrum loses its strikes in the noise, but the band round the 3 kHz resonance has a kurtosis of 5.5 and its envelope spectrum reads 0.45, 0.34 and 0.24 m/s² at BPFO = 107.4 Hz and its harmonics](images/machinery_diagnostics.png)
 
 ---
 

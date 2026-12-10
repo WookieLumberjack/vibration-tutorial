@@ -169,8 +169,9 @@
   stability, limit cycles by averaging, and time responses.
 - `core/active_control.py`: velocity feedback on the chain (the closed loop with lags), the modal
   estimate, tracked damping, a tuned mass damper to compare, and skyhook isolation.
-- `core/diagnostics.py`: a gearbox's synthesized vibration (mesh, gear and bearing faults), a run-up
-  with order tracking by angular resampling, envelope analysis and the cepstrum.
+- `core/diagnostics.py`: a gearbox's vibration (mesh, gear and bearing faults), synthesized steady or
+  stepped live with the shaft (`CasingStepper`), a run-up with order tracking by angular resampling, envelope
+  analysis and the cepstrum.
 - `course/`: the course's content without Qt: its order and links (`links.py`), symbols (`notation.py`),
   reading (`references.py`) and color themes (`style.py`); each page's trials, problems and notes
   (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered and exported (`notes_pages.py`,
@@ -433,7 +434,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Rotor stability (`stability_page`): `gui/stability.py` (on the Jeffcott page's `jeffcott_view.py`); course `stability_trials` (its notes `theory/stability.html`), `rotor_practice`; view models `stability`, `jeffcott` (the body, the forces, the strip), `live_rotor` (with its waterfall and trip); core `rotor` (its `Seal`), `rotor_stability`, `rotor_waterfall`
   - Bearings (`bearings_page`): `gui/bearings.py` (with `bearing_view.py`, the journal in its bearing, pushed by hand); course `bearings_trials` (its notes `theory/bearings.html`), `rotor_figures`; view models `bearings`, `live_bearing` (journal A watched: its locus and the shaker's dynamic stiffness, on `live_rotor`); core `fluid_bearing`, `magnetic_bearing`, `rotor`, `rotor_simulator` (its `hand_at` and `shake`), `rotor_stability`
   - Rotor builder (`rotor_builder_page`): `gui/rotor_builder.py` (#478 Phase 5, live; with `rotor_builder_views.py`, the side view with its Hand and the 3D whirl); course `rotor_builder_trials` (its trials, problems and notes `theory/rotor_builder.html`), `rotor_builder_figures`; view models `rotor_builder`, `live_builder` (stepped in the Ritz basis); core `rotor_builder`, `rotor_builder_sweep`, `rotor_sweep`, `fluid_bearing`, `magnetic_bearing`
-  - Machinery diagnostics (`diagnostics_page`): `gui/diagnostics.py` (its notes `theory/diagnostics.html` also hold a cracked shaft and the Newkirk effect, their models in core `rotor` and `rotor_simulator`, no page running them yet); core `diagnostics`
+  - Machinery diagnostics (`diagnostics_page`): `gui/diagnostics.py` (#478 Phase 5, live; with `machine_view.py`, the machine turning, knocked by a press); course `diagnostics_trials` (its trials, problems and notes `theory/diagnostics.html`), `diagnostics_figures`; view models `diagnostics`, `live_machine` (the casing fed the shaft's angle each step, on `live_rotor`); core `diagnostics` (its `Casing` and `CasingStepper`), `rotor` (the crack, the rub's ring, `Morton`), `rotor_simulator`
 - Testing:
   - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_test_setup.py`, `modal_test_views.py`); core `identification`, `measurement`
   - Model updating (`updating_page`): `gui/model_updating.py`; core `complex_modes`, `model_updating`

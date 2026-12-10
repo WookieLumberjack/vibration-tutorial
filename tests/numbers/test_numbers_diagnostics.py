@@ -1,5 +1,6 @@
 """The numbers `theory/diagnostics.html` quotes and its page's trials' notes, worked out again (see
-`tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call)."""
+`tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call). The trials'
+are the live machine's, loaded as the page loads them (`test_diagnostics_trials`)."""
 
 import math
 
@@ -8,7 +9,8 @@ import pytest
 from notes_quoting import quoted
 
 
-def test_diagnostics_trials():
+def test_diagnostics_steady_model():
+    """The steady model's numbers the notes quote (`core/diagnostics.Machine`, `record`, `RunUp`)."""
     from dataclasses import replace
 
     from vib_tutorial.core.diagnostics import (
@@ -211,3 +213,104 @@ def test_diagnostics_worked_example():
             round(quoted("diagnostics", "2.4") / rate * run.mode, 1),
         ) == (crossing, cycles)
     assert (dg.PER_REV // 2, dg.REVS) == (16, 8)
+
+
+def _loaded(trial):
+    """The live machine as the page loads `trial`: from rest, heading for its speed, its run-up queued."""
+    from vib_tutorial.course.diagnostics_trials import RAMP, TRIP
+    from vib_tutorial.view_models.live_machine import LiveMachine
+
+    m = LiveMachine(trial.shaft, trial.casing())
+    m.trip = TRIP
+    m.set_ramp(RAMP)
+    m.set_speed(trial.rpm)
+    if trial.run:
+        m.queue_run_up(trial.run_to, trial.run_s)
+    return m
+
+
+def _run(m, until):
+    while m.t < until - 0.5 * m.sim.step_size() and not m.tripped:
+        m.advance(min(1 / 60, until - m.t))
+    return m
+
+
+@pytest.mark.slow
+def test_diagnostics_trials():
+    """Each trial's note, on the live machine as the page runs it."""
+    from vib_tutorial.core import diagnostics as dg
+    from vib_tutorial.core.rotor_modes import campbell
+    from vib_tutorial.core.rotor_simulator import RPM
+    from vib_tutorial.course.diagnostics_trials import TRIALS
+    from vib_tutorial.view_models.live_machine import ShaftFault, shaft_system
+
+    band = (2550.0, 3450.0)
+    shaft = 1797 / 60
+    assert round(shaft, 2) == 29.95 and round(27 * shaft, 2) == 808.65
+    healthy = _run(_loaded(TRIALS[0]), 6.0)
+    assert round(healthy.kurtosis(), 1) == 2.5
+    _q, c = healthy.cepstrum()
+    at = round(dg.FS / shaft)
+    assert round(float(c[at - 2 : at + 3].max()), 3) == 0.025
+    assert round(2 * 27 * shaft) == 1617 and round(27 * 2 * shaft, 1) == 1617.3  # the prediction's answer
+
+    ecc = _run(_loaded(TRIALS[1]), 6.0).spectrum()
+    _, a = dg.sidebands(ecc.freqs, ecc.amplitude, 27 * shaft, shaft, 1)
+    assert (a[2], a[0], a[1]) == pytest.approx((0.23, 0.08, 1.0), abs=0.01)
+
+    crack = _run(_loaded(TRIALS[2]), 6.0)
+    s = crack.spectrum()
+    _, a = dg.sidebands(s.freqs, s.amplitude, 27 * shaft, shaft, 6)
+    assert np.delete(a, 6) == pytest.approx(0.04, abs=0.01)
+    _, c = crack.cepstrum()
+    assert (round(1e3 / shaft, 1), round(float(c[at - 2 : at + 3].max()), 2)) == (33.4, 0.12)
+
+    outer = _run(_loaded(TRIALS[3]), 6.0)
+    f = outer.casing.bearing.frequencies(shaft)
+    bpfo = f["BPFO"]
+    assert (round(bpfo / shaft, 3), round(bpfo, 1), round(3.585 * 50)) == (3.585, 107.4, 179)
+    s, e = outer.spectrum(), outer.envelope_spectrum(band)
+    plain, floor = (
+        dg.line_amplitude(s.freqs, s.amplitude, bpfo),
+        np.median(s.amplitude[(s.freqs > 50) & (s.freqs < 700)]),
+    )
+    assert (plain, floor) == pytest.approx((0.057, 0.042), abs=0.001)
+    assert (outer.kurtosis(), outer.kurtosis(band)) == pytest.approx((3.0, 5.5), abs=(0.2))
+    assert [dg.line_amplitude(e.freqs, e.amplitude, h * bpfo) for h in (1, 2, 3)] == pytest.approx(
+        [0.45, 0.34, 0.24], abs=0.005
+    )
+    assert np.median(e.amplitude[(e.freqs > 20) & (e.freqs < 500)]) < 0.045
+
+    inner = _run(_loaded(TRIALS[4]), 6.0)
+    e = inner.envelope_spectrum(band)
+    _, a = dg.sidebands(e.freqs, e.amplitude, f["BPFI"], shaft, 1)
+    assert round(f["BPFI"], 1) == 162.2 and a == pytest.approx([0.16, 0.32, 0.13], abs=0.005)
+    assert round(f["FTF"], 1) == 11.9  # the prediction's ball, riding with the cage
+
+    run = _run(_loaded(TRIALS[5]), 24.0)
+    om = dg.order_map(run.run_record(), per_rev=64)
+    one, two = dg.order_track(om, 1), dg.order_track(om, 2)
+    fine = np.linspace(10.0, 70.0, 3000)
+    s1, s2 = run.casing.steady(1, fine), run.casing.steady(2, fine)
+    assert (round(float(one.max()), 1), round(float(om.speed[one.argmax()] * 60), -1)) == (10.5, 2440)
+    assert (round(float(s1.max()), 1), round(float(fine[s1.argmax()] * 60))) == (10.6, 2407)
+    assert round(float(om.speed[two.argmax()] * 60), -1) == 1250
+    assert (round(float(two.max()), 2), round(float(s2.max()), 2)) == (0.65, 0.75)
+
+    cracked = _run(_loaded(TRIALS[6]), 17.0)
+    critical = min(w for w, r, _ in campbell(shaft_system(ShaftFault.CRACK), 3000.0 / RPM).criticals if r > 0)
+    assert round(critical * RPM) == 1562 and cracked.system.crack.depth == 0.4
+    sweep = cracked.sweeps[-1].sweep
+    assert [round(sweep.peak(1, "y", k)[1] * RPM, -1) for k in (1, 2, 3)] == [1590, 810, 540]
+
+    rub = _run(_loaded(TRIALS[7]), 60.0)
+    t, _, v = rub.trend("x")
+    assert rub.tripped and round(rub.t / 5) * 5 == 20 and round(abs(v[t > 3][0]) * 1e6) == 12
+    assert -np.degrees(np.unwrap(np.angle(v[t > 3])))[-1] > 30.0  # against the spin
+    from dataclasses import replace
+
+    morton = _run(_loaded(replace(TRIALS[7], shaft=ShaftFault.MORTON, rpm=1450.0)), 60.0)
+    assert morton.tripped and round(morton.t) == 37
+    settles = _run(_loaded(replace(TRIALS[7], shaft=ShaftFault.MORTON, rpm=1100.0)), 30.0)
+    _, _, v = settles.trend("x")
+    assert not settles.tripped and round(abs(v[-1]) * 1e6) == 11  # the prediction's

@@ -219,24 +219,21 @@ def test_dragging_the_random_band_edges_sets_the_band(main_window, app):
     assert p.f_lo.value() == pytest.approx(2 * lo0, rel=0.03) and p.live.input.f_lo == pytest.approx(p.f_lo.value())
 
 
-@pytest.mark.parametrize("which", [0, 2])  # the frequency map (the Run-up tab) and the order tracks (Orders)
-def test_dragging_the_diagnostics_speed_line_sets_the_shaft_speed(main_window, app, which):
-    from vib_tutorial.gui.diagnostics import TAB_ORDERS, TAB_RUNUP
+def test_dragging_the_diagnostics_band_sets_the_envelopes_band(main_window, app):
+    from vib_tutorial.course.diagnostics_trials import TAB_GEAR
 
     p = main_window.diagnostics_page
     _show(main_window, p, app)
-    p.tabs.setCurrentIndex(TAB_RUNUP if which == 0 else TAB_ORDERS)
+    p.tabs.setCurrentIndex(TAB_GEAR)
     for _ in range(5):
         app.processEvents()
-    plot = (p.freq_map, p.order_map_plot, p.orders_plot)[which]
-    line = p.speed_lines[which]
-    assert line.data_value() == pytest.approx(p.rpm.value())
+    plot = p.spec_plot
     (_, _), (y0, y1) = plot.getPlotItem().getViewBox().viewRange()
-    y = 0.5 * (y0 + y1)
-    drag(plot, scene_at(plot, line.value(), y), scene_at(plot, 3000.0, y), app)
-    assert p.rpm.value() == pytest.approx(3000.0, rel=0.02)
-    assert p.mesh_lines[0].value() == pytest.approx(p.machine.mesh_hz)  # the record at the new speed
-    assert all(other.data_value() == pytest.approx(p.rpm.value()) for other in p.speed_lines)
+    y = 0.5 * (y0 + y1)  # view coordinates (log10 on its log axis)
+    drag(plot, scene_at(plot, 3000.0, y), scene_at(plot, 2000.0, y), app)
+    s = p.practice_state()
+    assert (s.low, s.high) == pytest.approx((1550.0, 2450.0), abs=40.0)
+    assert (p.low.value(), p.high.value()) == (s.low, s.high)
 
 
 def _turn_by_hand(view, dx: float, app) -> None:
