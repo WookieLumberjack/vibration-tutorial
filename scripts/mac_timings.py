@@ -484,6 +484,34 @@ def _live_isolation(trial: str, tab: str):
     return setup
 
 
+def _live_trial(attribute: str, trial: str, tab: int):
+    """A live page's trial `trial` (which starts it) on tab `tab`, at the speed the trial leaves it: the pages built on
+    `live_parts.run_row`, whose speed box holds each speed as its data."""
+
+    def setup(w):
+        page = getattr(w, attribute)
+        w.pages.setCurrentWidget(page)
+        page.trials.combo.pick(trial)  # starts it
+        page.tabs.setCurrentIndex(tab)
+        if not page.running:
+            page.run_button.click()
+        return page, float(page.speed.currentData())
+
+    return setup
+
+
+def _builder(trial: str, tab: str):
+    from vib_tutorial.view_models import rotor_builder as view
+
+    return _live_trial("rotor_builder_page", trial, getattr(view, tab))
+
+
+def _diagnostics(trial: str, tab: str):
+    from vib_tutorial.course import diagnostics_trials
+
+    return _live_trial("diagnostics_page", trial, getattr(diagnostics_trials, tab))
+
+
 SCENARIOS = (
     Scenario("Simulation: 4 masses, resonance building up", "baseline: the first trial", _sim_trial),
     Scenario("Simulation: 8 masses at 1e8 N/m, 50 Hz", "#202 linear steps in Rust, #203 strip chart", _stiff(0.0)),
@@ -529,6 +557,36 @@ SCENARIOS = (
         "Bearings: oil whip past its onset, the film's pressure drawn",
         "the whole oil film stepped live, the journal and its pressure drawn each frame (#478)",
         _bearings("Push it, past the onset"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Rotor builder: an overhung fan run up, Response tab",
+        "the built rotor stepped in its Ritz basis, bending shaded, the Bode dots landing as it runs (#478 Phase 5)",
+        _builder("An overhung fan run up", "TAB_RESPONSE"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Rotor builder: a stepped compressor rotor, Campbell tab",
+        "the largest built rotor live, the Campbell diagram and ζ beside it (#478 Phase 5)",
+        _builder("A stepped compressor rotor", "TAB_CAMPBELL"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Machinery diagnostics: outer race defect, Gear & bearing tab",
+        "the casing stepped at 20 kHz, balls rolling, the spectrum and envelope built from the record (#478 Phase 5)",
+        _diagnostics("Outer race defect", "TAB_GEAR"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Machinery diagnostics: a run-up through a resonance, Run-up tab",
+        "the frequency and order maps built as the speed climbs (#478 Phase 5)",
+        _diagnostics("A run-up through a resonance", "TAB_RUNUP"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Machinery diagnostics: Newkirk, then Morton, Shaft tab",
+        "the probes' orbit and the 1X vector's polar trend as it spirals (#478 Phase 5)",
+        _diagnostics("Newkirk, then Morton", "TAB_SHAFT"),
         seconds=2.5,
     ),
     Scenario(
