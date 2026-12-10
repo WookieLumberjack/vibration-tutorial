@@ -56,7 +56,7 @@ def test_the_reduction_keeps_the_full_element_models_modes(position, monkeypatch
     k = int(np.sum(full < MODE_LIMIT))
     error = np.abs(reduced[:k] / full[:k] - 1.0)
     assert error[full[:k] < 500.0].max() < quoted("jeffcott", "0.2 %") / 100
-    assert error.max() < quoted("rotor_notes", "1 %") / 100  # up to 1000 Hz
+    assert error.max() < 1 / 100  # up to 1000 Hz
 
 
 def test_a_light_shaft_adds_about_17_35_of_its_mass_to_the_disc():

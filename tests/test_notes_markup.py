@@ -34,8 +34,8 @@ def files_of(page: str) -> list[str]:
 
 
 def _notes_in(module: str) -> list[str]:
-    """The notes files `module` loads, or the module it takes its THEORY_HTML or NOTES_HTML from loads (the rotor
-    page's are in `rotor_notes`)."""
+    """The notes files `module` loads, or the module it takes its THEORY_HTML or NOTES_HTML from loads (a
+    page's trials module)."""
     import importlib
 
     source = Path(importlib.import_module(module).__file__ or "").read_text(encoding="utf-8")
@@ -136,10 +136,9 @@ RESERVED_PENDING = {
     ("η", "ec8_ag"),  # Seismic: the damping correction
     ("η", "slosh"),  # Fluid–structure: the surface's height
     ("η", "ppf"),  # Active control: the PPF filter's output
-    ("η", "S_sommerfeld"),  # Jeffcott rotor: the oil's viscosity
     ("Γ", "gamma_fn"),  # Fatigue: the gamma function
     ("κ", "duffing"),  # Duffing: the first-harmonic stiffness κ(a)
-    ("κ", "crack"),  # Jeffcott rotor: a crack's compliance
+    ("κ", "crack"),  # Machinery diagnostics: a crack's compliance
     ("J", "updating"),  # Model updating: the sensitivity (Jacobian)
     ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
     ("g", "nl_element"),  # Nonlinearity & forces: a gap's clearance

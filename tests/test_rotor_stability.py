@@ -207,7 +207,7 @@ def test_the_notes_stability_figures():
     whip = next(p for p in rotor_presets() if p.name.startswith("Oil swirl")).system
     onset = stability_onset(whip, MAX)
     assert round(onset.freq_hz, 1) == quoted("stability", "26.1")
-    for rpm, order in ((4000.0, 0.39), (5000.0, quoted("rotor_notes", "0.32"))):
+    for rpm, order in ((4000.0, 0.39), (5000.0, 0.32)):
         f = least_damped(whip, rpm / RPM)[1]
         assert round(f * 60 / rpm, 2) == order
     # Internal damping: more damping at rest, a subsynchronous whirl past the onset.

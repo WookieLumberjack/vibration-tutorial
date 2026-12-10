@@ -28,10 +28,6 @@ def test_window_fits_a_1280_px_screen(app, request):
     w.sim_page.method_combo.setCurrentIndex(
         list(Method).index(Method.STATE_SPACE)
     )  # the complex plane beside the shapes
-    p = w.rotor_old_page
-    p.loop.timer.stop()
-    p.balancing.mode.setCurrentIndex(2)  # two planes on the shaft: two probes, five steps
-    p.orbits.set_midspan_shown(True)  # four orbits
     app.processEvents()
     size = w.minimumSizeHint()
     assert size.width() <= 1280 and size.height() <= 720, (
@@ -42,9 +38,6 @@ def test_window_fits_a_1280_px_screen(app, request):
         + "\n"
         + _font_report(app)
     )
-    names = [p.tabs.tabText(i) for i in range(p.tabs.count())]
-    bar = p.tabs.tabBar()
-    assert sum(bar.tabSizeHint(i).width() for i in range(bar.count())) < p.tabs.minimumSizeHint().width(), names
     w.close()
 
 

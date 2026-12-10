@@ -2869,13 +2869,6 @@ SYMBOLS = (
         "gyroscopic",
     ),
     Symbol(
-        "rotor_turn",
-        "R<sub>90</sub>",
-        "the matrix that turns x toward y in each pair of planes, a quarter turn the way the shaft spins",
-        "–",
-        "rotor_old_page",
-    ),
-    Symbol(
         "rotor_q",
         "q, f, f<sub>x</sub>, f<sub>y</sub>, f<sub>g</sub>, q<sub>s</sub>",
         "the DOFs: the stations' displacements and slopes (then ξ); the loads, and a force's two components; "
@@ -2898,15 +2891,6 @@ SYMBOLS = (
         "time, c<sub>i</sub>/k<sub>disk</sub>",
         "√kg·m, s",
         "rotor_page",
-    ),
-    Symbol(
-        "turning_axes",
-        "R(φ), q<sub>r</sub>, Q<sub>0</sub>, Q<sub>n</sub>, Ω<sub>s</sub>, n",
-        "the rotation to axes turning with the shaft, q = R(φ)q<sub>r</sub>; a periodic steady state's mean "
-        "and its nX harmonic; the harmonic spacing of a turning stiffness (2Ω, or Ω for a breathing crack); a "
-        "harmonic's number",
-        "–, m, m, rad/s, –",
-        "rotor_old_page",
     ),
     Symbol(
         "rotor_derivation",
@@ -2992,7 +2976,7 @@ SYMBOLS = (
         "the jump in slope it opens, Δθ = κM<sub>b</sub>; the compliance, opening the crack and across it; the "
         "stress intensity factor at its front",
         "m, rad, N·m, rad, rad/(N·m), Pa·√m",
-        "rotor_old_page",
+        "diagnostics_page",
     ),
     Symbol(
         "crack_stations",
@@ -3001,7 +2985,7 @@ SYMBOLS = (
         "in slope there; how open a breathing crack is, 0 (shut) to 1; its loss of stiffness on the stations: "
         "the mean, held open along and across the mouth, and its nX harmonic",
         "N, N·m/rad, –, N/m",
-        "rotor_old_page",
+        "diagnostics_page",
     ),
     # stability and the bearings
     Symbol(
@@ -3025,9 +3009,9 @@ SYMBOLS = (
     ),
     Symbol(
         "S_sommerfeld",
-        "D<sub>b</sub>, R<sub>b</sub>, L<sub>b</sub>, c<sub>r</sub>, η, W, χ, S, N",
+        "D<sub>b</sub>, R<sub>b</sub>, L<sub>b</sub>, c<sub>r</sub>, μ<sub>oil</sub>, W, χ, S, N",
         "a journal bearing's diameter, radius and length, its radial clearance, the oil's viscosity and the load; "
-        "the attitude angle from the load line; the Sommerfeld number (ηNL<sub>b</sub>D<sub>b</sub>/W)"
+        "the attitude angle from the load line; the Sommerfeld number (μ<sub>oil</sub>NL<sub>b</sub>D<sub>b</sub>/W)"
         "(R<sub>b</sub>/c<sub>r</sub>)², N the speed in rev/s",
         "m, Pa·s, N, rad, –, 1/s",
         "bearings_page",
@@ -3054,7 +3038,7 @@ SYMBOLS = (
         "C<sub>sq</sub>",
         "a squeeze-film damper's damping, on a centered circular orbit",
         "N·s/m",
-        "rotor_old_page",
+        "bearings_page",
         "other-bearings",
     ),
     Symbol(
@@ -3123,7 +3107,7 @@ SYMBOLS = (
         "a rub's heat, the drag's work on the slip; the thermal bow at the disk; the bow per watt, settled; its "
         "time constant",
         "W, m, m/W, s",
-        "rotor_old_page",
+        "diagnostics_page",
     ),
     Symbol(
         "m_a",
@@ -3358,7 +3342,6 @@ RESERVED: dict[str, tuple[str, frozenset[str]]] = {
                 "viv",
                 "top_frames",
                 "Omega_spin",
-                "turning_axes",
             }
         ),
     ),

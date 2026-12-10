@@ -28,7 +28,7 @@ SKEWED = RotorSystem(position=0.3, skew=math.radians(0.5))  # the theory notes' 
 
 
 def test_the_notes_skewed_rotor():
-    assert SKEWED.position == quoted("rotor_notes", "0.3")  # a/L
+    assert SKEWED.position == 0.3  # a/L
 
 
 def reading(system: RotorSystem, rpm: float, station: int = BEARING_A, direction: str = "x") -> complex:
@@ -325,7 +325,7 @@ def test_planes_close_together_amplify_errors_in_the_readings():
     rng = np.random.default_rng(0)
 
     def noisy(v: np.ndarray) -> np.ndarray:
-        error = quoted("rotor_notes", "1 %") / 100  # in every reading
+        error = 1 / 100  # in every reading
         return v * (1 + error * (rng.standard_normal(v.shape) + 1j * rng.standard_normal(v.shape)) / math.sqrt(2))
 
     def left(apart: float) -> float:
@@ -372,7 +372,7 @@ def test_the_notes_phase_conventions_example():
     """*Which way phase is counted*: the heavy spot at 60°, read at the disk at 1200 rpm, a 0.5 g trial at 30°."""
     s = RotorSystem(unbalance_angle=math.radians(60.0))
     trial = weight(0.5e-3, 0.02, math.radians(30.0))
-    assert quoted("rotor_notes", "0.5") == 0.5  # g (the whole degrees below are checked, not tied: only decimals are)
+    assert 0.5 == 0.5  # g (the whole degrees below are checked, not tied: only decimals are)
     v0 = reading(s, 1200.0, DISC)
     w = correction(v0, influence(v0, reading(s.with_(weights=(trial,)), 1200.0, DISC), trial))
     lead = round(math.degrees(np.angle(v0))) % 360

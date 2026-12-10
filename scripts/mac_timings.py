@@ -95,27 +95,6 @@ def _sim_trial(w):
     return w.sim_page, w.sim_page.controls.speed_factor
 
 
-def _rotor(preset: str, rpm: float | None = None, speed: float = 1.0, tab: str | None = None):
-    """A rotor preset run at `speed`, at `rpm` if given; on its own tabs, or on the page's `tab` (an attribute)."""
-
-    def setup(w):
-        from vib_tutorial.gui import rotor
-
-        page = w.rotor_old_page
-        w.pages.setCurrentWidget(page)
-        page.load_preset(preset)
-        if tab is not None:
-            page.tabs.show_page(getattr(page, tab))
-        page.sim_speed.setCurrentIndex(rotor.SPEEDS.index(speed))
-        if rpm is not None:
-            page.ramp.setValue(page.ramp.maximum())
-            page.set_target_rpm(rpm)
-        page._run(True)
-        return page, speed
-
-    return setup
-
-
 def _duffing(preset: str, speed: float):
     def setup(w):
         from vib_tutorial.gui import duffing
@@ -511,26 +490,6 @@ SCENARIOS = (
     Scenario(
         "Simulation: the same with 0.5 N friction", "#92 budget, #95 friction kernel, #96 off thread", _stiff(0.5)
     ),
-    Scenario("Rotor: Classic Jeffcott at 1400 rpm, 1×", "rotor paint (#83)", _rotor("Classic Jeffcott rotor", 1400.0)),
-    Scenario(
-        "Rotor: two-pole shaft at 3000 rpm, 1×",
-        "split-step loop (#130, low priority)",
-        _rotor("Two-pole rotor (asymmetric shaft)", 3000.0),
-    ),
-    Scenario(
-        "Rotor: cracked shaft at 3000 rpm, 1×",
-        "split-step loop (#130, low priority)",
-        _rotor("Cracked shaft (breathing crack)", 3000.0),
-    ),
-    Scenario("Rotor: oil whirl (vertical rotor), 1×", "#94 film kernel", _rotor("Oil whirl (vertical rotor)")),
-    Scenario(
-        "Rotor: full rub, 1×", "rub kernel; its paint, 12 ms on the Mac (#316 E)", _rotor("Full rub (a tight seal)")
-    ),
-    Scenario(
-        "Rotor: full rub, Rub tab, 1×",
-        "the ring's push drawn every frame too (#316 E)",
-        _rotor("Full rub (a tight seal)", tab="rub_panel"),
-    ),
     Scenario(
         "Duffing: hardening spring, 50×",
         "FOH + Newton stepper (#130, low priority)",
@@ -870,21 +829,6 @@ def wait(app, seconds: float) -> None:
         time.sleep(0.001)
 
 
-def rotor_opening(app, w) -> str:
-    """How long the rotor page takes to build, to show, and to show its analysis (#204)."""
-    began = time.perf_counter()
-    page = w.rotor_old_page
-    built = time.perf_counter() - began
-    w.pages.setCurrentWidget(page)
-    app.processEvents()
-    shown = time.perf_counter() - began
-    while page.campbell is None and time.perf_counter() - began < 30.0:
-        app.processEvents()
-        time.sleep(0.001)
-    analysed = time.perf_counter() - began
-    return f"built {built * 1e3:.0f} ms, shown {shown * 1e3:.0f} ms, its analysis on screen {analysed * 1e3:.0f} ms"
-
-
 def startup(app_path: str, out: Path) -> list[str]:
     """The packaged app's start-up, cold then warm, as the release workflow's smoke test records it."""
     rows = [
@@ -971,8 +915,6 @@ def main() -> int:
         "",
     ]
     picked = [s for s in SCENARIOS if not args.only or any(o.lower() in s.label.lower() for o in args.only)]
-    if any(s.label.startswith("Rotor") for s in picked):
-        lines += [f"Rotor page opening (#204): {rotor_opening(app, w)}", ""]
 
     asked: dict[str, float] = {}
     painted: dict[str, dict[str, float]] = {}
