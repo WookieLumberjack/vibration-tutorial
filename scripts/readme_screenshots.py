@@ -18,7 +18,6 @@ the combo's items are numbered, so `setCurrentText` matches none and loads nothi
 """
 
 import atexit
-import math
 import os
 import shutil
 import sys
@@ -1010,40 +1009,36 @@ def frame_builder():
 
 
 def rotor_builder():
-    from vib_tutorial.gui.rotor_builder import TAB_WHIRL, TRIALS
-
-    w = window()
-    page = w.rotor_builder_page
-    w.pages.setCurrentWidget(page)
-    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "A stepped compressor rotor"))
-    page.loop.enabled = False
-    page.running = False
-    page.tabs.setCurrentIndex(TAB_WHIRL)
-    page.table.selectRow(3)
-    page._phase = 0.3 * math.pi
-    settle()
-    page._show_mode()
-    settle()
-    print(page.whirl_note.text())
-    print(page.readout.text())
-    save(w, "rotor_builder")
-
-
-def rotor_builder_campbell():
     from vib_tutorial.gui.rotor_builder import TRIALS
 
     w = window()
     page = w.rotor_builder_page
     w.pages.setCurrentWidget(page)
-    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Campbell diagram: the overhung fan"))
     page.loop.enabled = False
-    page.running = False
-    page._phase = 0.3 * math.pi
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "A stepped compressor rotor"))
+    page.canvas.select(("disc", 0))
+    page.step(2.0)  # the whirl built up from rest at speed, its orbits trailed in 3D
+    page._run(False)
     settle()
-    page._show_mode()
+    print(page.live_text.text())
+    print(page.readout.text())
+    save(w, "rotor_builder")
+
+
+def rotor_builder_run_up():
+    from vib_tutorial.gui.rotor_builder import TRIALS
+
+    w = window()
+    page = w.rotor_builder_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "An overhung fan run up"))
+    page.step(12.0)  # past the forward critical at 5480 rpm, toward 7000
+    page._run(False)
     settle()
-    print(page.campbell_note.text())
-    save(w, "rotor_builder_campbell")
+    print(page.live_text.text())
+    print(page.response_note.text())
+    save(w, "rotor_builder_run_up")
 
 
 def frame_response():
@@ -1245,7 +1240,7 @@ SHOTS = [
     gyroscope,
     gyroscope_table,
     rotor_builder,
-    rotor_builder_campbell,
+    rotor_builder_run_up,
     machinery_diagnostics,
 ]
 

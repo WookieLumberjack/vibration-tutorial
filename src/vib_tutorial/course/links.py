@@ -673,6 +673,7 @@ NOTES_MODULES = {
     "rotor_page": "jeffcott_trials",
     "stability_page": "stability_trials",
     "bearings_page": "bearings_trials",
+    "rotor_builder_page": "rotor_builder_trials",
 }
 
 

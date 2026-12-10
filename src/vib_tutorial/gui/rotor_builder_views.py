@@ -1,6 +1,11 @@
 """The Rotor builder page's views: `RotorCanvas`, the rotor from the side, which builds it with the tool picked
-(split the shaft, put a disk, bearing or seal on it, drag a part along it) and bends in the mode or the unbalance
-response; and `WhirlView`, the mode whirling in 3D. The page passes them the rotor and each frame's shape.
+(split the shaft, put a disk, bearing or seal on it, drag a part along it) and bends as it runs, its shaft shaded
+by its bending moment and each bearing's push an arrow; and `WhirlView`, the run in 3D, each node's orbit trailing.
+The page passes them the rotor and each frame's motion (`view_models/rotor_builder.py`'s `SideView` and
+`WhirlFrame`).
+
+The Hand's gestures are signals (`grabbed(node)`, `pulled(node, dy)` in the drawing's meters, `released()`,
+`tapped(node)`); what they do to the run is the page's (`view_models/rotor_builder.py`).
 """
 
 from __future__ import annotations
@@ -11,22 +16,22 @@ from enum import Enum
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.rotation import project_y_up
 from ..core.rotor_builder import DISC_LIBRARY, TWO_PI, Bearing, BearingKind, Disc, Rotor, Seal, Selection, deflection
-from ..course.rotor_builder_trials import EMPTY
-from ..course.style import colors
+from ..course.style import colors, role
+from ..view_models.rotor_builder import EMPTY, LEVELS, Push, Stroke, WhirlFrame
 from . import coalesce
 from .edit_canvas import EditCanvas
 
 PICK_PX = 8  # how near a click has to be to pick a part
 AXIAL = 4.0  # the 3D view's display length of the shaft
-WHIRL = 0.45  # display units: the 3D view's largest whirl
 NAN2 = np.full(2, np.nan)
 
 
 class Tool(Enum):
+    HAND = "Hand"
     SELECT = "Select"
     SPLIT = "Split"
     DISC = "Disk"
@@ -36,6 +41,8 @@ class Tool(Enum):
 
 TOOLS = tuple(Tool)
 TOOL_HINTS = {
+    Tool.HAND: "Drag a node up or down to push the shaft there, and let go: it rings. Click a node to tap it. The "
+    "other tools build; a part moved, added or removed stops the run.",
     Tool.SELECT: "Click a section or a part to edit it on the left; drag a part along the shaft. Delete removes it.",
     Tool.SPLIT: "Click the shaft to cut its section in two there (each keeps its share of the elements).",
     Tool.DISC: "Pick a disk from the library (or Custom), then click the shaft to put it there.",
@@ -45,12 +52,14 @@ TOOL_HINTS = {
 PART_OF_TOOL = {Tool.DISC: "disc", Tool.BEARING: "bearing", Tool.SEAL: "seal"}
 CANVAS_TIP = (
     "<p>The rotor from the side, its radii stretched to be seen: the shaft's sections, the disks, the bearings "
-    "below it (springs, an oil film's housing, a magnet's stator) and the seals' teeth. Pick a tool above. While "
-    "it bends in the mode picked, the dotted line is its axis at rest.</p>"
+    "below it (springs, an oil film's housing, a magnet's stator) and the seals' teeth. Pick a tool above. As it "
+    "runs it bends (magnified), each shaft element shaded by its bending moment (the darker, the nearer the "
+    "largest of the last seconds), each bearing's push on it an arrow; the dotted line is its axis at rest.</p>"
 )
 WHIRL_TIP = (
-    "<p>The mode whirling in 3D (exaggerated): the shaft's center line, each node's orbit and the disks. Forward "
-    "whirl goes round the way the shaft spins (x toward y); backward, against it.</p>"
+    "<p>The rotor as it runs, in 3D (magnified): the shaft's center line, each node's orbit over the last "
+    "revolutions, and the disks. Forward whirl goes round the way the shaft spins (x toward y); backward, against "
+    "it.</p>"
 )
 
 
@@ -89,6 +98,10 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
 
     edited = QtCore.Signal(object, object)
     selected = QtCore.Signal(object)
+    grabbed = QtCore.Signal(int)  # the Hand took a node
+    pulled = QtCore.Signal(int, float)  # ... and pulled it by dy, m in the drawing
+    released = QtCore.Signal()  # ... and let it go
+    tapped = QtCore.Signal(int)  # the Hand clicked a node without pulling it
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
@@ -102,10 +115,15 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         self.setLabel("left", "r", units="m")
         self.setFocusPolicy(QtCore.Qt.FocusPolicy.StrongFocus)
         self.rotor = EMPTY
-        self.tool = Tool.SELECT
+        self.tool = Tool.HAND
         self.grid = 0.05
         self.selection: Selection | None = None
         self.q: np.ndarray | None = None  # the displacement drawn (real, n_dof)
+        self.strokes: tuple[Stroke, ...] = ()  # the shaft's bending moments, shaded
+        self.pushes: tuple[Push, ...] = ()  # the bearings' pushes on it
+        self._hand: int | None = None  # the node the Hand holds
+        self._hand_from = np.zeros(2)
+        self._pulled = False
         self.template: dict[str, Disc | Bearing | Seal] = {
             "disc": DISC_LIBRARY[0].at(0.0),
             "bearing": Bearing(0.0),
@@ -124,14 +142,18 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         self.seals = pg.PlotCurveItem(connect="finite")
         self.highlight = pg.PlotCurveItem(connect="finite")
         self.nodes = pg.PlotDataItem(pen=None, symbol="o", symbolSize=4)
+        self.shades = {level: pg.PlotCurveItem(connect="finite") for level in range(1, LEVELS + 1)}
+        self.push_arrows = pg.PlotCurveItem(connect="finite")
         for item in (
             self.axis_line,
             self.ghost,
             self.supports,
             self.seals,
             self.bore,
+            *self.shades.values(),
             self.shaft,
             self.discs,
+            self.push_arrows,
             self.highlight,
             self.nodes,
         ):
@@ -186,6 +208,16 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         _, sy = self._pixel()
         return k if abs(p[1]) <= max(self.rotor.sections[k].outer / 2, PICK_PX * sy) else None
 
+    def node_near(self, p: np.ndarray) -> int | None:
+        """The node nearest p along the shaft, within PICK_PX (and on the shaft, give or take)."""
+        r = self.rotor
+        if not r.nodes.size:
+            return None
+        sx, sy = self._pixel()
+        k = int(np.argmin(np.abs(r.nodes - p[0])))
+        tall = max(r.outer_at(float(r.nodes[k])) / 2, 0.0) + 3 * PICK_PX * sy
+        return k if abs(r.nodes[k] - p[0]) <= 2 * PICK_PX * sx and abs(p[1]) <= tall + self.height_m else None
+
     def select(self, selection: Selection | None) -> None:
         self.selection = selection
         self.draw()
@@ -209,6 +241,12 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
             return
         r = self.rotor
         tool = self.tool
+        if tool is Tool.HAND:
+            node = self.node_near(p)
+            if node is not None:
+                self._hand, self._hand_from, self._pulled = node, np.array(p, dtype=float), False
+                self.grabbed.emit(node)
+            return
         hit = self.part_near(p)
         if tool is Tool.SELECT:
             if hit is not None:
@@ -237,6 +275,13 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         self._commit(r.with_part(kind, self.new_part(kind, z)), (kind, len(r.parts(kind))))
 
     def drag_to(self, p: np.ndarray) -> None:
+        if self._hand is not None:
+            dy = float(p[1] - self._hand_from[1])
+            if abs(dy) > 2 * self._pixel()[1]:
+                self._pulled = True
+            if self._pulled:
+                self.pulled.emit(self._hand, dy)
+            return
         if self._drag is None:
             return
         kind, i = self._drag
@@ -248,6 +293,14 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
             self.draw(self._dragged)
 
     def release(self) -> None:
+        if self._hand is not None:
+            node, pulled = self._hand, self._pulled
+            self._hand, self._pulled = None, False
+            if pulled:
+                self.released.emit()
+            else:
+                self.tapped.emit(node)
+            return
         if self._drag is not None and self._dragged is not None:
             self._commit(self._dragged, self._drag)
         self._drag, self._dragged = None, None
@@ -347,6 +400,33 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         node_y = yc[np.searchsorted(zc, r.nodes).clip(0, max(zc.size - 1, 0))] if zc.size else np.zeros(0)
         self.nodes.setData(r.nodes, node_y)
         self.highlight.setData(*_segments(self._lit(r, centre)))
+        self._draw_forces(r if rotor is None else None, centre)
+
+    def _draw_forces(self, r: Rotor | None, centre) -> None:
+        """The shaft's shading and the bearings' arrows (not while a part is dragged to a new place)."""
+        strokes = self.strokes if r is not None else ()
+        seen = set()
+        for s in strokes:
+            seen.add(s.level)
+            self.shades[s.level].setData(s.z, s.y)
+        for level, curve in self.shades.items():
+            if level not in seen and curve.xData is not None and curve.xData.size:
+                curve.setData([], [])
+        arrows: list = []
+        if r is not None:
+            h = self.height_m
+            room = 0.5 * h
+            w = 0.012 * max(r.length, 0.1)
+            for push in self.pushes:
+                if abs(push.size) < 0.02:
+                    continue
+                base = centre(push.z) - r.outer_at(push.z) / 2  # under the shaft: pushing up ends there
+                up = push.size > 0
+                tail, tip = (base - push.size * room, base) if up else (base, base + push.size * room)
+                head = 0.12 * h * (1.0 if up else -1.0)
+                arrows += [[push.z, tail], [push.z, tip], NAN2]
+                arrows += [[push.z - w, tip - head], [push.z, tip], [push.z + w, tip - head], NAN2]
+        self.push_arrows.setData(*_segments(arrows))
 
     def _lit(self, r: Rotor, centre) -> list:
         if self.selection is None:
@@ -380,6 +460,11 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         self.highlight.setPen(pg.mkPen(c.force, width=2.5))
         self.nodes.setSymbolBrush(pg.mkBrush(c.structure))
         self.nodes.setSymbolPen(None)
+        self.push_arrows.setPen(pg.mkPen(c.fit, width=2))
+        for level, curve in self.shades.items():
+            color = QtGui.QColor(role("mass.1"))
+            color.setAlphaF(level / LEVELS)
+            curve.setPen(pg.mkPen(color, width=7))
         self.draw()
 
 
@@ -399,7 +484,6 @@ class WhirlView(pg.PlotWidget):
         self.setMenuEnabled(False)
         self.hideButtons()
         self.rotor = EMPTY
-        self.shape: np.ndarray | None = None  # complex, n_dof, scaled to display units
         plot = self.getPlotItem()
         self.axis_line = pg.PlotCurveItem(connect="finite")
         self.orbits = pg.PlotCurveItem(connect="finite")
@@ -428,10 +512,9 @@ class WhirlView(pg.PlotWidget):
         tall = max([s.outer / 2 for s in self.rotor.sections] + [d.diameter / 2 for d in self.rotor.discs] + [1e-3])
         return 0.7 * r / tall
 
-    def set_mode(self, rotor: Rotor, shape: np.ndarray | None) -> None:
-        """The rotor and its mode (complex, n_dof, its largest translation 1: None for none)."""
+    def set_rotor(self, rotor: Rotor) -> None:
+        """The rotor drawn: its axis and its bearings (the motion comes each frame, `show`)."""
         self.rotor = rotor
-        self.shape = None if shape is None else shape * WHIRL
         z = self._axial(rotor.nodes)
         zero = np.zeros_like(z)
         self.axis_line.setData(*self._lines([np.column_stack([zero, zero, z])]))
@@ -441,26 +524,23 @@ class WhirlView(pg.PlotWidget):
             supports.append(np.array([[0.0, 0.0, u], [0.0, -1.0, u]]))
             supports.append(np.array([[-0.15, -1.0, u], [0.15, -1.0, u]]))
         self.supports.setData(*self._lines(supports))
-        orbits = []
-        if self.shape is not None:
-            t = np.linspace(0.0, TWO_PI, 49)
-            e = np.exp(1j * t)
-            X, Y = self.shape[0::4], self.shape[2::4]
-            for k in range(z.size):
-                orbits.append(np.column_stack([(X[k] * e).real, (Y[k] * e).real, np.full(t.size, z[k])]))
-        self.orbits.setData(*self._lines(orbits))
         self.setRange(xRange=(-0.6 * AXIAL, 0.6 * AXIAL), yRange=(-1.4, 1.2), padding=0)
-        self.show_phase(0.0)
+        self.show(None)
 
     @coalesce.coalesced(leaf=True)
-    def show_phase(self, phase: float) -> None:
+    def show(self, frame: WhirlFrame | None) -> None:
+        """The run now: the shaft bent, the disks tilted, each node's orbit trailing (display units)."""
         rotor = self.rotor
-        if self.shape is not None:
-            q = (self.shape * np.exp(1j * phase)).real
+        if frame is not None and frame.q.size == rotor.n_dof:
+            q = frame.q
             zc, xc, yc = deflection(rotor, q)
+            z = self._axial(rotor.nodes)
+            orbits = [np.column_stack([o, np.full(len(o), z[k])]) for k, o in enumerate(frame.orbits) if len(o)]
         else:
             q = np.zeros(rotor.n_dof)
             zc, xc, yc = rotor.nodes, np.zeros(rotor.nodes.size), np.zeros(rotor.nodes.size)
+            orbits = []
+        self.orbits.setData(*self._lines(orbits))
         u = self._axial(zc)
         self.line.setData(*self.project(np.column_stack([xc, yc, u])))
         self.dots.setData(*self.project(np.column_stack([q[0::4], q[2::4], self._axial(rotor.nodes)])))

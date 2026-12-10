@@ -1,9 +1,9 @@
-"""The Rotor builder page's Things to try and practice problems: its trial dataclass and the tabs, matrices and
-swings it names, the trials' rotors, and the problems, each worked from its printed numbers with
-core/rotor_builder.py (`first_mode`: a rotor's slowest mode at a speed).
+"""The Rotor builder page's Things to try and practice problems: its trials (each a `BuilderState`, the page's
+state, `view_models/rotor_builder.py`) and their rotors, the problems, each worked from its printed numbers with
+core/rotor_builder.py (`first_mode`: a rotor's slowest mode at a speed), and the notes (Qt-free).
 
 `RotorBuilderPage.apply_trial` applies a trial; the page re-exports `TRIALS` and `PROBLEMS`, where the practice
-window and the Theory tab look for them. `tests/numbers/test_numbers_rotor_builder.py` checks the trials' numbers,
+window and the Theory tab look for them. `tests/test_rotor_builder.py` checks the trials' numbers,
 `tests/test_practice.py` the problems.
 """
 
@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import dataclasses
 import math
-from dataclasses import dataclass
-from enum import Enum
 
 import numpy as np
 
@@ -31,7 +29,6 @@ from ..core.rotor_builder import (
     RotorError,
     Seal,
     Section,
-    Selection,
     Theory,
     assemble,
     modes,
@@ -40,47 +37,11 @@ from ..core.rotor_builder import (
     uniform,
 )
 from ..core.rotor_builder_sweep import sweep
+from ..view_models.rotor_builder import TAB_ASSEMBLY, TAB_CAMPBELL, TAB_RESPONSE, BuilderState, Matrix, Start
 from ..view_models.text import number as sig
-from .links import page_link
-
-TAB_WHIRL, TAB_CAMPBELL, TAB_UNBALANCE, TAB_STABILITY, TAB_ASSEMBLY, TAB_ELEMENT, TAB_THEORY = range(7)
-
-
-class Matrix(Enum):
-    K = "Stiffness K(Ω)"
-    M = "Mass M"
-    C = "Damping C(Ω)"
-    G = "Gyroscopic G"
-
-
-MATRICES = tuple(Matrix)
-
-
-class Swing(Enum):
-    MODE = "The mode picked"
-    UNBALANCE = "The unbalance response"
-
-
-SWINGS = tuple(Swing)
-EMPTY = Rotor()
-
-
-@dataclass(frozen=True)
-class RotorTrial:
-    name: str
-    note: str
-    rotor: Rotor = EMPTY
-    rpm: float = 0.0
-    mode: int = 0
-    tab: int = TAB_WHIRL
-    picked: Selection | None = None  # the part on the Element tab (and tinted on the Assembly tab)
-    matrix: Matrix = Matrix.K
-    grid: float = 0.05
-    top_rpm: float = 12000.0  # the sweeps' (Campbell, unbalance, stability) top speed
-    probe: int | None = None  # the node the Unbalance tab plots (None: the first disk's)
-    swing: Swing = Swing.MODE
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
+from . import rotor_builder_figures
+from .links import load_notes, page_link
+from .trials_text import trials_html
 
 # ------------------------------------------------------------------ the trials' rotors
 UNIFORM = pinned_ends(Rotor(uniform(1.0, 0.05, 4, 3)))
@@ -141,159 +102,76 @@ INTERNAL = dataclasses.replace(
 )
 
 TRIALS = (
-    RotorTrial(
+    BuilderState(
         "A uniform shaft, pinned",
         "A steel shaft 1 m long and 50 mm across, four sections of three Timoshenko beams, on stiff bearings at "
-        "its ends (nearly pinned). Every frequency comes twice, 101.25, 401.5 and 891.3 Hz, once whirling forward "
-        "and once backward: not spinning, a round shaft can't tell them apart. Euler's pinned beam has 101.56, "
-        "406.2 and 914.0 Hz; Euler–Bernoulli beams (Beams, on the left) give 101.48, 405.0 and 908.0. The "
-        "sections' turning inertia takes a little off, shear a little more.",
+        "its ends (nearly pinned), still. Every frequency comes twice, 101.25, 401.5 and 891.3 Hz, once whirling "
+        "forward and once backward: not spinning, a round shaft can't tell them apart. Euler's pinned beam has "
+        "101.56, 406.2 and 914.0 Hz; Euler–Bernoulli beams (Beams, on the left) give 101.48, 405.0 and 908.0. The "
+        "sections' turning inertia takes a little off, shear a little more. Pick a row of the modes to set it "
+        "swinging in that one, or take the Hand and pluck it.",
         UNIFORM,
+        tab=TAB_ASSEMBLY,
         picked=("section", 0),
     ),
-    RotorTrial(
+    BuilderState(
         "A stubby shaft: Timoshenko",
         "Half a meter long and 100 mm across (L/D = 5), pinned: Timoshenko's beams give 776.3, 2784 and 5506 Hz, "
         "Euler–Bernoulli's (with the rotary inertia) 802.5, 3099 and 6610, Euler's formula 812.4, 3250 and 7312. "
-        "Shear softens the higher modes most: the third is a quarter below Euler's.",
+        "Shear softens the higher modes most: the third is a quarter below Euler's. It swings in its third pair.",
         STUBBY,
+        mode=4,
+        tab=TAB_ASSEMBLY,
+        picked=("section", 0),
     ),
-    RotorTrial(
+    BuilderState(
         "A disk off center",
         "The pinned shaft with a steel disk 300 × 40 mm (22.2 kg) a quarter along, at 3000 rpm. At rest its pairs "
         "are at 62.28, 265.2 and 501.4 Hz; spinning, each splits, backward below and forward above: 60.83 and "
         "63.70, 261.2 and 268.6, 468.2 and 538.2 Hz. The disk tilts as the shaft bends, most in the third mode, "
         "which splits most. <m>G</m> (the Assembly tab) is where it comes from: <m>I<sub>p</sub></m> between the "
-        "disk's slopes.",
+        "disk's slopes, and the disk's free body shows the moment it makes.",
         QUARTER_DISC,
         rpm=3000.0,
+        mode=1,
+        tab=TAB_ASSEMBLY,
         picked=("disc", 0),
         matrix=Matrix.G,
         predict=Prediction(
             "A disk a quarter along the pinned shaft, spinning at 3000 rpm. At rest each mode is a pair at one "
             "frequency. What does the spin do to each pair?",
             (
-                "Both fall",
-                "Both rise",
-                "Nothing: the spin does no work",
+                "Both whirls rise",
                 "The forward whirl rises, the backward one falls",
+                "Nothing: the spin does no work",
             ),
-            3,
+            1,
             why=(
-                'The gyroscopic moment stiffens the forward whirl but softens the backward one: they split, one up and one down.',
-                'The gyroscopic moment stiffens the forward whirl but softens the backward one: they split, one up and one down.',
-                'It does no work, but it couples the tilts: the moment I<sub>p</sub>Ω × tilt rate stiffens one whirl and softens the other.',
-                '',
+                "The gyroscopic moment stiffens the forward whirl but softens the backward one: they split.",
+                "",
+                "It does no work, but it couples the tilts: I<sub>p</sub>Ω × the tilt rate stiffens one whirl and "
+                "softens the other.",
             ),
         ),
     ),
-    RotorTrial(
-        "An overhung fan",
-        "A titanium fan 500 × 20 mm (17.4 kg) 200 mm past the right-hand bearing of a 60 mm steel shaft. At rest "
-        "the first pair is at 79.06 Hz; at 3000 rpm it splits to 71.13 (backward) and 86.24 Hz (forward), at 6000 "
-        "rpm to 63.10 and 92.30. An overhung disk tilts as it whirls, and a thin one "
-        "(<m>I<sub>p</sub> ≈ 2I<sub>d</sub></m>) stiffens its forward whirl strongly.",
+    BuilderState(
+        "An overhung fan run up",
+        "A titanium fan 500 × 20 mm (17.4 kg) 200 mm past the right-hand bearing of a 60 mm steel shaft, its "
+        "unbalance 174 g·mm (10 µm of its mass), run up from rest to 7000 rpm at 500 rpm/s. Its first pair, 79.06 "
+        "Hz at rest, splits as it speeds up (the Campbell tab): it meets 1X at 4091 rpm (backward), 5480 rpm "
+        "(forward) and 9507 rpm (backward). On the Response tab the run builds its own Bode plot, a dot a "
+        "revolution, over the steady curve: the steady orbit peaks at 1003 µm at the forward critical, but run up "
+        "at 500 rpm/s it reaches only 635 µm, at 5604 rpm. A sharp critical (amplification factor 116) has no time "
+        "to build: slower, at 100 rpm/s, it reaches 881 µm.",
         OVERHUNG,
-        rpm=3000.0,
+        rpm=7000.0,
+        ramp=500.0,
+        start=Start.RUN_UP,
+        tab=TAB_RESPONSE,
         picked=("disc", 0),
-    ),
-    RotorTrial(
-        "Free: no bearings",
-        "The 50 mm shaft with nothing holding it. At rest there are 8 roots at 0 (its two translations and two "
-        "tilts, each twice: a free body has no stiffness), then pairs at 228.7 and 623.3 Hz (Euler's free–free "
-        "beam: 230.2 Hz). At 3000 rpm two of the zero roots become a slow forward whirl at 0.19 Hz: the free "
-        "shaft's nutation, <m>I<sub>p</sub>Ω/I<sub>d</sub></m>, <m>I<sub>p</sub>/I<sub>d</sub> = 1.5D²/L²</m> = 0.00375 of its 50 "
-        "rev/s.",
-        FREE,
-        rpm=3000.0,
-    ),
-    RotorTrial(
-        "Soft bearings, stiffer across",
-        "Bearings of 4 MN/m sideways and 1 MN/m up, and the 300 mm disk at 0.3 m. At rest the pairs part, each "
-        "into a straight line (whirl ratio 0): 30.58 Hz moving only up and down (the soft way), 45.44 Hz only "
-        "sideways. At 6000 rpm the disk's gyroscopic moment couples the two ways into ellipses: mode 3 (shown), "
-        "82.29 Hz, whirls backward (−0.20), mode 4, 149.1 Hz, forward (+0.32).",
-        ANISOTROPIC,
-        rpm=6000.0,
-        mode=2,
-        picked=("bearing", 0),
-    ),
-    RotorTrial(
-        "A stepped compressor rotor",
-        "Five sections, 60, 80 and 100 mm across, the middle one bored out to 40 mm, with two aluminum impellers "
-        "350 × 60 mm (15.6 kg each) between the bearings and a steel coupling hub (7.1 kg) overhung. At 6000 rpm: "
-        "167.8 and 171.0 Hz, 199.3 and 207.4, 422.5 and 442.9. On the Assembly tab, <m>K</m> with the bored "
-        "section's share tinted: each beam's 8 × 8 adds at its two nodes' [<m>x</m>, <m>θ<sub>x</sub></m>, <m>y</m>, "
-        "<m>θ<sub>y</sub></m>], so <m>K</m> is banded.",
-        COMPRESSOR,
-        rpm=6000.0,
-        tab=TAB_ASSEMBLY,
-        picked=("section", 2),
-        grid=0.025,
-    ),
-    RotorTrial(
-        "Oil-film bearings",
-        "Plain journal bearings 50 mm across and 30 mm long, 50 µm clearance, 20 mPa·s oil, each carrying 184.5 N "
-        "(half the rotor's 37.6 kg). At 3000 rpm the films' <m>K</m> and <m>C</m> are full, with cross terms (the Element tab): "
-        "the rotor bounces on them at 25.3 and 25.6 Hz, damped 24 %, and bends at 50.9 and 51.1 Hz. The oil "
-        "swirls at about half the speed: past 5466 rpm, where that nears the bending mode, its forward whirl's <m>ζ</m> "
-        "goes negative and it grows by itself (at 6000 rpm, −3.0 %): oil whip.",
-        FILMS,
-        rpm=3000.0,
-        picked=("bearing", 0),
-        tab=TAB_ELEMENT,
-    ),
-    RotorTrial(
-        "Magnetic bearings",
-        "Active magnetic bearings (0.5 mm gaps, 2 A bias): each magnet's pull is a negative stiffness, "
-        "<m>k<sub>m</sub></m> = 0.543 MN/m on <m>K</m>'s diagonal, which the PID beats (<m>k<sub>i</sub>k<sub>p</sub></m> = 2.71 MN/m). The first pair "
-        "is at 37.85 Hz with <m>ζ</m> = 4.57 %, the second at 143.0 with 38.4 %: the derivative damps. The controllers' "
-        "12 states join <m>q</m> and <m>q̇</m> in the state; four of their roots are real, at −12.7 /s, the integral action "
-        "pulling each journal back to the center. Above about 1.2 kHz the controller's lag turns its damping "
-        "negative: the shaft's own internal damping (<m>τ<sub>i</sub></m> = 1 µs) keeps its 2.4 kHz bending modes from "
-        "growing. Set <m>τ<sub>i</sub></m> to 0 and they do (<m>ζ</m> = −0.61 %).",
-        MAGNETS,
-        picked=("bearing", 0),
-        tab=TAB_ELEMENT,
-    ),
-    RotorTrial(
-        "A seal's swirl",
-        "Stiff bearings and an annular seal a quarter along (2 MN/m, 2 kN·s/m, its fluid swirling at half the "
-        "shaft's speed). At rest it damps both whirls of the first pair to 4.17 %. At 6000 rpm its cross-coupling, "
-        "<m>λΩc</m> = 0.63 MN/m, pushes a forward whirl along and holds a backward one back: forward 0.516 %, backward "
-        "7.74 %. Past 6845 rpm the forward one grows: the seal drives it.",
-        SEALED,
-        rpm=6000.0,
-        picked=("seal", 0),
-        tab=TAB_ELEMENT,
-    ),
-    RotorTrial(
-        "Campbell diagram: the overhung fan",
-        "The fan's branches against the speed: each pair fans out, backward falling and forward rising. Where one "
-        "meets 1X (the red line) is a critical speed: 4091 rpm (the first pair's backward branch), 5480 rpm (its "
-        "forward one) and 9507 rpm (the second pair's backward). Its amplification factor <m>1/2ζ</m> says how sharply "
-        "an unbalance response could peak there: 116 at 5480 rpm, the bearings' 500 N·s/m barely damping it. "
-        "Running at 3000 rpm the fan is 36.4 % below the nearest: its separation margin.",
-        OVERHUNG,
-        rpm=3000.0,
-        tab=TAB_CAMPBELL,
-        picked=("disc", 0),
-    ),
-    RotorTrial(
-        "The fan's unbalance",
-        "The fan's unbalance, 174 g·mm (10 µm of its 17.4 kg). Its orbit peaks at the forward critical, 1003 µm "
-        "at 5480 rpm, lagging the heavy spot by 90°; at the backward criticals (4091 and 9507 rpm, gray) it is "
-        "12.5 and 13.7 µm, nothing to see. An unbalance turns forward with the shaft, and on round bearings it "
-        "can't drive a backward whirl. Past the critical the lag goes to 180°: the disk turns about its center "
-        "of mass, its heavy spot inside the orbit.",
-        OVERHUNG,
-        rpm=5480.0,
-        tab=TAB_UNBALANCE,
-        picked=("disc", 0),
-        swing=Swing.UNBALANCE,
         predict=Prediction(
-            "The overhung fan run up with its unbalance through its criticals: 4091 rpm (backward), 5480 rpm "
-            "(forward) and 9507 rpm (backward). How big is its orbit at the backward ones?",
+            "The fan's criticals are 4091 rpm (backward), 5480 rpm (forward) and 9507 rpm (backward). Run up with "
+            "its unbalance, how big is its orbit at the backward ones?",
             (
                 "As big as at the forward one",
                 "Bigger: the backward whirls are less damped",
@@ -301,47 +179,70 @@ TRIALS = (
             ),
             2,
             why=(
-                "An unbalance turns with the shaft, forward. On round bearings it can't drive a backward whirl: 12.5 µm against 1003.",
-                'Damping hardly matters when nothing drives the mode. The unbalance turns forward, and the backward whirls barely move.',
-                '',
+                "An unbalance turns with the shaft, forward. On round bearings it can't drive a backward whirl: 12.5 "
+                "µm against 1003.",
+                "Damping hardly matters when nothing drives the mode. The unbalance turns forward, and the backward "
+                "whirls barely move.",
+                "",
             ),
         ),
     ),
-    RotorTrial(
-        "The compressor's criticals",
-        "The stepped compressor rotor, its bearings damped 5 kN·s/m. Its criticals are 9985 rpm (backward), 10308 "
-        "(forward), 11758 (backward) and 12748 (forward), with amplification factors from 9.2 to 10.3. At its "
-        "6000 rpm it is 66.4 % below the first, and the unbalance (on the Unbalance tab: 156 g·mm on each "
-        "impeller, 71 on the hub) whirls the first impeller 2.15 µm; at 10308 rpm, 35.4 µm.",
+    BuilderState(
+        "Soft bearings, stiffer across",
+        "Bearings of 4 MN/m sideways and 1 MN/m up, and the 300 mm disk at 0.3 m. At rest the pairs part, each "
+        "into a straight line (whirl ratio 0): 30.58 Hz moving only up and down (the soft way), 45.44 Hz only "
+        "sideways. At 6000 rpm the disk's gyroscopic moment couples the two ways into ellipses: mode 3 (swinging), "
+        "82.29 Hz, whirls backward (−0.20), mode 4, 149.1 Hz, forward (+0.32). The bearing's free body shows its "
+        "springs pushing harder sideways.",
+        ANISOTROPIC,
+        rpm=6000.0,
+        mode=2,
+        tab=TAB_CAMPBELL,
+        picked=("bearing", 0),
+    ),
+    BuilderState(
+        "A stepped compressor rotor",
+        "Five sections, 60, 80 and 100 mm across, the middle one bored out to 40 mm, with two aluminum impellers "
+        "350 × 60 mm (15.6 kg each) between the bearings and a steel coupling hub (7.1 kg) overhung, running at "
+        "6000 rpm with their unbalance (156 g·mm on each impeller, 71 on the hub). Its modes at 6000 rpm: 167.8 "
+        "and 171.0 Hz, 199.3 and 207.4, 422.5 and 442.9. Its criticals are 9985 rpm (backward), 10308 (forward), "
+        "11758 (backward) and 12748 (forward), with amplification factors from 9.2 to 10.3: at 6000 rpm it is "
+        "66.4 % below the first, and the first impeller whirls 2.15 µm (35.4 µm at 10308 rpm). On the Assembly "
+        "tab, <m>K</m> with the bored section's share tinted: each beam's 8 × 8 adds at its two nodes' "
+        "[<m>x</m>, <m>θ<sub>x</sub></m>, <m>y</m>, <m>θ<sub>y</sub></m>], so <m>K</m> is banded.",
         COMPRESSOR,
         rpm=6000.0,
+        start=Start.SPEED,
         tab=TAB_CAMPBELL,
+        picked=("section", 2),
         grid=0.025,
         top_rpm=15000.0,
     ),
-    RotorTrial(
-        "Stability map: oil whip",
-        "The rotor on oil films, swept to 9000 rpm. The bounce on the films is overdamped (its <m>δ</m> far above 1, its "
-        "1X crossings hollow on the Campbell diagram: critically damped). The bending pair's <m>δ</m> are 0.193 "
-        "(forward) and 0.0632 (backward) at 3000 rpm; the forward one's crosses 0 at 5466 rpm (the red line) "
-        "and at 6000 rpm (shown) it is −0.190: it grows, oil whip. It misses API 684's <m>δ</m> ≥ 0.1 (dashed) well "
-        "before.",
-        FILMS,
+    BuilderState(
+        "A seal's swirl",
+        "Stiff bearings and an annular seal a quarter along (2 MN/m, 2 kN·s/m, its fluid swirling at half the "
+        "shaft's speed). At rest it damps both whirls of the first pair to 4.17 %. At 6000 rpm its cross-coupling, "
+        "<m>λΩc</m> = 0.63 MN/m, pushes a forward whirl along and holds a backward one back: forward 0.516 %, "
+        "backward 7.74 % (the Campbell tab's lower plot). It swings in the forward one, barely dying away. Past "
+        "6845 rpm it grows: the seal drives it. Raise the speed and watch.",
+        SEALED,
         rpm=6000.0,
-        tab=TAB_STABILITY,
-        top_rpm=9000.0,
+        tab=TAB_CAMPBELL,
+        picked=("seal", 0),
     ),
-    RotorTrial(
+    BuilderState(
         "Internal damping",
-        "The 300 mm disk at midspan on bearings of 20 MN/m and 10 kN·s/m, and the shaft's internal damping <m>τ<sub>i</sub></m> = "
-        "100 µs. At rest it damps the first pair to 2.04 % (0.62 % without it). But it turns with the shaft, "
-        "resisting the bending rate the shaft feels: at the forward critical, 2947 rpm, a synchronous whirl "
-        "doesn't flex the turning shaft at all, and <m>ζ</m> is back to 0.62 %. Above it the shaft turns faster than it "
-        "whirls, and its internal damping drags the whirl on round: unstable from 4245 rpm, 1.44 × the critical. "
-        "Double <m>τ<sub>i</sub></m> and that falls to 3596 rpm; more damping in the bearings raises it.",
+        "The 300 mm disk at midspan on bearings of 20 MN/m and 10 kN·s/m, and the shaft's internal damping "
+        "<m>τ<sub>i</sub></m> = 100 µs. At rest it damps the first pair to 2.04 % (0.62 % without it). But it "
+        "turns with the shaft, resisting the bending rate the shaft feels: at the forward critical, 2947 rpm, a "
+        "synchronous whirl doesn't flex the turning shaft at all, and <m>ζ</m> is back to 0.62 %. Above it the "
+        "shaft turns faster than it whirls, and its internal damping drags the whirl on round: unstable from 4245 "
+        "rpm, 1.44 × the critical. It swings forward at 3000 rpm; set the speed past the onset and tap it. Double "
+        "<m>τ<sub>i</sub></m> and the onset falls to 3596 rpm; more damping in the bearings raises it.",
         INTERNAL,
         rpm=3000.0,
-        tab=TAB_STABILITY,
+        mode=1,
+        tab=TAB_CAMPBELL,
         top_rpm=8000.0,
         predict=Prediction(
             "The shaft's internal damping damps every mode at rest. What does it do to the forward whirl above the "
@@ -353,9 +254,11 @@ TRIALS = (
             ),
             2,
             why=(
-                'It does at rest. But it turns with the shaft: above the critical the shaft turns faster than it whirls, and the internal damping drags the whirl on round.',
-                "At the critical a synchronous whirl doesn't flex the shaft, so there it does nothing. Above it, it drives the whirl: unstable from 4245 rpm.",
-                '',
+                "It does at rest. But it turns with the shaft: above the critical the shaft turns faster than it "
+                "whirls, and the internal damping drags the whirl on round.",
+                "At the critical a synchronous whirl doesn't flex the shaft, so there it does nothing. Above it, it "
+                "drives the whirl: unstable from 4245 rpm.",
+                "",
             ),
         ),
     ),
@@ -484,7 +387,7 @@ def _spec_stiffen(rng: np.random.Generator) -> Question:
     start = QUARTER_DISC
     disc = start.discs[0]
 
-    def goal(t: RotorTrial) -> tuple[Requirement, ...]:
+    def goal(t: BuilderState) -> tuple[Requirement, ...]:
         try:
             f, _ = first_mode(t.rotor, rpm, forward=None)
         except RotorError:
@@ -521,7 +424,7 @@ def _log_dec(rng: np.random.Generator) -> Question:
         "of one swing's peak to the next, which API 684 asks to be 0.1 or more?",
         delta,
         f"δ = 2πζ/√(1 − ζ²) = {number(delta, 4)}, about 2πζ while ζ is small. δ = 0.1 is ζ = 1.6 %.",
-        setup=dict(rotor=SEALED, rpm=6000.0, tab=TAB_STABILITY),
+        setup=dict(rotor=SEALED, rpm=6000.0, tab=TAB_CAMPBELL),
     )
 
 
@@ -570,7 +473,7 @@ def _backward(rng: np.random.Generator) -> Question:
             "On anisotropic bearings the modes are ellipses, part forward, and a backward critical does respond; on "
             "round ones what's left is the forward branch's tail.",
         ),
-        setup=dict(rotor=OVERHUNG, rpm=4091.0, tab=TAB_UNBALANCE, picked=("disc", 0), swing=Swing.UNBALANCE),
+        setup=dict(rotor=OVERHUNG, rpm=4091.0, start=Start.SPEED, tab=TAB_RESPONSE, picked=("disc", 0)),
         predict=True,
     )
 
@@ -598,7 +501,7 @@ def _internal(rng: np.random.Generator) -> Question:
             "The gyroscopic moment stiffens; internal damping is a force on the bending rate, which feeds the whirl "
             "above the critical.",
         ),
-        setup=dict(rotor=INTERNAL, rpm=3000.0, tab=TAB_STABILITY, top_rpm=8000.0),
+        setup=dict(rotor=INTERNAL, rpm=3000.0, tab=TAB_CAMPBELL, top_rpm=8000.0),
         predict=True,
     )
 
@@ -608,7 +511,7 @@ def _swirl_brake_spec(rng: np.random.Generator) -> Question:
     start = SEALED
     seal = start.seals[0]
 
-    def goal(t: RotorTrial) -> tuple[Requirement, ...]:
+    def goal(t: BuilderState) -> tuple[Requirement, ...]:
         s = t.rotor.seals[0] if t.rotor.seals else Seal(0.0, 0.0, 0.0, 0.0)
         try:
             onset = sweep(assemble(t.rotor), target, n_speeds=41).onset
@@ -624,14 +527,14 @@ def _swirl_brake_spec(rng: np.random.Generator) -> Question:
     return Question(
         f"The rotor with a seal (Things to try: <i>A seal's swirl</i>) grows unstable at 6845 rpm, its fluid "
         f"swirling at half the shaft's speed. Keep it stable to {sig(target, 6)} rpm without changing the seal's "
-        "stiffness or damping (select the seal; the Stability tab shows the onset).",
+        "stiffness or damping (select the seal; the Campbell tab's lower plot shows the onset).",
         0,
         "The seal drives the forward whirl through k<sub>xy</sub> = λΩc: cut the swirl and the drive goes with it. "
         "A <b>swirl brake</b> (vanes at the seal's inlet) does that: at λ = 0.1 it is stable throughout. More "
         "damping in the bearings works too.",
-        setup=dict(rotor=start, rpm=6000.0, tab=TAB_STABILITY, picked=("seal", 0), top_rpm=target),
+        setup=dict(rotor=start, rpm=6000.0, tab=TAB_CAMPBELL, picked=("seal", 0), top_rpm=target),
         goal=goal,
-        design=dict(rotor=design, rpm=6000.0, tab=TAB_STABILITY, picked=("seal", 0), top_rpm=target),
+        design=dict(rotor=design, rpm=6000.0, tab=TAB_CAMPBELL, picked=("seal", 0), top_rpm=target),
     )
 
 
@@ -651,3 +554,6 @@ PROBLEMS = tuple(
         ("swirl-brake", "Spec: a swirl brake", "stability", "Stability", _swirl_brake_spec),
     )
 )
+
+
+NOTES_HTML = load_notes("rotor_builder", trials=trials_html(TRIALS), figures=rotor_builder_figures.FIGURES)

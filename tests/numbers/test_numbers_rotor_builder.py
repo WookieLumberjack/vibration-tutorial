@@ -12,7 +12,7 @@ def test_rotor_builder_worked_example():
     import dataclasses
 
     from vib_tutorial.core import rotor_builder as rb
-    from vib_tutorial.gui.rotor_builder import TRIALS
+    from vib_tutorial.course.rotor_builder_trials import TRIALS
 
     rotor = TRIALS[0].rotor
     s = rotor.sections[0]
@@ -37,7 +37,7 @@ def test_rotor_builder_worked_example():
     )
     hz = rb.modes(asm, 0.0).hz
     from vib_tutorial.core.rotor_builder_sweep import CRITICALLY_DAMPED
-    from vib_tutorial.gui.rotor_builder import API_LOG_DEC
+    from vib_tutorial.view_models.rotor_builder import API_LOG_DEC
 
     assert API_LOG_DEC == quoted("rotor_builder", "0.1") and 100 * CRITICALLY_DAMPED == quoted(
         "rotor_builder", "20 %"

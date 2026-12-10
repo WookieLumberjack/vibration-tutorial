@@ -136,20 +136,21 @@ def _same_mesh(a: Rotor, b: Rotor, na: Assembly, nb: Assembly) -> bool:
 
 
 class LiveBuilder(LiveRun):
-    def __init__(self, rotor: Rotor | None = None, rpm: float = 0.0) -> None:
+    def __init__(self, rotor: Rotor | None = None, rpm: float = 0.0, at_speed: bool = False) -> None:
         self.ramp = RAMP * RPM  # rad/s²
         self.edits: list[float] = []
         self.jumps: list[Jump] = []
         self.sweeps: list[Sweep] = []
-        self.start(rotor if rotor is not None else Rotor(), rpm)
+        self.start(rotor if rotor is not None else Rotor(), rpm, at_speed)
 
     # ------------------------------------------------------------- what the reader does
-    def start(self, rotor: Rotor, rpm: float = 0.0) -> None:
-        """From rest, heading for `rpm`: the clock, the record and the Bode points start again."""
+    def start(self, rotor: Rotor, rpm: float = 0.0, at_speed: bool = False) -> None:
+        """From rest, heading for `rpm` (or already turning at it, still): the clock, the record and the Bode
+        points start again."""
         self.rotor = rotor
         self.assembly = assemble(rotor)
-        self.omega = 0.0
         self.target = max(rpm, 0.0) * RPM
+        self.omega = self.target if at_speed else 0.0
         self.phase = 0.0
         self._t = 0.0
         self.model = _model(self.assembly, self._basis_speed(self.target))
@@ -382,16 +383,17 @@ class LiveBuilder(LiveRun):
         return np.array([self.part_forces(("bearing", i))["net"] for i in range(len(self.rotor.bearings))])
 
     def part_forces(self, selection: Selection) -> dict[str, complex]:
-        """The forces on a disk or a bearing's journal, cut free (N, f_x + i f_y), and their sum.
+        """The forces on a disk, or on the shaft at a bearing or a seal, cut free (N, f_x + i f_y), and their sum.
 
-        A bearing: its `spring` (with a magnet's pull, k_m x), its `damper` (and a magnet's controller's current,
-        -k_i c x_c, as `control`). A disk: its `unbalance`, the `shaft`'s push (what the rest of the rotor puts on
+        A bearing or a seal: its `spring` (with a magnet's pull, k_m x, an oil film's or a seal's cross-coupled
+        terms), its `damper` (and a magnet's controller's current, -k_i c x_c, as `control`); `net`, their sum, is
+        its push on the shaft. A disk: its `unbalance`, the `shaft`'s push (what the rest of the rotor puts on
         its node: m a less the others), and `net` = m a. The disk's gyroscopic moment is `gyroscopic` (N·m, M_x +
         i M_y), apart: a moment, not a force."""
         kind, i = selection
         q, v = self.q, self.qdot
         a = self.assembly
-        if kind == "bearing":
+        if kind in ("bearing", "seal"):
             part = next(p for p in a.parts if p.owner == selection)
             d = list(part.dofs)
             fs = -part.stiffness(self.omega) @ q[d]

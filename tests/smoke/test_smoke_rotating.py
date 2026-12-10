@@ -70,7 +70,7 @@ def test_rotor_builder_by_hand(app, main_window):
     assert page.rotor.discs[0].z == pytest.approx(0.5)
     page.redo()
     assert page.rotor.discs[0].z == pytest.approx(0.7)
-    # a bearing turned into an oil film: its matrices on the Element tab
+    # a bearing turned into an oil film: its matrices under the Assembly tab's
     c.press(at(0.0, -0.05))
     c.release()
     assert c.selection == ("bearing", 0) and page.props.current() is page.props.bearing
@@ -78,11 +78,9 @@ def test_rotor_builder_by_hand(app, main_window):
     b = page.rotor.bearings[0]
     assert b.kind is BearingKind.FILM and b.film.diameter == pytest.approx(0.05)
     page.rpm.setValue(3000.0)
-    assert page.result is not None and page.result.omega == pytest.approx(3000 * rb.RPM)
-    page.tabs.setCurrentIndex(rb.TAB_ELEMENT)
-    assert "Bearing 1" in page.element_view.toPlainText() and "ε" in page.element_view.toPlainText()
+    assert page.state.rpm == 3000.0 and page.live is not None and page.live.target == pytest.approx(3000 * rb.RPM)
+    assert "Bearing 1" in page.assembly_view.toPlainText() and "ε" in page.assembly_view.toPlainText()
     page.matrix.setCurrentIndex(rb.MATRICES.index(rb.Matrix.G))
-    page.tabs.setCurrentIndex(rb.TAB_ASSEMBLY)
     assert "Gyroscopic" in page.assembly_note.text()
     # a section's diameter, then the beams' theory
     c.press(at(0.4))
@@ -94,7 +92,7 @@ def test_rotor_builder_by_hand(app, main_window):
     assert page.rotor.sections[1].outer == pytest.approx(0.08) and page.result.hz[0] != before
     page.theory.setCurrentIndex(rb.THEORIES.index(Theory.RAYLEIGH))
     assert page.rotor.theory is Theory.RAYLEIGH
-    # delete the seal; a rotor with an oil film and one bearing can't be worked out
+    # delete the seal; a rotor with an oil film and one bearing can't be worked out, and has no run
     c.press(at(0.75, 0.03))
     c.release()
     assert c.selection == ("seal", 0)
@@ -103,43 +101,73 @@ def test_rotor_builder_by_hand(app, main_window):
     c.press(at(1.0, -0.05))
     c.release()
     page.props.remove.click()
-    assert page.result is None and "two bearings" in page.readout.text()
-    page.tabs.setCurrentIndex(rb.TAB_WHIRL)
+    assert page.result is None and page.live is None and "two bearings" in page.readout.text()
     w.set_theme("Dark")
     page.step(0.1)
-    page.load_trial(0)
-    # the sweeps: worked out when their tab shows, again after a change
-    page.load_trial(next(i for i, t in enumerate(rb.TRIALS) if t.name == "Campbell diagram: the overhung fan"))
+    page.undo()
+    assert page.live is not None and page.result is not None
+
+
+def test_rotor_builder_runs_live(app, main_window):
+    """The rotor runs: the hand pulls and taps it, a mode's row sets it whirling, a value changed carries the run
+    on, a part moved stops it; the run up builds its points on the Response tab; the sweeps go on the worker."""
+    from vib_tutorial.gui import rotor_builder as rb
+    from vib_tutorial.view_models.rotor_builder import TAP_REACH, Start, _reach
+
+    w = main_window
+    page = w.rotor_builder_page
+    w.pages.setCurrentWidget(page)
+    c = page.canvas
+    assert not page.running and page.live is not None and page.live.t == 0.0  # it opens at rest, waiting
+    assert "Still" in page.live_text.text()
+    # the Hand: a tap rings it and starts it
+    node = page.rotor.nodes.size // 2
+    z = float(page.rotor.nodes[node])
+    page.tool_buttons.button(rb.TOOLS.index(rb.Tool.HAND)).click()
+    c.press(np.array([z, 0.0]))
+    c.release()
+    assert page.running and page.live.energy() > 0 and page._handled_at is not None
+    page.step(0.05)
+    # a pull holds the node there, its release lets it ring
+    page.reset()
+    assert not page.running and page.live.t == 0.0 and page.live.energy() == 0.0
+    c.press(np.array([z, 0.0]))
+    c.drag_to(np.array([z, 0.01]))
+    assert page.running and page.live.held
+    page.step(0.2)
+    c.release()
+    assert not page.live.held and page.live.energy() > 0
+    # a mode's row: the rotor set whirling in it, at its full swing
+    page.reset()
+    page.table.selectRow(2)
+    assert page.running and page.state.mode == 2 and _reach(page.live.q) == pytest.approx(TAP_REACH)
+    # a value changed carries the run on; a part moved stops it, at rest
+    page.step(0.1)
+    t = page.live.t
+    page.internal.setValue(10.0)
+    page.internal.editingFinished.emit()
+    assert page.running and page.live.t >= t and page.rotor.internal == pytest.approx(1e-5)
+    page.tool_buttons.button(rb.TOOLS.index(rb.Tool.DISC)).click()
+    c.press(np.array([0.4, 0.0]))
+    assert page.rotor.discs and not page.running and page.live.t == 0.0
+    # the fan run up: its points build on the steady curve, and its sweeps were worked out at once
+    fan = next(i for i, t in enumerate(rb.TRIALS) if t.name == "An overhung fan run up")
+    page.load_trial(fan)
+    assert page.running and page.state.start is Start.RUN_UP and page.tabs.currentIndex() == rb.TAB_RESPONSE
+    assert page.response is not None and "peaks at" in page.response_note.text()
+    page.step(4.0)
+    rpm, _ = page.points[("orbit", False)].getData()
+    assert rpm is not None and rpm.size > 10 and page.rpm_now > 1500
+    page.tabs.setCurrentIndex(rb.TAB_CAMPBELL)
     assert page.sweep_result is not None and "4091 rpm backward" in page.campbell_note.text()
     page.top_rpm.setValue(6000.0)  # a control: swept on the worker, the tab keeping its curves meanwhile
     assert page.sweep_result is None and page.campbell_note.text() == rb.WORKING
     page.sweeper.wait()
     assert page.sweep_result is not None and "4091 rpm" in page.campbell_note.text()
     assert "9507" not in page.campbell_note.text()
-    page.tabs.setCurrentIndex(rb.TAB_UNBALANCE)
+    page.tabs.setCurrentIndex(rb.TAB_RESPONSE)
     page.responder.wait()
-    assert page.response is not None and "peaks at" in page.unbalance_note.text()
     page.probe.setValue(1)  # the free end, on the left bearing
-    assert "node 1 " in page.unbalance_note.text()
-    c.press(at(0.8, 0.1))
-    c.release()
-    assert c.selection == ("disc", 0)
-    page.props.unbalance.setValue(0.0)
-    page.props.unbalance.editingFinished.emit()
-    page.responder.wait()
-    assert page.rotor.discs[0].unbalance == 0 and page.response is not None and "No disk" in page.unbalance_note.text()
-    page.swing.setCurrentIndex(rb.SWINGS.index(rb.Swing.UNBALANCE))
-    page.tabs.setCurrentIndex(rb.TAB_WHIRL)
-    assert "No disk has an unbalance" in page.whirl_note.text()
-    page.undo()
-    assert page.rotor.discs[0].unbalance > 0 and "steady response" in page.whirl_note.text()
-    page.step(0.1)
-    page.internal.setValue(100.0)
-    page.internal.editingFinished.emit()
-    assert page.rotor.internal == pytest.approx(1e-4)
-    page.tabs.setCurrentIndex(rb.TAB_STABILITY)
-    page.sweeper.wait()
-    assert "δ" in page.stability_note.text()
-    page.step(0.1)
+    assert "node 1 " in page.response_note.text()
     w.pages.setCurrentWidget(w.sim_page)  # hidden, the page's frame loop stops
     assert not page.loop.timer.isActive()
