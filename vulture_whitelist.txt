@@ -213,3 +213,13 @@ _.latest_ramp  # unused method (core/rotor_waterfall.py)
 # them.
 FILMS  # unused variable (course/rotor_builder_trials.py)
 MAGNETS  # unused variable (course/rotor_builder_trials.py)
+# Machinery diagnostics' live machine (#478 Phase 5): the page drives it from its next PR; the Morton loop is the
+# notes' and tests/test_morton.py's.
+morton_loop  # unused function (core/rotor_modes.py)
+LiveMachine  # unused class (view_models/live_machine.py)
+_.set_shaft  # unused method (view_models/live_machine.py)
+_.run_record  # unused method (view_models/live_machine.py)
+_.trend  # unused method (view_models/live_machine.py)
+_.pinion_angle  # unused method (view_models/live_machine.py)
+_.defect_angle  # unused method (view_models/live_machine.py)
+_.since_impact  # unused method (view_models/live_machine.py)

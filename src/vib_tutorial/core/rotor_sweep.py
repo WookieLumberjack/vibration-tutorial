@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .rotor import RotorSystem
+from .rotor import RotorSystem, _cached
 from .rotor_modes import steady_harmonics, whirl_modes
 from .rotor_simulator import RPM, RotorSamples, RotorSimulator
 
@@ -54,9 +54,8 @@ STATIONS = ("Bearing A", "Disk", "Midspan", "Bearing B")
 DIRECTIONS = ("x", "y", "orbit")  # probe directions; "orbit" is the major axis
 ORDERS = (1, 2, 3)  # the harmonics of the speed tracked: 1X, 2X and 3X
 SETTLE_MAX = 2.0  # s, the longest dwell at the starting speed before a sweep is recorded
-SAG_SPEEDS = (
-    16  # a turning (asymmetric or cracked) shaft's sag under many samples' speeds is interpolated between this many
-)
+SAG_NODE = 1.0  # rad/s: a turning (asymmetric or cracked) shaft's sag through a ramp is interpolated between speeds this far apart
+SAG_CACHE = 512  # and kept at this many
 TWO_PI = 2.0 * math.pi
 
 
@@ -74,13 +73,21 @@ def vibration(system: RotorSystem, q: np.ndarray, omega: np.ndarray) -> np.ndarr
     if not system.gravity:
         return q
     omega = np.asarray(omega, dtype=float)
-    if system.periodic and omega.size > SAG_SPEEDS and np.ptp(omega) > 0.0:
-        # A turning shaft's sag takes a harmonic balance at each speed: through a ramp, work it
-        # out at a few speeds across the samples' and interpolate (it changes smoothly with speed).
-        grid = np.linspace(omega.min(), omega.max(), SAG_SPEEDS)
-        sag = system.static_deflection(grid)
+    if system.periodic and omega.size > 1 and np.ptp(omega) > 0.0:
+        # A turning shaft's sag takes a harmonic balance at each speed: through a ramp, work it out at
+        # fixed speeds SAG_NODE apart, each once (kept with the system), and interpolate between them
+        # (it changes smoothly with speed).
+        grid = SAG_NODE * np.arange(math.floor(omega.min() / SAG_NODE), math.ceil(omega.max() / SAG_NODE) + 1)
+        sag = np.array([_sag(system, float(w)) for w in grid])
         return q - np.stack([np.interp(omega, grid, col) for col in sag.T], axis=-1)
+    if system.periodic and omega.size:
+        return q - _sag(system, float(omega.flat[0]))
     return q - system.static_deflection(omega)
+
+
+def _sag(system: RotorSystem, omega: float) -> np.ndarray:
+    """A turning shaft's sag at Ω (n_dof,), kept with the system (its harmonic balance is the costly part)."""
+    return _cached(system, "_sag_cache", omega, lambda: system.static_deflection(omega), SAG_CACHE)
 
 
 def station_motion(system: RotorSystem, q: np.ndarray) -> np.ndarray:
