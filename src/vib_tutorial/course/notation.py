@@ -3102,6 +3102,17 @@ SYMBOLS = (
         "diagnostics_page",
     ),
     Symbol(
+        "morton",
+        "b<sub>M</sub>, z<sub>A</sub>, z<sub>u</sub>, H<sub>A</sub>, a<sub>M</sub>, χ<sub>M</sub>, τ<sub>M</sub>, "
+        "λ<sub>M</sub>",
+        "the Morton effect: the film's bow at the disk (complex, from the mark); the journal's high spot, and the "
+        "unbalance's share of it; the journal's response to a unit bow at the disk; the bow per meter of high spot, "
+        "settled; the hot spot's lag behind the high spot; the bow's time constant; the loop's gain",
+        "m, m, m, –, –, rad, s, –",
+        "diagnostics_page",
+        "morton",
+    ),
+    Symbol(
         "m_a",
         "m<sub>a</sub>, C<sub>a</sub>",
         "added mass: the fluid's kinetic energy over ½U²; over the fluid displaced, ρ<sub>f</sub>V",

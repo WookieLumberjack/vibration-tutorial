@@ -3,6 +3,7 @@
 <a href="page:torsional_page#gears">Gears and the tooth-pass frequency</a>
 <a href="page:stability_page#waterfall">Reading it from spectra: the waterfall</a>
 <a href="page:stability_page#rub">Rotor–stator rub</a>
+<a href="page:bearings_page#film">The fluid-film bearing</a>
 </before>
 <goals page="diagnostics_page">
 <li trial="1" problem="mesh">find a gearbox's mesh frequency and its harmonics;</li>
@@ -10,34 +11,41 @@
 <li trial="4" problem="bpfo">find a bearing defect by envelope analysis.</li>
 </goals>
 <h3><a name="machines"></a>What a machine's vibration says</h3>
-<p>Every part of a running machine leaves its own frequencies in the casing's vibration. The shafts leave
-their speeds and harmonics (unbalance at 1X, misalignment at 2X). The gears leave their tooth-mesh frequency
-(the number of teeth times the shaft's speed), and the rolling bearings their defect frequencies. Condition
+<p>Every part of a running machine leaves its own frequencies in its vibration. The shafts leave their
+speeds and harmonics (unbalance at 1X, misalignment at 2X). The gears leave their tooth-mesh frequency (the
+number of teeth times the shaft's speed), and the rolling bearings their defect frequencies. Condition
 monitoring reads the spectrum against that list. A fault changes a line, adds new ones, or adds a pattern:
-sidebands, impacts, families of harmonics. This page synthesizes a gearbox's casing acceleration
-<m>x(t)</m> and looks at it four ways. The sections after them cover what a monitoring program does with
-the readings: averaging, the common shaft faults (a crack and a rub's bow among them), severity limits and
+sidebands, impacts, families of harmonics. The sections after them cover what a monitoring program does with
+the readings: averaging, the shaft's own faults (a crack, a rub's bow, a hot journal), severity limits and
 trends.</p>
-<p>The machine: a shaft turning at <m>f<sub>r</sub></m> = 29.95 Hz (1797 rpm), a pinion of <m>z</m> = 27
-teeth, a 6205 ball bearing, and an accelerometer on the casing with a resonance at 3 kHz. The record is 4 s
-long, sampled at 20,480 Hz, and its spectra take blocks of 8192 samples, so their lines are
+<p><b>The machine.</b> The page runs one machine live. Its shaft is the Jeffcott rotor, laid horizontal on two
+bearings and well balanced, driving a pinion of <m>z</m> = 27 teeth in a gearbox. The pinion runs in a 6205
+ball bearing. Two kinds of pickup watch it, as on a real machine: an accelerometer on the gearbox's casing,
+which has a resonance at 3 kHz and a low mode at 40 Hz, and two proximity probes, x and y, at the disk. At
+1797 rpm the shaft turns at <m>f<sub>r</sub></m> = 29.95 Hz. The accelerometer is sampled at 20,480 Hz, and
+the spectra take the last 4 s since the last change, in blocks of 8192 samples, so their lines are
 <m>Δf</m> = 2.5 Hz apart.</p>
+<p><b>Handling it.</b> The speed, the gear and bearing faults, the shaft's fault and the noise change as it
+runs. A change is marked on the accelerometer's trace, and the spectra wait for a block of record after it.
+<b>Knock</b> (or a click on the casing) hits the casing with a hammer, and it rings at its resonance: that is
+where the envelope's band belongs.</p>
 
 <h3><a name="orders"></a>Run-ups and order tracking</h3>
 <p>While the speed changes, a frequency analysis smears: a fixed-length block sees the 1X sweep across several
 lines. Each force, though, stays at a fixed <b>order</b>, a multiple of the speed. So <b>order tracking</b>
-analyses in angle instead of time. The record is resampled at equal steps of the shaft's angle (from a
+analyzes in angle instead of time. The record is resampled at equal steps of the shaft's angle (from a
 tachometer's pulses), and each block of whole revolutions is transformed. An order is then one line, whatever
-the speed did. The page resamples at 32 points a revolution, which reaches order 16, and transforms blocks of 8
-revolutions, so its order lines are 1/8 apart.</p>
+the speed did. The page resamples at 64 points a revolution, which reaches order 32, past the mesh at order 27, so the mesh
+can't fold back onto the shaft's orders. It transforms blocks of 8 revolutions, so its order lines are 1/8
+apart.</p>
 <p>Against frequency, the orders are rays from the origin, and a structural mode is a horizontal band that
 they light up as they cross it. Against order, the orders stand still and the mode's band slants. Each order's
 amplitude along the run-up is its <b>order track</b>: the Bode plot of the Jeffcott rotor page, measured.</p>
 <p>A run-up that is too fast misreads a resonance. The response needs about <m>Q</m> = 1/2<m>ζ</m> cycles to
 build up, so a sweep that crosses the half-power band in fewer peaks lower and later, and rings after (see
 <a href="page:rotor_page#run-up">the Jeffcott rotor page's run-up</a>, Lewis's result
-<cite>lewis-1932</cite>). The run-up's casing mode is at 40 Hz with <m>ζ</m> = 0.03: <m>Q</m> = 16.7 and a
-half-power band of <m>2ζf</m> = 2.4 Hz. Running from 10 to 70 Hz in 20 s, the 1X crosses that band in 0.8 s,
+<cite>lewis-1932</cite>). The casing's low mode is at 40 Hz with <m>ζ</m> = 0.03: <m>Q</m> = 16.7 and a
+half-power band of <m>2ζf</m> = 2.4 Hz. Running up from 600 to 4200 rpm (10 to 70 Hz) in 20 s, as the page's run-up does, the 1X crosses that band in 0.8 s,
 32 of the mode's cycles. In 4 s it crosses in 0.16 s, only 6.4 cycles.</p>
 
 <h3><a name="gears"></a>Gear-mesh sidebands</h3>
@@ -52,8 +60,8 @@ on one gear modulates it once a turn of that gear, which puts <b>sidebands</b> a
 <p>The amplitude modulation alone gives equal sidebands, <m>s</m>/2 each side. The phase modulation adds
 <m>β</m>/2 to the upper one and takes it from the lower. So the pair is unequal whenever both are present, and
 its two lines measure <m>s</m> and <m>β</m> separately. The page's eccentric pinion has <m>s</m> = 0.3 and
-<m>β</m> = 0.15 rad: sidebands of 0.225 above and 0.075 below the unit mesh line. Its spectrum reads 0.226
-and 0.076 beside 0.995.</p>
+<m>β</m> = 0.15 rad: sidebands of 0.225 above and 0.075 below the unit mesh line. Its spectrum reads 0.222
+and 0.073 beside 0.993.</p>
 <p>How many pairs tells what kind of fault it is. A smooth modulation (an eccentric or bent gear) gives one or
 two pairs. A short event once a turn (a cracked or broken tooth) gives a long, flat family, since a narrow
 pulse's spectrum is broad. The spacing says which shaft the faulty gear is on.</p>
@@ -88,7 +96,8 @@ It takes the envelope, the magnitude of the analytic signal <cite>gabor-1946</ci
 and transforms that, and the strikes' rate and its harmonics stand out <cite>randall-antoni</cite>. A
 resonance at <m>f<sub>c</sub></m> = 3000 Hz with <m>ζ</m> = 0.05 rings over its half-power band,
 <m>2ζf<sub>c</sub></m> = 300 Hz wide, and its strikes spread about <m>3ζf<sub>c</sub></m> either side. Hence
-the page's band, 2550 to 3450 Hz.</p>
+the page's band, 2550 to 3450 Hz. A knock on the casing shows it: the trace rings at 3 kHz, dying away within a few
+milliseconds.</p>
 <p>The kurtosis of the band climbs with impacts and helps pick the band. It is 3 for Gaussian noise and 1.5
 for a sine. Doing that band by band is the <b>spectral kurtosis</b> <cite>dwyer-1983</cite>
 <cite>antoni-2006</cite>. Inner-race and ball defects pass through the load zone, so their strikes swell and
@@ -106,15 +115,12 @@ harmonics another at <m>1/f<sub>m</sub></m>. The log also separates a source fro
 which multiply in the spectrum and add in the cepstrum.</p>
 
 <h3><a name="tsa"></a>Time-synchronous averaging</h3>
-<p>A gearbox has several shafts, each with its own gears, and their lines crowd the spectrum. <b>Time-synchronous
-averaging</b> <cite>mcfadden-1987</cite> picks out one shaft. The record is resampled at equal steps of that
-shaft's angle, as for order tracking, cut into whole revolutions, and the revolutions are averaged. What
-repeats every turn of that shaft (its orders, its gears' mesh and their sidebands) survives. Everything else
-(the other shafts, the bearings, which are not locked to the shaft, and the noise) averages away, its
-amplitude falling as <m>1/√N</m> for <m>N</m> revolutions. The 4 s record holds 119 whole revolutions, which
-would cut the noise by √119 = 10.9. Subtracting the mesh's harmonics from the average then leaves a
-<i>residual</i>, in which a cracked tooth shows as one local event per revolution. This page doesn't average:
-its spectra are of the raw record.</p>
+<p>A gearbox has several shafts, and their lines crowd the spectrum. <b>Time-synchronous averaging</b>
+<cite>mcfadden-1987</cite> picks out one: the record is resampled at equal steps of that shaft's angle, cut
+into whole revolutions, and the revolutions averaged. What repeats every turn of that shaft (its orders, its
+gears' mesh and sidebands) survives; the rest, the bearings included, averages away as <m>1/√N</m> for
+<m>N</m> revolutions. The page doesn't average, but its 4 s of record hold 119 revolutions, which would cut the
+noise by √119 = 10.9.</p>
 
 <h3><a name="shaft-faults"></a>Misalignment and looseness</h3>
 <p>Not every fault has a frequency of its own. The shaft's own orders carry the commonest ones, and they are
@@ -128,8 +134,8 @@ the coupling move about 180° out of phase. Angular misalignment shows most in t
 with half-orders (½X, 1½X), because the part rattles, clipping the motion each turn. A clipped waveform's
 spectrum is rich in harmonics, as a cracked tooth's is in sidebands.</li>
 </ul>
-<p>The page's run-up has an unbalance and a misalignment driving one casing mode: the 1X peaks as it crosses
-the mode at 40 Hz (2400 rpm), and the 2X at half that speed.</p>
+<p>On the page, the shaft's unbalance and a misalignment both drive the casing's 40 Hz mode: on a run-up the
+1X peaks as it crosses the mode (about 2400 rpm), and the 2X at half that speed.</p>
 
 <h3><a name="crack"></a>A cracked shaft</h3>
 <p>A fatigue crack grows across a shaft from its surface, often where the bending stress is highest, at
@@ -179,6 +185,10 @@ sign.</li>
 <p>Held open, as a sawn notch, the crack has no 3X and twice the 2X, 75.3 µm at 775 rpm: it is then an
 asymmetric shaft. The 2X and 3X grow fast with the depth: 20%, 30%, 40% and 50% through, the 2X peaks at
 9.5, 21.8, 37.6 and 51.5 µm.</p>
+<p><b>On the page.</b> The page's shaft is this rotor, and its cracked shaft is this crack. Run up from 500 to
+2000 rpm in 15 s (the cracked shaft trial), the probes' 1X, 2X and 3X peak at about 1590, 810 and 540 rpm, each
+a little past the steady 1562, 783 and 522: a run-up reads a resonance late, as a fast one did on the casing's
+mode.</p>
 
 <h3><a name="newkirk"></a>A rub that bows the shaft: the Newkirk effect</h3>
 <p>A <a href="page:stability_page#rub">rub</a>'s friction heats the shaft where it touches, and a shaft
@@ -200,6 +210,35 @@ heals itself. So the effect depends on which side of the critical the rotor runs
 the critical, grows from 10 µm past 100 µm in 15 s, its lag growing from 13° to 40°. Run at 3200 rpm, the
 bow built going through the critical fades to 2.4 µm, and the disk runs at 5.9 µm. On a machine, a 1X vector
 that spirals against the spin while the machine runs steadily, below its critical, is the sign.</p>
+<p>The page's rub is this ring. At 1300 rpm the probes' 1X starts at about 12 µm and spirals out against the
+spin, faster and faster, until about 20 s in the shaft's whirl passes 0.5 mm and the protection trips the
+machine, as a real one's would.</p>
+
+<h3><a name="morton"></a>A journal that bows the shaft: the Morton effect</h3>
+<p>A shaft can bow itself with no rub at all. Whirling once a turn, a journal in its oil film keeps one side,
+its high spot, nearest the bearing's wall. There the film is thinnest and shears hardest, so that side runs
+hotter than the far side, and the shaft bows toward it <cite>keogh-morton-1993</cite>. The bow moves the
+whirl, and the whirl moves the hot spot. Write the bow at the disk as a complex <m>b<sub>M</sub></m> (its
+size, and its angle from the shaft's mark) and the journal's high spot as <m>z<sub>A</sub></m>. The hot spot
+lags the high spot by <m>χ<sub>M</sub></m> against the spin, and the bow follows it with a lag
+<m>τ<sub>M</sub></m>, settling to <m>a<sub>M</sub></m> times it:</p>
+<eq>\tau_M\dot{b}_M = a_M e^{-i\chi_M} z_A - b_M</eq>
+<p>The heating grows with the speed, so <m>a<sub>M</sub></m> does too. The thermal lag is far slower than the
+whirl, so the journal's whirl is the steady response at each moment: the unbalance's <m>z<sub>u</sub></m>
+plus <m>H<sub>A</sub>b<sub>M</sub></m>, the journal's response to a unit bow at the disk. Put in, the bow's
+own term is <m>(λ<sub>M</sub> − 1)b<sub>M</sub></m> with the loop's gain</p>
+<eq>\lambda_M = a_M e^{-i\chi_M} H_A</eq>
+<p>While <m>Re λ<sub>M</sub></m> &lt; 1 the bow spirals in and settles at
+<m>a<sub>M</sub>e<sup>−iχ<sub>M</sub></sup>z<sub>u</sub>/(1 − λ<sub>M</sub>)</m>. Past it the spiral grows, at
+<m>Re(λ<sub>M</sub> − 1)/τ<sub>M</sub></m>, and turns against the spin: the same 1X spiral as Newkirk's, from
+the bearing.</p>
+<p>On the page's shaft, with <m>τ<sub>M</sub></m> = 10 s (a real journal's is minutes), the onset is at 1294
+rpm. At 1100 rpm <m>λ<sub>M</sub></m> = 0.45 − 0.34i, and the probes' 1X settles near 11 µm. At 1450 rpm
+<m>λ<sub>M</sub></m> = 1.82 − 3.17i: the bow doubles about every 8.5 s, turning a full circle against the spin
+about every 20 s, and the machine trips about 37 s in. What sets it apart from a rub is where it starts: a
+1X vector that spirals with nothing touching, its rate set by the speed and the bearing's heating, points to
+the bearing. The cures change the journal's heating (a different bearing, cooler oil) or how far its bow
+moves the whirl.</p>
 
 <h3><a name="severity"></a>Severity and trends</h3>
 <p>How much vibration is too much is set by standards. <b>ISO 20816</b> <cite>iso-20816-3</cite> judges
@@ -208,9 +247,10 @@ frequencies alike in damage, where displacement favors the low and acceleration 
 four zones: A for new machines, B acceptable for long running, C for limited running, and D, damaging. The
 zones' boundaries depend on the machine's size and on its support. For a 15 to 300 kW machine on a rigid
 support they are 1.4, 2.8 and 4.5 mm/s.</p>
-<p>The page's healthy gearbox has, in velocity, 1X at 0.3 m/s²/(2π × 29.95 Hz) = 1.594 mm/s peak, 1.127 mm/s
-RMS. Its 2X adds 0.188 mm/s, the three mesh harmonics 0.139, 0.028 and 0.007 mm/s, and the noise
-0.099 mm/s over 10 to 1000 Hz. Together, as the root of the sum of squares: 1.16 mm/s RMS, zone A. The mesh,
+<p>The page's healthy gearbox has, in velocity, 1X at 0.450 m/s²/(2π × 29.95 Hz) = 2.389 mm/s peak,
+1.689 mm/s RMS: the casing's 40 Hz mode lifts the unbalance's push, 0.354 m/s², by 1.27, as the speed is 0.749
+of the mode's. Its 2X adds 0.338 mm/s, the three mesh harmonics 0.139, 0.028 and 0.007 mm/s, and the noise
+0.099 mm/s over 10 to 1000 Hz. Together, as the root of the sum of squares: 1.73 mm/s RMS, zone B. The mesh,
 the largest line in acceleration, hardly counts in velocity.</p>
 <p>A monitoring program <b>trends</b> what it measures: the overall level, and the bands that mean
 something (1X, 2X, the mesh, the envelope at BPFO). A level in zone B is not the whole story: a steady
@@ -219,22 +259,35 @@ significant, up or down, which is 0.7 mm/s for the machine above. Alarms are set
 baseline, and a trip near the top of zone C.</p>
 
 <h3><a name="worked-example"></a>Worked example: the healthy gearbox</h3>
-<p>The page opens on the healthy gearbox. Every number here is read off its tabs or worked from its
-settings.</p>
+<p>Start the page as it opens, the healthy gearbox (or its trial), and pause it at 6 s. Every number here is
+read off its tabs or worked from its settings.</p>
 <ol>
 <li><b>The lines.</b> The shaft at 29.95 Hz meshes 27 teeth at <m>f<sub>m</sub></m> = 808.65 Hz, with
-harmonics at 1617.3 and 2425.95 Hz. The spectrum reads 0.301 and 0.102 m/s² at 1X and 2X, and 1.001,
-0.399 and 0.149 m/s² at the mesh's three harmonics, against the model's 0.3, 0.1, 1.0, 0.4 and 0.15: the
-flat-top window reads a tone's amplitude wherever it falls between the 2.5 Hz lines.</li>
+harmonics at 1617.3 and 2425.95 Hz. The spectrum reads 0.450 and 0.180 m/s² at 1X and 2X, and 0.999,
+0.399 and 0.152 m/s² at the mesh's three harmonics. The model's are 0.4495 and 0.180 at 1X and 2X (the casing's
+low mode's response to the unbalance and the misalignment), and 1, 0.4 and 0.15 at the mesh: the flat-top
+window reads a tone's amplitude wherever it falls between the 2.5 Hz lines.</li>
 <li><b>The bearing.</b> The 6205's defect frequencies, from its geometry: FTF = 11.93, BPFO = 107.4,
 BPFI = 162.2 and 2 BSF = 141.2 Hz. None shows: the bearing is healthy.</li>
-<li><b>The kurtosis.</b> The record's is 2.40, below a Gaussian's 3, since a sum of steady sines is
+<li><b>The kurtosis.</b> The record's is 2.49, below a Gaussian's 3, since a sum of steady sines is
 flatter-topped than noise. An impacting bearing would raise it (see the outer race defect).</li>
-<li><b>Severity.</b> 1.16 mm/s RMS in velocity over 10 to 1000 Hz, almost all of it the 1X: zone A for a
-medium machine on a rigid support.</li>
+<li><b>Severity.</b> 1.73 mm/s RMS in velocity over 10 to 1000 Hz, almost all of it the 1X: zone B for a
+medium machine on a rigid support, fine for long running.</li>
 <li><b>Averaging.</b> Time-synchronous averaging over its 119 revolutions would leave the noise's
 0.2 m/s² RMS at 0.018 m/s².</li>
 </ol>
+
+<h3><a name="computing"></a>How the page computes it</h3>
+<p>The shaft is the Jeffcott rotor's run, stepped by the exact update as on that page, its speed ramping at
+1000 rpm a second toward the box's. Each step feeds the casing the shaft's angle and speed, and the casing
+samples them at 20,480 Hz, so the gears turn with the shaft whatever its speed does. Its low mode is stepped
+by the exact first-order-hold update, and its resonance's ring by impulse invariance (exact for the strikes,
+which land on samples). A strike comes each time the defect's count, the defect frequency over the shaft's
+times the turns, passes the next whole number, its spacing scattered by the balls' slip. The mesh, the gear
+fault's modulation and the noise are added sample by sample. Every filter keeps its state from step to step,
+so a live change rings on from where the casing was. For the run-up's maps the record is low-passed at 400 Hz
+and kept at 2048 Hz. A rub's heat, or the film's, bows the shaft through its first-order lag, updated
+exactly over chunks a small fraction of its time constant long, the bow held over each.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
 <p>Each of these sets up the machine and sets it running (Things to try, under the controls).</p>
@@ -250,6 +303,7 @@ band-pass round a resonance and look at the envelope's.</li>
 <li>Time-synchronous averaging keeps one shaft's orders and averages the rest away.</li>
 <li>A crack is a hinge the weight opens and shuts as the shaft turns: it drives 2X and 3X, and a 3X at a third of a critical points to it.</li>
 <li>A rub heats the shaft on one side and bows it: below the critical the bow feeds the rub, and the 1X spirals against the spin (the Newkirk effect).</li>
+<li>A journal's film can heat it unevenly and bow it with nothing touching: past an onset speed the 1X spirals the same way (the Morton effect).</li>
 <li>Severity is judged in RMS velocity against zones; a change from a machine's own baseline matters as much as
 the zone.</li>
 </takeaways>
@@ -257,4 +311,4 @@ the zone.</li>
 <reading>randall-2011</reading>
 
 <h3><a name="notation"></a>Notation</h3>
-<notation>diag_machine Q zeta modulation bearing_geom bearing_freqs diag_envelope cepstrum_c tsa_n crack crack_stations phi_turn Omega_spin one_x rub_friction stator_ring newkirk</notation>
+<notation>diag_machine Q zeta modulation bearing_geom bearing_freqs diag_envelope cepstrum_c tsa_n crack crack_stations phi_turn Omega_spin one_x rub_friction stator_ring newkirk morton</notation>

@@ -1,40 +1,36 @@
 """Machinery diagnostics: order tracking under a run-up, gear-mesh sidebands, bearing defects by envelope
 analysis, and the cepstrum.
 
-The *Machinery diagnostics* page's casing: an accelerometer on a gearbox's casing, its signal synthesized. The
-page runs the live casing (below); the steady `Machine`, its `record` and the `RunUp` are what its notes work
-from.
+The *Machinery diagnostics* page's casing: an accelerometer on a gearbox's casing, its signal synthesized as
+the live machine's shaft turns (`view_models/live_machine.py` runs it).
 
-- A steady `Machine`: the shaft's 1X and 2X, the pinion's mesh (`teeth` × the shaft's speed, three harmonics),
+- The casing (`Casing`, `CasingStepper`): the pinion's mesh (`teeth` × the shaft's speed, three harmonics),
   modulated by a gear fault (`GearFault`: an eccentric pinion modulates it once a turn, a cracked tooth gives a
-  short kick once a turn), and a rolling bearing's defect (`BearingFault`): an impact each time a ball meets it, at
+  short kick once a turn); a rolling bearing's defect (`BearingFault`), an impact each time a ball meets it, at
   the `Bearing`'s defect frequencies, each ringing the casing's resonance (impulse invariance: a sample-aligned
   impulse through the two-pole filter is the resonance's exact response), the spacing jittered by the balls'
-  slip, the impacts' size modulated by the load zone for an inner-race or ball defect. Then white noise.
-- A run-up (`run_up`): the shaft's speed rising linearly, its unbalance (∝ Ω²) and misalignment (2X) driving one
-  casing mode, stepped by the exact FOH update (`foh_discretize`, as a transfer function through `lfilter`); the
-  tachometer's angle is exact. `order_map` resamples the record at equal angles (computed order tracking: a
-  cubic spline of the record at the angles' times) and takes each block's spectrum, so an order stays on one
-  line; `frequency_map` is the plain short-time spectrum against the speed, where it fans out.
+  slip, the impacts' size modulated by the load zone for an inner-race or ball defect; the shaft's 1X and 2X on
+  the casing's low mode (the exact FOH update, `foh_discretize`, as a transfer function through `lfilter`, its
+  state carried from feed to feed); then white noise. It is sampled from the shaft's own angle and speed
+  (`hermite_angle`, exact while the speed ramps linearly); a hammer's `knock` rings both modes. `Decimator`
+  low-passes the record and keeps it at RUN_FS for the run-up's maps.
+- `order_map` resamples a run-up's record at equal angles (computed order tracking: a cubic spline of the record
+  at the angles' times) and takes each block's spectrum, so an order stays on one line (`PER_REV` samples a
+  turn, past the mesh at order 27, so it never aliases into the orders); `frequency_map` is the plain
+  short-time spectrum against the speed, where it fans out.
 - `envelope_spectrum`: band-pass round the resonance, the Hilbert envelope, its spectrum: the impacts' rate shows
   up there though it is buried in the plain spectrum. `cepstrum`: the inverse transform of the log power
   spectrum, where a family of lines spaced Δf becomes one peak at quefrency 1/Δf.
-- The live machine's casing (`Casing`, `CasingStepper`; `view_models/live_machine.py` runs it): the same signal,
-  sampled as the shaft turns, from the shaft's own angle and speed (`hermite_angle`, exact while the speed ramps
-  linearly). The shaft's 1X and 2X come from the casing's low mode (the FOH update, its state carried from feed
-  to feed), the impacts from the resonance's ring (impulse invariance), the mesh and the misalignment growing as
-  the speed squared; a hammer's `knock` rings both. `Decimator` low-passes the record and keeps it at RUN_FS for
-  the run-up's maps (`order_map` then wants 64 samples a turn, so the mesh never aliases into its orders).
 
 Working on it
 -------------
-A synthesized gearbox: a sample-aligned impulse through `ring_filter` is the resonance's exact response; a
-run-up's casing mode is the FOH update as a transfer function through `lfilter`; `order_map` resamples by a
+A synthesized gearbox: a sample-aligned impulse through `ring_filter` is the resonance's exact response; the
+casing's low mode is the FOH update as a transfer function through `lfilter` (`mode_filter`); `order_map` resamples by a
 cubic spline at equal angles, its blocks equal in angle, so the page shows the block nearest each of equally
 spaced speeds.
 `CasingStepper.feed` keeps every filter's state and the impacts' count between feeds, so a record is one run
 whatever the chunks; `tests/test_live_machine.py` checks it, the lines against `Casing.steady` and the mesh's
-sizes, and a run-up's tracked orders.
+sizes, and a run-up's tracked orders; `tests/test_diagnostics.py` the filters, the spectra and the order map.
 """
 
 from __future__ import annotations
@@ -52,13 +48,11 @@ from .foh import foh_discretize
 from .signals import Window, spectrum
 
 TWO_PI = 2.0 * math.pi
-FS = 20480.0  # Hz, the steady record's sample rate
-DURATION = 4.0  # s
+FS = 20480.0  # Hz, the accelerometer's sample rate
 BLOCK = 8192  # the spectra's block (2.5 Hz lines at FS)
 MESH_HARMONICS = (1.0, 0.4, 0.15)  # m/s², the mesh's harmonics
-SHAFT = (0.3, 0.1)  # m/s², 1X and 2X
 RUN_FS = 2048.0  # Hz, the run-up's sample rate
-PER_REV = 32  # samples per revolution after resampling (orders up to 16)
+PER_REV = 64  # samples per revolution after resampling (orders up to 32, past the mesh at 27)
 REVS = 8  # revolutions per order block (1/8-order lines)
 
 
@@ -97,39 +91,7 @@ class Bearing:
         }
 
 
-@dataclass(frozen=True)
-class Machine:
-    speed: float = 29.95  # Hz, the shaft's (1797 rpm)
-    teeth: int = 27
-    gear: GearFault = GearFault.NONE
-    gear_severity: float = 0.3  # the modulation's depth
-    bearing_fault: BearingFault = BearingFault.NONE
-    impact: float = 3.0  # m/s², each impact's peak response
-    bearing: Bearing = Bearing()
-    resonance: float = 3000.0  # Hz, the casing's mode the impacts ring
-    zeta: float = 0.05
-    slip: float = 0.01  # the impacts' spacing scatters by this share
-    noise: float = 0.2  # m/s² RMS
-    seed: int = 1
-
-    @property
-    def mesh_hz(self) -> float:
-        return self.teeth * self.speed
-
-    def defect_hz(self) -> float:
-        """The rate the impacts come at: BPFO, BPFI, or twice BSF (a ball defect meets both races)."""
-        f = self.bearing.frequencies(self.speed)
-        return {BearingFault.OUTER: f["BPFO"], BearingFault.INNER: f["BPFI"], BearingFault.BALL: 2 * f["BSF"]}.get(
-            self.bearing_fault, 0.0
-        )
-
-    def modulation_hz(self) -> float:
-        """What modulates the impacts: the shaft for an inner-race defect, the cage for a ball's."""
-        f = self.bearing.frequencies(self.speed)
-        return {BearingFault.INNER: self.speed, BearingFault.BALL: f["FTF"]}.get(self.bearing_fault, 0.0)
-
-
-def gear_modulation(machine: Machine | Casing, theta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def gear_modulation(machine: Casing, theta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(amplitude factor, phase) of the mesh at the shaft's angles: once a turn for an eccentric pinion, a pulse
     a tooth wide for a cracked tooth (at θ = 0)."""
     s = machine.gear_severity
@@ -152,47 +114,6 @@ def ring_filter(resonance: float, zeta: float, fs: float) -> tuple[np.ndarray, n
     t_peak = math.atan(math.sqrt(1 - zeta * zeta) / zeta) / wd
     peak = math.exp(-zeta * wn * t_peak) * math.sin(wd * t_peak)
     return np.array([0.0, r * math.sin(wd / fs)]) / peak, np.array([1.0, -2 * r * math.cos(wd / fs), r * r])
-
-
-def impacts(machine: Machine, n: int, fs: float, rng: np.random.Generator) -> np.ndarray:
-    """The bearing's impacts as a train of sample-aligned impulses, each scaled by the load it meets."""
-    out = np.zeros(n)
-    rate = machine.defect_hz()
-    if rate <= 0:
-        return out
-    count = int(n / fs * rate) + 2
-    spacing = (1 + machine.slip * rng.standard_normal(count)) / rate
-    times = rng.uniform(0, 1 / rate) + np.cumsum(spacing)
-    times = times[times < (n - 1) / fs]
-    size = np.ones(times.size)
-    fm = machine.modulation_hz()
-    if fm > 0:  # the defect passes through the load zone once a turn (of the shaft, or of the cage)
-        size = 0.2 + 0.8 * 0.5 * (1 + np.cos(TWO_PI * fm * times))
-    np.add.at(out, np.rint(times * fs).astype(int), size)
-    return out
-
-
-@dataclass(frozen=True)
-class Record:
-    t: np.ndarray
-    x: np.ndarray  # m/s²
-    fs: float
-    theta: np.ndarray  # the shaft's angle (rad), from the tachometer
-
-
-def record(machine: Machine, duration: float = DURATION, fs: float = FS) -> Record:
-    n = round(duration * fs)
-    t = np.arange(n) / fs
-    rng = np.random.default_rng(machine.seed)
-    theta = TWO_PI * machine.speed * t
-    x: np.ndarray = SHAFT[0] * np.cos(theta + 0.3) + SHAFT[1] * np.cos(2 * theta + 1.1)
-    amp, phase = gear_modulation(machine, theta)
-    for h, a in enumerate(MESH_HARMONICS, start=1):
-        x += a * amp * np.cos(h * (machine.teeth * theta + phase) + 0.7 * h)
-    num, den = ring_filter(machine.resonance, machine.zeta, fs)
-    x += machine.impact * scipy.signal.lfilter(num, den, impacts(machine, n, fs, rng))
-    x += machine.noise * rng.standard_normal(n)
-    return Record(t, x, fs, theta)
 
 
 def amplitude_spectrum(x: np.ndarray, fs: float, block: int = BLOCK):
@@ -245,34 +166,6 @@ def sidebands(
 
 
 # ------------------------------------------------------------- the run-up
-@dataclass(frozen=True)
-class RunUp:
-    start: float = 10.0  # Hz
-    end: float = 70.0  # Hz
-    duration: float = 20.0  # s
-    mode: float = 40.0  # Hz, the casing's mode
-    zeta: float = 0.03
-    unbalance: float = 2e-4  # m: the 1X force per unit mass is this × Ω²
-    misalignment: float = 2.0  # m/s², the 2X force per unit mass
-    noise: float = 0.05  # m/s² RMS
-    seed: int = 1
-
-    def speed(self, t: np.ndarray) -> np.ndarray:
-        return self.start + (self.end - self.start) * np.asarray(t) / self.duration
-
-    def angle(self, t: np.ndarray) -> np.ndarray:
-        t = np.asarray(t)
-        return TWO_PI * (self.start * t + (self.end - self.start) * t * t / (2 * self.duration))
-
-    def steady(self, order: int, speed: np.ndarray) -> np.ndarray:
-        """The order's steady-state acceleration amplitude at each shaft speed (Hz): what an infinitely slow
-        run-up would track."""
-        w = TWO_PI * order * np.asarray(speed, dtype=float)
-        wn = TWO_PI * self.mode
-        force = self.unbalance * (TWO_PI * np.asarray(speed)) ** 2 if order == 1 else self.misalignment
-        return force * w * w / np.abs(wn * wn - w * w + 2j * self.zeta * wn * w)
-
-
 def mode_filter(mode: float, zeta: float, fs: float) -> tuple[np.ndarray, np.ndarray]:
     """(b, a): the casing's acceleration per unit force/mass, the exact FOH update (the force linear between
     samples) as a transfer function. With s' = A s + B u, y = C s + u, and v = s − Γ1 u:
@@ -293,18 +186,6 @@ class RunRecord:
     theta: np.ndarray
     speed: np.ndarray
     fs: float
-
-
-def run_up(run: RunUp, fs: float = RUN_FS) -> RunRecord:
-    n = round(run.duration * fs) + 1
-    t = np.arange(n) / fs
-    theta = run.angle(t)
-    w = TWO_PI * run.speed(t)
-    u = run.unbalance * w * w * np.cos(theta) + run.misalignment * np.cos(2 * theta + 0.8)
-    b, a = mode_filter(run.mode, run.zeta, fs)
-    x = scipy.signal.lfilter(b, a, u)
-    x += run.noise * np.random.default_rng(run.seed).standard_normal(n)
-    return RunRecord(t, x, theta, run.speed(t), fs)
 
 
 @dataclass(frozen=True)
@@ -381,11 +262,16 @@ class Casing:
 
     def defect_ratio(self) -> float:
         """The impacts a turn of the shaft: BPFO, BPFI or twice BSF over the shaft's speed (0: no defect)."""
-        return Machine(speed=1.0, bearing_fault=self.bearing_fault, bearing=self.bearing).defect_hz()
+        f = self.bearing.frequencies(1.0)
+        return {BearingFault.OUTER: f["BPFO"], BearingFault.INNER: f["BPFI"], BearingFault.BALL: 2 * f["BSF"]}.get(
+            self.bearing_fault, 0.0
+        )
 
     def modulation_ratio(self) -> float:
         """What swells and fades the impacts, a turn of the shaft: 1 for an inner race, FTF/1X for a ball."""
-        return Machine(speed=1.0, bearing_fault=self.bearing_fault, bearing=self.bearing).modulation_hz()
+        return {BearingFault.INNER: 1.0, BearingFault.BALL: self.bearing.frequencies(1.0)["FTF"]}.get(
+            self.bearing_fault, 0.0
+        )
 
     def steady(self, order: int, speed: np.ndarray | float) -> np.ndarray:
         """The shaft's 1X or 2X acceleration amplitude on the casing, steady at each speed (Hz)."""

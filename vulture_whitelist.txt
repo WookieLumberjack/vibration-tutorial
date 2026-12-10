@@ -215,6 +215,3 @@ MAGNETS  # unused variable (course/rotor_builder_trials.py)
 # The Morton loop (core/rotor_modes.py): the theory the live hot journal is held to (tests/test_morton.py) and
 # the notes' Morton section works from.
 morton_loop  # unused function (core/rotor_modes.py)
-# The steady gearbox (core/diagnostics.Machine) the Machinery diagnostics notes work from (#478 Phase 5: the page
-# runs the live casing); its numbers are tests/numbers/test_numbers_diagnostics.py's.
-_.mesh_hz  # unused property (core/diagnostics.py)
