@@ -9,7 +9,8 @@ as long.
 Working on it
 -------------
 The rotor page's analysis (Campbell, stability onset, steady states: `core/rotor_analysis.py`'s `analyse`,
-0.2–6 s) runs in `AnalysisWorker`, a spawned process shared by the pages (`gui/rotor.py`'s `WORKER`), 150 ms
+0.2–6 s) runs in `AnalysisWorker`, a spawned process (no page runs it since the old rotor page went, but
+`--smoke-test` still checks it answers), 150 ms
 after the parameters settle. The page's first goes there too: the constructor starts the worker before building
 anything, so it imports NumPy and SciPy while the page builds, and submits as it ends, so the page opens without
 waiting (~140 ms) and the analysis follows ~0.1 s later. `_poll_analysis` shows it, and a change while a job has

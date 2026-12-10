@@ -63,9 +63,7 @@ def test_fluid_film_bearings_whip_above_twice_the_natural_frequency():
     assert onset.order == pytest.approx(0.5, rel=1e-3)
     assert least_damped(p.system, p.target_rpm / RPM)[0] > 0  # it starts out stable
     zeta, f, _ = least_damped(p.system, 5000.0 / RPM)
-    assert f == pytest.approx(26.3, abs=0.05) and 1 / (-zeta * 2 * math.pi * f) == pytest.approx(
-        quoted("rotor_notes", "0.22"), abs=0.01
-    )
+    assert f == pytest.approx(26.3, abs=0.05) and 1 / (-zeta * 2 * math.pi * f) == pytest.approx(0.22, abs=0.01)
 
 
 def test_long_shaft_needs_its_mass():
@@ -93,7 +91,7 @@ def test_cracked_shaft():
     from vib_tutorial.core.rotor_sweep import probe, steady_vectors
 
     p = PRESETS["Cracked shaft (breathing crack)"]
-    assert p.system.crack.depth == quoted("rotor_notes", "0.4") and p.system.gravity > 0
+    assert p.system.crack.depth == quoted("diagnostics", "40 %") / 100 and p.system.gravity > 0
     assert criticals("Cracked shaft (breathing crack)", forward=True) == [1562, 1574]
     w = np.linspace(300.0, 2000.0, 17001) / RPM
     peaks = []

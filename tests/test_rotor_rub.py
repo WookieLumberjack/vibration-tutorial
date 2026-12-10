@@ -231,7 +231,7 @@ def test_thermal_bow_moves_with_the_heat():
 def test_newkirk_preset_spirals_out_below_the_critical_and_heals_above():
     p = PRESETS["Newkirk effect (thermal bow)"]
     critical = min(w for w, r, _ in campbell(p.system, 3000.0 / RPM).criticals if r > 0) * RPM
-    assert round(p.target_rpm / critical, 2) == quoted("rotor_notes", "0.82")  # running below the critical
+    assert round(p.target_rpm / critical, 2) == quoted("diagnostics", "0.82")  # running below the critical
     sim = RotorSimulator(p.system)
     sim.target = p.target_rpm / RPM
     lags, sizes = [], []
@@ -252,6 +252,6 @@ def test_newkirk_preset_spirals_out_below_the_critical_and_heals_above():
         r = sim.advance(min(0.25, 30.0 - sim.t))
         peak = max(peak, float(np.abs(r.bow).max()))
     assert round(peak * 1e6) == 26
-    assert round(abs(sim.thermal_bow) * 1e6, 1) == quoted("rotor_notes", "2.4") and round(
+    assert round(abs(sim.thermal_bow) * 1e6, 1) == quoted("diagnostics", "2.4") and round(
         abs(one_x(sim, r)) * 1e6, 1
-    ) == quoted("rotor_notes", "5.9")
+    ) == quoted("diagnostics", "5.9")

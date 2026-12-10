@@ -1003,11 +1003,6 @@ class RotorSystem:
             ..., 0
         ]
 
-    @property
-    def sag_varies(self) -> bool:
-        """True if the static sag depends on the speed: a speed-dependent stiffness, or a turning one."""
-        return bool(self.gravity and (self.speed_dependent or self.periodic))
-
     def rest_deflection(self, phase: float = 0.0) -> np.ndarray:
         """Where gravity holds the rotor at rest, its keyphasor mark at angle φ (n_dof,).
 
@@ -1224,8 +1219,8 @@ class RotorSystem:
         C = self._matrices[1]
         return C + self._film_terms(omega)[1] if self.films else C.copy()
 
-    @property
-    def deviatoric(self) -> tuple[np.ndarray, np.ndarray]:
+    @cached_property
+    def _deviatoric(self) -> tuple[np.ndarray, np.ndarray]:
         """(K_c, K_s): an asymmetric shaft's stiffness less its mean is cos 2θ K_c + sin 2θ K_s, θ = φ + α.
 
         Bending toward the stiff axis (at θ) meets Δ k more than the mean stiffness k
@@ -1234,11 +1229,6 @@ class RotorSystem:
         shaft's reduced stiffness all scales with EI, so the modal coordinates
         share the same Δ.
         """
-        Kc, Ks = self._deviatoric
-        return Kc.copy(), Ks.copy()
-
-    @cached_property
-    def _deviatoric(self) -> tuple[np.ndarray, np.ndarray]:
         dk = self.asymmetry * self.shaft_stiffness()
         zero = np.zeros_like(dk)
         return self._blocks(dk, -dk), self._blocks(zero, zero, dk, dk)

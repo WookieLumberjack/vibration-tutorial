@@ -1,4 +1,4 @@
-"""The numbers `theory/jeffcott.html` and `theory/rotor_notes.html` (the old rotor page's) quote, worked out again (see
+"""The numbers `theory/jeffcott.html` quotes, worked out again (see
 `tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call)."""
 
 import math
@@ -160,7 +160,7 @@ def test_rotor_worked_example():
     assert round(e / (2 * zeta)) == 216
     X = synchronous_response(s, np.array([1584 / rpm]))[0, XD]
     assert round(abs(X) * 1e6) == 217 and round(-math.degrees(np.angle(X))) == 88
-    assert abs(216 / 217 - 1) < quoted("rotor_notes", "1 %") / 100  # e/2ζ, within 1 % of the peak
+    assert abs(216 / 217 - 1) < 1 / 100  # e/2ζ, within 1 % of the peak
     first = np.linalg.eigvals(s.state_matrix(3000 / rpm))
     first = first[np.argmin(np.abs(first))]
     assert (round(first.real, 3), round(abs(first.imag), 1)) == (
@@ -173,12 +173,12 @@ def test_rotor_worked_example():
     def squeeze(eps: float) -> float:
         return math.pi * eta * radius * length**3 / (2 * clearance**3 * (1 - eps**2) ** 1.5)
 
-    assert (round(squeeze(0.0)), round(squeeze(quoted("rotor_notes", "0.5")))) == (1571, 2418)
+    assert (round(squeeze(0.0)), round(squeeze(quoted("bearings", "0.5")))) == (1571, 2418)
     assert round(squeeze(0.0) / 100) == 16
     # Rolling bearings: stiffness ∝ load^(1/3) for balls, ^0.1 for rollers.
-    assert round(100 * (2 ** (1 / 3) - 1)) == quoted("rotor_notes", "26 %")
-    assert round(100 * (2**0.1 - 1)) == quoted("rotor_notes", "7 %")
-    assert 1 - quoted("rotor_notes", "0.9") == pytest.approx(0.1)  # a roller's deflection: load^0.9
+    assert round(100 * (2 ** (1 / 3) - 1)) == quoted("bearings", "26 %")
+    assert round(100 * (2**0.1 - 1)) == quoted("bearings", "7 %")
+    assert 1 - quoted("bearings", "0.9") == pytest.approx(0.1)  # a roller's deflection: load^0.9
 
 
 def test_rotor_damping_and_measuring():

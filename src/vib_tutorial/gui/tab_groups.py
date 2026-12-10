@@ -1,78 +1,24 @@
-"""Tabs in groups: a row of group tabs, each with its own row of tabs below.
-
-One row of ten tabs needs ~970 px, far more than a side pane has, so the rotor page
-groups its views. Reach a page through `show_page` and `current_page`, which work
-whichever group it's in, and see through a scroll area put round a page; `changed`
-fires whenever the page showing changes.
-
-Drawing that waits while a tab hides it: `Deferred` (a panel, or one tab), `LazyTabs` (a tab widget's tabs).
+"""Drawing that waits while a tab hides it: `Deferred` (a panel, or one tab), `LazyTabs` (a tab widget's tabs);
+and `PageGroups`, the window's pages in their groups.
 
 Working on it
 -------------
-The rotor page's right pane is `TabGroups` (`gui/tab_groups.py`): five group tabs, each with its own row of
-tabs (ten in one row didn't fit). Reach a view with `tabs.show_page(widget)` and `tabs.current_page()`, not
-`setCurrentWidget`/`currentWidget`: they work across the groups and see through the `ColumnScroll` round the
-Balancing and bearing panels. Those panels draw only while their tab shows, through a `Deferred`
-(`tab_groups.py`): `request()` draws now or marks it stale (`tucked_away`, which checks the tabs above them
-too: a panel that's its group's current tab isn't `isHidden()` while another group shows), and it draws on the
-panel's Show event or `catch_up()` (inside a `coalesce.batch()`, a trial's setup, once at its end) (the page calls it on a tab switch, since a window never shown gets no show
-events). A tab widget's tabs drawn only while they show are a `LazyTabs` (a `Deferred` per tab; `stale(*tabs)`
-after a change): use it, not a hand-kept stale set. They're still built with the page, so the right pane keeps
-their minimum widths. What they keep as state (the bearing panel's load box, the balancing buttons) stays
-outside the deferred part; a test that reads their drawing shows the tab first.
+A panel drawn only while its tab shows is a `Deferred`: `request()` draws now or marks it stale (`tucked_away`,
+which checks the tabs above it too), and it draws on the panel's Show event or `catch_up()` (inside a
+`coalesce.batch()`, a trial's setup, once at its end; a page calls it on a tab switch, since a window never shown
+gets no show events). A tab widget's tabs drawn only while they show are a `LazyTabs` (a `Deferred` per tab;
+`stale(*tabs)` after a change): use it, not a hand-kept stale set. They're still built with the page, so the pane
+keeps their minimum widths. What they keep as state stays outside the deferred part; a test that reads their
+drawing shows the tab first. `tests/test_lazy_tabs.py` checks both.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import TypeGuard
 
 from PySide6 import QtCore, QtWidgets
 
 from . import coalesce
-
-
-class TabGroups(QtWidgets.QTabWidget):
-    changed = QtCore.Signal()  # the page showing changed (either row)
-
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__(parent)
-        self.currentChanged.connect(self.changed)
-
-    def add_group(self, title: str, *pages: tuple[QtWidgets.QWidget, str]) -> None:
-        """A group tab: one page goes in as it is, several get their own row of tabs."""
-        if len(pages) == 1:
-            self.addTab(pages[0][0], title)
-            return
-        inner = QtWidgets.QTabWidget()
-        inner.setDocumentMode(True)  # no second frame inside the first
-        for page, name in pages:
-            inner.addTab(page, name)
-        inner.currentChanged.connect(self.changed)
-        self.addTab(inner, title)
-
-    def show_page(self, page: QtWidgets.QWidget) -> None:
-        """Bring `page` to the front, in its group."""
-        while page is not self:
-            stack = page.parentWidget()  # a tab's page sits in its tab widget's stack
-            assert stack is not None, "the page is in these tabs"
-            tabs = stack.parentWidget()
-            if isinstance(tabs, QtWidgets.QTabWidget) and tabs.indexOf(page) >= 0:
-                tabs.setCurrentWidget(page)
-            page = stack
-
-    def current_page(self) -> QtWidgets.QWidget:
-        page: QtWidgets.QWidget | None = self.currentWidget()
-        if self._is_group(page):
-            page = page.currentWidget()
-        if isinstance(page, QtWidgets.QScrollArea):
-            page = page.widget()
-        assert page is not None, "every group has pages"
-        return page
-
-    def _is_group(self, widget: QtWidgets.QWidget | None) -> TypeGuard[QtWidgets.QTabWidget]:
-        stack = widget.parentWidget() if isinstance(widget, QtWidgets.QTabWidget) else None
-        return stack is not None and stack.parentWidget() is self
 
 
 def tucked_away(widget: QtWidgets.QWidget | None) -> bool:

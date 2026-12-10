@@ -373,11 +373,9 @@ def test_no_page_prints_with_a_g_or_e_format_code():
 def test_numbers_print_one_way():
     """`view_models/text.py` (#316 D8): figures with trailing zeros dropped unless asked, no −0, SI prefixes in
     a range, and the pages' own formatters are calls to it."""
-    from vib_tutorial.course.rotor_readouts import fmt_len
     from vib_tutorial.gui.animation import _fmt_len
     from vib_tutorial.gui.cms_time import _fmt as cms_length
     from vib_tutorial.gui.energy import fmt_energy
-    from vib_tutorial.gui.rotor_rub import _fmt_um
     from vib_tutorial.view_models.duffing import fmt_length, sig3
     from vib_tutorial.view_models.text import entry, fixed, fmt, number, plain
     from vib_tutorial.view_models.torsional import fmt_torque
@@ -389,7 +387,7 @@ def test_numbers_print_one_way():
     assert fmt(1.234e7, "N/m", largest="G", smallest="µ") == "12.3 MN/m" and fmt(1.234e7, "N/m") == "12,300 kN/m"
     assert fmt(1e-10, "m") == "0.1 nm"  # past the smallest prefix: kept at it
     assert fmt_length(0.024) == "24.0 mm" and fmt_length(2.0) == "2.00 m" and fmt_length(2500.0) == "2.50 km"
-    assert fmt_len(2.5e-5) == "25 µm" and fmt_torque(1500.0) == "1.5 kN·m" and fmt_torque(12.0) == "12 N·m"
+    assert fmt_torque(1500.0) == "1.5 kN·m" and fmt_torque(12.0) == "12 N·m"
     # no e-notation (#409 U-17): separators from 10,000, a power of ten only past 10⁹ or below 10⁻⁵
     assert number(7363, 4) == "7363" and number(56_820, 4) == "56,820" and number(1.0343e5, 5) == "103,430"
     assert number(4.62e-7) == "4.62×10⁻⁷" and number(1.2e12) == "1.2×10¹²" and number(2.5e-5) == "0.000025"
@@ -407,7 +405,7 @@ def test_numbers_print_one_way():
         and fixed(2.25, 2) == "2.25"
     )
     # the pages' own (#409 S-13): calls to fmt
-    assert _fmt_um(2.5e-5) == "25 µm" and _fmt_um(0.0012) == "1.2 mm" and cms_length(3e-9) == "3 nm"
+    assert cms_length(3e-9) == "3 nm"
     assert _fmt_len(1.5) == "1.5 m" and _fmt_len(0.02) == "20 mm"
 
 

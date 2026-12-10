@@ -2,6 +2,7 @@
 <a href="page:signals_page#spectrogram">Time and frequency</a>
 <a href="page:torsional_page#gears">Gears and the tooth-pass frequency</a>
 <a href="page:stability_page#waterfall">Reading it from spectra: the waterfall</a>
+<a href="page:stability_page#rub">Rotor–stator rub</a>
 </before>
 <goals page="diagnostics_page">
 <li trial="1" problem="mesh">find a gearbox's mesh frequency and its harmonics;</li>
@@ -15,7 +16,8 @@ their speeds and harmonics (unbalance at 1X, misalignment at 2X). The gears leav
 monitoring reads the spectrum against that list. A fault changes a line, adds new ones, or adds a pattern:
 sidebands, impacts, families of harmonics. This page synthesizes a gearbox's casing acceleration
 <m>x(t)</m> and looks at it four ways. The sections after them cover what a monitoring program does with
-the readings: averaging, the common shaft faults, severity limits and trends.</p>
+the readings: averaging, the common shaft faults (a crack and a rub's bow among them), severity limits and
+trends.</p>
 <p>The machine: a shaft turning at <m>f<sub>r</sub></m> = 29.95 Hz (1797 rpm), a pinion of <m>z</m> = 27
 teeth, a 6205 ball bearing, and an accelerometer on the casing with a resonance at 3 kHz. The record is 4 s
 long, sampled at 20,480 Hz, and its spectra take blocks of 8192 samples, so their lines are
@@ -129,6 +131,76 @@ spectrum is rich in harmonics, as a cracked tooth's is in sidebands.</li>
 <p>The page's run-up has an unbalance and a misalignment driving one casing mode: the 1X peaks as it crosses
 the mode at 40 Hz (2400 rpm), and the 2X at half that speed.</p>
 
+<h3><a name="crack"></a>A cracked shaft</h3>
+<p>A fatigue crack grows across a shaft from its surface, often where the bending stress is highest, at
+a shoulder or a shrink fit. Its depth from the surface is <m>a<sub>c</sub></m>, up to half the shaft's
+diameter.</p>
+<p><b>A hinge.</b> Where it is open, the crack lets the shaft's slope jump across it: <m>Δθ = κM<sub>b</sub></m>
+under a bending moment <m>M<sub>b</sub></m>. Its compliance <m>κ</m> comes from fracture mechanics (Dimarogonas
+and Papadopoulos <cite>dimarogonas-papadopoulos</cite>). Cut the crack into strips across its front, each an
+edge crack in a strip as tall as the shaft there, and add up the energy each releases as the crack grows, from
+its stress intensity factor <m>K<sub>I</sub></m>. Bending that pulls the mouth open (the moment along the
+crack's front) loads every strip. Bending across it loads one half in tension and the other in compression. So
+the crack gives far more one way. For a crack 40% through the Jeffcott rotor's 10 mm shaft,
+<m>κ<sub>o</sub> = 1.45 × 10<sup>−4</sup></m> rad/(N·m) opening it, and <m>κ<sub>a</sub> =
+0.60 × 10<sup>−4</sup></m> across. The figure across counts the strips on the compressed half too, as though
+open. That holds only while the bending that opens the crack (on a horizontal rotor, the weight's) keeps the
+whole front in tension.</p>
+<p>On the shaft the hinge is condensed out onto the stations. Let <m>b<sub>h</sub></m> be the moment at the
+crack per unit of each station's displacement with the shaft whole, and <m>k<sub>h</sub></m> the shaft's
+stiffness against a jump in slope there. The hinge carries the same moment as the shaft, in series, and has
+no mass of its own, so it follows the stations at once. Put back, it takes</p>
+<eq>\frac{b_h b_h^{\mathsf{T}}\,\kappa}{1 + \kappa k_h}</eq>
+<p>off the stations' stiffness: nothing for a crack with no compliance (<m>κ</m> = 0), and
+<m>b<sub>h</sub>b<sub>h</sub><sup>T</sup>/k<sub>h</sub></m> for a free hinge. Open, the crack makes an
+<a href="page:stability_page#asymmetric">asymmetric shaft</a>, its two axes along and across the mouth,
+softened.</p>
+<p><b>Breathing.</b> A real crack is shut most of the time, its faces pressed together, unless the bending
+stretches its side of the shaft. On a horizontal rotor the shaft's weight bends it far more than its vibration
+does (<i>weight dominance</i>, as in Mayes and Davies' model <cite>mayes-davies</cite>), so the weight sets
+it. It is fully open as its mouth turns to the side the sag stretches (the bottom, between the bearings), and
+shut half a turn later. With its mouth at <m>φ + β<sub>c</sub></m> from +x, it is open by</p>
+<eq>\sigma(\varphi) = \tfrac{1}{2}\bigl(1 - \sin(\varphi + \beta_c)\bigr)</eq>
+<p>That opening changes once per revolution, and it multiplies a stiffness that already changes twice per
+revolution. So the stiffness has 1X, 2X and 3X in it, not only the asymmetric shaft's 2X. On a vertical
+rotor nothing opens it: a breathing crack stays shut, invisible.</p>
+<p><b>What it shows.</b> Take the Jeffcott rotor's classic rotor laid horizontal, with a crack 40% through
+the shaft at the disk. On average over a turn it takes 3.6% off the disk's stiffness along its mouth and 1.7%
+across, so the critical speed splits a little, to 1562 and 1574 rpm. The weight then drives three whirls the
+round shaft doesn't have:</p>
+<ul>
+<li>A <b>2X</b>, 37.6 µm at 783 rpm, half the critical speed, as the asymmetric shaft's.</li>
+<li>A <b>3X</b>, 18.6 µm at 522 rpm, a third of it. The asymmetric shaft has none, so a 3X peak at a third
+of the critical on a run-up points to a crack rather than to slots or a keyway.</li>
+<li>A <b>1X</b>: with no unbalance at all, the disk whirls 107 µm at the critical. It adds to the
+unbalance's, so the 1X vector changes as the crack grows: a slowly drifting 1X vector is the other warning
+sign.</li>
+</ul>
+<p>Held open, as a sawn notch, the crack has no 3X and twice the 2X, 75.3 µm at 775 rpm: it is then an
+asymmetric shaft. The 2X and 3X grow fast with the depth: 20%, 30%, 40% and 50% through, the 2X peaks at
+9.5, 21.8, 37.6 and 51.5 µm.</p>
+
+<h3><a name="newkirk"></a>A rub that bows the shaft: the Newkirk effect</h3>
+<p>A <a href="page:stability_page#rub">rub</a>'s friction heats the shaft where it touches, and a shaft
+hotter on one side grows longer there and bows toward it. Newkirk <cite>newkirk-1926</cite> saw what follows:
+below the critical speed the disk's high spot is close to its heavy spot, so the rub heats the high spot, the
+bow pushes the high spot further out, the rub gets harder, and the vibration grows without limit. The heat is
+the drag's work on the slip, <m>P<sub>h</sub> = μF<sub>N</sub>(R<sub>d</sub>Ω + v<sub>t</sub>)</m>, taken on
+the shaft where it touches, and the bow <m>δ<sub>T</sub></m> at the disk follows it with a first-order
+lag:</p>
+<eq>\tau_T\dot{\delta}_T = a_T P_h - \delta_T</eq>
+<p><m>a<sub>T</sub></m> is the bow per watt once it has settled, <m>τ<sub>T</sub></m> how slowly it does. The
+bow loads the shaft as a residual bow does, turning with it. Because the rotor's response lags the bow a
+little, each turn of the loop moves the high spot a little behind the hot spot: the 1X vector grows and turns
+<b>against</b> the spin, its lag growing, the <b>Newkirk spiral</b>. Above the critical the rotor's response
+to the bow is nearly opposite to it: the bow pulls the high spot away from the hot spot, the rub eases, and it
+heals itself. So the effect depends on which side of the critical the rotor runs, not on how hard it rubs.</p>
+<p>On the classic rotor with a seal ring 15 µm round the disk, set 10 µm low (<m>a<sub>T</sub></m> =
+120 µm/W, <m>τ<sub>T</sub></m> = 5 s, much faster than a real shaft's minutes), the 1X at 1300 rpm, 0.82 of
+the critical, grows from 10 µm past 100 µm in 15 s, its lag growing from 13° to 40°. Run at 3200 rpm, the
+bow built going through the critical fades to 2.4 µm, and the disk runs at 5.9 µm. On a machine, a 1X vector
+that spirals against the spin while the machine runs steadily, below its critical, is the sign.</p>
+
 <h3><a name="severity"></a>Severity and trends</h3>
 <p>How much vibration is too much is set by standards. <b>ISO 20816</b> <cite>iso-20816-3</cite> judges
 machines by the RMS velocity on their bearing housings, over 10 to 1000 Hz. Velocity weights low and high
@@ -176,6 +248,8 @@ pairs mean amplitude and phase modulation together.</li>
 band-pass round a resonance and look at the envelope's.</li>
 <li>The cepstrum turns a family of equally spaced lines into one peak at 1/spacing.</li>
 <li>Time-synchronous averaging keeps one shaft's orders and averages the rest away.</li>
+<li>A crack is a hinge the weight opens and shuts as the shaft turns: it drives 2X and 3X, and a 3X at a third of a critical points to it.</li>
+<li>A rub heats the shaft on one side and bows it: below the critical the bow feeds the rub, and the 1X spirals against the spin (the Newkirk effect).</li>
 <li>Severity is judged in RMS velocity against zones; a change from a machine's own baseline matters as much as
 the zone.</li>
 </takeaways>
@@ -183,4 +257,4 @@ the zone.</li>
 <reading>randall-2011</reading>
 
 <h3><a name="notation"></a>Notation</h3>
-<notation>diag_machine Q zeta modulation bearing_geom bearing_freqs diag_envelope cepstrum_c tsa_n</notation>
+<notation>diag_machine Q zeta modulation bearing_geom bearing_freqs diag_envelope cepstrum_c tsa_n crack crack_stations phi_turn Omega_spin one_x rub_friction stator_ring newkirk</notation>

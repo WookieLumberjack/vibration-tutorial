@@ -1,6 +1,7 @@
 <before>
 <a href="page:rotor_page#classic">The Jeffcott rotor: the classic case</a>
-<a href="page:stability_page#cross-coupling">On the page: whirls that grow by themselves</a>
+<a href="page:stability_page#cross-coupling">Whirls that grow by themselves</a>
+<a href="page:stability_page#oil-whip">Oil whirl and oil whip</a>
 </before>
 <goals page="bearings_page">
 <li trial="2" problem="eccentricity">see the journal climb its locus toward the center as the speed rises;</li>
@@ -8,41 +9,269 @@
 <li trial="6" problem="magnet-gain">find the least gain that holds a journal between its magnets.</li>
 </goals>
 <h2>Bearings</h2>
-<p>The Rotor stability page's rotor, the Jeffcott rotor, is run here for what its bearings do. There its
-plain journal bearings were a pair of springs and dampers that changed with the speed, and their oil
-drove its whip. Here one journal is drawn in its bearing, the clearance magnified, and the bearing is
-handled as it runs: an oil film's length, diameter, clearance and viscosity, or a magnetic bearing's
-gains, bias current and amplifier.</p>
-<p>The page's own notes on the theory come with its next revision. Until then the theory is in the old
-rotor page's notes, later in the course: <a href="page:rotor_old_page#bearings">The bearings</a>.</p>
+<p>The Rotor stability page's rotor, the Jeffcott rotor, runs here for what its bearings do. There its plain
+journal bearings were a pair of springs and dampers that changed with the speed, and their oil drove its whip.
+Here one journal is drawn in its bearing, the clearance magnified, and the bearing is handled as it runs: an
+oil film's length, diameter, clearance and viscosity, or a magnetic bearing's gains, bias current and
+amplifier. These notes take the oil film first, then the magnetic bearing, then, a paragraph each, the
+bearings the page doesn't model. How the page computes it, a worked example on the defaults and the
+<i>Things to try</i> follow, and the notation is listed last.</p>
 
-<h3><a name="film"></a>On the page: the fluid-film bearing</h3>
-<p>Journal A is drawn in its bearing, end on, the shaft turning counterclockwise, the gap magnified so
-the journal touches the bore when its center is a whole clearance off. Round it is the film's pressure
-at the bearing's middle: highest just past where the gap is narrowest, none where the oil would be
-pulled apart. Beside it the journal is cut free: the bearing's push, the shaft's, its weight and your
-own.</p>
+<h2><a name="film"></a>1. The fluid-film bearing</h2>
+
+<h3>How an oil film holds a journal</h3>
+<p>A plain journal bearing has no balls or rollers. The journal turns in a sleeve a little larger than
+itself, and the gap, the radial clearance <m>c<sub>r</sub></m> (a thousandth or two of the radius), is full of
+oil. Turning, the journal drags the oil round with it into the narrowing side of the gap. The oil, squeezed,
+rises in pressure and holds the journal off the sleeve. Reynolds' equation <cite>reynolds-1886</cite> gives
+that pressure. In a bearing short beside its diameter (<m>L<sub>b</sub>/D<sub>b</sub></m> up to about ½) the
+oil escapes mostly out of the ends, and the pressure is a parabola along the bearing: <b>short-bearing</b>
+(Ocvirk) theory <cite>ocvirk-1952</cite>. Where the pressure would go below zero the oil cavitates instead,
+so only the half of the film that narrows carries load (the <m>π</m>-film).</p>
+<p>At rest the journal lies on the bottom of its clearance. As the speed rises the film lifts it. Since the
+film's pressure peaks ahead of the thinnest point, it also pushes the journal <b>sideways</b>, the way the
+shaft spins. The journal settles off the load line by the <b>attitude angle</b> <m>χ</m>, at an
+<b>eccentricity</b> <m>ε</m>, its offset over <m>c<sub>r</sub></m>. What sets them is the Sommerfeld number
+<cite>sommerfeld-1904</cite>, with the speed <m>N</m> in rev/s and the load <m>W</m>:</p>
+<eq>S = \frac{\mu_{oil} N L_b D_b}{W}\left(\frac{R_b}{c_r}\right)^2</eq>
+<p>In short-bearing theory <m>ε</m> depends only on <m>S(L<sub>b</sub>/D<sub>b</sub>)²</m>, the modified
+Sommerfeld number, or on Ocvirk's <m>S<sub>s</sub> = πS(L<sub>b</sub>/D<sub>b</sub>)²</m>. The film's force
+along the line of centers and across it, balanced against the load, give</p>
+<eq>S_s\,\varepsilon\sqrt{\pi^2(1 - \varepsilon^2) + 16\varepsilon^2} = (1 - \varepsilon^2)^2</eq>
+<eq>\tan\chi = \frac{\pi\sqrt{1 - \varepsilon^2}}{4\varepsilon}</eq>
+<p>The more speed and viscosity, or the less load, the larger <m>S</m>, and the closer the journal to the
+center, at nearly 90° to the load. At the same <m>S</m> = 1, halving <m>L<sub>b</sub></m> moves <m>ε</m> from
+0.32 to 0.60. Every short bearing travels the same path, the <b>locus</b>, only at a different pace.</p>
+<table align='center' width='340' cellspacing='0' cellpadding='0'>
+<tr><td align='center'><img src="fig:attitude"></td></tr>
+<tr><td><i>A plain journal bearing, its clearance much exaggerated. The load W pushes the journal down and the film pushes it sideways, the way it spins. It settles on the locus at the eccentricity ε, at the attitude angle χ from the load line. The film is thinnest along the line of centers.</i></td></tr>
+</table>
+<p>The page's bearings (<m>D<sub>b</sub></m> = 10 mm, <m>L<sub>b</sub></m> = 5 mm, <m>c<sub>r</sub></m> =
+15 µm, oil of <m>μ<sub>oil</sub></m> = 30 mPa·s) each carry half the rotor's weight, 5.9 N. The journal sits
+at <m>ε</m> = 0.815 at 100 rpm, 0.478 at 1000 rpm and 0.248 at 3000 rpm, its thinnest film 11.3 µm there.</p>
+
+<h3><a name="coefficients"></a>Its springs and dampers</h3>
+<p>For small motions about that place the film acts as springs and dampers, eight coefficients:
+<m>f = −KΔq − CΔq̇</m>, with <m>K = (W/c<sub>r</sub>)K̄(ε)</m> and <m>C = (W/(c<sub>r</sub>Ω))C̄(ε)</m>,
+<m>K̄</m> and <m>C̄</m> dimensionless. The film's sideways push makes <m>K</m> far from symmetric: at
+3000 rpm, <m>k<sub>xy</sub></m> = 1.35 MN/m but <m>k<sub>yx</sub></m> = −1.96 MN/m. Its skew part is the
+<a href="page:stability_page#oil-whip">cross-coupling</a> of the Rotor stability page. For the short
+bearing it is exactly</p>
+<eq>k_{xy} - k_{yx} = \tfrac12\Omega(c_{xx} + c_{yy})</eq>
+<p>at every load: the oil swirls at half the shaft's speed, the swirl ratio <m>λ</m> = ½. As the speed rises
+the cross-coupling grows with it, while the direct stiffness and damping level off.</p>
+
+<h3><a name="threshold"></a>A rigid rotor's threshold</h3>
+<p>So a rotor on such bearings has a <b>threshold speed</b>. Lund worked it out <cite>lund-1987</cite> for a
+rigid rotor of mass <m>m<sub>b</sub></m> per bearing. At the threshold it whirls at <m>ω<sub>w</sub></m>,
+neither growing nor decaying, so <m>s = iω<sub>w</sub></m> solves its characteristic equation. The real and
+imaginary parts give</p>
+<eq>m_b\omega_w^2 = K_{eq} = \frac{k_{xx}c_{yy} + k_{yy}c_{xx} - k_{xy}c_{yx} - k_{yx}c_{xy}}{c_{xx} + c_{yy}}</eq>
+<eq>\omega_w^2 = \frac{(K_{eq} - k_{xx})(K_{eq} - k_{yy}) - k_{xy}k_{yx}}{c_{xx}c_{yy} - c_{xy}c_{yx}}</eq>
+<p>A rotor heavier than <m>K<sub>eq</sub>/ω<sub>w</sub>²</m> is unstable. The coefficients change with the
+speed, through <m>ε</m>, so the threshold is searched for: at each speed find <m>ε</m>, the coefficients,
+<m>K<sub>eq</sub></m> and <m>ω<sub>w</sub></m>, and compare. <m>K</m> scales as <m>W/c<sub>r</sub></m> and
+<m>C</m> as <m>W/(c<sub>r</sub>Ω)</m>, so <m>ω<sub>w</sub>/Ω</m> depends on <m>ε</m> alone. For the page's
+bearing, <m>K<sub>eq</sub>/ω<sub>w</sub>²</m> is 230 kg at 1000 rpm (<m>ω<sub>w</sub></m> = 0.52Ω) and
+10.5 kg at 5000 rpm (<m>ε</m> = 0.162, 0.51Ω). Lightly loaded, <m>ω<sub>w</sub></m> tends to half the speed:
+<b>oil whirl</b>. A rigid rotor of 0.6 kg a bearing goes unstable only at 21,316 rpm, whirling at 0.50×.
+Heavily loaded bearings (<m>ε</m> above 0.756) hold a rigid rotor at any speed. That is a result of short-bearing
+theory with the <m>π</m>-film; other bearings and film models put the limit elsewhere.</p>
+
+<h3><a name="whip"></a>On the rotor: oil whip</h3>
+<p>Each film carries its share of the rotor's weight, and its journal settles on the locus. Linearized about
+there, the films' <m>K<sub>f</sub>(Ω)</m> and <m>C<sub>f</sub>(Ω)</m> join the rotor's stiffness and damping,
+and the constant <m>p = W + K<sub>f</sub>q<sub>J</sub></m> joins its loads, so the rotor rests with its
+journals where they settle: that is how the Rotor stability page works out its modes. The films, about
+1 MN/m, are far stiffer than the shaft (38 kN/m at the disk), so the critical speed is close to the
+rigid-bearing one, 1845 rpm against 1854 rpm, and they damp it little (<m>ζ</m> = 0.007).</p>
+<p>A flexible rotor goes unstable much sooner than a rigid one, near twice its first critical speed. At
+3576 rpm the forward whirl starts to grow at 30.5 Hz (0.51×): oil whip, from the bearing itself, not from a
+chosen <m>λ</m>. Past the onset the whirl locks at the rotor's own frequency, not half the speed's, and the
+journal circles close to its wall, where the film's stiffening holds it (trial 4). An unloaded plain bearing
+has no direct stiffness, only the swirl's cross-coupling, so a vertical rotor on them whirls at any speed:
+vertical machines use tilting-pad or preloaded bearings.</p>
+<p>A heavily loaded film resists whirl. Down in its clearance, its direct stiffness and damping outgrow its
+sideways push. So a shorter, looser bearing, carrying the same load on less film, whips later: with
+<m>L<sub>b</sub></m> = 2.5 mm and <m>c<sub>r</sub></m> = 30 µm the onset rises to 7134 rpm, but at 4000 rpm
+the journal sinks to <m>ε</m> = 0.79, its film thinner. That is the design problem: a bearing that whips
+above the running speed with its journal still clear of the wall.</p>
+
+<h3><a name="whole-film"></a>The whole film</h3>
+<p>The linearization holds for small motions about where the journal rests. Off there the film's force is
+far from linear: at <m>ε</m> → 1 the film between journal and wall goes to nothing, and its stiffness and
+damping grow without bound, so a journal never reaches the wall. The short bearing's whole force has a
+closed form too. The film carries pressure over half the bearing, the half where the gap closes, and that
+half turns with the journal's velocity: its speed along the line of centers, and how fast it whirls across
+it against <m>Ω/2</m>. Over it, with <m>ϑ</m> the angle from the line of centers, the force is integrals of
+<m>sin²ϑ</m>, sin <m>ϑ</m> cos <m>ϑ</m> and <m>cos²ϑ</m> over <m>(1 − ε cos ϑ)³</m>. In the angle
+<m>ϑ<sub>e</sub></m> with <m>tan(ϑ<sub>e</sub>/2) = √((1 + ε)/(1 − ε)) tan(ϑ/2)</m>, the eccentric anomaly of
+an orbit, each is a short trigonometric polynomial.</p>
+<p>A journal circling the center at exactly half the speed leaves the film nothing to squeeze or drag, and
+it carries no load at all. That is where oil whirl lives. The film pushes a slower whirl along and holds a
+faster one back, so past twice its natural frequency, where the rotor's whirl is slower than half the
+speed, the film feeds it. The page steps this whole force, so the journal it draws can go anywhere in its
+clearance.</p>
+
+<h3>On the page: the fluid-film bearing</h3>
+<p>Journal A is drawn in its bearing, end on, the shaft turning counterclockwise, the gap magnified so the
+journal touches the bore when its center is a whole clearance off. Round it is the film's pressure at the
+bearing's middle: highest just past where the gap is narrowest, none where the oil would be pulled apart.
+Beside it the journal is cut free: the bearing's push, the shaft's, its weight and your own.</p>
 <p>The <i>Fluid film</i> tab is built by holding speeds. Hold one a second and the journal's place lands
 there, a point per speed; <i>Show the theory</i> draws the short bearing's locus, on which every short
-bearing's journal sits. Under the plot are the film's eight stiffness and damping coefficients where
-the journal is now. Push the journal (press it and drag) and let go: below the onset it spirals back,
-above it the journal whips round its bearing.</p>
+bearing's journal sits. Under the plot are the film's eight stiffness and damping coefficients where the
+journal is now. Push the journal (press it and drag) and let go: below the onset it spirals back, above it
+the journal whips round its bearing.</p>
 
-<h3><a name="magnetic"></a>On the page: active magnetic bearings</h3>
-<p>Switched to magnetic bearings, the journal floats between four electromagnets, each filled as far as
-its coil's current is of twice the bias. The <i>Magnetic</i> tab is built by shaking: shake journal A at
-a frequency, and half a second later the bearing's push back lands as a spring and a damper. <i>Show the
-theory</i> draws the controller's: its damping turns negative where the amplifier lags too much. Too
-little gain and the magnets pull the journal onto its backup bearing, and the run stops.</p>
+<h2><a name="magnetic"></a>2. Active magnetic bearings</h2>
+<p>An active magnetic bearing holds the journal with no contact at all. On each axis two electromagnets face
+each other across the journal, each an air gap <m>h<sub>0</sub></m> from it. Across a gap <m>h</m>, a magnet
+carrying a current <m>i</m> pulls with <m>Λi²/h²</m>, <m>Λ = μ<sub>0</sub>N<sub>c</sub>²A<sub>p</sub>/4</m> for
+<m>N<sub>c</sub></m> turns and pole faces of area <m>A<sub>p</sub></m> (<m>μ<sub>0</sub></m> the permeability
+of free space), so the nearer the journal, the harder it pulls. Both coils carry a bias current
+<m>i<sub>0</sub></m>, and the control current <m>i<sub>c</sub></m> is added to one and taken from the other.
+For small motions the pair's force is</p>
+<eq>f = k_i\,i_c + k_m x,</eq>
+<eq>k_i = \frac{4\Lambda\,i_0}{h_0^2}, \qquad k_m = \frac{4\Lambda\,i_0^2}{h_0^3}</eq>
+<p><m>k<sub>m</sub></m> is a <b>negative stiffness</b>: left alone, the journal falls onto a magnet. The
+force can reach <m>k<sub>i</sub>i<sub>0</sub> = k<sub>m</sub>h<sub>0</sub></m>, where one magnet's current
+runs out: that is the bearing's load capacity. The page's bearing (<m>h<sub>0</sub></m> = 1 mm,
+<m>i<sub>0</sub></m> = 1 A, <m>A<sub>p</sub></m> = 400 mm², <m>N<sub>c</sub></m> = 200) has
+<m>k<sub>m</sub></m> = 20.1 kN/m, <m>k<sub>i</sub></m> = 20.1 N/A and a capacity of 20.1 N.</p>
+<p>A sensor reads <m>x</m>, and a controller sets <m>i<sub>c</sub> = −G<sub>c</sub>(s)x</m> through a power
+amplifier:</p>
+<eq>G_c(s) = \frac{k_p + k_I/s + k_d s/(1 + s/\omega_{lp})}{1 + s/\omega_a}</eq>
+<p>a PID with its derivative filtered at <m>ω<sub>lp</sub></m>, and the amplifier's bandwidth
+<m>ω<sub>a</sub></m>. The bearing then pushes back with <m>−K<sub>mb</sub>(s)x</m>, <m>K<sub>mb</sub> =
+k<sub>i</sub>G<sub>c</sub>(s) − k<sub>m</sub></m>. The proportional gain has to beat the magnets first:
+<m>k<sub>i</sub>k<sub>p</sub> &gt; k<sub>m</sub></m>, so <m>k<sub>p</sub></m> at least
+<m>k<sub>m</sub>/k<sub>i</sub> = i<sub>0</sub>/h<sub>0</sub></m>, 1 A/mm, whatever the magnets' size. At the
+page's 3.5 A/mm, <m>k<sub>i</sub>k<sub>p</sub> − k<sub>m</sub></m> leaves 50.3 kN/m of stiffness, and the
+derivative gives <m>k<sub>i</sub>k<sub>d</sub></m> = 101 N·s/m of damping. The integral makes the stiffness
+infinite at 0 Hz: under a steady load the current keeps growing until the journal is back at the center.
+Holding the journal's 5.9 N takes 0.29 A; without the integral, the proportional gain holds it 117 µm
+low.</p>
+<p>So the bearing's stiffness and damping are not constants but depend on the frequency. At <m>ω</m>,
+<m>K<sub>mb</sub>(iω) = k<sub>mb</sub> + iωc<sub>mb</sub></m>: the spring and damper that would push the same.
+At 100 Hz the page's bearing is a spring of 58.8 kN/m and a damper of 85.9 N·s/m. Where the controller leads
+the motion, <m>c<sub>mb</sub></m> &gt; 0. The integral lags it at low frequency, and the derivative's filter and
+the amplifier lag it at high frequency, so <m>c<sub>mb</sub></m> is positive only in a band: 14.1 to 1297 Hz.
+Outside it the bearing feeds a mode.</p>
+<p>That is how a controller's <b>phase lag</b> destabilizes a rotor. Slow the amplifier to 100 Hz and the
+band closes: the damping is negative at every frequency, and the rotor whirls at 107 Hz, growing, until a
+journal lands on its backup bearing. On a gyroscopic rotor the forward modes rise with the speed, so a mode
+that is damped at rest can cross the band's top as the rotor speeds up, and grow from there.</p>
+<p>The controller has states of its own (the integral, the filter, the current), so the rotor's state grows
+past [<m>q</m>, <m>q̇</m>] by three per axis, <m>x<sub>c</sub></m>. The model is linearized about the
+centered journal and the bias current, with the sensor at the journal. A real bearing also saturates (the
+current cannot pass <m>i<sub>0</sub></m> one way), and its rotor drops onto backup bearings, at half the air
+gap, when control is lost.</p>
+
+<h3>On the page: active magnetic bearings</h3>
+<p>Switched to magnetic bearings, the journal floats between four electromagnets, each filled as far as its
+coil's current is of twice the bias. The <i>Magnetic</i> tab is built by shaking: shake journal A at a
+frequency, and half a second later the bearing's push back lands as a spring and a damper. <i>Show the
+theory</i> draws the controller's: its damping turns negative where the amplifier lags too much. Too little
+gain and the magnets pull the journal onto its backup bearing, and the run stops.</p>
+
+<h2><a name="other-bearings"></a>3. Other bearings, and gears</h2>
+<p><b>Tilting-pad journal bearings.</b> The sleeve is cut into pads, each free to tilt on a pivot behind it.
+A pad's film force always passes through its pivot, so it cannot push the journal sideways the way a plain
+film's pressure peak does: the cross-coupled stiffness that drives oil whip all but vanishes, and the bearing
+stays stable where a plain one whips. Lund <cite>lund-1964</cite> worked out its coefficients pad by pad and
+added them up. The price is more parts, and coefficients that depend on the whirl frequency, through the
+pads' own motion.</p>
+<p><b>Squeeze-film dampers.</b> A rolling bearing's outer race sits in an oil-filled clearance, held
+centered by a spring and kept from spinning. The oil is only squeezed, so it damps without the swirl's
+cross-coupling. For a short damper with a <m>π</m>-film, whirling in a centered circle of eccentricity
+<m>ε</m>, <m>C<sub>sq</sub> = πμ<sub>oil</sub>R<sub>b</sub>L<sub>b</sub>³/(2c<sub>r</sub>³(1 −
+ε²)<sup>3/2</sup>)</m>. A damper 50 mm in radius and 20 mm long, with a 0.2 mm clearance and oil of
+20 mPa·s, gives 1571 N·s/m centered and 2418 N·s/m at <m>ε</m> = 0.5. The film stiffens sharply on large
+orbits, and a heavily unbalanced rotor can jump between a small orbit and a large one
+<cite>childs-1993</cite>.</p>
+<p><b>Rolling-element bearings.</b> Balls or rollers between hardened races are far stiffer than an oil film,
+and they damp little, so a rotor on them takes its damping from elsewhere, often a squeeze-film damper in
+series. A ball touches its race at a point, and Hertz's contact theory <cite>hertz-1882</cite> makes the
+deflection grow as the load to the power 2/3, so the stiffness grows as its cube root: doubling the load
+stiffens it by 26%. A roller's line contact is nearly linear, its deflection growing about as the load to the
+power 0.9, so doubling the load stiffens it by only 7% <cite>harris-kotzalas</cite>. As the balls roll round,
+the number carrying the load changes, so the stiffness varies at the ball-pass frequency: a parametric
+excitation, like the asymmetric shaft's turning stiffness.</p>
+<p><b>Gears: torsion and bending coupled.</b> The Torsional vibration page's gear pair is a spring along the
+line of action (see <a href="page:torsional_page#gears">Gears</a>). That spring's force also pushes each
+gear's shaft sideways, so a torque is also a lateral force on both shafts, and a lateral whirl of either gear
+changes the mesh's compression, and with it the torque. In a geared machine's model the mesh spring joins the
+torsional DOFs to the lateral ones: the two kinds of mode mix, and a torsional resonance can show at the
+bearings, a lateral one in the torque. The course models neither coupling.</p>
+
+<recap problems="">
+<li>A fluid-film bearing's stiffness and damping come from Reynolds' equation and change with the speed; a magnetic bearing's come from its controller.</li>
+</recap>
+
+<h2><a name="computing"></a>How the page computes it</h2>
+<p><b>The run.</b> The rotor is the Rotor stability page's, stepped live by the exact update. Journal A's
+place, velocity, the bearing's push on it and the coils' currents are recorded every frame's samples, and
+everything the page draws or lands is read from that record.</p>
+<p><b>Stepping the whole film.</b> The films' whole force is not linear, so no one <m>A<sub>d</sub></m>
+steps it. Each step is still the exact update, of the films linearized, with the rest of their force, the
+remainder <m>r<sub>f</sub></m>, as a load on the journals, linear over the step as the loads are:</p>
+<eq>Z_{k+1} = A_d Z_k + B_0(u_k + r_{f,k})</eq>
+<eq>+ B_1(u_{k+1} + r_{f,k+1})</eq>
+<p><m>r<sub>f,k+1</sub></m> depends on <m>Z<sub>k+1</sub></m>, so it is found by Newton's method. It has to
+be: a film damps its journal in microseconds, far faster than the step. If the exact update carried the
+films' damping where the journals rest, the remainder near the wall, many times stiffer, would make the
+update ring from step to step and throw the journal through the wall. So the update carries
+<m>C<sub>b</sub></m> instead, the damping of the whole film, uncavitated, where the journal is. The film's
+damping is a sum of positive terms over the half carrying pressure, so it is never more than
+<m>C<sub>b</sub></m>: the remainder is never stiffer than the update, and the step stays second order in
+<m>Δt</m>. The film's force is also minus the gradient, in the journal's velocity, of its dissipation
+<m>Ψ</m>, which is convex, so a Newton step that does not lower it is cut back. That keeps Newton right where
+the force bends sharply, at the half-speed whirl.</p>
+<p><b>The pressure drawn.</b> Round the bore the page draws the short bearing's pressure at the bearing's
+middle, from the journal's place and velocity, zero where it would pull. Along the bearing it is a parabola,
+its mean two thirds of the middle's, so the drawn pressure, summed round the journal, gives the film's whole
+force.</p>
+<p><b>A locus point.</b> Once the speed has been held 1 s with the journal left alone, its place is
+averaged over the next 0.5 s and lands as a point. A changed box marks the points before it stale.</p>
+<p><b>A dynamic stiffness point.</b> The shaker pushes journal A with 2 N along x at one frequency. After
+0.5 s the page takes the journal's motion <m>x</m> along the shake and the bearing's push <m>f</m> on it over
+at least 40 whole periods and a quarter of a second, and correlates each with the shaker's frequency (a
+lock-in): their complex amplitudes <m>X</m> and <m>F</m>. The bearing pushes back with
+<m>F = −K<sub>mb</sub>X</m>, so <m>k<sub>mb</sub></m> and <m>ωc<sub>mb</sub></m> are the real and imaginary
+parts of <m>−F/X</m>.</p>
+<p><b>The trip.</b> A magnetic bearing's journal that passes its backup bearing's clearance has landed, and
+the run stops; so does a disk whirling past 10 mm.</p>
+
+<h2><a name="worked-example"></a>Worked example: the page's defaults</h2>
+<p>The page opens on the journal bearings, heading for 1000 rpm. Start it and, once the speed has held a
+second, the <i>Fluid film</i> tab reads its point and the coefficients below.</p>
+<ol>
+<li><b>The load.</b> The 1 kg disk and the shaft put 5.9 N on each bearing, the weight of 0.6 kg.</li>
+<li><b>The Sommerfeld number.</b> At 1000 rpm, <m>N</m> = 16.7 rev/s, and <m>R<sub>b</sub>/c<sub>r</sub></m> =
+5 mm/15 µm = 333: <m>S</m> = 0.03 × 16.7 × 0.005 × 0.01/5.9 × 333² = 0.472, as the tab's note reads.
+<m>S(L<sub>b</sub>/D<sub>b</sub>)²</m> = 0.118, and Ocvirk's <m>S<sub>s</sub></m> = 0.371.</li>
+<li><b>Where the journal sits.</b> Solving the load balance for <m>ε</m> gives 0.478, and
+<m>tan χ</m> = π√(1 − 0.478²)/(4 × 0.478) = 1.44, so <m>χ</m> = 55°: the tab's note, and the readout's 48% of
+the clearance off center. Its thinnest film is 15 × (1 − 0.478) = 7.8 µm.</li>
+<li><b>The coefficients.</b> The tab lists <m>k<sub>xx</sub></m> = 877, <m>k<sub>xy</sub></m> = 391,
+<m>k<sub>yx</sub></m> = −1560 and <m>k<sub>yy</sub></m> = 1080 kN/m; <m>c<sub>xx</sub></m> = 12,300,
+<m>c<sub>xy</sub> = c<sub>yx</sub></m> = −8500 and <m>c<sub>yy</sub></m> = 25,000 N·s/m. The check:
+<m>k<sub>xy</sub> − k<sub>yx</sub></m> = 1.95 MN/m, and <m>½Ω(c<sub>xx</sub> + c<sub>yy</sub>)</m> =
+½ × 104.7 × 37,216 = 1.95 MN/m.</li>
+<li><b>Stable?</b> The onset is 3576 rpm, so at 1000 rpm a pushed journal spirals back. Run past 3576 rpm
+and it whips.</li>
+</ol>
 
 <h2>Things to try</h2>
 <!--TRIALS-->
 <takeaways>
 <li>An oil film carries its load sideways as much as up: the journal settles off the load line, by the attitude angle, the way the shaft turns.</li>
 <li>Faster, or with thicker oil or a lighter load, the journal climbs its locus toward the center; every short bearing's journal sits on that one curve.</li>
+<li>The film's stiffness is skewed by its half-speed swirl, and past an onset near twice the critical that drives oil whip.</li>
 <li>A heavily loaded film resists whirl: a shorter or looser bearing, its journal lower in its clearance, whips later.</li>
 <li>A magnetic bearing's stiffness and damping are its controller's: its gain must beat the magnets' pull, and its amplifier's lag sets how fast a mode it can damp.</li>
 </takeaways>
-<reading>friswell-rotating childs-1993 vance-rotordynamics</reading>
+<reading>friswell-rotating childs-1993 vance-rotordynamics genta-rotating</reading>
 <h2><a name="notation"></a>Notation</h2>
-<notation>Omega_spin</notation>
+<notation>g m zeta Omega_spin one_x rotor_xy rotor_q rotor_state foh_B dt_n cross_coupling S_sommerfeld epsilon film_coefficients lund whole_film magnet magnet_control squeeze_film</notation>

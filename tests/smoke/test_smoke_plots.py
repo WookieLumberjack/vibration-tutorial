@@ -235,7 +235,7 @@ def test_frame_stats_overlay_is_off_unless_asked_for(app, monkeypatch, tmp_path)
         box = next(b for b in w.sim_page.params.rows[0] if isinstance(b, QtWidgets.QAbstractSpinBox))
         box.setFocus()
         QTest.keyClick(box, QtCore.Qt.Key.Key_Up)
-        rotor = next(i for i in range(w.pages.count()) if "rotor" in w.pages.tabText(i).lower())
+        rotor = next(i for i in range(w.pages.count()) if w.pages.tabText(i) == "Bearings")
         bar = w.pages.groups.tabBar()  # its group, then the page in the group's row
         group = next(i for i in range(bar.count()) if bar.tabText(i) == w.pages.group_title(rotor))
         QTest.mouseClick(bar, QtCore.Qt.MouseButton.LeftButton, pos=bar.tabRect(group).center())
@@ -243,29 +243,24 @@ def test_frame_stats_overlay_is_off_unless_asked_for(app, monkeypatch, tmp_path)
             app.processEvents()
         row = w.pages.groups.currentWidget()
         bar = row.tabBar()
-        tab = next(i for i in range(bar.count()) if bar.tabText(i) == "Rotor stability and bearings (old)")
+        tab = next(i for i in range(bar.count()) if bar.tabText(i) == "Bearings")
         QTest.mouseClick(bar, QtCore.Qt.MouseButton.LeftButton, pos=bar.tabRect(tab).center())
         for _ in range(3):
             app.processEvents()
         page = w.pages.currentWidget()
-        QTest.mouseClick(page.editor.gravity, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(8, 8))
+        QTest.mouseClick(page.show_theory, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(8, 8))
         app.processEvents()
         w.frame_overlay.refresh()
         rows = list(csv.DictReader(log.open(encoding="utf-8")))
         inputs = [r["detail"] for r in rows if r["kind"] == "input"]
         assert inputs[0].startswith("1 m [kg]: ") and inputs[1:] == [
             "tab: Rotating machines",
-            "tab: Rotor stability and bearings (old)",
-            "Gravity: on",
+            "tab: Bearings",
+            "Draw what the theory predicts beside you: on",
         ]
         views = [r for r in rows if r["kind"] == "view"]  # a frame can land after the last view on a slow box
-        assert views[-1]["detail"].startswith("Rotating machines > Rotor stability and bearings (old) > [Custom] > ")
-        # A combo alone in its group is named by its tooltip, not by a label outside the group;
-        # scrolling a panel isn't an input.
-        assert frame_stats.describe_input(page.editor.supports, "click") == (
-            "What holds the journals",
-            "Springs and dampers",
-        )
+        assert views[-1]["detail"].startswith("Rotating machines > Bearings > ")
+        # Scrolling a panel isn't an input.
         bars = w.findChildren(QtWidgets.QScrollBar)
         assert bars and all(w.frame_overlay.inputs._control(b) is None for b in bars)
     finally:
@@ -286,7 +281,7 @@ def test_frame_timers_keep_the_frame_rate(app, monkeypatch):
     w.cms_page.tabs.setCurrentWidget(w.cms_page.time)
     app.processEvents()
     frame_ms = frame_loop.FRAME_MS
-    for p in (w.cms_page.time, w.rotor_old_page, w.duffing_page):
+    for p in (w.cms_page.time, w.duffing_page):
         w.pages.setCurrentWidget(w.cms_page if p is w.cms_page.time else p)
         app.processEvents()
         if p is not w.cms_page.time:

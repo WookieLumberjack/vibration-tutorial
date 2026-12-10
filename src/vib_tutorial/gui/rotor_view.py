@@ -20,12 +20,13 @@ from ..course.style import colors
 from ..view_models.text import number as sig
 from .lesson import Dot
 from .orbit_view import OrbitView
-from .rotor_plots import MIN_PEAK
 
 DASH = QtCore.Qt.PenStyle.DashLine
 
 AXIAL = 4.0  # display length of the shaft in the 3D view
 
+
+MIN_PEAK = 1e-9  # m; never magnify motion smaller than this
 
 SWING = 0.5  # display units: the largest whirl is magnified to this
 

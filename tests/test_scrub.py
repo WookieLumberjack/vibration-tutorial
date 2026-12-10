@@ -86,24 +86,3 @@ def test_the_torsional_train_scrubs_its_strip(main_window):
     assert "paused at" in p.clock.text()
     p._run(True)
     assert not p.scrub.shown
-
-
-def test_the_rotor_scrubs_its_strip_chart_onto_the_orbits(main_window):
-    w = main_window
-    p = w.rotor_old_page
-    w.pages.setCurrentWidget(p)
-    p.loop.enabled = False
-    p._run(True)
-    for _ in range(40):
-        p.step(0.02)
-    p._run(False)
-    t, hist = p.history.window(p.time_window.value())
-    assert p.scrub.shown and p.scrub.lines[0].data_value() == pytest.approx(t[-1])
-    at = 0.5 * (t[0] + t[-1])
-    p.scrub.lines[0].dragged.emit(at)
-    i = min(int(np.searchsorted(t, at)), t.size - 1)
-    row = p._shown(hist[i : i + 1])[0]
-    dot = p.orbits.dots[1].pos()
-    assert (dot.x(), dot.y()) == pytest.approx((row[2], row[3]))
-    p._run(True)
-    assert not p.scrub.shown and p.scrub.t is None
