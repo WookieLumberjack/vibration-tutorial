@@ -16,7 +16,8 @@ What the reader does, and what each does to the run (here, not in Qt handlers):
 
 - `start(rpm)`: from rest, heading for `rpm`; every record starts again.
 - `set_speed(rpm)` (at the ramp rate), `run_up(rpm, seconds)`: a run-up (or a coast-down) to `rpm` over
-  `seconds`, its record (`run_record`) taken from now, for the order and frequency maps.
+  `seconds`, its record (`run_record`) taken from now, for the order and frequency maps. `queue_run_up` starts
+  one once the speed reaches where it's heading (a trial's run-up, from its starting speed).
 - `set_casing(casing)`: a gear or bearing fault, the noise, as it runs: the casing's filters ring on from their
   state, a new defect's impacts start from the shaft's angle now; the change marked, and the spectra taken from
   it.
@@ -28,7 +29,7 @@ What the reader does, and what each does to the run (here, not in Qt handlers):
 What's read from it: `recent` (the casing's record since the last change, the last `SIGNAL_S` of it),
 `spectrum`, `envelope_spectrum`, `cepstrum`, `kurtosis` (of it, or of a band), `run_record` (the run-up's,
 low-passed and kept at `RUN_FS`), `trend` (the probes' 1X vectors), `orbit`, and the parts' angles to draw
-(`pinion_angle`, `cage_angle`, `defect_angle`, `since_impact`).
+(`cage_angle`, `defect_angle`).
 
 Working on it: Qt-free (the package's docstring); `tests/test_live_machine.py` checks the casing's angle against
 the shaft's, its lines and impacts against the steady machine's, the envelope against BPFO, the run-up's tracked
@@ -74,7 +75,7 @@ class ShaftFault(Enum):
 
 def shaft_system(fault: ShaftFault) -> RotorSystem:
     """The machine's shaft with `fault`: the Jeffcott rotor, horizontal, well balanced. A rub's ring sits
-    round the disk where gravity holds it, `RING_GAP` low, so the disk brushes its bottom as it whirls."""
+    round the disk where gravity holds it, `RING_GAP` low, so the disk brushes its top as it whirls."""
     s = RotorSystem(gravity=GRAVITY, unbalance=UNBALANCE)
     if fault is ShaftFault.CRACK:
         return replace(s, crack=CRACK)
@@ -97,6 +98,8 @@ class LiveMachine(LiveRotor):
         self.run_from = 0.0
         self.impacts: list[float] = []
         self.rev_times: list[float] = []  # each tracked revolution's middle (s), for the 1X trend
+        self.queued: tuple[float, float] | None = None  # a run-up (rpm, seconds) waiting for the speed
+        self.knocks: list[float] = []  # when the casing was knocked (s), the last few
         self.stepper = CasingStepper(self.casing)
         self.decimator = Decimator()
         super().__init__(shaft_system(fault), rpm)
@@ -112,6 +115,8 @@ class LiveMachine(LiveRotor):
         self.run_from = 0.0
         self.impacts.clear()
         self.rev_times.clear()
+        self.queued = None
+        self.knocks.clear()
 
     def set_system(self, system: RotorSystem) -> None:
         if system != self.system:
@@ -134,6 +139,7 @@ class LiveMachine(LiveRotor):
     def knock(self) -> None:
         """A hammer's knock on the casing: it rings."""
         self.stepper.knock()
+        self.knocks = [*self.knocks[-3:], self.t]
         self.mark_change()
 
     def run_up(self, rpm: float, seconds: float) -> None:
@@ -142,6 +148,16 @@ class LiveMachine(LiveRotor):
         self.set_speed(rpm)
         self.run.clear()
         self.run_from = self.t
+        self.queued = None
+
+    def queue_run_up(self, rpm: float, seconds: float) -> None:
+        """`run_up(rpm, seconds)` once the speed reaches where it's heading now."""
+        self.queued = (rpm, seconds)
+
+    def advance(self, duration: float) -> int:
+        if self.queued is not None and abs(self.rpm - self.set_rpm) < 0.5:
+            self.run_up(*self.queued)
+        return super().advance(duration)
 
     # ------------------------------------------------------------- stepping
     def _take(self, s: RotorSamples) -> None:
@@ -208,26 +224,22 @@ class LiveMachine(LiveRotor):
         return t, y[:, COL["xD"]], y[:, COL["yD"]]
 
     # ------------------------------------------------------------- the parts, to draw
-    def pinion_angle(self) -> float:
-        return self.sim.phase
-
-    def cage_angle(self) -> float:
-        """The cage's angle (rad): it turns at FTF, the balls riding round with it."""
+    def cage_angle(self, theta: float | None = None) -> float:
+        """The cage's angle (rad), with the shaft at `theta` (now's if None): it turns at FTF, the balls riding
+        round with it."""
         f = self.casing.bearing.frequencies(1.0)
-        return self.sim.phase * f["FTF"]
+        return (self.sim.phase if theta is None else theta) * f["FTF"]
 
-    def defect_angle(self) -> float | None:
-        """Where the defect is (rad, from the bottom of the bearing, the load zone): an outer race's stays put,
-        an inner race's turns with the shaft, a ball's rides round with the cage; None without one."""
+    def defect_angle(self, theta: float | None = None) -> float | None:
+        """Where the defect is with the shaft at `theta` (now's if None; rad, from the bottom of the bearing, the
+        load zone): an outer race's stays put, an inner race's turns with the shaft, a ball's rides round with the
+        cage; None without one."""
+        theta = self.sim.phase if theta is None else theta
         fault = self.casing.bearing_fault
         if fault is dg.BearingFault.OUTER:
             return 0.0
         if fault is dg.BearingFault.INNER:
-            return self.sim.phase
+            return theta
         if fault is dg.BearingFault.BALL:
-            return self.cage_angle()
+            return self.cage_angle(theta)
         return None
-
-    def since_impact(self) -> float:
-        """Seconds since the defect's last impact (inf before the first)."""
-        return self.t - self.impacts[-1] if self.impacts else math.inf

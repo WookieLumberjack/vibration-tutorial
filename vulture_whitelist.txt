@@ -84,7 +84,6 @@ TAB_IDENTIFICATION  # unused variable (gui/complex_modes.py)
 ComplexModesPage  # unused class (gui/complex_modes.py)
 RIGHT_ITEMS  # unused variable (gui/continuum.py)
 _.grip_point  # unused method (gui/continuum_view.py)
-DiagnosticsPage  # unused class (gui/diagnostics.py)
 PRACTICE_SETUP  # unused variable (gui/duffing.py)
 DuffingPage  # unused class (gui/duffing.py)
 _.mouseDoubleClickEvent  # unused method (gui/edit_canvas.py)
@@ -213,13 +212,9 @@ _.latest_ramp  # unused method (core/rotor_waterfall.py)
 # them.
 FILMS  # unused variable (course/rotor_builder_trials.py)
 MAGNETS  # unused variable (course/rotor_builder_trials.py)
-# Machinery diagnostics' live machine (#478 Phase 5): the page drives it from its next PR; the Morton loop is the
-# notes' and tests/test_morton.py's.
+# The Morton loop (core/rotor_modes.py): the theory the live hot journal is held to (tests/test_morton.py) and
+# the notes' Morton section works from.
 morton_loop  # unused function (core/rotor_modes.py)
-LiveMachine  # unused class (view_models/live_machine.py)
-_.set_shaft  # unused method (view_models/live_machine.py)
-_.run_record  # unused method (view_models/live_machine.py)
-_.trend  # unused method (view_models/live_machine.py)
-_.pinion_angle  # unused method (view_models/live_machine.py)
-_.defect_angle  # unused method (view_models/live_machine.py)
-_.since_impact  # unused method (view_models/live_machine.py)
+# The steady gearbox (core/diagnostics.Machine) the Machinery diagnostics notes work from (#478 Phase 5: the page
+# runs the live casing); its numbers are tests/numbers/test_numbers_diagnostics.py's.
+_.mesh_hz  # unused property (core/diagnostics.py)

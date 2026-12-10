@@ -48,7 +48,6 @@ def test_the_casing_turns_with_the_shaft(steady):
     assert np.diff(t) == pytest.approx(np.full(t.size - 1, 1 / FS))
     assert y[-1, 1] == pytest.approx(steady.sim.phase, abs=steady.sim.omega / FS)  # the angle, to a sample's turn
     assert y[-1, 2] == pytest.approx(1797.0 / 60.0)
-    assert steady.pinion_angle() == steady.sim.phase
 
 
 def test_a_healthy_gearbox_reads_its_shafts_and_its_mesh(steady):
@@ -76,7 +75,7 @@ def test_the_envelope_finds_an_outer_race_defect_the_plain_spectrum_loses():
     found = dg.line_amplitude(env.freqs, env.amplitude, bpfo)
     assert found > 5 * plain and found > 5 * float(np.median(env.amplitude))
     assert m.kurtosis() < 3.5 < 5.0 < m.kurtosis(BAND)  # buried in the whole record, impulsive in its band
-    assert 10 <= len(m.impacts) <= 16 and m.since_impact() < 1.0 / bpfo * 1.1
+    assert 10 <= len(m.impacts) <= 16 and m.t - m.impacts[-1] < 1.0 / bpfo * 1.1
     assert m.defect_angle() == 0.0  # an outer race's stays in the load zone
 
 
@@ -89,7 +88,7 @@ def test_an_inner_race_defect_has_sidebands_at_the_shafts_speed():
     _, a = dg.sidebands(env.freqs, env.amplitude, bpfi, speed, 1)
     floor = float(np.median(env.amplitude))
     assert a[1] > 5 * floor and min(a[0], a[2]) > 0.25 * a[1]
-    assert m.defect_angle() == m.sim.phase  # it turns with the shaft
+    assert m.defect_angle() == m.sim.phase and m.defect_angle(1.0) == 1.0  # it turns with the shaft
 
 
 def test_a_ball_defect_rides_with_the_cage():

@@ -1162,7 +1162,24 @@ def rigid_body():
 
 
 def machinery_diagnostics():
-    lesson("diagnostics_page", 3, "machinery_diagnostics")  # an outer race defect by its envelope
+    """Machinery diagnostics: an outer race defect, found by its envelope, a ball striking the spall as shown."""
+    from vib_tutorial.course.diagnostics_trials import TAB_GEAR, TRIALS
+
+    w = window()
+    page = w.diagnostics_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial([t.name for t in TRIALS].index("Outer race defect"))
+    page.tabs.setCurrentIndex(TAB_GEAR)
+    page.step(6.0)
+    struck = page.live.impacts[-1]
+    page.running = False
+    page.run_button.rest()
+    page._on_scrubbed(struck)  # the frame a ball struck the spall
+    settle()
+    print(page.readout.text())
+    print(page.gear_note.text())
+    save(w, "machinery_diagnostics")
 
 
 SHOTS = [
