@@ -143,7 +143,6 @@ RESERVED_PENDING = {
     ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
     ("g", "nl_element"),  # Nonlinearity & forces: a gap's clearance
     ("g", "dvf"),  # Active control: the gain
-    ("φ", "phi_s"),  # Rotor builder: Timoshenko's shear parameter
     ("φ", "potential_flow"),  # Fluid–structure: the velocity potential
 }
 

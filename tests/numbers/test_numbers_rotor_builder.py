@@ -107,3 +107,29 @@ def test_rotor_builder_worked_example():
         quoted("rotor_builder", "890.5"),
     ]
     assert round(100 * (hz[4] / exact(3) - 1), 2) == quoted("rotor_builder", "0.12 %")
+
+
+def test_the_worked_examples_hand_and_the_live_run():
+    """The opening shaft's modes table and the hand's pull at midspan; how the live run holds the speed's terms and
+    remakes an oil-filmed rotor's basis."""
+    from vib_tutorial.course.rotor_builder_trials import TRIALS
+    from vib_tutorial.view_models import live_builder
+    from vib_tutorial.view_models import rotor_builder as v
+
+    opening = TRIALS[0].with_(start=v.Start.REST)
+    rows = v.mode_rows(opening.rotor, 0.0)
+    assert float(rows[0][1]) == quoted("rotor_builder", "101.3")  # the table's text
+    run = v.live(opening)
+    assert run is not None
+    node = opening.rotor.node_at(0.5)
+    pull = v.hand_force(run, node, 50e-6)
+    assert round(pull.imag, 1) == quoted("rotor_builder", "153.8")
+    s = opening.rotor.sections[0]
+    mat = s.material
+    bending = 48 * mat.E * s.inertia  # L = 1 m
+    shear = 1 / (4 * s.kappa * mat.G * s.area)
+    assert round(bending / 1e6, 3) == quoted("rotor_builder", "3.093")
+    k = 1 / (1 / bending + shear)
+    assert round(k / 1e6, 3) == quoted("rotor_builder", "3.076") == round(1 / v.flexibility(run, node) / 1e6, 3)
+    assert 100 * live_builder.SPEED_STEP == quoted("rotor_builder", "1 %")
+    assert 100 * live_builder.BASIS_SPAN == quoted("rotor_builder", "25 %")
