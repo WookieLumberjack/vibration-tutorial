@@ -506,7 +506,9 @@ class DiagnosticsPage(QtWidgets.QWidget, LivePage):
         c = colors
         self.view.apply_theme()
         self.marks.apply_theme()
-        self.strip_item.setPen(pg.mkPen(c.mass[0], width=1.2))
+        self.strip_item.setPen(
+            pg.mkPen(c.mass[0], width=1)
+        )  # 1 px: at 1.2 this zigzag took 24 ms a frame on a Retina Mac
         cmap = pg.colormap.get("viridis")
         for bar in self.map_bars:
             bar.setColorMap(cmap)
