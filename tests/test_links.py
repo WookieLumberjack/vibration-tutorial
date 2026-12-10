@@ -11,6 +11,7 @@ from vib_tutorial.course.links import COURSE, PAGE_TITLES
 
 def notes() -> dict[str, str]:
     from vib_tutorial.course import (
+        bearings_trials,
         cms_trials,
         continuum_trials,
         coupling_trials,
@@ -83,6 +84,7 @@ def notes() -> dict[str, str]:
         "fluid_page": fluid_structure.NOTES_HTML,
         "rotor_page": jeffcott_trials.NOTES_HTML,
         "stability_page": stability_trials.NOTES_HTML,
+        "bearings_page": bearings_trials.NOTES_HTML,
         "rotor_old_page": rotor_notes.THEORY_HTML,
         "rotor_builder_page": rotor_builder.NOTES_HTML,
         "diagnostics_page": diagnostics.NOTES_HTML,

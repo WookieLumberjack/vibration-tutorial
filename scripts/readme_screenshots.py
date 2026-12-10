@@ -848,6 +848,24 @@ def stability_live():
     save(w, "stability_live")
 
 
+def bearings_live():
+    """Bearings: the journal held at 1000 rpm in its oil film, its locus point landed on the short bearing's."""
+    from vib_tutorial.course.bearings_trials import TAB_FILM, TRIALS
+
+    w = window()
+    page = w.bearings_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial([t.name for t in TRIALS].index("Off center, sideways"))
+    page.tabs.setCurrentIndex(TAB_FILM)
+    page.show_theory.setChecked(True)
+    page.step(4.0)
+    settle()
+    print(page.readout.text())
+    print(page.film_note.text())
+    save(w, "bearings_live")
+
+
 def _torsional(trial: str, seconds: float, tab: int, theory: bool = True):
     from vib_tutorial.gui import torsional
 
@@ -1532,6 +1550,7 @@ SHOTS = [
     torsional_compressor,
     jeffcott_live,
     stability_live,
+    bearings_live,
     continuum_string,
     continuum_beam,
     continuum_waves,

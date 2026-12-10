@@ -139,6 +139,31 @@ Jeffcott rotor page's live rotor.
 Tapped at three held speeds, the Stability tab lands ζ falling with the speed, on the theory's curve; past the
 2526 rpm onset the third tap's whirl grows instead of dying away.
 
+## Bearings
+
+The **Bearings** page runs the Jeffcott rotor in its bearings and watches one journal in its bearing: a plain
+journal bearing's oil film, or an active magnetic bearing's four electromagnets. It builds on the Rotor stability
+page's rotor, whose oil whip it opens up.
+
+- **The body**: journal A in its bearing, end on, the clearance magnified: the film's pressure drawn round it, or
+  the magnets' coil currents; beside it the journal cut free, the bearing's push, the shaft's, its weight, a
+  shaker's and your own. Press the journal and drag to push it.
+- **Handled as it runs**: the speed; the rotor's mass (the bearings' load) and unbalance; an oil film's length,
+  diameter, clearance and viscosity; a magnet's proportional, integral and derivative gains, bias current and
+  amplifier bandwidth. Past the whip's onset the whirl grows until the run trips; a magnetic bearing's journal
+  that reaches its backup bearing lands, and the run stops.
+- **Fluid film**: the journal's locus built by hand, a point per held speed, against the short bearing's locus,
+  and the film's eight stiffness and damping coefficients where the journal is now.
+- **Magnetic**: the bearing's dynamic stiffness built by shaking journal A, a spring and a damper per frequency,
+  against the controller's.
+- **Things to try**: the journal off center, up the locus, a heavier rotor, a push below and past the onset, a
+  magnetic bearing holding the journal centered, too little gain, and a slow amplifier.
+
+![Bearings page, the journal held at 1000 rpm in its oil film: the film's pressure round it, the journal 48% of its clearance off center at 55° from the load line, its locus point landed on the short bearing's curve](images/bearings_live.png)
+
+Held at 1000 rpm, the journal settles 48% of its clearance off center, 55° round from the load line; the Fluid
+film tab's point lands on the short bearing's locus.
+
 ## Rotor stability and bearings (old)
 
 The old rotor page, kept until Bearings rebuilds its topics (#478 Phase 5; Rotor stability, before it, has
