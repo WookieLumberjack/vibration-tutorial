@@ -5,20 +5,16 @@ import pytest
 
 from vib_tutorial.core.diagnostics import (
     Bearing,
-    BearingFault,
-    Machine,
+    Casing,
     RunRecord,
-    RunUp,
     amplitude_spectrum,
     cepstrum,
     envelope_spectrum,
-    impacts,
     line_amplitude,
     mode_filter,
     order_map,
     order_track,
     ring_filter,
-    run_up,
 )
 
 
@@ -49,33 +45,29 @@ def test_ring_filter_is_the_sampled_impulse_response():
 def test_mode_filter_reaches_the_steady_state():
     import scipy.signal
 
-    run = RunUp(mode=40.0, zeta=0.03, misalignment=1.0)
+    c = Casing(mode=40.0, mode_zeta=0.03)
     fs = 2048.0
-    b, a = mode_filter(run.mode, run.zeta, fs)
+    b, a = mode_filter(c.mode, c.mode_zeta, fs)
+    wn = 2 * math.pi * c.mode
     for f in (15.0, 39.0, 90.0):
         t = np.arange(int(20 * fs)) / fs
         y = scipy.signal.lfilter(b, a, np.cos(2 * math.pi * f * t))
         tail = y[-int(2 * fs) :]
-        assert np.max(np.abs(tail)) == pytest.approx(float(run.steady(2, f / 2)), rel=2e-3)
+        w = 2 * math.pi * f
+        steady = w * w / abs(wn * wn - w * w + 2j * c.mode_zeta * wn * w)  # acceleration per unit force/mass
+        assert np.max(np.abs(tail)) == pytest.approx(steady, rel=2e-3)
 
 
 def test_an_order_stays_on_its_line_through_a_run_up():
-    run = RunUp(start=5.0, end=60.0, duration=10.0)
-    fs = 2048.0
-    t = np.arange(int(run.duration * fs) + 1) / fs
-    theta = run.angle(t)
-    rec = RunRecord(t, 0.7 * np.cos(3 * theta + 0.4), theta, run.speed(t), fs)
+    fs, seconds, start, end = 2048.0, 10.0, 5.0, 60.0
+    t = np.arange(int(seconds * fs) + 1) / fs
+    theta = 2 * math.pi * (start * t + (end - start) * t * t / (2 * seconds))
+    speed = start + (end - start) * t / seconds
+    rec = RunRecord(t, 0.7 * np.cos(3 * theta + 0.4), theta, speed, fs)
     om = order_map(rec)
     assert order_track(om, 3) == pytest.approx(0.7, rel=1e-3)
     assert np.max(order_track(om, 2)) < 1e-3
-
-
-def test_slow_run_up_tracks_the_steady_state():
-    run = RunUp(duration=60.0, noise=0.0)
-    om = order_map(run_up(run))
-    away = np.abs(om.speed - run.mode) > 8
-    ratio = order_track(om, 1)[away] / run.steady(1, om.speed[away])
-    assert ratio == pytest.approx(1.0, abs=0.01)
+    assert om.axis[-1] == 32.0  # past the mesh at order 27
 
 
 def test_flat_top_reads_a_tone_between_lines():
@@ -101,10 +93,3 @@ def test_cepstrum_finds_a_comb_spacing():
     q, c = cepstrum(x, fs)
     keep = q > 0.002
     assert q[keep][np.argmax(c[keep])] == pytest.approx(1 / 25, abs=2 / fs)
-
-
-def test_impacts_come_at_the_defect_rate():
-    m = Machine(bearing_fault=BearingFault.OUTER, slip=0.0)
-    fs, n = 20480.0, 81920
-    hits = np.flatnonzero(impacts(m, n, fs, np.random.default_rng(1)))
-    assert np.mean(np.diff(hits)) / fs == pytest.approx(1 / m.defect_hz(), rel=1e-3)

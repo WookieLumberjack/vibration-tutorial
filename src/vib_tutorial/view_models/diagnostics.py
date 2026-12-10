@@ -48,7 +48,6 @@ MAP_DB = 50.0  # the maps' color range below their peak
 MAP_TOP_HZ = 300.0
 MAP_TOP_ORDER = 6.0
 MAP_SPEEDS = 160  # the maps' grid of speeds
-PER_REV = 64  # the order map's resampling (the mesh, order 27, kept off the orders drawn)
 ORBIT_S = 0.2  # s of the probes' record the orbit shows
 MIN_REVS = 16  # revolutions of a run-up before its maps are drawn
 
@@ -183,7 +182,7 @@ def run_up(live: LiveMachine) -> RunUpView:
         )
         return RunUpView(None, None, empty, empty, empty, empty, empty, empty, c.mode, note)
     fm = dg.frequency_map(rec)
-    om = dg.order_map(rec, per_rev=PER_REV)
+    om = dg.order_map(rec)
     one, two = dg.order_track(om, 1), dg.order_track(om, 2)
     lo, hi = float(rec.speed.min()), float(rec.speed.max())
     fine = np.linspace(lo, max(hi, lo + 1e-3), 400)

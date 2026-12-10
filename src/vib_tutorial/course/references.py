@@ -1469,6 +1469,13 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "keogh-morton-1993",
+        "Keogh and Morton 1993",
+        "P. S. Keogh and P. G. Morton, Journal bearing differential heating evaluation with influence on rotor "
+        "dynamic behaviour, <i>Proceedings of the Royal Society of London A</i> 441, 527–548, 1993",
+        "",
+    ),
+    Reference(
         "lund-1964",
         "Lund 1964",
         "J. W. Lund, Spring and damping coefficients for the tilting-pad journal bearing, <i>ASLE Transactions</i> 7(4), 342–352, 1964",

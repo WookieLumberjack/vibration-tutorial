@@ -210,7 +210,7 @@ TRIALS = (
     DiagnosticsTrial(
         name="Newkirk, then Morton",
         note="A ring round the disk, 15 µm wider than it, sits 10 µm below where the disk hangs, so the disk "
-        "brushes its top as it whirls. At 1300 rpm, below the critical (1562 rpm), each brush heats the shaft on its high spot and bows it toward the rub: the bow "
+        "brushes its top as it whirls. At 1300 rpm, below the critical (1584 rpm), each brush heats the shaft on its high spot and bows it toward the rub: the bow "
         "rubs harder, and the 1X vector (Shaft tab) spirals out against the spin from 12 µm, faster and faster, "
         "until about 20 s in the protection trips at 0.5 mm: the Newkirk effect. Now pick Hot journal (Morton) "
         "and 1450 rpm: no rub at all, but the journal's oil film heats the side that passes the narrowest gap, "

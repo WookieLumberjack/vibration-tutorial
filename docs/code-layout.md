@@ -169,9 +169,8 @@
   stability, limit cycles by averaging, and time responses.
 - `core/active_control.py`: velocity feedback on the chain (the closed loop with lags), the modal
   estimate, tracked damping, a tuned mass damper to compare, and skyhook isolation.
-- `core/diagnostics.py`: a gearbox's vibration (mesh, gear and bearing faults), synthesized steady or
-  stepped live with the shaft (`CasingStepper`), a run-up with order tracking by angular resampling, envelope
-  analysis and the cepstrum.
+- `core/diagnostics.py`: a gearbox's vibration (mesh, gear and bearing faults), stepped live with the shaft
+  (`CasingStepper`), order tracking by angular resampling, envelope analysis and the cepstrum.
 - `course/`: the course's content without Qt: its order and links (`links.py`), symbols (`notation.py`),
   reading (`references.py`) and color themes (`style.py`); each page's trials, problems and notes
   (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered and exported (`notes_pages.py`,
