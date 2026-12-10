@@ -30,8 +30,12 @@ import numpy as np
 from ..core.fluid_bearing import JournalBearing, attitude
 from ..core.magnetic_bearing import MagneticBearing
 from ..core.rotor import Bearing, RotorSystem
+from ..core.rotor_simulator import RPM
+from .free_body import ArrowScale, FreeBody, Outline, force
 from .jeffcott import Box
 from .live_bearing import COL, LiveBearing, journal_size
+from .live_rotor import COL as ROTOR_COL
+from .live_rotor import RECORD_DT
 from .text import fixed, fmt, number
 
 ELEMENTS = ("Rotor", "Bearings")
@@ -82,14 +86,14 @@ def element_boxes(system: RotorSystem, element: int) -> tuple[Box, ...]:
             Box("Length L:", " mm", f.length * 1e3, 1e-3, 1.0, 100.0, 1, TIPS["length"]),
             Box("Diameter D:", " mm", f.diameter * 1e3, 1e-3, 2.0, 200.0, 1, TIPS["diameter"]),
             Box("Clearance c:", " µm", f.clearance * 1e6, 1e-6, 2.0, 500.0, 1, TIPS["clearance"]),
-            Box("Viscosity μ_oil:", " mPa·s", f.viscosity * 1e3, 1e-3, 1.0, 500.0, 1, TIPS["viscosity"]),
+            Box("Viscosity:", " mPa·s", f.viscosity * 1e3, 1e-3, 1.0, 500.0, 1, TIPS["viscosity"]),
         )
     if b.magnet is not None:
         m = b.magnet
         return (
             Box("Gain kₚ:", " A/mm", m.kp / 1e3, 1e3, 0.0, 100.0, 2, TIPS["kp"]),
-            Box("Integral k_I:", " A/(mm·s)", m.ki / 1e3, 1e3, 0.0, 1000.0, 1, TIPS["ki"]),
-            Box("Derivative k_d:", " A·s/m", m.kd, 1.0, 0.0, 100.0, 2, TIPS["kd"]),
+            Box("Integral gain:", " A/(mm·s)", m.ki / 1e3, 1e3, 0.0, 1000.0, 1, TIPS["ki"]),
+            Box("Derivative gain:", " A·s/m", m.kd, 1.0, 0.0, 100.0, 2, TIPS["kd"]),
             Box("Bias i₀:", " A", m.bias, 1.0, 0.05, 10.0, 2, TIPS["bias"]),
             Box("Amplifier:", " Hz", m.amplifier_hz, 1.0, 10.0, 1e4, 0, TIPS["amplifier"]),
         )
@@ -149,17 +153,29 @@ def pressure(
     return theta, np.maximum(-0.75 * film.viscosity * film.length**2 * g / h**3, 0.0)
 
 
-def body(live: LiveBearing) -> BodyView:
+def _rows(live: LiveBearing, seconds: float, at: float | None) -> tuple[np.ndarray, np.ndarray]:
+    """Journal A's record over the `seconds` up to now, or up to time `at` (a scrub's)."""
+    j = live.journal
+    end = j.size if at is None else int(np.searchsorted(j.t[: j.size], at, side="right"))
+    if end == 0:
+        return np.zeros(0), np.zeros((0, len(COL)))
+    t = j.t[:end]
+    i0 = int(np.searchsorted(t, t[-1] - seconds))
+    return t[i0:], j.y[i0:end]
+
+
+def body(live: LiveBearing, at: float | None = None) -> BodyView:
+    """Journal A now, or as recorded at time `at`."""
     s = live.system
     size = journal_size(s)
-    _, rows = live.journal.window(TRAIL)
+    _, rows = _rows(live, TRAIL, at)
     last = rows[-1] if rows.size else np.zeros(len(COL))
     x, y = last[COL["x"]], last[COL["y"]]
     film = film_at(s)
     theta, p = np.zeros(0), np.zeros(0)
     currents = (0.0, 0.0, 0.0, 0.0)
     if film is not None:
-        w = max(abs(live.sim.omega), film.slowest())
+        w = max(abs(live.sim.omega if at is None else _rotor_row(live, at)[ROTOR_COL["rpm"]] / RPM), film.slowest())
         theta, p = pressure(film, x, y, last[COL["vx"]], last[COL["vy"]], w)
     magnet = s.bearing_a.magnet
     if magnet is not None:
@@ -177,6 +193,94 @@ def body(live: LiveBearing) -> BodyView:
         float(p.max()) if p.size else 0.0,
         currents,
     )
+
+
+HAND = 3.0  # a drag of a whole clearance pushes with this many times the journal's load
+
+
+def hand_force(system: RotorSystem, drag: complex) -> complex:
+    """The push (N, x + iy) of a drag on the journal (`drag` in clearances): HAND times the load it carries for
+    a whole clearance's drag, so a small drag nudges it and a large one throws it across its bearing."""
+    return HAND * max(abs(system.bearing_loads[0]), 1.0) * drag
+
+
+def _rotor_row(live: LiveBearing, at: float | None) -> np.ndarray:
+    """The rotor's record's latest row, or the one at time `at`."""
+    if at is None:
+        return live.last()
+    r = live.record
+    i = min(int(np.searchsorted(r.t[: r.size], at, side="right")), r.size) - 1
+    return r.y[max(i, 0)]
+
+
+def phase(live: LiveBearing, at: float | None = None) -> float:
+    """The shaft's angle (rad), now or at time `at`: the journal's tick."""
+    return float(_rotor_row(live, at)[ROTOR_COL["phase"]])
+
+
+@dataclass(frozen=True)
+class StripView:
+    t: np.ndarray
+    x: np.ndarray  # µm: journal A's place in its bearing
+    y: np.ndarray
+
+
+def strip(live: LiveBearing, seconds: float) -> StripView:
+    t, rows = live.journal.window(seconds)
+    return StripView(t, rows[:, COL["x"]] * 1e6, rows[:, COL["y"]] * 1e6)
+
+
+# ----------------------------------------------------------------- the journal cut free
+JOURNAL_R = 0.5  # the journal's radius in the diagram's units
+FORCES = {  # name: (symbol, role)
+    "bearing": ("bearing", "structure"),
+    "shaft": ("shaft", "mass.0"),
+    "gravity": ("mg", "energy.potential"),
+    "shaker": ("shaker", "force"),
+    "hand": ("hand", "energy.added"),
+}
+
+
+def free_body(live: LiveBearing, scale: ArrowScale | None = None, at: float | None = None) -> FreeBody:
+    """Journal A cut free, seen end on (x right, y up, the shaft turning counterclockwise): the bearing's push (the
+    film's pressure, or the magnets' pull), the shaft's (what holds the rest of the rotor to it), its weight, the
+    shaker's and your own, adding up to its mass times its acceleration. The shaft's is what's left of m a; the
+    acceleration is the recorded velocity's slope over the last few samples."""
+    s = live.system
+    t, rows = _rows(live, 4 * RECORD_DT, at)
+    m = s.bearing_a.mass
+    if rows.shape[0] >= 2:
+        last = rows[-1]
+        a = (rows[-1, [COL["vx"], COL["vy"]]] - rows[0, [COL["vx"], COL["vy"]]]) / max(float(t[-1] - t[0]), 1e-12)
+    else:
+        last, a = np.zeros(len(COL)), np.zeros(2)
+    sim = live.sim
+    now = live.t if at is None else (float(t[-1]) if t.size else 0.0)
+    shake = sim.shake * math.cos(2.0 * math.pi * sim.shake_hz * now) if sim.shake else 0j
+    vec = {
+        "bearing": (float(last[COL["fx"]]), float(last[COL["fy"]])),
+        "gravity": (0.0, -m * s.gravity),
+        "shaker": (shake.real, shake.imag),
+        "hand": (sim.hand.real, sim.hand.imag),
+    }
+    net = (m * float(a[0]), m * float(a[1]))
+    vec["shaft"] = (net[0] - sum(v[0] for v in vec.values()), net[1] - sum(v[1] for v in vec.values()))
+    arrows = []
+    for name, (symbol, role) in FORCES.items():
+        if name == "gravity" and not s.gravity:
+            continue
+        if name == "shaker" and not sim.shake:
+            continue
+        if name == "hand" and not live.held:
+            continue
+        arrows.append(force(name, symbol, vec[name], (0.0, 0.0), role))
+    largest = max((a.value for a in arrows), default=0.0)
+    k = scale.update(live.t, largest) if scale is not None else (0.8 / largest if largest > 0 else 0.0)
+    mark = phase(live, at)
+    outline = Outline(
+        lines=((0.0, 0.0, JOURNAL_R * math.cos(mark), JOURNAL_R * math.sin(mark)),), circles=((0.0, 0.0, JOURNAL_R),)
+    )
+    return FreeBody(tuple(arrows), force("net", "ma", net, (0.0, 0.0), "strong"), k, outline=outline)
 
 
 # ----------------------------------------------------------------- the Fluid film tab, built by hand
@@ -240,6 +344,20 @@ def fluid_film(live: LiveBearing, show_theory: bool) -> FilmView:
         som,
         note,
     )
+
+
+def coefficients(v: FilmView) -> str:
+    """The film's eight coefficients where the journal is now, as a small table (rich text); empty without them."""
+    if not v.k.any():
+        return ""
+    cell = "<td align='right'>&nbsp;{}&nbsp;</td>"
+    rows = []
+    for name, m, unit, scale in (("k", v.k, "kN/m", 1e-3), ("c", v.c, "N·s/m", 1.0)):
+        for i, a in enumerate("xy"):
+            values = "".join(cell.format(number(scale * m[i, j], 3)) for j in range(2))
+            label = f"{name}<sub>{a}x</sub>, {name}<sub>{a}y</sub>"
+            rows.append(f"<tr><td>{label}</td>{values}<td>&nbsp;{unit}</td></tr>")
+    return "<table cellspacing='0'>" + "".join(rows) + "</table>"
 
 
 # ----------------------------------------------------------------- the Magnetic tab, built by hand
@@ -308,7 +426,10 @@ def readout(live: LiveBearing) -> str:
     size = journal_size(s)
     e = math.hypot(live.journal_value("x"), live.journal_value("y")) / size
     where = "its clearance" if s.bearing_a.film is not None else "its gap to the backup bearing"
-    return f"{number(live.rpm, 4)} rpm; journal A is {fixed(100 * e, 0)}% of {where} off center."
+    speed = f"{number(live.rpm, 4)} rpm"
+    if abs(live.set_rpm - live.rpm) > 0.5:
+        speed += f", heading for {number(live.set_rpm, 4)}"
+    return f"{speed}; journal A is {fixed(100 * e, 0)}% of {where} off center."
 
 
 __all__ = [
@@ -316,12 +437,18 @@ __all__ = [
     "BodyView",
     "FilmView",
     "MagnetView",
+    "StripView",
     "body",
+    "coefficients",
     "edited",
     "element_boxes",
     "element_names",
     "fluid_film",
+    "free_body",
+    "hand_force",
     "magnetic",
+    "phase",
     "readout",
+    "strip",
     "theory_locus",
 ]

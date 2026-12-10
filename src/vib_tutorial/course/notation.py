@@ -3030,14 +3030,14 @@ SYMBOLS = (
         "the attitude angle from the load line; the Sommerfeld number (ηNL<sub>b</sub>D<sub>b</sub>/W)"
         "(R<sub>b</sub>/c<sub>r</sub>)², N the speed in rev/s",
         "m, Pa·s, N, rad, –, 1/s",
-        "rotor_old_page",
+        "bearings_page",
     ),
     Symbol(
         "epsilon",
         "ε",
         "a journal's eccentricity ratio in its bearing, its offset over c<sub>r</sub>",
         "–",
-        "rotor_old_page",
+        "bearings_page",
     ),
     Symbol(
         "film_coefficients",
@@ -3047,7 +3047,7 @@ SYMBOLS = (
         "Cc<sub>r</sub>Ω/W; on the rotor, the films' stiffness and damping, the journals' equilibrium and the "
         "films' constant load W + K<sub>f</sub>q<sub>J</sub>",
         "N/m, N·s/m, –, m, N",
-        "rotor_old_page",
+        "bearings_page",
     ),
     Symbol(
         "squeeze_film",
@@ -3063,7 +3063,7 @@ SYMBOLS = (
         "Lund's rigid rotor: its mass per bearing, its whirl frequency at the threshold, the film's equivalent "
         "stiffness",
         "kg, rad/s, N/m",
-        "rotor_old_page",
+        "bearings_page",
     ),
     Symbol(
         "whole_film",
@@ -3072,7 +3072,7 @@ SYMBOLS = (
         "stepping the whole film, the rest of its force on the journals, and the whole uncavitated film's "
         "damping, which bounds the film's",
         "rad, W, N, N·s/m",
-        "rotor_old_page",
+        "bearings_page",
     ),
     Symbol(
         "magnet",
@@ -3083,7 +3083,7 @@ SYMBOLS = (
         "A<sub>p</sub>/4; a magnet pair's negative stiffness 4Λi<sub>0</sub>²/h<sub>0</sub>³ and current gain "
         "4Λi<sub>0</sub>/h<sub>0</sub>²",
         "m, A, m², –, H/m, N·m²/A², N/m, N/A",
-        "rotor_old_page",
+        "bearings_page",
     ),
     Symbol(
         "magnet_control",
@@ -3096,7 +3096,7 @@ SYMBOLS = (
         "the controllers' states, ẋ<sub>c</sub> = A<sub>c</sub>x<sub>c</sub> + B<sub>c</sub>q, and their push "
         "on q, F<sub>c</sub>x<sub>c</sub>",
         "A/m, A/(m·s), A·s/m, rad/s; A/m, N/m, N·s/m",
-        "rotor_old_page",
+        "bearings_page",
     ),
     # rub
     Symbol(

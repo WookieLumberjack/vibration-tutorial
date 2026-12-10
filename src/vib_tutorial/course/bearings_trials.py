@@ -6,7 +6,7 @@ bearings' oil film (length, diameter, clearance, viscosity) or magnet (gains, bi
 the part picked, the tab, the theory, the shaker and the playback. Its rotors: the Jeffcott rotor in plain journal
 bearings (horizontal, the bearings carrying its weight) and in active magnetic bearings (`MAGNETIC`, the disk at
 midspan, so each journal carries half its weight; not one of `rotor_presets`). `tests/test_live_bearing.py` checks
-the trials' numbers and the problems.
+the trials' numbers and the problems; `NOTES_HTML`, the Theory (`theory/bearings.html`), gathered without Qt.
 """
 
 from __future__ import annotations
@@ -25,8 +25,9 @@ from ..core.rotor_presets import RotorPreset
 from ..core.rotor_simulator import RPM
 from ..core.rotor_stability import stability_onset
 from ..view_models.text import number
-from .links import page_link
+from .links import load_notes, page_link
 from .rotor_practice import RotorSetup
+from .trials_text import trials_html
 
 PAGE = "bearings_page"
 TAB_FILM, TAB_MAGNET, TAB_THEORY = range(3)
@@ -55,7 +56,7 @@ MAGNETIC_PRESET = RotorPreset(
 class BearingsTrial(RotorSetup):
     """The page's state, and a trial: a rotor (`JOURNAL` or `MAGNETIC`, what's changed on it), the speed it heads
     for (None: the rotor's), the bearings' film or magnet (None: as the rotor has them, both bearings alike), the part
-    picked, the tab, the theory shown, the shaker's frequency (None: off) and the playback and ramp."""
+    picked, the tab, the theory shown, the shaker (on or off, and its frequency) and the playback and ramp."""
 
     preset: str = JOURNAL
     name: str = ""
@@ -72,7 +73,8 @@ class BearingsTrial(RotorSetup):
     element: int = 0
     tab: int = TAB_FILM
     theory: bool = False
-    shake_hz: float | None = None  # the shaker on journal A, SHAKE N along x (None: off)
+    shaking: bool = False  # the shaker on journal A, SHAKE N along x
+    shake_hz: float = 100.0  # at this frequency
     playback: int = REAL_TIME
     ramp: float = 500.0  # rpm/s
     predict: Prediction | None = None  # asked once the reader has played
@@ -218,7 +220,7 @@ TRIALS = (
         "the amplifier to 100 Hz: its lag turns the damping negative at every frequency, and the rotor whirls at "
         "107 Hz until a journal lands.",
         target_rpm=0.0,
-        shake_hz=100.0,
+        shaking=True,
         tab=TAB_MAGNET,
         element=1,
         theory=True,
@@ -321,4 +323,17 @@ PROBLEMS = tuple(
     )
 )
 
-__all__ = ["JOURNAL", "MAGNETIC", "PRACTICE_SETUP", "PRESETS", "PROBLEMS", "SHAKE", "TRIALS", "TRIP", "BearingsTrial"]
+NOTES_HTML = load_notes("bearings", problems=PROBLEMS, trials=trials_html(TRIALS))
+
+__all__ = [
+    "JOURNAL",
+    "MAGNETIC",
+    "NOTES_HTML",
+    "PRACTICE_SETUP",
+    "PRESETS",
+    "PROBLEMS",
+    "SHAKE",
+    "TRIALS",
+    "TRIP",
+    "BearingsTrial",
+]

@@ -99,6 +99,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 - [Torsional vibration](docs/rotating-machines.md#torsional-vibration): a drive train run up and twisted: its criticals, built by hand
 - [Jeffcott rotor](docs/rotating-machines.md#jeffcott-rotor): a disk on a spinning shaft: its critical speeds, run up through and balanced
 - [Rotor stability](docs/rotating-machines.md#rotor-stability): a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub
+- [Bearings](docs/rotating-machines.md#bearings): a journal in its oil film or between its magnets: its locus, oil whip and a magnetic bearing's control
 - [Rotor stability and bearings (old)](docs/rotating-machines.md#rotor-stability-and-bearings-old): the old rotor page, kept until its stability and bearing topics are rebuilt: oil whip, rub, seals
 - [Rotor builder](docs/rotating-machines.md#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
 - [Machinery diagnostics](docs/rotating-machines.md#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum

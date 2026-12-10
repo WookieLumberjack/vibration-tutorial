@@ -162,6 +162,20 @@ def _stability(trial: str, tab: int | None = None):
     return setup
 
 
+def _bearings(trial: str):
+    def setup(w):
+        from vib_tutorial.gui import bearings
+
+        page = w.bearings_page
+        w.pages.setCurrentWidget(page)
+        page.trials.combo.pick(trial)  # starts it
+        if not page.running:
+            page.run_button.click()
+        return page, bearings.PLAYBACK[page.speed.currentIndex()]
+
+    return setup
+
+
 def _torsional(trial: str):
     def setup(w):
         from vib_tutorial.gui import torsional
@@ -550,6 +564,12 @@ SCENARIOS = (
         "Rotor stability: oil whirl in plain bearings, Waterfall tab",
         "the whole oil film stepped live, the waterfall stacked as it runs (#478)",
         _stability("Oil whirl, then whip"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Bearings: oil whip past its onset, the film's pressure drawn",
+        "the whole oil film stepped live, the journal and its pressure drawn each frame (#478)",
+        _bearings("Push it, past the onset"),
         seconds=2.5,
     ),
     Scenario(

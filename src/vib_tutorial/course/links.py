@@ -300,6 +300,11 @@ COURSE = (
                 "a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub",
             ),
             (
+                "bearings_page",
+                "Bearings",
+                "a journal in its oil film or between its magnets: its locus, oil whip and a magnetic bearing's control",
+            ),
+            (
                 "rotor_old_page",
                 "Rotor stability and bearings (old)",
                 "the old rotor page, kept until its stability and bearing topics are rebuilt: oil whip, rub, seals",
@@ -512,6 +517,7 @@ PATHS = (
             "torsional_page",
             "rotor_page",
             "stability_page",
+            "bearings_page",
             "rotor_old_page",
             "diagnostics_page",
         ),
@@ -589,6 +595,7 @@ PAGE_TITLES = {
     "torsional_page": "Torsional vibration page",
     "rotor_page": "Jeffcott rotor page",
     "stability_page": "Rotor stability page",
+    "bearings_page": "Bearings page",
     "rotor_old_page": "Rotor stability and bearings (old) page",
     "rotor_builder_page": "Rotor builder page",
     "diagnostics_page": "Machinery diagnostics page",
@@ -626,6 +633,7 @@ PAGE_CLASSES = {
     "torsional_page": "torsional.TorsionalPage",
     "rotor_page": "jeffcott.JeffcottPage",
     "stability_page": "stability.StabilityPage",
+    "bearings_page": "bearings.BearingsPage",
     "rotor_old_page": "rotor.RotorPage",
     "rotor_builder_page": "rotor_builder.RotorBuilderPage",
     "diagnostics_page": "diagnostics.DiagnosticsPage",
@@ -672,6 +680,7 @@ NOTES_MODULES = {
     "torsional_page": "torsional_trials",
     "rotor_page": "jeffcott_trials",
     "stability_page": "stability_trials",
+    "bearings_page": "bearings_trials",
 }
 
 
