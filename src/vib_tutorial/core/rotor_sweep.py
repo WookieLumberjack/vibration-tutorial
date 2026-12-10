@@ -164,9 +164,10 @@ class TrackedSweep:
         return len(self.speed)
 
     def arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """(speed (n,) rad/s, vectors (n, 4, 2), peaks (n, 4, 3))."""
+        """(speed (n,) rad/s, vectors (n, k, 2), peaks (n, k, 3)) for its k stations (4 on the rotor page)."""
         n = len(self.speed)
-        return (np.array(self.speed), np.array(self.vectors).reshape(n, 4, 2), np.array(self.peaks).reshape(n, 4, 3))
+        k = self.vectors[0].shape[0] if n else 4  # stations
+        return (np.array(self.speed), np.array(self.vectors).reshape(n, k, 2), np.array(self.peaks).reshape(n, k, 3))
 
     def trace(self, station: int, direction: str, order: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(speed rad/s, 1X (or 2X) complex, per-revolution peak) at one station, in one direction."""
@@ -185,7 +186,8 @@ class TrackedSweep:
 
 
 class RevolutionTracker:
-    """The 1X vector and peak displacement over each full revolution of samples fed in order.
+    """The 1X vector and peak displacement over each full revolution of samples fed in order, at any number of
+    stations (the rotor page's four; the Rotor builder's every node).
 
     A revolution runs from φ = 2πk to 2π(k+1). The partial revolution before the
     first boundary is skipped. The DFT integrates over φ by the trapezoidal rule,
@@ -196,13 +198,15 @@ class RevolutionTracker:
         self.sweep = sweep
         self._phase = np.empty(0)
         self._omega = np.empty(0)
-        self._xy = np.empty((0, 4, 2))
+        self._xy: np.ndarray | None = None  # (k, stations, 2), once fed
         self._first: int | None = None  # the first full revolution's number
 
     def feed(self, phase: np.ndarray, omega: np.ndarray, xy: np.ndarray) -> int:
-        """Add samples (phase (k,), Ω (k,), xy (k, 4, 2)); return how many revolutions completed."""
+        """Add samples (phase (k,), Ω (k,), xy (k, stations, 2)); return how many revolutions completed."""
         if not phase.size:
             return 0
+        if self._xy is None:
+            self._xy = np.empty((0, *xy.shape[1:]))
         if self._first is None:
             self._first = math.floor(phase[0] / TWO_PI) + 1
             if phase[0] == TWO_PI * (self._first - 1):  # starting exactly on a mark

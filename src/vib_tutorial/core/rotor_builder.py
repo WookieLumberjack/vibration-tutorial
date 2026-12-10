@@ -520,9 +520,9 @@ class Assembly:
             k += b.size
         return A
 
-    def basis(self, omega: float = 0.0, size: int = REDUCED) -> Basis | None:
+    def basis(self, omega: float = 0.0, size: int = REDUCED, keep: tuple[np.ndarray, ...] = ()) -> Basis | None:
         """The lowest `size` undamped modes of a symmetric stand-in, as a Ritz basis (None: too few DOFs to need
-        one).
+        one), with the vectors `keep` added (a live run's q and q', carried into it exactly), mass-orthonormal.
 
         The stand-in is K's symmetric part with the films' direct stiffness at speed Ω and each magnet's
         controller as its proportional spring k_i k_p: near enough the rotor's for its lowest modes to span the
@@ -538,7 +538,27 @@ class Assembly:
         for d, m in self.axes:
             K[d, d] += m.current_gain * m.kp
         _, T = scipy.linalg.eigh(K, self.M, subset_by_index=(0, size - 1))
-        return Basis(T)
+        return Basis(_spanning(T, self.M, keep) if keep else T)
+
+    def lowest_frequency(self, omega: float = 0.0, basis: Basis | None = None) -> float:
+        """The slowest undamped mode of the stiffness's symmetric part at speed Ω (rad/s; 0 if it isn't held)."""
+        T = basis.T if basis is not None else np.eye(self.n)
+        K = self.stiffness(omega)
+        w2 = scipy.linalg.eigvals(T.T @ (0.5 * (K + K.T)) @ T, T.T @ self.M @ T).real
+        w2 = w2[w2 > 1e-9 * max(w2.max(initial=0.0), 1.0)]
+        return float(np.sqrt(w2.min())) if w2.size else 0.0
+
+
+def _spanning(T: np.ndarray, M: np.ndarray, vectors: tuple[np.ndarray, ...]) -> np.ndarray:
+    """T with `vectors` added, mass-orthonormal (TᵀMT = I), those already in its span (or zero) left out."""
+    L = np.linalg.cholesky(M)  # M = L Lᵀ
+    X = L.T @ np.column_stack([T, *vectors])
+    size = np.linalg.norm(X, axis=0)
+    X = X / np.where(size > 0, size, 1.0)  # each at its own scale: a motion's meters against T's unit columns
+    Q, R = np.linalg.qr(X)
+    kept = np.abs(np.diag(R)) > 1e-9
+    kept[: T.shape[1]] = True
+    return scipy.linalg.solve_triangular(L.T, Q[:, kept], lower=False)
 
 
 @dataclass(frozen=True, eq=False)
