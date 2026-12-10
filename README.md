@@ -100,7 +100,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 - [Jeffcott rotor](docs/rotating-machines.md#jeffcott-rotor): a disk on a spinning shaft: its critical speeds, run up through and balanced
 - [Rotor stability](docs/rotating-machines.md#rotor-stability): a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub
 - [Bearings](docs/rotating-machines.md#bearings): a journal in its oil film or between its magnets: its locus, oil whip and a magnetic bearing's control
-- [Rotor builder](docs/rotating-machines.md#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
+- [Rotor builder](docs/rotating-machines.md#rotor-builder): build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability
 - [Machinery diagnostics](docs/rotating-machines.md#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum
 
 **[Testing](docs/testing.md)**

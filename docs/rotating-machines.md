@@ -10,7 +10,7 @@ The pages in the order the app's tabs take them.
 - [Torsional vibration](#torsional-vibration): a drive train run up and twisted: its criticals, built by hand
 - [Jeffcott rotor](#jeffcott-rotor): a disk on a spinning shaft: its critical speeds, run up through and balanced
 - [Rotor stability](#rotor-stability): a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub
-- [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals: its whirl modes, criticals and stability
+- [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability
 - [Machinery diagnostics](#machinery-diagnostics): order tracking under a run-up, gear-mesh sidebands, bearing defects by the envelope, and the cepstrum
 
 ## Gyroscope
@@ -165,34 +165,35 @@ film tab's point lands on the short bearing's locus.
 
 ## Rotor builder
 
-Build a rotor the way the Frame builder builds a frame, from parts: a shaft of sections (each a solid or
-hollow tube of steel, aluminum or titanium, cut into beam elements), disks from a library (by material and
-size) or by their mass and inertias, bearings (springs and dampers, cross-coupled or not and stiffer one way
-than the other; a plain journal bearing's oil film; or an active magnetic bearing under PID control) and
-seals (a direct stiffness and damping, and the cross-coupling λΩc of their swirling fluid). Click the side
-view to cut a section or put a part on the shaft, drag a part along it, and edit the picked one on the
-left. Every node has x, y and their slopes; each shaft element is a rotating Timoshenko beam (or
-Euler–Bernoulli's, with the sections' rotary inertia), and every change assembles M, C(Ω), G and K(Ω) again:
-the *Assembly* tab shows them at the speed with the picked part's share tinted, the *Element* tab its own
-(an oil film's eight coefficients under its share of the rotor's weight, a magnet's negative stiffness). The
-modes at the speed come from the state space, the magnets' controllers included: each one's frequency,
-damping ratio and log decrement, and whether it whirls forward or backward, drawn in 3D on the *Whirl* tab
-with every node's orbit. The trials compare it with Euler's pinned and free beams and with the Jeffcott
-rotor page's model, split a disk's modes by its spin, and part them on anisotropic bearings.
+Build a rotor the way the Frame builder builds a frame, from parts, and run it. A shaft of sections (each a
+solid or hollow tube of steel, aluminum or titanium, cut into beam elements), disks from a library or by their
+mass and inertias, each with its unbalance, bearings (springs and dampers, cross-coupled or stiffer one way
+than the other; a plain journal bearing's oil film; or an active magnetic bearing under PID control) and seals
+(a direct stiffness and damping, and the cross-coupling λΩc of their swirling fluid). Click the side view to
+cut a section or put a part on the shaft, drag a part along it, and edit the picked one on the left. Each
+shaft element is a rotating Timoshenko beam (or Euler–Bernoulli's), and every change assembles M, C(Ω), G and
+K(Ω) again.
 
-![Rotor builder page: a stepped compressor rotor, its middle section bored out, with two aluminum impellers between the bearings and a coupling hub overhung, at 6000 rpm; its second pair splits to 199.3 Hz backward and 207.4 Hz forward, and the Whirl tab draws the forward one in 3D with every node's orbit](images/rotor_builder.png)
+The rotor runs live, stepped in a Ritz basis of its lowest modes and the run's own shape, heading for the
+speed you set at the ramp's rate: start it and it runs up through its criticals. The side view bends as it
+runs, magnified, its shaft shaded by its bending moment and each bearing's push an arrow; beside it the run
+in 3D, every node's orbit trailed, and the picked part cut free (a disk's unbalance, the shaft's push and its
+gyroscopic moment; a bearing's or a seal's spring and damper). Take the Hand and pull the shaft or tap it,
+or click a row of the modes to set it whirling in one; change a value as it runs and the motion carries on,
+while a part added, moved or removed stops it at rest.
 
-Then sweep the speed. The *Campbell* tab plots every branch against it, forward and backward, and marks the
-critical speeds where one meets 1X, each with its amplification factor 1/2ζ (those under 2.5 hollow:
-critically damped) and the running speed's separation margin. Give the disks an unbalance (a library disk
-has 10 µm of its mass) and the *Unbalance* tab plots any node's steady orbit and its lag behind the heavy spot
-through the criticals, exactly in the full model: the overhung fan's peaks at 1003 µm at its forward critical
-and barely shows its backward ones. The rotor can whirl in that response instead of a mode. The *Stability*
-tab plots each branch's log decrement against API 684's 0.1, and finds where the rotor first grows by itself:
-an oil film's whip at 5466 rpm, a seal's swirl at 6845, the shaft's internal damping at 1.44 ×
-its critical. The sweeps work in a Ritz basis of the rotor's lowest modes, a millisecond a speed.
+![Rotor builder page: a stepped compressor rotor, its middle section bored out, with two aluminum impellers between the bearings and a coupling hub overhung, running at 6000 rpm with its unbalance; the side view shaded by the bending moment, the run in 3D beside the impeller's free body, and the Campbell tab's branches and damping](images/rotor_builder.png)
 
-![Rotor builder page: the overhung titanium fan's Campbell diagram to 12,000 rpm, its branches fanning out forward and backward with the speed; the 1X line meets them at 4091 rpm (backward), 5480 rpm (forward, amplification factor 116) and 9507 rpm (backward), and the fan runs at 3000 rpm, 36.4 % below the nearest](images/rotor_builder_campbell.png)
+The *Campbell* tab plots every branch against the speed, forward and backward, marks the critical speeds
+where one meets 1X with their amplification factors 1/2ζ, and under it each branch's damping, finding where
+the rotor first grows by itself: an oil film's whip, a seal's swirl past 6845 rpm, the shaft's internal
+damping at 1.44 × its critical. The *Response* tab plots a node's steady unbalance orbit and lag, and the run
+builds its own on top, a dot a revolution: run up at 500 rpm/s, the overhung fan reaches 635 µm, not the
+steady peak's 1003 µm, at its forward critical. The *Assembly* tab shows the global matrix at the speed with
+the picked part's share tinted, and the part's own under it (an oil film's eight coefficients, a magnet's
+negative stiffness).
+
+![Rotor builder page: the overhung titanium fan run up from rest at 500 rpm/s, its 1X dots, one a revolution, climbing the steady unbalance response on the Response tab and falling short of its 1003 µm peak at the forward critical, 5480 rpm](images/rotor_builder_run_up.png)
 
 ## Machinery diagnostics
 

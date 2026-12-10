@@ -165,11 +165,36 @@ def test_a_seals_swirl_feeds_the_forward_whirl():
     assert forward[1] < forward[0] and backward[1] > backward[0]
 
 
+def _cases() -> dict:
+    """The rotors the core's numbers are checked on, by name, with the speed each is looked at and swept to (the
+    page's trials and the cases its earlier trials showed)."""
+    from types import SimpleNamespace
+
+    from vib_tutorial.course import rotor_builder_trials as rt
+
+    rows = (
+        ("A uniform shaft, pinned", rt.UNIFORM, 0.0, 12000.0),
+        ("A stubby shaft: Timoshenko", rt.STUBBY, 0.0, 12000.0),
+        ("A disk off center", rt.QUARTER_DISC, 3000.0, 12000.0),
+        ("An overhung fan", rt.OVERHUNG, 3000.0, 12000.0),
+        ("Free: no bearings", rt.FREE, 3000.0, 12000.0),
+        ("Soft bearings, stiffer across", rt.ANISOTROPIC, 6000.0, 12000.0),
+        ("A stepped compressor rotor", rt.COMPRESSOR, 6000.0, 12000.0),
+        ("Oil-film bearings", rt.FILMS, 3000.0, 12000.0),
+        ("Magnetic bearings", rt.MAGNETS, 0.0, 12000.0),
+        ("A seal's swirl", rt.SEALED, 6000.0, 12000.0),
+        ("Campbell diagram: the overhung fan", rt.OVERHUNG, 3000.0, 12000.0),
+        ("The fan's unbalance", rt.OVERHUNG, 5480.0, 12000.0),
+        ("The compressor's criticals", rt.COMPRESSOR, 6000.0, 15000.0),
+        ("Stability map: oil whip", rt.FILMS, 6000.0, 9000.0),
+        ("Internal damping", rt.INTERNAL, 3000.0, 8000.0),
+    )
+    return {name: SimpleNamespace(name=name, rotor=r, rpm=rpm, top_rpm=top) for name, r, rpm, top in rows}
+
+
 # ------------------------------------------------------------------ the sweeps
 def test_the_reduced_model_matches_the_full_one():
-    from vib_tutorial.gui.rotor_builder import TRIALS
-
-    for t in TRIALS:
+    for t in _cases().values():
         a = assemble(t.rotor)
         for rpm in (0.0, 3000.0, 9000.0):
             w = rpm * RPM
@@ -196,9 +221,7 @@ def test_a_critical_is_where_a_branch_meets_1x():
 
 @pytest.mark.parametrize("name", ["Oil-film bearings", "A seal's swirl", "Internal damping"])
 def test_the_onset_is_the_full_models(name):
-    from vib_tutorial.gui.rotor_builder import TRIALS
-
-    rotor = next(t.rotor for t in TRIALS if t.name == name)
+    rotor = _cases()[name].rotor
     a = assemble(rotor)
     onset = sweep(a, 10000.0).onset
     assert onset is not None
@@ -263,9 +286,9 @@ def test_the_deflection_passes_through_the_nodes():
 
 # ------------------------------------------------------------------ the trials' numbers
 def test_trials():
-    from vib_tutorial.gui.rotor_builder import TRIALS
+    from vib_tutorial.course.rotor_builder_trials import TRIALS
 
-    by = {t.name: t for t in TRIALS}
+    by = _cases()
 
     def at(name: str, rpm: float | None = None, theory: Theory | None = None):
         rotor = by[name].rotor
@@ -326,7 +349,7 @@ def test_trials():
     q = m.shapes[:, 0]
     assert np.abs(q[0::4]).max() < 1e-6 * np.abs(q[2::4]).max()  # 30.58 Hz: up and down only
     a, m = at(name)
-    assert by[name].mode == 2
+    assert next(t for t in TRIALS if t.name == name).mode == 2
     assert m.hz[2:4] == pytest.approx([82.29, 149.1], abs=0.05)
     assert m.whirl[2:4] == pytest.approx([-0.20, 0.32], abs=0.005)
 
@@ -376,9 +399,7 @@ def test_trials():
 
 
 def test_the_sweeps_trials():
-    from vib_tutorial.gui.rotor_builder import TRIALS
-
-    by = {t.name: t for t in TRIALS}
+    by = _cases()
 
     def run(name: str):
         t = by[name]
