@@ -208,3 +208,6 @@ SteadyMeasurement  # unused class (core/rotor_balance.py)
 full_spectrum  # unused function (core/rotor_stability.py)
 RunUpCoastDown  # unused class (core/rotor_sweep.py)
 _.latest_ramp  # unused method (core/rotor_waterfall.py)
+# The Rotor builder's live run (#478 Phase 5): the page drives it from its next PR.
+LiveBuilder  # unused class (view_models/live_builder.py)
+_.bearing_forces  # unused method (view_models/live_builder.py)

@@ -83,6 +83,7 @@ def test_every_simulator_is_a_stepper():
     from vib_tutorial.core.sliding_top import RoundTop
     from vib_tutorial.core.torsional_run import TrainSimulator
     from vib_tutorial.view_models.live_bases import LiveBases
+    from vib_tutorial.view_models.live_builder import LiveBuilder
     from vib_tutorial.view_models.live_continuum import LiveContinuum, Setup
     from vib_tutorial.view_models.live_disc_block import LiveDiscBlock
     from vib_tutorial.view_models.live_frame import LiveFrame
@@ -114,6 +115,7 @@ def test_every_simulator_is_a_stepper():
         LiveTop(Motion(Top(), 60.0, 0.3)),  # Gyroscope's top, in the cup
         TrainSimulator(FAN, DRIVE, 300.0),  # Torsional's train, run live, and the page's live run of it
         LiveTrain(),
+        LiveBuilder(),  # Rotor builder's rotor, run up live
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__
