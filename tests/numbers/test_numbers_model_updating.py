@@ -19,10 +19,10 @@ def test_model_updating_worked_example():
     chain = ChainSystem.uniform(4)
     exact = modal_analysis(chain)
     stiff = chain.stiffness.copy()
-    from vib_tutorial.gui.model_updating import TRIALS as UPDATING
+    from vib_tutorial.course.updating_trials import OPENING
 
     factor = quoted("model_updating", "1.3")
-    assert UPDATING[0].changes == (("k", 2, factor),)  # the first trial, the page's opening error
+    assert OPENING.changes == (("k", 2, factor),)  # the page's opening error
     assert 100 * (factor - 1) == pytest.approx(quoted("model_updating", "30 %"))
     stiff[2] *= factor
     model = modal_analysis(ChainSystem(chain.masses, stiff, chain.damping))

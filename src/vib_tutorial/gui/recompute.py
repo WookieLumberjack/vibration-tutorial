@@ -38,6 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from PySide6 import QtCore, QtWidgets
+from shiboken6 import isValid
 
 _POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="recompute")
 BUSY_MS = 150  # busy this long, the run bar says it's updating
@@ -136,7 +137,7 @@ class Recompute(QtCore.QObject):
 def updating_under(widget: QtCore.QObject) -> bool:
     """Whether a `Recompute` of `widget`'s (its child, at any depth) is `updating`."""
     for r in list(_ALL):
-        if r.updating:
+        if isValid(r) and r.updating:  # a page's freed in a test before Python lets go of it
             parent = r.parent()
             while parent is not None:
                 if parent is widget:

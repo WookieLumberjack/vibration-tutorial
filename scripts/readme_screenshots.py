@@ -674,26 +674,46 @@ def random_statistics():
     save(w, "random_statistics")
 
 
-def model_updating():
+def _updating(name: str | None, tab: int, seconds: float, presses: int = 0, after: float = 0.0):
+    """Model updating's trial `name` (None: as it opens, started), run live `seconds`, `presses` Updates a second
+    apart, `after` seconds more, then paused on tab `tab`."""
     w = window()
     page = w.updating_page
     w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("One spring 30 % too stiff")
-    page.recompute()
+    page.loop.enabled = False
+    if name is None:
+        page._run(True)
+    else:
+        page.trials.combo.pick(name)
+        if page.trials.asking is not None:
+            page.trials._on_skip()
+    page.worker.wait()
+    page.step(seconds)
+    for _ in range(presses):
+        page.update_step()
+        page.step(1.0)
+    page.step(after)
+    page.tabs.setCurrentIndex(tab)
+    page._run(False)
     settle()
     print(page.readout.text())
-    print([(p.test + 1, p.model + 1, round(p.mac, 3), f"{100 * p.error:+.2f}") for p in page.corr.pairs])
+    return w, page
+
+
+def model_updating():
+    """The opening, k3 30 % too stiff: the model ahead of the structure, and the MAC and frequency errors."""
+    from vib_tutorial.view_models.updating import TAB_CORRELATION
+
+    w, page = _updating(None, TAB_CORRELATION, 100.0)
+    print(page.corr_note.text())
     save(w, "model_updating")
 
 
 def model_updating_springs():
-    w = window()
-    page = w.updating_page
-    w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("Update: find the stiff spring")
-    page.recompute()
-    page.tabs.setCurrentWidget(page.update_tab)
-    settle()
+    """The springs updated against the hammer test: k3 found in a few presses."""
+    from vib_tutorial.view_models.updating import TAB_UPDATING
+
+    w, page = _updating("Update: find the stiff spring", TAB_UPDATING, 20.0, presses=4, after=150.0)
     print(page.update_note.text())
     save(w, "model_updating_springs")
 

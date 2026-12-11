@@ -433,7 +433,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Machinery diagnostics (`diagnostics_page`): `gui/diagnostics.py` (#478 Phase 5, live; with `machine_view.py`, the machine turning, knocked by a press); course `diagnostics_trials` (its trials, problems and notes `theory/diagnostics.html`), `diagnostics_figures`; view models `diagnostics`, `live_machine` (the casing fed the shaft's angle each step, on `live_rotor`); core `diagnostics` (its `Casing` and `CasingStepper`), `rotor` (the crack, the rub's ring, `Morton`), `rotor_simulator`
 - Testing:
   - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_extraction.py`'s MAC matrix); `view_models/modal_test.py`, `live_modal_test.py`; `course/modal_test_trials.py`; core `identification`, `measurement`
-  - Model updating (`updating_page`): `gui/model_updating.py`; `view_models/live_updating.py` (the live run, the page's from its rebuild); core `complex_modes`, `model_updating`
+  - Model updating (`updating_page`): `gui/model_updating.py`; `course/updating_trials.py`; `view_models/updating.py`, `live_updating.py`; core `complex_modes`, `model_updating`
   - Operational modal analysis (`oma_page`): `gui/oma.py`; `view_models/oma.py`, `live_oma.py`; `course/oma_trials.py`; core `identification`, `measurement`, `oma`
   - Test planning (`planning_page`): `gui/test_planning.py`; core `test_planning`
   - Variability & localization (`variability_page`): `gui/variability.py`; core `random_vibration`, `variability`

@@ -84,7 +84,7 @@ def test_each_update_press_is_one_step_of_the_whole_run():
     assert live.history == [] and live.start is live.errors
 
 
-def test_another_mode_moves_the_drive_without_a_jump_and_another_chain_starts_again():
+def test_another_mode_moves_the_drive_without_a_jump():
     live = LiveUpdating(CHAIN, Errors.none(4), exact_test())
     live.advance(3.0)
     before = live.force
@@ -92,6 +92,3 @@ def test_another_mode_moves_the_drive_without_a_jump_and_another_chain_starts_ag
     live.advance(live.step_size())
     assert live.freq == pytest.approx(modal_analysis(CHAIN).modes[2].fn_hz)
     assert abs(live.force - before) < 2 * np.pi * live.freq * live.step_size() * live.drive.force
-    three = ChainSystem.uniform(3)
-    live.set_structure(three, exact_test(three))
-    assert live.t == 0 and live.n == 3 and not live.z.any() and live.errors.mass.size == 3 and live.drive.mode == 2

@@ -1,4 +1,5 @@
-"""Model updating and correlation: the test, the MAC and its pairs, the auto-MAC and COMAC, the trials' notes."""
+"""Model updating and correlation: the test, the MAC and its pairs, the auto-MAC and COMAC, the sensitivities and the
+updating (the trials' claims are `tests/test_updating_view.py`'s, on the live run)."""
 
 import numpy as np
 import pytest
@@ -64,40 +65,6 @@ def test_uniform_errors_leave_the_shapes():
             assert p.f_model == pytest.approx(np.sqrt(0.9) * q.f_model)
 
 
-def test_the_trials_notes():
-    from vib_tutorial.gui.model_updating import TRIALS
-
-    note = {t.name: t.note for t in TRIALS}
-    r = modal_analysis(CHAIN)
-
-    def shifts(e: Errors) -> list[float]:
-        m = modal_analysis(e.model(CHAIN))
-        return [round(100 * (a.fn_hz / b.fn_hz - 1), 1) for a, b in zip(m.modes, r.modes)]
-
-    assert shifts(errors(stiffness=(2, 1.3))) == [2.2, 4.1, 0.6, 6.6]
-    assert "2.2, 4.1, 0.6 and 6.6 %" in note["One spring 30 % too stiff"]
-    assert min(correlate(CHAIN, errors(stiffness=(2, 1.3)), measure(CHAIN, Source.EXACT, ALL)).macs.diagonal()) > 0.98
-    assert shifts(errors(mass=(1, 1.2))) == [-1.8, -3.2, -0.5, -3.5]
-    assert "1.8, 3.2, 0.5 and 3.5 %" in note["One mass 20 % too heavy"]
-    assert shifts(Errors(np.ones(4), np.full(4, 0.9), np.ones(4))) == [-5.1] * 4
-    doubled = modal_analysis(Errors(np.ones(4), np.ones(4), np.full(4, 2.0)).model(CHAIN))
-    assert [m.damped.zeta / e.damped.zeta for m, e in zip(doubled.modes, r.modes)] == pytest.approx([2.0] * 4)
-
-    two = measure(CHAIN, Source.EXACT, np.array([1, 0, 0, 1], dtype=bool), seed=1)
-    c = correlate(CHAIN, errors(stiffness=(2, 1.3)), two)
-    assert c.auto_mac[1, 3] == pytest.approx(0.94, abs=0.03)  # with the test's noise
-    shapes = np.column_stack([m.damped.shape for m in r.modes])[[0, 3]]
-    assert (
-        mac_matrix(shapes, shapes)[1, 3] == pytest.approx(0.91, abs=0.005)
-        and "0.91 without noise" in note["Two sensors"]
-    )
-    assert [(p.test, p.model) for p in c.pairs] == [(i, i) for i in range(4)]
-
-    c = correlate(CHAIN, Errors.none(4), measure(CHAIN, Source.HAMMER, ALL, seed=1))
-    assert max(abs(p.error) for p in c.pairs) < 0.003 and c.pairs[2].mac == pytest.approx(0.92, abs=0.005)
-    assert "0.3 %" in note["No error: the test's own noise"] and "0.92" in note["No error: the test's own noise"]
-
-
 def test_frequency_sensitivity():
     """The closed form against finite differences: springs by their strain energy, masses by their kinetic."""
     from vib_tutorial.core.model_updating import (
@@ -150,31 +117,3 @@ def test_updating():
     )
     assert u.factors() == pytest.approx(np.ones(4), abs=0.1)
     assert len(update(CHAIN, wrong, exact, []).history) == 1  # nothing to update
-
-
-def test_the_update_trials_notes():
-    from vib_tutorial.core.model_updating import Kind, Residuals, parameters, update
-    from vib_tutorial.gui.model_updating import DEFAULT_UPDATE, TRIALS
-
-    note = {t.name: t.note for t in TRIALS}
-    hammer = measure(CHAIN, Source.HAMMER, ALL, seed=1)
-    exact = measure(CHAIN, Source.EXACT, ALL, seed=1)
-    wrong = errors(stiffness=(2, 1.3))
-    what = Residuals(DEFAULT_UPDATE["shapes"], DEFAULT_UPDATE["damping"], DEFAULT_UPDATE["weight"])
-    springs = parameters(4, [Kind.SPRING])
-
-    f = update(CHAIN, wrong, hammer, springs, what).factors()
-    assert f[2] == pytest.approx(1.02, abs=0.005) and np.max(np.abs(f - 1)) < 0.035
-    assert "1.30 to 1.02" in note["Update: find the stiff spring"] and "3.5 %" in note["Update: find the stiff spring"]
-    f = update(CHAIN, wrong, exact, parameters(4, [Kind.SPRING, Kind.MASS]), what).factors()
-    assert np.all((f > 1.015) & (f < 1.045)) and "2 to 4 % high" in note["Update: masses too, not unique"]
-    f = update(CHAIN, wrong, hammer, springs, what, regularization=1.0).factors()
-    assert f[2] == pytest.approx(1.29, abs=0.005) and "1.29" in note["Update: regularized"]
-    f = update(
-        CHAIN,
-        Errors(np.ones(4), np.ones(4), np.full(4, 2.0)),
-        hammer,
-        parameters(4, [Kind.DAMPER]),
-        Residuals(shapes=False, damping=True),
-    ).factors()
-    assert np.max(np.abs(f - 1)) < 0.15 and "15 %" in note["Update: the dampers"]
