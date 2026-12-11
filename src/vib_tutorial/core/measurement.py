@@ -159,11 +159,6 @@ class MeasurementSettings:
         return self.block / self.fs
 
     @property
-    def resolution(self) -> float:
-        """Frequency resolution df = 1 / T (Hz)."""
-        return self.fs / self.block
-
-    @property
     def band(self) -> float:
         """Excitation band and anti-alias passband (Hz)."""
         return AA_CUTOFF * self.fs / 2
@@ -226,14 +221,6 @@ def impact_spectrum(width: float, freqs_hz: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         r = np.abs(np.cos(0.5 * np.pi * u) / (1.0 - u**2))
     return np.where(np.abs(u - 1.0) < 1e-9, np.pi / 4, r)
-
-
-def suggested_fs(result: ModalResult) -> float:
-    """A sample rate whose passband (AA_CUTOFF x Nyquist) clears the highest mode by 25%."""
-    f_top = max((m.fn_hz for m in result.complex_modes if m.is_oscillatory), default=1.0)
-    need = 1.25 * f_top * 2.0 / AA_CUTOFF
-    scale = 10.0 ** (math.floor(math.log10(need)) - 1)
-    return math.ceil(need / scale) * scale
 
 
 def settle_time(result: ModalResult) -> float:

@@ -111,47 +111,41 @@ same modes.
 ## Operational modal analysis
 
 A bridge or a running machine can't be hammered: it is shaken by traffic, wind or its own
-working, forces nobody measures. The **Operational modal analysis** page drives the chain with
-random forces at every mass (or at one), records every mass's response only, and finds the modes
-from those responses.
+working, forces nobody measures. The **Operational modal analysis** page runs the chain live
+under random forces at every mass (or at one), records its accelerometers only, and finds the
+modes from those signals as the record comes in. It builds on the Virtual modal test's chain,
+accelerometers and anti-alias filters.
 
-- **The record**: independent Gaussian forces, white or low-passed, through the same exact
-  update as the rest of the app, after the start-up transient has died away; then the anti-alias
-  filter, sampling, and sensor noise sized to each channel's RMS. The record length, sample rate
-  and block length are set from the chain's modes (two thousand periods of the slowest).
-- **Frequency domain decomposition (FDD)**: the responses' cross-spectral matrix by Welch's
-  method, and its singular values at each line. The first peaks at every mode, its singular
-  vector there the shape. Peaks are picked automatically; click to add or drop one.
-- **Enhanced FDD**: the lines round each peak whose singular vector still matches make the mode's
-  bell, and its inverse transform, the mode's autocorrelation, gives the damped frequency from
-  its zero crossings and the damping from its decay (*EFDD* tab).
-- **Stochastic subspace identification (SSI-cov)**: a state-space model fitted to the responses'
-  correlations at every model order, the stable poles picked automatically from a stabilization
-  diagram (or by clicking). It fits every mode at once, so close, heavily damped modes come out
-  far better than from EFDD's bells.
-- **A machine running**: an optional sine force on m1, a sharp peak with almost no damping that
-  looks like a lightly damped mode. Peaks whose response, projected on their shape and filtered
-  round them, has a kurtosis near a sine's 1.5 (a mode's is 3) and no damping are crossed out as
-  harmonics.
-- **Against the exact modes**: f<sub>n</sub>, ζ and MAC, as on the virtual modal test, with the
-  shapes unscaled (no force, no modal mass). The *Methods* tab sets FDD + EFDD, SSI-cov and a
-  hammer test (the virtual modal test's way, on m1) side by side.
+- **The chain, live**: the forces are drawn on the picked mass's free-body diagram, never
+  recorded; m, k and c change as it runs (on the chain's handles or in the boxes), and the record
+  starts again. The record waits for the chain to settle from rest, then runs an hour by default
+  (34 blocks of 4096 samples at the chain's 20 Hz); 100× runs it in 36 s.
+- **The Spectrum tab, built live**: each half-overlapping Welch block joins the responses'
+  cross-spectral matrix as it comes in, and its singular values sharpen block by block. s₁ peaks
+  at every mode; each peak's EFDD bell is shaded, and a machine's sine is crossed out. Click near
+  a peak to add or drop it. The block and the sensors' noise reprocess the record without
+  recording again.
+- **The Modes tab**: each exact mode against EFDD's (from s₁'s bells: the frequency from the
+  autocorrelation's zero crossings, the damping from its decay) and SSI-cov's (a state-space model
+  fitted to the responses' correlations, run once the record is in, or on *Fit now*), side by
+  side, and one peak's bell and autocorrelation.
+- **The Stabilization tab**: SSI's poles at every model order over s₁; click a pole to use it or
+  drop it.
+- **A machine running**: a sine force on m1, a sharp peak with almost no damping that looks like
+  a lightly damped mode. A peak whose filtered response has a kurtosis near a sine's 1.5 (a mode's
+  is 3) and no damping is crossed out as a harmonic.
 - **Things to try**: a short record, short blocks (leakage: too much damping), forces at a node
   of a mode (it is missed), colored forces, noisy sensors, SSI on the close damped modes, and a
   machine running between two modes or right by one.
 
-![Operational modal analysis of the default chain: the first singular value of the responses' cross-spectral matrix peaks at all four modes, each with its shaded EFDD bell; mode 1 found at 1.106 Hz and 1.9 % damping against the exact 1.105 Hz and 1.7 %](images/oma.png)
+![Operational modal analysis of the default chain, the hour's record in: the first singular value of the responses' cross-spectral matrix peaks at all four modes, each with its shaded EFDD bell](images/oma.png)
 
-The default chain's two lower modes come out within a fraction of a percent in frequency and a
-tenth in damping. Modes 3 and 4 are close and heavily damped (7.7 and 9.4 %):
-their bells overlap and cut each other short, and EFDD's damping for them is poor. SSI-cov
-gets them within about 15 %; the hammer test, knowing the force, does better on the modes it
-finds.
+On the opening record the two lower modes come out within a fraction of a percent in frequency
+and a tenth in damping. Modes 3 and 4 are close and heavily damped (7.7 and 9.4 %): their bells
+overlap and cut each other short, and EFDD's damping for mode 4 comes out less than half. SSI-cov
+gets it within a few percent.
 
-![Operational modal analysis with a machine running 2 % above mode 2: its sine is a sharp peak, crossed out as a harmonic by its kurtosis of 1.5; SSI-cov's stabilization diagram has mode 2's column beside the sine's, and finds all four modes](images/oma_ssi.png)
-
-With a machine running just above mode 2, FDD's peak there is the sine's, and mode 2 is lost
-under it; SSI-cov fits mode 2 beside the sine, which the kurtosis test crosses out.
+![Operational modal analysis with a machine running 2 % above mode 2: its sine is crossed out as a harmonic by its kurtosis, mode 2 hides under it from EFDD, and SSI-cov finds it beside the sine](images/oma_ssi.png)
 
 ## Test planning
 

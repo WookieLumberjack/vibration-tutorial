@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Testing group's pages (the Virtual modal test's are `tests/test_modal_test_page.py`): Model updating, OMA, Test planning, Variability & localization."""
+"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Testing group's pages (the Virtual modal test's are `tests/test_modal_test_page.py`, OMA's `tests/test_oma_page.py`): Model updating, Test planning, Variability & localization."""
 
 import os
 
@@ -12,109 +12,6 @@ from helpers import pick_trial  # noqa: E402
 @pytest.fixture(autouse=True)
 def _free_windows(app, free_windows):
     """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
-def test_oma_page(app):
-    """The operational modal analysis page follows the chain, finds its modes from the ambient record, picks
-    and drops peaks (and SSI's poles) by clicking, reprocesses without recording again, runs each trial, crosses
-    out a machine's harmonic, compares the methods with a hammer test, and survives a theme switch."""
-    from PySide6.QtCore import QPointF
-
-    from vib_tutorial.gui.main_window import MainWindow
-
-    w = MainWindow()
-    w.show()
-    p = w.oma_page
-    w.pages.setCurrentWidget(p)
-    app.processEvents()
-    assert w.pages.tabText(w.pages.currentIndex()) == "Operational modal analysis"
-    assert p.record is not None and p.dof.value() == 4 and p.input.count() == 5
-    assert p.readout.text().startswith("FDD + EFDD found: mode 1 ") and "mode 4" in p.readout.text()
-    assert "2,000 periods of mode 1" in p.daq_info.text() and p.block.currentData() == 2048
-    assert p.results.table.rowCount() == 4 and p.mode_pick.count() == 4
-
-    record = p.record
-    p.noise.setValue(10.0)
-    p.recompute()
-    assert p.record is record  # processing only: the same record
-    p.new_record.click()
-    assert p.record is not record and p.seed == 2
-    record, fdd = p.record, p.fdd  # a control: processed again on the worker, the plots keeping the last meanwhile
-    p.noise.setValue(20.0)
-    assert p.worker.busy and p.fdd is fdd
-    p.worker.wait()
-    assert p.record is record and p.fdd is not fdd, "the same record, processed again"
-    # A chain of another size, and the method switched before it's processed: the last chain's modes aren't
-    # compared with its (they were: a ValueError, shapes of 4 against 5)
-    p.dof.setValue(5)
-    p.method.setCurrentIndex(1 - p.method.currentIndex())
-    p.method.setCurrentIndex(1 - p.method.currentIndex())
-    p.worker.wait()
-    assert p.results.table.rowCount() == 5
-    p.dof.setValue(4)
-    p.worker.wait()
-    record = p.record
-
-    # click on mode 1's peak: dropped; click there again: picked again
-    vb = p.sv.getPlotItem().getViewBox()
-
-    class Click:
-        def __init__(self, x):
-            lo, hi = vb.viewRange()[1]
-            self.at = vb.mapViewToScene(QPointF(x, 0.5 * (lo + hi)))
-
-        def scenePos(self):
-            return self.at
-
-    first = p.fdd.freqs[p.modes[0].line]
-    p._on_sv_click(Click(first))
-    assert len(p.modes) == 3 and p.peaks is not None
-    p._on_sv_click(Click(first))
-    assert len(p.modes) == 4
-    p.auto_peaks.click()
-    assert p.peaks is None
-
-    for name in p.trials.combo.names:
-        pick_trial(p, name)
-        p.recompute()
-        assert p.trials.note.text()
-    pick_trial(p, "Forces at m3 only")
-    p.recompute()
-    assert p.input.currentText() == "m3" and "missed: mode 2" in p.results.notes.text()
-
-    p.tabs.setCurrentWidget(p.efdd_tab)
-    p.mode_pick.setCurrentIndex(1)
-    assert p.selected == 1 and "Bell of" in p.efdd_note.text()
-
-    # SSI, its stabilization diagram (click a pole to drop it, again to take it back), the machine
-    pick_trial(p, "SSI on close, damped modes")
-    p.recompute()
-    assert p.method.currentText() == "SSI-cov" and p.rows.isVisible() and not p.mac_min.isVisible()
-    assert p.readout.text().startswith("SSI-cov found: mode 1") and "mode 4" in p.readout.text()
-    order, i = p.ssi_poles[0]
-    p._on_pole_clicked(order, i)
-    assert len(p.ssi) == 3 and p.ssi_picked is not None
-    p._on_pole_clicked(order, i)
-    assert len(p.ssi) == 4
-    p.auto_peaks.click()
-    assert p.ssi_picked is None
-    p.tabs.setCurrentWidget(p.methods_tab)
-    assert p.methods.rowCount() == 4 and p._hammer is not None
-    assert p.methods.item(0, 4).text().startswith("1.1")  # the hammer test's mode 1
-    pick_trial(p, "A machine near a mode")
-    p.recompute()
-    assert p.machine_hz.value() > 0 and p.method.currentText() == "FDD + EFDD"
-    assert "<b>Harmonic</b> at" in p.readout.text() and "mode 2" not in p.readout.text()
-    p.method.setCurrentText("SSI-cov")
-    assert "mode 2" in p.readout.text()  # SSI fits mode 2 beside the sine
-
-    w.sim_page.params.dof.setValue(3)  # the chain changes: the page follows
-    app.processEvents()
-    p.recompute()
-    assert p.system.n == 3 and p.input.count() == 4 and p.record.y.shape[1] == 3
-    w.set_theme("Dark")
-    w.set_theme("Light")
-    w.close()
 
 
 def test_model_updating_page(app):
