@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from ..core.identification import Method
+from ..core.identification import Method, complexity
 from ..core.measurement import Estimator, Window, impact_spectrum
 from ..core.modal import modal_analysis
 from ..core.model import ChainSystem
@@ -68,6 +68,10 @@ TIPS = {
     "extra ones soak up noise and leakage.</p>",
     "correct": "<p>The exponential window moves every pole 1/τ<sub>w</sub> to the left. Moving the identified poles "
     "back gives the chain's own damping.</p>",
+    "real": "<p>Fit each mode with real modal constants, the model of a proportionally damped chain, on the same "
+    "poles. Where the damping isn't proportional, it can't take the modes' phases: the fit misses the FRF and the "
+    "shapes' MACs fall.</p>",
+    "shape": "<p>The identified mode (counted up from the lowest) whose shape the plot draws.</p>",
 }
 METHOD_TIPS = {  # the methods' list, each one's tip
     Method.PEAK: "<p>One mode per peak of the summed FRF magnitude. f<sub>n</sub> is the frequency "
@@ -97,6 +101,11 @@ CHAIN_TIP = (
     "it acts.</p><p><b>Change it as it runs:</b> drag the handle on a mass (heavier up), a spring (stiffer up) or a "
     "damper (more damping up). The motion carries on from where it is, and the test starts again: it's another "
     "chain now.</p>"
+)
+SHAPE_TIP = (
+    "<p>The identified mode's shape in the complex plane, one dot for each accelerometer (largest entry 1), with "
+    "the exact shape's entries ringed and the best-fit line through the origin dashed. A real mode's entries lie on "
+    "the line: MPC 1, MPD 0°.</p>"
 )
 STRIP_TIP = "<p>The force and the response shown as the test runs. A dashed line marks a change.</p>"
 BLOCK_TIP = (
@@ -139,7 +148,9 @@ TRIALS = (
         "Force noise: H1 against H2",
         "20 % noise on the force channel. H1 = <m>G<sub>fx</sub>/G<sub>ff</sub></m> reads low across the band: the "
         "noise adds to <m>G<sub>ff</sub></m>, and the coherence drops with it. Switch the estimator to H2, which "
-        "leaves <m>G<sub>ff</sub></m> out: the peaks come back up, near the exact FRF.",
+        "leaves <m>G<sub>ff</sub></m> out: the peaks come back up, near the exact FRF. Then move the noise to the "
+        "responses (force 0 %, response 5 %): the roles swap, H1 unbiased and H2 high, most at the antiresonances, "
+        "where the response is small.",
         force_noise=20.0,
         block=2048,
         averages=10,
@@ -154,13 +165,6 @@ TRIALS = (
                 "",
             ),
         ),
-    ),
-    ModalTestState(
-        "Response noise: the antiresonances",
-        "5 % noise on the response channels, m1's FRF shown. H1 stays unbiased; switch to H2 and it reads high, most "
-        "at the antiresonances, where the response is small.",
-        response_noise=5.0,
-        shown=0,
     ),
     ModalTestState(
         "A short block",
@@ -235,6 +239,30 @@ TRIALS = (
         "sensor at a time and watch it clear.",
         sensors=(0, 1),
         tab=TAB_MODES,
+    ),
+    ModalTestState(
+        "One damper at the base: complex modes",
+        "All the chain's damping in one 20 N·s/m damper, between the ground and <m>m<sub>1</sub></m>: not "
+        "proportional, so the modes are complex. Fitted with complex modes, every shape matches (MAC 1) and the "
+        "Modes tab's MPC column shows how complex each is, mode 3 most (0.2): its entries spread off a line in the "
+        "shape's plot. Tick <i>Real modes</i>: on the same poles, the fit can't take the phases, misses the FRF by "
+        "7 % and reads mode 3's shape at a MAC of 0.70.",
+        masses=UNIFORM["masses"],
+        springs=UNIFORM["springs"],
+        dampers=(20.0, 0.0, 0.0, 0.0),
+        shape=3,
+        tab=TAB_MODES,
+        predict=_predict(
+            "One damper at the base, the chain's damping not proportional. Fitted with real modes (each mode's "
+            "constants real), how do the shapes come out?",
+            ("As well as with complex modes", "The lowest mode's worst", "Some read wrong, the most complex worst"),
+            2,
+            (
+                "A real-mode fit can't give the masses different phases, and these modes have them.",
+                "Mode 1 is nearly real (MPC 0.99): the fit misses most where a mode is most complex.",
+                "",
+            ),
+        ),
     ),
 )
 
@@ -457,6 +485,38 @@ def _acquisition_spec(rng: np.random.Generator) -> Question:
     )
 
 
+def _mpc(rng: np.random.Generator) -> Question:
+    re_ = pick(rng, (-0.8, -0.5, 0.5, 0.8))
+    im = pick(rng, (0.1, 0.2, 0.3, 0.5))
+    psi = np.array([1.0, complex(re_, im)])
+    mpc = complexity(psi).mpc
+    return Question(
+        f"A measured mode shape of two entries, ψ = (1, {sig(re_, 6)} + {sig(im, 6)}i). What is its MPC?",
+        mpc,
+        f"s<sub>xx</sub> = Σ(Re ψ)² = {number(1 + re_**2)}, s<sub>yy</sub> = Σ(Im ψ)² = {number(im**2)}, "
+        f"s<sub>xy</sub> = Σ Re ψ Im ψ = {number(re_ * im)}; MPC = [(s<sub>xx</sub> − s<sub>yy</sub>)² + "
+        f"4s<sub>xy</sub>²]/(s<sub>xx</sub> + s<sub>yy</sub>)² = {number(mpc)}. (1 for a real mode.)",
+        tolerance=0.01,
+    )
+
+
+def _mac(rng: np.random.Generator) -> Question:
+    b = pick(rng, (0.5, 1, 1.5, 2))
+    im = pick(rng, (0.5, 1, 1.5))
+    phi = np.array([1.0, b])
+    psi = np.array([1.0, complex(b, im)])
+    mac = abs(phi @ psi) ** 2 / float(phi @ phi) / float(np.real(np.vdot(psi, psi)))
+    return Question(
+        f"A real shape φ = (1, {sig(b, 6)}) against an identified complex one ψ = (1, {sig(b, 6)} + {sig(im, 6)}i). "
+        "What is their MAC?",
+        mac,
+        f"MAC = |φᴴψ|²/(φᴴφ ψᴴψ): φᴴψ = {number(1 + b * b)} + {number(b * im)}i, |φᴴψ|² = "
+        f"{number(abs(phi @ psi) ** 2)}; φᴴφ = {number(1 + b * b)}, ψᴴψ = {number(1 + b * b + im * im)}: "
+        f"{number(mac)}.",
+        tolerance=0.005,
+    )
+
+
 PROBLEMS = tuple(
     Problem(key, title, "test_page", f"See {page_link('test_page', anchor, section)}.", make)
     for key, title, anchor, section, make in (
@@ -477,6 +537,8 @@ PROBLEMS = tuple(
             "Blocks, the DFT and leakage",
             _acquisition_spec,
         ),
+        ("mpc", "MPC of a shape", "complex-modes", "Complex modes", _mpc),
+        ("mac", "MAC of two shapes", "complex-modes", "Complex modes", _mac),
     )
 )
 

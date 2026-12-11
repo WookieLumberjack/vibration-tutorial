@@ -1,6 +1,6 @@
 """The Virtual modal test's view model (`view_models/modal_test.py`) on the live run: each panel, and what each
 Thing to try says it shows (the node, the force noise, the short block, the exponential window, friction, two
-accelerometers), run to the end of its averages."""
+accelerometers, one damper's complex modes), run to the end of its averages."""
 
 from __future__ import annotations
 
@@ -96,7 +96,7 @@ def test_force_noise_reads_h1_low_and_h2_near():
 
 
 def test_response_noise_reads_h2_high_at_the_antiresonances():
-    s, live = run(trial("Response noise"))
+    s, live = run(replace(trial("Force noise"), force_noise=0.0, response_noise=5.0, shown=0))
     live.set_processing(v.processing(replace(s, estimator=Estimator.H2)))
     e = live.estimate()
     assert e is not None
@@ -142,3 +142,20 @@ def test_two_accelerometers_cant_tell_four_shapes_apart():
     _, every = run(replace(trial("Two accelerometers"), sensors=()))
     off_all = v.modes_view(every, s).macs[~np.eye(4, dtype=bool)]
     assert off_all.max() < 0.3
+
+
+def test_one_damper_at_the_base_fits_complex_modes_but_not_real_ones():
+    s, live = run(trial("One damper at the base"))
+    fit = v.modes_view(live, s)
+    assert fit.count == 4 and np.diag(fit.macs).min() > 0.99
+    assert float(fit.rows[2][8][0]) < 0.3  # mode 3: MPC 0.2
+    shape = v.shape_view(fit, s.shape)
+    assert shape.found.x.size == 4 and shape.exact.x.size == 4 and "MPC 0.2" in shape.title
+    assert np.abs(fit.shapes).max(axis=1) == pytest.approx(np.ones(4))  # largest entry 1
+    real = v.modes_view(live, replace(s, real=True))
+    assert np.diag(real.macs).min() < 0.75 and all(r[8][0] == "1" for r in real.rows)
+    assert "real modes" in real.note and real.fit.shape[1] == 4
+    while live.t < 1100.0:  # the ring long died away: its forces read 0, not 7×10⁻⁴⁴ nN
+        live.advance(50.0)
+    body = v.free_body(live)
+    assert not any("×10" in a.label for a in (*body.arrows, body.net))

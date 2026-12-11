@@ -482,3 +482,53 @@ def match_modes(
 
     out.sort(key=pole)
     return out
+
+
+# ------------------------------------------------------------ complex or real modes
+@dataclass(frozen=True)
+class Complexity:
+    """How far a shape's entries spread from a line through the origin."""
+
+    mpc: float  # modal phase collinearity: 1 real, 0 spread evenly
+    mpd: float  # mean phase deviation from the best-fit line, degrees, weighted by |ψ_i|
+    angle: float  # the best-fit line's angle, rad
+
+
+def complexity(psi: np.ndarray) -> Complexity:
+    """MPC and MPD of a complex shape; both the same for ψ times any complex number."""
+    psi = np.asarray(psi, dtype=complex)
+    x, y = psi.real, psi.imag
+    sxx, syy, sxy = float(x @ x), float(y @ y), float(x @ y)
+    total = sxx + syy
+    if total <= 0:
+        return Complexity(1.0, 0.0, 0.0)
+    mpc = ((sxx - syy) ** 2 + 4 * sxy**2) / total**2
+    angle = 0.5 * np.arctan2(2 * sxy, sxx - syy)  # the major axis of the entries' scatter
+    turned = psi * np.exp(-1j * angle)
+    dev = np.degrees(np.arctan2(turned.imag, turned.real))
+    dev = (dev + 90.0) % 180.0 - 90.0  # an entry pointing back along the line is on it too
+    dev[dev == -90.0] = 90.0
+    size = np.abs(psi)
+    mpd = float(np.sum(size * np.abs(dev)) / np.sum(size))
+    return Complexity(float(mpc), mpd, float(angle))
+
+
+def real_mode_lsfd(freqs: np.ndarray, H: np.ndarray, poles: list[complex]) -> tuple[list[IdentifiedMode], np.ndarray]:
+    """LSFD with real modes: each A_r/(ω_r² − ω² + 2iζ_rω_rω) = A_r/((iω − λ)(iω − λ*)), A_r real.
+
+    In residue form R = A/(λ − λ*), which is purely imaginary, so only R's imaginary part is fitted
+    (and the residual terms, as `lsfd` has). Returns the modes and the fit's FRF.
+    """
+    iw = 1j * TWO_PI * freqs
+    cols = []
+    for lam in poles:
+        a, b = 1.0 / (iw - lam), 1.0 / (iw - np.conj(lam))
+        cols.append(1j * (a - b))  # R = i x: x(a − b) i
+    cols += [np.ones_like(iw), -1.0 / (TWO_PI * freqs) ** 2]
+    B = np.column_stack(cols)
+    A = np.vstack([B.real, B.imag])
+    rhs = np.vstack([H.real, H.imag])
+    scale = np.linalg.norm(A, axis=0)
+    x = np.linalg.lstsq(A / scale, rhs, rcond=None)[0] / scale[:, None]
+    modes = [IdentifiedMode(complex(lam), 1j * x[r], -1j * x[r]) for r, lam in enumerate(poles)]
+    return modes, B @ x

@@ -112,9 +112,10 @@ isn't in a modal test.</li>
 5.982 Hz, <m>ζ</m> = 0.0174, 0.0500, 0.0766 and 0.0940) with random forces on every mass, accelerations measured
 with 2 % noise, and FDD + EFDD. The settings it picks, and what they give:</p>
 <ol>
-<li><b>Sample rate and record.</b> <m>f<sub>s</sub></m> = 19 Hz, as the virtual modal test's <i>Auto</i>. Two
+<li><b>Sample rate and record.</b> <m>f<sub>s</sub></m> = 19 Hz. Two
 thousand periods of mode 1 are 2000/1.105 = 1809 s, 1809 × 19 = 34,371 samples a channel.</li>
-<li><b>The block.</b> The page wants lines <m>ζf<sub>n</sub></m>/2 apart for the slowest mode,
+<li><b>The block.</b> The page wants lines <m>ζf<sub>n</sub></m>/2 apart for the slowest mode, four across its
+half-power width (the <a href="page:test_page#leakage">Virtual modal test</a>'s rule, earlier),
 0.0174 × 1.105/2 = 0.0096 Hz, so <m>N<sub>b</sub></m> ≥ 19/0.0096 = 1979: 2048. Then <m>Δf</m> = 19/2048 =
 0.00928 Hz, mode 1's half-power width 2 × 0.0174 × 1.105 = 0.0384 Hz spans 4.1 lines, and half-overlapping
 blocks fit (34,371 − 2048)/1024 + 1 = 32 times.</li>

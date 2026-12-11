@@ -33,10 +33,11 @@ page's; the page builds on Random vibration's run, with a force you choose in pl
 - **Measurement**: the block filling, then the FRF so far over the exact one, its phase and the coherence. The
   window (none, Hann, or force + exponential), the estimator (H1 or H2) and the noise on each channel reprocess the
   blocks already in, without measuring again.
-- **Things to try**: a force at a node, force noise against H1 and H2, response noise at the antiresonances, a
-  short block, the exponential window's damping, burst random, friction's linearity check, and two accelerometers.
+- **Things to try**: a force at a node, noise against H1 and H2, a short block, the exponential window's damping,
+  burst random, friction's linearity check, two accelerometers, and one damper at the base, whose modes are complex.
 - **Theory**: sampling and aliasing, the DFT and leakage, windows, averaging, H1 against H2, coherence, the
-  excitation types, and what friction does to a measured FRF.
+  excitation types, fitting the modes, complex modes (MPC, MPD, real against complex fits), and what friction does
+  to a measured FRF.
 
 ![Virtual modal test: the opening hammer test of the default chain, its five blocks in; the measured FRF lies on the exact one](images/virtual_modal_test.png)
 
@@ -49,10 +50,14 @@ exact modes:
 - **LSCF + LSFD**: a common-denominator fit of every response at every model order, shown as a **stabilization
   diagram**. The stable columns are picked automatically, and a click adds or drops a pole. A model of the decay
   itself, it reads even a block cut off while ringing.
-- The **Modes** tab lists f<sub>n</sub>, ζ and MAC against the exact modes (missed and extra modes included),
-  with a MAC matrix at the accelerometers. The exponential window's damping can be taken off the poles.
+- The **Modes** tab lists f<sub>n</sub>, ζ, MAC and MPC against the exact modes (missed and extra modes included),
+  with a MAC matrix at the accelerometers and the picked mode's shape in the complex plane over the exact one's. The
+  exponential window's damping can be taken off the poles, and *Real modes* fits each mode's constants real, the
+  model of proportional damping, on the same poles.
 
 ![Stabilization diagram of a hammer test with 20 % noise on the force: modes 1 and 2 stand in stable columns and are picked automatically; modes 3 and 4 scatter](images/modal_extraction.png)
+
+![Modes tab of the chain with one 20 N·s/m damper at the base: every shape found with a MAC of 1; mode 3's entries spread off their best-fit line, MPC 0.2 and MPD 28.8°](images/modal_test_complex.png)
 
 ## Model updating
 

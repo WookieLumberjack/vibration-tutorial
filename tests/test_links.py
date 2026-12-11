@@ -24,7 +24,6 @@ def notes() -> dict[str, str]:
     from vib_tutorial.gui import (
         active_control,
         bases,
-        complex_modes,
         deriving,
         diagnostics,
         duffing,
@@ -65,7 +64,6 @@ def notes() -> dict[str, str]:
         "state_page": state_space.NOTES_HTML,
         "sim_page": sim_trials.NOTES_HTML,
         "frf_page": frf_trials.NOTES_HTML,
-        "complex_page": complex_modes.NOTES_HTML,
         "continuum_page": continuum_trials.NOTES_HTML,
         "random_page": random_vibration.NOTES_HTML,
         "shock_page": shock.NOTES_HTML,

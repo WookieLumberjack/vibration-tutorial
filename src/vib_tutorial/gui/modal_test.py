@@ -11,7 +11,8 @@ the run's controls (Hit strikes now: a second blow inside a block rejects it; Me
 the force and the response as they run, and what the test is doing. Right: the Measurement (the block filling, the
 FRF so far against the exact one, its phase and the coherence, under the processing: the window, the estimator
 and each channel's noise, all of which reprocess the blocks in without measuring again), the Modes (extracted
-once the averages are in: peak picking, the circle fit or LSCF, against the exact ones, and the MAC), the
+once the averages are in: peak picking, the circle fit or LSCF, with complex modes or real ones, against the exact
+ones, the MAC and each shape's MPC, and the picked mode's shape in the complex plane), the
 Stabilization diagram (LSCF's poles, picked by a click) and the Theory.
 
 What the page shows is `view_models/modal_test.py`'s and `live_modal_test.py`'s; its trials, problems, tips and
@@ -43,6 +44,7 @@ from ..course.modal_test_trials import (
     METHOD_TIPS,
     NOTES_HTML,
     PROBLEMS,
+    SHAPE_TIP,
     STRIP_TIP,
     TIPS,
     TRIALS,
@@ -112,6 +114,8 @@ HEADER_TIPS = (
     "The identified one",
     "Its error. Damping is always the hardest to measure.",
     "The modal assurance criterion between the identified and exact shapes at the accelerometers: 1, the same",
+    "The modal phase collinearity of the identified shape: 1 when its entries lie on one line in the complex plane "
+    "(a real mode), less the more they spread",
 )
 
 
@@ -373,7 +377,9 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
         self.correct.setToolTip(TIPS["correct"])
         extraction = FlowLayout()
         self.order_group = group("Highest order:", self.order)
-        extraction.add(group("Method:", self.method), self.order_group, self.correct)
+        self.real = QtWidgets.QCheckBox("Real modes")
+        self.real.setToolTip(TIPS["real"])
+        extraction.add(group("Method:", self.method), self.order_group, self.correct, self.real)
         dv.addLayout(extraction)
         self.table = QtWidgets.QTableWidget(0, len(HEADERS))
         self.table.setHorizontalHeaderLabels(list(HEADERS))
@@ -389,9 +395,28 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
         self.modes_note = wrapped(muted=True)
         self.modes_note.setTextFormat(QtCore.Qt.TextFormat.RichText)
         self.mac = MacPlot()
+        self.shape = QtWidgets.QSpinBox()
+        self.shape.setRange(1, 1)
+        self.shape.setToolTip(TIPS["shape"])
+        self.shape.setAccessibleName("The identified mode whose shape is drawn")
+        self.shape_plot = plot("Imaginary", None, "Real", None, height=200)
+        self.shape_plot.setToolTip(SHAPE_TIP)
+        self.shape_plot.setAspectLocked(True)
+        self.shape_plot.setMouseEnabled(x=False, y=False)
+        self.shape_line = pg.PlotDataItem()
+        self.shape_exact = pg.PlotDataItem(pen=None, symbol="o", symbolSize=11)
+        self.shape_found = pg.PlotDataItem(pen=None, symbol="o", symbolSize=6)
+        for item in (self.shape_line, self.shape_exact, self.shape_found):
+            self.shape_plot.addItem(item)
+        shape_box = QtWidgets.QVBoxLayout()
+        shape_box.addWidget(group("Shape of mode:", self.shape))
+        shape_box.addWidget(self.shape_plot, 1)
+        pictures = QtWidgets.QHBoxLayout()
+        pictures.addLayout(shape_box, 1)
+        pictures.addWidget(self.mac, 1)
         dv.addWidget(self.table, 3)
         dv.addWidget(self.modes_note)
-        dv.addWidget(self.mac, 3)
+        dv.addLayout(pictures, 3)
 
         # --- right: the stabilization diagram
         stab = QtWidgets.QWidget()
@@ -455,6 +480,8 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
             ("shown", self.shown),
             ("order", self.order),
             ("correct", self.correct),
+            ("real", self.real),
+            ("shape", self.shape),
             ("friction", self.friction),
             ("tab", self.tabs),
         ):
@@ -528,6 +555,9 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
 
     def _fill_lists(self, n: int) -> None:
         """The mass lists for a chain of n."""
+        self.shape.blockSignals(True)
+        self.shape.setMaximum(n)  # a mode a mass at most; the plot clips to those found
+        self.shape.blockSignals(False)
         for box, names in (
             (self.at, [f"m{i + 1}" for i in range(n)]),
             (self.shown, [f"m{i + 1}" for i in range(n)]),
@@ -579,6 +609,10 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
             return
         if field in ("tab", "speed"):
             self._draw_tab()
+            return
+        if field == "shape":  # only the picture
+            if self.tabs.currentIndex() == view.TAB_MODES:
+                self._draw_shape(self._modes_view())
             return
         state = view.resolve(self.practice_state(), self.live.system)
         if field in ("exciter", "sensors"):  # the exciter's usual window; a response that's measured
@@ -747,6 +781,11 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
         self.stab_used.setBrush(pg.mkBrush(None))
         self.frf_legend.setBrush(colors.legend_brush())
         self.mac.apply_theme()
+        self.shape_line.setPen(pg.mkPen(c.grey, width=1, style=DASH))
+        self.shape_found.setSymbolBrush(pg.mkBrush(c.mass[0]))
+        self.shape_found.setSymbolPen(pg.mkPen(None))
+        self.shape_exact.setSymbolBrush(pg.mkBrush(None))
+        self.shape_exact.setSymbolPen(pg.mkPen(c.strong, width=1.5))
         self.redraw()
 
     @coalesce.coalesced
@@ -814,6 +853,7 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
             s.method,
             s.order,
             s.correct,
+            s.real,
             s.window,
             s.exp_end,
             self._picked,
@@ -872,6 +912,15 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
                 self.table.setItem(r, c, item)
         self.mac.set_matrix(mv.macs, list(mv.found), list(mv.exact))
         self.modes_note.setText(mv.note)
+        self._draw_shape(mv)
+
+    def _draw_shape(self, mv: ModesView) -> None:
+        sv = view.shape_view(mv, self.shape.value())
+        self.shape_found.setData(*sv.found)
+        self.shape_exact.setData(*sv.exact)
+        self.shape_line.setData(*sv.line)
+        self.shape_plot.setTitle(sv.title, size="9pt")
+        self.shape_plot.setRange(xRange=(-1.2, 1.2), yRange=(-1.2, 1.2), padding=0)
 
     def _draw_stabilization(self) -> None:
         mv = self._modes_view()

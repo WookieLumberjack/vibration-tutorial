@@ -1,21 +1,14 @@
-"""Complex modes: the complexity measures, the proportional approximation, the free decay, and the trials' notes."""
+"""Non-proportional damping (`core/complex_modes.py`): the complexity measures (`identification.complexity`), the
+proportional approximation against the exact modes, first-order shapes and one damper's root locus; and a real-mode
+fit (`identification.real_mode_lsfd`) against a complex one."""
 
 import numpy as np
 import pytest
-import scipy.linalg
 
-from vib_tutorial.core.complex_modes import (
-    compare,
-    complexity,
-    free_decay,
-    frf_grid,
-    frf_pair,
-    made_proportional,
-    proportional_damping,
-    strobe,
-)
-from vib_tutorial.core.modal import modal_analysis
-from vib_tutorial.core.model import ChainSystem, state_space
+from vib_tutorial.core.complex_modes import compare
+from vib_tutorial.core.identification import band_mask, complexity, lsfd, real_mode_lsfd
+from vib_tutorial.core.modal import modal_analysis, receptance
+from vib_tutorial.core.model import ChainSystem
 
 UNIFORM = ChainSystem.uniform(4)
 BASE = ChainSystem(np.ones(4), np.full(4, 400.0), np.array([20.0, 0, 0, 0]))
@@ -26,7 +19,6 @@ def test_complexity_measures():
     for psi in (real, real * np.exp(0.7j), -2j * real):
         m = complexity(psi)
         assert m.mpc == pytest.approx(1.0) and m.mpd == pytest.approx(0.0, abs=1e-12)
-        assert m.deviation == pytest.approx(np.zeros(4), abs=1e-12)
     # two entries θ apart: MPC = cos²θ, each half of θ off the line between them
     for theta in (0.2, 0.6, 1.2):
         psi = np.array([1.0, np.exp(1j * theta)]) * np.exp(0.3j)
@@ -35,69 +27,24 @@ def test_complexity_measures():
         assert m.mpd == pytest.approx(np.degrees(theta) / 2)
     # spread evenly round the origin: MPC 0
     assert complexity(np.exp(2j * np.pi * np.arange(3) / 3)).mpc == pytest.approx(0.0, abs=1e-12)
-    snaps = strobe(real * np.exp(0.4j), 8)
-    assert np.linalg.matrix_rank(snaps, tol=1e-9) == 1  # a real mode: one shape, scaled
-    assert np.linalg.matrix_rank(strobe(np.array([1.0, 1j, 0.5]), 8), tol=1e-9) == 2
 
 
 def test_proportional_damping_is_exact():
-    """A damper per spring in proportion: real modes, the approximation's poles and FRF the exact ones, no leak."""
+    """A damper per spring in proportion: real modes, the approximation's poles the exact ones."""
     r = modal_analysis(UNIFORM)
     assert r.is_proportional
     for c in compare(UNIFORM, r):
         assert c.measures.mpc == pytest.approx(1.0) and c.mac == pytest.approx(1.0)
         assert c.exact == pytest.approx(c.approx, rel=1e-10)
-    f = frf_grid(r)
-    exact, approx = frf_pair(UNIFORM, r, f, 3, 0)
-    assert approx == pytest.approx(exact, rel=1e-9)
-    assert proportional_damping(UNIFORM, r) == pytest.approx(UNIFORM.matrices()[1], abs=1e-12)
-    for k in range(4):
-        run = free_decay(UNIFORM, r, k)
-        assert run.leak.max() < 1e-10
-        assert run.q[:, k] == pytest.approx(run.approx, abs=1e-10)
-
-
-def test_made_proportional():
-    r = modal_analysis(BASE)
-    p = made_proportional(BASE, r)
-    rp = modal_analysis(p)
-    assert rp.is_proportional and rp.modes[0].zeta_modal == pytest.approx(r.modes[0].zeta_modal)
-    assert p.damping == pytest.approx(p.damping[0] / p.stiffness[0] * p.stiffness)
-    free = ChainSystem(np.ones(2), np.array([0.0, 100.0]), np.array([1.0, 0.0]))  # a rigid-body mode first
-    assert modal_analysis(made_proportional(free)).is_proportional
 
 
 def test_non_proportional():
-    """One damper at the base: complex modes, an approximation that misses, and motion handed between modes."""
+    """One damper at the base: complex modes, and an approximation whose poles miss."""
     r = modal_analysis(BASE)
     rows = compare(BASE, r)
     assert not r.is_proportional
     assert min(c.measures.mpc for c in rows) < 0.5
-    # the approximation's C_p is proportional and has the same diagonal ΦᵀCΦ
-    phi = np.column_stack([m.shape_mass_normalized for m in r.modes])
-    cp = proportional_damping(BASE, r)
-    assert np.diag(phi.T @ cp @ phi) == pytest.approx(np.diag(phi.T @ BASE.matrices()[1] @ phi))
-    assert modal_analysis(ChainSystem(BASE.masses, BASE.stiffness, np.zeros(4))).modes[0].omega_n == pytest.approx(
-        r.modes[0].omega_n
-    )
-    f = frf_grid(r)
-    exact, approx = frf_pair(BASE, r, f, 3, 3)
-    assert np.max(np.abs(approx - exact)) > 0.1 * np.max(np.abs(exact))
-    # the exact free decay against the state matrix's eigen-decomposition
-    run = free_decay(BASE, r, 1)
-    lam, V = scipy.linalg.eig(state_space(BASE)[0])
-    z0 = np.concatenate([r.modes[1].shape_mass_normalized, np.zeros(4)])
-    eta = np.linalg.solve(V, z0)
-    x = (V[:4] @ (eta[:, None] * np.exp(lam[:, None] * run.t[None, :]))).real.T
-    q = x @ BASE.matrices()[0] @ phi
-    assert run.q == pytest.approx(q, abs=1e-9)
-    assert run.leak.max() > 0.3
-    with pytest.raises(ValueError):
-        free_decay(
-            ChainSystem(np.ones(2), np.array([0.0, 100.0]), np.array([1.0, 0.0])),
-            modal_analysis(ChainSystem(np.ones(2), np.array([0.0, 100.0]), np.array([1.0, 0.0]))),
-            0,
-        )
+    assert max(abs(c.zeta_approx / c.zeta_exact - 1) for c in rows) > 1.0  # mode 4: twice the exact
 
 
 def test_first_order_shapes():
@@ -112,44 +59,6 @@ def test_first_order_shapes():
         psi = m.damped.shape
         scale = np.vdot(guess, psi) / np.vdot(guess, guess)
         assert np.max(np.abs(psi / scale - guess)) < 0.03 * np.max(np.abs(guess.imag))
-
-
-def test_the_trials_notes():
-    from vib_tutorial.gui.complex_modes import TRIALS
-
-    trial = {t.name: t.system() for t in TRIALS}
-    note = {t.name: t.note for t in TRIALS}
-
-    def rows(name):
-        return compare(trial[name], modal_analysis(trial[name]))
-
-    name = "A damper per spring, in proportion"
-    assert modal_analysis(trial[name]).is_proportional
-
-    name = "One damper, at the base"
-    r = rows(name)
-    assert min(r, key=lambda c: c.measures.mpc).index == 3
-    assert (r[2].measures.mpc, r[2].measures.mpd) == pytest.approx((0.20, 29), abs=0.5e-2, rel=0.02)
-    assert (r[3].zeta_approx, r[3].zeta_exact) == pytest.approx((0.049, 0.023), abs=0.5e-3)
-    assert free_decay(trial[name], modal_analysis(trial[name]), 1).leak[0] == pytest.approx(0.45, abs=0.005)
-    assert "MPC 0.20" in note[name] and "MPD 29°" in note[name] and "45 %" in note[name]
-
-    name = "One damper, at the top"
-    r = rows(name)
-    assert (r[3].zeta_exact, r[3].zeta_approx) == pytest.approx((0.017, 0.17), abs=0.5e-3, rel=0.03)
-    phi = modal_analysis(trial[name]).modes[3].shape
-    assert 0.25 < abs(r[3].shape[3] - r[3].shape[2]) / abs(phi[3] - phi[2]) < 1 / 3  # both 1 at m2
-
-    name = "A very strong damper"
-    r = rows(name)
-    assert (r[0].zeta_exact, r[0].zeta_approx) == pytest.approx((0.050, 0.58), abs=0.5e-3, rel=0.01)
-    assert (r[2].zeta_exact, r[2].zeta_approx) == pytest.approx((0.0018, 2.6), abs=0.5e-4, rel=0.02)
-    assert r[3].exact is None and r[1].measures.mpd == pytest.approx(0.0, abs=1e-9)
-
-    name = "Tuned mass damper"
-    r = rows(name)
-    assert [round(c.measures.mpd) for c in r[:2]] == [10, 17]
-    assert max(c.measures.mpd for c in r[2:]) < 2.5
 
 
 def test_a_dampers_root_locus():
@@ -185,66 +94,26 @@ def test_a_dampers_root_locus():
     assert sweep(BASE, Parameter.SPRING, 2).values[0] == pytest.approx(20.0)
 
 
-def test_identification_real_and_complex_modes():
-    """LSFD on the exact poles: complex modes fit any damping; real modes only proportional damping."""
-    from vib_tutorial.core.complex_modes import identify, real_mode_lsfd
+def test_a_real_mode_fit_misses_complex_modes():
+    """LSFD on the exact poles: complex residues fit any damping; real modal constants (residues A/(λ − λ*), purely
+    imaginary) fit proportional damping only."""
 
-    res = identify(UNIFORM, modal_analysis(UNIFORM))
-    assert res.complex_fit.error < 1e-8 and res.real_fit.error < 1e-8
-    assert res.real_fit.mac == pytest.approx(np.ones(4)) and res.real_fit.mac_undamped == pytest.approx(np.ones(4))
-    r = modal_analysis(BASE)
-    res = identify(BASE, r)
-    assert res.complex_fit.error < 1e-8 and res.complex_fit.mac == pytest.approx(np.ones(4))
-    assert res.real_fit.error == pytest.approx(0.29, abs=0.005)
-    assert res.real_fit.mac == pytest.approx([0.997, 0.773, 0.506, 0.886], abs=0.001)
-    modes, _ = real_mode_lsfd(res.freqs, res.H, [m.damped.eigenvalue for m in r.modes])
+    def fits(system: ChainSystem):
+        r = modal_analysis(system)
+        top = max(m.fn_hz for m in r.modes) * 1.5
+        f = np.linspace(top / 2000, top, 2000)
+        M, C, K = system.matrices()
+        H = receptance(M, C, K, f, np.eye(4)[0])
+        poles = [m.damped.eigenvalue for m in r.modes]
+        band = band_mask(f, (f[0], f[-1]))
+        complex_fit = lsfd(f, H, (f[0], f[-1]), poles)
+        real_modes, real_H = real_mode_lsfd(f[band], H[band], poles)
+        miss = np.linalg.norm(real_H - H[band]) / np.linalg.norm(H[band])
+        cmiss = np.linalg.norm(complex_fit.synthesize(f) - H) / np.linalg.norm(H)
+        return real_modes, miss, cmiss
+
+    modes, miss, cmiss = fits(UNIFORM)
+    assert miss < 1e-8 and cmiss < 1e-8
     assert all(np.abs(m.plus.real).max() == 0.0 for m in modes)  # A/(λ − λ*): purely imaginary
-    # noise: the complex fit's shapes come out a little complex even where the modes are real
-    noisy = identify(UNIFORM, modal_analysis(UNIFORM), noise=0.01, seed=0)
-    mpc = [complexity(m.shape).mpc for m in noisy.complex_fit.modes]
-    assert min(mpc) < 0.995 and noisy.real_fit.error < 0.01
-
-
-def test_one_damper_slides_along_the_chain_and_the_mode_swings_travelling_or_standing(main_window):
-    """The slider gathers the damping into one damper at the element picked (the Simulation page's chain too);
-    the mode looked at swings on the snapshots, its node staying put when the damping is proportional and
-    sliding along when it isn't."""
-    import math
-
-    from PySide6 import QtWidgets
-
-    w = main_window
-    page = w.complex_page
-    w.pages.setCurrentWidget(page)
-    QtWidgets.QApplication.processEvents()
-    total = float(w.sim_page.sim.system.damping.sum())
-    page.damper_at.setValue(4)
-    assert (
-        np.allclose(w.sim_page.sim.system.damping, [0, 0, 0, total]) and "between m3 and m4" in page.damper_info.text()
-    )
-    page.mode.setCurrentIndex(1)  # mode 2: one node
-
-    def node_path(swing):
-        out = []
-        for theta in np.linspace(0.0, math.pi, 9)[:-1]:
-            swing.theta = float(theta)
-            nodes = swing.nodes()
-            if nodes.size:
-                out.append(float(nodes[0]))
-        return np.array(out)
-
-    travelling = node_path(page.swing)
-    assert np.ptp(travelling) > 0.05  # complex: the node moves along the chain over the cycle
-
-    page.make_proportional.click()
-    standing = node_path(page.swing)
-    assert standing.size and np.ptp(standing) < 1e-6  # real: it stays put
-    page.swing.theta = 0.0
-    page.swing._tick(0.5)  # a quarter of a cycle on
-    assert page.swing.theta == pytest.approx(math.pi / 2)
-
-    page = w.coupling_page  # the coupled chain's modes swing too, standing
-    w.pages.setCurrentWidget(page)
-    page.tabs.setCurrentWidget(page.shapes)
-    QtWidgets.QApplication.processEvents()
-    assert all(s.x.size for s in page.shapes.swings)
+    _, miss, cmiss = fits(BASE)
+    assert cmiss < 1e-8 and miss > 0.05

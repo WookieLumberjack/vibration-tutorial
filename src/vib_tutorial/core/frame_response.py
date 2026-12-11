@@ -52,9 +52,9 @@ import numpy as np
 import scipy.linalg
 import scipy.optimize
 
-from .complex_modes import Complexity, complexity
 from .foh import free, with_harmonic
 from .frame import TWO_PI, Assembly, Frame, FrameError, Modes, assemble, condense, modes
+from .identification import Complexity, complexity
 from .modal import mac, state_receptance
 
 SAMPLES = 2400  # in a time response

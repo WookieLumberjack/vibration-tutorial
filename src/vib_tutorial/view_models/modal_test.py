@@ -4,7 +4,7 @@ The page's state is a `ModalTestState` (its trials, `practice_state()` and `load
 masses, springs and dampers, and friction on every mass; empty, the one the page follows), the test (the exciter,
 the mass it acts on, the accelerometers, the hammer's tip and blow), the analyzer (the block, the averages, the
 window, the estimator, the noise on each channel), the extraction (its method, LSCF's order, whether the
-exponential window's damping is taken off), the response shown, the run's speed and the tab. A trial leaves to the
+exponential window's damping is taken off, complex or real modes, the mode whose shape is drawn), the response shown, the run's speed and the tab. A trial leaves to the
 chain what it doesn't set (`at` and `shown` count from the end when negative; `window` None is the exciter's usual
 one); `resolve` works them out. The page runs it live (`live_modal_test.LiveModalTest`), and each panel has a
 function here:
@@ -16,8 +16,11 @@ function here:
 - `strip(live, s)`: the force and the response shown over the last `STRIP_S` s, the changes marked.
 - `block_view(live, s)`: the block being filled (or the last one, once done), force and response, and the window.
 - `frf_view(live, s)`: the estimated FRF of the response shown against the exact one, its phase, and the coherence.
-- `modes_view(live, s)`: the modes extracted from the estimate once the averages are in, against the exact ones,
-  and LSCF's stabilization diagram.
+- `modes_view(live, s)`: the modes extracted from the estimate once the averages are in, against the exact ones
+  (each one's MPC), how far the fit misses, and LSCF's stabilization diagram. With `real`, each mode's constants
+  are fitted real (`identification.real_mode_lsfd`) on the same poles: proportional damping's model.
+- `shape_view(view, index)`: an identified mode's shape in the complex plane over the exact one's, its best-fit
+  line, MPC and MPD.
 - `readout(live)`: what the test is doing: the blocks in, the one filling, a rejected blow.
 
 Working on it: Qt-free (the package's docstring); `tests/test_modal_test_view.py` checks the panels on the live run,
@@ -27,11 +30,12 @@ Working on it: Qt-free (the package's docstring); `tests/test_modal_test_view.py
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
 from ..core.identification import (
+    Identification,
     Method,
     ModeMatch,
     Stability,
@@ -39,12 +43,14 @@ from ..core.identification import (
     auto_select,
     band_mask,
     circle_fit,
+    complexity,
     lscf,
     lsfd,
     mac_matrix,
     match_modes,
     mode_indicator,
     peak_picking,
+    real_mode_lsfd,
 )
 from ..core.measurement import Estimator, Processing, Response, Window, to_receptance
 from ..core.model import ChainSystem
@@ -96,6 +102,8 @@ class ModalTestState(ChainFields):
     method: Method = Method.LSCF
     order: int = ORDER
     correct: bool = True  # the exponential window's damping taken off the poles
+    real: bool = False  # the modes fitted as real ones (each mode's constants real), not complex
+    shape: int = 1  # the identified mode whose shape is drawn, counted up from the lowest
     friction: float = 0.0  # N on every mass
     speed: float = 30.0
     tab: int = TAB_MEASUREMENT
@@ -225,6 +233,13 @@ def chain_view(live: LiveModalTest, at: float | None = None, hold: float = 0.0) 
     return ChainDrawing(live.z[:n].copy(), peak, force, t.at, scale, live.sensors)
 
 
+FORCE_FLOOR = 1e-9  # N: a force under this, a ring long died away, reads 0 (not 7×10⁻⁴⁴ nN)
+
+
+def _arrow(name: str, symbol: str, value: float, role: str, short: str | None = None):
+    return arrow(name, symbol, 0.0 if abs(value) < FORCE_FLOOR else float(value), role, short)
+
+
 def free_body(live: LiveModalTest, scale: ArrowScale | None = None) -> FreeBody:
     """The forces on the struck mass now: the spring and damper on each side, the hammer's or shaker's force and
     friction's (what's left of m a); their net is m a."""
@@ -233,20 +248,20 @@ def free_body(live: LiveModalTest, scale: ArrowScale | None = None) -> FreeBody:
     below_x = x[i - 1] if i > 0 else 0.0
     below_v = v[i - 1] if i > 0 else 0.0
     arrows = [
-        arrow("spring", "k(x − x₋)", -s.stiffness[i] * (x[i] - below_x), "energy.potential", "k"),
-        arrow("damper", "c(ẋ − ẋ₋)", -s.damping[i] * (v[i] - below_v), "energy.dissipated", "c"),
+        _arrow("spring", "k(x − x₋)", -s.stiffness[i] * (x[i] - below_x), "energy.potential", "k"),
+        _arrow("damper", "c(ẋ − ẋ₋)", -s.damping[i] * (v[i] - below_v), "energy.dissipated", "c"),
     ]
     if i + 1 < n:
         arrows += [
-            arrow("spring above", "k(x₊ − x)", s.stiffness[i + 1] * (x[i + 1] - x[i]), "energy.potential", "k₊"),
-            arrow("damper above", "c(ẋ₊ − ẋ)", s.damping[i + 1] * (v[i + 1] - v[i]), "energy.dissipated", "c₊"),
+            _arrow("spring above", "k(x₊ − x)", s.stiffness[i + 1] * (x[i + 1] - x[i]), "energy.potential", "k₊"),
+            _arrow("damper above", "c(ẋ₊ − ẋ)", s.damping[i + 1] * (v[i + 1] - v[i]), "energy.dissipated", "c₊"),
         ]
     drive = "hammer" if live.test.exciter is Exciter.HAMMER else "shaker"
-    arrows.append(arrow(drive, "f", live.force, "force"))
+    arrows.append(_arrow(drive, "f", live.force, "force"))
     ma = float(s.masses[i] * live.accel[i])
     if live.nonlinear:
-        arrows.append(arrow("friction", "friction", ma - math.fsum(a.value for a in arrows), "energy.friction"))
-    net = arrow("net", "mẍ", ma if live.nonlinear else math.fsum(a.value for a in arrows), "strong")
+        arrows.append(_arrow("friction", "friction", ma - math.fsum(a.value for a in arrows), "energy.friction"))
+    net = _arrow("net", "mẍ", ma if live.nonlinear else math.fsum(a.value for a in arrows), "strong")
     largest = max(abs(a.value) for a in (*arrows, net))
     k = scale.update(live.t, largest) if scale is not None else (1.0 / largest if largest > 0 else 0.0)
     return FreeBody(tuple(arrows), net, k)
@@ -399,7 +414,7 @@ def frf_view(live: LiveModalTest, s: ModalTestState, modes: ModesView | None = N
     )
 
 
-HEADERS = ("Mode", "fₙ exact", "fₙ found", "error", "ζ exact", "ζ found", "error", "MAC")
+HEADERS = ("Mode", "fₙ exact", "fₙ found", "error", "ζ exact", "ζ found", "error", "MAC", "MPC")
 
 
 def _graded(value: float, good: float, fair: float, text: str) -> tuple[str, str]:
@@ -414,7 +429,7 @@ def _percent(value: float, decimals: int) -> str:
     return f"{'' if text == '0' else '+' if value > 0 else '−'}{text} %"
 
 
-def _row(m: ModeMatch) -> tuple[tuple[str, str | None], ...]:
+def _cells(m: ModeMatch) -> tuple[tuple[str, str | None], ...]:
     """A table row: each cell's text and its color's role (None: the text's own)."""
     cells: list[tuple[str, str | None]] = [
         (str(m.mode) if m.mode else "extra", f"mode.{(m.mode - 1) % MODE_COLORS}" if m.mode else "muted")
@@ -447,6 +462,12 @@ def _row(m: ModeMatch) -> tuple[tuple[str, str | None], ...]:
     return tuple(cells)
 
 
+def _row(m: ModeMatch) -> tuple[tuple[str, str | None], ...]:
+    """A table row: `_cells` and the identified shape's MPC (1: a real mode)."""
+    mpc = fixed(complexity(m.identified.shape).mpc, 2) if m.identified is not None else ""
+    return (*_cells(m), (mpc, None))
+
+
 @dataclass(frozen=True)
 class StabilizationView:
     """LSCF's poles at every order: (frequency, order) points by their stability, each point's (order, index),
@@ -471,6 +492,8 @@ class ModesView:
     exact_hz: tuple[float, ...]
     count: int  # modes identified
     note: str
+    shapes: np.ndarray = field(default_factory=lambda: np.zeros((0, 0), complex))  # identified, at the sensors
+    exact_shapes: np.ndarray = field(default_factory=lambda: np.zeros((0, 0), complex))  # each one's match (nan: none)
 
 
 def _exact_hz(live: LiveModalTest) -> tuple[float, ...]:
@@ -526,8 +549,19 @@ def modes_view(
         stab = lscf(e.freqs, H, band, s.order)
         poles = _pick(stab, picked)
         ident = lsfd(e.freqs, H, band, [stab.pole(o, i) for o, i in poles])
+    f_band, h_band = e.freqs[mask], H[mask]
+    if s.real and ident.modes:  # the same poles, each mode's constants held real: proportional damping's model
+        real_modes, fitted_band = real_mode_lsfd(f_band, h_band, [m.pole for m in ident.modes])
+        zero = np.zeros(H.shape[1])
+        ident = Identification(ident.method, real_modes, zero, zero, list(ident.notes))
+    else:
+        fitted_band = ident.synthesize(f_band) if ident.modes else np.zeros_like(h_band)
+    miss = float(np.linalg.norm(fitted_band - h_band) / np.linalg.norm(h_band)) if ident.modes else math.nan
     notes = list(ident.notes)
     notes.append("Fitted to the receptance: the measured accelerance divided by −ω².")
+    if ident.modes:
+        kind = "real modes (each one's constants real)" if s.real else "complex modes"
+        notes.append(f"With {kind}, the fit misses the measured FRF by {sig(100 * miss, 2)} % across the band.")
     reported = ident
     if s.window is Window.FORCE_EXPONENTIAL and s.exp_end < 100.0:
         sigma = 1.0 / processing(s).exp_tau(live.settings())
@@ -541,9 +575,15 @@ def modes_view(
     rows = match_modes(modes, live.result, band[1], sensors)
     found = sum(1 for r in rows if r.mode and r.identified)
     head = f"<b>{s.method.value}</b>: {len(modes)} mode{'s' if len(modes) != 1 else ''} identified, {found} matched."
-    g = np.linspace(band[1] / TRUTH_POINTS, band[1], TRUTH_POINTS)
+    if s.real:  # no residual terms beyond the band's lines to draw it between: on the lines
+        g = f_band
+        fit_h = fitted_band
+    else:
+        g = np.linspace(band[1] / TRUTH_POINTS, band[1], TRUTH_POINTS)
+        fit_h = ident.synthesize(g) if ident.modes else np.zeros((g.size, len(sensors)), complex)
     w = 2 * math.pi * g
-    fit = np.abs(-(w * w)[:, None] * ident.synthesize(g)) if ident.modes else np.zeros((0, len(sensors)))
+    fit = np.abs(-(w * w)[:, None] * fit_h) if ident.modes else np.zeros((0, len(sensors)))
+    shapes, exact = _shapes(modes, rows, live, sensors)
     return ModesView(
         tuple(_row(r) for r in rows),
         mac_matrix(modes, live.result, sensors),
@@ -555,6 +595,57 @@ def modes_view(
         _exact_hz(live),
         len(modes),
         head + "<br>" + "<br>".join(notes),
+        shapes,
+        exact,
+    )
+
+
+def _shapes(modes, rows, live: LiveModalTest, sensors) -> tuple[np.ndarray, np.ndarray]:
+    """Each identified shape (its largest entry 1), and its matched exact shape at the sensors turned to it by the
+    complex factor that brings it closest (a row of nan: no match)."""
+    exact_of = {id(r.identified): r.mode for r in rows if r.identified is not None and r.mode}
+    damped = {m.index: m.damped.shape for m in live.result.modes if m.damped is not None}
+    found = np.array([m.shape for m in modes], dtype=complex).reshape(len(modes), len(sensors))
+    for r in range(len(modes)):
+        top = found[r, np.argmax(np.abs(found[r]))] if found.shape[1] else 0
+        if top != 0:
+            found[r] /= top
+    matched = np.full(found.shape, np.nan, dtype=complex)
+    for r, m in enumerate(modes):
+        index = exact_of.get(id(m))
+        if index is not None:
+            e = np.asarray(damped[index], dtype=complex)[list(sensors)]
+            scale = np.vdot(e, found[r]) / np.vdot(e, e) if np.vdot(e, e) != 0 else 0.0
+            matched[r] = scale * e
+    return found, matched
+
+
+@dataclass(frozen=True)
+class ShapeView:
+    """A mode's shape in the complex plane: each sensor's entry, the matched exact entries, the best-fit line
+    through the origin, and the title with its MPC and MPD."""
+
+    found: Curve
+    exact: Curve
+    line: Curve
+    title: str
+
+
+def shape_view(view: ModesView, index: int) -> ShapeView:
+    """Identified mode `index`'s shape (1 the lowest; clipped to those found)."""
+    if not view.count:
+        return ShapeView(Curve.empty(), Curve.empty(), Curve.empty(), "No modes yet")
+    r = min(max(index, 1), view.count) - 1
+    psi = view.shapes[r]
+    c = complexity(psi)
+    ends = 1.1 * np.array([-1.0, 1.0])
+    exact = view.exact_shapes[r]
+    ok = np.isfinite(exact.real)
+    return ShapeView(
+        Curve(psi.real, psi.imag),
+        Curve(exact.real[ok], exact.imag[ok]),
+        Curve(ends * math.cos(c.angle), ends * math.sin(c.angle)),
+        f"{view.found[r]}: MPC {fixed(c.mpc, 2)}, MPD {fixed(c.mpd, 1)}°",
     )
 
 

@@ -1,71 +1,21 @@
-"""Non-proportional damping and complex modes: how complex the chain's modes are, and what ignoring it costs.
+"""Non-proportional damping: the exact modes against the proportional approximation, and one element swept.
 
-Why modes go complex
---------------------
-The undamped modes φ_r diagonalize M and K. Damping is *proportional* (classical) when they
-diagonalize C too, ΦᵀCΦ diagonal: then each mode keeps its real shape with damping, every mass
-passes through zero at the same instant, and the damped modes are the undamped ones with
-poles −ζ_r ω_r ± iω_r√(1 − ζ_r²). Otherwise the off-diagonal terms c_rs couple the modes, and
-the exact modes, the eigenvectors of the 2N × 2N state matrix, have complex shapes ψ: each mass
-has its own phase, so the masses peak one after another and the nodes move, a wave traveling
-along the chain rather than a standing one. To first order in the damping,
+The undamped modes φ_r diagonalize M and K. Damping is *proportional* (classical) when they diagonalize C too,
+ΦᵀCΦ diagonal: then each mode keeps its real shape. Otherwise the off-diagonal terms couple the modes, and the
+exact modes, the eigenvectors of the 2N × 2N state matrix, have complex shapes ψ (how complex: `identification.
+complexity`, MPC and MPD). The usual approximation keeps only ΦᵀCΦ's diagonal, ζ_r = φ_rᵀCφ_r / 2ω_r: in effect
+the chain with C_p = MΦ diag(ΦᵀCΦ) ΦᵀM (`proportional_damping`); `compare` sets its poles against the exact ones.
 
-    ψ_r ≈ φ_r + Σ_s i ω_r c_sr / (ω_r² − ω_s²) φ_s,
+`sweep` follows every mode as one damper (or spring) changes, the Simulation page's Damping tab
+(`view_models/damper_sweep.py`). A damper's root locus is the classic one: from nothing, each mode's damping rises
+with c, peaks, and falls again as the damper grows so stiff that its two ends move together (it locks the joint,
+and the modes are those of the chain with that joint rigid). The approximation's ζ rises in proportion to c for
+ever. The poles are paired with the undamped modes (MAC) at the first value only, then by continuity
+(`linear_sum_assignment` on the distance to each track's last pole, `match_poles`), since MAC pairing swaps modes
+once heavy damping has reshaped them; a track is NaN while its mode is overdamped.
 
-so ψ's imaginary part grows with the coupling and with how close the other modes are: close
-modes go complex first. A chain with a damper per spring, each in proportion to its spring
-(c_i = β k_i), has C = βK, which is proportional; a damper on its own somewhere is not.
-
-How complex
------------
-* MPC, the modal phase collinearity (Pappa): from the scatter of ψ's entries in the complex
-  plane, 1 when they lie on a line (a real mode, rotated) and 0 when they spread evenly round it.
-* MPD, the mean phase deviation: each entry's angle from the best-fit line, weighted by its
-  size, in degrees; 0 for a real mode, up to 90.
-* MAC(φ, ψ): how much of ψ the undamped shape explains.
-
-What ignoring it costs
-----------------------
-The usual approximation keeps only ΦᵀCΦ's diagonal, ζ_r = φ_rᵀCφ_r / 2ω_r: in effect the chain
-with C_p = MΦ diag(ΦᵀCΦ) ΦᵀM, which is proportional. `compare` sets its poles against the exact
-ones, `frf_pair` its FRF against the exact one, and `free_decay` releases the chain in an
-undamped mode's shape: with proportional damping it stays in that mode, otherwise the damping
-passes some of the motion to the others.
-
-Sweeping a damper or a spring
------------------------------
-`sweep` follows every mode as one damper (or spring) changes. A damper's root locus is the
-classic one: from nothing, each mode's damping rises with c, peaks, and falls again as the damper
-grows so stiff that its two ends move together (it locks the joint, and the modes are those of
-the chain with that joint rigid). The approximation's ζ rises in proportion to c for ever. The
-modes are most complex near each one's peak. A spring that brings two modes close (they veer
-apart, never cross) makes both complex there, under the same damper.
-
-Identification
---------------
-`identify` fits a measured FRF column (one force, every response) with the same poles two
-ways, by LSFD: with complex residues, which can take any complex shape, and with real modes
-(each mode A_r/(ω_r² − ω² + 2iζ_rω_rω), A_r real: the residues purely imaginary), the normal
-mode model a proportionally damped structure has. With non-proportional damping the real-mode
-fit has to force real shapes on complex modes: its shapes and its FRF miss.
-
-Working on it
--------------
-`core/complex_modes.py` (the *Complex modes* page, `gui/complex_modes.py`, which follows the chain): each
-mode's exact (state-space) shape against the undamped one, `complexity` (MPC, MPD, each entry's angle from the
-best-fit line) and `compare` (the exact pole beside the proportional approximation's, ζ = φᵀCφ/2ω). The
-approximation is the chain with C_p = MΦ diag(ΦᵀCΦ) ΦᵀM (`proportional_damping`), so its FRF is the receptance
-with C_p (`frf_pair`; `frf_grid` keeps off the natural frequencies, where an undamped mode's is infinite).
-`free_decay` releases the chain in an undamped mode's shape, stepped by expm(AΔ), and reports the modal
-coordinates. The page's *Chains to try* and *Make it proportional* (c_i = βk_i) load a chain into the
-Simulation page through `system_requested` (the main window connects it to `params.set_system`). Its *Sweep*
-tab (`sweep`) follows each mode's exact pole as one damper or spring changes: paired with the undamped modes
-(MAC) at the first value only, then by continuity (`linear_sum_assignment` on the distance to each track's
-last pole), since MAC pairing swaps modes once heavy damping has reshaped them; a track is NaN while its mode
-is overdamped. Its *Identification* tab (`identify`) fits the receptance column on the exact poles with
-`identification.lsfd` (complex residues) and `real_mode_lsfd` (residues purely imaginary: A/(λ − λ*), A real),
-errors against the noise-free FRF. Both tabs work out only while they show (`LazyTabs`).
-`tests/test_complex_modes.py` checks the trials' notes.
+Working on it: `tests/test_complex_modes.py` (the approximation, the sweep), `test_damper_sweep.py`,
+`tests/numbers/test_numbers_background.py` (the Damping tab's numbers in the notes).
 """
 
 from __future__ import annotations
@@ -77,59 +27,9 @@ import numpy as np
 import scipy.linalg
 import scipy.optimize
 
-from .foh import free
-from .identification import IdentifiedMode, lsfd
-from .modal import TWO_PI, ModalResult, mac, modal_analysis, receptance
-from .model import ChainSystem, state_space
-
-
-@dataclass(frozen=True)
-class Complexity:
-    """How far a shape's entries spread from a line through the origin."""
-
-    mpc: float  # modal phase collinearity: 1 real, 0 spread evenly
-    mpd: float  # mean phase deviation from the best-fit line, degrees, weighted by |ψ_i|
-    angle: float  # the best-fit line's angle, rad
-    deviation: np.ndarray  # each entry's angle from the line, degrees, in (−90, 90]
-
-
-def complexity(psi: np.ndarray) -> Complexity:
-    """MPC and MPD of a complex shape; both the same for ψ times any complex number."""
-    psi = np.asarray(psi, dtype=complex)
-    x, y = psi.real, psi.imag
-    sxx, syy, sxy = float(x @ x), float(y @ y), float(x @ y)
-    total = sxx + syy
-    if total <= 0:
-        return Complexity(1.0, 0.0, 0.0, np.zeros(psi.size))
-    mpc = ((sxx - syy) ** 2 + 4 * sxy**2) / total**2
-    angle = 0.5 * np.arctan2(2 * sxy, sxx - syy)  # the major axis of the entries' scatter
-    turned = psi * np.exp(-1j * angle)
-    dev = np.degrees(np.arctan2(turned.imag, turned.real))
-    dev = (dev + 90.0) % 180.0 - 90.0  # an entry pointing back along the line is on it too
-    dev[dev == -90.0] = 90.0
-    size = np.abs(psi)
-    mpd = float(np.sum(size * np.abs(dev)) / np.sum(size))
-    return Complexity(float(mpc), mpd, float(angle), dev)
-
-
-def proportional_damping(system: ChainSystem, result: ModalResult) -> np.ndarray:
-    """C_p = MΦ diag(ΦᵀCΦ) ΦᵀM: the damping the usual approximation keeps (Φ mass-normalized)."""
-    M, C, _ = system.matrices()
-    phi = np.column_stack([m.shape_mass_normalized for m in result.modes])
-    return M @ phi @ np.diag(np.diag(phi.T @ C @ phi)) @ phi.T @ M
-
-
-def made_proportional(system: ChainSystem, result: ModalResult | None = None) -> ChainSystem:
-    """The chain with c_i = β k_i (so C = βK, proportional), β keeping mode 1's ζ = φᵀCφ/2ω.
-
-    Without springs or modes to keep, the dampers are left as they are.
-    """
-    result = result or modal_analysis(system)
-    mode = next((m for m in result.modes if m.omega_n > 1e-9), None)
-    if mode is None or not np.isfinite(mode.zeta_modal):
-        return system.copy()
-    beta = 2 * mode.zeta_modal / mode.omega_n
-    return ChainSystem(system.masses, system.stiffness, beta * system.stiffness, system.friction, system.static_ratio)
+from .identification import Complexity, complexity
+from .modal import TWO_PI, ModalResult, mac, modal_analysis
+from .model import ChainSystem
 
 
 @dataclass(frozen=True)
@@ -149,11 +49,6 @@ class ModeComparison:
         """The approximation's pole, −ζω + iω√(1 − ζ²) (real when ζ ≥ 1)."""
         w, z = TWO_PI * self.fn_hz, self.zeta_approx
         return complex(-z * w, w * np.sqrt(max(1.0 - z * z, 0.0)))
-
-    @property
-    def fn_exact(self) -> float:
-        """|λ| / 2π, Hz (NaN if overdamped)."""
-        return abs(self.exact) / TWO_PI if self.exact is not None else float("nan")
 
     @property
     def zeta_exact(self) -> float:
@@ -177,91 +72,6 @@ def compare(system: ChainSystem, result: ModalResult) -> list[ModeComparison]:
             )
         )
     return out
-
-
-def frf_pair(
-    system: ChainSystem, result: ModalResult, freqs_hz: np.ndarray, inp: int, out: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """Receptance x_out / f_inp at each frequency: exact, and with the proportional approximation's C_p."""
-    M, C, K = system.matrices()
-    f = np.zeros(system.n)
-    f[inp] = 1.0
-    exact = receptance(M, C, K, freqs_hz, f)[:, out]
-    approx = receptance(M, proportional_damping(system, result), K, freqs_hz, f)[:, out]
-    return exact, approx
-
-
-def frf_grid(result: ModalResult, points: int = 1500) -> np.ndarray:
-    """Frequencies (Hz) for the FRFs: log-spaced over the modes, with extra points over each peak.
-
-    None falls on a natural frequency, where an undamped mode's FRF is infinite.
-    """
-    fn = np.array([m.fn_hz for m in result.modes if m.fn_hz > 0])
-    if fn.size == 0:
-        return np.geomspace(0.01, 10.0, points)
-    base = np.geomspace(0.2 * fn.min(), 2.0 * fn.max(), points)
-    peaks = [f * (1 + np.linspace(-0.2, 0.2, 200)) for f in fn]  # an even count: f itself left out
-    return np.unique(np.concatenate([base, *peaks]))
-
-
-@dataclass(frozen=True)
-class FreeDecay:
-    """The chain released at rest in undamped mode `mode`'s shape: its modal coordinates over time.
-
-    q[k, s] = φ_sᵀ M x(t_k) (mass-normalized φ_s), over mode `mode`'s value at t = 0, so the
-    released mode starts at 1 and the rest at 0. `approx` is the proportional approximation's:
-    mode `mode` alone, decaying at its ζ.
-    """
-
-    mode: int  # 0-based
-    t: np.ndarray
-    q: np.ndarray  # (len(t), N), exact
-    approx: np.ndarray  # (len(t),), the released mode's, approximated
-
-    @property
-    def leak(self) -> np.ndarray:
-        """Each mode's largest |q| over the run, the released one's set to 0: how much reached it."""
-        out = np.max(np.abs(self.q), axis=0)
-        out[self.mode] = 0.0
-        return out
-
-
-def free_decay(
-    system: ChainSystem, result: ModalResult, mode: int, periods: float = 12.0, per_period: int = 40
-) -> FreeDecay:
-    """Release from x = φ_mode, at rest, for `periods` of that mode, stepped exactly by expm(AΔ)."""
-    m = result.modes[mode]
-    n = system.n
-    M = system.matrices()[0]
-    phi = np.column_stack([r.shape_mass_normalized for r in result.modes])
-    w = m.omega_n
-    if w <= 1e-9:
-        raise ValueError("a rigid-body mode doesn't oscillate")
-    dt = TWO_PI / w / per_period
-    steps = round(periods * per_period)
-    A, _ = state_space(system)
-    z = free(A, dt, steps, np.concatenate([phi[:, mode], np.zeros(n)]))
-    q = z[:, :n] @ M @ phi  # φ_sᵀ M x for each s
-    t = np.arange(steps + 1) * dt
-    zeta = m.zeta_modal
-    if zeta < 1:
-        wd = w * np.sqrt(1 - zeta**2)
-        approx = np.exp(-zeta * w * t) * (np.cos(wd * t) + zeta * w / wd * np.sin(wd * t))
-    else:  # the approximation's own mode overdamped: its two real roots, released at rest
-        s1, s2 = (-zeta + np.array([1.0, -1.0]) * np.sqrt(zeta**2 - 1)) * w
-        approx = (
-            (s1 * np.exp(s2 * t) - s2 * np.exp(s1 * t)) / (s1 - s2) if s1 != s2 else ((1 - s1 * t) * np.exp(s1 * t))
-        )
-    return FreeDecay(mode, t, q, approx)
-
-
-def strobe(psi: np.ndarray, count: int = 8) -> np.ndarray:
-    """Re(ψ e^{iθ}) at `count` phases θ over half a cycle, (count, N): the shape's snapshots.
-
-    A real mode's are all one shape, scaled; a complex mode's differ, and their zeros move.
-    """
-    theta = np.pi * np.arange(count) / count
-    return (np.asarray(psi, dtype=complex)[None, :] * np.exp(1j * theta)[:, None]).real
 
 
 class Parameter(enum.Enum):
@@ -364,96 +174,6 @@ def sweep(system: ChainSystem, parameter: Parameter, element: int, values: np.nd
             last[k] = lam
         roots.append(np.array(r.overdamped_roots))
     return Sweep(parameter, element, values, poles, roots, fn, ze, za, mpc, mpd)
-
-
-# ------------------------------------------------------------ identification
-IDENT_LINES = 2000  # frequency lines up to IDENT_TOP times the highest mode
-IDENT_TOP = 1.5
-
-
-@dataclass(frozen=True)
-class Fit:
-    """One model fitted to the measured FRF column: its modes, its FRF, and how it compares."""
-
-    modes: list[IdentifiedMode]  # in the order of the poles given, one per oscillating mode
-    H: np.ndarray  # (lines, N) the fit's FRF
-    error: float  # ‖H_fit − H‖ / ‖H‖ over the band, H the exact (noise-free) FRF
-    mac: np.ndarray  # (modes,) MAC with the exact complex shape ψ
-    mac_undamped: np.ndarray  # (modes,) MAC with the undamped shape φ
-
-
-@dataclass(frozen=True)
-class IdentificationResult:
-    freqs: np.ndarray
-    H: np.ndarray  # (lines, N) the "measured" receptance column, noise included
-    exact: np.ndarray  # (lines, N) the same without the noise
-    modes: list[int]  # the 0-based undamped modes fitted (those with an oscillating pole)
-    complex_fit: Fit
-    real_fit: Fit
-
-
-def measured_frf(
-    system: ChainSystem, result: ModalResult, inp: int, noise: float = 0.0, seed: int = 0
-) -> tuple[np.ndarray, np.ndarray]:
-    """The receptance column for a force on mass `inp` (every response), on evenly spaced lines.
-
-    `noise`: complex Gaussian noise on each response, its RMS this fraction of that response's peak.
-    """
-    top = max((m.fn_hz for m in result.modes), default=1.0) * IDENT_TOP
-    freqs = np.linspace(top / IDENT_LINES, top, IDENT_LINES)
-    M, C, K = system.matrices()
-    f = np.zeros(system.n)
-    f[inp] = 1.0
-    H = receptance(M, C, K, freqs, f)
-    if noise > 0:
-        rng = np.random.default_rng(seed)
-        size = noise * np.abs(H).max(axis=0) / np.sqrt(2)
-        H = H + size * (rng.standard_normal(H.shape) + 1j * rng.standard_normal(H.shape))
-    return freqs, H
-
-
-def real_mode_lsfd(freqs: np.ndarray, H: np.ndarray, poles: list[complex]) -> tuple[list[IdentifiedMode], np.ndarray]:
-    """LSFD with real modes: each A_r/(ω_r² − ω² + 2iζ_rω_rω) = A_r/((iω − λ)(iω − λ*)), A_r real.
-
-    In residue form R = A/(λ − λ*), which is purely imaginary, so only R's imaginary part is fitted
-    (and the residual terms, as `lsfd` has). Returns the modes and the fit's FRF.
-    """
-    iw = 1j * TWO_PI * freqs
-    cols = []
-    for lam in poles:
-        a, b = 1.0 / (iw - lam), 1.0 / (iw - np.conj(lam))
-        cols.append(1j * (a - b))  # R = i x: x(a − b) i
-    cols += [np.ones_like(iw), -1.0 / (TWO_PI * freqs) ** 2]
-    B = np.column_stack(cols)
-    A = np.vstack([B.real, B.imag])
-    rhs = np.vstack([H.real, H.imag])
-    scale = np.linalg.norm(A, axis=0)
-    x = np.linalg.lstsq(A / scale, rhs, rcond=None)[0] / scale[:, None]
-    modes = [IdentifiedMode(complex(lam), 1j * x[r], -1j * x[r]) for r, lam in enumerate(poles)]
-    return modes, B @ x
-
-
-def identify(
-    system: ChainSystem, result: ModalResult, inp: int = 0, noise: float = 0.0, seed: int = 0
-) -> IdentificationResult:
-    """Fit the measured column with complex modes and with real ones, both on the exact poles."""
-    freqs, H = measured_frf(system, result, inp, noise, seed)
-    exact = measured_frf(system, result, inp)[1] if noise > 0 else H
-    fitted = [m for m in result.modes if m.damped is not None]
-    damped = [m.damped for m in fitted if m.damped is not None]
-    poles = [d.eigenvalue for d in damped]
-    band = (freqs[0], freqs[-1])
-    norm = np.linalg.norm(exact)
-
-    def fit(modes: list[IdentifiedMode], Hf: np.ndarray) -> Fit:
-        macs = np.array([mac(m.shape, d.shape) for m, d in zip(modes, damped)])
-        undamped = np.array([mac(e.shape, m.shape) for m, e in zip(modes, fitted)])
-        return Fit(modes, Hf, float(np.linalg.norm(Hf - exact) / norm), macs, undamped)
-
-    ident = lsfd(freqs, H, band, poles)
-    complex_fit = fit(ident.modes, ident.synthesize(freqs) if ident.modes else np.zeros_like(H))
-    real_fit = fit(*real_mode_lsfd(freqs, H, poles)) if poles else complex_fit
-    return IdentificationResult(freqs, H, exact, [m.index - 1 for m in fitted], complex_fit, real_fit)
 
 
 def match_poles(poles: np.ndarray, reference: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

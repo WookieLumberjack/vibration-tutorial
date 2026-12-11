@@ -24,10 +24,8 @@
 - `core/random_vibration.py`: random vibration: band-limited force or base-acceleration PSDs,
   the response's PSD H G Hᴴ and cumulative RMS, Miles' equation mode by mode, a record synthesized
   to the PSD and stepped by the exact FOH update, and Welch's estimate.
-- `core/complex_modes.py`: non-proportional damping: the complex modes' MPC and MPD, the
-  proportional approximation's damping, poles and FRF against the exact ones, the free decay
-  from an undamped mode's shape, a damper's or spring's root locus, and LSFD with real and with
-  complex modes.
+- `core/complex_modes.py`: non-proportional damping: the proportional approximation's poles against the
+  exact ones, and a damper's or spring's root locus (the Simulation page's Damping tab).
 - `core/model_updating.py`: model updating and correlation: the model as the structure with errors,
   the test (the virtual modal test's or the exact modes with noise) at chosen sensors, the MAC and
   its pairs, frequency errors, the auto-MAC and COMAC; frequency sensitivities in closed form, and
@@ -46,8 +44,8 @@
   (primary, residual, positive and negative peaks), and the chain on a shaken base, its peaks from the
   SRS mode by mode (ABS, SRSS, NRL) against the exact response.
 - `core/identification.py`: modal parameter extraction from a measured FRF column: peak
-  picking, circle fit, LSCF with its stabilization diagram, LSFD, and matching to the exact
-  modes (MAC).
+  picking, circle fit, LSCF with its stabilization diagram, LSFD (with complex modes, or real ones), matching to
+  the exact modes (MAC), and how complex a shape is (MPC, MPD).
 - `core/substructure.py`: component mode synthesis (Craig–Bampton, Rubin, MacNeal), mode
   comparison (frequency error, MAC) and the reduced-model FRF.
 - `core/modal_coupling.py`: two subsystems reduced to one oscillator each and joined as a 2-DOF
@@ -183,7 +181,7 @@
   only as many ticks as fit. What the reader drags on a plot is `gui/drag.py`'s: a `DragLine` (a value,
   with a grip) a `DragDot` (a point sliding along a curve) or a `DragPoint` (a point dragged anywhere, a pole), each a signal the page binds to its box.
   A mode shape swings on a plot by `gui/mode_swing.py`'s `ModeSwing` (Re(ψ e<sup>iθ</sup>) and its moving
-  nodes, on its own frame loop): Complex modes and Modal coupling.
+  nodes, on its own frame loop): Modal coupling.
   A closed-form response is played back in time by `gui/playback.py`'s `Playback` (Start, Reset, a
   speed, and a time cursor on its plots), which moves the page's body: the Quarter-car's car over its road
   (`gui/quarter_car_view.py`). A page rebuilt to #478's standard runs its body live instead: the
@@ -414,7 +412,6 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
 - Modes:
   - Simulation & modal analysis (`sim_page`): `gui/simulation_page.py` (on the Qt-free template, its content not yet rebuilt: its view model and state `view_models/simulation.py`; `sim_trials.py`, its trials, problems and notes; `panels.py`, the chain's and the force's boxes; `plots.py`, its table, mode shapes, phasors, FRF and strip chart; `animation.py`, the chain drawn; `damping_tab.py`, the Damping tab, one damper swept by hand, its model `view_models/damper_sweep.py`); core `simulator`, `modal`, `model`, `forcing`, `energy`, `presets`
   - FRF matrix (`frf_page`): `gui/frf_matrix.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/frf_matrix.py`, the Antiresonances tab's model too; `frf_trials.py`, its trials, problems and notes); core `frf_matrix`
-  - Complex modes (`complex_page`): `gui/complex_modes.py`; core `complex_modes`
   - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py` (#478 Phase 4, live, a spinning disc on the box: its view model `view_models/mounts.py`, stepping `view_models/live_mounts.py`; `mounts_trials.py`, its trials, problems and notes; `mounts_view.py`, the box in 3D with its grips and its forces beside it); core `rigid_mounts`
 - Building models:
   - Modal coupling (`coupling_page`): `gui/modal_coupling.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/coupling.py`; `coupling_trials.py`, its trials, problems and notes; `coupling_matrices.py`, the Matrices tab); core `modal_coupling`
