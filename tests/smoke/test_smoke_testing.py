@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Testing group's pages (the Virtual modal test's are `tests/test_modal_test_page.py`, OMA's `tests/test_oma_page.py`): Model updating, Test planning, Variability & localization."""
+"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Testing group's pages (the Virtual modal test's are `tests/test_modal_test_page.py`, OMA's `tests/test_oma_page.py`, Model updating's `tests/test_updating_page.py`): Test planning, Variability & localization."""
 
 import os
 
@@ -6,94 +6,11 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-from helpers import pick_trial  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def _free_windows(app, free_windows):
     """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
-def test_model_updating_page(app):
-    """The model updating page measures the Simulation page's chain, correlates its own model with errors in it,
-    re-correlates without measuring again when the model or the sensors change, runs each trial, and follows the
-    chain's size."""
-    from vib_tutorial.core.model_updating import Kind, Source
-    from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.model_updating import TRIALS
-
-    w = MainWindow()
-    w.show()
-    p = w.updating_page
-    w.pages.setCurrentWidget(p)
-    app.processEvents()
-    p.recompute()
-    assert w.pages.tabText(w.pages.currentIndex()) == "Model updating"
-    assert p.source.currentData() is Source.HAMMER and len(p.sensors) == 4 and len(p.error_rows) == 4
-    assert p.error_rows[2][2].value() == pytest.approx(1.3)  # the first trial: k3 30 % too stiff
-    assert "found 3 of the structure's 4 modes" in p.test_info.text()
-    assert p.table.rowCount() == 3 and "3 pairs" in p.readout.text() and "+4.09 %" in p.readout.text()
-
-    test = p.test
-    p.error_rows[2][2].setValue(1.0)
-    p.recompute()
-    assert p.test is test and max(abs(x.error) for x in p.corr.pairs) < 0.003
-    p.sensors[1].setChecked(False)
-    p.recompute()
-    assert p.test is test and p.corr.test.sensors.sum() == 3 and p.corr.comac.size == 3
-    p.again.click()
-    assert p.test is not test and p.seed == 2
-    for tab in (p.shape_tab, p.auto_tab, p.comac_tab):
-        p.tabs.setCurrentWidget(tab)
-        app.processEvents()
-    p.table.selectRow(1)
-    assert "Test mode 2" in p.shape_note.text()
-
-    for t in TRIALS:
-        pick_trial(p, t.name)
-        p.recompute()
-        assert p.trials.note.text() == t.note and p.corr.pairs
-    pick_trial(p, "Two sensors")
-    p.recompute()
-    assert p.source.currentData() is Source.EXACT and [b.isChecked() for b in p.sensors] == [True, False, False, True]
-    assert "test modes 2 and 4. At 2 sensors" in p.auto_note.text()
-    p.clear_errors.click()
-    p.recompute()
-    assert all(box.value() == 1.0 for row in p.error_rows for box in row[1:])
-
-    pick_trial(p, "Update: find the stiff spring")
-    p.recompute()
-    assert p.update_result is None  # worked out only while its tab shows
-    p.tabs.setCurrentWidget(p.update_tab)
-    u = p.update_result
-    assert u is not None and "k3, 1.300 → <b>1.023</b>" in p.update_note.text()
-    p.apply_update.click()
-    assert p.error_rows[2][2].value() == pytest.approx(1.023, abs=0.001) and p.update_result is not u
-    assert max(abs(x.error) for x in p.corr.pairs) < 0.01
-    pick_trial(p, "Update: masses too, not unique")
-    p.recompute()
-    assert p.update_kind[Kind.MASS].isChecked() and "1 of the 8 directions" in p.update_note.text()
-    p.regularization.setValue(1.0)
-    assert p.update_result.history  # worked out again for the new setting
-    p.tabs.setCurrentWidget(p.sens_tab)
-    assert len(p.sens_plot.labels) == 4 * 8
-
-    p.dof.setValue(6)
-    app.processEvents()
-    p.recompute()
-    assert (
-        w.sim_page.sim.system.n == 6
-        and len(p.sensors) == 6
-        and len(p.error_rows) == 6
-        and len(p.corr.result.modes) == 6
-    )
-    for b in p.sensors:
-        b.setChecked(False)
-    p.recompute()
-    assert "No sensors" in p.readout.text()
-    w.set_theme("Dark")
-    w.set_theme("Light")
-    w.close()
 
 
 def test_test_planning_controls(app, main_window):

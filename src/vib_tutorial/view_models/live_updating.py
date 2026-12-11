@@ -25,12 +25,12 @@ What the reader does, and what each does to the run (the interaction logic, here
 - `update_step()`: one Gauss–Newton step (`core/model_updating.gauss_newton_step`) from where the updating started,
   applied to the model as a live change (as a grip's, but the updating's history kept): each press is one row of
   the Updating tab, and the regularization holds every step near that start, as the whole run's would.
-- `set_structure(structure, test)`: another chain from the Simulation page, measured: back to rest, at t = 0.
 - `reset()`: back to t = 0 at rest, the model as it is.
 
 Working on it: Qt-free (the package's docstring); `tests/test_live_updating.py` checks the steps against the exact
 steady response (each chain's FRF at the drive), the phase at resonance, a grip's live change, the updating's steps
-against `core/model_updating.update`, and that a frequency change keeps the drive's phase.
+against `core/model_updating.update`, and that a frequency change keeps the drive's phase. Another chain from the
+Simulation page is a new run (the page's `_setup`).
 """
 
 from __future__ import annotations
@@ -219,14 +219,6 @@ class LiveUpdating(LiveRun):
         if updating != self.updating:
             self.updating = updating
             self._restart_updating()
-
-    def set_structure(self, structure: ChainSystem, test: Test) -> None:
-        """Another chain to test, measured: back to rest."""
-        self.structure = ChainSystem(structure.masses, structure.stiffness, structure.damping)
-        self.errors = self.errors.resized(structure.n)
-        self.test = test
-        self.drive = self._fit(self.drive)
-        self.reset()
 
     def update_step(self) -> Iteration | None:
         """One Gauss–Newton step from where the updating started, applied to the model live (None: no pairs or no

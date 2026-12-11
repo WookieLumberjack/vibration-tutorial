@@ -12,12 +12,6 @@ from PySide6 import QtCore, QtWidgets
 from ..course.style import colors, text_on
 
 
-def colored(value: float, good: float, fair: float, text: str) -> tuple[str, str]:
-    """(text, color) by |value| against two thresholds."""
-    v = abs(value)
-    return text, colors.good if v <= good else colors.fair if v <= fair else colors.poor
-
-
 class MacPlot(pg.PlotWidget):
     """MAC of each identified shape (rows) with each exact mode shape (columns)."""
 

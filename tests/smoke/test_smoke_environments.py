@@ -152,9 +152,9 @@ def test_vibroacoustics_slow_tabs_work_on_their_workers(main_window, app):
     assert not radiation.busy and f"{p.modes.freq.size} modes below" in p.radiation_note.text()
 
 
-def test_shock_and_model_updating_work_out_on_their_workers(main_window, app):
-    """A control changed: the Shock page's record and spectrum, and Model updating's correlation, on their workers
-    once the controls settle, the page keeping its plots and readout meanwhile (#409 P-14)."""
+def test_shock_works_out_on_its_worker(main_window, app):
+    """A control changed: the Shock page's record and spectrum, on its worker once the controls settle, the page
+    keeping its plots and readout meanwhile (#409 P-14)."""
     w = main_window
     shock = w.shock_page
     w.pages.setCurrentWidget(shock)
@@ -165,13 +165,3 @@ def test_shock_and_model_updating_work_out_on_their_workers(main_window, app):
     assert shock.worker.busy and shock.spectrum is spectrum and shock.readout.text() == readout
     shock.worker.wait()
     assert shock.spectrum is not spectrum and shock.readout.text() != readout
-
-    updating = w.updating_page
-    w.pages.setCurrentWidget(updating)
-    app.processEvents()
-    updating.recompute()
-    corr, test = updating.corr, updating.test
-    updating.error_rows[0][2].setValue(1.3)  # the first spring 30 % stiff in the model
-    assert updating.worker.busy and updating.corr is corr
-    updating.worker.wait()
-    assert updating.corr is not corr and updating.test is test  # correlated again, not measured again
