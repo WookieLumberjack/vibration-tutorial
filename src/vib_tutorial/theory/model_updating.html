@@ -3,21 +3,37 @@
 <a href="page:frf_page#sum-of-modes">Every term is a sum of modes</a>
 </before>
 <goals page="updating_page">
-<li trial="1" problem="mac">compare a model's shapes with a test's by MAC;</li>
-<li trial="1" problem="spring-share">see which modes a spring's error moves, by their sensitivities;</li>
-<li trial="7" problem="gauss-newton">update the model's springs against the test.</li>
+<li trial="2" problem="mac">compare a model's shapes with a test's by MAC;</li>
+<li trial="1" problem="spring-share">see which modes an error moves, by their sensitivities;</li>
+<li trial="6" problem="gauss-newton">update the model's springs against the test, a step a press.</li>
 </goals>
 <h3><a name="correlation"></a>Correlation</h3>
 <p>A model of a structure (finite elements, or here a chain of masses and springs) is never quite right: a
 joint stiffer than drawn, a mass left out. A modal test measures the real thing, and <b>correlation</b>
-compares the two mode by mode. Here the Simulation page's chain is the structure, and the model is a copy
-of it with errors set on the left: since both are known, what the correlation says can be checked against
-what is wrong.</p>
+compares the two mode by mode. This page builds on the <a href="page:test_page#extraction">Virtual modal
+test</a>: the Simulation page's chain is the structure it measures, and the model is a copy of it with errors
+you put in, on the model's handles or in its boxes. Since both are known, what the correlation says can be
+checked against what is wrong.</p>
 <p><img src="fig:model"></p>
-<p>The page opens on the error drawn: the model's third spring 30 % too stiff, against a hammer test of the
-structure. Correlation says <i>how far</i> the model is from the test; <b>updating</b>, at the end, changes the
-model's parameters until it matches. Both work with modes: frequencies <m>f<sub>r</sub></m>, damping ratios
-and shapes.</p>
+<p>The page opens on the error drawn: the model's third spring 30 % too stiff, against the structure's exact
+modes with a little noise added (a quick stand-in for the hammer test, which some trials use). Correlation says
+<i>how far</i> the model is from the test; <b>updating</b>, at the end, changes the model's parameters until it
+matches. Both work with modes: frequencies <m>f<sub>r</sub></m>, damping ratios and shapes.</p>
+
+<h3><a name="driven"></a>Driven side by side</h3>
+<p>A table of modes is one way to compare; another is to shake both. The page drives the structure and the
+model with the same force <m>F sin Ωt</m> on <m>m<sub>1</sub></m>, at the frequency of the test
+mode you pick. Near mode <m>r</m> that mode's term dominates each mass's steady amplitude (as on the
+<a href="page:frf_page#sum-of-modes">FRF matrix</a>):</p>
+<eq>X_j \approx \frac{\phi_{jr}\,\phi_{1r}\,F}{\omega_r^2 - \Omega^2 + 2i\zeta_r\,\omega_r\Omega}, \qquad \tan(\text{lag}) = \frac{2\zeta_r\,\omega_r\Omega}{\omega_r^2 - \Omega^2}</eq>
+<p><img src="fig:lag"></p>
+<p>Driven at its own resonance, the structure swings large and a quarter period behind the force. A model whose
+mode <m>r</m> is too high (too stiff, or too light, there) sees the drive below its resonance: it swings
+smaller and less behind, ahead of the structure. One whose mode is too low lags further and swings smaller too.
+A model with its frequencies right but its damping wrong stays in step and only its amplitude differs. So
+the motion shows a frequency error of a percent or two, which the shapes barely do; the readout under the trace
+says which way it points. The test's frequency carries its own small error, so the structure isn't quite at
+90°.</p>
 
 <h3><a name="mac"></a>The modal assurance criterion</h3>
 <p>The MAC <cite>allemang-brown</cite> compares a test shape <m>ψ</m> with a model shape <m>φ</m>, whatever their
@@ -64,7 +80,7 @@ test. How a model frequency moves with a parameter is its <b>sensitivity</b>; wi
 by <m>φ<sub>j r</sub> − φ<sub>j−1, r</sub></m> in mode <m>r</m> (with <m>φ<sub>0r</sub></m> = 0 at the wall), so</p>
 <eq>\frac{\partial \ln f_r}{\partial \ln k_j} = \frac{k_j\,(\phi_{jr} - \phi_{j-1,r})^2}{2\,\omega_r^2}, \qquad \frac{\partial \ln f_r}{\partial \ln m_j} = -\frac{m_j\,\phi_{jr}^2}{2}</eq>
 <p>half the spring's share of the mode's strain energy, and minus half the mass's share of its kinetic energy
-(the <i>Sensitivity</i> tab). The shares add up to 1 in each mode, so the springs' sensitivities add to ½ and the
+(the <i>Updating</i> tab's map). The shares add up to 1 in each mode, so the springs' sensitivities add to ½ and the
 masses' to −½. A spring that hardly stretches in a mode can't be seen in that mode's frequency:</p>
 <p><img src="fig:stretch"></p>
 <p>The <b>residual</b> <m>ε</m> is test minus model: each pair's frequency, relatively, and if asked its shape at
@@ -72,9 +88,11 @@ the sensors and its damping ratio. Its slopes against <m>θ</m>, the change in l
 <m>J</m>. Each <b>Gauss–Newton</b> step <cite>nocedal-wright</cite> solves the linearized problem by least
 squares,</p>
 <eq>\min_{\Delta}\; \|\varepsilon + J\Delta\|^2 + \lambda^2 \|\theta + \Delta\|^2</eq>
-<p>takes the step <m>Δ</m>, and repeats until nothing moves (the slopes change as the model does, so one step
-isn't enough). The <i>Updating</i> tab follows each parameter, as a fraction of the structure's true value,
-step by step.</p>
+<p>and takes the step <m>Δ</m>. Each press of <i>Update</i> is one step, applied to the model as it runs: the
+driven model moves toward the structure as you watch. Press again until nothing moves (the slopes change as the
+model does, so one step isn't enough). <m>θ</m> counts from where the updating started, the model as it was
+when you last changed it, so <m>λ</m> holds every press near there. The <i>Updating</i> tab follows each
+parameter, as a fraction of the structure's true value, press by press.</p>
 
 <h3><a name="unidentifiable"></a>What the data can't settle</h3>
 <p>With fewer independent residuals than parameters some combinations of them change nothing measured:
@@ -113,20 +131,33 @@ with <m>S<sub>r</sub></m> the sensitivities above:</p>
 <eq>\theta = \frac{\sum_r S_r \ln\bigl(f_r^{\,\text{model}}/f_r^{\,\text{test}}\bigr)}{\sum_r S_r^2} = \frac{0.0226}{0.0833} = 0.271</eq>
 <p>So the model's <m>k<sub>3</sub></m> is <m>e<sup>0.271</sup></m> = 1.31 times the structure's, found in one
 linear step from the frequencies alone; the truth is 1.3.</p>
+<p><b>Driven at mode 1.</b> The page's test, the exact modes with noise, puts mode 1 at 1.1075 Hz, a little above
+the structure's 1.105, and drives both chains there: <m>Ω</m> = 6.959 rad/s, <m>F</m> = 1 N. With mode 1's term
+alone, at <m>m<sub>4</sub></m>:</p>
+<ul>
+<li>The structure: <m>ω<sub>1</sub></m> = 6.946 rad/s, <m>ζ<sub>1</sub></m> = 1.74 %, so
+<m>ω<sub>1</sub>² − Ω²</m> = −0.176 and <m>2ζ<sub>1</sub>ω<sub>1</sub>Ω</m> = 1.679: 96.0° behind, and
+0.2280 × 0.6565 × 1/1.688 = 88.7 mm.</li>
+<li>The model: <m>ω<sub>1</sub></m> = 7.096 rad/s, <m>ζ<sub>1</sub></m> = 1.72 %, shape 0.2395 at
+<m>m<sub>1</sub></m> and 0.6481 at <m>m<sub>4</sub></m>, so 1.925 and 1.694: only 41.3° behind, and
+0.2395 × 0.6481/2.564 = 60.5 mm, 0.68 of the structure's.</li>
+</ul>
+<p>The readout says 88.7 mm at 96.4° and 60 mm at 41.8°: the other modes add the rest.</p>
 <p><b>Masses too.</b> Each mode's spring sensitivities add to 0.5 and its mass sensitivities to −0.5: scaling
 every mass and spring by 1.1 moves no frequency at all, the direction the data can't see.</p>
 <p>Against the hammer test rather than the exact structure, the numbers shift a little by the test's own errors,
 as the trials' notes say.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets the model's errors and the test (Things to try, top left).</p>
+<p>Each of these sets the model's errors and the test (Things to try, under the controls on the left).</p>
 <!--TRIALS-->
 <takeaways>
 <li>Correlation pairs test and model modes by shape (MAC), then compares their frequencies.</li>
+<li>Driven at a test mode's frequency, a model too stiff there swings ahead of the structure and smaller, one too soft lags further: the motion shows what the shapes don't.</li>
 <li>Shapes barely see a single stiffness or mass error; the pattern of frequency errors over the modes says where it is.</li>
 <li>A mode's frequency is sensitive to a spring by half its share of the strain energy, to a mass by minus half its share of the kinetic energy.</li>
 <li>Updating fits the parameters to the test by Gauss–Newton; directions the data can't see (all masses and springs together) need regularization or engineering judgment.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m chain_i matrices omega_i phi_i modal_const psi_scaled MAC comac zeta updating</notation>
+<notation>m chain_i matrices omega_i phi_i modal_const psi_scaled MAC comac zeta f Omega X updating</notation>
 <reading>friswell-mottershead ewins</reading>

@@ -1,6 +1,6 @@
 """The Model updating page's Theory figures (see `figures`): the structure tested and the model with its error,
-side by side, and where spring 3 stretches in each of the uniform chain's modes (its share of the strain
-energy, which is what each frequency's sensitivity to it is)."""
+side by side; each one's lag behind the drive at mode 1; and where spring 3 stretches in each of the uniform
+chain's modes (its share of the strain energy, which is what each frequency's sensitivity to it is)."""
 
 from __future__ import annotations
 
@@ -71,4 +71,45 @@ def stretch_svg() -> str:
     return fig.svg(302, 150, "".join(parts))
 
 
-FIGURES = {"fig:model": model_svg, "fig:stretch": stretch_svg}
+def lag_svg() -> str:
+    """Mode 1's lag behind the force against the drive frequency, for the structure and for the model with k3 30 %
+    too stiff (each chain's mode 1 alone, as the notes' equation has it), and the drive at the test's mode 1: the
+    structure at its resonance, a quarter period behind, the model's resonance above the drive, so less behind."""
+    fg, muted, model_color = colors.foreground, colors.muted, colors.mass[0]
+    stiff = ChainSystem.uniform(4).stiffness.copy()
+    stiff[2] *= 1.3
+    structure = modal_analysis(ChainSystem.uniform(4)).modes[0]
+    model = modal_analysis(ChainSystem(np.ones(4), stiff, ChainSystem.uniform(4).damping)).modes[0]
+    drive = 2 * np.pi * 1.1075  # the opening test's mode 1 (exact modes with noise, the first seed)
+    lo, hi = 6.6, 7.4
+    x0, x1, y0, y1 = 44.0, 290.0, 30.0, 146.0
+
+    def at(omega: float, lag: float) -> tuple[float, float]:
+        return x0 + (omega - lo) / (hi - lo) * (x1 - x0), y0 + lag / 180.0 * (y1 - y0)
+
+    def lag(mode, omega: float) -> float:
+        w, z = mode.omega_n, mode.damped.zeta
+        return float(np.degrees(np.arctan2(2 * z * w * omega, w * w - omega * omega)))
+
+    omegas = np.linspace(lo, hi, 161)
+    parts = [
+        fig.line(x0, y1, x1, y1, muted, 0.8),
+        fig.line(x0, y0, x0, y1, muted, 0.8),
+        fig.line(x0, (y0 + y1) / 2, x1, (y0 + y1) / 2, muted, 0.6, dash="2,3"),
+        fig.text(x0 - 4, y0 + 4, "0°", muted, "end"),
+        fig.text(x0 - 4, (y0 + y1) / 2 + 4, "90°", muted, "end"),
+        fig.text(x0 - 4, y1 + 4, "180°", muted, "end"),
+        fig.text((x0 + x1) / 2, y1 + 22, "drive frequency Ω", muted),
+        fig.text(x0 - 4, 12, "lag", muted, "end"),
+        fig.line(*at(drive, -4), *at(drive, 184), muted, 1.0, dash="4,3"),
+        fig.text(at(drive, 0)[0] + 4, 12, "drive", muted, "start"),
+    ]
+    for mode, color, name, dx in ((structure, fg, "structure", -6), (model, model_color, "model", 6)):
+        parts.append(fig.curve([at(o, lag(mode, o)) for o in omegas], color, 1.6))
+        px, py = at(drive, lag(mode, drive))
+        parts.append(fig.circle(px, py, 3.0, color, color))
+        parts.append(fig.text(px + dx, py + 4, name, color, "end" if dx < 0 else "start"))
+    return fig.svg(302, 176, "".join(parts))
+
+
+FIGURES = {"fig:model": model_svg, "fig:stretch": stretch_svg, "fig:lag": lag_svg}

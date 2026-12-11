@@ -107,14 +107,14 @@ def _trial(name: str, note: str, **fields) -> UpdatingState:
 TRIALS = (
     _trial(
         "One mass 20 % too heavy",
-        "The model's m2 is 1.2 times the structure's: its frequencies are too low, by 1.8, 3.2, 0.5 and 3.5 %, and "
+        "The model's <m>m<sub>2</sub></m> is 1.2 times the structure's: its frequencies are too low, by 1.8, 3.2, 0.5 and 3.5 %, and "
         "driven at the test's mode 1 it lags further behind than the structure. A mass error and a spring error "
         "both just move the frequencies; which one it is, and where, takes the pattern of the errors over the modes.",
         changes=(("m", 1, 1.2),),
     ),
     _trial(
         "Every spring 10 % too soft",
-        "Every frequency is √0.9 − 1 = −5.1 % off, and every shape exactly right: a uniform stiffness (or mass) "
+        "Every frequency is <m>√0.9</m> − 1 = −5.1 % off, and every shape exactly right: a uniform stiffness (or mass) "
         "error scales the frequencies and leaves the shapes alone, so the MACs see nothing.",
         scale_springs=0.9,
         predict=Prediction(
@@ -137,7 +137,7 @@ TRIALS = (
         "The model's dampers are twice the structure's: its damping ratios are double the test's, its frequencies "
         "and shapes don't move, and driven at mode 1 it swings about half as far, in step. Press <i>Update</i> a few "
         "times: the dampers, fitted to the hammer test's damping ratios, come back to within 15 % of the truth; "
-        "the test's ζ are its least accurate numbers.",
+        "the test's <m>ζ</m> are its least accurate numbers.",
         scale_dampers=2.0,
         source=Source.HAMMER,
         kinds=(Kind.DAMPER,),
@@ -154,7 +154,7 @@ TRIALS = (
             ),
             3,
             why=(
-                "Damping lowers a damped frequency only by √(1 − ζ²), a tiny amount when it's light: the frequencies "
+                "Damping lowers a damped frequency only by <m>√(1 − ζ²)</m>, a tiny amount when it's light: the frequencies "
                 "stay.",
                 "The undamped frequencies depend only on M and K, and light damping hardly moves the damped ones: "
                 "only the damping ratios show it.",
@@ -166,14 +166,14 @@ TRIALS = (
     ),
     _trial(
         "Two sensors",
-        "k3 30 % too stiff, every mode measured, but on m1 and the last mass only. Each shape is now two numbers, "
+        "<m>k<sub>3</sub></m> 30 % too stiff, every mode measured, but on <m>m<sub>1</sub></m> and the last mass only. Each shape is now two numbers, "
         "and four modes can't all look different in two: modes 2 and 4 have an auto-MAC of 0.91 without noise "
         "(spatial aliasing), and only their frequencies tell them apart.",
         changes=(("k", 2, 1.3),),
         sensors=(0, -1),
         tab=TAB_SENSORS,
         predict=Prediction(
-            "Every mode measured, but with sensors on m1 and the last mass only. What does the test's auto-MAC show?",
+            "Every mode measured, but with sensors on <m>m<sub>1</sub></m> and the last mass only. What does the test's auto-MAC show?",
             (
                 "Every off-diagonal term exactly 0",
                 "Every mode still looks distinct",
@@ -198,8 +198,8 @@ TRIALS = (
     ),
     _trial(
         "Update: find the stiff spring",
-        "k3 30 % too stiff, the springs updated against the hammer test's three frequencies and shapes: press "
-        "<i>Update</i> and watch the model close in on the structure, from well ahead of it to a little behind. k3 "
+        "<m>k<sub>3</sub></m> 30 % too stiff, the springs updated against the hammer test's three frequencies and shapes: press "
+        "<i>Update</i> and watch the model close in on the structure, from well ahead of it to a little behind. <m>k<sub>3</sub></m> "
         "comes down from 1.30 to 1.02 in a few presses, and the other springs stay within 3.5 % of the truth. What is left is the test's: its shapes' "
         "errors pull the springs a little.",
         changes=(("k", 2, 1.3),),
@@ -209,7 +209,7 @@ TRIALS = (
     _trial(
         "Update: masses too, not unique",
         "Springs and masses updated together against every mode: press <i>Update</i> a few times. The fit is near "
-        "perfect, but every factor comes out 2 to 4 % high instead of k3 alone coming down. Scaling every mass and "
+        "perfect, but every factor comes out 2 to 4 % high instead of <m>k<sub>3</sub></m> alone coming down. Scaling every mass and "
         "spring together changes no frequency and no shape: one singular value is 0, and the data can't fix that "
         "direction. Pin it with a known mass (untick masses) or regularization.",
         changes=(("k", 2, 1.3),),
@@ -219,7 +219,7 @@ TRIALS = (
     _trial(
         "Update: regularized",
         "The same springs, regularization λ = 1: press <i>Update</i> a few times. Each step is held near where the "
-        "updating started, and k3 only comes down to 1.29: regularization trades the fit for the smallest change. "
+        "updating started, and <m>k<sub>3</sub></m> only comes down to 1.29: regularization trades the fit for the smallest change. "
         "It settles what the data can't, but here it keeps the model's error. Lower it and press again.",
         changes=(("k", 2, 1.3),),
         source=Source.HAMMER,
