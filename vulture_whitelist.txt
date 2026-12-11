@@ -214,8 +214,6 @@ MAGNETS  # unused variable (course/rotor_builder_trials.py)
 # The Morton loop (core/rotor_modes.py): the theory the live hot journal is held to (tests/test_morton.py) and
 # the notes' Morton section works from.
 morton_loop  # unused function (core/rotor_modes.py)
-# core/oma's record maker and Welch: the live model (view_models/live_oma.py) replaced them on the page;
-# cross_spectra is the reference its live Welch is held to (tests/test_live_oma.py), ambient_record the records
-# tests/test_oma.py checks FDD, EFDD and SSI on.
-ambient_record  # unused function (core/oma.py)
+# core/oma's Welch: the live model (view_models/live_oma.py) adds its blocks up on the page, and cross_spectra is
+# the reference it is held to (tests/test_live_oma.py).
 cross_spectra  # unused function (core/oma.py)

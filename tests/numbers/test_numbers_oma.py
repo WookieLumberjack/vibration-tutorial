@@ -1,5 +1,7 @@
-"""The numbers `theory/oma.html` quotes and its page's trials' notes, worked out again (see
-`tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call)."""
+"""The numbers `theory/oma.html` quotes, worked out again on the page's own defaults (see
+`tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call). What the
+page's first record finds (EFDD's and SSI's modes, the machines' kurtosis) is tied in `tests/test_oma_view.py`,
+on the record itself."""
 
 import math
 
@@ -7,55 +9,63 @@ import numpy as np
 import pytest
 from notes_quoting import quoted
 
-from vib_tutorial.core import (
-    ChainSystem,
-    modal_analysis,
-)
+from vib_tutorial.core import ChainSystem, modal_analysis
+from vib_tutorial.core.measurement import settle_time
+from vib_tutorial.view_models import oma as v
 
 
 def test_oma_worked_example():
-    from vib_tutorial.core.oma import cross_spectra
-
-    CYCLES = 2000  # the record the notes' example takes, in periods of mode 1 (the notes PR moves it to the page's)
+    from vib_tutorial.core.oma import HARMONIC_ZETA, MAC_MIN
 
     chain = ChainSystem.uniform(4)
     result = modal_analysis(chain)
     f1, z1 = result.modes[0].fn_hz, result.modes[0].zeta_modal
     shown = [quoted("oma", "1.105"), quoted("oma", "3.183"), quoted("oma", "4.877"), quoted("oma", "5.982")]
     assert [m.fn_hz for m in result.modes] == pytest.approx(shown, abs=5e-4)
-    shown = [quoted("oma", "0.0174"), quoted("oma", "0.0500"), quoted("oma", "0.0766"), quoted("oma", "0.0940")]
-    assert [m.zeta_modal for m in result.modes] == pytest.approx(shown, abs=5e-5)
-    from vib_tutorial.core.oma import HARMONIC_ZETA, MAC_MIN
-
+    shown = [quoted("oma", "1.74"), quoted("oma", "5.00"), quoted("oma", "7.66"), quoted("oma", "9.40 %")]
+    assert [100 * m.zeta_modal for m in result.modes] == pytest.approx(shown, abs=5e-3)
+    assert 100 * z1 == pytest.approx(quoted("oma", "1.74 %"), abs=5e-3)
     assert MAC_MIN == quoted("oma", "0.8") and 100 * HARMONIC_ZETA == quoted("oma", "1 %")
-    from vib_tutorial.view_models.oma import OmaState
-
-    assert OmaState("", "").noise == quoted("oma", "2 %")  # %, of each channel
-    fs, duration, block = 19.0, round(CYCLES / f1), 2048
-    assert (CYCLES / f1, duration * fs) == pytest.approx((1809, 34371), abs=0.5)
-    assert z1 * f1 / 2 == pytest.approx(quoted("oma", "0.0096"), abs=5e-5)
-    assert (fs / (0.5 * z1 * f1), 19 / 0.0096) == pytest.approx((1979, 1979), abs=1)
-    assert (2 * z1 * f1, 2 * z1 * f1 * block / fs) == pytest.approx(
-        (quoted("oma", "0.0384"), quoted("oma", "4.1")), abs=0.05
+    s = v.resolve(v.OmaState("", ""), chain)
+    assert s.noise == quoted("oma", "2 %") and (s.block, s.duration, s.speed) == (4096, 3600.0, 100.0)
+    live = v.live(s)
+    # the sample rate and the lines
+    fs = live.fs
+    assert (quoted("oma", "1.25") * quoted("oma", "2.56") * 5.982, fs) == pytest.approx(
+        (quoted("oma", "19.1"), 20.0), abs=0.05
     )
-    assert 0.0384 / 0.00928 == pytest.approx(quoted("oma", "4.1"), abs=0.05)
-    assert fs / block == pytest.approx(quoted("oma", "0.00928"), abs=5e-6)
-    spectra = cross_spectra(np.zeros((34371, 1)), fs, block)
-    assert spectra.blocks == 32 == (34371 - 2048) // 1024 + 1
-    assert 100 / math.sqrt(32) == pytest.approx(quoted("oma", "18 %"), abs=0.5)
-    rows = round(2 * fs / f1)
-    assert (2 * fs / f1, rows, 2 * rows - 1, (2 * rows - 1) / fs) == pytest.approx(
-        (quoted("oma", "34.4"), 34, 67, quoted("oma", "3.5")), abs=0.05
+    assert 1000 * fs / s.block == pytest.approx(quoted("oma", "4.88"), abs=5e-3)
+    assert 2 * z1 * f1 == pytest.approx(quoted("oma", "0.0384"), abs=5e-5)
+    assert live.lines_across()[0] == pytest.approx(quoted("oma", "7.9"), abs=0.05)
+    assert v.lines_text(live) == "7.9, 65, 150, 230"
+    assert 2 * z1 * f1 * 2048 / fs < 4  # a block half as long would leave mode 1 under four lines
+    # settling
+    decay = z1 * result.modes[0].omega_n
+    assert (z1, result.modes[0].omega_n, decay) == pytest.approx(
+        (quoted("oma", "0.0174"), quoted("oma", "6.95"), quoted("oma", "0.121")), abs=5e-3
     )
-    assert (4 * rows, 2 * 4, min(15 * 4, 120)) == (136, 8, 60)
+    assert settle_time(result) == pytest.approx(math.log(1000) / decay) and round(math.log(1000) / 0.121) == 57
+    # the record
+    assert (round(3600 * 1.105), round(3600 * fs)) == (3978, 72_000)
+    assert (72_000 - 4096) / 2048 + 1 == pytest.approx(quoted("oma", "34.2"), abs=0.05)
+    assert live.blocks_wanted() == 34 and 100 / math.sqrt(34) == pytest.approx(quoted("oma", "17 %"), abs=0.5)
+    assert s.duration / s.speed == 36
+    # SSI's size
+    rows, order = v.ssi_settings(live)
+    assert (2 * fs / f1, rows, 2 * rows - 1) == pytest.approx((quoted("oma", "36.2"), 36, 71), abs=0.05)
+    assert (2 * rows - 1) / fs == pytest.approx(quoted("oma", "3.55"), abs=5e-3)
+    assert (4 * rows, 2 * 4, order) == (144, 8, 60)
+    # a short record
+    assert (12_000 - 4096) / 2048 + 1 == pytest.approx(quoted("oma", "4.9"), abs=0.05)
+    assert 100 / math.sqrt(4) == quoted("oma", "50 %")
+    # the machines
     f2 = result.modes[1].fn_hz
     assert ((f1 + f2) / 2, (1 + quoted("oma", "2 %") / 100) * f2) == pytest.approx(
         (quoted("oma", "2.144"), quoted("oma", "3.247")), abs=5e-4
     )
-    assert (3 / 8) / (1 / 4) == 1.5
     t = np.linspace(0, 2 * math.pi, 100001)
     assert np.mean(np.sin(t) ** 4) / np.mean(np.sin(t) ** 2) ** 2 == pytest.approx(quoted("oma", "1.5"), abs=1e-3)
-    # Scaling by 0.1 kg on m4
+    # scaling by 0.1 kg on m4
     heavier = modal_analysis(ChainSystem(np.array([1, 1, 1, 1.1]), chain.stiffness, chain.damping, chain.friction))
     g0, g1 = f1, heavier.modes[0].fn_hz
     assert (g0, g1, 100 * (g1 / g0 - 1)) == pytest.approx(

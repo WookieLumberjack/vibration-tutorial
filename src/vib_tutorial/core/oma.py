@@ -5,15 +5,10 @@ measures. Operational modal analysis identifies its modes from the responses alo
 assumption that those forces are broadband and random, so that the responses' spectra take
 their shape from the structure, not from the input.
 
-Ambient record
---------------
-Independent Gaussian forces drive every mass (or one), white at the analog rate fs_sim =
-R fs, optionally colored by a second-order low-pass. The chain's response comes from the
-same exact first-order-hold update as everywhere in the app, diagonalized into one
-first-order recursive filter per eigenvalue (`foh.FohSteps`, here with an input at every
-mass), run for the slowest transient's settling time before the record
-starts so the record is stationary. Then the anti-alias filter, sampling every R-th sample,
-and sensor noise sized to each channel's RMS, as in the virtual modal test.
+The record
+----------
+The page's record is made live, by `view_models/live_oma.py` (the chain stepped exactly under the ambient forces,
+filtered, sampled and averaged block by block); `cross_spectra` is the Welch it is held to.
 
 Frequency domain decomposition (FDD)
 ------------------------------------
@@ -54,19 +49,14 @@ Nothing here scales the shapes: without the force, the modal masses are unknown.
 
 Working on it
 -------------
-`core/oma.py` (the *Operational modal analysis* page, `gui/oma.py`, which follows the chain): the ambient
-record drives every mass (or one) with white or low-passed random forces through the exact FOH update, by
-`FohSteps` with an input per mass (friction left out: OMA needs it linear), run past `settle_time` first so
-the record is stationary; then FDD (the cross-spectral matrix's SVD per line) and EFDD (the bell's
-autocorrelation: crossings and log decay), and SSI-cov (`ssi_cov`, the correlations' block Toeplitz SVD at
-every even order, LSCF's `Stabilization` with shapes, `auto_select` for the poles). An optional sine on m1
-(`harmonic_hz`) is a machine running; `harmonics` crosses out a peak whose filtered, shape-projected kurtosis
-is near a sine's 1.5 and whose damping is nil (a mode with the sine in its band reads low too, but keeps its
-damping). The *Methods* tab adds `hammer_modes`, the virtual modal test's chain (impact, H1, LSCF + LSFD),
-measured once per chain when the tab shows. Results go through `identification.match_modes` and the virtual
-modal test's `ResultsView`. A test checks the record's spectra against H S Hᴴ (S = 2h sinc⁴(fh) for forces
-linear between samples h apart). The page records again on a test change and only reprocesses on a processing
-one.
+`core/oma.py` (the *Operational modal analysis* page, `gui/oma.py`, on `view_models/live_oma.py`'s record): FDD
+(the cross-spectral matrix's SVD per line) and EFDD (the bell's autocorrelation: crossings and log decay), and
+SSI-cov (`ssi_cov`, the correlations' block Toeplitz SVD at every even order, LSCF's `Stabilization` with shapes,
+`auto_select` for the poles). `harmonics` crosses out a peak whose filtered, shape-projected kurtosis is near a
+sine's 1.5 and whose damping is nil (a mode with the sine in its band reads low too, but keeps its damping).
+`hammer_modes`, the virtual modal test's chain (impact, H1, LSCF + LSFD), is Model updating's measurement.
+`tests/test_oma.py` checks the methods on exact inputs, `tests/test_live_oma.py` and `tests/test_oma_view.py` on
+the live record.
 """
 
 from __future__ import annotations
@@ -77,11 +67,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .foh import FohSteps
 from .identification import (
     MAX_ZETA,
     IdentifiedMode,
-    ModeMatch,
     Stability,
     Stabilization,
     _classify,
@@ -89,13 +77,9 @@ from .identification import (
     lscf,
     lsfd,
     mac,
-    match_modes,
     pole_from,
 )
 from .measurement import (
-    AA_CUTOFF,
-    MAX_OVERSAMPLE,
-    MIN_OVERSAMPLE,
     Acquisition,
     Excitation,
     FrfEstimator,
@@ -103,19 +87,16 @@ from .measurement import (
     Processing,
     Response,
     Window,
-    settle_time,
     to_receptance,
 )
-from .modal import TWO_PI, ModalResult, modal_analysis
-from .model import ChainSystem, state_space
+from .modal import TWO_PI, ModalResult
+from .model import ChainSystem
 
-CHUNK = 1 << 15  # analog samples run at a time
 PEAK_PROMINENCE = 0.3  # decades s₁ must rise above its surroundings to be a peak
 MAC_MIN = 0.8  # EFDD: lines whose first singular vector has a MAC with the peak's above this form the bell
 DECAY_FROM = 0.9  # EFDD: the extremes and zero crossings used, from where the envelope is below this...
 DECAY_TO = 0.1  # ... to where it falls below this
 MIN_EXTREMES = 3
-MAX_SAMPLES = 2_000_000  # in the record, per channel
 HARMONIC_KURTOSIS = 2.0  # below this a peak's filtered response is more like a sine (1.5) than a mode (3)
 HARMONIC_ZETA = 0.01  # ... and its damping (a sine's pole has next to none) below this
 KURTOSIS_BAND = 0.03  # the band-pass round a peak: ± this fraction of its frequency, at least the bell
@@ -124,98 +105,6 @@ KURTOSIS_BAND = 0.03  # the band-pass round a peak: ± this fraction of its freq
 class Colour(enum.Enum):
     WHITE = "White"
     LOW_PASS = "Low-pass"
-
-
-@dataclass(frozen=True)
-class AmbientSettings:
-    fs: float  # Hz, the sample rate
-    duration: float  # s, the record's length
-    input_dof: int | None = None  # the mass the ambient forces act on; None: every mass
-    colour: Colour = Colour.WHITE
-    corner_hz: float = 5.0  # the low-pass's corner, if colored
-    response: Response = Response.ACCELERATION
-    harmonic_hz: float = 0.0  # a machine running: a sine force on the first mass (0: none)
-    harmonic_force: float = 0.0  # its amplitude, N (the random forces' RMS is 1 N at each analog sample)
-    seed: int | None = None
-
-    @property
-    def samples(self) -> int:
-        return round(self.duration * self.fs)
-
-
-@dataclass
-class AmbientRecord:
-    """The sampled responses (noise-free) and a unit noise for each channel, added at processing."""
-
-    settings: AmbientSettings
-    y: np.ndarray  # (samples, n)
-    unit_noise: np.ndarray  # (samples, n), standard normal
-
-    @property
-    def t(self) -> np.ndarray:
-        return np.arange(self.y.shape[0]) / self.settings.fs
-
-    def measured(self, noise: float) -> np.ndarray:
-        """The responses with sensor noise of `noise` × each channel's RMS."""
-        rms = np.sqrt(np.mean(self.y**2, axis=0))
-        return self.y + noise * rms[None, :] * self.unit_noise
-
-
-def oversampling(result: ModalResult, fs: float) -> int:
-    """Analog samples per sample: enough to resolve every mode."""
-    f_top = max((m.fn_hz for m in result.complex_modes), default=0.0)
-    return int(np.clip(math.ceil(20.0 * f_top / fs), MIN_OVERSAMPLE, MAX_OVERSAMPLE))
-
-
-def ambient_record(system: ChainSystem, settings: AmbientSettings, result: ModalResult | None = None) -> AmbientRecord:
-    """Run the chain under the ambient forces (see the module's notes); friction is left out (OMA needs it linear)."""
-    import scipy.signal  # deferred: scipy.signal adds ~0.9 s to startup
-
-    s = settings
-    if s.samples > MAX_SAMPLES:
-        raise ValueError(f"the record is too long: at most {MAX_SAMPLES} samples")
-    linear = ChainSystem(system.masses, system.stiffness, system.damping)
-    result = result or modal_analysis(linear)
-    n = linear.n
-    R = oversampling(result, s.fs)
-    fs_sim = s.fs * R
-    h = 1.0 / fs_sim
-    A, B = state_space(linear)
-    inputs = list(range(n)) if s.input_dof is None else [s.input_dof]  # the random forces'
-    harmonic = s.harmonic_hz > 0 and s.harmonic_force > 0
-    cols = inputs + ([0] if harmonic and 0 not in inputs else [])  # and the machine's, on m1
-    steps = FohSteps(A, B[:, cols], h)
-    rng = np.random.default_rng(s.seed)
-    colour = None
-    if s.colour is Colour.LOW_PASS:
-        colour = scipy.signal.butter(2, min(s.corner_hz, 0.45 * fs_sim), fs=fs_sim, output="sos")
-        colour_zi = np.zeros((colour.shape[0], 2, len(inputs)))
-    aa = scipy.signal.ellip(8, 0.05, 90.0, AA_CUTOFF * s.fs / 2.0, fs=fs_sim, output="sos")
-    aa_zi = np.zeros((aa.shape[0], 2, n))
-    out_a, out_b = A[n:], B[n:][:, cols]  # accelerations: a = A[n:] z + B[n:] f
-    settle = settle_time(result)
-    skip = math.ceil(settle * fs_sim / R) * R  # analog samples before the record, whole samples
-    total = skip + s.samples * R
-    kept = []
-    for start in range(0, total, CHUNK):
-        m = min(CHUNK, total - start)
-        f = np.zeros((m, len(cols)))
-        f[:, : len(inputs)] = rng.standard_normal((m, len(inputs)))
-        if colour is not None:
-            f[:, : len(inputs)], colour_zi = scipy.signal.sosfilt(colour, f[:, : len(inputs)], axis=0, zi=colour_zi)
-        if harmonic:
-            t = (start + 1 + np.arange(m)) * h
-            f[:, cols.index(0)] += s.harmonic_force * np.sin(TWO_PI * s.harmonic_hz * t)
-        zs = steps.run(f)
-        y = zs[:, :n] if s.response is Response.DISPLACEMENT else zs @ out_a.T + f @ out_b.T
-        y, aa_zi = scipy.signal.sosfilt(aa, y, axis=0, zi=aa_zi)
-        first = max(0, skip - start)  # the analog samples of this chunk that belong to the record
-        sel = np.arange(start + first, start + m)
-        sel = sel[(sel - skip) % R == R - 1]
-        kept.append(y[sel - start])
-    y = np.concatenate(kept)[: s.samples]
-    noise_rng = np.random.default_rng(None if s.seed is None else s.seed + 1)
-    return AmbientRecord(s, y, noise_rng.standard_normal(y.shape))
 
 
 # ------------------------------------------------------------------ spectra
@@ -364,11 +253,6 @@ def identify(result: Fdd, lines: list[int], mac_min: float = MAC_MIN) -> list[Fd
         if not any(m.bell[line] for m in modes):
             modes.append(efdd(result, line, mac_min))
     return sorted(modes, key=lambda m: m.line)
-
-
-def compare(modes: list[FddMode], result: ModalResult, f_max: float) -> list[ModeMatch]:
-    """The identified modes paired with the exact ones below f_max (identification.match_modes)."""
-    return match_modes([m.identified for m in modes], result, f_max)
 
 
 # ------------------------------------------------------------------ harmonics

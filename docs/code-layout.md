@@ -16,11 +16,11 @@
   (the FOH update diagonalized into one first-order filter per eigenvalue, or the simulator's
   stick-slip stepping with friction), anti-alias
   filtering and sampling, noise, windows, and the H1/H2 and coherence estimates.
-- `core/oma.py`: operational modal analysis: the ambient record (random forces at every mass,
-  the exact response, anti-alias filter and sensor noise), the cross-spectral matrix, frequency
-  domain decomposition and enhanced FDD's bell and autocorrelation fit, covariance-driven
-  stochastic subspace identification, the harmonic test (filtered kurtosis), and a hammer test
-  through the virtual modal test's chain for comparison.
+- `core/oma.py`: operational modal analysis: the cross-spectral matrix (the reference the live
+  record's Welch is held to), frequency domain decomposition and enhanced FDD's bell and
+  autocorrelation fit, covariance-driven stochastic subspace identification, the harmonic test
+  (filtered kurtosis), and a hammer test through the virtual modal test's chain (Model
+  updating's measurement). The record itself is made live, by `view_models/live_oma.py`.
 - `core/random_vibration.py`: random vibration: band-limited force or base-acceleration PSDs,
   the response's PSD H G Hᴴ and cumulative RMS, Miles' equation mode by mode, a record synthesized
   to the PSD and stepped by the exact FOH update, and Welch's estimate.

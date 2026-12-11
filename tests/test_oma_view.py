@@ -6,6 +6,7 @@ from __future__ import annotations
 from functools import cache
 
 import pytest
+from notes_quoting import quoted
 
 from vib_tutorial.core.model import ChainSystem
 from vib_tutorial.course.oma_trials import TRIALS
@@ -50,10 +51,36 @@ def test_the_opening_finds_every_mode_and_the_panels_are_drawn():
     assert len(mv.rows) == 4 and all(len(r) == len(v.HEADERS) for r in mv.rows) and mv.count == 4
     assert mv.rows[0][3][0] == "1.107" and mv.rows[0][5][0] == "1.105"
     ev = v.efdd_view(a, 1)
-    assert ev.envelope.x.size and "ζ = 1.64 %" in ev.note
+    assert ev.envelope.x.size and "ζ = 1.64 %" in ev.note and "a bell of 413 lines" in ev.note
+    # the notes' worked example, on this record
+    assert (efdd[1].fn_hz, 100 * efdd[1].zeta) == pytest.approx(
+        (quoted("oma", "1.107"), quoted("oma", "1.64 %")), abs=5e-3
+    )
+    assert 100 * (1 - efdd[1].zeta / exact_zeta(run, 1)) == pytest.approx(quoted("oma", "5.4 %"), abs=0.05)
+    assert 100 * efdd[4].zeta == pytest.approx(quoted("oma", "4.27 %"), abs=5e-3)
+    assert efdd[4].zeta < exact_zeta(run, 4) / 2
+    shown = [quoted("oma", "1.105"), quoted("oma", "3.189"), quoted("oma", "4.869"), quoted("oma", "6.06")]
+    assert [by_ssi[k].fn_hz for k in (1, 2, 3, 4)] == pytest.approx(shown, abs=5e-3)
+    shown = [quoted("oma", "1.66"), quoted("oma", "4.74"), quoted("oma", "7.74"), quoted("oma", "9.35 %")]
+    assert [100 * by_ssi[k].zeta for k in (1, 2, 3, 4)] == pytest.approx(shown, abs=5e-3)
+    assert 100 * (1 - by_ssi[4].zeta / exact_zeta(run, 4)) == pytest.approx(quoted("oma", "0.5 %"), abs=0.05)
+    assert quoted("oma", "2.9") <= min(a.kurt) and max(a.kurt) <= quoted("oma", "3.2")
     sview = v.ssi_view(run, a, ssi)
     assert sview.diagram is not None and len(sview.diagram.used.x) == len(ssi.poles) == 4
     assert v.readout(run).startswith("The record is in")
+
+
+def test_a_peak_inside_a_bell_is_the_same_mode_and_ssis_columns_run_up_the_orders():
+    from vib_tutorial.core.oma import identify
+
+    run, a, ssi = recorded(None)
+    assert a.fdd is not None
+    line = a.modes[0].line
+    (mode,) = identify(a.fdd, [line, line + 2, line - 3])
+    assert mode.line == line
+    rows, order = v.ssi_settings(run)
+    assert (rows, order) == (36, 60) and len(ssi.stab.orders) == 30
+    assert max(max(r, default=0) for r in ssi.stab.runs) >= 20  # mode 1's stable column
 
 
 def test_the_free_body_sums_to_m_a_and_the_strip_shows_each_sensor():
@@ -123,6 +150,9 @@ def test_a_machine_is_crossed_out_by_its_kurtosis():
     flagged = [m for m, h in zip(a.modes, a.harmonic, strict=True) if h]
     kurt = [k for k, h in zip(a.kurt, a.harmonic, strict=True) if h]
     assert len(flagged) == 1 and abs(flagged[0].peak_hz - 2.144) < 0.01 and kurt[0] < 2.0
+    assert kurt[0] == pytest.approx(quoted("oma", "1.68"), abs=5e-3)
+    modes = [k for k, h in zip(a.kurt, a.harmonic, strict=True) if not h]
+    assert quoted("oma", "2.9") <= min(modes) and max(modes) <= quoted("oma", "3.2")
     assert sorted(matched(run, a.found()))[:2] == [1, 2]
     assert v.spectrum_view(run, a).harmonics and "harmonic" in v.modes_view(run, a, None).rows[-1][0][0]
 
@@ -130,5 +160,6 @@ def test_a_machine_is_crossed_out_by_its_kurtosis():
 def test_a_machine_near_a_mode_hides_it_from_fdd_not_ssi():
     run, a, ssi = recorded("A machine near a mode")
     assert run.ambient.machine_hz == pytest.approx(3.247)
-    assert any(h and abs(m.peak_hz - 3.247) < 0.01 for m, h in zip(a.modes, a.harmonic, strict=True))
+    (sine,) = [k for m, k, h in zip(a.modes, a.kurt, a.harmonic, strict=True) if h and abs(m.peak_hz - 3.247) < 0.01]
+    assert sine == pytest.approx(quoted("oma", "1.58"), abs=5e-3)
     assert 2 not in matched(run, a.found()) and 2 in matched(run, ssi.found())
