@@ -435,7 +435,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_extraction.py`'s MAC matrix); `view_models/modal_test.py`, `live_modal_test.py`; `course/modal_test_trials.py`; core `identification`, `measurement`
   - Model updating (`updating_page`): `gui/model_updating.py`; `course/updating_trials.py`; `view_models/updating.py`, `live_updating.py`; core `complex_modes`, `model_updating`
   - Operational modal analysis (`oma_page`): `gui/oma.py`; `view_models/oma.py`, `live_oma.py`; `course/oma_trials.py`; core `identification`, `measurement`, `oma`
-  - Test planning (`planning_page`): `gui/test_planning.py`; core `test_planning`
+  - Test planning (`planning_page`): `gui/test_planning.py`; `view_models/live_planning.py` (the live run, the page's from its rebuild); core `test_planning`
   - Variability & localization (`variability_page`): `gui/variability.py`; core `random_vibration`, `variability`
 - Environments:
   - Shock spectrum (`shock_page`): `gui/shock.py`; core `random_vibration`, `shock`
