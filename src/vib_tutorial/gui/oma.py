@@ -28,7 +28,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.identification import auto_select, mac_matrix, match_modes
-from ..core.measurement import AA_CUTOFF, Response
+from ..core.measurement import AA_CUTOFF, Response, suggested_fs
 from ..core.modal import ModalResult, modal_analysis
 from ..core.model import ChainSystem
 from ..core.oma import (
@@ -63,7 +63,6 @@ from . import chain_page
 from .layouts import ColumnScroll, FitColumns, FlowLayout, form_layout, form_row, group, plot_height, wrapped
 from .lesson import TrialBox, plot
 from .modal_extraction import ResultsView, StabilizationPlot, colored
-from .modal_test import suggested_fs
 from .notes_view import NotesBrowser
 from .panels import spin
 from .plots import decimate

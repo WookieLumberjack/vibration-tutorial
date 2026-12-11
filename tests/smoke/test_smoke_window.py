@@ -432,13 +432,10 @@ def test_one_click_trials_set_up_their_pages(app):
 
     p = w.test_page
     w.pages.setCurrentWidget(p)
-    p.speed.setCurrentIndex(0)  # Instant
+    p.loop.enabled = False
     pick_trial(p, p.trials.combo.names[0])  # a force at the node of mode 2
-    for _ in range(400):
-        if not p.running:
-            break
-        QTest.qWait(25)
-    assert p.test_setup.input.currentIndex() == 2 and p.ident is not None and len(p.ident.modes) == 3
+    p.step(600.0)
+    assert p.live.test.at == 2 and p.live.done and p._modes_view().count == 3
     w.close()
 
 
@@ -497,11 +494,7 @@ def test_switch_themes_live(app, monkeypatch):
                 s.plot.getAxis("left").pen().color().name() == colors.foreground for s in w.cms_page.basis._slots
             )
             assert w.coupling_page.veering.plot.getAxis("left").pen().color().name() == colors.foreground
-            while not w.test_page.acq.done:
-                w.test_page._measure_some()
-            assert (
-                w.test_page.frf_view.measured[0].opts["pen"].color().name() == colors.mass[w.sim_page.sim.system.n - 1]
-            )
+            assert w.test_page.frf_estimate.opts["pen"].color().name() == colors.mass[0]
             w.pages.setCurrentWidget(w.sim_page)
             w.sim_page._tick()
             assert np.isfinite(w.sim_page.sim.displacement).all()

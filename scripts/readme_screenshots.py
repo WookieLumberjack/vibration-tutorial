@@ -393,36 +393,42 @@ def substructuring_compare():
     save(w, "substructuring_compare")
 
 
-def test_page(block, force_noise, response_noise, exp_end, tab, poles=None):
+def _modal_test(name: str | None, tab: int):
+    """The Virtual modal test's trial `name` (None: as it opens, started), run live until its averages are in,
+    then paused on tab `tab`."""
     w = window()
-    p = w.test_page
-    w.pages.setCurrentWidget(p)
-    settle()
-    p.test_setup.block.setCurrentIndex(p.test_setup.block.findText(str(block)))
-    p.test_setup.force_noise.setValue(force_noise)
-    p.test_setup.response_noise.setValue(response_noise)
-    p.test_setup.exp_end.setValue(exp_end)
-    # Random noise: take the first seed whose automatic pick finds `poles` modes, as the caption says.
-    for seed in range(40):
-        p.seed = seed
-        p.restart()
-        while not p.acq.done:
-            p._measure_some()
-        app.processEvents()
-        if poles is None or len(p.poles) == poles:
-            break
+    page = w.test_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    if name is None:
+        page._run(True)
     else:
-        print(f"  no seed gave {poles} poles; the image shows {len(p.poles)}")
-    p.tabs.setCurrentWidget(getattr(p, tab))
-    return w
+        page.trials.combo.pick(name)
+    while not page.live.done:
+        page.step(50.0)
+    page.tabs.setCurrentIndex(tab)
+    page._run(False)
+    settle()
+    print(page.readout.text())
+    return w, page
 
 
 def virtual_modal_test():
-    save(test_page(256, 1.0, 1.0, 2.0, "check"), "virtual_modal_test")
+    """The opening impact test, its five blocks in: the measured FRF on the exact one."""
+    from vib_tutorial.view_models.modal_test import TAB_MEASUREMENT
+
+    w, page = _modal_test(None, TAB_MEASUREMENT)
+    print(page.frf_note.text())
+    save(w, "virtual_modal_test")
 
 
 def modal_extraction():
-    save(test_page(1024, 0.0, 1.0, 100.0, "stab_plot", poles=3), "modal_extraction")
+    """LSCF's stabilization diagram of the test with 20 % noise on the force."""
+    from vib_tutorial.view_models.modal_test import TAB_STABILIZATION
+
+    w, page = _modal_test("Force noise: H1 against H2", TAB_STABILIZATION)
+    print(page.stab_note.text())
+    save(w, "modal_extraction")
 
 
 def oma():

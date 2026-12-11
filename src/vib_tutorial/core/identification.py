@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import enum
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -429,19 +430,24 @@ class ModeMatch:
     mac: float
 
 
-def mac_matrix(modes: list[IdentifiedMode], result: ModalResult) -> np.ndarray:
-    """MAC of each identified shape (rows) with each exact damped mode shape (columns)."""
-    exact = [m.damped.shape for m in result.modes if m.damped is not None]
+def mac_matrix(modes: list[IdentifiedMode], result: ModalResult, dofs: Sequence[int] | None = None) -> np.ndarray:
+    """MAC of each identified shape (rows) with each exact damped mode shape (columns), the exact shapes read at
+    `dofs` (the sensors the identified shapes were measured at; None: every mass)."""
+    rows = slice(None) if dofs is None else list(dofs)
+    exact = [m.damped.shape[rows] for m in result.modes if m.damped is not None]
     return np.array([[mac(m.shape, e) for e in exact] for m in modes]).reshape(len(modes), len(exact))
 
 
-def match_modes(modes: list[IdentifiedMode], result: ModalResult, f_max: float) -> list[ModeMatch]:
-    """Pair identified modes with exact ones (below f_max): best MAC first, frequencies within MATCH_FREQ.
+def match_modes(
+    modes: list[IdentifiedMode], result: ModalResult, f_max: float, dofs: Sequence[int] | None = None
+) -> list[ModeMatch]:
+    """Pair identified modes with exact ones (below f_max): best MAC first (the exact shapes read at `dofs`),
+    frequencies within MATCH_FREQ.
 
     Exact modes left over are missed; identified ones left over are spurious.
     """
     exact = [(m.index, m.damped) for m in result.modes if m.damped is not None]
-    macs = mac_matrix(modes, result)
+    macs = mac_matrix(modes, result, dofs)
     pairs: dict[int, int] = {}
     order = sorted(
         ((macs[i, j], i, j) for i in range(len(modes)) for j in range(len(exact))),

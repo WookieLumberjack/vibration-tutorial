@@ -75,7 +75,7 @@ def notes() -> dict[str, str]:
         "planning_page": test_planning.NOTES_HTML,
         "nonlinear_page": nonlinear_forces.NOTES_HTML,
         "signals_page": signals.NOTES_HTML,
-        "test_page": modal_test.THEORY_HTML,
+        "test_page": modal_test.NOTES_HTML,
         "oma_page": oma.NOTES_HTML,
         "updating_page": model_updating.NOTES_HTML,
         "torsional_page": torsional.NOTES_HTML,
