@@ -17,6 +17,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 from vib_tutorial.core.model_updating import Kind, Source  # noqa: E402
+from vib_tutorial.course.maths import markup  # noqa: E402
 from vib_tutorial.gui import model_updating as page_module  # noqa: E402
 from vib_tutorial.view_models import updating as view  # noqa: E402
 
@@ -135,7 +136,9 @@ def test_every_trial_sets_it_going_and_predictions_come_after_play(page):
     for i, t in enumerate(page_module.TRIALS):
         if t.predict is None:
             page.load_trial(i)
-            assert page.running and page.tabs.currentIndex() == t.tab and page.trials.note.text() == t.note, t.name
+            assert page.running and page.tabs.currentIndex() == t.tab and page.trials.note.text() == markup(t.note), (
+                t.name
+            )
     page.load_trial(trial("No error"))
     page.element_m.setValue(1.5)  # the reader handles it ...
     page.step(page.PLAYED_AFTER + 1.0)  # ... and watches
