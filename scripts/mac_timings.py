@@ -512,6 +512,12 @@ def _diagnostics(trial: str, tab: str):
     return _live_trial("diagnostics_page", trial, getattr(diagnostics_trials, tab))
 
 
+def _modal_test(trial: str, tab: str):
+    from vib_tutorial.view_models import modal_test as view
+
+    return _live_trial("test_page", trial, getattr(view, tab))
+
+
 SCENARIOS = (
     Scenario("Simulation: 4 masses, resonance building up", "baseline: the first trial", _sim_trial),
     Scenario("Simulation: 8 masses at 1e8 N/m, 50 Hz", "#202 linear steps in Rust, #203 strip chart", _stiff(0.0)),
@@ -587,6 +593,18 @@ SCENARIOS = (
         "Machinery diagnostics: Newkirk, then Morton, Shaft tab",
         "the probes' orbit and the 1X vector's polar trend as it spirals (#478 Phase 5)",
         _diagnostics("Newkirk, then Morton", "TAB_SHAFT"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Virtual modal test: burst random, Measurement tab",
+        "the chain shaken live, its free body, the strip and the block filling (#478 Phase 5)",
+        _modal_test("Burst random needs no window", "TAB_MEASUREMENT"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Virtual modal test: friction's linearity check, Measurement tab",
+        "the stick-slip chain stepped by the simulator, struck as it runs (#478 Phase 5)",
+        _modal_test("Friction: the linearity check", "TAB_MEASUREMENT"),
         seconds=2.5,
     ),
     Scenario(

@@ -435,7 +435,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Rotor builder (`rotor_builder_page`): `gui/rotor_builder.py` (#478 Phase 5, live; with `rotor_builder_views.py`, the side view with its Hand and the 3D whirl); course `rotor_builder_trials` (its trials, problems and notes `theory/rotor_builder.html`), `rotor_builder_figures`; view models `rotor_builder`, `live_builder` (stepped in the Ritz basis); core `rotor_builder`, `rotor_builder_sweep`, `rotor_sweep`, `fluid_bearing`, `magnetic_bearing`
   - Machinery diagnostics (`diagnostics_page`): `gui/diagnostics.py` (#478 Phase 5, live; with `machine_view.py`, the machine turning, knocked by a press); course `diagnostics_trials` (its trials, problems and notes `theory/diagnostics.html`), `diagnostics_figures`; view models `diagnostics`, `live_machine` (the casing fed the shaft's angle each step, on `live_rotor`); core `diagnostics` (its `Casing` and `CasingStepper`), `rotor` (the crack, the rub's ring, `Morton`), `rotor_simulator`
 - Testing:
-  - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_test_setup.py`, `modal_test_views.py`); core `identification`, `measurement`
+  - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_extraction.py`'s MAC matrix); `view_models/modal_test.py`, `live_modal_test.py`; `course/modal_test_trials.py`; core `identification`, `measurement`
   - Model updating (`updating_page`): `gui/model_updating.py`; core `complex_modes`, `model_updating`
   - Operational modal analysis (`oma_page`): `gui/oma.py`; core `identification`, `measurement`, `oma`
   - Test planning (`planning_page`): `gui/test_planning.py`; core `test_planning`

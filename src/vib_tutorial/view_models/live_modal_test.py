@@ -9,8 +9,9 @@ a = (f − C v − K x)/m on that row, exact at every step.
 
 **The force.** A hammer's blow is a half-sine of `Measurement.blow` N over `Measurement.tip` s (a hard tip is
 short, a soft one long), its knots the half-sine at each step. `hit()` strikes at the next step; with
-`Measurement.auto` the hammer strikes as each block starts, so blocks run back to back, the last one's ring died
-away (or not: a short block's lesson). A shaker's force is a random signal at the sample rate, linear between its
+`Measurement.auto` the hammer strikes again once the block is full and the last blow's ring has died away
+(`settle_time`), as a tester waits: a short block cuts the ring off (leakage), but the next blow never lands on it.
+Struck once a block, back to back, the response would be periodic in the block, and no block would leak. A shaker's force is a random signal at the sample rate, linear between its
 samples (RMS `Measurement.shaker`): on all the time (`Exciter.RANDOM`), or for the first `Measurement.burst` of each
 block (`Exciter.BURST`).
 
@@ -97,7 +98,7 @@ class Measurement:
     blow: float = 100.0  # N: a blow's peak
     shaker: float = 10.0  # N RMS
     burst: float = 0.5  # of a block, the shaker on
-    auto: bool = True  # the hammer strikes as each block starts
+    auto: bool = True  # the hammer strikes again once the block is full and the ring has died away
     block: int = 2048  # samples
     averages: int = 5
 
@@ -199,6 +200,7 @@ class LiveModalTest(LiveRun):
         self._step = 0  # steps taken since the reset: a sample at every `per`-th
         self._build()
         self.z = np.zeros(2 * self.n)
+        self.accel = np.zeros(self.n)  # each mass's acceleration now (m/s²)
         self.record = SampleBuffer(2 + 2 * self.n)  # f, the filtered force, each mass's x, then its a (sensors: 0)
         self._filters_reset()
         self._knot = 0.0
@@ -304,7 +306,7 @@ class LiveModalTest(LiveRun):
             self._next_hit = None
             self._started += 1
             if t.auto and self._started < t.averages:
-                self._next_hit = s + t.block * self.per
+                self._next_hit = s + max(t.block * self.per, math.ceil(settle_time(self.result) / self.h))
         self.hits = [s for s in self.hits if s + span >= first]
         k = np.arange(first, last + 1)
         u = np.zeros(steps)
@@ -344,10 +346,12 @@ class LiveModalTest(LiveRun):
         if self._sim is not None:
             z, a = self._sim.drive(u, self.h)
             acc = a[:, list(self.sensors)]
+            self.accel = a[-1].copy()
         else:
             Phi, G0, G1 = self._chain_update()
             z = foh.run(Phi, G0, G1, np.concatenate([[self._knot], u]), self.z)[1:]
             acc = z @ self._acc_rows.T + u[:, None] * self._acc_b[None, :]
+            self.accel = self.A[n:] @ z[-1] + self.b[n:] * u[-1]
         channels = np.column_stack([u, acc])
         Phi, G0, G1 = self._filter_update()
         zf = foh.run(Phi, G0, G1, np.vstack([self._last_channels, channels]), self.zf)[1:]
@@ -419,6 +423,18 @@ class LiveModalTest(LiveRun):
         """The test as `core/measurement` describes one (for its windows)."""
         return MeasurementSettings(fs=self.fs, block=self.test.block, tip_width=self.test.tip)
 
+    def filling(self) -> np.ndarray:
+        """The block being filled so far: its samples (rows: the force, then each sensor), empty if none is."""
+        if self._capture is None or self.done:
+            return np.zeros((0, 1 + len(self.sensors)))
+        i = max(0, self._capture - self._first)
+        return self._samples[i : i + self.test.block]
+
+    @property
+    def force(self) -> float:
+        """The force on the struck or shaken mass now (N)."""
+        return self._knot
+
     def filled(self) -> float:
         """How full the block being filled is (0 … 1); 0 between a hammer's blocks, 1 when done."""
         if self.done:
@@ -455,12 +471,10 @@ class LiveModalTest(LiveRun):
             freqs=np.fft.rfftfreq(self.test.block, 1.0 / self.fs),
             H=H,
             coherence=coherence,
-            force_spectrum=Sff / len(self.blocks),
             count=len(self.blocks),
             t=np.arange(self.test.block) / self.fs,
             f=last[0],
             x=last[1],
-            force_window=w_f,
             response_window=w_x,
             response=Response.ACCELERATION,
         )

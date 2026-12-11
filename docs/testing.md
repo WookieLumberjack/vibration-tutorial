@@ -14,65 +14,45 @@ The pages in the order the app's tabs take them.
 
 ## Virtual modal test
 
-The **Virtual modal test** page measures the FRF the way a lab does: from sampled force and
-response signals alone, never from M, C and K. A force excites one mass, every mass's
-displacement or acceleration is recorded, and the FRF column (receptance or accelerance) is
-estimated and drawn over the exact one.
-Each step of the measurement, and each error it can bring in, can be switched on and off.
+The **Virtual modal test** page tests the chain the way a lab does, live: a hammer strikes a mass (or a shaker
+drives it), accelerometers ride on the masses, and the FRF column is estimated block by block from the sampled
+force and accelerations alone, never from M, C and K, and drawn over the exact one. The chain is the Simulation
+page's; the page builds on Random vibration's run, with a force you choose in place of a random one.
 
-- **Excitation**: impact hammer (the tip sets the pulse length, and so how high it
-  excites), continuous random, burst random, periodic random, periodic chirp, or stepped
-  sine. The response is simulated with the same exact first-order-hold discretization as
-  the simulator. **Force level** scales the force.
-- **Response sensor**: displacement (receptance) or acceleration (accelerance, as with
-  accelerometers). The acceleration comes from the simulated chain itself, so it is filtered,
-  sampled and made noisy like a real accelerometer signal. With response noise, displacement
-  loses the high modes and acceleration the band below the first mode; modes are extracted
-  after dividing by −ω².
-- **Acquisition**: sample rate (automatic, or set by hand), block size (which sets
-  Δf = f<sub>s</sub>/N<sub>b</sub>), averages, overlap, and an anti-alias filter. Turn the filter
-  off and a mode above Nyquist folds back into the band.
-- **Noise** on the force and on the responses, as a percentage of each channel's peak.
-- **Processing**: rectangular, Hann, flat-top, or force + exponential windows, and the H1 or
-  H2 estimator, with coherence. With the exponential window, a dashed curve shows the exact
-  FRF with the damping the window adds.
-- Noise and processing act on the data already measured, so the same test can be compared
-  with different windows, estimators or noise levels. Blocks are measured a few per frame,
-  so the average can be watched settling.
-- **Friction and the linearity check**: give the masses friction (F<sub>f</sub> on the
-  Simulation page) and the response is simulated with stick-slip, step by step. The chain is
-  then nonlinear, so the measured FRF depends on the force level and the excitation: a light
-  force gives low, heavily damped peaks, a strong one approaches the frictionless FRF, and the
-  coherence drops even without noise. *Hold for comparison* keeps one FRF on the plot while you
-  measure at another level, the overlay a lab uses to check linearity. A stepped sine reads
-  the first harmonic at each frequency, so with friction it is drawn against the
-  describing-function FRF at its force level. With 0.5 N on each mass of the default chain,
-  the measured |H| is within 0.7% of it (median) at 10 N and 1.6% at 3 N, where the
-  frictionless FRF is 5% and 18% off.
-- **Setup check**: each mode's half-power bandwidth against Δf, how much of a hit is left
-  at the end of the block, the hammer's level at each mode, and aliasing.
-- **Theory**: sampling and aliasing, the DFT and leakage, windows, averaging, H1 against H2,
-  coherence, the excitation types, and what friction does to a measured FRF.
+- **The chain** runs as it's tested: drag a handle on a mass, spring or damper, or type in the boxes, and the
+  chain carries on from where it is (a heavier mass keeps its momentum) while the test starts again on the new
+  chain. **Friction** on every mass makes it nonlinear: the FRF then depends on the blow, and the coherence drops
+  with no noise at all.
+- **The test**: the impact hammer (how long its blow lasts, and its force), continuous random or burst random from
+  a shaker; the mass it acts on; the accelerometers; the block and the averages. Each channel goes through an
+  8-pole anti-alias filter at f<sub>s</sub>/2.56, and f<sub>s</sub> is set by the chain's highest mode. The line
+  under the boxes counts the lines across each mode's half-power width, and flags one under four.
+- **The center**: the chain, the accelerometers marked, beside the struck mass's free-body diagram; the force and
+  the response as they run (paused, scrub back along them); *Hit* strikes now (a blow inside a block is a double
+  hit, and the block is thrown away), *Measure again* empties the average.
+- **Measurement**: the block filling, then the FRF so far over the exact one, its phase and the coherence. The
+  window (none, Hann, or force + exponential), the estimator (H1 or H2) and the noise on each channel reprocess the
+  blocks already in, without measuring again.
+- **Things to try**: a force at a node, force noise against H1 and H2, response noise at the antiresonances, a
+  short block, the exponential window's damping, burst random, friction's linearity check, and two accelerometers.
+- **Theory**: sampling and aliasing, the DFT and leakage, windows, averaging, H1 against H2, coherence, the
+  excitation types, and what friction does to a measured FRF.
 
-![Virtual modal test: a short block with an exponential window; the measured FRF follows the exact one with the window's extra damping](images/virtual_modal_test.png)
+![Virtual modal test: the opening hammer test of the default chain, its five blocks in; the measured FRF lies on the exact one](images/virtual_modal_test.png)
 
-**Modal parameters** are then extracted from the measured FRF column and compared with the
+**Modal parameters** are extracted from the measured FRF column once the averages are in, and compared with the
 exact modes:
 
-- **Peak picking**: a mode at each peak, damping from the half-power bandwidth, the shape from
-  the FRF at the peak. It shows the limits of the line spacing.
-- **Circle fit**: ω<sub>n</sub> and ζ from the angles on each mode's mobility circle, between
-  the frequency lines.
-- **LSCF + LSFD**: a common-denominator fit of every response at every model order, shown as a
-  **stabilization diagram**. The stable columns are picked automatically, and you can click
-  poles to add or remove them. Residues and residual terms then come from a least-squares fit.
-- A **fit band**, dragged on the FRF plot, sets which lines are fitted. The fitted modal model
-  is drawn over the measurement.
-- The **Modal parameters** tab lists f<sub>n</sub>, ζ and MAC against the exact modes (missed
-  and extra modes included), with a MAC matrix. The exponential window's damping can be
-  removed from the identified poles.
+- **Peak picking**: a mode at each peak, damping from the half-power points, the shape from the FRF at the peak.
+  It shows the limits of the line spacing.
+- **Circle fit**: ω<sub>n</sub> and ζ from the angles on each mode's mobility circle, between the frequency lines.
+- **LSCF + LSFD**: a common-denominator fit of every response at every model order, shown as a **stabilization
+  diagram**. The stable columns are picked automatically, and a click adds or drops a pole. A model of the decay
+  itself, it reads even a block cut off while ringing.
+- The **Modes** tab lists f<sub>n</sub>, ζ and MAC against the exact modes (missed and extra modes included),
+  with a MAC matrix at the accelerometers. The exponential window's damping can be taken off the poles.
 
-![Stabilization diagram of a noisy impact test: stable columns at modes 1 to 3, picked automatically; the fitted model over the measured FRF](images/modal_extraction.png)
+![Stabilization diagram of a hammer test with 20 % noise on the force: modes 1 and 2 stand in stable columns and are picked automatically; modes 3 and 4 scatter](images/modal_extraction.png)
 
 ## Model updating
 

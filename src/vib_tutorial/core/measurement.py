@@ -98,11 +98,6 @@ class Excitation(enum.Enum):
     STEPPED_SINE = "Stepped sine"
 
     @property
-    def settles(self) -> bool:
-        """Is the transient waited out before measuring (steady-state excitations)?"""
-        return self in (Excitation.RANDOM, Excitation.PERIODIC_RANDOM, Excitation.CHIRP, Excitation.STEPPED_SINE)
-
-    @property
     def waits(self) -> bool:
         """Does the response die away before each block (so it starts from rest)?"""
         return self is Excitation.IMPACT
@@ -128,10 +123,6 @@ class Response(enum.Enum):
     @property
     def unit(self) -> str:
         return "m" if self is Response.DISPLACEMENT else "m/s²"
-
-    @property
-    def frf_name(self) -> str:
-        return "receptance" if self is Response.DISPLACEMENT else "accelerance"
 
     @property
     def power(self) -> int:
@@ -235,6 +226,14 @@ def impact_spectrum(width: float, freqs_hz: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         r = np.abs(np.cos(0.5 * np.pi * u) / (1.0 - u**2))
     return np.where(np.abs(u - 1.0) < 1e-9, np.pi / 4, r)
+
+
+def suggested_fs(result: ModalResult) -> float:
+    """A sample rate whose passband (AA_CUTOFF x Nyquist) clears the highest mode by 25%."""
+    f_top = max((m.fn_hz for m in result.complex_modes if m.is_oscillatory), default=1.0)
+    need = 1.25 * f_top * 2.0 / AA_CUTOFF
+    scale = 10.0 ** (math.floor(math.log10(need)) - 1)
+    return math.ceil(need / scale) * scale
 
 
 def settle_time(result: ModalResult) -> float:
@@ -594,13 +593,11 @@ class Estimate:
     freqs: np.ndarray  # Hz
     H: np.ndarray  # (F, n) complex estimate of the FRF the sensors measure (receptance or accelerance)
     coherence: np.ndarray | None  # (F, n); None for a stepped sine
-    force_spectrum: np.ndarray  # (F,) averaged |F|^2 (N^2), or |F|^2 per stepped-sine point
     count: int  # blocks averaged (or stepped-sine frequencies measured)
     # The latest block as measured (with noise), for display.
     t: np.ndarray
     f: np.ndarray
     x: np.ndarray  # (len(t), n) responses (displacement or acceleration)
-    force_window: np.ndarray | None
     response_window: np.ndarray | None
     # Stepped sine: the sines fitted to the latest frequency, finely sampled (t, f, x).
     fit: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
@@ -661,12 +658,10 @@ class FrfEstimator:
             freqs=self.freqs,
             H=H,
             coherence=coh,
-            force_spectrum=self._Sff / wanted,
             count=wanted,
             t=np.arange(s.block) / s.fs,
             f=last[0],
             x=last[1],
-            force_window=self.w_f,
             response_window=self.w_x,
             response=s.response,
         )
@@ -690,12 +685,10 @@ class FrfEstimator:
             freqs=np.array([q.freq_hz for q in pts]),
             H=X / F[:, None],
             coherence=None,
-            force_spectrum=np.abs(F) ** 2,
             count=len(pts),
             t=t,
             f=f,
             x=x,
-            force_window=None,
             response_window=None,
             fit=fit,
             response=self.acq.settings.response,

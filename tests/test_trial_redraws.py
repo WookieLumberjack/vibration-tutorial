@@ -4,9 +4,8 @@ Each page's first and last Things to try are picked as the reader picks them (th
 `coalesce.batch()`), with every frame loop held still, and each curve's `setData` is counted: more than once is a
 view drawn again in the same setup. `BUDGET` is what each page still does at most, the most times one curve was
 set; a page not in it sets each once. Lower a page's entry when it's fixed (`@coalesced` on its redraw), and take
-it out at 1. The Simulation page and the Virtual modal test aren't counted (`UNCOUNTED`): their trials start a run
-(the simulation, the measurement's paced hits), and what that draws while the setup runs depends on the machine's
-load.
+it out at 1. The Simulation page isn't counted (`UNCOUNTED`): its trials start the simulation, and what that draws while the
+setup runs depends on the machine's load.
 """
 
 import collections
@@ -20,7 +19,7 @@ BUDGET = {  # 2026-11-18 (#409 P-7): every group marked; what's left is a curve 
     "self_excited_page": 2,  # its redraw empties every curve, then the oscillator's draw fills its own
 }
 
-UNCOUNTED = {"sim_page", "test_page"}
+UNCOUNTED = {"sim_page"}
 
 
 def test_each_pages_trials_set_each_curve_once(main_window, monkeypatch):

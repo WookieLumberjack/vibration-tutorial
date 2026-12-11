@@ -102,7 +102,6 @@ _.hasHeightForWidth  # unused method (gui/live_label.py)
 LAZY_PAGES  # unused variable (gui/main_window.py)
 _.frame_overlay  # unused attribute (gui/main_window.py)
 _.set_split  # unused method (gui/modal_coupling.py)
-TAB_STABILIZATION  # unused variable (gui/modal_test.py)
 TAB_COMAC  # unused variable (gui/model_updating.py)
 TAB_UPDATING  # unused variable (gui/model_updating.py)
 ModelUpdatingPage  # unused class (gui/model_updating.py)
@@ -215,7 +214,3 @@ MAGNETS  # unused variable (course/rotor_builder_trials.py)
 # The Morton loop (core/rotor_modes.py): the theory the live hot journal is held to (tests/test_morton.py) and
 # the notes' Morton section works from.
 morton_loop  # unused function (core/rotor_modes.py)
-# The Virtual modal test's live run (#478 Phase 5, its model PR): the page that calls these comes in the next PR.
-_.set_measurement  # unused method (view_models/live_modal_test.py)
-_.set_processing  # unused method (view_models/live_modal_test.py)
-_.lines_across  # unused method (view_models/live_modal_test.py)

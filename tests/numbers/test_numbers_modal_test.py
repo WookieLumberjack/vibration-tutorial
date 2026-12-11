@@ -16,7 +16,7 @@ from vib_tutorial.core import (
 
 def test_modal_test_worked_example():
     from vib_tutorial.core import impact_spectrum
-    from vib_tutorial.gui.modal_test import suggested_fs
+    from vib_tutorial.core.measurement import suggested_fs
 
     chain = ChainSystem.uniform(4)  # 1 kg, 400 N/m, 2 N·s/m
     modes = [m.damped for m in modal_analysis(chain).modes]

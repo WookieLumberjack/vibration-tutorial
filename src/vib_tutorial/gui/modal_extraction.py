@@ -1,9 +1,10 @@
-"""Modal parameter extraction on the Virtual modal test page: controls, stabilization diagram, results.
+"""Modal parameter extraction's widgets, shared by OMA, Model updating and the Virtual modal test: the
+stabilization diagram, the results table and the MAC matrix.
 
-The page runs the extraction (core.identification) on the measured FRF column
-and shows the identified modes against the exact ones: natural frequency,
-damping ratio and MAC, a MAC matrix, and for LSCF the stabilization diagram,
-where poles can be picked by clicking.
+A page runs the extraction (core.identification) on its FRFs or spectra and shows the identified modes against the
+exact ones: natural frequency, damping ratio and MAC, a MAC matrix, and for LSCF the stabilization diagram, where
+poles can be picked by clicking. The Virtual modal test draws its own diagram and table from its view model, and
+takes only the MAC matrix.
 """
 
 from __future__ import annotations
@@ -14,149 +15,17 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.identification import Method, ModeMatch, Stability, Stabilization
+from ..core.identification import ModeMatch, Stability, Stabilization
 from ..course.style import colors, text_on
 from ..view_models.text import number as sig
-from .layouts import FitColumns, form_layout, header_tip, wrapped
-from .panels import spin
+from .layouts import FitColumns, header_tip, wrapped
 from .theming import add_legend
-
-METHOD_TIPS = {
-    Method.PEAK: "<p>One mode per peak of the summed FRF magnitude. f<sub>n</sub> is the frequency "
-    "line at the peak, ζ = (f<sub>2</sub> − f<sub>1</sub>)/(2f<sub>n</sub>) from where the peak falls "
-    "to 1/√2 of its height, and the shape is the FRF of every response at the peak.</p>"
-    "<p>Quick, and it shows why the line spacing matters: f<sub>n</sub> can only land on a line, and "
-    "a peak between lines looks lower and wider (too much damping). Close or heavily damped modes "
-    "merge into one peak.</p>",
-    Method.CIRCLE: "<p>Near a resonance the mobility iωH traces a circle in the complex plane. The "
-    "angle each measured point makes about the center depends on ω<sub>n</sub> and ζ, so both are "
-    "fitted to the angles, between the frequency lines. Each response's modal constant comes from a "
-    "fit around the peak, with a constant for the other modes.</p>"
-    "<p>More accurate than peak picking, but still one mode at a time: it needs a few lines across "
-    "each peak and well-separated modes.</p>",
-    Method.LSCF: "<p><b>LSCF</b> (least-squares complex frequency; here the single-reference form, which PolyMAX extends to several references) fits one rational "
-    "fraction with a common denominator to every response at once, at every model order up to the "
-    "maximum. The denominator's roots are the poles.</p><p>Physical poles come back at the same "
-    "frequency and damping as the order rises; poles that only fit noise wander. The "
-    "<b>stabilization diagram</b> plots them all: pick the stable columns (automatically, or by "
-    "clicking).</p><p><b>LSFD</b> then fits the residues of the chosen poles, plus a constant and a "
-    "1/ω² term for the modes outside the band, by linear least squares.</p>",
-}
 
 
 def colored(value: float, good: float, fair: float, text: str) -> tuple[str, str]:
     """(text, color) by |value| against two thresholds."""
     v = abs(value)
     return text, colors.good if v <= good else colors.fair if v <= fair else colors.poor
-
-
-class ExtractionControls(QtWidgets.QGroupBox):
-    """Method, fit band and options; `changed` asks for the extraction to run again."""
-
-    changed = QtCore.Signal()
-    auto_requested = QtCore.Signal()
-    clear_requested = QtCore.Signal()
-
-    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
-        super().__init__("Modal parameters", parent)
-        form = form_layout(self)
-        self.method = QtWidgets.QComboBox()
-        for i, m in enumerate(Method):
-            self.method.addItem(m.value, m)
-            self.method.setItemData(i, METHOD_TIPS[m], QtCore.Qt.ItemDataRole.ToolTipRole)
-        self.method.setCurrentIndex(list(Method).index(Method.LSCF))
-        form.addRow("Method:", self.method)
-        band_row = QtWidgets.QHBoxLayout()
-        self.lo = spin(0.0, 1e4, 0.0, 3, " Hz")
-        self.hi = spin(0.0, 1e4, 1.0, 3, " Hz")
-        band_row.addWidget(self.lo)
-        band_row.addWidget(QtWidgets.QLabel("to"))
-        band_row.addWidget(self.hi)
-        band_tip = (
-            "Only the FRF lines in this band are fitted. Drag the green band on the FRF plot, or type the limits."
-        )
-        for w in (self.lo, self.hi):
-            w.setToolTip(band_tip)
-        self.lo.setAccessibleName("Fit band from")
-        self.hi.setAccessibleName("Fit band to")
-        form.addRow("Fit band:", band_row)
-        self.order = QtWidgets.QSpinBox()
-        self.order.setRange(4, 80)
-        self.order.setValue(30)
-        self.order.setKeyboardTracking(False)
-        self.order.setToolTip(
-            "Highest LSCF model order. Order p gives up to p poles, so a few times "
-            "the number of modes: the extra poles soak up noise and leakage."
-        )
-        self.order_label = QtWidgets.QLabel("Max model order:")
-        form.addRow(self.order_label, self.order)
-        self.order_label.setBuddy(self.order)
-        self.auto = QtWidgets.QPushButton("Auto-select poles")
-        self.auto.setToolTip(
-            "Pick one pole from each column of the diagram that stays stable over "
-            "at least 5 orders. Click poles in the Stabilization tab to add or remove them."
-        )
-        self.auto.clicked.connect(self.auto_requested)
-        self.clear = QtWidgets.QPushButton("Clear poles")
-        self.clear.setToolTip(
-            "Deselect every pole, then click poles in the Stabilization tab to add "
-            "them one at a time and watch each mode join the fitted FRF."
-        )
-        self.clear.clicked.connect(self.clear_requested)
-        self.pole_row = QtWidgets.QWidget()
-        row = QtWidgets.QHBoxLayout(self.pole_row)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(self.auto)
-        row.addWidget(self.clear)
-        form.addRow(self.pole_row)
-        self.correct = QtWidgets.QCheckBox("Remove the exponential window's damping")
-        self.correct.setChecked(True)
-        self.correct.setToolTip(
-            "The exponential window moves every pole 1/τ<sub>w</sub> to the left. Moving the "
-            "identified poles back gives the structure's own damping."
-        )
-        form.addRow(self.correct)
-        self.show_fit = QtWidgets.QCheckBox("Draw the fitted FRF")
-        self.show_fit.setChecked(True)
-        self.show_fit.setToolTip(
-            "The FRF rebuilt from the identified modes (and residuals), drawn "
-            "over the fit band. Where it misses the measurement, the model does too."
-        )
-        form.addRow(self.show_fit)
-        self.method.currentIndexChanged.connect(self._on_method)
-        for w in (self.lo, self.hi):
-            w.valueChanged.connect(self.changed)
-        self.order.valueChanged.connect(self.changed)
-        self.correct.toggled.connect(self.changed)
-        self.show_fit.toggled.connect(self.changed)
-        self._on_method(emit=False)
-
-    @property
-    def current(self) -> Method:
-        return self.method.currentData()
-
-    @property
-    def band(self) -> tuple[float, float]:
-        return self.lo.value(), self.hi.value()
-
-    def set_band(self, lo: float, hi: float, top: float | None = None) -> None:
-        """Set the fit band without asking for a new extraction (`top` limits both spins)."""
-        for box, value in ((self.lo, lo), (self.hi, hi)):
-            box.blockSignals(True)
-            if top is not None:
-                box.setMaximum(top)
-            box.setValue(value)
-            box.blockSignals(False)
-
-    def set_window_correction(self, available: bool) -> None:
-        self.correct.setVisible(available)
-
-    def _on_method(self, *_, emit: bool = True) -> None:
-        lscf = self.current is Method.LSCF
-        for w in (self.order_label, self.order, self.pole_row):
-            w.setVisible(lscf)
-        if emit:
-            self.changed.emit()
 
 
 class StabilizationPlot(pg.PlotWidget):

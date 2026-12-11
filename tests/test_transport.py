@@ -71,8 +71,7 @@ def test_every_page_with_a_start_gives_the_bar_its_motion(main_window):
                 if starts and t is None:
                     missed.append((name, tabs.tabText(i) if tabs is not None else ""))
                 if t is not None and name not in driven and t.run.isEnabled():
-                    # a still page starts and pauses; one running on its own (the modal test measures as it
-                    # shows, still at it on a slow machine) pauses and resumes
+                    # a still page starts and pauses; one running on its own pauses and resumes
                     was = t.run.isChecked()
                     w.run_bar.run.click()
                     _settle(w)
@@ -145,36 +144,6 @@ def test_the_pages_own_controls_hide_and_space_runs_through_the_bar(main_window)
     w.show_page("sim_page")
     _settle(w)
     assert w.sim_page.controls.run.isHidden() and not w.run_bar.space.isEnabled()  # Space stays the force's
-
-
-def test_the_modal_tests_measurement_runs_from_the_bar(main_window):
-    """The test measures on its own, and the bar shows it: Pause holds it, Resume carries on, and once it's done
-    Start (or Reset) measures it again (#409 U-16: it ran while the bar said nothing did)."""
-    import time
-
-    w = main_window
-    w.show_page("test_page")
-    page = w.test_page
-    page.speed.setCurrentIndex(1)  # paced, so it takes a while
-    page.restart()
-    _settle(w)
-    assert w.run_bar.source is not None and w.run_bar.source.run is page.measure
-    assert page.measuring and page.measure.isChecked() and w.run_bar.run.isChecked()
-    w.run_bar.run.click()  # Pause
-    _settle(w)
-    assert page.measuring and not page.running and not page._timer.isActive() and page.measure.text() == "Resume"
-    w.run_bar.run.click()  # Resume
-    _settle(w)
-    assert page.running and page._timer.isActive()
-    page.speed.setCurrentIndex(page.speed.findText("Instant"))  # finish it now
-    end = time.perf_counter() + 30.0
-    while page.measuring and time.perf_counter() < end:
-        _settle(w)
-    _settle(w)
-    assert not page.measuring and page.measure.text() == "Start" and not w.run_bar.run.isChecked()
-    done = page.acq
-    w.run_bar.reset.click()  # Measure again
-    assert page.acq is not done
 
 
 def test_the_bar_says_when_the_page_is_updating(main_window):
