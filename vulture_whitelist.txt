@@ -214,3 +214,8 @@ MAGNETS  # unused variable (course/rotor_builder_trials.py)
 # The Morton loop (core/rotor_modes.py): the theory the live hot journal is held to (tests/test_morton.py) and
 # the notes' Morton section works from.
 morton_loop  # unused function (core/rotor_modes.py)
+# Operational modal analysis's live model (view_models/live_oma.py, #478 Phase 5), landed before the page that
+# calls it; tests/test_live_oma.py uses it meanwhile (the page PR takes these off).
+LiveOma  # unused class (view_models/live_oma.py)
+_.set_ambient  # unused method (view_models/live_oma.py)
+_.blocks_wanted  # unused method (view_models/live_oma.py)
