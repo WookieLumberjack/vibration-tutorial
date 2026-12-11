@@ -15,9 +15,15 @@ measures. <b>Operational modal analysis</b> (OMA, output-only) identifies the mo
 assuming those forces are random and broadband (white), so the responses' spectra take their shape from the
 structure.</p>
 <p><img src="fig:ambient"></p>
-<p>The page drives the chain with independent random forces on every mass (or on one) and records the
-responses <m>y</m>, one channel a mass, as accelerations by default. With white forces of spectral density
-matrix <m>S<sub>ff</sub></m> (the same at every frequency), the responses' cross-spectral matrix is</p>
+<p>The page runs the <a href="page:test_page#virtual-test">Virtual modal test</a>'s chain, with its
+accelerometers and anti-alias filters, but takes the hammer away: independent random forces shake every mass
+(or one), and a machine may run on <m>m<sub>1</sub></m>. The forces are drawn on the picked mass's free body
+and never recorded; the strip under the chain is all the methods get, the accelerations <m>y</m>, a
+channel per accelerometer. The chain starts at rest, and the record starts once it has settled into its
+random motion. Drag a mass, spring or damper as it runs and the chain carries on from where it is, but the
+record starts again: the methods assume one structure throughout.</p>
+<p>With white forces of spectral density matrix <m>S<sub>ff</sub></m> (the same at every frequency), the
+responses' cross-spectral matrix is</p>
 <eq>G_{yy}(\Omega) = H(\Omega)\, S_{ff}\, H(\Omega)^{H}</eq>
 <p>Each column of <m>H</m> is a sum of modes, so near a lightly damped mode <m>r</m> its term dominates every
 entry:</p>
@@ -35,6 +41,11 @@ the mode's shape: where one mode dominates, the matrix is (nearly) rank one, and
 <m>φ<sub>r</sub></m>. Picking the peaks gives the frequencies, to the line. Two close modes show as
 <m>s<sub>1</sub></m> and <m>s<sub>2</sub></m> both peaking: the SVD splits them into two orthogonal
 directions, so close modes are found even where their peaks merge.</p>
+<p>On the page the Spectrum tab builds <m>s<sub>1</sub></m> as the record comes in, a block at a time: the
+first block's is ragged, every line a random number, and each block averaged in smooths it, the scatter of a
+line falling as one over the square root of the number of blocks. The peaks stand out of the noise
+long before the record is in; the bells' shapes, and so the damping, take the whole hour. The page picks the
+peaks itself, and a click near one adds or drops it.</p>
 <p><b>Enhanced FDD</b> (EFDD) adds the damping <cite>brincker-efdd</cite>. The lines round a peak whose first
 singular vector still has a high MAC (above 0.8 here) with the peak's are that mode's single-degree-of-freedom
 spectrum, its <i>bell</i>. Transformed back to the time domain it is the mode's autocorrelation function, a
@@ -70,7 +81,10 @@ without its first. <m>A</m>'s eigenvalues <m>μ</m> give the poles,</p>
 <eq>\lambda = f_s \ln \mu</eq>
 <p>and <m>C</m>'s view of its eigenvectors the shapes. As with LSCF on the virtual modal test, the order isn't
 known: the poles at every order go in a <b>stabilization diagram</b>, and the stable columns are the modes. It
-fits every mode at once, so close and heavily damped modes don't spoil each other as EFDD's bells do.</p>
+fits every mode at once, so close and heavily damped modes don't spoil each other as EFDD's bells do. The page
+runs it once the record is in (<i>Fit now</i> runs it on the record so far), picks a pole from each stable
+column, and a click on a pole uses it or drops it; the Modes tab sets EFDD's and SSI's modes side by side
+against the exact ones.</p>
 
 <h3><a name="harmonics"></a>Harmonics</h3>
 <p>A machine running on the structure adds a sine: a sharp peak, a pole with almost no damping, just what a very
@@ -96,7 +110,9 @@ shift its frequency by more than the identification's scatter: the worked exampl
 
 <h3><a name="limits"></a>What OMA can't do</h3>
 <ul>
-<li>The force is unknown, so the shapes can't be <b>scaled</b> by OMA alone (above, for the ways round it).</li>
+<li>The force is unknown, so the shapes can't be <b>scaled</b> by OMA alone (above, for the ways round it).
+The virtual modal test's hammer found the same chain's modes from five blows in 17 minutes, scaled; OMA takes
+an hour and leaves them unscaled. It earns its place where no hammer or shaker can go.</li>
 <li>It assumes the forces are <b>white</b> over the band. A colored input shapes the spectra, and a
 <b>harmonic</b> one (a machine running) makes a sharp peak that looks like a lightly damped mode.</li>
 <li>It needs <b>long records</b>: the input is random, and only many averages make the spectra smooth. The
@@ -109,25 +125,34 @@ isn't in a modal test.</li>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on the uniform 4-mass chain (the virtual modal test's: modes at 1.105, 3.183, 4.877 and
-5.982 Hz, <m>ζ</m> = 0.0174, 0.0500, 0.0766 and 0.0940) with random forces on every mass, accelerations measured
-with 2 % noise, and FDD + EFDD. The settings it picks, and what they give:</p>
+5.982 Hz, <m>ζ</m> = 1.74, 5.00, 7.66 and 9.40 %) with random forces on every mass, white, an accelerometer on
+every mass with 2 % noise, blocks of 4096 and an hour's record. The line under the test's boxes, and what the
+first record gives:</p>
 <ol>
-<li><b>Sample rate and record.</b> <m>f<sub>s</sub></m> = 19 Hz. Two
-thousand periods of mode 1 are 2000/1.105 = 1809 s, 1809 × 19 = 34,371 samples a channel.</li>
-<li><b>The block.</b> The page wants lines <m>ζf<sub>n</sub></m>/2 apart for the slowest mode, four across its
-half-power width (the <a href="page:test_page#leakage">Virtual modal test</a>'s rule, earlier),
-0.0174 × 1.105/2 = 0.0096 Hz, so <m>N<sub>b</sub></m> ≥ 19/0.0096 = 1979: 2048. Then <m>Δf</m> = 19/2048 =
-0.00928 Hz, mode 1's half-power width 2 × 0.0174 × 1.105 = 0.0384 Hz spans 4.1 lines, and half-overlapping
-blocks fit (34,371 − 2048)/1024 + 1 = 32 times.</li>
-<li><b>The scatter.</b> Each line's spectrum is an average of 32 random blocks, so it scatters by about
-1/√32 = 18 % (a little more: overlapping blocks aren't independent). That is why the identified damping moves
-from one <i>New record</i> to the next, and why a hundred periods (<i>Short record</i>), a twentieth of the data, is far rougher.</li>
-<li><b>SSI's size.</b> Block rows over two periods of mode 1, 2 × 19/1.105 = 34.4: 34, so lags 1 to 67,
-67/19 = 3.5 s. The Toeplitz matrix is 4 × 34 = 136 square and has rank <m>2N</m> = 8; orders up to
-15 × 4 = 60 leave room for noise poles.</li>
+<li><b>Sample rate and lines.</b> The virtual modal test's rule, <m>f<sub>s</sub></m> ≥ 1.25 × 2.56 × 5.982
+= 19.1 Hz, gives 20 Hz. The lines are <m>Δf</m> = 20/4096 = 4.88 mHz apart, and the half-power widths
+<m>2ζf<sub>n</sub></m>, 0.0384 Hz for mode 1, hold 7.9, 65, 150 and 230 of them: four or more across mode 1
+(the <a href="page:test_page#leakage">Virtual modal test</a>'s rule) is what sizes the block.</li>
+<li><b>Settling.</b> From rest, mode 1's response grows to its steady level as its free decay dies,
+<m>e<sup>−ζω<sub>n</sub>t</sup></m> with <m>ζω<sub>n</sub></m> = 0.0174 × 6.95 = 0.121 s<sup>−1</sup>: to a
+thousandth in ln 1000/0.121 = 57 s, when the record starts.</li>
+<li><b>The record.</b> 3600 s is 3600 × 1.105 = 3978 periods of mode 1 and 72,000 samples a channel.
+Half-overlapping blocks of 4096 start 2048 apart, so (72,000 − 4096)/2048 + 1 = 34.2: 34 blocks, each line an
+average of 34 and scattering by about 1/√34 = 17 %. At the opening's 100× the hour takes 36 s of yours.</li>
+<li><b>EFDD.</b> Mode 1's bell is 413 lines wide; its autocorrelation's decay gives 1.107 Hz and
+<m>ζ</m> = 1.64 %, 5.4 % under the exact 1.74 %. Modes 3 and 4 overlap, and mode 4's bell is cut short by
+mode 3's: its <m>ζ</m> comes out 4.27 %, less than half the exact 9.40 %.</li>
+<li><b>SSI.</b> Block rows over two periods of mode 1, 2 × 20/1.105 = 36.2: 36, so lags 1 to 71, 71/20 =
+3.55 s. The Toeplitz matrix is 4 × 36 = 144 square and has rank <m>2N</m> = 8; orders 2 to 15 × 4 = 60 leave
+room for noise poles. It finds all four: 1.105, 3.189, 4.869 and 6.06 Hz, <m>ζ</m> = 1.66, 4.74, 7.74 and
+9.35 %, mode 4's only 0.5 % low.</li>
+<li><b>Another record.</b> Each <i>Record again</i> draws new forces, and every number above moves by about
+the scatter: the first record is the one quoted. <i>A short record</i>, ten minutes, holds (12,000 − 4096)/2048
++ 1 = 4.9: 4 blocks, and scatters by 1/√4 = 50 %.</li>
 <li><b>The machines.</b> <i>A machine running</i> puts the sine halfway between modes 1 and 2,
 (1.105 + 3.183)/2 = 2.144 Hz; <i>near a mode</i> 2 % above mode 2, 3.247 Hz. A sine's kurtosis is
-<m>E</m>[sin⁴]/<m>E</m>[sin²]² = (3/8)/(1/4) = 1.5.</li>
+<m>E</m>[sin⁴]/<m>E</m>[sin²]² = (3/8)/(1/4) = 1.5; the first records read 1.68 and 1.58, the modes' 2.9 to
+3.2.</li>
 <li><b>Scaling by a mass.</b> Add 0.1 kg to <m>m<sub>4</sub></m>. Mode 1 falls from 1.1055 to 1.0823 Hz
 (−2.1 %), and its shape scaled to 1 at <m>m<sub>4</sub></m> gives <m>ψ<sup>T</sup>ΔMψ</m> = 0.1, so
 <m>α</m>² = (1.1055² − 1.0823²)/(1.0823² × 0.1) = 0.433, against the exact
@@ -136,7 +161,8 @@ its peak): it shifts only 0.23 %, and its <m>α</m>² comes out 13 % off.</li>
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up a test of the chain as it is (Things to try, top left).</p>
+<p>Each of these sets the chain going under its test (Things to try, under the test's boxes); the predictions
+come after you've played.</p>
 <!--TRIALS-->
 <takeaways>
 <li>With broadband random forces, the responses' spectra take their shape from the structure, so the modes can be found from the responses alone.</li>
