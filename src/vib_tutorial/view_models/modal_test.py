@@ -504,7 +504,11 @@ def _empty_modes(live: LiveModalTest, note: str) -> ModesView:
     return ModesView((), np.zeros((0, 0)), (), (), None, np.zeros((0, 0)), np.zeros(0), _exact_hz(live), 0, note)
 
 
-def _stabilization(stab: Stabilization, used: list[tuple[int, int]], freqs: np.ndarray, indicator: np.ndarray):
+def stabilization_view(
+    stab: Stabilization, used: list[tuple[int, int]], freqs: np.ndarray, indicator: np.ndarray
+) -> StabilizationView:
+    """A stabilization diagram as plain data: the poles by their stability, the ones used, the indicator scaled to
+    the orders (shared with OMA's SSI, `view_models/oma.py`)."""
     points = []
     for status in Stability:
         xs, ys, ids = [], [], []
@@ -547,7 +551,7 @@ def modes_view(
         ident = circle_fit(e.freqs, H, band, n_modes)
     else:
         stab = lscf(e.freqs, H, band, s.order)
-        poles = _pick(stab, picked)
+        poles = pick_poles(stab, picked)
         ident = lsfd(e.freqs, H, band, [stab.pole(o, i) for o, i in poles])
     f_band, h_band = e.freqs[mask], H[mask]
     if s.real and ident.modes:  # the same poles, each mode's constants held real: proportional damping's model
@@ -589,7 +593,7 @@ def modes_view(
         mac_matrix(modes, live.result, sensors),
         tuple(f"{sig(m.fn_hz)} Hz" for m in modes),
         tuple(str(m.index) for m in live.result.modes if m.damped is not None),
-        _stabilization(stab, poles, e.freqs[mask], mode_indicator(H[mask])) if stab is not None else None,
+        stabilization_view(stab, poles, e.freqs[mask], mode_indicator(H[mask])) if stab is not None else None,
         fit,
         g if ident.modes else np.zeros(0),
         _exact_hz(live),
@@ -649,7 +653,7 @@ def shape_view(view: ModesView, index: int) -> ShapeView:
     )
 
 
-def _pick(stab: Stabilization, picked: tuple[tuple[int, float], ...] | None) -> list[tuple[int, int]]:
+def pick_poles(stab: Stabilization, picked: tuple[tuple[int, float], ...] | None) -> list[tuple[int, int]]:
     """The poles to use: automatic, or the ones picked by hand found again in a new diagram."""
     if picked is None:
         return auto_select(stab)

@@ -174,7 +174,7 @@ def test_force_noise_biases_h1_low_and_leaves_h2():
 
 def test_noise_free_coherence_is_one_and_noise_lowers_it():
     acq = measure(SYSTEM, excitation=Excitation.PERIODIC_RANDOM, input_dof=3, averages=5)
-    keep = slice(1, int(acq.settings.band / acq.settings.resolution))
+    keep = slice(1, int(acq.settings.band * acq.settings.block / acq.settings.fs))
     clean = FrfEstimator(acq, Processing(window=Window.RECTANGULAR)).estimate()
     noisy = FrfEstimator(acq, Processing(window=Window.RECTANGULAR, response_noise=0.05)).estimate()
     assert clean.coherence[keep].min() > 1 - 1e-6

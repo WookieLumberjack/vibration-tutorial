@@ -113,6 +113,7 @@ class LiveOma(LiveRun):
         self.clock = StepClock()
         self.edits: list[float] = []
         self._cache = foh.MapCache[tuple[np.ndarray, np.ndarray, np.ndarray]]()
+        self.records = 0  # the records begun: what's worked out from one is stale once this moves on
         self.reset()
 
     # ------------------------------------------------------------- the model
@@ -211,6 +212,7 @@ class LiveOma(LiveRun):
 
     def _restart(self, wait: float = 0.0) -> None:
         """Record from `wait` s on (from the next sample): nothing kept yet; the chain and the filters run on."""
+        self.records += 1
         self._start = self._step // self.per + 1 + math.ceil(wait * self.fs)  # the record's first sample index
         self.y = np.zeros((0, len(self.sensors)))  # the record, noise-free
         self.unit_noise = np.zeros((0, len(self.sensors)))

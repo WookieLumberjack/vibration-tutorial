@@ -441,26 +441,42 @@ def modal_test_complex():
     save(w, "modal_test_complex")
 
 
-def oma():
+def _oma(name: str | None, tab: int):
+    """OMA's trial `name` (None: as it opens, started), run live until the record is in, then paused on tab
+    `tab`."""
     w = window()
-    p = w.oma_page
-    w.pages.setCurrentWidget(p)
+    page = w.oma_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    if name is None:
+        page._run(True)
+    else:
+        page.trials.combo.pick(name)
+        if page.trials.asking is not None:
+            page.trials._on_skip()
+    page.step(page.live.settling + page.live.ambient.duration + 10.0)
+    page.tabs.setCurrentIndex(tab)
+    page._run(False)
     settle()
-    print(p.readout.text())
+    print(page.readout.text())
+    return w, page
+
+
+def oma():
+    """The opening record, an hour in: s₁ with each mode's EFDD bell."""
+    from vib_tutorial.view_models.oma import TAB_SPECTRUM
+
+    w, page = _oma(None, TAB_SPECTRUM)
+    print(page.sv_note.text())
     save(w, "oma")
 
 
 def oma_ssi():
-    w = window()
-    p = w.oma_page
-    w.pages.setCurrentWidget(p)
-    settle()
-    p.trials.combo.pick("A machine near a mode")
-    p.recompute()
-    p.method.setCurrentText("SSI-cov")
-    p.tabs.setCurrentWidget(p.stab_plot)
-    settle()
-    print(p.readout.text())
+    """A machine 2 % above mode 2: the sine crossed out, and SSI finding mode 2 beside it."""
+    from vib_tutorial.view_models.oma import TAB_MODES
+
+    w, page = _oma("A machine near a mode", TAB_MODES)
+    print(page.modes_note.text())
     save(w, "oma_ssi")
 
 

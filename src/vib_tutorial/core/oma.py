@@ -228,10 +228,6 @@ class Spectra:
     blocks: int
     block: int  # samples
 
-    @property
-    def resolution(self) -> float:
-        return float(self.freqs[1] - self.freqs[0])
-
 
 def cross_spectra(y: np.ndarray, fs: float, block: int, overlap: float = 0.5) -> Spectra:
     """G_yy(f) = 2 ⟨Y Yᴴ⟩ / (fs Σw²), averaged over Hann-windowed blocks."""

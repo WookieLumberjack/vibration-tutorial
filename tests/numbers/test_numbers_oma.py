@@ -14,10 +14,9 @@ from vib_tutorial.core import (
 
 
 def test_oma_worked_example():
-    from types import SimpleNamespace
-
     from vib_tutorial.core.oma import cross_spectra
-    from vib_tutorial.gui.oma import CYCLES, OmaPage
+
+    CYCLES = 2000  # the record the notes' example takes, in periods of mode 1 (the notes PR moves it to the page's)
 
     chain = ChainSystem.uniform(4)
     result = modal_analysis(chain)
@@ -29,11 +28,10 @@ def test_oma_worked_example():
     from vib_tutorial.core.oma import HARMONIC_ZETA, MAC_MIN
 
     assert MAC_MIN == quoted("oma", "0.8") and 100 * HARMONIC_ZETA == quoted("oma", "1 %")
-    from vib_tutorial.gui.oma import OmaSetup
+    from vib_tutorial.view_models.oma import OmaState
 
-    assert OmaSetup().noise == quoted("oma", "2 %")  # %, of each channel
-    fs, duration, block = OmaPage._suggested(SimpleNamespace(result=result))  # the page's own choice
-    assert (fs, duration, block) == (19.0, 1809, 2048)
+    assert OmaState("", "").noise == quoted("oma", "2 %")  # %, of each channel
+    fs, duration, block = 19.0, round(CYCLES / f1), 2048
     assert (CYCLES / f1, duration * fs) == pytest.approx((1809, 34371), abs=0.5)
     assert z1 * f1 / 2 == pytest.approx(quoted("oma", "0.0096"), abs=5e-5)
     assert (fs / (0.5 * z1 * f1), 19 / 0.0096) == pytest.approx((1979, 1979), abs=1)

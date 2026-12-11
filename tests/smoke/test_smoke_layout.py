@@ -321,14 +321,16 @@ def test_no_table_splits_its_width_evenly():
 
 
 def test_the_oma_and_cms_tables_show_their_cells_whole_at_1280_px(main_window):
-    """OMA's results (shared with the modal test and model updating) cut "+0.06%" to "+0.0…", and CMS's comparison
+    """OMA's results cut "+0.06%" to "+0.0…" (its Modes table now), and CMS's comparison
     cut "not in model" (#409 U-12)."""
     from PySide6 import QtWidgets
 
     w = main_window
     w.resize(1280, 800)
-    for name, table in (("oma_page", lambda p: p.results.table), ("cms_page", lambda p: p.table)):
+    for name, table in (("oma_page", lambda p: p.table), ("cms_page", lambda p: p.table)):
         w.show_page(name)
+        if name == "oma_page":
+            w.oma_page.tabs.setCurrentIndex(1)  # the Modes tab
         for _ in range(5):
             QtWidgets.QApplication.processEvents()
         shown = table(getattr(w, name))

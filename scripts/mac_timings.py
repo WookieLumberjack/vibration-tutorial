@@ -518,6 +518,12 @@ def _modal_test(trial: str, tab: str):
     return _live_trial("test_page", trial, getattr(view, tab))
 
 
+def _oma(trial: str, tab: str):
+    from vib_tutorial.view_models import oma as view
+
+    return _live_trial("oma_page", trial, getattr(view, tab))
+
+
 SCENARIOS = (
     Scenario("Simulation: 4 masses, resonance building up", "baseline: the first trial", _sim_trial),
     Scenario("Simulation: 8 masses at 1e8 N/m, 50 Hz", "#202 linear steps in Rust, #203 strip chart", _stiff(0.0)),
@@ -605,6 +611,12 @@ SCENARIOS = (
         "Virtual modal test: friction's linearity check, Measurement tab",
         "the stick-slip chain stepped by the simulator, struck as it runs (#478 Phase 5)",
         _modal_test("Friction: the linearity check", "TAB_MEASUREMENT"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Operational modal analysis: a machine near a mode, Spectrum tab",
+        "the chain shaken live at 100×, its four accelerometers' strip and s₁ building (#478 Phase 5)",
+        _oma("A machine near a mode", "TAB_SPECTRUM"),
         seconds=2.5,
     ),
     Scenario(
