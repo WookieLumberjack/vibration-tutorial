@@ -217,3 +217,12 @@ morton_loop  # unused function (core/rotor_modes.py)
 # core/oma's Welch: the live model (view_models/live_oma.py) adds its blocks up on the page, and cross_spectra is
 # the reference it is held to (tests/test_live_oma.py).
 cross_spectra  # unused function (core/oma.py)
+# Model updating's live run (view_models/live_updating.py): the page takes it up in its rebuild's second PR (#478),
+# which drops these; tests/test_live_updating.py checks them meanwhile.
+LiveUpdating  # unused class (view_models/live_updating.py)
+set_test  # unused method (view_models/live_updating.py)
+set_updating  # unused method (view_models/live_updating.py)
+set_structure  # unused method (view_models/live_updating.py)
+update_step  # unused method (view_models/live_updating.py)
+x_structure  # unused property (view_models/live_updating.py)
+x_model  # unused property (view_models/live_updating.py)

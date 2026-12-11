@@ -36,7 +36,8 @@ from `oma.hammer_modes` (the virtual modal test's chain, at the test page's samp
 with noise, full shapes kept; `Test.with_sensors` picks the sensors without measuring again. `correlate`: the
 MAC of test shapes (complex) with the model's undamped φ at the sensors, `pair` (best MAC first, `MIN_MAC`),
 frequency errors against the model's |λ|/2π, the auto-MAC and COMAC. The page measures again only when the
-structure, the source or the seed changes; the errors and sensors only re-correlate. Updating (`update`):
+structure, the source or the seed changes; the errors and sensors only re-correlate. Updating (`update`, a run of
+`gauss_newton_step`s, which the live page takes one a press):
 Gauss–Newton on θ = ln p for the chosen `Parameter`s (`updated_errors` multiplies the model's errors by e^θ),
 the residual (`residual`: relative frequency, then shapes at the sensors realized onto the model's and
 weighted, then relative ζ) over the correlation's pairs at the start, kept fixed, J by finite differences,
@@ -354,6 +355,38 @@ class Update:
         return np.array([arrays[p.kind][p.element] for p in self.params])
 
 
+def gauss_newton_step(
+    structure: ChainSystem,
+    start: Errors,
+    test: Test,
+    params: list[Parameter],
+    pairs: list[tuple[int, int]],
+    theta: np.ndarray,
+    what: Residuals = Residuals(),
+    regularization: float = 0.0,
+) -> tuple[Iteration, float]:
+    """One Gauss–Newton step on ln p from `theta` (the change so far from `start`): it minimizes
+    ‖r + JΔ‖² + λ²‖θ + Δ‖², λ the regularization, J by finite differences, the step clamped to `STEP_LIMIT`. With
+    λ = 0 and fewer independent residuals than parameters, the least-norm step (numpy's lstsq). The iteration it
+    reaches, and its largest change in ln p."""
+
+    def r_at(th: np.ndarray) -> np.ndarray:
+        return residual(structure, updated_errors(start, params, th), test, pairs, what)
+
+    r = r_at(theta)
+    J = np.column_stack([(r_at(theta + FD_STEP * e) - r) / FD_STEP for e in np.eye(len(params))])
+    singular = np.linalg.svd(J, compute_uv=False)
+    A = np.vstack([J, regularization * np.eye(len(params))])
+    b = -np.concatenate([r, regularization * theta])
+    step = np.linalg.lstsq(A, b, rcond=RCOND)[0]
+    biggest = float(np.max(np.abs(step)))
+    if biggest > STEP_LIMIT:
+        step *= STEP_LIMIT / biggest
+    theta = theta + step
+    errors = updated_errors(start, params, theta)
+    return Iteration(theta.copy(), errors, float(np.linalg.norm(r_at(theta))), singular), biggest
+
+
 def update(
     structure: ChainSystem,
     errors: Errors,
@@ -363,35 +396,20 @@ def update(
     regularization: float = 0.0,
     iterations: int = 10,
 ) -> Update:
-    """Gauss–Newton on ln p: each step minimizes ‖r + JΔ‖² + λ²‖θ + Δ‖², λ the regularization.
+    """Gauss–Newton on ln p, `iterations` steps of `gauss_newton_step` (fewer once a step stops moving).
 
-    The pairs are the correlation's at the start, kept fixed. J comes by finite differences. With λ = 0 and
-    fewer independent residuals than parameters, the least-norm step is taken (numpy's lstsq).
+    The pairs are the correlation's at the start, kept fixed.
     """
     pairs = [(p.test, p.model) for p in correlate(structure, errors, test).pairs]
     theta = np.zeros(len(params))
-
-    def r_at(th: np.ndarray) -> np.ndarray:
-        return residual(structure, updated_errors(errors, params, th), test, pairs, what)
-
-    r = r_at(theta)
+    r = residual(structure, errors, test, pairs, what)
     history = [Iteration(theta.copy(), errors, float(np.linalg.norm(r)), np.zeros(0))]
     if not pairs or not params:
         return Update(params, pairs, history)
     for _ in range(iterations):
-        J = np.column_stack([(r_at(theta + FD_STEP * e) - r) / FD_STEP for e in np.eye(len(params))])
-        singular = np.linalg.svd(J, compute_uv=False)
-        A = np.vstack([J, regularization * np.eye(len(params))])
-        b = -np.concatenate([r, regularization * theta])
-        step = np.linalg.lstsq(A, b, rcond=RCOND)[0]
-        biggest = float(np.max(np.abs(step)))
-        if biggest > STEP_LIMIT:
-            step *= STEP_LIMIT / biggest
-        theta = theta + step
-        r = r_at(theta)
-        history.append(
-            Iteration(theta.copy(), updated_errors(errors, params, theta), float(np.linalg.norm(r)), singular)
-        )
+        step, biggest = gauss_newton_step(structure, errors, test, params, pairs, theta, what, regularization)
+        theta = step.theta
+        history.append(step)
         if biggest < 1e-8:
             break
     return Update(params, pairs, history)
