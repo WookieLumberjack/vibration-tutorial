@@ -110,6 +110,7 @@ class LiveUpdating(LiveRun):
         self.drive = self._fit(drive or Drive())
         self.updating = updating or Updating()
         self.clock = StepClock()
+        self._correlation: Correlation | None = None
         self.edits: list[float] = []
         self._cache = foh.MapCache[tuple[np.ndarray, np.ndarray, np.ndarray]]()
         self.reset()
@@ -150,7 +151,7 @@ class LiveUpdating(LiveRun):
         fastest = max(float(np.abs(np.linalg.eigvals(self.A)).max()) / TWO_PI, self.freq)
         h = min(LONGEST_STEP, 1.0 / (STEPS_PER_PERIOD * fastest))
         self.h = 2.0 ** math.floor(math.log2(h))
-        self._correlation: Correlation | None = None
+        self._correlation = None
 
     def _update(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         key = (self.A.tobytes(), self.h)
