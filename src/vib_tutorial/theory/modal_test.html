@@ -4,43 +4,43 @@
 <a href="page:frf_page#sum-of-modes">Every term is a sum of modes</a>
 <a href="page:signals_page#leakage">Leakage</a>
 <a href="page:signals_page#windows">Windows</a>
+<a href="page:random_page#psd">Random vibration</a>
 </before>
 <goals page="test_page">
-<li trial="5" problem="half-power">find a mode's damping from its half-power points;</li>
+<li trial="3" problem="half-power">find a mode's damping from its half-power points, and see a short block widen them;</li>
 <li trial="2" problem="coherence">read the coherence, and pick H1 or H2 against the noise;</li>
-<li trial="4" problem="exp-window">use an exponential window, and take its damping off again.</li>
+<li trial="4" problem="exp-window">use an exponential window, and take its damping off again;</li>
+<li trial="8" problem="mpc">tell a complex mode from a real one, and see what a real-mode fit misses.</li>
 </goals>
 <h3><a name="virtual-test"></a>A virtual modal test</h3>
-<p>In a lab the FRF is not computed from M, C and K: it is <i>measured</i>. A known force
-excites the structure, sensors record the force and the responses, and the FRF is estimated
-from those signals. This page does the same with the simulated chain, so each step of the
-measurement, and each error it can bring in, can be compared with the exact answer.</p>
+<p>The <a href="page:random_page">Random vibration</a> page ran the chain under a random force and read its
+spectra; this page runs it under a force you choose, and measures its FRFs. In a lab the FRF is not computed
+from M, C and K: it is <i>measured</i>. A known force excites the structure, sensors record the force and the
+responses, and the FRF is estimated from those signals. Here the chain runs live, struck by a hammer or shaken,
+and the page measures it as a lab would, so each step of the measurement, and each error it can bring in, can be
+set against the exact answer, drawn under it.</p>
 <p><img src="fig:setup"></p>
 <p>The page's test is the one drawn: the force at one mass (a hammer, or a shaker through a thin rod, the
-<b>stinger</b>, and a <b>force gauge</b>), and a sensor on every mass. The steps below follow the signals
-from the sensors to the modes: what is measured, how it is sampled and cut into blocks, how the blocks become
-an FRF, how the structure is excited, and how the modes are fitted to the result.</p>
+<b>stinger</b>, and a <b>force gauge</b>), and an accelerometer on each mass ticked. The chain beside it is the
+one under test: drag a handle, or type in the boxes, and it carries on from where it is while the test starts
+again on the new chain. The steps below follow the signals from the sensors to the modes: what is measured, how
+it is sampled and cut into blocks, how the blocks become an FRF, how the structure is excited, and how the modes
+are fitted to the result.</p>
 
 <h3><a name="measured"></a>What is measured, and where</h3>
 <ul>
-<li><b>Displacement or acceleration.</b> The <i>Response sensor</i> setting picks what is
-recorded at each mass. <b>Displacement</b> gives the receptance <m>H = X/F</m> directly, as on the
-other pages. A lab usually measures with accelerometers and a force gauge, so its FRF is
-the <b>accelerance</b> <m>A = −Ω²H</m> (see <a href="page:frf_page#three-forms">Three forms of the same FRF</a> on the FRF matrix
-page); pick <b>Acceleration</b> to measure that way. The acceleration is that of the simulated
-chain, from its equation of motion, not a converted displacement, so it passes through
-the same filter, sampling and noise as a real accelerometer signal. The plots then show
-accelerances: toward 0 Hz they fall as <m>Ω²</m> (or, for a free chain, level off at 1/total
-mass), and above the modes the driving point levels off at <m>1/m<sub>j</sub></m>.</li>
-<li><b>What the choice changes.</b> The poles, shapes and damping are the same in either
-form; only the weighting of low and high frequencies changes. Displacement is dominated by
-the lowest mode, so noise sized to the channel's peak swamps the high modes. Acceleration
-weights each mode by <m>Ω²</m>, which evens the modes out, but makes a mode above Nyquist alias
-more strongly when the anti-alias filter is off. The extraction methods here fit receptance,
-so a measured accelerance is divided by <m>−Ω²</m> first: the poles do not move, but the noise below
-the first mode, where the acceleration is tiny, is amplified enormously. An analyzer that fits accelerance directly
-swaps the residuals' roles: the modes below the band give a constant and the modes above a
-term growing as <m>Ω²</m>.</li>
+<li><b>Acceleration.</b> A lab measures with accelerometers and a force gauge, so its FRF is the
+<b>accelerance</b> <m>A = −Ω²H</m>, not the receptance <m>H = X/F</m> of the other pages (<a
+href="page:frf_page#three-forms">Three forms of the same FRF</a>). The page's accelerometers read the chain's
+own acceleration, from its equation of motion, so it passes through the same filter, sampling and noise as a
+real accelerometer's signal. Toward 0 Hz an accelerance falls as <m>Ω²</m>, and above the modes the driving
+point's levels off at <m>1/m<sub>j</sub></m>.</li>
+<li><b>What it changes.</b> The poles, shapes and damping are the same in any form; only the weighting of low
+and high frequencies changes. Acceleration weights each mode by <m>Ω²</m>, which evens the modes out where
+displacement would be ruled by the lowest. The extraction methods here fit receptance, so a measured accelerance
+is divided by <m>−Ω²</m> first: the poles do not move, but the noise below the first mode, where the
+acceleration is tiny, is amplified enormously. An analyzer that fits accelerance directly swaps the residuals'
+roles: the modes below the band give a constant and the modes above a term growing as <m>Ω²</m>.</li>
 <li><b>One column, or one row.</b> Here one force acts and every mass is measured: one
 <b>column</b> of H, <m>H<sub>jk</sub></m> for every <m>j</m>, as with a shaker and an accelerometer moved
 from point to point. An impact test usually does the opposite: one accelerometer stays put and the
@@ -48,46 +48,53 @@ from point to point. An impact test usually does the opposite: one accelerometer
 (FRF matrix page), a row holds the same mode shapes as a column, so either gives every mode, as long as
 the fixed point is not at a node of one of them. The fixed point (the force's, or the sensor's) is the
 test's <b>reference</b>.</li>
+<li><b>Where the sensors are.</b> A shape is known only at the accelerometers. With fewer sensors than modes,
+some shapes can't all look different there: the MAC matrix (below) lights up off its diagonal (the seventh
+trial).</li>
 <li><b>The sensor is part of the structure.</b> A real accelerometer adds its mass <m>m<sub>s</sub></m> at the
 point it measures, lowering the frequencies of a light structure (<a href="page:signals_page#mass-loading">Mass
-loading</a>). Here the sensors weigh
-nothing, so this error is absent; in practice it is checked by moving or doubling the sensor
-mass.</li>
+loading</a>). Here the sensors weigh nothing, so this error is absent; in practice it is checked by moving or
+doubling the sensor mass.</li>
 </ul>
 
 <h3><a name="sampling"></a>Sampling</h3>
-<p>Each channel is sampled at <m>f<sub>s</sub></m>. Only frequencies up to the <b>Nyquist frequency</b>
-<m>f<sub>s</sub>/2</m> can be represented; anything above <b>aliases</b>, appearing at</p>
-<eq>f_{\text{shown}} = \bigl|\,f - \mathrm{round}(f/f_s)\,f_s\bigr|</eq>
-<p>as if it were real response (<a href="page:signals_page#aliasing">Aliasing</a>). So an
-<b>anti-alias filter</b> removes it before sampling. The filter rolls off below Nyquist, so only the lower
-part of the band (here 80 %, so <m>f<sub>s</sub> = 2.5 f<sub>max</sub></m>) is usable. Analyzers usually keep a
-little less, <m>f<sub>s</sub> = 2.56 f<sub>max</sub></m> (78 %, the <a href="page:signals_page">Signals &amp;
-spectra</a> page's choice), so that a power-of-two block gives a round number of lines. The same filter on
-the force and every response cancels in their ratio. <i>Auto</i> picks the sample rate that puts the highest
-mode a quarter inside the usable band, <m>f<sub>max</sub></m> = 1.25 <m>f<sub>d</sub></m> of the top mode,
-rounded up.</p>
+<p>Each channel is sampled at <m>f<sub>s</sub></m>, through an anti-alias filter, as on the <a
+href="page:signals_page#aliasing">Signals &amp; spectra</a> page: anything above the Nyquist frequency
+<m>f<sub>s</sub>/2</m> would alias to a false frequency below it, so the filter takes it out first, and as it
+rolls off below Nyquist only <m>f<sub>max</sub> = f<sub>s</sub>/2.56</m> of the band is kept (<a
+href="page:signals_page#anti-alias">The anti-alias filter</a>). Two things are particular to an FRF:</p>
+<ul>
+<li><b>The filter cancels.</b> The same 8-pole filter on the force and on every response divides out of their
+ratio, so the FRF keeps no trace of it, right up to the band's edge.</li>
+<li><b>The band is set by the modes.</b> The page picks the sample rate that puts the band's edge a quarter above
+the chain's highest mode, <m>f<sub>s</sub> ≥ 1.25 × 2.56 f<sub>n</sub></m>, rounded up to two figures, and picks
+it again when the chain changes. A mode left above the band would still be in every block, filtered down but
+not out, and the fit would have to explain its tail inside the band with the residuals.</li>
+</ul>
 
 <h3><a name="leakage"></a>Blocks, the DFT and leakage</h3>
 <p>The analyzer takes blocks of <m>N<sub>b</sub></m> samples, lasting</p>
 <eq>T = \frac{N_b}{f_s}, \qquad \Delta f = \frac{1}{T}</eq>
-<p>and takes their discrete Fourier transform (FFT), whose spectral lines are <m>Δf</m> apart.
-The DFT treats the block as one period of a signal that repeats forever.
-If the signal is not periodic in the block, the repeat has a jump at the join, and energy at
-one frequency spreads into its neighbors. That is <b>leakage</b>: resonance peaks come out too
-low and too wide, which looks like too much damping.</p>
+<p>and takes their discrete Fourier transform, whose lines are <m>Δf</m> apart; the <a
+href="page:signals_page#leakage">Signals &amp; spectra</a> page shows how a signal that isn't periodic in the
+block leaks into its neighbors' lines, and how a window trades that for a wider line. For an FRF, leakage
+widens and lowers each resonance peak, and a wide peak looks like extra damping: leakage reads ζ high.</p>
 <ul>
-<li><b>Periodic in the block</b> (periodic random, chirp, a hit or burst that dies away inside
-the block): no leakage, no window needed. A free decay has <m>e<sup>−ζω<sub>n</sub>T</sup></m> of itself
-left at the block's end (the <i>Left at T</i> column of the Setup tab); under about 1 % it has died
-away.</li>
-<li><b>Not periodic</b> (continuous random): taper each block with a <b>window</b> <m>w</m> (Hann), which
-trades leakage for a slightly wider peak. The wider peak still biases the identified damping
-upward, as leakage does, though much less.</li>
+<li><b>Dying away inside the block</b> (a hit, or a burst, followed by quiet): no leakage, and no window
+needed. A mode's free decay has <m>e<sup>−ζω<sub>n</sub>T</sup></m> of itself left at the block's end; under
+about 1 % it has died away. The page's hammer waits for the slowest mode to settle before its next blow, so a
+short block cuts the ring off (the third trial) but never catches the next one.</li>
+<li><b>Not dying away</b> (continuous random): taper each block with a window <m>w</m> (Hann). The wider line
+still reads ζ high, though much less than the leakage would.</li>
 </ul>
-<p><b>Resolution.</b> A peak's half-power bandwidth is <m>2ζf<sub>n</sub></m>, and the lines across it are</p>
-<eq>\frac{2\zeta f_n}{\Delta f} = 2\zeta f_n T</eq>
-<p>should be at least about 2, or the peak falls between lines and reads too low. A lightly damped mode
+<p><b>Resolution: four lines across each peak.</b> A peak's half-power bandwidth is <m>2ζf<sub>n</sub></m>,
+and the lines across it are</p>
+<eq>\frac{2\zeta f_n}{\Delta f} = 2\zeta f_n T \;\ge\; 4</eq>
+<p>Fewer, and the peak falls between lines and reads low and wide: the half-power points can't be found
+between so few lines, and a window's spread takes up the rest. That is the one rule every page of the course
+holds a spectrum to (the <a href="page:random_page#welch">Random vibration</a> page's PSD, and the <a
+href="page:oma_page#worked-example">Operational modal analysis</a> page, later, which sizes its blocks by it). The
+line under the test's boxes counts the lines for each mode, and flags one under four. A lightly damped mode
 needs a long block.</p>
 
 <h3><a name="estimators"></a>Averaging and estimators</h3>
@@ -99,10 +106,11 @@ and the cross-spectrum</p>
 <eq>H_1 = \frac{G_{xf}}{G_{ff}}, \qquad H_2 = \frac{G_{xx}}{G_{fx}}</eq>
 <p>Noise uncorrelated with the force averages out of <m>G<sub>xf</sub></m> but adds to the
 auto-spectrum of its own channel. So noise on the response leaves H1 unbiased and pushes H2
-up, and noise on the force pushes H1 down and leaves H2 unbiased <cite>bendat-piersol</cite>. In practice
-the response is noisiest near antiresonances, where it is small, so H1 is used there; the force is noisiest
-at resonances, where the structure barely resists it (<a href="#shaker">Shaker and structure</a>), so H2 is
-used there.</p>
+up, and noise on the force pushes H1 down and leaves H2 unbiased <cite>bendat-piersol</cite>. A hammer's
+force noise lowers H1 by the same share at every line (the second trial). The response's noise matters most
+near the antiresonances, where the response is small, so H1 is used there; a shaker's force is weakest at the
+resonances, where the structure barely resists it (<a href="#shaker">Shaker and structure</a>), so H2 is used
+there.</p>
 <p>The <b>coherence</b></p>
 <eq>\gamma^2 = \frac{|G_{xf}|^2}{G_{ff}\,G_{xx}} = \frac{H_1}{H_2}</eq>
 <p>is between 0 and 1. It is 1 when the response is entirely explained by the measured force, linearly.
@@ -111,31 +119,35 @@ least a few averages are needed. In practice a coherence above about 0.9 near th
 is taken as a good measurement.</p>
 
 <h3><a name="excitation"></a>Excitation</h3>
-<p><b>Impact hammer:</b> quick and portable. The tip sets the pulse length <m>τ<sub>p</sub></m>, and
-the force spectrum is flat only up to about <m>1/τ<sub>p</sub></m> (a half-sine pulse's first zero is at
-<m>1.5/τ<sub>p</sub></m>). Each hit is checked before it is averaged: a <b>double hit</b> (the hammer
-bouncing back onto the structure) puts notches in the force spectrum, and an <b>overload</b> clips the force
-or the response; both are rejected. A <b>force window</b> keeps the hit and zeroes the noise
-after it. An <b>exponential window</b></p>
+<p><b>Impact hammer:</b> quick and portable. The tip sets the pulse length <m>τ<sub>p</sub></m> (the
+<i>Blow lasts</i> box), and the force spectrum is flat only up to about <m>1/τ<sub>p</sub></m> (a half-sine
+pulse's first zero is at <m>1.5/τ<sub>p</sub></m>). Each hit is checked before it is averaged: a <b>double
+hit</b> (the hammer bouncing back onto the structure) puts notches in the force spectrum, and an
+<b>overload</b> clips the force or the response; both are rejected. Press <i>Hit</i> while a block is filling
+and the page throws that block away. A <b>force window</b> keeps the blow and zeroes the force channel's noise
+after it: the hammer's usual window. An <b>exponential window</b></p>
 <eq>w(t) = \mathrm{e}^{-t/\tau_w}</eq>
 <p>forces a slowly decaying response to die away inside the block. It multiplies every mode of the impulse
 response, <m>e<sup>−ζω<sub>n</sub>t</sup></m>, so it moves every pole left by <m>1/τ<sub>w</sub></m>, and every
 mode looks more damped, by</p>
 <eq>\Delta\zeta = \frac{1}{\tau_w\,\omega_n}</eq>
-<p>which has to be subtracted when damping is identified <cite>trethewey-cafeo</cite>. A window that falls to
-5 % at the block's end has <m>τ<sub>w</sub></m> = <m>T</m>/ln 20.</p>
-<p>A shaker can drive other signals:</p>
+<p>which has to be subtracted when damping is identified <cite>trethewey-cafeo</cite>: the Modes tab's <i>Remove
+the window's damping</i> moves the poles back. A window that falls to 5 % at the block's end has
+<m>τ<sub>w</sub></m> = <m>T</m>/ln 20. The fourth trial's 256-sample block lasts 12.8 s, so
+<m>τ<sub>w</sub></m> = 4.27 s and mode 1 gains <m>Δζ</m> = 1/(4.27 × 6.95) = 0.0337, twice its own 0.0174:
+uncorrected, its damping reads 194 % high.</p>
+<p>A shaker drives the page's other two signals, and a lab's:</p>
 <ul>
-<li><b>Random</b> (shaker): excites the whole band at once, and averaging removes noise, but it
-leaks unless windowed.</li>
-<li><b>Burst random:</b> random, then silence. If the response dies away inside the block,
-there is no leakage.</li>
-<li><b>Periodic random / chirp:</b> the same signal every block, after waiting for steady state,
+<li><b>Random</b> (continuous): excites the whole band at once, and averaging removes noise, but it leaks
+unless windowed (Hann).</li>
+<li><b>Burst random:</b> random, then quiet. If the response dies away inside the block, there is no
+leakage (the fifth trial).</li>
+<li><b>Periodic random / chirp</b> (a lab's): the same signal every block, after waiting for steady state,
 so both signals are exactly periodic. No leakage.</li>
-<li><b>Stepped sine:</b> one frequency at a time, a sine fitted to each signal. Slowest,
+<li><b>Stepped sine</b> (a lab's): one frequency at a time, a sine fitted to each signal. Slowest,
 most accurate, and with the best signal-to-noise ratio: the fit only keeps what is at the
 drive frequency, so noise falls as 1/√(samples fitted), hundreds or thousands of them at low
-frequencies. Near the band edge there are only 2.5 samples per cycle, which is enough for a
+frequencies. Near the band edge there are only 2.56 samples per cycle, which is enough for a
 fit at a known frequency.</li>
 </ul>
 
@@ -220,25 +232,56 @@ least-squares fit (LSFD).</li>
 <p>The <b>Modes</b> tab compares the result with the exact modes: frequency and
 damping errors, and the <b>MAC</b> (modal assurance criterion) <cite>allemang-brown</cite> between shapes</p>
 <eq>\mathrm{MAC}(\psi_a, \psi_b) = \frac{|\psi_a^{H}\psi_b|^2}{(\psi_a^{H}\psi_a)(\psi_b^{H}\psi_b)}</eq>
-<p>which is 1 for the same shape and 0 for orthogonal ones.</p>
+<p>which is 1 for the same shape and 0 for orthogonal ones, worked out at the accelerometers only.</p>
+
+<h3><a name="complex-modes"></a>Complex modes</h3>
+<p>With damping that isn't proportional, the chain's exact modes are complex (<a
+href="page:sim_page#exact-damped-modes-are-complex">Exact damped modes are complex</a>): each mass has its own
+phase. A measured shape shows it, and so does noise, so a tester needs a number for how complex a shape is, and a
+fit that can follow it.</p>
+<p><b>How complex.</b> Plot a shape's entries <m>ψ<sub>j</sub></m> in the complex plane (the Modes tab's
+shape plot). A real mode, turned by any phase, puts them on one line through the origin. The modal phase
+collinearity <cite>pappa</cite> comes from the scatter's sums <m>s<sub>xx</sub> = Σ(Re ψ<sub>j</sub>)²</m>,
+<m>s<sub>yy</sub> = Σ(Im ψ<sub>j</sub>)²</m> and <m>s<sub>xy</sub> = Σ Re ψ<sub>j</sub> Im ψ<sub>j</sub></m>:</p>
+<eq>\mathrm{MPC} = \frac{(s_{xx} - s_{yy})^2 + 4 s_{xy}^2}{(s_{xx} + s_{yy})^2}</eq>
+<p>The two eigenvalues of <m>[s<sub>xx</sub>, s<sub>xy</sub>; s<sub>xy</sub>, s<sub>yy</sub>]</m> are the
+scatter's spread along its long and short axes, and MPC is the square of their difference over their sum: 1 when
+the entries lie on a line, 0 when they spread evenly round the origin. The mean phase deviation measures each
+entry's angle <m>θ<sub>j</sub></m> from the long axis (the best-fit line, at <m>½ atan2(2s<sub>xy</sub>,
+s<sub>xx</sub> − s<sub>yy</sub>)</m>, dashed on the plot), and averages them weighted by size:</p>
+<eq>\mathrm{MPD} = \frac{\sum_j |\psi_j|\,|\theta_j|}{\sum_j |\psi_j|}</eq>
+<p>It is 0° for a real mode. An entry pointing back along the line is on it too, so <m>θ<sub>j</sub></m> runs
+from −90° to 90°. Measured modes are always a little complex (noise, a slightly nonlinear structure, a sensor
+out of phase), so a small MPD says little; a large one says the damping couples the modes.</p>
+<p><b>Real or complex modes in the fit.</b> The fit above lets each residue <m>R<sub>jr</sub></m> have any
+phase, which fits any viscous damping. A proportionally damped structure's modes are real, and its FRF is</p>
+<eq>H_{jk} = \sum_r \frac{\varphi_{jr}\varphi_{kr}}{\omega_r^2 - \Omega^2 + 2\mathrm{i}\,\zeta_r\omega_r\Omega}</eq>
+<p>with real modal constants <m>φ<sub>jr</sub>φ<sub>kr</sub></m>. Tick <i>Real modes</i> and the page fits
+that, on the same poles. With proportional damping the two fits agree. Otherwise the real-mode fit can't give
+the masses their phases: it misses the FRF, and reads the shapes wrong.</p>
+<p>The eighth trial puts all the chain's damping in one 20 N·s/m damper at the base. Fitted with complex
+modes, every shape matches the exact one (MAC 1), and the fit misses the measured FRF by 0.2 %, the noise of
+the filters and the blocks. Mode 3 is the most complex, MPC 0.2 and MPD 28.8°, its entries spread well off the
+dashed line. Fitted with real modes, the fit misses by 7 %, and mode 3's shape reads at a MAC of 0.70 with the
+exact one.</p>
 
 <h3><a name="friction"></a>Nonlinearity: friction</h3>
 <p>Everything above assumes the structure is <b>linear</b>: double the force and every response
 doubles, so the FRF is a property of the structure alone. Real joints rub, and friction breaks
-this. Give the masses Coulomb friction (<m>F<sub>f</sub></m> under <i>System parameters</i> on the
-Simulation page) and the test simulates the stick-slip motion step by step. The FRF it
+this. Give the masses Coulomb friction (<m>F<sub>f</sub></m>, the <i>Friction</i> box) and the chain sticks
+and slips as it runs, step by step. The FRF it
 estimates is then the best <i>linear</i> fit to a nonlinear chain, and it depends on how hard
 and how the chain is driven:</p>
 <ul>
 <li><b>Force level.</b> Friction takes out <m>F<sub>f</sub></m> times the distance slid, which grows
 only with the amplitude, while the energy a mode stores grows with its square. So friction
 damps small motions heavily and large ones lightly: as the force level rises, the peaks grow
-taller and sharper toward the exact (frictionless) FRF. At a low level the masses spend much
+taller and sharper toward the exact (frictionless) FRF (the sixth trial). At a low level the masses spend much
 of the time stuck, the peaks flatten out and can vanish, and the response is barely
 proportional to the force. The frequencies of the peaks hardly move.</li>
 <li><b>The linearity check.</b> In a lab the FRF is measured at two or three force levels and
 overlaid. If the curves differ, the structure is nonlinear and every modal parameter belongs to
-one level only. Use <i>Hold for comparison</i> to do the same here.</li>
+one level only. Measure at two blows here, a light one and a hard one, and compare.</li>
 <li><b>Coherence.</b> The part of the response that is not proportional to the force (stick-slip
 distortion, harmonics) looks like noise to the estimator, so the coherence drops below 1 even
 with no noise. Continuous random excitation averages the nonlinearity into a best linear
@@ -252,30 +295,28 @@ ratios and frequencies are those of the linear fit at this level, not properties
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on the uniform 4-mass chain (<m>m</m> = 1 kg, <m>k</m> = 400 N/m, <m>c</m> = 2 N·s/m
-between neighbors), hit by the hammer at <m>m<sub>4</sub></m> with a 50 ms pulse, displacement measured,
-<m>N<sub>b</sub></m> = 1024, 10 averages, the sample rate on <i>Auto</i>. Its Setup tab's table:</p>
+between neighbors), struck at <m>m<sub>4</sub></m> by a 100 N blow lasting 50 ms, an accelerometer on every
+mass, <m>N<sub>b</sub></m> = 4096 and 5 averages. The line under the test's boxes reads:</p>
 <ol>
 <li><b>The modes.</b> A uniform chain fixed at one end has <m>ω<sub>n</sub></m> = <m>2√(k/m) sin((2r − 1)π/18)</m>,
 40 sin 10°, 40 sin 30°, 40 sin 50° and 40 sin 70°: 6.95, 20.0, 30.6 and 37.6 rad/s, or <m>f<sub>n</sub></m> = 1.105,
 3.183, 4.877 and 5.982 Hz. The dampers sit beside the springs, so <m>C = (c/k)K</m> and
 <m>ζ = cω<sub>n</sub>/2k = ω<sub>n</sub>/400</m>: 0.0174, 0.0500, 0.0766 and 0.0940. The damped
-frequencies the table lists, <m>f<sub>d</sub> = f<sub>n</sub>√(1 − ζ²)</m>, are 1.105, 3.179, 4.862 and
-5.956 Hz.</li>
-<li><b>The sample rate.</b> <i>Auto</i> wants the top mode at 80 % of the usable band:
-<m>f<sub>s</sub></m> ≥ 1.25 × 5.956 × 2/0.8 = 18.6 Hz, rounded up to 19 Hz. Nyquist is 9.5 Hz and the
-usable band 7.6 Hz.</li>
-<li><b>The block.</b> <m>T</m> = 1024/19 = 53.9 s and <m>Δf</m> = 0.0186 Hz; ten averages take 9 minutes of
-hits.</li>
+frequencies, <m>f<sub>d</sub> = f<sub>n</sub>√(1 − ζ²)</m>, are 1.105, 3.179, 4.862 and 5.956 Hz.</li>
+<li><b>The sample rate.</b> <m>f<sub>s</sub></m> ≥ 1.25 × 2.56 × 5.982 = 19.1 Hz, rounded up to two figures:
+20 Hz. Nyquist is 10 Hz, and the filters' band 20/2.56 = 7.81 Hz.</li>
+<li><b>The block.</b> <m>T</m> = 4096/20 = 204.8 s and <m>Δf</m> = 4.88 mHz. Five averages, a blow each, take
+17 minutes of the chain's time (34 s of yours at 30×).</li>
 <li><b>Lines across each peak.</b> <m>2ζf<sub>n</sub></m> = 0.0384, 0.318, 0.747 and 1.12 Hz, so
-2.07, 17.2, 40.3 and 60.6 lines. Mode 1 just clears 2: <m>N<sub>b</sub></m> = 2048 would give it 4.1.</li>
+7.9, 65, 150 and 230 lines. Mode 1 clears four nearly twice over; at <m>N<sub>b</sub></m> = 1024 it would
+have 2.0, and the line flags it.</li>
 <li><b>Left at T.</b> Mode 1 decays at <m>ζω<sub>n</sub></m> = 0.0174 × 6.95 = 0.121 s<sup>−1</sup>, so
-<m>e<sup>−0.121 × 53.9</sup></m> = <m>e<sup>−6.50</sup></m> = 0.15 % is left at the block's end: under 1 %, no
-leakage, and the faster modes have long gone. With the exponential window at 5 %,
-<m>τ<sub>w</sub></m> = 53.9/ln 20 = 18.0 s would add <m>Δζ</m> = 1/(18.0 × 6.95) = 0.0080 to mode 1, nearly
-half its own 0.0174.</li>
+<m>e<sup>−0.121 × 204.8</sup></m> = <m>e<sup>−24.7</sup></m> of it is left at the block's end: nothing, and no
+leakage. The hammer waits ln 1000/0.121 = 57 s, until mode 1 is down to 0.1 %, before it may strike again. An
+exponential window falling to 5 % at this block's end would have <m>τ<sub>w</sub></m> = 204.8/ln 20 = 68.4 s,
+and add <m>Δζ</m> = 1/(68.4 × 6.95) = 0.0021 to mode 1, 12 % of its own: a long block needs little window.</li>
 <li><b>The hammer.</b> A 50 ms pulse is flat to about 1/0.05 = 20 Hz, its first zero at 30 Hz. At the top
-mode, 5.956 Hz, its spectrum is down 0.73 dB: the table rounds every mode's level to 0 dB but that one's to
-−1 dB.</li>
+mode, 5.956 Hz, its spectrum is down 0.73 dB: a blow this long puts nearly as much into every mode.</li>
 <li><b>The reference.</b> Mode 2's shape is (1, 1, 0, −1) (largest entry 1): <m>m<sub>3</sub></m> is a node.
 At <m>m<sub>4</sub></m> every mode moves, so the column finds all four; the first trial moves the hammer to
 <m>m<sub>3</sub></m>, and mode 2 is gone.</li>
@@ -287,22 +328,21 @@ at 1.105 Hz.</li>
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up a test of the uniform 4-mass chain (Things to try, top left).</p>
+<p>Each of these sets up a test and starts it (Things to try, under the test's boxes); a prediction is
+asked once you have handled the chain.</p>
 <!--TRIALS-->
-<p>And one by hand: turn the anti-alias filter off and raise the stiffness on the Simulation page until
-the top mode is above Nyquist (untick <m>f<sub>s</sub></m> Auto first). It appears at
-<m>|f − f<sub>s</sub>|</m>, at the wrong frequency.</p>
 <takeaways>
 <li>A measured FRF is an estimate: sampling, blocks, windows, noise and averaging each leave their mark, and the coherence says how much to trust each line.</li>
-<li>Resolution comes from the block's length: aim for two or more lines across each half-power width, <m>2ζf<sub>n</sub>T</m> ≥ 2.</li>
-<li>H1 for noise on the response (antiresonances), H2 for noise on the force (resonances).</li>
+<li>Resolution comes from the block's length: four or more lines across each half-power width, <m>2ζf<sub>n</sub>T</m> ≥ 4.</li>
+<li>H1 for noise on the response (antiresonances), H2 for noise on the force (a shaker's resonances).</li>
 <li>Leakage and windows both widen peaks, so both read as extra damping; an exponential window's share, <m>1/τ<sub>w</sub>ω<sub>n</sub></m>, can be taken off exactly.</li>
-<li>Filter before sampling, or a mode above Nyquist shows up as a false one below it.</li>
+<li>The same anti-alias filter on every channel cancels out of the FRF; the band is set by the modes.</li>
 <li>A shaker's force drops at every resonance; the gauge at the structure keeps the FRF right, but the force channel is weakest there.</li>
 <li>One reference misses the modes with a node there and can't split close modes; several references, and a fit across them all, can.</li>
 <li>Curve fitting turns the FRFs into poles and shapes; the stabilization diagram separates the physical poles from the fit's.</li>
+<li>MPC and MPD say how complex a shape is; with damping that isn't proportional, a real-mode fit misses the FRF and the shapes.</li>
 <li>If the FRF changes with the force level, the structure is nonlinear and its modal parameters belong to that level.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m chain_i matrices x Omega H accelerance H_jk test_block block_spectra spectra_G H1 gamma2 w_window hammer omega_n omega_d zeta half_power lambda residue residuals psi modal_const MAC m_sensor shaker friction</notation>
+<notation>m chain_i matrices x Omega H accelerance H_jk test_block block_spectra spectra_G H1 gamma2 w_window hammer omega_n omega_d zeta half_power lambda residue residuals psi modal_const MAC mpc m_sensor shaker friction</notation>
 <reading>ewins mcconnell-varoto brandt</reading>

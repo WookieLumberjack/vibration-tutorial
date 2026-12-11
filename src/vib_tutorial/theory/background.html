@@ -153,7 +153,7 @@ proportional damping each <m>q<sub>r</sub></m> is its own damped oscillator. Wit
 off-diagonal terms of <m>C<sub>m</sub></m> make each <m>q<sub>r</sub></m> push on the others, and you see
 motion move from one curve to another.</li>
 <li><b>State-space:</b> the complex modes' coordinates, which stay independent for <i>any</i> damping (the
-<a href="page:complex_page#state-space-coordinates">Complex modes</a> page, later).</li>
+<a href="page:state_page#complex-form">State-space modes</a> page, earlier).</li>
 </ul>
 <p>This is also how any free vibration is worked out by hand: project the starting state onto the modes,</p>
 <eq>q_r(0) = \varphi_r^{\mathsf T} M x(0), \qquad \dot q_r(0) = \varphi_r^{\mathsf T} M \dot x(0)</eq>
@@ -316,9 +316,15 @@ solved exactly, in first-order (state-space) form with <m>z = [x, ẋ]</m>:</p>
 damping the eigenvectors are the real shapes <m>φ</m>. Otherwise they are complex: each mass gets an amplitude
 <i>and a phase</i>, peaks at its own time, and the nodes drift, so the motion looks partly like a wave
 traveling along the chain. This is physics, not an artifact of the solver. <i>Method → State-space</i> on the
-<i>Modal analysis</i> tab shows these modes; the <a href="page:complex_page">Complex modes</a> page, later,
-explains them (why there are <m>2N</m> eigenvalues, what a real or overdamped root is, how to release
-one).</p>
+<i>Modal analysis</i> tab shows these modes; the <a href="page:state_page#eigen">State-space modes</a> page,
+earlier, explains them (why there are <m>2N</m> eigenvalues, what a real or overdamped root is, how to release
+one), and the <a href="page:test_page#complex-modes">Virtual modal test</a>, later still, measures how complex
+a shape is.</p>
+<p>A root can be real outright. Take the spring to the ground away and leave its damper: the chain can slide as
+one body, nothing pulling it back, so <m>Σm v̇ = −c<sub>1</sub>v</m>. Pushed, it coasts to a new place as its
+velocity dies away, at a real root close to <m>λ = −c<sub>1</sub>/Σm</m> (the springs flex a little, as long
+as the damper is light against them), a time constant of about <m>Σm/c<sub>1</sub></m>, and its other roots
+stay in pairs.</p>
 
 <h3><a name="damper-sweep"></a>One damper, from nothing to rigid</h3>
 <p>The table above stops at <m>c<sub>1</sub></m> = 50 N·s/m. The <i>Damping</i> tab carries on: pick a damper
@@ -341,6 +347,10 @@ stiffest.</p>
 <p>The approximation can't see any of this. It counts the damper as stretching as it does in the undamped mode,
 so its <m>ζ</m> climbs in proportion to <m>c<sub>1</sub></m> forever. At 200 N·s/m it gives mode 1 0.758
 against the exact 0.082, nine times too high, and mode 2 1.70 (overdamped, it says) against 0.076.</p>
+<p>Where a damper sits matters as much. Put the 20 N·s/m damper between <m>m<sub>3</sub></m> and
+<m>m<sub>4</sub></m> instead, alone: the approximation gives mode 4 <m>ζ</m> = 0.17, the exact mode 0.017, ten
+times less. The undamped mode 4 stretches that damper hard; the exact one moves <m>m<sub>3</sub></m> and
+<m>m<sub>4</sub></m> nearly together and shakes the masses below, so the damper hardly works.</p>
 
 <h3><a name="worked-example"></a>A worked example: the page as it opens</h3>
 <p>The page opens on four 1 kg masses joined by 400 N/m springs and 2 N·s/m dampers, the first to the wall.</p>
@@ -388,4 +398,4 @@ to look for.</p>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
 <notation>m x f omega_n zeta omega_d tau delta Q Omega H X chain_i N_dof matrices identity phi_i omega_i q C_m gamma_step R ritz g flex omega_ii alpha_beta energies V_theta x_g ones N_1 Gamma_r absorber mu friction F_s state lambda</notation>
-<reading>inman rao den-hartog</reading>
+<reading>inman rao den-hartog adhikari</reading>

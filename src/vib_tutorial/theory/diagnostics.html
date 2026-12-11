@@ -141,14 +141,14 @@ spectrum is rich in harmonics, as a cracked tooth's is in sidebands.</li>
 <p>A fatigue crack grows across a shaft from its surface, often where the bending stress is highest, at
 a shoulder or a shrink fit. Its depth from the surface is <m>a<sub>c</sub></m>, up to half the shaft's
 diameter.</p>
-<p><b>A hinge.</b> Where it is open, the crack lets the shaft's slope jump across it: <m>Δθ = κM<sub>b</sub></m>
-under a bending moment <m>M<sub>b</sub></m>. Its compliance <m>κ</m> comes from fracture mechanics (Dimarogonas
+<p><b>A hinge.</b> Where it is open, the crack lets the shaft's slope jump across it: <m>Δθ = CM<sub>b</sub></m>
+under a bending moment <m>M<sub>b</sub></m>. Its compliance <m>C</m> comes from fracture mechanics (Dimarogonas
 and Papadopoulos <cite>dimarogonas-papadopoulos</cite>). Cut the crack into strips across its front, each an
 edge crack in a strip as tall as the shaft there, and add up the energy each releases as the crack grows, from
 its stress intensity factor <m>K<sub>I</sub></m>. Bending that pulls the mouth open (the moment along the
 crack's front) loads every strip. Bending across it loads one half in tension and the other in compression. So
 the crack gives far more one way. For a crack 40% through the Jeffcott rotor's 10 mm shaft,
-<m>κ<sub>o</sub> = 1.45 × 10<sup>−4</sup></m> rad/(N·m) opening it, and <m>κ<sub>a</sub> =
+<m>C<sub>o</sub> = 1.45 × 10<sup>−4</sup></m> rad/(N·m) opening it, and <m>C<sub>a</sub> =
 0.60 × 10<sup>−4</sup></m> across. The figure across counts the strips on the compressed half too, as though
 open. That holds only while the bending that opens the crack (on a horizontal rotor, the weight's) keeps the
 whole front in tension.</p>
@@ -156,8 +156,8 @@ whole front in tension.</p>
 crack per unit of each station's displacement with the shaft whole, and <m>k<sub>h</sub></m> the shaft's
 stiffness against a jump in slope there. The hinge carries the same moment as the shaft, in series, and has
 no mass of its own, so it follows the stations at once. Put back, it takes</p>
-<eq>\frac{b_h b_h^{\mathsf{T}}\,\kappa}{1 + \kappa k_h}</eq>
-<p>off the stations' stiffness: nothing for a crack with no compliance (<m>κ</m> = 0), and
+<eq>\frac{b_h b_h^{\mathsf{T}}\,C}{1 + C k_h}</eq>
+<p>off the stations' stiffness: nothing for a crack with no compliance (<m>C</m> = 0), and
 <m>b<sub>h</sub>b<sub>h</sub><sup>T</sup>/k<sub>h</sub></m> for a free hinge. Open, the crack makes an
 <a href="page:stability_page#asymmetric">asymmetric shaft</a>, its two axes along and across the mouth,
 softened.</p>

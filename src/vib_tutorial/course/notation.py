@@ -763,14 +763,6 @@ SYMBOLS = (
         "non-proportional-damping",
     ),
     Symbol(
-        "a_sr",
-        "a<sub>sr</sub>",
-        "how much of undamped mode s a complex mode r holds, to first order in the damping",
-        "–",
-        "complex_page",
-        "complex-shapes",
-    ),
-    Symbol(
         "psi",
         "ψ<sub>r</sub>",
         "complex mode r's exact shape: the displacements of the state matrix's eigenvector [ψ; λψ]",
@@ -793,16 +785,8 @@ SYMBOLS = (
         "modal phase collinearity (1 real, 0 spread evenly) from the sums s<sub>xx</sub>, s<sub>yy</sub>, "
         "s<sub>xy</sub>; mean phase deviation, the entries' angles θ<sub>j</sub> from the best-fit line",
         "–, °",
-        "complex_page",
-        "how-complex",
-    ),
-    Symbol(
-        "C_p",
-        "C<sub>p</sub>",
-        "the proportional approximation's damping matrix, MΦ diag(C<sub>m</sub>) ΦᵀM",
-        "N·s/m",
-        "complex_page",
-        "ignoring-it",
+        "frame_page",
+        "complex",
     ),
     Symbol(
         "rho_shape",
@@ -2080,8 +2064,7 @@ SYMBOLS = (
         "MAC",
         "modal assurance criterion: how alike two mode shapes are, 0 to 1",
         "–",
-        "complex_page",
-        "how-complex",
+        "coupling_page",
     ),
     Symbol("psd", "G, S", "power spectral density (one-sided G)", "unit²/Hz", "signals_page", "scaling"),
     Symbol("sigma", "σ", "RMS (standard deviation) of a random response", "as the response", "random_page"),
@@ -2963,9 +2946,9 @@ SYMBOLS = (
     ),
     Symbol(
         "crack",
-        "a<sub>c</sub>, β<sub>c</sub>, M<sub>b</sub>, Δθ, κ, κ<sub>o</sub>, κ<sub>a</sub>, K<sub>I</sub>",
+        "a<sub>c</sub>, β<sub>c</sub>, M<sub>b</sub>, Δθ, C, C<sub>o</sub>, C<sub>a</sub>, K<sub>I</sub>",
         "a crack's depth from the surface and its mouth's angle from the mark; the bending moment there and "
-        "the jump in slope it opens, Δθ = κM<sub>b</sub>; the compliance, opening the crack and across it; the "
+        "the jump in slope it opens, Δθ = CM<sub>b</sub>; the compliance, opening the crack and across it; the "
         "stress intensity factor at its front",
         "m, rad, N·m, rad, rad/(N·m), Pa·√m",
         "diagnostics_page",

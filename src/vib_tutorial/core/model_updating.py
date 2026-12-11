@@ -302,7 +302,7 @@ class Residuals:
 
 def _realized(psi: np.ndarray, phi: np.ndarray) -> np.ndarray:
     """A complex test shape turned onto its best-fit line and scaled onto a real model shape."""
-    from .complex_modes import complexity
+    from .identification import complexity
 
     real = (psi * np.exp(-1j * complexity(psi).angle)).real
     den = float(real @ real)

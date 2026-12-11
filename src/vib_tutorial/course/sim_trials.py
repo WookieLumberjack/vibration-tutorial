@@ -517,6 +517,90 @@ def _best_damper_spec(rng: np.random.Generator) -> Question:
     )
 
 
+def _approx_zeta(rng: np.random.Generator) -> Question:
+    c = pick(rng, (5, 10, 20))
+    r = int(pick(rng, (1, 2, 3, 4)))
+    e = int(pick(rng, (1, 2, 3, 4)))  # the damper's element
+    system = ChainSystem(np.ones(4), np.full(4, 400.0), np.zeros(4))
+    mode = modal_analysis(system).modes[r - 1]
+    phi = np.round(mode.shape_mass_normalized, 3)
+    w = rounded(mode.omega_n)
+    lower = phi[e - 2] if e > 1 else 0.0
+    stretch = phi[e - 1] - lower
+    if abs(stretch) <= 0.05:
+        return _approx_zeta(rng)
+    zeta = c * stretch**2 / (2 * w)
+    ends = (
+        f"φ<sub>{e - 1}</sub> = {sig(lower, 6)} and φ<sub>{e}</sub> = {sig(phi[e - 1], 6)}"
+        if e > 1
+        else f"φ<sub>1</sub> = {sig(phi[0], 6)} (the ground still)"
+    )
+    return Question(
+        f"The default chain with a single damper, c = {sig(c, 6)} N·s/m on element {e}. Its undamped mode {r} "
+        f"(mass-normalized) has {ends}, at ω = {number(w)} rad/s. What ζ does the proportional approximation give it?",
+        zeta,
+        f"ζ ≈ φᵀCφ/2ω, and a single damper's φᵀCφ is c times its stretch squared: {sig(c, 6)} × ({number(stretch)})² / "
+        f"(2 × {number(w)}) = {number(zeta)}. Whether the exact mode agrees depends on how much the damper "
+        "changes the shape.",
+        tolerance=0.03,
+        setup=dict(dampers=tuple(float(c) if i == e - 1 else 0.0 for i in range(4))),
+    )
+
+
+def _drift_time(rng: np.random.Generator) -> Question:
+    n = int(pick(rng, (2, 3, 4)))
+    m = pick(rng, (0.5, 1, 2))
+    c1 = pick(rng, (1, 2, 5, 10))
+    tau = n * m / c1
+    return Question(
+        f"A chain of {n} masses of {sig(m, 6)} kg has no spring to the ground, only a damper of {sig(c1, 6)} N·s/m "
+        "there. Pushed, it slides to a new position as its velocity dies away. With what time constant?",
+        tau,
+        f"Moving together, the chain is its whole mass on the ground damper: m<sub>total</sub>v' = −c<sub>1</sub>v, a "
+        f"real root λ = −c<sub>1</sub>/Σm, τ = Σm/c<sub>1</sub> = {number(n * m)}/{sig(c1, 6)} = {number(tau)} s.",
+        unit="s",
+    )
+
+
+def _made_proportional(rng: np.random.Generator) -> Question:
+    return Question(
+        "A chain with a single damper has complex modes. Its dampers are replaced by ones proportional to its springs "
+        "(c<sub>i</sub> = βk<sub>i</sub>). What becomes of its exact modes' shapes?",
+        0,
+        "They become real, the undamped shapes: with C = βK, ΦᵀCΦ is diagonal, the modes don't couple, and every "
+        "mass moves in phase or in antiphase.",
+        choices=("They become the real undamped shapes", "They stay as complex as they were", "They grow more complex"),
+        why=(
+            "",
+            "The single damper made them complex. With C = βK, ΦᵀCΦ is diagonal and the modes are the real "
+            "undamped ones.",
+            "Proportional damping couples no modes: the shapes come out real, every mass in phase or in antiphase.",
+        ),
+        setup=dict(dampers=(20.0, 0.0, 0.0, 0.0)),
+        predict=True,
+    )
+
+
+def _damper_at_top(rng: np.random.Generator) -> Question:
+    return Question(
+        "A single 20 N·s/m damper between m3 and m4 of the default chain. How does the proportional approximation's ζ "
+        "of mode 4 compare with the exact one?",
+        0,
+        "About ten times too high (0.17 against 0.017): the approximation counts the damper's stretch in the "
+        "undamped mode 4, but in the exact mode m3 and m4 move nearly together, so the damper hardly works.",
+        choices=("Far too high", "About right", "Far too low"),
+        why=(
+            "",
+            "The approximation counts the damper's stretch in the undamped mode 4, but in the exact mode m3 and m4 "
+            "move nearly together, so the damper hardly works.",
+            "The approximation keeps the undamped shape, which stretches the damper hard. The exact mode avoids "
+            "stretching it, so it's the exact ζ that's lower.",
+        ),
+        setup=dict(dampers=(0.0, 0.0, 0.0, 20.0), damping_tab=True),
+        predict=True,
+    )
+
+
 PROBLEMS = tuple(
     Problem(key, title, "sim_page", f"See {page_link('sim_page', anchor, section)}{more}.", make)
     for key, title, anchor, section, more, make in (
@@ -595,6 +679,31 @@ PROBLEMS = tuple(
             ": what sets the absorber's spring, and what its swing?",
             _absorber_spec,
         ),
+        (
+            "approx-zeta",
+            "The approximation's ζ",
+            "non-proportional-damping-and-coupling",
+            "Non-proportional damping",
+            "",
+            _approx_zeta,
+        ),
+        (
+            "made-proportional",
+            "Predict: make it proportional",
+            "exact-damped-modes-are-complex",
+            "Exact damped modes are complex",
+            "",
+            _made_proportional,
+        ),
+        (
+            "drift-time",
+            "A chain that slides",
+            "exact-damped-modes-are-complex",
+            "Exact damped modes are complex",
+            ": a real root",
+            _drift_time,
+        ),
+        ("damper-at-top", "Predict: a damper at the top", "damper-sweep", "One damper", "", _damper_at_top),
     )
 )
 

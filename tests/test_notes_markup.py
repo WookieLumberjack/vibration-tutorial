@@ -138,7 +138,6 @@ RESERVED_PENDING = {
     ("η", "ppf"),  # Active control: the PPF filter's output
     ("Γ", "gamma_fn"),  # Fatigue: the gamma function
     ("κ", "duffing"),  # Duffing: the first-harmonic stiffness κ(a)
-    ("κ", "crack"),  # Machinery diagnostics: a crack's compliance
     ("J", "updating"),  # Model updating: the sensitivity (Jacobian)
     ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
     ("g", "nl_element"),  # Nonlinearity & forces: a gap's clearance

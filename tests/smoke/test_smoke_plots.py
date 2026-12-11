@@ -465,13 +465,12 @@ def test_no_legend_hides_data(main_window):
 
 
 def test_a_mode_swinging_on_its_own_runs_at_30_frames_a_second(main_window, app):
-    """A mode swing (a cycle a second or two) frames every SWING_MS, not FRAME_MS: Coupling's and Complex modes'
-    swings (the mounts' box, the Frame builder and the Rotor builder are live now, at FRAME_MS) (#409
+    """A mode swing (a cycle a second or two) frames every SWING_MS, not FRAME_MS: Coupling's
+    swing (the mounts' box, the Frame builder and the Rotor builder are live now, at FRAME_MS) (#409
     P-18)."""
     from vib_tutorial.gui.frame_loop import FRAME_MS, SWING_MS
 
     w = main_window
     assert w.coupling_page.findChild(type(w.coupling_page.shapes.swing_loop)).loop.frame_ms == SWING_MS
-    assert w.complex_page.swing.loop.frame_ms == SWING_MS
     assert w.mounts_page.loop.frame_ms == FRAME_MS and w.rotor_builder_page.loop.frame_ms == FRAME_MS
     assert w.frame_page.loop.frame_ms == FRAME_MS

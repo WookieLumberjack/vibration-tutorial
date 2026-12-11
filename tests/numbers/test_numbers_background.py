@@ -17,6 +17,7 @@ from vib_tutorial.core import (
     modal_energies,
     transmissibility,
 )
+from vib_tutorial.core.model import state_space
 
 
 def peaks(system: ChainSystem, dof: int, scale: float, lo: float = 0.5, hi: float = 8.0) -> list[float]:
@@ -344,3 +345,16 @@ def test_background_one_damper_from_nothing_to_rigid():
     )
     assert len(damped) == 3 and max(abs(a / b - 1) for a, b in zip(damped, held)) < 0.004
     assert "within 0.4 %" in stiff.note
+
+
+def test_a_damper_at_the_top_and_a_chain_that_slides():
+    """One 20 N·s/m damper between m3 and m4: the approximation's ζ of mode 4 ten times the exact one; and a chain
+    with only a damper to the ground slides at a real root close to −c₁/Σm."""
+    top = modal_analysis(ChainSystem(np.ones(4), np.full(4, 400.0), np.array([0.0, 0.0, 0.0, 20.0]))).modes[3]
+    assert top.damped is not None
+    assert top.zeta_modal == pytest.approx(quoted("background", "0.17"), abs=5e-3)
+    assert top.damped.zeta == pytest.approx(quoted("background", "0.017"), abs=5e-4)
+    free = ChainSystem(np.ones(3), np.array([0.0, 400.0, 400.0]), np.array([2.0, 0.0, 0.0]))
+    lam = np.linalg.eigvals(state_space(free)[0])
+    real = lam[np.abs(lam.imag) < 1e-9]
+    assert np.min(np.abs(real + 2.0 / 3.0)) < 0.01 * 2.0 / 3.0  # close to −c₁/Σm

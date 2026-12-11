@@ -16,7 +16,6 @@ from vib_tutorial.core import (
 
 def test_modal_test_worked_example():
     from vib_tutorial.core import impact_spectrum
-    from vib_tutorial.core.measurement import suggested_fs
 
     chain = ChainSystem.uniform(4)  # 1 kg, 400 N/m, 2 N·s/m
     modes = [m.damped for m in modal_analysis(chain).modes]
@@ -61,24 +60,22 @@ def test_modal_test_worked_example():
         ],
         abs=5e-4,
     )
-    from vib_tutorial.core.measurement import AA_CUTOFF, Processing
+    from vib_tutorial.core.measurement import Processing
+    from vib_tutorial.core.signals import FILTER_RATIO
+    from vib_tutorial.view_models.live_modal_test import CLEARANCE, sample_rate
 
-    assert 100 * AA_CUTOFF == quoted("modal_test", "80 %")
-    assert AA_CUTOFF == quoted("modal_test", "0.8")
-    assert 2 / AA_CUTOFF == quoted("modal_test", "2.5")  # fs = 2.5 f_max
-    assert 100 / quoted("modal_test", "2.56") * 2 == pytest.approx(
-        quoted("modal_test", "78 %"), abs=0.5
-    )  # the analyzers' 2.56
+    assert FILTER_RATIO == quoted("modal_test", "2.56") and CLEARANCE == quoted("modal_test", "1.25")
     assert 100 * Processing().exp_end == quoted("modal_test", "5 %")
-    fs = suggested_fs(modal_analysis(chain))
-    assert fs >= quoted("modal_test", "1.25") * 5.956 * 2 / 0.8
-    assert (1.25 * 5.956 * 2 / 0.8, fs, fs / 2, 0.8 * fs / 2) == pytest.approx(
-        (quoted("modal_test", "18.6"), 19.0, quoted("modal_test", "9.5"), quoted("modal_test", "7.6")), abs=0.05
+    result = modal_analysis(chain)
+    fs = sample_rate(result)
+    assert (CLEARANCE * FILTER_RATIO * 5.982, fs, fs / FILTER_RATIO) == pytest.approx(
+        (quoted("modal_test", "19.1"), 20.0, quoted("modal_test", "7.81")), abs=0.05
     )
-    T = 1024 / fs
-    assert (T, 1 / T, 10 * T / 60) == pytest.approx(
-        (quoted("modal_test", "53.9"), quoted("modal_test", "0.0186"), 9.0), abs=0.05
+    T = 4096 / fs
+    assert (T, 1000 / T, 5 * T / 60, 5 * T / 30) == pytest.approx(
+        (quoted("modal_test", "204.8"), quoted("modal_test", "4.88"), 17, 34), abs=0.5
     )
+    assert 1000 / T == pytest.approx(4.88, abs=0.005)
     widths = [2 * d.zeta * d.fn_hz for d in modes]
     assert widths == pytest.approx(
         [
@@ -89,34 +86,37 @@ def test_modal_test_worked_example():
         ],
         rel=4e-3,
     )
-    assert [b * T for b in widths] == pytest.approx(
-        [
-            quoted("modal_test", "2.07"),
-            quoted("modal_test", "17.2"),
-            quoted("modal_test", "40.3"),
-            quoted("modal_test", "60.6"),
-        ],
-        rel=3e-3,
-    )
-    assert widths[0] * 2048 / fs == pytest.approx(quoted("modal_test", "4.1"), abs=0.05)
+    lines = [b * T for b in widths]
+    assert lines == pytest.approx([quoted("modal_test", "7.9"), 65, 150, 230], rel=0.025)  # two figures
+    assert widths[0] * 1024 / fs == pytest.approx(quoted("modal_test", "2.0"), abs=0.05)
     decay = modes[0].zeta * w[0]
+    assert (decay, decay * T) == pytest.approx((quoted("modal_test", "0.121"), quoted("modal_test", "24.7")), abs=5e-3)
     assert math.exp(-decay * T) * 100 < quoted("modal_test", "1 %")  # no leakage
-    assert (decay, decay * T, math.exp(-decay * T) * 100) == pytest.approx(
-        (quoted("modal_test", "0.121"), quoted("modal_test", "6.50"), quoted("modal_test", "0.15 %")), abs=5e-3
+    from vib_tutorial.core.measurement import SETTLE_TOL, settle_time
+
+    assert 100 * SETTLE_TOL == quoted("modal_test", "0.1 %")
+    assert settle_time(result) == pytest.approx(math.log(1000) / decay) and math.log(1000) / 0.121 == pytest.approx(
+        57, abs=0.5
     )
     tau_w = T / math.log(20)
-    assert (tau_w, 1 / (tau_w * w[0])) == pytest.approx(
-        (quoted("modal_test", "18.0"), quoted("modal_test", "0.0080")), abs=0.05
+    dz = 1 / (tau_w * w[0])
+    assert (tau_w, dz, 100 * dz / modes[0].zeta) == pytest.approx(
+        (quoted("modal_test", "68.4"), quoted("modal_test", "0.0021"), quoted("modal_test", "12 %")), abs=0.5
     )
-    assert 1 / (tau_w * w[0]) == pytest.approx(quoted("modal_test", "0.0080"), abs=5e-5)
+    assert dz == pytest.approx(0.0021, abs=5e-5)
+    # the fourth trial's short block under the exponential window
+    short = 256 / fs
+    tau_s = short / math.log(20)
+    dz_s = 1 / (tau_s * w[0])
+    assert (short, tau_s) == pytest.approx((quoted("modal_test", "12.8"), quoted("modal_test", "4.27")), abs=5e-3)
+    assert dz_s == pytest.approx(quoted("modal_test", "0.0337"), abs=5e-5)
+    assert 100 * dz_s / modes[0].zeta == pytest.approx(quoted("modal_test", "194 %"), abs=0.5)
     pulse = quoted("modal_test", "0.05")  # the hammer's 50 ms
     levels = 20 * np.log10(impact_spectrum(pulse, np.array([d.fd_hz for d in modes])))
     assert levels[3] == pytest.approx(-quoted("modal_test", "0.73"), abs=0.005)
-    assert [round(v) + 0 for v in levels] == [0, 0, 0, -1]
     assert impact_spectrum(pulse, np.array([quoted("modal_test", "1.5") / pulse]))[0] == pytest.approx(
         0.0, abs=1e-12
     )  # its first zero
-    result = modal_analysis(chain)
     assert np.abs(result.modes[1].shape) == pytest.approx([1, 1, 0, 1], abs=1e-9)
     assert min(abs(m.shape[3]) for m in result.modes) > 0.3  # every mode moves at m4
     shape = np.array([quoted("modal_test", "0.347"), quoted("modal_test", "0.653"), quoted("modal_test", "0.879"), 1.0])
@@ -135,3 +135,35 @@ def test_modal_test_worked_example():
     assert (abs(1 / (1 + 1.24j)), abs(1 / (1 + armature * accel * 1j))) == pytest.approx(
         (quoted("modal_test", "0.63"), quoted("modal_test", "0.63")), abs=5e-3
     )
+
+
+def test_one_damper_at_the_base_complex_against_real_modes():
+    """The eighth trial, run live to its averages: complex modes fit (MAC 1, the FRF missed by 0.2 %), mode 3 the most
+    complex; real modes miss the FRF by 7 % and read mode 3's shape at a MAC of 0.70."""
+    import re
+    from dataclasses import replace
+
+    from vib_tutorial.course.modal_test_trials import TRIALS
+    from vib_tutorial.view_models import modal_test as v
+
+    state = next(t for t in TRIALS if t.name.startswith("One damper at the base"))
+    s = v.resolve(state, state.chain())
+    live = v.live(s)
+    while not live.done:
+        live.advance(50.0)
+
+    def miss(view: v.ModesView) -> float:
+        found = re.search(r"misses the measured FRF by ([0-9.]+) %", view.note)
+        assert found is not None
+        return float(found.group(1))
+
+    fit = v.modes_view(live, s)
+    assert [r[7][0] for r in fit.rows] == ["1"] * 4
+    assert miss(fit) == quoted("modal_test", "0.2 %")
+    mpc = [float(r[8][0]) for r in fit.rows]
+    assert max(range(4), key=lambda k: -mpc[k]) == 2 and mpc[2] == quoted("modal_test", "0.2")
+    mpd = quoted("modal_test", "28.8")
+    assert v.shape_view(fit, 3).title.endswith(f"MPD {mpd}°")
+    real = v.modes_view(live, replace(s, real=True))
+    assert miss(real) == quoted("modal_test", "7 %")
+    assert float(real.rows[2][7][0]) == pytest.approx(quoted("modal_test", "0.70"), abs=0.005)

@@ -113,7 +113,7 @@ def test_hidden_pages_take_a_new_chain_and_a_new_theme(app, main_window):
         app.processEvents()
         w.set_theme("Dark")
         w.set_theme("Light")
-    for page in (w.complex_page, w.random_page, w.oma_page, w.test_page, w.updating_page):
+    for page in (w.random_page, w.oma_page, w.test_page, w.updating_page):
         w.pages.setCurrentWidget(page)  # each catches up when it shows
         app.processEvents()
     w.sim_page.params.dof.setValue(dof)

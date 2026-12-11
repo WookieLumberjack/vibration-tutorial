@@ -230,11 +230,6 @@ COURSE = (
             ),
             ("frf_page", "FRF matrix", "every receptance H<sub>jk</sub>, and how the modes add up to it"),
             (
-                "complex_page",
-                "Complex modes",
-                "when damping makes the modes complex, and what the usual approximation misses",
-            ),
-            (
                 "mounts_page",
                 "Rigid body on mounts",
                 "a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them",
@@ -566,7 +561,6 @@ PAGE_TITLES = {
     "rigid_body_page": "3D rigid body page",
     "sim_page": "Simulation page",
     "frf_page": "FRF matrix page",
-    "complex_page": "Complex modes page",
     "mounts_page": "Rigid body on mounts page",
     "continuum_page": "Continuous systems page",
     "coupling_page": "Modal coupling page",
@@ -613,7 +607,6 @@ PAGE_CLASSES = {
     "state_page": "state_space.StateSpacePage",
     "rigid_body_page": "rigid_body.RigidBodyPage",
     "frf_page": "frf_matrix.FrfMatrixPage",
-    "complex_page": "complex_modes.ComplexModesPage",
     "mounts_page": "rigid_mounts.MountsPage",
     "coupling_page": "modal_coupling.ModalCouplingPage",
     "cms_page": "substructuring.SubstructuringPage",

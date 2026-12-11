@@ -8,7 +8,6 @@ The pages in the order the app's tabs take them.
 
 - [Simulation & modal analysis](#simulation--modal-analysis): one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction
 - [FRF matrix](#frf-matrix): every receptance H<sub>jk</sub>, and how the modes add up to it
-- [Complex modes](#complex-modes): when damping makes the modes complex, and what the usual approximation misses
 - [Rigid body on mounts](#rigid-body-on-mounts): a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them
 
 ## Simulation & modal analysis
@@ -259,42 +258,6 @@ plots (row: response, column: force), on shared axes so their sizes compare dire
 ![FRF matrix page: mode 4 left out of the sum; the end-to-end term H14 misses above 5 Hz](images/frf_matrix.png)
 
 ![Antiresonances tab: with k1 = 200 N/m, H23's modes 2 and 3 have constants of opposite sign, yet the undamped sum crosses zero twice between them, at 3.18 and 3.90 Hz](images/frf_antiresonances.png)
-
-## Complex modes
-
-The **Complex modes** page looks at what the damping does to the chain's modes. With proportional
-damping (Φ<sup>T</sup>CΦ diagonal: here, a damper per spring in proportion to it) every mode keeps its
-real, undamped shape; a damper on its own couples the modes, and the exact (state-space) shapes become
-complex: each mass peaks at its own time, and the nodes move. It follows the chain on the Simulation page.
-The mode looked at swings on its snapshots with its nodes marked, standing still or sliding, and *One damper
-at* gathers the chain's damping into one damper and slides it along the chain.
-
-- **The mode in the complex plane**: one arrow per mass, with the best-fit line, and its snapshots over
-  half a cycle: one shape, scaled, for a real mode; changing shape, the nodes wandering, for a complex one.
-- **How complex**: every mode's MPC (modal phase collinearity: 1 real, 0 spread evenly), MPD (mean
-  phase deviation from the best-fit line) and MAC with the undamped shape, and the phases' scatter
-  (*Phases* tab).
-- **The proportional approximation** (ζ = φ<sup>T</sup>Cφ/2ω, the off-diagonal terms dropped): its poles
-  against the exact ones in the table, its FRF against the exact one (*FRF*), and a *Free decay* from an
-  undamped mode's shape: exactly that mode with proportional damping, otherwise the damping hands some
-  of the motion to the others.
-- **Identification**: an FRF column with a little noise fitted by LSFD on the exact poles, with complex
-  modes and with real (normal) modes: their shapes' MAC with the exact ψ and the undamped φ, the
-  complex fit's MPC, and how far each fit's FRF misses.
-- **Chains to try** (loaded into the Simulation page): proportional dampers, one damper at the base, one
-  at the top, a strong damper that locks a joint (a mode overdamped), and a tuned mass damper's two close
-  modes. *Make it proportional* sets c<sub>i</sub> = βk<sub>i</sub>, keeping mode 1's ζ.
-
-![Complex modes page, the default chain with a single 20 N·s/m damper on spring 1: mode 3's arrows spread from their best-fit line (MPC 0.200, MPD 28.87°) and its eight snapshots change shape; the table gives mode 4's ζ as 0.0225 exact against the approximation's 0.0489 (+117 %); released in mode 3's undamped shape, 50.3 % of it reaches mode 2](images/complex_modes.png)
-
-With one damper at the base, mode 3 is the most complex: its masses' phases spread up to 54° from the
-best-fit line. The approximation puts mode 4's damping at twice the exact value, and a release in
-mode 3's undamped shape passes half of it to mode 2.
-
-Swept on the Simulation page's *Damping* tab, the same damper locks m1 to the base once it's stiff
-enough. Fitted with real modes, this chain's FRF misses by
-29 %, and mode 3's shape has a MAC of 0.51 with the exact one; with complex modes it misses by 0.28 %,
-the noise's share.
 
 ## Rigid body on mounts
 

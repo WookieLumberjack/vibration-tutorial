@@ -20,7 +20,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.complex_modes import complexity
+from ..core.identification import complexity
 from ..core.modal import ModalResult, mac_matrix, modal_analysis
 from ..core.model import ChainSystem
 from ..core.model_updating import (

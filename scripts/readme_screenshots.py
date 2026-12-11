@@ -431,6 +431,16 @@ def modal_extraction():
     save(w, "modal_extraction")
 
 
+def modal_test_complex():
+    """One damper at the base: the complex modes fitted, mode 3's shape spread off its line."""
+    from vib_tutorial.view_models.modal_test import TAB_MODES
+
+    w, page = _modal_test("One damper at the base: complex modes", TAB_MODES)
+    print(page.modes_note.text())
+    print(page.shape_plot.getPlotItem().titleLabel.text)
+    save(w, "modal_test_complex")
+
+
 def oma():
     w = window()
     p = w.oma_page
@@ -646,19 +656,6 @@ def random_statistics():
     w, page = _random("The base spring's force", 1200.0, TAB_STATISTICS)
     print(page.largest.text())
     save(w, "random_statistics")
-
-
-def complex_modes():
-    w = window()
-    page = w.complex_page
-    w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("One damper, at the base")
-    page.mode.setCurrentIndex(2)
-    page.tabs.setCurrentWidget(page.decay_tab)
-    settle()
-    print(page.readout.text())
-    print(page.decay_note.text())
-    save(w, "complex_modes")
 
 
 def model_updating():
@@ -1212,11 +1209,11 @@ SHOTS = [
     substructuring_compare,
     virtual_modal_test,
     modal_extraction,
+    modal_test_complex,
     oma,
     oma_ssi,
     random_vibration,
     random_statistics,
-    complex_modes,
     model_updating,
     model_updating_springs,
     test_planning,

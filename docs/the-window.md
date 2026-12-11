@@ -25,7 +25,7 @@ the next five are branches into application areas; the Appendix holds pages that
 
 1. **[One oscillator](one-oscillator.md).** Single oscillator, Pendulums, Vibration isolation and Forcing an oscillator.
 2. **[Equations](equations.md).** Deriving the equations and 3D rigid body.
-3. **[Modes](modes.md).** *Simulation & modal analysis* (the chain above), FRF matrix, Complex modes and Rigid body on mounts.
+3. **[Modes](modes.md).** *Simulation & modal analysis* (the chain above), FRF matrix and Rigid body on mounts.
 4. **[Building models](building-models.md).** Modal coupling, Substructuring (CMS) and Numerical integration.
 5. **[Continuous systems](continuous-systems.md).** Continuous systems and Frame builder.
 6. **[Signals and random](signals-and-random.md).** Signals & spectra and Random vibration.

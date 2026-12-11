@@ -227,8 +227,12 @@ between them.</p>
 <h3><a name="complex"></a>Complex modes</h3>
 <p>The state space's eigenvectors <m>ψ</m> are complex: each node has its own phase, so with a damper the
 nodes no longer pass through zero together (click its row on the <i>Formulations</i> tab and the frame
-swings in it), and the shape's points spread off a line in the complex plane (the <i>Formulations</i> tab; MPC 1 for a real mode, as the Complex modes page
-measured it). A heavy damper also moves the frequencies, which the conventional model's
+swings in it), and the shape's points spread off a line in the complex plane (the <i>Formulations</i> tab). The
+modal phase collinearity measures the spread: from the sums <m>s<sub>xx</sub> = Σ(Re ψ<sub>j</sub>)²</m>,
+<m>s<sub>yy</sub> = Σ(Im ψ<sub>j</sub>)²</m> and <m>s<sub>xy</sub> = Σ Re ψ<sub>j</sub> Im ψ<sub>j</sub></m>,
+<m>MPC = [(s<sub>xx</sub> − s<sub>yy</sub>)² + 4s<sub>xy</sub>²]/(s<sub>xx</sub> + s<sub>yy</sub>)²</m>
+<cite>pappa</cite>, 1 for a real mode, whose entries lie on a line, and 0 for entries spread evenly round the
+origin. The <a href="page:test_page#complex-modes">Virtual modal test</a>, later, measures it. A heavy damper also moves the frequencies, which the conventional model's
 <m>ζ<sub>r</sub></m> can't. A DOF with a damper on it and no mass (a torsion damper on a lumped beam's node)
 has a first-order row, <m>Cq̇ + Kq = f</m>: it adds a real root, a relaxation <m>e<sup>−t/τ</sup></m>, not a
 mode; so does an overdamped mode, two of them.</p>
