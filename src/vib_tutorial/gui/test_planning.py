@@ -1,909 +1,811 @@
-"""Test planning page: where to put a test's sensors, and what the chain does at one frequency (its ODS).
+"""Test planning page (#478 Phase 5): where to put a test's sensors, and what the chain does at one frequency, its
+operational deflection shape (ODS) built live as the chain runs.
 
-Left: the sensors (how many modes to target, how many sensors, how they're placed: effective independence,
-EfI weighted by the driving-point residue, evenly spaced, or by hand) and the operating point (a force on one
-mass at one frequency, and the reference sensor). Center: the target modes with the sensors on them, and the
-operational deflection shape beside the mode most like it. Right: EfI's eliminations step by step, the noise
-and spatial aliasing each placement leaves, the ODS's spectrum and each mode's share of it, and the Theory.
-The page follows the Simulation page's chain.
+The chain is the Simulation page's, followed when it changes there; it runs live under a sine force on one mass
+(`view_models/live_planning.LivePlanning`), and its m, k and c change as it runs, on its handles and in the boxes.
+Left: the sensors (how many target modes, how many sensors, how they're placed: effective independence, EfI
+weighted by the driving-point residue, evenly spaced, or by hand, a click on a mass's sensor spot), the operating
+point (the mass the force is on, its frequency, the reference sensor), the picked element, then the Things to try
+(their predictions asked once the reader has handled it). Center: the chain with its sensors and the reference,
+the picked mass's free body, the run's controls, the picked mass's and the reference's displacements, the ODS built
+so far beside the mode most like it, and the readout. Right: the Placement (the target modes with the sensors on
+them, EfI's eliminations, the placement against the methods', its auto-MAC), the ODS (every mass's response over
+frequency with the live ODS's dots at the drive, each mode's share) and the Theory.
+
+What the page shows is `view_models/planning.py`'s and `live_planning.py`'s; its trials, problems, tips and notes
+are `course/planning_trials.py`'s (no Qt). The controls are bound to the state (`PlanningState`) by
+`bindings.Bindings`, the hand-placed sensors kept from the chain's clicks; the chain is read from the run, so
+Defaults round-trips.
+
+Working on it: `tests/test_planning_page.py` (the page live: the drive, the grips, the sensors' clicks, the trials,
+Defaults), `test_live_planning.py` (the Qt-free run), `test_planning_view.py`, `test_readiness.py`.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import replace
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.modal import mac
+from ..core.modal import ModalResult
 from ..core.model import ChainSystem
-from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, number, pick
-from ..core.test_planning import (
-    METHODS,
-    Method,
-    Placement,
-    Quality,
-    at_phase,
-    ods,
-    ods_parts,
-    ods_spectrum,
-    place,
-    quality,
-    shares,
-    spectrum_grid,
-    undamped_modes,
+from ..core.test_planning import Method
+from ..course.planning_trials import (
+    AUTO_TIP,
+    CHAIN_TIP,
+    COMPARE_TIP,
+    FORCES_TIP,
+    NOTES_HTML,
+    ODS_TIP,
+    OPENING,
+    PARTS_TIP,
+    PROBLEMS,
+    SHAPES_TIP,
+    SPECTRUM_TIP,
+    STEPS_TIP,
+    TIPS,
+    TRACE_TIP,
+    TRIALS,
 )
-from ..course import planning_figures
-from ..course.links import load_notes, page_link
-from ..course.style import MAX_DOF, colors
-from ..course.trials_text import trials_html
+from ..course.style import MAX_DOF, colors, role
+from ..view_models import planning as view
+from ..view_models.free_body import ArrowScale
+from ..view_models.grips import Grip
+from ..view_models.planning import METHODS, SPEEDS, PlanningState, Table
+from ..view_models.text import fixed
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, settle_plots
-from .layouts import FlowLayout
-from .lesson import (
-    Form,
-    TrialBox,
-    column,
-    combo,
-    connect_all,
-    mark,
-    marker,
-    note_label,
-    plot,
-    readout_label,
-    set_quietly,
-    stack,
-    theory,
-    three_panes,
-)
+from . import chain_page, coalesce
+from .animation import MAX_SWING
+from .bindings import Bindings
+from .frame_loop import FrameLoop
+from .free_body_view import FreeBodyView
+from .layouts import ColumnScroll, FitColumns, wrapped
+from .lesson import Form, TrialBox, combo, mark, marker, note_label, plot, set_quietly, three_panes
+from .live_label import LiveLabel
+from .live_page import LivePage
+from .live_parts import ChangeMarks, run_row
+from .notes_view import NotesBrowser
+from .plots import SteadyRange, decimate
+from .random_chain_view import RandomChainView
+from .scrub import Scrub
 from .theming import add_legend
+from .transport import Transport
 
-TAB_PLACEMENT, TAB_NOISE, TAB_ODS, TAB_THEORY = range(4)
-UNIFORM = (1.0,) * 8
-SPRINGS = (1000.0,) * 8
-DAMPERS = (1.0,) * 8
+__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "TestPlanningPage"]
 
-
-def chain(masses=UNIFORM, stiffness=SPRINGS, damping=DAMPERS) -> ChainSystem:
-    return ChainSystem(np.array(masses, dtype=float), np.array(stiffness, dtype=float), np.array(damping, dtype=float))
-
-
-@dataclass(frozen=True)
-class PlanningTrial:
-    name: str
-    note: str
-    targets: int = 3
-    sensors: int = 3
-    method: Method = Method.EFI
-    hand: tuple[int, ...] = ()  # masses, from 0, for Method.HAND
-    force: int = 7  # the mass the operating force is on, from 0
-    hz: float = 1.0
-    reference: int = 7
-    tab: int = TAB_PLACEMENT
-    masses: tuple[float, ...] = UNIFORM
-    stiffness: tuple[float, ...] = SPRINGS
-    damping: tuple[float, ...] = DAMPERS
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
-    def system(self) -> ChainSystem:
-        return chain(self.masses, self.stiffness, self.damping)
-
-
-TRIALS = (
-    PlanningTrial(
-        "Three sensors by effective independence",
-        "Eight 1 kg masses on 1000 N/m springs, its first three modes (0.929, 2.755 and 4.487 Hz) the targets, "
-        "and three sensors. EfI starts from all eight and drops, in turn, masses 1, 6, 4, 7 and 3, each the one "
-        "that adds least to <m>det(ΦᵀΦ)</m>, leaving masses 2, 5 and 8: 10.5 % of all eight's Fisher information. "
-        "The modes' noise is 1.61, 1.55 and 1.29 times what eight sensors would give, and no two of them look "
-        "alike at the sensors (the auto-MAC's largest off-diagonal is 0.041).",
-        hz=0.929,
-    ),
-    PlanningTrial(
-        "Evenly spaced isn't as good",
-        "The same chain and targets with three sensors spread evenly, at masses 3, 5 and 8: 7.75 % of the Fisher "
-        "information, and modes 2 and 3 alike enough at the sensors that their MAC is 0.188. Effective "
-        "independence's 2, 5 and 8 differ by one sensor, moved one mass.",
-        method=Method.EVEN,
-        tab=TAB_NOISE,
-        hz=0.929,
-    ),
-    PlanningTrial(
-        "Sensors bunched at the ground",
-        "Three sensors on masses 1, 2 and 3, where every mode starts out the same way, as a sine's first quarter. "
-        "Modes 1 and 2 look nearly alike there (MAC 0.976): the fit can hardly tell them apart, the Fisher "
-        "information is 7.8 × 10⁻⁷ of eight sensors', and mode 1's noise is 240 times as large. That's spatial "
-        "aliasing.",
-        method=Method.HAND,
-        hand=(0, 1, 2),
-        tab=TAB_NOISE,
-        hz=0.929,
-        predict=Prediction(
-            "Three sensors for the chain's first three modes, put on the three masses nearest the ground. What goes "
-            "wrong?",
-            (
-                "Only the highest mode is lost",
-                "The sensors overload",
-                "Nothing: three sensors do for three modes",
-                "The modes look alike at the sensors, and the fit can't tell them apart",
-            ),
-            3,
-            why=(
-                "All three are measured, but near the ground every mode starts as a sine's first quarter: modes 1 and 2 look alike, MAC 0.976.",
-                'Near the ground the motion is smallest, if anything. The trouble is that the shapes look alike there.',
-                "Three can do, but only placed where the modes differ. Near the ground they all start alike, and the fit can't tell them apart.",
-                '',
-            ),
-        ),
-    ),
-    PlanningTrial(
-        "One sensor more",
-        "Effective independence with four sensors for the three targets keeps masses 2, 3, 5 and 8: the Fisher "
-        "information nearly doubles, to 19.9 %, and mode 2's noise falls from 1.55 to 1.23 times eight "
-        "sensors'. A spare sensor is cheap insurance against one that fails.",
-        sensors=4,
-        hz=0.929,
-    ),
-    PlanningTrial(
-        "An ODS at mode 2's frequency",
-        "The chain driven at mode 2's frequency, 2.755 Hz, by a force on mass 8. With 1 N·s/m dampers the mode "
-        "is lightly damped, and it is nearly the whole response: its share is 49.5 times the next largest, and "
-        "the ODS's MAC with it is 0.999. That's why ODSs are measured at the peaks.",
-        hz=2.755,
-        tab=TAB_ODS,
-        predict=Prediction(
-            "The lightly damped chain driven at exactly its second natural frequency. What does its operational "
-            "deflection shape look like?",
-            (
-                "An even mix of every mode",
-                "The static deflection under the force",
-                "Mode 1's, the largest",
-                "Mode 2's shape",
-            ),
-            3,
-            why=(
-                "At a lightly damped mode's frequency that mode is amplified far beyond the rest: 49.5 times the next.",
-                "That's the response at 0 Hz. At resonance mode 2 is amplified by its 1/2ζ and swamps the rest.",
-                'Mode 1 is largest near its own frequency. At 2.755 Hz mode 2 is on resonance and swamps it.',
-                '',
-            ),
-        ),
-    ),
-    PlanningTrial(
-        "Between two modes: a mix",
-        "Halfway between modes 1 and 2, at 1.842 Hz, the ODS is neither: its MAC is 0.734 with mode 1 and 0.249 "
-        "with mode 2 (the ODS tab's bars: mode 1's share is 0.86 of the ODS's largest, mode 2's 0.50, in "
-        "opposite phase). An ODS is what the structure does, not one of its modes.",
-        hz=1.842,
-        tab=TAB_ODS,
-    ),
-    PlanningTrial(
-        "Move the force",
-        "The same 1.842 Hz, the force now on mass 4: the ODS changes (MAC 0.650 with mode 1, 0.331 with mode 2), "
-        "and masses 1 to 4 hardly move, the rest swinging the other way. The modes don't depend on where the "
-        "force is; an ODS does.",
-        force=3,
-        hz=1.842,
-        tab=TAB_ODS,
-    ),
-    PlanningTrial(
-        "A reference that hardly moves",
-        "The same ODS measured against a reference sensor on mass 1, which moves only 3.2 % as much as mass 8. "
-        "Every ratio <m>X<sub>j</sub>/X<sub>ref</sub></m> is then up to 32 times larger, and in a real test the "
-        "reference's noise is magnified by as much. Put the reference where the ODS moves most (mass 8 here).",
-        force=3,
-        hz=1.842,
-        reference=0,
-        tab=TAB_ODS,
-    ),
-)
-
-
-# ------------------------------------------------------------------ practice problems
-def _one_mode_share(rng: np.random.Generator) -> Question:
-    shape = tuple(float(pick(rng, (0.2, 0.4, 0.5, 0.7, 0.8, 1.0))) for _ in range(3))
-    i = int(rng.integers(3))
-    e = float(shares(np.array(shape)[:, None])[i])
-    return Question(
-        f"A test targets one mode, whose shape at three candidate sensors is ({sig(shape[0], 6)}, {sig(shape[1], 6)}, "
-        f"{sig(shape[2], 6)}). What is sensor {i + 1}'s effective independence E<sub>{i + 1}</sub>?",
-        e,
-        f"With one target, E<sub>j</sub> = φ<sub>j</sub>² / Σ φ<sub>k</sub>²: {sig(shape[i], 6)}² / "
-        f"{number(sum(x * x for x in shape))} = {number(e)}. The shares add up to 1, the number of targets.",
-    )
-
-
-def _bunched(rng: np.random.Generator) -> Question:
-    return Question(
-        "Three sensors for a chain's first three modes are put on the three masses nearest the ground. What goes "
-        "wrong?",
-        0,
-        "Near the ground every mode starts out the same way, so at those sensors the modes look alike (the "
-        "auto-MAC's off-diagonal near 1): spatial aliasing. The fit can hardly tell them apart, and the noise "
-        "in their estimates grows hugely (240 times for mode 1 on the eight-mass chain).",
-        choices=(
-            "The modes look alike at the sensors: the fit can't tell them apart",
-            "Nothing: three sensors are enough for three modes",
-            "The sensors overload",
-            "Only the highest mode is lost",
-        ),
-        why=(
-            "",
-            "Three sensors can do it, but not bunched near the ground, where every mode starts out the same way: "
-            "there the modes look alike.",
-            "Near the ground the motion is smallest, if anything; the trouble is that the modes look alike there.",
-            "All three suffer: at those sensors every mode looks alike, and the noise in every estimate grows (240 "
-            "times for mode 1).",
-        ),
-        setup=dict(method=Method.HAND, hand=(0, 1, 2), tab=TAB_NOISE),
-        predict=True,
-    )
-
-
-def _ods_at_mode(rng: np.random.Generator) -> Question:
-    return Question(
-        "A lightly damped chain is driven at exactly its second natural frequency. What does its operational "
-        "deflection shape look like?",
-        0,
-        "Mode 2's shape: at its own frequency a lightly damped mode's response is 1/(2ζ) times its static share, "
-        "so it outweighs every other mode by far (MAC 0.999 on the eight-mass chain). Between modes, or with "
-        "heavy damping, the ODS is a mix.",
-        choices=(
-            "Mode 2's shape",
-            "Mode 1's shape, the largest",
-            "The static deflection under the force",
-            "An even mix of all the modes",
-        ),
-        why=(
-            "",
-            "Mode 1 is the largest statically, but at mode 2's frequency mode 2's response is 1/(2ζ) times its "
-            "static share: it outweighs the rest.",
-            "That's the ODS near 0 Hz. At a natural frequency a lightly damped mode is amplified 1/(2ζ) times, and "
-            "dominates.",
-            "A mix is what a frequency between modes, or heavy damping, gives; at a light mode's own frequency it "
-            "dominates.",
-        ),
-        setup=dict(hz=2.755, tab=TAB_ODS),
-        predict=True,
-    )
-
-
-def _reference(rng: np.random.Generator) -> Question:
-    force = int(pick(rng, (3, 4, 7)))
-    hz = float(pick(rng, (1.2, 1.842, 3.6)))
-    system = chain()
-    x = ods(system, force, hz)
-    best = int(np.argmax(np.abs(x)))
-    return Question(
-        f"The eight-mass chain (1 kg, 1000 N/m, 1 N·s/m) runs at {sig(hz, 6)} Hz with a force on mass {force + 1}. On "
-        "which mass should the ODS's reference sensor go?",
-        best + 1,
-        f"Where the ODS moves most, mass {best + 1}: every other sensor is divided by the reference, so a "
-        "reference that hardly moves magnifies its own noise into every ratio. (The page's center plot shows the "
-        "ODS: pick its largest entry.)",
-        setup=dict(force=force, hz=hz, tab=TAB_ODS),
-    )
-
-
-def _hand_spec(rng: np.random.Generator) -> Question:
-    targets = 3
-    floor = float(pick(rng, (8.0, 10.0)))
-
-    def goal(t: PlanningTrial):
-        system = t.system()
-        _, phi = undamped_modes(system)
-        sensors = np.array(sorted(set(t.hand)), dtype=int) if t.method is Method.HAND else np.zeros(0, dtype=int)
-        q = quality(phi[:, :targets], sensors) if sensors.size else None
-        return (
-            Requirement("Placed by hand", "yes" if t.method is Method.HAND else "no", t.method is Method.HAND),
-            Requirement("The eight-mass chain kept", "kept" if system.n == 8 else "changed", system.n == 8),
-            at_most("Sensors", float(sensors.size), 3.0),
-            at_least("Fisher information", 100 * q.information if q else 0.0, floor, "%"),
-            at_most("Auto-MAC's largest off-diagonal", q.worst if q else 1.0, 0.1),
-        )
-
-    return Question(
-        f"Place three sensors by hand on the eight-mass chain for its first {targets} modes, with at least {sig(floor, 6)} "
-        "% of all eight's Fisher information and no auto-MAC off-diagonal above 0.1.",
-        0,
-        "Spread them, with one at the free end, where every mode moves: masses 2, 5 and 8 (effective "
-        "independence's pick) give 10.5 % and 0.041. Evenly spaced 3, 5 and 8 fall short: 7.75 % and 0.188.",
-        setup=dict(method=Method.HAND, hand=(0, 1, 2), tab=TAB_NOISE),
-        goal=goal,
-        design=dict(method=Method.HAND, hand=(1, 4, 7), tab=TAB_NOISE),
-    )
-
-
-def _par(x: float) -> str:
-    """A number as a factor in a printed sum: in brackets when it's negative, so (−1)² isn't read as −1²."""
-    return f"({sig(x, 6)})" if x < 0 else f"{sig(x, 6)}"
-
-
-def _two_mode_share(rng: np.random.Generator) -> Question:
-    while True:
-        rows = [tuple(float(pick(rng, (-1, -0.5, 0.5, 1, 2))) for _ in range(2)) for _ in range(3)]
-        phi = np.array(rows)
-        G = phi.T @ phi
-        if abs(np.linalg.det(G)) > 0.5:
-            break
-    i = int(rng.integers(3))
-    e = float(shares(phi)[i])
-    a, b, c = (float(G[0, 0]), float(G[0, 1]), float(G[1, 1]))
-    det = a * c - b * b
-    p, q = rows[i]
-    shown = ", ".join(f"({sig(x, 6)}, {sig(y, 6)})" for x, y in rows)
-    return Question(
-        f"A test targets two modes. At three candidate sensors their shapes are, row by row (mode 1, mode 2), "
-        f"{shown}. What is sensor {i + 1}'s effective independence E<sub>{i + 1}</sub>?",
-        e,
-        f"E<sub>j</sub> = φ<sub>j</sub>ᵀ(ΦᵀΦ)⁻¹φ<sub>j</sub>, the projector's diagonal. ΦᵀΦ = [{sig(a, 6)}, {sig(b, 6)}; {sig(b, 6)}, {sig(c, 6)}], "
-        f"determinant {sig(det, 6)}, so E<sub>{i + 1}</sub> = ({sig(c, 6)}·{_par(p)}² − 2·{_par(b)}·{_par(p)}·{_par(q)} + "
-        f"{sig(a, 6)}·{_par(q)}²)/{sig(det, 6)} = {number(e)}. The three add up to 2, the number of targets.",
-    )
-
-
-def _mac_pair(rng: np.random.Generator) -> Question:
-    while True:
-        a = tuple(float(pick(rng, (1, 2, 3))) for _ in range(3))
-        b = tuple(float(pick(rng, (-2, -1, 1, 2))) for _ in range(3))
-        if abs(np.dot(a, b)) > 0:
-            break
-    m = mac(np.array(a), np.array(b))
-    dot, aa, bb = float(np.dot(a, b)), float(np.dot(a, a)), float(np.dot(b, b))
-    return Question(
-        f"Two modes measured at three sensors read ({sig(a[0], 6)}, {sig(a[1], 6)}, {sig(a[2], 6)}) and ({sig(b[0], 6)}, {sig(b[1], 6)}, "
-        f"{sig(b[2], 6)}). What is their MAC?",
-        m,
-        f"MAC = (φ<sub>1</sub>ᵀφ<sub>2</sub>)² / (φ<sub>1</sub>ᵀφ<sub>1</sub> · φ<sub>2</sub>ᵀφ<sub>2</sub>) = "
-        f"{_par(dot)}² / ({sig(aa, 6)} × {sig(bb, 6)}) = {number(m)}. Near 1, the two would look alike at these sensors.",
-    )
-
-
-def _excite_point(rng: np.random.Generator) -> Question:
-    while True:
-        shapes = [tuple(float(pick(rng, (-1, -0.6, -0.2, 0, 0.3, 0.7, 1))) for _ in range(2)) for _ in range(4)]
-        worst = [min(abs(x), abs(y)) for x, y in shapes]
-        best = int(np.argmax(worst))
-        if sorted(worst)[-1] > sorted(worst)[-2] + 0.05:  # one clear choice
-            break
-    shown = "; ".join(f"point {k + 1}: ({sig(x, 6)}, {sig(y, 6)})" for k, (x, y) in enumerate(shapes))
-    return Question(
-        f"Two target modes' shapes at four points where a shaker could go are {shown}. Which point drives both best?",
-        best + 1,
-        "The one whose smaller |φ| over the targets is the largest: "
-        + ", ".join(f"{sig(w, 6)}" for w in worst)
-        + f", so point {best + 1}. A point near a node of either mode would hardly drive it, whatever the other.",
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "planning_page", f"See {page_link('planning_page', anchor, section)}.", make)
-    for key, title, anchor, section, make in (
-        ("one-mode-share", "EfI with one target", "efi", "Effective independence", _one_mode_share),
-        ("bunched", "Predict: bunched sensors", "aliasing", "Noise and spatial aliasing", _bunched),
-        ("ods-at-mode", "Predict: an ODS at a mode", "ods", "Operational deflection shapes", _ods_at_mode),
-        ("reference", "Where the reference goes", "reference", "Measuring an ODS", _reference),
-        ("hand-spec", "Spec: three sensors by hand", "efi", "Effective independence", _hand_spec),
-        ("two-mode-share", "EfI with two targets", "efi", "Effective independence", _two_mode_share),
-        ("mac-pair", "The MAC of two shapes", "aliasing", "Noise and spatial aliasing", _mac_pair),
-        ("excite-point", "Where to put the shaker", "exciting", "Where to excite", _excite_point),
-    )
-)
-
-TIPS = {
-    "dof": "<p>The number of masses: the same chain as the Simulation page, so changing it here changes it there "
-    "too. Every mass is a candidate sensor position.</p>",
-    "targets": "<p>How many of the lowest modes the test is to identify.</p>",
-    "sensors": "<p>How many sensors: at least one per target, or the modes can't be told apart.</p>",
-    "method": "<p>Effective independence drops, one at a time, the candidate that adds least to the Fisher "
-    "information det(ΦᵀΦ); weighted by the driving-point residue it favors where the response is large; or "
-    "spread them evenly, or pick them by hand.</p>",
-    "hand": "<p>The masses with a sensor, when they're placed by hand.</p>",
-    "force": "<p>The mass the operating force acts on (the machine's unbalance, say).</p>",
-    "hz": "<p>The operating frequency: the ODS is the chain's deflection there.</p>",
-    "at_mode": "<p>Set the frequency to a natural frequency.</p>",
-    "reference": "<p>The reference sensor an ODS is measured against: each ratio X<sub>j</sub>/X<sub>ref</sub>.</p>",
+DASH = QtCore.Qt.PenStyle.DashLine
+DOT = QtCore.Qt.PenStyle.DotLine
+GRIPS = {
+    "mass": Grip("mass", 0.001, 1e5, per=0.4),
+    "stiffness": Grip("stiffness", 0.01, 1e9, per=0.3),
+    "damping": Grip("damping", 0.0, 1e7, per=0.3, zero_below=0.002),
 }
-SHAPES_TIP = (
-    "<p>The target modes (each scaled to largest 1) along the chain, and the sensors on them (the circles, and "
-    "the gray lines). A mode with little movement at every sensor is hard to see.</p>"
-)
-ODS_TIP = (
-    "<p>The operational deflection shape: the chain's deflection at the operating frequency under the force, at "
-    "the instant it's largest (solid), and a quarter cycle later (dotted: zero for a real shape). Dashed: the "
-    "mode most like it. The square is the reference sensor, the triangle the force.</p>"
-)
-
-NOTES_HTML = load_notes("test_planning", figures=planning_figures.FIGURES, trials=trials_html(TRIALS))
+SPOT_R = 0.06  # a sensor spot's reach, in view units
 
 
-def _table(head: list[str], rows: list[list[str]]) -> str:
-    cell = "style='padding: 2px 8px; white-space: nowrap'"
-    out = "<table cellspacing='0' style='border-collapse: collapse'><tr>"
-    out += "".join(f"<th {cell}>{h}</th>" for h in head) + "</tr>"
-    for row in rows:
-        out += "<tr>" + "".join(f"<td align='center' {cell}>{c}</td>" for c in row) + "</tr>"
-    return out + "</table>"
+class PlanningChainView(RandomChainView):
+    """The chain running, its handles, and a sensor spot above each mass: filled where there's a sensor, a hollow
+    square where there could be; a click on one signals `sensor_toggled(i)`. The reference is ringed."""
+
+    sensor_toggled = QtCore.Signal(int)
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        self.on_marks = pg.PlotDataItem(pen=None, symbol="s", symbolSize=10)
+        self.off_marks = pg.PlotDataItem(pen=None, symbol="s", symbolSize=10)
+        self.reference_mark = pg.PlotDataItem(pen=None, symbol="o", symbolSize=18)
+        self._sensors: tuple[int, ...] = ()
+        self._reference = 0
+        self._sensor_spots: list[tuple[float, float]] = []
+        super().__init__(parent)
+        for item in (self.off_marks, self.on_marks, self.reference_mark):
+            self.addItem(item)
+            item.setZValue(9)
+        self.setAccessibleName("The chain under its operating force, its sensors marked")
+
+    def apply_theme(self) -> None:
+        super().apply_theme()
+        self.on_marks.setSymbolBrush(pg.mkBrush(colors.strong))
+        self.on_marks.setSymbolPen(pg.mkPen(colors.background, width=1))
+        self.off_marks.setSymbolBrush(None)
+        self.off_marks.setSymbolPen(pg.mkPen(colors.grey, width=1))
+        self.reference_mark.setSymbolBrush(None)
+        self.reference_mark.setSymbolPen(pg.mkPen(colors.strong, width=2))
+
+    def set_sensors(self, sensors: tuple[int, ...], reference: int) -> None:
+        self._sensors, self._reference = sensors, reference
+
+    def update_state(self, x, peak, force, force_target, force_scale, ground=0.0) -> None:
+        super().update_state(x, peak, force, force_target, force_scale, ground)
+        self._sensor_spots = [(float(c), self._height(i) / 2 + 0.08) for i, c in enumerate(self._centers)]
+        on = [i for i in self._sensors if i < len(self._sensor_spots)]
+        off = [i for i in range(len(self._sensor_spots)) if i not in on]
+        for item, which in ((self.on_marks, on), (self.off_marks, off)):
+            item.setData([self._sensor_spots[i][0] for i in which], [self._sensor_spots[i][1] for i in which])
+        r = self._reference
+        if r < len(self._sensor_spots):
+            self.reference_mark.setData([self._sensor_spots[r][0]], [self._sensor_spots[r][1]])
+
+    def sensor_spot(self, i: int) -> QtCore.QPointF:
+        """Where mass i's sensor spot is, in view coordinates (tests click it)."""
+        x, y = self._sensor_spots[i]
+        return QtCore.QPointF(x, y)
+
+    def grab_at(self, pos: QtCore.QPointF) -> object | None:
+        for i, (x, y) in enumerate(self._sensor_spots):
+            if (pos.x() - x) ** 2 + (pos.y() - y) ** 2 <= SPOT_R**2:
+                return ("sensor", i)
+        return super().grab_at(pos)
+
+    def _take(self, what: object, pos: QtCore.QPointF) -> None:
+        if isinstance(what, tuple) and what[0] == "sensor":
+            return
+        super()._take(what, pos)
+
+    def _pull(self, pos: QtCore.QPointF) -> None:
+        what = self.held
+        if isinstance(what, tuple) and what[0] == "sensor":
+            return
+        super()._pull(pos)
+
+    def _let_go(self, what: object) -> None:
+        if isinstance(what, tuple) and what[0] == "sensor":
+            self.sensor_toggled.emit(what[1])
+            return
+        super()._let_go(what)
 
 
-def _share(information: float) -> str:
-    """A Fisher information share in %, a tiny one as a power of ten."""
-    pct = 100 * information
-    if pct >= 0.01 or pct == 0:
-        return f"{sig(pct)} %"
-    exponent = math.floor(math.log10(pct))
-    return f"{sig(pct / 10**exponent, 2)} × 10<sup>{exponent}</sup> %"
+def _table(widget: QtWidgets.QTableWidget, t: Table) -> None:
+    widget.setColumnCount(len(t.head))
+    widget.setHorizontalHeaderLabels(list(t.head))
+    widget.setRowCount(len(t.rows))
+    for r, row in enumerate(t.rows):
+        for c, cell in enumerate(row):
+            item = QtWidgets.QTableWidgetItem(cell.text.replace("<sup>", "^").replace("</sup>", ""))
+            item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            if cell.role:
+                item.setForeground(pg.mkColor(role(cell.role)))
+            if cell.bold:
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
+            widget.setItem(r, c, item)
 
 
-def _times(x: float) -> str:
-    return "∞" if not np.isfinite(x) else f"×{sig(x)}"
+def _new_table(name: str, tip: str) -> QtWidgets.QTableWidget:
+    table = QtWidgets.QTableWidget(0, 0)
+    table.setToolTip(tip)
+    table.verticalHeader().setVisible(False)
+    table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+    table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
+    table.setAccessibleName(name)
+    table.setMinimumHeight(140)
+    FitColumns(table)
+    return table
 
 
-class TestPlanningPage(QtWidgets.QWidget):
-    """Controls on the left, the shapes in the center, the methods' detail on the right."""
+class TestPlanningPage(QtWidgets.QWidget, LivePage):
+    """The sensors, the operating point and the picked element on the left; the chain, its free body, the trace and
+    the ODS in the center; the Placement, ODS and Theory tabs on the right."""
 
     __test__ = False  # pytest: not a test class
-    dof_requested = QtCore.Signal(int)  # the user changed N here; the main window owns the system
-    system_requested = QtCore.Signal(object)  # a trial's chain, for the Simulation page
-    edit_parameters = QtCore.Signal()  # the user wants the Simulation page's parameter panel
+    PLAYED_AFTER = 15.0  # s of run: long enough for an ODS to build after a change
+    STEP = 0.5
+
+    dof_requested = QtCore.Signal(int)
+    edit_parameters = QtCore.Signal()
+    system_requested = QtCore.Signal(object)
+
+    def transport(self) -> Transport:
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.system = chain()
-        self._dirty = True
-        self.hz = np.zeros(0)
-        self.phi = np.zeros((0, 0))
-        self.placement: Placement | None = None
-        self.quality: Quality | None = None
-        self.raised = False  # EfI was asked for fewer sensors than targets, and given one a target
+        self.running = False
+        self._handled_at: float | None = None
+        self._grip_start = 0.0
+        self._loading = False
+        self._drawn: tuple | None = None
+        self._spectrum_key: tuple | None = None
+        self.bindings = Bindings(PlanningState, self)
+        system = ChainSystem.uniform()
+        self.state = view.resolve(OPENING, system)
+        self.plan = view.plan(self.state, system)
+        self.live = view.live(self.state, system, self.plan)
 
-        self.trials = TrialBox(
-            [t.name for t in TRIALS],
-            "<p>Each loads a chain into the Simulation page and sets up the sensors or the operating point to "
-            "show one idea from the Theory tab.</p>",
-            predictions=[t.predict for t in TRIALS],
-        )
-        self.trials.picked.connect(self.load_trial)
-
-        ch = Form("Chain")
-        self.dof = chain_page.dof_box(self, TIPS["dof"])
-        ch.add("Number of masses:", self.dof, TIPS["dof"])
-        link = chain_page.edit_link(self, "Masses and springs are edited on the <a href='#sim'>Simulation page</a>.")
-        ch.row(link)
-
-        sensors = Form("Sensors")
+        # --- left: the sensors, the operating point, the element, the Things to try
+        sensors = Form("The sensors")
+        self.dof = chain_page.dof_box(self)
+        sensors.add("Masses:", self.dof, chain_page.DOF_TIP)
         self.targets = sensors.number("Target modes:", 1, MAX_DOF, 3, 0, "", TIPS["targets"])
         self.count = sensors.number("Sensors:", 1, MAX_DOF, 3, 0, "", TIPS["sensors"])
         self.method = combo([m.value for m in METHODS], TIPS["method"])
+        self.method.setMinimumContentsLength(14)
         sensors.add("Placed by:", self.method, TIPS["method"])
-        holder = QtWidgets.QWidget()
-        flow = FlowLayout(holder)
-        flow.setContentsMargins(0, 0, 0, 0)
-        self.hand: list[QtWidgets.QCheckBox] = []
-        for i in range(MAX_DOF):
-            box = QtWidgets.QCheckBox(f"m{i + 1}")
-            box.setToolTip(TIPS["hand"])
-            self.hand.append(box)
-            flow.add(box)
-        self.hand_row = holder
-        sensors.row(holder)
-        self.sensors_form = sensors
+        self.targets_info = note_label()
+        sensors.row(self.targets_info)
 
-        operating = Form("Operating point")
-        self.force = operating.number("Force on mass:", 1, MAX_DOF, 8, 0, "", TIPS["force"])
-        self.freq = operating.number("Frequency:", 0.001, 1e4, 1.0, 3, " Hz", TIPS["hz"])
+        operating = Form("The operating point")
+        self.force = operating.number("Force on mass:", 1, MAX_DOF, 4, 0, "", TIPS["force"])
+        self.freq = operating.number("Frequency:", 0.001, 1e3, 1.0, 3, " Hz", TIPS["hz"])
         self.at_mode = combo(["Pick a mode…"], TIPS["at_mode"])
         operating.add("At mode:", self.at_mode, TIPS["at_mode"])
-        self.reference = operating.number("Reference on mass:", 1, MAX_DOF, 8, 0, "", TIPS["reference"])
+        self.reference = operating.number("Reference on mass:", 1, MAX_DOF, 4, 0, "", TIPS["reference"])
         self.at_mode.currentIndexChanged.connect(self._on_at_mode)
 
-        connect_all((self.targets, self.count, self.method, *self.hand), self._on_sensors)
-        connect_all((self.force, self.freq, self.reference), self._on_operating)
+        element = Form("The picked element")
+        self.element = combo([], TIPS["element"])
+        element.add("Element:", self.element, TIPS["element"])
+        self.element_m = element.number("Its mass m:", GRIPS["mass"].low, GRIPS["mass"].high, 1.0, 3, " kg")
+        self.element_k = element.number(
+            "Its spring k:", GRIPS["stiffness"].low, GRIPS["stiffness"].high, 400, 1, " N/m"
+        )
+        self.element_c = element.number("Its damper c:", 0.0, GRIPS["damping"].high, 2.0, 3, " N·s/m")
+        for number, tip in (
+            (self.element_m, "element_m"),
+            (self.element_k, "element_k"),
+            (self.element_c, "element_c"),
+        ):
+            number.setToolTip(TIPS[tip])
+            element.label(number).setToolTip(TIPS[tip])
+            number.valueChanged.connect(self._on_element_value)
+        self.element.currentIndexChanged.connect(self._on_element_picked)
 
-        # --- center
-        self.shapes_plot = plot("Mode (largest 1)", None, "Mass", None, height=160)
-        self.shapes_plot.setToolTip(SHAPES_TIP)
-        self.shapes_plot.setMouseEnabled(x=False, y=False)
-        add_legend(self.shapes_plot.getPlotItem(), offset=(10, 10))
-        self.mode_items: list[pg.PlotDataItem] = []
-        self.sensor_marks: list[pg.PlotDataItem] = []
-        self.sensor_lines: list[pg.InfiniteLine] = []
-        self.shapes_readout = readout_label()
-        self.ods_plot = plot("ODS (largest 1)", None, "Mass", None, height=160)
+        self.trials = TrialBox(
+            [t.name for t in TRIALS],
+            "<p>Placements and operating points to come back to, each set running at once. Once you've watched an "
+            "ODS build, some ask you to predict what you'll see first.</p>",
+            predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
+        )
+        self.trials.picked.connect(self.load_trial)
+
+        left = QtWidgets.QWidget()
+        lv = QtWidgets.QVBoxLayout(left)
+        for w in (sensors, operating, element, self.trials):
+            lv.addWidget(w)
+        lv.addStretch(1)
+
+        # --- center: the chain and its free body, the run, the trace, the ODS, the readout
+        self.chain_view = PlanningChainView()
+        self.chain_view.setToolTip(CHAIN_TIP)
+        self.chain_view.setMinimumHeight(110)
+        self.chain_view.auto_scale = False
+        self.chain_view.grip_taken.connect(self._on_grip_taken)
+        self.chain_view.grip_moved.connect(self._on_grip_moved)
+        self.chain_view.picked.connect(self._on_picked)
+        self.chain_view.sensor_toggled.connect(self._on_sensor_toggled)
+        self.arrows_scale = ArrowScale(room=1.0)
+        self.free_body = FreeBodyView(name="The forces on the picked mass", tip=FORCES_TIP)
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, SPEEDS)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Back to rest at t = 0, the chain as it is.</p>")
+        self.reset_button.clicked.connect(self.reset)
+
+        self.trace_plot = plot("Displacement", "m", "Time (s)", None, height=100)
+        self.trace_plot.setToolTip(TRACE_TIP)
+        self.trace_plot.setMouseEnabled(x=False, y=False)
+        self.trace_plot.enableAutoRange(x=False)
+        add_legend(self.trace_plot.getPlotItem(), offset=(10, 5))
+        self.trace_picked = pg.PlotDataItem(name="picked mass")
+        self.trace_reference = pg.PlotDataItem(name="reference")
+        self.trace_plot.addItem(self.trace_reference)
+        self.trace_plot.addItem(self.trace_picked)
+        self.trace_y = SteadyRange(self.trace_plot, "y")
+        self.marks = ChangeMarks(self.trace_plot)
+        self.scrub = Scrub(self.trace_plot)
+        self.scrub.scrubbed.connect(self._on_scrubbed)
+        decimate(self.trace_plot)
+
+        self.ods_plot = plot("ODS (largest 1)", None, "Mass", None, height=140)
         self.ods_plot.setToolTip(ODS_TIP)
         self.ods_plot.setMouseEnabled(x=False, y=False)
-        add_legend(self.ods_plot.getPlotItem(), offset=(10, 10))
-        self.ods_item = pg.PlotDataItem(name="ODS", symbol="o", symbolSize=8)
+        self.ods_legend = add_legend(self.ods_plot.getPlotItem(), offset=(10, 10))
+        self.ods_item = pg.PlotDataItem(name="ODS", symbol="o", symbolSize=7)
         self.ods_quad = pg.PlotDataItem(name="a quarter cycle on")
         self.ods_mode = pg.PlotDataItem(name="the mode most like it")
+        self.ods_measured = pg.PlotDataItem(pen=None, symbol="d", symbolSize=11)
         self.ods_ref = marker(16, "s")
         self.ods_force = marker(14, "t1")
-        for item in (self.ods_mode, self.ods_quad, self.ods_item, self.ods_ref, self.ods_force):
+        for item in (self.ods_mode, self.ods_quad, self.ods_item, self.ods_measured, self.ods_ref, self.ods_force):
             self.ods_plot.addItem(item)
-        self.ods_readout = readout_label()
+        self.readout = LiveLabel(wrap=True)
+        self.readout.setMinimumHeight(3 * self.readout.fontMetrics().lineSpacing())
 
-        # --- right
-        self.steps_view = QtWidgets.QTextBrowser()
-        self.steps_view.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.NoWrap)
-        self.steps_note = note_label()
-        self.noise_view = QtWidgets.QTextBrowser()
-        self.noise_view.setLineWrapMode(QtWidgets.QTextEdit.LineWrapMode.NoWrap)
-        self.noise_note = note_label()
-        self.spectrum_plot = plot("|X| per N", "m/N", "Frequency", "Hz", log_x=True, log_y=True, height=200)
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        motion = QtWidgets.QHBoxLayout()
+        motion.addWidget(self.trace_plot, 3)
+        motion.addWidget(self.free_body, 2)
+        cv.addWidget(self.chain_view, 2)
+        cv.addLayout(row)
+        cv.addLayout(motion, 2)
+        cv.addWidget(self.ods_plot, 3)
+        cv.addWidget(self.readout)
+
+        # --- right: the placement
+        placement = QtWidgets.QWidget()
+        pv = QtWidgets.QVBoxLayout(placement)
+        self.shapes_plot = plot("Mode (largest 1)", None, "Mass", None, height=170)
+        self.shapes_plot.setToolTip(SHAPES_TIP)
+        self.shapes_plot.setMouseEnabled(x=False, y=False)
+        self.shapes_legend = add_legend(self.shapes_plot.getPlotItem(), offset=(10, 10))
+        self.mode_items: list[pg.PlotDataItem] = []
+        self.sensor_dots: list[pg.PlotDataItem] = []
+        self.sensor_lines: list[pg.InfiniteLine] = []
+        self.summary = wrapped()
+        self.summary.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        self.steps_note = wrapped(muted=True)
+        self.steps_note.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        self.steps_table = _new_table("Effective independence's eliminations, step by step", STEPS_TIP)
+        self.compare_note = wrapped(muted=True)
+        self.compare_table = _new_table("This placement against the methods'", COMPARE_TIP)
+        self.auto_table = _new_table("The target modes' auto-MAC at the sensors", AUTO_TIP)
+        for w in (
+            self.shapes_plot,
+            self.summary,
+            self.steps_note,
+            self.steps_table,
+            self.compare_note,
+            self.compare_table,
+            self.auto_table,
+        ):
+            pv.addWidget(w)
+
+        # --- right: the ODS over frequency
+        spectrum = QtWidgets.QWidget()
+        sv = QtWidgets.QVBoxLayout(spectrum)
+        self.spectrum_plot = plot("|X| per N", "m/N", "Frequency", "Hz", log_x=True, log_y=True, height=220)
+        self.spectrum_plot.setToolTip(SPECTRUM_TIP)
         self.spectrum_plot.setMouseEnabled(x=False, y=False)
         self.spectrum_curves: list[pg.PlotDataItem] = []
+        self.spectrum_dots = pg.PlotDataItem(pen=None, symbol="o", symbolSize=8)
+        self.spectrum_plot.addItem(self.spectrum_dots)
+        self.spectrum_dots.setZValue(5)
         self.freq_line = pg.InfiniteLine(angle=90)
         self.spectrum_plot.addItem(self.freq_line, ignoreBounds=True)
         self.parts_plot = plot("Share (of the ODS's largest)", None, "Mode", None, height=160)
+        self.parts_plot.setToolTip(PARTS_TIP)
         self.parts_plot.setMouseEnabled(x=False, y=False)
         self.parts_bars = pg.BarGraphItem(x=[], height=[], width=0.6)
         self.parts_plot.addItem(self.parts_bars)
-        self.parts_note = note_label()
+        self.parts_note = wrapped(muted=True)
+        self.parts_note.setTextFormat(QtCore.Qt.TextFormat.RichText)
+        for w in (self.spectrum_plot, self.parts_plot, self.parts_note):
+            sv.addWidget(w)
 
-        self.notes = theory(NOTES_HTML)
+        self.notes = NotesBrowser()
+        self.notes.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
-        self.tabs.addTab(column(self.steps_note, self.steps_view, stretch=False), "Placement")
-        self.tabs.addTab(column(self.noise_note, self.noise_view, stretch=False), "Noise && aliasing")
-        self.tabs.addTab(column(self.spectrum_plot, self.parts_plot, self.parts_note, stretch=False), "ODS")
+        self.tabs.addTab(ColumnScroll(placement), "Placement")
+        self.tabs.addTab(ColumnScroll(spectrum), "ODS")
         self.tabs.addTab(self.notes, "Theory")
         self.tabs.currentChanged.connect(self._draw_tab)
 
-        three_panes(
-            self,
-            column(self.trials, ch, sensors, operating),
-            stack(
-                (self.shapes_plot, 3),
-                (self.shapes_readout, 0),
-                (self.ods_plot, 3),
-                (self.ods_readout, 0),
-            ),
-            self.tabs,
-        )
+        three_panes(self, left, centre, self.tabs, sizes=(290, 720, 590))
+
+        b = self.bindings
+        b.bind("method", self.method, choices=METHODS)
+        b.bind("speed", self.speed, choices=SPEEDS)
+        for name, widget in (("targets", self.targets), ("sensors", self.count), ("hz", self.freq), ("tab", self.tabs)):
+            b.bind(name, widget)
+        b.changed.connect(self._on_field)
+        for box in (self.force, self.reference):
+            box.valueChanged.connect(self._on_operating)
+
+        self.loop = FrameLoop(self, "Test planning", self._tick, self._runs, self._sim_t)
+        self._setup(OPENING, system, start=False)
         self.apply_theme()
-        self.set_system(self.system)
 
-    # ------------------------------------------------------------- inputs
-    def set_system(self, system: ChainSystem, result=None) -> None:
-        """The Simulation page's chain. Drawn now if the page shows, else when it does."""
-        self.system = system
-        set_quietly(self.dof, system.n)
-        for box in (self.targets, self.count, self.force, self.reference):
-            box.blockSignals(True)
-            box.setMaximum(system.n)
-            box.blockSignals(False)
-        for i, check in enumerate(self.hand):
-            check.setVisible(i < system.n)
-        self._dirty = True
-        if self.isVisible():
-            self.redraw()
+    # ------------------------------------------------------------- the chain
+    @property
+    def system(self) -> ChainSystem:
+        return self.live.system
 
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        if self._dirty:
-            self.redraw()
+    def set_system(self, system: ChainSystem, result: ModalResult | None = None) -> None:
+        """A chain from the window (the Simulation page's): the page set up for it as the trial showing says (or as
+        it opens), at rest."""
+        if self._loading:
+            return
+        if system.n == self.live.n and self._own_change(system):
+            return
+        chosen = self.trials.combo.chosen()
+        trial = TRIALS[chosen] if chosen is not None else OPENING
+        state = replace(self._read(), method=trial.method, hand=trial.hand) if chosen is None else trial
+        self._setup(state.with_system(None), system, start=False)
+
+    def _own_change(self, system: ChainSystem) -> bool:
+        """Whether `system` is the chain this page is running (a grip of its own coming back through the window)."""
+        s = self.live.system
+        return (
+            np.array_equal(system.masses, s.masses)
+            and np.array_equal(system.stiffness, s.stiffness)
+            and np.array_equal(system.damping, s.damping)
+        )
+
+    # ------------------------------------------------------------- the state
+    def _read(self) -> PlanningState:
+        """The controls as a state (the chain left out)."""
+        state = self.bindings.read(self.state)
+        return replace(
+            state,
+            hand=self.state.hand,
+            force=int(self.force.value()) - 1,
+            reference=int(self.reference.value()) - 1,
+        )
+
+    def practice_state(self) -> PlanningState:
+        """The chain and the page's settings, as a setup: what a practice spec checks, and Defaults puts back."""
+        return replace(self._read(), name="", note="", predict=None).with_system(self.live.system)
 
     def load_trial(self, index: int) -> None:
         self.apply_trial(TRIALS[index])
 
-    def load_setup(self, setup: dict) -> None:
-        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
-        self.apply_trial(PlanningTrial("", "", **setup))
-
-    def practice_state(self) -> PlanningTrial:
-        """The page's settings and the chain it follows, as a trial: what a practice spec checks."""
-        s = self.system
-        return PlanningTrial(
-            "",
-            "",
-            targets=int(self.targets.value()),
-            sensors=int(self.count.value()),
-            method=METHODS[self.method.currentIndex()],
-            hand=tuple(i for i, box in enumerate(self.hand[: s.n]) if box.isChecked()),
-            force=int(self.force.value()) - 1,
-            hz=self.freq.value(),
-            reference=int(self.reference.value()) - 1,
-            tab=self.tabs.currentIndex(),
-            masses=tuple(float(m) for m in s.masses),
-            stiffness=tuple(float(k) for k in s.stiffness),
-            damping=tuple(float(c) for c in s.damping),
-        )
-
-    def apply_trial(self, t: PlanningTrial) -> None:
-        system = t.system()
-        chain_page.hand_over(self, system)
-        for box, value in (
-            (self.targets, t.targets),
-            (self.count, t.sensors),
-            (self.method, METHODS.index(t.method)),
-            (self.force, t.force + 1),
-            (self.freq, t.hz),
-            (self.reference, t.reference + 1),
-        ):
-            set_quietly(box, value)
-        for i, check in enumerate(self.hand):
-            set_quietly(check, i in t.hand)
+    def apply_trial(self, t: PlanningState) -> None:
+        """A Thing to try: its chain through the window, set up as it says, and set going."""
+        system = t.chain()
+        if system is not None:
+            self._hand_over(system)
+        self._setup(t, system or self.live.system, start=True)
         self.trials.show_note(t.note)
-        self.tabs.setCurrentIndex(t.tab)
+
+    def load_setup(self, setup: dict) -> None:
+        """A practice problem's setup (or Defaults'): its chain through the window, then the settings, at rest."""
+        self.trials.combo.unpick()
+        t = PlanningState("", "", **setup)
+        system = t.chain()
+        if system is not None:
+            self._hand_over(system)
+        self._setup(t, system or self.live.system, start=False)
+
+    def _hand_over(self, system: ChainSystem) -> None:
+        self._loading = True
+        try:
+            chain_page.hand_over(self, system)
+        finally:
+            self._loading = False
+
+    def _setup(self, t: PlanningState, system: ChainSystem, start: bool) -> None:
+        """Set up as `t` says on `system`, at rest or going."""
+        resolved = view.resolve(t, system)
+        self._loading = True
+        n = system.n
+        for box in (self.targets, self.count, self.force, self.reference):
+            box.setMaximum(n)
+        self.bindings.write(resolved)
+        set_quietly(self.force, resolved.force + 1)
+        set_quietly(self.reference, resolved.reference + 1)
+        self._fill_lists(n)
+        self._loading = False
+        self.state = resolved
+        self.plan = view.plan(resolved, system)
+        self.live = view.live(resolved, system, self.plan)
+        self.arrows_scale = ArrowScale(room=1.0)
+        self._handled_at = None
+        self._drawn = None
+        self._spectrum_key = None
+        self.chain_view.set_masses(system.masses)
+        chain_page.show_count(self.dof, n)
+        self._fill_modes()
+        self._show_fields()
+        self._show_element()
+        self._stop()
+        if start:
+            self._run(True)
         self.redraw()
 
-    def _on_sensors(self) -> None:
-        self._work_sensors()
-        self._draw_shapes()
-        self._draw_tab()
-        settle_plots(self)
+    def _fill_lists(self, n: int) -> None:
+        if self.element.count() != n:
+            current = self.element.currentIndex()
+            self.element.blockSignals(True)
+            self.element.clear()
+            self.element.addItems([f"m{i + 1}, k{i + 1}, c{i + 1}" for i in range(n)])
+            self.element.setCurrentIndex(current if 0 <= current < n else 0)
+            self.element.blockSignals(False)
 
-    def _on_operating(self) -> None:
-        self._draw_ods()
-        self._draw_tab()
-        settle_plots(self)
+    def _fill_modes(self) -> None:
+        self.at_mode.blockSignals(True)
+        self.at_mode.clear()
+        self.at_mode.addItem("Pick a mode…")
+        self.at_mode.addItems([f"Mode {r + 1} ({sig(f, 4)} Hz)" for r, f in enumerate(self.plan.hz)])
+        self.at_mode.blockSignals(False)
+
+    # ------------------------------------------------------------- what the reader changes
+    def _handled(self) -> None:
+        if self._handled_at is None:
+            self._handled_at = self.live.t
+
+    def _on_field(self, field: str) -> None:
+        if self._loading:
+            return
+        if field in ("tab", "speed"):
+            self._draw_tab()
+            return
+        self._handled()
+        self._apply(self._read())
+
+    def _on_operating(self, *_: object) -> None:
+        if not self._loading:
+            self._handled()
+            self._apply(self._read())
+
+    def _on_sensor_toggled(self, i: int) -> None:
+        self._handled()
+        state = view.toggled(self._read(), self.plan, i)
+        self._loading = True
+        self.bindings.write(replace(self._read(), method=state.method, sensors=state.sensors))
+        self._loading = False
+        self._apply(state)
+
+    def _apply(self, state: PlanningState) -> None:
+        """The settings changed as the chain runs: the sensors placed again, the drive changed if it differs."""
+        resolved = view.resolve(state, self.live.system)
+        self.state = resolved
+        self.plan = view.plan(resolved, self.live.system)
+        view.configure(self.live, resolved, self.plan)
+        self._show_fields()
+        self.redraw()
 
     def _on_at_mode(self, index: int) -> None:
         if index <= 0:
             return
         set_quietly(self.at_mode, 0)
-        self.freq.setValue(round(float(self.hz[index - 1]), 3))
+        self.freq.setValue(round(float(self.plan.hz[index - 1]), 3))
 
-    # ------------------------------------------------------------- working out
-    def _work_sensors(self) -> None:
-        n = self.system.n
-        m = min(int(self.targets.value()), n)
-        method = METHODS[self.method.currentIndex()]
-        self.hand_row.setVisible(method is Method.HAND)
-        self.count.setEnabled(method is not Method.HAND)
-        keep = (
-            max(min(int(self.count.value()), n), m)
-            if method in (Method.EFI, Method.EFI_DPR)
-            else int(self.count.value())
-        )
-        hand = tuple(i for i, box in enumerate(self.hand[:n]) if box.isChecked())
-        T = self.phi[:, :m]
-        self.placement = place(T, self.hz[:m], method, min(keep, n), hand)
-        self.quality = quality(T, self.placement.sensors)
-        self.raised = method in (Method.EFI, Method.EFI_DPR) and keep > int(self.count.value())
+    def _show_fields(self) -> None:
+        p = self.plan
+        self.count.setEnabled(p.method is not Method.HAND)
+        self.targets_info.setText(view.info(p))
+        self.chain_view.set_sensors(p.sensors, self.live.reference)
 
-    @coalesce.coalesced(covers=("_draw_tab",))
-    def redraw(self) -> None:
-        self._dirty = False
-        self.hz, self.phi = undamped_modes(self.system)
-        self.at_mode.blockSignals(True)
-        self.at_mode.clear()
-        self.at_mode.addItem("Pick a mode…")
-        self.at_mode.addItems([f"Mode {r + 1} ({sig(f, 4)} Hz)" for r, f in enumerate(self.hz)])
-        self.at_mode.blockSignals(False)
-        self._work_sensors()
-        self._draw_shapes()
-        self._draw_ods()
-        self._draw_tab()
-        settle_plots(self)
+    # ------------------------------------------------------------- the picked element
+    def _element_boxes(self) -> dict[str, QtWidgets.QDoubleSpinBox]:
+        return {"mass": self.element_m, "stiffness": self.element_k, "damping": self.element_c}
+
+    def _on_element_picked(self, *_: object) -> None:
+        self._show_element()
+        self._draw_moving()
+
+    def _show_element(self) -> None:
+        i = self.element.currentIndex()
+        if i < 0:
+            return
+        s = self.live.system
+        for box, value in zip(self._element_boxes().values(), (s.masses[i], s.stiffness[i], s.damping[i]), strict=True):
+            set_quietly(box, float(value))
+
+    def _on_element_value(self, *_: object) -> None:
+        if self._loading:
+            return
+        i = self.element.currentIndex()
+        s = self.live.system
+        masses, springs, dampers = s.masses.copy(), s.stiffness.copy(), s.damping.copy()
+        masses[i], springs[i], dampers[i] = self.element_m.value(), self.element_k.value(), self.element_c.value()
+        system = ChainSystem(masses, springs, dampers)
+        self._handled()
+        self.live.set_system(system)  # this page's own: the Simulation page's chain isn't changed
+        self.plan = view.plan(self.state, system)
+        self.chain_view.set_masses(system.masses)
+        self._fill_modes()
+        self._show_fields()
+        self.redraw()
+
+    def _on_picked(self, i: int) -> None:
+        self.element.setCurrentIndex(i)
+
+    def _on_grip_taken(self, name: str, i: int) -> None:
+        self.element.setCurrentIndex(i)
+        self._grip_start = self._element_boxes()[name].value()
+
+    def _on_grip_moved(self, name: str, i: int, distance: float) -> None:
+        set_quietly(self._element_boxes()[name], GRIPS[name].dragged(self._grip_start, distance))
+        self._on_element_value()
+
+    # ------------------------------------------------------------- the run
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
+
+    def _stop(self) -> None:
+        self.running = False
+        self.run_button.rest()
+        self.scrub.hide()
+
+    def reset(self) -> None:
+        """Back to rest at t = 0, the chain as it is, waiting."""
+        self.live.reset()
+        self.arrows_scale = ArrowScale(room=1.0)
+        self._stop()
+        self.redraw()
+
+    def frame_context(self) -> str:
+        return f"{sig(self.live.drive.freq, 4)} Hz, {sig(self._speed())}×"
+
+    def _on_scrubbed(self, t: float) -> None:
+        self._draw_chain(view.chain_picture(self.live, at=t))
+        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
-        dash = QtCore.Qt.PenStyle.DashLine
-        self.ods_item.setPen(pg.mkPen(colors.strong, width=2))
-        self.ods_item.setSymbolBrush(pg.mkBrush(colors.strong))
+        c = colors
+        self.chain_view.apply_theme()
+        self.free_body.apply_theme()
+        self.marks.apply_theme()
+        self.scrub.apply_theme()
+        self.trace_reference.setPen(pg.mkPen(c.strong, width=2))
+        self.ods_item.setPen(pg.mkPen(c.strong, width=2))
+        self.ods_item.setSymbolBrush(pg.mkBrush(c.strong))
         self.ods_item.setSymbolPen(None)
-        self.ods_quad.setPen(pg.mkPen(colors.grey, width=1.5, style=QtCore.Qt.PenStyle.DotLine))
-        self.ods_mode.setPen(pg.mkPen(colors.fit, width=2, style=dash))
-        mark(self.ods_ref, colors.strong)
-        mark(self.ods_force, colors.force, filled=True)
-        self.freq_line.setPen(pg.mkPen(colors.force, width=1.5, style=dash))
-        self.parts_bars.setOpts(brush=pg.mkBrush(colors.mode[0]), pen=None)
-        if self.hz.size:
-            self.redraw()
+        self.ods_quad.setPen(pg.mkPen(c.grey, width=1.5, style=DOT))
+        self.ods_mode.setPen(pg.mkPen(c.fit, width=2, style=DASH))
+        self.ods_measured.setSymbolBrush(None)
+        self.ods_measured.setSymbolPen(pg.mkPen(c.force, width=2))
+        mark(self.ods_ref, c.strong)
+        mark(self.ods_force, c.force, filled=True)
+        self.freq_line.setPen(pg.mkPen(c.force, width=1.5, style=DASH))
+        self.parts_bars.setOpts(brush=pg.mkBrush(c.mode[0]), pen=None)
+        self._spectrum_key = None
+        self.redraw()
 
-    def _draw_shapes(self) -> None:
-        p = self.shapes_plot
-        n = self.system.n
+    @coalesce.coalesced
+    def redraw(self) -> None:
+        """Everything, at once (a setup, a change, a theme)."""
+        self._drawn = None
+        self.trace_y.reset()
+        self._draw_moving()
+        self._draw_tab()
+
+    def _draw_live(self, frame: bool = False) -> None:
+        self._draw_moving()
+        if self.tabs.currentIndex() == view.TAB_ODS:
+            self._draw_dots()
+        if self._news() != self._drawn:
+            self._draw_tab()
+
+    def _news(self) -> tuple:
+        """What the tabs are drawn from: the plan, the chain, the drive, the tab."""
+        s = self.live.system
+        return (
+            id(self.plan),
+            s.masses.tobytes() + s.stiffness.tobytes() + s.damping.tobytes(),
+            self.live.drive,
+            self.tabs.currentIndex(),
+        )
+
+    def _draw_chain(self, d: view.ChainPicture) -> None:
+        v = self.chain_view
+        gain = MAX_SWING / max(d.peak, 1e-6)
+        v.gain = gain if v.gain <= 0 or gain < v.gain else v.gain + 0.03 * (gain - v.gain)
+        v.update_state(d.x, d.peak, d.force, d.driven, d.force_scale)
+
+    def _draw_moving(self) -> None:
+        """The chain, the free body, the trace, the ODS built so far, the clock and the readout."""
+        live = self.live
+        element = self.element.currentIndex()
+        self._draw_chain(view.chain_picture(live))
+        self.free_body.show(view.free_body(live, element, self.arrows_scale))
+        self.clock.setText(f"t = {sig(live.t, 4)} s")
+        tv = view.trace(live, element)
+        self.trace_picked.setData(*tv.picked)
+        self.trace_reference.setData(*tv.reference)
+        self.trace_picked.setPen(pg.mkPen(role(f"mass.{max(element, 0) % view.COLORS}"), width=2))
+        self.trace_plot.setXRange(*tv.span, padding=0)
+        if tv.top > 0:
+            self.trace_y.fit(-tv.top, tv.top)
+        self.marks.draw(list(live.edits), tv.span[0])
+        ov = view.ods_view(live, self.plan)
+        self._draw_ods(ov)
+        self.readout.setText(view.readout(live, ov))
+
+    def _draw_ods(self, ov: view.OdsView) -> None:
+        n = self.live.n
         idx = np.arange(n + 1)
-        m = min(int(self.targets.value()), n)
-        legend = p.getPlotItem().legend
+        self.ods_item.setData(*ov.ods)
+        self.ods_quad.setData(*ov.quarter)
+        self.ods_mode.setData(*ov.mode_shape)
+        self.ods_measured.setData(*ov.measured)
+        legend = self.ods_legend
+        legend.clear()
+        if ov.empty:
+            self.ods_ref.setData([], [])
+            self.ods_force.setData([], [])
+        else:
+            legend.addItem(self.ods_item, f"ODS at {sig(self.live.drive.freq, 4)} Hz")
+            legend.addItem(self.ods_quad, "a quarter cycle on")
+            legend.addItem(self.ods_mode, f"mode {ov.mode + 1} (MAC {fixed(ov.macs[ov.mode], 3)})")
+            self.ods_ref.setData([ov.reference + 1], [ov.ods.y[ov.reference + 1]])
+            self.ods_force.setData([ov.driven + 1], [ov.ods.y[ov.driven + 1]])
+        span = max(1.1, 1.1 * float(np.max(np.abs(ov.quarter.y)))) if not ov.empty else 1.1
+        self.ods_plot.setXRange(0, n, padding=0.03)
+        self.ods_plot.setYRange(-span, span, padding=0)
+        self.ods_plot.getAxis("bottom").setTicks([[(i, "ground" if i == 0 else f"m{i}") for i in idx]])
+
+    @coalesce.coalesced
+    def _draw_tab(self, *_: object) -> None:
+        self._drawn = self._news()
+        i = self.tabs.currentIndex()
+        if i == view.TAB_PLACEMENT:
+            self._draw_placement()
+        elif i == view.TAB_ODS:
+            self._draw_spectrum()
+
+    def _draw_placement(self) -> None:
+        pv = view.placement_view(self.plan)
+        p = self.shapes_plot
         while len(self.mode_items) < MAX_DOF:
-            item = pg.PlotDataItem()
-            dots = marker(13)
+            item, dots = pg.PlotDataItem(), marker(13)
             p.addItem(item)
             p.addItem(dots)
             self.mode_items.append(item)
-            self.sensor_marks.append(dots)
-        legend.clear()
-        sensors = self.placement.sensors if self.placement is not None else np.zeros(0, dtype=int)
-        for r, (item, dots) in enumerate(zip(self.mode_items, self.sensor_marks, strict=True)):
-            if r < m:
-                shape = self.phi[:, r] / np.max(np.abs(self.phi[:, r]))
-                colour = colors.mode[r % len(colors.mode)]
-                item.setData(idx, np.concatenate([[0.0], shape]))
-                item.setPen(pg.mkPen(colour, width=2))
-                dots.setData(sensors + 1, shape[sensors])
-                mark(dots, colour)
-                legend.addItem(item, f"mode {r + 1}, {sig(self.hz[r], 4)} Hz")
+            self.sensor_dots.append(dots)
+        self.shapes_legend.clear()
+        for r, (item, dots) in enumerate(zip(self.mode_items, self.sensor_dots, strict=True)):
+            if r < len(pv.modes):
+                line = pv.modes[r]
+                color = role(line.role)
+                item.setData(*line.curve)
+                item.setPen(pg.mkPen(color, width=2))
+                dots.setData(*line.sensors)
+                mark(dots, color)
+                self.shapes_legend.addItem(item, line.name)
             else:
                 item.setData([], [])
                 dots.setData([], [])
-        for line in self.sensor_lines:
-            p.removeItem(line)
+        for old in self.sensor_lines:
+            p.removeItem(old)
         self.sensor_lines = []
-        for s in sensors:
-            line = pg.InfiniteLine(pos=float(s + 1), angle=90, pen=pg.mkPen(colors.grey, width=1))
-            p.addItem(line, ignoreBounds=True)
-            self.sensor_lines.append(line)
-        p.setXRange(0, n, padding=0.03)
+        for s in pv.sensors:
+            line_ = pg.InfiniteLine(pos=float(s + 1), angle=90, pen=pg.mkPen(colors.grey, width=1))
+            p.addItem(line_, ignoreBounds=True)
+            self.sensor_lines.append(line_)
+        p.setXRange(0, pv.n, padding=0.03)
         p.setYRange(-1.1, 1.1, padding=0)
-        p.getAxis("bottom").setTicks([[(i, "ground" if i == 0 else f"m{i}") for i in idx]])
-        q = self.quality
-        if q is None or not sensors.size:
-            self.shapes_readout.setText("No sensors: tick some masses.")
-            return
-        where = ", ".join(str(s + 1) for s in sensors)
-        text = f"Sensors on mass{'es' if sensors.size > 1 else ''} {where}. "
-        if self.raised:
-            text += f"(EfI needs a sensor per target: {sensors.size}.) "
-        if q.singular:
-            text += (
-                f"<b>Too few, or in the wrong places, for {m} target{'s' if m > 1 else ''}</b>: Φ<sub>s</sub>ᵀΦ<sub>s</sub> "
-                "is singular, and the modes can't be told apart."
-            )
-        else:
-            text += (
-                f"Fisher information {_share(q.information)} of every mass's; the modes' noise "
-                + ", ".join(_times(x) for x in q.noise)
-                + f"; auto-MAC's largest off-diagonal {q.worst:.3f}."
-            )
-        self.shapes_readout.setText(text)
-
-    def _draw_ods(self) -> None:
-        s = self.system
-        n = s.n
-        idx = np.arange(n + 1)
-        force = min(int(self.force.value()), n) - 1
-        ref = min(int(self.reference.value()), n) - 1
-        f = self.freq.value()
-        x = ods(s, force, f)
-        top = float(np.max(np.abs(x)))
-        if top <= 0:
-            return
-        shape = at_phase(x)
-        sign = 1.0 if shape[np.argmax(np.abs(shape))] >= 0 else -1.0
-        turned = x * np.exp(-0.5j * np.angle(np.sum(x * x))) * sign
-        scale = float(np.max(np.abs(turned.real))) or top
-        real, quad = turned.real / scale, turned.imag / scale
-        self.ods_item.setData(idx, np.concatenate([[0.0], real]))
-        self.ods_quad.setData(idx, np.concatenate([[0.0], quad]))
-        macs = np.array([mac(x, self.phi[:, r]) for r in range(n)])
-        best = int(np.argmax(macs))
-        phi = self.phi[:, best] * (1.0 if self.phi[:, best] @ real >= 0 else -1.0)
-        self.ods_mode.setData(idx, np.concatenate([[0.0], phi / np.max(np.abs(phi))]))
-        legend = self.ods_plot.getPlotItem().legend
-        legend.clear()
-        legend.addItem(self.ods_item, f"ODS at {sig(f, 4)} Hz")
-        legend.addItem(self.ods_quad, "a quarter cycle on")
-        legend.addItem(self.ods_mode, f"mode {best + 1} (MAC {macs[best]:.3f})")
-        self.ods_ref.setData([ref + 1], [real[ref]])
-        self.ods_force.setData([force + 1], [real[force]])
-        self.ods_plot.setXRange(0, n, padding=0.03)
-        span = max(1.1, float(np.max(np.abs(quad))) * 1.1)
-        self.ods_plot.setYRange(-span, span, padding=0)
-        self.ods_plot.getAxis("bottom").setTicks([[(i, "ground" if i == 0 else f"m{i}") for i in idx]])
-        others = sorted(range(n), key=lambda r: -macs[r])[:3]
-        ratio = abs(x[ref]) / top
-        text = (
-            f"At {sig(f, 4)} Hz, a force on mass {force + 1}: MAC "
-            + ", ".join(f"{macs[r]:.3f} with mode {r + 1}" for r in others)
-            + f". The reference, mass {ref + 1}, moves {sig(100 * ratio)} % as much as the most"
-        )
-        text += (
-            f": every ratio X<sub>j</sub>/X<sub>ref</sub> is up to {sig(1 / ratio)} times its sensor's motion, its "
-            "noise with it."
-            if ratio < 0.2
-            else "."
-        )
-        self.ods_readout.setText(text)
-
-    @coalesce.coalesced
-    def _draw_tab(self) -> None:
-        if self._dirty:  # the modes aren't worked out for this chain yet (a trial turning to a tab): redraw will
-            return
-        i = self.tabs.currentIndex()
-        if i == TAB_PLACEMENT:
-            self._draw_steps()
-        elif i == TAB_NOISE:
-            self._draw_noise()
-        elif i == TAB_ODS:
-            self._draw_spectrum()
-
-    def _draw_steps(self) -> None:
-        p = self.placement
-        n = self.system.n
-        method = METHODS[self.method.currentIndex()]
-        if p is None or not p.steps:
-            why = {
-                Method.EVEN: "Evenly spaced sensors have no steps.",
-                Method.HAND: "Sensors placed by hand have no steps.",
-            }.get(method, "Every mass has a sensor: nothing to drop.")
-            self.steps_note.setText(why + " Pick effective independence to see it drop candidates one by one.")
-            self.steps_view.setHtml("")
-            return
-        weighted = method is Method.EFI_DPR
-        head = ["Step"] + [f"m{i + 1}" for i in range(n)] + ["drops"]
-        rows = []
-        for k, step in enumerate(p.steps):
-            cells = [""] * n
-            for c, v in zip(step.candidates, step.score, strict=True):
-                text = f"{sig(v)}"
-                cells[c] = f"<b style='color:{colors.force}'>{text}</b>" if c == step.dropped else text
-            rows.append([str(k + 1), *cells, f"m{step.dropped + 1}"])
-        kept = [""] * n
-        for c, v in zip(p.sensors, p.final, strict=True):
-            kept[c] = f"<b>{sig(v)}</b>"
-        rows.append(["kept", *kept, ""])
-        self.steps_view.setHtml(_table(head, rows))
-        self.steps_note.setText(
-            f"Each row: every candidate's E<sub>j</sub>{' × DPR<sub>j</sub>' if weighted else ''} (its share of "
-            "the Fisher information), and the one dropped, in red. The shares are worked out again after each drop: "
-            "losing one candidate raises the others'."
-            + (" (The DPR weights are in s/kg: compare along a row.)" if weighted else "")
-        )
-
-    def _draw_noise(self) -> None:
-        n = self.system.n
-        m = min(int(self.targets.value()), n)
-        keep = max(min(int(self.count.value()), n), m)
-        T, hz = self.phi[:, :m], self.hz[:m]
-        current = self.placement
-        options = [("Here", current)]
-        for name, method in (("EfI", Method.EFI), ("EfI × DPR", Method.EFI_DPR), ("Evenly", Method.EVEN)):
-            options.append((name, place(T, hz, method, keep)))
-        head = ["", *[name for name, _ in options]]
-        scored = [(p, quality(T, p.sensors)) for _, p in options if p is not None]
-        rows = [["Sensors", *[", ".join(f"m{s + 1}" for s in p.sensors) or "none" for p, _ in scored]]]
-        rows.append(["Fisher information", *[_share(q.information) for _, q in scored]])
-        for r in range(m):
-            rows.append([f"Mode {r + 1}'s noise", *[_times(q.noise[r]) for _, q in scored]])
-        rows.append(["Worst auto-MAC", *[f"{q.worst:.3f}" for _, q in scored]])
-        html = _table(head, rows)
-        q = self.quality
-        if q is not None and m > 1:
-            mac_rows = [[f"mode {r + 1}", *[f"{q.auto_mac[r, s]:.3f}" for s in range(m)]] for r in range(m)]
-            html += "<p><b>Auto-MAC at this placement's sensors</b></p>"
-            html += _table(["", *[f"mode {s + 1}" for s in range(m)]], mac_rows)
-        self.noise_view.setHtml(html)
-        self.noise_note.setText(
-            f"This placement (Here) beside effective independence, EfI weighted by the driving-point residue, "
-            f"and evenly spaced sensors, each with {keep} sensors for {m} target{'s' if m > 1 else ''}. Noise: "
-            "each mode's against what a sensor on every mass would give (∞: the modes can't be told apart). Worst "
-            "auto-MAC: the largest off-diagonal; near 1 is spatial aliasing."
-        )
+        p.getAxis("bottom").setTicks([[(i, "ground" if i == 0 else f"m{i}") for i in range(pv.n + 1)]])
+        self.summary.setText(pv.summary)
+        self.steps_note.setText(pv.steps_note)
+        _table(self.steps_table, pv.steps)
+        self.steps_table.setVisible(bool(pv.steps.rows))
+        self.compare_note.setText(pv.compare_note)
+        _table(self.compare_table, pv.compare)
+        _table(self.auto_table, pv.auto_mac)
+        self.auto_table.setVisible(bool(pv.auto_mac.rows))
 
     def _draw_spectrum(self) -> None:
-        s = self.system
-        n = s.n
-        force = min(int(self.force.value()), n) - 1
-        f = self.freq.value()
-        freqs = spectrum_grid(self.hz)
-        X = np.abs(ods_spectrum(s, force, freqs))
+        key = (self._news()[1], self.live.drive.mass, id(self.plan))
         p = self.spectrum_plot
-        while len(self.spectrum_curves) < MAX_DOF:
-            curve = pg.PlotDataItem()
-            p.addItem(curve)
-            self.spectrum_curves.append(curve)
-        for i, curve in enumerate(self.spectrum_curves):
-            if i < n:
-                curve.setData(freqs, np.maximum(X[:, i], 1e-300))
-                curve.setPen(pg.mkPen(colors.mass[i % len(colors.mass)], width=1.5))
-            else:
-                curve.setData([], [])
-        p.setXRange(math.log10(freqs[0]), math.log10(freqs[-1]), padding=0)
-        self.freq_line.setPos(math.log10(f) if f > 0 else 0.0)
-        parts = ods_parts(s, force, f)
-        top = float(np.max(np.abs(ods(s, force, f))))
-        size = np.max(np.abs(parts), axis=0) / top if top > 0 else np.zeros(n)
-        self.parts_bars.setOpts(x=np.arange(1, n + 1), height=size, width=0.6)
+        if key != self._spectrum_key:  # the curves only change with the chain or the driven mass
+            self._spectrum_key = key
+            curves = view.spectrum_curves(self.live, self.plan)
+            while len(self.spectrum_curves) < len(curves):
+                curve = pg.PlotDataItem()
+                p.addItem(curve)
+                self.spectrum_curves.append(curve)
+            for i, curve in enumerate(self.spectrum_curves):
+                if i < len(curves):
+                    c, name = curves[i]
+                    curve.setData(*c)
+                    curve.setPen(pg.mkPen(role(name), width=1.5))
+                else:
+                    curve.setData([], [])
+            x = curves[0][0].x
+            p.setXRange(math.log10(x[0]), math.log10(x[-1]), padding=0)
+        self.freq_line.setPos(math.log10(self.live.drive.freq))
+        sv = view.parts_view(self.live)
+        self.parts_bars.setOpts(x=sv.parts.x, height=sv.parts.y, width=0.6)
+        n = self.live.n
         self.parts_plot.setXRange(0.4, n + 0.6, padding=0)
         self.parts_plot.getAxis("bottom").setTicks([[(r + 1, str(r + 1)) for r in range(n)]])
-        lead = int(np.argmax(size))
-        self.parts_note.setText(
-            f"Above: every mass's response to a unit force on mass {force + 1} (a color per mass), the operating "
-            f"frequency dashed. Below: each mode's share of the ODS at {sig(f, 4)} Hz, φ<sub>r</sub>η<sub>r</sub>'s "
-            f"largest against the ODS's: mode {lead + 1} leads with {sig(size[lead])}. They add up (with their "
-            "phases) to the ODS exactly."
-        )
+        self.parts_note.setText(sv.note)
+        self._draw_dots()
+
+    def _draw_dots(self) -> None:
+        dots = view.spectrum_dots(self.live)
+        n = self.live.n
+        if dots.x.size:
+            brushes = [pg.mkBrush(role(f"mass.{i % view.COLORS}")) for i in range(n)]
+            self.spectrum_dots.setData(dots.x, dots.y, symbolBrush=brushes, symbolPen=pg.mkPen(colors.background))
+        else:
+            self.spectrum_dots.setData([], [])
