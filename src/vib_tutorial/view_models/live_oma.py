@@ -53,7 +53,7 @@ from ..core.measurement import settle_time
 from ..core.modal import TWO_PI, modal_analysis
 from ..core.model import ChainSystem, change_masses, state_space
 from ..core.noise import Knots, Shaping, butterworth, driven_chain, knot_psd
-from ..core.oma import Colour, Spectra
+from ..core.oma import Colour, Spectra, WelchSums
 from ..core.stepping import StepClock
 from .live_modal_test import MIN_STEPS, _filters, sample_rate
 from .live_run import LiveRun
@@ -92,9 +92,7 @@ class _Running:
     """The blocks added so far, under the processing they were added with: the sums and the next block's start."""
 
     processing: OmaProcessing
-    G: np.ndarray  # (lines, s, s), unscaled Σ Y Yᴴ
-    count: int
-    next_start: int  # the record's sample the next block starts at
+    sums: WelchSums
 
 
 class LiveOma(LiveRun):
@@ -348,31 +346,12 @@ class LiveOma(LiveRun):
     def spectra(self) -> Spectra | None:
         """The responses' cross-spectral matrix from the blocks in so far (Welch's, live); None before the first."""
         p = self.processing
-        block = p.block
-        s = len(self.sensors)
         if self._running is None or self._running.processing != p:
-            self._running = _Running(p, np.zeros((block // 2 + 1, s, s), dtype=complex), 0, 0)
-        run = self._running
-        hop = max(1, round(block * (1.0 - OVERLAP)))
-        start, count, G = run.next_start, run.count, run.G
-        if start + block <= self.y.shape[0]:
-            w = hann(block)
-            y = self.measured()
-            while start + block <= y.shape[0]:
-                seg = y[start : start + block] - y[start : start + block].mean(axis=0)
-                Y = np.fft.rfft(seg * w[:, None], axis=0)
-                G += Y[:, :, None] * Y[:, None, :].conj()
-                count += 1
-                start += hop
-            self._running = replace(run, G=G, count=count, next_start=start)
-        if count == 0:
-            return None
-        w = hann(block)
-        scaled = G * (2.0 / (self.fs * np.sum(w**2) * count))
-        scaled[0] /= 2.0
-        if block % 2 == 0:
-            scaled[-1] /= 2.0
-        return Spectra(np.fft.rfftfreq(block, 1.0 / self.fs), scaled, count, block)
+            self._running = _Running(p, WelchSums(p.block, len(self.sensors), OVERLAP))
+        sums = self._running.sums
+        if sums.next_start + sums.block <= self.y.shape[0]:
+            sums.add(self.measured())
+        return sums.spectra(self.fs)
 
     def blocks_wanted(self) -> int:
         """The blocks the whole record will hold."""
@@ -406,8 +385,3 @@ class LiveOma(LiveRun):
             H = (A[n:] @ X + B[n:][:, self.forced])[rows]  # accelerations per force
             out[i] = S[i] * H @ H.conj().T
         return out
-
-
-def hann(block: int) -> np.ndarray:
-    """The periodic Hann window (scipy's `hann(block, sym=False)`)."""
-    return 0.5 - 0.5 * np.cos(TWO_PI * np.arange(block) / block)

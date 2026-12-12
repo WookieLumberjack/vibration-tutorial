@@ -118,28 +118,55 @@ class Spectra:
     block: int  # samples
 
 
-def cross_spectra(y: np.ndarray, fs: float, block: int, overlap: float = 0.5) -> Spectra:
-    """G_yy(f) = 2 ⟨Y Yᴴ⟩ / (fs Σw²), averaged over Hann-windowed blocks."""
-    import scipy.signal  # deferred: scipy.signal adds ~0.9 s to startup
+def hann(block: int) -> np.ndarray:
+    """The periodic Hann window (scipy's `hann(block, sym=False)`)."""
+    return 0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(block) / block)
 
-    N = y.shape[0]
-    block = min(block, N)
-    hop = max(1, round(block * (1.0 - overlap)))
-    w = scipy.signal.windows.hann(block, sym=False)
-    starts = range(0, N - block + 1, hop)
-    G = np.zeros((block // 2 + 1, y.shape[1], y.shape[1]), dtype=complex)
-    count = 0
-    for i in starts:
-        seg = y[i : i + block] - y[i : i + block].mean(axis=0)
-        Y = np.fft.rfft(seg * w[:, None], axis=0)  # (lines, n)
-        G += Y[:, :, None] * Y[:, None, :].conj()
-        count += 1
-    scale = 2.0 / (fs * np.sum(w**2) * count)
-    G = G * scale
-    G[0] /= 2.0
-    if block % 2 == 0:
-        G[-1] /= 2.0
-    return Spectra(np.fft.rfftfreq(block, 1.0 / fs), G, count, block)
+
+@dataclass
+class WelchSums:
+    """Welch's sums, added to as a record grows (the live OMA run's, block by block): Σ Y Yᴴ over the half-
+    overlapping Hann blocks so far, each block's mean taken off, and where the next block starts."""
+
+    block: int
+    channels: int
+    overlap: float = 0.5
+    G: np.ndarray = field(init=False)  # (lines, n, n), unscaled
+    count: int = 0
+    next_start: int = 0
+
+    def __post_init__(self) -> None:
+        self.G = np.zeros((self.block // 2 + 1, self.channels, self.channels), dtype=complex)
+
+    def add(self, y: np.ndarray) -> WelchSums:
+        """Every whole block of the record `y` (samples, channels) not yet added: the record so far, from its start."""
+        hop = max(1, round(self.block * (1.0 - self.overlap)))
+        w = hann(self.block)
+        while self.next_start + self.block <= y.shape[0]:
+            seg = y[self.next_start : self.next_start + self.block]
+            Y = np.fft.rfft((seg - seg.mean(axis=0)) * w[:, None], axis=0)  # (lines, n)
+            self.G += Y[:, :, None] * Y[:, None, :].conj()
+            self.count += 1
+            self.next_start += hop
+        return self
+
+    def spectra(self, fs: float) -> Spectra | None:
+        """G_yy(f) = 2 ⟨Y Yᴴ⟩ / (fs Σw²), one-sided, from the blocks so far; None before the first."""
+        if self.count == 0:
+            return None
+        w = hann(self.block)
+        G = self.G * (2.0 / (fs * np.sum(w**2) * self.count))
+        G[0] /= 2.0
+        if self.block % 2 == 0:
+            G[-1] /= 2.0
+        return Spectra(np.fft.rfftfreq(self.block, 1.0 / fs), G, self.count, self.block)
+
+
+def cross_spectra(y: np.ndarray, fs: float, block: int, overlap: float = 0.5) -> Spectra:
+    """G_yy(f) = 2 ⟨Y Yᴴ⟩ / (fs Σw²), averaged over Hann-windowed blocks (`WelchSums` over the whole record)."""
+    out = WelchSums(min(block, y.shape[0]), y.shape[1], overlap).add(y).spectra(fs)
+    assert out is not None, "a record at least a block long"
+    return out
 
 
 # ------------------------------------------------------------------ FDD
