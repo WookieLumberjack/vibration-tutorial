@@ -55,7 +55,7 @@ import numpy as np
 from ..core import foh
 from ..core.model import ChainSystem, change_masses
 from ..core.random_vibration import linear
-from ..core.seismic import Design, records
+from ..core.seismic import RECORDS, Design, records
 from ..core.shock import Pulse, Record, record, sample_rate
 from ..core.stepping import StepClock
 from .live_run import LiveRun
@@ -83,7 +83,7 @@ class Shot:
     def record(self, f_top: float) -> Record:
         """Its samples, fine enough for oscillators up to `f_top` Hz (a pulse's; a ground motion's are its own)."""
         if self.quake:
-            return records(self.design, self.seed)[self.seed - 1].record
+            return records(self.design)[(self.seed - 1) % RECORDS].record
         return record(self.pulse, sample_rate(self.pulse, f_top))
 
 

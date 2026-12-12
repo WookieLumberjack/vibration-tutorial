@@ -287,7 +287,7 @@ class RandomVibrationPage(QtWidgets.QWidget, LivePage):
         self.peaks_plot = plot("Probability density", None, "Peak height / σ", None, height=120)
         self.peaks_plot.setToolTip(PEAKS_TIP)
         self.peaks_plot.setMouseEnabled(x=False, y=False)
-        self.peaks_legend = add_legend(self.peaks_plot.getPlotItem(), offset=(-10, 10))
+        add_legend(self.peaks_plot.getPlotItem(), offset=(-10, 10))
         self.peak_hist_item = pg.PlotDataItem(stepMode="center", name="the run's peaks")
         self.rice_item = pg.PlotDataItem(name="Rice")
         for plot_, items in (

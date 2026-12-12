@@ -31,7 +31,7 @@ the next five are branches into application areas; the Appendix holds pages that
 6. **[Signals and random](signals-and-random.md).** Signals & spectra and Random vibration.
 7. **[Rotating machines](rotating-machines.md).** Gyroscope, Torsional vibration, Jeffcott rotor, Rotor builder and Machinery diagnostics.
 8. **[Testing](testing.md).** Virtual modal test, Model updating, Operational modal analysis, Test planning and Variability & localization.
-9. **[Environments](environments.md).** Shock spectrum, Quarter-car, Fatigue and Vibro-acoustics & SEA.
+9. **[Environments](environments.md).** Shock and earthquakes, Quarter-car, Fatigue and Vibro-acoustics & SEA.
 10. **[Nonlinear and flow](nonlinear-and-flow.md).** Duffing & Mathieu, Fluid–structure and Self-excited vibration.
 11. **[Control](control.md).** Active control.
 12. **[Appendix](appendix.md).** Seismic response and Nonlinearity & forces.
@@ -70,7 +70,7 @@ own right-click, which edits them.)
 A line with a ◆ grip, or a dot that grows under the mouse, can be dragged: the drive's frequency on the
 Single oscillator's Bode plot, the running speed on Vibration isolation's transmissibility, the damper on
 Quarter-car's trade-off and damper sweep, the speed on the Jeffcott rotor's Campbell diagram, the
-oscillator picked on the Shock spectrum, and the instant on the
+oscillator picked on Shock and earthquakes, and the instant on the
 Gyroscope's and 3D rigid body's component plots. The page's own box follows the drag, and the drag the box.
 
 The **run bar** along the foot of the window holds the motion's controls on every page: **Start** /

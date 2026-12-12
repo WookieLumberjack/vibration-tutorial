@@ -441,7 +441,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Test planning (`planning_page`): `gui/test_planning.py`; `course/planning_trials.py`; `view_models/planning.py`, `live_planning.py`; core `test_planning`
   - Variability & localization (`variability_page`): `gui/variability.py`, `ring_view.py`; `course/variability_trials.py`; `view_models/variability.py`, `live_ring.py`; core `random_vibration`, `variability`
 - Environments:
-  - Shock spectrum (`shock_page`): `gui/shock.py`; core `random_vibration`, `shock`
+  - Shock and earthquakes (`shock_page`): `gui/shock.py`, `table_view.py`; `course/shock_trials.py`, `shock_figures.py`; `view_models/shock.py`, `live_shock.py`; core `random_vibration`, `seismic`, `shock`
   - Quarter-car (`quarter_car_page`): `gui/quarter_car.py` (with `quarter_car_view.py`, the car driven over its road); core `quarter_car`
   - Fatigue (`fatigue_page`): `gui/fatigue.py`; core `fatigue`
   - Vibro-acoustics & SEA (`acoustics_page`): `gui/vibroacoustics.py` (its slow tabs' work `view_models/vibroacoustics.py`); core `beams_plates`, `radiation`, `sea`

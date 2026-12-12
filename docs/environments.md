@@ -6,67 +6,49 @@ What a structure meets in service: shocks, roads, fatigue and sound.
 
 The pages in the order the app's tabs take them.
 
-- [Shock spectrum](#shock-spectrum): a short pulse on a bank of oscillators, and on the chain
+- [Shock and earthquakes](#shock-and-earthquakes): a pulse or an earthquake fired on a shaking table under a row of oscillators and a building
 - [Quarter-car](#quarter-car): a suspension on an ISO 8608 road: comfort, grip and travel from the road's PSD
 - [Fatigue](#fatigue): a random stress counted by rainflow: S–N curves, Miner's rule, narrow-band and Dirlik estimates
 - [Vibro-acoustics & SEA](#vibro-acoustics--sea): a panel's sound: radiation efficiency, coincidence, the mass law, and energy flow between parts
 
-## Shock spectrum
+## Shock and earthquakes
 
-The **Shock spectrum** page puts a short pulse on the base of a bank of single-degree-of-freedom
-oscillators, Q = 10 by custom, and plots each one's largest absolute acceleration against its natural
-frequency: the shock response spectrum (SRS), what a component with that natural frequency mounted on
-the base would see. The pulse's duration is set from the chain on the Simulation page, and the chain's
-modes are marked on the spectrum.
+The **Shock and earthquakes** page fires a short base motion on a shaking table and runs it live. On
+the table stand a row of twelve single-degree-of-freedom oscillators, Q = 10 by custom, their
+frequencies spread over the shot's band, and the Simulation page's chain stood up as a building. Each
+oscillator's largest absolute acceleration is a dot on the shock response spectrum (SRS), hollow while a
+later swing could still pass it and solid once it can't: what a component with that natural frequency
+mounted there would see.
 
-- **The pulses**: the classical ones (half-sine, haversine, terminal- and initial-peak sawtooth,
-  trapezoid, square), and two measured records with noise and an offset if you like. One is the
-  acceleration of a mass on the chain with its base given a half-sine, the shock a component mounted
-  there sees. The other is a pyrotechnic-like transient, a burst of damped sines that ends at rest.
-  And two records synthesized to a target spectrum (a plateau above a knee, rising 6 dB an octave below
-  it, at Q = 10), the way a shaker test is set up: damped sines, which leave the table moving, or
-  Smallwood's wavelets, which start and end at rest. Their amplitudes are scaled round by round until
-  the spectrum meets the target.
-- **The spectrum**: the maximax, and on request the primary (while the pulse lasts) and residual (after
-  it) spectra, and the positive and negative ones. Dashed lines mark its two asymptotes: the pulse's
-  peak, which stiff oscillators follow, and 2π f Δv, the ringing of soft oscillators that take the pulse
-  as an impulse.
-- **The oscillator** (*Oscillator* tab): pick a frequency on the spectrum (drag the line, or click), and
-  see that oscillator's acceleration against the pulse, its largest value marked, and its spring's
-  stretch.
-- **The chain's peak** (*Chain* tab): each of the chain's modes is an oscillator at its own frequency
-  and damping, driven by its participation factor Γ times the base, so the SRS gives each mode's peak.
-  Those peaks are combined by ABS, SRSS and NRL and set against the chain's exact response, for each
-  mass's acceleration or each spring's force, with the picked output's history split mode by mode.
-- **Four-way paper** (*Tripartite* tab): the pseudo-velocity, with diagonal lines of constant
-  displacement and acceleration, and the pulse's Δv and peak acceleration dashed.
-- **Pulse shapes** (*Pulse shapes* tab): the six classical pulses' spectra side by side, at the same peak
-  or the same velocity change.
-- **Things to try**:
-  - a half-sine, a square, a terminal-peak sawtooth and a haversine;
-  - light damping (Q = 50: the spectrum hardly changes);
-  - a component on the chain's last mass;
-  - a pyrotechnic transient;
-  - the same transient with an accelerometer's zero shift;
-  - the chain's modes combined;
-  - four-way paper;
-  - the pulse shapes compared;
-  - damped sines, then wavelets, synthesized to a spectrum.
+- **The shot**: a classical pulse (half-sine, haversine, terminal- and initial-peak sawtooth,
+  trapezoid, square), its peak and duration (the duration set from the building), or an earthquake
+  matched to a code's design spectrum. *Fire* puts it on the table whenever you like.
+- **Handling it**: the row's Q, where the row stands (the table, or a floor: a component mounted
+  there), the building's floors, and the building on bearings, all as it runs. A floor's handle,
+  dragged sideways, changes its story's stiffness, and the motion carries on.
+- **The body**: the table drawn riding with the shot, the building swaying on it and the reeds bent by
+  their springs' forces; the picked oscillator's free body (its spring and its damper), its trace
+  against the table's, and the spectrum built live.
+- **Spectrum** tab: the shot's whole spectrum under the dots, its primary and residual parts on
+  request, the pulse's peak and the 2π f Δv line dashed, and four-way paper.
+- **Building** tab: each mode an oscillator at its own frequency and damping, driven by Γ times the
+  table, so the SRS gives its peak; the story shears combined by ABS, SRSS, NRL or CQC, against the
+  run's.
+- **Design** tab: a code's spectrum for the ground type and a<sub>g</sub>, the mean of the records
+  matched to it, and the building's modes on it, with its base shear and drift by CQC.
+- **Things to try**: a half-sine, a terminal-peak sawtooth, light damping, a component on the last
+  mass, the modes combined, soft soil, a soft story and base isolation.
 
-![Shock spectrum page: a 10 g, 100 ms half-sine on the base. Its velocity rises to 6.24 m/s; the Q = 10 spectrum peaks at 16.5 g at 8.3 Hz (f T = 0.83), its primary part rising to it from the left and its residual part falling away to the right, between the dashed 2π f Δv line and the pulse's 10 g; the chain's modes are dotted at 1.1 to 6.0 Hz. The 8.3 Hz oscillator's acceleration peaks at 16.5 g near the end of the pulse, then rings at 11 to 13 g](images/shock_spectrum.png)
+![Shock and earthquakes page: a 10 g, 100 ms half-sine fired under twelve oscillators from 1 to 100 Hz on the default chain. Every peak is in: the hardest hit, at 8.11 Hz, took 16.5 g, 1.65 × the table's peak; the 5.34 Hz oscillator, picked, took 15.1 g while the pulse lasted. On the Spectrum tab the dots sit on the whole Q = 10 spectrum, which peaks at 16.5 g at 8.22 Hz between the dashed 2π f Δv line (Δv = 6.24 m/s) and the table's 10 g](images/shock_spectrum.png)
 
-A 10 g half-sine lasting 100 ms, 0.6 of the default chain's fastest period, puts its modes on the
-rising side of the spectrum: a component tuned to mode 1 would see 4.1 g, one tuned to mode 4 15.7 g.
-The spectrum peaks at 1.65 × the pulse, for an oscillator whose period is a little longer than the
-pulse.
+A 10 g half-sine lasting 100 ms, 0.6 of the default chain's fastest period, puts the building's modes on
+the rising side of the spectrum. The spectrum peaks at 1.65 × the pulse, for an oscillator whose period
+is a little longer than the pulse.
 
-![Shock spectrum page, Chain tab: the 10 g, 100 ms half-sine on the default chain. On m4 the exact peak is 9.14 g; from the SRS at each mode, ABS gives 11 g (+20 %), SRSS 6.62 g (−28 %) and NRL 9.27 g (+1 %). Below, m4's exact response and each mode's part of it, the dashes each part's peak from the SRS; every part peaks within the first 0.3 s](images/shock_chain.png)
+![Shock and earthquakes page, Building tab: five 10 t stories on a 10 t slab on bearings of 300 kN/m at 15 % damping, under an earthquake record matched to the ground C spectrum at 0.3 g. Mode 1, the whole building on its bearings at 0.34 Hz, carries 99.8 % of the mass; from the spectrum by SRSS the base shear is 55.8 kN, against the run's 56.3 kN](images/shock_isolation.png)
 
-The SRS gives each mode's peak but not when it comes. A shock sets every mode off at once, so their
-peaks come early and nearly together: the SRSS, which assumes they come at unrelated times, falls 28 %
-short at m4, while NRL lands within 1 %.
-
-![Shock spectrum page: 28 wavelets synthesized to a target of 10 g above a 5 Hz knee, rising 6 dB an octave below it. The Q = 10 spectrum stays within 1.9 dB of the target across the band, though the record itself peaks at only 5.19 g, and it ends at rest. On the Tripartite tab the target's rising slope is a constant pseudo-velocity and its plateau a constant acceleration](images/shock_synthesis.png)
+On bearings the whole building moves as one, at a period of 2.94 s, past the spectrum's plateau: the
+story above the bearings carries 51 kN, against 208 kN with the building fixed to the ground.
 
 ## Quarter-car
 

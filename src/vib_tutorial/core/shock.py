@@ -84,7 +84,7 @@ response comes from `chain_response`.
 
 Working on it
 -------------
-`core/shock.py` (the *Shock spectrum* page, `gui/shock.py`, which follows the chain): a base `Pulse`
+`core/shock.py` (the *Shock and earthquakes* page, `gui/shock.py`, which follows the chain): a base `Pulse`
 (classical shapes, or a measured record: `AT_A_MASS`, the chain's absolute acceleration at a mass under a base
 half-sine through `chain_response`, the exact FOH update by `FohSteps`; or `TRANSIENT`, damped sines in
 velocity so it ends at rest; noise and offset seeded) sampled by `record` (fs raised so the pulse is a whole

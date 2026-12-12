@@ -11,10 +11,12 @@ from notes_quoting import quoted
 def test_shock_worked_example():
     """The Theory's worked example: the default 10 g, 100 ms half-sine at Q = 10, its velocity change, the
     spectrum's impulse end, its peak and its stiff end, and the softest oscillator's stretch."""
+    from vib_tutorial.core.model import ChainSystem
     from vib_tutorial.core.shock import G, Pulse, Shape
-    from vib_tutorial.gui.shock import ShockSetup, _peak_srs
+    from vib_tutorial.course.shock_trials import OPENING, _peak_srs
+    from vib_tutorial.view_models.shock import resolve
 
-    t = ShockSetup()
+    t = resolve(OPENING, ChainSystem.uniform(4))
     assert (t.shape, t.peak, t.duration, t.q) == (Shape.HALF_SINE, 10.0, 100.0, 10.0)
     A, T = 10 * G, t.duration / 1e3
     assert T == quoted("shock", "0.1")

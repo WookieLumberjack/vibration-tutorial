@@ -223,10 +223,10 @@ _.sensor_spot  # unused method (gui/test_planning.py)
 _.set_blade  # unused method (view_models/live_ring.py)
 # Variability's ring view: where a blade is drawn, for tests/test_variability_page.py to click it.
 _.blade_point  # unused method (gui/ring_view.py)
-# Shock and earthquakes' live run (#478, 1 of 3): the page (the next PR) uses these.
-LiveShock  # unused class (view_models/live_shock.py)
-_.fire  # unused method (view_models/live_shock.py)
-_.set_row  # unused method (view_models/live_shock.py)
-_.set_mount  # unused method (view_models/live_shock.py)
-_.set_building  # unused method (view_models/live_shock.py)
-on_bearings  # unused function (core/seismic.py)
+# Shock's old page's syntheses and the chain's exact peak: theory/shock.html still describes them, tests/test_shock.py
+# and test_native.py check them; the notes PR (#478 Shock and earthquakes, 3 of 3) keeps or retires them.
+synthesis  # unused variable (core/shock.py)
+bank  # unused function (core/shock.py)
+effective  # unused variable (core/shock.py)
+_.contributions  # unused method (core/shock.py)
+chain_peaks  # unused function (core/shock.py)
