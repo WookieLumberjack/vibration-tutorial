@@ -282,7 +282,7 @@ def _turned(x: np.ndarray) -> tuple[np.ndarray, float]:
 def ods_view(live: LivePlanning, p: Plan) -> OdsView:
     n = live.n
     X = live.ods()
-    periods = min(live.periods(), 4)
+    periods = min(live.drive_periods(), 4)
     blank = Curve.empty()
     if X is None or not np.any(X):
         return OdsView(blank, blank, blank, blank, 0, np.zeros(n), live.drive.mass, live.reference, math.inf, 0)

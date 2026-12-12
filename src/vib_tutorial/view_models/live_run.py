@@ -12,6 +12,12 @@ Its energy books are an `EnergyView`: the stored energy against what was put in,
 own terms (each jump booked, never smoothed), a row each for the Energy tab's ledger, and the sentence saying how
 closely it closes. A model works out its own columns and rows; `balance` does the rest, the same on every page.
 
+A driven model's sine is a `SineDrive`: its phase φ carried from step to step (so a change of frequency, or a
+sweep, never jumps) and recorded, the record's last column, at every sample. `LiveRun.at_drive` is what it
+measures: each column's phasor at the drive, x = Re(X e^{iφ}), over the last whole periods since the last change,
+fitted by least squares against φ (`core/signals.phasors_on`, the recorder's and every stepped sine's fit; #574
+N10, N11). Test planning's ODS, Model updating's phasors and Variability's blades are measured so.
+
 Working on it: keep the books' arithmetic here, not in a model: `tests/test_live_run.py` checks it, and each
 model's tests check its balance closes.
 """
@@ -23,6 +29,7 @@ from typing import Protocol
 
 import numpy as np
 
+from ..core.signals import phasors_on
 from .record import SampleBuffer
 from .text import fmt, number
 
@@ -47,6 +54,24 @@ class _Clocked(Protocol):
     def edits(self) -> list[float]: ...
 
     def mark(self) -> None: ...
+
+
+TWO_PI = 2.0 * np.pi
+
+
+class SineDrive:
+    """A sine drive's phase φ (rad, unwrapped), carried from step to step."""
+
+    def __init__(self) -> None:
+        self.phase = 0.0
+
+    def run(self, h: float, freqs: float | np.ndarray, steps: int) -> np.ndarray:
+        """φ at each of the next `steps` steps `h` s apart, at `freqs` Hz (a value, or one a step: a sweep's), carried
+        on to the last."""
+        f = np.broadcast_to(np.asarray(freqs, dtype=float), (steps,))
+        phase = self.phase + TWO_PI * h * np.cumsum(f)
+        self.phase = float(phase[-1])
+        return phase
 
 
 MARK_GAP = 0.25  # s: changes closer than this (a grip's drag) share one mark on the time plots
@@ -80,6 +105,23 @@ class LiveRun:
     def since_change(self) -> tuple[np.ndarray, np.ndarray]:
         """The record's samples after the last change (`changed_at`): (t, columns)."""
         return after(self.record, self.changed_at)
+
+    def drive_periods(self) -> int:
+        """The drive's whole periods since the last change (its phase the record's last column)."""
+        _, y = self.since_change()
+        return int((y[-1, -1] - y[0, -1]) / TWO_PI) if len(y) > 1 else 0
+
+    def at_drive(self, columns: slice, periods: int) -> tuple[np.ndarray, int] | None:
+        """Each of the record's `columns` as a phasor at the drive, x = Re(X e^{iφ}), and the periods it's fitted
+        over: the last whole `periods` since the last change (fewer if that's all there is; None under one)."""
+        _, y = self.since_change()
+        whole = min(periods, self.drive_periods())
+        if whole < 1:
+            return None
+        phase = y[:, -1]
+        keep = phase > phase[-1] - whole * TWO_PI
+        X, _ = phasors_on(phase[keep], y[keep][:, columns])
+        return X, whole
 
 
 @dataclass(frozen=True)

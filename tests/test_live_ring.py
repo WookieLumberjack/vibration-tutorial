@@ -29,7 +29,7 @@ def test_the_amplitudes_settle_onto_the_steady_forced_response():
     assert early is not None and late is not None
     assert np.abs(late) == pytest.approx(exact, rel=2e-3)
     assert np.linalg.norm(np.abs(early) - exact) > 0.3 * np.linalg.norm(exact)
-    assert live.h <= 1.0 / (40 * f) and live.periods() >= 4
+    assert live.h <= 1.0 / (40 * f) and live.drive_periods() >= 4
 
 
 def test_the_tuned_rings_response_is_a_wave_traveling_round_it():

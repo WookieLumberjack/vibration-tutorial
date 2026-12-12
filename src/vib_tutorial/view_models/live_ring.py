@@ -12,7 +12,8 @@ two, at least `STEPS_PER_PERIOD` a period of the fastest mode or the drive.
 
 **Dwelling and sweeping.** `Drive.sweep` (Hz/s) > 0 carries the frequency up to `Drive.to` and holds it there:
 the drive's own change as it runs, not marked. `amplitudes()` is each blade's complex amplitude at the drive,
-fitted over the last whole periods since the last change (`PERIODS` at most), by least squares: it
+fitted over the last whole periods since the last change (`PERIODS` at most), by least squares against the
+drive's recorded phase (`LiveRun.at_drive`; a sweep's too, as φ is a `live_run.SineDrive`'s): it
 settles onto `forced` as the start's free vibration dies away. `peaks` is each blade's largest |x| since the last
 change: over a sweep through the band, each blade's peak response, what the Forced tab's amplification is built
 from.
@@ -40,7 +41,7 @@ from ..core import foh
 from ..core.modal import TWO_PI
 from ..core.stepping import StepClock
 from ..core.variability import Ring
-from .live_run import LiveRun
+from .live_run import LiveRun, SineDrive
 from .record import SampleBuffer
 
 STEPS_PER_PERIOD = 40  # of the fastest mode or the drive
@@ -121,7 +122,7 @@ class LiveRing(LiveRun):
         self.edits.clear()
         self._build()
         self.z = np.zeros(2 * self.n)
-        self.phase = 0.0  # the drive's, unwrapped
+        self.sine = SineDrive()
         self._knot = np.zeros(2)  # the inputs at the last step
         self.peaks = np.zeros(self.n)
         self.record = SampleBuffer(self.n + 1)  # every blade's x, the phase
@@ -175,14 +176,13 @@ class LiveRing(LiveRun):
         n = self.n
         t = self.t + self.h * np.arange(1, steps + 1)
         freqs = self._frequencies(steps)
-        phase = self.phase + TWO_PI * self.h * np.cumsum(freqs)
+        phase = self.sine.run(self.h, freqs, steps)
         u = self.drive.force * np.column_stack([np.cos(phase), np.sin(phase)])
         Phi, G0, G1 = self._update()
         z = foh.run(Phi, G0, G1, np.vstack([self._knot, u]), self.z)[1:]
         self.record.extend(t, np.column_stack([z[:, :n], phase]))
         self.peaks = np.maximum(self.peaks, np.abs(z[:, :n]).max(axis=0))
         self.z = z[-1].copy()
-        self.phase = float(phase[-1])
         self._knot = u[-1].copy()
         self.t = float(t[-1])
         if self.drive.sweep > 0:
@@ -196,26 +196,10 @@ class LiveRing(LiveRun):
     def forces(self) -> np.ndarray:
         """Each blade's force now, N."""
         theta = TWO_PI * self.drive.engine_order * np.arange(self.n) / self.n
-        return self.drive.force * np.cos(self.phase + theta) if self.t > 0 else np.zeros(self.n)
-
-    def periods(self) -> int:
-        """The drive's whole periods since the last change."""
-        t, y = self.since_change()
-        return int((y[-1, -1] - y[0, -1]) / TWO_PI) if t.size > 1 else 0
+        return self.drive.force * np.cos(self.sine.phase + theta) if self.t > 0 else np.zeros(self.n)
 
     def amplitudes(self, periods: int = PERIODS) -> np.ndarray | None:
         """Every blade's complex amplitude at the drive, x_j = Re(X_j e^{iφ}), fitted over the last whole `periods`
         (fewer if that's all there is since the last change; None under one), m."""
-        t, y = self.since_change()
-        if t.size < 2:
-            return None
-        phase = y[:, -1]
-        whole = min(periods, int((phase[-1] - phase[0]) / TWO_PI))
-        if whole < 1:
-            return None
-        keep = phase > phase[-1] - whole * TWO_PI
-        # x = Re(X e^{iφ}) = Re X cos φ − Im X sin φ, fitted by least squares: a plain average over the window
-        # leaks the 2φ term by the window's ragged end (a step in 40 a period: 0.3 %)
-        basis = np.column_stack([np.cos(phase[keep]), -np.sin(phase[keep])])
-        (re, im), *_ = np.linalg.lstsq(basis, y[keep, : self.n], rcond=None)
-        return re + 1j * im
+        fit = self.at_drive(slice(0, self.n), periods)
+        return None if fit is None else fit[0]

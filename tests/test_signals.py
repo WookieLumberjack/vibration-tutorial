@@ -100,7 +100,7 @@ def test_base_excited_sensor():
 def test_a_phasor_is_the_sines_size_and_phase_and_the_rest_what_isnt():
     # y = 2 cos(ωt − 0.7) + 0.3 + a tone elsewhere: c = 2 e^(−0.7i), whatever the offset, over 2.4 turns (not whole);
     # what's left is the other tone's rms. Columns are fitted alike.
-    from vib_tutorial.core.signals import phasor, phasors
+    from vib_tutorial.core.signals import phasor, phasors, phasors_on
 
     t = np.linspace(0.0, 2.4, 2000)
     y = 2 * np.cos(TWO_PI * t - 0.7) + 0.3
@@ -110,3 +110,6 @@ def test_a_phasor_is_the_sines_size_and_phase_and_the_rest_what_isnt():
     cs, rests = phasors(t, np.column_stack([y, y + other]), 1.0)
     assert cs[1] == pytest.approx(2 * np.exp(-0.7j), abs=0.02)
     assert rests[1] == pytest.approx(0.5 / np.sqrt(2), rel=0.02)
+    phase = TWO_PI * (t + 0.2 * t * t)  # a sweep: fitted against its own phase, not the time
+    c, rest = phasors_on(phase, 2 * np.cos(phase - 0.7) + 0.3)
+    assert c[0] == pytest.approx(2 * np.exp(-0.7j), abs=1e-12) and rest[0] == pytest.approx(0.0, abs=1e-12)

@@ -279,11 +279,17 @@ def phasors(t: np.ndarray, Y: np.ndarray, freq_hz: float) -> tuple[np.ndarray, n
     the rms of what's left: (c, rest), one each a column. A fit, not a Fourier sum, so the samples needn't make
     whole turns; what's left shows what isn't the sine (a ring not yet died away, noise). Every stepped sine and
     dwell is measured so: the recorder's, Isolation's, the virtual modal test's."""
-    Y = np.asarray(Y, dtype=float)
-    w = TWO_PI * freq_hz
-    basis = np.column_stack([np.cos(w * t), np.sin(w * t), np.ones_like(t)])
-    coef, *_ = np.linalg.lstsq(basis, Y.reshape(len(t), -1), rcond=None)
-    rest = Y.reshape(len(t), -1) - basis @ coef
+    return phasors_on(TWO_PI * freq_hz * np.asarray(t, dtype=float), Y)
+
+
+def phasors_on(phase: np.ndarray, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """`phasors` against a drive's own phase φ at each sample rather than the time: y ≈ Re(c e^(iφ)) + a constant,
+    c referred to the drive (a live model's, carried step to step, a sweep's included; `view_models/live_run`)."""
+    phase = np.asarray(phase, dtype=float)
+    Y = np.asarray(Y, dtype=float).reshape(phase.size, -1)
+    basis = np.column_stack([np.cos(phase), np.sin(phase), np.ones_like(phase)])
+    coef, *_ = np.linalg.lstsq(basis, Y, rcond=None)
+    rest = Y - basis @ coef
     return coef[0] - 1j * coef[1], np.sqrt(np.mean(rest * rest, axis=0))
 
 

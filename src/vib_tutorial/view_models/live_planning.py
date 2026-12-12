@@ -5,9 +5,10 @@ deflection shape (ODS) built from the response as it runs, period by period, at 
 `Drive.force` N at `Drive.freq` Hz on mass `Drive.mass` (0-based), its knots the sine at each step. Its phase is
 carried from step to step, so a change of frequency never jumps. The step is a power of two, at least
 `STEPS_PER_PERIOD` a period of the fastest mode or the drive.
+(The drive's phase is a `live_run.SineDrive`, recorded with the masses.)
 
 **The ODS, built live.** `ods()` gives each mass's complex amplitude at the drive frequency, X = Re(X e^{iΩt}),
-fitted over the last whole periods since the last change (`PERIODS` at most): straight after a change it holds the
+fitted by least squares over the last whole periods since the last change (`PERIODS` at most; `LiveRun.at_drive`): straight after a change it holds the
 transient too, and it settles onto H(Ω)F (`core/test_planning.ods`) as the transient dies away, which the page
 shows as it happens. The force's phasor is −iF (F sin Ωt). `measured()` is what a test would record of it: the
 sensors' amplitudes over the reference sensor's, T_j = X_j / X_ref (the reference's own is 1); a reference near a
@@ -38,7 +39,7 @@ from ..core import foh
 from ..core.modal import TWO_PI
 from ..core.model import ChainSystem, change_masses, state_space
 from ..core.stepping import StepClock
-from .live_run import LiveRun
+from .live_run import LiveRun, SineDrive
 from .record import SampleBuffer
 
 STEPS_PER_PERIOD = 40  # of the fastest mode or the drive
@@ -117,9 +118,9 @@ class LivePlanning(LiveRun):
         self.edits.clear()
         self._build()
         self.z = np.zeros(2 * self.n)
-        self.phase = 0.0  # the drive's, now
+        self.sine = SineDrive()
         self._knot = 0.0  # its force at the last step
-        self.record = SampleBuffer(self.n + 1)  # every mass's x, the force
+        self.record = SampleBuffer(self.n + 2)  # every mass's x, the force, the drive's phase
 
     def set_system(self, system: ChainSystem) -> None:
         """The chain changed as it runs: its masses by `change_masses`' rule (momentum kept), the stretch kept."""
@@ -163,15 +164,13 @@ class LivePlanning(LiveRun):
         if steps == 0:
             return 0
         n = self.n
-        k = np.arange(1, steps + 1)
-        t = self.t + self.h * k
-        phase = self.phase + TWO_PI * self.drive.freq * self.h * k
+        t = self.t + self.h * np.arange(1, steps + 1)
+        phase = self.sine.run(self.h, self.drive.freq, steps)
         f = self.drive.force * np.sin(phase)
         Phi, G0, G1 = self._update()
         z = foh.run(Phi, G0, G1, np.concatenate([[self._knot], f]), self.z)[1:]
-        self.record.extend(t, np.column_stack([z[:, :n], f]))
+        self.record.extend(t, np.column_stack([z[:, :n], f, phase]))
         self.z = z[-1].copy()
-        self.phase = float(phase[-1] % TWO_PI)
         self._knot = float(f[-1])
         self.t = float(t[-1])
         return steps
@@ -184,23 +183,11 @@ class LivePlanning(LiveRun):
     def force(self) -> float:
         return self._knot
 
-    def periods(self) -> int:
-        """The drive's whole periods since the last change."""
-        return int((self.t - self.changed_at) * self.drive.freq)
-
     def ods(self, periods: int = PERIODS) -> np.ndarray | None:
-        """Every mass's complex amplitude at the drive frequency, fitted over the last whole `periods` (fewer if
-        that's all there is since the last change; None under one), m."""
-        t, y = self.since_change()
-        period = 1.0 / self.drive.freq
-        whole = min(periods, int((t[-1] - t[0]) / period) if t.size > 1 else 0)
-        if whole < 1:
-            return None
-        keep = t > t[-1] - whole * period
-        t, y = t[keep], y[keep]
-        # the force is F sin(phase): referring each response to the drive's phase, x = Re(X e^{i phase})
-        w = np.exp(-1j * (self.phase - TWO_PI * self.drive.freq * (self.t - t)))
-        return 2.0 * (w[:, None] * y[:, : self.n]).mean(axis=0)
+        """Every mass's complex amplitude at the drive frequency, x = Re(X e^{iφ}) for the force F sin φ, fitted over
+        the last whole `periods` (fewer if that's all there is since the last change; None under one), m."""
+        fit = self.at_drive(slice(0, self.n), periods)
+        return None if fit is None else fit[0]
 
     def measured(self, periods: int = PERIODS) -> np.ndarray | None:
         """The ODS as a test records it: each sensor's amplitude over the reference's, T_j = X_j / X_ref (NaN where
