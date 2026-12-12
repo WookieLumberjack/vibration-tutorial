@@ -672,6 +672,7 @@ NOTES_MODULES = {
     "oma_page": "oma_trials",
     "updating_page": "updating_trials",
     "planning_page": "planning_trials",
+    "variability_page": "variability_trials",
 }
 
 

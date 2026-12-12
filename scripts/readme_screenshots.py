@@ -1143,7 +1143,19 @@ def vibroacoustics():
 
 
 def variability():
-    lesson("variability_page", 6, "variability")  # a mistuned disk's forced response
+    """One blade mistuned on a weakly coupled ring, run until it has settled, on the Forced tab."""
+    from vib_tutorial.course.variability_trials import TRIALS
+
+    w = window()
+    page = w.variability_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Mistune one blade"))
+    page.step(40.0)  # a time constant is 3.3 s: settled
+    page._run(False)
+    settle()
+    print(page.readout.text())
+    save(w, "variability")
 
 
 def self_excited():

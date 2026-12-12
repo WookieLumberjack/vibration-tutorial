@@ -436,7 +436,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Model updating (`updating_page`): `gui/model_updating.py`; `course/updating_trials.py`; `view_models/updating.py`, `live_updating.py`; core `complex_modes`, `model_updating`
   - Operational modal analysis (`oma_page`): `gui/oma.py`; `view_models/oma.py`, `live_oma.py`; `course/oma_trials.py`; core `identification`, `measurement`, `oma`
   - Test planning (`planning_page`): `gui/test_planning.py`; `course/planning_trials.py`; `view_models/planning.py`, `live_planning.py`; core `test_planning`
-  - Variability & localization (`variability_page`): `gui/variability.py`; `view_models/live_ring.py`; core `random_vibration`, `variability`
+  - Variability & localization (`variability_page`): `gui/variability.py`, `ring_view.py`; `course/variability_trials.py`; `view_models/variability.py`, `live_ring.py`; core `random_vibration`, `variability`
 - Environments:
   - Shock spectrum (`shock_page`): `gui/shock.py`; core `random_vibration`, `shock`
   - Quarter-car (`quarter_car_page`): `gui/quarter_car.py` (with `quarter_car_view.py`, the car driven over its road); core `quarter_car`

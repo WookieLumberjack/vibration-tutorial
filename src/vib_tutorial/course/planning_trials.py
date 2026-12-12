@@ -355,16 +355,6 @@ TIPS = {
     "at_mode": "<p>Set the frequency to a natural frequency.</p>",
     "reference": "<p>The reference sensor an ODS is measured against: each ratio X<sub>j</sub>/X<sub>ref</sub>.</p>",
 }
-SHAPES_TIP = (
-    "<p>The target modes (each scaled to largest 1) along the chain, and the sensors on them (the circles, and "
-    "the gray lines). A mode with little movement at every sensor is hard to see.</p>"
-)
-ODS_TIP = (
-    "<p>The operational deflection shape: the chain's deflection at the operating frequency under the force, at "
-    "the instant it's largest (solid), and a quarter cycle later (dotted: zero for a real shape). Dashed: the "
-    "mode most like it. The square is the reference sensor, the triangle the force.</p>"
-)
-
 CHAIN_TIP = (
     "<p>The chain, running under the operating force (the arrow). The squares above the masses are the sensors: "
     "click one's spot to put a sensor there or take it off (that places them by hand). The ring marks the "
@@ -391,7 +381,7 @@ SPECTRUM_TIP = (
     "<p>Every mass's steady response per newton of force over frequency, the operating frequency dashed. The dots "
     "are the ODS built so far at that frequency: they climb onto the curves as the run settles.</p>"
 )
-PARTS_TIP = "<p>Each mode's share of the ODS: φ<sub>r</sub>η<sub>r</sub>'s largest entry against the ODS's.</p>"
+PARTS_TIP = "<p>Each mode's share of the ODS: φ<sub>r</sub>p<sub>r</sub>'s largest entry against the ODS's.</p>"
 STEPS_TIP = (
     "<p>Effective independence's eliminations: every candidate's share at each step, the dropped one in red.</p>"
 )
