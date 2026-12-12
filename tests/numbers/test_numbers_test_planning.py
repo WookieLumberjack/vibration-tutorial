@@ -96,32 +96,66 @@ def test_test_planning_worked_example():
         [quoted("test_planning", "0.6565"), quoted("test_planning", "0.5774"), quoted("test_planning", "0.4285")],
         abs=5e-5,
     )
-    # the ODS at 1 Hz, force and reference on mass 4
-    w1, w = 2 * np.pi * hz[0], 2 * np.pi
+    # the ODS at the page's 1.105 Hz, force and reference on mass 4
+    f = round(float(hz[0]), 3)
+    assert f == quoted("test_planning", "1.105")
+    w1, w = 2 * np.pi * hz[0], 2 * np.pi * f
     assert (w1, w, w1**2, w**2) == pytest.approx(
         (
             quoted("test_planning", "6.946"),
-            quoted("test_planning", "6.283"),
+            quoted("test_planning", "6.943"),
             quoted("test_planning", "48.25"),
-            quoted("test_planning", "39.48"),
+            quoted("test_planning", "48.20"),
         ),
         abs=5e-3,
     )
     assert chain.damping[0] / chain.stiffness[0] == quoted("test_planning", "0.005")
-    assert w1**2 - w**2 == pytest.approx(quoted("test_planning", "8.77"), abs=0.005)
-    assert w * 0.005 * w1**2 == pytest.approx(quoted("test_planning", "1.52"), abs=5e-3)
+    assert w1**2 - w**2 == pytest.approx(quoted("test_planning", "0.04"), abs=0.005)
+    assert w * 0.005 * w1**2 == pytest.approx(quoted("test_planning", "1.675"), abs=5e-4)
     assert 0.6565**2 == pytest.approx(quoted("test_planning", "0.4310"), abs=5e-5)
-    x = ods(chain, 3, 1.0)
-    one = 0.4310 / (48.25 - 39.48 + 1j * 1.52)
-    assert abs(one) == pytest.approx(quoted("test_planning", "0.0484"), abs=5e-5)
-    assert abs(x[3]) == pytest.approx(quoted("test_planning", "0.0496"), abs=5e-5)
-    parts = ods_parts(chain, 3, 1.0)
-    assert abs(parts[3, 0]) == pytest.approx(quoted("test_planning", "0.0484"), abs=5e-5)
+    x = ods(chain, 3, f)
+    assert -np.degrees(np.angle(x[3])) == pytest.approx(88, abs=0.5)
+    parts = ods_parts(chain, 3, f)
     share = np.max(np.abs(parts), axis=0) / np.max(np.abs(x))
-    assert share[0] == pytest.approx(quoted("test_planning", "0.977"), abs=5e-4)
-    assert mac(x, phi[:, 0]) == pytest.approx(quoted("test_planning", "0.999"), abs=5e-4)
+    assert share[0] == pytest.approx(1, abs=5e-4) and share[1] == pytest.approx(
+        quoted("test_planning", "0.0037"), abs=5e-5
+    )
+    assert mac(x, phi[:, 0]) == pytest.approx(1, abs=5e-4)
     assert np.abs(x) / np.abs(x).max() == pytest.approx(
-        [quoted("test_planning", "0.326"), quoted("test_planning", "0.619"), quoted("test_planning", "0.852"), 1],
+        [quoted("test_planning", "0.347"), quoted("test_planning", "0.652"), quoted("test_planning", "0.879"), 1],
         abs=5e-4,
     )
+    assert np.abs(phi[:, 0]) / np.abs(phi[:, 0]).max() == pytest.approx(np.abs(x) / np.abs(x).max(), abs=5e-4)
+    assert np.abs(phi[[0, 2, 3], 0]) == pytest.approx(
+        [quoted("test_planning", "0.2280"), quoted("test_planning", "0.5774"), quoted("test_planning", "0.6565")],
+        abs=5e-5,
+    )
     assert int(np.argmax(np.abs(x))) == 3
+    # building it from rest: the error dies as mode 1's free vibration, from the fit's middle two periods back
+    sigma = 0.005 * w1**2 / 2
+    assert sigma == pytest.approx(quoted("test_planning", "0.1206"), abs=5e-5)
+    assert 1 / sigma == pytest.approx(quoted("test_planning", "8.29"), abs=5e-3)
+    assert np.log(100) == pytest.approx(quoted("test_planning", "4.6"), abs=0.05)
+    assert np.log(100) / sigma == pytest.approx(quoted("test_planning", "38.2"), abs=0.05)
+    assert 2 / f == pytest.approx(quoted("test_planning", "1.8"), abs=0.05)
+
+
+def test_test_planning_opening_builds_its_ods_live():
+    from vib_tutorial.view_models.planning import PlanningState, live, ods_view, plan, readout, resolve
+
+    chain = ChainSystem.uniform(4)
+    s = resolve(PlanningState("", ""), chain)
+    assert (s.hz, s.force, s.reference) == (1.105, 3, 3)
+    p = plan(s, chain)
+    run = live(s, chain, p)
+    errors = {}
+    for t in (20.0, 39.5, 40.5):
+        while run.t < t:
+            run.advance(1.0)
+        view = ods_view(run, p)
+        errors[t] = view.error
+        if t == 20.0:
+            assert 100 * view.error == pytest.approx(quoted("test_planning", "11 %"), abs=0.5)
+            assert view.error == pytest.approx(np.exp(-0.1206 * (run.t - 1.8)), rel=0.05)
+    assert errors[39.5] > quoted("test_planning", "1 %") / 100 > errors[40.5]
+    assert readout(run, ods_view(run, p)).startswith("Settled. At 1.105 Hz, a force on mass 4: MAC 1 with mode 1")
