@@ -63,3 +63,23 @@ def test_the_hammer_test_model_updating_measures_with():
         assert r.identified.fn_hz == pytest.approx(abs(r.exact) / TWO_PI, rel=0.005)
         assert r.identified.zeta == pytest.approx(-r.exact.real / abs(r.exact), rel=0.05)
     assert tau > 0
+
+
+def test_welchs_sums_added_block_by_block_are_the_whole_records_and_scipys():
+    """`WelchSums` (#574 item 8): a record added to as it grows gives the whole record's `cross_spectra`, and that is
+    `scipy.signal.csd`'s (Hann, half overlap, each block's mean off)."""
+    import scipy.signal
+
+    from vib_tutorial.core.oma import WelchSums, cross_spectra
+
+    y = np.random.default_rng(4).standard_normal((1000, 2))
+    whole = cross_spectra(y, 50.0, 128)
+    sums = WelchSums(128, 2)
+    assert sums.spectra(50.0) is None
+    for end in (100, 300, 301, 700, 1000):
+        sums.add(y[:end])
+    live = sums.spectra(50.0)
+    assert live is not None and live.blocks == whole.blocks == 14
+    assert live.G == pytest.approx(whole.G, rel=1e-12, abs=1e-15)
+    _, g01 = scipy.signal.csd(y[:, 0], y[:, 1], 50.0, window="hann", nperseg=128, noverlap=64)
+    assert np.conj(whole.G[:, 0, 1]) == pytest.approx(g01, rel=1e-9, abs=1e-12)
