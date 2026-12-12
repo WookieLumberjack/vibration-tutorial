@@ -70,21 +70,9 @@ there until every one is within `SYNTH_TOLERANCE` (`synthesize`):
 
 Between the components the SRS strays further, within about 3 dB over the bank.
 
-The chain's peak
-----------------
-On the shaken base, in coordinates relative to it, M z'' + C z' + K z = −M 1 a. Mode r (mass-
-normalized φ_r) is a single oscillator driven by Γ_r a, Γ_r = φ_rᵀ M 1, so with proportional damping
-the chain's absolute acceleration is Σ φ_r Γ_r ÿ_r(t), ÿ_r the absolute acceleration of the
-oscillator at the mode's f and ζ, and a spring's force Σ k Δφ_r Γ_r u_r(t), u_r its relative
-displacement. The SRS gives each term's peak but not when it comes, so the peaks are combined
-(`ChainPeaks`): ABS, their sum (an upper bound); SRSS, the root of their squares (right when the
-modes' peaks are independent, as in a long random record; a shock's come together, early); NRL
-(the Naval Research Laboratory's), the largest plus the root of the others' squares. The exact
-response comes from `chain_response`.
-
 Working on it
 -------------
-`core/shock.py` (the *Shock and earthquakes* page, `gui/shock.py`, which follows the chain): a base `Pulse`
+`core/shock.py` (the *Shock and earthquakes* page, `gui/shock.py`, fires its pulses on the live table, `view_models/live_shock.py`): a base `Pulse`
 (classical shapes, or a measured record: `AT_A_MASS`, the chain's absolute acceleration at a mass under a base
 half-sine through `chain_response`, the exact FOH update by `FohSteps`; or `TRANSIENT`, damped sines in
 velocity so it ends at rest; noise and offset seeded) sampled by `record` (fs raised so the pulse is a whole
@@ -96,17 +84,13 @@ damped period (its largest value lies there), in `CHUNK`s of oscillators. The pe
 peaks (#409 P-6); `srs_peaks_reference`, the Python, keeps each chunk's whole history (`tests/test_native.py`
 compares them). `bank` spans `LOW`/T to the pulse's
 `high`/T, widened round the chain's modes; `sample_rate` keeps `PER_PERIOD` samples to its fastest. The
-pulse's duration comes from the chain (`duration_for`); trials reset the seed to 1. A synthesized pulse
+pulse's duration comes from the building (`view_models/shock.duration_for`). A synthesized pulse
 (`SINES`, `WAVELETS`; `synthesize`) meets `target` (a plateau above `knee`, ∝ f below, at `SYNTH_Q` whatever
 the page's Q) by scaling each component by the target over the SRS at its frequency, keeping the best round;
 its record's length comes from the band (`Pulse.length`, `Pulse.band`), not `duration`. The SRS strays between
 the components (about 3 dB over the bank, at `SYNTH_PER_OCTAVE` 4 and `WAVELET_MOST` 15; fewer or longer leave
-deeper dips). `chain_peaks` (the *Chain* tab) puts `base_record` (AT_A_MASS's base half-sine) under the chain,
-padded RING periods of mode 1: each mode's term φΓ times the SRS at the mode's own f and ζ, combined by
-ABS/SRSS/NRL, against `chain_response`; with proportional damping the modes' histories add up to it exactly (a
-test checks). The Chain, Tripartite and Pulse shapes tabs draw only while they show (`LazyTabs`), the chain
-worked out once per record. `tests/test_shock.py` checks the oscillators against closed forms,
-`chain_response` against `solve_ivp`, the synthesis, the modal sums, and the trials' notes.
+deeper dips). `tests/test_shock.py` checks the oscillators against closed forms,
+`chain_response` against `solve_ivp`, and the synthesis.
 """
 
 from __future__ import annotations
@@ -594,104 +578,3 @@ def synthesize(pulse: Pulse, fs: float) -> Record:
     assert best is not None  # at least one round
     _, it, a, amplitude, error = best
     return Record(pulse, fs, a, None, Synthesis(f, amplitude, delay, half, zeta, error, it))
-
-
-# ------------------------------------------------------------- the chain's peak from the spectrum
-class Response(enum.Enum):
-    ACCELERATION = "Absolute acceleration"
-    SPRING = "Spring force"
-
-
-class Rule(enum.Enum):
-    ABS = "ABS"
-    SRSS = "SRSS"
-    NRL = "NRL"
-
-
-def base_record(rec: Record) -> Record:
-    """What shakes the chain's base: the record, or for AT_A_MASS the base's half-sine that made it."""
-    if rec.pulse.shape is not Shape.AT_A_MASS:
-        return rec
-    k = round(rec.pulse.duration * rec.fs)
-    a = rec.pulse.peak * G * classical(Shape.HALF_SINE, np.arange(k + 1) / k)
-    return Record(rec.pulse, rec.fs, a, k * rec.h)
-
-
-@dataclass(frozen=True)
-class ChainPeaks:
-    """The chain on the base record, mode by mode and exactly. Per mode r: `f`, `zeta` (the modal ζ, at most
-    MAX_ZETA), `gamma` (Γ_r = φ_rᵀ M 1) and `spectrum[response]`, the SRS at (f_r, ζ_r): the absolute acceleration
-    (m/s²) or the relative displacement (m). `coefficients[response]` (outputs, modes) turns them into each mass's
-    acceleration or each spring's force; `modal[response]` (modes, samples) are the oscillators' histories and
-    `exact[response]` (samples, outputs) the chain's, at t, the base record padded to ring."""
-
-    f: np.ndarray
-    zeta: np.ndarray
-    gamma: np.ndarray
-    effective: np.ndarray  # Γ_r² over the chain's mass
-    t: np.ndarray
-    spectrum: dict[Response, np.ndarray]
-    coefficients: dict[Response, np.ndarray]
-    modal: dict[Response, np.ndarray]
-    exact: dict[Response, np.ndarray]
-
-    def terms(self, response: Response) -> np.ndarray:
-        """Each mode's peak contribution to each output, signed: (outputs, modes)."""
-        return self.coefficients[response] * self.spectrum[response][None, :]
-
-    def estimate(self, response: Response, rule: Rule) -> np.ndarray:
-        c = np.abs(self.terms(response))
-        if rule is Rule.ABS:
-            return c.sum(axis=1)
-        squares = np.sum(c * c, axis=1)
-        if rule is Rule.SRSS:
-            return np.sqrt(squares)
-        big = c.max(axis=1, initial=0.0)
-        return big + np.sqrt(np.maximum(squares - big * big, 0.0))
-
-    def peak(self, response: Response) -> np.ndarray:
-        """The exact response's largest |value| at each output, refined between samples."""
-        return _refined(np.abs(self.exact[response].T))
-
-    def contributions(self, response: Response, output: int) -> np.ndarray:
-        """Each mode's term in the output's history: (modes, samples)."""
-        return self.coefficients[response][output][:, None] * self.modal[response]
-
-
-def chain_peaks(system: ChainSystem, rec: Record, result: ModalResult | None = None) -> ChainPeaks:
-    """The chain's peak accelerations and spring forces on the record's base (`base_record`) from the SRS at each
-    mode, and exactly, both over the record and RING periods of mode 1 after it."""
-    lin = linear(system)
-    result = result or modal_analysis(lin)
-    base = base_record(rec)
-    modes = [m for m in result.modes if m.fn_hz > 0]
-    f1 = min((m.fn_hz for m in modes), default=1.0 / base.duration)
-    n = base.a.size + round(RING / f1 * base.fs)
-    if n > MAX_SAMPLES:
-        raise ValueError(f"the chain's record is too long: {n:,} samples, at most {MAX_SAMPLES:,}")
-    padded = Record(base.pulse, base.fs, np.concatenate([base.a, np.zeros(n - base.a.size)]), base.end)
-    f = np.array([m.fn_hz for m in modes])
-    zeta = np.array([min(m.zeta_modal, MAX_ZETA) if math.isfinite(m.zeta_modal) else 0.0 for m in modes])
-    phi = np.array([m.shape_mass_normalized for m in modes]).T.reshape(lin.n, len(modes))
-    gamma = phi.T @ lin.masses
-    acc_s, disp_s = np.empty(f.size), np.empty(f.size)
-    acc_h, disp_h = np.empty((f.size, n)), np.empty((f.size, n))
-    for r in range(f.size):
-        sp = srs(base, f[r : r + 1], zeta[r])
-        acc_s[r], disp_s[r] = sp.maximax[0], sp.displacement[0]
-        eta, lam = _states(padded.a, padded.h, f[r : r + 1], zeta[r])
-        acc_h[r], disp_h[r] = 2.0 * np.real(lam[0] ** 2 * eta[0]), 2.0 * np.real(eta[0])
-    dphi = np.diff(phi, prepend=0.0, axis=0) * lin.stiffness[:, None]
-    response = chain_response(lin, padded.a, padded.fs, result)
-    springs = np.diff(response.displacement, prepend=0.0, axis=1) * lin.stiffness
-    return ChainPeaks(
-        f,
-        zeta,
-        gamma,
-        gamma**2 / float(np.sum(lin.masses)),
-        padded.t,
-        {Response.ACCELERATION: acc_s, Response.SPRING: disp_s},
-        {Response.ACCELERATION: phi * gamma, Response.SPRING: dphi * gamma},
-        {Response.ACCELERATION: acc_h, Response.SPRING: disp_h},
-        {Response.ACCELERATION: response.acceleration, Response.SPRING: springs},
-    )

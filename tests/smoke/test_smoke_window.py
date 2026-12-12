@@ -556,7 +556,6 @@ def test_record_startup(app, tmp_path):
         "self_excited_page",
         "active_control_page",
         "gyroscope_page",
-        "seismic_page",
         "acoustics_page",
         "fluid_page",
         "quarter_car_page",

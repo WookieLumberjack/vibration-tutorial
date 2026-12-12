@@ -1,15 +1,16 @@
 """Seismic response-spectrum analysis of the chain as a shear building: a design spectrum, each mode's share of
 the mass, and the modal combination rules.
 
-The *Seismic response spectrum* page. The chain is a building: m1 the first floor on the ground through k1, each
+The *Shock and earthquakes* page's Building and Design tabs (`view_models/shock.py`). The chain is a building: m1 the first floor on the ground through k1, each
 spring a story's shear stiffness. Every mode is given the damping ratio ζ the spectrum is drawn for (a code's
 practice; the chain's own dampers are set aside). `design_sa` is an elastic design spectrum in the shape the
 European code uses (a rise to a plateau of 2.5 η a_g S, then 1/T and 1/T² falls, its corners set by the ground
 type). `modal` gives each mode's period, participation Γ = φᵀM1/φᵀMφ, effective mass Γ²φᵀMφ (they add up to the
 total mass) and its peak floor displacements, story drifts and shears from the spectrum. `combine` adds the
 modes' peaks by ABS, SRSS, NRL or CQC (Der Kiureghian's correlation, which matters when modes are close).
-`accelerogram` synthesizes a ground motion whose 5 % spectrum matches the design one, and `time_history` steps the
-building on it, mode by mode, exactly, as the check.
+`accelerogram` synthesizes a ground motion whose 5 % spectrum matches the design one (`records`: seven, fired on
+the page's live table, `view_models/live_shock.py`, which steps the building on them exactly); `on_bearings` stands
+a building on a slab on bearings.
 
 Working on it
 -------------
@@ -28,7 +29,7 @@ import scipy.linalg
 
 from .model import ChainSystem
 from .random_vibration import G, linear
-from .shock import Pulse, Record, oscillator, srs
+from .shock import Pulse, Record, srs
 
 TWO_PI = 2.0 * math.pi
 
@@ -76,14 +77,6 @@ def on_bearings(system: ChainSystem, slab: float = 1e4, stiffness: float = 3e5, 
     total = float(np.sum(system.masses)) + slab
     c = 2.0 * zeta * math.sqrt(stiffness * total)
     return ChainSystem(np.r_[slab, system.masses], np.r_[stiffness, system.stiffness], np.r_[c, system.damping])
-
-
-def rigid_period(system: ChainSystem) -> float:
-    """The period of the whole building as one rigid block on its first story, T = 2π √(Σm / k₁): a base
-    isolation's period, when k₁ is the bearings under a slab and the stories above are far stiffer. A chain
-    with no first spring (a free one, from another page) isn't held: inf."""
-    k1 = float(system.stiffness[0])
-    return TWO_PI * math.sqrt(float(np.sum(system.masses)) / k1) if k1 > 0 else math.inf
 
 
 @dataclass(frozen=True)
@@ -165,9 +158,6 @@ class Rule(enum.Enum):
     CQC = "CQC"
 
 
-RULES = tuple(Rule)
-
-
 def correlation(f: np.ndarray, zeta: float | np.ndarray) -> np.ndarray:
     """Der Kiureghian's ρ_ij for white noise: 8√(ζ_iζ_j)(ζ_i + rζ_j) r^{3/2} / ((1 − r²)² + 4ζ_iζ_j r(1 + r²)
     + 4(ζ_i² + ζ_j²) r²), r = ω_j/ω_i."""
@@ -240,44 +230,6 @@ def accelerogram(design: Design, seed: int = 1) -> Accelerogram:
     return Accelerogram(t, a, fs, f, sa)
 
 
-@dataclass(frozen=True)
-class History:
-    """The building on the ground motion: floor displacements relative to the ground (time × floors), and the peaks
-    of each floor's displacement, each story's drift and shear, and the base shear."""
-
-    t: np.ndarray
-    displacement: np.ndarray
-    peak_displacement: np.ndarray
-    peak_drift: np.ndarray
-    peak_shear: np.ndarray
-    base_shear: np.ndarray  # history
-
-    @property
-    def peak_base_shear(self) -> float:
-        return float(np.max(np.abs(self.base_shear)))
-
-
-def time_history(system: ChainSystem, design: Design, ground: Accelerogram, tail: float = 4.0) -> History:
-    """Modal superposition with every mode at the design's ζ, each mode's coordinate Γ_r z_r(t) from its own
-    oscillator under −a_g (exact for the record's linear segments)."""
-    lin = linear(system)
-    m = modal(lin, design)
-    rec = ground.record
-    u = None
-    for r in range(m.f.size):
-        osc = oscillator(rec, float(m.f[r]), design.zeta, tail)
-        q = m.gamma[r] * osc.displacement  # z'' + 2ζωz' + ω²z = −a_g
-        part = np.outer(q, m.phi[:, r])
-        u = part if u is None else u + part
-        t = osc.t
-    assert u is not None  # at least one mode
-    drift = np.diff(u, prepend=0.0, axis=1)
-    shear = drift * lin.stiffness
-    return History(
-        t, u, np.max(np.abs(u), axis=0), np.max(np.abs(drift), axis=0), np.max(np.abs(shear), axis=0), shear[:, 0]
-    )
-
-
 @functools.lru_cache(maxsize=8)
 def _unit_records(design: Design, count: int) -> tuple[Accelerogram, ...]:
     return tuple(accelerogram(design, seed) for seed in range(1, count + 1))
@@ -291,33 +243,3 @@ def records(design: Design, count: int = RECORDS) -> tuple[Accelerogram, ...]:
     unit = _unit_records(replace(design, pga_g=1.0), count)
     s = design.pga_g
     return tuple(replace(g, a=g.a * s, spectrum=g.spectrum * s) for g in unit)
-
-
-@dataclass(frozen=True)
-class Suite:
-    """The building on each record, and the mean of their peaks (a code's design value from a set of records)."""
-
-    histories: tuple[History, ...]
-
-    def _mean(self, name: str) -> np.ndarray:
-        return np.mean([getattr(h, name) for h in self.histories], axis=0)
-
-    @property
-    def displacement(self) -> np.ndarray:
-        return self._mean("peak_displacement")
-
-    @property
-    def drift(self) -> np.ndarray:
-        return self._mean("peak_drift")
-
-    @property
-    def shear(self) -> np.ndarray:
-        return self._mean("peak_shear")
-
-    @property
-    def base_shear(self) -> float:
-        return float(np.mean([h.peak_base_shear for h in self.histories]))
-
-
-def suite(system: ChainSystem, design: Design, count: int = RECORDS) -> Suite:
-    return Suite(tuple(time_history(system, design, g) for g in records(design, count)))

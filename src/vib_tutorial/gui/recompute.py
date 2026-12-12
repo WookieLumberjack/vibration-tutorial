@@ -25,8 +25,8 @@ holds the GIL while it runs Python, so the window stays responsive but not idle:
 `tests/test_recompute.py` checks the debounce, latest-wins and the exception; the Nonlinearity page's sweep is
 the first user (#316 D2). Use one for a control's work over ~100 ms, not a page's own QTimer, which only
 debounces and still holds the window while the work runs (#409 P-14: Shock and Model updating moved off theirs).
-Users: Nonlinearity's sweeps, Random vibration, OMA, Seismic's records, Vibro-acoustics' slow tabs, Variability,
-the Rotor builder's sweeps, Fluid–structure's plate, Shock, Model updating.
+Users: Nonlinearity's sweeps, Random vibration, OMA, Vibro-acoustics' slow tabs, Variability,
+the Rotor builder's sweeps, Fluid–structure's plate, Model updating.
 """
 
 from __future__ import annotations

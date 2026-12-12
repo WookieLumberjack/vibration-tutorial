@@ -12,11 +12,8 @@ from vib_tutorial.core.random_vibration import G
 from vib_tutorial.core.shock import (
     CLASSICAL,
     Pulse,
-    Response,
-    Rule,
     Shape,
     bank,
-    chain_peaks,
     chain_response,
     classical,
     oscillator,
@@ -151,41 +148,6 @@ def test_synthesis():
     assert not np.allclose(one.synthesis.delay, two.synthesis.delay)
     # the record's length comes from the band, not the duration
     assert record(Pulse(Shape.WAVELETS, duration=1.0), 2000.0).a.size == one.a.size
-
-
-def test_chain_peaks():
-    """The modes' terms add up to the exact response with proportional damping (accelerations and spring forces);
-    ABS bounds it; without proportional damping the sum is only near; a chain on a free end skips its rigid mode."""
-    r = modal_analysis(UNIFORM)
-    pulse = Pulse(Shape.HALF_SINE, 10.0, 0.1)
-    rec, _ = _spectrum(pulse, 0.05, r, UNIFORM)
-    cp = chain_peaks(UNIFORM, rec, r)
-    for response in Response:
-        exact = cp.exact[response]
-        for j in range(UNIFORM.n):
-            total = cp.contributions(response, j).sum(axis=0)
-            assert total == pytest.approx(exact[:, j], abs=1e-8 * np.abs(exact).max())
-        assert np.all(cp.estimate(response, Rule.ABS) >= cp.peak(response))
-        assert np.all(cp.estimate(response, Rule.SRSS) <= cp.estimate(response, Rule.NRL))
-        assert np.all(cp.estimate(response, Rule.NRL) <= cp.estimate(response, Rule.ABS))
-    assert cp.effective.sum() == pytest.approx(1.0)
-    # each mode's term peaks where the SRS says, at its own f and ζ
-    peaks = np.max(np.abs(cp.modal[Response.ACCELERATION]), axis=1)
-    assert peaks == pytest.approx(cp.spectrum[Response.ACCELERATION], rel=2e-3)
-
-    skew = ChainSystem(np.array([1.0, 2.0, 0.5]), np.array([400.0, 300.0, 200.0]), np.array([8.0, 0.0, 0.0]))
-    rs = modal_analysis(skew)
-    rec, _ = _spectrum(pulse, 0.05, rs, skew)
-    cp = chain_peaks(skew, rec, rs)
-    total = cp.contributions(Response.ACCELERATION, 2).sum(axis=0)
-    exact = cp.exact[Response.ACCELERATION][:, 2]
-    assert 1e-4 < np.max(np.abs(total - exact)) / np.max(np.abs(exact)) < 0.3
-
-    free = ChainSystem(np.array([1.0, 1.0]), np.array([0.0, 400.0]), np.array([0.0, 2.0]))
-    rf = modal_analysis(free)
-    rec, _ = _spectrum(pulse, 0.05, rf, free)
-    cp = chain_peaks(free, rec, rf)
-    assert cp.f.size == 1 and np.all(np.isfinite(cp.estimate(Response.SPRING, Rule.NRL)))
 
 
 def test_pseudo_velocity():

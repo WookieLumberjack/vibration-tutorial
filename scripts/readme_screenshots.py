@@ -1133,10 +1133,6 @@ def rigid_mounts_response():
     save(w, "rigid_mounts_response")
 
 
-def seismic_response():
-    lesson("seismic_page", 2, "seismic_response")  # close modes need CQC
-
-
 def vibroacoustics():
     lesson("acoustics_page", 3, "vibroacoustics")  # an edge mode, and every mode's σ against Maidanik
     lesson("acoustics_page", 11, "vibroacoustics_sea")  # two plates at a corner and a room
@@ -1303,7 +1299,6 @@ SHOTS = [
     rigid_mounts_response,
     frame_builder,
     frame_response,
-    seismic_response,
     vibroacoustics,
     variability,
     self_excited,

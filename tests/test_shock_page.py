@@ -44,7 +44,7 @@ def test_it_opens_at_rest_with_things_to_try_after_the_controls(page):
     assert not page.running and page.live.t == 0 and page.live.rec is None
     left = page.trials.parentWidget()
     boxes = [w for w in left.findChildren(QtWidgets.QGroupBox) if w.parentWidget() is left]
-    assert [b.title() for b in boxes] == ["The shot", "The row", "The building", "Things to try"]
+    assert [b.title() for b in boxes] == ["The shot", "The row", "The building", "Things to try", "Challenge"]
     assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == ["Spectrum", "Building", "Design", "Theory"]
     s = page.practice_state()
     assert (s.shape.value, s.peak, s.duration, s.q, s.mount) == ("Half-sine", 10.0, 100.0, 10.0, 0)

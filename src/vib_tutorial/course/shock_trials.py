@@ -2,7 +2,7 @@
 Qt (`tests/test_qt_free.py`).
 
 Each trial is a `view_models/shock.ShockState`: a shot fired on the table at once. The pulses' trials leave the
-building and the pulse's duration to the page's (the Simulation chain); the earthquakes' stand Seismic's five-story
+building and the pulse's duration to the page's (the Simulation chain); the earthquakes' stand a five-story
 building on it. Every number in a note is the live run's, checked by `tests/test_shock_view.py`.
 """
 
@@ -10,28 +10,30 @@ from __future__ import annotations
 
 import functools
 import math
+from typing import Any
 
 import numpy as np
 
+from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
 from ..core.random_vibration import G
-from ..core.seismic import building
-from ..core.shock import Pulse, Rule, Shape, record, sample_rate, srs
+from ..core.seismic import GROUNDS, Design, Rule, building, combine, correlation, design_sa, modal, with_tank
+from ..core.shock import Pulse, Shape, record, sample_rate, srs
 from ..view_models.chain_state import elements
-from ..view_models.shock import TAB_BUILDING, TAB_DESIGN, TAB_SPECTRUM, ShockState
+from ..view_models.shock import TAB_BUILDING, TAB_DESIGN, TAB_SPECTRUM, ShockState, design
 from ..view_models.text import number as sig
 from . import maths, shock_figures
 from .links import load_notes, page_link
 
 Q = 10.0  # the row's, by custom
-_FIVE = elements(building(5))  # Seismic's building: five 10 t floors on 5 MN/m stories, ζ₁ 5 %
+_FIVE = elements(building(5))  # the earthquakes' building: five 10 t floors on 5 MN/m stories, ζ₁ 5 %
 FIVE_M, FIVE_K, FIVE_C = _FIVE["masses"], _FIVE["springs"], _FIVE["dampers"]
 
 TRIALS = (
     ShockState(
         "Half-sine",
         "A 10 g, 100 ms half-sine fired on the table under twelve oscillators from 1 to 100 Hz, at <m>Q</m> = 10. The "
-        "stiff ones follow the table (10.1 g at 100 Hz); the one near <m>fT</m> = 0.8 takes the most, 16.5 g at 8.1 Hz, "
+        "stiff ones follow the table (10.1 g at 100 Hz); the one near <m>fτ</m> = 0.8 takes the most, 16.5 g at 8.1 Hz, "
         "1.65 × the table's peak; the soft ones take the pulse as a blow, <m>Δv</m> = 6.24 m/s, and swing after it "
         "(3.69 g at 1 Hz, residual).",
     ),
@@ -154,10 +156,12 @@ TIPS = {
     "haversine, the two sawtooths, a trapezoid, a square. <b>Earthquake</b>: a ground motion matched to a code's "
     "design spectrum (the Design tab's).</p>",
     "peak": "<p>The pulse's peak acceleration, in g.</p>",
-    "duration": "<p>The pulse's duration T. The spectrum's shape depends on f T: the row spans f T from 0.1 to 10.</p>",
+    "duration": "<p>The pulse's duration τ. The spectrum's shape depends on fτ: the row spans fτ from 0.1 to 10.</p>",
     "q": "<p>The oscillators' Q = 1/2ζ, the same for every one. Shock specifications use Q = 10 (ζ = 5 %).</p>",
     "pga": "<p>The earthquake's peak ground acceleration a<sub>g</sub> on rock, in g.</p>",
     "ground": "<p>The ground type: it sets the design spectrum's amplification S and its corners.</p>",
+    "zeta_design": "<p>The damping the design spectrum is drawn for: the building's as designed (dampers added). "
+    "η = √(10/(5 + ζ%)) scales the code's 5 % spectrum, down to 0.55.</p>",
     "record": "<p>Which of the seven records matched to the design spectrum is fired.</p>",
     "mount": "<p>Where the row of oscillators stands: on the table, or on a floor of the building (a component "
     "mounted there).</p>",
@@ -226,11 +230,11 @@ def _velocity_change(rng: np.random.Generator) -> Question:
     shape = (Shape.HALF_SINE, Shape.HAVERSINE, Shape.TERMINAL_PEAK, Shape.SQUARE)[int(rng.integers(4))]
     A, T = pick(rng, (10, 20, 50, 100)), pick(rng, (5, 6, 11, 20))
     dv = AREA[shape] * A * G * T / 1000
-    area = {Shape.HALF_SINE: "2AT/π", Shape.SQUARE: "AT"}.get(shape, "AT/2")
+    area = {Shape.HALF_SINE: "2Aτ/π", Shape.SQUARE: "Aτ"}.get(shape, "Aτ/2")
     return Question(
         f"A {shape.value.lower()} pulse, {sig(A, 6)} g for {sig(T, 6)} ms. What velocity change does it give the base?",
         dv,
-        f"Δv is the pulse's area, {area}: A = {sig(A, 6)} × 9.807 = {number(A * G)} m/s², T = {sig(T / 1000, 6)} s, so Δv = "
+        f"Δv is the pulse's area, {area}: A = {sig(A, 6)} × 9.807 = {number(A * G)} m/s², τ = {sig(T / 1000, 6)} s, so Δv = "
         f"{number(dv)} m/s.",
         unit="m/s",
         setup=dict(shape=shape, peak=A, duration=T),
@@ -247,7 +251,7 @@ def _soft_asymptote(rng: np.random.Generator) -> Question:
         f"A {sig(A, 6)} g, {sig(T, 6)} ms half-sine. What peak acceleration does a soft oscillator at {number(f)} Hz see, by the "
         "spectrum's low-frequency asymptote?",
         peak,
-        f"f T = {number(f * T / 1000)} ≪ 1: it takes the pulse as an impulse, Δv = 2AT/π = {number(dv)} m/s, and "
+        f"fτ = {number(f * T / 1000)} ≪ 1: it takes the pulse as an impulse, Δv = 2Aτ/π = {number(dv)} m/s, and "
         f"rings at ω Δv = 2π × {number(f)} × {number(dv)} = {number(peak * G)} m/s², {number(peak)} g. (The page, "
         f"at Q = 10, reads {number(page)} g: the damping takes e<sup>−ζπ/2</sup> off before the first peak.)",
         unit="g",
@@ -264,7 +268,7 @@ def _rattle_space(rng: np.random.Generator) -> Question:
         f"A soft mount at {number(f)} Hz on a base given a {sig(A, 6)} g, {sig(T, 6)} ms half-sine. About how far does its spring "
         "stretch?",
         1000 * z,
-        f"The mount stays put while the base moves off at Δv = 2AT/π = {number(dv)} m/s, then rings at that speed: "
+        f"The mount stays put while the base moves off at Δv = 2Aτ/π = {number(dv)} m/s, then rings at that speed: "
         f"|z| = Δv/ω = {number(dv)}/(2π × {number(f)}) = {number(1000 * z)} mm, the rattle space it needs (the "
         "tripartite plot's flat left end; at Q = 10 the damping takes a few percent off its first swing).",
         unit="mm",
@@ -278,7 +282,7 @@ def _hardest_hit(rng: np.random.Generator) -> Question:
     return Question(
         f"A {sig(T, 6)} ms half-sine, Q = 10. A component of which natural frequency does it hit hardest?",
         1000 * x / T,
-        f"A half-sine's spectrum peaks at f T ≈ {number(x)}, an oscillator whose period is a little longer than the "
+        f"A half-sine's spectrum peaks at fτ ≈ {number(x)}, an oscillator whose period is a little longer than the "
         f"pulse: f = {number(x)}/{sig(T / 1000, 6)} s = {number(1000 * x / T)} Hz.",
         unit="Hz",
         tolerance=0.05,
@@ -428,9 +432,9 @@ def _test_spec(rng: np.random.Generator) -> Question:
         f"{sig(fc, 6)} Hz. The machine gives at most {number(highest, 2)} g and a velocity change of at most "
         f"{number(most_dv, 2)} m/s. Choose the pulse's peak and duration.",
         0,
-        f"The spectrum is A times a curve in f T, highest ({number(top)} ×) at f T ≈ {number(x)}: T = "
+        f"The spectrum is A times a curve in fτ, highest ({number(top)} ×) at fτ ≈ {number(x)}: τ = "
         f"{number(x)}/{sig(fc, 6)} Hz = {sig(T, 6)} ms. Then A = {sig(A, 6)} g gives {number(reach)} g at {sig(fc, 6)} Hz, with "
-        f"Δv = 2AT/π = {number(dv)} m/s. A shorter pulse at the peak limit does too, its Δv lower; a longer one soon "
+        f"Δv = 2Aτ/π = {number(dv)} m/s. A shorter pulse at the peak limit does too, its Δv lower; a longer one soon "
         "runs out of velocity change.",
         setup=dict(peak=float(A), duration=round(10 * T, 2)),
         goal=goal,
@@ -438,7 +442,7 @@ def _test_spec(rng: np.random.Generator) -> Question:
     )
 
 
-PROBLEMS = tuple(
+SHOCK_PROBLEMS = tuple(
     Problem(key, title, "shock_page", f"See {page_link('shock_page', anchor, section)}.", make)
     for key, title, anchor, section, make in (
         ("velocity-change", "A pulse's velocity change", "regions", "Three regions", _velocity_change),
@@ -454,3 +458,327 @@ PROBLEMS = tuple(
         ("test-spec", "Spec: a shock test's pulse", "regions", "Three regions", _test_spec),
     )
 )
+
+
+# ------------------------------------------------------------------ earthquakes' problems (from the retired Seismic page)
+def _quake(n: int = 5, m: float = 1e4, k: float = 5e6, **changes: Any) -> dict[str, Any]:
+    """A setup: an earthquake under a uniform shear building of n stories, on the Design tab."""
+    return {"quake": True, "tab": TAB_DESIGN, **elements(building(n, m, k)), **changes}
+
+
+def _system(t: ShockState) -> ChainSystem:
+    system = t.chain()
+    assert system is not None, "a practice state has its building"
+    return system
+
+
+def _base_shear(t: ShockState, rule: Rule = Rule.CQC) -> float:
+    d = design(t)
+    m = modal(_system(t), d)
+    return float(combine(m.shear, rule, correlation(m.f, d.zeta))[0])
+
+
+def _sa(rng: np.random.Generator) -> Question:
+    ground = int(pick(rng, range(len(GROUNDS))))
+    pga, T = pick(rng, (0.1, 0.2, 0.3, 0.4)), pick(rng, (0.1, 0.3, 0.6, 1.0, 1.5, 2.5))
+    d = Design(pga, GROUNDS[ground], 0.05)
+    S, TB, TC, TD = d.corners
+    sa = float(design_sa(d, np.array([T]))[0]) / G
+    if T < TB:
+        branch = "below T<sub>B</sub>: a<sub>g</sub>S[1 + T/T<sub>B</sub>(2.5η − 1)]"
+    elif T <= TC:
+        branch = "on the plateau: 2.5η a<sub>g</sub>S"
+    elif T <= TD:
+        branch = "between T<sub>C</sub> and T<sub>D</sub>: 2.5η a<sub>g</sub>S T<sub>C</sub>/T"
+    else:
+        branch = "past T<sub>D</sub>: 2.5η a<sub>g</sub>S T<sub>C</sub>T<sub>D</sub>/T²"
+    return Question(
+        f"A design spectrum for a<sub>g</sub> = {sig(pga, 6)} g on ground type {GROUNDS[ground]}: S = {sig(S, 6)}, "
+        f"T<sub>B</sub> = {sig(TB, 6)} s, T<sub>C</sub> = {sig(TC, 6)} s, T<sub>D</sub> = {sig(TD, 6)} s, ζ = 5 % (η = 1). What is "
+        f"S<sub>a</sub> at T = {sig(T, 6)} s?",
+        sa,
+        f"{sig(T, 6)} s is {branch} = {number(sa)} g.",
+        unit="g",
+        setup=_quake(pga=pga, ground=ground),
+    )
+
+
+def _eta(rng: np.random.Generator) -> Question:
+    zeta = pick(rng, (2, 3, 8, 10, 15, 20))
+    eta = Design(zeta=zeta / 100).eta
+    return Question(
+        f"Dampers bring every mode of a building to ζ = {sig(zeta, 6)} %. By what factor η does that scale its design "
+        "spectrum, against 5 %?",
+        eta,
+        f"η = √(10/(5 + ζ%)) = √(10/{sig(5 + zeta, 6)}) = {number(eta)}"
+        + (": the spectrum rises." if eta > 1 else f": every peak {number(100 * (1 - eta))} % lower."),
+        setup=_quake(zeta_design=float(zeta)),
+    )
+
+
+def _period(rng: np.random.Generator) -> Question:
+    n = int(pick(rng, (3, 4, 5, 6, 8)))
+    m, k = pick(rng, (5, 10, 20)), pick(rng, (2, 5, 10, 20))
+    T = float(modal(building(n, 1000 * m, 1e6 * k), Design()).T[0])
+    w = 2 * math.sqrt(k * 1e6 / (m * 1000)) * math.sin(math.pi / (2 * (2 * n + 1)))
+    return Question(
+        f"A uniform shear building of {n} stories: {sig(m, 6)} t floors on {sig(k, 6)} MN/m stories. What is its first mode's "
+        "period?",
+        T,
+        f"A uniform chain fixed at the ground and free at the top has ω<sub>r</sub> = 2√(k/m) sin((2r − 1)π/(2(2n + "
+        f"1))): ω₁ = 2 × √({number(k * 1e6 / (m * 1000))}) × sin(π/{2 * (2 * n + 1)}) = {number(w)} rad/s, so T₁ = "
+        f"2π/ω₁ = {number(T)} s.",
+        unit="s",
+        setup=_quake(n, 1000 * m, 1e6 * k),
+    )
+
+
+def _effective_mass(rng: np.random.Generator) -> Question:
+    m1, m2 = pick(rng, (10, 15, 20)), pick(rng, (5, 10, 15))
+    a = pick(rng, (1.3, 1.5, 1.8, 2.0))
+    num, den = m1 + m2 * a, m1 + m2 * a * a
+    meff = num * num / den
+    return Question(
+        f"A two-story building, {sig(m1, 6)} t on the first floor and {sig(m2, 6)} t on the second, has a mode shaped (1, {sig(a, 6)}). "
+        "What is that mode's effective mass?",
+        meff,
+        f"M<sub>eff</sub> = (φᵀM1)²/φᵀMφ = ({sig(m1, 6)} + {sig(m2, 6)} × {sig(a, 6)})²/({sig(m1, 6)} + {sig(m2, 6)} × {sig(a, 6)}²) = "
+        f"{number(num)}²/{number(den)} = {number(meff)} t, {number(100 * meff / (m1 + m2))} % of the "
+        f"{sig(m1 + m2, 6)} t.",
+        unit="t",
+    )
+
+
+def _modal_shear(rng: np.random.Generator) -> Question:
+    meff, sa = pick(rng, (30, 44, 60, 85, 120)), pick(rng, (0.2, 0.35, 0.5, 0.8))
+    V = meff * sa * G
+    return Question(
+        f"A mode with {sig(meff, 6)} t of effective mass sits at S<sub>a</sub> = {sig(sa, 6)} g on the design spectrum. What base "
+        "shear does it give?",
+        V,
+        f"V = M<sub>eff</sub>S<sub>a</sub> = {sig(meff, 6)} t × {sig(sa, 6)} × 9.81 m/s² = {number(V)} kN.",
+        unit="kN",
+    )
+
+
+def _srss(rng: np.random.Generator) -> Question:
+    v = (pick(rng, (150, 200, 250)), pick(rng, (40, 60, 80)), pick(rng, (10, 20, 30)))
+    srss = math.sqrt(sum(x * x for x in v))
+    return Question(
+        f"Three well-separated modes give base shears of {sig(v[0], 6)}, {sig(v[1], 6)} and {sig(v[2], 6)} kN. What base shear does "
+        "SRSS combine them into?",
+        srss,
+        f"√({sig(v[0], 6)}² + {sig(v[1], 6)}² + {sig(v[2], 6)}²) = {number(srss)} kN (ABS would say {sig(sum(v), 6)} kN; CQC, with the modes "
+        "this far apart, about the same as SRSS).",
+        unit="kN",
+    )
+
+
+def _rho(rng: np.random.Generator) -> Question:
+    ratio, zeta = pick(rng, (1.05, 1.1, 1.2, 1.5, 3.0)), pick(rng, (0.02, 0.05, 0.1))
+    rho = float(correlation(np.array([1.0, ratio]), zeta)[0, 1])
+    return Question(
+        f"Two modes, ζ = {sig(100 * zeta, 6)} % each, their frequencies {sig(ratio, 6)} times apart. What is Der Kiureghian's "
+        "correlation ρ between them?",
+        rho,
+        f"ρ = 8ζ²(1 + r)r<sup>3/2</sup> / ((1 − r²)² + 4ζ²r(1 + r)²) with r = {sig(ratio, 6)}: {number(rho)}"
+        + (": well apart, SRSS will do." if rho < 0.1 else ": correlated, so CQC's cross term matters."),
+        tolerance=0.02,
+    )
+
+
+def _soft_soil(rng: np.random.Generator) -> Question:
+    return Question(
+        "The five-story building (T₁ = 0.99 s) is moved from ground type C to D, the same a<sub>g</sub>. What does "
+        "its base shear do?",
+        0,
+        "It rises by more than half, 229 to 357 kN: S goes from 1.15 to 1.35, and the plateau now runs to "
+        "T<sub>C</sub> = 0.8 s, nearer mode 1, whose S<sub>a</sub> rises from 0.52 to 0.82 g.",
+        choices=("It rises by more than half", "It rises a little (S: 1.15 to 1.35)", "It stays the same", "It falls"),
+        why=(
+            "",
+            "The soil factor is only part of it: the plateau now runs to T<sub>C</sub> = 0.8 s, nearer mode 1's "
+            "0.99 s, and S<sub>a</sub> rises from 0.52 to 0.82 g.",
+            "Softer ground raises both the soil factor and the plateau's end, T<sub>C</sub>, toward mode 1.",
+            "Softer ground amplifies the shaking (S from 1.15 to 1.35) and stretches the plateau toward mode 1: "
+            "the shear rises.",
+        ),
+        setup=_quake(ground=3),
+        predict=True,
+    )
+
+
+def _stiffer(rng: np.random.Generator) -> Question:
+    return Question(
+        "Every story of the five-story building (T₁ = 0.99 s, past T<sub>C</sub> = 0.6 s on ground C) is made twice "
+        "as stiff. What does its base shear do?",
+        0,
+        "It rises, 229 to 322 kN: T₁ falls by √2 to 0.70 s, still on the 1/T branch, so S<sub>a</sub> rises by √2. A "
+        "stiffer building attracts more force (its drifts still fall).",
+        choices=("It rises", "It falls", "It stays the same"),
+        why=(
+            "",
+            "The drifts fall, but the force rises: T₁ moves left on the 1/T branch, where S<sub>a</sub> grows as 1/T.",
+            "On the 1/T branch S<sub>a</sub> grows as the period falls: twice the stiffness is 1/√2 of T₁ and √2 "
+            "of the force.",
+        ),
+        setup=_quake(k=1e7),
+        predict=True,
+    )
+
+
+def _tank_srss(rng: np.random.Generator) -> Question:
+    return Question(
+        "A tank on the roof, tuned to mode 1, splits it into two close modes (0.96 and 1.06 Hz). Against CQC, what "
+        "does SRSS give for the base shear?",
+        0,
+        "Less, 165 kN against CQC's 200, which is near the records' mean: SRSS treats the two modes as independent, but with ρ = "
+        "0.50 they move together much of the time, and CQC keeps the cross term.",
+        choices=("Less", "About the same", "More"),
+        why=(
+            "",
+            "Two close modes (ρ = 0.50) move together much of the time; SRSS drops their cross term, which CQC keeps.",
+            "SRSS leaves out the positive cross term of two close modes in step, so it comes out under CQC, not over.",
+        ),
+        setup=dict(quake=True, tab=TAB_BUILDING, rule=Rule.SRSS, **elements(with_tank(building(5), 0.01))),
+        predict=True,
+    )
+
+
+def _abs(rng: np.random.Generator) -> Question:
+    return Question(
+        "Combining the five-story building's modes by ABS (adding their peaks), against the mean of the records. "
+        "What does ABS give?",
+        0,
+        "Too much, 277 kN against the records' 235: ABS assumes every mode peaks at the same moment, and modes this "
+        "far apart (ρ₁₂ = 0.007) don't.",
+        choices=("Too much", "About the records' mean", "Too little"),
+        why=(
+            "",
+            "ABS assumes every mode peaks at the same moment; modes this far apart (ρ₁₂ = 0.007) don't, so it "
+            "overestimates.",
+            "Adding every mode's peak is the most they could give together, never less than what they do.",
+        ),
+        setup=_quake(rule=Rule.ABS, tab=TAB_BUILDING),
+        predict=True,
+    )
+
+
+def _damping_spec(rng: np.random.Generator) -> Question:
+    n = int(pick(rng, (4, 5, 6)))
+    ground = int(pick(rng, (1, 2, 3)))
+    pga = pick(rng, (0.2, 0.3, 0.4))
+    zd = pick(rng, (10, 12, 15, 20))  # %, the design
+    start = ShockState("", "", **_quake(n, pga=pga, ground=ground))
+    designed = ShockState("", "", **_quake(n, pga=pga, ground=ground, zeta_design=float(zd)))
+    limit = rounded(1.04 * _base_shear(designed) / 1000)  # kN
+    most = float(round(1.3 * zd))
+    given = _system(start)
+
+    def goal(t: ShockState):
+        system = _system(t)
+        same = (
+            system.n == given.n
+            and np.allclose(system.masses, given.masses)
+            and np.allclose(system.stiffness, given.stiffness)
+        )
+        return (
+            Requirement(f"The {n}-story building as given", f"{system.n} floors", bool(same)),
+            kept("a<sub>g</sub>", t.pga, pga, "g"),
+            Requirement("Ground type", GROUNDS[t.ground], t.ground == ground),
+            at_most("Damping ζ", t.zeta_design, most, "%"),
+            at_most("Base shear", _base_shear(t) / 1000, limit, "kN"),
+        )
+
+    lo, hi = 5.0, float(zd)
+    for _ in range(30):
+        mid = 0.5 * (lo + hi)
+        trial = ShockState("", "", **_quake(n, pga=pga, ground=ground, zeta_design=mid))
+        lo, hi = (mid, hi) if _base_shear(trial) / 1000 > limit else (lo, mid)
+    return Question(
+        f"The uniform {n}-story building (10 t floors, 5 MN/m stories) on ground type {GROUNDS[ground]}, "
+        f"a<sub>g</sub> = {sig(pga, 6)} g. Dampers can raise every mode's ζ, to {sig(most, 6)} % at most. Choose ζ so that the "
+        f"base shear, combined by CQC, is {number(limit)} kN or less.",
+        0,
+        f"Every peak scales with η = √(10/(5 + ζ%)), down to 0.55: at 5 % the base shear is "
+        f"{number(_base_shear(start) / 1000)} kN, so η must come down to {number(limit * 1000 / _base_shear(start))}, "
+        f"ζ ≥ about {number(hi)} % (ζ = {sig(zd, 6)} % gives {number(_base_shear(designed) / 1000)} kN).",
+        setup=_quake(n, pga=pga, ground=ground),
+        goal=goal,
+        design=_quake(n, pga=pga, ground=ground, zeta_design=float(zd)),
+    )
+
+
+def _isolated(t: ShockState) -> tuple[float, float]:
+    """The shear in the story above the bearings and the bearings' own displacement, by CQC (N, m)."""
+    d = design(t)
+    m = modal(_system(t), d)
+    rho = correlation(m.f, d.zeta)
+    return float(combine(m.shear, Rule.CQC, rho)[1]), float(combine(m.displacement, Rule.CQC, rho)[0])
+
+
+def _isolation_spec(rng: np.random.Generator) -> Question:
+    n = int(pick(rng, (4, 5, 6)))
+    ground = int(pick(rng, (1, 2)))
+    pga = pick(rng, (0.2, 0.3, 0.4))
+    period = pick(rng, (2.0, 2.5, 3.0))  # s, the design's
+    masses = (1e4,) * (n + 1)  # the floors on a slab of the same mass
+    kb = rounded(sum(masses) * (2 * math.pi / period) ** 2)
+    dampers = (0.0,) * (n + 1)
+    common: dict[str, Any] = dict(
+        quake=True, pga=pga, ground=ground, zeta_design=15.0, tab=TAB_BUILDING, masses=masses, dampers=dampers
+    )
+    start = dict(common, springs=(5e6,) * (n + 1))  # the slab fixed to the ground as a story
+    design = dict(common, springs=(kb,) + (5e6,) * n)
+    shear, drift = _isolated(ShockState("", "", **design))
+    shear_limit = rounded(1.15 * shear / 1000)  # kN
+    move_limit = rounded(1.05 * drift * 1000)  # mm
+
+    def goal(t: ShockState):
+        system = _system(t)
+        same = system.n == n + 1 and np.allclose(system.masses, masses) and np.allclose(system.stiffness[1:], 5e6)
+        above, move = _isolated(t)
+        return (
+            Requirement(f"The {n} stories on their slab as given", f"{system.n} masses", bool(same)),
+            kept("a<sub>g</sub>", t.pga, pga, "g"),
+            Requirement("Ground type", GROUNDS[t.ground], t.ground == ground),
+            kept("Damping ζ", t.zeta_design, 15.0, "%"),
+            at_most("Shear above the bearings", above / 1000, shear_limit, "kN"),
+            at_most("The bearings' displacement", move * 1000, move_limit, "mm"),
+        )
+
+    return Question(
+        f"The uniform {n}-story building (10 t floors, 5 MN/m stories) stands on a 10 t slab, on ground type "
+        f"{GROUNDS[ground]}, a<sub>g</sub> = {sig(pga, 6)} g, ζ = 15 %. Choose the bearings under the slab (story 1's "
+        f"k<sub>1</sub>) so that the story above them carries {number(shear_limit)} kN or less, by CQC, while the "
+        f"bearings move {number(move_limit)} mm or less.",
+        0,
+        f"The whole {number(sum(masses) / 1000)} t moves on the bearings at T<sub>b</sub> = 2π√(Σm/k<sub>1</sub>). "
+        f"A longer period lowers the shear (S<sub>a</sub> falls), but the bearings move more, up to the spectrum's "
+        f"T<sub>D</sub>: a period of about {sig(period, 6)} s, k<sub>1</sub> ≈ {number(kb)} N/m, meets both.",
+        setup=start,
+        goal=goal,
+        design=design,
+    )
+
+
+SEISMIC_PROBLEMS = tuple(
+    Problem(key, title, "shock_page", f"See {page_link('shock_page', anchor, section)}.", make)
+    for key, title, anchor, section, make in (
+        ("design-sa", "Reading the design spectrum", "design-spectrum", "A design spectrum", _sa),
+        ("eta", "Damping's correction", "design-spectrum", "A design spectrum", _eta),
+        ("period", "A building's period", "participation", "Participation and effective mass", _period),
+        ("effective-mass", "Effective mass", "participation", "Participation and effective mass", _effective_mass),
+        ("modal-shear", "A mode's base shear", "participation", "Participation and effective mass", _modal_shear),
+        ("srss", "SRSS", "combination", "Combining the modes", _srss),
+        ("rho", "Two modes' correlation", "combination", "Combining the modes", _rho),
+        ("soft-soil", "Predict: softer soil", "design-spectrum", "A design spectrum", _soft_soil),
+        ("stiffer", "Predict: a stiffer building", "design-spectrum", "A design spectrum", _stiffer),
+        ("tank-srss", "Predict: close modes by SRSS", "combination", "Combining the modes", _tank_srss),
+        ("abs", "Predict: ABS", "combination", "Combining the modes", _abs),
+        ("damping-spec", "Spec: damping for a base shear", "design-spectrum", "A design spectrum", _damping_spec),
+        ("isolation-spec", "Spec: isolate the base", "isolation", "Base isolation", _isolation_spec),
+    )
+)
+
+PROBLEMS = SHOCK_PROBLEMS + SEISMIC_PROBLEMS

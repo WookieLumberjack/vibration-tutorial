@@ -129,7 +129,6 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 
 **[Appendix](docs/appendix.md)**
 
-- [Seismic response](docs/appendix.md#seismic-response): the chain as a building: a design spectrum, effective modal mass, and ABS, SRSS and CQC against records
 - [Nonlinearity & forces](docs/appendix.md#nonlinearity--forces): is the structure linear (levels, sweeps, harmonics), and which force made a response
 
 **Reference**

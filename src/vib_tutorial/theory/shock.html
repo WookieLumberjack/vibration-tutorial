@@ -1,32 +1,40 @@
-
 <before>
 <a href="page:sim_page#sweeps-and-ground-motion">Sweeps and ground motion</a>
 <a href="page:random_page#miles">Miles' equation</a>
 </before>
 <goals page="shock_page">
 <li trial="1" problem="soft-asymptote">read a shock's response spectrum, from its stiff end to its soft one;</li>
-<li trial="4" problem="hardest-hit">see a component on the chain hit harder than the record's peak;</li>
-<li trial="5" problem="combine">combine the modes' peaks, and see why SRSS falls short for a shock.</li>
+<li trial="4" problem="hardest-hit">see a component on the building hit harder than the shot's peak;</li>
+<li trial="5" problem="combine">combine the modes' peaks from the spectrum, and set the rules against the run;</li>
+<li trial="6" problem="design-sa">read a design spectrum and find each mode's peak on it;</li>
+<li trial="8" problem="isolation-spec">move a building off the spectrum's plateau on bearings.</li>
 </goals>
+<p>The building on the table is the Simulation page's chain stood up, as <a href="page:random_page#response">Random
+vibration</a> shook its base with a spectrum; here the base motion is short.</p>
+
 <h3><a name="srs"></a>The shock response spectrum</h3>
 <p>A shock is a short, strong acceleration <m>a(t)</m> of a structure's base: a drop, a collision, a stage
-separation. Its time history alone says little about what it does. What matters is what it does to the things
-mounted on the structure, and they are, to a first approximation, single-degree-of-freedom oscillators: a mass on
-a spring and damper, natural frequency <m>f</m> (<m>ω = 2πf</m>), damping <m>ζ</m>. The <b>shock response
-spectrum</b> (SRS) is the largest absolute acceleration of such an oscillator on that base, against <m>f</m>, all
-at one <m>Q = 1/2ζ</m> (10 by custom). Biot <cite>biot</cite> drew the first such spectra, for earthquakes. A
-component whose natural frequency is <m>f</m> sees that peak; its spring carries that peak times its mass.</p>
-<p>In the coordinate <m>z</m> relative to the base,</p>
+separation, an earthquake. Its time history alone says little about what it does. What matters is what it does to
+the things mounted on the structure, and they are, to a first approximation, single-degree-of-freedom oscillators:
+a mass on a spring and damper, natural frequency <m>f</m> (<m>ω = 2πf</m>), damping <m>ζ</m>. The <b>shock
+response spectrum</b> (SRS) is the largest absolute acceleration of such an oscillator on that base, against
+<m>f</m>, all at one <m>Q = 1/2ζ</m> (10 by custom). Biot <cite>biot</cite> drew the first such spectra, for
+earthquakes. A component whose natural frequency is <m>f</m> sees that peak; its spring carries that peak times
+its mass.</p>
+<p>The page builds it as it happens: twelve oscillators stand on the table, their frequencies spread over the
+shot's band, and each one's peak is a dot on the spectrum as the shot goes by. In the coordinate <m>z</m> relative
+to its base,</p>
 <eq>\ddot z + 2\zeta\omega\,\dot z + \omega^2 z = -a(t)</eq>
-<p>and the oscillator's absolute acceleration is <m>ẍ = −2ζωż − ω<sup>2</sup>z</m>.</p>
+<p>and the oscillator's absolute acceleration is <m>ẍ = −2ζωż − ω<sup>2</sup>z</m>: its spring's force and its
+damper's over its mass, the two arrows of its free body.</p>
 
 <h3><a name="regions"></a>Three regions</h3>
 <ul>
-<li><b>Stiff oscillators</b> (<m>fT ≫ 1</m>, <m>T</m> the pulse's length) follow the pulse: the spectrum tends to
+<li><b>Stiff oscillators</b> (<m>fτ ≫ 1</m>, <m>τ</m> the pulse's length) follow the pulse: the spectrum tends to
 the pulse's peak <m>A</m>. A pulse that jumps (a square, an initial-peak sawtooth) makes them overshoot, to nearly
 twice it.</li>
-<li><b>Near <m>fT ≈ 1</m></b> the oscillator amplifies: 1.65 × at <m>Q</m> = 10 for a half-sine.</li>
-<li><b>Soft oscillators</b> (<m>fT ≪ 1</m>) barely move while the pulse lasts. They take it as an impulse, a
+<li><b>Near <m>fτ ≈ 1</m></b> the oscillator amplifies: 1.65 × at <m>Q</m> = 10 for a half-sine.</li>
+<li><b>Soft oscillators</b> (<m>fτ ≪ 1</m>) barely move while the pulse lasts. They take it as an impulse, a
 change of velocity <m>Δv = ∫a dt</m>: afterwards the mass is still where it was and the base moves away at
 <m>Δv</m>, so <m>z</m> starts at 0 with <m>ż = −Δv</m> and rings with amplitude <m>Δv/ω</m>, an acceleration of
 <m>ω<sup>2</sup> × Δv/ω = ωΔv</m>. The spectrum rises as <m>2πfΔv</m>. Only the pulse's area matters there, not its
@@ -46,20 +54,6 @@ is nearly its positive one, which is why tests use it.</p>
 steady sine, whose resonant response is Q times larger. The residual decays with ζ, but its first peak, which
 the spectrum counts, hardly does.</p>
 
-<h3><a name="chain"></a>The chain's peak from the spectrum</h3>
-<p>The SRS was meant for more than single oscillators. On the shaken base each of the chain's modes is an
-oscillator at its own frequency and damping, driven by <m>Γ<sub>r</sub> = φ<sub>r</sub><sup>T</sup>M1</m> times
-the base's acceleration, so the chain's absolute acceleration at mass <m>j</m> is
-<m>Σ φ<sub>jr</sub>Γ<sub>r</sub></m> times each oscillator's, and its peak term is <m>φ<sub>jr</sub>Γ<sub>r</sub></m>
-times the SRS at that mode. The spectrum loses
-when each peak comes, so the terms are combined by a rule. <b>ABS</b>, their sum, never falls short; <b>SRSS</b>,
-the root of the sum of squares, assumes the peaks come at unrelated times, as in a long random record, and a
-shock's don't: it sets every mode off at once, and they peak early, nearly together, so the SRSS falls short.
-<b>NRL</b> (the Naval Research Laboratory's rule <cite>ohara-belsheim</cite>, used for shipboard shock) adds the largest term in full to the
-SRSS of the rest. The <i>Chain</i> tab sets them against the exact response, mass by mass and spring by spring.
-<m>Γ<sub>r</sub><sup>2</sup></m> is the mode's effective mass (the modes' add up to the total mass): the modes that carry most of
-it carry the shock.</p>
-
 <h3><a name="tripartite"></a>Four-way paper</h3>
 <p>The relative displacement's peak <m>|z|<sub>max</sub></m>, times <m>ω</m>, is the <b>pseudo-velocity</b>
 <m>PV</m>, and times <m>ω<sup>2</sup></m> the <b>pseudo-acceleration</b> <m>PA</m>, close to the SRS when damping is
@@ -68,27 +62,141 @@ light. Plotted log–log against <m>f</m>, <m>PV = 2πf|z|<sub>max</sub> = PA/2�
 shock's pseudo-velocity is flat at <m>Δv</m> at the left (a soft oscillator stays put while the base moves away, then rings
 at that speed) and falls along the peak acceleration's line at the right.</p>
 
+<h3><a name="building"></a>The chain as a building</h3>
+<p>The page stands the Simulation page's chain on the table as a <b>shear building</b>: each mass a floor
+<m>m</m>, each spring a story's sideways stiffness <m>k</m> (its columns bending with the floors kept level), the
+first on the table.</p>
+<table width="100%"><tr><td align="center"><img src="fig:building" width="310" height="186"></td></tr></table>
+<p>Measured from the moving table, the floors' displacements <m>u</m> obey</p>
+<eq>M\ddot{u} + C\dot{u} + Ku = -M\mathbf{1}\,a(t)</eq>
+<p>each floor pushed by its own inertia. Two things a designer reads off them: a story's <b>drift</b>
+<m>Δ<sub>j</sub> = u<sub>j</sub> − u<sub>j−1</sub></m>, how far its top moves against its bottom, which bends its
+columns and cracks its walls; and its <b>story shear</b> <m>V<sub>j</sub> = kΔ<sub>j</sub></m>, the sideways
+force it carries for every floor above it, the largest at the bottom, the <b>base shear</b>
+<m>V<sub>b</sub></m>. The page steps the table, the building and the row as one system, so a floor's handle,
+dragged, changes its story's stiffness as it shakes, and the row moved onto a floor stands on what that floor
+does.</p>
+
+<h3><a name="participation"></a>Participation and effective mass</h3>
+<p>In the modes each is a single oscillator, at its own frequency and damping, driven by <m>Γ<sub>r</sub>a</m>,
+with the <b>participation factor</b></p>
+<eq>\Gamma_r = \frac{\varphi_r^{\mathsf{T}} M \mathbf{1}}{\varphi_r^{\mathsf{T}} M \varphi_r}</eq>
+<p>So the spectrum, read at each mode, gives each mode's peak: its peak modal coordinate is
+<m>Γ<sub>r</sub>S<sub>a</sub>(T<sub>r</sub>)/ω<sub>r</sub><sup>2</sup></m>, with <m>S<sub>a</sub></m> the
+pseudo-acceleration at the mode's period <m>T<sub>r</sub></m>, its floors' displacements <m>φ<sub>r</sub></m>
+times that, and its base shear <m>M<sub>eff,r</sub>S<sub>a</sub>(T<sub>r</sub>)</m>, with</p>
+<eq>M_{\text{eff},r} = \frac{(\varphi_r^{\mathsf{T}} M \mathbf{1})^2}{\varphi_r^{\mathsf{T}} M \varphi_r}</eq>
+<p>the <b>effective modal mass</b>. The effective masses add up to the building's mass, so their running sum says
+how many modes are enough: codes ask for 90 %. Written this way, both hold whatever the shapes' scale. With
+<m>φ<sub>r</sub></m> mass-normalized, <m>φ<sub>r</sub><sup>T</sup>Mφ<sub>r</sub> = 1</m> as on the <a
+href="page:sim_page">Simulation page</a>, the participation factor is that page's
+<m>φ<sub>r</sub><sup>T</sup>M1</m> and the effective mass is <m>Γ<sub>r</sub><sup>2</sup></m>; at any other scale
+<m>Γ<sub>r</sub><sup>2</sup></m> isn't. The modes that carry most of the mass carry the shock.</p>
+
+<h3><a name="chain"></a>Combining the modes</h3>
+<p><a name="combination"></a>The spectrum gives each mode's peak <m>R<sub>r</sub></m>, not when it happens, so the
+peaks are combined by a rule. Adding them (<b>ABS</b>) assumes they all peak together: it never falls short, and
+is usually far too safe. <b>SRSS</b>, <m>√(ΣR<sub>r</sub><sup>2</sup>)</m>, assumes they are independent, as in a
+long random record with modes well apart. <b>NRL</b> (the Naval Research Laboratory's rule
+<cite>ohara-belsheim</cite>, used for shipboard shock) adds the largest in full to the SRSS of the rest. A short
+pulse sets every mode off at once, so their peaks come early and nearly together, and SRSS can fall short of what
+happens; how far depends on the response and the pulse. When two modes are close they move together much of the
+time whatever the base does, and SRSS underestimates; the <b>complete quadratic combination</b> (CQC)</p>
+<eq>R = \sqrt{\sum_i \sum_j R_i\,\rho_{ij}\,R_j}</eq>
+<p>keeps the cross terms, with Der Kiureghian's correlation <cite>der-kiureghian</cite> for equal damping and
+<m>β = ω<sub>j</sub>/ω<sub>i</sub></m>:</p>
+<eq>\rho_{ij} = \frac{8\zeta^2(1 + \beta)\beta^{3/2}}{(1 - \beta^2)^2 + 4\zeta^2\beta(1 + \beta)^2}</eq>
+<p>1 on the diagonal, falling off as the frequencies part, faster the less the damping. CQC is SRSS when the modes
+are far apart, so codes now use it throughout. The <i>Building</i> tab sets each rule's story shears against the
+run's.</p>
+
+<h3><a name="design-spectrum"></a>A design spectrum</h3>
+<p>For earthquakes the spectrum is plotted against the period <m>T</m>, as the pseudo-acceleration
+<m>S<sub>a</sub> = ω<sup>2</sup>|z|<sub>max</sub></m>, which times a mass is the oscillator's peak spring force. An
+earthquake's spectrum is jagged and no two are alike, so a code smooths and envelopes many into a <b>design
+spectrum</b>. The page uses the shape of the European code's elastic spectrum (Eurocode 8, its type 1
+<cite>en1998-1</cite>), for a peak ground acceleration <m>a<sub>g</sub></m> on rock:</p>
+<eq>S_a = a_g S \left[1 + \frac{T}{T_B}(2.5\chi - 1)\right] \quad (T < T_B)</eq>
+<eq>S_a = 2.5\,\chi\,a_g S \quad (T_B \le T \le T_C)</eq>
+<eq>S_a = 2.5\,\chi\,a_g S\,\frac{T_C}{T} \quad (T_C \le T \le T_D)</eq>
+<eq>S_a = 2.5\,\chi\,a_g S\,\frac{T_C T_D}{T^2} \quad (T > T_D)</eq>
+<p>A rise from the ground's own acceleration at <m>T</m> = 0 (a rigid building moves with the ground), a plateau,
+then falls at constant pseudo-velocity and at constant displacement. The ground type sets the soil factor
+<m>S</m> and the corners <m>T<sub>B</sub>, T<sub>C</sub>, T<sub>D</sub></m>: soft soil amplifies and widens the
+plateau. Damping scales it by the code's correction (its <i>η</i>, written <m>χ</m> here)</p>
+<eq>\chi = \sqrt{\frac{10}{5 + \zeta\%}} \ \ge 0.55</eq>
+<p>1 at the 5 % the spectrum is drawn for.</p>
+
+<h3><a name="records"></a>Records matched to it</h3>
+<p>The page synthesizes seven ground motions whose spectra match the design spectrum (sines at random phases
+under a rise, strong-shaking and decay envelope, each scaled until its spectrum meets the target), as a code asks
+for a set of records. Fired, one shakes the table: the building's run is that record's, and scatters about the
+spectrum's estimate by some 10 % from record to record. The <i>Design</i> tab draws their mean spectrum on the
+design one.</p>
+
+<h3><a name="drift"></a>Story drift</h3>
+<p>The base shear sizes the structure; the drift decides the damage. Partitions, glazing and cladding fixed to
+the frame are racked by each story's drift, so a code limits it as a fraction of the story's height
+<m>h</m>, under a smaller and more frequent earthquake than the one the structure is designed to survive.
+Eurocode 8 takes that as the design one scaled by <m>ν</m> (0.5 for ordinary buildings) and asks for
+<m>νΔ</m> ≤ 0.005<m>h</m> with brittle partitions fixed to the frame, 0.0075<m>h</m> with ductile ones and
+0.010<m>h</m> where they are fixed so they don't feel it. A soft story, much less stiff than those above it
+(the open ground floor of a car park or shop), takes most of the drift (Things to try, 7).</p>
+
+<h3><a name="ductility"></a>Ductility and the behavior factor</h3>
+<p>The elastic spectrum's forces are large: five stories like the trials' would need a base shear of nearly half
+their weight. Buildings are not designed to stay elastic in the design earthquake but to yield in a controlled way,
+in chosen places (the beams' ends, braces), and keep their strength while they do. An elastic–plastic oscillator of
+yield force <m>F<sub>y</sub></m> and yield displacement <m>u<sub>y</sub></m> that reaches <m>u<sub>max</sub></m>
+has a <b>ductility</b></p>
+<eq>\mu = \frac{u_{\max}}{u_y}</eq>
+<table width="100%"><tr><td align="center"><img src="fig:ductility" width="310" height="178"></td></tr></table>
+<p>How much weaker can it be than the elastic one, <m>q = F<sub>el</sub>/F<sub>y</sub></m>, for a given
+<m>μ</m>? Veletsos and Newmark's study of oscillators on records <cite>veletsos-newmark</cite> found that a flexible
+oscillator, of period past the plateau, reaches about the same peak displacement either way (the
+<b>equal-displacement rule</b>), so <m>q ≈ μ</m>; a stiffer one, on the plateau, takes about the same energy, the
+areas under the two curves equal, which gives</p>
+<eq>q \approx \sqrt{2\mu - 1}</eq>
+<p>and a rigid one, at <m>T</m> = 0, moves with the ground whatever its strength: <m>q</m> = 1. Plotting the
+strength an oscillator needs for a given <m>μ</m> against its period draws an <b>inelastic spectrum</b>: the
+elastic one divided by <m>q(μ, T)</m>. A code does it the other way round: it gives each kind of structure a
+<b>behavior factor</b> <m>q</m> for the ductility its detailing can be relied on for (about 1.5 for a frame that
+isn't detailed for it, up to 4 to 6 for a well-detailed steel or concrete frame), divides the elastic spectrum by
+it (with a floor of 0.2<m>a<sub>g</sub></m>) to get the forces to design for, and multiplies the displacements
+those forces give by <m>q</m> again to get the real ones: by the equal-displacement rule, the elastic
+displacements.</p>
+
+<h3><a name="isolation"></a>Base isolation</h3>
+<p>The spectrum also says how to need less strength: move the building's period off the plateau. Base isolation
+puts it on a layer of soft bearings (laminated rubber, often with a lead core to damp it, or sliding
+pendulums), an isolator stiffness <m>k<sub>b</sub></m> so much softer than the stories that the first mode, of
+period <m>T<sub>b</sub></m> ≈ <m>2π√(Σm/k<sub>b</sub>)</m> for the whole mass <m>Σm</m> above, is the
+building moving rigidly on the bearings <cite>naeim-kelly</cite>. At 2 to 3 s it sits on the spectrum's falls,
+where <m>S<sub>a</sub></m> is a fraction of the plateau, and it carries almost all the mass, so the higher modes,
+which would bend the building, are barely driven. The price is the bearings' displacement, a few hundred
+millimeters, which the services and the gap round the building must allow, and which the bearings' damping (10
+to 30 %) is there to keep down. It works on firm ground; on soft soil, whose spectrum stays high to long periods,
+it gains less. The page's <i>On bearings</i> box puts the building on a slab as heavy as a floor, on bearings 6 %
+as stiff as a story, at 15 % damping (Things to try, 8).</p>
+
 <h3><a name="synthesis"></a>Synthesis</h3>
 <p>Tests are often specified by an SRS (with a tolerance, ±3 dB here), not a time history, and a shaker or shock
 machine needs one that meets it. It is built from short components at frequencies across the band, their
 amplitudes scaled round by round by the target over the SRS achieved. <b>Damped sines</b> are simple but each
 leaves a net velocity, so the record ends moving and the table would drift away. <b>Wavelets</b>,
-<m>sin(ωt/N<sub>w</sub>) sin ωt</m> over <m>N<sub>w</sub></m> half-cycles, <m>N<sub>w</sub></m> odd, start and end at rest in velocity and displacement, so
-a shaker can play them. The SRS is matched only at the components' frequencies; between them it strays a
-little, and the same record at another Q no longer matches.</p>
+<m>sin(ωt/N<sub>w</sub>) sin ωt</m> over <m>N<sub>w</sub></m> half-cycles, <m>N<sub>w</sub></m> odd, start and end
+at rest in velocity and displacement, so a shaker can play them. The SRS is matched only at the components'
+frequencies; between them it strays a little, and the same record at another Q no longer matches. The earthquake
+records above are matched the same way.</p>
 
 <h3><a name="measured"></a>Measured shocks</h3>
-<p>A component mounted on a structure sees the structure's response, not the base's pulse: here a mass on the
-chain, ringing at the chain's modes. Its spectrum, an in-structure shock spectrum, peaks at those modes. A
-pyrotechnic shock is a burst of high-frequency ringing with almost no net velocity change, and its spectrum
-falls steeply below its frequencies. An accelerometer's <b>zero shift</b>, a small offset after the shock,
-integrates into a large false <m>Δv</m> and lifts the low end: a measured spectrum is checked for it by its slope
-there.</p>
+<p>A component mounted on a structure sees the structure's response, not the base's pulse: here a floor of the
+building, ringing at its modes. Its spectrum, an in-structure shock spectrum, peaks at those modes (the row on a
+floor draws one). A pyrotechnic shock is a burst of high-frequency ringing with almost no net velocity change, and
+its spectrum falls steeply below its frequencies. An accelerometer's <b>zero shift</b>, a small offset after the
+shock, integrates into a large false <m>Δv</m> and lifts the low end: a measured spectrum is checked for it by its
+slope there.</p>
 
-<h3><a name="computing"></a>How this page computes it</h3>
-<p>Each oscillator is stepped by the same exact update as the chain (the input linear between samples), and
-its peaks are refined between samples. The residual's largest value lies within one damped period of the
-pulse's end, so that is all the free decay that is followed.</p>
 <h3><a name="test-specs"></a>Test specifications</h3>
 <p>A shock test is specified one of two ways <cite>lalanne-2</cite>:</p>
 <ul>
@@ -111,29 +219,57 @@ length, how many cycles they put through a part, and so in the fatigue damage th
 <m>Q</m> = 10 says nothing exact about a part whose own damping is far from it. A specification therefore also
 bounds the record's length, and is applied along each axis, both ways.</p>
 
+<h3><a name="computing"></a>How this page computes it</h3>
+<p>The table, the building and the row are one linear system on the table's acceleration, stepped by the exact
+first-order-hold update (the input linear between the record's samples) at a step that keeps 20 a period of the
+fastest oscillator or mode. Once the shot is over, an oscillator's absolute acceleration can never again
+exceed <m>√(1 + 4ζ<sup>2</sup>) √(ż<sup>2</sup> + ω<sup>2</sup>z<sup>2</sup>)</m> times <m>ω</m>, a bound that only
+falls as it rings down; once the bound is under its peak, no later swing can pass it, and its dot turns solid. The <i>Spectrum</i> tab works out the whole spectrum from the record at 200 oscillators, each stepped by the
+same update in closed form, its residual followed for one damped period after the record.</p>
+
 <h3><a name="worked-example"></a>Worked example</h3>
-<p>The page opens on a 10 g half-sine, 100 ms long (<m>A</m> = 98.1 m/s², <m>T</m> = 0.1 s), at <m>Q</m> = 10. Its
+<p>The page opens on a 10 g half-sine, 100 ms long (<m>A</m> = 98.1 m/s², <m>τ</m> = 0.1 s), at <m>Q</m> = 10. Its
 area, the base's velocity change, is</p>
-<eq>\Delta v = \int_0^T A\sin\frac{\pi t}{T}\,\mathrm{d}t = \frac{2AT}{\pi} = 6.24\ \text{m/s}</eq>
+<eq>\Delta v = \int_0^\tau A\sin\frac{\pi t}{\tau}\,\mathrm{d}t = \frac{2A\tau}{\pi} = 6.24\ \text{m/s}</eq>
 <ul>
-<li>At the left, <m>f</m> = 0.2 Hz (<m>fT</m> = 0.02): the impulse estimate is
+<li>At the left, <m>f</m> = 0.2 Hz (<m>fτ</m> = 0.02): the impulse estimate is
 <m>2π × 0.2 × 6.24</m> = 7.84 m/s² = 0.80 g, and the spectrum is 0.74 g, already a little under it.</li>
-<li>Its peak, 16.5 g, is 1.65 × the pulse's, at <m>fT</m> = 0.825, <m>f</m> = 8.25 Hz: a period a little longer
-than the pulse.</li>
-<li>At the right, <m>f</m> = 500 Hz (<m>fT</m> = 50): 10.0 g, the pulse's own peak.</li>
+<li>Its peak, 16.5 g, is 1.65 × the pulse's, at <m>fτ</m> = 0.825, <m>f</m> = 8.25 Hz: a period a little longer
+than the pulse. The row's oscillator nearest it, at 8.11 Hz, takes the same 16.5 g.</li>
+<li>At the right, <m>f</m> = 500 Hz (<m>fτ</m> = 50): 10.0 g, the pulse's own peak.</li>
 </ul>
 <p>The oscillator at 0.2 Hz would stretch <m>Δv/ω</m> = 6.24/(2π × 0.2) = 4.97 m undamped; its damping holds it to the
 four-way paper's 4.6 m. A soft mount needs room as well as softness.</p>
+<p>The earthquake trials stand five 10 t floors on 5 MN/m stories, under <m>a<sub>g</sub></m> = 0.3 g on ground
+type C (<m>S</m> = 1.15, <m>T<sub>B</sub></m> = 0.2 s, <m>T<sub>C</sub></m> = 0.6 s, <m>T<sub>D</sub></m> = 2 s) at
+5 % (<m>χ</m> = 1): a plateau of 2.5 × 0.3 × 1.15 = 0.8625 g. A uniform shear building's first mode is</p>
+<eq>\omega_1 = 2\sqrt{k/m}\,\sin\frac{\pi}{2(2N + 1)} = 2\sqrt{500} \times \sin\frac{\pi}{22} = 6.36\ \text{rad/s}</eq>
+<p>so <m>T<sub>1</sub></m> = 0.987 s, past <m>T<sub>C</sub></m>: <m>S<sub>a</sub></m> = 0.8625 × 0.6/0.987 =
+0.524 g. Mode 1's effective mass is 88.0 % of the 50 t, so its base shear is 44.0 t × 0.524 g = 226 kN. Mode 2
+(<m>T<sub>2</sub></m> = 0.338 s, on the plateau, 8.7 % of the mass) gives 37 kN of its own, and the five by CQC give
+230 kN (the <i>Design</i> tab's); ABS gives 277 kN. Fired on the first record, the building's base shear in the run
+is 208 kN. The roof moves 159 mm by CQC (mode 1's <m>S<sub>a</sub>/ω<sub>1</sub><sup>2</sup></m> = 127 mm times
+<m>Γ<sub>1</sub>φ</m> = 1.25 at the roof), and the first story drifts 46 mm.</p>
+<p>On 3 m stories (the model has no heights) that drift is 1.5 % of the story; halved by <m>ν</m>, 0.77 %:
+within the limit for partitions fixed so they don't feel it, not for brittle ones. Designed as a frame with
+<m>q</m> = 3, the building needs a base shear of 230/3 = 77 kN, and since <m>T<sub>1</sub></m> is past
+<m>T<sub>C</sub></m> its floors still move about as far: its stories yield, to a ductility of about 3.</p>
+<p>Isolated on a 10 t slab on bearings of 300 kN/m at 15 %: <m>T<sub>b</sub></m> = 2.94 s and <m>χ</m> = 0.71, so by
+CQC the shear in the first story above the bearings falls from 230 to 42 kN and its drift from 46 to 8 mm, while
+the bearings move 166 mm. The run on the first record gives 51 kN, 10 mm and 188 mm.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Pick a pulse or a view under <i>Things to try</i> on the left:</p>
+<p>Pick a shot under <i>Things to try</i> on the left; it fires at once:</p>
 <!--TRIALS-->
 <takeaways>
-<li>The SRS is the peak response of a bank of single oscillators on the shaken base, at one Q: it rates a shock by what it does, not by its time history.</li>
-<li>Stiff oscillators follow the pulse, soft ones feel only its velocity change, and those near <m>fT ≈ 1</m> amplify it, barely more with less damping.</li>
-<li>On a chain each mode is one of the bank's oscillators, scaled by <m>φΓ</m>; the modes' peaks come nearly together, so ABS or NRL, not SRSS, bound the response.</li>
+<li>The SRS is the peak response of a row of single oscillators on the shaken base, at one Q: it rates a shock by what it does, not by its time history.</li>
+<li>Stiff oscillators follow the pulse, soft ones feel only its velocity change, and those near <m>fτ ≈ 1</m> amplify it, barely more with less damping.</li>
+<li>Each of a building's modes is one of the row's oscillators, driven by <m>Γa</m>; its effective mass is its share of the base shear, and the shares add up to the whole mass.</li>
+<li>The spectrum gives each mode's peak, not when: ABS adds them and overestimates, SRSS suits modes well apart and random shaking, CQC keeps close modes' cross terms.</li>
+<li>A design spectrum smooths many earthquakes' spectra into a plateau and 1/<m>T</m>, 1/<m>T</m><sup>2</sup> falls; soil and damping scale it.</li>
+<li>Drift decides the damage; ductility lets a building be designed for the elastic forces over <m>q</m>, and isolation moves it off the plateau.</li>
 <li>Tests specify a classical pulse (compensated, on a shaker) or an SRS within a tolerance; a time history that meets an SRS is synthesized from damped sines or wavelets.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>shock_pulse srs_osc zeta Q z_rel SRS pseudo matrices phi_i modal_const Gamma_r ones N_w</notation>
-<reading>harris lalanne-2</reading>
+<notation>shock_pulse srs_osc zeta Q z_rel SRS pseudo g m matrices ones N_dof omega_i phi_i Gamma_r m_eff storey combine_r sa_T ec8_ag ec8_corners ductility isolator N_w</notation>
+<reading>harris lalanne-2 chopra en1998-1 naeim-kelly</reading>

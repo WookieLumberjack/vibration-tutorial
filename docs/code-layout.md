@@ -452,7 +452,6 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
 - Control:
   - Active control (`active_control_page`): `gui/active_control.py`; core `active_control`
 - Appendix:
-  - Seismic response (`seismic_page`): `gui/seismic.py`; core `random_vibration`, `seismic`
   - Nonlinearity & forces (`nonlinear_page`): `gui/nonlinear_forces.py`; core `nonlinear_test`, `force_id`
 
 ## Running in a browser (Pyodide)

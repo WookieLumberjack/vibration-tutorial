@@ -34,8 +34,11 @@ mounted there would see.
 - **Building** tab: each mode an oscillator at its own frequency and damping, driven by Γ times the
   table, so the SRS gives its peak; the story shears combined by ABS, SRSS, NRL or CQC, against the
   run's.
-- **Design** tab: a code's spectrum for the ground type and a<sub>g</sub>, the mean of the records
-  matched to it, and the building's modes on it, with its base shear and drift by CQC.
+- **Design** tab: a code's spectrum for the ground type, a<sub>g</sub> and the design's damping, the
+  mean of the records matched to it, and the building's modes on it, with its base shear and drift by
+  CQC.
+- **Challenges**: the page's specs (a shock test's pulse, dampers for a base shear, bearings that cut
+  the shear without moving too far), checked live as you tune it.
 - **Things to try**: a half-sine, a terminal-peak sawtooth, light damping, a component on the last
   mass, the modes combined, soft soil, a soft story and base isolation.
 
