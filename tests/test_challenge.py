@@ -65,7 +65,7 @@ def test_a_given_number_is_listed_only_once_it_moves_and_defaults_clears_the_box
     box.poll(force=True)
     text = box.status.text()
     assert "kept at" not in text and "given numbers kept as they are" in text
-    page.speed.setValue(page.speed.value() + 10.0)  # move a number the spec gives
+    page.kmh.setValue(page.kmh.value() + 10.0)  # move a number the spec gives
     box.poll()
     assert "✗ The speed kept at" in box.status.text()
 

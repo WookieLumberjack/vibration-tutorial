@@ -13,10 +13,10 @@ def test_quarter_car_worked_example():
     the two modes' estimates, the body's damping, the travel's short answer against the full model, the
     readout's RMS values, and a 2.7 m wheelbase's nulls."""
     from vib_tutorial.core.quarter_car import CLASSES, Car, Output, Road, response
-    from vib_tutorial.gui.quarter_car import CarTrial
+    from vib_tutorial.view_models.quarter_car import CarState
 
-    t = CarTrial("", "")
-    assert (t.grade, t.speed_kmh, t.sprung, t.unsprung, t.spring, t.damper, t.tyre) == ("C", 72, 300, 40, 20, 1500, 200)
+    t = CarState("", "")
+    assert (t.grade, t.kmh, t.sprung, t.unsprung, t.spring, t.damper, t.tyre) == ("C", 72, 300, 40, 20, 1500, 200)
     car, road = Car(), Road("C", 20.0)
     assert CLASSES["C"] == pytest.approx(256e-6)
     gv = 4 * math.pi**2 * 256e-6 * 0.1**2 * 20
@@ -66,9 +66,9 @@ def test_quarter_car_trials():
         Output,
         Road,
         best_damper,
-        drive,
         response,
     )
+    from vib_tutorial.view_models.live_car import LiveCar
 
     car, road = Car(), Road("C", 20.0)
     r = response(car, road)
@@ -100,11 +100,8 @@ def test_quarter_car_trials():
     assert car.sprung * 9.80665 / springy.spring == pytest.approx(0.294, abs=5e-4)
     heavy = replace(car, unsprung=60.0)
     assert (heavy.modes()[1], response(heavy, road).load_ratio) == pytest.approx((9.6, 0.26), abs=0.05)
-    d = drive(car, road, 60.0)
-    skip = int(2.0 / (d.t[1] - d.t[0]))
-    for record, spectral in (
-        (d.body, r.rms[Output.BODY]),
-        (d.travel, r.rms[Output.TRAVEL]),
-        (d.tyre, r.rms[Output.TYRE]),
-    ):
-        assert np.std(record[skip:]) == pytest.approx(spectral, rel=0.02)
+    run = LiveCar(car, road.speed, road.grade)
+    for _ in range(300):
+        run.advance(1.0)
+    spectral = (r.rms[Output.BODY], r.rms[Output.TRAVEL], r.rms[Output.TYRE])
+    assert run.rms() == pytest.approx(spectral, rel=0.05)  # the live drive's RMS: the PSDs' areas

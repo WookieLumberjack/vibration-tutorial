@@ -5,15 +5,14 @@ m_u), which rides on the tire (k_t) over the road's height z_r(t). The road is a
 PSD in space G_d(n) = G_d(n₀)(n/n₀)^−2 (n in cycles/m, n₀ = 0.1), so at speed v its height's PSD in time is
 G_d(f/v)/v and its vertical velocity is white. Each output's PSD is |H(f)|² G_z(f) (`response`) and its RMS the
 square root of the area, worked out on a grid packed round the two modes (body bounce and wheel hop). `tradeoff`
-sweeps the damper (and the spring) for the classic conflict between comfort and grip. `drive` synthesizes a road
-with that PSD and steps the car over it by the exact FOH update, as a check. `HalfCar` is half a car (a bicycle
+sweeps the damper (and the spring) for the classic conflict between comfort and grip. `HalfCar` is half a car (a bicycle
 model): the body in bounce and pitch over two wheels, its rear wheel on the front's road a wheelbase later
 (`view_models/live_car.py` drives it live, on a `LaidRoad`: the road laid knot by knot as it goes, its PSD
 `road_psd`); at a dynamic index of 1 its ends bounce apart (`HalfCar.ends`).
 
 Working on it
 -------------
-The road is ISO 8608's, the transfer in closed form, `drive` by the FOH update. `HalfCar.matrices` builds M, C, K
+The road is ISO 8608's, the transfer in closed form. `HalfCar.matrices` builds M, C, K
 from the suspensions' stretches (Eᵀ diag(k) E); `tests/test_live_car.py` checks its body's modes against `ends`.
 """
 
@@ -27,9 +26,6 @@ from dataclasses import dataclass, replace
 import numpy as np
 import scipy.signal
 import scipy.special
-
-from .foh import respond
-from .model import second_order
 
 TWO_PI = 2.0 * math.pi
 G = 9.80665
@@ -246,43 +242,6 @@ def best_damper(car: Car, road: Road, output: Output, dampers: np.ndarray) -> fl
     t = tradeoff(car, road, np.array([car.spring]), dampers)
     values = {Output.BODY: t.body, Output.TYRE: t.tyre, Output.TRAVEL: t.travel}[output][0]
     return float(dampers[int(np.argmin(values))])
-
-
-@dataclass(frozen=True)
-class Drive:
-    t: np.ndarray
-    road: np.ndarray  # m
-    body: np.ndarray  # m/s²
-    travel: np.ndarray  # m
-    tyre: np.ndarray  # N
-    body_x: np.ndarray  # m, up from rest
-    wheel_x: np.ndarray  # m
-
-
-def road_profile(road: Road, duration: float, fs: float, seed: int = 1) -> tuple[np.ndarray, np.ndarray]:
-    """(t, z_r): a road height with the PSD over BAND, random phases on lines 1/duration apart."""
-    n = round(duration * fs)
-    n += n % 2
-    f = np.arange(n // 2 + 1) * fs / n
-    psd = np.zeros_like(f)
-    inside = (f >= BAND[0]) & (f <= BAND[1])
-    psd[inside] = road.psd(f[inside])
-    amp = np.sqrt(2 * psd * fs / n)
-    rng = np.random.default_rng(seed)
-    z = np.fft.irfft(amp * np.exp(1j * rng.uniform(0, TWO_PI, f.size)) * n / 2, n)
-    return np.arange(n) / fs, z
-
-
-def drive(car: Car, road: Road, duration: float = 60.0, fs: float = 400.0, seed: int = 1) -> Drive:
-    """The car over a synthesized road, by the exact FOH update (the road linear between samples)."""
-    t, z = road_profile(road, duration, fs, seed)
-    M, C, K = car.matrices()
-    A, B = second_order(M, C, K, inputs=np.array([0.0, car.tyre]))
-    # start on the road's steady state at its first height (both masses lifted by z[0])
-    states = respond(A, B, 1.0 / fs, z, np.array([z[0], z[0], 0.0, 0.0]))
-    acc = states @ A[2].T + B[2, 0] * z
-    x, w = states[:, 0], states[:, 1]
-    return Drive(t, z, acc, x - w, car.tyre * (z - w), x, w)
 
 
 # ------------------------------------------------------------------ a road laid as a car drives

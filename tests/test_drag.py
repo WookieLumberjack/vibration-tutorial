@@ -116,26 +116,6 @@ def test_dragging_the_isolation_speed_line_sets_the_speed(main_window, app):
     assert p.live.speed_hz == pytest.approx(p.iso.speed_hz)  # the live machine runs at it at once
 
 
-def test_dragging_the_quarter_car_dot_changes_the_damper(main_window, app):
-    from vib_tutorial.gui.quarter_car import DAMPERS
-
-    p = main_window.quarter_car_page
-    _show(main_window, p, app)
-    p.tabs.setCurrentIndex(next(k for k in range(p.tabs.count()) if p.tabs.tabText(k).startswith("Trade")))
-    for _ in range(5):
-        app.processEvents()
-    dot = p.trade_now
-    before = p.damper.value()
-    i = int(np.argmin(np.abs(DAMPERS - 4000.0)))  # a firmer damper, on the car's spring
-    start = dot.getViewBox().mapViewToScene(dot.pos())
-    end = scene_at(p.trade_plot, float(dot._x[i]), float(dot._y[i]))
-    drag(p.trade_plot, start, end, app)
-    assert p.damper.value() == pytest.approx(round(DAMPERS[i]), abs=1) and p.damper.value() != before
-    p.tabs.setCurrentIndex(next(k for k in range(p.tabs.count()) if p.tabs.tabText(k).startswith("Damper")))
-    app.processEvents()
-    assert p.damper_now.data_value() == pytest.approx(p.damper.value(), rel=1e-6)  # the sweep's line, once shown
-
-
 def test_dragging_a_pole_along_the_active_control_locus_sets_the_gain(main_window, app):
     from vib_tutorial.gui.active_control import TAB_LOCUS
 

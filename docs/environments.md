@@ -7,7 +7,7 @@ What a structure meets in service: shocks, roads, fatigue and sound.
 The pages in the order the app's tabs take them.
 
 - [Shock and earthquakes](#shock-and-earthquakes): a pulse or an earthquake fired on a shaking table under a row of oscillators and a building
-- [Quarter-car](#quarter-car): a suspension on an ISO 8608 road: comfort, grip and travel from the road's PSD
+- [Quarter-car](#quarter-car): a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car
 - [Fatigue](#fatigue): a random stress counted by rainflow: S–N curves, Miner's rule, narrow-band and Dirlik estimates
 - [Vibro-acoustics & SEA](#vibro-acoustics--sea): a panel's sound: radiation efficiency, coincidence, the mass law, and energy flow between parts
 
@@ -55,11 +55,27 @@ story above the bearings carries 51 kN, against 208 kN with the building fixed t
 
 ## Quarter-car
 
-A suspension on an ISO 8608 road: the road's PSD in space becomes a PSD in time at the car's speed, and
-the body's acceleration (comfort), the tire's dynamic load (grip) and the suspension's travel follow as
-|H|² G<sub>z</sub>. The conflict diagram over springs and dampers, each output against the damper, and a
-drive over a synthesized road stepped exactly, as the check, with the car drawn driving it (the wheel on its
-tire, the body on its suspension) and played back against a time cursor.
+The **Quarter-car** page drives a car over a rough road, live. The road is laid as the car goes, to an
+ISO 8608 class, so its PSD in space becomes a PSD in time at the car's speed; the car is stepped exactly
+over it. The body's acceleration (comfort), the suspension's travel and the tire's dynamic load (grip)
+are counted as it drives, and their RMS values settle toward the exact ones.
+
+- **The road**: its class (A to H, each four times the last's PSD), the speed, and a bump laid ahead.
+- **The car**: the body, the wheel, the spring, the damper and the tire, all changed as it drives,
+  in the boxes or by grips on the body, the wheel, the spring and the damper. *Half car* swaps in half
+  a car, the body bouncing and pitching over two wheels 2.6 m apart, the rear wheel on the front's road
+  a moment later.
+- **The body**: the car drawn driving (the road going by under the tire, the wheel on its tire, the
+  body on its suspension), the body's free body (the spring's and the damper's forces, and their sum),
+  and a trace of the road, the wheel and the body.
+- **PSDs** tab: an output's PSD built as the car drives, by Welch's method since the last change, with
+  the exact |H|² G<sub>z</sub> on request.
+- **Trade-off** tab: comfort against grip over dampers, a curve per spring, this car on its curve and
+  the drive's own values beside it.
+- **Half car** tab: how much of the road reaches the body's bounce and its pitch, the wheelbase's delay
+  making some frequencies pure pitch and others pure bounce, and the body's two modes against each end's
+  own frequency (the same at a dynamic index of 1).
+- **Challenge**: a damper for both comfort and grip.
 
 ![Quarter-car page: a quarter of a family car at 72 km/h on a class C road; body bounce at 1.24 Hz and wheel hop at 11.8 Hz, 1.48 m/s² RMS at the body, 10.7 mm of travel, the tire's load swinging 24 % of its static 3.33 kN; on the trade-off, comfort is best at 819 N·s/m and grip at 2394](images/quarter_car.png)
 

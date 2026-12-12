@@ -670,6 +670,7 @@ NOTES_MODULES = {
     "planning_page": "planning_trials",
     "variability_page": "variability_trials",
     "shock_page": "shock_trials",
+    "quarter_car_page": "quarter_car_trials",
 }
 
 

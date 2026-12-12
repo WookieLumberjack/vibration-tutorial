@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import re
 
-import numpy as np
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -222,7 +221,7 @@ def test_the_pixmap_cache_holds_a_large_retina_windows_held_curves(main_window):
     assert QtGui.QPixmapCache.cacheLimit() == plot_patches.PIXMAP_CACHE_MB * 1024
     w = main_window
     w.resize(1700, 1030)  # 1000 px for the pages, below the buttons' row
-    p = w.quarter_car_page
+    p = w.self_excited_page
     w.pages.setCurrentWidget(p)
     QtWidgets.QApplication.processEvents()
     cached = QtWidgets.QGraphicsItem.CacheMode.DeviceCoordinateCache
@@ -310,44 +309,6 @@ def test_a_live_line_sized_to_its_text_stops_asking_once_it_is_wide_enough(app):
     page.close()
 
 
-def test_the_quarter_car_drives_over_its_road(main_window, app):
-    from vib_tutorial.core.quarter_car import drive
-    from vib_tutorial.gui.quarter_car import DRIVE_S, TAB_DRIVE, TRIALS, WINDOW_S
-    from vib_tutorial.gui.quarter_car_view import SUSP_H, SWING, TYRE_H, WHEEL_H
-
-    w = main_window
-    w.resize(1280, 800)
-    p = w.quarter_car_page
-    w.pages.setCurrentWidget(p)
-    pb, view = p.playback, p.car_view
-    pb.loop.enabled = False
-    p.tabs.setCurrentIndex(TAB_DRIVE)
-    app.processEvents()
-    assert not pb.running and pb.span == WINDOW_S  # at rest, waiting for Start
-
-    # A trial on the Drive tab drives it from the start.
-    p.load_trial(next(i for i, tr in enumerate(TRIALS) if tr.tab == TAB_DRIVE))
-    app.processEvents()
-    assert pb.running and pb.t == 0.0
-    pb._tick(0.6)
-    d = drive(p.car, p.road, DRIVE_S)
-    road, wheel, body = (float(np.interp(pb.t, d.t, a)) for a in (d.road, d.wheel_x, d.body_x))
-    g = view.gain
-    n = int(WINDOW_S / (d.t[1] - d.t[0]))
-    assert g == pytest.approx(SWING / max(np.max(np.abs(a[:n])) for a in (d.road, d.body_x, d.wheel_x)))
-    # each box's underside (Qt's top(): the smaller y, here the lower edge)
-    assert view.wheel_rect.rect().top() == pytest.approx(TYRE_H + g * wheel)
-    assert view.body_rect.rect().top() == pytest.approx(TYRE_H + WHEEL_H + SUSP_H + g * body)
-    x, y = view.road_line.getData()
-    assert np.interp(0.0, x, y) == pytest.approx(g * road, abs=1e-6 * g)  # the road under the tire, now
-
-    # Scrubbing the cursor moves the car with it.
-    pb.cursors[0].dragged.emit(3.0)
-    assert not pb.running and view.now == pytest.approx(3.0)
-
-
-# Words that say what a trial shows, which its name mustn't: it shows before the question (#409 C-8). "Twice",
-# "static", "impulse" and "negative" name setups too (Dampers twice too strong, The impulse response), so aren't here.
 OUTCOME_WORDS = re.compile(
     r"\b(slower|faster|longer|shorter|higher|lower|larger|smaller|bigger|can't|cannot|won't|never|always|costs?|"
     r"quickest|locks?|converges?|amplif\w*|buckl\w*|beats|straight-line|softening|stiffening|overshoot\w*|unstable|"

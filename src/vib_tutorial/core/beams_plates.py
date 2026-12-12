@@ -66,11 +66,6 @@ class Beam:
     def inertia(self) -> float:
         return self.width * self.depth**3 / 12
 
-    @property
-    def gyration(self) -> float:
-        """r = √(I/A) = h/√12."""
-        return math.sqrt(self.inertia / self.area)
-
 
 def beam_omega(beam: Beam, k: float | np.ndarray, theory: Theory = Theory.TIMOSHENKO, branch: int = 0) -> np.ndarray:
     """ω for the wave sin(kx) (k = nπ/L on the simply supported beam): the lower root (bending), or with
