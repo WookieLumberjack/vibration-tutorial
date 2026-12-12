@@ -161,13 +161,17 @@ hardly moves.
 
 ## Variability & localization
 
-Scatter in what is built. The chain with every mass, spring and damper scattered (lognormal) by Monte
-Carlo: the frequencies' histograms against the first-order estimate from each mode's energies, and the
-band the receptance falls in. Then a bladed disk, a ring of identical blades weakly coupled: tuned, its
-modes are waves round the ring; mistuned by about the coupling, they localize on a few blades, and an
-engine-order force drives the worst blade harder than any tuned one, up to Whitehead's bound.
+Scatter in what is built. A bladed disk runs live: a ring of twelve identical blades, each on a spring to the
+disk, weakly coupled to its neighbors, under an engine-order force, a wave of force traveling round the ring,
+dwelling at one frequency or sweeping through the band. Drag a blade's spring to change its stiffness, or the
+coupling spring's handle, as it runs, or roll a pattern of mistuning: each blade is shaded by its share of the
+largest response, and bars set each blade's response against the tuned ring's. Mistuned by about the coupling,
+the modes localize on a few blades (*Ring modes* tab), and the worst blade answers harder than any tuned one, up
+to Whitehead's bound (*Forced* tab). The *Scatter* tab scatters the chain itself: every mass, spring and damper
+drawn lognormal by Monte Carlo, the frequencies' histograms against the first-order estimate from each mode's
+energies, and the band the receptance falls in.
 
-![Variability & localization page, a mistuned bladed disk: twelve blades coupled by 2 % springs, driven at engine order 3; this 1 % pattern's worst blade peaks 1.06 times the tuned ring, and over 12 patterns per level the worst reaches 1.42 at 2 % mistuning, under Whitehead's bound of 2.23](images/variability.png)
+![Variability & localization page: the twelve-blade ring with a 2 % coupling, blade 1 made 5 % softer, driven at engine order 3's tuned resonance; settled, the soft blade answers 0.5 times the tuned ring's amplitude and its neighbor, blade 2, 1.45 times; the Forced tab shows each blade's response over the band and the amplification against mistuning, this ring's above the worst of 12 random patterns, under Whitehead's bound of 2.23](images/variability.png)
 
 ---
 

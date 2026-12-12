@@ -36,7 +36,7 @@ def test_the_bar_follows_the_page_and_says_when_nothing_runs(main_window):
     w.run_bar.run.click()  # the simulation's Pause
     _settle(w)
     assert w.run_bar.run.isChecked() == sim.controls.run.isChecked()
-    w.show_page("variability_page")  # scatter worked out: nothing plays
+    w.show_page("shock_page")  # spectra worked out: nothing plays
     _settle(w)
     assert w.run_bar.source is None and not w.run_bar.run.isEnabled() and "Nothing" in w.run_bar.what.text()
     w.show_page("sim_page")
@@ -154,8 +154,8 @@ def test_the_bar_says_when_the_page_is_updating(main_window):
     from vib_tutorial.gui import recompute
 
     w = main_window
-    w.show_page("variability_page")
-    page = w.variability_page
+    w.show_page("shock_page")
+    page = w.shock_page
     _settle(w)
     assert w.run_bar.source is None and not w.run_bar.updating.isVisible()
     job = recompute.Recompute(lambda _result: None, page, delay_ms=0)
@@ -166,7 +166,7 @@ def test_the_bar_says_when_the_page_is_updating(main_window):
     w.show_page("sim_page")
     _settle(w)
     assert not w.run_bar.updating.isVisible()  # another page's work
-    w.show_page("variability_page")
+    w.show_page("shock_page")
     job.wait()
     _settle(w)
     assert not w.run_bar.updating.isVisible()

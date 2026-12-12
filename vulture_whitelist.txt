@@ -219,7 +219,7 @@ morton_loop  # unused function (core/rotor_modes.py)
 cross_spectra  # unused function (core/oma.py)
 # Test planning's chain view: where a mass's sensor spot is, for tests/test_planning_page.py to click it.
 _.sensor_spot  # unused method (gui/test_planning.py)
-# Variability's live ring (#478, 1 of 3): the page (the next PR) uses these.
-LiveRing  # unused class (view_models/live_ring.py)
-_.stiffnesses  # unused method (view_models/live_ring.py)
+# Variability's live ring: a blade's spring set alone (the page sets the whole pattern), for tests/test_live_ring.py.
 _.set_blade  # unused method (view_models/live_ring.py)
+# Variability's ring view: where a blade is drawn, for tests/test_variability_page.py to click it.
+_.blade_point  # unused method (gui/ring_view.py)
