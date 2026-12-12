@@ -996,7 +996,19 @@ def fatigue():
 
 
 def quarter_car():
-    lesson("quarter_car_page", 0, "quarter_car")  # a car on an average road
+    """The opening car after a minute's drive: its body PSD built, the exact one over it."""
+    w = window()
+    page = w.quarter_car_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial(0)  # a car on an average road
+    page.step(60.0)
+    page._run(False)
+    page.theory.setChecked(True)
+    settle()
+    print(page.readout.text())
+    print(page.psd_note.text())
+    save(w, "quarter_car")
 
 
 def deriving_equations():
