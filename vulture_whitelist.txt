@@ -227,3 +227,8 @@ _.blade_point  # unused method (gui/ring_view.py)
 # SRS and the synthesis on them (the Shock and earthquakes page fires classical pulses; its notes describe synthesis).
 synthesis  # unused variable (core/shock.py)
 bank  # unused function (core/shock.py)
+# Quarter-car's live run (#478, 1 of 3): the page (the next PR) uses these.
+LiveCar  # unused class (view_models/live_car.py)
+_.set_car  # unused method (view_models/live_car.py)
+_.set_half  # unused method (view_models/live_car.py)
+_.set_grade  # unused method (view_models/live_car.py)

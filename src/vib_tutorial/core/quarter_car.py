@@ -6,20 +6,26 @@ PSD in space G_d(n) = G_d(n₀)(n/n₀)^−2 (n in cycles/m, n₀ = 0.1), so at 
 G_d(f/v)/v and its vertical velocity is white. Each output's PSD is |H(f)|² G_z(f) (`response`) and its RMS the
 square root of the area, worked out on a grid packed round the two modes (body bounce and wheel hop). `tradeoff`
 sweeps the damper (and the spring) for the classic conflict between comfort and grip. `drive` synthesizes a road
-with that PSD and steps the car over it by the exact FOH update, as a check.
+with that PSD and steps the car over it by the exact FOH update, as a check. `HalfCar` is half a car (a bicycle
+model): the body in bounce and pitch over two wheels, its rear wheel on the front's road a wheelbase later
+(`view_models/live_car.py` drives it live, on a `LaidRoad`: the road laid knot by knot as it goes, its PSD
+`road_psd`); at a dynamic index of 1 its ends bounce apart (`HalfCar.ends`).
 
 Working on it
 -------------
-The road is ISO 8608's, the transfer in closed form, `drive` by the FOH update.
+The road is ISO 8608's, the transfer in closed form, `drive` by the FOH update. `HalfCar.matrices` builds M, C, K
+from the suspensions' stretches (Eᵀ diag(k) E); `tests/test_live_car.py` checks its body's modes against `ends`.
 """
 
 from __future__ import annotations
 
 import enum
 import math
+from collections import deque
 from dataclasses import dataclass, replace
 
 import numpy as np
+import scipy.signal
 import scipy.special
 
 from .foh import respond
@@ -33,6 +39,8 @@ CLASSES = {c: 16e-6 * 4.0**i for i, c in enumerate("ABCDEFGH")}
 CLASS_NAMES = tuple(CLASSES)
 BAND = (0.05, 60.0)  # Hz, the band the RMS values are integrated over
 GRID = 3000
+DS = 0.05  # m between a laid road's knots
+LOW_N = 0.01  # cycles/m: a laid road's long waves cut below this (100 m)
 
 
 class Output(enum.Enum):
@@ -73,6 +81,74 @@ class Car:
     def body_zeta(self) -> float:
         """The body's damping ratio on the suspension alone (wheel held): c / 2√(k_s m_s)."""
         return self.damper / (2 * math.sqrt(self.spring * self.sprung))
+
+
+@dataclass(frozen=True)
+class HalfCar:
+    """Half a car, a bicycle model: the body (mass m, pitch inertia J = m r² about its center of mass G) on a front
+    suspension a ahead of G and a rear one b behind it, each over its wheel and tire. q = [x_G, θ, x_f, x_r]: G's
+    rise, the pitch (nose up), each wheel's rise, from rest. The body above an axle rises x_G + aθ (front) or
+    x_G − bθ (rear). r² = ab by default: the dynamic index r²/ab is 1, so the body's two ends bounce apart, each
+    on its own spring (`ends`); the front softer than the rear, as Olley's flat ride has it."""
+
+    mass: float = 600.0  # kg: half the body (one front corner and one rear)
+    front: float = 1.2  # m, a: G to the front axle
+    rear: float = 1.4  # m, b: G to the rear axle
+    index: float = 1.0  # the dynamic index r²/ab
+    spring_f: float = 18e3  # N/m
+    spring_r: float = 22e3
+    damper_f: float = 1.5e3  # N·s/m
+    damper_r: float = 1.5e3
+    wheel: float = 40.0  # kg, each unsprung mass
+    tyre: float = 200e3  # N/m, each tire
+
+    @property
+    def wheelbase(self) -> float:
+        return self.front + self.rear
+
+    @property
+    def inertia(self) -> float:
+        """J = m r², r² = index × a b (kg·m²)."""
+        return self.mass * self.index * self.front * self.rear
+
+    @property
+    def weights(self) -> tuple[float, float]:
+        """Each tire's static load (N): its share of the body by the lever rule, and its wheel."""
+        L = self.wheelbase
+        return (self.mass * self.rear / L + self.wheel) * G, (self.mass * self.front / L + self.wheel) * G
+
+    def pieces(self) -> np.ndarray:
+        """Each suspension's stretch, body above the axle minus the wheel: s = E q (2 × 4)."""
+        a, b = self.front, self.rear
+        return np.array([[1.0, a, -1.0, 0.0], [1.0, -b, 0.0, -1.0]])
+
+    def matrices(self) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """M, C, K and the inputs' matrix (4 × 2: the tires pressed by the road's heights under the front and rear
+        wheels), for q = [x_G, θ, x_f, x_r]."""
+        E = self.pieces()
+        M = np.diag([self.mass, self.inertia, self.wheel, self.wheel])
+        C = E.T @ np.diag([self.damper_f, self.damper_r]) @ E
+        K = E.T @ np.diag([self.spring_f, self.spring_r]) @ E + np.diag([0.0, 0.0, self.tyre, self.tyre])
+        inputs = np.array([[0.0, 0.0], [0.0, 0.0], [self.tyre, 0.0], [0.0, self.tyre]])
+        return M, C, K, inputs
+
+    def modes(self) -> np.ndarray:
+        """The four undamped frequencies (Hz), lowest first: bounce and pitch (or each end's), then the wheels'."""
+        M, _, K, _ = self.matrices()
+        w2 = np.sort(np.linalg.eigvals(np.linalg.solve(M, K)).real)
+        return np.sqrt(np.clip(w2, 0.0, None)) / TWO_PI
+
+    def ends(self) -> tuple[float, float]:
+        """Each end's frequency on its own spring, over a rigid tire (Hz): the share of the body over the axle,
+        m b/L at the front and m a/L at the rear, the springs in series with the tires. Exact for the body's
+        modes when the dynamic index is 1 and the wheels are held."""
+        L = self.wheelbase
+        rate_f = self.spring_f * self.tyre / (self.spring_f + self.tyre)
+        rate_r = self.spring_r * self.tyre / (self.spring_r + self.tyre)
+        return (
+            math.sqrt(rate_f / (self.mass * self.rear / L)) / TWO_PI,
+            math.sqrt(rate_r / (self.mass * self.front / L)) / TWO_PI,
+        )
 
 
 @dataclass(frozen=True)
@@ -207,3 +283,53 @@ def drive(car: Car, road: Road, duration: float = 60.0, fs: float = 400.0, seed:
     acc = states @ A[2].T + B[2, 0] * z
     x, w = states[:, 0], states[:, 1]
     return Drive(t, z, acc, x - w, car.tyre * (z - w), x, w)
+
+
+# ------------------------------------------------------------------ a road laid as a car drives
+def road_sigma(grade: str) -> float:
+    """The knots' innovation: the slope's one-sided PSD 4π² G_d(n₀) n₀² (per cycle/m), over DS: σ² = S DS / 2."""
+    return math.sqrt(4.0 * math.pi**2 * CLASSES[grade] * N0 * N0 * DS / 2.0)
+
+
+RHO = math.exp(-TWO_PI * LOW_N * DS)  # the knots' memory, knot to knot
+
+
+def road_psd(grade: str, speed: float, f: np.ndarray) -> np.ndarray:
+    """The road height's one-sided PSD in time (m²/Hz) under a wheel at `speed`, as the run lays it: the knots'
+    first-order process 2h σ² / |1 − ρ e^{−iωh}|², h = DS/v, times its linear interpolation's sinc⁴(f h). Below the
+    knots' rate it is ISO's G_d(n₀) n₀² v / (f² + (v n_lo)²)."""
+    f = np.asarray(f, dtype=float)
+    h = DS / speed
+    s = road_sigma(grade)
+    return 2.0 * h * s * s / np.abs(1.0 - RHO * np.exp(-1j * TWO_PI * f * h)) ** 2 * np.sinc(f * h) ** 4
+
+
+class LaidRoad:
+    """The road laid down as a car drives (`view_models/live_car.py`): knots `DS` apart, a first-order process in
+    distance (`RHO` knot to knot) whose slope is white: `take(count)` gives the next knots' heights."""
+
+    def __init__(self, grade: str = "C", seed: int = 1) -> None:
+        self.grade = grade
+        self.seed = seed
+        self.rng = np.random.default_rng(seed)
+        self.z = 0.0
+        self.extra: deque[float] = deque()  # a bump's heights, knot by knot, still to lay
+
+    def take(self, count: int) -> np.ndarray:
+        e = self.rng.standard_normal(count) * road_sigma(self.grade)
+        out, _ = scipy.signal.lfilter([1.0], [1.0, -RHO], e, zi=[RHO * self.z])
+        self.z = float(out[-1])
+        for k in range(min(count, len(self.extra))):
+            out[k] += self.extra.popleft()
+        return out
+
+    def lay_bump(self, height: float, length: float, ahead: int = 0) -> None:
+        """A 1 − cos bump `height` high over `length` m, starting `ahead` knots on."""
+        knots = max(2, round(length / DS))
+        bump = 0.5 * height * (1.0 - np.cos(TWO_PI * np.arange(knots + 1) / knots))
+        lay = [0.0] * ahead + list(bump)
+        for k, v in enumerate(lay):
+            if k < len(self.extra):
+                self.extra[k] += v
+            else:
+                self.extra.append(v)
