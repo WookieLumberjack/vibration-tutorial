@@ -70,6 +70,14 @@ def with_tank(system: ChainSystem, ratio: float) -> ChainSystem:
     return with_absorber(system, ratio * modal_mass(lin, 0, lin.n - 1), f1)
 
 
+def on_bearings(system: ChainSystem, slab: float = 1e4, stiffness: float = 3e5, zeta: float = 0.15) -> ChainSystem:
+    """The building on a `slab` (kg) on bearings of `stiffness` (N/m) at `zeta` of the whole building on them
+    (c = 2ζ√(k Σm)): a new first element under the floors (the Base isolation trial's 10 t on 300 kN/m at 15 %)."""
+    total = float(np.sum(system.masses)) + slab
+    c = 2.0 * zeta * math.sqrt(stiffness * total)
+    return ChainSystem(np.r_[slab, system.masses], np.r_[stiffness, system.stiffness], np.r_[c, system.damping])
+
+
 def rigid_period(system: ChainSystem) -> float:
     """The period of the whole building as one rigid block on its first story, T = 2π √(Σm / k₁): a base
     isolation's period, when k₁ is the bearings under a slab and the stories above are far stiffer. A chain
