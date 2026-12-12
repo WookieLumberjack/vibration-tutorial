@@ -328,7 +328,11 @@ COURSE = (
     (
         "Environments",
         (
-            ("shock_page", "Shock spectrum", "a short pulse on a bank of oscillators, and on the chain"),
+            (
+                "shock_page",
+                "Shock and earthquakes",
+                "a pulse or an earthquake fired on a shaking table under a row of oscillators and a building",
+            ),
             (
                 "quarter_car_page",
                 "Quarter-car",
@@ -572,7 +576,7 @@ PAGE_TITLES = {
     "test_page": "Virtual modal test page",
     "updating_page": "Model updating page",
     "oma_page": "Operational modal analysis page",
-    "shock_page": "Shock spectrum page",
+    "shock_page": "Shock and earthquakes page",
     "quarter_car_page": "Quarter-car page",
     "fatigue_page": "Fatigue page",
     "acoustics_page": "Vibro-acoustics & SEA page",
@@ -673,6 +677,7 @@ NOTES_MODULES = {
     "updating_page": "updating_trials",
     "planning_page": "planning_trials",
     "variability_page": "variability_trials",
+    "shock_page": "shock_trials",
 }
 
 

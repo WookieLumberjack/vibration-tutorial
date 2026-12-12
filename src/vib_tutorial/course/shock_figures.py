@@ -1,4 +1,4 @@
-"""The Shock spectrum page's Theory figures (see `figures`): a half-sine compensated for a shaker."""
+"""The Shock and earthquakes page's Theory figures (see `figures`): a half-sine compensated for a shaker."""
 
 from __future__ import annotations
 

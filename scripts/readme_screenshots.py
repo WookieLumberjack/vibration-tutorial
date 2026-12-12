@@ -752,41 +752,41 @@ def nonlinear_forces():
     save(w, "nonlinear_forces")
 
 
-def shock_spectrum():
+def _shock(name, tab, run):
+    """Shock and earthquakes with a trial fired and run `run` s (held there), on tab `tab`."""
+    from vib_tutorial.course.shock_trials import TRIALS
+
     w = window()
     page = w.shock_page
     w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("Half-sine")
-    page.split_time.setChecked(True)
-    page.recompute()
+    page.loop.enabled = False
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == name))
+    page.tabs.setCurrentIndex(tab)
+    page.step(run)
+    page._run(False)
     settle()
     print(page.readout.text())
-    print(page.osc_note.text())
+    return w, page
+
+
+def shock_spectrum():
+    """The half-sine fired under the row: every peak in, the spectrum's whole curve under the dots."""
+    from vib_tutorial.view_models.shock import TAB_SPECTRUM
+
+    w, page = _shock("Half-sine", TAB_SPECTRUM, 0.6)
+    page.split.setChecked(True)
+    settle()
+    print(page.spectrum_note.text())
     save(w, "shock_spectrum")
 
 
-def shock_chain():
-    w = window()
-    page = w.shock_page
-    w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("Modes combined")
-    page.recompute()
-    settle()
-    print(page.chain_note.text())
-    save(w, "shock_chain")
+def shock_isolation():
+    """The five stories on bearings under an earthquake: the run's story shears against the modes by SRSS."""
+    from vib_tutorial.view_models.shock import TAB_BUILDING
 
-
-def shock_synthesis():
-    w = window()
-    page = w.shock_page
-    w.pages.setCurrentWidget(page)
-    page.trials.combo.pick("Wavelets to a spectrum")
-    page.recompute()
-    page.tabs.setCurrentWidget(page.tri_tab)
-    settle()
-    print(page.readout.text())
-    print(page.tri_note.text())
-    save(w, "shock_synthesis")
+    w, page = _shock("Base isolation", TAB_BUILDING, 25.0)
+    print(page.building_note.text())
+    save(w, "shock_isolation")
 
 
 def lesson(attr, trial, name, tab=None, at=None):
@@ -1271,8 +1271,7 @@ SHOTS = [
     test_planning,
     nonlinear_forces,
     shock_spectrum,
-    shock_chain,
-    shock_synthesis,
+    shock_isolation,
     duffing_jump,
     mathieu_sweep,
     fluid_structure,
