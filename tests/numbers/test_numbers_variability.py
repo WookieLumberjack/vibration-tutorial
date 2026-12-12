@@ -183,3 +183,54 @@ def test_variability_worked_example():
 
     assert whitehead(12) == pytest.approx(quoted("variability", "2.23"), abs=5e-3)
     assert 2.23 * 0.0159 == pytest.approx(quoted("variability", "0.0355"), abs=5e-5)
+
+
+def test_variability_live_ring():
+    """The notes' live ring: one blade mistuned, the response built as it runs, a sweep's peak, and the opening
+    settling."""
+    from vib_tutorial.core.variability import Ring, forced
+    from vib_tutorial.course.variability_trials import OPENING, TRIALS
+    from vib_tutorial.view_models import variability as v
+
+    ring = Ring()
+    assert 2 * ring.zeta == quoted("variability", "0.006")
+    assert 0.05 / 0.006 == pytest.approx(quoted("variability", "8.3"), abs=0.05)
+    one = v.resolve(next(t for t in TRIALS if t.name == "Mistune one blade"))
+    assert one.coupling == quoted("variability", "2 %") and one.pattern[0] == -5.0
+    r = v.ring(one)
+    x = forced(r, 3, np.array([one.hz]), v.deltas(one))[0] / v.tuned_amplitude(r, 3, one.hz)
+    assert (x[0], x[1]) == pytest.approx((quoted("variability", "0.5"), quoted("variability", "1.45")), abs=0.005)
+    assert np.log(100) == pytest.approx(quoted("variability", "4.6"), abs=0.05)
+    assert v.SWEEP_RATE == quoted("variability", "0.01")
+    f3 = 16.69
+    assert 2 * ring.zeta * f3 == pytest.approx(quoted("variability", "0.1"), abs=0.005)
+    assert 0.1 / v.SWEEP_RATE == pytest.approx(10.0) and 10.0 / (
+        1 / (ring.zeta * 2 * math.pi * ring.blade_hz)
+    ) == pytest.approx(3, abs=0.05)
+
+    # a sweep through the tuned ring's band: every blade's peak 93 % of the steady one
+    s = v.resolve(v.VariabilityState("", "", sweep=True))
+    run = v.live(s)
+    lo, hi = v.sweep_span(v.ring(s))
+    while run.t < (hi - lo) / v.SWEEP_RATE + 10.0:
+        run.advance(10.0)
+    assert v.blades_view(run).ratio == pytest.approx(quoted("variability", "93 %") / 100, abs=0.01)
+
+    # the opening, settling
+    s = v.resolve(OPENING)
+    assert s.hz == quoted("variability", "16.692")
+    decay = ring.zeta * 2 * math.pi * ring.blade_hz
+    assert decay == pytest.approx(quoted("variability", "0.300"), abs=5e-4)
+    assert 1 / decay == pytest.approx(quoted("variability", "3.33"), abs=5e-3)
+    assert 2 / s.hz == pytest.approx(quoted("variability", "0.12"), abs=5e-3)
+    run = v.live(s)
+    errors = {}
+    for t in (5.0, 10.0, 15.0, 16.0):
+        while run.t < t:
+            run.advance(min(1.0, t - run.t))
+        errors[t] = v.blades_view(run).error
+    assert 100 * errors[5.0] == pytest.approx(quoted("variability", "23 %"), abs=0.5)
+    assert 100 * errors[10.0] == pytest.approx(quoted("variability", "5.2 %"), abs=0.05)
+    assert errors[15.0] > 0.01 > errors[16.0]
+    assert np.log(100) / decay + 0.12 == pytest.approx(quoted("variability", "15.5"), abs=0.05)
+    assert v.readout(run, v.blades_view(run)).startswith("Settled.")
