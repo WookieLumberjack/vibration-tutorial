@@ -24,6 +24,9 @@
 - `core/random_vibration.py`: random vibration: band-limited force or base-acceleration PSDs,
   the response's PSD H G Hᴴ and cumulative RMS, Miles' equation mode by mode, a record synthesized
   to the PSD and stepped by the exact FOH update, and Welch's estimate.
+- `core/noise.py`: band-limited random inputs stepped live: white knots linear between, a
+  Butterworth filter carried as states, and the chain driven by them on its masses or its base
+  (Random vibration's and OMA's runs; next Quarter-car's road, Fatigue's base and the shock table).
 - `core/complex_modes.py`: non-proportional damping: the proportional approximation's poles against the
   exact ones, and a damper's or spring's root locus (the Simulation page's Damping tab).
 - `core/model_updating.py`: model updating and correlation: the model as the structure with errors,

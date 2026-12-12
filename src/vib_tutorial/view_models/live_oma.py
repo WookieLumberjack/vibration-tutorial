@@ -8,7 +8,7 @@ responses.
 **The ambient forces.** Independent random forces on every mass, or on one (`Ambient.at`), each a white signal at the
 sample rate, linear between its samples (`Ambient.level` N RMS), so stepping it by the FOH update is exact. Low-passed
 (`Colour.LOW_PASS`), each goes through a second-order Butterworth low-pass at `Ambient.corner_hz`, carried as two
-states a force beside the chain's, so that is exact too. A machine running (`Ambient.machine_hz` > 0) adds a sine of
+states a force beside the chain's, so that is exact too (`core/noise`: `Knots`, `butterworth`, `driven_chain`). A machine running (`Ambient.machine_hz` > 0) adds a sine of
 `Ambient.machine_force` N on m1, its knots the sine at each step. The forces are drawn on the free body but never
 measured.
 
@@ -52,6 +52,7 @@ from ..core import foh
 from ..core.measurement import settle_time
 from ..core.modal import TWO_PI, modal_analysis
 from ..core.model import ChainSystem, change_masses, state_space
+from ..core.noise import Knots, Shaping, butterworth, driven_chain, knot_psd
 from ..core.oma import Colour, Spectra
 from ..core.stepping import StepClock
 from .live_modal_test import MIN_STEPS, _filters, sample_rate
@@ -152,29 +153,14 @@ class LiveOma(LiveRun):
         self.fs = sample_rate(self.result)
         self.per = MIN_STEPS  # no blow to resolve
         self.h = 1.0 / (self.per * self.fs)
-        n, a = self.n, self.ambient
-        A, B = state_space(self.system)
+        n = self.n
         k = self.streams
-        lp = a.colour is Colour.LOW_PASS
-        size = 2 * n + (2 * k if lp else 0)
-        Az = np.zeros((size, size))
-        Bz = np.zeros((size, k + 1))
-        Az[: 2 * n, : 2 * n] = A
-        Bz[: 2 * n, k] = B[:, 0]  # the machine on m1
+        chain = driven_chain(self.system, self.forced, self.shaping(), forces=[0])  # the machine on m1
+        Az, Bz = chain.A, chain.B
+        size = Az.shape[0]
         force = np.zeros((n, size + k + 1))  # each mass's ambient force from [state, inputs]
-        if lp:
-            wc = TWO_PI * a.corner_hz
-            for j, mass in enumerate(self.forced):
-                i = 2 * n + 2 * j  # the filter's states: y and y'
-                Az[i, i + 1] = 1.0
-                Az[i + 1, i], Az[i + 1, i + 1] = -wc * wc, -math.sqrt(2.0) * wc
-                Bz[i + 1, j] = wc * wc
-                Az[: 2 * n, i] += B[:, mass]  # its output, y, pushes its mass
-                force[mass, i] = 1.0
-        else:
-            for j, mass in enumerate(self.forced):
-                Bz[: 2 * n, j] = B[:, mass]
-                force[mass, size + j] = 1.0
+        for j, mass in enumerate(self.forced):
+            force[mass] += chain.stream_rows[j]
         force[0, size + k] += 1.0
         self.A, self.B = Az, Bz
         self._force_rows = force  # f = rows · [z, u]
@@ -204,7 +190,7 @@ class LiveOma(LiveRun):
         self.accel = np.zeros(self.n)
         self.forces = np.zeros(self.n)  # each mass's ambient force now (N)
         self.record = SampleBuffer(3 * self.n)  # each mass's ambient force, x, then a
-        self._source: dict[int, np.ndarray] = {}
+        self.noise = Knots(self.streams, self.ambient.level, self._rng, self.per)
         self._knots = np.zeros(self.B.shape[1])
         self.zf = np.zeros(self._fA.shape[0])
         self._last = np.zeros(len(self.sensors))
@@ -244,7 +230,7 @@ class LiveOma(LiveRun):
         if self.fs != fs:
             self.zf = np.zeros(self._fA.shape[0])
             self._last = np.zeros(len(self.sensors))
-            self._source.clear()
+            self._renoise()
         self.mark_change()
         self._restart()
 
@@ -265,7 +251,7 @@ class LiveOma(LiveRun):
         self._build()
         if (self.forced, ambient.colour, self.sensors) != old:  # the state's filters or the channels changed
             self.z = np.concatenate([z[: 2 * self.n], np.zeros(self.A.shape[0] - 2 * self.n)])
-            self._source.clear()
+            self._renoise()
             self._knots = np.zeros(self.B.shape[1])
             self.zf = np.zeros(self._fA.shape[0])
             self._last = np.zeros(len(self.sensors))
@@ -299,20 +285,14 @@ class LiveOma(LiveRun):
         """Seconds still to wait before the record starts (0 once it has)."""
         return max(0.0, (self._start - self._step / self.per) / self.fs)
 
-    def _random(self, steps: int) -> np.ndarray:
-        """The random streams' knots for the next `steps` steps: a sample at each sampling instant, linear between."""
-        first, last = self._step + 1, self._step + steps
-        lo, hi = first // self.per, last // self.per + 1
-        k = self.streams
-        for i in range(lo, hi + 1):
-            if i not in self._source:
-                self._source[i] = self.ambient.level * self._rng.standard_normal(k)
-        for i in [i for i in self._source if i < lo]:
-            del self._source[i]
-        values = np.array([self._source[i] for i in range(lo, hi + 1)])
-        idx = np.arange(first, last + 1)
-        at, frac = idx // self.per - lo, ((idx % self.per) / self.per)[:, None]
-        return values[at] * (1.0 - frac) + values[np.minimum(at + 1, hi - lo)] * frac
+    def _renoise(self) -> None:
+        """The random streams drawn afresh from the step now (another number of them, or another sample rate)."""
+        self.noise = Knots(self.streams, self.ambient.level, self._rng, self.per)
+        self.noise.step = self._step
+
+    def shaping(self) -> Shaping | None:
+        """The forces' filter: a second-order Butterworth low-pass at the corner, or none (white)."""
+        return butterworth(2, self.ambient.corner_hz) if self.ambient.colour is Colour.LOW_PASS else None
 
     def advance(self, duration: float, most: int = MAX_STEPS) -> int:
         """Run on by `duration` (s), in at most `most` steps (past them the rest is dropped, `dropped` s): the steps
@@ -325,7 +305,8 @@ class LiveOma(LiveRun):
         k = self._step + np.arange(1, steps + 1)
         t = k * self.h
         u = np.zeros((steps, self.B.shape[1]))
-        u[:, : self.streams] = self._random(steps)
+        self.noise.rms = a.level
+        u[:, : self.streams] = self.noise.next(steps)
         if a.machine_hz > 0:
             u[:, -1] = a.machine_force * np.sin(TWO_PI * a.machine_hz * t)
         Phi, G0, G1 = self._chain_update()
@@ -412,11 +393,10 @@ class LiveOma(LiveRun):
         w = TWO_PI * f
         n, hs = self.n, 1.0 / self.fs
         A, B = state_space(self.system)
-        S = 2.0 * self.ambient.level**2 * hs * np.sinc(f * hs) ** 4
-        if self.ambient.colour is Colour.LOW_PASS:
-            wc = TWO_PI * self.ambient.corner_hz
-            L = wc * wc / (wc * wc - w * w + 1j * math.sqrt(2.0) * wc * w)
-            S = S * np.abs(L) ** 2
+        S = knot_psd(f, self.ambient.level, hs)
+        shaping = self.shaping()
+        if shaping is not None:
+            S = S * shaping.gain(f)
         rows = list(self.sensors)
         out = np.zeros((f.size, len(rows), len(rows)), dtype=complex)
         Bf = B[:, self.forced]
