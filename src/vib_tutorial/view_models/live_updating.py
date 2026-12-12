@@ -10,8 +10,8 @@ never jumps.
 **The drive.** At the frequency of the test mode `Drive.mode` (`core/model_updating.Test`, measured by the page): the
 structure sits on its resonance there and swings in that mode, a quarter period behind the force; a model whose
 paired mode is off that frequency swings less, and leads (its mode above the drive, too stiff) or lags further (below
-it). `phasors()` gives each mass's response at the drive frequency, over the last whole periods since the last
-change: the page's readout of the model's amplitude and phase against the structure's.
+it). `phasors()` gives each mass's response at the drive frequency, fitted by least squares over the last whole periods
+since the last change (`LiveRun.at_drive`, the drive's phase a `live_run.SineDrive`, recorded): the page's readout of the model's amplitude and phase against the structure's.
 
 What the reader does, and what each does to the run (the interaction logic, here rather than in Qt handlers):
 
@@ -57,7 +57,7 @@ from ..core.model_updating import (
     residual,
 )
 from ..core.stepping import StepClock
-from .live_run import LiveRun
+from .live_run import LiveRun, SineDrive
 from .record import SampleBuffer
 
 STEPS_PER_PERIOD = 40  # of the fastest mode or the drive
@@ -167,9 +167,9 @@ class LiveUpdating(LiveRun):
         self.edits.clear()
         self._build()
         self.z = np.zeros(4 * self.n)
-        self.phase = 0.0  # the drive's, now
+        self.sine = SineDrive()
         self._knot = 0.0  # its force at the last step
-        self.record = SampleBuffer(2 * self.n + 1)  # the structure's x, the model's x, the force
+        self.record = SampleBuffer(2 * self.n + 2)  # the structure's x, the model's x, the force, the drive's phase
         self._restart_updating()
 
     def _restart_updating(self) -> None:
@@ -264,13 +264,12 @@ class LiveUpdating(LiveRun):
             return 0
         n = self.n
         t = self.t + self.h * np.arange(1, steps + 1)
-        phase = self.phase + TWO_PI * self.freq * self.h * np.arange(1, steps + 1)
+        phase = self.sine.run(self.h, self.freq, steps)
         f = self.drive.force * np.sin(phase)
         Phi, G0, G1 = self._update()
         z = foh.run(Phi, G0, G1, np.concatenate([[self._knot], f]), self.z)[1:]
-        self.record.extend(t, np.column_stack([z[:, :n], z[:, 2 * n : 3 * n], f]))
+        self.record.extend(t, np.column_stack([z[:, :n], z[:, 2 * n : 3 * n], f, phase]))
         self.z = z[-1].copy()
-        self.phase = float(phase[-1] % TWO_PI)
         self._knot = float(f[-1])
         self.t = float(t[-1])
         return steps
@@ -291,22 +290,12 @@ class LiveUpdating(LiveRun):
     def phasors(self, periods: int = PERIODS) -> Phasors | None:
         """Each mass's response at the drive frequency over the last whole `periods` (fewer if that's all there is
         since the last change, None under one), both chains."""
-        t, y = self.since_change()
-        period = 1.0 / self.freq
-        whole = min(periods, int((t[-1] - t[0]) / period) if t.size > 1 else 0)
-        if whole < 1:
+        fit = self.at_drive(slice(0, 2 * self.n), periods)
+        if fit is None:
             return None
-        keep = t > t[-1] - whole * period
-        t, y = t[keep], y[keep]
-        # the force is F sin(phase): its phasor is −i F, so referring each response to it, x = Re(X e^{i phase})
-        w = np.exp(-1j * self._phases(t))
-        X = 2.0 * (w[:, None] * y[:, : 2 * self.n]).mean(axis=0)
+        X, whole = fit
         n = self.n
         return Phasors(X[:n], X[n:], whole)
-
-    def _phases(self, t: np.ndarray) -> np.ndarray:
-        """The drive's phase at the record's times `t` (since the last change, so at one frequency)."""
-        return self.phase - TWO_PI * self.freq * (self.t - t)
 
 
 def _same(a: Errors, b: Errors) -> bool:

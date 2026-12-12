@@ -31,7 +31,7 @@ def test_the_ods_settles_onto_the_exact_response():
     assert early is not None and late is not None
     assert np.linalg.norm(late - exact) < 2e-3 * np.linalg.norm(exact)
     assert np.linalg.norm(early - exact) > 0.3 * np.linalg.norm(exact)  # the transient, at first
-    assert live.periods() >= 4 and live.h <= 1.0 / (40 * hz)
+    assert live.drive_periods() >= 4 and live.h <= 1.0 / (40 * hz)
 
 
 def test_a_grip_changes_the_chain_live_keeping_momentum_and_restarting_the_ods():

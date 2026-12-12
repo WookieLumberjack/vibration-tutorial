@@ -396,7 +396,7 @@ def blades_view(run: LiveRing) -> BladesView:
     exact = d.force * forced(run.ring, d.engine_order, np.array([d.freq]), run.deltas)[0]
     error = float(np.linalg.norm(np.abs(X) - exact) / np.linalg.norm(exact)) if np.any(exact) else 0.0
     worst = int(np.argmax(ratios))
-    return BladesView(Curve(idx, ratios), worst, float(ratios[worst]), bound, error, False, min(run.periods(), 4))
+    return BladesView(Curve(idx, ratios), worst, float(ratios[worst]), bound, error, False, min(run.drive_periods(), 4))
 
 
 def readout(run: LiveRing, view: BladesView) -> str:
