@@ -19,7 +19,6 @@ from vib_tutorial.core.test_planning import (
     place,
     quality,
     shares,
-    undamped_modes,
 )
 
 UNIFORM = ChainSystem(np.ones(8), np.full(8, 1000.0), np.full(8, 1.0))
@@ -31,7 +30,7 @@ def fisher(phi, rows):
 
 
 def test_shares_are_a_projector_diagonal():
-    _, phi = undamped_modes(UNIFORM)
+    _, phi = UNIFORM.modes()
     for m in (1, 3, 5):
         E = shares(phi[:, :m])
         assert E.sum() == pytest.approx(m)
@@ -41,7 +40,7 @@ def test_shares_are_a_projector_diagonal():
 
 
 def test_dropping_a_dof_scales_the_information_by_one_less_its_share():
-    _, phi = undamped_modes(UNIFORM)
+    _, phi = UNIFORM.modes()
     T = phi[:, :3]
     E = shares(T)
     whole = fisher(T, range(8))
@@ -51,7 +50,7 @@ def test_dropping_a_dof_scales_the_information_by_one_less_its_share():
 
 
 def test_efi_drops_the_least_share_each_step():
-    hz, phi = undamped_modes(UNIFORM)
+    hz, phi = UNIFORM.modes()
     T = phi[:, :3]
     p = effective_independence(T, 3)
     assert [s.dropped for s in p.steps] == [0, 5, 3, 6, 2]
@@ -70,7 +69,7 @@ def test_efi_drops_the_least_share_each_step():
 
 
 def test_quality():
-    _, phi = undamped_modes(UNIFORM)
+    _, phi = UNIFORM.modes()
     T = phi[:, :3]
     q = quality(T, np.arange(8))
     assert q.information == pytest.approx(1.0) and q.noise == pytest.approx(np.ones(3))

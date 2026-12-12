@@ -44,7 +44,6 @@ from ..core.test_planning import (
     place,
     quality,
     spectrum_grid,
-    undamped_modes,
 )
 from .chain_state import ChainFields
 from .free_body import ArrowScale, FreeBody, arrow
@@ -84,7 +83,7 @@ class PlanningState(ChainFields):
 def resolve(s: PlanningState, system: ChainSystem) -> PlanningState:
     """The state on `system`: its counts within the chain, the masses counted from 0, the frequency in Hz."""
     n = system.n
-    hz = s.hz if s.hz is not None else round(float(undamped_modes(system)[0][0]), 3)
+    hz = s.hz if s.hz is not None else round(float(system.modes()[0][0]), 3)
     return replace(
         s,
         targets=min(max(int(s.targets), 1), n),
@@ -124,7 +123,7 @@ class Plan:
 def plan(s: PlanningState, system: ChainSystem) -> Plan:
     """The sensors placed as `s` (resolved) says, on `system`."""
     n = system.n
-    hz, phi = undamped_modes(system)
+    hz, phi = system.modes()
     m = min(s.targets, n)
     efi = s.method in (Method.EFI, Method.EFI_DPR)
     keep = max(min(s.sensors, n), m)

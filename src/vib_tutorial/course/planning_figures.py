@@ -7,7 +7,6 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.model import ChainSystem
-from ..core.test_planning import undamped_modes
 from . import figures as fig
 from .style import colors
 
@@ -17,7 +16,7 @@ PLACEMENTS = (("every mass", (0, 1, 2, 3)), ("EfI: m1, m3, m4", (0, 2, 3)), ("bu
 def ellipse_axes() -> list[np.ndarray]:
     """For each placement on the uniform 4-mass chain (its first three modes the targets), the 2 × 2 covariance
     of the fitted η̂1, η̂2 per unit sensor noise: the top-left of (Φ_sᵀΦ_s)⁻¹."""
-    _, phi = undamped_modes(ChainSystem.uniform(4))
+    _, phi = ChainSystem.uniform(4).modes()
     T = phi[:, :3]
     return [np.linalg.inv(T[list(s)].T @ T[list(s)])[:2, :2] for _, s in PLACEMENTS]
 

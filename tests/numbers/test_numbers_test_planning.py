@@ -20,13 +20,12 @@ def test_test_planning_worked_example():
         place,
         quality,
         shares,
-        undamped_modes,
     )
     from vib_tutorial.course.planning_figures import ellipse_axes
 
     chain = ChainSystem.uniform(4)
     assert (chain.masses[0], chain.stiffness[0], chain.damping[0]) == (1.0, 400.0, 2.0)
-    hz, phi = undamped_modes(chain)
+    hz, phi = chain.modes()
     assert hz == pytest.approx(
         [
             quoted("test_planning", "1.105"),

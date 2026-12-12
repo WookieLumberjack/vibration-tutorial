@@ -9,12 +9,11 @@ from notes_quoting import quoted
 def test_nonlinear_forces_worked_example():
     from vib_tutorial.core import force_id as fid
     from vib_tutorial.core import nonlinear_test as nl
-    from vib_tutorial.core.test_planning import undamped_modes
     from vib_tutorial.gui.nonlinear_forces import BAND, STEPS, TRIALS, chain
 
     s = chain()
     assert (s.masses[0], s.stiffness[0], s.damping[0]) == (1.0, 1000.0, 4.0)
-    hz, phi = undamped_modes(s)
+    hz, phi = s.modes()
     w1 = 2 * np.pi * hz[0]
     assert (hz[0], w1) == pytest.approx(
         (quoted("nonlinear_forces", "2.240"), quoted("nonlinear_forces", "14.07")), abs=5e-3

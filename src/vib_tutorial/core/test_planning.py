@@ -32,7 +32,7 @@ ratio large and noisy.
 Working on it
 -------------
 `core/test_planning.py` (the *Test planning* page, `gui/test_planning.py`, `planning_page`, after Model
-updating; follows the chain): sensor placement for the lowest `targets` undamped modes (`undamped_modes`,
+updating; follows the chain): sensor placement for the lowest `targets` undamped modes (`ChainSystem.modes`,
 mass-normalized): `effective_independence` (Kammer: drop the least E_i = [Φ(ΦᵀΦ)⁻¹Φᵀ]_ii, worked out again
 after each drop; × DPR_i for EfI-DPR; every step kept for the Placement tab), `evenly_spaced`, or by hand
 (`place`), scored by `quality` (det(Φ_sᵀΦ_s) against every mass's, each mode's noise against every mass's, the
@@ -49,7 +49,7 @@ from enum import Enum
 
 import numpy as np
 
-from .modal import mac_matrix, normal_modes, receptance
+from .modal import mac_matrix, receptance
 from .model import ChainSystem
 
 TWO_PI = 2.0 * np.pi
@@ -64,13 +64,6 @@ class Method(Enum):
 
 
 METHODS = tuple(Method)
-
-
-def undamped_modes(system: ChainSystem) -> tuple[np.ndarray, np.ndarray]:
-    """(f Hz, Φ mass-normalized, a column per mode), each column's largest entry positive."""
-    M, _, K = system.matrices()
-    w2, phi = normal_modes(K, M)
-    return np.sqrt(np.clip(w2, 0.0, None)) / TWO_PI, phi
 
 
 def shares(phi: np.ndarray) -> np.ndarray:
@@ -179,7 +172,7 @@ def ods_parts(system: ChainSystem, force: int, hz: float) -> np.ndarray:
     """(n, modes): each undamped mode's share φ_r η_r of the ODS, the modal coordinates solved together (they
     add up to `ods` exactly, with any damping)."""
     _, C, K = system.matrices()
-    _, phi = undamped_modes(system)
+    _, phi = system.modes()
     w = TWO_PI * hz
     w2 = np.diag(phi.T @ K @ phi)
     eta = np.linalg.solve(np.diag(w2 - w * w) + 1j * w * (phi.T @ C @ phi), phi[force].astype(complex))

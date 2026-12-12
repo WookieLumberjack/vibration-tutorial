@@ -17,7 +17,7 @@ import numpy as np
 
 from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, at_least, at_most, kept, number, pick, rounded
-from ..core.variability import Ring, natural_hz, participation, ring_modes
+from ..core.variability import Ring, participation, ring_modes
 from ..view_models.chain_state import elements
 from ..view_models.text import number as sig
 from ..view_models.variability import TAB_FORCED, TAB_MODES, TAB_SCATTER, VariabilityState
@@ -177,7 +177,7 @@ def _shares(rng: np.random.Generator) -> Question:
     r = int(rng.integers(n))
     c = pick(rng, (2, 5, 10))
     system = ChainSystem.uniform(n)
-    f, phi = natural_hz(system)
+    f, phi = system.modes()
     dphi = np.diff(phi, prepend=0.0, axis=0)
     shares = [rounded(float(v), 3) for v in dphi[:, r] ** 2 * system.stiffness / (TWO_PI * f[r]) ** 2]
     spread = 0.5 * c * math.sqrt(sum(v * v for v in shares))

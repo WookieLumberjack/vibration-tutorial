@@ -8,7 +8,7 @@ import pytest
 
 from vib_tutorial.core.modal import mac
 from vib_tutorial.core.model import ChainSystem
-from vib_tutorial.core.test_planning import Method, at_phase, ods, ods_parts, place, quality, undamped_modes
+from vib_tutorial.core.test_planning import Method, at_phase, ods, ods_parts, place, quality
 from vib_tutorial.course.planning_trials import EIGHT, OPENING, TRIALS
 from vib_tutorial.view_models import planning as v
 
@@ -33,7 +33,7 @@ def test_the_opening_resolves_on_the_chain_it_follows():
     four = ChainSystem.uniform()
     s = v.resolve(OPENING, four)
     assert (s.force, s.reference, s.targets, s.sensors) == (3, 3, 3, 3)
-    assert s.hz == pytest.approx(round(float(undamped_modes(four)[0][0]), 3))
+    assert s.hz == pytest.approx(round(float(four.modes()[0][0]), 3))
     assert v.resolve(s, four) == s
     s, p, live = run(OPENING, 0.0, four)
     assert live.t == 0 and not live.z.any() and v.ods_view(live, p).empty
@@ -107,7 +107,7 @@ def test_a_quiet_reference_is_flagged_and_the_pictures_are_drawn():
 def test_the_trials_notes():
     """Each trial's numbers, the steady ODS's and the placement's (the live run settles onto them)."""
     by = {t.name: t for t in TRIALS}
-    hz, phi = undamped_modes(UNIFORM)
+    hz, phi = UNIFORM.modes()
     assert hz[:3] == pytest.approx([0.929, 2.755, 4.487], abs=5e-4)
     T = phi[:, :3]
 

@@ -15,7 +15,7 @@ import numpy as np
 from ..core.modal import mac
 from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, number, pick
-from ..core.test_planning import Method, ods, quality, shares, undamped_modes
+from ..core.test_planning import Method, ods, quality, shares
 from ..view_models.chain_state import elements
 from ..view_models.planning import TAB_ODS, TAB_PLACEMENT, PlanningState
 from ..view_models.text import number as sig
@@ -239,7 +239,7 @@ def _hand_spec(rng: np.random.Generator) -> Question:
 
     def goal(t: PlanningState):
         system = t.system()
-        _, phi = undamped_modes(system)
+        _, phi = system.modes()
         sensors = np.array(sorted(set(t.hand)), dtype=int) if t.method is Method.HAND else np.zeros(0, dtype=int)
         q = quality(phi[:, :targets], sensors) if sensors.size else None
         return (

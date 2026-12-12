@@ -43,7 +43,6 @@ from ..core.variability import (
     amplification_curve,
     forced,
     monte_carlo,
-    natural_hz,
     participation,
     ring_modes,
     sensitivity_sigma,
@@ -438,7 +437,7 @@ def readout(run: LiveRing, view: BladesView) -> str:
 # ------------------------------------------------------------- the Scatter tab
 def frf_grid(system: ChainSystem) -> np.ndarray:
     """The receptance's frequencies: from under the lowest mode to over the highest."""
-    f0 = natural_hz(linear(system))[0]
+    f0 = linear(system).modes()[0]
     fpos = f0[f0 > 1e-6]
     lo = 0.3 * float(fpos[0]) if fpos.size else 0.1
     hi = 1.8 * float(f0[-1]) if f0[-1] > 0 else 10.0
