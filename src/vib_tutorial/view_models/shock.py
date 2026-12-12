@@ -368,7 +368,6 @@ class BuildingView:
     run: Curve  # floor (from 1) against the run's largest story shear so far, N
     rule: Curve  # and the modes' combined by the rule
     rules: dict[str, float]  # the base shear by each rule, N
-    run_base: float  # the run's, N
     table: str
     note: str
 
@@ -407,7 +406,7 @@ def building_view(run: LiveShock, rule: Rule) -> BuildingView | None:
         else "The run's is still coming."
     )
     return BuildingView(
-        f, gamma**2 / total, Curve(stories, run.peaks.shear.copy()), Curve(stories, combined), rules, exact, table, note
+        f, gamma**2 / total, Curve(stories, run.peaks.shear.copy()), Curve(stories, combined), rules, table, note
     )
 
 

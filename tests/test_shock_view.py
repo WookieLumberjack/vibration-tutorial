@@ -103,7 +103,7 @@ def test_the_pulse_trials_notes():
     bv = v.building_view(live, Rule.SRSS)
     assert bv is not None and bv.share[0] == pytest.approx(0.89, abs=0.005)
     assert {k: round(x) for k, x in bv.rules.items()} == {"ABS": 197, "SRSS": 154, "NRL": 186, "CQC": 154}
-    assert bv.run_base == pytest.approx(135, abs=0.5)
+    assert bv.run.y[0] == pytest.approx(135, abs=0.5)
 
 
 def test_the_earthquake_trials_notes():
