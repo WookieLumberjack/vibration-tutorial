@@ -133,7 +133,6 @@ def test_a_page_lists_only_symbols_known_by_then_and_each_letter_once():
 # A reserved letter's other uses on pages not yet rebuilt: each goes when its page is rebuilt (#478's decision,
 # 2026-12-07), so this only shrinks.
 RESERVED_PENDING = {
-    ("η", "ec8_ag"),  # Seismic: the damping correction
     ("η", "slosh"),  # Fluid–structure: the surface's height
     ("η", "ppf"),  # Active control: the PPF filter's output
     ("Γ", "gamma_fn"),  # Fatigue: the gamma function

@@ -44,7 +44,10 @@ from .text import number as sig
 
 TAB_SPECTRUM, TAB_BUILDING, TAB_DESIGN, TAB_THEORY = range(4)
 SPEEDS = (0.01, 0.03, 0.1, 0.3, 1.0)
-BEARINGS = (0.06, 0.15)  # the bearings' stiffness over the stories' mean, and their ζ (Seismic's 300 kN/m under 5 MN/m)
+BEARINGS = (
+    0.06,
+    0.15,
+)  # the bearings' stiffness over the stories' mean, and their ζ (300 kN/m under the trials' 5 MN/m)
 DENSE = 200  # the Spectrum tab's oscillators
 TRACE_AFTER = 3.0  # the trace runs this many of the picked oscillator's periods past the record
 FLOOR_H = 1.0  # display units a story
@@ -440,7 +443,8 @@ def design_view(s: ShockState, chain: ChainSystem) -> DesignView:
     f, mean = _records_mean(d)
     note = (
         f"Ground {d.ground}, a<sub>g</sub> = {sig(d.pga_g, 3)} g, ζ = {sig(100 * d.zeta, 3)} %: mode 1 "
-        f"(T = {fmt(float(m.T[0]), 's', 3)}) takes {fmt(float(m.sa[0]) / G, 'g', 3)}. By CQC the base shear is "
+        f"(T = {fmt(float(m.T[0]), 's', 3)}, {sig(100 * float(m.mass_share[0]), 3)} % of the mass) takes "
+        f"{fmt(float(m.sa[0]) / G, 'g', 3)}. By CQC the base shear is "
         f"{fmt(shear, 'N', 3)} and the largest story drift {fmt(drift, 'm', 3)}."
     )
     return DesignView(

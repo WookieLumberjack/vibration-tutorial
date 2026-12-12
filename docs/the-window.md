@@ -34,7 +34,7 @@ the next five are branches into application areas; the Appendix holds pages that
 9. **[Environments](environments.md).** Shock and earthquakes, Quarter-car, Fatigue and Vibro-acoustics & SEA.
 10. **[Nonlinear and flow](nonlinear-and-flow.md).** Duffing & Mathieu, Fluid–structure and Self-excited vibration.
 11. **[Control](control.md).** Active control.
-12. **[Appendix](appendix.md).** Seismic response and Nonlinearity & forces.
+12. **[Appendix](appendix.md).** Nonlinearity & forces.
 
 Every page has a *Theory* tab (the *Theory* button or F1 opens it) that starts with what to read first,
 links to the sections it builds on, and ends with *Things to try*, *What to take away*, a table of the

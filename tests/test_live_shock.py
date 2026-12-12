@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from vib_tutorial.core.model import ChainSystem
-from vib_tutorial.core.seismic import Design, building, on_bearings, rigid_period
+from vib_tutorial.core.seismic import Design, building, on_bearings
 from vib_tutorial.core.shock import Pulse, Record, Shape, chain_response, srs
 from vib_tutorial.view_models.live_shock import LiveShock, Shot, row
 
@@ -139,7 +139,8 @@ def test_bearings_under_the_building_cut_its_base_shear():
     fixed = building(5)
     isolated = on_bearings(fixed)
     assert isolated.n == 6 and 1.0 / isolated.modes()[0][0] == pytest.approx(2.94, abs=0.01)  # the trial's T_b
-    assert rigid_period(isolated) == pytest.approx(2.81, abs=0.01)  # as one rigid block, a little less
+    rigid = 2 * np.pi * np.sqrt(isolated.masses.sum() / isolated.stiffness[0])
+    assert rigid == pytest.approx(2.81, abs=0.01)  # as one rigid block, a little less
     runs = []
     for b in (fixed, isolated):
         live = LiveShock(b, row(shot))

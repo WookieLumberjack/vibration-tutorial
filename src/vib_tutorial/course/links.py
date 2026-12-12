@@ -380,11 +380,6 @@ COURSE = (
         "Appendix",
         (
             (
-                "seismic_page",
-                "Seismic response",
-                "the chain as a building: a design spectrum, effective modal mass, and ABS, SRSS and CQC against records",
-            ),
-            (
                 "nonlinear_page",
                 "Nonlinearity && forces",
                 "is the structure linear (levels, sweeps, harmonics), and which force made a response",
@@ -533,7 +528,6 @@ PATHS = (
             "shock_page",
             "quarter_car_page",
             "fatigue_page",
-            "seismic_page",
         ),
     ),
 )
@@ -591,7 +585,6 @@ PAGE_TITLES = {
     "rotor_builder_page": "Rotor builder page",
     "diagnostics_page": "Machinery diagnostics page",
     "active_control_page": "Active control page",
-    "seismic_page": "Seismic response page",
     "planning_page": "Test planning page",
     "nonlinear_page": "Nonlinearity & forces page",
     "variability_page": "Variability & localization page",
@@ -639,7 +632,6 @@ PAGE_CLASSES = {
     "fluid_page": "fluid_structure.FluidStructurePage",
     "self_excited_page": "self_excited.SelfExcitedPage",
     "active_control_page": "active_control.ActiveControlPage",
-    "seismic_page": "seismic.SeismicPage",
     "nonlinear_page": "nonlinear_forces.NonlinearForcesPage",
 }
 

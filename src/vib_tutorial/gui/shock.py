@@ -7,7 +7,7 @@ earthquake matched to a design spectrum shakes the table; each oscillator's larg
 on the shock response spectrum, solid once no later swing can pass it. The row stands on the table or on a floor
 (a component mounted there); a floor's handle changes its story's stiffness as it runs; the building goes on
 bearings. Left: the shot, the row, the building, then the Things to try (their predictions asked once the reader
-has handled it). Center: the table and the picked oscillator's free body, the run's controls, its trace and the
+has handled it) and the challenges (the specs, checked live). Center: the table and the picked oscillator's free body, the run's controls, its trace and the
 spectrum built live, and the readout. Right: the Spectrum tab (the shot's whole spectrum, primary and residual,
 four-way paper), the Building (the modes from the spectrum combined, against the run's story shears), the Design
 (a code's spectrum, the records matched to it, the building's modes on it) and the Theory.
@@ -54,6 +54,7 @@ from ..view_models.shock import INPUTS, SPEEDS, ShockState
 from ..view_models.text import number as sig
 from . import chain_page, coalesce, settle_plots
 from .bindings import Bindings
+from .challenge import ChallengeBox
 from .frame_loop import FrameLoop
 from .free_body_view import FreeBodyView
 from .layouts import ColumnScroll
@@ -140,10 +141,11 @@ class ShockPage(QtWidgets.QWidget, LivePage):
             ask_after_play=True,
         )
         self.trials.picked.connect(self.load_trial)
+        self.challenge = ChallengeBox(self, PROBLEMS)
 
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
-        for w in (shot, oscillators, building, self.trials):
+        for w in (shot, oscillators, building, self.trials, self.challenge):
             lv.addWidget(w)
         lv.addStretch(1)
 
@@ -247,6 +249,7 @@ class ShockPage(QtWidgets.QWidget, LivePage):
         self.pga = code.number("a<sub>g</sub>:", 0.05, 1.0, 0.3, 2, " g", TIPS["pga"])
         self.ground = combo(GROUNDS, TIPS["ground"])
         code.add("Ground:", self.ground)
+        self.zeta_design = code.number("ζ:", 1.0, 30.0, 5.0, 1, " %", TIPS["zeta_design"])
         self.record = code.number("Record:", 1, RECORDS, 1, 0, "", TIPS["record"])
         self.design_plot = plot("S<sub>a</sub>", "g", "Period", "s", height=240)
         self.design_plot.setToolTip(DESIGN_TIP)
@@ -283,6 +286,7 @@ class ShockPage(QtWidgets.QWidget, LivePage):
             ("bearings", self.bearings),
             ("pga", self.pga),
             ("ground", self.ground),
+            ("zeta_design", self.zeta_design),
             ("record", self.record),
             ("tab", self.tabs),
         ):

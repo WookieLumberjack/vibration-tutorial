@@ -1473,7 +1473,7 @@ SYMBOLS = (
     ),
     Symbol(
         "shock_pulse",
-        "a(t), A, T, Δv",
+        "a(t), A, τ, Δv",
         "the base's acceleration; a pulse's peak and length; its area, the velocity change",
         "m/s², m/s², s, m/s",
         "shock_page",
@@ -1516,15 +1516,16 @@ SYMBOLS = (
         "S<sub>a</sub>(T), T<sub>r</sub>",
         "a (design) response spectrum's pseudo-acceleration at period T; mode r's period",
         "m/s² or g, s",
-        "seismic_page",
+        "shock_page",
         "design-spectrum",
     ),
     Symbol(
         "ec8_ag",
-        "a<sub>g</sub>, S, η",
-        "the design's peak ground acceleration (on rock); the soil factor; the damping correction √(10/(5 + ζ%))",
+        "a<sub>g</sub>, S, χ",
+        "the design's peak ground acceleration (on rock); the soil factor; the damping correction √(10/(5 + ζ%)) "
+        "(Eurocode 8's η)",
         "m/s² or g, –, –",
-        "seismic_page",
+        "shock_page",
         "design-spectrum",
     ),
     Symbol(
@@ -1532,7 +1533,7 @@ SYMBOLS = (
         "T<sub>B</sub>, T<sub>C</sub>, T<sub>D</sub>",
         "a design spectrum's corners: the plateau's start and end, and the start of its constant-displacement fall",
         "s",
-        "seismic_page",
+        "shock_page",
         "design-spectrum",
     ),
     Symbol(
@@ -1540,7 +1541,7 @@ SYMBOLS = (
         "M<sub>eff</sub>",
         "a mode's effective modal mass (φ<sub>r</sub>ᵀM1)²/φ<sub>r</sub>ᵀMφ<sub>r</sub>: its share of the base shear",
         "kg",
-        "seismic_page",
+        "shock_page",
         "participation",
     ),
     Symbol(
@@ -1549,7 +1550,7 @@ SYMBOLS = (
         "story j's drift u<sub>j</sub> − u<sub>j−1</sub>; its shear; the base shear; a story's height; the code's "
         "drift reduction factor",
         "m, N, N, m, –",
-        "seismic_page",
+        "shock_page",
         "building",
     ),
     Symbol(
@@ -1558,7 +1559,7 @@ SYMBOLS = (
         "mode r's peak response; the modes' combined; the correlation of modes i and j; their frequency ratio "
         "ω<sub>j</sub>/ω<sub>i</sub>",
         "as the response, –, –",
-        "seismic_page",
+        "shock_page",
         "combination",
     ),
     Symbol(
@@ -1567,7 +1568,7 @@ SYMBOLS = (
         "ductility u<sub>max</sub>/u<sub>y</sub>; the behavior factor F<sub>el</sub>/F<sub>y</sub>; yield force "
         "and displacement; the elastic force; the peak displacement",
         "–, –, N, m, N, m",
-        "seismic_page",
+        "shock_page",
         "ductility",
     ),
     Symbol(
@@ -1575,7 +1576,7 @@ SYMBOLS = (
         "k<sub>b</sub>, T<sub>b</sub>",
         "base isolators' stiffness; the isolated building's period",
         "N/m, s",
-        "seismic_page",
+        "shock_page",
         "isolation",
     ),
     Symbol(
