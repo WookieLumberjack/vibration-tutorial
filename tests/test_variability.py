@@ -11,7 +11,6 @@ from vib_tutorial.core.variability import (
     forced,
     lognormal,
     monte_carlo,
-    natural_hz,
     participation,
     ring_modes,
     sensitivity_sigma,
@@ -38,7 +37,7 @@ def test_first_order_sigma_matches_monte_carlo_on_a_small_scatter():
 def test_scattered_chains_keep_the_nominal_on_average():
     chain = ChainSystem.uniform(3)
     mc = monte_carlo(chain, Scatter(0.0, 0.03, 0.0), 2000, np.array([1.0]), 2, 2, seed=2)
-    assert mc.freqs.mean(axis=0) == pytest.approx(natural_hz(chain)[0], rel=2e-3)
+    assert mc.freqs.mean(axis=0) == pytest.approx(chain.modes()[0], rel=2e-3)
 
 
 def test_tuned_ring_modes_are_waves_in_the_band():

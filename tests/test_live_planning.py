@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from vib_tutorial.core.model import ChainSystem
-from vib_tutorial.core.test_planning import ods, undamped_modes
+from vib_tutorial.core.test_planning import ods
 from vib_tutorial.view_models.live_planning import Drive, LivePlanning
 
 EIGHT = ChainSystem(np.ones(8), np.full(8, 1000.0), np.ones(8))  # the trials' chain
@@ -21,7 +21,7 @@ def steady(live: LivePlanning, seconds: float) -> LivePlanning:
 
 
 def test_the_ods_settles_onto_the_exact_response():
-    hz = undamped_modes(EIGHT)[0][1]  # mode 2
+    hz = EIGHT.modes()[0][1]  # mode 2
     live = LivePlanning(EIGHT, Drive(mass=7, freq=hz, force=2.0))
     live.advance(1.0)
     early = live.ods()

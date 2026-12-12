@@ -65,7 +65,6 @@ def test_variability_worked_example():
         Scatter,
         forced,
         monte_carlo,
-        natural_hz,
         participation,
         ring_modes,
         sensitivity_sigma,
@@ -83,7 +82,7 @@ def test_variability_worked_example():
     assert math.exp(-0.00125 + 1.645 * 0.05) == pytest.approx(quoted("variability", "1.084"), abs=5e-4)
 
     chain = ChainSystem.uniform(4)
-    f, phi = natural_hz(chain)
+    f, phi = chain.modes()
     assert f == pytest.approx(
         [1.105, quoted("variability", "3.183"), quoted("variability", "4.877"), quoted("variability", "5.982")],
         abs=5e-4,

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import Literal
 
 import numpy as np
 
@@ -118,6 +119,16 @@ class ChainSystem:
                 assemble_chain(self.stiffness),
             )
         return self._matrices
+
+    def modes(self, units: Literal["Hz", "rad/s"] = "Hz") -> tuple[np.ndarray, np.ndarray]:
+        """(f in `units`, Φ): the undamped modes, ascending, Φ mass-normalized, a column per mode, each column's
+        largest entry positive (`modal.normal_modes`). Friction and damping play no part."""
+        from .modal import normal_modes  # modal builds on this module
+
+        M, _, K = self.matrices()
+        w2, phi = normal_modes(K, M)
+        w = np.sqrt(np.clip(w2, 0.0, None))
+        return (w / (2 * math.pi) if units == "Hz" else w), phi
 
 
 def assemble_chain(values: np.ndarray) -> np.ndarray:

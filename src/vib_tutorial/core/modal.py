@@ -131,11 +131,29 @@ def fix_signs(Phi: np.ndarray, reference: np.ndarray | None = None, first_moving
 
 
 def normal_modes(
-    K: np.ndarray, M: np.ndarray, reference: np.ndarray | None = None, first_moving: bool = False
+    K: np.ndarray,
+    M: np.ndarray,
+    reference: np.ndarray | None = None,
+    first_moving: bool = False,
+    massless: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
     """(ω², Φ): the undamped modes of K and M, ascending, Φ mass-normalized, each column's sign fixed
-    (`fix_signs`; `reference`, a vector, is projected on each shape through M: Φᵀ M r)."""
-    w2, Phi = scipy.linalg.eigh(K, M)
+    (`fix_signs`; `reference`, a vector, is projected on each shape through M: Φᵀ M r).
+
+    With `massless`, coordinates whose row of M is all 0 (MacNeal's boundary DOFs) are allowed: carrying no
+    inertia they follow the others statically, so they're condensed out and their part of each shape recovered
+    as −K_zz⁻¹ K_zm φ_m (Substructuring's reduced models)."""
+    z = np.all(M == 0.0, axis=1) if massless else np.zeros(M.shape[0], dtype=bool)
+    if not z.any():
+        w2, Phi = scipy.linalg.eigh(K, M)
+    else:
+        m = ~z
+        if not m.any():
+            raise ValueError("the reduced model has no mass")
+        back = -np.linalg.solve(K[np.ix_(z, z)], K[np.ix_(z, m)])
+        w2, phi_m = scipy.linalg.eigh(K[np.ix_(m, m)] + K[np.ix_(m, z)] @ back, M[np.ix_(m, m)])
+        Phi = np.zeros((K.shape[0], w2.size))
+        Phi[m], Phi[z] = phi_m, back @ phi_m
     ref = None if reference is None else Phi.T @ M @ np.asarray(reference, dtype=float)
     return w2, fix_signs(Phi, ref, first_moving)
 

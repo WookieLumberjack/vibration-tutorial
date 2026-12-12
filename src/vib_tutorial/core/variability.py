@@ -66,13 +66,6 @@ def samples(system: ChainSystem, scatter: Scatter, count: int, seed: int = 1) ->
     ]
 
 
-def natural_hz(system: ChainSystem) -> tuple[np.ndarray, np.ndarray]:
-    """(f, Φ): undamped, Φ mass-normalized."""
-    M, _, K = system.matrices()
-    w2, phi = normal_modes(K, M)
-    return np.sqrt(np.clip(w2, 0, None)) / TWO_PI, phi
-
-
 def receptance(system: ChainSystem, f: np.ndarray, out: int, inp: int) -> np.ndarray:
     e = np.zeros(system.n)
     e[inp] = 1.0
@@ -96,15 +89,15 @@ def monte_carlo(
 ) -> MonteCarlo:
     lin = linear(system)
     draws = samples(lin, scatter, count, seed)
-    freqs = np.array([natural_hz(s)[0] for s in draws])
+    freqs = np.array([s.modes()[0] for s in draws])
     frf = np.array([np.abs(receptance(s, f, out, inp)) for s in draws])
-    return MonteCarlo(freqs, np.asarray(f), frf, natural_hz(lin)[0], np.abs(receptance(lin, f, out, inp)))
+    return MonteCarlo(freqs, np.asarray(f), frf, lin.modes()[0], np.abs(receptance(lin, f, out, inp)))
 
 
 def sensitivity_sigma(system: ChainSystem, scatter: Scatter) -> np.ndarray:
     """First-order σ_f (Hz) of each mode from the springs' and masses' scatter."""
     lin = linear(system)
-    f, phi = natural_hz(lin)
+    f, phi = lin.modes()
     lam = (TWO_PI * f) ** 2
     dphi = np.diff(phi, prepend=0.0, axis=0)  # φ_i − φ_{i−1}, the ground before m1
     var = ((dphi**2 * lin.stiffness[:, None] * scatter.stiffness) ** 2).sum(axis=0)

@@ -59,7 +59,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.linalg
 
-from .modal import TWO_PI, ModalResult, fix_signs, normal_modes, receptance
+from .modal import TWO_PI, ModalResult, normal_modes, receptance
 from .model import ChainSystem, assemble_chain
 
 SUBSTRUCTURE_NAMES = "ABCDEFGH"
@@ -294,7 +294,7 @@ def _assemble(system: ChainSystem, method: str, subs: list[Substructure], bounda
         T[np.ix_(sub.interior, cols)] = sub.T[: sub.ni]
     T[boundary, nq + np.arange(boundary.size)] = 1.0
 
-    w2, eta = undamped_modes(Kr, Mr)
+    w2, eta = normal_modes(Kr, Mr, massless=True)
     shapes = T @ eta
     shapes = shapes / shapes[np.argmax(np.abs(shapes), axis=0), np.arange(shapes.shape[1])]
     return CMSModel(
@@ -310,28 +310,6 @@ def _assemble(system: ChainSystem, method: str, subs: list[Substructure], bounda
         omegas=np.sqrt(np.clip(w2, 0.0, None)),
         shapes=shapes,
     )
-
-
-def undamped_modes(K: np.ndarray, M: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """K eta = w^2 M eta, allowing coordinates without mass (rows of M that are all 0).
-
-    Massless coordinates (MacNeal's boundary DOFs) carry no inertia, so they
-    follow the others statically: they are condensed out, and their part of
-    each eigenvector is recovered as -K_zz^-1 K_zm eta_m.
-    """
-    massless = np.all(M == 0.0, axis=1)
-    if not massless.any():
-        return normal_modes(K, M)
-    m, z = ~massless, massless
-    if not m.any():
-        raise ValueError("the reduced model has no mass")
-    back = -np.linalg.solve(K[np.ix_(z, z)], K[np.ix_(z, m)])
-    Kc = K[np.ix_(m, m)] + K[np.ix_(m, z)] @ back
-    w2, eta_m = scipy.linalg.eigh(Kc, M[np.ix_(m, m)])
-    eta = np.zeros((K.shape[0], w2.size))
-    eta[m] = eta_m
-    eta[z] = back @ eta_m
-    return w2, fix_signs(eta)
 
 
 def _reduce_fixed(name, elements, interior, boundary, M, C, K, n_kept) -> Substructure:

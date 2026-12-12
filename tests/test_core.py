@@ -76,6 +76,26 @@ def test_free_chain_with_stiffness_proportional_damping_is_proportional(n):
         assert not res.is_proportional and res.coupling <= 1.0 + 1e-9
 
 
+def test_one_helper_for_the_undamped_modes():
+    """`ChainSystem.modes` (#574 item 9): Hz or rad/s, Φ mass-normalized and signed by `normal_modes`; and
+    `normal_modes(massless=True)` condenses rows of M that are 0 (MacNeal's boundary) and recovers their part."""
+    from vib_tutorial.core.modal import normal_modes
+
+    s = ChainSystem([1.0, 2.0, 1.5], [400.0, 300.0, 200.0], [1.0, 0.0, 0.0])
+    M, _, K = s.matrices()
+    hz, phi = s.modes()
+    w, phi_w = s.modes("rad/s")
+    w2, phi_n = normal_modes(K, M)
+    assert w == pytest.approx(np.sqrt(w2)) and hz == pytest.approx(w / (2 * math.pi))
+    assert np.array_equal(phi, phi_n) and np.array_equal(phi, phi_w)
+    assert phi.T @ M @ phi == pytest.approx(np.eye(3))
+    Mz = np.diag([1.0, 2.0, 0.0])  # the last coordinate massless: it follows the others statically
+    w2z, phiz = normal_modes(K, Mz, massless=True)
+    assert w2z.size == 2 and K @ phiz == pytest.approx(Mz @ phiz * w2z)
+    with pytest.raises(ValueError, match="no mass"):
+        normal_modes(K, np.zeros((3, 3)), massless=True)
+
+
 def test_nonproportional_damping_flagged():
     s = ChainSystem([1.0, 1.0, 1.0, 1.0], [400.0] * 4, [20.0, 0.0, 0.0, 0.0])
     res = modal_analysis(s)
