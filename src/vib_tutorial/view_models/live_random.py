@@ -4,7 +4,8 @@ exactly, its response's PSD and statistics built up as it runs.
 The chain is in absolute coordinates on a base that moves: x (the masses), v, then the base's x_g and v_g, then
 the band's filters. Spring and damper 1 tie mass 1 to the base. The input is white Gaussian knots, `step` apart
 and linear between (the FOH input, so stepping it is exact), each stream through the band's filter
-(`random_vibration.band_filter`: Butterworth edges, `EDGES` poles each, at f_lo and f_hi) carried as states: the
+(`random_vibration.band_filter`: Butterworth edges, `EDGES` poles each, at f_lo and f_hi) carried as states
+(`core/noise`: `Knots` through the filter, on the chain by `driven_chain`): the
 base's acceleration (the base then integrated, so it moves as it's shaken), the force on one mass, or one force a
 mass, independent. So the input's PSD is known exactly, `RandomInput.psd` with `edges` and `step` (the filter's
 |B|² times the knots' sinc⁴(f h)), and `prediction`, H G Hᴴ, is the truth for what drives the chain. A base needs
@@ -51,6 +52,7 @@ from ..core import foh
 from ..core.measurement import settle_time
 from ..core.modal import ModalResult, modal_analysis
 from ..core.model import ChainSystem, change_masses
+from ..core.noise import BASE, Knots, driven_chain
 from ..core.random_vibration import (
     BLOCKS,
     LEVELS,
@@ -181,34 +183,16 @@ class LiveRandom:
     def _build(self) -> None:
         """A, B (a column a stream), the output's row and the trace's rows, from the chain and the input."""
         n, inp = self.n, self.input
-        Af, bf, cf = band_filter(inp)
-        self._cf = cf
-        nf = Af.shape[0]
         self.h = inp.step
-        self.nf = nf
-        size = 2 * n + 2 + self.streams * nf
-        A = np.zeros((size, size))
-        B = np.zeros((size, self.streams))
-        _, C, K = self.system.matrices()
-        m = self.system.masses
-        A[:n, n : 2 * n] = np.eye(n)
-        A[n : 2 * n, :n] = -K / m[:, None]
-        A[n : 2 * n, n : 2 * n] = -C / m[:, None]
-        A[n, 2 * n] = self.system.stiffness[0] / m[0]  # spring and damper 1 pull mass 1 toward the base
-        A[n, 2 * n + 1] = self.system.damping[0] / m[0]
-        A[2 * n, 2 * n + 1] = 1.0  # x_g' = v_g
-        for j in range(self.streams):
-            s = slice(2 * n + 2 + j * nf, 2 * n + 2 + (j + 1) * nf)
-            A[s, s] = Af
-            B[s, j] = bf
-            if inp.kind is Input.BASE:
-                A[2 * n + 1, s] = cf  # v_g' = a_g
-            else:
-                mass = j if inp.kind is Input.FORCE_ALL else inp.mass
-                A[n + mass, s] = cf / m[mass]
-        self.A, self.B = A, B
+        if inp.kind is Input.BASE:
+            targets = [BASE]
+        else:
+            targets = list(range(n)) if inp.kind is Input.FORCE_ALL else [inp.mass]
+        chain = driven_chain(self.system, targets, band_filter(inp), base=True)
+        self.nf = (chain.A.shape[0] - chain.filters) // self.streams
+        self._stream_rows = chain.stream_rows[:, : chain.A.shape[0]]  # the knots never pass straight through
+        self.A, self.B = chain.A, chain.B
         self._row = self._output_row(self.output)
-        self._knot_rms = math.sqrt(inp.si_level / (2.0 * self.h))  # one-sided level = 2 σ² h across the band
 
     def _output_row(self, out: Output) -> np.ndarray:
         n = self.n
@@ -240,12 +224,11 @@ class LiveRandom:
         self.t = 0.0
         self.dropped = 0.0  # s of the time last asked for that `advance` left out
         self.clock.reset()
-        self._rng = np.random.default_rng(self.seed)
         self.jumps: list[Jump] = []
         self.trace = SampleBuffer(2 + self.n)
         self._build()
         self.x = np.zeros(self.A.shape[0])
-        self._knot = np.zeros(self.streams)  # the last knot: the next step's input starts from it
+        self.knots = Knots(self.streams, self._knot_rms(), np.random.default_rng(self.seed))
         self._predict()
         self._restart()
 
@@ -283,12 +266,13 @@ class LiveRandom:
         chain as a long-shaken one would be, its base back at 0 (a trial starts here)."""
         Phi, G0, G1 = self._update()
         total = math.ceil(min(settle_time(self.result), WARM_UP_MAX) / self.h)
-        run, knot = self._rng, self._knot  # the warm-up has knots of its own: the run's go on as they'd have gone
-        self._rng = np.random.default_rng((self.seed, round(self.t / self.h)))
+        run = self.knots  # the warm-up has knots of its own: the run's go on as they'd have gone
+        self.knots = Knots(self.streams, run.rms, np.random.default_rng((self.seed, round(self.t / self.h))))
+        self.knots.last = run.last
         for start in range(0, total, MAX_STEPS):
             m = min(MAX_STEPS, total - start)
-            self.x = foh.run(Phi, G0, G1, self._knots(m), self.x)[-1]
-        self._rng, self._knot = run, knot
+            self.x = foh.run(Phi, G0, G1, self.knots.with_last(m), self.x)[-1]
+        self.knots = run
         n = self.n
         self.x[:n] -= self.x[2 * n]  # the chain and its base moved back together: the stretches kept
         self.x[2 * n] = 0.0
@@ -337,8 +321,9 @@ class LiveRandom:
             x[2 * n + 1] = 0.0  # the base stops where it is
         if self.streams == old_streams and self.nf == old_nf:
             x[2 * n + 2 :] = self.x[2 * n + 2 :]  # the filters carry on (the same states, new corners)
+            self.knots.rms = self._knot_rms()
         else:
-            self._knot = np.zeros(self.streams)
+            self.knots = Knots(self.streams, self._knot_rms(), self.knots.rng)
         self.x = x
         self._predict()
         self._restart()
@@ -373,12 +358,9 @@ class LiveRandom:
         return 0.5 * float(self.system.masses @ (v * v) + self.system.stiffness @ (stretch * stretch))
 
     # ------------------------------------------------------------- running
-    def _knots(self, steps: int) -> np.ndarray:
-        """The input from the last knot on: (steps + 1, streams)."""
-        new = self._knot_rms * self._rng.standard_normal((steps, self.streams))
-        u = np.vstack([self._knot[None, :], new])
-        self._knot = new[-1].copy()
-        return u
+    def _knot_rms(self) -> float:
+        """Each knot's RMS: the one-sided level is 2 σ² h across the band (`core/noise.knot_psd`)."""
+        return math.sqrt(self.input.si_level / (2.0 * self.h))
 
     def step_size(self) -> float:
         return self.h
@@ -391,7 +373,7 @@ class LiveRandom:
         if steps == 0:
             return 0
         Phi, G0, G1 = self._update()
-        z = foh.run(Phi, G0, G1, self._knots(steps), self.x)
+        z = foh.run(Phi, G0, G1, self.knots.with_last(steps), self.x)
         t = self.t + self.h * np.arange(1, steps + 1)
         n = self.n
         y = z[1:] @ self._row
@@ -459,11 +441,9 @@ class LiveRandom:
 
     def acting(self) -> tuple[np.ndarray, float]:
         """What the input does now: the force on each mass (N) and the base's acceleration (m/s²)."""
-        n, nf = self.n, self.nf
-        forces = np.zeros(n)
+        forces = np.zeros(self.n)
         base = 0.0
-        for j in range(self.streams):
-            value = float(self._cf @ self.x[2 * n + 2 + j * nf : 2 * n + 2 + (j + 1) * nf])
+        for j, value in enumerate(self._stream_rows @ self.x):
             if self.input.kind is Input.BASE:
                 base = value
             else:

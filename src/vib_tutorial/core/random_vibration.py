@@ -114,6 +114,7 @@ from .foh import FohSteps
 from .measurement import settle_time
 from .modal import TWO_PI, ModalResult, modal_analysis, receptance
 from .model import ChainSystem, state_space
+from .noise import Shaping, butterworth
 
 G = 9.80665  # m/s² per g
 GRID_POINTS = 4000  # uniform lines across the band
@@ -231,36 +232,15 @@ class Output:
         return r
 
 
-def band_filter(inp: RandomInput) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The band's filter as a state space (A, b, c), white noise in, the input out: Butterworth low-pass of `edges`
-    poles at f_hi, and high-pass at f_lo if it's above 0, unit gain across the band."""
-    import scipy.signal  # deferred: scipy.signal adds to startup
-
-    z, p, k = _band_zpk(inp)
-    A, B, C, D = scipy.signal.zpk2ss(z, p, k)
-    if np.any(D):
-        raise ValueError("the band's filter must not pass the noise straight through")
-    return A, B[:, 0], C[0]
+def band_filter(inp: RandomInput) -> Shaping:
+    """The band's filter as states (`core/noise.butterworth`), white noise in, the input out: Butterworth low-pass of
+    `edges` poles at f_hi, and high-pass at f_lo if it's above 0, unit gain across the band."""
+    return butterworth(inp.edges, inp.f_hi, inp.f_lo)
 
 
 def band_gain(inp: RandomInput, f) -> np.ndarray:
     """|B(i2πf)|², the band's filter's power gain at f (Hz)."""
-    z, p, k = _band_zpk(inp)
-    s = 1j * TWO_PI * np.asarray(f, dtype=float)
-    num = k * np.prod(s[..., None] - np.asarray(z, dtype=complex), axis=-1) if len(z) else k * np.ones_like(s)
-    return np.abs(num / np.prod(s[..., None] - p, axis=-1)) ** 2
-
-
-def _band_zpk(inp: RandomInput) -> tuple[np.ndarray, np.ndarray, float]:
-    import scipy.signal
-
-    if not inp.edges:
-        raise ValueError("a flat band has no filter")
-    z, p, k = scipy.signal.butter(inp.edges, TWO_PI * inp.f_hi, analog=True, output="zpk")
-    if inp.f_lo > 0:
-        zh, ph, kh = scipy.signal.butter(inp.edges, TWO_PI * inp.f_lo, btype="highpass", analog=True, output="zpk")
-        z, p, k = np.concatenate([z, zh]), np.concatenate([p, ph]), k * kh
-    return np.asarray(z), np.asarray(p), float(k)
+    return band_filter(inp).gain(f)
 
 
 def linear(system: ChainSystem) -> ChainSystem:
