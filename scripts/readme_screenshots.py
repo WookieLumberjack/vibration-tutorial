@@ -719,16 +719,20 @@ def model_updating_springs():
 
 
 def test_planning():
-    from vib_tutorial.gui.test_planning import TAB_ODS, TRIALS
+    """The force moved to mass 4 at 1.842 Hz, run until the ODS has settled, on the ODS tab."""
+    from vib_tutorial.course.planning_trials import TRIALS
+    from vib_tutorial.view_models.planning import TAB_ODS
 
     w = window()
     page = w.planning_page
     w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
     page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name == "Move the force"))
+    page.step(400.0)  # mode 1's transient dies over a minute or so: the MACs as the notes give them
     page.tabs.setCurrentIndex(TAB_ODS)
+    page._run(False)
     settle()
-    print(page.shapes_readout.text())
-    print(page.ods_readout.text())
+    print(page.readout.text())
     save(w, "test_planning")
 
 

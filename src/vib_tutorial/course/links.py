@@ -671,6 +671,7 @@ NOTES_MODULES = {
     "test_page": "modal_test_trials",
     "oma_page": "oma_trials",
     "updating_page": "updating_trials",
+    "planning_page": "planning_trials",
 }
 
 

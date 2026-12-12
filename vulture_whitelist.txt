@@ -217,7 +217,5 @@ morton_loop  # unused function (core/rotor_modes.py)
 # core/oma's Welch: the live model (view_models/live_oma.py) adds its blocks up on the page, and cross_spectra is
 # the reference it is held to (tests/test_live_oma.py).
 cross_spectra  # unused function (core/oma.py)
-# Test planning's live run (view_models/live_planning.py): the page takes it up in its rebuild's second PR (#478),
-# which drops these; tests/test_live_planning.py checks them meanwhile.
-LivePlanning  # unused class (view_models/live_planning.py)
-set_reference  # unused method (view_models/live_planning.py)
+# Test planning's chain view: where a mass's sensor spot is, for tests/test_planning_page.py to click it.
+_.sensor_spot  # unused method (gui/test_planning.py)

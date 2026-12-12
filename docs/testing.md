@@ -143,19 +143,21 @@ gets it within a few percent.
 
 ## Test planning
 
-Before a test: where should the sensors go, and what does the structure do while it runs? For the chain's
-target modes, sensors are placed by **effective independence** (from every mass, drop one at a time the one
-with the smallest share of the Fisher information det(ΦᵀΦ)), by EfI weighted by the driving-point residue,
-evenly, or by hand. The *Placement* tab shows EfI's eliminations step by step; *Noise & aliasing* sets the
-placement beside the methods': the information, each mode's noise against a sensor on every mass, and the
-auto-MAC at the sensors, whose off-diagonal shows spatial aliasing (three sensors bunched at the ground make
-modes 1 and 2 look alike, MAC 0.976, and mode 1's noise 240 times larger). Below, the **operational
-deflection shape** at a running frequency under a force on one mass, beside the mode most like it: the mode
-itself at a lightly damped peak, a mix between peaks, and different when the force moves. The *ODS* tab
-splits it into each mode's share, and the readout warns when the reference sensor sits where the ODS hardly
-moves.
+Before a test: where should the sensors go, and what does the structure do while it runs? The chain runs live
+under a sine force on one mass, and its **operational deflection shape** is built from the response as it runs,
+period by period, beside the mode most like it: the mode itself at a lightly damped peak, a mix between peaks,
+and different when the force moves. Change a mass, spring or damper on its handles as it runs and the ODS builds
+again. For the chain's target modes, sensors are placed by **effective independence** (from every mass, drop one
+at a time the one with the smallest share of the Fisher information det(ΦᵀΦ)), by EfI weighted by the
+driving-point residue, evenly, or by hand, a click on a mass's sensor spot. The *Placement* tab shows the target
+modes with the sensors on them, EfI's eliminations step by step, and the placement beside the methods': the
+information, each mode's noise against a sensor on every mass, and the auto-MAC at the sensors, whose
+off-diagonal shows spatial aliasing (three sensors bunched at the ground make modes 1 and 2 look alike, MAC
+0.976, and mode 1's noise 240 times larger). The *ODS* tab shows every mass's response over frequency with the
+live ODS climbing onto it, and each mode's share; the readout warns when the reference sensor sits where the ODS
+hardly moves.
 
-![Test planning page: three sensors on the eight-mass chain placed by effective independence at masses 2, 5 and 8, on the first three modes; the ODS at 1.842 Hz under a force on mass 4, beside mode 1 (MAC 0.650); the ODS tab shows every mass's response and each mode's share of the ODS](images/test_planning.png)
+![Test planning page: the eight-mass chain driven at 1.842 Hz by a force on mass 4, three sensors placed by effective independence at masses 2, 5 and 8; the ODS has settled, beside mode 1 (MAC 0.650); the ODS tab shows every mass's response over frequency, the live ODS's dots on it at the drive, and each mode's share](images/test_planning.png)
 
 ## Variability & localization
 

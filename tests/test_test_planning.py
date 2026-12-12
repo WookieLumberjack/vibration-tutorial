@@ -1,12 +1,11 @@
 """The Test planning page's model: effective independence against the Fisher information it stands for, the ODS
-and its modal parts, and the trials' numbers."""
+and its modal parts (the trials' numbers are `tests/test_planning_view.py`'s)."""
 
 import itertools
 
 import numpy as np
 import pytest
 
-from vib_tutorial.core.modal import mac
 from vib_tutorial.core.model import ChainSystem
 from vib_tutorial.core.test_planning import (
     Method,
@@ -100,67 +99,3 @@ def test_ods_and_its_parts():
     real = np.array([1.0, -2.0, 0.5])
     turned = at_phase(real * np.exp(0.7j))
     assert turned * np.sign(turned[0]) == pytest.approx(real)
-
-
-# ------------------------------------------------------------------ the trials' numbers
-def test_trials():
-    from vib_tutorial.gui.test_planning import TRIALS
-
-    by = {t.name: t for t in TRIALS}
-    hz, phi = undamped_modes(UNIFORM)
-    assert hz[:3] == pytest.approx([0.929, 2.755, 4.487], abs=5e-4)
-    T = phi[:, :3]
-
-    def placed(t):
-        assert t.system().n == 8
-        p = place(T, hz[:3], t.method, t.sensors, t.hand)
-        return p, quality(T, p.sensors)
-
-    p, q = placed(by["Three sensors by effective independence"])
-    assert [s.dropped + 1 for s in p.steps] == [1, 6, 4, 7, 3] and list(p.sensors + 1) == [2, 5, 8]
-    assert 100 * q.information == pytest.approx(10.5, abs=0.05)
-    assert q.noise == pytest.approx([1.61, 1.55, 1.29], abs=0.005) and q.worst == pytest.approx(0.041, abs=5e-4)
-
-    p, q = placed(by["Evenly spaced isn't as good"])
-    assert list(p.sensors + 1) == [3, 5, 8]
-    assert 100 * q.information == pytest.approx(7.75, abs=0.005)
-    assert q.auto_mac[1, 2] == pytest.approx(0.188, abs=5e-4) and q.worst == q.auto_mac[1, 2]
-
-    p, q = placed(by["Sensors bunched at the ground"])
-    assert list(p.sensors + 1) == [1, 2, 3]
-    assert q.auto_mac[0, 1] == pytest.approx(0.976, abs=5e-4)
-    assert q.information == pytest.approx(7.8e-7, abs=5e-9) and q.noise[0] == pytest.approx(240, abs=0.5)
-
-    t = by["One sensor more"]
-    p, q = placed(t)
-    assert list(p.sensors + 1) == [2, 3, 5, 8] and 100 * q.information == pytest.approx(19.9, abs=0.05)
-    assert q.noise[1] == pytest.approx(1.23, abs=0.005)
-
-    t = by["An ODS at mode 2's frequency"]
-    assert t.hz == pytest.approx(hz[1], abs=5e-4)
-    x = ods(t.system(), t.force, t.hz)
-    assert mac(x, phi[:, 1]) == pytest.approx(0.999, abs=5e-4)
-    size = np.max(np.abs(ods_parts(t.system(), t.force, t.hz)), axis=0)
-    assert size[1] / np.delete(size, 1).max() == pytest.approx(49.5, abs=0.05)
-
-    t = by["Between two modes: a mix"]
-    assert t.hz == pytest.approx(0.5 * (hz[0] + hz[1]), abs=5e-4)
-    x = ods(t.system(), t.force, t.hz)
-    assert (mac(x, phi[:, 0]), mac(x, phi[:, 1])) == pytest.approx((0.734, 0.249), abs=5e-4)
-    parts = ods_parts(t.system(), t.force, t.hz)
-    size = np.max(np.abs(parts), axis=0) / np.max(np.abs(x))
-    assert size[:2] == pytest.approx([0.86, 0.50], abs=0.005)
-    assert np.real(parts[7, 0] * np.conj(parts[7, 1])) < 0  # opposite phase
-
-    t = by["Move the force"]
-    x = ods(t.system(), t.force, t.hz)
-    assert (mac(x, phi[:, 0]), mac(x, phi[:, 1])) == pytest.approx((0.650, 0.331), abs=5e-4)
-    shape = at_phase(x)
-    shape *= np.sign(shape[7])
-    assert np.all(np.abs(shape[:4]) < 0.1 * np.abs(shape).max()) and np.all(shape[4:] > 0)
-
-    t = by["A reference that hardly moves"]
-    x = ods(t.system(), t.force, t.hz)
-    ratio = abs(x[t.reference]) / np.abs(x).max()
-    assert 100 * ratio == pytest.approx(3.2, abs=0.05) and np.abs(x).max() == pytest.approx(abs(x[7]))
-    assert 1 / ratio == pytest.approx(32, abs=0.5)
