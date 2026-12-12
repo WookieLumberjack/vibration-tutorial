@@ -16,6 +16,12 @@ and fitted well; and what will the structure actually do while it runs, at the f
 first is <b>sensor placement</b>; the second is its <b>operational deflection shape</b> (ODS).</p>
 <p>Both start from a model of the structure, even a rough one: it gives the target modes' shapes at every
 place a sensor could go (here, every mass: the <b>candidates</b>), and that is all placement needs.</p>
+<p>The page runs the Simulation page's chain live, as Model updating drove its test chain, under a sine force
+on one mass. The sensors sit on the masses as squares (hollow where a mass has none, the reference ringed): click
+a mass's square to put a sensor there or take it off, and the placement turns to <i>by hand</i>. Drag a mass,
+spring or damper to change it as the chain runs (here only: the Simulation page's chain stays as it was), and
+change the force's mass, its frequency or the reference in the boxes. Under the chain the ODS builds as it runs,
+beside the mode most like it.</p>
 
 <h3><a name="fisher"></a>What a placement is worth</h3>
 <p>At the sensors the response is the target modes' shapes there, <m>Φ<sub>s</sub></m> (a row per sensor, a
@@ -86,6 +92,21 @@ page draws it at the instant it is largest, <m>Re(X e<sup>−iθ</sup>)</m>, wit
 when the second term's phase is 0. A quarter cycle later it is the imaginary part, dotted: zero for a shape
 whose masses all move in or out of phase, as an undamped mode's do.</p>
 
+<h3><a name="building"></a>Building an ODS as it runs</h3>
+<p>The force is <m>F sin Ωt</m>, so its phasor is <m>−iF</m> and the steady response is
+<m>X = −iH(Ω)F</m>. The page doesn't solve for it: it reads it off the motion, each mass's amplitude and phase
+at <m>Ω</m> fitted over the last whole periods (up to four) since the last change,</p>
+<eq>X_j = 2\,\overline{x_j(t)\,e^{-i\Omega t}}</eq>
+<p>the bar an average over those periods. Over whole periods the sine and cosine at <m>Ω</m> are orthogonal to
+every other harmonic of it, so a steady response gives <m>X</m> exactly. What isn't steady leaks in: started from
+rest, or after a change, the chain also rings in its own modes, each dying away as
+<m>e<sup>−ζ<sub>r</sub>ω<sub>r</sub>t</sup></m>, a time constant <m>τ</m> = <m>1/ζ<sub>r</sub>ω<sub>r</sub></m>.
+The readout says how far the fit still is from the steady ODS (<i>Building: … % from steady</i>) until it's
+within 1 % (<i>Settled</i>), and on the <i>ODS</i> tab the dots climb onto each mass's response curve as it
+settles. Driven near a lightly damped mode, the response itself takes that long to grow: it's within 1 % after
+about <m>ln 100 · τ</m> ≈ <m>4.6τ</m> of the mode driven. Any change (a grip, the force moved, another
+frequency) starts the fit again.</p>
+
 <h3><a name="reference"></a>Measuring an ODS</h3>
 <p>The forces in a running machine usually aren't measured, so an ODS is measured relative to a
 <b>reference</b> sensor that stays put while the others rove:</p>
@@ -93,7 +114,9 @@ whose masses all move in or out of phase, as an undamped mode's do.</p>
 <eq>T_j = \frac{X_j}{X_\mathrm{ref}}</eq>
 <p>in a test the cross-spectrum <m>G<sub>ref,j</sub></m> over the reference's auto-spectrum, which keeps
 each ratio's phase. The shape comes out right whatever the force's size, but if the reference sits near a node
-of the ODS every ratio is huge, and its noise with it: put the reference where the ODS moves most.
+of the ODS every ratio is huge, and its noise with it: put the reference where the ODS moves most. The page
+draws the sensors' ratios on the ODS, and warns once the reference moves less than a fifth as much as the mass
+that moves most.
 (Operational modal analysis goes further, from responses alone to the modes.)</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
@@ -116,18 +139,25 @@ most: of the three, it has the largest entry in mass 2's row.</li>
 masses 1 to 3 instead, the information is 1 − 0.948 = 0.052: the figure's long ellipse.</li>
 <li><b>Where to excite.</b> At mass 3 mode 2's shape is 0: a hammer there would miss it. At mass 4 the
 targets' shapes are 0.6565, −0.5774 and 0.4285, none small: the page's force is there.</li>
-<li><b>The ODS.</b> The operating point is 1 Hz on mass 4, just below mode 1 (<m>ω<sub>1</sub></m> =
-6.946 rad/s, <m>Ω</m> = 6.283 rad/s). The dampers are 0.005 × the springs, so <m>Φ<sup>T</sup>CΦ</m> =
-0.005 <m>diag(ω<sub>r</sub>²)</m> and mode 1 alone gives, at mass 4,
-0.6565²/(48.25 − 39.48 + i × 6.283 × 0.005 × 48.25) = 0.4310/(8.77 + 1.52i), of size 0.0484 m/N against the
-whole response's 0.0496: mode 1's share is 0.977, and the ODS's MAC with mode 1 is 0.999. Its shape is 0.326,
-0.619, 0.852 and 1, close to mode 1's.</li>
+<li><b>The ODS.</b> The page's force is 1 N on mass 4 at mode 1's frequency, 1.105 Hz to three decimals
+(<m>Ω</m> = 6.943 rad/s against <m>ω<sub>1</sub></m> = 6.946 rad/s). The dampers are 0.005 × the springs, so
+<m>Φ<sup>T</sup>CΦ</m> = 0.005 <m>diag(ω<sub>r</sub>²)</m>: mode 1's term at mass 4 is
+0.6565²/(48.25 − 48.20 + i × 6.943 × 0.005 × 48.25) = 0.4310/(0.04 + 1.675i), nearly all imaginary. The
+response is a quarter period behind the force (88° at mass 4), and mode 1 is all of it: its share is 1, the next mode's
+0.0037, and the ODS's MAC with mode 1 is 1. Its shape is 0.347, 0.652, 0.879 and 1: mode 1's own,
+0.2280 : 0.5774 : 0.6565 scaled.</li>
+<li><b>Building it.</b> The modes are damped in proportion to the springs, so
+<m>ζ<sub>r</sub>ω<sub>r</sub></m> = 0.005 <m>ω<sub>r</sub>²</m>/2: 0.1206 s⁻¹ for mode 1 (<m>τ</m> = 8.29 s),
+and faster for the others. Press Start: the fit's middle is two periods (1.8 s) back, so it is about
+<m>e<sup>−0.1206 (t − 1.8)</sup></m> from steady, <m>t</m> in seconds: 11 % at 20 s, and <i>Settled</i> after
+about 40 s (4.6<m>τ</m> = 38.2 s, and the 1.8 s).</li>
 <li><b>The reference.</b> On mass 4, where the ODS is largest, every ratio <m>T<sub>j</sub></m> is at most
-1: 0.326, 0.619 and 0.852.</li>
+1: 0.347, 0.652 and 0.879.</li>
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these loads a chain into the Simulation page and sets the sensors or the operating point.</p>
+<p>Each of these loads an eight-mass chain (1 kg, 1000 N/m and 1 N·s/m each) into the Simulation page, sets
+the sensors or the operating point, and starts it: watch the ODS build before reading the numbers.</p>
 <!--TRIALS-->
 <takeaways>
 <li><m>Φ<sub>s</sub>ᵀΦ<sub>s</sub></m> at the sensors is the Fisher information: its determinant sets how much the noise spoils the fitted modes.</li>
@@ -135,8 +165,9 @@ whole response's 0.0496: mode 1's share is 0.977, and the ODS's MAC with mode 1 
 <li>Too few sensors, or bunched ones, make modes look alike (spatial aliasing: a large auto-MAC off-diagonal).</li>
 <li>Excite where every target moves well, not at a node.</li>
 <li>An ODS is what the structure does at one frequency under its forces: like a mode at a lightly damped peak, a mix between them, and it changes when the force moves.</li>
+<li>An ODS read off the motion settles as the start's free vibration dies away: near a lightly damped mode, about 4.6 of its time constants.</li>
 <li>Measure an ODS against a reference where it moves most.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>matrices identity phi_i omega_i modal_const p_r Omega H f X zeta MAC placement ods</notation>
+<notation>matrices identity phi_i omega_i modal_const p_r Omega H f X zeta tau MAC placement ods</notation>
 <reading>ewins friswell-mottershead</reading>

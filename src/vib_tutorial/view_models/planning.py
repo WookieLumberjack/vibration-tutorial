@@ -514,7 +514,7 @@ def parts_view(live: LivePlanning) -> PartsView:
     note = (
         f"Above: every mass's steady response to a unit force on mass {force + 1} (a color per mass), the operating "
         f"frequency dashed, and the ODS built so far on it (the dots, which climb onto the curves as it settles). "
-        f"Below: each mode's share of the ODS at {sig(f, 4)} Hz, φ<sub>r</sub>η<sub>r</sub>'s largest against the "
+        f"Below: each mode's share of the ODS at {sig(f, 4)} Hz, φ<sub>r</sub>p<sub>r</sub>'s largest against the "
         f"ODS's: mode {lead + 1} leads with {sig(float(size[lead]))}. They add up (with their phases) to the ODS "
         "exactly."
     )
