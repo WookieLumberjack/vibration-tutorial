@@ -57,7 +57,7 @@ from ..view_models.grips import Grip
 from ..view_models.planning import METHODS, SPEEDS, PlanningState, Table
 from ..view_models.text import fixed
 from ..view_models.text import number as sig
-from . import chain_page, coalesce
+from . import chain_page, coalesce, plot_patches
 from .animation import MAX_SWING
 from .bindings import Bindings
 from .frame_loop import FrameLoop
@@ -361,6 +361,7 @@ class TestPlanningPage(QtWidgets.QWidget, LivePage):
         self.spectrum_plot = plot("|X| per N", "m/N", "Frequency", "Hz", log_x=True, log_y=True, height=220)
         self.spectrum_plot.setToolTip(SPECTRUM_TIP)
         self.spectrum_plot.setMouseEnabled(x=False, y=False)
+        plot_patches.hold_still(self.spectrum_plot)  # its curves stay put while the ODS's dots climb onto them
         self.spectrum_curves: list[pg.PlotDataItem] = []
         self.spectrum_dots = pg.PlotDataItem(pen=None, symbol="o", symbolSize=8)
         self.spectrum_plot.addItem(self.spectrum_dots)

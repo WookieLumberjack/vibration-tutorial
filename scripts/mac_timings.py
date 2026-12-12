@@ -524,6 +524,24 @@ def _oma(trial: str, tab: str):
     return _live_trial("oma_page", trial, getattr(view, tab))
 
 
+def _updating(trial: str, tab: str):
+    from vib_tutorial.view_models import updating as view
+
+    return _live_trial("updating_page", trial, getattr(view, tab))
+
+
+def _planning(trial: str, tab: str):
+    from vib_tutorial.view_models import planning as view
+
+    return _live_trial("planning_page", trial, getattr(view, tab))
+
+
+def _variability(trial: str, tab: str):
+    from vib_tutorial.view_models import variability as view
+
+    return _live_trial("variability_page", trial, getattr(view, tab))
+
+
 SCENARIOS = (
     Scenario("Simulation: 4 masses, resonance building up", "baseline: the first trial", _sim_trial),
     Scenario("Simulation: 8 masses at 1e8 N/m, 50 Hz", "#202 linear steps in Rust, #203 strip chart", _stiff(0.0)),
@@ -617,6 +635,30 @@ SCENARIOS = (
         "Operational modal analysis: a machine near a mode, Spectrum tab",
         "the chain shaken live at 100×, its four accelerometers' strip and s₁ building (#478 Phase 5)",
         _oma("A machine near a mode", "TAB_SPECTRUM"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Model updating: one mass 20 % too heavy, Correlation tab",
+        "the structure and the model driven side by side, live (#478 Phase 5)",
+        _updating("One mass 20 % too heavy", "TAB_CORRELATION"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Test planning: an ODS at mode 2's frequency, ODS tab",
+        "the eight-mass chain live, the ODS building and the spectrum's dots (#478 Phase 5)",
+        _planning("An ODS at mode 2's frequency", "TAB_ODS"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Variability: one blade mistuned, Forced tab",
+        "the bladed ring live, every blade's shade and the bars each frame (#478 Phase 5)",
+        _variability("Mistune one blade", "TAB_FORCED"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Variability: a sweep through the band at 10×, Forced tab",
+        "the ring swept, its peaks building (#478 Phase 5)",
+        _variability("Forced response: one blade takes more", "TAB_FORCED"),
         seconds=2.5,
     ),
     Scenario(
