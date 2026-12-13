@@ -4,10 +4,14 @@
 <a href="page:deriving_page#lagrange">Lagrange's equations</a>
 </before>
 <goals page="quarter_car_page">
-<li trial="1" problem="bounce">find a car's body bounce and wheel hop;</li>
+<li trial="1" problem="bounce">find a car's body bounce and wheel hop, and see each as a hump in the PSD a drive builds;</li>
 <li trial="3" problem="body-zeta">see the damper trade comfort for grip;</li>
-<li trial="2" problem="rougher-faster">work out how a rougher road and a higher speed raise the RMS.</li>
+<li trial="2" problem="rougher-faster">work out how a rougher road and a higher speed raise the RMS;</li>
+<li trial="8" problem="pitch-only">see the wheelbase filter the road into a half car's bounce and pitch.</li>
 </goals>
+<p>The car is shaken at its base by a random input, as <a href="page:random_page#response">Random vibration</a>
+shook the chain; here the input is a road, and the base is under each wheel.</p>
+
 <h3><a name="road"></a>A road as a random input</h3>
 <p>A road's roughness is a random process in space: its height's PSD <m>G<sub>d</sub>(n)</m>, with the spatial
 frequency <m>n</m> in cycles per meter. ISO 8608 <cite>iso8608</cite> fits measured roads to</p>
@@ -18,16 +22,34 @@ more per class, to H. Driven at speed <m>v</m>, a wavelength <m>1/n</m> passes a
 <eq>G_z(f) = \frac{G_d(f/v)}{v} = \frac{G_d(n_0)\,n_0^2\,v}{f^2}</eq>
 <p>Its velocity's PSD, <m>(2πf)<sup>2</sup>G<sub>z</sub></m>, is flat: the road's vertical velocity is white noise,
 of intensity <m>G<sub>v</sub> = 4π<sup>2</sup>G<sub>d</sub>(n<sub>0</sub>)n<sub>0</sub><sup>2</sup>v</m>, in
-proportion to the speed.</p>
+proportion to the speed. So each class is twice the last's RMS, and every RMS the car feels grows as
+<m>√v</m>.</p>
+
+<h3><a name="laid-road"></a>The road the page lays</h3>
+<p>The page doesn't store a road: it lays one as the car drives, a height every <m>Δs</m> = 5 cm, straight between
+them. Each height is the last one, a little forgotten, plus a random step, so the road's slope is white in space,
+as ISO's <m>n<sup>−2</sup></m> says. The forgetting cuts the longest waves, below <m>n<sub>c</sub></m> = 0.01
+cycles/m (100 m): a car rides over those whole, and without the cut the road would wander off without limit. In
+time the PSD is then</p>
+<eq>G_z(f) = \frac{G_d(n_0)\,n_0^2\,v}{f^2 + (v n_c)^2}</eq>
+<p>below the heights' rate <m>v/Δs</m>, times the straight lines' <m>sinc<sup>4</sup></m>: 0.86 at 60 Hz at
+72 km/h, where the heights come 400 a second. The exact PSDs the page draws use this road, so what the drive
+builds and what it's held to are the same thing. The cut only shows below about 0.5 Hz (at 0.5 Hz, 86 % of
+ISO's), under the body's bounce. The road ahead of the car, 4 m of it, is already laid: a bump laid there is seen
+coming.</p>
 
 <h3><a name="quarter-car"></a>The quarter-car</h3>
 <p>One corner of a car: the body <m>m<sub>s</sub></m> on the suspension (<m>k<sub>s</sub></m>,
 <m>c<sub>s</sub></m>), on the wheel <m>m<sub>u</sub></m>, on the tire <m>k<sub>t</sub></m>, on the road
 <m>z<sub>r</sub></m>.</p>
 <table width="100%"><tr><td align="center"><img src="fig:quarter" width="310" height="170"></td></tr></table>
-<p>It has two modes. In <b>body bounce</b> the wheel barely moves against the stiff tire, so the body rides the
-suspension and tire in series; in <b>wheel hop</b> the body barely moves, so the wheel bounces between the
-suspension and the tire in parallel:</p>
+<p>Measured from rest, where gravity and the springs' static share cancel, the body and the wheel move by</p>
+<eq>m_s\ddot x_s = -k_s(x_s - x_u) - c_s(\dot x_s - \dot x_u)</eq>
+<eq>m_u\ddot x_u = k_s(x_s - x_u) + c_s(\dot x_s - \dot x_u) + k_t(z_r - x_u)</eq>
+<p>the first being the free body the page draws beside the car: the spring's force and the damper's on the body,
+and their sum, its mass times its acceleration. It has two modes. In <b>body bounce</b> the wheel barely moves
+against the stiff tire, so the body rides the suspension and tire in series; in <b>wheel hop</b> the body barely
+moves, so the wheel bounces between the suspension and the tire in parallel:</p>
 <eq>f_{\text{bounce}} \approx \frac{1}{2\pi}\sqrt{\frac{k_s k_t}{(k_s + k_t)\,m_s}}, \qquad f_{\text{hop}} \approx \frac{1}{2\pi}\sqrt{\frac{k_s + k_t}{m_u}}</eq>
 <p>1 to 1.5 Hz and 10 to 15 Hz in a car. Each output's PSD is <m>|H(f)|<sup>2</sup>G<sub>z</sub>(f)</m>, its mean
 square the area under it: the Random vibration page's <m>HGHᴴ</m> with one input. Three outputs matter:</p>
@@ -36,7 +58,8 @@ square the area under it: the Random vibration page's <m>HGHᴴ</m> with one inp
 <li><b>Dynamic tire load</b> <m>k<sub>t</sub>(z<sub>r</sub> − x<sub>u</sub>)</m> over the static load
 <m>W = (m<sub>s</sub> + m<sub>u</sub>)g</m>: road holding. A tire can only push, so it leaves the road when the
 load swings below <m>−W</m>; for a Gaussian load of RMS <m>σ<sub>t</sub></m> that happens a fraction
-<m>Φ(−W/σ<sub>t</sub>)</m> of the time, <m>Φ</m> the standard normal distribution.</li>
+<m>Φ(−W/σ<sub>t</sub>)</m> of the time, <m>Φ</m> the standard normal distribution. (The page's car is linear and
+never leaves: it counts the time it would have.)</li>
 <li><b>Suspension travel</b> <m>x<sub>s</sub> − x<sub>u</sub></m>: the room the suspension needs (three times
 the RMS to stay off the bump stops).</li>
 </ul>
@@ -44,6 +67,15 @@ the RMS to stay off the bump stops).</li>
 oscillator on a base whose velocity is white, and the area under its relative displacement's PSD is</p>
 <eq>\sigma_{\text{travel}}^2 \approx \frac{G_v\,m_s}{4c_s}</eq>
 <p>whatever the spring: a firmer damper is the only passive way to need less room.</p>
+
+<h3><a name="psd-built"></a>A PSD built by driving</h3>
+<p>The PSDs tab builds an output's PSD from the drive itself, as Random vibration's analyzer did: the record since
+the last change is cut into blocks about 10 s long, each half over the last, each windowed (Hann) and
+transformed, and their squared spectra averaged <cite>welch</cite>. One block's estimate scatters by its own
+size; the average of many scatters less, as one over the square root of how many, so the humps at the bounce and
+the hop come out of the noise as the drive goes on. A block's length sets how finely it resolves: 10 s, a tenth of
+a hertz, is fine enough for the body's bounce, whose half-power width is about 0.8 Hz at its damping. A change
+to the car or the road starts the average again: it was of another system.</p>
 
 <h3><a name="comfort"></a>Weighting for comfort</h3>
 <p>People don't feel every frequency alike. ISO 2631-1 <cite>iso2631</cite> weights the vertical acceleration of a
@@ -61,21 +93,59 @@ the seat, the back and the feet.</p>
 passes the road to the body. So the best damper for comfort (<m>ζ</m> ≈ 0.2 on the body) is lighter than the best
 for grip (<m>ζ</m> ≈ 0.5), and no passive setting is best for both. A softer spring helps comfort at every damper
 but needs more travel; a heavier wheel costs grip. Plotting comfort against grip for every setting draws the
-<b>conflict diagram</b>: passive suspensions live on its curves, and active and semi-active ones (the <a
-href="page:active_control_page">Active control</a> page's skyhook, later) are how to get below them.</p>
+<b>conflict diagram</b>, the Trade-off tab: passive suspensions live on its curves, and active and semi-active
+ones (the <a href="page:active_control_page">Active control</a> page's skyhook, later) are how to get below them.
+The tab works its curves out from the PSDs; the ring beside the car's dot is the drive's own pair of RMS values,
+which wander toward it as the average grows.</p>
 
-<h3><a name="wheelbase"></a>The whole car: wheelbase filtering</h3>
-<p>A car's rear wheels follow its front ones over the same road, a time <m>τ = L/v</m> later, <m>L</m> the
-wheelbase: a car's body bouncing and pitching on its two axles, its rear road input <m>y<sub>r</sub>(t) =
-y<sub>f</sub>(t − τ)</m>. At a frequency <m>f</m> the two inputs differ in phase by <m>2πfτ</m>, so their mean,
-which drives bounce, and their half-difference, which drives pitch, are the front's times</p>
+<h3><a name="half-car"></a>Half a car</h3>
+<p>A car's body is one rigid body over its axles, not four independent corners. Half of it, cut along its middle,
+is a beam of mass <m>m</m> and pitch inertia <m>J = mr<sup>2</sup></m> about its center of mass <m>G</m>, on a
+front suspension (<m>k<sub>f</sub></m>, <m>c<sub>f</sub></m>) a distance <m>a</m> ahead of <m>G</m> and a rear one
+(<m>k<sub>r</sub></m>, <m>c<sub>r</sub></m>) <m>b</m> behind it, each over a wheel and tire as before. <m>G</m>
+rises <m>x<sub>G</sub></m> and the body pitches <m>θ</m>, nose up, so the body above the front axle rises
+<m>x<sub>G</sub> + aθ</m> and above the rear <m>x<sub>G</sub> − bθ</m>.</p>
+<table width="100%"><tr><td align="center"><img src="fig:half" width="310" height="180"></td></tr></table>
+<p>The suspensions' forces, at the axles, give the body's force and moment balances; with the tires taken as
+rigid (the wheels held), the springs alone give</p>
+<eq>m\ddot x_G = -k_f(x_G + a\theta) - k_r(x_G - b\theta)</eq>
+<eq>J\ddot\theta = -a\,k_f(x_G + a\theta) + b\,k_r(x_G - b\theta)</eq>
+<p>In <m>x<sub>G</sub></m> and <m>θ</m> the springs couple bounce to pitch unless <m>k<sub>f</sub>a =
+k<sub>r</sub>b</m>. Written instead for the two ends' rises, the springs are uncoupled and the mass couples them,
+by <m>(mab − J)/(a + b)<sup>2</sup></m>: nil when the <b>dynamic index</b> <m>r<sup>2</sup>/ab</m> is 1. A body
+with that index has its two ends bouncing apart, each on its own spring, carrying its share of the body, <m>mb/(a
++ b)</m> at the front and <m>ma/(a + b)</m> at the rear, each end's frequency <m>f<sub>f</sub></m> and
+<m>f<sub>r</sub></m> its own. Most cars are near 1 (0.8 to 1.2, with their heavy engine and luggage at the ends):
+the page's half car is at 1, and its Half car tab sets the body's two modes against the ends' frequencies, the
+same there, apart elsewhere.</p>
+<p>The page builds the half car the same way as the quarter car, its matrices from each suspension's stretch
+<m>s</m>: the body above the axle minus the wheel. Its free body is the body cut free, the spring's and the
+damper's force at each axle, and their sum at <m>G</m>.</p>
+
+<h3><a name="wheelbase"></a>Wheelbase filtering</h3>
+<p>The rear wheels follow the front ones over the same road, a time <m>τ = L/v</m> later, <m>L = a + b</m> the
+wheelbase: the rear road input <m>y<sub>r</sub>(t) = y<sub>f</sub>(t − τ)</m>. At a frequency <m>f</m> the two
+inputs differ in phase by <m>2πfτ</m>, so their mean, which drives bounce, and their half-difference, which drives
+pitch, are the front's times</p>
 <eq>\Bigl|\frac{1 + \mathrm{e}^{-2\pi\mathrm{i} f\tau}}{2}\Bigr| = |\cos \pi f\tau|, \qquad \Bigl|\frac{1 - \mathrm{e}^{-2\pi\mathrm{i} f\tau}}{2}\Bigr| = |\sin \pi f\tau|</eq>
 <table width="100%"><tr><td align="center"><img src="fig:wheelbase" width="310" height="120"></td></tr></table>
 <p>Bounce is not driven at all where the wheelbase holds an odd number of half wavelengths, <m>f = (2j + 1)/2τ</m>:
 one wheel on a crest, the other in a trough, the car only pitches. Pitch is not driven where it holds a whole
 number of wavelengths, <m>f = j/τ</m>. A quarter-car can't see this: it is why a car feels different at speeds
-whose filter nulls fall on its body modes, and why Olley's flat-ride rule sets the front's frequency below the
-rear's.</p>
+whose filter nulls fall on its body modes.</p>
+<p>A bump shows the delay too: the front end rises, then the rear, <m>τ</m> later, and the body pitches between.
+Olley's <b>flat ride</b>, a designer's rule from the 1930s, sets the front's frequency below the rear's (the front
+spring softer), so that the rear, struck later, swings faster and catches the front up: the body comes out of the
+bump bouncing level rather than pitching. The page's half car has its rear spring 1.2 times its front for it. The
+dynamic index of 1 is what lets each end swing at its own frequency, so the rule has something to tune.</p>
+
+<h3><a name="computing"></a>How this page computes it</h3>
+<p>The car is stepped by the exact update for a linear system whose input is straight between samples (the
+Simulation page's), its input the road's heights under the wheels. A step is the time the car takes to cover
+one knot of the road, <m>Δs/v</m>, so the road is straight over every step and the update is exact at any speed;
+a new speed is a new step. The half car's rear wheel is fed the front's road a wheelbase's worth of knots later.
+A change of the car as it drives follows the Simulation page's rules: a heavier body keeps its momentum, a
+lighter one its speed, and a stiffer spring keeps its stretch, the energy it adds booked.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on a quarter of a family car: <m>m<sub>s</sub></m> = 300 kg, <m>k<sub>s</sub></m> = 20 kN/m,
@@ -85,20 +155,28 @@ rear's.</p>
 <p>The springs in series are 18.2 kN/m, so the body bounces near <m>√(18\,200/300)/2π</m> = 1.24 Hz, and the wheel
 hops near <m>√(220\,000/40)/2π</m> = 11.8 Hz; the body's damping ratio is <m>1500/2√(20\,000 × 300)</m> = 0.31.
 The travel estimate is <m>√(2.02 × 10⁻³ × 300/6000)</m> = 10.1 mm RMS, against the full model's 10.7 mm (the
-tire's give adds the rest). The page's readout: body acceleration 1.48 m/s² RMS, travel 10.7 mm, and the tire's
-load swinging by 24 % of its static 3334 N.</p>
-<p>A wheelbase of 2.7 m at 20 m/s gives <m>τ</m> = 0.135 s: bounce isn't driven at 3.7 Hz, nor pitch at 7.4 Hz.</p>
+tire's give adds the rest). The exact PSDs give the body's acceleration 1.48 m/s² RMS, the travel 10.7 mm, and the
+tire's load swinging by 23.9 % of its static 3334 N.</p>
+<p>Start the drive and leave it a minute. The readout after 60 s: the body 1.45 m/s² RMS, the suspension 10.1 mm,
+the tire's load ±24.1 %, from 10 blocks of 10.24 s on the PSDs tab: a minute's sample of a random road, within
+a few percent of the exact values, and closer the longer it drives.</p>
+<p>The half car: twice the body, 600 kg, its center of mass 1.2 m behind the front axle and 1.4 m ahead of the
+rear, so a wheelbase of 2.6 m; at a dynamic index of 1, <m>J</m> = 600 × 1.2 × 1.4 = 1008 kg·m². Its front end
+carries 600 × 1.4/2.6 = 323 kg on 20 kN/m in series with the tire, 18.2 kN/m: 1.19 Hz. The rear carries 277 kg on
+24 kN/m, 21.4 kN/m with the tire: 1.40 Hz. The body's two modes are those, to the hundredth. Raise the index to
+1.4 and they part from the ends: 1.06 and 1.33 Hz. At 20 m/s the rear wheel is <m>τ</m> = 0.13 s behind: bounce
+isn't driven at 3.85 Hz, nor pitch at 7.69 Hz.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up the road and the car (Things to try, top left).</p>
+<p>Each of these sets up the road and the car and starts the drive (Things to try, top left).</p>
 <!--TRIALS-->
 <takeaways>
 <li>A road is a PSD in space; at speed <m>v</m> its vertical velocity is white, of intensity in proportion to <m>v</m>.</li>
-<li>A quarter-car has body bounce (about 1 Hz) and wheel hop (about 10 Hz); each output's PSD is <m>|H|<sup>2</sup>G<sub>z</sub></m>.</li>
+<li>A quarter-car has body bounce (about 1 Hz) and wheel hop (about 10 Hz); each output's PSD is <m>|H|<sup>2</sup>G<sub>z</sub></m>, which a drive builds block by block.</li>
 <li>The best damper for comfort is lighter than the best for grip: passive suspensions trade one for the other.</li>
 <li>Soft springs buy comfort with sag; travel goes as <m>√(m<sub>s</sub>/c<sub>s</sub>)</m>; unsprung mass costs grip.</li>
-<li>Comfort is weighted toward 4 to 8 Hz; the wheelbase filters bounce and pitch at speeds set by <m>L/v</m>.</li>
+<li>Half a car bounces and pitches; at a dynamic index of 1 its ends bounce apart, and the wheelbase filters the road into bounce and pitch at frequencies set by <m>L/v</m>.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>road_gd G_zv car_q tyre_w phi_normal f_modes Omega H zeta a_w wheelbase</notation>
-<reading>gillespie wong-vehicles</reading>
+<notation>road_gd G_zv laid_road car_q tyre_w phi_normal f_modes H zeta a_w half_car half_springs wheelbase</notation>
+<reading>gillespie wong-vehicles welch</reading>
