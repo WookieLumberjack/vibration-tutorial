@@ -169,49 +169,6 @@ def _torsional(trial: str):
     return setup
 
 
-_UNHELD: list = []  # the curves a not-held scenario let go of, held again when it stops
-
-
-def _cursor_curves(page) -> list:
-    """The curves under `page`'s playback cursors: the ones `Playback.add_cursor` held."""
-    import pyqtgraph as pg
-
-    curves = []
-    for line in page.playback.cursors:
-        for item in line.getViewBox().addedItems:
-            curve = item.curve if isinstance(item, pg.PlotDataItem) else item
-            if isinstance(curve, pg.PlotCurveItem):
-                curves.append(curve)
-    return curves
-
-
-def _playback(attribute: str, view: str | None = None, held: bool = True):
-    """A small page's closed-form response played back (its `Playback`), at the page's own speed; `view`, the
-    page's attribute its playback draws, brought to the front if it's in a tab; `held` False draws the curves
-    under its cursors afresh each frame, as before `hold_still`."""
-
-    def setup(w):
-        from PySide6 import QtWidgets
-
-        from vib_tutorial.gui import playback
-
-        page = getattr(w, attribute)
-        w.pages.setCurrentWidget(page)
-        if view is not None:
-            for tabs in page.findChildren(QtWidgets.QTabWidget):
-                for i in range(tabs.count()):
-                    if tabs.widget(i).isAncestorOf(getattr(page, view)):
-                        tabs.setCurrentIndex(i)
-        if not held:
-            for curve in _cursor_curves(page):
-                curve.setCacheMode(QtWidgets.QGraphicsItem.CacheMode.NoCache)
-                _UNHELD.append(curve)
-        page.playback.play()
-        return page, playback.SPEEDS[page.playback.speed.currentIndex()][1]
-
-    return setup
-
-
 def _live_sdof(trial: str):
     """The Single oscillator's trial `trial`, live (its frame loop steps the mass), at 1×."""
 
@@ -246,10 +203,6 @@ def stop(w, page) -> None:
 
     if isinstance(getattr(page, "playback", None), Playback):
         page.playback.pause()
-        from PySide6 import QtWidgets
-
-        while _UNHELD:
-            _UNHELD.pop().setCacheMode(QtWidgets.QGraphicsItem.CacheMode.DeviceCoordinateCache)
     elif hasattr(page, "_run"):
         page._run(False)
     elif page is w.sim_page and w.sim_page.force.active:
@@ -765,9 +718,14 @@ SCENARIOS = (
         _undamped_pluck("TAB_MATRICES"),
     ),
     Scenario(
-        "Quarter-car: driven over its road",
-        "the car's view and its held plots",
-        _playback("quarter_car_page", "car_view"),
+        "Quarter-car: a car on an average road, PSDs tab",
+        "the car driving live, its free body, the trace and the PSD building (#478 Phase 5)",
+        _live_trial("quarter_car_page", "A car on an average road", 0),
+    ),
+    Scenario(
+        "Quarter-car: half a car, Half car tab",
+        "the half car driving live, pitching, both wheels on the trace (#478 Phase 5)",
+        _live_trial("quarter_car_page", "Half a car", 2),
     ),
     Scenario(
         "Continuous systems: a string shaken, its dispersion plot",

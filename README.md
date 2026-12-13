@@ -113,7 +113,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 **[Environments](docs/environments.md)**
 
 - [Shock and earthquakes](docs/environments.md#shock-and-earthquakes): a pulse or an earthquake fired on a shaking table under a row of oscillators and a building
-- [Quarter-car](docs/environments.md#quarter-car): a suspension on an ISO 8608 road: comfort, grip and travel from the road's PSD
+- [Quarter-car](docs/environments.md#quarter-car): a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car
 - [Fatigue](docs/environments.md#fatigue): a random stress counted by rainflow: S–N curves, Miner's rule, narrow-band and Dirlik estimates
 - [Vibro-acoustics & SEA](docs/environments.md#vibro-acoustics--sea): a panel's sound: radiation efficiency, coincidence, the mass law, and energy flow between parts
 

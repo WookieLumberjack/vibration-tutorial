@@ -51,12 +51,14 @@ from ..core.model import change_masses, second_order
 from ..core.oma import WelchSums
 from ..core.quarter_car import DS, Car, HalfCar, LaidRoad, road_psd
 from ..core.stepping import StepClock
+from .live_run import LiveRun
 from .record import SampleBuffer
 
 G = 9.80665
 TWO_PI = 2.0 * math.pi
 MAX_STEPS = 200_000  # in one `advance`
 BLOCK_SECONDS = 8.0  # a Welch block, about
+AHEAD = 80  # knots of road laid ahead of the front wheel (4 m): what the car is about to meet
 CHANNELS = ("Body acceleration", "Suspension travel", "Dynamic tire load")
 UNITS = ("m/s²", "m", "N")
 # the record's columns: the road under each wheel, the three channels front then rear (the body's acceleration
@@ -80,7 +82,7 @@ class Spectra:
     blocks: int
 
 
-class LiveCar:
+class LiveCar(LiveRun):
     """The run (see the module)."""
 
     def __init__(
@@ -161,6 +163,7 @@ class LiveCar:
         self.edits: list[float] = []
         self.jumps: list[Jump] = []
         self.road = LaidRoad(self.grade, self.seed)
+        self._ahead = deque(self.road.take(AHEAD))  # the road laid ahead of the front wheel, nearest first
         self._build()
         self.z = np.zeros(2 * self.n)
         self._behind: deque[float] = deque([0.0] * (self.delay + 1))  # knots from the rear wheel to the front
@@ -180,9 +183,6 @@ class LiveCar:
         block = 2 ** round(math.log2(BLOCK_SECONDS * self.speed / DS))
         self._welch = WelchSums(block, 3)
         self._buffer = np.empty((0, 3))
-
-    def mark(self) -> None:
-        self.edits.append(self.t)
 
     def _change(self) -> None:
         self.mark()
@@ -263,7 +263,7 @@ class LiveCar:
         self._change()
 
     def bump(self, height: float = 0.05, length: float = 0.5) -> None:
-        """A bump laid on the road just ahead of the front wheel (the next knot)."""
+        """A bump laid on the road `AHEAD` knots on, where the road ahead drawn ends: the car meets it soon."""
         self.road.lay_bump(height, length)
         self.mark()
 
@@ -278,7 +278,8 @@ class LiveCar:
         self.dropped = self.clock.dropped
         if steps == 0:
             return 0
-        front = np.concatenate([[self._knot[0]], self.road.take(steps)])
+        self._ahead.extend(self.road.take(steps))
+        front = np.concatenate([[self._knot[0]], [self._ahead.popleft() for _ in range(steps)]])
         if self.half is not None:
             behind = np.concatenate([np.array(self._behind), front[1:]])
             rear = behind[: steps + 1]
@@ -322,6 +323,10 @@ class LiveCar:
         """The road's height under the front wheel and the rear now (m)."""
         return self._knot
 
+    def ahead(self) -> np.ndarray:
+        """The road laid ahead of the front wheel (m), a knot every `DS`, nearest first."""
+        return np.fromiter(self._ahead, float, len(self._ahead))
+
     @property
     def fs(self) -> float:
         return 1.0 / self.h
@@ -334,6 +339,14 @@ class LiveCar:
         """The share of the time since the last change that the front tire's dynamic load was below minus its
         static load: off the road (were it free to leave)."""
         return self._lifted / self._steps if self._steps else 0.0
+
+    def blocks(self) -> int:
+        """Welch blocks averaged since the last change."""
+        return self._welch.count
+
+    def block_seconds(self) -> float:
+        """A Welch block's length (s)."""
+        return self._welch.block * self.h
 
     def counted(self) -> float:
         """Seconds counted since the last change."""

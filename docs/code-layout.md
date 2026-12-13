@@ -138,9 +138,6 @@
   best pivot.
 - `core/periodic.py`: periodic forces as Fourier series in closed form, each harmonic's response, and
   the exact periodic steady state from one FOH-stepped period.
-- `core/bounce_pitch.py`: a car's body in bounce and pitch: Lagrange's M, C and K in three sets of
-  coordinates (T = the transformation to G's), the free-body diagram's rows and the slip about P, the
-  modes and their nodes, and a ride over a bump stepped exactly.
 - `core/double_pendulum.py`: a double pendulum: its whole equations (Lagrange's), small-swing M and K in
   the rods' angles or the elbow's bend, the free-body rows and how to mix them, the modes, a release
   stepped whole beside the linear model, and two releases drifting apart.
@@ -186,8 +183,7 @@
   A mode shape swings on a plot by `gui/mode_swing.py`'s `ModeSwing` (Re(ψ e<sup>iθ</sup>) and its moving
   nodes, on its own frame loop): Modal coupling.
   A closed-form response is played back in time by `gui/playback.py`'s `Playback` (Start, Reset, a
-  speed, and a time cursor on its plots), which moves the page's body: the Quarter-car's car over its road
-  (`gui/quarter_car_view.py`). A page rebuilt to #478's standard runs its body live instead: the
+  speed, and a time cursor on its plots), which moves the page's body (Self-excited vibration's). A page rebuilt to #478's standard runs its body live instead: the
   Single oscillator's mass (`view_models/live_mass.py`, the chain's `Simulator` with one
   mass or `core/arm_mass.py`'s Zener arm), Vibration isolation's machine on its mounts
   (`view_models/live_isolation.py`, drawn with its grips by `gui/isolation_view.py`), drawn with its grips (`gui/live_body.py`) and its forces beside it on the mass held still
@@ -408,7 +404,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Vibration isolation (`isolation_page`): `gui/isolation.py` (#478 Phase 4, live: its view model `view_models/isolation.py`, stepping `view_models/live_isolation.py`, shaken by the machine or the floor; `isolation_trials.py`, its trials, problems and notes; `isolation_view.py`, the machine on its mounts drawn with its grips; its forces beside it by `free_body_view.py`); core `isolation`, `sdof`
   - Forcing an oscillator (`forcing_page`): `gui/forcing.py` (#478 Phase 4, live, Transient response and Periodic forcing merged: its view model `view_models/forcing.py`, stepping `view_models/live_forcing.py`; `forcing_trials.py`, its trials, problems and notes; `forcing_figures.py`, both halves' figures; the mass drawn by `live_body.py`, its forces by `free_body_view.py`); core `sdof`, `transient`, `periodic`
 - Equations:
-  - Deriving the equations (`deriving_page`): `gui/deriving.py` (#478 Phase 4, live: a disc rolling on a sliding block, or a double pendulum; its view model `view_models/deriving.py`, stepping `view_models/live_disc_block.py` and `live_double_pendulum.py`; `deriving_trials.py`, its trials, problems and notes; `deriving_view.py`, both bodies drawn with their grips; each body's forces by `free_body_view.py`); core `disc_block`, `double_pendulum` (`bounce_pitch`, the car, waits for Quarter-car's rebuild)
+  - Deriving the equations (`deriving_page`): `gui/deriving.py` (#478 Phase 4, live: a disc rolling on a sliding block, or a double pendulum; its view model `view_models/deriving.py`, stepping `view_models/live_disc_block.py` and `live_double_pendulum.py`; `deriving_trials.py`, its trials, problems and notes; `deriving_view.py`, both bodies drawn with their grips; each body's forces by `free_body_view.py`); core `disc_block`, `double_pendulum`
   - Coordinates & bases (`bases_page`): `gui/bases.py` (#478 Phase 4's new page, live: its view model `view_models/bases.py`, stepping `view_models/live_bases.py`; `bases_trials.py`, its trials, problems and notes; `bases_view.py`, the two masses drawn with their grips; `bases_plane.py`, the (x₁, x₂) plane with the basis's arrows; the Energy tab `live_parts.py`'s); core `bases`
   - State-space modes (`state_page`): `gui/state_space.py` (#478 Phase 4, live, after Coordinates & bases on its masses: its view model `view_models/state_space.py`, stepping `view_models/live_bases.py`; `state_space_trials.py`, its trials, problems and notes; `state_planes.py`, the (x₁, x₂) plane with the modes' shapes and the coordinate pairs' planes; the masses drawn by `bases_view.py`); core `bases`, `state_modes`
   - 3D rigid body (`rigid_body_page`): `gui/rigid_body.py` (#478 Phase 4, live: its view model `view_models/rigid_body.py`, stepping `view_models/live_rigid_body.py`; `rigid_body_trials.py`, its trials, problems and notes; `rigid_body_view.py`, the body drawn with its grips, point mass and kick, and the frame turned by hand; `equations_snapshot.py`; `components_tab.py`, its Components tab); core `rigid_body`, `rotation`
@@ -442,7 +438,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Variability & localization (`variability_page`): `gui/variability.py`, `ring_view.py`; `course/variability_trials.py`; `view_models/variability.py`, `live_ring.py`; core `random_vibration`, `variability`
 - Environments:
   - Shock and earthquakes (`shock_page`): `gui/shock.py`, `table_view.py`; `course/shock_trials.py`, `shock_figures.py`; `view_models/shock.py`, `live_shock.py`; core `random_vibration`, `seismic`, `shock`
-  - Quarter-car (`quarter_car_page`): `gui/quarter_car.py` (with `quarter_car_view.py`, the car driven over its road); core `quarter_car`
+  - Quarter-car (`quarter_car_page`): `gui/quarter_car.py` (#478 Phase 5, live: a car driven over a road laid as it goes, the quarter car or half a car; its view model `view_models/quarter_car.py`, stepping `view_models/live_car.py`; `quarter_car_trials.py`, its trials, problems and notes; `car_view.py`, the car drawn with its grips; the body's forces by `free_body_view.py`); core `quarter_car`
   - Fatigue (`fatigue_page`): `gui/fatigue.py`; core `fatigue`
   - Vibro-acoustics & SEA (`acoustics_page`): `gui/vibroacoustics.py` (its slow tabs' work `view_models/vibroacoustics.py`); core `beams_plates`, `radiation`, `sea`
 - Nonlinear and flow:
