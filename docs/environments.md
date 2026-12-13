@@ -8,7 +8,7 @@ The pages in the order the app's tabs take them.
 
 - [Shock and earthquakes](#shock-and-earthquakes): a pulse or an earthquake fired on a shaking table under a row of oscillators and a building
 - [Quarter-car](#quarter-car): a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car
-- [Fatigue](#fatigue): a random stress counted by rainflow: S–N curves, Miner's rule, narrow-band and Dirlik estimates
+- [Fatigue](#fatigue): a bracket shaken at random, its stress counted by rainflow as it runs: S–N curves, Miner's rule, narrow-band and Dirlik estimates
 - [Vibro-acoustics & SEA](#vibro-acoustics--sea): a panel's sound: radiation efficiency, coincidence, the mass law, and energy flow between parts
 
 ## Shock and earthquakes
@@ -81,13 +81,26 @@ are counted as it drives, and their RMS values settle toward the exact ones.
 
 ## Fatigue
 
-A random stress of one or two resonant peaks: a record synthesized from its PSD and counted by rainflow,
-Basquin's S–N curve and Miner's sum, against the spectral estimates from its moments, the narrow-band
-(Rayleigh) formula and Dirlik's. Damage grows as the b-th power of the stress, and a short record's
-estimate scatters. The *Rainflow* tab steps the three-point count through the record's first
-reversals (Step, Back, and Start on the run bar), the stack ringed and each cycle drawn as it's counted.
+The **Fatigue** page shakes a bracket at its base with random acceleration, live, and counts the stress
+at its root by rainflow as it runs. The bracket carries a payload on a mount; the root's stress has a
+peak at each of their modes. Miner's rule adds up the damage the counted cycles do on the detail's S–N
+curve, and it grows toward the spectral estimates from the stress PSD: Dirlik's and the narrow-band
+(Rayleigh) formula.
 
-![Fatigue page: a stress of two modes (σ = 22.4 MPa, α₂ = 0.46); over 600 s rainflow counts 9057 cycles and a life of 8.29 days, the narrow-band formula 5.09 days (1.63 times the damage) and Dirlik 9.02 days](images/fatigue.png)
+- **The shaking**: its level (g²/Hz), flat from 10 to 250 Hz.
+- **The bracket**: its mass, the payload, the root's and the mount's stiffness and the damping, all
+  changed as it runs, in the boxes or by grips on every mass, spring and damper. A change starts the
+  count again.
+- **The body**: the bracket and its payload drawn shaking (the root's spring outlined), the bracket's
+  free body (the root's spring and damper, the mount's pull, and their sum), and the root's stress.
+- **Rainflow** tab: the three-point count as it runs, the last reversals read, those still open on the
+  stack ringed, each cycle drawn as it's counted (slow the run to watch).
+- **Ranges** tab: the counted ranges' density against Rayleigh's and Dirlik's, and each weighted by
+  the damage it does: where the damage comes from.
+- **Damage** tab: the S–N curve (its slope and its range at two million cycles), the counted cycles
+  against it, and Miner's sum as it grows against the two estimates' straight lines.
+
+![Fatigue page: the bracket after 60 s; 4680 cycles counted, a life of 6.16 hours at that rate, against Dirlik's 6.01 hours and the narrow band's 5.36](images/fatigue.png)
 
 ## Vibro-acoustics & SEA
 

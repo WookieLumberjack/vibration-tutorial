@@ -992,7 +992,18 @@ def numerical_integration():
 
 
 def fatigue():
-    lesson("fatigue_page", 1, "fatigue")  # two modes: the narrow-band formula is pessimistic
+    """The opening bracket after a minute at 5×: Miner's sum against the two estimates."""
+    w = window()
+    page = w.fatigue_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial(0)  # a bracket on a shaken base, the Damage tab
+    page.step(60.0)
+    page._run(False)
+    settle()
+    print(page.readout.text())
+    print(page.damage_note.text())
+    save(w, "fatigue")
 
 
 def quarter_car():

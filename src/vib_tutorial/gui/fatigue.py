@@ -1,921 +1,504 @@
-"""Fatigue page: a random stress counted by rainflow, against the narrow-band and Dirlik estimates.
+"""Fatigue page (#478 Phase 5): a bracket on a randomly shaken base, live, its root's stress counted by rainflow as
+it runs and its damage added up by Miner's rule, against the spectral estimates.
 
-Left: the stress PSD (one or two resonant peaks), the S–N curve and the record. Center: the PSD and a stretch of
-the record with the reversals rainflow counts. Right: the count a step at a time over the record's first
-`RF_SHOW` reversals (`core.fatigue.rainflow_steps`; Step, Back, and Start on the run bar while the tab shows, on a
-timer that stops when the page hides),
-the range distributions (the record's rainflow histogram,
-Rayleigh's and Dirlik's), where the damage comes from, the S–N curve, and the Theory. The page has its own model
-(core/fatigue.py).
+The bracket (a mass on its root's spring, its payload on a mount) is shaken at its base by band-limited random
+acceleration and stepped exactly (`view_models/live_fatigue.LiveFatigue`, on Random vibration's run). Left: the
+shaking's level, the bracket (its mass, the payload, the root's and the mount's stiffness, the damping), then the
+Things to try (their predictions asked once the reader has handled it) and the challenge. Center: the bracket
+drawn shaking, with grips on every mass, spring and damper, and its free body beside it; the run's controls; the
+root's stress; the readout of what's been counted since the last change. Right: the Rainflow tab (the count as it
+goes), Ranges (the counted ranges against Rayleigh's and Dirlik's, and where the damage comes from), Damage (the
+S–N curve and its controls, the counted cycles against it, Miner's sum against the estimates) and the Theory.
+
+What the page shows is `view_models/fatigue.py`'s; its trials, problems, tips and notes are
+`course/fatigue_trials.py`'s (no Qt). The controls are bound to the state (`FatigueState`) by `bindings.Bindings`,
+so Defaults round-trips.
+
+Working on it: `tests/test_fatigue_page.py` (the page live: a trial, the grips, the tabs, the scrub, Defaults),
+`test_live_fatigue.py` (the Qt-free run), `test_fatigue_view.py` (the panels, each trial's note), `test_readiness.py`.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import replace
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.fatigue import (
-    Curve,
-    RainflowStep,
-    Record,
-    Stress,
-    dirlik_damage,
-    dirlik_range_pdf,
-    life_text,
-    narrow_band_damage,
-    rainflow,
-    rainflow_steps,
-    rates,
-    rayleigh_range_pdf,
-    record,
-    reversals,
+from ..course.fatigue_trials import (
+    CHAIN_TIP,
+    DAMAGE_TIP,
+    FORCES_TIP,
+    NOTES_HTML,
+    OPENING,
+    PROBLEMS,
+    RAINFLOW_TIP,
+    RANGES_TIP,
+    SN_TIP,
+    TIPS,
+    TRACE_TIP,
+    TRIALS,
 )
-from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
-from ..course import fatigue_figures
-from ..course.links import load_notes, page_link
 from ..course.style import colors
-from ..course.trials_text import trials_html
+from ..view_models import fatigue as view
+from ..view_models.fatigue import SPEEDS, FatigueState
+from ..view_models.free_body import ArrowScale
+from ..view_models.grips import Grip
 from ..view_models.text import number as sig
 from . import coalesce, settle_plots
-from .layouts import FlowLayout
-from .lesson import (
-    Form,
-    RunButton,
-    TrialBox,
-    column,
-    connect_all,
-    note_label,
-    plot,
-    readout_label,
-    set_quietly,
-    stack,
-    theory,
-    three_panes,
-)
+from .bindings import Bindings
+from .challenge import ChallengeBox
+from .frame_loop import FrameLoop
+from .free_body_view import FreeBodyView
+from .layouts import ColumnScroll
+from .lesson import Form, TrialBox, mark, marker, note_label, plot, three_panes
+from .live_label import LiveLabel
+from .live_page import LivePage
+from .live_parts import ChangeMarks, run_row
+from .notes_view import NotesBrowser
+from .plots import SteadyRange, decimate
+from .random_chain_view import RandomChainView
+from .scrub import Scrub
 from .theming import add_legend
 from .transport import Transport
 
-TAB_RAINFLOW, TAB_RANGES, TAB_DAMAGE, TAB_SN = range(4)
-RF_SHOW = 20  # the record's first reversals, counted a step at a time
-RF_MS = 700  # a step while it plays
-SHOWN = 4.0  # periods of the slower peak drawn of the record
-BINS = 40
+__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "FatiguePage"]
 
-
-@dataclass(frozen=True)
-class FatigueTrial:
-    name: str
-    note: str
-    stress: Stress = Stress()  # noqa: RUF009 (frozen, so sharing one is safe)
-    b: float = 3.0
-    duration: float = 600.0
-    seed: int = 1
-    tab: int = TAB_RANGES
-    s_ref: float = 80.0
-    n_ref: float = 2e6
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
-
-TRIALS = (
-    FatigueTrial(
-        "One mode: a narrow band",
-        "A 2 Hz mode with <m>ζ</m> = 2 %, 20 MPa RMS, on a welded detail (S–N slope 3, 80 MPa range at two million "
-        "cycles). The band is narrow (<m>α<sub>i</sub></m> = 0.95): nearly every up-crossing is one cycle, with Rayleigh-distributed "
-        "amplitudes. The narrow-band formula, Dirlik's and Miner's sum over the record's rainflow cycles agree "
-        "within 1.5 %: a life of 25 days.",
-    ),
-    FatigueTrial(
-        "Two modes",
-        "Add a 15 Hz mode with 10 MPa RMS. The record now has small fast cycles riding on the slow ones, <m>α<sub>i</sub></m> = "
-        "0.46. The narrow-band formula counts every up-crossing (6.9 a second) as a cycle of the whole σ's "
-        "Rayleigh, and overestimates the damage 1.6 times; Dirlik, fitted to rainflow counts, is 8 % under the "
-        "record's.",
-        stress=Stress(sigma2=10.0),
-        predict=Prediction(
-            "A 15 Hz mode with 10 MPa RMS added to the 2 Hz one. Against the record's rainflow count, the narrow-band"
-            " formula's damage comes out…",
-            (
-                "Too low",
-                "About right",
-                "Too high",
-            ),
-            2,
-            ordered=True,
-            why=(
-                'It errs the other way: counting every fast crossing as a large cycle overcounts the damage.',
-                "The narrow-band formula counts every up-crossing as a cycle of the whole σ, but the fast mode's crossings are mostly small ripples on the slow swing: it counts too much.",
-                '',
-            ),
-        ),
-    ),
-    FatigueTrial(
-        "Rainflow pairs the ripples",
-        "The same record, zoomed in. Rainflow treats the stress as rain running down a pagoda roof: each small "
-        "ripple closes a small cycle, and the slow swing underneath is still counted at its full range. The "
-        "Ranges tab shows the two families, many small ranges and the large ones, which Rayleigh's single hump "
-        "can't describe. The Rainflow tab counts the record's first reversals a step at a time.",
-        stress=Stress(sigma2=10.0),
-        duration=60.0,
-        tab=TAB_RANGES,
-    ),
-    FatigueTrial(
-        "A steeper S–N curve",
-        "The two modes, on an S–N slope of 5 (closer to a machined part). Damage goes as <m>S<sup>5</sup></m>, so the few largest "
-        "ranges do nearly all of it (the Damage tab), and the estimates part further: the narrow-band formula is "
-        "1.6 times the record's, Dirlik 18 % under (15 % under the average of twenty such records).",
-        stress=Stress(sigma2=10.0),
-        b=5.0,
-        tab=TAB_DAMAGE,
-        predict=Prediction(
-            "The two modes on an S–N slope of 5. Which of the stress's cycles do most of the damage?",
-            (
-                "The ones near the RMS, evenly",
-                "The many small ones",
-                "The few largest",
-            ),
-            2,
-            why=(
-                "The damage per cycle grows as S<sup>5</sup>, so it's weighted hard toward the largest, rarest ranges, far above the RMS.",
-                'Small cycles are many, but each does damage as S<sup>5</sup>: half the range does 1/32 of the damage.',
-                '',
-            ),
-        ),
-    ),
-    FatigueTrial(
-        "Double the stress",
-        "One mode at 40 MPa RMS instead of 20. With slope 3 the damage rate goes up <m>2<sup>3</sup></m> = 8 times: the life "
-        "falls from 25 days to 3.1. A load that is 10 % high raises the damage by a third (<m>1.1<sup>3</sup></m> = 1.33) and so costs a "
-        "quarter of the life (1/1.33 = 0.75); the RMS "
-        "has to be right before anything else is.",
-        stress=Stress(sigma1=40.0),
-        tab=TAB_SN,
-        predict=Prediction(
-            'One mode at 40 MPa RMS instead of 20, on a slope of 3. How much faster does it build damage?',
-            (
-                "Twice",
-                "Four times",
-                "Eight times",
-                "Sixteen times",
-            ),
-            2,
-            ordered=True,
-            why=(
-                'Damage goes as S<sup>m</sup>, not S: on a slope of 3, 2³ = 8 times.',
-                "That's a slope of 2. On a slope of 3, doubling the stress multiplies the damage by 2³ = 8.",
-                '',
-                "That's a slope of 4. On a slope of 3, doubling the stress multiplies the damage by 2³ = 8.",
-            ),
-        ),
-    ),
-    FatigueTrial(
-        "A broad peak",
-        "One mode but heavily damped, <m>ζ</m> = 30 %: a broad band, <m>α<sub>i</sub></m> = 0.64. The record's cycles are irregular, "
-        "with peaks below zero and troughs above it, and the narrow-band formula is 15 % high, Dirlik within "
-        "2 %.",
-        stress=Stress(zeta1=0.3),
-    ),
-    FatigueTrial(
-        "A 20 s record",
-        "Two modes on slope 5, but only 20 s of record. Rainflow's damage depends on which seed made the record: "
-        "over seeds 1 to 10 it runs from 0.67 to 1.53 times the 600 s record's, because a few large cycles do "
-        "most of the damage and a short record may or may not catch them. The spectral methods give one number "
-        "from the PSD: a long record, or an average over many, is what they stand for.",
-        stress=Stress(sigma2=10.0),
-        b=5.0,
-        duration=20.0,
-        seed=1,
-        predict=Prediction(
-            "Only 20 s of the two-mode stress, on a slope of 5. What does the rainflow damage do as the record's seed"
-            " changes?",
-            (
-                "It's always high",
-                "It's always low",
-                "It stays within a few percent",
-                "It scatters widely",
-            ),
-            3,
-            why=(
-                "A short record isn't biased either way: whether it catches the few large cycles that do most of the damage is chance. Over ten seeds, 0.67 to 1.53 times the long record's.",
-                "A short record misses the largest cycles only sometimes: over ten seeds it ran from 0.67 to 1.53 times the long record's.",
-                'On a slope of 5 the few largest cycles do most of the damage, and 20 s may or may not catch them: 0.67 to 1.53 times over ten seeds.',
-                '',
-            ),
-        ),
-    ),
-)
-
-# ------------------------------------------------------------------ practice problems
-# Each question's numbers are printed round, and its answer is worked from them as printed.
-DAY = 86400.0
-
-
-def _basquin(rng: np.random.Generator) -> Question:
-    s_ref, b = pick(rng, (50, 80, 100, 125)), pick(rng, (3, 4, 5))
-    S = pick(rng, (0.5, 0.8, 1.5, 2)) * s_ref
-    N = float(Curve(b, s_ref).cycles(S)) / 1e6
-    return Question(
-        f"A detail survives two million cycles of a {sig(s_ref, 6)} MPa range, on an S–N slope of {sig(b, 6)}. How many million "
-        f"cycles of a {sig(S, 6)} MPa range does it survive?",
-        N,
-        f"N = N<sub>ref</sub>(S/S<sub>ref</sub>)<sup>−b</sup> = 2 million × ({sig(S, 6)}/{sig(s_ref, 6)})<sup>−{sig(b, 6)}</sup> = "
-        f"{number(N)} million cycles.",
-        unit="million cycles",
-        setup=dict(b=b, s_ref=s_ref, tab=TAB_SN),
-    )
-
-
-def _miner(rng: np.random.Generator) -> Question:
-    curve = Curve()
-    ranges = (pick(rng, (40, 60)), pick(rng, (80, 100)), pick(rng, (120, 160)))
-    counts = (pick(rng, (1, 2, 5)) * 1e6, pick(rng, (1, 2, 5)) * 1e5, pick(rng, (1, 2, 5)) * 1e4)
-    lives = [float(curve.cycles(S)) for S in ranges]
-    D = sum(n / N for n, N in zip(counts, lives))
-    blocks = ", ".join(f"{sig(n / 1e6, 6)} million cycles of {sig(S, 6)} MPa" for S, n in zip(ranges, counts))
-    terms = " + ".join(f"{sig(n / 1e6, 6)}/{number(N / 1e6)}" for n, N in zip(counts, lives))
-    return Question(
-        f"A welded detail (slope 3, 80 MPa range at two million cycles) takes {blocks}. What is its Miner's sum?",
-        D,
-        f"Each range's life is N = 2 million × (80/S)³; D = Σ n/N, in millions of cycles: {terms} = {number(D)}"
-        + (": past 1, it has failed." if D > 1 else "."),
-    )
-
-
-def _narrow_life(rng: np.random.Generator) -> Question:
-    nu0, sigma = pick(rng, (1, 2, 5, 10)), pick(rng, (10, 15, 20, 30))
-    curve = Curve()
-    rate = nu0 * (2 * math.sqrt(2) * sigma) ** 3 * math.gamma(2.5) / curve.K
-    return Question(
-        f"A narrow-band stress at {sig(nu0, 6)} Hz, {sig(sigma, 6)} MPa RMS, on a welded detail (slope 3, 80 MPa range at two "
-        "million cycles). By the narrow-band formula, how many days does it last?",
-        1 / rate / DAY,
-        f"Each up-crossing is a cycle, its amplitude Rayleigh: the damage a second is ν₀(2√2σ)<sup>b</sup>Γ(1 + b/2)/K "
-        f"= {sig(nu0, 6)} × {number((2 * math.sqrt(2) * sigma) ** 3)} × {number(math.gamma(2.5))}/{number(curve.K)} = "
-        f"{number(rate)}, so the life is {number(1 / rate)} s, {number(1 / rate / DAY)} days.",
-        unit="days",
-        setup=dict(stress=Stress(f1=nu0, sigma1=sigma), tab=TAB_SN),
-    )
-
-
-def _rainflow(rng: np.random.Generator) -> Question:
-    top = pick(rng, (80, 100, 120))
-    low, high = pick(rng, (20, 30, 40)), pick(rng, (60, 70))
-    bottom = pick(rng, (-40, -20, 0))
-    x = np.array([0.0, top, low, high, bottom])
-    fall = f"{sig(bottom, 6)}".replace("-", "−")
-    ranges, counts = rainflow(x)
-    full = float(ranges[counts == 1.0][0])
-    halves = sorted(float(r) for r in ranges[counts == 0.5])
-    return Question(
-        f"Rainflow-count the stress history 0, {sig(top, 6)}, {sig(low, 6)}, {sig(high, 6)}, {fall} MPa. What range has the one "
-        "full cycle it finds?",
-        full,
-        f"The ripple {sig(low, 6)} → {sig(high, 6)} is no larger than the swing before it, and the fall to {fall} goes past "
-        f"it: it closes a full cycle of {number(full)} MPa and is taken out. What's left, 0, {sig(top, 6)}, {fall}, is "
-        f"two half cycles, {' and '.join(number(h) for h in halves)} MPa: the big swing still counted whole.",
-        unit="MPa",
-    )
-
-
-def _overload(rng: np.random.Generator) -> Question:
-    high, b = pick(rng, (5, 10, 15, 20)), pick(rng, (3, 4, 5))
-    share = 100 / (1 + high / 100) ** b
-    return Question(
-        f"The stress on a part turns out {sig(high, 6)} % higher than designed for, its S–N slope {sig(b, 6)}. What percentage "
-        "of the life it was designed for does it have?",
-        share,
-        f"The damage goes as S<sup>b</sup>, so the life as S<sup>−b</sup>: 1/{number(1 + high / 100)}"
-        f"<sup>{sig(b, 6)}</sup> = {number(share)} %.",
-        unit="%",
-        tolerance=0.01,
-    )
-
-
-def _second_mode(rng: np.random.Generator) -> Question:
-    return Question(
-        "A narrow-band stress gains a second, faster mode with half its RMS. Against the record's rainflow count, "
-        "the narrow-band formula's damage comes out…",
-        0,
-        "…too high (1.6 times here): it counts every up-crossing as a cycle of the whole σ's Rayleigh, but the fast "
-        "mode's crossings are mostly small ripples on the slow swing.",
-        choices=("Too high", "About right", "Too low"),
-        why=(
-            "",
-            "The narrow-band formula counts every up-crossing as a cycle of the whole σ, but the fast mode's "
-            "crossings are mostly small ripples on the slow swing: it counts too much.",
-            "It errs the other way: counting every fast crossing as a large cycle overcounts the damage.",
-        ),
-        setup=dict(stress=Stress(sigma2=10.0), tab=TAB_DAMAGE),
-        predict=True,
-    )
-
-
-def _steep_slope(rng: np.random.Generator) -> Question:
-    return Question(
-        "On a steep S–N curve (slope 5 or more), which of a random stress's cycles do most of the damage?",
-        0,
-        "The few largest: each cycle's damage goes as S⁵, so a range twice as large does 32 times the damage (the "
-        "Damage by range tab).",
-        choices=(
-            "The few largest",
-            "The many small ones",
-            "The ones near the RMS, evenly",
-        ),
-        why=(
-            "",
-            "Small cycles are many, but each does damage as S<sup>5</sup>: half the range does 1/32 of the damage.",
-            "The damage per cycle grows as S<sup>5</sup>, so it's weighted hard toward the largest, rarest ranges, "
-            "far above the RMS.",
-        ),
-        setup=dict(stress=Stress(sigma2=10.0), b=5.0, tab=TAB_DAMAGE),
-        predict=True,
-    )
-
-
-def _short_record(rng: np.random.Generator) -> Question:
-    return Question(
-        "Only 20 s of the stress is recorded, on a slope of 5. What does the rainflow damage do as the record's seed "
-        "changes?",
-        0,
-        "It scatters widely (0.67 to 1.53 times the long record's over ten seeds): a few large cycles do most of the "
-        "damage, and a short record may or may not catch them. The spectral methods give one number.",
-        choices=("It scatters widely", "It stays within a few percent", "It's always low", "It's always high"),
-        why=(
-            "",
-            "A few large cycles do most of the damage, and 20 s may or may not catch them: the scatter is wide.",
-            "It's low when the record misses the large cycles and high when it catches one: it scatters both ways.",
-            "It's low when the record misses the large cycles and high when it catches one: it scatters both ways.",
-        ),
-        setup=dict(stress=Stress(sigma2=10.0), b=5.0, duration=20.0, seed=2),
-        predict=True,
-    )
-
-
-def _damping_spec(rng: np.random.Generator) -> Question:
-    base = Stress(sigma2=10.0)  # mode 1 at 20 MPa with ζ = 2 %; mode 2 at 15 Hz, 10 MPa
-    zd = pick(rng, (0.04, 0.05, 0.06, 0.08))
-    curve = Curve()
-
-    def miles(zeta: float) -> float:
-        return base.sigma1 * math.sqrt(base.zeta1 / zeta)
-
-    def life(zeta: float, sigma: float) -> float:
-        return 1 / dirlik_damage(Stress(base.f1, zeta, sigma, base.f2, base.zeta2, base.sigma2), curve) / DAY
-
-    sd = round(miles(zd), 1)
-    target = rounded(life(zd, sd) / 1.1, 2)
-    most = rounded(1.25 * zd, 2)
-    lo, hi = base.zeta1, zd
-    for _ in range(30):
-        mid = 0.5 * (lo + hi)
-        lo, hi = (mid, hi) if life(mid, miles(mid)) < target else (lo, mid)
-
-    def goal(t: FatigueTrial):
-        s = t.stress
-        follows = abs(s.sigma1 / miles(s.zeta1) - 1) <= 0.015
-        return (
-            kept("Mode 1's frequency", s.f1, base.f1, "Hz"),
-            kept("Mode 2's frequency", s.f2, base.f2, "Hz"),
-            kept("Mode 2's ζ", s.zeta2, base.zeta2),
-            kept("Mode 2's RMS", s.sigma2, base.sigma2, "MPa"),
-            kept("The slope", t.b, curve.b),
-            kept("S<sub>ref</sub>", t.s_ref, curve.s_ref, "MPa"),
-            kept("N_ref", t.n_ref, curve.n_ref, "cycles"),
-            Requirement(
-                f"Mode 1's RMS follows its damping: 20 √(0.02/ζ₁) = {number(miles(s.zeta1))} MPa",
-                f"{number(s.sigma1)} MPa",
-                follows,
-            ),
-            at_most("Mode 1's ζ", s.zeta1, most),
-            at_least("Dirlik's life", life(s.zeta1, s.sigma1), target, "days"),
-        )
-
-    return Question(
-        f"A welded detail (slope 3, 80 MPa at two million cycles) sees a 2 Hz mode at 20 MPa RMS with ζ = 0.02 and a "
-        f"15 Hz mode at 10 MPa. Damping added to the 2 Hz mode lowers its RMS as 1/√ζ (Miles), its peak's "
-        f"area the same over a wider band. Choose its ζ, no more than {number(most)}, and set its RMS to match, so "
-        f"that Dirlik's life is {number(target, 2)} days or more.",
-        0,
-        f"σ₁ = 20 √(0.02/ζ₁). The damage would fall as ζ<sup>−1.5</sup> for mode 1 alone, but the 15 Hz mode's "
-        f"cycles don't change, so the returns diminish: ζ₁ from about {number(hi)} meets it (ζ₁ = {sig(zd, 6)} gives "
-        f"σ₁ = {sig(sd, 6)} MPa and {number(life(zd, sd))} days).",
-        setup=dict(stress=base, tab=TAB_DAMAGE),
-        goal=goal,
-        design=dict(stress=Stress(base.f1, zd, sd, base.f2, base.zeta2, base.sigma2), tab=TAB_DAMAGE),
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "fatigue_page", f"See {page_link('fatigue_page', anchor, section)}.", make)
-    for key, title, anchor, section, make in (
-        ("basquin", "Cycles to failure", "sn", "The S–N curve", _basquin),
-        ("miner", "Miner's sum", "miner", "Miner's rule", _miner),
-        ("narrow-life", "A narrow band's life", "spectral", "Damage from the PSD", _narrow_life),
-        ("rainflow", "Rainflow by hand", "rainflow", "Rainflow counting", _rainflow),
-        ("overload", "A higher stress", "sn", "The S–N curve", _overload),
-        ("second-mode", "Predict: a second mode", "spectral", "Damage from the PSD", _second_mode),
-        ("steep-slope", "Predict: a steep curve", "sn", "The S–N curve", _steep_slope),
-        ("short-record", "Predict: a short record", "record", "The record", _short_record),
-        ("damping-spec", "Spec: damping for a life", "spectral", "Damage from the PSD", _damping_spec),
-    )
-)
-
-TIPS = {
-    "f": "<p>A resonance in the stress response: its frequency.</p>",
-    "zeta": "<p>Its damping ratio: the band's width.</p>",
-    "sigma": "<p>Its RMS stress (0: leave this peak out).</p>",
-    "b": "<p>The S–N curve's slope: N ∝ S<sup>−b</sup>. About 3 for welded joints, 5 to 10 for smooth machined "
-    "parts.</p>",
-    "s_ref": "<p>The stress range the detail survives for N<sub>ref</sub> cycles (a weld detail's category).</p>",
-    "n_ref": "<p>The cycles that go with S<sub>ref</sub>.</p>",
-    "duration": "<p>How long a record to synthesize and count.</p>",
-    "seed": "<p>The random phases' seed.</p>",
+DASH, DOT = QtCore.Qt.PenStyle.DashLine, QtCore.Qt.PenStyle.DotLine
+TAB_EVERY = 10  # frames between redraws of the Ranges and Damage tabs while it runs
+# what each grip sets (the boxes' fields): e times every `per` display units dragged, within the box's range
+GRIPS = {
+    "arm": Grip("arm", 0.2, 20.0, per=0.4),
+    "payload": Grip("payload", 0.1, 20.0, per=0.4),
+    "k_arm": Grip("k_arm", 20.0, 5000.0, per=0.3),
+    "k_mount": Grip("k_mount", 2.0, 5000.0, per=0.3),
+    "zeta": Grip("zeta", 0.5, 20.0, per=0.3),
 }
-PSD_TIP = "<p>The stress PSD (one-sided, MPa²/Hz).</p>"
-RF_TIP = (
-    "<p>The three-point (ASTM) rainflow count of the record's first reversals, a step at a time: each reversal "
-    "is read onto a stack; when the last range X is at least the one before it, Y, the stress has gone over Y "
-    "and back, and Y is counted (a full cycle, or half when it holds the record's start). What's left at the end "
-    "counts as half cycles. Red lines join a full cycle's two reversals, dashed ones a half's.</p>"
-)
-RECORD_TIP = "<p>The start of the synthesized record, with the reversals rainflow counts.</p>"
-RANGES_TIP = (
-    "<p>The record's rainflow ranges as a density (bars), Rayleigh's (narrow-band) and Dirlik's "
-    "range distributions.</p>"
-)
-DAMAGE_TIP = "<p>Where the damage comes from: each distribution times S<sup>b</sup>, normalized, against the range.</p>"
-SN_TIP = "<p>The S–N curve (log–log) and the record's largest rainflow ranges against the cycles they took.</p>"
-
-NOTES_HTML = load_notes("fatigue", figures=fatigue_figures.FIGURES, trials=trials_html(TRIALS))
+HANDLES = {("mass", 0): "arm", ("mass", 1): "payload", ("stiffness", 0): "k_arm", ("stiffness", 1): "k_mount"}
 
 
-class FatiguePage(QtWidgets.QWidget):
-    """Controls on the left, the PSD and the record in the center, the distributions on the right."""
+def _field(name: str, i: int) -> str:
+    """The state's field a chain grip sets (both dampers set the one damping ratio)."""
+    return "zeta" if name == "damping" else HANDLES[(name, i)]
 
+
+class FatiguePage(QtWidgets.QWidget, LivePage):
+    """The shaking and the bracket on the left; the bracket shaking, its free body, the stress and the readout in
+    the center; the Rainflow, Ranges, Damage and Theory tabs on the right."""
+
+    PLAYED_AFTER = 3.0
     follows_chain = False  # MainWindow: this page has its own model, not the chain
+
+    def transport(self) -> Transport:
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.stress = Stress()
-        self.curve = Curve()
-        self.rec: Record | None = None
+        self.running = False
+        self._handled_at: float | None = None
+        self._loading = False
+        self._grip_start = 0.0
+        self._frames = 0  # since the Ranges or Damage tab was last drawn
+        self._read = -1  # the reversals read when the Rainflow tab was last drawn
+        self.bindings = Bindings(FatigueState, self)
+        self.state = OPENING
+        self.live = view.live(OPENING)
+        self.arrows_scale = ArrowScale(room=1.0)
+
+        # --- left: the shaking, the bracket, the Things to try, the challenge
+        shakebox = Form("The shaking")
+        self.level = shakebox.number("Level:", 0.001, 1.0, 0.02, 3, " g²/Hz", TIPS["level"])
+        band = note_label()
+        band.setText("Flat from 10 to 250 Hz, at the bracket's base.")
+        shakebox.row(band)
+
+        bracketbox = Form("The bracket")
+        self.arm = bracketbox.number("Bracket:", 0.2, 20.0, 2.0, 2, " kg", TIPS["arm"])
+        self.payload = bracketbox.number("Payload:", 0.1, 20.0, 1.0, 2, " kg", TIPS["payload"])
+        self.k_arm = bracketbox.number("Root:", 20.0, 5000.0, 400.0, 0, " kN/m", TIPS["k_arm"])
+        self.k_mount = bracketbox.number("Mount:", 2.0, 5000.0, 40.0, 1, " kN/m", TIPS["k_mount"])
+        self.zeta = bracketbox.number("Damping:", 0.5, 20.0, 2.0, 1, " %", TIPS["zeta"])
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Each sets up the stress, the S–N curve and the record to show one idea from the Theory tab.</p>",
+            "<p>Setups to come back to, started at once. Once you've handled the bracket, some ask you to predict "
+            "what you'll see first.</p>",
             predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
         )
         self.trials.picked.connect(self.load_trial)
+        self.challenge = ChallengeBox(self, PROBLEMS)
 
-        st = Form("Stress PSD")
-        self.f1 = st.number("Peak 1 at:", 0.1, 1000.0, 2.0, 2, " Hz", TIPS["f"])
-        self.zeta1 = st.number("its ζ:", 0.001, 0.9, 0.02, 3, "", TIPS["zeta"])
-        self.sigma1 = st.number("its RMS:", 0.0, 1000.0, 20.0, 1, " MPa", TIPS["sigma"])
-        self.f2 = st.number("Peak 2 at:", 0.1, 1000.0, 15.0, 2, " Hz", TIPS["f"])
-        self.zeta2 = st.number("its ζ:", 0.001, 0.9, 0.02, 3, "", TIPS["zeta"])
-        self.sigma2 = st.number("its RMS:", 0.0, 1000.0, 0.0, 1, " MPa", TIPS["sigma"])
-        self.stress_info = note_label()
-        st.row(self.stress_info)
+        left = QtWidgets.QWidget()
+        lv = QtWidgets.QVBoxLayout(left)
+        for w in (shakebox, bracketbox, self.trials, self.challenge):
+            lv.addWidget(w)
+        lv.addStretch(1)
 
-        sn = Form("S–N curve")
-        self.b = sn.number("Slope b:", 1.0, 20.0, 3.0, 1, "", TIPS["b"])
-        self.s_ref = sn.number("Range S<sub>ref</sub>:", 1.0, 2000.0, 80.0, 1, " MPa", TIPS["s_ref"])
-        self.n_ref = sn.number("at N<sub>ref</sub>:", 1e3, 1e9, 2e6, 0, " cycles", TIPS["n_ref"])
+        # --- center: the bracket and its free body, the run, the stress, the readout
+        self.chain_view = RandomChainView()
+        self.chain_view.setAccessibleName("The bracket and its payload, shaken as it runs")
+        self.chain_view.setToolTip(CHAIN_TIP)
+        self.chain_view.setMinimumHeight(150)
+        self.chain_view.grip_taken.connect(self._on_grip_taken)
+        self.chain_view.grip_moved.connect(self._on_grip_moved)
+        self.chain_view.set_masses(self.live.random.system.masses)
+        self.chain_view.watch("spring", 0)
+        self.free_body = FreeBodyView(name="The forces on the bracket", tip=FORCES_TIP)
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, SPEEDS)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Back to rest at t = 0, the count emptied, the bracket as it is.</p>")
+        self.reset_button.clicked.connect(self.reset)
 
-        rec = Form("Record")
-        self.duration = rec.number("Length:", 5.0, 3600.0, 600.0, 0, " s", TIPS["duration"])
-        self.seed = rec.number("Seed:", 1, 9999, 1, 0, "", TIPS["seed"])
+        self.trace_plot = plot("Root stress", "MPa", "Time", "s", height=140)
+        self.trace_plot.setToolTip(TRACE_TIP)
+        self.trace_plot.setMouseEnabled(x=False, y=False)
+        self.trace_plot.enableAutoRange(x=False)
+        self.stress_item = pg.PlotDataItem()
+        self.trace_plot.addItem(self.stress_item)
+        self.sigma_lines = [pg.InfiniteLine(angle=0, movable=False) for _ in range(2)]
+        for line in self.sigma_lines:
+            self.trace_plot.addItem(line)
+        self.trace_y = SteadyRange(self.trace_plot, "y")
+        self.marks = ChangeMarks(self.trace_plot)
+        self.scrub = Scrub(self.trace_plot)
+        self.scrub.scrubbed.connect(self._on_scrubbed)
+        decimate(self.trace_plot)
+        self.readout = LiveLabel(wrap=True)
+        self.readout.setMinimumHeight(3 * self.readout.fontMetrics().lineSpacing())
 
-        connect_all(
-            (self.f1, self.zeta1, self.sigma1, self.f2, self.zeta2, self.sigma2, self.duration, self.seed),
-            self._on_stress,
-        )
-        connect_all((self.b, self.s_ref, self.n_ref), self._on_curve)
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        body = QtWidgets.QHBoxLayout()
+        body.addWidget(self.chain_view, 3)
+        body.addWidget(self.free_body, 2)
+        cv.addLayout(body, 4)
+        cv.addLayout(row)
+        cv.addWidget(self.trace_plot, 3)
+        cv.addWidget(self.readout)
 
-        # --- center
-        self.psd_plot = plot("Stress PSD", "MPa²/Hz", "Frequency", "Hz", log_y=True, height=130)
-        self.psd_plot.setToolTip(PSD_TIP)
-        self.psd_item = pg.PlotDataItem()
-        self.psd_plot.addItem(self.psd_item)
-        self.rec_plot = plot("Stress", "MPa", "Time", "s", height=150)
-        self.rec_plot.setToolTip(RECORD_TIP)
-        self.rec_item = pg.PlotDataItem()
-        self.rev_item = pg.PlotDataItem(pen=None, symbol="o", symbolSize=5)
-        for item in (self.rec_item, self.rev_item):
-            self.rec_plot.addItem(item)
-        self.readout = readout_label()
+        # --- right: the Rainflow tab
+        self.rf_plot = plot("Stress", "MPa", "Reversal", None, height=300)
+        self.rf_plot.setToolTip(RAINFLOW_TIP)
+        self.rf_plot.setMouseEnabled(x=False, y=False)
+        add_legend(self.rf_plot.getPlotItem(), offset=(-10, 10))
+        self.rf_path = pg.PlotDataItem(symbol="o", symbolSize=5, name="reversals read")
+        self.rf_full = pg.PlotDataItem(connect="pairs", name="a full cycle counted")
+        self.rf_half = pg.PlotDataItem(connect="pairs", name="half a cycle")
+        self.rf_open = marker(13, name="still on the stack")
+        for item in (self.rf_path, self.rf_full, self.rf_half, self.rf_open):
+            self.rf_plot.addItem(item)
+        self.rf_note = LiveLabel(wrap=True)
+        rf_tab = QtWidgets.QWidget()
+        rv = QtWidgets.QVBoxLayout(rf_tab)
+        rv.addWidget(self.rf_plot)
+        rv.addWidget(self.rf_note)
 
-        # --- right
-        self.ranges_plot = plot("Density (1/MPa)", None, "Stress range S", "MPa", height=200)
+        # --- right: the Ranges tab
+        self.ranges_plot = plot("Density (per MPa)", None, "Stress range", "MPa", height=190)
         self.ranges_plot.setToolTip(RANGES_TIP)
         add_legend(self.ranges_plot.getPlotItem(), offset=(-10, 10))
-        self.hist_item = pg.PlotDataItem(name="record (rainflow)", stepMode="center", fillLevel=0)
-        self.ray_item = pg.PlotDataItem(name="Rayleigh (narrow band)")
+        self.counted_item = pg.PlotDataItem(stepMode="center", name="counted")
+        self.rayleigh_item = pg.PlotDataItem(name="Rayleigh (narrow band)")
         self.dirlik_item = pg.PlotDataItem(name="Dirlik")
-        for item in (self.hist_item, self.ray_item, self.dirlik_item):
+        for item in (self.counted_item, self.rayleigh_item, self.dirlik_item):
             self.ranges_plot.addItem(item)
-        self.dmg_plot = plot("Share of the damage (1/MPa)", None, "Stress range S", "MPa", height=200)
-        self.dmg_plot.setToolTip(DAMAGE_TIP)
-        add_legend(self.dmg_plot.getPlotItem(), offset=(-10, 10))
-        self.dhist_item = pg.PlotDataItem(name="record (rainflow)", stepMode="center", fillLevel=0)
-        self.dray_item = pg.PlotDataItem(name="Rayleigh (narrow band)")
-        self.ddirlik_item = pg.PlotDataItem(name="Dirlik")
-        for item in (self.dhist_item, self.dray_item, self.ddirlik_item):
-            self.dmg_plot.addItem(item)
-        self.sn_plot = plot("Stress range S", "MPa", "Cycles to failure N", None, log_x=True, log_y=True, height=200)
+        self.weighted_plot = plot("Share of the damage (per MPa)", None, "Stress range", "MPa", height=190)
+        self.weighted_plot.setToolTip(RANGES_TIP)
+        self.counted_w = pg.PlotDataItem(stepMode="center")
+        self.rayleigh_w = pg.PlotDataItem()
+        self.dirlik_w = pg.PlotDataItem()
+        for item in (self.counted_w, self.rayleigh_w, self.dirlik_w):
+            self.weighted_plot.addItem(item)
+        self.weighted_plot.setXLink(self.ranges_plot)
+        self.ranges_note = note_label()
+        ranges_tab = QtWidgets.QWidget()
+        gv = QtWidgets.QVBoxLayout(ranges_tab)
+        for w in (self.ranges_plot, self.weighted_plot, self.ranges_note):
+            gv.addWidget(w)
+
+        # --- right: the Damage tab
+        detail = Form("The detail's S–N curve")
+        self.b = detail.number("Slope b:", 2.0, 12.0, 3.0, 1, "", TIPS["b"])
+        self.s_ref = detail.number("Range at 2 million:", 10.0, 500.0, 80.0, 0, " MPa", TIPS["s_ref"])
+        self.sn_plot = plot("Stress range", "MPa", "Cycles", None, log_x=True, log_y=True, height=190)
         self.sn_plot.setToolTip(SN_TIP)
         add_legend(self.sn_plot.getPlotItem(), offset=(-10, 10))
         self.sn_item = pg.PlotDataItem(name="S–N curve")
-        self.cycles_item = pg.PlotDataItem(name="the record's cycles (count above S)")
-        for item in (self.sn_item, self.cycles_item):
+        self.spectrum_item = pg.PlotDataItem(name="counted, at least this range")
+        self.ref_item = marker(9)
+        for item in (self.sn_item, self.spectrum_item, self.ref_item):
             self.sn_plot.addItem(item)
-        self.tab_note = note_label()
+        self.damage_plot = plot("Miner's sum", None, "Time counted", "s", height=170)
+        self.damage_plot.setToolTip(DAMAGE_TIP)
+        add_legend(self.damage_plot.getPlotItem(), offset=(10, 10))
+        self.damage_item = pg.PlotDataItem(name="counted")
+        self.dirlik_line = pg.PlotDataItem(name="Dirlik")
+        self.narrow_line = pg.PlotDataItem(name="narrow band")
+        for item in (self.narrow_line, self.dirlik_line, self.damage_item):
+            self.damage_plot.addItem(item)
+        self.damage_note = note_label()
+        damage_tab = QtWidgets.QWidget()
+        dv = QtWidgets.QVBoxLayout(damage_tab)
+        for w in (detail, self.sn_plot, self.damage_plot, self.damage_note):
+            dv.addWidget(w)
 
-        # --- right: rainflow a step at a time
-        self.rf_plot = plot("Stress", "MPa", "Reversal", None, height=220)
-        self.rf_plot.setToolTip(RF_TIP)
-        add_legend(self.rf_plot.getPlotItem(), offset=(-10, 10))
-        self.rf_path = pg.PlotDataItem()
-        self.rf_full = pg.PlotDataItem(connect="finite", name="full cycles (1)")
-        self.rf_half = pg.PlotDataItem(connect="finite", name="half cycles (½)")
-        self.rf_last = pg.PlotDataItem()
-        self.rf_points = pg.PlotDataItem(pen=None, symbol="o", symbolSize=6)
-        self.rf_stack = pg.PlotDataItem(pen=None, symbol="o", symbolSize=13, name="on the stack")
-        for item in (self.rf_path, self.rf_full, self.rf_half, self.rf_last, self.rf_points, self.rf_stack):
-            self.rf_plot.addItem(item)
-        self.rf_back = QtWidgets.QPushButton("◀ Back")
-        self.rf_step = QtWidgets.QPushButton("Step ▶")
-        self.rf_play = RunButton()  # the run bar's Start while the tab shows (#409 U-16)
-        self.rf_play.toggled.connect(self._rf_run)
-        self.rf_reset = QtWidgets.QPushButton("Start over")
-        for button, slot in (
-            (self.rf_back, self._rf_back),
-            (self.rf_step, self._rf_forward),
-            (self.rf_reset, self._rf_start_over),
-        ):
-            button.setToolTip(RF_TIP)
-            button.clicked.connect(slot)
-        self.rf_play.setToolTip(RF_TIP)
-        rf_bar = QtWidgets.QWidget()
-        bar = FlowLayout(rf_bar)
-        bar.setContentsMargins(0, 0, 0, 0)
-        for button in (self.rf_back, self.rf_step, self.rf_play, self.rf_reset):
-            bar.addWidget(button)
-        self.rf_note = note_label()
-        self.rf_tally = readout_label()
-        self.rf_timer = QtCore.QTimer(self)
-        self.rf_timer.setInterval(RF_MS)
-        self.rf_timer.timeout.connect(self._rf_tick)
-        self.rf_p = np.zeros(0)  # the reversals counted
-        self.rf_steps: list[RainflowStep] = []
-        self.rf_k = 0  # steps taken
-
-        self.notes = theory(NOTES_HTML)
+        self.notes = NotesBrowser()
+        self.notes.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
-        self.tabs.addTab(column(rf_bar, self.rf_plot, self.rf_note, self.rf_tally, stretch=False), "Rainflow")
-        self.tabs.addTab(column(self.ranges_plot, stretch=False), "Ranges")
-        self.tabs.addTab(column(self.dmg_plot, stretch=False), "Damage by range")
-        self.tabs.addTab(column(self.sn_plot, stretch=False), "S–N curve")
+        self.tabs.addTab(ColumnScroll(rf_tab), "Rainflow")
+        self.tabs.addTab(ColumnScroll(ranges_tab), "Ranges")
+        self.tabs.addTab(ColumnScroll(damage_tab), "Damage")
         self.tabs.addTab(self.notes, "Theory")
-        self.tabs.currentChanged.connect(self._draw_tab)
-        right = QtWidgets.QWidget()
-        rv = QtWidgets.QVBoxLayout(right)
-        rv.setContentsMargins(0, 0, 0, 0)
-        rv.addWidget(self.tabs, 1)
-        rv.addWidget(self.tab_note)
+        self.tabs.currentChanged.connect(self._on_tab)
 
-        three_panes(
-            self,
-            column(self.trials, st, sn, rec),
-            stack((self.psd_plot, 2), (self.rec_plot, 3), (self.readout, 0)),
-            right,
-        )
+        three_panes(self, left, centre, self.tabs, sizes=(280, 700, 620))
+
+        b = self.bindings
+        b.bind("speed", self.speed, choices=SPEEDS)
+        for name, widget in (
+            ("level", self.level),
+            ("arm", self.arm),
+            ("payload", self.payload),
+            ("k_arm", self.k_arm),
+            ("k_mount", self.k_mount),
+            ("zeta", self.zeta),
+            ("b", self.b),
+            ("s_ref", self.s_ref),
+            ("tab", self.tabs),
+        ):
+            b.bind(name, widget)
+        b.changed.connect(self._on_field)
+
+        self.loop = FrameLoop(self, "Fatigue", self._tick, self._runs, self._sim_t)
+        self._setup(OPENING, start=False)
         self.apply_theme()
-        self._on_stress()
 
-    # ------------------------------------------------------------- inputs
+    # ------------------------------------------------------------- the state
+    def _read_state(self) -> FatigueState:
+        return self.bindings.read(self.state)
+
+    def practice_state(self) -> FatigueState:
+        """The page's settings, as a setup: what a practice spec checks, and Defaults puts back."""
+        return replace(self._read_state(), name="", note="", predict=None)
+
     def load_trial(self, index: int) -> None:
         self.apply_trial(TRIALS[index])
 
+    def apply_trial(self, t: FatigueState) -> None:
+        """A Thing to try: set up as it says, and running."""
+        self._setup(t, start=True)
+        self.trials.show_note(t.note)
+
     def load_setup(self, setup: dict) -> None:
-        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
-        self.apply_trial(FatigueTrial("", "", **setup))
+        """A practice problem's setup (or Defaults'): set up as it says, at rest."""
+        self.trials.combo.unpick()
+        self._setup(FatigueState("", "", **setup), start=False)
 
-    def practice_state(self) -> FatigueTrial:
-        """The page's settings, as a trial: what a practice spec checks."""
-        return FatigueTrial(
-            "",
-            "",
-            Stress(
-                self.f1.value(),
-                self.zeta1.value(),
-                self.sigma1.value(),
-                self.f2.value(),
-                self.zeta2.value(),
-                self.sigma2.value(),
-            ),
-            self.b.value(),
-            self.duration.value(),
-            int(self.seed.value()),
-            self.tabs.currentIndex(),
-            self.s_ref.value(),
-            self.n_ref.value(),
-        )
-
-    def apply_trial(self, t: FatigueTrial) -> None:
-        s = t.stress
-        for box, value in (
-            (self.f1, s.f1),
-            (self.zeta1, s.zeta1),
-            (self.sigma1, s.sigma1),
-            (self.f2, s.f2),
-            (self.zeta2, s.zeta2),
-            (self.sigma2, s.sigma2),
-            (self.b, t.b),
-            (self.s_ref, t.s_ref),
-            (self.n_ref, t.n_ref),
-            (self.duration, t.duration),
-            (self.seed, t.seed),
-        ):
-            set_quietly(box, value)
-        if t.note:
-            self.trials.show_note(t.note)
-        self.tabs.setCurrentIndex(t.tab)
-        self._on_stress()
-
-    def _on_stress(self) -> None:
-        self.stress = Stress(
-            self.f1.value(),
-            self.zeta1.value(),
-            self.sigma1.value(),
-            self.f2.value(),
-            self.zeta2.value(),
-            self.sigma2.value(),
-        )
-        if not self.stress.peaks():
-            self.rec = None
-        else:
-            self.rec = record(self.stress, self.duration.value(), int(self.seed.value()))
-        self._rf_load()
-        self._on_curve()
-
-    def _on_curve(self) -> None:
-        self.curve = Curve(self.b.value(), self.s_ref.value(), self.n_ref.value())
+    def _setup(self, t: FatigueState, start: bool) -> None:
+        """Set up as `t` says: a new run from rest, waiting or going."""
+        self._loading = True
+        self.bindings.write(t)
+        self._loading = False
+        self.state = t
+        self.live = view.live(t)
+        self.chain_view.set_masses(self.live.random.system.masses)
+        self.arrows_scale.reset()
+        self._handled_at = None
+        self._stop()
+        if start:
+            self._run(True)
         self.redraw()
 
-    # ------------------------------------------------------------- rainflow, a step at a time
-    def _rf_load(self) -> None:
-        """The record's first reversals, counted from the start."""
-        self._rf_stop(rest=True)
-        self.rf_p = reversals(self.rec.x)[:RF_SHOW] if self.rec is not None else np.zeros(0)
-        self.rf_steps = rainflow_steps(self.rf_p)
-        self.rf_k = 0
+    # ------------------------------------------------------------- what the reader changes
+    def _handled(self) -> None:
+        if self._handled_at is None:
+            self._handled_at = self.live.t
 
-    def _rf_go(self, k: int) -> None:
-        self.rf_k = min(max(k, 0), len(self.rf_steps))
-        self._draw_rainflow()
-
-    def _rf_forward(self) -> None:
-        self._rf_go(self.rf_k + 1)
-
-    def _rf_back(self) -> None:
-        self._rf_stop()
-        self._rf_go(self.rf_k - 1)
-
-    def _rf_start_over(self) -> None:
-        self._rf_stop(rest=True)
-        self._rf_go(0)
-
-    def _rf_run(self, on: bool) -> None:
-        """Start (from the first step, if it had counted them all), Pause or Resume the count."""
-        if not on:
-            self.rf_timer.stop()
+    def _on_field(self, field: str) -> None:
+        if self._loading:
             return
-        if self.rf_k >= len(self.rf_steps):
-            self.rf_k = 0
-        self.rf_timer.start()
-        self._rf_tick()
+        self.state = self._read_state()
+        if field in ("speed", "tab"):
+            self._draw_tab()
+            return
+        self._handled()
+        view.configure(self.live, self.state)
+        self.chain_view.set_masses(self.live.random.system.masses)
+        self.redraw()
 
-    def _rf_tick(self) -> None:
-        self._rf_forward()
-        if self.rf_k >= len(self.rf_steps):
-            self._rf_stop(rest=True)  # counted to the end: Start counts again
+    def _box(self, field: str) -> QtWidgets.QDoubleSpinBox:
+        return {
+            "arm": self.arm,
+            "payload": self.payload,
+            "k_arm": self.k_arm,
+            "k_mount": self.k_mount,
+            "zeta": self.zeta,
+        }[field]
 
-    def _rf_stop(self, rest: bool = False) -> None:
-        """The count held where it is (Resume carries on), or back at Start (`rest`)."""
-        self.rf_timer.stop()
-        if rest:
-            self.rf_play.rest()
-        else:
-            self.rf_play.set_running(False)
+    def _on_grip_taken(self, name: str, i: int) -> None:
+        self._grip_start = self._box(_field(name, i)).value()
 
-    def transport(self) -> Transport | None:
-        """The run bar plays the rainflow count while its tab shows; nothing else on the page moves."""
-        if self.tabs.currentIndex() != 0:
-            return None
-        return Transport(self.rf_play, self.rf_reset, label="Rainflow")
+    def _on_grip_moved(self, name: str, i: int, distance: float) -> None:
+        field = _field(name, i)
+        self._box(field).setValue(GRIPS[field].dragged(self._grip_start, distance))  # through the box: live
 
-    def hideEvent(self, event) -> None:
-        self._rf_stop()
-        super().hideEvent(event)
+    # ------------------------------------------------------------- the run
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
 
-    def _draw_rainflow(self) -> None:
-        p, steps, k = self.rf_p, self.rf_steps, self.rf_k
-        idx = np.arange(1, p.size + 1)  # reversals numbered from 1
-        self.rf_path.setData(idx, p)
-        self.rf_points.setData(idx, p)
-        done = steps[:k]
-        lines: dict[float, tuple[list[float], list[float]]] = {1.0: ([], []), 0.5: ([], [])}
-        for st in done:
-            if st.count:
-                xs, ys = lines[st.count]
-                xs += [st.pair[0] + 1, st.pair[1] + 1, np.nan]
-                ys += [p[st.pair[0]], p[st.pair[1]], np.nan]
-        self.rf_full.setData(*lines[1.0])
-        self.rf_half.setData(*lines[0.5])
-        now = done[-1] if done else None
-        stack = list(now.stack) if now else []
-        self.rf_stack.setData(np.array(stack, dtype=float) + 1, p[stack])
-        if now and now.count:
-            self.rf_last.setData([now.pair[0] + 1, now.pair[1] + 1], [p[now.pair[0]], p[now.pair[1]]])
-        else:
-            self.rf_last.setData([], [])
-        self.rf_plot.setXRange(0.5, max(p.size, 2) + 0.5, padding=0)
-        self.rf_back.setEnabled(k > 0)
-        self.rf_step.setEnabled(k < len(steps))
-        self.rf_note.setText(self._rf_text(now, k == len(steps)))
-        full = sum(1 for st in done if st.count == 1.0)
-        half = sum(1 for st in done if st.count == 0.5)
-        counted = sorted((st.range for st in done if st.count), reverse=True)
-        shown = ", ".join(f"{sig(r)}" for r in counted[:8]) + (" …" if len(counted) > 8 else "")
-        self.rf_tally.setText(
-            f"Step {k} of {len(steps)}. Counted: {full} full and {half} half cycles"
-            + (f": ranges {shown} MPa." if counted else ".")
-        )
+    def _stop(self) -> None:
+        self.running = False
+        self.run_button.rest()
+        self.scrub.hide()
 
-    def _rf_text(self, st: RainflowStep | None, end: bool) -> str:
-        p = self.rf_p
-        if st is None:
-            return (
-                f"The record's first {p.size} reversals (its peaks and valleys). Step through the three-point count: "
-                "each reversal goes on a stack, and the last three on it are compared."
-            )
-        stack = ", ".join(str(i + 1) for i in st.stack)
-        if st.read >= 0:
-            text = f"Read reversal {st.read + 1} ({sig(p[st.read])} MPa). Stack: {stack}."
-            if math.isfinite(st.X):
-                text += (
-                    f" X = {sig(st.X)} (the last two) is less than Y = {sig(st.Y)} (the two before): nothing closes yet."
-                    if st.X < st.Y
-                    else f" X = {sig(st.X)} ≥ Y = {sig(st.Y)}: the range Y has been passed, so it closes."
-                )
-            return text
-        a, b = st.pair[0] + 1, st.pair[1] + 1
-        if math.isnan(st.X):
-            return (
-                f"The end of the record: what's left on the stack counts as half cycles, one between each pair. "
-                f"Reversals {a} to {b}: {sig(st.range)} MPa, ½." + (" Done." if end else "")
-            )
-        if st.count == 0.5:
-            return (
-                f"Y ({sig(st.range)} MPa, reversals {a} to {b}) starts at the first reversal: half a cycle, ½, and the "
-                f"first one leaves the stack. Stack: {stack}."
-            )
-        return (
-            f"Y ({sig(st.range)} MPa, reversals {a} to {b}) is a full cycle, counted 1: the stress went from {a} to "
-            f"{b} and back past it. Both leave the stack. Stack: {stack}."
-        )
+    def reset(self) -> None:
+        """Back to rest at t = 0, the count emptied, the bracket as it is, waiting."""
+        self.live.reset()
+        self.arrows_scale.reset()
+        self.trace_y.reset()
+        self._stop()
+        self.redraw()
+
+    def frame_context(self) -> str:
+        return f"{sig(self._speed())}×, tab {self.tabs.currentIndex()}"
+
+    def _show_scrub(self) -> None:
+        tr = self.live.random.trace
+        if tr.size > 1:
+            end = float(tr.t[tr.size - 1])
+            first, last = view.trace(self.live).span
+            self.scrub.show(end, max(float(tr.t[0]), end - (last - first)))
+
+    def _on_scrubbed(self, t: float) -> None:
+        d = view.picture_at(self.live, t)
+        self.chain_view.update_state(d.x, d.peak, d.force, d.target, d.force_scale, d.ground)
+        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
         c = colors
-        self.psd_item.setPen(pg.mkPen(c.mass[0], width=2))
-        self.rec_item.setPen(pg.mkPen(c.mass[0], width=1.2))
-        self.rev_item.setSymbolBrush(pg.mkBrush(c.force))
-        self.rev_item.setSymbolPen(None)
-        for hist in (self.hist_item, self.dhist_item):
-            hist.setPen(pg.mkPen(c.grey, width=1))
-            hist.setBrush(pg.mkBrush(c.band_shade))
-        for item, color in (
-            (self.ray_item, c.mass[1]),
-            (self.dray_item, c.mass[1]),
-            (self.dirlik_item, c.mass[2]),
-            (self.ddirlik_item, c.mass[2]),
-        ):
-            item.setPen(pg.mkPen(color, width=2))
+        self.chain_view.apply_theme()
+        self.free_body.apply_theme()
+        self.marks.apply_theme()
+        self.scrub.apply_theme()
+        self.stress_item.setPen(pg.mkPen(c.mass[0], width=1.5))
+        for line in self.sigma_lines:
+            line.setPen(pg.mkPen(c.fit, width=1.2, style=DASH))
+        self.rf_path.setPen(pg.mkPen(c.mass[0], width=1.5))
+        self.rf_path.setSymbolBrush(pg.mkBrush(c.mass[0]))
+        self.rf_path.setSymbolPen(None)
+        self.rf_full.setPen(pg.mkPen(c.force, width=2.5))
+        self.rf_half.setPen(pg.mkPen(c.force, width=1.5, style=DASH))
+        mark(self.rf_open, c.strong)
+        self.counted_item.setPen(pg.mkPen(c.mass[0], width=2))
+        self.counted_w.setPen(pg.mkPen(c.mass[0], width=2))
+        self.rayleigh_item.setPen(pg.mkPen(c.mass[2], width=1.5, style=DOT))
+        self.rayleigh_w.setPen(pg.mkPen(c.mass[2], width=1.5, style=DOT))
+        self.dirlik_item.setPen(pg.mkPen(c.strong, width=1.5, style=DASH))
+        self.dirlik_w.setPen(pg.mkPen(c.strong, width=1.5, style=DASH))
         self.sn_item.setPen(pg.mkPen(c.strong, width=2))
-        self.cycles_item.setPen(pg.mkPen(c.force, width=2))
-        self.rf_path.setPen(pg.mkPen(c.faint, width=1.5))
-        self.rf_full.setPen(pg.mkPen(c.force, width=3))
-        self.rf_half.setPen(pg.mkPen(c.mass[1], width=3, style=QtCore.Qt.PenStyle.DashLine))
-        self.rf_last.setPen(pg.mkPen(c.strong, width=5))
-        self.rf_points.setSymbolBrush(pg.mkBrush(c.mass[0]))
-        self.rf_points.setSymbolPen(None)
-        self.rf_stack.setSymbolBrush(None)
-        self.rf_stack.setSymbolPen(pg.mkPen(c.strong, width=2))
-        if hasattr(self, "notes"):
-            self.redraw()
+        self.spectrum_item.setPen(pg.mkPen(c.mass[0], width=2))
+        mark(self.ref_item, c.strong, filled=True)
+        self.damage_item.setPen(pg.mkPen(c.mass[0], width=2))
+        self.dirlik_line.setPen(pg.mkPen(c.strong, width=1.5, style=DASH))
+        self.narrow_line.setPen(pg.mkPen(c.mass[2], width=1.5, style=DOT))
+        self.redraw()
 
+    @coalesce.coalesced(covers=("_draw_tab",))
     def redraw(self) -> None:
-        self._draw_main()
+        """Everything the page shows, at once (a setup, a change, a theme)."""
+        self.trace_y.reset()
+        self._draw_moving()
         self._draw_tab()
         settle_plots(self)
 
-    def _draw_main(self) -> None:
-        s, rec = self.stress, self.rec
-        if rec is None:
-            for item in (self.psd_item, self.rec_item, self.rev_item):
-                item.setData([], [])
-            self.readout.setText("Give a peak an RMS stress.")
-            self.stress_info.setText("")
-            return
-        f = s.grid()
-        G = s.psd(f)
-        keep = G > G.max() * 1e-8
-        self.psd_item.setData(f[keep], G[keep])
-        r = rates(s)
-        self.stress_info.setText(
-            f"σ = {sig(r.sigma)} MPa; {sig(r.nu0)} up-crossings and {sig(r.nup)} peaks a second; α<sub>i</sub> = {r.alpha2:.2f}."
-        )
-        span = min(SHOWN / min(p[0] for p in s.peaks()), rec.duration)
-        n = int(np.searchsorted(rec.t, span))
-        t, x = rec.t[:n], rec.x[:n]
-        self.rec_item.setData(t, x)
-        d = np.diff(x)
-        idx = np.nonzero(d[:-1] * d[1:] < 0)[0] + 1
-        self.rev_item.setData(t[idx], x[idx])
-        self.rec_plot.setXRange(0.0, span, padding=0)
+    def _draw_live(self, frame: bool = False) -> None:
+        self._draw_moving()
+        self._frames += 1
+        tab = self.tabs.currentIndex()
+        if tab == view.TAB_RAINFLOW and self.live.rainflow.read != self._read:
+            self._draw_tab()
+        elif tab in (view.TAB_RANGES, view.TAB_DAMAGE) and (not frame or self._frames >= TAB_EVERY):
+            self._draw_tab()
 
-        c = self.curve
-        nb, dk, rf = narrow_band_damage(s, c), dirlik_damage(s, c), rec.damage_rate(c)
-        cycles = float(np.sum(rec.counts))
-        self.readout.setText(
-            f"Record: {sig(rec.duration, 4)} s, {len(reversals(rec.x))} reversals, {sig(cycles, 4)} rainflow cycles. "
-            f"Damage a second, and the life: rainflow {sig(rf)} ({life_text(rf)}); narrow band {sig(nb)} "
-            f"({life_text(nb)}, {nb / rf:.2f} × rainflow); Dirlik {sig(dk)} ({life_text(dk)}, {dk / rf:.2f} × "
-            "rainflow)."
-        )
+    def _draw_moving(self) -> None:
+        """The bracket, the free body, the stress, the clock and the readout."""
+        live = self.live
+        d = view.chain_drawing(live)
+        self.chain_view.update_state(d.x, d.peak, d.force, d.target, d.force_scale, d.ground)
+        self.free_body.show(view.free_body(live, self.arrows_scale))
+        self.clock.setText(f"t = {sig(live.t, 4)} s")
+        tv = view.trace(live)
+        self.stress_item.setData(*tv.stress)
+        for line, k in zip(self.sigma_lines, (1, -1), strict=True):
+            line.setValue(k * tv.sigma)
+        self.trace_plot.setXRange(*tv.span, padding=0)
+        self.trace_y.fit(-3.5 * tv.sigma, 3.5 * tv.sigma)
+        self.marks.draw(list(live.edits), tv.span[0])
+        self.readout.setText(view.readout(live))
+
+    def _on_tab(self, _index: int) -> None:
+        self._draw_tab()
 
     @coalesce.coalesced
     def _draw_tab(self) -> None:
-        rec, s, c = self.rec, self.stress, self.curve
+        self._frames = 0
         i = self.tabs.currentIndex()
-        if rec is None or i > TAB_SN:
-            return
-        if i == TAB_RAINFLOW:
+        if i == view.TAB_RAINFLOW:
             self._draw_rainflow()
-            self.tab_note.setText("")
-            return
-        sigma = rates(s).sigma
-        top = max(float(rec.ranges.max()), 6 * sigma)
-        S = np.linspace(0.0, top, 600)
-        edges = np.linspace(0.0, top, BINS + 1)
-        counts, _ = np.histogram(rec.ranges, edges, weights=rec.counts)
-        width = edges[1] - edges[0]
-        total = float(np.sum(rec.counts))
-        if i == TAB_RANGES:
-            self.hist_item.setData(edges, counts / (total * width))
-            self.ray_item.setData(S, rayleigh_range_pdf(s, S))
-            self.dirlik_item.setData(S, dirlik_range_pdf(s, S))
-            self.ranges_plot.setXRange(0.0, top, padding=0)
-            self.tab_note.setText(
-                "Rayleigh's ranges are one hump at 2σ√2 (the narrow-band assumption); the "
-                "record's and Dirlik's have small ranges too, from the ripples."
-            )
-        elif i == TAB_DAMAGE:
-            b = c.b
-            mids = 0.5 * (edges[1:] + edges[:-1])
-            share = counts * mids**b
-            self.dhist_item.setData(edges, share / (np.sum(share) * width) if share.sum() else share)
-            for item, pdf in ((self.dray_item, rayleigh_range_pdf(s, S)), (self.ddirlik_item, dirlik_range_pdf(s, S))):
-                w = pdf * S**b
-                item.setData(S, w / np.trapezoid(w, S))
-            self.dmg_plot.setXRange(0.0, top, padding=0)
-            biggest = np.sort(rec.ranges[rec.ranges > 0] ** b * rec.counts[rec.ranges > 0])[::-1]
-            tenth = max(1, round(0.1 * len(biggest)))
-            self.tab_note.setText(
-                f"With b = {sig(b)}, the largest tenth of the record's cycles do "
-                f"{100 * biggest[:tenth].sum() / biggest.sum():.0f} % of its damage."
-            )
-        else:
-            N = np.logspace(3, 10, 50)
-            self.sn_item.setData(N, c.s_ref * (N / c.n_ref) ** (-1 / c.b))
-            order = np.argsort(rec.ranges)[::-1]
-            above = np.cumsum(rec.counts[order])
-            keep = rec.ranges[order] > 0
-            # cycles at or above each range, scaled to the life
-            life = 1.0 / rec.damage_rate(c) if rec.damage_rate(c) > 0 else rec.duration
-            self.cycles_item.setData(above[keep] * life / rec.duration, rec.ranges[order][keep])
-            high = float(np.log10(rec.ranges.max()))
-            self.sn_plot.setXRange(3, 10, padding=0)
-            self.sn_plot.setYRange(
-                high - 1.5, max(high, float(np.log10(c.s_ref * (1e3 / c.n_ref) ** (-1 / c.b)))) + 0.1, padding=0
-            )
-            self.tab_note.setText(
-                "Red: how many cycles at or above each range the record would put in over its "
-                "whole life (its spectrum of ranges). Where it crosses the S–N curve tells which "
-                "ranges matter."
-            )
+        elif i == view.TAB_RANGES:
+            self._draw_ranges()
+        elif i == view.TAB_DAMAGE:
+            self._draw_damage()
+
+    def _draw_rainflow(self) -> None:
+        self._read = self.live.rainflow.read
+        rv = view.rainflow_view(self.live)
+        self.rf_path.setData(*rv.reversals)
+        self.rf_open.setData(*rv.open)
+        for item, segments in ((self.rf_full, rv.full), (self.rf_half, rv.half)):
+            if segments:
+                xs = np.array([[a, c] for a, _, c, _ in segments]).ravel()
+                ys = np.array([[b, d] for _, b, _, d in segments]).ravel()
+                item.setData(xs, ys)
+            else:
+                item.setData([], [])
+        self.rf_plot.setXRange(*rv.span, padding=0.02)
+        if rv.reversals.y.size:
+            top = max(3.5 * self.live.prediction().rates.sigma, float(np.max(np.abs(rv.reversals.y))))
+            self.rf_plot.setYRange(-top, top, padding=0.05)
+        self.rf_note.setText(rv.note)
+
+    def _draw_ranges(self) -> None:
+        gv = view.ranges_view(self.live)
+        self.counted_item.setData(*gv.counted)
+        self.rayleigh_item.setData(*gv.rayleigh)
+        self.dirlik_item.setData(*gv.dirlik)
+        self.counted_w.setData(*gv.counted_damage)
+        self.rayleigh_w.setData(*gv.rayleigh_damage)
+        self.dirlik_w.setData(*gv.dirlik_damage)
+        self.ranges_plot.setXRange(0.0, float(gv.dirlik.x[-1]), padding=0)
+        self.ranges_note.setText(gv.note)
+
+    def _draw_damage(self) -> None:
+        dv = view.damage_view(self.live)
+        self.sn_item.setData(*dv.sn)
+        self.spectrum_item.setData(*dv.spectrum)
+        self.ref_item.setData(*dv.reference)
+        self.damage_item.setData(*dv.counted)
+        self.dirlik_line.setData(*dv.dirlik)
+        self.narrow_line.setData(*dv.narrow)
+        xs = [float(np.min(dv.sn.x)), float(np.max(dv.sn.x))]
+        if dv.spectrum.x.size:
+            xs += [float(dv.spectrum.x[0]), float(dv.spectrum.x[-1])]
+        lo, hi = max(min(xs), 0.5), max(xs)
+        self.sn_plot.setXRange(math.log10(lo), math.log10(hi), padding=0.02)
+        self.damage_plot.setXRange(0.0, float(dv.narrow.x[-1]), padding=0.02)
+        top = max(float(dv.narrow.y[-1]), float(np.max(dv.counted.y)) if dv.counted.y.size else 0.0)
+        self.damage_plot.setYRange(0.0, top if top > 0 else 1e-6, padding=0.05)
+        self.damage_note.setText(dv.note)

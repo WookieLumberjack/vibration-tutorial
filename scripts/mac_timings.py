@@ -728,6 +728,16 @@ SCENARIOS = (
         _live_trial("quarter_car_page", "Half a car", 2),
     ),
     Scenario(
+        "Fatigue: a bracket on a shaken base, Damage tab",
+        "the bracket shaking live, its free body, the stress and Miner's sum growing (#478 Phase 5)",
+        _live_trial("fatigue_page", "A bracket on a shaken base", 2),
+    ),
+    Scenario(
+        "Fatigue: rainflow a cycle at a time, Rainflow tab",
+        "the count drawn every frame the reversals change, slowed to 0.02× (#478 Phase 5)",
+        _live_trial("fatigue_page", "Rainflow, a cycle at a time", 0),
+    ),
+    Scenario(
         "Continuous systems: a string shaken, its dispersion plot",
         "both bodies live and sampled for the Dispersion plot (#478 Phase 4)",
         _live_continuum("Building the dispersion curve"),

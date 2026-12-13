@@ -26,7 +26,7 @@
   to the PSD and stepped by the exact FOH update, and Welch's estimate.
 - `core/noise.py`: band-limited random inputs stepped live: white knots linear between, a
   Butterworth filter carried as states, and the chain driven by them on its masses or its base
-  (Random vibration's and OMA's runs; next Quarter-car's road, Fatigue's base and the shock table).
+  (Random vibration's, OMA's and Fatigue's runs; next Quarter-car's road and the shock table).
 - `core/complex_modes.py`: non-proportional damping: the proportional approximation's poles against the
   exact ones, and a damper's or spring's root locus (the Simulation page's Damping tab).
 - `core/model_updating.py`: model updating and correlation: the model as the structure with errors,
@@ -146,8 +146,8 @@
 - `core/integration.py`: central difference, Newmark, HHT-α, RK4, explicit Euler and the exact update
   on one or two masses, and each scheme's amplification matrix (spectral radius, period error,
   numerical damping).
-- `core/fatigue.py`: a stress PSD of one or two peaks, its spectral moments, rainflow counting (ASTM
-  E1049), Basquin and Miner, and the narrow-band and Dirlik estimates.
+- `core/fatigue.py`: a stress PSD of one or two peaks, any PSD's spectral moments, rainflow counting (ASTM
+  E1049; `Rainflow` as a record arrives), Basquin and Miner, and the narrow-band and Dirlik estimates.
 - `core/quarter_car.py`: a quarter-car on an ISO 8608 road: the transfer functions, the outputs' PSDs
   and RMS, the comfort–grip trade-off, and a drive stepped exactly.
 - `core/rigid_mounts.py`: a box on mounts with six degrees of freedom: K = Σ Tᵀ K<sub>m</sub> T, the
@@ -439,7 +439,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
 - Environments:
   - Shock and earthquakes (`shock_page`): `gui/shock.py`, `table_view.py`; `course/shock_trials.py`, `shock_figures.py`; `view_models/shock.py`, `live_shock.py`; core `random_vibration`, `seismic`, `shock`
   - Quarter-car (`quarter_car_page`): `gui/quarter_car.py` (#478 Phase 5, live: a car driven over a road laid as it goes, the quarter car or half a car; its view model `view_models/quarter_car.py`, stepping `view_models/live_car.py`; `quarter_car_trials.py`, its trials, problems and notes; `car_view.py`, the car drawn with its grips; the body's forces by `free_body_view.py`); core `quarter_car`
-  - Fatigue (`fatigue_page`): `gui/fatigue.py`; core `fatigue`
+  - Fatigue (`fatigue_page`): `gui/fatigue.py` (#478 Phase 5, live: a bracket on a randomly shaken base, its root's stress counted by rainflow as it runs; its view model `view_models/fatigue.py`, stepping `view_models/live_fatigue.py` on Random vibration's run; `fatigue_trials.py`, its trials, problems and notes; the bracket drawn by `random_chain_view.py`, its forces by `free_body_view.py`); core `fatigue`, `random_vibration`
   - Vibro-acoustics & SEA (`acoustics_page`): `gui/vibroacoustics.py` (its slow tabs' work `view_models/vibroacoustics.py`); core `beams_plates`, `radiation`, `sea`
 - Nonlinear and flow:
   - Duffing & Mathieu (`duffing_page`): `gui/duffing.py` (its view model `view_models/duffing.py`); core `duffing`
