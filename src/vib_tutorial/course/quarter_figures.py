@@ -1,4 +1,5 @@
-"""The Quarter-car page's Theory figures (see `figures`): the quarter-car model, and wheelbase filtering."""
+"""The Quarter-car page's Theory figures (see `figures`): the quarter-car model, the half car, and wheelbase
+filtering."""
 
 from __future__ import annotations
 
@@ -67,4 +68,41 @@ def wheelbase_svg() -> str:
     return fig.svg(310, 120, "".join(parts))
 
 
-FIGURES = {"fig:quarter": quarter_svg, "fig:wheelbase": wheelbase_svg}
+def half_car_svg() -> str:
+    """The half car: the body (mass m, pitch inertia J about its center of mass G) rising x_G and pitching θ, on a
+    front suspension (k_f, c_f) a ahead of G and a rear one (k_r, c_r) b behind it, each over its wheel and tire."""
+    fg, muted = colors.foreground, colors.muted
+    body, wheel = colors.mass[0], colors.mass[1]
+    rear, front, g = 70.0, 238.0, 148.0
+    top, under = 16.0, 46.0
+    parts = [
+        fig.rect(rear - 30, top, front - rear + 60, under - top, body, body, 2.0, opacity=0.2),
+        fig.circle(g, 31.0, 4.0, fg),
+        fig.math_label(g + 2, 27, "G", fg, "start"),
+        fig.math_label(g - 34, 37, "m, J", fg),
+    ]
+    for x, k, c in ((rear, "k<sub>r</sub>", "c<sub>r</sub>"), (front, "k<sub>f</sub>", "c<sub>f</sub>")):
+        parts += [
+            fig.upright(x - 12, under, 92, lambda a, b, xx: fig.spring(a, b, xx, fg, coils=4, amplitude=5.0)),
+            fig.upright(x + 12, under, 92, lambda a, b, xx: fig.damper(a, b, xx, fg, half=6.0)),
+            fig.math_label(x - 22, 74, k, fg, "end"),
+            fig.math_label(x + 22, 74, c, fg, "start"),
+            fig.rect(x - 20, 92, 40, 20, wheel, wheel, 2.0, opacity=0.2),
+            fig.upright(x, 112, 140, lambda a, b, xx: fig.spring(a, b, xx, fg, coils=3, amplitude=5.0)),
+        ]
+    parts += [
+        fig.curve([(30 + i * 4.0, 140 + 2.5 * math.sin(i * 0.45)) for i in range(63)], muted, 1.5),
+        fig.line(rear, 158, g, 158, muted, 1.0),
+        fig.line(g, 158, front, 158, muted, 1.0),
+        fig.line(g, 152, g, 164, muted, 1.0),
+        fig.math_label((rear + g) / 2, 172, "b", fg),
+        fig.math_label((g + front) / 2, 172, "a", fg),
+        fig.arrow(g + 40, 31, g + 40, 4, fg, 1.2),
+        fig.math_label(g + 44, 12, "x<sub>G</sub>", fg, "start"),
+        fig.arc(g, 31, 22, 120, 160, fg, arrow=True),
+        fig.math_label(g - 22, 8, "θ", fg, "end"),
+    ]
+    return fig.svg(310, 180, "".join(parts))
+
+
+FIGURES = {"fig:quarter": quarter_svg, "fig:half": half_car_svg, "fig:wheelbase": wheelbase_svg}

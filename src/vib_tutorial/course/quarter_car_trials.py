@@ -312,6 +312,22 @@ def _faster(rng: np.random.Generator) -> Question:
     )
 
 
+def _pitch_only(rng: np.random.Generator) -> Question:
+    L, kmh = pick(rng, (2.4, 2.6, 2.8, 3.0)), pick(rng, (36, 54, 72, 90, 108))
+    v = kmh / 3.6
+    f = v / (2 * L)
+    return Question(
+        f"A car of wheelbase {sig(L, 6)} m drives a rough road at {sig(kmh, 6)} km/h. At what lowest frequency does "
+        "the road drive its body's pitch alone, and none of its bounce?",
+        f,
+        f"The rear wheel meets the road τ = L/v = {sig(L, 6)}/{number(v)} = {number(L / v)} s after the front. Bounce "
+        f"is driven by the mean of the two inputs, |cos πfτ| of the front's, nil first at f = 1/2τ = v/2L = "
+        f"{number(f)} Hz: one wheel on a crest, the other in a trough.",
+        unit="Hz",
+        setup=dict(half=True, kmh=float(kmh), tab=TAB_HALF),
+    )
+
+
 def _damper_spec(rng: np.random.Generator) -> Question:
     grade = CLASS_NAMES[int(pick(rng, (1, 2, 3)))]
     kmh = float(pick(rng, (54, 72, 90)))
@@ -356,7 +372,7 @@ PROBLEMS = tuple(
         "quarter_car_page",
         f"See {page_link('quarter_car_page', anchor, section)}.",
         make,
-        figure="" if anchor == "road" else "fig:quarter",  # the car, for what its masses and springs do
+        figure={"road": "", "wheelbase": "fig:wheelbase"}.get(anchor, "fig:quarter"),  # the car, or its wheelbase
     )
     for key, title, anchor, section, make in (
         ("road-psd", "A road's PSD in time", "road", "A road as a random input", _road_psd),
@@ -369,6 +385,7 @@ PROBLEMS = tuple(
         ("soft-damper", "Predict: a softer damper", "conflict", "The conflict", _soft_damper),
         ("heavy-wheel", "Predict: a heavier wheel", "conflict", "The conflict", _heavy_wheel),
         ("faster", "Predict: four times as fast", "road", "A road as a random input", _faster),
+        ("pitch-only", "Pitch without bounce", "wheelbase", "Wheelbase filtering", _pitch_only),
         ("damper-spec", "Spec: a damper for comfort and grip", "conflict", "The conflict", _damper_spec),
     )
 )

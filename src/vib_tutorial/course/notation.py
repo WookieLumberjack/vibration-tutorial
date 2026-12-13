@@ -1224,6 +1224,31 @@ SYMBOLS = (
         "comfort",
     ),
     Symbol(
+        "laid_road",
+        "Δs, n<sub>c</sub>",
+        "the page's road: its knots' spacing, and the spatial frequency below which its long waves are cut",
+        "m, cycles/m",
+        "quarter_car_page",
+        "laid-road",
+    ),
+    Symbol(
+        "half_car",
+        "m, J, r, a, b, x<sub>G</sub>, θ",
+        "the half car's body: its mass, pitch inertia J = mr² about its center of mass G, G to the front and rear axles; "
+        "G's rise and the pitch (nose up)",
+        "kg, kg·m², m, m, m, m, rad",
+        "quarter_car_page",
+        "half-car",
+    ),
+    Symbol(
+        "half_springs",
+        "k<sub>f</sub>, k<sub>r</sub>, c<sub>f</sub>, c<sub>r</sub>, f<sub>f</sub>, f<sub>r</sub>",
+        "the half car's front and rear springs and dampers; each end's frequency on its own spring",
+        "N/m, N/m, N·s/m, N·s/m, Hz, Hz",
+        "quarter_car_page",
+        "half-car",
+    ),
+    Symbol(
         "wheelbase",
         "L, τ, y<sub>f</sub>, y<sub>r</sub>, j",
         "the wheelbase; the rear wheel's delay L/v; the road under the front and rear wheels; a count, 0, 1, 2, …",
@@ -3299,7 +3324,7 @@ RESERVED: dict[str, tuple[str, frozenset[str]]] = {
     ),
     "J": (
         "a moment of inertia (and J<sub>n</sub>, by convention, a Bessel function)",
-        frozenset({"J", "J_G", "M_sum", "disc_block", "bessel", "mt_Jp", "torsion_train", "gears"}),
+        frozenset({"J", "J_G", "M_sum", "disc_block", "bessel", "mt_Jp", "torsion_train", "gears", "half_car"}),
     ),
     "g": ("gravity", frozenset({"g", "tyre_w", "top_body"})),
     "φ": (
