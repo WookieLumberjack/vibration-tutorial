@@ -223,10 +223,8 @@ _.blade_point  # unused method (gui/ring_view.py)
 # SRS and the synthesis on them (the Shock and earthquakes page fires classical pulses; its notes describe synthesis).
 synthesis  # unused variable (core/shock.py)
 bank  # unused function (core/shock.py)
-# Fatigue's live run (#478, 1 of 3): the page (the next PR) uses these.
-LiveFatigue  # unused class (view_models/live_fatigue.py)
-_.set_bracket  # unused method (view_models/live_fatigue.py)
-_.set_curve  # unused method (view_models/live_fatigue.py)
-_.stress_trace  # unused method (view_models/live_fatigue.py)
-narrow_band  # unused variable (view_models/live_fatigue.py)
-dirlik  # unused variable (view_models/live_fatigue.py)
+# Fatigue's page (#478, 2 of 3): the Stress-based estimates the old notes' worked example uses, until the notes
+# (the next PR) are rewritten for the bracket.
+narrow_band_damage  # unused function (core/fatigue.py)
+rayleigh_range_pdf  # unused function (core/fatigue.py)
+dirlik_range_pdf  # unused function (core/fatigue.py)

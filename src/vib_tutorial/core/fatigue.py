@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections import deque
 from dataclasses import dataclass
 
 import numpy as np
@@ -236,12 +237,22 @@ class Rainflow:
     """`rainflow` as the record arrives (a live run's): `add(x)` takes the next samples, finds the reversals among
     them (one held back until the next sample shows it turned) and counts each cycle the three-point rule closes.
     `ranges` and `counts` are what's counted so far; `residue()` the half cycles still open on the stack, which a
-    record that ended now would add. Fed a whole record at once or in pieces, its count is `rainflow`'s."""
+    record that ended now would add. Fed a whole record at once or in pieces, its count is `rainflow`'s.
+
+    For drawing the count as it goes, each reversal is numbered as it's read (`read`, how many so far): `recent`
+    holds the last `RECENT` (number, value), `ids` the numbers of the stack's, and `closed` the last `RECENT`
+    cycles let go (the numbers of their two reversals, the range, the count)."""
+
+    RECENT = 60
 
     def __init__(self) -> None:
         self.ranges: list[float] = []
         self.counts: list[float] = []
         self.stack: list[float] = []
+        self.ids: list[int] = []
+        self.read = 0
+        self.recent: deque[tuple[int, float]] = deque(maxlen=self.RECENT)
+        self.closed: deque[tuple[int, int, float, float]] = deque(maxlen=self.RECENT)
         self._last: float | None = None  # the newest sample, its turn not yet known
         self._rising: bool | None = None  # which way it was going
         self._started = False  # the record's first sample is a reversal (kept, as `reversals` keeps it)
@@ -264,8 +275,11 @@ class Rainflow:
             self._last = v
 
     def _push(self, p: float) -> None:
-        stack = self.stack
+        stack, ids = self.stack, self.ids
         stack.append(p)
+        ids.append(self.read)
+        self.recent.append((self.read, p))
+        self.read += 1
         while len(stack) >= 3:
             X = abs(stack[-1] - stack[-2])
             Y = abs(stack[-2] - stack[-3])
@@ -274,12 +288,17 @@ class Rainflow:
             self.ranges.append(Y)
             if len(stack) == 3:  # Y holds the start: half a cycle, and the start goes
                 self.counts.append(0.5)
+                self.closed.append((ids[0], ids[1], Y, 0.5))
                 stack.pop(0)
+                ids.pop(0)
             else:
                 self.counts.append(1.0)
-                last = stack.pop()
+                self.closed.append((ids[-3], ids[-2], Y, 1.0))
+                last, last_id = stack.pop(), ids.pop()
                 del stack[-2:]
+                del ids[-2:]
                 stack.append(last)
+                ids.append(last_id)
 
     def residue(self) -> tuple[np.ndarray, np.ndarray]:
         """The half cycles the open stack and the newest sample would give, were the record to end now."""
@@ -296,60 +315,6 @@ class Rainflow:
             return ranges, counts
         r, c = self.residue()
         return np.concatenate([ranges, r]), np.concatenate([counts, c])
-
-
-@dataclass(frozen=True)
-class RainflowStep:
-    """One step of the three-point count over a run of reversals `p`: the stack after it (indices into `p`), the
-    reversal just read (`read`, or −1), the pair just counted (indices, or ()), and its range and count (1 a full
-    cycle, ½ a half; 0 when nothing was counted). `X` and `Y` are the two ranges compared (NaN with fewer than
-    three on the stack)."""
-
-    stack: tuple[int, ...]
-    read: int
-    pair: tuple[int, ...]
-    range: float
-    count: float
-    X: float
-    Y: float
-
-
-def rainflow_steps(p: np.ndarray) -> list[RainflowStep]:
-    """`rainflow` taken a step at a time over the reversals `p` (`reversals(x)`): a step for each reversal read,
-    one for each cycle it lets go, and at the end one for each half cycle left on the stack. Their counted ranges
-    are `rainflow`'s."""
-    p = np.asarray(p, dtype=float)
-    steps: list[RainflowStep] = []
-    stack: list[int] = []
-    nan = math.nan
-
-    def compare() -> tuple[float, float]:
-        if len(stack) < 3:
-            return nan, nan
-        return abs(p[stack[-1]] - p[stack[-2]]), abs(p[stack[-2]] - p[stack[-3]])
-
-    for i in range(p.size):
-        stack.append(i)
-        X, Y = compare()
-        steps.append(RainflowStep(tuple(stack), i, (), 0.0, 0.0, X, Y))
-        while len(stack) >= 3:
-            X, Y = compare()
-            if X < Y:
-                break
-            pair = (stack[-3], stack[-2])
-            if len(stack) == 3:  # Y holds the start: half a cycle, and the start goes
-                stack.pop(0)
-                steps.append(RainflowStep(tuple(stack), -1, pair, Y, 0.5, X, Y))
-            else:
-                last = stack.pop()
-                del stack[-2:]
-                stack.append(last)
-                steps.append(RainflowStep(tuple(stack), -1, pair, Y, 1.0, X, Y))
-    while len(stack) >= 2:  # the residue: half cycles, start to end
-        a, b = stack[0], stack[1]
-        stack.pop(0)
-        steps.append(RainflowStep(tuple(stack), -1, (a, b), abs(p[b] - p[a]), 0.5, nan, nan))
-    return steps
 
 
 def miner(ranges: np.ndarray, counts: np.ndarray, curve: Curve) -> float:
@@ -379,14 +344,3 @@ def record(stress: Stress, duration: float, seed: int = 1) -> Record:
     t, x = synthesize(stress, duration, seed)
     ranges, counts = rainflow(x)
     return Record(t, x, ranges, counts)
-
-
-def life_text(rate: float) -> str:
-    """A damage rate per second as a life, in the largest sensible unit."""
-    if rate <= 0:
-        return "no damage"
-    life = 1.0 / rate
-    for unit, seconds in (("years", 365.25 * 86400), ("days", 86400), ("hours", 3600), ("minutes", 60)):
-        if life >= seconds:
-            return f"{life / seconds:.3g} {unit}"
-    return f"{life:.3g} s"
