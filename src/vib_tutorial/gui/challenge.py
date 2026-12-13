@@ -21,6 +21,7 @@ follows, and that every page with a box lists only specs that set it up.
 
 from __future__ import annotations
 
+import weakref
 from collections.abc import Sequence
 from typing import Any, Protocol
 
@@ -60,7 +61,7 @@ class ChallengeBox(QtWidgets.QGroupBox):
 
     def __init__(self, page: Tunable, problems: Sequence[Problem], parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__("Challenge", parent)
-        self.page = page
+        self._page = weakref.ref(page)  # weak: a child holding its page made a cycle gc crashed on (see `page`)
         self.problems = challenges(problems)
         self.problem: Problem | None = None
         self.question: Question | None = None
@@ -100,6 +101,15 @@ class ChallengeBox(QtWidgets.QGroupBox):
         self.timer.setInterval(POLL_MS)
         self.timer.timeout.connect(self.poll)
         self._show_parts(False)
+
+    @property
+    def page(self) -> Tunable:
+        """The page the box tunes. Held weakly: the box is the page's child, and a strong reference back made a
+        cycle whose collection, on a page built on its own and dropped, segfaulted in PySide's teardown
+        (`tests/test_weak.py`'s freed page, run after another GUI test in its worker)."""
+        page = self._page()
+        assert page is not None, "the box lives within its page"
+        return page
 
     # ---------------------------------------------------------------- picking
     def pick(self, key: str, seed: int | None = None) -> None:
