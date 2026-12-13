@@ -1096,6 +1096,14 @@ SYMBOLS = (
         "sn",
     ),
     Symbol(
+        "bracket_s",
+        "s<sub>1</sub>, s<sub>2</sub>",
+        "the bracket's root's stretch (the bracket less the base); the payload mount's (the payload less the bracket)",
+        "m",
+        "fatigue_page",
+        "bracket",
+    ),
+    Symbol(
         "basquin",
         "b, K, S<sub>C</sub>, S<sub>D</sub>, S<sub>L</sub>",
         "Basquin's slope and constant, NS<sup>b</sup> = K; a detail category, its constant-amplitude limit and its cut-off",

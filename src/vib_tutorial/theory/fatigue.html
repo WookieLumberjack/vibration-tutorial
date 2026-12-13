@@ -1,12 +1,33 @@
 <before>
+<a href="page:random_page#response">A chain shaken at random</a>
 <a href="page:random_page#statistics">Crossings and peaks</a>
 <a href="page:random_page#miles">Miles' equation</a>
 </before>
 <goals page="fatigue_page">
-<li trial="1" problem="narrow-life">work out a narrow band's fatigue life from its PSD;</li>
-<li trial="3" problem="rainflow">count a stress's cycles by rainflow;</li>
-<li trial="2" problem="miner">add up damage by Miner's sum, and see when the narrow-band formula is too pessimistic.</li>
+<li trial="1" problem="narrow-life">work out a random stress's fatigue life from its PSD;</li>
+<li trial="2" problem="rainflow">count a stress's cycles by rainflow, as it runs;</li>
+<li trial="4" problem="miner">add up damage by Miner's sum, and see when the narrow-band formula is too pessimistic;</li>
+<li trial="8" problem="damping-spec">see damping buy life.</li>
 </goals>
+<p>The bracket is a chain of two masses shaken at its base, as <a href="page:random_page#response">Random
+vibration</a> shook its chain; here what matters is the stress the shaking leaves at the bracket's root, and how
+long the root lasts.</p>
+
+<h3><a name="bracket"></a>The bracket</h3>
+<p>A bracket of mass <m>m<sub>1</sub></m> stands on its root, a spring <m>k<sub>1</sub></m> and damper
+<m>c<sub>1</sub></m> to the base; it carries a payload <m>m<sub>2</sub></m> on a mount, <m>k<sub>2</sub></m> and
+<m>c<sub>2</sub></m>. The base is shaken by a flat acceleration PSD from 10 to 250 Hz. The root's stretch
+<m>s<sub>1</sub></m> is the bracket's displacement less the base's, and the stress at the root, where the bracket
+would crack, is in proportion to the root spring's force: <m>k<sub>1</sub>s<sub>1</sub></m> times a stress factor,
+0.25 MPa a newton here (the root's arm over its section modulus, over the area it's spread on).</p>
+<p>The free body the page draws is the bracket's: the root's spring and damper below it, the mount's pull
+<m>k<sub>2</sub>s<sub>2</sub></m> and <m>c<sub>2</sub>ṡ<sub>2</sub></m> above it, and their sum, its mass times its
+acceleration. The stress PSD has a peak at each of the two modes. On a soft mount the payload's mode is low, at
+30.1 Hz, the payload swinging on its mount; the bracket's own is at 75.4 Hz. Below its own mode the payload pulls on
+the bracket with its whole inertia; above it, less and less: a soft mount isolates the payload, and the bracket
+with it. Stiffen the mount and the payload rides with the bracket, the root carrying the two together at one
+resonance, and the stress grows.</p>
+
 <h3><a name="sn"></a>The S–N curve</h3>
 <p>A part loaded with constant-amplitude cycles of stress range <m>S</m> fails after <m>N(S)</m> cycles, and over
 the range that matters a straight line in log–log does, <b>Basquin's law</b> <cite>basquin</cite>:</p>
@@ -60,18 +81,23 @@ notches. The local stress range is <m>K<sub>f</sub></m> times the nominal one, s
 ripples riding on a large swing become small cycles, and the large swing is still counted at its full range.
 The three-point form <cite>astm-e1049</cite>: keep a stack of reversals; when the latest range <m>X</m> is at least
 the one before, <m>Y</m>, then <m>Y</m> is a cycle (half a cycle if it holds the start) and its two points go.
-What is left at the end counts as half cycles. The <b>Rainflow</b> tab takes the record's first reversals
-through it a step at a time: the stack ringed, each cycle joined from one of its reversals to the other as it is
-counted.</p>
+What is left at the end counts as half cycles.</p>
+<p>Nothing in the rule looks ahead, so it can count as the stress arrives: a sample becomes a reversal once the
+next one shows the stress turned, and each reversal is pushed on the stack and checked there. The page counts
+that way as it runs. The <b>Rainflow</b> tab shows the last reversals read, those still open on the stack ringed,
+and each cycle joined from one of its reversals to the other as it is counted; slowed to a fiftieth, the stack can
+be watched filling and emptying. The open stack, at any moment, is what a record ending then would count as half
+cycles: the page's damage counts them in.</p>
 
 <h3><a name="spectral"></a>Damage from the PSD</h3>
 <p>Without a record, everything has to come from the stress PSD <m>G(f)</m> through its moments
 <m>m<sub>k</sub></m>, as on the <a href="page:random_page#statistics">Random vibration</a> page: the RMS
 <m>σ = √m<sub>0</sub></m>, the up-crossings <m>ν<sub>0</sub> = √(m<sub>2</sub>/m<sub>0</sub>)</m> and the peaks
 <m>ν<sub>p</sub> = √(m<sub>4</sub>/m<sub>2</sub>)</m> a second, and the irregularity factor <m>α<sub>i</sub> =
-ν<sub>0</sub>/ν<sub>p</sub></m> (often written <m>α<sub>2</sub></m>): 1 when every peak is followed by a zero
-crossing (a narrow band), smaller when ripples ride on the swings. Over a time <m>T</m> the damage is the
-number of cycles times the mean damage of one, <m>E[S<sup>b</sup>]/K</m>.</p>
+ν<sub>0</sub>/ν<sub>p</sub></m>: 1 when every peak is followed by a zero crossing (a narrow band), smaller when
+ripples ride on the swings. Over a time <m>T</m> the damage is the number of cycles times the mean damage of one,
+<m>E[S<sup>b</sup>]/K</m>. The bracket's stress PSD is the root force's, <m>|H|<sup>2</sup>G<sub>a</sub></m> with
+one input, times the stress factor squared.</p>
 <p><b>Narrow band</b> <cite>bendat-1964</cite>: each up-crossing is one cycle whose amplitude
 <m>S<sub>a</sub></m> is Rayleigh in <m>σ</m>, so the range <m>S = 2S<sub>a</sub></m> and
 <m>E[S<sub>a</sub><sup>b</sup>] = (√2σ)<sup>b</sup>Γ(1 + b/2)</m>, with <m>Γ</m> the gamma function:</p>
@@ -82,22 +108,19 @@ number of cycles times the mean damage of one, <m>E[S<sup>b</sup>]/K</m>.</p>
 processes: in <m>Z = S/2σ</m>, an exponential and two Rayleigh terms whose weights <m>D<sub>1</sub></m>,
 <m>D<sub>2</sub></m>, <m>D<sub>3</sub></m> and scales <m>Q</m>, <m>R</m> come from <m>m<sub>0</sub></m>,
 <m>m<sub>1</sub></m>, <m>m<sub>2</sub></m> and <m>m<sub>4</sub></m>. Then <m>D/T = ν<sub>p</sub>E[S<sup>b</sup>]/K</m>
-over it. It is usually within 10 % of rainflow on the record, and the method most codes now recommend.</p>
-<eq>\frac{D}{T} = \frac{\nu_0\,(2\sqrt2\,\sigma)^b\,\Gamma(1 + b/2)}{K}</eq>
-<ul>
-<li style="list-style:none">Exact for a narrow band; for a broad one it counts every ripple as a full swing and is
-<b>conservative</b>.</li>
-<li><b>Dirlik</b>'s range distribution <cite>dirlik</cite> is an empirical fit to rainflow counts of many simulated
-processes: in <m>Z = S/2σ</m>, an exponential and two Rayleigh terms whose weights <m>D<sub>1</sub></m>,
-<m>D<sub>2</sub></m>, <m>D<sub>3</sub></m> and scales <m>Q</m>, <m>R</m> come from <m>m<sub>0</sub></m>,
-<m>m<sub>1</sub></m>, <m>m<sub>2</sub></m> and <m>m<sub>4</sub></m>. Then <m>D/T = ν<sub>p</sub>E[S<sup>b</sup>]/K</m>
-over it. It is usually within 10 % of rainflow on the record, and the method most codes now recommend.</li>
-</ul>
+over it. It is usually within 10 % of rainflow on a long record, and the method most codes now recommend. The
+<b>Ranges</b> tab sets the counted ranges' density against both, and against each weighted by
+<m>S<sup>b</sup></m>: where the damage comes from.</p>
 
-<h3><a name="record"></a>The record</h3>
-<p>The page synthesizes a Gaussian record with the PSD (each line with a random phase) and counts it. A long record
-is what the spectral methods stand for; a short one scatters from seed to seed, because a few large cycles carry
-most of the damage.</p>
+<h3><a name="record"></a>Counting as it runs</h3>
+<p>The page's damage is Miner's sum over the cycles counted since the last change, and the <b>Damage</b> tab
+draws it as it grows against the straight lines the two estimates say it should follow, <m>D = T</m> times their
+rate. It wanders about Dirlik's line and closes on it as the run goes on: the spectral methods give one number,
+what a long record would, and a short stretch scatters about it, because a few large cycles carry most of the
+damage and a short stretch may or may not catch them. The steeper the S–N curve, the fewer the cycles that count,
+and the wider the scatter.</p>
+<p>A change to the bracket or the shaking starts the count again: the cycles before were another bracket's. A
+change to the S–N curve doesn't: it only weighs the same cycles differently.</p>
 
 <h3><a name="fds"></a>The fatigue damage spectrum</h3>
 <p>To compare two vibration environments (a road and a test, a flight and a shaker), feed each to a row of
@@ -114,30 +137,42 @@ shortened by raising its level: equal damage needs</p>
 2.5 dB. The steeper the S–N curve, the less level buys time: it is only fair while the higher level doesn't
 cause failures that service never would.</p>
 
+<h3><a name="computing"></a>How this page computes it</h3>
+<p>The bracket is Random vibration's chain of two masses, stepped by the exact update for a linear system whose
+input is straight between samples (the Simulation page's), its base driven by band-limited white noise. Every
+step's stress goes to the rainflow count, which keeps only its stack and what it has counted. The estimates are
+worked out from the exact stress PSD, the root force's transfer function on the shaking's PSD, so what the run
+builds and what it's held to are the same bracket. A change as it runs follows the Simulation page's rules: a
+heavier mass keeps its momentum, a stiffer spring its stretch.</p>
+
 <h3><a name="worked-example"></a>Worked example</h3>
-<p>The page opens on one 2 Hz mode with <m>ζ</m> = 2 %, 20 MPa RMS, on a welded detail: <m>b</m> = 3 and an 80 MPa
-range at two million cycles, so <m>K</m> = 2 × 10⁶ × 80³ = 1.024 × 10¹² MPa³. The moments give
-<m>ν<sub>0</sub></m> = 1.99 and <m>ν<sub>p</sub></m> = 2.09 a second, <m>α<sub>i</sub></m> = 0.95: a narrow band.
-The narrow-band damage rate is</p>
-<eq>\frac{D}{T} = \frac{1.99 \times (2\sqrt2 \times 20)^3 \times \Gamma(2.5)}{1.024\times 10^{12}} = \frac{1.99 \times 181\,000 \times 1.329}{1.024\times 10^{12}}</eq>
-<p>4.68 × 10⁻⁷ a second, a life of <m>1/(4.68 × 10⁻⁷)</m> = 2.13 × 10⁶ s, 24.7 days. Dirlik's gives 25.1 days, and
-the 600 s record's rainflow count 25.1 days too: the narrow-band formula is 1.4 % pessimistic, as it should be
-on a nearly narrow band.</p>
+<p>The page opens on a 2 kg bracket on a 400 kN/m root carrying a 1 kg payload on a 40 kN/m mount, each spring
+with <m>ζ</m> = 2 %, shaken by 0.02 g²/Hz from 10 to 250 Hz, on a welded detail: <m>b</m> = 3 and an 80 MPa range
+at two million cycles, so <m>K</m> = 2 × 10⁶ × 80³ = 1.024 × 10¹² MPa³. The stress PSD's moments give
+<m>σ</m> = 30.4 MPa, <m>ν<sub>0</sub></m> = 62.9 and <m>ν<sub>p</sub></m> = 77.8 a second, so
+<m>α<sub>i</sub></m> = 0.81: two peaks, not a narrow band. The narrow-band damage rate is</p>
+<eq>\frac{D}{T} = \frac{62.9 \times (2\sqrt2 \times 30.4)^3 \times \Gamma(2.5)}{1.024\times 10^{12}} = \frac{62.9 \times 636\,000 \times 1.329}{1.024\times 10^{12}}</eq>
+<p>5.19 × 10⁻⁵ a second from these rounded figures (5.18 × 10⁻⁵ unrounded), a life of 19 300 s, 5.36 hours. Dirlik's gives 4.62 × 10⁻⁵ a second, 6.01 hours: the
+narrow-band formula is 12 % pessimistic, counting the payload's slow swings' ripples as whole cycles.</p>
+<p>Start the trial (A bracket on a shaken base) and leave it a minute of the run's time. The readout after 60 s:
+4680 cycles counted, a damage of 0.00271, at that rate a life of 6.16 hours, within 3 % of Dirlik's. The count is
+seeded, so it reads the same every time.</p>
 <p>If the detail had a hole in it with <m>K<sub>t</sub></m> = 2.5 and <m>q</m> = 0.8, <m>K<sub>f</sub></m> = 2.2 and
-the life would fall <m>2.2<sup>3</sup></m> = 10.6 times, to 2.3 days. A smooth part with a mean of 200 MPa, an
+the life would fall <m>2.2<sup>3</sup></m> = 10.6 times, from 6.01 hours to 34 minutes. A smooth part with a mean of 200 MPa, an
 amplitude of 100 MPa and <m>S<sub>u</sub></m> = 600 MPa needs an S–N curve's fully reversed 150 MPa by Goodman,
 112.5 by Gerber.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these sets up the stress, the curve and the record (Things to try, top left).</p>
+<p>Each of these sets up the shaking, the bracket and the detail, and starts the run (Things to try, top left).</p>
 <!--TRIALS-->
 <takeaways>
 <li>Basquin's S–N curve, <m>NS<sup>b</sup> = K</m>, makes damage go as the stress to the power <m>b</m>: the RMS must be right.</li>
-<li>Miner's rule adds <m>n/N</m> over the cycles; rainflow counting finds the cycles in a random record.</li>
+<li>Miner's rule adds <m>n/N</m> over the cycles; rainflow counting finds the cycles in a random stress, and can as it arrives.</li>
 <li>A tensile mean, a notch and the knee of a two-slope curve all change the damage before any counting does.</li>
 <li>The narrow-band formula is exact for one narrow mode and conservative for broad or multi-modal stress; Dirlik's formula handles any band.</li>
+<li>A counted damage scatters about the spectral estimate, the more so the steeper the curve; a long run closes on it.</li>
 <li>The fatigue damage spectrum compares environments by the damage they do; equal damage trades time for level as <m>TG<sup>b/2</sup></m>.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>S_range basquin miner_d mean_stress notch sigma G_stress psd_io moments nu_fat irregularity gamma_fn dirlik omega_n zeta T_rec fds_t</notation>
+<notation>chain_i bracket_s S_range basquin miner_d mean_stress notch sigma G_stress psd_io moments nu_fat irregularity gamma_fn dirlik omega_n zeta T_rec fds_t</notation>
 <reading>lalanne-4 schijve</reading>
