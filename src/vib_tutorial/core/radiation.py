@@ -18,11 +18,20 @@ radiation left out), against the infinite plate's input power F²/16√(Dρh) an
 `transmission_loss` is the infinite plate's between two diffuse fields (incidence up to 78°): the mass law below
 coincidence, its dip at f_c, and the damping-controlled rise above.
 
+**A whole panel's sound** (the live page's, `view_models/live_acoustics.py`): `radiated_power` is the power of any
+velocity v = Σ U_mn sin sin, the modes' cross terms counted (a forced wave's sound is in them: each mode alone is a
+poor radiator below f_c, their sum need not be), from the far field over the wavenumbers that reach it, the
+transforms `half_wave_transform` separating so it costs the nodes², not times the modes. `plane_wave_forces` is
+each mode's share of a sound wave's blocked pressure, `incident_power` what the wave brings, and `pressure_slice`
+the near field across the panel by Rayleigh's integral, for a picture.
+
 Working on it
 -------------
 Keep σ_mn exact for the model (Wallace's integral, enough nodes per oscillation: `_nodes`) and the other curves
 its approximations; `tests/test_radiation.py` checks the limits, the band averages against Maidanik, the energy
-balance of the point drive and the mass law.
+balance of the point drive and the mass law; `tests/test_live_acoustics.py` the whole panel's power against
+Wallace's σ_mn for one mode and a brute-force far field for several, the sound's modal forces, and the slice
+against the far field.
 """
 
 from __future__ import annotations
@@ -381,3 +390,126 @@ def coincidence_dip(plate: Plate, loss: float, fluid: Fluid = AIR) -> tuple[floa
             fdv = tl(d)
     x = 0.5 * (lo + hi)
     return fc * math.exp(x), tl(x)
+
+
+# --------------------------------------------------------------------------------------------- a whole panel's sound
+def half_wave_transform(order: np.ndarray, length: float, kappa: np.ndarray) -> np.ndarray:
+    """X_m(κ) = ∫₀ᴸ sin(mπx/L) e^{iκx} dx = k_m [1 − (−1)^m e^{iκL}] / (k_m² − κ²), k_m = mπ/L, for each m (rows)
+    and κ (columns); at κ = ±k_m (0/0) its limit, ±iL/2."""
+    km = (np.asarray(order, dtype=float) * math.pi / length)[:, None]
+    kap = np.asarray(kappa, dtype=float)[None, :]
+    sign = np.where(np.asarray(order) % 2 == 0, 1.0, -1.0)[:, None]
+    den = km * km - kap * kap
+    near = np.abs(den) < 1e-9 * km * km
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = km * (1.0 - sign * np.exp(1j * kap * length)) / np.where(near, 1.0, den)
+    return np.where(near, 0.5j * length * np.sign(kap), out)
+
+
+SIGNIFICANT = 1e-4  # a mode under this share of the largest's amplitude is left out of the sound (1e-8 of its power)
+
+
+def _amplitudes(ms: np.ndarray, ns: np.ndarray, U: np.ndarray) -> np.ndarray:
+    """The modes' complex amplitudes as a matrix, U[m − 1, n − 1], those under `SIGNIFICANT` of the largest left out
+    (the matrix as small as the rest allow)."""
+    keep = np.abs(U) >= SIGNIFICANT * np.abs(U).max()
+    ms, ns, U = ms[keep], ns[keep], U[keep]
+    V = np.zeros((int(ms.max()), int(ns.max())), dtype=complex)
+    np.add.at(V, (ms - 1, ns - 1), U)
+    return V
+
+
+def _wave_nodes(k: float, length: float) -> int:
+    """Gauss–Legendre nodes across (−k, k) for a transform over `length`: its kL/π oscillations and the modes' peaks,
+    about eight a wavelength of the panel's, rounded up to a multiple of 8 (so `gauss` keeps a few sets)."""
+    return min(640, 8 * math.ceil((32 + 1.6 * k * length) / 8))
+
+
+def radiated_power(plate: Plate, ms: np.ndarray, ns: np.ndarray, U: np.ndarray, f: float, fluid: Fluid = AIR) -> float:
+    """The sound power W a baffled panel radiates to one side when its velocity is Re(v e^{iωt}),
+    v(x, y) = Σ U_mn sin(mπx/a) sin(nπy/b), the modes' cross terms included (no σ_mn sum, which leaves them out):
+
+    W = (ωρ/8π²) ∫∫_{κ < k} |ṽ(κ_x, κ_y)|² / √(k² − κ²) dκ_x dκ_y,  ṽ = Σ U_mn X_m(κ_x) Y_n(κ_y),
+
+    the far field's intensity |p|²/2ρc over the hemisphere (p = iωρ e^{−ikr} ṽ / 2πr, Rayleigh's integral far
+    off) written over the wavenumbers that reach it. For κ_y the substitution κ_y = β sin ψ, β = √(k² − κ_x²), takes
+    the root away: the inner integral is ∫ |ṽ|² dψ over (−π/2, π/2). The transforms separate, so ṽ along each κ_x
+    is one product of the amplitudes with X there: the cost goes as the nodes², not times the modes."""
+    ms, ns = np.asarray(ms, dtype=int), np.asarray(ns, dtype=int)
+    U = np.asarray(U, dtype=complex)
+    if U.size == 0 or not np.any(U):
+        return 0.0
+    k = TWO_PI * f / fluid.c
+    V = _amplitudes(ms, ns, U)
+    gx, gy = _wave_nodes(k, plate.a), _wave_nodes(k, plate.b)
+    x, wx = gauss(gx)
+    y, wy = gauss(gy)
+    kx = k * x  # (−k, k)
+    psi = 0.5 * math.pi * y  # (−π/2, π/2)
+    X = half_wave_transform(np.arange(1, V.shape[0] + 1), plate.a, kx)  # (m, κx)
+    row = X.T @ V  # (κx, n): Σ_m U_mn X_m(κx)
+    beta = np.sqrt(np.maximum(k * k - kx * kx, 0.0))
+    ky = beta[:, None] * np.sin(psi)[None, :]  # (κx, ψ)
+    n_all = np.arange(1, V.shape[1] + 1)
+    Y = half_wave_transform(n_all, plate.b, ky.ravel()).reshape(n_all.size, *ky.shape)  # (n, κx, ψ)
+    field = np.einsum("in,nij->ij", row, Y)
+    inner = (np.abs(field) ** 2) @ (0.5 * math.pi * wy)
+    return float(TWO_PI * f * fluid.rho / (8 * math.pi**2) * k * (wx @ inner))
+
+
+def plane_wave_forces(plate: Plate, ms: np.ndarray, ns: np.ndarray, angle: float, f: float, fluid: Fluid = AIR):
+    """Each mode's force, per pascal of a plane wave's amplitude, from a sound wave arriving at `angle` (rad, from the
+    normal, in the plane along a): the panel held still would feel the blocked pressure 2p₀ e^{−iκx}, κ = k sin θ,
+    so the mode sin(mπx/a) sin(nπy/b) feels 2 X_m(−κ) Y_n(0) (complex: the force is Re of it times e^{iωt}). The
+    air's reaction to the panel's own motion is left out (in air it's far below a metal panel's loss)."""
+    k = TWO_PI * f / fluid.c
+    kap = k * math.sin(angle)
+    ms, ns = np.asarray(ms, dtype=int), np.asarray(ns, dtype=int)
+    X = half_wave_transform(ms, plate.a, np.array([-kap]))[:, 0]
+    Y = half_wave_transform(ns, plate.b, np.array([0.0]))[:, 0]
+    return 2.0 * X * Y
+
+
+def incident_power(plate: Plate, angle: float, fluid: Fluid = AIR) -> float:
+    """The power a plane wave of 1 Pa amplitude brings onto the panel at `angle`: S cos θ / 2ρc (W)."""
+    return plate.a * plate.b * math.cos(angle) / (2 * fluid.impedance)
+
+
+SLICE_POINTS = 6  # the slice's source points a wavelength
+
+
+def pressure_slice(
+    plate: Plate,
+    ms: np.ndarray,
+    ns: np.ndarray,
+    U: np.ndarray,
+    f: float,
+    xs: np.ndarray,
+    zs: np.ndarray,
+    y: float,
+    fluid: Fluid = AIR,
+) -> np.ndarray:
+    """The complex pressure (Pa; Re of it times e^{iωt}) on the side the panel radiates to, at each (x, y, z) for x
+    in `xs` (columns) and z in `zs` (rows), by Rayleigh's integral p = (iωρ/2π) ∫ v e^{−ikR}/R dA over the baffled
+    panel, the velocity sampled on a grid fine enough for the shortest of sound's wavelength and the modes'
+    (`SLICE_POINTS` to each): for a picture, good to a few percent."""
+    ms, ns = np.asarray(ms, dtype=int), np.asarray(ns, dtype=int)
+    U = np.asarray(U, dtype=complex)
+    k = TWO_PI * f / fluid.c
+    V = _amplitudes(ms, ns, U)
+    shortest = min(TWO_PI / k, 2 * plate.a / V.shape[0], 2 * plate.b / V.shape[1])
+    nx = min(120, max(16, math.ceil(SLICE_POINTS * plate.a / shortest)))
+    ny = min(90, max(12, math.ceil(SLICE_POINTS * plate.b / shortest)))
+    sx = (np.arange(nx) + 0.5) * plate.a / nx  # cell centers
+    sy = (np.arange(ny) + 0.5) * plate.b / ny
+    Sx = np.sin(np.outer(sx, np.arange(1, V.shape[0] + 1)) * math.pi / plate.a)  # (x, m)
+    Sy = np.sin(np.outer(sy, np.arange(1, V.shape[1] + 1)) * math.pi / plate.b)  # (y, n)
+    vel = (Sx @ V @ Sy.T).ravel()  # (x, y) flattened
+    cell = plate.a * plate.b / (nx * ny)
+    SX, SY = np.meshgrid(sx, sy, indexing="ij")
+    SX, SY = SX.ravel(), SY.ravel()
+    out = np.empty((np.size(zs), np.size(xs)), dtype=complex)
+    for i, z in enumerate(np.asarray(zs, dtype=float)):
+        R = np.sqrt((np.asarray(xs, dtype=float)[:, None] - SX[None, :]) ** 2 + (y - SY[None, :]) ** 2 + z * z)
+        out[i] = (np.exp(-1j * k * R) / R) @ vel
+    return 1j * TWO_PI * f * fluid.rho / TWO_PI * cell * out
