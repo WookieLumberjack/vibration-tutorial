@@ -1,12 +1,13 @@
 """Fatigue under random vibration: rainflow counting, Basquin's S–N curve, Miner's sum, and the spectral methods.
 
-The *Fatigue* page. A `Stress` is a Gaussian stress process whose PSD is one or two resonant peaks (the shape a
-structure's response to broadband forcing has), each scaled to its own RMS. From its spectral moments come the
-rates of zero crossings and peaks and the irregularity factor α₂ = m₂/√(m₀m₄) (1 for a narrow band). The damage
-rate under a Basquin curve N = N_ref (S/S_ref)^(−b) (S the stress range) is worked out three ways: the narrow-band
-(Rayleigh) formula, Dirlik's empirical range distribution, and Miner's sum over a synthesized record's rainflow
-cycles (`rainflow`, the ASTM E1049 three-point algorithm). `Rainflow` counts as a record arrives (a live run's), and
-the `*_of` and `*_rate` functions take any PSD's moments (`moments_of`, `rates_of`): the live bracket's stress.
+The *Fatigue* page's (its live bracket's stress is `view_models/live_fatigue.py`'s). Any stress PSD's spectral
+moments (`moments_of`) give the rates of zero crossings and peaks and the irregularity factor αᵢ = m₂/√(m₀m₄)
+(`rates_of`; 1 for a narrow band). The damage rate under a Basquin curve N = N_ref (S/S_ref)^(−b) (S the stress
+range) is worked out from them two ways, the narrow-band (Rayleigh) formula and Dirlik's empirical range
+distribution (`narrow_band_rate`, `dirlik_rate`, and their range densities), and counted a third: Miner's sum
+(`miner`) over a record's rainflow cycles, `rainflow` (ASTM E1049's three-point algorithm) on a whole record or
+`Rainflow` as it arrives (a live run's). A `Stress` (one or two resonant peaks, each scaled to its own RMS) and
+`synthesize` make a Gaussian record with a given PSD: the tests' check on the counting and the estimates.
 
 Working on it
 -------------
@@ -88,10 +89,6 @@ class Rates:
     xm: float
 
 
-def rates(stress: Stress) -> Rates:
-    return rates_of(stress.moments())
-
-
 def moments_of(f: np.ndarray, G: np.ndarray) -> np.ndarray:
     """m₀, m₁, m₂, m₄ of any one-sided PSD G on the grid f (Hz)."""
     return np.array([np.trapezoid(f**n * G, f) for n in (0, 1, 2, 4)])
@@ -122,24 +119,14 @@ class Curve:
             return self.K / np.asarray(S, dtype=float) ** self.b
 
 
-def narrow_band_damage(stress: Stress, curve: Curve) -> float:
+def narrow_band_rate(r: Rates, curve: Curve) -> float:
     """Damage per second if every up-crossing is one cycle of a Rayleigh amplitude (range 2a):
     ν₀ (2√2 σ)^b Γ(1 + b/2) / K."""
-    return narrow_band_rate(rates(stress), curve)
-
-
-def narrow_band_rate(r: Rates, curve: Curve) -> float:
-    """`narrow_band_damage` from the rates."""
     return r.nu0 * (2 * math.sqrt(2) * r.sigma) ** curve.b * math.gamma(1 + curve.b / 2) / curve.K
 
 
-def rayleigh_range_pdf(stress: Stress, S: np.ndarray) -> np.ndarray:
-    """Narrow-band ranges: S = 2a with a Rayleigh in σ."""
-    return rayleigh_pdf_of(rates(stress).sigma, S)
-
-
 def rayleigh_pdf_of(s: float, S: np.ndarray) -> np.ndarray:
-    """Narrow-band ranges of a process of RMS s."""
+    """Narrow-band ranges (per MPa) of a process of RMS s: S = 2a, a Rayleigh in s."""
     S = np.asarray(S, dtype=float)
     return S / (4 * s * s) * np.exp(-S * S / (8 * s * s))
 
@@ -155,13 +142,8 @@ def dirlik_parameters_of(r: Rates) -> tuple[float, float, float, float, float]:
     return D1, D2, D3, Q, R
 
 
-def dirlik_range_pdf(stress: Stress, S: np.ndarray) -> np.ndarray:
-    """Dirlik's density of rainflow ranges (per MPa): an exponential and two Rayleighs in Z = S/2√m₀."""
-    return dirlik_pdf_of(rates(stress), S)
-
-
 def dirlik_pdf_of(r: Rates, S: np.ndarray) -> np.ndarray:
-    """`dirlik_range_pdf` from the rates."""
+    """Dirlik's density of rainflow ranges (per MPa): an exponential and two Rayleighs in Z = S/2√m₀."""
     D1, D2, D3, Q, R = dirlik_parameters_of(r)
     s = r.sigma
     Z = np.asarray(S, dtype=float) / (2 * s)
@@ -169,13 +151,8 @@ def dirlik_pdf_of(r: Rates, S: np.ndarray) -> np.ndarray:
     return p / (2 * s)
 
 
-def dirlik_damage(stress: Stress, curve: Curve) -> float:
-    """Damage per second: ν_p ∫ S^b p(S) dS / K, in closed form term by term."""
-    return dirlik_rate(rates(stress), curve)
-
-
 def dirlik_rate(r: Rates, curve: Curve) -> float:
-    """`dirlik_damage` from the rates."""
+    """Damage per second by Dirlik: ν_p ∫ S^b p(S) dS / K, in closed form term by term."""
     D1, D2, D3, Q, R = dirlik_parameters_of(r)
     b = curve.b
     EZb = D1 * Q**b * math.gamma(1 + b) + (math.sqrt(2) ** b) * math.gamma(1 + b / 2) * (D2 * abs(R) ** b + D3)
@@ -321,26 +298,3 @@ def miner(ranges: np.ndarray, counts: np.ndarray, curve: Curve) -> float:
     """Σ nᵢ / Nᵢ."""
     keep = ranges > 0
     return float(np.sum(counts[keep] / curve.cycles(ranges[keep])))
-
-
-@dataclass(frozen=True)
-class Record:
-    """A synthesized record and its rainflow count."""
-
-    t: np.ndarray
-    x: np.ndarray
-    ranges: np.ndarray
-    counts: np.ndarray
-
-    @property
-    def duration(self) -> float:
-        return float(self.t[-1] + self.t[1])
-
-    def damage_rate(self, curve: Curve) -> float:
-        return miner(self.ranges, self.counts, curve) / self.duration
-
-
-def record(stress: Stress, duration: float, seed: int = 1) -> Record:
-    t, x = synthesize(stress, duration, seed)
-    ranges, counts = rainflow(x)
-    return Record(t, x, ranges, counts)

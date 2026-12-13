@@ -8,15 +8,19 @@ import pytest
 from vib_tutorial.core.fatigue import (
     Curve,
     Stress,
-    dirlik_damage,
-    dirlik_range_pdf,
+    dirlik_pdf_of,
+    dirlik_rate,
     miner,
-    narrow_band_damage,
+    narrow_band_rate,
     rainflow,
-    rates,
-    rayleigh_range_pdf,
+    rates_of,
+    rayleigh_pdf_of,
     synthesize,
 )
+
+
+def rates(stress: Stress):
+    return rates_of(stress.moments())
 
 
 def test_rainflow_on_the_astm_example():
@@ -50,13 +54,22 @@ def test_moments_and_record_agree():
 @pytest.mark.parametrize("stress", [Stress(), Stress(sigma2=10.0), Stress(zeta1=0.3)])
 def test_the_range_densities_integrate_to_the_damage(stress):
     c = Curve(b=4.0)
-    S = np.linspace(0, 20 * rates(stress).sigma, 200001)
-    for pdf in (rayleigh_range_pdf, dirlik_range_pdf):
-        assert np.trapezoid(pdf(stress, S), S) == pytest.approx(1.0, abs=1e-6)
     r = rates(stress)
-    assert dirlik_damage(stress, c) == pytest.approx(
-        r.nup * np.trapezoid(S**c.b * dirlik_range_pdf(stress, S), S) / c.K, rel=1e-6
+    S = np.linspace(0, 20 * r.sigma, 200001)
+    for pdf in (rayleigh_pdf_of(r.sigma, S), dirlik_pdf_of(r, S)):
+        assert np.trapezoid(pdf, S) == pytest.approx(1.0, abs=1e-6)
+    assert dirlik_rate(r, c) == pytest.approx(r.nup * np.trapezoid(S**c.b * dirlik_pdf_of(r, S), S) / c.K, rel=1e-6)
+    assert narrow_band_rate(r, c) == pytest.approx(
+        r.nu0 * np.trapezoid(S**c.b * rayleigh_pdf_of(r.sigma, S), S) / c.K, rel=1e-6
     )
-    assert narrow_band_damage(stress, c) == pytest.approx(
-        r.nu0 * np.trapezoid(S**c.b * rayleigh_range_pdf(stress, S), S) / c.K, rel=1e-6
-    )
+
+
+def test_a_long_record_s_count_is_near_the_estimates():
+    """A narrow band: all three agree; two peaks: the narrow band high, Dirlik near the count."""
+    c = Curve()
+    for stress, high in ((Stress(), 1.03), (Stress(sigma2=10.0), 1.7)):
+        r = rates(stress)
+        _, x = synthesize(stress, 600.0)
+        counted = miner(*rainflow(x), c) / 600.0
+        assert dirlik_rate(r, c) == pytest.approx(counted, rel=0.1)
+        assert counted < narrow_band_rate(r, c) < high * counted

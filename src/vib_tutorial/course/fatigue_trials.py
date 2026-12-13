@@ -70,7 +70,7 @@ TRIALS = (
     ),
     FatigueState(
         "A heavier payload",
-        "Twice the payload, 2 kg: its mode falls, and the two peaks part further (<m>α<sub>2</sub></m> = 0.68, "
+        "Twice the payload, 2 kg: its mode falls, and the two peaks part further (<m>α<sub>i</sub></m> = 0.68, "
         "from 0.81). The narrow-band formula counts every up-crossing as a cycle of the whole stress's Rayleigh, "
         "and now overestimates the damage by 24 %: a life of 4.46 hours against Dirlik's 5.55.",
         payload=2.0,
@@ -92,7 +92,7 @@ TRIALS = (
     FatigueState(
         "A stiff mount",
         "The payload's mount 100 times stiffer, 4000 kN/m: the payload rides with the bracket, so the root carries "
-        "it all at the bracket's own mode, and the stress has one peak (<m>α<sub>2</sub></m> = 0.95), 49.8 MPa "
+        "it all at the bracket's own mode, and the stress has one peak (<m>α<sub>i</sub></m> = 0.95), 49.8 MPa "
         "RMS. The narrow-band formula and Dirlik's agree within 1.2 %, and the life falls to 1.34 hours: the soft "
         "mount was isolating the payload.",
         k_mount=4000.0,
