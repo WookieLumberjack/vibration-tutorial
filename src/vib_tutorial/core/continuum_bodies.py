@@ -170,6 +170,11 @@ class ModalBody(_Outputs):
     def size(self) -> int:
         return self.omega.size
 
+    @property
+    def steady(self) -> np.ndarray:
+        """Each mode's steady response to the drive now, g: q = Im(g e^{iθ}) once the start-up has died."""
+        return self._steady
+
     def _gain(self, forcing: Forcing) -> np.ndarray:
         if not forcing.on:
             return np.zeros(self.size, dtype=complex)

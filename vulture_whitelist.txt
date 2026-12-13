@@ -223,3 +223,10 @@ _.blade_point  # unused method (gui/ring_view.py)
 # SRS and the synthesis on them (the Shock and earthquakes page fires classical pulses; its notes describe synthesis).
 synthesis  # unused variable (core/shock.py)
 bank  # unused function (core/shock.py)
+# Vibro-acoustics' live panel (#478, 1 of 3): the page, next, runs it and switches to sound.
+LiveAcoustics  # unused class (view_models/live_acoustics.py)
+_.set_panel  # unused method (view_models/live_acoustics.py)
+SOUND  # unused variable (view_models/live_acoustics.py)
+# Vibro-acoustics' live panel: the modes' exact steady response, what tests/test_live_acoustics.py holds a landed
+# point to.
+_.steady_phasors  # unused method (view_models/live_acoustics.py)
