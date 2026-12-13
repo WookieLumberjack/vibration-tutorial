@@ -5,11 +5,13 @@ structure's response to broadband forcing has), each scaled to its own RMS. From
 rates of zero crossings and peaks and the irregularity factor α₂ = m₂/√(m₀m₄) (1 for a narrow band). The damage
 rate under a Basquin curve N = N_ref (S/S_ref)^(−b) (S the stress range) is worked out three ways: the narrow-band
 (Rayleigh) formula, Dirlik's empirical range distribution, and Miner's sum over a synthesized record's rainflow
-cycles (`rainflow`, the ASTM E1049 three-point algorithm).
+cycles (`rainflow`, the ASTM E1049 three-point algorithm). `Rainflow` counts as a record arrives (a live run's), and
+the `*_of` and `*_rate` functions take any PSD's moments (`moments_of`, `rates_of`): the live bracket's stress.
 
 Working on it
 -------------
-Rainflow counting is ASTM E1049's; the spectral estimate is Dirlik's.
+Rainflow counting is ASTM E1049's; the spectral estimate is Dirlik's. `Rainflow` must count as `rainflow` does however the
+record arrives (`tests/test_live_fatigue.py`).
 """
 
 from __future__ import annotations
@@ -86,7 +88,17 @@ class Rates:
 
 
 def rates(stress: Stress) -> Rates:
-    m0, m1, m2, m4 = stress.moments()
+    return rates_of(stress.moments())
+
+
+def moments_of(f: np.ndarray, G: np.ndarray) -> np.ndarray:
+    """m₀, m₁, m₂, m₄ of any one-sided PSD G on the grid f (Hz)."""
+    return np.array([np.trapezoid(f**n * G, f) for n in (0, 1, 2, 4)])
+
+
+def rates_of(moments: np.ndarray) -> Rates:
+    """What the moments m₀, m₁, m₂, m₄ give (any PSD's: a live run's response, scaled to stress)."""
+    m0, m1, m2, m4 = (float(m) for m in moments)
     nu0, nup = math.sqrt(m2 / m0), math.sqrt(m4 / m2)
     return Rates(math.sqrt(m0), nu0, nup, nu0 / nup, (m1 / m0) * math.sqrt(m2 / m4))
 
@@ -112,20 +124,27 @@ class Curve:
 def narrow_band_damage(stress: Stress, curve: Curve) -> float:
     """Damage per second if every up-crossing is one cycle of a Rayleigh amplitude (range 2a):
     ν₀ (2√2 σ)^b Γ(1 + b/2) / K."""
-    r = rates(stress)
+    return narrow_band_rate(rates(stress), curve)
+
+
+def narrow_band_rate(r: Rates, curve: Curve) -> float:
+    """`narrow_band_damage` from the rates."""
     return r.nu0 * (2 * math.sqrt(2) * r.sigma) ** curve.b * math.gamma(1 + curve.b / 2) / curve.K
 
 
 def rayleigh_range_pdf(stress: Stress, S: np.ndarray) -> np.ndarray:
     """Narrow-band ranges: S = 2a with a Rayleigh in σ."""
-    s = rates(stress).sigma
+    return rayleigh_pdf_of(rates(stress).sigma, S)
+
+
+def rayleigh_pdf_of(s: float, S: np.ndarray) -> np.ndarray:
+    """Narrow-band ranges of a process of RMS s."""
     S = np.asarray(S, dtype=float)
     return S / (4 * s * s) * np.exp(-S * S / (8 * s * s))
 
 
-def dirlik_parameters(stress: Stress) -> tuple[float, float, float, float, float]:
-    """(D₁, D₂, D₃, Q, R) of Dirlik's range distribution."""
-    r = rates(stress)
+def dirlik_parameters_of(r: Rates) -> tuple[float, float, float, float, float]:
+    """(D₁, D₂, D₃, Q, R) of Dirlik's range distribution, from the rates."""
     g, xm = r.alpha2, r.xm
     D1 = 2 * (xm - g * g) / (1 + g * g)
     R = (g - xm - D1 * D1) / (1 - g - D1 + D1 * D1)
@@ -137,8 +156,13 @@ def dirlik_parameters(stress: Stress) -> tuple[float, float, float, float, float
 
 def dirlik_range_pdf(stress: Stress, S: np.ndarray) -> np.ndarray:
     """Dirlik's density of rainflow ranges (per MPa): an exponential and two Rayleighs in Z = S/2√m₀."""
-    D1, D2, D3, Q, R = dirlik_parameters(stress)
-    s = rates(stress).sigma
+    return dirlik_pdf_of(rates(stress), S)
+
+
+def dirlik_pdf_of(r: Rates, S: np.ndarray) -> np.ndarray:
+    """`dirlik_range_pdf` from the rates."""
+    D1, D2, D3, Q, R = dirlik_parameters_of(r)
+    s = r.sigma
     Z = np.asarray(S, dtype=float) / (2 * s)
     p = D1 / Q * np.exp(-Z / Q) + D2 * Z / R**2 * np.exp(-Z * Z / (2 * R * R)) + D3 * Z * np.exp(-Z * Z / 2)
     return p / (2 * s)
@@ -146,8 +170,12 @@ def dirlik_range_pdf(stress: Stress, S: np.ndarray) -> np.ndarray:
 
 def dirlik_damage(stress: Stress, curve: Curve) -> float:
     """Damage per second: ν_p ∫ S^b p(S) dS / K, in closed form term by term."""
-    D1, D2, D3, Q, R = dirlik_parameters(stress)
-    r = rates(stress)
+    return dirlik_rate(rates(stress), curve)
+
+
+def dirlik_rate(r: Rates, curve: Curve) -> float:
+    """`dirlik_damage` from the rates."""
+    D1, D2, D3, Q, R = dirlik_parameters_of(r)
     b = curve.b
     EZb = D1 * Q**b * math.gamma(1 + b) + (math.sqrt(2) ** b) * math.gamma(1 + b / 2) * (D2 * abs(R) ** b + D3)
     return r.nup * (2 * r.sigma) ** b * EZb / curve.K
@@ -202,6 +230,72 @@ def rainflow(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         ranges.append(abs(b - a))
         counts.append(0.5)
     return np.array(ranges), np.array(counts)
+
+
+class Rainflow:
+    """`rainflow` as the record arrives (a live run's): `add(x)` takes the next samples, finds the reversals among
+    them (one held back until the next sample shows it turned) and counts each cycle the three-point rule closes.
+    `ranges` and `counts` are what's counted so far; `residue()` the half cycles still open on the stack, which a
+    record that ended now would add. Fed a whole record at once or in pieces, its count is `rainflow`'s."""
+
+    def __init__(self) -> None:
+        self.ranges: list[float] = []
+        self.counts: list[float] = []
+        self.stack: list[float] = []
+        self._last: float | None = None  # the newest sample, its turn not yet known
+        self._rising: bool | None = None  # which way it was going
+        self._started = False  # the record's first sample is a reversal (kept, as `reversals` keeps it)
+
+    def add(self, x: np.ndarray) -> None:
+        for v in np.asarray(x, dtype=float):
+            v = float(v)
+            if self._last is None:
+                self._last = v
+                continue
+            if v == self._last:
+                continue
+            rising = v > self._last
+            if not self._started:
+                self._push(self._last)
+                self._started = True
+            elif rising != self._rising:
+                self._push(self._last)
+            self._rising = rising
+            self._last = v
+
+    def _push(self, p: float) -> None:
+        stack = self.stack
+        stack.append(p)
+        while len(stack) >= 3:
+            X = abs(stack[-1] - stack[-2])
+            Y = abs(stack[-2] - stack[-3])
+            if X < Y:
+                break
+            self.ranges.append(Y)
+            if len(stack) == 3:  # Y holds the start: half a cycle, and the start goes
+                self.counts.append(0.5)
+                stack.pop(0)
+            else:
+                self.counts.append(1.0)
+                last = stack.pop()
+                del stack[-2:]
+                stack.append(last)
+
+    def residue(self) -> tuple[np.ndarray, np.ndarray]:
+        """The half cycles the open stack and the newest sample would give, were the record to end now."""
+        points = list(self.stack)
+        if self._last is not None:
+            points.append(self._last)
+        ranges = [abs(b - a) for a, b in itertools.pairwise(points)]
+        return np.array(ranges), np.full(len(ranges), 0.5)
+
+    def counted(self, residue: bool = True) -> tuple[np.ndarray, np.ndarray]:
+        """(ranges, counts) so far, with the residue's half cycles (as `rainflow` gives a whole record) or without."""
+        ranges, counts = np.array(self.ranges), np.array(self.counts)
+        if not residue:
+            return ranges, counts
+        r, c = self.residue()
+        return np.concatenate([ranges, r]), np.concatenate([counts, c])
 
 
 @dataclass(frozen=True)
