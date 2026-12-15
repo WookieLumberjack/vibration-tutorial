@@ -16,7 +16,6 @@ from vib_tutorial.core.beams_plates import (
     counting,
     plate_asymptote,
     rect_modes,
-    rect_shape,
     timoshenko_determinant,
 )
 
@@ -56,11 +55,6 @@ def test_plate_frequencies_follow_the_formula():
 
 
 def test_nodal_lines():
-    p = Plate(0.6, 0.4)
-    mode = rect_modes(p, 6)[5]  # (3, 2)
-    x = np.linspace(0, p.a, 601)[1:-1]
-    w = rect_shape(mode, p, x, np.array([0.13]))[0]
-    assert np.count_nonzero(np.diff(np.sign(w))) == mode.m - 1
     c = Plate(0.2, 0.2, circular=True)
     two = circular_modes(c, 4)[3]  # (0, 2): one nodal circle
     r = np.linspace(0, 0.999, 500)

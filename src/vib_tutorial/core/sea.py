@@ -1,7 +1,9 @@
 """Statistical energy analysis: two coupled oscillators, the L-junction's bending waves, and a network of two
 plates and a room.
 
-The SEA tabs of the *Vibro-acoustics & SEA* page. SEA's basis is the two-oscillator result: two oscillators
+The *Vibro-acoustics & SEA* page's notes (its live panel's SEA tab measures one subsystem's losses, the panel's;
+these are the rest of SEA, which the notes work through and `tests/numbers/test_numbers_vibroacoustics.py` checks
+their numbers on). SEA's basis is the two-oscillator result: two oscillators
 (blocked frequencies ω₁, ω₂: each with the other held still), coupled by a spring k_c and driven by independent
 white-noise forces, exchange power in exact proportion to the difference of their energies E = m⟨v²⟩,
 
@@ -22,7 +24,8 @@ reverberation time's, 2.2/f T₆₀. `network` solves the three subsystems' bala
 
 Working on it
 -------------
-Keep `oscillator_pair` exact (no weak-coupling approximation): it is what the tab checks `coupling_beta` against.
+Keep `oscillator_pair` exact (no weak-coupling approximation): it is what the notes' numbers hold `coupling_beta`
+to.
 `tests/test_sea.py` checks the flow's proportionality, the junction's energy balance and reciprocity, and the
 network's power balance.
 """

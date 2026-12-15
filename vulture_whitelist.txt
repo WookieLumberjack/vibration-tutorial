@@ -226,20 +226,16 @@ bank  # unused function (core/shock.py)
 # Vibro-acoustics' live panel: the modes' exact steady response, what tests/test_live_acoustics.py holds a landed
 # point to.
 _.steady_phasors  # unused method (view_models/live_acoustics.py)
-# Vibro-acoustics' old page's core (#478, 2 of 3): its notes and their numbers' tests still use these; the notes
-# PR (3 of 3) keeps what the new notes quote and deletes the rest.
-rect_shape  # unused function (core/beams_plates.py)
-classify  # unused function (core/radiation.py)
-resonant_average  # unused function (core/radiation.py)
-_.input_power  # unused variable (core/radiation.py, core/sea.py)
-_.mean_square_velocity  # unused variable (core/radiation.py)
-_.infinite_input  # unused variable (core/radiation.py)
-_.infinite_velocity  # unused variable (core/radiation.py)
-point_drive  # unused function (core/radiation.py)
-coincidence_dip  # unused function (core/radiation.py)
+# SEA's two oscillators and network (core/sea.py): the Vibro-acoustics notes' SEA sections, their numbers worked out
+# again in tests/numbers/test_numbers_vibroacoustics.py (the live page measures only the panel's own losses).
+_.input_power  # unused variable (core/sea.py)
 _.E1  # unused variable (core/sea.py)
 oscillator_pair  # unused function (core/sea.py)
 coupling_beta  # unused function (core/sea.py)
 network  # unused function (core/sea.py)
+# Wallace's single-mode efficiency and a third-octave's edges (core/radiation.py): what tests/test_live_acoustics.py
+# holds the live panel's radiated power to, and the notes' numbers (a mode's σ, a band's modes).
+modal_efficiency  # unused function (core/radiation.py)
+band_edges  # unused function (core/radiation.py)
 # CLAUDE.md's layout advice names it for a page whose tabs need more room (the old Vibro-acoustics page used it).
 TAB_ROOM  # unused variable (gui/lesson.py)

@@ -168,16 +168,6 @@ def rect_modes(plate: Plate, count: int) -> list[PlateMode]:
     return modes[:count]
 
 
-def rect_shape(mode: PlateMode, plate: Plate, x: np.ndarray, y: np.ndarray, mix: int = 0) -> np.ndarray:
-    """sin(mπx/a) sin(nπy/b) on the grid (x along a, rows along y); `mix` ±1 adds ± its twin (n, m), which has
-    the same frequency on a square plate."""
-    X, Y = np.meshgrid(x, y)
-    w = np.sin(mode.m * math.pi * X / plate.a) * np.sin(mode.n * math.pi * Y / plate.b)
-    if mix and mode.m != mode.n:
-        w = w + mix * np.sin(mode.n * math.pi * X / plate.a) * np.sin(mode.m * math.pi * Y / plate.b)
-    return w
-
-
 def _clamped(n: int, lam):
     """J_n(λ) I_{n+1}(λ) + I_n(λ) J_{n+1}(λ): zero at the clamped circular plate's roots (scaled by e^−λ)."""
     jv, ive = scipy.special.jv, scipy.special.ive
