@@ -9,7 +9,7 @@ The pages in the order the app's tabs take them.
 - [Shock and earthquakes](#shock-and-earthquakes): a pulse or an earthquake fired on a shaking table under a row of oscillators and a building
 - [Quarter-car](#quarter-car): a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car
 - [Fatigue](#fatigue): a bracket shaken at random, its stress counted by rainflow as it runs: S–N curves, Miner's rule, narrow-band and Dirlik estimates
-- [Vibro-acoustics & SEA](#vibro-acoustics--sea): a panel's sound: radiation efficiency, coincidence, the mass law, and energy flow between parts
+- [Vibro-acoustics & SEA](#vibro-acoustics--sea): a panel's sound, built live by dwelling: radiation efficiency, coincidence, the mass law and SEA's loss factors
 
 ## Shock and earthquakes
 
@@ -104,30 +104,33 @@ curve, and it grows toward the spectral estimates from the stress PSD: Dirlik's 
 
 ## Vibro-acoustics & SEA
 
-How a vibrating panel makes sound. The panel is Continuous systems' simply supported rectangle, set in a
-baffle with air on one side. Its bending waves are slower than sound at low frequency and faster at high:
-they meet at the **critical frequency** f<sub>c</sub> = (c²/2π)√(ρh/D), 3.99 kHz for 3 mm of steel. Below
-it, neighboring half waves cancel each other's sound, and only a mode's corners or edges radiate. The
-*Radiation* tab gives each mode's **radiation efficiency** σ<sub>mn</sub> from Wallace's integral, and every
-mode's at its own resonance against their third-octave average and Maidanik's formula for it.
+How a vibrating panel makes sound, and how much sound gets through it. The panel is Continuous systems'
+simply supported plate, 600 × 400 mm, set in a wall between two rooms and run live by its modes, driven by a
+shaker at a point or by sound from the room behind at an angle. At each drive frequency a point lands once the
+start-up has died away: the panel's mean-square velocity, the sound power it sends into the room, its
+**radiation efficiency** σ = W/ρcS⟨v²⟩, the radiation's own loss factor and, under sound, the transmission loss.
 
-The *Driven panel* tab drives the panel with a point force, mode by mode. Its band-averaged input power
-settles to an infinite plate's F²/16√(Dρh), and the sound it radiates is set by the radiation loss factor
-ρcσ/ωm″ against its own damping. *Transmission loss* puts the panel between two rooms: the mass law, 6 dB
-per doubling of mass or frequency, until the coincidence dip at f<sub>c</sub>, where only damping holds the
-sound back. The notes also cover decibels and third-octave bands, double walls and a room's reverberation
-time.
+- **The drive**: a shaker or sound, its frequency, the shaker's point (drag the + on the panel), the sound's
+  angle, and *Sweep*, which steps through the third octaves from 100 Hz to 8 kHz, a point at each.
+- **The panel**: its thickness, material (steel, aluminum, glass) and loss factor, changed as it runs: the
+  motion carries on and the measurement starts again.
+- **The body**: the panel from the room, its deflection in color; a slice across its middle out into the
+  room, the panel's section moving and the sound that landed with the last point; the forces on the whole
+  panel (the drive, the edges' hold, the damping, M times its mean acceleration); the measured velocity
+  settling after each change.
+- **Radiation** tab: the landed σ against Maidanik's band average and the infinite plate's
+  1/√(1 − f<sub>c</sub>/f), and the bending and sound wavenumbers crossing at the **critical frequency**
+  f<sub>c</sub> = (c²/2π)√(ρh/D), 3.99 kHz for 3 mm of steel.
+- **Transmission** tab: the landed TL against the mass law at normal incidence, the infinite panel at the
+  sound's angle (its coincidence dip at f<sub>c</sub>/sin²θ) and field incidence.
+- **SEA** tab: the radiation's loss factor against ρcσ/ωm″ and the panel's own η, and the shaker's power in
+  and the sound out against SEA's band averages, the infinite plate's F²/16√(Dρh) and its share
+  η<sub>rad</sub>/(η + η<sub>rad</sub>).
+- **Things to try**: a shaker sweep, a corner mode, above coincidence, sound as a small leak, the mass law,
+  coincidence at an angle, a glass pane, damping at coincidence. **Challenges**: the critical frequency,
+  the mass law, a window's glass for a TL and its dip, coupling loss factors and reciprocity.
 
-*Two oscillators* is statistical energy analysis's basis: two oscillators joined by a spring, each driven by
-its own noise, exchange power in exact proportion to the difference of their energies, P₁₂ = β(E₁ − E₂),
-from the one with more to the one with less. *SEA* sums that over the modes of two plates meeting at a corner
-and a room they both radiate into: the corner's coupling loss factor from the bending waves it transmits,
-the plates' from their radiation, reciprocity n<sub>i</sub>η<sub>ij</sub> = n<sub>j</sub>η<sub>ji</sub>, and
-each band's energies from the power balance.
-
-![Vibro-acoustics & SEA page: a 3 mm steel panel's mode (1, 3), an edge mode at 435 Hz with σ = 0.059; center, the bending wavenumber crosses sound's at the critical frequency, 3.99 kHz; right, every mode's radiation efficiency at its own resonance, in three bands by the parity of m and n, with their third-octave average following Maidanik's formula up to the coincidence peak](images/vibroacoustics.png)
-
-![Vibro-acoustics & SEA page, SEA tab: the 3 mm panel meets a 2 mm plate at a corner, both radiating into a 50 m³ room; the coupling loss factors in each third octave, the two plates' mean-square velocities against the panel's alone, and the room's sound pressure level with each plate's share](images/vibroacoustics_sea.png)
+![Vibro-acoustics & SEA page: a 3 mm steel panel shaken and stepped through the third octaves, live; center, the panel's deflection with the shaker, the sound in a slice across its middle, the forces on it and its velocity settling; right, the radiation efficiencies landed so far against Maidanik's band average, and the wavenumbers crossing at the critical frequency, 3.99 kHz](images/vibroacoustics.png)
 
 ---
 

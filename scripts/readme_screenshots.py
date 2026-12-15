@@ -1157,8 +1157,21 @@ def rigid_mounts_response():
 
 
 def vibroacoustics():
-    lesson("acoustics_page", 3, "vibroacoustics")  # an edge mode, and every mode's σ against Maidanik
-    lesson("acoustics_page", 11, "vibroacoustics_sea")  # two plates at a corner and a room
+    """The steel panel's shaker sweep, a dozen bands landed, on the Radiation tab."""
+    w = window()
+    page = w.acoustics_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial(0)  # a shaker on a steel panel, sweeping
+    while len(page.live.recorder.points) < 12:
+        page.step(20.0)
+    page.slicer.wait()
+    page.step(0.3)
+    page._run(False)
+    settle()
+    print(page.readout.text())
+    print(page.radiation_note.text())
+    save(w, "vibroacoustics")
 
 
 def variability():

@@ -107,7 +107,8 @@ def test_a_dwell_lands_the_steady_response():
     assert point.eta_rad == pytest.approx(point.radiated / (run.drive.omega * point.v2 * run.plate.surface_mass * 0.24))
     assert point.eta_rad < 0.05 * run.panel.loss
     assert math.isnan(point.tl)
-    assert run.field is not None and run.field.shape == (la.SLICE_Z, la.SLICE_X)
+    assert run.landed_phasors is not None and run.landed_hz == run.drive.freq_hz
+    assert run.slice_job()().shape == tuple(axis.size for axis in reversed(run.slice_axes()))
 
 
 def test_a_point_lands_once_and_a_change_measures_again():

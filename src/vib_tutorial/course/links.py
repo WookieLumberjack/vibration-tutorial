@@ -672,6 +672,7 @@ NOTES_MODULES = {
     "shock_page": "shock_trials",
     "quarter_car_page": "quarter_car_trials",
     "fatigue_page": "fatigue_trials",
+    "acoustics_page": "acoustics_trials",
 }
 
 
