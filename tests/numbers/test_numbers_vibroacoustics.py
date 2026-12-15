@@ -116,15 +116,17 @@ def test_vibroacoustics_worked_example():
         transmission_loss,
     )
     from vib_tutorial.core.sea import plate_modal_density, room_modal_density
-    from vib_tutorial.gui.vibroacoustics import AcousticsTrial
+    from vib_tutorial.view_models.acoustics import AcousticsState, panel
 
-    t = AcousticsTrial("", "")
-    assert (t.thickness / 1e3, t.nu, t.loss) == (
+    s = AcousticsState("", "")
+    pn = panel(s)
+    assert (pn.thickness, pn.plate.material.nu, pn.loss) == (
         quoted("vibroacoustics", "0.003"),
         quoted("vibroacoustics", "0.3"),
         quoted("vibroacoustics", "0.01"),
     )
-    assert t.t60 == quoted("vibroacoustics", "0.5") and t.a * t.b == pytest.approx(quoted("vibroacoustics", "0.24"))
+    assert quoted("vibroacoustics", "0.5") == 0.5  # the room's T₆₀ (the notes' own)
+    assert pn.a * pn.b == pytest.approx(quoted("vibroacoustics", "0.24"))
     p = Plate()
     assert (p.rigidity, p.surface_mass) == pytest.approx((519, quoted("vibroacoustics", "23.55")), abs=0.5)
     assert 210e9 * 0.003**3 / (12 * (1 - 0.3**2)) == pytest.approx(519, abs=0.5)

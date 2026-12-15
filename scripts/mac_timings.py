@@ -738,6 +738,16 @@ SCENARIOS = (
         _live_trial("fatigue_page", "Rainflow, a cycle at a time", 0),
     ),
     Scenario(
+        "Vibro-acoustics: a shaker sweep on a steel panel, Radiation tab",
+        "the panel and its slice live, its forces, a point landing about every second at 200× (#478 Phase 5)",
+        _live_trial("acoustics_page", "A shaker on a steel panel", 0),
+    ),
+    Scenario(
+        "Vibro-acoustics: above coincidence, Radiation tab",
+        "the panel at 6.3 kHz and its beams of sound, animated at the drive's phase (#478 Phase 5)",
+        _live_trial("acoustics_page", "Above coincidence", 0),
+    ),
+    Scenario(
         "Continuous systems: a string shaken, its dispersion plot",
         "both bodies live and sampled for the Dispersion plot (#478 Phase 4)",
         _live_continuum("Building the dispersion curve"),

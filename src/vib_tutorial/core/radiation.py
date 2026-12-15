@@ -475,7 +475,7 @@ def incident_power(plate: Plate, angle: float, fluid: Fluid = AIR) -> float:
     return plate.a * plate.b * math.cos(angle) / (2 * fluid.impedance)
 
 
-SLICE_POINTS = 6  # the slice's source points a wavelength
+SLICE_POINTS = 5  # the slice's source points a wavelength
 
 
 def pressure_slice(

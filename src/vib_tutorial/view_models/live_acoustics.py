@@ -40,8 +40,10 @@ where it's driven or its spatial mean in phase within `STEADY` rad), a `Point` l
 - for sound, τ = W/W_inc (W_inc = p₀²S cos θ/2ρc, `radiation.incident_power`) and the transmission loss
   10 log 1/τ.
 
-With it lands the pressure field in a slice across the panel's middle on the room's side, `field` (complex, for
-the page to draw as Re(p e^{iθ}) with the run's phase): it's worked out once, when the point lands.
+With it the modes' phasors are kept (`landed_phasors`, at `landed_hz`) until the next point lands (or a reset), for
+the pressure field in a slice across the panel's middle on the room's side: `slice_job()` is that work, 0.05 to
+0.5 s, as a pure function of plain values for the page to run off its thread (complex, rows out from the panel,
+drawn as Re(p e^{iθ}) with the run's phase).
 
 Working on it: Qt-free (the package's docstring); `tests/test_live_acoustics.py` checks the landed numbers against
 the modes' exact steady response, the radiated power and the slice against Wallace's single-mode efficiency and
@@ -53,8 +55,9 @@ from __future__ import annotations
 
 import dataclasses
 import enum
+import functools
 import math
-from collections.abc import Hashable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 
 import numpy as np
@@ -74,8 +77,10 @@ PERIODS = 4  # a window's whole periods
 STEADY = 0.004  # the two windows' relative difference in ⟨v²⟩, and in phase (rad), that counts as steady
 SETTLE = 7.0  # decay times 1/ζΩ after a change before a point may land: the start-up e⁻⁷ of its size
 TWO_PI = 2.0 * math.pi
-SLICE_X = 48  # the field's slice: points along a, ...
-SLICE_Z = 24  # ... and out into the room
+SLICE_X = 48  # the field's slice: at least this many points along a, ...
+SLICE_Z = 24  # ... and out into the room;
+SLICE_WAVE = 6  # at least this many a wavelength of sound, ...
+SLICE_MOST = 100  # ... to this many each way
 P_REF = radiation.P_REF
 W_REF = 1e-12  # W, for sound power levels
 
@@ -227,7 +232,8 @@ class LiveAcoustics(LiveRun):
         self._apply_drive()
         self.clear_run()
         self.landed = False
-        self.field: np.ndarray | None = None
+        self.landed_phasors: np.ndarray | None = None  # the last point's modes' phasors ...
+        self.landed_hz = 0.0  # ... and its frequency
 
     def _build(self) -> None:
         plate = self.panel.plate
@@ -354,7 +360,7 @@ class LiveAcoustics(LiveRun):
         return X
 
     def _measure(self) -> None:
-        if self.t - self.changed_at < SETTLE / (self.panel.zeta * self.drive.omega):
+        if self.t - self.changed_at < self.settle_time():
             return
         new, old = self._fit(0), self._fit(1)
         if new is None or old is None:
@@ -366,16 +372,26 @@ class LiveAcoustics(LiveRun):
         if abs(probe_new) == 0 or abs(np.angle(probe_new / probe_old)) > STEADY:
             return
         self.recorder.land(self.measured(new))
-        self.field = self.slice(new)
+        self.landed_phasors, self.landed_hz = new, self.drive.freq_hz
         self.landed = True
 
-    def _probe(self, X: np.ndarray) -> complex:
-        """What the phase check follows: the velocity at the shaker's point, or the panel's mean velocity."""
+    def probe_weights(self) -> np.ndarray:
+        """What the phase check (and the page's trace) follows, as weights on the modes' coordinates: the velocity
+        at the shaker's point, or the panel's mean velocity."""
         if self.drive.kind is Kind.SHAKER:
-            x0, y0 = self.drive_point()
-            return complex(np.sum(X * self._shapes_at(x0, y0)))
-        mean = (1 - (-1.0) ** self.m) * (1 - (-1.0) ** self.n) / (self.m * self.n * math.pi**2)
-        return complex(np.sum(X * mean / self.norm))
+            return self._shapes_at(*self.drive_point())
+        return self.mean_shapes()
+
+    def mean_shapes(self) -> np.ndarray:
+        """Each mass-normalized mode's mean over the panel (odd m and n only)."""
+        return (1 - (-1.0) ** self.m) * (1 - (-1.0) ** self.n) / (self.m * self.n * math.pi**2) / self.norm
+
+    def _probe(self, X: np.ndarray) -> complex:
+        return complex(np.sum(X * self.probe_weights()))
+
+    def settle_time(self) -> float:
+        """Simulated seconds after a change before a point may land (`SETTLE` decay times), inf when off."""
+        return SETTLE / (self.panel.zeta * self.drive.omega) if self.drive.on else math.inf
 
     def _shapes_at(self, x: float, y: float) -> np.ndarray:
         p = self.plate
@@ -405,15 +421,26 @@ class LiveAcoustics(LiveRun):
 
     def slice(self, X: np.ndarray) -> np.ndarray:
         """The pressure across the panel's middle on the room's side (rows out from the panel, `slice_axes`)."""
-        xs, zs = self.slice_axes()
-        return radiation.pressure_slice(
-            self.plate, self.m, self.n, X / self.norm, self.drive.freq_hz, xs, zs, 0.5 * self.plate.b
+        return self.slice_job(X)()
+
+    def slice_job(self, X: np.ndarray | None = None) -> Callable[[], np.ndarray]:
+        """`slice(X)` (the last point's phasors if no X), as a pure function of what's set now: for a worker."""
+        X = self.landed_phasors if X is None else X
+        assert X is not None, "a point has landed"
+        f = self.drive.freq_hz if X is not self.landed_phasors else self.landed_hz
+        xs, zs = self.slice_axes(f)
+        return functools.partial(
+            radiation.pressure_slice, self.plate, self.m, self.n, X / self.norm, f, xs, zs, 0.5 * self.plate.b
         )
 
-    def slice_axes(self) -> tuple[np.ndarray, np.ndarray]:
-        """The slice's x (along a, a fifth of a beyond each edge) and z (out to the panel's length) (m)."""
+    def slice_axes(self, f: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """The slice's x (along a, a fifth of a beyond each edge) and z (out to the panel's length) (m): at least
+        `SLICE_WAVE` points to sound's wavelength (at most `SLICE_MOST`)."""
         a = self.plate.a
-        return np.linspace(-0.2 * a, 1.2 * a, SLICE_X), np.linspace(a / SLICE_Z, a, SLICE_Z)
+        per = SLICE_WAVE * (self.drive.freq_hz if f is None else f) / AIR.c  # points a meter
+        nx = int(min(SLICE_MOST, max(SLICE_X, math.ceil(1.4 * a * per))))
+        nz = int(min(SLICE_MOST, max(SLICE_Z, math.ceil(a * per))))
+        return np.linspace(-0.2 * a, 1.2 * a, nx), np.linspace(a / nz, a, nz)
 
     def steady_phasors(self) -> np.ndarray:
         """The modes' exact steady velocity phasors under the drive now (the theory a landed point is checked
