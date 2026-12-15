@@ -8,13 +8,9 @@ and the edges).
 
 Each mode's radiation efficiency σ_mn = W / (ρc S ⟨v²⟩) is Wallace's double integral over the far field's
 directions (`modal_efficiency`, all modes at once as a matrix product over a Gauss–Legendre grid), whose
-low-frequency limit is 32k²ab/π⁵m²n² for odd m and n. `resonant_average` averages it over the modes resonant in
-each band; `maidanik` is the textbook's band average in closed form (Maidanik, as corrected by Crocker and Price),
-and `wave_efficiency` the infinite plate's 1/√(1 − f_c/f) above coincidence.
-
-`point_drive` is the plate's response to a harmonic point force, mode by mode (hysteretic loss factor η): the
-input power, the mean-square velocity and the radiated power (each mode with its own σ, the modes' mutual
-radiation left out), against the infinite plate's input power F²/16√(Dρh) and the energy it settles to, P/ωη.
+low-frequency limit is 32k²ab/π⁵m²n² for odd m and n. `maidanik` is the textbook's band average over the resonant
+modes in closed form (Maidanik, as corrected by Crocker and Price), `wave_efficiency` the infinite plate's
+1/√(1 − f_c/f) above coincidence, and `radiation_loss_factor` the loss factor ρcσ/ωm″ it makes.
 `transmission_loss` is the infinite plate's between two diffuse fields (incidence up to 78°): the mass law below
 coincidence, its dip at f_c, and the damping-controlled rise above.
 
@@ -28,10 +24,10 @@ the near field across the panel by Rayleigh's integral, for a picture.
 Working on it
 -------------
 Keep σ_mn exact for the model (Wallace's integral, enough nodes per oscillation: `_nodes`) and the other curves
-its approximations; `tests/test_radiation.py` checks the limits, the band averages against Maidanik, the energy
-balance of the point drive and the mass law; `tests/test_live_acoustics.py` the whole panel's power against
-Wallace's σ_mn for one mode and a brute-force far field for several, the sound's modal forces, and the slice
-against the far field.
+its approximations; `tests/test_radiation.py` checks the limits and the mass law; `tests/test_live_acoustics.py`
+the whole panel's power against Wallace's σ_mn for one mode and a brute-force far field for several, the sound's
+modal forces, and the slice against the far field; `tests/numbers/test_numbers_vibroacoustics.py` the live
+panel's band averages against Maidanik's σ and the infinite plate's input power.
 """
 
 from __future__ import annotations
@@ -40,7 +36,6 @@ import functools
 import itertools
 import math
 from dataclasses import dataclass
-from functools import lru_cache
 
 import numpy as np
 
@@ -151,17 +146,6 @@ def low_frequency_efficiency(plate: Plate, m: int, n: int, f: float | np.ndarray
     return 32.0 * k * k * plate.a * plate.b / (math.pi**5 * m * m * n * n)
 
 
-def classify(plate: Plate, m: int, n: int, f: float, fluid: Fluid = AIR) -> str:
-    """Which of Wallace's regions a mode is in at f: its wavenumbers k_x = mπ/a, k_y = nπ/b against k."""
-    k = TWO_PI * f / fluid.c
-    kx, ky = m * math.pi / plate.a, n * math.pi / plate.b
-    if math.hypot(kx, ky) <= k:
-        return "a surface mode (above its own coincidence: radiates fully)"
-    if kx > k and ky > k:
-        return "a corner mode (only its corners radiate)"
-    return "an edge mode (the edges along its longer half waves radiate)"
-
-
 # --------------------------------------------------------------------------------------------- band averages
 def third_octaves(f_lo: float, f_hi: float) -> np.ndarray:
     """The preferred third-octave centers (1000 · 10^(i/10)) from f_lo to f_hi."""
@@ -172,52 +156,6 @@ def third_octaves(f_lo: float, f_hi: float) -> np.ndarray:
 
 def band_edges(centres: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return centres * 10 ** (-0.05), centres * 10**0.05
-
-
-@dataclass(frozen=True)
-class ModeSet:
-    """The plate's modes up to a frequency: their indices, frequencies and own radiation efficiencies σ_mn(f_mn)."""
-
-    m: np.ndarray
-    n: np.ndarray
-    freq: np.ndarray  # Hz
-    sigma: np.ndarray  # each at its own resonance
-
-
-def mode_set(plate: Plate, f_max: float, fluid: Fluid = AIR, count: int = 2000) -> ModeSet:
-    """Every mode below f_max (at most `count`), each with σ at its own frequency."""
-    s = plate.scale
-    m_top = max(1, int(plate.a / math.pi * math.sqrt(TWO_PI * f_max / s)))
-    n_top = max(1, int(plate.b / math.pi * math.sqrt(TWO_PI * f_max / s)))
-    M, N = np.meshgrid(np.arange(1, m_top + 1), np.arange(1, n_top + 1), indexing="ij")
-    freq = math.pi**2 * ((M / plate.a) ** 2 + (N / plate.b) ** 2) * s / TWO_PI
-    keep = freq <= f_max
-    m, n, fr = M[keep], N[keep], freq[keep]
-    order = np.argsort(fr, kind="stable")[:count]
-    m, n, fr = m[order], n[order], fr[order]
-    sigma = np.empty(fr.size)
-    # one integral grid per frequency: group the modes by close frequencies (2 %) and share each group's grid
-    i = 0
-    while i < fr.size:
-        j = i + 1
-        while j < fr.size and fr[j] <= fr[i] * 1.02:
-            j += 1
-        ms, ns = np.unique(m[i:j]), np.unique(n[i:j])
-        grid = modal_efficiency(plate, ms, ns, float(np.sqrt(fr[i] * fr[j - 1])), fluid)
-        sigma[i:j] = grid[np.searchsorted(ms, m[i:j]), np.searchsorted(ns, n[i:j])]
-        i = j
-    return ModeSet(m, n, fr, sigma)
-
-
-def resonant_average(modes: ModeSet, centres: np.ndarray) -> np.ndarray:
-    """The mean σ of the modes resonant in each third-octave band (NaN where a band has none)."""
-    lo, hi = band_edges(centres)
-    out = np.full(centres.size, np.nan)
-    for i, (a, b) in enumerate(zip(lo, hi)):
-        inside = (modes.freq >= a) & (modes.freq < b)
-        if inside.any():
-            out[i] = float(modes.sigma[inside].mean())
-    return out
 
 
 def maidanik(plate: Plate, f: float | np.ndarray, fluid: Fluid = AIR) -> np.ndarray:
@@ -244,73 +182,7 @@ def maidanik(plate: Plate, f: float | np.ndarray, fluid: Fluid = AIR) -> np.ndar
     return out
 
 
-# --------------------------------------------------------------------------------------------- driven plate
-SIGMA_STEP = 2 ** (1 / 8)  # the cached σ_mn(f) grid: eight frequencies an octave, 10 Hz to 40 kHz
-SIGMA_GRID = 10.0 * SIGMA_STEP ** np.arange(int(8 * math.log2(4000)) + 1)
-
-
-@lru_cache(maxsize=1024)
-def _sigma_block(a: float, b: float, c: float, m_top: int, n_top: int, f: float) -> np.ndarray:
-    """σ_mn(f) for every m ≤ m_top, n ≤ n_top: it depends on the panel's size and the fluid, not its thickness."""
-    return modal_efficiency(Plate(a, b), np.arange(1, m_top + 1), np.arange(1, n_top + 1), f, Fluid(c=c))
-
-
-@dataclass(frozen=True)
-class PointDrive:
-    """The plate's steady response to F cos ωt at one point, at each frequency: rms values (amplitude² / 2)."""
-
-    freq: np.ndarray  # Hz
-    input_power: np.ndarray  # W
-    mean_square_velocity: np.ndarray  # ⟨v²⟩, space and time averaged, (m/s)²
-    radiated_power: np.ndarray  # W
-    radiation_efficiency: np.ndarray  # W / ρcS⟨v²⟩
-    infinite_input: float  # W: an infinite plate's F²/16√(Dρh), the band average a finite one's tends to
-    infinite_velocity: np.ndarray  # ⟨v²⟩ the infinite plate's input power settles to: P/(ωη M)
-
-
-def point_drive(
-    plate: Plate,
-    loss: float,
-    point: tuple[float, float],
-    freq: np.ndarray,
-    force: float = 1.0,
-    fluid: Fluid = AIR,
-    modes: ModeSet | None = None,
-) -> PointDrive:
-    """Every mode below 1.5 × the top frequency, each a single oscillator of mass M/4 (its shape's mean square)
-    driven by F φ(x₀, y₀), with stiffness ω_mn²(1 + iη). Each mode radiates ρcS σ_mn(f) ⟨v_mn²⟩; σ_mn(f) is
-    worked out on `SIGMA_GRID`'s frequencies (cached: it depends only on the panel's size) and interpolated in
-    log–log."""
-    freq = np.asarray(freq, dtype=float)
-    if modes is None:
-        modes = mode_set(plate, 1.5 * float(freq.max()), fluid)
-    x0, y0 = point
-    phi0 = np.sin(modes.m * math.pi * x0 / plate.a) * np.sin(modes.n * math.pi * y0 / plate.b)
-    mass = plate.surface_mass * plate.a * plate.b
-    w = TWO_PI * freq[:, None]
-    wn = TWO_PI * modes.freq[None, :]
-    q = force * phi0[None, :] / (0.25 * mass * (wn * wn * (1 + 1j * loss) - w * w))  # modal amplitudes
-    v = 1j * w * q
-    p_in = 0.5 * force * np.real(np.sum(v * phi0[None, :], axis=1))
-    v2 = 0.5 * 0.25 * np.sum(np.abs(v) ** 2, axis=1)  # time ½, space ¼
-
-    # σ_mn(f) on a coarse grid of frequencies (every mode), interpolated
-    m_top, n_top = int(modes.m.max()), int(modes.n.max())
-    inside = (SIGMA_GRID >= freq.min() / SIGMA_STEP) & (SIGMA_GRID <= freq.max() * SIGMA_STEP)
-    coarse = SIGMA_GRID[inside]
-    sig = np.array([_sigma_block(plate.a, plate.b, fluid.c, m_top, n_top, float(fc)) for fc in coarse])
-    sig_modes = sig[:, modes.m - 1, modes.n - 1]  # (f, mode)
-    log_sig = np.log(np.maximum(sig_modes, 1e-300))
-    lf, lc = np.log(freq), np.log(coarse)
-    sigma_f = np.exp(np.array([np.interp(lf, lc, log_sig[:, j]) for j in range(modes.freq.size)]).T)
-    radiated = fluid.impedance * plate.a * plate.b * 0.5 * 0.25 * np.sum(sigma_f * np.abs(v) ** 2, axis=1)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        eff = radiated / (fluid.impedance * plate.a * plate.b * v2)
-    p_inf = force * force / (16.0 * math.sqrt(plate.rigidity * plate.surface_mass))
-    v2_inf = p_inf / (TWO_PI * freq * loss * mass)
-    return PointDrive(freq, p_in, v2, radiated, eff, p_inf, v2_inf)
-
-
+# --------------------------------------------------------------------------------------------- the panel's losses
 def radiation_loss_factor(plate: Plate, f: float, fluid: Fluid = AIR) -> float:
     """η_rad = ρcσ/ωm″ (Maidanik's band-averaged σ, one side): the share of a panel's energy it radiates in a
     cycle, over 2π, as its own loss factor η is the share it dissipates. The radiated power over the input is
@@ -365,31 +237,6 @@ def mass_law(plate: Plate, f: float | np.ndarray, fluid: Fluid = AIR) -> np.ndar
     """Normal incidence: 10 log[1 + (ωm″/2ρc)²] ≈ 20 log(f m″) − 42 dB, 6 dB more for each doubling of f or m″."""
     x = TWO_PI * np.asarray(f, dtype=float) * plate.surface_mass / (2 * fluid.impedance)
     return 10.0 * np.log10(1.0 + x * x)
-
-
-def coincidence_dip(plate: Plate, loss: float, fluid: Fluid = AIR) -> tuple[float, float]:
-    """(f, TL) at the bottom of the diffuse field's coincidence dip, a little above f_c (the field stops at 78°,
-    short of grazing): a golden-section search in log f between f_c and 2f_c."""
-    fc = critical_frequency(plate, fluid)
-    lo, hi = 0.0, math.log(2.0)
-    g = (math.sqrt(5) - 1) / 2
-
-    def tl(x: float) -> float:
-        return float(transmission_loss(plate, loss, fc * math.exp(x), fluid)[0])
-
-    c, d = hi - g * (hi - lo), lo + g * (hi - lo)
-    fcv, fdv = tl(c), tl(d)
-    for _ in range(40):
-        if fcv < fdv:
-            hi, d, fdv = d, c, fcv
-            c = hi - g * (hi - lo)
-            fcv = tl(c)
-        else:
-            lo, c, fcv = c, d, fdv
-            d = lo + g * (hi - lo)
-            fdv = tl(d)
-    x = 0.5 * (lo + hi)
-    return fc * math.exp(x), tl(x)
 
 
 # --------------------------------------------------------------------------------------------- a whole panel's sound

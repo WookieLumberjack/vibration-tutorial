@@ -1621,6 +1621,14 @@ SYMBOLS = (
         "efficiency",
     ),
     Symbol(
+        "sound_drive",
+        "p<sub>0</sub>, κ, W<sub>inc</sub>, ṽ",
+        "a sound wave's amplitude; its trace wavenumber along a panel, k sin θ; the power it brings; a panel velocity's spatial transform",
+        "Pa, rad/m, W, m³/s",
+        "acoustics_page",
+        "panel",
+    ),
+    Symbol(
         "levels",
         "L<sub>W</sub>, L<sub>p</sub>, p",
         "sound power level re 10<sup>−12</sup> W; sound pressure level re 20 µPa; sound pressure",
@@ -3328,7 +3336,7 @@ RESERVED: dict[str, tuple[str, frozenset[str]]] = {
     "Γ": ("a participation factor", frozenset({"Gamma_r"})),
     "κ": (
         "a wavenumber (and κ<sub>s</sub>, by convention, a beam's shear coefficient)",
-        frozenset({"wavenumber", "kappa_s", "plate_fluid", "slosh"}),
+        frozenset({"wavenumber", "kappa_s", "plate_fluid", "slosh", "sound_drive"}),
     ),
     "J": (
         "a moment of inertia (and J<sub>n</sub>, by convention, a Bessel function)",
