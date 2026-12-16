@@ -59,7 +59,8 @@ step), so the step resolves the stiffness at `REACH` times the largest amplitude
 drive first (`Drive.plan`, a leg at a time, the same numbers as `Drive.advance`, which a test checks), steps
 the motion in Rust where it's built (`native.NewtonSteps` with a `cubic` law; `_steps_reference` is the Python,
 and `tests/test_native.py` compares them on every preset), then sums each closed cycle's harmonics
-(`_cycles`). Each drive cycle's
+(`_cycles`), and returns the drive's phase unwrapped at every sample (`Samples.phase`, from `turned`: the
+live model's record keeps it, `view_models/live_duffing.py`). Each drive cycle's
 first and half harmonics (`Cycle`, both over the cycle and the one before, so a ½X swing doesn't leak into the
 1X) are what the page plots against harmonic balance; Poincaré dots only while the frequency is held. The pump
 μ (k(1 + μ cos φ), sharing the drive's phase) goes into the same Newton remainder;
@@ -605,7 +606,8 @@ class Cycle:
 
 @dataclass
 class Samples:
-    """Every step of an advance: time, displacement, velocity, force, the drive's frequency."""
+    """Every step of an advance: time, displacement, velocity, force, the drive's frequency, and its phase φ
+    (unwrapped, counted from the last reset)."""
 
     t: np.ndarray
     x: np.ndarray
@@ -613,6 +615,7 @@ class Samples:
     force: np.ndarray
     freq_hz: np.ndarray
     cycles: list[Cycle]
+    phase: np.ndarray = field(default_factory=lambda: np.zeros(0))
 
 
 class DuffingSimulator:
@@ -625,6 +628,7 @@ class DuffingSimulator:
         self.x = 0.0
         self.v = 0.0
         self.escaped = False  # over a softening spring's hilltop, or grown past RUNAWAY
+        self.turned = self.drive.phase  # the drive's phase φ unwrapped (rad): `drive.phase` is kept wrapped
         self._rng = np.random.default_rng(seed)
         self._noise = 0.0  # the random force at the current step's start (N)
         self._cache: dict[tuple, tuple] = {}
@@ -656,7 +660,7 @@ class DuffingSimulator:
         self.t = 0.0
         self.x = self.v = 0.0
         self.escaped = False
-        self.drive.phase = 0.0
+        self.drive.phase = self.turned = 0.0
         self._noise = 0.0
         self._clear_sums()
 
@@ -754,7 +758,10 @@ class DuffingSimulator:
             self.x, self.v, self.t = float(xs[-1]), float(vs[-1]), float(ts[-1])
             self._noise = float(noise[done - 1])
         drive.phase = phi
-        return Samples(ts, xs, vs, applied[:done], freqs[:done], cycles)
+        phase = self.turned + np.cumsum(dphi[:done])
+        if done:
+            self.turned = float(phase[-1])
+        return Samples(ts, xs, vs, applied[:done], freqs[:done], cycles, phase)
 
     def _steps(
         self, h: float, x: float, v: float, u0: float, applied: np.ndarray, c1: np.ndarray

@@ -86,6 +86,7 @@ def test_every_simulator_is_a_stepper():
     from vib_tutorial.view_models.live_builder import LiveBuilder
     from vib_tutorial.view_models.live_continuum import LiveContinuum, Setup
     from vib_tutorial.view_models.live_disc_block import LiveDiscBlock
+    from vib_tutorial.view_models.live_duffing import LiveDuffing
     from vib_tutorial.view_models.live_frame import LiveFrame
     from vib_tutorial.view_models.live_integration import LiveIntegration
     from vib_tutorial.view_models.live_mass import LiveMass
@@ -116,6 +117,7 @@ def test_every_simulator_is_a_stepper():
         TrainSimulator(FAN, DRIVE, 300.0),  # Torsional's train, run live, and the page's live run of it
         LiveTrain(),
         LiveBuilder(),  # Rotor builder's rotor, run up live
+        LiveDuffing(),  # Duffing & Mathieu's oscillator
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__
