@@ -94,6 +94,7 @@ def test_every_simulator_is_a_stepper():
     from vib_tutorial.view_models.live_pendulum import LivePendulum
     from vib_tutorial.view_models.live_random import LiveRandom
     from vib_tutorial.view_models.live_rigid_body import LiveRigidBody
+    from vib_tutorial.view_models.live_self import LiveSelf
     from vib_tutorial.view_models.live_signals import LiveSignals
     from vib_tutorial.view_models.live_top import LiveTop
     from vib_tutorial.view_models.live_train import DRIVE, LiveTrain
@@ -120,6 +121,7 @@ def test_every_simulator_is_a_stepper():
         LiveBuilder(),  # Rotor builder's rotor, run up live
         LiveDuffing(),  # Duffing & Mathieu's oscillator
         LiveFluid(),  # Fluid–structure's cylinder in water (or tank)
+        LiveSelf(),  # Self-excited's block on a belt (or section, cylinder, wing)
     ]
     for sim in simulators:
         assert isinstance(sim, Stepper), type(sim).__name__

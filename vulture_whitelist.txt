@@ -248,3 +248,11 @@ TAB_ROOM  # unused variable (gui/lesson.py)
 # No page shows its tabs lazily since Fluid–structure's rebuild (#478): kept, as AnalysisWorker is, until every page
 # is rebuilt; tests/test_lazy_tabs.py checks it.
 LazyTabs  # unused class (gui/tab_groups.py)
+
+# Self-excited's live model: a body's numbers as the page first shows them and the points its tabs land, which its
+# page binds (#478, Self-excited's page PR, 2 of 3), drop these then; tests/test_live_self.py checks them till then.
+defaults  # unused function (view_models/live_self.py)
+onset_point  # unused function (view_models/live_self.py)
+amplitude_point  # unused function (view_models/live_self.py)
+_.land_onset  # unused method (view_models/live_self.py)
+_.land_amplitude  # unused method (view_models/live_self.py)
