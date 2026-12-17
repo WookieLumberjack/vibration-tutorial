@@ -240,13 +240,16 @@ band_edges  # unused function (core/radiation.py)
 # CLAUDE.md's layout advice names it for a page whose tabs need more room (the old Vibro-acoustics page used it).
 TAB_ROOM  # unused variable (gui/lesson.py)
 
-# Fluid–structure's live model: the bodies and fluids its switch offers, the frequencies its readouts quote and the
-# points its tabs land, which its page binds (#478, Fluid–structure's page PR, 2 of 3), drop these then;
-# tests/test_live_fluid.py checks them till then.
-BODIES  # unused variable (view_models/live_fluid.py)
-FLUIDS  # unused variable (view_models/live_fluid.py)
-dry_hz  # unused property (view_models/live_fluid.py)
-wet_hz  # unused property (view_models/live_fluid.py)
-slosh_hz  # unused method (view_models/live_fluid.py)
-added_point  # unused function (view_models/live_fluid.py)
-slosh_point  # unused function (view_models/live_fluid.py)
+# What the old Fluid–structure page drew and the live one doesn't (#478, its page PR, 2 of 3): kept for its notes PR
+# (3 of 3), which draws them as figures (the flow's fall ahead of the body, a plate's modes in water, a sloshing
+# mode's flow, the peak against the depth, the frozen tank) or drops them; tests/test_added_mass.py and
+# tests/test_sloshing.py check them till then.
+axis_speed  # unused function (core/added_mass.py)
+plate_modes  # unused function (core/added_mass.py)
+tank_flow  # unused function (core/sloshing.py)
+frozen_response  # unused function (core/sloshing.py)
+peak_against_depth  # unused function (core/sloshing.py)
+
+# No page shows its tabs lazily since Fluid–structure's rebuild (#478): kept, as AnalysisWorker is, until every page
+# is rebuilt; tests/test_lazy_tabs.py checks it.
+LazyTabs  # unused class (gui/tab_groups.py)

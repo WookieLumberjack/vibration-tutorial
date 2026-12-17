@@ -7,7 +7,7 @@ Nonlinear springs, a structure in a fluid, and vibration that feeds itself.
 The pages in the order the app's tabs take them.
 
 - [Duffing & Mathieu](#duffing--mathieu): a nonlinear spring: jumps, chaos, and parametric resonance
-- [Fluid–structure](#fluidstructure): a body in water: added mass of spheres, cylinders, tubes in pipes and plates, wet against dry
+- [Fluid–structure](#fluidstructure): a cylinder ringing in water, open or in a pipe, and a tank's sloshing, held or damping a structure, live
 - [Self-excited vibration](#self-excited-vibration): negative damping and limit cycles: van der Pol, galloping, vortex-induced vibration and flutter
 
 ## Duffing & Mathieu
@@ -59,30 +59,25 @@ start it. A hardening spring's swing detunes itself out of the tongue and settle
 
 ## Fluid–structure
 
-What water does to a vibrating body. A body accelerating in a fluid has to push some of the fluid about,
-and that flow's kinetic energy makes it behave as if it were heavier: its **added mass**. In open fluid a
-sphere carries half the fluid it displaces and a cylinder all of it; the center shows the potential flow
-round the body, and how fast it falls off with distance. Inside a pipe, the fluid has to squeeze through
-the gap, and the added mass grows without bound as the gap closes. The fluid adds no stiffness, so on its
-springs the body's frequency falls by √(m/(m + m<sub>a</sub>)), set by the body's density against the
-fluid's.
+Duffing's mass on a spring, put in water, running live. One switch picks what runs. **A cylinder on a spring**
+(a meter of a steel rod, seen end on) rings in water or air, open or inside a pipe; the potential flow it drives
+is drawn round it, fading as it slows, and its free body shows the water's push, −m<sub>a</sub>ẍ, always against
+its acceleration. Each pluck lands a point on the *Added mass* tab, the added mass worked back from the ring
+(m<sub>a</sub> = k/ω² − m): a cylinder carries the water it displaces, C<sub>a</sub> = 1, in air too, though
+there it's 1/6500 of the steel; a light body loses more of its frequency; and in a pipe the water squeezing
+through the gap multiplies it (Fritz's (R<sub>o</sub>² + R²)/(R<sub>o</sub>² − R²), 20.5 for a 2.5 mm gap).
+Change the fluid or the gap as it rings and the momentum of the rod and its water is kept.
 
-The *Plate* tab gives each mode of a baffled plate its own added mass, from the fluid's
-pressure for each wavenumber in the mode's shape, and its AVMI factor β: a 3 mm steel panel in water
-carries eight times its modal mass in its fundamental, and falls to a third of its frequency in air.
-Higher modes carry less, as the fluid sloshes between their cells.
+![Fluid–structure page: a steel cylinder ringing in open water, the flow round it drawn mid-swing; right, the added-mass coefficient landed by three plucks against the cylinder's radius over the pipe's (1 in open water, 20.5 in a pipe 1.05 times its radius, on Fritz's curve), and each ring's frequency over its dry one against the densities' ratio (0.942 for steel, 0.577 for a body half as dense as water)](images/fluid_structure.png)
 
-![Fluid–structure page: a 25 mm steel rod moving across its axis in water; center, the potential flow round it (speed in color, streamlines) and the fluid's speed ahead of it falling as R²/r²; right, the added-mass coefficient against a pipe's radius (1 in open water, growing as the gap closes) and the frequency's fall against the densities' ratio, 20 Hz to 18.8 Hz](images/fluid_structure.png)
+**A tank, held still**, sloshes when its surface is tapped (drag the water at the far wall): the *Sloshing* tab
+lands each tap's frequency against the depth, ω² = gκ tanh κd, the shallow water's √(gd)/2L and the deep
+water's √(gπ/L)/2π, which the depth stops changing. **The tank on a structure** is a tuned liquid damper: its
+first sloshing mass on the structure's spring. Drive it and hold a frequency until the swing settles, and the
+*Damper* tab lands the structure's swing over its static deflection, building its response by hand; the theory
+adds the structure without its water and Den Hartog's best peak.
 
-A liquid with a free surface has modes of its own. The *Sloshing* tab puts it in a rectangular tank
-(the center then shows the tank: the surface at its extremes and the flow as it passes level). The
-modes' frequencies follow ω² = gk tanh(kh), so a shallow tank's first mode runs at √(gh)/2L and a deep
-one's stops depending on depth. Under a sideways motion the tank behaves as a **spring–mass analog**:
-a rigid mass and a mass on a spring for each odd mode, the first by far the largest. The *Damper* tab
-uses that first mode as a **tuned liquid damper** on a structure. The water's depth tunes it, screens
-damp it, and the peak against depth shows where Den Hartog's tuning lies.
-
-![Fluid–structure page, a tuned liquid damper: a tank 2 m by 2 m filled to 0.4 m on a 20 t structure at 0.5 Hz; center, the tank's first sloshing mode (0.466 Hz); right, the structure's response with the water sloshing (peak 5.58) and frozen (52.0), and the peak against the water's depth, lowest near 0.4 m](images/liquid_damper.png)
+![Fluid–structure page, a tuned liquid damper: a tank 2 m by 2 m filled to 0.4 m on a 20 t structure at 0.5 Hz, its surface sloshing, driven at 0.5 Hz; right, the structure's swing over its static deflection landed at 0.44, 0.5 and 0.55 Hz (4.88 at 0.5 Hz), on the response with the tank sloshing, against 50.0 without its water](images/liquid_damper.png)
 
 ## Self-excited vibration
 

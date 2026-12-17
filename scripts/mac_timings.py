@@ -108,6 +108,19 @@ def _duffing(trial: str, speed: float):
     return setup
 
 
+def _fluid(trial: str, speed: float):
+    def setup(w):
+        from vib_tutorial.gui import fluid_structure
+
+        page = w.fluid_page
+        w.pages.setCurrentWidget(page)
+        page.trials.combo.pick(trial)  # starts it
+        page.speed.setCurrentIndex(fluid_structure.SPEEDS.index(speed))
+        return page, speed
+
+    return setup
+
+
 def _jeffcott(trial: str, tab: int | None = None):
     def setup(w):
         from vib_tutorial.gui import jeffcott
@@ -504,6 +517,16 @@ SCENARIOS = (
         "Duffing: hardening spring swept, 20×",
         "#478's live oscillator: FOH + Newton in Rust, the response landed as it sweeps",
         _duffing("Hardening spring: up, then down", 20.0),
+    ),
+    Scenario(
+        "Fluid–structure: a cylinder ringing in water, its flow drawn",
+        "#478's live cylinder: the potential flow moved and faded every frame",
+        _fluid("A cylinder in water", 1.0),
+    ),
+    Scenario(
+        "Fluid–structure: a tuned liquid damper driven, 50×",
+        "#478's live tank on its structure: FOH steps, the surface redrawn, the dwell kept up to date",
+        _fluid("A tuned liquid damper", 50.0),
     ),
     Scenario(
         "Torsional: the gears' own mode, 1×",

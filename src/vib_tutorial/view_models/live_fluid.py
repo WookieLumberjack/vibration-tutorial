@@ -292,10 +292,22 @@ class AddedPoint:
 
     gap_ratio: float
     fluid: float
+    density: float  # the cylinder's
+    dry_hz: float  # its spring's, in vacuum
     natural_hz: float
     added: float
     coefficient: float
     key: tuple
+
+    @property
+    def density_ratio(self) -> float:
+        """ρ<sub>s</sub>/ρ<sub>f</sub>."""
+        return self.density / self.fluid
+
+    @property
+    def frequency_ratio(self) -> float:
+        """The ring's frequency over the dry one."""
+        return self.natural_hz / self.dry_hz
 
 
 @dataclass(frozen=True)
@@ -635,7 +647,8 @@ def added_point(live: LiveFluid) -> AddedPoint | None:
     if r is None:
         return None
     added = p.stiffness / (TWO_PI * r.natural_hz) ** 2 - p.mass
-    return AddedPoint(p.gap_ratio, p.fluid, r.natural_hz, added, added / (p.fluid * math.pi * p.radius**2), _key(live))
+    coefficient = added / (p.fluid * math.pi * p.radius**2)
+    return AddedPoint(p.gap_ratio, p.fluid, p.density, p.dry_hz, r.natural_hz, added, coefficient, _key(live))
 
 
 def slosh_point(live: LiveFluid) -> SloshPoint | None:
@@ -700,7 +713,7 @@ def free_body(live: LiveFluid, scale: ArrowScale | None = None) -> FreeBody:
     else:
         arrows = [arrow("water", "sloshing", live.walls_now(), "energy.added")]
         arrows.append(arrow("hold", "holding it", -arrows[0].value, "muted"))
-        symbol = "0"
+        symbol = "net"
     if live.held is not None and p.body != TANK_HELD:
         arrows.append(arrow("hand", "hand", -math.fsum(a.value for a in arrows), "muted"))
     net = arrow("net", symbol, math.fsum(a.value for a in arrows), "strong")

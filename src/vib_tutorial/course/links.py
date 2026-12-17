@@ -674,6 +674,7 @@ NOTES_MODULES = {
     "fatigue_page": "fatigue_trials",
     "acoustics_page": "acoustics_trials",
     "duffing_page": "duffing_trials",
+    "fluid_page": "fluid_trials",
 }
 
 

@@ -44,9 +44,6 @@ class Shape(enum.IntEnum):
     CYLINDER = 1
 
 
-SHAPE_NAMES = ("Sphere", "Cylinder (per length)")
-
-
 @dataclass(frozen=True)
 class Body:
     """A sphere or a cylinder of radius R and density ρ_s, in fluid of density ρ_f, inside a still concentric
