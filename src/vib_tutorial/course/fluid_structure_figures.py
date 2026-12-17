@@ -1,7 +1,8 @@
 """The Fluid–structure page's Theory figures (see `figures`): a plate mode's cells, the fluid flowing from the
-ones pushing out to the ones pulling back, no further out than about a cell; and a sloshing tank beside its
-spring–mass analog, the rigid mass m₀ fixed to the tank and the odd modes' masses on springs, drawn to the
-default tank's masses (`sloshing.slosh_mass`)."""
+ones pushing out to the ones pulling back, no further out than about a cell; a sloshing mode's flow in a shallow
+tank and a deep one (`sloshing.tank_flow`); a sloshing tank beside its spring–mass analog, the rigid mass m₀ fixed
+to the tank and the odd modes' masses on springs, drawn to a tank's masses (`sloshing.slosh_mass`); and the
+page's damper's peak against its depth (`sloshing.peak_against_depth`)."""
 
 from __future__ import annotations
 
@@ -9,11 +10,13 @@ import math
 
 import numpy as np
 
-from ..core.sloshing import Tank, rigid_mass, slosh_mass
+from ..core.sloshing import Damper, Structure, Tank, peak_against_depth, rigid_mass, slosh_mass, tank_flow
 from . import figures as fig
 from .style import colors
 
-TANK = Tank(1.0, 0.5, 1.0)  # the page's default: 1 m long, filled to 0.5 m
+TANK = Tank(1.0, 0.5, 1.0)  # a tank 1 m long, filled to 0.5 m: its masses are drawn to scale
+DAMPER_TANK = Tank(2.0, 0.4, 2.0)  # the page's: 2 m by 2 m, filled to 0.4 m, its screens at 13 %
+STRUCTURE = Structure(20000.0, 0.5, 0.01)  # the page's: 20 t at 0.5 Hz, 1 % damping
 
 
 def cells_svg() -> str:
@@ -51,6 +54,88 @@ def cells_svg() -> str:
         fig.text(x0 + w + 6, top - 6, "≈ a cell", fg, "end"),
     ]
     return fig.svg(310, 160, "".join(parts))
+
+
+def _flow(x0: float, y0: float, w: float, depth: float, label: str) -> list[str]:
+    """A tank w px long whose water is `depth` of its length deep, its surface tilted in the first mode, and the
+    mode's flow as arrows, each as long as the water's speed there."""
+    fg, muted, force, water = colors.foreground, colors.muted, colors.force, colors.mass[1]
+    d = w * depth
+    tank = Tank(1.0, depth)
+    cols, rows = 6, max(1, round(d / 24))
+    x = np.linspace(0.0, 1.0, 4 * cols + 1)
+    z = np.linspace(-depth, 0.0, 4 * rows + 1)
+    flow = tank_flow(tank, 1, x, z)
+    dw_dx, du_dz = np.gradient(flow.stream, z, x)  # ψ's slopes: u = ∂ψ/∂z, w = −∂ψ/∂x
+    u, wz = dw_dx, -du_dz
+    top = float(np.hypot(u, wz).max())
+    tilt = 8.0
+    surface = [(x0 + w * float(a), y0 - d - tilt * float(c)) for a, c in zip(x, flow.surface)]
+    parts = [
+        fig.area([*surface, (x0 + w, y0), (x0, y0)], water, 0.25),
+        fig.curve(surface, water, 2.0),
+        fig.line(x0, y0 - d, x0 + w, y0 - d, muted, 1.0, "3,3"),
+        fig.curve([(x0, y0 - d - 24), (x0, y0), (x0 + w, y0), (x0 + w, y0 - d - 24)], fg, 2.0),
+        fig.text(x0 + w / 2, y0 + 18, label, muted),
+    ]
+    longest = 1.1 * w / cols
+    for i in range(2, len(z) - 1, 4):
+        for j in range(2, len(x) - 1, 4):
+            du, dv = float(u[i, j]) / top, float(wz[i, j]) / top
+            size = math.hypot(du, dv) * longest
+            if size < 5.0:
+                continue
+            cx, cy = x0 + w * float(x[j]), y0 - d - w * float(z[i])
+            ex, ey = cx + du * longest / 2, cy - dv * longest / 2
+            parts += [
+                fig.line(cx - du * longest / 2, cy + dv * longest / 2, ex, ey, force, 1.6),
+                fig.head(ex, ey, math.atan2(-dv, du), force, 6.0),
+            ]
+    return parts
+
+
+def slosh_flow_svg() -> str:
+    """The first sloshing mode's flow as the surface rises at the left wall, in a shallow tank (d = 0.15L) and a
+    deep one (d = 0.75L): the same at every depth in the one, dying away within about L/π in the other."""
+    parts = _flow(14.0, 150.0, 130.0, 0.15, "shallow, d = 0.15L")
+    parts += _flow(166.0, 150.0, 130.0, 0.75, "deep, d = 0.75L")
+    return fig.svg(310, 180, "".join(parts))
+
+
+def depth_svg() -> str:
+    """The page's structure's peak |X|k/F with its tank (2 m long, screens at 13 %) filled to each depth from
+    0.1 m to 1.2 m: lowest near 0.4 m, where the slosh is tuned; the structure alone peaks at 50."""
+    fg, muted, mass, force = colors.foreground, colors.muted, colors.mass[0], colors.force
+    depths = np.linspace(0.1, 1.2, 111)
+    peaks = peak_against_depth(STRUCTURE, Damper(DAMPER_TANK, 1, 0.13), depths)
+    x0, y0, w, h = 46.0, 140.0, 240.0, 112.0
+    top = 50.0
+
+    def at(d: float, p: float) -> tuple[float, float]:
+        return x0 + w * (d - 0.1) / 1.1, y0 - h * p / top
+
+    parts = [
+        fig.arrow(x0, y0, x0 + w + 10, y0, muted, 1.0),
+        fig.arrow(x0, y0, x0, y0 - h - 12, muted, 1.0),
+        fig.text(x0 + w / 2, y0 + 30, "depth d (m)", muted),
+        fig.math_label(x0 + 8, y0 - h - 2, "|X|k/F", fg, "start"),
+    ]
+    for d in (0.2, 0.4, 0.6, 0.8, 1.0, 1.2):
+        x, _ = at(d, 0.0)
+        parts += [fig.line(x, y0, x, y0 + 4, muted, 1.0), fig.text(x, y0 + 16, f"{d:.1f}", muted)]
+    for p in (10, 20, 30, 40, 50):
+        _, y = at(0.1, p)
+        parts += [fig.line(x0 - 4, y, x0, y, muted, 1.0), fig.text(x0 - 7, y + 4, str(p), muted, "end")]
+    alone = at(1.2, top)[1]
+    parts += [
+        fig.line(x0, alone, x0 + w, alone, muted, 1.0, "4,3"),
+        fig.text(x0 + w, alone + 14, "without its water", muted, "end"),
+        fig.curve([at(float(d), float(p)) for d, p in zip(depths, peaks)], mass, 2.0),
+    ]
+    for d, name in ((0.25, "mistuned"), (0.4, "tuned")):  # the trials' depths
+        x, y = at(d, float(peaks[int(np.argmin(np.abs(depths - d)))]))
+        parts += [fig.circle(x, y, 4.0, force, force), fig.text(x + 8, y + 4, name, fg, "start")]
+    return fig.svg(310, 180, "".join(parts))
 
 
 def analogue_svg() -> str:
@@ -102,4 +187,9 @@ def analogue_svg() -> str:
     return fig.svg(310, 180, "".join(parts))
 
 
-FIGURES = {"fig:cells": cells_svg, "fig:analogue": analogue_svg}
+FIGURES = {
+    "fig:cells": cells_svg,
+    "fig:slosh-flow": slosh_flow_svg,
+    "fig:analogue": analogue_svg,
+    "fig:depth": depth_svg,
+}

@@ -142,14 +142,6 @@ def flow(body: Body, x: np.ndarray, y: np.ndarray) -> Flow:
     return Flow(x, y, u, v, psi, contours)
 
 
-def axis_speed(body: Body, r: np.ndarray) -> np.ndarray:
-    """The fluid's speed (over U) ahead of the body along its line of motion: R²/r² for a cylinder, R³/r³ for a
-    sphere in open fluid; inside a wall it falls to zero there."""
-    A, B = _coefficients(body)
-    p = 2 if body.shape == Shape.SPHERE else 1
-    return A - p * B / np.asarray(r, dtype=float) ** (p + 1)
-
-
 # --------------------------------------------------------------------------------------------- a plate
 def _shape_power(k: np.ndarray, m: int, a: float) -> np.ndarray:
     """|∫₀^a sin(mπx/a) e^{−ikx} dx|² = (mπ/a)² 2(1 − (−1)^m cos ka) / ((mπ/a)² − k²)², (a/2)² at k = ±mπ/a."""
@@ -205,26 +197,3 @@ def avmi(plate: Plate, m: int, n: int, fluid: float = WATER, sides: int = 1) -> 
 def plate_dry_frequency(plate: Plate, m: int, n: int) -> float:
     """A simply supported plate's f = (π/2)((m/a)² + (n/b)²)√(D/ρh)."""
     return math.pi**2 * ((m / plate.a) ** 2 + (n / plate.b) ** 2) * plate.scale / TWO_PI
-
-
-@dataclass(frozen=True)
-class PlateModes:
-    """The plate's first modes in its dry order, each with β and its wet frequency."""
-
-    m: np.ndarray
-    n: np.ndarray
-    dry: np.ndarray  # Hz
-    beta: np.ndarray
-    wet: np.ndarray
-
-
-def plate_modes(plate: Plate, count: int, fluid: float = WATER, sides: int = 1) -> PlateModes:
-    top = math.ceil(math.sqrt(count)) + 3
-    pairs = [(m, n) for m in range(1, 3 * top) for n in range(1, 3 * top)]
-    pairs.sort(key=lambda mn: plate_dry_frequency(plate, *mn))
-    pairs = pairs[:count]
-    m = np.array([p[0] for p in pairs])
-    n = np.array([p[1] for p in pairs])
-    dry = np.array([plate_dry_frequency(plate, *p) for p in pairs])
-    beta = np.array([avmi(plate, *p, fluid=fluid, sides=sides) for p in pairs])
-    return PlateModes(m, n, dry, beta, dry / np.sqrt(1 + beta))

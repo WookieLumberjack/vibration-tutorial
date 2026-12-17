@@ -2505,10 +2505,11 @@ SYMBOLS = (
     ),
     Symbol(
         "tld",
-        "M, k, f<sub>s</sub>, f<sub>s</sub>′, f<sub>d</sub>, F, X",
+        "M, k, f<sub>s</sub>, f<sub>s</sub>′, f<sub>d</sub>, F, X, N",
         "a structure under a tuned liquid damper: its mode's mass and stiffness, its frequency, its frequency "
-        "carrying the liquid that doesn't slosh, the damper's tuned frequency; the force on it and its sway",
-        "kg, N/m, Hz, Hz, Hz, N, m",
+        "carrying the liquid that doesn't slosh, the damper's tuned frequency; the force on it and its sway; how "
+        "many tanks it carries",
+        "kg, N/m, Hz, Hz, Hz, N, m, –",
         "fluid_page",
         "damper",
     ),
