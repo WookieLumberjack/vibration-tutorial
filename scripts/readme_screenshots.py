@@ -481,16 +481,18 @@ def oma_ssi():
 
 
 def duffing_jump():
-    from vib_tutorial.core.duffing import Sweep
+    """The hardening spring swept up and back down, the response landed cycle by cycle over harmonic balance."""
+    from vib_tutorial.course.duffing_trials import TRIALS
 
     w = window()
     page = w.duffing_page
     w.pages.setCurrentWidget(page)
-    settle()
     page.loop.enabled = False
-    page.running = False
-    while page.sim.drive.mode is not Sweep.HOLD:  # the preset's sweep up, then down
+    page.load_trial([t.name for t in TRIALS].index("Hardening spring: up, then down"))
+    page.theory.setChecked(True)
+    while page.live.sweeping:
         page.step(1.0)
+    settle()
     print(page.readout.text())
     save(w, "duffing_jump")
 
@@ -503,21 +505,24 @@ def liquid_damper():
     lesson("fluid_page", 14, "liquid_damper")  # a tuned liquid damper on a 20 t structure
 
 
-def mathieu_sweep():
-    from vib_tutorial.core.duffing import Sweep
+def duffing_pump():
+    """The hardening spring pumped at twice its natural frequency from rest: its swing at half the pump's, and the
+    Ince–Strutt point it lands, over Floquet's chart."""
+    from vib_tutorial.course.duffing_trials import TRIALS
+    from vib_tutorial.view_models.duffing import TAB_CHART
 
     w = window()
     page = w.duffing_page
     w.pages.setCurrentWidget(page)
-    settle()
     page.loop.enabled = False
-    page.running = False
-    page.preset.setCurrentText("Parametric sweep: the jump")
-    page.tabs.setCurrentWidget(page.chart_tab)
-    while page.sim.drive.mode is not Sweep.HOLD:  # down from rest, then back up
-        page.step(1.0)
-    print(page.readout.text())
-    save(w, "mathieu_sweep")
+    page.load_trial([t.name for t in TRIALS].index("Pump a hardening spring"))
+    page.step(40.0)
+    page.tabs.setCurrentIndex(TAB_CHART)
+    page.theory.setChecked(True)
+    page.chart_worker.wait()
+    settle()
+    print(page.readout.text(), page.chart_note.text())
+    save(w, "duffing_pump")
 
 
 def jeffcott_live():
@@ -1305,7 +1310,7 @@ SHOTS = [
     shock_spectrum,
     shock_isolation,
     duffing_jump,
-    mathieu_sweep,
+    duffing_pump,
     fluid_structure,
     liquid_damper,
     torsional_runup,

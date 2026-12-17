@@ -95,15 +95,14 @@ def _sim_trial(w):
     return w.sim_page, w.sim_page.controls.speed_factor
 
 
-def _duffing(preset: str, speed: float):
+def _duffing(trial: str, speed: float):
     def setup(w):
         from vib_tutorial.gui import duffing
 
         page = w.duffing_page
         w.pages.setCurrentWidget(page)
-        page.load_preset(preset)
-        page.sim_speed.setCurrentIndex(duffing.SPEEDS.index(speed))
-        page._run(True)
+        page.trials.combo.pick(trial)  # starts it
+        page.speed.setCurrentIndex(duffing.SPEEDS.index(speed))
         return page, speed
 
     return setup
@@ -502,9 +501,9 @@ SCENARIOS = (
         "Simulation: the same with 0.5 N friction", "#92 budget, #95 friction kernel, #96 off thread", _stiff(0.5)
     ),
     Scenario(
-        "Duffing: hardening spring, 50×",
-        "FOH + Newton stepper (#130, low priority)",
-        _duffing("Hardening spring: the jump", 50.0),
+        "Duffing: hardening spring swept, 20×",
+        "#478's live oscillator: FOH + Newton in Rust, the response landed as it sweeps",
+        _duffing("Hardening spring: up, then down", 20.0),
     ),
     Scenario(
         "Torsional: the gears' own mode, 1×",

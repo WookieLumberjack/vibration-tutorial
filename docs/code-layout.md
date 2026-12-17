@@ -192,9 +192,8 @@
   the page as challenges, checked live as its controls move (`gui/challenge.py`'s `ChallengeBox`).
 - `view_models/`: what a page shows, worked out without Qt (its curves, markers, ranges and readout
   texts, from its settings), so its readouts are tested as printed and its plots could be drawn
-  elsewhere; the page's widget only binds them. Every page rebuilt to #478's standard has one, and Duffing &
-  Mathieu (`view_models/duffing.py`: a page that runs keeps its run's record there too);
-  `tests/test_view_models.py` checks them.
+  elsewhere; the page's widget only binds them. Every page rebuilt to #478's standard has one;
+  `tests/test_view_models.py` and each page's own tests check them.
 - The Theory notes are HTML files in `theory/`, read by `course/links.py`'s `load_notes`. Their display
   equations are written in LaTeX and typeset by [ziamath](https://github.com/cdelker/ziamath)
   (`course/maths.py`); the app's text is set in the bundled IBM Plex Sans and inline math in the bundled STIX Two Text font (`fonts/`, both under the SIL Open
@@ -442,7 +441,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Fatigue (`fatigue_page`): `gui/fatigue.py` (#478 Phase 5, live: a bracket on a randomly shaken base, its root's stress counted by rainflow as it runs; its view model `view_models/fatigue.py`, stepping `view_models/live_fatigue.py` on Random vibration's run; `fatigue_trials.py`, its trials, problems and notes; the bracket drawn by `random_chain_view.py`, its forces by `free_body_view.py`); core `fatigue`, `random_vibration`
   - Vibro-acoustics & SEA (`acoustics_page`): `gui/vibroacoustics.py` (#478 Phase 5, live: a panel in a wall driven by a shaker or sound, its σ, TL and loss factors built by dwelling; its view model `view_models/acoustics.py`, stepping `view_models/live_acoustics.py`; `acoustics_trials.py`, its trials, problems and notes; `acoustics_view.py`, the panel and the slice of sound; the forces by `free_body_view.py`); core `beams_plates`, `continuum_bodies`, `radiation`, `sea`
 - Nonlinear and flow:
-  - Duffing & Mathieu (`duffing_page`): `gui/duffing.py` (its view model `view_models/duffing.py`); core `duffing`
+  - Duffing & Mathieu (`duffing_page`): `gui/duffing.py` (#478, live: a mass on a hardening or softening spring, free, driven or pumped, its response, backbone and Ince–Strutt points built by hand; its view model `view_models/duffing.py`, stepping `view_models/live_duffing.py`; `duffing_trials.py`, its trials, problems and notes; the mass drawn by `live_body.py`, its forces by `free_body_view.py`); core `duffing`
   - Fluid–structure (`fluid_page`): `gui/fluid_structure.py`; core `added_mass`, `beams_plates`, `sloshing`
   - Self-excited vibration (`self_excited_page`): `gui/self_excited.py`; core `self_excited`
 - Control:

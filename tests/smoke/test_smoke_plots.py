@@ -286,7 +286,8 @@ def test_frame_timers_keep_the_frame_rate(app, monkeypatch):
         app.processEvents()
         if p is not w.cms_page.time:
             p.run_button.click()  # it waits at rest for Start
-        monkeypatch.setattr(p, "step", lambda *_, **__: time.sleep(0.008))
+        work = "_frame" if p is w.duffing_page else "step"  # a LivePage's frame runs `_frame`, not `step`
+        monkeypatch.setattr(p, work, lambda *_, **__: time.sleep(0.008))
         p.loop._frame()
         assert p.loop.timer.isActive()
         assert p.loop.timer.remainingTime() <= frame_ms - 7

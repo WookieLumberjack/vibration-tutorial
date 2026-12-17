@@ -6,27 +6,38 @@ from ready import Ready
 
 
 def _duffing_views(state):
-    from vib_tutorial.core.duffing import Drive
     from vib_tutorial.view_models import duffing as v
+    from vib_tutorial.view_models import live_duffing as ld
 
-    osc = state.oscillator()
-    drive = Drive(state.freq_hz, state.start_hz, state.end_hz, state.sweep_time, state.mode)
+    live = ld.LiveDuffing(state.params(), state.excitation())
+    live.hold(0.03)
+    live.let_go()
+    live.advance(2.0)
+    t, y = live.since_change()
+    dwell = ld.Dwell()
+    key = ld._key(live)
     return (
-        v.response(osc, v.x_range(drive)),
-        v.chart_point(osc, state.freq_hz),
-        v.osc_info(osc, None),
-        v.branches(osc, state.freq_hz),
-        v.steady_states(osc, state.freq_hz),
-        v.drive_state(drive, 0.0),
+        v.info(state),
+        v.span(state),
+        v.response_view(state, dwell.current(key), dwell.earlier(key), live.cycles, ld.backbone(live), live.freq_hz),
+        v.phase_view(y[:, ld.COL["x"]], y[:, ld.COL["v"]], v.section(live.cycles, 0.0), ld.harmonics(live)),
+        v.chart_view(state, [], live.freq_hz),
+        v.readout(state, live.t, live.freq_hz, live.sweeping, live.cycles, None, live.escaped, False),
+        ld.free_body(live),
+        ld.energy_view(t, y),
     )
 
 
 def ready() -> Ready:
-    from vib_tutorial.view_models.duffing import DuffingSetup
+    from vib_tutorial.course import duffing_trials
+    from vib_tutorial.view_models.duffing import DuffingTrial
 
-    def problems():
-        from vib_tutorial.gui.duffing import PROBLEMS
-
-        return PROBLEMS
-
-    return Ready("duffing_page", DuffingSetup, lambda setup: DuffingSetup(**setup), _duffing_views, tuple, problems)
+    return Ready(
+        "duffing_page",
+        lambda: DuffingTrial("", ""),
+        lambda setup: DuffingTrial("", "", **setup),
+        _duffing_views,
+        lambda: duffing_trials.TRIALS,
+        lambda: duffing_trials.PROBLEMS,
+        qt_free_notes=True,
+    )
