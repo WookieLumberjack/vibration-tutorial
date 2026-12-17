@@ -237,18 +237,13 @@ network  # unused function (core/sea.py)
 # holds the live panel's radiated power to, and the notes' numbers (a mode's σ, a band's modes).
 modal_efficiency  # unused function (core/radiation.py)
 band_edges  # unused function (core/radiation.py)
+# A plate in water (core/added_mass.py): the Fluid–structure page has no plate, but its notes' plate section does,
+# its numbers (a panel's dry mode, its AVMI factor) worked out again in tests/numbers/test_numbers_fluid_structure.py.
+avmi  # unused function (core/added_mass.py)
+plate_dry_frequency  # unused function (core/added_mass.py)
+
 # CLAUDE.md's layout advice names it for a page whose tabs need more room (the old Vibro-acoustics page used it).
 TAB_ROOM  # unused variable (gui/lesson.py)
-
-# What the old Fluid–structure page drew and the live one doesn't (#478, its page PR, 2 of 3): kept for its notes PR
-# (3 of 3), which draws them as figures (the flow's fall ahead of the body, a plate's modes in water, a sloshing
-# mode's flow, the peak against the depth, the frozen tank) or drops them; tests/test_added_mass.py and
-# tests/test_sloshing.py check them till then.
-axis_speed  # unused function (core/added_mass.py)
-plate_modes  # unused function (core/added_mass.py)
-tank_flow  # unused function (core/sloshing.py)
-frozen_response  # unused function (core/sloshing.py)
-peak_against_depth  # unused function (core/sloshing.py)
 
 # No page shows its tabs lazily since Fluid–structure's rebuild (#478): kept, as AnalysisWorker is, until every page
 # is rebuilt; tests/test_lazy_tabs.py checks it.

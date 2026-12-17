@@ -194,14 +194,6 @@ def damper_response(structure: Structure, damper: Damper | None, f: np.ndarray) 
     return k / z
 
 
-def frozen_response(structure: Structure, damper: Damper, f: np.ndarray) -> np.ndarray:
-    """As if the liquid were frozen: the structure carrying all of it rigidly."""
-    w = TWO_PI * np.asarray(f, dtype=float)
-    ws = TWO_PI * structure.frequency
-    k = structure.mass * ws**2
-    return k / (k + 2j * structure.zeta * structure.mass * ws * w - w**2 * (structure.mass + damper.liquid))
-
-
 def response_band(structure: Structure, points: int = 3000) -> np.ndarray:
     """Frequencies about the structure's, fine enough for a lightly damped damper's peaks."""
     return np.geomspace(structure.frequency / 3, structure.frequency * 2, points)

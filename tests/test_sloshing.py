@@ -17,7 +17,6 @@ from vib_tutorial.core.sloshing import (
     damper_response,
     den_hartog,
     effective_mass,
-    frozen_response,
     loaded_frequency,
     mass_ratio,
     peak,
@@ -160,10 +159,8 @@ def test_damper_against_a_matrix_solve():
     damper = Damper(Tank(2.0, 0.4, 2.0), 2, 0.08)
     f = np.linspace(0.2, 1.5, 300)
     assert damper_response(structure, damper, f) == pytest.approx(_full_response(structure, damper, f), rel=1e-9)
-    # no damper, and a frozen one
+    # no damper
     assert abs(damper_response(structure, None, np.array([0.5]))[0]) == pytest.approx(50.0)
-    frozen = frozen_response(structure, damper, np.array([0.0]))[0]
-    assert frozen == pytest.approx(1.0)
 
 
 def test_den_hartog():

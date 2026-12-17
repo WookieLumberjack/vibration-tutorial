@@ -75,7 +75,9 @@ lands each tap's frequency against the depth, ω² = gκ tanh κd, the shallow w
 water's √(gπ/L)/2π, which the depth stops changing. **The tank on a structure** is a tuned liquid damper: its
 first sloshing mass on the structure's spring. Drive it and hold a frequency until the swing settles, and the
 *Damper* tab lands the structure's swing over its static deflection, building its response by hand; the theory
-adds the structure without its water and Den Hartog's best peak.
+adds the structure without its water and Den Hartog's best peak. The notes go further than the page: a plate's
+modes in water (the AVMI factor, and Lamb's clamped disk), the spring–mass analog's masses, how finely the depth
+tunes a damper, and several tanks on one structure.
 
 ![Fluid–structure page, a tuned liquid damper: a tank 2 m by 2 m filled to 0.4 m on a 20 t structure at 0.5 Hz, its surface sloshing, driven at 0.5 Hz; right, the structure's swing over its static deflection landed at 0.44, 0.5 and 0.55 Hz (4.88 at 0.5 Hz), on the response with the tank sloshing, against 50.0 without its water](images/liquid_damper.png)
 

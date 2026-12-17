@@ -15,12 +15,9 @@ from vib_tutorial.core.added_mass import (
     _plate_integral,
     _shape_power,
     avmi,
-    axis_speed,
     flow,
     plate_added_mass,
-    plate_dry_frequency,
     plate_modal_mass,
-    plate_modes,
     potential,
     wet_frequency,
 )
@@ -75,13 +72,11 @@ def test_confinement_raises_the_added_mass():
 
 
 def test_the_flow_meets_the_body_and_the_wall():
-    for shape in Shape:
-        body = Body(shape, 0.05, outer=0.1)
-        ahead = axis_speed(body, np.array([0.05, 0.1]))
-        assert ahead == pytest.approx([1.0, 0.0], abs=1e-12)
-        open_ = Body(shape, 0.05)
-        p = 3 if shape == Shape.SPHERE else 2
-        assert axis_speed(open_, np.array([0.1]))[0] == pytest.approx(0.5**p)
+    for shape in Shape:  # on the line of motion: the body's speed at it, none at the wall
+        ahead = flow(Body(shape, 0.05, outer=0.1), np.array([0.05, 0.1]), np.array([0.0]))
+        assert ahead.u[0] == pytest.approx([1.0, 0.0], abs=1e-12)
+        p = 3 if shape == Shape.SPHERE else 2  # in open fluid it falls as (R/r)^p
+        assert flow(Body(shape, 0.05), np.array([0.1]), np.array([0.0])).u[0, 0] == pytest.approx(0.5**p)
     f = flow(Body(Shape.CYLINDER, 0.05), np.array([0.0, 0.07]), np.array([0.0, 0.07]))
     assert math.isnan(f.u[0, 0])  # inside the body
     # the stream function is constant along the velocity: u·∇ψ = 0, by finite differences
@@ -146,9 +141,6 @@ def test_plate_in_water():
     assert beta == pytest.approx(plate_added_mass(plate, 1, 1) / plate_modal_mass(plate))
     assert avmi(plate, 1, 1, sides=2) == pytest.approx(2 * beta)
     assert avmi(Plate(thickness=0.006), 1, 1) == pytest.approx(beta / 2)  # ∝ 1/h
-    modes = plate_modes(plate, 12)
-    assert modes.wet == pytest.approx(modes.dry / np.sqrt(1 + modes.beta))
-    assert modes.dry[0] == pytest.approx(plate_dry_frequency(plate, 1, 1))
     # higher modes carry less fluid
     assert avmi(plate, 3, 3) < avmi(plate, 2, 1) < beta
 
