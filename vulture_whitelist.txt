@@ -239,3 +239,14 @@ modal_efficiency  # unused function (core/radiation.py)
 band_edges  # unused function (core/radiation.py)
 # CLAUDE.md's layout advice names it for a page whose tabs need more room (the old Vibro-acoustics page used it).
 TAB_ROOM  # unused variable (gui/lesson.py)
+
+# Fluid–structure's live model: the bodies and fluids its switch offers, the frequencies its readouts quote and the
+# points its tabs land, which its page binds (#478, Fluid–structure's page PR, 2 of 3), drop these then;
+# tests/test_live_fluid.py checks them till then.
+BODIES  # unused variable (view_models/live_fluid.py)
+FLUIDS  # unused variable (view_models/live_fluid.py)
+dry_hz  # unused property (view_models/live_fluid.py)
+wet_hz  # unused property (view_models/live_fluid.py)
+slosh_hz  # unused method (view_models/live_fluid.py)
+added_point  # unused function (view_models/live_fluid.py)
+slosh_point  # unused function (view_models/live_fluid.py)
