@@ -442,7 +442,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Vibro-acoustics & SEA (`acoustics_page`): `gui/vibroacoustics.py` (#478 Phase 5, live: a panel in a wall driven by a shaker or sound, its σ, TL and loss factors built by dwelling; its view model `view_models/acoustics.py`, stepping `view_models/live_acoustics.py`; `acoustics_trials.py`, its trials, problems and notes; `acoustics_view.py`, the panel and the slice of sound; the forces by `free_body_view.py`); core `beams_plates`, `continuum_bodies`, `radiation`, `sea`
 - Nonlinear and flow:
   - Duffing & Mathieu (`duffing_page`): `gui/duffing.py` (#478, live: a mass on a hardening or softening spring, free, driven or pumped, its response, backbone and Ince–Strutt points built by hand; its view model `view_models/duffing.py`, stepping `view_models/live_duffing.py`; `duffing_trials.py`, its trials, problems and notes; the mass drawn by `live_body.py`, its forces by `free_body_view.py`); core `duffing`
-  - Fluid–structure (`fluid_page`): `gui/fluid_structure.py`; core `added_mass`, `beams_plates`, `sloshing`
+  - Fluid–structure (`fluid_page`): `gui/fluid_structure.py` (#478, live; with `fluid_view.py`, the cylinder and its flow, or the tank); course `fluid_trials` (its trials, problems and notes `theory/fluid_structure.html`), `fluid_structure_figures`; view models `fluid`, `live_fluid` (the cylinder, the held tank or the tank on its structure, stepped by FOH); core `added_mass`, `sloshing`, `beams_plates` (the notes' plate)
   - Self-excited vibration (`self_excited_page`): `gui/self_excited.py`; core `self_excited`
 - Control:
   - Active control (`active_control_page`): `gui/active_control.py`; core `active_control`

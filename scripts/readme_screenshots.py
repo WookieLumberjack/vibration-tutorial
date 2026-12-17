@@ -498,11 +498,42 @@ def duffing_jump():
 
 
 def fluid_structure():
-    lesson("fluid_page", 1, "fluid_structure")  # a cylinder's dipole flow
+    """The cylinder plucked in water, then in air and in a narrow pipe: each ring's added mass landed, its flow drawn
+    round it mid-swing."""
+    from vib_tutorial.course.fluid_trials import TRIALS
+
+    w = window()
+    page = w.fluid_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    names = [t.name for t in TRIALS]
+    for name in ("Close the gap", "A light body", "A cylinder in water"):
+        page.load_trial(names.index(name))
+        page.step(6.0)
+    page.theory.setChecked(True)
+    page.step(0.13)  # mid-swing: the flow at its strongest
+    settle()
+    print(page.readout.text(), page.added_note.text())
+    save(w, "fluid_structure")
 
 
 def liquid_damper():
-    lesson("fluid_page", 14, "liquid_damper")  # a tuned liquid damper on a 20 t structure
+    """The tuned liquid damper driven at three frequencies, each swing landed by dwelling, over the theory's response
+    with the tank and without its water."""
+    from vib_tutorial.course.fluid_trials import TRIALS
+
+    w = window()
+    page = w.fluid_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial([t.name for t in TRIALS].index("A tuned liquid damper"))
+    for f in (0.44, 0.55, 0.5):
+        page.freq.setValue(f)
+        page.step(150.0)
+    page.theory.setChecked(True)
+    settle()
+    print(page.readout.text(), page.damper_note.text())
+    save(w, "liquid_damper")
 
 
 def duffing_pump():

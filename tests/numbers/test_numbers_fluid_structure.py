@@ -126,18 +126,16 @@ def test_sloshing_trials():
 
 
 def test_fluid_structure_worked_example():
-    """The Fluid–structure page's worked example: its defaults (rod, plate, tank, structure) and the damper trial."""
+    """The Fluid–structure notes' worked example: a rod, a plate, a tank and a structure, and the tuned tank."""
     from vib_tutorial.core import added_mass as am
     from vib_tutorial.core import sloshing as sl
     from vib_tutorial.core.beams_plates import Material, Plate
-    from vib_tutorial.gui.fluid_structure import TRIALS, FluidTrial
 
-    t = FluidTrial("", "")
-    assert (t.radius, t.density, t.f_dry, t.fluid) == (25.0, 7850.0, 20.0, 1000.0)
-    assert t.ratio == quoted("fluid_structure", "1.5")
-    assert t.radius / 1e3 == quoted("fluid_structure", "0.025")
-    assert t.ratio**2 == pytest.approx(quoted("fluid_structure", "2.25"))
-    assert t.fluid / t.density == pytest.approx(quoted("fluid_structure", "0.1274"), abs=5e-5)
+    ratio, radius, density, fluid = 1.5, 0.025, 7850.0, 1000.0
+    assert ratio == quoted("fluid_structure", "1.5")
+    assert radius == quoted("fluid_structure", "0.025")
+    assert ratio**2 == pytest.approx(quoted("fluid_structure", "2.25"))
+    assert fluid / density == pytest.approx(quoted("fluid_structure", "0.1274"), abs=5e-5)
     # Fritz's C_a: 1.67 with the pipe at twice the radius, 5.55 at 1.2 times
     assert am.Body(am.Shape.CYLINDER, 0.025, outer=0.05).coefficient == pytest.approx(
         quoted("fluid_structure", "1.67"), abs=0.005
@@ -162,8 +160,7 @@ def test_fluid_structure_worked_example():
         quoted("fluid_structure", "17.33"), abs=0.005
     )
     # the plate: D 519.2, ρh 23.55, (1, 1) at 66.6 Hz; modal 1.413 kg, 11.9 kg of water, β 8.43, 21.7 Hz
-    assert (t.plate_rho, t.E, t.sides) == (7850.0, 210.0, 1)
-    assert (t.a, t.b, t.thickness / 1e3) == (
+    assert (0.6, 0.4, 0.003) == (
         quoted("fluid_structure", "0.6"),
         quoted("fluid_structure", "0.4"),
         quoted("fluid_structure", "0.003"),
@@ -184,7 +181,7 @@ def test_fluid_structure_worked_example():
     assert am.avmi(plate, 1, 1, sides=2) == pytest.approx(quoted("fluid_structure", "16.86"), abs=0.005)
     assert 66.6 / math.sqrt(17.86) == pytest.approx(quoted("fluid_structure", "15.8"), abs=0.05)
     # the tank: tanh(π/2) 0.91715, ω² 28.27, 0.846 Hz; m_L 500, m₁ 236.6, m₃ 9.55, m₀ 250
-    assert (t.length, t.depth, t.breadth) == (1.0, quoted("fluid_structure", "0.5"), 1.0)
+    assert quoted("fluid_structure", "0.5") == 0.5
     tank = sl.Tank(1.0, 0.5, 1.0)
     assert math.tanh(math.pi * 0.5) == pytest.approx(quoted("fluid_structure", "0.91715"), abs=0.000005)
     assert sl.G == pytest.approx(quoted("fluid_structure", "9.81"))
@@ -198,11 +195,7 @@ def test_fluid_structure_worked_example():
     assert float(sl.slosh_mass(tank, 3)) == pytest.approx(quoted("fluid_structure", "9.55"), abs=0.005)
     assert sl.rigid_mass(tank) == pytest.approx(250.0, abs=0.5)
     # as a damper on the default structure: μ 0.0117, f′ 0.497, Den Hartog 0.491 Hz; peak 50.0 → 47.7
-    assert (t.structure_mass, t.structure_f) == (20.0, 0.5)
-    assert (t.structure_zeta, t.damper_zeta) == (
-        quoted("fluid_structure", "1 %"),
-        quoted("fluid_structure", "13 %"),
-    )  # %
+    assert (1.0, 13.0) == (quoted("fluid_structure", "1 %"), quoted("fluid_structure", "13 %"))  # %
     structure = sl.Structure(20000.0, 0.5, 0.01)
     damper = sl.Damper(tank, 1, 0.13)
     assert sl.mass_ratio(structure, damper) == pytest.approx(quoted("fluid_structure", "0.0117"), abs=0.00005)
@@ -214,8 +207,10 @@ def test_fluid_structure_worked_example():
     assert sl.peak(structure, None) == pytest.approx(quoted("fluid_structure", "50.0"), abs=0.05)
     assert sl.peak(structure, damper) == pytest.approx(quoted("fluid_structure", "47.7"), abs=0.05)
     # tuned: the trial's 2 × 2 m tank at 0.4 m
+    from vib_tutorial.course.fluid_trials import TRIALS
+
     trial = next(tr for tr in TRIALS if tr.name == "A tuned liquid damper")
-    assert (trial.length, trial.depth, trial.breadth) == (2.0, 0.4, 2.0)
+    assert (trial.length, trial.depth, trial.structure_mass, trial.screens) == (2.0, 0.4, 20.0, 13.0)
     assert trial.depth / trial.length == pytest.approx(quoted("fluid_structure", "0.2"))  # κ₁h = (π/L)h = 0.2π
     big = sl.Tank(2.0, 0.4, 2.0)
     assert big.liquid_mass == pytest.approx(1600.0)
