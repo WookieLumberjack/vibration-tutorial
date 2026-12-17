@@ -6,6 +6,9 @@ value (a Hopf bifurcation: a pair of poles crosses the imaginary axis), and a no
 motion that follows (a limit cycle).
 
 * `VanDerPol`: ẍ + ω²x = ω(ε − x²/x_r²)ẋ, the classic: negative damping ε at small amplitude, positive at large.
+* `Belt`: a block on a spring, riding a moving belt whose friction falls as the sliding speed grows (Stribeck's
+  curve): the fall is a negative damping −N dμ/dv_r, rest (steady sliding) unstable below an onset belt speed, and
+  the swing grows until the block sticks to the belt: stick-slip.
 * `Galloping`: a square section across a wind, quasi-steady (Parkinson and Smith's polynomial for the force
   coefficient). Den Hartog: unstable when dC_L/dα + C_D < 0; onset U_g = 4mζω/(ρDA₁). Amplitudes by averaging
   (`galloping_branches`), stable and unstable.
@@ -110,6 +113,60 @@ class VanDerPol:
         x0 = np.maximum(self.x_ref * np.sqrt(np.abs(eps)), self.start)
         z = rk4(self.rhs(eps), np.array([x0, np.zeros_like(eps)]), h, n, keep=4)
         return settled_amplitude(z[:, 0, :])
+
+
+# ------------------------------------------------------------------ a block on a moving belt
+G = 9.81  # m/s²
+
+
+@dataclass(frozen=True)
+class Belt:
+    """A block of mass m (kg) on a spring k (N/m) and a damper c (N·s/m) to a wall, pressed on a belt running at V
+    (m/s) by its weight, N = mg. The belt's friction on the block, along the sliding speed v_r = V − ẋ, is
+    N μ(v_r), μ falling from the static μ_s to the kinetic μ_k over the Stribeck speed v_s:
+    μ(v_r) = μ_k + (μ_s − μ_k) e^{−|v_r|/v_s}."""
+
+    mass: float = 1.0
+    stiffness: float = 400.0
+    damping: float = 0.5
+    speed: float = 0.1
+    static: float = 0.4
+    kinetic: float = 0.25
+    stribeck: float = 0.05
+
+    @property
+    def normal(self) -> float:
+        return self.mass * G
+
+    def mu(self, slip: float) -> float:
+        """The friction coefficient at the sliding speed `slip` (m/s, its size)."""
+        return self.kinetic + (self.static - self.kinetic) * math.exp(-abs(slip) / self.stribeck)
+
+    def friction(self, slip: float) -> float:
+        """The belt's friction on the block (N), along the slip (0 at none: stuck, the force is what holds it)."""
+        return math.copysign(self.normal * self.mu(slip), slip) if slip else 0.0
+
+    @property
+    def rest(self) -> float:
+        """Steady sliding: the spring's stretch that balances the friction at the belt's speed, Nμ(V)/k (m)."""
+        return self.friction(self.speed) / self.stiffness
+
+    @property
+    def slope(self) -> float:
+        """N dμ/dv_r at the belt's speed (N·s/m): negative, the friction's own damping is its negative."""
+        return -self.normal * (self.static - self.kinetic) / self.stribeck * math.exp(-abs(self.speed) / self.stribeck)
+
+    @property
+    def zeta(self) -> float:
+        """Small swings about steady sliding: ẋ grows v_r's opposite, so the friction adds a damping N dμ/dv_r,
+        and ζ = (c + N dμ/dv_r)/2√(km): negative below the onset speed."""
+        return (self.damping + self.slope) / (2 * math.sqrt(self.stiffness * self.mass))
+
+    @property
+    def onset(self) -> float:
+        """The belt speed where c + N dμ/dv_r = 0: v_s ln(N(μ_s − μ_k)/(v_s c)), rest stable above it (m/s)."""
+        drop = self.normal * (self.static - self.kinetic) / self.stribeck
+        return self.stribeck * math.log(drop / self.damping) if self.damping > 0 and drop > self.damping else 0.0
 
 
 # ------------------------------------------------------------------ galloping
@@ -347,6 +404,7 @@ class Flutter:
     zeta: float = 0.01
     rho: float = 1.225
     quasi_steady: bool = False
+    pitch_zeta: float | None = None  # the pitch spring's own, if not `zeta`
 
     def matrices(self, speed: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         b, m = self.semichord, self.mass
@@ -354,7 +412,8 @@ class Flutter:
         I = m * (self.radius * b) ** 2
         M = np.array([[m, S], [S, I]])
         kh, kt = m * (TWO_PI * self.plunge_hz) ** 2, I * (TWO_PI * self.pitch_hz) ** 2
-        ch, ct = 2 * self.zeta * math.sqrt(kh * m), 2 * self.zeta * math.sqrt(kt * I)
+        zt = self.zeta if self.pitch_zeta is None else self.pitch_zeta
+        ch, ct = 2 * self.zeta * math.sqrt(kh * m), 2 * zt * math.sqrt(kt * I)
         q = 0.5 * self.rho * speed * speed
         lift = q * 2 * b * TWO_PI  # dL/dθ
         arm = self.e * b  # the lift acts this far ahead of the elastic axis
