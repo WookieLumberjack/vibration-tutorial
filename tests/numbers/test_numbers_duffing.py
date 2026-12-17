@@ -102,3 +102,58 @@ def test_duffing_worked_example():
         1.0,
         quoted("duffing", "7.5"),
     )
+
+
+def test_duffing_live_numbers():
+    """What the notes quote from the live page: the pluck's backbone, the upper branch's 1X and 3X, the response
+    per newton at three levels, the landing rule, and the pump's landed growth rate."""
+    from dataclasses import replace
+
+    from scipy.optimize import brentq
+    from test_duffing_view import TRIAL, run, started
+
+    from vib_tutorial.view_models import live_duffing as ld
+
+    # a pluck from 50 mm rings down the backbone
+    t = TRIAL["Pluck it: the backbone"]
+    live = started(t)
+    live.advance(30.0)
+    bone = ld.backbone(live)
+    assert bone is not None
+    osc = t.oscillator()
+    assert 1e3 * bone.amplitude[0] == pytest.approx(quoted("duffing", "43.2"), abs=0.05)
+    assert bone.freq_hz[0] == pytest.approx(quoted("duffing", "3.69"), abs=0.005)
+    assert float(osc.backbone_hz(bone.amplitude[0])) == pytest.approx(quoted("duffing", "3.70"), abs=0.005)
+    i = int(np.argmin(np.abs(1e3 * bone.amplitude - quoted("duffing", "10.4"))))
+    assert 1e3 * bone.amplitude[i] == pytest.approx(10.4, abs=0.05)
+    assert bone.freq_hz[i] == pytest.approx(quoted("duffing", "3.21"), abs=0.005)
+
+    # the upper branch at 4 Hz: 1X and 3X, landed by the rule the notes give
+    assert ld.TOLERANCE == quoted("duffing", "0.2 %") / 100 and ld.WINDOW == 3
+    t = TRIAL["Two stable states"]
+    live = started(t)
+    landed, _ = run(live, 40.0)
+    assert landed is not None and 1e3 * landed.amplitude == pytest.approx(quoted("duffing", "57.8"), abs=0.05)
+    h = ld.harmonics(live)
+    assert h is not None
+    assert 1e3 * h.amplitudes[h.orders.index(3.0)] == pytest.approx(quoted("duffing", "1.01"), abs=0.005)
+
+    # homogeneity: the peak per newton at 0.5 N and 2 N, against the linear spring's 50 mm/N
+    base = TRIAL["Hardening spring: up, then down"]
+    for force, per_newton, at_hz in (
+        (quoted("duffing", "0.5"), quoted("duffing", "47.5"), quoted("duffing", "3.35")),
+        (2.0, quoted("duffing", "35.7"), quoted("duffing", "4.45")),
+    ):
+        o = replace(base, force=force).oscillator()
+        a = brentq(lambda a, o=o: a * o.damping * 2 * math.pi * float(o.backbone_hz(a)) - o.force, 1e-6, 1.0)
+        assert 1e3 * a / force == pytest.approx(per_newton, abs=0.05)
+        assert float(o.backbone_hz(a)) == pytest.approx(at_hz, abs=0.005)
+    assert 1e3 / (base.damping * 2 * math.pi * base.oscillator().natural_hz) == pytest.approx(50.0)
+
+    # the pumped hardening spring: its landed growth rate and settled swing
+    t = TRIAL["Pump a hardening spring"]
+    live = started(t)
+    landed, pumped = run(live, 40.0)
+    assert pumped is not None and pumped.grows
+    assert pumped.rate == pytest.approx(quoted("duffing", "0.0494"), abs=0.00005)
+    assert landed is not None and 1e3 * landed.amplitude == pytest.approx(quoted("duffing", "27.4"), abs=0.05)

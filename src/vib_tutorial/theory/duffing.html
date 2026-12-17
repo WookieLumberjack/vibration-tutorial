@@ -1,7 +1,21 @@
 <before>
-<a href="page:sim_page#start-with-one-mass">Start with one mass</a>
-<a href="page:sim_page#friction">Friction</a>
+<a href="page:sdof_page#equation">The single oscillator</a>
+<a href="page:sdof_page#phase-plane">The phase plane</a>
+<a href="page:pendulum_page#large-swings">A pendulum's large swings</a>
 </before>
+<goals page="duffing_page">
+<li trial="4" problem="backbone">pluck a nonlinear spring and see its frequency follow its amplitude: the backbone;</li>
+<li trial="1" problem="lean">see a hardening spring's resonance lean, and the sweeps up and down jump at different places;</li>
+<li trial="3" problem="hysteresis">find two stable swings at one frequency, and which one the mass takes;</li>
+<li trial="1" problem="stiffening">tell a nonlinear structure from a linear one: by the level, the sweeps and the harmonics;</li>
+<li trial="6" problem="threshold">pump a spring's stiffness, and find when rest turns unstable and how fast it grows.</li>
+</goals>
+<p>This page builds on the <a href="page:sdof_page#equation">single oscillator</a> with its spring made
+nonlinear: a cubic term, as a <a href="page:pendulum_page#large-swings">pendulum's large swings</a> have. The
+mass runs live, as the single oscillator's does: pluck it, drive it, or pump its spring, and change m, k,
+k<sub>3</sub> and c as it runs, by its grips or the boxes. Each response plot is built by hand: a held
+frequency's point lands once the swing settles, a sweep lands each cycle, a pump from rest lands a point on the
+chart.</p>
 <h3><a name="duffing"></a>The Duffing oscillator</h3>
 <p>A mass on a spring whose force is not proportional to its stretch <cite>duffing</cite>:</p>
 <eq>m\ddot{x} + c\dot{x} + kx + k_3x^3 = F\cos\varphi, \qquad \dot{\varphi} = \Omega</eq>
@@ -36,7 +50,11 @@ in sin(<m>φ</m> − <m>θ</m>) on each side (the force is <m>F</m> cos <m>θ</m
 along the <b>backbone</b>, <m>mΩ</m>² = <m>κ(a)</m>: the frequency at which the mass would swing freely at
 amplitude <m>a</m>,</p>
 <eq>\Omega = \omega_n\sqrt{1 + \tfrac{3}{4}(k_3/k)\,a^2}.</eq>
-<p>A hardening spring's leans to the right, a softening one's to the left. Where the curve crosses the backbone
+<p>A hardening spring's leans to the right, a softening one's to the left. Pluck the mass and let it ring down
+(<i>Free</i>, nothing acting): each swing is a little smaller than the last, and each lands its frequency at its
+amplitude, so the ring-down draws the backbone itself. Plucked from 50 mm, the first whole swing is 43.2 mm at
+3.69 Hz (the backbone says 3.70), and by 10.4 mm it is down to 3.21 Hz, near the small swing's 3.18.</p>
+<p>Where the curve crosses the backbone
 the spring and the inertia cancel, <m>θ</m> = 90°, and the damping alone holds the drive: the peak is where the
 backbone meets <m>a</m> = <m>F</m>/<m>cΩ</m>.</p>
 
@@ -51,17 +69,39 @@ the same, mirrored.</p>
 <p>Near a fold the steady state is barely stable: a disturbance there dies away ever more slowly (critical
 slowing down), so a sweep overruns the fold before the mass leaves. The slower the sweep, the nearer the fold it
 jumps. A jump up takes a few of the damping's time constants, 2<m>m</m>/<m>c</m>, to grow.</p>
-<p>Hold the frequency inside the band and start the mass on each branch (<i>Start on a branch</i>): from the lower
-or upper it stays; from the middle one it falls off to one or the other, depending on the slightest difference.
-From rest it settles on the lower branch.</p>
+<p>Hold the frequency inside the band and let the swing settle: its point lands where it settles, and points at
+one frequency on both branches are kept. From rest it settles on the lower branch; started by hand on the upper
+one (<i>Two stable states</i>) it stays there; and from the middle one it would fall off to one or the other,
+depending on the slightest difference. A point lands once the last three cycles' first harmonic agrees with the
+three before to 0.2 % and the state once a cycle repeats, so a slow approach, or a motion that never repeats,
+lands nothing.</p>
 
-<h3>How good is one harmonic?</h3>
-<p>The cubic makes 3<m>Ω</m> too, which the balance leaves out. The measured dots are each drive cycle's first
+<h3><a name="harmonics"></a>How good is one harmonic?</h3>
+<p>The cubic makes 3<m>Ω</m> too, which the balance leaves out. The measured points are each drive cycle's first
 harmonic, so they compare like with like, and they sit on the curve to within about 1 % even where the cubic
-doubles the spring's stiffness. A strongly driven, lightly damped spring has more: <b>superharmonic</b>
+doubles the spring's stiffness. On the upper branch at 4 Hz the swing is 57.8 mm of 1X, against harmonic
+balance's 58.3, with 1.01 mm of 3X beside it (the <i>Phase plane</i> tab lists them). A strongly driven, lightly damped spring has more: <b>superharmonic</b>
 resonances, where 3<m>Ω</m> (or 2<m>Ω</m>, with a static offset) meets the natural frequency, so with <m>Ω</m>
 near a third of it; <b>subharmonic</b> ones, with <m>Ω</m> near three times it, where the mass swings at
 <m>Ω</m>/3; and <b>chaos</b>.</p>
+
+<h3><a name="linearity"></a>Is it linear?</h3>
+<p>Everything a modal test fits assumes the structure is linear, and this oscillator shows the three ways to
+catch one that isn't. All three use a sine, one level and frequency at a time: a random force spreads its energy
+over every frequency and level, and its averaged FRF hands back a smeared "best linear" one, the nonlinearity
+showing only as a <b>coherence</b> below 1 at the peaks.</p>
+<ul>
+<li><b>Homogeneity.</b> Double the force and a linear response doubles, so the response per newton is the same at
+any level. Here it isn't: the peak is 47.5 mm/N at 3.35 Hz with <m>F</m> = 0.5 N, and 35.7 mm/N at 4.45 Hz with
+2 N, where a linear spring would give 50 mm/N at 3.18 Hz at every level. Measure an FRF at two or three levels
+and lay them over each other: a linear structure's coincide. A joint, a gap or a contact acts only at the
+levels where it closes or slips, so test at the levels the structure works at.</li>
+<li><b>Sweeps up and down.</b> A stepped or slow sweep gives a linear structure the same curve both ways. Between
+a nonlinear one's folds the two disagree, and the jumps are where.</li>
+<li><b>Harmonics.</b> A pure sine in, and a linear structure's response is a pure sine at the same frequency.
+A symmetric nonlinearity (a cubic spring, a gap on both sides, friction) adds odd harmonics, 3X and 5X; an
+asymmetric one, even ones too.</li>
+</ul>
 
 <h3>Chaos</h3>
 <p>Ueda's oscillator <cite>ueda</cite>, <m>ẍ</m> + 0.05<m>ẋ</m> + <m>x</m>³ = 7.5 cos <m>t</m>, has no linear
@@ -93,6 +133,11 @@ damping lifts them, so the pump must beat it. For a light pump and light damping
 2<m>ω<sub>n</sub></m> the swing grows at</p>
 <eq>\sigma \approx \bigl(\tfrac{\mu}{4} - \zeta\bigr)\,\omega_n,</eq>
 <p>the pump's gain less the damping's decay, so rest turns unstable once <m>μ</m> &gt; 4<m>ζ</m>.</p>
+<p>The <i>Ince–Strutt</i> tab builds the chart point by point. Pumped from rest, with a little noise to start
+it, the half harmonic either grows or stays; a point lands once it has grown ten thousandfold (or stayed small
+long enough), marked by which, and a growing one's rate is fitted to the straight part of ln <m>a</m> against
+time. With <m>μ</m> = 0.3 at 2<m>f<sub>n</sub></m> it lands 0.0494<m>ω<sub>n</sub></m>, the Floquet multiplier's
+0.0498 to under 1 %. Click the chart to pump there.</p>
 <p>Harmonic balance with <m>x</m> = <m>a</m> cos(<m>Ωt</m>/2 − <m>θ</m>) gives the first tongue. The pump's term
 <m>μk</m> cos <m>Ωt</m> · <m>a</m> cos(<m>Ωt</m>/2 − <m>θ</m>) has a part at the swing's own frequency,
 ½<m>μka</m> cos(<m>Ωt</m>/2 + <m>θ</m>), and matching it as before, with a cubic spring:</p>
@@ -106,7 +151,7 @@ little past it: at the edge itself the growth is nil) and rides the branch far p
 stable too. Hysteresis, as in the forced jump.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
-<p>The page opens on the hardening spring: <m>m</m> = 1 kg, <m>k</m> = 400 N/m, <m>c</m> = 1 N·s/m,
+<p>The page opens on the hardening spring, at rest: <m>m</m> = 1 kg, <m>k</m> = 400 N/m, <m>c</m> = 1 N·s/m,
 <m>k<sub>3</sub></m> = 10⁵ N/m³, driven by <m>F</m> = 2 N.</p>
 <ol>
 <li><b>Small swings.</b> <m>ω<sub>n</sub></m> = √400 = 20 rad/s, so <m>f<sub>n</sub></m> = 3.18 Hz, and
@@ -124,13 +169,13 @@ almost at the peak.</li>
 8.80, 52.0 and 58.3 mm, the middle one unstable. Check the upper: <m>κ</m> = 400 + 75 000 × 0.0583² = 654.9 N/m,
 and 0.0583 × √(23.2² + 25.13²) = 1.99 N, the drive's 2 N to the rounding.</li>
 </ol>
-<p><b>The pump.</b> The parametric presets pump the same spring by <m>μ</m> = 0.3 at 2<m>f<sub>n</sub></m> =
+<p><b>The pump.</b> The pump trials pump the same spring by <m>μ</m> = 0.3 at 2<m>f<sub>n</sub></m> =
 6.37 Hz (<m>Ω</m> = 40 rad/s), with no force. 4<m>ζ</m> = 0.1, so 0.3 is well over the threshold, and the swing
 grows at (0.3/4 − 0.025) × 20 = 1.0 /s; the chart's Floquet multiplier gives 0.0498<m>ω<sub>n</sub></m> =
 0.996 /s. Undamped, the tongue would run from 6.37 × √0.85 = 5.87 to 6.37 × √1.15 = 6.83 Hz; damped,
 the page's 5.89 to 6.80 Hz. On the hardening spring <m>mΩ</m>²/4 = 400 N/m and the larger root is
-√(60² − 20²) = 56.6 N/m above it, so <m>κ</m> = 456.6 N/m and <m>a</m> = √(56.6/75 000) = 27.5 mm, the preset's
-settled swing.</p>
+√(60² − 20²) = 56.6 N/m above it, so <m>κ</m> = 456.6 N/m and <m>a</m> = √(56.6/75 000) = 27.5 mm; the run
+settles at 27.4 mm, its 3X left out of the balance.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
 <p>Each sets up the spring and what acts on it, and starts the run:</p>
@@ -142,11 +187,14 @@ first-order hold on the input). The cubic's and the pump's forces go in as an in
 each step, its end value found by Newton from where the step ends. The step resolves the drive and the spring's
 stiffness at the largest amplitude in reach. The measured amplitudes are the displacement's first and half
 harmonics over each drive cycle and the one before (over a pair, a swing at <m>Ω</m>/2 doesn't leak into the
-first harmonic). The chart's multipliers come from a Runge–Kutta step of every cell at once.</p>
+first harmonic). A change of m, k, k<sub>3</sub> or c mid-run keeps the state: the mass carries on from where it
+is at the speed it has (a stiffer spring then stores more at the same stretch, the energy jumping with the
+change, never smoothed over). The chart's multipliers come from a Runge–Kutta step of every cell at once.</p>
 <takeaways>
 <li>A nonlinear spring's resonance leans along its backbone, the frequency of a free swing at each amplitude: right for a hardening spring, left for a softening one.</li>
 <li>Where the curve folds over there are three steady states, the middle one unstable: sweeps jump at the folds, and the two directions disagree.</li>
 <li>Harmonic balance (one harmonic) predicts the curve well, but misses super- and subharmonic resonances and chaos.</li>
+<li>A nonlinear structure shows itself three ways: its response per newton changes with the level, its sweeps up and down disagree, and a sine in brings harmonics out.</li>
 <li>A spring pumped near twice its natural frequency is unstable at rest once the pump beats the damping (μ &gt; 4ζ); its swing grows at half the pump's frequency until the nonlinearity detunes it.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>

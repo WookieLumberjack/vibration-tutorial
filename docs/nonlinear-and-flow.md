@@ -36,9 +36,9 @@ backbone and harmonic balance.
 - **Things to try**: the hardening and softening springs swept, two stable states at 4 Hz, a pluck
   on the backbone, a pluck over a softening spring's hilltop, pumping a linear spring (it grows
   without bound) and a hardening one (it settles), and Ueda's chaos.
-- **Notes**: harmonic balance, the backbone, the jump and its stability, sweep rate and
-  critical slowing down, superharmonics, subharmonics and chaos, parametric excitation,
-  Floquet theory and the Ince–Strutt chart.
+- **Notes**: harmonic balance, the backbone (and plucking it out), the jump and its stability, sweep rate and
+  critical slowing down, how good one harmonic is, telling a nonlinear structure from a linear one (level,
+  sweeps both ways, harmonics), chaos, parametric excitation, Floquet theory and the Ince–Strutt chart.
 
 ![Duffing & Mathieu page, hardening spring (k = 400 N/m, k3 = 10^5 N/m³, c = 1 N·s/m, F = 2 N) swept from 1.91 to 6.05 Hz and back at 120 s a leg, each drive cycle landed by direction over harmonic balance: two stable amplitudes between the folds at 3.64 and 4.45 Hz; the sweep up rides the upper branch to 71 mm and drops at 4.67 Hz, the sweep down follows the lower branch and jumps up at 3.57 Hz](images/duffing_jump.png)
 
