@@ -12,56 +12,50 @@ The pages in the order the app's tabs take them.
 
 ## Duffing & Mathieu
 
-The **Duffing & Mathieu** page drives one mass on a spring with a cubic term,
+The **Duffing & Mathieu** page runs one mass on a spring with a cubic term live,
 m x″ + c x′ + k(1 + μ cos φ) x + k<sub>3</sub> x³ = F cos φ, that hardens (k<sub>3</sub> > 0) or
-softens (k<sub>3</sub> < 0) as it stretches, and sweeps the drive's frequency slowly up and down.
-The pump μ makes the stiffness itself pulse at that frequency (parametric excitation, the Mathieu
-equation), and a small random force gives an unstable rest something to grow from.
+softens (k<sub>3</sub> < 0) as it stretches. One switch picks what acts on it: nothing (pluck it),
+a force on the mass, or a pump that makes the stiffness itself pulse (parametric excitation, the
+Mathieu equation), with a little noise for an unstable rest to grow from. It builds on Pendulums'
+backbone and harmonic balance.
 
-- **Harmonic balance**: the first harmonic's steady amplitude against frequency, solid where
-  stable and dashed where not, with the backbone (the free oscillation's frequency at each
-  amplitude) and the linear spring's curve for comparison. Between the two folds there are three
-  amplitudes, the middle one unstable, and the arrows mark the jumps from each fold.
-- **Sweeps**: each drive cycle's measured first harmonic, coloured by the sweep's direction, on
-  top of the curve, with the measured jump frequencies beside the folds'. Hold the frequency
-  inside the band and *Start on a branch* puts the mass on the lower, middle or upper steady
-  state.
-- **Parametric resonance**: pumped, harmonic balance's half-harmonic response (rest, unstable
-  inside the tongue, and a cubic spring's swinging branches, in closed form), with each cycle's
-  measured ½X amplitude (both harmonics are taken over pairs of cycles, so a swing at Ω/2 doesn't
-  leak into the first).
-- **Ince–Strutt chart**: the pumped linear spring's growth rate against the pump's frequency and
-  depth at the page's damping, from the Floquet multipliers of every cell at once; the tongues
-  reach down to Ω = 2ω<sub>n</sub>/n, with harmonic balance's first tongue dashed over them.
-  Click to pump there.
-- **Phase plane**: the last few cycles' trajectory and, while the frequency is held, the
-  Poincaré section (the state once per drive cycle).
-- **Presets**: hardening and softening jumps, a linear spring for comparison, two stable states
-  at one frequency, a softening spring thrown over its potential's hilltop (the page pauses when
-  it escapes), parametric resonance on a linear spring (it grows until the page pauses) and on a
-  hardening one (it settles), a parametric sweep with its jump, and Ueda's chaotic oscillator.
+- **The mass, live**: drawn on its spring beside its free body (the spring's kx and k<sub>3</sub>x³
+  apart, the pump's force, the damper's, the drive's). Pluck it, drag its grips, or change m, k,
+  k<sub>3</sub> and c in the boxes as it runs: the motion carries on, its momentum kept, each change
+  marked on the displacement plot.
+- **Response, built by hand**: hold a frequency and, once the swing settles, its point lands; both
+  branches at one frequency are kept. A sweep up, down or both lands each drive cycle by direction,
+  so its jumps show, and a pluck lands its swings on the backbone as it dies away. *Show the
+  theory* draws harmonic balance's curves over them: stable, unstable, the backbone and the folds'
+  jumps.
+- **Phase plane**: the path since the last change, the Poincaré section (a dot a drive cycle) and
+  the steady swing's harmonics, ½X to 5X: a cubic spring's response has 3X in it.
+- **Ince–Strutt**: pumped from rest, each pump setting lands a point once rest has grown or stayed,
+  with the growth rate fitted to the half harmonic; *Show the theory* draws Floquet's chart behind
+  them. Click the chart to pump there.
+- **Things to try**: the hardening and softening springs swept, two stable states at 4 Hz, a pluck
+  on the backbone, a pluck over a softening spring's hilltop, pumping a linear spring (it grows
+  without bound) and a hardening one (it settles), and Ueda's chaos.
 - **Notes**: harmonic balance, the backbone, the jump and its stability, sweep rate and
   critical slowing down, superharmonics, subharmonics and chaos, parametric excitation,
   Floquet theory and the Ince–Strutt chart.
 
-![Duffing & Mathieu page, hardening spring (k = 400 N/m, k3 = 10^5 N/m³, c = 1 N·s/m, F = 2 N) swept from 2 to 6 Hz and back at 120 s a leg: harmonic balance gives two stable amplitudes between the folds at 3.64 and 4.45 Hz; the sweep up rides the upper branch to 71 mm and drops at 4.62 Hz, the sweep down follows the lower branch and jumps up at 3.56 Hz](images/duffing_jump.png)
+![Duffing & Mathieu page, hardening spring (k = 400 N/m, k3 = 10^5 N/m³, c = 1 N·s/m, F = 2 N) swept from 1.91 to 6.05 Hz and back at 120 s a leg, each drive cycle landed by direction over harmonic balance: two stable amplitudes between the folds at 3.64 and 4.45 Hz; the sweep up rides the upper branch to 71 mm and drops at 4.67 Hz, the sweep down follows the lower branch and jumps up at 3.57 Hz](images/duffing_jump.png)
 
 A hardening spring's resonance leans toward higher frequencies, because a bigger swing is a
 stiffer one. Sweeping up, the mass rides the upper branch past the linear resonance (3.18 Hz) to
 its fold at 4.45 Hz, then drops to the lower branch. Sweeping down, it follows the lower branch to
 the other fold, at 3.64 Hz, and jumps up. Near a fold the steady state is barely stable, so a
-sweep overruns it before the mass leaves: here it drops at 4.62 Hz and jumps up at 3.56 Hz.
+sweep overruns it before the mass leaves: here it drops at 4.67 Hz and jumps up at 3.57 Hz.
 
-![Parametric sweep on the hardening spring, no force, the stiffness pulsing ±30 %, swept down from 8 to 5 Hz from rest and back up at 180 s a leg: rest is unstable between 5.89 and 6.80 Hz; sweeping down it stays at rest to 6.57 Hz, then jumps up to the branch; back up it grows at 6.11 Hz and rides the branch to 62 mm at 8 Hz, far past the tongue. Beside it the Ince–Strutt chart at ζ = 2.5 %, its first tongue's tip lifted to μ = 0.1](images/mathieu_sweep.png)
+![The hardening spring with no force, its stiffness pulsing ±30 % at 6.37 Hz, twice its natural frequency, from rest: the swing grows at half the pump's frequency and settles at 27.4 mm, and its point lands on the Ince–Strutt chart inside the first tongue, rest having grown as e^(0.049 ωn t), over Floquet's chart at ζ = 2.5 %](images/duffing_pump.png)
 
 Pump the spring's stiffness instead of pushing the mass and rest itself turns unstable near twice
 the natural frequency: the mass swings at half the pump's frequency. On a linear spring the swing
 grows for ever (as e<sup>0.05ω<sub>n</sub>t</sup> with μ = 0.3 and ζ = 2.5 %, which the
 simulation and the Floquet multipliers agree on), and damping needs a pump deeper than 4ζ to
-start it. A hardening spring's swing detunes itself out of the tongue and settles, which makes a
-jump of its own: sweeping down from rest, nothing happens until rest turns unstable at the
-tongue's upper edge, and then the swing leaps up to a branch that the sweep back up rides far past
-the tongue.
+start it. A hardening spring's swing detunes itself out of the tongue and settles, here at
+27.4 mm.
 
 ## Fluid–structure
 

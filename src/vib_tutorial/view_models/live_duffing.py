@@ -92,6 +92,7 @@ COL = {name: i for i, name in enumerate(COLUMNS)}
 MAX_CYCLES = 20_000  # drive cycles kept for the sweep's plot
 WINDOW = 3  # drive cycles in each of the two estimates a steady point compares
 TOLERANCE = 0.002  # their relative difference that counts as steady
+SECTION_TOLERANCE = 0.02  # and how far the section's dot may move between like cycles, over the amplitude
 REST = 1e-4  # m: a pumped swing smaller than this is rest (the noise's jitter)
 SAME_BRANCH = 0.15  # a landed point replaces one at its frequency within this of its amplitude
 GROWN = 1e4  # pumped from rest, a half harmonic this many times its start has grown
@@ -386,6 +387,12 @@ def steady(live: LiveDuffing) -> Landed | None:
         return None
     before, now = values[:WINDOW].mean(), values[WINDOW:].mean()
     if abs(now - before) > TOLERANCE * now or (half and now < REST):
+        return None
+    # and the Poincaré section repeats (every other cycle, for ½X): a chaotic swing's 1X can hold still a while
+    ends = cycles[-2 * WINDOW :]
+    w = TWO_PI * live.freq_hz
+    moved = max(math.hypot(a.x - b.x, (a.v - b.v) / w) for a, b in zip(ends[2:], ends[:-2], strict=True))
+    if moved > SECTION_TOLERANCE * now:
         return None
     return Landed(live.freq_hz, float(now), half, _key(live))
 

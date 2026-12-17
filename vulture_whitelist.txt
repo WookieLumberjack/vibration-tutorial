@@ -239,7 +239,3 @@ modal_efficiency  # unused function (core/radiation.py)
 band_edges  # unused function (core/radiation.py)
 # CLAUDE.md's layout advice names it for a page whose tabs need more room (the old Vibro-acoustics page used it).
 TAB_ROOM  # unused variable (gui/lesson.py)
-# Duffing's live model: the dwell's points and the Ince–Strutt chart's, which its page binds (#478, Duffing's page
-# PR, 2 of 3), drop these then; tests/test_live_duffing.py checks them till then.
-Dwell  # unused class (view_models/live_duffing.py)
-pump_point  # unused function (view_models/live_duffing.py)

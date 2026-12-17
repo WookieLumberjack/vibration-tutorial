@@ -51,7 +51,9 @@ def test_the_simulation_page_scrubs_its_history_while_paused(main_window):
     assert not p.scrub.shown and p.scrub.t is None
 
 
-def test_duffing_scrubs_its_strip_chart_onto_the_phase_plane(main_window):
+def test_duffing_scrubs_its_strip_chart_onto_the_mass_and_the_phase_plane(main_window):
+    from vib_tutorial.view_models.live_duffing import COL
+
     w = main_window
     p = w.duffing_page
     w.pages.setCurrentWidget(p)
@@ -60,17 +62,15 @@ def test_duffing_scrubs_its_strip_chart_onto_the_phase_plane(main_window):
     assert p.running and not p.scrub.shown
     p.step(6.0)
     p.run_button.click()  # Pause
-    trace = p.record.trace
-    ts, xs, vs = trace.data[:, : trace.n]
+    r = p.live.record
+    ts, xs, vs = r.t[: r.size], r.y[: r.size, COL["x"]], r.y[: r.size, COL["v"]]
     assert p.scrub.shown and p.scrub.lines[0].data_value() == pytest.approx(ts[-1])
     p.scrub.lines[0].dragged.emit(3.0)
-    dot = p.scrub_dot.pos()
-    assert p.scrub_dot.isVisible() and (dot.x(), dot.y()) == pytest.approx(
-        (np.interp(3.0, ts, xs), np.interp(3.0, ts, vs))
-    )
-    assert "Looking back at t = 3.00 s" in p.drive_state.text()
+    dot = p.phase_now.pos()
+    assert (dot.x(), dot.y()) == pytest.approx((np.interp(3.0, ts, xs), np.interp(3.0, ts, vs)))
+    assert "paused at" in p.clock.text()
     p.run_button.click()  # Resume: back to now
-    assert not p.scrub.shown and not p.scrub_dot.isVisible() and "Looking back" not in p.drive_state.text()
+    assert not p.scrub.shown
 
 
 def test_the_torsional_train_scrubs_its_strip(main_window):

@@ -1,6 +1,5 @@
 """Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the window and what spans its pages: building pages, the Theory and its window, themes, startup, trials and the run's controls."""
 
-import math
 import os
 import re
 import sys
@@ -762,29 +761,6 @@ def test_notes_text_size_is_one_for_all_and_remembered(app):
         assert notes_view.zoom() == 1.0 and [b.text_px() for b in browsers] == usual
     finally:
         notes_view.set_zoom(1.0)
-
-
-def test_pages_waiting_for_start_say_so_on_their_empty_plots(main_window):
-    """Before Start, Duffing's strip chart and phase plane span what the run will need (not pyqtgraph's 0 to 1) and,
-    say that Start runs it; the word goes once it runs (#409 U-22)."""
-    from PySide6 import QtWidgets
-
-    w = main_window
-    w.resize(1280, 800)
-    w.show_page("duffing_page")
-    page = w.duffing_page
-    QtWidgets.QApplication.processEvents()
-    assert not page.running and all(h.isVisible() for h in page.start_hints)
-    (x0, x1), (y0, y1) = page.strip.getPlotItem().vb.viewRange()
-    reach = page._y_top / 1.15  # the response curve's peak
-    assert (x0, x1) == pytest.approx((0.0, 20.0)) and y1 == pytest.approx(-y0) and y1 > reach
-    (p0, p1), (v0, v1) = page.phase.getPlotItem().vb.viewRange()
-    assert p0 < -reach < reach < p1 and v0 < -2 * math.pi * page.sim.drive.freq_hz * reach < v1
-    page.run_button.click()
-    page._tick(0.05)
-    assert not any(h.isVisible() for h in page.start_hints)
-    page.reset()
-    assert all(h.isVisible() for h in page.start_hints)
 
 
 def test_things_to_try_step_in_order(main_window):

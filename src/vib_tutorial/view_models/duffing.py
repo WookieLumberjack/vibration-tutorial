@@ -1,37 +1,34 @@
-"""Duffing & Mathieu's view model: what the page draws and prints, from its oscillator, drive and run (`gui/duffing.py`
-binds it).
+"""Duffing & Mathieu's view model (#478): what the page draws and prints, from its state and its live run
+(`gui/duffing.py` binds it; the run is `live_duffing.LiveDuffing`).
 
-The page runs: `core.duffing.DuffingSimulator` steps it, and a `Record` keeps what the run has measured (the last
-samples, each drive cycle's harmonics, the Poincaré section). Each panel has a function from those to what it shows:
+The page's state is a `DuffingTrial` (its trials, its problems' setups and Defaults share it): the mass on its spring
+(m, k, k₃, c), what acts on it (free, a drive F or a pump μ, at f), a sweep, the theory shown or not, the tab. Each
+panel has a function from it and what the run has measured:
 
-- `response(osc, x_range)`: harmonic balance's curves for the drive and the pump, the linear spring, the backbone,
-  the folds and their jumps, the y range, the axis label and which legend entries show (`LEGEND` keys).
-- `points(osc, cycles, y_top, runaway)`: each drive cycle's measured amplitudes by sweep leg, the latest, and a
-  taller y range if they outgrew it.
-- `live(trace, t, freq_hz, reach)`: the strip chart (min/max per bucket) and the phase plane, every frame; before any
-  samples, the ranges the run will need (`reach`, the response curve's peak) rather than empty 0-to-1 axes (#409 U-22).
-- `chart(zeta)`, `chart_point(osc, freq_hz)`: the Ince–Strutt chart's growth image and harmonic balance's tongue,
-  and the page's pump on it.
-- `osc_info`, `drive_state`, `branches`, `readout`: the texts.
+- `response_view`: the amplitude against the frequency the reader builds: the points landed by dwelling (`Dwell`),
+  a sweep's drive cycles by leg, a pluck's backbone, and behind *Show the theory* harmonic balance's curves
+  (`response`: the drive's or the pump's, the backbone, the linear spring, the folds and their jumps).
+- `phase_view`: the path in the phase plane, the Poincaré section (a dot a drive cycle, at one frequency), the
+  harmonics' text.
+- `chart_view`: the Ince–Strutt chart: the points pumped from rest (grew, or stayed), the pump now, and behind *Show
+  the theory* Floquet's chart (`chart`) and harmonic balance's first tongue.
+- `info`, `readout`: the texts.
 
-Working on it: keep it free of Qt (see the package's docstring), and `live` cheap: it runs every frame, so it takes
-views of the trace and allocates only the decimated line. `tests/test_view_models.py` checks the texts against
-runs of the simulator, without the page.
+Working on it: keep it free of Qt (see the package's docstring); `tests/test_duffing_view.py` checks the panels
+against runs of the live model, and every trial's numbers.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from ..core.duffing import (
     Cycle,
-    Drive,
     Duffing,
     ResponseCurve,
-    Samples,
     Sweep,
     amplitudes,
     floquet_growth,
@@ -42,62 +39,78 @@ from ..core.duffing import (
     response_curve,
     tongue_hz,
 )
+from ..core.practice import Placement, Prediction
+from .grips import Grip
+from .live_duffing import DRIVE, FREE, PUMP, Backbone, Excitation, Harmonics, Landed, Params, PumpPoint, oscillator
 from .plot import Curve
 from .text import fmt, number
 from .text import number as sig
 
-WINDOW = 20.0  # s of simulated time on the strip chart
-PLOT_POINTS = 1200  # the strip chart's buckets (min and max of each)
-CAPACITY = 1 << 18  # samples kept for the strip chart and the phase plane
-PHASE_CYCLES = 3  # drive cycles of trajectory in the phase plane
-SECTION_POINTS = 4000  # Poincaré dots kept
-HELD_POINTS = 200  # the held frequency's latest cycles drawn (a sweep's are all drawn)
-CHART_RATIOS = np.linspace(0.3, 4.0, 186)  # Omega / omega_n across the Ince–Strutt chart
-CHART_DEPTHS = np.linspace(0.0, 1.0, 61)  # mu up it
+TAB_RESPONSE, TAB_PHASE, TAB_CHART = range(3)
+MODES = (FREE, DRIVE, PUMP)
+MODE_NAMES = ("Free: pluck it", "Drive the mass", "Pump the spring")
+SWEEPS = (Sweep.HOLD, Sweep.UP, Sweep.DOWN, Sweep.UP_DOWN, Sweep.DOWN_UP)
+SWEEP_NAMES = ("Hold", "Up", "Down", "Up, then down", "Down, then up")
+SWEEP_TIME = 120.0  # s a leg
+SPANS = {FREE: (0.6, 1.9), DRIVE: (0.6, 1.9), PUMP: (1.5, 2.6)}  # the frequencies shown and swept, × f_n
+CHART_RATIOS = np.linspace(0.3, 4.0, 186)  # Ω / ω_n across the Ince–Strutt chart
+CHART_DEPTHS = np.linspace(0.0, 1.0, 61)  # μ up it
 CHART_STEPS = 300  # RK4 steps per pump period for its Floquet multipliers
-GROWTH_TOP = 0.15  # sigma / omega_n where the chart's color saturates
-JUMP_FLOOR = 0.05  # of the curve's peak: a swing smaller than this is rest, to the jump detector
-LEGS = ("up", "down", "hold")
+GROWTH_TOP = 0.15  # σ / ω_n where the chart's color saturates
+JUMP_FLOOR = 0.05  # of the pumped curve's peak: a swing smaller than this is rest, to the jump detector
+SECTION_POINTS = 4000  # Poincaré dots kept
+PHASE_CYCLES = 3  # drive cycles of path in the phase plane (a free swing's: its natural periods)
+GRIPS = {
+    "mass": Grip("mass", 0.05, 50.0),
+    "stiffness": Grip("stiffness", 10.0, 1e4),
+    "damping": Grip("damping", 0.01, 100.0, zero_below=0.011),
+}
 
 # The response plot's legend entries, by key: the page maps each to its item.
 LEGEND = {
-    "linear": "Linear spring (k₃ = 0)",
-    "backbone": "Backbone",
-    "backbone_2x": "Backbone, at 2× its frequency",
-    "stable": "Harmonic balance",
-    "unstable": "… unstable",
-    "p_stable": "Pumped, ½X",
-    "p_unstable": "… unstable",
+    "points": "Landed by dwelling",
+    "earlier": "Before a change",
     "up": "Sweeping up",
     "down": "Sweeping down",
-    "hold": "Held",
-    "half_up": "½X, up",
-    "half_down": "½X, down",
-    "half_hold": "½X, held",
+    "bone": "A free swing's cycles",
+    "stable": "Harmonic balance",
+    "unstable": "… unstable",
+    "backbone": "Backbone",
+    "linear": "Linear spring (k₃ = 0)",
 }
 
 
 @dataclass(frozen=True)
-class DuffingSetup:
-    """The page's settings: the oscillator, the drive and the sweep, as a preset sets them, and the tab (a practice
-    problem's setup, and what `practice_state()` returns)."""
+class DuffingTrial:
+    """The page's settings, as a trial sets them (see the module); a trial also starts the run its way: a sweep
+    (`sweep`), a pluck from `pluck_mm`, or a hand putting the mass on harmonic balance's upper branch (`upper`)."""
 
+    name: str
+    note: str
+    mode: str = DRIVE
     mass: float = 1.0
     stiffness: float = 400.0
     damping: float = 1.0
     cubic: float = 1e5
     force: float = 2.0
-    pump: float = 0.0
-    noise: float = 0.0
-    freq_hz: float = 2.0
-    start_hz: float = 2.0
-    end_hz: float = 6.0
-    sweep_time: float = 120.0
-    mode: Sweep = Sweep.UP_DOWN
-    tab: int = 0
+    pump: float = 0.3
+    freq_hz: float = 3.0
+    sweep: Sweep = Sweep.HOLD
+    pluck_mm: float = 0.0
+    upper: bool = False
+    theory: bool = False
+    tab: int = TAB_RESPONSE
+    predict: Prediction | Placement | None = None
+
+    def params(self) -> Params:
+        return Params(self.mass, self.stiffness, self.damping, self.cubic)
+
+    def excitation(self) -> Excitation:
+        return Excitation(self.mode, self.force, self.pump, self.freq_hz)
 
     def oscillator(self) -> Duffing:
-        return Duffing(self.mass, self.stiffness, self.damping, self.cubic, self.force, self.pump, self.noise)
+        """`core/duffing.Duffing` as it runs: the force only when driven, the pump only when pumped."""
+        return oscillator(self.params(), self.excitation())
 
 
 def sig3(value: float) -> str:
@@ -110,68 +123,35 @@ def fmt_length(a: float) -> str:
     return fmt(a, "m", largest="k", smallest="m", zeros=True)
 
 
-def pumped_only(osc: Duffing) -> bool:
-    """Pumped with no drive force: the steady states are the pump's half-harmonic swings."""
-    return osc.force == 0 and osc.pump > 0
+def natural_hz(p: Params) -> float:
+    """The small swing's natural frequency (Hz); with no linear spring, the backbone's at 10 mm."""
+    return p.natural_hz if p.stiffness > 0 else float(Duffing(p.mass, 0.0, p.damping, p.cubic).backbone_hz(0.01))
 
 
-# ------------------------------------------------------------------ the run's record
+def span(state: DuffingTrial, freq_hz: float | None = None) -> tuple[float, float]:
+    """The frequencies shown and swept: `SPANS` × the natural frequency, widened to take in `freq_hz`."""
+    fn = natural_hz(state.params())
+    lo, hi = (r * fn for r in SPANS[state.mode])
+    f = state.freq_hz if freq_hz is None else freq_hz
+    return min(lo, 0.95 * f), max(hi, 1.05 * f)
 
 
-class Trace:
-    """The last CAPACITY samples of t, x, v: a buffer twice as long, slid back when it fills."""
-
-    def __init__(self) -> None:
-        self.data = np.empty((3, 2 * CAPACITY))
-        self.n = 0
-
-    def clear(self) -> None:
-        self.n = 0
-
-    def add(self, t: np.ndarray, x: np.ndarray, v: np.ndarray) -> None:
-        k = t.size
-        if k >= CAPACITY:
-            t, x, v, k = t[-CAPACITY:], x[-CAPACITY:], v[-CAPACITY:], CAPACITY
-        if self.n + k > self.data.shape[1]:
-            keep = CAPACITY - k
-            self.data[:, :keep] = self.data[:, self.n - keep : self.n]
-            self.n = keep
-        self.data[:, self.n : self.n + k] = (t, x, v)
-        self.n += k
-
-    def since(self, t0: float) -> np.ndarray:
-        """(3, n) of the samples from time t0 on (a view, not a copy)."""
-        t = self.data[0, : self.n]
-        return self.data[:, int(np.searchsorted(t, t0)) : self.n]
-
-
-class Record:
-    """What a run has measured: its last samples, each drive cycle since the points were last cleared, and the
-    Poincaré section (the held frequency's cycles' end states)."""
-
-    def __init__(self) -> None:
-        self.trace = Trace()
-        self.cycles: list[Cycle] = []
-        self.section: list[tuple[float, float]] = []
-
-    def add(self, s: Samples) -> bool:
-        """Take in a stretch of the run; True if it finished a drive cycle (the points and texts change)."""
-        if s.t.size:
-            self.trace.add(s.t, s.x, s.v)
-        if not s.cycles:
-            return False
-        self.cycles += s.cycles
-        self.section += [(c.x, c.v) for c in s.cycles if c.leg == "hold"]  # at one frequency only
-        del self.section[:-SECTION_POINTS]
-        return True
-
-    def clear_points(self) -> None:
-        self.cycles = []
-        self.section = []
-
-    def clear(self) -> None:
-        self.trace.clear()
-        self.clear_points()
+def info(state: DuffingTrial) -> str:
+    """The oscillator's line under its boxes: f_n and ζ, and the escape amplitude or the cubic's share at the peak."""
+    osc = state.oscillator()
+    parts = []
+    if osc.stiffness > 0:
+        parts.append(f"Small swings: f<sub>n</sub> = {sig(osc.natural_hz)} Hz, ζ = {sig(100 * osc.zeta, 2)} %.")
+    else:
+        parts.append("No linear spring: the frequency depends on the swing alone.")
+    if osc.cubic < 0:
+        parts.append(f"Escape amplitude {fmt_length(osc.escape)}.")
+    elif osc.cubic > 0 and osc.stiffness > 0 and state.mode == DRIVE:
+        tip = response_curve(osc, 3 * osc.natural_hz, points=300).tip
+        if 0 < tip < math.inf:
+            share = 0.75 * osc.cubic * tip**2 / osc.stiffness
+            parts.append(f"At the peak ({fmt_length(tip)}) the cubic adds {sig(100 * share)} % to the stiffness.")
+    return " ".join(parts)
 
 
 # ------------------------------------------------------------------ the response plot
@@ -179,29 +159,15 @@ class Record:
 
 @dataclass(frozen=True)
 class Response:
-    curve: ResponseCurve  # the drive's, by harmonic balance
-    p_curve: ResponseCurve  # the pump's
+    """Harmonic balance's curves for the oscillator as it runs."""
+
+    curve: ResponseCurve  # the drive's, or the pump's half harmonic
     stable: Curve  # pieces joined by NaN gaps
     unstable: Curve
-    p_stable: Curve
-    p_unstable: Curve
-    linear: Curve  # empty with no drive force
-    backbone: Curve  # at twice its frequency when only pumped
+    linear: Curve  # driven only
+    backbone: Curve  # at twice its frequency when pumped
     jumps: Curve  # pairs: each fold's drop or jump
-    folds: Curve
-    x_range: tuple[float, float]
     y_top: float
-    y_label: str
-    legend_right: bool  # in the top right corner (a softening curve leans left), else the top left
-    legend: tuple[str, ...]  # LEGEND keys, in order
-
-
-def x_range(drive: Drive) -> tuple[float, float]:
-    """The frequencies shown: the sweep's range and the held frequency, padded."""
-    lo = min(drive.start_hz, drive.end_hz, drive.freq_hz)
-    hi = max(drive.start_hz, drive.end_hz, drive.freq_hz)
-    pad = 0.1 * (hi - lo) if hi > lo else 0.5 * max(hi, 0.1)
-    return max(lo - pad, 0.0), hi + pad
 
 
 def _joined(parts: list[tuple[np.ndarray, np.ndarray]]) -> Curve:
@@ -213,132 +179,165 @@ def _joined(parts: list[tuple[np.ndarray, np.ndarray]]) -> Curve:
     )
 
 
-def response(osc: Duffing, span: tuple[float, float]) -> Response:
-    lo, hi = span
-    curve, p_curve = response_curve(osc, hi), parametric_curve(osc, hi)
+def response(osc: Duffing, x_span: tuple[float, float], pumped: bool) -> Response:
+    """Harmonic balance over `x_span`: the drive's curve, or (`pumped`) the pump's half-harmonic swing."""
+    lo, hi = x_span
+    curve = parametric_curve(osc, hi) if pumped else response_curve(osc, hi)
+    pieces: dict[bool, list[tuple[np.ndarray, np.ndarray]]] = {True: [], False: []}
     top = 0.0
-    pieces: dict[str, list[tuple[np.ndarray, np.ndarray]]] = {
-        k: [] for k in ("stable", "unstable", "p_stable", "p_unstable")
-    }
-    for prefix, c in (("", curve), ("p_", p_curve)):
-        for f, a, ok in c.pieces:
-            pieces[prefix + ("stable" if ok else "unstable")].append((f, a))
-            inside = (f >= lo) & (f <= hi) & np.isfinite(a)
-            if inside.any():
-                top = max(top, float(a[inside].max()))
+    for f, a, ok in curve.pieces:
+        pieces[bool(ok)].append((f, a))
+        inside = (f >= lo) & (f <= hi) & np.isfinite(a)
+        if inside.any():
+            top = max(top, float(a[inside].max()))
     y_top = 1.15 * (top or 1e-3)
     f = np.linspace(lo, hi, 600)
-    if osc.force > 0:
+    linear = Curve.empty()
+    if osc.force > 0 and osc.stiffness > 0:
         lin = linear_response(osc, f)
         linear = Curve(f, np.where(lin <= 2 * y_top, lin, np.nan))
-    else:
-        linear = Curve.empty()
     a = np.linspace(0.0, 2 * y_top, 300)
-    backbone = osc.backbone_hz(a)
-    folds = curve.folds + p_curve.folds
-    legend: list[str] = []
-    if osc.force > 0:
-        legend += ["linear", "backbone", "stable", "unstable"]
-    elif osc.pump > 0 and osc.cubic != 0:
-        legend += ["backbone_2x"]
-    if osc.pump > 0:
-        legend += ["p_stable", "p_unstable"]
-    if osc.force > 0:
-        legend += ["up", "down", "hold"]
-    if osc.pump > 0:
-        legend += ["half_up", "half_down", "half_hold"]
+    bone = osc.backbone_hz(a)
+    folds = curve.folds
     return Response(
-        curve=curve,
-        p_curve=p_curve,
-        **{key: _joined(parts) for key, parts in pieces.items()},
-        linear=linear,
-        backbone=Curve(backbone if osc.force > 0 else 2 * backbone, a),
-        jumps=Curve(
-            np.ravel([(j.freq_hz, j.freq_hz) for j in folds]), np.ravel([(j.amplitude, j.lands_at) for j in folds])
-        ),
-        folds=Curve(np.array([j.freq_hz for j in folds]), np.array([j.amplitude for j in folds])),
-        x_range=(lo, hi),
-        y_top=y_top,
-        y_label="Amplitude (½X: half harmonic)" if pumped_only(osc) else "Amplitude (first harmonic)",
-        legend_right=osc.cubic < 0,
-        legend=tuple(legend),
+        curve,
+        _joined(pieces[True]),
+        _joined(pieces[False]),
+        linear,
+        Curve(2 * bone if pumped else bone, a),
+        Curve(np.ravel([(j.freq_hz, j.freq_hz) for j in folds]), np.ravel([(j.amplitude, j.lands_at) for j in folds])),
+        y_top,
     )
 
 
 @dataclass(frozen=True)
-class Points:
-    first: dict[str, np.ndarray]  # by leg: (n, 2) of (Hz, m), each cycle's first harmonic (none undriven)
-    half: dict[str, np.ndarray]  # by leg: its half harmonic (none unpumped)
-    now: np.ndarray  # (0 or 1, 2): the latest cycle's
-    section: np.ndarray  # (n, 2) of (m, m/s)
-    y_top: float | None  # a taller range when the points outgrew the plot's, else None
+class ResponseView:
+    points: Curve  # landed on this system
+    earlier: Curve  # landed before a change
+    up: Curve  # a sweep's drive cycles, by leg
+    down: Curve
+    bone: Curve  # a free swing's cycles
+    now: Curve  # the last drive cycle's (or the swing's) point
+    theory: Response | None
+    x_span: tuple[float, float]
+    y_span: tuple[float, float]
+    y_label: str
+    legend: tuple[str, ...]  # LEGEND's keys shown
+    note: str
 
 
-def points(osc: Duffing, record: Record, y_top: float, runaway: float) -> Points:
-    cycles = record.cycles
-    none = np.empty((0, 2))
-    first: dict[str, np.ndarray] = {}
-    half: dict[str, np.ndarray] = {}
-    top = 0.0
-    for leg in LEGS:
-        run = [c for c in cycles if c.leg == leg]
-        if leg == "hold":
-            run = run[-HELD_POINTS:]
-        first[leg] = np.array([(c.freq_hz, c.amplitude) for c in run]).reshape(-1, 2) if osc.force > 0 else none
-        half[leg] = (
-            np.array([(c.freq_hz, c.half) for c in run if math.isfinite(c.half)]).reshape(-1, 2)
-            if osc.pump > 0
-            else none
+def _cloud(pairs: list[tuple[float, float]]) -> Curve:
+    a = np.array(pairs, dtype=float).reshape(-1, 2)
+    return Curve(a[:, 0], a[:, 1])
+
+
+def response_view(
+    state: DuffingTrial,
+    current: list[Landed],
+    earlier: list[Landed],
+    cycles: list[Cycle],
+    bone: Backbone | None,
+    freq_hz: float,
+) -> ResponseView:
+    """The response plot (see the module): `cycles` are the run's drive cycles (a sweep's are drawn by leg), `bone` a
+    free swing's, `freq_hz` the drive's now."""
+    pumped = state.mode == PUMP
+    x_span = span(state, freq_hz)
+    osc = state.oscillator()
+    half = [c for c in cycles if math.isfinite(c.half)] if pumped else cycles
+
+    def amp(c: Cycle) -> float:  # a cycle's measured swing
+        return c.half if pumped else c.amplitude
+
+    def leg(name: str) -> Curve:
+        return _cloud([(c.freq_hz, amp(c)) for c in half if c.leg == name])
+
+    up, down = (leg("up"), leg("down")) if state.mode != FREE else (Curve.empty(), Curve.empty())
+    bone_curve = Curve(bone.freq_hz, bone.amplitude) if bone is not None else Curve.empty()
+    now = Curve.empty()
+    if state.mode != FREE and half:
+        last = half[-1]
+        now = Curve.point(last.freq_hz, amp(last))
+    elif bone is not None and bone.amplitude.size:
+        now = Curve.point(float(bone.freq_hz[-1]), float(bone.amplitude[-1]))
+    theory = response(osc, x_span, pumped) if state.theory else None
+    shown = [p.amplitude for p in (*current, *earlier)]
+    shown += list(up.y) + list(down.y) + list(bone_curve.y)
+    finite = [a for a in shown if math.isfinite(a)]
+    top = max([*finite, theory.y_top / 1.15 if theory else 0.0, 1e-3])
+    if (
+        theory is not None and theory.y_top < 1.15 * top
+    ):  # the backbone up to the plot's top, past a free swing's points
+        a = np.linspace(0.0, 1.15 * top, 300)
+        bone_hz = osc.backbone_hz(a)
+        theory = replace(theory, backbone=Curve(2 * bone_hz if pumped else bone_hz, a))
+    legend = ["points", "earlier"]
+    legend += ["bone"] if state.mode == FREE else ["up", "down"]
+    if theory is not None:
+        legend += [] if state.mode == FREE else ["stable", "unstable"]  # nothing drives a free swing
+        legend += ["backbone"] + (["linear"] if state.mode == DRIVE and osc.force > 0 and osc.stiffness > 0 else [])
+    count = len(current)
+    if state.mode == FREE:
+        note = (
+            "Pluck it: drag the mass out and let go. Each swing lands its frequency at its amplitude as it dies away."
+            if bone is None or not bone.amplitude.size
+            else f"{bone.amplitude.size} swings since the pluck, the last ±{fmt_length(float(bone.amplitude[-1]))} at "
+            f"{sig(float(bone.freq_hz[-1]))} Hz."
         )
-        for arr in (first[leg], half[leg]):
-            if arr.size:
-                top = max(top, float(arr[-400:, 1].max()))
-    now = none
-    if cycles:
-        last = cycles[-1]
-        amp = last.half if pumped_only(osc) else last.amplitude
-        if math.isfinite(amp):
-            now = np.array([(last.freq_hz, amp)])
-    taller = 1.15 * top if top > y_top and math.isfinite(top) and top < runaway else None
-    return Points(first, half, now, np.array(record.section).reshape(-1, 2), taller)
+    else:
+        what = "half-harmonic swing" if pumped else "swing"
+        note = (
+            f"{count} point{'s' if count != 1 else ''} landed. Hold a frequency until the {what} settles, and its "
+            "point lands; sweep to see the jumps."
+        )
+    return ResponseView(
+        _cloud([(p.freq_hz, p.amplitude) for p in current]),
+        _cloud([(p.freq_hz, p.amplitude) for p in earlier]),
+        up,
+        down,
+        bone_curve,
+        now,
+        theory,
+        x_span,
+        (0.0, 1.15 * top),
+        "Amplitude, ½X (half harmonic)" if pumped else "Amplitude (first harmonic)",
+        tuple(legend),
+        note,
+    )
 
 
-# ------------------------------------------------------------------ every frame
+# ------------------------------------------------------------------ the phase plane
 
 
 @dataclass(frozen=True)
-class Live:
-    strip: Curve  # x against t over the last WINDOW s, min/max per bucket
-    strip_range: tuple[float, float]  # s: the last WINDOW, or 0 to WINDOW before any samples
-    orbit: Curve  # v against x over the last PHASE_CYCLES drive cycles
-    rest: tuple[float, float] | None = None  # before any samples: the x (m) and v (m/s) the run will reach, ±
+class PhaseView:
+    path: Curve  # v against x since the last change, the last few cycles
+    section: Curve  # the Poincaré section: (x, v) at each drive cycle's end, at the held frequency
+    note: str
 
 
-def min_max(t: np.ndarray, y: np.ndarray, buckets: int) -> tuple[np.ndarray, np.ndarray]:
-    """Each bucket's min and max, in order, so the line covers what the whole record would."""
-    if y.size <= 2 * buckets:
-        return t, y
-    size = -(-y.size // buckets)
-    n = y.size // size * size
-    yy = y[:n].reshape(-1, size)
-    tt = t[:n:size]
-    out = np.empty((2, yy.shape[0]))
-    out[0], out[1] = yy.min(axis=1), yy.max(axis=1)
-    return np.repeat(tt, 2), out.T.ravel()
-
-
-def live(trace: Trace, t_now: float, freq_hz: float, reach: float) -> Live:
-    """The strip chart and the phase plane now. Before any samples (at rest, waiting for Start) they're empty, and
-    `rest` gives the ranges to show them in: ±`reach` (the amplitude the response curve peaks at) and the velocity
-    of a swing that size at the drive's frequency."""
-    t, x, _ = trace.since(t_now - WINDOW)
-    strip = Curve(*min_max(t, x, PLOT_POINTS))
-    span = PHASE_CYCLES / freq_hz if freq_hz > 0 else 2.0
-    _, x, v = trace.since(t_now - span)
-    if not t.size:
-        omega = 2 * math.pi * max(freq_hz, 0.1)
-        return Live(strip, (0.0, WINDOW), Curve(x, v), (reach, omega * reach))
-    return Live(strip, (max(t_now - WINDOW, 0.0), max(t_now, WINDOW)), Curve(x, v))
+def phase_view(x: np.ndarray, v: np.ndarray, section: list[tuple[float, float]], harm: Harmonics | None) -> PhaseView:
+    """The path, the section and the harmonics' text (`harm`, the steady response's; None when free)."""
+    if harm is None:
+        note = "Free: the path spirals in as the swing dies away. Drive or pump it for the section and the harmonics."
+    else:
+        one = harm.amplitudes[harm.orders.index(1.0)]
+        biggest = float(harm.amplitudes.max()) or 1.0
+        parts = [
+            f"{'½' if n == 0.5 else sig(n)}X {fmt_length(a)}"
+            for n, a in zip(harm.orders, harm.amplitudes, strict=True)
+            if a >= 1e-4 * biggest
+        ]
+        lead = (
+            "Linear: all 1X."
+            if len(parts) == 1 and one > 0
+            else "The harmonics: " + ", ".join(parts) + f" (over the last {harm.periods} drive periods)."
+        )
+        note = (
+            lead + " The dots are the Poincaré section, the state once a drive cycle: one dot for a steady swing at "
+            "the drive's frequency, two for ½X, a cloud that never settles for chaos."
+        )
+    return PhaseView(Curve(x, v), _cloud(section[-SECTION_POINTS:]), note)
 
 
 # ------------------------------------------------------------------ the Ince–Strutt chart
@@ -346,14 +345,14 @@ def live(trace: Trace, t_now: float, freq_hz: float, reach: float) -> Live:
 
 @dataclass(frozen=True)
 class Chart:
-    growth: np.ndarray  # (ratios, depths): sigma / omega_n of the pumped linear spring's swing
+    growth: np.ndarray  # (ratios, depths): σ / ω_n of the pumped linear spring's swing
     rect: tuple[float, float, float, float]  # the image's x, y, width, height on the axes
     tongue: Curve  # harmonic balance's first tongue (NaN where it has none)
     zeta: float = 0.0  # the damping ratio it's for
 
 
 def chart(zeta: float) -> Chart:
-    """The chart at a damping ratio (~0.1 s: the page redraws it only when ζ changes)."""
+    """Floquet's chart at a damping ratio (~0.1 s: the page redraws it only when ζ changes)."""
     growth = floquet_growth(zeta, CHART_RATIOS, CHART_DEPTHS, CHART_STEPS).T
     dr, dm = CHART_RATIOS[1] - CHART_RATIOS[0], CHART_DEPTHS[1] - CHART_DEPTHS[0]
     rect = (
@@ -362,7 +361,7 @@ def chart(zeta: float) -> Chart:
         float(CHART_RATIOS[-1] - CHART_RATIOS[0] + dr),
         float(CHART_DEPTHS[-1] - CHART_DEPTHS[0] + dm),
     )
-    # harmonic balance's first tongue: (1 - r^2/4)^2 + (zeta r)^2 = (mu/2)^2, a quadratic in r^2
+    # harmonic balance's first tongue: (1 - r²/4)² + (ζ r)² = (μ/2)², a quadratic in r²
     lo, hi = [], []
     for mu in CHART_DEPTHS:
         roots = np.roots([1 / 16, zeta**2 - 0.5, 1 - mu * mu / 4])
@@ -374,159 +373,110 @@ def chart(zeta: float) -> Chart:
 
 
 @dataclass(frozen=True)
-class ChartPoint:
-    now: np.ndarray  # (0 or 1, 2): (Omega / omega_n, mu)
+class ChartView:
+    grew: Curve  # (Ω/ω_n, μ) pumped from rest: rest grew
+    stayed: Curve  # ... rest stayed
+    now: Curve  # the pump now
     note: str
 
 
 NO_SPRING = "No linear spring: no natural frequency to chart the pump against."
 
 
-def chart_point(osc: Duffing, freq_hz: float) -> ChartPoint:
-    if osc.stiffness <= 0:
-        return ChartPoint(np.empty((0, 2)), NO_SPRING)
-    r = freq_hz / osc.natural_hz
-    rate = float(floquet_growth(osc.zeta, np.array([r]), np.array([osc.pump]), CHART_STEPS)[0, 0])
-    verdict = (
-        f"rest is unstable: a swing grows as e<sup>{sig(rate)} ω<sub>n</sub> t</sup>"
-        if rate > 0
-        else f"rest is stable: a swing dies away as e<sup>−{sig(-rate)} ω<sub>n</sub> t</sup>"
-    )
-    return ChartPoint(
-        np.array([[r, osc.pump]]),
-        f"ζ = {sig(100 * osc.zeta, 2)} %. Pumping at Ω/ω<sub>n</sub> = {sig(r)} with μ = {sig(osc.pump)}, {verdict} "
-        "(on the linear spring). Click to pump elsewhere.",
-    )
-
-
-# ------------------------------------------------------------------ the texts
-
-
-def osc_info(osc: Duffing, curve: ResponseCurve | None) -> str:
-    parts = []
-    if osc.stiffness > 0:
-        parts.append(f"Small swings: f<sub>n</sub> = {sig(osc.natural_hz)} Hz, ζ = {sig(100 * osc.zeta, 2)} %.")
-    else:
-        parts.append("No linear spring: the frequency depends on the swing alone.")
-    if osc.cubic < 0:
-        parts.append(f"Escape amplitude {fmt_length(osc.escape)}.")
-    elif osc.cubic > 0 and osc.stiffness > 0 and curve is not None and 0 < curve.tip < math.inf:
-        ratio = 0.75 * osc.cubic * curve.tip**2 / osc.stiffness
-        parts.append(
-            f"At the peak ({fmt_length(curve.tip)}) the cubic adds {sig(100 * ratio)} % to the spring's stiffness."
+def chart_view(state: DuffingTrial, points: list[PumpPoint], freq_hz: float) -> ChartView:
+    """The reader's Ince–Strutt points and the pump now, with what the last point measured."""
+    p = state.params()
+    if p.stiffness <= 0:
+        return ChartView(Curve.empty(), Curve.empty(), Curve.empty(), NO_SPRING)
+    grew = _cloud([(q.ratio, q.depth) for q in points if q.grows])
+    stayed = _cloud([(q.ratio, q.depth) for q in points if not q.grows])
+    r = freq_hz / p.natural_hz
+    now = Curve.point(r, state.pump) if state.mode == PUMP else Curve.empty()
+    if state.mode != PUMP:
+        note = "Switch to Pump the spring: each pump setting, started from rest, lands a point here."
+    elif not points:
+        note = (
+            f"Pumping at Ω/ω<sub>n</sub> = {sig(r)} with μ = {sig(state.pump)}: start from rest (Reset, then Start) "
+            "and wait. Its point lands once rest has grown, or stayed."
         )
-    return " ".join(parts)
-
-
-def drive_state(drive: Drive, t: float) -> str:
-    text = {"up": "Sweeping up", "down": "Sweeping down", "hold": "Holding"}[drive.leg]
-    return f"{text} at {drive.freq_hz:.3f} Hz, t = {t:.1f} s"
-
-
-def steady_states(osc: Duffing, freq_hz: float) -> tuple[np.ndarray, np.ndarray]:
-    """The steady amplitudes at a held frequency (smallest first) and their stability: the drive's, or with no
-    drive force the pump's (rest first)."""
-    return parametric_amplitudes(osc, freq_hz) if pumped_only(osc) else amplitudes(osc, freq_hz)
-
-
-@dataclass(frozen=True)
-class Branches:
-    enabled: tuple[bool, bool, bool]  # the Lower, Middle and Upper buttons
-    note: str
-
-
-def branches(osc: Duffing, freq_hz: float) -> Branches:
-    a, stable = steady_states(osc, freq_hz)
-    listed = ", ".join(f"{fmt_length(x) if x > 0 else 'rest'}{'' if ok else ' (unstable)'}" for x, ok in zip(a, stable))
-    what = "swings at half the pump's frequency" if pumped_only(osc) else "steady amplitudes"
-    f = freq_hz
-    if a.size >= 2:
-        note = f"At {sig(f)} Hz, {what}: {listed}."
-    elif a.size:
-        note = f"At {sig(f)} Hz there is one steady state, {listed}: hold inside the band for more."
     else:
-        note = f"At {sig(f)} Hz there is no steady response below the escape amplitude."
-    return Branches((a.size > 0, a.size >= 3, a.size >= 2), note)
+        last = points[-1]
+        note = f"The last point: at Ω/ω<sub>n</sub> = {sig(last.ratio)}, μ = {sig(last.depth)}, rest " + (
+            f"grew as e<sup>{sig(last.rate)} ω<sub>n</sub> t</sup>."
+            if last.grows
+            else f"stayed, {sig(math.ceil(10 * p.decay_time))} s and more."
+        )
+    return ChartView(grew, stayed, now, note)
 
 
-def _measured(cycles: list[Cycle], p_curve: ResponseCurve, half: bool) -> str | None:
-    """'Measured: the jump at ...' for the sweep's legs so far, if any jumped."""
-    floor = JUMP_FLOOR * p_curve.tip if half else 0.0
-    measured = []
+# ------------------------------------------------------------------ the readout
+
+
+def steady_states(state: DuffingTrial, freq_hz: float) -> tuple[np.ndarray, np.ndarray]:
+    """Harmonic balance's steady amplitudes at a frequency (smallest first) and their stability: the drive's, or
+    pumped the half-harmonic swing's (rest first)."""
+    osc = state.oscillator()
+    return parametric_amplitudes(osc, freq_hz) if state.mode == PUMP else amplitudes(osc, freq_hz)
+
+
+def _measured(cycles: list[Cycle], pumped: bool, floor: float) -> str | None:
+    """'Measured: the jump at ...' for a sweep's legs so far, if any jumped."""
+    found = []
     for leg, word in (("up", "going up"), ("down", "going down")):
-        f = measured_jump(cycles, leg, half=half, floor=floor)
+        f = measured_jump(cycles, leg, half=pumped, floor=floor)
         if f is not None:
-            measured.append(f"{sig(f)} Hz {word}")
-    return "Measured: the jump at " + " and ".join(measured) + "." if measured else None
+            found.append(f"{sig(f)} Hz {word}")
+    return "Measured: the jump at " + " and ".join(found) + "." if found else None
 
 
 def readout(
-    osc: Duffing, curve: ResponseCurve, p_curve: ResponseCurve, cycles: list[Cycle], escaped: bool, runaway: float
+    state: DuffingTrial,
+    t: float,
+    freq_hz: float,
+    sweeping: bool,
+    cycles: list[Cycle],
+    last: Landed | None,
+    escaped: bool,
+    held: bool,
 ) -> str:
-    """The text under the response plot: harmonic balance's jumps, those the run measured, and an escape."""
+    """The text under the time plot: what the run is doing and what it measured, and a run-away."""
+    osc = state.oscillator()
+    if escaped:
+        return (
+            f"<b>Over the hilltop (±{fmt_length(osc.escape)}): the mass ran away.</b> Drag it back, or Reset."
+            if osc.cubic < 0
+            else "<b>The swing grew without bound: a linear spring has nothing to stop it.</b> Reset to start again."
+        )
+    if held:
+        return "Held: let go to set it swinging."
+    if t <= 0:
+        return {
+            FREE: "Pluck it: drag the mass out and let go.",
+            DRIVE: "Start, and the force drives it from rest.",
+            PUMP: "Start, and the pump works on it from rest: a little noise gives it something to grow from.",
+        }[state.mode]
+    pumped = state.mode == PUMP
     lines = []
-    if osc.force > 0:
-        folds = sorted(curve.folds, key=lambda f: f.freq_hz)
-        if len(folds) >= 2:
-            lo, hi = folds[0], folds[-1]
-            lines.append(
-                f"Harmonic balance: two stable amplitudes between {sig(lo.freq_hz)} and {sig(hi.freq_hz)} Hz. "
-                f"Sweeping up, the {'upper' if hi.down else 'lower'} branch ends at {sig(hi.freq_hz)} Hz "
-                f"({fmt_length(hi.amplitude)}) and {'drops' if hi.down else 'jumps'} to "
-                f"{fmt_length(hi.lands_at)}; sweeping down, the {'upper' if lo.down else 'lower'} ends at "
-                f"{sig(lo.freq_hz)} Hz ({fmt_length(lo.amplitude)}) and "
-                f"{'drops' if lo.down else 'jumps'} to {fmt_length(lo.lands_at)}."
-            )
-            measured = _measured(cycles, p_curve, half=False)
-            if measured:
-                lines.append(measured)
-        elif folds:
-            fold = folds[0]
-            lines.append(
-                f"Harmonic balance: a branch ends at {sig(fold.freq_hz)} Hz ({fmt_length(fold.amplitude)}) and "
-                f"{'drops' if fold.down else 'jumps'} to {fmt_length(fold.lands_at)}; the other runs into the "
-                "escape amplitude."
-                if osc.cubic < 0
-                else f"Harmonic balance: a branch ends at {sig(fold.freq_hz)} Hz; the other runs off the top "
-                "(no damping to bound it)."
-            )
-        else:
-            lines.append(
-                "Harmonic balance: one steady amplitude at each frequency, so no jump: sweeps up and down agree."
-            )
-    if osc.pump > 0:
+    if sweeping:
+        lines.append(f"Sweeping, now at {sig(freq_hz, 4)} Hz.")
+    elif state.mode != FREE:
+        lines.append(f"At {sig(freq_hz, 4)} Hz.")
+    if last is not None:
+        lines.append(
+            f"Steady: {'½X ' if last.half else ''}{fmt_length(last.amplitude)} at {sig(last.freq_hz, 4)} Hz, landed."
+        )
+    if state.mode != FREE:
+        floor = JUMP_FLOOR * parametric_curve(osc, 3 * natural_hz(state.params())).tip if pumped else 0.0
+        measured = _measured(cycles, pumped, floor)
+        if measured:
+            lines.append(measured)
+    if pumped and osc.stiffness > 0 and not sweeping:
         edges = tongue_hz(osc)
         if edges is None:
-            lines.append("Pumped: the pump is too weak for the damping, so rest is stable at every frequency.")
-        else:
-            text = f"Pumped: rest is unstable between {sig(edges[0])} and {sig(edges[1])} Hz (harmonic balance)"
-            if osc.cubic == 0:
-                text += ", and there a swing at half the pump's frequency grows without bound."
-            else:
-                jumps = [f for f in p_curve.folds if f.lands_at > f.amplitude]
-                text += ", where the swing at half its frequency settles on the branch" + (
-                    f"; sweeping down, rest turns unstable at {sig(jumps[0].freq_hz)} Hz and the swing "
-                    f"jumps to {fmt_length(jumps[0].lands_at)}."
-                    if jumps
-                    else "."
-                )
-            lines.append(text)
-            if osc.force == 0 and osc.cubic != 0:
-                measured = _measured(cycles, p_curve, half=True)
-                if measured:
-                    lines.append(measured)
-            if osc.force > 0:
-                lines.append(
-                    "The two curves leave each other out: harmonic balance of the drive alone, and of the pump alone."
-                )
-    if not lines:
-        lines.append("No drive and no pump: the mass only rings down.")
-    if escaped:
-        lines.append(
-            f"<b>The mass went over the potential's hilltop (±{fmt_length(osc.escape)}) and ran away.</b> Reset to "
-            "start again."
-            if osc.cubic < 0
-            else f"<b>The swing grew past {fmt_length(runaway)}, without bound: a linear spring has nothing to stop "
-            "it.</b> Reset to start again."
-        )
-    return "<br>".join(lines)
+            lines.append("The pump is too weak for the damping: rest is stable at every frequency.")
+    return " ".join(lines)
+
+
+def section(cycles: list[Cycle], since: float) -> list[tuple[float, float]]:
+    """The Poincaré section: each held drive cycle's end state since the last change."""
+    return [(c.x, c.v) for c in cycles if c.leg == "hold" and c.t > since]
