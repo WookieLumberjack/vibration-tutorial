@@ -43,7 +43,8 @@ What's measured (each lands a point the page keeps):
   (half the peak to peak; 0 once at rest) and frequency against the speed. A cylinder in a current never rests:
   its steady frequency over f_n is its point on the lock-in plot too.
 - `free_body(live)`: the forces on the body now (the spring's, the damper's, the source's: the belt's friction,
-  the wind's, the wake's lift and the added mass's reaction, the wing's lift), a hand's while held.
+  the wind's, the wake's lift and the water's damping, the wing's lift), a hand's while held; the cylinder's net
+  is (m + m_a)ÿ, the water it carries moving with it.
 - `energy_view(t, y)`: the books: stored against what the source and the hand put in, the damper took out, and the
   live changes' own terms.
 
@@ -737,24 +738,24 @@ def free_body(live: LiveSelf, scale: ArrowScale | None = None) -> FreeBody:
     source = live.source_force()
     names = {
         BELT: ("friction", "μN", "energy.added"),
-        GALLOP: ("wind", "F<sub>y</sub>", "energy.added"),
+        GALLOP: ("wind", "F", "energy.added"),
         VIV: ("wake", "lift", "energy.added"),
         WING: ("lift", "L", "energy.added"),
     }[p.body]
+    x_, v_, a_ = {BELT: ("x", "ẋ", "ẍ"), GALLOP: ("y", "ẏ", "ÿ"), VIV: ("y", "ẏ", "ÿ"), WING: ("h", "ḣ", "ḧ")}[p.body]
     arrows = [
-        arrow("spring", "kx", -p.stiffness * (x - 0.0), "energy.potential"),
-        arrow("damper", "cẋ", -p.damping * v, "energy.dissipated"),
+        arrow("spring", f"k{x_}", -p.stiffness * x, "energy.potential"),
+        arrow("damper", f"c{v_}", -p.damping * v, "energy.dissipated"),
         arrow(names[0], names[1], source, names[2]),
     ]
-    if p.body == VIV:
-        lift, fluid_damping, _ = _wake(p)
-        acc = (lift * live.a - (p.damping + fluid_damping) * v - p.stiffness * x) / p.moving_mass
-        arrows.insert(2, arrow("fluid", "fluid damping", -fluid_damping * v, "energy.dissipated", short="fluid"))
-        arrows.append(arrow("added", "m<sub>a</sub>ÿ", -p.added_mass * acc, "muted"))
+    if p.body == VIV:  # the water it carries moves with it: on the net's side, (m + m_a)ÿ
+        fluid_damping = _wake(p)[1]
+        arrows.insert(2, arrow("fluid", "fluid", -fluid_damping * v, "energy.dissipated"))
     if live.held is not None:
         arrows.append(arrow("hand", "hand", -math.fsum(a.value for a in arrows), "muted"))
     total = math.fsum(a.value for a in arrows)
-    net = arrow("net", "mẍ", total, "strong")
+    mass = "(m + mₐ)" if p.body == VIV else "m"
+    net = arrow("net", f"{mass}{a_}", total, "strong")
     largest = max(abs(a.value) for a in (*arrows, net))
     s = scale.update(live.t, largest) if scale is not None else (1.0 / largest if largest > 0 else 0.0)
     return FreeBody(tuple(arrows), net, s)

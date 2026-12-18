@@ -23,7 +23,7 @@ then clipped. The Single oscillator's three 3,000-point responses took 37 ms a f
 the Frame builder's two dashed ones 16 ms. A held plot's curves (those it has, and those added later: `plot()`,
 `addItem`) keep a pixmap of themselves (`DeviceCoordinateCache`), and the strip is copied from it: 2 ms. Hold
 only a plot whose curves stay put while something moves: a curve redrawn every frame redraws its pixmap too (the
-Simulation page's strip chart, cached, went 4.8 → 7.9 ms). `Playback.add_cursor` holds its plot. The pixmaps
+Simulation page's strip chart, cached, went 4.8 → 7.9 ms). The pixmaps
 live in Qt's QPixmapCache, 10 MB unless told otherwise, and at a Retina display's 2× each is four times the
 size: a 1700 px window's Single oscillator holds 10.6 MB of them, so the cache dropped them as fast as it made
 them and every frame drew the curves again, and then copied them too (20 ms a frame on the Mac, 36.8 fps;

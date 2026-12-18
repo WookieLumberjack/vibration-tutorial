@@ -72,9 +72,27 @@ def test_self_excited_trials():
 def test_self_excited_worked_example():
     """The Self-excited vibration page's worked example: each model on the page's defaults."""
     from vib_tutorial.core import self_excited as se
-    from vib_tutorial.gui.self_excited import DEFAULTS
+    from vib_tutorial.view_models.live_self import GALLOP, VIV, WING, defaults
 
-    d = DEFAULTS
+    g0, v0, w0 = defaults(GALLOP), defaults(VIV), defaults(WING)
+    d = {  # the page's defaults; van der Pol's and the 5.5 current are the notes' own until their rewrite (#478)
+        "vdp_freq": 1.0,
+        "vdp_eps": 0.2,
+        "vdp_ref": 0.01,
+        "g_side": g0.side,
+        "g_mass": g0.mass,
+        "g_fn": round(g0.natural_hz, 12),
+        "g_zeta": round(g0.zeta, 12),
+        "g_speed": g0.speed,
+        "v_d": v0.diameter,
+        "v_mass": v0.mass,
+        "v_fn": round(v0.natural_hz, 12),
+        "v_reduced": 5.5,
+        "f_plunge": round(w0.natural_hz, 12),
+        "f_pitch": round(w0.pitch_hz, 3),
+        "f_cg": w0.x_cg,
+        "f_e": w0.e,
+    }
     # van der Pol: ζ −0.1 at rest, 2 × 10 × √0.2 = 8.94 mm
     assert (d["vdp_freq"], d["vdp_eps"], d["vdp_ref"]) == (1.0, quoted("self_excited", "0.2"), 0.01)
     vdp = se.VanDerPol(1.0, 0.2, 0.01)

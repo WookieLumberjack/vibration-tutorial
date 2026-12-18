@@ -182,8 +182,7 @@
   with a grip) a `DragDot` (a point sliding along a curve) or a `DragPoint` (a point dragged anywhere, a pole), each a signal the page binds to its box.
   A mode shape swings on a plot by `gui/mode_swing.py`'s `ModeSwing` (Re(ψ e<sup>iθ</sup>) and its moving
   nodes, on its own frame loop): Modal coupling.
-  A closed-form response is played back in time by `gui/playback.py`'s `Playback` (Start, Reset, a
-  speed, and a time cursor on its plots), which moves the page's body (Self-excited vibration's). A page rebuilt to #478's standard runs its body live instead: the
+  A page rebuilt to #478's standard runs its body live: the
   Single oscillator's mass (`view_models/live_mass.py`, the chain's `Simulator` with one
   mass or `core/arm_mass.py`'s Zener arm), Vibration isolation's machine on its mounts
   (`view_models/live_isolation.py`, drawn with its grips by `gui/isolation_view.py`), drawn with its grips (`gui/live_body.py`) and its forces beside it on the mass held still
@@ -443,7 +442,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
 - Nonlinear and flow:
   - Duffing & Mathieu (`duffing_page`): `gui/duffing.py` (#478, live: a mass on a hardening or softening spring, free, driven or pumped, its response, backbone and Ince–Strutt points built by hand; its view model `view_models/duffing.py`, stepping `view_models/live_duffing.py`; `duffing_trials.py`, its trials, problems and notes; the mass drawn by `live_body.py`, its forces by `free_body_view.py`); core `duffing`
   - Fluid–structure (`fluid_page`): `gui/fluid_structure.py` (#478, live; with `fluid_view.py`, the cylinder and its flow, or the tank); course `fluid_trials` (its trials, problems and notes `theory/fluid_structure.html`), `fluid_structure_figures`; view models `fluid`, `live_fluid` (the cylinder, the held tank or the tank on its structure, stepped by FOH); core `added_mass`, `sloshing`, `beams_plates` (the notes' plate)
-  - Self-excited vibration (`self_excited_page`): `gui/self_excited.py`; core `self_excited`
+  - Self-excited vibration (`self_excited_page`): `gui/self_excited.py` (#478, live; with `self_view.py`, the block on its belt, or the square, the cylinder and its wake, or the wing, on its springs in the flow); course `self_excited_trials` (its trials, problems and notes `theory/self_excited.html`), `self_excited_figures`; view models `self_excited`, `live_self` (the four bodies, stepped by RK4); core `self_excited`
 - Control:
   - Active control (`active_control_page`): `gui/active_control.py`; core `active_control`
 - Appendix:

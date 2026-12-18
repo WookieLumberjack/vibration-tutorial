@@ -121,6 +121,19 @@ def _fluid(trial: str, speed: float):
     return setup
 
 
+def _self_excited(trial: str, speed: float):
+    def setup(w):
+        from vib_tutorial.gui import self_excited
+
+        page = w.self_excited_page
+        w.pages.setCurrentWidget(page)
+        page.trials.combo.pick(trial)  # starts it
+        page.speed.setCurrentIndex(self_excited.SPEEDS.index(speed))
+        return page, speed
+
+    return setup
+
+
 def _jeffcott(trial: str, tab: int | None = None):
     def setup(w):
         from vib_tutorial.gui import jeffcott
@@ -211,11 +224,7 @@ def _live_continuum(trial: str):
 
 def stop(w, page) -> None:
     """Stop the scenario's motion, whichever kind the page has."""
-    from vib_tutorial.gui.playback import Playback
-
-    if isinstance(getattr(page, "playback", None), Playback):
-        page.playback.pause()
-    elif hasattr(page, "_run"):
+    if hasattr(page, "_run"):
         page._run(False)
     elif page is w.sim_page and w.sim_page.force.active:
         w.sim_page.force.switch_off()
@@ -527,6 +536,16 @@ SCENARIOS = (
         "Fluid–structure: a tuned liquid damper driven, 50×",
         "#478's live tank on its structure: FOH steps, the surface redrawn, the dwell kept up to date",
         _fluid("A tuned liquid damper", 50.0),
+    ),
+    Scenario(
+        "Self-excited: a cylinder locked in, its wake drawn",
+        "#478's live wake oscillator: RK4 steps, the wake trailed every frame",
+        _self_excited("Lock-in", 1.0),
+    ),
+    Scenario(
+        "Self-excited: a square galloping, 20×, Amplitude tab",
+        "#478's live section: RK4 steps, the swing measured as it settles",
+        _self_excited("Galloping's hysteresis", 20.0),
     ),
     Scenario(
         "Torsional: the gears' own mode, 1×",

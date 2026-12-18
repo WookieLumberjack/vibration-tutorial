@@ -1,4 +1,4 @@
-"""`gui/playback.py`: a response walked in time, and the One mass pages' bodies moving with it."""
+"""The lesson pages' shared machinery: predictions before a trial runs, placements, goals' links, held curves' pixmaps, live labels."""
 
 from __future__ import annotations
 
@@ -10,60 +10,11 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
-from test_drag import drag, scene_at  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def _free_windows(app, free_windows):
     """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
-def test_playback_walks_the_span_pauses_at_its_end_and_scrubs(app):
-    from vib_tutorial.gui import close_graphics
-    from vib_tutorial.gui.lesson import plot
-    from vib_tutorial.gui.playback import SPEEDS, Playback
-
-    page = QtWidgets.QWidget()
-    layout = QtWidgets.QVBoxLayout(page)
-    p = plot("x", "m", "t", "s")
-    pb = Playback(page, "test")
-    layout.addWidget(pb.bar())
-    layout.addWidget(p)
-    cursor = pb.add_cursor(p)
-    seen: list[float] = []
-    pb.moved.connect(seen.append)
-    p.setXRange(0.0, 2.0, padding=0.05)
-    page.resize(600, 400)
-    page.show()
-    for _ in range(10):
-        app.processEvents()
-    page.grab()  # laid out and painted: the cursor has its place on screen
-    pb.loop.enabled = False  # the frames are driven by hand
-    pb.speed.setCurrentIndex(next(i for i, (_, s) in enumerate(SPEEDS) if s == 0.5))
-    pb.set_span(2.0)
-    assert pb.t == 0.0 and pb.run.text() == "Start" and not pb.running
-
-    pb.play()
-    assert pb.running and pb.run.text() == "Pause"
-    pb._tick(1.0)  # a second of wall clock at ½×
-    assert pb.t == pytest.approx(0.5) and cursor.data_value() == pytest.approx(0.5) and pb.clock.text() == "t = 0.50 s"
-    pb._tick(10.0)
-    assert pb.t == 2.0 and not pb.running and pb.run.text() == "Resume"  # paused at the end
-    pb.run.click()  # Resume at the end plays it again
-    assert pb.t == 0.0 and pb.running
-
-    pb._tick(1.0)
-    pb.set_span(0.3)  # the page redrew with a shorter span: t is kept inside it
-    assert pb.t == pytest.approx(0.3) and seen[-1] == pytest.approx(0.3)
-
-    pb.set_span(2.0)
-    pb.play()
-    drag(p, scene_at(p, 0.0, 0.5), scene_at(p, 1.2, 0.5), app)  # the reader scrubs the cursor
-    assert not pb.running and pb.t == pytest.approx(1.2, abs=0.05) and seen[-1] == pb.t
-
-    pb.reset.click()
-    assert pb.t == 0.0 and pb.run.text() == "Start" and cursor.data_value() == 0.0
-    close_graphics(page)
 
 
 def test_a_trial_with_a_prediction_asks_it_before_it_runs(main_window, app):
@@ -161,14 +112,13 @@ def test_a_goals_links_set_up_its_trial_and_ask_its_problem(main_window, app):
     assert pw is not None and pw.problem is not None and pw.problem.key == "impulse-peak"
 
 
-def test_a_cursors_plot_draws_its_curves_from_pixmaps(app):
+def test_a_held_plot_draws_its_curves_from_pixmaps(app):
     """The cursor moves over still curves: `plot_patches.hold_still` caches them, those plotted later too, so a
     frame repaints a strip of each pixmap rather than every curve's whole path (#316 E2)."""
     import pyqtgraph as pg
 
     from vib_tutorial.gui import close_graphics, plot_patches
     from vib_tutorial.gui.lesson import plot
-    from vib_tutorial.gui.playback import Playback
 
     plot_patches.install()  # as make_app does
     cached = QtWidgets.QGraphicsItem.CacheMode.DeviceCoordinateCache
@@ -176,10 +126,9 @@ def test_a_cursors_plot_draws_its_curves_from_pixmaps(app):
     layout = QtWidgets.QVBoxLayout(page)
     held, free = plot("x", "m", "t", "s"), plot("y", "m", "t", "s")
     before = held.plot([0.0, 1.0], [0.0, 1.0])
-    pb = Playback(page, "test")
     layout.addWidget(held)
     layout.addWidget(free)
-    pb.add_cursor(held)
+    plot_patches.hold_still(held)
     held.clear()  # a redraw: the curves plotted again
     after, curve = held.plot([0.0, 1.0], [1.0, 0.0]), pg.PlotCurveItem([0.0, 1.0], [0.5, 0.5])
     held.addItem(curve)
@@ -208,7 +157,7 @@ def test_make_app_sizes_the_pixmap_cache_once_the_app_is_made():
 
 def test_the_pixmap_cache_holds_a_large_retina_windows_held_curves(main_window):
     """A held curve's pixmap lives in QPixmapCache: at 2× a played-back page's (the Single oscillator's, then
-    Pendulums', then Vibration isolation's, now the Quarter-car's), in a 1700 px window, outgrew its
+    Pendulums', then Vibration isolation's, the Quarter-car's, now Test planning's), in a 1700 px window, outgrew its
     default 10 MB, so the cache dropped them every frame (20 ms a frame on the Mac, #409 N-2). The limit holds
     a few pages' worth."""
     import pyqtgraph as pg
@@ -221,7 +170,7 @@ def test_the_pixmap_cache_holds_a_large_retina_windows_held_curves(main_window):
     assert QtGui.QPixmapCache.cacheLimit() == plot_patches.PIXMAP_CACHE_MB * 1024
     w = main_window
     w.resize(1700, 1030)  # 1000 px for the pages, below the buttons' row
-    p = w.self_excited_page
+    p = w.planning_page
     w.pages.setCurrentWidget(p)
     QtWidgets.QApplication.processEvents()
     cached = QtWidgets.QGraphicsItem.CacheMode.DeviceCoordinateCache
