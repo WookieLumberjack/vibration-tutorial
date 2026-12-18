@@ -4,6 +4,7 @@ kept across a new n."""
 from dataclasses import replace
 
 import numpy as np
+import pytest
 
 
 def test_the_build_up_sums_the_first_terms_and_steps_to_all(main_window):
@@ -88,3 +89,37 @@ def test_the_antiresonances_tab_draws_its_trial_and_defaults_comes_back(main_win
     assert tab.view.zeros == page.antiresonances.view.zeros and len(tab.view.zeros) == 3
     w.restore_defaults()  # all but the tab showing, which Defaults leaves
     assert replace(page.practice_state(), tab=opening.tab) == opening
+
+
+def test_the_forces_tab_works_back_the_selected_cells_force(main_window):
+    """The Forces tab identifies the force on the selected cell's column from its row's sensor: a click on a cell
+    moves both, the corner and discrepancy buttons set Tikhonov's α, and Defaults round-trips its boxes."""
+    from PySide6 import QtWidgets
+
+    from vib_tutorial.core import force_id as fid
+    from vib_tutorial.course.frf_trials import TRIALS
+
+    w = main_window
+    page = w.frf_page
+    w.pages.setCurrentWidget(page)
+    QtWidgets.QApplication.processEvents()
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name.startswith("Which force made it?")))
+    assert page.tabs.currentWidget() is page.forces and page.tabs.tabText(2) == "Forces"
+    assert page.found is not None and (page.found.force, page.found.sensor) == (3, 0)
+    assert "the plain inverse" in page.forces.force_note.text()
+    assert not page.forces.form.form.isRowVisible(page.forces.log_lam)
+    page.forces.corner_button.click()
+    assert page.practice_state().method is fid.Method.TIKHONOV and page.forces.form.form.isRowVisible(
+        page.forces.log_lam
+    )
+    assert 10 ** page.forces.log_lam.value() == pytest.approx(page.found.curve.corner, rel=0.02)
+    assert "off by <b>39.7 %</b>" in page.forces.force_note.text()
+    page._on_cell(3, 3, False)  # the sensor on m4, the force still there
+    assert (page.found.force, page.found.sensor) == (3, 3)
+    page.forces.measure.setCurrentIndex(fid.OUTPUTS.index(fid.Output.ACCELERATION))
+    page.forces.discrepancy_button.click()
+    assert page.found.error < 0.2
+    state = page.practice_state()
+    assert state.measure is fid.Output.ACCELERATION and state.width == pytest.approx(0.1)
+    page.load_setup({})
+    assert page.practice_state().measure is fid.Output.DISPLACEMENT

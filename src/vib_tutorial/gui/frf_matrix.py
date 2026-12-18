@@ -24,12 +24,15 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import ChainSystem, ModalResult, modal_analysis
+from ..core import force_id as fid
 from ..course.frf_trials import NOTES_HTML, PROBLEMS, TRIALS
 from ..course.style import colors, paint, role
+from ..view_models import frf_forces as ff
 from ..view_models import frf_matrix as v
 from ..view_models.frf_matrix import AntiresonanceView, DetailView, Expansion, FrfData, FrfTrial, GridView, Quantity
 from . import chain_page, coalesce, weak
 from .bindings import Bindings
+from .frf_forces import ForcesTab
 from .layouts import ColumnScroll, ResetButton, form_layout, plot_height, wrapped
 from .lesson import RunButton, TrialBox, three_panes
 from .notes_view import NotesBrowser
@@ -582,10 +585,22 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.theory.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
         self.antiresonances = AntiresonanceTab()
+        self.forces = f = ForcesTab()
         self.tabs.addTab(self.detail, "Selected")
         self.tabs.addTab(self.antiresonances, "Antiresonances")
+        self.tabs.addTab(self.forces, "Forces")
         self.tabs.addTab(self.theory, "Theory")
         b.bind("tab", self.tabs)
+        b.bind("shape", f.shape, choices=fid.SHAPES)
+        b.bind("width", f.width_box, scale=1e-3)
+        b.bind("measure", f.measure, choices=fid.OUTPUTS)
+        b.bind("noise", f.noise)
+        b.bind("method", f.method, choices=fid.METHODS)
+        b.bind("log_lam", f.log_lam)
+        b.bind("keep", f.keep)
+        f.corner_button.clicked.connect(self._lam_at_corner)
+        f.discrepancy_button.clicked.connect(self._lam_from_noise)
+        self.found: ff.Identified | None = None  # the Forces tab's last identification
 
         three_panes(self, left, centre, self.tabs, sizes=(350, 800, 550))
 
@@ -593,6 +608,7 @@ class FrfMatrixPage(QtWidgets.QWidget):
         """Swatches now; the grid, its curves and the large plot are redrawn when the page shows."""
         for k, c in enumerate(self.input_checks):
             c.setIcon(swatch(colors.mass[k]))
+        self.forces.apply_theme()
         self._rebuild_grid = True
         if self.system is not None:
             self._dirty = True
@@ -859,6 +875,30 @@ class FrfMatrixPage(QtWidgets.QWidget):
             assert self.system is not None and self.result is not None, "data comes from them"
             view = v.antiresonance_view(self.system, self.result, data, self.output, tuple(sorted(self.inputs)))
             self.antiresonances.set_view(view)
+        if self.tabs.currentWidget() is self.forces:  # and this one
+            self._draw_forces()
+
+    def _draw_forces(self) -> None:
+        assert self.system is not None, "drawn after the chain"
+        state = self.practice_state()
+        self.forces.show_method(state.method)
+        self.found = found = ff.identify(state, self.system)
+        self.forces.set_views(ff.force_view(state, found), ff.lcurve_view(found), ff.picard_view(state, found))
+
+    def _set_lam(self, lam: float) -> None:
+        """Tikhonov at `lam`: the method and α set, drawn once."""
+        f = self.forces
+        with coalesce.batch():
+            f.method.setCurrentIndex(fid.METHODS.index(fid.Method.TIKHONOV))
+            f.log_lam.setValue(math.log10(lam))
+
+    def _lam_at_corner(self) -> None:
+        if self.found is not None:
+            self._set_lam(self.found.curve.corner)
+
+    def _lam_from_noise(self) -> None:
+        if self.found is not None:
+            self._set_lam(fid.discrepancy(self.found.problem))
 
 
 THEORY_HTML = NOTES_HTML  # the Theory tab's, the same as the Theory window's

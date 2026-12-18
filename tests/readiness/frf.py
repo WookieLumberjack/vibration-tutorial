@@ -7,6 +7,7 @@ from ready import Ready
 
 def _frf_views(state):
     from vib_tutorial.core import modal_analysis
+    from vib_tutorial.view_models import frf_forces as ff
     from vib_tutorial.view_models import frf_matrix as v
 
     system = state.system()
@@ -18,6 +19,9 @@ def _frf_views(state):
         v.grid_view(data, state.quantity, sel, state.show_terms),
         v.detail_view(data, state.quantity, state.output, state.inputs, sel),
         v.detail_view(data, state.quantity, state.output, (0, 1), sel),
+        ff.force_view(state, found := ff.identify(state, system)),
+        ff.lcurve_view(found),
+        ff.picard_view(state, found),
     )
 
 

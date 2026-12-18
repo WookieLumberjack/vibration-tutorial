@@ -24,7 +24,7 @@ from ..core import force_id as fid
 from ..core import nonlinear_test as nl
 from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, Requirement, at_most, kept, number, pick
-from ..course import nonlinear_figures
+from ..course import frf_figures, nonlinear_figures
 from ..course.links import load_notes, page_link
 from ..course.style import MAX_DOF, colors
 from ..course.trials_text import trials_html
@@ -444,7 +444,9 @@ FRF_TIP = (
 )
 FORCE_TIP = "<p>The true force (dashed) and the one identified from the noisy measurement (solid).</p>"
 
-NOTES_HTML = load_notes("nonlinear_forces", figures=nonlinear_figures.FIGURES, trials=trials_html(TRIALS))
+NOTES_HTML = load_notes(
+    "nonlinear_forces", figures={**nonlinear_figures.FIGURES, **frf_figures.FIGURES}, trials=trials_html(TRIALS)
+)
 
 
 class NonlinearForcesPage(QtWidgets.QWidget):

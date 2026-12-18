@@ -322,6 +322,21 @@ def frf_antiresonances():
     save(w, "frf_antiresonances")
 
 
+def frf_forces():
+    """An impact on m4 read as m1's displacement, worked back by Tikhonov at the L-curve's corner."""
+    from vib_tutorial.course.frf_trials import TRIALS
+
+    w = window()
+    page = w.frf_page
+    w.pages.setCurrentWidget(page)
+    settle()
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name.startswith("Which force made it?")))
+    page.forces.corner_button.click()
+    settle()
+    print(page.forces.force_note.text())
+    save(w, "frf_forces")
+
+
 def modal_coupling():
     w = window()
     for i in (2, 3):
@@ -1353,6 +1368,7 @@ SHOTS = [
     frequency_response,
     frf_matrix,
     frf_antiresonances,
+    frf_forces,
     modal_coupling,
     substructuring_three,
     substructuring_time,

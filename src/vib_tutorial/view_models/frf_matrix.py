@@ -2,8 +2,9 @@
 terms that add up to it.
 
 The page follows the Simulation page's chain. Its state, `FrfTrial`, is the cell shown (a response and the forces),
-what is plotted (`Quantity`), which expansion splits H into modes (`Expansion`), the modes left out of the sum, and
-the chain's dampers (its trials set them, through the Simulation page).
+what is plotted (`Quantity`), which expansion splits H into modes (`Expansion`), the modes left out of the sum, the
+chain's dampers (its trials set them, through the Simulation page), and the Forces tab's measurement and how it is
+solved (`view_models/frf_forces.py`).
 
 - `frf_data(system, result, expansion)` works out what every panel draws from: H over the frequency grid, the
   modal terms and their H, the static compliance K⁻¹ and each term's share of it. The classical expansion stands in
@@ -33,6 +34,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..core import ChainSystem, ModalResult, ModalTerm, frf_matrix, modal_frf_terms
+from ..core import force_id as fid
 from ..core.practice import Prediction
 from .simulation import frequency_grid, mode_role
 from .text import number as sig
@@ -89,7 +91,14 @@ class FrfTrial:
     expansion: Expansion = Expansion.EXACT
     show_terms: bool = False  # each mode's term drawn in the grid too
     stiffness: tuple[float, ...] = ()  # k_i, else the default 400 N/m each
-    tab: int = 0  # the right-hand tab: Selected, Antiresonances, Theory
+    shape: fid.Shape = fid.Shape.IMPACT  # the Forces tab's: the force to identify (on the selected column's mass)
+    width: float = 0.1  # s, each impact's length (a burst's smoothing)
+    measure: fid.Output = fid.Output.DISPLACEMENT  # what the sensor (on the selected row's mass) reads
+    noise: float = 2.0  # %, of the sensor's RMS
+    method: fid.Method = fid.Method.TIKHONOV
+    log_lam: float = -4.0  # Tikhonov's log₁₀ λ
+    keep: int = 40  # truncated SVD's k
+    tab: int = 0  # the right-hand tab: Selected, Antiresonances, Forces, Theory
     predict: Prediction | None = None  # asked before it runs (Things to try)
 
     def system(self) -> ChainSystem:

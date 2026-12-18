@@ -6,8 +6,10 @@
 <goals page="frf_page">
 <li trial="1" problem="antiresonance">find a driving point's antiresonances, and why they alternate with its peaks;</li>
 <li trial="3" problem="count-dips">count an FRF's antiresonances from where it's driven and measured;</li>
-<li trial="8" problem="neighbor-signs">see why an antiresonance falls between some peaks and not others;</li>
-<li trial="4" problem="mode-share">see what leaving modes out costs: residual flexibility and residual mass.</li>
+<li trial="6" problem="neighbor-signs">see why an antiresonance falls between some peaks and not others;</li>
+<li trial="4" problem="mode-share">see what leaving modes out costs: residual flexibility and residual mass;</li>
+<li trial="8" problem="identify-spec">turn H round: work a force back from the response it made, and see why it needs
+regularizing.</li>
 </goals>
 <h3><a name="receptance-matrix"></a>The FRF (receptance) matrix</h3>
 <p>For a harmonic force <m>f(t) = F e<sup>iΩt</sup></m> the steady response is <m>x(t) = X e<sup>iΩt</sup></m>
@@ -52,6 +54,45 @@ row <m>j</m>:</p>
 <eq>X_j = \sum_k H_{jk} F_k</eq>
 <p>Tick several forces (or Ctrl+click plots in one row) to see the terms and their sum. The terms are complex,
 so where they are out of phase they cancel, and the sum can be <i>smaller</i> than either term alone.</p>
+
+<h3><a name="forces"></a>Which force made this response?</h3>
+<p>Sometimes the force is what's wanted, and it can't be measured: a wheel on a rail, a gust, an impact inside
+a machine. The response can. That is <m>H</m> turned round: from <m>X<sub>j</sub></m> = <m>H<sub>jk</sub>F<sub>k</sub></m>,
+find <m>F<sub>k</sub></m>. In time, with the force on one mass sampled every <m>h</m> and linear between samples,
+the exact FOH step, <m>z<sub>k</sub></m> = <m>A<sub>d</sub>z<sub>k−1</sub> + B<sub>0</sub>f<sub>k−1</sub> +
+B<sub>1</sub>f<sub>k</sub></m>, read by a sensor as <m>y<sub>k</sub></m> = <m>c z<sub>k</sub> +
+d f<sub>k</sub></m>, makes every sample a sum over the force's samples so far: <b><m>y = G f</m></b>, with</p>
+<eq>G_{kk} = c\,B_1 + d, \qquad G_{kj} = c\,A_d^{\,k-j-1}(A_d B_1 + B_0) \quad (j < k)</eq>
+<p>and zero above the diagonal (a response can't come before its force). The entries are the <b>Markov
+parameters</b> <cite>juang</cite>, the sampled impulse response from the force to the sensor, the time-domain
+twin of <m>H<sub>jk</sub></m>: each column is it, shifted down to start at its own sample.</p>
+<p><img src="fig:markov"></p>
+<p>Identifying the force is solving for <m>f</m>. (<m>d</m> is 0 for a displacement; an acceleration feels the
+force on its own mass at once, <m>d</m> = <m>1/m</m> there.) The <i>Forces</i> tab does it for the selected cell:
+the force on its column's mass, the sensor on its row's.</p>
+
+<h3><a name="ill-posed"></a>Why the plain inverse fails</h3>
+<p>Written in <m>G</m>'s singular directions (<m>G</m> = <m>Σs<sub>i</sub>u<sub>i</sub>v<sub>i</sub>ᵀ</m>),</p>
+<eq>f = G^{-1}y = \sum_i \frac{u_i^{T} y}{s_i}\,v_i</eq>
+<p>and <m>G</m>'s singular values <m>s<sub>i</sub></m> fall over many decades: the chain filters out whatever is
+faster than its modes, as <m>|H|</m> falls above its last peak, and a sensor far from the force hardly sees its
+last samples. The noise's share of each direction is divided by <m>s<sub>i</sub></m>, so the smallest turn noise
+into a force far too large. The <b>Picard plot</b> <cite>hansen-picard</cite> (the tab's last) shows it:
+<m>|u<sub>i</sub>ᵀy|</m> falls with <m>s<sub>i</sub></m> while the signal lasts, then levels off at the noise,
+and beyond that point dividing by <m>s<sub>i</sub></m> only amplifies noise.</p>
+
+<h3><a name="regularization"></a>Regularization</h3>
+<p><b>Truncated SVD</b> keeps the first <m>q</m> directions and drops the rest. <b>Tikhonov</b>
+<cite>tikhonov-arsenin</cite> minimizes <m>‖Gf − y‖² + α²‖f‖²</m>, whose solution is</p>
+<eq>f_\alpha = \sum_i \frac{s_i^2}{s_i^2 + \alpha^2}\,\frac{u_i^{T} y}{s_i}\,v_i</eq>
+<p>each direction weighted by <m>s<sub>i</sub>²/(s<sub>i</sub>² + α²)</m>: kept where <m>s<sub>i</sub> ≫ α</m>,
+dropped where <m>s<sub>i</sub> ≪ α</m>, half at <m>s<sub>i</sub> = α</m>. The <b>L-curve</b>
+<cite>hansen-lcurve</cite> plots the residual <m>‖Gf − y‖</m> against the force's size <m>‖f‖</m> as
+<m>α</m> varies, on log axes: too small an <m>α</m> and <m>‖f‖</m> explodes with the noise, too large and the
+residual grows as the force is smoothed away. Its corner balances them. With the noise's size known, the
+<b>discrepancy principle</b> picks the <m>α</m> whose residual is that size: fitting the data closer than its
+noise only fits the noise. No <m>α</m> brings back what <m>G</m> filtered out, though: a sensor that feels the
+force directly (an accelerometer on the force's own mass) helps far more than any choice of <m>α</m>.</p>
 
 <h3><a name="sum-of-modes"></a>Every entry is a sum of modes</h3>
 <p>With mass-normalized undamped mode shapes <m>φ<sub>r</sub></m> and proportional damping, the modal coordinates
@@ -194,5 +235,5 @@ the dips and away from the peaks.</li>
 <li>With non-proportional damping only the complex-mode (exact) sum is exact.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>chain_i N_dof x f matrices Omega H H_jk flex phi_i omega_i zeta gamma_step modal_const residuals identity state lambda residue</notation>
+<notation>chain_i N_dof x f matrices Omega H H_jk flex phi_i omega_i zeta gamma_step modal_const residuals identity state lambda residue foh force_id</notation>
 <reading>ewins inman</reading>
