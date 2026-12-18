@@ -40,7 +40,7 @@ def test_self_excited_trials():
     assert settled_amplitude(y) / g.side == pytest.approx(2.7, abs=0.05) and 12 / g.onset == pytest.approx(3.1, abs=0.1)
     viv = Viv()
     assert viv.mass_ratio == pytest.approx(quoted("self_excited", "10.2"), abs=0.05)
-    assert viv.strouhal * 5.5 == pytest.approx(quoted("self_excited", "1.1"))
+    assert viv.strouhal * 5.5 == pytest.approx(1.1)
     amp, freq = viv.sweep(np.array([4.0, 4.5, 5.5, 6.25, 6.5, 9.0]))
     assert amp[2] == pytest.approx(0.21, abs=0.005) and freq[2] == pytest.approx(1.0, abs=0.01)
     assert freq[1:4] == pytest.approx([1.0, 1.0, 1.0], abs=0.04) and abs(freq[4] - 1) > 0.04
@@ -70,42 +70,72 @@ def test_self_excited_trials():
 
 
 def test_self_excited_worked_example():
-    """The Self-excited vibration page's worked example: each model on the page's defaults."""
+    """The Self-excited vibration page's worked example: each body on the page's defaults, against its runs."""
     from vib_tutorial.core import self_excited as se
-    from vib_tutorial.view_models.live_self import GALLOP, VIV, WING, defaults
+    from vib_tutorial.view_models import live_self as ls
+    from vib_tutorial.view_models.live_self import BELT, GALLOP, VIV, WING, defaults
 
-    g0, v0, w0 = defaults(GALLOP), defaults(VIV), defaults(WING)
-    d = {  # the page's defaults; van der Pol's and the 5.5 current are the notes' own until their rewrite (#478)
-        "vdp_freq": 1.0,
-        "vdp_eps": 0.2,
-        "vdp_ref": 0.01,
-        "g_side": g0.side,
-        "g_mass": g0.mass,
-        "g_fn": round(g0.natural_hz, 12),
-        "g_zeta": round(g0.zeta, 12),
-        "g_speed": g0.speed,
-        "v_d": v0.diameter,
-        "v_mass": v0.mass,
-        "v_fn": round(v0.natural_hz, 12),
-        "v_reduced": 5.5,
-        "f_plunge": round(w0.natural_hz, 12),
-        "f_pitch": round(w0.pitch_hz, 3),
-        "f_cg": w0.x_cg,
-        "f_e": w0.e,
-    }
+    def settled(p, start=None):
+        live = ls.LiveSelf(p)
+        if start is not None:
+            live.hold(p.rest + start)
+            live.let_go()
+        for _ in range(3000):
+            live.advance(1.0)
+            point = ls.amplitude_point(live)
+            if point is not None:
+                return point
+        raise AssertionError("no steady swing")
+
+    def tapped(p, start):
+        live = ls.LiveSelf(p)
+        live.hold(p.rest + start)
+        live.let_go()
+        while live.t < 60:
+            live.advance(0.2)
+            point = ls.onset_point(live)
+            if point is not None:
+                return point
+        raise AssertionError("no onset")
+
+    # the belt: slope −3.98, ζ −0.087, rest 6.63 mm, onset 0.204 m/s, stick-slip 7.47 mm at 2.92 Hz (3.18 Hz)
+    p = defaults(BELT)
+    b = p.belt()
+    assert (p.mass, p.stiffness, p.damping, p.speed) == (1.0, 400.0, quoted("self_excited", "0.5"), 0.1)
+    assert (p.static, p.kinetic, p.stribeck) == (
+        quoted("self_excited", "0.4"),
+        quoted("self_excited", "0.25"),
+        quoted("self_excited", "0.05"),
+    )
+    assert b.normal == pytest.approx(quoted("self_excited", "9.81"), abs=0.005)
+    assert p.static - p.kinetic == pytest.approx(quoted("self_excited", "0.15"))
+    assert 9.81 * 0.15 / 0.05 * math.exp(-2) == pytest.approx(quoted("self_excited", "3.98"), abs=0.005)
+    assert b.slope == pytest.approx(-3.98, abs=0.005)
+    assert (0.5 - 3.98) / (2 * 20) == pytest.approx(-quoted("self_excited", "0.087"), abs=0.0005)
+    assert b.zeta == pytest.approx(-0.087, abs=0.0005)
+    assert tapped(p, 2e-5).zeta[0] == pytest.approx(-0.087, abs=0.0005)
+    assert b.mu(p.speed) == pytest.approx(quoted("self_excited", "0.2703"), abs=0.00005)
+    assert 1000 * b.rest == pytest.approx(quoted("self_excited", "6.63"), abs=0.005)
+    assert 0.05 * math.log(9.81 * 0.15 / (0.5 * 0.05)) == pytest.approx(quoted("self_excited", "0.204"), abs=0.0005)
+    assert b.onset == pytest.approx(0.204, abs=0.0005)
+    swing = settled(p, 2e-5)
+    assert 1000 * swing.amplitude == pytest.approx(quoted("self_excited", "7.47"), abs=0.005)
+    assert swing.freq_hz == pytest.approx(quoted("self_excited", "2.92"), abs=0.005)
+    assert p.natural_hz == pytest.approx(quoted("self_excited", "3.18"), abs=0.005)
     # van der Pol: ζ −0.1 at rest, 2 × 10 × √0.2 = 8.94 mm
-    assert (d["vdp_freq"], d["vdp_eps"], d["vdp_ref"]) == (1.0, quoted("self_excited", "0.2"), 0.01)
-    vdp = se.VanDerPol(1.0, 0.2, 0.01)
+    vdp = se.VanDerPol(1.0, quoted("self_excited", "0.2"), 0.01)
     assert -vdp.eps / 2 == pytest.approx(-quoted("self_excited", "0.1"))
     assert float(vdp.theory_amplitude(0.2)) * 1e3 == pytest.approx(quoted("self_excited", "8.94"), abs=0.005)
-    # galloping: 0.628 against the wind's 0.989 at 6 m/s; U_g 3.81 m/s; 0.51 D, 0.91 D (unstable), 1.28 D
-    assert (d["g_side"], d["g_mass"], d["g_fn"], d["g_speed"]) == (0.1, 5.0, 2.0, 6.0)
-    assert d["g_zeta"] == quoted("self_excited", "0.005")
-    assert 100 * d["g_zeta"] == pytest.approx(quoted("self_excited", "0.5 %"))
+    # galloping: 0.628 against the wind's 0.989 at 6 m/s; U_g 3.81 m/s; 0.51 D, 0.91 D (unstable), 1.28 D; 0.50 D
+    p = defaults(GALLOP)
+    assert (p.side, p.mass, p.speed) == (0.1, 5.0, 6.0)
+    assert (p.natural_hz, p.zeta) == pytest.approx((2.0, quoted("self_excited", "0.005")))
+    assert 100 * p.zeta == pytest.approx(quoted("self_excited", "0.5 %"))
     g = se.Galloping(0.1, 5.0, 2.0, 0.005, 6.0)
     assert g.rho == quoted("self_excited", "1.225") and se.PARKINSON[0] == quoted("self_excited", "2.69")
     assert 2 * math.pi * 2 == pytest.approx(quoted("self_excited", "12.57"), abs=0.005)
     assert 2 * 5 * 0.005 * 4 * math.pi == pytest.approx(quoted("self_excited", "0.628"), abs=0.0005)
+    assert p.damping == pytest.approx(0.628, abs=0.0005)
     assert 4 * 5 * 0.005 * 12.57 / (1.225 * 0.1 * 2.69) == pytest.approx(quoted("self_excited", "3.81"), abs=0.005)
     assert g.onset == pytest.approx(quoted("self_excited", "3.81"), abs=0.005)
     assert 0.5 * 1.225 * 6 * 0.1 * 2.69 == pytest.approx(quoted("self_excited", "0.989"), abs=0.0005)
@@ -115,22 +145,23 @@ def test_self_excited_worked_example():
         [quoted("self_excited", "0.51"), quoted("self_excited", "0.91"), quoted("self_excited", "1.28")], abs=0.005
     )
     assert [s for _, s in found] == [True, False, True]
-    # vortex shedding: m* 10.2, m_a 1.96 kg/m, 0.275 m/s, 1.1 f_n, lock-in near 5
-    assert (d["v_d"], d["v_mass"], d["v_fn"], d["v_reduced"]) == (
-        quoted("self_excited", "0.05"),
-        20.0,
-        1.0,
-        quoted("self_excited", "5.5"),
-    )
+    assert settled(p, 4e-3).amplitude / p.side == pytest.approx(quoted("self_excited", "0.50"), abs=0.005)
+    # vortex shedding: m* 10.2, m_a 1.96 kg/m, U_r 5, shedding at f_n; 0.19 D at 0.99 f_n
+    p = defaults(VIV)
+    assert (p.diameter, p.mass, p.speed) == (0.05, 20.0, quoted("self_excited", "0.25"))
+    assert p.natural_hz == pytest.approx(1.0)
     v = se.Viv(0.05, 20.0, 1.0)
     assert v.strouhal == quoted("self_excited", "0.2") and v.gamma == quoted("self_excited", "0.8")
     assert v.mass_ratio == pytest.approx(quoted("self_excited", "10.2"), abs=0.05)
-    assert v.added_mass == pytest.approx(quoted("self_excited", "1.96"), abs=0.005)
-    assert 5.5 * 1 * 0.05 == pytest.approx(quoted("self_excited", "0.275"))
-    assert v.strouhal * 5.5 == pytest.approx(quoted("self_excited", "1.1"))
-    assert v.lock_in_at == pytest.approx(5.0)
-    # flutter at rest: S 0.3, I 0.05625, k_h 3553, k_θ 79.94; 0.4725ω⁴ − 999.3ω² + 284 000 = 0 → 2.93, 6.71 Hz
-    assert (d["f_plunge"], d["f_pitch"], d["f_cg"], d["f_e"]) == (3.0, 6.0, 0.2, 0.3)
+    assert p.added_mass == pytest.approx(quoted("self_excited", "1.96"), abs=0.005)
+    assert (p.reduced, p.shedding_hz) == pytest.approx((5.0, 1.0))
+    swing = settled(p)
+    assert swing.amplitude / p.diameter == pytest.approx(quoted("self_excited", "0.19"), abs=0.005)
+    assert swing.ratio(p) == pytest.approx(quoted("self_excited", "0.99"), abs=0.005)
+    # the wing at rest: S 0.3, I 0.05625, k_h 3553, k_θ 79.94; 0.4725ω⁴ − 999.3ω² + 284 000 = 0 → 2.93, 6.71 Hz
+    p = defaults(WING)
+    assert (p.natural_hz, p.pitch_hz) == pytest.approx((3.0, 6.0), abs=0.0005)
+    assert (p.x_cg, p.e, p.hardening) == (0.2, quoted("self_excited", "0.3"), 10.0)
     f = se.Flutter()
     assert (f.semichord, f.mass, f.radius) == (quoted("self_excited", "0.15"), 10.0, quoted("self_excited", "0.5"))
     M, _, K = f.matrices(0.0)
@@ -145,8 +176,11 @@ def test_self_excited_worked_example():
     assert np.sqrt(roots) / (2 * math.pi) == pytest.approx(
         [quoted("self_excited", "2.93"), quoted("self_excited", "6.71")], abs=0.005
     )
-    fr, _ = f.modes(np.array([0.0]))
-    assert fr[0] == pytest.approx([quoted("self_excited", "2.93"), quoted("self_excited", "6.71")], abs=0.005)
+    # at 15 m/s a tap rings at 3.15 and 5.77 Hz, ζ 0.0092 and 0.0135
+    assert p.speed == 15.0
+    ring = tapped(p, 3e-3)
+    assert ring.freq_hz == pytest.approx([quoted("self_excited", "3.15"), quoted("self_excited", "5.77")], abs=0.005)
+    assert ring.zeta == pytest.approx([quoted("self_excited", "0.0092"), quoted("self_excited", "0.0135")], abs=0.0003)
     # divergence 39.2 m/s; steady flutter 20.7 m/s at 3.8 and 4.4 Hz (none with the cg on the axis); quasi-steady
     # 19.1 m/s at 3.4 and 5.0 Hz, 17.7 with the cg on the axis
     assert math.sqrt(79.94 / (2 * math.pi * 1.225 * 0.15**2 * 0.3)) == pytest.approx(

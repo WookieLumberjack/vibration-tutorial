@@ -1224,6 +1224,20 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "stribeck",
+        "Stribeck 1902",
+        "R. Stribeck, Die wesentlichen Eigenschaften der Gleit- und Rollenlager, <i>Zeitschrift des Vereines "
+        "Deutscher Ingenieure</i> 46, 1341–1348, 1432–1438 and 1463–1470, 1902",
+        "",
+    ),
+    Reference(
+        "kinkaid",
+        "Kinkaid, O'Reilly and Papadopoulos 2003",
+        "N. M. Kinkaid, O. M. O'Reilly and P. Papadopoulos, Automotive disc brake squeal, <i>Journal of Sound and "
+        "Vibration</i> 267, 105–166, 2003",
+        "brake squeal's mechanisms, mode coupling among them, and how it is modeled and cured",
+    ),
+    Reference(
         "parkinson-smith",
         "Parkinson and Smith 1964",
         "G. V. Parkinson and J. D. Smith, The square prism as an aeroelastic non-linear oscillator, <i>Quarterly "

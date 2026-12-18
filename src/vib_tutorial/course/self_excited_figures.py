@@ -1,4 +1,5 @@
-"""The Self-excited vibration page's Theory figures (see `figures`): a square section galloping across a wind, the
+"""The Self-excited vibration page's Theory figures (see `figures`): the belt's friction falling with the slip,
+its slope at the belt's speed a negative damping; a square section galloping across a wind, the
 wind it sees tilted by its own motion and the force that pushes it on; and the flutter page's typical section, its
 quarter chord, elastic axis and center of mass where the page's defaults put them (`Flutter`), on its plunge and
 pitch springs."""
@@ -12,6 +13,47 @@ import numpy as np
 from ..core.self_excited import Flutter
 from . import figures as fig
 from .style import colors
+
+
+def friction_svg() -> str:
+    """The belt's friction coefficient against the slip, μ(v_r) = μ_k + (μ_s − μ_k)e^(−v_r/v_s) on the page's
+    defaults (`live_self.defaults(BELT)`), from μ_s at a standstill down toward μ_k; at the belt's speed V, steady
+    sliding, its tangent: the slope N dμ/dv_r is the negative damping."""
+    from ..view_models.live_self import BELT, defaults
+
+    fg, muted, force = colors.foreground, colors.muted, colors.force
+    p = defaults(BELT)
+    x0, y0, w, h = 46.0, 132.0, 240.0, 108.0  # the axes' origin and size (px)
+    top_v, top_mu = 0.3, 0.45
+
+    def at(v: float, mu: float) -> tuple[float, float]:
+        return x0 + w * v / top_v, y0 - h * mu / top_mu
+
+    def mu(v: float) -> float:
+        return p.kinetic + (p.static - p.kinetic) * math.exp(-v / p.stribeck)
+
+    v = np.linspace(0.0, top_v, 121)
+    V = p.speed
+    slope = -(p.static - p.kinetic) / p.stribeck * math.exp(-V / p.stribeck)
+    a, b = at(V - 0.06, mu(V) - 0.06 * slope), at(V + 0.06, mu(V) + 0.06 * slope)
+    parts = [
+        fig.arrow(x0, y0, x0 + w + 8, y0, fg, 1.2),
+        fig.arrow(x0, y0, x0, y0 - h - 12, fg, 1.2),
+        fig.math_label(x0 + w + 4, y0 + 18, "v<sub>r</sub>", fg, "end"),
+        fig.math_label(x0 - 8, y0 - h - 4, "μ", fg, "end"),
+        fig.line(*at(0.0, p.kinetic), *at(top_v, p.kinetic), muted, 1.0, "3,3"),
+        fig.math_label(x0 - 6, at(0.0, p.kinetic)[1] + 5, "μ<sub>k</sub>", muted, "end"),
+        fig.math_label(x0 - 6, at(0.0, p.static)[1] + 5, "μ<sub>s</sub>", fg, "end"),
+        fig.curve([at(float(s), mu(float(s))) for s in v], colors.strong, 2.0),
+        fig.line(*a, *b, force, 2.0),
+        fig.line(*at(V, 0.0), *at(V, mu(V)), muted, 1.0, "2,2"),
+        fig.math_label(at(V, 0.0)[0], y0 + 18, "V", fg),
+        fig.circle(*at(V, mu(V)), 3.5, force, force),
+        fig.text(b[0] - 20, at(0.0, p.static)[1] + 4, "slope dμ/dv<sub>r</sub> &lt; 0", force, "start"),
+        fig.line(*at(p.stribeck, 0.0), *at(p.stribeck, 0.012), fg, 1.0),
+        fig.math_label(at(p.stribeck, 0.0)[0], y0 + 18, "v<sub>s</sub>", fg),
+    ]
+    return fig.svg(310, 160, "".join(parts))
 
 
 def gallop_svg() -> str:
@@ -88,4 +130,4 @@ def section_svg() -> str:
     return fig.svg(310, 168, "".join(parts))
 
 
-FIGURES = {"fig:gallop": gallop_svg, "fig:section": section_svg}
+FIGURES = {"fig:belt-friction": friction_svg, "fig:gallop": gallop_svg, "fig:section": section_svg}
