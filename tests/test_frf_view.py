@@ -100,3 +100,62 @@ def test_the_antiresonances_tab():
 
     several = v.antiresonance_view(s, result, data, 0, (1, 2))
     assert not several.single and "single cell" in several.header
+
+
+# ------------------------------------------------------------------ the Forces tab (view_models/frf_forces.py)
+
+
+def _force_trial(name: str) -> FrfTrial:
+    from vib_tutorial.course.frf_trials import TRIALS
+
+    return next(t for t in TRIALS if t.name.startswith(name))
+
+
+def test_the_plain_inverse_blows_the_force_up_and_the_corner_brings_it_back():
+    import dataclasses
+
+    from vib_tutorial.core import force_id as fid
+    from vib_tutorial.view_models import frf_forces as ff
+
+    t = _force_trial("Which force made it?")
+    for text in ("0.1 s", "2 %", "9.31 decades", "1.3 million", "39.7 %"):
+        assert text in t.note, text
+    found = ff.identify(t, t.system())
+    assert (found.force, found.sensor) == (3, 0) and round(found.decades, 2) == 9.31
+    assert round(float(np.abs(found.estimate).max() / np.abs(found.truth).max()) / 1e6, 1) == 1.3
+    view = ff.force_view(t, found)
+    assert view.y_range is not None and not view.smooth and "clipped" in view.note
+    assert view.title.startswith("The force on m4, from m1's displacement with 2 % noise")
+    corner = dataclasses.replace(t, method=fid.Method.TIKHONOV, log_lam=float(np.log10(found.curve.corner)))
+    assert round(100 * ff.identify(corner, t.system()).error, 1) == 39.7
+    assert ff.picard_view(t, found).lam is None and "dashed" not in ff.picard_view(t, found).note
+
+
+def test_measuring_where_the_force_is():
+    from vib_tutorial.view_models import frf_forces as ff
+
+    t = _force_trial("Measure where the force is")
+    for text in ("0.025", "5.06 %", "3.06 decades"):
+        assert text in t.note, text
+    found = ff.identify(t, t.system())
+    assert round(100 * found.error, 2) == 5.06 and round(found.decades, 2) == 3.06
+    assert found.lam == pytest.approx(0.025)
+    view = ff.force_view(t, found)
+    assert view.y_range is None and view.smooth and "Tikhonov, α = 0.025" in view.note
+    lc = ff.lcurve_view(found)
+    assert lc.now.x.size == 1 and lc.corner.x.size == 1 and "α = 0.00621" in lc.note
+    picard = ff.picard_view(t, found)
+    assert picard.lam == pytest.approx(0.025) and picard.singular.x.size == 300
+
+
+def test_truncated_svd_keeps_q_directions():
+    import dataclasses
+
+    from vib_tutorial.core import force_id as fid
+    from vib_tutorial.view_models import frf_forces as ff
+
+    t = dataclasses.replace(_force_trial("Measure where the force is"), method=fid.Method.TSVD, keep=30)
+    found = ff.identify(t, t.system())
+    assert found.lam == pytest.approx(float(found.problem.s[29]))
+    np.testing.assert_allclose(found.estimate, fid.tsvd(found.problem, 30))
+    assert "truncated SVD, q = 30" in ff.force_view(t, found).note

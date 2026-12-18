@@ -2384,12 +2384,12 @@ SYMBOLS = (
     ),
     Symbol(
         "force_id",
-        "y, G, z<sub>k</sub>, c, d, s<sub>i</sub>, u<sub>i</sub>, v<sub>i</sub>, λ, k",
+        "y, G, z<sub>k</sub>, c, d, s<sub>i</sub>, u<sub>i</sub>, v<sub>i</sub>, α, q",
         "force identification: the measured samples; the matrix from the force's samples to them (y = Gf); the "
         "chain's state at sample k; the sensor's read-out of it and of the force; G's singular values and "
         "directions; Tikhonov's weight; how many directions truncated SVD keeps",
         "m or m/s², m/N, –, –, –, m/N, –, –, m/N, –",
-        "nonlinear_page",
+        "frf_page",
         "forces",
     ),
     Symbol(

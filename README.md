@@ -73,7 +73,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 **[Modes](docs/modes.md)**
 
 - [Simulation & modal analysis](docs/modes.md#simulation--modal-analysis): one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction
-- [FRF matrix](docs/modes.md#frf-matrix): every receptance H<sub>jk</sub>, and how the modes add up to it
+- [FRF matrix](docs/modes.md#frf-matrix): every receptance H<sub>jk</sub>, how the modes add up to it, and a force worked back from its response
 - [Rigid body on mounts](docs/modes.md#rigid-body-on-mounts): a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them
 
 **[Building models](docs/building-models.md)**

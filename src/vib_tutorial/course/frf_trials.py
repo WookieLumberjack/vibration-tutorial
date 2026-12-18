@@ -16,7 +16,9 @@ import math
 import numpy as np
 
 from ..core import ChainSystem, modal_analysis
-from ..core.practice import Prediction, Problem, Question, Requirement, at_most, number, pick
+from ..core import force_id as fid
+from ..core.practice import Prediction, Problem, Question, Requirement, at_most, kept, number, pick
+from ..view_models import frf_forces
 from ..view_models.frf_matrix import Expansion, FrfTrial, Quantity
 from ..view_models.text import number as sig
 from . import frf_figures
@@ -92,15 +94,6 @@ TRIALS = (
         ),
     ),
     FrfTrial(
-        "Leave out mode 1 (H44)",
-        "Only mode 1 unticked. Above 1.1 Hz the missing term is mass-like, <m>−φφᵀ/Ω²</m>, so the sum is off by "
-        "an amount that grows toward low frequency as <m>1/Ω²</m>: the residual mass. At <m>Ω = 0</m> the error is mode "
-        "1's 89% share of the static compliance.",
-        output=3,
-        inputs=(3,),
-        unticked=(1,),
-    ),
-    FrfTrial(
         "Two forces at once (m3 and m4)",
         "Unit forces at <m>m<sub>3</sub></m> and <m>m<sub>4</sub></m>, in phase, the response at <m>m<sub>4</sub></m>: the sum of <m>H<sub>43</sub></m> and <m>H<sub>44</sub></m>. At mode 1 (1.11 Hz) "
         "<m>m<sub>3</sub></m> and <m>m<sub>4</sub></m> move together in the mode, the forces help each other and <m>m<sub>4</sub></m> moves almost twice as far. "
@@ -108,16 +101,6 @@ TRIALS = (
         "either term alone.",
         output=3,
         inputs=(2, 3),
-    ),
-    FrfTrial(
-        "Non-proportional damping: the classical sum misses",
-        "<m>c<sub>1</sub></m> = 15 N·s/m, the other dampers at 2, with Modal terms → Classical. Even with every mode ticked the "
-        "sum misses the full solution, most where two modes' peaks overlap, because the classical terms "
-        "drop <m>ΦᵀCΦ</m>'s coupling. Switch to Exact (complex modes): the sum lies on the full solution again.",
-        output=0,
-        inputs=(0,),
-        damping=(15.0, 2.0, 2.0, 2.0),
-        expansion=Expansion.CLASSICAL,
     ),
     FrfTrial(
         "Opposite signs, two antiresonances anyway (H23)",
@@ -142,6 +125,43 @@ TRIALS = (
                 "held, has two frequencies between the peaks.",
                 "One crossing takes constants of the same sign. With opposite signs the sum starts and ends on the "
                 "same side of zero between the peaks, so it crosses an even number of times.",
+                "",
+            ),
+        ),
+    ),
+    FrfTrial(
+        "Which force made it? The plain inverse (H14)",
+        "On the Forces tab, turned round: a 0.1 s impact on <m>m<sub>4</sub></m>, read as <m>m<sub>1</sub></m>'s "
+        "displacement with 2 % noise. Every sample of the reading is a sum over the force's samples so far, "
+        "<m>y = Gf</m>, and solving it plainly fails: G's singular values span 9.31 decades, and dividing the noise "
+        "by the smallest blows the force up to 1.3 million times its true peak. Press <i>α at the corner</i>: "
+        "Tikhonov's α from the L-curve brings the impact back, within 39.7 %, spread and low, since "
+        "<m>m<sub>1</sub></m> never felt its sharpest part.",
+        output=0,
+        inputs=(3,),
+        method=fid.Method.INVERSE,
+        tab=2,
+    ),
+    FrfTrial(
+        "Measure where the force is (H44)",
+        "The same impact, read by an accelerometer on <m>m<sub>4</sub></m> itself, solved with Tikhonov at "
+        "<m>α</m> = 0.025: within 5.06 %. An acceleration feels the force at once (<m>a = F/m</m>, before any "
+        "spring moves), so G's singular values span only 3.06 decades. Where the sensor is, and what it reads, "
+        "matter more than how it's solved.",
+        output=3,
+        inputs=(3,),
+        measure=fid.Output.ACCELERATION,
+        log_lam=math.log10(0.025),
+        tab=2,
+        predict=Prediction(
+            "The impact on m4, now read by an accelerometer on m4 itself rather than m1's displacement, and "
+            "regularized. How close does the identified force come?",
+            ("Further off than from m1", "About as close, 39.7 % off", "Much closer"),
+            2,
+            why=(
+                "Nearer the force, the reading keeps more of it: G loses less, not more.",
+                "The method is the same, but G isn't: an accelerometer on the force's own mass feels it at once, "
+                "and G's singular values span far fewer decades.",
                 "",
             ),
         ),
@@ -381,6 +401,56 @@ def _truncation_spec(rng: np.random.Generator) -> Question:
     )
 
 
+def _filter_factor(rng: np.random.Generator) -> Question:
+    s = pick(rng, (1e-3, 1e-4, 1e-5))
+    ratio = pick(rng, (0.3, 1.0, 3.0, 10.0))
+    lam = s * ratio
+    factor = s * s / (s * s + lam * lam)
+    return Question(
+        f"Tikhonov regularization with α = {sig(lam, 2)}: by what factor does it keep the direction whose singular "
+        f"value is s = {sig(s, 2)}?",
+        factor,
+        f"s²/(s² + α²) = 1/(1 + (α/s)²) = 1/(1 + {sig(ratio, 6)}²) = {number(factor)}. Directions with s ≫ α are kept "
+        "whole, those with s ≪ α dropped, with a smooth step between.",
+    )
+
+
+def _identify_spec(rng: np.random.Generator) -> Question:
+    target = pick(rng, (10.0, 12.0))
+
+    def goal(t: FrfTrial):
+        err = 100 * frf_forces.identify(t, t.system()).error
+        return (
+            kept("Noise", t.noise, 2.0, "%"),
+            Requirement("The impact on m4 kept", "kept" if min(t.inputs) == 3 else "moved", min(t.inputs) == 3),
+            Requirement(
+                "An impact of 0.1 s",
+                "kept" if t.shape is fid.Shape.IMPACT and t.width == 0.1 else "changed",
+                t.shape is fid.Shape.IMPACT and t.width == 0.1,
+            ),
+            at_most("The identified force's error", err, target, "%"),
+        )
+
+    return Question(
+        f"On the Forces tab, identify the 0.1 s impact on m4 within {sig(target, 6)} % (the error's norm against the "
+        "force's), the noise left at 2 %: pick the sensor (the cell's row), what it reads and how it's solved.",
+        0,
+        "Read the acceleration on m4 itself (it feels the force at once, so G is well conditioned) and regularize "
+        "with Tikhonov near α = 0.025: about 5 %. A displacement anywhere gets 27 % at best, whatever α, and an "
+        "accelerometer on m3 15 %.",
+        setup=dict(output=0, inputs=(3,), method=fid.Method.INVERSE, tab=2),
+        goal=goal,
+        design=dict(
+            output=3,
+            inputs=(3,),
+            measure=fid.Output.ACCELERATION,
+            method=fid.Method.TIKHONOV,
+            log_lam=math.log10(0.025),
+            tab=2,
+        ),
+    )
+
+
 PROBLEMS = tuple(
     Problem(key, title, "frf_page", f"See {page_link('frf_page', anchor, section)}{more}.", make)
     for key, title, anchor, section, more, make in (
@@ -423,6 +493,8 @@ PROBLEMS = tuple(
             ": each mode's share of the static compliance",
             _truncation_spec,
         ),
+        ("filter-factor", "Tikhonov's filter factor", "regularization", "Regularization", "", _filter_factor),
+        ("identify-spec", "Spec: identify an impact", "regularization", "Regularization", "", _identify_spec),
     )
 )
 

@@ -228,7 +228,11 @@ COURSE = (
                 "Simulation && modal analysis",
                 "one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction",
             ),
-            ("frf_page", "FRF matrix", "every receptance H<sub>jk</sub>, and how the modes add up to it"),
+            (
+                "frf_page",
+                "FRF matrix",
+                "every receptance H<sub>jk</sub>, how the modes add up to it, and a force worked back from its response",
+            ),
             (
                 "mounts_page",
                 "Rigid body on mounts",

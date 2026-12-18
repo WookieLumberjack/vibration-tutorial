@@ -252,12 +252,19 @@ plots (row: response, column: force), on shared axes so their sizes compare dire
   give none, or two when the other modes pull the sum through zero and back. The tab names each pair,
   and the chain held at the force and the response whose frequencies the antiresonances are; below,
   the damped term with them marked, to see which survive as dips.
-- **Theory**: reciprocity, modal constants, why antiresonances appear (and how many), and
-  truncation.
+- **Forces**: H turned round. An impact (or two, or a random burst) on the selected cell's column
+  is read by a sensor on its row, displacement or acceleration, with noise, and worked back from the
+  reading, y = Gf with G the chain's sampled impulse response: plainly (the noise blows it up),
+  by truncated SVD, or by Tikhonov's α, set from the L-curve's corner or the noise. Below, the
+  L-curve and the Picard plot (G's singular values and the data's coefficients).
+- **Theory**: reciprocity, modal constants, why antiresonances appear (and how many), truncation,
+  and identifying a force.
 
 ![FRF matrix page: mode 4 left out of the sum; the end-to-end term H14 misses above 5 Hz](images/frf_matrix.png)
 
 ![Antiresonances tab: with k1 = 200 N/m, H23's modes 2 and 3 have constants of opposite sign, yet the undamped sum crosses zero twice between them, at 3.18 and 3.90 Hz](images/frf_antiresonances.png)
+
+![Forces tab: a 0.1 s impact on m4 read as m1's displacement with 2 % noise, worked back by Tikhonov at the L-curve's corner, 39.7 % off; G's singular values span 9.31 decades](images/frf_forces.png)
 
 ## Rigid body on mounts
 
