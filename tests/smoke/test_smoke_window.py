@@ -562,7 +562,6 @@ def test_record_startup(app, tmp_path):
         "frame_page",
         "rotor_builder_page",
         "planning_page",
-        "nonlinear_page",
         "variability_page",
         "diagnostics_page",
         "signals_page",

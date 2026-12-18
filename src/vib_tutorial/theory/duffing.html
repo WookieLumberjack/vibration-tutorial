@@ -85,9 +85,31 @@ resonances, where 3<m>Ω</m> (or 2<m>Ω</m>, with a static offset) meets the nat
 near a third of it; <b>subharmonic</b> ones, with <m>Ω</m> near three times it, where the mass swings at
 <m>Ω</m>/3; and <b>chaos</b>.</p>
 
+<h3><a name="describing"></a>Other force laws</h3>
+<p>Harmonic balance isn't tied to the cubic. Any spring or damper whose force follows the motion can be replaced
+by its first harmonic over a swing of amplitude <m>a</m>, its <b>describing function</b>
+<cite>gelb-vandervelde</cite>, and the balance above goes through with an amplitude-dependent stiffness and
+damper in place of <m>k</m> and <m>c</m>. Three laws a real joint has, beside the linear spring:</p>
+<p><img src="fig:laws"></p>
+<p><b>A cubic spring</b> is <m>κ(a)</m> above, its ¼<m>k<sub>3</sub>a</m>³ cos 3(<m>φ</m> − <m>θ</m>) left over the
+3X of the last section. <b>A gap</b> of clearance <m>δ<sub>0</sub></m> either way, with a spring
+<m>k<sub>g</sub></m> past it, adds nothing while <m>a</m> ≤ <m>δ<sub>0</sub></m>, and then a stiffness that rises
+toward <m>k<sub>g</sub></m> as the gap becomes a small share of the swing:</p>
+<eq>k_{eq} = k_g\Bigl[1 - \frac{2}{\pi}\Bigl(\arcsin\frac{\delta_0}{a} + \frac{\delta_0}{a}\sqrt{1 - \frac{\delta_0^2}{a^2}}\Bigr)\Bigr]</eq>
+<p><b>Coulomb friction</b> <cite>coulomb</cite> of <m>F<sub>f</sub></m> takes 4<m>F<sub>f</sub>a</m> a cycle, so its
+describing function is the Single oscillator's equivalent damper,
+<m>c<sub>eq</sub></m> = 4<m>F<sub>f</sub></m>/π<m>Ωa</m> (<a href="page:sdof_page#equivalent-viscous">Equivalent
+viscous damping</a>), weaker as the swing grows.</p>
+<p>Each shows itself differently as the level rises. A gap is invisible until it closes: below its clearance
+every test finds the linear spring; past it the peak leans right, as a hardening spring's does. Friction leaves
+the peak where it is and makes it taller, since a fixed force damps a big swing less than a small one. On a
+structure with many modes, an element moves each mode's frequency as much as that mode's shape stretches it, as
+an updated spring would (<a href="page:updating_page#sensitivities">Updating by sensitivities</a>): a mode that
+barely moves the joint barely leans.</p>
+
 <h3><a name="linearity"></a>Is it linear?</h3>
-<p>Everything a modal test fits assumes the structure is linear, and this oscillator shows the three ways to
-catch one that isn't. All three use a sine, one level and frequency at a time: a random force spreads its energy
+<p>Everything a modal test fits assumes the structure is linear, and this oscillator shows three of the four
+ways to catch one that isn't. Those three use a sine, one level and frequency at a time: a random force spreads its energy
 over every frequency and level, and its averaged FRF hands back a smeared "best linear" one, the nonlinearity
 showing only as a <b>coherence</b> below 1 at the peaks.</p>
 <ul>
@@ -101,6 +123,10 @@ a nonlinear one's folds the two disagree, and the jumps are where.</li>
 <li><b>Harmonics.</b> A pure sine in, and a linear structure's response is a pure sine at the same frequency.
 A symmetric nonlinearity (a cubic spring, a gap on both sides, friction) adds odd harmonics, 3X and 5X; an
 asymmetric one, even ones too.</li>
+<li><b>Reciprocity</b> <cite>maxwell-1864</cite>. A linear structure's <m>H<sub>jk</sub></m> =
+<m>H<sub>kj</sub></m>: driving at <m>k</m> and measuring at <m>j</m> gives what driving at <m>j</m> and measuring at
+<m>k</m> does. A single mass has only the one FRF, so this page can't show it; on a structure, a joint that
+slips or closes between the two points can break it.</li>
 </ul>
 
 <h3>Chaos</h3>
@@ -194,9 +220,10 @@ change, never smoothed over). The chart's multipliers come from a Runge–Kutta 
 <li>A nonlinear spring's resonance leans along its backbone, the frequency of a free swing at each amplitude: right for a hardening spring, left for a softening one.</li>
 <li>Where the curve folds over there are three steady states, the middle one unstable: sweeps jump at the folds, and the two directions disagree.</li>
 <li>Harmonic balance (one harmonic) predicts the curve well, but misses super- and subharmonic resonances and chaos.</li>
-<li>A nonlinear structure shows itself three ways: its response per newton changes with the level, its sweeps up and down disagree, and a sine in brings harmonics out.</li>
+<li>Any nonlinear force has a describing function, its first harmonic at each amplitude: a gap adds stiffness only once it closes, friction an equivalent damper that weakens as the swing grows.</li>
+<li>A nonlinear structure shows itself in four ways: its response per newton changes with the level, its sweeps up and down disagree, a sine in brings harmonics out, and reciprocity can fail.</li>
 <li>A spring pumped near twice its natural frequency is unstable at rest once the pump beats the damping (μ &gt; 4ζ); its swing grows at half the pump's frequency until the nonlinearity detunes it.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x f omega_n zeta Omega k_3 duffing mu floquet</notation>
-<reading>kovacic-brennan nayfeh-mook</reading>
+<notation>m x f omega_n zeta Omega k_3 duffing friction gap H_jk mu floquet</notation>
+<reading>kovacic-brennan nayfeh-mook worden-tomlinson</reading>

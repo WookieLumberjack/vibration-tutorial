@@ -1,6 +1,5 @@
 //! A linear system with nonlinear forces, stepped by the exact first-order hold with Newton at each step's
-//! end: `DuffingSimulator._steps_reference`, `StartUpSimulator._steps_reference` and
-//! `nonlinear_test._cycle_reference`, which this mirrors.
+//! end: `DuffingSimulator._steps_reference` and `StartUpSimulator._steps_reference`, which this mirrors.
 //!
 //! The linear part is z' = A z + B u, stepped exactly with u linear over the step: z₁ = Φ z₀ + Γ₀ u₀ + Γ₁ u₁.
 //! The inputs are an applied part, given for every step, plus the force laws' part, which depends on the
@@ -26,22 +25,6 @@ pub enum Law {
     },
     /// A motor's air-gap torque into input `col` (`torsional_startup.Motor.torque`), the clock the time.
     Motor(Motor),
-    /// A spring's force f(d) on the stretch d = z_i − z_j (z_i alone without j): −f into input `col`, +f into
-    /// `back` (the mass at its other end, if not the ground).
-    Spring {
-        col: usize,
-        back: Option<usize>,
-        i: usize,
-        j: Option<usize>,
-        force: Spring,
-    },
-    /// Coulomb friction smoothed over a speed v_s: −F tanh(v / v_s) into input `col`, v = z_i.
-    Friction {
-        col: usize,
-        i: usize,
-        force: f64,
-        smooth: f64,
-    },
     /// A torque at an order of a disk's angle (`torsional_run.Pulse`): a sin(nθ + φ) + b n θ' cos(nθ + φ),
     /// θ = z_angle and θ' = z_speed, times each weight into its input (a firing order; a mesh's transmission
     /// error, whose b is the mesh's damping).
@@ -70,32 +53,6 @@ impl Pulse {
             self.sine * n * c - self.rate * n * n * speed * s,
             self.rate * n * c,
         )
-    }
-}
-
-/// A spring's force on its stretch.
-#[derive(Clone, Copy, Debug)]
-pub enum Spring {
-    /// k₃ d³.
-    Cubic(f64),
-    /// k (|d| − gap) sign d once the gap has closed, nothing before.
-    Gap { gap: f64, k: f64 },
-}
-
-impl Spring {
-    /// (f(d), f'(d)).
-    fn at(self, d: f64) -> (f64, f64) {
-        match self {
-            Spring::Cubic(k3) => (k3 * d * d * d, 3.0 * k3 * d * d),
-            Spring::Gap { gap, k } => {
-                let over = d.abs() - gap;
-                if over > 0.0 {
-                    (k * over * 1.0_f64.copysign(d), k)
-                } else {
-                    (0.0, 0.0)
-                }
-            }
-        }
     }
 }
 
@@ -190,26 +147,6 @@ impl Law {
                 du.set(m.col, m.angle, du.at(m.col, m.angle) + d_angle);
                 du.set(m.col, m.speed, du.at(m.col, m.speed) + d_speed);
             }
-            &Law::Spring { col, back, i, j, force } => {
-                let (f, slope) = force.at(z[i] - j.map_or(0.0, |j| z[j]));
-                // the stretch's derivative is +1 in z_i and −1 in z_j; the force goes −f on col, +f on back
-                let mut put = |row: usize, sign: f64| {
-                    u[row] += sign * f;
-                    du.set(row, i, du.at(row, i) + sign * slope);
-                    if let Some(j) = j {
-                        du.set(row, j, du.at(row, j) - sign * slope);
-                    }
-                };
-                put(col, -1.0);
-                if let Some(back) = back {
-                    put(back, 1.0);
-                }
-            }
-            &Law::Friction { col, i, force, smooth } => {
-                let t = (z[i] / smooth).tanh();
-                u[col] -= force * t;
-                du.set(col, i, du.at(col, i) - force * (1.0 - t * t) / smooth);
-            }
             Law::Pulse(p) => {
                 let (t, d_angle, d_speed) = p.at(z[p.angle], z[p.speed]);
                 for &(col, w) in &p.cols {
@@ -237,10 +174,6 @@ impl Law {
         match self {
             &Law::Cubic { col, i, .. } | &Law::Quadratic { col, i, .. } => col < nu && i < ns,
             Law::Motor(m) => m.col < nu && m.angle < ns && m.speed < ns,
-            &Law::Spring { col, back, i, j, .. } => {
-                col < nu && back.is_none_or(|b| b < nu) && i < ns && j.is_none_or(|j| j < ns)
-            }
-            &Law::Friction { col, i, .. } => col < nu && i < ns,
             Law::Pulse(p) => p.angle < ns && p.speed < ns && p.cols.iter().all(|&(c, _)| c < nu),
         }
     }
@@ -513,26 +446,6 @@ mod tests {
                 sine: 40.0,
                 rate: 0.02,
             }),
-            Law::Spring {
-                col: 1,
-                back: Some(0),
-                i: 1,
-                j: Some(0),
-                force: Spring::Cubic(7.0),
-            },
-            Law::Spring {
-                col: 0,
-                back: None,
-                i: 0,
-                j: None,
-                force: Spring::Gap { gap: 0.1, k: 9.0 },
-            },
-            Law::Friction {
-                col: 2,
-                i: 2,
-                force: 0.7,
-                smooth: 0.3,
-            },
         ];
         let ns = 4;
         let steps = NewtonSteps::new(

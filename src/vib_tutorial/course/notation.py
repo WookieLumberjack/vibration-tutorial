@@ -2374,15 +2374,6 @@ SYMBOLS = (
         "ods",
     ),
     Symbol(
-        "nl_element",
-        "N(X), A, g, k<sub>g</sub>, k<sub>eq</sub>",
-        "the nonlinear elements' first harmonics (their describing functions); the amplitude of the motion an "
-        "element sees; a gap's clearance; the spring past it; the stiffness a gap adds to the first harmonic",
-        "N, m, m, N/m, N/m",
-        "nonlinear_page",
-        "describing",
-    ),
-    Symbol(
         "force_id",
         "y, G, z<sub>k</sub>, c, d, s<sub>i</sub>, u<sub>i</sub>, v<sub>i</sub>, α, q",
         "force identification: the measured samples; the matrix from the force's samples to them (y = Gf); the "
@@ -2467,6 +2458,15 @@ SYMBOLS = (
         "–, 1/s, –",
         "duffing_page",
         "parametric",
+    ),
+    Symbol(
+        "gap",
+        "δ<sub>0</sub>, k<sub>g</sub>, k<sub>eq</sub>",
+        "a gap's clearance either way; the spring past it; the stiffness it adds to the first harmonic (its "
+        "describing function)",
+        "m, N/m, N/m",
+        "duffing_page",
+        "describing",
     ),
     Symbol(
         "potential_flow",

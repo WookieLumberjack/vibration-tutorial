@@ -127,10 +127,6 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 
 - [Active control](docs/control.md#active-control): velocity feedback, collocation, spillover and actuator lag, against a tuned mass damper
 
-**[Appendix](docs/appendix.md)**
-
-- [Nonlinearity & forces](docs/appendix.md#nonlinearity--forces): is the structure linear (levels, sweeps, harmonics), and which force made a response
-
 **Reference**
 
 - [The window](docs/the-window.md): the panes, the tabs, the Theory and Practice windows, and the themes

@@ -21,7 +21,7 @@ box (Ctrl+F, ⌘F on a Mac, from the window or from a page) that finds a word or
 or follows them. Paused, a page that simulates as it runs (this one, Duffing & Mathieu, Torsional vibration and the Jeffcott rotor) shows a cursor on its time plots: drag it back to see the motion as it was then (the chain drawn, the state on the phase plane, the readings, each station's place on its orbit); Start carries on from where it was paused.
 
 The groups (each one's page here describes its pages): the first six are the course's spine, read in order;
-the next five are branches into application areas; the Appendix holds pages that are to be folded into others.
+the next five are branches into application areas.
 
 1. **[One oscillator](one-oscillator.md).** Single oscillator, Pendulums, Vibration isolation and Forcing an oscillator.
 2. **[Equations](equations.md).** Deriving the equations and 3D rigid body.
@@ -34,7 +34,6 @@ the next five are branches into application areas; the Appendix holds pages that
 9. **[Environments](environments.md).** Shock and earthquakes, Quarter-car, Fatigue and Vibro-acoustics & SEA.
 10. **[Nonlinear and flow](nonlinear-and-flow.md).** Duffing & Mathieu, Fluid–structure and Self-excited vibration.
 11. **[Control](control.md).** Active control.
-12. **[Appendix](appendix.md).** Nonlinearity & forces.
 
 Every page has a *Theory* tab (the *Theory* button or F1 opens it) that starts with what to read first,
 links to the sections it builds on, and ends with *Things to try*, *What to take away*, a table of the
