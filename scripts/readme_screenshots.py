@@ -825,17 +825,14 @@ def shock_isolation():
     save(w, "shock_isolation")
 
 
-def lesson(attr, trial, name, tab=None, at=None):
-    """A One mass or Signals page with one of its trials loaded (its readouts printed for the caption); `at`, the
-    time its moving body is held at (the trial starts it)."""
+def lesson(attr, trial, name, tab=None):
+    """A page with one of its trials loaded (its readouts printed for the caption)."""
     w = window()
     page = getattr(w, attr)
     w.pages.setCurrentWidget(page)
     page.load_trial(trial)
     if tab is not None:
         page.tabs.setCurrentIndex(tab)
-    if at is not None:
-        page.playback.seek(at)
     settle()
     from PySide6 import QtWidgets
 
@@ -1227,7 +1224,41 @@ def variability():
 
 
 def self_excited():
-    lesson("self_excited_page", 8, "self_excited")  # flutter: two modes coalesce
+    """The wing tapped at six airspeeds, each ring's two modes landed on the Onset tab over the theory's: their
+    frequencies closing in, one's damping crossing zero at the flutter speed."""
+    from vib_tutorial.view_models.live_self import WING
+
+    w = window()
+    page = w.self_excited_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    for speed in (5.0, 10.0, 14.0, 18.0, 22.0, 20.0):
+        page.load_setup(dict(body=WING, speed=speed, start_mm=3.0))
+        page.step(8.0)
+    page.theory.setChecked(True)
+    settle()
+    print(page.readout.text(), page.onset_note.text())
+    save(w, "self_excited")
+
+
+def galloping():
+    """The square section galloping, the wind stepped up and back down, each steady swing landed on the Amplitude
+    tab over the averaged swings: the lower one lost past 7 m/s, the upper kept on the way down to 5 m/s."""
+    from vib_tutorial.course.self_excited_trials import TRIALS
+
+    w = window()
+    page = w.self_excited_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial([t.name for t in TRIALS].index("Galloping's hysteresis"))
+    page.step(200.0)
+    for wind in (5.0, 4.5, 6.0, 7.0, 7.5, 9.0, 7.5, 6.0, 5.0):
+        page.speed_box.setValue(wind)
+        page.step(250.0)
+    page.theory.setChecked(True)
+    settle()
+    print(page.readout.text(), page.amplitude_note.text())
+    save(w, "galloping")
 
 
 def active_control():
@@ -1374,6 +1405,7 @@ SHOTS = [
     vibroacoustics,
     variability,
     self_excited,
+    galloping,
     active_control,
     gyroscope,
     gyroscope_table,

@@ -8,7 +8,7 @@ The pages in the order the app's tabs take them.
 
 - [Duffing & Mathieu](#duffing--mathieu): a nonlinear spring: jumps, chaos, and parametric resonance
 - [Fluid–structure](#fluidstructure): a cylinder ringing in water, open or in a pipe, and a tank's sloshing, held or damping a structure, live
-- [Self-excited vibration](#self-excited-vibration): negative damping and limit cycles: van der Pol, galloping, vortex-induced vibration and flutter
+- [Self-excited vibration](#self-excited-vibration): negative damping and limit cycles, live: stick-slip on a belt, galloping, vortex-induced vibration and flutter
 
 ## Duffing & Mathieu
 
@@ -83,16 +83,24 @@ tunes a damper, and several tanks on one structure.
 
 ## Self-excited vibration
 
-Motion that feeds itself, four ways: van der Pol's oscillator (negative damping that grows to a limit
-cycle, and relaxation oscillations), galloping of a square section in a wind (Den Hartog's criterion and
-the hysteresis between its branches), vortex-induced vibration with a wake oscillator (lock-in), and
-two-mode flutter of a wing section, its root locus crossing into instability as the airspeed rises (in steady
-lift by coalescence; in quasi-steady lift the pitch mode goes on its own). Drag a pole along the locus and
-the speed follows, so you can walk it across Re λ = 0. The *Motion* tab plays the body itself (the mass,
-the galloping square and the cylinder to scale, the wing plunging and pitching in its least stable mode), with
-a slider for what drives it that moves the poles as you drag.
+Fluid–structure's cylinder on a spring, now in a flow that feeds it, running live; one switch picks what runs, each
+drawing on a steady source. **A block on a moving belt**, its friction falling as it slips faster: moving with the
+belt it is pushed harder, so the fall is a negative damping, and the swing grows until the block sticks to the belt
+and slips back (stick-slip; in the phase plane the stuck part rides the belt's speed). **A square section in
+wind** gallops past Den Hartog's onset, with two steady swings over a band of speeds. **A cylinder in a current**
+sheds vortices, and near its own frequency its motion takes the wake over: lock-in, wider for a light cylinder.
+**A wing section** in steady lift: its plunge and pitch frequencies close in as the airspeed grows, and nearly met
+one's damping crosses zero, flutter, held to a limit cycle by its stiffening pitch spring; move its center of mass
+onto the elastic axis and it no longer flutters. Tap the body (drag it a little off rest and let go) and the
+*Onset* tab lands its ζ and frequency against the speed (the wing's two modes both); let it settle and the
+*Amplitude* tab lands its steady swing; the *Phase plane* tab draws its path, with what the source fed it and the
+damper took over the last cycle. The speed, m, k and c change as it runs, by the boxes or the grips on the body,
+the belt's arrow and the flow's. Van der Pol's oscillator, the Hopf point, relaxation oscillations and
+quasi-steady flutter are in the notes.
 
-![Self-excited vibration page, flutter: a wing section with plunge at 3 Hz and pitch at 6 Hz; in steady lift; as the airspeed rises their frequencies close in and, nearly met, the plunge-like mode's damping crosses zero at 20.7 m/s, about half the 39 m/s divergence speed](images/self_excited.png)
+![Self-excited vibration page, a wing section tapped at six airspeeds: on the Onset tab each ring's two modes landed over the theory's, their frequencies closing in from 2.93 and 6.71 Hz at rest to 3.58 and 4.74 Hz at 20 m/s, one's damping crossing zero at 20.7 m/s, the flutter speed](images/self_excited.png)
+
+![Self-excited vibration page, a square section galloping as the wind is stepped up and back down: on the Amplitude tab each steady swing landed over the averaged ones, the lower swing lost past 7 m/s and the upper kept on the way back down to 5 m/s](images/galloping.png)
 
 ---
 

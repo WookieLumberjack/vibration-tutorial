@@ -8,9 +8,8 @@ ways no signal reports, `RunButton.rest` among them). On a page with nothing to 
 
 A page says what's runnable with `transport()`, a `Transport` or None (it may depend on the tab showing: Fatigue's
 rainflow count runs only while its tab shows; the Torsional page's Start and Resume run its Start-up tab, and show
-it); a page with one `playback.Playback` and no `transport()` gets the Playback's. The window asks again on a new
-page or tab. Anything that plays on a timer is a motion the bar drives (#409 U-16): building H on the FRF page, the
-modal test's measurement, the rainflow count.
+it). The window asks again on a new page or tab. Anything that plays on a timer is a motion the bar drives (#409
+U-16): building H on the FRF page, the modal test's measurement, the rainflow count.
 
 Working on it: `tests/test_transport.py` drives every page's motion from the bar.
 """
@@ -150,19 +149,13 @@ def _holder_only(holder: QtWidgets.QWidget, targets: list[QtWidgets.QWidget]) ->
 
 
 def transport_of(page: QtWidgets.QWidget | None) -> Transport | None:
-    """What's runnable on `page` now: its `transport()`, else its one Playback's, else None."""
+    """What's runnable on `page` now: its `transport()`, else None."""
     if page is None:
         return None
     ask = getattr(page, "transport", None)
     if callable(ask):
         found = ask()
         return found if isinstance(found, Transport) else None
-    from .playback import Playback
-
-    playbacks = page.findChildren(Playback)
-    if len(playbacks) == 1:
-        p = playbacks[0]
-        return Transport(p.run, p.reset, p.speed, p.clock)
     return None
 
 

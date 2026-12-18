@@ -121,7 +121,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 
 - [Duffing & Mathieu](docs/nonlinear-and-flow.md#duffing--mathieu): a nonlinear spring: jumps, chaos, and parametric resonance
 - [Fluid–structure](docs/nonlinear-and-flow.md#fluidstructure): a cylinder ringing in water, open or in a pipe, and a tank's sloshing, held or damping a structure, live
-- [Self-excited vibration](docs/nonlinear-and-flow.md#self-excited-vibration): negative damping and limit cycles: van der Pol, galloping, vortex-induced vibration and flutter
+- [Self-excited vibration](docs/nonlinear-and-flow.md#self-excited-vibration): negative damping and limit cycles, live: stick-slip on a belt, galloping, vortex-induced vibration and flutter
 
 **[Control](docs/control.md)**
 

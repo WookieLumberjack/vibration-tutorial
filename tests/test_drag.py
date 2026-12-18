@@ -141,42 +141,6 @@ def test_dragging_a_pole_along_the_active_control_locus_sets_the_gain(main_windo
     assert all(d.param == pytest.approx(p.gain.value()) for d in shown)  # ... and every pole moves to it
 
 
-def test_dragging_a_pole_along_the_flutter_locus_sets_the_speed(main_window, app):
-    from vib_tutorial.gui.self_excited import TAB_SWEEP, Kind
-
-    w = main_window
-    w.resize(1280, 800)
-    p = w.self_excited_page
-    w.pages.setCurrentWidget(p)
-    p.load_setup(
-        dict(kind=Kind.FLUTTER, values={"f_speed": 25.0}, tab=TAB_SWEEP)
-    )  # past flutter: one pole right of Re = 0
-    p.sweep_plot.grab()
-    for _ in range(5):
-        app.processEvents()
-    dots = p.flutter_dots
-    assert all(d.isVisible() and d.param == pytest.approx(25.0) for d in dots)
-    assert max(d.pos().x() for d in dots) > 0  # unstable
-    dot = max(dots, key=lambda d: d.pos().x())
-    x, y, u = dot._x, dot._y, dot._p
-    start = scene_at(p.sweep_plot, dot.pos().x(), dot.pos().y())
-    near = np.flatnonzero(np.abs(u - 10.0) < 0.5)  # each pole at ~10 m/s, below the flutter speed
-    far = [(scene_at(p.sweep_plot, x[i], y[i]) - start).manhattanLength() for i in near]
-    target = int(near[np.argmax(far)])
-    assert max(far) > 40
-    drag(p.sweep_plot, start, scene_at(p.sweep_plot, x[target], y[target]), app)
-    # The box follows to near the target: the locus there is ~2.5 px per 0.1 m/s, and the release builds
-    # land a few m/s off (Windows let go at 7.1 for 9.7), so "near" is the stretch well below flutter.
-    assert abs(p.v("f_speed") - u[target]) < 3.0
-    assert all(d.isVisible() and d.param == pytest.approx(p.v("f_speed")) for d in dots)  # ... the poles too
-    assert max(d.pos().x() for d in dots) < 0  # below flutter: both stable
-
-    p.load_setup(dict(kind=Kind.VDP, values={}, tab=TAB_SWEEP))  # another model's sweep: no locus, no dots
-    for _ in range(3):
-        app.processEvents()
-    assert not any(d.isVisible() for d in dots)
-
-
 def test_dragging_the_random_band_edges_sets_the_band(main_window, app):
     """The input's band edges dragged on its PSD: the boxes follow as it moves, the run takes the band once let go."""
     p = main_window.random_page
