@@ -7,8 +7,8 @@ a state's own fields keep their places after `name` and `note`; a state whose ch
 the chain to the page (the one it follows): `chain()` is then None. `elements(system)` is a chain as these
 fields, `with_system` a state with them replaced.
 
-A chain-following page's state inherits it when the page is rebuilt (Complex modes, Shock, Seismic, Variability,
-the testing pages, Active control and Nonlinearity & forces still keep their own in `gui/`); FRF matrix's state
+A chain-following page's state inherits it when the page is rebuilt (Active control still keeps its own in
+`gui/`); FRF matrix's state
 gives only its dampers and springs, on the uniform chain, and stays as it is.
 
 Working on it: `tests/test_chain_state.py` checks, on every state that inherits it, that a chain goes in and

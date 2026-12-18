@@ -139,7 +139,6 @@ RESERVED_PENDING = {
     ("κ", "duffing"),  # Duffing: the first-harmonic stiffness κ(a)
     ("J", "updating"),  # Model updating: the sensitivity (Jacobian)
     ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
-    ("g", "nl_element"),  # Nonlinearity & forces: a gap's clearance
     ("g", "dvf"),  # Active control: the gain
     ("φ", "potential_flow"),  # Fluid–structure: the velocity potential
 }

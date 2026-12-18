@@ -309,3 +309,18 @@ def test_a_drive_planned_ahead_is_the_drive_advanced(mode):
     np.testing.assert_array_equal(dphi, [w[1] for w in want])
     np.testing.assert_array_equal(freqs, [w[2] for w in want])
     assert (drives[0].legs, drives[0].mode, drives[0].elapsed) == (drives[1].legs, drives[1].mode, drives[1].elapsed)
+
+
+def test_a_gaps_describing_function_is_its_force_s_first_harmonic():
+    """k_eq is the first harmonic of k(|x| − g) sign x over A cos θ, per metre of A: nothing until the gap
+    closes, rising toward k far past it (the notes' *Other force laws*)."""
+    from vib_tutorial.core.duffing import gap_stiffness
+
+    k, g = 5000.0, 0.002
+    theta = np.linspace(0, 2 * np.pi, 20001)[:-1]
+    for A in (0.001, 0.002, 0.003, 0.005, 0.02):
+        x = A * np.cos(theta)
+        force = np.where(np.abs(x) > g, k * (np.abs(x) - g) * np.sign(x), 0.0)
+        first = 2 * np.mean(force * np.cos(theta)) / A
+        assert float(gap_stiffness(k, g, A)) == pytest.approx(first, rel=1e-6, abs=1e-6)
+    assert float(gap_stiffness(k, g, 1.0)) == pytest.approx(k, rel=0.003)

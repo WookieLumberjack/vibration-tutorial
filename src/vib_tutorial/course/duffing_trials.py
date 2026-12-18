@@ -16,7 +16,7 @@ import math
 
 import numpy as np
 
-from ..core.duffing import TWO_PI, Duffing, Sweep, parametric_amplitudes, response_curve
+from ..core.duffing import TWO_PI, Duffing, Sweep, gap_stiffness, parametric_amplitudes, response_curve
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, kept, number, pick, rounded
 from ..view_models.duffing import MODE_NAMES, MODES, TAB_CHART, TAB_PHASE, DuffingTrial
 from ..view_models.live_duffing import DRIVE, FREE, PUMP
@@ -381,6 +381,82 @@ def _half_frequency(rng: np.random.Generator) -> Question:
     )
 
 
+def _gap_stiffness(rng: np.random.Generator) -> Question:
+    k = pick(rng, (5e3, 1e4, 2e4))
+    gap = pick(rng, (1.0, 2.0))
+    amp = gap * pick(rng, (1.5, 2.0, 3.0, 5.0))
+    r = gap / amp
+    keq = float(gap_stiffness(k, gap * 1e-3, amp * 1e-3))
+    return Question(
+        f"A spring of {sig(k, 6)} N/m behind a {sig(gap, 6)} mm gap (it pushes only once the stretch passes the gap) "
+        f"swings at {sig(amp, 6)} mm amplitude. What stiffness does its first harmonic add, in N/m?",
+        keq,
+        f"With r = δ₀/a = {sig(gap, 6)}/{sig(amp, 6)} = {number(r)}, k<sub>eq</sub> = k<sub>g</sub>(1 − (2/π)(arcsin r + "
+        f"r√(1 − r²))) = {sig(k, 6)} × (1 − 0.6366 × ({number(math.asin(r))} + {number(r * math.sqrt(1 - r * r))})) = "
+        f"{number(keq)} N/m. It rises from 0 at the gap toward k<sub>g</sub> far past it: a gap stiffens as the level "
+        "grows.",
+        unit="N/m",
+    )
+
+
+def _gap_level(rng: np.random.Generator) -> Question:
+    return Question(
+        "A structure with a gap (a spring that only touches once a stretch passes a clearance) is tested at two "
+        "levels so low that the stretch never reaches it. What do its two FRFs show?",
+        0,
+        "The same FRF, the linear one: the gap never closes, so nothing nonlinear happens. A level test only tests "
+        "the levels it's run at: test at the levels the structure works at.",
+        choices=(
+            "The same, linear FRF",
+            "A peak leaning to higher frequency",
+            "Jumps between sweeping up and down",
+            "Odd harmonics in the response",
+        ),
+        why=(
+            "",
+            "A peak leans when the stiffness changes with the amplitude; the gap never closes here, so the "
+            "stiffness is the linear one.",
+            "Jumps come with a leaning peak, at levels where the gap closes; here it never does.",
+            "Harmonics need a force that isn't in proportion to the motion; with the gap open, every force is.",
+        ),
+    )
+
+
+def _friction_level(rng: np.random.Generator) -> Question:
+    return Question(
+        "A structure with Coulomb friction is tested at a low and then a high force. How does its peak FRF |X/F| "
+        "change?",
+        0,
+        "It rises: friction is a fixed force, so at a higher level it's a smaller share of the motion's forces and "
+        "damps less (its describing function is an equivalent damper c<sub>eq</sub> = 4F<sub>f</sub>/πΩa, falling as "
+        "a grows).",
+        choices=("It rises", "It falls", "It doesn't change", "It leans to a higher frequency"),
+        why=(
+            "",
+            "Friction is a fixed force: at a higher level it's a smaller share of the motion's forces and damps "
+            "less, so the peak rises.",
+            "Friction's equivalent damper, 4F<sub>f</sub>/πΩa, falls as a grows, so the FRF depends on the level: "
+            "the peak rises.",
+            "Friction changes the damping, not the stiffness: the peak grows taller; it doesn't lean.",
+        ),
+    )
+
+
+def _third_harmonic(rng: np.random.Generator) -> Question:
+    k3 = pick(rng, (1e6, 2e6, 5e6))
+    amp = pick(rng, (2.0, 5.0, 10.0))
+    f3 = 0.25 * k3 * (amp / 1000) ** 3
+    return Question(
+        f"A cubic spring k₃x³ with k₃ = {sig(k3, 2)} N/m³ swings at {sig(amp, 6)} mm amplitude. How large is its force's "
+        "third harmonic (the 3X a spectrum shows), in N?",
+        f3,
+        f"cos³u = ¾ cos u + ¼ cos 3u, so k₃(a cos u)³ has ¼k₃a³ at 3u: ¼ × {sig(k3, 2)} × ({sig(amp, 6)} × 10⁻³)³ = "
+        f"{number(f3)} N, a third of its first harmonic. It grows as a³: distortion shows the nonlinearity at a "
+        "single level.",
+        unit="N",
+    )
+
+
 def _has_jump(osc: Duffing) -> bool:
     return bool(response_curve(osc, 3 * osc.natural_hz).folds)
 
@@ -439,6 +515,10 @@ PROBLEMS = tuple(
         ("softening", "Predict: a softening spring", "jump", "The jump", _softening),
         ("half-frequency", "Predict: pumped from rest", "parametric", "Parametric excitation", _half_frequency),
         ("jump-spec", "Spec: damping out the jump", "jump", "The jump", _jump_spec),
+        ("gap-stiffness", "A gap's stiffness", "describing", "Other force laws", _gap_stiffness),
+        ("gap-level", "A gap at a low level", "describing", "Other force laws", _gap_level),
+        ("friction-level", "Friction at two levels", "describing", "Other force laws", _friction_level),
+        ("third-harmonic", "A cubic spring's 3X", "harmonics", "How good is one harmonic?", _third_harmonic),
     )
 )
 

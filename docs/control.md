@@ -1,4 +1,4 @@
-← [Nonlinear and flow](nonlinear-and-flow.md) · [Contents](../README.md#contents) · [Appendix](appendix.md) →
+← [Nonlinear and flow](nonlinear-and-flow.md) · [Contents](../README.md#contents)
 
 # Control
 
@@ -20,4 +20,4 @@ root locus, drag a pole along its path and the gain follows.
 
 ---
 
-← [Nonlinear and flow](nonlinear-and-flow.md) · [Contents](../README.md#contents) · [Appendix](appendix.md) →
+← [Nonlinear and flow](nonlinear-and-flow.md) · [Contents](../README.md#contents)

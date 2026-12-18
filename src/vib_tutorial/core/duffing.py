@@ -354,6 +354,15 @@ def linear_response(osc: Duffing, freq_hz: np.ndarray) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ parametric excitation
+def gap_stiffness(k: float, gap: float, amplitude) -> np.ndarray:
+    """A gap's describing function (the notes' *Other force laws*): the stiffness the first harmonic sees from a
+    spring k behind a clearance `gap` either way, at swing `amplitude` (0 while it never closes, rising toward
+    k as the gap becomes a small share of the swing)."""
+    A = np.asarray(amplitude, dtype=float)
+    r = np.divide(gap, A, out=np.ones_like(A), where=A > gap)
+    return np.where(A > gap, k * (1 - (2 / math.pi) * (np.arcsin(r) + r * np.sqrt(1 - r * r))), 0.0)
+
+
 def tongue_hz(osc: Duffing) -> tuple[float, float] | None:
     """The first tongue's edges (Hz) at the pump's depth: where rest turns unstable, if it does.
 

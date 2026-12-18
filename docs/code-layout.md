@@ -33,9 +33,6 @@
   the test (the virtual modal test's or the exact modes with noise) at chosen sensors, the MAC and
   its pairs, frequency errors, the auto-MAC and COMAC; frequency sensitivities in closed form, and
   Gauss–Newton updating of masses, springs and dampers with regularization.
-- `core/nonlinear_test.py`: stepped sine up and down by one-harmonic harmonic balance (describing functions
-  of a cubic spring, a gap and Coulomb friction; jumps where a branch ends), homogeneity, and the steady
-  response in time (the exact FOH update with the nonlinear forces by Newton) and its harmonics.
 - `core/force_id.py`: force identification: G from the FOH update's Markov parameters (displacement or
   acceleration sensors), its SVD, the plain inverse, truncated SVD and Tikhonov, the L-curve's corner and the
   discrepancy principle.
@@ -445,8 +442,6 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Self-excited vibration (`self_excited_page`): `gui/self_excited.py` (#478, live; with `self_view.py`, the block on its belt, or the square, the cylinder and its wake, or the wing, on its springs in the flow); course `self_excited_trials` (its trials, problems and notes `theory/self_excited.html`), `self_excited_figures`; view models `self_excited`, `live_self` (the four bodies, stepped by RK4); core `self_excited`
 - Control:
   - Active control (`active_control_page`): `gui/active_control.py`; core `active_control`
-- Appendix:
-  - Nonlinearity & forces (`nonlinear_page`): `gui/nonlinear_forces.py`; core `nonlinear_test`, `force_id`
 
 ## Running in a browser (Pyodide)
 

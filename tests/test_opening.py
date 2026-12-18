@@ -7,8 +7,8 @@ pytestmark = pytest.mark.gui
 
 
 def test_no_page_opens_with_no_sensors(main_window):
-    """Nonlinearity & forces built its sensor boxes unticked while its state said m1: it opened on "No sensors" and
-    an empty force panel, and Defaults put that back."""
+    """No page opens on "No sensors", in any tab. The retired Nonlinearity & forces page once built its sensor
+    boxes unticked while its state said m1, and so opened on an empty force panel."""
     from vib_tutorial.course import links
     from vib_tutorial.gui import theming
 
@@ -24,8 +24,3 @@ def test_no_page_opens_with_no_sensors(main_window):
             app.processEvents()
             said = [lab.text() for lab in page.findChildren(QtWidgets.QLabel) if "No sensors" in lab.text()]
             assert not said, f"{attr} opens saying {said[0]!r}"
-    p = w.nonlinear_page
-    assert p._sensors() == (0,) and p.practice_state().sensors == (0,)
-    w.pages.setCurrentWidget(p)
-    w.restore_defaults()
-    assert p._sensors() == (0,)

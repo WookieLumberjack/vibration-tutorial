@@ -380,16 +380,6 @@ COURSE = (
             ),
         ),
     ),
-    (
-        "Appendix",
-        (
-            (
-                "nonlinear_page",
-                "Nonlinearity && forces",
-                "is the structure linear (levels, sweeps, harmonics), and which force made a response",
-            ),
-        ),
-    ),
 )
 
 
@@ -487,7 +477,6 @@ PATHS = (
             "oma_page",
             "planning_page",
             "variability_page",
-            "nonlinear_page",
         ),
     ),
     (
@@ -590,7 +579,6 @@ PAGE_TITLES = {
     "diagnostics_page": "Machinery diagnostics page",
     "active_control_page": "Active control page",
     "planning_page": "Test planning page",
-    "nonlinear_page": "Nonlinearity & forces page",
     "variability_page": "Variability & localization page",
 }
 
@@ -636,7 +624,6 @@ PAGE_CLASSES = {
     "fluid_page": "fluid_structure.FluidStructurePage",
     "self_excited_page": "self_excited.SelfExcitedPage",
     "active_control_page": "active_control.ActiveControlPage",
-    "nonlinear_page": "nonlinear_forces.NonlinearForcesPage",
 }
 
 
