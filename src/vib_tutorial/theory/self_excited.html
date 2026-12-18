@@ -1,34 +1,78 @@
 <before>
 <a href="page:sdof_page#poles">Poles</a>
+<a href="page:sdof_page#coulomb">Coulomb friction</a>
+<a href="page:stability_page#hopf">Hopf, and what stops it</a>
 <a href="page:duffing_page#jump">The jump</a>
+<a href="page:fluid_page#added-mass">Added mass</a>
 </before>
 <goals page="self_excited_page">
-<li trial="1" problem="vdp-amplitude">see negative damping grow into a limit cycle, and work out its size;</li>
-<li trial="4" problem="galloping-onset">find galloping's onset speed by Den Hartog's criterion;</li>
-<li trial="7" problem="lock-in">find where vortex shedding locks in.</li>
+<li trial="1" problem="belt-zeta">see a falling friction curve make a negative damping, and work out its ζ;</li>
+<li trial="2" problem="belt-onset">see the swing it grows to stick to the belt, and find the speed that stops it;</li>
+<li trial="3" problem="galloping-onset">find galloping's onset speed by Den Hartog's criterion;</li>
+<li trial="5" problem="lock-in">find where vortex shedding locks in;</li>
+<li trial="7" problem="coalescence">see flutter come as two modes' frequencies close in, and mass balance put it off.</li>
 </goals>
+<p>This page builds on <a href="page:fluid_page#added-mass">Fluid–structure's</a> cylinder on a spring, now in a
+flow that feeds it. It runs live, four ways: a block on a moving belt, a square section in wind, a cylinder in a
+current and a wing section. Tap the body (drag it a little off rest and let go) and the <i>Onset</i> tab lands the
+ring's damping ratio and frequency against the speed; let it settle and the <i>Amplitude</i> tab lands its steady
+swing; the <i>Phase plane</i> tab draws its path. The speed, the mass, the spring and the damper change as it runs,
+by the grips or the boxes, and the motion carries on from where it was.</p>
 <h3><a name="self"></a>Motion that feeds itself</h3>
 <p>Forced vibration needs a force at the frequency of the motion; free vibration dies away. A <b>self-excited</b>
 vibration has neither: a steady source (a power supply, the wind, a current, a rotating shaft) feeds it at its own
 frequency, because the force depends on the motion itself. Near rest the effect is a damping term, and when the
 source's share makes the net damping negative, the rest state is unstable: the smallest disturbance grows.</p>
 
-<h3><a name="hopf"></a>Hopf bifurcation and limit cycles</h3>
-<p>As the parameter (<m>ε</m> below, or the wind speed) rises past its critical value, a pair of complex poles
-crosses into the right half plane: a <b>Hopf bifurcation</b>. Linear theory says the motion then grows without
-end; in practice a nonlinearity, damping that rises with amplitude, stops it on a <b>limit cycle</b>, a closed
-orbit that motions on both sides approach. <b>Averaging</b> gives its size: guess a sine of amplitude <m>a</m>,
-and find where the energy the source puts in over a cycle equals what the damping takes out. If it grows from zero
-at the onset the bifurcation is supercritical; if the curve folds back (as galloping's does) the system has
-<b>hysteresis</b>: two stable motions at one speed, and jumps between them, as with the Duffing oscillator's
-jump.</p>
-<p>The <b>Motion</b> tab plays each model's body: van der Pol's mass on its spring, the galloping square and the
-cylinder to scale in their own size, and the wing plunging and pitching in its least stable mode. Its slider
-sets what drives the model (<m>ε</m>, the wind speed, the reduced velocity) and moves the linearized poles under
-it as you drag: watch the pair cross Re <m>λ</m> = 0 where the body turns the force color.</p>
+<h3><a name="friction"></a>Friction on a belt</h3>
+<p>A block of mass <m>m</m> on a spring <m>k</m> and a damper <m>c</m> rides a belt moving at <m>V</m>. The belt
+drags it on with a friction <m>Nμ</m>(<m>v<sub>r</sub></m>) that depends on the slip
+<m>v<sub>r</sub></m> = <m>V</m> − <m>ẋ</m>, the belt's speed past the block's. Dry friction is highest at a
+standstill and falls as the slip grows, the falling part of the curve Stribeck measured in bearings
+<cite>stribeck</cite>; the page takes it as</p>
+<eq>\mu(v_r) = \mu_k + (\mu_s - \mu_k)\,e^{-|v_r|/v_s},</eq>
+<p>from <m>μ<sub>s</sub></m> at a standstill to <m>μ<sub>k</sub></m> at a fast slip, over a slip of about
+<m>v<sub>s</sub></m>.</p>
+<p><img src="fig:belt-friction"></p>
+<p>Steady sliding is the block held still where the spring takes the friction, <m>kx</m> = <m>Nμ</m>(<m>V</m>).
+Let it move at a small <m>ẋ</m> and the slip falls to <m>V</m> − <m>ẋ</m>, so the friction rises by
+−<m>N</m>(d<m>μ</m>/d<m>v<sub>r</sub></m>)<m>ẋ</m>: a force growing with the block's velocity, the way it moves.
+On a falling curve that is a <b>negative damping</b>, and it adds to the damper's:</p>
+<eq>m\ddot{x} + \Bigl(c + N\frac{\mathrm{d}\mu}{\mathrm{d}v_r}\Big|_V\Bigr)\dot{x} + kx = 0, \qquad
+\zeta = \frac{c + N\,\mathrm{d}\mu/\mathrm{d}v_r}{2\sqrt{km}}.</eq>
+<p>The curve is steepest at a slow slip, so a slow belt destabilizes most; the slope's size,
+<m>N</m>(<m>μ<sub>s</sub></m> − <m>μ<sub>k</sub></m>)<m>e</m><sup>−<m>V</m>/<m>v<sub>s</sub></m></sup>/<m>v<sub>s</sub></m>,
+falls below <m>c</m> past the onset speed</p>
+<eq>V^* = v_s \ln\frac{N(\mu_s - \mu_k)}{c\,v_s},</eq>
+<p>and faster belts slide steadily. Below it a tap grows. It can't grow for ever: once the block's swing brings its
+velocity up to the belt's, the slip reaches zero and the block <b>sticks</b>, riding the belt at <m>V</m> until the
+spring and the damper pull harder than static friction holds, <m>kx</m> + <m>cV</m> = <m>Nμ<sub>s</sub></m>; then
+it slips back, faster than the belt, and catches it again. That is <b>stick-slip</b>: in the phase plane the stuck
+part is a flat line at <m>ẋ</m> = <m>V</m>, and it fixes the size of the cycle. Below the onset it is where every
+start ends up, a limit cycle. It runs below the spring's own frequency, since the stuck part is slow.</p>
+<p>Stick-slip is a squeaking door, a bowed violin string, chalk on a board, a machine slide's jerky feed and a
+brake's low groan. A brake's high squeal is a different instability: at a few kHz the friction couples two of the
+disc's and the pad's modes, feeding one from the other's motion, much as the airflow couples a wing's two modes in
+<a href="#flutter">flutter</a> below <cite>kinkaid</cite>; a falling friction curve isn't needed for it.</p>
+
+<h3><a name="hopf"></a>Onset and limit cycle</h3>
+<p>Each body here has a speed (the belt's, the wind's, the current's, the airspeed) at which a pair of its poles
+crosses into the right half plane: a <b>Hopf bifurcation</b>, as for a whirling
+<a href="page:stability_page#hopf">rotor</a>. The <i>Onset</i> tab finds it by hand: each tap's ring lands its
+<m>ζ</m> against the speed, and the onset is where <m>ζ</m> crosses zero. Past it the linear theory grows without
+end; a nonlinearity stops it on a <b>limit cycle</b>, a closed orbit that motions on both sides approach: the belt's
+sticking, the square's force falling at a large angle, the wake's own limit, the wing's stiffening pitch spring.
+<b>Averaging</b> sizes it: guess a sine of amplitude <m>a</m>, and find where the energy the source puts in over a
+cycle equals what the damping takes out (the <i>Phase plane</i> tab books both over the last cycle). If the
+amplitude grows from zero at the onset the bifurcation is supercritical; if the curve folds back, as galloping's
+does, the system has <b>hysteresis</b>, two stable swings at one speed, as with Duffing's jump. The <i>Amplitude</i>
+tab lands each steady swing, so stepping the speed up and back down traces it.</p>
 
 <h3><a name="vdp"></a>Van der Pol</h3>
-<p>Van der Pol's oscillator <cite>van-der-pol-1926</cite> is the simplest:</p>
+<p>Expand the belt's friction about steady sliding to the third power in the block's velocity and the equation is
+Rayleigh's for a maintained vibration <cite>rayleigh-sound</cite>, a negative damping at small speed that a cubic
+term turns positive at large; differentiate it once and it becomes van der Pol's oscillator
+<cite>van-der-pol-1926</cite>, the simplest model of self-excitation and the page has no body for it:</p>
 <eq>\ddot{x} + \omega_n^2 x = \omega_n\Bigl(\varepsilon - \frac{x^2}{x_r^2}\Bigr)\dot{x}.</eq>
 <p>At small amplitude the right-hand side is negative damping, <m>ζ</m> = −<m>ε</m>/2; past
 <m>x<sub>r</sub></m>√<m>ε</m> it turns positive. Averaging over <m>x</m> = <m>a</m> cos <m>ω<sub>n</sub>t</m>, the
@@ -36,10 +80,12 @@ energy in goes as <m>ε</m>⟨<m>ẋ</m>²⟩ = <m>εa</m>²<m>ω<sub>n</sub></m
 ⟨<m>x</m>²<m>ẋ</m>²⟩/<m>x<sub>r</sub></m>² = <m>a</m>⁴<m>ω<sub>n</sub></m>²/8<m>x<sub>r</sub></m>², and they
 balance at</p>
 <eq>a = 2x_r\sqrt{\varepsilon}.</eq>
-<p>For small <m>ε</m> the motion is nearly that sine, at <m>ω<sub>n</sub></m>; for large <m>ε</m> it becomes a
-relaxation oscillation, slow creeps and fast snaps, its period growing like <m>ε</m>/<m>ω<sub>n</sub></m>. Van der
-Pol wrote it for a valve oscillator; it describes any system whose energy source pushes harder at small motion than
-large.</p>
+<p>With <m>ε</m> = 0.2 and <m>x<sub>r</sub></m> = 10 mm, <m>ζ</m> = −0.1 at rest and the cycle settles at 2 × 10 ×
+√0.2 = 8.94 mm. For small <m>ε</m> the motion is nearly that sine, at <m>ω<sub>n</sub></m>; for large <m>ε</m> it
+becomes a <b>relaxation oscillation</b>, slow creeps and fast snaps, its period growing like
+<m>ε</m>/<m>ω<sub>n</sub></m>. Stick-slip is one: the slow creep is the block riding the belt, the snap its slip
+back. Van der Pol wrote his equation for a valve oscillator; it describes any source that pushes harder at small
+motion than large.</p>
 
 <h3><a name="galloping"></a>Galloping</h3>
 <p>A bluff section of size <m>D</m> moving across a wind <m>U</m> at <m>ẏ</m> sees the wind come at it at an
@@ -58,9 +104,11 @@ Smith <cite>parkinson-smith</cite> fitted the measured force to</p>
 damping ½<m>ρUDA<sub>1</sub></m> that grows with the wind, against the structure's 2<m>mζω<sub>n</sub></m>
 (per length). They balance at the onset</p>
 <eq>U_g = \frac{4m\zeta\omega_n}{\rho D A_1},</eq>
-<p>proportional to the mass–damping (Scruton) number. Above it the amplitude grows roughly in proportion to
-<m>U</m>, with no upper limit; averaging the square's higher terms gives two stable branches over a range of speeds.
-Iced power lines, tall square towers and bridge decks gallop.</p>
+<p>proportional to the mass–damping (Scruton) number. Above it the swing keeps growing with the wind, roughly in
+proportion to <m>U</m>: unlike vortex-induced vibration below, which limits itself near a diameter, galloping has
+no speed past which it lets go. Averaging the square's higher terms gives two stable swings over a band of speeds,
+with an unstable one between them that divides the starts going to each. Iced power lines, tall square towers and
+bridge decks gallop.</p>
 
 <h3><a name="viv"></a>Vortex-induced vibration</h3>
 <p>A cylinder in a flow sheds vortices alternately from each side at <m>f<sub>s</sub></m> = St <m>U</m>/<m>D</m>
@@ -75,7 +123,8 @@ oscillator <m>q</m> for the wake's lift, driven by the structure's acceleration:
 <a href="page:fluid_page#added-mass">added mass</a>, and <m>ε<sub>w</sub></m> = 0.3, <m>A<sub>w</sub></m> = 12,
 <m>γ</m> = 0.8, <m>C<sub>L0</sub></m> = 0.3 fitted to experiments. Left alone the wake swings at
 <m>Ω<sub>f</sub></m> with <m>q</m> ≈ 2; near <m>f<sub>n</sub></m> the structure's acceleration pulls it into step.
-The amplitude is self-limiting, about a diameter at most, and the lock-in band widens as the mass ratio
+On the page the cylinder needs no tap: the wake sets it going. The amplitude is self-limiting, about a diameter at
+most, and the lock-in band widens as the mass ratio
 <m>m</m>* = <m>m</m>/(<m>ρ</m>π<m>D</m>²/4) falls. Risers, chimneys and cables are protected by helical strakes that
 break up the shedding.</p>
 
@@ -95,11 +144,13 @@ mode's damping crosses zero: the wind feeds a combined bending–torsion motion 
 (<b>coalescence flutter</b>; with no structural damping the two frequencies merge exactly there, into a pair whose
 damping is equal and opposite). Moving the center of mass forward onto the elastic axis (<b>mass balance</b>)
 removes the inertial coupling <m>S</m> and raises the flutter speed, here past divergence, so the section no longer
-flutters at all. Separately, the lift's moment <m>eb</m>·d<m>L</m>/d<m>θ</m> uses up the pitch spring at the
+flutters at all. Past the flutter speed the linear swing grows without end; the page's pitch spring hardens,
+<m>k<sub>θ</sub></m>(<m>θ</m> + <m>βθ</m>³) with <m>β</m> = 10 per rad², and stiffening at a large pitch it pulls
+the modes apart again and holds the motion to a limit cycle. Separately, the lift's moment <m>eb</m>·d<m>L</m>/d<m>θ</m> uses up the pitch spring at the
 <b>divergence</b> speed, a static instability:</p>
 <eq>U_D = \sqrt{\frac{k_\theta}{2\pi\rho b^2 e}}.</eq>
 <p>A plunging section also sees the air come at it at an angle, <m>ḣ</m>/<m>U</m>. Adding it (the
-<b>quasi-steady</b> lift, the page's <i>Lift</i> box),</p>
+<b>quasi-steady</b> lift, which the page leaves out),</p>
 <eq>L = \tfrac{1}{2}\rho U^2\,(2b)\,2\pi\,(\theta + \dot{h}/U),</eq>
 <p>adds a damping, not a stiffness: it damps the plunge, and its moment feeds the pitch from the plunge's
 velocity. That one-way term can make the pitch mode unstable on its own, its frequency still well apart from the
@@ -109,40 +160,46 @@ lags the motion, and the pitch's own rate adds lift and a damping moment. Unstea
 flutters, so design checks use the unsteady model.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
-<p>Each model on the page's defaults.</p>
+<p>Each body on the page's defaults; the readouts land the same numbers.</p>
 <ol>
-<li><b>Van der Pol</b> (1 Hz, <m>ε</m> = 0.2, <m>x<sub>r</sub></m> = 10 mm). At rest <m>ζ</m> = −0.1, so a start
-grows; it settles at 2 × 10 × √0.2 = 8.94 mm.</li>
+<li><b>The block on the belt</b> (1 kg, 400 N/m, 0.5 N·s/m; <m>μ<sub>s</sub></m> = 0.4, <m>μ<sub>k</sub></m> =
+0.25, <m>v<sub>s</sub></m> = 0.05 m/s; the belt at 0.1 m/s). <m>N</m> = 9.81 N, so the friction's slope at the
+belt's speed is −9.81 × 0.15/0.05 × <m>e</m><sup>−2</sup> = −3.98 N·s/m, and <m>ζ</m> = (0.5 − 3.98)/(2√400) =
+−0.087: a tap grows, and the <i>Onset</i> tab lands −0.087. Steady sliding holds the block at 9.81 × 0.2703/400 =
+6.63 mm; the onset speed is 0.05 ln(9.81 × 0.15/(0.5 × 0.05)) = 0.204 m/s. Left to run it settles to stick-slip,
+7.47 mm at 2.92 Hz, below the spring's 3.18 Hz.</li>
 <li><b>Galloping</b> (a 100 mm square, 5 kg/m, 2 Hz, <m>ζ</m> = 0.5 %, air at 1.225 kg/m³). The structure's
 damping is 2 × 5 × 0.005 × 4π = 0.628 N·s/m per meter, so <m>U<sub>g</sub></m> = 4 × 5 × 0.005 × 12.57/(1.225
 × 0.1 × 2.69) = 3.81 m/s. At the default 6 m/s the wind's ½ × 1.225 × 6 × 0.1 × 2.69 = 0.989 beats it, and
 averaging finds three amplitudes: 0.51 <m>D</m> and 1.28 <m>D</m>, stable, with 0.91 <m>D</m> unstable
-between.</li>
-<li><b>Vortex shedding</b> (a 50 mm cylinder, 20 kg/m, 1 Hz, in water). <m>m</m>* = 20/(1000 × π × 0.05²/4) =
-10.2, and <m>m<sub>a</sub></m> = 1.96 kg/m. At <m>U<sub>r</sub></m> = 5.5 the current is 5.5 × 1 × 0.05 =
-0.275 m/s, and the shedding alone would be at 0.2 × 5.5 = 1.1 <m>f<sub>n</sub></m>: inside lock-in, which starts
-near 1/St = 5.</li>
-<li><b>Flutter, at rest</b> (<m>b</m> = 0.15 m, 10 kg/m, <m>x<sub>cg</sub></m> = 0.2, <m>r</m> = 0.5,
+between. A tap at rest grows to the smaller; the page lands 0.50 <m>D</m>.</li>
+<li><b>Vortex shedding</b> (a 50 mm cylinder, 20 kg/m, 1 Hz in water, in a current of 0.25 m/s). <m>m</m>* =
+20/(1000 × π × 0.05²/4) = 10.2, and <m>m<sub>a</sub></m> = 1.96 kg/m. <m>U<sub>r</sub></m> = 0.25/(1 × 0.05) = 5,
+so the shedding alone would be at 0.2 × 5 = 1 <m>f<sub>n</sub></m>: at the start of lock-in, near 1/St. The page
+lands 0.19 <m>D</m> at 0.99 <m>f<sub>n</sub></m>.</li>
+<li><b>The wing, at rest</b> (<m>b</m> = 0.15 m, 10 kg/m, <m>x<sub>cg</sub></m> = 0.2, <m>r</m> = 0.5,
 <m>e</m> = 0.3, plunge 3 Hz, pitch 6 Hz). <m>S</m> = 10 × 0.2 × 0.15 = 0.3 kg·m/m and <m>I</m> = 10 × (0.5 ×
 0.15)² = 0.05625 kg·m²/m, so <m>k<sub>h</sub></m> = 10 × (6π)² = 3553 N/m² and <m>k<sub>θ</sub></m> = 0.05625 ×
 (12π)² = 79.94 N·m/m. The inertia couples them even still: det(<b>K</b> − <m>ω<sub>r</sub></m>²<b>M</b>) = 0 gives
 0.4725<m>ω<sub>r</sub></m>⁴ − 999.3<m>ω<sub>r</sub></m>² + 284 000 = 0, so 2.93 and 6.71 Hz.</li>
-<li><b>Flutter and divergence.</b> <m>U<sub>D</sub></m> = √(79.94/(2π × 1.225 × 0.15² × 0.3)) = 39.2 m/s; in
-steady lift the page finds flutter far sooner, at 20.7 m/s, the two modes at 3.8 and 4.4 Hz (with <m>ζ</m> = 0
-they meet at 4.07 Hz, at 20.9 m/s), and none before divergence with the center of mass on the axis. In
-quasi-steady lift the pitch-like mode goes at 19.1 m/s, the modes still at 3.4 and 5.0 Hz, and at 17.7 m/s with
-the center of mass on the axis.</li>
+<li><b>The wing at its default 15 m/s</b>: a tap rings at 3.15 and 5.77 Hz, both modes still damped
+(<m>ζ</m> = 0.0092 and 0.0135). <m>U<sub>D</sub></m> = √(79.94/(2π × 1.225 × 0.15² × 0.3)) = 39.2 m/s; in
+steady lift flutter comes far sooner, at 20.7 m/s, the two modes at 3.8 and 4.4 Hz (with <m>ζ</m> = 0 they meet at
+4.07 Hz, at 20.9 m/s), and none before divergence with the center of mass on the axis. In quasi-steady lift the
+pitch-like mode goes at 19.1 m/s, the modes still at 3.4 and 5.0 Hz, and at 17.7 m/s with the center of mass on
+the axis.</li>
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these picks a model and sets it up (Things to try, top left).</p>
+<p>Each of these picks a body, sets it up and runs it (Things to try, under the boxes).</p>
 <!--TRIALS-->
 <takeaways>
 <li>Self-excitation is negative damping drawn from a steady source; the rest state loses stability at a Hopf bifurcation.</li>
+<li>Friction falling with the slip is a negative damping below an onset belt speed; the swing grows until the block sticks, and stick-slip follows.</li>
 <li>A nonlinearity sets the size of the limit cycle that follows; averaging the energy per cycle finds it.</li>
 <li>Galloping starts at U<sub>g</sub> ∝ mζ (Den Hartog: dC<sub>L</sub>/dα + C<sub>D</sub> &lt; 0) and grows with the wind; vortex-induced vibration locks in over a band of speeds and limits itself.</li>
 <li>Flutter in steady lift is two modes coupled by the flow, their frequencies closing in until one's damping crosses zero; mass balance raises its speed. How the lift follows the motion changes how a wing flutters.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x zeta omega_n omega_i matrices rho m_a vdp galloping St viv flutter</notation>
-<reading>blevins-fiv dowell</reading>
+<notation>m x zeta omega_n omega_i matrices rho m_a belt vdp galloping St viv flutter</notation>
+<reading>blevins-fiv dowell kinkaid</reading>

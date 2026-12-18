@@ -527,8 +527,8 @@ def _scruton_spec(rng: np.random.Generator) -> Question:
 PROBLEMS = tuple(
     Problem(key, title, "self_excited_page", f"See {page_link('self_excited_page', anchor, section)}.", make)
     for key, title, anchor, section, make in (
-        ("belt-onset", "Where stick-slip stops", "vdp", "Van der Pol", _belt_onset),
-        ("belt-zeta", "A block on a belt", "vdp", "Van der Pol", _belt_zeta),
+        ("belt-onset", "Where stick-slip stops", "friction", "Friction on a belt", _belt_onset),
+        ("belt-zeta", "A block on a belt", "friction", "Friction on a belt", _belt_zeta),
         ("vdp-amplitude", "A limit cycle's size", "vdp", "Van der Pol", _vdp_amplitude),
         ("vdp-growth", "Growing from rest", "hopf", "Hopf bifurcation and limit cycles", _vdp_growth),
         ("galloping-onset", "Galloping's onset", "galloping", "Galloping", _galloping_onset),
@@ -536,7 +536,7 @@ PROBLEMS = tuple(
         ("lock-in", "Where lock-in comes", "viv", "Vortex-induced vibration", _lock_in),
         ("divergence", "Divergence", "flutter", "Flutter", _divergence),
         ("double-eps", "Predict: twice ε", "vdp", "Van der Pol", _double_eps),
-        ("faster-belt", "Predict: a faster belt", "vdp", "Van der Pol", _faster_belt),
+        ("faster-belt", "Predict: a faster belt", "friction", "Friction on a belt", _faster_belt),
         ("heavier", "Predict: a heavier section", "galloping", "Galloping", _heavier),
         ("past-lock-in", "Predict: past lock-in", "viv", "Vortex-induced vibration", _past_lock_in),
         ("coalescence", "Predict: toward flutter", "flutter", "Flutter", _coalescence),

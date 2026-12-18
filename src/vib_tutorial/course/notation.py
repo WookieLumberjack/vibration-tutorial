@@ -2523,6 +2523,16 @@ SYMBOLS = (
         "vdp",
     ),
     Symbol(
+        "belt",
+        "V, v<sub>r</sub>, N, μ<sub>s</sub>, μ<sub>k</sub>, v<sub>s</sub>, V*",
+        "a block on a moving belt: the belt's speed; the slip, the belt's speed past the block's; the normal "
+        "force; the friction coefficient at a standstill and at a fast slip; the slip over which it falls; the "
+        "belt's speed past which steady sliding is stable",
+        "m/s, m/s, N, –, –, m/s, m/s",
+        "self_excited_page",
+        "friction",
+    ),
+    Symbol(
         "galloping",
         "U, D, y, α, C<sub>L</sub>, C<sub>D</sub>, C<sub>Fy</sub>, A<sub>1</sub>, A<sub>3</sub>, A<sub>5</sub>, "
         "A<sub>7</sub>, U<sub>g</sub>, F<sub>y</sub>",
@@ -2545,12 +2555,13 @@ SYMBOLS = (
     ),
     Symbol(
         "flutter",
-        "h, θ, b, e, x<sub>cg</sub>, r, S, I, k<sub>h</sub>, k<sub>θ</sub>, L, U<sub>F</sub>, U<sub>D</sub>",
+        "h, θ, b, e, x<sub>cg</sub>, r, S, I, k<sub>h</sub>, k<sub>θ</sub>, β, L, U<sub>F</sub>, U<sub>D</sub>",
         "a wing's typical section: plunge (down) and pitch (nose up); its semichord; the quarter chord's lead on "
         "the elastic axis and the center of mass's lag behind it, and the radius of gyration, all in semichords; "
         "the static unbalance mx<sub>cg</sub>b and the inertia mr²b² about the axis; the plunge and pitch "
-        "springs; the lift; the flutter and divergence speeds",
-        "m, rad, m, –, –, –, kg·m/m, kg·m²/m, N/m², N·m/m, N/m, m/s, m/s",
+        "springs; how the pitch spring hardens, k<sub>θ</sub>(θ + βθ³); the lift; the flutter and divergence "
+        "speeds",
+        "m, rad, m, –, –, –, kg·m/m, kg·m²/m, N/m², N·m/m, 1/rad², N/m, m/s, m/s",
         "self_excited_page",
         "flutter",
     ),
