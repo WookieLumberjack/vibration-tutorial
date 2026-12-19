@@ -154,3 +154,12 @@ def test_half_power_on_the_default_run(run):
     assert rows["Mean"].zeta > 3 * rows["Exact"].zeta and 100 * rows["Exact"].zeta == pytest.approx(
         quoted("rotor_measurements", "0.62 %"), abs=0.005
     )
+
+
+def test_the_swept_fit_on_the_default_run(run):
+    s, r = run
+    f = v.fit_view(r, s.with_(method=rf.Method.SWEPT, band_lo=2750.0, band_hi=3000.0))
+    both = next(x for x in f.rows if x.leg == "Both legs")
+    assert both.rpm == pytest.approx(2879, abs=1)
+    assert 100 * both.zeta == pytest.approx(quoted("rotor_measurements", "0.62 %"), abs=0.005)
+    assert 100 * f.misfit == pytest.approx(quoted("rotor_measurements", "1.9 %"), abs=0.05)

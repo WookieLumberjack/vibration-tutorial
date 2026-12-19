@@ -11,6 +11,7 @@ import pytest
 
 from vib_tutorial.core import rotor_fits as rf
 from vib_tutorial.core import rotor_measurements as rm
+from vib_tutorial.core import rotor_swept_fit as sf
 from vib_tutorial.core.rotor_builder import Rotor
 from vib_tutorial.course import rotor_measurements_trials as course
 from vib_tutorial.course.rotor_builder_trials import OPENING, OPENING_ROTOR
@@ -133,7 +134,11 @@ def test_a_slow_run_lands_on_the_critical_by_the_mean_of_its_legs():
     _, ev = v.exact(r)
     steady = float(np.abs(ev[:, 1]).max())
     assert up[1] < 0.9 * steady and down[1] < 0.9 * steady
-    means = {m: row(v.fit_view(r, t.with_(method=m)), "Mean") for m in rf.Method if m is not rf.Method.LSCF}
+    means = {
+        m: row(v.fit_view(r, t.with_(method=m)), "Mean")
+        for m in rf.Method
+        if m not in (rf.Method.LSCF, rf.Method.SWEPT)
+    }
     assert all(abs(m.rpm_error) < 0.008 for m in means.values())  # within a fraction of a percent
     zeta = {m: x.zeta for m, x in means.items()}
     assert all(z > 0.0062 for z in zeta.values())
@@ -237,3 +242,33 @@ def test_the_builders_opening_rotor_runs_to_its_sweeps_top():
     c = v.compatible(OPENING.rotor, OPENING.top_rpm)
     assert c.ok and len(c.criticals) >= 4
     assert isinstance(OPENING.rotor, Rotor)
+
+
+def test_the_swept_fit_finds_the_critical_half_power_misses_on_a_fast_run(fast):
+    """The fast trial's band, both halves of the split critical in it: half-power's mean is off in speed and ζ
+    several times high; the swept fit (grown from half-power's one mode to the band's two) lands on the exact
+    critical, each leg and both together."""
+    t, r = fast
+    hp = v.fit_view(r, t)
+    swept = v.fit_view(r, t.with_(method=rf.Method.SWEPT))
+    exact = row(swept, "Exact")
+    assert row(hp, "Mean").zeta > 4 * exact.zeta
+    for leg in ("Run-up", "Coast-down", "Both legs"):
+        assert abs(row(swept, leg).rpm_error) < 1e-3 and abs(row(swept, leg).zeta_error) < 0.1, leg
+    assert len(swept.found) == 2 and swept.misfit < 0.15 and "misses the vectors" in swept.note
+    assert len(swept.fits) == 2 and swept.stabilization  # each leg's model, and LSCF's diagram it started from
+
+
+def test_the_forcing_barely_moves_the_swept_fit_on_a_bowed_shaft():
+    """Round one critical an unbalance's response is a bow's plus a near constant, which the offset takes: each
+    forcing fits the bowed trial's vectors about as well, and gives nearly the same speed and damping."""
+    t = trial("A bowed shaft")
+    r = run(t)
+    fits = {f: v.fit_view(r, t.with_(method=rf.Method.SWEPT, forcing=f)) for f in sf.Forcing}
+    exact = row(fits[sf.Forcing.UNBALANCE], "Exact")
+    for f, fv in fits.items():
+        both = row(fv, "Both legs")
+        assert abs(both.rpm_error) < 1e-3 and abs(both.zeta_error) < 0.03, f
+        assert fv.misfit < 0.03, f
+    misfits = [fv.misfit for fv in fits.values()]
+    assert max(misfits) < 1.5 * min(misfits) and exact.rpm == pytest.approx(2584.4, abs=0.1)

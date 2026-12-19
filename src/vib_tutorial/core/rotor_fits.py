@@ -72,6 +72,7 @@ class Method(enum.Enum):
     PHASE_SLOPE = "Phase slope"
     CIRCLE = "Circle fit"
     LSCF = "LSCF (PolyMAX)"
+    SWEPT = "Swept (run modeled)"  # `core/rotor_swept_fit.py`: needs the legs' ramps, so the page fits it, not `fit`
 
 
 SINGLE = (Method.HALF_POWER, Method.PHASE_SLOPE, Method.CIRCLE)  # one sensor, one mode
@@ -269,6 +270,8 @@ def fit(
     reader's `picks`, if any)."""
     if method is Method.LSCF:
         return lscf(p, sensors, lo, hi, picks)
+    if method is Method.SWEPT:
+        raise ValueError("the swept fit models the run: `rotor_swept_fit.swept`, not one leg's vectors")
     single = {Method.HALF_POWER: half_power, Method.PHASE_SLOPE: phase_slope, Method.CIRCLE: circle}[method]
     return single(p, sensors[0], lo, hi)
 

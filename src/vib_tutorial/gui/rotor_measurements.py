@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+from functools import partial
 
 import numpy as np
 import pyqtgraph as pg
@@ -29,6 +30,7 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core import rotor_fits as rf
 from ..core import rotor_measurements as rm
+from ..core import rotor_swept_fit as sf
 from ..core.rotor_builder import Rotor
 from ..course.rotor_builder_trials import OPENING
 from ..course.rotor_measurements_trials import NOTES_HTML as NOTES_HTML
@@ -61,6 +63,7 @@ from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, set_quie
 from .live_page import LivePage
 from .live_parts import run_row
 from .plots import decimate, thin
+from .recompute import Recompute
 from .rotor_builder_views import WhirlView
 from .scrub import Scrub
 from .theming import add_legend
@@ -105,8 +108,12 @@ TIPS = {
     "bow's and the runout's reading taken off.</p>",
     "integrate": "<p>The pedestals' velocities divided by iΩ: their displacement, to set beside the probes'.</p>",
     "method": "<p>How the critical's speed and damping are worked out from the vectors in the band: half-power, "
-    "the phase's slope, a circle fit on one sensor, or LSCF on one sensor or all.</p>",
-    "every": "<p>LSCF on every sensor at once, one set of poles for all; or only on the sensor shown.</p>",
+    "the phase's slope, a circle fit on one sensor, LSCF on one sensor or all, or the swept fit: each mode modeled "
+    "as the run drove it, at its ramp, read by its tracker, from the modes LSCF or half-power found.</p>",
+    "every": "<p>LSCF or the swept fit on every sensor at once, one set of poles for all; or only on the sensor "
+    "shown.</p>",
+    "forcing": "<p>What the swept fit says drives each mode: an unbalance, growing with Ω²; a bow, the same at every "
+    "speed; or both. On a machine you don't know which: try each.</p>",
     "weight": "<p>The vectors as measured, or divided by Ω²: an unbalance's force grows with Ω², so over Ω² the "
     "response is a frequency response times a constant.</p>",
     "band": "<p>The speeds the fit uses: both 0 for a band round the first critical.</p>",
@@ -121,7 +128,7 @@ POLAR_TIP = (
 )
 FIT_TIP = (
     "<p>The shown sensor's vectors in the band, prepared for the fit (weighted, compensated, integrated as set), "
-    "each leg's over the largest, and LSCF's fitted curve over them.</p>"
+    "each leg's over the largest, and LSCF's or the swept fit's curve over them.</p>"
 )
 STAB_TIP = (
     "<p>LSCF's poles at every model order: filled where a pole stayed put from the order below. Click one to pick "
@@ -247,6 +254,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._handled_at: float | None = None
         self._frames = 0
         self._picks: list[tuple[int, int]] = []
+        self._fit_shown: view.FitView | None = None  # the last fit drawn, kept while the worker makes the next
+        self.fitter = Recompute(self._on_fitted, self)  # the swept fit, off the GUI thread
         self._legs_drawn: tuple = ()
         self._fit: view.FitView | None = None
         self.bindings = Bindings(MeasureState, self)
@@ -365,6 +374,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.method = combo([m.value for m in rf.Method], TIPS["method"])
         self.every = QtWidgets.QCheckBox("Every sensor")
         self.every.setToolTip(TIPS["every"])
+        self.forcing = combo([f.value for f in sf.Forcing], TIPS["forcing"])
         self.weight = combo([m.value for m in rf.Weight], TIPS["weight"])
         self.band_lo = QtWidgets.QDoubleSpinBox()
         self.band_hi = QtWidgets.QDoubleSpinBox()
@@ -396,7 +406,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         fit_tab = QtWidgets.QWidget()
         fv = QtWidgets.QVBoxLayout(fit_tab)
         ftop = FlowLayout()
-        ftop.add(group("Method:", self.method), self.every, group("Weight:", self.weight),
+        self.forcing_group = group("Forcing:", self.forcing)
+        ftop.add(group("Method:", self.method), self.every, self.forcing_group, group("Weight:", self.weight),
                  group("Band:", self.band_lo, "to", self.band_hi))  # fmt: skip
         fv.addLayout(ftop)
         fv.addWidget(self.fit_plot, 3)
@@ -423,7 +434,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         mv.addWidget(self.mac_note)
 
         self.notes = theory(NOTES_HTML)
-        for picker in (self.tracking, self.legs, self.method, self.weight):
+        for picker in (self.tracking, self.legs, self.method, self.forcing, self.weight):
             picker.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.addTab(bode_tab, "Bode && polar")
@@ -451,6 +462,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         b.bind("integrate", self.integrate)
         b.bind("method", self.method, choices=tuple(rf.Method))
         b.bind("every", self.every)
+        b.bind("forcing", self.forcing, choices=tuple(sf.Forcing))
         b.bind("weight", self.weight, choices=tuple(rf.Weight))
         b.bind("band_lo", self.band_lo)
         b.bind("band_hi", self.band_hi)
@@ -524,7 +536,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             self._handled()
             self._reset_run()
             return
-        if field in ("band_lo", "band_hi", "method", "every", "weight", "legs", "tracking"):
+        if field in ("band_lo", "band_hi", "method", "every", "forcing", "weight", "legs", "tracking"):
             self._picks = []
         if field == "sensor":
             self._show_angles()
@@ -789,10 +801,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     def _draw_fit(self) -> None:
         assert self.live is not None, "drawn with a run"
         state = self._state()
-        if self._fit is None:
-            self._fit = view.fit_view(self.live, state, self._picks or None)
-        fv = self._fit
         self.every.setEnabled(state.method not in rf.SINGLE)  # the others fit one sensor
+        self.forcing_group.setVisible(state.method is rf.Method.SWEPT)
+        fv = self._current_fit()
+        if fv is None:
+            self.fit_note.setText("Fitting…")
+            return
         curves = (*fv.data, *fv.fits)
         self._pool(self.fit_plot, self.fit_items, len(curves))
         for item, c in zip(self.fit_items, curves):
@@ -808,7 +822,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         ]  # fmt: skip
         self._stab_keys(fv, spots)
         self.stab_points.setData(spots)
-        self.stab_plot.setVisible(state.method is rf.Method.LSCF)
+        self.stab_plot.setVisible(state.method in (rf.Method.LSCF, rf.Method.SWEPT))
         self.stab_plot.setXRange(*fv.band, padding=0.02)
         self.table.setRowCount(len(fv.rows))
         for r, row in enumerate(fv.rows):
@@ -820,6 +834,31 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.fit_note.setText(
             f"{state.method.value} on {on}, {sig(fv.band[0], 4)} to {sig(fv.band[1], 4)} rpm. {fv.note}".strip()
         )
+
+    def _fit_key(self) -> tuple:
+        """What a fit was made from: the state, the picks and how far the legs had got."""
+        return (self._state(), tuple(self._picks), self._legs_now())
+
+    def _current_fit(self) -> view.FitView | None:
+        """The fit for the controls as they are: worked out here, or, the swept fit (a second or so), asked of the
+        worker, the last one shown meanwhile (None: none yet)."""
+        if self._fit is None and self.live is not None:
+            state = self._state()
+            data = view.fit_data(self.live, state)
+            picks = self._picks or None
+            if state.method is rf.Method.SWEPT:
+                self.fitter.request(partial(_keyed, self._fit_key(), view.fit_from, data, state, picks))
+                return self._fit_shown
+            self._fit = self._fit_shown = view.fit_from(data, state, picks)
+        return self._fit
+
+    def _on_fitted(self, result: tuple) -> None:
+        key, fv = result
+        if key != self._fit_key():  # the controls or the run moved on meanwhile: a newer request is coming
+            return
+        self._fit = self._fit_shown = fv
+        if self.tabs.currentIndex() in (TAB_FIT, TAB_MAC):
+            self._draw_tab()
 
     def _stab_keys(self, fv: view.FitView, spots: list[dict]) -> None:
         """Each point's (order, index into that order's poles), as `rotor_fits.lscf` takes a pick."""
@@ -835,9 +874,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     def _draw_mac(self) -> None:
         assert self.live is not None, "drawn with a run"
         state = self._state()
-        if self._fit is None:
-            self._fit = view.fit_view(self.live, state, self._picks or None)
-        mv = view.mac_view(self.live, state, self._fit.found)
+        fv = self._current_fit()
+        mv = view.mac_view(self.live, state, fv.found if fv is not None else ())
         self._pool(self.mac_plot, self.mac_items, len(mv.curves))
         legend = self.mac_plot.getPlotItem().legend
         if legend is not None:
@@ -857,6 +895,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             for j, m in enumerate(macs):
                 self.mac_table.setItem(r, 1 + j, QtWidgets.QTableWidgetItem(fixed(float(m), 2)))
         self.mac_note.setText(mv.note)
+
+
+def _keyed(key: tuple, job, *args) -> tuple:
+    """A worker's job tagged with what it was made from."""
+    return key, job(*args)
 
 
 def _share(x: float) -> str:

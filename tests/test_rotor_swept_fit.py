@@ -111,3 +111,14 @@ def test_what_it_cannot_fit(fast):
     # the 3801 rpm mode the unbalance at midspan doesn't drive: nothing to fit, its ζ runs to the bound
     fit = sf.swept(both, [0, 1, 2, 3], 3500.0, 4700.0, [(3801.0, 0.04), (4389.0, 0.03)])
     assert "edge" in fit.notes and fit.found[1].zeta == pytest.approx(0.0323, rel=0.1)
+
+
+def test_growing_finds_the_mode_the_start_missed(fast):
+    """From half-power's one mode, the split critical's other half is added where the model misses most."""
+    s, r = fast
+    both = legs(s, r, band=False)
+    one = sf.swept(both, [0, 1, 2, 3], *BAND, [(2900.0, 0.02)])
+    grown = sf.grow(both, [0, 1, 2, 3], *BAND, [(2900.0, 0.02)])
+    assert len(one.found) == 1 and len(grown.found) == 2 and grown.misfit < 0.5 * one.misfit
+    assert sorted(round(f.rpm, -1) for f in grown.found) == [2580.0, 2880.0]
+    assert len(grown.alone) == 2  # each leg's own fit, as the page's rows show

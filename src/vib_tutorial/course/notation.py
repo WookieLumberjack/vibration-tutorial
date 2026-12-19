@@ -3320,6 +3320,15 @@ SYMBOLS = (
         "fits",
     ),
     Symbol(
+        "meas_swept",
+        "w, a<sub>r</sub>, o",
+        "the swept fit's: a mode's 1X response as the run drove it (its response w e<sup>iφ</sup>); mode r's "
+        "coefficient at a sensor; a leg's offset at a sensor",
+        "m/(kg·m), m (µm), m",
+        "rotor_measurements_page",
+        "swept",
+    ),
+    Symbol(
         "meas_times",
         "t<sub>build</sub>, t<sub>cross</sub>",
         "how long a critical's response takes to build up, its decay's time constant; how long a ramp takes to "
