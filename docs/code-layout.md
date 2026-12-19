@@ -171,6 +171,8 @@
   one-revolution DFT and a band tracking filter, and whether a rotor can be run up and measured.
 - `core/rotor_fits.py`: a run-up's 1X vectors fitted over speed: half-power, phase slope, circle fit and
   complex-numerator LSCF on one sensor or all, compared with the exact criticals; complex MAC against speed.
+- `core/rotor_swept_fit.py`: the swept fit: each critical modeled as an oscillator driven as the run drove it
+  (the leg's ramp, its tracker, the 2X image), its speed and damping searched, its coefficients solved linearly.
 - `course/`: the course's content without Qt: its order and links (`links.py`), symbols (`notation.py`),
   reading (`references.py`) and color themes (`style.py`); each page's trials, problems and notes
   (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered and exported (`notes_pages.py`,
