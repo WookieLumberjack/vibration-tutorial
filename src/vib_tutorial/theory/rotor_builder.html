@@ -211,17 +211,20 @@ Response tab draws the run's own points, a revolution each, over the steady curv
 <h3><a name="mesh"></a>How fine a mesh</h3>
 <p>Each element bends as a cubic. That is exact for a static load between nodes but not for a vibrating shaft,
 so a mode needs a few elements per half wave. A mode <m>n</m> of a uniform shaft has <m>n</m> half waves.
-On the opening shaft, pinned, the third pair comes out at 912.7, 893.2, 891.3 and 890.5 Hz with 1, 2, 3 and 6
+On the uniform shaft (Things to try 1), pinned, the third pair comes out at 912.7, 893.2, 891.3 and 890.5 Hz with 1, 2, 3 and 6
 elements per section (4 to 24 in all), against Timoshenko's exact 890.3 Hz. The first pair is within
 0.04 Hz of its exact 101.25 Hz with only 4. The consistent mass keeps every error on the high side, as a
 Rayleigh–Ritz model's must (see <a href="page:rotor_page#beam-elements">Beam finite elements</a>). Three
 elements a section, the page's default, leave the third pair 0.12% high.</p>
 
-<h3><a name="worked-example"></a>Worked example: the opening shaft</h3>
+<h3><a name="worked-example"></a>Worked example: the opening rotor</h3>
 <p>The page opens on a steel shaft 1 m long and 50 mm across (<m>E</m> = 210 GPa, <m>ν</m> = 0.3,
-<m>ρ</m> = 7850 kg/m³). It is four sections of three Timoshenko elements, 13 nodes and 52 DOFs, on stiff
-bearings at its ends, so it is nearly pinned. It waits at rest; its modes table reads 101.3, 401.5 and 891.3 Hz,
-each twice (101.25 Hz to five figures), and its readout 13 nodes, 52 DOFs, 15.41 kg.</p>
+<m>ρ</m> = 7850 kg/m³), four sections of three Timoshenko elements, with a steel disk 300 mm across and 40 mm
+thick at its middle. It stands on springs and dampers at its ends, 20 MN/m and 10 kN·s/m each way, and the disk
+carries an unbalance of 180 g·mm. It waits at rest, heading for 6000 rpm at 500 rpm/s. Its modes table reads
+49.11 Hz, each twice, at <m>ζ</m> = 0.623%, and its readout 13 nodes, 52 DOFs, 37.61 kg. The first six steps take
+the shaft alone, as Things to try 1 sets it: pinned, with no disk. There its modes table reads 101.3, 401.5 and
+891.3 Hz, each twice (101.25 Hz to five figures). The last four put the disk and the springs back.</p>
 <ol>
 <li><b>The section.</b> <m>A<sub>s</sub></m> = 1963.5 mm² and <m>I</m> = 3.068 × 10<sup>−7</sup> m⁴, so
 <m>EI</m> = 64.43 kN·m² and the shaft has 15.41 kg/m, 15.41 kg in all.</li>
@@ -239,10 +242,27 @@ off by more because the correction is only first order, and the exact 890.3 Hz l
 <li><b>The shear parameter.</b> Over one element, 83.3 mm long, <m>γ<sub>s</sub></m> = 0.792: each element is
 stubby. Over the whole span it is 0.0055. Mode <m>n</m> bends over <m>L/n</m>, where <m>γ<sub>s</sub></m> is
 <m>n</m>² times that, which is why shear softens the higher modes most.</li>
-<li><b>The hand.</b> Take the Hand and pull midspan 50 µm up: the page pushes with the force that holds it there,
+<li><b>The hand.</b> In Things to try 1, take the Hand and pull midspan 50 µm up: the page pushes with the force that holds it there,
 153.8 N. That is the shaft's stiffness at midspan, 3.076 MN/m: a pinned beam's bending alone gives
 <m>48EI/L³</m> = 3.093 MN/m, and shear adds <m>L/4κ<sub>s</sub>G<sub>m</sub>A<sub>s</sub></m> to its
 flexibility. Let go and it rings in its first pair, at 101.3 Hz.</li>
+<li><b>The disk.</b> Back on the opening rotor: <m>m = ρπD²t/4</m> = 22.20 kg, a little more than the whole
+shaft's 15.41 kg, and 37.61 kg in all.</li>
+<li><b>Its critical speed.</b> At midspan the disk is Jeffcott's <cite>jeffcott-1919</cite> (see
+<a href="page:rotor_page#classic">The classic case</a>): in the first mode it moves without tilting, so the spin
+hardly moves the mode. The shaft's 3.076 MN/m there is in series with the two springs side by side, 40 MN/m:
+2.856 MN/m. The mass is the disk's and 17/35 of the shaft's, 7.49 kg: 29.68 kg in all. So
+<m>f = √(k/m)/2π</m> = 49.37 Hz, 2962 rpm, against the page's 49.11 Hz and the Campbell tab's critical at
+2948 rpm: the old rule's shape for the shaft's own mass is a little stiffer than its real one.</li>
+<li><b>The unbalance response.</b> At the critical a Jeffcott rotor whirls by <m>me/2ζm</m>: with the page's
+<m>ζ</m> = 0.623%, 486 µm, and the Response tab's steady curve peaks at 480.3 µm at 2948 rpm. Far above it the
+disk turns about its own center of mass, and the whirl tends to <m>me/m</m> = 6.06 µm. At 6000 rpm, 2.04 times
+the critical, it is <m>r²/(r² − 1)</m> of that, 7.99 µm; the page's is 7.88 µm.</li>
+<li><b>The run up.</b> Start runs it up at 500 rpm/s, 52.36 rad/s². The whirl builds with the time constant
+<m>1/ζω<sub>c</sub></m> = 0.52 s, but the ramp crosses the half-power band in <m>2ζω<sub>c</sub>/Ω̇</m> =
+0.07 s (see <a href="page:rotor_page#run-up">Run-up and coast-down</a>). So it never reaches the steady peak:
+the disk's whirl peaks at 250 µm at 3075 rpm, just past the critical, rings down, and settles on the steady
+curve.</li>
 </ol>
 
 <h3><a name="trials"></a>Things to try</h3>

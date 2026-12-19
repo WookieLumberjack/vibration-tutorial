@@ -102,6 +102,7 @@ def test_the_free_bodies_add_up():
     assert total == pytest.approx(body.net.value * np.array(body.net.direction), rel=1e-6, abs=1e-9)
     bearing, what = v.free_body(s.with_(picked=("bearing", 1)), run, v.Display())
     assert bearing is not None and [a.name for a in bearing.arrows] == ["spring", "damper"] and "bearing 2" in what
+
     assert v.body_part(s.with_(picked=("section", 0))) == ("disc", 0)
 
 
@@ -152,3 +153,16 @@ def test_the_trials_open_and_the_modes_table_reads():
         rows = v.mode_rows(t.rotor, t.rpm)
         assert rows and rows[0][0] == "1", t.name
     assert v.probe_at(state()) == OVERHUNG.node_at(OVERHUNG.discs[0].z)
+
+
+def test_a_disk_that_does_not_tilt_has_no_gyroscopic_moment_to_show():
+    """The opening rotor's disk sits at midspan: in its first mode it doesn't tilt, and its moment is rounding,
+    drawn as 0 rather than "3×10⁻⁸ nN·m" (`NEGLIGIBLE_MOMENT`)."""
+    from vib_tutorial.course.rotor_builder_trials import OPENING
+
+    run = v.live(OPENING)
+    assert run is not None
+    run.set_ramp(OPENING.ramp)
+    run.advance(1.0)
+    body, _ = v.free_body(OPENING, run, v.Display())
+    assert body is not None and body.aside[0].value == 0.0 and body.aside[0].label.endswith("= 0 N·m")

@@ -26,6 +26,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import math
+import time
 
 import numpy as np
 import pyqtgraph as pg
@@ -54,6 +55,7 @@ from ..core.rotor_builder import (
 from ..core.rotor_builder_sweep import Sweep
 from ..core.undo import UndoStack
 from ..course.rotor_builder_trials import NOTES_HTML as NOTES_HTML
+from ..course.rotor_builder_trials import OPENING
 from ..course.rotor_builder_trials import PROBLEMS as PROBLEMS
 from ..course.rotor_builder_trials import TRIALS as TRIALS
 from ..course.style import colors, paint
@@ -118,6 +120,7 @@ __all__ = [
 WORKING = "Sweeping to the top speed…"  # a sweep's tab while its result is worked out on the worker
 GRIDS = (0.005, 0.01, 0.025, 0.05, 0.1)  # m
 MODES_AGAIN = 0.03  # the modes' table is worked out again once the speed has moved this share since
+TABLE_EVERY = 0.2  # s, and at most this often: slow, 3 % of the speed passed every frame of a run up from rest
 
 
 TIPS = {
@@ -341,6 +344,7 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
         self._run_time = 0.0
         self._grab_gain = 1.0
         self._table_rpm = -1.0  # the speed the modes' table was worked out at
+        self._table_at = -math.inf  # and when (perf_counter)
         self.edits: UndoStack[Rotor] = UndoStack()  # the rotors before, for Undo and Redo
         self.bindings = Bindings(BuilderState, self)
 
@@ -567,7 +571,7 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
         self.loop = FrameLoop(self, "Rotor builder", self._tick, self._runs, self._sim_t)
         self._on_tool(0)
         self._on_disc_kind(self.disc_kind.currentIndex())
-        self.apply_trial(TRIALS[0].with_(note="", start=Start.REST), keep_history=False)  # at rest until handled
+        self.apply_trial(OPENING, keep_history=False)  # at rest until handled: Start runs it up
         self.apply_theme()
 
     # ------------------------------------------------------------- the state
@@ -987,11 +991,16 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
 
     # ------------------------------------------------------------- the modes: a click starts one
     def _fill_table(self, force: bool = False) -> None:
-        """The modes at the speed now (again only once the speed has moved `MODES_AGAIN` since, or `force`)."""
+        """The modes at the speed now (again only once the speed has moved `MODES_AGAIN` since, at most every
+        `TABLE_EVERY` s; or `force`)."""
         rpm = self.rpm_now
-        if not force and abs(rpm - self._table_rpm) <= MODES_AGAIN * max(self._table_rpm, 100.0):
+        now = time.perf_counter()
+        if not force and (
+            abs(rpm - self._table_rpm) <= MODES_AGAIN * max(self._table_rpm, 100.0)
+            or now - self._table_at < TABLE_EVERY
+        ):
             return
-        self._table_rpm = rpm
+        self._table_rpm, self._table_at = rpm, now
         rows = view.mode_rows(self.rotor, round(rpm, 1))
         m = self.result
         t = self.table
