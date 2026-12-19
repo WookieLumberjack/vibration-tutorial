@@ -13,6 +13,10 @@ or a live edit) the motion's q and q' join the new one (`Assembly.basis`'s `keep
 
 The step is `STEPS_A_TURN` to a revolution, or `STEPS_A_MODE` to the first mode's period if that's shorter, and at
 most `MAX_STEP`: the unbalance's turning and the lower whirls resolved, what the 3D view and the Bode points read.
+At a steady speed it's whole steps of that size, the part of a step left over carried to the next `advance` (as
+`stepping.StepClock` does): fitted to each frame's length instead, every frame's step was new and its maps (a
+matrix exponential) made again, 4 ms a frame on a stubby shaft stepped at 40 us. A ramp's chunks are fitted to the
+ramp: its speed, and so its maps, change chunk by chunk anyway.
 
 What the reader does, and what each does to the run (the interaction logic, here rather than in Qt handlers):
 
@@ -153,6 +157,8 @@ class LiveBuilder(LiveRun):
         self.omega = self.target if at_speed else 0.0
         self.phase = 0.0
         self._t = 0.0
+        self.owed = 0.0  # s asked for and not yet stepped, under a step (at a steady speed)
+        self._swing: tuple[tuple[int, float, float], float] | None = None  # `largest_swing`'s, for its key
         self.model = _model(self.assembly, self._basis_speed(self.target))
         self.z = np.zeros(2 * self.model.r + self.assembly.n_control)
         self.hand = np.zeros(self.assembly.n)
@@ -311,10 +317,14 @@ class LiveBuilder(LiveRun):
         """Run on `duration` s; the steps taken (0 once tripped)."""
         if self.tripped or duration <= 0:
             return 0
-        end = self.t + duration
+        end = self.t + self.owed + duration
         steps = 0
         while self.t < end - 1e-12 and steps < MAX_STEPS and not self.tripped:
-            steps += self._chunk(end, MAX_STEPS - steps)
+            k = self._chunk(end, MAX_STEPS - steps)
+            if k == 0:  # under a step left: owed to the next advance
+                break
+            steps += k
+        self.owed = max(0.0, end - self.t) if steps < MAX_STEPS else 0.0  # past MAX_STEPS the rest is dropped
         return steps
 
     def _chunk(self, end: float, most: int) -> int:
@@ -334,8 +344,13 @@ class LiveBuilder(LiveRun):
             span = min(span, reach, max(SPEED_STEP * w0, SPEED_FLOOR) / self.ramp)
         w_mid = w0 + alpha * span / 2
         h = self._step(max(w_mid, w0 + alpha * span))
-        k = max(1, min(most, math.ceil(span / h - 1e-9)))
-        h = span / k if span / k <= h * (1 + 1e-9) else h
+        if alpha:  # a ramp's chunk, fitted to it
+            k = max(1, min(most, math.ceil(span / h - 1e-9)))
+            h = span / k if span / k <= h * (1 + 1e-9) else h
+        else:  # steady: whole steps of h, the rest owed (the module's docstring)
+            k = min(most, int(span / h + 1e-9))
+            if k == 0:
+                return 0
         Phi, G0, G1 = self._maps(w_mid, h)
         t = self.t + h * np.arange(k + 1)
         tau = t - self.t
@@ -367,6 +382,18 @@ class LiveBuilder(LiveRun):
         self._tracker = RevolutionTracker(tracked)
 
     # ------------------------------------------------------------- what's drawn
+    def largest_swing(self, seconds: float) -> float:
+        """The largest node translation over the record's last `seconds` (m): worked out once a frame, however
+        many panels ask (the side view, the 3D view, the hand's reach), as squares and one root (np.hypot over a
+        stubby shaft's 25,000 samples a second, three times a frame, was 8 ms)."""
+        key = (self.record.size, self._t, seconds)
+        if self._swing is None or self._swing[0] != key:
+            _, y = self.record.window(seconds)
+            n = self.assembly.n // 4
+            x, v = y[:, 2 : 2 + n], y[:, 2 + n : 2 + 2 * n]
+            self._swing = (key, math.sqrt(float((x * x + v * v).max())) if y.size else 0.0)
+        return self._swing[1]
+
     def moments(self) -> np.ndarray:
         """Each shaft element's bending moment at its two ends (n_elements, 2), N·m: the two planes' together."""
         q = self.q
