@@ -824,23 +824,6 @@ def shock_isolation():
     save(w, "shock_isolation")
 
 
-def lesson(attr, trial, name, tab=None):
-    """A page with one of its trials loaded (its readouts printed for the caption)."""
-    w = window()
-    page = getattr(w, attr)
-    w.pages.setCurrentWidget(page)
-    page.load_trial(trial)
-    if tab is not None:
-        page.tabs.setCurrentIndex(tab)
-    settle()
-    from PySide6 import QtWidgets
-
-    for label in page.findChildren(QtWidgets.QLabel):
-        if label.isVisible() and len(label.text()) > 40:
-            print(" ", label.text())
-    save(w, name)
-
-
 def single_oscillator():
     """The live mass after a sweep has built its frequency response, the theory's curve shown over the points."""
     from PySide6 import QtWidgets
@@ -1261,7 +1244,25 @@ def galloping():
 
 
 def active_control():
-    lesson("active_control_page", 2, "active_control")  # non-collocated: spillover
+    """Collocated velocity feedback at the tip: taps landed at four gains on the Damping tab, beside each mode's exact
+    ζ, and the chain caught ringing just after a fifth tap at 20 N·s/m."""
+    from vib_tutorial.course.active_control_trials import TRIALS
+
+    w = window()
+    page = w.active_control_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.load_trial(next(i for i, t in enumerate(TRIALS) if t.name.startswith("Velocity feedback")))
+    for gain in (5.0, 60.0, 200.0, 20.0):
+        page.gain.setValue(gain)
+        page.tap()
+        page.step(8.0)
+    page.tap()
+    page.step(0.3)
+    page._run(False)
+    settle()
+    print(page.readout.text(), page.damping_note.text())
+    save(w, "active_control")
 
 
 def gyroscope():

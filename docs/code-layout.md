@@ -441,7 +441,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Fluid–structure (`fluid_page`): `gui/fluid_structure.py` (#478, live; with `fluid_view.py`, the cylinder and its flow, or the tank); course `fluid_trials` (its trials, problems and notes `theory/fluid_structure.html`), `fluid_structure_figures`; view models `fluid`, `live_fluid` (the cylinder, the held tank or the tank on its structure, stepped by FOH); core `added_mass`, `sloshing`, `beams_plates` (the notes' plate)
   - Self-excited vibration (`self_excited_page`): `gui/self_excited.py` (#478, live; with `self_view.py`, the block on its belt, or the square, the cylinder and its wake, or the wing, on its springs in the flow); course `self_excited_trials` (its trials, problems and notes `theory/self_excited.html`), `self_excited_figures`; view models `self_excited`, `live_self` (the four bodies, stepped by RK4); core `self_excited`
 - Control:
-  - Active control (`active_control_page`): `gui/active_control.py`; view model `live_control` (the chain with its loop, stepped live; its page next, #478); core `active_control`
+  - Active control (`active_control_page`): `gui/active_control.py` (#478, live: the chain with its sensor, actuator and absorber drawn on it); course `active_control_trials` (its trials, problems and notes `theory/active_control.html`), `active_control_figures`; view models `active_control` (the page's state and panels), `live_control` (the chain with its loop, stepped by FOH, saturating at the actuator's limit; a tap's ring split into its poles); core `active_control`
 
 ## Running in a browser (Pyodide)
 

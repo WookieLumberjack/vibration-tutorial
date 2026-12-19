@@ -4,7 +4,7 @@
   `Dot` (a marker moved every frame), `cell` (a table's number), `note_label`/`readout_label`, `StartHint`.
 - The Things to try: `TrialCombo`, `TrialSteps` (◂ ▸), `TrialBox` (the combo, its note and its prediction);
   their Theory list is `trials_text.trials_html`, without Qt.
-- Controls: `Form` (a titled form whose boxes name themselves), `combo`, `set_quietly`, `connect_all`, and
+- Controls: `Form` (a titled form whose boxes name themselves), `combo`, `set_quietly`, and
   `RunButton` (Start / Pause / Resume; a motion's Reset is `layouts.ResetButton`), `ActionToggle` (an action
   that stays on, a drive or a sweep: lit in the force's color while it is, as the Simulation page's force).
 - Layout: `three_panes` (the page's controls, plots and tabs, folded by Present mode), `column`, `stack`,
@@ -18,7 +18,7 @@ TrialCombo and RunButton tests), `test_drag.py` and `test_plots.py` check its pi
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 import pyqtgraph as pg
@@ -632,18 +632,6 @@ def set_quietly(box: QtWidgets.QWidget, value) -> None:
     elif isinstance(box, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox, QtWidgets.QAbstractSlider)):
         box.setValue(value)
     box.blockSignals(False)
-
-
-def connect_all(boxes: Sequence[QtWidgets.QWidget], slot: Callable[[], None]) -> None:
-    """Call `slot` when any of the spin boxes, check boxes or combos changes."""
-    call = weak.call(slot)
-    for box in boxes:
-        if isinstance(box, (QtWidgets.QSpinBox, QtWidgets.QDoubleSpinBox)):
-            box.valueChanged.connect(call)
-        elif isinstance(box, QtWidgets.QAbstractButton):
-            box.toggled.connect(call)
-        elif isinstance(box, QtWidgets.QComboBox):
-            box.currentIndexChanged.connect(call)
 
 
 def marker(size: int = 11, symbol: str = "o", name: str | None = None) -> pg.PlotDataItem:

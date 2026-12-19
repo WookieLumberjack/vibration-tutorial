@@ -125,7 +125,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 
 **[Control](docs/control.md)**
 
-- [Active control](docs/control.md#active-control): velocity feedback, collocation, spillover and actuator lag, against a tuned mass damper
+- [Active control](docs/control.md#active-control): the chain live with a feedback loop on it: velocity or position, collocation, spillover, lag and the actuator's limit, against a tuned mass damper and a skyhook
 
 **Reference**
 

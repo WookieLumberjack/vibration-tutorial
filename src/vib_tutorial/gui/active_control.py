@@ -1,858 +1,953 @@
-"""Active control page: velocity feedback on the Simulation page's chain, collocated or not, against a TMD.
+"""Active control page (#478 Phase 5): the chain running live with a feedback loop on it, tapped, driven or shaken by
+the floor, its gain, sensor, actuator and lag changed as it runs.
 
-Left: the sensor and actuator masses, the gain and the actuator's lag, the disturbance and response masses, and a
-tuned mass damper to compare. Center: the receptance without control, with it, and with the TMD, and each mode's
-damping. Right: the root locus as the gain rises (drag a pole along it to set the gain: `DragDot`s), each mode's damping against the gain, skyhook isolation, and the
-Theory (its figures: course/active_control_figures.py).
+Self-excited vibration showed a force in phase with the velocity feeding the motion; here the reader makes that
+force and chooses its sign. The chain is the Simulation page's, followed when it changes there; on this page it
+runs live with its loop (`view_models/live_control.LiveControl`), m, k and c changed as it runs on its handles and
+in the boxes (this page's copy only). Left: the loop (where it measures and pushes, what it feeds back, the gain,
+the lags, the actuator's limit, on or off), the disturbance (a tap, a sine on a mass, the floor), the picked
+element, then the Things to try (their predictions asked once the reader has handled it) and the spec. Center: the
+chain, its sensor (the diamond above a mass) and actuator (the triangle under one, its push the arrow), the
+absorber; the run's controls and Tap; the watched mass's and the sensor's displacements and the actuator's push;
+the actuator's mass's free body; the readout. Right: Damping (each tap's poles landed against the gain, each mode's
+exact ζ beside them), Root locus (the poles at the gain set, the gains visited, the whole locus; drag a pole along
+it), Response (the receptance or the transmissibility by dwelling or sweeping, against the exact curves) and the
+Theory.
+
+What the page shows is `view_models/active_control.py`'s and `live_control.py`'s; its trials, problems, tips and
+notes are `course/active_control_trials.py`'s (no Qt). The controls are bound to the state (`ControlState`) by
+`bindings.Bindings`, the masses' boxes kept 1-based by hand; the chain is read from the run, so Defaults
+round-trips.
+
+Working on it: `tests/test_control_page.py` (the page live: taps landing points, the spots on the chain, the
+grips, a dwell, a pole dragged, the trials and Defaults), `test_live_control.py` (the Qt-free run),
+`test_control_view.py`, `test_readiness.py`.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import replace
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
-from ..core.active_control import (
-    Controller,
-    closed_loop,
-    frf,
-    max_real,
-    modal_damping_estimate,
-    oscillating_poles,
-    poles,
-    root_locus,
-    skyhook,
-    tmd_for,
-    tracked_damping,
-)
+from ..core.modal import ModalResult
 from ..core.model import ChainSystem
-from ..core.practice import Prediction, Problem, Question, Requirement, at_least, kept, number, pick
-from ..course import active_control_figures
-from ..course.links import load_notes, page_link
-from ..course.style import MAX_DOF, colors
-from ..course.trials_text import trials_html
+from ..course.active_control_trials import (
+    CHAIN_TIP,
+    DAMPING_TIP,
+    FORCES_TIP,
+    LOCUS_TIP,
+    NOTES_HTML,
+    OPENING,
+    PROBLEMS,
+    RESPONSE_TIP,
+    TIPS,
+    TRACE_TIP,
+    TRIALS,
+)
+from ..course.style import MAX_DOF, colors, role
+from ..view_models import active_control as view
+from ..view_models import recorder as rec
+from ..view_models.active_control import FLOOR, KINDS, LAWS, SPEEDS, TAP, ControlState
+from ..view_models.free_body import ArrowScale
+from ..view_models.grips import Grip
+from ..view_models.live_control import damping_point, response_measurement, ring_ready
+from ..view_models.text import fmt
 from ..view_models.text import number as sig
-from . import chain_page, coalesce, settle_plots
+from . import chain_page, coalesce
+from .animation import MASS_WIDTH, MAX_SWING, SPACING
+from .bindings import Bindings
 from .challenge import ChallengeBox
 from .drag import DragDot
-from .lesson import (
-    Form,
-    TrialBox,
-    column,
-    connect_all,
-    mark,
-    marker,
-    note_label,
-    plot,
-    readout_label,
-    set_quietly,
-    stack,
-    theory,
-    three_panes,
-)
+from .frame_loop import FrameLoop
+from .free_body_view import FreeBodyView
+from .layouts import ColumnScroll, FlowLayout, wrapped
+from .lesson import ActionToggle, Form, TrialBox, combo, marker, plot, set_quietly, three_panes
+from .live_label import LiveLabel
+from .live_page import LivePage
+from .live_parts import ChangeMarks, run_row
+from .notes_view import NotesBrowser
+from .plots import SteadyRange, decimate
+from .random_chain_view import RandomChainView
+from .scrub import Scrub
 from .theming import add_legend
+from .transport import Transport
 
-TAB_LOCUS, TAB_GAIN, TAB_SKYHOOK = range(3)
-GAINS = np.concatenate([[0.0], np.geomspace(0.05, 2000.0, 160)])  # N·s/m, for the locus and the damping plot
+__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "ActiveControlPage"]
 
-
-@dataclass(frozen=True)
-class ControlTrial:
-    name: str
-    note: str
-    sensor: int = 4  # 1-based, as shown
-    actuator: int = 4
-    gain: float = 20.0
-    lag_ms: float = 0.0
-    tmd: bool = False
-    tab: int = TAB_GAIN
-    zeta_passive: float = 0.1
-    zeta_sky: float = 0.0
-    inp: int = 4  # 1-based, as shown
-    out: int = 4
-    ratio: float = 0.05
-    masses: tuple[float, ...] = ()  # the chain, element by element; none: the uniform four-mass one
-    springs: tuple[float, ...] = ()
-    dampers: tuple[float, ...] = ()
-    predict: Prediction | None = None  # asked before it runs (Things to try)
-
-    def system(self) -> ChainSystem:
-        if not self.masses:
-            return ChainSystem.uniform(4)
-        return ChainSystem(np.array(self.masses), np.array(self.springs), np.array(self.dampers))
-
-
-TRIALS = (
-    ControlTrial(
-        "Velocity feedback at the tip",
-        "The uniform chain (four 1 kg masses, 400 N/m), a velocity sensor and a force actuator both on m4, "
-        "<m>u</m> = −<m>gẋ<sub>4</sub></m> with <m>g</m> = 20 N·s/m: an active damper to the ground. Every mode gains damping, mode 1 most "
-        "(<m>ζ</m> from 1.7 % to 72 %), and the tip's resonance peak all but disappears. For light gain each mode gains "
-        "Δ<m>ζ</m> = <m>gφ<sub>r</sub></m>(4)²/2<m>ω<sub>r</sub></m>, so the modes that move the tip most are damped most.",
-        tab=TAB_GAIN,
-    ),
-    ControlTrial(
-        "A high gain",
-        "Collocated feedback is stable at any gain, but more isn't better. Mode 1 turns overdamped at about "
-        "26 N·s/m (its curve ends), and the other modes' damping peaks near there and falls again: the actuator "
-        "holds m4 nearly still, and the chain vibrates around it as the chain with m4 fixed, three lightly "
-        "damped modes (2.4, 4.5 and 5.9 Hz at 200 N·s/m). Each curve has an optimum, as a damper between two "
-        "points does.",
-        gain=200.0,
-        tab=TAB_GAIN,
-        predict=Prediction(
-            "Collocated velocity feedback at the tip, its gain raised far past 20 N·s/m. What happens to the higher "
-            "modes' damping?",
-            (
-                "The loop goes unstable",
-                "It stays where it was",
-                "It keeps growing",
-                "It falls again",
-            ),
-            3,
-            why=(
-                'A collocated velocity loop is stable at any gain: it only ever takes energy out.',
-                'Past the optimum the actuator holds m4 almost still, and the chain rings around it with that point fixed: lightly damped again.',
-                "Each mode's damping has an optimum gain. Far past it the actuator pins m4, and the chain rings around it, lightly damped.",
-                '',
-            ),
-        ),
-    ),
-    ControlTrial(
-        "Sensor and actuator apart",
-        "Sensor on <m>m<sub>1</sub></m>, actuator on <m>m<sub>4</sub></m>, <m>g</m> = 20 N·s/m. In mode 1 the two move together, so mode 1 is damped; in "
-        "mode 2 they move against each other, so the feedback pushes with the motion: the estimate takes 0.17 "
-        "off mode 2's <m>ζ</m> of 0.05, and exactly its <m>ζ</m> is −0.10. The chain is unstable from g = 6.1 N·s/m. Control "
-        "designed for one mode spills over into the others.",
-        sensor=1,
-        actuator=4,
-        gain=20.0,
-        tab=TAB_LOCUS,
-        predict=Prediction(
-            'Velocity measured at m1, the force on m4, g = 20 N·s/m. What does the loop do?',
-            (
-                "It damps mode 1 only, the rest unchanged",
-                "It damps every mode",
-                "It goes unstable",
-            ),
-            2,
-            why=(
-                'It does damp mode 1, but in mode 2 m1 and m4 move against each other, so the force feeds that mode, past its damping from 6.1 N·s/m.',
-                'Measured at m1 and pushed at m4, the force works against the motion only where they move together; in mode 2 they move against each other, and it feeds that mode.',
-                '',
-            ),
-        ),
-    ),
-    ControlTrial(
-        "Actuator lag",
-        "Back to collocated, but the sensor filter and the actuator each lag by <m>τ</m> = 20 ms. At high frequency the "
-        "two lags turn the force by 180°, and the feedback that damped now feeds the motion: the loop is unstable "
-        "above 96 N·s/m (with 10 ms, 200). Every real loop has lag, so collocation alone doesn't guarantee "
-        "stability.",
-        lag_ms=20.0,
-        gain=100.0,
-        tab=TAB_LOCUS,
-        predict=Prediction(
-            "Collocated again, but the sensor filter and the actuator each lag by 20 ms. Is the loop stable at any "
-            "gain?",
-            (
-                "Yes: a collocated loop always is",
-                "No: above some gain it goes unstable",
-            ),
-            1,
-            why=(
-                'Only without lag. The two 20 ms lags turn the force by 180° at high frequency, and the feedback feeds the motion: unstable above 96 N·s/m.',
-                '',
-            ),
-        ),
-    ),
-    ControlTrial(
-        "Active against a tuned mass damper",
-        "A Den Hartog tuned mass damper at m4 with 5 % of mode 1's modal mass there (116 g) cuts the tip's "
-        "receptance peak from 0.26 to 0.051 m/N. Collocated velocity feedback does the same with 2.3 N·s/m, and "
-        "10 times that does much better and damps every mode, not just the one it's tuned to; but it needs "
-        "power, a sensor and a stable loop.",
-        gain=2.3,
-        tmd=True,
-        tab=TAB_GAIN,
-    ),
-    ControlTrial(
-        "Skyhook isolation",
-        "A machine on a mount over a vibrating floor (Skyhook tab). A passive damper (<m>ζ</m> = 0.1) trades the "
-        "resonance peak (5.1) against isolation above √2 <m>f<sub>n</sub></m> (at 5 <m>f<sub>n</sub></m>: 0.059). A "
-        "skyhook damper, pushing against an inertial frame through an actuator that feeds back the mass's "
-        "absolute velocity, has neither problem: <m>ζ<sub>sky</sub></m> = 0.5 caps the peak at 1.15 and keeps the "
-        "−40 dB/decade roll-off (0.041 at 5 <m>f<sub>n</sub></m>).",
-        tab=TAB_SKYHOOK,
-        zeta_passive=0.1,
-        zeta_sky=0.5,
-        predict=Prediction(
-            "A machine on a mount over a vibrating floor, its passive damper raised from ζ = 0.1 to 0.5. What happens"
-            " to the isolation at 5 times its natural frequency?",
-            (
-                "It stays the same",
-                "It gets better",
-                "It gets worse",
-            ),
-            2,
-            why=(
-                "Above √2 f<sub>n</sub> the damper's force grows with the damping, so more of the floor's motion comes through.",
-                "Damping helps only near resonance. Above √2 f<sub>n</sub> the damper to the floor carries the floor's motion through, more of it the more damping.",
-                '',
-            ),
-        ),
-    ),
-)
-
-# ------------------------------------------------------------------ practice problems
-# Each question's numbers are printed round, and its answer is worked from them as printed.
-TWO_PI = 2.0 * math.pi
-UNIFORM = dict(masses=(1.0,) * 4, springs=(400.0,) * 4, dampers=(2.0,) * 4)
-SPEC_GAINS = np.geomspace(0.1, 2000.0, 300)
-
-
-def _least_damped(system: ChainSystem, ctrl: Controller) -> float:
-    """The closed loop's least damped oscillating pole's ζ; −inf if the loop is unstable."""
-    A = closed_loop(system, ctrl)[0]
-    if max_real(A) >= 0:
-        return -math.inf
-    return min((p.zeta for p in oscillating_poles(A)), default=math.inf)
-
-
-def _one_mass(rng: np.random.Generator) -> Question:
-    m, k = pick(rng, (1, 2, 5, 10)), pick(rng, (100, 400, 1000, 4000))
-    g = pick(rng, (2, 5, 10, 20))
-    zeta = g / (2 * math.sqrt(k * m))
-    return Question(
-        f"A {sig(m, 6)} kg mass on a {sig(k, 6)} N/m spring, undamped, with a velocity sensor and a force actuator on it: "
-        f"u = −g ẋ with g = {sig(g, 6)} N·s/m. What damping ratio does the loop give it?",
-        100 * zeta,
-        f"Collocated velocity feedback is a damper of c = g to the ground: ζ = g/2√(km) = {sig(g, 6)}/(2√({number(k * m)})) "
-        f"= {number(100 * zeta)} %.",
-        unit="%",
-        setup=dict(masses=(m,), springs=(k,), dampers=(0.0,), sensor=1, actuator=1, gain=g, inp=1, out=1, tab=TAB_GAIN),
-    )
-
-
-def _modal_estimate(rng: np.random.Generator) -> Question:
-    a = int(pick(rng, (1, 2, 4)))
-    r = int(pick(rng, (1, 2, 3, 4)))
-    g = pick(rng, (0.5, 1, 2, 5))
-    w, phi = ChainSystem.uniform(4).modes("rad/s")
-    f, shape = round(float(w[r - 1]) / TWO_PI, 3), round(abs(float(phi[a - 1, r - 1])), 3)
-    dz = g * shape * shape / (2 * TWO_PI * f)
-    return Question(
-        f"The uniform chain (four 1 kg masses, 400 N/m): mode {r} is at {sig(f, 6)} Hz, and its mass-normalized shape is "
-        f"{sig(shape, 6)} at m{a} (in kg<sup>−½</sup>). Collocated velocity feedback at m{a}, g = {sig(g, 6)} N·s/m: how much "
-        f"damping does mode {r} gain, by the light-gain estimate?",
-        100 * dz,
-        f"Δζ<sub>r</sub> = g φ<sub>r</sub>(a)²/2ω<sub>r</sub> = {sig(g, 6)} × {sig(shape, 6)}²/(2 × 2π × {sig(f, 6)}) = "
-        f"{number(100 * dz)} %: the modes that move m{a} most gain most.",
-        unit="%",
-        setup=dict(**UNIFORM, sensor=a, actuator=a, gain=g, tab=TAB_GAIN),
-    )
-
-
-def _spillover(rng: np.random.Generator) -> Question:
-    sensor = int(pick(rng, (1, 2)))
-    g = pick(rng, (2, 5, 10, 20))
-    w, phi = ChainSystem.uniform(4).modes("rad/s")
-    f = round(float(w[1]) / TWO_PI, 3)
-    ps, pa = round(float(phi[sensor - 1, 1]), 3), round(float(phi[3, 1]), 3)
-    loss = -g * ps * pa / (2 * TWO_PI * f)
-    return Question(
-        f"The uniform chain's mode 2 is at {sig(f, 6)} Hz, its mass-normalized shape {sig(ps, 6)} at m{sensor} and {sig(pa, 6)} at m4. "
-        f"Velocity measured at m{sensor} is fed back as a force on m4, g = {sig(g, 6)} N·s/m. By how much does the light-gain "
-        "estimate lower mode 2's damping ratio?",
-        100 * loss,
-        f"Δζ = g φ(a)φ(s)/2ω = {sig(g, 6)} × ({sig(pa, 6)}) × {sig(ps, 6)}/(2 × 2π × {sig(f, 6)}) = −{number(100 * loss)} %: in mode 2 the two "
-        "masses move against each other, so the force pushes with m4's motion and feeds the mode energy (spillover).",
-        unit="%",
-        setup=dict(**UNIFORM, sensor=sensor, actuator=4, gain=g, tab=TAB_LOCUS),
-    )
-
-
-def _den_hartog(rng: np.random.Generator) -> Question:
-    mu = pick(rng, (0.01, 0.02, 0.05, 0.1))
-    zeta = math.sqrt(3 * mu / (8 * (1 + mu) ** 3))
-    return Question(
-        f"A tuned mass damper with {sig(mu, 6)} of its mode's modal mass. What damping ratio does Den Hartog's tuning give "
-        "it?",
-        100 * zeta,
-        f"ζ = √(3μ/8(1 + μ)³) = √(3 × {sig(mu, 6)}/(8 × {number((1 + mu) ** 3, 4)})) = {number(100 * zeta)} %, with the "
-        f"absorber tuned to f/(1 + μ) = {number(1 / (1 + mu), 4)} f.",
-        unit="%",
-        setup=dict(**UNIFORM, tmd=True, ratio=mu, gain=0.0),
-    )
-
-
-def _skyhook(rng: np.random.Generator) -> Question:
-    zs, r = pick(rng, (0.2, 0.5, 0.7, 1)), pick(rng, (1, 2, 3, 5))
-    t = float(skyhook(np.array([r]), 0.1, zs)[1][0])
-    return Question(
-        f"A machine on a spring mount, with a skyhook damper of ζ<sub>sky</sub> = {sig(zs, 6)}. Leaving out its passive damper, what "
-        f"is its transmissibility from the floor at {sig(r, 6)} times its natural frequency?",
-        t,
-        f"|X/Y| = 1/|1 − r² + 2iζr| = 1/√(({number(1 - r * r)})² + ({number(2 * zs * r)})²) = {number(t)}: the "
-        "skyhook damper pushes against the sky, so it never carries the floor's motion through.",
-        setup=dict(zeta_passive=0.1, zeta_sky=zs, tab=TAB_SKYHOOK),
-    )
-
-
-def _lag_phase(rng: np.random.Generator) -> Question:
-    tau, f = pick(rng, (5, 10, 20)), pick(rng, (5, 10, 20, 50))
-    phase = 2 * math.degrees(math.atan(TWO_PI * f * tau / 1000))
-    return Question(
-        f"A loop has two first-order lags, each τ = {sig(tau, 6)} ms. How far do they turn the feedback's phase at {sig(f, 6)} Hz?",
-        phase,
-        f"Each lag 1/(1 + iωτ) turns it by arctan(ωτ) = arctan(2π × {sig(f, 6)} × {sig(tau / 1000, 6)}) = "
-        f"{number(phase / 2)}°, so the two by {number(phase)}°. Near 180° the force that should oppose the velocity "
-        "helps it.",
-        unit="°",
-        tolerance=0.01,
-        setup=dict(**UNIFORM, lag_ms=tau, gain=100.0, tab=TAB_LOCUS),
-    )
-
-
-def _too_much_gain(rng: np.random.Generator) -> Question:
-    return Question(
-        "Collocated velocity feedback at the uniform chain's tip: the gain is raised from 20 to 2000 N·s/m. What "
-        "happens to the higher modes' damping?",
-        0,
-        "It falls again: the actuator holds m4 nearly still, and the chain vibrates round it as the chain with m4 "
-        "fixed, lightly damped. Each mode's damping has an optimal gain, as a damper's does.",
-        choices=("It falls again", "It keeps growing", "It stays where it was at 20 N·s/m", "The loop goes unstable"),
-        why=(
-            "",
-            "At a very high gain the actuator holds m4 nearly still, and the chain vibrates round it, lightly "
-            "damped: each mode's damping has an optimal gain.",
-            "The damping does change with the gain: it rises to an optimum, then falls as the actuator pins m4.",
-            "Collocated velocity feedback with no lag only takes energy out, at any gain: it can't go unstable.",
-        ),
-        setup=dict(**UNIFORM, gain=2000.0, tab=TAB_GAIN),
-        predict=True,
-    )
-
-
-def _non_collocated(rng: np.random.Generator) -> Question:
-    return Question(
-        "The uniform chain: velocity measured at m1, the force on m4, g = 20 N·s/m. What does the loop do?",
-        0,
-        "It goes unstable (from 6.1 N·s/m): in mode 2 m1 and m4 move against each other, so the force feeds mode 2 "
-        "energy faster than its damping takes it out.",
-        choices=("It goes unstable", "It damps every mode", "It damps mode 1 only, the rest unchanged"),
-        why=(
-            "",
-            "Measured at m1 and pushed at m4, the force works against the motion only where they move together; in "
-            "mode 2 they move against each other, and it feeds that mode.",
-            "It does damp mode 1, but in mode 2 m1 and m4 move against each other, so the force feeds that mode, "
-            "past its damping from 6.1 N·s/m.",
-        ),
-        setup=dict(**UNIFORM, sensor=1, actuator=4, gain=20.0, tab=TAB_LOCUS),
-        predict=True,
-    )
-
-
-def _lagged(rng: np.random.Generator) -> Question:
-    return Question(
-        "Collocated velocity feedback at the uniform chain's tip, g = 100 N·s/m, with two 20 ms lags in the loop. "
-        "Stable?",
-        0,
-        "No: above 96 N·s/m the two lags turn the force far enough at a high mode that it feeds the motion. "
-        "Collocation alone doesn't guarantee stability; lag limits the gain.",
-        choices=("No, it's unstable", "Yes: collocated loops are stable at any gain"),
-        why=(
-            "",
-            "Collocation guarantees stability only with no lag in the loop: two 20 ms lags turn the force at a high "
-            "mode until it feeds the motion, above 96 N·s/m.",
-        ),
-        setup=dict(**UNIFORM, gain=100.0, lag_ms=20.0, tab=TAB_LOCUS),
-        predict=True,
-    )
-
-
-def _passive_damping(rng: np.random.Generator) -> Question:
-    low, high = skyhook(np.array([5.0]), 0.1, 0.0)[0][0], skyhook(np.array([5.0]), 0.5, 0.0)[0][0]
-    return Question(
-        "A passive isolator's damper (to the floor) goes from ζ = 0.1 to 0.5. What happens to its transmissibility at "
-        "5 times its natural frequency?",
-        0,
-        f"It gets worse, {number(float(low))} to {number(float(high))}: above √2 f<sub>n</sub> the damper carries the "
-        "floor's motion through. A skyhook damper doesn't.",
-        choices=("It gets worse", "It gets better", "It stays the same"),
-        why=(
-            "",
-            "Damping helps only near resonance. Above √2 f<sub>n</sub> the damper to the floor carries the floor's "
-            "motion through, more of it the more damping.",
-            "Above √2 f<sub>n</sub> the damper's force grows with the damping, so more of the floor's motion comes "
-            "through.",
-        ),
-        setup=dict(zeta_passive=0.5, zeta_sky=0.0, tab=TAB_SKYHOOK),
-        predict=True,
-    )
-
-
-def _gain_spec(rng: np.random.Generator) -> Question:
-    a = int(pick(rng, (2, 4)))
-    lag = pick(rng, (0, 5, 10))  # ms
-    system = ChainSystem(np.array(UNIFORM["masses"]), np.array(UNIFORM["springs"]), np.array(UNIFORM["dampers"]))
-    z = np.array([_least_damped(system, Controller(a - 1, a - 1, float(g), lag / 1000)) for g in SPEC_GAINS])
-    best = int(np.argmax(z))
-    target = round(0.9 * float(z[best]), 3)
-    design = round(float(SPEC_GAINS[best]), 2)
-    window = SPEC_GAINS[z >= target]
-
-    def goal(t: ControlTrial):
-        system = t.system()
-        n = system.n
-        ctrl = Controller(min(t.sensor, n) - 1, min(t.actuator, n) - 1, t.gain, t.lag_ms / 1000)
-        least = _least_damped(system, ctrl)
-        return (
-            Requirement(
-                "The uniform four-mass chain", f"{n} masses", n == 4 and system.same_as(ChainSystem.uniform(4))
-            ),
-            kept("The sensor's mass", t.sensor, a),
-            kept("The actuator's mass", t.actuator, a),
-            kept("The lags", t.lag_ms, lag, "ms")
-            if lag
-            else Requirement("No lag", f"{number(t.lag_ms)} ms", t.lag_ms == 0),
-            Requirement("Stable", "yes" if math.isfinite(least) else "no", math.isfinite(least)),
-            at_least("The least damped mode's ζ", 100 * least, 100 * target, "%"),
-        )
-
-    lagged = f", with two {sig(lag, 6)} ms lags in the loop" if lag else ""
-    return Question(
-        f"The uniform chain (four 1 kg masses, 400 N/m, 2 N·s/m dampers), collocated velocity feedback at m{a}{lagged}. "
-        f"Choose the gain so that every mode still oscillating has ζ ≥ {number(100 * target)} %.",
-        0,
-        f"Too little gain leaves mode 1 lightly damped; too much pins m{a}, and the chain vibrates round it, lightly "
-        f"damped again. The least damped mode's ζ peaks at {number(100 * float(z[best]))} % near g = {number(design)} "
-        f"N·s/m; anything from about {number(float(window.min()))} to {number(float(window.max()))} N·s/m meets it.",
-        setup=dict(**UNIFORM, sensor=a, actuator=a, gain=0.5, lag_ms=float(lag), tab=TAB_GAIN),
-        goal=goal,
-        design=dict(**UNIFORM, sensor=a, actuator=a, gain=design, lag_ms=float(lag), tab=TAB_GAIN),
-    )
-
-
-PROBLEMS = tuple(
-    Problem(key, title, "active_control_page", f"See {page_link('active_control_page', anchor, section)}.", make)
-    for key, title, anchor, section, make in (
-        ("one-mass", "An active damper", "feedback", "Feedback", _one_mass),
-        ("modal-estimate", "A mode's added damping", "feedback", "Feedback", _modal_estimate),
-        ("spillover", "Spillover", "collocation", "Collocation and spillover", _spillover),
-        ("den-hartog", "A TMD's damping", "tmd", "Active or passive?", _den_hartog),
-        ("skyhook", "Skyhook isolation", "skyhook", "Skyhook", _skyhook),
-        ("lag-phase", "Two lags' phase", "lag", "Lag", _lag_phase),
-        ("too-much-gain", "Predict: too much gain", "feedback", "Feedback", _too_much_gain),
-        (
-            "non-collocated",
-            "Predict: sensor and actuator apart",
-            "collocation",
-            "Collocation and spillover",
-            _non_collocated,
-        ),
-        ("lagged", "Predict: a lagging loop", "lag", "Lag", _lagged),
-        ("passive-damping", "Predict: more passive damping", "skyhook", "Skyhook", _passive_damping),
-        ("gain-spec", "Spec: the gain", "feedback", "Feedback", _gain_spec),
-    )
-)
-
-TIPS = {
-    "dof": "<p>The number of masses: the same chain as the Simulation page.</p>",
-    "sensor": "<p>The mass whose velocity is measured.</p>",
-    "actuator": "<p>The mass the actuator pushes on (against the ground).</p>",
-    "gain": "<p>u = −g ẋ<sub>sensor</sub>: the gain g, in N·s/m (a damper's units).</p>",
-    "lag": "<p>The time constant of each of two first-order lags in the loop (sensor filter and actuator). 0: "
-    "ideal.</p>",
-    "inp": "<p>Where the disturbing force acts, for the receptance plot.</p>",
-    "out": "<p>Where the response is measured, for the receptance plot.</p>",
-    "tmd": "<p>Hang a Den Hartog tuned mass damper on the actuator's mass, tuned to mode 1, instead of the "
-    "control (dashed curve).</p>",
-    "ratio": "<p>The absorber's mass, as a fraction of mode 1's modal mass at that mass.</p>",
-    "zp": "<p>The passive mount's damping ratio (a damper to the floor).</p>",
-    "zs": "<p>The skyhook damper's ratio (a force −c ẋ against an inertial frame).</p>",
+DASH = QtCore.Qt.PenStyle.DashLine
+DOT = QtCore.Qt.PenStyle.DotLine
+GRIPS = {
+    "mass": Grip("mass", 0.001, 1e5, per=0.4),
+    "stiffness": Grip("stiffness", 0.01, 1e9, per=0.3),
+    "damping": Grip("damping", 0.0, 1e7, per=0.3, zero_below=0.002),
 }
-FRF_TIP = "<p>The receptance from the disturbance to the response: open loop, closed loop, and with the TMD.</p>"
-LOCUS_TIP = (
-    "<p>The closed-loop poles as the gain rises from 0 (open dots) to 2000 N·s/m; the large dots are at "
-    "the gain set: drag one along its locus to set the gain. Right of Re = 0 is unstable.</p>"
-)
-GAIN_TIP = (
-    "<p>Each mode's damping ratio against the gain (followed by continuity); the dotted line is the gain set.</p>"
-)
-SKY_TIP = "<p>Transmissibility from floor to machine: passive damper, skyhook, and both.</p>"
-
-NOTES_HTML = load_notes("active_control", figures=active_control_figures.FIGURES, trials=trials_html(TRIALS))
+SPOT_R = 0.07  # a sensor's or actuator's spot's reach, in view units
+MEASURE_EVERY = 0.25  # s of run between dwell measurements
+ABSORBER = 0.16  # the absorber's side, in view units
+POLES_SHOWN = 12  # the most poles the locus drags (a chain of 8 with an absorber and two lags has 11 oscillating)
 
 
-class ActiveControlPage(QtWidgets.QWidget):
-    """Controls on the left, the receptances in the center, the locus and damping on the right."""
+class ControlChainView(RandomChainView):
+    """The chain running, its handles, a sensor spot above each mass (a diamond, filled at the sensor) and an
+    actuator spot under each (a triangle, filled at the actuator, its push drawn from it), and the absorber set on
+    its mass. A click on
+    a spot signals `sensor_moved(i)` or `actuator_moved(i)`; a click on a mass, `tapped(i)`."""
+
+    sensor_moved = QtCore.Signal(int)
+    actuator_moved = QtCore.Signal(int)
+    tapped = QtCore.Signal(int)
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        self.sensor_on = pg.PlotDataItem(pen=None, symbol="d", symbolSize=13)
+        self.sensor_off = pg.PlotDataItem(pen=None, symbol="d", symbolSize=11)
+        self.actuator_on = pg.PlotDataItem(pen=None, symbol="t1", symbolSize=13)
+        self.actuator_off = pg.PlotDataItem(pen=None, symbol="t1", symbolSize=11)
+        self.absorber_link = pg.PlotDataItem()
+        self.absorber_box = QtWidgets.QGraphicsRectItem()
+        self._sensor = self._actuator = 0
+        self._absorber: float | None = None
+        self._limited = False
+        self._loop_spots: dict[str, list[tuple[float, float]]] = {"sensor": [], "actuator": []}
+        super().__init__(parent)
+        for item in (self.sensor_off, self.sensor_on, self.actuator_off, self.actuator_on, self.absorber_link):
+            self.addItem(item)
+            item.setZValue(9)
+        self.addItem(self.absorber_box)
+        self.absorber_box.setZValue(9)
+        self.setAccessibleName("The chain with its loop: the sensor, the actuator and its push")
+
+    def apply_theme(self) -> None:
+        super().apply_theme()
+        self.sensor_on.setSymbolBrush(pg.mkBrush(colors.strong))
+        self.sensor_on.setSymbolPen(pg.mkPen(colors.background, width=1))
+        self.sensor_off.setSymbolBrush(None)
+        self.sensor_off.setSymbolPen(pg.mkPen(colors.grey, width=1))
+        self.actuator_on.setSymbolBrush(pg.mkBrush(colors.force))
+        self.actuator_on.setSymbolPen(pg.mkPen(colors.background, width=1))
+        self.actuator_off.setSymbolBrush(None)
+        self.actuator_off.setSymbolPen(pg.mkPen(colors.grey, width=1))
+        self.absorber_link.setPen(pg.mkPen(colors.structure, width=1.5))
+        self.absorber_box.setPen(pg.mkPen(colors.structure, width=1.5))
+        self.absorber_box.setBrush(pg.mkBrush(colors.background))
+
+    def set_loop(self, sensor: int, actuator: int, absorber: float | None, limited: bool) -> None:
+        self._sensor, self._actuator, self._absorber, self._limited = sensor, actuator, absorber, limited
+
+    def update_state(self, x, peak, force, force_target, force_scale, ground=0.0) -> None:
+        super().update_state(x, peak, force, force_target, force_scale, ground)
+        if self._force_text.isVisible():  # the push drawn from the actuator's triangle, under its mass
+            xc = float(self._centers[force_target])
+            y = -self._height(force_target) / 2 - 0.09
+            tip = xc + np.sign(force) * 0.45 * SPACING * min(1.0, abs(force) / force_scale)
+            self._force_shaft.setData([xc, tip], [y, y])
+            self._force_head.setPos(tip, y)
+            self._force_text.setAnchor((0.5, 0.0))
+            self._force_text.setPos(xc, y - 0.07)
+            self._force_text.setText(f"u = {sig(force, plus=True)} N" + (" (its limit)" if self._limited else ""))
+        self._loop_spots = {
+            "sensor": [(float(c), self._height(i) / 2 + 0.09) for i, c in enumerate(self._centers)],
+            "actuator": [(float(c), -self._height(i) / 2 - 0.09) for i, c in enumerate(self._centers)],
+        }
+        for name, on_item, off_item, at in (
+            ("sensor", self.sensor_on, self.sensor_off, self._sensor),
+            ("actuator", self.actuator_on, self.actuator_off, self._actuator),
+        ):
+            spots = self._loop_spots[name]
+            on = [at] if at < len(spots) else []
+            off = [i for i in range(len(spots)) if i not in on]
+            on_item.setData([spots[i][0] for i in on], [spots[i][1] for i in on])
+            off_item.setData([spots[i][0] for i in off], [spots[i][1] for i in off])
+        a = self._actuator
+        hung = self._absorber is not None and a < len(self._centers)
+        self.absorber_box.setVisible(hung)
+        self.absorber_link.setVisible(hung)
+        if hung:
+            assert self._absorber is not None, "hung"
+            xc = (a + 1) * SPACING + self.gain * self._absorber
+            base = self._height(a) / 2 + 0.18  # set on its mass, as a tuned mass damper on a roof
+            self.absorber_box.setRect(QtCore.QRectF(xc - ABSORBER / 2, base, ABSORBER, ABSORBER))
+            mass_x = float(self._centers[a]) + MASS_WIDTH / 4
+            self.absorber_link.setData([mass_x, xc], [self._height(a) / 2, base])
+
+    def spot(self, name: str, i: int) -> QtCore.QPointF:
+        """Where a handle or a loop's spot is, in view coordinates (tests click them)."""
+        if name in self._loop_spots:
+            x, y = self._loop_spots[name][i]
+            return QtCore.QPointF(x, y)
+        return super().spot(name, i)
+
+    def grab_at(self, pos: QtCore.QPointF) -> object | None:
+        for name, spots in self._loop_spots.items():
+            for i, (x, y) in enumerate(spots):
+                if (pos.x() - x) ** 2 + (pos.y() - y) ** 2 <= SPOT_R**2:
+                    return (name, i)
+        return super().grab_at(pos)
+
+    def _take(self, what: object, pos: QtCore.QPointF) -> None:
+        if isinstance(what, tuple) and what[0] in self._loop_spots:
+            return
+        super()._take(what, pos)
+
+    def _pull(self, pos: QtCore.QPointF) -> None:
+        what = self.held
+        if isinstance(what, tuple) and what[0] in self._loop_spots:
+            return
+        super()._pull(pos)
+
+    def _let_go(self, what: object) -> None:
+        if isinstance(what, tuple) and what[0] == "sensor":
+            self.sensor_moved.emit(what[1])
+            return
+        if isinstance(what, tuple) and what[0] == "actuator":
+            self.actuator_moved.emit(what[1])
+            return
+        if isinstance(what, tuple) and what[0] == "pick":
+            self.tapped.emit(what[1])
+        super()._let_go(what)
+
+
+class ActiveControlPage(QtWidgets.QWidget, LivePage):
+    """The loop, the disturbance and the picked element on the left; the chain, its traces and its free body in
+    the center; the Damping, Root locus, Response and Theory tabs on the right."""
+
+    PLAYED_AFTER = 3.0
+    STEP = 0.05
 
     dof_requested = QtCore.Signal(int)
-    system_requested = QtCore.Signal(object)
     edit_parameters = QtCore.Signal()
+    system_requested = QtCore.Signal(object)
+
+    def transport(self) -> Transport:
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.system = ChainSystem.uniform(4)
-        self._dirty = True
+        self.running = False
+        self._handled_at: float | None = None
+        self._grip_start = 0.0
+        self._loading = False
+        self._measured_at = -1.0
+        self._landed_at = -1.0  # the tap (its change's time) whose ring has landed
+        self._trail: list[float] = []
+        self._trail_key: object = None
+        self._locus_drawn: object = None
+        self.landed = view.Landed()
+        self.recorder = rec.Recorder()
+        self.sweep: rec.Sweep | None = None
+        self.bindings = Bindings(ControlState, self)
+        system = ChainSystem.uniform()
+        self.state = view.resolve(OPENING, system)
+        self.live = view.live(self.state, system)
+
+        # --- left: the loop, the disturbance, the element, the Things to try, the spec
+        loop = Form("The loop")
+        self.dof = chain_page.dof_box(self)
+        loop.add("Masses:", self.dof, chain_page.DOF_TIP)
+        self.sensor = loop.number("Sensor on mass:", 1, MAX_DOF, 4, 0, "", TIPS["sensor"])
+        self.actuator = loop.number("Actuator on mass:", 1, MAX_DOF, 4, 0, "", TIPS["actuator"])
+        self.law = combo(["velocity", "displacement"], TIPS["law"])
+        loop.add("Feeds back:", self.law, TIPS["law"])
+        self.gain = loop.number("Gain g:", 0.0, 50000.0, 20.0, 2, " N·s/m", TIPS["gain"])
+        self.lag = loop.number("Lags τ:", 0.0, 500.0, 0.0, 1, " ms", TIPS["lag"])
+        self.limit = loop.number("Actuator's limit:", 0.0, 1e4, 0.0, 3, " N", TIPS["limit"])
+        self.limit.setSpecialValueText("none")
+        self.on = QtWidgets.QCheckBox("Loop on")
+        self.on.setToolTip(TIPS["on"])
+        loop.row(self.on)
+
+        source = Form("The disturbance")
+        self.kind = combo(["a tap", "a sine force", "the floor shaking"], TIPS["kind"])
+        source.add("Disturbed by:", self.kind, TIPS["kind"])
+        self.mass = source.number("On mass:", 1, MAX_DOF, 4, 0, "", TIPS["mass"])
+        self.freq = source.number("Frequency:", 0.001, 1e3, 1.0, 3, " Hz", TIPS["hz"])
+
+        element = Form("The picked element")
+        self.element = combo([], TIPS["element"])
+        element.add("Element:", self.element, TIPS["element"])
+        self.element_m = element.number("Its mass m:", GRIPS["mass"].low, GRIPS["mass"].high, 1.0, 3, " kg")
+        self.element_k = element.number(
+            "Its spring k:", GRIPS["stiffness"].low, GRIPS["stiffness"].high, 400, 1, " N/m"
+        )
+        self.element_c = element.number("Its damper c:", 0.0, GRIPS["damping"].high, 2.0, 3, " N·s/m")
+        for number, tip in (
+            (self.element_m, "element_m"),
+            (self.element_k, "element_k"),
+            (self.element_c, "element_c"),
+        ):
+            number.setToolTip(TIPS[tip])
+            element.label(number).setToolTip(TIPS[tip])
+            number.valueChanged.connect(self._on_element_value)
+        self.element.currentIndexChanged.connect(self._show_element)
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Each loads the uniform chain into the Simulation page and sets up the loop to "
-            "show one idea from the Theory tab.</p>",
+            "<p>Loops to come back to, each set running (and tapped, when a tap disturbs it). Once you've handled "
+            "the loop, some ask you to predict what you'll see first.</p>",
             predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
         )
         self.trials.picked.connect(self.load_trial)
         self.challenge = ChallengeBox(self, PROBLEMS)
 
-        ch = Form("Chain")
-        self.dof = chain_page.dof_box(self)
-        ch.add("Number of masses:", self.dof, TIPS["dof"])
-        link = chain_page.edit_link(
-            self, "Masses, springs and dampers are edited on the <a href='#sim'>Simulation page</a>."
-        )
-        ch.row(link)
+        left = QtWidgets.QWidget()
+        lv = QtWidgets.QVBoxLayout(left)
+        for w in (loop, source, element, self.trials, self.challenge):
+            lv.addWidget(w)
+        lv.addStretch(1)
 
-        loop = Form("Feedback loop")
-        self.sensor = loop.number("Sensor on mass:", 1, MAX_DOF, 4, 0, "", TIPS["sensor"])
-        self.actuator = loop.number("Actuator on mass:", 1, MAX_DOF, 4, 0, "", TIPS["actuator"])
-        self.gain = loop.number("Gain g:", 0.0, 5000.0, 20.0, 2, " N·s/m", TIPS["gain"])
-        self.lag = loop.number("Lags τ:", 0.0, 500.0, 0.0, 1, " ms", TIPS["lag"])
-        self.loop_info = note_label()
-        loop.row(self.loop_info)
+        # --- center: the chain, the run, the traces and the free body, the readout
+        self.chain_view = ControlChainView()
+        self.chain_view.setToolTip(CHAIN_TIP)
+        self.chain_view.setMinimumHeight(130)
+        self.chain_view.auto_scale = False
+        self.chain_view.grip_taken.connect(self._on_grip_taken)
+        self.chain_view.grip_moved.connect(self._on_grip_moved)
+        self.chain_view.picked.connect(self._on_picked)
+        self.chain_view.tapped.connect(self.tap)
+        self.chain_view.sensor_moved.connect(self._on_sensor_moved)
+        self.chain_view.actuator_moved.connect(self._on_actuator_moved)
+        self.arrows_scale = ArrowScale(room=1.0)
+        self.free_body = FreeBodyView(name="The forces on the actuator's mass", tip=FORCES_TIP)
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, SPEEDS)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Back to rest at t = 0, the chain and the loop as they are.</p>")
+        self.reset_button.clicked.connect(self.reset)
+        self.tap_button = QtWidgets.QPushButton("Tap")
+        self.tap_button.setToolTip("<p>A hammer's tap on the disturbance's mass (or click a mass).</p>")
+        self.tap_button.clicked.connect(self._on_tap_button)
+        row.add(self.tap_button)
 
-        plotting = Form("Receptance")
-        self.inp = plotting.number("Force on mass:", 1, MAX_DOF, 4, 0, "", TIPS["inp"])
-        self.out = plotting.number("Response of mass:", 1, MAX_DOF, 4, 0, "", TIPS["out"])
-        self.tmd = QtWidgets.QCheckBox("Compare a tuned mass damper")
-        self.tmd.setToolTip(TIPS["tmd"])
-        plotting.row(self.tmd)
-        self.ratio = plotting.number("Its mass ratio:", 0.005, 0.5, 0.05, 3, "", TIPS["ratio"])
+        self.trace_plot = plot("Displacement", "m", "", None, height=90)
+        self.trace_plot.setToolTip(TRACE_TIP)
+        self.trace_plot.setMouseEnabled(x=False, y=False)
+        self.trace_plot.enableAutoRange(x=False)
+        add_legend(self.trace_plot.getPlotItem(), offset=(10, 5))
+        self.trace_watched = pg.PlotDataItem(name="watched mass")
+        self.trace_sensor = pg.PlotDataItem(name="sensor's mass")
+        self.trace_plot.addItem(self.trace_sensor)
+        self.trace_plot.addItem(self.trace_watched)
+        self.trace_y = SteadyRange(self.trace_plot, "y")
+        self.marks = ChangeMarks(self.trace_plot)
+        self.scrub = Scrub(self.trace_plot)
+        self.scrub.scrubbed.connect(self._on_scrubbed)
+        self.force_plot = plot("Push u", "N", "Time (s)", None, height=80)
+        self.force_plot.setToolTip(TRACE_TIP)
+        self.force_plot.setMouseEnabled(x=False, y=False)
+        self.force_plot.enableAutoRange(x=False)
+        self.force_plot.setXLink(self.trace_plot)
+        self.force_item = pg.PlotDataItem()
+        self.limit_lines = [pg.InfiniteLine(angle=0, movable=False) for _ in range(2)]
+        self.force_plot.addItem(self.force_item)
+        for line in self.limit_lines:
+            self.force_plot.addItem(line, ignoreBounds=True)
+        self.force_y = SteadyRange(self.force_plot, "y")
+        decimate(self.trace_plot, self.force_plot)
+        self.readout = LiveLabel(wrap=True)
+        self.readout.setMinimumHeight(3 * self.readout.fontMetrics().lineSpacing())
 
-        connect_all(
-            (self.sensor, self.actuator, self.gain, self.lag, self.inp, self.out, self.tmd, self.ratio), self.redraw
-        )
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        traces = QtWidgets.QVBoxLayout()
+        traces.addWidget(self.trace_plot, 3)
+        traces.addWidget(self.force_plot, 2)
+        motion = QtWidgets.QHBoxLayout()
+        motion.addLayout(traces, 3)
+        motion.addWidget(self.free_body, 2)
+        cv.addWidget(self.chain_view, 3)
+        cv.addLayout(row)
+        cv.addLayout(motion, 4)
+        cv.addWidget(self.readout)
 
-        # --- center
-        self.frf_plot = plot("|Receptance|", "m/N", "Frequency", "Hz", log_x=True, log_y=True, height=200)
-        self.frf_plot.setToolTip(FRF_TIP)
-        add_legend(self.frf_plot.getPlotItem(), offset=(-10, 10))
-        self.open_item = pg.PlotDataItem(name="no control")
-        self.closed_item = pg.PlotDataItem(name="velocity feedback")
-        self.tmd_item = pg.PlotDataItem(name="tuned mass damper")
-        for item in (self.open_item, self.tmd_item, self.closed_item):
-            self.frf_plot.addItem(item)
-        self.readout = readout_label()
+        # --- right: Damping
+        damping = QtWidgets.QWidget()
+        dv = QtWidgets.QVBoxLayout(damping)
+        self.clear_taps = QtWidgets.QPushButton("Clear points")
+        self.clear_taps.setToolTip("<p>Forget the taps' points.</p>")
+        self.clear_taps.clicked.connect(self.clear_damping)
+        self.damping_plot = plot("Damping ratio ζ (%)", None, "Gain g", None, log_x=True, height=240)
+        self.damping_plot.setToolTip(DAMPING_TIP)
+        self.damping_plot.setMouseEnabled(x=False, y=False)
+        self.damping_legend = add_legend(self.damping_plot.getPlotItem(), offset=(-10, 10))
+        self.damping_now = pg.PlotDataItem(pen=None, symbol="o", symbolSize=8)
+        self.damping_earlier = pg.PlotDataItem(pen=None, symbol="o", symbolSize=6)
+        self.damping_curves: list[pg.PlotDataItem] = []
+        self.gain_line = pg.InfiniteLine(angle=90)
+        self.zero_line = pg.InfiniteLine(angle=0, pos=0)
+        for item in (self.damping_earlier, self.damping_now):
+            self.damping_plot.addItem(item)
+            item.setZValue(5)
+        self.damping_plot.addItem(self.gain_line, ignoreBounds=True)
+        self.damping_plot.addItem(self.zero_line, ignoreBounds=True)
+        self.damping_note = wrapped(muted=True)
+        dv.addWidget(self.clear_taps, 0, QtCore.Qt.AlignmentFlag.AlignLeft)
+        dv.addWidget(self.damping_plot, 1)
+        dv.addWidget(self.damping_note)
 
-        # --- right
-        self.locus_plot = plot("Im λ / 2π", "Hz", "Re λ", "1/s", height=200)
+        # --- right: Root locus
+        locus = QtWidgets.QWidget()
+        lov = QtWidgets.QVBoxLayout(locus)
+        self.whole = QtWidgets.QCheckBox("Show the whole locus")
+        self.whole.setToolTip(TIPS["whole"])
+        self.whole.toggled.connect(self._draw_locus)
+        self.locus_plot = plot("Im λ / 2π", "Hz", "Re λ", "1/s", height=240)
         self.locus_plot.setToolTip(LOCUS_TIP)
-        self.locus_items = marker(4)
-        self.locus_open = marker(9)
-        self.locus_now = [
-            DragDot("<p>Drag the pole along its locus to set the gain.</p>", size=12) for _ in range(MAX_DOF)
-        ]
+        self.locus_plot.setMouseEnabled(x=False, y=False)
+        self.locus_path = marker(3)
+        self.locus_trail = marker(5)
+        self.locus_open = marker(10)
         self.locus_axis = pg.InfiniteLine(angle=90, pos=0)
-        for item in (self.locus_axis, self.locus_items, self.locus_open, *self.locus_now):
+        self.locus_now = [
+            DragDot("<p>Drag the pole along its path to set the gain.</p>", size=12) for _ in range(POLES_SHOWN)
+        ]
+        for item in (self.locus_axis, self.locus_path, self.locus_trail, self.locus_open, *self.locus_now):
             self.locus_plot.addItem(item)
         for dot in self.locus_now:
             dot.dragged.connect(self._on_locus_dragged)
-        self.gain_plot = plot("Damping ratio ζ (%)", None, "Gain g (N·s/m)", None, log_x=True, height=200)
-        self.gain_plot.setToolTip(GAIN_TIP)
-        add_legend(self.gain_plot.getPlotItem(), offset=(-10, 10))
-        self.gain_line = pg.InfiniteLine(angle=90)
-        self.gain_zero = pg.InfiniteLine(angle=0, pos=0)
-        self.gain_plot.addItem(self.gain_line)
-        self.gain_plot.addItem(self.gain_zero)
-        self.gain_curves: list[pg.PlotDataItem] = []
-        sky = QtWidgets.QWidget()
-        sv = QtWidgets.QVBoxLayout(sky)
-        sf = Form("")
-        self.zp = sf.number("Passive ζ:", 0.0, 2.0, 0.1, 3, "", TIPS["zp"])
-        self.zs = sf.number("Skyhook ζ:", 0.0, 2.0, 0.5, 3, "", TIPS["zs"])
-        connect_all((self.zp, self.zs), self._draw_tab)
-        self.sky_plot = plot(
-            "Transmissibility |X/Y|", None, "Frequency ratio f/f<sub>n</sub>", None, log_x=True, log_y=True, height=200
-        )
-        self.sky_plot.setToolTip(SKY_TIP)
-        add_legend(self.sky_plot.getPlotItem(), offset=(-10, 10))
-        self.sky_items = [
-            pg.PlotDataItem(name="passive (damper to the floor)"),
-            pg.PlotDataItem(name="skyhook (damper to the sky)"),
-            pg.PlotDataItem(name="both"),
-        ]
-        for item in self.sky_items:
-            self.sky_plot.addItem(item)
-        sv.addWidget(sf)
-        sv.addWidget(self.sky_plot, 1)
-        self.tab_note = note_label()
+        self.locus_note = wrapped(muted=True)
+        lov.addWidget(self.whole)
+        lov.addWidget(self.locus_plot, 1)
+        lov.addWidget(self.locus_note)
 
-        self.notes = theory(NOTES_HTML)
+        # --- right: Response
+        response = QtWidgets.QWidget()
+        rv = QtWidgets.QVBoxLayout(response)
+        response_form = Form("The response")
+        self.out = response_form.number("Response of mass:", 1, MAX_DOF, 4, 0, "", TIPS["out"])
+        self.absorber = QtWidgets.QCheckBox("Hang a tuned mass damper")
+        self.absorber.setToolTip(TIPS["absorber"])
+        response_form.row(self.absorber)
+        self.ratio = response_form.number("Its mass ratio:", 0.005, 0.5, 0.05, 3, "", TIPS["ratio"])
+        self.sweep_button = ActionToggle("Sweep", "Sweeping: click to stop")
+        self.sweep_button.setToolTip(
+            "<p>Step the drive's frequency across the modes, dwelling at each until its point lands. Press again "
+            "to stop.</p>"
+        )
+        self.sweep_button.toggled.connect(self._on_sweep)
+        self.clear_dwells = QtWidgets.QPushButton("Clear points")
+        self.clear_dwells.setToolTip("<p>Forget the measured points.</p>")
+        self.clear_dwells.clicked.connect(self.clear_response)
+        buttons = FlowLayout()
+        buttons.add(self.sweep_button, self.clear_dwells)
+        self.response_plot = plot("|X/F|", "m/N", "Frequency", "Hz", log_x=True, log_y=True, height=220)
+        self.response_plot.setToolTip(RESPONSE_TIP)
+        self.response_plot.setMouseEnabled(x=False, y=False)
+        self.response_legend = add_legend(self.response_plot.getPlotItem(), offset=(-10, 10))
+        self.response_now = pg.PlotDataItem(pen=None, symbol="o", symbolSize=8)
+        self.response_earlier = pg.PlotDataItem(pen=None, symbol="o", symbolSize=6)
+        self.response_curves = [pg.PlotDataItem() for _ in range(3)]
+        for item in (*self.response_curves, self.response_earlier, self.response_now):
+            self.response_plot.addItem(item)
+        self.drive_line = pg.InfiniteLine(angle=90)
+        self.response_plot.addItem(self.drive_line, ignoreBounds=True)
+        self.response_note = wrapped(muted=True)
+        rv.addWidget(response_form)
+        rv.addLayout(buttons)
+        rv.addWidget(self.response_plot, 1)
+        rv.addWidget(self.response_note)
+
+        self.notes = NotesBrowser()
+        self.notes.setHtml(NOTES_HTML)
         self.tabs = QtWidgets.QTabWidget()
-        self.tabs.addTab(column(self.locus_plot, stretch=False), "Root locus")
-        self.tabs.addTab(column(self.gain_plot, stretch=False), "Damping vs gain")
-        self.tabs.addTab(sky, "Skyhook")
+        self.tabs.addTab(damping, "Damping")
+        self.tabs.addTab(locus, "Root locus")
+        self.tabs.addTab(ColumnScroll(response), "Response")
         self.tabs.addTab(self.notes, "Theory")
         self.tabs.currentChanged.connect(self._draw_tab)
-        right = QtWidgets.QWidget()
-        rv = QtWidgets.QVBoxLayout(right)
-        rv.setContentsMargins(0, 0, 0, 0)
-        rv.addWidget(self.tabs, 1)
-        rv.addWidget(self.tab_note)
 
-        three_panes(
-            self,
-            column(self.trials, self.challenge, ch, loop, plotting),
-            stack((self.frf_plot, 1), (self.readout, 0)),
-            right,
-        )
+        three_panes(self, left, centre, self.tabs, sizes=(290, 720, 590))
+
+        b = self.bindings
+        b.bind("law", self.law, choices=LAWS)
+        b.bind("kind", self.kind, choices=KINDS)
+        b.bind("speed", self.speed, choices=SPEEDS)
+        for name, widget in (
+            ("gain", self.gain),
+            ("lag_ms", self.lag),
+            ("limit", self.limit),
+            ("on", self.on),
+            ("hz", self.freq),
+            ("absorber", self.absorber),
+            ("ratio", self.ratio),
+            ("tab", self.tabs),
+        ):
+            b.bind(name, widget)
+        b.changed.connect(self._on_field)
+        for box in (self.sensor, self.actuator, self.mass, self.out):
+            box.valueChanged.connect(self._on_masses)
+
+        self.loop = FrameLoop(self, "Active control", self._tick, self._runs, self._sim_t)
+        self._setup(OPENING, system, start=False)
         self.apply_theme()
-        self.set_system(self.system)
 
-    # ------------------------------------------------------------- inputs
-    def set_system(self, system: ChainSystem, result=None) -> None:
-        self.system = system
-        n = system.n
-        set_quietly(self.dof, n)
-        for box in (self.sensor, self.actuator, self.inp, self.out):
-            box.blockSignals(True)
-            box.setMaximum(n)
-            box.blockSignals(False)
-        self._gain_built = -1
-        self._dirty = True
-        if self.isVisible():
-            self.redraw()
+    # ------------------------------------------------------------- the chain
+    @property
+    def system(self) -> ChainSystem:
+        return self.live.system
 
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        if self._dirty:
-            self.redraw()
+    def set_system(self, system: ChainSystem, result: ModalResult | None = None) -> None:
+        """A chain from the window (the Simulation page's): the page set up for it as the trial showing says (or as
+        it opens), at rest."""
+        if self._loading:
+            return
+        if system.n == self.live.n and self._own_change(system):
+            return
+        chosen = self.trials.combo.chosen()
+        state = TRIALS[chosen] if chosen is not None else replace(self._read(), sensor=-1, actuator=-1, mass=-1, out=-1)
+        self._setup(state.with_system(None), system, start=False)
+
+    def _own_change(self, system: ChainSystem) -> bool:
+        s = self.live.system
+        return (
+            np.array_equal(system.masses, s.masses)
+            and np.array_equal(system.stiffness, s.stiffness)
+            and np.array_equal(system.damping, s.damping)
+        )
+
+    # ------------------------------------------------------------- the state
+    def _read(self) -> ControlState:
+        """The controls as a state (the chain left out)."""
+        return replace(
+            self.bindings.read(self.state),
+            sensor=int(self.sensor.value()) - 1,
+            actuator=int(self.actuator.value()) - 1,
+            mass=int(self.mass.value()) - 1,
+            out=int(self.out.value()) - 1,
+        )
+
+    def practice_state(self) -> ControlState:
+        """The chain and the page's settings, as a setup: what a practice spec checks, and Defaults puts back."""
+        return replace(self._read(), name="", note="", predict=None).with_system(self.live.system)
 
     def load_trial(self, index: int) -> None:
         self.apply_trial(TRIALS[index])
 
-    def load_setup(self, setup: dict) -> None:
-        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note); drawn when shown."""
-        self.apply_trial(ControlTrial("", "", **setup), draw=self.isVisible())
-
-    def practice_state(self) -> ControlTrial:
-        """The chain and the loop, as a trial: what a practice spec checks."""
-        s = self.system
-        return ControlTrial(
-            "",
-            "",
-            int(self.sensor.value()),
-            int(self.actuator.value()),
-            self.gain.value(),
-            self.lag.value(),
-            self.tmd.isChecked(),
-            self.tabs.currentIndex(),
-            self.zp.value(),
-            self.zs.value(),
-            int(self.inp.value()),
-            int(self.out.value()),
-            self.ratio.value(),
-            tuple(float(v) for v in s.masses),
-            tuple(float(v) for v in s.stiffness),
-            tuple(float(v) for v in s.damping),
-        )
-
-    def apply_trial(self, t: ControlTrial, draw: bool = True) -> None:
-        system = t.system()
-        chain_page.hand_over(self, system)
-        for box, value in (
-            (self.sensor, t.sensor),
-            (self.actuator, t.actuator),
-            (self.gain, t.gain),
-            (self.lag, t.lag_ms),
-            (self.inp, t.inp),
-            (self.out, t.out),
-            (self.tmd, t.tmd),
-            (self.ratio, t.ratio),
-            (self.zp, t.zeta_passive),
-            (self.zs, t.zeta_sky or 0.5),
-        ):
-            set_quietly(box, value)
+    def apply_trial(self, t: ControlState) -> None:
+        """A Thing to try: its chain through the window, set up as it says, set going (and tapped, with a tap)."""
+        system = t.chain()
+        if system is not None:
+            self._hand_over(system)
+        self._setup(t, system or self.live.system, start=True)
         self.trials.show_note(t.note)
-        self.tabs.blockSignals(True)
-        self.tabs.setCurrentIndex(t.tab)
-        self.tabs.blockSignals(False)
-        if draw:
-            self.redraw()
-        else:
-            self._dirty = True
 
-    def controller(self, gain: float | None = None) -> Controller:
-        n = self.system.n
-        return Controller(
-            min(int(self.sensor.value()), n) - 1,
-            min(int(self.actuator.value()), n) - 1,
-            self.gain.value() if gain is None else gain,
-            self.lag.value() / 1000.0,
-        )
+    def load_setup(self, setup: dict) -> None:
+        """A practice problem's setup (or Defaults'): its chain through the window, then the settings, at rest."""
+        self.trials.combo.unpick()
+        t = ControlState("", "", **setup)
+        system = t.chain()
+        if system is not None:
+            self._hand_over(system)
+        self._setup(t, system or self.live.system, start=False)
+
+    def _hand_over(self, system: ChainSystem) -> None:
+        self._loading = True
+        try:
+            chain_page.hand_over(self, system)
+        finally:
+            self._loading = False
+
+    def _setup(self, t: ControlState, system: ChainSystem, start: bool) -> None:
+        """Set up as `t` says on `system`, at rest or going."""
+        resolved = view.resolve(t, system)
+        self._loading = True
+        n = system.n
+        for box in (self.sensor, self.actuator, self.mass, self.out):
+            box.setMaximum(n)
+        self.bindings.write(resolved)
+        for box, value in (
+            (self.sensor, resolved.sensor),
+            (self.actuator, resolved.actuator),
+            (self.mass, resolved.mass),
+            (self.out, resolved.out),
+        ):
+            set_quietly(box, value + 1)
+        self._fill_lists(n)
+        self._loading = False
+        self.state = resolved
+        self.live = view.live(resolved, system)
+        self.arrows_scale = ArrowScale(room=1.0)
+        self._handled_at = None
+        self._landed_at = -1.0
+        self._measured_at = -1.0
+        self._trail, self._trail_key = [], None
+        self._stop_sweep()
+        self.chain_view.set_masses(system.masses)
+        chain_page.show_count(self.dof, n)
+        self._show_fields()
+        self._show_element()
+        self._stop()
+        if start:
+            self._run(True)
+            if resolved.kind == TAP:
+                self.live.tap()
+        self.redraw()
+
+    def _fill_lists(self, n: int) -> None:
+        if self.element.count() != n:
+            current = self.element.currentIndex()
+            self.element.blockSignals(True)
+            self.element.clear()
+            self.element.addItems([f"m{i + 1}, k{i + 1}, c{i + 1}" for i in range(n)])
+            self.element.setCurrentIndex(current if 0 <= current < n else 0)
+            self.element.blockSignals(False)
+
+    # ------------------------------------------------------------- what the reader changes
+    def _handled(self) -> None:
+        if self._handled_at is None:
+            self._handled_at = self.live.t
+
+    def _on_field(self, field: str) -> None:
+        if self._loading:
+            return
+        if field in ("tab", "speed"):
+            self._draw_tab()
+            return
+        self._handled()
+        self._apply(self._read())
+
+    def _on_masses(self, *_: object) -> None:
+        if not self._loading:
+            self._handled()
+            self._apply(self._read())
+
+    def _on_sensor_moved(self, i: int) -> None:
+        self.sensor.setValue(i + 1)
+
+    def _on_actuator_moved(self, i: int) -> None:
+        self.actuator.setValue(i + 1)
+
+    def _apply(self, state: ControlState) -> None:
+        """The settings changed as the chain runs."""
+        resolved = view.resolve(state, self.live.system)
+        before = self.live.key()
+        self.state = resolved
+        view.configure(self.live, resolved)
+        if self.live.key() != before and self.sweep is not None and not self._sweeping:
+            self._stop_sweep()
+        self._show_fields()
+        self.redraw()
+
+    _sweeping = False  # the sweep, not the reader, is moving the frequency
+
+    def _show_fields(self) -> None:
+        s = self.state
+        self.gain.setSuffix(" " + view.gain_unit(s.law))
+        tap = s.kind == TAP
+        self.freq.setEnabled(not tap)
+        self.mass.setEnabled(s.kind != FLOOR)
+        self.ratio.setEnabled(s.absorber)
+        self.sweep_button.setEnabled(not tap)
+
+    def tap(self, mass: int | None = None) -> None:
+        """A tap on `mass` (the disturbance's by default): the run set going if it waits."""
+        self._handled()
+        self.live.tap(mass)
+        self._landed_at = -1.0
+        if not self.running:
+            self._run(True)
+        self._draw_moving()
+
+    def _on_tap_button(self) -> None:
+        self.tap()
+
+    # ------------------------------------------------------------- the picked element
+    def _element_boxes(self) -> dict[str, QtWidgets.QDoubleSpinBox]:
+        return {"mass": self.element_m, "stiffness": self.element_k, "damping": self.element_c}
+
+    def _show_element(self, *_: object) -> None:
+        i = self.element.currentIndex()
+        if i < 0:
+            return
+        s = self.live.system
+        for box, value in zip(self._element_boxes().values(), (s.masses[i], s.stiffness[i], s.damping[i]), strict=True):
+            set_quietly(box, float(value))
+
+    def _on_element_value(self, *_: object) -> None:
+        if self._loading:
+            return
+        i = self.element.currentIndex()
+        s = self.live.system
+        masses, springs, dampers = s.masses.copy(), s.stiffness.copy(), s.damping.copy()
+        masses[i], springs[i], dampers[i] = self.element_m.value(), self.element_k.value(), self.element_c.value()
+        system = ChainSystem(masses, springs, dampers)
+        self._handled()
+        self.live.set_system(system)  # this page's own: the Simulation page's chain isn't changed
+        self._stop_sweep()
+        self.chain_view.set_masses(system.masses)
+        self.redraw()
+
+    def _on_picked(self, i: int) -> None:
+        self.element.setCurrentIndex(i)
+
+    def _on_grip_taken(self, name: str, i: int) -> None:
+        self.element.setCurrentIndex(i)
+        self._grip_start = self._element_boxes()[name].value()
+
+    def _on_grip_moved(self, name: str, i: int, distance: float) -> None:
+        set_quietly(self._element_boxes()[name], GRIPS[name].dragged(self._grip_start, distance))
+        self._on_element_value()
+
+    # ------------------------------------------------------------- the locus
+    def _on_locus_dragged(self, gain: float) -> None:
+        if self.gain.value() != round(gain, self.gain.decimals()):
+            self.gain.setValue(gain)  # the loop follows, the dots with it
+        else:
+            self._locus_drawn = None
+            self._draw_locus()
+
+    # ------------------------------------------------------------- the run
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
+
+    def _stop(self) -> None:
+        self.running = False
+        self.run_button.rest()
+        self.scrub.hide()
+
+    def reset(self) -> None:
+        """Back to rest at t = 0, the chain and the loop as they are, waiting."""
+        self.live.reset()
+        self.arrows_scale = ArrowScale(room=1.0)
+        self._landed_at = self._measured_at = -1.0
+        if self.sweep is not None:
+            self.sweep = rec.Sweep(self.sweep.freqs)
+            self._set_sweep_frequency()
+        self._stop()
+        self.redraw()
+
+    def frame_context(self) -> str:
+        return f"{self.state.kind}, g {sig(self.state.gain, 3)}, {sig(self._speed())}×"
+
+    def _on_scrubbed(self, t: float) -> None:
+        self._draw_chain(view.chain_picture(self.live, at=t))
+        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
+
+    def _measure(self) -> None:
+        """Land a tap's ring once it's long enough, and a dwell's point once it's steady (and step a sweep on)."""
+        live = self.live
+        if live.tapped and self._landed_at != live.changed_at and ring_ready(live):
+            point = damping_point(live)
+            self._landed_at = live.changed_at
+            if point is not None:
+                self.landed.land(point)
+                if self.tabs.currentIndex() == view.TAB_DAMPING:
+                    self._draw_damping()
+        if live.t - self._measured_at < MEASURE_EVERY:
+            return
+        self._measured_at = live.t
+        out = int(self.out.value()) - 1
+        m = response_measurement(live, out)
+        if m is None or not m.steady or self.recorder.land(m, view.response_key(live, out)) is None:
+            return
+        if self.tabs.currentIndex() == view.TAB_RESPONSE:
+            self._draw_response()
+        if self.sweep is not None:
+            if self.sweep.landed() is None:
+                self._stop_sweep()
+            else:
+                self._set_sweep_frequency()
+
+    # ------------------------------------------------------------- the sweep
+    def _on_sweep(self, on: bool) -> None:
+        if not on:
+            self.sweep = None
+            return
+        self._handled()
+        self.sweep = rec.Sweep(view.sweep_frequencies(self.live))
+        self._set_sweep_frequency()
+        if not self.running:
+            self._run(True)
+
+    def _set_sweep_frequency(self) -> None:
+        assert self.sweep is not None, "a sweep sets the frequency"
+        f = self.sweep.frequency
+        if f is None:
+            return
+        self._sweeping = True
+        try:
+            self.freq.setValue(round(f, 3))  # through the binding: the drive follows
+        finally:
+            self._sweeping = False
+
+    def _stop_sweep(self) -> None:
+        self.sweep = None
+        set_quietly(self.sweep_button, False)
+
+    def clear_damping(self) -> None:
+        self.landed.clear()
+        self._draw_damping()
+
+    def clear_response(self) -> None:
+        self.recorder.clear()
+        self._draw_response()
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
         c = colors
-        self.open_item.setPen(pg.mkPen(c.grey, width=2))
-        self.closed_item.setPen(pg.mkPen(c.mass[0], width=2.5))
-        self.tmd_item.setPen(pg.mkPen(c.mass[1], width=2, style=QtCore.Qt.PenStyle.DashLine))
-        mark(self.locus_items, c.mass[0], filled=True)
-        mark(self.locus_open, c.grey)
+        self.chain_view.apply_theme()
+        self.free_body.apply_theme()
+        self.marks.apply_theme()
+        self.scrub.apply_theme()
+        self.trace_watched.setPen(pg.mkPen(c.mass[0], width=2))
+        self.trace_sensor.setPen(pg.mkPen(c.strong, width=1.5, style=DASH))
+        self.force_item.setPen(pg.mkPen(c.force, width=1.5))
+        for line in self.limit_lines:
+            line.setPen(pg.mkPen(c.grey, width=1, style=DOT))
+        for item in (self.damping_now, self.response_now):
+            item.setSymbolBrush(pg.mkBrush(c.strong))
+            item.setSymbolPen(pg.mkPen(c.background, width=1))
+        for item in (self.damping_earlier, self.response_earlier):
+            item.setSymbolBrush(pg.mkBrush(c.faint))
+            item.setSymbolPen(None)
+        self.gain_line.setPen(pg.mkPen(c.force, width=1.5, style=DASH))
+        self.zero_line.setPen(pg.mkPen(c.grey, width=1))
+        self.drive_line.setPen(pg.mkPen(c.force, width=1.5, style=DASH))
+        self.locus_axis.setPen(pg.mkPen(c.grey, width=1))
+        self.locus_path.setSymbolBrush(pg.mkBrush(c.faint))
+        self.locus_path.setSymbolPen(None)
+        self.locus_trail.setSymbolBrush(pg.mkBrush(c.mass[0]))
+        self.locus_trail.setSymbolPen(None)
+        self.locus_open.setSymbolBrush(None)
+        self.locus_open.setSymbolPen(pg.mkPen(c.strong, width=1.5))
         for dot in self.locus_now:
             dot.apply_theme()
-        self.locus_axis.setPen(pg.mkPen(c.strong, width=1, style=QtCore.Qt.PenStyle.DotLine))
-        self.gain_line.setPen(pg.mkPen(c.grey, width=1.5, style=QtCore.Qt.PenStyle.DotLine))
-        self.gain_zero.setPen(pg.mkPen(c.faint, width=1))
-        for item, color, style in zip(
-            self.sky_items,
-            (c.grey, c.mass[0], c.mass[1]),
-            (QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenStyle.DashLine),
-        ):
-            item.setPen(pg.mkPen(color, width=2, style=style))
-        self._gain_built = -1
-        self._dirty = True
-        if self.isVisible():
-            self.redraw()
-
-    def _on_locus_dragged(self, gain: float) -> None:
-        if not self.gain.value() == round(gain, self.gain.decimals()):
-            self.gain.setValue(gain)  # redraws, the dots with it
-        else:  # the box rounds it to what it has: the dots back where it is
-            self._draw_tab()
+        self._locus_drawn = None
+        self.redraw()
 
     @coalesce.coalesced
     def redraw(self) -> None:
-        self._dirty = False
-        s = self.system
-        ctrl = self.controller()
-        self.ratio.setEnabled(self.tmd.isChecked())
-        w, _ = s.modes("rad/s")
-        top = 2.0 * float(w[-1]) / (2 * np.pi) if w[-1] > 0 else 10.0
-        bottom = max(0.2 * float(w[w > 1e-6][0]) / (2 * np.pi), 1e-3) if np.any(w > 1e-6) else 0.05
-        f = np.geomspace(bottom, top, 1500)
-        n = s.n
-        out, inp = min(int(self.out.value()), n) - 1, min(int(self.inp.value()), n) - 1
-        A0, B0, C0 = closed_loop(s, None)
-        A1, B1, C1 = closed_loop(s, ctrl)
-        H0 = np.abs(frf(A0, B0, C0, out, inp, f))
-        stable = max_real(A1) < 0
-        H1 = np.abs(frf(A1, B1, C1, out, inp, f)) if stable else None
-        self.open_item.setData(f, H0)
-        self.closed_item.setData(f, H1) if H1 is not None else self.closed_item.setData([], [])
-        tmd_text = ""
-        if self.tmd.isChecked() and w[0] > 1e-6:
-            t = tmd_for(s, ctrl.actuator, self.ratio.value())
-            A2, B2, C2 = closed_loop(s, None, t)
-            H2 = np.abs(frf(A2, B2, C2, out, inp, f))
-            self.tmd_item.setData(f, H2)
-            tmd_text = f" TMD ({sig(t[1] * 1e3)} g on m{ctrl.actuator + 1}): peak {sig(H2.max())} m/N."
-        else:
-            self.tmd_item.setData([], [])
-        self.frf_plot.setXRange(np.log10(f[0]), np.log10(f[-1]), padding=0)
-
-        open_poles = oscillating_poles(A0)
-        closed = oscillating_poles(A1)
-        est = modal_damping_estimate(s, ctrl)
-        rows = "".join(
-            f"<tr><td>mode {j + 1}</td><td align='right'>{sig(p.freq_hz)} Hz</td>"
-            f"<td align='right'>{sig(100 * p.zeta)} %</td><td align='right'>{sig(100 * (p.zeta + est[j]))} %</td></tr>"
-            for j, p in enumerate(open_poles)
-        )
-        closed_rows = ", ".join(f"{sig(p.freq_hz)} Hz at {sig(100 * p.zeta)} %" for p in closed)
-        self.readout.setText(
-            (
-                ""
-                if stable
-                else "<b>The loop is unstable</b> (a pole in the right half plane); no closed-loop receptance. "
-            )
-            + f"Peak without control {sig(H0.max())} m/N"
-            + (f", with it {sig(H1.max())} m/N." if H1 is not None else ".")
-            + tmd_text
-            + "<table cellspacing='0' cellpadding='2'><tr><th></th><th>f</th><th>ζ open</th>"
-            "<th>ζ + gφ(a)φ(s)/2ω</th></tr>" + rows + "</table>" + f"Closed loop, exactly: {closed_rows}."
-        )
-        collocated = ctrl.sensor == ctrl.actuator
-        self.loop_info.setText(
-            "Collocated: a damper to the ground (ideally stable at any gain)."
-            if collocated
-            else "Not collocated: modes where the two masses move against each other are fed energy."
-        )
+        """Everything, at once (a setup, a change, a theme)."""
+        self.trace_y.reset()
+        self.force_y.reset()
+        self._draw_moving()
         self._draw_tab()
-        settle_plots(self)
 
-    def _draw_tab(self) -> None:
+    def _draw_live(self, frame: bool = False) -> None:
+        self._draw_moving()
+
+    def _draw_chain(self, d: view.ChainPicture) -> None:
+        v = self.chain_view
+        gain = MAX_SWING / max(d.peak, 1e-6)
+        v.gain = gain if v.gain <= 0 or gain < v.gain else v.gain + 0.03 * (gain - v.gain)
+        v.set_loop(d.sensor, d.actuator, d.absorber, d.saturated)
+        v.update_state(d.x, d.peak, d.force, d.actuator, d.force_scale, d.floor)
+
+    def _draw_moving(self) -> None:
+        """The chain, the free body, the traces, the clock and the readout."""
+        live = self.live
+        self._draw_chain(view.chain_picture(live))
+        self.free_body.show(view.free_body(live, self.arrows_scale))
+        self.clock.setText(f"t = {sig(live.t, 4)} s")
+        tv = view.trace(live, int(self.out.value()) - 1)
+        self.trace_watched.setData(*tv.watched)
+        self.trace_sensor.setData(*tv.sensor)
+        self.force_item.setData(*tv.force)
+        self.trace_plot.setXRange(*tv.span, padding=0)
+        if tv.top > 0:
+            self.trace_y.fit(-tv.top, tv.top)
+        limited = math.isfinite(tv.limit)
+        for line, sign in zip(self.limit_lines, (1, -1), strict=True):
+            line.setVisible(limited)
+            if limited:
+                line.setValue(sign * tv.limit)
+        top = max(tv.force_top, tv.limit if limited else 0.0)
+        if top > 0:
+            self.force_y.fit(-1.1 * top, 1.1 * top)
+        self.marks.draw(list(live.edits), tv.span[0])
+        self.readout.setText(view.readout(live))
+        if self.tabs.currentIndex() == view.TAB_LOCUS:
+            self._draw_locus()
+
+    @coalesce.coalesced
+    def _draw_tab(self, *_: object) -> None:
         i = self.tabs.currentIndex()
-        s = self.system
-        ctrl = self.controller()
-        if i == TAB_LOCUS:
-            pts, gains = root_locus(s, ctrl, GAINS)  # each point's gain, for the dots dragged along it
-            self.locus_items.setData(pts.real, pts.imag / (2 * np.pi))
-            lam0 = poles(closed_loop(s, None)[0])
-            self.locus_open.setData(lam0.real, lam0.imag / (2 * np.pi))
-            lam = poles(closed_loop(s, ctrl)[0])
-            for j, dot in enumerate(self.locus_now):
-                dot.setVisible(j < len(lam))
-                dot.set_path(pts.real, pts.imag / (2 * np.pi), gains)
-                if j < len(lam):
-                    dot.place(float(lam[j].real), float(lam[j].imag) / (2 * np.pi), ctrl.gain)
-            w = s.modes("rad/s")[0]
-            fmax = float(w[-1]) / (2 * np.pi) * 1.3
-            reals = pts.real[np.abs(pts.real) < 5 * fmax * 2 * np.pi]
-            self.locus_plot.setXRange(
-                max(float(reals.min()), -4 * fmax * 2 * np.pi * 0.3), max(float(reals.max()), 1.0) * 1.1, padding=0.05
-            )
-            self.locus_plot.setYRange(0.0, fmax, padding=0.02)
-            self.tab_note.setText(
-                "Open dots: the open-loop poles; small dots: g from 0 to 2000 N·s/m; large: the gain "
-                "set (drag one along its locus). "
-                + (
-                    "All stay left of Re λ = 0."
-                    if max(pts.real) < 0
-                    else "Some cross into the right half plane: unstable."
-                )
-            )
-        elif i == TAB_GAIN:
-            n = s.n
-            c = colors
-            if self._gain_built != n:
-                for item in self.gain_curves:
-                    self.gain_plot.removeItem(item)
-                legend = self.gain_plot.getPlotItem().legend
-                legend.clear()
-                self.gain_curves = []
-                for j in range(n):
-                    item = pg.PlotDataItem(pen=pg.mkPen(c.mode[j % len(c.mode)], width=2))
-                    self.gain_plot.addItem(item)
-                    legend.addItem(item, f"mode {j + 1}")
-                    self.gain_curves.append(item)
-                self._gain_built = n
-            g = GAINS[1:]
-            z = tracked_damping(s, ctrl, g)
-            for j, item in enumerate(self.gain_curves):
-                item.setData(g, 100 * z[:, j], connect="finite")
-            self.gain_line.setValue(np.log10(max(ctrl.gain, g[0])))
-            self.gain_plot.setXRange(np.log10(g[0]), np.log10(g[-1]), padding=0)
-            finite = z[np.isfinite(z)]
-            self.gain_plot.setYRange(
-                100 * min(-0.05, float(finite.min())), 100 * min(1.05, float(finite.max()) + 0.05), padding=0
-            )
-            self.tab_note.setText(
-                "A curve that ends has stopped oscillating: its pole has reached the real axis (overdamped)."
-            )
-        elif i == TAB_SKYHOOK:
-            r = np.geomspace(0.1, 10.0, 600)
-            for item, y in zip(self.sky_items, skyhook(r, self.zp.value(), self.zs.value())):
-                item.setData(r, y)
-            self.sky_plot.setXRange(-1, 1, padding=0)
-            p, sk, _ = skyhook(np.array([1.0, 5.0]), self.zp.value(), self.zs.value())
-            self.tab_note.setText(
-                f"At f<sub>n</sub>: passive {sig(p[0])}, skyhook {sig(sk[0])}. At 5 f<sub>n</sub>: "
-                f"passive {sig(p[1])}, skyhook {sig(sk[1])}."
-            )
+        if i == view.TAB_DAMPING:
+            self._draw_damping()
+        elif i == view.TAB_LOCUS:
+            self._locus_drawn = None
+            self._draw_locus()
+        elif i == view.TAB_RESPONSE:
+            self._draw_response()
+
+    def _draw_damping(self) -> None:
+        dv = view.damping_view(self.live, self.landed)
+        self.damping_now.setData(*dv.now)
+        self.damping_earlier.setData(*dv.earlier)
+        while len(self.damping_curves) < len(dv.exact):
+            item = pg.PlotDataItem()
+            self.damping_plot.addItem(item)
+            self.damping_curves.append(item)
+        self.damping_legend.clear()
+        for r, item in enumerate(self.damping_curves):
+            if r < len(dv.exact):
+                item.setData(dv.exact[r].x, dv.exact[r].y, connect="finite")
+                item.setPen(pg.mkPen(role(f"mode.{r % view.COLORS}"), width=1.5))
+                self.damping_legend.addItem(item, f"mode {r + 1}")
+            else:
+                item.setData([], [])
+        self.gain_line.setValue(math.log10(dv.gain))
+        self.damping_plot.setXRange(math.log10(dv.x_range[0]), math.log10(dv.x_range[1]), padding=0)
+        self.damping_plot.setYRange(*dv.y_range, padding=0)
+        self.damping_plot.setLabel("bottom", f"Gain g ({dv.unit})")
+        self.damping_note.setText(dv.note)
+
+    def _locus_key(self) -> tuple:
+        live = self.live
+        key = live.key()
+        if key != self._trail_key:
+            self._trail_key, self._trail = key, []
+        gain = live.control.gain
+        if not self._trail or self._trail[-1] != gain:
+            self._trail.append(gain)
+        return (live.key(with_gain=True), tuple(self._trail), self.whole.isChecked())
+
+    def _draw_locus(self, *_: object) -> None:
+        key = self._locus_key()
+        if key == self._locus_drawn:
+            return
+        self._locus_drawn = key
+        lv = view.locus_view(self.live, tuple(self._trail), self.whole.isChecked())
+        if lv.whole:
+            self.locus_path.setData(*lv.path)
         else:
-            self.tab_note.setText("")
+            self.locus_path.setData([], [])
+        self.locus_trail.setData(*lv.trail)
+        self.locus_open.setData(*lv.open)
+        now = lv.now
+        on = self.live.control.on
+        for j, dot in enumerate(self.locus_now):
+            shown = on and j < now.x.size
+            dot.setVisible(shown)
+            if shown:
+                dot.set_path(lv.path.x, lv.path.y, lv.path_gains)
+                dot.place(float(now.x[j]), float(now.y[j]), self.live.control.gain)
+        self.locus_plot.setXRange(*lv.x_range, padding=0.05)
+        self.locus_plot.setYRange(*lv.y_range, padding=0.02)
+        self.locus_note.setText(lv.note)
+
+    def _draw_response(self) -> None:
+        out = int(self.out.value()) - 1
+        rv = view.response_view(self.live, self.recorder, out)
+        self.response_now.setData(*rv.now)
+        self.response_earlier.setData(*rv.earlier)
+        self.response_legend.clear()
+        styles = (("strong", DASH), ("mass.0", QtCore.Qt.PenStyle.SolidLine), ("mass.1", DOT))
+        for i, item in enumerate(self.response_curves):
+            if i < len(rv.exact):
+                curve, name = rv.exact[i]
+                color, style = styles[i]
+                item.setData(*curve)
+                item.setPen(pg.mkPen(role(color), width=1.5, style=style))
+                self.response_legend.addItem(item, name)
+            else:
+                item.setData([], [])
+        self.drive_line.setValue(math.log10(max(rv.hz, 1e-6)))
+        self.response_plot.setXRange(math.log10(rv.x_range[0]), math.log10(rv.x_range[1]), padding=0)
+        self.response_plot.setLabel("left", rv.label, units=rv.units)
+        sweeping = f" Sweeping: {fmt(rv.hz, 'Hz')}." if self.sweep is not None else ""
+        self.response_note.setText(rv.note + sweeping)

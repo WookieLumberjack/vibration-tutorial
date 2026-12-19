@@ -117,7 +117,7 @@ def test_dragging_the_isolation_speed_line_sets_the_speed(main_window, app):
 
 
 def test_dragging_a_pole_along_the_active_control_locus_sets_the_gain(main_window, app):
-    from vib_tutorial.gui.active_control import TAB_LOCUS
+    from vib_tutorial.view_models.active_control import TAB_LOCUS
 
     w = main_window
     w.resize(1280, 800)
