@@ -30,6 +30,14 @@ model match the measured vectors.
   are searched by `scipy.optimize.least_squares` from a start the other fits give, each ω_d within `SPAN` of its
   start. Modes in one band are fitted together, and several legs together from the mean of each one's own fit. The
   weighting is the vectors' (`rotor_fits.Weight`): divided by Ω², so is the model.
+- **The forcing** (`Forcing`): an unbalance's force grows as Ω², a bow's is the same at every speed (`POWERS`); the
+  model drives each mode with the one chosen, or with both, each its own coefficients. On a real machine which
+  drives it isn't known, and the vectors round a critical can't say: there an unbalance's response is a bow's plus
+  a near constant (for one mode, Ω²H = ω_n²H - 1/m + a damping term), which the offset takes, so each forcing fits
+  about as well and gives nearly the same speed and damping. What tells a bow is outside the band: its reading at
+  slow roll, and the null it makes below the critical when it lies against the heavy spot.
+- **Growing** (`grow`): the start the other fits give may hold fewer modes than the band (half-power finds one; a
+  split critical is two), so a mode more is added where the misfit peaks, and kept while it cuts the misfit.
 - **What it can't do**: a mode the band's leg passed just before the band rings on into it, and unless the band
   takes it in (and its start), that ringing is read as this mode's; a mode the unbalance doesn't drive has nothing
   to fit and runs to its bounds ("edge").
@@ -44,6 +52,7 @@ high.
 
 from __future__ import annotations
 
+import enum
 import math
 from dataclasses import dataclass, field
 
@@ -62,6 +71,21 @@ MIN_MARGIN = 60.0  # rpm
 STEP = 0.05  # |λ - iΩ| h at most: the step's share of the fastest rotation w makes
 REV_STEPS = 8  # steps a revolution at least
 MAX_DECAY = 30.0  # e-folds a block of the recurrence may decay through
+GROW_MOST = 3  # modes `grow` fits in one band at most
+GROW_GAIN = 0.3  # a mode more is kept if it cuts the misfit by this share
+GROW_ZETA = 0.02  # a mode added where the misfit peaks starts at this ζ
+
+
+class Forcing(enum.Enum):
+    """What the model says drives each mode: an unbalance (Ω², turning with the shaft), a bow (the shaft's own
+    stiffness pushing toward it: the same at every speed), or both, each its own coefficients."""
+
+    UNBALANCE = "Unbalance (Ω²)"
+    BOW = "Bow (constant)"
+    BOTH = "Both"
+
+
+POWERS = {Forcing.UNBALANCE: (2,), Forcing.BOW: (0,), Forcing.BOTH: (2, 0)}  # the force's power of Ω
 
 
 @dataclass(frozen=True, eq=False)
@@ -81,6 +105,8 @@ class SweptLeg:
 class SweptFit:
     found: list[Found]
     curves: list[tuple[np.ndarray, np.ndarray]]  # each leg's (rpm in the band, ascending; the model's vectors)
+    misfit: float = math.nan  # how far the model misses the vectors in the band: |V - model| / |V|
+    alone: list[SweptFit] = field(default_factory=list)  # with several legs: each leg's own fit, the joint's start
     # "few" (too few vectors in the band for the modes), "no start" (no mode to start from), "edge" (a mode's speed
     # or ζ ran to its bound), "failed" (the search didn't converge)
     notes: list[str] = field(default_factory=list)
@@ -172,21 +198,23 @@ def _track(leg: SweptLeg, grid: _Grid, rpm: np.ndarray, u: np.ndarray, image: bo
     return (_at(t, I, t2) - _at(t, I, t1)) / TWO_PI * turn(t1)
 
 
-def _columns(leg: SweptLeg, grid: _Grid | None, rpm: np.ndarray, poles: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Each pole's response as the leg's tracker reads it at the speeds `rpm`, (n, poles) each: A, what a mode's
-    coefficient c multiplies, and B, the 2X image's, which c̄ multiplies (V = c A + c̄ B); divided by Ω² if the
-    leg's vectors are."""
+def _columns(
+    leg: SweptLeg, grid: _Grid | None, rpm: np.ndarray, poles: np.ndarray, power: int = 2
+) -> tuple[np.ndarray, np.ndarray]:
+    """Each pole's response to a force Ω^power e^{iφ} (2 an unbalance's, 0 a bow's) as the leg's tracker reads it at
+    the speeds `rpm`, (n, poles) each: A, what a mode's coefficient c multiplies, and B, the 2X image's, which c̄
+    multiplies (V = c A + c̄ B); divided by Ω² if the leg's vectors are."""
     W = rpm * RPM
     if grid is None:  # steady: no image
-        A = (W * W)[:, None] / (1j * W[:, None] - poles[None, :])
+        A = (W**power)[:, None] / (1j * W[:, None] - poles[None, :])
         B = np.zeros_like(A)
     else:
         h = np.diff(grid.t)
         mid = grid.omega[:-1] + 0.5 * grid.alpha * h
         a = poles[None, :] - 1j * mid[:, None]
         L = a * h[:, None]
-        S = np.expm1(L) / a * (mid * mid)[:, None]
-        w = _recur(L, S, grid.omega[0] ** 2 / (1j * grid.omega[0] - poles))
+        S = np.expm1(L) / a * (mid**power)[:, None]
+        w = _recur(L, S, grid.omega[0] ** power / (1j * grid.omega[0] - poles))
         phase = grid.omega[0] * grid.t + 0.5 * grid.alpha * grid.t**2
         A = _track(leg, grid, rpm, w, image=False)
         B = _track(leg, grid, rpm, np.conj(w) * np.exp(-2j * phase)[:, None], image=True)
@@ -195,24 +223,36 @@ def _columns(leg: SweptLeg, grid: _Grid | None, rpm: np.ndarray, poles: np.ndarr
     return A, B
 
 
-def swept(legs: list[SweptLeg], sensors: list[int], lo: float, hi: float, start: list[tuple[float, float]]) -> SweptFit:
+def swept(
+    legs: list[SweptLeg],
+    sensors: list[int],
+    lo: float,
+    hi: float,
+    start: list[tuple[float, float]],
+    forcing: Forcing = Forcing.UNBALANCE,
+    each: bool = True,
+) -> SweptFit:
     """The modes started at `start` ((damped speed rpm, ζ) each) fitted together to the legs' vectors on `sensors`
-    over the band lo–hi (rpm): the run modeled at each leg's ramp and read by its tracker."""
+    over the band lo–hi (rpm): the run modeled at each leg's ramp and read by its tracker, each mode driven as
+    `forcing` says; with several legs and `each`, each leg is fitted alone first and the joint fit starts from their
+    mean."""
     out = SweptFit([], [])
     if not start:
         out.notes.append("no start")
         return out
     m = len(start)
+    powers = POWERS[forcing]
+    q = m * len(powers)  # the model's columns: each mode under each force
     rpm0 = np.array([r for r, _ in start])  # the bounds stay about the caller's start
     x0 = np.array([v for _, z in start for v in (0.0, math.log(min(max(z, ZETA[0] * 2), ZETA[1] / 2)))])
     lower = np.array([v for _ in start for v in (-SPAN, math.log(ZETA[0]))])
     upper = np.array([v for _ in start for v in (SPAN, math.log(ZETA[1]))])
-    if len(legs) > 1:  # each leg alone first: the legs' mean is a start the joint fit can't be led astray from
-        alone = [swept([leg], sensors, lo, hi, start) for leg in legs]
-        if all(a.found for a in alone):
+    if len(legs) > 1 and each:  # each leg alone first: the legs' mean is a start the joint fit can't be led astray from
+        out.alone = [swept([leg], sensors, lo, hi, start, forcing) for leg in legs]
+        if all(a.found for a in out.alone):
             for k in range(m):
-                x0[2 * k] = np.mean([a.found[k].rpm for a in alone]) / rpm0[k] - 1.0
-                x0[2 * k + 1] = np.mean([math.log(a.found[k].zeta) for a in alone])
+                x0[2 * k] = np.mean([a.found[k].rpm for a in out.alone]) / rpm0[k] - 1.0
+                x0[2 * k + 1] = np.mean([math.log(a.found[k].zeta) for a in out.alone])
             x0 = np.clip(x0, lower, upper)
     picked = []
     for leg in legs:
@@ -220,7 +260,7 @@ def swept(legs: list[SweptLeg], sensors: list[int], lo: float, hi: float, start:
         order = np.argsort(leg.rpm[mask])
         picked.append((leg.rpm[mask][order], leg.vectors[mask][order][:, sensors]))
     n = sum(len(r) for r, _ in picked)
-    if n < 2 * m + 2:
+    if n < 2 * q + 2 * len(legs):
         out.notes.append("few")
         return out
     D = np.vstack([v for _, v in picked])
@@ -228,28 +268,33 @@ def swept(legs: list[SweptLeg], sensors: list[int], lo: float, hi: float, start:
     D = D / scale
     wmax = max(r for r, _ in start) * (1 + SPAN) * RPM
     grids = [None if leg.rate == 0 else _grid(leg, lo, hi, wmax) for leg in legs]
+    # each leg its own offset: the tails of modes outside the band, which a tracker lags one way going up and the
+    # other coming down
+    offsets = np.zeros((n, len(legs)))
+    row = 0
+    for k, (r, _) in enumerate(picked):
+        offsets[row : row + len(r), k] = 1.0
+        row += len(r)
+
+    def poles_at(x: np.ndarray) -> np.ndarray:
+        return np.array([pole(rpm0[k] * (1 + x[2 * k]), math.exp(x[2 * k + 1])) for k in range(m)])
 
     def design(x: np.ndarray) -> np.ndarray:
-        """The model's complex columns for real unknowns: Re c and Im c of each mode (c A + c̄ B = Re c (A + B) +
-        Im c i(A - B)), and each leg's offset's, 1 and i."""
-        poles = np.array([pole(rpm0[k] * (1 + x[2 * k]), math.exp(x[2 * k + 1])) for k in range(m)])
-        A, B = (
-            np.vstack(z)
-            for z in zip(
-                *(_columns(leg, grid, r, poles) for leg, grid, (r, _) in zip(legs, grids, picked, strict=True)),
-                strict=True,
-            )
-        )
-        offsets = np.zeros((n, len(legs)))  # each leg its own: a tracker lags the tails one way up, the other down
-        row = 0
-        for k, (r, _) in enumerate(picked):
-            offsets[row : row + len(r), k] = 1.0
-            row += len(r)
-        return np.hstack([A + B, 1j * (A - B), offsets, 1j * offsets])
+        """The model's complex columns for real unknowns: Re c and Im c of each mode under each force (c A + c̄ B =
+        Re c (A + B) + Im c i(A - B)), and each leg's offset's, 1 and i."""
+        poles = poles_at(x)
+        A, B = [], []
+        for power in powers:
+            cols = [_columns(leg, g, r, poles, power) for leg, g, (r, _) in zip(legs, grids, picked, strict=True)]
+            A.append(np.vstack([a for a, _ in cols]))
+            B.append(np.vstack([b for _, b in cols]))
+        Am, Bm = np.hstack(A), np.hstack(B)
+        return np.hstack([Am + Bm, 1j * (Am - Bm), offsets, 1j * offsets])
 
     def solve(G: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """The real unknowns (columns, sensors) and the residual (n, sensors), each column scaled to 1 for the solve."""
         size = np.max(np.abs(G), axis=0)
+        size[size == 0] = 1.0
         Gs = G / size
         coef = np.linalg.lstsq(np.vstack([Gs.real, Gs.imag]), np.vstack([D.real, D.imag]), rcond=None)[0]
         return coef / size[:, None], D - Gs @ coef
@@ -265,12 +310,17 @@ def swept(legs: list[SweptLeg], sensors: list[int], lo: float, hi: float, start:
         out.notes.append("edge")
     G = design(res.x)
     coef = solve(G)[0]
-    c = (coef[:m] + 1j * coef[m : 2 * m]) * scale  # each mode's coefficient at each sensor
+    c = (coef[:q] + 1j * coef[q : 2 * q]) * scale  # (mode under each force, sensors): its coefficients
     model = (G @ coef) * scale
+    out.misfit = float(np.linalg.norm(D * scale - model) / np.linalg.norm(D * scale))
     width = legs[0].vectors.shape[1]
+    poles = poles_at(res.x)
     for k in range(m):
+        wd = poles[k].imag
+        # the mode's coefficients at its critical: each force's at its own size there (Ω^power)
+        parts = [c[j * m + k] * wd**power for j, power in enumerate(powers)]
         shape = np.zeros(width, dtype=complex)
-        shape[sensors] = c[k]
+        shape[sensors] = np.sum(parts, axis=0)
         out.found.append(Found(rpm0[k] * (1 + res.x[2 * k]), math.exp(res.x[2 * k + 1]), shape))
     row = 0
     for r, _ in picked:
@@ -279,3 +329,37 @@ def swept(legs: list[SweptLeg], sensors: list[int], lo: float, hi: float, start:
         out.curves.append((r, full))
         row += len(r)
     return out
+
+
+def grow(
+    legs: list[SweptLeg],
+    sensors: list[int],
+    lo: float,
+    hi: float,
+    start: list[tuple[float, float]],
+    forcing: Forcing = Forcing.UNBALANCE,
+    most: int = GROW_MOST,
+) -> SweptFit:
+    """`swept` from `start`, then a mode more where the misfit peaks, kept while each cuts the misfit by `GROW_GAIN`
+    at least, to `most` modes: a start the other fits gave may hold fewer modes than the band does (half-power finds
+    one, and a split critical is two)."""
+    fit = swept(legs, sensors, lo, hi, start, forcing, each=False)
+    while fit.found and len(fit.found) < most:
+        worst, at = 0.0, math.nan
+        for leg, (r, model) in zip(legs, fit.curves, strict=True):
+            mask = (leg.rpm >= lo) & (leg.rpm <= hi)
+            measured = leg.vectors[mask][np.argsort(leg.rpm[mask])][:, sensors]
+            miss = np.linalg.norm(measured - model[:, sensors], axis=1)
+            j = int(np.argmax(miss)) if miss.size else -1
+            if j >= 0 and miss[j] > worst:
+                worst, at = float(miss[j]), float(r[j])
+        if not math.isfinite(at):
+            break
+        more = [(x.rpm, x.zeta) for x in fit.found] + [(at, GROW_ZETA)]
+        bigger = swept(legs, sensors, lo, hi, sorted(more), forcing, each=False)
+        if not bigger.found or bigger.misfit > (1 - GROW_GAIN) * fit.misfit:
+            break
+        fit = bigger
+    if len(legs) == 1:
+        return fit
+    return swept(legs, sensors, lo, hi, [(x.rpm, x.zeta) for x in fit.found], forcing)

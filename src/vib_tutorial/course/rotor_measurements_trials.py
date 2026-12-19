@@ -64,7 +64,8 @@ TRIALS = (
         "A fast run-up",
         "Up at 2000 rpm/s and down at 1000. The response has no time to build: the run-up peaks late, lower and "
         "wider, and rings after; the coast-down peaks early. Half-power reads the critical 10 % high going up and "
-        "about 6 % low coming down, its damping four to six times too high; the mean of the two legs is within 3 %.",
+        "about 6 % low coming down, its damping four to six times too high; the mean of the two legs is within 3 %. "
+        "Then switch the method to the swept fit, which models the run at its own ramps, and set it beside them.",
         accel=2000.0,
         decel=1000.0,
         tab=TAB_FIT,
@@ -146,7 +147,8 @@ TRIALS = (
         "The shaft bowed 2 µm at midspan, against the heavy spot. At slow roll the probes already read the bow "
         "(0.3 µm this near the bearing). The bow pushes the same at every speed, the unbalance with Ω²: at 1600 rpm "
         "they cancel, and the amplitude dips to a null, its phase swinging round; the critical's peak is two thirds "
-        "of the unbalance's alone. Slow-roll compensation takes the bow's reading off, not its push: the peak stays low.",
+        "of the unbalance's alone. Slow-roll compensation takes the bow's reading off, not its push: the peak stays low. "
+        "On the Fit tab, try the swept fit under each forcing, unbalance, bow and both: which do the vectors favor?",
         bow=2.0,
         bow_angle=180.0,
         accel=200.0,

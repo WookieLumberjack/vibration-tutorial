@@ -158,6 +158,39 @@ filter lags), so a pole may not stay put from order to order; then pick one on t
 </ul>
 <p>Each leg's fit is set against the exact critical in the band, and the two legs' mean beside it.</p>
 
+<h3><a name="swept"></a>Fitting the run as it was run</h3>
+<p>Every method above reads a run's vectors as if each were the steady response at its speed, and the worked
+example below shows what that costs: a run too fast for the critical reads its damping several times too high.
+The <b>swept fit</b> (<i>Swept (run modeled)</i>) models the run instead. Each mode is an oscillator, its pole
+<m>λ</m>, driven as the run drove it: the unbalance's <m>Ω</m>² e<sup><m>iφ</m></sup> as the speed ramped at the
+leg's own <m>Ṅ</m>. Its 1X response <m>w</m> (its response is <m>w e<sup>iφ</sup></m>, and <m>w</m> changes
+slowly) obeys</p>
+<eq>\dot w = (\lambda - i\Omega)\,w + \Omega^2, \qquad \Omega = \Omega_0 + \dot\Omega\, t</eq>
+<p>stepped exactly from the steady state ahead of the band, and then read as the leg was read: a revolution's mean
+for the one-revolution DFT, two lags for the band filter. A real signal carries a ripple at 2X as well, which a
+revolution's mean doesn't quite drop when <m>w</m> changes within it; the model reads that too. The measured
+vectors are fitted as</p>
+<eq>V(N) \approx \sum_r a_r\, w_r(N) + o</eq>
+<p>each sensor its own coefficients <m>a<sub>r</sub></m> (shared by the legs: the same mode, the same unbalance)
+and each leg its own offset <m>o</m> (runout, and the tails of modes outside the band, which a tracker lags one
+way going up and the other coming down). For any trial speed and damping of every mode the coefficients are a
+linear least-squares solve, so only the speeds and dampings are searched, from where LSCF or half-power put them.
+Where that start has fewer modes than the band, as half-power's one in a split critical's two, a mode is added
+where the model misses most, and kept while it cuts the miss. The page shows how far the model misses the vectors
+in the band.</p>
+<p><b>What drives it.</b> The <i>Forcing</i> box drives each mode with the unbalance's <m>Ω</m>², a bow's constant,
+or both. On a machine nobody knows which, and the vectors round one critical can't say. One mode's response per
+unit force and unit modal mass is</p>
+<eq>H = \frac{1}{\omega_n^2 - \Omega^2 + 2i\zeta\omega_n\Omega}</eq>
+<p>so</p>
+<eq>\Omega^2 H = \omega_n^2 H - 1 + 2i\zeta\omega_n\Omega H</eq>
+<p>which shows it: an unbalance's response is a bow's, plus a constant the offset takes, plus a small damping term: each forcing
+fits about as well and gives nearly the same speed and damping. What tells a bow is outside the critical's band:
+its reading at slow roll, and the null it makes below the critical where it lies against the heavy spot.</p>
+<p>What it can't fit: a mode the leg passed just before the band rings on into it, and unless the band takes that
+mode in, its ringing is read as this one's; and a mode the unbalance doesn't drive has nothing to fit, so its
+damping runs to the search's bound.</p>
+
 <h3><a name="mac"></a>The shape against the speed</h3>
 <p>At each speed the measured vectors across the sensors make a shape, and the complex MAC
 <cite>allemang-brown</cite> says how alike it is to each exact whirl mode <m>c<sub>r</sub></m> at that speed, read
@@ -195,6 +228,9 @@ band: the DFT keeps up. The filter's 1 s is fourteen times that crossing, and it
 <li><b>Half-power on the 45°R probe</b>, over 2750 to 3000 rpm, as measured: the run-up gives 2980 rpm and
 <m>ζ</m> = 2.13 %, the coast-down 2798 rpm and 2.16 %. Their mean, 2889 rpm, is 0.4 % from the critical, but the
 damping is more than three times the exact 0.62 %: the run, not the rotor, set the width.</li>
+<li><b>The swept fit</b> on every sensor, over the same band: the run-up and the coast-down fitted together give
+2879 rpm and <m>ζ</m> = 0.62 %, missing the vectors by 1.9 %. Modeled at their ramps, the two legs agree with
+each other and with the rotor.</li>
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
@@ -205,8 +241,9 @@ damping is more than three times the exact 0.62 %: the run, not the rotor, set t
 <li>A run is not a steady state: when the ramp crosses the half-power band faster than the response builds up, a run-up reads a critical late and too damped, a coast-down early; the mean of the two comes closer.</li>
 <li>A probe reads the motion along its axis: two at right angles give the orbit and any other direction; at 45° both see both halves of a split critical.</li>
 <li>Phase as a lag or a lead doesn't change a fit, so long as the data and the model agree; LSCF's model in iΩ is where it would.</li>
+<li>Modeled at its ramp and read by its tracker, a run gives the critical's own speed and damping: the swept fit doesn't need the run to be slow.</li>
 <li>Slow roll shows what isn't vibration: runout, and a bow's reading. Compensating takes those off, not the bow's push.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>meas_probe builder_pedestal rotor_xy meas_vector phi_turn Omega_spin omega_n one_x meas_filter meas_speed meas_times zeta U_unbalance bow H builder_af lambda MAC</notation>
+<notation>meas_probe builder_pedestal rotor_xy meas_vector phi_turn Omega_spin omega_n one_x meas_filter meas_speed meas_times meas_swept zeta U_unbalance bow H builder_af lambda MAC</notation>
 <reading>api-684 lewis-1932 bently-hatch friswell-rotating</reading>

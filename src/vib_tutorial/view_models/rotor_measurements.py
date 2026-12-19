@@ -40,8 +40,10 @@ import numpy as np
 
 from ..core import rotor_fits as rf
 from ..core import rotor_measurements as rm
+from ..core import rotor_swept_fit as sf
 from ..core.practice import Prediction
 from ..core.rotor_builder import TWO_PI, Assembly, Rotor, assemble
+from ..core.rotor_builder_sweep import Critical
 from .live_measurement import LiveMeasurement, Setup, Stage
 from .text import number
 
@@ -104,7 +106,8 @@ class MeasureState:
     integrate: bool = True  # the pedestals' velocities as displacements
     weight: rf.Weight = rf.Weight.UNBALANCE
     method: rf.Method = rf.Method.LSCF
-    every: bool = True  # LSCF on every sensor, not only the one picked
+    every: bool = True  # LSCF and the swept fit on every sensor, not only the one picked
+    forcing: sf.Forcing = sf.Forcing.UNBALANCE  # what the swept fit says drives each mode
     band_lo: float = 0.0  # rpm (both 0: round the first critical)
     band_hi: float = 0.0
     tab: int = TAB_BODE
@@ -425,7 +428,7 @@ def prepared(run: LiveMeasurement, state: MeasureState, stage: Stage) -> rf.Prep
 
 @dataclass(frozen=True)
 class FitRow:
-    leg: str  # "Run-up", "Coast-down", "Mean" or "Exact"
+    leg: str  # "Run-up", "Coast-down", "Mean" (the swept fit: "Both legs") or "Exact"
     rpm: float  # NaN: not found
     zeta: float
     rpm_error: float  # share, NaN for the exact row or a miss
@@ -447,8 +450,9 @@ class FitView:
     rows: tuple[FitRow, ...]
     stabilization: tuple[StabPoint, ...]  # the first leg's
     band: tuple[float, float]
-    found: tuple[rf.Found, ...]  # each leg's mode nearest the critical
+    found: tuple[rf.Found, ...]  # each leg's mode nearest the critical (the swept fit: both legs' modes)
     note: str
+    misfit: float = math.nan  # the swept fit's: how far its model misses the vectors in the band
 
 
 NOTES = {
@@ -458,56 +462,157 @@ NOTES = {
     "flat": "the phase barely climbs: no critical this sensor sees",
     "no circle": "no circle to fit: the half-power values kept",
     "unstable": "no pole stayed put: pick poles on the diagram",
+    "no start": "nothing to start from: no fit found a mode in the band",
+    "failed": "the search didn't settle",
 }
+SWEPT_NOTES = {"edge": "a mode ran to its bound: one the run doesn't drive, or a start too far off"}
+
+
+@dataclass(frozen=True, eq=False)
+class FitData:
+    """What a fit needs, copied from the run: plain arrays, so a fit can run off the GUI thread while the run goes
+    on. Each leg: its stage, its prepared vectors, its ramp (rpm/s, + up, - down)."""
+
+    legs: tuple[tuple[Stage, rf.Prepared, float], ...]
+    band: tuple[float, float]
+    sensor: int  # the sensor drawn
+    sensors: list[int]  # the sensors fitted
+    criticals: tuple[Critical, ...]
+    settling: float  # the band filter's (s); 0: the DFT's vectors
+
+
+def fit_data(run: LiveMeasurement, state: MeasureState) -> FitData:
+    k = picked(run, state)
+    every = state.method in (rf.Method.LSCF, rf.Method.SWEPT) and state.every
+    rates = {Stage.UP: run.setup.accel, Stage.DOWN: -run.setup.decel}
+    legs_ = tuple((stage, prepared(run, state, stage), rates[stage]) for stage in legs(state))
+    return FitData(
+        tuple(g for g in legs_ if g[1].rpm.size),
+        band(run, state),
+        k,
+        list(range(len(run.sensors))) if every else [k],
+        compatible(run.rotor, run.top).criticals,
+        run.setup.settling if state.tracking is Tracking.BAND else 0.0,
+    )
+
+
+def starts(
+    data: FitData, picks: list[tuple[int, int]] | None = None
+) -> tuple[list[tuple[float, float]], rf.SpeedFit | None]:
+    """Where the swept fit starts: the modes LSCF finds in the band (the reader's picks, or its own), each leg's
+    paired with the other's nearest and averaged; failing that, half-power on the sensor drawn, averaged over the
+    legs. Also the first leg's LSCF fit, for its stabilization diagram."""
+    lo, hi = data.band
+    found: list[list[rf.Found]] = []
+    first: rf.SpeedFit | None = None
+    for _, p, _ in data.legs:
+        f = rf.lscf(p, data.sensors, lo, hi, picks)
+        first = first or f
+        found.append([x for x in f.found if lo <= x.rpm <= hi and 0 < x.zeta < sf.ZETA[1]])
+    if not any(found):
+        found = [rf.half_power(p, data.sensor, lo, hi).found for _, p, _ in data.legs]
+    base = max(found, key=len, default=[])
+    out: list[tuple[float, float]] = []
+    for mode in base:
+        others = [_nearest(g, mode.rpm) for g in found if g is not base and g]
+        group = [mode, *(x for x in others if abs(x.rpm / mode.rpm - 1) < sf.SPAN)]
+        out.append((float(np.mean([x.rpm for x in group])), float(np.mean([x.zeta for x in group]))))
+    out.sort()
+    merged: list[tuple[float, float]] = []
+    for rpm, zeta in out:  # two starts within 2 % are one mode
+        if merged and rpm / merged[-1][0] - 1 < 0.02:
+            continue
+        merged.append((rpm, zeta))
+    return merged, first
+
+
+def _nearest(found: list[rf.Found], rpm: float) -> rf.Found:
+    return min(found, key=lambda x: abs(x.rpm - rpm))
+
+
+def swept_fit(
+    data: FitData, forcing: sf.Forcing, picks: list[tuple[int, int]] | None = None
+) -> tuple[sf.SweptFit, rf.SpeedFit | None]:
+    """The swept fit on the data's legs (all at once), from `starts`."""
+    begin, lscf = starts(data, picks)
+    legs_ = [
+        sf.SweptLeg(p.rpm, p.vectors, rate, data.settling, p.weight is rf.Weight.UNBALANCE) for _, p, rate in data.legs
+    ]
+    return sf.grow(legs_, data.sensors, *data.band, begin, forcing), lscf
 
 
 def fit_view(run: LiveMeasurement, state: MeasureState, picks: list[tuple[int, int]] | None = None) -> FitView:
     """The fit on each leg shown over the band, against the critical in it nearest the band's middle."""
-    lo, hi = band(run, state)
-    k = picked(run, state)
-    sensors = list(range(len(run.sensors))) if state.method is rf.Method.LSCF and state.every else [k]
-    c = compatible(run.rotor, run.top)
+    return fit_from(fit_data(run, state), state, picks)
+
+
+def fit_from(data: FitData, state: MeasureState, picks: list[tuple[int, int]] | None = None) -> FitView:
+    """`fit_view` on the run's copied data: a pure function, for a worker thread."""
+    lo, hi = data.band
+    k = data.sensor
     middle = 0.5 * (lo + hi)
-    inside = [x for x in c.criticals if lo <= x.rpm <= hi]
+    inside = [x for x in data.criticals if lo <= x.rpm <= hi]
     target = min(inside, key=lambda x: abs(x.rpm - middle)) if inside else None
-    data: list[Curve] = []
+    aim = target.rpm if target else middle
+    data_curves: list[Curve] = []
     fits: list[Curve] = []
     rows: list[FitRow] = []
     found: list[rf.Found] = []
     stab: list[StabPoint] = []
     notes: list[str] = []
-    for stage in legs(state):
-        p = prepared(run, state, stage)
-        if not p.rpm.size:
-            continue
+    misfit = math.nan
+
+    def add_stab(f: rf.SpeedFit | None) -> None:
+        if f is None or f.stabilization is None or stab:
+            return
+        s = f.stabilization
+        for order, poles, status in zip(s.orders, s.poles, s.status):
+            for lam, st in zip(poles, status):
+                stab.append(StabPoint(float(lam.imag / TWO_PI * 60.0), order, st is rf.ident.Stability.STABLE))
+
+    for stage, p, _ in data.legs:
         mask = p.band(lo, hi)
         role = "mass.0" if stage is Stage.UP else "mass.1"
-        data.append(Curve(stage.value, role, stage is Stage.DOWN, p.rpm[mask], p.vectors[mask, k]))
-        f = rf.fit(p, state.method, sensors, lo, hi, picks)
-        notes += [NOTES.get(n, n) for n in f.notes]
-        if f.curve is not None:
-            fits.append(Curve(f"{stage.value} fit", "force", stage is Stage.DOWN, f.curve[0], f.curve[1][:, k]))
-        if f.stabilization is not None and not stab:
-            s = f.stabilization
-            for order, poles, status in zip(s.orders, s.poles, s.status):
-                for lam, st in zip(poles, status):
-                    stab.append(StabPoint(float(lam.imag / TWO_PI * 60.0), order, st is rf.ident.Stability.STABLE))
-        best = min(f.found, key=lambda x: abs(x.rpm - (target.rpm if target else middle)), default=None)
-        if best is not None:
-            found.append(best)
-        rows.append(_row(stage.value, best, target))
-    if len(found) == 2 and len(rows) == 2:
-        mean = rf.Found(0.5 * (found[0].rpm + found[1].rpm), 0.5 * (found[0].zeta + found[1].zeta), found[0].shape)
-        rows.append(_row("Mean", mean, target))
+        data_curves.append(Curve(stage.value, role, stage is Stage.DOWN, p.rpm[mask], p.vectors[mask, k]))
+    if state.method is rf.Method.SWEPT:
+        if data.legs:
+            sw, lscf = swept_fit(data, state.forcing, picks)
+            add_stab(lscf)
+            notes += [SWEPT_NOTES.get(n, NOTES.get(n, n)) for n in sw.notes]
+            misfit = sw.misfit
+            alone = sw.alone if len(data.legs) > 1 else [sw]
+            for (stage, _, _), one in zip(data.legs, alone):
+                rows.append(_row(stage.value, min(one.found, key=lambda x: abs(x.rpm - aim), default=None), target))
+            if len(data.legs) > 1:
+                rows.append(_row("Both legs", min(sw.found, key=lambda x: abs(x.rpm - aim), default=None), target))
+            for (stage, _, _), (r, model) in zip(data.legs, sw.curves):
+                fits.append(Curve(f"{stage.value} fit", "force", stage is Stage.DOWN, r, model[:, k]))
+            found = list(sw.found)
+    else:
+        for stage, p, _ in data.legs:
+            f = rf.fit(p, state.method, data.sensors, lo, hi, picks)
+            notes += [NOTES.get(n, n) for n in f.notes]
+            if f.curve is not None:
+                fits.append(Curve(f"{stage.value} fit", "force", stage is Stage.DOWN, f.curve[0], f.curve[1][:, k]))
+            add_stab(f)
+            best = min(f.found, key=lambda x: abs(x.rpm - aim), default=None)
+            if best is not None:
+                found.append(best)
+            rows.append(_row(stage.value, best, target))
+        if len(found) == 2 and len(rows) == 2:
+            mean = rf.Found(0.5 * (found[0].rpm + found[1].rpm), 0.5 * (found[0].zeta + found[1].zeta), found[0].shape)
+            rows.append(_row("Mean", mean, target))
     if target is not None:
         rows.append(FitRow("Exact", target.rpm, target.zeta, math.nan, math.nan))
-    top = max((float(np.abs(c.values).max()) for c in data if c.values.size), default=1.0) or 1.0
-    data = [dataclasses.replace(c, values=c.values / top) for c in data]
+    top = max((float(np.abs(c.values).max()) for c in data_curves if c.values.size), default=1.0) or 1.0
+    data_curves = [dataclasses.replace(c, values=c.values / top) for c in data_curves]
     fits = [dataclasses.replace(c, values=c.values / top) for c in fits]
     note = "" if target is not None else "No critical speed in the band: widen it."
+    if math.isfinite(misfit):
+        note += (" " if note else "") + f"The model misses the vectors by {number(100 * misfit, 2)} %."
     if notes:
         note += (" " if note else "") + "; ".join(dict.fromkeys(notes)).capitalize() + "."
-    return FitView(k, tuple(data), tuple(fits), tuple(rows), tuple(stab), (lo, hi), tuple(found), note)
+    return FitView(k, tuple(data_curves), tuple(fits), tuple(rows), tuple(stab), (lo, hi), tuple(found), note, misfit)
 
 
 def _row(leg: str, f: rf.Found | None, target) -> FitRow:

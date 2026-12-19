@@ -139,6 +139,7 @@ TAB_COMPARE  # unused variable (view_models/cms.py)
 TAB_TIME  # unused variable (view_models/cms.py)
 SHOW_TAU  # unused variable (view_models/components.py)
 sig3  # unused function (view_models/duffing.py)
+fit_view  # unused function (view_models/rotor_measurements.py): the Fit panel in one call, for tests and another front end; the page fits off the GUI thread through fit_data and fit_from
 checked  # unused variable (view_models/live_continuum.py)
 _._started_hit  # unused attribute (view_models/live_signals.py)
 _.has  # unused method (view_models/recorder.py)

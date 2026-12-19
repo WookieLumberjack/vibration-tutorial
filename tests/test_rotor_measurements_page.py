@@ -12,6 +12,8 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
+from vib_tutorial.core import rotor_fits as rf  # noqa: E402
+from vib_tutorial.core import rotor_swept_fit as sf  # noqa: E402
 from vib_tutorial.course import rotor_measurements_trials as course  # noqa: E402
 from vib_tutorial.course.rotor_builder_trials import OPENING, OPENING_ROTOR  # noqa: E402
 from vib_tutorial.view_models.live_measurement import Stage  # noqa: E402
@@ -135,3 +137,23 @@ def test_defaults_round_trip(page):
         {f.name: getattr(state, f.name) for f in dataclasses.fields(state) if f.name not in ("name", "note")}
     )
     assert page.practice_state() == state
+
+
+def test_the_swept_fit_runs_off_the_gui_thread_with_its_forcing(page, app):
+    """The swept fit (a second or so) is the worker's: the table fills when it's done; the forcing shows only for it."""
+    page.load_trial(trial("A fast run-up"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    assert not page.forcing_group.isVisible()
+    page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.SWEPT.value))
+    assert page.forcing_group.isVisible()
+    page.fitter.wait()
+    app.processEvents()
+    legs = [page.table.item(r, 0).text() for r in range(page.table.rowCount())]
+    assert legs == ["Run-up", "Coast-down", "Both legs", "Exact"]
+    assert "misses the vectors" in page.fit_note.text()
+    page.forcing.setCurrentIndex(1)  # a bow: fitted again
+    page.fitter.wait()
+    app.processEvents()
+    assert page.practice_state().forcing is sf.Forcing.BOW and page.table.rowCount() == 4
