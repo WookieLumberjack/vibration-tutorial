@@ -64,7 +64,7 @@ inertia <m>I<sub>d</sub></m> on <m>θ<sub>x</sub></m> and <m>θ<sub>y</sub></m>,
 <p>A bearing pushes the shaft back from the ground at its node,
 <m>f = −K<sub>b</sub>[x, y] − C<sub>b</sub>[ẋ, ẏ]</m>, with <m>K<sub>b</sub></m> and <m>C<sub>b</sub></m>
 2 × 2 matrices on the node's <m>x</m> and <m>y</m>. With <b>springs and dampers</b> they are what you give:
-<m>k<sub>xx</sub></m> and <m>k<sub>yy</sub></m> may differ (a pedestal stiffer sideways than up), and cross terms
+<m>k<sub>xx</sub></m> and <m>k<sub>yy</sub></m> may differ (a housing stiffer sideways than up), and cross terms
 <m>k<sub>xy</sub></m> and <m>k<sub>yx</sub></m> may couple them.</p>
 <p><a name="films"></a>An <b>oil film</b> and a <a name="magnets"></a><b>magnetic bearing</b> are the Bearings
 page's, worked out there (see <a href="page:bearings_page#film">The oil film</a> and
@@ -74,6 +74,36 @@ it runs centered), and from that load and the speed its eight coefficients, a fu
 <m>C<sub>f</sub>(Ω)</m>, join the rotor's at its node. A magnet puts its negative stiffness on its node, and its
 controller's states (the integral, the filtered derivative and the amplifier's current, on each axis) join
 <m>q</m> and <m>q̇</m> in the rotor's state.</p>
+
+<h3><a name="pedestals"></a>Pedestals</h3>
+<p>A bearing is held by something that moves too: a pedestal, a bearing housing on a frame, a casing. Switch on
+<i>On a pedestal</i> and the bearing sits in a block of its own masses <m>m<sub>Px</sub></m> sideways and
+<m>m<sub>Py</sub></m> up (a frame under it may move more of itself one way), on a support to the ground of
+stiffness <m>k<sub>Px</sub></m>, <m>k<sub>Py</sub></m> and damping <m>c<sub>Px</sub></m>, <m>c<sub>Py</sub></m>.
+The pedestal adds two DOFs, <m>x<sub>P</sub></m> and <m>y<sub>P</sub></m>, and the bearing now works across the gap
+between the journal, at its node's <m>[x, y]</m>, and the pedestal: it pushes the journal by</p>
+<eq>f = -K_b\,[x - x_P,\ y - y_P] - C_b\,[\dot x - \dot x_P,\ \dot y - \dot y_P]</eq>
+<p>and the pedestal by <m>−f</m>. So the pedestal's own equations are</p>
+<eq>m_{Px}\ddot x_P = -f_x - k_{Px} x_P - c_{Px}\dot x_P</eq>
+<eq>m_{Py}\ddot y_P = -f_y - k_{Py} y_P - c_{Py}\dot y_P</eq>
+<p>and the bearing's 2 × 2 goes into <m>K</m> as a block across both, as a spring between two masses does:</p>
+<eq>\begin{bmatrix} K_b & -K_b \\ -K_b & K_b + \mathrm{diag}(k_{Px}, k_{Py}) \end{bmatrix}</eq>
+<p>on <m>[x, y, x<sub>P</sub>, y<sub>P</sub>]</m>. An oil film works the same way, its eccentricity the
+journal's in the pedestal, and so does a magnet: its sensor reads the gap, and its force pushes the pedestal
+back. A pedestal carries its bearing's share of the weight to the ground without changing it.</p>
+<p>Two limits frame what a pedestal does. Light, its mass hardly matters, and it is a spring in series with the
+bearing, each way its own: the shaft is held by <m>k<sub>b</sub>k<sub>P</sub>/(k<sub>b</sub> + k<sub>P</sub>)</m>,
+softer than either. A support softer sideways than up then splits each pair of modes into a line sideways and a
+line up, at two critical speeds, and a backward critical answers the unbalance too (the whirl is part forward,
+part backward). Heavy, the pedestal brings modes of its own. Put the rotor's modal mass <m>m</m> on its shaft and
+bearings, <m>k</m>, and the pedestals' mass <m>M<sub>P</sub></m> on their supports, <m>K<sub>P</sub></m>, and
+the two masses have</p>
+<eq>\omega^4\, m M_P - \omega^2 \left[ m\,(k + K_P) + M_P\, k \right] + k K_P = 0</eq>
+<p>The lower root is the rotor's critical, pulled down by the moving pedestals; the upper one is the pedestals
+swinging against the rotor. Two pedestals can also rock, one sideways against the other, while the shaft pivots
+about its middle, a mode a disk at midspan can't drive. When one of these meets 1X near the running speed the
+machine shakes on its supports, the shaft barely bending: stiffening the supports, not the shaft, moves it. The
+worked example works these out on the opening rotor.</p>
 
 <h3><a name="seals"></a>Seals</h3>
 <p>An annular seal (between an impeller's stages, or at a shaft's end) is a thin film of the fluid the machine
@@ -287,6 +317,9 @@ settles on the steady curve.</li>
 <li>A rotor is assembled like any structure, part by part: beams for the shaft, rigid disks, bearings as springs
 and dampers (or as films and magnets, with terms that change with the speed), and seals as cross-coupled
 springs.</li>
+<li>A bearing in a pedestal works across the gap between journal and pedestal. Light, a pedestal is its
+support's spring in series with the bearing; heavy, it brings modes of its own, and a support softer one way splits
+each critical in two.</li>
 <li>Each node has x, y and their two slopes. With slopes in both planes the two planes share their beam
 matrices, and only G (and any cross-coupling) joins them.</li>
 <li>The spin adds Ω G, which is skew: it does no work, but it splits each pair into a forward whirl that
@@ -304,4 +337,4 @@ most.</li>
 <reading>friswell-rotating genta-rotating childs-1993</reading>
 
 <h3><a name="notation"></a>Notation</h3>
-<notation>builder_section rho rotor_element gamma_shear kappa_s m I_p builder_disc rotor_xy rotor_q builder_bearing film_coefficients magnet magnet_control rotor_matrices builder_speed rotor_state Omega_spin one_x s_rotor omega_d zeta delta builder_af whirl_shapes unbalance U_unbalance cross_coupling shaft_modes builder_mesh</notation>
+<notation>builder_section rho rotor_element gamma_shear kappa_s m I_p builder_disc rotor_xy rotor_q builder_bearing builder_pedestal film_coefficients magnet magnet_control rotor_matrices builder_speed rotor_state Omega_spin one_x s_rotor omega_d zeta delta builder_af whirl_shapes unbalance U_unbalance cross_coupling shaft_modes builder_mesh</notation>

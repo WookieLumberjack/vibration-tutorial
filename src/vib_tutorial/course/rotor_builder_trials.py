@@ -592,7 +592,7 @@ PROBLEMS = tuple(
         ("log-dec", "The log decrement", "stability", "Stability", _log_dec),
         ("critical", "A critical speed", "campbell", "The Campbell diagram", _critical_speed),
         ("backward", "Predict: a backward critical", "unbalance", "The unbalance response", _backward),
-        ("pedestal-series", "A bearing in a pedestal", "bearings", "Bearings", _pedestal_series),
+        ("pedestal-series", "A bearing in a pedestal", "pedestals", "Pedestals", _pedestal_series),
         ("internal", "Predict: internal damping", "internal", "Internal damping", _internal),
         ("swirl-brake", "Spec: a swirl brake", "stability", "Stability", _swirl_brake_spec),
     )

@@ -3257,6 +3257,16 @@ SYMBOLS = (
         "bearings",
     ),
     Symbol(
+        "builder_pedestal",
+        "x<sub>P</sub>, y<sub>P</sub>, m<sub>Px</sub>, m<sub>Py</sub>, k<sub>Px</sub>, k<sub>Py</sub>, "
+        "c<sub>Px</sub>, c<sub>Py</sub>, M<sub>P</sub>, K<sub>P</sub>",
+        "a pedestal's displacements; its masses sideways and up, and its support's stiffness and damping each way; "
+        "in a two-mass estimate, the pedestals' mass and their supports' stiffness together",
+        "m, kg, N/m, N·s/m",
+        "rotor_builder_page",
+        "pedestals",
+    ),
+    Symbol(
         "builder_speed",
         "K(Ω), C(Ω), K<sub>c</sub>, K<sub>shaft</sub>",
         "the stiffness and damping at the speed, with the seals' and the films' terms; the magnets' controllers' "
