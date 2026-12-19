@@ -1,0 +1,51 @@
+<before>
+<a href="page:rotor_builder_page#unbalance">The unbalance response</a>
+<a href="page:rotor_builder_page#pedestals">Pedestals</a>
+<a href="page:test_page#extraction">Modal parameter extraction</a>
+<a href="page:oma_page#oma">Operational modal analysis</a>
+</before>
+<goals page="rotor_measurements_page">
+<li trial="2" problem="sweep">see a run-up read a critical late and a coast-down early, and why;</li>
+<li trial="4" problem="rotate">see how probes at 45° read a split critical, and work any direction from two;</li>
+<li trial="7" problem="af">tell a bowed shaft from an unbalanced one by its slow roll, and fit a critical's damping.</li>
+</goals>
+<h2>Rotor measurements</h2>
+<p>The Rotor builder's rotor, run up through its critical speeds and coasted down, measured as a machine is: by
+proximity probes at its bearings, reading the shaft against its housing, and by velocity transducers on its
+pedestals. Nobody measures the force. An unbalance pushes with <m>UΩ^2</m>, its size and angle unknown; a bowed
+shaft with its own stiffness, the same at every speed. What's measured is each sensor's 1X vector against the
+speed, and from it the critical speeds and their damping are fitted, as on the Virtual modal test, but along the
+1X line and with the force unknown, as on Operational modal analysis.</p>
+<p>The page's own notes on the theory come with its next revision.</p>
+
+<h3><a name="probes"></a>The probes</h3>
+<p>Each bearing has two probes at the angles set, measured from the top, and a distance inboard of it: a probe
+reads the shaft's motion along its own axis, less the housing's. Two at right angles read the whole orbit, which
+the end view draws from them, runout and noise included. A pedestal's transducers read its own velocity, sideways
+and up; integrated, they add to the probes' to give the shaft's absolute motion.</p>
+
+<h3><a name="ramp"></a>A run is not a steady state</h3>
+<p>The response to a speed that changes lags behind the steady one. Crossing a critical's half-power band, about
+<m>2ζN_c</m> wide, in less time than the response takes to build up, about <m>1/(ζω_n)</m>, it never reaches the
+steady peak: a run-up peaks late and low, a coast-down early. The tracking filter adds a lag of its own: the
+one-revolution DFT settles in a revolution, the band filter in the time it's set to.</p>
+
+<h3><a name="fits"></a>Fitting a critical</h3>
+<p><i>Half-power</i>: API 684's amplification factor <m>AF = N_c/(N_2 - N_1)</m> from the peak and the speeds
+either side where it's fallen to <m>1/\sqrt{2}</m> of it, and <m>ζ = 1/(2AF)</m>. <i>Phase slope</i>: the lag
+climbs fastest through the critical, at <m>1/(ζΩ_n)</m>. <i>Circle fit</i>: the vectors trace a circle, and the
+angles about its center give both. <i>LSCF</i>: one rational function fitted to one sensor or to all at once,
+its poles picked from the stabilization diagram. Dividing an unbalance's response by <m>Ω^2</m> leaves the
+frequency response times a fixed, unknown force: the poles and the shapes come through.</p>
+
+<h2>Things to try</h2>
+<!--TRIALS-->
+<takeaways>
+<li>The force is unknown, but its form isn't: over Ω² an unbalance's response is a frequency response times a constant, so its poles and shapes can be fitted.</li>
+<li>A run is not a steady state: a run-up reads a critical late and too damped, a coast-down early; slower, or the mean of the two, comes closer.</li>
+<li>A probe reads the motion along its axis: at 45° it sees both halves of a split critical, and single-sensor methods are misled where a fit on every sensor isn't.</li>
+<li>Slow roll shows what isn't vibration: a bow, or runout. Compensating takes it off, and the half-power method needs it taken off.</li>
+</takeaways>
+<reading>api-684 lewis-1932 peeters-polymax friswell-rotating</reading>
+<h2><a name="notation"></a>Notation</h2>
+<notation>Omega_spin one_x zeta builder_af MAC</notation>

@@ -1,0 +1,863 @@
+"""Rotor measurements page (#478 Phase 6, live): the Rotor builder's rotor run up through its critical speeds and
+coasted down, measured as a machine is, by probes at its bearings and transducers on its pedestals, the force never
+measured; then its criticals and their damping fitted from the 1X vectors.
+
+Left: the rotor (whether it can be measured here, and a button to load one that can into the Rotor builder), how
+it's measured (the sensor shown, the probes' layout and distance from their bearings, the ramps, the band filter,
+the noise), the shaft's bow and runout, then the Things to try. Center: the rotor whirling in 3D (the builder's
+`WhirlView`) beside the shown bearing end on (`EndView`: the probes, the orbit they read, the keyphasor mark, and
+the heavy spot and the bow the probes never see), the run, the bearing's raw signals with the keyphasor's pulses,
+and the readout. Right: Bode & polar, Fit, MAC and the Theory.
+
+The rotor is the Rotor builder's: the main window hands it over (`set_rotor`) when the page is built or shown, and
+a trial's rotor goes back to the builder (`rotor_requested`). The model is `view_models/live_measurement
+.LiveMeasurement`; each panel is `view_models/rotor_measurements.py`'s; the trials, problems and notes are
+`course/rotor_measurements_trials.py`'s.
+
+Working on it: `tests/test_rotor_measurements_page.py` drives it (a trial, a run through, the tabs, an
+incompatible rotor, a live setting held to the next run).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import math
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6 import QtCore, QtWidgets
+
+from ..core import rotor_fits as rf
+from ..core import rotor_measurements as rm
+from ..core.rotor_builder import Rotor
+from ..course.rotor_builder_trials import OPENING
+from ..course.rotor_measurements_trials import NOTES_HTML as NOTES_HTML
+from ..course.rotor_measurements_trials import PROBLEMS as PROBLEMS
+from ..course.rotor_measurements_trials import SPLIT_TOP
+from ..course.rotor_measurements_trials import TRIALS as TRIALS
+from ..course.style import colors, role
+from ..view_models import rotor_builder as builder_view
+from ..view_models import rotor_measurements as view
+from ..view_models.live_builder import MAX_STEP
+from ..view_models.live_measurement import LiveMeasurement
+from ..view_models.rotor_measurements import (
+    PLAYBACK,
+    RUN_FIELDS,
+    TAB_BODE,
+    TAB_FIT,
+    TAB_MAC,
+    Layout,
+    Legs,
+    MeasureState,
+    Tracking,
+)
+from ..view_models.text import fixed
+from ..view_models.text import number as sig
+from . import coalesce
+from .bindings import Bindings
+from .frame_loop import FrameLoop
+from .layouts import FitColumns, FlowLayout, group
+from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, theory, three_panes
+from .live_page import LivePage
+from .live_parts import run_row
+from .plots import decimate, thin
+from .rotor_builder_views import WhirlView
+from .scrub import Scrub
+from .theming import add_legend
+from .transport import Transport
+
+PRACTICE_SETUP = MeasureState
+
+WAVE_SECONDS = 0.5
+WAVE_POINTS = 2000
+TEXT_EVERY = 6  # frames between the readout's rewrites
+DASH = QtCore.Qt.PenStyle.DashLine
+DOT = QtCore.Qt.PenStyle.DotLine
+OPENING_STATE = MeasureState("", "")
+COMPATIBLE = (OPENING.rotor, SPLIT_TOP)  # what the button loads into the builder
+
+TIPS = {
+    "sensor": "<p>The sensor shown: its bearing is drawn end on, its signals run below, its Bode on the first tab; "
+    "the polar and a one-sensor fit use it.</p>",
+    "layout": "<p>Where the two probes at each bearing point: 45° either side of the top, as most machines have "
+    "them, up and sideways, or angles of your own (set for the bearing shown).</p>",
+    "angle": "<p>The probe's angle from the top, + to the right, seen from the rotor's far end (the shaft turning "
+    "counterclockwise).</p>",
+    "distance": "<p>How far the probes sit from their bearing along the shaft, inboard toward the span (negative: "
+    "outboard). A bearing's journal hardly moves; a probe further in reads more of the shaft's bending.</p>",
+    "accel": "<p>How fast the run goes up. The response takes time to build: fast, it never reaches its steady "
+    "peak, and peaks late.</p>",
+    "decel": "<p>How fast it coasts down from the top: the peaks come early.</p>",
+    "settling": "<p>The band filter's settling time: the longer, the narrower its band and the less noise gets "
+    "through, but the more it lags and clips a peak the speed sweeps through.</p>",
+    "noise": "<p>Noise on the probes' signals, µm RMS (the pedestals' transducers get the same share).</p>",
+    "bow": "<p>A bowed shaft: an arc between the bearings, this much at midspan. It pushes with the shaft's own "
+    "stiffness at every speed, and the probes read it at slow roll.</p>",
+    "bow_angle": "<p>The bow's high side, from the heavy spot, in the direction of rotation. At 180° the two oppose: "
+    "the amplitude dips to a null before the critical.</p>",
+    "runout": "<p>The shaft's surface out of round under the probes, read as motion though nothing moves: an "
+    "error, not a force.</p>",
+    "scratch": "<p>A spot of other material or a scratch under the probes: a blip in the signal once a turn.</p>",
+    "tracking": "<p>How the 1X vector is taken: a DFT over each revolution, keyphasor to keyphasor; or a band "
+    "filter, two first-order lags round 1X, read at each keyphasor pulse.</p>",
+    "legs": "<p>Which legs to show and fit: the run-up, the coast-down or both.</p>",
+    "compensate": "<p>Subtract each sensor's slow-roll vector, what it read before the run, from every vector: the "
+    "bow's and the runout's reading taken off.</p>",
+    "integrate": "<p>The pedestals' velocities divided by iΩ: their displacement, to set beside the probes'.</p>",
+    "method": "<p>How the critical's speed and damping are worked out from the vectors in the band: half-power, "
+    "the phase's slope, a circle fit on one sensor, or LSCF on one sensor or all.</p>",
+    "every": "<p>LSCF on every sensor at once, one set of poles for all; or only on the sensor shown.</p>",
+    "weight": "<p>The vectors as measured, or divided by Ω²: an unbalance's force grows with Ω², so over Ω² the "
+    "response is a frequency response times a constant.</p>",
+    "band": "<p>The speeds the fit uses: both 0 for a band round the first critical.</p>",
+}
+BODE_TIP = (
+    "<p>Each sensor at the shown bearing: its 1X amplitude and phase lag against the speed, run-up solid, "
+    "coast-down dashed, the steady response dotted. The lag climbs through 90° at each critical.</p>"
+)
+POLAR_TIP = (
+    "<p>The shown sensor's 1X vectors as points in the plane, the lag measured clockwise from the right: each "
+    "critical a loop. Slow roll sits near the center.</p>"
+)
+FIT_TIP = (
+    "<p>The shown sensor's vectors in the band, prepared for the fit (weighted, compensated, integrated as set), "
+    "each leg's over the largest, and LSCF's fitted curve over them.</p>"
+)
+STAB_TIP = (
+    "<p>LSCF's poles at every model order: filled where a pole stayed put from the order below. Click one to pick "
+    "it, again to drop it; none picked, the most stable columns are.</p>"
+)
+MAC_TIP = (
+    "<p>How alike the measured 1X vectors at each speed are to each exact whirl mode at that speed, read by the "
+    "same sensors: 1 the same shape, 0 nothing alike.</p>"
+)
+WAVE_TIP = (
+    "<p>The shown bearing's raw signals: its probes in µm, its pedestal's velocity in mm/s, noise and all. The "
+    "ticks are the keyphasor's pulses, one each revolution.</p>"
+)
+END_TIP = (
+    "<p>The shown bearing seen end on from the rotor's far end, the shaft turning counterclockwise: its two probes, "
+    "the orbit they read (runout and noise included), and the keyphasor's mark. The arrows are what no sensor "
+    "reads: the heavy spot (force color) and the bow's high side (dashed).</p>"
+)
+
+
+class EndView(pg.PlotWidget):
+    """The bearing end on (see the module's docstring): drawn from `view_models.rotor_measurements.EndView`."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setMenuEnabled(False)
+        self.hideButtons()
+        self.setAspectLocked(True)
+        self.setMouseEnabled(x=False, y=False)
+        for side in ("left", "bottom"):
+            self.hideAxis(side)
+        self.setAccessibleName("The bearing end on")
+        self.setToolTip(END_TIP)
+        self.housing = pg.PlotDataItem()
+        self.orbit = pg.PlotDataItem()
+        self.dot = pg.PlotDataItem(pen=None, symbol="o", symbolSize=8)
+        self.probes = [pg.PlotDataItem() for _ in range(2)]
+        self.labels = [pg.TextItem(anchor=(0.5, 0.5)) for _ in range(2)]
+        self.mark = pg.PlotDataItem()
+        self.heavy = pg.PlotDataItem()
+        self.bow = pg.PlotDataItem()
+        for item in (self.housing, self.orbit, self.mark, self.heavy, self.bow, *self.probes, self.dot, *self.labels):
+            self.addItem(item)
+        self._reach = 0.0
+        self._probes: tuple[float, ...] = ()
+
+    def apply_theme(self) -> None:
+        c = colors
+        self.housing.setPen(pg.mkPen(c.structure, width=2))
+        self.orbit.setPen(pg.mkPen(c.mass[0], width=1.5))
+        self.dot.setSymbolBrush(pg.mkBrush(c.mass[0]))
+        self.dot.setSymbolPen(pg.mkPen(c.mass[0]))
+        for p in self.probes:
+            p.setPen(pg.mkPen(c.strong, width=4))
+        for label in self.labels:
+            label.setColor(c.strong)
+        self.mark.setPen(pg.mkPen(c.muted, width=2))
+        self.heavy.setPen(pg.mkPen(c.force, width=2))
+        self.bow.setPen(pg.mkPen(c.force, width=2, style=DASH))
+        self._reach = 0.0
+
+    def show(self, e: view.EndView | None) -> None:
+        if e is None:
+            for item in (self.orbit, self.dot, self.mark, self.heavy, self.bow, *self.probes):
+                item.setData([], [])
+            for label in self.labels:
+                label.setText("")
+            return
+        r = e.reach
+        if abs(r - self._reach) > 0.2 * self._reach or e.probes != self._probes:  # the frame: only when it grows
+            self._reach, self._probes = r * 1.3 if r > self._reach else r, e.probes
+            R = self._reach
+            a = np.linspace(0, 2 * np.pi, 97)
+            self.housing.setData(1.25 * R * np.cos(a), 1.25 * R * np.sin(a))
+            for i, (item, label) in enumerate(zip(self.probes, self.labels)):
+                if i < len(e.probes):
+                    n = np.array([math.sin(math.radians(e.probes[i])), math.cos(math.radians(e.probes[i]))])
+                    item.setData([1.25 * R * n[0], 1.6 * R * n[0]], [1.25 * R * n[1], 1.6 * R * n[1]])
+                    label.setText(e.labels[i])
+                    label.setPos(*(1.85 * R * n))
+                else:
+                    item.setData([], [])
+                    label.setText("")
+            self.setRange(xRange=(-2.1 * R, 2.1 * R), yRange=(-2.1 * R, 2.1 * R), padding=0)
+        R = self._reach
+        o = e.orbit
+        self.orbit.setData(o[:, 0], o[:, 1]) if o.size else self.orbit.setData([], [])
+        c = o[-1] if o.size else np.zeros(2)
+        self.dot.setData([c[0]], [c[1]])
+
+        def ray(item: pg.PlotDataItem, angle: float | None, length: float) -> None:
+            if angle is None:
+                item.setData([], [])
+            else:
+                item.setData([c[0], c[0] + length * math.cos(angle)], [c[1], c[1] + length * math.sin(angle)])
+
+        ray(self.mark, e.mark, 0.5 * R)
+        ray(self.heavy, e.heavy, 0.9 * R)
+        ray(self.bow, e.bow, 0.75 * R)
+
+
+class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
+    """How it's measured on the left, the rotor and its bearing in the center, the plots on the right."""
+
+    STEP = 0.02
+    SCRUB_SPAN = WAVE_SECONDS
+
+    follows_chain = False  # MainWindow: this page follows the Rotor builder's rotor, not the chain
+    follows_rotor = True
+    rotor_requested = QtCore.Signal(object, float)  # a rotor (and its top speed) for the Rotor builder
+
+    def transport(self) -> Transport:
+        return Transport(self.run_button, self.reset_button, self.speed, self.clock)
+
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.rotor: Rotor = OPENING.rotor
+        self.top: float = OPENING.top_rpm
+        self._loaded: MeasureState = OPENING_STATE
+        self._angles: tuple[tuple[float, float], ...] = ()
+        self.live: LiveMeasurement | None = None
+        self.running = False
+        self._handled_at: float | None = None
+        self._frames = 0
+        self._picks: list[tuple[int, int]] = []
+        self._legs_drawn: tuple = ()
+        self._fit: view.FitView | None = None
+        self.bindings = Bindings(MeasureState, self)
+
+        # --- left: the rotor, how it's measured, the shaft, then the Things to try
+        rotor_box = QtWidgets.QGroupBox("Rotor")
+        rv = QtWidgets.QVBoxLayout(rotor_box)
+        self.rotor_note = note_label()
+        self.load_button = QtWidgets.QPushButton("Load a rotor that can be measured")
+        self.load_button.setToolTip(
+            "<p>Load the Rotor builder's opening rotor into the builder, to use here as it is or change there.</p>"
+        )
+        self.load_button.clicked.connect(self.load_compatible)
+        rv.addWidget(self.rotor_note)
+        rv.addWidget(self.load_button)
+
+        form = Form("Measurement")
+        self.form = form.form
+        self.sensor = combo([], TIPS["sensor"])
+        form.add("Shown:", self.sensor, TIPS["sensor"])
+        self.layout_box = combo([m.value for m in Layout], TIPS["layout"])
+        form.add("Probes:", self.layout_box, TIPS["layout"])
+        self.angle_boxes = [form.number(f"Probe {i + 1}:", -180.0, 180.0, 0.0, 0, "°", TIPS["angle"]) for i in range(2)]
+        self.distance = form.number("From bearing:", -500.0, 500.0, 40.0, 0, " mm", TIPS["distance"])
+        self.accel = form.number("Run-up:", 10.0, 2000.0, 500.0, 0, " rpm/s", TIPS["accel"])
+        self.decel = form.number("Coast-down:", 10.0, 2000.0, 250.0, 0, " rpm/s", TIPS["decel"])
+        self.settling = form.number("Band filter:", 0.05, 10.0, 1.0, 2, " s", TIPS["settling"])
+        self.noise = form.number("Noise:", 0.0, 20.0, 0.25, 2, " µm", TIPS["noise"])
+
+        shaft = Form("The shaft")
+        self.bow = shaft.number("Bow:", 0.0, 200.0, 0.0, 1, " µm", TIPS["bow"])
+        self.bow_angle = shaft.number("Bow at:", -180.0, 180.0, 0.0, 0, "°", TIPS["bow_angle"])
+        self.runout = shaft.number("Runout:", 0.0, 50.0, 0.0, 1, " µm", TIPS["runout"])
+        self.scratch = shaft.number("Scratch:", 0.0, 50.0, 0.0, 1, " µm", TIPS["scratch"])
+
+        self.trials = TrialBox(
+            [t.name for t in TRIALS],
+            "<p>Setups to come back to, each loading its rotor into the Rotor builder. Once you've run one, some "
+            "ask you to predict what you'll see first.</p>",
+            predictions=[t.predict for t in TRIALS],
+            ask_after_play=True,
+        )
+        self.trials.picked.connect(self.load_trial)
+
+        left = QtWidgets.QWidget()
+        lv = QtWidgets.QVBoxLayout(left)
+        lv.addWidget(rotor_box)
+        lv.addWidget(form)
+        lv.addWidget(shaft)
+        lv.addWidget(self.trials)
+        lv.addStretch(1)
+
+        # --- center: the rotor and its bearing, the run, the waves, the readout
+        self.whirl = WhirlView()
+        self.whirl.setMinimumHeight(200)
+        self.end = EndView()
+        self.end.setMinimumHeight(200)
+        row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, PLAYBACK)
+        self.run_button.toggled.connect(self._on_run)
+        self.reset_button.setToolTip("<p>Back to slow roll, the record cleared, held until started.</p>")
+        self.reset_button.clicked.connect(self.reset)
+        self.waves = plot("Signal", None, "Time", "s", height=130)
+        self.waves.setToolTip(WAVE_TIP)
+        self.waves.setMouseEnabled(x=False, y=False)
+        add_legend(self.waves.getPlotItem(), offset=(10, 10))
+        self.wave_items: list[pg.PlotDataItem] = []
+        self.ticks = pg.PlotDataItem(connect="pairs")
+        self.waves.addItem(self.ticks)
+        decimate(self.waves)
+        self.scrub = Scrub(self.waves)
+        self.scrub.scrubbed.connect(self._on_scrubbed)
+        self.readout = LiveLabel(wrap=True)
+
+        centre = QtWidgets.QWidget()
+        cv = QtWidgets.QVBoxLayout(centre)
+        cv.setContentsMargins(0, 0, 0, 0)
+        pair = QtWidgets.QHBoxLayout()
+        pair.addWidget(self.whirl, 3)
+        pair.addWidget(self.end, 2)
+        cv.addLayout(pair, 3)
+        cv.addLayout(row)
+        cv.addWidget(self.waves, 2)
+        cv.addWidget(self.readout)
+
+        # --- right: Bode & polar, Fit, MAC, Theory
+        self.tracking = combo([m.value for m in Tracking], TIPS["tracking"])
+        self.legs = combo([m.value for m in Legs], TIPS["legs"])
+        self.compensate = QtWidgets.QCheckBox("Compensate slow roll")
+        self.compensate.setToolTip(TIPS["compensate"])
+        self.integrate = QtWidgets.QCheckBox("Integrate velocity")
+        self.integrate.setToolTip(TIPS["integrate"])
+        self.amp_plot = plot("1X amplitude", None, "Speed", "rpm", height=150)
+        self.lag_plot = plot("Phase lag", "°", "Speed", "rpm", height=120)
+        self.lag_plot.setXLink(self.amp_plot)
+        for p in (self.amp_plot, self.lag_plot):
+            p.setToolTip(BODE_TIP)
+            p.getAxis("left").enableAutoSIPrefix(False)
+        add_legend(self.amp_plot.getPlotItem(), offset=(-10, 10))
+        self.polar_plot = plot("Im", None, "Re", None, height=200)
+        self.polar_plot.setAspectLocked(True)
+        self.polar_plot.setToolTip(POLAR_TIP)
+        self.bode_items: list[pg.PlotDataItem] = []
+        self.lag_items: list[pg.PlotDataItem] = []
+        self.polar_items: list[pg.PlotDataItem] = []
+        self.bode_note = note_label()
+        bode_tab = QtWidgets.QWidget()
+        bv = QtWidgets.QVBoxLayout(bode_tab)
+        top = FlowLayout()
+        top.add(group("Tracker:", self.tracking), group("Legs:", self.legs), self.compensate, self.integrate)
+        bv.addLayout(top)
+        bv.addWidget(self.amp_plot, 3)
+        bv.addWidget(self.lag_plot, 2)
+        bv.addWidget(self.polar_plot, 3)
+        bv.addWidget(self.bode_note)
+
+        self.method = combo([m.value for m in rf.Method], TIPS["method"])
+        self.every = QtWidgets.QCheckBox("Every sensor")
+        self.every.setToolTip(TIPS["every"])
+        self.weight = combo([m.value for m in rf.Weight], TIPS["weight"])
+        self.band_lo = QtWidgets.QDoubleSpinBox()
+        self.band_hi = QtWidgets.QDoubleSpinBox()
+        for box in (self.band_lo, self.band_hi):
+            box.setRange(0.0, 100000.0)
+            box.setDecimals(0)
+            box.setSingleStep(50.0)
+            box.setSuffix(" rpm")
+            box.setToolTip(TIPS["band"])
+        self.band_lo.setAccessibleName("Band from")
+        self.band_hi.setAccessibleName("Band to")
+        self.fit_plot = plot("Prepared amplitude (relative)", None, "Speed", "rpm", height=150)
+        self.fit_plot.setToolTip(FIT_TIP)
+        self.fit_plot.getAxis("left").enableAutoSIPrefix(False)
+        self.fit_items: list[pg.PlotDataItem] = []
+        self.stab_plot = plot("Model order", None, "Speed", "rpm", height=130)
+        self.stab_plot.setToolTip(STAB_TIP)
+        self.stab_points = pg.ScatterPlotItem()
+        self.stab_points.sigClicked.connect(self._on_pole)
+        self.stab_plot.addItem(self.stab_points)
+        self.table = QtWidgets.QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["Leg", "Speed (rpm)", "ζ (%)", "Speed error", "ζ error"])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setAccessibleName("The fit against the exact critical")
+        self.table.setMinimumHeight(110)
+        FitColumns(self.table)
+        self.fit_note = note_label()
+        fit_tab = QtWidgets.QWidget()
+        fv = QtWidgets.QVBoxLayout(fit_tab)
+        ftop = FlowLayout()
+        ftop.add(group("Method:", self.method), self.every, group("Weight:", self.weight),
+                 group("Band:", self.band_lo, "to", self.band_hi))  # fmt: skip
+        fv.addLayout(ftop)
+        fv.addWidget(self.fit_plot, 3)
+        fv.addWidget(self.stab_plot, 2)
+        fv.addWidget(self.table, 2)
+        fv.addWidget(self.fit_note)
+
+        self.mac_plot = plot("MAC", None, "Speed", "rpm", height=220)
+        self.mac_plot.setToolTip(MAC_TIP)
+        self.mac_plot.getAxis("left").enableAutoSIPrefix(False)
+        add_legend(self.mac_plot.getPlotItem(), offset=(-10, 10))
+        self.mac_items: list[pg.PlotDataItem] = []
+        self.mac_table = QtWidgets.QTableWidget(0, 1)
+        self.mac_table.verticalHeader().setVisible(False)
+        self.mac_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.mac_table.setAccessibleName("The found shapes' MAC with each exact mode")
+        self.mac_table.setMinimumHeight(80)
+        FitColumns(self.mac_table)
+        self.mac_note = note_label()
+        mac_tab = QtWidgets.QWidget()
+        mv = QtWidgets.QVBoxLayout(mac_tab)
+        mv.addWidget(self.mac_plot, 3)
+        mv.addWidget(self.mac_table, 1)
+        mv.addWidget(self.mac_note)
+
+        self.notes = theory(NOTES_HTML)
+        for picker in (self.tracking, self.legs, self.method, self.weight):
+            picker.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.tabs = QtWidgets.QTabWidget()
+        self.tabs.addTab(bode_tab, "Bode && polar")
+        self.tabs.addTab(fit_tab, "Fit")
+        self.tabs.addTab(mac_tab, "MAC")
+        self.tabs.addTab(self.notes, "Theory")
+
+        three_panes(self, left, centre, self.tabs, sizes=(300, 650, 550))
+
+        b = self.bindings
+        b.bind("sensor", self.sensor)
+        b.bind("layout", self.layout_box, choices=tuple(Layout))
+        b.bind("distance", self.distance)
+        b.bind("accel", self.accel)
+        b.bind("decel", self.decel)
+        b.bind("settling", self.settling)
+        b.bind("noise", self.noise)
+        b.bind("bow", self.bow)
+        b.bind("bow_angle", self.bow_angle)
+        b.bind("runout", self.runout)
+        b.bind("scratch", self.scratch)
+        b.bind("tracking", self.tracking, choices=tuple(Tracking))
+        b.bind("legs", self.legs, choices=tuple(Legs))
+        b.bind("compensate", self.compensate)
+        b.bind("integrate", self.integrate)
+        b.bind("method", self.method, choices=tuple(rf.Method))
+        b.bind("every", self.every)
+        b.bind("weight", self.weight, choices=tuple(rf.Weight))
+        b.bind("band_lo", self.band_lo)
+        b.bind("band_hi", self.band_hi)
+        b.bind("playback", self.speed)
+        b.bind("tab", self.tabs)
+        b.changed.connect(self._on_field)
+        for box in self.angle_boxes:
+            box.valueChanged.connect(self._on_angle)
+
+        self.loop = FrameLoop(self, "Rotor measurements", self._tick, self._runs, self._sim_t)
+        self._apply(OPENING_STATE)
+        self.apply_theme()
+
+    # ------------------------------------------------------------- the rotor
+    def set_rotor(self, rotor: Rotor, top_rpm: float) -> None:
+        """The Rotor builder's rotor and its top speed (MainWindow): a new one starts again, held at slow roll."""
+        if (rotor, top_rpm) == (self.rotor, self.top):
+            return
+        self.rotor, self.top = rotor, top_rpm
+        self._reset_run()
+
+    def load_compatible(self) -> None:
+        """A rotor that can be measured, into the Rotor builder and here."""
+        self._use(*COMPATIBLE)
+
+    def _use(self, rotor: Rotor, top: float) -> None:
+        self.rotor_requested.emit(rotor, top)
+        self.set_rotor(rotor, top)
+
+    # ------------------------------------------------------------- the state
+    def practice_state(self) -> MeasureState:
+        """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
+        base = dataclasses.replace(self._loaded, name="", note="", predict=None, angles=self._angles)
+        return self.bindings.read(base)
+
+    def load_trial(self, index: int) -> None:
+        self.apply_trial(TRIALS[index])
+
+    def load_setup(self, setup: dict) -> None:
+        """Set the page up as a practice problem's `setup` says (a trial's fields, with no note)."""
+        self.apply_trial(MeasureState("", "", **setup), run=False)
+
+    def apply_trial(self, t: MeasureState, run: bool = True) -> None:
+        """A setup: its rotor into the Rotor builder, its settings, and its run started."""
+        self._apply(t)
+        self.trials.show_note(t.note)
+        if run and self.live is not None:
+            self._run(True)
+
+    @coalesce.coalesced
+    def _apply(self, t: MeasureState) -> None:
+        self._loaded = t.with_(name="", note="", predict=None)
+        self._angles = t.angles
+        if t.rotor is not None:
+            self.rotor_requested.emit(t.rotor, t.top_rpm or self.top)
+            self.rotor, self.top = t.rotor, t.top_rpm or self.top
+        elif t.top_rpm is not None:
+            self.top = t.top_rpm
+        self._fill_sensors()
+        self.bindings.write(t)
+        self._picks = []
+        self._handled_at = None
+        self._reset_run()
+
+    def _state(self) -> MeasureState:
+        return self.practice_state()
+
+    # ------------------------------------------------------------- what the reader changes
+    def _on_field(self, field: str) -> None:
+        if field in RUN_FIELDS:
+            self._handled()
+            self._reset_run()
+            return
+        if field in ("band_lo", "band_hi", "method", "every", "weight", "legs", "tracking"):
+            self._picks = []
+        if field == "sensor":
+            self._show_angles()
+        self._fit = None
+        self._draw_all()
+
+    def _on_angle(self, _value: float) -> None:
+        if self.live is None:
+            return
+        state = self._state()
+        pairs = list(view.angles(state, self.rotor))
+        b = view.shown_bearing(self.live, state)
+        pairs[b] = (self.angle_boxes[0].value(), self.angle_boxes[1].value())
+        self._angles = tuple(pairs)
+        self._handled()
+        self._reset_run()
+
+    def _handled(self) -> None:
+        if self._handled_at is None:
+            self._handled_at = self._run_t()
+
+    def _fill_sensors(self) -> None:
+        names = [s.label for s in rm.sensors(self.rotor)] if self.rotor.bearings else []
+        if [self.sensor.itemText(i) for i in range(self.sensor.count())] == names:
+            return
+        keep = self.sensor.currentIndex()
+        self.sensor.blockSignals(True)
+        self.sensor.clear()
+        self.sensor.addItems(names)
+        self.sensor.setCurrentIndex(keep if 0 <= keep < len(names) else 0)
+        self.sensor.blockSignals(False)
+
+    def _show_angles(self) -> None:
+        custom = self.layout_box.currentIndex() == list(Layout).index(Layout.CUSTOM)
+        for box in self.angle_boxes:
+            self.form.setRowVisible(box, custom)
+        if self.live is not None:
+            b = view.shown_bearing(self.live, self._state())
+            for box, a in zip(self.angle_boxes, self.live.setup.angles[b]):
+                set_quietly(box, a)
+
+    def _on_pole(self, _item, points, *_) -> None:
+        if len(points) == 0:
+            return
+        key = points[0].data()
+        if key is None:
+            return
+        key = (int(key[0]), int(key[1]))
+        if key in self._picks:
+            self._picks.remove(key)
+        else:
+            self._picks.append(key)
+        self._fit = None
+        self._draw_tab()
+
+    # ------------------------------------------------------------- the run
+    def _reset_run(self) -> None:
+        """The run again from slow roll as the controls say, held until started."""
+        self.running = False
+        self.run_button.rest()
+        self.scrub.hide()
+        self._fill_sensors()
+        state = self._state()
+        c = view.compatible(self.rotor, self.top)
+        self.rotor_note.setText(view.compatibility_text(c))
+        self.load_button.setVisible(not c.ok)
+        self.live = view.live(state, self.rotor, self.top)
+        self.run_button.setEnabled(self.live is not None)
+        self.whirl.set_rotor(self.rotor)
+        self._show_angles()
+        self._fit = None
+        self._legs_drawn = ()
+        self._draw_all()
+        self.loop.start()
+
+    def _run(self, on: bool) -> None:
+        self.run_button.set_running(on)
+        self._on_run(on)
+
+    def _resumed(self) -> None:
+        if self.live is not None and self.live.finished:  # done: Start runs it again
+            self._reset_run()
+            self.running = True
+            self.run_button.set_running(True)
+
+    def reset(self) -> None:
+        self._reset_run()
+
+    def _advance(self, duration: float) -> None:
+        if self.live is None:
+            return
+        if not self.live.advance(duration) and not self.live.finished:
+            self.live.advance(MAX_STEP)
+
+    def _held(self) -> bool:
+        return self.live is None or self.live.finished
+
+    def _run_t(self) -> float:
+        return float(self.live.t) if self.live is not None else 0.0
+
+    def _sim_t(self) -> float:
+        return self._run_t()
+
+    def _show_scrub(self) -> None:
+        if self.live is not None and self.live.raw.size > 1:
+            end = float(self.live.t)
+            self.scrub.show(end, max(0.0, end - self.SCRUB_SPAN))
+
+    def frame_context(self) -> str:
+        rpm = self.live.rpm if self.live is not None else 0.0
+        return f"{self.sensor.currentText()}, {sig(rpm, 4)} rpm"
+
+    def _on_scrubbed(self, t: float) -> None:
+        if self.live is None:
+            return
+        b = view.shown_bearing(self.live, self._state())
+        self.end.show(view.end_view(self.live, b, t, self.SCRUB_SPAN))
+        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
+
+    # ------------------------------------------------------------- drawing
+    def apply_theme(self) -> None:
+        self.whirl.apply_theme()
+        self.end.apply_theme()
+        self.ticks.setPen(pg.mkPen(colors.muted, width=1))
+        self._legs_drawn = ()
+        self._fit = None
+        self._draw_all()
+
+    def _draw_all(self) -> None:
+        self._draw_live(tab=False)
+        self._draw_tab()
+
+    def _draw_live(self, frame: bool = False, tab: bool = True) -> None:
+        """What moves: the rotor, its bearing, the waves, the clock and the readout; the tab when a leg grew."""
+        self._frames += 1
+        run = self.live
+        if run is not None and run.finished and self.running:
+            self.running = False
+            self.run_button.rest()
+            self._show_scrub()
+        self.whirl.show(builder_view.whirl_view(run))
+        if run is None:
+            self.end.show(None)
+            self._draw_waves(None)
+            self.clock.setText("t = 0 s")
+            self.readout.setText("")
+            return
+        state = self._state()
+        self.end.show(view.end_view(run, view.shown_bearing(run, state)))
+        self._draw_waves(run)
+        self.clock.setText(f"t = {sig(run.t, 4)} s")
+        if not frame or self._frames % TEXT_EVERY == 0:
+            self.readout.setText(view.readout(run, state))
+        if tab and self._legs_now() != self._legs_drawn and (not frame or self._frames % TEXT_EVERY == 0):
+            self._fit = None
+            self._draw_tab()
+
+    def _legs_now(self) -> tuple:
+        run = self.live
+        return tuple((g.stage, len(g.dft)) for g in run.legs) if run is not None else ()
+
+    def _pool(self, plot_: pg.PlotWidget, items: list[pg.PlotDataItem], n: int) -> None:
+        while len(items) < n:
+            item = pg.PlotDataItem()
+            plot_.addItem(item)
+            items.append(item)
+        for item in items[n:]:
+            item.setData([], [])
+            item.setVisible(False)
+        for item in items[:n]:
+            item.setVisible(True)
+
+    def _draw_waves(self, run: LiveMeasurement | None) -> None:
+        if run is None:
+            self._pool(self.waves, self.wave_items, 0)
+            self.ticks.setData([], [])
+            return
+        w = view.waves(run, view.shown_bearing(run, self._state()), WAVE_SECONDS)
+        legend = self.waves.getPlotItem().legend
+        if len(self.wave_items) != len(w.traces) or any(i.name() != t.label for i, t in zip(self.wave_items, w.traces)):
+            for item in self.wave_items:
+                self.waves.removeItem(item)
+            self.wave_items = []
+            for t in w.traces:
+                item = pg.PlotDataItem(name=t.label)
+                self.waves.addItem(item)
+                self.wave_items.append(item)
+            if legend is not None:
+                legend.clear()
+                for item in self.wave_items:
+                    legend.addItem(item, item.name())
+        k = thin(w.t.size, WAVE_POINTS)
+        low, high = 0.0, 0.0
+        for j, (item, t) in enumerate(zip(self.wave_items, w.traces)):
+            item.setPen(pg.mkPen(colors.mass[j % 4], width=1))
+            item.setData(w.t[k], t.values[k])
+            if t.values.size:
+                low, high = min(low, float(t.values.min())), max(high, float(t.values.max()))
+        span = max(high - low, 1e-9)
+        tx = np.repeat(w.ticks, 2)
+        ty = np.tile([high + 0.05 * span, high + 0.15 * span], w.ticks.size)
+        self.ticks.setData(tx, ty)
+        end = max(float(w.t[-1]) if w.t.size else 0.0, WAVE_SECONDS)
+        self.waves.setXRange(end - WAVE_SECONDS, end, padding=0)
+
+    @coalesce.coalesced
+    def _draw_tab(self) -> None:
+        if self.live is None:
+            for p, items in ((self.amp_plot, self.bode_items), (self.lag_plot, self.lag_items),
+                             (self.polar_plot, self.polar_items), (self.fit_plot, self.fit_items),
+                             (self.mac_plot, self.mac_items)):  # fmt: skip
+                self._pool(p, items, 0)
+            self.stab_points.setData([])
+            self.table.setRowCount(0)
+            self.mac_table.setRowCount(0)
+            for note in (self.bode_note, self.fit_note, self.mac_note):
+                note.setText("No run: the rotor can't be measured here.")
+            return
+        self._legs_drawn = self._legs_now()
+        i = self.tabs.currentIndex()
+        if i == TAB_BODE:
+            self._draw_bode()
+        elif i == TAB_FIT:
+            self._draw_fit()
+        elif i == TAB_MAC:
+            self._draw_mac()
+
+    def _curve_pen(self, c: view.Curve, width: float = 1.5) -> object:
+        color = colors.muted if c.role == "muted" else role(c.role)
+        style = DOT if c.steady else DASH if c.dashed else QtCore.Qt.PenStyle.SolidLine
+        return pg.mkPen(color, width=width, style=style)
+
+    def _draw_bode(self) -> None:
+        assert self.live is not None, "drawn with a run"
+        state = self._state()
+        bv = view.bode(self.live, state)
+        pv = view.polar(self.live, state)
+        n = len(bv.curves)
+        self._pool(self.amp_plot, self.bode_items, n)
+        self._pool(self.lag_plot, self.lag_items, n)
+        self._pool(self.polar_plot, self.polar_items, len(pv.curves))
+        legend = self.amp_plot.getPlotItem().legend
+        if legend is not None:
+            legend.clear()
+        for c, amp, lag in zip(bv.curves, self.bode_items, self.lag_items):
+            pen = self._curve_pen(c)
+            amp.setPen(pen)
+            lag.setPen(pen)
+            amp.setData(c.rpm, np.abs(c.values))
+            lag.setData(c.rpm, view.lag(c.values))
+            if legend is not None and not c.steady and not c.dashed:
+                legend.addItem(amp, c.label.removesuffix(" run-up"))
+        for c, item in zip(pv.curves, self.polar_items):
+            item.setPen(self._curve_pen(c))
+            item.setData(c.values.real, c.values.imag)
+        self.amp_plot.setLabel("left", "1X amplitude", units=bv.unit)
+        self.polar_plot.setLabel("left", f"{pv.label}, Im", units=pv.unit)
+        self.polar_plot.setLabel("bottom", "Re", units=pv.unit)
+        self.amp_plot.setXRange(0.0, self.live.top, padding=0.02)
+        self.bode_note.setText(bv.note)
+
+    def _draw_fit(self) -> None:
+        assert self.live is not None, "drawn with a run"
+        state = self._state()
+        if self._fit is None:
+            self._fit = view.fit_view(self.live, state, self._picks or None)
+        fv = self._fit
+        self.every.setEnabled(state.method not in rf.SINGLE)  # the others fit one sensor
+        curves = (*fv.data, *fv.fits)
+        self._pool(self.fit_plot, self.fit_items, len(curves))
+        for item, c in zip(self.fit_items, curves):
+            item.setPen(self._curve_pen(c, 2.0 if c.role == "force" else 1.5))
+            item.setData(c.rpm, np.abs(c.values))
+        self.fit_plot.setXRange(*fv.band, padding=0.02)
+        self.fit_plot.enableAutoRange(axis="y")
+        theme = colors
+        spots = [
+            dict(pos=(p.rpm, p.order), data=(p.order, i), size=7,
+                 brush=pg.mkBrush(theme.mass[0]) if p.stable else pg.mkBrush(None), pen=pg.mkPen(theme.mass[0]))
+            for i, p in enumerate(fv.stabilization)
+        ]  # fmt: skip
+        self._stab_keys(fv, spots)
+        self.stab_points.setData(spots)
+        self.stab_plot.setVisible(state.method is rf.Method.LSCF)
+        self.stab_plot.setXRange(*fv.band, padding=0.02)
+        self.table.setRowCount(len(fv.rows))
+        for r, row in enumerate(fv.rows):
+            cells = (row.leg, sig(row.rpm, 4), sig(100 * row.zeta, 3), _share(row.rpm_error), _share(row.zeta_error))
+            for col, text in enumerate(cells):
+                self.table.setItem(r, col, QtWidgets.QTableWidgetItem(text))
+        sensor = self.live.sensors[fv.sensor].label
+        on = "every sensor" if state.method is rf.Method.LSCF and state.every else sensor
+        self.fit_note.setText(
+            f"{state.method.value} on {on}, {sig(fv.band[0], 4)} to {sig(fv.band[1], 4)} rpm. {fv.note}".strip()
+        )
+
+    def _stab_keys(self, fv: view.FitView, spots: list[dict]) -> None:
+        """Each point's (order, index into that order's poles), as `rotor_fits.lscf` takes a pick."""
+        seen: dict[int, int] = {}
+        for spot, p in zip(spots, fv.stabilization):
+            i = seen.get(p.order, 0)
+            spot["data"] = (p.order, i)
+            seen[p.order] = i + 1
+            if (p.order, i) in self._picks:
+                spot["size"] = 12
+                spot["brush"] = pg.mkBrush(colors.force)
+
+    def _draw_mac(self) -> None:
+        assert self.live is not None, "drawn with a run"
+        state = self._state()
+        if self._fit is None:
+            self._fit = view.fit_view(self.live, state, self._picks or None)
+        mv = view.mac_view(self.live, state, self._fit.found)
+        self._pool(self.mac_plot, self.mac_items, len(mv.curves))
+        legend = self.mac_plot.getPlotItem().legend
+        if legend is not None:
+            legend.clear()
+        for item, c in zip(self.mac_items, mv.curves):
+            item.setPen(self._curve_pen(c))
+            item.setData(c.rpm, c.values.real)
+            if legend is not None and not c.dashed:
+                legend.addItem(item, c.label.rsplit(",", 1)[0])
+        self.mac_plot.setYRange(0.0, 1.05, padding=0)
+        self.mac_plot.setXRange(0.0, self.live.top, padding=0.02)
+        self.mac_table.setColumnCount(1 + len(mv.modes))
+        self.mac_table.setHorizontalHeaderLabels(["Shape", *[f"Mode {j + 1}" for j in range(len(mv.modes))]])
+        self.mac_table.setRowCount(len(mv.shapes))
+        for r, (name, macs) in enumerate(mv.shapes):
+            self.mac_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
+            for j, m in enumerate(macs):
+                self.mac_table.setItem(r, 1 + j, QtWidgets.QTableWidgetItem(fixed(float(m), 2)))
+        self.mac_note.setText(mv.note)
+
+
+def _share(x: float) -> str:
+    return "–" if not math.isfinite(x) else f"{sig(100 * x, 2, plus=True)} %"

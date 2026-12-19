@@ -495,6 +495,41 @@ def oma_ssi():
     save(w, "oma_ssi")
 
 
+def _rotor_measurements(name: str, tab: int):
+    """Rotor measurements' trial `name`, run up and coasted down, then shown on tab `tab`."""
+    w = window()
+    page = w.rotor_measurements_page
+    w.pages.setCurrentWidget(page)
+    page.loop.enabled = False
+    page.trials.combo.pick(name)
+    if page.trials.asking is not None:
+        page.trials._on_skip()
+    while not page.live.finished:
+        page.step(5.0)
+    page.tabs.setCurrentIndex(tab)
+    settle()
+    print(page.readout.text())
+    return w, page
+
+
+def rotor_measurements():
+    """Probes at 45° on the split critical, run up and down: each sensor's Bode and one probe's polar."""
+    from vib_tutorial.view_models.rotor_measurements import TAB_BODE
+
+    w, page = _rotor_measurements("45° probes on a split critical", TAB_BODE)
+    print(page.bode_note.text())
+    save(w, "rotor_measurements")
+
+
+def rotor_measurements_fit():
+    """A fast run-up and coast-down, half-power on one probe: the critical read high going up, low coming down."""
+    from vib_tutorial.view_models.rotor_measurements import TAB_FIT
+
+    w, page = _rotor_measurements("A fast run-up", TAB_FIT)
+    print(page.fit_note.text())
+    save(w, "rotor_measurements_fit")
+
+
 def duffing_jump():
     """The hardening spring swept up and back down, the response landed cycle by cycle over harmonic balance."""
     from vib_tutorial.course.duffing_trials import TRIALS
@@ -1364,6 +1399,8 @@ SHOTS = [
     modal_test_complex,
     oma,
     oma_ssi,
+    rotor_measurements,
+    rotor_measurements_fit,
     random_vibration,
     random_statistics,
     model_updating,

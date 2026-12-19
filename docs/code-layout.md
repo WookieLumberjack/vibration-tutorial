@@ -166,6 +166,11 @@
   estimate, tracked damping, a tuned mass damper to compare, and skyhook isolation.
 - `core/diagnostics.py`: a gearbox's vibration (mesh, gear and bearing faults), stepped live with the shaft
   (`CasingStepper`), order tracking by angular resampling, envelope analysis and the cepstrum.
+- `core/rotor_measurements.py`: a rotor measured as a machine is: proximity probes at its bearings (any angle,
+  any distance from the bearing) and pedestal velocity transducers, a bow and the shaft's runout, the
+  one-revolution DFT and a band tracking filter, and whether a rotor can be run up and measured.
+- `core/rotor_fits.py`: a run-up's 1X vectors fitted over speed: half-power, phase slope, circle fit and
+  complex-numerator LSCF on one sensor or all, compared with the exact criticals; complex MAC against speed.
 - `course/`: the course's content without Qt: its order and links (`links.py`), symbols (`notation.py`),
   reading (`references.py`) and color themes (`style.py`); each page's trials, problems and notes
   (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered and exported (`notes_pages.py`,
@@ -429,6 +434,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_extraction.py`'s MAC matrix); `view_models/modal_test.py`, `live_modal_test.py`; `course/modal_test_trials.py`; core `identification`, `measurement`
   - Model updating (`updating_page`): `gui/model_updating.py`; `course/updating_trials.py`; `view_models/updating.py`, `live_updating.py`; core `complex_modes`, `model_updating`
   - Operational modal analysis (`oma_page`): `gui/oma.py`; `view_models/oma.py`, `live_oma.py`; `course/oma_trials.py`; core `identification`, `measurement`, `oma`
+  - Rotor measurements (`rotor_measurements_page`): `gui/rotor_measurements.py` (#478 Phase 6, live; the Rotor builder's rotor, its `WhirlView`, beside the shown bearing end on); course `rotor_measurements_trials` (its trials, problems and notes `theory/rotor_measurements.html`); view models `rotor_measurements`, `live_measurement` (on `live_builder`: the run-up and coast-down, the sensors, the trackers); core `rotor_measurements` (sensors, bow, runout, the trackers, compatibility), `rotor_fits` (half-power, phase slope, circle and LSCF over speed; MAC against speed), `identification`
   - Test planning (`planning_page`): `gui/test_planning.py`; `course/planning_trials.py`; `view_models/planning.py`, `live_planning.py`; core `test_planning`
   - Variability & localization (`variability_page`): `gui/variability.py`, `ring_view.py`; `course/variability_trials.py`; `view_models/variability.py`, `live_ring.py`; core `random_vibration`, `variability`
 - Environments:

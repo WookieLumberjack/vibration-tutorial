@@ -80,6 +80,19 @@ class ChainPage(Protocol):
     def set_system(self, system: ChainSystem, result: ModalResult | None = None) -> None: ...
 
 
+class RotorPage(Protocol):
+    """A page that follows the Rotor builder's rotor (`follows_rotor`): given it when built or shown, it sends a
+    trial's rotor back."""
+
+    rotor_requested: QtCore.SignalInstance
+
+    def set_rotor(self, rotor: Any, top_rpm: float) -> None: ...
+
+
+def _follows_rotor(page: QtWidgets.QWidget) -> TypeGuard[RotorPage]:
+    return getattr(page, "follows_rotor", False)
+
+
 @runtime_checkable
 class PracticePage(Protocol):
     """A page with practice problems: `load_setup` sets one up."""
@@ -177,6 +190,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.sim_page.chain_changed.connect(self._on_chain_changed)
         self.pages = PageGroups()
         self._built: dict[str, QtWidgets.QWidget] = {"sim_page": self.sim_page}
+        self._pending_rotor: tuple[Any, float] | None = None  # a page's rotor for the Rotor builder, not yet built
         self._opening: dict[str, Any] = {}  # each page built's practice_state then: what Defaults puts back
         self._opening_chain: dict[str, ChainSystem] = {}  # and the chain then, for a page that follows it
         self._placeholders: dict[str, QtWidgets.QWidget] = {}
@@ -328,6 +342,11 @@ class MainWindow(QtWidgets.QMainWindow):
         """What the window does for every page it builds: the chain, the plots' menus, crosshairs and names, the notes'
         links and closing line, the present mode, room for its tabs."""
         self._give_chain(page)
+        self._give_rotor(page)
+        if name == "rotor_builder_page" and self._pending_rotor is not None:  # a page's rotor waiting for it
+            rotor, top = self._pending_rotor
+            self._pending_rotor = None
+            self._load_rotor(rotor, top)
         install_plot_menus(page)
         crosshair.install(page)
         self._wire_links(page)
@@ -450,6 +469,37 @@ class MainWindow(QtWidgets.QMainWindow):
         if hasattr(page, "system_requested"):
             page.system_requested.connect(params.set_system)
         page.set_system(self.sim_page.sim.system, self.sim_page.modal)
+
+    def _give_rotor(self, page: QtWidgets.QWidget) -> None:
+        """Wire a page that follows the Rotor builder's rotor to the builder, and give it the rotor."""
+        if not _follows_rotor(page):
+            return
+        page.rotor_requested.connect(self._load_rotor)
+        page.set_rotor(*self._builder_rotor())
+
+    def _builder_rotor(self) -> tuple[Any, float]:
+        """The Rotor builder's rotor and its top speed (if it isn't built yet, the one waiting for it, or its
+        opening one)."""
+        builder = self._built.get("rotor_builder_page")
+        if builder is None:
+            from ..course.rotor_builder_trials import OPENING
+
+            return self._pending_rotor or (OPENING.rotor, OPENING.top_rpm)
+        state = builder.practice_state()  # type: ignore[attr-defined]  # a RotorBuilderPage
+        return state.rotor, state.top_rpm
+
+    def _load_rotor(self, rotor: Any, top_rpm: float) -> None:
+        """A page's rotor into the Rotor builder, at rest there; kept for it until it's built (building it here
+        would start its sweeps for nobody)."""
+        from ..view_models.rotor_builder import Start
+
+        builder = self._built.get("rotor_builder_page")
+        if builder is None:
+            self._pending_rotor = (rotor, top_rpm)
+            return
+        state = builder.practice_state()  # type: ignore[attr-defined]  # a RotorBuilderPage
+        if (state.rotor, state.top_rpm) != (rotor, top_rpm):
+            builder.apply_trial(state.with_(rotor=rotor, top_rpm=top_rpm, start=Start.REST))  # type: ignore[attr-defined]
 
     def _on_chain_changed(self, system: ChainSystem, modal: ModalResult) -> None:
         for page in self._built.values():  # the rest are given the system when built
@@ -659,6 +709,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self._opening[showing] = page.practice_state()
             if _follows_chain(page):
                 self._opening_chain[showing] = self.sim_page.sim.system.copy()
+        if page is not None and _follows_rotor(page):  # the builder's rotor, as it is now
+            page.set_rotor(*self._builder_rotor())
         self._follow_transport()
         self._introduce(showing)
         if showing is not None:

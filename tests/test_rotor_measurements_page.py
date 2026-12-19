@@ -1,0 +1,137 @@
+"""Rotor measurements (#478 Phase 6): the Rotor builder's rotor run up and coasted down live, measured by probes and
+pedestal transducers, its criticals fitted; the rotor handed over by the main window, a trial's sent back, and an
+incompatible rotor refused with a way out."""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+
+from vib_tutorial.course import rotor_measurements_trials as course  # noqa: E402
+from vib_tutorial.course.rotor_builder_trials import OPENING, OPENING_ROTOR  # noqa: E402
+from vib_tutorial.view_models.live_measurement import Stage  # noqa: E402
+from vib_tutorial.view_models.rotor_measurements import TAB_BODE, TAB_FIT, TAB_MAC  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _free_windows(app, free_windows):
+    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
+
+
+@pytest.fixture
+def page(main_window, app):
+    w = main_window
+    w.resize(1280, 800)
+    w.show_page("rotor_measurements_page")
+    p = w.rotor_measurements_page
+    p.loop.enabled = False
+    for _ in range(3):
+        app.processEvents()
+    return p
+
+
+def trial(name: str) -> int:
+    return [t.name for t in course.TRIALS].index(name)
+
+
+def run_through(page) -> None:
+    for _ in range(200):
+        if page.live.finished:
+            break
+        page.step(2.0)
+
+
+def test_it_opens_at_slow_roll_on_the_builders_rotor_with_things_to_try_last(page):
+    assert not page.running and page.live.t == 0 and page.run_button.text() == "Start"
+    assert page.live.stage is Stage.SLOW_ROLL
+    assert (page.rotor, page.top) == (OPENING.rotor, OPENING.top_rpm)
+    left = page.trials.parentWidget()
+    boxes = [w for w in left.findChildren(QtWidgets.QGroupBox) if w.parentWidget() is left]
+    assert [b.title() for b in boxes] == ["Rotor", "Measurement", "The shaft", "Things to try"]
+    assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == ["Bode && polar", "Fit", "MAC", "Theory"]
+    assert page.trials.after_play
+    assert page.load_button.isHidden() and "critical speeds" in page.rotor_note.text()
+
+
+def test_a_trial_runs_its_rotor_and_sends_it_to_the_builder(page, main_window):
+    page.load_trial(trial("A fast run-up"))
+    assert page.running and page.top == course.SPLIT_TOP
+    assert "rotor_builder_page" not in main_window._built  # kept for it, not built for it
+    assert main_window._builder_rotor() == (OPENING_ROTOR, course.SPLIT_TOP)
+    builder = main_window.rotor_builder_page  # built now: it takes the trial's rotor
+    assert builder.practice_state().rotor == OPENING_ROTOR
+    assert builder.practice_state().top_rpm == course.SPLIT_TOP
+    run_through(page)
+    assert page.live.finished and not page.running and page.run_button.text() == "Start"
+    for tab in (TAB_BODE, TAB_FIT, TAB_MAC):
+        page.tabs.setCurrentIndex(tab)
+    assert page.table.rowCount() >= 3
+    assert page.table.item(page.table.rowCount() - 1, 0).text() == "Exact"
+    assert page.mac_table.rowCount() >= 1
+
+
+def test_the_builders_rotor_follows_and_an_incompatible_one_is_refused(page, main_window, app):
+    builder = main_window._page("rotor_builder_page")
+    bare = dataclasses.replace(OPENING_ROTOR, bearings=())
+    builder.apply_trial(builder.practice_state().with_(rotor=bare))
+    main_window.show_page("rotor_builder_page")
+    main_window.show_page("rotor_measurements_page")
+    app.processEvents()
+    assert page.rotor == bare and page.live is None
+    assert not page.run_button.isEnabled() and not page.load_button.isHidden()
+    assert "can't be measured here" in page.rotor_note.text()
+    page.step(1.0)  # nothing runs, nothing raises
+    page.load_button.click()
+    assert page.live is not None and page.run_button.isEnabled() and page.load_button.isHidden()
+    assert builder.practice_state().rotor == OPENING_ROTOR
+
+
+def test_a_measuring_setting_starts_the_run_again_held_and_a_view_setting_doesnt(page):
+    page.load_trial(trial("A narrow tracking filter"))
+    page.step(3.0)
+    assert page.live.t > 2.9
+    before = page.live
+    page.tracking.setCurrentIndex(0)  # how it's looked at: the run carries on
+    assert page.live is before and page.live.t > 2.9
+    page.noise.setValue(1.0)  # how it's measured: the run starts again, held
+    assert page.live is not before and page.live.t == 0 and not page.running
+    assert page.live.setup.probe_noise == pytest.approx(1e-6)
+
+
+def test_custom_probe_angles_for_the_shown_bearing(page):
+    page.layout_box.setCurrentIndex(2)
+    assert not page.angle_boxes[0].isHidden()
+    page.angle_boxes[0].setValue(10.0)
+    assert page.live.setup.angles[0] == (10.0, 45.0)
+    assert page.practice_state().angles[0] == (10.0, 45.0)
+    page.sensor.setCurrentIndex(2)  # a sensor at bearing 2
+    assert page.live.sensors[2].bearing == 1
+    assert page.angle_boxes[0].value() == -45.0
+
+
+def test_a_pole_picked_on_the_stabilization_diagram_is_used(page, app):
+    page.load_trial(trial("A slow run"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.method.setCurrentIndex(3)  # LSCF
+    page.tabs.setCurrentIndex(TAB_FIT)
+    app.processEvents()
+    points = page.stab_points.points()
+    assert len(points) > 0
+    page._on_pole(page.stab_points, [points[0]])
+    assert page._picks == [tuple(points[0].data())]
+    page._on_pole(page.stab_points, [page.stab_points.points()[0]])
+    assert page._picks == []
+
+
+def test_defaults_round_trip(page):
+    state = page.practice_state()
+    page.load_setup(
+        {f.name: getattr(state, f.name) for f in dataclasses.fields(state) if f.name not in ("name", "note")}
+    )
+    assert page.practice_state() == state
