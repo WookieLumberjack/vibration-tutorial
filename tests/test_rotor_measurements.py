@@ -54,6 +54,29 @@ def test_the_sensors_and_their_angles():
     assert rm.sensors(UNIFORM)[-1].kind is rm.Kind.PROBE  # no pedestals, no transducers
 
 
+def test_the_probes_distance_from_their_bearings():
+    """Inboard toward the span's middle (never past it), outboard away, at the bearing at 0, on the shaft."""
+    rotor = OVERHUNG  # bearings at 0 and 0.6, the disk overhung at 0.8
+    assert [rm.probe_z(rotor, i, 0.1) for i in (0, 1)] == pytest.approx([0.1, 0.5])
+    assert [rm.probe_z(rotor, i, 0.0) for i in (0, 1)] == pytest.approx([0.0, 0.6])
+    assert [rm.probe_z(rotor, i, -0.1) for i in (0, 1)] == pytest.approx([0.0, 0.7])  # outboard; off the shaft: its end
+    assert [rm.probe_z(rotor, i, 1.0) for i in (0, 1)] == pytest.approx([0.3, 0.3])  # no further than the middle
+    probes = [s.z for s in rm.sensors(rotor, distance=0.05) if s.kind is rm.Kind.PROBE]
+    assert probes == pytest.approx([0.05, 0.05, 0.55, 0.55])
+
+
+def test_a_bow_shows_at_slow_roll_only_off_the_bearing():
+    """A bow is 0 at the bearings: a probe there doesn't see it at slow roll; one inboard does, more the further in."""
+    a = assemble(OPENING_ROTOR)
+    bow = rm.Bow(20e-6, 0.0)
+    seen = []
+    for d in (0.0, 0.04, 0.15):
+        s = rm.sensors(OPENING_ROTOR, distance=d)[:1]
+        seen.append(abs(rm.steady_vectors(a, s, np.array([1e-3]), bow)[0, 0]))
+    assert seen[0] < 1e-9 * bow.size
+    assert 0 < seen[1] < seen[2]
+
+
 def test_a_bowed_shaft_at_rest_lies_in_its_bow():
     """On two bearings at its ends the bow's load holds the shaft in the bow exactly: K b = K_s b."""
     a = assemble(OPENING_ROTOR)
