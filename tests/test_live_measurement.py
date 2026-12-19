@@ -106,3 +106,8 @@ def test_the_noise_is_on_the_raw_samples():
     assert s[:, ~velocity].std(axis=0) == pytest.approx(1e-6, rel=0.1)
     assert s[:, velocity].std(axis=0) == pytest.approx(1e-4, rel=0.1)
     assert run.rpm == pytest.approx(300.0)
+
+
+def test_the_probes_distance_is_the_runs():
+    run = LiveMeasurement(OPENING_ROTOR, 6000.0, 300.0, dataclasses.replace(QUIET, distance=0.1))
+    assert [s.z for s in run.sensors[:4]] == pytest.approx([0.1, 0.1, 0.9, 0.9])

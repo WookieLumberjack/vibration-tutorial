@@ -5,7 +5,8 @@ The rotor is the Rotor builder's (`core/rotor_builder.py`), run up through its c
 
 - **Sensors** (`Sensor`): at each bearing a pair of shaft-relative proximity probes, each reading the shaft's
   displacement toward it less the bearing housing's (its pedestal's; the ground's if it has none), at an angle the
-  reader sets, `PROBE_INBOARD` inboard of the bearing (a probe sits beside its bearing, not in it); and on each
+  reader sets, a distance from the bearing the reader sets too (`PROBE_INBOARD` inboard at first: a probe sits beside
+  its bearing, not in it, and what it reads changes along the shaft: a bow is 0 at the bearings); and on each
   pedestal a velocity transducer sideways (H) and one up (V), reading its absolute velocity. A probe at angle α
   (degrees from top dead center, + to the right, seen from the end at the largest z, the shaft turning
   counterclockwise from x toward y) points along n = (sin α, cos α): 0 is vertical, 90 horizontal, -45 45°L, 45
@@ -56,7 +57,7 @@ import scipy.signal
 from .rotor_builder import RPM, TWO_PI, Assembly, Rotor, RotorError, assemble
 from .rotor_builder_sweep import Critical, steady_response, sweep, unbalance_load
 
-PROBE_INBOARD = 0.04  # m: a probe's distance inboard of its bearing
+PROBE_INBOARD = 0.04  # m: a probe's distance inboard of its bearing, at first
 XY = (0.0, 90.0)  # a probe pair vertical and horizontal
 DIAGONAL = (-45.0, 45.0)  # 45°L and 45°R
 VELOCITY_ANGLES = (90.0, 0.0)  # a pedestal's transducers: sideways (H), up (V)
@@ -138,22 +139,27 @@ class Runout:
 
 
 # ------------------------------------------------------------------ the sensors
-def probe_z(rotor: Rotor, bearing: int) -> float:
-    """Where bearing `bearing`'s probes read the shaft: PROBE_INBOARD toward the middle of the bearings' span (of the
-    shaft's, with one bearing), on the shaft."""
+def probe_z(rotor: Rotor, bearing: int, distance: float = PROBE_INBOARD) -> float:
+    """Where bearing `bearing`'s probes read the shaft: `distance` from it (m) toward the middle of the bearings'
+    span (of the shaft's, with one bearing), or away from it if negative (outboard), never past that middle nor off
+    the shaft."""
     zs = [b.z for b in rotor.bearings]
     middle = 0.5 * (min(zs) + max(zs)) if len(zs) > 1 else 0.5 * rotor.length
     z = zs[bearing]
-    step = math.copysign(min(PROBE_INBOARD, abs(middle - z)), middle - z) if middle != z else PROBE_INBOARD
+    inward = 1.0 if middle >= z else -1.0  # a bearing at the middle: inboard is toward larger z
+    step = inward * (min(distance, abs(middle - z)) if middle != z and distance > 0 else distance)
     return min(max(z + step, 0.0), rotor.length)
 
 
-def sensors(rotor: Rotor, angles: tuple[tuple[float, float], ...] = ()) -> tuple[Sensor, ...]:
-    """Every bearing's two probes (`angles[i]`, DIAGONAL where none is given), then every pedestal's H and V."""
+def sensors(
+    rotor: Rotor, angles: tuple[tuple[float, float], ...] = (), distance: float = PROBE_INBOARD
+) -> tuple[Sensor, ...]:
+    """Every bearing's two probes (`angles[i]`, DIAGONAL where none is given), `distance` inboard of it (`probe_z`),
+    then every pedestal's H and V."""
     out = []
     for i in range(len(rotor.bearings)):
         pair = angles[i] if i < len(angles) else DIAGONAL
-        z = probe_z(rotor, i)
+        z = probe_z(rotor, i, distance)
         out += [Sensor(Kind.PROBE, i, a, z) for a in pair]
     for i in rotor.pedestals:
         out += [Sensor(Kind.VELOCITY, i, a, rotor.bearings[i].z) for a in VELOCITY_ANGLES]

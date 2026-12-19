@@ -17,7 +17,7 @@ two tracking filters, both run on the same signals so they can be set side by si
 (`Revolutions`) and the constant-bandwidth filter (`BandFilter`), seeded where it has settled at the start (the
 steady 1X vectors there, the runout's included). Each leg (`Leg`) keeps both trackers' vectors, a revolution a row.
 
-The settings (`Setup`: the probes' angles, the bow, the runout, the noise, the filter's settling time, the ramps)
+The settings (`Setup`: the probes' angles and distance from their bearings, the bow, the runout, the noise, the filter's settling time, the ramps)
 are taken at `start`; a run is measured under one setup. The motion is about where gravity holds the rotor, as on the
 Rotor builder.
 
@@ -37,6 +37,7 @@ import numpy as np
 from ..core.rotor_builder import RPM, Rotor
 from ..core.rotor_builder_sweep import unbalance_load
 from ..core.rotor_measurements import (
+    PROBE_INBOARD,
     BandFilter,
     Bow,
     Kind,
@@ -67,10 +68,12 @@ class Stage(enum.Enum):
 
 @dataclass(frozen=True)
 class Setup:
-    """How a run is measured: the probes' angles at each bearing (`DIAGONAL` where none is given), the bow, the
-    runout, the noise's RMS on every raw sample, the band filter's settling time and the two ramps."""
+    """How a run is measured: the probes' angles at each bearing (`DIAGONAL` where none is given) and their distance
+    inboard of it (negative: outboard), the bow, the runout, the noise's RMS on every raw sample, the band filter's
+    settling time and the two ramps."""
 
     angles: tuple[tuple[float, float], ...] = ()
+    distance: float = PROBE_INBOARD  # m
     bow: Bow = field(default_factory=Bow)
     runout: Runout = field(default_factory=Runout)
     probe_noise: float = 0.25e-6  # m
@@ -111,7 +114,7 @@ class LiveMeasurement(LiveBuilder):
         starts at slow roll)."""
         super().start(rotor, self.slow, True)
         s = self.setup
-        self.sensors: tuple[Sensor, ...] = sensors(rotor, s.angles)
+        self.sensors: tuple[Sensor, ...] = sensors(rotor, s.angles, s.distance)
         self.C = rows(rotor, self.sensors)
         self.velocity = np.array([x.kind is Kind.VELOCITY for x in self.sensors])
         self.bow = bow_load(self.assembly, s.bow)
