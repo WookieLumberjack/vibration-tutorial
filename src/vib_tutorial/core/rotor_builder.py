@@ -9,14 +9,19 @@ axial position z:
 * **bearings** (`Bearing`): springs and dampers from the shaft to the ground in x and y, which may differ and
   be cross-coupled, or a plain journal bearing's oil film (core/fluid_bearing.py, under the bearing's share of
   the weight, stiffness and damping changing with the speed), or an active magnetic bearing
-  (core/magnetic_bearing.py, its negative stiffness and its PID controller's states);
+  (core/magnetic_bearing.py, its negative stiffness and its PID controller's states). A bearing may sit in a
+  **pedestal** (`Pedestal`): a block of its own mass on springs and dampers to the ground, each different sideways
+  (x) and up (y), so the bearing works across the gap between the journal and the pedestal, not to the ground;
 * **seals** (`Seal`): an annular seal's direct stiffness and damping, an added mass, and the cross-coupled
   stiffness k_xy = λΩc that the fluid's swirl at a fraction λ of the shaft's speed brings, growing with it.
 
 The mesh (`Rotor.nodes`) puts a node at every section's ends and every part, then shares each stretch's
 elements out by length, so a part always sits on a node. Every node has four DOFs: x, the slope θx = dx/dz, y
 and θy = dy/dz, numbered 4i to 4i + 3 (`dof_label`). With slopes in both planes the two planes have the same
-beam matrices.
+beam matrices. Each pedestal adds two DOFs after the shaft's, its x_p and y_p (`Rotor.pedestal_dof`), in its
+bearing's order; a bearing on one has its 2 × 2 K_b and C_b act on the journal's motion less the pedestal's,
+[[K_b, -K_b], [-K_b, K_b]] on [x, y, x_p, y_p] (an oil film's and a magnet's too: a film's eccentricity and a
+magnet's gap are the journal's in its pedestal, and a magnet's force pushes the pedestal back).
 
 Each shaft element is a rotating Timoshenko beam (Nelson's: shear through φ = 12EI/κGAL², κ Cowper's for a
 tube, and the sections' rotary inertia), or a Rayleigh beam (Euler–Bernoulli with the rotary inertia: φ = 0),
@@ -33,11 +38,12 @@ damping βK_shaft in C and a skew βK_shaft between the planes in H, which feeds
 shaft), K_f and C_f the
 oil films' (each a full 2 × 2 with cross terms, linearized where its journal settles under its load). A film's
 load is its bearing's share of the rotor's weight, with every bearing held (`Assembly.loads`): on a vertical
-rotor (no gravity) it carries none and runs centered. A magnetic bearing puts -k_m in K and its controllers'
+rotor (no gravity) it carries none and runs centered. A pedestal carries its bearing's load to the ground and
+doesn't change it. A magnetic bearing puts -k_m in K and its controllers'
 states after q and q' in the state z = [q, q', x_c], so the modes come from the state matrix A(Ω)
 (`state_matrix`), as the rotor page's do. Its eigenvalues λ = -ζω ± iω_d are the whirl modes at that speed
 (`modes`): each one's whirl ratio says whether it whirls with the spin (forward, +1) or against it (backward,
--1), weighted by kinetic energy. Repeated pairs (a round rotor at rest) are made circular, as on the rotor page.
+-1), weighted by kinetic energy (the pedestals' with the shaft's). Repeated pairs (a round rotor at rest) are made circular, as on the rotor page.
 
 Working on it
 -------------
@@ -51,7 +57,10 @@ table works in the full model; the sweeps (core/rotor_builder_sweep.py) in `Asse
 `modes` and `state_matrix` take too (a test checks the two agree on every trial). The beam matrices are the Frame
 builder's (`frame.bending_matrices`): its tests check Timoshenko's against Euler–Bernoulli's at φ = 0, and
 `tests/test_rotor_builder.py` checks this model against the closed forms (a pinned shaft, a free one, a disk's
-gyroscopic split) and against `core/rotor.py` for a Jeffcott rotor with a massive shaft, and the trials' notes.
+gyroscopic split) and against `core/rotor.py` for a Jeffcott rotor with a massive shaft, and the trials' notes;
+its pedestal tests check a light pedestal against its springs in series with the bearing's, a stiff one against
+the ground (springs, film and magnet), and a soft heavy one's own mode. A pedestal's DOFs follow the shaft's, so
+slice a node's from q with `n_shaft` or `translations()`, never q[0::4] over the whole of it.
 """
 
 from __future__ import annotations
@@ -193,6 +202,25 @@ DISC_LIBRARY = (
 
 
 @dataclass(frozen=True)
+class Pedestal:
+    """The block a bearing sits in: a mass on springs and dampers to the ground, sideways (x) and up (y) apart.
+
+    Its masses are each way's effective mass (a pedestal on a frame moves more of the frame sideways than up),
+    its support direct only: f = -[k_x x_p, k_y y_p] - [c_x x_p', c_y y_p'] from the ground."""
+
+    mx: float = 100.0  # kg
+    my: float = 100.0  # kg
+    kx: float = 2e7  # N/m: sideways, usually the softer
+    ky: float = 5e7  # N/m: up
+    cx: float = 5e3  # N·s/m
+    cy: float = 5e3  # N·s/m
+
+    def matrices(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(M, K, C) on its [x_p, y_p]."""
+        return np.diag([self.mx, self.my]), np.diag([self.kx, self.ky]), np.diag([self.cx, self.cy])
+
+
+@dataclass(frozen=True)
 class Bearing:
     """A bearing at z: springs and dampers to the ground (f = -K [x, y] - C [x', y']), an oil film or a magnet."""
 
@@ -206,6 +234,7 @@ class Bearing:
     cyy: float = 2e3  # N·s/m
     film: JournalBearing = field(default_factory=lambda: JournalBearing(0.025, 0.05, 50e-6, 0.03, 0.0))
     magnet: MagneticBearing = field(default_factory=MagneticBearing)
+    pedestal: Pedestal | None = None  # what it sits in: None, the ground
 
     def springs(self) -> tuple[np.ndarray, np.ndarray]:
         """(K, C) on [x, y], speed-free: a film's are none (they come with the speed), a magnet's -k_m."""
@@ -228,7 +257,8 @@ class Seal:
 
 
 PART_KINDS = ("disc", "bearing", "seal")
-type Selection = tuple[str, int]  # ("section", k), ("disc", i), ("bearing", i) or ("seal", i)
+type Selection = tuple[str, int]  # ("section", k), ("disc", i), ("bearing", i), ("seal", i) or ("pedestal", i):
+# bearing i's pedestal
 
 
 @dataclass(frozen=True)
@@ -382,8 +412,41 @@ class Rotor:
         return self._mesh[1]
 
     @property
-    def n_dof(self) -> int:
+    def n_shaft(self) -> int:
+        """The shaft's DOFs, 4 a node: the pedestals' come after."""
         return 4 * self.nodes.size
+
+    @cached_property
+    def pedestals(self) -> tuple[int, ...]:
+        """The bearings on a pedestal, in order: the k-th one's DOFs are n_shaft + 2k and the next."""
+        return tuple(i for i, b in enumerate(self.bearings) if b.pedestal is not None)
+
+    def pedestal_dof(self, bearing: int) -> int | None:
+        """Bearing `bearing`'s pedestal's x_p DOF (y_p is the next), None if it's on the ground."""
+        if bearing not in self.pedestals:
+            return None
+        return self.n_shaft + 2 * self.pedestals.index(bearing)
+
+    @property
+    def n_dof(self) -> int:
+        return self.n_shaft + 2 * len(self.pedestals)
+
+    @property
+    def points(self) -> int:
+        """What moves in the plane: every node, then every pedestal."""
+        return self.nodes.size + len(self.pedestals)
+
+    def translations(self) -> tuple[np.ndarray, np.ndarray]:
+        """The x and the y DOFs of every point (`points`): each node's, then each pedestal's."""
+        n, k = self.n_shaft, len(self.pedestals)
+        xs = np.concatenate([np.arange(0, n, 4), n + 2 * np.arange(k)]).astype(int)
+        return xs, xs + np.where(xs < n, 2, 1)
+
+    def planes(self) -> tuple[np.ndarray, np.ndarray]:
+        """The x plane's DOFs (each node's [x, θx], then each pedestal's x_p) and the y plane's beside them."""
+        x, y = plane_dofs(self.nodes.size)
+        ped = self.n_shaft + 2 * np.arange(len(self.pedestals))
+        return np.concatenate([x, ped]).astype(int), np.concatenate([y, ped + 1]).astype(int)
 
     def node_at(self, z: float) -> int:
         """The node at z (the nearest)."""
@@ -404,12 +467,22 @@ class Rotor:
         zs = [b.z for b in self.bearings]
         if len(set(np.round(zs, 9))) < len(zs):
             raise RotorError("Two bearings are at the same place: take one away.")
+        for b in self.bearings:
+            p = b.pedestal
+            if p is not None and not (min(p.mx, p.my, p.kx, p.ky) > 0 and min(p.cx, p.cy) >= 0):
+                raise RotorError(
+                    "A pedestal needs a mass and a stiffness to the ground each way, and no negative damping."
+                )
         if self.nodes.size > MAX_NODES:
             raise RotorError(f"The mesh has {self.nodes.size} nodes, more than {MAX_NODES}: use fewer elements.")
 
 
-def dof_label(dof: int) -> str:
-    return f"{DOF_NAMES[dof % 4]}{dof // 4 + 1}"
+def dof_label(rotor: Rotor, dof: int) -> str:
+    """x3, θy3 (node 3's); a pedestal's xp2, yp2 (bearing 2's)."""
+    if dof < rotor.n_shaft:
+        return f"{DOF_NAMES[dof % 4]}{dof // 4 + 1}"
+    k = (dof - rotor.n_shaft) // 2
+    return f"{'xy'[(dof - rotor.n_shaft) % 2]}p{rotor.pedestals[k] + 1}"
 
 
 def plane_dofs(n_nodes: int) -> tuple[np.ndarray, np.ndarray]:
@@ -438,13 +511,23 @@ class Part:
 
     def stiffness(self, omega: float) -> np.ndarray:
         if self.film is not None:
-            return self.K + film_state(*self.film, omega).k
+            return self.K + across(film_state(*self.film, omega).k, len(self.dofs) == 4)
         return self.K + omega * self.H
 
     def damping(self, omega: float) -> np.ndarray:
         if self.film is not None:
-            return self.C + film_state(*self.film, omega).c
+            return self.C + across(film_state(*self.film, omega).c, len(self.dofs) == 4)
         return self.C
+
+
+def across(k: np.ndarray, pedestal: bool) -> np.ndarray:
+    """A bearing's 2 × 2 on the journal's [x, y]; on a pedestal, acting across the gap: on [x, y, x_p, y_p]."""
+    return np.block([[k, -k], [-k, k]]) if pedestal else k
+
+
+def gap_dofs(journal: int, pedestal: int | None) -> list[int]:
+    """A bearing's DOFs: its journal's x and y (journal: the x DOF), and its pedestal's after, if it has one."""
+    return [journal, journal + 2] if pedestal is None else [journal, journal + 2, pedestal, pedestal + 1]
 
 
 def film_state(film: JournalBearing, load: float, omega: float) -> BearingState:
@@ -464,8 +547,10 @@ class Assembly:
     H: np.ndarray  # the seals' skew stiffness per unit speed: Ω H
     parts: tuple[Part, ...]
     loads: tuple[float, ...]  # each bearing's share of the weight (N, up)
-    films: tuple[tuple[int, JournalBearing, float], ...]  # (the journal's x DOF, the film, its load)
-    axes: tuple[tuple[int, MagneticBearing], ...]  # each magnet's axes: (DOF, its bearing)
+    films: tuple[tuple[int, int | None, JournalBearing, float], ...]  # (the journal's x DOF, its pedestal's, the
+    # film, its load)
+    axes: tuple[tuple[int, int | None, MagneticBearing], ...]  # each magnet's axes: (the journal's DOF, its
+    # pedestal's on that axis, its bearing)
 
     @property
     def n(self) -> int:
@@ -474,20 +559,20 @@ class Assembly:
     def stiffness(self, omega: float) -> np.ndarray:
         """K + Ω H + the films' K_f(Ω)."""
         K = self.K + omega * self.H
-        for d, film, load in self.films:
-            K[np.ix_([d, d + 2], [d, d + 2])] += film_state(film, load, omega).k
+        for d, p, film, load in self.films:
+            _place(K, gap_dofs(d, p), across(film_state(film, load, omega).k, p is not None))
         return K
 
     def damping(self, omega: float) -> np.ndarray:
         """C + the films' C_f(Ω) (without the gyroscopic Ω G)."""
         C = self.C.copy()
-        for d, film, load in self.films:
-            C[np.ix_([d, d + 2], [d, d + 2])] += film_state(film, load, omega).c
+        for d, p, film, load in self.films:
+            _place(C, gap_dofs(d, p), across(film_state(film, load, omega).c, p is not None))
         return C
 
     @property
     def n_control(self) -> int:
-        return sum(m.n_states for _, m in self.axes)
+        return sum(m.n_states for _, _, m in self.axes)
 
     @property
     def n_states(self) -> int:
@@ -510,10 +595,10 @@ class Assembly:
         A[n : 2 * n, :n] = -Minv @ K
         A[n : 2 * n, n : 2 * n] = -Minv @ C
         k = 2 * n
-        for d, m in self.axes:
+        for d, p, m in self.axes:
             a, b, c = m.state_space()
             sl = slice(k, k + b.size)
-            row = T[d] if T is not None else np.eye(n)[d]  # the journal's displacement in the coordinates
+            row = gap_row(self.n, d, p) if T is None else gap_row(self.n, d, p) @ T  # the gap in the coordinates
             A[sl, sl] = a
             A[sl, :n] = np.outer(b, row)
             A[n : 2 * n, sl] += np.outer(Minv @ row, -m.current_gain * c)
@@ -532,11 +617,12 @@ class Assembly:
         if self.n <= size:
             return None
         K = 0.5 * (self.K + self.K.T)
-        for d, film, load in self.films:
+        for d, p, film, load in self.films:
             k = film_state(film, load, omega).k
-            K[np.ix_([d, d + 2], [d, d + 2])] += 0.5 * (k + k.T)
-        for d, m in self.axes:
-            K[d, d] += m.current_gain * m.kp
+            _place(K, gap_dofs(d, p), across(0.5 * (k + k.T), p is not None))
+        for d, p, m in self.axes:
+            row = gap_row(self.n, d, p)
+            K += m.current_gain * m.kp * np.outer(row, row)
         _, T = scipy.linalg.eigh(K, self.M, subset_by_index=(0, size - 1))
         return Basis(_spanning(T, self.M, keep) if keep else T)
 
@@ -572,11 +658,21 @@ def _place(A: np.ndarray, dofs: list[int], block: np.ndarray) -> None:
     A[np.ix_(dofs, dofs)] += block
 
 
+def gap_row(n: int, journal: int, pedestal: int | None) -> np.ndarray:
+    """The row that reads a magnet's gap on one axis from q (n): the journal's displacement less its pedestal's.
+    Its transpose is where the magnet's force goes: on the journal, and back on the pedestal."""
+    row = np.zeros(n)
+    row[journal] = 1.0
+    if pedestal is not None:
+        row[pedestal] = -1.0
+    return row
+
+
 def assemble(rotor: Rotor) -> Assembly:
     """The matrices, element by element (raises RotorError if the rotor can't be worked out)."""
     rotor.check()
     z = rotor.nodes
-    n = 4 * z.size
+    n = rotor.n_dof
     M, K, C, G, H = (np.zeros((n, n)) for _ in range(5))
     parts: list[Part] = []
     timoshenko = rotor.theory is Theory.TIMOSHENKO
@@ -644,47 +740,47 @@ def assemble(rotor: Rotor) -> Assembly:
     loads = (
         _loads(rotor, M, K) if any(b.kind is BearingKind.FILM for b in rotor.bearings) else (0.0,) * len(rotor.bearings)
     )
-    films, axes = [], []
+    films: list[tuple[int, int | None, JournalBearing, float]] = []
+    axes: list[tuple[int, int | None, MagneticBearing]] = []
     for i, (b, w) in enumerate(zip(rotor.bearings, loads)):
         j = rotor.node_at(b.z)
-        dofs = [4 * j, 4 * j + 2]
-        kb, cb = b.springs()
+        p = rotor.pedestal_dof(i)
+        dofs = gap_dofs(4 * j, p)
+        kb, cb = (across(a, p is not None) for a in b.springs())
+        zero = np.zeros((len(dofs), len(dofs)))
         film = (b.film, w) if b.kind is BearingKind.FILM else None
-        parts.append(
-            Part(
-                ("bearing", i),
-                f"Bearing {i + 1}",
-                tuple(dofs),
-                np.zeros((2, 2)),
-                kb,
-                cb,
-                np.zeros((2, 2)),
-                np.zeros((2, 2)),
-                film=film,
-            )
-        )
+        parts.append(Part(("bearing", i), f"Bearing {i + 1}", tuple(dofs), zero, kb, cb, zero, zero, film=film))
         _place(K, dofs, kb)
         _place(C, dofs, cb)
         if b.kind is BearingKind.FILM:
-            films.append((4 * j, b.film, w))
+            films.append((4 * j, p, b.film, w))
         elif b.kind is BearingKind.MAGNET:
-            axes += [(4 * j, b.magnet), (4 * j + 2, b.magnet)]
+            axes += [(4 * j, p, b.magnet), (4 * j + 2, None if p is None else p + 1, b.magnet)]
+        if b.pedestal is not None and p is not None:
+            mp, kp, cp = b.pedestal.matrices()
+            zero = np.zeros((2, 2))
+            parts.append(Part(("pedestal", i), f"Pedestal {i + 1}", (p, p + 1), mp, kp, cp, zero, zero))
+            for A, a in ((M, mp), (K, kp), (C, cp)):
+                _place(A, [p, p + 1], a)
     return Assembly(rotor, M, K, C, G, H, tuple(parts), loads, tuple(films), tuple(axes))
 
 
 def _loads(rotor: Rotor, M: np.ndarray, K: np.ndarray) -> tuple[float, ...]:
-    """Each bearing's share of the weight (N, up) with every bearing held: the shaft and seals carry the rest."""
+    """Each bearing's share of the weight (N, up) with every bearing held: the shaft and seals carry the rest.
+    The shaft's alone: a pedestal carries what its bearing does, and its own weight, to the ground. Worked out in
+    the y plane (its y and θy), the one the weight loads: the x plane, held by no bearing here, would be singular."""
     if not rotor.gravity:
         return (0.0,) * len(rotor.bearings)
     if len(rotor.bearings) < 2:
         raise RotorError("An oil film needs the rotor to rest on two bearings or more, to know its load.")
-    n = M.shape[0]
-    up = np.zeros(n)
-    up[2::4] = 1.0
+    _, iy = plane_dofs(rotor.nodes.size)
+    M, K = M[np.ix_(iy, iy)], K[np.ix_(iy, iy)]  # [y, θy] node by node
+    up = np.zeros(iy.size)
+    up[0::2] = 1.0
     f = -rotor.gravity * M @ up
-    held = [4 * rotor.node_at(b.z) + 2 for b in rotor.bearings]
-    free = [d for d in range(n) if d not in held]
-    q = np.zeros(n)
+    held = [2 * rotor.node_at(b.z) for b in rotor.bearings]
+    free = [d for d in range(iy.size) if d not in held]
+    q = np.zeros(iy.size)
     q[free] = np.linalg.solve(K[np.ix_(free, free)], f[free])
     push = K[held] @ q - f[held]
     return tuple(float(p) for p in push)
@@ -712,22 +808,28 @@ class WhirlModes:
 def whirl_ratio(assembly: Assembly, Q: np.ndarray) -> np.ndarray:
     """+1 a circular forward whirl (with the spin, x toward y), -1 backward, 0 a straight line; Q (n, modes).
 
-    Weighted by one plane's mass matrix (kinetic energy), as on the rotor page.
+    Weighted by one plane's mass matrix (kinetic energy), as on the rotor page: the two planes' mean, as a
+    pedestal's masses may differ.
     """
-    ix, iy = plane_dofs(assembly.n // 4)
-    mp = assembly.M[np.ix_(ix, ix)]
+    ix, iy = assembly.rotor.planes()
+    mp = _plane_mass(assembly, ix, iy)
     X, Y = Q[ix], Q[iy]
     num = 2.0 * np.imag(np.einsum("im,ij,jm->m", np.conj(Y), mp, X))
     den = np.real(np.einsum("im,ij,jm->m", np.conj(X), mp, X) + np.einsum("im,ij,jm->m", np.conj(Y), mp, Y))
     return np.divide(num, den, out=np.zeros_like(num), where=den > 0)
 
 
+def _plane_mass(assembly: Assembly, ix: np.ndarray, iy: np.ndarray) -> np.ndarray:
+    """One plane's mass matrix, the mean of the two (the shaft's are the same; a pedestal's m_x and m_y may not be)."""
+    return 0.5 * (assembly.M[np.ix_(ix, ix)] + assembly.M[np.ix_(iy, iy)])
+
+
 def _circularize(assembly: Assembly, lam: np.ndarray, vec: np.ndarray) -> None:
     """Within each group of repeated eigenvalues, the purely forward and backward combinations (vec: the
     displacements, n_dof × modes)."""
     n = assembly.n
-    ix, iy = plane_dofs(n // 4)
-    mp = assembly.M[np.ix_(ix, ix)].astype(complex)
+    ix, iy = assembly.rotor.planes()
+    mp = _plane_mass(assembly, ix, iy).astype(complex)
     Hf, Df = np.zeros((n, n), complex), np.zeros((n, n), complex)
     Hf[np.ix_(iy, ix)], Hf[np.ix_(ix, iy)] = 1j * mp, -1j * mp
     Df[np.ix_(ix, ix)], Df[np.ix_(iy, iy)] = mp, mp
@@ -756,7 +858,7 @@ def modes(assembly: Assembly, omega: float, basis: Basis | None = None) -> Whirl
     Q = Q[:n] if basis is None else basis.T @ Q[: basis.T.shape[1]]
     _circularize(assembly, lam_up, Q)
     if Q.size:
-        trans = np.abs(Q[np.r_[0:n:4, 2:n:4]]).max(axis=0)
+        trans = np.abs(Q[np.concatenate(assembly.rotor.translations())]).max(axis=0)
         top = np.argmax(np.abs(Q), axis=0)
         size = np.where(trans > 0, trans, np.abs(Q).max(axis=0))
         Q = Q * np.exp(-1j * np.angle(Q[top, np.arange(Q.shape[1])])) / size
@@ -790,7 +892,7 @@ def deflection(rotor: Rotor, q: np.ndarray, points: int = 8) -> tuple[np.ndarray
             a, b = 4 * e + d, 4 * e + 4 + d
             out.append((h1 * q[a] + h2 * L * q[a + 1] + h3 * q[b] + h4 * L * q[b + 1])[first:])
     if not zs:
-        return z.copy(), q[0::4].copy(), q[2::4].copy()
+        return z.copy(), q[0 : 4 * z.size : 4].copy(), q[2 : 4 * z.size : 4].copy()
     return np.concatenate(zs), np.concatenate(xs), np.concatenate(ys)
 
 

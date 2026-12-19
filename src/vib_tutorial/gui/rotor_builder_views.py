@@ -325,7 +325,7 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         h = self.height_m
         if q is not None:
             zc, _, yc = deflection(r, q)
-            slope = q[3::4]
+            slope = q[3 : r.n_shaft : 4]
         else:
             zc, yc = r.nodes, np.zeros(r.nodes.size)
             slope = np.zeros(r.nodes.size)
@@ -543,7 +543,8 @@ class WhirlView(pg.PlotWidget):
         self.orbits.setData(*self._lines(orbits))
         u = self._axial(zc)
         self.line.setData(*self.project(np.column_stack([xc, yc, u])))
-        self.dots.setData(*self.project(np.column_stack([q[0::4], q[2::4], self._axial(rotor.nodes)])))
+        ns = rotor.n_shaft  # the nodes': a pedestal's DOFs come after
+        self.dots.setData(*self.project(np.column_stack([q[0:ns:4], q[2:ns:4], self._axial(rotor.nodes)])))
         rings = []
         t = np.linspace(0.0, TWO_PI, 41)
         for d in rotor.discs:

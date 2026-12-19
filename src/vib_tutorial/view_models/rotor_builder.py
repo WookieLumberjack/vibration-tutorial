@@ -190,9 +190,10 @@ def probe_at(state: BuilderState) -> int:
     return r.node_at(r.discs[0].z) if r.discs else nodes // 2
 
 
-def _reach(q: np.ndarray) -> float:
-    """The largest node translation in q (real or complex, every DOF)."""
-    return float(np.max(np.hypot(np.abs(q[0::4]), np.abs(q[2::4])), initial=0.0))
+def _reach(q: np.ndarray, rotor: Rotor) -> float:
+    """The largest translation in q (real or complex, every DOF): a node's or a pedestal's."""
+    xs, ys = rotor.translations()
+    return float(np.max(np.hypot(np.abs(q[xs]), np.abs(q[ys])), initial=0.0))
 
 
 def live(state: BuilderState) -> LiveBuilder | None:
@@ -256,7 +257,7 @@ class Display:
 
 def recent_reach(run: LiveBuilder) -> float:
     """The largest node translation over the last `REACH_TIME` s (m), `REACH_FLOOR` at least."""
-    return max(run.largest_swing(REACH_TIME), _reach(run.q), REACH_FLOOR)
+    return max(run.largest_swing(REACH_TIME), _reach(run.q, run.rotor), REACH_FLOOR)
 
 
 # ------------------------------------------------------------- the side view
@@ -366,8 +367,9 @@ def whirl_view(run: LiveBuilder | None) -> WhirlFrame | None:
     span = float(np.clip(ORBIT_TURNS * turn, *ORBIT_TIME))
     _, y = run.record.window(span)
     y = y[::-1][:: max(1, -(-len(y) // ORBIT_POINTS))][::-1]  # every k-th, ending on the sample now
-    n = run.assembly.n // 4
-    orbits = tuple(np.column_stack([y[:, 2 + k], y[:, 2 + n + k]]) * scale for k in range(n)) if y.size else ()
+    n = run.rotor.points
+    nodes = run.rotor.nodes.size  # the pedestals' orbits after them aren't drawn on the shaft
+    orbits = tuple(np.column_stack([y[:, 2 + k], y[:, 2 + n + k]]) * scale for k in range(nodes)) if y.size else ()
     return WhirlFrame(run.q * scale, orbits)
 
 
@@ -682,14 +684,16 @@ def assembly_view(state: BuilderState, rpm: float) -> AssemblyView:
         own = _matrix(part, which, omega)
         dofs = list(part.dofs)
         tint[np.ix_(dofs, dofs)] |= own != 0
-        nodes |= {d // 4 for d in dofs}
+        nodes |= {d // 4 for d in dofs if d < a.rotor.n_shaft}
     keep = np.arange(n)
     if n > MATRIX_LIMIT:
+        shaft = a.rotor.nodes.size
         around = sorted(nodes) if nodes else [0]
-        lo, hi = max(min(around) - 1, 0), min(max(around) + 1, n // 4 - 1)
-        hi = max(hi, min(lo + MATRIX_LIMIT // 4 - 1, n // 4 - 1)) if hi - lo < 2 else hi
-        keep = np.arange(4 * lo, 4 * hi + 4)
-    labels = tuple(dof_label(int(d)) for d in keep)
+        lo, hi = max(min(around) - 1, 0), min(max(around) + 1, shaft - 1)
+        hi = max(hi, min(lo + MATRIX_LIMIT // 4 - 1, shaft - 1)) if hi - lo < 2 else hi
+        pedestals = sorted({d for p in owned for d in p.dofs if d >= a.rotor.n_shaft})  # the picked part's own
+        keep = np.concatenate([np.arange(4 * lo, 4 * hi + 4), pedestals]).astype(int)
+    labels = tuple(dof_label(a.rotor, int(d)) for d in keep)
     idx = np.ix_(keep, keep)
     whole = Block(matrix=A[idx], rows=labels, cols=labels, title=which.name, tint=tint[idx])
     lit = (
@@ -703,7 +707,13 @@ def assembly_view(state: BuilderState, rpm: float) -> AssemblyView:
         Matrix.C: "N·s/m",
         Matrix.G: "kg·m² (Ω G in the equations)",
     }[which]
-    span = f"nodes {keep[0] // 4 + 1}–{keep[-1] // 4 + 1} of {n // 4}" if keep.size < n else f"all {n} DOFs"
+    shaft_kept = keep[keep < a.rotor.n_shaft]
+    span = (
+        f"nodes {shaft_kept[0] // 4 + 1}–{shaft_kept[-1] // 4 + 1} of {a.rotor.nodes.size}"
+        + (" and its pedestal" if shaft_kept.size < keep.size else "")
+        if keep.size < n
+        else f"all {n} DOFs"
+    )
     speed = f" at {number(rpm, 5)} rpm" if which in (Matrix.K, Matrix.C) else ""
     note = f"{which.value}{speed} over {span} ({unit}).{lit}"
     below = part_blocks(state.rotor, a, picked, which, omega) if owned and picked is not None else ()
@@ -764,6 +774,20 @@ def part_blocks(rotor: Rotor, a: Assembly, selection: Selection, which: Matrix, 
             )
         else:
             text += ".</p>"
+        if b.pedestal is not None:
+            text = text.removesuffix("</p>") + (
+                " It sits in a pedestal, so it works across the gap: its 2 × 2 goes in as [[K, −K], [−K, K]] on the "
+                "journal's x, y and the pedestal's.</p>"
+            )
+    elif kind == "pedestal":
+        ped = rotor.bearings[i].pedestal
+        assert ped is not None, "a pedestal's part is made only for a bearing on one"
+        text = (
+            f"<p><b>Pedestal {i + 1}</b>, under bearing {i + 1}: m<sub>x</sub> = {fmt(ped.mx, 'kg')}, m<sub>y</sub> = "
+            f"{fmt(ped.my, 'kg')}, on k<sub>x</sub> = {fmt(ped.kx, 'N/m')} and k<sub>y</sub> = {fmt(ped.ky, 'N/m')}, "
+            f"c<sub>x</sub> = {fmt(ped.cx, 'N·s/m')} and c<sub>y</sub> = {fmt(ped.cy, 'N·s/m')} to the ground: two "
+            "DOFs of its own after the shaft's.</p>"
+        )
     else:
         seal = rotor.seals[i]
         text = (
@@ -771,7 +795,7 @@ def part_blocks(rotor: Rotor, a: Assembly, selection: Selection, which: Matrix, 
             f"swirl λ = {number(seal.swirl)}: at {number(omega / RPM, 4)} rpm, k<sub>xy</sub> = λΩc = "
             f"{fmt(seal.swirl * omega * seal.c, 'N/m')} (and k<sub>yx</sub> = −k<sub>xy</sub>), in K(Ω).</p>"
         )
-    labels = tuple(dof_label(d) for d in part.dofs)
+    labels = tuple(dof_label(rotor, d) for d in part.dofs)
     sym = which.name
     return (
         Block(text),
