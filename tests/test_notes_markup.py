@@ -134,12 +134,10 @@ def test_a_page_lists_only_symbols_known_by_then_and_each_letter_once():
 # 2026-12-07), so this only shrinks.
 RESERVED_PENDING = {
     ("η", "slosh"),  # Fluid–structure: the surface's height
-    ("η", "ppf"),  # Active control: the PPF filter's output
     ("Γ", "gamma_fn"),  # Fatigue: the gamma function
     ("κ", "duffing"),  # Duffing: the first-harmonic stiffness κ(a)
     ("J", "updating"),  # Model updating: the sensitivity (Jacobian)
     ("g", "maidanik_terms"),  # Vibro-acoustics: Maidanik's corner and edge functions
-    ("g", "dvf"),  # Active control: the gain
     ("φ", "potential_flow"),  # Fluid–structure: the velocity potential
 }
 

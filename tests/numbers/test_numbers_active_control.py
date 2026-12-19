@@ -6,6 +6,7 @@ import math
 import numpy as np
 import pytest
 from notes_quoting import quoted
+from scipy.optimize import brentq
 
 
 def test_active_control_worked_example():
@@ -67,18 +68,46 @@ def test_active_control_worked_example():
     closed = ac.oscillating_poles(ac.closed_loop(chain, tip)[0])
     assert closed[0].zeta == pytest.approx(quoted("active_control", "0.719"), abs=0.0005)
     assert closed[1].zeta == pytest.approx(quoted("active_control", "0.214"), abs=0.0005)
-    g, z = ac.best_gain(chain, tip)
-    assert (g, z) == pytest.approx((25, quoted("active_control", "0.98")), abs=0.5)
-    assert z == pytest.approx(quoted("active_control", "0.98"), abs=0.005)
-    # spillover: −0.167 → −0.117 by the estimate, −0.10 exactly
+    # mode 1 turns overdamped at 25.6 N·s/m
+    ringing = [len(ac.oscillating_poles(ac.closed_loop(chain, ac.Controller(3, 3, g))[0])) for g in (25.5, 25.7)]
+    assert ringing == [4, 3]
+    assert quoted("active_control", "25.6") == pytest.approx(25.6)
+    # position feedback at the tip, k_p = 40: mode 1's ω² 48.2 → 65.5, 1.288 Hz (page 1.280), ζ 1.49 % (page 1.52 %)
+    w1 = 2 * math.pi * 1.105
+    assert w1**2 == pytest.approx(quoted("active_control", "48.2"), abs=0.05)
+    assert 48.2 + 40 * 0.657**2 == pytest.approx(quoted("active_control", "65.5"), abs=0.05)
+    assert math.sqrt(65.5) / (2 * math.pi) == pytest.approx(quoted("active_control", "1.288"), abs=0.0005)
+    assert 1.74 * 1.105 / 1.288 == pytest.approx(quoted("active_control", "1.49 %"), abs=0.005)
+    pos = ac.oscillating_poles(ac.closed_loop(chain, ac.Controller(3, 3, 40.0, law=ac.POSITION))[0])[0]
+    assert pos.freq_hz == pytest.approx(quoted("active_control", "1.280"), abs=0.0005)
+    assert 100 * pos.zeta == pytest.approx(quoted("active_control", "1.52 %"), abs=0.005)
+    # spillover: −0.167 → −0.117 by the estimate, −0.103 exactly; unstable from 6.0 by the estimate, 6.06 exactly
     spill = ac.Controller(0, 3, 20.0)
     assert ac.modal_damping_estimate(chain, spill)[1] == pytest.approx(-quoted("active_control", "0.167"), abs=0.0005)
     assert 0.05 - 0.167 == pytest.approx(-quoted("active_control", "0.117"))
     poles = np.linalg.eigvals(ac.closed_loop(chain, spill)[0])
     mode2 = poles[np.argmin(np.abs(np.abs(poles) - 20.0) + (poles.imag <= 0) * 1e9)]
-    assert -mode2.real / abs(mode2) == pytest.approx(-quoted("active_control", "0.10"), abs=0.005)
+    assert -mode2.real / abs(mode2) == pytest.approx(-quoted("active_control", "0.103"), abs=0.0005)
+    assert 0.05 * 40 * 3 == pytest.approx(quoted("active_control", "6.0"))
+    onset = brentq(lambda g: ac.max_real(ac.closed_loop(chain, ac.Controller(0, 3, g))[0]), 1.0, 15.0)
+    assert onset == pytest.approx(quoted("active_control", "6.06"), abs=0.005)
+    # its limit cycle at 5 N: N = 6.06/20 = 0.303, β 0.240, V 1.04 m/s, 52 mm at 20 rad/s (page 54 mm)
+    assert 6.06 / 20 == pytest.approx(quoted("active_control", "0.303"), abs=0.0005)
+
+    def describing(beta: float) -> float:
+        return 2 / math.pi * (math.asin(beta) + beta * math.sqrt(1 - beta * beta))
+
+    beta = brentq(lambda b: describing(b) - 0.303, 1e-6, 1 - 1e-9)
+    assert beta == pytest.approx(quoted("active_control", "0.240"), abs=0.0005)
+    assert 5 / (20 * 0.240) == pytest.approx(quoted("active_control", "1.04"), abs=0.005)
+    assert 1000 * 1.04 / 20 == pytest.approx(52)
     # lag: 1/τ = 50 rad/s = 7.96 Hz
     assert 1 / 0.02 / (2 * math.pi) == pytest.approx(quoted("active_control", "7.96"), abs=0.005)
+    # at k_v = 100 N·s/m with the lags: a pole at 8.621 Hz, ζ −0.63 %
+    lagged = ac.oscillating_poles(ac.closed_loop(chain, ac.Controller(3, 3, 100.0, lag=0.02))[0])
+    top = max(lagged, key=lambda p: p.freq_hz)
+    assert top.freq_hz == pytest.approx(quoted("active_control", "8.621"), abs=0.0005)
+    assert 100 * top.zeta == pytest.approx(-quoted("active_control", "0.63 %"), abs=0.005)
     # the TMD: 2.32 kg modal, 0.116 kg, 1.053 Hz, ζ 0.127
     assert 1 / 0.657**2 == pytest.approx(quoted("active_control", "2.32"), abs=0.005)
     mu = quoted("active_control", "5 %") / 100
@@ -92,6 +121,15 @@ def test_active_control_worked_example():
     assert math.sqrt(kt / mt) / (2 * math.pi) == pytest.approx(quoted("active_control", "1.053"), abs=0.0005)
     assert 1.1055 / 1.05 == pytest.approx(quoted("active_control", "1.053"), abs=0.0005)
     assert ct / (2 * math.sqrt(kt * mt)) == pytest.approx(quoted("active_control", "0.127"), abs=0.0005)
+    # it and velocity feedback at 2.3 N·s/m both cut the tip's peak from 0.257 to 0.051 m/N
+    f = np.linspace(0.5, 2.0, 6001)
+    _, B, Cx = ac.closed_loop(chain, None)
+    open_peak = np.abs(ac.frf(ac.closed_loop(chain, None)[0], B, Cx, 3, 3, f)).max()
+    assert open_peak == pytest.approx(quoted("active_control", "0.257"), abs=0.0005)
+    A, B, Cx = ac.closed_loop(chain, None, (j, mt, kt, ct))
+    assert np.abs(ac.frf(A, B, Cx, 3, 3, f)).max() == pytest.approx(quoted("active_control", "0.051"), abs=0.0005)
+    A, B, Cx = ac.closed_loop(chain, ac.Controller(3, 3, quoted("active_control", "2.3")))
+    assert np.abs(ac.frf(A, B, Cx, 3, 3, f)).max() == pytest.approx(0.051, abs=0.0005)
     # skyhook: peak 1.155, 0.0408 against the passive 0.0589 at 5 f_n
     sky_zeta, passive_zeta = quoted("active_control", "0.5"), quoted("active_control", "0.1")
     assert 1 - sky_zeta**2 == pytest.approx(quoted("active_control", "0.75"))
@@ -103,6 +141,18 @@ def test_active_control_worked_example():
     passive, sky, _ = ac.skyhook(np.array([5.0]), passive_zeta, sky_zeta)
     assert sky[0] == pytest.approx(quoted("active_control", "0.0408"), abs=0.00005)
     assert passive[0] == pytest.approx(quoted("active_control", "0.0589"), abs=0.00005)
+    # the page's machine keeps its damper beside the skyhook: peak 1.048, 0.0572 at 5 f_n; passive alone 5.12; a
+    # passive ζ = 0.5 1.468 and 0.208
+    assert 20 / (2 * math.sqrt(400 * 1)) == pytest.approx(0.5)
+    _, _, both = ac.skyhook(r, passive_zeta, sky_zeta)
+    assert both.max() == pytest.approx(quoted("active_control", "1.048"), abs=0.0005)
+    assert ac.skyhook(np.array([5.0]), passive_zeta, sky_zeta)[2][0] == pytest.approx(
+        quoted("active_control", "0.0572"), abs=0.00005
+    )
+    assert ac.skyhook(r, passive_zeta, 0.0)[0].max() == pytest.approx(quoted("active_control", "5.12"), abs=0.005)
+    wide = ac.skyhook(r, 0.5, 0.0)[0]
+    assert wide.max() == pytest.approx(quoted("active_control", "1.468"), abs=0.0005)
+    assert ac.skyhook(np.array([5.0]), 0.5, 0.0)[0][0] == pytest.approx(quoted("active_control", "0.208"), abs=0.0005)
     # state feedback on 1 kg, 400 N/m, 2 N·s/m to 30 rad/s, ζ 0.7: k_p 500, k_v 40
     kp, kv = 1 * 30**2 - 400, 2 * 1 * 0.7 * 30 - 2
     assert (kp, kv) == pytest.approx((500, 40))

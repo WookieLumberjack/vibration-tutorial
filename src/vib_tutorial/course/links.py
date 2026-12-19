@@ -376,7 +376,7 @@ COURSE = (
             (
                 "active_control_page",
                 "Active control",
-                "velocity feedback, collocation, spillover and actuator lag, against a tuned mass damper",
+                "velocity feedback, collocation, spillover, lag and the actuator's limit, against a tuned mass damper",
             ),
         ),
     ),

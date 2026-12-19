@@ -1313,6 +1313,19 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "hua-sarkar",
+        "Hua and Sarkar 1990",
+        "Y. Hua and T. K. Sarkar, Matrix pencil method for estimating parameters of exponentially damped/undamped "
+        "sinusoids in noise, <i>IEEE Transactions on Acoustics, Speech, and Signal Processing</i> 38(5), 814–824, 1990",
+        "",
+    ),
+    Reference(
+        "fuller-elliott-nelson",
+        "Fuller, Elliott and Nelson 1996",
+        "C. R. Fuller, S. J. Elliott and P. A. Nelson, <i>Active Control of Vibration</i>, Academic Press, 1996",
+        "waves in structures, active isolation, distributed piezoelectric actuators and sensors, and structural sound",
+    ),
+    Reference(
         "preumont",
         "Preumont 2018",
         "A. Preumont, <i>Vibration Control of Active Structures: An Introduction</i>, 4th edition, Springer, 2018",

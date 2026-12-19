@@ -40,15 +40,15 @@ TRIALS = (
     _trial(
         "Velocity feedback at the tip",
         "The uniform chain (four 1 kg masses, 400 N/m), a velocity sensor and a force actuator both on "
-        "<m>m<sub>4</sub></m>, <m>u</m> = −<m>gẋ<sub>4</sub></m> with <m>g</m> = 20 N·s/m: an active damper to the "
+        "<m>m<sub>4</sub></m>, <m>u</m> = −<m>k<sub>v</sub>ẋ<sub>4</sub></m> with <m>k<sub>v</sub></m> = 20 N·s/m: an active damper to the "
         "ground. Tap the chain and every mode rings down faster, mode 1 most (<m>ζ</m> from 1.74 % to 71.9 %). For "
-        "light gain each mode gains Δ<m>ζ</m> = <m>gφ<sub>r</sub></m>(4)²/2<m>ω<sub>r</sub></m>, so the modes that "
+        "light gain each mode gains Δ<m>ζ</m> = <m>k<sub>v</sub>φ<sub>r</sub></m>(4)²/2<m>ω<sub>r</sub></m>, so the modes that "
         "move the tip most are damped most. Tap again at other gains to build the Damping tab's curves.",
     ),
     _trial(
         "Position instead",
-        "The same loop feeding back <m>m<sub>4</sub></m>'s displacement, <m>u</m> = −<m>gx<sub>4</sub></m> with "
-        "<m>g</m> = 400 N/m: a spring to the ground, not a damper. The modes move up (mode 1 from 1.105 to 1.968 Hz), "
+        "The same loop feeding back <m>m<sub>4</sub></m>'s displacement, <m>u</m> = −<m>k<sub>p</sub>x<sub>4</sub></m> with "
+        "<m>k<sub>p</sub></m> = 400 N/m: a spring to the ground, not a damper. The modes move up (mode 1 from 1.105 to 1.968 Hz), "
         "and their damping hardly changes (mode 1's 1.97 %): the force is in phase with the displacement, so over a "
         "cycle it does no work. That's why vibration is damped by feeding back velocity.",
         law=POSITION,
@@ -71,7 +71,7 @@ TRIALS = (
     ),
     _trial(
         "A high gain",
-        "Collocated feedback is stable at any gain, but more isn't better. At <m>g</m> = 200 N·s/m mode 1 has turned "
+        "Collocated feedback is stable at any gain, but more isn't better. At <m>k<sub>v</sub></m> = 200 N·s/m mode 1 has turned "
         "overdamped (its pole on the real axis, near 26 N·s/m), and a tap rings at three lightly damped frequencies: "
         "the actuator holds <m>m<sub>4</sub></m> nearly still, and the chain vibrates around it as the chain with "
         "<m>m<sub>4</sub></m> fixed (2.435, 4.499 and 5.881 Hz at 6.62, 7.96 and 9.44 %). Each mode's damping has an "
@@ -99,7 +99,7 @@ TRIALS = (
     ),
     _trial(
         "Sensor and actuator apart",
-        "Sensor on <m>m<sub>1</sub></m>, actuator on <m>m<sub>4</sub></m>, <m>g</m> = 20 N·s/m, the actuator "
+        "Sensor on <m>m<sub>1</sub></m>, actuator on <m>m<sub>4</sub></m>, <m>k<sub>v</sub></m> = 20 N·s/m, the actuator "
         "limited to 5 N. In mode 1 the two move together, so mode 1 is damped; in mode 2 they move against each "
         "other, so the feedback pushes with the motion: its <m>ζ</m> is −10.3 %, unstable (from 6.1 N·s/m). The tap's "
         "ring grows at mode 2's 3.183 Hz until the actuator pushes its 5 N (1.5 s in), then holds a limit cycle, the "
@@ -109,7 +109,7 @@ TRIALS = (
         limit=5.0,
         tab=TAB_LOCUS,
         predict=Prediction(
-            "Velocity measured at m1, the force on m4, g = 20 N·s/m. Tapped, what does the chain do?",
+            "Velocity measured at m1, the force on m4, k<sub>v</sub> = 20 N·s/m. Tapped, what does the chain do?",
             (
                 "It rings down, mode 1 damped and the rest as before",
                 "It rings down faster in every mode",
@@ -136,7 +136,7 @@ TRIALS = (
         limit=5.0,
         tab=TAB_LOCUS,
         predict=Prediction(
-            "Collocated again, but the sensor filter and the actuator each lag by 20 ms, g = 100 N·s/m. Tapped, does it "
+            "Collocated again, but the sensor filter and the actuator each lag by 20 ms, k<sub>v</sub> = 100 N·s/m. Tapped, does it "
             "ring down?",
             (
                 "Yes: a collocated loop always takes energy out",
@@ -227,9 +227,9 @@ def _one_mass(rng: np.random.Generator) -> Question:
     zeta = g / (2 * math.sqrt(k * m))
     return Question(
         f"A {sig(m, 6)} kg mass on a {sig(k, 6)} N/m spring, undamped, with a velocity sensor and a force actuator on it: "
-        f"u = −g ẋ with g = {sig(g, 6)} N·s/m. What damping ratio does the loop give it?",
+        f"u = −k<sub>v</sub>ẋ with k<sub>v</sub> = {sig(g, 6)} N·s/m. What damping ratio does the loop give it?",
         100 * zeta,
-        f"Collocated velocity feedback is a damper of c = g to the ground: ζ = g/2√(km) = {sig(g, 6)}/(2√({number(k * m)})) "
+        f"Collocated velocity feedback is a damper of c = k<sub>v</sub> to the ground: ζ = k<sub>v</sub>/2√(km) = {sig(g, 6)}/(2√({number(k * m)})) "
         f"= {number(100 * zeta)} %.",
         unit="%",
         setup=dict(masses=(m,), springs=(k,), dampers=(0.0,), sensor=0, actuator=0, gain=g, tab=TAB_DAMPING),
@@ -242,9 +242,9 @@ def _position(rng: np.random.Generator) -> Question:
     f = math.sqrt((k + g) / m) / TWO_PI
     return Question(
         f"A {sig(m, 6)} kg mass on a {sig(k, 6)} N/m spring, with a displacement sensor and a force actuator on it: "
-        f"u = −g x with g = {sig(g, 6)} N/m. At what frequency does it ring?",
+        f"u = −k<sub>p</sub>x with k<sub>p</sub> = {sig(g, 6)} N/m. At what frequency does it ring?",
         f,
-        f"Position feedback is a spring of g to the ground, beside k: f = √((k + g)/m)/2π = "
+        f"Position feedback is a spring of k<sub>p</sub> to the ground, beside k: f = √((k + k<sub>p</sub>)/m)/2π = "
         f"√({number(k + g)}/{sig(m, 6)})/2π = {number(f)} Hz. It changes the frequency, not the damping.",
         unit="Hz",
         setup=dict(
@@ -262,10 +262,10 @@ def _modal_estimate(rng: np.random.Generator) -> Question:
     dz = g * shape * shape / (2 * TWO_PI * f)
     return Question(
         f"The uniform chain (four 1 kg masses, 400 N/m): mode {r} is at {sig(f, 6)} Hz, and its mass-normalized shape is "
-        f"{sig(shape, 6)} at m{a} (in kg<sup>−½</sup>). Collocated velocity feedback at m{a}, g = {sig(g, 6)} N·s/m: how much "
+        f"{sig(shape, 6)} at m{a} (in kg<sup>−½</sup>). Collocated velocity feedback at m{a}, k<sub>v</sub> = {sig(g, 6)} N·s/m: how much "
         f"damping does mode {r} gain, by the light-gain estimate?",
         100 * dz,
-        f"Δζ<sub>r</sub> = g φ<sub>r</sub>(a)²/2ω<sub>r</sub> = {sig(g, 6)} × {sig(shape, 6)}²/(2 × 2π × {sig(f, 6)}) = "
+        f"Δζ<sub>r</sub> = k<sub>v</sub>φ<sub>r</sub>(a)²/2ω<sub>r</sub> = {sig(g, 6)} × {sig(shape, 6)}²/(2 × 2π × {sig(f, 6)}) = "
         f"{number(100 * dz)} %: the modes that move m{a} most gain most.",
         unit="%",
         setup=dict(**UNIFORM_FIELDS, sensor=a - 1, actuator=a - 1, gain=g, tab=TAB_DAMPING),
@@ -282,10 +282,10 @@ def _spillover(rng: np.random.Generator) -> Question:
     loss = -g * ps * pa / (2 * TWO_PI * f)
     return Question(
         f"The uniform chain's mode 2 is at {sig(f, 6)} Hz, its mass-normalized shape {sig(ps, 6)} at m{sensor} and {sig(pa, 6)} at m4. "
-        f"Velocity measured at m{sensor} is fed back as a force on m4, g = {sig(g, 6)} N·s/m. By how much does the light-gain "
+        f"Velocity measured at m{sensor} is fed back as a force on m4, k<sub>v</sub> = {sig(g, 6)} N·s/m. By how much does the light-gain "
         "estimate lower mode 2's damping ratio?",
         100 * loss,
-        f"Δζ = g φ(a)φ(s)/2ω = {sig(g, 6)} × ({sig(pa, 6)}) × {sig(ps, 6)}/(2 × 2π × {sig(f, 6)}) = −{number(100 * loss)} %: in mode 2 the two "
+        f"Δζ = k<sub>v</sub>φ(a)φ(s)/2ω = {sig(g, 6)} × ({sig(pa, 6)}) × {sig(ps, 6)}/(2 × 2π × {sig(f, 6)}) = −{number(100 * loss)} %: in mode 2 the two "
         "masses move against each other, so the force pushes with m4's motion and feeds the mode energy (spillover).",
         unit="%",
         setup=dict(**UNIFORM_FIELDS, sensor=sensor - 1, actuator=3, gain=g, limit=5.0, tab=TAB_LOCUS),
@@ -366,7 +366,7 @@ def _too_much_gain(rng: np.random.Generator) -> Question:
 
 def _non_collocated(rng: np.random.Generator) -> Question:
     return Question(
-        "The uniform chain: velocity measured at m1, the force on m4, g = 20 N·s/m. What does the loop do?",
+        "The uniform chain: velocity measured at m1, the force on m4, k<sub>v</sub> = 20 N·s/m. What does the loop do?",
         0,
         "It goes unstable (from 6.1 N·s/m): in mode 2 m1 and m4 move against each other, so the force feeds mode 2 "
         "energy faster than its damping takes it out.",
@@ -385,7 +385,7 @@ def _non_collocated(rng: np.random.Generator) -> Question:
 
 def _lagged(rng: np.random.Generator) -> Question:
     return Question(
-        "Collocated velocity feedback at the uniform chain's tip, g = 100 N·s/m, with two 20 ms lags in the loop. "
+        "Collocated velocity feedback at the uniform chain's tip, k<sub>v</sub> = 100 N·s/m, with two 20 ms lags in the loop. "
         "Stable?",
         0,
         "No: above 96 N·s/m the two lags turn the force far enough at a high mode that it feeds the motion. "
@@ -456,7 +456,7 @@ def _gain_spec(rng: np.random.Generator) -> Question:
         f"Choose the gain so that every mode still oscillating has ζ ≥ {number(100 * target)} %.",
         0,
         f"Too little gain leaves mode 1 lightly damped; too much pins m{a}, and the chain vibrates round it, lightly "
-        f"damped again. The least damped mode's ζ peaks at {number(100 * float(z[best]))} % near g = {number(design)} "
+        f"damped again. The least damped mode's ζ peaks at {number(100 * float(z[best]))} % near k<sub>v</sub> = {number(design)} "
         f"N·s/m; anything from about {number(float(window.min()))} to {number(float(window.max()))} N·s/m meets it.",
         setup=dict(**UNIFORM_FIELDS, sensor=a - 1, actuator=a - 1, gain=0.5, lag_ms=float(lag), tab=TAB_DAMPING),
         goal=goal,
@@ -468,7 +468,7 @@ PROBLEMS = tuple(
     Problem(key, title, "active_control_page", f"See {page_link('active_control_page', anchor, section)}.", make)
     for key, title, anchor, section, make in (
         ("one-mass", "An active damper", "feedback", "Feedback", _one_mass),
-        ("position", "Position feedback", "feedback", "Feedback", _position),
+        ("position", "Position feedback", "position", "Velocity or position?", _position),
         ("modal-estimate", "A mode's added damping", "feedback", "Feedback", _modal_estimate),
         ("spillover", "Spillover", "collocation", "Collocation and spillover", _spillover),
         ("den-hartog", "A TMD's damping", "tmd", "Active or passive?", _den_hartog),
@@ -491,9 +491,9 @@ PROBLEMS = tuple(
 TIPS = {
     "sensor": "<p>The mass whose motion is measured. Or click the diamond above a mass on the chain.</p>",
     "actuator": "<p>The mass the actuator pushes on, against the ground. Or click the triangle under a mass.</p>",
-    "law": "<p>What's fed back: the sensor's velocity (u = −g ẋ, a damper) or its displacement (u = −g x, a "
+    "law": "<p>What's fed back: the sensor's velocity (u = −k<sub>v</sub>ẋ, a damper) or its displacement (u = −k<sub>p</sub>x, a "
     "spring).</p>",
-    "gain": "<p>The gain g: u = −g ẋ (N·s/m, a damper's units) or −g x (N/m). It changes as the chain runs.</p>",
+    "gain": "<p>The gain: u = −k<sub>v</sub>ẋ (k<sub>v</sub> in N·s/m, a damper's units) or −k<sub>p</sub>x (k<sub>p</sub> in N/m). It changes as the chain runs.</p>",
     "lag": "<p>The time constant of each of two first-order lags in the loop (a sensor filter and the actuator). "
     "0: ideal.</p>",
     "limit": "<p>The most the actuator can push. Asked for more, it pushes this, and the loop is open until the "

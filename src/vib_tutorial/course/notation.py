@@ -2567,27 +2567,28 @@ SYMBOLS = (
     ),
     Symbol(
         "dvf",
-        "u, g, s, a, q<sub>r</sub>, Δζ<sub>r</sub>, τ",
-        "velocity feedback: the actuator's force; the gain; the masses sensed and pushed; mode r's coordinate, "
+        "u, k<sub>v</sub>, k<sub>p</sub>, s, a, q<sub>r</sub>, Δζ<sub>r</sub>, τ",
+        "feedback: the actuator's force; the gain on the measured velocity (u = −k<sub>v</sub>ẋ<sub>s</sub>) or "
+        "displacement (u = −k<sub>p</sub>x<sub>s</sub>); the masses sensed and pushed; mode r's coordinate, "
         "x = Σφ<sub>r</sub>q<sub>r</sub>; the damping the loop adds to it; each of the loop's two lags",
-        "N, N·s/m, –, –, √kg·m, –, s",
+        "N, N·s/m, N/m, –, –, √kg·m, –, s",
         "active_control_page",
         "feedback",
     ),
     Symbol(
         "state_fb",
-        "K<sub>c</sub>, k<sub>p</sub>, k<sub>v</sub>, ω<sub>c</sub>, ζ<sub>c</sub>, ẑ, y<sub>m</sub>, C<sub>o</sub>, "
-        "L<sub>o</sub>, l<sub>1</sub>, l<sub>2</sub>",
-        "state feedback: its gains, u = −K<sub>c</sub>z (on one mass, the position and velocity gains); the closed "
-        "loop's frequency and damping; an observer's estimate of the state; the measurement and the matrix that "
-        "makes it from the state; the observer's gain and, on one mass, its two entries",
-        "–, N/m, N·s/m, rad/s, –, –, as measured, –, –, 1/s, 1/s²",
+        "K<sub>c</sub>, ω<sub>c</sub>, ζ<sub>c</sub>, ẑ, y<sub>m</sub>, C<sub>o</sub>, L<sub>o</sub>, l<sub>1</sub>, "
+        "l<sub>2</sub>",
+        "state feedback: its gains, u = −K<sub>c</sub>z; the closed loop's frequency and damping; an observer's "
+        "estimate of the state; the measurement and the matrix that makes it from the state; the observer's gain "
+        "and, on one mass, its two entries",
+        "–, rad/s, –, –, as measured, –, –, 1/s, 1/s²",
         "active_control_page",
         "state-feedback",
     ),
     Symbol(
         "ppf",
-        "η, γ, ω<sub>f</sub>, ζ<sub>f</sub>",
+        "ξ, γ, ω<sub>f</sub>, ζ<sub>f</sub>",
         "positive position feedback: the filter's output; the loop's gain; the filter's frequency and damping",
         "m, –, rad/s, –",
         "active_control_page",
@@ -2601,6 +2602,23 @@ SYMBOLS = (
         "H, Ω, F, rad/s",
         "active_control_page",
         "shunt",
+    ),
+    Symbol(
+        "ctrl_limit",
+        "u<sub>max</sub>, V, β, N",
+        "the actuator's limit: the most it pushes; the sensed velocity's amplitude; u<sub>max</sub>/k<sub>v</sub>V, "
+        "the share of a swing it pushes unsaturated; the gain a swing sees, over k<sub>v</sub>",
+        "N, m/s, –, –",
+        "active_control_page",
+        "limit",
+    ),
+    Symbol(
+        "ring_fit",
+        "Δt, ρ<sub>r</sub>, Y<sub>r</sub>",
+        "a ring's fit: its samples' spacing; pole r's step, e<sup>λ<sub>r</sub>Δt</sup>; its amplitude at each mass",
+        "s, –, m",
+        "active_control_page",
+        "tap",
     ),
     Symbol(
         "skyhook_z",
