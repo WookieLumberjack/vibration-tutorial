@@ -43,6 +43,12 @@ overlaps are the same color. Only with flat caps, which `mkPen` gives (a polylin
 square or round ones overlap at every joint, and the line came out visibly heavier. A dashed pen still strokes one polyline (its dashes run along the whole curve), so
 keep a dense dashed curve at 1 px: the integration page's dashed closed form at 2 px took 220 ms.
 
+Samples a pixel. A long curve's peak downsampling (`plots.decimate`) keeps each bucket's min and max, and
+pyqtgraph sizes its buckets to keep ~5 samples a pixel column, so a wide pen stroked ~10 segments a column where
+2 cover the same pixels: the Single oscillator's Energy plot (four 2 px curves, 12,000 samples in 467 px) took
+4.5 ms a paint, 1.7 ms at a bucket a column, with the same picture (#478, its every-frame redraw). Every curve
+starts at `SAMPLES_PER_PIXEL` (`_plot_data_init`).
+
 Empty legends. A legend with no entries yet (a page that adds them once it has something to show) drew an empty
 box over its plot: it draws nothing until it has one (`_paint_legend`).
 """
@@ -56,6 +62,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..course import style
 
 PIXMAP_CACHE_MB = 96  # QPixmapCache's limit: held curves' pixmaps (see the module's docstring)
+
+SAMPLES_PER_PIXEL = 1.0  # a downsampled curve's buckets a pixel column, each its min and max (pyqtgraph's is 5)
 
 GRID_Z = -200.0  # below the ViewBox (z -100): the grid goes under the data
 AXIS_Z = 0.5  # pyqtgraph's own
@@ -189,6 +197,15 @@ def hold_still(plot) -> None:
         _hold(child)
 
 
+_plot_data_init = pg.PlotDataItem.__init__
+
+
+def _sampled_init(self, *args, **kargs) -> None:
+    """A PlotDataItem whose auto-downsampling keeps a bucket a pixel column (see the module's docstring)."""
+    _plot_data_init(self, *args, **kargs)
+    self.opts["autoDownsampleFactor"] = SAMPLES_PER_PIXEL
+
+
 def _add_item(self, item, *args, **kargs) -> None:
     _plot_add_item(self, item, *args, **kargs)
     if getattr(self, "held_still", False):
@@ -245,7 +262,7 @@ def _set_label(self, text=None, units=None, unitPrefix=None, **args) -> None:
 
 def install() -> None:
     """Grids opaque and under the data, titles that wrap, pens and markers to the theme's scale, wide lines in
-    segments; see the module's docstring."""
+    segments, a bucket a pixel; see the module's docstring."""
     pg.mkPen = pg.functions.mkPen = _scaled_pen
     pg.AxisItem.pen = _plain_axis_pen
     pg.ScatterPlotItem.setSize = _scaled_set_size
@@ -257,6 +274,7 @@ def install() -> None:
     pg.PlotItem.addItem = _add_item
     pg.PlotCurveItem._shouldUseDrawLineSegments = _segmented
     pg.LegendItem.paint = _paint_legend
+    pg.PlotDataItem.__init__ = _sampled_init
 
 
 def size_pixmap_cache() -> None:

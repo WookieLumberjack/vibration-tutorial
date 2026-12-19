@@ -717,7 +717,7 @@ SCENARIOS = (
     ),
     Scenario(
         "Forcing an oscillator: a rectangular pulse, Convolution tab",
-        "the mass, its forces, and Duhamel's integral redrawn from the record 10 times a second (#478 Phase 4)",
+        "the mass, its forces, and Duhamel's integral redrawn from the record every frame, its axes held (#478 Phase 4)",
         _live_forcing("Watch the convolution", "TAB_CONV"),
     ),
     Scenario(

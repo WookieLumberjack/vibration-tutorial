@@ -125,7 +125,7 @@ def test_the_drive_and_the_sweep_are_buttons_lit_while_on(page):
     assert page.drive_on.isChecked() and page.drive_on.text() == "Unbalance spinning: click to stop"  # set quietly
 
 
-def test_the_energy_tab_redraws_at_its_own_rate_as_it_runs(page):
+def test_the_energy_tabs_curves_follow_every_frame_and_its_ledger_its_own_rate(page):
     page.load_trial(trial("Ringing down"))
     page.tabs.setCurrentIndex(view.TAB_ENERGY)
     page.step(0.5)  # drawn, as anything but a frame is
@@ -133,9 +133,13 @@ def test_the_energy_tab_redraws_at_its_own_rate_as_it_runs(page):
     assert "Stored now" in drawn
     page.step(0.5)
     drawn = page.energy.ledger.text()
-    page._advance(0.5)
-    page._draw_live(frame=True)  # the next frame, at once: the same picture, not redrawn
+    ends = page.energy.items["stored"].xData[-1]
+    shown = page.energy.plot.getPlotItem().viewRange()
+    page._advance(0.02)
+    page._draw_live(frame=True)  # the next frame, at once: the curves move on, the ledger waits
+    assert page.energy.items["stored"].xData[-1] > ends
     assert page.energy.ledger.text() == drawn
+    assert page.energy.plot.getPlotItem().viewRange() == shown  # the axes held: a frame doesn't lay them out
     page._draw_live()  # anything but a frame (a trial, Reset, a tab, a scrub) draws it now
     assert page.energy.ledger.text() != drawn
 
