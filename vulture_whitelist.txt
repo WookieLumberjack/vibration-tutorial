@@ -194,8 +194,6 @@ _.fixed_interface_freqs  # unused property (core/rotor.py)
 _.circulatory  # unused method (core/rotor.py)
 _.cross_coupling  # unused method (core/rotor.py)
 _.jeffcott_speed  # unused method (core/rotor.py)
-_.steady_rpm  # unused variable (core/rotor_analysis.py)
-_.steady_orders  # unused variable (core/rotor_analysis.py)
 weight_parts  # unused function (core/rotor_balance.py)
 influence_matrix  # unused function (core/rotor_balance.py)
 SteadyMeasurement  # unused class (core/rotor_balance.py)
@@ -245,9 +243,6 @@ plate_dry_frequency  # unused function (core/added_mass.py)
 # CLAUDE.md's layout advice names it for a page whose tabs need more room (the old Vibro-acoustics page used it).
 TAB_ROOM  # unused variable (gui/lesson.py)
 
-# No page shows its tabs lazily since Fluid–structure's rebuild (#478): kept, as AnalysisWorker is, until every page
-# is rebuilt; tests/test_lazy_tabs.py checks it.
-LazyTabs  # unused class (gui/tab_groups.py)
 
 # simulate: no page calls it since the Self-excited page runs live (#478); the tests run it as a reference (the
 # integration schemes' and random vibration's against their live runs, van der Pol's and galloping's swings).

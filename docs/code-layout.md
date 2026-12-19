@@ -88,9 +88,6 @@
 - `core/rotor_balance.py`: single- and two-plane balancing: influence coefficient and matrix,
   correction weights, and `SteadyMeasurement`, which runs the stepper at a speed, lets it settle and averages the
   1X vector over some revolutions.
-- `core/rotor_analysis.py`: what the rotor page works out when its parameters change (the
-  Campbell diagram, the stability onset, the steady states: `analyse`), and `AnalysisWorker`,
-  which runs it in a process of its own so the animation keeps going meanwhile.
 - `core/rotor_presets.py`: the rotor page's presets, each a `RotorSystem` with a speed range
   and a note.
 - `core/rotor_stability.py`: the least damped mode, the onset speed of instability (swept,
@@ -463,9 +460,6 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   no change: it hands steps to its worker only for friction in Rust (`Simulator.steps_aside`), and without
   `_native` (below) it steps inline already. A `Recompute` would run its job inline as its `now(job)` does (the
   job is a pure function of the controls' values), the page waiting for it.
-- **A second process.** The rotor's background analysis (`core/rotor_analysis.py`) runs in a spawned process, so a
-  canceled analysis can be stopped mid-way. A browser has no processes: it would run in the page's own thread
-  (or a Web Worker from the front end), losing only the mid-way stop.
 - **Version floors.** `pyproject.toml` asks for numpy ≥ 2.5.3 and scipy ≥ 1.18.1, the versions it's tested on.
   Pyodide ships its own builds, often a release or two behind: check its package list, and run the suite on its
   versions before lowering a floor.
