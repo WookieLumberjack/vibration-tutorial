@@ -1,5 +1,5 @@
 """`gui/coalesce.py`: a page's redraws asked for while a trial is set up run once, at the end (#409 P-7). A tab
-shown mid-trial: `test_lazy_tabs.py`."""
+shown mid-trial: `test_deferred.py`."""
 
 from vib_tutorial.gui import coalesce
 

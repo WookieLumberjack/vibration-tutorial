@@ -13,7 +13,7 @@ view two to seven times, each with a state only partly loaded. Now:
   `@coalesced(leaf=True)` on a view's own draw (`PendulumView._draw`), which several of its page's setters ask
   for: it waits until the page's redraws have all run. While the batch's end runs them it stays open, so what
   they ask for merges with what's waiting.
-- `tab_groups.Deferred` (and so `LazyTabs`) catches up the same way: a tab shown mid-trial draws once, with the
+- `tab_groups.Deferred` catches up the same way: a tab shown mid-trial draws once, with the
   trial's state, not first with the old one.
 
 Working on it: a method marked `@coalesced` mustn't be one whose results the code after its call reads in the

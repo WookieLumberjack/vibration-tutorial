@@ -1,20 +1,20 @@
-"""Drawing that waits while a tab hides it: `Deferred` (a panel, or one tab), `LazyTabs` (a tab widget's tabs);
-and `PageGroups`, the window's pages in their groups.
+"""Drawing that waits while a tab hides it, `Deferred` (a panel, or one tab); and `PageGroups`, the window's pages in
+their groups.
 
 Working on it
 -------------
 A panel drawn only while its tab shows is a `Deferred`: `request()` draws now or marks it stale (`tucked_away`,
 which checks the tabs above it too), and it draws on the panel's Show event or `catch_up()` (inside a
 `coalesce.batch()`, a trial's setup, once at its end; a page calls it on a tab switch, since a window never shown
-gets no show events). A tab widget's tabs drawn only while they show are a `LazyTabs` (a `Deferred` per tab;
-`stale(*tabs)` after a change): use it, not a hand-kept stale set. They're still built with the page, so the pane
-keeps their minimum widths. What they keep as state stays outside the deferred part; a test that reads their
-drawing shows the tab first. `tests/test_lazy_tabs.py` checks both.
+gets no show events). Use it, not a hand-kept stale set. A deferred tab is still built with the page, so the pane
+keeps its minimum width. What it keeps as state stays outside the deferred part; a test that reads its drawing
+shows the tab first. `tests/test_deferred.py` checks it. (A tab widget's whole set, `LazyTabs`, went in #478
+once no page used it.)
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
 from PySide6 import QtCore, QtWidgets
 
@@ -62,27 +62,6 @@ class Deferred(QtCore.QObject):
         if event.type() == QtCore.QEvent.Type.Show:
             self.catch_up()
         return False
-
-
-class LazyTabs:
-    """A tab widget's tabs, each drawn by its function only while it shows, and once until marked stale again
-    (`stale`). Tabs without a function draw themselves."""
-
-    def __init__(self, tabs: QtWidgets.QTabWidget, draws: Mapping[QtWidgets.QWidget, Callable[[], object]]) -> None:
-        self.tabs = {tab: Deferred(tab, draw) for tab, draw in draws.items()}
-        tabs.currentChanged.connect(self.catch_up)
-
-    def stale(self, *tabs: QtWidgets.QWidget) -> None:
-        """`tabs` (every one, if none given) out of date: the one showing is drawn now, the rest when they show."""
-        for tab in tabs or self.tabs:
-            self.tabs[tab].request()
-
-    def catch_up(self) -> None:
-        for deferred in self.tabs.values():
-            deferred.catch_up()
-
-    def is_stale(self, tab: QtWidgets.QWidget) -> bool:
-        return self.tabs[tab].stale
 
 
 class PageGroups(QtWidgets.QWidget):

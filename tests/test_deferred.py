@@ -1,5 +1,5 @@
-"""tab_groups' Deferred and LazyTabs: a tab is drawn only while it shows, once per change, whether or not its
-window has been shown."""
+"""tab_groups' Deferred: a panel or a tab is drawn only while it shows, once per change, whether or not its window
+has been shown."""
 
 import os
 
@@ -8,36 +8,33 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
-from vib_tutorial.gui.tab_groups import Deferred, LazyTabs  # noqa: E402
+from vib_tutorial.gui.tab_groups import Deferred  # noqa: E402
 
 
 @pytest.mark.parametrize("shown", [True, False])
-def test_tabs_draw_only_while_they_show(app, shown):
+def test_a_tabs_drawing_waits_until_it_shows(app, shown):
+    """In a window shown or not: a tab is drawn at once while it shows, else marked stale and drawn when its tab is
+    switched to (a window never shown gets no Show events: the tab switch's `catch_up`), once per change."""
     tabs = QtWidgets.QTabWidget()
-    a, b, plain = QtWidgets.QWidget(), QtWidgets.QWidget(), QtWidgets.QWidget()
-    for w, name in ((a, "A"), (b, "B"), (plain, "Plain")):
-        tabs.addTab(w, name)
+    a, b = QtWidgets.QWidget(), QtWidgets.QWidget()
+    tabs.addTab(a, "A")
+    tabs.addTab(b, "B")
     if shown:
         tabs.show()
         app.processEvents()
-    drawn = []
-    lazy = LazyTabs(tabs, {a: lambda: drawn.append("a"), b: lambda: drawn.append("b")})
-    lazy.stale()
-    assert drawn == ["a"] and lazy.is_stale(b) and not lazy.is_stale(a)
-    lazy.stale(a)
-    assert drawn == ["a", "a"]
+    drawn: list[str] = []
+    da, db = Deferred(a, lambda: drawn.append("a")), Deferred(b, lambda: drawn.append("b"))
+    tabs.currentChanged.connect(db.catch_up)
+    da.request()
+    db.request()
+    assert drawn == ["a"] and db.stale and not da.stale
     tabs.setCurrentWidget(b)
     app.processEvents()
-    assert drawn == ["a", "a", "b"]  # drawn once it shows, once
+    assert drawn == ["a", "b"]  # drawn once it shows, once
     tabs.setCurrentWidget(a)
     tabs.setCurrentWidget(b)
     app.processEvents()
-    assert drawn == ["a", "a", "b"]  # nothing changed: nothing drawn
-    tabs.setCurrentWidget(plain)
-    lazy.stale()
-    assert drawn == ["a", "a", "b"] and lazy.is_stale(a) and lazy.is_stale(b)
-    tabs.setCurrentWidget(a)
-    assert drawn == ["a", "a", "b", "a"]
+    assert drawn == ["a", "b"]  # nothing changed: nothing drawn
     tabs.close()
 
 
@@ -67,13 +64,15 @@ def test_a_tab_shown_mid_trial_draws_once_at_its_end(app):
     tabs.addTab(first, "1")
     tabs.addTab(second, "2")
     drawn: list[str] = []
-    lazy = LazyTabs(tabs, {first: lambda: drawn.append("1"), second: lambda: drawn.append("2")})
+    d1, d2 = Deferred(first, lambda: drawn.append("1")), Deferred(second, lambda: drawn.append("2"))
     tabs.show()
-    lazy.stale()
+    d1.request()
+    d2.request()
     assert drawn == ["1"]  # the one showing, at once
+    d1.request()
     with coalesce.batch():
         tabs.setCurrentWidget(second)  # a trial's tab, before its state
-        lazy.stale(second)  # its state loaded
-        assert drawn == ["1"]
-    assert drawn == ["1", "2"]  # once, after both
+        d2.request()  # its state loaded
+        assert drawn == ["1", "1"]
+    assert drawn == ["1", "1", "2"]  # once, after both
     tabs.close()

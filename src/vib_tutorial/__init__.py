@@ -13,10 +13,8 @@ ONE_THREAD = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VEC
 
 
 def main() -> None:
-    import multiprocessing
     import os
 
-    multiprocessing.freeze_support()  # a packaged app's worker processes start here: run theirs, not the app
     for name in ONE_THREAD:
         os.environ.setdefault(name, "1")
     from .gui import run
