@@ -1,11 +1,11 @@
 """Rotor builder page (#478 Phase 5, live): build a rotor from shaft sections, disks, bearings and seals, and run it:
 spin it up through its criticals, push and tap it, change it as it runs.
 
-Left: Things to try, the challenges, the selected part's properties (a section's length, diameters, material and
-elements; a disk from the library or by its mass and inertias, and its unbalance; a bearing's springs and dampers,
-oil film or magnet; a seal's stiffness, damping and swirl), the model (beam theory, horizontal or vertical, internal
-damping) and the run (the speed it heads for and the ramp, the sweeps' top speed, the node the Response tab plots,
-the matrix shown). Center: the tools (the Hand pushes and taps; the others build), the side view, bending as it runs
+Left: the selected part's properties (a section's length, diameters, material and elements; a disk from the library
+or by its mass and inertias, and its unbalance; a bearing's springs and dampers, oil film or magnet; a seal's
+stiffness, damping and swirl), the model (beam theory, horizontal or vertical, internal damping) and the run (the
+speed it heads for and the ramp, the sweeps' top speed, the node the Response tab plots, the matrix shown); then
+Things to try and the challenges (#478's page standard: the system first). Center: the tools (the Hand pushes and taps; the others build), the side view, bending as it runs
 (magnified), its shaft shaded by its bending moment and each bearing's push an arrow; the run's controls; the run in
 3D beside the picked part's free body; and the modes at the speed now (a click starts the rotor whirling in one).
 Right: the Campbell tab (the sweep's branches, 1X and the criticals, each branch's ζ under it), the Response tab (the
@@ -552,7 +552,9 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
         v.addWidget(body, 2)
         v.addWidget(self.table, 0)
         v.addWidget(self.readout, 0)
-        three_panes(self, column(self.trials, self.challenge, self.props, model, run), centre, self.tabs)
+        three_panes(
+            self, column(self.props, model, run, self.trials, self.challenge), centre, self.tabs
+        )  # the system first
 
         bound = self.bindings
         bound.bind("rpm", self.rpm)

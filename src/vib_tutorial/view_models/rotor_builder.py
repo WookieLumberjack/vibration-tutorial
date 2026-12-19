@@ -10,7 +10,7 @@ edited as it runs. Each panel is one pure function of the state and the run:
   sweeps' top speed and the node the Response tab plots. `live(state)` turns it into the run.
 - `side_view`: the rotor from the side, bending as it runs (exaggerated: `Display`), each shaft element shaded by
   its bending moment, each bearing's push on the shaft an arrow, and the readout under it.
-- `whirl_view`: the 3D view's shaft now and each node's orbit over the last revolutions.
+- `whirl_view`: the 3D view's shaft now and each node's orbit over the last revolutions (`ORBIT_POINTS` at most).
 - `free_body`: the picked disk (or the first one; else a bearing) cut free, seen end on: the unbalance, the
   shaft's push, the hand's, their sum m a, and the gyroscopic moment beside; a bearing's or a seal's spring,
   damper and controller.
@@ -78,6 +78,8 @@ REACH_FLOOR = 1e-6  # m: the least motion drawn full size
 TAP_REACH = 20e-6  # m: a tap's blow is the one a pull this far would match
 ORBIT_TURNS = 2.0  # revolutions of orbit drawn in 3D
 ORBIT_TIME = (0.05, 0.5)  # s: but at least, and at most, this long
+ORBIT_POINTS = 400  # each orbit's points at most, every k-th sample: the record holds a sample a step, and a stiff
+# rotor's are short (a stubby shaft's 40 us: 160,000 points over 13 nodes' half second, 9 ms a stroke, 10 fps)
 LEVELS = 4  # a shaft element's bending moment in this many shades
 MODE_ROWS = 20  # modes listed at most
 MATRIX_LIMIT = 40  # DOFs: beyond this the Assembly tab shows the nodes round the picked part
@@ -252,10 +254,7 @@ class Display:
 
 def recent_reach(run: LiveBuilder) -> float:
     """The largest node translation over the last `REACH_TIME` s (m), `REACH_FLOOR` at least."""
-    _, y = run.record.window(REACH_TIME)
-    n = run.assembly.n // 4
-    seen = float(np.hypot(y[:, 2 : 2 + n], y[:, 2 + n : 2 + 2 * n]).max()) if y.size else 0.0
-    return max(seen, _reach(run.q), REACH_FLOOR)
+    return max(run.largest_swing(REACH_TIME), _reach(run.q), REACH_FLOOR)
 
 
 # ------------------------------------------------------------- the side view
@@ -364,6 +363,7 @@ def whirl_view(run: LiveBuilder | None) -> WhirlFrame | None:
     turn = TWO_PI / run.omega if run.omega > 0 else ORBIT_TIME[1]
     span = float(np.clip(ORBIT_TURNS * turn, *ORBIT_TIME))
     _, y = run.record.window(span)
+    y = y[::-1][:: max(1, -(-len(y) // ORBIT_POINTS))][::-1]  # every k-th, ending on the sample now
     n = run.assembly.n // 4
     orbits = tuple(np.column_stack([y[:, 2 + k], y[:, 2 + n + k]]) * scale for k in range(n)) if y.size else ()
     return WhirlFrame(run.q * scale, orbits)

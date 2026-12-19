@@ -1,9 +1,10 @@
 """Frame builder page (#478 Phase 4, live): build a plane frame or truss on a grid, watch its matrices assemble, and
 handle it as it runs: pluck a node, tap it, shake it, change it.
 
-Left: Things to try, the challenges, the selected item's properties (a node's position, support, point mass and
-torsion spring; a member's kind, material and section; a spring's or damper's value), the model (consistent or
-lumped mass, Euler–Bernoulli or Timoshenko beams, Rayleigh damping, the grid), the shaker and what to show. Center:
+Left: the selected item's properties (a node's position, support, point mass and torsion spring; a member's kind,
+material and section; a spring's or damper's value), the model (consistent or lumped mass, Euler–Bernoulli or
+Timoshenko beams, Rayleigh damping, the grid), the shaker and what to show; then Things to try and the challenges
+(#478's page standard: the system first). Center:
 the tools, the canvas (the Hand plucks and taps; the others build: click to place nodes, click two nodes to join
 them, drag a node to move it), the run's controls, and the modes' table (a click sets the frame swinging in that
 mode). Right: the Assembly tab (the global matrix, the picked element's share tinted, its own matrices and T under
@@ -516,7 +517,9 @@ class FramePage(QtWidgets.QWidget, LivePage):
         v.addWidget(self.live_text)
         v.addWidget(self.table, 0)
         v.addWidget(self.readout, 0)
-        three_panes(self, column(self.trials, self.challenge, self.props, model, shaker, show), centre, self.tabs)
+        three_panes(
+            self, column(self.props, model, shaker, show, self.trials, self.challenge), centre, self.tabs
+        )  # the system first
 
         bound = self.bindings
         bound.bind("matrix", self.matrix, choices=MATRICES)
