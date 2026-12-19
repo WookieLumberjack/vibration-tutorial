@@ -1,9 +1,11 @@
 """The Active control page's Theory figures (see `figures`): the uniform chain with a sensor on m1 and an actuator
 on m4, and its first two modes' shapes there (`normal_modes`, the first mass moving positive), which agree in sign in mode 1 and disagree in
-mode 2 (spillover); and a mass on a mount over a moving floor with its damper to the floor (passive) and to the
-sky (skyhook)."""
+mode 2 (spillover); the actuator's limit, the force it pushes against the force asked for and over a cycle; and a
+mass on a mount over a moving floor with its damper to the floor (passive) and to the sky (skyhook)."""
 
 from __future__ import annotations
+
+import math
 
 from ..core.modal import normal_modes
 from ..core.model import ChainSystem
@@ -73,4 +75,47 @@ def skyhook_svg() -> str:
     return fig.svg(320, 180, "".join(parts))
 
 
-FIGURES = {"fig:spill": spill_svg, "fig:skyhook": skyhook_svg}
+def limit_svg() -> str:
+    """Left: the force pushed against the force asked for, −k_v ẋ_s: the line through the origin, flat at ±u_max
+    past it, the asked-for line dashed beyond. Right: a swing asking for twice the limit, over one cycle: the asked
+    force dashed, the pushed one clipped flat."""
+    fg, muted, faint, force = colors.foreground, colors.muted, colors.faint, colors.force
+    parts = []
+    # left: the map, 0..150 wide, centered at (80, 85)
+    cx, cy, half, lim = 80.0, 85.0, 62.0, 30.0
+    parts += [
+        fig.line(cx - half, cy, cx + half, cy, muted, 1.0),
+        fig.line(cx, cy - half, cx, cy + half, muted, 1.0),
+        fig.line(cx - half, cy - lim, cx + half, cy - lim, faint, 1.0, "3,3"),
+        fig.line(cx - half, cy + lim, cx + half, cy + lim, faint, 1.0, "3,3"),
+        fig.line(cx - lim, cy + lim, cx - 56, cy + 56, muted, 1.2, "4,3"),
+        fig.line(cx + lim, cy - lim, cx + 56, cy - 56, muted, 1.2, "4,3"),
+        fig.curve(
+            [(cx - half, cy + lim), (cx - lim, cy + lim), (cx + lim, cy - lim), (cx + half, cy - lim)], force, 2.0
+        ),
+        fig.math_label(cx + half - 2, cy + 16, "−k<sub>v</sub>ẋ<sub>s</sub>", fg, "end"),
+        fig.math_label(cx + 6, cy - half + 6, "u", fg, "start"),
+        fig.math_label(cx - half, cy - lim - 5, "u<sub>max</sub>", muted, "start"),
+    ]
+    # right: one cycle, 170..330 wide, the asked swing twice the limit
+    x0, width = 182.0, 148.0
+    asked, pushed = [], []
+    for j in range(97):
+        t = j / 96
+        y = 2 * lim * math.sin(2 * math.pi * t)
+        asked.append((x0 + width * t, cy - y))
+        pushed.append((x0 + width * t, cy - max(-lim, min(lim, y))))
+    parts += [
+        fig.line(x0, cy, x0 + width, cy, muted, 1.0),
+        fig.line(x0, cy - lim, x0 + width, cy - lim, faint, 1.0, "3,3"),
+        fig.line(x0, cy + lim, x0 + width, cy + lim, faint, 1.0, "3,3"),
+        fig.curve(asked, muted, 1.2, "4,3"),
+        fig.curve(pushed, force, 2.0),
+        fig.math_label(x0 + width, cy + 16, "t", fg, "end"),
+        fig.text(x0 + width / 2, 168, "one cycle", muted),
+        fig.text(cx, 168, "pushed against asked", muted),
+    ]
+    return fig.svg(340, 176, "".join(parts))
+
+
+FIGURES = {"fig:spill": spill_svg, "fig:limit": limit_svg, "fig:skyhook": skyhook_svg}

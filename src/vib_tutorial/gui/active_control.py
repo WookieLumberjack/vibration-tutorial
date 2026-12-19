@@ -251,7 +251,7 @@ class ActiveControlPage(QtWidgets.QWidget, LivePage):
         self.actuator = loop.number("Actuator on mass:", 1, MAX_DOF, 4, 0, "", TIPS["actuator"])
         self.law = combo(["velocity", "displacement"], TIPS["law"])
         loop.add("Feeds back:", self.law, TIPS["law"])
-        self.gain = loop.number("Gain g:", 0.0, 50000.0, 20.0, 2, " N·s/m", TIPS["gain"])
+        self.gain = loop.number("Gain:", 0.0, 50000.0, 20.0, 2, " N·s/m", TIPS["gain"])
         self.lag = loop.number("Lags τ:", 0.0, 500.0, 0.0, 1, " ms", TIPS["lag"])
         self.limit = loop.number("Actuator's limit:", 0.0, 1e4, 0.0, 3, " N", TIPS["limit"])
         self.limit.setSpecialValueText("none")
@@ -369,7 +369,7 @@ class ActiveControlPage(QtWidgets.QWidget, LivePage):
         self.clear_taps = QtWidgets.QPushButton("Clear points")
         self.clear_taps.setToolTip("<p>Forget the taps' points.</p>")
         self.clear_taps.clicked.connect(self.clear_damping)
-        self.damping_plot = plot("Damping ratio ζ (%)", None, "Gain g", None, log_x=True, height=240)
+        self.damping_plot = plot("Damping ratio ζ (%)", None, "Gain", None, log_x=True, height=240)
         self.damping_plot.setToolTip(DAMPING_TIP)
         self.damping_plot.setMouseEnabled(x=False, y=False)
         self.damping_legend = add_legend(self.damping_plot.getPlotItem(), offset=(-10, 10))
@@ -721,7 +721,7 @@ class ActiveControlPage(QtWidgets.QWidget, LivePage):
         self.redraw()
 
     def frame_context(self) -> str:
-        return f"{self.state.kind}, g {sig(self.state.gain, 3)}, {sig(self._speed())}×"
+        return f"{self.state.kind}, gain {sig(self.state.gain, 3)}, {sig(self._speed())}×"
 
     def _on_scrubbed(self, t: float) -> None:
         self._draw_chain(view.chain_picture(self.live, at=t))
@@ -893,7 +893,7 @@ class ActiveControlPage(QtWidgets.QWidget, LivePage):
         self.gain_line.setValue(math.log10(dv.gain))
         self.damping_plot.setXRange(math.log10(dv.x_range[0]), math.log10(dv.x_range[1]), padding=0)
         self.damping_plot.setYRange(*dv.y_range, padding=0)
-        self.damping_plot.setLabel("bottom", f"Gain g ({dv.unit})")
+        self.damping_plot.setLabel("bottom", f"Gain ({dv.unit})")
         self.damping_note.setText(dv.note)
 
     def _locus_key(self) -> tuple:
