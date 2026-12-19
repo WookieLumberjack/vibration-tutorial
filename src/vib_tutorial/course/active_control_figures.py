@@ -1,11 +1,11 @@
 """The Active control page's Theory figures (see `figures`): the uniform chain with a sensor on m1 and an actuator
-on m4, and its first two modes' shapes there (`undamped_modes`), which agree in sign in mode 1 and disagree in
+on m4, and its first two modes' shapes there (`normal_modes`, the first mass moving positive), which agree in sign in mode 1 and disagree in
 mode 2 (spillover); and a mass on a mount over a moving floor with its damper to the floor (passive) and to the
 sky (skyhook)."""
 
 from __future__ import annotations
 
-from ..core.active_control import undamped_modes
+from ..core.modal import normal_modes
 from ..core.model import ChainSystem
 from . import figures as fig
 from .style import colors
@@ -16,7 +16,8 @@ def spill_svg() -> str:
     as bars at each mass, the sensor's and actuator's masses outlined."""
     fg, muted, force, strong = colors.foreground, colors.muted, colors.force, colors.strong
     hues = (colors.mass[0], colors.mass[1])
-    _, phi = undamped_modes(ChainSystem.uniform(4))
+    M, _, K = ChainSystem.uniform(4).matrices()
+    _, phi = normal_modes(K, M, first_moving=True)
     x0, step, cy, size = 30.0, 66.0, 40.0, 26.0
     xs = [x0 + 40 + step * j for j in range(4)]
     parts = [fig.ground(x0, cy - 22, cy + 22, fg)]

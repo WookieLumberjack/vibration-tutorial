@@ -12,6 +12,7 @@ def test_active_control_worked_example():
     """The Active control page's worked example: the uniform chain under velocity feedback, spillover, lag, a TMD,
     skyhook, and the state feedback, observer, positive position feedback and shunt examples."""
     from vib_tutorial.core import active_control as ac
+    from vib_tutorial.core.modal import normal_modes
     from vib_tutorial.core.model import ChainSystem
     from vib_tutorial.gui.active_control import TRIALS
 
@@ -20,7 +21,9 @@ def test_active_control_worked_example():
         assert np.allclose(got, want)
     assert np.allclose(chain.damping, 2.0)
     # the modes: 1.105 … 5.982 Hz, 1.74 … 9.40 %; shapes at m4 0.657, −0.577, 0.429, −0.228 (m1 positive)
-    w, phi = ac.undamped_modes(chain)
+    M, _, K = chain.matrices()
+    w2, phi = normal_modes(K, M, first_moving=True)
+    w = np.sqrt(w2)
     assert w / (2 * math.pi) == pytest.approx(
         [
             quoted("active_control", "1.105"),
@@ -41,7 +44,7 @@ def test_active_control_worked_example():
         quoted("active_control", "9.40 %"),
     ]
     assert [100 * p.zeta for p in open_loop] == pytest.approx(shown, abs=0.005)
-    assert np.all(phi[0] > 0)  # undamped_modes' convention, the same on every platform
+    assert np.all(phi[0] > 0)  # the first mass moving positive, the same on every platform
     assert phi[3] == pytest.approx(
         [
             quoted("active_control", "0.657"),

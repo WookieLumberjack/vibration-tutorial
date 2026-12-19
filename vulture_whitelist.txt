@@ -251,3 +251,14 @@ LazyTabs  # unused class (gui/tab_groups.py)
 # integration schemes' and random vibration's against their live runs, van der Pol's and galloping's swings).
 _.simulate  # unused method (core/self_excited.py)
 simulate  # unused function (core/integration.py, core/random_vibration.py)
+
+# Active control's live model (#478, 1 of 3): what the page, next, binds and lands; tests/test_live_control.py
+# checks each.
+_.set_control  # unused method (view_models/live_control.py)
+_.set_disturbance  # unused method (view_models/live_control.py)
+_.set_absorber  # unused method (view_models/live_control.py)
+_.absorber_x  # unused property (view_models/live_control.py)
+ring_ready  # unused function (view_models/live_control.py)
+damping_point  # unused function (view_models/live_control.py)
+response_measurement  # unused function (view_models/live_control.py)
+exact_response  # unused function (view_models/live_control.py)
