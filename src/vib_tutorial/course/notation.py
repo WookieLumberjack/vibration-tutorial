@@ -3285,6 +3285,50 @@ SYMBOLS = (
         "campbell",
     ),
     Symbol(
+        "meas_probe",
+        "θ<sub>p</sub>, n<sub>p</sub>, s<sub>p</sub>, s, r, r<sub>P</sub>",
+        "a probe's angle from the top, + to the right seen from the rotor's far end; its direction (sin θ<sub>p</sub>, "
+        "cos θ<sub>p</sub>); its signal, and any sensor's; the shaft's center (x, y) at the probe, and its pedestal's",
+        "°, –, m, m",
+        "rotor_measurements_page",
+        "probes",
+    ),
+    Symbol(
+        "meas_vector",
+        "V, V̄, P, c<sub>r</sub>",
+        "a sensor's 1X vector, its reading Re(V e<sup>iφ</sup>), the lag −arg V; its conjugate; the unbalance's force "
+        "over Ω², a fixed complex vector; exact mode r's shape read by the sensors",
+        "µm (mm/s), kg·m, –",
+        "rotor_measurements_page",
+        "one-x",
+    ),
+    Symbol(
+        "meas_filter",
+        "T<sub>s</sub>, τ<sub>f</sub>, B",
+        "the band filter's settling time (the step to 98 %), each of its two lags' time constant, its bandwidth "
+        "either side of 1X",
+        "s, s, Hz",
+        "rotor_measurements_page",
+        "one-x",
+    ),
+    Symbol(
+        "meas_speed",
+        "N, N<sub>c</sub>, N<sub>1</sub>, N<sub>2</sub>, Ṅ",
+        "the speed in rpm; a critical speed; the half-power speeds either side of it; the ramp rate",
+        "rpm, rpm/s",
+        "rotor_measurements_page",
+        "fits",
+    ),
+    Symbol(
+        "meas_times",
+        "t<sub>build</sub>, t<sub>cross</sub>",
+        "how long a critical's response takes to build up, its decay's time constant; how long a ramp takes to "
+        "cross its half-power band",
+        "s",
+        "rotor_measurements_page",
+        "ramp",
+    ),
+    Symbol(
         "whirl_shapes",
         "X, Y, Q, F, F<sub>x</sub>, F<sub>y</sub>",
         "a node's complex x and y in a mode, x = Re(Xe<sup>iωt</sup>); the steady response and the force, "

@@ -1,0 +1,156 @@
+"""The numbers `theory/rotor_measurements.html` quotes, worked out again on the page's own defaults (see
+`tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call): the opening
+rotor's criticals, the slow roll, the run's times, the ramp at the 2878 rpm critical, the band filter, and what the
+default run measures and half-power fits from it."""
+
+import math
+
+import numpy as np
+import pytest
+from notes_quoting import quoted
+
+from vib_tutorial.core import rotor_fits as rf
+from vib_tutorial.core import rotor_measurements as rm
+from vib_tutorial.course.rotor_builder_trials import OPENING
+from vib_tutorial.view_models import rotor_measurements as v
+from vib_tutorial.view_models.live_measurement import Stage
+
+
+@pytest.fixture(scope="module")
+def run():
+    s = v.MeasureState("", "")
+    r = v.live(s, OPENING.rotor, OPENING.top_rpm)
+    assert r is not None
+    while not r.finished:
+        r.advance(5.0)
+    return s, r
+
+
+def test_the_settings_and_conventions():
+    s = v.MeasureState("", "")
+    assert (s.noise, s.settling, s.accel, s.decel, s.distance) == (
+        quoted("rotor_measurements", "0.25"),
+        1.0,
+        500.0,
+        250.0,
+        40.0,
+    )
+    assert OPENING.top_rpm == 12000.0
+    assert 100 * v.LAG_FLOOR == quoted("rotor_measurements", "3 %")
+    two_lags = lambda x: 1 - (1 + x) * math.exp(-x)  # noqa: E731  # a step through two equal lags
+    assert two_lags(rm.SETTLE_TAUS) == pytest.approx(quoted("rotor_measurements", "98 %") / 100, abs=1e-4)
+    assert rm.SETTLE_TAUS == pytest.approx(quoted("rotor_measurements", "5.83"), abs=0.005)
+    assert (
+        quoted("rotor_measurements", "2.5") == 2.5
+    )  # API 684's amplification factor past which a separation margin is asked
+
+
+def test_the_criticals_slow_roll_and_the_run(run):
+    c = v.compatible(OPENING.rotor, OPENING.top_rpm)
+    assert [round(x.rpm) for x in c.criticals] == [2584, 2878, 3801, 4389, 7562, 7878]
+    shown = [
+        quoted("rotor_measurements", "1.32 %"),
+        quoted("rotor_measurements", "0.62 %"),
+        quoted("rotor_measurements", "3.99 %"),
+        quoted("rotor_measurements", "3.23 %"),
+        quoted("rotor_measurements", "2.07 %"),
+        quoted("rotor_measurements", "1.96 %"),
+    ]
+    assert [100 * x.zeta for x in c.criticals] == pytest.approx(shown, abs=0.005)
+    assert round(1 / (2 * quoted("rotor_measurements", "0.0062"))) == 81 and 1 / (
+        2 * c.criticals[1].zeta
+    ) == pytest.approx(80, abs=1)
+    assert rm.SLOW_ROLL_SHARE * c.criticals[0].rpm == pytest.approx(517, abs=0.5) and c.slow_roll == 300.0
+    assert (12000 - 300) / 500 == quoted("rotor_measurements", "23.4") and (12000 - 300) / 250 == quoted(
+        "rotor_measurements", "46.8"
+    )
+    s, r = run
+    counts = {g.stage: len(g.dft) for g in r.legs}
+    assert counts[Stage.UP] == pytest.approx(2398, abs=3) and counts[Stage.DOWN] == pytest.approx(4797, abs=3)
+    probes = np.abs(r.slow_roll[:4]) * 1e6
+    assert (
+        quoted("rotor_measurements", "0.01") <= probes.min()
+        and probes.max() <= quoted("rotor_measurements", "0.03") + 0.005
+    )
+    mac = v.mac_view(r, s)
+    for c in mac.curves:  # the unbalance at midspan hardly drives the 3801 rpm mode: not even at its critical
+        if c.label.startswith("Mode 3"):
+            assert c.values.real[np.argmin(np.abs(c.rpm - 3801))] < 0.05
+
+
+def test_the_ramp_at_the_split_criticals_upper_half():
+    nc, zeta = 2878.4, quoted("rotor_measurements", "0.0062")
+    wn = nc * 2 * math.pi / 60
+    assert wn == pytest.approx(quoted("rotor_measurements", "301.4"), abs=0.05)
+    build = 1 / (zeta * quoted("rotor_measurements", "301.4"))
+    assert build == pytest.approx(quoted("rotor_measurements", "0.535"), abs=5e-4)
+    band = 2 * zeta * 2878
+    assert band == pytest.approx(quoted("rotor_measurements", "35.7"), abs=0.05)
+    assert (band / 500, band / 250) == pytest.approx(
+        (quoted("rotor_measurements", "0.071"), quoted("rotor_measurements", "0.143")), abs=5e-4
+    )
+    assert (
+        6.5 < build / quoted("rotor_measurements", "0.071") < 8
+        and 3.5 < build / quoted("rotor_measurements", "0.143") < 4
+    )  # about a seventh, and a quarter
+    assert (
+        60 / 2878 == pytest.approx(quoted("rotor_measurements", "0.021"), abs=5e-4)
+        and 60 / 2878 < quoted("rotor_measurements", "0.071") / 3
+    )
+    assert 1.0 / quoted("rotor_measurements", "0.071") == pytest.approx(14, abs=0.2)
+
+
+def test_the_band_filter():
+    tau = 1.0 / rm.SETTLE_TAUS
+    assert tau == pytest.approx(quoted("rotor_measurements", "0.171"), abs=5e-4)
+    assert math.sqrt(math.sqrt(2) - 1) / (2 * math.pi * tau) == pytest.approx(
+        quoted("rotor_measurements", "0.60"), abs=0.005
+    )
+
+
+def peak(r, s, stage: Stage, tracking: v.Tracking) -> tuple[float, float]:
+    rpm, V = v.measured(r, s.with_(tracking=tracking), stage)
+    band = (rpm > 2700) & (rpm < 3200)
+    j = int(np.argmax(np.abs(V[band, 1])))
+    return float(rpm[band][j]), float(abs(V[band][j, 1]) * 1e6)
+
+
+def test_what_the_45R_probe_measures(run):
+    s, r = run
+    assert r.sensors[1].label == "Bearing 1 45°R"
+    er, ev = v.exact(r)
+    near = (er > 2700) & (er < 3000)
+    j = int(np.argmax(np.abs(ev[near, 1])))
+    assert er[near][j] == pytest.approx(2880, abs=3)
+    assert abs(ev[near][j, 1]) * 1e6 == pytest.approx(quoted("rotor_measurements", "62.7"), abs=0.05)
+    got = peak(r, s, Stage.UP, v.Tracking.DFT)
+    assert got[0] == pytest.approx(2980, abs=10) and got[1] == pytest.approx(
+        quoted("rotor_measurements", "32.0"), abs=0.5
+    )
+    got = peak(r, s, Stage.DOWN, v.Tracking.DFT)
+    assert got[0] == pytest.approx(2804, abs=10) and got[1] == pytest.approx(
+        quoted("rotor_measurements", "39.8"), abs=0.5
+    )
+    got = peak(r, s, Stage.UP, v.Tracking.BAND)
+    assert got[0] == pytest.approx(3035, abs=10) and got[1] == pytest.approx(
+        quoted("rotor_measurements", "16.2"), abs=0.5
+    )
+    got = peak(r, s, Stage.DOWN, v.Tracking.BAND)
+    assert got[0] == pytest.approx(2769, abs=10) and got[1] == pytest.approx(
+        quoted("rotor_measurements", "24.7"), abs=0.5
+    )
+
+
+def test_half_power_on_the_default_run(run):
+    s, r = run
+    f = v.fit_view(r, s.with_(method=rf.Method.HALF_POWER, sensor=1, band_lo=2750.0, band_hi=3000.0))
+    rows = {x.leg: x for x in f.rows}
+    assert rows["Run-up"].rpm == pytest.approx(2980, abs=10)
+    assert 100 * rows["Run-up"].zeta == pytest.approx(quoted("rotor_measurements", "2.13 %"), abs=0.1)
+    assert rows["Coast-down"].rpm == pytest.approx(2798, abs=10)
+    assert 100 * rows["Coast-down"].zeta == pytest.approx(quoted("rotor_measurements", "2.16 %"), abs=0.1)
+    assert rows["Mean"].rpm == pytest.approx(2889, abs=10)
+    assert 100 * abs(rows["Mean"].rpm_error) == pytest.approx(quoted("rotor_measurements", "0.4 %"), abs=0.2)
+    assert rows["Mean"].zeta > 3 * rows["Exact"].zeta and 100 * rows["Exact"].zeta == pytest.approx(
+        quoted("rotor_measurements", "0.62 %"), abs=0.005
+    )
