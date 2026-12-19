@@ -1,0 +1,363 @@
+"""Modal parameters from a running rotor's 1X vectors: the *Rotor measurements* page's fits (#478 Phase 6).
+
+A run-up or coast-down gives each sensor's 1X vector against the speed (`core/rotor_measurements.py`), the response
+at the speed's own frequency. It looks like an FRF read along the 1X line, but its force is unknown: an unbalance
+pushes with U Ω² (its size and angle unknown), a bow with K_s b, the same at every speed. What's fitted:
+
+- **Prepared** (`prepare`): sorted by speed; a velocity's vectors integrated to a displacement's (V/(iΩ)) if asked;
+  the slow-roll vector taken off if asked (compensation: runout, and a bow's shape at rest); then **weighted**
+  (`Weight`): as measured, or divided by Ω² (an unbalance's response over Ω² is the FRF times its fixed U: the
+  same poles, each sensor's residues scaled alike, so the poles and the shapes' MAC survive the unknown force).
+- **Methods** (`Method`), each over a band of speeds round a critical:
+  - *Half-power* (`half_power`): the peak's speed N_c, the speeds N₁, N₂ either side where it's fallen to 1/√2 of
+    it, the amplification factor AF = N_c/(N₂ - N₁) (API 684's), ζ = 1/(2 AF). One sensor, one mode.
+  - *Phase slope* (`phase_slope`): the lag climbs fastest through a critical, dφ/dΩ = 1/(ζΩ_n) there (in rad and the
+    same speed units), so the speed of the steepest climb is the critical and ζ = 1/(Ω_n dφ/dΩ) there. The slope is a
+    straight line fitted over `SLOPE_POINTS` vectors. A real factor (Ω²) doesn't move a phase; a constant added (an
+    uncompensated slow roll) does.
+  - *Circle fit* (`circle`): the vectors trace a circle through a critical (Kennedy–Pancu); the angles about its
+    fitted center give Ω_n and ζ together (`identification._circle_parameters`). A constant added only moves the
+    circle.
+  - *LSCF* (`lscf`): a common denominator fitted to one sensor or to all of them at once
+    (`identification.lscf`, PolyMAX's least-squares complex frequency domain), at every order to `MAX_ORDER`, its
+    stable poles chosen from the stabilization diagram (`auto_select`), then their residues and two residual terms
+    (`lsfd`). The numerators and residues are complex (`real=False`), as a force turning with the shaft gives.
+  Each found mode (`Found`) has its damped critical speed (rpm, where its damped frequency meets 1X), its ζ, and its
+  shape at the sensors: the vectors at its peak for the single-mode methods, LSFD's residues for LSCF.
+- **Compared** (`compare`): each exact critical (`rotor_builder_sweep.Critical`, the mode's damped frequency meeting
+  1X, and its ζ there) against the found mode nearest it.
+- **MAC against speed** (`mac_by_speed`): the measured vectors at each speed (an operating deflection shape, the
+  velocities integrated) against each exact whirl mode at that speed, read by the same sensors, by the complex MAC
+  |aᴴb|²/(aᴴa bᴴb); `shape_mac` one found shape against the exact modes at its critical.
+
+What isn't here: a fixed-pole fit to modes whose poles move with the speed (gyroscopic disks, oil films) is the
+model's own limit, and the page shows it, not this module.
+
+Working on it
+-------------
+Qt-free. `tests/test_rotor_fits.py` checks every method on the steady vectors (the exact curve: the criticals and ζ
+come back) and on a run (biased: up reads late, down early), LSCF one sensor against all, the weighting and the
+compensation's effect, `compare`'s pairing and the MAC against speed (high at each critical, against its own mode).
+"""
+
+from __future__ import annotations
+
+import enum
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from . import identification as ident
+from .rotor_builder import RPM, Assembly, modes
+from .rotor_builder_sweep import Critical
+from .rotor_measurements import Kind, Sensor, integrate, rows
+from .rotor_sweep import lag_degrees
+
+SLOPE_POINTS = 5  # vectors a phase slope is fitted over
+MAX_ORDER = 24  # LSCF's highest order
+MATCH = 0.1  # a found mode further than this share of the critical's speed from it isn't that critical
+MAC_BRANCHES = 6  # exact modes the MAC against speed compares with
+CIRCLE_ZETA = (1e-5, 0.9)  # a circle fit's ζ outside these ran to its bounds: there was no circle to fit
+FLAT = 0.5  # a phase slope's ζ above this: the phase barely climbs, no critical in the band for that sensor
+
+
+class Weight(enum.Enum):
+    NONE = "As measured"
+    UNBALANCE = "Over Ω² (unbalance)"
+
+
+class Method(enum.Enum):
+    HALF_POWER = "Half-power"
+    PHASE_SLOPE = "Phase slope"
+    CIRCLE = "Circle fit"
+    LSCF = "LSCF (PolyMAX)"
+
+
+SINGLE = (Method.HALF_POWER, Method.PHASE_SLOPE, Method.CIRCLE)  # one sensor, one mode
+
+
+@dataclass(frozen=True, eq=False)
+class Prepared:
+    """The vectors as fitted: speeds ascending (rpm), (n, sensors), displacements where integrated, weighted."""
+
+    rpm: np.ndarray
+    vectors: np.ndarray
+    weight: Weight
+
+    def band(self, lo: float, hi: float) -> np.ndarray:
+        return (self.rpm >= lo) & (self.rpm <= hi)
+
+
+def prepare(
+    rpm: np.ndarray,
+    vectors: np.ndarray,
+    sensors: tuple[Sensor, ...],
+    slow_roll: np.ndarray | None = None,
+    slow_rpm: float = 0.0,
+    integrated: bool = True,
+    weight: Weight = Weight.UNBALANCE,
+) -> Prepared:
+    """A leg's vectors ready to fit: sorted, velocities integrated (`integrated`), the slow-roll vector (measured at
+    `slow_rpm`) taken off if given, then weighted."""
+    order = np.argsort(rpm, kind="stable")
+    r, V = np.asarray(rpm, dtype=float)[order], np.array(vectors, dtype=complex)[order]
+    velocity = np.array([s.kind is Kind.VELOCITY for s in sensors])
+    slow = None if slow_roll is None else np.array(slow_roll, dtype=complex)
+    if integrated and velocity.any():
+        V[:, velocity] = integrate(V[:, velocity], r)
+        if slow is not None:
+            slow[velocity] = integrate(slow[None, velocity], np.array([slow_rpm]))[0]
+    if slow is not None:
+        V = V - slow[None, :]
+    if weight is Weight.UNBALANCE:
+        V = V / ((r * RPM) ** 2)[:, None]
+    return Prepared(r, V, weight)
+
+
+@dataclass(frozen=True, eq=False)
+class Found:
+    rpm: float  # the damped critical speed: where its damped frequency meets 1X
+    zeta: float
+    shape: np.ndarray  # (sensors,) complex, at the sensors
+    sensor: int | None = None  # the sensor a single-sensor fit used
+
+
+@dataclass(eq=False)
+class SpeedFit:
+    method: Method
+    found: list[Found]
+    curve: tuple[np.ndarray, np.ndarray] | None = None  # (rpm, vectors (n, sensors)): LSCF's synthesized fit
+    stabilization: ident.Stabilization | None = None
+    # What went wrong, as codes the page words: "few" (too few vectors in the band), "edge" (the peak or the
+    # steepest climb at the band's edge), "no climb" / "flat" (the phase doesn't climb, or barely: no critical this
+    # sensor sees), "no circle" (the fit ran to its bounds: half-power's values kept), "unstable" (no pole picked);
+    # LSFD's own sentences pass through.
+    notes: list[str] = field(default_factory=list)
+
+
+# ------------------------------------------------------------------ single-sensor methods
+def _peak(p: Prepared, sensor: int, lo: float, hi: float) -> tuple[np.ndarray, int] | None:
+    idx = np.flatnonzero(p.band(lo, hi))
+    if idx.size < 3:
+        return None
+    k = int(np.argmax(np.abs(p.vectors[idx, sensor])))
+    return idx, int(idx[k])
+
+
+def half_power(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
+    """API 684's half-power: AF = N_c/(N₂ - N₁), ζ = 1/(2 AF), on one sensor's amplitude in the band."""
+    out = SpeedFit(Method.HALF_POWER, [])
+    got = _peak(p, sensor, lo, hi)
+    if got is None:
+        out.notes.append("few")
+        return out
+    idx, k = got
+    zeta = ident.half_power_damping(p.rpm[idx], np.abs(p.vectors[idx, sensor]), int(k - idx[0]))
+    if zeta is None:
+        out.notes.append("edge")
+        return out
+    out.found.append(Found(float(p.rpm[k]), zeta, p.vectors[k].copy(), sensor))
+    return out
+
+
+def amplification(zeta: float) -> float:
+    """API 684's amplification factor, 1/(2ζ)."""
+    return 1.0 / (2.0 * zeta) if zeta > 0 else math.inf
+
+
+def phase_slope(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
+    """The critical where the lag climbs fastest, ζ = 1/(Ω_n dφ/dΩ) there (φ in rad, Ω in rpm)."""
+    out = SpeedFit(Method.PHASE_SLOPE, [])
+    idx = np.flatnonzero(p.band(lo, hi))
+    if idx.size < SLOPE_POINTS + 2:
+        out.notes.append("few")
+        return out
+    r = p.rpm[idx]
+    phi = np.radians(lag_degrees(p.vectors[idx, sensor]))
+    half = SLOPE_POINTS // 2
+    slopes = np.array(
+        [np.polyfit(r[i - half : i + half + 1], phi[i - half : i + half + 1], 1)[0] for i in range(half, r.size - half)]
+    )
+    j = int(np.argmax(slopes))
+    if slopes[j] <= 0:
+        out.notes.append("no climb")
+        return out
+    i = j + half
+    if j in (0, slopes.size - 1):
+        out.notes.append("edge")
+    if 1.0 / (r[i] * slopes[j]) > FLAT:
+        out.notes.append("flat")
+    out.found.append(Found(float(r[i]), 1.0 / (r[i] * slopes[j]), p.vectors[idx[i]].copy(), sensor))
+    return out
+
+
+def circle(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
+    """Kennedy–Pancu on one sensor: Ω_n and ζ from the angles about the circle's center, started from the
+    half-power values."""
+    out = SpeedFit(Method.CIRCLE, [])
+    start = half_power(p, sensor, lo, hi)
+    if not start.found:
+        out.notes += start.notes
+        return out
+    f0 = start.found[0]
+    idx = np.flatnonzero(p.band(lo, hi) & (np.abs(p.rpm - f0.rpm) <= max(3.0 * f0.zeta * f0.rpm, 1e-9)))
+    if idx.size < ident.MIN_CIRCLE_POINTS:
+        out.notes.append("few")
+        out.found.append(Found(f0.rpm, f0.zeta, f0.shape, sensor))
+        return out
+    w = p.rpm[idx] * RPM
+    wr, zeta = ident._circle_parameters(w, p.vectors[idx, sensor], f0.rpm * RPM, f0.zeta)
+    if not (lo <= wr / RPM <= hi and CIRCLE_ZETA[0] < zeta < CIRCLE_ZETA[1]):  # ran to its bounds: no circle
+        out.notes.append("no circle")
+        out.found.append(Found(f0.rpm, f0.zeta, f0.shape, sensor))
+        return out
+    k = int(np.argmin(np.abs(p.rpm - wr / RPM)))
+    rpm = wr / RPM * math.sqrt(max(1.0 - zeta**2, 0.0))  # the damped crossing
+    out.found.append(Found(rpm, zeta, p.vectors[k].copy(), sensor))
+    return out
+
+
+# ------------------------------------------------------------------ LSCF
+def lscf(
+    p: Prepared,
+    sensors: list[int],
+    lo: float,
+    hi: float,
+    picks: list[tuple[int, int]] | None = None,
+    max_order: int = MAX_ORDER,
+) -> SpeedFit:
+    """LSCF + LSFD on `sensors` (one, or all) over the band: complex numerators and residues. The poles are the
+    stabilization diagram's `picks` ((order, index), the reader's), or `auto_select`'s: a run's vectors aren't a
+    fixed-pole system's, and a column may not stay stable long enough to be picked by itself."""
+    out = SpeedFit(Method.LSCF, [])
+    mask = p.band(lo, hi)
+    if mask.sum() < 4:
+        out.notes.append("few")
+        return out
+    f = p.rpm / 60.0  # the 1X frequency, Hz
+    H = p.vectors[:, sensors]
+    band = (lo / 60.0, hi / 60.0)
+    stab = ident.lscf(f, H, band, max_order, real=False)
+    out.stabilization = stab
+    chosen = (
+        [(o, i) for o, i in picks if o in stab.orders and i < len(stab.poles[stab.orders.index(o)])]
+        if picks
+        else ident.auto_select(stab)
+    )
+    if not chosen:
+        out.notes.append("unstable")
+        return out
+    poles = [stab.pole(order, i) for order, i in chosen]
+    fit = ident.lsfd(f, H, band, poles, real=False)
+    out.notes += fit.notes
+    full = np.zeros((len(poles), p.vectors.shape[1]), dtype=complex)
+    for k, m in enumerate(fit.modes):
+        full[k, sensors] = m.plus
+        out.found.append(Found(m.fd_hz * 60.0, m.zeta, full[k].copy(), sensors[0] if len(sensors) == 1 else None))
+    r = p.rpm[mask]
+    curve = np.full((r.size, p.vectors.shape[1]), np.nan, dtype=complex)
+    curve[:, sensors] = fit.synthesize(r / 60.0)
+    out.curve = (r, curve)
+    return out
+
+
+def fit(
+    p: Prepared, method: Method, sensors: list[int], lo: float, hi: float, picks: list[tuple[int, int]] | None = None
+) -> SpeedFit:
+    """A fit by `method` over the band: a single-sensor method on `sensors[0]`, LSCF on all of `sensors` (with the
+    reader's `picks`, if any)."""
+    if method is Method.LSCF:
+        return lscf(p, sensors, lo, hi, picks)
+    single = {Method.HALF_POWER: half_power, Method.PHASE_SLOPE: phase_slope, Method.CIRCLE: circle}[method]
+    return single(p, sensors[0], lo, hi)
+
+
+# ------------------------------------------------------------------ against the exact rotor
+@dataclass(frozen=True)
+class Comparison:
+    critical: Critical
+    found: Found | None  # None: missed
+
+    @property
+    def rpm_error(self) -> float:
+        """The found critical less the exact, as a share of it."""
+        return math.nan if self.found is None else self.found.rpm / self.critical.rpm - 1.0
+
+    @property
+    def zeta_error(self) -> float:
+        return math.nan if self.found is None else self.found.zeta / self.critical.zeta - 1.0
+
+
+def compare(
+    found: list[Found], criticals: tuple[Critical, ...], lo: float = 0.0, hi: float = math.inf
+) -> list[Comparison]:
+    """Each exact critical in the band with the found mode nearest it (within MATCH of its speed), each found mode
+    used once, nearest pairs first."""
+    crit = [c for c in criticals if lo <= c.rpm <= hi]
+    pairs = sorted(
+        ((abs(f.rpm - c.rpm) / c.rpm, i, j) for i, c in enumerate(crit) for j, f in enumerate(found)),
+        key=lambda t: t[0],
+    )
+    taken_c: dict[int, int] = {}
+    taken_f: set[int] = set()
+    for gap, i, j in pairs:
+        if gap > MATCH or i in taken_c or j in taken_f:
+            continue
+        taken_c[i] = j
+        taken_f.add(j)
+    return [Comparison(c, found[taken_c[i]] if i in taken_c else None) for i, c in enumerate(crit)]
+
+
+def _mac(a: np.ndarray, b: np.ndarray) -> float:
+    den = float(np.real(np.vdot(a, a) * np.vdot(b, b)))
+    return float(abs(np.vdot(a, b)) ** 2 / den) if den > 0 else 0.0
+
+
+def _displacement_rows(assembly: Assembly, sensors: tuple[Sensor, ...]) -> np.ndarray:
+    """Every sensor's row read on q: a velocity transducer's as the displacement it integrates to."""
+    return rows(assembly.rotor, sensors)
+
+
+@dataclass(frozen=True, eq=False)
+class SpeedMac:
+    rpm: np.ndarray  # (n,)
+    mac: np.ndarray  # (n, branches): each speed's measured vectors against each exact mode there
+    hz: np.ndarray  # (n, branches): the exact modes' damped frequencies
+    whirl: np.ndarray  # (n, branches)
+
+
+def mac_by_speed(
+    assembly: Assembly, sensors: tuple[Sensor, ...], p: Prepared, branches: int = MAC_BRANCHES
+) -> SpeedMac:
+    """The MAC of the measured vectors (displacements: `prepare(..., integrated=True)`) at each speed with each exact
+    whirl mode at that speed, read by the same sensors. Weighting doesn't change it (a real factor a row)."""
+    C = _displacement_rows(assembly, sensors)
+    basis = None if assembly.films else assembly.basis(0.5 * float(p.rpm.max(initial=0.0)) * RPM)
+    n = p.rpm.size
+    mac, hz, whirl = np.zeros((n, branches)), np.full((n, branches), np.nan), np.zeros((n, branches))
+    for i, r in enumerate(p.rpm):
+        w = r * RPM
+        m = modes(assembly, w, assembly.basis(w) if assembly.films else basis)
+        k = min(branches, m.hz.size)
+        exact = C @ m.shapes[:, :k]
+        mac[i, :k] = [_mac(p.vectors[i], exact[:, j]) for j in range(k)]
+        hz[i, :k], whirl[i, :k] = m.hz[:k], m.whirl[:k]
+    return SpeedMac(p.rpm, mac, hz, whirl)
+
+
+def shape_mac(
+    assembly: Assembly, sensors: tuple[Sensor, ...], found: Found, branches: int = MAC_BRANCHES
+) -> np.ndarray:
+    """A found shape's MAC with each exact whirl mode at its critical speed (branches,), read by the same sensors;
+    NaN for a shape at one sensor."""
+    C = _displacement_rows(assembly, sensors)
+    m = modes(assembly, found.rpm * RPM, None if not assembly.films else assembly.basis(found.rpm * RPM))
+    k = min(branches, m.hz.size)
+    exact = C @ m.shapes[:, :k]
+    use = np.abs(found.shape) > 0  # a single sensor's LSCF fills only its own entry
+    out = np.full(branches, np.nan)
+    if use.sum() < 2:  # one entry: any shape matches it
+        return out
+    out[:k] = [_mac(found.shape[use], exact[use, j]) for j in range(k)]
+    return out

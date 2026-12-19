@@ -266,3 +266,8 @@ shaft_absolute  # unused function (core/rotor_measurements.py)
 compatibility  # unused function (core/rotor_measurements.py)
 LiveMeasurement  # unused class (view_models/live_measurement.py)
 _.finished  # unused property (view_models/live_measurement.py)
+SINGLE  # unused variable (core/rotor_fits.py): the Rotor measurements page's fits, before the page calls them
+prepare  # unused function (core/rotor_fits.py)
+_.rpm_error  # unused property (core/rotor_fits.py)
+mac_by_speed  # unused function (core/rotor_fits.py)
+shape_mac  # unused function (core/rotor_fits.py)
