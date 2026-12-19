@@ -25,6 +25,7 @@ from ..view_models.rotor_measurements import (
     Tracking,
 )
 from ..view_models.text import number as sig
+from . import rotor_measurements_figures
 from .links import load_notes, page_link
 from .rotor_builder_trials import OPENING_ROTOR
 from .trials_text import trials_html
@@ -261,4 +262,4 @@ PROBLEMS = tuple(
 )
 
 
-NOTES_HTML = load_notes("rotor_measurements", trials=trials_html(TRIALS))
+NOTES_HTML = load_notes("rotor_measurements", trials=trials_html(TRIALS), figures=rotor_measurements_figures.FIGURES)

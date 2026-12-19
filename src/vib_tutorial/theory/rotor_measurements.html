@@ -1,51 +1,212 @@
 <before>
-<a href="page:rotor_builder_page#unbalance">The unbalance response</a>
-<a href="page:rotor_builder_page#pedestals">Pedestals</a>
+<a href="page:rotor_page#run-up">Run-up and coast-down</a>
+<a href="page:rotor_page#phase-convention">Which way phase is counted</a>
 <a href="page:test_page#extraction">Modal parameter extraction</a>
 <a href="page:oma_page#oma">Operational modal analysis</a>
+<a href="page:rotor_builder_page#pedestals">Pedestals</a>
 </before>
 <goals page="rotor_measurements_page">
 <li trial="2" problem="sweep">see a run-up read a critical late and a coast-down early, and why;</li>
 <li trial="4" problem="rotate">see how probes at 45° read a split critical, and work any direction from two;</li>
 <li trial="7" problem="af">tell a bowed shaft from an unbalanced one by its slow roll, and fit a critical's damping.</li>
 </goals>
-<h2>Rotor measurements</h2>
-<p>The Rotor builder's rotor, run up through its critical speeds and coasted down, measured as a machine is: by
-proximity probes at its bearings, reading the shaft against its housing, and by velocity transducers on its
-pedestals. Nobody measures the force. An unbalance pushes with <m>UΩ^2</m>, its size and angle unknown; a bowed
-shaft with its own stiffness, the same at every speed. What's measured is each sensor's 1X vector against the
-speed, and from it the critical speeds and their damping are fitted, as on the Virtual modal test, but along the
-1X line and with the force unknown, as on Operational modal analysis.</p>
-<p>The page's own notes on the theory come with its next revision.</p>
+<h3><a name="rotor-measurements"></a>Measuring a rotor</h3>
+<p>A machine's rotor isn't hammered. It is run up through its critical speeds and coasted down, its own unbalance
+driving it, and read by <b>proximity probes</b> at its bearings, which measure the shaft against the bearing's
+housing, and by <b>velocity transducers</b> on the housings. Nobody measures the force: the unbalance is a mass
+at a radius nobody knows, and finding it is what the measurement is often for. This page runs the
+<a href="page:rotor_builder_page#pedestals">Rotor builder</a>'s rotor that way, live, and fits its critical speeds
+and their damping from what the sensors read, as the <a href="page:test_page#extraction">Virtual modal test</a>
+fits a chain's modes, but along the speed rather than the frequency, and with the force unknown, as in
+<a href="page:oma_page#oma">Operational modal analysis</a>.</p>
+<p>The rotor is the builder's: whatever it holds, if it can be run up here. That needs a bearing for the probes,
+a critical speed below the top speed that an unbalance drives (a forward or straight-line whirl, damped less than
+critically), and no whirl growing by itself anywhere up to the top (the
+<a href="page:stability_page#negative-damping">Rotor stability</a> page's onset). If the rotor fails one of these, the page
+says which and offers the builder's opening rotor, which passes them all; each Thing to try loads its own rotor
+into the builder.</p>
+<p>One Start runs the whole test: ten revolutions of <b>slow roll</b> (at 300 rpm, or a fifth of the first
+critical if that is slower), the run-up at its ramp, twenty revolutions at the top speed, and the coast-down at
+its own ramp. The run-up and the coast-down are kept apart, each a list of 1X vectors against the speed.</p>
 
 <h3><a name="probes"></a>The probes</h3>
-<p>Each bearing has two probes at the angles set, measured from the top, and a distance inboard of it: a probe
-reads the shaft's motion along its own axis, less the housing's. Two at right angles read the whole orbit, which
-the end view draws from them, runout and noise included. A pedestal's transducers read its own velocity, sideways
-and up; integrated, they add to the probes' to give the shaft's absolute motion.</p>
+<p><img src="fig:probes"></p>
+<p>A probe sits at an angle <m>θ<sub>p</sub></m> from the top, + to the right, seen from the rotor's far end
+(the end at the largest <m>z</m>), with the shaft turning counterclockwise, from <m>x</m> toward <m>y</m>. It reads
+the gap to the shaft along its own direction <m>n<sub>p</sub></m> = (sin <m>θ<sub>p</sub></m>, cos
+<m>θ<sub>p</sub></m>), so its signal is the shaft's motion relative to the housing projected on it:</p>
+<eq>s_p = n_p \cdot \bigl(r - r_P\bigr) + \text{runout} + \text{noise}</eq>
+<p>with <m>r</m> = (<m>x</m>, <m>y</m>) the shaft's center at the probe and <m>r<sub>P</sub></m> = (<m>x<sub>P</sub></m>,
+<m>y<sub>P</sub></m>) the pedestal's. A probe sees nothing at right angles to it. Two at right angles see the whole
+orbit, and any other direction follows from them: the end view on the page solves the two readings for
+<m>x</m> and <m>y</m> each sample. Most machines have their two at 45° either side of the top (45°L and 45°R),
+clear of the horizontal split of the casing; the page offers those, vertical and horizontal, or angles of one's
+own. With probes at 45°L and 45°R, a vertical probe would read their sum over √2, as vectors, and a horizontal
+one their difference over √2.</p>
+<p><img src="fig:side"></p>
+<p>The probes sit 40 mm inboard of their bearings by default (the distance is a box: inboard, outboard or at
+the bearing). The journal hardly moves inside a stiff bearing, so a probe right at it reads little; further in
+it reads more of the shaft's bending, and of a bow. A pedestal's transducers read its absolute velocity,
+sideways (H) and up (V). Its 1X vector divided by <m>iΩ</m> is its displacement's (<i>Integrate velocity</i>),
+to set beside the probes': a probe reads the shaft less the housing, so where the housing moves, the shaft's
+absolute motion is the probe's reading plus the pedestal's along the probe.</p>
+
+<h3><a name="one-x"></a>The 1X vector and the keyphasor</h3>
+<p>A notch on the shaft passes a pickup once a revolution: the <b>keyphasor</b>. Its pulses give the speed, and
+the shaft's angle <m>φ</m> from the mark. At 1X each sensor reads</p>
+<eq>s(t) = \mathrm{Re}\bigl(V e^{i\varphi(t)}\bigr)</eq>
+<p>with <m>V</m> its <b>1X vector</b>: <m>|V|</m> the amplitude and its angle the phase. Tracking means taking
+<m>V</m> as the speed changes, and the page does it two ways.</p>
+<ul>
+<li><b>The one-revolution DFT</b>: the Fourier coefficient over each revolution, keyphasor to keyphasor,
+<m>V</m> = (1/π)∫<sub>0</sub><sup>2π</sup> <m>s e<sup>−iφ</sup> dφ</m>. It is exact for a steady 1X signal, and
+anything at another whole order (2X, 3X) drops out. It settles in one revolution, so a fast ramp is followed
+closely, but the noise in that one revolution all comes through.</li>
+<li><b>The band filter</b>, as a tracking analyzer does it: the signal is turned down to zero frequency,
+<m>s e<sup>−iφ</sup></m>, and smoothed by two first-order lags of time constant <m>τ<sub>f</sub></m> in series,
+then read at each keyphasor pulse (<m>V</m> is twice what comes out). The page asks for its settling time
+<m>T<sub>s</sub></m>, the step to 98 %:</li>
+</ul>
+<eq>T_s = 5.83\,\tau_f, \qquad B = \frac{\sqrt{\sqrt{2} - 1}}{2\pi\tau_f}</eq>
+<p>with <m>B</m> its bandwidth either side of 1X. A long <m>T<sub>s</sub></m> is narrow and quiet; but where the
+response changes faster than the filter settles, as through a sharp critical at a fast ramp, the filter lags,
+smears the peak later and clips it lower. Its output also carries a small ripple from the 2X image of the
+demodulation, <m>V̄ e<sup>−2iφ</sup></m>, that the two lags cut down but not out.</p>
+
+<h3><a name="phase-convention"></a>Lag, and whether it matters</h3>
+<p>The page shows phase as a <b>lag</b>, <m>−arg V</m>, in 0 to 360°, as machinery instruments do: the time from
+the keyphasor's pulse to the next positive peak, in degrees of rotation. It climbs through each critical, by about
+90° at it, and its polar plot runs clockwise, against the rotation. The earlier pages count the other way: the
+<a href="page:sdof_page">Single oscillator</a> and the FRF pages give <m>arg X</m> of <m>x</m> = Re(<m>X e<sup>iΩt</sup></m>),
+a lead, falling as the response lags, and the <a href="page:rotor_page#phase-convention">Jeffcott rotor</a> page
+counts its angles with the rotation. The two are mirror images: lag = −lead, and a polar plot drawn one way is the
+other flipped about its 0° line. The lag is left out of the plot where the amplitude is under 3 % of its peak:
+there it is noise's phase, not the rotor's.</p>
+<p>Does the convention change a fit? Not one that is done consistently.</p>
+<ul>
+<li><b>Half-power</b> uses only <m>|V|</m>: the same either way.</li>
+<li><b>Phase slope</b> uses how fast the phase turns through the critical, <m>1/(ζω<sub>n</sub>)</m>; the
+convention flips its sign, not its size.</li>
+<li><b>The circle fit</b> works on the angles swept about the circle's center: <m>V̄</m>'s circle is
+<m>V</m>'s mirror image, its angles the same size, so its <m>N<sub>c</sub></m> and <m>ζ</m> are the same.</li>
+<li><b>LSCF</b> fits a model in <m>iΩ</m>, and there the sign of <m>i</m> is part of the model. Fed
+<m>V̄</m> with the model written for <m>e<sup>iΩt</sup></m>, its poles come out at <m>−λ̄</m>, in the right
+half-plane, growing; the stabilization diagram throws those away and finds nothing. For a chain's FRF this never
+showed: there <m>H(−Ω)</m> = <m>H̄(Ω)</m>, so the conjugate is the same data at negative frequency and gives the
+same poles. A rotor's forward force breaks that symmetry (below). So the page fits <m>V</m> as measured, in the
+solvers' convention, and the lag is only how it is shown.</li>
+</ul>
+<p>What matters is that the readings, the model and any angle placed on the rotor (a balance weight, the heavy
+spot) are counted the same way, as the Jeffcott rotor page's balancing showed.</p>
 
 <h3><a name="ramp"></a>A run is not a steady state</h3>
-<p>The response to a speed that changes lags behind the steady one. Crossing a critical's half-power band, about
-<m>2ζN_c</m> wide, in less time than the response takes to build up, about <m>1/(ζω_n)</m>, it never reaches the
-steady peak: a run-up peaks late and low, a coast-down early. The tracking filter adds a lag of its own: the
-one-revolution DFT settles in a revolution, the band filter in the time it's set to.</p>
+<p>The steady response at a speed is what the rotor settles to if held there. A run never holds: the response
+builds up over about <m>t<sub>build</sub></m> = 1/(<m>ζω<sub>n</sub></m>), while a ramp of <m>Ω̇</m> crosses the
+critical's half-power band, <m>2ζN<sub>c</sub></m> wide in rpm, in <m>t<sub>cross</sub></m> =
+<m>2ζN<sub>c</sub>/Ṅ</m>. Their ratio</p>
+<eq>\frac{t_{cross}}{t_{build}} = \frac{2\zeta^2\omega_n^2}{\dot\Omega}</eq>
+<p>is the <a href="page:rotor_page#run-up">Jeffcott rotor</a>'s measure, <m>2ζ²</m> against
+<m>Ω̇/ω<sub>n</sub></m>². Well above 1 the run follows the steady curve. Below it the response hasn't time to
+build: as <cite>lewis-1932</cite> found, the peak comes later on a run-up and earlier on a coast-down, lower than
+the steady peak, wider, and followed by beating as the free whirl built up at the critical rings on beside the
+force that has moved on. Read as if steady, such a run gives a critical too high going up and too low coming down,
+and too much damping both ways; the mean of the two legs is closer than either. A lightly damped critical is the
+hardest to run through slowly enough: its band is narrow and its build-up long, both by <m>ζ</m>.</p>
+
+<h3><a name="forcing"></a>Unbalance, bow and runout</h3>
+<p>Two things drive the rotor, and one only seems to. The <b>unbalance</b> <m>U</m> at the disks pulls with
+<m>UΩ</m>², turning with the shaft; at slow roll it does next to nothing. A <b>bowed shaft</b>, bent into an arc
+<m>δ<sub>b</sub></m> high at midspan between its bearings, pushes with its own stiffness, <m>K<sub>shaft</sub>
+q<sub>bow</sub></m>, the same at every speed and turning with the shaft: at rest it holds the shaft in its bowed
+shape, and at slow roll the probes read the bow. Where the bow lies against the heavy spot, its push and the
+unbalance's oppose, and at the speed where they match, the response nulls, its phase swinging round, before the
+critical. <b>Runout</b> drives nothing: it is the shaft's surface under the probe out of round, or a spot of other
+material that reads differently (<i>electrical</i> runout), read as motion though nothing moves. It turns with the
+shaft, so its 1X reading is the same at every speed.</p>
+<p><b>Slow-roll compensation</b> subtracts each sensor's slow-roll vector, what it read before the run, from every
+vector. That takes off the runout, and the bow's reading at slow roll; it doesn't take off the bow's push, whose
+response grows through the critical like any other. Compensated, the vectors start from zero, as an unbalance's
+would.</p>
 
 <h3><a name="fits"></a>Fitting a critical</h3>
-<p><i>Half-power</i>: API 684's amplification factor <m>AF = N_c/(N_2 - N_1)</m> from the peak and the speeds
-either side where it's fallen to <m>1/\sqrt{2}</m> of it, and <m>ζ = 1/(2AF)</m>. <i>Phase slope</i>: the lag
-climbs fastest through the critical, at <m>1/(ζΩ_n)</m>. <i>Circle fit</i>: the vectors trace a circle, and the
-angles about its center give both. <i>LSCF</i>: one rational function fitted to one sensor or to all at once,
-its poles picked from the stabilization diagram. Dividing an unbalance's response by <m>Ω^2</m> leaves the
-frequency response times a fixed, unknown force: the poles and the shapes come through.</p>
+<p>The unbalance's force is <m>Ω</m>² times a fixed complex vector <m>P</m> (the disks' unbalances, at their
+angles, with the 90° between <m>x</m> and <m>y</m> that makes it turn forward). So the measured vectors divided by
+<m>Ω</m>²,</p>
+<eq>\frac{V(\Omega)}{\Omega^2} = H(\Omega)\,P</eq>
+<p>are the rotor's frequency response times a constant: their poles are the rotor's and each mode's shape is the
+mode's, scaled by how hard <m>P</m> drives it. <i>Over Ω²</i> on the Fit tab makes that weighting. A bow's push
+has no <m>Ω</m>² and breaks the form; runout adds a constant. Four methods, over the band of speeds chosen:</p>
+<ul>
+<li><b>Half-power</b>: the peak <m>N<sub>c</sub></m> and the speeds either side, <m>N<sub>1</sub></m> and
+<m>N<sub>2</sub></m>, where the amplitude has fallen to 1/√2 of it. API 684's amplification factor
+<cite>api-684</cite></li>
+</ul>
+<eq>AF = \frac{N_c}{N_2 - N_1} \approx \frac{1}{2\zeta}</eq>
+<ul>
+<li>sets how far the running speed must keep from a critical whose <m>AF</m> is 2.5 or more. An added constant
+(runout, a bow's slow-roll reading) moves the half-power points, so compensate first.</li>
+<li><b>Phase slope</b>: the phase turns fastest at the critical, <m>dφ/dΩ</m> = 1/(<m>ζω<sub>n</sub></m>), so
+<m>ζ</m> = 1/(<m>ω<sub>n</sub></m> × the slope there). It needs the phase clean through the critical.</li>
+<li><b>Circle fit</b>: near a critical the vectors trace a circle <cite>kennedy-pancu</cite>, and the speed
+where they sweep round it fastest is <m>N<sub>c</sub></m>; the angles swept either side give <m>ζ</m>. A constant
+added to every vector only moves the circle, so runout leaves it alone.</li>
+<li><b>LSCF</b> (PolyMAX, <cite>peeters-polymax</cite>), the Virtual modal test's: one rational function fitted
+to one sensor or to all at once, its poles <m>λ</m> picked from a stabilization diagram. A forward-turning force
+makes the residues at <m>λ</m> and at <m>λ̄</m> differ, so the page fits complex numerators and residues for each:
+the real ones of a chain's FRF would bias the poles. A run's vectors aren't a fixed system's (the run lags, the
+filter lags), so a pole may not stay put from order to order; then pick one on the diagram.</li>
+</ul>
+<p>Each leg's fit is set against the exact critical in the band, and the two legs' mean beside it.</p>
 
-<h2>Things to try</h2>
+<h3><a name="mac"></a>The shape against the speed</h3>
+<p>At each speed the measured vectors across the sensors make a shape, and the complex MAC
+<cite>allemang-brown</cite> says how alike it is to each exact whirl mode <m>c<sub>r</sub></m> at that speed, read
+by the same sensors:</p>
+<eq>\mathrm{MAC} = \frac{|c_r^H V|^2}{(c_r^H c_r)(V^H V)}</eq>
+<p>Near a critical the response is that mode, and its MAC rises toward 1; between two, the shape slides from one
+to the other. A mode the unbalance can't drive (one whose shape is still at the disks) is never seen, its MAC near
+0 everywhere. Each mode a fit finds has a shape too, and its MAC with each exact mode is listed under the plot.</p>
+
+<h3><a name="worked-example"></a>Worked example</h3>
+<p>The page opens on the Rotor builder's opening rotor: a uniform 1 m shaft with a 300 mm disk at midspan, on two
+damped bearings in pedestals stiffer up than sideways. It runs to the builder's top speed, 12000 rpm, at 500 rpm/s
+up and 250 rpm/s down, probes at 45°L and 45°R 40 mm inboard of each bearing, 0.25 µm of noise, and the band
+filter settling in 1 s.</p>
+<ol>
+<li><b>The criticals.</b> Below 12000 rpm there are six: 2584 and 2878 rpm (the first mode split in two by the
+pedestals, a straight-line whirl sideways and one up, <m>ζ</m> = 1.32 % and 0.62 %), 3801 and 4389 rpm (3.99 % and
+3.23 %, the second with the pedestals swinging sideways), and 7562 and 7878 rpm (2.07 % and 1.96 %). The unbalance
+at midspan hardly drives the one at 3801 rpm: its MAC is near 0 even at its own critical. The 2878 rpm critical's
+amplification factor is 1/(2 × 0.0062), about 80, far past API 684's 2.5.</li>
+<li><b>Slow roll.</b> A fifth of the first critical is 517 rpm, faster than 300, so it rolls at 300 rpm, ten
+revolutions in 2 s. The probes read 0.01 to 0.03 µm there, the noise's share after a revolution's averaging: there
+is no bow or runout to read.</li>
+<li><b>The run.</b> 11700 rpm up at 500 rpm/s is 23.4 s, and down at 250 rpm/s 46.8 s: 2398 revolutions measured
+going up and 4797 coming down.</li>
+<li><b>The ramp at 2878 rpm.</b> <m>ω<sub>n</sub></m> = 301.4 rad/s, so the response builds up over
+1/(0.0062 × 301.4) = 0.535 s. The half-power band is 2 × 0.0062 × 2878 = 35.7 rpm wide: at 500 rpm/s it is
+crossed in 0.071 s, at 250 rpm/s in 0.143 s, about a seventh and a quarter of the build-up. Far too fast to follow the
+steady curve, and the 45°R probe shows it: steady, it peaks at 62.7 µm at 2880 rpm; the run-up's DFT peaks at
+32.0 µm at 2980 rpm, the coast-down's at 39.8 µm at 2804 rpm.</li>
+<li><b>The band filter.</b> <m>T<sub>s</sub></m> = 1 s gives <m>τ<sub>f</sub></m> = 1/5.83 = 0.171 s and a
+bandwidth of 0.60 Hz. A revolution at 2878 rpm takes 0.021 s, under a third of the run-up's 0.071 s across the
+band: the DFT keeps up. The filter's 1 s is fourteen times that crossing, and it reads 16.2 µm going up, at
+3035 rpm, and 24.7 µm coming down, at 2769 rpm.</li>
+<li><b>Half-power on the 45°R probe</b>, over 2750 to 3000 rpm, as measured: the run-up gives 2980 rpm and
+<m>ζ</m> = 2.13 %, the coast-down 2798 rpm and 2.16 %. Their mean, 2889 rpm, is 0.4 % from the critical, but the
+damping is more than three times the exact 0.62 %: the run, not the rotor, set the width.</li>
+</ol>
+
+<h3><a name="try-it"></a>Things to try</h3>
+<p>Each of these loads its rotor into the Rotor builder and runs it; the predictions come after you've played.</p>
 <!--TRIALS-->
 <takeaways>
 <li>The force is unknown, but its form isn't: over Ω² an unbalance's response is a frequency response times a constant, so its poles and shapes can be fitted.</li>
-<li>A run is not a steady state: a run-up reads a critical late and too damped, a coast-down early; slower, or the mean of the two, comes closer.</li>
-<li>A probe reads the motion along its axis: at 45° it sees both halves of a split critical, and single-sensor methods are misled where a fit on every sensor isn't.</li>
-<li>Slow roll shows what isn't vibration: a bow, or runout. Compensating takes it off, and the half-power method needs it taken off.</li>
+<li>A run is not a steady state: when the ramp crosses the half-power band faster than the response builds up, a run-up reads a critical late and too damped, a coast-down early; the mean of the two comes closer.</li>
+<li>A probe reads the motion along its axis: two at right angles give the orbit and any other direction; at 45° both see both halves of a split critical.</li>
+<li>Phase as a lag or a lead doesn't change a fit, so long as the data and the model agree; LSCF's model in iΩ is where it would.</li>
+<li>Slow roll shows what isn't vibration: runout, and a bow's reading. Compensating takes those off, not the bow's push.</li>
 </takeaways>
-<reading>api-684 lewis-1932 peeters-polymax friswell-rotating</reading>
-<h2><a name="notation"></a>Notation</h2>
-<notation>Omega_spin one_x zeta builder_af MAC</notation>
+<h3><a name="notation"></a>Notation</h3>
+<notation>meas_probe builder_pedestal rotor_xy meas_vector phi_turn Omega_spin omega_n one_x meas_filter meas_speed meas_times zeta U_unbalance bow H builder_af lambda MAC</notation>
+<reading>api-684 lewis-1932 bently-hatch friswell-rotating</reading>

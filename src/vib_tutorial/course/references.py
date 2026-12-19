@@ -1551,6 +1551,13 @@ REFERENCES = (
         "fluid-induced instabilities, rub and diagnostics, from measurements",
     ),
     Reference(
+        "bently-hatch",
+        "Bently and Hatch 2002",
+        "D. E. Bently with C. T. Hatch, <i>Fundamentals of Rotating Machinery Diagnostics</i>, Bently Pressurized "
+        "Bearing Press, Minden, Nevada, 2002",
+        "the field's practice: probes, slow-roll compensation, Bode and polar plots, the phase lag, from measurements",
+    ),
+    Reference(
         "campbell-1924",
         "Campbell 1924",
         "W. Campbell, The protection of steam-turbine disk wheels from axial vibration, <i>Transactions of the "
