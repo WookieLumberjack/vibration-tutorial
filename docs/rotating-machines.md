@@ -175,7 +175,9 @@ shaft element is a rotating Timoshenko beam (or Euler–Bernoulli's), and every 
 K(Ω) again.
 
 The rotor runs live, stepped in a Ritz basis of its lowest modes and the run's own shape, heading for the
-speed you set at the ramp's rate: start it and it runs up through its criticals. The side view bends as it
+speed you set at the ramp's rate: start it and it runs up through its criticals. It opens on a steel shaft with
+an unbalanced 300 mm disk at midspan, on springs and dampers, heading for 6000 rpm: Start runs it up through its
+first critical, where the disk's whirl peaks, and its dots climb the steady curve on the Response tab. The side view bends as it
 runs, magnified, its shaft shaded by its bending moment and each bearing's push an arrow; beside it the run
 in 3D, every node's orbit trailed, and the picked part cut free (a disk's unbalance, the shaft's push and its
 gyroscopic moment; a bearing's or a seal's spring and damper). Take the Hand and pull the shaft or tap it,

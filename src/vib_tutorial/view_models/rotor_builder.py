@@ -76,6 +76,8 @@ WHIRL = 0.45  # display units: the 3D view's largest whirl
 REACH_TIME = 1.0  # s of record the drawing's scale looks back over
 REACH_FLOOR = 1e-6  # m: the least motion drawn full size
 TAP_REACH = 20e-6  # m: a tap's blow is the one a pull this far would match
+NEGLIGIBLE_MOMENT = 1e-9  # N·m: a free body's moment under this is drawn as 0 (below fmt's smallest prefix, a
+# midspan disk's rounding printed as "3×10⁻⁸ nN·m", too long for its column)
 ORBIT_TURNS = 2.0  # revolutions of orbit drawn in 3D
 ORBIT_TIME = (0.05, 0.5)  # s: but at least, and at most, this long
 LEVELS = 4  # a shaft element's bending moment in this many shades
@@ -420,6 +422,7 @@ def free_body(state: BuilderState, run: LiveBuilder | None, display: Display) ->
     lines: tuple[tuple[float, float, float, float], ...] = ()
     if kind == "disc":
         g = forces["gyroscopic"]
+        g = 0.0 if abs(g) < NEGLIGIBLE_MOMENT else g  # a disk that doesn't tilt: rounding, not a moment
         aside = (Arrow("gyroscopic", f"IpΩ × tilt rate = {fmt(abs(g), 'N·m')}", abs(g), "mass.1", "IpΩθ̇", "N·m"),)
         disc = run.rotor.discs[i]
         heavy = run.phase + disc.unbalance_angle

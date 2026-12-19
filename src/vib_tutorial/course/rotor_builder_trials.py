@@ -101,6 +101,25 @@ INTERNAL = dataclasses.replace(
     internal=1e-4,
 )
 
+# The page opens on this (and Defaults puts it back): the uniform shaft with a 300 mm disk at midspan, its
+# unbalance 180 g·mm (about ISO 1940's G 2.5 at 3000 rpm), on springs and dampers, heading for 6000 rpm. Start runs
+# it up through its first critical (2948 rpm), where the disk's whirl peaks, and it settles above it.
+OPENING_UNBALANCE = 180e-6  # kg·m
+OPENING_ROTOR = dataclasses.replace(
+    UNIFORM,
+    discs=(dataclasses.replace(DISC_LIBRARY[1].at(0.5), unbalance=OPENING_UNBALANCE),),
+    bearings=(DAMPED, dataclasses.replace(DAMPED, z=1.0)),
+)
+OPENING = BuilderState(
+    "",
+    "",
+    OPENING_ROTOR,
+    rpm=6000.0,
+    start=Start.REST,
+    tab=TAB_RESPONSE,
+    picked=("disc", 0),
+)
+
 TRIALS = (
     BuilderState(
         "A uniform shaft, pinned",
