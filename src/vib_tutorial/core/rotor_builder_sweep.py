@@ -201,19 +201,26 @@ def unbalance_load(rotor: Rotor) -> np.ndarray:
 
 def unbalance_response(assembly: Assembly, rpm: np.ndarray) -> np.ndarray:
     """Q (len(rpm), n_dof): the steady state at each speed, q = Re(Q e^{iΩt})."""
+    return steady_response(assembly, rpm, unbalance_load(assembly.rotor))
+
+
+def steady_response(assembly: Assembly, rpm: np.ndarray, P: np.ndarray, B: np.ndarray | None = None) -> np.ndarray:
+    """Q (len(rpm), n_dof): the steady state at each speed under loads turning with the shaft, F = Ω² P + B (a
+    bowed shaft's B, the same at every speed: core/rotor_measurements.py), q = Re(Q e^{iΩt}); 0 at rest."""
     a = assembly
-    P = unbalance_load(a.rotor)
     out = np.zeros((np.size(rpm), a.n), dtype=complex)
+    if not P.any() and (B is None or not B.any()):
+        return out
     for i, r in enumerate(np.atleast_1d(rpm)):
         w = float(r) * RPM
-        if w <= 0 or not P.any():
+        if w <= 0:
             continue
         Z = a.stiffness(w) - w * w * a.M + 1j * w * (a.damping(w) + w * a.G)
         Z = Z.astype(complex)
         for d, p, m in a.axes:
             row = gap_row(a.n, d, p)
             Z += m.current_gain * m.gain(1j * w) * np.outer(row, row)
-        out[i] = np.linalg.solve(Z, w * w * P)
+        out[i] = np.linalg.solve(Z, w * w * P + (0.0 if B is None else B))
     return out
 
 

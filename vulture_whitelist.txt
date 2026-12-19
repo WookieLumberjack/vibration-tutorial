@@ -258,3 +258,11 @@ _.H2  # unused variable (core/measurement.py)
 # modal_damping_estimate: the notes' light-gain estimate of each mode's added damping (theory/active_control.html);
 # tests/test_active_control.py and the notes' numbers check it against the exact poles.
 modal_damping_estimate  # unused function (core/active_control.py)
+# The Rotor measurements page's model (core/rotor_measurements.py, view_models/live_measurement.py, #478 Phase 6),
+# landed before the page that calls it; tests/test_rotor_measurements.py and tests/test_live_measurement.py use it meanwhile.
+XY  # unused variable (core/rotor_measurements.py)
+compensate  # unused function (core/rotor_measurements.py)
+shaft_absolute  # unused function (core/rotor_measurements.py)
+compatibility  # unused function (core/rotor_measurements.py)
+LiveMeasurement  # unused class (view_models/live_measurement.py)
+_.finished  # unused property (view_models/live_measurement.py)
