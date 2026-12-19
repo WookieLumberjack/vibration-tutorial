@@ -140,7 +140,7 @@ def test_rotor_builder_runs_live(app, main_window):
     # a mode's row: the rotor set whirling in it, at its full swing
     page.reset()
     page.table.selectRow(2)
-    assert page.running and page.state.mode == 2 and _reach(page.live.q) == pytest.approx(TAP_REACH)
+    assert page.running and page.state.mode == 2 and _reach(page.live.q, page.live.rotor) == pytest.approx(TAP_REACH)
     # a value changed carries the run on; a part moved stops it, at rest
     page.step(0.1)
     t = page.live.t

@@ -39,7 +39,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .modal import log_decrement
-from .rotor_builder import RPM, Assembly, Basis, Rotor, WhirlModes, modes
+from .rotor_builder import RPM, Assembly, Basis, Rotor, WhirlModes, gap_row, modes
 
 N_SPEEDS = 121
 N_BRANCHES = 8  # the Campbell diagram's and the stability map's
@@ -210,8 +210,9 @@ def unbalance_response(assembly: Assembly, rpm: np.ndarray) -> np.ndarray:
             continue
         Z = a.stiffness(w) - w * w * a.M + 1j * w * (a.damping(w) + w * a.G)
         Z = Z.astype(complex)
-        for d, m in a.axes:
-            Z[d, d] += m.current_gain * m.gain(1j * w)
+        for d, p, m in a.axes:
+            row = gap_row(a.n, d, p)
+            Z += m.current_gain * m.gain(1j * w) * np.outer(row, row)
         out[i] = np.linalg.solve(Z, w * w * P)
     return out
 

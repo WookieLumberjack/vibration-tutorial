@@ -27,7 +27,7 @@ def at_speed(rotor, rpm, seconds):
 
 def whirl(live, node, seconds):
     t, y = live.record.window(seconds)
-    n = live.assembly.n // 4
+    n = live.rotor.points
     return t, y[:, 2 + node] + 1j * y[:, 2 + n + node]
 
 
@@ -165,3 +165,30 @@ def test_the_moments_and_bearing_forces_have_a_row_each():
     n_elements = sum(1 for p in live.assembly.parts if p.owner[0] == "section")
     assert live.moments().shape == (n_elements, 2) and live.moments().max() > 0
     assert live.bearing_forces().shape == (2,)
+
+
+def test_a_pedestal_rides_with_the_run_and_its_forces_add_up():
+    """On pedestals the run settles on the steady response, at the disk and at a pedestal (its orbit recorded
+    after the nodes'), and a pedestal cut free has the bearing's push and its support's adding to its m a."""
+    from vib_tutorial.core.rotor_builder import Pedestal
+
+    ped = Pedestal(mx=60.0, my=90.0, kx=8e6, ky=2e7, cx=4e3, cy=4e3)
+    rotor = unbalanced(
+        dataclasses.replace(OVERHUNG, bearings=tuple(dataclasses.replace(b, pedestal=ped) for b in OVERHUNG.bearings))
+    )
+    live = at_speed(rotor, 3000.0, 6.0)
+    Q = unbalance_response(assemble(rotor), np.array([3000.0]))
+    node = rotor.node_at(rotor.discs[0].z)
+    _, z = whirl(live, node, 0.1)
+    assert np.abs(z).max() == pytest.approx(orbit(Q, node)[0], rel=0.03)
+    p = rotor.pedestal_dof(0)
+    assert p is not None
+    _, y = live.record.window(0.1)
+    n = rotor.points
+    k = rotor.nodes.size  # the first pedestal's point
+    steady = 0.5 * (abs(Q[0, p] + 1j * Q[0, p + 1]) + abs(Q[0, p] - 1j * Q[0, p + 1]))
+    assert np.hypot(y[:, 2 + k], y[:, 2 + n + k]).max() == pytest.approx(steady, rel=0.03)
+    f = live.part_forces(("pedestal", 0))
+    assert f["bearing"] + f["spring"] + f["damper"] == pytest.approx(f["net"], rel=1e-3)  # the basis's error
+    assert f["bearing"] == pytest.approx(-live.part_forces(("bearing", 0))["net"])
+    assert abs(f["bearing"]) > 0

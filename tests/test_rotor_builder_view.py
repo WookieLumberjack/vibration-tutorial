@@ -27,7 +27,7 @@ def test_each_start_sets_the_run_going_as_it_says():
     assert rest.omega == 0.0 and rest.target == pytest.approx(3000 * RPM) and not rest.z.any()
     assert up.ramp == pytest.approx(200 * RPM)
     assert at.omega == pytest.approx(3000 * RPM) and not at.z.any()
-    assert mode.omega == pytest.approx(3000 * RPM) and v._reach(mode.q) == pytest.approx(v.TAP_REACH)
+    assert mode.omega == pytest.approx(3000 * RPM) and v._reach(mode.q, mode.rotor) == pytest.approx(v.TAP_REACH)
 
 
 def test_a_rotor_that_cant_be_worked_out_has_no_run_and_says_why():
@@ -69,7 +69,7 @@ def test_the_side_view_shades_the_moments_and_draws_the_bearings_pushes():
     display = v.Display()
     side = v.side_view(s, run, display, 0.2)
     assert side.gain == pytest.approx(v.SWING * 0.2 / v.recent_reach(run))
-    assert side.q is not None and v._reach(side.q) <= v.SWING * 0.2 + 1e-12
+    assert side.q is not None and v._reach(side.q, s.rotor) <= v.SWING * 0.2 + 1e-12
     assert side.strokes and all(1 <= st.level <= v.LEVELS for st in side.strokes)
     assert max(st.level for st in side.strokes) == v.LEVELS
     assert len(side.pushes) == 2 and max(abs(p.size) for p in side.pushes) == pytest.approx(1.0)

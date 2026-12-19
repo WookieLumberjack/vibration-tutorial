@@ -21,6 +21,7 @@ from vib_tutorial.core.rotor_builder import (
     Bearing,
     BearingKind,
     Disc,
+    Pedestal,
     Rotor,
     RotorError,
     Seal,
@@ -28,6 +29,7 @@ from vib_tutorial.core.rotor_builder import (
     Theory,
     assemble,
     deflection,
+    dof_label,
     modes,
     pinned_ends,
     solid_disc,
@@ -190,6 +192,101 @@ def _cases() -> dict:
         ("Internal damping", rt.INTERNAL, 3000.0, 8000.0),
     )
     return {name: SimpleNamespace(name=name, rotor=r, rpm=rpm, top_rpm=top) for name, r, rpm, top in rows}
+
+
+# ------------------------------------------------------------------ pedestals
+def _on(rotor: Rotor, pedestal: Pedestal | None) -> Rotor:
+    return dataclasses.replace(rotor, bearings=tuple(dataclasses.replace(b, pedestal=pedestal) for b in rotor.bearings))
+
+
+def _springs(kx: float, ky: float) -> tuple[Bearing, Bearing]:
+    b = Bearing(0.0, kxx=kx, kyy=ky, cxx=0.0, cyy=0.0)
+    return b, dataclasses.replace(b, z=1.0)
+
+
+def test_a_pedestal_adds_two_dofs_after_the_shafts():
+    rotor = Rotor(uniform(), bearings=(Bearing(0.0, pedestal=Pedestal()), Bearing(1.0)))
+    a = assemble(rotor)
+    ns = rotor.n_shaft
+    assert rotor.n_dof == a.n == ns + 2 and rotor.pedestal_dof(0) == ns and rotor.pedestal_dof(1) is None
+    assert rotor.points == rotor.nodes.size + 1
+    assert [dof_label(rotor, d) for d in (0, 3, ns, ns + 1)] == ["x1", "θy1", "xp1", "yp1"]
+    xs, ys = rotor.translations()
+    assert xs[-1] == ns and ys[-1] == ns + 1 and ys[0] == 2
+    ped = next(p for p in a.parts if p.owner == ("pedestal", 0))
+    assert ped.dofs == (ns, ns + 1) and a.M[ns, ns] == a.M[ns + 1, ns + 1] == 100.0
+    with pytest.raises(RotorError):
+        assemble(_on(rotor, Pedestal(mx=0.0)))
+
+
+def test_a_light_pedestal_is_a_spring_in_series_with_its_bearing():
+    """A pedestal of next to no mass is its support's spring in series with the bearing's, each way its own:
+    k_b k_p / (k_b + k_p), sideways 6.67 MN/m and up 13.3 MN/m here, the whirl elliptical."""
+    kb, kx, ky = 2e7, 1e7, 4e7
+    pedestal = Pedestal(mx=1e-3, my=1e-3, kx=kx, ky=ky, cx=0.0, cy=0.0)
+    shaft = Rotor(uniform(), discs=(DISC_LIBRARY[1].at(0.5),))
+    on = _on(dataclasses.replace(shaft, bearings=_springs(kb, kb)), pedestal)
+    series = dataclasses.replace(shaft, bearings=_springs(kb * kx / (kb + kx), kb * ky / (kb + ky)))
+    for rpm in (0.0, 4000.0):
+        ours, theirs = modes(assemble(on), rpm * RPM), modes(assemble(series), rpm * RPM)
+        assert ours.hz[:4] == pytest.approx(theirs.hz[:4], rel=1e-4)  # its gram of mass, all but nothing
+        assert ours.whirl[:4] == pytest.approx(theirs.whirl[:4], abs=1e-4)
+    assert abs(modes(assemble(on), 4000.0 * RPM).whirl[0]) < 0.9  # stiffer up than sideways: an ellipse
+    disc = dataclasses.replace(DISC_LIBRARY[1].at(0.5), unbalance=1e-4)
+    node = on.node_at(0.5)
+    rpm = np.array([2000.0, 5000.0])
+    ours = unbalance_response(assemble(dataclasses.replace(on, discs=(disc,))), rpm)
+    theirs = unbalance_response(assemble(dataclasses.replace(series, discs=(disc,))), rpm)
+    assert orbit(ours, node) == pytest.approx(orbit(theirs, node), rel=1e-4)
+
+
+@pytest.mark.parametrize("kind", ["springs", "film", "magnet"])
+def test_a_stiff_pedestal_is_the_ground(kind):
+    """On a pedestal far stiffer than its bearing the rotor's modes are the ground's: the film's and the magnet's
+    gap is the journal's in the pedestal, and the magnet's force pushes it back."""
+    bearing = {
+        "springs": Bearing(0.0, kxx=2e7, kyy=1e7, cxx=2e3, cyy=1e3),
+        "film": Bearing(0.0, BearingKind.FILM),
+        "magnet": Bearing(0.0, BearingKind.MAGNET),
+    }[kind]
+    ground = Rotor(uniform(), discs=(DISC_LIBRARY[1].at(0.5),), bearings=(bearing, dataclasses.replace(bearing, z=1.0)))
+    on = _on(ground, Pedestal(mx=20.0, my=20.0, kx=1e13, ky=1e13, cx=0.0, cy=0.0))
+    assert assemble(on).loads == pytest.approx(assemble(ground).loads)
+    for rpm in (1000.0, 6000.0):
+        ours, theirs = modes(assemble(on), rpm * RPM), modes(assemble(ground), rpm * RPM)
+        assert ours.hz[:4] == pytest.approx(theirs.hz[:4], rel=1e-4), kind
+        assert ours.zeta[:4] == pytest.approx(theirs.zeta[:4], rel=1e-3, abs=1e-6), kind
+    disc = dataclasses.replace(DISC_LIBRARY[1].at(0.5), unbalance=1e-4)
+    node, rpm = on.node_at(0.5), np.array([3000.0])
+    ours = unbalance_response(assemble(dataclasses.replace(on, discs=(disc,))), rpm)
+    theirs = unbalance_response(assemble(dataclasses.replace(ground, discs=(disc,))), rpm)
+    assert orbit(ours, node) == pytest.approx(orbit(theirs, node), rel=1e-3)
+
+
+def test_a_soft_heavy_pedestal_brings_its_own_mode_and_the_reduced_model_finds_it():
+    """A 200 kg pedestal on 5 MN/m under each stiff bearing: a mode near √(k_p/(m_p + the rotor's half)), the
+    shaft riding on the pedestals, found the same way in the reduced model."""
+    rotor = _on(
+        Rotor(uniform(), discs=(DISC_LIBRARY[1].at(0.5),), bearings=_springs(1e9, 1e9)),
+        Pedestal(mx=200.0, my=200.0, kx=5e6, ky=5e6, cx=0.0, cy=0.0),
+    )
+    a = assemble(rotor)
+    half = 0.5 * rotor.mass
+    rigid = math.sqrt(5e6 / (200.0 + half)) / (2 * math.pi)  # the rotor rigid, bouncing on the pedestals
+    full = modes(a, 0.0)
+    assert full.hz[0] == pytest.approx(rigid, rel=0.02)
+    for rpm in (0.0, 3000.0):
+        w = rpm * RPM
+        f, r = modes(a, w), modes(a, w, a.basis(w))
+        assert r.hz[:6] == pytest.approx(f.hz[:6], rel=2e-3)
+
+
+def test_a_pedestal_survives_json():
+    from vib_tutorial.core.plain import from_plain, to_plain
+
+    rotor = _on(Rotor(uniform(), bearings=_springs(1e7, 1e7)), Pedestal(mx=80.0, my=120.0, kx=1e7, ky=3e7))
+    assert from_plain(Rotor, to_plain(rotor)) == rotor
+    assert from_plain(Rotor, to_plain(_on(rotor, None))) == _on(rotor, None)
 
 
 # ------------------------------------------------------------------ the sweeps

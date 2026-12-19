@@ -125,7 +125,7 @@ def _layout(rotor: Rotor) -> tuple:
     """Where the parts are and what kinds: a change to it is a mesh change."""
     return (
         tuple(d.z for d in rotor.discs),
-        tuple((b.z, b.kind) for b in rotor.bearings),
+        tuple((b.z, b.kind, b.pedestal is not None) for b in rotor.bearings),
         tuple(s.z for s in rotor.seals),
     )
 
@@ -163,8 +163,7 @@ class LiveBuilder(LiveRun):
         self.z = np.zeros(2 * self.model.r + self.assembly.n_control)
         self.hand = np.zeros(self.assembly.n)
         self.tripped = False
-        n_nodes = self.assembly.n // 4
-        self.record = SampleBuffer(2 + 2 * n_nodes, CAPACITY)
+        self.record = SampleBuffer(2 + 2 * rotor.points, CAPACITY)  # the speed, the mark, every point's x, its y
         self.changed_at = 0.0
         self.edits.clear()
         self.jumps.clear()
@@ -370,7 +369,8 @@ class LiveBuilder(LiveRun):
 
     def _take(self, t: np.ndarray, omega: np.ndarray, phase: np.ndarray, z: np.ndarray) -> None:
         q = z[:, : self.model.r] @ self.model.T.T
-        x, y = q[:, 0::4], q[:, 2::4]  # every node's translations
+        xs, ys = self.rotor.translations()
+        x, y = q[:, xs], q[:, ys]  # every point's translations: each node's, then each pedestal's
         self.record.extend(t, np.column_stack([omega / RPM, phase, x, y]))
         self._tracker.feed(phase, omega, np.stack([x, y], axis=2))
         if np.hypot(x, y).max() > TRIP:
@@ -389,7 +389,7 @@ class LiveBuilder(LiveRun):
         key = (self.record.size, self._t, seconds)
         if self._swing is None or self._swing[0] != key:
             _, y = self.record.window(seconds)
-            n = self.assembly.n // 4
+            n = self.rotor.points
             x, v = y[:, 2 : 2 + n], y[:, 2 + n : 2 + 2 * n]
             self._swing = (key, math.sqrt(float((x * x + v * v).max())) if y.size else 0.0)
         return self._swing[1]
@@ -416,10 +416,13 @@ class LiveBuilder(LiveRun):
         terms), its `damper` (and a magnet's controller's current, -k_i c x_c, as `control`); `net`, their sum, is
         its push on the shaft. A disk: its `unbalance`, the `shaft`'s push (what the rest of the rotor puts on
         its node: m a less the others), and `net` = m a. The disk's gyroscopic moment is `gyroscopic` (N·m, M_x +
-        i M_y), apart: a moment, not a force."""
+        i M_y), apart: a moment, not a force. A pedestal (bearing i's): its `bearing`'s push, its support's
+        `spring` and `damper`, and `net` = m a (`_pedestal_forces`)."""
         kind, i = selection
         q, v = self.q, self.qdot
         a = self.assembly
+        if kind == "pedestal":
+            return self._pedestal_forces(i)
         if kind in ("bearing", "seal"):
             part = next(p for p in a.parts if p.owner == selection)
             d = list(part.dofs)
@@ -428,7 +431,7 @@ class LiveBuilder(LiveRun):
             out = {"spring": complex(fs[0], fs[1]), "damper": complex(fd[0], fd[1])}
             control = 0j
             k = 2 * self.model.r
-            for dof, m in a.axes:
+            for dof, _, m in a.axes:
                 _, _, c = m.state_space()
                 xc = self.z[k : k + c.size]
                 if dof in d:
@@ -454,4 +457,21 @@ class LiveBuilder(LiveRun):
             "shaft": ma - unbalance - hand,
             "net": ma,
             "gyroscopic": complex(moment[1], moment[3]),
+        }
+
+    def _pedestal_forces(self, i: int) -> dict[str, complex]:
+        """Bearing i's pedestal cut free: the `bearing`'s push (the shaft's on it, back across the gap), its
+        support's `spring` and `damper` from the ground, and `net` = m a, each way's mass its own."""
+        p = self.rotor.pedestal_dof(i)
+        assert p is not None, "a pedestal is picked only under a bearing on one"
+        q, v, acc = self.q, self.qdot, self.acceleration()
+        ped = self.rotor.bearings[i].pedestal
+        assert ped is not None
+        spring = -complex(ped.kx * q[p], ped.ky * q[p + 1])
+        damper = -complex(ped.cx * v[p], ped.cy * v[p + 1])
+        return {
+            "bearing": -self.part_forces(("bearing", i))["net"],
+            "spring": spring,
+            "damper": damper,
+            "net": complex(ped.mx * acc[p], ped.my * acc[p + 1]),
         }
