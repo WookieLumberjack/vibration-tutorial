@@ -279,8 +279,14 @@ class Stabilization:
         return complex(self.poles[self.orders.index(order)][i])
 
 
-def lscf(freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_order: int) -> Stabilization:
+def lscf(
+    freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_order: int, real: bool = True
+) -> Stabilization:
     """Fit a common denominator of every order 1..max_order; keep each order's physical poles.
+
+    `real`: the numerators' coefficients real too, as a real system's FRF has (H(-ω) = H(ω)*). A rotor's response
+    to a force turning with it isn't one (its force, F_y = -iF_x, is complex), so its numerators are fitted complex
+    (`real=False`); the denominator stays real, the rotor's matrices being real, its poles in conjugate pairs.
 
     The basis is Omega^r = e^{i w dt r} with dt = 1 / (2 f_max): the band maps onto
     half the unit circle, so the normal equations stay well conditioned. For
@@ -295,14 +301,15 @@ def lscf(freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_order:
     dt = 1.0 / (2.0 * f_top)
     P = min(max_order, f.size - 1)  # order p needs at least p + 1 lines
     Om = np.exp(1j * TWO_PI * f[:, None] * dt * np.arange(P + 1)[None, :])  # (F, P+1)
-    R0 = (Om.conj().T @ Om).real
+    part = np.real if real else np.asarray  # complex numerators: the normal equations' blocks kept complex
+    R0 = part(Om.conj().T @ Om)
     rms = np.sqrt(np.mean(np.abs(h) ** 2, axis=0))
     weights = 1.0 / np.where(rms > 0, rms, 1.0)
     S_all, T_all = [], []
     for j in range(h.shape[1]):
         hj = h[:, j] * weights[j]
-        S_all.append(-(Om.conj().T @ (hj[:, None] * Om)).real)
-        T_all.append((Om.conj().T @ ((np.abs(hj) ** 2)[:, None] * Om)).real)
+        S_all.append(-part(Om.conj().T @ (hj[:, None] * Om)))
+        T_all.append(part(Om.conj().T @ ((np.abs(hj) ** 2)[:, None] * Om)))
 
     orders: list[int] = []
     poles: list[np.ndarray] = []
@@ -315,7 +322,7 @@ def lscf(freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_order:
         try:
             for S, T in zip(S_all, T_all):
                 Sp = S[:k, :k]
-                M += T[:k, :k] - Sp.T @ np.linalg.solve(R, Sp)
+                M += (T[:k, :k] - Sp.conj().T @ np.linalg.solve(R, Sp)).real  # real α: the form's real part
             alpha = np.append(-np.linalg.solve(M[:p, :p], M[:p, p]), 1.0)
         except np.linalg.LinAlgError:
             continue
@@ -390,11 +397,15 @@ def auto_select(stab: Stabilization) -> list[tuple[int, int]]:
     return chosen
 
 
-def lsfd(freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], poles: list[complex]) -> Identification:
+def lsfd(
+    freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], poles: list[complex], real: bool = True
+) -> Identification:
     """Residues of the given poles and residual terms, by linear least squares over the band.
 
     The measured system is real, so a pole's conjugate has the conjugate
     residue: per response the unknowns are Re R, Im R for each pole, U and L.
+    Not `real` (a rotor's response to a force turning with it: see `lscf`), each pole's and its conjugate's
+    residues are fitted apart, complex, and U and L complex too.
     """
     mask = band_mask(freqs, band)
     f, h = freqs[mask], H[mask]
@@ -403,6 +414,8 @@ def lsfd(freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], poles: lis
         note = "No poles selected." if not poles else "Too few lines in the band for the poles selected."
         return _empty(Method.LSCF, n, [], [note])
     iw = 1j * TWO_PI * f
+    if not real:
+        return _complex_lsfd(f, h, poles)
     cols = []
     for lam in poles:
         a, b = 1.0 / (iw - lam), 1.0 / (iw - np.conj(lam))
@@ -419,6 +432,21 @@ def lsfd(freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], poles: lis
         modes.append(IdentifiedMode(complex(lam), R, R.conj()))
     m = len(poles)
     return Identification(Method.LSCF, modes, x[2 * m].astype(complex), x[2 * m + 1].astype(complex))
+
+
+def _complex_lsfd(f: np.ndarray, h: np.ndarray, poles: list[complex]) -> Identification:
+    """`lsfd` with every residue its own: R+ of λ, R- of λ*, U and L, complex, by complex least squares."""
+    iw = 1j * TWO_PI * f
+    cols = []
+    for lam in poles:
+        cols += [1.0 / (iw - lam), 1.0 / (iw - np.conj(lam))]
+    cols += [np.ones_like(iw), -1.0 / (TWO_PI * f) ** 2 + 0j]
+    B = np.column_stack(cols)
+    scale = np.linalg.norm(B, axis=0)
+    x = np.linalg.lstsq(B / scale, h, rcond=None)[0] / scale[:, None]
+    modes = [IdentifiedMode(complex(lam), x[2 * r], x[2 * r + 1]) for r, lam in enumerate(poles)]
+    m = len(poles)
+    return Identification(Method.LSCF, modes, x[2 * m], x[2 * m + 1])
 
 
 # ------------------------------------------------------------- comparison

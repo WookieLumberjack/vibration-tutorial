@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pytest
 
@@ -147,3 +149,27 @@ def test_circle_fit_starts_inside_its_bounds_for_an_overdamped_noise_peak():
     h = 1.0 / (4.0 - w**2 + 2j * 0.3 * 2.0 * w)
     wr, zeta = _circle_parameters(w, h, 2.0, 2.5)
     assert 1.0 <= wr <= 3.0 and 0.0 < zeta <= 1.0
+
+
+def test_complex_numerators_fit_a_response_to_a_force_turning_forward():
+    """A rotor's 1X response to a turning force: each pole's and its conjugate's residues unrelated (not R and R*).
+    `real=False` fits them free and gets the poles and residues back; real numerators bias the poles."""
+    lam = [complex(-0.02 * 60, 60 * math.sqrt(1 - 0.02**2)), complex(-0.03 * 90, 90 * math.sqrt(1 - 0.03**2))]
+    R = np.array([[1.0 + 2j, -0.5j], [0.3 - 1j, 2.0 + 0.1j]])  # (poles, responses)
+    S = np.array([[0.2 - 0.7j, 1.1 + 0j], [-0.4j, 0.05 + 0.3j]])  # the conjugate poles', not R*
+    f = np.linspace(5.0, 20.0, 400)
+    iw = 1j * 2 * math.pi * f[:, None]
+    H = sum(R[r][None, :] / (iw - lam[r]) + S[r][None, :] / (iw - np.conj(lam[r])) for r in range(2))
+    stab = lscf(f, H, (5.0, 20.0), 12, real=False)
+    poles = [stab.pole(o, i) for o, i in auto_select(stab)]
+    assert sorted(poles, key=abs) == pytest.approx(lam, rel=1e-6)
+    fit = lsfd(f, H, (5.0, 20.0), sorted(poles, key=abs), real=False)
+    for r, m in enumerate(fit.modes):
+        assert m.plus == pytest.approx(R[r], rel=1e-5)
+        # the conjugate poles' terms are smooth over a band of positive frequencies, near the residual terms: loose
+        assert m.minus == pytest.approx(S[r], rel=0.02)
+    real = lscf(f, H, (5.0, 20.0), 12)  # real numerators: the poles come back, but biased by the misfit
+    biased = sorted((real.pole(o, i) for o, i in auto_select(real)), key=abs)
+    exact = sorted(poles, key=abs)
+    for r in range(2):
+        assert abs(exact[r] - lam[r]) < 0.1 * abs(biased[r] - lam[r])
