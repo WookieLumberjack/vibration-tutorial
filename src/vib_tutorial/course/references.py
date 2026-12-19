@@ -1558,6 +1558,29 @@ REFERENCES = (
         "the field's practice: probes, slow-roll compensation, Bode and polar plots, the phase lag, from measurements",
     ),
     Reference(
+        "janssens-2006",
+        "Janssens et al. 2006",
+        "K. Janssens, Z. Kollar, B. Peeters, S. Pauwels and H. Van der Auweraer, Order-based resonance "
+        "identification using operational PolyMAX, <i>Proceedings of IMAC XXIV</i>, vol. 2, 566–575, 2006",
+        "",
+    ),
+    Reference(
+        "di-lorenzo-2017",
+        "Di Lorenzo et al. 2017",
+        "E. Di Lorenzo, S. Manzato, B. Peeters, F. Marulo and W. Desmet, Best practices for using order-based modal "
+        "analysis for industrial applications, in <i>Topics in Modal Analysis &amp; Testing</i>, vol. 10 "
+        "(IMAC XXXV), Springer, 69–84, 2017",
+        "order-based modal analysis in practice, on industrial machines",
+    ),
+    Reference(
+        "sternharz-2020",
+        "Sternharz et al. 2020",
+        "G. Sternharz, C. Mares and T. Kalganova, Performance of order-based modal analysis for operational rotating "
+        "hardware considering excitations composed of various harmonic and random amplitudes, <i>Proceedings of "
+        "ISMA 2020</i>, 1465–1480, 2020",
+        "",
+    ),
+    Reference(
         "campbell-1924",
         "Campbell 1924",
         "W. Campbell, The protection of steam-turbine disk wheels from axial vibration, <i>Transactions of the "

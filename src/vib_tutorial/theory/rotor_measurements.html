@@ -191,6 +191,22 @@ its reading at slow roll, and the null it makes below the critical where it lies
 mode in, its ringing is read as this one's; and a mode the unbalance doesn't drive has nothing to fit, so its
 damping runs to the search's bound.</p>
 
+<h3><a name="obma"></a>Order-based modal analysis</h3>
+<p>The Fit tab's LSCF on the tracked 1X vectors is, in the field's name, <b>order-based modal analysis</b>
+<cite>janssens-2006</cite>. A machine's run-up is read as a sweep: each order of the speed (1X, 2X, an engine's
+firing order) is a sine sweeping through the modes, its force unmeasured. An order is tracked first, its
+amplitude and phase against the speed, and the tracked order is the input to an operational estimator,
+operational PolyMAX, as <a href="page:oma_page#oma">Operational modal analysis</a> uses on ambient response.</p>
+<p>Why track first. An operational estimator fed a run-up's raw spectra, every order at once, finds peaks where no
+mode is: at the frequencies each order reached as the run ended, where it stopped sweeping and stayed. Those
+<b>end-of-order</b> modes are false, and tracking one order at a time leaves them out
+<cite>sternharz-2020</cite>. This page's run holds its top speed for twenty revolutions; untracked, 1X there would
+be such a peak.</p>
+<p>What it assumes is the page's lesson too: the tracked order is read as if each speed were steady. A fast
+run-up flattens a lightly damped mode's peak and tilts it toward the sweep's direction, so a run-up reads its
+frequency and damping high (<cite>sternharz-2020</cite>, reviewing the published cases), as the worked example's
+half-power does. Slow ramps, both legs, or the swept fit above, which models the sweep, are the ways round it.</p>
+
 <h3><a name="mac"></a>The shape against the speed</h3>
 <p>At each speed the measured vectors across the sensors make a shape, and the complex MAC
 <cite>allemang-brown</cite> says how alike it is to each exact whirl mode <m>c<sub>r</sub></m> at that speed, read
@@ -246,4 +262,4 @@ each other and with the rotor.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
 <notation>meas_probe builder_pedestal rotor_xy meas_vector phi_turn Omega_spin omega_n one_x meas_filter meas_speed meas_times meas_swept zeta U_unbalance bow H builder_af lambda MAC</notation>
-<reading>api-684 lewis-1932 bently-hatch friswell-rotating</reading>
+<reading>api-684 lewis-1932 bently-hatch friswell-rotating di-lorenzo-2017</reading>
