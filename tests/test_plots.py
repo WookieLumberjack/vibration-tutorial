@@ -69,3 +69,15 @@ def test_no_si_prefix_on_percent_degrees_or_decibels(app):
     axis.setLabel("Lift", units="m")
     p.getPlotItem().vb.autoRange()
     assert "(mm)" in axis.labelString()
+
+
+def test_a_downsampled_curve_keeps_a_bucket_a_pixel_column(app):
+    """Peak downsampling keeps each bucket's min and max; pyqtgraph's ~5 buckets a pixel column stroked 2.5 times
+    the segments a wide pen needs (`plot_patches.SAMPLES_PER_PIXEL`)."""
+    import pyqtgraph as pg
+
+    from vib_tutorial.gui import plot_patches
+
+    plot_patches.install()  # as make_app does
+    item = pg.PlotDataItem([0.0, 1.0, 2.0], [0.0, 1.0, 0.0])
+    assert item.opts["autoDownsampleFactor"] == plot_patches.SAMPLES_PER_PIXEL == 1.0

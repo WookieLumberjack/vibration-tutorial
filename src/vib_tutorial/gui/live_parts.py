@@ -1,8 +1,10 @@
 """The Qt parts #478's live pages share (the Single oscillator, Pendulums): drawn from a live run's record.
 
 - `EnergyTab`: the energy balance over the last minute (put in, taken out, the live changes' terms, stored) and the
-  ledger now, by `live_mass.energy_view` (or the page's own, `live_pendulum.energy_view`), its rows in their theme roles' colors; redrawn as the run goes at most
-  every `ENERGY_EVERY` s (its curves move about a pixel in that).
+  ledger now, by `live_mass.energy_view` (or the page's own, `live_pendulum.energy_view`), its rows in their theme roles' colors; its curves
+  redrawn every frame as the run goes (at 12 a second they moved in visible steps), its axes held still by
+  `_fit_ranges` (autoranged, they laid the plot out again each frame: 5 ms a paint, against 3.5), its ledger at most
+  every `LEDGER_EVERY` s (rich text: a rewrite costs about what the curves do).
 - `LoopTab`: the damping laws' Loop & loss tab: the hysteresis loop the run draws over its last cycle beside each
   law's (`damping.loop_view`), an arrowhead at its moving end, and their loss factors against frequency (`damping.loss_view`).
 - `ChangeMarks`: the dashed lines on the time plots where m, k or c changed, touched only when they change.
@@ -30,13 +32,14 @@ from ..view_models.record import SampleBuffer
 from ..view_models.text import fmt
 from .layouts import FlowLayout, ResetButton
 from .lesson import LiveLabel, RunButton, plot
-from .plots import decimate
+from .plots import SteadyRange, decimate
 from .theming import add_legend, mute
 from .transport import speed_text
 
 ENERGY_SECONDS = 60.0  # the Energy tab's window (its ledger is the whole run's)
-ENERGY_EVERY = 1 / 12  # s between the tab's redraws as it runs: 60 s across the plot moves ~a pixel in 0.13 s,
-# so a redraw every frame repainted the same picture (~5 ms a frame on a Retina Mac, and the ledger ~5 more)
+T_HEADROOM = 1.25  # the time axis runs this far past now and steps on only when now passes its end, until the
+# window's full and it scrolls: redrawn every frame, autoranged axes laid the plot out again each time
+LEDGER_EVERY = 1 / 12  # s between the ledger's rewrites as it runs (its rich text cost ~5 ms a rewrite on a Retina Mac)
 SPEEDS = (0.1, 0.25, 0.5, 1.0, 2.0, 5.0)
 ENERGY_TIP = (
     "<p>Where the energy went: what the drive and your hand put in, what the damping took out, what the changes "
@@ -68,10 +71,12 @@ class EnergyTab(QtWidgets.QWidget):
         for item in self.items.values():
             self.plot.addItem(item)
         decimate(self.plot)
+        self.y_range = SteadyRange(self.plot, "y")
+        self._t_shown: tuple[float, float] | None = None  # the time axis's span (T_HEADROOM)
         self.ledger = LiveLabel(wrap=True)  # rewritten each frame: a QLabel laid the page out again each time
         layout.addWidget(self.plot, 1)
         layout.addWidget(self.ledger)
-        self._drawn_at = -math.inf
+        self._ledger_at = -math.inf
         self.apply_theme()
 
     def apply_theme(self) -> None:
@@ -85,12 +90,8 @@ class EnergyTab(QtWidgets.QWidget):
             self.items[name].setPen(pg.mkPen(colour, width=2))
 
     def draw(self, record: SampleBuffer, frame: bool = False) -> None:
-        """The balance and the ledger now, from the run's record; as a `frame` of the run, at most every
-        ENERGY_EVERY s."""
-        now = time.perf_counter()
-        if frame and now - self._drawn_at < ENERGY_EVERY:
-            return
-        self._drawn_at = now
+        """The balance and the ledger now, from the run's record; as a `frame` of the run, the ledger at most every
+        LEDGER_EVERY s."""
         t, y = record.window(ENERGY_SECONDS)
         e = self.balance(t, y)
         if e is None:
@@ -100,6 +101,11 @@ class EnergyTab(QtWidgets.QWidget):
             return
         for name, _ in self.CURVES:
             self.items[name].setData(e.t, getattr(e, name))
+        self._fit_ranges(e)
+        now = time.perf_counter()
+        if frame and now - self._ledger_at < LEDGER_EVERY:
+            return
+        self._ledger_at = now
         rows = "".join(
             f'<tr><td><span style="color:{role(r.role)}">■</span> {r.name}</td>'
             f'<td align="right">&nbsp;{fmt(r.value, "J", smallest="n")}</td></tr>'
@@ -107,6 +113,21 @@ class EnergyTab(QtWidgets.QWidget):
             if r.value != 0 or r.name.startswith("Stored")
         )
         self.ledger.setText(f"<table>{rows}</table><p>{e.text}</p>")
+
+    def _fit_ranges(self, e: EnergyView) -> None:
+        """Time from the window's start to T_HEADROOM past now (scrolling once the window's full), energy by its
+        SteadyRange: a frame moves them only when the curves outgrow them."""
+        if e.t.size < 2:
+            return
+        lo, hi = float(e.t[0]), float(e.t[-1])
+        shown = self._t_shown
+        if shown is None or shown[0] != lo or hi > shown[1] or hi - lo < SteadyRange.SHRINK * (shown[1] - lo):
+            span = max(hi - lo, 1e-9)
+            end = lo + (span if span >= ENERGY_SECONDS * (1 - 1e-6) else min(span * T_HEADROOM, ENERGY_SECONDS))
+            self._t_shown = (lo, end)
+            self.plot.setXRange(lo, end, padding=0)
+        heights = np.concatenate([getattr(e, name) for name, _ in self.CURVES] + [np.zeros(1)])
+        self.y_range.fit(float(np.nanmin(heights)), float(np.nanmax(heights)))
 
 
 LOOP_TIP = (

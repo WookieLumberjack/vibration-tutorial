@@ -48,7 +48,7 @@ from .live_body import LiveMassView
 from .live_page import LivePage
 from .live_parts import ChangeMarks, run_row
 from .notes_view import NotesBrowser
-from .plots import decimate
+from .plots import SteadyRange, decimate
 from .scrub import Scrub
 from .theming import add_legend
 from .transport import Transport
@@ -58,7 +58,9 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "ForcingPage"]
 STRIP_SECONDS = 8.0  # the time plots' window
 PEAK_SECONDS = 3.0  # the body's scale fits the largest swing this recent
 MEASURE_EVERY = 0.25  # s of run between the harmonics' and the pulses' looks
-TAB_EVERY = 0.1  # s of run between the Convolution tab's redraws
+TAB_EVERY = 0.1  # s of run between the Convolution tab's note's rewrites (its plots: every frame)
+TAU_HEADROOM = 1.25  # the Convolution tab's τ axis runs this far past now, from the integral's start, and steps on
+# only when now passes its end: redrawn every frame, an autoranged axis laid both plots out again each time
 SYSTEM_FIELDS = ("mass", "stiffness", "damping")
 WAVE_FIELDS = ("wave", "wave_amplitude", "freq_hz", "duty", "tune")
 GRIPS = {  # the Single oscillator's
@@ -215,6 +217,9 @@ class ForcingPage(QtWidgets.QWidget, LivePage):
             self.conv_plot.addItem(item)
         self.prod = pg.PlotDataItem(fillLevel=0.0)
         self.prod_plot.addItem(self.prod)
+        decimate(self.conv_plot, self.prod_plot)  # the record since the change, drawn every frame as it runs
+        self.conv_y, self.prod_y = SteadyRange(self.conv_plot, "y"), SteadyRange(self.prod_plot, "y")
+        self._tau_shown: tuple[float, float] | None = None  # the τ axis's span (TAU_HEADROOM)
         self.conv_note = note_label()
         convv.addWidget(self.conv_plot, 1)
         convv.addWidget(self.prod_plot, 1)
@@ -594,8 +599,8 @@ class ForcingPage(QtWidgets.QWidget, LivePage):
         self.clock.setText(f"t = {sig(end, 4)} s")
         self.readout.setText(view.drive_note(live))
         self.let_go_button.setEnabled(live.holding())
-        if frame and self.tabs.currentIndex() == view.TAB_CONV and end - self._drawn_at >= TAB_EVERY:
-            self._draw_conv()
+        if frame and self.tabs.currentIndex() == view.TAB_CONV:
+            self._draw_conv(note=end - self._drawn_at >= TAB_EVERY)
         elif frame and self.tabs.currentIndex() == view.TAB_HARM and end - self._drawn_at >= MEASURE_EVERY:
             self._draw_harm()
 
@@ -620,15 +625,36 @@ class ForcingPage(QtWidgets.QWidget, LivePage):
             self._draw_harm()
 
     @coalesce.coalesced
-    def _draw_conv(self, *_: object) -> None:
-        self._drawn_at = self.live.t
+    def _draw_conv(self, *_: object, note: bool = True) -> None:
+        """The Convolution tab's plots, and with `note` its note (a QLabel: rewritten at most every TAB_EVERY s of
+        run as it runs)."""
+        if note:
+            self._drawn_at = self.live.t
         at = self._scrubbed if self._scrubbed is not None and not self.running else None
         v = view.conv_view(lf.convolution(self.live, at), self.live.osc)
         self.conv_f.setData(*v.force)
         self.conv_h.setData(*v.h)
         self.conv_hits.setData(*v.hits)
         self.prod.setData(*v.product)
-        self.conv_note.setText(v.note)
+        self._fit_ranges(v)
+        if note:
+            self.conv_note.setText(v.note)
+
+    def _fit_ranges(self, v: view.ConvView) -> None:
+        """The Convolution tab's axes: τ from the integral's start to TAU_HEADROOM past now, each plot's height by
+        its SteadyRange, so a frame moves them only when the curves outgrow them."""
+        tau = v.force.x
+        if tau.size < 2:
+            return
+        lo, hi = float(tau[0]), float(tau[-1])
+        shown = self._tau_shown
+        if shown is None or shown[0] != lo or hi > shown[1] or hi - lo < SteadyRange.SHRINK * (shown[1] - lo):
+            self._tau_shown = (lo, lo + max(hi - lo, 1e-9) * TAU_HEADROOM)
+            self.conv_plot.setXRange(*self._tau_shown, padding=0)  # the product's plot is linked to it
+        heights = np.concatenate([v.force.y, v.h.y, v.hits.y, [0.0]])
+        self.conv_y.fit(float(np.nanmin(heights)), float(np.nanmax(heights)))
+        product = np.concatenate([v.product.y, [0.0]])
+        self.prod_y.fit(float(np.nanmin(product)), float(np.nanmax(product)))
 
     @coalesce.coalesced
     def _draw_pulse(self, *_: object) -> None:

@@ -89,7 +89,7 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "THEORY_HTML", "TRIALS", "MountsPage"]
 THEORY_HTML = NOTES_HTML
 STRIP_SECONDS = 6.0  # the time plots' window
 RELEASE = 0.005  # m: a mode let go with its farthest corner this far from rest
-FORCE_EVERY = 0.1  # s of run between the Floor force tab's redraws
+FORCE_EVERY = 0.1  # s of run between the Floor force tab's note's rewrites (its plot: every frame)
 TABLE_EVERY = 0.2  # s of run between the modes table's updates while the speed changes
 SPEED_POINT = 0.01  # against the speed: a point lands each time it has moved this fraction
 LAYOUT_FIELDS = (
@@ -675,8 +675,8 @@ class MountsPage(QtWidgets.QWidget, LivePage):
                     set_quietly(button, False)
         self.run_up.setEnabled(self.run_up.isChecked() or live.target < TWO_PI_RPM * self.rpm.value() * (1 - 1e-9))
         self.run_down.setEnabled(self.run_down.isChecked() or live.target > 0)
-        if frame and self.tabs.currentIndex() == TAB_FORCE and end - self._forced_at >= FORCE_EVERY:
-            self._draw_force()
+        if frame and self.tabs.currentIndex() == TAB_FORCE:
+            self._draw_force(note=end - self._forced_at >= FORCE_EVERY)
 
     def _draw_body(self) -> None:
         live = self.live
@@ -761,8 +761,11 @@ class MountsPage(QtWidgets.QWidget, LivePage):
         return rpm, np.column_stack(peaks) if rpm.size else np.empty((0, 5))
 
     @coalesce.coalesced
-    def _draw_force(self, *_: object) -> None:
-        self._forced_at = self.live.t
+    def _draw_force(self, *_: object, note: bool = True) -> None:
+        """The Floor force tab's plot, and with `note` its note (a QLabel: rewritten at most every FORCE_EVERY s of
+        run as it runs)."""
+        if note:
+            self._forced_at = self.live.t
         state = self.practice_state()
         rpm, peaks = self._force_turns()
         v = view.force_view(state, rpm, peaks, state.theory)
@@ -778,4 +781,5 @@ class MountsPage(QtWidgets.QWidget, LivePage):
         self.mode_lines.setData(*v.modes)
         self.force_plot.setXRange(*v.rpm_range, padding=0)
         self.force_plot.setYRange(*v.y_range, padding=0)
-        self.force_note.setText(v.note)
+        if note:
+            self.force_note.setText(v.note)

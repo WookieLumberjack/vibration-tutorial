@@ -59,7 +59,7 @@ from .transport import Transport
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "DerivingPage"]
 
 STRIP_SECONDS = 10.0  # the time plot's window
-CONSTRAINT_EVERY = 0.15  # s between redraws of the Two ways tab's plot while it runs
+CONSTRAINT_EVERY = 0.15  # s between rewrites of the Two ways tab's note while it runs (its plot: every frame)
 TIME_TIP = (
     "<p>The coordinates as it runs, the last 10 s. The disc on the block: the block's x and the disc's travel along "
     "it, s. The double pendulum: each rod's angle, θ₁ and θ₂, with the linear model's from the same release in "
@@ -566,9 +566,10 @@ class DerivingPage(QtWidgets.QWidget, LivePage):
         i = self.tabs.currentIndex()
         if i == view.TAB_TWO_WAYS:
             now = time.perf_counter()
-            if not frame or now - self._constraint_at >= CONSTRAINT_EVERY:
+            note = not frame or now - self._constraint_at >= CONSTRAINT_EVERY
+            if note:
                 self._constraint_at = now
-                self._draw_constraint()
+            self._draw_constraint(note)
         elif i == view.TAB_ENERGY:
             self.energy.draw(live.record, frame)
 
@@ -596,7 +597,9 @@ class DerivingPage(QtWidgets.QWidget, LivePage):
             self.pendulum_view.show(float(z[0]), float(z[1]), ghost, twin)
             self._show_forces(*view.bob_bodies(pl.pendulum, z, held, self.scales, pl.t))
 
-    def _draw_constraint(self) -> None:
+    def _draw_constraint(self, note: bool = True) -> None:
+        """The Two ways tab's plot, and with `note` its note (a QLabel: rewritten at most every CONSTRAINT_EVERY s
+        as it runs)."""
         live = self.live
         t, y = live.record.window(view.CONSTRAINT_SECONDS)
         if self.is_disc:
@@ -612,7 +615,8 @@ class DerivingPage(QtWidgets.QWidget, LivePage):
         self.constraint_plot.setXRange(
             max(0.0, end - view.CONSTRAINT_SECONDS), max(end, view.CONSTRAINT_SECONDS), padding=0
         )
-        self.constraint_note.setText(v.note)
+        if note:
+            self.constraint_note.setText(v.note)
 
     def _show_readout(self) -> None:
         if self.is_disc:
