@@ -14,7 +14,7 @@ def test_active_control_worked_example():
     from vib_tutorial.core import active_control as ac
     from vib_tutorial.core.modal import normal_modes
     from vib_tutorial.core.model import ChainSystem
-    from vib_tutorial.gui.active_control import TRIALS
+    from vib_tutorial.course.active_control_trials import TRIALS
 
     chain = ChainSystem.uniform(4)
     for got, want in zip(TRIALS[0].system().matrices(), chain.matrices(), strict=True):

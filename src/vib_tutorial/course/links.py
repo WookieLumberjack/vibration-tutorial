@@ -667,6 +667,7 @@ NOTES_MODULES = {
     "duffing_page": "duffing_trials",
     "fluid_page": "fluid_trials",
     "self_excited_page": "self_excited_trials",
+    "active_control_page": "active_control_trials",
 }
 
 

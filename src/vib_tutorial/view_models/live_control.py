@@ -42,7 +42,8 @@ What's measured (each lands a point the page keeps):
 - `damping_point(live)`: a tap's ring, every mass's, split into its damped exponentials by one matrix pencil over
   them all (`ring_poles`): each oscillating pole's frequency and ζ, against the gain. Which mode a pole is isn't
   claimed: past the optimum gain the chain's modes are new ones (the actuator pins its mass), and a mode turned
-  overdamped no longer rings. Cut where the actuator first saturates (past it the loop isn't linear).
+  overdamped no longer rings. Only the ring while the loop is linear counts (`_linear_ring`): up to where the
+  actuator first saturates (a loop growing to its limit), or, a hard tap pinning it at once, from where it lets go.
 - `response_measurement(live, out)`: with `SINE` or `FLOOR`, the response at mass `out` over the input (the force,
   or the floor's motion) at the drive, as the recorder measures (`recorder.measure`): a receptance, or a
   transmissibility; `steady` once it's settled.
@@ -440,17 +441,35 @@ class DampingPoint:
     key: Key
 
 
+def _linear_ring(live: LiveControl) -> tuple[np.ndarray, np.ndarray, str]:
+    """The tap's ring while the loop was linear, and how it stands: "free" (the actuator never reached its limit),
+    "grown" (it rang until the actuator reached its limit: the stretch before), "pinned" (it pushes its limit now)
+    or "let go" (pinned at first, by a hard tap: the stretch since it last let go)."""
+    t, y = live.since_change()
+    c = live.control
+    if not (c.on and math.isfinite(c.limit)) or t.size == 0:
+        return t, y, "free"
+    pinned = np.flatnonzero(np.abs(y[:, live.columns["force"]]) >= c.limit * (1 - 1e-12))
+    if pinned.size == 0:
+        return t, y, "free"
+    if pinned[0] >= RING_LEAST:
+        return t[: pinned[0]], y[: pinned[0]], "grown"
+    return t[pinned[-1] + 1 :], y[pinned[-1] + 1 :], "pinned" if live.saturated else "let go"
+
+
 def ring_ready(live: LiveControl) -> bool:
-    """Whether the ring since the tap is long enough to measure: `RING_PERIODS` of mode 1, died away, or (a loop
-    that's unstable) grown to the actuator's limit."""
+    """Whether the ring since the tap is long enough to measure: `RING_PERIODS` of mode 1 or died away while the
+    loop was linear, or (a loop that's unstable) grown to the actuator's limit."""
     if not live.tapped or live.disturbance.kind != TAP:
         return False
-    if live.saturated:
+    t, y, state = _linear_ring(live)
+    if state == "grown":
         return True
+    if state == "pinned" or t.size < 2:
+        return False
     f1 = float(live.system.modes("Hz")[0][0])
-    if live.t - live.changed_at >= RING_PERIODS / max(f1, 1e-3):
+    if t[-1] - t[0] >= RING_PERIODS / max(f1, 1e-3):
         return True
-    t, y = live.since_change()
     if t.size < 64:
         return False
     x = y[:, : live.n]
@@ -488,12 +507,8 @@ def damping_point(live: LiveControl) -> DampingPoint | None:
     a ring."""
     if not live.tapped or live.disturbance.kind != TAP:
         return None
-    t, y = live.since_change()
-    if live.control.on and math.isfinite(live.control.limit):
-        pinned = np.flatnonzero(np.abs(y[:, live.columns["force"]]) >= live.control.limit * (1 - 1e-12))
-        if pinned.size:
-            t, y = t[: pinned[0]], y[: pinned[0]]
-    if t.size < RING_LEAST:
+    t, y, state = _linear_ring(live)
+    if state == "pinned" or t.size < RING_LEAST:
         return None
     s = ring_poles(t, y[:, : live.n])
     return DampingPoint(
@@ -514,17 +529,18 @@ def response_measurement(live: LiveControl, out: int) -> Measurement | None:
     return measure(t, y[:, min(max(out, 0), live.n - 1)], y[:, live.columns["disturbance"]], d.freq, live.changed_at)
 
 
-def exact_response(live: LiveControl, out: int, f: np.ndarray) -> np.ndarray:
-    """The exact steady response at mass `out` over the input at frequencies f (Hz), the loop linear (no limit): the
-    receptance with `SINE` (or `TAP`), the transmissibility with `FLOOR` (the first mass's receptance times the
-    first spring and damper's k₁ + iωc₁)."""
-    ctrl = live.control.controller() if live.control.on else None
-    A, B, Cx = closed_loop(live.system, ctrl, live.tmd)
-    out = min(max(out, 0), live.n - 1)
-    if live.disturbance.kind == FLOOR:
-        k1, c1 = float(live.system.stiffness[0]), float(live.system.damping[0])
+def steady_response(
+    system: ChainSystem, ctrl: Controller | None, tmd: Tmd | None, disturbance: Disturbance, out: int, f: np.ndarray
+) -> np.ndarray:
+    """The exact steady response at mass `out` over the input at frequencies f (Hz), the loop linear (no limit; None:
+    no loop): the receptance with `SINE` (or `TAP`), the transmissibility with `FLOOR` (the first mass's receptance
+    times the first spring and damper's k₁ + iωc₁)."""
+    A, B, Cx = closed_loop(system, ctrl, tmd)
+    out = min(max(out, 0), system.n - 1)
+    if disturbance.kind == FLOOR:
+        k1, c1 = float(system.stiffness[0]), float(system.damping[0])
         return frf(A, B, Cx, out, 0, f) * (k1 + 1j * TWO_PI * np.asarray(f) * c1)
-    return frf(A, B, Cx, out, live.disturbance.mass, f)
+    return frf(A, B, Cx, out, disturbance.mass, f)
 
 
 def free_body(live: LiveControl, scale: ArrowScale | None = None) -> FreeBody:

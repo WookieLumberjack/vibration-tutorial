@@ -10,13 +10,14 @@ import pytest
 
 from vib_tutorial.core.model import ChainSystem
 from vib_tutorial.core.plain import from_plain, to_plain
+from vib_tutorial.view_models.active_control import ControlState
 from vib_tutorial.view_models.chain_state import ChainFields, elements
 from vib_tutorial.view_models.cms import CmsTrial
 from vib_tutorial.view_models.coupling import CouplingTrial
 from vib_tutorial.view_models.random_vibration import RandomState
 from vib_tutorial.view_models.simulation import SimTrial
 
-STATES = (CouplingTrial, CmsTrial, RandomState, SimTrial)
+STATES = (CouplingTrial, CmsTrial, RandomState, SimTrial, ControlState)
 
 
 def odd_chain() -> ChainSystem:

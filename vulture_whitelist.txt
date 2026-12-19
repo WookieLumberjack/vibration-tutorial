@@ -252,13 +252,9 @@ LazyTabs  # unused class (gui/tab_groups.py)
 _.simulate  # unused method (core/self_excited.py)
 simulate  # unused function (core/integration.py, core/random_vibration.py)
 
-# Active control's live model (#478, 1 of 3): what the page, next, binds and lands; tests/test_live_control.py
-# checks each.
-_.set_control  # unused method (view_models/live_control.py)
-_.set_disturbance  # unused method (view_models/live_control.py)
-_.set_absorber  # unused method (view_models/live_control.py)
-_.absorber_x  # unused property (view_models/live_control.py)
-ring_ready  # unused function (view_models/live_control.py)
-damping_point  # unused function (view_models/live_control.py)
-response_measurement  # unused function (view_models/live_control.py)
-exact_response  # unused function (view_models/live_control.py)
+# Estimator.H2: offered by `tuple(Estimator)` (view_models/modal_test.py's ESTIMATORS), never named.
+_.H2  # unused variable (core/measurement.py)
+
+# modal_damping_estimate: the notes' light-gain estimate of each mode's added damping (theory/active_control.html);
+# tests/test_active_control.py and the notes' numbers check it against the exact poles.
+modal_damping_estimate  # unused function (core/active_control.py)

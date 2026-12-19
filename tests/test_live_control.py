@@ -21,13 +21,19 @@ from vib_tutorial.view_models.live_control import (
     Disturbance,
     LiveControl,
     damping_point,
-    exact_response,
     free_body,
     response_measurement,
     ring_ready,
+    steady_response,
 )
 
 CHAIN = ChainSystem.uniform(4)  # 1 kg, 400 N/m, 2 N·s/m: the page's
+
+
+def exact(live: LiveControl, out: int, f: np.ndarray) -> np.ndarray:
+    """The run's exact steady response at mass `out`, the loop as it's set."""
+    ctrl = live.control.controller() if live.control.on else None
+    return steady_response(live.system, ctrl, live.tmd, live.disturbance, out, f)
 
 
 def rung(control: Control) -> LiveControl:
@@ -88,8 +94,8 @@ def test_a_dwell_lands_the_exact_receptance_or_transmissibility(kind):
         if measured is not None and measured.steady:
             break
     assert measured is not None and measured.steady
-    exact = exact_response(live, 3, np.array([1.5]))[0]
-    assert abs(measured.response - exact) < 2e-3 * abs(exact)
+    want = exact(live, 3, np.array([1.5]))[0]
+    assert abs(measured.response - want) < 2e-3 * abs(want)
     assert response_measurement(LiveControl(CHAIN), 3) is None  # a tap has no drive
 
 
@@ -104,7 +110,7 @@ def test_velocity_feedback_against_a_shaking_floor_is_a_skyhook_damper():
     C[0, 0] += g
     w = 2 * np.pi * f
     direct = [np.linalg.solve(K - wk**2 * M + 1j * wk * C, np.eye(4)[0])[3] * (400.0 + 1j * wk * 2.0) for wk in w]
-    assert exact_response(live, 3, f) == pytest.approx(direct, rel=1e-9)
+    assert exact(live, 3, f) == pytest.approx(direct, rel=1e-9)
 
 
 def test_the_actuators_limit_holds_an_unstable_loop_to_a_limit_cycle():
@@ -219,3 +225,17 @@ def test_a_controller_measures_what_the_law_says():
     assert sorted(p.freq_hz for p in oscillating_poles(closed_loop(CHAIN, stiffer)[0])) == pytest.approx(
         sorted(np.sqrt(lam.real) / (2 * np.pi)), abs=0.02
     )
+
+
+def test_a_hard_tap_lands_the_ring_once_the_actuator_lets_go():
+    control = Control(gain=20.0, limit=0.05)  # the tap asks for 1 N: pinned for its first 1.5 s
+    live = LiveControl(CHAIN, control)
+    live.tap(3)
+    live.advance(0.5)
+    assert live.saturated and not ring_ready(live) and damping_point(live) is None
+    live = rung(control)
+    point = damping_point(live)
+    exact = oscillating_poles(closed_loop(CHAIN, control.controller())[0])
+    assert point is not None and not live.saturated
+    assert point.freq_hz == pytest.approx([p.freq_hz for p in exact], abs=1e-3)
+    assert point.zeta == pytest.approx([p.zeta for p in exact], abs=1e-3)

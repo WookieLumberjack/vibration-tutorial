@@ -510,6 +510,12 @@ def _planning(trial: str, tab: str):
     return _live_trial("planning_page", trial, getattr(view, tab))
 
 
+def _control(trial: str, tab: str):
+    from vib_tutorial.view_models import active_control as view
+
+    return _live_trial("active_control_page", trial, getattr(view, tab))
+
+
 def _variability(trial: str, tab: str):
     from vib_tutorial.view_models import variability as view
 
@@ -546,6 +552,12 @@ SCENARIOS = (
         "Self-excited: a square galloping, 20×, Amplitude tab",
         "#478's live section: RK4 steps, the swing measured as it settles",
         _self_excited("Galloping's hysteresis", 20.0),
+    ),
+    Scenario(
+        "Active control: sensor and actuator apart, Root locus tab",
+        "#478's live chain and loop: FOH steps, saturating at the limit, the locus redrawn each frame (#478 Phase 5)",
+        _control("Sensor and actuator apart", "TAB_LOCUS"),
+        seconds=2.5,
     ),
     Scenario(
         "Torsional: the gears' own mode, 1×",
