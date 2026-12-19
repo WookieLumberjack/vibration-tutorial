@@ -25,6 +25,7 @@ from ..core.rotor_builder import (
     Bearing,
     BearingKind,
     Disc,
+    Pedestal,
     Rotor,
     RotorError,
     Seal,
@@ -54,12 +55,6 @@ OVERHUNG = Rotor(
     discs=(DISC_LIBRARY[4].at(0.8),),
     bearings=(SPRINGS, dataclasses.replace(SPRINGS, z=0.6)),
 )
-SOFT_Y = dataclasses.replace(SPRINGS, kxx=4e6, kyy=1e6, cxx=200.0, cyy=200.0)
-ANISOTROPIC = Rotor(
-    uniform(1.0, 0.05, 4, 3),
-    discs=(DISC_LIBRARY[1].at(0.3),),
-    bearings=(SOFT_Y, dataclasses.replace(SOFT_Y, z=1.0)),
-)
 COMPRESSOR = Rotor(
     (
         Section(0.15, 0.06, 0.0, STEEL, 2),
@@ -88,12 +83,18 @@ MAGNETS = Rotor(
     internal=1e-6,
 )
 SEALED = dataclasses.replace(
-    ANISOTROPIC,
+    FREE,
     discs=(DISC_LIBRARY[1].at(0.5),),
     bearings=(SPRINGS, dataclasses.replace(SPRINGS, z=1.0)),
     seals=(Seal(0.25, 2e6, 2e3, 0.5),),
 )
 DAMPED = dataclasses.replace(SPRINGS, cxx=1e4, cyy=1e4)
+HEAVY_PEDESTAL = Pedestal(mx=150.0, my=150.0, kx=2.5e7, ky=1.2e8, cx=1e3, cy=1e3)
+ON_PEDESTALS = dataclasses.replace(  # the pedestals' swing against the rotor meets 1X at 4275 rpm
+    FREE,
+    discs=(DISC_LIBRARY[1].at(0.3),),
+    bearings=tuple(dataclasses.replace(DAMPED, z=z, pedestal=HEAVY_PEDESTAL) for z in (0.0, 1.0)),
+)
 INTERNAL = dataclasses.replace(
     UNIFORM,
     discs=(DISC_LIBRARY[1].at(0.5),),
@@ -102,13 +103,15 @@ INTERNAL = dataclasses.replace(
 )
 
 # The page opens on this (and Defaults puts it back): the uniform shaft with a 300 mm disk at midspan, its
-# unbalance 180 g·mm (about ISO 1940's G 2.5 at 3000 rpm), on springs and dampers, heading for 6000 rpm. Start runs
-# it up through its first critical (2948 rpm), where the disk's whirl peaks, and it settles above it.
+# unbalance 180 g·mm (about ISO 1940's G 2.5 at 3000 rpm), on springs and dampers sitting in pedestals (60 kg on
+# their supports' 10 MN/m sideways and 40 MN/m up), heading for 6000 rpm. Start runs it up through its two first
+# criticals, sideways then up, and past the pedestals' own resonance.
 OPENING_UNBALANCE = 180e-6  # kg·m
+OPENING_PEDESTAL = Pedestal(mx=60.0, my=60.0, kx=1e7, ky=4e7, cx=2e3, cy=2e3)
 OPENING_ROTOR = dataclasses.replace(
     UNIFORM,
     discs=(dataclasses.replace(DISC_LIBRARY[1].at(0.5), unbalance=OPENING_UNBALANCE),),
-    bearings=(DAMPED, dataclasses.replace(DAMPED, z=1.0)),
+    bearings=tuple(dataclasses.replace(DAMPED, z=z, pedestal=OPENING_PEDESTAL) for z in (0.0, 1.0)),
 )
 OPENING = BuilderState(
     "",
@@ -207,17 +210,18 @@ TRIALS = (
         ),
     ),
     BuilderState(
-        "Soft bearings, stiffer across",
-        "Bearings of 4 MN/m sideways and 1 MN/m up, and the 300 mm disk at 0.3 m. At rest the pairs part, each "
-        "into a straight line (whirl ratio 0): 30.58 Hz moving only up and down (the soft way), 45.44 Hz only "
-        "sideways. At 6000 rpm the disk's gyroscopic moment couples the two ways into ellipses: mode 3 (swinging), "
-        "82.29 Hz, whirls backward (−0.20), mode 4, 149.1 Hz, forward (+0.32). The bearing's free body shows its "
-        "springs pushing harder sideways.",
-        ANISOTROPIC,
-        rpm=6000.0,
-        mode=2,
-        tab=TAB_CAMPBELL,
-        picked=("bearing", 0),
+        "A pedestal resonance",
+        "The 300 mm disk at 0.3 m (its unbalance 222 g·mm) on bearings of 20 MN/m and 10 kN·s/m, each in a 150 kg "
+        "pedestal on supports of 25 MN/m sideways and 120 MN/m up, lightly damped (1 kN·s/m), running at 4275 rpm. "
+        "There the pedestals swinging sideways against the rotor, 71.25 Hz, meet 1X: the pedestal under bearing 1 "
+        "whirls 62.7 µm, sideways only, nearly as far as the disk's 81.1 µm, and its free body shows the bearing "
+        "and its support pushing it to and fro. The shaft isn't the trouble: set the supports' kx to 50 MN/m and "
+        "at this speed the disk's whirl falls to 16.6 µm, the pedestal's to 1.78 µm.",
+        ON_PEDESTALS,
+        rpm=4275.0,
+        start=Start.SPEED,
+        tab=TAB_RESPONSE,
+        picked=("pedestal", 0),
     ),
     BuilderState(
         "A stepped compressor rotor",
@@ -469,6 +473,25 @@ def _critical_speed(rng: np.random.Generator) -> Question:
     )
 
 
+def _pedestal_series(rng: np.random.Generator) -> Question:
+    bearing = pick(rng, (10.0, 20.0, 50.0))
+    support = pick(rng, (5.0, 10.0, 20.0, 40.0))
+    k = 1 / (1 / bearing + 1 / support)
+    ped = dataclasses.replace(OPENING_PEDESTAL, kx=support * 1e6)
+    bearings = tuple(dataclasses.replace(b, kxx=bearing * 1e6, pedestal=ped) for b in OPENING_ROTOR.bearings)
+    return Question(
+        f"A bearing of {sig(bearing, 6)} MN/m sideways sits in a pedestal whose support to the ground is "
+        f"{sig(support, 6)} MN/m sideways. Leaving the pedestal's mass out, how stiff is the shaft held sideways "
+        "there, in MN/m?",
+        k,
+        f"The shaft's push goes through the bearing, then the support: two springs in series, so their flexibilities "
+        f"add: 1/k = 1/{sig(bearing, 6)} + 1/{sig(support, 6)}, k = {number(k, 4)} MN/m, softer than either. The "
+        "pedestal's mass, moving with it, lowers the critical further.",
+        unit="MN/m",
+        setup=dict(rotor=dataclasses.replace(OPENING_ROTOR, bearings=bearings), picked=("pedestal", 0)),
+    )
+
+
 def _backward(rng: np.random.Generator) -> Question:
     return Question(
         "The overhung fan on round bearings has criticals at 4091 rpm (backward), 5480 rpm (forward) and 9507 "
@@ -569,6 +592,7 @@ PROBLEMS = tuple(
         ("log-dec", "The log decrement", "stability", "Stability", _log_dec),
         ("critical", "A critical speed", "campbell", "The Campbell diagram", _critical_speed),
         ("backward", "Predict: a backward critical", "unbalance", "The unbalance response", _backward),
+        ("pedestal-series", "A bearing in a pedestal", "bearings", "Bearings", _pedestal_series),
         ("internal", "Predict: internal damping", "internal", "Internal damping", _internal),
         ("swirl-brake", "Spec: a swirl brake", "stability", "Stability", _swirl_brake_spec),
     )

@@ -83,7 +83,7 @@ def test_the_3d_view_trails_each_nodes_orbit():
     assert run is not None
     run.advance(0.5)
     w = v.whirl_view(run)
-    assert w is not None and len(w.orbits) == OVERHUNG.nodes.size
+    assert w is not None and len(w.orbits) == OVERHUNG.points
     assert max(float(np.abs(o).max()) for o in w.orbits) <= v.WHIRL + 1e-12
     assert all(len(o) <= v.ORBIT_POINTS for o in w.orbits)  # every k-th sample: a stiff rotor steps short
     assert np.allclose(w.orbits[0][-1], w.q[[0, 2]])  # ending on the motion now

@@ -136,8 +136,9 @@ def test_the_worked_examples_hand_and_the_live_run():
 
 
 def test_the_worked_example_on_the_opening_rotor():
-    """The rotor the page opens on: its disk, its critical speed by Jeffcott's estimate and by the page, the steady
-    unbalance response at and far above it, and the run up at 500 rpm/s (its peak, and where it settles)."""
+    """The rotor the page opens on, its bearings in pedestals: its disk, its two first criticals by Jeffcott's
+    estimate with the pedestals held, then with their mass (two masses), the pedestals' rocking, the steady
+    unbalance response, and the run up at 500 rpm/s (its peak, and where it settles)."""
     import numpy as np
 
     from vib_tutorial.core import rotor_builder as rb
@@ -148,6 +149,8 @@ def test_the_worked_example_on_the_opening_rotor():
     rotor = OPENING.rotor
     disc = rotor.discs[0]
     b = rotor.bearings[0]
+    ped = b.pedestal
+    assert ped is not None and all(x.pedestal == ped for x in rotor.bearings)
     assert (OPENING.rpm, OPENING.ramp, OPENING.start, disc.z, disc.diameter, disc.thickness) == (
         6000.0,
         500.0,
@@ -157,52 +160,88 @@ def test_the_worked_example_on_the_opening_rotor():
         0.04,
     )
     assert (b.kxx, b.kyy, b.cxx, b.cyy) == (2e7, 2e7, 1e4, 1e4) and OPENING_UNBALANCE == disc.unbalance == 180e-6
+    assert (ped.mx, ped.my, ped.kx, ped.ky, ped.cx, ped.cy) == (60.0, 60.0, 1e7, 4e7, 2e3, 2e3)
     assert round(disc.mass, 2) == quoted("rotor_builder", "22.20")
-    assert v.summary(rotor, 0.0).startswith("4 sections, 1 disk, 2 bearings, 0 seals: 13 nodes, 52 DOFs, 37.61 kg")
+    assert v.summary(rotor, 0.0).startswith(
+        "4 sections, 1 disk, 2 bearings, 2 pedestals, 0 seals: 13 nodes, 56 DOFs, 37.61 kg"
+    )
     quoted("rotor_builder", "37.61")
     rows = v.mode_rows(rotor, 0.0)
-    assert float(rows[0][1]) == float(rows[1][1]) == quoted("rotor_builder", "49.11")
-    assert float(rows[0][2].removesuffix(" %")) == quoted("rotor_builder", "0.623 %")
+    assert [float(r[1]) for r in rows[:4]] == [
+        quoted("rotor_builder", "43.07"),
+        quoted("rotor_builder", "47.97"),
+        quoted("rotor_builder", "63.37"),
+        quoted("rotor_builder", "73.15"),
+    ]
+    assert all(r[4] == "straight" for r in rows[:4])
+    assert float(rows[0][2].removesuffix(" %")) == quoted("rotor_builder", "1.32 %")
+    assert float(rows[1][2].removesuffix(" %")) == quoted("rotor_builder", "0.622 %")
     asm = rb.assemble(rotor)
-    zeta = float(rb.modes(asm, 0.0).zeta[0])
-    # Jeffcott's estimate: the shaft at midspan in series with the two springs side by side; the disk and 17/35
-    # of the shaft
+    m0 = rb.modes(asm, 0.0)
+    xs, ys = rotor.translations()
+    assert np.abs(m0.shapes[ys, 0]).max() < 1e-9 and np.abs(m0.shapes[xs, 1]).max() < 1e-9  # sideways, then up
+    zeta = float(m0.zeta[1])
+    # Jeffcott's estimate, the pedestals' mass left out: each bearing in series with its support
     s = rotor.sections[0]
     mat = s.material
     shaft = 1 / (1 / (48 * mat.E * s.inertia) + 1 / (4 * s.kappa * mat.G * s.area))
     assert round(shaft / 1e6, 3) == quoted("rotor_builder", "3.076")
-    k = 1 / (1 / shaft + 1 / (b.kxx + b.kxx))
-    assert round(k / 1e6, 3) == quoted("rotor_builder", "2.856")
     share = 17 / 35 * mat.rho * s.area * rotor.length
     m = disc.mass + share
     assert round(share, 2) == quoted("rotor_builder", "7.49") and round(m, 2) == quoted("rotor_builder", "29.68")
-    f = math.sqrt(k / m) / (2 * math.pi)
-    assert round(f, 2) == quoted("rotor_builder", "49.37") and round(60 * f) == 2962
-    critical = next(c.rpm for c in sweep(asm, OPENING.top_rpm).criticals if c.forward)
-    assert round(critical) == 2948
-    # the steady response: its peak, and far above
+    one = [1 / (1 / b.kxx + 1 / k) for k in (ped.kx, ped.ky)]
+    assert [round(k / 1e6, 2) for k in one] == [quoted("rotor_builder", "6.67"), quoted("rotor_builder", "13.33")]
+    held = [1 / (1 / shaft + 1 / (2 * k)) for k in one]
+    assert [round(k / 1e6, 3) for k in held] == [quoted("rotor_builder", "2.499"), quoted("rotor_builder", "2.758")]
+    f_held = [math.sqrt(k / m) / (2 * math.pi) for k in held]
+    assert [round(f, 2) for f in f_held] == [quoted("rotor_builder", "46.18"), quoted("rotor_builder", "48.51")]
+    assert round(100 * (f_held[0] / m0.hz[0] - 1)) == quoted("rotor_builder", "7 %")
+    criticals = sweep(asm, OPENING.top_rpm).criticals
+    assert [round(c.rpm) for c in criticals[:2]] == [2584, 2878]
+    # two masses: the rotor on the shaft and bearings, the pedestals on their supports
+    k1 = 1 / (1 / shaft + 1 / (2 * b.kxx))
+    assert round(k1 / 1e6, 3) == quoted("rotor_builder", "2.856")
+    m2 = ped.mx + ped.my
+
+    def two(K: float) -> np.ndarray:
+        w2 = np.linalg.eigvals(np.linalg.solve(np.diag([m, m2]), np.array([[k1, -k1], [-k1, k1 + K]]))).real
+        return np.sqrt(np.sort(w2)) / (2 * math.pi)
+
+    side, up = two(2 * ped.kx), two(2 * ped.ky)
+    assert [round(f, 2) for f in (side[0], up[0], side[1])] == [
+        quoted("rotor_builder", "43.93"),
+        quoted("rotor_builder", "48.38"),
+        quoted("rotor_builder", "73.02"),
+    ]
+    assert abs(side[0] / m0.hz[0] - 1) < quoted("rotor_builder", "2 %") / 100 and abs(up[0] / m0.hz[1] - 1) < 0.02
+    # the rocking mode: the pedestals and the shaft turning about midspan
+    arm = rotor.bearings[1].z - disc.z  # each pedestal from the middle
+    assert arm == disc.z - b.z == quoted("rotor_builder", "0.5")
+    inertia = 2 * ped.mx * arm**2 + mat.rho * s.area * rotor.length**3 / 12 + disc.id
+    assert round(inertia, 2) == quoted("rotor_builder", "31.41")
+    turn = 2 * ped.kx * arm**2
+    assert round(math.sqrt(turn / inertia) / (2 * math.pi), 2) == quoted("rotor_builder", "63.50")
+    # the steady response: its peaks, and at speed
     curve = v.steady(rotor, OPENING.top_rpm)  # the Response tab's own speeds
     assert not isinstance(curve, str)
     rpm, Q = curve
     node = rotor.node_at(0.5)
-    size = v.orbit(Q[1:], node)
-    rpm = rpm[1:]
-    assert round(OPENING_UNBALANCE / (2 * zeta * m) * 1e6) == 486
-    assert (
-        round(float(size.max()) * 1e6, 1) == quoted("rotor_builder", "480.3")
-        and round(float(rpm[np.argmax(size)])) == 2948
-    )
-    assert round(OPENING_UNBALANCE / m * 1e6, 2) == quoted("rotor_builder", "6.06")
-    r = 6000.0 / critical
-    assert round(r, 2) == quoted("rotor_builder", "2.04")
-    assert round(OPENING_UNBALANCE / m * r * r / (r * r - 1) * 1e6, 2) == quoted("rotor_builder", "7.99")
+    size, rpm = v.orbit(Q[1:], node), rpm[1:]
+    peaks = [i for i in range(1, len(size) - 1) if size[i] > size[i - 1] and size[i] >= size[i + 1]]
+    assert round(OPENING_UNBALANCE / (2 * zeta * m) * 1e6) == 488
+    assert [round(float(size[i]) * 1e6, 2) for i in peaks[:3]] == [
+        pytest.approx(quoted("rotor_builder", "185.8"), abs=0.05),
+        pytest.approx(quoted("rotor_builder", "477.0"), abs=0.05),
+        quoted("rotor_builder", "22.72"),
+    ]
+    assert [round(float(rpm[i])) for i in peaks[:3]] == [2586, 2878, 4424]
     at_speed = float(v.orbit(unbalance_response(asm, np.array([6000.0])), node)[0])
-    assert round(at_speed * 1e6, 2) == quoted("rotor_builder", "7.88")
+    assert round(at_speed * 1e6, 2) == quoted("rotor_builder", "8.39")
     # the run up: too fast to reach the steady peak
     ramp = OPENING.ramp * 2 * math.pi / 60
-    wc = critical * 2 * math.pi / 60
+    wc = m0.hz[1] * 2 * math.pi
     assert round(ramp, 2) == quoted("rotor_builder", "52.36")
-    assert round(1 / (zeta * wc), 2) == quoted("rotor_builder", "0.52") and round(2 * zeta * wc / ramp, 2) == quoted(
+    assert round(1 / (zeta * wc), 2) == quoted("rotor_builder", "0.53") and round(2 * zeta * wc / ramp, 2) == quoted(
         "rotor_builder", "0.07"
     )
     run = v.live(OPENING)
@@ -213,5 +252,5 @@ def test_the_worked_example_on_the_opening_rotor():
         swing = math.hypot(run.q[4 * node], run.q[4 * node + 2])
         if swing > peak:
             peak, at = swing, run.rpm
-    assert round(peak * 1e6) == 250 and round(at) == 3075 and not run.tripped
+    assert round(peak * 1e6) == 220 and round(at) == 2965 and not run.tripped
     assert v.recent_reach(run) == pytest.approx(at_speed, rel=0.01)  # settled on the steady curve

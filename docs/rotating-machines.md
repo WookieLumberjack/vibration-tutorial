@@ -168,7 +168,8 @@ film tab's point lands on the short bearing's locus.
 Build a rotor the way the Frame builder builds a frame, from parts, and run it. A shaft of sections (each a
 solid or hollow tube of steel, aluminum or titanium, cut into beam elements), disks from a library or by their
 mass and inertias, each with its unbalance, bearings (springs and dampers, cross-coupled or stiffer one way
-than the other; a plain journal bearing's oil film; or an active magnetic bearing under PID control) and seals
+than the other; a plain journal bearing's oil film; or an active magnetic bearing under PID control), each on
+the ground or in a pedestal (a mass of its own on springs and dampers, sideways and up apart), and seals
 (a direct stiffness and damping, and the cross-coupling λΩc of their swirling fluid). Click the side view to
 cut a section or put a part on the shaft, drag a part along it, and edit the picked one on the left. Each
 shaft element is a rotating Timoshenko beam (or Euler–Bernoulli's), and every change assembles M, C(Ω), G and
@@ -176,11 +177,12 @@ K(Ω) again.
 
 The rotor runs live, stepped in a Ritz basis of its lowest modes and the run's own shape, heading for the
 speed you set at the ramp's rate: start it and it runs up through its criticals. It opens on a steel shaft with
-an unbalanced 300 mm disk at midspan, on springs and dampers, heading for 6000 rpm: Start runs it up through its
-first critical, where the disk's whirl peaks, and its dots climb the steady curve on the Response tab. The side view bends as it
+an unbalanced 300 mm disk at midspan, its bearings in pedestals softer sideways than up, heading for 6000 rpm:
+Start runs it up through its first critical split in two, sideways and up, and past the pedestals' own resonance,
+its dots climbing the steady curve on the Response tab. The side view bends as it
 runs, magnified, its shaft shaded by its bending moment and each bearing's push an arrow; beside it the run
 in 3D, every node's orbit trailed, and the picked part cut free (a disk's unbalance, the shaft's push and its
-gyroscopic moment; a bearing's or a seal's spring and damper). Take the Hand and pull the shaft or tap it,
+gyroscopic moment; a bearing's or a seal's spring and damper; a pedestal's bearing and support). Take the Hand and pull the shaft or tap it,
 or click a row of the modes to set it whirling in one; change a value as it runs and the motion carries on,
 while a part added, moved or removed stops it at rest.
 

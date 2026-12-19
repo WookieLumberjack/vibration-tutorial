@@ -298,6 +298,15 @@ class Rotor:
     def parts(self, kind: str) -> tuple:
         return {"disc": self.discs, "bearing": self.bearings, "seal": self.seals}[kind]
 
+    def holds(self, selection: Selection) -> bool:
+        """Whether the section or part `selection` names is on it (a pedestal: its bearing is, and on one)."""
+        kind, i = selection
+        if kind == "section":
+            return 0 <= i < len(self.sections)
+        if kind == "pedestal":
+            return 0 <= i < len(self.bearings) and self.bearings[i].pedestal is not None
+        return 0 <= i < len(self.parts(kind))
+
     @property
     def mass(self) -> float:
         return float(sum(s.mass for s in self.sections) + sum(d.mass for d in self.discs))

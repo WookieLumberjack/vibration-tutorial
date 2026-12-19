@@ -2,7 +2,7 @@
 spin it up through its criticals, push and tap it, change it as it runs.
 
 Left: the selected part's properties (a section's length, diameters, material and elements; a disk from the library
-or by its mass and inertias, and its unbalance; a bearing's springs and dampers, oil film or magnet; a seal's
+or by its mass and inertias, and its unbalance; a bearing's springs and dampers, oil film or magnet, and the pedestal it may sit in; a seal's
 stiffness, damping and swirl), the model (beam theory, horizontal or vertical, internal damping) and the run (the
 speed it heads for and the ramp, the sweeps' top speed, the node the Response tab plots, the matrix shown); then
 Things to try and the challenges (#478's page standard: the system first). Center: the tools (the Hand pushes and taps; the others build), the side view, bending as it runs
@@ -46,6 +46,7 @@ from ..core.rotor_builder import (
     Bearing,
     BearingKind,
     Disc,
+    Pedestal,
     Rotor,
     Seal,
     Section,
@@ -147,6 +148,16 @@ TIPS = {
     "kyx": "<p>Cross-coupled stiffness: f<sub>y</sub> = −k<sub>yx</sub> x.</p>",
     "cxx": "<p>The bearing's damping along x.</p>",
     "cyy": "<p>The bearing's damping along y.</p>",
+    "pedestal": "<p>Sit the bearing in a pedestal: a block of its own mass on springs and dampers to the ground, so "
+    "the bearing works across the gap between the journal and the pedestal, and the pedestal moves too. Click "
+    "its block under the bearing to see its forces. Adding or removing one stops the run.</p>",
+    "ped_mx": "<p>The pedestal's mass moving sideways (x): its effective mass that way, which a frame under it may "
+    "make larger than up.</p>",
+    "ped_my": "<p>The pedestal's mass moving up and down (y).</p>",
+    "ped_kx": "<p>The pedestal's support stiffness to the ground sideways: usually the softer way.</p>",
+    "ped_ky": "<p>The pedestal's support stiffness to the ground up and down.</p>",
+    "ped_cx": "<p>The pedestal's support damping sideways.</p>",
+    "ped_cy": "<p>The pedestal's support damping up and down.</p>",
     "film_length": "<p>The oil film's axial length L<sub>b</sub>.</p>",
     "film_diameter": "<p>The journal's diameter D<sub>b</sub> (the shaft's, where it sits).</p>",
     "clearance": "<p>The radial clearance c<sub>r</sub> between the journal and its bearing.</p>",
@@ -196,7 +207,8 @@ FORCES_TIP = (
     "<p>The picked part cut free, seen along the shaft (x right, y up, spinning counterclockwise). A disk: its "
     "unbalance's pull, turning with it (the dot is the heavy spot), the shaft's push on it, the hand's, and their "
     "sum, its mass times its acceleration; its gyroscopic moment listed under them. A bearing or a seal: its "
-    "spring's and its damper's push on the shaft (and a magnet's controller's), and their sum.</p>"
+    "spring's and its damper's push on the shaft (and a magnet's controller's), and their sum. A pedestal: the "
+    "bearing's push on it, its support's spring and damper, and their sum, its m a.</p>"
 )
 
 
@@ -267,6 +279,17 @@ class Properties(QtWidgets.QGroupBox):
         self.ki = b.number("ki:", 0.0, 1e9, 35000.0, 0, " A/(m·s)", TIPS["ki"])
         self.kd = b.number("kd:", 0.0, 1e5, 5.0, 2, " A·s/m", TIPS["kd"])
         self.amplifier = b.number("Amplifier:", 1.0, 1e5, 1000.0, 0, " Hz", TIPS["amplifier"])
+        self.on_pedestal = QtWidgets.QCheckBox("On a pedestal")
+        self.on_pedestal.setToolTip(TIPS["pedestal"])
+        self.on_pedestal.setAccessibleName("On a pedestal")
+        b.row(self.on_pedestal)
+        self.ped_mx = b.number("Pedestal mx:", 0.001, 1e5, 100.0, 1, " kg", TIPS["ped_mx"])
+        self.ped_my = b.number("Pedestal my:", 0.001, 1e5, 100.0, 1, " kg", TIPS["ped_my"])
+        self.ped_kx = b.number("Support kx:", 0.001, 1e6, 20.0, 3, " MN/m", TIPS["ped_kx"])
+        self.ped_ky = b.number("Support ky:", 0.001, 1e6, 50.0, 3, " MN/m", TIPS["ped_ky"])
+        self.ped_cx = b.number("Support cx:", 0.0, 1e6, 5.0, 3, " kN·s/m", TIPS["ped_cx"])
+        self.ped_cy = b.number("Support cy:", 0.0, 1e6, 5.0, 3, " kN·s/m", TIPS["ped_cy"])
+        self.pedestal_rows = (self.ped_mx, self.ped_my, self.ped_kx, self.ped_ky, self.ped_cx, self.ped_cy)
         self.bearing_info = note_label()
         b.row(self.bearing_info)
         v.addWidget(self.bearing)
@@ -305,6 +328,10 @@ class Properties(QtWidgets.QGroupBox):
         ):
             for box in rows:
                 self.bearing.form.setRowVisible(box, on)
+
+    def show_pedestal(self, on: bool) -> None:
+        for box in self.pedestal_rows:
+            self.bearing.form.setRowVisible(box, on)
 
 
 # ------------------------------------------------------------------ the page
@@ -367,9 +394,10 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
         for box in (p.disc_z, p.disc_mass, p.ip, p.id, p.diameter, p.thickness, p.unbalance, p.heavy):
             box.editingFinished.connect(self._on_disc_box)
         p.library.currentIndexChanged.connect(self._on_library)
-        for box in (p.bearing_z, *p.spring_rows, *p.film_rows, *p.magnet_rows):
+        for box in (p.bearing_z, *p.spring_rows, *p.film_rows, *p.magnet_rows, *p.pedestal_rows):
             box.editingFinished.connect(self._on_bearing_box)
         p.bearing_kind.currentIndexChanged.connect(self._on_bearing_box)
+        p.on_pedestal.toggled.connect(self._on_bearing_box)
         for box in (p.seal_z, p.seal_k, p.seal_c, p.swirl, p.seal_mass):
             box.editingFinished.connect(self._on_seal_box)
         p.remove.clicked.connect(weak.slot(self, lambda self: self.canvas.delete_selected()))
@@ -640,10 +668,8 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
         if record and rotor != self.rotor:
             self.edits.record(self.rotor)
         picked = selection if selection is not None else self.state.picked
-        if picked is not None:
-            kind, i = picked
-            if i >= (len(rotor.sections) if kind == "section" else len(rotor.parts(kind))):
-                picked = None
+        if picked is not None and not rotor.holds(picked):
+            picked = None
         self.state = self.state.with_(rotor=rotor, picked=picked)
         self._stale()
         if isinstance(view.solved(rotor), str):
@@ -670,10 +696,8 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
         set_quietly(self.theory, THEORIES.index(r.theory))
         set_quietly(self.gravity, 0 if r.gravity else 1)
         set_quietly(self.internal, r.internal * 1e6)
-        if selection is not None:
-            kind, i = selection
-            if i >= (len(r.sections) if kind == "section" else len(r.parts(kind))):
-                selection = None
+        if selection is not None and not r.holds(selection):
+            selection = None
         self.canvas.selection = selection
         self.canvas.set_rotor(r, fit=fit)
         self.whirl.set_rotor(r)
@@ -822,9 +846,10 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
         self._set_rotor(self.rotor.replace_part("disc", i, d), selection=("disc", i), fit=False)
 
     def _on_bearing_box(self) -> None:
-        i = self._selected("bearing")
-        if i is None:
+        sel = self.canvas.selection
+        if sel is None or sel[0] not in ("bearing", "pedestal"):
             return
+        i = sel[1]
         p = self.props
         old = self.rotor.bearings[i]
         kind = BEARING_KINDS[p.bearing_kind.currentIndex()]
@@ -861,13 +886,24 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
             p.cyy.value() * 1e3,
             film,
             magnet,
+            Pedestal(
+                p.ped_mx.value(),
+                p.ped_my.value(),
+                p.ped_kx.value() * 1e6,
+                p.ped_ky.value() * 1e6,
+                p.ped_cx.value() * 1e3,
+                p.ped_cy.value() * 1e3,
+            )
+            if p.on_pedestal.isChecked()
+            else None,
         )
         if b != old:
             other = self.rotor.part_at("bearing", z)
             if other is not None and other != i:  # two bearings can't share a place
                 b = dataclasses.replace(b, z=old.z)
-            self.canvas.template["bearing"] = b
-            self._set_rotor(self.rotor.replace_part("bearing", i, b), selection=("bearing", i), fit=False)
+            self.canvas.template["bearing"] = dataclasses.replace(b, pedestal=None)  # a new one goes on the ground
+            picked = sel if b.pedestal is not None else ("bearing", i)
+            self._set_rotor(self.rotor.replace_part("bearing", i, b), selection=picked, fit=False)
 
     def _on_seal_box(self) -> None:
         i = self._selected("seal")
@@ -932,8 +968,9 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
                 set_quietly(box, value)
             p.disc.setTitle(f"Disk {i + 1}")
             p.show_form(p.disc)
-        elif kind == "bearing":
+        elif kind in ("bearing", "pedestal"):
             b = self.rotor.bearings[i]
+            ped = b.pedestal if b.pedestal is not None else Pedestal()
             for box, value in (
                 (p.bearing_z, b.z),
                 (p.bearing_kind, BEARING_KINDS.index(b.kind)),
@@ -953,11 +990,19 @@ class RotorBuilderPage(QtWidgets.QWidget, LivePage):
                 (p.ki, b.magnet.ki),
                 (p.kd, b.magnet.kd),
                 (p.amplifier, b.magnet.amplifier_hz),
+                (p.ped_mx, ped.mx),
+                (p.ped_my, ped.my),
+                (p.ped_kx, ped.kx / 1e6),
+                (p.ped_ky, ped.ky / 1e6),
+                (p.ped_cx, ped.cx / 1e3),
+                (p.ped_cy, ped.cy / 1e3),
             ):
                 set_quietly(box, value)
+            set_quietly(p.on_pedestal, b.pedestal is not None)
             p.show_kind(b.kind)
+            p.show_pedestal(b.pedestal is not None)
             p.bearing_info.setText(self._bearing_info(i))
-            p.bearing.setTitle(f"Bearing {i + 1}")
+            p.bearing.setTitle(f"Bearing {i + 1}" + (" and its pedestal" if b.pedestal is not None else ""))
             p.show_form(p.bearing)
         else:
             seal = self.rotor.seals[i]
