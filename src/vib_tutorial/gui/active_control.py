@@ -22,10 +22,11 @@ from ..core.active_control import (
     max_real,
     modal_damping_estimate,
     oscillating_poles,
+    poles,
+    root_locus,
     skyhook,
     tmd_for,
     tracked_damping,
-    undamped_modes,
 )
 from ..core.model import ChainSystem
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, kept, number, pick
@@ -240,7 +241,7 @@ def _modal_estimate(rng: np.random.Generator) -> Question:
     a = int(pick(rng, (1, 2, 4)))
     r = int(pick(rng, (1, 2, 3, 4)))
     g = pick(rng, (0.5, 1, 2, 5))
-    w, phi = undamped_modes(ChainSystem.uniform(4))
+    w, phi = ChainSystem.uniform(4).modes("rad/s")
     f, shape = round(float(w[r - 1]) / TWO_PI, 3), round(abs(float(phi[a - 1, r - 1])), 3)
     dz = g * shape * shape / (2 * TWO_PI * f)
     return Question(
@@ -258,7 +259,7 @@ def _modal_estimate(rng: np.random.Generator) -> Question:
 def _spillover(rng: np.random.Generator) -> Question:
     sensor = int(pick(rng, (1, 2)))
     g = pick(rng, (2, 5, 10, 20))
-    w, phi = undamped_modes(ChainSystem.uniform(4))
+    w, phi = ChainSystem.uniform(4).modes("rad/s")
     f = round(float(w[1]) / TWO_PI, 3)
     ps, pa = round(float(phi[sensor - 1, 1]), 3), round(float(phi[3, 1]), 3)
     loss = -g * ps * pa / (2 * TWO_PI * f)
@@ -730,7 +731,7 @@ class ActiveControlPage(QtWidgets.QWidget):
         s = self.system
         ctrl = self.controller()
         self.ratio.setEnabled(self.tmd.isChecked())
-        w, _ = undamped_modes(s)
+        w, _ = s.modes("rad/s")
         top = 2.0 * float(w[-1]) / (2 * np.pi) if w[-1] > 0 else 10.0
         bottom = max(0.2 * float(w[w > 1e-6][0]) / (2 * np.pi), 1e-3) if np.any(w > 1e-6) else 0.05
         f = np.geomspace(bottom, top, 1500)
@@ -789,24 +790,17 @@ class ActiveControlPage(QtWidgets.QWidget):
         s = self.system
         ctrl = self.controller()
         if i == TAB_LOCUS:
-            roots = []
-            for g in GAINS:
-                lam = np.linalg.eigvals(closed_loop(s, self.controller(float(g)))[0])
-                roots.append(lam[lam.imag >= 0])
-            pts = np.concatenate(roots)
+            pts, gains = root_locus(s, ctrl, GAINS)  # each point's gain, for the dots dragged along it
             self.locus_items.setData(pts.real, pts.imag / (2 * np.pi))
-            gains = np.repeat(GAINS, [len(r) for r in roots])  # each point's gain, for the dots dragged along it
-            lam0 = np.linalg.eigvals(closed_loop(s, None)[0])
-            lam0 = lam0[lam0.imag >= 0]
+            lam0 = poles(closed_loop(s, None)[0])
             self.locus_open.setData(lam0.real, lam0.imag / (2 * np.pi))
-            lam = np.linalg.eigvals(closed_loop(s, ctrl)[0])
-            lam = lam[lam.imag >= 0]
+            lam = poles(closed_loop(s, ctrl)[0])
             for j, dot in enumerate(self.locus_now):
                 dot.setVisible(j < len(lam))
                 dot.set_path(pts.real, pts.imag / (2 * np.pi), gains)
                 if j < len(lam):
                     dot.place(float(lam[j].real), float(lam[j].imag) / (2 * np.pi), ctrl.gain)
-            w = undamped_modes(s)[0]
+            w = s.modes("rad/s")[0]
             fmax = float(w[-1]) / (2 * np.pi) * 1.3
             reals = pts.real[np.abs(pts.real) < 5 * fmax * 2 * np.pi]
             self.locus_plot.setXRange(
