@@ -46,8 +46,9 @@ keep a dense dashed curve at 1 px: the integration page's dashed closed form at 
 Samples a pixel. A long curve's peak downsampling (`plots.decimate`) keeps each bucket's min and max, and
 pyqtgraph sizes its buckets to keep ~5 samples a pixel column, so a wide pen stroked ~10 segments a column where
 2 cover the same pixels: the Single oscillator's Energy plot (four 2 px curves, 12,000 samples in 467 px) took
-4.5 ms a paint, 1.7 ms at a bucket a column, with the same picture (#478, its every-frame redraw). Every curve
-starts at `SAMPLES_PER_PIXEL` (`_plot_data_init`).
+4.5 ms a paint, 1.7 ms at a bucket a column, with the same picture at 1x (#478, its every-frame redraw). At a
+Retina display's 2x a bucket a logical column is half a device pixel's, and the curves looked coarser on the Mac;
+two (a bucket a device pixel there) took 2.3 ms. Every curve starts at `SAMPLES_PER_PIXEL` (`_sampled_init`).
 
 Empty legends. A legend with no entries yet (a page that adds them once it has something to show) drew an empty
 box over its plot: it draws nothing until it has one (`_paint_legend`).
@@ -63,7 +64,8 @@ from ..course import style
 
 PIXMAP_CACHE_MB = 96  # QPixmapCache's limit: held curves' pixmaps (see the module's docstring)
 
-SAMPLES_PER_PIXEL = 1.0  # a downsampled curve's buckets a pixel column, each its min and max (pyqtgraph's is 5)
+SAMPLES_PER_PIXEL = 2.0  # a downsampled curve's buckets a (logical) pixel column, each its min and max (pyqtgraph's
+# is 5): one a device pixel at a Retina display's 2x, where one a logical pixel looked coarser
 
 GRID_Z = -200.0  # below the ViewBox (z -100): the grid goes under the data
 AXIS_Z = 0.5  # pyqtgraph's own
