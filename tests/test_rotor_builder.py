@@ -180,7 +180,8 @@ def _cases() -> dict:
         ("A disk off center", rt.QUARTER_DISC, 3000.0, 12000.0),
         ("An overhung fan", rt.OVERHUNG, 3000.0, 12000.0),
         ("Free: no bearings", rt.FREE, 3000.0, 12000.0),
-        ("Soft bearings, stiffer across", rt.ANISOTROPIC, 6000.0, 12000.0),
+        ("A pedestal resonance", rt.ON_PEDESTALS, 4275.0, 9000.0),
+        ("The opening rotor, on pedestals", rt.OPENING_ROTOR, 3000.0, 12000.0),
         ("A stepped compressor rotor", rt.COMPRESSOR, 6000.0, 12000.0),
         ("Oil-film bearings", rt.FILMS, 3000.0, 12000.0),
         ("Magnetic bearings", rt.MAGNETS, 0.0, 12000.0),
@@ -440,15 +441,33 @@ def test_trials():
     assert m.hz[0] == pytest.approx(0.19, abs=0.005) and m.whirl[0] > 0.99
     assert 1.5 * 0.05**2 == pytest.approx(quoted("rotor_builder", "0.00375"))  # the notes' nutation too (audit A4)
 
-    name = "Soft bearings, stiffer across"
-    _, m = at(name, 0.0)
-    assert m.hz[:2] == pytest.approx([30.58, 45.44], abs=0.005) and np.abs(m.whirl[:2]).max() < 1e-6
-    q = m.shapes[:, 0]
-    assert np.abs(q[0::4]).max() < 1e-6 * np.abs(q[2::4]).max()  # 30.58 Hz: up and down only
+    name = "A pedestal resonance"
+    trial = next(t for t in TRIALS if t.name == name)
+    rotor = trial.rotor
+    assert trial.picked == ("pedestal", 0) and trial.rpm == 4275.0
+    ped, disc = rotor.bearings[0].pedestal, rotor.discs[0]
+    assert ped is not None and (ped.mx, ped.kx, ped.ky, ped.cx) == (150.0, 2.5e7, 1.2e8, 1e3)
+    assert round(disc.unbalance * 1e6) == 222 and disc.z == 0.3
     a, m = at(name)
-    assert next(t for t in TRIALS if t.name == name).mode == 2
-    assert m.hz[2:4] == pytest.approx([82.29, 149.1], abs=0.05)
-    assert m.whirl[2:4] == pytest.approx([-0.20, 0.32], abs=0.005)
+    assert round(float(m.hz[3]), 2) == 71.25  # the pedestals swinging against the rotor
+    q = m.shapes[:, 3]
+    p = rotor.pedestal_dof(0)
+    assert p is not None and (q[p] / q[4 * rotor.node_at(0.5)]).real < 0  # against it
+    assert round(next(c.rpm for c in sweep(a, 9000.0).criticals if c.rpm > 4000)) == 4275
+    node = rotor.node_at(0.3)
+
+    def whirls(r: Rotor) -> tuple[float, float, float]:
+        Q = unbalance_response(assemble(r), np.array([4275.0]))
+        major = 0.5 * (abs(Q[0, p] + 1j * Q[0, p + 1]) + abs(Q[0, p] - 1j * Q[0, p + 1]))
+        return float(orbit(Q, node)[0]) * 1e6, major * 1e6, abs(Q[0, p + 1]) * 1e6
+
+    disk, pedestal, up = whirls(rotor)
+    assert (round(pedestal, 1), round(disk, 1)) == (62.7, 81.1) and up < 0.02 * pedestal  # sideways only
+    stiffer = dataclasses.replace(ped, kx=5e7)
+    disk, pedestal, _ = whirls(
+        dataclasses.replace(rotor, bearings=tuple(dataclasses.replace(b, pedestal=stiffer) for b in rotor.bearings))
+    )
+    assert (round(disk, 1), round(pedestal, 2)) == (16.6, 1.78)
 
     name = "A stepped compressor rotor"
     discs = by[name].rotor.discs

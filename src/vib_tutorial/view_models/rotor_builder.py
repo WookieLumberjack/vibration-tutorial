@@ -13,7 +13,7 @@ edited as it runs. Each panel is one pure function of the state and the run:
 - `whirl_view`: the 3D view's shaft now and each node's orbit over the last revolutions (`ORBIT_POINTS` at most).
 - `free_body`: the picked disk (or the first one; else a bearing) cut free, seen end on: the unbalance, the
   shaft's push, the hand's, their sum m a, and the gyroscopic moment beside; a bearing's or a seal's spring,
-  damper and controller.
+  damper and controller; a pedestal's bearing, its support's spring and damper, and their sum m a.
 - `campbell_view`: the sweep's forward and backward branches, 1X, the critical speeds, the speed now; under it
   each branch's ζ, the onset marked.
 - `response_view`: the steady unbalance response at the node plotted, from 0 to the top speed, and on it the run's
@@ -356,7 +356,8 @@ def live_text(state: BuilderState, run: LiveBuilder, reach: float, moments: np.n
 @dataclass(frozen=True)
 class WhirlFrame:
     q: np.ndarray  # every DOF now, in display units (its largest translation over the last while `WHIRL`)
-    orbits: tuple[np.ndarray, ...]  # each node's (x, y) over the last revolutions, display units, (k, 2)
+    orbits: tuple[np.ndarray, ...]  # each point's (x, y) over the last revolutions, display units, (k, 2): every
+    # node's, then every pedestal's (`Rotor.points`)
 
 
 def whirl_view(run: LiveBuilder | None) -> WhirlFrame | None:
@@ -367,9 +368,8 @@ def whirl_view(run: LiveBuilder | None) -> WhirlFrame | None:
     span = float(np.clip(ORBIT_TURNS * turn, *ORBIT_TIME))
     _, y = run.record.window(span)
     y = y[::-1][:: max(1, -(-len(y) // ORBIT_POINTS))][::-1]  # every k-th, ending on the sample now
-    n = run.rotor.points
-    nodes = run.rotor.nodes.size  # the pedestals' orbits after them aren't drawn on the shaft
-    orbits = tuple(np.column_stack([y[:, 2 + k], y[:, 2 + n + k]]) * scale for k in range(nodes)) if y.size else ()
+    n = run.rotor.points  # every node's orbit, then every pedestal's
+    orbits = tuple(np.column_stack([y[:, 2 + k], y[:, 2 + n + k]]) * scale for k in range(n)) if y.size else ()
     return WhirlFrame(run.q * scale, orbits)
 
 
@@ -381,16 +381,16 @@ SYMBOLS = {  # each force's name: its symbol and its color (a theme role)
     "spring": ("k", "energy.potential"),
     "damper": ("c", "energy.dissipated"),
     "control": ("magnet", "energy.added"),
+    "bearing": ("bearing", "structure"),  # a pedestal's: the shaft's push through it
 }
 
 
 def body_part(state: BuilderState) -> Selection | None:
-    """The part whose free body is drawn: the picked disk, bearing or seal, else the first disk, else bearing 1."""
+    """The part whose free body is drawn: the picked disk, bearing, seal or pedestal, else the first disk, else
+    bearing 1."""
     r = state.rotor
-    if state.picked is not None and state.picked[0] != "section":
-        kind, i = state.picked
-        if i < len(r.parts(kind)):
-            return state.picked
+    if state.picked is not None and state.picked[0] != "section" and r.holds(state.picked):
+        return state.picked
     if r.discs:
         return ("disc", 0)
     return ("bearing", 0) if r.bearings else None
@@ -402,10 +402,12 @@ def free_body(state: BuilderState, run: LiveBuilder | None, display: Display) ->
     seal, with its push on it."""
     part = body_part(state)
     if run is None or part is None:
-        return None, "Pick a disk, a bearing or a seal to see its forces."
+        return None, "Pick a disk, a bearing, a seal or a pedestal to see its forces."
     kind, i = part
     forces = run.part_forces(part)
-    names = ("unbalance", "shaft", "hand") if kind == "disc" else ("spring", "damper", "control")
+    names = {"disc": ("unbalance", "shaft", "hand"), "pedestal": ("bearing", "spring", "damper")}.get(
+        kind, ("spring", "damper", "control")
+    )
     arrows: list[Arrow] = []
     for name in names:
         if name == "hand" and not run.held:
@@ -416,7 +418,7 @@ def free_body(state: BuilderState, run: LiveBuilder | None, display: Display) ->
         symbol, role = SYMBOLS[name]
         arrows.append(force(name, symbol, (f.real, f.imag), (0.0, 0.0), role))
     net_f = forces["net"]
-    net = force("net", "ma" if kind == "disc" else "F", (net_f.real, net_f.imag), (0.0, 0.0), "strong")
+    net = force("net", "ma" if kind in ("disc", "pedestal") else "F", (net_f.real, net_f.imag), (0.0, 0.0), "strong")
     largest = max((a.value for a in (*arrows, net)), default=0.0)
     k = display.body.update(run.t, largest)
     aside: tuple[Arrow, ...] = ()
@@ -432,6 +434,14 @@ def free_body(state: BuilderState, run: LiveBuilder | None, display: Display) ->
             circles.append((0.8 * DISK_R * math.cos(heavy), 0.8 * DISK_R * math.sin(heavy), 0.05))
         lines = ((0.0, 0.0, DISK_R * math.cos(run.phase), DISK_R * math.sin(run.phase)),)
         what = f"Disk {i + 1} cut free, seen along the shaft: its forces add up to its m a."
+    elif kind == "pedestal":
+        s = 0.15
+        circles = []
+        lines = ((-s, -s, s, -s), (s, -s, s, s), (s, s, -s, s), (-s, s, -s, -s))
+        what = (
+            f"Pedestal {i + 1} cut free, seen along the shaft: the bearing's push from above and its support's "
+            "from the ground add up to its m a."
+        )
     else:
         word = "Bearing" if kind == "bearing" else "Seal"
         what = f"The shaft at {word.lower()} {i + 1}, seen along it: what the {word.lower()} pushes it with."
@@ -468,7 +478,9 @@ def summary(rotor: Rotor, rpm: float) -> str:
     warning's color)."""
     text = (
         f"{_count(len(rotor.sections), 'section')}, {_count(len(rotor.discs), 'disk')}, "
-        f"{_count(len(rotor.bearings), 'bearing')}, {_count(len(rotor.seals), 'seal')}: {rotor.nodes.size} nodes, "
+        f"{_count(len(rotor.bearings), 'bearing')}, "
+        + (f"{_count(len(rotor.pedestals), 'pedestal')}, " if rotor.pedestals else "")
+        + f"{_count(len(rotor.seals), 'seal')}: {rotor.nodes.size} nodes, "
         f"{rotor.n_dof} DOFs, {number(rotor.mass, 4)} kg"
     )
     a = solved(rotor)

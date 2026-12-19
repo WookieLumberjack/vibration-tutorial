@@ -52,7 +52,8 @@ TOOL_HINTS = {
 PART_OF_TOOL = {Tool.DISC: "disc", Tool.BEARING: "bearing", Tool.SEAL: "seal"}
 CANVAS_TIP = (
     "<p>The rotor from the side, its radii stretched to be seen: the shaft's sections, the disks, the bearings "
-    "below it (springs, an oil film's housing, a magnet's stator) and the seals' teeth. Pick a tool above. As it "
+    "below it (springs, an oil film's housing, a magnet's stator), a pedestal's block under a bearing on one (click "
+    "it to pick it), and the seals' teeth. Pick a tool above. As it "
     "runs it bends (magnified), each shaft element shaded by its bending moment (the darker, the nearer the "
     "largest of the last seconds), each bearing's push on it an arrow; the dotted line is its axis at rest.</p>"
 )
@@ -82,6 +83,17 @@ def _zigzag(z: float, top: float, bottom: float, width: float, turns: int = 4) -
     side[1:-1:2], side[2:-1:2] = 1.0, -1.0
     side[-2] = 0.0
     return [[z + width * w, top + (bottom - top) * t] for w, t in zip(side, s)] + [NAN2]
+
+
+PEDESTAL_3D, PEDESTAL_HALF = -0.6, 0.12  # in the 3D view: a pedestal's center at rest, and its half size
+PEDESTAL_TOP, PEDESTAL_BOTTOM = -0.42, -0.6  # a pedestal's block, at rest, in view heights (the floor's -0.84)
+
+
+def pedestal_box(rotor: Rotor, i: int, height: float, rise: float = 0.0) -> tuple[float, float, float, float]:
+    """Bearing i's pedestal's block in the side view, (z0, z1, y0, y1), raised by `rise` (its y_p, drawn)."""
+    z = rotor.bearings[i].z
+    w = 0.05 * max(rotor.length, 0.1)
+    return z - w, z + w, PEDESTAL_BOTTOM * height + rise, PEDESTAL_TOP * height + rise
 
 
 def _ground(z: float, y: float, width: float) -> list:
@@ -140,6 +152,7 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         self.discs = pg.PlotCurveItem(connect="finite")
         self.supports = pg.PlotCurveItem(connect="finite")
         self.seals = pg.PlotCurveItem(connect="finite")
+        self.pedestals = pg.PlotCurveItem(connect="finite")  # each pedestal's block, riding on its springs
         self.highlight = pg.PlotCurveItem(connect="finite")
         self.nodes = pg.PlotDataItem(pen=None, symbol="o", symbolSize=4)
         self.shades = {level: pg.PlotCurveItem(connect="finite") for level in range(1, LEVELS + 1)}
@@ -148,6 +161,7 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
             self.axis_line,
             self.ghost,
             self.supports,
+            self.pedestals,
             self.seals,
             self.bore,
             *self.shades.values(),
@@ -190,6 +204,11 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         """The part (disk, bearing or seal) whose z is nearest p's, within PICK_PX."""
         sx, _ = self._pixel()
         best, reach = None, PICK_PX * sx
+        h = self.height_m
+        for i in self.rotor.pedestals:
+            z0, z1, y0, y1 = pedestal_box(self.rotor, i, h)
+            if z0 - reach <= p[0] <= z1 + reach and y0 - 0.1 * h <= p[1] <= y1 + 0.1 * h:
+                return ("pedestal", i)
         for kind in ("disc", "bearing", "seal"):
             for i, part in enumerate(self.rotor.parts(kind)):
                 d = abs(part.z - p[0])
@@ -250,7 +269,10 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         hit = self.part_near(p)
         if tool is Tool.SELECT:
             if hit is not None:
-                self._drag, self._dragged = hit, None
+                self._drag, self._dragged = (
+                    (hit if hit[0] != "pedestal" else None),
+                    None,
+                )  # a pedestal goes with its bearing
                 self.select(hit)
             else:
                 k = self.section_near(p)
@@ -313,6 +335,10 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
             if len(self.rotor.sections) <= 1:
                 return
             rotor = self.rotor.without_section(i)
+        elif kind == "pedestal":  # the bearing stays, on the ground
+            b = self.rotor.bearings[i]
+            self._commit(self.rotor.replace_part("bearing", i, dataclasses.replace(b, pedestal=None)), ("bearing", i))
+            return
         else:
             rotor = self.rotor.without_part(kind, i)
         self._commit(rotor, None)
@@ -359,23 +385,31 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
             corners = [(-w, -R), (w, -R), (w, R), (-w, R), (-w, -R)]
             discs += [[d.z + dz - t * dy, c + dy] for dz, dy in corners] + [NAN2]
         supports: list = []
+        pedestals: list = []
         floor = -1.35 * h / 1.6
-        for b in r.bearings:
+        for i, b in enumerate(r.bearings):
             c = centre(b.z)
             rs = r.outer_at(b.z) / 2
             w = 0.03 * max(r.length, 0.1)
+            p = r.pedestal_dof(i)
+            base = floor  # where the bearing ends: the ground, or its pedestal's top
+            if p is not None:
+                z0, z1, y0, y1 = pedestal_box(r, i, h, float(q[p + 1]) if q is not None else 0.0)
+                pedestals += _box(z0, z1, y0, y1)
+                supports += _zigzag(b.z, y0, floor, 0.4 * w)
+                base = y1
             if b.kind is BearingKind.SPRINGS:
-                supports += _zigzag(b.z, c - rs, floor, 0.4 * w)
+                supports += _zigzag(b.z, c - rs, base, 0.4 * w)
             elif b.kind is BearingKind.FILM:
                 half = max(b.film.length / 2, 0.4 * w)
                 supports += _box(b.z - half, b.z + half, -rs - 0.15 * h, rs + 0.15 * h)
-                supports += [[b.z, -rs - 0.15 * h], [b.z, floor], NAN2]
+                supports += [[b.z, -rs - 0.15 * h], [b.z, base], NAN2]
             else:
                 gap = 0.12 * h
                 for sign in (1.0, -1.0):
                     y0 = sign * (rs + gap)
                     supports += _box(b.z - w, b.z + w, y0, y0 + sign * 0.25 * h)
-                supports += [[b.z + w, -rs - gap - 0.25 * h], [b.z + w, floor], NAN2]
+                supports += [[b.z + w, -rs - gap - 0.25 * h], [b.z + w, base], NAN2]
             supports += _ground(b.z, floor, w)
         seals: list = []
         for seal in r.seals:
@@ -392,6 +426,7 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         self.ghost.setData(*_segments(ghost))
         self.discs.setData(*_segments(discs))
         self.supports.setData(*_segments(supports))
+        self.pedestals.setData(*_segments(pedestals))
         self.seals.setData(*_segments(seals))
         if q is None:
             self.axis_line.setData([0.0, r.length], [0.0, 0.0])
@@ -441,6 +476,10 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
             d = r.discs[i]
             c = centre(d.z)
             return _box(d.z - d.thickness / 2, d.z + d.thickness / 2, c - d.diameter / 2, c + d.diameter / 2)
+        if kind == "pedestal" and r.holds(self.selection):
+            z0, z1, y0, y1 = pedestal_box(r, i, h)
+            pad = 0.06 * h
+            return _box(z0 - pad, z1 + pad, y0 - pad, y1 + pad)
         if kind in ("bearing", "seal") and i < len(r.parts(kind)):
             z = r.parts(kind)[i].z
             w = 0.04 * max(r.length, 0.1)
@@ -457,6 +496,7 @@ class RotorCanvas(EditCanvas, pg.PlotWidget):
         self.discs.setPen(pg.mkPen(c.mass[0], width=2.5))
         self.supports.setPen(pg.mkPen(c.structure, width=1.5))
         self.seals.setPen(pg.mkPen(c.mass[1], width=1.5))
+        self.pedestals.setPen(pg.mkPen(c.mass[2], width=2.5))
         self.highlight.setPen(pg.mkPen(c.force, width=2.5))
         self.nodes.setSymbolBrush(pg.mkBrush(c.structure))
         self.nodes.setSymbolPen(None)
@@ -490,8 +530,9 @@ class WhirlView(pg.PlotWidget):
         self.supports = pg.PlotCurveItem(connect="finite")
         self.line = pg.PlotCurveItem()
         self.discs = pg.PlotCurveItem(connect="finite")
+        self.pedestals = pg.PlotCurveItem(connect="finite")
         self.dots = pg.PlotDataItem(pen=None, symbol="o", symbolSize=5)
-        for item in (self.axis_line, self.supports, self.orbits, self.line, self.discs, self.dots):
+        for item in (self.axis_line, self.supports, self.orbits, self.line, self.discs, self.pedestals, self.dots):
             plot.addItem(item)
         self.apply_theme()
 
@@ -519,9 +560,13 @@ class WhirlView(pg.PlotWidget):
         zero = np.zeros_like(z)
         self.axis_line.setData(*self._lines([np.column_stack([zero, zero, z])]))
         supports = []
-        for b in rotor.bearings:
+        for i, b in enumerate(rotor.bearings):
             u = float(self._axial(b.z))
-            supports.append(np.array([[0.0, 0.0, u], [0.0, -1.0, u]]))
+            if rotor.pedestal_dof(i) is None:
+                supports.append(np.array([[0.0, 0.0, u], [0.0, -1.0, u]]))
+            else:  # to its pedestal's block and from it to the ground (the block moves, `show`)
+                top, bottom = PEDESTAL_3D + PEDESTAL_HALF, PEDESTAL_3D - PEDESTAL_HALF
+                supports += [np.array([[0.0, 0.0, u], [0.0, top, u]]), np.array([[0.0, bottom, u], [0.0, -1.0, u]])]
             supports.append(np.array([[-0.15, -1.0, u], [0.15, -1.0, u]]))
         self.supports.setData(*self._lines(supports))
         self.setRange(xRange=(-0.6 * AXIAL, 0.6 * AXIAL), yRange=(-1.4, 1.2), padding=0)
@@ -534,8 +579,15 @@ class WhirlView(pg.PlotWidget):
         if frame is not None and frame.q.size == rotor.n_dof:
             q = frame.q
             zc, xc, yc = deflection(rotor, q)
-            z = self._axial(rotor.nodes)
-            orbits = [np.column_stack([o, np.full(len(o), z[k])]) for k, o in enumerate(frame.orbits) if len(o)]
+            z = np.concatenate(
+                [self._axial(rotor.nodes), self._axial(np.array([rotor.bearings[i].z for i in rotor.pedestals]))]
+            )
+            low = np.where(np.arange(z.size) < rotor.nodes.size, 0.0, PEDESTAL_3D)  # a pedestal's rides below
+            orbits = [
+                np.column_stack([o[:, 0], o[:, 1] + low[k], np.full(len(o), z[k])])
+                for k, o in enumerate(frame.orbits)
+                if len(o)
+            ]
         else:
             q = np.zeros(rotor.n_dof)
             zc, xc, yc = rotor.nodes, np.zeros(rotor.nodes.size), np.zeros(rotor.nodes.size)
@@ -557,6 +609,16 @@ class WhirlView(pg.PlotWidget):
             ring[:, 2] = -(tx * ring[:, 0] + ty * ring[:, 1]) / scale  # square to the shaft's tangent
             rings.append(ring + c)
         self.discs.setData(*self._lines(rings))
+        blocks = []
+        half = PEDESTAL_HALF
+        square = half * np.array([[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0]])
+        for i in rotor.pedestals:
+            p = rotor.pedestal_dof(i)
+            assert p is not None
+            along = float(self._axial(rotor.bearings[i].z))
+            c = np.array([q[p], PEDESTAL_3D + q[p + 1]])
+            blocks.append(np.column_stack([square + c, np.full(len(square), along)]))
+        self.pedestals.setData(*self._lines(blocks))
 
     def apply_theme(self) -> None:
         c = colors
@@ -565,5 +627,6 @@ class WhirlView(pg.PlotWidget):
         self.supports.setPen(pg.mkPen(c.structure, width=1.5))
         self.line.setPen(pg.mkPen(c.strong, width=3))
         self.discs.setPen(pg.mkPen(c.mass[0], width=2))
+        self.pedestals.setPen(pg.mkPen(c.mass[2], width=2))
         self.dots.setSymbolBrush(pg.mkBrush(c.strong))
         self.dots.setSymbolPen(None)
