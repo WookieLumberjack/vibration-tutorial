@@ -569,6 +569,7 @@ def test_record_startup(app, tmp_path):
         "torsional_page",
         "stability_page",
         "bearings_page",
+        "rotor_measurements_page",
     ],
 )
 def test_lesson_pages_trials_and_tabs(app, main_window, name):

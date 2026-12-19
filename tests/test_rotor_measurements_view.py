@@ -1,0 +1,239 @@
+"""The Rotor measurements page's panels (`view_models/rotor_measurements.py`) on runs of its trials, and what the
+trials' notes claim (`course/rotor_measurements_trials.py`)."""
+
+from __future__ import annotations
+
+import dataclasses
+import math
+
+import numpy as np
+import pytest
+
+from vib_tutorial.core import rotor_fits as rf
+from vib_tutorial.core import rotor_measurements as rm
+from vib_tutorial.core.rotor_builder import Rotor
+from vib_tutorial.course import rotor_measurements_trials as course
+from vib_tutorial.course.rotor_builder_trials import OPENING, OPENING_ROTOR
+from vib_tutorial.view_models import rotor_measurements as v
+from vib_tutorial.view_models.live_measurement import Stage
+
+
+def trial(name: str) -> v.MeasureState:
+    return next(t for t in course.TRIALS if t.name == name)
+
+
+def run(t: v.MeasureState):
+    r = v.live(t, t.rotor or OPENING_ROTOR, t.top_rpm or course.SPLIT_TOP)
+    assert r is not None
+    while not r.finished:
+        r.advance(5.0)
+    return r
+
+
+def row(f: v.FitView, leg: str) -> v.FitRow:
+    return next(r for r in f.rows if r.leg == leg)
+
+
+def peak(r, t: v.MeasureState, stage: Stage, k: int) -> tuple[float, float]:
+    rpm, V = v.measured(r, t, stage)
+    j = int(np.argmax(np.abs(V[:, k])))
+    return float(rpm[j]), float(abs(V[j, k]))
+
+
+@pytest.fixture(scope="module")
+def fast():
+    t = trial("A fast run-up")
+    return t, run(t)
+
+
+def test_the_trials_are_the_page_standards_count_and_run_the_opening_rotor():
+    assert 5 <= len(course.TRIALS) <= 8
+    assert all(t.rotor == OPENING_ROTOR for t in course.TRIALS)
+    assert sum(t.predict is not None for t in course.TRIALS) >= 3
+
+
+def test_compatibility_in_words():
+    c = v.compatible(OPENING_ROTOR, course.SPLIT_TOP)
+    assert c.ok and "2584, 2878 rpm" in v.compatibility_text(c)
+    bare = dataclasses.replace(OPENING_ROTOR, bearings=())
+    text = v.compatibility_text(v.compatible(bare, course.SPLIT_TOP))
+    assert "can't be measured here" in text and "no bearing" in text
+    assert v.live(v.MeasureState("", ""), bare, course.SPLIT_TOP) is None
+    low = v.compatibility_text(v.compatible(OPENING_ROTOR, 1000.0))
+    assert "no critical speed below 1000 rpm" in low
+
+
+def test_the_layouts_angles_and_a_custom_pair():
+    s = v.MeasureState("", "")
+    assert v.angles(s, OPENING_ROTOR) == (rm.DIAGONAL, rm.DIAGONAL)
+    assert v.angles(s.with_(layout=v.Layout.XY), OPENING_ROTOR) == (rm.XY, rm.XY)
+    custom = s.with_(layout=v.Layout.CUSTOM, angles=((10.0, 100.0),))
+    assert v.angles(custom, OPENING_ROTOR) == ((10.0, 100.0), rm.DIAGONAL)
+    assert v.setup(custom, OPENING_ROTOR).angles[0] == (10.0, 100.0)
+
+
+def test_the_end_view_reads_the_orbit_from_the_two_probes(fast):
+    _, r = fast
+    e = v.end_view(r, 0)
+    assert e.probes == rm.DIAGONAL and e.labels == ("45°L", "45°R")
+    assert e.orbit.shape[1] == 2 and e.orbit.shape[0] > 10 and e.pedestal
+    assert e.heavy is not None and e.bow is None
+    assert e.reach > np.abs(e.orbit).max()
+    back = v.end_view(r, 0, at=r.t - 0.2, span=0.5)
+    assert back.orbit.shape[1] == 2 and back.mark != e.mark
+
+
+def test_the_waves_are_the_bearings_sensors_with_a_tick_a_revolution(fast):
+    _, r = fast
+    w = v.waves(r, 0, 0.5)
+    assert [tr.label for tr in w.traces] == ["Bearing 1 45°L", "Bearing 1 45°R", "Pedestal 1 H", "Pedestal 1 V"]
+    assert [tr.unit for tr in w.traces] == ["µm", "µm", "mm/s", "mm/s"]
+    revs = 0.5 * r.rpm / 60
+    assert abs(w.ticks.size - revs) <= 2
+
+
+def test_the_bode_has_each_sensors_steady_curve_and_both_legs(fast):
+    t, r = fast
+    b = v.bode(r, t)
+    assert len(b.curves) == 4 * 3
+    assert sum(c.steady for c in b.curves) == 4 and sum(c.dashed for c in b.curves) == 4
+    up = v.bode(r, t.with_(legs=v.Legs.UP))
+    assert len(up.curves) == 4 * 2
+    raw = v.bode(r, t.with_(integrate=False))
+    assert "mm/s" in raw.note
+
+
+def test_the_lag_is_wrapped_and_left_out_where_the_amplitude_is_noise():
+    values = np.array([1e-3, 1.0, 1j * -1.0, -1.0, 1j, 1.0])  # tiny, then lags of 0, 90, 180, 270, 360
+    lag = v.lag(values)
+    assert math.isnan(lag[0])
+    assert lag[1:5] == pytest.approx([0.0, 90.0, 180.0, 270.0])
+    assert math.isnan(lag[5])  # wrapped from 270 to 0: no line across the plot
+
+
+def test_the_polar_draws_the_lag_clockwise(fast):
+    t, r = fast
+    p = v.polar(r, t)
+    assert p.label == "Bearing 1 45°R" and p.unit == "µm"
+    steady = next(c for c in p.curves if c.steady)
+    _, ev = v.exact(r)
+    assert steady.values == pytest.approx(ev[:, 1] * 1e6)  # the vector as it is: a lag φ sits at −φ, clockwise
+    k = int(np.argmax(np.abs(steady.values)))
+    assert -np.degrees(np.angle(steady.values[k])) % 360 == pytest.approx(v.lag(steady.values)[k])
+
+
+def test_a_slow_run_lands_on_the_critical_by_the_mean_of_its_legs():
+    t = trial("A slow run")
+    r = run(t)
+    f = v.fit_view(r, t)
+    assert row(f, "Exact").rpm == pytest.approx(2878.4, abs=0.5)
+    assert row(f, "Exact").zeta == pytest.approx(0.0062, abs=5e-5)
+    up, down = peak(r, t, Stage.UP, 1), peak(r, t, Stage.DOWN, 1)
+    assert 1.005 < up[0] / 2878.4 < 1.015 and 0.985 < down[0] / 2878.4 < 0.995
+    _, ev = v.exact(r)
+    steady = float(np.abs(ev[:, 1]).max())
+    assert up[1] < 0.9 * steady and down[1] < 0.9 * steady
+    means = {m: row(v.fit_view(r, t.with_(method=m)), "Mean") for m in rf.Method if m is not rf.Method.LSCF}
+    assert all(abs(m.rpm_error) < 0.008 for m in means.values())  # within a fraction of a percent
+    zeta = {m: x.zeta for m, x in means.items()}
+    assert all(z > 0.0062 for z in zeta.values())
+    assert sorted(zeta, key=zeta.get)[-1] is rf.Method.HALF_POWER  # the phase slope and the circle nearer
+
+
+def test_a_fast_run_reads_high_going_up_and_low_coming_down(fast):
+    t, r = fast
+    up, down = peak(r, t, Stage.UP, 1), peak(r, t, Stage.DOWN, 1)
+    assert up[0] > 2878.4 and down[0] < 2878.4
+    f = v.fit_view(r, t)
+    assert row(f, "Run-up").rpm_error == pytest.approx(0.10, abs=0.01)
+    assert row(f, "Coast-down").rpm_error == pytest.approx(-0.065, abs=0.012)  # the noise moves it a percent
+    assert 4 < row(f, "Run-up").zeta / 0.0062 < 6 and 4 < row(f, "Coast-down").zeta / 0.0062 < 6
+    assert abs(row(f, "Mean").rpm_error) < 0.03
+
+
+def test_a_narrow_band_filter_clips_and_delays_the_peak():
+    t = trial("A narrow tracking filter")
+    r = run(t)
+    dft = peak(r, t.with_(tracking=v.Tracking.DFT), Stage.UP, 1)
+    band = peak(r, t, Stage.UP, 1)
+    assert band[1] < 0.2 * dft[1] and band[0] > dft[0]
+
+
+def test_45_degree_probes_see_both_halves_and_the_mac_tells_them_apart():
+    t = trial("45° probes on a split critical")
+    r = run(t)
+    f = v.fit_view(r, t)
+    assert 2584 < row(f, "Mean").rpm < 2878.4 + 10
+    assert 2.5 < row(f, "Mean").zeta / 0.0062 < 3
+    m = v.mac_view(r, t)
+    up = [c for c in m.curves if "run-up" in c.label]
+
+    def mac(j: int, rpm: float) -> float:
+        c = up[j]
+        return float(c.values[np.argmin(np.abs(c.rpm - rpm))].real)
+
+    assert mac(0, 2584) > 0.95 and mac(1, 2878) > 0.95
+    assert mac(1, 2584) < 0.1 and mac(0, 2878) < 0.1
+
+
+def test_probes_along_the_whirls_each_see_one_half():
+    t = trial("Vertical and horizontal probes")
+    r = run(t)
+    er, ev = v.exact(r)
+    at = {rpm: int(np.argmin(np.abs(er - rpm))) for rpm in (2584.4, 2878.4)}
+    vertical, horizontal = np.abs(ev[:, 0]), np.abs(ev[:, 1])
+    assert horizontal[at[2584.4]] > 5 * vertical[at[2584.4]]
+    assert vertical[at[2878.4]] > 5 * horizontal[at[2878.4]]
+
+
+def test_the_pedestal_moves_more_than_the_probe_sees():
+    t = trial("The pedestal moves too")
+    r = run(t)
+    assert r.sensors[t.sensor].label == "Pedestal 1 H"
+    rpm, V = v.measured(r, t, Stage.UP)
+    band = (rpm > t.band_lo) & (rpm < t.band_hi)
+    probe = float(np.abs(V[band, 1]).max())
+    pedestal = float(np.abs(rm.integrate(V[band, t.sensor], rpm[band])).max())
+    assert 2.2 < pedestal / probe < 2.8
+
+
+def test_a_bow_against_the_heavy_spot_nulls_the_response_before_the_critical():
+    t = trial("A bowed shaft")
+    r = run(t)
+    rpm, V = v.measured(r, t, Stage.UP)
+    a = np.abs(V[:, 1])
+    assert a[0] == pytest.approx(0.3e-6, abs=0.05e-6)  # the bow, read at slow roll
+    below = rpm < 2500
+    j = int(np.argmin(a[below]))
+    assert a[below][j] < 0.1 * a[0] and 1500 < rpm[below][j] < 1700
+    alone = run(t.with_(bow=0.0))
+    ratio = a.max() / peak(alone, t, Stage.UP, 1)[1]
+    assert 0.6 < ratio < 0.72
+    comp = np.abs(v.measured(r, t.with_(compensate=True), Stage.UP)[1][:, 1])
+    assert comp[0] < 0.1 * a[0] and comp.max() == pytest.approx(a.max(), rel=0.05)
+
+
+def test_runout_moves_half_power_but_not_the_circle_until_compensated():
+    t = trial("Runout")
+    r = run(t)
+    band = dict(band_lo=course.UPPER[0], band_hi=course.UPPER[1])
+
+    def zeta(method: rf.Method, comp: bool) -> float:
+        return row(v.fit_view(r, t.with_(method=method, compensate=comp, **band)), "Mean").zeta
+
+    hp, hp_comp = zeta(rf.Method.HALF_POWER, False), zeta(rf.Method.HALF_POWER, True)
+    circle, circle_comp = zeta(rf.Method.CIRCLE, False), zeta(rf.Method.CIRCLE, True)
+    assert hp > 1.2 * hp_comp
+    assert circle == pytest.approx(circle_comp, rel=0.03)
+
+
+def test_the_readout_says_the_stage_and_the_bearings_1x(fast):
+    t, r = fast
+    text = v.readout(r, t)
+    assert text.startswith("Done") and "Bearing 1 45°L" in text and "The run is done" in text
+
+
+def test_the_builders_opening_rotor_runs_to_its_sweeps_top():
+    c = v.compatible(OPENING.rotor, OPENING.top_rpm)
+    assert c.ok and len(c.criticals) >= 4
+    assert isinstance(OPENING.rotor, Rotor)

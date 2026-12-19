@@ -128,8 +128,6 @@ def test_compensation_and_integration():
     rpm = np.array([600.0, 1200.0])
     D = rm.integrate(V, rpm)
     assert D * 1j * (rpm * RPM)[:, None] == pytest.approx(V)
-    s = rm.Sensor(rm.Kind.PROBE, 0, 90.0, 0.0)
-    assert rm.shaft_absolute(np.array([1.0]), s, np.array([2.0]), np.array([5.0])) == pytest.approx([3.0])
 
 
 def sine(V, w=100.0, seconds=10.0, fs=4800.0, phase0=0.3):

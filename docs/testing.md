@@ -141,6 +141,40 @@ gets it within a few percent.
 
 ![Operational modal analysis with a machine running 2 % above mode 2: its sine is crossed out as a harmonic by its kurtosis, mode 2 hides under it from EFDD, and SSI-cov finds it beside the sine](images/oma_ssi.png)
 
+## Rotor measurements
+
+A machine's rotor isn't hammered: it is run up through its critical speeds and coasted down, its unbalance
+driving it, and read by proximity probes at its bearings and velocity transducers on its pedestals. The
+**Rotor measurements** page runs the Rotor builder's rotor that way, live, and fits its criticals and their
+damping from the 1X vectors, the force never measured. It builds on the Rotor builder's rotor and
+Operational modal analysis's unknown force.
+
+- **The rotor, the builder's**: whatever the Rotor builder holds, if it can be run up here (a bearing, a
+  forward critical below the top speed, stable all the way); if not, the page says why and loads one that can.
+  Each Thing to try loads its rotor into the builder.
+- **The run, live**: slow roll, then one Start runs it up and coasts it down at their own rates, each leg kept
+  apart. The 3D whirl beside the shown bearing end on: its two probes, the orbit they read, the keyphasor
+  mark, and the heavy spot and the bow that no sensor reads. Below, the bearing's raw signals, noise and
+  keyphasor pulses.
+- **How it's measured**: the probes at 45° either side of the top, up and sideways, or at any angles; their
+  distance from the bearing; the noise; a one-revolution DFT or a band filter whose settling time is set; a
+  bowed shaft and runout, errors that slow-roll compensation takes off.
+- **Bode & polar**: each sensor's 1X amplitude and phase lag against the speed, both legs beside the steady
+  curve, and one sensor's polar plot. A pedestal's velocity can be integrated to compare with the probes.
+- **Fit**: half-power, phase slope, circle fit or LSCF (on one sensor or all), each leg against the exact
+  critical; LSCF's stabilization diagram, its poles picked by a click.
+- **MAC**: the measured vectors' MAC with each exact whirl mode against the speed, and each found shape's.
+- **Things to try**: a slow run, a fast one (late and early peaks), a narrow tracking filter, 45° probes on a
+  split critical, probes along its two whirls, a pedestal that moves too, a bowed shaft and runout.
+
+![Rotor measurements with probes at 45° on the opening rotor's split critical, run up and coasted down at 200 rpm/s: each sensor's 1X amplitude and lag against the steady curves, and one probe's polar plot](images/rotor_measurements.png)
+
+A probe at 45° reads both halves of the split critical, at 2584 rpm sideways and 2878 rpm up. Half-power on it
+finds one peak between them, its damping nearly three times the upper half's; the MAC tab shows the measured
+shape changing from one mode to the other.
+
+![Rotor measurements fitting a fast run (2000 rpm/s up, 1000 down) by half-power on one probe: the run-up reads the critical 10 % high, the coast-down about 6 % low, the damping four to six times too high](images/rotor_measurements_fit.png)
+
 ## Test planning
 
 Before a test: where should the sensors go, and what does the structure do while it runs? The chain runs live

@@ -29,9 +29,9 @@ The rotor is the Rotor builder's (`core/rotor_builder.py`), run up through its c
   constant-bandwidth tracking filter: s e^{-iφ} through two equal first-order lags, τ each, read at every
   keyphasor mark; its settling time (the step to 98 %: 5.83τ, `SETTLE_TAUS`) is the reader's. A narrow filter
   (long settling) under a fast ramp lags the peak and clips it.
-- The page shows the lag, -arg V, the field's convention (`rotor_sweep.lag_degrees`). `compensate` takes the
-  slow-roll vector off; `integrate` turns a velocity's 1X vector into a displacement's, V/(iΩ), exact for a
-  synchronous component; `shaft_absolute` adds a pedestal's displacement, in the probe's direction, to the probe's.
+- The page shows the lag, -arg V, the field's convention (`view_models.rotor_measurements.lag`). `compensate`
+  takes the slow-roll vector off; `integrate` turns a velocity's 1X vector into a displacement's, V/(iΩ), exact
+  for a synchronous component.
 - `steady_vectors`: each sensor's steady 1X vector at each speed (`rotor_builder_sweep.steady_response`), the curve
   a slow enough run follows, before runout and noise.
 - `compatibility`: whether a rotor can be measured here (bearings to put probes at, a critical in the run's range
@@ -268,13 +268,6 @@ def integrate(vectors: np.ndarray, rpm: np.ndarray) -> np.ndarray:
     w = np.asarray(rpm, dtype=float) * RPM
     w = np.where(w > 0, w, np.nan)
     return vectors / (1j * w.reshape(-1, *([1] * (np.ndim(vectors) - 1))))
-
-
-def shaft_absolute(probe: np.ndarray, sensor: Sensor, pedestal_x: np.ndarray, pedestal_y: np.ndarray) -> np.ndarray:
-    """A probe's 1X vectors plus its pedestal's displacement's along the probe (pedestal_x, pedestal_y: the
-    pedestal's displacement vectors sideways and up)."""
-    nx, ny = sensor.direction
-    return probe + nx * pedestal_x + ny * pedestal_y
 
 
 # ------------------------------------------------------------------ tracking

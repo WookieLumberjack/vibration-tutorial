@@ -1,0 +1,584 @@
+"""What the Rotor measurements page shows (#478 Phase 6), worked out from its state and its live run with no Qt: one
+function per panel.
+
+The page runs the Rotor builder's rotor (`live_measurement.LiveMeasurement`): up through its criticals and back down,
+read by probes at its bearings and transducers on its pedestals, the force never measured.
+
+- `MeasureState` is the page's state (Defaults, trials and problems share it): a trial's rotor and top speed (None:
+  the Rotor builder's), how it's measured (the probes' layout, their angles at each bearing and their distance from
+  it, the bow, the runout, the noise, the ramps, the band filter's settling time), and how it's looked at (the
+  tracker, the legs, the bearing and the sensor shown, compensation, integration, the weighting, the fit's method,
+  its sensors and band, the tab, the playback). `setup` turns it into the run's `Setup`; `live` into the run.
+- `compatible` (cached) and `compatibility_text`: whether the rotor can be measured here, and why not, in words.
+- `end_view`: the bearing shown, seen end on: the orbit the two probes draw (their readings solved for x and y,
+  runout and noise and all, as an instrument draws it), the probes at their angles, the keyphasor mark turning, and
+  what the probes never measure: the unbalance's heavy spot and the bow, turning with the shaft.
+- `waves`: the bearing's raw signals against time, each keyphasor pulse ticked.
+- `bode`, `polar`: each sensor's 1X vectors against the speed, both legs, beside the steady curve; a sensor's polar.
+- `fit_view`: the fit on the chosen leg(s) (`core/rotor_fits.py`), its curve, the stabilization diagram, and a row
+  against the exact critical for each leg and their mean.
+- `mac_view`: the measured vectors' MAC with each exact whirl mode against the speed, and each found shape's.
+- `readout`: the run in words.
+
+**Interaction logic**: a run is measured under one setup: every measuring setting (`RUN_FIELDS`) is the next run's,
+and changing one starts the run again, held until Start. How it's looked at changes the plots, never the run.
+
+Working on it: Qt-free; `tests/test_rotor_measurements_view.py` checks the panels on a run, and the readiness entry
+(`tests/readiness/rotor_measurements.py`) the state's JSON and the plain data.
+"""
+
+from __future__ import annotations
+
+import cmath
+import dataclasses
+import enum
+import math
+from dataclasses import dataclass
+from functools import lru_cache
+
+import numpy as np
+
+from ..core import rotor_fits as rf
+from ..core import rotor_measurements as rm
+from ..core.practice import Prediction
+from ..core.rotor_builder import TWO_PI, Assembly, Rotor, assemble
+from .live_measurement import LiveMeasurement, Setup, Stage
+from .text import number
+
+TAB_BODE, TAB_FIT, TAB_MAC, TAB_THEORY = range(4)
+PLAYBACK = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)
+REAL_TIME = PLAYBACK.index(1.0)
+VELOCITY_NOISE = 80.0  # 1/s: a velocity transducer's noise (m/s) per probe's (m), the page's one noise box
+EXACT_POINTS = 400  # the steady curve's speeds
+MAC_POINTS = 80  # speeds a leg's MAC against speed is worked out at, at most
+LAG_FLOOR = 0.03  # the share of a curve's largest amplitude below which its lag isn't drawn
+ORBIT_TURNS = 3  # revolutions the end view's orbit trails over
+BAND = 0.12  # the fit's band: ± this share of the first critical, unless set
+RUN_FIELDS = ("layout", "angles", "distance", "bow", "bow_angle", "runout", "scratch", "noise", "accel", "decel",
+              "settling")  # fmt: skip
+
+
+class Layout(enum.Enum):
+    DIAGONAL = "45°L and 45°R"
+    XY = "Vertical and horizontal"
+    CUSTOM = "Custom angles"
+
+
+LAYOUT_ANGLES = {Layout.DIAGONAL: rm.DIAGONAL, Layout.XY: rm.XY}
+
+
+class Tracking(enum.Enum):
+    DFT = "One-revolution DFT"
+    BAND = "Band filter"
+
+
+class Legs(enum.Enum):
+    BOTH = "Run-up and coast-down"
+    UP = "Run-up"
+    DOWN = "Coast-down"
+
+
+@dataclass(frozen=True)
+class MeasureState:
+    """The page's state (see the module). Lengths as the boxes show them: µm, mm."""
+
+    name: str
+    note: str
+    rotor: Rotor | None = None  # a trial's rotor, loaded into the Rotor builder (None: the builder's, as it is)
+    top_rpm: float | None = None  # its top speed (None: the speed the builder heads for)
+    layout: Layout = Layout.DIAGONAL
+    angles: tuple[tuple[float, float], ...] = ()  # custom: each bearing's pair (degrees from top, + right)
+    distance: float = 40.0  # mm inboard of the bearing (negative: outboard)
+    bow: float = 0.0  # µm at midspan
+    bow_angle: float = 0.0  # degrees from the heavy spot
+    runout: float = 0.0  # µm
+    scratch: float = 0.0  # µm
+    noise: float = 0.25  # µm RMS on the probes (the transducers' VELOCITY_NOISE times it, in m/s)
+    accel: float = 500.0  # rpm/s
+    decel: float = 250.0  # rpm/s
+    settling: float = 1.0  # s: the band filter's
+    tracking: Tracking = Tracking.DFT
+    legs: Legs = Legs.BOTH
+    sensor: int = 0  # the sensor shown (into `rm.sensors`): its bearing in the end view, the waves and the Bode
+    compensate: bool = False
+    integrate: bool = True  # the pedestals' velocities as displacements
+    weight: rf.Weight = rf.Weight.UNBALANCE
+    method: rf.Method = rf.Method.LSCF
+    every: bool = True  # LSCF on every sensor, not only the one picked
+    band_lo: float = 0.0  # rpm (both 0: round the first critical)
+    band_hi: float = 0.0
+    tab: int = TAB_BODE
+    playback: int = REAL_TIME
+    predict: Prediction | None = None
+
+    def with_(self, **changes) -> MeasureState:
+        return dataclasses.replace(self, **changes)
+
+
+def angles(state: MeasureState, rotor: Rotor) -> tuple[tuple[float, float], ...]:
+    """Each bearing's probe pair: the layout's, or the custom angles (DIAGONAL where none is given)."""
+    n = len(rotor.bearings)
+    if state.layout is Layout.CUSTOM:
+        return tuple(state.angles[i] if i < len(state.angles) else rm.DIAGONAL for i in range(n))
+    return (LAYOUT_ANGLES[state.layout],) * n
+
+
+def setup(state: MeasureState, rotor: Rotor) -> Setup:
+    """The run's setup, in SI."""
+    return Setup(
+        angles=angles(state, rotor),
+        distance=state.distance * 1e-3,
+        bow=rm.Bow(state.bow * 1e-6, math.radians(state.bow_angle)),
+        runout=rm.Runout(state.runout * 1e-6, 0.0, state.scratch * 1e-6),
+        probe_noise=state.noise * 1e-6,
+        velocity_noise=state.noise * 1e-6 * VELOCITY_NOISE,
+        settling=state.settling,
+        accel=state.accel,
+        decel=state.decel,
+    )
+
+
+@lru_cache(maxsize=16)
+def compatible(rotor: Rotor, top_rpm: float) -> rm.Compatibility:
+    return rm.compatibility(rotor, top_rpm)
+
+
+def live(state: MeasureState, rotor: Rotor, top_rpm: float) -> LiveMeasurement | None:
+    """The run, at slow roll, waiting (None: the rotor can't be measured here)."""
+    c = compatible(rotor, top_rpm)
+    if not c.ok:
+        return None
+    return LiveMeasurement(rotor, top_rpm, c.slow_roll, setup(state, rotor))
+
+
+def compatibility_text(c: rm.Compatibility) -> str:
+    """Why the rotor can't be measured here, and what to do; or what the run will pass through."""
+    if c.ok:
+        crit = ", ".join(f"{number(x.rpm, 4)}" for x in c.criticals)
+        return (
+            f"Up to {number(c.top, 4)} rpm and back, through its critical speeds at {crit} rpm, from slow roll at "
+            f"{number(c.slow_roll, 3)} rpm."
+        )
+    if c.error is not None:
+        why = c.error
+    elif not c.bearings:
+        why = "It has no bearing, and the probes sit at the bearings."
+    elif c.onset is not None:
+        why = f"It turns unstable at {number(c.onset, 4)} rpm: a whirl would grow by itself and swamp the 1X."
+    else:
+        why = f"It has no critical speed below {number(c.top, 4)} rpm for a run to pass through."
+    return (
+        f"This rotor can't be measured here. {why} Change it on the Rotor builder, or pick a Thing to try, which "
+        "loads one that can."
+    )
+
+
+@lru_cache(maxsize=8)
+def _assembly(rotor: Rotor) -> Assembly:
+    return assemble(rotor)
+
+
+def picked(run: LiveMeasurement, state: MeasureState) -> int:
+    """The sensor shown, within the rotor's."""
+    return min(max(state.sensor, 0), len(run.sensors) - 1)
+
+
+def shown_bearing(run: LiveMeasurement, state: MeasureState) -> int:
+    """The bearing shown: the picked sensor's."""
+    return run.sensors[picked(run, state)].bearing
+
+
+def bearing_sensors(run: LiveMeasurement, bearing: int) -> list[int]:
+    """The sensors at a bearing: its two probes, then its pedestal's H and V if it has one."""
+    return [k for k, s in enumerate(run.sensors) if s.bearing == bearing]
+
+
+def unit(sensor: rm.Sensor, integrate: bool) -> tuple[str, float]:
+    """A sensor's 1X unit and its scale from SI: µm, or mm/s for a velocity left as measured."""
+    if sensor.kind is rm.Kind.VELOCITY and not integrate:
+        return "mm/s", 1e3
+    return "µm", 1e6
+
+
+# ------------------------------------------------------------------ the body
+@dataclass(frozen=True)
+class EndView:
+    probes: tuple[float, ...]  # each probe's angle (degrees from top, + right)
+    labels: tuple[str, ...]
+    orbit: np.ndarray  # (k, 2) µm: the shaft's center relative to the housing, as the probes read it
+    reach: float  # µm: the view's half-width
+    mark: float  # rad: the keyphasor mark's angle now (from +x, counterclockwise)
+    heavy: float | None  # rad: the heavy spot's angle now (None: no unbalance)
+    bow: float | None  # rad: the bow's high side now (None: no bow)
+    pedestal: bool
+
+
+def end_view(run: LiveMeasurement, bearing: int, at: float | None = None, span: float = 0.0) -> EndView:
+    """The bearing end on: the orbit from its two probes over the last revolutions, solved for x and y; at time
+    `at` if given (paused, scrubbing back over the last `span` s of the record)."""
+    ks = [k for k in bearing_sensors(run, bearing) if run.sensors[k].kind is rm.Kind.PROBE]
+    probes = tuple(run.sensors[k].angle for k in ks)
+    turn = TWO_PI / max(run.omega, 1e-6)
+    phase = run.phase
+    if at is None:
+        _, y = run.raw.window(ORBIT_TURNS * turn)
+    else:
+        t, y = run.raw.window(span + ORBIT_TURNS * turn)
+        y = y[t <= at + 1e-9]
+        if y.size:
+            phase = float(y[-1, 1])
+            turn = TWO_PI / max(float(y[-1, 0]) * TWO_PI / 60.0, 1e-6)
+            t = t[: len(y)]
+            y = y[t >= t[-1] - ORBIT_TURNS * turn]
+    orbit = np.zeros((0, 2))
+    if y.size and len(ks) == 2:
+        n = np.array([run.sensors[k].direction for k in ks])  # rows: each probe's (nx, ny)
+        if abs(np.linalg.det(n)) > 1e-6:
+            orbit = np.linalg.solve(n, y[:, [2 + k for k in ks]].T).T * 1e6
+    reach = max(float(np.abs(orbit).max()) if orbit.size else 0.0, 1.0) * 1.25
+    u = rm.heavy_spot(run.rotor)
+    has_unbalance = any(d.unbalance for d in run.rotor.discs)
+    return EndView(
+        probes,
+        tuple(rm.angle_label(a) for a in probes),
+        orbit,
+        reach,
+        phase % TWO_PI,
+        (phase + u) % TWO_PI if has_unbalance else None,
+        (phase + u + run.setup.bow.angle) % TWO_PI if run.setup.bow.size else None,
+        run.rotor.pedestal_dof(bearing) is not None,
+    )
+
+
+@dataclass(frozen=True)
+class Trace:
+    label: str
+    role: str  # the theme's color role
+    unit: str
+    values: np.ndarray
+
+
+@dataclass(frozen=True)
+class Waves:
+    t: np.ndarray
+    traces: tuple[Trace, ...]
+    ticks: np.ndarray  # the keyphasor's pulses (s)
+
+
+def waves(run: LiveMeasurement, bearing: int, seconds: float) -> Waves:
+    """The bearing's raw signals over the last `seconds`: probes in µm, a pedestal's velocity in mm/s."""
+    t, y = run.raw.window(seconds)
+    traces = []
+    for j, k in enumerate(bearing_sensors(run, bearing)):
+        s = run.sensors[k]
+        u, scale = unit(s, integrate=False)
+        traces.append(Trace(s.label, f"mass.{j % 4}", u, y[:, 2 + k] * scale if y.size else np.zeros(0)))
+    ticks = np.zeros(0)
+    if t.size > 1:
+        turns = np.floor(y[:, 1] / TWO_PI)
+        ticks = t[1:][turns[1:] > turns[:-1]]
+    return Waves(t, tuple(traces), ticks)
+
+
+# ------------------------------------------------------------------ the vectors
+def legs(state: MeasureState) -> tuple[Stage, ...]:
+    return {Legs.BOTH: (Stage.UP, Stage.DOWN), Legs.UP: (Stage.UP,), Legs.DOWN: (Stage.DOWN,)}[state.legs]
+
+
+def _arrays(run: LiveMeasurement, state: MeasureState, stage: Stage) -> tuple[np.ndarray, np.ndarray]:
+    """(rpm, vectors (n, sensors)) of a leg by the tracker chosen, as measured: none yet, (0, sensors)."""
+    leg = run.leg(stage)
+    band = state.tracking is Tracking.BAND
+    if leg is None or not (leg.band_rpm if band else leg.dft_rpm):
+        return np.zeros(0), np.zeros((0, len(run.sensors)), dtype=complex)
+    return leg.arrays(band=band)
+
+
+def measured(run: LiveMeasurement, state: MeasureState, stage: Stage) -> tuple[np.ndarray, np.ndarray]:
+    """(rpm, vectors (n, sensors)) of a leg by the tracker chosen, compensated if asked (as measured, not
+    integrated)."""
+    rpm, V = _arrays(run, state, stage)
+    if state.compensate and V.size:
+        V = rm.compensate(V, run.slow_roll[None, :])
+    return rpm, V
+
+
+def _shown(V: np.ndarray, rpm: np.ndarray, sensor: rm.Sensor, k: int, integrate: bool) -> np.ndarray:
+    """A sensor's vectors as shown: a velocity integrated if asked, in the unit's scale."""
+    v = V[:, k]
+    if sensor.kind is rm.Kind.VELOCITY and integrate:
+        v = rm.integrate(v, rpm)
+    return v * unit(sensor, integrate)[1]
+
+
+@lru_cache(maxsize=8)
+def _exact(rotor: Rotor, top: float, slow: float, setup_: Setup) -> tuple[np.ndarray, np.ndarray]:
+    near = [np.linspace(0.9 * c.rpm, 1.1 * c.rpm, EXACT_POINTS // 2) for c in compatible(rotor, top).criticals]
+    rpm = np.unique(np.clip(np.concatenate([np.linspace(slow, top, EXACT_POINTS), *near]), slow, top))
+    sensors = rm.sensors(rotor, setup_.angles, setup_.distance)
+    return rpm, rm.steady_vectors(_assembly(rotor), sensors, rpm, setup_.bow)
+
+
+def exact(run: LiveMeasurement) -> tuple[np.ndarray, np.ndarray]:
+    """The steady 1X vectors from slow roll to the top speed: the curve a slow enough run follows."""
+    return _exact(run.rotor, run.top, run.slow, run.setup)
+
+
+@dataclass(frozen=True)
+class Curve:
+    label: str
+    role: str
+    dashed: bool  # the coast-down's, or the steady curve's (dotted)
+    rpm: np.ndarray
+    values: np.ndarray  # complex, in `unit`
+    steady: bool = False
+
+
+@dataclass(frozen=True)
+class BodeView:
+    curves: tuple[Curve, ...]
+    unit: str  # the probes'; a velocity left as measured is in mm/s
+    note: str
+
+
+def bode(run: LiveMeasurement, state: MeasureState) -> BodeView:
+    """The bearing's sensors' 1X amplitude and lag against the speed, each leg, beside the steady curve."""
+    curves = []
+    ks = bearing_sensors(run, shown_bearing(run, state))
+    er, ev = exact(run)
+    units = set()
+    for j, k in enumerate(ks):
+        s = run.sensors[k]
+        role = f"mass.{j % 4}"
+        u, _ = unit(s, state.integrate)
+        units.add(u)
+        curves.append(Curve(f"{s.label} steady", role, False, er, _shown(ev, er, s, k, state.integrate), True))
+        for stage in legs(state):
+            rpm, V = measured(run, state, stage)
+            if rpm.size:
+                curves.append(
+                    Curve(f"{s.label} {stage.value.lower()}", role, stage is Stage.DOWN, rpm,
+                          _shown(V, rpm, s, k, state.integrate))
+                )  # fmt: skip
+    note = (
+        f"Measured: {sum(len(g.dft) for g in run.legs if g.stage in (Stage.UP, Stage.DOWN))} revolutions. "
+        "The dotted curves are the steady response, which a slow enough run follows."
+    )
+    if "mm/s" in units:
+        note += " The pedestals' velocities are in mm/s; integrate them to compare with the probes."
+    return BodeView(tuple(curves), "µm", note)
+
+
+def lag(values: np.ndarray) -> np.ndarray:
+    """The phase lag (degrees, 0 to 360), the field's convention: wrapped, as an instrument plots it (noise at slow
+    roll would unwrap into whole turns), a NaN where it wraps so no line crosses the plot, and where the amplitude is
+    under LAG_FLOOR of the curve's largest."""
+    out = np.mod(-np.degrees(np.angle(values)), 360.0)
+    if out.size:
+        out[np.abs(values) < LAG_FLOOR * np.abs(values).max()] = np.nan  # too small to have a phase but noise's
+    if out.size > 1:
+        out[1:][np.abs(np.diff(out)) > 180.0] = np.nan
+    return out
+
+
+@dataclass(frozen=True)
+class PolarView:
+    curves: tuple[Curve, ...]
+    label: str
+    unit: str
+
+
+def polar(run: LiveMeasurement, state: MeasureState) -> PolarView:
+    """The picked sensor's 1X vectors as points in the plane, each leg and the steady curve: the lag runs clockwise
+    from the right, against the rotation, as an instrument's polar plot has it."""
+    k = picked(run, state)
+    s = run.sensors[k]
+    er, ev = exact(run)
+    role = f"mass.{bearing_sensors(run, s.bearing).index(k) % 4}"  # the sensor's color on the Bode
+    curves = [Curve("Steady", role, False, er, _shown(ev, er, s, k, state.integrate), True)]
+    for stage in legs(state):
+        rpm, V = measured(run, state, stage)
+        if rpm.size:
+            curves.append(
+                Curve(stage.value, role, stage is Stage.DOWN, rpm,
+                      _shown(V, rpm, s, k, state.integrate))
+            )  # fmt: skip
+    return PolarView(tuple(curves), s.label, unit(s, state.integrate)[0])
+
+
+# ------------------------------------------------------------------ the fit
+def band(run: LiveMeasurement, state: MeasureState) -> tuple[float, float]:
+    """The fit's band: as set, or ± BAND round the first critical."""
+    if state.band_hi > state.band_lo > 0:
+        return state.band_lo, state.band_hi
+    c = compatible(run.rotor, run.top)
+    first = c.criticals[0].rpm if c.criticals else 0.5 * run.top
+    return (1 - BAND) * first, (1 + BAND) * first
+
+
+def prepared(run: LiveMeasurement, state: MeasureState, stage: Stage) -> rf.Prepared:
+    """A leg's vectors ready to fit: compensated and integrated as asked, then weighted."""
+    rpm, V = _arrays(run, state, stage)
+    slow = run.slow_roll if state.compensate else None
+    return rf.prepare(rpm, V, run.sensors, slow, run.slow, state.integrate, state.weight)
+
+
+@dataclass(frozen=True)
+class FitRow:
+    leg: str  # "Run-up", "Coast-down", "Mean" or "Exact"
+    rpm: float  # NaN: not found
+    zeta: float
+    rpm_error: float  # share, NaN for the exact row or a miss
+    zeta_error: float
+
+
+@dataclass(frozen=True)
+class StabPoint:
+    rpm: float
+    order: int
+    stable: bool
+
+
+@dataclass(frozen=True)
+class FitView:
+    sensor: int  # the sensor drawn
+    data: tuple[Curve, ...]  # the prepared vectors of the sensor drawn, each leg, over the largest of them
+    fits: tuple[Curve, ...]  # LSCF's synthesized curve, each leg, on the same scale
+    rows: tuple[FitRow, ...]
+    stabilization: tuple[StabPoint, ...]  # the first leg's
+    band: tuple[float, float]
+    found: tuple[rf.Found, ...]  # each leg's mode nearest the critical
+    note: str
+
+
+NOTES = {
+    "few": "too few revolutions in the band",
+    "edge": "the peak at the band's edge",
+    "no climb": "the phase doesn't climb here",
+    "flat": "the phase barely climbs: no critical this sensor sees",
+    "no circle": "no circle to fit: the half-power values kept",
+    "unstable": "no pole stayed put: pick poles on the diagram",
+}
+
+
+def fit_view(run: LiveMeasurement, state: MeasureState, picks: list[tuple[int, int]] | None = None) -> FitView:
+    """The fit on each leg shown over the band, against the critical in it nearest the band's middle."""
+    lo, hi = band(run, state)
+    k = picked(run, state)
+    sensors = list(range(len(run.sensors))) if state.method is rf.Method.LSCF and state.every else [k]
+    c = compatible(run.rotor, run.top)
+    middle = 0.5 * (lo + hi)
+    inside = [x for x in c.criticals if lo <= x.rpm <= hi]
+    target = min(inside, key=lambda x: abs(x.rpm - middle)) if inside else None
+    data: list[Curve] = []
+    fits: list[Curve] = []
+    rows: list[FitRow] = []
+    found: list[rf.Found] = []
+    stab: list[StabPoint] = []
+    notes: list[str] = []
+    for stage in legs(state):
+        p = prepared(run, state, stage)
+        if not p.rpm.size:
+            continue
+        mask = p.band(lo, hi)
+        role = "mass.0" if stage is Stage.UP else "mass.1"
+        data.append(Curve(stage.value, role, stage is Stage.DOWN, p.rpm[mask], p.vectors[mask, k]))
+        f = rf.fit(p, state.method, sensors, lo, hi, picks)
+        notes += [NOTES.get(n, n) for n in f.notes]
+        if f.curve is not None:
+            fits.append(Curve(f"{stage.value} fit", "force", stage is Stage.DOWN, f.curve[0], f.curve[1][:, k]))
+        if f.stabilization is not None and not stab:
+            s = f.stabilization
+            for order, poles, status in zip(s.orders, s.poles, s.status):
+                for lam, st in zip(poles, status):
+                    stab.append(StabPoint(float(lam.imag / TWO_PI * 60.0), order, st is rf.ident.Stability.STABLE))
+        best = min(f.found, key=lambda x: abs(x.rpm - (target.rpm if target else middle)), default=None)
+        if best is not None:
+            found.append(best)
+        rows.append(_row(stage.value, best, target))
+    if len(found) == 2 and len(rows) == 2:
+        mean = rf.Found(0.5 * (found[0].rpm + found[1].rpm), 0.5 * (found[0].zeta + found[1].zeta), found[0].shape)
+        rows.append(_row("Mean", mean, target))
+    if target is not None:
+        rows.append(FitRow("Exact", target.rpm, target.zeta, math.nan, math.nan))
+    top = max((float(np.abs(c.values).max()) for c in data if c.values.size), default=1.0) or 1.0
+    data = [dataclasses.replace(c, values=c.values / top) for c in data]
+    fits = [dataclasses.replace(c, values=c.values / top) for c in fits]
+    note = "" if target is not None else "No critical speed in the band: widen it."
+    if notes:
+        note += (" " if note else "") + "; ".join(dict.fromkeys(notes)).capitalize() + "."
+    return FitView(k, tuple(data), tuple(fits), tuple(rows), tuple(stab), (lo, hi), tuple(found), note)
+
+
+def _row(leg: str, f: rf.Found | None, target) -> FitRow:
+    if f is None:
+        return FitRow(leg, math.nan, math.nan, math.nan, math.nan)
+    if target is None:
+        return FitRow(leg, f.rpm, f.zeta, math.nan, math.nan)
+    return FitRow(leg, f.rpm, f.zeta, f.rpm / target.rpm - 1, f.zeta / target.zeta - 1)
+
+
+# ------------------------------------------------------------------ the MAC
+@dataclass(frozen=True)
+class MacView:
+    curves: tuple[Curve, ...]  # each exact mode's MAC against the speed (real values), each leg
+    shapes: tuple[tuple[str, np.ndarray], ...]  # each found shape's MAC with each exact mode at its critical
+    modes: tuple[str, ...]  # the exact modes' names
+    note: str
+
+
+def _mode_name(j: int, hz: float, whirl: float) -> str:
+    kind = "forward" if whirl > 0.3 else "backward" if whirl < -0.3 else "straight-line"
+    return f"Mode {j + 1} ({kind}, {number(hz * 60, 4)} rpm at the critical)" if hz else f"Mode {j + 1}"
+
+
+def mac_view(run: LiveMeasurement, state: MeasureState, found: tuple[rf.Found, ...] = ()) -> MacView:
+    """The measured vectors' MAC with each exact mode at each speed (MAC_POINTS speeds a leg at most)."""
+    a = _assembly(run.rotor)
+    curves = []
+    branches = min(rf.MAC_BRANCHES, 4)
+    names: tuple[str, ...] = ()
+    c = compatible(run.rotor, run.top)
+    for stage in legs(state):
+        p = prepared(run, state.with_(integrate=True), stage)
+        if not p.rpm.size:
+            continue
+        step = max(1, -(-p.rpm.size // MAC_POINTS))
+        thin = rf.Prepared(p.rpm[::step], p.vectors[::step], p.weight)
+        m = rf.mac_by_speed(a, run.sensors, thin, branches)
+        if not names:
+            at = {x.branch: x for x in c.criticals}
+            names = tuple(
+                _mode_name(j, at[j].hz if j in at else 0.0, at[j].whirl if j in at else 0.0) for j in range(branches)
+            )
+        for j in range(branches):
+            curves.append(Curve(f"{names[j]}, {stage.value.lower()}", f"mass.{j % 4}", stage is Stage.DOWN, m.rpm,
+                                m.mac[:, j].astype(complex)))  # fmt: skip
+    shapes = tuple(
+        (f"Found at {number(f.rpm, 4)} rpm", rf.shape_mac(a, run.sensors, f, branches)) for f in found if f is not None
+    )
+    note = (
+        "Each curve: how alike the measured vectors at that speed are to one exact mode there, read by the same "
+        "sensors (1: the same shape). Near a critical the response is that mode."
+    )
+    return MacView(tuple(curves), shapes, names, note)
+
+
+# ------------------------------------------------------------------ in words
+def readout(run: LiveMeasurement, state: MeasureState) -> str:
+    """The stage, the speed, and the bearing's sensors' latest 1X."""
+    text = f"{run.stage.value}: {number(run.rpm, 4)} rpm."
+    leg = run.legs[-1] if run.legs else None
+    if leg is not None and leg.dft:
+        V = leg.dft[-1]
+        parts = []
+        for k in bearing_sensors(run, shown_bearing(run, state)):
+            s = run.sensors[k]
+            u, scale = unit(s, integrate=False)
+            parts.append(
+                f"{s.label} {number(abs(V[k]) * scale, 3)} {u} ∠{number(-math.degrees(cmath.phase(V[k])) % 360, 3)}°"
+            )
+        text += " 1X now: " + ", ".join(parts) + "."
+    if run.finished:
+        text += " The run is done: Reset to run it again."
+    return text
