@@ -222,12 +222,23 @@ def _live_continuum(trial: str):
     return setup
 
 
+SCENARIO_TIMER = "scenario"  # the object name of a timer a scenario drives the page by, stopped with it
+
+
 def stop(w, page) -> None:
-    """Stop the scenario's motion, whichever kind the page has."""
+    """Stop the scenario's motion, whichever kind the page has, and any timer it drove the page by: one left
+    running works on, hidden, through every later scenario, in time between frames no column shows."""
+    from PySide6 import QtCore
+
+    for timer in page.findChildren(QtCore.QTimer, SCENARIO_TIMER):
+        timer.stop()
+        timer.deleteLater()
     if hasattr(page, "_run"):
         page._run(False)
     elif page is w.sim_page and w.sim_page.force.active:
         w.sim_page.force.switch_off()
+    elif hasattr(page, "transport") and page.transport().run.isChecked():
+        page.transport().run.click()
 
 
 def _rigid_body(tab: str, trial: str = "Spun about the middle", rate: float | None = None, speed: float | None = None):
@@ -374,7 +385,8 @@ def _turning_arrows(trial: str, tab: str):
         from vib_tutorial.view_models.bases import ARROW
 
         page, speed = base(w)
-        timer = QtCore.QTimer(page)  # the page's: it stops with the window
+        timer = QtCore.QTimer(page)
+        timer.setObjectName(SCENARIO_TIMER)  # `stop` stops it with the scenario
         turn = {"deg": 0.0}
 
         def step() -> None:
