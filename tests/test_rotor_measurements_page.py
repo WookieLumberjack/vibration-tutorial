@@ -143,7 +143,8 @@ def test_a_pole_picked_on_the_stabilization_diagram_is_used(page, app):
     points = page.stab_points.points()
     assert len(points) > 0
     page._on_pole(page.stab_points, [points[0]])
-    assert page._picks == [tuple(points[0].data())]
+    picked = tuple(points[0].data()[:3])  # (leg, order, index)
+    assert page._picks == [picked] and picked[0] == "Run-up"
     page._on_pole(page.stab_points, [page.stab_points.points()[0]])
     assert page._picks == []
 

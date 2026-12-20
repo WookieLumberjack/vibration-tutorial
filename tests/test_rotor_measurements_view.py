@@ -119,6 +119,26 @@ def test_the_end_view_names_its_bearing_and_the_mac_its_sensors(fast):
     assert v.KEYPHASOR == 90.0  # the mark (its angle φ from +x) passes the pickup at φ = 0
 
 
+def test_the_stabilization_diagram_has_each_legs_poles_and_marks_those_used():
+    t = trial("A slow run").with_(method=rf.Method.LSCF, legs=v.Legs.BOTH)
+    r = run(t)
+    fv = v.fit_view(r, t)
+    legs = {p.leg for p in fv.stabilization}
+    assert legs == {"Run-up", "Coast-down"}
+    assert {p.status for p in fv.stabilization} <= {"new", "frequency", "stable"}
+    used = [p for p in fv.stabilization if p.used]
+    assert used and all(p.status == "stable" for p in used)
+    found = [row for row in fv.rows if row.leg in legs]
+    assert all(math.isfinite(row.rpm) for row in found)
+    # a pick on one leg's diagram is that leg's alone
+    pick = next(p for p in fv.stabilization if p.leg == "Coast-down" and not p.used)
+    picked = v.fit_view(r, t, [pick.key])
+    assert {p.key for p in picked.stabilization if p.used and p.leg == "Coast-down"} == {pick.key}
+    assert {p.key for p in picked.stabilization if p.used and p.leg == "Run-up"} == {
+        p.key for p in used if p.leg == "Run-up"
+    }
+
+
 def test_the_end_view_reads_the_orbit_from_the_two_probes(fast):
     _, r = fast
     e = v.end_view(r, 0)

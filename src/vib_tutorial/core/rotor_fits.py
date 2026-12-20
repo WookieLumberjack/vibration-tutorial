@@ -130,6 +130,7 @@ class SpeedFit:
     found: list[Found]
     curve: tuple[np.ndarray, np.ndarray] | None = None  # (rpm, vectors (n, sensors)): LSCF's synthesized fit
     stabilization: ident.Stabilization | None = None
+    chosen: list[tuple[int, int]] = field(default_factory=list)  # LSCF: the diagram's poles used, (order, index)
     # What went wrong, as codes the page words: "few" (too few vectors in the band), "edge" (the peak or the
     # steepest climb at the band's edge), "no climb" / "flat" (the phase doesn't climb, or barely: no critical this
     # sensor sees), "no circle" (the fit ran to its bounds: half-power's values kept), "unstable" (no pole picked);
@@ -246,6 +247,7 @@ def lscf(
         if picks
         else ident.auto_select(stab)
     )
+    out.chosen = list(chosen)
     if not chosen:
         out.notes.append("unstable")
         return out

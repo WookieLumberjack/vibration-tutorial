@@ -132,8 +132,9 @@ FIT_TIP = (
     "each leg's over the largest, and LSCF's or the swept fit's curve over them.</p>"
 )
 STAB_TIP = (
-    "<p>LSCF's poles at every model order: filled where a pole stayed put from the order below. Click one to pick "
-    "it, again to drop it; none picked, the most stable columns are.</p>"
+    "<p>LSCF fits a model of every order from 1 up and finds its poles; each row is one order's. A real mode's "
+    "pole stays put as the order grows, so it stacks into a column; a numerical one wanders. Each leg's diagram is "
+    "its own. Hover a pole for its speed and ζ; click one to pick it, again to drop it.</p>"
 )
 MAC_TIP = (
     "<p>How alike the measured 1X vectors at each speed are to each exact whirl mode at that speed, read by the "
@@ -149,6 +150,30 @@ END_TIP = (
     "mark on the shaft (grey), which passes the pickup once a turn. That pulse is where each phase lag is counted "
     "from. The red lines are what no sensor reads: the heavy spot and the bow's high side (dashed).</p>"
 )
+
+
+STAB_LIFT = 0.35  # the coast-down's poles, this much of a row up, beside the run-up's
+STAB_MARKS = {"new": ("o", 5, False), "frequency": ("t1", 8, False), "stable": ("o", 8, True)}  # symbol, size, filled
+
+
+def _pole_tip(x: float, y: float, data) -> str:
+    leg, order, _, zeta, rpm = data
+    return f"{leg}, order {order}: {sig(rpm, 4)} rpm, ζ {sig(100 * zeta, 3)} %"
+
+
+def _stab_key() -> str:
+    """What the diagram's markers mean, colored as they're drawn."""
+
+    def span(color: str, text: str) -> str:
+        return f'<span style="color:{color}">{text}</span>'
+
+    up, down = role("mass.0"), role("mass.1")
+    return (
+        f"○ new · △ frequency stayed put · ● frequency and damping stayed put (from the order below) · "
+        f"{span(colors.fit, '◯ used by the fit')} · {span(colors.force, '● picked by you')}. "
+        f"{span(up, 'Run-up')}, {span(down, 'coast-down')} (a third of a row up); the data faint behind. "
+        "Click a pole to pick it, again to drop it; none picked, the fit picks the steadiest columns."
+    )
 
 
 class EndView(pg.PlotWidget):
@@ -271,7 +296,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.running = False
         self._handled_at: float | None = None
         self._frames = 0
-        self._picks: list[tuple[int, int]] = []
+        self._picks: list[view.Pick] = []
         self._keys = {style: pg.PlotDataItem() for style in (SOLID, DASH, DOT)}  # a legend's line-style rows
         self._sensor_keys: list[pg.PlotDataItem] = []  # the Bode legend's rows for the sensors' colors
         self._fit_shown: view.FitView | None = None  # the last fit drawn, kept while the worker makes the next
@@ -412,11 +437,15 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.fit_plot.getAxis("left").enableAutoSIPrefix(False)
         self.fit_items: list[pg.PlotDataItem] = []
         add_legend(self.fit_plot.getPlotItem(), offset=(-10, 10))
-        self.stab_plot = plot("Model order", None, "Speed", "rpm", height=130)
+        self.stab_plot = plot("Model order", None, "Speed", "rpm", height=150)
         self.stab_plot.setToolTip(STAB_TIP)
-        self.stab_points = pg.ScatterPlotItem()
+        self.stab_data = [pg.PlotDataItem() for _ in range(2)]  # each leg's data, faint, scaled to the orders
+        self.stab_used = pg.ScatterPlotItem()  # a ring round each pole the fit used
+        self.stab_points = pg.ScatterPlotItem(hoverable=True, hoverSize=12, tip=_pole_tip)
         self.stab_points.sigClicked.connect(self._on_pole)
-        self.stab_plot.addItem(self.stab_points)
+        for item in (*self.stab_data, self.stab_used, self.stab_points):
+            self.stab_plot.addItem(item)
+        self.stab_key = note_label()  # what the markers mean, under the diagram
         self.table = QtWidgets.QTableWidget(0, 5)
         self.table.setHorizontalHeaderLabels(["Leg", "Speed (rpm)", "ζ (%)", "Speed error", "ζ error"])
         self.table.verticalHeader().setVisible(False)
@@ -434,6 +463,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         fv.addLayout(ftop)
         fv.addWidget(self.fit_plot, 3)
         fv.addWidget(self.stab_plot, 2)
+        fv.addWidget(self.stab_key)
         fv.addWidget(self.table, 2)
         fv.addWidget(self.fit_note)
 
@@ -603,10 +633,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     def _on_pole(self, _item, points, *_) -> None:
         if len(points) == 0:
             return
-        key = points[0].data()
-        if key is None:
+        data = points[0].data()
+        if data is None:
             return
-        key = (int(key[0]), int(key[1]))
+        key = (str(data[0]), int(data[1]), int(data[2]))
         if key in self._picks:
             self._picks.remove(key)
         else:
@@ -772,6 +802,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
                              (self.mac_plot, self.mac_items)):  # fmt: skip
                 self._pool(p, items, 0)
             self.stab_points.setData([])
+            self.stab_used.setData([])
+            for item in self.stab_data:
+                item.setData([], [])
             self.table.setRowCount(0)
             self.mac_table.setRowCount(0)
             for note in (self.bode_note, self.fit_note, self.mac_note):
@@ -845,7 +878,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         state = self._state()
         self.every.setEnabled(state.method not in rf.SINGLE)  # the others fit one sensor
         self.forcing_group.setVisible(state.method is rf.Method.SWEPT)
-        self.stab_plot.setVisible(state.method in (rf.Method.LSCF, rf.Method.SWEPT))  # before a fit's ready, too
+        poles = state.method in (rf.Method.LSCF, rf.Method.SWEPT)
+        self.stab_plot.setVisible(poles)  # before a fit's ready, too
+        self.stab_key.setVisible(poles)
         fv = self._current_fit()
         if fv is None:
             self.fit_note.setText("Fitting…")
@@ -862,14 +897,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
                 legend.addItem(item, c.label)
         self.fit_plot.setXRange(*fv.band, padding=0.02)
         self.fit_plot.enableAutoRange(axis="y")
-        theme = colors
-        spots = [
-            dict(pos=(p.rpm, p.order), data=(p.order, i), size=7,
-                 brush=pg.mkBrush(theme.mass[0]) if p.stable else pg.mkBrush(None), pen=pg.mkPen(theme.mass[0]))
-            for i, p in enumerate(fv.stabilization)
-        ]  # fmt: skip
-        self._stab_keys(fv, spots)
-        self.stab_points.setData(spots)
+        self._draw_stabilization(fv)
         self.stab_plot.setXRange(*fv.band, padding=0.02)
         self.table.setRowCount(len(fv.rows))
         for r, row in enumerate(fv.rows):
@@ -907,16 +935,32 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         if self.tabs.currentIndex() in (TAB_FIT, TAB_MAC):
             self._draw_tab()
 
-    def _stab_keys(self, fv: view.FitView, spots: list[dict]) -> None:
-        """Each point's (order, index into that order's poles), as `rotor_fits.lscf` takes a pick."""
-        seen: dict[int, int] = {}
-        for spot, p in zip(spots, fv.stabilization):
-            i = seen.get(p.order, 0)
-            spot["data"] = (p.order, i)
-            seen[p.order] = i + 1
-            if (p.order, i) in self._picks:
-                spot["size"] = 12
-                spot["brush"] = pg.mkBrush(colors.force)
+    def _draw_stabilization(self, fv: view.FitView) -> None:
+        """Each leg's poles at every order (the coast-down's a third of a row up), marked by how stable, a ring
+        round each the fit used, the reader's picks in the force color; each leg's data faint behind."""
+        c = colors
+        top = max((p.order for p in fv.stabilization), default=1)
+        spots, rings = [], []
+        for p in fv.stabilization:
+            leg = role("mass.0" if p.leg == Stage.UP.value else "mass.1")
+            y = p.order + (STAB_LIFT if p.leg == Stage.DOWN.value else 0.0)
+            symbol, size, fill = STAB_MARKS[p.status]
+            spot = dict(pos=(p.rpm, y), data=(*p.key, p.zeta, p.rpm), size=size, symbol=symbol, pen=pg.mkPen(leg),
+                        brush=pg.mkBrush(leg) if fill else pg.mkBrush(None))  # fmt: skip
+            if p.key in self._picks:
+                spot.update(size=11, brush=pg.mkBrush(c.force), pen=pg.mkPen(c.force))
+            spots.append(spot)
+            if p.used:
+                rings.append(dict(pos=(p.rpm, y), size=16, symbol="o", pen=pg.mkPen(c.fit, width=2), brush=None))
+        self.stab_points.setData(spots)
+        self.stab_used.setData(rings)
+        for item, d in zip(self.stab_data, (*fv.data, None, None)):
+            if d is None or not d.values.size:
+                item.setData([], [])
+                continue
+            item.setPen(pg.mkPen(c.faint, width=1.5, style=DASH if d.dashed else SOLID))
+            item.setData(d.rpm, np.abs(d.values) * top)  # the data's 1 at the top order
+        self.stab_key.setText(_stab_key())
 
     def _draw_mac(self) -> None:
         assert self.live is not None, "drawn with a run"
