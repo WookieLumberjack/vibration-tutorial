@@ -165,5 +165,6 @@ def test_one_damper_at_the_base_complex_against_real_modes():
     mpd = quoted("modal_test", "28.8")
     assert v.shape_view(fit, 3).title.endswith(f"MPD {mpd}°")
     real = v.modes_view(live, replace(s, real=True))
-    assert miss(real) == quoted("modal_test", "7 %")
+    # the notes round it; the page's two figures read 7 or 7.1 as a machine's last bits fall (Windows runners differ)
+    assert miss(real) == pytest.approx(quoted("modal_test", "7 %"), abs=0.15)
     assert float(real.rows[2][7][0]) == pytest.approx(quoted("modal_test", "0.70"), abs=0.005)
