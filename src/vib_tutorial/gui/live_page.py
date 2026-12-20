@@ -1,6 +1,6 @@
 """The run shell every live page shares (#574 N2): the GUI twin of `view_models/live_run.py`'s `LiveRun`.
 
-A page rebuilt to #478's standard runs its body live in a `FrameLoop` and takes `LivePage` as a mix-in
+A page on the page standard (`docs/page-standard.md`) runs its body live in a `FrameLoop` and takes `LivePage` as a mix-in
 (`class SdofPage(QtWidgets.QWidget, LivePage)`). It gives the loop its methods (`_tick`, `_runs`, `_sim_t`), the
 run button its slot (`_on_run`), the tests their `step(duration)`, and the one rule for when the reader has
 played (`_check_played`). The page fills in hooks; each has a default:

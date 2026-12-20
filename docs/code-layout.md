@@ -183,7 +183,7 @@
   with a grip) a `DragDot` (a point sliding along a curve) or a `DragPoint` (a point dragged anywhere, a pole), each a signal the page binds to its box.
   A mode shape swings on a plot by `gui/mode_swing.py`'s `ModeSwing` (Re(ψ e<sup>iθ</sup>) and its moving
   nodes, on its own frame loop): Modal coupling.
-  A page rebuilt to #478's standard runs its body live: the
+  A page runs its body live: the
   Single oscillator's mass (`view_models/live_mass.py`, the chain's `Simulator` with one
   mass or `core/arm_mass.py`'s Zener arm), Vibration isolation's machine on its mounts
   (`view_models/live_isolation.py`, drawn with its grips by `gui/isolation_view.py`), drawn with its grips (`gui/live_body.py`) and its forces beside it on the mass held still
@@ -192,7 +192,7 @@
   the page as challenges, checked live as its controls move (`gui/challenge.py`'s `ChallengeBox`).
 - `view_models/`: what a page shows, worked out without Qt (its curves, markers, ranges and readout
   texts, from its settings), so its readouts are tested as printed and its plots could be drawn
-  elsewhere; the page's widget only binds them. Every page rebuilt to #478's standard has one;
+  elsewhere; the page's widget only binds them. Every page has one;
   `tests/test_view_models.py` and each page's own tests check them.
 - The Theory notes are HTML files in `theory/`, read by `course/links.py`'s `load_notes`. Their display
   equations are written in LaTeX and typeset by [ziamath](https://github.com/cdelker/ziamath)

@@ -22,9 +22,9 @@ Real-time teaching app for an N-mass spring-damper chain (PySide6 + pyqtgraph + 
 - Units are SI throughout (kg, N/m, N·s/m, m, N; Hz in the UI, rad/s internally where named `omega`).
 - The app's text (notes, tooltips, readouts, trials, docs) is in **US English**, spelling and wording ("color", "center", "zero", "toward"). Code names keep what they are (`colors.grey`) until a sweep renames them.
 
-## Rebuilding a page: #478's page standard
+## The page standard
 
-The issue holds it in full and the reasons. A page is rebuilt once, to all of it, when its turn comes: don't retrofit a page that isn't being rebuilt. A page already rebuilt may be edited again to keep it consistent with the others (a course-wide decision, a symbol, a home for a topic).
+Every page meets it, a new page from the start and a page being reworked; [`docs/page-standard.md`](docs/page-standard.md) holds it in full, with the reasons and the rules a live change obeys. The short form:
 
 1. Its body is on screen and runs live, stepped (a `stepping.Stepper`, FOH where linear), not worked out in advance and played back; each time history shows the thing it's the displacement of. The Single oscillator is the model (`view_models/live_mass.py`, `grips.py`, `free_body.py`, `recorder.py`, `gui/live_body.py`, `gui/free_body_view.py`, `bindings.py`, `TrialBox(ask_after_play=True)`); a live model builds on `view_models/live_run.py`'s `LiveRun`, and its page on `gui/live_page.py`'s `LivePage` (the frame, the budget, a test's `step`, Start and Pause, when the reader has played).
 2. What's hidden is drawn on the body: forces as a live free-body diagram beside the body held still (`free_body_view`: a row a force, its symbol and size in a column that never moves, only the arrows turning and growing); a body that turns or moves in the plane is drawn as itself, cut free (`free_body.Outline`).

@@ -3,7 +3,7 @@
 `page_html(name)` is a page's notes as its Theory tab shows them (the Theory window's, the search's and the static
 export's source): the page module's `NOTES_HTML` or `THEORY_HTML` (the Single oscillator's `notes_html()`, with
 its course map), its headings anchored and its "Next: …" line after them; or the glossary's. A page's notes are read from its module, so a page whose module is a Qt widget's still brings Qt
-in with it; one rebuilt to #478's standard keeps its notes in a Qt-free module (`tests/test_readiness.py` checks
+in with it; one on the page standard (`docs/page-standard.md`) keeps its notes in a Qt-free module (`tests/test_readiness.py` checks
 the pages that have joined it). A rebuilt page names that module in `links.NOTES_MODULES`; with Qt loaded (the app),
 the page's own module is read instead, as it may add what only Qt can give (the Single oscillator's course map
 with the reader's progress, kept in Qt's settings).
