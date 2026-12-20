@@ -573,29 +573,20 @@ def test_record_startup(app, tmp_path):
     ],
 )
 def test_lesson_pages_trials_and_tabs(app, main_window, name):
-    """Every one-click trial of the lesson pages loads, and every tab draws, in either theme.
-
-    A trial starts the page running, so its frame loop ticks while the events are processed: each pass is time-boxed.
-    On Windows a bare `processEvents()` returns only once nothing is pending, which a frame slower than its timer's
-    interval never allows (the release builds' Windows tests hung here on the slower runners' CPUs).
-    """
+    """Every one-click trial of the lesson pages loads, and every tab draws, in either theme."""
     w = main_window
     page = getattr(w, name)
     w.pages.setCurrentWidget(page)
     module = sys.modules[type(page).__module__]
-
-    def settle():
-        app.processEvents(QtCore.QEventLoop.ProcessEventsFlag.AllEvents, 100)
-
     for i in range(len(module.TRIALS)):
         page.load_trial(i)
-        settle()
+        app.processEvents()
         assert page.trials.note.text() == maths.markup(module.TRIALS[i].note)
     for i in range(page.tabs.count()):
         page.tabs.setCurrentIndex(i)
-        settle()
+        app.processEvents()
     w.set_theme("Dark")
-    settle()
+    app.processEvents()
     w.set_theme("Light")
 
 
