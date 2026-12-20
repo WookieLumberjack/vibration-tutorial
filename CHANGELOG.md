@@ -3,6 +3,42 @@
 What changed in each release, in brief. The pull requests have the detail, and each
 [release](https://github.com/WookieLumberjack/vibration-tutorial/releases) lists them.
 
+## 0.2.0 (2026-12-20)
+
+Every page rebuilt to one standard (#478): what a page teaches now runs live on screen and is found by
+handling it, not read off a finished plot.
+
+- **The page standard:**
+  - each page's body is drawn and runs live, stepped as it goes, with its time histories beside it;
+  - forces show on a live free-body diagram beside the body; a body that turns or moves in the plane is
+    drawn as itself, cut free;
+  - the first plot of a kind (an FRF, a spectrum, a PSD, transmissibility) is built from the live run, by
+    dwelling or sweeping, before later pages show many;
+  - mass, stiffness, damping, friction, the drive and the base change while it runs, on the body and in
+    the boxes, and the motion carries on by the physics, each change marked on the trace;
+  - Things to try come after the system, and predictions come after you've played, about a case you
+    haven't tried;
+  - about eight controls in view, at most three tabs and the Theory, five to eight trials a page.
+- **New pages:**
+  - Forcing an oscillator (Transient response and Periodic forcing merged);
+  - Coordinates & bases;
+  - State-space modes;
+  - Rotor stability and Bearings (from the Jeffcott rotor page);
+  - Rotor measurements: the Rotor builder's rotor run up and coasted down, read by probes and pedestal
+    transducers, its criticals fitted by half-power, phase slope, circle fit, LSCF or a swept fit that
+    models the run at its ramps.
+- **Pages merged or retired:** Damping models (into the Single oscillator), Energy methods (retired),
+  Complex modes (into the Simulation page and the Virtual modal test), Beams & plates (into Continuous
+  systems), Seismic response (into Shock and earthquakes, formerly Shock spectrum), Nonlinearity &
+  forces (into the FRF matrix's Forces tab and the Duffing notes).
+- **Rebuilt throughout:** the Rotor builder has pedestals under its bearings, and Rotor measurements
+  runs its rotor; the testing pages measure live systems (a chain hammered, shaken or left to
+  ambient forces, a model updated against its test, a bladed ring, a rotor run up); the derivation page
+  uses a disc on a sliding block; numerical integration runs two schemes side by side on a live body.
+- **Notes:** each rebuilt page's notes revised with it, every number they quote tied to a test.
+- **Code:** each page's state, trials and problems in a Qt-free view model, ready for another front end;
+  the app's text in US English; the unused background analysis process and lazy tabs retired.
+
 ## 0.1.5 (2026-11-17)
 
 - **New pages:**
