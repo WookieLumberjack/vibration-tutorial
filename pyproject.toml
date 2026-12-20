@@ -51,6 +51,7 @@ dev = [
     "mypy>=2.4.1",
     "pillow>=11.0",  # scripts/readme_screenshots.py: 256-colour PNGs
     "pytest>=9.1.1",
+    "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.17.3",
 ]
@@ -60,6 +61,12 @@ dev = [
 # process can run them all (`-n0`, ~2 GB of address space). worksteal: the default `load` hands out runs of
 # consecutive tests, and one worker got the slow GUI ones (270 s a run against 150).
 addopts = "-n auto --maxprocesses 4 --dist worksteal"
+# A test past 5 minutes has hung: pytest-timeout dumps every thread's stack and ends that worker, which xdist
+# replaces, so the run carries on and names the test (a hang in Qt's event loop would swallow the signal
+# method's exception in a slot, so the thread method). The slowest test takes ~4.7 min on CI's Linux; it
+# carries its own longer limit.
+timeout = 300
+timeout_method = "thread"
 testpaths = ["tests"]  # not src/: pytest takes gui/modal_test.py and gui/test_planning.py for test modules
 markers = [
     'gui: builds a QApplication (marked by conftest from the GUI fixtures); -m "not gui" skips them',

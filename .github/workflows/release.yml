@@ -5,6 +5,11 @@
 # "Run workflow" on the Actions tab builds them without a release, as does a merge into main
 # that changes the packaging or the dependencies (once, not on every push to an open PR);
 # the zips are kept as workflow artifacts.
+#
+# Every night it also runs on main, when main has changed since its last green run here: the
+# full suite on all three platforms, since the PR checks run only the quick loop on Linux and the
+# GUI tests and the platform-only failures otherwise wait for the next release (#689 item 1). A
+# failed nightly run emails whoever last changed the schedule line.
 name: Release builds
 
 on:
@@ -17,12 +22,39 @@ on:
       - pyproject.toml
       - uv.lock
   workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * *"  # nightly, off the hour (GitHub delays runs queued on the hour)
 
 permissions:
   contents: read
 
 jobs:
+  # A nightly run is skipped when this workflow already passed on main's commit (any event).
+  changed:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?branch=main&status=success&per_page=1" \
+              -q '.workflow_runs[0].head_sha // ""')
+            if [ "$last" = "$GITHUB_SHA" ]; then
+              echo "::notice::main ($GITHUB_SHA) already passed here; nothing to run"
+              run=false
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -68,12 +100,11 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --group build
 
-      # -v names each test as it finishes, so a hang shows which never did; faulthandler dumps every
-      # thread's stack if one test runs past 10 minutes; the step's limit ends a hang well before
-      # the job's 6 hours (the macOS runs stalled near the end of the suite from Nov 7).
+      # -v names each test as it finishes; pytest-timeout (pyproject) fails a test that hangs and
+      # lets the run carry on; the step's limit is the backstop, with room over Linux's ~17 min.
       - name: Run tests
-        timeout-minutes: 30
-        run: uv run pytest --durations=15 -v -o faulthandler_timeout=600
+        timeout-minutes: 40
+        run: uv run pytest --durations=15 -v
 
       - name: Build
         run: uv run pyinstaller packaging/vib-tutorial.spec --noconfirm
@@ -134,6 +165,7 @@ jobs:
           path: vib-tutorial-*
           if-no-files-found: error
           compression-level: 0  # already compressed
+          retention-days: ${{ github.event_name == 'schedule' && 5 || 0 }}  # nightly builds: 5 days; else the default
 
   release:
     if: startsWith(github.ref, 'refs/tags/')

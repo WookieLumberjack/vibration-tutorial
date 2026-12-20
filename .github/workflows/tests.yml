@@ -38,4 +38,4 @@ jobs:
 
       - name: Quick loop
         timeout-minutes: 15
-        run: uv run pytest -m "not gui and not slow" -o faulthandler_timeout=300
+        run: uv run pytest -m "not gui and not slow"  # pytest-timeout (pyproject) fails a hung test
