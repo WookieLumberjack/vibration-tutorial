@@ -1,0 +1,279 @@
+"""Golden fixtures for the Rust/WASM spike's pages (#689 item 8): what the Python works out, kept as JSON.
+
+The spike (#689 batch 2) ports the Single oscillator and Rotor stability's asymmetric shaft ("A shaft stiffer one
+way") to plain Rust. Python stays the reference: each case here runs it and keeps its inputs and outputs in
+`tests/golden/<name>.json`, which `tests/test_golden.py` holds the Python to, and which the Rust port's
+`cargo test` reads to check itself against the same numbers.
+
+A fixture is `{"about": …, "cases": {name: {"inputs": …, "outputs": …}}}`, everything through `core/plain.py`'s
+`to_plain` (a dataclass a dict of its fields, a complex number or array `{"re": …, "im": …}`), and a float that
+isn't finite spelled `"nan"`, `"inf"` or `"-inf"`: JSON has none, and Rust's serde_json refuses Python's `NaN`.
+
+The cases:
+
+- `sdof`: the readiness views (`tests/readiness/sdof.py`) on the page's opening state and on a trial of each
+  damping law and drive (`SDOF_TRIALS`); two live runs' records (`view_models/live_mass.py`): plucked, the spring
+  stiffened while it rings, then driven; and plucked against friction (stick–slip).
+- `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
+  record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
+  speeds; the onset (`stability_onset`); `whirl_modes` at four speeds; an `AsymmetryChart` grid.
+
+A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
+
+Comparing (`compare`): numbers to a relative 1e-6 of the largest in their array (a fixture written on one machine
+holds on another, where BLAS and the eigen-solvers round differently), strings and the rest exactly. A whirl mode's
+shape (`shapes` in a `whirl_modes` case) is compared by its MAC with the fixture's, and only where the mode's
+frequency is simple: in a repeated one any basis of the pair is as right.
+
+Regenerate after a change that moves the numbers on purpose: `VIB_WRITE_GOLDEN=1 uv run pytest
+tests/test_golden.py`, and say why in the commit.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import math
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from vib_tutorial.core.plain import to_plain
+
+GOLDEN = Path(__file__).parent / "golden"
+EVERY = 10  # a record keeps every 10th row: the fixtures stay small, and a port that drifts still shows
+SDOF_TRIALS = (  # one trial of each law and drive beside the opening state's viscous ring-down
+    "Overdamped: two real poles",
+    "A rotating unbalance",
+    "Friction at resonance",
+    "A viscoelastic loss peak",
+    "Hysteretic damping's stand-in, swept",
+)
+RTOL = 1e-6
+MAC_MIN = 1 - 1e-6
+
+
+def _readiness(page: str):
+    path = Path(__file__).parent / "readiness" / f"{page}.py"
+    spec = importlib.util.spec_from_file_location(f"golden_readiness_{page}", path)
+    assert spec is not None and spec.loader is not None, path
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def finite(data: Any) -> Any:
+    """`to_plain`'s output with each non-finite float a string JSON (and serde_json) can hold, and each finite one
+    to 10 significant digits (far inside the tolerance; the fixtures half the size)."""
+    if isinstance(data, float):
+        if not math.isfinite(data):
+            return "nan" if math.isnan(data) else ("inf" if data > 0 else "-inf")
+        return float(f"{data:.10g}")
+    if isinstance(data, list):
+        return [finite(v) for v in data]
+    if isinstance(data, dict):
+        return {k: finite(v) for k, v in data.items()}
+    return data
+
+
+def plain(obj: Any) -> Any:
+    return finite(to_plain(obj))
+
+
+def record(live) -> dict:
+    """A live model's record, every `EVERY`th row: its times and columns."""
+    n = live.record.size
+    return {"every": EVERY, "t": plain(live.record.t[:n:EVERY]), "columns": plain(live.record.y[:n:EVERY])}
+
+
+# ------------------------------------------------------------------ the Single oscillator
+
+
+def sdof() -> dict:
+    from vib_tutorial.course import sdof_trials
+    from vib_tutorial.view_models.live_mass import Drive, LiveMass, Params
+    from vib_tutorial.view_models.sdof import SdofTrial
+
+    views = _readiness("sdof")._sdof_views
+    cases: dict[str, Any] = {}
+    states = {"opening": SdofTrial("", ""), **{t.name: t for t in sdof_trials.TRIALS if t.name in SDOF_TRIALS}}
+    assert len(states) == 1 + len(SDOF_TRIALS), "a trial renamed: name it again in SDOF_TRIALS"
+    for name, state in states.items():
+        cases[f"views, {name}"] = {"inputs": {"state": plain(state)}, "outputs": plain(list(views(state)))}
+
+    params, stiffer, drive = Params(), Params(stiffness=800.0), Drive(on=True, amplitude=2.0, freq_hz=4.0)
+    live = LiveMass(params)
+    frame = 1 / 60
+    live.hold(0.05)
+    live.let_go()
+    for _ in range(60):
+        live.advance(frame)
+    live.set_params(stiffer)
+    for _ in range(60):
+        live.advance(frame)
+    live.set_drive(drive)
+    for _ in range(120):
+        live.advance(frame)
+    cases["live run"] = {
+        "inputs": {
+            "params": plain(params),
+            "steps": [
+                {"hold": 0.05},
+                "let_go",
+                {"advance": frame, "frames": 60},
+                {"set_params": plain(stiffer)},
+                {"advance": frame, "frames": 60},
+                {"set_drive": plain(drive)},
+                {"advance": frame, "frames": 120},
+            ],
+        },
+        "outputs": {**record(live), "edits": plain(live.edits)},
+    }
+
+    rough = Params(friction=1.5)  # stick-slip: the steps the friction's events split
+    live = LiveMass(rough)
+    live.hold(0.03)
+    live.let_go()
+    for _ in range(90):
+        live.advance(frame)
+    cases["live run, friction"] = {
+        "inputs": {"params": plain(rough), "steps": [{"hold": 0.03}, "let_go", {"advance": frame, "frames": 90}]},
+        "outputs": record(live),
+    }
+    return {"about": "the Single oscillator (sdof_page)", "cases": cases}
+
+
+# ------------------------------------------------------------------ the asymmetric shaft
+
+SPEEDS_RPM = (0.0, 1000.0, 1580.0, 2500.0)
+
+
+def asymmetric_shaft() -> dict:
+    from vib_tutorial.core.rotor_modes import whirl_modes
+    from vib_tutorial.core.rotor_stability import AsymmetryChart, growth_rate, stability_onset
+    from vib_tutorial.course import stability_trials as st
+    from vib_tutorial.view_models import stability as v
+    from vib_tutorial.view_models.jeffcott import RPM
+    from vib_tutorial.view_models.live_rotor import LiveRotor
+
+    trial = next(t for t in st.TRIALS if t.name == "A shaft stiffer one way")
+    system = trial.system()
+    top = trial.top()
+    given = {"trial": plain(trial)}
+    cases: dict[str, Any] = {
+        "views": {"inputs": given, "outputs": plain(list(_readiness("stability")._stability_views(trial)))}
+    }
+
+    frame = 1 / 60
+    held = LiveRotor(system, 0.0)
+    held.trip = st.TRIP
+    held.set_speed(trial.running_rpm())
+    for _ in range(180):
+        held.advance(frame)
+    cases["live run, held at the trial's speed"] = {
+        "inputs": {**given, "trip": st.TRIP, "rpm": trial.running_rpm(), "advance": frame, "frames": 180},
+        "outputs": record(held),
+    }
+
+    up = LiveRotor(system, 0.0)
+    up.trip = st.TRIP
+    up.watch_spectra()
+    up.set_ramp(trial.ramp)
+    up.set_speed(top)
+    for _ in range(360):
+        up.advance(frame)
+    cases["run-up and its waterfall"] = {
+        "inputs": {**given, "trip": st.TRIP, "ramp": trial.ramp, "rpm": top, "advance": frame, "frames": 360},
+        "outputs": {**record(up), "waterfall": plain(v.waterfall(up, top, trial.log))},
+    }
+
+    rpm = np.linspace(0.0, top, 61)
+    cases["growth_rate"] = {
+        "inputs": {**given, "rpm": plain(rpm)},
+        "outputs": plain(np.array([growth_rate(system, w / RPM) for w in rpm])),
+    }
+    onset = stability_onset(system, top / RPM)
+    cases["stability_onset"] = {"inputs": {**given, "omega_max": top / RPM}, "outputs": plain(onset)}
+    for speed in SPEEDS_RPM:
+        cases[f"whirl_modes at {speed:g} rpm"] = {
+            "inputs": {**given, "omega": speed / RPM},
+            "outputs": plain(whirl_modes(system, speed / RPM)),
+        }
+    chart = AsymmetryChart(system, top / RPM, n_deltas=11, n_speeds=31).run()
+    cases["AsymmetryChart"] = {
+        "inputs": {**given, "omega_max": top / RPM, "delta_max": 0.5, "n_deltas": 11, "n_speeds": 31},
+        "outputs": {
+            "asymmetries": plain(chart.asymmetries),
+            "omegas": plain(chart.omegas),
+            "growth": plain(chart.growth),
+            "soft": plain(chart.soft),
+            "stiff": plain(chart.stiff),
+        },
+    }
+    return {"about": "Rotor stability's asymmetric shaft (stability_page, 'A shaft stiffer one way')", "cases": cases}
+
+
+FIXTURES = {"sdof": sdof, "asymmetric_shaft": asymmetric_shaft}
+
+
+# ------------------------------------------------------------------ comparing
+
+
+def _numbers(data: Any) -> np.ndarray | None:
+    """`data` as a float array if it's a (nested) list of numbers or spelled non-finites, else None."""
+    if isinstance(data, bool) or not isinstance(data, (int, float, str, list)):
+        return None
+    if isinstance(data, str):
+        return np.array(float(data)) if data in ("nan", "inf", "-inf") else None
+    try:
+        a = np.array(data, dtype=float)
+    except (TypeError, ValueError):
+        return None
+    return a if a.dtype.kind == "f" else None
+
+
+def _shapes(found: Any, want: Any, freq: list, path: str) -> list[str]:
+    a = np.asarray(found["re"]) + 1j * np.asarray(found["im"])
+    b = np.asarray(want["re"]) + 1j * np.asarray(want["im"])
+    if a.shape != b.shape:
+        return [f"{path}: shape {a.shape} against {b.shape}"]
+    f = np.asarray(freq, dtype=float)
+    out = []
+    for i in range(len(f)):
+        if np.sum(np.isclose(f, f[i], rtol=1e-6)) > 1:
+            continue  # a repeated frequency: any basis of its modes is as right
+        mac = abs(np.vdot(a[i], b[i])) ** 2 / (np.vdot(a[i], a[i]).real * np.vdot(b[i], b[i]).real)
+        if mac < MAC_MIN:
+            out.append(f"{path}[{i}]: MAC {mac:.9f} with the fixture's")
+    return out
+
+
+def compare(found: Any, want: Any, path: str = "") -> list[str]:
+    """Where `found` (a fixture as built now) differs from `want` (as kept), beyond the tolerances (module)."""
+    a, b = _numbers(found), _numbers(want)
+    if a is not None and b is not None:
+        if a.shape != b.shape:
+            return [f"{path}: shape {a.shape} against {b.shape}"]
+        both = np.isfinite(b)
+        if not np.array_equal(np.isfinite(a), both) or not np.array_equal(np.isnan(a), np.isnan(b)):
+            return [f"{path}: not finite in different places"]
+        if not np.array_equal(a[~both], b[~both], equal_nan=True):
+            return [f"{path}: infinities of different signs"]
+        scale = float(np.abs(b[both]).max()) if both.any() else 0.0
+        worst = float(np.abs(a[both] - b[both]).max()) if both.any() else 0.0
+        return [] if worst <= RTOL * scale else [f"{path}: off by {worst:.3g} (of {scale:.3g})"]
+    if isinstance(want, dict) and isinstance(found, dict):
+        if found.keys() != want.keys():
+            return [f"{path}: keys {sorted(found)} against {sorted(want)}"]
+        out = []
+        for k in want:
+            if k == "shapes" and "freq_hz" in want and "whirl" in want:
+                out += _shapes(found[k], want[k], want["freq_hz"], f"{path}.{k}")
+            else:
+                out += compare(found[k], want[k], f"{path}.{k}")
+        return out
+    if isinstance(want, list) and isinstance(found, list):
+        if len(found) != len(want):
+            return [f"{path}: {len(found)} items against {len(want)}"]
+        return [p for i, (x, y) in enumerate(zip(found, want, strict=True)) for p in compare(x, y, f"{path}[{i}]")]
+    return [] if found == want else [f"{path}: {found!r} against {want!r}"[:300]]

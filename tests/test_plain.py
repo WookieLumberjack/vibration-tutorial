@@ -82,3 +82,19 @@ def test_impure_names_what_isnt_plain():
     assert len(found) == 2
     assert found[0].startswith("view.curve[1]: an array of object")
     assert found[1].startswith("view.colour: ") and "function" in found[1]
+
+
+def test_complex_numbers_and_arrays_survive_a_json_round_trip():
+    """A mode's shape or a phasor is {"re": …, "im": …}: JSON has no complex numbers (#689 item 8)."""
+
+    @dataclass
+    class Mode:
+        shape: np.ndarray
+        pole: complex
+
+    m = Mode(np.array([1.0, 0.5 - 0.25j]), complex(-0.1, 6.0))
+    data = json.loads(json.dumps(to_plain(m)))
+    assert data == {"shape": {"re": [1.0, 0.5], "im": [0.0, -0.25]}, "pole": {"re": -0.1, "im": 6.0}}
+    back = from_plain(Mode, data)
+    assert np.array_equal(back.shape, m.shape) and back.pole == m.pole
+    assert to_plain(np.complex128(2 - 1j)) == {"re": 2.0, "im": -1.0}
