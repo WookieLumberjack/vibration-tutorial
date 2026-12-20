@@ -46,7 +46,7 @@ The same scripted 20 s on each, run twice; the runs agreed to within 0.1 ms.
 | --- | --- | --- | --- |
 | Frame rate | 111 fps (unthrottled) | 58.8 fps (the browser's 60 Hz) | 58.5 fps (the browser's 60 Hz) |
 | CPU a frame: median / 95th % / mean | 3.8 / 6.1 / 4.1 ms | 2 / 3 / 1.85 ms | 4 / 6 / 4.4 ms |
-| What it ships | 11.4 MB binary, stripped | 4.6 MB wasm (1.95 MB gzipped) | 56 KB wasm + 334 KB JS + KaTeX's fonts |
+| What it ships | Stripped binary: 11.4 MB on Linux, 5.5 MB on macOS | 4.6 MB wasm (1.95 MB gzipped) | 56 KB wasm + 334 KB JS + KaTeX's fonts |
 
 Firefox rounds its timers to 1 ms, so its medians are whole numbers; the means are the better guide there.
 The CPU columns don't count quite the same work. egui's is its frame up to handing it to the GPU, and the
