@@ -24,6 +24,7 @@ from ..course.style import colors, role
 from ..view_models.rotor_builder import EMPTY, LEVELS, Push, Stroke, WhirlFrame
 from . import coalesce
 from .edit_canvas import EditCanvas
+from .rotor_view import spring_and_damper as _spring
 
 PICK_PX = 8  # how near a click has to be to pick a part
 AXIAL = 4.0  # the 3D view's display length of the shaft
@@ -59,8 +60,9 @@ CANVAS_TIP = (
 )
 WHIRL_TIP = (
     "<p>The rotor as it runs, in 3D (magnified): the shaft's center line, each node's orbit over the last "
-    "revolutions, and the disks. Forward whirl goes round the way the shaft spins (x toward y); backward, against "
-    "it.</p>"
+    "revolutions, the disks, and each bearing's springs up and down and sideways (to the ground and a wall, or to "
+    "its pedestal: a block on springs of its own, with an upright the bearing's sideways spring pushes on). Forward "
+    "whirl goes round the way the shaft spins (x toward y); backward, against it.</p>"
 )
 
 
@@ -86,6 +88,7 @@ def _zigzag(z: float, top: float, bottom: float, width: float, turns: int = 4) -
 
 
 PEDESTAL_3D, PEDESTAL_HALF = -0.6, 0.12  # in the 3D view: a pedestal's center at rest, and its half size
+WALL, ARM = -1.0, -0.6  # in the 3D view: the side wall's x, and the x of a pedestal's upright the bearing pushes
 PEDESTAL_TOP, PEDESTAL_BOTTOM = -0.42, -0.6  # a pedestal's block, at rest, in view heights (the floor's -0.84)
 
 
@@ -559,16 +562,6 @@ class WhirlView(pg.PlotWidget):
         z = self._axial(rotor.nodes)
         zero = np.zeros_like(z)
         self.axis_line.setData(*self._lines([np.column_stack([zero, zero, z])]))
-        supports = []
-        for i, b in enumerate(rotor.bearings):
-            u = float(self._axial(b.z))
-            if rotor.pedestal_dof(i) is None:
-                supports.append(np.array([[0.0, 0.0, u], [0.0, -1.0, u]]))
-            else:  # to its pedestal's block and from it to the ground (the block moves, `show`)
-                top, bottom = PEDESTAL_3D + PEDESTAL_HALF, PEDESTAL_3D - PEDESTAL_HALF
-                supports += [np.array([[0.0, 0.0, u], [0.0, top, u]]), np.array([[0.0, bottom, u], [0.0, -1.0, u]])]
-            supports.append(np.array([[-0.15, -1.0, u], [0.15, -1.0, u]]))
-        self.supports.setData(*self._lines(supports))
         self.setRange(xRange=(-0.6 * AXIAL, 0.6 * AXIAL), yRange=(-1.4, 1.2), padding=0)
         self.show(None)
 
@@ -593,6 +586,7 @@ class WhirlView(pg.PlotWidget):
             zc, xc, yc = rotor.nodes, np.zeros(rotor.nodes.size), np.zeros(rotor.nodes.size)
             orbits = []
         self.orbits.setData(*self._lines(orbits))
+        self.supports.setData(*self._lines(self._supports(q)))
         u = self._axial(zc)
         self.line.setData(*self.project(np.column_stack([xc, yc, u])))
         ns = rotor.n_shaft  # the nodes': a pedestal's DOFs come after
@@ -610,15 +604,50 @@ class WhirlView(pg.PlotWidget):
             rings.append(ring + c)
         self.discs.setData(*self._lines(rings))
         blocks = []
-        half = PEDESTAL_HALF
-        square = half * np.array([[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0]])
+        square = PEDESTAL_HALF * np.array([[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0]])
         for i in rotor.pedestals:
-            p = rotor.pedestal_dof(i)
-            assert p is not None
             along = float(self._axial(rotor.bearings[i].z))
-            c = np.array([q[p], PEDESTAL_3D + q[p + 1]])
-            blocks.append(np.column_stack([square + c, np.full(len(square), along)]))
+            c = self._pedestal_centre(q, i)
+            arm = np.array([[-PEDESTAL_HALF, PEDESTAL_HALF], [ARM, PEDESTAL_HALF], [ARM, -PEDESTAL_3D]]) + c
+            for outline in (square + c, arm):
+                blocks.append(np.column_stack([outline, np.full(len(outline), along)]))
         self.pedestals.setData(*self._lines(blocks))
+
+    def _pedestal_centre(self, q: np.ndarray, i: int) -> np.ndarray:
+        """Bearing i's pedestal's block's center (x, y), display units: below the shaft, moved by its x_p, y_p."""
+        p = self.rotor.pedestal_dof(i)
+        assert p is not None, "only a bearing on a pedestal"
+        return np.array([q[p], PEDESTAL_3D + q[p + 1]])
+
+    def _supports(self, q: np.ndarray) -> list[np.ndarray]:
+        """Each bearing's springs (its dampers beside them aren't drawn, too small to read here), up and down and sideways, from the journal to the ground and the
+        side wall, or to its pedestal, whose own go to the ground and the wall; stretched by the motion q. An oil
+        film or a magnet is drawn as a link down (its forces aren't a spring each way)."""
+        rotor = self.rotor
+        parts: list[np.ndarray] = []
+        tick = np.array([-0.15, 0.15])
+        for i, b in enumerate(rotor.bearings):
+            u = float(self._axial(b.z))
+            j = rotor.node_at(b.z)
+            journal = np.array([q[4 * j], q[4 * j + 2], u])
+            if rotor.pedestal_dof(i) is None:
+                below, side = np.array([0.0, -1.0, u]), np.array([WALL, 0.0, u])
+            else:
+                cx, cy = self._pedestal_centre(q, i)
+                below = np.array([cx, cy + PEDESTAL_HALF, u])
+                side = np.array([cx + ARM, journal[1], u])  # on the pedestal's upright, level with the journal
+                parts += _spring(np.array([cx, cy - PEDESTAL_HALF, u]), np.array([0.0, -1.0, u]), damper=False)
+                parts += _spring(np.array([cx - PEDESTAL_HALF, cy, u]), np.array([WALL, PEDESTAL_3D, u]), damper=False)
+                parts.append(np.column_stack([np.full(2, WALL), PEDESTAL_3D + tick, np.full(2, u)]))
+            if b.kind is BearingKind.SPRINGS:
+                parts += _spring(journal, below, damper=False)
+                parts += _spring(journal, side, damper=False)
+                if rotor.pedestal_dof(i) is None:
+                    parts.append(np.column_stack([np.full(2, WALL), tick, np.full(2, u)]))
+            else:
+                parts.append(np.vstack([journal, below]))
+            parts.append(np.column_stack([tick, np.full(2, -1.0), np.full(2, u)]))
+        return parts
 
     def apply_theme(self) -> None:
         c = colors
