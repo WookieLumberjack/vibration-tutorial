@@ -107,6 +107,10 @@ driving it, and read by proximity probes at its bearings and velocity transducer
 damping from the 1X vectors, the force never measured. It builds on the Rotor builder's rotor and
 Operational modal analysis's unknown force.
 
+- **A single mode first**: the page opens on one mode on its own, its natural frequency and damping yours, driven
+  by its unbalance (growing with the speed squared) or by a constant force turning with the shaft. It runs to
+  twice its critical and back on the same plots and fits, to learn what a ramp does to one resonance before a
+  real rotor's tangle of modes. *Measure* switches to the Rotor builder's rotor.
 - **The rotor, the builder's**: whatever the Rotor builder holds, if it can be run up here (a bearing, a
   forward critical below the top speed, stable all the way); if not, the page says why and loads one that can.
   Each Thing to try loads its rotor into the builder.

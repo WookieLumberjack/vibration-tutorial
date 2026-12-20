@@ -2,14 +2,16 @@
 coasted down, measured as a machine is, by probes at its bearings and transducers on its pedestals, the force never
 measured; then its criticals and their damping fitted from the 1X vectors.
 
-Left: the rotor (whether it can be measured here, and a button to load one that can into the Rotor builder), how
+Left: the system (a single mode, its natural frequency, damping and drive, the page's opening; or the Rotor builder's
+rotor, whether it can be measured here, and a button to load one that can into the builder; a single mode hides
+the probes' layout and distance, the shaft and the MAC tab, none of them its), how
 it's measured (the sensor shown, the probes' layout and distance from their bearings, the ramps, the band filter,
 the noise), the shaft's bow and runout, then the Things to try. Center: the rotor whirling in 3D (the builder's
 `WhirlView`) beside the shown bearing end on (`EndView`: the probes, the orbit they read, the keyphasor mark, and
 the heavy spot and the bow the probes never see), the run, the bearing's raw signals with the keyphasor's pulses,
 and the readout. Right: Bode & polar, Fit, MAC and the Theory.
 
-The rotor is the Rotor builder's: the main window hands it over (`set_rotor`) when the page is built or shown, and
+The rotor (Rotor, not Single mode) is the Rotor builder's: the main window hands it over (`set_rotor`) when the page is built or shown, and
 a trial's rotor goes back to the builder (`rotor_requested`). The model is `view_models/live_measurement
 .LiveMeasurement`; each panel is `view_models/rotor_measurements.py`'s; the trials, problems and notes are
 `course/rotor_measurements_trials.py`'s.
@@ -47,9 +49,11 @@ from ..view_models.rotor_measurements import (
     TAB_BODE,
     TAB_FIT,
     TAB_MAC,
+    Drive,
     Layout,
     Legs,
     MeasureState,
+    System,
     Tracking,
 )
 from ..view_models.text import fixed
@@ -76,10 +80,18 @@ TEXT_EVERY = 6  # frames between the readout's rewrites
 SOLID = QtCore.Qt.PenStyle.SolidLine
 DASH = QtCore.Qt.PenStyle.DashLine
 DOT = QtCore.Qt.PenStyle.DotLine
-OPENING_STATE = MeasureState("", "")
+OPENING_STATE = MeasureState("", "", system=System.SINGLE)  # one mode first, the fundamentals
 COMPATIBLE = (OPENING.rotor, SPLIT_TOP)  # what the button loads into the builder
 
 TIPS = {
+    "system": "<p><b>Single mode</b>: one mode on its own, its natural frequency and damping yours, to learn what a "
+    "run does to a resonance before a real rotor's. <b>Rotor</b>: the Rotor builder's rotor, its modes and bearings "
+    "as built there.</p>",
+    "fn": "<p>The single mode's undamped natural frequency. The run goes to twice it and back.</p>",
+    "zeta": "<p>The single mode's damping ratio, as a percentage of critical.</p>",
+    "drive": "<p>What drives the single mode: its <b>unbalance</b>, a force growing with the speed squared, or a "
+    "<b>constant force</b> turning with the shaft, the same size at every speed (as a bowed shaft's load). Each is "
+    "sized for the same steady peak.</p>",
     "sensor": "<p>The sensor shown: its bearing is drawn end on, its signals run below, its Bode on the first tab; "
     "the polar and a one-sensor fit use it.</p>",
     "layout": "<p>Where the two probes at each bearing point: 45° either side of the top, as most machines have "
@@ -204,6 +216,7 @@ class EndView(pg.PlotWidget):
             self.addItem(item)
         self.legend = add_legend(self.getPlotItem(), offset=(5, 5))
         self._title = ""
+        self._bowed = False
         self._reach = 0.0
         self._probes: tuple[float, ...] = ()
 
@@ -222,10 +235,16 @@ class EndView(pg.PlotWidget):
         self.pickup_label.setColor(c.muted)
         self.heavy.setPen(pg.mkPen(c.force, width=2))
         self.bow.setPen(pg.mkPen(c.force, width=2, style=DASH))
-        self.legend.clear()
-        for item, name in ((self.mark, "Keyphasor mark"), (self.heavy, "Heavy spot"), (self.bow, "Bow, high side")):
-            self.legend.addItem(item, name)
+        self._keyed(self._bowed)
         self._reach = 0.0
+
+    def _keyed(self, bowed: bool) -> None:
+        """The legend's rows: the bow's only when there is one."""
+        self._bowed = bowed
+        self.legend.clear()
+        rows = [(self.mark, "Keyphasor mark"), (self.heavy, "Heavy spot")] + [(self.bow, "Bow, high side")] * bowed
+        for item, name in rows:
+            self.legend.addItem(item, name)
 
     def show(self, e: view.EndView | None) -> None:
         if e is None:
@@ -256,6 +275,8 @@ class EndView(pg.PlotWidget):
         if e.title != self._title:
             self._title = e.title
             self.setTitle(e.title)
+        if (e.bow is not None) != self._bowed:
+            self._keyed(e.bow is not None)
         R = self._reach
         o = e.orbit
         self.orbit.setData(o[:, 0], o[:, 1]) if o.size else self.orbit.setData([], [])
@@ -306,8 +327,17 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.bindings = Bindings(MeasureState, self)
 
         # --- left: the rotor, how it's measured, the shaft, then the Things to try
-        rotor_box = QtWidgets.QGroupBox("Rotor")
+        system = Form("System")
+        self.system_form = system.form
+        self.system = combo([m.value for m in System], TIPS["system"])
+        system.add("Measure:", self.system, TIPS["system"])
+        self.fn = system.number("Natural freq.:", 600.0, 12000.0, 3000.0, 0, " rpm", TIPS["fn"])
+        self.zeta = system.number("Damping:", 0.2, 20.0, 2.0, 1, " %", TIPS["zeta"])
+        self.drive = combo([m.value for m in Drive], TIPS["drive"])
+        system.add("Drive:", self.drive, TIPS["drive"])
+        rotor_box = QtWidgets.QWidget()
         rv = QtWidgets.QVBoxLayout(rotor_box)
+        rv.setContentsMargins(0, 0, 0, 0)
         self.rotor_note = note_label()
         self.load_button = QtWidgets.QPushButton("Load a rotor that can be measured")
         self.load_button.setToolTip(
@@ -316,6 +346,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.load_button.clicked.connect(self.load_compatible)
         rv.addWidget(self.rotor_note)
         rv.addWidget(self.load_button)
+        self.system_form.addRow(rotor_box)
 
         form = Form("Measurement")
         self.form = form.form
@@ -347,9 +378,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
 
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
-        lv.addWidget(rotor_box)
+        lv.addWidget(system)
         lv.addWidget(form)
         lv.addWidget(shaft)
+        self.shaft_box = shaft
         lv.addWidget(self.trials)
         lv.addStretch(1)
 
@@ -497,6 +529,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         three_panes(self, left, centre, self.tabs, sizes=(300, 650, 550))
 
         b = self.bindings
+        b.bind("system", self.system, choices=tuple(System))
+        b.bind("fn", self.fn)
+        b.bind("zeta", self.zeta)
+        b.bind("drive", self.drive, choices=tuple(Drive))
         b.bind("sensor", self.sensor)
         b.bind("layout", self.layout_box, choices=tuple(Layout))
         b.bind("distance", self.distance)
@@ -534,7 +570,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         if (rotor, top_rpm) == (self.rotor, self.top):
             return
         self.rotor, self.top = rotor, top_rpm
-        self._reset_run()
+        if self.system.currentIndex() == list(System).index(System.ROTOR):  # a single mode keeps its run
+            self._reset_run()
 
     def load_compatible(self) -> None:
         """A rotor that can be measured, into the Rotor builder and here."""
@@ -582,6 +619,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     def _state(self) -> MeasureState:
         return self.practice_state()
 
+    def _run_rotor(self) -> Rotor:
+        """What's measured: the single mode, or the Rotor builder's rotor."""
+        return view.run_rotor(self._state(), self.rotor)
+
     # ------------------------------------------------------------- what the reader changes
     def _on_field(self, field: str) -> None:
         if field in RUN_FIELDS:
@@ -599,7 +640,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         if self.live is None:
             return
         state = self._state()
-        pairs = list(view.angles(state, self.rotor))
+        pairs = list(view.angles(state, self._run_rotor()))
         b = view.shown_bearing(self.live, state)
         pairs[b] = (self.angle_boxes[0].value(), self.angle_boxes[1].value())
         self._angles = tuple(pairs)
@@ -611,7 +652,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             self._handled_at = self._run_t()
 
     def _fill_sensors(self) -> None:
-        names = view.sensor_names(self._state(), self.rotor)
+        names = view.sensor_names(self._state(), self._run_rotor())
         if [self.sensor.itemText(i) for i in range(self.sensor.count())] == names:
             return
         keep = self.sensor.currentIndex()
@@ -621,8 +662,22 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.sensor.setCurrentIndex(keep if 0 <= keep < len(names) else 0)
         self.sensor.blockSignals(False)
 
+    def _show_system(self, state: MeasureState) -> None:
+        """A single mode's own boxes, or the rotor's: a single mode has fixed probes, no bow or runout, one mode."""
+        single = state.system is System.SINGLE
+        for box in (self.fn, self.zeta, self.drive):
+            self.system_form.setRowVisible(box, single)
+        for box in (self.layout_box, self.distance):
+            self.form.setRowVisible(box, not single)
+        self.shaft_box.setVisible(not single)
+        self.integrate.setVisible(not single)  # no pedestals, no velocities
+        if single and self.tabs.currentIndex() == TAB_MAC:
+            self.tabs.setCurrentIndex(TAB_BODE)
+        self.tabs.setTabVisible(TAB_MAC, not single)
+
     def _show_angles(self) -> None:
-        custom = self.layout_box.currentIndex() == list(Layout).index(Layout.CUSTOM)
+        single = self.system.currentIndex() == list(System).index(System.SINGLE)
+        custom = not single and self.layout_box.currentIndex() == list(Layout).index(Layout.CUSTOM)
         for box in self.angle_boxes:
             self.form.setRowVisible(box, custom)
         if self.live is not None:
@@ -652,12 +707,14 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.scrub.hide()
         self._fill_sensors()
         state = self._state()
-        c = view.compatible(self.rotor, self.top)
+        rotor, top = view.run_rotor(state, self.rotor), view.run_top(state, self.top)
+        c = view.compatible(rotor, top)
         self.rotor_note.setText(view.compatibility_text(c))
         self.load_button.setVisible(not c.ok)
-        self.live = view.live(state, self.rotor, self.top)
+        self.live = view.live(state, rotor, top)
         self.run_button.setEnabled(self.live is not None)
-        self.whirl.set_rotor(self.rotor)
+        self.whirl.set_rotor(rotor)
+        self._show_system(state)
         self._show_angles()
         self._fit = None
         self._legs_drawn = ()
