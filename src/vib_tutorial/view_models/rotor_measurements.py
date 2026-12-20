@@ -331,7 +331,7 @@ def _exact(rotor: Rotor, top: float, slow: float, setup_: Setup) -> tuple[np.nda
     near = [np.linspace(0.9 * c.rpm, 1.1 * c.rpm, EXACT_POINTS // 2) for c in compatible(rotor, top).criticals]
     rpm = np.unique(np.clip(np.concatenate([np.linspace(slow, top, EXACT_POINTS), *near]), slow, top))
     sensors = rm.sensors(rotor, setup_.angles, setup_.distance)
-    return rpm, rm.steady_vectors(_assembly(rotor), sensors, rpm, setup_.bow)
+    return rpm, rm.steady_vectors(_assembly(rotor), sensors, rpm, setup_.bow, setup_.push)
 
 
 def exact(run: LiveMeasurement) -> tuple[np.ndarray, np.ndarray]:

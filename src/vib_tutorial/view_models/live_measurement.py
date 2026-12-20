@@ -2,7 +2,8 @@
 coasted down, measured as a machine is, by probes at its bearings and transducers on its pedestals.
 
 It's the Rotor builder's live run (`live_builder.LiveBuilder`: the exact FOH update in a Ritz basis, the unbalance
-turning with the shaft as it ramps), with a bow's load added (`core/rotor_measurements.py`), and a schedule:
+turning with the shaft as it ramps), with a bow's load and a constant force's added (`core/rotor_measurements.py`;
+a single mode, `one_mode`, is a rotor too), and a schedule:
 
 1. **Slow roll**: it starts turning steadily at the slow-roll speed, in its steady state there (the state's own
    (iΩ - A)⁻¹ B F, controllers and all, so nothing rings at the start; a bow's shape is put in the Ritz basis, so
@@ -46,6 +47,7 @@ from ..core.rotor_measurements import (
     Sensor,
     bow_load,
     bow_shape,
+    push_load,
     rows,
     sensors,
     steady_vectors,
@@ -69,12 +71,13 @@ class Stage(enum.Enum):
 @dataclass(frozen=True)
 class Setup:
     """How a run is measured: the probes' angles at each bearing (`DIAGONAL` where none is given) and their distance
-    inboard of it (negative: outboard), the bow, the runout, the noise's RMS on every raw sample, the band filter's
+    inboard of it (negative: outboard), the bow, a constant force turning with the shaft, the runout, the noise's RMS on every raw sample, the band filter's
     settling time and the two ramps."""
 
     angles: tuple[tuple[float, float], ...] = ()
     distance: float = PROBE_INBOARD  # m
     bow: Bow = field(default_factory=Bow)
+    push: float = 0.0  # N: a constant force turning with the shaft at the first disk (a single mode's: `one_mode`)
     runout: Runout = field(default_factory=Runout)
     probe_noise: float = 0.25e-6  # m
     velocity_noise: float = 0.02e-3  # m/s
@@ -117,7 +120,7 @@ class LiveMeasurement(LiveBuilder):
         self.sensors: tuple[Sensor, ...] = sensors(rotor, s.angles, s.distance)
         self.C = rows(rotor, self.sensors)
         self.velocity = np.array([x.kind is Kind.VELOCITY for x in self.sensors])
-        self.bow = bow_load(self.assembly, s.bow)
+        self.bow = bow_load(self.assembly, s.bow) + push_load(rotor, s.push)  # the loads the same at every speed
         if (
             s.bow.size
         ):  # the bow's shape in the basis, so the shaft lying in it is held exactly, not as near as the modes come
@@ -129,7 +132,8 @@ class LiveMeasurement(LiveBuilder):
         self.runout_vectors = np.array([s.runout.vector(x) for x in self.sensors])
         self._probes = [k for k, x in enumerate(self.sensors) if x.kind is Kind.PROBE]
         self._steady_start()
-        start = steady_vectors(self.assembly, self.sensors, np.array([self.slow]), s.bow)[0] + self.runout_vectors
+        start = steady_vectors(self.assembly, self.sensors, np.array([self.slow]), s.bow, s.push)[0]
+        start = start + self.runout_vectors
         self.revolutions = Revolutions(len(self.sensors))
         self.filter = BandFilter(s.settling, start, self.omega, self.phase)
         self.raw = SampleBuffer(2 + len(self.sensors), RAW_CAPACITY)  # the speed (rpm), the shaft's angle, each reading

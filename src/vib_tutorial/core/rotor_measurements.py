@@ -19,6 +19,13 @@ The rotor is the Rotor builder's (`core/rotor_builder.py`), run up through its c
   the shaft's (`bow_load`), the same at every speed. At rest it lies in the bow exactly (the bearings sit at its
   ends, where it's 0), so a probe sees the bow at slow roll; through a critical its load drives the mode as an
   unbalance does, but it doesn't grow with Ω².
+- **A single mode** (`one_mode`): the fundamentals before a real rotor's tangle of modes. A short, stiff, hollow
+  shaft with one thin disk at midspan on two identical isotropic spring bearings: its unbalance at the middle drives
+  only the bounce mode, the disk whirling forward on the bearings' springs, one mode of the f_n and ζ asked for
+  (the bearings tuned until the model's own mode has them: the shaft's flexibility and mass count). A thin disk
+  (I_p = 2 I_d) has no forward conical critical, and the shaft bends far above any speed it's run to. Instead of
+  the unbalance a **constant force** can drive it (`push_load`): the same size at every speed, turning with the
+  shaft, as a bow's load does on a flexible shaft. Each is sized for a `ONE_MODE_PEAK` steady peak.
 - **What's wrong with the readings** (`Runout`, noise): a probe reads the surface's distance, and a surface out of
   round, or a spot of other material (electrical runout), reads as motion: a pattern on the shaft that each probe
   sees from its own angle, the same at every speed, so slow-roll compensation (subtracting the slow-roll 1X vector)
@@ -47,6 +54,7 @@ time on a step, and the compatibility of the Rotor builder's opening rotor and o
 
 from __future__ import annotations
 
+import dataclasses
 import enum
 import math
 from dataclasses import dataclass
@@ -54,7 +62,8 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.signal
 
-from .rotor_builder import RPM, TWO_PI, Assembly, Rotor, RotorError, assemble
+from .frame import STEEL
+from .rotor_builder import RPM, TWO_PI, Assembly, Bearing, Rotor, RotorError, Section, assemble, solid_disc
 from .rotor_builder_sweep import Critical, steady_response, sweep, unbalance_load
 
 PROBE_INBOARD = 0.04  # m: a probe's distance inboard of its bearing, at first
@@ -66,6 +75,8 @@ SCRATCH_WIDTH = 0.08  # rad: an electrical runout spot's width on the surface (i
 SLOW_ROLL_MAX = 300.0  # rpm
 SLOW_ROLL_SHARE = 0.2  # of the first critical, at most
 BACKWARD = -0.5  # a critical whose whirl ratio is below this is a backward mode an unbalance hardly drives
+ONE_MODE_PEAK = 50e-6  # m: a single mode's steady peak, its unbalance or its constant force sized for it
+ONE_MODE_SHAFT = Section(0.4, 0.12, 0.10, STEEL, 4)  # stiff and light: its bending far above the bounce mode
 
 
 class Kind(enum.Enum):
@@ -240,14 +251,29 @@ def bow_load(assembly: Assembly, bow: Bow) -> np.ndarray:
     return shaft_stiffness(assembly) @ bow_shape(assembly.rotor, bow)
 
 
-def forcing(assembly: Assembly, bow: Bow) -> tuple[np.ndarray, np.ndarray]:
-    """(P, B): the loads turning with the shaft, F = Ω² P + B."""
-    return unbalance_load(assembly.rotor), bow_load(assembly, bow)
+def push_load(rotor: Rotor, size: float) -> np.ndarray:
+    """A constant force (N) turning with the shaft at the first disk, at its heavy spot's angle (n_dof, complex),
+    f = Re(B e^{iφ}): the same at every speed, as a bow's load."""
+    B = np.zeros(rotor.n_dof, dtype=complex)
+    if not size or not rotor.discs:
+        return B
+    j = 4 * rotor.node_at(rotor.discs[0].z)
+    u = size * np.exp(1j * heavy_spot(rotor))
+    B[j] += u
+    B[j + 2] += -1j * u
+    return B
 
 
-def steady_vectors(assembly: Assembly, chosen: tuple[Sensor, ...], rpm: np.ndarray, bow: Bow) -> np.ndarray:
+def forcing(assembly: Assembly, bow: Bow, push: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
+    """(P, B): the loads turning with the shaft, F = Ω² P + B (B the bow's and a constant force's)."""
+    return unbalance_load(assembly.rotor), bow_load(assembly, bow) + push_load(assembly.rotor, push)
+
+
+def steady_vectors(
+    assembly: Assembly, chosen: tuple[Sensor, ...], rpm: np.ndarray, bow: Bow, push: float = 0.0
+) -> np.ndarray:
     """(len(rpm), len(chosen)) complex: each sensor's steady 1X vector, a velocity's iΩ times its displacement's."""
-    P, B = forcing(assembly, bow)
+    P, B = forcing(assembly, bow, push)
     Q = steady_response(assembly, rpm, P, B)
     C = rows(assembly.rotor, chosen)
     V = Q @ C.T
@@ -444,3 +470,45 @@ def compatibility(rotor: Rotor, top_rpm: float) -> Compatibility:
     driven = tuple(c for c in sw.criticals if c.whirl > BACKWARD and not c.damped and 0 < c.rpm < top_rpm)
     onset = sw.onset if sw.onset is not None and sw.onset < top_rpm else None
     return Compatibility(top_rpm, None, True, driven, onset, slow_roll_rpm(sw.criticals))
+
+
+# ------------------------------------------------------------------ a single mode
+def _bounce(assembly: Assembly) -> tuple[float, float]:
+    """The lowest mode at rest: its natural frequency (rad/s) and ζ."""
+    M, K, C = assembly.M, assembly.stiffness(0.0), assembly.damping(0.0)
+    n = M.shape[0]
+    Minv = np.linalg.inv(M)
+    A = np.block([[np.zeros((n, n)), np.eye(n)], [-Minv @ K, -Minv @ C]])
+    lam = np.linalg.eigvals(A)
+    lam = lam[lam.imag > 1e-6]
+    low = lam[np.argmin(np.abs(lam))]
+    return float(abs(low)), float(-low.real / abs(low))
+
+
+def one_mode(rpm: float, zeta: float, unbalance: bool = True) -> Rotor:
+    """A rotor with one mode an unbalance drives, its undamped natural frequency `rpm` and its damping `zeta` (see
+    the module's docstring); its unbalance sized for a `ONE_MODE_PEAK` steady peak, or none (`push_size`'s force
+    drives it)."""
+    disc = solid_disc(ONE_MODE_SHAFT.length / 2, STEEL, 0.3, 0.04, name="Steel disk Ø300 × 40 mm")
+    sec = ONE_MODE_SHAFT
+    mass = disc.mass + sec.material.rho * sec.area * sec.length
+    me = ONE_MODE_PEAK * 2 * zeta * mass if unbalance else 0.0  # |X| at resonance ≈ m e / (2ζ M)
+    disc = dataclasses.replace(disc, unbalance=me)  # (a library disk comes with an unbalance of its own)
+    w = rpm * RPM
+    k, c = 0.5 * mass * w * w, zeta * mass * w  # each bearing's, a rigid shaft's first guess
+
+    def build(k: float, c: float) -> Rotor:
+        bearings = tuple(Bearing(z, kxx=k, kyy=k, cxx=c, cyy=c) for z in (0.0, sec.length))
+        return Rotor((sec,), discs=(disc,), bearings=bearings, gravity=0.0)
+
+    for _ in range(4):  # the shaft's own flexibility and mass: tune the bearings until the mode is as asked
+        wn, z = _bounce(assemble(build(k, c)))
+        k *= (w / wn) ** 2
+        c *= (zeta / z) * (w / wn) if z > 0 else 1.0
+    return build(k, c)
+
+
+def push_size(rotor: Rotor, zeta: float) -> float:
+    """The constant force (N) that gives a single mode (`one_mode`) a `ONE_MODE_PEAK` steady peak: F/(2ζ k)."""
+    k = sum(b.kxx for b in rotor.bearings)
+    return ONE_MODE_PEAK * 2 * zeta * k

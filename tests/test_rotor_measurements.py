@@ -207,3 +207,29 @@ def test_unbalance_load_is_the_steady_responses():
     a = assemble(OPENING_ROTOR)
     rpm = np.array([2000.0])
     assert steady_response(a, rpm, unbalance_load(OPENING_ROTOR)) == pytest.approx(unbalance_response(a, rpm))
+
+
+# ------------------------------------------------------------------ a single mode
+@pytest.mark.parametrize("rpm, zeta", [(3000.0, 0.02), (1500.0, 0.01), (6000.0, 0.05)])
+def test_a_single_mode_has_the_one_critical_asked_for(rpm, zeta):
+    r = rm.one_mode(rpm, zeta)
+    wn, z = rm._bounce(assemble(r))
+    assert wn / RPM == pytest.approx(rpm, rel=1e-6) and z == pytest.approx(zeta, rel=1e-6)
+    c = rm.compatibility(r, 2.5 * rpm)
+    assert c.ok and len(c.criticals) == 1  # no forward conical critical, the shaft's bending far above
+    assert c.criticals[0].rpm == pytest.approx(rpm, rel=2e-3) and c.criticals[0].zeta == pytest.approx(zeta, rel=1e-2)
+
+
+@pytest.mark.parametrize("unbalance", [True, False])
+def test_a_single_modes_unbalance_or_constant_force_peaks_at_its_size(unbalance):
+    r = rm.one_mode(3000.0, 0.02, unbalance)
+    assert bool(r.discs[0].unbalance) is unbalance
+    push = 0.0 if unbalance else rm.push_size(r, 0.02)
+    s = rm.sensors(r, (rm.XY,) * 2)
+    rpm = np.linspace(30.0, 6000.0, 2000)
+    V = rm.steady_vectors(assemble(r), s, rpm, rm.Bow(), push)
+    assert np.abs(V[:, 0]).max() == pytest.approx(rm.ONE_MODE_PEAK, rel=0.02)
+    assert np.abs(V[:, 0]) == pytest.approx(np.abs(V[:, 1]), rel=1e-6)  # isotropic: up and sideways alike
+    low = abs(V[0, 0])  # far below the critical: an unbalance's Ω² fades, a constant force's static deflection
+    static = push / sum(b.kxx for b in r.bearings)
+    assert low == pytest.approx(static if push else 0.0, rel=0.01, abs=1e-9)
