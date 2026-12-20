@@ -219,14 +219,16 @@ def pytest_runtest_makereport(item, call):
 
 # ------------------------------------------------------------------ the margin
 # Each worker's peak address space, in the run's summary: a worker that reaches `ulimit -v` fails with a
-# MemoryError or a segfault rather than a message, and windows that stop being freed would add up.
+# MemoryError or a segfault rather than a message, and windows that stop being freed would add up. Beside it,
+# the peak resident memory (VmHWM): the address space counts what glibc's per-thread arenas and Qt reserve
+# without touching, so it runs well ahead of the memory a worker really holds (#689 item 4).
 
 
-def _peak_mb() -> float | None:
-    """This process's peak address space (VmPeak), MB; None where there's no /proc."""
+def _peak_mb(field: str = "VmPeak") -> float | None:
+    """This process's peak address space (VmPeak) or resident memory (VmHWM), MB; None where there's no /proc."""
     try:
         with open("/proc/self/status", encoding="ascii") as f:
-            found = re.search(r"VmPeak:\s+(\d+) kB", f.read())
+            found = re.search(rf"{field}:\s+(\d+) kB", f.read())
     except OSError:
         return None
     return int(found.group(1)) / 1024 if found else None
@@ -243,32 +245,40 @@ def _limit_mb() -> float | None:
 
 
 _PEAKS: dict[str, float] = {}
+_RESIDENT: dict[str, float] = {}
 
 
 def pytest_sessionfinish(session):
     output = getattr(session.config, "workeroutput", None)
     if output is not None:  # a worker: its peak goes back to the controller
         output["peak_mb"] = _peak_mb()
+        output["resident_mb"] = _peak_mb("VmHWM")
 
 
 @pytest.hookimpl(optionalhook=True)
 def pytest_testnodedown(node, error):
-    peak = getattr(node, "workeroutput", {}).get("peak_mb")
-    if peak:
+    output = getattr(node, "workeroutput", {})
+    if peak := output.get("peak_mb"):
         _PEAKS[node.gateway.id] = peak
+    if resident := output.get("resident_mb"):
+        _RESIDENT[node.gateway.id] = resident
 
 
 def pytest_terminal_summary(terminalreporter, config):
     if hasattr(config, "workerinput"):
         return
-    peaks = dict(_PEAKS)
+    peaks, resident = dict(_PEAKS), dict(_RESIDENT)
     if not peaks and (own := _peak_mb()):  # no workers: this process ran them all
         peaks["main"] = own
+        resident["main"] = _peak_mb("VmHWM") or 0.0
     if not peaks:
         return
     limit = _limit_mb()
-    text = ", ".join(f"{name} {mb / 1024:.1f} GB" for name, mb in sorted(peaks.items()))
-    terminalreporter.write_sep("-", "peak address space per worker")
+    text = ", ".join(
+        f"{name} {mb / 1024:.1f} GB" + (f" ({resident[name] / 1024:.1f} resident)" if resident.get(name) else "")
+        for name, mb in sorted(peaks.items())
+    )
+    terminalreporter.write_sep("-", "peak address space (and resident memory) per worker")
     terminalreporter.write_line(text + (f" (ulimit -v {limit / 1024:.1f} GB)" if limit else ""))
     if limit:
         for name, mb in sorted(peaks.items()):
