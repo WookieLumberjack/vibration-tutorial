@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from xml.dom import minidom
 
 from vib_tutorial.course import links, notes_export
 
@@ -117,3 +118,16 @@ def test_every_equation_parses_in_katex():
     )
     failed = {tex: err for tex in maths.EQUATIONS.values() if (err := check(tex, json.dumps(options)))}
     assert not failed, "\n".join(f"{tex}\n    {err}" for tex, err in list(failed.items())[:10])
+    # and the MathML KaTeX writes beside it, for screen readers, is well formed: a script or a fraction has
+    # its two (or three) parts. `_{\max}` didn't (the name and an invisible operator, unwrapped): Firefox
+    # rejects it. A label in a subscript is \text{max}.
+    mathml = ctx.eval("(function (tex) { return katex.renderToString(tex, {displayMode: true, output: 'mathml'}) })")
+    parts = {"msub": 2, "msup": 2, "msubsup": 3, "mfrac": 2, "munder": 2, "mover": 2, "munderover": 3, "mroot": 2}
+    malformed = [
+        (tag, tex)
+        for tex in maths.EQUATIONS.values()
+        for tag, n in parts.items()
+        for node in minidom.parseString(mathml(tex)).getElementsByTagName(tag)
+        if sum(c.nodeType == c.ELEMENT_NODE for c in node.childNodes) != n
+    ]
+    assert not malformed, "\n".join(f"<{tag}> in {tex}" for tag, tex in malformed)
