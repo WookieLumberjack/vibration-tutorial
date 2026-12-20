@@ -1,0 +1,89 @@
+# Frame timings on GitHub's runners, by hand from the Actions tab (#689 item 4). The runners' CPUs
+# (AMD EPYC 7763, Intel Xeon 8573C) are slower than a recent Mac's, and their frames overran 16 ms
+# (#687), so they stand in for weaker hardware. Run `scripts/mac_timings.py` on a real display:
+# Xvfb on Linux (X11 raster painting, 1x), the runner's own desktop on Windows. Its report (fps;
+# work split into step and draw; paint; late frames; sim speed) goes in the job summary, and the
+# report and the frame log are kept as artifacts.
+#
+# How to read it: if `step` is most of a page's busy time, stepping in Rust pays; if `draw` is, the
+# cost is Python around pyqtgraph; if `paint` is, the cure is drawing less, or another renderer.
+# `VIB_NATIVE=0` steps in Python throughout: an upper bound on what the Rust kernels already save.
+name: Frame timings
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Scenarios whose label has one of these words (space-separated; empty: every scenario)"
+        required: false
+        default: ""
+      seconds:
+        description: "Seconds of frames counted per scenario"
+        required: false
+        default: "4"
+      native:
+        description: "The Rust kernels (1) or the Python references (0)"
+        required: false
+        default: "1"
+        type: choice
+        options: ["1", "0"]
+
+permissions:
+  contents: read
+
+jobs:
+  timings:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      VIB_NATIVE: ${{ inputs.native }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.2.0
+
+      - name: Install Qt's X11 libraries and Xvfb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxcb-shape0
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      # The script builds a main window: its settings go in a folder of its own, not a user's.
+      - name: Time the scenarios
+        run: |
+          export VIB_SETTINGS="$RUNNER_TEMP/vib-settings"
+          run=(uv run python scripts/mac_timings.py ${{ inputs.only }} --seconds "${{ inputs.seconds }}" \
+            --size 1280x800 --out timings)
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a -s "-screen 0 1920x1080x24" "${run[@]}"
+          else
+            "${run[@]}"
+          fi
+          {
+            echo "### ${{ matrix.os }}, VIB_NATIVE=${{ inputs.native }}"
+            echo
+            lscpu 2>/dev/null | grep -m1 "Model name" || powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name" || true
+            echo
+            cat timings/report.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: timings-${{ matrix.os }}-native${{ inputs.native }}
+          path: timings/
+          retention-days: 30

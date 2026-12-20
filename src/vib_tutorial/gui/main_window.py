@@ -3,8 +3,9 @@ follow (the Simulation page's), Defaults, the Theory and Practice windows, the t
 
 `gui.run()` opens on the page last shown (`open_start_page`, `LAST_PAGE` in the settings), the first time on the
 course's first page (`open_first_page`); a bare `MainWindow()` shows the Simulation page, so tests and screenshots
-build no lazy page. A page once built stays built, its state as the reader left it (all 41 pages ~710 MB against
-~170 MB, measured 2026-11-16; the trade #316 E8 made). With `introduce_pages` on (`gui.run()` sets it), each page's
+build no lazy page. A page once built stays built, its state as the reader left it (all 39 pages ~780 MB resident
+against ~175 MB, offscreen on Linux 2026-12-20; the slowest first build, Rotor builder's, 0.8 s; the trade #316 E8
+made). With `introduce_pages` on (`gui.run()` sets it), each page's
 first show ever opens its Theory tab at the top, on its *Start here*.
 
 *Defaults* (`restore_defaults`, Ctrl+R) puts the page showing back as it first showed: its `practice_state()` then
