@@ -215,3 +215,23 @@ def test_the_swept_fit_runs_off_the_gui_thread_with_its_forcing(page, app):
     page.fitter.wait()
     app.processEvents()
     assert page.practice_state().forcing is sf.Forcing.BOW and page.table.rowCount() == 4
+
+
+def test_the_top_speed_starts_at_the_builders_and_is_the_readers(page, main_window, app):
+    on_rotor(page)
+    assert page.top_box.value() == OPENING.top_rpm and "12,000 rpm" in page.top_box.toolTip()
+    page.top_box.setValue(4000.0)
+    assert page.live.top == 4000.0 and page.live.t == 0 and not page.running
+    assert page.practice_state().top_rpm == 4000.0
+    assert main_window._page("rotor_builder_page").practice_state().top_rpm == OPENING.top_rpm  # left as it was
+    page.system.setCurrentIndex(list(System).index(System.SINGLE))
+    assert page.top_box.isHidden()  # a single mode runs to twice its critical
+    page.load_trial(trial("A slow run"))
+    assert page.top_box.value() == course.SPLIT_TOP
+
+
+def test_defaults_puts_the_top_speed_back(page, main_window):
+    on_rotor(page)
+    page.top_box.setValue(5000.0)
+    main_window.restore_defaults()
+    assert page.top_box.value() == OPENING.top_rpm and page.system.currentText() == "Single mode"

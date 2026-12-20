@@ -118,7 +118,8 @@ Operational modal analysis's unknown force.
   apart. The 3D whirl beside the shown bearing end on: its two probes, the orbit they read, the keyphasor
   mark, and the heavy spot and the bow that no sensor reads. Below, the bearing's raw signals, noise and
   keyphasor pulses.
-- **How it's measured**: the probes at 45° either side of the top, up and sideways, or at any angles; their
+- **How it's measured**: the top speed (it starts at the Rotor builder's *Sweep to* and follows it; set here, it
+  leaves the builder as it is); the probes at 45° either side of the top, up and sideways, or at any angles; their
   distance from the bearing; the noise; a one-revolution DFT or a band filter whose settling time is set; a
   bowed shaft and runout, errors that slow-roll compensation takes off.
 - **Bode & polar**: each sensor's 1X amplitude and phase lag against the speed, both legs beside the steady
