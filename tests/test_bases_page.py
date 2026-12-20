@@ -31,7 +31,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("bases_page")
     p = w.bases_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.plane.grab()  # laid out: its arrows and the masses have their places on screen

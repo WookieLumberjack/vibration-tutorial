@@ -32,7 +32,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("diagnostics_page")
     p = w.diagnostics_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     return p

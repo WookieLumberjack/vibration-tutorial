@@ -114,8 +114,10 @@ def test_held_curves_stay_as_the_page_redraws_and_defaults_clears_them(main_wind
 
     picks = {"continuum_page": (2, 4)}.get(name, (0, 1))  # two with the theory's curves drawn
 
-    def trial(i: int) -> None:  # from code (a prediction isn't asked)
+    def trial(i: int) -> None:  # from code (a prediction isn't asked); a frame draws the live curves
         page.load_trial(picks[i])
+        if hasattr(page, "step"):
+            page.step(0.1)
 
     trial(0)
     for _ in range(3):

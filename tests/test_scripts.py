@@ -83,16 +83,7 @@ def test_mac_timings_scenarios_set_up(main_window):
     for scenario in timings.SCENARIOS:
         page, speed = scenario.setup(w)
         assert page is w.pages.currentWidget() and not speed <= 0, scenario.label  # nan: the page's own pace
-        playback, waves = getattr(page, "playback", None), getattr(page, "waves_view", None)
-        for loop in (
-            getattr(page, "loop", None),
-            getattr(playback, "loop", None),
-            getattr(waves, "loop", None),
-            w.sim_page.loop,
-        ):
-            if loop is not None:
-                loop.enabled = False  # set up, not run
-        _pump()
+        _pump()  # set up, not run: the loops are held still under the tests
 
 
 def test_mac_timings_splits_the_paint_by_plot():

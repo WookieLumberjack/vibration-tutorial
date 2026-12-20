@@ -29,7 +29,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("shock_page")
     p = w.shock_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.table_view.grab()  # laid out: the table and its handles have their places

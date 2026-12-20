@@ -30,7 +30,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("state_page")
     p = w.state_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     for plane in (p.shape_plane, *p.pair_planes, p.chain):

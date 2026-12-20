@@ -37,7 +37,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("sdof_page")
     p = w.sdof_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     return p
@@ -224,7 +223,6 @@ def test_the_forces_are_drawn_beside_the_mass_their_words_staying_put_as_they_tu
         directions.add(bool(xs[1] > xs[0]))
         assert abs(xs[0]) == pytest.approx(free_body_view.HALF)  # out of the mass's side
     assert directions == {True, False}
-    page.loop.enabled = False
     forces._write_sizes()
     assert forces.rows()[0][1] == fmt(abs(page.live.params.stiffness * page.live.x), "N")
 

@@ -10,6 +10,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+from helpers import frames_on  # noqa: E402
 from PySide6 import QtCore  # noqa: E402
 
 
@@ -205,14 +206,12 @@ def test_frame_stats_overlay_is_off_unless_asked_for(app, monkeypatch, tmp_path)
     monkeypatch.delenv(frame_stats.ENV, raising=False)
     w = MainWindow()
     assert w.frame_overlay is None and frame_stats.STATS is None
-    w.sim_page.loop.enabled = False  # or its frames would count with the next window's
     w.close()
 
     log = tmp_path / "frames.csv"
     monkeypatch.setenv(frame_stats.ENV, str(log))
     w = MainWindow()
     try:
-        w.sim_page.loop.enabled = False  # the test runs the frames
         w.show()
         for _ in range(6):
             time.sleep(0.02)  # a frame's worth of time, so there's something new to draw
@@ -277,6 +276,8 @@ def test_frame_timers_keep_the_frame_rate(app, monkeypatch):
 
     w = MainWindow()
     w.show()
+    frames_on(w.cms_page)
+    frames_on(w.duffing_page)
     w.pages.setCurrentWidget(w.cms_page)
     w.cms_page.tabs.setCurrentWidget(w.cms_page.time)
     app.processEvents()

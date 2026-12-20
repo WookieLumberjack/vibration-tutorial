@@ -28,7 +28,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("quarter_car_page")
     p = w.quarter_car_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.car_view.grab()  # laid out: the grips have their places

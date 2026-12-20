@@ -31,7 +31,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("isolation_page")
     p = w.isolation_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.body.grab()  # laid out: the machine and its grips have their places on screen

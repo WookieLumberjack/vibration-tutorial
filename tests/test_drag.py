@@ -104,7 +104,6 @@ def test_dragging_the_isolation_speed_line_sets_the_speed(main_window, app):
     p = main_window.isolation_page
     _show(main_window, p, app)
     p.load_trial(0)  # running at its speed (the page opens with the machine stopped)
-    p.loop.enabled = False
     line = p.speed_line
     r0 = p.iso.speed_hz / p.iso.natural_hz
     assert line.data_value() == pytest.approx(r0)
@@ -145,7 +144,6 @@ def test_dragging_the_random_band_edges_sets_the_band(main_window, app):
     """The input's band edges dragged on its PSD: the boxes follow as it moves, the run takes the band once let go."""
     p = main_window.random_page
     _show(main_window, p, app)
-    p.loop.enabled = False
     app.processEvents()
     lo_line, hi_line = p.band_lines
     hi0 = p.f_hi.value()

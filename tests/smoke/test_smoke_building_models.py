@@ -7,6 +7,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+from helpers import frames_on  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -81,6 +82,7 @@ def test_substructuring_time_response(app):
     w.pages.setCurrentWidget(page)
     page.dof.setValue(6)
     page.set_interfaces([2])
+    frames_on(page)
     page.tabs.setCurrentWidget(page.time)
     app.processEvents()
     tv = page.time
@@ -267,6 +269,7 @@ def test_substructuring_back_expansion(app):
     w.pages.setCurrentWidget(page)
     page.dof.setValue(6)
     page.set_interfaces([2])
+    frames_on(page)
     page.tabs.setCurrentWidget(page.recovery)
     app.processEvents()
     v = page.recovery
@@ -416,6 +419,7 @@ def test_modal_couplings_two_swings_share_one_frame_loop(main_window, app):
     from vib_tutorial.gui.modal_coupling import TAB_SHAPES
 
     p.load_trial(0)
+    frames_on(p)
     p.tabs.setCurrentIndex(TAB_SHAPES)
     app.processEvents()
     running = [loop for loop in p.findChildren(FrameLoop) if loop._should_run()]

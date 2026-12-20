@@ -34,6 +34,9 @@ def _temporary(prefix: str) -> str:
 os.environ["VIB_SETTINGS"] = _temporary("vib-settings-")
 os.environ["VIB_CACHE"] = _temporary("vib-cache-")  # typeset equations (maths.cache_dir), not the user's
 
+# Frame loops start held still (`gui/frame_loop.py`): a test that wants a page's frames turns its loop on.
+os.environ["VIB_FRAME_LOOPS"] = "0"
+
 WARN_SHARE = 0.8  # warn when a worker's peak address space passes this share of `ulimit -v`
 
 
@@ -47,7 +50,7 @@ def app():
 
 @pytest.fixture
 def main_window(request):
-    """A main window, shown, its frame loop held still (`loop.enabled`), for the tests that only build, read or set up pages: each
+    """A main window, shown, its frame loops held still (as every loop is under the tests), for the tests that only build, read or set up pages: each
     page is built as the test asks for it. Freed after the test, as every GUI test's windows are (`free_windows`)."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtWidgets
@@ -56,7 +59,6 @@ def main_window(request):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    w.sim_page.loop.enabled = False
     w.show()
     yield w
     w.close()

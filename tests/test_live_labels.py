@@ -38,11 +38,8 @@ def test_no_frame_loop_rewrites_a_qlabel_every_frame(main_window, monkeypatch):
         for k in range(tabs.count() if tabs is not None else 1):
             if tabs is not None:
                 tabs.setCurrentIndex(k)
-            # Driven here, not by their timers, from before the start: on Windows a running page's frames, slower
-            # than their 16 ms on a slow CPU, keep `processEvents()` from ever returning.
+            # Driven here, not by their timers (held still under the tests, `gui/frame_loop.py`).
             every = page.findChildren(FrameLoop)
-            for loop in every:
-                loop.enabled = False
             transport = page.transport() if hasattr(page, "transport") else None
             if transport is not None and not transport.run.isChecked():
                 transport.run.click()
@@ -58,8 +55,6 @@ def test_no_frame_loop_rewrites_a_qlabel_every_frame(main_window, monkeypatch):
                 for label, n in changed.values()
                 if n >= FRAMES - 2 and label.isVisible()
             ]
-            for loop in every:
-                loop.enabled = True
             if transport is not None and transport.run.isChecked():
                 transport.run.click()
     assert not found, "QLabels rewritten every frame (make them lesson.LiveLabel):\n" + "\n".join(found)
