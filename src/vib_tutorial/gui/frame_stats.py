@@ -5,7 +5,11 @@ built: ``VIB_FRAME_STATS=1`` shows the overlay, and any other value is also a
 CSV file to log every frame to (``VIB_FRAME_STATS=frames.csv``).
 
 Each page's frame loop reports the computing it does (`frame`): simulating,
-updating the plots' data. The window reports how long each repaint takes
+updating the plots' data. A live page (`live_page.LivePage`) also splits it
+(`part`) into stepping the model (``step``), measuring and checking the run
+(``measure``) and the view model and plots' data (``draw``); the rest of
+`work` is the loop's own (settling the plots) and whatever the page does
+outside those (#689 item 3: what a Rust port would and wouldn't speed up). The window reports how long each repaint takes
 (`paint`): the widgets drawing themselves and the result handed to the
 display. A frame's paint is everything painted between its start and the next
 frame's. The overlay shows the page whose frames ran last, over the last
@@ -33,7 +37,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import cast
 
 import numpy as np
@@ -46,7 +50,10 @@ WINDOW = 120  # frames the overlay summarizes (~2 s at 60 fps)
 GAP = 0.5  # s between frames that starts a new run (a page shown again, a pause)
 LATE = 1.5  # a frame is late when it starts this many target intervals after the last
 REFRESH_S = 0.25  # s between overlay updates (and checks of what shows)
-COLUMNS = ("wall_s", "kind", "page", "interval_ms", "work_ms", "paint_ms", "sim_t", "detail")
+PARTS = ("step", "measure", "draw")  # a live page's frame, split (`part`)
+COLUMNS = ("wall_s", "kind", "page", "interval_ms", "work_ms", "paint_ms", "sim_t", "detail") + tuple(
+    f"{name}_ms" for name in PARTS
+)
 DRAG_PX = 5  # a press and release this far apart is a drag, not a click
 
 
@@ -57,6 +64,7 @@ class Frame:
     work: float  # s computing in the page's frame loop
     paint: float  # s repainting until the next frame started
     sim_t: float | None  # s, the page's simulated time after the frame
+    parts: dict[str, float] = field(default_factory=dict)  # s of `work` in each of PARTS the page reported
 
 
 class FrameStats:
@@ -79,15 +87,23 @@ class FrameStats:
             self._log.close()
             self._log = self._csv = None
 
-    def record(self, page: str, start: float, work: float, sim_t: float | None, target: float) -> None:
-        """A frame of `page` started at `start` (perf_counter) and computed for `work` s."""
+    def record(
+        self,
+        page: str,
+        start: float,
+        work: float,
+        sim_t: float | None,
+        target: float,
+        parts: dict[str, float] | None = None,
+    ) -> None:
+        """A frame of `page` started at `start` (perf_counter) and computed for `work` s (`parts` of it split)."""
         previous = self._last.get(page)
         interval = start - previous.start if previous else float("nan")
         if interval > GAP:
             interval = float("nan")
         if previous is not None:
             self._flush_log(previous)
-        frame = Frame(start, interval, work, 0.0, sim_t)
+        frame = Frame(start, interval, work, 0.0, sim_t, dict(parts or {}))
         self.frames.setdefault(page, deque(maxlen=WINDOW)).append(frame)
         self._last[page] = frame
         self.targets[page] = target
@@ -112,6 +128,7 @@ class FrameStats:
                 f"{f.paint * 1e3:.3f}",
                 sim,
                 "",
+                *(f"{f.parts[name] * 1e3:.3f}" if name in f.parts else "" for name in PARTS),
             )
         )
 
@@ -120,6 +137,7 @@ class FrameStats:
         if self._csv is not None:
             self._csv.writerow(
                 (f"{time.perf_counter() - self._t0:.4f}", kind, page or self.page or "", "", "", "", "", detail)
+                + ("",) * len(PARTS)
             )
 
     def summary(self, page: str | None = None) -> dict[str, float] | None:
@@ -147,6 +165,10 @@ class FrameStats:
             "late": float(np.mean(interval > LATE * self.targets[page])) if interval.size else 0.0,
             "sim_speed": float("nan"),
         }
+        for name in PARTS:  # over the frames that report it (a live page's); nan for a page that doesn't
+            spent = np.array([f.parts[name] for f in frames if name in f.parts])
+            out[f"{name}_med"] = np.median(spent) * 1e3 if spent.size else float("nan")
+            out[f"{name}_p95"] = np.percentile(spent, 95) * 1e3 if spent.size else float("nan")
         sims = [(f.start, f.sim_t) for f in frames if f.sim_t is not None]
         if len(sims) >= 2 and sims[-1][0] > sims[0][0]:
             out["sim_speed"] = (sims[-1][1] - sims[0][1]) / (sims[-1][0] - sims[0][0])
@@ -154,6 +176,13 @@ class FrameStats:
 
 
 STATS: FrameStats | None = None
+_parts: dict[str, float] = {}  # the frame being timed's split so far (`part`)
+
+
+def part(name: str, seconds: float) -> None:
+    """`seconds` of the frame being timed went to `name` (one of PARTS). Free when off."""
+    if STATS is not None:
+        _parts[name] = _parts.get(name, 0.0) + seconds
 
 
 @contextmanager
@@ -162,12 +191,13 @@ def frame(page: str, sim_t: Callable[[], float | None] | None = None, target_ms:
     if STATS is None:
         yield
         return
+    _parts.clear()
     start = time.perf_counter()
     try:
         yield
     finally:
         work = time.perf_counter() - start
-        STATS.record(page, start, work, sim_t() if sim_t else None, target_ms * 1e-3)
+        STATS.record(page, start, work, sim_t() if sim_t else None, target_ms * 1e-3, _parts)
 
 
 class Overlay(QtWidgets.QLabel):
@@ -215,6 +245,11 @@ class Overlay(QtWidgets.QLabel):
             f"fps        {s['fps']:6.1f}   interval p95 {s['interval_p95']:6.1f} ms",
             f"work  med {s['work_med']:6.1f}   p95 {s['work_p95']:6.1f} ms",
             f"paint med {s['paint_med']:6.1f}   p95 {s['paint_p95']:6.1f} ms",
+            *(
+                f"  {name:<7} med {s[f'{name}_med']:5.1f}   p95 {s[f'{name}_p95']:6.1f} ms"
+                for name in PARTS
+                if np.isfinite(s[f"{name}_med"])
+            ),
             f"busy p95  {s['busy_p95']:6.1f} ms ({s['busy_p95'] / budget:.0%} of a refresh)",
             f"late      {s['late']:6.0%} of frames",
         ]

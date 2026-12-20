@@ -195,6 +195,31 @@ def test_frame_stats_summarize_the_frames():
     assert s["sim_speed"] == pytest.approx(0.09 / 0.22)
     stats.record("Page", 10.0, 0.004, None, 0.016)  # after a pause: no interval
     assert np.isnan(stats.frames["Page"][-1].interval)
+    assert np.isnan(s["step_med"])  # a page that doesn't split its frames (the parts: #689 item 3)
+
+
+def test_a_live_pages_frame_is_split_into_step_measure_and_draw(main_window, monkeypatch, tmp_path):
+    """A live page's frame reports how long it stepped, measured and drew (`frame_stats.part`), to the log and
+    the summary: what a Rust port would speed up, and what it wouldn't (#689 item 3)."""
+    import csv
+
+    from vib_tutorial.gui import frame_stats
+
+    log = tmp_path / "frames.csv"
+    stats = frame_stats.FrameStats(str(log))
+    monkeypatch.setattr(frame_stats, "STATS", stats)
+    page = main_window.sdof_page
+    main_window.pages.setCurrentWidget(page)
+    page.load_trial(0)  # starts it
+    for _ in range(4):
+        with frame_stats.frame("Single oscillator"):
+            page._frame(0.016)
+    s = stats.summary()
+    assert all(s[f"{name}_med"] > 0 for name in frame_stats.PARTS)
+    assert sum(s[f"{name}_med"] for name in frame_stats.PARTS) <= s["work_med"] * 1.5  # parts of the work
+    stats.close()
+    frames = [r for r in csv.DictReader(log.open(encoding="utf-8")) if r["kind"] == "frame"]
+    assert len(frames) == 4 and all(float(r["step_ms"]) > 0 and r["draw_ms"] for r in frames)
 
 
 def test_frame_stats_overlay_is_off_unless_asked_for(app, monkeypatch, tmp_path):
