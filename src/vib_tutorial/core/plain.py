@@ -1,6 +1,6 @@
 """A page's state as plain data, and the check that a view's output is plain (#478, page standard item 9).
 
-A page rebuilt to #478's standard keeps its state, trials and problems in plain data, so a front end other than
+A page keeps its state, trials and problems in plain data, so a front end other than
 Qt (a Rust UI, WebAssembly) could store and send them, and its view model outputs only what any front end can
 draw. This module is how both are kept so:
 

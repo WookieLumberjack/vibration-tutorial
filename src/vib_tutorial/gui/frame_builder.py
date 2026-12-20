@@ -4,7 +4,7 @@ handle it as it runs: pluck a node, tap it, shake it, change it.
 Left: the selected item's properties (a node's position, support, point mass and torsion spring; a member's kind,
 material and section; a spring's or damper's value), the model (consistent or lumped mass, Euler–Bernoulli or
 Timoshenko beams, Rayleigh damping, the grid), the shaker and what to show; then Things to try and the challenges
-(#478's page standard: the system first). Center:
+(the page standard: the system first). Center:
 the tools, the canvas (the Hand plucks and taps; the others build: click to place nodes, click two nodes to join
 them, drag a node to move it), the run's controls, and the modes' table (a click sets the frame swinging in that
 mode). Right: the Assembly tab (the global matrix, the picked element's share tinted, its own matrices and T under

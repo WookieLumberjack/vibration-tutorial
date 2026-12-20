@@ -15,7 +15,7 @@ The pages in the order the app's tabs take them.
 
 ## Single oscillator
 
-m ẍ + c ẋ + k x = f, running live: the first page rebuilt to #478's standard. The mass is worked out as it moves
+m ẍ + c ẋ + k x = f, running live: the first page rebuilt to the [page standard](page-standard.md). The mass is worked out as it moves
 (the exact FOH step), with the forces on it drawn beside it as a free-body diagram, on the mass held still so it reads as it runs. Pluck it, or drag the handles on
 the mass, the spring and the damper to change m, k and c while it runs: the motion carries on by the physics (a
 captured mass keeps its momentum, a spring changed at a stretch costs ½Δk·x²), and the time plots keep what came
