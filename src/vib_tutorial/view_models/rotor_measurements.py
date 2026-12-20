@@ -211,6 +211,9 @@ def unit(sensor: rm.Sensor, integrate: bool) -> tuple[str, float]:
 
 
 # ------------------------------------------------------------------ the body
+KEYPHASOR = 90.0  # the keyphasor's pickup (degrees from top, + right): the mark passes it at φ = 0, on +x
+
+
 @dataclass(frozen=True)
 class EndView:
     probes: tuple[float, ...]  # each probe's angle (degrees from top, + right)
@@ -221,6 +224,7 @@ class EndView:
     heavy: float | None  # rad: the heavy spot's angle now (None: no unbalance)
     bow: float | None  # rad: the bow's high side now (None: no bow)
     pedestal: bool
+    title: str = ""  # which bearing, seen from where
 
 
 def end_view(run: LiveMeasurement, bearing: int, at: float | None = None, span: float = 0.0) -> EndView:
@@ -257,6 +261,7 @@ def end_view(run: LiveMeasurement, bearing: int, at: float | None = None, span: 
         (phase + u) % TWO_PI if has_unbalance else None,
         (phase + u + run.setup.bow.angle) % TWO_PI if run.setup.bow.size else None,
         run.rotor.pedestal_dof(bearing) is not None,
+        f"Bearing {bearing + 1}, seen from the far end",
     )
 
 
@@ -452,8 +457,8 @@ class StabPoint:
 @dataclass(frozen=True)
 class FitView:
     sensor: int  # the sensor drawn
-    data: tuple[Curve, ...]  # the prepared vectors of the sensor drawn, each leg, over the largest of them
-    fits: tuple[Curve, ...]  # LSCF's synthesized curve, each leg, on the same scale
+    data: tuple[Curve, ...]  # the prepared vectors of the sensor drawn, each leg ("Run-up, measured"), over the largest
+    fits: tuple[Curve, ...]  # LSCF's curve or the swept fit's modeled run, each leg, on the same scale (role "fit")
     rows: tuple[FitRow, ...]
     stabilization: tuple[StabPoint, ...]  # the first leg's
     band: tuple[float, float]
@@ -580,7 +585,9 @@ def fit_from(data: FitData, state: MeasureState, picks: list[tuple[int, int]] | 
     for stage, p, _ in data.legs:
         mask = p.band(lo, hi)
         role = "mass.0" if stage is Stage.UP else "mass.1"
-        data_curves.append(Curve(stage.value, role, stage is Stage.DOWN, p.rpm[mask], p.vectors[mask, k]))
+        data_curves.append(
+            Curve(f"{stage.value}, measured", role, stage is Stage.DOWN, p.rpm[mask], p.vectors[mask, k])
+        )
     if state.method is rf.Method.SWEPT:
         if data.legs:
             sw, lscf = swept_fit(data, state.forcing, picks)
@@ -593,14 +600,16 @@ def fit_from(data: FitData, state: MeasureState, picks: list[tuple[int, int]] | 
             if len(data.legs) > 1:
                 rows.append(_row("Both legs", min(sw.found, key=lambda x: abs(x.rpm - aim), default=None), target))
             for (stage, _, _), (r, model) in zip(data.legs, sw.curves):
-                fits.append(Curve(f"{stage.value} fit", "force", stage is Stage.DOWN, r, model[:, k]))
+                fits.append(Curve(f"{stage.value}, modeled run", "fit", stage is Stage.DOWN, r, model[:, k]))
             found = list(sw.found)
     else:
         for stage, p, _ in data.legs:
             f = rf.fit(p, state.method, data.sensors, lo, hi, picks)
             notes += [NOTES.get(n, n) for n in f.notes]
             if f.curve is not None:
-                fits.append(Curve(f"{stage.value} fit", "force", stage is Stage.DOWN, f.curve[0], f.curve[1][:, k]))
+                fits.append(
+                    Curve(f"{stage.value}, {FIT_NAMES[state.method]}", "fit", stage is Stage.DOWN, *_column(f.curve, k))
+                )
             add_stab(f)
             best = min(f.found, key=lambda x: abs(x.rpm - aim), default=None)
             if best is not None:
@@ -620,6 +629,13 @@ def fit_from(data: FitData, state: MeasureState, picks: list[tuple[int, int]] | 
     if notes:
         note += (" " if note else "") + "; ".join(dict.fromkeys(notes)).capitalize() + "."
     return FitView(k, tuple(data_curves), tuple(fits), tuple(rows), tuple(stab), (lo, hi), tuple(found), note, misfit)
+
+
+FIT_NAMES = {rf.Method.LSCF: "LSCF fit"}  # the methods that draw a curve
+
+
+def _column(curve: tuple[np.ndarray, np.ndarray], k: int) -> tuple[np.ndarray, np.ndarray]:
+    return curve[0], curve[1][:, k]
 
 
 def _row(leg: str, f: rf.Found | None, target) -> FitRow:
@@ -670,8 +686,9 @@ def mac_view(run: LiveMeasurement, state: MeasureState, found: tuple[rf.Found, .
         (f"Found at {number(f.rpm, 4)} rpm", rf.shape_mac(a, run.sensors, f, branches)) for f in found if f is not None
     )
     note = (
-        "Each curve: how alike the measured vectors at that speed are to one exact mode there, read by the same "
-        "sensors (1: the same shape). Near a critical the response is that mode."
+        f"Each curve: how alike the {len(run.sensors)} sensors' measured vectors at that speed are to one exact mode "
+        "there, read at the same sensors (1: the same shape). Near a critical the response is that mode. The shape is "
+        "only as fine as the sensors: every one is used, whichever is shown."
     )
     if any(not np.isfinite(m).any() for _, m in shapes):
         note += " A shape fitted at one sensor matches any mode (–): fit every sensor to compare it."

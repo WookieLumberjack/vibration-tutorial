@@ -104,6 +104,21 @@ def test_a_shape_fitted_at_one_sensor_shows_no_mac_and_says_why(fast):
     assert np.isfinite(every.shapes[0][1]).any() and "fit every sensor" not in every.note
 
 
+def test_every_fit_curve_says_its_leg_and_what_it_is(fast):
+    t, r = fast
+    fv = v.fit_view(r, t.with_(method=rf.Method.LSCF, legs=v.Legs.BOTH))
+    assert [c.label for c in fv.data] == ["Run-up, measured", "Coast-down, measured"]
+    assert all(c.role == "fit" and c.label.endswith("LSCF fit") for c in fv.fits)
+    assert [c.dashed for c in fv.data] == [False, True]
+
+
+def test_the_end_view_names_its_bearing_and_the_mac_its_sensors(fast):
+    t, r = fast
+    assert v.end_view(r, 0).title == "Bearing 1, seen from the far end"
+    assert f"{len(r.sensors)} sensors" in v.mac_view(r, t).note
+    assert v.KEYPHASOR == 90.0  # the mark (its angle φ from +x) passes the pickup at φ = 0
+
+
 def test_the_end_view_reads_the_orbit_from_the_two_probes(fast):
     _, r = fast
     e = v.end_view(r, 0)

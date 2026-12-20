@@ -40,7 +40,7 @@ from ..course.style import colors, role
 from ..view_models import rotor_builder as builder_view
 from ..view_models import rotor_measurements as view
 from ..view_models.live_builder import MAX_STEP
-from ..view_models.live_measurement import LiveMeasurement
+from ..view_models.live_measurement import LiveMeasurement, Stage
 from ..view_models.rotor_measurements import (
     PLAYBACK,
     RUN_FIELDS,
@@ -73,6 +73,7 @@ PRACTICE_SETUP = MeasureState
 WAVE_SECONDS = 0.5
 WAVE_POINTS = 2000
 TEXT_EVERY = 6  # frames between the readout's rewrites
+SOLID = QtCore.Qt.PenStyle.SolidLine
 DASH = QtCore.Qt.PenStyle.DashLine
 DOT = QtCore.Qt.PenStyle.DotLine
 OPENING_STATE = MeasureState("", "")
@@ -144,8 +145,9 @@ WAVE_TIP = (
 )
 END_TIP = (
     "<p>The shown bearing seen end on from the rotor's far end, the shaft turning counterclockwise: its two probes, "
-    "the orbit they read (runout and noise included), and the keyphasor's mark. The arrows are what no sensor "
-    "reads: the heavy spot (force color) and the bow's high side (dashed).</p>"
+    "the orbit they read (runout and noise included), and the keyphasor: its pickup on the housing (90°R) and the "
+    "mark on the shaft (grey), which passes the pickup once a turn. That pulse is where each phase lag is counted "
+    "from. The red lines are what no sensor reads: the heavy spot and the bow's high side (dashed).</p>"
 )
 
 
@@ -170,8 +172,13 @@ class EndView(pg.PlotWidget):
         self.mark = pg.PlotDataItem()
         self.heavy = pg.PlotDataItem()
         self.bow = pg.PlotDataItem()
-        for item in (self.housing, self.orbit, self.mark, self.heavy, self.bow, *self.probes, self.dot, *self.labels):
+        self.pickup = pg.PlotDataItem()  # the keyphasor's pickup, where the mark sends its pulse
+        self.pickup_label = pg.TextItem("Keyphasor", anchor=(0.5, 0.0))  # under the pickup, clear of the housing
+        items = (self.housing, self.orbit, self.mark, self.heavy, self.bow, self.pickup, *self.probes, self.dot)
+        for item in (*items, *self.labels, self.pickup_label):
             self.addItem(item)
+        self.legend = add_legend(self.getPlotItem(), offset=(5, 5))
+        self._title = ""
         self._reach = 0.0
         self._probes: tuple[float, ...] = ()
 
@@ -186,8 +193,13 @@ class EndView(pg.PlotWidget):
         for label in self.labels:
             label.setColor(c.strong)
         self.mark.setPen(pg.mkPen(c.muted, width=2))
+        self.pickup.setPen(pg.mkPen(c.muted, width=5))
+        self.pickup_label.setColor(c.muted)
         self.heavy.setPen(pg.mkPen(c.force, width=2))
         self.bow.setPen(pg.mkPen(c.force, width=2, style=DASH))
+        self.legend.clear()
+        for item, name in ((self.mark, "Keyphasor mark"), (self.heavy, "Heavy spot"), (self.bow, "Bow, high side")):
+            self.legend.addItem(item, name)
         self._reach = 0.0
 
     def show(self, e: view.EndView | None) -> None:
@@ -212,7 +224,13 @@ class EndView(pg.PlotWidget):
                 else:
                     item.setData([], [])
                     label.setText("")
+            k = np.array([math.sin(math.radians(view.KEYPHASOR)), math.cos(math.radians(view.KEYPHASOR))])
+            self.pickup.setData([1.25 * R * k[0], 1.45 * R * k[0]], [1.25 * R * k[1], 1.45 * R * k[1]])
+            self.pickup_label.setPos(*(1.66 * R * k - np.array([0.0, 0.08 * R])))
             self.setRange(xRange=(-2.1 * R, 2.1 * R), yRange=(-2.1 * R, 2.1 * R), padding=0)
+        if e.title != self._title:
+            self._title = e.title
+            self.setTitle(e.title)
         R = self._reach
         o = e.orbit
         self.orbit.setData(o[:, 0], o[:, 1]) if o.size else self.orbit.setData([], [])
@@ -254,6 +272,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._handled_at: float | None = None
         self._frames = 0
         self._picks: list[tuple[int, int]] = []
+        self._keys = {style: pg.PlotDataItem() for style in (SOLID, DASH, DOT)}  # a legend's line-style rows
+        self._sensor_keys: list[pg.PlotDataItem] = []  # the Bode legend's rows for the sensors' colors
         self._fit_shown: view.FitView | None = None  # the last fit drawn, kept while the worker makes the next
         self.fitter = Recompute(self._on_fitted, self)  # the swept fit, off the GUI thread
         self._legs_drawn: tuple = ()
@@ -391,6 +411,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.fit_plot.setToolTip(FIT_TIP)
         self.fit_plot.getAxis("left").enableAutoSIPrefix(False)
         self.fit_items: list[pg.PlotDataItem] = []
+        add_legend(self.fit_plot.getPlotItem(), offset=(-10, 10))
         self.stab_plot = plot("Model order", None, "Speed", "rpm", height=130)
         self.stab_plot.setToolTip(STAB_TIP)
         self.stab_points = pg.ScatterPlotItem()
@@ -766,9 +787,22 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             self._draw_mac()
 
     def _curve_pen(self, c: view.Curve, width: float = 1.5) -> object:
-        color = colors.muted if c.role == "muted" else role(c.role)
-        style = DOT if c.steady else DASH if c.dashed else QtCore.Qt.PenStyle.SolidLine
+        color = colors.muted if c.role == "muted" else colors.fit if c.role == "fit" else role(c.role)
+        style = DOT if c.steady else DASH if c.dashed else SOLID
         return pg.mkPen(color, width=width, style=style)
+
+    def _style_key(self, legend: pg.LegendItem, rows: list[tuple[str, QtCore.Qt.PenStyle]]) -> None:
+        """A legend's rows for what each line style means, in the muted color (the curves' rows give the colors)."""
+        for name, style in rows:
+            item = self._keys[style]
+            item.setPen(pg.mkPen(colors.muted, width=1.5, style=style))
+            legend.addItem(item, name)
+
+    def _leg_rows(self, state: MeasureState, steady: bool = False) -> list[tuple[str, QtCore.Qt.PenStyle]]:
+        shown = view.legs(state)
+        rows = [(f"{stage.value}: {'dashed' if stage is Stage.DOWN else 'solid'}", DASH if stage is Stage.DOWN else SOLID)
+                for stage in shown]  # fmt: skip
+        return rows + ([("Steady: dotted", DOT)] if steady else [])
 
     def _draw_bode(self) -> None:
         assert self.live is not None, "drawn with a run"
@@ -788,8 +822,15 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             lag.setPen(pen)
             amp.setData(c.rpm, np.abs(c.values))
             lag.setData(c.rpm, view.lag(c.values))
-            if legend is not None and not c.steady and not c.dashed:
-                legend.addItem(amp, c.label.removesuffix(" run-up"))
+        if legend is not None:
+            sensors = [c for c in bv.curves if c.steady]
+            while len(self._sensor_keys) < len(sensors):
+                self._sensor_keys.append(pg.PlotDataItem())
+            for c, key in zip(sensors, self._sensor_keys):  # a sensor's row: its color, solid
+                key.setPen(pg.mkPen(role(c.role), width=2))
+                legend.addItem(key, c.label.removesuffix(" steady"))
+        if legend is not None:
+            self._style_key(legend, self._leg_rows(state, steady=True))
         for c, item in zip(pv.curves, self.polar_items):
             item.setPen(self._curve_pen(c))
             item.setData(c.values.real, c.values.imag)
@@ -811,9 +852,14 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             return
         curves = (*fv.data, *fv.fits)
         self._pool(self.fit_plot, self.fit_items, len(curves))
+        legend = self.fit_plot.getPlotItem().legend
+        if legend is not None:
+            legend.clear()
         for item, c in zip(self.fit_items, curves):
-            item.setPen(self._curve_pen(c, 2.0 if c.role == "force" else 1.5))
+            item.setPen(self._curve_pen(c, 2.5 if c.role == "fit" else 1.5))
             item.setData(c.rpm, np.abs(c.values))
+            if legend is not None:
+                legend.addItem(item, c.label)
         self.fit_plot.setXRange(*fv.band, padding=0.02)
         self.fit_plot.enableAutoRange(axis="y")
         theme = colors
@@ -886,6 +932,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             item.setData(c.rpm, c.values.real)
             if legend is not None and not c.dashed:
                 legend.addItem(item, c.label.rsplit(",", 1)[0])
+        if legend is not None:
+            self._style_key(legend, self._leg_rows(state))
         self.mac_plot.setYRange(0.0, 1.05, padding=0)
         self.mac_plot.setXRange(0.0, self.live.top, padding=0.02)
         self.mac_table.setColumnCount(1 + len(mv.modes))
