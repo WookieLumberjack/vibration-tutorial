@@ -2,10 +2,13 @@
 function per panel.
 
 The page runs the Rotor builder's rotor (`live_measurement.LiveMeasurement`): up through its criticals and back down,
-read by probes at its bearings and transducers on its pedestals, the force never measured.
+read by probes at its bearings and transducers on its pedestals, the force never measured. It opens on a **single
+mode** first (`System.SINGLE`, `rm.one_mode`): one critical whose f_n and ζ the reader sets, driven by its unbalance
+or by a constant force (`Drive`), run to `SINGLE_TOP` times its critical, its probes vertical and horizontal at the
+bearings, no bow or runout; `run_rotor` and `run_top` say what's measured.
 
-- `MeasureState` is the page's state (Defaults, trials and problems share it): a trial's rotor and top speed (None:
-  the Rotor builder's), how it's measured (the probes' layout, their angles at each bearing and their distance from
+- `MeasureState` is the page's state (Defaults, trials and problems share it): the system (a single mode's f_n, ζ
+  and drive), a trial's rotor and top speed (None: the Rotor builder's), how it's measured (the probes' layout, their angles at each bearing and their distance from
   it, the bow, the runout, the noise, the ramps, the band filter's settling time), and how it's looked at (the
   tracker, the legs, the bearing and the sensor shown, compensation, integration, the weighting, the fit's method,
   its sensors and band, the tab, the playback). `setup` turns it into the run's `Setup`; `live` into the run.
@@ -56,8 +59,19 @@ MAC_POINTS = 80  # speeds a leg's MAC against speed is worked out at, at most
 LAG_FLOOR = 0.03  # the share of a curve's largest amplitude below which its lag isn't drawn
 ORBIT_TURNS = 3  # revolutions the end view's orbit trails over
 BAND = 0.12  # the fit's band: ± this share of the first critical, unless set
-RUN_FIELDS = ("layout", "angles", "distance", "bow", "bow_angle", "runout", "scratch", "noise", "accel", "decel",
-              "settling")  # fmt: skip
+RUN_FIELDS = ("system", "fn", "zeta", "drive", "layout", "angles", "distance", "bow", "bow_angle", "runout", "scratch",
+              "noise", "accel", "decel", "settling")  # fmt: skip
+SINGLE_TOP = 2.0  # a single mode's run goes to this many times its critical speed
+
+
+class System(enum.Enum):
+    SINGLE = "Single mode"  # one mode on its own: the fundamentals (`rm.one_mode`)
+    ROTOR = "Rotor"  # the Rotor builder's rotor
+
+
+class Drive(enum.Enum):
+    UNBALANCE = "Unbalance (Ω²)"
+    CONSTANT = "Constant force"
 
 
 class Layout(enum.Enum):
@@ -86,6 +100,10 @@ class MeasureState:
 
     name: str
     note: str
+    system: System = System.ROTOR  # the page opens on a single mode (`OPENING`); a trial says which it runs
+    fn: float = 3000.0  # rpm: a single mode's undamped natural frequency
+    zeta: float = 2.0  # %: its damping
+    drive: Drive = Drive.UNBALANCE  # what drives it: its unbalance, or a constant force turning with the shaft
     rotor: Rotor | None = None  # a trial's rotor, loaded into the Rotor builder (None: the builder's, as it is)
     top_rpm: float | None = None  # its top speed (None: the speed the builder heads for)
     layout: Layout = Layout.DIAGONAL
@@ -130,12 +148,36 @@ def sensor_names(state: MeasureState, rotor: Rotor) -> list[str]:
     """The sensors' names as the probes are laid out (each bearing's two by their angles, then each pedestal's)."""
     if not rotor.bearings:
         return []
-    return [s.label for s in rm.sensors(rotor, angles(state, rotor), state.distance * 1e-3)]
+    s = setup(state, rotor)
+    return [x.label for x in rm.sensors(rotor, s.angles, s.distance)]
+
+
+@lru_cache(maxsize=8)
+def single_rotor(fn: float, zeta: float, drive: Drive) -> Rotor:
+    """A single mode (`rm.one_mode`): `fn` rpm, ζ `zeta` %, driven by its unbalance or by a constant force."""
+    return rm.one_mode(fn, zeta / 100.0, drive is Drive.UNBALANCE)
+
+
+def run_rotor(state: MeasureState, builders: Rotor) -> Rotor:
+    """The rotor the run measures: the single mode's, or the Rotor builder's."""
+    return single_rotor(state.fn, state.zeta, state.drive) if state.system is System.SINGLE else builders
+
+
+def run_top(state: MeasureState, builders: float) -> float:
+    """Its top speed: SINGLE_TOP times a single mode's critical, or the Rotor builder's."""
+    return SINGLE_TOP * state.fn if state.system is System.SINGLE else builders
 
 
 def setup(state: MeasureState, rotor: Rotor) -> Setup:
-    """The run's setup, in SI."""
+    """The run's setup, in SI. A single mode's probes are vertical and horizontal, at the bearing, and it has no bow
+    (a constant force drives it instead, if asked)."""
+    if state.system is System.SINGLE:
+        push = rm.push_size(rotor, state.zeta / 100.0) if state.drive is Drive.CONSTANT else 0.0
+        state = state.with_(layout=Layout.XY, distance=0.0, bow=0.0)
+    else:
+        push = 0.0
     return Setup(
+        push=push,
         angles=angles(state, rotor),
         distance=state.distance * 1e-3,
         bow=rm.Bow(state.bow * 1e-6, math.radians(state.bow_angle)),
@@ -165,8 +207,9 @@ def compatibility_text(c: rm.Compatibility) -> str:
     """Why the rotor can't be measured here, and what to do; or what the run will pass through."""
     if c.ok:
         crit = ", ".join(f"{number(x.rpm, 4)}" for x in c.criticals)
+        speeds = "critical speeds" if len(c.criticals) > 1 else "critical speed"
         return (
-            f"Up to {number(c.top, 4)} rpm and back, through its critical speeds at {crit} rpm, from slow roll at "
+            f"Up to {number(c.top, 4)} rpm and back, through its {speeds} at {crit} rpm, from slow roll at "
             f"{number(c.slow_roll, 3)} rpm."
         )
     if c.error is not None:

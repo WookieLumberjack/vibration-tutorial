@@ -17,7 +17,7 @@ from vib_tutorial.core import rotor_swept_fit as sf  # noqa: E402
 from vib_tutorial.course import rotor_measurements_trials as course  # noqa: E402
 from vib_tutorial.course.rotor_builder_trials import OPENING, OPENING_ROTOR  # noqa: E402
 from vib_tutorial.view_models.live_measurement import Stage  # noqa: E402
-from vib_tutorial.view_models.rotor_measurements import TAB_BODE, TAB_FIT, TAB_MAC  # noqa: E402
+from vib_tutorial.view_models.rotor_measurements import TAB_BODE, TAB_FIT, TAB_MAC, System  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -40,6 +40,21 @@ def trial(name: str) -> int:
     return [t.name for t in course.TRIALS].index(name)
 
 
+def on_rotor(page):
+    """The page on the Rotor builder's rotor (it opens on a single mode)."""
+    page.system.setCurrentIndex(list(System).index(System.ROTOR))
+    return page
+
+
+def shown_boxes(page) -> list[str]:
+    left = page.trials.parentWidget()
+    return [b.title() for b in left.findChildren(QtWidgets.QGroupBox) if b.parentWidget() is left and not b.isHidden()]
+
+
+def shown_tabs(page) -> list[str]:
+    return [page.tabs.tabText(i) for i in range(page.tabs.count()) if page.tabs.isTabVisible(i)]
+
+
 def run_through(page) -> None:
     for _ in range(200):
         if page.live.finished:
@@ -47,16 +62,36 @@ def run_through(page) -> None:
         page.step(2.0)
 
 
-def test_it_opens_at_slow_roll_on_the_builders_rotor_with_things_to_try_last(page):
+def test_it_opens_at_slow_roll_on_a_single_mode_with_things_to_try_last(page):
     assert not page.running and page.live.t == 0 and page.run_button.text() == "Start"
     assert page.live.stage is Stage.SLOW_ROLL
-    assert (page.rotor, page.top) == (OPENING.rotor, OPENING.top_rpm)
-    left = page.trials.parentWidget()
-    boxes = [w for w in left.findChildren(QtWidgets.QGroupBox) if w.parentWidget() is left]
-    assert [b.title() for b in boxes] == ["Rotor", "Measurement", "The shaft", "Things to try"]
-    assert [page.tabs.tabText(i) for i in range(page.tabs.count())] == ["Bode && polar", "Fit", "MAC", "Theory"]
+    assert page.system.currentText() == "Single mode" and page.live.top == pytest.approx(2 * page.fn.value())
+    assert len(page.live.rotor.discs) == 1 and [s.angle for s in page.live.sensors[:2]] == [0.0, 90.0]
+    assert shown_boxes(page) == ["System", "Measurement", "Things to try"]  # no bow or runout on a single mode
+    assert shown_tabs(page) == ["Bode && polar", "Fit", "Theory"]  # and one mode: no MAC
+    assert page.layout_box.isHidden() and page.distance.isHidden() and page.integrate.isHidden()
+    assert not page.fn.isHidden()
     assert page.trials.after_play
-    assert page.load_button.isHidden() and "critical speeds" in page.rotor_note.text()
+    assert page.load_button.isHidden() and "critical speed at" in page.rotor_note.text()
+    rows = [label.text for _, label in page.end.legend.items]
+    assert rows == ["Keyphasor mark", "Heavy spot"]  # no bow to key
+
+
+def test_the_rotor_is_the_builders_with_its_probes_shaft_and_mac(page):
+    on_rotor(page)
+    assert (page.rotor, page.top) == (OPENING.rotor, OPENING.top_rpm) and page.live.rotor == OPENING.rotor
+    assert shown_boxes(page) == ["System", "Measurement", "The shaft", "Things to try"]
+    assert shown_tabs(page) == ["Bode && polar", "Fit", "MAC", "Theory"]
+    assert page.fn.isHidden() and not page.layout_box.isHidden() and not page.integrate.isHidden()
+    assert "critical speeds" in page.rotor_note.text()
+
+
+def test_a_single_modes_settings_start_its_run_again(page):
+    page.zeta.setValue(5.0)
+    page.drive.setCurrentIndex(1)  # a constant force
+    assert page.live.t == 0 and page.live.setup.push > 0 and not page.live.rotor.discs[0].unbalance
+    page.fn.setValue(2000.0)
+    assert page.live.top == pytest.approx(4000.0) and "Up to 4000 rpm" in page.rotor_note.text()
 
 
 def test_a_trial_runs_its_rotor_and_sends_it_to_the_builder(page, main_window):
@@ -83,7 +118,9 @@ def test_the_builders_rotor_follows_and_an_incompatible_one_is_refused(page, mai
     main_window.show_page("rotor_builder_page")
     main_window.show_page("rotor_measurements_page")
     app.processEvents()
-    assert page.rotor == bare and page.live is None
+    assert page.rotor == bare and page.live is not None  # a single mode doesn't measure the builder's rotor
+    on_rotor(page)
+    assert page.live is None
     assert not page.run_button.isEnabled() and not page.load_button.isHidden()
     assert "can't be measured here" in page.rotor_note.text()
     page.step(1.0)  # nothing runs, nothing raises
@@ -105,6 +142,7 @@ def test_a_measuring_setting_starts_the_run_again_held_and_a_view_setting_doesnt
 
 
 def test_custom_probe_angles_for_the_shown_bearing(page):
+    on_rotor(page)
     page.layout_box.setCurrentIndex(2)
     assert not page.angle_boxes[0].isHidden()
     page.angle_boxes[0].setValue(10.0)
@@ -119,6 +157,8 @@ def test_the_shown_list_names_the_probes_as_they_are_laid_out(page):
     def names():
         return [page.sensor.itemText(i) for i in range(page.sensor.count())]
 
+    assert names() == ["Bearing 1 0°", "Bearing 1 90°R", "Bearing 2 0°", "Bearing 2 90°R"]  # a single mode's
+    on_rotor(page)
     assert names()[:2] == ["Bearing 1 45°L", "Bearing 1 45°R"]
     page.layout_box.setCurrentIndex(1)  # vertical and horizontal
     assert names()[:2] == ["Bearing 1 0°", "Bearing 1 90°R"]
