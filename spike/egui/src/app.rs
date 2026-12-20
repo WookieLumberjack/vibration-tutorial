@@ -474,7 +474,7 @@ impl SdofApp {
         let r = &self.osc.record;
         let t_end = r.t.back().copied().unwrap_or(0.0).max(WINDOW_S);
         let t_start = t_end - WINDOW_S;
-        let width_px = ui.available_width().max(100.0) as usize;
+        let width_px = (ui.available_width().max(100.0) * ui.ctx().pixels_per_point()) as usize; // device pixels
         let first = r.t.partition_point(|&t| t < t_start);
         let shown: Vec<usize> = (first..r.len()).collect();
         let x_pts = min_max(&shown, |i| r.t[i], |i| 1e3 * r.rows[i][osc::X], width_px);
@@ -547,22 +547,28 @@ fn subscripted(ui: &egui::Ui, runs: &[(&str, bool)]) -> egui::text::LayoutJob {
 }
 
 /// The samples `idx` as at most two points (the min and the max) a pixel column: what the eye sees of a dense
-/// record, at a few thousand points however long it is.
+/// record, at a few thousand points however long it is. The columns are fixed in time (`WINDOW_S / px` wide,
+/// counted from t = 0), not counted from the first sample shown: so as the plot scrolls each column keeps the
+/// same samples, and the trace doesn't shimmer as the picks slide along it.
 fn min_max(idx: &[usize], t: impl Fn(usize) -> f64, y: impl Fn(usize) -> f64, px: usize) -> Vec<[f64; 2]> {
     if idx.len() <= 2 * px {
         return idx.iter().map(|&i| [t(i), y(i)]).collect();
     }
-    let per = idx.len().div_ceil(px);
-    let mut out = Vec::with_capacity(2 * px);
-    for chunk in idx.chunks(per) {
-        let (mut lo, mut hi) = (chunk[0], chunk[0]);
-        for &i in chunk {
+    let width = WINDOW_S / px as f64;
+    let mut out = Vec::with_capacity(2 * px + 2);
+    let mut k = 0;
+    while k < idx.len() {
+        let column = (t(idx[k]) / width).floor();
+        let (mut lo, mut hi) = (idx[k], idx[k]);
+        while k < idx.len() && (t(idx[k]) / width).floor() == column {
+            let i = idx[k];
             if y(i) < y(lo) {
                 lo = i;
             }
             if y(i) > y(hi) {
                 hi = i;
             }
+            k += 1;
         }
         let (a, b) = if lo < hi { (lo, hi) } else { (hi, lo) };
         out.push([t(a), y(a)]);

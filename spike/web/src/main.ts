@@ -58,28 +58,32 @@ class Series {
 
 /** The rows `first`.. of `cols` as at most the min and the max of each of `ys` a pixel column, as the egui page
  * decimates: what the eye sees of a dense record. uPlot shares one x among a plot's series, so a column keeps
- * the samples where any of them is at its min or max. */
+ * the samples where any of them is at its min or max. The columns are fixed in time (`WINDOW_S / px` wide,
+ * from t = 0), so as the plot scrolls each keeps the same samples and the trace doesn't shimmer. */
 function minMax(cols: number[][], first: number, ys: number[], px: number): number[][] {
   const t = cols[0];
-  const n = t.length - first;
   const pick: number[] = [];
-  if (n <= 2 * px) {
+  if (t.length - first <= 2 * px) {
     for (let i = first; i < t.length; i++) pick.push(i);
   } else {
-    const per = Math.ceil(n / px);
-    for (let start = first; start < t.length; start += per) {
-      const end = Math.min(start + per, t.length);
+    const width = WINDOW_S / px;
+    let k = first;
+    while (k < t.length) {
+      const column = Math.floor(t[k] / width);
+      let end = k;
+      while (end < t.length && Math.floor(t[end] / width) === column) end++;
       const keep = new Set<number>();
       for (const c of ys) {
         const y = cols[c];
-        let [lo, hi] = [start, start];
-        for (let i = start; i < end; i++) {
+        let [lo, hi] = [k, k];
+        for (let i = k; i < end; i++) {
           if (y[i] < y[lo]) lo = i;
           if (y[i] > y[hi]) hi = i;
         }
         keep.add(lo).add(hi);
       }
       pick.push(...[...keep].sort((a, b) => a - b));
+      k = end;
     }
   }
   return [0, ...ys].map((c) => pick.map((i) => cols[c][i]));
@@ -425,7 +429,7 @@ async function main() {
     const end = Math.max(WINDOW_S, t.length ? t[t.length - 1] : 0);
     let first = 0;
     while (first < t.length && t[first] < end - WINDOW_S) first++;
-    const px = Math.max(100, xPlot.bbox.width / devicePixelRatio);
+    const px = Math.max(100, xPlot.bbox.width); // device pixels (uPlot's bbox is in them)
     xPlot.batch(() => {
       xPlot.setData(minMax(data.cols, first, [1, 2], px) as uPlot.AlignedData, false);
       xPlot.setScale("x", { min: end - WINDOW_S, max: end });
