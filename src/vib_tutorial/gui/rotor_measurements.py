@@ -29,7 +29,6 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core import rotor_fits as rf
-from ..core import rotor_measurements as rm
 from ..core import rotor_swept_fit as sf
 from ..core.rotor_builder import Rotor
 from ..course.rotor_builder_trials import OPENING
@@ -116,7 +115,8 @@ TIPS = {
     "speed; or both. On a machine you don't know which: try each.</p>",
     "weight": "<p>The vectors as measured, or divided by Ω²: an unbalance's force grows with Ω², so over Ω² the "
     "response is a frequency response times a constant.</p>",
-    "band": "<p>The speeds the fit uses: both 0 for a band round the first critical.</p>",
+    "band": "<p>The speeds the fit uses. <i>Auto</i> (the top at 0): "
+    f"{sig(100 * view.BAND, 2)} % either side of the first critical, shown in the note under the table.</p>",
 }
 BODE_TIP = (
     "<p>Each sensor at the shown bearing: its 1X amplitude and phase lag against the speed, run-up solid, "
@@ -384,6 +384,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             box.setSingleStep(50.0)
             box.setSuffix(" rpm")
             box.setToolTip(TIPS["band"])
+        self.band_hi.setSpecialValueText("Auto")  # its 0: the band round the first critical
         self.band_lo.setAccessibleName("Band from")
         self.band_hi.setAccessibleName("Band to")
         self.fit_plot = plot("Prepared amplitude (relative)", None, "Speed", "rpm", height=150)
@@ -559,7 +560,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             self._handled_at = self._run_t()
 
     def _fill_sensors(self) -> None:
-        names = [s.label for s in rm.sensors(self.rotor)] if self.rotor.bearings else []
+        names = view.sensor_names(self._state(), self.rotor)
         if [self.sensor.itemText(i) for i in range(self.sensor.count())] == names:
             return
         keep = self.sensor.currentIndex()
@@ -803,6 +804,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         state = self._state()
         self.every.setEnabled(state.method not in rf.SINGLE)  # the others fit one sensor
         self.forcing_group.setVisible(state.method is rf.Method.SWEPT)
+        self.stab_plot.setVisible(state.method in (rf.Method.LSCF, rf.Method.SWEPT))  # before a fit's ready, too
         fv = self._current_fit()
         if fv is None:
             self.fit_note.setText("Fitting…")
@@ -822,7 +824,6 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         ]  # fmt: skip
         self._stab_keys(fv, spots)
         self.stab_points.setData(spots)
-        self.stab_plot.setVisible(state.method in (rf.Method.LSCF, rf.Method.SWEPT))
         self.stab_plot.setXRange(*fv.band, padding=0.02)
         self.table.setRowCount(len(fv.rows))
         for r, row in enumerate(fv.rows):
@@ -893,7 +894,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for r, (name, macs) in enumerate(mv.shapes):
             self.mac_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
             for j, m in enumerate(macs):
-                self.mac_table.setItem(r, 1 + j, QtWidgets.QTableWidgetItem(fixed(float(m), 2)))
+                self.mac_table.setItem(
+                    r, 1 + j, QtWidgets.QTableWidgetItem(fixed(float(m), 2) if math.isfinite(m) else "–")
+                )
         self.mac_note.setText(mv.note)
 
 

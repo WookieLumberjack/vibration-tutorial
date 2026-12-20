@@ -73,6 +73,37 @@ def test_the_layouts_angles_and_a_custom_pair():
     assert v.setup(custom, OPENING_ROTOR).angles[0] == (10.0, 100.0)
 
 
+def test_the_sensors_are_named_by_the_probes_layout():
+    s = v.MeasureState("", "")
+    assert v.sensor_names(s, OPENING_ROTOR)[:2] == ["Bearing 1 45°L", "Bearing 1 45°R"]
+    xy = v.sensor_names(s.with_(layout=v.Layout.XY), OPENING_ROTOR)
+    assert xy[:2] == [f"Bearing 1 {rm.angle_label(a)}" for a in rm.XY] and xy[:2] != [
+        "Bearing 1 45°L",
+        "Bearing 1 45°R",
+    ]
+    assert v.sensor_names(s, dataclasses.replace(OPENING_ROTOR, bearings=())) == []
+
+
+def test_a_band_from_0_is_kept_and_auto_is_round_the_first_critical(fast):
+    t, r = fast
+    assert v.band(r, t.with_(band_lo=0.0, band_hi=4000.0)) == (0.0, 4000.0)
+    lo, hi = v.band(r, t.with_(band_lo=0.0, band_hi=0.0))
+    first = v.compatible(r.rotor, r.top).criticals[0].rpm
+    assert (lo, hi) == pytest.approx(((1 - v.BAND) * first, (1 + v.BAND) * first))
+
+
+def test_a_shape_fitted_at_one_sensor_shows_no_mac_and_says_why(fast):
+    t, r = fast
+    n = len(r.sensors)
+    one = np.zeros(n, complex)
+    one[0] = 1.0
+    alone = v.mac_view(r, t, (rf.Found(2584.0, 0.01, one, sensor=0),))
+    assert all(np.isnan(m).all() for _, m in alone.shapes)
+    assert "fit every sensor" in alone.note
+    every = v.mac_view(r, t, (rf.Found(2584.0, 0.01, np.ones(n, complex)),))
+    assert np.isfinite(every.shapes[0][1]).any() and "fit every sensor" not in every.note
+
+
 def test_the_end_view_reads_the_orbit_from_the_two_probes(fast):
     _, r = fast
     e = v.end_view(r, 0)

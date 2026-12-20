@@ -108,7 +108,7 @@ class MeasureState:
     method: rf.Method = rf.Method.LSCF
     every: bool = True  # LSCF and the swept fit on every sensor, not only the one picked
     forcing: sf.Forcing = sf.Forcing.UNBALANCE  # what the swept fit says drives each mode
-    band_lo: float = 0.0  # rpm (both 0: round the first critical)
+    band_lo: float = 0.0  # rpm (band_hi 0: round the first critical)
     band_hi: float = 0.0
     tab: int = TAB_BODE
     playback: int = REAL_TIME
@@ -124,6 +124,13 @@ def angles(state: MeasureState, rotor: Rotor) -> tuple[tuple[float, float], ...]
     if state.layout is Layout.CUSTOM:
         return tuple(state.angles[i] if i < len(state.angles) else rm.DIAGONAL for i in range(n))
     return (LAYOUT_ANGLES[state.layout],) * n
+
+
+def sensor_names(state: MeasureState, rotor: Rotor) -> list[str]:
+    """The sensors' names as the probes are laid out (each bearing's two by their angles, then each pedestal's)."""
+    if not rotor.bearings:
+        return []
+    return [s.label for s in rm.sensors(rotor, angles(state, rotor), state.distance * 1e-3)]
 
 
 def setup(state: MeasureState, rotor: Rotor) -> Setup:
@@ -411,8 +418,8 @@ def polar(run: LiveMeasurement, state: MeasureState) -> PolarView:
 
 # ------------------------------------------------------------------ the fit
 def band(run: LiveMeasurement, state: MeasureState) -> tuple[float, float]:
-    """The fit's band: as set, or ± BAND round the first critical."""
-    if state.band_hi > state.band_lo > 0:
+    """The fit's band: as set (from 0 up), or, its top left at 0 ("Auto"), ± BAND round the first critical."""
+    if state.band_hi > state.band_lo >= 0:
         return state.band_lo, state.band_hi
     c = compatible(run.rotor, run.top)
     first = c.criticals[0].rpm if c.criticals else 0.5 * run.top
@@ -666,6 +673,8 @@ def mac_view(run: LiveMeasurement, state: MeasureState, found: tuple[rf.Found, .
         "Each curve: how alike the measured vectors at that speed are to one exact mode there, read by the same "
         "sensors (1: the same shape). Near a critical the response is that mode."
     )
+    if any(not np.isfinite(m).any() for _, m in shapes):
+        note += " A shape fitted at one sensor matches any mode (–): fit every sensor to compare it."
     return MacView(tuple(curves), shapes, names, note)
 
 
