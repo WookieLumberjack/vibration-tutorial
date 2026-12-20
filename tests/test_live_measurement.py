@@ -111,3 +111,37 @@ def test_the_noise_is_on_the_raw_samples():
 def test_the_probes_distance_is_the_runs():
     run = LiveMeasurement(OPENING_ROTOR, 6000.0, 300.0, dataclasses.replace(QUIET, distance=0.1))
     assert [s.z for s in run.sensors[:4]] == pytest.approx([0.1, 0.1, 0.9, 0.9])
+
+
+@pytest.fixture(scope="module")
+def one_mode_runs():
+    """A single mode (3000 rpm, ζ 2 %) by its constant force, quiet: slowly, and at a fast ramp."""
+    r = rm.one_mode(3000.0, 0.02, unbalance=False)
+    push = rm.push_size(r, 0.02)
+    slow = run_to_end(LiveMeasurement(r, 6000.0, 300.0, dataclasses.replace(QUIET, push=push, accel=10.0, decel=10.0)))
+    fast = run_to_end(
+        LiveMeasurement(r, 6000.0, 300.0, dataclasses.replace(QUIET, push=push, accel=2000.0, decel=2000.0))
+    )
+    return r, push, slow, fast
+
+
+def test_a_single_modes_slow_run_follows_its_steady_curve(one_mode_runs):
+    r, push, slow, _ = one_mode_runs
+    rpm, V = slow.leg(Stage.UP).arrays()
+    steady = rm.steady_vectors(assemble(r), slow.sensors, rpm, rm.Bow(), push)
+    assert np.abs(V - steady).max() < 0.05 * rm.ONE_MODE_PEAK
+    assert slow.slow_roll[0] == pytest.approx(steady[0, 0], abs=0.02 * abs(steady[0, 0]))  # the static deflection
+
+
+def test_a_single_modes_fast_run_peaks_late_and_low_going_up_and_early_coming_down(one_mode_runs):
+    _, _, slow, fast = one_mode_runs
+
+    def peak(run, stage):
+        rpm, V = run.leg(stage).arrays()
+        k = int(np.argmax(np.abs(V[:, 0])))
+        return rpm[k], abs(V[k, 0])
+
+    up, down, steady = peak(fast, Stage.UP), peak(fast, Stage.DOWN), peak(slow, Stage.UP)
+    assert steady[0] == pytest.approx(3000.0, rel=0.01)
+    assert up[0] > 1.01 * steady[0] and down[0] < 0.99 * steady[0]
+    assert up[1] < 0.9 * steady[1] and down[1] < 0.9 * steady[1]
