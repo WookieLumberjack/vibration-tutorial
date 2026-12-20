@@ -10,10 +10,7 @@ pub struct Mat {
 
 impl Mat {
     pub fn zeros(n: usize) -> Self {
-        Self {
-            n,
-            a: vec![0.0; n * n],
-        }
+        Self { n, a: vec![0.0; n * n] }
     }
 
     pub fn eye(n: usize) -> Self {
@@ -160,15 +157,8 @@ pub fn expm(a: &Mat) -> Mat {
         (B[1], &i),
     ]));
     let inner_v = a6.mul(&Mat::combine(&[(B[12], &a6), (B[10], &a4), (B[8], &a2)]));
-    let v = Mat::combine(&[
-        (1.0, &inner_v),
-        (B[6], &a6),
-        (B[4], &a4),
-        (B[2], &a2),
-        (B[0], &i),
-    ]);
-    let mut r =
-        Mat::combine(&[(1.0, &v), (-1.0, &u)]).solve(&Mat::combine(&[(1.0, &v), (1.0, &u)]));
+    let v = Mat::combine(&[(1.0, &inner_v), (B[6], &a6), (B[4], &a4), (B[2], &a2), (B[0], &i)]);
+    let mut r = Mat::combine(&[(1.0, &v), (-1.0, &u)]).solve(&Mat::combine(&[(1.0, &v), (1.0, &u)]));
     for _ in 0..s {
         r = r.mul(&r);
     }

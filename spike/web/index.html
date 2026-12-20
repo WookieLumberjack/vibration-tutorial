@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Single oscillator (TypeScript spike)</title>
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<header id="stats" aria-hidden="true"><span id="fps"></span><span id="clock"></span></header>
+<main>
+  <section id="controls" aria-label="Controls">
+    <h1>Single oscillator</h1>
+    <p class="muted">The spike's page: a mass, a spring and a damper, live.</p>
+    <div class="row">
+      <button id="run" type="button" title="Space">Start</button>
+      <button id="reset" type="button">Reset</button>
+    </div>
+    <h2>The system</h2>
+    <div class="form">
+      <label for="mass">Mass <i>m</i> (kg)</label><input id="mass" type="number" min="0.1" max="10" step="0.05" value="1">
+      <label for="stiffness">Stiffness <i>k</i> (N/m)</label><input id="stiffness" type="number" min="10" max="5000" step="10" value="400">
+      <label for="damping">Damping <i>c</i> (N·s/m)</label><input id="damping" type="number" min="0" max="100" step="0.1" value="2">
+    </div>
+    <p id="natural" aria-live="polite"></p>
+    <h2>The drive</h2>
+    <label class="check"><input id="drive-on" type="checkbox"> A harmonic force on the mass</label>
+    <div class="form">
+      <label for="amplitude">Amplitude (N)</label><input id="amplitude" type="number" min="0" max="20" step="0.1" value="1">
+      <label for="frequency">Frequency (Hz)</label><input id="frequency" type="number" min="0.1" max="20" step="0.05" value="3">
+    </div>
+    <h2>Things to try</h2>
+    <select id="trials" aria-label="Things to try"></select>
+    <p id="about" class="muted"></p>
+    <button id="try" type="button">Try it</button>
+    <h2>Energy (mJ)</h2>
+    <table id="books" class="books"></table>
+  </section>
+  <section id="page" aria-label="The oscillator">
+    <div id="body-row">
+      <canvas id="body" aria-label="The mass on its spring and damper: drag the mass to hold it, let go to release"></canvas>
+      <canvas id="fbd" aria-label="The forces on the mass"></canvas>
+    </div>
+    <div id="plot-x" class="plot"></div>
+    <div id="plot-energy" class="plot"></div>
+  </section>
+  <article id="notes" aria-label="The notes"><p class="muted">Loading the notes…</p></article>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+[package]
+name = "spike-wasm"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The spike's core for the TypeScript page: a thin wasm-bindgen binding, the numerics all in spike-core"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+spike-core = { path = "../core" }
+wasm-bindgen = "=0.2.130" # the wasm-bindgen CLI's version

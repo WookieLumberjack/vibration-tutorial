@@ -53,29 +53,15 @@ fn the_live_run_matches_the_python() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|r| {
-            r.as_array()
-                .unwrap()
-                .iter()
-                .map(|v| v.as_f64().unwrap())
-                .collect()
-        })
+        .map(|r| r.as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect())
         .collect();
-    assert_eq!(
-        osc.record.len().div_ceil(every),
-        t.len(),
-        "the samples recorded"
-    );
+    assert_eq!(osc.record.len().div_ceil(every), t.len(), "the samples recorded");
     assert_eq!(osc.edits, vec![1.0]);
     for (i, &ti) in t.iter().enumerate() {
         assert!((osc.record.t[i * every] - ti).abs() < 1e-9, "t at row {i}");
     }
     for (c, name) in COLUMNS.iter().enumerate() {
-        let scale = rows
-            .iter()
-            .map(|r| r[c].abs())
-            .fold(0.0, f64::max)
-            .max(1e-300);
+        let scale = rows.iter().map(|r| r[c].abs()).fold(0.0, f64::max).max(1e-300);
         let worst = rows
             .iter()
             .enumerate()

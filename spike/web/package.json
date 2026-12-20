@@ -1,0 +1,22 @@
+{
+  "name": "spike-web",
+  "private": true,
+  "description": "The spike's TypeScript page (#689 item 13): the Single oscillator over the Rust core compiled to WebAssembly",
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build --release --target wasm32-unknown-unknown -p spike-wasm --manifest-path ../Cargo.toml && wasm-bindgen --target web --out-dir pkg ../target/wasm32-unknown-unknown/release/spike_wasm.wasm",
+    "check": "tsc --noEmit",
+    "bundle": "esbuild src/main.ts --bundle --format=esm --minify --sourcemap --outdir=dist --loader:.woff2=file --loader:.woff=file --loader:.ttf=file --loader:.wasm=file --external:*.otf",
+    "copy": "cp index.html dist/ && rm -rf dist/notes && cp -r ../notes-katex dist/notes",
+    "build": "npm run wasm && npm run check && npm run bundle && npm run copy",
+    "serve": "python3 -m http.server 8080 --bind 127.0.0.1 --directory dist"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  },
+  "dependencies": {
+    "katex": "0.19.1",
+    "uplot": "1.6.32"
+  }
+}

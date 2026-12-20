@@ -1,3 +1,6 @@
 target/
 notes/
+notes-katex/
 dist/
+node_modules/
+pkg/

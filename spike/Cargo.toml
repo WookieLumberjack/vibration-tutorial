@@ -1,7 +1,7 @@
 # The Rust/WASM UI spike (#689 item 13): one model core, two front ends to compare. Not part of the app.
 [workspace]
 resolver = "2"
-members = ["core", "egui"]
+members = ["core", "egui", "wasm"]
 
 [workspace.package]
 edition = "2021"

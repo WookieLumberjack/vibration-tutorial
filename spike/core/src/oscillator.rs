@@ -65,11 +65,7 @@ impl Params {
     fn fastest_hz(&self) -> f64 {
         let (a, b) = (self.damping / self.mass, self.stiffness / self.mass);
         let disc = a * a - 4.0 * b;
-        let lam = if disc < 0.0 {
-            b.sqrt()
-        } else {
-            0.5 * (a + disc.sqrt())
-        };
+        let lam = if disc < 0.0 { b.sqrt() } else { 0.5 * (a + disc.sqrt()) };
         lam / (2.0 * PI)
     }
 }

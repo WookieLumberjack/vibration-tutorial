@@ -22,22 +22,46 @@ const TRIALS: [Trial; 3] = [
     Trial {
         name: "Pluck it",
         about: "Pulled 5 cm and let go: it rings at its natural frequency and dies away as ζ says.",
-        params: Params { mass: 1.0, stiffness: 400.0, damping: 2.0 },
-        drive: Drive { on: false, amplitude: 1.0, freq_hz: 3.0 },
+        params: Params {
+            mass: 1.0,
+            stiffness: 400.0,
+            damping: 2.0,
+        },
+        drive: Drive {
+            on: false,
+            amplitude: 1.0,
+            freq_hz: 3.0,
+        },
         pluck_m: 0.05,
     },
     Trial {
         name: "Drive it near resonance",
         about: "A 2 N force at 3.2 Hz, just over fₙ: watch the swing build, and the work the drive does.",
-        params: Params { mass: 1.0, stiffness: 400.0, damping: 2.0 },
-        drive: Drive { on: true, amplitude: 2.0, freq_hz: 3.2 },
+        params: Params {
+            mass: 1.0,
+            stiffness: 400.0,
+            damping: 2.0,
+        },
+        drive: Drive {
+            on: true,
+            amplitude: 2.0,
+            freq_hz: 3.2,
+        },
         pluck_m: 0.0,
     },
     Trial {
         name: "Light damping",
         about: "c = 0.5 N·s/m: a long ring. Change k while it rings and the books keep each jump.",
-        params: Params { mass: 1.0, stiffness: 400.0, damping: 0.5 },
-        drive: Drive { on: false, amplitude: 1.0, freq_hz: 3.0 },
+        params: Params {
+            mass: 1.0,
+            stiffness: 400.0,
+            damping: 0.5,
+        },
+        drive: Drive {
+            on: false,
+            amplitude: 1.0,
+            freq_hz: 3.0,
+        },
         pluck_m: 0.04,
     },
 ];
@@ -86,13 +110,14 @@ pub fn report(frames: &[f64], cpu: &[f64]) -> String {
     };
     format!(
         "{{\"frames\": {}, \"fps_median\": {:.1}, \"frame_ms_median\": {:.3}, \"frame_ms_p95\": {:.3}, \
-         \"cpu_ms_median\": {:.3}, \"cpu_ms_p95\": {:.3}}}",
+         \"cpu_ms_median\": {:.3}, \"cpu_ms_p95\": {:.3}, \"cpu_ms_mean\": {:.3}}}",
         frames.len(),
         1.0 / pct(frames, 0.5),
         1e3 * pct(frames, 0.5),
         1e3 * pct(frames, 0.95),
         1e3 * pct(cpu, 0.5),
-        1e3 * pct(cpu, 0.95)
+        1e3 * pct(cpu, 0.95),
+        1e3 * cpu.iter().sum::<f64>() / cpu.len().max(1) as f64
     )
 }
 
@@ -136,14 +161,10 @@ pub fn install_fonts(ctx: &egui::Context) {
         ),
     ];
     for (i, (name, bytes)) in faces.into_iter().enumerate() {
-        fonts.font_data.insert(
-            name.into(),
-            std::sync::Arc::new(egui::FontData::from_static(bytes)),
-        );
-        let family = fonts
-            .families
-            .entry(egui::FontFamily::Proportional)
-            .or_default();
+        fonts
+            .font_data
+            .insert(name.into(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
+        let family = fonts.families.entry(egui::FontFamily::Proportional).or_default();
         family.insert(i, name.into());
         fonts
             .families
@@ -221,9 +242,7 @@ impl SdofApp {
 
     fn controls(&mut self, ui: &mut egui::Ui) {
         ui.heading("Single oscillator");
-        ui.label(
-            egui::RichText::new("The spike's page: a mass, a spring and a damper, live.").weak(),
-        );
+        ui.label(egui::RichText::new("The spike's page: a mass, a spring and a damper, live.").weak());
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             let label = if self.running { "Pause" } else { "Start" };
@@ -243,25 +262,13 @@ impl SdofApp {
         let mut p = self.osc.params;
         egui::Grid::new("system").num_columns(2).show(ui, |ui| {
             ui.label("Mass m (kg)");
-            ui.add(
-                egui::DragValue::new(&mut p.mass)
-                    .range(0.1..=10.0)
-                    .speed(0.02),
-            );
+            ui.add(egui::DragValue::new(&mut p.mass).range(0.1..=10.0).speed(0.02));
             ui.end_row();
             ui.label("Stiffness k (N/m)");
-            ui.add(
-                egui::DragValue::new(&mut p.stiffness)
-                    .range(10.0..=5000.0)
-                    .speed(2.0),
-            );
+            ui.add(egui::DragValue::new(&mut p.stiffness).range(10.0..=5000.0).speed(2.0));
             ui.end_row();
             ui.label("Damping c (N·s/m)");
-            ui.add(
-                egui::DragValue::new(&mut p.damping)
-                    .range(0.0..=100.0)
-                    .speed(0.05),
-            );
+            ui.add(egui::DragValue::new(&mut p.damping).range(0.0..=100.0).speed(0.05));
             ui.end_row();
         });
         self.osc.set_params(p); // live: the motion carries on by the physics
@@ -270,10 +277,7 @@ impl SdofApp {
             &[
                 ("f", false),
                 ("n", true),
-                (
-                    &format!(" = {:.3} Hz    ζ = {:.4}", p.natural_hz(), p.zeta()),
-                    false,
-                ),
+                (&format!(" = {:.3} Hz    ζ = {:.4}", p.natural_hz(), p.zeta()), false),
             ],
         ));
         ui.add_space(8.0);
@@ -282,18 +286,10 @@ impl SdofApp {
         ui.checkbox(&mut d.on, "A harmonic force on the mass");
         egui::Grid::new("drive").num_columns(2).show(ui, |ui| {
             ui.label("Amplitude (N)");
-            ui.add(
-                egui::DragValue::new(&mut d.amplitude)
-                    .range(0.0..=20.0)
-                    .speed(0.05),
-            );
+            ui.add(egui::DragValue::new(&mut d.amplitude).range(0.0..=20.0).speed(0.05));
             ui.end_row();
             ui.label("Frequency (Hz)");
-            ui.add(
-                egui::DragValue::new(&mut d.freq_hz)
-                    .range(0.1..=20.0)
-                    .speed(0.01),
-            );
+            ui.add(egui::DragValue::new(&mut d.freq_hz).range(0.1..=20.0).speed(0.01));
             ui.end_row();
         });
         self.osc.set_drive(d);
@@ -340,8 +336,7 @@ impl SdofApp {
 
     /// The body: a wall, the spring and damper, the mass at x; drag the mass to hold it, let go to release.
     fn body(&mut self, ui: &mut egui::Ui) {
-        let (rect, _) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), 170.0), Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 170.0), Sense::hover());
         let painter = ui.painter_at(rect);
         let visuals = ui.visuals().clone();
         let ink = visuals.text_color();
@@ -364,10 +359,7 @@ impl SdofApp {
         );
         for i in 0..8 {
             let y = body.min.y + 30.0 + i as f32 * 15.0;
-            painter.line_segment(
-                [Pos2::new(wall_x, y), Pos2::new(wall_x - 8.0, y + 8.0)],
-                stroke,
-            );
+            painter.line_segment([Pos2::new(wall_x, y), Pos2::new(wall_x - 8.0, y + 8.0)], stroke);
         }
         // the spring, a zigzag from the wall to the mass, above the middle
         let ys = mass.center().y - 14.0;
@@ -387,19 +379,10 @@ impl SdofApp {
         painter.line_segment([Pos2::new(a, yd), Pos2::new(mid, yd)], stroke);
         painter.line_segment([Pos2::new(mid, yd - 8.0), Pos2::new(mid, yd + 8.0)], stroke);
         let pot = mid - 6.0;
+        painter.line_segment([Pos2::new(pot, yd - 10.0), Pos2::new(pot + 30.0, yd - 10.0)], stroke);
+        painter.line_segment([Pos2::new(pot, yd + 10.0), Pos2::new(pot + 30.0, yd + 10.0)], stroke);
         painter.line_segment(
-            [Pos2::new(pot, yd - 10.0), Pos2::new(pot + 30.0, yd - 10.0)],
-            stroke,
-        );
-        painter.line_segment(
-            [Pos2::new(pot, yd + 10.0), Pos2::new(pot + 30.0, yd + 10.0)],
-            stroke,
-        );
-        painter.line_segment(
-            [
-                Pos2::new(pot + 30.0, yd - 10.0),
-                Pos2::new(pot + 30.0, yd + 10.0),
-            ],
+            [Pos2::new(pot + 30.0, yd - 10.0), Pos2::new(pot + 30.0, yd + 10.0)],
             stroke,
         );
         painter.line_segment([Pos2::new(pot + 30.0, yd), Pos2::new(b, yd)], stroke);
@@ -450,11 +433,7 @@ impl SdofApp {
         let forces = [
             ("spring  −kx", -k * o.x, Color32::from_rgb(0x2b, 0x7b, 0xb9)),
             ("damper  −cv", -c * o.v, Color32::from_rgb(0xd9, 0x5f, 0x02)),
-            (
-                "drive   f",
-                o.force_now(),
-                Color32::from_rgb(0x1b, 0x9e, 0x77),
-            ),
+            ("drive   f", o.force_now(), Color32::from_rgb(0x1b, 0x9e, 0x77)),
             (
                 "hand",
                 if o.held.is_some() { k * o.x } else { 0.0 },
@@ -485,11 +464,7 @@ impl SdofApp {
             );
             let len = (f / biggest) as f32 * reach;
             if len.abs() > 1.0 {
-                painter.arrow(
-                    Pos2::new(centre, y),
-                    Vec2::new(len, 0.0),
-                    Stroke::new(2.5, *color),
-                );
+                painter.arrow(Pos2::new(centre, y), Vec2::new(len, 0.0), Stroke::new(2.5, *color));
             }
             painter.circle_filled(Pos2::new(centre, y), 2.5, ink);
         }
@@ -505,13 +480,7 @@ impl SdofApp {
         let x_pts = min_max(&shown, |i| r.t[i], |i| 1e3 * r.rows[i][osc::X], width_px);
         let f_pts = min_max(&shown, |i| r.t[i], |i| r.rows[i][osc::F], width_px);
         let h = (ui.available_height() - 10.0) / 2.0;
-        let edits: Vec<f64> = self
-            .osc
-            .edits
-            .iter()
-            .copied()
-            .filter(|&t| t >= t_start)
-            .collect();
+        let edits: Vec<f64> = self.osc.edits.iter().copied().filter(|&t| t >= t_start).collect();
         Plot::new("x")
             .height(h.max(120.0))
             .legend(Legend::default())
@@ -542,12 +511,7 @@ impl SdofApp {
             |i| 1e3 * (r.rows[i][osc::ADDED] + r.rows[i][osc::WORK] - r.rows[i][osc::DISSIPATED]),
             width_px,
         );
-        let dissipated = min_max(
-            &e,
-            |i| r.t[i],
-            |i| 1e3 * r.rows[i][osc::DISSIPATED],
-            width_px,
-        );
+        let dissipated = min_max(&e, |i| r.t[i], |i| 1e3 * r.rows[i][osc::DISSIPATED], width_px);
         Plot::new("energy")
             .height(h.max(120.0))
             .legend(Legend::default())
@@ -574,11 +538,7 @@ fn subscripted(ui: &egui::Ui, runs: &[(&str, bool)]) -> egui::text::LayoutJob {
         let format = egui::TextFormat {
             font_id: FontId::proportional(if *sub { size * 0.75 } else { size }),
             color,
-            valign: if *sub {
-                egui::Align::BOTTOM
-            } else {
-                egui::Align::Center
-            },
+            valign: if *sub { egui::Align::BOTTOM } else { egui::Align::Center },
             ..Default::default()
         };
         job.append(text, 0.0, format);
@@ -588,12 +548,7 @@ fn subscripted(ui: &egui::Ui, runs: &[(&str, bool)]) -> egui::text::LayoutJob {
 
 /// The samples `idx` as at most two points (the min and the max) a pixel column: what the eye sees of a dense
 /// record, at a few thousand points however long it is.
-fn min_max(
-    idx: &[usize],
-    t: impl Fn(usize) -> f64,
-    y: impl Fn(usize) -> f64,
-    px: usize,
-) -> Vec<[f64; 2]> {
+fn min_max(idx: &[usize], t: impl Fn(usize) -> f64, y: impl Fn(usize) -> f64, px: usize) -> Vec<[f64; 2]> {
     if idx.len() <= 2 * px {
         return idx.iter().map(|&i| [t(i), y(i)]).collect();
     }

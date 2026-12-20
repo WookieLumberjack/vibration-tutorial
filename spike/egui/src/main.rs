@@ -9,13 +9,8 @@ fn main() -> eframe::Result {
     type Shared = Arc<Mutex<Option<(Vec<f64>, Vec<f64>)>>>;
 
     let notes = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../notes/sdof_page.html");
-    let notes = notes
-        .canonicalize()
-        .ok()
-        .map(|p| format!("file://{}", p.display()));
-    let bench = std::env::var("SPIKE_BENCH")
-        .ok()
-        .and_then(|s| s.parse::<f64>().ok());
+    let notes = notes.canonicalize().ok().map(|p| format!("file://{}", p.display()));
+    let bench = std::env::var("SPIKE_BENCH").ok().and_then(|s| s.parse::<f64>().ok());
     let out: Shared = Arc::default();
     let sink = out.clone();
     let options = eframe::NativeOptions {
@@ -40,10 +35,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             spike_egui::app::install_fonts(&cc.egui_ctx);
-            Ok(Box::new(Reporting(
-                SdofApp::new(notes, bench.map(Bench::new)),
-                sink,
-            )))
+            Ok(Box::new(Reporting(SdofApp::new(notes, bench.map(Bench::new)), sink)))
         }),
     )?;
     if let (Some((frames, cpu)), Some(_)) = (out.lock().unwrap().take(), bench) {
