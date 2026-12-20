@@ -115,6 +115,24 @@ def test_custom_probe_angles_for_the_shown_bearing(page):
     assert page.angle_boxes[0].value() == -45.0
 
 
+def test_the_shown_list_names_the_probes_as_they_are_laid_out(page):
+    def names():
+        return [page.sensor.itemText(i) for i in range(page.sensor.count())]
+
+    assert names()[:2] == ["Bearing 1 45°L", "Bearing 1 45°R"]
+    page.layout_box.setCurrentIndex(1)  # vertical and horizontal
+    assert names()[:2] == ["Bearing 1 0°", "Bearing 1 90°R"]
+    assert names() == [s.label for s in page.live.sensors]
+    page.layout_box.setCurrentIndex(2)  # custom
+    page.angle_boxes[0].setValue(10.0)
+    assert names()[0] == "Bearing 1 10°R"
+
+
+def test_the_bands_top_at_0_reads_auto(page):
+    page.band_hi.setValue(0.0)
+    assert page.band_hi.text() == "Auto"
+
+
 def test_a_pole_picked_on_the_stabilization_diagram_is_used(page, app):
     page.load_trial(trial("A slow run"))
     page.speed.setCurrentIndex(page.speed.count() - 1)
