@@ -185,6 +185,7 @@ def test_hints_link_to_sections_that_exist():
 
 
 # ------------------------------------------------------------------ the window
+@pytest.mark.timeout(900)  # every page x problem x 10 seeds: ~4.7 min on CI's Linux runner
 def test_every_setup_loads_on_its_page(app):
     from vib_tutorial.course.links import page_class
     from vib_tutorial.gui import close_graphics
