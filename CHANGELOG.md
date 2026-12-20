@@ -27,10 +27,10 @@ handling it, not read off a finished plot.
   - Rotor measurements: the Rotor builder's rotor run up and coasted down, read by probes and pedestal
     transducers, its criticals fitted by half-power, phase slope, circle fit, LSCF or a swept fit that
     models the run at its ramps.
-- **Pages merged or retired:** Damping models (into the Single oscillator), Energy methods (retired), Complex modes
-  (into the Simulation page and the Virtual modal test), Beams & plates (into Continuous systems),
-  Seismic response (into Shock and earthquakes, formerly Shock spectrum), Nonlinearity & forces (into
-  the FRF matrix's Forces tab and the Duffing notes).
+- **Pages merged or retired:** Damping models (into the Single oscillator), Energy methods (retired),
+  Complex modes (into the Simulation page and the Virtual modal test), Beams & plates (into Continuous
+  systems), Seismic response (into Shock and earthquakes, formerly Shock spectrum), Nonlinearity &
+  forces (into the FRF matrix's Forces tab and the Duffing notes).
 - **Rebuilt throughout:** the Rotor builder has pedestals under its bearings, and Rotor measurements
   runs its rotor; the testing pages measure live systems (a chain hammered, shaken or left to
   ambient forces, a model updated against its test, a bladed ring, a rotor run up); the derivation page
