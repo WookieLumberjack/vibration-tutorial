@@ -573,9 +573,17 @@ def test_record_startup(app, tmp_path):
     ],
 )
 def test_lesson_pages_trials_and_tabs(app, main_window, name):
-    """Every one-click trial of the lesson pages loads, and every tab draws, in either theme."""
+    """Every one-click trial of the lesson pages loads, and every tab draws, in either theme.
+
+    The page's frame loops are held still: a trial starts the page, and on Windows its frames, slower than their
+    16 ms on a slow CPU, keep `processEvents()` from ever returning (the release builds' tests hung here).
+    """
+    from vib_tutorial.gui.frame_loop import FrameLoop
+
     w = main_window
     page = getattr(w, name)
+    for loop in page.findChildren(FrameLoop):
+        loop.enabled = False
     w.pages.setCurrentWidget(page)
     module = sys.modules[type(page).__module__]
     for i in range(len(module.TRIALS)):
