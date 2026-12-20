@@ -16,14 +16,15 @@ The cases:
   stiffened while it rings, then driven; and plucked against friction (stick–slip).
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
-  speeds; the onset (`stability_onset`); `whirl_modes` at four speeds; an `AsymmetryChart` grid.
+  speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); an `AsymmetryChart` grid.
 
 A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
 
 Comparing (`compare`): numbers to a relative 1e-6 of the largest in their array (a fixture written on one machine
 holds on another, where BLAS and the eigen-solvers round differently), strings and the rest exactly. A whirl mode's
 shape (`shapes` in a `whirl_modes` case) is compared by its MAC with the fixture's, and only where the mode's
-frequency is simple: in a repeated one any basis of the pair is as right.
+frequency is simple: in a repeated one any basis of the pair is as right. `ARBITRARY` names the fields not
+compared at all, and why (the whirl cases start at 100 rpm for the same reason).
 
 Regenerate after a change that moves the numbers on purpose: `VIB_WRITE_GOLDEN=1 uv run pytest
 tests/test_golden.py`, and say why in the commit.
@@ -51,6 +52,10 @@ SDOF_TRIALS = (  # one trial of each law and drive beside the opening state's vi
 )
 RTOL = 1e-6
 MAC_MIN = 1 - 1e-6
+# Fields not compared. At standstill an asymmetric shaft's modes come in pairs whose forward/backward split is
+# arbitrary (whirl ±1 by rounding: 3 forward on GitHub's runners, 4 here), and the Stability tab's theory curves
+# split the modes so, from 0 rpm: their count differs by machine. A port reproduces the rest.
+ARBITRARY = frozenset({"theory_zeta", "theory_forward"})
 
 
 def _readiness(page: str):
@@ -145,7 +150,7 @@ def sdof() -> dict:
 
 # ------------------------------------------------------------------ the asymmetric shaft
 
-SPEEDS_RPM = (0.0, 1000.0, 1580.0, 2500.0)
+SPEEDS_RPM = (100.0, 1000.0, 1580.0, 2500.0)  # not 0: see ARBITRARY
 
 
 def asymmetric_shaft() -> dict:
@@ -267,6 +272,8 @@ def compare(found: Any, want: Any, path: str = "") -> list[str]:
             return [f"{path}: keys {sorted(found)} against {sorted(want)}"]
         out = []
         for k in want:
+            if k in ARBITRARY:
+                continue
             if k == "shapes" and "freq_hz" in want and "whirl" in want:
                 out += _shapes(found[k], want[k], want["freq_hz"], f"{path}.{k}")
             else:
