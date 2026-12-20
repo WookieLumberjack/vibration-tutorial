@@ -4,7 +4,9 @@
 (`MAX_STEPS_PER_ADVANCE`): it calls `advance` until the time is reached, in pieces of at most `piece` s if
 given, and returns each call's samples. It stops early if a call takes no step (under a step left).
 `preset(name)` is the Simulation page's preset whose name holds `name`. `pick_trial(page, name)` picks a page's
-Thing to try as the reader would, answering its prediction if it asks one.
+Thing to try as the reader would, answering its prediction if it asks one. `frames_on(widget)` turns on the
+frame loops under a widget, which start held still under the tests (`gui/frame_loop.py`), for a test of the
+loops themselves.
 """
 
 from __future__ import annotations
@@ -40,3 +42,13 @@ def pick_trial(page, name: str) -> None:
         p = box.predictions[box.asking]
         assert p is not None, "asking one"
         box.answer(p.answer)
+
+
+def frames_on(widget) -> list:
+    """Turn on the frame loops under `widget` (held still under the tests) and return them: a test of the loops."""
+    from vib_tutorial.gui.frame_loop import FrameLoop
+
+    loops = widget.findChildren(FrameLoop)
+    for loop in loops:
+        loop.enabled = True
+    return loops

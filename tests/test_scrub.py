@@ -57,7 +57,6 @@ def test_duffing_scrubs_its_strip_chart_onto_the_mass_and_the_phase_plane(main_w
     w = main_window
     p = w.duffing_page
     w.pages.setCurrentWidget(p)
-    p.loop.enabled = False
     p.run_button.click()  # Start
     assert p.running and not p.scrub.shown
     p.step(6.0)
@@ -77,7 +76,6 @@ def test_the_torsional_train_scrubs_its_strip(main_window):
     w = main_window
     p = w.torsional_page
     w.pages.setCurrentWidget(p)
-    p.loop.enabled = False
     p._run(True)
     p.step(1.0)
     p._run(False)

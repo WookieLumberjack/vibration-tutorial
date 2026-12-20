@@ -30,6 +30,7 @@ class Page(QtWidgets.QWidget):
         self.restarts = 0
         self.t = 0.0
         self.loop = FrameLoop(self, "Test page", self._tick, self._runs, self._sim_t, self._restart)
+        self.loop.enabled = True  # held still by default under the tests
 
     def _tick(self, dt: float) -> None:
         self.ticks.append(dt)

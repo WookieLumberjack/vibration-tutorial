@@ -35,7 +35,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("deriving_page")
     p = w.deriving_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.disc_view.grab()  # laid out: the bodies and their grips have their places on screen

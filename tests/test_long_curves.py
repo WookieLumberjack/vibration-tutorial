@@ -50,16 +50,12 @@ def test_a_long_curve_whose_x_increases_is_decimated(main_window, app, name):
             transport = page.transport() if hasattr(page, "transport") else None
             if transport is not None and not transport.run.isChecked():
                 transport.run.click()
-            loops = [loop for loop in page.findChildren(FrameLoop) if loop._should_run()]
-            for loop in loops:
-                loop.enabled = False  # driven here, not by its timer
+            loops = [loop for loop in page.findChildren(FrameLoop) if loop._call(loop._runs)]  # driven here
             for _ in range(FRAMES * bool(loops)):
                 for loop in loops:
                     loop._call(loop._tick, DT)
                 settle_plots(page)
             long |= set(_long_curves(page, pg))
-            for loop in loops:
-                loop.enabled = True
             if transport is not None and transport.run.isChecked():
                 transport.run.click()
     assert sorted(long) == [], "decimate these plots (plots.decimate)"

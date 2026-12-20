@@ -10,7 +10,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-from helpers import pick_trial  # noqa: E402
+from helpers import frames_on, pick_trial  # noqa: E402
 from PySide6 import QtCore  # noqa: E402
 
 from vib_tutorial.core import ForceKind  # noqa: E402
@@ -431,7 +431,6 @@ def test_one_click_trials_set_up_their_pages(app):
 
     p = w.test_page
     w.pages.setCurrentWidget(p)
-    p.loop.enabled = False
     pick_trial(p, p.trials.combo.names[0])  # a force at the node of mode 2
     p.step(600.0)
     assert p.live.test.at == 2 and p.live.done and p._modes_view().count == 3
@@ -575,15 +574,11 @@ def test_record_startup(app, tmp_path):
 def test_lesson_pages_trials_and_tabs(app, main_window, name):
     """Every one-click trial of the lesson pages loads, and every tab draws, in either theme.
 
-    The page's frame loops are held still: a trial starts the page, and on Windows its frames, slower than their
-    16 ms on a slow CPU, keep `processEvents()` from ever returning (the release builds' tests hung here).
+    The page's frame loops are held still, as under every test: a trial starts the page, and on Windows its frames,
+    slower than their 16 ms on a slow CPU, kept `processEvents()` from ever returning (#687).
     """
-    from vib_tutorial.gui.frame_loop import FrameLoop
-
     w = main_window
     page = getattr(w, name)
-    for loop in page.findChildren(FrameLoop):
-        loop.enabled = False
     w.pages.setCurrentWidget(page)
     module = sys.modules[type(page).__module__]
     for i in range(len(module.TRIALS)):
@@ -651,6 +646,7 @@ def test_responses_wait_for_start_and_trials_start_them(app):
         (w.stability_page, "run_button"),
         (w.bearings_page, "run_button"),
     ):
+        frames_on(page)  # so a loop that started would show
         w.pages.setCurrentWidget(page)
         app.processEvents()
         assert not page.running and not page.loop.timer.isActive(), page
@@ -668,6 +664,7 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     assert not p.running and p.live.t == 0.0 and p.run_button.text() == "Start"
 
     p = w.deriving_page
+    frames_on(p)
     w.pages.setCurrentWidget(p)
     app.processEvents()
     assert not p.running and p.run_button.text() == "Start" and p.live.t == 0.0  # live: at rest until plucked
@@ -675,6 +672,7 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     assert p.running and p.loop.timer.isActive()
 
     p = w.mounts_page
+    frames_on(p)
     w.pages.setCurrentWidget(p)
     app.processEvents()
     assert not p.running and p.run_button.text() == "Start" and p.live.t == 0.0  # live: at rest until set going
@@ -683,6 +681,7 @@ def test_responses_wait_for_start_and_trials_start_them(app):
     assert p.running and p.loop.timer.isActive()
 
     p = w.frame_page
+    frames_on(p)
     w.pages.setCurrentWidget(p)
     app.processEvents()
     assert not p.running and p.run_button.text() == "Start" and p.live.t == 0.0  # live: at rest until plucked

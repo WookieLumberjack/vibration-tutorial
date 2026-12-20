@@ -30,7 +30,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("fatigue_page")
     p = w.fatigue_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.chain_view.grab()  # laid out: the grips have their places

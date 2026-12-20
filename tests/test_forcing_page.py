@@ -34,7 +34,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("forcing_page")
     p = w.forcing_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.body.grab()  # laid out: the mass and its grips have their places on screen

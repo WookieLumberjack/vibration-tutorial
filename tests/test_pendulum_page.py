@@ -32,7 +32,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("pendulum_page")
     p = w.pendulum_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.view.grab()  # laid out: its grips have their places on screen

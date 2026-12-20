@@ -33,7 +33,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("oma_page")
     p = w.oma_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.chain_view.grab()  # laid out: the chain and its handles have their places on screen

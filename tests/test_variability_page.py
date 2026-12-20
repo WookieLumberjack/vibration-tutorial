@@ -30,7 +30,6 @@ def page(main_window, app):
     w.resize(1280, 800)
     w.show_page("variability_page")
     p = w.variability_page
-    p.loop.enabled = False
     for _ in range(3):
         app.processEvents()
     p.ring_view.grab()  # laid out: the ring and its handles have their places

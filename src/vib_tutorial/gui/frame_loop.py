@@ -19,6 +19,10 @@ at once; a frame queued before a Pause or Reset checks `runs()` and does nothing
 It holds the page and its methods weakly (`weakref.WeakMethod`), and is a QObject child of the page:
 a bound method held strongly would keep the window alive through C++ (see `weak`).
 
+Under the tests (`VIB_FRAME_LOOPS=0`, set by conftest) a loop starts held still: on Windows a running
+page's frames, each overrunning 16 ms on a slow runner, kept `processEvents()` from ever returning (#687).
+A test that wants frames sets `loop.enabled = True`.
+
 Working on it: `tests/test_frame_loop.py` checks the timing, the show/hide and the weak references;
 `tests/smoke/test_smoke_plots.py`'s frame test runs it on the pages that use it.
 """
@@ -26,6 +30,7 @@ Working on it: `tests/test_frame_loop.py` checks the timing, the show/hide and t
 from __future__ import annotations
 
 import inspect
+import os
 import weakref
 from collections.abc import Callable
 from typing import Any
@@ -37,6 +42,7 @@ from . import frame_stats, settle_plots
 FRAME_MS = 16  # ~60 fps
 SWING_MS = 33  # a mode swinging on its own (a cycle a second or two): 30 frames a second are smooth (#409 P-18)
 MAX_DT = 0.1  # s: the longest step a frame takes, however long since the last
+ENABLED = os.environ.get("VIB_FRAME_LOOPS", "1") != "0"  # a new loop's `enabled` (the tests: 0, held still)
 
 
 def _weak(method: Callable[..., Any] | None) -> weakref.WeakMethod | None:
@@ -68,7 +74,7 @@ class FrameLoop(QtCore.QObject):
         self._restart = _weak(restart)
         self._clock = QtCore.QElapsedTimer()
         self._last = 0.0
-        self.enabled = True  # False keeps it still, shown or not (a test that drives the frames itself)
+        self.enabled = ENABLED  # False keeps it still, shown or not (a test that drives the frames itself)
         self.timer = QtCore.QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._frame)

@@ -48,7 +48,6 @@ def test_every_theory_tab_fits_a_1280_px_window(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    w.sim_page.loop.enabled = False
     w.resize(1280, 800)
     w.show()
     wide = []

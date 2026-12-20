@@ -784,7 +784,6 @@ def test_single_undamped_mass_draws_its_frf(app):
     from vib_tutorial.gui.main_window import MainWindow
 
     w = MainWindow()
-    w.sim_page.loop.enabled = False
     system = ChainSystem.uniform(1)
     system.damping[0] = 0.0
     w.sim_page.params.set_system(system)
