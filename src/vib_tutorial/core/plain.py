@@ -5,7 +5,8 @@ Qt (a Rust UI, WebAssembly) could store and send them, and its view model output
 draw. This module is how both are kept so:
 
 - `to_plain(obj)` turns a state dataclass into JSON's types: a dataclass a dict of its fields, an enum its name,
-  a tuple a list, an array a list. `from_plain(cls, data)` builds it back, guided by the class's type hints: an
+  a tuple a list, an array a list, a complex number or array `{"re": …, "im": …}` (#689 item 8: a mode's shape,
+  a phasor). `from_plain(cls, data)` builds it back, guided by the class's type hints: an
   `X | Y | None` field (a trial's `Prediction | Placement | None`) takes the first dataclass whose fields the dict
   has. So `from_plain(type(s), json.loads(json.dumps(to_plain(s)))) == s` for a page's state `s`.
 - `impure(obj)` lists the paths in a view model's output that aren't plain data: numbers, strings, bools, None,
@@ -37,9 +38,13 @@ def to_plain(obj: Any) -> Any:
         return obj.name
     if isinstance(obj, _PRIMITIVE):
         return obj
+    if isinstance(obj, (complex, np.complexfloating)):
+        return {"re": float(obj.real), "im": float(obj.imag)}
     if isinstance(obj, np.generic):
         return obj.item()
     if isinstance(obj, np.ndarray):
+        if obj.dtype.kind == "c":
+            return {"re": obj.real.tolist(), "im": obj.imag.tolist()}
         return obj.tolist()
     if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
         return {f.name: to_plain(getattr(obj, f.name)) for f in dataclasses.fields(obj)}
@@ -69,7 +74,11 @@ def from_plain(hint: Any, data: Any) -> Any:
     if dataclasses.is_dataclass(hint) and isinstance(hint, type):
         return _from_dataclass(hint, data)
     if hint is np.ndarray or origin is np.ndarray:
+        if isinstance(data, dict):
+            return np.asarray(data["re"], dtype=float) + 1j * np.asarray(data["im"], dtype=float)
         return np.asarray(data, dtype=float)
+    if hint is complex:
+        return complex(data["re"], data["im"]) if isinstance(data, dict) else complex(data)
     if origin is tuple or hint is tuple:
         if not args:
             return tuple(data)
