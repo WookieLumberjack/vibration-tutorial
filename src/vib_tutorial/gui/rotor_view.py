@@ -354,7 +354,7 @@ class RotorView(OrbitView, pg.PlotWidget):
             ground_y = np.array([0.0, -GROUND, j[2]])
             ground_x = np.array([-GROUND, 0.0, j[2]])
             for end in (ground_y, ground_x):
-                parts += _spring_and_damper(j, end)
+                parts += spring_and_damper(j, end)
         self.supports.setData(*self._segments(parts))
         if self.ring is not None:
             cx, cy, clearance = self.ring
@@ -369,15 +369,18 @@ class RotorView(OrbitView, pg.PlotWidget):
     # ------------------------------------------------------------- mouse
 
 
-def _spring_and_damper(p0: np.ndarray, p1: np.ndarray) -> list[np.ndarray]:
-    """Polylines for a spring and a damper side by side from p0 (the journal) to p1 (ground)."""
+def spring_and_damper(p0: np.ndarray, p1: np.ndarray, damper: bool = True) -> list[np.ndarray]:
+    """Polylines for a spring and a damper side by side from p0 (the journal) to p1 (ground); or the spring
+    alone, on the line between them."""
     d = p1 - p0
-    side = np.array([0.0, 0.0, 0.12])  # spring and damper sit either side along the shaft
+    side = np.array([0.0, 0.0, 0.12 if damper else 0.0])  # spring and damper sit either side along the shaft
     s = np.linspace(0.0, 1.0, 15)
     zig = np.zeros_like(s)
     zig[2:-2:2], zig[3:-2:2] = 1.0, -1.0
     off = 0.06 * np.cross(d / np.linalg.norm(d), [0.0, 0.0, 1.0]) if abs(d[2]) < 1e-9 else np.zeros(3)
     spring = p0 - side + s[:, None] * d + zig[:, None] * off
+    if not damper:
+        return [spring]
     rod = np.vstack([p0 + side, p0 + side + 0.55 * d])
     w = off * 1.6
     cup = np.vstack(
