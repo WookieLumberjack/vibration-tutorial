@@ -44,6 +44,7 @@ jobs:
         shell: bash
     env:
       VIB_NATIVE: ${{ inputs.native }}
+      PYTHONUTF8: "1"  # the scenarios' labels (v₁, °) print on Windows' cp1252 console too
     steps:
       - uses: actions/checkout@v7
 
