@@ -437,3 +437,11 @@ def test_the_next_line_prints_an_ampersand_once():
     lines = [links.next_html(attr) for attr in links.order()]
     assert any("Coordinates &amp; bases" in line for line in lines)
     assert not [line for line in lines if "&&" in line]
+
+
+def test_every_page_is_on_a_path():
+    """Each page is on at least one of the paths through the course (eleven were on none, #689 item 7)."""
+    from vib_tutorial.course.links import PATHS, order
+
+    on = {page for _, _, pages in PATHS for page in pages}
+    assert [p for p in order() if p not in on] == []

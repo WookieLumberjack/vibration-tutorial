@@ -9,6 +9,7 @@ The pages in the order the app's tabs take them.
 
 - [Deriving the equations](#deriving-the-equations): free-body diagrams against Lagrange's equations: a disc rolling on a sliding block, and a double pendulum
 - [Coordinates & bases](#coordinates--bases): two masses whose motion is a point in a plane: any basis, the coupling it brings, the modes that remove it, and Rayleigh's quotient from one arrow
+- [State-space modes](#state-space-modes): the same two masses in x and ẋ together: a basis of the state that uncouples any dampers, its modes' spirals and complex shapes
 - [3D rigid body](#3d-rigid-body): a body tumbling in space: its inertia tensor, principal axes, Euler's equations and the intermediate-axis flip
 
 ## Deriving the equations

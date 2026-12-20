@@ -150,7 +150,8 @@ PRESENT_TIP = (
 THEORY_TIP = (
     "<p>Show this page's <i>Theory</i> tab: what the page shows, the ideas behind it, things to try, "
     "and its symbols. (F1)</p>"
-    "<p>Ctrl+1 to Ctrl+6 switch between the groups of pages.</p>"
+    "<p>Ctrl+1 to Ctrl+9 switch to the first nine groups of pages; Ctrl+Shift+PgDown and Ctrl+Shift+PgUp step "
+    "through all of them.</p>"
 )
 THEORY_WINDOW_TIP = (
     "<p>Every page's Theory in a window of its own, with the pages and their sections listed: it keeps "
@@ -300,6 +301,8 @@ class MainWindow(QtWidgets.QMainWindow):
         QtGui.QShortcut(QtGui.QKeySequence("F5"), self, self.step_present)
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+PgDown"), self, self.next_page)
         QtGui.QShortcut(QtGui.QKeySequence("Ctrl+PgUp"), self, self.previous_page)
+        QtGui.QShortcut(QtGui.QKeySequence("Ctrl+Shift+PgDown"), self, self.next_group)
+        QtGui.QShortcut(QtGui.QKeySequence("Ctrl+Shift+PgUp"), self, self.previous_group)
         QtGui.QShortcut(QtGui.QKeySequence("Alt+PgDown"), self, self.next_trial)
         QtGui.QShortcut(QtGui.QKeySequence("Alt+PgUp"), self, self.previous_trial)
         self.ink = InkOverlay(self.pages)
@@ -359,7 +362,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for box in page.findChildren(TrialBox):  # what the reader tries there is kept (progress)
             box.page_name = name
             box.show_tried()
-        for tabs in page.findChildren(QtWidgets.QTabWidget):  # a tab may hold the motion (Torsional's Start-up)
+        for tabs in page.findChildren(QtWidgets.QTabWidget):  # a tab may hold the motion
             tabs.currentChanged.connect(self._follow_transport)
 
     def _follow_transport(self, *_) -> None:
@@ -373,6 +376,16 @@ class MainWindow(QtWidgets.QMainWindow):
         if isinstance(notes, NotesBrowser):
             notes.footer = links.next_html(name)
             notes.refresh()
+
+    def next_group(self) -> None:
+        """Ctrl+Shift+PgDown: the next group of pages, at the page it last showed (the last wraps to the first)."""
+        groups = self.pages.groups
+        groups.setCurrentIndex((groups.currentIndex() + 1) % groups.count())
+
+    def previous_group(self) -> None:
+        """Ctrl+Shift+PgUp: the previous group of pages."""
+        groups = self.pages.groups
+        groups.setCurrentIndex((groups.currentIndex() - 1) % groups.count())
 
     def next_page(self) -> None:
         """Ctrl+PgDown: the next page in the course."""

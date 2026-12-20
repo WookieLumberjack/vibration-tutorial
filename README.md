@@ -105,9 +105,9 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 **[Testing](docs/testing.md)**
 
 - [Virtual modal test](docs/testing.md#virtual-modal-test): measuring the FRF from force and response signals, and fitting modes
-- [Model updating](docs/testing.md#model-updating): comparing a model with a test, and correcting it
 - [Operational modal analysis](docs/testing.md#operational-modal-analysis): the modes from the responses alone, the forces unknown
 - [Rotor measurements](docs/testing.md#rotor-measurements): a rotor run up and coasted down, measured by probes at its bearings: its criticals and damping fitted
+- [Model updating](docs/testing.md#model-updating): comparing a model with a test, and correcting it
 - [Test planning](docs/testing.md#test-planning): where to put the sensors, and what the structure does as it runs
 - [Variability & localization](docs/testing.md#variability--localization): scatter in the chain's properties by Monte Carlo, and modes localized in a mistuned ring of blades
 

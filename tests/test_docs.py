@@ -56,11 +56,30 @@ def test_each_group_has_its_pages_in_order(group, pages):
     assert [t.split(" (")[0] for t in sections] == [t.split(" (")[0] for t in titles], path.name
 
 
+def test_each_groups_list_at_the_top_names_its_pages_in_order():
+    """The list at the top of a group's page names every page in the course's order (three had missed one)."""
+    for group, pages in COURSE:
+        path = group_file(group)
+        listed = re.findall(r"^- \[([^\]]+)\]\(#", FENCE.sub("", path.read_text(encoding="utf-8")), re.M)
+        titles = [tab.replace("&&", "&") for _, tab, _ in pages]
+        assert listed[: len(titles)] == titles, path.name
+
+
 def test_the_readme_lists_every_page():
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     for group, pages in COURSE:
         for _, tab, _ in pages:
             assert f"[{tab.replace('&&', '&')}](docs/{group_file(group).name}#" in text, tab
+
+
+def test_the_readme_describes_each_page_as_the_course_map_does():
+    """Each page's line in the README's Contents is the course map's (`links.COURSE`): the two drifted apart on
+    nine pages as they were rebuilt (#689 item 7)."""
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for _, pages in COURSE:
+        for _, tab, about in pages:
+            line = re.search(rf"^- \[{re.escape(tab.replace('&&', '&'))}\]\([^)]*\): (.*)$", text, re.M)
+            assert line and line.group(1) == about, tab
 
 
 def test_code_layout_indexes_every_page():
@@ -72,3 +91,19 @@ def test_code_layout_indexes_every_page():
             line = re.search(rf"^  - .*\(`{attr}`\): `gui/(\w+)\.py`", text, re.M)
             assert line, attr
             assert (ROOT / "src/vib_tutorial/gui" / f"{line.group(1)}.py").exists(), attr
+
+
+def test_no_text_counts_the_pages_by_hand():
+    """A page count written into the notes, the docs or the window's text matches the course (the first page's
+    notes said "All 41 pages" when there were 39): better, the text doesn't count them (#689 item 7)."""
+    from vib_tutorial.course.links import order
+
+    n = len(order())
+    texts = [
+        *PAGES,
+        *sorted((ROOT / "src/vib_tutorial/theory").glob("*.html")),
+        *(ROOT / "src/vib_tutorial/gui").glob("*.py"),
+    ]
+    for path in texts:
+        for count in re.findall(r"\b(\d+) pages\b", path.read_text(encoding="utf-8")):
+            assert int(count) == n, f"{path.name} says {count} pages, the course has {n}"
