@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Single oscillator (egui spike)</title>
+<link data-trunk rel="rust" data-wasm-opt="z">
+<link data-trunk rel="copy-dir" href="../notes">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b1b; }
+  main { display: flex; height: 100%; }
+  canvas#page { flex: 3 1 0; min-width: 0; height: 100%; display: block; }
+  iframe#notes { flex: 2 1 0; min-width: 0; height: 100%; border: 0; border-left: 1px solid #444; background: #fff; }
+</style>
+</head>
+<body>
+<!-- The page is egui on a canvas; its notes beside it are the exported HTML, as they are. -->
+<main>
+  <canvas id="page"></canvas>
+  <iframe id="notes" src="notes/sdof_page.html" title="The notes"></iframe>
+</main>
+</body>
+</html>
