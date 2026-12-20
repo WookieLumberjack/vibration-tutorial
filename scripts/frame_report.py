@@ -66,6 +66,16 @@ def stretches(rows: list[dict[str, str]], min_frames: int) -> list[Stretch]:
     return [s for s in out if s.frames or s.inputs]
 
 
+def split(frames: list[dict[str, str]]) -> str:
+    """A live page's work split (step, measure, draw: median/95th percentile), or "" for a page that doesn't."""
+    out = []
+    for name in ("step", "measure", "draw"):
+        spent = np.array([float(f[f"{name}_ms"]) for f in frames if f.get(f"{name}_ms")])
+        if spent.size:
+            out.append(f"{name} {np.median(spent):4.1f}/{np.percentile(spent, 95):4.1f}")
+    return "  (" + ", ".join(out) + ")" if out else ""
+
+
 def stats(frames: list[dict[str, str]]) -> str:
     if len(frames) < 2:
         return f"{len(frames):6d} frames"
@@ -77,7 +87,7 @@ def stats(frames: list[dict[str, str]]) -> str:
     late = float(np.mean(iv > LATE)) if iv.size else 0.0
     return (
         f"{len(frames):6d} frames {fps:5.1f} fps  work {np.median(work):5.1f}/{np.percentile(work, 95):5.1f}"
-        f"  paint {np.median(paint):5.1f}/{np.percentile(paint, 95):5.1f} ms  late {late:4.0%}"
+        f"{split(frames)}  paint {np.median(paint):5.1f}/{np.percentile(paint, 95):5.1f} ms  late {late:4.0%}"
     )
 
 

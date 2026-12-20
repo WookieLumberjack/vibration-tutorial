@@ -41,6 +41,7 @@ import time
 from typing import Any
 
 from ..core.stepping import FRAME_BUDGET, Budget
+from . import frame_stats
 
 PLAYED_AFTER = 2.0  # s of run after the reader's first change: they've handled it, predictions on
 
@@ -114,12 +115,17 @@ class LivePage:
         began = time.perf_counter()
         before = self._run_t()
         self._advance(duration)
+        stepped = time.perf_counter()
         if self._run_t() > before:
-            self._budget.spent(time.perf_counter() - began, self._run_t() - before)
+            self._budget.spent(stepped - began, self._run_t() - before)
         self._measure()
         self._check_played()
+        measured = time.perf_counter()
         self._before_draw()
         self._draw_live(frame=True)
+        frame_stats.part("step", stepped - began)  # the frame's split, for the frame log (free when off)
+        frame_stats.part("measure", measured - stepped)
+        frame_stats.part("draw", time.perf_counter() - measured)
 
     def step(self, duration: float) -> None:
         """Run on by `duration` s of simulated time at once (tests), measuring and drawing as the frames would."""

@@ -2,7 +2,7 @@
 
     uv run python scripts/mac_timings.py                    # every scenario, ~3 minutes
     uv run python scripts/mac_timings.py --seconds 4 rotor  # just the scenarios whose label has "rotor"
-    uv run python scripts/mac_timings.py rub                # the full rub, on its opening tabs and on the Rub tab
+    uv run python scripts/mac_timings.py rub                # the partial and full rubs on Rotor stability
     uv run python scripts/mac_timings.py "single oscillator" # the live mass, under each damping law
     uv run python scripts/mac_timings.py --app "dist/Vibration Tutorial.app/Contents/MacOS/vib-tutorial"
 
@@ -534,6 +534,41 @@ def _variability(trial: str, tab: str):
     return _live_trial("variability_page", trial, getattr(view, tab))
 
 
+def _frame_builder(trial: str, tab: str):
+    from vib_tutorial.view_models import frame_builder as view
+
+    return _live_trial("frame_page", trial, getattr(view, tab))
+
+
+def _signals(trial: str, tab: str):
+    from vib_tutorial.view_models import signals as view
+
+    return _live_trial("signals_page", trial, getattr(view, tab))
+
+
+def _shock(trial: str, tab: str):
+    from vib_tutorial.view_models import shock as view
+
+    return _live_trial("shock_page", trial, getattr(view, tab))
+
+
+def _rotor_measurements(trial: str, tab: str):
+    from vib_tutorial.view_models import rotor_measurements as view
+
+    return _live_trial("rotor_measurements_page", trial, getattr(view, tab))
+
+
+def _substructuring_time(w):
+    """Substructuring's Time response tab, a step at the tip: the full chain and its reduction stepped together."""
+    page = w.cms_page
+    w.pages.setCurrentWidget(page)
+    page.trials.combo.pick("Cut at m4, one mode each")
+    page.tabs.setCurrentWidget(page.time)
+    if not page.time.force.on:
+        page.time.button.click()
+    return page, float("nan")  # its own pace
+
+
 SCENARIOS = (
     Scenario("Simulation: 4 masses, resonance building up", "baseline: the first trial", _sim_trial),
     Scenario("Simulation: 8 masses at 1e8 N/m, 50 Hz", "#202 linear steps in Rust, #203 strip chart", _stiff(0.0)),
@@ -593,6 +628,24 @@ SCENARIOS = (
         "Jeffcott: the off-center disk at speed, Campbell tab",
         "the gyroscopic rotor stepped at speed, the Campbell diagram drawn",
         _jeffcott("Tap it at speed", tab=1),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Rotor stability: a shaft stiffer one way",
+        "the asymmetric shaft's split step in Python (rotor_simulator), its growth live (#689 item 3)",
+        _stability("A shaft stiffer one way"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Rotor stability: partial rub",
+        "the rub's contact stepped live (RubSteps in Rust) (#689 item 3)",
+        _stability("Partial rub"),
+        seconds=2.5,
+    ),
+    Scenario(
+        "Rotor stability: full rub",
+        "a tight seal's full rub, backward whirl (#689 item 3)",
+        _stability("Full rub"),
         seconds=2.5,
     ),
     Scenario(
@@ -840,6 +893,36 @@ SCENARIOS = (
         _rigid_body("TAB_COMPONENTS", rate=30.0, speed=5.0),
     ),
     Scenario(
+        "Machinery diagnostics: a cracked shaft run up, Shaft tab",
+        "the breathing crack stepped through the run-up, its waterfall stacked (#689 item 3)",
+        _diagnostics("A cracked shaft run up", "TAB_SHAFT"),
+    ),
+    Scenario(
+        "Frame builder: resonance from rest, Response tab",
+        "the frame stepped live in its modes, member forces colored (#689 item 3)",
+        _frame_builder("Resonance from rest", "TAB_RESPONSE"),
+    ),
+    Scenario(
+        "Substructuring: a step at the tip, Time response tab",
+        "the full chain and its reduction stepped side by side in Python (#689 item 3)",
+        _substructuring_time,
+    ),
+    Scenario(
+        "Signals & spectra: a chirp's spectrogram",
+        "the spectrogram's columns landing as it runs (#689 item 3)",
+        _signals("A chirp's spectrogram", "TAB_SPECTROGRAM"),
+    ),
+    Scenario(
+        "Shock: base isolation, Building tab",
+        "the isolated building stepped through the quake (#689 item 3)",
+        _shock("Base isolation", "TAB_BUILDING"),
+    ),
+    Scenario(
+        "Rotor measurements: a fast run-up, Bode tab",
+        "the run-up's tracking filter and Bode plot as it runs (#689 item 3)",
+        _rotor_measurements("A fast run-up", "TAB_BODE"),
+    ),
+    Scenario(
         "Random vibration: base shake at 100×, PSD tab",
         "the chain shaken live, ~32,000 steps a frame, Welch's blocks landing (#478 Phase 4)",
         _random("TAB_PSD"),
@@ -1022,9 +1105,15 @@ def startup(app_path: str, out: Path) -> list[str]:
     return rows
 
 
+def _med_p95(frames: list[dict[str, str]], column: str) -> str:
+    """`median / 95th percentile` of a column over the frames that have it ("" if none: not a live page)."""
+    values = np.array([float(f[column]) for f in frames if f.get(column)])
+    return f"{np.median(values):.1f} / {np.percentile(values, 95):.1f}" if values.size else ""
+
+
 def summarize(frames: list[dict[str, str]], asked: float) -> str:
     if len(frames) < 2:
-        return f"| {len(frames)} frames | | | | | |"
+        return f"| {len(frames)} frames | | | | | | | |"
     iv = np.array([float(f["interval_ms"]) for f in frames])
     iv = iv[np.isfinite(iv)]
     work = np.array([float(f["work_ms"]) for f in frames])
@@ -1038,6 +1127,7 @@ def summarize(frames: list[dict[str, str]], asked: float) -> str:
         speed = f"{ran:.2f}× of {asked:g}×" if math.isfinite(asked) else f"{ran:.3g}×"
     return (
         f"| {fps:.1f} | {np.median(work):.1f} / {np.percentile(work, 95):.1f} "
+        f"| {_med_p95(frames, 'step_ms')} | {_med_p95(frames, 'draw_ms')} "
         f"| {np.median(paint):.1f} / {np.percentile(paint, 95):.1f} | {late:.0%} | {speed} |"
     )
 
@@ -1134,10 +1224,12 @@ def main() -> int:
         elif r["kind"] == "frame" and current is not None:
             frames.setdefault(current, []).append(r)
     lines += [
-        "Work and paint: median / 95th percentile per frame (ms); late: frames over 25 ms after the last.",
+        "Work and paint: median / 95th percentile per frame (ms); late: frames over 25 ms after the last. Step and"
+        " draw split a live page's work: stepping the model, and its view model and plots' data (blank: not a live"
+        " page).",
         "",
-        "| Scenario | What it measures | fps | Work | Paint | Late | Sim speed |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Scenario | What it measures | fps | Work | Step | Draw | Paint | Late | Sim speed |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for s in picked:
         lines.append(f"| {s.label} | {s.note} " + summarize(frames.get(s.label, []), asked[s.label]))
