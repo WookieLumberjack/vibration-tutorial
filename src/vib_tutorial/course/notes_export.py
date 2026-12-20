@@ -4,7 +4,9 @@
 glossary to `glossary.html` and the contents to `index.html`, with the bundled fonts in `<out>/fonts`. Each page
 is `notes_pages.page_html`'s, made to stand alone by `standalone`:
 
-- an `<eq>`'s image (`eq:` key) becomes its SVG, typeset by `maths.equation_svg` in the theme's text color;
+- an `<eq>`'s image (`eq:` key) becomes its SVG, typeset by `maths.equation_svg` in the theme's text color; or,
+  with `equations="katex"` (#689 item 12, for a web front end), its LaTeX, which KaTeX typesets in the browser
+  (`KATEX`, pinned and loaded by its integrity hash), its plain text shown until it has;
 - a figure (`fig:` name) becomes its SVG, drawn by its figure module in the theme's colors (`style.colors`);
 - a `page:` link becomes a link to that page's file, at the same anchor; a goal's *Try it · Practice it*, which
   sets up the running page, goes, since there's no page to set up, and a recap's problem keeps its title as text;
@@ -15,13 +17,15 @@ None of that needs Qt: `maths`, `figures` and `style` are Qt-free, and a figure'
 widget's (see `notes_pages`), so exporting those loads Qt's libraries without using them. `scripts/export_notes.py`
 runs it.
 
-Working on it: `tests/test_notes_export.py` exports the glossary and a page and checks what they hold;
+Working on it: `tests/test_notes_export.py` exports the glossary and a page and checks what they hold, and runs
+KaTeX (the same build, `tests/vendor/katex`, in QuickJS) over every equation the course loads, so each parses;
 `test_qt_free` imports this module without Qt.
 """
 
 from __future__ import annotations
 
 import html as html_lib
+import json
 import re
 import shutil
 from collections.abc import Sequence
@@ -37,6 +41,13 @@ FIG_IMG = re.compile(r'<img src="fig:([^"]+)"[^>]*>')
 PAGE_LINK = re.compile(r'href="page:([a-z_]+)(#[^"]*)?"')
 # A goal's "Try it · Practice it" (`links.goals`) sets up the running page: with no page, the pair goes.
 GOAL_ACTIONS = re.compile(r' <a href="trial:[^"]*">[^<]*</a> · <a href="practice:[^"]*">[^<]*</a>')
+# KaTeX for the "katex" equations: the build the tests run (tests/vendor/katex), from jsDelivr by its hashes.
+KATEX = "0.19.1"
+KATEX_URL = f"https://cdn.jsdelivr.net/npm/katex@{KATEX}/dist"
+KATEX_JS = "sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE"
+KATEX_CSS = "sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG"
+KATEX_OPTIONS = {"displayMode": True, "throwOnError": False, "strict": "error"}  # a failure shows the LaTeX in red
+EQUATIONS = ("svg", "katex")
 ACTION_LINK = re.compile(r'<a href="(?:trial|practice):[^"]*">(.*?)</a>', re.S)  # a recap's problem: its title
 
 
@@ -63,14 +74,21 @@ def _colours(theme: style.Theme) -> tuple[str, str, str]:
     return theme.text or theme.foreground, theme.base or theme.background, theme.link or theme.mass[0]
 
 
-def standalone(name: str, html: str, theme: style.Theme) -> str:
-    """Page `name`'s notes `html` (`page_html`'s) as a document of its own: see the module."""
+def standalone(name: str, html: str, theme: style.Theme, equations: str = "svg") -> str:
+    """Page `name`'s notes `html` (`page_html`'s) as a document of its own, its equations as SVG or for KaTeX: see
+    the module."""
+    if equations not in EQUATIONS:
+        raise ValueError(f"equations are one of {EQUATIONS}, not {equations!r}")
     text, background, link = _colours(theme)
 
     def equation(m: re.Match[str]) -> str:
         latex = maths.EQUATIONS[m.group(1)]
+        alt = m.group(2) or ""
+        if equations == "katex":
+            tex = html_lib.escape(latex, quote=True)
+            return f'<span class="eq" role="math" aria-label="{alt}" data-tex="{tex}">{alt}</span>'
         svg = maths.equation_svg(latex, TEXT_PX, text)
-        return f'<span class="eq" role="img" aria-label="{m.group(2) or ""}">{svg}</span>'
+        return f'<span class="eq" role="img" aria-label="{alt}">{svg}</span>'
 
     def figure(m: re.Match[str]) -> str:
         draw = figures.build(f"fig:{m.group(1)}")
@@ -83,23 +101,34 @@ def standalone(name: str, html: str, theme: style.Theme) -> str:
     body = PAGE_LINK.sub(lambda m: f'href="{file_name(m.group(1))}{m.group(2) or ""}"', body)
     body = ACTION_LINK.sub(r"\1", GOAL_ACTIONS.sub("", body))
     title = "Glossary of symbols" if name == GLOSSARY else links.title(name)
-    return _document(title, f'<p class="nav"><a href="index.html">Contents</a></p>\n{body}', text, background, link)
+    nav = f'<p class="nav"><a href="index.html">Contents</a></p>\n{body}'
+    return _document(title, nav, text, background, link, katex=equations == "katex" and 'data-tex="' in body)
 
 
-def _document(title: str, body: str, text: str, background: str, link: str) -> str:
+def _katex_head() -> str:
+    """KaTeX's stylesheet and script, by their hashes, and the line that typesets each `.eq` from its LaTeX."""
+    typeset = f"document.querySelectorAll('.eq[data-tex]').forEach(e => katex.render(e.dataset.tex, e, {json.dumps(KATEX_OPTIONS)}))"
+    return f"""<link rel="stylesheet" href="{KATEX_URL}/katex.min.css" integrity="{KATEX_CSS}" crossorigin="anonymous">
+<script defer src="{KATEX_URL}/katex.min.js" integrity="{KATEX_JS}" crossorigin="anonymous"
+ onload="{html_lib.escape(typeset, quote=True)}"></script>
+<style>.eq[data-tex] {{ display: block; text-align: center; margin: 0.5em 0; }}</style>
+"""
+
+
+def _document(title: str, body: str, text: str, background: str, link: str, katex: bool = False) -> str:
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html_lib.escape(title)}</title>
-<style>
+{_katex_head() if katex else ""}<style>
 {_font_faces()}
 body {{ font-family: 'IBM Plex Sans', sans-serif; font-size: {TEXT_PX}px; line-height: 1.5; color: {text};
        background: {background}; max-width: 760px; margin: 0 auto; padding: 16px; }}
 a {{ color: {link}; }}
 .m {{ font-size: {maths.INLINE_SIZE}em; }}
-.eq svg, .fig svg {{ max-width: 100%; height: auto; }}
+.eq > svg, .fig > svg {{ max-width: 100%; height: auto; }}  /* not KaTeX's own: its radicals are SVGs */
 .fig {{ display: block; text-align: center; }}
 table {{ border-collapse: collapse; }}
 td, th {{ padding: 2px 8px; vertical-align: top; }}
@@ -129,9 +158,9 @@ def contents(theme: style.Theme) -> str:
     return _document("Vibration tutorial: the notes", "\n".join(parts), text, background, link)
 
 
-def export(out: Path, theme: str = "Light", pages: Sequence[str] | None = None) -> list[Path]:
+def export(out: Path, theme: str = "Light", pages: Sequence[str] | None = None, equations: str = "svg") -> list[Path]:
     """Write the notes of `pages` (every page and the glossary when None) to `out` as static HTML (see the
-    module), drawn in `theme`; returns the files written."""
+    module), drawn in `theme`, the equations as SVG or for KaTeX (`equations`); returns the files written."""
     out.mkdir(parents=True, exist_ok=True)
     shutil.copytree(FONTS, out / "fonts", dirs_exist_ok=True)
     names = [GLOSSARY, *links.order()] if pages is None else list(pages)
@@ -142,7 +171,7 @@ def export(out: Path, theme: str = "Light", pages: Sequence[str] | None = None) 
         written = []
         for name in names:
             path = out / file_name(name)
-            path.write_text(standalone(name, page_html(name), chosen), encoding="utf-8")
+            path.write_text(standalone(name, page_html(name), chosen, equations), encoding="utf-8")
             written.append(path)
         index = out / "index.html"
         index.write_text(contents(chosen), encoding="utf-8")

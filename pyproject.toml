@@ -52,6 +52,7 @@ dev = [
     "pillow>=11.0",  # scripts/readme_screenshots.py: 256-colour PNGs
     "pytest>=9.1.1",
     "pytest-timeout>=2.4.0",
+    "quickjs>=1.19.4",  # runs KaTeX in the tests: every equation must parse (test_notes_export)
     "pytest-xdist>=3.8.0",
     "ruff>=0.17.3",
 ]
