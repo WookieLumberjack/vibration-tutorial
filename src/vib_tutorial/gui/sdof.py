@@ -14,16 +14,19 @@ change with the change marked. Right: the Frequency response the reader builds b
 Loop & loss (the hysteresis loop the run draws, beside each law's, and their loss factors), the Poles (drag them:
 k and c follow) with the phase plane, and the Theory.
 
-What the page shows is `view_models/sdof.py`'s and, for the laws' panels, `view_models/damping.py`'s; its trials,
+Its run, recorder, sweep and scrub, and their rules, are `view_models/sdof_session.SdofSession`'s (no Qt, #689 item
+10): the widget binds its controls and draws. What the page shows is `view_models/sdof.py`'s and, for the laws' panels, `view_models/damping.py`'s; its trials,
 problems, tips and notes are `sdof_trials.py`'s and `damping_trials.py`'s (no Qt). The controls are bound to the
 state (`SdofTrial`) by `bindings.Bindings`, so Defaults round-trips by construction.
 
 Working on it: `tests/test_sdof_page.py` (the page live: pluck, grips, a change mid-run, the recorder, the sweep,
 predictions after play, the drawn body's grips, a law changed mid-run, the ghost, the loop's energy, friction
-sticking), `test_live_parts.py` (the Qt-free parts, the laws' physics), `test_readiness.py`.
+sticking), `test_sessions.py` (its session with no Qt), `test_live_parts.py` (the Qt-free parts, the laws' physics), `test_readiness.py`.
 """
 
 from __future__ import annotations
+
+import dataclasses
 
 import numpy as np
 import pyqtgraph as pg
@@ -40,6 +43,7 @@ from ..view_models.free_body import ArrowScale, one_mass
 from ..view_models.grips import Grip
 from ..view_models.live_mass import COL, UNBALANCE, LiveMass, ring_down
 from ..view_models.sdof import SdofTrial
+from ..view_models.sdof_session import PEAK_SECONDS, SdofSession
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
 from . import coalesce
@@ -72,8 +76,6 @@ DRIVE_TEXTS = (  # the drive's button, off and on: a force, an unbalance
     ("Apply force", "Force on: click to stop"),
     ("Spin the unbalance", "Unbalance spinning: click to stop"),
 )
-PEAK_SECONDS = 3.0  # the body's scale fits the largest swing this recent
-MEASURE_EVERY = 0.2  # s of run between the recorder's looks
 GRIPS = {
     "mass": Grip("mass", 0.01, 1e4, per=0.4),
     "stiffness": Grip("stiffness", 0.01, 1e8, per=0.3),
@@ -129,20 +131,40 @@ class SdofPage(QtWidgets.QWidget, LivePage):
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
+    # The session's parts, as the page's (LivePage and the tests read them here)
+    @property
+    def live(self) -> LiveMass:
+        return self.session.live
+
+    @property
+    def ghost(self) -> LiveMass:
+        return self.session.ghost
+
+    @property
+    def recorder(self) -> rec.Recorder:
+        return self.session.recorder
+
+    @property
+    def sweep(self) -> rec.Sweep | None:
+        return self.session.sweep
+
+    @property  # LivePage's attribute, kept by the session here
+    def _handled_at(self) -> float | None:
+        return self.session.handled_at
+
+    @_handled_at.setter
+    def _handled_at(self, t: float | None) -> None:
+        self.session.handled_at = t
+
     def transport(self) -> Transport:
         return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        self.live = LiveMass()
-        self.ghost = LiveMass()  # the viscous mass, beside it under another law
-        self.recorder = rec.Recorder()
-        self.sweep: rec.Sweep | None = None
+        self.session = SdofSession()  # the run, the recorder and the sweep, and their rules (no Qt)
         self.running = False
         self.arrows = ArrowScale(room=1.0)
-        self._handled_at: float | None = None  # the run's time at the reader's first change since the last setup
         self._grip_start = 0.0
-        self._measured_at = -1.0
         self._pole_held: complex | None = None  # the pole not being dragged, while one is
         self._budget = Budget()
         self.bindings = Bindings(SdofTrial, self)
@@ -443,20 +465,17 @@ class SdofPage(QtWidgets.QWidget, LivePage):
         if t.tune:
             set_quietly(self.freq, view.drive_freq(t))
         self._on_kind()
-        self.recorder.clear()
-        self._stop_sweep()
+        set_quietly(self.sweep_button, False)
+        # from rest, plucked if it says (the pluck and the sweep are the trial's, not a control's)
+        go = self.session.setup(dataclasses.replace(self.practice_state(), x0_mm=t.x0_mm, sweep=t.sweep))
         self._push_params()
-        self.reset()
-        self._handled_at = None
+        self._at_rest()
         self.trials.show_note(t.note)
         if t.x0_mm:
             self.body.start_pluck(1e-3 * t.x0_mm)
-            for live in (self.live, self.ghost):
-                live.hold(1e-3 * t.x0_mm)
-                live.let_go()
         if t.sweep:
             self.sweep_button.setChecked(True)  # starts the sweep (and the drive)
-        if t.x0_mm or t.drive or t.sweep:
+        if go:
             self._run(True)
         self._draw_tab()
 
@@ -484,8 +503,7 @@ class SdofPage(QtWidgets.QWidget, LivePage):
     _sweeping_now = False  # the sweep, not the reader, is moving the frequency
 
     def _handled(self) -> None:
-        if self._handled_at is None:
-            self._handled_at = self.live.t
+        self.session.handled()
 
     def _on_kind(self) -> None:
         unbalance = self.kind.currentIndex() == UNBALANCE
@@ -507,7 +525,6 @@ class SdofPage(QtWidgets.QWidget, LivePage):
             label = self.oscillator_box.label(widget) if widget is not self.ghost_on else None
             if label is not None:
                 label.setVisible(shown)
-        self.ghost.set_params(view.viscous(state))
         self.body.set_values(
             state.mass,
             state.stiffness,
@@ -521,11 +538,7 @@ class SdofPage(QtWidgets.QWidget, LivePage):
             self._draw_tab()  # running, the next frame draws it
 
     def _push_drive(self) -> None:
-        state = self.practice_state()
-        d = view.drive(state)
-        for live in (self.live, self.ghost):
-            live.set_drive(d)
-        self.live.set_params(view.params(state))  # the hysteretic stand-in's c follows the drive
+        self.session.push(self.practice_state())  # a live change; the hysteretic stand-in's c follows the drive
         self._draw_frf()
 
     def tune_to_natural(self) -> None:
@@ -533,20 +546,14 @@ class SdofPage(QtWidgets.QWidget, LivePage):
 
     def _on_grabbed(self) -> None:
         self.scrub.hide()
-        self._handled()
-        self.body.start_pluck(self.live.x)
-        x = self.live.x
-        for live in (self.live, self.ghost):
-            live.hold(x)
+        self.body.start_pluck(self.session.grab())
 
     def _on_pulled(self, x: float) -> None:
-        for live in (self.live, self.ghost):
-            live.hold(x)
+        self.session.pull(x)
         self._draw_body()
 
     def _on_let_go(self) -> None:
-        for live in (self.live, self.ghost):
-            live.let_go()
+        self.session.let_go()
         if not self.running:
             self._run(True)  # a pluck sets it going
 
@@ -596,7 +603,7 @@ class SdofPage(QtWidgets.QWidget, LivePage):
 
     # ------------------------------------------------------------- the run
     def _held(self) -> bool:
-        return self.live.held is not None
+        return self.session.held
 
     def _run(self, on: bool) -> None:
         self.run_button.set_running(on)
@@ -604,49 +611,41 @@ class SdofPage(QtWidgets.QWidget, LivePage):
 
     def reset(self) -> None:
         """Back to rest at t = 0, waiting for Start; the measured points kept."""
-        for live in (self.live, self.ghost):
-            live.reset()
+        self.session.reset()
+        self._at_rest()
+
+    def _at_rest(self) -> None:
+        """The widgets as the session is back at rest: waiting for Start, the arrows' scale and the scrub reset."""
         self.arrows.reset()
-        self._measured_at = -1.0
         self.scrub.hide()
         self.running = False
         self.run_button.rest()
         if self.sweep is not None:
-            self.sweep = rec.Sweep(self.sweep.freqs)
             self._set_sweep_freq()
         self._draw_live()
 
     def _advance(self, duration: float) -> None:
         """The mass on by `duration`, and the ghost to its time (it runs whatever the law: it's cheap, and so
         it's in step when shown)."""
-        self.live.advance(duration)
-        self.ghost.advance(self.live.t - self.ghost.t)
+        self.session.advance(duration)
 
     # ------------------------------------------------------------- the recorder
     def _measure(self) -> None:
-        """Land a point if the driven swing is steady (every MEASURE_EVERY s of run), and step a sweep on."""
-        live = self.live
-        if not live.drive.on or live.held is not None or live.t - self._measured_at < MEASURE_EVERY:
-            return
-        self._measured_at = live.t
-        t, y = live.record.window(2.5 * rec.PERIODS / live.drive.freq_hz)
-        m = rec.measure(t, y[:, COL["x"]], y[:, COL["f"]], live.drive.freq_hz, since=live.changed_at)
-        if m is None or self.recorder.land(m, self._key()) is None:
+        """Land a point if the driven swing is steady (the session's rule), and step a sweep on."""
+        m = self.session.measure(self._key())
+        if m is None:
             return
         self._draw_frf()
-        if self.sweep is not None:
-            if self.sweep.landed() is None:
-                self._stop_sweep()
-            else:
-                self._set_sweep_freq()
+        if m.ended:
+            self._stop_sweep()
+        elif m.next_hz is not None:
+            self._set_sweep_freq()
 
     def _on_sweep(self, on: bool) -> None:
         if not on:
-            self.sweep = None
+            self.session.stop_sweep()
             return
-        o = view.oscillator(self.practice_state())
-        s = self.practice_state()
-        self.sweep = rec.Sweep(rec.sweep_frequencies(o.natural_hz, o.zeta, s.sweep_points, s.sweep_from, s.sweep_to))
+        self.session.start_sweep(self.practice_state())
         if not self.drive_on.isChecked():
             set_quietly(self.drive_on, True)
         self._set_sweep_freq()
@@ -664,7 +663,7 @@ class SdofPage(QtWidgets.QWidget, LivePage):
         self._push_drive()
 
     def _stop_sweep(self) -> None:
-        self.sweep = None
+        self.session.stop_sweep()
         set_quietly(self.sweep_button, False)
 
     def clear_points(self) -> None:
@@ -673,18 +672,13 @@ class SdofPage(QtWidgets.QWidget, LivePage):
 
     # ------------------------------------------------------------- scrubbing
     def _on_scrubbed(self, t: float) -> None:
-        r = self.live.record
-        ts = r.t[: r.size]
-        x, v, f = (float(np.interp(t, ts, r.y[: r.size, COL[c]])) for c in ("x", "v", "f"))
+        s = self.session.scrub(t, self._ghosted())
         p = self.live.params
-        g = self.ghost.record
-        ghost = float(np.interp(t, g.t[: g.size], g.y[: g.size, COL["x"]])) if self._ghosted() and g.size else None
-        recent = r.y[: r.size, COL["x"]][(ts >= t - PEAK_SECONDS) & (ts <= t)]  # the swing then, not at the pause
-        self.body.fit(max(float(np.abs(recent).max()) if recent.size else 0.0, abs(x)), at_once=True)
-        self.body.show(x, ghost)
-        self.forces.show(one_mass(p.stiffness, p.damping, x, v, f, scale=self.arrows, t=t))
-        self.plane_now.setPos(x, v / view.oscillator(self.practice_state()).omega_n)
-        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
+        self.body.fit(s.swing, at_once=True)
+        self.body.show(s.x, s.ghost)
+        self.forces.show(one_mass(p.stiffness, p.damping, s.x, s.v, s.f, scale=self.arrows, t=t))
+        self.plane_now.setPos(s.x, s.v / view.oscillator(self.practice_state()).omega_n)
+        self.clock.setText(s.clock)
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:

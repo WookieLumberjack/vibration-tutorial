@@ -9,18 +9,18 @@ run with its Tap, the disk's whirl against time with each change marked, and wha
 Stability (each tap's ζ against the speed it rang at; the modes' ζ and the onset asked for), Waterfall (the
 disk's full spectra from the run) and the Theory.
 
+Its rotor, run and their rules (a preset's change, the whole step, the restart) are
+`view_models/stability_session.StabilitySession`'s (no Qt, #689 item 10); the widget binds its controls and draws.
 The model is `view_models/live_rotor.LiveRotor`, the Jeffcott page's, with its waterfall fed and its trip set
 (`stability_trials.TRIP`): past its onset a whirl grows until the run trips, and Start then runs it again from
 rest. Each panel is `view_models/stability.py`'s, the body, the forces and the strip `view_models/jeffcott.py`'s.
 The trials, problems and notes are `course/stability_trials.py`'s.
 
 Working on it: `tests/test_stability_page.py` drives it (a trial, a live change, a tap landing its ζ, the trip,
-the waterfall); `tests/test_live_stability.py` the model and the panels.
+the waterfall); `tests/test_sessions.py` its session with no Qt; `tests/test_live_stability.py` the model and the panels.
 """
 
 from __future__ import annotations
-
-import dataclasses
 
 import numpy as np
 import pyqtgraph as pg
@@ -29,7 +29,7 @@ from PySide6 import QtCore, QtWidgets
 from ..core.rotor import RotorSystem
 from ..core.stepping import Budget
 from ..course.stability_trials import NOTES_HTML as NOTES_HTML
-from ..course.stability_trials import PLAYBACK, PRESETS, TAB_STABILITY, TAB_WATERFALL, TRIP, StabilityTrial
+from ..course.stability_trials import PLAYBACK, PRESETS, TAB_STABILITY, TAB_WATERFALL, StabilityTrial
 from ..course.stability_trials import PROBLEMS as PROBLEMS
 from ..course.stability_trials import TRIALS as TRIALS
 from ..course.style import colors
@@ -37,6 +37,7 @@ from ..view_models import jeffcott as body_view
 from ..view_models import stability as view
 from ..view_models.free_body import ArrowScale
 from ..view_models.live_rotor import LiveRotor
+from ..view_models.stability_session import StabilitySession, boxes_note
 from ..view_models.text import number as sig
 from . import coalesce
 from .bindings import Bindings
@@ -109,20 +110,31 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
 
     follows_chain = False  # MainWindow: this page has its own model, not the chain
 
+    # The session's parts, as the page's (LivePage and the tests read them here)
+    @property
+    def live(self) -> LiveRotor:
+        return self.session.live
+
+    @property
+    def system(self) -> RotorSystem:
+        return self.session.system
+
+    @property  # LivePage's attribute, kept by the session here
+    def _handled_at(self) -> float | None:
+        return self.session.handled_at
+
+    @_handled_at.setter
+    def _handled_at(self, t: float | None) -> None:
+        self.session.handled_at = t
+
     def transport(self) -> Transport:
         return Transport(self.run_button, self.reset_button, self.speed, self.clock)
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
-        first = TRIALS[0]
-        self._loaded: StabilityTrial = first  # the setup the rotor came from (its fields the boxes don't show)
-        self.system: RotorSystem = first.system()
-        self.live = LiveRotor(self.system, 0.0)
-        self.live.trip = TRIP
-        self.live.watch_spectra()
+        self.session = StabilitySession(TRIALS[0])  # the rotor and its run, and their rules (no Qt)
         self.running = False
         self.arrows = ArrowScale(room=1.0)
-        self._handled_at: float | None = None
         self._frames = 0
         self._budget = Budget()
         self._theory: tuple[object, view.StabilityView] | None = None  # kept with the rotor and speeds it's for
@@ -273,15 +285,13 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
             box.valueChanged.connect(self._on_box)
 
         self.loop = FrameLoop(self, "Rotor stability", self._tick, self._runs, self._sim_t)
-        self._apply(first)
+        self._apply(TRIALS[0])
         self.apply_theme()
 
     # ------------------------------------------------------------- the state
     def practice_state(self) -> StabilityTrial:
         """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
-        state = self.bindings.read(dataclasses.replace(self._loaded, name="", note="", predict=None, rotor=None))
-        own = state.system()
-        return dataclasses.replace(state, rotor=None if self.system == own else self.system)
+        return self.session.state(self.bindings.read(self.session.blank()))
 
     def load_trial(self, index: int) -> None:
         self.apply_trial(TRIALS[index])
@@ -297,13 +307,7 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
         self._run(True)
 
     def _apply(self, t: StabilityTrial) -> None:
-        self._loaded = t
-        self.system = t.system()
-        self._set_elements()
-        self.bindings.write(dataclasses.replace(t, target_rpm=t.running_rpm()))
-        self._handled_at = None
-        self._show_boxes()
-        self._start()
+        self._show_state(self.session.load(t))
 
     def _state(self) -> StabilityTrial:
         return self.practice_state()
@@ -320,18 +324,18 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
         self._handled()
         state = self._state()
         if field == "target_rpm":
-            self.live.set_speed(state.running_rpm())
+            self.session.set_speed(state)
             self._draw_all()
             return
         if field == "preset":
-            fresh = StabilityTrial(preset=state.preset)
-            keep = {f: getattr(state, f) for f in ("tab", "theory", "log")}
-            self._loaded = dataclasses.replace(fresh, **keep, playback=state.playback)
-            self.system = fresh.system()
-            self._set_elements()
-            self.bindings.write(dataclasses.replace(self._loaded, target_rpm=fresh.running_rpm()))
-            self._show_boxes()
-            self._start()
+            self._show_state(self.session.preset(state))
+
+    def _show_state(self, shown: StabilityTrial) -> None:
+        """The controls to the session's new rotor and state, and the run drawn from rest."""
+        self._set_elements()
+        self.bindings.write(shown)
+        self._show_boxes()
+        self._started()
 
     def _set_elements(self) -> None:
         """The parts that can be picked, for the rotor now (the ring only when it has one)."""
@@ -346,47 +350,34 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
         self.element.blockSignals(False)
 
     def _handled(self) -> None:
-        if self._handled_at is None:
-            self._handled_at = self.live.t
+        self.session.handled()
 
     def _on_picked(self, part: int) -> None:
         self.element.setCurrentIndex(PICKED[part])
 
     def _on_box(self, _value: float) -> None:
         which = self.boxes.index(self.sender())  # type: ignore[arg-type]
-        self._handled()
-        self._set_system(view.edited(self.system, self.element.currentIndex(), which, self.boxes[which].value()))
-
-    def _set_system(self, system: RotorSystem) -> None:
-        """A change as it runs: the motion carries on."""
-        if system == self.system:
-            return
-        self.system = system
-        self.live.set_system(system)
-        self.view.set_system(system)
-        self._draw_all()
+        if self.session.edit(self.element.currentIndex(), which, self.boxes[which].value()):  # the motion carries on
+            self.view.set_system(self.system)
+            self._draw_all()
 
     def _on_pushed(self, dx: float, dy: float) -> None:
-        self._handled()
-        self.live.hand(body_view.hand_force(self.system, complex(dx, dy)))
+        self.session.push(dx, dy)
 
     def _on_let_go(self) -> None:
-        self.live.hand(0j)
+        self.session.let_go()
         self._draw_all()
 
     def _advance(self, duration: float) -> None:
-        """On by `duration` s; a slice under half the simulator's step rounds to none, so it takes one whole step
-        (else a test's `step` would ask for the same remainder for ever)."""
-        if not self.live.advance(duration) and not self.live.tripped:
-            self.live.advance(self.live.sim.step_size())
+        """On by `duration` s (the session's whole-step rule)."""
+        self.session.advance(duration)
 
     def _held(self) -> bool:
         """A grip held, or the run tripped: a test's step stops there."""
         return self.view.held or self.live.tripped
 
     def tap(self) -> None:
-        self._handled()
-        self.live.tap()
+        self.session.tap()
 
     def clear_points(self) -> None:
         self.live.clear_rings()
@@ -413,20 +404,11 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
             label.setToolTip(spec.tip)
             box.setAccessibleName(spec.label.rstrip(":"))
         self.form.setRowVisible(self.info, not specs)
-        self.info.setText(
-            "Plain journal bearings: their oil film's stiffness and damping come from the speed and the load, "
-            "not from boxes (the Bearings page, later, opens them up)."
-            if not specs
-            else ""
-        )
+        self.info.setText(boxes_note(specs))
 
     # ------------------------------------------------------------- the run
-    def _start(self) -> None:
-        """From rest as the controls say (running if it was; held there if not)."""
-        state = self._state()
-        self.live.set_ramp(state.ramp)
-        self.live.start(self.system, 0.0)
-        self.live.set_speed(state.running_rpm())
+    def _started(self) -> None:
+        """The run just started from rest (running if it was; held there if not): its view drawn."""
         self.view.set_system(self.system)
         self.view.show_heavy = True
         self.arrows.reset()
@@ -438,8 +420,9 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
         self._on_run(on)
 
     def _resumed(self) -> None:
-        if self.live.tripped:  # tripped: Start runs it again from rest, the points kept
-            self._restart()
+        if self.session.resume(self._state()):  # tripped: Start runs it again from rest, the points kept
+            self._started()
+            self._draw_tab()
 
     def reset(self) -> None:
         """From rest again, held there until started; the points kept."""
@@ -449,18 +432,16 @@ class StabilityPage(QtWidgets.QWidget, LivePage):
         self._restart()
 
     def _restart(self) -> None:
-        sweeps, decays = list(self.live.sweeps), list(self.live.decays)
-        self._start()
-        self.live.sweeps[:0] = sweeps
-        self.live.decays[:0] = decays
+        self.session.restart(self._state())
+        self._started()
         self._draw_tab()
 
     def frame_context(self) -> str:
-        return f"{self.preset.currentText()}, {sig(self.live.rpm, 4)} rpm"
+        return self.session.context(self.preset.currentText())
 
     def _on_scrubbed(self, t: float) -> None:
         self._draw_body(t)
-        self.clock.setText(f"t = {sig(t, 4)} s (paused at {sig(self.live.t, 4)} s)")
+        self.clock.setText(self.session.clock(t))
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
