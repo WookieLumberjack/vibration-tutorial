@@ -6,9 +6,10 @@
 <a href="page:rotor_builder_page#pedestals">Pedestals</a>
 </before>
 <goals page="rotor_measurements_page">
-<li trial="2" problem="sweep">see a run-up read a critical late and a coast-down early, and why;</li>
-<li trial="4" problem="rotate">see how probes at 45° read a split critical, and work any direction from two;</li>
-<li trial="7" problem="af">tell a bowed shaft from an unbalanced one by its slow roll, and fit a critical's damping.</li>
+<li trial="1" problem="sweep">run one mode through its critical quickly and slowly, and see a run-up peak late and a coast-down early, lower than the steady peak, and why;</li>
+<li trial="5">see the same on a rotor's critical, and what it does to a fit;</li>
+<li trial="7" problem="rotate">see how probes at 45° read a split critical, and work any direction from two;</li>
+<li trial="10" problem="af">tell a bowed shaft from an unbalanced one by its slow roll, and fit a critical's damping.</li>
 </goals>
 <h3><a name="rotor-measurements"></a>Measuring a rotor</h3>
 <p>A machine's rotor isn't hammered. It is run up through its critical speeds and coasted down, its own unbalance
@@ -19,6 +20,15 @@ at a radius nobody knows, and finding it is what the measurement is often for. T
 and their damping from what the sensors read, as the <a href="page:test_page#extraction">Virtual modal test</a>
 fits a chain's modes, but along the speed rather than the frequency, and with the force unknown, as in
 <a href="page:oma_page#oma">Operational modal analysis</a>.</p>
+<p>The page opens on a <b>single mode</b>, before any rotor: one critical on its own, whose natural frequency
+and damping you set, so that what a run does to a resonance shows with nothing else in the way. It is a rotor
+too, built so that it has only one mode to drive: a short, stiff, light shaft with one thin disk at its middle, on
+two identical spring bearings, the same stiffness up and sideways. Its unbalance, at the middle, drives the disk
+bouncing on the bearings' springs and nothing else; the bearings' stiffness and damping are tuned until the
+model's own mode has the frequency and damping asked for. It runs to twice its critical and back, read by a
+vertical and a horizontal probe at each bearing, which read the same: the whirl is a circle. In place of its
+unbalance a <b>constant force</b> turning with the shaft can drive it (<a href="#forcing">below</a>).
+<i>Measure</i> switches to the Rotor builder's rotor.</p>
 <p>The rotor is the builder's: whatever it holds, if it can be run up here. That needs a bearing for the probes,
 a critical speed below the top speed that an unbalance drives (a forward or straight-line whirl, damped less than
 critically), and no whirl growing by itself anywhere up to the top (the
@@ -112,6 +122,12 @@ the steady peak, wider, and followed by beating as the free whirl built up at th
 force that has moved on. Read as if steady, such a run gives a critical too high going up and too low coming down,
 and too much damping both ways; the mean of the two legs is closer than either. A lightly damped critical is the
 hardest to run through slowly enough: its band is narrow and its build-up long, both by <m>ζ</m>.</p>
+<p>The single mode shows the ratio at work. At 3000 rpm and <m>ζ</m> = 2 %, <m>2ζ²ω<sub>n</sub>²</m> is
+79 rad/s². Run up at 50 rpm/s (<m>Ω̇</m> = 5.2 rad/s²) the ratio is 15 and the run peaks at 99 % of the steady
+peak, 0.5 % late; at 500 rpm/s it is 1.5, and the peak is 88 % of the steady one, 3 % late; at 2000 rpm/s it is
+0.38, and the peak is 70 %, 8 % late going up and 7 % early coming down. Damped 10 %, the same 2000 rpm/s ramp
+gives a ratio of 9.4, twenty-five times larger by <m>ζ</m>², and the run peaks at the full steady height: the
+ramp is the same, but the mode builds up five times faster.</p>
 
 <h3><a name="forcing"></a>Unbalance, bow and runout</h3>
 <p>Two things drive the rotor, and one only seems to. The <b>unbalance</b> <m>U</m> at the disks pulls with
@@ -123,6 +139,16 @@ unbalance's oppose, and at the speed where they match, the response nulls, its p
 critical. <b>Runout</b> drives nothing: it is the shaft's surface under the probe out of round, or a spot of other
 material that reads differently (<i>electrical</i> runout), read as motion though nothing moves. It turns with the
 shaft, so its 1X reading is the same at every speed.</p>
+<p>The single mode can be driven by a <b>constant force</b> <m>F</m> in place of its unbalance, turning with
+the shaft: the same size at every speed, as a bow's push is, but with nothing to read at slow roll but its
+effect. The two drives' steady responses differ only by <m>Ω</m>²: the unbalance's is the frequency response
+times <m>UΩ</m>², the force's the frequency response times <m>F</m>. So at slow roll the force holds the shaft
+over by its static deflection <m>F/k</m> and the unbalance does next to nothing; through the critical both are
+amplified by about 1/(2<m>ζ</m>); well above it the force's response falls away, while the unbalance's tends to
+<m>U/m</m>, the disk whirling about its own center of mass. Each is sized here for the same steady peak, so at
+slow roll the force reads 2 µm, the static deflection, and at the top speed 0.67 µm, a third of it, where the
+unbalance reads 2.7 µm. Which of the two drives a machine is what weighting a fit by <m>Ω</m>² assumes
+(<a href="#fits">below</a>).</p>
 <p><b>Slow-roll compensation</b> subtracts each sensor's slow-roll vector, what it read before the run, from every
 vector. That takes off the runout, and the bow's reading at slow roll; it doesn't take off the bow's push, whose
 response grows through the critical like any other. Compensated, the vectors start from zero, as an unbalance's
@@ -250,16 +276,18 @@ each other and with the rotor.</li>
 </ol>
 
 <h3><a name="try-it"></a>Things to try</h3>
-<p>Each of these loads its rotor into the Rotor builder and runs it; the predictions come after you've played.</p>
+<p>The first three run the single mode; the rest each load their rotor into the Rotor builder and run it. The
+predictions come after you've played.</p>
 <!--TRIALS-->
 <takeaways>
 <li>The force is unknown, but its form isn't: over Ω² an unbalance's response is a frequency response times a constant, so its poles and shapes can be fitted.</li>
-<li>A run is not a steady state: when the ramp crosses the half-power band faster than the response builds up, a run-up reads a critical late and too damped, a coast-down early; the mean of the two comes closer.</li>
+<li>A run is not a steady state: when the ramp crosses the half-power band faster than the response builds up, a run-up reads a critical late and too damped, a coast-down early; the mean of the two comes closer. One mode shows it best: what counts is the ramp against 2ζ²ω<sub>n</sub>², so more damping runs closer to the steady curve.</li>
+<li>An unbalance and a constant force differ by Ω²: the force reads its static deflection at slow roll and fades above the critical, the unbalance reads nothing at slow roll and tends to U/m above.</li>
 <li>A probe reads the motion along its axis: two at right angles give the orbit and any other direction; at 45° both see both halves of a split critical.</li>
 <li>Phase as a lag or a lead doesn't change a fit, so long as the data and the model agree; LSCF's model in iΩ is where it would.</li>
 <li>Modeled at its ramp and read by its tracker, a run gives the critical's own speed and damping: the swept fit doesn't need the run to be slow.</li>
 <li>Slow roll shows what isn't vibration: runout, and a bow's reading. Compensating takes those off, not the bow's push.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>meas_probe builder_pedestal rotor_xy meas_vector phi_turn Omega_spin omega_n one_x meas_filter meas_speed meas_times meas_swept zeta U_unbalance bow H builder_af lambda MAC</notation>
+<notation>m mt_F meas_probe builder_pedestal rotor_xy meas_vector phi_turn Omega_spin omega_n one_x meas_filter meas_speed meas_times meas_swept zeta U_unbalance bow H builder_af lambda MAC</notation>
 <reading>api-684 lewis-1932 bently-hatch friswell-rotating di-lorenzo-2017</reading>
