@@ -16,7 +16,8 @@ The cases:
   stiffened while it rings, then driven; and plucked against friction (stick–slip).
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
-  speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); an `AsymmetryChart` grid.
+  speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
+  (M, C, K, H, G, J) and its state matrix at 1580 rpm, from which `native/models` builds its own; an `AsymmetryChart` grid.
 
 A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
 
@@ -204,6 +205,27 @@ def asymmetric_shaft() -> dict:
             "inputs": {**given, "omega": speed / RPM},
             "outputs": plain(whirl_modes(system, speed / RPM)),
         }
+    # The rotating frame's matrices, for a port that builds A_r(Ω) from them (native/models' cargo test): this
+    # rotor's damping and stiffness don't change with the speed (no oil film), so M, C, K(φ = 0), H (K + ΩH) and G
+    # are all it takes, with J turning each plane pair
+    from vib_tutorial.core.rotor_modes import _turn, rotating_state_matrix
+
+    M, _, G, _ = system._matrices
+    K0 = system.stiffness_at(0.0, 0.0)
+    assert np.array_equal(system.damping(1.0), system.damping(0.0)), "a film: C would change with the speed"
+    cases["rotating frame"] = {
+        "inputs": {
+            **given,
+            "M": plain(M),
+            "C": plain(system.damping(0.0)),
+            "K": plain(K0),
+            "H": plain(system.stiffness_at(1.0, 0.0) - K0),
+            "G": plain(G),
+            "J": plain(_turn(system)),
+            "omega": 1580.0 / RPM,
+        },
+        "outputs": {"A": plain(rotating_state_matrix(system, 1580.0 / RPM))},
+    }
     chart = AsymmetryChart(system, top / RPM, n_deltas=11, n_speeds=31).run()
     cases["AsymmetryChart"] = {
         "inputs": {**given, "omega_max": top / RPM, "delta_max": 0.5, "n_deltas": 11, "n_speeds": 31},

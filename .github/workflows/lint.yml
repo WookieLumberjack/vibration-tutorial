@@ -1,5 +1,6 @@
 # Style checks on every push and pull request: ruff (lint and format) and mypy on the Python, rustfmt
-# and clippy on the Rust kernels. Quick, and separate from the release builds and their tests.
+# and clippy on the Rust kernels and models (and their tests and wasm builds). Quick, and separate from the
+# release builds and their tests.
 name: Lint
 
 on:
@@ -57,3 +58,16 @@ jobs:
 
       - name: kernels for WebAssembly
         run: cargo build -p vib-kernels --target wasm32-unknown-unknown
+
+      # The spike's models (#689): checked against the Python's golden fixtures (tests/golden/), and their
+      # WebAssembly build held to a size budget (examples/size.rs calls the eigensolver, the largest part: 355 KB
+      # on 2026-12-20).
+      - name: models' tests
+        run: cargo test -p vib-models
+
+      - name: models for WebAssembly, within its size
+        run: |
+          cargo build -p vib-models --release --target wasm32-unknown-unknown --example size
+          size=$(stat -c %s target/wasm32-unknown-unknown/release/examples/size.wasm)
+          echo "size.wasm: $size bytes (budget 600000)"
+          test "$size" -le 600000

@@ -467,6 +467,10 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
   same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already
   builds for `wasm32-unknown-unknown`, so a front end could call it directly instead.
+- **The models crate.** `native/models/` (`vib-models`, plain Rust on faer, #689) holds models a Rust or WebAssembly
+  front end would run whole: so far the asymmetric shaft's rotating frame (its state matrix, growth rate and onset).
+  The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its
+  wasm build to a size budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.
 
