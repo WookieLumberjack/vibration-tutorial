@@ -7,8 +7,9 @@ Measuring a structure's modes, with and without the force, correcting a model wi
 The pages in the order the app's tabs take them.
 
 - [Virtual modal test](#virtual-modal-test): measuring the FRF from force and response signals, and fitting modes
-- [Model updating](#model-updating): comparing a model with a test, and correcting it
 - [Operational modal analysis](#operational-modal-analysis): the modes from the responses alone, the forces unknown
+- [Rotor measurements](#rotor-measurements): a rotor run up and coasted down, measured by probes at its bearings: its criticals and damping fitted
+- [Model updating](#model-updating): comparing a model with a test, and correcting it
 - [Test planning](#test-planning): where to put the sensors, and what the structure does as it runs
 - [Variability & localization](#variability--localization): scatter in the chain's properties by Monte Carlo, and modes localized in a mistuned ring of blades
 
@@ -58,49 +59,6 @@ exact modes:
 ![Stabilization diagram of a hammer test with 20 % noise on the force: modes 1 and 2 stand in stable columns and are picked automatically; modes 3 and 4 scatter](images/modal_extraction.png)
 
 ![Modes tab of the chain with one 20 N·s/m damper at the base: every shape found with a MAC of 1; mode 3's entries spread off their best-fit line, MPC 0.2 and MPD 28.8°](images/modal_test_complex.png)
-
-## Model updating
-
-The **Model updating** page drives two chains side by side: the structure, the Simulation page's chain as
-tested, and a model of it with errors in it. In practice the errors are unknown; here they are set, so you can
-check what the correlation says against what is actually wrong. It opens with the model's k3 30 % too stiff.
-
-- **The two chains** are driven by the same sine on m1, at the frequency of the test mode you pick: the
-  structure at its resonance, a quarter period behind the force, the model ahead or behind it as its mode is
-  above or below the drive. Change the model's m, k and c as it runs, on its handles or in the boxes, and the
-  readout says how its response compares. The structure is never changed here.
-- **The test**: the virtual modal test (a hammer on m1, H1, LSCF's stable poles and LSFD's shapes), whose
-  modes carry its noise and curve-fit errors and may miss the most damped. Or, quickly, the exact modes with
-  noise. *Sensors* choose the masses the shapes are read at; *Measure again* measures with other noise.
-- **Correlation**: the MAC of every test shape with every model shape, the pairs it makes (best MAC first, 0.5
-  or more), each pair's frequencies, damping ratios and frequency error.
-- **Sensors**: the test's shapes against each other (the auto-MAC, spatial aliasing with too few sensors),
-  and the shapes' agreement at each sensor (the COMAC).
-- **Updating**: each press of *Update* takes one Gauss–Newton step on the logarithms of the springs, masses
-  or dampers you tick, toward the test's paired frequencies (and, if ticked, its shapes and damping ratios),
-  and applies it to the model as it runs. The tab follows each parameter, as a fraction of the structure's
-  true value, press by press, with the residual, J's singular values (a zero one is a combination of
-  parameters the data can't settle), and every mode's sensitivity to every parameter. Regularization λ holds
-  the model near where the updating started.
-- **Things to try**: a mass 20 % too heavy; every spring 10 % too soft (the frequencies move, the shapes don't);
-  dampers twice too strong; two sensors; no error at all, which leaves the test's own scatter; and three
-  updates: the stiff spring found, masses and springs together (not unique), a strong regularization.
-
-![Model updating page: the model's k3 is 30 % too stiff. The structure swings a quarter period behind the force at mode 1, the model less behind and smaller; the MAC pairs every test mode with its model mode at 0.99 and up, while the model's frequencies are up to 6.5 % high](images/model_updating.png)
-
-With the model's third spring 30 % too stiff, every frequency comes out high, mode 4's most and mode 3's
-least, since that spring hardly stretches in mode 3. Driven at the structure's first mode, the model swings
-ahead of it and smaller, its own mode above the drive. The MACs stay at 0.99 and up: the shapes don't show the
-error, the pattern of frequency errors does.
-
-![Model updating page, the Updating tab: the springs updated against the hammer test's three frequencies and shapes. k3 falls from 1.30 of the structure's to 1.02 in a few presses while k1, k2 and k4 stay within 3.5 % of 1; the model, ahead of the structure before, is now a little behind it](images/model_updating_springs.png)
-
-Updated against the hammer test's three frequencies and shapes, the springs find the error: k3 falls from
-1.30 to 1.02 of the structure's in a few presses, and the model closes in on the structure, from well ahead
-of it to a little behind. What
-remains, a few percent on each spring, is the test's error passed into the model. Update the masses as well
-and the fit gets better while the answer gets worse: every factor comes out 2 to 4 % high, because a model
-that is uniformly stiffer and heavier has exactly the same modes.
 
 ## Operational modal analysis
 
@@ -177,6 +135,49 @@ finds one peak between them, its damping nearly three times the upper half's; th
 shape changing from one mode to the other.
 
 ![Rotor measurements fitting a fast run (2000 rpm/s up, 1000 down) by half-power on one probe: the run-up reads the critical 10 % high, the coast-down about 6 % low, the damping four to six times too high](images/rotor_measurements_fit.png)
+
+## Model updating
+
+The **Model updating** page drives two chains side by side: the structure, the Simulation page's chain as
+tested, and a model of it with errors in it. In practice the errors are unknown; here they are set, so you can
+check what the correlation says against what is actually wrong. It opens with the model's k3 30 % too stiff.
+
+- **The two chains** are driven by the same sine on m1, at the frequency of the test mode you pick: the
+  structure at its resonance, a quarter period behind the force, the model ahead or behind it as its mode is
+  above or below the drive. Change the model's m, k and c as it runs, on its handles or in the boxes, and the
+  readout says how its response compares. The structure is never changed here.
+- **The test**: the virtual modal test (a hammer on m1, H1, LSCF's stable poles and LSFD's shapes), whose
+  modes carry its noise and curve-fit errors and may miss the most damped. Or, quickly, the exact modes with
+  noise. *Sensors* choose the masses the shapes are read at; *Measure again* measures with other noise.
+- **Correlation**: the MAC of every test shape with every model shape, the pairs it makes (best MAC first, 0.5
+  or more), each pair's frequencies, damping ratios and frequency error.
+- **Sensors**: the test's shapes against each other (the auto-MAC, spatial aliasing with too few sensors),
+  and the shapes' agreement at each sensor (the COMAC).
+- **Updating**: each press of *Update* takes one Gauss–Newton step on the logarithms of the springs, masses
+  or dampers you tick, toward the test's paired frequencies (and, if ticked, its shapes and damping ratios),
+  and applies it to the model as it runs. The tab follows each parameter, as a fraction of the structure's
+  true value, press by press, with the residual, J's singular values (a zero one is a combination of
+  parameters the data can't settle), and every mode's sensitivity to every parameter. Regularization λ holds
+  the model near where the updating started.
+- **Things to try**: a mass 20 % too heavy; every spring 10 % too soft (the frequencies move, the shapes don't);
+  dampers twice too strong; two sensors; no error at all, which leaves the test's own scatter; and three
+  updates: the stiff spring found, masses and springs together (not unique), a strong regularization.
+
+![Model updating page: the model's k3 is 30 % too stiff. The structure swings a quarter period behind the force at mode 1, the model less behind and smaller; the MAC pairs every test mode with its model mode at 0.99 and up, while the model's frequencies are up to 6.5 % high](images/model_updating.png)
+
+With the model's third spring 30 % too stiff, every frequency comes out high, mode 4's most and mode 3's
+least, since that spring hardly stretches in mode 3. Driven at the structure's first mode, the model swings
+ahead of it and smaller, its own mode above the drive. The MACs stay at 0.99 and up: the shapes don't show the
+error, the pattern of frequency errors does.
+
+![Model updating page, the Updating tab: the springs updated against the hammer test's three frequencies and shapes. k3 falls from 1.30 of the structure's to 1.02 in a few presses while k1, k2 and k4 stay within 3.5 % of 1; the model, ahead of the structure before, is now a little behind it](images/model_updating_springs.png)
+
+Updated against the hammer test's three frequencies and shapes, the springs find the error: k3 falls from
+1.30 to 1.02 of the structure's in a few presses, and the model closes in on the structure, from well ahead
+of it to a little behind. What
+remains, a few percent on each spring, is the test's error passed into the model. Update the masses as well
+and the fit gets better while the answer gets worse: every factor comes out 2 to 4 % high, because a model
+that is uniformly stiffer and heavier has exactly the same modes.
 
 ## Test planning
 

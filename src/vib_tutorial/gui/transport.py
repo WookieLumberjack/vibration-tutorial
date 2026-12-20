@@ -7,8 +7,7 @@ clock and labels follow theirs (read back several times a second while it shows:
 ways no signal reports, `RunButton.rest` among them). On a page with nothing to run it says so, grayed out.
 
 A page says what's runnable with `transport()`, a `Transport` or None (it may depend on the tab showing: Fatigue's
-rainflow count runs only while its tab shows; the Torsional page's Start and Resume run its Start-up tab, and show
-it). The window asks again on a new page or tab. Anything that plays on a timer is a motion the bar drives (#409
+rainflow count runs only while its tab shows). The window asks again on a new page or tab. Anything that plays on a timer is a motion the bar drives (#409
 U-16): building H on the FRF page, the modal test's measurement, the rainflow count.
 
 Working on it: `tests/test_transport.py` drives every page's motion from the bar.
@@ -84,7 +83,7 @@ class Transport:
     reset: QtWidgets.QAbstractButton | None = None
     speed: QtWidgets.QComboBox | None = None
     clock: QtWidgets.QWidget | None = None  # anything with text(): a QLabel, a LiveLabel
-    label: str = ""  # what it runs, where a page has more than one motion ("Start-up")
+    label: str = ""  # what it runs, where a page has more than one motion
     space: bool = True  # Space runs it (not the Simulation page's, whose Space is its force)
 
     def widgets(self) -> list[QtWidgets.QWidget]:

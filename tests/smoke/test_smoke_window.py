@@ -793,3 +793,22 @@ def test_things_to_try_step_in_order(main_window):
         assert combo.chosen() == len(combo.names) - 1 and not steps.on.isEnabled()  # stops at the last
         steps.back.click()
         assert combo.chosen() == len(combo.names) - 2
+
+
+def test_ctrl_shift_pgdown_steps_through_every_group(main_window):
+    """Ctrl+1 … Ctrl+9 reach only the first nine groups; Ctrl+Shift+PgDown/PgUp step through all of them, the last
+    wrapping to the first (#689 item 7: Nonlinear and flow and Control had no key)."""
+    from PySide6 import QtGui
+
+    w = main_window
+    keys = {s.key().toString() for s in w.findChildren(QtGui.QShortcut)}
+    assert {"Ctrl+Shift+PgDown", "Ctrl+Shift+PgUp"} <= keys
+    groups = w.pages.groups
+    n = groups.count()
+    assert n > 9
+    groups.setCurrentIndex(0)
+    for i in range(1, n + 1):
+        w.next_group()
+        assert groups.currentIndex() == i % n
+    w.previous_group()
+    assert groups.currentIndex() == n - 1

@@ -10,6 +10,7 @@ The pages in the order the app's tabs take them.
 - [Torsional vibration](#torsional-vibration): a drive train run up and twisted: its criticals, built by hand
 - [Jeffcott rotor](#jeffcott-rotor): a disk on a spinning shaft: its critical speeds, run up through and balanced
 - [Rotor stability](#rotor-stability): a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub
+- [Bearings](#bearings): a journal in its oil film or between its magnets: its locus, oil whip and a magnetic bearing's control
 - [Rotor builder](#rotor-builder): build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability
 - [Machinery diagnostics](#machinery-diagnostics): one machine run live, its faults read from its signals: a run-up's orders, gear-mesh sidebands, bearing defects by the envelope, and a cracked, rubbing or hot shaft
 

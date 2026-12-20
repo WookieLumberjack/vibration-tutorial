@@ -1737,8 +1737,8 @@ SYMBOLS = (
         "ψ, ψ<sup>T</sup>Mψ",
         "a mode shape as a test finds it: at any scale, and complex in general; its generalized mass",
         "–, kg",
-        "updating_page",
-        "mac",
+        "oma_page",
+        "scaling",
     ),
     Symbol(
         "cp_phitip",
