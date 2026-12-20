@@ -165,7 +165,10 @@ def test_the_pixmap_cache_holds_a_large_retina_windows_held_curves(main_window):
 
     from vib_tutorial.gui import plot_patches
 
-    # make_app sizes the cache (the test above, in a fresh interpreter); this worker's app may not have come from it
+    # make_app sizes the cache (the test above, in a fresh interpreter) and installs the patches that hold a plot's
+    # later curves still; this worker's app may not have come from it (alone, the test found no held curves). The
+    # page is built below, after them.
+    plot_patches.install()
     plot_patches.size_pixmap_cache()
     assert QtGui.QPixmapCache.cacheLimit() == plot_patches.PIXMAP_CACHE_MB * 1024
     w = main_window

@@ -95,3 +95,27 @@ def test_the_page_ticks_what_the_reader_tries_and_the_notes_follow(main_window, 
     text = p.notes.toPlainText()
     assert text.count("Pick it to answer and see") == waiting - 1
     assert "2 of" in text and "tried" in text
+
+
+def test_a_predicted_trial_picked_before_play_is_asked_once_the_reader_has_played(main_window, record):
+    """A pick before play runs the trial without its question (predictions come after play), but doesn't use it
+    up: once the reader has played it asks after all, and its note shows in the Theory once seen (#689 item 6)."""
+    from vib_tutorial.gui import sdof
+
+    w = main_window
+    w.show_page("sdof_page")
+    box = w.sdof_page.trials
+    assert not box.played
+    k = next(k for k, t in enumerate(sdof.TRIALS) if isinstance(t.predict, Prediction))
+    prediction = sdof.TRIALS[k].predict
+    assert not box.asks(k)
+    box.combo.pick(sdof.TRIALS[k].name)  # before play: runs at once, the note (the answer) shown
+    assert box.asking is None and box.note.isVisible()
+    assert record.tried_numbers("sdof_page") == {k + 1} and record.early_numbers("sdof_page") == {k + 1}
+    assert record.prompt_key(prediction.prompt) in record.answered()  # the Theory shows the note it saw
+    box.set_played()
+    assert box.asks(k), "picked before play: still asked once the reader has played"
+    box.combo.pick(sdof.TRIALS[k].name)
+    assert box.asking == k
+    box.answer(prediction.answer)
+    assert record.early_numbers("sdof_page") == set() and not box.asks(k)  # asked now: not again

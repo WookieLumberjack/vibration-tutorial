@@ -320,7 +320,8 @@ class TrialBox(QtWidgets.QGroupBox):
     `ask_after_play` (#478 item 4, a page rebuilt to its standard): predictions come after play. Until the page
     calls `set_played()` (the reader has handled the system), a pick runs at once; then a trial not yet tried asks
     its prediction first (a case the reader hasn't seen), and a line invites the next such question. It's an
-    invitation, never a gate: *Just run it* is always there.
+    invitation, never a gate: *Just run it* is always there. A predicted trial picked before play runs without its
+    question but stays askable: once the reader has played it asks after all (`progress.EARLY`, #689 item 6).
     """
 
     picked = QtCore.Signal(int)
@@ -404,7 +405,7 @@ class TrialBox(QtWidgets.QGroupBox):
         else:
             text = f"<b>✗ Not quite:</b> it's <i>{p.choices[p.answer]}</i>. See why:"
         self.verdict.setText(markup(text))
-        self._run(i, p.prompt)
+        self._run(i)
 
     def show_tried(self) -> None:
         """The combo's ticks, from what's been tried (`progress`)."""
@@ -415,11 +416,15 @@ class TrialBox(QtWidgets.QGroupBox):
     def _tried(self) -> set[int]:
         return progress.tried_numbers(self.page_name) if self.page_name else set()
 
+    def _early(self) -> set[int]:
+        return progress.early_numbers(self.page_name) if self.page_name else set()
+
     def asks(self, i: int) -> bool:
         """Whether picking trial `i` asks its prediction first (see the class)."""
         if self.predictions[i] is None:
             return False
-        return not self.after_play or (self.played and i + 1 not in self._tried())
+        n = i + 1
+        return not self.after_play or (self.played and (n not in self._tried() or n in self._early()))
 
     def set_played(self, played: bool = True) -> None:
         """The reader has handled the system (or, False, the page is back as it opened): predictions on (off)."""
@@ -438,12 +443,16 @@ class TrialBox(QtWidgets.QGroupBox):
                 markup(f"<b>Now predict:</b> <i>{self.names[nxt]}</i> asks what you'll see before it runs.")
             )
 
-    def _record(self, i: int, prompt: str | None = None) -> None:
-        """Trial `i` run, after its prediction (`prompt`) was answered if it had one: kept, and ticked."""
+    def _record(self, i: int, asked: bool = False) -> None:
+        """Trial `i` run, its prediction asked first (`asked`: answered or skipped) or not: kept, and ticked. A
+        predicted trial's note has shown, so the Theory shows it too; run before play, it's asked later."""
         if not self.page_name:  # a page built outside the window (a test's)
             return
-        if prompt is not None:
-            progress.mark_answered(prompt)
+        p = self.predictions[i]
+        if p is not None:
+            progress.mark_answered(p.prompt)
+            if self.after_play:
+                progress.mark_early(self.page_name, i + 1, early=not asked and not self.played)
         progress.mark_tried(self.page_name, i + 1)
         self.show_tried()
 
@@ -462,7 +471,7 @@ class TrialBox(QtWidgets.QGroupBox):
         guess = self.line.data_value()
         self.verdict.setText(markup(p.judge(guess)[1]))
         self._stop_placing()
-        self._run(i, p.prompt)
+        self._run(i)
         self._show_guess(p, guess)  # after the trial's redraw, which sets the plot's ranges
 
     def _plot_named(self, name: str):
@@ -574,14 +583,14 @@ class TrialBox(QtWidgets.QGroupBox):
         self.verdict.setText("")
         self._run(self.asking)
 
-    def _run(self, i: int, answered: str | None = None) -> None:
-        """Set trial `i` up, its prediction answered (its prompt) or skipped (None)."""
+    def _run(self, i: int) -> None:
+        """Set trial `i` up, its prediction answered or skipped."""
         self.asking = None
         self.ask.setVisible(False)
         self.verdict.setVisible(bool(self.verdict.text()))
         with coalesce.batch():  # the page's redraws once, with the whole trial loaded
             self.picked.emit(i)
-        self._record(i, answered)
+        self._record(i, asked=True)
 
 
 class Form(QtWidgets.QGroupBox):
