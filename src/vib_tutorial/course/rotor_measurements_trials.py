@@ -1,8 +1,10 @@
 """The Rotor measurements page's Things to try and practice problems (#478 Phase 6): its state's trials, each
 loading its rotor into the Rotor builder, and the problems.
 
-The state is `view_models/rotor_measurements.MeasureState`. Every trial runs the Rotor builder's opening rotor (its
-split critical at 2584 and 2878 rpm, its pedestals' own swing at 4389), to a top speed of its own.
+The state is `view_models/rotor_measurements.MeasureState`. The first three run a single mode (`System.SINGLE`, the
+page's opening: 3000 rpm, ζ 2 %, to 6000 rpm and back); the rest the Rotor builder's opening rotor (its split critical
+at 2584 and 2878 rpm, its pedestals' own swing at 4389), to a top speed of their own. Eleven, three over the page
+standard's eight: the single mode is the fundamentals the rotor's eight build on (#705).
 `tests/test_rotor_measurements_view.py` checks the trials' claims, `tests/test_practice.py` the problems;
 `NOTES_HTML`, the Theory (`theory/rotor_measurements.html`), gathered without Qt.
 """
@@ -20,8 +22,10 @@ from ..view_models.rotor_measurements import (
     TAB_BODE,
     TAB_FIT,
     TAB_MAC,
+    Drive,
     Layout,
     MeasureState,
+    System,
     Tracking,
 )
 from ..view_models.text import number as sig
@@ -39,12 +43,79 @@ SWEPT = (2500.0, 3400.0)  # rpm: wide enough for a fast run's late and early pea
 PRACTICE_SETUP = MeasureState
 
 
+def _single(name: str, note: str, **fields) -> MeasureState:
+    """A single mode's trial: the page's own system, nothing loaded into the Rotor builder."""
+    return MeasureState(name, note, system=System.SINGLE, **fields)
+
+
 def _trial(name: str, note: str, **fields) -> MeasureState:
     fields.setdefault("top_rpm", SPLIT_TOP)
     return MeasureState(name, note, rotor=OPENING_ROTOR, **fields)
 
 
 TRIALS = (
+    _single(
+        "One mode, run up quickly",
+        "One mode on its own, damped 2 %, run up and coasted down at 2000 rpm/s. Watch where each leg peaks against "
+        "the dotted steady curve, how high, and what follows the peak. Then set both ramps to 50 rpm/s and run it "
+        "again.",
+        accel=2000.0,
+        decel=2000.0,
+        tab=TAB_BODE,
+        predict=Prediction(
+            "One mode at 3000 rpm, damped 2 %, run up at 2000 rpm/s. Where does the 1X amplitude peak?",
+            ("At 3000 rpm, as high as the steady peak", "Past 3000 rpm, lower", "Before 3000 rpm, higher"),
+            1,
+            why=(
+                "That's the steady state: held at each speed long enough to build. A ramp moves on before it has.",
+                "",
+                "A ramp never gives the response more time to build than a steady speed: it peaks lower, not higher.",
+            ),
+        ),
+    ),
+    _single(
+        "One mode, damped more",
+        "The same ramps, 2000 rpm/s, on the mode damped 10 %. Set it beside the last run: where each leg peaks, "
+        "and how high against the steady curve. Then try 0.5 % at 500 rpm/s.",
+        accel=2000.0,
+        decel=2000.0,
+        zeta=10.0,
+        tab=TAB_BODE,
+        predict=Prediction(
+            "The mode damped 10 % instead of 2 %, run up at the same 2000 rpm/s. How high does it peak against its "
+            "own steady curve?",
+            ("As far below it as at 2 %: the ramp is the same", "Nearly at it", "Further below it"),
+            1,
+            why=(
+                "What counts is the ramp against the mode's own time to build, 1/(ζω<sub>n</sub>), five times shorter at 10 %.",
+                "",
+                "More damping builds the response faster: the run keeps up better, not worse.",
+            ),
+        ),
+    ),
+    _single(
+        "One mode, a constant force",
+        "The mode driven by a constant force turning with the shaft, the same size at every speed, in place of "
+        "the unbalance (sized for the same steady peak). Watch the slow roll, the top speed, and the lag, against "
+        "the unbalance's (Drive).",
+        drive=Drive.CONSTANT,
+        tab=TAB_BODE,
+        predict=Prediction(
+            "Driven by a constant force instead of its unbalance, what does a probe read at slow roll, a tenth of "
+            "the critical?",
+            (
+                "Next to nothing, as an unbalance gives",
+                "The force's static deflection, F/k",
+                "As much as at the critical",
+            ),
+            1,
+            why=(
+                "An unbalance's force grows with Ω², so it is next to nothing at slow roll; this one doesn't.",
+                "",
+                "At the critical the response is amplified by 1/(2ζ); at slow roll there's no amplification.",
+            ),
+        ),
+    ),
     _trial(
         "A slow run",
         "Up at 50 rpm/s and down again, through the split critical. Even this slowly the 2878 rpm half, damped "

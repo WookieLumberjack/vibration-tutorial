@@ -24,7 +24,7 @@ def trial(name: str) -> v.MeasureState:
 
 
 def run(t: v.MeasureState):
-    r = v.live(t, t.rotor or OPENING_ROTOR, t.top_rpm or course.SPLIT_TOP)
+    r = v.live(t, v.run_rotor(t, t.rotor or OPENING_ROTOR), v.run_top(t, t.top_rpm or course.SPLIT_TOP))
     assert r is not None
     while not r.finished:
         r.advance(5.0)
@@ -47,10 +47,13 @@ def fast():
     return t, run(t)
 
 
-def test_the_trials_are_the_page_standards_count_and_run_the_opening_rotor():
-    assert 5 <= len(course.TRIALS) <= 8
-    assert all(t.rotor == OPENING_ROTOR for t in course.TRIALS)
-    assert sum(t.predict is not None for t in course.TRIALS) >= 3
+def test_the_trials_are_a_single_modes_three_then_the_opening_rotors_page_standard_count():
+    single = [t for t in course.TRIALS if t.system is v.System.SINGLE]
+    rotor = [t for t in course.TRIALS if t.system is v.System.ROTOR]
+    assert list(course.TRIALS[: len(single)]) == single and len(single) == 3  # the fundamentals first (#705)
+    assert all(t.rotor is None and t.top_rpm is None for t in single)  # nothing loaded into the builder
+    assert 5 <= len(rotor) <= 8 and all(t.rotor == OPENING_ROTOR for t in rotor)
+    assert sum(t.predict is not None for t in single) == 3 and sum(t.predict is not None for t in rotor) >= 3
 
 
 def test_compatibility_in_words():
@@ -209,6 +212,32 @@ def test_a_slow_run_lands_on_the_critical_by_the_mean_of_its_legs():
     zeta = {m: x.zeta for m, x in means.items()}
     assert all(z > 0.0062 for z in zeta.values())
     assert sorted(zeta, key=zeta.get)[-1] is rf.Method.HALF_POWER  # the phase slope and the circle nearer
+
+
+def test_one_mode_run_up_quickly_peaks_past_its_critical_lower():
+    t = trial("One mode, run up quickly")
+    r = run(t)
+    _, ev = v.exact(r)
+    steady = float(np.abs(ev[:, 0]).max())
+    (up, a_up), (down, a_down) = peak(r, t, Stage.UP, 0), peak(r, t, Stage.DOWN, 0)
+    assert t.predict is not None and t.predict.answer == 1  # past the critical, lower
+    assert up > 1.05 * t.fn and down < 0.95 * t.fn and a_up < 0.8 * steady and a_down < 0.8 * steady
+
+
+def test_one_mode_damped_more_peaks_nearly_at_its_steady_curve():
+    t = trial("One mode, damped more")
+    r = run(t)
+    _, ev = v.exact(r)
+    assert t.predict is not None and t.predict.answer == 1  # nearly at it
+    assert peak(r, t, Stage.UP, 0)[1] > 0.95 * float(np.abs(ev[:, 0]).max())
+
+
+def test_one_mode_by_a_constant_force_reads_its_static_deflection_at_slow_roll():
+    t = trial("One mode, a constant force")
+    r = run(t)
+    assert t.predict is not None and t.predict.answer == 1  # F/k
+    k = sum(b.kxx for b in r.rotor.bearings)
+    assert abs(r.slow_roll[0]) == pytest.approx(r.setup.push / k, rel=0.05)  # with the noise on
 
 
 def test_a_fast_run_reads_high_going_up_and_low_coming_down(fast):

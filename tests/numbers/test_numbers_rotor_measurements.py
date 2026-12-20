@@ -163,3 +163,67 @@ def test_the_swept_fit_on_the_default_run(run):
     assert both.rpm == pytest.approx(2879, abs=1)
     assert 100 * both.zeta == pytest.approx(quoted("rotor_measurements", "0.62 %"), abs=0.005)
     assert 100 * f.misfit == pytest.approx(quoted("rotor_measurements", "1.9 %"), abs=0.05)
+
+
+# ------------------------------------------------------------------ a single mode
+def _single_run(**fields):
+    """The opening single mode (3000 rpm, ζ 2 %), quiet, run through: (its state, the run, its steady peak)."""
+    s = v.MeasureState("", "", system=v.System.SINGLE, noise=0.0, **fields)
+    r = v.live(s, v.run_rotor(s, OPENING.rotor), v.run_top(s, OPENING.top_rpm))
+    assert r is not None
+    while not r.finished:
+        r.advance(5.0)
+    _, ev = v.exact(r)
+    return s, r, float(np.abs(ev[:, 0]).max())
+
+
+def _peak(r, s, stage: Stage) -> tuple[float, float]:
+    rpm, V = v.measured(r, s, stage)
+    j = int(np.argmax(np.abs(V[:, 0])))
+    return float(rpm[j]), float(abs(V[j, 0]))
+
+
+def _late_and_height(rate: float) -> tuple[float, float, float]:
+    """A run of the single mode at `rate` (rpm/s): its run-up peak's % late, its % of the steady peak, and its
+    coast-down's % early."""
+    st, r, steady = _single_run(accel=rate, decel=rate)
+    (up, amp), (down, _) = _peak(r, st, Stage.UP), _peak(r, st, Stage.DOWN)
+    return 100 * (up / 3000 - 1), 100 * amp / steady, 100 * (1 - down / 3000)
+
+
+def test_a_single_mode_against_the_ramps_measure():
+    s = v.MeasureState("", "", system=v.System.SINGLE)
+    assert (s.fn, s.zeta) == (3000.0, quoted("rotor_measurements", "2 %"))
+    wn, z = s.fn * 2 * math.pi / 60, s.zeta / 100
+    assert 2 * z * z * wn * wn == pytest.approx(79, abs=0.5)
+    ratio = lambda rate, z=z: 2 * z * z * wn * wn / (rate * 2 * math.pi / 60)  # noqa: E731
+    assert 50 * 2 * math.pi / 60 == pytest.approx(quoted("rotor_measurements", "5.2"), abs=0.05)
+    assert ratio(50) == pytest.approx(15, abs=0.5)
+    assert ratio(500) == pytest.approx(quoted("rotor_measurements", "1.5"), abs=0.05)
+    assert ratio(2000) == pytest.approx(quoted("rotor_measurements", "0.38"), abs=0.005)
+    assert ratio(2000, z=quoted("rotor_measurements", "10 %") / 100) == pytest.approx(
+        quoted("rotor_measurements", "9.4"), abs=0.05
+    )
+    late, height, _ = _late_and_height(50.0)
+    assert late == pytest.approx(quoted("rotor_measurements", "0.5 %"), abs=0.1)
+    assert height == pytest.approx(quoted("rotor_measurements", "99 %"), abs=0.6)
+    late, height, _ = _late_and_height(500.0)
+    assert late == pytest.approx(quoted("rotor_measurements", "3 %"), abs=0.5)
+    assert height == pytest.approx(quoted("rotor_measurements", "88 %"), abs=0.6)
+    late, height, early = _late_and_height(2000.0)
+    assert late == pytest.approx(quoted("rotor_measurements", "8 %"), abs=0.5)
+    assert height == pytest.approx(quoted("rotor_measurements", "70 %"), abs=0.6)
+    assert early == pytest.approx(quoted("rotor_measurements", "7 %"), abs=0.5)
+    st, r, steady = _single_run(accel=2000.0, decel=2000.0, zeta=10.0)
+    assert _peak(r, st, Stage.UP)[1] == pytest.approx(steady, rel=0.01)  # the full steady height
+
+
+def test_a_single_mode_by_a_constant_force_and_by_its_unbalance():
+    st, r, _ = _single_run(drive=v.Drive.CONSTANT)
+    a = np.abs(v.measured(r, st, Stage.UP)[1][:, 0]) * 1e6
+    static = rm.ONE_MODE_PEAK * 1e6 * 2 * 0.02  # F/k: the peak's 2ζ, 2 µm
+    assert a[0] == pytest.approx(static / (1 - 0.1**2), rel=0.01)  # amplified a little at slow roll, N_c/10
+    assert a[-1] == pytest.approx(quoted("rotor_measurements", "0.67"), abs=0.01)  # a third of it at 2N_c
+    st, r, _ = _single_run(drive=v.Drive.UNBALANCE)
+    a = np.abs(v.measured(r, st, Stage.UP)[1][:, 0]) * 1e6
+    assert a[0] < 0.05 and a[-1] == pytest.approx(quoted("rotor_measurements", "2.7"), abs=0.05)

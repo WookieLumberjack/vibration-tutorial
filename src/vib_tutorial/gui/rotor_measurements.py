@@ -369,8 +369,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Setups to come back to, each loading its rotor into the Rotor builder. Once you've run one, some "
-            "ask you to predict what you'll see first.</p>",
+            "<p>Setups to come back to: the first three on a single mode, the rest each loading its rotor into the "
+            "Rotor builder. Once you've run one, some ask you to predict what you'll see first.</p>",
             predictions=[t.predict for t in TRIALS],
             ask_after_play=True,
         )
