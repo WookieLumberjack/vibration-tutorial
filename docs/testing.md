@@ -122,9 +122,13 @@ Operational modal analysis's unknown force.
   leaves the builder as it is); the probes at 45° either side of the top, up and sideways, or at any angles; their
   distance from the bearing; the noise; a one-revolution DFT or a band filter whose settling time is set; a
   bowed shaft and runout, errors that slow-roll compensation takes off.
-- **Bode & polar**: each sensor's 1X amplitude and phase lag against the speed, both legs beside the steady
-  curve, and one sensor's polar plot. A pedestal's velocity can be integrated to compare with the probes.
-- **Fit**: half-power, phase slope, circle fit or LSCF (on one sensor or all), each leg against the exact
+- **The sensors**, above the tabs: a checkbox each, grouped by bearing and pedestal, each in its curves' color;
+  every tab plots and fits the checked ones, and the end view shows the bearing last checked (or a probe clicked
+  there). The tracker, the legs, compensation and integration sit with them.
+- **Bode & polar**: each checked sensor's 1X amplitude and phase lag against the speed, both legs beside the
+  steady curve, and their polar plot. A pedestal's velocity can be integrated to compare with the probes.
+- **Fit**: half-power, phase slope or circle fit on each checked sensor alone, LSCF and the swept fit on them
+  together and then each alone as a reference, each leg against the exact
   critical, over a band dragged on the whole run's plot; LSCF's stabilization diagram, its poles picked by a
   click. The swept fit models the run instead:
   each mode an oscillator driven at the leg's ramp and read by its tracker, its speed and damping searched from
@@ -134,7 +138,7 @@ Operational modal analysis's unknown force.
 - **Things to try**: a slow run, a fast one (late and early peaks), a narrow tracking filter, 45° probes on a
   split critical, probes along its two whirls, a pedestal that moves too, a bowed shaft and runout.
 
-![Rotor measurements with probes at 45° on the opening rotor's split critical, run up and coasted down at 200 rpm/s: each sensor's 1X amplitude and lag against the steady curves, and one probe's polar plot](images/rotor_measurements.png)
+![Rotor measurements with probes at 45° on the opening rotor's split critical, run up and coasted down at 200 rpm/s: one probe's 1X amplitude and lag against its steady curve, and its polar plot](images/rotor_measurements.png)
 
 A probe at 45° reads both halves of the split critical, at 2584 rpm sideways and 2878 rpm up. Half-power on it
 finds one peak between them, its damping nearly three times the upper half's; the MAC tab shows the measured

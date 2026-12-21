@@ -126,6 +126,7 @@ TRIALS = (
         decel=50.0,
         playback=FAST,
         tab=TAB_BODE,
+        checked=(1,),
         sensor=1,
         method=rf.Method.PHASE_SLOPE,
         band_lo=UPPER[0],
@@ -141,6 +142,7 @@ TRIALS = (
         decel=1000.0,
         tab=TAB_FIT,
         method=rf.Method.HALF_POWER,
+        checked=(1,),
         sensor=1,
         band_lo=SWEPT[0],
         band_hi=SWEPT[1],
@@ -160,7 +162,7 @@ TRIALS = (
         "A narrow tracking filter",
         "The band filter set to settle in 3 s, the run at 1000 rpm/s: the speed crosses the half-power band in a "
         "fraction of a second, long before the filter has settled. Its peak is clipped and late, beside the "
-        "one-revolution DFT's on the same signals (switch the tracker on the Bode tab).",
+        "one-revolution DFT's on the same signals (switch the tracker above the tabs).",
         accel=1000.0,
         decel=1000.0,
         settling=3.0,
@@ -176,6 +178,7 @@ TRIALS = (
         decel=200.0,
         tab=TAB_FIT,
         method=rf.Method.HALF_POWER,
+        checked=(1,),
         sensor=1,
         band_lo=BOTH_HALVES[0],
         band_hi=BOTH_HALVES[1],
@@ -209,6 +212,7 @@ TRIALS = (
         "integrated, sees two and a half times as much. Pick the bearing's pedestal H to show.",
         top_rpm=6000.0,
         layout=Layout.XY,
+        checked=(4,),
         sensor=4,
         band_lo=4100.0,
         band_hi=4700.0,
@@ -246,6 +250,7 @@ TRIALS = (
         decel=200.0,
         tab=TAB_FIT,
         method=rf.Method.HALF_POWER,
+        checked=(1,),
         sensor=1,
     ),
 )

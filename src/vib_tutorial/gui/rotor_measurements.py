@@ -5,11 +5,15 @@ measured; then its criticals and their damping fitted from the 1X vectors.
 Left: the system (a single mode, its natural frequency, damping and drive, the page's opening; or the Rotor builder's
 rotor, whether it can be measured here, and a button to load one that can into the builder; a single mode hides
 the probes' layout and distance, the shaft and the MAC tab, none of them its), how
-it's measured (the sensor shown, the probes' layout and distance from their bearings, the ramps, the band filter,
+it's measured (the top speed, the probes' layout and distance from their bearings, the ramps, the band filter,
 the noise), the shaft's bow and runout, then the Things to try. Center: the rotor whirling in 3D (the builder's
 `WhirlView`) beside the shown bearing end on (`EndView`: the probes, the orbit they read, the keyphasor mark, and
-the heavy spot and the bow the probes never see), the run, the bearing's raw signals with the keyphasor's pulses,
-and the readout. Right: Bode & polar, Fit, MAC and the Theory.
+the heavy spot and the bow the probes never see; a probe clicked is checked), the run, the bearing's raw signals
+with the keyphasor's pulses, and the readout. Right: above the tabs, what every tab shows (#705): a checkbox a
+sensor, grouped by bearing and pedestal, each with its curves' color (`sensor_role`), and the tracker, the legs,
+compensation and integration; then Bode & polar, Fit (its band dragged on its plot), MAC and the Theory. The
+bearing drawn end on is the one last checked or clicked (`MeasureState.sensor`); no sensor can be left
+unchecked.
 
 The rotor (Rotor, not Single mode) is the Rotor builder's: the main window hands it over (`set_rotor`) when the page is built or shown, and
 a trial's rotor goes back to the builder (`rotor_requested`). The model is `view_models/live_measurement
@@ -31,6 +35,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import rotor_fits as rf
+from ..core import rotor_measurements as rm
 from ..core import rotor_swept_fit as sf
 from ..core.rotor_builder import Rotor
 from ..course.rotor_builder_trials import OPENING
@@ -95,8 +100,10 @@ TIPS = {
     "drive": "<p>What drives the single mode: its <b>unbalance</b>, a force growing with the speed squared, or a "
     "<b>constant force</b> turning with the shaft, the same size at every speed (as a bowed shaft's load). Each is "
     "sized for the same steady peak.</p>",
-    "sensor": "<p>The sensor shown: its bearing is drawn end on, its signals run below, its Bode on the first tab; "
-    "the polar and a one-sensor fit use it.</p>",
+    "sensor": "<p>Check the sensors to plot and fit: the Bode, the polar plot and the Fit tab all use the checked "
+    "ones, each in its own color. LSCF and the swept fit fit them together, then each alone as a reference; "
+    "half-power, the phase slope and the circle fit each one alone. The bearing last checked (or a probe clicked "
+    "on the end view) is the one drawn end on, with its signals below. The MAC tab uses every sensor.</p>",
     "layout": "<p>Where the two probes at each bearing point: 45° either side of the top, as most machines have "
     "them, up and sideways, or angles of your own (set for the bearing shown).</p>",
     "angle": "<p>The probe's angle from the top, + to the right, seen from the rotor's far end (the shaft turning "
@@ -125,8 +132,6 @@ TIPS = {
     "method": "<p>How the critical's speed and damping are worked out from the vectors in the band: half-power, "
     "the phase's slope, a circle fit on one sensor, LSCF on one sensor or all, or the swept fit: each mode modeled "
     "as the run drove it, at its ramp, read by its tracker, from the modes LSCF or half-power found.</p>",
-    "every": "<p>LSCF or the swept fit on every sensor at once, one set of poles for all; or only on the sensor "
-    "shown.</p>",
     "forcing": "<p>What the swept fit says drives each mode: an unbalance, growing with Ω²; a bow, the same at every "
     "speed; or both. On a machine you don't know which: try each.</p>",
     "weight": "<p>The vectors as measured, or divided by Ω²: an unbalance's force grows with Ω², so over Ω² the "
@@ -135,15 +140,15 @@ TIPS = {
     f"{sig(100 * view.BAND, 2)} % either side of the first critical, shown in the note under the table.</p>",
 }
 BODE_TIP = (
-    "<p>Each sensor at the shown bearing: its 1X amplitude and phase lag against the speed, run-up solid, "
+    "<p>Each checked sensor, in its own color: its 1X amplitude and phase lag against the speed, run-up solid, "
     "coast-down dashed, the steady response dotted. The lag climbs through 90° at each critical.</p>"
 )
 POLAR_TIP = (
-    "<p>The shown sensor's 1X vectors as points in the plane, the lag measured clockwise from the right: each "
+    "<p>The checked sensors' 1X vectors as points in the plane, the lag measured clockwise from the right: each "
     "critical a loop. Slow roll sits near the center.</p>"
 )
 FIT_TIP = (
-    "<p>The shown sensor's vectors over the whole run, prepared for the fit (weighted, compensated, integrated as "
+    "<p>The checked sensors' vectors over the whole run, prepared for the fit (weighted, compensated, integrated as "
     "set), each leg's over the largest in the band, and the fit's curve over the band. Drag the shaded band, or "
     "its edges, to choose what's fitted; the boxes follow.</p>"
 )
@@ -194,10 +199,14 @@ def _stab_key() -> str:
 
 
 class EndView(pg.PlotWidget):
-    """The bearing end on (see the module's docstring): drawn from `view_models.rotor_measurements.EndView`."""
+    """The bearing end on (see the module's docstring): drawn from `view_models.rotor_measurements.EndView`.
+    `probe_clicked(i)` when the reader clicks the bearing's probe i (0 or 1)."""
+
+    probe_clicked = QtCore.Signal(int)
 
     def __init__(self) -> None:
         super().__init__()
+        self.scene().sigMouseClicked.connect(self._on_click)
         self.setMenuEnabled(False)
         self.hideButtons()
         self.setAspectLocked(True)
@@ -250,6 +259,19 @@ class EndView(pg.PlotWidget):
         rows = [(self.mark, "Keyphasor mark"), (self.heavy, "Heavy spot")] + [(self.bow, "Bow, high side")] * bowed
         for item, name in rows:
             self.legend.addItem(item, name)
+
+    def _on_click(self, event) -> None:
+        """A click near a probe (its stem or its label) picks it."""
+        if not self._probes or self._reach <= 0:
+            return
+        at = self.getPlotItem().vb.mapSceneToView(event.scenePos())
+        R = self._reach
+        for i, angle in enumerate(self._probes):
+            n = np.array([math.sin(math.radians(angle)), math.cos(math.radians(angle))])
+            for r in (1.4, 1.85):  # the stem's middle, the label
+                if math.hypot(at.x() - r * R * n[0], at.y() - r * R * n[1]) < 0.3 * R:
+                    self.probe_clicked.emit(i)
+                    return
 
     def show(self, e: view.EndView | None) -> None:
         if e is None:
@@ -317,6 +339,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.rotor: Rotor = OPENING.rotor
         self.top: float = OPENING.top_rpm
         self._loaded: MeasureState = OPENING_STATE
+        self._checked: tuple[int, ...] = OPENING_STATE.checked
+        self._focus = OPENING_STATE.sensor
         self._angles: tuple[tuple[float, float], ...] = ()
         self.live: LiveMeasurement | None = None
         self.running = False
@@ -325,6 +349,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._picks: list[view.Pick] = []
         self._keys = {style: pg.PlotDataItem() for style in (SOLID, DASH, DOT)}  # a legend's line-style rows
         self._sensor_keys: list[pg.PlotDataItem] = []  # the Bode legend's rows for the sensors' colors
+        self._fit_keys: list[pg.PlotDataItem] = []  # the Fit legend's
+        self._fit_row = pg.PlotDataItem()  # the Fit legend's row for the fit's curve
         self._fit_shown: view.FitView | None = None  # the last fit drawn, kept while the worker makes the next
         self.fitter = Recompute(self._on_fitted, self)  # the swept fit, off the GUI thread
         self._legs_drawn: tuple = ()
@@ -355,8 +381,6 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
 
         form = Form("Measurement")
         self.form = form.form
-        self.sensor = combo([], TIPS["sensor"])
-        form.add("Shown:", self.sensor, TIPS["sensor"])
         self.layout_box = combo([m.value for m in Layout], TIPS["layout"])
         form.add("Probes:", self.layout_box, TIPS["layout"])
         self.angle_boxes = [form.number(f"Probe {i + 1}:", -180.0, 180.0, 0.0, 0, "°", TIPS["angle"]) for i in range(2)]
@@ -446,17 +470,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.bode_note = note_label()
         bode_tab = QtWidgets.QWidget()
         bv = QtWidgets.QVBoxLayout(bode_tab)
-        top = FlowLayout()
-        top.add(group("Tracker:", self.tracking), group("Legs:", self.legs), self.compensate, self.integrate)
-        bv.addLayout(top)
         bv.addWidget(self.amp_plot, 3)
         bv.addWidget(self.lag_plot, 2)
         bv.addWidget(self.polar_plot, 3)
         bv.addWidget(self.bode_note)
 
         self.method = combo([m.value for m in rf.Method], TIPS["method"])
-        self.every = QtWidgets.QCheckBox("Every sensor")
-        self.every.setToolTip(TIPS["every"])
         self.forcing = combo([f.value for f in sf.Forcing], TIPS["forcing"])
         self.weight = combo([m.value for m in rf.Weight], TIPS["weight"])
         self.band_lo = QtWidgets.QDoubleSpinBox()
@@ -489,8 +508,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for item in (*self.stab_data, self.stab_used, self.stab_points):
             self.stab_plot.addItem(item)
         self.stab_key = note_label()  # what the markers mean, under the diagram
-        self.table = QtWidgets.QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(["Leg", "Speed (rpm)", "ζ (%)", "Speed error", "ζ error"])
+        self.table = QtWidgets.QTableWidget(0, 6)
+        self.table.setHorizontalHeaderLabels(["Sensors", "Leg", "Speed (rpm)", "ζ (%)", "Speed error", "ζ error"])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setAccessibleName("The fit against the exact critical")
@@ -501,7 +520,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         fv = QtWidgets.QVBoxLayout(fit_tab)
         ftop = FlowLayout()
         self.forcing_group = group("Forcing:", self.forcing)
-        ftop.add(group("Method:", self.method), self.every, self.forcing_group, group("Weight:", self.weight),
+        ftop.add(group("Method:", self.method), self.forcing_group, group("Weight:", self.weight),
                  group("Band:", self.band_lo, "to", self.band_hi))  # fmt: skip
         fv.addLayout(ftop)
         fv.addWidget(self.fit_plot, 3)
@@ -537,14 +556,29 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.tabs.addTab(mac_tab, "MAC")
         self.tabs.addTab(self.notes, "Theory")
 
-        three_panes(self, left, centre, self.tabs, sizes=(300, 650, 550))
+        # what every tab shows, above them: the sensors checked, then how the vectors are read
+        self.sensor_boxes: list[QtWidgets.QCheckBox] = []
+        self.sensor_pane = QtWidgets.QWidget()
+        self.sensor_pane.setToolTip(TIPS["sensor"])
+        pv = QtWidgets.QVBoxLayout(self.sensor_pane)
+        pv.setContentsMargins(4, 4, 4, 0)
+        self.sensor_flow = FlowLayout()
+        pv.addLayout(self.sensor_flow)
+        shown = FlowLayout()
+        shown.add(group("Tracker:", self.tracking), group("Legs:", self.legs), self.compensate, self.integrate)
+        pv.addLayout(shown)
+        right = QtWidgets.QWidget()
+        rv2 = QtWidgets.QVBoxLayout(right)
+        rv2.setContentsMargins(0, 0, 0, 0)
+        rv2.addWidget(self.sensor_pane)
+        rv2.addWidget(self.tabs, 1)
+        three_panes(self, left, centre, right, sizes=(300, 650, 550))
 
         b = self.bindings
         b.bind("system", self.system, choices=tuple(System))
         b.bind("fn", self.fn)
         b.bind("zeta", self.zeta)
         b.bind("drive", self.drive, choices=tuple(Drive))
-        b.bind("sensor", self.sensor)
         b.bind("layout", self.layout_box, choices=tuple(Layout))
         b.bind("distance", self.distance)
         b.bind("accel", self.accel)
@@ -560,7 +594,6 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         b.bind("compensate", self.compensate)
         b.bind("integrate", self.integrate)
         b.bind("method", self.method, choices=tuple(rf.Method))
-        b.bind("every", self.every)
         b.bind("forcing", self.forcing, choices=tuple(sf.Forcing))
         b.bind("weight", self.weight, choices=tuple(rf.Weight))
         b.bind("band_lo", self.band_lo)
@@ -571,6 +604,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for box in self.angle_boxes:
             box.valueChanged.connect(self._on_angle)
         self.top_box.valueChanged.connect(self._on_top)
+        self.end.probe_clicked.connect(self._on_probe_clicked)
         self._builders_top = OPENING.top_rpm
 
         self.loop = FrameLoop(self, "Rotor measurements", self._tick, self._runs, self._sim_t)
@@ -597,7 +631,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     # ------------------------------------------------------------- the state
     def practice_state(self) -> MeasureState:
         """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
-        base = dataclasses.replace(self._loaded, name="", note="", predict=None, angles=self._angles, top_rpm=self.top)
+        base = dataclasses.replace(
+            self._loaded, name="", note="", predict=None, angles=self._angles, top_rpm=self.top,
+            checked=self._checked, sensor=self._focus,
+        )  # fmt: skip
         return self.bindings.read(base)
 
     def load_trial(self, index: int) -> None:
@@ -618,6 +655,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     def _apply(self, t: MeasureState) -> None:
         self._loaded = t.with_(name="", note="", predict=None)
         self._angles = t.angles
+        self._checked, self._focus = t.checked, t.sensor
         if t.rotor is not None:
             self.rotor_requested.emit(t.rotor, t.top_rpm or self.top)
             self.rotor, self.top = t.rotor, t.top_rpm or self.top
@@ -642,10 +680,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             self._handled()
             self._reset_run()
             return
-        if field in ("band_lo", "band_hi", "method", "every", "forcing", "weight", "legs", "tracking"):
+        if field in ("band_lo", "band_hi", "method", "forcing", "weight", "legs", "tracking"):
             self._picks = []
-        if field == "sensor":
-            self._show_angles()
         self._fit = None
         self._draw_all()
 
@@ -679,15 +715,82 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             self._handled_at = self._run_t()
 
     def _fill_sensors(self) -> None:
+        """A checkbox a sensor, grouped by bearing, each marked in its curve's color; rebuilt when the sensors
+        change (another rotor, another probe layout)."""
         names = view.sensor_names(self._state(), self._run_rotor())
-        if [self.sensor.itemText(i) for i in range(self.sensor.count())] == names:
+        if [b.accessibleName() for b in self.sensor_boxes] == names:
+            self._tick_sensors()
             return
-        keep = self.sensor.currentIndex()
-        self.sensor.blockSignals(True)
-        self.sensor.clear()
-        self.sensor.addItems(names)
-        self.sensor.setCurrentIndex(keep if 0 <= keep < len(names) else 0)
-        self.sensor.blockSignals(False)
+        while self.sensor_flow.count():
+            item = self.sensor_flow.takeAt(0)
+            w = item.widget() if item is not None else None
+            if w is not None:
+                w.hide()
+                w.deleteLater()
+        self.sensor_boxes = []
+        n = len(names)
+        self._checked = tuple(k for k in self._checked if k < n) or ((0,) if n else ())
+        self._focus = self._focus if self._focus < n else (self._checked[0] if self._checked else 0)
+        groups: dict[str, list[QtWidgets.QCheckBox]] = {}
+        for name in names:
+            where, _, what = name.rpartition(" ")
+            box = QtWidgets.QCheckBox(what)
+            box.setAccessibleName(name)
+            box.setToolTip(TIPS["sensor"])
+            box.toggled.connect(self._on_sensor_toggled)
+            self.sensor_boxes.append(box)
+            groups.setdefault(where, []).append(box)
+        for where, boxes in groups.items():
+            self.sensor_flow.add(group(f"{where}:", *boxes))
+        self._tick_sensors()
+        self._color_sensors()
+
+    def _tick_sensors(self) -> None:
+        for k, box in enumerate(self.sensor_boxes):
+            set_quietly(box, k in self._checked)
+
+    def _color_sensors(self) -> None:
+        """Each sensor's checkbox marked with a swatch of its curves' color."""
+        for k, box in enumerate(self.sensor_boxes):
+            pix = QtGui.QPixmap(14, 14)
+            pix.fill(QtCore.Qt.GlobalColor.transparent)
+            painter = QtGui.QPainter(pix)
+            painter.setPen(QtGui.QPen(QtGui.QColor(role(view.sensor_role(k))), 3))
+            painter.drawLine(1, 7, 13, 7)
+            painter.end()
+            box.setIcon(QtGui.QIcon(pix))
+
+    def _on_sensor_toggled(self, _on: bool) -> None:
+        """A sensor checked or not: every tab's plots follow; the last one checked is drawn end on."""
+        now = tuple(k for k, box in enumerate(self.sensor_boxes) if box.isChecked())
+        if not now:  # never none: keep the last one
+            self._tick_sensors()
+            return
+        added = [k for k in now if k not in self._checked]
+        self._checked = now
+        if added:
+            self._focus = added[-1]
+        elif self._focus not in now:
+            self._focus = now[-1]
+        self._picks = []
+        self._fit = None
+        self._show_angles()
+        self._draw_all()
+
+    def _on_probe_clicked(self, i: int) -> None:
+        """A probe clicked on the end view: checked, and the one drawn."""
+        if self.live is None:
+            return
+        probes = [k for k in view.bearing_sensors(self.live, view.shown_bearing(self.live, self._state()))
+                  if self.live.sensors[k].kind is rm.Kind.PROBE]  # fmt: skip
+        if i >= len(probes):
+            return
+        k = probes[i]
+        if k in self._checked:
+            self._focus = k
+            self._draw_all()
+            return
+        self.sensor_boxes[k].setChecked(True)
 
     def _show_system(self, state: MeasureState) -> None:
         """A single mode's own boxes, or the rotor's: a single mode has fixed probes, no bow or runout, one mode."""
@@ -787,7 +890,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
 
     def frame_context(self) -> str:
         rpm = self.live.rpm if self.live is not None else 0.0
-        return f"{self.sensor.currentText()}, {sig(rpm, 4)} rpm"
+        focus = self.sensor_boxes[self._focus].accessibleName() if self._focus < len(self.sensor_boxes) else ""
+        return f"{focus}, {sig(rpm, 4)} rpm"
 
     def _on_scrubbed(self, t: float) -> None:
         if self.live is None:
@@ -807,6 +911,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             line.setHoverPen(pg.mkPen(colors.fit, width=4))
         self.whirl.apply_theme()
         self.end.apply_theme()
+        self._color_sensors()
         self.ticks.setPen(pg.mkPen(colors.muted, width=1))
         self._legs_drawn = ()
         self._fit = None
@@ -877,8 +982,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
                     legend.addItem(item, item.name())
         k = thin(w.t.size, WAVE_POINTS)
         low, high = 0.0, 0.0
-        for j, (item, t) in enumerate(zip(self.wave_items, w.traces)):
-            item.setPen(pg.mkPen(colors.mass[j % 4], width=1))
+        for item, t in zip(self.wave_items, w.traces):
+            item.setPen(pg.mkPen(role(t.role), width=1))
             item.setData(w.t[k], t.values[k])
             if t.values.size:
                 low, high = min(low, float(t.values.min())), max(high, float(t.values.max()))
@@ -919,6 +1024,15 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         style = DOT if c.steady else DASH if c.dashed else SOLID
         return pg.mkPen(color, width=width, style=style)
 
+    def _sensor_rows(self, legend: pg.LegendItem, sensors: tuple[int, ...], keys: list[pg.PlotDataItem]) -> None:
+        """A legend's row for each sensor: its color, solid, and its name."""
+        assert self.live is not None, "drawn with a run"
+        while len(keys) < len(sensors):
+            keys.append(pg.PlotDataItem())
+        for k, key in zip(sensors, keys):
+            key.setPen(pg.mkPen(role(view.sensor_role(k)), width=2))
+            legend.addItem(key, self.live.sensors[k].label)
+
     def _style_key(self, legend: pg.LegendItem, rows: list[tuple[str, QtCore.Qt.PenStyle]]) -> None:
         """A legend's rows for what each line style means, in the muted color (the curves' rows give the colors)."""
         for name, style in rows:
@@ -951,12 +1065,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             amp.setData(c.rpm, np.abs(c.values))
             lag.setData(c.rpm, view.lag(c.values))
         if legend is not None:
-            sensors = [c for c in bv.curves if c.steady]
-            while len(self._sensor_keys) < len(sensors):
-                self._sensor_keys.append(pg.PlotDataItem())
-            for c, key in zip(sensors, self._sensor_keys):  # a sensor's row: its color, solid
-                key.setPen(pg.mkPen(role(c.role), width=2))
-                legend.addItem(key, c.label.removesuffix(" steady"))
+            self._sensor_rows(legend, tuple(view.checked(self.live, state)), self._sensor_keys)
         if legend is not None:
             self._style_key(legend, self._leg_rows(state, steady=True))
         for c, item in zip(pv.curves, self.polar_items):
@@ -971,7 +1080,6 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     def _draw_fit(self) -> None:
         assert self.live is not None, "drawn with a run"
         state = self._state()
-        self.every.setEnabled(state.method not in rf.SINGLE)  # the others fit one sensor
         self.forcing_group.setVisible(state.method is rf.Method.SWEPT)
         poles = state.method in (rf.Method.LSCF, rf.Method.SWEPT)
         self.stab_plot.setVisible(poles)  # before a fit's ready, too
@@ -988,8 +1096,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for item, c in zip(self.fit_items, curves):
             item.setPen(self._curve_pen(c, 2.5 if c.role == "fit" else 1.5))
             item.setData(c.rpm, np.abs(c.values))
-            if legend is not None:
-                legend.addItem(item, c.label)
+        if legend is not None:  # a row a sensor (its color), each leg's line, and the fit's
+            self._sensor_rows(legend, fv.sensors, self._fit_keys)
+            self._style_key(legend, self._leg_rows(state))
+            if fv.fits:
+                self._fit_row.setPen(pg.mkPen(colors.fit, width=2.5))
+                legend.addItem(self._fit_row, fv.fits[0].label.rpartition(", ")[2].capitalize())
         self.band_region.blockSignals(True)
         self.band_region.setRegion(fv.band)
         self.band_region.blockSignals(False)
@@ -999,11 +1111,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.stab_plot.setXRange(*fv.band, padding=0.02)
         self.table.setRowCount(len(fv.rows))
         for r, row in enumerate(fv.rows):
-            cells = (row.leg, sig(row.rpm, 4), sig(100 * row.zeta, 3), _share(row.rpm_error), _share(row.zeta_error))
+            cells = (row.who, row.leg, sig(row.rpm, 4), sig(100 * row.zeta, 3), _share(row.rpm_error),
+                     _share(row.zeta_error))  # fmt: skip
             for col, text in enumerate(cells):
                 self.table.setItem(r, col, QtWidgets.QTableWidgetItem(text))
-        sensor = self.live.sensors[fv.sensor].label
-        on = "every sensor" if state.method is rf.Method.LSCF and state.every else sensor
+        names = [self.live.sensors[k].label for k in fv.sensors]
+        on = names[0] if len(names) == 1 else f"{len(names)} sensors"
         self.fit_note.setText(
             f"{state.method.value} on {on}, {sig(fv.band[0], 4)} to {sig(fv.band[1], 4)} rpm. {fv.note}".strip()
         )

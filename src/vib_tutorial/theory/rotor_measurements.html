@@ -243,10 +243,10 @@ to the other. A mode the unbalance can't drive (one whose shape is still at the 
 0 everywhere. Each mode a fit finds has a shape too, and its MAC with each exact mode is listed under the plot.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
-<p>The page opens on the Rotor builder's opening rotor: a uniform 1 m shaft with a 300 mm disk at midspan, on two
+<p>Switched to <i>Rotor</i>, the page measures the Rotor builder's opening rotor: a uniform 1 m shaft with a 300 mm disk at midspan, on two
 damped bearings in pedestals stiffer up than sideways. It runs to the builder's top speed, 12000 rpm, at 500 rpm/s
-up and 250 rpm/s down, probes at 45°L and 45°R 40 mm inboard of each bearing, 0.25 µm of noise, and the band
-filter settling in 1 s.</p>
+up and 250 rpm/s down, probes at 45°L and 45°R 40 mm inboard of each bearing (bearing 1's two checked), 0.25 µm
+of noise, and the band filter settling in 1 s.</p>
 <ol>
 <li><b>The criticals.</b> Below 12000 rpm there are six: 2584 and 2878 rpm (the first mode split in two by the
 pedestals, a straight-line whirl sideways and one up, <m>ζ</m> = 1.32 % and 0.62 %), 3801 and 4389 rpm (3.99 % and
@@ -270,7 +270,7 @@ band: the DFT keeps up. The filter's 1 s is fourteen times that crossing, and it
 <li><b>Half-power on the 45°R probe</b>, over 2750 to 3000 rpm, as measured: the run-up gives 2980 rpm and
 <m>ζ</m> = 2.13 %, the coast-down 2798 rpm and 2.16 %. Their mean, 2889 rpm, is 0.4 % from the critical, but the
 damping is more than three times the exact 0.62 %: the run, not the rotor, set the width.</li>
-<li><b>The swept fit</b> on every sensor, over the same band: the run-up and the coast-down fitted together give
+<li><b>The swept fit</b> with every sensor checked, over the same band: the run-up and the coast-down fitted together give
 2879 rpm and <m>ζ</m> = 0.62 %, missing the vectors by 1.9 %. Modeled at their ramps, the two legs agree with
 each other and with the rotor.</li>
 </ol>

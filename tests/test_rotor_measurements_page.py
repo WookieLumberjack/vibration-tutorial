@@ -107,7 +107,7 @@ def test_a_trial_runs_its_rotor_and_sends_it_to_the_builder(page, main_window):
     for tab in (TAB_BODE, TAB_FIT, TAB_MAC):
         page.tabs.setCurrentIndex(tab)
     assert page.table.rowCount() >= 3
-    assert page.table.item(page.table.rowCount() - 1, 0).text() == "Exact"
+    assert page.table.item(page.table.rowCount() - 1, 1).text() == "Exact"
     assert page.mac_table.rowCount() >= 1
 
 
@@ -148,14 +148,14 @@ def test_custom_probe_angles_for_the_shown_bearing(page):
     page.angle_boxes[0].setValue(10.0)
     assert page.live.setup.angles[0] == (10.0, 45.0)
     assert page.practice_state().angles[0] == (10.0, 45.0)
-    page.sensor.setCurrentIndex(2)  # a sensor at bearing 2
+    page.sensor_boxes[2].setChecked(True)  # a probe at bearing 2: the bearing drawn, its angles shown
     assert page.live.sensors[2].bearing == 1
     assert page.angle_boxes[0].value() == -45.0
 
 
-def test_the_shown_list_names_the_probes_as_they_are_laid_out(page):
+def test_the_sensor_boxes_name_the_probes_as_they_are_laid_out(page):
     def names():
-        return [page.sensor.itemText(i) for i in range(page.sensor.count())]
+        return [box.accessibleName() for box in page.sensor_boxes]
 
     assert names() == ["Bearing 1 0°", "Bearing 1 90°R", "Bearing 2 0°", "Bearing 2 90°R"]  # a single mode's
     on_rotor(page)
@@ -208,7 +208,7 @@ def test_the_swept_fit_runs_off_the_gui_thread_with_its_forcing(page, app):
     assert page.forcing_group.isVisible()
     page.fitter.wait()
     app.processEvents()
-    legs = [page.table.item(r, 0).text() for r in range(page.table.rowCount())]
+    legs = [page.table.item(r, 1).text() for r in range(page.table.rowCount())]
     assert legs == ["Run-up", "Coast-down", "Both legs", "Exact"]
     assert "misses the vectors" in page.fit_note.text()
     page.forcing.setCurrentIndex(1)  # a bow: fitted again
@@ -254,3 +254,28 @@ def test_the_band_is_dragged_on_the_fit_plot_and_the_boxes_follow(page, app):
     page.band_hi.setValue(3100.0)  # and a box moves the band
     app.processEvents()
     assert page.band_region.getRegion()[1] == pytest.approx(3100.0)
+
+
+def test_the_sensor_pane_above_the_tabs_drives_every_tab(page, app):
+    on_rotor(page)
+    assert not page.sensor_pane.isHidden() and page.sensor_pane.parentWidget() is page.tabs.parentWidget()
+    labels = [box.text() for box in page.sensor_boxes]
+    assert labels == ["45°L", "45°R", "45°L", "45°R", "H", "V", "H", "V"]  # under each bearing's or pedestal's name
+    assert [box.isChecked() for box in page.sensor_boxes[:2]] == [True, True]
+    page.sensor_boxes[3].setChecked(True)  # bearing 2's 45°R
+    assert page.practice_state().checked == (0, 1, 3) and page.practice_state().sensor == 3
+    assert page.end._title == "Bearing 2, seen from the far end"  # the bearing last checked
+    page.tabs.setCurrentIndex(TAB_BODE)
+    app.processEvents()
+    assert len(page.bode_items) == 3  # three sensors, their steady curves (nothing measured yet)
+    for box in page.sensor_boxes:  # unchecking all keeps the last
+        box.setChecked(False)
+    assert page.practice_state().checked == (3,) and page.sensor_boxes[3].isChecked()
+
+
+def test_a_probe_clicked_on_the_end_view_is_checked(page, app):
+    on_rotor(page)
+    page.sensor_boxes[0].setChecked(False)
+    assert page.practice_state().checked == (1,)
+    page._on_probe_clicked(0)  # bearing 2? no: the bearing drawn is bearing 1's, its first probe
+    assert page.practice_state().checked == (0, 1) and page.practice_state().sensor == 0
