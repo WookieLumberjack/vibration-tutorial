@@ -36,6 +36,8 @@ model match the measured vectors.
   a near constant (for one mode, Ω²H = ω_n²H - 1/m + a damping term), which the offset takes, so each forcing fits
   about as well and gives nearly the same speed and damping. What tells a bow is outside the band: its reading at
   slow roll, and the null it makes below the critical when it lies against the heavy spot.
+- **Steady beside it** (`SweptFit.steady`): the same modes, coefficients and mean offset held at each speed, what
+  the found speed and ζ give with no ramp: the modeled run is that curve as the ramp and the tracker bent it.
 - **Growing** (`grow`): the start the other fits give may hold fewer modes than the band (half-power finds one; a
   split critical is two), so a mode more is added where the misfit peaks, and kept while it cuts the misfit.
 - **What it can't do**: a mode the band's leg passed just before the band rings on into it, and unless the band
@@ -107,9 +109,15 @@ class SweptFit:
     curves: list[tuple[np.ndarray, np.ndarray]]  # each leg's (rpm in the band, ascending; the model's vectors)
     misfit: float = math.nan  # how far the model misses the vectors in the band: |V - model| / |V|
     alone: list[SweptFit] = field(default_factory=list)  # with several legs: each leg's own fit, the joint's start
+    # the same modes, coefficients and (the legs' mean) offset held at each speed, no ramp: (rpm over the band,
+    # vectors), what the found speed and ζ would give steady, to set beside the modeled run (#705)
+    steady: tuple[np.ndarray, np.ndarray] | None = None
     # "few" (too few vectors in the band for the modes), "no start" (no mode to start from), "edge" (a mode's speed
     # or ζ ran to its bound), "failed" (the search didn't converge)
     notes: list[str] = field(default_factory=list)
+
+
+STEADY_POINTS = 200  # the steady curve's speeds over the band
 
 
 def pole(rpm: float, zeta: float) -> complex:
@@ -328,7 +336,32 @@ def swept(
         full[:, sensors] = model[row : row + len(r)]
         out.curves.append((r, full))
         row += len(r)
+    out.steady = _steady(legs[0].weighted, lo, hi, poles, powers, coef, q, len(legs), scale, sensors, width)
     return out
+
+
+def _steady(
+    weighted: bool,
+    lo: float,
+    hi: float,
+    poles: np.ndarray,
+    powers: tuple[int, ...],
+    coef: np.ndarray,
+    q: int,
+    legs: int,
+    scale: float,
+    sensors: list[int],
+    width: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    """The fitted modes held at each speed of the band (`SweptFit.steady`)."""
+    rpm = np.linspace(lo, hi, STEADY_POINTS)
+    still = SweptLeg(rpm, np.zeros((rpm.size, width)), 0.0, 0.0, weighted)
+    A = np.hstack([_columns(still, None, rpm, poles, power)[0] for power in powers])  # steady: no image
+    model = np.hstack([A, 1j * A]) @ coef[: 2 * q]
+    offsets = coef[2 * q : 2 * q + legs] + 1j * coef[2 * q + legs : 2 * q + 2 * legs]
+    full = np.full((rpm.size, width), np.nan, dtype=complex)
+    full[:, sensors] = (model + offsets.mean(axis=0)) * scale
+    return rpm, full
 
 
 def grow(

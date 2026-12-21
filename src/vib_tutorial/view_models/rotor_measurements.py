@@ -550,6 +550,7 @@ class FitView:
     misfit: float = math.nan  # the swept fit's: how far its model misses the vectors in the band
 
 
+STEADY_FIT = "steady at the fit's speed and ζ"  # the swept fit's dotted curve (its legend row)
 NOTES = {
     "few": "too few revolutions in the band",
     "edge": "the peak at the band's edge",
@@ -718,6 +719,11 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                             Curve(f"{labels[k]}, {stage.value.lower()}, modeled run", "fit", stage is Stage.DOWN, r,
                                   model[:, k])
                         )  # fmt: skip
+                if sw.steady is not None:  # the found speed and ζ with no ramp, dotted beside the run's model
+                    r, model = sw.steady
+                    fits += [
+                        Curve(f"{labels[k]}, steady, {STEADY_FIT}", "fit", False, r, model[:, k], True) for k in ks
+                    ]
                 found = list(sw.found)
             continue
         legs_found: list[rf.Found] = []

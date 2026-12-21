@@ -383,7 +383,8 @@ def test_the_swept_fit_finds_the_critical_half_power_misses_on_a_fast_run(fast):
     for leg, rpm_tol, zeta_tol in (("Run-up", 5e-3, 0.25), ("Coast-down", 5e-3, 0.25), ("Both legs", 1e-3, 0.06)):
         assert abs(row(swept, leg).rpm_error) < rpm_tol and abs(row(swept, leg).zeta_error) < zeta_tol, leg
     assert 2 <= len(swept.found) <= 3 and swept.misfit < 0.15 and "misses the vectors" in swept.note
-    assert len(swept.fits) == 2 and swept.stabilization  # each leg's model, and LSCF's diagram it started from
+    assert [c.steady for c in swept.fits] == [False, False, True]  # each leg's model, then the modes held steady
+    assert swept.stabilization  # LSCF's diagram it started from
 
 
 def test_the_forcing_barely_moves_the_swept_fit_on_a_bowed_shaft():
@@ -422,3 +423,20 @@ def test_a_kept_fit_says_how_it_was_measured_and_keeps_its_rows(fast):
         assert words in k.setup
     lscf = v.fit_view(r, s.with_(method=rf.Method.LSCF, checked=(0, 1)))
     assert {x.who for x in v.keep(r, s.with_(method=rf.Method.LSCF, checked=(0, 1)), lscf, 1).rows} == {"2 together"}
+
+
+def test_the_swept_fit_draws_its_modes_held_steady_beside_the_run(fast):
+    """Dotted beside the modeled run: the found speed and ζ with no ramp. On the fast run, where the legs peak
+    hundreds of rpm apart, it lands on the rotor's own steady response (#705 step 5)."""
+    t, r = fast
+    fv = v.fit_view(r, t.with_(method=rf.Method.SWEPT))
+    steady = [c for c in fv.fits if c.steady]
+    assert [c.label for c in steady] == [f"Bearing 1 45°R, steady, {v.STEADY_FIT}"] and not steady[0].dashed
+    s = steady[0]
+    assert fv.band[0] == pytest.approx(s.rpm[0]) and fv.band[1] == pytest.approx(s.rpm[-1])
+    er, ev = v.exact(r)
+    exact = np.interp(s.rpm, er, np.abs(ev[:, 1]))
+    got = np.abs(s.values)
+    assert s.rpm[np.argmax(got)] == pytest.approx(s.rpm[np.argmax(exact)], abs=10)
+    assert np.max(np.abs(got / got.max() - exact / exact.max())) < 0.06
+    assert not any(c.steady for c in v.fit_view(r, t).fits)  # half-power has none
