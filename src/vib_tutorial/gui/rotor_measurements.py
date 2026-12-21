@@ -28,7 +28,7 @@ from functools import partial
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import rotor_fits as rf
 from ..core import rotor_swept_fit as sf
@@ -143,9 +143,11 @@ POLAR_TIP = (
     "critical a loop. Slow roll sits near the center.</p>"
 )
 FIT_TIP = (
-    "<p>The shown sensor's vectors in the band, prepared for the fit (weighted, compensated, integrated as set), "
-    "each leg's over the largest, and LSCF's or the swept fit's curve over them.</p>"
+    "<p>The shown sensor's vectors over the whole run, prepared for the fit (weighted, compensated, integrated as "
+    "set), each leg's over the largest in the band, and the fit's curve over the band. Drag the shaded band, or "
+    "its edges, to choose what's fitted; the boxes follow.</p>"
 )
+BAND_STEP = 10.0  # rpm: a dragged band's edges round to this
 STAB_TIP = (
     "<p>LSCF fits a model of every order from 1 up and finds its poles; each row is one order's. A real mode's "
     "pole stays put as the order grows, so it stacks into a column; a numerical one wanders. Each leg's diagram is "
@@ -473,6 +475,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.fit_plot.getAxis("left").enableAutoSIPrefix(False)
         self.fit_items: list[pg.PlotDataItem] = []
         add_legend(self.fit_plot.getPlotItem(), offset=(-10, 10))
+        self.band_region = pg.LinearRegionItem(orientation="vertical", bounds=(0.0, 100000.0))
+        self.band_region.setZValue(-10)  # under the curves
+        self.band_region.setToolTip(FIT_TIP)
+        self.band_region.sigRegionChangeFinished.connect(self._on_band_dragged)
+        self.fit_plot.addItem(self.band_region, ignoreBounds=True)
         self.stab_plot = plot("Model order", None, "Speed", "rpm", height=150)
         self.stab_plot.setToolTip(STAB_TIP)
         self.stab_data = [pg.PlotDataItem() for _ in range(2)]  # each leg's data, faint, scaled to the orders
@@ -659,6 +666,14 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._handled()
         self._reset_run()
 
+    def _on_band_dragged(self, _region=None) -> None:
+        """The band dragged on the Fit plot: its edges into the boxes, rounded, and the fit again."""
+        lo, hi = (round(float(x) / BAND_STEP) * BAND_STEP for x in self.band_region.getRegion())
+        if hi <= lo:
+            return
+        self.bindings.write(self._state().with_(band_lo=max(lo, 0.0), band_hi=hi))
+        self._on_field("band_lo")
+
     def _handled(self) -> None:
         if self._handled_at is None:
             self._handled_at = self._run_t()
@@ -783,6 +798,13 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
 
     # ------------------------------------------------------------- drawing
     def apply_theme(self) -> None:
+        fill = QtGui.QColor(colors.fit)
+        fill.setAlphaF(0.12)
+        self.band_region.setBrush(pg.mkBrush(fill))
+        self.band_region.setHoverBrush(pg.mkBrush(fill.lighter(120)))
+        for line in self.band_region.lines:
+            line.setPen(pg.mkPen(colors.fit, width=2))
+            line.setHoverPen(pg.mkPen(colors.fit, width=4))
         self.whirl.apply_theme()
         self.end.apply_theme()
         self.ticks.setPen(pg.mkPen(colors.muted, width=1))
@@ -968,8 +990,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             item.setData(c.rpm, np.abs(c.values))
             if legend is not None:
                 legend.addItem(item, c.label)
-        self.fit_plot.setXRange(*fv.band, padding=0.02)
-        self.fit_plot.enableAutoRange(axis="y")
+        self.band_region.blockSignals(True)
+        self.band_region.setRegion(fv.band)
+        self.band_region.blockSignals(False)
+        self.fit_plot.setXRange(0.0, self.live.top, padding=0.02)  # the whole run, the band dragged over it
+        self.fit_plot.setYRange(0.0, 1.25, padding=0)  # the band's largest is 1
         self._draw_stabilization(fv)
         self.stab_plot.setXRange(*fv.band, padding=0.02)
         self.table.setRowCount(len(fv.rows))

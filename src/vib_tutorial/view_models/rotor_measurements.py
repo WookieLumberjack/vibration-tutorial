@@ -511,7 +511,8 @@ class StabPoint:
 @dataclass(frozen=True)
 class FitView:
     sensor: int  # the sensor drawn
-    data: tuple[Curve, ...]  # the prepared vectors of the sensor drawn, each leg ("Run-up, measured"), over the largest
+    data: tuple[Curve, ...]  # the prepared vectors of the sensor drawn, each leg ("Run-up, measured"), the whole
+    # leg (the band is dragged over it), scaled by the largest in the band
     fits: tuple[Curve, ...]  # LSCF's curve or the swept fit's modeled run, each leg, on the same scale (role "fit")
     rows: tuple[FitRow, ...]
     stabilization: tuple[StabPoint, ...]  # each leg's LSCF poles at every order
@@ -645,12 +646,13 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                 stab.append(StabPoint(float(lam.imag / TWO_PI * 60.0), order, st.value, float(zeta), stage.value, i,
                                       (order, i) in used))  # fmt: skip
 
+    inband = 0.0
     for stage, p, _ in data.legs:
         mask = p.band(lo, hi)
+        if mask.any():
+            inband = max(inband, float(np.abs(p.vectors[mask, k]).max()))
         role = "mass.0" if stage is Stage.UP else "mass.1"
-        data_curves.append(
-            Curve(f"{stage.value}, measured", role, stage is Stage.DOWN, p.rpm[mask], p.vectors[mask, k])
-        )
+        data_curves.append(Curve(f"{stage.value}, measured", role, stage is Stage.DOWN, p.rpm, p.vectors[:, k]))
     if state.method is rf.Method.SWEPT:
         if data.legs:
             sw, lscf = swept_fit(data, state.forcing, picks)
@@ -684,7 +686,7 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
             rows.append(_row("Mean", mean, target))
     if target is not None:
         rows.append(FitRow("Exact", target.rpm, target.zeta, math.nan, math.nan))
-    top = max((float(np.abs(c.values).max()) for c in data_curves if c.values.size), default=1.0) or 1.0
+    top = inband or 1.0  # the band's largest is 1: outside it, a weighted slow roll may stand far higher
     data_curves = [dataclasses.replace(c, values=c.values / top) for c in data_curves]
     fits = [dataclasses.replace(c, values=c.values / top) for c in fits]
     note = "" if target is not None else "No critical speed in the band: widen it."

@@ -235,3 +235,22 @@ def test_defaults_puts_the_top_speed_back(page, main_window):
     page.top_box.setValue(5000.0)
     main_window.restore_defaults()
     assert page.top_box.value() == OPENING.top_rpm and page.system.currentText() == "Single mode"
+
+
+def test_the_band_is_dragged_on_the_fit_plot_and_the_boxes_follow(page, app):
+    page.load_trial(trial("A slow run"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    app.processEvents()
+    assert page.band_region.getRegion() == pytest.approx(course.UPPER)  # the boxes' band, shaded
+    x0, x1 = page.fit_plot.getViewBox().viewRange()[0]
+    assert x0 < 100 and x1 > 0.95 * page.live.top  # the whole run, to drag the band over
+    page.band_region.setRegion((2602.0, 3247.0))  # as a drag ends
+    page.band_region.sigRegionChangeFinished.emit(page.band_region)
+    app.processEvents()
+    assert (page.band_lo.value(), page.band_hi.value()) == (2600.0, 3250.0)  # rounded to 10 rpm
+    assert page.practice_state().band_lo == 2600.0
+    page.band_hi.setValue(3100.0)  # and a box moves the band
+    app.processEvents()
+    assert page.band_region.getRegion()[1] == pytest.approx(3100.0)
