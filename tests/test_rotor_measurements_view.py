@@ -387,6 +387,8 @@ def test_the_swept_fit_finds_the_critical_half_power_misses_on_a_fast_run(fast):
     assert swept.stabilization  # LSCF's diagram it started from
 
 
+@pytest.mark.slow
+@pytest.mark.timeout(900)  # ~5 min on one BLAS thread: three forcings, each grown over both criticals (#717)
 def test_the_forcing_barely_moves_the_swept_fit_on_a_bowed_shaft():
     """Round one critical an unbalance's response is a bow's plus a near constant, which the offset takes: each
     forcing fits the bowed trial's vectors about as well, and gives nearly the same speed and damping."""
