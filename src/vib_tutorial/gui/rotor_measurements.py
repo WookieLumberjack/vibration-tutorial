@@ -87,6 +87,9 @@ TIPS = {
     "system": "<p><b>Single mode</b>: one mode on its own, its natural frequency and damping yours, to learn what a "
     "run does to a resonance before a real rotor's. <b>Rotor</b>: the Rotor builder's rotor, its modes and bearings "
     "as built there.</p>",
+    "top": "<p>How fast the run goes before it coasts down. It starts at the Rotor builder's <i>Sweep to</i> "
+    "({}), and follows it when that changes there; a Thing to try sets its own. Set it here to run this rotor "
+    "higher or lower without changing the builder.</p>",
     "fn": "<p>The single mode's undamped natural frequency. The run goes to twice it and back.</p>",
     "zeta": "<p>The single mode's damping ratio, as a percentage of critical.</p>",
     "drive": "<p>What drives the single mode: its <b>unbalance</b>, a force growing with the speed squared, or a "
@@ -356,6 +359,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         form.add("Probes:", self.layout_box, TIPS["layout"])
         self.angle_boxes = [form.number(f"Probe {i + 1}:", -180.0, 180.0, 0.0, 0, "°", TIPS["angle"]) for i in range(2)]
         self.distance = form.number("From bearing:", -500.0, 500.0, 40.0, 0, " mm", TIPS["distance"])
+        self.top_box = form.number("Top speed:", 500.0, 60000.0, OPENING.top_rpm, 0, " rpm", "")
         self.accel = form.number("Run-up:", 10.0, 2000.0, 500.0, 0, " rpm/s", TIPS["accel"])
         self.decel = form.number("Coast-down:", 10.0, 2000.0, 250.0, 0, " rpm/s", TIPS["decel"])
         self.settling = form.number("Band filter:", 0.05, 10.0, 1.0, 2, " s", TIPS["settling"])
@@ -559,6 +563,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         b.changed.connect(self._on_field)
         for box in self.angle_boxes:
             box.valueChanged.connect(self._on_angle)
+        self.top_box.valueChanged.connect(self._on_top)
+        self._builders_top = OPENING.top_rpm
 
         self.loop = FrameLoop(self, "Rotor measurements", self._tick, self._runs, self._sim_t)
         self._apply(OPENING_STATE)
@@ -567,9 +573,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     # ------------------------------------------------------------- the rotor
     def set_rotor(self, rotor: Rotor, top_rpm: float) -> None:
         """The Rotor builder's rotor and its top speed (MainWindow): a new one starts again, held at slow roll."""
-        if (rotor, top_rpm) == (self.rotor, self.top):
+        if (rotor, top_rpm) == (self.rotor, self._builders_top):
             return
-        self.rotor, self.top = rotor, top_rpm
+        self.rotor, self.top, self._builders_top = rotor, top_rpm, top_rpm
         if self.system.currentIndex() == list(System).index(System.ROTOR):  # a single mode keeps its run
             self._reset_run()
 
@@ -584,7 +590,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     # ------------------------------------------------------------- the state
     def practice_state(self) -> MeasureState:
         """The page's settings, as a trial: what a practice spec checks, and Defaults puts back."""
-        base = dataclasses.replace(self._loaded, name="", note="", predict=None, angles=self._angles)
+        base = dataclasses.replace(self._loaded, name="", note="", predict=None, angles=self._angles, top_rpm=self.top)
         return self.bindings.read(base)
 
     def load_trial(self, index: int) -> None:
@@ -647,6 +653,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._handled()
         self._reset_run()
 
+    def _on_top(self, value: float) -> None:
+        """The run's top speed, the reader's: the run starts again, held."""
+        self.top = value
+        self._handled()
+        self._reset_run()
+
     def _handled(self) -> None:
         if self._handled_at is None:
             self._handled_at = self._run_t()
@@ -667,7 +679,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         single = state.system is System.SINGLE
         for box in (self.fn, self.zeta, self.drive):
             self.system_form.setRowVisible(box, single)
-        for box in (self.layout_box, self.distance):
+        for box in (self.top_box, self.layout_box, self.distance):  # a single mode runs to twice its critical
             self.form.setRowVisible(box, not single)
         self.shaft_box.setVisible(not single)
         self.integrate.setVisible(not single)  # no pedestals, no velocities
@@ -708,6 +720,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._fill_sensors()
         state = self._state()
         rotor, top = view.run_rotor(state, self.rotor), view.run_top(state, self.top)
+        set_quietly(self.top_box, self.top)
+        tip = TIPS["top"].format(f"{sig(self._builders_top, 6)} rpm")
+        self.top_box.setToolTip(tip)
+        self.form.labelForField(self.top_box).setToolTip(tip)
         c = view.compatible(rotor, top)
         self.rotor_note.setText(view.compatibility_text(c))
         self.load_button.setVisible(not c.ok)

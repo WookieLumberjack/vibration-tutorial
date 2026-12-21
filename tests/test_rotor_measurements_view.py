@@ -131,8 +131,11 @@ def test_the_stabilization_diagram_has_each_legs_poles_and_marks_those_used():
     assert {p.status for p in fv.stabilization} <= {"new", "frequency", "stable"}
     used = [p for p in fv.stabilization if p.used]
     assert used and all(p.status == "stable" for p in used)
-    found = [row for row in fv.rows if row.leg in legs]
-    assert all(math.isfinite(row.rpm) for row in found)
+    # a leg whose poles were used has its row; whether the run-up's settle is on a knife edge here (found on 3
+    # seeds in 10, and with BLAS's rounding: #705 step 5), the coast-down's always are
+    fitted = {p.leg for p in used}
+    assert "Coast-down" in fitted
+    assert all(math.isfinite(row.rpm) for row in fv.rows if row.leg in fitted)
     # a pick on one leg's diagram is that leg's alone
     pick = next(p for p in fv.stabilization if p.leg == "Coast-down" and not p.used)
     picked = v.fit_view(r, t, [pick.key])
