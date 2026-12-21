@@ -63,13 +63,19 @@ TRIALS = (
         decel=2000.0,
         tab=TAB_BODE,
         predict=Prediction(
-            "One mode at 3000 rpm, damped 2 %, run up at 2000 rpm/s. Where does the 1X amplitude peak?",
-            ("At 3000 rpm, as high as the steady peak", "Past 3000 rpm, lower", "Before 3000 rpm, higher"),
+            "You ran it up at 2000 rpm/s. Run up at 50 rpm/s instead, forty times slower: where will the 1X "
+            "amplitude peak?",
+            (
+                "Past 3000 rpm and lower, as at 2000 rpm/s",
+                "Nearly at 3000 rpm, nearly as high as the steady peak",
+                "Before 3000 rpm",
+            ),
             1,
             why=(
-                "That's the steady state: held at each speed long enough to build. A ramp moves on before it has.",
+                "Slower gives the response more time to build at each speed: the run follows the steady curve more "
+                "closely, not less.",
                 "",
-                "A ramp never gives the response more time to build than a steady speed: it peaks lower, not higher.",
+                "A run-up's response still lags the speed: slower, it peaks nearer the critical, never before it.",
             ),
         ),
     ),
@@ -82,14 +88,20 @@ TRIALS = (
         zeta=10.0,
         tab=TAB_BODE,
         predict=Prediction(
-            "The mode damped 10 % instead of 2 %, run up at the same 2000 rpm/s. How high does it peak against its "
-            "own steady curve?",
-            ("As far below it as at 2 %: the ramp is the same", "Nearly at it", "Further below it"),
-            1,
+            "Now damped 0.5 % and run up at 500 rpm/s, four times slower than this. Against its own steady curve, it "
+            "peaks:",
+            (
+                "Nearer than at 10 %: the ramp is four times slower",
+                "Nearly at it, as at 10 %",
+                "Far below it, further than the 2 % run at 2000 rpm/s",
+            ),
+            2,
             why=(
-                "What counts is the ramp against the mode's own time to build, 1/(ζω<sub>n</sub>), five times shorter at 10 %.",
+                "The ramp is four times slower, but the mode builds twenty times slower than at 10 %: what counts is "
+                "2ζ²ω<sub>n</sub>²/Ω̇, the damping squared over the ramp.",
+                "At 0.5 % the mode takes twenty times longer to build than at 10 %: a ramp four times slower doesn't "
+                "make that up.",
                 "",
-                "More damping builds the response faster: the run keeps up better, not worse.",
             ),
         ),
     ),
@@ -101,18 +113,15 @@ TRIALS = (
         drive=Drive.CONSTANT,
         tab=TAB_BODE,
         predict=Prediction(
-            "Driven by a constant force instead of its unbalance, what does a probe read at slow roll, a tenth of "
-            "the critical?",
-            (
-                "Next to nothing, as an unbalance gives",
-                "The force's static deflection, F/k",
-                "As much as at the critical",
-            ),
+            "Switch Drive back to the unbalance, sized for the same peak. At the top speed, twice the critical, it "
+            "reads:",
+            ("The same as the constant force", "Four times as much", "A quarter as much"),
             1,
             why=(
-                "An unbalance's force grows with Ω², so it is next to nothing at slow roll; this one doesn't.",
+                "Sized for the same peak, the two match at the critical; away from it the unbalance's force grows "
+                "with Ω², the constant force's doesn't.",
                 "",
-                "At the critical the response is amplified by 1/(2ζ); at slow roll there's no amplification.",
+                "The unbalance's force is the one that grows with speed: above the critical it's the larger.",
             ),
         ),
     ),
@@ -145,14 +154,17 @@ TRIALS = (
         band_lo=SWEPT[0],
         band_hi=SWEPT[1],
         predict=Prediction(
-            "Run up at 2000 rpm/s through a critical whose half-power band is 36 rpm wide. Where does the 1X "
-            "amplitude peak?",
-            ("At the critical speed, lower", "Past the critical speed, lower", "Before the critical speed, higher"),
+            "Now the swept fit, which models the run at its own ramps, on the same vectors. The damping it finds:",
+            (
+                "As high as half-power's: the vectors are the same",
+                "Near the exact 0.62 %",
+                "Below the exact",
+            ),
             1,
             why=(
-                "The response lags the force's frequency: it's still building as the speed passes the critical.",
+                "Half-power reads the run's width as damping; the swept fit models the ramp that made it wide.",
                 "",
-                "A ramp never gives the response more time to build than a steady speed: it peaks lower, not higher.",
+                "It models the ramp's widening, not more: the damping that's there, it keeps.",
             ),
         ),
     ),
@@ -180,13 +192,14 @@ TRIALS = (
         band_lo=BOTH_HALVES[0],
         band_hi=BOTH_HALVES[1],
         predict=Prediction(
-            "The critical is split in two, sideways and up, 300 rpm apart. What does a probe at 45° see through it?",
-            ("Only the larger half", "Both halves, as two peaks", "Neither: it sits between them"),
+            "The next trial puts the probes up and sideways instead, along the two whirls. What does each probe see "
+            "through the split critical?",
+            ("Both halves, as the 45° probes do", "Mostly one half each", "Neither half"),
             1,
             why=(
-                "A probe reads the motion along it: at 45° it has a share of both the sideways and the up whirl.",
+                "A probe at 45° has a share of both whirls; along one whirl, a probe is nearly square to the other.",
                 "",
-                "Between the two axes isn't at a node of either: it reads both, at about 70 % of each.",
+                "Each whirl is a line along x or y: the probe along it reads it in full.",
             ),
         ),
     ),
@@ -225,13 +238,15 @@ TRIALS = (
         accel=200.0,
         decel=200.0,
         predict=Prediction(
-            "The shaft is bowed against its unbalance. Running up toward the critical, the 1X amplitude:",
-            ("Rises from zero to the peak", "Starts at the bow, dips to a null, then peaks", "Stays at the bow"),
+            "Now turn on slow-roll compensation, which takes the vector read at slow roll off every reading. The "
+            "critical's peak:",
+            ("Rises to the unbalance's alone: the bow is taken off", "Stays where it is", "Drops to nothing"),
             1,
             why=(
-                "At slow roll the probes read the bowed shaft's eccentricity, not zero.",
+                "It takes off the bow's reading, a few tenths of a µm; the bow's push on the rotor goes on at every "
+                "speed, and so does what it cancels.",
                 "",
-                "The unbalance's push grows with the square of the speed and takes over: it peaks at the critical.",
+                "Only the slow-roll vector is taken off: the response to the unbalance stays.",
             ),
         ),
     ),

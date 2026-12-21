@@ -249,7 +249,8 @@ def test_one_mode_run_up_quickly_peaks_past_its_critical_lower():
     _, ev = v.exact(r)
     steady = float(np.abs(ev[:, 0]).max())
     (up, a_up), (down, a_down) = peak(r, t, Stage.UP, 0), peak(r, t, Stage.DOWN, 0)
-    assert t.predict is not None and t.predict.answer == 1  # past the critical, lower
+    # its prediction, at 50 rpm/s: nearly at the critical, nearly as high (0.5 % late, 99 %: the numbers' module)
+    assert t.predict is not None and t.predict.answer == 1
     assert up > 1.05 * t.fn and down < 0.95 * t.fn and a_up < 0.8 * steady and a_down < 0.8 * steady
 
 
@@ -257,16 +258,25 @@ def test_one_mode_damped_more_peaks_nearly_at_its_steady_curve():
     t = trial("One mode, damped more")
     r = run(t)
     _, ev = v.exact(r)
-    assert t.predict is not None and t.predict.answer == 1  # nearly at it
     assert peak(r, t, Stage.UP, 0)[1] > 0.95 * float(np.abs(ev[:, 0]).max())
+    # its prediction: damped 0.5 %, run up at 500 rpm/s, far below its steady curve, further than 2 % at 2000 (70 %)
+    assert t.predict is not None and t.predict.answer == 2
+    light = t.with_(zeta=0.5, accel=500.0, decel=500.0, noise=0.0)
+    r = run(light)
+    _, ev = v.exact(r)
+    assert peak(r, light, Stage.UP, 0)[1] < 0.55 * float(np.abs(ev[:, 0]).max())
 
 
 def test_one_mode_by_a_constant_force_reads_its_static_deflection_at_slow_roll():
     t = trial("One mode, a constant force")
     r = run(t)
-    assert t.predict is not None and t.predict.answer == 1  # F/k
     k = sum(b.kxx for b in r.rotor.bearings)
     assert abs(r.slow_roll[0]) == pytest.approx(r.setup.push / k, rel=0.05)  # with the noise on
+    # its prediction: the unbalance, sized for the same peak, reads four times as much at the top speed
+    assert t.predict is not None and t.predict.answer == 1
+    unbalance = run(t.with_(drive=v.Drive.UNBALANCE))
+    top = [abs(v.measured(x, t, Stage.UP)[1][-1, 0]) for x in (r, unbalance)]
+    assert top[1] / top[0] == pytest.approx(4.0, rel=0.1)
 
 
 def test_a_fast_run_reads_high_going_up_and_low_coming_down(fast):
@@ -313,6 +323,8 @@ def test_probes_along_the_whirls_each_see_one_half():
     vertical, horizontal = np.abs(ev[:, 0]), np.abs(ev[:, 1])
     assert horizontal[at[2584.4]] > 5 * vertical[at[2584.4]]
     assert vertical[at[2878.4]] > 5 * horizontal[at[2878.4]]
+    asked = trial("45° probes on a split critical").predict  # the 45° trial asks it: mostly one half each
+    assert asked is not None and asked.answer == 1
 
 
 def test_the_pedestal_moves_more_than_the_probe_sees():
@@ -340,6 +352,7 @@ def test_a_bow_against_the_heavy_spot_nulls_the_response_before_the_critical():
     assert 0.6 < ratio < 0.72
     comp = np.abs(v.measured(r, t.with_(compensate=True), Stage.UP)[1][:, 1])
     assert comp[0] < 0.1 * a[0] and comp.max() == pytest.approx(a.max(), rel=0.05)
+    assert t.predict is not None and t.predict.answer == 1  # its prediction: compensated, the peak stays
 
 
 def test_runout_moves_half_power_but_not_the_circle_until_compensated():
@@ -380,6 +393,7 @@ def test_the_swept_fit_finds_the_critical_half_power_misses_on_a_fast_run(fast):
     swept = v.fit_view(r, t.with_(method=rf.Method.SWEPT))
     exact = row(swept, "Exact")
     assert row(hp, "Mean").zeta > 4 * exact.zeta
+    assert t.predict is not None and t.predict.answer == 1  # its prediction: the swept fit's ζ near the exact
     for leg, rpm_tol, zeta_tol in (("Run-up", 5e-3, 0.25), ("Coast-down", 5e-3, 0.25), ("Both legs", 1e-3, 0.06)):
         assert abs(row(swept, leg).rpm_error) < rpm_tol and abs(row(swept, leg).zeta_error) < zeta_tol, leg
     assert 2 <= len(swept.found) <= 3 and swept.misfit < 0.15 and "misses the vectors" in swept.note
