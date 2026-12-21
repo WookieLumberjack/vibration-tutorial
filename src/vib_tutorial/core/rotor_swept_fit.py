@@ -73,8 +73,10 @@ ZETA = (1e-4, 0.3)  # ζ's bounds
 HELD_FLOOR = 3.0  # a mode found under this many times ζ's floor is noise (`_held`): the page's least is 0.2 %
 MARGIN = 0.25  # of the band's width: how far ahead of the band the model starts, steady
 MIN_MARGIN = 60.0  # rpm
-STEP = 0.05  # |λ - iΩ| h at most: the step's share of the fastest rotation w makes
-REV_STEPS = 8  # steps a revolution at least
+STEP = 0.4  # |λ - iΩ| h at most: the step's share of the fastest rotation w makes (the step is exact for a held speed)
+REV_STEPS = 32  # steps a revolution at least: what the tracker's 2X image needs, and what binds (#705: at 8 with STEP
+# 0.05, the old grid, the bowed trial's fit took 150 s on one BLAS thread; here 14 s, its misfit the same 0.78 %, the
+# model 1.8 ‰ off a brute-force run, `test_the_model_is_a_run_of_the_oscillator_as_the_trackers_read_it`)
 MAX_DECAY = 30.0  # e-folds a block of the recurrence may decay through
 GROW_MOST = 3  # modes `grow` fits in one band at most
 GROW_GAIN = 0.3  # a mode more is kept if it cuts the misfit by this share
