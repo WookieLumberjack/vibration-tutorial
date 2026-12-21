@@ -146,11 +146,11 @@ def test_half_power_on_the_default_run(run):
     f = v.fit_view(r, s.with_(method=rf.Method.HALF_POWER, checked=(1,), sensor=1, band_lo=2750.0, band_hi=3000.0))
     rows = {x.leg: x for x in f.rows}
     assert rows["Run-up"].rpm == pytest.approx(2980, abs=10)
-    assert 100 * rows["Run-up"].zeta == pytest.approx(quoted("rotor_measurements", "2.13 %"), abs=0.1)
-    assert rows["Coast-down"].rpm == pytest.approx(2798, abs=10)
-    assert 100 * rows["Coast-down"].zeta == pytest.approx(quoted("rotor_measurements", "2.16 %"), abs=0.1)
-    assert rows["Mean"].rpm == pytest.approx(2889, abs=10)
-    assert 100 * abs(rows["Mean"].rpm_error) == pytest.approx(quoted("rotor_measurements", "0.4 %"), abs=0.2)
+    assert 100 * rows["Run-up"].zeta == pytest.approx(quoted("rotor_measurements", "1.92 %"), abs=0.01)
+    assert rows["Coast-down"].rpm == pytest.approx(2804, abs=1)
+    assert 100 * rows["Coast-down"].zeta == pytest.approx(quoted("rotor_measurements", "1.91 %"), abs=0.01)
+    assert rows["Mean"].rpm == pytest.approx(2892, abs=1)
+    assert 100 * abs(rows["Mean"].rpm_error) == pytest.approx(quoted("rotor_measurements", "0.5 %"), abs=0.05)
     assert rows["Mean"].zeta > 3 * rows["Exact"].zeta and 100 * rows["Exact"].zeta == pytest.approx(
         quoted("rotor_measurements", "0.62 %"), abs=0.005
     )
@@ -163,7 +163,7 @@ def test_the_swept_fit_on_the_default_run(run):
     both = next(x for x in f.rows if x.leg == "Both legs" and x.who == "8 together")
     assert both.rpm == pytest.approx(2879, abs=1)
     assert 100 * both.zeta == pytest.approx(quoted("rotor_measurements", "0.62 %"), abs=0.005)
-    assert 100 * f.misfit == pytest.approx(quoted("rotor_measurements", "1.9 %"), abs=0.05)
+    assert 100 * f.misfit == pytest.approx(quoted("rotor_measurements", "1.8 %"), abs=0.05)
 
 
 # ------------------------------------------------------------------ a single mode

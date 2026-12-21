@@ -20,8 +20,13 @@ pushes with U Ω² (its size and angle unknown), a bow with K_s b, the same at e
     circle.
   - *LSCF* (`lscf`): a common denominator fitted to one sensor or to all of them at once
     (`identification.lscf`, PolyMAX's least-squares complex frequency domain), at every order to `MAX_ORDER`, its
-    stable poles chosen from the stabilization diagram (`auto_select`), then their residues and two residual terms
-    (`lsfd`). The numerators and residues are complex (`real=False`), as a force turning with the shaft gives.
+    poles chosen from the stabilization diagram (`run_select`, unless the reader picks them), then their residues
+    and two residual terms (`lsfd`). A run's vectors aren't a fixed-pole system's: its pole holds its frequency as
+    the order grows but its fitted damping wanders, so `identification.auto_select`'s columns of poles stable in
+    frequency *and* damping are rare and turn on rounding (found on 3 noise seeds in 10, #705). `run_select` takes
+    columns of poles stable in frequency over `identification.AUTO_RUN` orders, each column one pole an order and no
+    wider than 2 `identification.STABLE_FREQ` (so neighbors can't chain into one), and its pole nearest the
+    column's median frequency. The numerators and residues are complex (`real=False`), as a force turning with the shaft gives.
   Each found mode (`Found`) has its damped critical speed (rpm, where its damped frequency meets 1X), its ζ, and its
   shape at the sensors: the vectors at its peak for the single-mode methods, LSFD's residues for LSCF.
 - **Compared** (`compare`): each exact critical (`rotor_builder_sweep.Critical`, the mode's damped frequency meeting
@@ -221,6 +226,31 @@ def circle(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
 
 
 # ------------------------------------------------------------------ LSCF
+def run_select(stab: ident.Stabilization) -> list[tuple[int, int]]:
+    """(order, index) of one pole per column of a run's stabilization diagram (see the module's docstring)."""
+    held = sorted(
+        (abs(lam), order, i)
+        for k, order in enumerate(stab.orders)
+        for i, (lam, st) in enumerate(zip(stab.poles[k], stab.status[k]))
+        if st in (ident.Stability.FREQUENCY, ident.Stability.STABLE) and 0 < -lam.real / abs(lam) <= ident.MAX_ZETA
+    )
+    columns: list[list[tuple[float, int, int]]] = []
+    for item in held:
+        col = columns[-1] if columns else None
+        if col and item[0] - col[0][0] <= 2 * ident.STABLE_FREQ * item[0] and item[1] not in {c[1] for c in col}:
+            col.append(item)
+        else:
+            columns.append([item])
+    chosen = []
+    for col in columns:
+        if len(col) < ident.AUTO_RUN:  # one pole an order: as many orders
+            continue
+        middle = float(np.median([w for w, _, _ in col]))
+        _, order, i = min(col, key=lambda t: (abs(t[0] - middle), -t[1]))
+        chosen.append((order, i))
+    return chosen
+
+
 def lscf(
     p: Prepared,
     sensors: list[int],
@@ -230,8 +260,7 @@ def lscf(
     max_order: int = MAX_ORDER,
 ) -> SpeedFit:
     """LSCF + LSFD on `sensors` (one, or all) over the band: complex numerators and residues. The poles are the
-    stabilization diagram's `picks` ((order, index), the reader's), or `auto_select`'s: a run's vectors aren't a
-    fixed-pole system's, and a column may not stay stable long enough to be picked by itself."""
+    stabilization diagram's `picks` ((order, index), the reader's), or `run_select`'s."""
     out = SpeedFit(Method.LSCF, [])
     mask = p.band(lo, hi)
     if mask.sum() < 4:
@@ -245,7 +274,7 @@ def lscf(
     chosen = (
         [(o, i) for o, i in picks if o in stab.orders and i < len(stab.poles[stab.orders.index(o)])]
         if picks
-        else ident.auto_select(stab)
+        else run_select(stab)
     )
     out.chosen = list(chosen)
     if not chosen:

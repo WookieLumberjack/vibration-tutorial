@@ -149,3 +149,28 @@ def test_compare_pairs_nearest_first():
     assert rows[0].rpm_error == pytest.approx(2590.0 / crit[0].rpm - 1)
     assert rf.compare([far], crit)[0].found is None
     assert rf.amplification(0.05) == pytest.approx(10.0)
+
+
+@pytest.mark.slow
+def test_a_runs_lscf_finds_both_legs_on_every_noise_seed():
+    """`run_select`: a run's pole holds its frequency as the order grows, not its damping; picking columns by
+    frequency finds both legs where the measured peaks are, whatever the noise (#705)."""
+    import dataclasses
+
+    from vib_tutorial.course import rotor_measurements_trials as course
+    from vib_tutorial.course.rotor_builder_trials import OPENING_ROTOR
+    from vib_tutorial.view_models import rotor_measurements as v
+    from vib_tutorial.view_models.live_measurement import LiveMeasurement
+
+    t = next(x for x in course.TRIALS if x.name == "A slow run").with_(method=rf.Method.LSCF, legs=v.Legs.BOTH)
+    c = v.compatible(OPENING_ROTOR, course.SPLIT_TOP)
+    for seed in range(4):
+        r = LiveMeasurement(
+            OPENING_ROTOR, course.SPLIT_TOP, c.slow_roll, dataclasses.replace(v.setup(t, OPENING_ROTOR), seed=seed)
+        )
+        while not r.finished:
+            r.advance(5.0)
+        rows = {x.leg: x for x in v.fit_view(r, t).rows}
+        assert rows["Run-up"].rpm == pytest.approx(2905, abs=15) and rows["Coast-down"].rpm == pytest.approx(
+            2848, abs=15
+        )

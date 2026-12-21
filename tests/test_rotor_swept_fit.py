@@ -79,8 +79,8 @@ def legs(s, r, band: bool) -> list[sf.SweptLeg]:
     state = s.with_(tracking=v.Tracking.BAND if band else v.Tracking.DFT)
     out = []
     for stage, rate in ((Stage.UP, s.accel), (Stage.DOWN, -s.decel)):
-        p = v.prepared(r, state, stage)
-        out.append(sf.SweptLeg(p.rpm, p.vectors, rate, s.settling if band else 0.0))
+        p = v.prepared(r, state.with_(weight=rf.Weight.UNBALANCE), stage)  # the swept fit's own case: over Ω²
+        out.append(sf.SweptLeg(p.rpm, p.vectors, rate, s.settling if band else 0.0, p.weight is rf.Weight.UNBALANCE))
     return out
 
 
