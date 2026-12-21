@@ -5,7 +5,7 @@ A notes file cites a reference in its text with ``<cite>key</cite>`` (written ou
 nothing where it stands). `links.load_notes` ends the page with a *Further reading* section: what it cites,
 in the order it first does, then the rest of its reading.
 
-Working on it: `tests/test_notation.py` checks every key the notes use is here and every entry here is used.
+Working on it: `tests/test_notes_markup.py` checks every key the notes use is here and every entry here is used.
 """
 
 from __future__ import annotations
@@ -912,6 +912,21 @@ REFERENCES = (
         "H. Vold, J. Kundrat, G. T. Rocklin and R. Russell, A multi-input modal estimation algorithm for "
         "mini-computers, SAE Technical Paper 820194, 1982",
         "",
+    ),
+    Reference(
+        "brown-lsce",
+        "Brown et al. 1979",
+        "D. L. Brown, R. J. Allemang, R. Zimmerman and M. Mergeay, Parameter estimation techniques for modal "
+        "analysis, SAE Technical Paper 790221, 1979",
+        "the least-squares complex exponential (LSCE), fitted to impulse responses",
+    ),
+    Reference(
+        "richardson-formenti",
+        "Richardson and Formenti 1982",
+        "M. H. Richardson and D. L. Formenti, Parameter estimation from frequency response measurements using "
+        "rational fraction polynomials, <i>Proceedings of the 1st International Modal Analysis Conference</i>, "
+        "Orlando, 1982",
+        "the rational fraction polynomial (LSRF), fitted to FRFs in frequency",
     ),
     Reference(
         "guillaume-lscf",
