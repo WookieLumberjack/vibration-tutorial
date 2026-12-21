@@ -36,8 +36,12 @@ model match the measured vectors.
   a near constant (for one mode, Ω²H = ω_n²H - 1/m + a damping term), which the offset takes, so each forcing fits
   about as well and gives nearly the same speed and damping. What tells a bow is outside the band: its reading at
   slow roll, and the null it makes below the critical when it lies against the heavy spot.
+- **Steady beside it** (`SweptFit.steady`): the same modes, coefficients and mean offset held at each speed, what
+  the found speed and ζ give with no ramp: the modeled run is that curve as the ramp and the tracker bent it.
 - **Growing** (`grow`): the start the other fits give may hold fewer modes than the band (half-power finds one; a
-  split critical is two), so a mode more is added where the misfit peaks, and kept while it cuts the misfit.
+  split critical is two), so a mode more is added where the misfit peaks, and kept while it cuts the misfit and
+  stays off its bounds (a mode at ζ's floor is noise fitted as a spike; one at a bound, a mode the run doesn't
+  drive).
 - **What it can't do**: a mode the band's leg passed just before the band rings on into it, and unless the band
   takes it in (and its start), that ringing is read as this mode's; a mode the unbalance doesn't drive has nothing
   to fit and runs to its bounds ("edge").
@@ -66,6 +70,7 @@ from .rotor_measurements import SETTLE_TAUS
 
 SPAN = 0.1  # a mode's damped speed may move this share of its start
 ZETA = (1e-4, 0.3)  # ζ's bounds
+HELD_FLOOR = 3.0  # a mode found under this many times ζ's floor is noise (`_held`): the page's least is 0.2 %
 MARGIN = 0.25  # of the band's width: how far ahead of the band the model starts, steady
 MIN_MARGIN = 60.0  # rpm
 STEP = 0.05  # |λ - iΩ| h at most: the step's share of the fastest rotation w makes
@@ -107,9 +112,15 @@ class SweptFit:
     curves: list[tuple[np.ndarray, np.ndarray]]  # each leg's (rpm in the band, ascending; the model's vectors)
     misfit: float = math.nan  # how far the model misses the vectors in the band: |V - model| / |V|
     alone: list[SweptFit] = field(default_factory=list)  # with several legs: each leg's own fit, the joint's start
+    # the same modes, coefficients and (the legs' mean) offset held at each speed, no ramp: (rpm over the band,
+    # vectors), what the found speed and ζ would give steady, to set beside the modeled run (#705)
+    steady: tuple[np.ndarray, np.ndarray] | None = None
     # "few" (too few vectors in the band for the modes), "no start" (no mode to start from), "edge" (a mode's speed
     # or ζ ran to its bound), "failed" (the search didn't converge)
     notes: list[str] = field(default_factory=list)
+
+
+STEADY_POINTS = 200  # the steady curve's speeds over the band
 
 
 def pole(rpm: float, zeta: float) -> complex:
@@ -328,7 +339,39 @@ def swept(
         full[:, sensors] = model[row : row + len(r)]
         out.curves.append((r, full))
         row += len(r)
+    out.steady = _steady(legs[0].weighted, lo, hi, poles, powers, coef, q, len(legs), scale, sensors, width)
     return out
+
+
+def _steady(
+    weighted: bool,
+    lo: float,
+    hi: float,
+    poles: np.ndarray,
+    powers: tuple[int, ...],
+    coef: np.ndarray,
+    q: int,
+    legs: int,
+    scale: float,
+    sensors: list[int],
+    width: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    """The fitted modes held at each speed of the band (`SweptFit.steady`)."""
+    rpm = np.linspace(lo, hi, STEADY_POINTS)
+    still = SweptLeg(rpm, np.zeros((rpm.size, width)), 0.0, 0.0, weighted)
+    A = np.hstack([_columns(still, None, rpm, poles, power)[0] for power in powers])  # steady: no image
+    model = np.hstack([A, 1j * A]) @ coef[: 2 * q]
+    offsets = coef[2 * q : 2 * q + legs] + 1j * coef[2 * q + legs : 2 * q + 2 * legs]
+    full = np.full((rpm.size, width), np.nan, dtype=complex)
+    full[:, sensors] = (model + offsets.mean(axis=0)) * scale
+    return rpm, full
+
+
+def _held(mode: Found, lo: float, hi: float) -> bool:
+    """A mode the run can show: its ζ off both bounds. Near ζ's floor (within `HELD_FLOOR` of it: a half-power band
+    of a rpm or two) it's noise fitted as a spike; at its ceiling, a mode the run doesn't drive (#717). One just
+    outside the band is kept: it takes a neighbor's tail (the worked example's narrow band needs it)."""
+    return HELD_FLOOR * ZETA[0] < mode.zeta < 0.99 * ZETA[1]
 
 
 def grow(
@@ -341,9 +384,9 @@ def grow(
     most: int = GROW_MOST,
 ) -> SweptFit:
     """`swept` from `start`, then a mode more where the misfit peaks, kept while each cuts the misfit by `GROW_GAIN`
-    at least, to `most` modes: a start the other fits gave may hold fewer modes than the band does (half-power finds
-    one, and a split critical is two)."""
-    fit = swept(legs, sensors, lo, hi, start, forcing, each=False)
+    at least, and is held (`_held`), to `most` modes, after dropping any mode the start gave that isn't: a start the other fits gave may hold fewer modes than the band
+    does (half-power finds one, and a split critical is two)."""
+    fit = _pruned(legs, sensors, lo, hi, start, forcing, each=False)
     while fit.found and len(fit.found) < most:
         worst, at = 0.0, math.nan
         for leg, (r, model) in zip(legs, fit.curves, strict=True):
@@ -359,7 +402,31 @@ def grow(
         bigger = swept(legs, sensors, lo, hi, sorted(more), forcing, each=False)
         if not bigger.found or bigger.misfit > (1 - GROW_GAIN) * fit.misfit:
             break
+        if not all(_held(x, lo, hi) for x in bigger.found):
+            break
         fit = bigger
     if len(legs) == 1:
         return fit
-    return swept(legs, sensors, lo, hi, [(x.rpm, x.zeta) for x in fit.found], forcing)
+    joint = swept(legs, sensors, lo, hi, [(x.rpm, x.zeta) for x in fit.found], forcing)
+    if len(joint.found) > 1 and not all(_held(x, lo, hi) for x in joint.found):  # refitted jointly only: each
+        alone = joint.alone  # leg's own fit is a row of its own, and refitting it each time is slow
+        joint = _pruned(legs, sensors, lo, hi, [(x.rpm, x.zeta) for x in joint.found if _held(x, lo, hi)], forcing,
+                        each=False)  # fmt: skip
+        joint.alone = alone
+    return joint
+
+
+def _pruned(
+    legs: list[SweptLeg],
+    sensors: list[int],
+    lo: float,
+    hi: float,
+    start: list[tuple[float, float]],
+    forcing: Forcing,
+    each: bool,
+) -> SweptFit:
+    """`swept`, refitted without any mode it found that the band doesn't hold (`_held`), while one is left."""
+    fit = swept(legs, sensors, lo, hi, start, forcing, each=each)
+    while len(fit.found) > 1 and not all(_held(x, lo, hi) for x in fit.found):
+        fit = swept(legs, sensors, lo, hi, [(x.rpm, x.zeta) for x in fit.found if _held(x, lo, hi)], forcing, each=each)
+    return fit

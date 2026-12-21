@@ -66,7 +66,7 @@ from ..view_models.text import number as sig
 from . import coalesce
 from .bindings import Bindings
 from .frame_loop import FrameLoop
-from .layouts import FitColumns, FlowLayout, group
+from .layouts import ColumnScroll, FitColumns, FlowLayout, group
 from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, theory, three_panes
 from .live_page import LivePage
 from .live_parts import run_row
@@ -150,8 +150,9 @@ POLAR_TIP = (
 )
 FIT_TIP = (
     "<p>The checked sensors' vectors over the whole run, prepared for the fit (weighted, compensated, integrated as "
-    "set), each leg's over the largest in the band, and the fit's curve over the band. Drag the shaded band, or "
-    "its edges, to choose what's fitted; the boxes follow.</p>"
+    "set), each leg's over the largest in the band, and the fit's curve over the band. The swept fit draws the "
+    "run it models, and dotted beside it the same modes held steady at its speed and ζ: what the ramp bent. Drag "
+    "the shaded band, or its edges, to choose what's fitted; the boxes follow.</p>"
 )
 BAND_STEP = 10.0  # rpm: a dragged band's edges round to this
 STAB_TIP = (
@@ -352,6 +353,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._sensor_keys: list[pg.PlotDataItem] = []  # the Bode legend's rows for the sensors' colors
         self._fit_keys: list[pg.PlotDataItem] = []  # the Fit legend's
         self._fit_row = pg.PlotDataItem()  # the Fit legend's row for the fit's curve
+        self._steady_row = pg.PlotDataItem()  # and for the swept fit's steady one, dotted
         self._fit_shown: view.FitView | None = None  # the last fit drawn, kept while the worker makes the next
         self.fitter = Recompute(self._on_fitted, self)  # the swept fit, off the GUI thread
         self._legs_drawn: tuple = ()
@@ -491,7 +493,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.band_hi.setSpecialValueText("Auto")  # its 0: the band round the run's peaks
         self.band_lo.setAccessibleName("Band from")
         self.band_hi.setAccessibleName("Band to")
-        self.fit_plot = plot("Prepared amplitude (relative)", None, "Speed", "rpm", height=150)
+        self.fit_plot = plot("Prepared amplitude (relative)", None, "Speed", "rpm", height=240)
         self.fit_plot.setToolTip(FIT_TIP)
         self.fit_plot.getAxis("left").enableAutoSIPrefix(False)
         self.fit_items: list[pg.PlotDataItem] = []
@@ -501,7 +503,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.band_region.setToolTip(FIT_TIP)
         self.band_region.sigRegionChangeFinished.connect(self._on_band_dragged)
         self.fit_plot.addItem(self.band_region, ignoreBounds=True)
-        self.stab_plot = plot("Model order", None, "Speed", "rpm", height=150)
+        self.stab_plot = plot("Model order", None, "Speed", "rpm", height=170)
         self.stab_plot.setToolTip(STAB_TIP)
         self.stab_data = [pg.PlotDataItem() for _ in range(2)]  # each leg's data, faint, scaled to the orders
         self.stab_used = pg.ScatterPlotItem()  # a ring round each pole the fit used
@@ -535,10 +537,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         ftop.add(group("Method:", self.method), self.forcing_group, group("Weight:", self.weight),
                  group("Band:", self.band_lo, "to", self.band_hi), self.keep_button, self.clear_kept)  # fmt: skip
         fv.addLayout(ftop)
-        fv.addWidget(self.fit_plot, 3)
+        fv.addWidget(self.fit_plot, 4)
         fv.addWidget(self.stab_plot, 2)
         fv.addWidget(self.stab_key)
-        fv.addWidget(self.table, 3)  # room for kept fits under the live one
+        fv.addWidget(self.table, 2)  # kept fits scroll under the live one
         fv.addWidget(self.fit_note)
 
         self.mac_plot = plot("MAC", None, "Speed", "rpm", height=220)
@@ -564,7 +566,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             picker.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.addTab(bode_tab, "Bode && polar")
-        self.tabs.addTab(fit_tab, "Fit")
+        self.tabs.addTab(ColumnScroll(fit_tab), "Fit")  # scrolls on a short screen, the plots kept their height
         self.tabs.addTab(mac_tab, "MAC")
         self.tabs.addTab(self.notes, "Theory")
 
@@ -1115,11 +1117,16 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             if fv.fits:
                 self._fit_row.setPen(pg.mkPen(colors.fit, width=2.5))
                 legend.addItem(self._fit_row, fv.fits[0].label.rpartition(", ")[2].capitalize())
+            if any(c.steady for c in fv.fits):
+                self._steady_row.setPen(pg.mkPen(colors.fit, width=2.5, style=DOT))
+                legend.addItem(self._steady_row, view.STEADY_FIT.capitalize())
         self.band_region.blockSignals(True)
         self.band_region.setRegion(fv.band)
         self.band_region.blockSignals(False)
         self.fit_plot.setXRange(0.0, self.live.top, padding=0.02)  # the whole run, the band dragged over it
-        self.fit_plot.setYRange(0.0, 1.25, padding=0)  # the band's largest is 1
+        tallest = max((float(np.nanmax(np.abs(c.values))) for c in fv.fits if c.steady), default=0.0)
+        self.fit_plot.setYRange(0.0, max(1.25, 1.1 * tallest), padding=0)  # the band's largest is 1; a steady fit's
+        # peak, above the run's, is the point: kept in
         self._draw_stabilization(fv)
         self.stab_plot.setXRange(*fv.band, padding=0.02)
         self._fill_table(fv)

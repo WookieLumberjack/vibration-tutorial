@@ -122,3 +122,14 @@ def test_growing_finds_the_mode_the_start_missed(fast):
     assert len(one.found) == 1 and len(grown.found) == 2 and grown.misfit < 0.5 * one.misfit
     assert sorted(round(f.rpm, -1) for f in grown.found) == [2580.0, 2880.0]
     assert len(grown.alone) == 2  # each leg's own fit, as the page's rows show
+
+
+def test_a_mode_the_band_doesnt_hold_is_dropped(fast):
+    """A start with noise in it (a near-undamped mode): the fit drops it, finding only the split critical's two
+    halves (#717: LSCF's columns on a noisy fast run held such modes, and the
+    steady curve drew the spike)."""
+    s, r = fast
+    both = legs(s, r, band=False)
+    fit = sf.grow(both, [0, 1, 2, 3], *BAND, [(2590.0, 0.013), (2640.0, 0.0002), (2880.0, 0.006)])
+    assert sorted(round(f.rpm, -1) for f in fit.found) == [2580.0, 2880.0]
+    assert all(sf._held(f, *BAND) for f in fit.found)
