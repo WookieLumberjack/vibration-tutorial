@@ -135,7 +135,8 @@ Operational modal analysis's unknown force.
   each mode an oscillator driven at the leg's ramp and read by its tracker, its speed and damping searched from
   where LSCF or half-power put them, both legs fitted together; driven by an unbalance, a bow or both, the
   reader's choice. It draws the run it models and, dotted, the same modes held steady at its speed and ζ.
-- **MAC**: the measured vectors' MAC with each exact whirl mode against the speed, and each found shape's.
+- **MAC**: the measured vectors' MAC with each exact whirl mode against the speed, and each found shape's; *Keep
+  this MAC* keeps one a probe layout, dotted, to set another layout's beside it.
 - **Things to try**: a slow run, a fast one (late and early peaks), a narrow tracking filter, 45° probes on a
   split critical, probes along its two whirls, a pedestal that moves too, a bowed shaft and runout.
 
