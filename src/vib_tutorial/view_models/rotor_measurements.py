@@ -745,6 +745,49 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     )
 
 
+@dataclass(frozen=True)
+class KeptFit:
+    """A fit kept to compare with later ones (#705 step 4): what it was measured and fitted with, and its rows."""
+
+    label: str  # "Kept 1"
+    setup: str  # in words: the system, the probes, the ramps, the tracker, the method, its weight, sensors and band
+    rows: tuple[FitRow, ...]  # the sensors fitted together (or the first one alone): each leg, and their mean
+
+
+def setup_text(run: LiveMeasurement, state: MeasureState, fv: FitView) -> str:
+    """What a fit was measured and fitted with, in words, to tell kept fits apart."""
+    s = run.setup
+    system = (
+        f"single mode at {number(state.fn, 4)} rpm, ζ {number(state.zeta, 3)} %, {state.drive.value.lower()}"
+        if state.system is System.SINGLE
+        else f"rotor to {number(run.top, 5)} rpm, probes {state.layout.value}"
+    )
+    tracker = state.tracking.value + (f" ({number(s.settling, 3)} s)" if state.tracking is Tracking.BAND else "")
+    names = [run.sensors[k].label for k in fv.sensors]
+    sensors = names[0] if len(names) == 1 else f"{len(names)} sensors ({', '.join(names)})"
+    extras = [x for x, on in (("compensated", state.compensate), ("integrated", state.integrate)) if on]
+    method = state.method.value + (f", {state.forcing.value.lower()}" if state.method is rf.Method.SWEPT else "")
+    parts = [
+        system.capitalize(),
+        f"up {number(s.accel, 4)} rpm/s, down {number(s.decel, 4)} rpm/s",
+        f"noise {number(state.noise, 3)} µm",
+        tracker,
+        method,
+        f"weight {state.weight.value}",
+        sensors,
+        f"band {number(fv.band[0], 4)} to {number(fv.band[1], 4)} rpm",
+        *extras,
+    ]
+    return "; ".join(parts) + "."
+
+
+def keep(run: LiveMeasurement, state: MeasureState, fv: FitView, n: int) -> KeptFit:
+    """The fit as it stands, kept as `Kept n`: its first sensors' rows (the global fit, or the first sensor's)."""
+    first = next((r.who for r in fv.rows if r.leg != "Exact"), "")
+    rows = tuple(r for r in fv.rows if r.who == first and r.leg != "Exact")
+    return KeptFit(f"Kept {n}", setup_text(run, state, fv), rows)
+
+
 FIT_NAMES = {rf.Method.LSCF: "LSCF fit"}  # the methods that draw a curve
 
 

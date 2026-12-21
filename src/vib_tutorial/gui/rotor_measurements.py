@@ -355,6 +355,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.fitter = Recompute(self._on_fitted, self)  # the swept fit, off the GUI thread
         self._legs_drawn: tuple = ()
         self._fit: view.FitView | None = None
+        self.kept: list[view.KeptFit] = []  # fits kept to compare (#705 step 4): through new runs, until cleared
         self.bindings = Bindings(MeasureState, self)
 
         # --- left: the rotor, how it's measured, the shaft, then the Things to try
@@ -520,13 +521,23 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         fv = QtWidgets.QVBoxLayout(fit_tab)
         ftop = FlowLayout()
         self.forcing_group = group("Forcing:", self.forcing)
+        self.keep_button = QtWidgets.QPushButton("Keep this fit")
+        self.keep_button.setToolTip(
+            "<p>Keep the fit as it stands, listed under the table with what it was measured and fitted with (hover a "
+            "kept row): change the ramps, the tracker, the sensors, the method or the band, fit again, and compare. "
+            "Kept fits stay through new runs, until cleared.</p>"
+        )
+        self.keep_button.clicked.connect(self.keep_fit)
+        self.clear_kept = QtWidgets.QPushButton("Clear kept")
+        self.clear_kept.setToolTip("<p>Drop the kept fits.</p>")
+        self.clear_kept.clicked.connect(self.drop_kept)
         ftop.add(group("Method:", self.method), self.forcing_group, group("Weight:", self.weight),
-                 group("Band:", self.band_lo, "to", self.band_hi))  # fmt: skip
+                 group("Band:", self.band_lo, "to", self.band_hi), self.keep_button, self.clear_kept)  # fmt: skip
         fv.addLayout(ftop)
         fv.addWidget(self.fit_plot, 3)
         fv.addWidget(self.stab_plot, 2)
         fv.addWidget(self.stab_key)
-        fv.addWidget(self.table, 2)
+        fv.addWidget(self.table, 3)  # room for kept fits under the live one
         fv.addWidget(self.fit_note)
 
         self.mac_plot = plot("MAC", None, "Speed", "rpm", height=220)
@@ -1087,6 +1098,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         fv = self._current_fit()
         if fv is None:
             self.fit_note.setText("Fitting…")
+            self.keep_button.setEnabled(False)  # not the last fit under this setup's name
             return
         curves = (*fv.data, *fv.fits)
         self._pool(self.fit_plot, self.fit_items, len(curves))
@@ -1109,17 +1121,42 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.fit_plot.setYRange(0.0, 1.25, padding=0)  # the band's largest is 1
         self._draw_stabilization(fv)
         self.stab_plot.setXRange(*fv.band, padding=0.02)
-        self.table.setRowCount(len(fv.rows))
-        for r, row in enumerate(fv.rows):
-            cells = (row.who, row.leg, sig(row.rpm, 4), sig(100 * row.zeta, 3), _share(row.rpm_error),
-                     _share(row.zeta_error))  # fmt: skip
-            for col, text in enumerate(cells):
-                self.table.setItem(r, col, QtWidgets.QTableWidgetItem(text))
+        self._fill_table(fv)
         names = [self.live.sensors[k].label for k in fv.sensors]
         on = names[0] if len(names) == 1 else f"{len(names)} sensors"
         self.fit_note.setText(
             f"{state.method.value} on {on}, {sig(fv.band[0], 4)} to {sig(fv.band[1], 4)} rpm. {fv.note}".strip()
         )
+
+    def _fill_table(self, fv: view.FitView) -> None:
+        """The fit's rows, then each kept fit's, muted, its setup in its tooltip."""
+        kept = [(k, row) for k in self.kept for row in k.rows]
+        self.table.setRowCount(len(fv.rows) + len(kept))
+        rows = [(row.who, row, "") for row in fv.rows] + [(k.label, row, k.setup) for k, row in kept]
+        muted = QtGui.QBrush(QtGui.QColor(colors.muted))
+        for r, (who, row, setup) in enumerate(rows):
+            cells = (who, row.leg, sig(row.rpm, 4), sig(100 * row.zeta, 3), _share(row.rpm_error),
+                     _share(row.zeta_error))  # fmt: skip
+            for col, text in enumerate(cells):
+                item = QtWidgets.QTableWidgetItem(text)
+                if setup:
+                    item.setToolTip(f"<p>{setup}</p>")
+                    item.setForeground(muted)
+                self.table.setItem(r, col, item)
+        self.keep_button.setEnabled(any(math.isfinite(row.rpm) for row in fv.rows if row.leg != "Exact"))
+        self.clear_kept.setEnabled(bool(self.kept))
+
+    def keep_fit(self) -> None:
+        """The fit shown, kept under the table to compare with the next ones."""
+        if self.live is None or self._fit_shown is None:
+            return
+        self.kept.append(view.keep(self.live, self._state(), self._fit_shown, len(self.kept) + 1))
+        self._fill_table(self._fit_shown)
+
+    def drop_kept(self) -> None:
+        self.kept = []
+        if self._fit_shown is not None:
+            self._fill_table(self._fit_shown)
 
     def _fit_key(self) -> tuple:
         """What a fit was made from: the state, the picks and how far the legs had got."""
