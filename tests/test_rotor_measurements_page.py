@@ -279,3 +279,22 @@ def test_a_probe_clicked_on_the_end_view_is_checked(page, app):
     assert page.practice_state().checked == (1,)
     page._on_probe_clicked(0)  # bearing 2? no: the bearing drawn is bearing 1's, its first probe
     assert page.practice_state().checked == (0, 1) and page.practice_state().sensor == 0
+
+
+def test_a_kept_fit_stays_through_a_new_run_until_cleared(page, app):
+    page.load_trial(trial("A fast run-up"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    app.processEvents()
+    live = page.table.rowCount()
+    page.keep_button.click()
+    assert len(page.kept) == 1 and page.table.rowCount() == live + len(page.kept[0].rows)
+    kept = page.table.item(live, 0)
+    assert kept.text() == "Kept 1" and "2000 rpm/s" in kept.toolTip()
+    page.accel.setValue(200.0)  # a new run: the kept fit stays
+    run_through(page)
+    app.processEvents()
+    assert len(page.kept) == 1 and page.table.item(page.table.rowCount() - 1, 0).text() == "Kept 1"
+    page.clear_kept.click()
+    assert page.kept == [] and not page.clear_kept.isEnabled()

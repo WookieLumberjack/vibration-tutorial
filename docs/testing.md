@@ -130,7 +130,8 @@ Operational modal analysis's unknown force.
 - **Fit**: half-power, phase slope or circle fit on each checked sensor alone, LSCF and the swept fit on them
   together and then each alone as a reference, each leg against the exact
   critical, over a band dragged on the whole run's plot; LSCF's stabilization diagram, its poles picked by a
-  click. The swept fit models the run instead:
+  click; *Keep this fit* lists a fit under the table, its setup in its tooltip, through new runs until cleared,
+  to compare. The swept fit models the run instead:
   each mode an oscillator driven at the leg's ramp and read by its tracker, its speed and damping searched from
   where LSCF or half-power put them, both legs fitted together; driven by an unbalance, a bow or both, the
   reader's choice.

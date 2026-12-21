@@ -404,3 +404,16 @@ def test_the_fit_plot_draws_each_leg_whole_scaled_to_the_band(fast):
         assert c.rpm.min() < lo and c.rpm.max() > hi  # the whole leg
     inside = max(float(np.abs(c.values[(c.rpm >= lo) & (c.rpm <= hi)]).max()) for c in fv.data)
     assert inside == pytest.approx(1.0)  # the band's largest is 1
+
+
+def test_a_kept_fit_says_how_it_was_measured_and_keeps_its_rows(fast):
+    t, r = fast
+    s = t.with_(method=rf.Method.HALF_POWER, checked=(1,))
+    fv = v.fit_view(r, s)
+    k = v.keep(r, s, fv, 3)
+    assert k.label == "Kept 3" and [x.leg for x in k.rows] == ["Run-up", "Coast-down", "Mean"]
+    assert all(x.who == "Bearing 1 45°R" for x in k.rows)
+    for words in ("Rotor to 3600 rpm", "up 2000 rpm/s, down 1000 rpm/s", "Half-power", "Bearing 1 45°R", "band "):
+        assert words in k.setup
+    lscf = v.fit_view(r, s.with_(method=rf.Method.LSCF, checked=(0, 1)))
+    assert {x.who for x in v.keep(r, s.with_(method=rf.Method.LSCF, checked=(0, 1)), lscf, 1).rows} == {"2 together"}
