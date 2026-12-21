@@ -102,17 +102,40 @@ def test_a_shape_fitted_at_one_sensor_shows_no_mac_and_says_why(fast):
     one[0] = 1.0
     alone = v.mac_view(r, t, (rf.Found(2584.0, 0.01, one, sensor=0),))
     assert all(np.isnan(m).all() for _, m in alone.shapes)
-    assert "fit every sensor" in alone.note
+    assert "check more sensors" in alone.note
     every = v.mac_view(r, t, (rf.Found(2584.0, 0.01, np.ones(n, complex)),))
-    assert np.isfinite(every.shapes[0][1]).any() and "fit every sensor" not in every.note
+    assert np.isfinite(every.shapes[0][1]).any() and "check more sensors" not in every.note
 
 
 def test_every_fit_curve_says_its_leg_and_what_it_is(fast):
     t, r = fast
-    fv = v.fit_view(r, t.with_(method=rf.Method.LSCF, legs=v.Legs.BOTH))
-    assert [c.label for c in fv.data] == ["Run-up, measured", "Coast-down, measured"]
+    fv = v.fit_view(r, t.with_(method=rf.Method.LSCF, legs=v.Legs.BOTH, checked=(1,)))
+    assert [c.label for c in fv.data] == ["Bearing 1 45°R, run-up, measured", "Bearing 1 45°R, coast-down, measured"]
     assert all(c.role == "fit" and c.label.endswith("LSCF fit") for c in fv.fits)
     assert [c.dashed for c in fv.data] == [False, True]
+    assert {c.role for c in fv.data} == {v.sensor_role(1)}  # the sensor's own color, as on the Bode
+
+
+def test_the_checked_sensors_are_fitted_together_then_each_alone(fast):
+    t, r = fast
+    both = t.with_(checked=(0, 1), band_lo=2500.0, band_hi=3400.0)
+    lscf = v.fit_view(r, both.with_(method=rf.Method.LSCF))
+    who = list(dict.fromkeys(x.who for x in lscf.rows if x.leg != "Exact"))
+    assert who == ["2 together", "Bearing 1 45°L", "Bearing 1 45°R"]  # the global fit, then each as a reference
+    assert lscf.sensors == (0, 1) and len(lscf.data) == 2 * 2
+    hp = v.fit_view(r, both.with_(method=rf.Method.HALF_POWER))
+    assert list(dict.fromkeys(x.who for x in hp.rows if x.leg != "Exact")) == ["Bearing 1 45°L", "Bearing 1 45°R"]
+    one = v.fit_view(r, both.with_(method=rf.Method.LSCF, checked=(1,)))
+    assert {x.who for x in one.rows if x.leg != "Exact"} == {"Bearing 1 45°R"}  # one checked: no reference rows
+
+
+def test_the_bode_and_polar_draw_the_checked_sensors_each_in_its_own_color(fast):
+    t, r = fast
+    pick = t.with_(checked=(1, 3))  # 45°R at bearing 1 and at bearing 2
+    b, p = v.bode(r, pick), v.polar(r, pick)
+    assert {c.role for c in b.curves} == {c.role for c in p.curves} == {v.sensor_role(1), v.sensor_role(3)}
+    assert v.sensor_role(1) != v.sensor_role(3)  # the same probe at each bearing, told apart
+    assert sum(c.steady for c in p.curves) == 2 and p.label == "1X"
 
 
 def test_the_end_view_names_its_bearing_and_the_mac_its_sensors(fast):
@@ -167,6 +190,7 @@ def test_the_waves_are_the_bearings_sensors_with_a_tick_a_revolution(fast):
 
 def test_the_bode_has_each_sensors_steady_curve_and_both_legs(fast):
     t, r = fast
+    t = t.with_(checked=tuple(v.bearing_sensors(r, 0)))  # bearing 1's four: its probes, its pedestal's H and V
     b = v.bode(r, t)
     assert len(b.curves) == 4 * 3
     assert sum(c.steady for c in b.curves) == 4 and sum(c.dashed for c in b.curves) == 4

@@ -143,7 +143,7 @@ def test_what_the_45R_probe_measures(run):
 
 def test_half_power_on_the_default_run(run):
     s, r = run
-    f = v.fit_view(r, s.with_(method=rf.Method.HALF_POWER, sensor=1, band_lo=2750.0, band_hi=3000.0))
+    f = v.fit_view(r, s.with_(method=rf.Method.HALF_POWER, checked=(1,), sensor=1, band_lo=2750.0, band_hi=3000.0))
     rows = {x.leg: x for x in f.rows}
     assert rows["Run-up"].rpm == pytest.approx(2980, abs=10)
     assert 100 * rows["Run-up"].zeta == pytest.approx(quoted("rotor_measurements", "2.13 %"), abs=0.1)
@@ -158,8 +158,9 @@ def test_half_power_on_the_default_run(run):
 
 def test_the_swept_fit_on_the_default_run(run):
     s, r = run
-    f = v.fit_view(r, s.with_(method=rf.Method.SWEPT, band_lo=2750.0, band_hi=3000.0))
-    both = next(x for x in f.rows if x.leg == "Both legs")
+    every = tuple(range(len(r.sensors)))  # every sensor checked
+    f = v.fit_view(r, s.with_(method=rf.Method.SWEPT, checked=every, band_lo=2750.0, band_hi=3000.0))
+    both = next(x for x in f.rows if x.leg == "Both legs" and x.who == "8 together")
     assert both.rpm == pytest.approx(2879, abs=1)
     assert 100 * both.zeta == pytest.approx(quoted("rotor_measurements", "0.62 %"), abs=0.005)
     assert 100 * f.misfit == pytest.approx(quoted("rotor_measurements", "1.9 %"), abs=0.05)

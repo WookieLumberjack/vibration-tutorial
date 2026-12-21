@@ -10,8 +10,9 @@ bearings, no bow or runout; `run_rotor` and `run_top` say what's measured.
 - `MeasureState` is the page's state (Defaults, trials and problems share it): the system (a single mode's f_n, ζ
   and drive), a trial's rotor and top speed (None: the Rotor builder's), how it's measured (the probes' layout, their angles at each bearing and their distance from
   it, the bow, the runout, the noise, the ramps, the band filter's settling time), and how it's looked at (the
-  tracker, the legs, the bearing and the sensor shown, compensation, integration, the weighting, the fit's method,
-  its sensors and band, the tab, the playback). `setup` turns it into the run's `Setup`; `live` into the run.
+  tracker, the legs, the sensors checked (`checked`: what Bode, polar and the fit use, each in its color,
+  `sensor_role`) and the one last checked (`sensor`: its bearing drawn end on), compensation, integration, the
+  weighting, the fit's method and band, the tab, the playback). `setup` turns it into the run's `Setup`; `live` into the run.
 - `compatible` (cached) and `compatibility_text`: whether the rotor can be measured here, and why not, in words.
 - `end_view`: the bearing shown, seen end on: the orbit the two probes draw (their readings solved for x and y,
   runout and noise and all, as an instrument draws it), the probes at their angles, the keyphasor mark turning, and
@@ -119,12 +120,12 @@ class MeasureState:
     settling: float = 1.0  # s: the band filter's
     tracking: Tracking = Tracking.DFT
     legs: Legs = Legs.BOTH
-    sensor: int = 0  # the sensor shown (into `rm.sensors`): its bearing in the end view, the waves and the Bode
+    checked: tuple[int, ...] = (0, 1)  # the sensors checked (into `rm.sensors`): what Bode, polar and the fit use
+    sensor: int = 0  # the one last checked or clicked: its bearing in the end view, the waves and the readout
     compensate: bool = False
     integrate: bool = True  # the pedestals' velocities as displacements
     weight: rf.Weight = rf.Weight.UNBALANCE
     method: rf.Method = rf.Method.LSCF
-    every: bool = True  # LSCF and the swept fit on every sensor, not only the one picked
     forcing: sf.Forcing = sf.Forcing.UNBALANCE  # what the swept fit says drives each mode
     band_lo: float = 0.0  # rpm (band_hi 0: round the first critical)
     band_hi: float = 0.0
@@ -232,8 +233,19 @@ def _assembly(rotor: Rotor) -> Assembly:
 
 
 def picked(run: LiveMeasurement, state: MeasureState) -> int:
-    """The sensor shown, within the rotor's."""
+    """The sensor last checked or clicked, within the rotor's."""
     return min(max(state.sensor, 0), len(run.sensors) - 1)
+
+
+def checked(run: LiveMeasurement, state: MeasureState) -> list[int]:
+    """The checked sensors the rotor has, in order (never none: the one last picked, if none is)."""
+    out = sorted({k for k in state.checked if 0 <= k < len(run.sensors)})
+    return out or [picked(run, state)]
+
+
+def sensor_role(k: int) -> str:
+    """Sensor k's color, the same on every plot: each sensor its own (eight, then round again)."""
+    return f"mass.{k % 8}"
 
 
 def shown_bearing(run: LiveMeasurement, state: MeasureState) -> int:
@@ -327,10 +339,10 @@ def waves(run: LiveMeasurement, bearing: int, seconds: float) -> Waves:
     """The bearing's raw signals over the last `seconds`: probes in µm, a pedestal's velocity in mm/s."""
     t, y = run.raw.window(seconds)
     traces = []
-    for j, k in enumerate(bearing_sensors(run, bearing)):
+    for k in bearing_sensors(run, bearing):
         s = run.sensors[k]
         u, scale = unit(s, integrate=False)
-        traces.append(Trace(s.label, f"mass.{j % 4}", u, y[:, 2 + k] * scale if y.size else np.zeros(0)))
+        traces.append(Trace(s.label, sensor_role(k), u, y[:, 2 + k] * scale if y.size else np.zeros(0)))
     ticks = np.zeros(0)
     if t.size > 1:
         turns = np.floor(y[:, 1] / TWO_PI)
@@ -400,14 +412,13 @@ class BodeView:
 
 
 def bode(run: LiveMeasurement, state: MeasureState) -> BodeView:
-    """The bearing's sensors' 1X amplitude and lag against the speed, each leg, beside the steady curve."""
+    """The checked sensors' 1X amplitude and lag against the speed, each leg, beside the steady curve."""
     curves = []
-    ks = bearing_sensors(run, shown_bearing(run, state))
     er, ev = exact(run)
     units = set()
-    for j, k in enumerate(ks):
+    for k in checked(run, state):
         s = run.sensors[k]
-        role = f"mass.{j % 4}"
+        role = sensor_role(k)
         u, _ = unit(s, state.integrate)
         units.add(u)
         curves.append(Curve(f"{s.label} steady", role, False, er, _shown(ev, er, s, k, state.integrate), True))
@@ -447,21 +458,26 @@ class PolarView:
 
 
 def polar(run: LiveMeasurement, state: MeasureState) -> PolarView:
-    """The picked sensor's 1X vectors as points in the plane, each leg and the steady curve: the lag runs clockwise
-    from the right, against the rotation, as an instrument's polar plot has it."""
-    k = picked(run, state)
-    s = run.sensors[k]
+    """The checked sensors' 1X vectors as points in the plane, each leg and the steady curve, each sensor in its
+    Bode color: the lag runs clockwise from the right, against the rotation, as an instrument's polar plot has it."""
     er, ev = exact(run)
-    role = f"mass.{bearing_sensors(run, s.bearing).index(k) % 4}"  # the sensor's color on the Bode
-    curves = [Curve("Steady", role, False, er, _shown(ev, er, s, k, state.integrate), True)]
-    for stage in legs(state):
-        rpm, V = measured(run, state, stage)
-        if rpm.size:
-            curves.append(
-                Curve(stage.value, role, stage is Stage.DOWN, rpm,
-                      _shown(V, rpm, s, k, state.integrate))
-            )  # fmt: skip
-    return PolarView(tuple(curves), s.label, unit(s, state.integrate)[0])
+    ks = checked(run, state)
+    curves = []
+    for k in ks:
+        s = run.sensors[k]
+        role = sensor_role(k)
+        curves.append(Curve(f"{s.label} steady", role, False, er, _shown(ev, er, s, k, state.integrate), True))
+        for stage in legs(state):
+            rpm, V = measured(run, state, stage)
+            if rpm.size:
+                curves.append(
+                    Curve(f"{s.label} {stage.value.lower()}", role, stage is Stage.DOWN, rpm,
+                          _shown(V, rpm, s, k, state.integrate))
+                )  # fmt: skip
+    first = run.sensors[ks[0]]
+    label = first.label if len(ks) == 1 else "1X"
+    units = {unit(run.sensors[k], state.integrate)[0] for k in ks}
+    return PolarView(tuple(curves), label, units.pop() if len(units) == 1 else "µm")
 
 
 # ------------------------------------------------------------------ the fit
@@ -483,6 +499,7 @@ def prepared(run: LiveMeasurement, state: MeasureState, stage: Stage) -> rf.Prep
 
 @dataclass(frozen=True)
 class FitRow:
+    who: str  # the sensors fitted: "All 4 checked", one sensor's name, or "" (the exact row)
     leg: str  # "Run-up", "Coast-down", "Mean" (the swept fit: "Both legs") or "Exact"
     rpm: float  # NaN: not found
     zeta: float
@@ -510,11 +527,11 @@ class StabPoint:
 
 @dataclass(frozen=True)
 class FitView:
-    sensor: int  # the sensor drawn
+    sensors: tuple[int, ...]  # the sensors fitted and drawn
     data: tuple[Curve, ...]  # the prepared vectors of the sensor drawn, each leg ("Run-up, measured"), the whole
     # leg (the band is dragged over it), scaled by the largest in the band
     fits: tuple[Curve, ...]  # LSCF's curve or the swept fit's modeled run, each leg, on the same scale (role "fit")
-    rows: tuple[FitRow, ...]
+    rows: tuple[FitRow, ...]  # the checked sensors fitted together first (LSCF, the swept fit), then each alone
     stabilization: tuple[StabPoint, ...]  # each leg's LSCF poles at every order
     band: tuple[float, float]
     found: tuple[rf.Found, ...]  # each leg's mode nearest the critical (the swept fit: both legs' modes)
@@ -542,24 +559,22 @@ class FitData:
 
     legs: tuple[tuple[Stage, rf.Prepared, float], ...]
     band: tuple[float, float]
-    sensor: int  # the sensor drawn
-    sensors: list[int]  # the sensors fitted
+    sensors: list[int]  # the sensors checked: fitted, and drawn
     criticals: tuple[Critical, ...]
     settling: float  # the band filter's (s); 0: the DFT's vectors
+    labels: tuple[str, ...] = ()  # every sensor's name
 
 
 def fit_data(run: LiveMeasurement, state: MeasureState) -> FitData:
-    k = picked(run, state)
-    every = state.method in (rf.Method.LSCF, rf.Method.SWEPT) and state.every
     rates = {Stage.UP: run.setup.accel, Stage.DOWN: -run.setup.decel}
     legs_ = tuple((stage, prepared(run, state, stage), rates[stage]) for stage in legs(state))
     return FitData(
         tuple(g for g in legs_ if g[1].rpm.size),
         band(run, state),
-        k,
-        list(range(len(run.sensors))) if every else [k],
+        checked(run, state),
         compatible(run.rotor, run.top).criticals,
         run.setup.settling if state.tracking is Tracking.BAND else 0.0,
+        tuple(x.label for x in run.sensors),
     )
 
 
@@ -577,7 +592,7 @@ def starts(
         fits.append((stage, f))
         found.append([x for x in f.found if lo <= x.rpm <= hi and 0 < x.zeta < sf.ZETA[1]])
     if not any(found):
-        found = [rf.half_power(p, data.sensor, lo, hi).found for _, p, _ in data.legs]
+        found = [rf.half_power(p, data.sensors[0], lo, hi).found for _, p, _ in data.legs]
     base = max(found, key=len, default=[])
     out: list[tuple[float, float]] = []
     for mode in base:
@@ -620,13 +635,18 @@ def fit_view(run: LiveMeasurement, state: MeasureState, picks: list[Pick] | None
 
 
 def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None) -> FitView:
-    """`fit_view` on the run's copied data: a pure function, for a worker thread."""
+    """`fit_view` on the run's copied data: a pure function, for a worker thread.
+
+    LSCF and the swept fit fit the checked sensors together (the stabilization diagram and the curves are that
+    fit's), then, with more than one checked, each alone, as a reference; the single-sensor methods fit each alone.
+    """
     lo, hi = data.band
-    k = data.sensor
+    ks = data.sensors
     middle = 0.5 * (lo + hi)
     inside = [x for x in data.criticals if lo <= x.rpm <= hi]
     target = min(inside, key=lambda x: abs(x.rpm - middle)) if inside else None
     aim = target.rpm if target else middle
+    labels = data.labels or tuple(f"Sensor {k + 1}" for k in range(max(ks) + 1))
     data_curves: list[Curve] = []
     fits: list[Curve] = []
     rows: list[FitRow] = []
@@ -646,46 +666,72 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                 stab.append(StabPoint(float(lam.imag / TWO_PI * 60.0), order, st.value, float(zeta), stage.value, i,
                                       (order, i) in used))  # fmt: skip
 
+    def best(f: list[rf.Found]) -> rf.Found | None:
+        return min(f, key=lambda x: abs(x.rpm - aim), default=None)
+
     inband = 0.0
-    for stage, p, _ in data.legs:
-        mask = p.band(lo, hi)
-        if mask.any():
-            inband = max(inband, float(np.abs(p.vectors[mask, k]).max()))
-        role = "mass.0" if stage is Stage.UP else "mass.1"
-        data_curves.append(Curve(f"{stage.value}, measured", role, stage is Stage.DOWN, p.rpm, p.vectors[:, k]))
-    if state.method is rf.Method.SWEPT:
-        if data.legs:
-            sw, lscf = swept_fit(data, state.forcing, picks)
-            for stage, f in lscf:
-                add_stab(stage, f)
-            notes += [SWEPT_NOTES.get(n, NOTES.get(n, n)) for n in sw.notes]
-            misfit = sw.misfit
+    for k in ks:
+        for stage, p, _ in data.legs:
+            mask = p.band(lo, hi)
+            if mask.any():
+                inband = max(inband, float(np.abs(p.vectors[mask, k]).max()))
+            data_curves.append(
+                Curve(f"{labels[k]}, {stage.value.lower()}, measured", sensor_role(k), stage is Stage.DOWN, p.rpm,
+                      p.vectors[:, k])
+            )  # fmt: skip
+    together = state.method in (rf.Method.LSCF, rf.Method.SWEPT)
+    groups: list[tuple[str, list[int]]] = []
+    if together:
+        groups.append((labels[ks[0]] if len(ks) == 1 else f"{len(ks)} together", ks))
+    if not together or len(ks) > 1:
+        groups += [(labels[k], [k]) for k in ks]
+    for g, (who, group) in enumerate(groups):
+        first = g == 0
+        if state.method is rf.Method.SWEPT:
+            if not data.legs:
+                continue
+            sw, lscf = swept_fit(dataclasses.replace(data, sensors=group), state.forcing, picks if first else None)
             alone = sw.alone if len(data.legs) > 1 else [sw]
             for (stage, _, _), one in zip(data.legs, alone):
-                rows.append(_row(stage.value, min(one.found, key=lambda x: abs(x.rpm - aim), default=None), target))
+                rows.append(_row(who, stage.value, best(one.found), target))
             if len(data.legs) > 1:
-                rows.append(_row("Both legs", min(sw.found, key=lambda x: abs(x.rpm - aim), default=None), target))
-            for (stage, _, _), (r, model) in zip(data.legs, sw.curves):
-                fits.append(Curve(f"{stage.value}, modeled run", "fit", stage is Stage.DOWN, r, model[:, k]))
-            found = list(sw.found)
-    else:
+                rows.append(_row(who, "Both legs", best(sw.found), target))
+            if first:
+                for stage, f in lscf:
+                    add_stab(stage, f)
+                notes += [SWEPT_NOTES.get(n, NOTES.get(n, n)) for n in sw.notes]
+                misfit = sw.misfit
+                for (stage, _, _), (r, model) in zip(data.legs, sw.curves):
+                    for k in ks:
+                        fits.append(
+                            Curve(f"{labels[k]}, {stage.value.lower()}, modeled run", "fit", stage is Stage.DOWN, r,
+                                  model[:, k])
+                        )  # fmt: skip
+                found = list(sw.found)
+            continue
+        legs_found: list[rf.Found] = []
         for stage, p, _ in data.legs:
-            f = rf.fit(p, state.method, data.sensors, lo, hi, leg_picks(picks, stage))
+            f = rf.fit(p, state.method, group, lo, hi, leg_picks(picks, stage) if first else None)
             notes += [NOTES.get(n, n) for n in f.notes]
-            if f.curve is not None:
-                fits.append(
-                    Curve(f"{stage.value}, {FIT_NAMES[state.method]}", "fit", stage is Stage.DOWN, *_column(f.curve, k))
-                )
-            add_stab(stage, f)
-            best = min(f.found, key=lambda x: abs(x.rpm - aim), default=None)
-            if best is not None:
-                found.append(best)
-            rows.append(_row(stage.value, best, target))
-        if len(found) == 2 and len(rows) == 2:
-            mean = rf.Found(0.5 * (found[0].rpm + found[1].rpm), 0.5 * (found[0].zeta + found[1].zeta), found[0].shape)
-            rows.append(_row("Mean", mean, target))
+            if f.curve is not None and (first or not together):
+                for k in ks if together else group:
+                    fits.append(
+                        Curve(f"{labels[k]}, {stage.value.lower()}, {FIT_NAMES[state.method]}", "fit",
+                              stage is Stage.DOWN, *_column(f.curve, k))
+                    )  # fmt: skip
+            if first:
+                add_stab(stage, f)
+            b = best(f.found)
+            if b is not None:
+                legs_found.append(b)
+            rows.append(_row(who, stage.value, b, target))
+        if len(legs_found) == 2 and len(data.legs) == 2:
+            a, b2 = legs_found
+            rows.append(_row(who, "Mean", rf.Found(0.5 * (a.rpm + b2.rpm), 0.5 * (a.zeta + b2.zeta), a.shape), target))
+        if first:
+            found = legs_found
     if target is not None:
-        rows.append(FitRow("Exact", target.rpm, target.zeta, math.nan, math.nan))
+        rows.append(FitRow("", "Exact", target.rpm, target.zeta, math.nan, math.nan))
     top = inband or 1.0  # the band's largest is 1: outside it, a weighted slow roll may stand far higher
     data_curves = [dataclasses.replace(c, values=c.values / top) for c in data_curves]
     fits = [dataclasses.replace(c, values=c.values / top) for c in fits]
@@ -694,7 +740,9 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
         note += (" " if note else "") + f"The model misses the vectors by {number(100 * misfit, 2)} %."
     if notes:
         note += (" " if note else "") + "; ".join(dict.fromkeys(notes)).capitalize() + "."
-    return FitView(k, tuple(data_curves), tuple(fits), tuple(rows), tuple(stab), (lo, hi), tuple(found), note, misfit)
+    return FitView(
+        tuple(ks), tuple(data_curves), tuple(fits), tuple(rows), tuple(stab), (lo, hi), tuple(found), note, misfit
+    )
 
 
 FIT_NAMES = {rf.Method.LSCF: "LSCF fit"}  # the methods that draw a curve
@@ -704,12 +752,12 @@ def _column(curve: tuple[np.ndarray, np.ndarray], k: int) -> tuple[np.ndarray, n
     return curve[0], curve[1][:, k]
 
 
-def _row(leg: str, f: rf.Found | None, target) -> FitRow:
+def _row(who: str, leg: str, f: rf.Found | None, target) -> FitRow:
     if f is None:
-        return FitRow(leg, math.nan, math.nan, math.nan, math.nan)
+        return FitRow(who, leg, math.nan, math.nan, math.nan, math.nan)
     if target is None:
-        return FitRow(leg, f.rpm, f.zeta, math.nan, math.nan)
-    return FitRow(leg, f.rpm, f.zeta, f.rpm / target.rpm - 1, f.zeta / target.zeta - 1)
+        return FitRow(who, leg, f.rpm, f.zeta, math.nan, math.nan)
+    return FitRow(who, leg, f.rpm, f.zeta, f.rpm / target.rpm - 1, f.zeta / target.zeta - 1)
 
 
 # ------------------------------------------------------------------ the MAC
@@ -754,10 +802,11 @@ def mac_view(run: LiveMeasurement, state: MeasureState, found: tuple[rf.Found, .
     note = (
         f"Each curve: how alike the {len(run.sensors)} sensors' measured vectors at that speed are to one exact mode "
         "there, read at the same sensors (1: the same shape). Near a critical the response is that mode. The shape is "
-        "only as fine as the sensors: every one is used, whichever is shown."
+        "only as fine as the sensors: every one is used here, checked or not. A found shape is read at the sensors "
+        "it was fitted at."
     )
     if any(not np.isfinite(m).any() for _, m in shapes):
-        note += " A shape fitted at one sensor matches any mode (–): fit every sensor to compare it."
+        note += " A shape fitted at one sensor matches any mode (–): check more sensors to compare it."
     return MacView(tuple(curves), shapes, names, note)
 
 
