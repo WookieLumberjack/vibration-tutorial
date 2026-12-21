@@ -228,3 +228,20 @@ def test_a_single_mode_by_a_constant_force_and_by_its_unbalance():
     st, r, _ = _single_run(drive=v.Drive.UNBALANCE)
     a = np.abs(v.measured(r, st, Stage.UP)[1][:, 0]) * 1e6
     assert a[0] < 0.05 and a[-1] == pytest.approx(quoted("rotor_measurements", "2.7"), abs=0.05)
+
+
+def test_weighting_a_constant_force_by_omega_squared_puts_a_false_critical_near_slow_roll():
+    """The notes' *When the weighting matters*: over the whole run, a constant force's vectors divided by Ω² grow
+    toward slow roll, and half-power and the circle fit read a critical there; as measured, they find the mode."""
+    s = v.MeasureState("", "", system=v.System.SINGLE, drive=v.Drive.CONSTANT, accel=200.0, decel=200.0, checked=(0,))
+    r = v.live(s, v.run_rotor(s, OPENING.rotor), v.run_top(s, OPENING.top_rpm))
+    assert r is not None
+    while not r.finished:
+        r.advance(5.0)
+    whole = s.with_(band_lo=300.0, band_hi=6000.0)
+    for method in (rf.Method.HALF_POWER, rf.Method.CIRCLE):
+        weighted = next(x for x in v.fit_view(r, whole.with_(method=method, weight=rf.Weight.UNBALANCE)).rows
+                        if x.leg == "Mean")  # fmt: skip
+        assert weighted.rpm < 400 and 100 * weighted.zeta >= quoted("rotor_measurements", "20 %")
+        measured = next(x for x in v.fit_view(r, whole.with_(method=method)).rows if x.leg == "Mean")
+        assert measured.rpm == pytest.approx(3000, rel=0.01)
