@@ -118,10 +118,9 @@ TRIALS = (
     ),
     _trial(
         "A slow run",
-        "Up at 50 rpm/s and down again, through the split critical. Even this slowly the 2878 rpm half, damped "
-        "only 0.62 %, is crossed in under a second: the run-up peaks 1 % late, the coast-down 1 % early, each "
-        "lower than the steady curve (dotted). On the Fit tab the mean of the two legs lands on the critical "
-        "within a fraction of a percent; the damping comes out high, the phase slope and the circle fit nearest.",
+        "Up at 50 rpm/s and down again, through the split critical, played fast. Watch where each leg peaks "
+        "against the steady curve (dotted), and how high. Then on the Fit tab set each method's speed and damping "
+        "beside the exact row: which comes nearest, and is it the speed or the damping that suffers?",
         accel=50.0,
         decel=50.0,
         playback=FAST,
@@ -134,10 +133,9 @@ TRIALS = (
     ),
     _trial(
         "A fast run-up",
-        "Up at 2000 rpm/s and down at 1000. The response has no time to build: the run-up peaks late, lower and "
-        "wider, and rings after; the coast-down peaks early. Half-power reads the critical 11 % high going up and "
-        "about 6 % low coming down, its damping four to six times too high; the mean of the two legs is within 3 %. "
-        "Then switch the method to the swept fit, which models the run at its own ramps, and set it beside them.",
+        "Up at 2000 rpm/s and down at 1000, twenty times faster than the slow run. Read what half-power makes of "
+        "each leg and of their mean against the exact row. Keep the fit, then switch the method to the swept fit, "
+        "which models the run at its own ramps, and set the two side by side.",
         accel=2000.0,
         decel=1000.0,
         tab=TAB_FIT,
@@ -160,9 +158,9 @@ TRIALS = (
     ),
     _trial(
         "A narrow tracking filter",
-        "The band filter set to settle in 3 s, the run at 1000 rpm/s: the speed crosses the half-power band in a "
-        "fraction of a second, long before the filter has settled. Its peak is clipped and late, beside the "
-        "one-revolution DFT's on the same signals (switch the tracker above the tabs).",
+        "The band filter set to settle in 3 s, the run at 1000 rpm/s. Set its peak, where and how high, beside "
+        "the one-revolution DFT's on the same signals (switch the tracker above the tabs), and work out how long "
+        "the speed takes to cross the half-power band.",
         accel=1000.0,
         decel=1000.0,
         settling=3.0,
@@ -171,9 +169,8 @@ TRIALS = (
     _trial(
         "45° probes on a split critical",
         "Supports softer sideways than up split the first critical in two, at 2584 rpm (sideways) and 2878 rpm "
-        "(up), each whirl a straight line along x or y. A probe at 45° sees both halves at once. Half-power on one "
-        "probe over both finds one peak between them, its damping nearly three times the upper half's. The MAC tab "
-        "tells them apart: the measured shape is mode 1 at 2584 rpm and mode 2 at 2878.",
+        "(up), each whirl a straight line along x or y. The probes are at 45°. Fit one probe by half-power over "
+        "both halves and set its damping beside the exact rows; then try LSCF and the swept fit, and the MAC tab.",
         accel=200.0,
         decel=200.0,
         tab=TAB_FIT,
@@ -195,9 +192,9 @@ TRIALS = (
     ),
     _trial(
         "Vertical and horizontal probes",
-        "The same rotor with its probes up and sideways, along the split critical's two whirls: each probe sees "
-        "one half almost alone. The MAC tab shows the measured shape matching each mode only near its own "
-        "critical.",
+        "The same rotor with its probes up and sideways, along the split critical's two whirls. Check one probe, "
+        "then the other, and set what each sees beside the 45° pair's; then look at the MAC tab against the "
+        "speed.",
         layout=Layout.XY,
         accel=200.0,
         decel=200.0,
@@ -207,9 +204,9 @@ TRIALS = (
     ),
     _trial(
         "The pedestal moves too",
-        "Up to 6000 rpm. At 4389 rpm the pedestals swing sideways on their supports with the shaft: the horizontal "
-        "probe, reading the shaft less its housing, sees only a little, while the pedestal's transducer, "
-        "integrated, sees two and a half times as much. Pick the bearing's pedestal H to show.",
+        "Up to 6000 rpm, through a third critical at 4389 rpm. A probe reads the shaft less its housing; the "
+        "pedestal's transducer reads the housing. Check bearing 1's horizontal probe and its pedestal's H, and "
+        "set what each reads at 4389 rpm side by side.",
         top_rpm=6000.0,
         layout=Layout.XY,
         checked=(4,),
@@ -219,11 +216,10 @@ TRIALS = (
     ),
     _trial(
         "A bowed shaft",
-        "The shaft bowed 2 µm at midspan, against the heavy spot. At slow roll the probes already read the bow "
-        "(0.3 µm this near the bearing). The bow pushes the same at every speed, the unbalance with Ω²: at 1600 rpm "
-        "they cancel, and the amplitude dips to a null, its phase swinging round; the critical's peak is two thirds "
-        "of the unbalance's alone. Slow-roll compensation takes the bow's reading off, not its push: the peak stays low. "
-        "On the Fit tab, try the swept fit under each forcing, unbalance, bow and both: which do the vectors favor?",
+        "The shaft bowed 2 µm at midspan, against the heavy spot. The bow pushes the same at every speed, the "
+        "unbalance with Ω². Watch the 1X amplitude and phase from slow roll up through the critical, then set the "
+        "bow to 0 µm and run again. Then turn on slow-roll compensation: what does it take off? On the Fit tab, "
+        "try the swept fit under each forcing, unbalance, bow and both: which do the vectors favor?",
         bow=2.0,
         bow_angle=180.0,
         accel=200.0,
@@ -241,9 +237,9 @@ TRIALS = (
     ),
     _trial(
         "Runout",
-        "The shaft's surface 8 µm out of round with a 4 µm spot of other material: the probes read them as motion "
-        "at every speed, in the raw waveforms as a blip once a turn. Half-power is moved by them; the circle fit "
-        "only shifts its circle. Turn on slow-roll compensation and they're gone.",
+        "The shaft's surface 8 µm out of round with a 4 µm spot of other material. Look at the raw waveforms and "
+        "at slow roll, then on the Fit tab set half-power beside the circle fit. Then turn on slow-roll "
+        "compensation and fit again.",
         runout=8.0,
         scratch=4.0,
         accel=200.0,
