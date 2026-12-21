@@ -125,7 +125,8 @@ Operational modal analysis's unknown force.
 - **Bode & polar**: each sensor's 1X amplitude and phase lag against the speed, both legs beside the steady
   curve, and one sensor's polar plot. A pedestal's velocity can be integrated to compare with the probes.
 - **Fit**: half-power, phase slope, circle fit or LSCF (on one sensor or all), each leg against the exact
-  critical; LSCF's stabilization diagram, its poles picked by a click. The swept fit models the run instead:
+  critical, over a band dragged on the whole run's plot; LSCF's stabilization diagram, its poles picked by a
+  click. The swept fit models the run instead:
   each mode an oscillator driven at the leg's ramp and read by its tracker, its speed and damping searched from
   where LSCF or half-power put them, both legs fitted together; driven by an unbalance, a bow or both, the
   reader's choice.

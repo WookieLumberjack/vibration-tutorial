@@ -370,3 +370,13 @@ def test_the_forcing_barely_moves_the_swept_fit_on_a_bowed_shaft():
         assert fv.misfit < 0.03, f
     misfits = [fv.misfit for fv in fits.values()]
     assert max(misfits) < 1.5 * min(misfits) and exact.rpm == pytest.approx(2584.4, abs=0.1)
+
+
+def test_the_fit_plot_draws_each_leg_whole_scaled_to_the_band(fast):
+    t, r = fast
+    fv = v.fit_view(r, t)
+    lo, hi = fv.band
+    for c in fv.data:
+        assert c.rpm.min() < lo and c.rpm.max() > hi  # the whole leg
+    inside = max(float(np.abs(c.values[(c.rpm >= lo) & (c.rpm <= hi)]).max()) for c in fv.data)
+    assert inside == pytest.approx(1.0)  # the band's largest is 1
