@@ -59,7 +59,7 @@ EXACT_POINTS = 400  # the steady curve's speeds
 MAC_POINTS = 80  # speeds a leg's MAC against speed is worked out at, at most
 LAG_FLOOR = 0.03  # the share of a curve's largest amplitude below which its lag isn't drawn
 ORBIT_TURNS = 3  # revolutions the end view's orbit trails over
-BAND = 0.12  # the fit's band: ± this share of the first critical, unless set
+BAND = 0.12  # the fit's automatic band: this share below the lowest measured peak and above the highest
 RUN_FIELDS = ("system", "fn", "zeta", "drive", "layout", "angles", "distance", "bow", "bow_angle", "runout", "scratch",
               "noise", "accel", "decel", "settling")  # fmt: skip
 SINGLE_TOP = 2.0  # a single mode's run goes to this many times its critical speed
@@ -124,7 +124,7 @@ class MeasureState:
     sensor: int = 0  # the one last checked or clicked: its bearing in the end view, the waves and the readout
     compensate: bool = False
     integrate: bool = True  # the pedestals' velocities as displacements
-    weight: rf.Weight = rf.Weight.UNBALANCE
+    weight: rf.Weight = rf.Weight.NONE  # as measured: the reader finds what weighting does (#705)
     method: rf.Method = rf.Method.LSCF
     forcing: sf.Forcing = sf.Forcing.UNBALANCE  # what the swept fit says drives each mode
     band_lo: float = 0.0  # rpm (band_hi 0: round the first critical)
@@ -482,9 +482,20 @@ def polar(run: LiveMeasurement, state: MeasureState) -> PolarView:
 
 # ------------------------------------------------------------------ the fit
 def band(run: LiveMeasurement, state: MeasureState) -> tuple[float, float]:
-    """The fit's band: as set (from 0 up), or, its top left at 0 ("Auto"), ± BAND round the first critical."""
+    """The fit's band: as set (from 0 up), or, its top left at 0 ("Auto"), round where the run peaks: BAND below
+    the lowest of the checked sensors' peaks on the legs shown and above the highest (a run-up peaks late, a
+    coast-down early: a band round the critical would cut them); before anything's measured, round the first
+    critical."""
     if state.band_hi > state.band_lo >= 0:
         return state.band_lo, state.band_hi
+    peaks = []
+    for stage in legs(state):
+        rpm, V = measured(run, state, stage)
+        if rpm.size > 2:
+            for k in checked(run, state):
+                peaks.append(float(rpm[int(np.argmax(np.abs(V[:, k])))]))
+    if peaks:
+        return (1 - BAND) * min(peaks), (1 + BAND) * max(peaks)
     c = compatible(run.rotor, run.top)
     first = c.criticals[0].rpm if c.criticals else 0.5 * run.top
     return (1 - BAND) * first, (1 + BAND) * first

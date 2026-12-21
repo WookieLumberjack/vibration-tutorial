@@ -135,7 +135,7 @@ TRIALS = (
     _trial(
         "A fast run-up",
         "Up at 2000 rpm/s and down at 1000. The response has no time to build: the run-up peaks late, lower and "
-        "wider, and rings after; the coast-down peaks early. Half-power reads the critical 10 % high going up and "
+        "wider, and rings after; the coast-down peaks early. Half-power reads the critical 11 % high going up and "
         "about 6 % low coming down, its damping four to six times too high; the mean of the two legs is within 3 %. "
         "Then switch the method to the swept fit, which models the run at its own ramps, and set it beside them.",
         accel=2000.0,

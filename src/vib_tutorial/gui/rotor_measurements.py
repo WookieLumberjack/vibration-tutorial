@@ -136,8 +136,9 @@ TIPS = {
     "speed; or both. On a machine you don't know which: try each.</p>",
     "weight": "<p>The vectors as measured, or divided by Ω²: an unbalance's force grows with Ω², so over Ω² the "
     "response is a frequency response times a constant.</p>",
-    "band": "<p>The speeds the fit uses. <i>Auto</i> (the top at 0): "
-    f"{sig(100 * view.BAND, 2)} % either side of the first critical, shown in the note under the table.</p>",
+    "band": "<p>The speeds the fit uses: drag it on the plot, or type it. <i>Auto</i> (the top at 0): from "
+    f"{sig(100 * view.BAND, 2)} % below the lowest peak the checked sensors measured to as far above the highest "
+    "(a run-up peaks late, a coast-down early), shown in the note under the table.</p>",
 }
 BODE_TIP = (
     "<p>Each checked sensor, in its own color: its 1X amplitude and phase lag against the speed, run-up solid, "
@@ -487,7 +488,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             box.setSingleStep(50.0)
             box.setSuffix(" rpm")
             box.setToolTip(TIPS["band"])
-        self.band_hi.setSpecialValueText("Auto")  # its 0: the band round the first critical
+        self.band_hi.setSpecialValueText("Auto")  # its 0: the band round the run's peaks
         self.band_lo.setAccessibleName("Band from")
         self.band_hi.setAccessibleName("Band to")
         self.fit_plot = plot("Prepared amplitude (relative)", None, "Speed", "rpm", height=150)
