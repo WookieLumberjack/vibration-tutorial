@@ -870,6 +870,31 @@ def mac_view(run: LiveMeasurement, state: MeasureState, found: tuple[rf.Found, .
     return MacView(tuple(curves), shapes, names, note)
 
 
+@dataclass(frozen=True)
+class KeptMac:
+    """A MAC against the speed kept to compare with another probe layout's (#705 step 4)."""
+
+    layout: str  # its probes, in words
+    curves: tuple[Curve, ...]  # each exact mode's MAC, the first leg shown
+
+
+def layout_name(state: MeasureState) -> str:
+    """The probes' layout in words: a custom pair by its first bearing's angles."""
+    if state.layout is Layout.CUSTOM:
+        a, b = state.angles[0] if state.angles else rm.DIAGONAL
+        return f"Probes at {number(a, 3)}° and {number(b, 3)}°"
+    return state.layout.value
+
+
+def keep_mac(mv: MacView, state: MeasureState) -> KeptMac:
+    """The MAC shown, kept under its layout's name: the first leg's curves (the coast-down's when only it's shown)."""
+    first = [c for c in mv.curves if not c.dashed] or list(mv.curves)
+    name = layout_name(state)
+    return KeptMac(
+        name, tuple(dataclasses.replace(c, label=f"{c.label.rsplit(',', 1)[0]}, {name} (kept)") for c in first)
+    )
+
+
 # ------------------------------------------------------------------ in words
 def readout(run: LiveMeasurement, state: MeasureState) -> str:
     """The stage, the speed, and the bearing's sensors' latest 1X."""

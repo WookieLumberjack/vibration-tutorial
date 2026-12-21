@@ -17,7 +17,7 @@ from vib_tutorial.core import rotor_swept_fit as sf  # noqa: E402
 from vib_tutorial.course import rotor_measurements_trials as course  # noqa: E402
 from vib_tutorial.course.rotor_builder_trials import OPENING, OPENING_ROTOR  # noqa: E402
 from vib_tutorial.view_models.live_measurement import Stage  # noqa: E402
-from vib_tutorial.view_models.rotor_measurements import TAB_BODE, TAB_FIT, TAB_MAC, System  # noqa: E402
+from vib_tutorial.view_models.rotor_measurements import TAB_BODE, TAB_FIT, TAB_MAC, Layout, System  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -298,3 +298,23 @@ def test_a_kept_fit_stays_through_a_new_run_until_cleared(page, app):
     assert len(page.kept) == 1 and page.table.item(page.table.rowCount() - 1, 0).text() == "Kept 1"
     page.clear_kept.click()
     assert page.kept == [] and not page.clear_kept.isEnabled()
+
+
+def test_a_kept_mac_stays_per_probe_layout_until_cleared(page, app):
+    page.load_trial(trial("A fast run-up"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_MAC)
+    app.processEvents()
+    live = len(page._mac_shown.curves)
+    page.keep_mac_button.click()
+    page.layout_box.setCurrentIndex([x.value for x in Layout].index(Layout.XY.value))  # a new run, other probes
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_MAC)
+    app.processEvents()
+    page.keep_mac_button.click()
+    assert list(page.kept_mac) == ["45°L and 45°R", "Vertical and horizontal"]
+    drawn = [i for i in page.mac_items if i.isVisible()]
+    assert len(drawn) >= live + sum(len(k.curves) for k in page.kept_mac.values())
+    page.clear_mac.click()
+    assert page.kept_mac == {} and not page.clear_mac.isEnabled()

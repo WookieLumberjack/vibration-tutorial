@@ -359,6 +359,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._legs_drawn: tuple = ()
         self._fit: view.FitView | None = None
         self.kept: list[view.KeptFit] = []  # fits kept to compare (#705 step 4): through new runs, until cleared
+        self.kept_mac: dict[str, view.KeptMac] = {}  # MACs kept, one a probe layout, the same way
+        self._mac_shown: view.MacView | None = None
+        self._kept_mac_rows: list[pg.PlotDataItem] = []  # the MAC legend's row for each kept layout
         self.bindings = Bindings(MeasureState, self)
 
         # --- left: the rotor, how it's measured, the shaft, then the Things to try
@@ -555,8 +558,21 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.mac_table.setMinimumHeight(80)
         FitColumns(self.mac_table)
         self.mac_note = note_label()
+        self.keep_mac_button = QtWidgets.QPushButton("Keep this MAC")
+        self.keep_mac_button.setToolTip(
+            "<p>Keep the MAC against the speed, drawn dotted under its probes' layout: change the probes, run again "
+            "and set the two side by side. Try a pair at right angles, then a custom pair that isn't. One kept a "
+            "layout; kept through new runs until cleared.</p>"
+        )
+        self.keep_mac_button.clicked.connect(self.keep_mac)
+        self.clear_mac = QtWidgets.QPushButton("Clear kept")
+        self.clear_mac.setToolTip("<p>Drop the kept MACs.</p>")
+        self.clear_mac.clicked.connect(self.drop_kept_mac)
+        mac_top = FlowLayout()
+        mac_top.add(self.keep_mac_button, self.clear_mac)
         mac_tab = QtWidgets.QWidget()
         mv = QtWidgets.QVBoxLayout(mac_tab)
+        mv.addLayout(mac_top)
         mv.addWidget(self.mac_plot, 3)
         mv.addWidget(self.mac_table, 1)
         mv.addWidget(self.mac_note)
@@ -1161,6 +1177,20 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.kept.append(view.keep(self.live, self._state(), self._fit_shown, len(self.kept) + 1))
         self._fill_table(self._fit_shown)
 
+    def keep_mac(self) -> None:
+        """The MAC shown, kept under its probes' layout (replacing that layout's last), drawn dotted."""
+        if self._mac_shown is None or not self._mac_shown.curves:
+            return
+        k = view.keep_mac(self._mac_shown, self._state())
+        if k.layout not in self.kept_mac and len(self.kept_mac) == len(KEPT_STYLES):
+            self.kept_mac.pop(next(iter(self.kept_mac)))  # the oldest makes room
+        self.kept_mac[k.layout] = k
+        self._draw_mac()
+
+    def drop_kept_mac(self) -> None:
+        self.kept_mac = {}
+        self._draw_mac()
+
     def drop_kept(self) -> None:
         self.kept = []
         if self._fit_shown is not None:
@@ -1222,8 +1252,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         assert self.live is not None, "drawn with a run"
         state = self._state()
         fv = self._current_fit()
-        mv = view.mac_view(self.live, state, fv.found if fv is not None else ())
-        self._pool(self.mac_plot, self.mac_items, len(mv.curves))
+        mv = self._mac_shown = view.mac_view(self.live, state, fv.found if fv is not None else ())
+        kept = [(style, c) for (style, k) in zip(KEPT_STYLES, self.kept_mac.values()) for c in k.curves]
+        self._pool(self.mac_plot, self.mac_items, len(mv.curves) + len(kept))
         legend = self.mac_plot.getPlotItem().legend
         if legend is not None:
             legend.clear()
@@ -1232,8 +1263,18 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             item.setData(c.rpm, c.values.real)
             if legend is not None and not c.dashed:
                 legend.addItem(item, c.label.rsplit(",", 1)[0])
+        for item, (style, c) in zip(self.mac_items[len(mv.curves) :], kept):
+            item.setPen(pg.mkPen(role(c.role), width=1.5, style=style))
+            item.setData(c.rpm, c.values.real)
         if legend is not None:
             self._style_key(legend, self._leg_rows(state))
+            while len(self._kept_mac_rows) < len(self.kept_mac):
+                self._kept_mac_rows.append(pg.PlotDataItem())
+            for row, style, name in zip(self._kept_mac_rows, KEPT_STYLES, self.kept_mac):
+                row.setPen(pg.mkPen(colors.muted, width=1.5, style=style))
+                legend.addItem(row, f"{name} (kept)")
+        self.keep_mac_button.setEnabled(bool(mv.curves))
+        self.clear_mac.setEnabled(bool(self.kept_mac))
         self.mac_plot.setYRange(0.0, 1.05, padding=0)
         self.mac_plot.setXRange(0.0, self.live.top, padding=0.02)
         self.mac_table.setColumnCount(1 + len(mv.modes))
@@ -1246,6 +1287,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
                     r, 1 + j, QtWidgets.QTableWidgetItem(fixed(float(m), 2) if math.isfinite(m) else "–")
                 )
         self.mac_note.setText(mv.note)
+
+
+KEPT_STYLES = (DOT, QtCore.Qt.PenStyle.DashDotLine, QtCore.Qt.PenStyle.DashDotDotLine)  # a kept MAC's, by layout
 
 
 def _keyed(key: tuple, job, *args) -> tuple:

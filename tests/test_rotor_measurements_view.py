@@ -455,3 +455,33 @@ def test_the_swept_fit_draws_its_modes_held_steady_beside_the_run(fast):
     assert s.rpm[np.argmax(got)] == pytest.approx(s.rpm[np.argmax(exact)], abs=10)
     assert np.max(np.abs(got / got.max() - exact / exact.max())) < 0.06
     assert not any(c.steady for c in v.fit_view(r, t).fits)  # half-power has none
+
+
+def test_a_kept_mac_is_named_by_its_probes_layout(fast):
+    t, r = fast
+    mv = v.mac_view(r, t)
+    k = v.keep_mac(mv, t)
+    assert k.layout == "45°L and 45°R" and k.curves and not any(c.dashed for c in k.curves)
+    assert all(c.label.endswith(", 45°L and 45°R (kept)") for c in k.curves)
+    assert len(k.curves) == len(mv.modes)  # each mode once: the run-up's
+    custom = t.with_(layout=v.Layout.CUSTOM, angles=((30.0, 120.0),))
+    assert v.layout_name(custom) == "Probes at 30° and 120°"
+
+
+@pytest.mark.slow  # three runs
+def test_a_square_probe_pair_reads_the_same_mac_whatever_its_angle_and_a_skew_one_does_not():
+    """What keeping a MAC a layout lets the reader see: a pair at right angles reads the whole orbit in a turned
+    frame, and the MAC doesn't turn with it; a pair not at right angles reads less of it (#705 step 4)."""
+    base = trial("45° probes on a split critical")
+
+    def mode(t: v.MeasureState, j: int) -> tuple[np.ndarray, np.ndarray]:
+        c = [c for c in v.mac_view(run(t), t).curves if not c.dashed][j]
+        return c.rpm, c.values.real
+
+    for j in (0, 1):
+        rpm, diagonal = mode(base, j)
+        near = (rpm > 2400) & (rpm < 3100)
+        for layout, angles, lo, hi in ((v.Layout.XY, (), 0.0, 0.01), (v.Layout.CUSTOM, ((0.0, 30.0),) * 2, 0.15, 1)):
+            r2, other = mode(base.with_(layout=layout, angles=angles), j)
+            moved = float(np.max(np.abs(diagonal[near] - np.interp(rpm[near], r2, other))))
+            assert lo <= moved < hi, (layout, j, moved)
