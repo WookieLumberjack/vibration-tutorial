@@ -150,8 +150,10 @@ def run() -> int:
 
     from . import display_size, errors, frame_stats
     from .main_window import MainWindow
+    from .recompute import stop_all
 
     app = make_app()
+    app.aboutToQuit.connect(stop_all)  # a long fit on the worker stops, or Python's exit would wait for it
     window = MainWindow()
     errors.install(window.error_banner)  # a release build has no console: log an error and say so
     window.open_start_page()

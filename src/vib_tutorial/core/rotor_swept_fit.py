@@ -64,6 +64,7 @@ import numpy as np
 import scipy.optimize
 import scipy.signal
 
+from . import cancel
 from .rotor_builder import RPM, TWO_PI
 from .rotor_fits import Found
 from .rotor_measurements import SETTLE_TAUS
@@ -313,6 +314,7 @@ def swept(
         return coef / size[:, None], D - Gs @ coef
 
     def residual(x: np.ndarray) -> np.ndarray:
+        cancel.check()  # each model run: a newer request or the app quitting stops the fit here
         r = solve(design(x))[1].ravel()
         return np.concatenate([r.real, r.imag])
 
