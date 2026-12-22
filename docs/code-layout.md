@@ -472,8 +472,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   down the left in their groups, the run bar (Pages, which folds that list away; Previous, n / N, Next; Start/Pause
   and Reset; Defaults, the page as it opened (Ctrl+R); the theme; the keys; the notes, opened in the browser from `scripts/export_notes.py`'s folder; Practice (Ctrl+F2), `practice.rs`'s window of each page's problems, their questions `vib-models`'), and the page. A page is a `page::Page`;
   until it's ported, an `Unported` placeholder. Ported: the Single oscillator (`sdof_page.rs`, on `vib-models`'
-  session and views), drawn with `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot, held
-  still), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
+  session and views), drawn with `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot held
+  still, with the Python's SI-prefixed units, ticks, legends kept off the data and held curves), `controls.rs`
+  (the action toggles), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
   (`tests/shell.rs`, `tests/sdof_page.rs`) run it headless through AccessKit.
 - **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
   few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one

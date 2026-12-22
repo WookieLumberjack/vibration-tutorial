@@ -159,6 +159,10 @@ impl BodyView {
             ui.set_max_width(320.0);
             crate::rich::label(ui, BODY_TIP, false);
         });
+        // named for a screen reader as the Python's view
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::Role::Image, true, "The mass on its spring and damper, moving")
+        });
         let (x0, y0, x1, y1) = VIEW;
         let scale = (rect.width() as f64 / (x1 - x0)).min(rect.height() as f64 / (y1 - y0));
         let mid = rect.center();
@@ -249,11 +253,7 @@ impl BodyView {
             Stroke::new(1.5, paint.structure),
             egui::StrokeKind::Middle,
         );
-        let text_on = if luminance(paint.mass) > 0.45 {
-            Color32::BLACK
-        } else {
-            Color32::WHITE
-        };
+        let text_on = crate::controls::text_on(paint.mass);
         let room = 0.9 * block.width() / (0.55 * self.labels[0].chars().count() as f32); // the label's font fits the block
         let small = FontId::proportional(room.clamp(8.0, crate::look::TEXT_PX));
         for label in &self.labels {
@@ -298,47 +298,48 @@ impl BodyView {
     }
 }
 
-fn luminance(c: Color32) -> f32 {
-    (0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32) / 255.0
-}
-
-/// The free-body diagram: a row a force, its symbol and size in a column on the left that never moves, the body
-/// held still to their right, each arrow leaving its side toward where the force pushes; the net, dashed, under a
-/// rule. `labels` are the sizes as last written (the page rewrites them every so often, so they can be read).
-pub fn free_body(
-    ui: &mut egui::Ui,
-    height: f32,
-    body: &FreeBody,
-    labels: &[String],
-    color: impl Fn(&str) -> Color32,
-    strong: Color32,
-) {
+/// The free-body diagram, laid out as the Python's `free_body_view` (in its units, the pane's width
+/// `COLUMN + 2 · RIGHT`): a row a force, its symbol and size in a column on the left that never moves; the body held
+/// still to their right, filled in the mass's color, each arrow leaving its side toward where the force pushes, the
+/// largest `ROOM` long; the net, dashed, under a rule, on the body too. `labels` are the sizes as last written (the
+/// page rewrites them every so often, so they can be read).
+pub fn free_body(ui: &mut egui::Ui, height: f32, body: &FreeBody, labels: &[String], color: impl Fn(&str) -> Color32) {
+    const HALF: f32 = 0.1; // the body's half-width
+    const ROOM: f32 = 1.0; // the largest arrow's length, either side of the body
+    const RIGHT: f32 = HALF + ROOM + 0.1;
+    const COLUMN: f32 = 1.55; // the words' column
+    const GAP: f32 = 0.32; // between rows
+    const HEAD: f32 = 12.0; // px: an arrowhead's length, its tip 40° across
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-    response.on_hover_text("The forces on the mass, held still: each arrow grows and turns as its force does; the dashed one under the rule is their sum, m·ẍ.");
+    let response = response.on_hover_text("The forces on the mass, held still: each arrow grows and turns as its force does; the dashed one under the rule is their sum, m·ẍ.");
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The forces on the mass"));
     let painter = ui.painter_at(rect);
+    let unit = rect.width() / (COLUMN + 2.0 * RIGHT);
+    let pitch = GAP * unit;
     let rows = body.arrows.len() + 1;
-    let pitch = (rect.height() - 16.0) / (rows as f32 + 0.5);
-    let column = 92f32.min(0.6 * rect.width()); // the words': a symbol, then its size
-    let room = (rect.width() - column) / 2.0 - 10.0; // either side of the body
-    let body_x = rect.left() + column + room + 5.0;
-    let font = FontId::proportional(crate::look::TEXT_PX);
-    let top = rect.top() + 8.0 + pitch / 2.0;
-    let row_y = |i: usize| top + pitch * (i as f32 + if i == rows - 1 { 0.5 } else { 0.0 });
-    let half = 4.0;
-    painter.rect_stroke(
+    let net = rows - 1;
+    let span = pitch * (net as f32 + 0.5);
+    let top = rect.center().y - span / 2.0;
+    let row_y = |i: usize| top + pitch * (i as f32 + if i == net { 0.5 } else { 0.0 });
+    let body_x = rect.left() + (COLUMN + RIGHT) * unit;
+    let half = HALF * unit;
+    let mass = color("mass.0");
+    painter.rect(
         Rect::from_min_max(
             pos2(body_x - half, top - pitch / 2.0),
-            pos2(body_x + half, row_y(rows - 2) + pitch / 2.0),
+            pos2(body_x + half, row_y(net) + pitch / 2.0),
         ),
-        1.0,
-        Stroke::new(1.5, strong),
+        0.0,
+        mass.gamma_multiply(0.25),
+        Stroke::new(2.0, mass),
         egui::StrokeKind::Middle,
     );
-    let rule = row_y(rows - 1) - 0.5 * pitch;
+    let rule = 0.5 * (row_y(net - 1) + row_y(net));
     painter.line_segment(
-        [pos2(rect.left() + 4.0, rule), pos2(rect.right() - 4.0, rule)],
+        [pos2(rect.left(), rule), pos2(rect.right(), rule)],
         Stroke::new(1.0, color("faint")),
     );
+    let font = FontId::proportional(crate::look::TEXT_PX);
     for (i, a) in body.arrows.iter().chain([&body.net]).enumerate() {
         let y = row_y(i);
         let c = color(&a.role);
@@ -352,29 +353,29 @@ pub fn free_body(
             c,
         );
         painter.text(
-            pos2(rect.left() + column - 6.0, y),
+            pos2(rect.left() + COLUMN * unit, y),
             Align2::RIGHT_CENTER,
             label,
             font.clone(),
             c,
         );
-        let len = (body.length(a) as f32 * room).clamp(-room, room);
+        let len = (body.length(a) as f32 * ROOM * unit).clamp(-ROOM * unit, ROOM * unit);
         if len.abs() < 1.0 {
             continue;
         }
         let start = body_x + half * len.signum();
         let tip = start + len;
-        let stroke = Stroke::new(3.0, c);
-        let net = i == rows - 1;
-        if net {
-            painter.extend(Shape::dashed_line(&[pos2(start, y), pos2(tip, y)], stroke, 5.0, 3.0));
-        } else {
-            painter.line_segment([pos2(start, y), pos2(tip, y)], stroke);
-        }
-        let head = 7.0_f32.min(len.abs());
+        let head = HEAD.min(len.abs());
         let back = tip - head * len.signum();
+        let stroke = Stroke::new(3.0, c);
+        if i == net {
+            painter.extend(Shape::dashed_line(&[pos2(start, y), pos2(back, y)], stroke, 5.0, 3.0));
+        } else {
+            painter.line_segment([pos2(start, y), pos2(back, y)], stroke);
+        }
+        let wide = head * (20f32).to_radians().tan();
         painter.add(Shape::convex_polygon(
-            vec![pos2(tip, y), pos2(back, y - head * 0.6), pos2(back, y + head * 0.6)],
+            vec![pos2(tip, y), pos2(back, y - wide), pos2(back, y + wide)],
             c,
             Stroke::NONE,
         ));

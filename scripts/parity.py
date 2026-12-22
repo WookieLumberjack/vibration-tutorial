@@ -82,9 +82,10 @@ def python_texts(*roots: QtWidgets.QWidget) -> set[str]:
     for w in (child for root in roots for child in root.findChildren(QtWidgets.QWidget)):
         if not w.isVisible():
             continue
+        found.append(w.accessibleName())  # what a screen reader reads, as AccessKit's labels on the egui side
         if isinstance(w, (QtWidgets.QLabel, LiveLabel)):
             found += re.split(r"</t[dh]>|</tr>", w.text())  # a table's cells, as the egui lays them out
-        elif isinstance(w, QtWidgets.QAbstractButton):
+        elif isinstance(w, QtWidgets.QAbstractButton) and w.text() not in ("◂", "▸"):  # those read by their names
             found.append(w.text().replace("&&", "\0").replace("&", "").replace("\0", "&"))
         elif isinstance(w, QtWidgets.QComboBox):
             found.append(w.currentText())
@@ -101,9 +102,8 @@ def python_texts(*roots: QtWidgets.QWidget) -> set[str]:
                 axis = item.getAxis(side)
                 if axis.isVisible() and axis.label.isVisible() and axis.labelText:
                     found.append("axis: " + clean(axis.labelString()))
-            for data in item.listDataItems():
-                if data.isVisible() and data.name():
-                    found.append("series: " + data.name())
+            if item.legend is not None and item.legend.isVisible():  # a series' name shows only in a legend
+                found += ["series: " + label.text for _, label in item.legend.items if label.isVisible()]
             if isinstance(w, FreeBodyView):
                 found += [f"label: {s.toPlainText()} {z.toPlainText()}" for s, z in zip(w.symbols, w.sizes)]
             else:
@@ -112,7 +112,8 @@ def python_texts(*roots: QtWidgets.QWidget) -> set[str]:
                     for t in item.items
                     if isinstance(t, pg.TextItem) and t.isVisible() and t.toPlainText()
                 ]
-    return {c for c in (clean(t) for t in found) if c}
+    texts = {c for c in (clean(t) for t in found) if c}
+    return {t for t in texts if f"series: {t}" not in texts}  # a legend's entry is its series too, as on the egui side
 
 
 def chrome(text: str, attr: str) -> bool:
@@ -122,7 +123,8 @@ def chrome(text: str, attr: str) -> bool:
         for name, title, _ in members:
             if name == attr and text == clean(f"{group}: {title.replace('&&', '&')}"):
                 return True
-    return bool(re.fullmatch(r"\d+ / \d+", text)) or text == "Resize panel"
+    themes = {t["name"] for t in json.loads((NATIVE / "data" / "themes.json").read_text(encoding="utf-8"))["themes"]}
+    return bool(re.fullmatch(r"\d+ / \d+", text)) or text == "Resize panel" or text in themes
 
 
 def egui_run(page: str, trial: int, seconds: float, tab: int, theme: str, png: Path) -> set[str]:

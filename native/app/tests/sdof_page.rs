@@ -3,7 +3,7 @@
 //! predictions after play), the sweep and a pole dragged are driven through the page itself.
 
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use vib_app::data;
 use vib_app::look;
 use vib_app::page::Page;
@@ -56,7 +56,7 @@ fn every_control_is_named_and_it_opens_at_rest() {
     for tab in TABS {
         h.get_by_label(tab);
     }
-    h.get_by_label("Displacement against time");
+    h.get_by_label("Displacement x against Time");
     let page = h.state();
     assert!(!page.running && page.session.live.t() == 0.0, "it waits for Start");
     assert_eq!(page.trials.len(), 16, "all of the Python's trials");
@@ -72,7 +72,7 @@ fn the_drive_button_and_the_tabs_set_the_state() {
     h.get_by_label("Frequency response").click();
     h.run();
     assert_eq!(h.state().state.tab, TAB_FRF);
-    h.get_by_label("Amplification against frequency");
+    h.get_by_label("Amplification |X|k/F against Frequency");
 }
 
 #[test]
@@ -277,4 +277,39 @@ fn the_parity_check_loads_a_trial_picks_a_tab_and_reads_the_painted_texts() {
     h.get_by_label(TABS[TABS.len() - 1]);
     vib_app::shown::record("axis", "off");
     assert!(vib_app::shown::take().is_empty(), "nothing kept once taken");
+}
+
+#[test]
+fn the_trial_buttons_step_through_the_things_to_try_in_order() {
+    let mut h = harness();
+    assert!(
+        h.get_by_label("Previous thing to try").accesskit_node().is_disabled(),
+        "at the prompt"
+    );
+    h.get_by_label("Next thing to try").click();
+    h.run_steps(2);
+    assert_eq!(h.state().trial_box.picked, Some(0));
+    h.get_by_label("Next thing to try").click();
+    h.run_steps(2);
+    assert_eq!(h.state().trial_box.picked, Some(1));
+    h.get_by_label("Previous thing to try").click();
+    h.run_steps(2);
+    assert_eq!(h.state().trial_box.picked, Some(0));
+}
+
+#[test]
+fn the_boxes_read_as_the_pythons_and_hold_what_they_show() {
+    let mut h = harness();
+    assert_eq!(
+        h.get_by_label("Mass m:").accesskit_node().value().as_deref(),
+        Some("1 kg")
+    );
+    h.state_mut().tune();
+    h.run();
+    // a Qt box rounds what's set into it: Tune runs 3.183 Hz, not fₙ = 3.18310 Hz
+    assert_eq!(h.state().state.freq_hz, 3.183);
+    assert_eq!(
+        h.get_by_label("Frequency:").accesskit_node().value().as_deref(),
+        Some("3.183 Hz")
+    );
 }

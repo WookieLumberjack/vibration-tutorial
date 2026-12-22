@@ -227,6 +227,21 @@ impl TrialBox {
         out
     }
 
+    /// The next (`by` = 1) or previous (−1) trial, as if picked (◂ ▸, Alt+PgDown/PgUp): from the prompt, the
+    /// first. It stops at the ends.
+    pub fn step(&mut self, by: i32) -> Option<Run> {
+        let last = self.names.len() as i32 - 1;
+        let to = match self.picked {
+            None if by < 0 => return None,
+            None => 0,
+            Some(now) => (now as i32 + by).clamp(0, last),
+        };
+        if self.picked == Some(to as usize) {
+            return None;
+        }
+        self.pick(to as usize)
+    }
+
     /// Back as it opened (Defaults, a new setup from elsewhere).
     /// Back at the prompt, as Defaults leaves it: nothing picked, asked or noted. What the reader has played
     /// and tried is kept.
@@ -246,28 +261,53 @@ impl TrialBox {
     pub fn ui(&mut self, ui: &mut egui::Ui, tip: &str) -> Vec<Run> {
         let mut out = Vec::new();
         ui.strong("Things to try");
-        let label = ui.label("Trial");
         let shown = self.picked.map_or("Pick one…".to_string(), |i| self.names[i].clone());
         let mut chosen = None;
-        let combo = egui::ComboBox::from_id_salt("trials")
-            .selected_text(shown)
-            .width(ui.available_width() - 10.0)
-            .show_ui(ui, |ui| {
-                for (i, name) in self.names.iter().enumerate() {
-                    let mark = if self.tried.contains(&i) { "✓ " } else { "" };
-                    if ui
-                        .selectable_label(self.picked == Some(i), format!("{mark}{}. {name}", i + 1))
-                        .clicked()
-                    {
-                        chosen = Some(i);
+        let mut step = 0;
+        let row = ui.horizontal(|ui| {
+            let combo = egui::ComboBox::from_id_salt("trials")
+                .selected_text(shown)
+                .width(ui.available_width() - 52.0)
+                .show_ui(ui, |ui| {
+                    for (i, name) in self.names.iter().enumerate() {
+                        let mark = if self.tried.contains(&i) { "✓ " } else { "" };
+                        if ui
+                            .selectable_label(self.picked == Some(i), format!("{mark}{}. {name}", i + 1))
+                            .clicked()
+                        {
+                            chosen = Some(i);
+                        }
                     }
-                }
-            })
-            .response
-            .labelled_by(label.id);
-        rich::tip(combo, tip);
+                })
+                .response;
+            // named for a screen reader without a label in view, as the Python's combo
+            combo.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Trial"));
+            rich::tip(combo, tip);
+            let (back, on) = (
+                self.picked.is_some_and(|i| i > 0),
+                self.picked.is_none_or(|i| i + 1 < self.names.len()),
+            );
+            let b = ui
+                .add_enabled(back, egui::Button::new("◂"))
+                .on_hover_text("The Thing to try before this one (Alt+PgUp).");
+            accessible(&b, "Previous thing to try");
+            if b.clicked() {
+                step = -1;
+            }
+            let n = ui
+                .add_enabled(on, egui::Button::new("▸"))
+                .on_hover_text("The next Thing to try: they build on each other in this order (Alt+PgDown).");
+            accessible(&n, "Next thing to try");
+            if n.clicked() {
+                step = 1;
+            }
+        });
+        let _ = row;
         if let Some(i) = chosen {
             out.extend(self.pick(i));
+        }
+        if step != 0 {
+            out.extend(self.step(step));
         }
         if self.played
             && self.asking.is_none()
@@ -316,4 +356,10 @@ impl TrialBox {
         }
         out
     }
+}
+
+/// A button's name for a screen reader, where its text (◂, ▸) says nothing.
+fn accessible(r: &egui::Response, name: &str) {
+    let (name, enabled) = (name.to_string(), r.enabled());
+    r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
 }

@@ -38,89 +38,75 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | Theory window, Ctrl+F1; Ctrl+F; Alt+← / →; Ctrl+= / − / 0 | the browser's own search, history and zoom | dropped: the notes are in the browser |
 | Size box (scales the window) | none | gap |
 | About | none | gap |
-| Run bar: Start/Pause/Resume, Reset, Speed, the clock | Start/Pause, Reset; Speed and the clock on the page | ported |
-| Run bar: Hold curves, Clear held, H / Shift+H | none | gap |
+| Run bar: Start/Pause/Resume, Reset, Speed, the clock | the same; Speed and the clock on the page | ported |
+| Run bar: Hold curves, Clear held, H / Shift+H; Defaults clears them | the same (`plots.rs`) | ported |
 | F5 Present; F6 pointer, F7 ink, Esc | none | gap |
-| Alt+PgDown / PgUp (next and previous Thing to try) | none | gap |
+| Alt+PgDown / PgUp (next and previous Thing to try) | the same | ported |
 | Keys (the list of keys) | Keys | ported |
 | Ctrl+Z / Ctrl+Shift+Z (builders only) | none | not yet: no builder is ported |
 
 ## Single oscillator (`sdof_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Ringing down,
-A rotating unbalance, the sweep, Four loops), on all 5 tabs, in Light and Dark.
+A rotating unbalance, the sweep, Four loops), on all 5 tabs, in Light and Dark. The fixes PR closed every gap
+below except those marked.
 
 ### Controls
 
 | Python | egui | Status |
 |---|---|---|
 | Mass m, Stiffness k, Damping c, Damper | the same | ported |
-| The boxes' numbers ("1 kg", "3 × fₙ", "0.0001 kg·m") | "1.000 kg", "3.00 × fₙ", "0.000100 kg·m" | gap: trailing zeros (`entry`'s rule) |
+| The boxes' numbers ("1 kg", "3 × fₙ", "12,500 N/m") | the same (`text::box_text`) | ported |
+| A value set into a box is rounded to its decimals (Tune gives 3.183 Hz) | the same (`round_to_boxes`) | ported |
 | Input, Force F, Frequency, Unbalance mₑe | the same | ported |
 | Tune to fₙ | the same | ported |
-| Apply force / Force on: click to stop (filled, red) | the same, as a plain toggle | gap: its styling |
+| Apply force / Force on: click to stop (bold red, then filled red) | the same (`controls::action_toggle`) | ported |
 | Things to try: the combo and its note | the same | ported |
-| ◂ ▸ beside the combo | none | gap |
+| ◂ ▸ beside the combo | the same | ported |
 | fₙ, ζ readout under the boxes | the same | ported |
+| Speed:, its box named "Speed" | the same | ported |
 
 ### The body and its forces
 
 | Python | egui | Status |
 |---|---|---|
 | Mass, spring, damper and grips, labeled | the same | ported |
-| Scale bar, with its arrow marks | without the arrow marks; its length differs (= 10 mm against = 20 mm) | gap |
-| Free-body diagram: kx, cẋ, f, mẍ with their sizes | the same | ported |
-| The rotating unbalance's cẋ reads 23.1 mN | 23.2 mN | gap: a rounding to find |
-| The body's and diagram's names for a screen reader ("The mass on its spring and damper, moving", "The forces on the mass") | none | gap |
+| A faint vertical line between the body's pane and the free-body diagram's | the same | ported |
+| Scale bar; paused, it fits the swing at once | the same | ported |
+| Scale bar at rest: creeps toward 1 µm with every redraw | holds still until the run starts | dropped: the Python's creep is a quirk, not a feature |
+| Free-body diagram: its column, rows 0.32 apart, the body filled in the mass's color, the net on it | the same | ported |
+| Screen-reader names: "The mass on its spring and damper, moving", "The forces on the mass" | the same | ported |
 
-### Time plots
-
-| Python | egui | Status |
-|---|---|---|
-| Displacement x (mm), Drive f (mN) against Time (s) | in m and N | gap: units |
-| Ticks every second | every 2 s | gap: ticks too sparse |
-| A diamond on the cursor's line | the line only | gap |
-| Peaks marked | the same | ported |
-| Status line under the plots | the same | ported |
-| Accessible names ("Displacement x against Time") | "Displacement against time" | gap: wording |
-
-### Energy tab
+### Plots, on every tab
 
 | Python | egui | Status |
 |---|---|---|
-| Energy (mJ) against time, four curves, legend off the data | in J; the legend over the data, sorted alphabetically | gap: units, legend |
-| Empty plot and its legend before a run ("Start it, or pluck the mass…") | a sentence only ("Pluck the mass or drive it…") | gap: wording, plot |
-| The balance table (put in, taken out, stored, closing) | the same | ported |
-
-### Frequency response tab
-
-| Python | egui | Status |
-|---|---|---|
-| Sweep (filled, red), from, to, points; Clear points; Show the theory | the same; the sweep a plain toggle | gap: its styling |
-| \|X\|k/F against Frequency (Hz); Lag (°) | "Amplitude \|X\|k/F" against "frequency"; lag ticks only 0 and 100 | gap: wording, ticks |
-| Log ticks 1, 2, 5, 10 | 1, 10 | gap: ticks |
-| Nyquist (Re H, Im H in mm/N) and the phasors | in m/N | gap: units |
-| The verdict text under the plots | the same | ported |
-
-### Loop & loss tab
-
-| Python | egui | Status |
-|---|---|---|
-| Damping force alone (the checkbox) | the same | ported |
-| Hysteresis loop in mm and mN, "This run" in the legend | in m and N; "this run"; the legend over the data | gap |
-| Loss factor η against Frequency / fₙ | the same | ported |
-| none | Storage K′/k against frequency | gap: the egui has a plot the Python doesn't. Drop it, or add it to the Python |
-
-### Poles & phase plane tab
-
-| Python | egui | Status |
-|---|---|---|
-| Poles: large red dots, draggable | small blue crosses | gap: the markers |
-| The pole readout | the same | ported |
-| Phase plane: Velocity / ωₙ (mm) against Displacement (mm) | in m | gap: units |
+| Units with pyqtgraph's SI prefix (mm, mN, mJ, mm/N) | the same (`plots::si_scale`) | ported |
+| An empty plot over 0 to 1; a flat series ±0.5 about it | the same | ported |
+| Ticks about 45 px apart; each decade's 1, 2, 5 on log axes; the lag's 0, 45, 90, 135, 180 | the same | ported |
+| Legends in the order added, moved off the data, every law listed even when empty | the same, in egui's four corners: the Python also has the middle of each edge, and above the plot where every spot covers data (the Energy tab's) | ported; above the plot, a gap egui_plot can't close |
+| A plot's screen-reader name, "⟨y⟩ against ⟨x⟩" | the same | ported |
+| The scrub: a line with a diamond on both time plots | the same | ported |
+| Poles: red dots 14 px across, draggable | the same | ported |
+| none | Storage K′/k against frequency | dropped from the egui: the Python computes it but doesn't plot it |
 
 ### Theory tab
 
 | Python | egui | Status |
 |---|---|---|
 | The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+These show in every run of `scripts/parity.py` and aren't gaps:
+
+- **The run button's name.** The Python's is named "Start or pause"; the egui's reads its label (Start, Pause,
+  Resume). The Python's clock is named "Time".
+- **The trials combo's name.** The egui names it "Trial" for a screen reader; the Python's has no name.
+- **The loop plot's name.** The Python's reads "Force against Displacement x", from the label it was built
+  with; the egui's follows the axis, "Damping force".
+- **The amplification label** after a trial switches to the rotating unbalance: the egui's reads m|X|/mₑe at
+  once; the Python's plot keeps |X|k/F until its frequency response is redrawn.
+- **The energy balance's closing error** (of order 10⁻¹⁴ of the largest term) is floating-point noise.
+- **Arrow lengths** in the free-body diagram after the check's runs: the egui's scale sees only the last frame,
+  as the check steps the page without drawing between frames.

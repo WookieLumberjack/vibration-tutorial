@@ -123,6 +123,10 @@ impl Page for Moving {
         self.0.borrow_mut().running = on;
     }
 
+    fn started(&self) -> bool {
+        self.0.borrow().t > 0.0
+    }
+
     fn reset(&mut self) {
         let mut m = self.0.borrow_mut();
         *m = Motion {
@@ -205,7 +209,7 @@ fn the_run_bar_drives_a_pages_motion_and_a_placeholder_has_none() {
     h.key_press(egui::Key::Space);
     h.run_steps(2);
     assert!(!motion.borrow().running);
-    h.get_by_label("Start");
+    h.get_by_label("Resume"); // paused after it started
     let t = motion.borrow().t;
     h.run_steps(3);
     assert_eq!(motion.borrow().t, t, "paused, it stays");
@@ -304,4 +308,38 @@ fn every_pages_text_has_its_glyphs() {
     }
     h.get_by_label(&format!("{n} / {n}"));
     assert!(h.get_by_label("Next").accesskit_node().is_disabled());
+}
+
+#[test]
+fn hold_curves_keeps_them_and_clear_held_or_defaults_takes_them_off() {
+    let mut h = harness(None, quiet());
+    assert!(
+        h.get_by_label("Clear held").accesskit_node().is_disabled(),
+        "nothing held yet"
+    );
+    h.get_by_label("Hold curves").click();
+    h.run();
+    assert!(vib_app::plots::any_held());
+    assert!(!h.get_by_label("Clear held").accesskit_node().is_disabled());
+    h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::H);
+    h.run();
+    assert!(!vib_app::plots::any_held(), "Shift+H clears them");
+    h.key_press(egui::Key::H);
+    h.run();
+    assert!(vib_app::plots::any_held(), "H holds them");
+    h.get_by_label("Defaults").click();
+    h.run();
+    assert!(!vib_app::plots::any_held(), "Defaults takes them off, as the Python's");
+}
+
+#[test]
+fn alt_page_down_steps_the_pages_things_to_try() {
+    let mut h = harness(None, quiet());
+    h.key_press_modifiers(egui::Modifiers::ALT, egui::Key::PageDown);
+    h.run_steps(2);
+    let picked = h.get_by_label("Trial").accesskit_node().value();
+    assert!(
+        picked.is_some_and(|v| v.starts_with("Ringing down")),
+        "the first, from the prompt"
+    );
 }

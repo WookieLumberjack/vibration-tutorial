@@ -23,6 +23,7 @@ use eframe::egui::{self, Key, Modifiers};
 use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
 use crate::page::{self, Page};
+use crate::plots;
 use crate::practice::{Action, PracticeWindow};
 
 /// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`, less the chain, which no ported page follows yet).
@@ -225,6 +226,12 @@ impl Shell {
         }
     }
 
+    /// The page as it opened, its held curves taken off (as the Python's Defaults).
+    fn defaults(&mut self, ctx: &egui::Context) {
+        plots::clear_held(ctx);
+        self.page().defaults();
+    }
+
     fn toggle_run(&mut self) {
         let page = self.page();
         if page.has_motion() {
@@ -237,6 +244,7 @@ impl Shell {
         let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
         let (mut step, mut group_step, mut group) = (0i32, 0i32, None);
         let (mut notes, mut run, mut defaults, mut practice) = (false, false, false, false);
+        let (mut hold, mut unhold, mut trial) = (false, false, 0);
         ctx.input_mut(|i| {
             if i.consume_key(ctrl_shift, Key::PageDown) {
                 group_step = 1;
@@ -246,6 +254,10 @@ impl Shell {
                 step = 1;
             } else if i.consume_key(Modifiers::COMMAND, Key::PageUp) {
                 step = -1;
+            } else if i.consume_key(Modifiers::ALT, Key::PageDown) {
+                trial = 1;
+            } else if i.consume_key(Modifiers::ALT, Key::PageUp) {
+                trial = -1;
             }
             let digits = [
                 Key::Num1,
@@ -265,7 +277,17 @@ impl Shell {
         });
         // Space is a text box's while it has the focus.
         if !ctx.egui_wants_keyboard_input() {
-            run = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Space));
+            ctx.input_mut(|i| {
+                run = i.consume_key(Modifiers::NONE, Key::Space);
+                unhold = i.consume_key(Modifiers::SHIFT, Key::H);
+                hold = i.consume_key(Modifiers::NONE, Key::H);
+            });
+        }
+        if hold {
+            plots::hold_next(ctx);
+        }
+        if unhold {
+            plots::clear_held(ctx);
         }
         let n = self.order.len() as i32;
         if step != 0 {
@@ -287,7 +309,10 @@ impl Shell {
             self.toggle_run();
         }
         if defaults {
-            self.page().defaults();
+            self.defaults(ctx);
+        }
+        if trial != 0 {
+            self.page().step_trial(trial);
         }
         if practice {
             self.toggle_practice();
@@ -325,8 +350,14 @@ impl Shell {
             }
             ui.separator();
             let page = self.page();
-            let (motion, running) = (page.has_motion(), page.running());
-            let label = if running { "Pause" } else { "Start" };
+            let (motion, running, started) = (page.has_motion(), page.running(), page.started());
+            let label = if running {
+                "Pause"
+            } else if started {
+                "Resume"
+            } else {
+                "Start"
+            };
             if ui
                 .add_enabled(motion, egui::Button::new(label))
                 .on_hover_text("Space")
@@ -343,7 +374,22 @@ impl Shell {
                 .on_hover_text(DEFAULTS_TIP)
                 .clicked()
             {
-                self.page().defaults();
+                self.defaults(ui.ctx());
+            }
+            ui.separator();
+            if ui
+                .button("Hold curves")
+                .on_hover_text("Keep the plots' curves in gray, to compare a change against (H).")
+                .clicked()
+            {
+                plots::hold_next(ui.ctx());
+            }
+            if ui
+                .add_enabled(plots::any_held(), egui::Button::new("Clear held"))
+                .on_hover_text("Take the held curves off (Shift+H).")
+                .clicked()
+            {
+                plots::clear_held(ui.ctx());
             }
             ui.separator();
             let names: Vec<String> = self.themes.iter().map(|t| t.name.clone()).collect();
@@ -432,6 +478,9 @@ impl eframe::App for Shell {
             look::apply(&ctx, &self.themes[self.theme]);
             self.applied = Some(self.theme);
         }
+        let theme = &self.themes[self.theme];
+        let grey = theme.role("grey").and_then(look::color).unwrap_or(egui::Color32::GRAY);
+        plots::frame_start(grey);
         self.keys_pressed(&ctx);
         let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
         let page = self.page();

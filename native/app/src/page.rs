@@ -25,6 +25,11 @@ pub trait Page {
     /// Back to t = 0 at rest, stopped.
     fn reset(&mut self) {}
 
+    /// Whether it has run since it was last at rest: its button then reads Resume, not Start.
+    fn started(&self) -> bool {
+        false
+    }
+
     /// Whether the page has controls for Defaults to put back.
     fn has_defaults(&self) -> bool {
         false
@@ -41,6 +46,9 @@ pub trait Page {
 
     /// Trial `i` set up as the Python page's `load_trial(i)` sets it (its note shown), for the parity check.
     fn load_trial(&mut self, _i: usize) {}
+
+    /// The next (`by` = 1) or previous (−1) Thing to try, as if picked (Alt+PgDown/PgUp).
+    fn step_trial(&mut self, _by: i32) {}
 
     /// The page's tabs, by name.
     fn tab_names(&self) -> Vec<String> {
