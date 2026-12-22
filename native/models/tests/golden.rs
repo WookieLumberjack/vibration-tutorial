@@ -1,12 +1,14 @@
 //! The models against the Python's golden fixtures (`tests/golden/*.json` in the repo, `tests/golden.py` says
 //! what they hold): the asymmetric shaft's rotating frame built from the matrices the Python kept, its state
-//! matrix, its growth rate on the Python's grid of speeds, and its onset; and the Single oscillator's two live
-//! runs, plucked, stiffened and driven, and plucked against friction (stick–slip).
+//! matrix, its growth rate on the Python's grid of speeds, and its onset; and the Single oscillator's three live
+//! runs (plucked, stiffened and driven; plucked against friction, stick–slip; and with a Zener arm, changed,
+//! taken away and put back, then driven), and its damping laws matched at f_n on two oscillators.
 
 use std::path::PathBuf;
 
 use faer::Mat;
 use serde_json::Value;
+use vib_models::damping_models::{Matched, Model};
 use vib_models::live_mass::{COLUMNS, Drive, DriveKind, LiveMass, Params};
 use vib_models::rotor::RotatingFrame;
 use vib_models::stepping::Stepper;
@@ -124,6 +126,8 @@ fn live_params(v: &Value) -> Params {
         damping: number(&v["damping"]),
         friction: number(&v["friction"]),
         static_ratio: number(&v["static_ratio"]),
+        arm_stiffness: number(&v["arm_stiffness"]),
+        arm_damping: number(&v["arm_damping"]),
     }
 }
 
@@ -187,4 +191,70 @@ fn the_live_run_is_the_pythons() {
 #[test]
 fn the_live_run_against_friction_is_the_pythons() {
     live_run("live run, friction");
+}
+
+#[test]
+fn the_live_run_with_a_zener_arm_is_the_pythons() {
+    let live = live_run("live run, Zener");
+    let edits = numbers(&fixture("sdof")["cases"]["live run, Zener"]["outputs"]["edits"]);
+    close(live.edits(), &edits, "edits");
+}
+
+/// A complex array as the fixtures keep it: `{"re": [...], "im": [...]}`.
+fn complex(v: &Value) -> (Vec<f64>, Vec<f64>) {
+    (numbers(&v["re"]), numbers(&v["im"]))
+}
+
+#[test]
+fn the_matched_laws_are_the_pythons() {
+    let case = &fixture("sdof")["cases"]["matched laws"];
+    let oscillators = case["inputs"]["oscillators"].as_array().unwrap();
+    for (o, want) in oscillators.iter().zip(case["outputs"].as_array().unwrap()) {
+        let m = Matched::new(
+            number(&o["mass"]),
+            number(&o["stiffness"]),
+            number(&o["zeta"]),
+            number(&o["amplitude"]),
+            number(&o["relax"]),
+        )
+        .unwrap();
+        let (k0, k1, tau) = m.zener().unwrap();
+        close(
+            &[m.c(), m.eta(), m.friction()],
+            &[number(&want["c"]), number(&want["eta"]), number(&want["friction"])],
+            "c, η, F_f",
+        );
+        close(&[k0, k1, tau], &numbers(&want["zener"]), "zener");
+        let stop = m.amplitude() * 3.0;
+        let (n, at) = vib_models::damping_models::coulomb_stop(m.stiffness(), m.friction(), stop);
+        let want_stop = numbers(&want["coulomb_stop"]);
+        assert_eq!(n as f64, want_stop[0], "coulomb_stop's half cycles");
+        assert!((at - want_stop[1]).abs() <= 1e-9 * stop, "coulomb_stop: {at}");
+        let (omega, freqs, t) = (numbers(&want["omega"]), numbers(&want["freqs"]), numbers(&want["t"]));
+        for model in Model::ALL {
+            let w = &want[model.name()];
+            let what = |s: &str| format!("{}: {s}", model.name());
+            let k = m.dynamic_stiffness(model, &omega, None).unwrap();
+            let (re, im) = complex(&w["dynamic_stiffness"]);
+            close(&k.iter().map(|k| k.re).collect::<Vec<_>>(), &re, &what("K'"));
+            close(&k.iter().map(|k| k.im).collect::<Vec<_>>(), &im, &what("K''"));
+            close(
+                &m.loss_factor(model, &omega, None).unwrap(),
+                &numbers(&w["loss_factor"]),
+                &what("η"),
+            );
+            let e = m.energy_per_cycle(model, &omega, None).unwrap();
+            close(&e, &numbers(&w["energy_per_cycle"]), &what("energy a cycle"));
+            let l = m.hysteresis_loop(model, m.omega_n(), 60, None).unwrap();
+            close(&l.x, &numbers(&w["loop"]["x"]), &what("loop x"));
+            close(&l.force, &numbers(&w["loop"]["force"]), &what("loop force"));
+            close(&l.damping, &numbers(&w["loop"]["damping"]), &what("loop damping"));
+            let r = m.receptance(model, &freqs, 1.5).unwrap();
+            let (re, im) = complex(&w["receptance"]);
+            close(&r.iter().map(|r| r.re).collect::<Vec<_>>(), &re, &what("receptance re"));
+            close(&r.iter().map(|r| r.im).collect::<Vec<_>>(), &im, &what("receptance im"));
+            let x = m.free_decay(model, 2.0 * m.amplitude(), &t).unwrap();
+            close(&x, &numbers(&w["free_decay"]), &what("free decay"));
+        }
+    }
 }

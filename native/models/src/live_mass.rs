@@ -8,13 +8,15 @@
 //! left over carried by a `StepClock`). `changed_at` is the time of the last change that starts a new steady
 //! state. The record keeps each sample's `COLUMNS`: x, v, the force, the energies and the ledger.
 //!
-//! Not here yet: the Zener arm (`core/arm_mass.py`), which the page's port brings (#689's port step 2).
+//! With a Zener arm (`Params::arm_stiffness` > 0) the mass is an `ArmMass` instead (`core/arm_mass.py`); a change
+//! between the two is the same live change made across two steppers (`set_params`), the books carried over.
 
 use std::collections::VecDeque;
 use std::f64::consts::PI;
 
 use crate::Result;
-use crate::chain::ChainSystem;
+use crate::arm_mass::{ArmMass, ArmSystem};
+use crate::chain::{ChainSystem, change_masses};
 use crate::forcing::{ForceController, ForceKind, ForceSettings};
 use crate::simulator::Simulator;
 use crate::stepping::{MAX_STEPS, StepClock, Stepper};
@@ -51,7 +53,8 @@ pub const RELEASED: usize = 12;
 
 pub type Row = [f64; 13];
 
-/// The mass on its spring and damper: kg, N/m, N·s/m, N of sliding friction.
+/// The mass on its spring and damper: kg, N/m, N·s/m, N of sliding friction; and a Zener arm beside the spring,
+/// its spring k₁ (0: none) in series with its dashpot c₁.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Params {
     pub mass: f64,
@@ -59,6 +62,8 @@ pub struct Params {
     pub damping: f64,
     pub friction: f64,
     pub static_ratio: f64,
+    pub arm_stiffness: f64,
+    pub arm_damping: f64,
 }
 
 impl Default for Params {
@@ -69,11 +74,18 @@ impl Default for Params {
             damping: 2.0,
             friction: 0.0,
             static_ratio: 1.0,
+            arm_stiffness: 0.0,
+            arm_damping: 0.0,
         }
     }
 }
 
 impl Params {
+    pub fn has_arm(&self) -> bool {
+        self.arm_stiffness > 0.0
+    }
+
+    /// The chain of one mass (friction and all), the arm left out.
     pub fn system(&self) -> Result<ChainSystem> {
         ChainSystem::new(
             vec![self.mass],
@@ -82,6 +94,157 @@ impl Params {
             vec![self.friction],
             self.static_ratio,
         )
+    }
+
+    /// The mass with its arm.
+    pub fn arm_system(&self) -> Result<ArmSystem> {
+        if self.friction > 0.0 {
+            return Err("a Zener arm and friction together aren't modeled".into());
+        }
+        ArmSystem::new(
+            self.mass,
+            self.stiffness,
+            self.damping,
+            self.arm_stiffness,
+            self.arm_damping,
+        )
+    }
+
+    /// The springs' energy at x, the arm's inner end at y.
+    pub fn potential(&self, x: f64, y: f64) -> f64 {
+        0.5 * self.stiffness * x * x + 0.5 * self.arm_stiffness * (x - y).powi(2)
+    }
+
+    fn body(&self, force: ForceController) -> Result<Body> {
+        Ok(if self.has_arm() {
+            Body::Arm(Box::new(ArmMass::new(self.arm_system()?, force)?))
+        } else {
+            Body::Chain(Box::new(Simulator::new(self.system()?, force)?))
+        })
+    }
+}
+
+/// What steps the mass: the chain's simulator, or the mass with a Zener arm.
+pub enum Body {
+    Chain(Box<Simulator>),
+    Arm(Box<ArmMass>),
+}
+
+/// The books both steppers keep, carried across a swap.
+#[derive(Clone, Debug, Default)]
+struct Books {
+    work: f64,
+    dissipated: f64,
+    friction_loss: f64,
+    energy_added: f64,
+    released: f64,
+    spring_work: f64,
+    capture_loss: f64,
+    carried_off: f64,
+    edits: Vec<f64>,
+}
+
+macro_rules! either {
+    ($body:expr, $s:ident => $e:expr) => {
+        match $body {
+            Body::Chain($s) => $e,
+            Body::Arm($s) => $e,
+        }
+    };
+}
+
+macro_rules! books {
+    ($s:ident) => {
+        Books {
+            work: $s.work,
+            dissipated: $s.dissipated,
+            friction_loss: $s.friction_loss,
+            energy_added: $s.energy_added,
+            released: $s.released,
+            spring_work: $s.spring_work,
+            capture_loss: $s.capture_loss,
+            carried_off: $s.carried_off,
+            edits: $s.edits.clone(),
+        }
+    };
+}
+
+macro_rules! set_books {
+    ($s:ident, $b:expr) => {{
+        let b = $b;
+        $s.work = b.work;
+        $s.dissipated = b.dissipated;
+        $s.friction_loss = b.friction_loss;
+        $s.energy_added = b.energy_added;
+        $s.released = b.released;
+        $s.spring_work = b.spring_work;
+        $s.capture_loss = b.capture_loss;
+        $s.carried_off = b.carried_off;
+        $s.edits = b.edits;
+    }};
+}
+
+impl Body {
+    pub fn t(&self) -> f64 {
+        either!(self, s => s.t)
+    }
+
+    pub fn x(&self) -> f64 {
+        match self {
+            Body::Chain(s) => s.displacement()[0],
+            Body::Arm(s) => s.x(),
+        }
+    }
+
+    pub fn v(&self) -> f64 {
+        match self {
+            Body::Chain(s) => s.velocity()[0],
+            Body::Arm(s) => s.v(),
+        }
+    }
+
+    pub fn force(&self) -> &ForceController {
+        either!(self, s => &s.force)
+    }
+
+    fn force_mut(&mut self) -> &mut ForceController {
+        either!(self, s => &mut s.force)
+    }
+
+    pub fn edits(&self) -> &[f64] {
+        either!(self, s => &s.edits)
+    }
+
+    pub fn stored_energy(&self) -> f64 {
+        either!(self, s => s.stored_energy())
+    }
+
+    /// (spring_work, capture_loss, carried_off, released).
+    fn change_terms(&self) -> [f64; 4] {
+        either!(self, s => [s.spring_work, s.capture_loss, s.carried_off, s.released])
+    }
+
+    fn books(&self) -> Books {
+        either!(self, s => books!(s))
+    }
+
+    fn set_books(&mut self, b: Books) {
+        either!(self, s => set_books!(s, b))
+    }
+
+    fn set_state(&mut self, x: f64, v: f64) {
+        match self {
+            Body::Chain(s) => s.set_state(&[x], &[v]),
+            Body::Arm(s) => s.set_state(x, v),
+        }
+    }
+
+    fn reset(&mut self) {
+        either!(self, s => s.reset())
+    }
+
+    fn step_size(&self) -> f64 {
+        either!(self, s => s.step_size())
     }
 }
 
@@ -165,7 +328,7 @@ impl Record {
 pub struct LiveMass {
     pub params: Params,
     pub drive: Drive,
-    pub sim: Simulator,
+    pub sim: Body,
     pub record: Record,
     pub held: Option<f64>,
     pub changed_at: f64,
@@ -181,7 +344,7 @@ impl LiveMass {
         let mut live = Self {
             params,
             drive,
-            sim: Simulator::new(params.system()?, force)?,
+            sim: params.body(force)?,
             record: Record::new(capacity),
             held: None,
             changed_at: 0.0,
@@ -192,30 +355,70 @@ impl LiveMass {
     }
 
     pub fn x(&self) -> f64 {
-        self.sim.displacement()[0]
+        self.sim.x()
     }
 
     pub fn v(&self) -> f64 {
-        self.sim.velocity()[0]
+        self.sim.v()
     }
 
     /// The drive's force now (N).
     pub fn force_now(&self) -> f64 {
-        self.sim.force.value()
+        self.sim.force().value()
     }
 
     pub fn edits(&self) -> &[f64] {
-        &self.sim.edits
+        self.sim.edits()
     }
 
-    /// A box or a grip changed m, k, c or friction: a live change.
+    /// The Zener arm's pull on the mass (N; 0 without one).
+    pub fn arm_force(&self) -> f64 {
+        match &self.sim {
+            Body::Arm(s) => s.arm_force(),
+            Body::Chain(_) => 0.0,
+        }
+    }
+
+    /// A box or a grip changed m, k, c, friction or the arm: a live change.
     pub fn set_params(&mut self, params: Params) -> Result<()> {
         if params == self.params {
             return Ok(());
         }
-        self.sim.set_system(params.system()?)?;
+        match &mut self.sim {
+            Body::Chain(s) if !params.has_arm() => s.set_system(params.system()?)?,
+            Body::Arm(s) if params.has_arm() => s.set_system(params.arm_system()?)?,
+            _ => self.swap(params)?,
+        }
         self.params = params;
         self.changed_at = self.t();
+        Ok(())
+    }
+
+    /// A change between a plain mass and one with a Zener arm: the same live change, made across two steppers. x
+    /// carries on, the mass by the capture rules; an arm added starts relaxed (y = x), and one taken away takes
+    /// its stretch's energy with it: the springs' change is booked as spring work, and the books carry over.
+    fn swap(&mut self, params: Params) -> Result<()> {
+        let (x, v, t) = (self.x(), self.v(), self.t());
+        let (y_old, u) = match &self.sim {
+            Body::Arm(s) => (s.arm(), s.input_end()),
+            Body::Chain(s) => (x, s.input_end()),
+        };
+        let change = change_masses(&[self.params.mass], &[params.mass], &[v]);
+        let v_new = change.rates[0];
+        let spring = params.potential(x, x) - self.params.potential(x, y_old);
+        let mut books = self.sim.books();
+        books.spring_work += spring;
+        books.capture_loss += change.capture_loss;
+        books.carried_off += change.carried_off;
+        books.energy_added += spring - change.capture_loss - change.carried_off;
+        books.edits.push(t);
+        let mut new = params.body(self.sim.force().clone())?;
+        match &mut new {
+            Body::Chain(s) => s.resume(t, u, vec![x, v_new]),
+            Body::Arm(s) => s.resume(t, u, [x, v_new, x]),
+        }
+        new.set_books(books);
+        self.sim = new;
         Ok(())
     }
 
@@ -247,7 +450,7 @@ impl LiveMass {
     }
 
     fn apply_drive(&mut self, drive: Drive) {
-        let force = &mut self.sim.force;
+        let force = self.sim.force_mut();
         force.settings.amplitude = drive.force();
         force.settings.freq_hz = drive.freq_hz;
         if drive.on && !force.on {
@@ -261,7 +464,7 @@ impl LiveMass {
     /// A hand holds the mass still at x.
     pub fn hold(&mut self, x: f64) {
         self.held = Some(x);
-        self.sim.set_state(&[x], &[0.0]);
+        self.sim.set_state(x, 0.0);
     }
 
     pub fn let_go(&mut self) {
@@ -288,37 +491,53 @@ impl LiveMass {
         if steps == 0 {
             return Ok(0);
         }
-        let out = self.sim.advance(steps as f64 * h)?;
-        let (p, s) = (self.params, &self.sim);
-        for k in 0..out.len() {
-            let (x, v) = (out.z[2 * k], out.z[2 * k + 1]);
-            let l = out.ledger[k];
+        let p = self.params;
+        // (t, x, v, y, f, ledger) for each sample: y the arm's inner end (x without one: no stretch)
+        let samples: Vec<(f64, f64, f64, f64, f64, [f64; 4])> = match &mut self.sim {
+            Body::Chain(s) => {
+                let out = s.advance(steps as f64 * h)?;
+                (0..out.len())
+                    .map(|k| {
+                        let x = out.z[2 * k];
+                        (out.t[k], x, out.z[2 * k + 1], x, out.input[k], out.ledger[k])
+                    })
+                    .collect()
+            }
+            Body::Arm(s) => {
+                let out = s.advance(steps as f64 * h)?;
+                (0..out.len())
+                    .map(|k| (out.t[k], out.x[k], out.v[k], out.arm[k], out.input[k], out.ledger[k]))
+                    .collect()
+            }
+        };
+        let [spring_work, capture_loss, carried_off, released] = self.sim.change_terms();
+        for &(t, x, v, y, f, l) in &samples {
             self.record.push(
-                out.t[k],
+                t,
                 [
                     x,
                     v,
-                    out.input[k],
+                    f,
                     0.5 * p.mass * v * v,
-                    0.5 * p.stiffness * x * x,
+                    p.potential(x, y),
                     l[0],
                     l[1],
                     l[2],
                     l[3],
-                    s.spring_work,
-                    s.capture_loss,
-                    s.carried_off,
-                    s.released,
+                    spring_work,
+                    capture_loss,
+                    carried_off,
+                    released,
                 ],
             );
         }
-        Ok(out.len())
+        Ok(samples.len())
     }
 }
 
 impl Stepper for LiveMass {
     fn t(&self) -> f64 {
-        self.sim.t
+        self.sim.t()
     }
 
     /// Step on by about `duration` s (nothing while held): the samples recorded.

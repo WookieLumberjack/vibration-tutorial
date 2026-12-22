@@ -218,6 +218,20 @@ impl Simulator {
         self.energy_added += jump;
     }
 
+    /// Carry another stepper's run on: its clock, input and state (a swap between a plain mass and one with an
+    /// arm, `live_mass`); the books are public.
+    /// The input where the last step ended.
+    pub(crate) fn input_end(&self) -> f64 {
+        self.u
+    }
+
+    pub(crate) fn resume(&mut self, t: f64, u: f64, state: Vec<f64>) {
+        assert_eq!(state.len(), self.state.len(), "the state's size");
+        self.t = t;
+        self.u = u;
+        self.state = state;
+    }
+
     /// The largest |λ| of A over 2π: the fastest the motion goes (Hz).
     fn highest_natural_freq(&self) -> Result<f64> {
         let n = self.a.rows;
