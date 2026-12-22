@@ -263,11 +263,7 @@ def test_a_slow_run_lands_on_the_critical_by_the_mean_of_its_legs():
     _, ev = v.exact(r)
     steady = float(np.abs(ev[:, 1]).max())
     assert up[1] < 0.9 * steady and down[1] < 0.9 * steady
-    means = {
-        m: row(v.fit_view(r, t.with_(method=m)), "Mean")
-        for m in rf.Method
-        if m not in (rf.Method.LSCF, rf.Method.SWEPT)
-    }
+    means = {m: row(v.fit_view(r, t.with_(method=m)), "Mean") for m in rf.SINGLE}
     assert all(abs(m.rpm_error) < 0.008 for m in means.values())  # within a fraction of a percent
     zeta = {m: x.zeta for m, x in means.items()}
     assert all(z > 0.0062 for z in zeta.values())
@@ -617,3 +613,20 @@ def test_the_time_trace_says_its_units():
     both = v.Waves(np.zeros(1), (v.Trace("a", "x", "µm", np.zeros(1)), v.Trace("b", "y", "mm/s", np.zeros(1))),
                    np.zeros(0))  # fmt: skip
     assert v.waves_unit(probes) == "Signal (µm)" and v.waves_unit(both) == "Probes (µm), pedestals (mm/s)"
+
+
+def test_lsrf_sits_beside_lscf_with_its_own_diagram_and_finds_the_same_modes():
+    """#705 PR I: LSRF just above LSCF, the same model in powers of iΩ, its own stabilization diagram and table;
+    over a narrow band about one critical the two find the same modes within a percent or so (the notes)."""
+    methods = list(rf.Method)
+    assert methods.index(rf.Method.LSRF) == methods.index(rf.Method.LSCF) - 1
+    t = trial("A slow run").with_(legs=v.Legs.UP)
+    r = run(t)
+    by = {m: v.fit_view(r, t.with_(method=m)) for m in rf.POLES}
+    for m, fv in by.items():
+        assert fv.stabilization and fv.pole_table and any(c.label.endswith(v.FIT_NAMES[m]) for c in fv.fits), m
+    assert [p.key for p in by[rf.Method.LSRF].stabilization] != [p.key for p in by[rf.Method.LSCF].stabilization]
+    exact = next(row for row in by[rf.Method.LSCF].rows if row.leg == "Exact")
+    near = {m: min((row for row in fv.rows if row.leg != "Exact"), key=lambda row: abs(row.rpm - exact.rpm))
+            for m, fv in by.items()}  # fmt: skip
+    assert near[rf.Method.LSRF].rpm == pytest.approx(near[rf.Method.LSCF].rpm, rel=0.01)

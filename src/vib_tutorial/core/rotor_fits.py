@@ -85,11 +85,13 @@ class Method(enum.Enum):
     HALF_POWER = "Half-power"
     PHASE_SLOPE = "Phase slope"
     CIRCLE = "Circle fit"
+    LSRF = "LSRF (rational fraction)"  # LSCF's model in s, not z: to compare with it (#705 PR I)
     LSCF = "LSCF (PolyMAX)"
     SWEPT = "Swept (run modeled)"  # `core/rotor_swept_fit.py`: needs the legs' ramps, so the page fits it, not `fit`
 
 
 SINGLE = (Method.HALF_POWER, Method.PHASE_SLOPE, Method.CIRCLE)  # one sensor, one mode
+POLES = (Method.LSRF, Method.LSCF)  # a common denominator: a stabilization diagram, all sensors or one
 
 
 @dataclass(frozen=True, eq=False)
@@ -341,10 +343,11 @@ def lscf(
     hi: float,
     picks: list[tuple[int, int]] | None = None,
     max_order: int = MAX_ORDER,
+    method: Method = Method.LSCF,
 ) -> SpeedFit:
-    """LSCF + LSFD on `sensors` (one, or all) over the band: complex numerators and residues. The poles are the
-    stabilization diagram's `picks` ((order, index), the reader's), or `run_select`'s."""
-    out = SpeedFit(Method.LSCF, [])
+    """LSCF (or LSRF, `method`) + LSFD on `sensors` (one, or all) over the band: complex numerators and residues.
+    The poles are the stabilization diagram's `picks` ((order, index), the reader's), or `run_select`'s."""
+    out = SpeedFit(method, [])
     mask = p.band(lo, hi)
     if mask.sum() < 4:
         out.notes.append("few")
@@ -352,7 +355,7 @@ def lscf(
     f = p.rpm / 60.0  # the 1X frequency, Hz
     H = p.vectors[:, sensors]
     band = (lo / 60.0, hi / 60.0)
-    stab = ident.lscf(f, H, band, max_order, real=False)
+    stab = (ident.lsrf if method is Method.LSRF else ident.lscf)(f, H, band, max_order, real=False)
     out.stabilization = stab
     chosen = (
         [(o, i) for o, i in picks if o in stab.orders and i < len(stab.poles[stab.orders.index(o)])]
@@ -384,8 +387,8 @@ def fit(
 ) -> SpeedFit:
     """A fit by `method` over the band: a single-sensor method on `sensors[0]`, LSCF on all of `sensors` (with the
     reader's `picks`, if any)."""
-    if method is Method.LSCF:
-        return lscf(p, sensors, lo, hi, picks)
+    if method in POLES:
+        return lscf(p, sensors, lo, hi, picks, method=method)
     if method is Method.SWEPT:
         raise ValueError("the swept fit models the run: `rotor_swept_fit.swept`, not one leg's vectors")
     single = {Method.HALF_POWER: half_power, Method.PHASE_SLOPE: phase_slope, Method.CIRCLE: circle}[method]
