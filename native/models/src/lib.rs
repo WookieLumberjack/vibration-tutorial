@@ -4,8 +4,10 @@
 //! other than Qt runs whole, building on them: the chain (`chain`), its input (`forcing`), the step clock
 //! (`stepping`), the chain stepped with its energy ledger and live changes (`simulator`), the Single oscillator's
 //! closed forms (`oscillator`), its damping laws matched at f_n (`damping_models`), its mass with a Zener arm
-//! (`arm_mass`), its live mass (`live_mass`), its state (`sdof`), recorder (`recorder`, on `signals`' phasor fit)
-//! and session (`sdof_session`), the numbers as the pages print them (`text`), and Rotor stability's
+//! (`arm_mass`), its live mass (`live_mass`, its energy books on `live_run`'s), its state and panels (`sdof`, the
+//! laws' panels `damping`), recorder (`recorder`, on `signals`' phasor fit), session (`sdof_session`), free-body
+//! diagram (`free_body`) and grips (`grips`); what the views are made of (`plot`'s curves, `numeric`'s NumPy and
+//! SciPy routines) and the numbers as the pages print them (`text`); and Rotor stability's
 //! asymmetric shaft (`rotor`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
@@ -17,10 +19,16 @@
 
 pub mod arm_mass;
 pub mod chain;
+pub mod damping;
 pub mod damping_models;
 pub mod forcing;
+pub mod free_body;
+pub mod grips;
 pub mod live_mass;
+pub mod live_run;
+pub mod numeric;
 pub mod oscillator;
+pub mod plot;
 pub mod recorder;
 pub mod rotor;
 pub mod sdof;

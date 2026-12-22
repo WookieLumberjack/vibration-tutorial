@@ -18,7 +18,10 @@ The cases:
   (`core/damping_models.Matched`) on two oscillators: the matched values, and each law's dynamic stiffness, loss
   factor, energy a cycle, loop, receptance and free decay; two scripted sessions (`view_models/sdof_session.py`):
   a Zener trial plucked, stiffened, grabbed and pulled, then scrubbed; and a hysteretic sweep, each look of the
-  recorder's and the points it landed; and `recorder.sweep_frequencies` and `core/sdof.Oscillator` on a few inputs.
+  recorder's and the points it landed; and `recorder.sweep_frequencies` and `core/sdof.Oscillator` on a few inputs;
+  and the views the readiness ones leave out (`_more_views`): the frequency response joined through several points,
+  the loop with the spring's force in, the turn, friction stuck, the ring-down, the energy books, the free-body
+  diagram and its scale, the grips, and dragging a pole.
 - `text`: numbers as the pages print them (`view_models/text.py`) on a table of values.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
@@ -177,6 +180,7 @@ def sdof() -> dict:
     }
     cases["matched laws"] = {"inputs": {"oscillators": plain(LAWS_ON)}, "outputs": [_laws(m) for m in LAWS_ON]}
     cases.update(_sessions())
+    cases["views, more"] = _more_views()
     return {"about": "the Single oscillator (sdof_page)", "cases": cases}
 
 
@@ -291,6 +295,66 @@ def _sessions() -> dict:
         "outputs": plain([described(o) for o in oscillators]),
     }
     return cases
+
+
+def _more_views() -> dict:
+    """What `native/models`' views are held to beyond the readiness views (see the module)."""
+    from vib_tutorial.core.damping_models import Model
+    from vib_tutorial.view_models import damping as laws
+    from vib_tutorial.view_models import free_body as fb
+    from vib_tutorial.view_models import sdof as v
+    from vib_tutorial.view_models.grips import Grip, body_size
+    from vib_tutorial.view_models.live_mass import UNBALANCE, LiveMass, energy_view, ring_down
+    from vib_tutorial.view_models.recorder import Point
+    from vib_tutorial.view_models.sdof import SdofTrial
+
+    unbalanced = SdofTrial("", "", drive=True, kind=UNBALANCE, amplitude=0.002, freq_hz=2.5)
+    zener = SdofTrial("", "", model=Model.ZENER, drive=True, freq_hz=3.5, damping_only=False)
+    coulomb = SdofTrial("", "", model=Model.COULOMB, drive=True, freq_hz=2.0)
+    freqs = (1.5, 2.6, 3.1, 3.3, 4.8)
+    out: dict[str, Any] = {}
+    for name, state in (("unbalanced", unbalanced), ("zener", zener), ("coulomb", coulomb)):
+        from vib_tutorial.core.sdof import receptance
+
+        pts = [Point(f, complex(receptance(v.oscillator(state), np.array([f]))[0]) * (1 + 0.05j), v.key(state))
+               for f in freqs]  # fmt: skip
+        out[name] = {
+            "frf": v.frf_view(state, pts[1:], pts[:1], True),
+            "turn": laws.turn(state, 0.37),
+            "phasors": laws.phasors(state, 0.37),
+        }
+    t = np.linspace(0.0, 2.0, 800)
+    x = 0.01 * np.exp(-0.5 * t) * np.cos(2 * np.pi * 3.2 * t)
+    v_ = np.gradient(x, t)
+    out["loop, spring in"] = laws.loop_view(zener, t, x, v_, 0.3 * np.sin(2 * np.pi * 3.5 * t), 1 / 3.5)
+    out["decay, friction stuck"] = laws.decay_readout(coulomb, t, np.maximum(x, 0.002), True)
+    out["ring_down"] = ring_down(t, x)
+    live = LiveMass()
+    live.hold(0.02)
+    live.let_go()
+    for _ in range(40):
+        live.advance(1 / 60)
+    n = live.record.size
+    out["energy_view"] = {"record": record(live), "view": energy_view(live.record.t[:n], live.record.y[:n])}
+    scale = fb.ArrowScale(1.5)
+    out["free bodies"] = [
+        fb.one_mass(400.0, 2.0, 0.01, -0.3, drive=1.5),
+        fb.one_mass(400.0, 0.0, -0.004, 0.0, drive=0.5, friction=-1.2, hand=2.0),
+        fb.one_mass(364.0, 0.0, 0.02, 0.1, arm=-1.7, ground=0.001, scale=scale, t=0.0),
+    ]
+    out["scale"] = [scale.update(t_, f) for t_, f in ((0.5, 3.0), (1.0, 12.0), (2.0, 4.0), (3.5, 4.0), (3.4, 1.0))]
+    grip = Grip("damper", 0.05, 200.0, per=0.4, zero_below=0.06)
+    out["grips"] = {
+        "dragged": [grip.dragged(s0, d) for s0 in (0.0, 2.0, 150.0) for d in (-1.0, -0.1, 0.0, 0.3, 2.0)],
+        "distance": [grip.distance(s0, val) for s0 in (0.0, 2.0) for val in (0.01, 1.0, 50.0)],
+        "body_size": [body_size(m, 1.0) for m in (0.05, 0.5, 1.0, 8.0, 100.0)],
+    }
+    p = v.viscous(SdofTrial("", ""))
+    held = complex(-1.0, 20.0)
+    out["pole_drag"] = [list(v.pole_drag(p, x0, y0, hd, (60.0, 50.0)))
+                        for x0, y0, hd in ((-3.0, 12.0, held), (-5.0, 0.5, held), (2.0, 0.4, complex(-8.0, 0.0)),
+                                           (-0.01, 0.0, complex(-40.0, 0.2)))]  # fmt: skip
+    return {"inputs": {"freqs": list(freqs)}, "outputs": plain(out)}
 
 
 TEXT_VALUES = (
