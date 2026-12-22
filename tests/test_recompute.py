@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
-from vib_tutorial.core import cancel  # noqa: E402
+from vib_tutorial.core import worker  # noqa: E402
 from vib_tutorial.gui.recompute import Recompute, stop_all  # noqa: E402
 
 
@@ -122,12 +122,12 @@ def test_busy_a_while_it_says_its_updating(app):
 
 
 def stoppable(steps: list, seconds: float = 30.0):
-    """A long job that checks `cancel.check()` every few milliseconds, as the swept fit does each model run."""
+    """A long job that checks `worker.check()` every few milliseconds, as the swept fit does each model run."""
 
     def job():
         end = time.monotonic() + seconds
         while time.monotonic() < end:
-            cancel.check()
+            worker.check()
             steps.append(1)
             time.sleep(0.005)
         return "finished"
@@ -165,9 +165,39 @@ def test_stop_all_stops_a_running_job_and_delivers_nothing(app):
 
 
 def test_check_never_stops_work_run_outside_a_job():
-    cancel.check()  # on the GUI thread, or in a test: no event watched
+    worker.check()  # on the GUI thread, or in a test: no event watched
     event = threading.Event()
     event.set()
-    with cancel.watching(event), pytest.raises(cancel.StoppedError):
-        cancel.check()
-    cancel.check()  # back outside
+    with worker.watching(event), pytest.raises(worker.StoppedError):
+        worker.check()
+    worker.check()  # back outside
+
+
+def test_a_jobs_reports_reach_its_progress_on_the_gui_thread(app):
+    got: list = []
+
+    class Reporting(QtCore.QObject):
+        def __init__(self) -> None:
+            super().__init__()
+            self.done_with: list = []
+            self.r = Recompute(self.done, self, 0, progress=self.progress)
+
+        def done(self, result) -> None:
+            self.done_with.append(result)
+
+        def progress(self, event) -> None:
+            got.append((event, threading.current_thread().name))
+
+    p = Reporting()
+
+    def job():
+        for k in range(3):
+            worker.report(k)
+        return "done"
+
+    p.r.request(job)
+    p.r.wait()
+    app.processEvents()
+    assert [e for e, _ in got] == [0, 1, 2] and {t for _, t in got} == {threading.main_thread().name}
+    assert p.done_with == ["done"]
+    worker.report("nowhere")  # outside a job: no sink, nothing happens

@@ -16,9 +16,10 @@ runs it on a worker thread:
 
 An exception in `job` is raised again in `done`'s place on the GUI thread, where the tests see it.
 
-A job that runs long checks `core.cancel.check()` at each step: a newer request, `now`, or `stop_all` (the app
+A job that runs long checks `core.worker.check()` at each step: a newer request, `now`, or `stop_all` (the app
 quitting) asks the running job to stop, and it stops at its next check rather than running on. Python waits for
-the worker at exit, so a job that can't stop would hold the app open (#705, note 12).
+the worker at exit, so a job that can't stop would hold the app open (#705, note 12). Given `progress`, a job's
+`core.worker.report(event)` calls reach it on the GUI thread, the running job's only (#705, note 7).
 
 Busy a while (`BUSY_MS`: from the request, through the debounce and the job), it's `updating`, and the run bar says
 "Updating…" while the page showing has one so (`updating_under`): the page shows its last result meanwhile, for up
@@ -45,7 +46,7 @@ from typing import Any
 from PySide6 import QtCore, QtWidgets
 from shiboken6 import isValid
 
-from ..core import cancel
+from ..core import worker
 
 _POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="recompute")
 BUSY_MS = 150  # busy this long, the run bar says it's updating
@@ -63,11 +64,23 @@ class _Failed:
 
 class Recompute(QtCore.QObject):
     _finished = QtCore.Signal(object)  # (generation, result), from the worker: queued to the GUI thread
+    _reported = QtCore.Signal(object)  # (generation, event), from the worker: what the job reports as it goes
 
-    def __init__(self, done: Callable[[Any], None], parent: QtCore.QObject, delay_ms: int = 80) -> None:
+    def __init__(
+        self,
+        done: Callable[[Any], None],
+        parent: QtCore.QObject,
+        delay_ms: int = 80,
+        progress: Callable[[Any], None] | None = None,
+    ) -> None:
         super().__init__(parent)
         # Not held strongly: `done` is the page's method, and the page owns this object.
         self._done = weakref.WeakMethod(done) if hasattr(done, "__self__") else (lambda: done)
+        self._progress = (
+            None if progress is None else weakref.WeakMethod(progress) if hasattr(progress, "__self__") else (
+                lambda: progress)
+        )  # fmt: skip
+        self._reported.connect(self._on_reported)
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.setInterval(delay_ms)
@@ -115,7 +128,7 @@ class Recompute(QtCore.QObject):
             raise TimeoutError("a Recompute job didn't finish")
 
     def stop(self) -> None:
-        """Ask the running job, if any, to stop at its next `cancel.check()`."""
+        """Ask the running job, if any, to stop at its next `worker.check()`."""
         if self._stop is not None:
             self._stop.set()
 
@@ -128,10 +141,16 @@ class Recompute(QtCore.QObject):
         _POOL.submit(self._run, job, self._generation, self._stop)
 
     def _run(self, job: Callable[[], Any], generation: int, stop: threading.Event) -> None:
+        def sink(event: Any) -> None:
+            try:
+                self._reported.emit((generation, event))
+            except RuntimeError:  # the page went while the job ran
+                pass
+
         try:
-            with cancel.watching(stop):
+            with worker.watching(stop), worker.reporting(sink):
                 result: Any = job()
-        except cancel.StoppedError:
+        except worker.StoppedError:
             result = _Stale()
         except BaseException as error:  # handed to the GUI thread to raise there
             result = _Failed(error)
@@ -149,6 +168,13 @@ class Recompute(QtCore.QObject):
             self._deliver(result)
         elif self._job is not None and not self._timer.isActive():
             self._start()  # a newer request waited for this one
+
+    def _on_reported(self, payload: tuple[int, Any]) -> None:
+        generation, event = payload
+        if generation != self._generation or self._progress is None:
+            return  # a stale job's
+        if (progress := self._progress()) is not None:
+            progress(event)
 
     def _deliver(self, result: Any) -> None:
         if isinstance(result, _Failed):

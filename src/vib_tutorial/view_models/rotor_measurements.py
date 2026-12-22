@@ -46,6 +46,7 @@ from ..core import identification as ident
 from ..core import rotor_fits as rf
 from ..core import rotor_measurements as rm
 from ..core import rotor_swept_fit as sf
+from ..core import worker
 from ..core.practice import Prediction
 from ..core.rotor_builder import TWO_PI, Assembly, Rotor, assemble
 from ..core.rotor_builder_sweep import Critical
@@ -623,7 +624,9 @@ def starts(
         f = rf.lscf(p, data.sensors, lo, hi, leg_picks(picks, stage))
         fits.append((stage, f))
         found.append([x for x in f.found if lo <= x.rpm <= hi and 0 < x.zeta < sf.ZETA[1]])
+    source = "picks" if picks else "lscf"
     if not any(found):
+        source = "half-power"
         found = [rf.half_power(p, data.sensors[0], lo, hi).found for _, p, _ in data.legs]
     base = max(found, key=len, default=[])
     out: list[tuple[float, float]] = []
@@ -637,7 +640,63 @@ def starts(
         if merged and rpm / merged[-1][0] - 1 < 0.02:
             continue
         merged.append((rpm, zeta))
+    worker.report(SweptStart(source, tuple(merged)))
     return merged, fits
+
+
+@dataclass(frozen=True)
+class SweptStart:
+    """Where the swept fit starts, reported before its first step (`worker.report`): "picks" (the reader's),
+    "lscf" (LSCF's modes) or "half-power" (LSCF found none); and the modes, (rpm, ζ) each."""
+
+    source: str
+    modes: tuple[tuple[float, float], ...]
+
+
+LEG_WORDS = {"up": "the run-up", "down": "the coast-down", "steady": "the steady run"}
+START_WORDS = {"picks": "your picks", "lscf": "LSCF's modes", "half-power": "half-power's peak (LSCF found none)"}
+
+
+def _speeds(modes: tuple[tuple[float, float], ...]) -> str:
+    return ", ".join(number(rpm, 4) for rpm, _ in modes) + " rpm"
+
+
+def step_text(step: sf.Step | SweptStart) -> str:
+    """What the swept fit is doing, in words, as it goes (#705 note 7)."""
+    if isinstance(step, SweptStart):
+        return (
+            f"Starting from {START_WORDS[step.source]}: {_speeds(step.modes)}."
+            if step.modes
+            else "No mode to start from."
+        )
+    legs = " and ".join(LEG_WORDS[x] for x in step.legs)
+    together = "together" if len(step.legs) > 1 else "alone"
+    if step.kind == "legs":
+        return (f"Modeling {legs} {together}: each mode stepped through the measured ramp and read by the tracker, "
+                f"from {_speeds(step.modes)}.")  # fmt: skip
+    if step.kind == "misfit":
+        modes = "; ".join(f"{number(rpm, 4)} rpm, ζ {number(100 * z, 2)} %" for rpm, z in step.modes)
+        return f"Adjusting each mode's speed, damping and force to {legs}: {modes}. Misfit {number(100 * step.misfit, 2)} %."
+    if step.kind == "trying":
+        return f"Trying a mode more at {number(step.at, 4)} rpm, where the model misses {legs} most."
+    if step.kind == "added":
+        return f"Added the mode at {number(step.at, 4)} rpm: misfit {number(100 * step.misfit, 2)} %."
+    if step.kind == "refused":
+        why = "it barely cut the misfit" if step.why == "gain" else "a mode's damping ran to its bound"
+        return f"Not added at {number(step.at, 4)} rpm: {why}."
+    if step.kind == "dropped":
+        return f"Dropped {_speeds(step.modes)}: its damping ran to a bound, which the band doesn't hold."
+    return ""
+
+
+def step_curves(step: sf.Step, ks: tuple[int, ...] | list[int], labels: list[str]) -> list[Curve]:
+    """A misfit step's model of each leg, each sensor, scaled as the Fit plot draws the vectors (the band's largest
+    is 1): the fit's running model, drawn while it searches."""
+    out = []
+    for leg, (r, model) in zip(step.legs, step.curves, strict=True):
+        for j, k in enumerate(ks):
+            out.append(Curve(f"{labels[k]}, {LEG_WORDS[leg]}, modeled so far", "fit", leg == "down", r, model[:, j]))
+    return out
 
 
 def leg_picks(picks: list[Pick] | None, stage: Stage) -> list[tuple[int, int]] | None:
@@ -736,10 +795,10 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                 continue
             sw, lscf = swept_fit(dataclasses.replace(data, sensors=group), state.forcing, picks if first else None)
             alone = sw.alone if len(data.legs) > 1 else [sw]
-            for (stage, _, _), one in zip(data.legs, alone):
-                rows.append(_row(who, stage.value, best(one.found), target))
+            for (stage, _, _), one in zip(data.legs, alone):  # every mode it found, each leg and both (#705 note 7)
+                rows += _every(who, stage.value, one.found, data.criticals)
             if len(data.legs) > 1:
-                rows.append(_row(who, "Both legs", best(sw.found), target))
+                rows += _every(who, "Both legs", sw.found, data.criticals)
             if first:
                 for stage, f in lscf:
                     add_stab(stage, f)
@@ -798,8 +857,9 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
             rows.append(_row(who, "Mean", rf.Found(0.5 * (a.rpm + b2.rpm), 0.5 * (a.zeta + b2.zeta), a.shape), target))
         if first:
             found = legs_found
-    if target is not None:
-        rows.append(FitRow("", "Exact", target.rpm, target.zeta, math.nan, math.nan))
+    if target is not None:  # every critical in the band, the one it centers on first
+        for e in [target, *sorted((c for c in inside if c is not target), key=lambda c: c.rpm)]:
+            rows.append(FitRow("", "Exact", e.rpm, e.zeta, math.nan, math.nan))
     top = inband or 1.0  # the band's largest is 1: outside it, a weighted slow roll may stand far higher
     data_curves = [dataclasses.replace(c, values=c.values / top) for c in data_curves]
     fits = [dataclasses.replace(c, values=c.values / top) for c in fits]
@@ -878,6 +938,14 @@ def _row(who: str, leg: str, f: rf.Found | None, target, orders: int = 0) -> Fit
     if target is None:
         return FitRow(who, leg, f.rpm, f.zeta, math.nan, math.nan, orders)
     return FitRow(who, leg, f.rpm, f.zeta, f.rpm / target.rpm - 1, f.zeta / target.zeta - 1, orders)
+
+
+def _every(who: str, leg: str, found: list[rf.Found], criticals: tuple[Critical, ...]) -> list[FitRow]:
+    """A row for each mode found, by speed, each against the exact critical it matches (none: a mode of the fit's
+    own); a row with nothing found if none."""
+    if not found:
+        return [_row(who, leg, None, None)]
+    return [_row(who, leg, x, _matched(x, criticals)) for x in sorted(found, key=lambda x: x.rpm)]
 
 
 def _matched(f: rf.Found, criticals: tuple[Critical, ...]) -> Critical | None:

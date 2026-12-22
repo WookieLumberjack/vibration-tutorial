@@ -370,7 +370,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._fit_row = pg.PlotDataItem()  # the Fit legend's row for the fit's curve
         self._steady_row = pg.PlotDataItem()  # and for the swept fit's steady one, dotted
         self._fit_shown: view.FitView | None = None  # the last fit drawn, kept while the worker makes the next
-        self.fitter = Recompute(self._on_fitted, self)  # the swept fit, off the GUI thread
+        self.fitter = Recompute(self._on_fitted, self, progress=self._on_step)  # the swept fit, off the GUI thread
+        self._asked: tuple | None = None  # the key of the swept fit last asked of the worker
+        self._step_text = ""  # what it's doing, for the run bar
+        self.step_items: list[pg.PlotDataItem] = []  # the swept fit's running model, drawn while it searches
         self._legs_drawn: tuple = ()
         self._fit: view.FitView | None = None
         self.kept: list[view.KeptFit] = []  # fits kept to compare (#705 step 4): through new runs, until cleared
@@ -1191,6 +1194,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for item, c in zip(self.fit_items, curves):
             item.setPen(self._curve_pen(c, 2.5 if c.role == "fit" else 1.5))
             item.setData(c.rpm, np.abs(c.values))
+            item.setVisible(True)
         if legend is not None:  # a row a sensor (its color), each leg's line, and the fit's
             self._sensor_rows(legend, fv.sensors, self._fit_keys)
             self._style_key(legend, self._leg_rows(state))
@@ -1273,15 +1277,47 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             data = view.fit_data(self.live, state)
             picks = self._picks or None
             if state.method is rf.Method.SWEPT:
-                self.fitter.request(partial(_keyed, self._fit_key(), view.fit_from, data, state, picks))
+                key = self._fit_key()
+                if key != self._asked:  # asked once: a redraw meanwhile mustn't stop it and start it again
+                    self._asked = key
+                    self.fitter.request(partial(_keyed, key, view.fit_from, data, state, picks))
                 return self._fit_shown
             self._fit = self._fit_shown = view.fit_from(data, state, picks)
         return self._fit
 
+    def _on_step(self, step: object) -> None:
+        """The swept fit's progress (#705 note 7): what it's doing, under the plot; its running model, on it."""
+        if self.live is None or self._fit is not None or not isinstance(step, (sf.Step, view.SweptStart)):
+            return
+        self._step_text = view.step_text(step)
+        self.fit_note.setText(self._step_text)
+        if not isinstance(step, sf.Step) or not step.curves:
+            return
+        labels = [x.label for x in self.live.sensors]
+        curves = view.step_curves(step, view.checked(self.live, self._state()), labels)
+        self._pool(self.fit_plot, self.step_items, len(curves))
+        for item, c in zip(self.step_items, curves):
+            item.setPen(self._curve_pen(c, 2.5))
+            item.setData(c.rpm, np.abs(c.values))
+        if self._fit_shown is not None:  # the last fit's own curves aside while this one searches
+            for item, c in zip(self.fit_items, (*self._fit_shown.data, *self._fit_shown.fits)):
+                item.setVisible(c.role != "fit")
+
+    def updating_text(self) -> str:
+        """What the swept fit is doing, for the run bar while it works (`transport`)."""
+        return self._step_text
+
+    def _clear_steps(self) -> None:
+        for item in self.step_items:
+            item.setData([], [])
+
     def _on_fitted(self, result: tuple) -> None:
         key, fv = result
+        self._asked = None  # answered: the next time the fit is needed, it's asked again
+        self._step_text = ""
         if key != self._fit_key():  # the controls or the run moved on meanwhile: a newer request is coming
             return
+        self._clear_steps()
         self._fit = self._fit_shown = fv
         if self.tabs.currentIndex() in (TAB_FIT, TAB_MAC):
             self._draw_tab()

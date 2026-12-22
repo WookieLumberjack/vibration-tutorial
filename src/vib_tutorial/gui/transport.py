@@ -75,6 +75,9 @@ def space_to_focus() -> bool:
     return True
 
 
+UPDATING_WIDTH = 520  # px: the run bar's room for what a page's slow work is doing
+
+
 @dataclass
 class Transport:
     """A page's motion controls: `run` checkable (checked while it runs), the rest optional."""
@@ -197,7 +200,7 @@ class TransportBar(QtWidgets.QFrame):
         self.clock.setAccessibleName("Time")
         self.what = QtWidgets.QLabel()
         self.updating = QtWidgets.QLabel("Updating…")  # the page's slow work under way (#409 U-24)
-        self.updating.setToolTip("<p>The page is working out its plots again; they show the last result meanwhile.</p>")
+        self.updating.setToolTip("Updating…")
         theming.mute(self.updating)
         self.updating.hide()
         self.page: QtWidgets.QWidget | None = None
@@ -248,6 +251,13 @@ class TransportBar(QtWidgets.QFrame):
         busy = self.page is not None and isValid(self.page) and recompute.updating_under(self.page)
         if busy != self.updating.isVisible():
             self.updating.setVisible(busy)
+        if busy:  # what the work is doing, if the page says (#705 note 7), cut to fit the bar; whole in the tooltip
+            says = getattr(self.page, "updating_text", None)
+            text = (says() if callable(says) else "") or "Updating…"
+            if text != self.updating.toolTip():
+                self.updating.setToolTip(text)
+                shown = self.updating.fontMetrics().elidedText(text, QtCore.Qt.TextElideMode.ElideRight, UPDATING_WIDTH)
+                self.updating.setText(shown)
         t = self.source
         alive = t is not None and isValid(t.run)
         self.run.setEnabled(alive and t.run.isEnabled())  # type: ignore[union-attr]
