@@ -391,8 +391,10 @@ def test_the_swept_fit_says_what_its_doing_and_draws_its_model_as_it_goes(page, 
     page.fit_note.setText("")
     page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.SWEPT.value))
     bar: list[str] = []
+    rows: set[str] = set()
     while page.fitter.busy:
         app.processEvents()
+        rows |= {label.text for _, label in page.fit_plot.getPlotItem().legend.items}
         if page.fit_note.text() and (not notes or notes[-1] != page.fit_note.text()):
             notes.append(page.fit_note.text())
             bar.append(page.updating_text())
@@ -405,8 +407,26 @@ def test_the_swept_fit_says_what_its_doing_and_draws_its_model_as_it_goes(page, 
     assert any(t.startswith("Modeling the run-up and the coast-down together") for t in texts)
     assert any("Misfit" in t for t in texts)
     assert any(n.startswith(("Starting", "Modeling", "Adjusting", "Trying", "Added", "Not added")) for n in notes)
+    assert "Modeled so far" in rows  # the legend names the running model
     assert any(bar) and all(b == n for b, n in zip(bar, notes, strict=True) if b)  # the run bar says it too
     assert page.step_items and all(  # the running model drawn, then cleared
         item.getData()[0] is None or len(item.getData()[0]) == 0 for item in page.step_items
     )
     assert "misses the vectors" in page.fit_note.text()  # the result's own note, once in
+
+
+def test_the_fit_tab_shows_the_plot_its_method_reads(page):
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    shown = {}
+    for m in (rf.Method.HALF_POWER, rf.Method.PHASE_SLOPE, rf.Method.CIRCLE, rf.Method.LSCF):
+        page.method.setCurrentIndex([x.value for x in rf.Method].index(m.value))
+        shown[m] = (
+            page.slope_plot.isVisible(),
+            page.circle_plot.isVisible(),
+            any(i.isVisible() for i in page.fit_marks),
+        )
+    assert shown[rf.Method.HALF_POWER] == (False, False, True)  # its marks on the amplitude
+    assert shown[rf.Method.PHASE_SLOPE] == (True, False, False)
+    assert shown[rf.Method.CIRCLE] == (False, True, False)
+    assert shown[rf.Method.LSCF] == (False, False, False)

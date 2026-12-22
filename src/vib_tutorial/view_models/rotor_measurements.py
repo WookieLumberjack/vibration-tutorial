@@ -626,6 +626,34 @@ class FitView:
     note: str
     misfit: float = math.nan  # the swept fit's: how far its model misses the vectors in the band
     pole_table: tuple[PoleColumn, ...] = ()  # each leg's columns of poles stable in frequency, to pick from
+    marks: tuple[Mark, ...] = ()  # what half-power read, on the amplitude plot, on its scale (#705 note 6)
+    method: MethodView | None = None  # phase slope's lag, or the circle fit's polar plot, with what each read
+
+
+@dataclass(frozen=True)
+class Mark:
+    """A method's input drawn on a plot: a line through (x, y), or dots (`dots`), in a sensor's color, dashed on the
+    coast-down; `label` says what it is (the plot's tooltip and the legend's row)."""
+
+    label: str
+    role: str
+    dashed: bool
+    x: np.ndarray
+    y: np.ndarray
+    dots: bool = False
+
+
+@dataclass(frozen=True)
+class MethodView:
+    """The plot beside the amplitude that shows what a method read: "lag" (phase slope: each leg's lag over the band,
+    its steepest point and slope), "polar" (the circle fit: the band's vectors on a polar plot, the points it fitted,
+    its circle, center and Ω_n)."""
+
+    kind: str
+    curves: tuple[Curve, ...]  # lag: values the lag (degrees, real); polar: points x + iy (`on_polar`)
+    marks: tuple[Mark, ...]
+    grid: PolarGrid | None = None
+    title: str = ""
 
 
 STEADY_FIT = "steady at the fit's speed and ζ"  # the swept fit's dotted curve (its legend row)
@@ -653,6 +681,7 @@ class FitData:
     criticals: tuple[Critical, ...]
     settling: float  # the band filter's (s); 0: the DFT's vectors
     labels: tuple[str, ...] = ()  # every sensor's name
+    angles: tuple[float, ...] = ()  # every sensor's angle (degrees from top, + right), for the circle's polar plot
 
 
 def fit_data(run: LiveMeasurement, state: MeasureState) -> FitData:
@@ -665,6 +694,7 @@ def fit_data(run: LiveMeasurement, state: MeasureState) -> FitData:
         compatible(run.rotor, run.top).criticals,
         run.setup.settling if state.tracking is Tracking.BAND else 0.0,
         tuple(x.label for x in run.sensors),
+        tuple(x.angle for x in run.sensors),
     )
 
 
@@ -805,6 +835,9 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     table: list[PoleColumn] = []
     notes: list[str] = []
     misfit = math.nan
+    amp_marks: list[Mark] = []  # half-power's, on the amplitude plot
+    side_curves: list[Curve] = []  # phase slope's lag, or the circle fit's vectors
+    side_marks: list[Mark] = []
 
     def add_stab(stage: Stage, f: rf.SpeedFit) -> None:
         if f.stabilization is None:
@@ -897,6 +930,14 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                     rows.append(_row(who, stage.value, None, target))
                 continue
             notes += [NOTES.get(n, n) for n in f.notes]
+            if f.inputs is not None:  # what the method read, to draw (#705 note 6)
+                k = group[0]
+                angle = data.angles[k] if k < len(data.angles) else 0.0
+                on_amp, on_side, side = _read(f.inputs, f"{labels[k]}, {stage.value.lower()}", sensor_role(k),
+                                              stage is Stage.DOWN, p, k, lo, hi, angle)  # fmt: skip
+                amp_marks += on_amp
+                side_curves += on_side
+                side_marks += side
             if f.curve is not None and (first or not together):
                 for k in ks if together else group:
                     fits.append(
@@ -920,6 +961,17 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     top = inband or 1.0  # the band's largest is 1: outside it, a weighted slow roll may stand far higher
     data_curves = [dataclasses.replace(c, values=c.values / top) for c in data_curves]
     fits = [dataclasses.replace(c, values=c.values / top) for c in fits]
+    amp_marks = [dataclasses.replace(m, y=m.y / top) for m in amp_marks]
+    method_view = None
+    if state.method is rf.Method.PHASE_SLOPE and side_curves:
+        method_view = MethodView("lag", tuple(side_curves), tuple(side_marks), title="Phase lag over the band")
+    elif state.method is rf.Method.CIRCLE and side_curves:
+        side_curves = [dataclasses.replace(c, values=c.values / top) for c in side_curves]
+        side_marks = [dataclasses.replace(m, x=m.x / top, y=m.y / top) for m in side_marks]
+        reach = max(float(np.abs(c.values).max()) for c in side_curves if c.values.size)
+        zeros = [(data.angles[k], labels[k], sensor_role(k)) for k in ks if k < len(data.angles)]
+        method_view = MethodView("polar", tuple(side_curves), tuple(side_marks), polar_grid(reach, zeros),
+                                 "The band's vectors, and each circle fitted")  # fmt: skip
     note = "" if target is not None else "No critical speed in the band: widen it."
     if math.isfinite(misfit):
         note += (" " if note else "") + f"The model misses the vectors by {number(100 * misfit, 2)} %."
@@ -936,7 +988,67 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
         note,
         misfit,
         pole_table=tuple(table),
+        marks=tuple(amp_marks),
+        method=method_view,
     )
+
+
+def fit_axis(state: MeasureState) -> str:
+    """The Fit plot's axis, saying what was done to the 1X vectors before fitting (#705 note 6: not "prepared")."""
+    done = ["1X ÷ Ω²" if state.weight is rf.Weight.UNBALANCE else "1X"]
+    if state.compensate:
+        done.append("slow roll off")
+    return ", ".join(done) + " (the band's largest 1)"
+
+
+TANGENT_REACH = 3.0  # phase slope's tangent drawn this many of its fitted spans wide
+
+
+def _read(
+    got: rf.Inputs, name: str, role: str, dashed: bool, p: rf.Prepared, k: int, lo: float, hi: float, angle: float
+) -> tuple[list[Mark], list[Curve], list[Mark]]:
+    """What a single-sensor method read off one sensor's leg, as marks: on the amplitude plot (half-power's peak,
+    its peak/√2 line and half-power speeds), and the side plot's curve and marks (phase slope's lag, its steepest
+    point and tangent; the circle fit's vectors on a polar plot, the points it used, its circle, center and Ω_n)."""
+    amp: list[Mark] = []
+    curves: list[Curve] = []
+    side: list[Mark] = []
+    one = np.array
+    if got.peak is not None:
+        r0, m0 = got.peak
+        level = m0 / math.sqrt(2.0)
+        n1, n2 = got.half
+        amp.append(Mark(f"{name}: the peak", role, dashed, one([r0]), one([m0]), dots=True))
+        amp.append(Mark(f"{name}: peak/√2", role, dashed, one([n1 if n1 is not None else r0,
+                                                                n2 if n2 is not None else r0]), one([level, level])))  # fmt: skip
+        for n in (n1, n2):
+            if n is not None:
+                amp.append(Mark(f"{name}: a half-power speed", role, dashed, one([n, n]), one([0.0, level])))
+    band = p.band(lo, hi)
+    if got.steep is not None and got.window is not None:
+        r = p.rpm[band]
+        lag = rf.lag_degrees(p.vectors[band, k])
+        curves.append(Curve(f"{name}, lag", role, dashed, r, lag.astype(complex)))
+        r0, lag0, slope = got.steep
+        half = 0.5 * TANGENT_REACH * (got.window[1] - got.window[0])
+        side.append(Mark(f"{name}: the steepest climb", role, dashed, one([r0]), one([lag0]), dots=True))
+        side.append(Mark(f"{name}: its slope", role, dashed, one([r0 - half, r0 + half]),
+                         one([lag0 - slope * half, lag0 + slope * half])))  # fmt: skip
+        ends = one(got.window)
+        side.append(Mark(f"{name}: the span fitted", role, dashed, ends, lag0 + slope * (ends - r0), dots=True))
+    if got.points is not None and got.circle is not None:
+        curves.append(Curve(f"{name}, vectors", role, dashed, p.rpm[band], on_polar(p.vectors[band, k], angle)))
+        pts = on_polar(got.points, angle)
+        side.append(Mark(f"{name}: the points fitted", role, dashed, pts.real, pts.imag, dots=True))
+        center, radius = got.circle
+        ring = on_polar(center + radius * np.exp(1j * np.linspace(0.0, 2 * np.pi, 97)), angle)
+        side.append(Mark(f"{name}: its circle", role, dashed, ring.real, ring.imag))
+        c = on_polar(np.array([center]), angle)
+        side.append(Mark(f"{name}: its center", role, dashed, c.real, c.imag, dots=True))
+        if got.resonance is not None:
+            q = on_polar(np.array([got.resonance]), angle)
+            side.append(Mark(f"{name}: at its Ω_n", role, dashed, q.real, q.imag, dots=True))
+    return amp, curves, side
 
 
 @dataclass(frozen=True)

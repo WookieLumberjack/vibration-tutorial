@@ -3,6 +3,8 @@ curve and on a run, LSCF on one sensor and on all, the weighting and the compens
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -205,3 +207,27 @@ def test_the_legs_reading_is_the_column_stable_in_damping_on_every_seed():
         assert first.rpm == pytest.approx(3110, rel=0.01) and 0.03 < first.zeta < 0.05, (seed, first)  # the lag's
         assert first.damped == max(x.damped for x in mine) and first.damped >= 2, (seed, first)
         assert all(x.orders >= ident.AUTO_RUN for x in mine), seed  # each a column of AUTO_RUN orders at least
+
+
+def test_each_single_sensor_method_says_what_it_read(prepared):
+    """#705 note 6: what each method read, to draw, ties to what it found."""
+    hp = rf.fit(prepared, rf.Method.HALF_POWER, [B1_45R], *SECOND)
+    got = hp.inputs
+    assert got is not None and got.peak is not None
+    (f,) = hp.found
+    n1, n2 = got.half
+    assert n1 is not None and n2 is not None and n1 < got.peak[0] < n2 and got.peak[0] == f.rpm
+    assert (n2 - n1) / (2 * got.peak[0]) == pytest.approx(f.zeta)  # its ζ is its half-power speeds' width
+    ps = rf.fit(prepared, rf.Method.PHASE_SLOPE, [B1_45R], *SECOND)
+    got = ps.inputs
+    assert got is not None and got.steep is not None and got.window is not None
+    (f,) = ps.found
+    r0, _, slope = got.steep
+    assert r0 == f.rpm and got.window[0] < r0 < got.window[1]
+    assert 1.0 / (r0 * math.radians(slope)) == pytest.approx(f.zeta)  # ζ = 1/(Ω_n dφ/dΩ)
+    cf = rf.fit(prepared, rf.Method.CIRCLE, [B1_45R], *SECOND)
+    got = cf.inputs
+    assert got is not None and got.points is not None and got.circle is not None and got.resonance is not None
+    center, radius = got.circle
+    assert np.abs(np.abs(got.points - center) - radius).max() < 0.02 * radius  # the points lie on its circle
+    assert len(got.points) >= 6

@@ -152,9 +152,21 @@ POLAR_TIP = (
     "keyphasor mark passed its pickup, so on a round orbit both probes' points land together. Each critical is a "
     "loop; slow roll sits near the center.</p>"
 )
+SLOPE_TIP = (
+    "<p>What phase slope reads: each sensor's lag over the band, each leg (unwrapped, as it's fitted), the point "
+    "where it climbs fastest (the dot) and its slope there, fitted over the span between the small dots. ζ = 1/(Ω_n "
+    "dφ/dΩ), the slope in radians per rpm: the steeper, the lighter the damping.</p>"
+)
+CIRCLE_TIP = (
+    "<p>What the circle fit reads: each sensor's vectors over the band on a polar plot (as on the Bode tab), the points "
+    "near the peak it fitted (dots), the circle through them and its center, and the vector at its Ω_n (the large "
+    "dot): there the speed along the circle runs fastest. ζ comes from how the angle about the center sweeps with "
+    "speed either side.</p>"
+)
 FIT_TIP = (
-    "<p>The checked sensors' vectors over the whole run, prepared for the fit (weighted, compensated, integrated as "
-    "set), each leg's over the largest in the band, and the fit's curve over the band. The swept fit draws the "
+    "<p>The checked sensors' 1X vectors over the whole run as the fit takes them: velocities integrated, slow roll "
+    "taken off and divided by Ω² (what an unbalance's push grows with) as set, each leg's over the largest in the "
+    "band; the fit's curve over the band; half-power's peak, its peak/√2 line and its half-power speeds. The swept fit draws the "
     "run it models, and dotted beside it the same modes held steady at its speed and ζ: what the ramp bent. Drag "
     "the shaded band, or its edges, to choose what's fitted; the boxes follow.</p>"
 )
@@ -655,7 +667,26 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.band_hi.setSpecialValueText("Auto")  # its 0: the band round the run's peaks
         self.band_lo.setAccessibleName("Band from")
         self.band_hi.setAccessibleName("Band to")
-        self.fit_plot = plot("Prepared amplitude (relative)", None, "Speed", "rpm", height=240)
+        self.fit_plot = plot("1X (the band's largest 1)", None, "Speed", "rpm", height=240)
+        self.fit_marks: list[pg.PlotDataItem] = []  # what half-power read
+        self.slope_plot = plot("Phase lag", "°", "Speed", "rpm", height=170)  # what phase slope read
+        self.slope_plot.setToolTip(SLOPE_TIP)
+        self.slope_plot.getAxis("left").enableAutoSIPrefix(False)
+        self.slope_items: list[pg.PlotDataItem] = []
+        self.circle_plot = plot("", None, "", None, height=220)  # what the circle fit read
+        self.circle_plot.setAspectLocked(True)
+        self.circle_plot.showGrid(x=False, y=False)
+        for side in ("left", "bottom"):
+            self.circle_plot.hideAxis(side)
+        self.circle_plot.setMouseEnabled(x=False, y=False)
+        self.circle_plot.setToolTip(CIRCLE_TIP)
+        self.circle_plot.setAccessibleName("The circle fit's polar plot")
+        self.circle_frame = PolarFrame(self.circle_plot)
+        self.circle_items: list[pg.PlotDataItem] = []
+        self.slope_marks: list[pg.PlotDataItem] = []
+        self.circle_marks: list[pg.PlotDataItem] = []
+        self.slope_plot.hide()  # shown with the method that reads it
+        self.circle_plot.hide()
         self.fit_plot.setToolTip(FIT_TIP)
         self.fit_plot.getAxis("left").enableAutoSIPrefix(False)
         self.fit_items: list[pg.PlotDataItem] = []
@@ -724,6 +755,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
                  self.clear_picks)  # fmt: skip
         fv.addLayout(ftop)
         fv.addWidget(self.fit_plot, 4)
+        fv.addWidget(self.slope_plot, 2)
+        fv.addWidget(self.circle_plot, 3)
         fv.addWidget(self.stab_plot, 2)
         fv.addWidget(self.stab_key)
         fv.addWidget(self.pole_table, 1)
@@ -1147,6 +1180,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.whirl.apply_theme()
         self.end.apply_theme()
         self.polar_frame.apply_theme()
+        self.circle_frame.apply_theme()
         self._color_sensors()
         self.ticks.setPen(pg.mkPen(colors.muted, width=1))
         self._legs_drawn = ()
@@ -1185,6 +1219,47 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     def _legs_now(self) -> tuple:
         run = self.live
         return tuple((g.stage, len(g.dft)) for g in run.legs) if run is not None else ()
+
+    def _draw_marks(self, plot_: pg.PlotWidget, items: list[pg.PlotDataItem], marks: tuple[view.Mark, ...]) -> None:
+        """A method's inputs (`view.Mark`): lines in the sensor's color, dashed on the coast-down, or dots."""
+        self._pool(plot_, items, len(marks))
+        for item, m in zip(items, marks):
+            color = role(m.role)
+            if m.dots:
+                big = "the peak" in m.label or "steepest" in m.label or "Ω_n" in m.label
+                item.setPen(None)
+                item.setSymbol("+" if "center" in m.label else "o")
+                item.setSymbolSize(10 if big else 4 if "points" in m.label else 6)
+                item.setSymbolBrush(pg.mkBrush(color))
+                item.setSymbolPen(pg.mkPen(color, width=1.5))
+            else:
+                item.setSymbol(None)
+                item.setPen(pg.mkPen(color, width=2.5, style=DASH if m.dashed else SOLID))
+            item.setData(m.x, m.y)
+
+    def _draw_method(self, mv: view.MethodView | None) -> None:
+        """Phase slope's lag plot, or the circle fit's polar plot: the one the method uses, the other hidden."""
+        lag = mv is not None and mv.kind == "lag"
+        circle = mv is not None and mv.kind == "polar"
+        self.slope_plot.setVisible(lag)
+        self.circle_plot.setVisible(circle)
+        if lag:
+            assert mv is not None
+            self._pool(self.slope_plot, self.slope_items, len(mv.curves))
+            for item, c in zip(self.slope_items, mv.curves):
+                item.setPen(self._curve_pen(c))
+                item.setData(c.rpm, c.values.real)
+            self._draw_marks(self.slope_plot, self.slope_marks, mv.marks)
+            self.slope_plot.enableAutoRange()
+        if circle:
+            assert mv is not None
+            self._pool(self.circle_plot, self.circle_items, len(mv.curves))
+            for item, c in zip(self.circle_items, mv.curves):
+                item.setPen(self._curve_pen(c, 1.0))
+                item.setData(c.values.real, c.values.imag)
+            self._draw_marks(self.circle_plot, self.circle_marks, mv.marks)
+            self.circle_frame.show(mv.grid)
+            self.circle_plot.setTitle(mv.title)
 
     def _pool(self, plot_: pg.PlotWidget, items: list[pg.PlotDataItem], n: int) -> None:
         while len(items) < n:
@@ -1333,6 +1408,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             return
         curves = (*fv.data, *fv.fits)
         self._pool(self.fit_plot, self.fit_items, len(curves))
+        self._draw_marks(self.fit_plot, self.fit_marks, fv.marks)
+        self._draw_method(fv.method)
+        self.fit_plot.setLabel("left", view.fit_axis(state), units=None)
         legend = self.fit_plot.getPlotItem().legend
         if legend is not None:
             legend.clear()
@@ -1447,6 +1525,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         if self._fit_shown is not None:  # the last fit's own curves aside while this one searches
             for item, c in zip(self.fit_items, (*self._fit_shown.data, *self._fit_shown.fits)):
                 item.setVisible(c.role != "fit")
+        legend = self.fit_plot.getPlotItem().legend
+        if legend is not None:  # the fit's row names the running model, not the last fit's
+            for row in (self._fit_row, self._steady_row):
+                legend.removeItem(row)
+            self._fit_row.setPen(pg.mkPen(colors.fit, width=2.5))
+            legend.addItem(self._fit_row, "Modeled so far")
 
     def updating_text(self) -> str:
         """What the swept fit is doing, for the run bar while it works (`transport`)."""

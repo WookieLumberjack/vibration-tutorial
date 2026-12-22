@@ -171,6 +171,16 @@ def half_power_damping(f: np.ndarray, mag: np.ndarray, p: int) -> float | None:
 
     With only one side inside the data, that side's half-bandwidth is doubled.
     """
+    f1, f2 = half_power_points(f, mag, p)
+    if f1 is None and f2 is None:
+        return None
+    width = (f2 - f1) if f1 is not None and f2 is not None else 2.0 * ((f2 or f[p]) - (f1 or f[p]))
+    return abs(width) / (2.0 * f[p])
+
+
+def half_power_points(f: np.ndarray, mag: np.ndarray, p: int) -> tuple[float | None, float | None]:
+    """Where |H| falls to peak / sqrt(2) either side of the peak at line `p`, interpolated between lines (None:
+    that side doesn't fall so far inside the data)."""
     level = mag[p] / math.sqrt(2.0)
     f1 = f2 = None
     for i in range(p, 0, -1):
@@ -181,10 +191,7 @@ def half_power_damping(f: np.ndarray, mag: np.ndarray, p: int) -> float | None:
         if mag[i + 1] < level:
             f2 = f[i] + (mag[i] - level) * (f[i + 1] - f[i]) / (mag[i] - mag[i + 1])
             break
-    if f1 is None and f2 is None:
-        return None
-    width = (f2 - f1) if f1 is not None and f2 is not None else 2.0 * ((f2 or f[p]) - (f1 or f[p]))
-    return abs(width) / (2.0 * f[p])
+    return (None if f1 is None else float(f1)), (None if f2 is None else float(f2))
 
 
 def peak_picking(freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_modes: int) -> Identification:
