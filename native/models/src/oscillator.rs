@@ -211,6 +211,25 @@ impl Oscillator {
     }
 }
 
+/// The positive local maxima of a sampled decay, each refined by a parabola: (times, heights) (`sdof.peaks`).
+pub fn peaks(t: &[f64], x: &[f64]) -> (Vec<f64>, Vec<f64>) {
+    let (mut times, mut heights) = (Vec::new(), Vec::new());
+    if x.len() < 3 {
+        return (times, heights);
+    }
+    let h = t[1] - t[0];
+    for i in 1..x.len() - 1 {
+        let (y0, y1, y2) = (x[i - 1], x[i], x[i + 1]);
+        if y1 > y0 && y1 >= y2 && y1 > 0.0 {
+            let den = y0 - 2.0 * y1 + y2;
+            let d = if den != 0.0 { 0.5 * (y0 - y2) / den } else { 0.0 };
+            times.push(t[i] + d * h);
+            heights.push(y1 - 0.25 * (y0 - y2) * d);
+        }
+    }
+    (times, heights)
+}
+
 /// numpy's geomspace: n points from a to b, evenly spaced in log, both ends exact.
 pub fn geomspace(a: f64, b: f64, n: usize) -> Vec<f64> {
     match n {

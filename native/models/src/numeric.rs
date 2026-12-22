@@ -1,0 +1,117 @@
+//! The few NumPy and SciPy routines the views use, as they compute them: `np.gradient` (second order inside,
+//! first at the ends, on uneven spacing), `np.trapezoid`, SciPy's `PchipInterpolator` (`core/sdof.monotone`) and
+//! `np.searchsorted`'s left side.
+
+/// dy/dx at each sample, as `np.gradient(y, x)`: central differences weighted for uneven spacing inside, one-sided
+/// at the ends. Fewer than two samples: zeros.
+pub fn gradient(y: &[f64], x: &[f64]) -> Vec<f64> {
+    let n = y.len();
+    if n < 2 {
+        return vec![0.0; n];
+    }
+    let mut out = vec![0.0; n];
+    out[0] = (y[1] - y[0]) / (x[1] - x[0]);
+    out[n - 1] = (y[n - 1] - y[n - 2]) / (x[n - 1] - x[n - 2]);
+    for i in 1..n - 1 {
+        let (h1, h2) = (x[i] - x[i - 1], x[i + 1] - x[i]);
+        let a = -h2 / (h1 * (h1 + h2));
+        let b = (h2 - h1) / (h1 * h2);
+        let c = h1 / (h2 * (h1 + h2));
+        out[i] = a * y[i - 1] + b * y[i] + c * y[i + 1];
+    }
+    out
+}
+
+/// ∫y dx by the trapezoid rule, as `np.trapezoid(y, x)`.
+pub fn trapezoid(y: &[f64], x: &[f64]) -> f64 {
+    y.windows(2)
+        .zip(x.windows(2))
+        .map(|(y, x)| (x[1] - x[0]) * (y[0] + y[1]) / 2.0)
+        .sum()
+}
+
+/// The index of the first `t` not less than `v` in sorted `t` (`np.searchsorted`, side "left").
+pub fn searchsorted(t: &[f64], v: f64) -> usize {
+    t.partition_point(|s| *s < v)
+}
+
+/// y through the points (x increasing) at `at`, by SciPy's monotone cubic (PCHIP): it never overshoots a point.
+/// Past the ends it extrapolates the end pieces, as SciPy does.
+pub fn monotone(x: &[f64], y: &[f64], at: &[f64]) -> Vec<f64> {
+    let n = x.len();
+    assert!(n >= 2 && y.len() == n, "PCHIP needs two points at least");
+    let h: Vec<f64> = x.windows(2).map(|w| w[1] - w[0]).collect();
+    let m: Vec<f64> = (0..n - 1).map(|k| (y[k + 1] - y[k]) / h[k]).collect();
+    let mut d = vec![0.0; n];
+    if n == 2 {
+        d = vec![m[0], m[0]];
+    } else {
+        for k in 1..n - 1 {
+            let (m0, m1) = (m[k - 1], m[k]);
+            if m0 == 0.0 || m1 == 0.0 || m0.signum() != m1.signum() {
+                d[k] = 0.0;
+            } else {
+                let (w1, w2) = (2.0 * h[k] + h[k - 1], h[k] + 2.0 * h[k - 1]);
+                d[k] = (w1 + w2) / (w1 / m0 + w2 / m1);
+            }
+        }
+        d[0] = edge(h[0], h[1], m[0], m[1]);
+        d[n - 1] = edge(h[n - 2], h[n - 3], m[n - 2], m[n - 3]);
+    }
+    at.iter()
+        .map(|&v| {
+            let k = searchsorted(x, v).clamp(1, n - 1) - 1; // x[k] ≤ v < x[k+1], the end pieces beyond
+            let (hk, t) = (h[k], v - x[k]);
+            let s = t / hk;
+            let (h00, h10) = (2.0 * s.powi(3) - 3.0 * s * s + 1.0, s.powi(3) - 2.0 * s * s + s);
+            let (h01, h11) = (-2.0 * s.powi(3) + 3.0 * s * s, s.powi(3) - s * s);
+            h00 * y[k] + h10 * hk * d[k] + h01 * y[k + 1] + h11 * hk * d[k + 1]
+        })
+        .collect()
+}
+
+/// An end's slope (SciPy's `PchipInterpolator._edge_case`): the three-point estimate, kept monotone.
+fn edge(h0: f64, h1: f64, m0: f64, m1: f64) -> f64 {
+    let d = ((2.0 * h0 + h1) * m0 - h0 * m1) / (h0 + h1);
+    if sign(d) != sign(m0) {
+        0.0
+    } else if sign(m0) != sign(m1) && d.abs() > 3.0 * m0.abs() {
+        3.0 * m0
+    } else {
+        d
+    }
+}
+
+/// `np.sign`: −1, 0 or 1.
+fn sign(v: f64) -> i8 {
+    if v > 0.0 {
+        1
+    } else if v < 0.0 {
+        -1
+    } else {
+        0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_gradient_of_a_quadratic_is_exact_inside() {
+        let x = [0.0, 0.5, 1.5, 3.0];
+        let y: Vec<f64> = x.iter().map(|x| x * x).collect();
+        let g = gradient(&y, &x);
+        assert!((g[1] - 1.0).abs() < 1e-12 && (g[2] - 3.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn pchip_goes_through_its_points_and_never_overshoots() {
+        let x = [0.0, 1.0, 2.0, 3.0];
+        let y = [0.0, 1.0, 1.0, 5.0];
+        let at: Vec<f64> = (0..=30).map(|i| i as f64 * 0.1).collect();
+        let v = monotone(&x, &y, &at);
+        assert!((v[10] - 1.0).abs() < 1e-12 && (v[30] - 5.0).abs() < 1e-12);
+        assert!(v[11..20].iter().all(|v| (*v - 1.0).abs() < 1e-12)); // flat between equal points
+    }
+}

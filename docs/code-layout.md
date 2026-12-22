@@ -480,8 +480,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`core/model.py`, `forcing.py`, `stepping.py`), the chain stepped with its energy ledger and live changes
   (`core/simulator.py`), the Single oscillator's closed forms (`core/sdof.py`), damping laws matched at
   f<sub>n</sub> (`core/damping_models.py`), mass with a Zener arm (`core/arm_mass.py`), live mass
-  (`view_models/live_mass.py`), state, recorder and session (`view_models/sdof.py`'s state, `recorder.py`,
-  `sdof_session.py`), the numbers as the pages print them (`view_models/text.py`), and the asymmetric shaft's rotating frame (its state matrix, growth rate and onset). The Python stays the
+  (`view_models/live_mass.py`), state and panels (`view_models/sdof.py`, `damping.py`), recorder and session
+  (`recorder.py`, `sdof_session.py`), free-body diagram and grips (`free_body.py`, `grips.py`), energy books
+  (`live_run.py`), the numbers as the pages print them (`view_models/text.py`), and the asymmetric shaft's rotating frame (its state matrix, growth rate and onset). The Python stays the
   reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 

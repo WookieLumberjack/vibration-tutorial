@@ -18,8 +18,10 @@ use crate::Result;
 use crate::arm_mass::{ArmMass, ArmSystem};
 use crate::chain::{ChainSystem, change_masses};
 use crate::forcing::{ForceController, ForceKind, ForceSettings};
+use crate::live_run::{EnergyRow, EnergyView, balance};
 use crate::simulator::Simulator;
 use crate::stepping::{MAX_STEPS, StepClock, Stepper};
+use crate::text::number;
 
 /// The record's columns (`live_mass.COLUMNS`).
 pub const COLUMNS: [&str; 13] = [
@@ -575,4 +577,77 @@ impl Stepper for LiveMass {
     fn advance(&mut self, duration: f64) -> usize {
         self.step(duration).expect("a valid chain steps")
     }
+}
+
+// ------------------------------------------------------------------ what the page shows from the record
+
+/// A free decay's peaks and what they say (`ring_down`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct RingDown {
+    pub times: Vec<f64>,
+    pub heights: Vec<f64>,
+    pub ratio: f64,     // each peak over the one after it, on average
+    pub decrement: f64, // δ = ln ratio
+    pub zeta: f64,      // δ/√(4π² + δ²)
+    pub text: String,
+}
+
+/// The peaks of a free decay (the samples since its release) and the damping they give, or None with fewer than
+/// three peaks, or a swing that isn't dying away.
+pub fn ring_down(t: &[f64], x: &[f64]) -> Option<RingDown> {
+    if t.len() < 8 {
+        return None;
+    }
+    let (times, heights) = crate::oscillator::peaks(t, x);
+    let top = heights.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let floor = 1e-9 * if heights.is_empty() { 1.0 } else { top };
+    let (times, heights): (Vec<f64>, Vec<f64>) = times.into_iter().zip(heights).filter(|(_, h)| *h > floor).unzip();
+    let n = heights.len();
+    if n < 3 || heights[n - 1] >= heights[0] {
+        return None;
+    }
+    let decrement = (heights[0] / heights[n - 1]).ln() / (n - 1) as f64;
+    let zeta = decrement / ((2.0 * PI).powi(2) + decrement * decrement).sqrt();
+    let ratio = decrement.exp();
+    let text = format!(
+        "Each peak is {} of the one before: δ = ln {} = {}, so ζ = {}.",
+        number(1.0 / ratio, 3),
+        number(ratio, 3),
+        number(decrement, 3),
+        number(zeta, 3)
+    );
+    Some(RingDown {
+        times,
+        heights,
+        ratio,
+        decrement,
+        zeta,
+        text,
+    })
+}
+
+/// The energy balance over the record `(t, rows)` and the ledger at its end, or None if empty.
+pub fn energy_view(t: &[f64], rows: &[Row]) -> Option<EnergyView> {
+    let end = rows.last()?;
+    let col = |f: &dyn Fn(&Row) -> f64| rows.iter().map(f).collect::<Vec<f64>>();
+    let stored = col(&|r| r[KINETIC] + r[POTENTIAL]);
+    let ledger = vec![
+        EnergyRow::new("Put in by the drive", end[WORK], "force"),
+        EnergyRow::new("Put in by your hand", end[RELEASED], "muted"),
+        EnergyRow::new("Changing the spring", end[SPRING_WORK], "energy.potential"),
+        EnergyRow::new("Lost capturing mass", -end[CAPTURE_LOSS], "energy.added"),
+        EnergyRow::new("Carried off by mass", -end[CARRIED_OFF], "energy.added"),
+        EnergyRow::new("Taken out by the damper", -end[DISSIPATED], "energy.dissipated"),
+        EnergyRow::new("Taken out by friction", -end[FRICTION], "energy.friction"),
+        EnergyRow::new("Stored now", stored[stored.len() - 1], "energy.stored"),
+    ];
+    Some(balance(
+        t.to_vec(),
+        stored,
+        col(&|r| r[WORK] + r[RELEASED]),
+        col(&|r| r[DISSIPATED] + r[FRICTION]),
+        col(&|r| r[SPRING_WORK] - r[CAPTURE_LOSS] - r[CARRIED_OFF]),
+        ledger,
+        "what was put in, less what was taken out, with the changes' own terms",
+    ))
 }
