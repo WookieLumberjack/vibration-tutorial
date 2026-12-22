@@ -1,5 +1,5 @@
-//! The Single oscillator's practice problems against the Python's (`tests/golden/sdof_problems.json`, made by
-//! `tests/golden.py`): from the draws each seed made, every question's texts exactly, its numbers, its setup and
+//! The ported pages' practice problems against the Python's (`tests/golden/<page>_problems.json`, made by
+//! `tests/golden.py`): the Single oscillator's and Rotor stability's. From the draws each seed made, every question's texts exactly, its numbers, its setup and
 //! design as the trials the page loads, and how `check` marks each choice, a number right and out by each usual
 //! slip, and a spec's setup and design.
 
@@ -8,18 +8,18 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 use vib_models::live_mass::DriveKind;
-use vib_models::practice::{Drawn, Question, Replay, Response, Verdict, check};
+use vib_models::practice::{Drawn, Problem, Question, Replay, Response, Verdict, check};
 use vib_models::sdof::SdofTrial;
-use vib_models::sdof_problems::PROBLEMS;
+use vib_models::stability_trials::StabilityTrial;
 
-fn fixture() -> Value {
+fn fixture(name: &str) -> Value {
     let path: PathBuf = [
         env!("CARGO_MANIFEST_DIR"),
         "..",
         "..",
         "tests",
         "golden",
-        "sdof_problems.json",
+        &format!("{name}.json"),
     ]
     .iter()
     .collect();
@@ -64,7 +64,7 @@ fn draws(v: &Value) -> Replay {
 }
 
 /// A trial as `core/plain.py` writes it, less its name, note and prediction.
-fn plain(t: &SdofTrial) -> Value {
+fn sdof_plain(t: &SdofTrial) -> Value {
     json!({
         "mass": t.mass, "stiffness": t.stiffness, "damping": t.damping,
         "model": format!("{:?}", t.model).to_uppercase(), "friction_mm": t.friction_mm, "relax": t.relax,
@@ -76,7 +76,22 @@ fn plain(t: &SdofTrial) -> Value {
     })
 }
 
-fn same_trial(found: Option<&SdofTrial>, want: &Value, what: &str) {
+/// Rotor stability's state as `core/plain.py` writes it, less its name, note and whole rotor (no problem sets it).
+fn stability_plain(t: &StabilityTrial) -> Value {
+    assert!(
+        t.rotor.is_none(),
+        "a problem's setup is a preset and what's changed on it"
+    );
+    json!({
+        "preset": t.preset, "length": t.length, "diameter": t.diameter, "position": t.position,
+        "disc_mass": t.disc_mass, "internal_damping": t.internal_damping, "kx": t.kx, "ky": t.ky, "cx": t.cx,
+        "target_rpm": t.target_rpm, "top_rpm": t.top_rpm, "seal_c": t.seal_c, "seal_swirl": t.seal_swirl,
+        "seal_kxy": t.seal_kxy, "swirl": t.swirl, "element": t.element, "tab": t.tab, "theory": t.theory,
+        "log": t.log, "playback": t.playback, "ramp": t.ramp,
+    })
+}
+
+fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
         return;
@@ -95,7 +110,7 @@ fn same_verdict(found: &Verdict, want: &Value, what: &str) {
     assert_eq!(found.details, want["details"].as_str().unwrap(), "{what}: details");
 }
 
-fn same_question(q: &Question<SdofTrial>, want: &Value, what: &str) {
+fn same_question<S>(q: &Question<S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     assert_eq!(q.prompt, want["prompt"].as_str().unwrap(), "{what}: prompt");
     assert_eq!(q.solution, want["solution"].as_str().unwrap(), "{what}: solution");
     assert_eq!(q.unit, want["unit"].as_str().unwrap(), "{what}: unit");
@@ -108,26 +123,26 @@ fn same_question(q: &Question<SdofTrial>, want: &Value, what: &str) {
         close(q.answer, &want["answer"], &format!("{what}: answer"));
     }
     close(q.tolerance, &want["tolerance"], &format!("{what}: tolerance"));
-    same_trial(q.setup.as_ref(), &want["setup"], &format!("{what}: setup"));
-    same_trial(q.design.as_ref(), &want["design"], &format!("{what}: design"));
+    same_trial(q.setup.as_ref(), &want["setup"], plain, &format!("{what}: setup"));
+    same_trial(q.design.as_ref(), &want["design"], plain, &format!("{what}: design"));
 }
 
-#[test]
-fn every_problem_asks_and_marks_as_the_pythons_does() {
-    let cases = fixture()["cases"].as_object().unwrap().clone();
-    let keys: BTreeSet<&str> = PROBLEMS.iter().map(|p| p.key).collect();
+/// Every problem of a page asks and marks as the Python's does, from the draws each seed made.
+fn asks_and_marks<S>(problems: &[Problem<S>], fixture_name: &str, plain: fn(&S) -> Value) {
+    let cases = fixture(fixture_name)["cases"].as_object().unwrap().clone();
+    let keys: BTreeSet<&str> = problems.iter().map(|p| p.key).collect();
     assert_eq!(
         keys,
         cases.keys().map(String::as_str).collect(),
         "the problems are the Python's"
     );
-    for problem in &PROBLEMS {
+    for problem in problems {
         for (seed, want) in cases[problem.key]["outputs"].as_array().unwrap().iter().enumerate() {
             let what = format!("{} (seed {seed})", problem.key);
             let mut replay = draws(&want["draws"]);
             let q = problem.ask(&mut replay);
             assert!(replay.draws.is_empty(), "{what}: drew less than the Python");
-            same_question(&q, want, &what);
+            same_question(&q, want, plain, &what);
             if q.is_spec() {
                 for which in ["setup", "design"] {
                     let state = if which == "setup" { &q.setup } else { &q.design };
@@ -149,10 +164,25 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
 }
 
 #[test]
+fn every_problem_asks_and_marks_as_the_pythons_does() {
+    asks_and_marks(&vib_models::sdof_problems::PROBLEMS, "sdof_problems", sdof_plain);
+    asks_and_marks(
+        &vib_models::stability_problems::PROBLEMS,
+        "stability_problems",
+        stability_plain,
+    );
+}
+
+#[test]
 fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
-    // As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
-    // and a spec's setup failing it and its design meeting it.
-    for problem in &PROBLEMS {
+    holds_over_50_seeds(&vib_models::sdof_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::stability_problems::PROBLEMS);
+}
+
+/// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
+/// and a spec's setup failing it and its design meeting it.
+fn holds_over_50_seeds<S>(problems: &[Problem<S>]) {
+    for problem in problems {
         for seed in 0..50 {
             let what = format!("{} (seed {seed})", problem.key);
             let q = problem.ask(&mut vib_models::practice::Rng::new(seed));
