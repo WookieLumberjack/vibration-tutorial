@@ -48,6 +48,17 @@ fn mat(m: &Mat<f64>) -> Vec<f64> {
         .collect()
 }
 
+/// As `close`, to a scale given.
+fn close_to(found: &[f64], want: &[f64], scale: f64, what: &str) {
+    assert_eq!(found.len(), want.len(), "{what}: lengths");
+    for (i, (f, w)) in found.iter().zip(want).enumerate() {
+        assert!(
+            (f - w).abs() <= RTOL * scale,
+            "{what}[{i}]: {f} against {w} (of {scale})"
+        );
+    }
+}
+
 fn close(found: &[f64], want: &[f64], what: &str) {
     assert_eq!(found.len(), want.len(), "{what}: lengths");
     let scale = want
@@ -320,6 +331,113 @@ fn the_campbell_diagram_and_the_onset_are_the_pythons() {
                 close(&[o.freq_hz, o.whirl], &want[1..3], &format!("{name}: onset's mode"));
             }
             (o, w) => panic!("{name}: onset {o:?} against {w:?}"),
+        }
+    }
+}
+
+/// Each live run of the fixture, run by its script as the Python ran it (`_live`).
+fn live_run(inputs: &Value) -> vib_models::live_rotor::LiveRotor {
+    use vib_models::live_rotor::LiveRotor;
+    let s = system(&inputs["system"]);
+    let mut live = LiveRotor::new(s, 0.0).unwrap();
+    live.trip = opt(&inputs["trip"]).map(number);
+    live.watch_spectra();
+    live.set_ramp(number(&inputs["ramp"]));
+    live.set_speed(number(&inputs["rpm"]));
+    for step in inputs["script"].as_array().unwrap() {
+        if let Some(frames) = step.as_u64() {
+            for _ in 0..frames {
+                live.advance(1.0 / 60.0).unwrap();
+            }
+            continue;
+        }
+        match step[0].as_str().unwrap() {
+            "tap" => live.tap(),
+            "hand" => live.hand(c64::new(number(&step[1]["re"]), number(&step[1]["im"]))),
+            "speed" => live.set_speed(number(&step[1])),
+            "system" => live.set_system(system(&step[1])).unwrap(),
+            other => panic!("a step {other}"),
+        }
+    }
+    live
+}
+
+#[test]
+fn the_live_runs_are_the_pythons() {
+    let cases = fixture("rotor_live")["cases"].as_object().unwrap().clone();
+    for (name, c) in cases {
+        let live = live_run(&c["inputs"]);
+        let out = &c["outputs"];
+        let every = out["every"].as_u64().unwrap() as usize;
+        assert_eq!(live.tripped, out["tripped"].as_bool().unwrap(), "{name}: tripped");
+        let t: Vec<f64> = live.record.t.iter().step_by(every).copied().collect();
+        close(&t, &flat(&out["t"]), &format!("{name}: t"));
+        let want = out["columns"].as_array().unwrap();
+        // column by column, each to its group's scale (the stations and slopes, the forces): a force that's
+        // round-off alone (the cross-coupled push of a rotor with none) to the forces' scale
+        let group = |c: usize| match c {
+            0 | 1 => c..c + 1,
+            // the disk's slopes with the stations: at midspan it doesn't tilt, and they're round-off
+            2..12 => 2..12,
+            _ => 12..vib_models::live_rotor::N_COLUMNS,
+        };
+        for col in 0..vib_models::live_rotor::N_COLUMNS {
+            let scale = want
+                .iter()
+                .flat_map(|r| group(col).map(move |g| number(&r[g]).abs()))
+                .fold(0.0_f64, f64::max);
+            let found: Vec<f64> = live.record.rows.iter().step_by(every).map(|r| r[col]).collect();
+            let mut kept: Vec<f64> = want.iter().map(|r| number(&r[col])).collect();
+            if col == 1 {
+                // the mark's angle, mod 2π: the same angle either side of the wrap
+                let tau = 2.0 * std::f64::consts::PI;
+                for (k, f) in kept.iter_mut().zip(&found) {
+                    *k = f + ((*k - f + 0.5 * tau).rem_euclid(tau) - 0.5 * tau);
+                }
+            }
+            // Bouncing on the ring (½X) amplifies the round-off between SciPy's FOH exponential and the
+            // kernels': 2e-6 of the scale by 2 s.
+            let scale = if name == "partial rub" { 100.0 * scale } else { scale };
+            close_to(&found, &kept, scale, &format!("{name}: column {col}"));
+        }
+        let decays = out["decays"].as_array().unwrap();
+        assert_eq!(live.decays.len(), decays.len(), "{name}: decays");
+        for (d, w) in live.decays.iter().zip(decays) {
+            close(
+                &[d.rpm, d.hz, d.zeta],
+                &[&w["rpm"], &w["hz"], &w["zeta"]].map(number),
+                &format!("{name}: decay"),
+            );
+            assert_eq!(d.rotor as u64, w["rotor"].as_u64().unwrap());
+        }
+        let stale: Vec<bool> = out["stale"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_bool().unwrap())
+            .collect();
+        assert_eq!(live.sweeps, stale, "{name}: stale");
+        close(&live.edits, &flat(&out["edits"]), &format!("{name}: edits"));
+        let wf = live.waterfall.as_ref().unwrap();
+        close(
+            &wf.freqs,
+            &flat(&out["waterfall"]["freqs"]),
+            &format!("{name}: waterfall's frequencies"),
+        );
+        assert_eq!(
+            wf.blocks.len() as u64,
+            out["waterfall"]["count"].as_u64().unwrap(),
+            "{name}: blocks"
+        );
+        let blocks = out["waterfall"]["blocks"].as_array().unwrap();
+        for (b, w) in wf.blocks[wf.blocks.len() - blocks.len()..].iter().zip(blocks) {
+            close(
+                &[b.t, b.omega, b.rise],
+                &[&w["t"], &w["omega"], &w["rise"]].map(number),
+                &format!("{name}: block"),
+            );
+            let amps: Vec<f64> = b.amps.iter().map(|a| f64::from(*a)).collect();
+            close(&amps, &flat(&w["amps"]), &format!("{name}: block's spectrum"));
         }
     }
 }
