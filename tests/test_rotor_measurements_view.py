@@ -598,3 +598,22 @@ def test_the_mac_lists_every_mode_the_run_passes_and_its_autoMAC(fast):
     assert len(m.modes) >= len(crit) and m.auto is not None and m.auto.shape == (len(crit), len(crit))
     assert np.allclose(np.diag(m.auto), 1.0) and np.allclose(m.auto, m.auto.T)
     assert "straight-line: its orbit is a line" in m.note
+
+
+def test_the_lag_wraps_where_no_curve_is():
+    """#705: a lag hovering about 0° jumped to 360° and back; the plot's 360° start where no curve is."""
+    near_zero = np.exp(-1j * np.radians(np.array([350.0, 355.0, 2.0, 8.0, 15.0])))  # lags 350° to 15°
+    cut = v.lag_cut([near_zero])
+    lag = v.lag(near_zero, cut)
+    assert cut not in (0.0,) and np.all(np.isfinite(lag))  # no wrap inside the curve
+    assert np.all(np.diff(lag) > 0)  # one climbing line, not a jump
+    every = np.exp(-1j * np.radians(np.arange(0.0, 360.0, 5.0)))
+    assert v.lag_cut([every]) == 0.0  # a curve in every bin: the usual 0 to 360°
+    assert v.lag(np.exp(-1j * np.radians(np.array([10.0]))))[0] == pytest.approx(10.0)
+
+
+def test_the_time_trace_says_its_units():
+    probes = v.Waves(np.zeros(1), (v.Trace("a", "x", "µm", np.zeros(1)),), np.zeros(0))
+    both = v.Waves(np.zeros(1), (v.Trace("a", "x", "µm", np.zeros(1)), v.Trace("b", "y", "mm/s", np.zeros(1))),
+                   np.zeros(0))  # fmt: skip
+    assert v.waves_unit(probes) == "Signal (µm)" and v.waves_unit(both) == "Probes (µm), pedestals (mm/s)"

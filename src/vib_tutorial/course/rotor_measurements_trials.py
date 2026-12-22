@@ -181,9 +181,8 @@ TRIALS = (
     _trial(
         "45° probes on a split critical",
         "Supports softer sideways than up split the first critical in two, at 2584 rpm (sideways) and 2878 rpm "
-        "(up), each whirl a straight line along x or y. The probes are at 45°. Fit one probe by half-power over "
-        "both halves and set its damping beside the exact rows; then try LSCF and the swept fit. On the MAC tab, check "
-        "its 45°L probe too (a MAC at one sensor is always 1) and keep this pair's MAC to set beside the next trial's.",
+        "(up), each whirl a straight line. Fit one 45° probe by half-power over both halves and set its damping beside "
+        "the exact rows. On the MAC tab, check the 45°L probe too and keep the pair's MAC for the next trial.",
         accel=200.0,
         decel=200.0,
         tab=TAB_FIT,
@@ -230,10 +229,9 @@ TRIALS = (
     ),
     _trial(
         "A bowed shaft",
-        "The shaft bowed 2 µm at midspan, against the heavy spot. The bow pushes the same at every speed, the "
-        "unbalance with Ω². Watch the 1X amplitude and phase from slow roll up through the critical, then set the "
-        "bow to 0 µm and run again. Then turn on slow-roll compensation: what does it take off? On the Fit tab, "
-        "try the swept fit under each forcing, unbalance, bow and both: which do the vectors favor?",
+        "The shaft bowed 2 µm at midspan, against the heavy spot: the bow pushes the same at every speed, the "
+        "unbalance with Ω². Watch the 1X amplitude and phase from slow roll up through the critical, then turn on "
+        "slow-roll compensation: what does it take off?",
         bow=2.0,
         bow_angle=180.0,
         accel=200.0,

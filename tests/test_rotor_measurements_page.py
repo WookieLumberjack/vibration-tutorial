@@ -293,12 +293,12 @@ def test_a_kept_fit_stays_through_a_new_run_until_cleared(page, app):
     live = page.table.rowCount()
     page.keep_button.click()
     assert len(page.kept) == 1 and page.table.rowCount() == live + len(page.kept[0].rows)
-    kept = page.table.item(live, 0)
+    kept = page.table.item(0, 0)  # at the top (#705 note 8)
     assert kept.text() == "Kept 1" and "2000 rpm/s" in kept.toolTip()
     page.accel.setValue(200.0)  # a new run: the kept fit stays
     run_through(page)
     app.processEvents()
-    assert len(page.kept) == 1 and page.table.item(page.table.rowCount() - 1, 0).text() == "Kept 1"
+    assert len(page.kept) == 1 and page.table.item(0, 0).text() == "Kept 1"
     page.clear_kept.click()
     assert page.kept == [] and not page.clear_kept.isEnabled()
 
@@ -450,3 +450,21 @@ def test_the_mac_legend_keeps_its_modes_with_the_coast_down_alone_and_shows_the_
     rows = [label.text for _, label in page.mac_plot.getPlotItem().legend.items]
     assert any(r.startswith("Mode 1") for r in rows) and any(r.startswith("Mode 2") for r in rows)
     assert page.auto_table.isVisibleTo(page) and page.auto_table.rowCount() == page.auto_table.columnCount() - 1
+
+
+def test_the_rotor_builder_link_and_keeping_a_fit_says_so_on_top(page):
+    """#705 notes 1 and 8: a link to the Rotor builder with a rotor; a kept fit's rows at the table's top, and a
+    word that it was kept."""
+    asked: list[bool] = []
+    page.builder_requested.connect(lambda: asked.append(True))
+    page.system.setCurrentIndex([m.value for m in System].index(System.ROTOR.value))
+    assert page.builder_link.isVisibleTo(page)
+    page.builder_link.linkActivated.emit("#builder")
+    assert asked == [True]
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.HALF_POWER.value))
+    page.keep_button.click()
+    assert page.fit_note.text().startswith("Kept as") and page.table.item(0, 0).text() == page.kept[0].label
+    page.system.setCurrentIndex([m.value for m in System].index(System.SINGLE.value))
+    assert not page.builder_link.isVisibleTo(page)

@@ -498,6 +498,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
     follows_chain = False  # MainWindow: this page follows the Rotor builder's rotor, not the chain
     follows_rotor = True
     rotor_requested = QtCore.Signal(object, float)  # a rotor (and its top speed) for the Rotor builder
+    builder_requested = QtCore.Signal()  # the reader followed the link to the Rotor builder
 
     def transport(self) -> Transport:
         return Transport(self.run_button, self.reset_button, self.speed, self.clock)
@@ -551,6 +552,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             "<p>Load the Rotor builder's opening rotor into the builder, to use here as it is or change there.</p>"
         )
         self.load_button.clicked.connect(self.load_compatible)
+        self.builder_link = note_label()  # where the rotor comes from, and changes (#705 note 1)
+        self.builder_link.setText("The rotor is the <a href='#builder'>Rotor builder</a>'s: change it there.")
+        self.builder_link.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        self.builder_link.linkActivated.connect(self._on_builder_link)
+        rv.addWidget(self.builder_link)
         rv.addWidget(self.rotor_note)
         rv.addWidget(self.load_button)
         self.system_form.addRow(rotor_box)
@@ -605,6 +611,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.reset_button.setToolTip("<p>Back to slow roll, the record cleared, held until started.</p>")
         self.reset_button.clicked.connect(self.reset)
         self.waves = plot("Signal", None, "Time", "s", height=130)
+        self.waves_empty = pg.TextItem("Start the run: the bearing's signals scroll here.", anchor=(0.5, 0.5))
+        self.waves.addItem(self.waves_empty, ignoreBounds=True)
+        self.waves_empty.setPos(0.5 * WAVE_SECONDS, 0.0)
+        self._waves_unit = ""
         self.waves.setToolTip(WAVE_TIP)
         self.waves.setMouseEnabled(x=False, y=False)
         add_legend(self.waves.getPlotItem(), offset=(10, 10))
@@ -637,6 +647,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.amp_plot = plot("1X amplitude", None, "Speed", "rpm", height=230)  # its legend takes room off the top
         self.lag_plot = plot("Phase lag", "°", "Speed", "rpm", height=120)
         self.lag_plot.setXLink(self.amp_plot)
+        self._lag_cut = math.nan  # where the lag plot wraps (`view.lag_cut`)
         for p in (self.amp_plot, self.lag_plot):
             p.setToolTip(BODE_TIP)
             p.getAxis("left").enableAutoSIPrefix(False)
@@ -1065,9 +1076,13 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             return
         self.sensor_boxes[k].setChecked(True)
 
+    def _on_builder_link(self, _href: str) -> None:
+        self.builder_requested.emit()
+
     def _show_system(self, state: MeasureState) -> None:
         """A single mode's own boxes, or the rotor's: a single mode has fixed probes, no bow or runout, one mode."""
         single = state.system is System.SINGLE
+        self.builder_link.setVisible(not single)
         for box in (self.fn, self.zeta, self.drive):
             self.system_form.setRowVisible(box, single)
         for box in (self.top_box, self.layout_box, self.distance):  # a single mode runs to twice its critical
@@ -1317,6 +1332,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
                 legend.clear()
                 for item in self.wave_items:
                     legend.addItem(item, item.name())
+        self.waves_empty.setVisible(not w.t.size)
+        self.waves_empty.setColor(colors.muted)
+        unit = view.waves_unit(w)
+        if unit != self._waves_unit:  # the probes in µm, a pedestal's velocity in mm/s: the axis says which
+            self._waves_unit = unit
+            self.waves.setLabel("left", unit)
         k = thin(w.t.size, WAVE_POINTS)
         low, high = 0.0, 0.0
         for item, t in zip(self.wave_items, w.traces):
@@ -1405,12 +1426,18 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         legend = self.amp_plot.getPlotItem().legend
         if legend is not None:
             legend.clear()
+        cut = view.lag_cut([c.values for c in bv.curves])  # the wrap where no curve is
         for c, amp, lag in zip(bv.curves, self.bode_items, self.lag_items):
             pen = self._curve_pen(c)
             amp.setPen(pen)
             lag.setPen(pen)
             amp.setData(c.rpm, np.abs(c.values))
-            lag.setData(c.rpm, view.lag(c.values))
+            lag.setData(c.rpm, view.lag(c.values, cut))
+        if cut != self._lag_cut:
+            self._lag_cut = cut
+            ticks = [(v, sig(float(v % 360), 3)) for v in np.arange(math.ceil(cut / 90) * 90, cut + 361, 90)]
+            self.lag_plot.getAxis("left").setTicks([ticks, []])
+            self.lag_plot.setYRange(cut, cut + 360, padding=0.02)
         if legend is not None:
             self._sensor_rows(legend, tuple(view.checked(self.live, state)), self._sensor_keys)
         if legend is not None:
@@ -1481,10 +1508,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         )
 
     def _fill_table(self, fv: view.FitView) -> None:
-        """The fit's rows, then each kept fit's, muted, its setup in its tooltip."""
+        """Each kept fit's rows at the top, muted, its setup in its tooltip (#705 note 8: under the live rows a kept
+        fit seemed to do nothing), then the fit's own."""
         kept = [(k, row) for k in self.kept for row in k.rows]
         self.table.setRowCount(len(fv.rows) + len(kept))
-        rows = [(row.who, row, "") for row in fv.rows] + [(k.label, row, k.setup) for k, row in kept]
+        rows = [(k.label, row, k.setup) for k, row in kept] + [(row.who, row, "") for row in fv.rows]
         muted = QtGui.QBrush(QtGui.QColor(colors.muted))
         for r, (who, row, setup) in enumerate(rows):
             cells = (who, row.leg, sig(row.rpm, 4), sig(100 * row.zeta, 3), _share(row.rpm_error),
@@ -1502,8 +1530,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         """The fit shown, kept under the table to compare with the next ones."""
         if self.live is None or self._fit_shown is None:
             return
-        self.kept.append(view.keep(self.live, self._state(), self._fit_shown, len(self.kept) + 1))
+        k = view.keep(self.live, self._state(), self._fit_shown, len(self.kept) + 1)
+        self.kept.append(k)
         self._fill_table(self._fit_shown)
+        self.table.scrollToTop()
+        self.fit_note.setText(view.kept_text(k))  # what keeping did, until the next fit's note
 
     def keep_mac(self) -> None:
         """The MAC shown, kept under its probes' layout (replacing that layout's last), drawn dotted."""

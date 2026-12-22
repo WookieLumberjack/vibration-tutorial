@@ -137,7 +137,7 @@ Operational modal analysis's unknown force.
   with its column (how many orders it held its frequency over, and its damping), the leg's reading the one with
   the most poles stable in damping too; its poles picked by a click, or from the pole table under it (a row a
   column of poles, a cell an order: a pole exactly, or the column by its middle pole), *Clear picks* giving the
-  choice back; *Keep this fit* lists a fit under the table, its setup in its tooltip, through new runs until cleared,
+  choice back; *Keep this fit* lists a fit at the top of the table, muted, its setup in its tooltip, through new runs until cleared,
   to compare. The swept fit models the run instead:
   each mode an oscillator driven at the leg's ramp and read by its tracker, its speed and damping searched from
   where LSCF or half-power put them, both legs fitted together; driven by an unbalance, a bow or both, the

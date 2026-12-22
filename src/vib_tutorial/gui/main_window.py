@@ -489,6 +489,8 @@ class MainWindow(QtWidgets.QMainWindow):
         if not _follows_rotor(page):
             return
         page.rotor_requested.connect(self._load_rotor)
+        if hasattr(page, "builder_requested"):  # a link to the builder, where the rotor comes from
+            page.builder_requested.connect(weak.slot(self, lambda self: self.show_page("rotor_builder_page")))
         page.set_rotor(*self._builder_rotor())
 
     def _builder_rotor(self) -> tuple[Any, float]:
