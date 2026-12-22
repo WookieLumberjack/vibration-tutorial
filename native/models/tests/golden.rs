@@ -1,12 +1,15 @@
 //! The models against the Python's golden fixtures (`tests/golden/*.json` in the repo, `tests/golden.py` says
 //! what they hold): the asymmetric shaft's rotating frame built from the matrices the Python kept, its state
-//! matrix, its growth rate on the Python's grid of speeds, and its onset.
+//! matrix, its growth rate on the Python's grid of speeds, and its onset; and the Single oscillator's two live
+//! runs, plucked, stiffened and driven, and plucked against friction (stick–slip).
 
 use std::path::PathBuf;
 
 use faer::Mat;
 use serde_json::Value;
+use vib_models::live_mass::{COLUMNS, Drive, DriveKind, LiveMass, Params};
 use vib_models::rotor::RotatingFrame;
+use vib_models::stepping::Stepper;
 
 /// RTOL of the largest in an array, as `tests/golden.py` compares.
 const RTOL: f64 = 1e-6;
@@ -112,4 +115,76 @@ fn the_onset_and_the_bands_end_are_the_pythons() {
         "{onset:?}"
     );
     assert!((onset.end - number(&case["outputs"]["end"])).abs() < 2e-3, "{onset:?}");
+}
+
+fn live_params(v: &Value) -> Params {
+    Params {
+        mass: number(&v["mass"]),
+        stiffness: number(&v["stiffness"]),
+        damping: number(&v["damping"]),
+        friction: number(&v["friction"]),
+        static_ratio: number(&v["static_ratio"]),
+    }
+}
+
+/// A live run of the Single oscillator (`tests/golden.py`'s steps), its record held to the Python's: every
+/// `every`th row's time and each column to RTOL of the column's largest.
+fn live_run(name: &str) -> LiveMass {
+    let case = &fixture("sdof")["cases"][name];
+    let mut live = LiveMass::new(live_params(&case["inputs"]["params"]), Drive::default(), 1_000_000).unwrap();
+    for step in case["inputs"]["steps"].as_array().unwrap() {
+        if step == "let_go" {
+            live.let_go();
+        } else if let Some(x) = step.get("hold") {
+            live.hold(number(x));
+        } else if let Some(p) = step.get("set_params") {
+            live.set_params(live_params(p)).unwrap();
+        } else if let Some(d) = step.get("set_drive") {
+            live.set_drive(Drive {
+                on: d["on"].as_bool().unwrap(),
+                kind: if d["kind"] == 0 {
+                    DriveKind::Force
+                } else {
+                    DriveKind::Unbalance
+                },
+                amplitude: number(&d["amplitude"]),
+                freq_hz: number(&d["freq_hz"]),
+            });
+        } else if let Some(a) = step.get("advance") {
+            for _ in 0..step["frames"].as_u64().unwrap() {
+                live.advance(number(a));
+            }
+        } else {
+            panic!("unknown step {step}");
+        }
+    }
+    let out = &case["outputs"];
+    let every = out["every"].as_u64().unwrap() as usize;
+    let t = numbers(&out["t"]);
+    assert_eq!(
+        live.record.len().div_ceil(every),
+        t.len(),
+        "{name}: the samples recorded"
+    );
+    let found_t: Vec<f64> = (0..t.len()).map(|i| live.record.t[i * every]).collect();
+    close(&found_t, &t, &format!("{name}: t"));
+    let rows: Vec<Vec<f64>> = out["columns"].as_array().unwrap().iter().map(numbers).collect();
+    for (c, column) in COLUMNS.iter().enumerate() {
+        let want: Vec<f64> = rows.iter().map(|r| r[c]).collect();
+        let found: Vec<f64> = (0..t.len()).map(|i| live.record.rows[i * every][c]).collect();
+        close(&found, &want, &format!("{name}: {column}"));
+    }
+    live
+}
+
+#[test]
+fn the_live_run_is_the_pythons() {
+    let live = live_run("live run");
+    let edits = numbers(&fixture("sdof")["cases"]["live run"]["outputs"]["edits"]);
+    close(live.edits(), &edits, "edits");
+}
+
+#[test]
+fn the_live_run_against_friction_is_the_pythons() {
+    live_run("live run, friction");
 }

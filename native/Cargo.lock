@@ -823,6 +823,7 @@ version = "0.1.0"
 dependencies = [
  "faer",
  "serde_json",
+ "vib-kernels",
 ]
 
 [[package]]
