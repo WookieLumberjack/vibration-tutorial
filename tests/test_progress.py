@@ -9,11 +9,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from vib_tutorial.core.practice import Prediction
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 @pytest.fixture
 def record(app):
     from vib_tutorial.gui import progress

@@ -34,10 +34,21 @@ def run(sim: RotorSimulator, duration: float) -> RotorSamples:
 
 
 def orbit_peak(system: RotorSystem, order: int, w: np.ndarray) -> tuple[float, int]:
-    """(the disk's orbit's largest steady amplitude of this order in µm, to 0.1, and its speed in rpm)."""
-    v = np.abs(probe(steady_vectors(system, w, order)[:, 1], "orbit"))
+    """(the disk's orbit's largest steady amplitude of this order in µm, to 0.1, and its speed in rpm) over `w`: found
+    on every tenth speed, then on all of `w` within a coarse step of each coarse point near the top (the peaks are
+    far wider than a coarse step), a tenth of the solves (#689 item 20)."""
+
+    def orbit(ws: np.ndarray) -> np.ndarray:
+        return np.abs(probe(steady_vectors(system, ws, order)[:, 1], "orbit"))
+
+    coarse = orbit(w[::10])
+    if not coarse.max() > 0:
+        return 0.0, round(w[0] * RPM)
+    near = sorted({j for k in np.flatnonzero(coarse >= 0.8 * coarse.max())
+                   for j in range(max(10 * k - 10, 0), min(10 * k + 11, w.size))})  # fmt: skip
+    v = orbit(w[near])
     i = int(np.argmax(v))
-    return round(v[i] * 1e6, 1), round(w[i] * RPM)
+    return round(v[i] * 1e6, 1), round(w[near[i]] * RPM)
 
 
 def test_compliance():

@@ -13,11 +13,6 @@ from vib_tutorial.gui import accessible  # noqa: E402
 from vib_tutorial.gui.layouts import form_layout, form_row, group  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_a_control_is_named_after_the_label_beside_it(app):
     panel = QtWidgets.QGroupBox("Panel")
     form = form_layout(panel)

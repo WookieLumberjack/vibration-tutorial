@@ -14,11 +14,6 @@ from PySide6 import QtCore  # noqa: E402
 from vib_tutorial.core import ForceKind  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_the_chain_drawing_labels_one_mass_m_and_keeps_its_scale_in_view(main_window):
     """The Single oscillator's drawing calls its mass m, as its notes do, a chain's m1, m2, …; and the scale's
     text ("= 6 mm") lies inside the view, descenders and all (#409 U-15)."""

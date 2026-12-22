@@ -13,11 +13,6 @@ PAGES = ("isolation_page", "quarter_car_page", "active_control_page", "frame_pag
 
 
 @pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
-@pytest.fixture(autouse=True)
 def _forget_progress():
     """Solving a challenge writes the worker's settings: forget it, or the course map shows it to later tests."""
     yield

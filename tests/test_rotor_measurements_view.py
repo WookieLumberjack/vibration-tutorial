@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 import pytest
+from helpers import degrees_apart
 
 from vib_tutorial.core import rotor_fits as rf
 from vib_tutorial.core import rotor_measurements as rm
@@ -229,8 +230,8 @@ def test_the_polar_draws_the_lag_clockwise_from_where_the_probe_is_mounted(fast)
     V = ev[:, 1] * 1e6
     assert np.abs(steady.values) == pytest.approx(np.abs(V))  # the amplitude out from the center
     k = int(np.argmax(np.abs(V)))
-    clockwise_from_top = np.degrees(np.arctan2(steady.values[k].real, steady.values[k].imag)) % 360
-    assert clockwise_from_top == pytest.approx((45.0 + v.lag(V)[k]) % 360)  # the probe's 45°R, then its lag
+    clockwise_from_top = np.degrees(np.arctan2(steady.values[k].real, steady.values[k].imag))
+    assert degrees_apart(clockwise_from_top, 45.0 + v.lag(V)[k]) < 1e-6  # the probe's 45°R, then its lag
     assert v.on_polar(np.array([2.0]), 90.0) == pytest.approx([2.0])  # a zero lag sits on its probe: 90°R, +x
     assert v.on_polar(np.array([-2.0j]), 0.0) == pytest.approx([2.0])  # 90° lag, clockwise from the top
 

@@ -17,11 +17,6 @@ from vib_tutorial.core import ForceKind  # noqa: E402
 from vib_tutorial.course import maths  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_window_interactions(app):
     from vib_tutorial.gui.main_window import MainWindow
 

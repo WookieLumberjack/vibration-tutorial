@@ -22,11 +22,6 @@ from vib_tutorial.view_models.live_measurement import Stage  # noqa: E402
 from vib_tutorial.view_models.rotor_measurements import TAB_BODE, TAB_FIT, TAB_MAC, Layout, System  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 @pytest.fixture
 def page(main_window, app):
     w = main_window
@@ -176,10 +171,10 @@ def test_the_bands_top_at_0_reads_auto(page):
 
 
 def test_a_pole_picked_on_the_stabilization_diagram_is_used(page, app):
-    page.load_trial(trial("A slow run"))
+    page.load_trial(trial("A fast run-up"))  # a twentieth of the slow run's steps (#689 item 20)
     page.speed.setCurrentIndex(page.speed.count() - 1)
     run_through(page)
-    page.method.setCurrentIndex(3)  # LSCF
+    page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.LSCF.value))
     page.tabs.setCurrentIndex(TAB_FIT)
     app.processEvents()
     points = page.stab_points.points()
@@ -241,12 +236,12 @@ def test_defaults_puts_the_top_speed_back(page, main_window):
 
 
 def test_the_band_is_dragged_on_the_fit_plot_and_the_boxes_follow(page, app):
-    page.load_trial(trial("A slow run"))
+    page.load_trial(trial("A fast run-up"))  # a twentieth of the slow run's steps (#689 item 20)
     page.speed.setCurrentIndex(page.speed.count() - 1)
     run_through(page)
     page.tabs.setCurrentIndex(TAB_FIT)
     app.processEvents()
-    assert page.band_region.getRegion() == pytest.approx(course.UPPER)  # the boxes' band, shaded
+    assert page.band_region.getRegion() == pytest.approx(course.SWEPT)  # the boxes' band, shaded
     x0, x1 = page.fit_plot.getViewBox().viewRange()[0]
     assert x0 < 100 and x1 > 0.95 * page.live.top  # the whole run, to drag the band over
     page.band_region.setRegion((2602.0, 3247.0))  # as a drag ends
@@ -461,6 +456,8 @@ def test_the_rotor_builder_link_and_keeping_a_fit_says_so_on_top(page):
     assert page.builder_link.isVisibleTo(page)
     page.builder_link.linkActivated.emit("#builder")
     assert asked == [True]
+    page.load_trial(trial("A fast run-up"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
     run_through(page)
     page.tabs.setCurrentIndex(TAB_FIT)
     page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.HALF_POWER.value))

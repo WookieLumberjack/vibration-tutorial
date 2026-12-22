@@ -17,11 +17,6 @@ from vib_tutorial.gui.main_window import LAZY_PAGES  # noqa: E402
 pytestmark = pytest.mark.slow  # builds every page
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def _fields(state) -> dict[str, str]:
     return {
         f.name: repr(getattr(state, f.name)) for f in dataclasses.fields(state) if f.name not in ("name", "note", "tab")

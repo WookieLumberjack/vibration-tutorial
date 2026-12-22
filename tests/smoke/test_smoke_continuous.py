@@ -9,11 +9,6 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_frame_builder_by_hand(app, main_window):
     """Build a frame with the canvas's tools, edit it from the left, undo and redo, and read its matrices."""
 

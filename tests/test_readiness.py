@@ -87,12 +87,14 @@ def test_a_ready_pages_problems_survive_json(page):
                     assert _through_json(state) == state, problem.key
 
 
-@pytest.mark.parametrize("page", READY)
-def test_a_ready_pages_view_model_returns_plain_data(page):
+@pytest.mark.parametrize(  # a state a test, so the workers share a page's (a run each on some: #689 item 20)
+    ("page", "k"), [(page, k) for page in READY for k in range(len(_states(READY[page])))]
+)
+def test_a_ready_pages_view_model_returns_plain_data(page, k):
     ready = READY[page]
-    for state in _states(ready):
-        for view in ready.views(state):
-            assert impure(view) == [], (page, getattr(state, "name", ""), type(view).__name__)
+    state = _states(ready)[k]
+    for view in ready.views(state):
+        assert impure(view) == [], (page, getattr(state, "name", ""), type(view).__name__)
 
 
 @pytest.mark.parametrize("page", QT_FREE_NOTES)

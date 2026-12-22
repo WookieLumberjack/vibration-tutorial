@@ -19,11 +19,6 @@ SEEDS = range(50)
 ALL = [p for page in pages() for p in problems(page)]
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 # ------------------------------------------------------------------ marking
 def test_parse_number():
     assert parse_number(" 2.5 ") == 2.5
@@ -186,29 +181,29 @@ def test_hints_link_to_sections_that_exist():
 
 # ------------------------------------------------------------------ the window
 @pytest.mark.timeout(900)  # every page x problem x 10 seeds: ~4.7 min on CI's Linux runner
-def test_every_setup_loads_on_its_page(app):
+@pytest.mark.parametrize("name", pages())  # a page a test, so the workers share them (#689 item 20)
+def test_every_setup_loads_on_its_page(app, name):
     from vib_tutorial.course.links import page_class
     from vib_tutorial.gui import close_graphics
     from vib_tutorial.gui.main_window import MainWindow
 
-    for name in pages():
-        if name == "sim_page":  # the main window's own page: set up and read through the window
-            window = MainWindow()
-            load, state = partial(window.set_up_page, "sim_page"), window.sim_page.practice_state
-        else:
-            window = page = page_class(name)()
-            load, state = page.load_setup, page.practice_state
-        for problem in problems(name):
-            for seed in range(10):
-                q = problem.question(seed)
-                if q.setup is not None:
-                    load(q.setup)
-                if q.is_spec:  # through the page's own boxes: the design still meets it, the start doesn't
-                    assert not check(q, state()).right, (problem.key, seed)
-                    load(q.design)
-                    assert check(q, state()).right, (problem.key, seed)
-        window.close()
-        close_graphics(window)  # before the next page drops it: freed with its plots in their scenes segfaults
+    if name == "sim_page":  # the main window's own page: set up and read through the window
+        window = MainWindow()
+        load, state = partial(window.set_up_page, "sim_page"), window.sim_page.practice_state
+    else:
+        window = page = page_class(name)()
+        load, state = page.load_setup, page.practice_state
+    for problem in problems(name):
+        for seed in range(10):
+            q = problem.question(seed)
+            if q.setup is not None:
+                load(q.setup)
+            if q.is_spec:  # through the page's own boxes: the design still meets it, the start doesn't
+                assert not check(q, state()).right, (problem.key, seed)
+                load(q.design)
+                assert check(q, state()).right, (problem.key, seed)
+    window.close()
+    close_graphics(window)  # before it's dropped: freed with its plots in their scenes segfaults
 
 
 def test_practice_window(app):

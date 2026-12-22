@@ -12,11 +12,6 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_a_trial_with_a_prediction_asks_it_before_it_runs(main_window, app):
     """A trial's prediction asked before it runs (a live page asks once the reader has handled it, `test_sdof_page`:
     here it's handled already, so it asks at once)."""

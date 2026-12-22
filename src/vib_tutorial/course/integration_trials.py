@@ -327,8 +327,16 @@ def _exact_big_step(rng: np.random.Generator) -> Question:
 def _step_spec(rng: np.random.Generator) -> Question:
     stiff = pick(rng, (500, 1000, 2000))
     worst = pick(rng, (0.5, 1, 2))  # % period error
-    O = TWO_PI / np.arange(1, 1000, 0.1)
-    fewest = TWO_PI / O[np.argmax([100 * spectral(Scheme.AVERAGE, o).period_error <= worst for o in O])]
+    steps = np.arange(1, 1000, 0.1)  # a period's steps, on this grid
+
+    def meets(i: int) -> bool:
+        return 100 * spectral(Scheme.AVERAGE, TWO_PI / steps[i]).period_error <= worst
+
+    lo, hi = 0, steps.size - 1  # the error falls as the steps grow: bisect for the first that meets it
+    while lo < hi:
+        mid = (lo + hi) // 2
+        lo, hi = (lo, mid) if meets(mid) else (mid + 1, hi)
+    fewest = float(steps[lo])
     most = math.ceil(1.25 * fewest)
 
     def goal(t: IntegrationTrial):

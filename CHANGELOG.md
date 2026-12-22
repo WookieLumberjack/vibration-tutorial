@@ -1,7 +1,27 @@
 # Changelog
 
 What changed in each release, in brief. The pull requests have the detail, and each
-[release](https://github.com/WookieLumberjack/vibration-tutorial/releases) lists them.
+[release](https://github.com/WookieLumberjack/vibration-tutorial/releases) lists them. What's merged but not
+yet released is under *Unreleased*, added with each pull request that changes what the app does; a release,
+about monthly or when a group of pages is done, renames it to its version.
+
+## Unreleased
+
+- **Rotor measurements reworked** (#705):
+  - a single mode to measure first, before the Rotor builder's rotor;
+  - the polar plot drawn as an instrument draws it, and the end view with the shaft, its heavy spot, bow
+    and high spot;
+  - each fit method draws what it read; LSCF's stabilization diagram with a pole table, picks and the
+    columns it used; LSRF beside it for comparison;
+  - the swept fit stoppable, and shown as it works;
+  - kept fits and kept MACs to compare settings; the MAC tab at the checked sensors with their AutoMAC;
+  - the tracker's settling time and band, and which tracker reads a fast critical right.
+- **A trial picked before you play keeps its prediction**, and its note shows in the Theory once seen.
+- **The notes export** has a KaTeX mode; every equation parses in it.
+- **The Rotor 3D view** shows each support's springs both ways.
+- **Under the hood:** PySide 6.12.1; a nightly full test run on all three platforms; frame timings split
+  into stepping, measuring and drawing; golden fixtures for the Rust models; every GUI test's windows
+  freed and checked by one fixture.
 
 ## 0.2.0 (2026-12-20)
 

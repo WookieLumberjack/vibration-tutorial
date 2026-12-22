@@ -6,10 +6,11 @@ import pytest
 
 
 @pytest.fixture
-def window(main_window):
+def window(main_window, request):
     """The main window, put back at all panes after the test (the level is kept in the worker's settings)."""
     yield main_window
     main_window.set_present(0)
+    request.node.funcargs.pop("window", None)  # as `main_window` does: pytest keeps it until after `free_windows`
 
 
 def _panes(page):

@@ -107,3 +107,13 @@ def test_no_text_counts_the_pages_by_hand():
     for path in texts:
         for count in re.findall(r"\b(\d+) pages\b", path.read_text(encoding="utf-8")):
             assert int(count) == n, f"{path.name} says {count} pages, the course has {n}"
+
+
+def test_the_changelog_opens_on_whats_unreleased_or_on_this_version():
+    """What's merged since the last release is under *Unreleased* (#689 item 20); a release renames it to its version,
+    which `pyproject.toml` then carries, so the first heading is one or the other."""
+    version = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    assert version is not None
+    headings = re.findall(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
+    assert headings[0] == "Unreleased" or headings[0].startswith(version[1] + " "), headings[0]
+    assert headings.count("Unreleased") <= 1

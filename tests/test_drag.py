@@ -16,11 +16,6 @@ Left = QtCore.Qt.MouseButton.LeftButton
 NoButton = QtCore.Qt.MouseButton.NoButton
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def drag(view: QtWidgets.QGraphicsView, start: QtCore.QPointF, end: QtCore.QPointF, app, steps: int = 8) -> None:
     """Press at `start` (scene), move to `end` in steps with the button held, release: what a hand does (QTest's
     mouseMove carries no buttons, so pyqtgraph never sees a drag)."""

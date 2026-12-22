@@ -10,6 +10,7 @@ import math
 
 import numpy as np
 import pytest
+from helpers import degrees_apart
 
 from vib_tutorial.core.rotor import RotorSystem
 from vib_tutorial.core.rotor_modes import whirl_modes
@@ -155,7 +156,7 @@ def test_balancing_by_hand_in_one_plane():
     assert log.measure(lr) is not None
     v = view.balancing(log)
     assert v.add is not None and abs(v.add[0]) == pytest.approx(35e-6, rel=0.01)  # the hidden 35 g·mm, opposite
-    assert math.degrees(math.atan2(v.add[0].imag, v.add[0].real)) % 360 == pytest.approx(310, abs=1)
+    assert degrees_apart(math.degrees(math.atan2(v.add[0].imag, v.add[0].real)), 310) <= 1
     lr.set_system(view.corrected(lr.system, log, v.add))
     lr.advance(3.0)
     last = log.measure(lr)

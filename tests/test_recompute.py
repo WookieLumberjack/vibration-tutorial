@@ -16,11 +16,6 @@ from vib_tutorial.core import worker  # noqa: E402
 from vib_tutorial.gui.recompute import Recompute, stop_all  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 class Page(QtCore.QObject):
     def __init__(self, delay_ms: int = 30) -> None:
         super().__init__()
