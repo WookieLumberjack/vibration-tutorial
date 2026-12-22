@@ -103,7 +103,18 @@ def sdof_page() -> dict[str, Any]:
     }
 
 
-PORTED = {"sdof_page.json": sdof_page}  # the pages the port runs, by file
+def stability_page() -> dict[str, Any]:
+    from . import stability_trials
+
+    return {
+        "about": "Rotor stability's Things to try and practice problems' names (course/stability_trials.py), for the "
+        "port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in stability_trials.TRIALS],
+        "problems": [_problem(p) for p in stability_trials.PROBLEMS],
+    }
+
+
+PORTED = {"sdof_page.json": sdof_page, "stability_page.json": stability_page}  # the pages the port runs, by file
 
 
 def texts() -> dict[str, str]:

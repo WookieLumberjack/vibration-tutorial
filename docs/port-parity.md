@@ -83,7 +83,8 @@ below except those marked.
 |---|---|---|
 | Units with pyqtgraph's SI prefix (mm, mN, mJ, mm/N) | the same (`plots::si_scale`) | ported |
 | An empty plot over 0 to 1; a flat series ±0.5 about it | the same | ported |
-| Ticks about 45 px apart; each decade's 1, 2, 5 on log axes; the lag's 0, 45, 90, 135, 180 | the same | ported |
+| pyqtgraph's ticks: the major step from the axis' length, minor labels only while they fit, none sticking out past an end; each decade's 1, 2, 5 on log axes; the lag's 0, 45, 90, 135, 180 | the same (`plots.rs`'s `tick_spacing`, from Rotor stability's PR) | ported |
+| The grid: three levels of line at the Python's alpha 0.15, the finer ones fainter | the same (`grid_mark`) | ported |
 | Legends in the order added, moved off the data, every law listed even when empty | the same, in egui's four corners: the Python also has the middle of each edge, and above the plot where every spot covers data (the Energy tab's) | ported; above the plot, a gap egui_plot can't close |
 | A plot's screen-reader name, "⟨y⟩ against ⟨x⟩" | the same | ported |
 | The scrub: a line with a diamond on both time plots | the same | ported |
@@ -110,3 +111,68 @@ These show in every run of `scripts/parity.py` and aren't gaps:
 - **The energy balance's closing error** (of order 10⁻¹⁴ of the largest term) is floating-point noise.
 - **Arrow lengths** in the free-body diagram after the check's runs: the egui's scale sees only the last frame,
   as the check steps the page without drawing between frames.
+
+## Rotor stability (`stability_page`)
+
+Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,
+A shaft stiffer one way, Oil whirl then whip, Full rub), on all 3 tabs, in Light, and in Dark for the first two.
+Past the run bar's names listed under the Single oscillator, the texts differ only in the motion's scale at rest
+(below).
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Rotor (the six presets), cut short in its box | the same | ported |
+| Speed (rpm), Picked, and the picked part's boxes or the note that it has none | the same (`stability::element_boxes`) | ported |
+| A box changed as it runs changes the rotor live, the disk's momentum kept | the same (`StabilitySession::edit`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| Tap the disk | the same | ported |
+| Speed (playback, 0.01× to 1×) and the clock in the run bar | beside Tap, named "Speed", as on the Single oscillator | ported |
+
+### The rotor and its forces
+
+| Python | egui | Status |
+|---|---|---|
+| The rotor in 3D: plate, walls, supports or film housings, shaft, disk, heavy spot, orbits, stations; A, B and the axes | the same (`rotor_drawn.rs`) | ported |
+| Drag to turn it, double-click for the view it opened with; press the disk and drag to push it; press the shaft or a bearing to pick it | the same | ported |
+| "motion ×": the gain shrinks at once, grows 8 % a frame | the same | ported |
+| The gain at rest, as it opens | fitted at the first frame (×62,000,000) where the Python's has grown for as many redraws as it had (×9,600,000 in the check) | ported: a redraw count, not a rule |
+| The disk cut free beside it: its forces' column, the disk's whirl and the forces on it, sizes rewritten every 0.2 s | the same (`plane_free_body`) | ported |
+| A faint vertical line between the two | the same | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial starts it | the same | ported |
+| A frame's work held to its budget (`Budget`) | the same (`stepping::Budget`) | ported |
+| The whirl past 10 mm trips the run: it stops, the scrub at the end, the readout says why | the same | ported |
+| Start after a trip runs it again from rest, the points kept | the same (`StabilitySession::resume`) | ported |
+| Reset: from rest, held until started, the points kept | the same | ported |
+| Defaults: the rotor as it opened, the Stability tab | the same | ported |
+| Practice: five problems; the prediction's setup runs on the page | the same (`practice.rs`) | ported |
+
+### Plots
+
+| Python | egui | Status |
+|---|---|---|
+| The disk's whirl, x and y, 5 s, legend, each change marked, the scrub with its diamond | the same | ported |
+| Stability: each tap's ζ against speed, forward filled and backward hollow, stale ones muted; the zero line and the speed now | the same | ported |
+| Show the theory: each mode's ζ, forward solid and backward dashed, the onset dotted; its text | the same | ported |
+| Clear points | the same | ported |
+| Waterfall: each half second's spectrum, filled with the background, the earliest in front; 1X solid, ½X dashed; log scale or linear | the same, painted over the plot | ported |
+| The speed axis in rpm, not krpm | the same (`Still::x_unprefixed`) | ported |
+
+### Theory tab
+
+| Python | egui | Status |
+|---|---|---|
+| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The waterfall's major step** can differ near a threshold: pyqtgraph's rule takes the plot's width, and the
+  egui's is a few px narrower (in the oil whirl state, 100 Hz against the Python's 50 Hz).
+

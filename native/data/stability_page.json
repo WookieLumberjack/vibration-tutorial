@@ -1,0 +1,321 @@
+{
+  "about": "Rotor stability's Things to try and practice problems' names (course/stability_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "preset": "Classic Jeffcott rotor",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": 50.0,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 2000.0,
+      "top_rpm": 4000.0,
+      "rotor": null,
+      "name": "Internal damping",
+      "note": "The shaft's own material damping, 50 N·s/m at the disk, turns with it. Tap the disk at rest, at 1000 and at 2000 rpm, each time held a second: the Stability tab lands how fast the forward whirl dies away, ζ 0.125, 0.075, 0.025, falling with the speed. Past 2526 rpm, above the 1584 rpm critical, it grows by itself, at the whirl's own 26.7 Hz, not the speed: the cross-coupled push on the free-body diagram, at right angles to the whirl, outruns the damping.",
+      "seal_c": null,
+      "seal_swirl": null,
+      "seal_kxy": null,
+      "swirl": null,
+      "element": 0,
+      "tab": 0,
+      "theory": false,
+      "log": true,
+      "playback": 6,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "The shaft's internal damping doubled, to 100 N·s/m. Where does the whirl start to grow by itself now?",
+        "choices": [
+          "Lower, nearer the critical",
+          "Higher",
+          "Nowhere: more damping holds it"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "Internal damping turns with the shaft: above the critical it pushes the whirl along, so more of it feeds the whirl sooner.",
+          "The shaft's damping damps only below the critical; above it, it drives the whirl."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "preset": "Classic Jeffcott rotor",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 1000.0,
+      "top_rpm": 4000.0,
+      "rotor": null,
+      "name": "Pushed along its whirl",
+      "note": "A fixed cross-coupled stiffness of 2 kN/m at the disk, as the steam round a turbine wheel gives one: it pushes the disk at right angles to its displacement, along its forward whirl. Tapped at 1000 rpm the forward whirl rings at ζ 0.0099, the backward one at 0.083, against the supports' 0.046 for both. Raise k<sub>xy</sub> to 3 kN/m and tap again: it grows, at ζ −0.0084.",
+      "seal_c": null,
+      "seal_swirl": null,
+      "seal_kxy": 2000.0,
+      "swirl": null,
+      "element": 3,
+      "tab": 0,
+      "theory": false,
+      "log": true,
+      "playback": 6,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "With k<sub>xy</sub> at 3 kN/m the whirl grows at 1000 rpm. At 3000 rpm, does it still?",
+        "choices": [
+          "Yes: the speed doesn't enter",
+          "No: faster, it's stable",
+          "Only faster than the critical"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The disk at midspan doesn't tilt, so the speed doesn't change its whirl: it's k<sub>xy</sub> against the damping's c<i>ω</i>, both the same at any speed.",
+          "A fixed k<sub>xy</sub> doesn't grow with the speed, but neither does the damping: it grows at any speed."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "preset": "Classic Jeffcott rotor",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 4000.0,
+      "top_rpm": 8000.0,
+      "rotor": null,
+      "name": "A seal's swirl",
+      "note": "A seal at the disk, damping 100 N·s/m, its fluid swirling round at half the shaft's speed: a cross-coupling λ<i>c</i>Ω that grows with the speed. Running at 4000 rpm the disk whirls by itself, from 3657 rpm on. Cut the swirl with a swirl brake, λ to 0.25 (the Seal's boxes): it settles.",
+      "seal_c": 100.0,
+      "seal_swirl": 0.5,
+      "seal_kxy": null,
+      "swirl": null,
+      "element": 3,
+      "tab": 0,
+      "theory": false,
+      "log": true,
+      "playback": 6,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "The swirl brake halves the swirl, λ from 0.5 to 0.25. Where does the whirl start to grow now?",
+        "choices": [
+          "About twice as fast",
+          "About the same speed",
+          "A little faster"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The push along the whirl is λ<i>c</i>Ω: half the λ takes twice the speed to push as hard.",
+          "The push along the whirl is λ<i>c</i>Ω: half the λ takes twice the speed, not a little more."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "preset": "Oil whirl (vertical rotor)",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 3500.0,
+      "top_rpm": 6000.0,
+      "rotor": null,
+      "name": "Oil whirl, then whip",
+      "note": "Upright in plain journal bearings, held at 3500 rpm. The oil swirls round at about half the shaft's speed, and so does the whirl it drives: in a few seconds the Waterfall tab shows it at ½X, 29.2 Hz, oil whirl, held by the film near its wall. Now raise the speed to 5000 rpm. Past about 3700 rpm, twice the first natural frequency, the line stops following the speed and stays at the rotor's 30.8 Hz: oil whip, growing on.",
+      "seal_c": null,
+      "seal_swirl": null,
+      "seal_kxy": null,
+      "swirl": null,
+      "element": 0,
+      "tab": 1,
+      "theory": false,
+      "log": true,
+      "playback": 6,
+      "ramp": 500.0,
+      "predict": {
+        "prompt": "Running up past twice the first natural frequency, what does the subsynchronous whirl's frequency do?",
+        "choices": [
+          "Stays at the natural frequency",
+          "Stays at half the speed",
+          "Drops away to nothing"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The swirl drives the whirl, but it can only grow at a frequency the rotor rings at: past twice it, the rotor's own.",
+          "The whirl doesn't die away: past twice the natural frequency the swirl drives it harder."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "preset": "Two-pole rotor (asymmetric shaft)",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 1580.0,
+      "top_rpm": 3000.0,
+      "rotor": null,
+      "name": "A shaft stiffer one way",
+      "note": "A two-pole rotor's shaft, 15% stiffer about one axis than across it, laid horizontal. Held at 1580 rpm, between its two axes' critical speeds (1491 and 1665 rpm), it grows, locked to the speed, until the run trips: from 1527 to 1631 rpm the damping can't hold it. Run it up to 3000 rpm instead and it passes through the band before it grows far; on the way its weight drives 2X, largest at 785 rpm, half the criticals.",
+      "seal_c": null,
+      "seal_swirl": null,
+      "seal_kxy": null,
+      "swirl": null,
+      "element": 0,
+      "tab": 1,
+      "theory": false,
+      "log": true,
+      "playback": 6,
+      "ramp": 500.0,
+      "predict": null
+    },
+    {
+      "preset": "Partial rub (½X)",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 4400.0,
+      "top_rpm": 6000.0,
+      "rotor": null,
+      "name": "Partial rub",
+      "note": "A seal ring 385 µm round the disk, which sags 378 µm under its weight: above the critical it brushes the bottom of the ring. Past about 4000 rpm it hits only every other turn, and the Waterfall shows ½X, 36.7 Hz at 4400 rpm, forward and backward alike: it bounces.",
+      "seal_c": null,
+      "seal_swirl": null,
+      "seal_kxy": null,
+      "swirl": null,
+      "element": 0,
+      "tab": 1,
+      "theory": false,
+      "log": true,
+      "playback": 6,
+      "ramp": 200.0,
+      "predict": null
+    },
+    {
+      "preset": "Full rub (a tight seal)",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 2000.0,
+      "top_rpm": 3000.0,
+      "rotor": null,
+      "name": "Full rub",
+      "note": "A tight ring, 30 µm round the disk, with dry friction μ = 0.3. Through the critical the whirl reaches it, and the friction on the rim, drawn as the ring's push, drags the disk backward round it: at 1545 rpm it flips into backward whirl at 227 Hz, far above the speed, the Waterfall's line on the backward side. The rim rolls round the ring, pushing it back millimeters past its clearance: dry whirl, which would wreck a machine.",
+      "seal_c": null,
+      "seal_swirl": null,
+      "seal_kxy": null,
+      "swirl": null,
+      "element": 0,
+      "tab": 1,
+      "theory": false,
+      "log": true,
+      "playback": 6,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "A seal ring 30 µm round the disk, with dry friction. Running up through the critical, the whirl reaches the ring and rubs all round. Which way does the disk whirl then?",
+        "choices": [
+          "Forward, with the spin",
+          "Backward, against the spin",
+          "Not at all: the ring holds it still"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "The friction drags the disk's rim backward against the ring, so the disk rolls round it backward: dry whirl.",
+          "",
+          "The ring stops the disk going out, not round. The friction rolls it backward round the ring."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "problems": [
+    {
+      "key": "oil-whip",
+      "title": "Oil whip's onset",
+      "hint": "See <a href=\"page:stability_page#oil-whip\">Oil whirl and oil whip</a>.",
+      "figure": ""
+    },
+    {
+      "key": "internal-onset",
+      "title": "Internal damping's onset",
+      "hint": "See <a href=\"page:stability_page#internal-damping\">Internal damping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "oil-damping",
+      "title": "Predict: more damping against oil whip",
+      "hint": "See <a href=\"page:stability_page#oil-whip\">Oil whirl and oil whip</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gravity-critical",
+      "title": "The gravity critical",
+      "hint": "See <a href=\"page:stability_page#gravity-critical\">The gravity critical</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rub-whirl",
+      "title": "Which way a rub pushes",
+      "hint": "See <a href=\"page:stability_page#rub\">Rotor–stator rub</a>.",
+      "figure": ""
+    }
+  ]
+}

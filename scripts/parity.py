@@ -64,6 +64,12 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Building the frequency", 60.0),
         ("Four loops", 3.0),
     ],
+    "stability_page": [
+        ("Internal damping", 4.0),
+        ("A shaft stiffer one way", 5.0),
+        ("Oil whirl", 6.0),
+        ("Full rub", 3.0),
+    ],
 }
 UNPORTED = "pendulum_page"  # a page not ported: the egui shell's own texts
 

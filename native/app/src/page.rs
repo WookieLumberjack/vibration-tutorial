@@ -2,7 +2,8 @@
 //! the Python app's `transport()` and `lesson.RunButton` are. A page that simulates opens at rest and waits for
 //! Start; only the reader and the page's own trials start it.
 //!
-//! Ported so far: the Single oscillator (`sdof_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+//! Ported so far (`PORTED`): the Single oscillator (`sdof_page`) and Rotor stability (`stability_page`). Until a
+//! page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use std::any::Any;
 
@@ -70,6 +71,14 @@ pub trait Page {
     /// A frame's step: on by `dt` s of real time, if it's running.
     fn frame(&mut self, _dt: f64) {}
 
+    /// On by `seconds` of simulated time at once, as the Python page's `step` (the parity check): in frames of
+    /// 0.05 s unless the page has its own (a page with a frame budget runs the whole stretch).
+    fn step(&mut self, seconds: f64) {
+        for _ in 0..(seconds / 0.05).round() as usize {
+            self.frame(0.05);
+        }
+    }
+
     /// The page's body, in the area the shell gives it.
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData);
 }
@@ -88,10 +97,14 @@ impl Page for Unported {
     }
 }
 
+/// The pages ported, by attribute: those `make` builds.
+pub const PORTED: [&str; 2] = ["sdof_page", "stability_page"];
+
 /// The page that runs for `info`: its port, once it has one.
 pub fn make(info: &PageInfo) -> Box<dyn Page> {
     match info.attr.as_str() {
         "sdof_page" => Box::new(crate::sdof_page::SdofPage::new()),
+        "stability_page" => Box::new(crate::stability_page::StabilityPage::new()),
         _ => Box::new(Unported { info: info.clone() }),
     }
 }
