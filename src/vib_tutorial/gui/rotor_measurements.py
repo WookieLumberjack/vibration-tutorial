@@ -183,6 +183,13 @@ END_TIP = (
 
 STAB_LIFT = 0.35  # the coast-down's poles, this much of a row up, beside the run-up's
 STAB_MARKS = {"new": ("o", 5, False), "frequency": ("t1", 8, False), "stable": ("o", 8, True)}  # symbol, size, filled
+POLE_TEXT = {"new": "○", "frequency": "△", "stable": "●"}  # the pole table's cells, as the diagram marks them
+POLE_FIXED = 4  # the pole table's columns before the orders': leg, speed, ζ, stable over
+POLE_TIP = (
+    "<p>Each row is a column of the diagram: poles stable in frequency, one an order. Click an order's cell to pick "
+    "that pole, again to drop it; click the row's speed to pick the column's middle pole, as the fit would. Poles "
+    "the fit used are shaded in its color, picks in yours.</p>"
+)
 
 
 def _pole_tip(x: float, y: float, data) -> str:
@@ -523,6 +530,24 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for item in (*self.stab_data, self.stab_used, self.stab_points):
             self.stab_plot.addItem(item)
         self.stab_key = note_label()  # what the markers mean, under the diagram
+        self.pole_table = QtWidgets.QTableWidget(0, POLE_FIXED + rf.MAX_ORDER)
+        self.pole_table.setHorizontalHeaderLabels(
+            ["Leg", "Speed (rpm)", "ζ (%)", "Stable over", *[str(k) for k in range(1, rf.MAX_ORDER + 1)]]
+        )
+        self.pole_table.verticalHeader().setVisible(False)
+        self.pole_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.pole_table.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.NoSelection)
+        self.pole_table.setAccessibleName("Columns of poles to pick from, a cell an order")
+        self.pole_table.setToolTip(POLE_TIP)
+        self.pole_table.setMinimumHeight(150)
+        header = self.pole_table.horizontalHeader()
+        for k in range(POLE_FIXED):
+            header.setSectionResizeMode(k, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        for k in range(POLE_FIXED, POLE_FIXED + rf.MAX_ORDER):
+            header.setSectionResizeMode(k, QtWidgets.QHeaderView.ResizeMode.Fixed)
+            header.resizeSection(k, 26)
+        self.pole_table.cellClicked.connect(self._on_pole_cell)
+        self._pole_rows: list[view.PoleColumn] = []
         self.table = QtWidgets.QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(
             ["Sensors", "Leg", "Speed (rpm)", "ζ (%)", "Speed error", "ζ error", "Stable over"]
@@ -557,6 +582,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         fv.addWidget(self.fit_plot, 4)
         fv.addWidget(self.stab_plot, 2)
         fv.addWidget(self.stab_key)
+        fv.addWidget(self.pole_table, 1)
         fv.addWidget(self.table, 2)  # kept fits scroll under the live one
         fv.addWidget(self.fit_note)
 
@@ -865,7 +891,22 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         data = points[0].data()
         if data is None:
             return
-        key = (str(data[0]), int(data[1]), int(data[2]))
+        self._toggle_pick((str(data[0]), int(data[1]), int(data[2])))
+
+    def _on_pole_cell(self, row: int, column: int) -> None:
+        """A click on the pole table: an order's cell picks that pole; the row's own cells, its middle pole."""
+        if not 0 <= row < len(self._pole_rows):
+            return
+        col = self._pole_rows[row]
+        if column < POLE_FIXED:
+            self._toggle_pick((col.leg, *col.middle))
+            return
+        order = column - POLE_FIXED + 1
+        here = [(o, i) for o, i, _ in col.cells if o == order]
+        if here:  # two of one order: the one the column's middle pole would be, else the first
+            self._toggle_pick((col.leg, *(col.middle if col.middle in here else here[0])))
+
+    def _toggle_pick(self, key: view.Pick) -> None:
         if key in self._picks:
             self._picks.remove(key)
         else:
@@ -1134,6 +1175,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         poles = state.method in (rf.Method.LSCF, rf.Method.SWEPT)
         self.stab_plot.setVisible(poles)  # before a fit's ready, too
         self.stab_key.setVisible(poles)
+        self.pole_table.setVisible(poles)
         self.clear_picks.setVisible(poles)
         self.clear_picks.setEnabled(bool(self._picks))
         fv = self._current_fit()
@@ -1166,6 +1208,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.fit_plot.setYRange(0.0, max(1.25, 1.1 * tallest), padding=0)  # the band's largest is 1; a steady fit's
         # peak, above the run's, is the point: kept in
         self._draw_stabilization(fv)
+        self._fill_pole_table(fv)
         self.stab_plot.setXRange(*fv.band, padding=0.02)
         self._fill_table(fv)
         names = [self.live.sensors[k].label for k in fv.sensors]
@@ -1242,6 +1285,42 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._fit = self._fit_shown = fv
         if self.tabs.currentIndex() in (TAB_FIT, TAB_MAC):
             self._draw_tab()
+
+    def _fill_pole_table(self, fv: view.FitView) -> None:
+        """Each column of poles a row, each order a cell: its symbol in the leg's color, shaded where used or picked."""
+        c = colors
+        self._pole_rows = list(fv.pole_table)
+        self.pole_table.setRowCount(len(self._pole_rows))
+        used_bg, picked_bg = QtGui.QColor(c.fit), QtGui.QColor(c.force)
+        used_bg.setAlpha(55)  # a tint over the table's own background, in either theme
+        picked_bg.setAlpha(70)
+        for r, col in enumerate(self._pole_rows):
+            leg = QtGui.QBrush(QtGui.QColor(role("mass.0" if col.leg == Stage.UP.value else "mass.1")))
+            fixed_cells = (col.leg, sig(col.rpm, 4), sig(100 * col.zeta, 3), _stable(col.orders, col.damped))
+            for k, text in enumerate(fixed_cells):
+                item = QtWidgets.QTableWidgetItem(text)
+                item.setForeground(leg)
+                if (col.leg, *col.middle) in self._picks:
+                    item.setBackground(picked_bg)
+                elif col.used:
+                    item.setBackground(used_bg)
+                self.pole_table.setItem(r, k, item)
+            by_order: dict[int, list[tuple[int, str]]] = {}
+            for o, i, status in col.cells:
+                by_order.setdefault(o, []).append((i, status))
+            used = {(p.order, p.index) for p in fv.stabilization if p.used and p.leg == col.leg}
+            for o in range(1, rf.MAX_ORDER + 1):
+                poles = by_order.get(o, [])
+                item = QtWidgets.QTableWidgetItem("".join(POLE_TEXT[st] for _, st in poles))
+                item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+                item.setForeground(leg)
+                if any((col.leg, o, i) in self._picks for i, _ in poles):
+                    item.setBackground(picked_bg)
+                elif any((o, i) in used for i, _ in poles):
+                    item.setBackground(used_bg)
+                if poles:
+                    item.setToolTip(f"{col.leg}, order {o}: click to pick, again to drop")
+                self.pole_table.setItem(r, POLE_FIXED + o - 1, item)
 
     def _draw_stabilization(self, fv: view.FitView) -> None:
         """Each leg's poles at every order (the coast-down's a third of a row up), marked by how stable, a ring

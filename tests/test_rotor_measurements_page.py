@@ -16,6 +16,8 @@ from vib_tutorial.core import rotor_fits as rf  # noqa: E402
 from vib_tutorial.core import rotor_swept_fit as sf  # noqa: E402
 from vib_tutorial.course import rotor_measurements_trials as course  # noqa: E402
 from vib_tutorial.course.rotor_builder_trials import OPENING, OPENING_ROTOR  # noqa: E402
+from vib_tutorial.gui.rotor_measurements import POLE_FIXED  # noqa: E402
+from vib_tutorial.view_models import rotor_measurements as view  # noqa: E402
 from vib_tutorial.view_models.live_measurement import Stage  # noqa: E402
 from vib_tutorial.view_models.rotor_measurements import TAB_BODE, TAB_FIT, TAB_MAC, Layout, System  # noqa: E402
 
@@ -345,3 +347,31 @@ def test_lscf_lists_every_mode_used_and_clear_picks_gives_the_choice_back(page, 
     app.processEvents()
     assert page._picks == [] and not page.clear_picks.isEnabled()
     assert [p.key for p in page._fit_shown.stabilization if p.used] == [p.key for p in fv.stabilization if p.used]
+
+
+def test_the_pole_table_picks_a_column_or_one_pole_of_it(page, app):
+    """#705 note 9: each column of poles a row, each order a cell; the row's speed picks its middle pole, an
+    order's cell that pole, again drops it."""
+    page.load_trial(trial("A fast run-up"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.LSCF.value))
+    app.processEvents()
+    fv = page._fit_shown
+    assert fv is not None and fv.pole_table and page.pole_table.rowCount() == len(fv.pole_table)
+    assert all(c.orders >= view.POLE_ROW_ORDERS for c in fv.pole_table)
+    r, col = next((r, c) for r, c in enumerate(fv.pole_table) if not c.used)
+    page.pole_table.cellClicked.emit(r, 1)  # its speed: the column, by its middle pole
+    app.processEvents()
+    assert page._picks == [(col.leg, *col.middle)]
+    used = [(p.order, p.index) for p in page._fit_shown.stabilization if p.used and p.leg == col.leg]
+    assert used == [col.middle]
+    order, index, _ = next(x for x in col.cells if (x[0], x[1]) != col.middle)
+    r = next(k for k, c in enumerate(page._fit_shown.pole_table) if c.cells == col.cells)
+    page.pole_table.cellClicked.emit(r, POLE_FIXED + order - 1)  # one pole of it, by its order
+    app.processEvents()
+    assert page._picks == [(col.leg, *col.middle), (col.leg, order, index)]
+    page.pole_table.cellClicked.emit(r, POLE_FIXED + order - 1)  # again: dropped
+    app.processEvents()
+    assert page._picks == [(col.leg, *col.middle)]
