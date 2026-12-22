@@ -1,6 +1,7 @@
 //! The app shell: the course's pages in order down the left, in their groups; the run bar across the top (Pages,
-//! Previous, n / N and Next; Start/Pause and Reset; the theme; the keys; the notes); the page in the middle.
+//! Previous, n / N and Next; Start/Pause, Reset and Defaults; the theme; the keys; the notes); the page in the middle.
 //!
+//! - Defaults (Ctrl+R) puts the page showing back as it opened (`Page::defaults`), as the Python app's does.
 //! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
 //!   run bar names the group and the page showing.
 //! - Pages are made the first time they're shown and kept after (a page once built stays built, as in the Python
@@ -20,6 +21,10 @@ use eframe::egui::{self, Key, Modifiers};
 use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
 use crate::page::{self, Page};
+
+/// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`, less the chain, which no ported page follows yet).
+const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it opened (Ctrl+R): its motion at rest, \
+                            waiting for Start.";
 
 /// What opens a URL: the browser, or a test's recorder.
 pub type Opener = Box<dyn FnMut(&str)>;
@@ -151,7 +156,8 @@ impl Shell {
 
     fn keys_pressed(&mut self, ctx: &egui::Context) {
         let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
-        let (mut step, mut group_step, mut group, mut notes, mut run) = (0i32, 0i32, None, false, false);
+        let (mut step, mut group_step, mut group) = (0i32, 0i32, None);
+        let (mut notes, mut run, mut defaults) = (false, false, false);
         ctx.input_mut(|i| {
             if i.consume_key(ctrl_shift, Key::PageDown) {
                 group_step = 1;
@@ -175,6 +181,7 @@ impl Shell {
             ];
             group = digits.iter().position(|&k| i.consume_key(Modifiers::COMMAND, k));
             notes = i.consume_key(Modifiers::NONE, Key::F1);
+            defaults = i.consume_key(Modifiers::COMMAND, Key::R);
         });
         // Space is a text box's while it has the focus.
         if !ctx.egui_wants_keyboard_input() {
@@ -198,6 +205,9 @@ impl Shell {
         }
         if run {
             self.toggle_run();
+        }
+        if defaults {
+            self.page().defaults();
         }
     }
 
@@ -243,6 +253,14 @@ impl Shell {
             }
             if ui.add_enabled(motion, egui::Button::new("Reset")).clicked() {
                 self.page().reset();
+            }
+            let defaults = self.page().has_defaults();
+            if ui
+                .add_enabled(defaults, egui::Button::new("Defaults"))
+                .on_hover_text(DEFAULTS_TIP)
+                .clicked()
+            {
+                self.page().defaults();
             }
             ui.separator();
             let names: Vec<String> = self.themes.iter().map(|t| t.name.clone()).collect();

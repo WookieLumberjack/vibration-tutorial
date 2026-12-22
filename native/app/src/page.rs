@@ -23,6 +23,15 @@ pub trait Page {
     /// Back to t = 0 at rest, stopped.
     fn reset(&mut self) {}
 
+    /// Whether the page has controls for Defaults to put back.
+    fn has_defaults(&self) -> bool {
+        false
+    }
+
+    /// Defaults (Ctrl+R), as the Python app's `restore_defaults`: the controls back as the page opened (the tab
+    /// the reader is on stays), its motion at rest and waiting for Start, its Things to try back at the prompt.
+    fn defaults(&mut self) {}
+
     /// A frame's step: on by `dt` s of real time, if it's running.
     fn frame(&mut self, _dt: f64) {}
 

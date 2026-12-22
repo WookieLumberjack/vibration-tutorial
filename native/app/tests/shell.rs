@@ -166,6 +166,26 @@ fn pages_folds_the_course_list_away_and_back() {
 }
 
 #[test]
+fn defaults_puts_the_page_back_and_a_placeholder_has_none() {
+    // The page's values coming back is `tests/sdof_page.rs`'s; here, that Ctrl+R and the button reach it.
+    let mut h = harness(None, quiet());
+    h.key_press(egui::Key::Space);
+    h.run_steps(2);
+    h.get_by_label("Pause");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::R);
+    h.run();
+    h.get_by_label("Start");
+    h.key_press(egui::Key::Space);
+    h.run_steps(2);
+    h.get_by_label("Defaults").click();
+    h.run();
+    h.get_by_label("Start");
+    h.get_by_label("Next").click();
+    h.run();
+    assert!(h.get_by_label("Defaults").accesskit_node().is_disabled());
+}
+
+#[test]
 fn the_run_bar_drives_a_pages_motion_and_a_placeholder_has_none() {
     let mut h = harness(None, quiet());
     let second = data::course()[0].pages[1].attr.clone(); // not ported yet: no motion
