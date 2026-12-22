@@ -1,12 +1,14 @@
 //! What the models cost a WebAssembly build: CI builds this for wasm32-unknown-unknown (release) and holds the
 //! `.wasm` to a size budget (`.github/workflows/lint.yml`). It calls the eigensolver, the largest part, and runs
 //! the live mass against friction and then with a Zener arm, so the build keeps the simulator, both kinds of
-//! steps and the arm.
+//! steps and the arm; and a session sweeping, so it keeps the recorder, the phasor fit and the text.
 
 use faer::{Mat, Scale};
 use vib_models::damping_models::Matched;
 use vib_models::live_mass::{Drive, LiveMass, Params};
 use vib_models::rotor::RotatingFrame;
+use vib_models::sdof::SdofTrial;
+use vib_models::sdof_session::SdofSession;
 use vib_models::stepping::Stepper;
 
 fn main() {
@@ -49,5 +51,18 @@ fn main() {
     })
     .expect("a valid arm");
     let more = live.advance(std::hint::black_box(0.5));
-    std::hint::black_box((growth, onset, samples, more, live.x()));
+    let swept = SdofTrial {
+        drive: true,
+        sweep: std::hint::black_box(true),
+        ..SdofTrial::default()
+    };
+    let mut session = SdofSession::new().expect("a session");
+    session.setup(&swept).expect("set up");
+    session.start_sweep(&swept).expect("a sweep");
+    for _ in 0..std::hint::black_box(120) {
+        session.advance(1.0 / 60.0);
+        session.measure(&swept.key());
+    }
+    let clock = session.scrub(0.5, true).clock;
+    std::hint::black_box((growth, onset, samples, more, live.x(), clock));
 }

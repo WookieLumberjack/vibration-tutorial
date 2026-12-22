@@ -13,10 +13,7 @@ use faer::c64;
 use vib_kernels::linalg::{Mat, expm};
 
 use crate::Result;
-
-const TWO_PI: f64 = 2.0 * PI;
-/// ζ this close to 1 is critical (`sdof.CRITICAL_BAND`).
-const CRITICAL_BAND: f64 = 1e-6;
+use crate::oscillator::{Oscillator, TWO_PI};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Model {
@@ -236,7 +233,9 @@ impl Matched {
     /// damping's is the viscous one of the same loss at f_n.
     pub fn free_decay(&self, model: Model, x0: f64, t: &[f64]) -> Result<Vec<f64>> {
         match model {
-            Model::Viscous | Model::Hysteretic => Ok(viscous_decay(self.mass, self.stiffness, self.c(), x0, t)),
+            Model::Viscous | Model::Hysteretic => Ok(Oscillator::new(self.mass, self.stiffness, self.c())?
+                .free_response(x0, 0.0, t)
+                .0),
             Model::Coulomb => Ok(coulomb_decay(self.mass, self.stiffness, self.friction(), x0, t)),
             Model::Zener => {
                 let (k0, k1, tau) = self.zener()?;
@@ -270,26 +269,6 @@ pub struct Loop {
     pub x: Vec<f64>,
     pub force: Vec<f64>,
     pub damping: Vec<f64>,
-}
-
-/// A mass on a spring and a viscous damper released from rest at x0 (`sdof.free_response`'s x).
-fn viscous_decay(m: f64, k: f64, c: f64, x0: f64, t: &[f64]) -> Vec<f64> {
-    let wn = (k / m).sqrt();
-    let z = c / (2.0 * (k * m).sqrt());
-    t.iter()
-        .map(|&t| {
-            if (z - 1.0).abs() < CRITICAL_BAND {
-                x0 * (1.0 + wn * t) * (-wn * t).exp()
-            } else if z < 1.0 {
-                let wd = wn * (1.0 - z * z).sqrt();
-                (-z * wn * t).exp() * x0 * ((wd * t).cos() + z * wn / wd * (wd * t).sin())
-            } else {
-                let r = wn * (z * z - 1.0).sqrt();
-                let (s1, s2) = (-z * wn + r, -z * wn - r);
-                x0 * (s1 * (s2 * t).exp() - s2 * (s1 * t).exp()) / (s1 - s2)
-            }
-        })
-        .collect()
 }
 
 /// A mass on a spring sliding on friction F_f, released from rest at x0, in closed form: each half cycle a swing

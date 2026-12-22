@@ -3,9 +3,11 @@
 //! The kernels crate (`native/kernels`) holds hot loops the Python app calls; this one holds models a front end
 //! other than Qt runs whole, building on them: the chain (`chain`), its input (`forcing`), the step clock
 //! (`stepping`), the chain stepped with its energy ledger and live changes (`simulator`), the Single oscillator's
-//! damping laws matched at f_n (`damping_models`), its mass with a Zener arm (`arm_mass`) and its live mass
-//! (`live_mass`), and Rotor stability's asymmetric shaft (`rotor`). It needs faer for a general real
-//! matrix's complex eigenvalues, which nalgebra lacks.
+//! closed forms (`oscillator`), its damping laws matched at f_n (`damping_models`), its mass with a Zener arm
+//! (`arm_mass`), its live mass (`live_mass`), its state (`sdof`), recorder (`recorder`, on `signals`' phasor fit)
+//! and session (`sdof_session`), the numbers as the pages print them (`text`), and Rotor stability's
+//! asymmetric shaft (`rotor`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -18,9 +20,15 @@ pub mod chain;
 pub mod damping_models;
 pub mod forcing;
 pub mod live_mass;
+pub mod oscillator;
+pub mod recorder;
 pub mod rotor;
+pub mod sdof;
+pub mod sdof_session;
+pub mod signals;
 pub mod simulator;
 pub mod stepping;
+pub mod text;
 
 /// A model's result: a shape mismatch, or a factorization that failed, is an error naming it.
 pub type Result<T> = std::result::Result<T, String>;

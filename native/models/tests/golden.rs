@@ -2,16 +2,23 @@
 //! what they hold): the asymmetric shaft's rotating frame built from the matrices the Python kept, its state
 //! matrix, its growth rate on the Python's grid of speeds, and its onset; and the Single oscillator's three live
 //! runs (plucked, stiffened and driven; plucked against friction, stick–slip; and with a Zener arm, changed,
-//! taken away and put back, then driven), and its damping laws matched at f_n on two oscillators.
+//! taken away and put back, then driven), its damping laws matched at f_n on two oscillators, its two scripted
+//! sessions (plucked and scrubbed; swept, each look of the recorder's), the sweep's frequencies and the
+//! oscillator's closed forms; and the numbers as the pages print them.
 
 use std::path::PathBuf;
 
 use faer::Mat;
 use serde_json::Value;
 use vib_models::damping_models::{Matched, Model};
-use vib_models::live_mass::{COLUMNS, Drive, DriveKind, LiveMass, Params};
+use vib_models::live_mass::{COLUMNS, Drive, DriveKind, LiveMass, Params, Record};
+use vib_models::oscillator::Oscillator;
+use vib_models::recorder::sweep_frequencies;
 use vib_models::rotor::RotatingFrame;
+use vib_models::sdof::SdofTrial;
+use vib_models::sdof_session::SdofSession;
 use vib_models::stepping::Stepper;
+use vib_models::text;
 
 /// RTOL of the largest in an array, as `tests/golden.py` compares.
 const RTOL: f64 = 1e-6;
@@ -131,6 +138,21 @@ fn live_params(v: &Value) -> Params {
     }
 }
 
+/// A record held to the Python's: every `every`th row's time and each column to RTOL of the column's largest.
+fn held_to(record: &Record, out: &Value, name: &str) {
+    let every = out["every"].as_u64().unwrap() as usize;
+    let t = numbers(&out["t"]);
+    assert_eq!(record.len().div_ceil(every), t.len(), "{name}: the samples recorded");
+    let found_t: Vec<f64> = (0..t.len()).map(|i| record.t[i * every]).collect();
+    close(&found_t, &t, &format!("{name}: t"));
+    let rows: Vec<Vec<f64>> = out["columns"].as_array().unwrap().iter().map(numbers).collect();
+    for (c, column) in COLUMNS.iter().enumerate() {
+        let want: Vec<f64> = rows.iter().map(|r| r[c]).collect();
+        let found: Vec<f64> = (0..t.len()).map(|i| record.rows[i * every][c]).collect();
+        close(&found, &want, &format!("{name}: {column}"));
+    }
+}
+
 /// A live run of the Single oscillator (`tests/golden.py`'s steps), its record held to the Python's: every
 /// `every`th row's time and each column to RTOL of the column's largest.
 fn live_run(name: &str) -> LiveMass {
@@ -162,22 +184,7 @@ fn live_run(name: &str) -> LiveMass {
             panic!("unknown step {step}");
         }
     }
-    let out = &case["outputs"];
-    let every = out["every"].as_u64().unwrap() as usize;
-    let t = numbers(&out["t"]);
-    assert_eq!(
-        live.record.len().div_ceil(every),
-        t.len(),
-        "{name}: the samples recorded"
-    );
-    let found_t: Vec<f64> = (0..t.len()).map(|i| live.record.t[i * every]).collect();
-    close(&found_t, &t, &format!("{name}: t"));
-    let rows: Vec<Vec<f64>> = out["columns"].as_array().unwrap().iter().map(numbers).collect();
-    for (c, column) in COLUMNS.iter().enumerate() {
-        let want: Vec<f64> = rows.iter().map(|r| r[c]).collect();
-        let found: Vec<f64> = (0..t.len()).map(|i| live.record.rows[i * every][c]).collect();
-        close(&found, &want, &format!("{name}: {column}"));
-    }
+    held_to(&live.record, &case["outputs"], name);
     live
 }
 
@@ -256,5 +263,245 @@ fn the_matched_laws_are_the_pythons() {
             let x = m.free_decay(model, 2.0 * m.amplitude(), &t).unwrap();
             close(&x, &numbers(&w["free_decay"]), &what("free decay"));
         }
+    }
+}
+
+fn kind(v: &Value) -> DriveKind {
+    if v == 0 { DriveKind::Force } else { DriveKind::Unbalance }
+}
+
+/// An `SdofTrial` as the fixtures keep one (its prediction left to the page).
+fn trial(v: &Value) -> SdofTrial {
+    let model = match v["model"].as_str().unwrap() {
+        "VISCOUS" => Model::Viscous,
+        "HYSTERETIC" => Model::Hysteretic,
+        "COULOMB" => Model::Coulomb,
+        "ZENER" => Model::Zener,
+        m => panic!("no law {m}"),
+    };
+    SdofTrial {
+        name: v["name"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap().into(),
+        mass: number(&v["mass"]),
+        stiffness: number(&v["stiffness"]),
+        damping: number(&v["damping"]),
+        model,
+        friction_mm: number(&v["friction_mm"]),
+        relax: number(&v["relax"]),
+        ghost: v["ghost"].as_bool().unwrap(),
+        x0_mm: number(&v["x0_mm"]),
+        drive: v["drive"].as_bool().unwrap(),
+        kind: kind(&v["kind"]),
+        amplitude: number(&v["amplitude"]),
+        freq_hz: number(&v["freq_hz"]),
+        tune: v["tune"].as_bool().unwrap(),
+        sweep: v["sweep"].as_bool().unwrap(),
+        sweep_from: number(&v["sweep_from"]),
+        sweep_to: number(&v["sweep_to"]),
+        sweep_points: v["sweep_points"].as_u64().unwrap() as usize,
+        damping_only: v["damping_only"].as_bool().unwrap(),
+        tab: v["tab"].as_u64().unwrap() as usize,
+    }
+}
+
+fn near(found: f64, want: f64, what: &str) {
+    assert!(
+        (found - want).abs() <= RTOL * want.abs().max(1e-12),
+        "{what}: {found} against {want}"
+    );
+}
+
+#[test]
+fn the_plucked_session_is_the_pythons() {
+    let case = &fixture("sdof")["cases"]["session, plucked"];
+    let (inputs, out) = (&case["inputs"], &case["outputs"]);
+    let frame = 1.0 / 60.0;
+    let frames = numbers(&inputs["frames"]);
+    let mut s = SdofSession::new().unwrap();
+    assert_eq!(s.setup(&trial(&inputs["state"])).unwrap(), out["go"].as_bool().unwrap());
+    for _ in 0..frames[0] as usize {
+        s.advance(frame);
+    }
+    s.push(&trial(&inputs["changed"])).unwrap();
+    s.handled();
+    let x = s.grab();
+    near(x, number(&out["grabbed"]), "grabbed");
+    s.pull(x + number(&inputs["pull"]));
+    s.let_go();
+    for _ in 0..frames[1] as usize {
+        s.advance(frame);
+    }
+    near(s.handled_at.unwrap(), number(&out["handled_at"]), "handled_at");
+    held_to(&s.live.record, &out["live"], "the mass");
+    close(s.live.edits(), &numbers(&out["live"]["edits"]), "edits");
+    held_to(&s.ghost.record, &out["ghost"], "the ghost");
+    let view = s.scrub(number(&inputs["scrub"]), true);
+    let want = &out["scrub"];
+    for (found, name) in [(view.x, "x"), (view.v, "v"), (view.f, "f"), (view.swing, "swing")] {
+        near(found, number(&want[name]), name);
+    }
+    near(view.ghost.unwrap(), number(&want["ghost"]), "ghost");
+    assert_eq!(view.clock, want["clock"].as_str().unwrap());
+}
+
+#[test]
+fn the_swept_session_is_the_pythons() {
+    let case = &fixture("sdof")["cases"]["session, swept"];
+    let (inputs, out) = (&case["inputs"], &case["outputs"]);
+    let frame = number(&inputs["frame"]);
+    let swept = trial(&inputs["state"]);
+    let mut s = SdofSession::new().unwrap();
+    s.setup(&swept).unwrap();
+    let mut state = SdofTrial {
+        freq_hz: s.start_sweep(&swept).unwrap().unwrap(),
+        ..swept
+    };
+    s.push(&state).unwrap();
+    let mut looks = Vec::new();
+    for frame_no in 0..6000 {
+        s.advance(frame);
+        let Some(m) = s.measure(&state.key()) else {
+            continue;
+        };
+        looks.push((frame_no, m.next_hz, m.ended));
+        if m.ended {
+            break;
+        }
+        state.freq_hz = m.next_hz.unwrap();
+        s.push(&state).unwrap();
+    }
+    let want = out["looks"].as_array().unwrap();
+    assert_eq!(looks.len(), want.len(), "the looks that landed");
+    for ((frame_no, next, ended), w) in looks.iter().zip(want) {
+        assert_eq!(*frame_no as u64, w["frame"].as_u64().unwrap(), "a look's frame");
+        assert_eq!(*ended, w["ended"].as_bool().unwrap());
+        match next {
+            Some(f) => near(*f, number(&w["next_hz"]), "next_hz"),
+            None => assert!(w["next_hz"].is_null()),
+        }
+    }
+    let points = out["points"].as_array().unwrap();
+    assert_eq!(s.recorder.points.len(), points.len());
+    for (p, w) in s.recorder.points.iter().zip(points) {
+        near(p.freq_hz, number(&w[0]), "a point's frequency");
+        let (re, im) = (number(&w[1]["re"]), number(&w[1]["im"]));
+        let scale = re.hypot(im);
+        assert!((p.response.re - re).abs() <= 1e-5 * scale && (p.response.im - im).abs() <= 1e-5 * scale);
+    }
+    near(Stepper::t(&s.live), number(&out["t"]), "t");
+}
+
+#[test]
+fn the_sweeps_frequencies_are_the_pythons() {
+    let case = &fixture("sdof")["cases"]["sweep_frequencies"];
+    for (call, want) in case["inputs"]["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(case["outputs"].as_array().unwrap())
+    {
+        let a = numbers(call);
+        let found = sweep_frequencies(a[0], a[1], a[2] as usize, a[3], a[4]);
+        close(&found, &numbers(want), &format!("sweep_frequencies{a:?}"));
+    }
+}
+
+#[test]
+fn the_oscillators_closed_forms_are_the_pythons() {
+    let case = &fixture("sdof")["cases"]["oscillators"];
+    let t = numbers(&case["inputs"]["t"]);
+    for (o, want) in case["inputs"]["oscillators"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(case["outputs"].as_array().unwrap())
+    {
+        let o = Oscillator::new(number(&o["mass"]), number(&o["stiffness"]), number(&o["damping"])).unwrap();
+        let what = format!("{o:?}");
+        for (found, name) in [
+            (o.natural_hz(), "natural_hz"),
+            (o.critical(), "critical"),
+            (o.zeta(), "zeta"),
+            (o.damped_hz(), "damped_hz"),
+            (o.time_constant(), "time_constant"),
+            (o.log_decrement(), "log_decrement"),
+        ] {
+            let w = number(&want[name]);
+            if w.is_finite() {
+                near(found, w, &format!("{what}: {name}"));
+            } else {
+                assert_eq!(found, w, "{what}: {name}");
+            }
+        }
+        let (re, im) = complex(&want["poles"]);
+        let poles = o.poles();
+        close(&poles.map(|p| p.re), &re, &format!("{what}: poles"));
+        close(&poles.map(|p| p.im), &im, &format!("{what}: poles"));
+        match o.peak_hz() {
+            Some(f) => near(f, number(&want["peak_hz"]), "peak_hz"),
+            None => assert!(want["peak_hz"].is_null()),
+        }
+        match o.half_power_hz() {
+            Some((lo, hi)) => close(&[lo, hi], &numbers(&want["half_power_hz"]), "half_power_hz"),
+            None => assert!(want["half_power_hz"].is_null()),
+        }
+        let grid = o.frequency_grid(0.05, 5.0, 60);
+        close(&grid, &numbers(&want["grid"]), &format!("{what}: grid"));
+        let h = o.receptance(&grid);
+        let (re, im) = complex(&want["receptance"]);
+        close(
+            &h.iter().map(|h| h.re).collect::<Vec<_>>(),
+            &re,
+            &format!("{what}: receptance"),
+        );
+        close(
+            &h.iter().map(|h| h.im).collect::<Vec<_>>(),
+            &im,
+            &format!("{what}: receptance"),
+        );
+        let (x, v) = o.free_response(0.01, -0.2, &t);
+        let xv = want["free_response"].as_array().unwrap();
+        close(&x, &numbers(&xv[0]), &format!("{what}: x"));
+        close(&v, &numbers(&xv[1]), &format!("{what}: v"));
+    }
+}
+
+#[test]
+fn numbers_print_as_the_pythons_do() {
+    let table = &fixture("text")["cases"]["table"]["outputs"];
+    for row in table.as_array().unwrap() {
+        let v = number(&row["value"]);
+        let strings = |k: &str| -> Vec<String> {
+            row[k]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|s| s.as_str().unwrap().to_string())
+                .collect()
+        };
+        let found: Vec<String> = [1, 2, 3, 4, 6].iter().map(|d| text::number(v, *d)).collect();
+        assert_eq!(found, strings("number"), "number({v})");
+        assert_eq!(
+            text::number_with(v, 3, true, false),
+            row["zeros"].as_str().unwrap(),
+            "zeros {v}"
+        );
+        assert_eq!(
+            text::number_with(v, 3, false, true),
+            row["plus"].as_str().unwrap(),
+            "plus {v}"
+        );
+        let fmts = [
+            text::fmt(v, "m"),
+            text::fmt_with(v, "N", 4, "M", "µ", false),
+            text::fmt_with(v, "Hz", 3, "", "", true),
+        ];
+        assert_eq!(fmts.to_vec(), strings("fmt"), "fmt({v})");
+        assert_eq!(text::plain(v, "dB", 3), row["plain"].as_str().unwrap(), "plain({v})");
+        if v.is_finite() {
+            let fixed: Vec<String> = [0, 2, 5].iter().map(|d| text::fixed(v, *d)).collect();
+            assert_eq!(fixed, strings("fixed"), "fixed({v})");
+        }
+        assert_eq!(text::entry(v, 1e8, 4), row["entry"].as_str().unwrap(), "entry({v})");
     }
 }
