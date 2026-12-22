@@ -10,7 +10,9 @@
 //! SciPy routines) and the numbers as the pages print them (`text`); and Rotor stability's
 //! rotors: the Jeffcott rotor with a massless shaft (`rotor_system`, its oil films `fluid_bearing`), its whirl
 //! modes, Campbell diagram, onset and presets (`rotor_modes`), its time response (`rotor_simulator`), the live
-//! rotor (`live_rotor`, its spectra `rotor_waterfall`) and the asymmetric shaft's rotating frame (`rotor`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! rotor (`live_rotor`, its spectra `rotor_waterfall`), Rotor stability's state, views and session
+//! (`stability_trials`, `stability`, `stability_session`, with the Jeffcott page's body and free-body diagram,
+//! `jeffcott`) and the asymmetric shaft's rotating frame (`rotor`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -27,6 +29,7 @@ pub mod fluid_bearing;
 pub mod forcing;
 pub mod free_body;
 pub mod grips;
+pub mod jeffcott;
 pub mod live_mass;
 pub mod live_rotor;
 pub mod live_run;
@@ -45,6 +48,9 @@ pub mod sdof_problems;
 pub mod sdof_session;
 pub mod signals;
 pub mod simulator;
+pub mod stability;
+pub mod stability_session;
+pub mod stability_trials;
 pub mod stepping;
 pub mod text;
 

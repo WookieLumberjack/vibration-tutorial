@@ -3,7 +3,8 @@
 //! force an `Arrow` (its name, its label with its size, its value in newtons, + along the body's positive way, its
 //! color a theme role's name), and the net force, the mass times its acceleration. A force of zero is still listed,
 //! so the arrows keep their places. `ArrowScale` sizes the arrows to the largest force of the last `SHRINK_AFTER`
-//! seconds. A body in the plane (outlines, moments) comes with the pages that need it.
+//! seconds. A body in the plane carries its forces where they act and their ways (`force`), drawn on its `Outline`
+//! (Rotor stability's disk cut free); moments come with the pages that need them.
 
 use std::collections::VecDeque;
 
@@ -20,13 +21,36 @@ pub struct Arrow {
     pub role: String,   // its color, a theme role's name
     pub symbol: String, // its symbol alone, short enough to write on the body
     pub unit: String,
+    pub at: Option<(f64, f64)>,        // in the plane: where it acts (the diagram's units)
+    pub direction: Option<(f64, f64)>, // in the plane: its way, a unit vector
+}
+
+/// A body drawn as it is, in the diagram's units (about 1.2 across, centered on 0) (`Outline`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Outline {
+    pub lines: Vec<[f64; 4]>,   // strings and stubs of rods (x₀, y₀, x₁, y₁)
+    pub circles: Vec<[f64; 3]>, // bobs and disks (x, y, r)
+    pub pins: Vec<(f64, f64)>,  // pivots
+    pub role: String,           // the body's color, a theme role's name
+}
+
+impl Default for Outline {
+    fn default() -> Self {
+        Self {
+            lines: Vec::new(),
+            circles: Vec::new(),
+            pins: Vec::new(),
+            role: "mass.0".into(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FreeBody {
     pub arrows: Vec<Arrow>,
-    pub net: Arrow, // the sum of the forces: the mass times its acceleration
-    pub scale: f64, // display units a newton
+    pub net: Arrow,               // the sum of the forces: the mass times its acceleration
+    pub scale: f64,               // display units a newton
+    pub outline: Option<Outline>, // in the plane: the body drawn as it is, its arrows where they act
 }
 
 impl FreeBody {
@@ -87,6 +111,28 @@ pub fn arrow(name: &str, symbol: &str, value: f64, role: &str, short: Option<&st
         role: role.into(),
         symbol: short.unwrap_or(symbol).into(),
         unit: "N".into(),
+        at: None,
+        direction: None,
+    }
+}
+
+/// A force in the plane, (x, y) in newtons, acting at `at`: its size and its way (`force`).
+pub fn force(name: &str, symbol: &str, vector: (f64, f64), at: (f64, f64), role: &str) -> Arrow {
+    let size = vector.0.hypot(vector.1);
+    let way = if size > 0.0 {
+        (vector.0 / size, vector.1 / size)
+    } else {
+        (0.0, 0.0)
+    };
+    Arrow {
+        name: name.into(),
+        label: format!("{symbol} = {}", fmt(size, "N")),
+        value: size,
+        role: role.into(),
+        symbol: symbol.into(),
+        unit: "N".into(),
+        at: Some(at),
+        direction: Some(way),
     }
 }
 
@@ -138,7 +184,12 @@ pub fn one_mass(
         None if largest > 0.0 => 1.0 / largest,
         None => 0.0,
     };
-    FreeBody { arrows, net, scale: s }
+    FreeBody {
+        arrows,
+        net,
+        scale: s,
+        outline: None,
+    }
 }
 
 /// An exactly rounded sum (Python's `math.fsum`), by Shewchuk's partials.

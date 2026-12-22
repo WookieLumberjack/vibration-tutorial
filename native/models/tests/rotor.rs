@@ -441,3 +441,341 @@ fn the_live_runs_are_the_pythons() {
         }
     }
 }
+
+/// A Rotor stability state from its plain JSON (`StabilityTrial`).
+fn setup(v: &Value) -> vib_models::stability_trials::StabilityTrial {
+    let o = |k: &str| opt(&v[k]).map(number);
+    vib_models::stability_trials::StabilityTrial {
+        name: v["name"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap().into(),
+        preset: v["preset"].as_str().unwrap().into(),
+        length: o("length"),
+        diameter: o("diameter"),
+        position: o("position"),
+        disc_mass: o("disc_mass"),
+        internal_damping: o("internal_damping"),
+        kx: o("kx"),
+        ky: o("ky"),
+        cx: o("cx"),
+        target_rpm: o("target_rpm"),
+        top_rpm: o("top_rpm"),
+        rotor: opt(&v["rotor"]).map(system),
+        seal_c: o("seal_c"),
+        seal_swirl: o("seal_swirl"),
+        seal_kxy: o("seal_kxy"),
+        swirl: o("swirl"),
+        element: v["element"].as_u64().unwrap() as usize,
+        tab: v["tab"].as_u64().unwrap() as usize,
+        theory: v["theory"].as_bool().unwrap(),
+        log: v["log"].as_bool().unwrap(),
+        playback: v["playback"].as_u64().unwrap() as usize,
+        ramp: number(&v["ramp"]),
+    }
+}
+
+/// The two rotors alike, field by field, their numbers to the fixture's 10 digits.
+fn same_system(found: &RotorSystem, want: &Value, what: &str) {
+    let w = system(want);
+    // Their printed forms: the same words, and each number within 1e-9 of its size.
+    let split = |r: &RotorSystem| {
+        let text = format!("{r:?}");
+        let mut words = String::new();
+        let mut numbers = Vec::new();
+        for token in text.split([' ', ',', '(', ')', '{', '}']) {
+            match token.parse::<f64>() {
+                Ok(x) => numbers.push(x),
+                Err(_) => words.push_str(token),
+            }
+        }
+        (words, numbers)
+    };
+    let ((fw, fnum), (ww, wnum)) = (split(found), split(&w));
+    assert_eq!(fw, ww, "{what}: the rotor's fields");
+    for (a, b) in fnum.iter().zip(&wnum) {
+        assert!(
+            (a - b).abs() <= 1e-9 * b.abs().max(1e-12),
+            "{what}: {a} against {b}\n{found:?}\n{w:?}"
+        );
+    }
+}
+
+fn rows(v: &Value) -> Vec<Vec<f64>> {
+    v.as_array().unwrap().iter().map(flat).collect()
+}
+
+fn pair(v: &Value) -> Option<(f64, f64)> {
+    opt(v).map(|p| (number(&p[0]), number(&p[1])))
+}
+
+#[test]
+fn rotor_stabilitys_trials_are_the_pythons() {
+    let fx = fixture("stability");
+    for t in fx["trials"].as_array().unwrap() {
+        let s = setup(&t["setup"]);
+        same_system(&s.system(), &t["system"], &s.name);
+        close(
+            &[s.running_rpm(), s.top()],
+            &[number(&t["running_rpm"]), number(&t["top"])],
+            &s.name,
+        );
+    }
+    for p in fx["presets"].as_array().unwrap() {
+        let s = vib_models::stability_trials::StabilityTrial {
+            preset: p["preset"].as_str().unwrap().into(),
+            ..Default::default()
+        };
+        same_system(&s.system(), &p["system"], &s.preset);
+        close(&[s.top()], &[number(&p["top"])], &s.preset);
+    }
+}
+
+/// Every panel at a checkpoint against the Python's (`_stability_views`).
+fn views_match(
+    session: &vib_models::stability_session::StabilitySession,
+    scale: &mut vib_models::free_body::ArrowScale,
+    want: &Value,
+    what: &str,
+) {
+    use vib_models::{jeffcott, stability};
+    let live = &session.live;
+    let top = session.loaded.top();
+    close(&[live.t()], &[number(&want["t"])], &format!("{what}: t"));
+    let sv = stability::stability(live, top, true).unwrap();
+    let w = &want["stability"];
+    close(&sv.rpm, &flat(&w["rpm"]), &format!("{what}: points' rpm"));
+    close(&sv.zeta, &flat(&w["zeta"]), &format!("{what}: points' ζ"));
+    close(&sv.hz, &flat(&w["hz"]), &format!("{what}: points' Hz"));
+    let stale: Vec<bool> = w["stale"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b.as_bool().unwrap())
+        .collect();
+    assert_eq!(sv.stale, stale, "{what}: stale");
+    close(
+        &sv.theory_rpm,
+        &flat(&w["theory_rpm"]),
+        &format!("{what}: theory's rpm"),
+    );
+    let theory = rows(&w["theory_zeta"]);
+    assert_eq!(sv.theory_zeta.len(), theory.len(), "{what}: theory's speeds");
+    for (i, (f, t)) in sv.theory_zeta.iter().zip(&theory).enumerate() {
+        // NaN where a speed has fewer modes, on both sides
+        let gaps = |v: &[f64]| v.iter().map(|z| z.is_nan()).collect::<Vec<_>>();
+        assert_eq!(gaps(f), gaps(t), "{what}: theory's curves at speed {i}");
+        let keep = |v: &[f64]| v.iter().map(|z| if z.is_nan() { 0.0 } else { *z }).collect::<Vec<_>>();
+        whirl_close(&keep(f), &keep(t), &format!("{what}: theory's ζ at speed {i}"));
+    }
+    let forward: Vec<bool> = w["theory_forward"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b.as_bool().unwrap())
+        .collect();
+    assert_eq!(sv.theory_forward, forward, "{what}: theory's ways");
+    for (f, key) in [(sv.onset, "onset"), (sv.stable_again, "stable_again")] {
+        match (f, opt(&w[key])) {
+            (None, None) => {}
+            (Some(f), Some(v)) => assert!((f - number(v)).abs() < 1e-3 * number(v).max(1.0), "{what}: {key}"),
+            other => panic!("{what}: {key} {other:?}"),
+        }
+    }
+    assert_eq!(
+        stability::readout(live),
+        want["readout"].as_str().unwrap(),
+        "{what}: readout"
+    );
+    assert_eq!(
+        session.clock(0.5 * live.t()),
+        want["clock"].as_str().unwrap(),
+        "{what}: clock"
+    );
+    assert_eq!(
+        session.context(&session.loaded.preset),
+        want["context"].as_str().unwrap(),
+        "{what}: context"
+    );
+    for (log, key) in [(true, "waterfall_log"), (false, "waterfall_linear")] {
+        let wv = stability::waterfall(live, top, log);
+        let w = &want[key];
+        close(&wv.hz, &flat(&w["hz"]), &format!("{what}: {key} Hz"));
+        close(&wv.rpm, &flat(&w["rpm"]), &format!("{what}: {key} rpm"));
+        close(&wv.t, &flat(&w["t"]), &format!("{what}: {key} t"));
+        assert_eq!(wv.t.len() as u64, w["lines"].as_u64().unwrap(), "{what}: {key} lines");
+        let n = wv.amps.len();
+        for (f, t) in wv.amps[n.saturating_sub(3)..].iter().zip(rows(&w["amps"])) {
+            close(f, &t, &format!("{what}: {key} amps"));
+        }
+        for (f, t) in wv.heights[n.saturating_sub(3)..].iter().zip(rows(&w["heights"])) {
+            close(f, &t, &format!("{what}: {key} heights"));
+        }
+        close(&[wv.reach], &[number(&w["reach"])], &format!("{what}: {key} reach"));
+        match (wv.tallest, pair(&w["tallest"])) {
+            (None, None) => {}
+            (Some(a), Some(b)) => close(&[a.0, a.1], &[b.0, b.1], &format!("{what}: {key} tallest")),
+            other => panic!("{what}: {key} tallest {other:?}"),
+        }
+    }
+    for (name, at) in [("now", None), ("back", Some(0.6 * live.t()))] {
+        let b = jeffcott::body(live, at);
+        let w = &want[format!("body_{name}").as_str()];
+        close(&b.q, &flat(&w["q"]), &format!("{what}: body {name} q"));
+        close(
+            &[b.phase, b.peak, b.rpm],
+            &[&w["phase"], &w["peak"], &w["rpm"]].map(number),
+            &format!("{what}: body"),
+        );
+        assert_eq!(
+            b.trails[0].len() as u64,
+            w["trail_rows"].as_u64().unwrap(),
+            "{what}: trail rows"
+        );
+        for (tr, wt) in b.trails.iter().zip(w["trails"].as_array().unwrap()) {
+            let f: Vec<f64> = tr.iter().step_by(10).flat_map(|(x, y)| [*x, *y]).collect();
+            close(&f, &flat(wt), &format!("{what}: trail"));
+        }
+        let fb = jeffcott::free_body(live, if at.is_none() { Some(&mut *scale) } else { None }, at);
+        let w = &want[format!("free_body_{name}").as_str()];
+        let arrows = w["arrows"].as_array().unwrap();
+        assert_eq!(fb.arrows.len(), arrows.len(), "{what}: arrows");
+        let forces = |a: &vib_models::free_body::Arrow| {
+            let d = a.direction.unwrap();
+            [a.value * d.0, a.value * d.1]
+        };
+        let found: Vec<f64> = fb.arrows.iter().chain([&fb.net]).flat_map(forces).collect();
+        let kept: Vec<f64> = arrows
+            .iter()
+            .chain([&w["net"]])
+            .flat_map(|a| {
+                let v = number(&a["value"]);
+                let d = flat(&a["direction"]);
+                [v * d[0], v * d[1]]
+            })
+            .collect();
+        close(&found, &kept, &format!("{what}: forces {name}"));
+        for (a, wa) in fb.arrows.iter().zip(arrows) {
+            assert_eq!(a.name, wa["name"].as_str().unwrap());
+            assert_eq!(a.role, wa["role"].as_str().unwrap());
+        }
+        close(
+            &[fb.scale],
+            &[number(&w["scale"])],
+            &format!("{what}: arrows' scale {name}"),
+        );
+        let o = fb.outline.as_ref().unwrap();
+        let wo = &w["outline"];
+        close(&o.lines.concat(), &flat(&wo["lines"]), &format!("{what}: the mark"));
+        close(
+            &o.circles.concat(),
+            &flat(&wo["circles"]),
+            &format!("{what}: the disk and heavy spot"),
+        );
+        let pins: Vec<f64> = o.pins.iter().flat_map(|p| [p.0, p.1]).collect();
+        close(&pins, &flat(&wo["pins"]), &format!("{what}: the axis"));
+    }
+    let st = jeffcott::strip(live, 5.0);
+    let w = &want["strip"];
+    assert_eq!(st.t.len() as u64, w["rows"].as_u64().unwrap(), "{what}: strip rows");
+    let every = |v: &[f64]| v.iter().step_by(10).copied().collect::<Vec<_>>();
+    for (f, key) in [(&st.t, "t"), (&st.x, "x"), (&st.y, "y"), (&st.rpm, "rpm")] {
+        close(&every(f), &flat(&w[key]), &format!("{what}: strip {key}"));
+    }
+    close(&st.edits, &flat(&w["edits"]), &format!("{what}: strip edits"));
+    let s = &session.system;
+    for (e, (boxes, edits)) in want["boxes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(want["edited"].as_array().unwrap())
+        .enumerate()
+    {
+        let found = stability::element_boxes(s, e);
+        let boxes = boxes.as_array().unwrap();
+        assert_eq!(found.len(), boxes.len(), "{what}: part {e}'s boxes");
+        for (i, (b, wb)) in found.iter().zip(boxes).enumerate() {
+            assert_eq!(b.label, wb["label"].as_str().unwrap());
+            assert_eq!(b.unit, wb["unit"].as_str().unwrap());
+            assert_eq!(b.decimals as u64, wb["decimals"].as_u64().unwrap());
+            let nums = [b.value, b.scale, b.low, b.high];
+            close(
+                &nums,
+                &[&wb["value"], &wb["scale"], &wb["low"], &wb["high"]].map(number),
+                &format!("{what}: box"),
+            );
+            same_system(
+                &stability::edited(s, e, i, 1.5 * b.value + 0.25),
+                &edits[i],
+                &format!("{what}: edited {e} {i}"),
+            );
+        }
+    }
+    let h = jeffcott::hand_force(s, c64::new(0.3, -0.2));
+    close(
+        &[h.re, h.im],
+        &[number(&want["hand"]["re"]), number(&want["hand"]["im"])],
+        &format!("{what}: hand"),
+    );
+}
+
+#[test]
+fn rotor_stabilitys_views_and_session_are_the_pythons() {
+    use vib_models::stability_session::StabilitySession;
+    let fx = fixture("stability");
+    let trials: Vec<_> = fx["trials"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| setup(&t["setup"]))
+        .collect();
+    for (name, c) in fx["sessions"].as_object().unwrap() {
+        let first = trials[c["trial"].as_u64().unwrap() as usize].clone();
+        let mut session = StabilitySession::new(first.clone()).unwrap();
+        let mut state = session.load(first).unwrap();
+        let mut scale = vib_models::free_body::ArrowScale::new(0.9);
+        let checkpoints = c["checkpoints"].as_array().unwrap();
+        let mut next = 0;
+        for step in c["script"].as_array().unwrap() {
+            if let Some(frames) = step.as_u64() {
+                for _ in 0..frames {
+                    session.advance(1.0 / 60.0).unwrap();
+                }
+                views_match(&session, &mut scale, &checkpoints[next], &format!("{name} @{next}"));
+                next += 1;
+                continue;
+            }
+            match step[0].as_str().unwrap() {
+                "tap" => session.tap(),
+                "edit" => {
+                    let i = |k: usize| step[k].as_u64().unwrap() as usize;
+                    session.edit(i(1), i(2), number(&step[3])).unwrap();
+                }
+                "push" => session.push(number(&step[1]), number(&step[2])),
+                "let_go" => session.let_go(),
+                "preset" => {
+                    let changed = vib_models::stability_trials::StabilityTrial {
+                        preset: step[1].as_str().unwrap().into(),
+                        ..state.clone()
+                    };
+                    state = session.preset(&changed).unwrap();
+                }
+                "speed" => {
+                    state.target_rpm = Some(number(&step[1]));
+                    session.set_speed(&state);
+                }
+                "restart" => assert!(session.resume(&state).unwrap(), "{name}: tripped"),
+                other => panic!("a step {other}"),
+            }
+        }
+        match (session.handled_at, opt(&c["handled_at"])) {
+            (None, None) => {}
+            (Some(a), Some(b)) => close(&[a], &[number(b)], &format!("{name}: handled at")),
+            other => panic!("{name}: handled at {other:?}"),
+        }
+        let rotor = session.state(&session.blank()).rotor;
+        match (rotor, opt(&c["state_rotor"])) {
+            (None, None) => {}
+            (Some(r), Some(w)) => same_system(&r, w, &format!("{name}: the state's rotor")),
+            other => panic!("{name}: the state's rotor {other:?}"),
+        }
+    }
+}

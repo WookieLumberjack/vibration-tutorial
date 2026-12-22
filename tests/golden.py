@@ -34,6 +34,9 @@ The cases:
 - `rotor_live`: Rotor stability's live rotor (`_live_scripts`), run by a script of frames, taps, pushes, speeds
   and live changes through each of the simulator's paths (linear, an asymmetric shaft's split steps, a ring's rub,
   oil films' whole force): its record, its rings' decays, the trip and its waterfall's last blocks.
+- `stability`: Rotor stability's state (each trial's and preset's rotor), and its views and session through
+  scripted sessions (a trial loaded, taps, a box changed, a push, a preset changed, the speed, the trip and the
+  restart), every panel at each checkpoint.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -714,6 +717,167 @@ def rotor_live() -> dict:
     }
 
 
+def _stability_views(session, scale) -> dict:
+    """Every Rotor stability panel at this moment of a session (`view_models/stability.py`, `jeffcott.py`)."""
+    from vib_tutorial.view_models import jeffcott as body_view
+    from vib_tutorial.view_models import stability as view
+
+    live = session.live
+    top = session.loaded.top()
+    sv = view.stability(live, top, True)
+    out = {
+        "t": live.t,
+        "stability": {
+            "rpm": plain(sv.rpm),
+            "zeta": plain(sv.zeta),
+            "hz": plain(sv.hz),
+            "stale": [bool(x) for x in sv.stale],
+            "theory_rpm": plain(sv.theory_rpm),
+            "theory_zeta": plain(sv.theory_zeta),
+            "theory_forward": [bool(x) for x in sv.theory_forward[0]] if sv.theory_forward.size else [],
+            "onset": sv.onset,
+            "stable_again": sv.stable_again,
+        },
+        "readout": view.readout(live),
+        "clock": session.clock(0.5 * live.t),
+        "context": session.context(session.loaded.preset),
+    }
+    for log in (True, False):
+        wv = view.waterfall(live, top, log)
+        out["waterfall_log" if log else "waterfall_linear"] = {
+            "hz": plain(wv.hz),
+            "rpm": plain(wv.rpm),
+            "t": plain(wv.t),
+            "amps": plain(wv.amps[-3:]),
+            "heights": plain(wv.heights[-3:]),
+            "lines": len(wv.t),
+            "reach": wv.reach,
+            "tallest": plain(wv.tallest),
+        }
+    for name, at in (("now", None), ("back", 0.6 * live.t)):
+        b = body_view.body(live, at)
+        fb = body_view.free_body(live, scale if at is None else None, at)
+        out[f"body_{name}"] = {
+            "q": plain(b.q[:8]),
+            "phase": b.phase,
+            "trails": [plain(tr[::EVERY]) for tr in b.trails],
+            "trail_rows": len(b.trails[0]),
+            "peak": b.peak,
+            "rpm": b.rpm,
+        }
+        out[f"free_body_{name}"] = {
+            "arrows": [
+                {"name": a.name, "label": a.label, "value": a.value, "role": a.role, "direction": plain(a.direction)}
+                for a in fb.arrows
+            ],
+            "net": {"label": fb.net.label, "value": fb.net.value, "direction": plain(fb.net.direction)},
+            "scale": fb.scale,
+            "outline": plain(fb.outline),
+        }
+    st = body_view.strip(live, 5.0)
+    out["strip"] = {
+        "rows": len(st.t),
+        "t": plain(st.t[::EVERY]),
+        "x": plain(st.x[::EVERY]),
+        "y": plain(st.y[::EVERY]),
+        "rpm": plain(st.rpm[::EVERY]),
+        "edits": plain(st.edits),
+    }
+    s = session.system
+    out["boxes"] = [
+        [
+            {
+                "label": b.label,
+                "unit": b.unit,
+                "value": b.value,
+                "scale": b.scale,
+                "low": b.low,
+                "high": b.high,
+                "decimals": b.decimals,
+            }
+            for b in view.element_boxes(s, e)
+        ]
+        for e in range(len(view.element_names(s)))
+    ]
+    out["edited"] = [
+        [plain(view.edited(s, e, i, 1.5 * b.value + 0.25)) for i, b in enumerate(view.element_boxes(s, e))]
+        for e in range(len(view.element_names(s)))
+    ]
+    out["hand"] = plain(body_view.hand_force(s, complex(0.3, -0.2)))
+    return out
+
+
+def stability() -> dict:
+    """Rotor stability's views through scripted sessions (`view_models/stability_session.py`): each trial's state
+    and rotor, then sessions that load a trial, run, tap, change a box, push, trip and restart, every panel taken
+    at each checkpoint."""
+    from vib_tutorial.course import stability_trials as st
+    from vib_tutorial.view_models.free_body import ArrowScale
+    from vib_tutorial.view_models.stability_session import StabilitySession
+
+    trials = [
+        {"setup": plain(t), "system": plain(t.system()), "running_rpm": t.running_rpm(), "top": t.top()}
+        for t in st.TRIALS
+    ]
+    presets = [
+        {"preset": p, "system": plain(st.StabilityTrial(preset=p).system()), "top": st.StabilityTrial(preset=p).top()}
+        for p in st.PRESETS
+    ]
+    scripts = {
+        "Internal damping: tapped, a box changed, pushed": (
+            0,
+            [("speed", 300.0), 120, ("tap",), 70, ("edit", 1, 1, 80.0), 20, ("push", 0.3, 0.1), 15, ("let_go",), 70],
+        ),
+        "A seal's swirl: a preset changed, the speed": (2, [60, ("preset", st.OIL_WHIRL), 90, ("speed", 2000.0), 50]),
+        "A shaft stiffer one way: to the trip and restarted": (4, [400, ("restart",), 30]),
+        "Partial rub": (5, [130]),
+    }
+    sessions = {}
+    for name, (index, script) in scripts.items():
+        session = StabilitySession(st.TRIALS[index])
+        state = session.load(st.TRIALS[index])
+        scale = ArrowScale(0.9)
+        checkpoints = []
+        steps = []
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    session.advance(1 / 60)
+                checkpoints.append(_stability_views(session, scale))
+                steps.append(step)
+                continue
+            steps.append(list(step))
+            if step[0] == "tap":
+                session.tap()
+            elif step[0] == "edit":
+                session.edit(step[1], step[2], step[3])
+            elif step[0] == "push":
+                session.push(step[1], step[2])
+            elif step[0] == "let_go":
+                session.let_go()
+            elif step[0] == "preset":
+                state = session.preset(replace(state, preset=step[1]))
+            elif step[0] == "speed":
+                state = replace(state, target_rpm=step[1])
+                session.set_speed(state)
+            elif step[0] == "restart":
+                assert session.resume(state), "tripped"
+        sessions[name] = {
+            "trial": index,
+            "script": steps,
+            "handled_at": session.handled_at,
+            "state_rotor": plain(session.state(session.blank()).rotor),
+            "checkpoints": checkpoints,
+        }
+    return {
+        "about": "Rotor stability's state, views and session (course/stability_trials.py, view_models/stability.py, "
+        "jeffcott.py, stability_session.py)",
+        "trials": trials,
+        "presets": presets,
+        "sessions": sessions,
+    }
+
+
 # ------------------------------------------------------------------ practice problems
 
 PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
@@ -798,6 +962,7 @@ FIXTURES = {
     "asymmetric_shaft": asymmetric_shaft,
     "rotor_model": rotor_model,
     "rotor_live": rotor_live,
+    "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,
 }
