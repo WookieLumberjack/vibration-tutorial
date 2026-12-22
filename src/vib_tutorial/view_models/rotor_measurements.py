@@ -628,6 +628,7 @@ class FitView:
     pole_table: tuple[PoleColumn, ...] = ()  # each leg's columns of poles stable in frequency, to pick from
     marks: tuple[Mark, ...] = ()  # what half-power read, on the amplitude plot, on its scale (#705 note 6)
     method: MethodView | None = None  # phase slope's lag, or the circle fit's polar plot, with what each read
+    found_names: tuple[str, ...] = ()  # each found shape's leg and sensors ("Run-up, Bearing 1 45°R")
 
 
 @dataclass(frozen=True)
@@ -831,6 +832,7 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     fits: list[Curve] = []
     rows: list[FitRow] = []
     found: list[rf.Found] = []
+    found_names: list[str] = []  # each found shape's leg and sensors, for the MAC tab
     stab: list[StabPoint] = []
     table: list[PoleColumn] = []
     notes: list[str] = []
@@ -906,8 +908,10 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                         Curve(f"{labels[k]}, steady, {STEADY_FIT}", "fit", False, r, model[:, k], True) for k in ks
                     ]
                 found = list(sw.found)
+                found_names = [f"Both legs, {who}"] * len(found)
             continue
         legs_found: list[rf.Found] = []
+        legs_named: list[str] = []
         for stage, p, _ in data.legs:
             f = rf.fit(p, state.method, group, lo, hi, leg_picks(picks, stage) if first else None)
             if state.method is rf.Method.LSCF:  # every mode used, the steadiest first: the leg's reading
@@ -923,6 +927,7 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                 used = sorted(zip(f.found, f.spans, f.damped, strict=True), key=lambda t: (-t[2], -t[1]))
                 if used:
                     legs_found.append(used[0][0])
+                    legs_named.append(f"{stage.value}, {who}")
                 for j, (x, span, damped) in enumerate(used if first else used[:1]):  # only the reading compared
                     row = _row(who, stage.value, x, _matched(x, data.criticals) if j == 0 else None, span)
                     rows.append(dataclasses.replace(row, damped=damped))
@@ -949,12 +954,14 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
             b = best(f.found)
             if b is not None:
                 legs_found.append(b)
+                legs_named.append(f"{stage.value}, {who}")
             rows.append(_row(who, stage.value, b, target))
         if len(legs_found) == 2 and len(data.legs) == 2:
             a, b2 = legs_found
             rows.append(_row(who, "Mean", rf.Found(0.5 * (a.rpm + b2.rpm), 0.5 * (a.zeta + b2.zeta), a.shape), target))
         if first:
             found = legs_found
+            found_names = legs_named
     if target is not None:  # every critical in the band, the one it centers on first
         for e in [target, *sorted((c for c in inside if c is not target), key=lambda c: c.rpm)]:
             rows.append(FitRow("", "Exact", e.rpm, e.zeta, math.nan, math.nan))
@@ -990,6 +997,7 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
         pole_table=tuple(table),
         marks=tuple(amp_marks),
         method=method_view,
+        found_names=tuple(found_names),
     )
 
 
@@ -1134,49 +1142,89 @@ def _matched(f: rf.Found, criticals: tuple[Critical, ...]) -> Critical | None:
 class MacView:
     curves: tuple[Curve, ...]  # each exact mode's MAC against the speed (real values), each leg
     shapes: tuple[tuple[str, np.ndarray], ...]  # each found shape's MAC with each exact mode at its critical
-    modes: tuple[str, ...]  # the exact modes' names
+    modes: tuple[str, ...]  # the exact modes' names: every mode with a critical in the run
     note: str
+    found_at: tuple[tuple[float, str], ...] = ()  # each found shape's speed (rpm) and name, marked on the chart
+    auto: np.ndarray | None = None  # the modes' AutoMAC at the checked sensors (N, N); None: under two sensors
+    sensors: str = ""  # the sensors every MAC here is read at, in words
+
+
+WHIRL = 0.3  # a mode whirls forward above this whirl ratio, backward below its negative, else on a straight line
 
 
 def _mode_name(j: int, hz: float, whirl: float) -> str:
-    kind = "forward" if whirl > 0.3 else "backward" if whirl < -0.3 else "straight-line"
+    kind = "forward" if whirl > WHIRL else "backward" if whirl < -WHIRL else "straight-line"
     return f"Mode {j + 1} ({kind}, {number(hz * 60, 4)} rpm at the critical)" if hz else f"Mode {j + 1}"
 
 
-def mac_view(run: LiveMeasurement, state: MeasureState, found: tuple[rf.Found, ...] = ()) -> MacView:
-    """The measured vectors' MAC with each exact mode at each speed (MAC_POINTS speeds a leg at most)."""
-    a = _assembly(run.rotor)
-    curves = []
-    branches = min(rf.MAC_BRANCHES, 4)
-    names: tuple[str, ...] = ()
+@lru_cache(maxsize=8)
+def exact_grid(rotor: Rotor, sensors: tuple[rm.Sensor, ...], top_rpm: float) -> rf.ExactGrid:
+    """The exact modes on the run's speed grid, solved once a rotor, sensors and top speed (#705: the MAC tab solved
+    them again each redraw)."""
+    c = compatible(rotor, top_rpm)
+    grid = rf.grid_speeds(top_rpm, [x.rpm for x in c.criticals])
+    return rf.exact_grid(_assembly(rotor), sensors, grid, rf.MAC_BRANCHES)
+
+
+def _in_run(run: LiveMeasurement) -> list[Critical]:
+    """The criticals the run passes through, by speed: the modes the MAC tab compares with."""
     c = compatible(run.rotor, run.top)
+    return sorted((x for x in c.criticals if x.rpm <= run.top and x.branch < rf.MAC_BRANCHES), key=lambda x: x.rpm)
+
+
+def _sensors_text(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else " and ".join([", ".join(names[:-1]), names[-1]])
+
+
+def mac_view(
+    run: LiveMeasurement, state: MeasureState, found: tuple[rf.Found, ...] = (), names: tuple[str, ...] = ()
+) -> MacView:
+    """The measured vectors' MAC with each exact mode the run passes against the speed, each found shape's at its
+    critical (`names`: each one's leg), and the modes' AutoMAC: all at the checked sensors, like with like (#705
+    note 13). The exact modes are read off a grid solved once (`exact_grid`), denser near the criticals."""
+    ks = checked(run, state)
+    words = _sensors_text([run.sensors[k].label for k in ks])
+    crit = _in_run(run)
+    branches = max((x.branch for x in crit), default=0) + 1
+    by_branch = {x.branch: x for x in crit}
+    modes = tuple(
+        _mode_name(j, by_branch[j].hz if j in by_branch else 0.0, by_branch[j].whirl if j in by_branch else 0.0)
+        for j in range(branches)
+    )
+    grid = exact_grid(run.rotor, run.sensors, run.top)
+    curves = []
     for stage in legs(state):
         p = prepared(run, state.with_(integrate=True), stage)
         if not p.rpm.size:
             continue
-        step = max(1, -(-p.rpm.size // MAC_POINTS))
-        thin = rf.Prepared(p.rpm[::step], p.vectors[::step], p.weight)
-        m = rf.mac_by_speed(a, run.sensors, thin, branches)
-        if not names:
-            at = {x.branch: x for x in c.criticals}
-            names = tuple(
-                _mode_name(j, at[j].hz if j in at else 0.0, at[j].whirl if j in at else 0.0) for j in range(branches)
-            )
+        m = rf.mac_on_grid(grid, p, ks)
         for j in range(branches):
-            curves.append(Curve(f"{names[j]}, {stage.value.lower()}", f"mass.{j % 4}", stage is Stage.DOWN, m.rpm,
+            curves.append(Curve(f"{modes[j]}, {stage.value.lower()}", f"mass.{j % 4}", stage is Stage.DOWN, m.rpm,
                                 m.mac[:, j].astype(complex)))  # fmt: skip
-    shapes = tuple(
-        (f"Found at {number(f.rpm, 4)} rpm", rf.shape_mac(a, run.sensors, f, branches)) for f in found if f is not None
-    )
+    a = _assembly(run.rotor)
+    shapes, found_at = [], []
+    for i, f in enumerate(found):
+        if f is None:
+            continue
+        name = f"{names[i] if i < len(names) else 'Found'}, at {number(f.rpm, 4)} rpm"
+        shapes.append((name, rf.shape_mac(a, run.sensors, f, branches)))
+        found_at.append((float(f.rpm), name))
+    auto = rf.auto_mac(a, run.sensors, [by_branch[j] for j in sorted(by_branch)], ks) if len(ks) > 1 else None
     note = (
-        f"Each curve: how alike the {len(run.sensors)} sensors' measured vectors at that speed are to one exact mode "
-        "there, read at the same sensors (1: the same shape). Near a critical the response is that mode. The shape is "
-        "only as fine as the sensors: every one is used here, checked or not. A found shape is read at the sensors "
-        "it was fitted at."
+        f"Every MAC here is read at the checked sensors ({words}): 1, the same shape there; 0, nothing alike. The "
+        "curves: the measured vectors at each speed against each exact mode at that speed, a curve a leg. The first "
+        "table: each shape a fit found (its leg, at its speed: the marks on the chart) against each exact mode at its "
+        "critical. The second: the exact modes against each other, how far these sensors tell them apart (off the "
+        "diagonal near 1, two modes they can't). Forward and backward: the shaft whirls round with the rotation or "
+        "against it; straight-line: its orbit is a line, the mode moving it to and fro along one direction, as on "
+        "supports stiffer one way than the other."
     )
-    if any(not np.isfinite(m).any() for _, m in shapes):
-        note += " A shape fitted at one sensor matches any mode (–): check more sensors to compare it."
-    return MacView(tuple(curves), shapes, names, note)
+    if len(ks) < 2:
+        note = (
+            f"One sensor checked ({words}): any shape matches any mode at one sensor, every MAC is 1 or nothing. Check "
+            "two or more to compare shapes."
+        )
+    return MacView(tuple(curves), tuple(shapes), modes, note, tuple(found_at), auto, words)
 
 
 @dataclass(frozen=True)

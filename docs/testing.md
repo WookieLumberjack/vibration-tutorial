@@ -145,8 +145,10 @@ Operational modal analysis's unknown force.
   searches, the run bar says what it's doing (where it started, the legs it's fitting, the misfit falling, a mode
   tried, added or dropped) and the plot draws its model so far; the table lists every mode it found, each leg's
   and both legs', against every exact critical in the band.
-- **MAC**: the measured vectors' MAC with each exact whirl mode against the speed, and each found shape's; *Keep
-  this MAC* keeps one a probe layout, dotted, to set another layout's beside it.
+- **MAC**: all at the checked sensors, like with like: the measured vectors' MAC with each exact whirl mode the
+  run passes against the speed, each found shape's (by leg, its speed marked on the chart), and the modes' AutoMAC,
+  how far those sensors tell the modes apart; *Keep this MAC* keeps one a probe layout, dotted, to set another
+  layout's beside it.
 - **Things to try**: a slow run, a fast one (late and early peaks), a narrow tracking filter, 45° probes on a
   split critical, probes along its two whirls, a pedestal that moves too, a bowed shaft and runout.
 

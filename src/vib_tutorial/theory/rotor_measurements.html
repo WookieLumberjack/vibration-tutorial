@@ -280,7 +280,17 @@ by the same sensors:</p>
 <eq>\mathrm{MAC} = \frac{|c_r^H V|^2}{(c_r^H c_r)(V^H V)}</eq>
 <p>Near a critical the response is that mode, and its MAC rises toward 1; between two, the shape slides from one
 to the other. A mode the unbalance can't drive (one whose shape is still at the disks) is never seen, its MAC near
-0 everywhere. Each mode a fit finds has a shape too, and its MAC with each exact mode is listed under the plot.</p>
+0 everywhere. Each mode a fit finds has a shape too, and its MAC with each exact mode is listed under the plot. The
+page reads every MAC at the checked sensors, so the curves, the found shapes and the table below compare like with
+like; at one sensor any shape matches any mode, so it needs two or more. A mode is named by its whirl at its
+critical: <b>forward</b> or <b>backward</b>, the shaft's center orbiting with the rotation or against it, or
+<b>straight-line</b>, its orbit flattened to a line, the shaft moving to and fro along one direction, as on supports
+stiffer one way than the other.</p>
+<p>A MAC is only as sharp as the sensors it's read at. The <b>AutoMAC</b>, the exact modes' MAC with each other at
+the same sensors, says how far those sensors tell the modes apart: 1 on its diagonal, and off it near 0 where they
+can, near 1 where two modes look alike to them and a measured shape can't say which it is. More sensors, or sensors
+placed where the modes differ, pull it down; <a href="page:planning_page">Test planning</a>, later, picks
+sensors that way.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>Switched to <i>Rotor</i>, the page measures the Rotor builder's opening rotor: a uniform 1 m shaft with a 300 mm disk at midspan, on two
@@ -291,7 +301,9 @@ of noise, and the band filter settling in 1 s.</p>
 <li><b>The criticals.</b> Below 12000 rpm there are six: 2584 and 2878 rpm (the first mode split in two by the
 pedestals, a straight-line whirl sideways and one up, <m>ζ</m> = 1.32 % and 0.62 %), 3801 and 4389 rpm (3.99 % and
 3.23 %, the second with the pedestals swinging sideways), and 7562 and 7878 rpm (2.07 % and 1.96 %). The unbalance
-at midspan hardly drives the one at 3801 rpm: its MAC is near 0 even at its own critical. The 2878 rpm critical's
+at midspan hardly drives the one at 3801 rpm: read at all eight sensors, its MAC is near 0 even at its own
+critical. At bearing 1's two probes alone it reads 0.27 there, as those two can't tell it from the first mode:
+their AutoMAC is 0.98. The 2878 rpm critical's
 amplification factor is 1/(2 × 0.0062), about 80, far past API 684's 2.5.</li>
 <li><b>Slow roll.</b> A fifth of the first critical is 517 rpm, faster than 300, so it rolls at 300 rpm, ten
 revolutions in 2 s. The probes read 0.01 to 0.03 µm there, the noise's share after a revolution's averaging: there

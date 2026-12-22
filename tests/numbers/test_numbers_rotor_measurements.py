@@ -72,10 +72,17 @@ def test_the_criticals_slow_roll_and_the_run(run):
         quoted("rotor_measurements", "0.01") <= probes.min()
         and probes.max() <= quoted("rotor_measurements", "0.03") + 0.005
     )
-    mac = v.mac_view(r, s)
-    for c in mac.curves:  # the unbalance at midspan hardly drives the 3801 rpm mode: not even at its critical
+    every = v.mac_view(r, s.with_(checked=tuple(range(len(r.sensors)))))
+    for c in every.curves:  # the unbalance at midspan hardly drives the 3801 rpm mode: not even at its critical
         if c.label.startswith("Mode 3"):
             assert c.values.real[np.argmin(np.abs(c.rpm - 3801))] < 0.05
+    two = v.mac_view(r, s)  # bearing 1's two probes, as checked: they can't tell it from the first mode
+    up = next(c for c in two.curves if c.label.startswith("Mode 3") and c.label.endswith("run-up"))
+    assert up.values.real[np.argmin(np.abs(up.rpm - 3801))] == pytest.approx(
+        quoted("rotor_measurements", "0.27"), abs=0.005
+    )
+    assert two.auto is not None and two.auto[0, 2] == pytest.approx(quoted("rotor_measurements", "0.98"), abs=0.005)
+    assert every.auto is not None and every.auto[0, 2] < 0.05  # all eight tell them apart
 
 
 def test_the_ramp_at_the_split_criticals_upper_half():
