@@ -1,0 +1,325 @@
+//! The app shell: the course's pages in order down the left, in their groups; the run bar across the top (Previous,
+//! n / N and Next; Start/Pause and Reset; the theme; the keys; the notes); the page in the middle.
+//!
+//! - Pages are made the first time they're shown and kept after (a page once built stays built, as in the Python
+//!   app): a page keeps its run, and whether it's running, while another shows. Only the page showing steps.
+//! - The keys are the Python app's (`links.KEYS`): Space starts or pauses the page's motion, Ctrl+PgDown/PgUp the
+//!   next or previous page, Ctrl+Shift+PgDown/PgUp the next or previous group (at the page it last showed),
+//!   Ctrl+1 … Ctrl+9 a group, F1 the page's notes.
+//! - The notes stay HTML (#689 item 14): `scripts/export_notes.py` writes them, `<attr>.html` a page, and Notes
+//!   opens the page's in the browser. Without them, Notes says how to export them.
+//!
+//! Working on it: every control needs a name a screen reader can read (`tests/shell.rs` checks through AccessKit).
+
+use std::path::PathBuf;
+
+use eframe::egui::{self, Key, Modifiers};
+
+use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
+use crate::look;
+use crate::page::{self, Page};
+
+/// What opens a URL: the browser, or a test's recorder.
+pub type Opener = Box<dyn FnMut(&str)>;
+
+pub struct Shell {
+    groups: Vec<Group>,
+    order: Vec<PageInfo>,
+    /// Each page's group, by its place in `order`.
+    group_of: Vec<usize>,
+    /// The page each group last showed.
+    last_in_group: Vec<usize>,
+    pages: Vec<Option<Box<dyn Page>>>,
+    current: usize,
+    themes: Vec<ThemeData>,
+    theme: usize,
+    applied: Option<usize>,
+    keys: Vec<KeyInfo>,
+    show_keys: bool,
+    notes: Option<PathBuf>,
+    opener: Opener,
+}
+
+impl Shell {
+    /// The shell on the course's first page, in the Light theme, with the notes in `notes` (a folder
+    /// `scripts/export_notes.py` wrote), opened by `opener`.
+    pub fn new(notes: Option<PathBuf>, opener: Opener) -> Self {
+        let groups = data::course();
+        let order: Vec<PageInfo> = groups.iter().flat_map(|g| g.pages.clone()).collect();
+        let group_of = groups
+            .iter()
+            .enumerate()
+            .flat_map(|(i, g)| std::iter::repeat_n(i, g.pages.len()))
+            .collect();
+        let mut first = 0;
+        let last_in_group = groups
+            .iter()
+            .map(|g| {
+                let at = first;
+                first += g.pages.len();
+                at
+            })
+            .collect();
+        let pages = order.iter().map(|_| None).collect();
+        Self {
+            groups,
+            order,
+            group_of,
+            last_in_group,
+            pages,
+            current: 0,
+            themes: data::themes(),
+            theme: 0,
+            applied: None,
+            keys: data::keys(cfg!(target_os = "macos")),
+            show_keys: false,
+            notes,
+            opener,
+        }
+    }
+
+    /// The pages, in the course's order.
+    pub fn order(&self) -> &[PageInfo] {
+        &self.order
+    }
+
+    pub fn current(&self) -> &PageInfo {
+        &self.order[self.current]
+    }
+
+    pub fn theme(&self) -> &ThemeData {
+        &self.themes[self.theme]
+    }
+
+    /// Put `page` in place of the page `attr` (a port, or a test's page).
+    pub fn set_page(&mut self, attr: &str, page: Box<dyn Page>) {
+        let i = self.index(attr).unwrap_or_else(|| panic!("no page {attr}"));
+        self.pages[i] = Some(page);
+    }
+
+    pub fn show(&mut self, attr: &str) {
+        let i = self.index(attr).unwrap_or_else(|| panic!("no page {attr}"));
+        self.go(i);
+    }
+
+    fn index(&self, attr: &str) -> Option<usize> {
+        self.order.iter().position(|p| p.attr == attr)
+    }
+
+    fn go(&mut self, i: usize) {
+        self.current = i;
+        self.last_in_group[self.group_of[i]] = i;
+    }
+
+    fn go_group(&mut self, g: usize) {
+        if g < self.groups.len() {
+            self.go(self.last_in_group[g]);
+        }
+    }
+
+    fn page(&mut self) -> &mut dyn Page {
+        let info = &self.order[self.current];
+        self.pages[self.current]
+            .get_or_insert_with(|| page::make(info))
+            .as_mut()
+    }
+
+    /// The URL of the page's notes, if they've been exported.
+    pub fn notes_url(&self) -> Option<String> {
+        let path = self.notes.as_ref()?.join(format!("{}.html", self.current().attr));
+        path.is_file().then(|| format!("file://{}", path.display()))
+    }
+
+    fn open_notes(&mut self) {
+        if let Some(url) = self.notes_url() {
+            (self.opener)(&url);
+        }
+    }
+
+    fn toggle_run(&mut self) {
+        let page = self.page();
+        if page.has_motion() {
+            let on = !page.running();
+            page.set_running(on);
+        }
+    }
+
+    fn keys_pressed(&mut self, ctx: &egui::Context) {
+        let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
+        let (mut step, mut group_step, mut group, mut notes, mut run) = (0i32, 0i32, None, false, false);
+        ctx.input_mut(|i| {
+            if i.consume_key(ctrl_shift, Key::PageDown) {
+                group_step = 1;
+            } else if i.consume_key(ctrl_shift, Key::PageUp) {
+                group_step = -1;
+            } else if i.consume_key(Modifiers::COMMAND, Key::PageDown) {
+                step = 1;
+            } else if i.consume_key(Modifiers::COMMAND, Key::PageUp) {
+                step = -1;
+            }
+            let digits = [
+                Key::Num1,
+                Key::Num2,
+                Key::Num3,
+                Key::Num4,
+                Key::Num5,
+                Key::Num6,
+                Key::Num7,
+                Key::Num8,
+                Key::Num9,
+            ];
+            group = digits.iter().position(|&k| i.consume_key(Modifiers::COMMAND, k));
+            notes = i.consume_key(Modifiers::NONE, Key::F1);
+        });
+        // Space is a text box's while it has the focus.
+        if !ctx.egui_wants_keyboard_input() {
+            run = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Space));
+        }
+        let n = self.order.len() as i32;
+        if step != 0 {
+            self.go((self.current as i32 + step).clamp(0, n - 1) as usize);
+        }
+        if group_step != 0 {
+            let g = self.group_of[self.current] as i32 + group_step;
+            if (0..self.groups.len() as i32).contains(&g) {
+                self.go_group(g as usize);
+            }
+        }
+        if let Some(g) = group {
+            self.go_group(g);
+        }
+        if notes {
+            self.open_notes();
+        }
+        if run {
+            self.toggle_run();
+        }
+    }
+
+    fn run_bar(&mut self, ui: &mut egui::Ui) {
+        ui.horizontal_wrapped(|ui| {
+            let n = self.order.len();
+            if ui
+                .add_enabled(self.current > 0, egui::Button::new("Previous"))
+                .on_hover_text("Ctrl+PgUp")
+                .clicked()
+            {
+                self.go(self.current - 1);
+            }
+            ui.label(format!("{} / {n}", self.current + 1));
+            if ui
+                .add_enabled(self.current + 1 < n, egui::Button::new("Next"))
+                .on_hover_text("Ctrl+PgDown")
+                .clicked()
+            {
+                self.go(self.current + 1);
+            }
+            ui.separator();
+            let page = self.page();
+            let (motion, running) = (page.has_motion(), page.running());
+            let label = if running { "Pause" } else { "Start" };
+            if ui
+                .add_enabled(motion, egui::Button::new(label))
+                .on_hover_text("Space")
+                .clicked()
+            {
+                self.page().set_running(!running);
+            }
+            if ui.add_enabled(motion, egui::Button::new("Reset")).clicked() {
+                self.page().reset();
+            }
+            ui.separator();
+            let names: Vec<String> = self.themes.iter().map(|t| t.name.clone()).collect();
+            let label = ui.label("Theme");
+            egui::ComboBox::from_id_salt("theme")
+                .selected_text(&names[self.theme])
+                .show_ui(ui, |ui| {
+                    for (i, name) in names.iter().enumerate() {
+                        ui.selectable_value(&mut self.theme, i, name);
+                    }
+                })
+                .response
+                .labelled_by(label.id);
+            ui.toggle_value(&mut self.show_keys, "Keys");
+            let notes = self.notes_url().is_some();
+            let hint = if notes {
+                "The page's notes, in the browser (F1)".to_owned()
+            } else {
+                "Export the notes first: uv run python scripts/export_notes.py notes, then run the app with \
+                 VIB_NOTES set to that folder"
+                    .to_owned()
+            };
+            if ui
+                .add_enabled(notes, egui::Button::new("Notes"))
+                .on_hover_text(hint.clone())
+                .on_disabled_hover_text(hint)
+                .clicked()
+            {
+                self.open_notes();
+            }
+        });
+    }
+
+    fn course_list(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            let mut at = 0;
+            let mut chosen = None;
+            for (g, group) in self.groups.iter().enumerate() {
+                let open = self.group_of[self.current] == g;
+                egui::CollapsingHeader::new(&group.name)
+                    .id_salt(("group", g))
+                    .open(open.then_some(true))
+                    .show(ui, |ui| {
+                        for (k, page) in group.pages.iter().enumerate() {
+                            if ui.selectable_label(self.current == at + k, &page.title).clicked() {
+                                chosen = Some(at + k);
+                            }
+                        }
+                    });
+                at += group.pages.len();
+            }
+            if let Some(i) = chosen {
+                self.go(i);
+            }
+        });
+    }
+
+    fn keys_window(&mut self, ctx: &egui::Context) {
+        let mut open = self.show_keys;
+        egui::Window::new("Keys").open(&mut open).show(ctx, |ui| {
+            egui::Grid::new("keys").striped(true).show(ui, |ui| {
+                for k in &self.keys {
+                    ui.strong(&k.keys);
+                    ui.label(&k.what);
+                    ui.end_row();
+                }
+            });
+        });
+        self.show_keys = open;
+    }
+}
+
+impl eframe::App for Shell {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        if self.applied != Some(self.theme) {
+            look::apply(&ctx, &self.themes[self.theme]);
+            self.applied = Some(self.theme);
+        }
+        self.keys_pressed(&ctx);
+        let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
+        let page = self.page();
+        page.frame(dt);
+        if page.running() {
+            ctx.request_repaint();
+        }
+        egui::Panel::top("run bar").show(ui, |ui| self.run_bar(ui));
+        egui::Panel::left("course")
+            .resizable(false)
+            .exact_size(230.0)
+            .show(ui, |ui| self.course_list(ui));
+        let theme = self.themes[self.theme].clone();
+        egui::CentralPanel::default().show(ui, |ui| self.page().ui(ui, &theme));
+        self.keys_window(&ctx);
+    }
+}

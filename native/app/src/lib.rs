@@ -1,0 +1,11 @@
+//! vib_tutorial in egui (#689 item 14): the app shell the ported pages run in, natively first.
+//!
+//! The Python app stays the reference and keeps shipping until the port reaches parity. The models are
+//! `native/models` (golden-checked against the Python); what the shell shares with the Python (the course's order,
+//! the themes, the keys) is read from `native/data/`, which the Python exports (`data`). `shell` is the app,
+//! `page` what a page is to it, `look` the fonts and themes.
+
+pub mod data;
+pub mod look;
+pub mod page;
+pub mod shell;

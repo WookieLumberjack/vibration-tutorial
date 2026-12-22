@@ -1,0 +1,118 @@
+//! What the shell shares with the Python app, read from `native/data/` (`course/native_data.py` writes it, and
+//! `tests/test_native_data.py` keeps it current): the course's pages in order, the themes and the keys. The files
+//! are built into the binary.
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+const COURSE: &str = include_str!("../../data/course.json");
+const THEMES: &str = include_str!("../../data/themes.json");
+const KEYS: &str = include_str!("../../data/keys.json");
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct PageInfo {
+    /// The page's attribute in the Python app (`sdof_page`): its notes are `<attr>.html`.
+    pub attr: String,
+    pub title: String,
+    pub about: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Group {
+    pub name: String,
+    pub pages: Vec<PageInfo>,
+}
+
+#[derive(Deserialize)]
+struct CourseFile {
+    groups: Vec<Group>,
+}
+
+/// The course's groups, their pages in order (`links.COURSE`).
+pub fn course() -> Vec<Group> {
+    serde_json::from_str::<CourseFile>(COURSE)
+        .expect("native/data/course.json is the export's")
+        .groups
+}
+
+/// A theme as `style.Theme` holds it: its fields by name (`null` where Light keeps the platform's widget colors).
+#[derive(Clone, Debug)]
+pub struct ThemeData {
+    pub name: String,
+    pub dark: bool,
+    fields: Map<String, Value>,
+}
+
+impl ThemeData {
+    /// A color by its role's name, as a view model gives it and `style.role` resolves it: "force", "mass.0" (a
+    /// palette's entry), "energy.kinetic" (a mapping's). None for a role the theme leaves to the platform.
+    pub fn role(&self, name: &str) -> Option<&str> {
+        let (field, part) = name.split_once('.').map_or((name, None), |(f, p)| (f, Some(p)));
+        let value = self.fields.get(field)?;
+        let value = match part {
+            None => value,
+            Some(p) => match value {
+                Value::Array(a) => a.get(p.parse::<usize>().ok()?)?,
+                Value::Object(o) => o.get(p)?,
+                _ => return None,
+            },
+        };
+        value.as_str()
+    }
+
+    /// A number field (`line_scale`, `marker_scale`).
+    pub fn number(&self, name: &str) -> Option<f64> {
+        self.fields.get(name)?.as_f64()
+    }
+}
+
+#[derive(Deserialize)]
+struct ThemesFile {
+    themes: Vec<Map<String, Value>>,
+}
+
+/// Every theme, Light first (`style.THEMES`).
+pub fn themes() -> Vec<ThemeData> {
+    serde_json::from_str::<ThemesFile>(THEMES)
+        .expect("native/data/themes.json is the export's")
+        .themes
+        .into_iter()
+        .map(|fields| ThemeData {
+            name: fields["name"].as_str().expect("a theme has a name").to_owned(),
+            dark: fields["dark"].as_bool().expect("a theme says if it's dark"),
+            fields,
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Key {
+    pub keys: String,
+    pub what: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct MacKey {
+    pc: String,
+    mac: String,
+}
+
+#[derive(Deserialize)]
+struct KeysFile {
+    keys: Vec<Key>,
+    mac: Vec<MacKey>,
+}
+
+/// The app's keys (`links.KEYS`), written as macOS writes them when `mac` (`links.key_text`).
+pub fn keys(mac: bool) -> Vec<Key> {
+    let file: KeysFile = serde_json::from_str(KEYS).expect("native/data/keys.json is the export's");
+    let mut keys = file.keys;
+    if mac {
+        for k in &mut keys {
+            for m in file.mac.iter().rev() {
+                k.keys = k.keys.replace(&m.pc, &m.mac);
+            }
+        }
+    }
+    keys
+}
