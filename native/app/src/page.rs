@@ -34,6 +34,22 @@ pub trait Page {
     /// the reader is on stays), its motion at rest and waiting for Start, its Things to try back at the prompt.
     fn defaults(&mut self) {}
 
+    /// The page's Things to try, by name.
+    fn trial_names(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Trial `i` set up as the Python page's `load_trial(i)` sets it (its note shown), for the parity check.
+    fn load_trial(&mut self, _i: usize) {}
+
+    /// The page's tabs, by name.
+    fn tab_names(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Show tab `i`.
+    fn set_tab(&mut self, _i: usize) {}
+
     /// The page's settings, which a practice spec checks (`practice_state` in the Python): its state type,
     /// which the page's problems' goals read. None for a page without problems.
     fn practice_state(&self) -> Option<&dyn Any> {

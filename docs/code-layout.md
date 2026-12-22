@@ -475,6 +475,11 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   session and views), drawn with `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot, held
   still), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
   (`tests/shell.rs`, `tests/sdof_page.rs`) run it headless through AccessKit.
+- **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
+  few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one
+  shows: the Python's widgets' against the egui's AccessKit texts and its painted ones (`shown.rs`, which
+  `plots.rs` and `drawn.rs` feed only while the check runs), from `native/app/examples/parity.rs`. What each page
+  has ported, and its gaps, are in [`port-parity.md`](port-parity.md).
 - **The Rust kernels.** `_native` is built for desktop Pythons, not Pyodide. `core/native.py` falls back to the
   Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
   same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already

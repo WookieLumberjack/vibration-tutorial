@@ -143,6 +143,12 @@ impl TrialBox {
         None
     }
 
+    /// Trial `i`'s note shown, as a page's `load_trial` shows it, nothing asked.
+    pub fn show_note(&mut self, i: usize) {
+        self.asking = None;
+        self.note = self.notes[i].clone();
+    }
+
     fn run(&mut self, i: usize, asked: bool) -> Run {
         if self.asks[i].is_some() {
             if !asked && !self.played {
