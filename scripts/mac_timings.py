@@ -558,6 +558,24 @@ def _rotor_measurements(trial: str, tab: str):
     return _live_trial("rotor_measurements_page", trial, getattr(view, tab))
 
 
+def _measurements_kept_mac(w):
+    """The split critical's run finished (stepped through before timing), its MAC kept, then run again live on the
+    MAC tab: the kept curves under the growing ones (#705)."""
+    from vib_tutorial.view_models import rotor_measurements as view
+
+    page = w.rotor_measurements_page
+    w.pages.setCurrentWidget(page)
+    page.trials.combo.pick("45° probes on a split critical")
+    page.tabs.setCurrentIndex(view.TAB_MAC)
+    while page.live is not None and not page.live.finished:
+        page.step(5.0)
+    page.keep_mac_button.click()
+    page.reset()
+    if not page.running:
+        page.run_button.click()
+    return page, float(page.speed.currentData())
+
+
 def _substructuring_time(w):
     """Substructuring's Time response tab, a step at the tip: the full chain and its reduction stepped together."""
     page = w.cms_page
@@ -921,6 +939,16 @@ SCENARIOS = (
         "Rotor measurements: a fast run-up, Bode tab",
         "the run-up's tracking filter and Bode plot as it runs (#689 item 3)",
         _rotor_measurements("A fast run-up", "TAB_BODE"),
+    ),
+    Scenario(
+        "Rotor measurements: the split critical, Fit tab",
+        "8 sensors' vectors landing, the fit and its stabilization diagram redone as they do (#705 step 6)",
+        _rotor_measurements("45° probes on a split critical", "TAB_FIT"),
+    ),
+    Scenario(
+        "Rotor measurements: the split critical, MAC tab, a MAC kept",
+        "the MAC against the speed growing over a kept layout's (#705 step 6)",
+        _measurements_kept_mac,
     ),
     Scenario(
         "Random vibration: base shake at 100×, PSD tab",
