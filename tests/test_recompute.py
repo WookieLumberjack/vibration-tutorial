@@ -12,7 +12,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
-from vib_tutorial.gui.recompute import Recompute  # noqa: E402
+from vib_tutorial.core import cancel  # noqa: E402
+from vib_tutorial.gui.recompute import Recompute, stop_all  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -118,3 +119,55 @@ def test_busy_a_while_it_says_its_updating(app):
     assert page.got == [1] and not page.r.updating and not recompute.updating_under(page)
     page.r.now(slow(2, seconds=0.0))
     assert not page.r.updating
+
+
+def stoppable(steps: list, seconds: float = 30.0):
+    """A long job that checks `cancel.check()` every few milliseconds, as the swept fit does each model run."""
+
+    def job():
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            cancel.check()
+            steps.append(1)
+            time.sleep(0.005)
+        return "finished"
+
+    return job
+
+
+def _until_running(app, steps: list) -> None:
+    end = time.monotonic() + 5
+    while not steps and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.002)
+
+
+def test_a_newer_request_stops_a_long_job_at_its_next_check(app):
+    p = Page(delay_ms=0)
+    steps: list = []
+    p.r.request(stoppable(steps))
+    _until_running(app, steps)
+    began = time.monotonic()
+    p.r.request(slow("new", 0.01))
+    p.r.wait(timeout=5)
+    assert p.got == ["new"] and time.monotonic() - began < 2  # not the 30 s the first would have run
+
+
+def test_stop_all_stops_a_running_job_and_delivers_nothing(app):
+    """What the app does on quitting: Python waits for the worker at exit, so a long job must stop (#705)."""
+    p = Page(delay_ms=0)
+    steps: list = []
+    p.r.request(stoppable(steps))
+    _until_running(app, steps)
+    stop_all()
+    p.r.wait(timeout=5)
+    assert p.got == [] and not p.r.busy
+
+
+def test_check_never_stops_work_run_outside_a_job():
+    cancel.check()  # on the GUI thread, or in a test: no event watched
+    event = threading.Event()
+    event.set()
+    with cancel.watching(event), pytest.raises(cancel.StoppedError):
+        cancel.check()
+    cancel.check()  # back outside

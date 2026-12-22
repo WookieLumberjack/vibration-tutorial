@@ -16,6 +16,10 @@ runs it on a worker thread:
 
 An exception in `job` is raised again in `done`'s place on the GUI thread, where the tests see it.
 
+A job that runs long checks `core.cancel.check()` at each step: a newer request, `now`, or `stop_all` (the app
+quitting) asks the running job to stop, and it stops at its next check rather than running on. Python waits for
+the worker at exit, so a job that can't stop would hold the app open (#705, note 12).
+
 Busy a while (`BUSY_MS`: from the request, through the debounce and the job), it's `updating`, and the run bar says
 "Updating…" while the page showing has one so (`updating_under`): the page shows its last result meanwhile, for up
 to a second (#409 U-24).
@@ -31,6 +35,7 @@ the Rotor builder's sweeps, Fluid–structure's plate, Model updating.
 
 from __future__ import annotations
 
+import threading
 import time
 import weakref
 from collections.abc import Callable
@@ -40,9 +45,15 @@ from typing import Any
 from PySide6 import QtCore, QtWidgets
 from shiboken6 import isValid
 
+from ..core import cancel
+
 _POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="recompute")
 BUSY_MS = 150  # busy this long, the run bar says it's updating
 _ALL: weakref.WeakSet[Recompute] = weakref.WeakSet()  # every one made, for `updating_under`
+
+
+class _Stale:
+    """A job stopped before it finished: nothing to deliver."""
 
 
 class _Failed:
@@ -66,6 +77,7 @@ class Recompute(QtCore.QObject):
         self._generation = 0
         self._running = False
         self._since: float | None = None  # when it last became busy (monotonic s)
+        self._stop: threading.Event | None = None  # the running job's: set, it stops at its next check
         _ALL.add(self)
 
     def request(self, job: Callable[[], Any]) -> None:
@@ -73,12 +85,14 @@ class Recompute(QtCore.QObject):
             self._since = time.monotonic()
         self._job = job
         self._generation += 1
+        self.stop()  # the running job is stale: stop it, and the new one starts sooner
         self._timer.start()
 
     def now(self, job: Callable[[], Any]) -> None:
         self._timer.stop()
         self._job = None
         self._generation += 1  # whatever is running is stale now
+        self.stop()
         if not self._running:
             self._since = None
         self._deliver(job())
@@ -100,16 +114,25 @@ class Recompute(QtCore.QObject):
         if self.busy:
             raise TimeoutError("a Recompute job didn't finish")
 
+    def stop(self) -> None:
+        """Ask the running job, if any, to stop at its next `cancel.check()`."""
+        if self._stop is not None:
+            self._stop.set()
+
     def _start(self) -> None:
         if self._running or self._job is None:
             return  # the job in hand starts when the running one finishes
         job, self._job = self._job, None
         self._running = True
-        _POOL.submit(self._run, job, self._generation)
+        self._stop = threading.Event()
+        _POOL.submit(self._run, job, self._generation, self._stop)
 
-    def _run(self, job: Callable[[], Any], generation: int) -> None:
+    def _run(self, job: Callable[[], Any], generation: int, stop: threading.Event) -> None:
         try:
-            result: Any = job()
+            with cancel.watching(stop):
+                result: Any = job()
+        except cancel.StoppedError:
+            result = _Stale()
         except BaseException as error:  # handed to the GUI thread to raise there
             result = _Failed(error)
         try:
@@ -122,7 +145,7 @@ class Recompute(QtCore.QObject):
         if self._job is None:
             self._since = None
         generation, result = payload
-        if generation == self._generation and self._job is None:
+        if generation == self._generation and self._job is None and not isinstance(result, _Stale):
             self._deliver(result)
         elif self._job is not None and not self._timer.isActive():
             self._start()  # a newer request waited for this one
@@ -132,6 +155,13 @@ class Recompute(QtCore.QObject):
             raise result.error
         if (done := self._done()) is not None:
             done(result)
+
+
+def stop_all() -> None:
+    """Ask every running job to stop (the app quitting: Python waits for the worker at exit)."""
+    for r in list(_ALL):
+        if isValid(r):
+            r.stop()
 
 
 def updating_under(widget: QtCore.QObject) -> bool:

@@ -542,7 +542,7 @@ class FitView:
     data: tuple[Curve, ...]  # the prepared vectors of the sensor drawn, each leg ("Run-up, measured"), the whole
     # leg (the band is dragged over it), scaled by the largest in the band
     fits: tuple[Curve, ...]  # LSCF's curve or the swept fit's modeled run, each leg, on the same scale (role "fit")
-    rows: tuple[FitRow, ...]  # the checked sensors fitted together first (LSCF, the swept fit), then each alone
+    rows: tuple[FitRow, ...]  # the checked sensors fitted together first (LSCF, the swept fit), then each alone (LSCF)
     stabilization: tuple[StabPoint, ...]  # each leg's LSCF poles at every order
     band: tuple[float, float]
     found: tuple[rf.Found, ...]  # each leg's mode nearest the critical (the swept fit: both legs' modes)
@@ -650,7 +650,9 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     """`fit_view` on the run's copied data: a pure function, for a worker thread.
 
     LSCF and the swept fit fit the checked sensors together (the stabilization diagram and the curves are that
-    fit's), then, with more than one checked, each alone, as a reference; the single-sensor methods fit each alone.
+    fit's); LSCF then, with more than one checked, each alone, as a reference (the swept fit doesn't: each sensor
+    alone would run it again, five times over for four sensors, #705 note 11); the single-sensor methods fit each
+    alone.
     """
     lo, hi = data.band
     ks = data.sensors
@@ -695,7 +697,7 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     groups: list[tuple[str, list[int]]] = []
     if together:
         groups.append((labels[ks[0]] if len(ks) == 1 else f"{len(ks)} together", ks))
-    if not together or len(ks) > 1:
+    if not together or (len(ks) > 1 and state.method is rf.Method.LSCF):
         groups += [(labels[k], [k]) for k in ks]
     for g, (who, group) in enumerate(groups):
         first = g == 0
