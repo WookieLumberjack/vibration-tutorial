@@ -646,6 +646,8 @@ impl SdofPage {
                         self.body.ui(ui, height, x, ghost, &body_paint)
                     })
                     .inner;
+                // the faint line between the two panes, as the Python's
+                ui.add(egui::Separator::default().vertical().spacing(0.0));
                 ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
                     free_body(ui, height, &fb, &self.labels, paint)
                 });

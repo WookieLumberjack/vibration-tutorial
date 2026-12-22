@@ -71,6 +71,7 @@ below except those marked.
 | Python | egui | Status |
 |---|---|---|
 | Mass, spring, damper and grips, labeled | the same | ported |
+| A faint vertical line between the body's pane and the free-body diagram's | the same | ported |
 | Scale bar; paused, it fits the swing at once | the same | ported |
 | Scale bar at rest: creeps toward 1 µm with every redraw | holds still until the run starts | dropped: the Python's creep is a quirk, not a feature |
 | Free-body diagram: its column, rows 0.32 apart, the body filled in the mass's color, the net on it | the same | ported |
