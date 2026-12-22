@@ -11,7 +11,8 @@ rather than a copy kept by hand:
   the port looks it up the same way.
 - `keys.json`: the app's keys (`links.KEYS`) and how macOS writes them (`links.MAC_KEYS`).
 - `<page>.json`, a page the port runs (`PORTED`): its Things to try (each trial's state as `core/plain.py` writes
-  it, its prediction's choices in the order they show, `Prediction.shown_order`, or `placement` marking a `Placement`) and its controls' tips. The texts
+  it, its prediction's choices in the order they show, `Prediction.shown_order`, or `placement` marking a `Placement`), its controls' tips, and its practice problems' keys, titles, hints and
+  figures (the port makes their questions itself). The texts
   stay rich text (`<m>`, `<sub>`, …), which the port lays out itself.
 
 `scripts/export_native_data.py` writes them; `tests/test_native_data.py` fails while the files in the repo differ
@@ -84,14 +85,21 @@ def _trial(trial: Any) -> dict[str, Any]:
     return out
 
 
+def _problem(problem) -> dict[str, str]:
+    """A practice problem's names, for the port's Practice window: its questions the port makes itself
+    (`native/models`' `<page>_problems`, checked against the Python's in `tests/golden/<page>_problems.json`)."""
+    return {"key": problem.key, "title": problem.title, "hint": problem.hint, "figure": problem.figure}
+
+
 def sdof_page() -> dict[str, Any]:
     from . import sdof_trials
 
     return {
-        "about": "The Single oscillator's Things to try and tips (course/sdof_trials.py), for the port. Written by "
+        "about": "The Single oscillator's Things to try, tips and practice problems' names (course/sdof_trials.py), for the port. Written by "
         "scripts/export_native_data.py.",
         "trials": [_trial(t) for t in sdof_trials.TRIALS],
         "tips": sdof_trials.TIPS,
+        "problems": [_problem(p) for p in sdof_trials.PROBLEMS],
     }
 
 

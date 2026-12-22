@@ -4,6 +4,8 @@
 //!
 //! Ported so far: the Single oscillator (`sdof_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
+use std::any::Any;
+
 use eframe::egui;
 
 use crate::data::{PageInfo, ThemeData};
@@ -31,6 +33,15 @@ pub trait Page {
     /// Defaults (Ctrl+R), as the Python app's `restore_defaults`: the controls back as the page opened (the tab
     /// the reader is on stays), its motion at rest and waiting for Start, its Things to try back at the prompt.
     fn defaults(&mut self) {}
+
+    /// The page's settings, which a practice spec checks (`practice_state` in the Python): its state type,
+    /// which the page's problems' goals read. None for a page without problems.
+    fn practice_state(&self) -> Option<&dyn Any> {
+        None
+    }
+
+    /// The page set up as a practice question says (`load_setup`): `setup` is its state type.
+    fn load_setup(&mut self, _setup: &dyn Any) {}
 
     /// A frame's step: on by `dt` s of real time, if it's running.
     fn frame(&mut self, _dt: f64) {}

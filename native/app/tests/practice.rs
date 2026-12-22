@@ -1,0 +1,208 @@
+//! The Practice window, run headless in the shell and read through AccessKit (egui_kittest), as
+//! `tests/test_practice_window.py` drives the Python's: a number marked (right, out by a slip, not a number), a
+//! prediction run on the page once it's answered, a spec checked on the page and its design, the hint's link into
+//! the notes, Next unsolved, the filter, following the page, and every control named.
+
+use std::cell::RefCell;
+use std::f64::consts::TAU;
+use std::rc::Rc;
+
+use eframe::egui;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use vib_app::look;
+use vib_app::shell::{Opener, Shell};
+
+fn harness(notes: Option<std::path::PathBuf>, opener: Opener) -> Harness<'static, Shell> {
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(move |cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(notes, opener)
+    });
+    h.run();
+    h
+}
+
+fn quiet() -> Opener {
+    Box::new(|_| {})
+}
+
+/// The Practice window open at the Single oscillator's problem `key`, from the draws of `seed`.
+fn asking(key: &str, seed: u64) -> Harness<'static, Shell> {
+    let mut h = harness(None, quiet());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::F2);
+    h.run();
+    h.state_mut().practice().show_problem("sdof_page", key, Some(seed));
+    h.run();
+    h
+}
+
+fn answer(h: &Harness<'_, Shell>, text: &str) {
+    h.get_by_label("Your answer").click();
+    h.get_by_label("Your answer").type_text(text);
+}
+
+#[test]
+fn it_opens_on_the_pages_problems_and_marks_a_number() {
+    let mut h = harness(None, quiet());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::F2);
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("sdof_page", "natural-frequency")));
+    h.get_by_label("1. Single oscillator  (0/19)");
+    let mut h = asking("natural-frequency", 3);
+    assert!(
+        h.get_by_label("Your answer").accesskit_node().is_focused(),
+        "the answer box takes the focus"
+    );
+    let right = h.state_mut().practice().asked().unwrap().answer();
+    answer(&h, &format!("{}", right * TAU));
+    h.get_by_label("Check").click();
+    h.run();
+    h.get_by_label_contains("you're out by a factor of 2π");
+    assert!(
+        !h.get_by_label("Solution").accesskit_node().is_disabled(),
+        "offered once checked"
+    );
+    h.get_by_label("New numbers").click();
+    h.run();
+    let right = h.state_mut().practice().asked().unwrap().answer();
+    answer(&h, &format!("{right}"));
+    h.key_press(egui::Key::Enter);
+    h.run();
+    h.get_by_label_contains("Right: ");
+    h.get_by_label("✓ Natural frequency");
+    h.get_by_label("1. Single oscillator  (1/19)");
+    assert!(h.state_mut().practice().is_solved("sdof_page", "natural-frequency"));
+    h.get_by_label("New numbers").click();
+    h.run();
+    answer(&h, "abc");
+    h.get_by_label("Check").click();
+    h.run();
+    h.get_by_label("That isn't a number.");
+}
+
+#[test]
+fn a_prediction_runs_on_the_page_once_its_answered() {
+    let mut h = asking("heavier", 0);
+    assert!(
+        h.get_by_label("Show on the page").accesskit_node().is_disabled(),
+        "predict first"
+    );
+    h.get_by_label("Check").click();
+    h.run();
+    h.get_by_label("Pick one first.");
+    let practice = h.state_mut().practice();
+    let q = practice.asked().unwrap();
+    let wrong = (0..q.choices().len()).find(|&i| i as f64 != q.answer()).unwrap();
+    let choice = q.choices()[wrong].clone();
+    h.get_by_label(&choice).click();
+    h.run();
+    h.get_by_label("Check").click();
+    h.run_steps(3);
+    h.get_by_label("Not that one.");
+    h.get_by_label_contains("Solution:");
+    // Predicted: the page runs it, plucked.
+    h.get_by_label("Pause");
+    assert!(!h.get_by_label("Show on the page").accesskit_node().is_disabled());
+    assert!(!h.state_mut().practice().is_solved("sdof_page", "heavier"));
+}
+
+#[test]
+fn a_spec_is_checked_on_the_page_and_its_design_meets_it() {
+    let mut h = asking("settle-spec", 0);
+    assert!(h.query_by_label("Your answer").is_none(), "answered on the page");
+    h.get_by_label("Show on the page").click();
+    h.run_steps(3);
+    h.get_by_label("Check").click();
+    h.run_steps(3);
+    h.get_by_label_contains("Not yet: 1 of 3 not met.");
+    h.get_by_label_contains("Time to settle within 2 %");
+    h.get_by_label("Solution").click();
+    h.run_steps(3);
+    h.get_by_label("Show a design on the page").click();
+    h.run_steps(3);
+    h.get_by_label("Check").click();
+    h.run_steps(3);
+    h.get_by_label("It meets the spec.");
+}
+
+#[test]
+fn the_hint_opens_the_notes_at_its_section() {
+    let folder = std::env::temp_dir().join(format!("vib-app-practice-notes-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("sdof_page.html"), "<p>notes</p>").unwrap();
+    let opened = Rc::new(RefCell::new(Vec::<String>::new()));
+    let sink = opened.clone();
+    let mut h = harness(
+        Some(folder.clone()),
+        Box::new(move |url| sink.borrow_mut().push(url.to_owned())),
+    );
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::F2);
+    h.run();
+    h.get_by_label("Hint").click();
+    h.run();
+    h.get_by_label_contains("Hint: See Free vibration");
+    assert!(
+        !h.get_by_label("Solution").accesskit_node().is_disabled(),
+        "offered after the hint"
+    );
+    h.get_by_label("Read it in the notes").click();
+    h.run();
+    let want = format!("file://{}#free-vibration", folder.join("sdof_page.html").display());
+    assert_eq!(*opened.borrow(), vec![want]);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn next_unsolved_the_filter_and_following_the_page() {
+    let mut h = asking("natural-frequency", 0);
+    h.get_by_label("Next unsolved").click();
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("sdof_page", "critical-damping")));
+    h.get_by_label("Filter").click();
+    h.get_by_label("Filter").type_text("friction");
+    h.run();
+    assert!(h.query_by_label("Natural frequency").is_none(), "filtered out");
+    h.get_by_label("Friction from a decay").click();
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("sdof_page", "friction-decay")));
+    // Following: a page without problems leaves the window as it is; the Single oscillator turns to its first
+    // unsolved problem only from another page's.
+    h.get_by_label("Follow the page").click();
+    h.run();
+    h.get_by_label("Next").click();
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("sdof_page", "friction-decay")));
+}
+
+#[test]
+fn every_control_is_named() {
+    let mut h = asking("heavier", 0);
+    h.check_accessibility();
+    let mut h2 = asking("natural-frequency", 0);
+    h2.get_by_label("Hint").click();
+    h2.run();
+    h2.check_accessibility();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::F2); // closes it
+    h.run();
+    assert!(h.query_by_label("Next unsolved").is_none());
+}
+
+#[test]
+fn every_problems_names_are_its_and_its_text_has_its_glyphs() {
+    let (infos, _) = vib_app::practice::problems("sdof_page").unwrap();
+    let keys: Vec<&str> = infos.iter().map(|i| i.key.as_str()).collect();
+    let ported: Vec<&str> = vib_models::sdof_problems::PROBLEMS.iter().map(|p| p.key).collect();
+    assert_eq!(keys, ported, "the exported names in the problems' order");
+    // kittest fails on a glyph no font has: each problem's question, hint and solution drawn in turn.
+    let mut h = asking("natural-frequency", 0);
+    for key in ported {
+        for seed in 0..3 {
+            h.state_mut().practice().show_problem("sdof_page", key, Some(seed));
+            h.run();
+            h.get_by_label("Hint").click();
+            h.run();
+            h.get_by_label("Solution").click();
+            h.run();
+        }
+    }
+}

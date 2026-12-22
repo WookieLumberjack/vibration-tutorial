@@ -1,5 +1,5 @@
 {
-  "about": "The Single oscillator's Things to try and tips (course/sdof_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "The Single oscillator's Things to try, tips and practice problems' names (course/sdof_trials.py), for the port. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "Ringing down: the log decrement",
@@ -605,5 +605,121 @@
     "relax": "<p>Where the Zener element's loss factor peaks, as a multiple of f<sub>n</sub>.</p>",
     "ghost": "<p>A viscous mass with the damper c, plucked and driven as this one is: drawn in gray beside it (a gray line on the time plot, a dashed outline on the mass, a dashed curve on the Frequency response).</p>",
     "damping_only": "<p>Ticked, the loops are the damper's force alone. Untick it to add the spring's force kx, as a test machine measures a part: the loop then leans along the spring's dashed line, the lean the stiffness and the width the damping.</p>"
-  }
+  },
+  "problems": [
+    {
+      "key": "natural-frequency",
+      "title": "Natural frequency",
+      "hint": "See <a href=\"page:sdof_page#free-vibration\">Free vibration</a>: ω<sub>n</sub> = √(k/m), in rad/s.",
+      "figure": "fig:oscillator"
+    },
+    {
+      "key": "critical-damping",
+      "title": "Critical damping",
+      "hint": "See <a href=\"page:sdof_page#damping-regimes\">Under, critical and over</a>.",
+      "figure": ""
+    },
+    {
+      "key": "log-decrement",
+      "title": "Damping from a decay",
+      "hint": "See <a href=\"page:sdof_page#log-decrement\">Measuring damping from a decay</a>: over n cycles, δ = (1/n) ln(x<sub>0</sub>/x<sub>n</sub>).",
+      "figure": ""
+    },
+    {
+      "key": "resonant-amplitude",
+      "title": "Amplitude at resonance",
+      "hint": "See <a href=\"page:sdof_page#forced-response\">Forced response</a>: what's left of k − ω²m + iωc at ω<sub>n</sub>?",
+      "figure": ""
+    },
+    {
+      "key": "half-power",
+      "title": "Damping from the half-power points",
+      "hint": "See <a href=\"page:sdof_page#half-power\">The half-power bandwidth</a>.",
+      "figure": ""
+    },
+    {
+      "key": "more-damping",
+      "title": "Predict: more damping at resonance",
+      "hint": "See <a href=\"page:sdof_page#forced-response\">Forced response</a>.",
+      "figure": ""
+    },
+    {
+      "key": "heavier",
+      "title": "Predict: a heavier mass",
+      "hint": "See <a href=\"page:sdof_page#free-vibration\">Free vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "quickest-return",
+      "title": "Predict: the quickest return",
+      "hint": "See <a href=\"page:sdof_page#damping-regimes\">Under, critical and over</a>.",
+      "figure": ""
+    },
+    {
+      "key": "settle-spec",
+      "title": "Spec: come to rest quickly",
+      "hint": "See <a href=\"page:sdof_page#damping-regimes\">Under, critical and over</a>: is critical damping really the quickest into a band?",
+      "figure": ""
+    },
+    {
+      "key": "detune-spec",
+      "title": "Spec: off the resonance",
+      "hint": "See <a href=\"page:sdof_page#forced-response\">Forced response</a>.",
+      "figure": ""
+    },
+    {
+      "key": "viscous-energy",
+      "title": "Energy per cycle",
+      "hint": "See <a href=\"page:sdof_page#viscous\">Viscous damping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "friction-decay",
+      "title": "Friction from a decay",
+      "hint": "See <a href=\"page:sdof_page#coulomb\">Coulomb friction</a>.",
+      "figure": ""
+    },
+    {
+      "key": "friction-swings",
+      "title": "When friction stops it",
+      "hint": "See <a href=\"page:sdof_page#coulomb\">Coulomb friction</a>.",
+      "figure": ""
+    },
+    {
+      "key": "equivalent-viscous",
+      "title": "Equivalent viscous damping",
+      "hint": "See <a href=\"page:sdof_page#coulomb\">Coulomb friction</a>: equal energies per cycle.",
+      "figure": ""
+    },
+    {
+      "key": "zener-peak",
+      "title": "A rubber mount's loss peak",
+      "hint": "See <a href=\"page:sdof_page#viscoelastic\">The Zener element</a>.",
+      "figure": ""
+    },
+    {
+      "key": "frequency-doubled",
+      "title": "Predict: twice the frequency",
+      "hint": "See <a href=\"page:sdof_page#loss-factor\">The loss factor, compared</a>.",
+      "figure": ""
+    },
+    {
+      "key": "amplitude-halved",
+      "title": "Predict: half the amplitude",
+      "hint": "See <a href=\"page:sdof_page#coulomb\">Coulomb friction</a>.",
+      "figure": ""
+    },
+    {
+      "key": "friction-resonance",
+      "title": "Predict: friction at resonance",
+      "hint": "See <a href=\"page:sdof_page#coulomb\">Coulomb friction</a>.",
+      "figure": ""
+    },
+    {
+      "key": "friction-spec",
+      "title": "Spec: stop it with friction",
+      "hint": "See <a href=\"page:sdof_page#coulomb\">Coulomb friction</a>: how far does each swing fall, and where can it stick?.",
+      "figure": ""
+    }
+  ]
 }

@@ -1,6 +1,8 @@
 //! The app shell: the course's pages in order down the left, in their groups; the run bar across the top (Pages,
-//! Previous, n / N and Next; Start/Pause, Reset and Defaults; the theme; the keys; the notes); the page in the middle.
+//! Previous, n / N and Next; Start/Pause, Reset and Defaults; the theme; the keys; the notes; Practice); the page in the middle.
 //!
+//! - Practice (Ctrl+F2) opens the Practice window (`practice`) over the page: each page's problems, new numbers
+//!   each time; it shows a page set up as a question says, and checks a spec on it.
 //! - Defaults (Ctrl+R) puts the page showing back as it opened (`Page::defaults`), as the Python app's does.
 //! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
 //!   run bar names the group and the page showing.
@@ -21,6 +23,7 @@ use eframe::egui::{self, Key, Modifiers};
 use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
 use crate::page::{self, Page};
+use crate::practice::{Action, PracticeWindow};
 
 /// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`, less the chain, which no ported page follows yet).
 const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it opened (Ctrl+R): its motion at rest, \
@@ -45,6 +48,7 @@ pub struct Shell {
     show_keys: bool,
     /// Whether the course list shows down the left.
     show_list: bool,
+    practice: PracticeWindow,
     notes: Option<PathBuf>,
     opener: Opener,
 }
@@ -70,6 +74,11 @@ impl Shell {
             })
             .collect();
         let pages = order.iter().map(|_| None).collect();
+        let group_names: Vec<String> = groups
+            .iter()
+            .flat_map(|g| std::iter::repeat_n(g.name.clone(), g.pages.len()))
+            .collect();
+        let practice = PracticeWindow::new(&order, &group_names);
         Self {
             groups,
             order,
@@ -83,6 +92,7 @@ impl Shell {
             keys: data::keys(cfg!(target_os = "macos")),
             show_keys: false,
             show_list: true,
+            practice,
             notes,
             opener,
         }
@@ -119,6 +129,57 @@ impl Shell {
     fn go(&mut self, i: usize) {
         self.current = i;
         self.last_in_group[self.group_of[i]] = i;
+        let attr = self.order[i].attr.clone();
+        self.practice.follow_page(&attr);
+    }
+
+    /// The Practice window.
+    pub fn practice(&mut self) -> &mut PracticeWindow {
+        &mut self.practice
+    }
+
+    /// Open or close the Practice window; opened with nothing asked, it turns to the page showing's problems.
+    pub fn toggle_practice(&mut self) {
+        self.practice.open = !self.practice.open;
+        if self.practice.open && self.practice.asked().is_none() {
+            let attr = self.order[self.current].attr.clone();
+            self.practice.show_page(&attr);
+        }
+    }
+
+    /// What the Practice window asked: a page set up, a spec checked on its page, notes opened at a section.
+    fn act(&mut self, actions: Vec<Action>) {
+        for action in actions {
+            match action {
+                Action::SetUp { attr, design } => {
+                    let Some(i) = self.index(&attr) else { continue };
+                    self.go(i);
+                    let Shell {
+                        pages, order, practice, ..
+                    } = self;
+                    if let Some(setup) = practice.setup(design) {
+                        built(pages, order, i).load_setup(setup);
+                    }
+                }
+                Action::CheckSpec { attr } => {
+                    let Some(i) = self.index(&attr) else { continue };
+                    let Shell {
+                        pages, order, practice, ..
+                    } = self;
+                    practice.check_spec(built(pages, order, i).practice_state());
+                }
+                Action::OpenNotes { attr, anchor } => {
+                    if let Some(url) = self.notes_url_of(&attr) {
+                        let at = if anchor.is_empty() {
+                            url
+                        } else {
+                            format!("{url}#{anchor}")
+                        };
+                        (self.opener)(&at);
+                    }
+                }
+            }
+        }
     }
 
     fn go_group(&mut self, g: usize) {
@@ -128,15 +189,16 @@ impl Shell {
     }
 
     fn page(&mut self) -> &mut dyn Page {
-        let info = &self.order[self.current];
-        self.pages[self.current]
-            .get_or_insert_with(|| page::make(info))
-            .as_mut()
+        built(&mut self.pages, &self.order, self.current)
     }
 
     /// The URL of the page's notes, if they've been exported.
     pub fn notes_url(&self) -> Option<String> {
-        let path = self.notes.as_ref()?.join(format!("{}.html", self.current().attr));
+        self.notes_url_of(&self.current().attr)
+    }
+
+    fn notes_url_of(&self, attr: &str) -> Option<String> {
+        let path = self.notes.as_ref()?.join(format!("{attr}.html"));
         path.is_file().then(|| format!("file://{}", path.display()))
     }
 
@@ -157,7 +219,7 @@ impl Shell {
     fn keys_pressed(&mut self, ctx: &egui::Context) {
         let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
         let (mut step, mut group_step, mut group) = (0i32, 0i32, None);
-        let (mut notes, mut run, mut defaults) = (false, false, false);
+        let (mut notes, mut run, mut defaults, mut practice) = (false, false, false, false);
         ctx.input_mut(|i| {
             if i.consume_key(ctrl_shift, Key::PageDown) {
                 group_step = 1;
@@ -181,6 +243,7 @@ impl Shell {
             ];
             group = digits.iter().position(|&k| i.consume_key(Modifiers::COMMAND, k));
             notes = i.consume_key(Modifiers::NONE, Key::F1);
+            practice = i.consume_key(Modifiers::COMMAND, Key::F2);
             defaults = i.consume_key(Modifiers::COMMAND, Key::R);
         });
         // Space is a text box's while it has the focus.
@@ -208,6 +271,9 @@ impl Shell {
         }
         if defaults {
             self.page().defaults();
+        }
+        if practice {
+            self.toggle_practice();
         }
     }
 
@@ -291,6 +357,15 @@ impl Shell {
             {
                 self.open_notes();
             }
+            let mut open = self.practice.open;
+            if ui
+                .toggle_value(&mut open, "Practice")
+                .on_hover_text("Practice problems, with new numbers each time (Ctrl+F2)")
+                .clicked()
+            {
+                self.practice.open = !open;
+                self.toggle_practice();
+            }
         });
     }
 
@@ -357,5 +432,12 @@ impl eframe::App for Shell {
         let theme = self.themes[self.theme].clone();
         egui::CentralPanel::default().show(ui, |ui| self.page().ui(ui, &theme));
         self.keys_window(&ctx);
+        let actions = self.practice.ui(&ctx, &theme);
+        self.act(actions);
     }
+}
+
+/// Page `i` of `order`, made the first time it's asked for.
+fn built<'a>(pages: &'a mut [Option<Box<dyn Page>>], order: &[PageInfo], i: usize) -> &'a mut dyn Page {
+    pages[i].get_or_insert_with(|| page::make(&order[i])).as_mut()
 }
