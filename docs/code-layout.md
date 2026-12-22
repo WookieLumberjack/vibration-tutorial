@@ -498,8 +498,10 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   `fluid_bearing`), its whirl modes, Campbell diagram, onset and presets (`rotor_modes.py`, `rotor_stability.py`,
   `rotor_presets.py`: `rotor_modes`), its time response (`rotor_simulator.py`: `rotor_simulator`, on the
   kernels' rub and film steps), the live rotor (`view_models/live_rotor.py` without the 1X tracker or the rings'
-  peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), and the asymmetric shaft's rotating frame (its
-  state matrix, growth rate and onset). The Python stays the
+  peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), Rotor stability's state, views and session
+  (`course/stability_trials.py`, `view_models/stability.py`, `stability_session.py`, and what it shares from
+  `view_models/jeffcott.py`: `jeffcott`), and the asymmetric shaft's rotating frame (its state matrix, growth rate
+  and onset). The Python stays the
   reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 

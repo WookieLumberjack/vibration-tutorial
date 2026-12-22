@@ -157,6 +157,10 @@ def stability(live: LiveRotor, top_rpm: float, show_theory: bool) -> StabilityVi
     c = whirl_branches(s, top_rpm / RPM, 81, BRANCHES)
     shown = (np.abs(c.freq_hz) < MODE_HZ) & (c.zeta < SHOWN_ZETA)
     forward = c.whirl >= 0
+    if (s.periodic or s.films) and forward.shape[0] > 1:
+        # An asymmetric shaft's whirl at standstill is arbitrary, and oil films' pairs at rest split by round-off:
+        # the way each branch whirls at rest is taken as just above it (the branches come sorted by frequency).
+        forward[0] = forward[1]
     # The branches come sorted by frequency, so one heavily damped mode crossing the others swaps them: drawn as
     # they come, the curves would break. Ranked by ζ at each speed instead, forward and backward apart, the k-th
     # least damped forward whirl is one unbroken curve.
