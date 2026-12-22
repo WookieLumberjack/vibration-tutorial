@@ -16,7 +16,10 @@ The cases:
   stiffened while it rings, then driven; plucked against friction (stick–slip); and with a Zener arm, its spring
   changed, the arm taken away and put back while it rings, then driven; and the damping laws matched at f_n
   (`core/damping_models.Matched`) on two oscillators: the matched values, and each law's dynamic stiffness, loss
-  factor, energy a cycle, loop, receptance and free decay.
+  factor, energy a cycle, loop, receptance and free decay; two scripted sessions (`view_models/sdof_session.py`):
+  a Zener trial plucked, stiffened, grabbed and pulled, then scrubbed; and a hysteretic sweep, each look of the
+  recorder's and the points it landed; and `recorder.sweep_frequencies` and `core/sdof.Oscillator` on a few inputs.
+- `text`: numbers as the pages print them (`view_models/text.py`) on a table of values.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -173,6 +176,7 @@ def sdof() -> dict:
         "outputs": {**record(live), "edits": plain(live.edits)},
     }
     cases["matched laws"] = {"inputs": {"oscillators": plain(LAWS_ON)}, "outputs": [_laws(m) for m in LAWS_ON]}
+    cases.update(_sessions())
     return {"about": "the Single oscillator (sdof_page)", "cases": cases}
 
 
@@ -191,6 +195,151 @@ def _run(live, steps: list) -> Any:
             for _ in range(step["frames"]):
                 live.advance(step["advance"])
     return live
+
+
+def _sessions() -> dict:
+    """Two scripted sessions, and the recorder's sweep and the oscillator they build on."""
+    from vib_tutorial.core.damping_models import Model
+    from vib_tutorial.core.sdof import Oscillator
+    from vib_tutorial.view_models import recorder as rec
+    from vib_tutorial.view_models import sdof as view
+    from vib_tutorial.view_models.sdof import SdofTrial
+    from vib_tutorial.view_models.sdof_session import SdofSession
+
+    frame = 1 / 60
+    cases: dict[str, Any] = {}
+    zener = SdofTrial("", "", model=Model.ZENER, x0_mm=20.0)
+    s = SdofSession()
+    go = s.setup(zener)
+    for _ in range(60):
+        s.advance(frame)
+    stiffer = replace(zener, stiffness=800.0)
+    s.push(stiffer)
+    s.handled()
+    x = s.grab()
+    s.pull(x + 0.005)
+    s.let_go()
+    for _ in range(30):
+        s.advance(frame)
+    cases["session, plucked"] = {
+        "inputs": {"state": plain(zener), "changed": plain(stiffer), "frames": [60, 30], "pull": 0.005, "scrub": 0.5},
+        "outputs": {
+            "go": go,
+            "handled_at": s.handled_at,
+            "grabbed": x,
+            "live": {**record(s.live), "edits": plain(s.live.edits)},
+            "ghost": record(s.ghost),
+            "scrub": plain(s.scrub(0.5, ghosted=True)),
+        },
+    }
+
+    swept = SdofTrial("", "", model=Model.HYSTERETIC, drive=True, sweep=True, sweep_points=9, sweep_to=2.0)
+    s = SdofSession()
+    s.setup(swept)
+    state = replace(swept, freq_hz=s.start_sweep(swept))
+    s.push(state)
+    looks = []
+    for frame_no in range(6000):
+        s.advance(frame)
+        m = s.measure(view.key(state))
+        if m is None:
+            continue
+        looks.append({"frame": frame_no, "next_hz": m.next_hz, "ended": m.ended})
+        if m.ended:
+            break
+        state = replace(state, freq_hz=m.next_hz)
+        s.push(state)
+    assert looks and looks[-1]["ended"], "the sweep ended"
+    cases["session, swept"] = {
+        "inputs": {"state": plain(swept), "frame": frame},
+        "outputs": {
+            "looks": plain(looks),
+            "points": plain([[p.freq_hz, p.response] for p in s.recorder.points]),
+            "t": s.live.t,
+        },
+    }
+
+    sweeps = [(5.0, 0.01, 15, 0.33, 3.0), (3.2, 0.2, 9, 3.0, 0.5), (8.0, 0.05, 5, 0.5, 2.0), (2.0, 0.0, 12, 0.9, 1.1)]
+    cases["sweep_frequencies"] = {
+        "inputs": {"calls": plain(sweeps)},
+        "outputs": plain([list(rec.sweep_frequencies(*a)) for a in sweeps]),
+    }
+    oscillators = [Oscillator(), Oscillator(2.0, 900.0, 0.0), Oscillator(1.0, 400.0, 40.0), Oscillator(0.5, 50.0, 30.0)]
+    t = np.linspace(0.0, 2.0, 41)
+
+    def described(o: Oscillator) -> dict:
+        from vib_tutorial.core.sdof import free_response, frequency_grid, receptance
+
+        grid = frequency_grid(o, points=60)
+        return {
+            "natural_hz": o.natural_hz,
+            "critical": o.critical,
+            "zeta": o.zeta,
+            "damped_hz": o.damped_hz,
+            "time_constant": o.time_constant,
+            "log_decrement": o.log_decrement,
+            "poles": o.poles(),
+            "peak_hz": o.peak_hz(),
+            "half_power_hz": o.half_power_hz(),
+            "grid": grid,
+            "receptance": receptance(o, grid),
+            "free_response": free_response(o, 0.01, -0.2, t),
+        }
+
+    cases["oscillators"] = {
+        "inputs": {"oscillators": plain(oscillators), "t": plain(t)},
+        "outputs": plain([described(o) for o in oscillators]),
+    }
+    return cases
+
+
+TEXT_VALUES = (
+    0.0,
+    2.5,
+    -2.5,
+    24.0,
+    0.000123456,
+    1.23456e-6,
+    999.96,
+    12345.0,
+    -987654.3,
+    1.5e9,
+    2.0e10,
+    0.0251,
+    999.6e-6,
+    1e-12,
+    3.14159265,
+    1234.5,
+    0.5,
+    -0.0004,
+    7.0e-13,
+    float("inf"),
+    float("-inf"),
+    float("nan"),
+)
+
+
+def text() -> dict:
+    from vib_tutorial.view_models import text as tx
+
+    rows = []
+    for v in TEXT_VALUES:
+        rows.append(
+            {
+                "value": v,
+                "number": [tx.number(v, d) for d in (1, 2, 3, 4, 6)],
+                "zeros": tx.number(v, 3, zeros=True),
+                "plus": tx.number(v, 3, plus=True),
+                "fmt": [tx.fmt(v, "m"), tx.fmt(v, "N", 4, "M", "µ"), tx.fmt(v, "Hz", 3, "", "", zeros=True)],
+                "plain": tx.plain(v, "dB"),
+                "fixed": [tx.fixed(v, d) for d in (0, 2, 5)] if math.isfinite(v) else [],
+                "entry": tx.entry(v, 1e8),
+            }
+        )
+    return {
+        "about": "numbers as the pages print them (view_models/text.py)",
+        "cases": {"table": {"inputs": {"values": plain(list(TEXT_VALUES))}, "outputs": plain(rows)}},
+    }
 
 
 def _laws(m) -> dict:
@@ -315,7 +464,7 @@ def asymmetric_shaft() -> dict:
     return {"about": "Rotor stability's asymmetric shaft (stability_page, 'A shaft stiffer one way')", "cases": cases}
 
 
-FIXTURES = {"sdof": sdof, "asymmetric_shaft": asymmetric_shaft}
+FIXTURES = {"sdof": sdof, "asymmetric_shaft": asymmetric_shaft, "text": text}
 
 
 # ------------------------------------------------------------------ comparing

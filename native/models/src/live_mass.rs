@@ -319,6 +319,37 @@ impl Record {
         self.t.is_empty()
     }
 
+    /// The index of the first sample within the last `seconds` of the record (`SampleBuffer.window`).
+    pub fn window_start(&self, seconds: f64) -> usize {
+        match self.t.back() {
+            Some(end) => self.t.partition_point(|t| *t < end - seconds),
+            None => 0,
+        }
+    }
+
+    /// Column `c` from sample `from` on.
+    pub fn column(&self, c: usize, from: usize) -> Vec<f64> {
+        self.rows.range(from..).map(|r| r[c]).collect()
+    }
+
+    /// Column `c` at time `t`, linear between samples and held past the ends (`np.interp`); None if empty.
+    pub fn interp(&self, c: usize, t: f64) -> Option<f64> {
+        let n = self.t.len();
+        if n == 0 {
+            return None;
+        }
+        if t <= self.t[0] {
+            return Some(self.rows[0][c]);
+        }
+        if t >= self.t[n - 1] {
+            return Some(self.rows[n - 1][c]);
+        }
+        let i = self.t.partition_point(|s| *s <= t); // t[i-1] <= t < t[i]
+        let (t0, t1) = (self.t[i - 1], self.t[i]);
+        let (y0, y1) = (self.rows[i - 1][c], self.rows[i][c]);
+        Some(y0 + (t - t0) * (y1 - y0) / (t1 - t0))
+    }
+
     pub fn clear(&mut self) {
         self.t.clear();
         self.rows.clear();
