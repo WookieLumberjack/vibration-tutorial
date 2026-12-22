@@ -256,6 +256,9 @@ impl BodyView {
         };
         let room = 0.9 * block.width() / (0.55 * self.labels[0].chars().count() as f32); // the label's font fits the block
         let small = FontId::proportional(room.clamp(8.0, crate::look::TEXT_PX));
+        for label in &self.labels {
+            crate::shown::record("label", label);
+        }
         painter.text(block.center(), Align2::CENTER_CENTER, &self.labels[0], small, text_on);
         painter.text(
             to((0.45 * left, SPRING_Y + 0.17)),
@@ -277,6 +280,7 @@ impl BodyView {
         }
         line(&[(0.0, -0.68), (SWING, -0.68)], Stroke::new(2.0, paint.grey));
         let bar = format!("= {}", fmt_with(SWING / self.gain, "m", 3, "", "µ", false));
+        crate::shown::record("label", &bar);
         painter.text(to((SWING + 0.05, -0.68)), Align2::LEFT_CENTER, bar, font, paint.muted);
         did
     }
@@ -339,6 +343,7 @@ pub fn free_body(
         let y = row_y(i);
         let c = color(&a.role);
         let label = labels.get(i).cloned().unwrap_or_default();
+        crate::shown::record("label", &format!("{} {label}", a.symbol));
         painter.text(
             pos2(rect.left() + 4.0, y),
             Align2::LEFT_CENTER,

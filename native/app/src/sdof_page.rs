@@ -865,19 +865,17 @@ impl SdofPage {
             ("taken out", &e.taken_out, "energy.dissipated"),
             ("the changes", &e.changes, "energy.added"),
         ];
-        let response = still("energy", 200.0, "Time (s)", "Energy (J)")
-            .legend(egui_plot::Legend::default())
-            .show(ui, |p| {
-                for (name, y, role) in curves {
-                    p.line(line(
-                        name,
-                        &Curve::new(e.t.clone(), y.clone()),
-                        paint(role),
-                        2.0,
-                        (false, false),
-                    ));
-                }
-            });
+        let response = plots::legend(still("energy", 200.0, "Time (s)", "Energy (J)")).show(ui, |p| {
+            for (name, y, role) in curves {
+                p.line(line(
+                    name,
+                    &Curve::new(e.t.clone(), y.clone()),
+                    paint(role),
+                    2.0,
+                    (false, false),
+                ));
+            }
+        });
         plots::named(&response.response, "Energy against time");
         rich::tip(response.response, ENERGY_TIP);
         egui::Grid::new("ledger").num_columns(2).show(ui, |ui| {
@@ -1048,9 +1046,8 @@ impl SdofPage {
         );
         let lin = (false, false);
         if let Ok(l) = damping::loop_view(&self.state, &t, &x, &v, &f, period) {
-            let response = still("loop", 190.0, "Displacement x (m)", &format!("{} (N)", l.axis))
-                .legend(egui_plot::Legend::default())
-                .show(ui, |p| {
+            let response =
+                plots::legend(still("loop", 190.0, "Displacement x (m)", &format!("{} (N)", l.axis))).show(ui, |p| {
                     for (m, c) in &l.theory {
                         p.line(line(sdof::short(*m), c, paint(law_role(*m)), 1.5, lin));
                     }
@@ -1062,16 +1059,20 @@ impl SdofPage {
         }
         if let Ok(loss) = damping::loss_view(&self.state) {
             let ll = (true, true);
-            let response = plots::log_y(plots::log_x(still("loss", 130.0, "Frequency / fₙ", "Loss factor η")))
-                .legend(egui_plot::Legend::default())
-                .show(ui, |p| {
-                    for (m, c) in &loss.loss {
-                        p.line(line(sdof::short(*m), c, paint(law_role(*m)), 1.5, ll));
-                    }
-                    if let Some(now) = loss.now {
-                        p.vline(VLine::new("the drive", now.log10()).color(paint("force")));
-                    }
-                });
+            let response = plots::legend(plots::log_y(plots::log_x(still(
+                "loss",
+                130.0,
+                "Frequency / fₙ",
+                "Loss factor η",
+            ))))
+            .show(ui, |p| {
+                for (m, c) in &loss.loss {
+                    p.line(line(sdof::short(*m), c, paint(law_role(*m)), 1.5, ll));
+                }
+                if let Some(now) = loss.now {
+                    p.vline(VLine::new("the drive", now.log10()).color(paint("force")));
+                }
+            });
             plots::named(&response.response, "Loss factor against frequency");
             let lx = (true, false);
             let response = plots::log_x(still("storage", 110.0, "Frequency / fₙ", "Storage K′/k")).show(ui, |p| {
@@ -1240,6 +1241,24 @@ impl Page for SdofPage {
 
     fn has_defaults(&self) -> bool {
         true
+    }
+
+    fn trial_names(&self) -> Vec<String> {
+        self.trials.iter().map(|t| t.name.clone()).collect()
+    }
+
+    fn load_trial(&mut self, i: usize) {
+        let t = self.trials[i].clone();
+        self.apply_trial(&t);
+        self.trial_box.show_note(i);
+    }
+
+    fn tab_names(&self) -> Vec<String> {
+        TABS.iter().map(|t| t.to_string()).collect()
+    }
+
+    fn set_tab(&mut self, i: usize) {
+        self.state.tab = i.min(TABS.len() - 1);
     }
 
     fn practice_state(&self) -> Option<&dyn std::any::Any> {

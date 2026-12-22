@@ -133,6 +133,23 @@ impl Shell {
         self.practice.follow_page(&attr);
     }
 
+    /// The page showing.
+    pub fn page_mut(&mut self) -> &mut dyn Page {
+        self.page()
+    }
+
+    /// Put on the theme named `name`, if there is one.
+    pub fn set_theme(&mut self, name: &str) {
+        if let Some(i) = self.themes.iter().position(|t| t.name == name) {
+            self.theme = i;
+        }
+    }
+
+    /// Show or fold the course list.
+    pub fn set_list(&mut self, shown: bool) {
+        self.show_list = shown;
+    }
+
     /// The Practice window.
     pub fn practice(&mut self) -> &mut PracticeWindow {
         &mut self.practice

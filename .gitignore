@@ -20,3 +20,5 @@ src/vib_tutorial/_native*.pyd
 /timings/
 # The notes exported for the egui app (README: The Rust app, being ported)
 /notes/
+# scripts/parity.py writes here
+/parity/

@@ -8,6 +8,9 @@ use vib_models::text::number;
 
 /// A plot that holds still, its axes named "<name> (<unit>)".
 pub fn still<'a>(id: &str, height: f32, x: &str, y: &str) -> Plot<'a> {
+    LEGEND.set(false);
+    crate::shown::record("axis", x);
+    crate::shown::record("axis", y);
     Plot::new(id)
         .height(height)
         .allow_drag(false)
@@ -24,6 +27,17 @@ pub fn still<'a>(id: &str, height: f32, x: &str, y: &str) -> Plot<'a> {
         .y_grid_spacer(uniform_grid_spacer(|i| steps(i, 3.5)))
         .x_axis_formatter(ticks)
         .y_axis_formatter(ticks)
+}
+
+thread_local! {
+    /// Whether the plot being built shows a legend (`legend`), so its series' names show.
+    static LEGEND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `plot` with a legend, which shows its series' names.
+pub fn legend(plot: Plot<'_>) -> Plot<'_> {
+    LEGEND.set(true);
+    plot.legend(egui_plot::Legend::default())
 }
 
 /// A tick's value as the course writes numbers (no float noise at zero).
@@ -93,6 +107,9 @@ pub fn points(c: &Curve, lx: bool, ly: bool) -> PlotPoints<'static> {
 }
 
 pub fn line(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool)) -> Line<'static> {
+    if LEGEND.get() {
+        crate::shown::record("series", name); // a name shows only in a legend
+    }
     Line::new(name.to_string(), points(c, logs.0, logs.1))
         .color(color)
         .width(width)
@@ -104,6 +121,9 @@ pub fn dashed(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bo
 }
 
 pub fn dots(name: &str, c: &Curve, color: Color32, radius: f32, filled: bool, logs: (bool, bool)) -> Points<'static> {
+    if LEGEND.get() {
+        crate::shown::record("series", name); // a name shows only in a legend
+    }
     Points::new(name.to_string(), points(c, logs.0, logs.1))
         .color(color)
         .radius(radius)

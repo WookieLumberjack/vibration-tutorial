@@ -257,3 +257,24 @@ fn defaults_put_the_page_back_as_it_opened() {
     assert_eq!(page.session.live.t(), 0.0);
     assert_eq!(page.trial_box.picked, None, "Things to try back at the prompt");
 }
+
+#[test]
+fn the_parity_check_loads_a_trial_picks_a_tab_and_reads_the_painted_texts() {
+    let mut h = harness();
+    let names = h.state().trial_names();
+    let ringing = names.iter().position(|n| n.starts_with("Ringing down")).unwrap();
+    h.state_mut().load_trial(ringing);
+    h.state_mut().set_tab(TABS.len() + 3); // past the last: the last
+    assert_eq!(h.state().tab_names(), TABS.map(String::from).to_vec());
+    vib_app::shown::start();
+    h.run_steps(1);
+    let painted = vib_app::shown::take();
+    assert!(painted.contains(&"axis: Time (s)".to_string()), "{painted:?}");
+    assert!(
+        painted.iter().any(|t| t.starts_with("label: = ")),
+        "the scale bar: {painted:?}"
+    );
+    h.get_by_label(TABS[TABS.len() - 1]);
+    vib_app::shown::record("axis", "off");
+    assert!(vib_app::shown::take().is_empty(), "nothing kept once taken");
+}
