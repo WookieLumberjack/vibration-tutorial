@@ -112,9 +112,8 @@ impl ChainSystem {
         let (_, c, k) = self.matrices();
         let mut a = Mat::zeros(2 * n, 2 * n);
         let mut b = Mat::zeros(2 * n, n);
-        for i in 0..n {
+        for (i, &m) in self.masses.iter().enumerate() {
             a.set(i, n + i, 1.0);
-            let m = self.masses[i];
             for j in 0..n {
                 a.set(n + i, j, -(k.at(i, j) / m));
                 a.set(n + i, n + j, -(c.at(i, j) / m));
