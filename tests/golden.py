@@ -27,6 +27,10 @@ The cases:
   (it has its own generator), the question they make (its texts exactly, its setup and design as the trials the
   page loads), and `check`'s verdicts on each choice, on a number right and out by each usual slip, or on a spec's
   setup and design.
+- `rotor_model`: Rotor stability's rotors (`_rotor_systems`: its six presets and variants reaching a seal, internal
+  damping, an overhung disk on anisotropic cross-coupled supports, oil films carrying weight): their matrices,
+  stiffness and damping at a few speeds, gravity's load and sag (an asymmetric shaft's by harmonic balance), the
+  shaft's shape, `whirl_modes`, a coarse Campbell diagram with its criticals, and `stability_onset`.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -532,6 +536,86 @@ def asymmetric_shaft() -> dict:
     return {"about": "Rotor stability's asymmetric shaft (stability_page, 'A shaft stiffer one way')", "cases": cases}
 
 
+ROTOR_SPEEDS = (0.0, 200.0, 500.0)  # rad/s: the speed-dependent matrices at these
+ROTOR_RPM = (100.0, 1000.0, 2500.0)  # whirl modes at these (not 0: see ARBITRARY)
+
+
+def _rotor_systems() -> dict:
+    """The rotors Rotor stability offers, and variants that reach what they don't: a seal, internal damping, an
+    overhung disk on anisotropic, cross-coupled supports under gravity, oil films carrying weight."""
+    from vib_tutorial.core.fluid_bearing import JournalBearing
+    from vib_tutorial.core.rotor import Bearing, Seal
+    from vib_tutorial.course import stability_trials as st
+
+    systems = {name: st._preset(name).system for name in st.PRESETS}
+    base = systems[st.CLASSIC]
+    systems["internal damping"] = base.with_(internal_damping=50.0)
+    systems["a swirling seal"] = base.with_(seal=Seal(k=1e3, c=100.0, kxy=500.0, swirl=0.5))
+    skew = Bearing(kx=4e4, ky=6e4, cx=80.0, cy=120.0, kxy=2e3, kyx=-1e3, cxy=5.0, cyx=-3.0, swirl=0.3, mass=0.2)
+    systems["overhung, anisotropic, under gravity"] = base.with_(position=1.3, bearing_b=skew, gravity=9.81)
+    journal = Bearing(film=JournalBearing())
+    systems["oil films under gravity"] = base.with_(bearing_a=journal, bearing_b=journal, gravity=9.81)
+    systems["asymmetric, damped inside, at an angle"] = systems[st.ASYMMETRIC].with_(
+        internal_damping=20.0, asymmetry_angle=0.4
+    )
+    return systems
+
+
+def rotor_model() -> dict:
+    from vib_tutorial.core.rotor_modes import campbell, gravity_response, whirl_modes
+    from vib_tutorial.core.rotor_stability import stability_onset
+    from vib_tutorial.course import stability_trials as st
+    from vib_tutorial.view_models.jeffcott import RPM
+
+    cases: dict[str, Any] = {}
+    for name, s in _rotor_systems().items():
+        given = {"system": plain(s)}
+        M, C, G, K = s.matrices()
+        top = 4000.0 / RPM
+        out: dict[str, Any] = {
+            "M": plain(M),
+            "C": plain(C),
+            "G": plain(G),
+            "K": plain(K),
+            "H": plain(s.circulatory()),
+            "shaft_stiffness": plain(s.shaft_stiffness()),
+            "bearing_loads": plain(list(s.bearing_loads)),
+            "stiffness": plain([s.stiffness(w) for w in ROTOR_SPEEDS]),
+            "damping": plain([s.damping(w) for w in ROTOR_SPEEDS]),
+            "stiffness_at": plain(s.stiffness_at(300.0, 0.7)),
+            "state_matrix": plain(s.state_matrix(300.0)),
+            "gravity_load": plain([s.gravity_load(w) for w in ROTOR_SPEEDS]),
+            "static_deflection": plain([s.static_deflection(w) for w in ROTOR_SPEEDS]),
+            "rest_deflection": plain(s.rest_deflection(0.3)),
+            "shape_matrix": plain(s.shape_matrix(np.linspace(*s.extent, 7))),
+            "stability_onset": plain(stability_onset(s, top)),
+        }
+        if s.periodic:
+            q0, q2 = gravity_response(s, np.array([150.0]))
+            out["gravity_response"] = {"q0": plain(q0[0]), "q2": plain(q2[0])}
+        c = campbell(s, top, 21, 8)
+        out["campbell"] = {
+            "freq_hz": plain(c.freq_hz),
+            "zeta": plain(c.zeta),
+            # an asymmetric shaft's whirl at standstill is arbitrary (see ARBITRARY), and oil films' rests on
+            # round-off (see below): from the second speed on
+            "whirl": plain(c.whirl[1:] if s.periodic or s.films else c.whirl),
+            "criticals": plain(c.criticals),
+        }
+        out["whirl_modes"] = [plain(whirl_modes(s, rpm / RPM)) for rpm in ROTOR_RPM]
+        # A round rotor's pairs at rest, circularized: backward first. Not on oil films, whose pairs at rest are
+        # split by a hair (1e-8): their whirl in the pair's span then rests on the eigenvectors' round-off.
+        if not s.periodic and not s.films:
+            out["whirl_modes at rest"] = plain(whirl_modes(s, 0.0))
+        cases[name] = {"inputs": {**given, "omega_max": top, "speeds": list(ROTOR_SPEEDS)}, "outputs": out}
+    presets = [st._preset(n) for n in st.PRESETS]
+    cases["presets"] = {
+        "inputs": {},
+        "outputs": [{"name": p.name, "top_rpm": p.top_rpm, "target_rpm": p.target_rpm} for p in presets],
+    }
+    return {"about": "Rotor stability's rotors (core/rotor.py, rotor_modes, rotor_stability)", "cases": cases}
+
+
 # ------------------------------------------------------------------ practice problems
 
 PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
@@ -611,7 +695,13 @@ def sdof_problems() -> dict:
     return {"about": "the Single oscillator's practice problems (course/sdof_trials.PROBLEMS)", "cases": cases}
 
 
-FIXTURES = {"sdof": sdof, "asymmetric_shaft": asymmetric_shaft, "text": text, "sdof_problems": sdof_problems}
+FIXTURES = {
+    "sdof": sdof,
+    "asymmetric_shaft": asymmetric_shaft,
+    "rotor_model": rotor_model,
+    "text": text,
+    "sdof_problems": sdof_problems,
+}
 
 
 # ------------------------------------------------------------------ comparing

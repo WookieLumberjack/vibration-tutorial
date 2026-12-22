@@ -493,7 +493,11 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`view_models/live_mass.py`), state and panels (`view_models/sdof.py`, `damping.py`), recorder and session
   (`recorder.py`, `sdof_session.py`), free-body diagram and grips (`free_body.py`, `grips.py`), energy books
   (`live_run.py`), its practice problems (`core/practice.py`, `course/sdof_trials.py` and `damping_trials.py`'s
-  `PROBLEMS`, checked from the Python's recorded draws), the numbers as the pages print them (`view_models/text.py`), and the asymmetric shaft's rotating frame (its state matrix, growth rate and onset). The Python stays the
+  `PROBLEMS`, checked from the Python's recorded draws), the numbers as the pages print them (`view_models/text.py`), and Rotor stability's rotors: the Jeffcott rotor with a massless shaft (`core/rotor.py`'s `RotorSystem`
+  without the shaft's mass, cracks, magnets, bow, skew or weights: `rotor_system`, its oil films
+  `fluid_bearing`), its whirl modes, Campbell diagram, onset and presets (`rotor_modes.py`, `rotor_stability.py`,
+  `rotor_presets.py`: `rotor_modes`), and the asymmetric shaft's rotating frame (its state matrix, growth rate and
+  onset). The Python stays the
   reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
