@@ -32,7 +32,13 @@ def run(t: v.MeasureState):
 
 
 def row(f: v.FitView, leg: str) -> v.FitRow:
-    return next(r for r in f.rows if r.leg == leg)
+    """The leg's row nearest the critical the band centers on (the first Exact row): every mode the swept fit finds
+    is a row (#705 note 7), LSCF's reading is its leg's first."""
+    rows = [r for r in f.rows if r.leg == leg]
+    exact = next((r for r in f.rows if r.leg == "Exact"), None)
+    if leg == "Exact" or exact is None or f.rows[0].orders:  # LSCF: its reading, first
+        return rows[0]
+    return min(rows, key=lambda r: abs(r.rpm - exact.rpm))
 
 
 def peak(r, t: v.MeasureState, stage: Stage, k: int) -> tuple[float, float]:

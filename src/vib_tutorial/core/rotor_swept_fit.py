@@ -51,20 +51,24 @@ Working on it
 Qt-free. `tests/test_rotor_swept_fit.py` checks the model column against a brute-force integration of the real
 oscillator read by the page's own trackers, the steady limit against the steady vectors' exact criticals, and the
 fit on a fast live run of the opening rotor: near the exact speed and ζ where half-power reads ζ several times too
-high.
+high. On a worker thread it stops at its next model run when asked (`worker.check()` in the residual) and reports
+each step as a `Step` (`worker.report`; the misfit no oftener than `STEP_EVERY`), which the page words and draws
+(`tests/test_rotor_measurements_page.py`, `test_the_swept_fit_says_what_its_doing_...`). Keep a report plain data,
+and cheap: it runs inside the search.
 """
 
 from __future__ import annotations
 
 import enum
 import math
+import time
 from dataclasses import dataclass, field
 
 import numpy as np
 import scipy.optimize
 import scipy.signal
 
-from . import cancel
+from . import worker
 from .rotor_builder import RPM, TWO_PI
 from .rotor_fits import Found
 from .rotor_measurements import SETTLE_TAUS
@@ -124,6 +128,28 @@ class SweptFit:
 
 
 STEADY_POINTS = 200  # the steady curve's speeds over the band
+STEP_EVERY = 0.2  # s: the misfit reported no oftener while a search runs
+
+
+@dataclass(frozen=True, eq=False)
+class Step:
+    """What the fit is doing, reported as it goes (`worker.report`, #705 note 7): the page words it and draws the
+    curves. `kind`: "legs" (fitting `legs` from `modes`), "misfit" (the model nearer: `modes` now, `misfit`,
+    `curves`), "trying" (a mode more at `at`, where the model misses most), "added", "refused" (`why`: "gain", it
+    cut the misfit too little, or "held", a mode ran to a bound of ζ), "dropped" (`modes`: the ones the band doesn't
+    hold)."""
+
+    kind: str
+    legs: tuple[str, ...] = ()  # each leg fitted: "up", "down" or "steady"
+    modes: tuple[tuple[float, float], ...] = ()  # (rpm, ζ)
+    misfit: float = math.nan
+    at: float = math.nan
+    why: str = ""
+    curves: tuple[tuple[np.ndarray, np.ndarray], ...] = ()  # each leg's (rpm, model over the band's largest vector)
+
+
+def _names(legs: list[SweptLeg]) -> tuple[str, ...]:
+    return tuple("up" if leg.rate > 0 else "down" if leg.rate < 0 else "steady" for leg in legs)
 
 
 def pole(rpm: float, zeta: float) -> complex:
@@ -313,10 +339,28 @@ def swept(
         coef = np.linalg.lstsq(np.vstack([Gs.real, Gs.imag]), np.vstack([D.real, D.imag]), rcond=None)[0]
         return coef / size[:, None], D - Gs @ coef
 
+    best = [math.inf, -math.inf]  # the least misfit yet, and when it was last reported
+
     def residual(x: np.ndarray) -> np.ndarray:
-        cancel.check()  # each model run: a newer request or the app quitting stops the fit here
-        r = solve(design(x))[1].ravel()
+        worker.check()  # each model run: a newer request or the app quitting stops the fit here
+        miss = solve(design(x))[1]
+        size = float(np.linalg.norm(miss) / np.linalg.norm(D))
+        if size < best[0]:
+            best[0] = size
+            if time.monotonic() - best[1] >= STEP_EVERY:
+                best[1] = time.monotonic()
+                model = D - miss
+                curves, row = [], 0
+                for r_, _ in picked:
+                    curves.append((r_, model[row : row + len(r_)]))
+                    row += len(r_)
+                modes = tuple((rpm0[k] * (1 + x[2 * k]), math.exp(x[2 * k + 1])) for k in range(m))
+                worker.report(Step("misfit", names, modes, size, curves=tuple(curves)))
+        r = miss.ravel()
         return np.concatenate([r.real, r.imag])
+
+    names = _names(legs)
+    worker.report(Step("legs", names, tuple(start)))
 
     res = scipy.optimize.least_squares(residual, x0, bounds=(lower, upper), x_scale=np.tile([0.01, 0.3], m))
     if not res.success:
@@ -403,11 +447,15 @@ def grow(
         if not math.isfinite(at):
             break
         more = [(x.rpm, x.zeta) for x in fit.found] + [(at, GROW_ZETA)]
+        worker.report(Step("trying", _names(legs), at=at))
         bigger = swept(legs, sensors, lo, hi, sorted(more), forcing, each=False)
         if not bigger.found or bigger.misfit > (1 - GROW_GAIN) * fit.misfit:
+            worker.report(Step("refused", _names(legs), at=at, why="gain"))
             break
         if not all(_held(x, lo, hi) for x in bigger.found):
+            worker.report(Step("refused", _names(legs), at=at, why="held"))
             break
+        worker.report(Step("added", _names(legs), tuple((x.rpm, x.zeta) for x in bigger.found), bigger.misfit, at))
         fit = bigger
     if len(legs) == 1:
         return fit
@@ -432,5 +480,7 @@ def _pruned(
     """`swept`, refitted without any mode it found that the band doesn't hold (`_held`), while one is left."""
     fit = swept(legs, sensors, lo, hi, start, forcing, each=each)
     while len(fit.found) > 1 and not all(_held(x, lo, hi) for x in fit.found):
+        gone = tuple((x.rpm, x.zeta) for x in fit.found if not _held(x, lo, hi))
+        worker.report(Step("dropped", _names(legs), gone))
         fit = swept(legs, sensors, lo, hi, [(x.rpm, x.zeta) for x in fit.found if _held(x, lo, hi)], forcing, each=each)
     return fit

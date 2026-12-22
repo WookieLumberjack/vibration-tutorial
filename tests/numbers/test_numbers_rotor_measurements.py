@@ -160,7 +160,9 @@ def test_the_swept_fit_on_the_default_run(run):
     s, r = run
     every = tuple(range(len(r.sensors)))  # every sensor checked
     f = v.fit_view(r, s.with_(method=rf.Method.SWEPT, checked=every, band_lo=2750.0, band_hi=3000.0))
-    both = next(x for x in f.rows if x.leg == "Both legs" and x.who == "8 together")
+    exact = next(x for x in f.rows if x.leg == "Exact")  # the critical the band centers on
+    both = min((x for x in f.rows if x.leg == "Both legs" and x.who == "8 together"),
+               key=lambda x: abs(x.rpm - exact.rpm))  # every mode found is a row (#705 note 7): the critical's  # fmt: skip
     assert both.rpm == pytest.approx(2879, abs=1)
     assert 100 * both.zeta == pytest.approx(quoted("rotor_measurements", "0.62 %"), abs=0.005)
     assert 100 * f.misfit == pytest.approx(quoted("rotor_measurements", "1.8 %"), abs=0.05)

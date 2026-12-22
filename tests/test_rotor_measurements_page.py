@@ -211,12 +211,13 @@ def test_the_swept_fit_runs_off_the_gui_thread_with_its_forcing(page, app):
     page.fitter.wait()
     app.processEvents()
     legs = [page.table.item(r, 1).text() for r in range(page.table.rowCount())]
-    assert legs == ["Run-up", "Coast-down", "Both legs", "Exact"]
+    assert legs == sorted(legs, key=["Run-up", "Coast-down", "Both legs", "Exact"].index)  # each mode found, a row
+    assert {"Run-up", "Coast-down", "Both legs", "Exact"} == set(legs)
     assert "misses the vectors" in page.fit_note.text()
     page.forcing.setCurrentIndex(1)  # a bow: fitted again
     page.fitter.wait()
     app.processEvents()
-    assert page.practice_state().forcing is sf.Forcing.BOW and page.table.rowCount() == 4
+    assert page.practice_state().forcing is sf.Forcing.BOW and page.table.rowCount() >= 4
 
 
 def test_the_top_speed_starts_at_the_builders_and_is_the_readers(page, main_window, app):
@@ -375,3 +376,37 @@ def test_the_pole_table_picks_a_column_or_one_pole_of_it(page, app):
     page.pole_table.cellClicked.emit(r, POLE_FIXED + order - 1)  # again: dropped
     app.processEvents()
     assert page._picks == [(col.leg, *col.middle)]
+
+
+def test_the_swept_fit_says_what_its_doing_and_draws_its_model_as_it_goes(page, app):
+    """#705 note 7: where it starts, each fit of the legs, the misfit falling with the model drawn, in words under the
+    plot; the running curves gone when the fit is in."""
+    page.load_trial(trial("A fast run-up"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    steps: list = []
+    page.fitter._reported.connect(lambda payload: steps.append(payload[1]))
+    notes: list[str] = []
+    page.fit_note.setText("")
+    page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.SWEPT.value))
+    bar: list[str] = []
+    while page.fitter.busy:
+        app.processEvents()
+        if page.fit_note.text() and (not notes or notes[-1] != page.fit_note.text()):
+            notes.append(page.fit_note.text())
+            bar.append(page.updating_text())
+    app.processEvents()
+    assert isinstance(steps[0], view.SweptStart) and steps[0].source == "lscf"
+    kinds = [s.kind for s in steps[1:]]
+    assert "legs" in kinds and "misfit" in kinds
+    texts = [view.step_text(s) for s in steps]
+    assert texts[0].startswith("Starting from LSCF's modes:") and all(texts)
+    assert any(t.startswith("Modeling the run-up and the coast-down together") for t in texts)
+    assert any("Misfit" in t for t in texts)
+    assert any(n.startswith(("Starting", "Modeling", "Adjusting", "Trying", "Added", "Not added")) for n in notes)
+    assert any(bar) and all(b == n for b, n in zip(bar, notes, strict=True) if b)  # the run bar says it too
+    assert page.step_items and all(  # the running model drawn, then cleared
+        item.getData()[0] is None or len(item.getData()[0]) == 0 for item in page.step_items
+    )
+    assert "misses the vectors" in page.fit_note.text()  # the result's own note, once in
