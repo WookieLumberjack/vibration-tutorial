@@ -1,9 +1,11 @@
 //! What the models cost a WebAssembly build: CI builds this for wasm32-unknown-unknown (release) and holds the
-//! `.wasm` to a size budget (`.github/workflows/lint.yml`). It calls the eigensolver, the largest part, so the
-//! build keeps it.
+//! `.wasm` to a size budget (`.github/workflows/lint.yml`). It calls the eigensolver, the largest part, and runs
+//! the live mass against friction, so the build keeps the simulator and both kinds of steps.
 
 use faer::{Mat, Scale};
+use vib_models::live_mass::{Drive, LiveMass, Params};
 use vib_models::rotor::RotatingFrame;
+use vib_models::stepping::Stepper;
 
 fn main() {
     let n = 8;
@@ -27,5 +29,13 @@ fn main() {
     let r = RotatingFrame::new(m, c, k, zero.clone(), zero, j).expect("square");
     let onset = r.onset(std::hint::black_box(300.0), 61).expect("solved");
     let growth = r.growth_rate(std::hint::black_box(100.0)).expect("solved");
-    std::hint::black_box((growth, onset));
+    let params = Params {
+        friction: std::hint::black_box(1.5),
+        ..Params::default()
+    };
+    let mut live = LiveMass::new(params, Drive::default(), 1000).expect("a valid mass");
+    live.hold(0.03);
+    live.let_go();
+    let samples = live.advance(std::hint::black_box(0.5));
+    std::hint::black_box((growth, onset, samples, live.x()));
 }

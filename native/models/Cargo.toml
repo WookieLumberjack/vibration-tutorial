@@ -3,13 +3,15 @@ name = "vib-models"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "vib_tutorial's models in plain Rust on faer, for the Rust/WASM spike (#689): no Python, builds for wasm32"
+description = "vib_tutorial's models in plain Rust on faer and the kernels, the egui port's core (#689): no Python, builds for wasm32"
 license = "MIT"
 
 [dependencies]
 # Dense linear algebra with a general (complex) eigensolver, which the asymmetric shaft's rotating frame needs and
 # nalgebra lacks. No default features: rayon, rand and npy don't build for wasm32 or aren't needed.
 faer = { version = "0.24.4", default-features = false, features = ["std"] }
+# The kernels' matrix exponential and steps (linear and with friction), which the simulator builds on.
+vib-kernels = { path = "../kernels" }
 
 [dev-dependencies]
 serde_json = "1"

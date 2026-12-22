@@ -1,8 +1,10 @@
-//! vib_tutorial's models in plain Rust, on faer: the start of the Rust/WASM spike (#689 items 11 and 13).
+//! vib_tutorial's models in plain Rust, on faer and the kernels: the core of the egui port (#689 item 14).
 //!
 //! The kernels crate (`native/kernels`) holds hot loops the Python app calls; this one holds models a front end
-//! other than Qt would run whole, beginning with the spike's heavy case, Rotor stability's asymmetric shaft. It
-//! needs faer for a general real matrix's complex eigenvalues (the rotating frame's), which nalgebra lacks.
+//! other than Qt runs whole, building on them: the chain (`chain`), its input (`forcing`), the step clock
+//! (`stepping`), the chain stepped with its energy ledger and live changes (`simulator`), the Single oscillator's
+//! live mass (`live_mass`), and Rotor stability's asymmetric shaft (`rotor`). It needs faer for a general real
+//! matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -10,7 +12,12 @@
 //! Working on it: no Python, no I/O, nothing that doesn't build for wasm32-unknown-unknown (CI builds
 //! `examples/size.rs` there and holds it to a size budget). Name each model after the Python it mirrors.
 
+pub mod chain;
+pub mod forcing;
+pub mod live_mass;
 pub mod rotor;
+pub mod simulator;
+pub mod stepping;
 
 /// A model's result: a shape mismatch, or a factorization that failed, is an error naming it.
 pub type Result<T> = std::result::Result<T, String>;

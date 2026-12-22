@@ -59,9 +59,9 @@ jobs:
       - name: kernels for WebAssembly
         run: cargo build -p vib-kernels --target wasm32-unknown-unknown
 
-      # The spike's models (#689): checked against the Python's golden fixtures (tests/golden/), and their
-      # WebAssembly build held to a size budget (examples/size.rs calls the eigensolver, the largest part: 355 KB
-      # on 2026-12-20).
+      # The port's models (#689): checked against the Python's golden fixtures (tests/golden/), and their
+      # WebAssembly build held to a size budget (examples/size.rs calls the eigensolver and runs the live mass
+      # against friction: 355 KB on 2026-12-20 with the rotor alone, 506 KB on 2026-12-22 with the simulator).
       - name: models' tests
         run: cargo test -p vib-models
 
