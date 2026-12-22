@@ -31,6 +31,9 @@ The cases:
   damping, an overhung disk on anisotropic cross-coupled supports, oil films carrying weight): their matrices,
   stiffness and damping at a few speeds, gravity's load and sag (an asymmetric shaft's by harmonic balance), the
   shaft's shape, `whirl_modes`, a coarse Campbell diagram with its criticals, and `stability_onset`.
+- `rotor_live`: Rotor stability's live rotor (`_live_scripts`), run by a script of frames, taps, pushes, speeds
+  and live changes through each of the simulator's paths (linear, an asymmetric shaft's split steps, a ring's rub,
+  oil films' whole force): its record, its rings' decays, the trip and its waterfall's last blocks.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -618,6 +621,99 @@ def rotor_model() -> dict:
     return {"about": "Rotor stability's rotors (core/rotor.py, rotor_modes, rotor_stability)", "cases": cases}
 
 
+def _live(system, rpm: float, script: list, ramp: float = 500.0, trip: float | None = None) -> dict:
+    """A live rotor run by `script` (frames of 1/60 s, or ("tap",), ("hand", f), ("speed", rpm), ("system", s)):
+    its record every `EVERY`th row, its decays, whether it tripped, and its waterfall's last blocks."""
+    from vib_tutorial.view_models.live_rotor import LiveRotor
+
+    live = LiveRotor(system, 0.0)
+    live.trip = trip
+    live.watch_spectra()
+    live.set_ramp(ramp)
+    live.set_speed(rpm)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "tap":
+            live.tap()
+        elif step[0] == "hand":
+            live.hand(step[1])
+        elif step[0] == "speed":
+            live.set_speed(step[1])
+        elif step[0] == "system":
+            live.set_system(step[1])
+    wf = live.waterfall
+    assert wf is not None
+    n = live.record.size
+    every = 4 * EVERY  # 28 columns a row: the fixture kept under a megabyte
+    return {
+        "every": every,
+        "t": plain(live.record.t[:n:every]),
+        "columns": plain(live.record.y[:n:every]),
+        "decays": plain(live.decays),
+        "stale": [s.stale for s in live.sweeps],
+        "tripped": live.tripped,
+        "edits": plain(live.edits),
+        "waterfall": {
+            "freqs": plain(wf.freqs),
+            "blocks": [
+                {"t": b.t, "omega": b.omega, "rise": b.rise, "amps": plain(b.amps[0].astype(float))}
+                for b in wf.blocks[-3:]
+            ],
+            "count": len(wf.blocks),
+        },
+    }
+
+
+def _live_scripts() -> dict:
+    """Runs reaching each of the simulator's paths: linear (and a box changed while ringing), a seal's swirl
+    growing, the asymmetric shaft (split steps, gravity's sag through a ramp, the trip), a partial and a full rub
+    (the ring's Newton), oil whirl (the films' whole force), and the hand."""
+    from vib_tutorial.core.rotor import Seal
+    from vib_tutorial.course import stability_trials as st
+
+    presets = {name: st._preset(name).system for name in st.PRESETS}
+    classic = presets[st.CLASSIC]
+    return {
+        "classic: tapped at 1000 rpm, a box changed": (
+            classic.with_(internal_damping=50.0),
+            1000.0,
+            [150, ("tap",), 70, ("system", classic), 60],
+            500.0,
+            None,
+        ),
+        "a swirling seal past its onset": (
+            classic.with_(seal=Seal(c=100.0, swirl=0.5)),
+            4000.0,
+            [240, ("tap",), 90],
+            2000.0,
+            None,
+        ),
+        "asymmetric: through the band to the trip": (presets[st.ASYMMETRIC], 1580.0, [480], 500.0, st.TRIP),
+        "asymmetric: run up, tapped": (presets[st.ASYMMETRIC], 3000.0, [60, ("tap",), 70], 500.0, None),
+        # bouncing on the ring amplifies round-off (SciPy's FOH against the port's): kept to 2 s
+        "partial rub": (presets[st.PARTIAL_RUB], 4400.0, [120], 4000.0, None),
+        "full rub": (presets[st.FULL_RUB], 2000.0, [130], 1000.0, None),
+        "oil whirl": (presets[st.OIL_WHIRL], 3500.0, [100], 3000.0, None),
+        "pushed by hand, let go": (classic, 600.0, [60, ("hand", 2.0 - 1.0j), 20, ("hand", 0j), 70], 500.0, None),
+    }
+
+
+def rotor_live() -> dict:
+    cases = {}
+    for name, (system, rpm, script, ramp, trip) in _live_scripts().items():
+        steps = [s if isinstance(s, int) else [s[0], *(plain(x) for x in s[1:])] for s in script]
+        cases[name] = {
+            "inputs": {"system": plain(system), "rpm": rpm, "script": steps, "ramp": ramp, "trip": trip},
+            "outputs": _live(system, rpm, script, ramp, trip),
+        }
+    return {
+        "about": "Rotor stability's live rotor (view_models/live_rotor.py, core/rotor_simulator.py)",
+        "cases": cases,
+    }
+
+
 # ------------------------------------------------------------------ practice problems
 
 PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
@@ -701,6 +797,7 @@ FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
     "rotor_model": rotor_model,
+    "rotor_live": rotor_live,
     "text": text,
     "sdof_problems": sdof_problems,
 }
