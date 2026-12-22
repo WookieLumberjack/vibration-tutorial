@@ -230,7 +230,8 @@ fn gravity_and_the_sag_are_the_pythons() {
                     .collect();
                 close(&found, &want, &format!("{name}: gravity's response"));
             };
-            parts(&q0, &g["q0"]);
+            let sag: Vec<f64> = q0.iter().map(|c| c.re).collect();
+            close(&sag, &flat(&g["q0"]), &format!("{name}: gravity's mean sag"));
             parts(&q2, &g["q2"]);
         }
     }
@@ -293,13 +294,10 @@ fn the_campbell_diagram_and_the_onset_are_the_pythons() {
         };
         whirl_close(&whirl, &flat(&want["whirl"]), &format!("{name}: Campbell whirl"));
         // A pair crossing 1X at one speed (a round rotor's forward and backward whirls) comes in either order:
-        // sorted by speed to 1e-9, then whirl.
+        // sorted by speed to 9 digits, then whirl, as the fixture is.
+        let digits = |w: f64| format!("{w:.8e}").parse::<f64>().unwrap();
         let sorted = |mut c: Vec<[f64; 3]>| {
-            c.sort_by(|a, b| {
-                ((a[0] * 1e9).round(), a[1])
-                    .partial_cmp(&((b[0] * 1e9).round(), b[1]))
-                    .unwrap()
-            });
+            c.sort_by(|a, b| (digits(a[0]), a[1]).partial_cmp(&(digits(b[0]), b[1])).unwrap());
             c.concat()
         };
         let crit = sorted(c.criticals.iter().map(|&(w, r, z)| [w, r, z]).collect());

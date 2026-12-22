@@ -590,9 +590,9 @@ def rotor_model() -> dict:
             "shape_matrix": plain(s.shape_matrix(np.linspace(*s.extent, 7))),
             "stability_onset": plain(stability_onset(s, top)),
         }
-        if s.periodic:
+        if s.periodic:  # the sag is the mean's real part (its imaginary part round-off, machine to machine)
             q0, q2 = gravity_response(s, np.array([150.0]))
-            out["gravity_response"] = {"q0": plain(q0[0]), "q2": plain(q2[0])}
+            out["gravity_response"] = {"q0": plain(q0[0].real), "q2": plain(q2[0])}
         c = campbell(s, top, 21, 8)
         out["campbell"] = {
             "freq_hz": plain(c.freq_hz),
@@ -600,7 +600,9 @@ def rotor_model() -> dict:
             # an asymmetric shaft's whirl at standstill is arbitrary (see ARBITRARY), and oil films' rests on
             # round-off (see below): from the second speed on
             "whirl": plain(c.whirl[1:] if s.periodic or s.films else c.whirl),
-            "criticals": plain(c.criticals),
+            # a round rotor's forward and backward whirls cross 1X at one speed, in either order by machine:
+            # sorted by speed (to 9 digits), then whirl
+            "criticals": plain(sorted(c.criticals, key=lambda x: (float(f"{x[0]:.9g}"), x[1]))),
         }
         out["whirl_modes"] = [plain(whirl_modes(s, rpm / RPM)) for rpm in ROTOR_RPM]
         # A round rotor's pairs at rest, circularized: backward first. Not on oil films, whose pairs at rest are
