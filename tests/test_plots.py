@@ -14,11 +14,6 @@ from vib_tutorial.gui.lesson import plot  # noqa: E402
 from vib_tutorial.gui.plots import SteadyRange  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_a_steady_range_moves_only_when_it_has_to(app):
     p = plot("Displacement", "m", "Time", "s")
     y = SteadyRange(p, "y")

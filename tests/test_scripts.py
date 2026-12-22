@@ -31,11 +31,6 @@ def _shot_names() -> list[str]:
     return [elt.id for elt in shots.elts if isinstance(elt, ast.Name)]
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def _import(name: str):
     """A script as a module (it sets XDG_CONFIG_HOME for its own runs: put back)."""
     xdg = os.environ.get("XDG_CONFIG_HOME")

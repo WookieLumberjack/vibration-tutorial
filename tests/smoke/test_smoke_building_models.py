@@ -10,11 +10,6 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from helpers import frames_on  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_substructuring_page(app):
     from vib_tutorial.gui.main_window import MainWindow
 

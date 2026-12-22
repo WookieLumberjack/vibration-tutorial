@@ -10,11 +10,6 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_window_fits_a_1280_px_screen(app, request):
     """No page holds the window wider than 1280 px or taller than 720, even with its widest controls showing."""
     from vib_tutorial.gui.main_window import MainWindow

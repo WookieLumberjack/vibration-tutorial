@@ -19,11 +19,6 @@ from vib_tutorial.gui import state_space  # noqa: E402
 from vib_tutorial.view_models import state_space as view  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 @pytest.fixture
 def page(main_window, app):
     w = main_window

@@ -28,11 +28,6 @@ from vib_tutorial.view_models.components import SHOW_I, SHOWS  # noqa: E402
 TRIALS = page_module.TRIALS
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 @pytest.fixture
 def page(main_window, app):
     w = main_window

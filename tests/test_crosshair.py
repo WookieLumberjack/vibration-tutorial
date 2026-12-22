@@ -18,11 +18,6 @@ from vib_tutorial.gui import crosshair  # noqa: E402
 from vib_tutorial.gui.lesson import plot  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def hover(view: pg.GraphicsView, scene_pt: QtCore.QPointF, app) -> None:
     """The pointer moved to `scene_pt` over `view`, with no button held."""
     vp = view.viewport()

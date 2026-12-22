@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 import pytest
+from helpers import within_rounding
 from notes_quoting import quoted
 
 from vib_tutorial.core import (
@@ -166,5 +167,5 @@ def test_one_damper_at_the_base_complex_against_real_modes():
     assert v.shape_view(fit, 3).title.endswith(f"MPD {mpd}°")
     real = v.modes_view(live, replace(s, real=True))
     # the notes round it; the page's two figures read 7 or 7.1 as a machine's last bits fall (Windows runners differ)
-    assert miss(real) == pytest.approx(quoted("modal_test", "7 %"), abs=0.15)
+    assert within_rounding(miss(real), quoted("modal_test", "7 %"), 0)
     assert float(real.rows[2][7][0]) == pytest.approx(quoted("modal_test", "0.70"), abs=0.005)

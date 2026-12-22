@@ -16,11 +16,6 @@ from vib_tutorial.gui import frame_loop  # noqa: E402
 from vib_tutorial.gui.frame_loop import FrameLoop  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 class Page(QtWidgets.QWidget):
     def __init__(self, work_s: float = 0.0) -> None:
         super().__init__()

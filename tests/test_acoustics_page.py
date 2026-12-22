@@ -20,11 +20,6 @@ from vib_tutorial.view_models.live_acoustics import Kind  # noqa: E402
 LANDS = 160.0  # s of the page's clock: enough for a point to land (223 periods at two a second, and the fit's)
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 @pytest.fixture
 def page(main_window, app):
     w = main_window

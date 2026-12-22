@@ -14,11 +14,6 @@ from helpers import frames_on  # noqa: E402
 from PySide6 import QtCore  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _free_windows(app, free_windows):
-    """Each test's windows torn down and freed after it (conftest's `free_windows`)."""
-
-
 def test_decimation_keeps_extremes():
     import numpy as np
 

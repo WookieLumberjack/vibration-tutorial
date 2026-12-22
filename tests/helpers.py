@@ -7,11 +7,20 @@ given, and returns each call's samples. It stops early if a call takes no step (
 Thing to try as the reader would, answering its prediction if it asks one. `frames_on(widget)` turns on the
 frame loops under a widget, which start held still under the tests (`gui/frame_loop.py`), for a test of the
 loops themselves.
+
+Comparing what a machine's last bits can move (#689 item 20):
+`degrees_apart(a, b)` is how far angle `a` is from `b` in degrees, the short way round (a wrapped `% 360` reads
+359.99 for -0.01, which `pytest.approx(0)` fails); `within_rounding(value, figure, decimals)` holds when `value`
+rounds to the quoted `figure` give or take its last place (the page's figure and the notes' may round apart when
+`value` sits on a rounding line: the modal test's 7 % read 7.1 on Windows). A mode shape's sign is
+`core.modal.fix_signs`'s to settle, in the code, not the test's.
 """
 
 from __future__ import annotations
 
 import math
+
+import numpy as np
 
 
 def advance_for(sim, duration: float, piece: float = math.inf) -> list:
@@ -52,3 +61,14 @@ def frames_on(widget) -> list:
     for loop in loops:
         loop.enabled = True
     return loops
+
+
+def degrees_apart(a, b):
+    """How far angle `a` is from `b` (degrees), the short way round: in [0, 180], elementwise."""
+    d = np.mod(np.asarray(a, dtype=float) - np.asarray(b, dtype=float) + 180.0, 360.0) - 180.0
+    return np.abs(d) if np.ndim(d) else abs(float(d))
+
+
+def within_rounding(value: float, figure: float, decimals: int) -> bool:
+    """`value` within half a unit in `figure`'s last place (`decimals` places), and a hair: what the figure says."""
+    return abs(value - figure) <= 0.5 * 10.0**-decimals * (1 + 1e-9) + 1e-12

@@ -78,9 +78,17 @@ def _forget_progress():
         progress.reset()
 
 
+@pytest.fixture(autouse=True)
+def _free_gui_windows(request):
+    """`free_windows` for every test with a QApplication (one that uses `app` or `main_window`, itself or through a
+    module's page fixture), set up first so it checks last: each GUI module once had its own autouse copy."""
+    if {"app", "main_window"} & set(request.fixturenames):
+        request.getfixturevalue("free_windows")
+
+
 @pytest.fixture
 def free_windows(request):
-    """Tear down the windows a test built and check they're freed: the GUI modules' autouse fixtures use it.
+    """Tear down the windows a test built and check they're freed: `_free_gui_windows` uses it for every GUI test.
 
     `close_graphics` clears their plots and blocks their signals, and once the test has dropped them `gc` frees
     them (their pages' own cycles need it). One still alive after that is held by something that lives on: a
