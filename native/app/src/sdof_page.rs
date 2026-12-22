@@ -38,7 +38,7 @@ use crate::plots::{self, dashed, dots, line, still};
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
-const DATA: &str = include_str!("../../data/sdof_page.json");
+pub(crate) const DATA: &str = include_str!("../../data/sdof_page.json");
 pub const STRIP_SECONDS: f64 = 10.0;
 const PHASE_SECONDS: f64 = 3.0;
 const TAB_THEORY: usize = 4;
@@ -1240,6 +1240,17 @@ impl Page for SdofPage {
 
     fn has_defaults(&self) -> bool {
         true
+    }
+
+    fn practice_state(&self) -> Option<&dyn std::any::Any> {
+        Some(&self.state)
+    }
+
+    fn load_setup(&mut self, setup: &dyn std::any::Any) {
+        let t = setup
+            .downcast_ref::<SdofTrial>()
+            .expect("the Single oscillator's setup is a trial");
+        self.apply_trial(t);
     }
 
     fn defaults(&mut self) {

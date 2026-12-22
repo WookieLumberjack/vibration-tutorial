@@ -1,0 +1,677 @@
+//! The Practice window, as the Python app's (`gui/practice.py`): each page's practice problems, with new numbers
+//! every time, in a window over the page.
+//!
+//! - Left: a filter, then the pages that have problems (in the course's order, numbered as the course is) and their
+//!   problems, ticked once solved, each page with its count solved. Right: the question, a number typed in its
+//!   unit or a choice, and Check (Enter in the box), Hint, Solution (once an answer is checked or the hint read),
+//!   New numbers, Next unsolved (in the course's order) and Show on the page.
+//! - A wrong number says if it's out by one of the usual slips; a wrong choice says why it's wrong. A prediction's
+//!   setup is offered only once it's answered, and checking it runs it on the page: predict, then see. A spec is
+//!   answered on the page: tune its controls, and Check reads them (`Page::practice_state`) and lists each
+//!   requirement, met or not; once the solution shows, Show on the page loads a design that meets it.
+//! - The hint's link opens the page's notes in the browser at its section (the notes the shell's Notes opens).
+//! - Follow the page turns to the problems of each page the shell turns to.
+//!
+//! The questions are `native/models`' (`<page>_problems`, checked against the Python's); their titles, hints and
+//! figures are in the page's exported data. A page's problems are found without building it (`problems`).
+//!
+//! Not yet: the problems solved are kept for the session only (the shell keeps no settings yet), and a problem's
+//! figure isn't drawn (the notes' figures aren't ported).
+//!
+//! Working on it: `tests/shell.rs` drives it through AccessKit: a number, a choice, a prediction run on the page,
+//! a spec checked on the page and its design, the hint's link, Next unsolved and the filter.
+
+use std::any::Any;
+use std::collections::BTreeSet;
+use std::hash::{BuildHasher, RandomState};
+
+use eframe::egui::{self, Color32, RichText};
+use serde_json::Value;
+use vib_models::practice::{Question, Requirement, Response, Rng, Verdict, check};
+
+use crate::data::{PageInfo, ThemeData};
+use crate::look::color;
+use crate::rich;
+
+/// A question asked, whatever page's state it reads: what the window shows and marks.
+pub trait Asked {
+    fn prompt(&self) -> &str;
+    fn solution(&self) -> &str;
+    fn unit(&self) -> &str;
+    fn choices(&self) -> &[String];
+    /// The number, or the right choice's index.
+    fn answer(&self) -> f64;
+    fn predict(&self) -> bool;
+    fn is_spec(&self) -> bool;
+    /// The page's state that shows the question, and a spec's design: the page's state type.
+    fn setup(&self) -> Option<&dyn Any>;
+    fn design(&self) -> Option<&dyn Any>;
+    fn check_text(&self, text: &str) -> Verdict;
+    fn check_choice(&self, picked: usize) -> Verdict;
+    /// A spec checked on the page's state, and its requirements; None if `state` isn't the page's type.
+    fn check_state(&self, state: &dyn Any) -> Option<(Verdict, Vec<Requirement>)>;
+}
+
+impl<S: 'static> Asked for Question<S> {
+    fn prompt(&self) -> &str {
+        &self.prompt
+    }
+
+    fn solution(&self) -> &str {
+        &self.solution
+    }
+
+    fn unit(&self) -> &str {
+        &self.unit
+    }
+
+    fn choices(&self) -> &[String] {
+        &self.choices
+    }
+
+    fn answer(&self) -> f64 {
+        self.answer
+    }
+
+    fn predict(&self) -> bool {
+        self.predict
+    }
+
+    fn is_spec(&self) -> bool {
+        Question::is_spec(self)
+    }
+
+    fn setup(&self) -> Option<&dyn Any> {
+        self.setup.as_ref().map(|s| s as &dyn Any)
+    }
+
+    fn design(&self) -> Option<&dyn Any> {
+        self.design.as_ref().map(|s| s as &dyn Any)
+    }
+
+    fn check_text(&self, text: &str) -> Verdict {
+        check(self, Response::Text(text))
+    }
+
+    fn check_choice(&self, picked: usize) -> Verdict {
+        check(self, Response::Choice(picked))
+    }
+
+    fn check_state(&self, state: &dyn Any) -> Option<(Verdict, Vec<Requirement>)> {
+        let state = state.downcast_ref::<S>()?;
+        let goal = self.goal.as_ref()?;
+        Some((check(self, Response::State(state)), goal(state)))
+    }
+}
+
+/// A problem's names, from the page's exported data.
+#[derive(Clone, Debug)]
+pub struct ProblemInfo {
+    pub key: String,
+    pub title: String,
+    pub hint: String,
+    pub figure: String,
+}
+
+/// What asks a page's problem `key` with the draws from `seed`.
+pub type AskFn = fn(&str, u64) -> Box<dyn Asked>;
+
+/// A page's problems: their names and what asks them.
+pub struct PageProblems {
+    pub attr: String,
+    pub title: String,
+    pub group: String,
+    pub number: usize, // its place in the course, from 1
+    pub infos: Vec<ProblemInfo>,
+    pub ask: AskFn,
+}
+
+fn infos(data: &str) -> Vec<ProblemInfo> {
+    let data: Value = serde_json::from_str(data).expect("a page's exported data");
+    let text = |p: &Value, k: &str| p[k].as_str().unwrap_or_default().to_string();
+    data["problems"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .map(|p| ProblemInfo {
+                    key: text(p, "key"),
+                    title: text(p, "title"),
+                    hint: text(p, "hint"),
+                    figure: text(p, "figure"),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn ask_sdof(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::sdof_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Single oscillator problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
+/// Page `attr`'s problems' names and what asks them, if it has any (the page isn't built).
+pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
+    match attr {
+        "sdof_page" => Some((infos(crate::sdof_page::DATA), ask_sdof as AskFn)),
+        _ => None,
+    }
+}
+
+/// What the window asks of the shell.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// Show page `attr` set up as the question says (its design, for a spec whose solution shows).
+    SetUp { attr: String, design: bool },
+    /// Check the spec on page `attr`'s state (`check_spec`).
+    CheckSpec { attr: String },
+    /// Open page `attr`'s notes at `anchor`.
+    OpenNotes { attr: String, anchor: String },
+}
+
+pub struct PracticeWindow {
+    pub open: bool,
+    pub follow: bool,
+    filter: String,
+    pages: Vec<PageProblems>,
+    at: Option<(usize, usize)>, // (page, problem) asked
+    asked: Option<Box<dyn Asked>>,
+    pub seed: u64,
+    typed: String,
+    picked: Option<usize>,
+    verdict: Option<Verdict>,
+    requirements: Vec<Requirement>,
+    note: String, // "Pick one first.", "Every problem is solved."
+    hint: bool,
+    solution: bool,
+    checked: bool,  // an answer checked: Solution offered (or after the hint), not before
+    answered: bool, // a choice answered, or the solution shown: a prediction's setup offered
+    solved: BTreeSet<(String, String)>,
+    seeds: RandomState,
+    asked_count: u64,
+    focus: bool, // the answer box takes the focus next frame
+}
+
+impl PracticeWindow {
+    /// The window over the course's pages `order` (with their groups' names, `groups`), closed.
+    pub fn new(order: &[PageInfo], groups: &[String]) -> Self {
+        let pages = order
+            .iter()
+            .zip(groups)
+            .enumerate()
+            .filter_map(|(i, (info, group))| {
+                let (infos, ask) = problems(&info.attr)?;
+                (!infos.is_empty()).then(|| PageProblems {
+                    attr: info.attr.clone(),
+                    title: info.title.replace("&&", "&"),
+                    group: group.clone(),
+                    number: i + 1,
+                    infos,
+                    ask,
+                })
+            })
+            .collect();
+        Self {
+            open: false,
+            follow: false,
+            filter: String::new(),
+            pages,
+            at: None,
+            asked: None,
+            seed: 0,
+            typed: String::new(),
+            picked: None,
+            verdict: None,
+            requirements: Vec::new(),
+            note: String::new(),
+            hint: false,
+            solution: false,
+            checked: false,
+            answered: false,
+            solved: BTreeSet::new(),
+            seeds: RandomState::new(),
+            asked_count: 0,
+            focus: false,
+        }
+    }
+
+    pub fn pages(&self) -> &[PageProblems] {
+        &self.pages
+    }
+
+    /// The question asked, if one is.
+    pub fn asked(&self) -> Option<&dyn Asked> {
+        self.asked.as_deref()
+    }
+
+    /// The page and problem asked.
+    pub fn at(&self) -> Option<(&str, &str)> {
+        self.at
+            .map(|(p, k)| (self.pages[p].attr.as_str(), self.pages[p].infos[k].key.as_str()))
+    }
+
+    pub fn is_solved(&self, attr: &str, key: &str) -> bool {
+        self.solved.contains(&(attr.to_string(), key.to_string()))
+    }
+
+    fn find(&self, attr: &str, key: &str) -> Option<(usize, usize)> {
+        let p = self.pages.iter().position(|p| p.attr == attr)?;
+        let k = self.pages[p].infos.iter().position(|i| i.key == key)?;
+        Some((p, k))
+    }
+
+    /// Ask page `attr`'s problem `key`, with the draws from `seed` (new ones if None).
+    pub fn show_problem(&mut self, attr: &str, key: &str, seed: Option<u64>) {
+        let Some((p, k)) = self.find(attr, key) else { return };
+        self.asked_count += 1;
+        self.seed = seed.unwrap_or_else(|| self.seeds.hash_one(self.asked_count));
+        self.asked = Some((self.pages[p].ask)(key, self.seed));
+        self.at = Some((p, k));
+        self.typed.clear();
+        self.picked = None;
+        self.verdict = None;
+        self.requirements.clear();
+        self.note.clear();
+        self.hint = false;
+        self.solution = false;
+        self.checked = false;
+        self.answered = false;
+        self.focus = true;
+    }
+
+    /// Turn to page `attr`'s problems (its first unsolved one), if it has any and isn't showing them.
+    pub fn show_page(&mut self, attr: &str) {
+        let Some(p) = self.pages.iter().position(|p| p.attr == attr) else {
+            return;
+        };
+        if self.at.is_some_and(|(q, _)| q == p) {
+            return;
+        }
+        let infos = &self.pages[p].infos;
+        let first = infos
+            .iter()
+            .find(|i| !self.is_solved(attr, &i.key))
+            .unwrap_or(&infos[0]);
+        let key = first.key.clone();
+        self.show_problem(attr, &key, None);
+    }
+
+    /// The shell turned to page `attr`: its problems, if following.
+    pub fn follow_page(&mut self, attr: &str) {
+        if self.follow {
+            self.show_page(attr);
+        }
+    }
+
+    /// The first problem after this one (round to the start) not yet solved.
+    pub fn next_unsolved(&mut self) {
+        let all: Vec<(String, String)> = self
+            .pages
+            .iter()
+            .flat_map(|p| p.infos.iter().map(|i| (p.attr.clone(), i.key.clone())))
+            .collect();
+        let at = self
+            .at()
+            .and_then(|(a, k)| all.iter().position(|(pa, pk)| pa == a && pk == k))
+            .map_or(0, |i| i + 1);
+        let next = all[at..]
+            .iter()
+            .chain(&all[..at])
+            .find(|(a, k)| !self.is_solved(a, k))
+            .cloned();
+        match next {
+            Some((a, k)) => self.show_problem(&a, &k, None),
+            None => self.note = "Every problem is solved.".into(),
+        }
+    }
+
+    fn solve(&mut self) {
+        if let Some((a, k)) = self.at().map(|(a, k)| (a.to_string(), k.to_string())) {
+            self.solved.insert((a, k));
+        }
+    }
+
+    /// Mark the answer typed or picked; a spec asks the shell for the page's state (`check_spec`).
+    pub fn check(&mut self) -> Vec<Action> {
+        let (Some(q), Some((p, _))) = (self.asked.as_ref(), self.at) else {
+            return Vec::new();
+        };
+        let attr = self.pages[p].attr.clone();
+        if q.is_spec() {
+            return vec![Action::CheckSpec { attr }];
+        }
+        let mut out = Vec::new();
+        let choice = !q.choices().is_empty();
+        let verdict = if choice {
+            let Some(picked) = self.picked else {
+                self.note = "Pick one first.".into();
+                return out;
+            };
+            if q.predict() && q.setup().is_some() {
+                out.push(Action::SetUp { attr, design: false }); // predicted: now it runs
+            }
+            q.check_choice(picked)
+        } else {
+            q.check_text(&self.typed)
+        };
+        self.mark(verdict);
+        if choice {
+            self.answered = true; // a choice, right or wrong, is answered: the working follows
+            self.solution = true;
+        }
+        out
+    }
+
+    /// A verdict shown; right before the solution was, the problem is solved.
+    fn mark(&mut self, verdict: Verdict) {
+        self.note.clear();
+        self.checked = true;
+        if verdict.right && !self.solution {
+            self.solve();
+        }
+        self.verdict = Some(verdict);
+    }
+
+    /// The spec checked on the page's `state` (None: the page has none).
+    pub fn check_spec(&mut self, state: Option<&dyn Any>) {
+        let Some(q) = self.asked.as_ref() else { return };
+        let Some((verdict, requirements)) = state.and_then(|s| q.check_state(s)) else {
+            self.note = "This page can't be checked yet.".into();
+            return;
+        };
+        self.requirements = requirements;
+        self.mark(Verdict {
+            details: String::new(),
+            ..verdict
+        });
+    }
+
+    /// Whether Show on the page loads a spec's design (once its solution shows).
+    fn shows_design(&self) -> bool {
+        self.solution && self.asked.as_ref().is_some_and(|q| q.design().is_some())
+    }
+
+    /// The state Show on the page loads: the setup, or a spec's design.
+    pub fn setup(&self, design: bool) -> Option<&dyn Any> {
+        let q = self.asked.as_ref()?;
+        if design { q.design() } else { q.setup() }
+    }
+
+    /// The window, if it's open: what it asks of the shell.
+    pub fn ui(&mut self, ctx: &egui::Context, theme: &ThemeData) -> Vec<Action> {
+        let mut out = Vec::new();
+        let mut open = self.open;
+        egui::Window::new("Practice")
+            .open(&mut open)
+            .default_size([860.0, 520.0])
+            .resizable(true)
+            .show(ctx, |ui| {
+                ui.checkbox(&mut self.follow, "Follow the page")
+                    .on_hover_text("Turn to the problems of each page the main window turns to.");
+                ui.separator();
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(250.0);
+                        self.list(ui);
+                    });
+                    ui.separator();
+                    ui.vertical(|ui| out.extend(self.question(ui, theme)));
+                });
+            });
+        self.open = open;
+        out
+    }
+
+    fn list(&mut self, ui: &mut egui::Ui) {
+        let label = ui.label("Filter");
+        ui.add(
+            egui::TextEdit::singleline(&mut self.filter)
+                .hint_text("a page or a problem")
+                .desired_width(f32::INFINITY),
+        )
+        .labelled_by(label.id);
+        let words: Vec<String> = self
+            .filter
+            .to_lowercase()
+            .split_whitespace()
+            .map(String::from)
+            .collect();
+        let matches = |name: &str| words.iter().all(|w| name.to_lowercase().contains(w));
+        let mut chosen = None;
+        egui::ScrollArea::vertical()
+            .id_salt("practice list")
+            .max_height(420.0)
+            .show(ui, |ui| {
+                let mut group = "";
+                for (p, page) in self.pages.iter().enumerate() {
+                    let whole = matches(&page.title);
+                    let shown: Vec<usize> = (0..page.infos.len())
+                        .filter(|&k| whole || matches(&page.infos[k].title))
+                        .collect();
+                    if shown.is_empty() {
+                        continue;
+                    }
+                    if page.group != group {
+                        group = &page.group;
+                        ui.strong(group);
+                    }
+                    let done = page.infos.iter().filter(|i| self.is_solved(&page.attr, &i.key)).count();
+                    ui.label(format!(
+                        "{}. {}  ({done}/{})",
+                        page.number,
+                        page.title,
+                        page.infos.len()
+                    ));
+                    ui.indent(("practice page", p), |ui| {
+                        for k in shown {
+                            let info = &page.infos[k];
+                            let solved = self.is_solved(&page.attr, &info.key);
+                            let text = format!("{}{}", if solved { "✓ " } else { "" }, info.title);
+                            if ui.selectable_label(self.at == Some((p, k)), text).clicked() {
+                                chosen = Some((page.attr.clone(), info.key.clone()));
+                            }
+                        }
+                    });
+                }
+            });
+        if let Some((a, k)) = chosen {
+            self.show_problem(&a, &k, None);
+        }
+    }
+
+    fn question(&mut self, ui: &mut egui::Ui, theme: &ThemeData) -> Vec<Action> {
+        let mut out = Vec::new();
+        let Some((p, k)) = self.at else {
+            ui.heading("Practice");
+            rich::label(
+                ui,
+                "Pick a problem on the left. Each asks with new numbers every time; New numbers asks again.",
+                false,
+            );
+            if !self.note.is_empty() {
+                ui.label(RichText::new(&self.note).italics());
+            }
+            if ui.button("Next unsolved").clicked() {
+                self.next_unsolved();
+            }
+            return out;
+        };
+        let (attr, key) = (self.pages[p].attr.clone(), self.pages[p].infos[k].key.clone());
+        let (title, hint) = (
+            self.pages[p].infos[k].title.clone(),
+            self.pages[p].infos[k].hint.clone(),
+        );
+        let shows_design = self.shows_design();
+        let q = self.asked.as_deref().expect("asked with its place");
+        let tint = |role: &str| theme.role(role).and_then(color).unwrap_or(Color32::GRAY);
+        let mut click = None;
+        egui::ScrollArea::vertical()
+            .id_salt("practice question")
+            .max_height(330.0)
+            .show(ui, |ui| {
+                ui.heading(&title);
+                rich::label(ui, q.prompt(), false);
+                if q.predict() {
+                    rich::label(
+                        ui,
+                        "<i>Predict it first: once you've answered, the page shows it.</i>",
+                        true,
+                    );
+                }
+                if q.is_spec() {
+                    rich::label(
+                        ui,
+                        "<i>Start from <b>Show on the page</b>, tune the page's controls until it meets the spec, then \
+                     <b>Check</b>: it reads the page as it stands.</i>",
+                        true,
+                    );
+                }
+                if !self.note.is_empty() {
+                    ui.label(RichText::new(&self.note).italics());
+                }
+                if let Some(v) = &self.verdict {
+                    let role = if v.right { "good" } else { "poor" };
+                    ui.label(RichText::new(rich::plain(&v.message)).strong().color(tint(role)));
+                    if !v.details.is_empty() {
+                        rich::label(ui, &v.details, false);
+                    }
+                }
+                if !self.requirements.is_empty() {
+                    egui::Grid::new("requirements").striped(true).show(ui, |ui| {
+                        for r in &self.requirements {
+                            let (mark, role) = if r.met { ("✓", "good") } else { ("✗", "poor") };
+                            ui.label(RichText::new(mark).color(tint(role)));
+                            rich::label(ui, &r.wanted, false);
+                            rich::label(ui, &format!("now {}", r.now), true);
+                            ui.end_row();
+                        }
+                    });
+                }
+                if self.hint {
+                    rich::label(ui, &format!("<i>Hint:</i> {hint}"), false);
+                    if let Some((page, anchor)) = link(&hint)
+                        && ui.button("Read it in the notes").clicked()
+                    {
+                        out.push(Action::OpenNotes { attr: page, anchor });
+                    }
+                }
+                if self.solution {
+                    rich::label(ui, &format!("<i>Solution:</i> {}", q.solution()), false);
+                }
+            });
+        ui.separator();
+        if !q.is_spec() {
+            if q.choices().is_empty() {
+                ui.horizontal(|ui| {
+                    let label = ui.label("Your answer");
+                    let r = ui
+                        .add(egui::TextEdit::singleline(&mut self.typed).desired_width(140.0))
+                        .labelled_by(label.id);
+                    if self.focus {
+                        // until it has it: a window's first frame only sizes it, and takes no focus
+                        if r.has_focus() {
+                            self.focus = false;
+                        } else {
+                            r.request_focus();
+                        }
+                    }
+                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        click = Some(Click::Check);
+                    }
+                    ui.label(q.unit());
+                });
+            } else {
+                for (i, choice) in q.choices().iter().enumerate() {
+                    if ui.radio(self.picked == Some(i), rich::plain(choice)).clicked() {
+                        self.picked = Some(i);
+                    }
+                }
+            }
+        }
+        let offered = self.checked || self.hint || self.solution;
+        let can_set_up = q.setup().is_some() && (!q.predict() || self.answered);
+        let solution_tip = "The working and the answer, once you've checked an answer or seen the hint.";
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Check").on_hover_text("Mark your answer (Enter).").clicked() {
+                click = Some(Click::Check);
+            }
+            if ui
+                .button("Hint")
+                .on_hover_text("Where the page's notes explain it (Read it in the notes opens them).")
+                .clicked()
+            {
+                click = Some(Click::Hint);
+            }
+            if ui
+                .add_enabled(offered, egui::Button::new("Solution"))
+                .on_hover_text(solution_tip)
+                .on_disabled_hover_text(solution_tip)
+                .clicked()
+            {
+                click = Some(Click::Solution);
+            }
+            if ui
+                .button("New numbers")
+                .on_hover_text("The same problem with new numbers.")
+                .clicked()
+            {
+                click = Some(Click::New);
+            }
+            if ui
+                .button("Next unsolved")
+                .on_hover_text("The next problem you haven't solved yet, in the course's order.")
+                .clicked()
+            {
+                click = Some(Click::Next);
+            }
+            let label = if shows_design {
+                "Show a design on the page"
+            } else {
+                "Show on the page"
+            };
+            if ui
+                .add_enabled(can_set_up, egui::Button::new(label))
+                .on_hover_text("Set the page up as the question describes, to see it for yourself.")
+                .clicked()
+            {
+                click = Some(Click::SetUp);
+            }
+        });
+        match click {
+            Some(Click::Check) => out.extend(self.check()),
+            Some(Click::Hint) => self.hint = true,
+            Some(Click::Solution) => {
+                self.solution = true;
+                self.answered = true;
+            }
+            Some(Click::New) => self.show_problem(&attr, &key, None),
+            Some(Click::Next) => self.next_unsolved(),
+            Some(Click::SetUp) => out.push(Action::SetUp {
+                attr,
+                design: shows_design,
+            }),
+            None => {}
+        }
+        out
+    }
+}
+
+/// A button pressed under the question, acted on once it's drawn.
+enum Click {
+    Check,
+    Hint,
+    Solution,
+    New,
+    Next,
+    SetUp,
+}
+
+/// The first `page:<attr>#<anchor>` link in rich text.
+pub fn link(text: &str) -> Option<(String, String)> {
+    let start = text.find("href=\"page:")? + "href=\"page:".len();
+    let end = start + text[start..].find('"')?;
+    let (attr, anchor) = text[start..end].split_once('#').unwrap_or((&text[start..end], ""));
+    Some((attr.to_string(), anchor.to_string()))
+}
