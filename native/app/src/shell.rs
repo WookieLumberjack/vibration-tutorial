@@ -1,6 +1,8 @@
-//! The app shell: the course's pages in order down the left, in their groups; the run bar across the top (Previous,
-//! n / N and Next; Start/Pause and Reset; the theme; the keys; the notes); the page in the middle.
+//! The app shell: the course's pages in order down the left, in their groups; the run bar across the top (Pages,
+//! Previous, n / N and Next; Start/Pause and Reset; the theme; the keys; the notes); the page in the middle.
 //!
+//! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
+//!   run bar names the group and the page showing.
 //! - Pages are made the first time they're shown and kept after (a page once built stays built, as in the Python
 //!   app): a page keeps its run, and whether it's running, while another shows. Only the page showing steps.
 //! - The keys are the Python app's (`links.KEYS`): Space starts or pauses the page's motion, Ctrl+PgDown/PgUp the
@@ -36,6 +38,8 @@ pub struct Shell {
     applied: Option<usize>,
     keys: Vec<KeyInfo>,
     show_keys: bool,
+    /// Whether the course list shows down the left.
+    show_list: bool,
     notes: Option<PathBuf>,
     opener: Opener,
 }
@@ -73,6 +77,7 @@ impl Shell {
             applied: None,
             keys: data::keys(cfg!(target_os = "macos")),
             show_keys: false,
+            show_list: true,
             notes,
             opener,
         }
@@ -198,6 +203,13 @@ impl Shell {
 
     fn run_bar(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
+            let hint = if self.show_list {
+                "Hide the course list, giving the page its width"
+            } else {
+                "Show the course list"
+            };
+            ui.toggle_value(&mut self.show_list, "Pages").on_hover_text(hint);
+            ui.separator();
             let n = self.order.len();
             if ui
                 .add_enabled(self.current > 0, egui::Button::new("Previous"))
@@ -213,6 +225,10 @@ impl Shell {
                 .clicked()
             {
                 self.go(self.current + 1);
+            }
+            if !self.show_list {
+                let group = &self.groups[self.group_of[self.current]].name;
+                ui.label(format!("{group}: {}", self.order[self.current].title));
             }
             ui.separator();
             let page = self.page();
@@ -314,10 +330,12 @@ impl eframe::App for Shell {
             ctx.request_repaint();
         }
         egui::Panel::top("run bar").show(ui, |ui| self.run_bar(ui));
-        egui::Panel::left("course")
-            .resizable(false)
-            .exact_size(230.0)
-            .show(ui, |ui| self.course_list(ui));
+        if self.show_list {
+            egui::Panel::left("course")
+                .resizable(false)
+                .exact_size(230.0)
+                .show(ui, |ui| self.course_list(ui));
+        }
         let theme = self.themes[self.theme].clone();
         egui::CentralPanel::default().show(ui, |ui| self.page().ui(ui, &theme));
         self.keys_window(&ctx);
