@@ -37,6 +37,7 @@ The cases:
 - `stability`: Rotor stability's state (each trial's and preset's rotor), and its views and session through
   scripted sessions (a trial loaded, taps, a box changed, a push, a preset changed, the speed, the trip and the
   restart), every panel at each checkpoint.
+- `stability_problems`: Rotor stability's practice problems, as `sdof_problems`.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -915,19 +916,17 @@ def _responses(q) -> list:
     return [repr(a), *(repr(v) for v in wrong), "1,5", "−2×10^3", "abc"]
 
 
-def sdof_problems() -> dict:
-    """The Single oscillator's practice problems (`course/sdof_trials.PROBLEMS`, the damping ones with them): for
-    each, the questions `PROBLEM_SEEDS` make, the draws that made them, and how `check` marks a set of answers (a
-    spec's goal on its setup and its design)."""
+def _problems(problems, state) -> dict:
+    """A page's practice problems: for each, the questions `PROBLEM_SEEDS` make, the draws that made them, and
+    how `check` marks a set of answers (a spec's goal on its setup and its design). `state` makes the page's state
+    from a question's setup."""
     from vib_tutorial.core.practice import check
-    from vib_tutorial.course.sdof_trials import PROBLEMS
-    from vib_tutorial.view_models.sdof import SdofTrial
 
     def trial(setup):
-        return None if setup is None else plain(SdofTrial("", "", **setup))
+        return None if setup is None else plain(state(setup))
 
     cases = {}
-    for problem in PROBLEMS:
+    for problem in problems:
         made = []
         for seed in PROBLEM_SEEDS:
             draws = Draws(seed)
@@ -947,14 +946,30 @@ def sdof_problems() -> dict:
             }
             if q.is_spec:
                 out["goal"] = {
-                    which: plain(check(q, SdofTrial("", "", **setup)))
-                    for which, setup in (("setup", q.setup), ("design", q.design))
+                    which: plain(check(q, state(setup))) for which, setup in (("setup", q.setup), ("design", q.design))
                 }
             else:
                 out["checks"] = [[r, plain(check(q, r))] for r in _responses(q)]
             made.append(out)
         cases[problem.key] = {"inputs": {"seeds": list(PROBLEM_SEEDS)}, "outputs": made}
+    return cases
+
+
+def sdof_problems() -> dict:
+    """The Single oscillator's practice problems (`course/sdof_trials.PROBLEMS`, the damping ones with them)."""
+    from vib_tutorial.course.sdof_trials import PROBLEMS
+    from vib_tutorial.view_models.sdof import SdofTrial
+
+    cases = _problems(PROBLEMS, lambda setup: SdofTrial("", "", **setup))
     return {"about": "the Single oscillator's practice problems (course/sdof_trials.PROBLEMS)", "cases": cases}
+
+
+def stability_problems() -> dict:
+    """Rotor stability's practice problems (`course/stability_trials.PROBLEMS`, the five from the old rotor page)."""
+    from vib_tutorial.course.stability_trials import PROBLEMS, StabilityTrial
+
+    cases = _problems(PROBLEMS, lambda setup: StabilityTrial(**setup))
+    return {"about": "Rotor stability's practice problems (course/stability_trials.PROBLEMS)", "cases": cases}
 
 
 FIXTURES = {
@@ -965,6 +980,7 @@ FIXTURES = {
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,
+    "stability_problems": stability_problems,
 }
 
 

@@ -49,6 +49,7 @@ pub mod sdof_session;
 pub mod signals;
 pub mod simulator;
 pub mod stability;
+pub mod stability_problems;
 pub mod stability_session;
 pub mod stability_trials;
 pub mod stepping;
