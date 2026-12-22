@@ -146,8 +146,11 @@ BODE_TIP = (
     "coast-down dashed, the steady response dotted. The lag climbs through 90° at each critical.</p>"
 )
 POLAR_TIP = (
-    "<p>The checked sensors' 1X vectors as points in the plane, the lag measured clockwise from the right: each "
-    "critical a loop. Slow roll sits near the center.</p>"
+    "<p>The checked sensors' 1X vectors as a polar plot, seen from the far end as the end view is: the amplitude out "
+    "from the center, the lag clockwise (against the rotation, the arrow) from each sensor's zero, which sits where "
+    "the sensor is mounted. The rim counts the first sensor's lag. A point is where the high spot was as the "
+    "keyphasor mark passed its pickup, so on a round orbit both probes' points land together. Each critical is a "
+    "loop; slow roll sits near the center.</p>"
 )
 FIT_TIP = (
     "<p>The checked sensors' vectors over the whole run, prepared for the fit (weighted, compensated, integrated as "
@@ -173,11 +176,15 @@ WAVE_TIP = (
     "<p>The shown bearing's raw signals: its probes in µm, its pedestal's velocity in mm/s, noise and all. The "
     "ticks are the keyphasor's pulses, one each revolution.</p>"
 )
+SHAFT = 0.4  # the end view's shaft disk, its radius over the orbit's reach
 END_TIP = (
     "<p>The shown bearing seen end on from the rotor's far end, the shaft turning counterclockwise: its two probes, "
-    "the orbit they read (runout and noise included), and the keyphasor: its pickup on the housing (90°R) and the "
-    "mark on the shaft (grey), which passes the pickup once a turn. That pulse is where each phase lag is counted "
-    "from. The red lines are what no sensor reads: the heavy spot and the bow's high side (dashed).</p>"
+    "the orbit they read (runout and noise included), and the shaft as a disk where the orbit is now, far bigger "
+    "than to scale. On its rim: the keyphasor notch, which passes the pickup on the housing (90°R) once a turn, the "
+    "pulse each phase lag is counted from; in red what no sensor reads, the heavy spot (and the bow's high side, a "
+    "triangle); and the high spot (hollow), the side of the shaft the 1X orbit throws out, nearest the probes when "
+    "they read their peak. Below the critical the high spot follows the heavy spot; through it, it falls 90° "
+    "behind; above it, it sits opposite. Shown only where the 1X stands clear of the noise.</p>"
 )
 
 
@@ -215,6 +222,116 @@ def _stab_key(fitted: str, data: str) -> str:
     )
 
 
+class PolarFrame:
+    """A polar plot's frame on a plot with no axes (`view.PolarGrid`): faint rings and spokes, each ring's amplitude,
+    the first sensor's lag round the rim, each sensor's zero (a stub in its color, named), and the rotation's arrow.
+    Redrawn only when the frame changes."""
+
+    def __init__(self, plot: pg.PlotWidget) -> None:
+        self.plot = plot
+        self.web = pg.PlotDataItem(connect="finite")
+        self.arrow = pg.PlotDataItem(connect="finite")
+        self.zero_items: list[pg.PlotDataItem] = []
+        self.texts: list[pg.TextItem] = []
+        for item in (self.web, self.arrow):
+            item.setZValue(-5)
+            plot.addItem(item)
+        self._shown: view.PolarGrid | None = None
+
+    def apply_theme(self) -> None:
+        self._shown = None  # recolored at the next show
+
+    def _text(self, i: int) -> pg.TextItem:
+        while len(self.texts) <= i:
+            t = pg.TextItem(anchor=(0.5, 0.5))
+            self.plot.addItem(t)
+            self.texts.append(t)
+        return self.texts[i]
+
+    def show(self, grid: view.PolarGrid | None) -> None:
+        if grid == self._shown:
+            return
+        self._shown = grid
+        for t in self.texts:
+            t.setText("")
+        for z in self.zero_items:
+            z.setData([], [])
+        if grid is None:
+            self.web.setData([], [])
+            self.arrow.setData([], [])
+            return
+        c = colors
+        R = grid.rings[-1]
+        a = np.linspace(0.0, 2 * np.pi, 121)
+        xs: list[float] = []
+        ys: list[float] = []
+        for r in grid.rings:
+            xs += [*(r * np.sin(a)), math.nan]
+            ys += [*(r * np.cos(a)), math.nan]
+        for angle, _ in grid.ticks:  # a spoke at each lag label
+            n = math.radians(angle)
+            xs += [0.0, R * math.sin(n), math.nan]
+            ys += [0.0, R * math.cos(n), math.nan]
+        self.web.setData(xs, ys)
+        self.web.setPen(pg.mkPen(c.faint, width=1))
+        i = 0
+        labeled = grid.rings[:-1] if len(grid.rings) > 2 else grid.rings  # the rim's would sit on the lag labels
+        for r, label in zip(labeled, grid.ring_labels):  # each ring's amplitude, along a spoke between labels
+            n = math.radians(grid.ticks[0][0] + 0.5 * view.POLAR_TICK) if grid.ticks else 0.0
+            t = self._text(i)
+            t.setText(label)
+            t.setColor(c.muted)
+            t.setAnchor((0.5, 0.5))
+            t.setPos(r * math.sin(n), r * math.cos(n))
+            i += 1
+        for angle, label in grid.ticks:
+            n = math.radians(angle)
+            t = self._text(i)
+            t.setText(label)
+            t.setColor(c.muted)
+            t.setAnchor((0.5, 0.5))
+            t.setPos(1.13 * R * math.sin(n), 1.13 * R * math.cos(n))
+            i += 1
+        while len(self.zero_items) < len(grid.zeros):
+            item = pg.PlotDataItem()
+            self.plot.addItem(item)
+            self.zero_items.append(item)
+        for item, (angle, name, which) in zip(self.zero_items, grid.zeros):  # each sensor's zero, where it's mounted
+            n = math.radians(angle)
+            item.setData([R * math.sin(n), 1.05 * R * math.sin(n)], [R * math.cos(n), 1.05 * R * math.cos(n)])
+            item.setPen(pg.mkPen(role(which), width=4))
+            t = self._text(i)
+            t.setText(name)
+            t.setColor(role(which))
+            t.setAnchor((0.5 - 0.5 * math.sin(n), 0.5 + 0.5 * math.cos(n)))
+            t.setPos(1.24 * R * math.sin(n), 1.24 * R * math.cos(n))
+            i += 1
+        # the rotation: an arc low on the left, its head pointing the way the shaft turns
+        ends = (250.0, 205.0) if grid.rotation > 0 else (205.0, 250.0)  # counterclockwise: the angle falls
+        span = np.radians(np.linspace(*ends, 25))
+        r = 1.3 * R
+        ax, ay = list(r * np.sin(span)), list(r * np.cos(span))
+        tip = np.array([ax[-1], ay[-1]])
+        ahead = tip - np.array([ax[-3], ay[-3]])  # the way it travels at the tip
+        ahead /= np.linalg.norm(ahead)
+        side = np.array([-ahead[1], ahead[0]])
+        h = 0.07 * R
+        for sign in (1, -1):  # the head's two barbs
+            p = tip - h * ahead + sign * 0.6 * h * side
+            ax += [math.nan, float(tip[0]), float(p[0])]
+            ay += [math.nan, float(tip[1]), float(p[1])]
+        self.arrow.setData(ax, ay)
+        self.arrow.setPen(pg.mkPen(c.muted, width=1.5))
+        t = self._text(i)
+        t.setText("Rotation")
+        t.setColor(c.muted)
+        t.setAnchor((1.0, 0.5))
+        mid = math.radians(228.0)
+        t.setPos(1.4 * R * math.sin(mid), 1.4 * R * math.cos(mid))
+        reach = 1.5 * R
+        self.plot.setRange(xRange=(-reach, reach), yRange=(-reach, reach), padding=0)
+
+
 class EndView(pg.PlotWidget):
     """The bearing end on (see the module's docstring): drawn from `view_models.rotor_measurements.EndView`.
     `probe_clicked(i)` when the reader clicks the bearing's probe i (0 or 1)."""
@@ -237,12 +354,15 @@ class EndView(pg.PlotWidget):
         self.dot = pg.PlotDataItem(pen=None, symbol="o", symbolSize=8)
         self.probes = [pg.PlotDataItem() for _ in range(2)]
         self.labels = [pg.TextItem(anchor=(0.5, 0.5)) for _ in range(2)]
-        self.mark = pg.PlotDataItem()
-        self.heavy = pg.PlotDataItem()
-        self.bow = pg.PlotDataItem()
+        self.shaft = pg.PlotDataItem()  # the shaft, a disk where the orbit is now, turning
+        self.mark = pg.PlotDataItem()  # the keyphasor notch on its rim
+        self.heavy = pg.PlotDataItem(pen=None, symbol="o", symbolSize=10)
+        self.bow = pg.PlotDataItem(pen=None, symbol="t", symbolSize=10)
+        self.high = pg.PlotDataItem(pen=None, symbol="o", symbolSize=12)
         self.pickup = pg.PlotDataItem()  # the keyphasor's pickup, where the mark sends its pulse
         self.pickup_label = pg.TextItem("Keyphasor", anchor=(0.5, 0.0))  # under the pickup, clear of the housing
-        items = (self.housing, self.orbit, self.mark, self.heavy, self.bow, self.pickup, *self.probes, self.dot)
+        items = (self.housing, self.orbit, self.shaft, self.mark, self.pickup, *self.probes, self.dot, self.high,
+                 self.heavy, self.bow)  # fmt: skip
         for item in (*items, *self.labels, self.pickup_label):
             self.addItem(item)
         self.legend = add_legend(self.getPlotItem(), offset=(5, 5))
@@ -250,6 +370,8 @@ class EndView(pg.PlotWidget):
         self._bowed = False
         self._reach = 0.0
         self._probes: tuple[float, ...] = ()
+        a = np.linspace(0.0, 2 * np.pi, 49)
+        self._ring = (np.cos(a), np.sin(a))
 
     def apply_theme(self) -> None:
         c = colors
@@ -261,11 +383,15 @@ class EndView(pg.PlotWidget):
             p.setPen(pg.mkPen(c.strong, width=4))
         for label in self.labels:
             label.setColor(c.strong)
-        self.mark.setPen(pg.mkPen(c.muted, width=2))
+        self.shaft.setPen(pg.mkPen(c.structure, width=2))
+        self.mark.setPen(pg.mkPen(c.strong, width=4))
         self.pickup.setPen(pg.mkPen(c.muted, width=5))
         self.pickup_label.setColor(c.muted)
-        self.heavy.setPen(pg.mkPen(c.force, width=2))
-        self.bow.setPen(pg.mkPen(c.force, width=2, style=DASH))
+        for item in (self.heavy, self.bow):
+            item.setSymbolBrush(pg.mkBrush(c.force))
+            item.setSymbolPen(pg.mkPen(c.force))
+        self.high.setSymbolBrush(pg.mkBrush(None))
+        self.high.setSymbolPen(pg.mkPen(c.mass[0], width=2.5))
         self._keyed(self._bowed)
         self._reach = 0.0
 
@@ -273,7 +399,8 @@ class EndView(pg.PlotWidget):
         """The legend's rows: the bow's only when there is one."""
         self._bowed = bowed
         self.legend.clear()
-        rows = [(self.mark, "Keyphasor mark"), (self.heavy, "Heavy spot")] + [(self.bow, "Bow, high side")] * bowed
+        rows = [(self.mark, "Keyphasor notch"), (self.heavy, "Heavy spot"), (self.high, "High spot (1X)")] + [
+            (self.bow, "Bow, high side")] * bowed  # fmt: skip
         for item, name in rows:
             self.legend.addItem(item, name)
 
@@ -292,7 +419,7 @@ class EndView(pg.PlotWidget):
 
     def show(self, e: view.EndView | None) -> None:
         if e is None:
-            for item in (self.orbit, self.dot, self.mark, self.heavy, self.bow, *self.probes):
+            for item in (self.orbit, self.dot, self.shaft, self.mark, self.heavy, self.bow, self.high, *self.probes):
                 item.setData([], [])
             for label in self.labels:
                 label.setText("")
@@ -327,15 +454,22 @@ class EndView(pg.PlotWidget):
         c = o[-1] if o.size else np.zeros(2)
         self.dot.setData([c[0]], [c[1]])
 
-        def ray(item: pg.PlotDataItem, angle: float | None, length: float) -> None:
+        rho = SHAFT * R  # the shaft drawn this big: its orbit, in µm, would be lost on a shaft to scale
+        self.shaft.setData(c[0] + rho * self._ring[0], c[1] + rho * self._ring[1])
+
+        def on_rim(item: pg.PlotDataItem, angle: float | None) -> None:
             if angle is None:
                 item.setData([], [])
             else:
-                item.setData([c[0], c[0] + length * math.cos(angle)], [c[1], c[1] + length * math.sin(angle)])
+                item.setData([c[0] + rho * math.cos(angle)], [c[1] + rho * math.sin(angle)])
 
-        ray(self.mark, e.mark, 0.5 * R)
-        ray(self.heavy, e.heavy, 0.9 * R)
-        ray(self.bow, e.bow, 0.75 * R)
+        cut = (math.cos(e.mark), math.sin(e.mark))  # the notch: a cut in from the rim
+        self.mark.setData(
+            [c[0] + 0.7 * rho * cut[0], c[0] + rho * cut[0]], [c[1] + 0.7 * rho * cut[1], c[1] + rho * cut[1]]
+        )
+        on_rim(self.heavy, e.heavy)
+        on_rim(self.bow, e.bow)
+        on_rim(self.high, e.high)
 
 
 class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
@@ -486,12 +620,19 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             p.setToolTip(BODE_TIP)
             p.getAxis("left").enableAutoSIPrefix(False)
         add_legend(self.amp_plot.getPlotItem(), offset=(-10, 10))
-        self.polar_plot = plot("Im", None, "Re", None, height=200)
+        self.polar_plot = plot("", None, "", None, height=200)
         self.polar_plot.setAspectLocked(True)
         self.polar_plot.setToolTip(POLAR_TIP)
+        self.polar_plot.showGrid(x=False, y=False)
+        for side in ("left", "bottom"):
+            self.polar_plot.hideAxis(side)
+        self.polar_plot.setMouseEnabled(x=False, y=False)
+        self.polar_plot.setAccessibleName("Polar plot of the checked sensors' 1X vectors")
+        self.polar_frame = PolarFrame(self.polar_plot)
         self.bode_items: list[pg.PlotDataItem] = []
         self.lag_items: list[pg.PlotDataItem] = []
         self.polar_items: list[pg.PlotDataItem] = []
+        self._polar_title = ""
         self.bode_note = note_label()
         bode_tab = QtWidgets.QWidget()
         bv = QtWidgets.QVBoxLayout(bode_tab)
@@ -1005,6 +1146,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             line.setHoverPen(pg.mkPen(colors.fit, width=4))
         self.whirl.apply_theme()
         self.end.apply_theme()
+        self.polar_frame.apply_theme()
         self._color_sensors()
         self.ticks.setPen(pg.mkPen(colors.muted, width=1))
         self._legs_drawn = ()
@@ -1166,8 +1308,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             item.setPen(self._curve_pen(c))
             item.setData(c.values.real, c.values.imag)
         self.amp_plot.setLabel("left", "1X amplitude", units=bv.unit)
-        self.polar_plot.setLabel("left", f"{pv.label}, Im", units=pv.unit)
-        self.polar_plot.setLabel("bottom", "Re", units=pv.unit)
+        self.polar_frame.show(pv.grid)
+        title = f"{pv.label} ({pv.unit})" if pv.label == "1X" else f"{pv.label}, 1X ({pv.unit})"
+        if title != self._polar_title:
+            self._polar_title = title
+            self.polar_plot.setTitle(title)
         self.amp_plot.setXRange(0.0, self.live.top, padding=0.02)
         self.bode_note.setText(bv.note)
 

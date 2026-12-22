@@ -216,15 +216,36 @@ def test_the_lag_is_wrapped_and_left_out_where_the_amplitude_is_noise():
     assert math.isnan(lag[5])  # wrapped from 270 to 0: no line across the plot
 
 
-def test_the_polar_draws_the_lag_clockwise(fast):
+def test_the_polar_draws_the_lag_clockwise_from_where_the_probe_is_mounted(fast):
     t, r = fast
     p = v.polar(r, t)
     assert p.label == "Bearing 1 45°R" and p.unit == "µm"
     steady = next(c for c in p.curves if c.steady)
     _, ev = v.exact(r)
-    assert steady.values == pytest.approx(ev[:, 1] * 1e6)  # the vector as it is: a lag φ sits at −φ, clockwise
-    k = int(np.argmax(np.abs(steady.values)))
-    assert -np.degrees(np.angle(steady.values[k])) % 360 == pytest.approx(v.lag(steady.values)[k])
+    V = ev[:, 1] * 1e6
+    assert np.abs(steady.values) == pytest.approx(np.abs(V))  # the amplitude out from the center
+    k = int(np.argmax(np.abs(V)))
+    clockwise_from_top = np.degrees(np.arctan2(steady.values[k].real, steady.values[k].imag)) % 360
+    assert clockwise_from_top == pytest.approx((45.0 + v.lag(V)[k]) % 360)  # the probe's 45°R, then its lag
+    assert v.on_polar(np.array([2.0]), 90.0) == pytest.approx([2.0])  # a zero lag sits on its probe: 90°R, +x
+    assert v.on_polar(np.array([-2.0j]), 0.0) == pytest.approx([2.0])  # 90° lag, clockwise from the top
+
+
+def test_a_round_forward_orbit_puts_both_probes_points_together(fast):
+    """The point is where the high spot was as the mark passed the pickup: the same for every probe on a round orbit."""
+    A = 3.0 * np.exp(-0.7j)  # the orbit x + iy = A e^{iφ}: a probe at angle a reads Re(A e^{iφ} · conj(n)), n its unit
+    for a in (0.0, 45.0, -45.0, 90.0):
+        n = math.sin(math.radians(a)) + 1j * math.cos(math.radians(a))
+        V = A * np.conj(n)  # its 1X vector (x n_x + y n_y = Re(z conj(n)))
+        assert v.on_polar(np.array([V]), a)[0] == pytest.approx(v.on_polar(np.array([A * -1j]), 0.0)[0])
+
+
+def test_the_polar_grid_rings_round_steps_out_past_the_largest_and_labels_the_first_probes_lag():
+    g = v.polar_grid(37.0, [(45.0, "Bearing 1 45°R", "mass0"), (-45.0, "Bearing 1 45°L", "mass1")])
+    assert g.rings == pytest.approx([10.0, 20.0, 30.0, 40.0]) and g.ring_labels == ("10", "20", "30", "40")
+    assert g.ticks[0] == (45.0, "0°") and g.ticks[3] == (135.0, "90°")  # lag clockwise from its own zero
+    assert [z[0] for z in g.zeros] == [45.0, -45.0]  # each probe's zero where it's mounted
+    assert len(v.polar_grid(0.9, []).rings) in (3, 4, 5)
 
 
 def test_a_slow_run_lands_on_the_critical_by_the_mean_of_its_legs():
@@ -493,3 +514,26 @@ def test_a_square_probe_pair_reads_the_same_mac_whatever_its_angle_and_a_skew_on
             r2, other = mode(base.with_(layout=layout, angles=angles), j)
             moved = float(np.max(np.abs(diagonal[near] - np.interp(rpm[near], r2, other))))
             assert lo <= moved < hi, (layout, j, moved)
+
+
+def test_the_high_spot_follows_the_heavy_spot_below_the_critical_and_sits_opposite_above():
+    """#705 note 3: on the opening single mode (3000 rpm), quiet, the 1X orbit's high spot on the shaft's rim: with
+    the heavy spot at 2400 rpm, about 90° behind it at the critical, across from it at 4200; lost in noise, none."""
+    s = v.MeasureState("", "", system=v.System.SINGLE, noise=0.0, accel=200.0)
+    r = v.live(s, v.run_rotor(s, OPENING_ROTOR), v.run_top(s, 6000.0))
+    assert r is not None
+    behind = {}
+    for target in (2400.0, 3000.0, 4200.0):
+        while r.omega * 60 / (2 * math.pi) < target:
+            r.advance(0.02)
+        e = v.end_view(r, 0)
+        assert e.high is not None and e.heavy is not None
+        behind[target] = math.degrees(e.heavy - e.high) % 360  # how far it trails, against the counterclockwise turn
+    assert behind[2400.0] < 45.0 or behind[2400.0] > 330.0
+    assert 45.0 < behind[3000.0] < 135.0
+    assert 135.0 < behind[4200.0] < 225.0
+    noisy = v.MeasureState("", "", system=v.System.SINGLE, noise=5.0)
+    r = v.live(noisy, v.run_rotor(noisy, OPENING_ROTOR), v.run_top(noisy, 6000.0))
+    assert r is not None
+    r.advance(0.5)  # slow roll: the 1X far under the noise
+    assert v.end_view(r, 0).high is None

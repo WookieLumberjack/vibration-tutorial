@@ -115,8 +115,9 @@ Operational modal analysis's unknown force.
   forward critical below the top speed, stable all the way); if not, the page says why and loads one that can.
   Each Thing to try loads its rotor into the builder.
 - **The run, live**: slow roll, then one Start runs it up and coasts it down at their own rates, each leg kept
-  apart. The 3D whirl beside the shown bearing end on: its two probes, the orbit they read, the keyphasor
-  mark, and the heavy spot and the bow that no sensor reads. Below, the bearing's raw signals, noise and
+  apart. The 3D whirl beside the shown bearing end on: its two probes, the orbit they read, and the shaft as a
+  turning disk with the keyphasor notch, the heavy spot and the bow that no sensor reads, and the 1X high spot
+  (with the heavy spot below the critical, opposite it above) on its rim. Below, the bearing's raw signals, noise and
   keyphasor pulses.
 - **How it's measured**: the top speed (it starts at the Rotor builder's *Sweep to* and follows it; set here, it
   leaves the builder as it is); the probes at 45° either side of the top, up and sideways, or at any angles; their
@@ -126,7 +127,8 @@ Operational modal analysis's unknown force.
   every tab plots and fits the checked ones, and the end view shows the bearing last checked (or a probe clicked
   there). The tracker, the legs, compensation and integration sit with them.
 - **Bode & polar**: each checked sensor's 1X amplitude and phase lag against the speed, both legs beside the
-  steady curve, and their polar plot. A pedestal's velocity can be integrated to compare with the probes.
+  steady curve, and their polar plot: rings of amplitude, the lag clockwise round the rim from each sensor's zero
+  where it's mounted, an arrow for the rotation. A pedestal's velocity can be integrated to compare with the probes.
 - **Fit**: half-power, phase slope or circle fit on each checked sensor alone, LSCF and the swept fit on them
   together (LSCF then each alone as a reference), each leg against the exact
   critical, over a band dragged on the whole run's plot; LSCF's stabilization diagram, every mode it used listed

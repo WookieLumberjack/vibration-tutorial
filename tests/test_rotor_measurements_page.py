@@ -76,7 +76,7 @@ def test_it_opens_at_slow_roll_on_a_single_mode_with_things_to_try_last(page):
     assert page.trials.after_play
     assert page.load_button.isHidden() and "critical speed at" in page.rotor_note.text()
     rows = [label.text for _, label in page.end.legend.items]
-    assert rows == ["Keyphasor mark", "Heavy spot"]  # no bow to key
+    assert rows == ["Keyphasor notch", "Heavy spot", "High spot (1X)"]  # no bow to key
 
 
 def test_the_rotor_is_the_builders_with_its_probes_shaft_and_mac(page):
