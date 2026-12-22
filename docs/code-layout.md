@@ -464,13 +464,17 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   Pyodide ships its own builds, often a release or two behind: check its package list, and run the suite on its
   versions before lowering a floor.
 - **The port's shared data.** `native/data/` holds what the egui shell takes from the Python rather than a copy kept
-  by hand: the course's order (`course.json`), the themes (`themes.json`) and the keys (`keys.json`), written by
+  by hand: the course's order (`course.json`), the themes (`themes.json`), the keys (`keys.json`) and each ported
+  page's Things to try and tips (`sdof_page.json`), written by
   `scripts/export_native_data.py` from `course/native_data.py`. `tests/test_native_data.py` fails while they're
   out of date.
 - **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the shell the ported pages run in: the course's pages
   down the left in their groups, the run bar (Previous, n / N, Next; Start/Pause and Reset; the theme; the keys; the
   notes, opened in the browser from `scripts/export_notes.py`'s folder), and the page. A page is a `page::Page`;
-  until it's ported, an `Unported` placeholder. Its tests (`tests/shell.rs`) run it headless through AccessKit.
+  until it's ported, an `Unported` placeholder. Ported: the Single oscillator (`sdof_page.rs`, on `vib-models`'
+  session and views), drawn with `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot, held
+  still), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
+  (`tests/shell.rs`, `tests/sdof_page.rs`) run it headless through AccessKit.
 - **The Rust kernels.** `_native` is built for desktop Pythons, not Pyodide. `core/native.py` falls back to the
   Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
   same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already

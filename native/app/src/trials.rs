@@ -1,0 +1,306 @@
+//! A page's Things to try, as `lesson.TrialBox(ask_after_play=True)` runs them: a combo of setups to go back to, the
+//! picked one's note under it. Predictions come after play: until the reader has handled the system a pick runs at
+//! once; then a trial not yet tried (or tried before play) asks its question first, its choices in the order the
+//! Python shows them, and *Just run it* always beside them; a line invites the next such question. A `Placement`
+//! is answered by a line the reader drags on the page's plot (the page draws it; `placing` is its value), then
+//! *That's my guess*. The trials themselves come from `native/data/<page>.json`.
+
+use std::collections::BTreeSet;
+
+use eframe::egui;
+use serde_json::Value;
+use vib_models::text::number;
+
+use crate::rich;
+
+#[derive(Clone, Debug)]
+pub enum Ask {
+    Choices {
+        prompt: String,
+        choices: Vec<String>,
+        answer: usize,
+        why: Vec<String>,
+        order: Vec<usize>,
+    },
+    Placement {
+        prompt: String,
+        answer: f64,
+        span: (f64, f64),
+        low: String,
+        high: String,
+        tolerance: f64,
+        scale: f64,
+        unit: String,
+    },
+}
+
+impl Ask {
+    pub fn from_json(v: &Value) -> Option<Self> {
+        if v.is_null() {
+            return None;
+        }
+        let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+        let f = |k: &str| v[k].as_f64().unwrap_or_default();
+        if v.get("placement").is_some() {
+            let span = &v["span"];
+            return Some(Ask::Placement {
+                prompt: s("prompt"),
+                answer: f("answer"),
+                span: (span[0].as_f64()?, span[1].as_f64()?),
+                low: s("low"),
+                high: s("high"),
+                tolerance: f("tolerance"),
+                scale: f("scale"),
+                unit: s("unit"),
+            });
+        }
+        let strings = |k: &str| {
+            v[k].as_array()
+                .map(|a| a.iter().map(|x| x.as_str().unwrap_or_default().to_string()).collect())
+                .unwrap_or_default()
+        };
+        Some(Ask::Choices {
+            prompt: s("prompt"),
+            choices: strings("choices"),
+            answer: v["answer"].as_u64()? as usize,
+            why: strings("why"),
+            order: v["order"]
+                .as_array()?
+                .iter()
+                .filter_map(|i| i.as_u64().map(|i| i as usize))
+                .collect(),
+        })
+    }
+
+    pub fn prompt(&self) -> &str {
+        match self {
+            Ask::Choices { prompt, .. } | Ask::Placement { prompt, .. } => prompt,
+        }
+    }
+}
+
+/// What the box asks the page to do this frame.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Run {
+    Trial(usize),
+    StartPlacing(f64, (f64, f64)), // the line's start and the span
+    StopPlacing,
+}
+
+pub struct TrialBox {
+    pub names: Vec<String>,
+    pub notes: Vec<String>,
+    pub asks: Vec<Option<Ask>>,
+    pub played: bool,
+    pub tried: BTreeSet<usize>,
+    pub early: BTreeSet<usize>, // run before play without their question: asked once the reader has played
+    pub asking: Option<usize>,
+    pub placing: Option<f64>, // a Placement's line, while it's asked
+    pub guessed: Option<f64>, // the guess, left on the plot after the trial runs
+    pub picked: Option<usize>,
+    note: String,
+    verdict: String,
+}
+
+impl TrialBox {
+    pub fn new(names: Vec<String>, notes: Vec<String>, asks: Vec<Option<Ask>>) -> Self {
+        Self {
+            names,
+            notes,
+            asks,
+            played: false,
+            tried: BTreeSet::new(),
+            early: BTreeSet::new(),
+            asking: None,
+            placing: None,
+            guessed: None,
+            picked: None,
+            note: String::new(),
+            verdict: String::new(),
+        }
+    }
+
+    /// Whether picking trial i asks its prediction first.
+    pub fn asks(&self, i: usize) -> bool {
+        self.asks[i].is_some() && self.played && (!self.tried.contains(&i) || self.early.contains(&i))
+    }
+
+    /// Trial i picked: asked first, or run (what the page must do).
+    pub fn pick(&mut self, i: usize) -> Option<Run> {
+        self.picked = Some(i);
+        self.guessed = None;
+        self.verdict.clear();
+        if !self.asks(i) {
+            return Some(self.run(i, false));
+        }
+        self.asking = Some(i);
+        self.note.clear();
+        if let Some(Ask::Placement { span, .. }) = &self.asks[i] {
+            let start = (span.0 + span.1) / 2.0;
+            self.placing = Some(start);
+            return Some(Run::StartPlacing(start, *span));
+        }
+        None
+    }
+
+    fn run(&mut self, i: usize, asked: bool) -> Run {
+        if self.asks[i].is_some() {
+            if !asked && !self.played {
+                self.early.insert(i);
+            } else {
+                self.early.remove(&i);
+            }
+        }
+        self.tried.insert(i);
+        self.asking = None;
+        self.note = self.notes[i].clone();
+        Run::Trial(i)
+    }
+
+    /// The prediction being asked answered by choice `choice`: the verdict, then the trial.
+    pub fn answer(&mut self, choice: usize) -> Option<Run> {
+        let i = self.asking?;
+        let Some(Ask::Choices {
+            choices, answer, why, ..
+        }) = &self.asks[i]
+        else {
+            return None;
+        };
+        self.verdict = if choice == *answer {
+            "<b>✓ Right.</b> Here it is:".into()
+        } else if !why.is_empty() {
+            format!(
+                "<b>✗ Not quite:</b> it's <i>{}</i>. {} Here it is:",
+                choices[*answer], why[choice]
+            )
+        } else {
+            format!("<b>✗ Not quite:</b> it's <i>{}</i>. See why:", choices[*answer])
+        };
+        Some(self.run(i, true))
+    }
+
+    /// The Placement being asked answered by its line where it is.
+    pub fn place(&mut self) -> Vec<Run> {
+        let (Some(i), Some(guess)) = (self.asking, self.placing) else {
+            return vec![];
+        };
+        let Some(Ask::Placement {
+            answer,
+            low,
+            high,
+            tolerance,
+            scale,
+            unit,
+            ..
+        }) = &self.asks[i]
+        else {
+            return vec![];
+        };
+        let shown = |v: f64| format!("{} {unit}", number(v * scale, 3)).trim().to_string();
+        let said = format!("You placed it at {}; it's {}.", shown(guess), shown(*answer));
+        self.verdict = if (guess - answer).abs() <= tolerance * answer.abs() {
+            format!("<b>✓ Close:</b> {said} Here it is:")
+        } else {
+            format!(
+                "<b>✗ Not quite:</b> {said} {} Here it is:",
+                if guess < *answer { low } else { high }
+            )
+        };
+        self.placing = None;
+        self.guessed = Some(guess);
+        vec![Run::StopPlacing, self.run(i, true)]
+    }
+
+    pub fn skip(&mut self) -> Vec<Run> {
+        let Some(i) = self.asking else { return vec![] };
+        let mut out = vec![];
+        if self.placing.take().is_some() {
+            out.push(Run::StopPlacing);
+        }
+        out.push(self.run(i, true));
+        out
+    }
+
+    /// Back as it opened (Defaults, a new setup from elsewhere).
+    pub fn clear(&mut self) {
+        self.note.clear();
+        self.verdict.clear();
+        self.asking = None;
+        self.placing = None;
+        self.guessed = None;
+    }
+
+    pub fn ui(&mut self, ui: &mut egui::Ui, tip: &str) -> Vec<Run> {
+        let mut out = Vec::new();
+        ui.strong("Things to try");
+        let label = ui.label("Trial");
+        let shown = self.picked.map_or("Pick one…".to_string(), |i| self.names[i].clone());
+        let mut chosen = None;
+        let combo = egui::ComboBox::from_id_salt("trials")
+            .selected_text(shown)
+            .width(ui.available_width() - 10.0)
+            .show_ui(ui, |ui| {
+                for (i, name) in self.names.iter().enumerate() {
+                    let mark = if self.tried.contains(&i) { "✓ " } else { "" };
+                    if ui
+                        .selectable_label(self.picked == Some(i), format!("{mark}{}. {name}", i + 1))
+                        .clicked()
+                    {
+                        chosen = Some(i);
+                    }
+                }
+            })
+            .response
+            .labelled_by(label.id);
+        rich::tip(combo, tip);
+        if let Some(i) = chosen {
+            out.extend(self.pick(i));
+        }
+        if self.played
+            && self.asking.is_none()
+            && let Some(next) = (0..self.names.len()).find(|&i| self.asks(i))
+        {
+            rich::label(
+                ui,
+                &format!(
+                    "<b>Now predict:</b> <i>{}</i> asks what you'll see before it runs.",
+                    self.names[next]
+                ),
+                true,
+            );
+        }
+        if let Some(i) = self.asking {
+            let ask = self.asks[i].clone().expect("asked");
+            rich::label(ui, ask.prompt(), false);
+            match &ask {
+                Ask::Choices { choices, order, .. } => {
+                    for &k in order {
+                        if ui.button(rich::plain(&choices[k])).clicked() {
+                            out.extend(self.answer(k));
+                        }
+                    }
+                }
+                Ask::Placement { .. } => {
+                    ui.label(egui::RichText::new("Drag the line on the time plot to your guess.").weak());
+                    if ui
+                        .button("That's my guess")
+                        .on_hover_text("Run the trial with the line where you've put it.")
+                        .clicked()
+                    {
+                        out.extend(self.place());
+                    }
+                }
+            }
+            if ui.button("Just run it").clicked() {
+                out.extend(self.skip());
+            }
+        }
+        if !self.verdict.is_empty() {
+            rich::label(ui, &self.verdict, false);
+        }
+        if !self.note.is_empty() {
+            rich::label(ui, &self.note, false);
+        }
+        out
+    }
+}

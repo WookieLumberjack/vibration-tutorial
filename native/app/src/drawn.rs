@@ -1,0 +1,377 @@
+//! What a live page draws besides its plots: the mass on its spring and damper, which the reader plucks and whose
+//! grips set m, k and c (`gui/live_body.py`'s `LiveMassView`), and its free-body diagram beside it
+//! (`gui/free_body_view.py`, for one mass along a line). Both only draw and report what the hand does; what a drag
+//! means is the models' (`vib_models::grips`, the session's grab, pull and let go).
+//!
+//! The body is drawn in display units, as the Python's: the wall at 0, the mass's center at rest at `REST_X`, the
+//! motion magnified so the largest recent swing fills `SWING` (the scale bar under it is to scale), held still
+//! under the hand.
+
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
+use vib_models::free_body::FreeBody;
+use vib_models::grips::body_size;
+use vib_models::text::{fmt_with, number};
+
+pub const REST_X: f64 = 1.3;
+pub const SIDE: f64 = 0.42;
+const SPRING_Y: f64 = 0.13;
+const DAMPER_Y: f64 = -0.13;
+pub const SWING: f64 = 0.35;
+const MAX_DRAG: f64 = 0.45;
+pub const PLUCK_GAIN: f64 = SWING / 0.02;
+const MIN_PEAK: f64 = 1e-6;
+const GRIP_R: f64 = 0.06;
+const VIEW: (f64, f64, f64, f64) = (-0.25, -0.85, 2.7, 0.6); // x0, y0, x1, y1
+
+pub const BODY_TIP: &str = "<p>The mass on its spring and damper, moving as it runs (magnified: the bar underneath \
+is to scale). The forces on it are beside it.</p><p><b>Pluck it:</b> drag the mass sideways and let go. <b>Change \
+it as it runs:</b> drag the handle on the mass's corner (heavier up or right), on the spring (stiffer up) or on the \
+damper (more damping up). The motion carries on from where it is.</p>";
+
+/// The colors the body is drawn in.
+pub struct Paint {
+    pub structure: Color32,
+    pub mass: Color32,
+    pub grey: Color32,
+    pub muted: Color32,
+    pub strong: Color32,
+    pub background: Color32,
+}
+
+/// What the hand is doing to the body.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Hand {
+    Pluck { dx: f64 },
+    Grip { name: &'static str, from: (f64, f64) },
+}
+
+/// What the hand did this frame, for the page to act on.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Did {
+    Grabbed,
+    Pulled(f64), // m from rest
+    LetGo,
+    GripTaken(&'static str),
+    GripMoved(&'static str, f64), // display units since it was taken, + to grow
+}
+
+pub struct BodyView {
+    pub gain: f64, // display units a meter
+    pub hand: Option<Hand>,
+    side: f64,
+    centre: f64,
+    labels: [String; 3], // m, k, the damper
+}
+
+impl Default for BodyView {
+    fn default() -> Self {
+        Self {
+            gain: PLUCK_GAIN,
+            hand: None,
+            side: SIDE,
+            centre: REST_X,
+            labels: Default::default(),
+        }
+    }
+}
+
+fn zigzag(x0: f64, x1: f64, y: f64) -> Vec<(f64, f64)> {
+    let lead = 0.12 * (x1 - x0);
+    let coils = 6;
+    let mut pts = vec![(x0, y), (x0 + lead, y)];
+    let n = 2 * coils;
+    for j in 1..n {
+        let x = x0 + lead + (x1 - x0 - 2.0 * lead) * j as f64 / n as f64;
+        pts.push((x, y + if j % 2 == 1 { 0.05 } else { -0.05 }));
+    }
+    pts.extend([(x1 - lead, y), (x1, y)]);
+    pts
+}
+
+/// The dashpot: its cylinder on the wall, the piston on a rod from the mass (`animation.damper_path`).
+fn dashpot(x0: f64, x1: f64, y: f64, gap: f64) -> Vec<Vec<(f64, f64)>> {
+    let h = 0.045;
+    let (c0, c1) = (x0 + 0.15 * gap, x0 + 0.7 * gap);
+    let mut piston = (x1 - 0.5 * gap).clamp(c0 + 0.05 * gap, c1 - 0.02 * gap);
+    if x1 < piston {
+        piston = x1;
+    }
+    vec![
+        vec![(x0, y), (c0, y)],
+        vec![(c1, y + h), (c0, y + h), (c0, y - h), (c1, y - h)],
+        vec![(piston, y + 0.8 * h), (piston, y - 0.8 * h)],
+        vec![(piston, y), (x1, y)],
+    ]
+}
+
+impl BodyView {
+    /// The values the labels show and the mass's size; `damper`, the damper's label under another law.
+    pub fn set_values(&mut self, mass: f64, stiffness: f64, damping: f64, damper: Option<String>) {
+        self.side = SIDE * body_size(mass, 1.0);
+        self.labels = [
+            format!("m = {} kg", number(mass, 3)),
+            format!("k = {}", fmt_with(stiffness, "N/m", 3, "M", "m", false)),
+            damper.unwrap_or_else(|| format!("c = {}", fmt_with(damping, "N·s/m", 3, "M", "m", false))),
+        ];
+    }
+
+    /// Magnify so the largest recent swing `peak` (m) fills SWING: at once if it grew (or `at_once`), slowly as
+    /// it dies away; never under the hand.
+    pub fn fit(&mut self, peak: f64, at_once: bool) {
+        if self.hand.is_some() {
+            return;
+        }
+        let target = SWING / peak.max(MIN_PEAK);
+        self.gain = if at_once || target < self.gain {
+            target
+        } else {
+            self.gain + 0.03 * (target - self.gain)
+        };
+    }
+
+    /// Room for a pluck from x (m).
+    pub fn start_pluck(&mut self, x: f64) {
+        self.gain = self.gain.min(PLUCK_GAIN).min(0.7 * MAX_DRAG / x.abs().max(1e-9));
+    }
+
+    fn grip_spots(&self) -> [(&'static str, (f64, f64)); 3] {
+        let (s, left) = (self.side, self.centre - self.side / 2.0);
+        [
+            ("mass", (left + s, s / 2.0)),
+            ("stiffness", (0.5 * left, SPRING_Y)),
+            ("damping", (0.3 * left, DAMPER_Y)),
+        ]
+    }
+
+    /// Where a grip is, in display units (tests press there).
+    pub fn grip_spot(&self, name: &str) -> (f64, f64) {
+        self.grip_spots()
+            .into_iter()
+            .find(|(n, _)| *n == name)
+            .expect("a grip")
+            .1
+    }
+
+    /// The body at `x` (m), the ghost at `ghost`, in `rect`; what the hand did.
+    pub fn ui(&mut self, ui: &mut egui::Ui, height: f32, x: f64, ghost: Option<f64>, paint: &Paint) -> Vec<Did> {
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click_and_drag());
+        let response = response.on_hover_ui(|ui| {
+            ui.set_max_width(320.0);
+            crate::rich::label(ui, BODY_TIP, false);
+        });
+        let (x0, y0, x1, y1) = VIEW;
+        let scale = (rect.width() as f64 / (x1 - x0)).min(rect.height() as f64 / (y1 - y0));
+        let mid = rect.center();
+        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        let to = move |(x, y): (f64, f64)| pos2(mid.x + ((x - cx) * scale) as f32, mid.y - ((y - cy) * scale) as f32);
+        let from = move |p: Pos2| (cx + (p.x - mid.x) as f64 / scale, cy - (p.y - mid.y) as f64 / scale);
+
+        let mut did = Vec::new();
+        if response.drag_started()
+            && let Some(p) = response.interact_pointer_pos()
+        {
+            let at = from(p);
+            let grip = self
+                .grip_spots()
+                .into_iter()
+                .find(|(_, (gx, gy))| (at.0 - gx).powi(2) + (at.1 - gy).powi(2) <= (1.5 * GRIP_R).powi(2));
+            if let Some((name, _)) = grip {
+                self.hand = Some(Hand::Grip { name, from: at });
+                did.push(Did::GripTaken(name));
+            } else if (at.0 - self.centre).abs() <= self.side / 2.0 && at.1.abs() <= self.side / 2.0 {
+                self.hand = Some(Hand::Pluck { dx: at.0 - self.centre });
+                did.push(Did::Grabbed);
+            }
+        }
+        if let (Some(hand), Some(p)) = (&self.hand, response.interact_pointer_pos())
+            && (response.dragged() || response.drag_started())
+        {
+            let at = from(p);
+            match hand {
+                Hand::Grip { name, from } => {
+                    let (dx, dy) = (at.0 - from.0, at.1 - from.1);
+                    did.push(Did::GripMoved(name, if *name == "mass" { dx + dy } else { dy }));
+                }
+                Hand::Pluck { dx } => {
+                    let offset = (at.0 - dx - REST_X).clamp(-MAX_DRAG, MAX_DRAG);
+                    did.push(Did::Pulled(offset / self.gain));
+                }
+            }
+        }
+        if response.drag_stopped() {
+            if matches!(self.hand, Some(Hand::Pluck { .. })) {
+                did.push(Did::LetGo);
+            }
+            self.hand = None;
+        }
+
+        let painter = ui.painter_at(rect);
+        let line = |pts: &[(f64, f64)], stroke: Stroke| {
+            painter.add(Shape::line(pts.iter().map(|p| to(*p)).collect(), stroke));
+        };
+        let structure = Stroke::new(2.0, paint.structure);
+        line(&[(0.0, -0.45), (0.0, 0.45)], Stroke::new(4.0, paint.structure));
+        for i in 0..9 {
+            let y = -0.4 + 0.85 * i as f64 / 8.0;
+            line(&[(0.0, y), (-0.1, y - 0.1)], structure);
+        }
+        line(&[(REST_X, -0.62), (REST_X, -0.52)], Stroke::new(1.0, paint.grey));
+        self.centre = REST_X + self.gain * x;
+        let s = self.side;
+        let left = self.centre - s / 2.0;
+        line(&zigzag(0.0, left, SPRING_Y), structure);
+        for part in dashpot(0.0, left, DAMPER_Y, REST_X - SIDE / 2.0) {
+            line(&part, structure);
+        }
+        let font = FontId::proportional(crate::look::TEXT_PX);
+        if let Some(g) = ghost {
+            let gx = REST_X + self.gain * g;
+            let r = Rect::from_two_pos(to((gx - s / 2.0, s / 2.0)), to((gx + s / 2.0, -s / 2.0)));
+            let dash = Shape::dashed_line(
+                &[
+                    r.left_top(),
+                    r.right_top(),
+                    r.right_bottom(),
+                    r.left_bottom(),
+                    r.left_top(),
+                ],
+                Stroke::new(2.0, paint.grey),
+                6.0,
+                4.0,
+            );
+            painter.extend(dash);
+        }
+        let block = Rect::from_two_pos(to((left, s / 2.0)), to((left + s, -s / 2.0)));
+        painter.rect(
+            block,
+            0.0,
+            paint.mass,
+            Stroke::new(1.5, paint.structure),
+            egui::StrokeKind::Middle,
+        );
+        let text_on = if luminance(paint.mass) > 0.45 {
+            Color32::BLACK
+        } else {
+            Color32::WHITE
+        };
+        let room = 0.9 * block.width() / (0.55 * self.labels[0].chars().count() as f32); // the label's font fits the block
+        let small = FontId::proportional(room.clamp(8.0, crate::look::TEXT_PX));
+        painter.text(block.center(), Align2::CENTER_CENTER, &self.labels[0], small, text_on);
+        painter.text(
+            to((0.45 * left, SPRING_Y + 0.17)),
+            Align2::CENTER_BOTTOM,
+            &self.labels[1],
+            font.clone(),
+            paint.muted,
+        );
+        painter.text(
+            to((0.45 * left, DAMPER_Y - 0.17)),
+            Align2::CENTER_TOP,
+            &self.labels[2],
+            font.clone(),
+            paint.muted,
+        );
+        let r = (GRIP_R * scale) as f32;
+        for (_, spot) in self.grip_spots() {
+            painter.circle(to(spot), r, paint.background, Stroke::new(2.0, paint.strong));
+        }
+        line(&[(0.0, -0.68), (SWING, -0.68)], Stroke::new(2.0, paint.grey));
+        let bar = format!("= {}", fmt_with(SWING / self.gain, "m", 3, "", "µ", false));
+        painter.text(to((SWING + 0.05, -0.68)), Align2::LEFT_CENTER, bar, font, paint.muted);
+        did
+    }
+
+    /// The display-unit point `at` on the screen, for a body drawn in `rect` (tests).
+    pub fn screen(rect: Rect, at: (f64, f64)) -> Pos2 {
+        let (x0, y0, x1, y1) = VIEW;
+        let scale = (rect.width() as f64 / (x1 - x0)).min(rect.height() as f64 / (y1 - y0));
+        let mid = rect.center();
+        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        pos2(
+            mid.x + ((at.0 - cx) * scale) as f32,
+            mid.y - ((at.1 - cy) * scale) as f32,
+        )
+    }
+}
+
+fn luminance(c: Color32) -> f32 {
+    (0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32) / 255.0
+}
+
+/// The free-body diagram: a row a force, its symbol and size in a column on the left that never moves, the body
+/// held still to their right, each arrow leaving its side toward where the force pushes; the net, dashed, under a
+/// rule. `labels` are the sizes as last written (the page rewrites them every so often, so they can be read).
+pub fn free_body(
+    ui: &mut egui::Ui,
+    height: f32,
+    body: &FreeBody,
+    labels: &[String],
+    color: impl Fn(&str) -> Color32,
+    strong: Color32,
+) {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    response.on_hover_text("The forces on the mass, held still: each arrow grows and turns as its force does; the dashed one under the rule is their sum, m·ẍ.");
+    let painter = ui.painter_at(rect);
+    let rows = body.arrows.len() + 1;
+    let pitch = (rect.height() - 16.0) / (rows as f32 + 0.5);
+    let column = 92f32.min(0.6 * rect.width()); // the words': a symbol, then its size
+    let room = (rect.width() - column) / 2.0 - 10.0; // either side of the body
+    let body_x = rect.left() + column + room + 5.0;
+    let font = FontId::proportional(crate::look::TEXT_PX);
+    let top = rect.top() + 8.0 + pitch / 2.0;
+    let row_y = |i: usize| top + pitch * (i as f32 + if i == rows - 1 { 0.5 } else { 0.0 });
+    let half = 4.0;
+    painter.rect_stroke(
+        Rect::from_min_max(
+            pos2(body_x - half, top - pitch / 2.0),
+            pos2(body_x + half, row_y(rows - 2) + pitch / 2.0),
+        ),
+        1.0,
+        Stroke::new(1.5, strong),
+        egui::StrokeKind::Middle,
+    );
+    let rule = row_y(rows - 1) - 0.5 * pitch;
+    painter.line_segment(
+        [pos2(rect.left() + 4.0, rule), pos2(rect.right() - 4.0, rule)],
+        Stroke::new(1.0, color("faint")),
+    );
+    for (i, a) in body.arrows.iter().chain([&body.net]).enumerate() {
+        let y = row_y(i);
+        let c = color(&a.role);
+        let label = labels.get(i).cloned().unwrap_or_default();
+        painter.text(
+            pos2(rect.left() + 4.0, y),
+            Align2::LEFT_CENTER,
+            &a.symbol,
+            font.clone(),
+            c,
+        );
+        painter.text(
+            pos2(rect.left() + column - 6.0, y),
+            Align2::RIGHT_CENTER,
+            label,
+            font.clone(),
+            c,
+        );
+        let len = (body.length(a) as f32 * room).clamp(-room, room);
+        if len.abs() < 1.0 {
+            continue;
+        }
+        let start = body_x + half * len.signum();
+        let tip = start + len;
+        let stroke = Stroke::new(3.0, c);
+        let net = i == rows - 1;
+        if net {
+            painter.extend(Shape::dashed_line(&[pos2(start, y), pos2(tip, y)], stroke, 5.0, 3.0));
+        } else {
+            painter.line_segment([pos2(start, y), pos2(tip, y)], stroke);
+        }
+        let head = 7.0_f32.min(len.abs());
+        let back = tip - head * len.signum();
+        painter.add(Shape::convex_polygon(
+            vec![pos2(tip, y), pos2(back, y - head * 0.6), pos2(back, y + head * 0.6)],
+            c,
+            Stroke::NONE,
+        ));
+    }
+}

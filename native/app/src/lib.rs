@@ -3,9 +3,15 @@
 //! The Python app stays the reference and keeps shipping until the port reaches parity. The models are
 //! `native/models` (golden-checked against the Python); what the shell shares with the Python (the course's order,
 //! the themes, the keys) is read from `native/data/`, which the Python exports (`data`). `shell` is the app,
-//! `page` what a page is to it, `look` the fonts and themes.
+//! `page` what a page is to it, `look` the fonts and themes; the ported pages (`sdof_page`) draw with `drawn`'s body and
+//! free-body diagram, `plots`' still plots, `rich`'s text and `trials`' Things to try.
 
 pub mod data;
+pub mod drawn;
 pub mod look;
 pub mod page;
+pub mod plots;
+pub mod rich;
+pub mod sdof_page;
 pub mod shell;
+pub mod trials;
