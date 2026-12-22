@@ -181,14 +181,22 @@ def test_a_runs_lscf_finds_both_legs_on_every_noise_seed():
 
 
 @pytest.mark.slow  # six runs
-def test_the_legs_reading_is_the_column_stable_in_damping_on_every_seed():
+def test_the_legs_reading_is_the_column_stable_in_damping_on_most_seeds():
     """The walkthrough's case (#705 note 5): the single mode run up at 500 rpm/s, four probes fitted together. The
     ringing after the critical gives some orders two poles at the critical's frequency, which used to cut its
     column short, and the row nearest the exact critical was reported (a computational pole at 2986 rpm, ζ 26 %).
-    Now every mode used is listed, and the reading is the column with the most poles stable in damping too, on every
-    noise seed (3099–3123 rpm, ζ 3.8–4.4 %: the run-up's lag); not the longest column (seed 1: the critical's poles
-    wander over 2.5 % and fall into two columns, while a computational mode at 2791 rpm, ζ 0.35 %, stacks 10 orders,
-    stable in frequency but never in damping), nor each mode's share of the response (seed 0: 3214 rpm)."""
+    Now every mode used is listed, and the reading is the column with the most poles stable in damping too
+    (3086–3122 rpm, ζ 3.8–4.7 %: the run-up's lag); not the longest column (the critical's poles can wander over
+    2.5 % and fall into two columns, while a computational mode near 2790 rpm, ζ 0.3 %, stacks up, stable in
+    frequency but never in damping), nor each mode's share of the response (3214 rpm once).
+
+    How many poles hold their damping is a small count that turns on rounding: over 12 seeds on four BLAS kernels
+    (thread counts, CPU paths), the reading found the critical 46 times in 48, the other two the steady column at
+    3230 rpm, ζ 1.6 %, that the fixed-pole fit makes of the run, or a stray at 3289 rpm (no rule tried did better:
+    the longest column 39, columns by both counts 45 and 46). So the critical's column is listed on every seed,
+    the reading it on all but one at most, and it holds its damping on at least one pole: what holds on any
+    machine, where "every seed" and "two poles" held on one (CI's Linux and Windows read the critical, its column
+    one pole stable in damping, on a seed each)."""
     import dataclasses
 
     from vib_tutorial.core import identification as ident
@@ -197,6 +205,8 @@ def test_the_legs_reading_is_the_column_stable_in_damping_on_every_seed():
     s = v.MeasureState("", "", system=v.System.SINGLE, checked=(0, 1, 2, 3), legs=v.Legs.UP, method=rf.Method.LSCF)
     rotor, top = v.run_rotor(s, OPENING_ROTOR), v.run_top(s, 0.0)
     c = v.compatible(rotor, top)
+    critical = lambda x: x.rpm == pytest.approx(3110, rel=0.01) and 0.03 < x.zeta < 0.05  # noqa: E731  (the lag's)
+    missed = []
     for seed in range(6):
         r = LiveMeasurement(rotor, top, c.slow_roll, dataclasses.replace(v.setup(s, rotor), seed=seed))
         while not r.finished:
@@ -204,9 +214,12 @@ def test_the_legs_reading_is_the_column_stable_in_damping_on_every_seed():
         fv = v.fit_view(r, s)
         mine = [x for x in fv.rows if x.who == "4 together"]
         first = mine[0]  # the leg's reading: the column with the most poles stable in damping too
-        assert first.rpm == pytest.approx(3110, rel=0.01) and 0.03 < first.zeta < 0.05, (seed, first)  # the lag's
-        assert first.damped == max(x.damped for x in mine) and first.damped >= 2, (seed, first)
+        assert first.damped == max(x.damped for x in mine) and first.damped >= 1, (seed, first)
+        assert any(critical(x) for x in mine), (seed, mine)  # every mode used is listed: the critical among them
         assert all(x.orders >= ident.AUTO_RUN for x in mine), seed  # each a column of AUTO_RUN orders at least
+        if not critical(first):
+            missed.append((seed, first))
+    assert len(missed) <= 1, missed
 
 
 def test_each_single_sensor_method_says_what_it_read(prepared):

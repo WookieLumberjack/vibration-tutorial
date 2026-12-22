@@ -202,8 +202,16 @@ def test_your_own_shapes_are_dragged_on_the_matrices_tab_and_snap_onto_As(page, 
     true = view.ratio(view.modes(s)[0])
     start = view.undamped_ratios(s)[0]
     away = start + 1.5j
-    drag(page.own_plots[0], QtCore.QPointF(start.real, start.imag), QtCore.QPointF(away.real, away.imag), app)
-    assert page.own is not None and page.own[0] == pytest.approx(away, abs=0.05) and page.own_dots[0].pos().y() > 1
+    dot, op = page.own_dots[0], page.own_plots[0]
+    at = dot.pos()  # pressed on the ring itself, where m₂'s arrowhead is
+    assert dot.isVisible() and at.x() == pytest.approx(start.real) and at.y() == pytest.approx(start.imag)
+    vb = op.getPlotItem().getViewBox()
+    a, b = (op.mapFromScene(vb.mapViewToScene(QtCore.QPointF(z.real, z.imag))) for z in (start, away))
+    seen = f"plot {op.width()}×{op.height()} px, pressed at {a}, released at {b}"  # a drag must pass Qt's threshold
+    assert (b - a).manhattanLength() > 2 * QtWidgets.QApplication.startDragDistance(), seen
+    drag(op, QtCore.QPointF(at), QtCore.QPointF(away.real, away.imag), app)
+    assert page.own is not None, f"the drag never reached the ring: {seen}"
+    assert page.own[0] == pytest.approx(away, abs=0.05) and dot.pos().y() > 1
     assert "passes motion to mode 2's" in page.own_notes[0].text()
     drag(page.own_plots[0], QtCore.QPointF(away.real, away.imag), QtCore.QPointF(true.real, true.imag), app)
     assert page.own is not None and page.own[0] == true  # snapped on
