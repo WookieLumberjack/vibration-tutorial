@@ -1,0 +1,57 @@
+//! A page as the shell drives it: its body, and its motion for the run bar (Start/Pause on Space, and Reset), as
+//! the Python app's `transport()` and `lesson.RunButton` are. A page that simulates opens at rest and waits for
+//! Start; only the reader and the page's own trials start it.
+//!
+//! Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+
+use eframe::egui;
+
+use crate::data::{PageInfo, ThemeData};
+
+pub trait Page {
+    /// Whether the page has motion for the run bar to drive.
+    fn has_motion(&self) -> bool {
+        false
+    }
+
+    fn running(&self) -> bool {
+        false
+    }
+
+    fn set_running(&mut self, _on: bool) {}
+
+    /// Back to t = 0 at rest, stopped.
+    fn reset(&mut self) {}
+
+    /// A frame's step: on by `dt` s of real time, if it's running.
+    fn frame(&mut self, _dt: f64) {}
+
+    /// The page's body, in the area the shell gives it.
+    fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData);
+}
+
+/// A page not ported yet: its title, what it's about, and where it runs now.
+pub struct Unported {
+    pub info: PageInfo,
+}
+
+impl Page for Unported {
+    fn ui(&mut self, ui: &mut egui::Ui, _theme: &ThemeData) {
+        ui.heading(&self.info.title);
+        ui.label(capitalized(&self.info.about));
+        ui.add_space(12.0);
+        ui.label(egui::RichText::new("Not ported yet: this page runs in the Python app (uv run vib-tutorial).").weak());
+    }
+}
+
+/// The page that runs for `info`: its port, once it has one.
+pub fn make(info: &PageInfo) -> Box<dyn Page> {
+    Box::new(Unported { info: info.clone() })
+}
+
+fn capitalized(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect::<String>() + ".")
+        .unwrap_or_default()
+}

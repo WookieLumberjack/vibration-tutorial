@@ -1,5 +1,5 @@
 # Style checks on every push and pull request: ruff (lint and format) and mypy on the Python, rustfmt
-# and clippy on the Rust kernels and models (and their tests and wasm builds). Quick, and separate from the
+# and clippy on the Rust kernels, models and egui app (and their tests and wasm builds). Quick, and separate from the
 # release builds and their tests.
 name: Lint
 
@@ -71,3 +71,7 @@ jobs:
           size=$(stat -c %s target/wasm32-unknown-unknown/release/examples/size.wasm)
           echo "size.wasm: $size bytes (budget 600000)"
           test "$size" -le 600000
+
+      # The egui app (#689 item 14), run headless and read through AccessKit (egui_kittest): no display needed.
+      - name: app's tests
+        run: cargo test -p vib-app

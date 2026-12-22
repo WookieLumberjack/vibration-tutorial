@@ -16,9 +16,9 @@ pyo3 = { version = "0.30.1", features = ["abi3-py312"] }
 numpy = "0.30.0"
 vib-kernels = { path = "kernels" }
 
-# The kernels (plain Rust), this binding over them, and the spike's models (plain Rust on faer, #689).
+# The kernels (plain Rust), this binding over them, the models (plain Rust on faer) and the egui app (#689).
 [workspace]
-members = ["kernels", "models"]
+members = ["app", "kernels", "models"]
 
 [profile.release]
 codegen-units = 1

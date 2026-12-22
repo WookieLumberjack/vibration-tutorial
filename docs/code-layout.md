@@ -467,6 +467,10 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   by hand: the course's order (`course.json`), the themes (`themes.json`) and the keys (`keys.json`), written by
   `scripts/export_native_data.py` from `course/native_data.py`. `tests/test_native_data.py` fails while they're
   out of date.
+- **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the shell the ported pages run in: the course's pages
+  down the left in their groups, the run bar (Previous, n / N, Next; Start/Pause and Reset; the theme; the keys; the
+  notes, opened in the browser from `scripts/export_notes.py`'s folder), and the page. A page is a `page::Page`;
+  until it's ported, an `Unported` placeholder. Its tests (`tests/shell.rs`) run it headless through AccessKit.
 - **The Rust kernels.** `_native` is built for desktop Pythons, not Pyodide. `core/native.py` falls back to the
   Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
   same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already

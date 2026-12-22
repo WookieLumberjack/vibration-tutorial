@@ -1,0 +1,257 @@
+//! The shell, run headless and read through AccessKit as a screen reader reads it (egui_kittest): the course's
+//! pages in order, moving through them by button and key, the run bar driving a page's motion, the themes, the
+//! notes, and every control named.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use eframe::egui;
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use vib_app::data::{self, ThemeData};
+use vib_app::look;
+use vib_app::page::Page;
+use vib_app::shell::{Opener, Shell};
+
+fn harness(notes: Option<std::path::PathBuf>, opener: Opener) -> Harness<'static, Shell> {
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(move |cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(notes, opener)
+    });
+    h.run();
+    h
+}
+
+fn quiet() -> Opener {
+    Box::new(|_| {})
+}
+
+fn place(h: &Harness<'_, Shell>) -> String {
+    let n = data::course().iter().map(|g| g.pages.len()).sum::<usize>();
+    let i = h
+        .state()
+        .order()
+        .iter()
+        .position(|p| p.attr == h.state().current().attr)
+        .unwrap();
+    format!("{} / {n}", i + 1)
+}
+
+#[test]
+fn the_pages_are_the_courses_in_order() {
+    let h = harness(None, quiet());
+    let groups = data::course();
+    let attrs: Vec<&str> = groups
+        .iter()
+        .flat_map(|g| g.pages.iter().map(|p| p.attr.as_str()))
+        .collect();
+    let shown: Vec<&str> = h.state().order().iter().map(|p| p.attr.as_str()).collect();
+    assert_eq!(shown, attrs);
+    assert_eq!(attrs[0], "sdof_page");
+    for g in &groups {
+        h.get_by_label(&g.name);
+    }
+    // The first group is open on its first page, which says it isn't ported yet.
+    for p in &groups[0].pages {
+        assert!(
+            !h.get_all_by_label(&p.title).collect::<Vec<_>>().is_empty(),
+            "{}",
+            p.title
+        );
+    }
+    h.get_by_label(&place(&h));
+    h.get_by_label_contains("Not ported yet");
+}
+
+#[test]
+fn the_buttons_and_keys_move_through_the_course() {
+    let mut h = harness(None, quiet());
+    let groups = data::course();
+    assert!(h.get_by_label("Previous").accesskit_node().is_disabled());
+    h.get_by_label("Next").click();
+    h.run();
+    assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
+    h.get_by_label(&place(&h));
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageDown);
+    h.run();
+    assert_eq!(h.state().current().attr, groups[0].pages[2].attr);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageUp);
+    h.run();
+    assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
+    // The next group opens on its first page, and coming back finds the page this one last showed.
+    h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::PageDown);
+    h.run();
+    assert_eq!(h.state().current().attr, groups[1].pages[0].attr);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num1);
+    h.run();
+    assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num3);
+    h.run();
+    assert_eq!(h.state().current().attr, groups[2].pages[0].attr);
+    // A page picked in the list.
+    let last = &groups[2].pages[groups[2].pages.len() - 1];
+    h.get_by_label(&last.title).click();
+    h.run();
+    assert_eq!(h.state().current().attr, last.attr);
+    h.get_by_label(&place(&h));
+}
+
+/// A page with motion, its state shared with the test.
+#[derive(Default)]
+struct Motion {
+    running: bool,
+    t: f64,
+    resets: usize,
+}
+
+struct Moving(Rc<RefCell<Motion>>);
+
+impl Page for Moving {
+    fn has_motion(&self) -> bool {
+        true
+    }
+
+    fn running(&self) -> bool {
+        self.0.borrow().running
+    }
+
+    fn set_running(&mut self, on: bool) {
+        self.0.borrow_mut().running = on;
+    }
+
+    fn reset(&mut self) {
+        let mut m = self.0.borrow_mut();
+        *m = Motion {
+            resets: m.resets + 1,
+            ..Motion::default()
+        };
+    }
+
+    fn frame(&mut self, dt: f64) {
+        let mut m = self.0.borrow_mut();
+        if m.running {
+            m.t += dt;
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _theme: &ThemeData) {
+        ui.label(format!("t = {:.3} s", self.0.borrow().t));
+    }
+}
+
+#[test]
+fn the_run_bar_drives_a_pages_motion_and_a_placeholder_has_none() {
+    let mut h = harness(None, quiet());
+    assert!(h.get_by_label("Start").accesskit_node().is_disabled());
+    assert!(h.get_by_label("Reset").accesskit_node().is_disabled());
+    let motion = Rc::new(RefCell::new(Motion::default()));
+    h.state_mut().set_page("sdof_page", Box::new(Moving(motion.clone())));
+    h.run();
+    assert!(!h.get_by_label("Start").accesskit_node().is_disabled());
+    assert_eq!(motion.borrow().t, 0.0, "a page waits for Start");
+    h.get_by_label("Start").click();
+    h.run_steps(5);
+    assert!(motion.borrow().running && motion.borrow().t > 0.0);
+    h.key_press(egui::Key::Space);
+    h.run_steps(2);
+    assert!(!motion.borrow().running);
+    h.get_by_label("Start");
+    let t = motion.borrow().t;
+    h.run_steps(3);
+    assert_eq!(motion.borrow().t, t, "paused, it stays");
+    h.key_press(egui::Key::Space);
+    h.run_steps(2);
+    assert!(motion.borrow().running);
+    h.get_by_label("Pause").click();
+    h.run();
+    h.get_by_label("Reset").click();
+    h.run();
+    assert_eq!((motion.borrow().resets, motion.borrow().t), (1, 0.0));
+    // Another page doesn't stop it, and the page is the same one coming back.
+    h.get_by_label("Start").click();
+    h.run_steps(2);
+    h.get_by_label("Next").click();
+    h.run();
+    assert!(motion.borrow().running);
+    h.get_by_label("Previous").click();
+    h.run_steps(2);
+    h.get_by_label("Pause");
+}
+
+#[test]
+fn a_theme_picked_is_put_on_the_app() {
+    let mut h = harness(None, quiet());
+    assert!(!h.ctx.global_style().visuals.dark_mode);
+    let themes = data::themes();
+    let nord = themes.iter().find(|t| t.name == "Nord").expect("Nord");
+    h.get_by_label("Theme").click();
+    h.run();
+    h.get_by_label("Nord").click();
+    h.run();
+    assert_eq!(h.state().theme().name, "Nord");
+    let v = h.ctx.global_style().visuals.clone();
+    assert!(v.dark_mode);
+    assert_eq!(Some(v.panel_fill), nord.role("window").and_then(look::color));
+    assert_eq!(nord.role("mass.0"), Some("#81a1c1"));
+    assert_eq!(nord.role("energy.kinetic"), Some("#6fb7e6"));
+    assert_eq!(themes[0].role("window"), None, "Light keeps the platform's");
+}
+
+#[test]
+fn notes_open_the_pages_exported_html() {
+    let h = harness(None, quiet());
+    assert!(h.get_by_label("Notes").accesskit_node().is_disabled(), "none exported");
+    drop(h);
+    let folder = std::env::temp_dir().join(format!("vib-app-notes-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("sdof_page.html"), "<p>notes</p>").unwrap();
+    let opened = Rc::new(RefCell::new(Vec::<String>::new()));
+    let sink = opened.clone();
+    let mut h = harness(
+        Some(folder.clone()),
+        Box::new(move |url| sink.borrow_mut().push(url.to_owned())),
+    );
+    h.get_by_label("Notes").click();
+    h.run();
+    h.key_press(egui::Key::F1);
+    h.run();
+    let want = format!("file://{}", folder.join("sdof_page.html").display());
+    assert_eq!(*opened.borrow(), vec![want.clone(), want]);
+    // A page whose notes aren't there: nothing opens.
+    h.get_by_label("Next").click();
+    h.run();
+    assert!(h.get_by_label("Notes").accesskit_node().is_disabled());
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn every_control_is_named_and_the_keys_are_listed() {
+    let mut h = harness(None, quiet());
+    h.check_accessibility();
+    h.get_by_label("Keys").click();
+    h.run();
+    for k in data::keys(cfg!(target_os = "macos")) {
+        h.get_by_label(&k.what);
+    }
+    h.get_by_label("Theme").click();
+    h.run();
+    h.check_accessibility();
+}
+
+#[test]
+fn every_pages_text_has_its_glyphs() {
+    // kittest fails on a glyph no font has: each page's title and what it's about, drawn in turn.
+    let mut h = harness(None, quiet());
+    let n = h.state().order().len();
+    for _ in 1..n {
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageDown);
+        h.run();
+        let title = h.state().current().title.clone();
+        assert!(
+            h.get_all_by_label(&title).count() >= 2,
+            "{title}: in the list and as the heading (a group may share the name)"
+        );
+    }
+    h.get_by_label(&format!("{n} / {n}"));
+    assert!(h.get_by_label("Next").accesskit_node().is_disabled());
+}
