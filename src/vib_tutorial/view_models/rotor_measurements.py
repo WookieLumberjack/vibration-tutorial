@@ -993,6 +993,11 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     )
 
 
+def band_text(settling: float) -> str:
+    """The band filter's bandwidth beside its settling time: how far from 1X it still passes half the power."""
+    return f"±{number(60.0 * rm.band_width(settling), 2)} rpm"
+
+
 def fit_axis(state: MeasureState) -> str:
     """The Fit plot's axis, saying what was done to the 1X vectors before fitting (#705 note 6: not "prepared")."""
     done = ["1X ÷ Ω²" if state.weight is rf.Weight.UNBALANCE else "1X"]

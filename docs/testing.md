@@ -121,7 +121,7 @@ Operational modal analysis's unknown force.
   keyphasor pulses.
 - **How it's measured**: the top speed (it starts at the Rotor builder's *Sweep to* and follows it; set here, it
   leaves the builder as it is); the probes at 45° either side of the top, up and sideways, or at any angles; their
-  distance from the bearing; the noise; a one-revolution DFT or a band filter whose settling time is set; a
+  distance from the bearing; the noise; a one-revolution DFT or a band filter whose settling time is set beside the Tracker, with its bandwidth; a
   bowed shaft and runout, errors that slow-roll compensation takes off.
 - **The sensors**, above the tabs: a checkbox each, grouped by bearing and pedestal, each in its curves' color;
   every tab plots and fits the checked ones, and the end view shows the bearing last checked (or a probe clicked

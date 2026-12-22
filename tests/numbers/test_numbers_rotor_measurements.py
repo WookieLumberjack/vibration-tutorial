@@ -247,3 +247,58 @@ def test_weighting_a_constant_force_by_omega_squared_puts_a_false_critical_near_
         assert weighted.rpm < 400 and 100 * weighted.zeta >= quoted("rotor_measurements", "20 %")
         measured = next(x for x in v.fit_view(r, whole.with_(method=method)).rows if x.leg == "Mean")
         assert measured.rpm == pytest.approx(3000, rel=0.01)
+
+
+def test_the_dft_follows_a_fast_critical_and_its_ringing_and_the_band_filter_does_not():
+    """The notes' "Which tracker is right?": the single mode run up at 2000 rpm/s, quiet; the largest raw reading in
+    each revolution against both trackers, and the beat after the peak."""
+    s = v.MeasureState("", "", system=v.System.SINGLE, accel=2000.0, decel=2000.0, noise=0.0, checked=(0,))
+    r = v.live(s, v.run_rotor(s, OPENING.rotor), v.run_top(s, OPENING.top_rpm))
+    assert r is not None
+    chunks, last = [], -1.0
+    while not r.finished:
+        r.advance(0.02)
+        t, y = r.raw.window(0.05)
+        chunks.append(y[t > last])
+        last = float(t[-1])
+    y = np.concatenate(chunks)
+    rpm, turn, x = y[:, 0], y[:, 1], np.abs(y[:, 2]) * 1e6
+    up = np.arange(len(rpm)) < np.argmax(rpm)
+    rev = np.floor(np.unwrap(turn[up]) / (2 * np.pi)).astype(int)
+    speeds, peaks = [], []
+    for k in np.unique(rev):
+        m = rev == k
+        if m.sum() > 3:
+            speeds.append(float(rpm[up][m].mean()))
+            peaks.append(float(x[up][m].max()))
+    er, ea = np.array(speeds), np.array(peaks)
+    i = int(np.argmax(ea))
+    assert ea[i] == pytest.approx(quoted("rotor_measurements", "34.8"), abs=0.05)
+    assert er[i] == pytest.approx(3245, abs=1)
+    turns = [j for j in range(i + 1, len(ea) - 1) if (ea[j] - ea[j - 1]) * (ea[j + 1] - ea[j]) <= 0][:3]
+    beat = [ea[j] for j in turns]  # down, up, down
+    assert beat == pytest.approx(
+        [
+            quoted("rotor_measurements", "6.3"),
+            quoted("rotor_measurements", "15.7"),
+            quoted("rotor_measurements", "5.3"),
+        ],
+        abs=0.05,
+    )
+    R, V = v.measured(r, s.with_(tracking=v.Tracking.DFT), Stage.UP)
+    dft = np.abs(V[:, 0]) * 1e6
+    k = int(np.argmax(dft))
+    assert dft[k] == pytest.approx(quoted("rotor_measurements", "34.9"), abs=0.05) and R[k] == pytest.approx(
+        3245, abs=1
+    )
+    at = {j: float(np.interp(er[j], R, dft)) for j in turns}
+    assert abs(at[turns[1]] - ea[turns[1]]) < 0.5  # on the crest, within half a micron
+    assert (
+        at[turns[0]] < ea[turns[0]] and at[turns[2]] < ea[turns[2]]
+    )  # lower in the troughs: the free ringing isn't 1X
+    R, V = v.measured(r, s.with_(tracking=v.Tracking.BAND), Stage.UP)
+    band = np.abs(V[:, 0]) * 1e6
+    k = int(np.argmax(band))
+    assert band[k] == pytest.approx(quoted("rotor_measurements", "9.4"), abs=0.05) and R[k] == pytest.approx(
+        3372, abs=1
+    )

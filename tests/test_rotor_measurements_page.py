@@ -430,3 +430,13 @@ def test_the_fit_tab_shows_the_plot_its_method_reads(page):
     assert shown[rf.Method.PHASE_SLOPE] == (True, False, False)
     assert shown[rf.Method.CIRCLE] == (False, True, False)
     assert shown[rf.Method.LSCF] == (False, False, False)
+
+
+def test_the_settling_time_and_its_band_sit_by_the_tracker_with_the_band_filter(page):
+    """#705 note 4: the band filter's settling time beside the Tracker, labeled with its bandwidth, only for it."""
+    page.tracking.setCurrentIndex([m.value for m in view.Tracking].index(view.Tracking.DFT.value))
+    assert not page.settling_group.isVisibleTo(page)
+    page.tracking.setCurrentIndex([m.value for m in view.Tracking].index(view.Tracking.BAND.value))
+    assert page.settling_group.isVisibleTo(page) and page.band_label.text() == "±36 rpm"
+    page.settling.setValue(3.0)
+    assert page.band_label.text() == "±12 rpm"  # three times longer, a third as wide

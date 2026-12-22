@@ -560,3 +560,9 @@ def test_each_method_draws_what_it_read_and_the_axis_says_what_was_done(fast):
         == "1X ÷ Ω², slow roll off (the band's largest 1)"
     )
     assert v.fit_axis(t.with_(weight=rf.Weight.NONE, compensate=False)) == "1X (the band's largest 1)"
+
+
+def test_the_band_filters_bandwidth_falls_as_its_settling_time_grows():
+    assert rm.band_width(1.0) == pytest.approx(math.sqrt(math.sqrt(2) - 1) * rm.SETTLE_TAUS / (2 * math.pi))
+    assert rm.band_width(3.0) == pytest.approx(rm.band_width(1.0) / 3)
+    assert v.band_text(1.0) == "±36 rpm"
