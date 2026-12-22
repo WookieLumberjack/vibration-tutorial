@@ -64,13 +64,14 @@ from ..view_models.rotor_measurements import (
 )
 from ..view_models.text import fixed
 from ..view_models.text import number as sig
-from . import coalesce
+from . import coalesce, theming
 from .bindings import Bindings
 from .frame_loop import FrameLoop
 from .layouts import ColumnScroll, FitColumns, FlowLayout, group
 from .lesson import Form, LiveLabel, TrialBox, combo, note_label, plot, set_quietly, theory, three_panes
 from .live_page import LivePage
 from .live_parts import run_row
+from .panels import spin
 from .plots import decimate, thin
 from .recompute import Recompute
 from .rotor_builder_views import WhirlView
@@ -114,8 +115,11 @@ TIPS = {
     "accel": "<p>How fast the run goes up. The response takes time to build: fast, it never reaches its steady "
     "peak, and peaks late.</p>",
     "decel": "<p>How fast it coasts down from the top: the peaks come early.</p>",
-    "settling": "<p>The band filter's settling time: the longer, the narrower its band and the less noise gets "
-    "through, but the more it lags and clips a peak the speed sweeps through.</p>",
+    "settling": "<p>The band filter's settling time (to 98 % of a step), and beside it its band: how far from 1X it "
+    "still passes half the power. The longer, the narrower its band and the less noise gets through, but the more "
+    "it lags and clips a peak the speed sweeps through, and smooths away the ringing after it, which is real. Keep "
+    "it shorter than the time the run takes to cross a critical's half-power band; the one-revolution DFT follows "
+    "the shaft's own motion (the Theory: <i>Which tracker is right?</i>).</p>",
     "noise": "<p>Noise on the probes' signals, µm RMS (the pedestals' transducers get the same share).</p>",
     "bow": "<p>A bowed shaft: an arc between the bearings, this much at midspan. It pushes with the shaft's own "
     "stiffness at every speed, and the probes read it at slow roll.</p>",
@@ -559,7 +563,11 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.top_box = form.number("Top speed:", 500.0, 60000.0, OPENING.top_rpm, 0, " rpm", "")
         self.accel = form.number("Run-up:", 10.0, 2000.0, 500.0, 0, " rpm/s", TIPS["accel"])
         self.decel = form.number("Coast-down:", 10.0, 2000.0, 250.0, 0, " rpm/s", TIPS["decel"])
-        self.settling = form.number("Band filter:", 0.05, 10.0, 1.0, 2, " s", TIPS["settling"])
+        self.settling = spin(0.05, 10.0, 1.0, 2, " s")  # by the Tracker, shown with the band filter (#705 note 4)
+        self.settling.setToolTip(TIPS["settling"])
+        self.band_label = QtWidgets.QLabel()
+        self.band_label.setToolTip(TIPS["settling"])
+        theming.mute(self.band_label)
         self.noise = form.number("Noise:", 0.0, 20.0, 0.25, 2, " µm", TIPS["noise"])
 
         shaft = Form("The shaft")
@@ -625,7 +633,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.compensate.setToolTip(TIPS["compensate"])
         self.integrate = QtWidgets.QCheckBox("Integrate velocity")
         self.integrate.setToolTip(TIPS["integrate"])
-        self.amp_plot = plot("1X amplitude", None, "Speed", "rpm", height=150)
+        self.amp_plot = plot("1X amplitude", None, "Speed", "rpm", height=230)  # its legend takes room off the top
         self.lag_plot = plot("Phase lag", "°", "Speed", "rpm", height=120)
         self.lag_plot.setXLink(self.amp_plot)
         for p in (self.amp_plot, self.lag_plot):
@@ -798,7 +806,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for picker in (self.tracking, self.legs, self.method, self.forcing, self.weight):
             picker.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.tabs = QtWidgets.QTabWidget()
-        self.tabs.addTab(bode_tab, "Bode && polar")
+        self.tabs.addTab(ColumnScroll(bode_tab), "Bode && polar")  # scrolls on a short screen, as the Fit tab
         self.tabs.addTab(ColumnScroll(fit_tab), "Fit")  # scrolls on a short screen, the plots kept their height
         self.tabs.addTab(mac_tab, "MAC")
         self.tabs.addTab(self.notes, "Theory")
@@ -812,7 +820,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.sensor_flow = FlowLayout()
         pv.addLayout(self.sensor_flow)
         shown = FlowLayout()
-        shown.add(group("Tracker:", self.tracking), group("Legs:", self.legs), self.compensate, self.integrate)
+        self.settling_group = group("Settling:", self.settling, self.band_label)
+        shown.add(group("Tracker:", self.tracking), self.settling_group, group("Legs:", self.legs), self.compensate,
+                  self.integrate)  # fmt: skip
         pv.addLayout(shown)
         right = QtWidgets.QWidget()
         rv2 = QtWidgets.QVBoxLayout(right)
@@ -1305,8 +1315,18 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         end = max(float(w.t[-1]) if w.t.size else 0.0, WAVE_SECONDS)
         self.waves.setXRange(end - WAVE_SECONDS, end, padding=0)
 
+    def _sync_tracker(self) -> None:
+        """The settling time and its bandwidth, shown while the band filter tracks."""
+        band = self.tracking.currentText() == Tracking.BAND.value
+        if band != self.settling_group.isVisibleTo(self):
+            self.settling_group.setVisible(band)
+        text = view.band_text(self.settling.value())
+        if text != self.band_label.text():
+            self.band_label.setText(text)
+
     @coalesce.coalesced
     def _draw_tab(self) -> None:
+        self._sync_tracker()
         if self.live is None:
             for p, items in ((self.amp_plot, self.bode_items), (self.lag_plot, self.lag_items),
                              (self.polar_plot, self.polar_items), (self.fit_plot, self.fit_items),

@@ -357,6 +357,12 @@ class Revolutions:
         return done
 
 
+def band_width(settling: float) -> float:
+    """The band filter's half-power bandwidth either side of 1X (Hz), for a settling time (s): two equal lags of
+    τ = settling / SETTLE_TAUS pass half the power at √(√2 − 1)/(2πτ)."""
+    return math.sqrt(math.sqrt(2.0) - 1.0) / (2.0 * math.pi * max(settling, 1e-6) / SETTLE_TAUS)
+
+
 class BandFilter:
     """A constant-bandwidth tracking filter on every channel: d = s e^{-iφ} through two equal first-order lags (τ
     = settling / SETTLE_TAUS), each stepped exactly for d linear between samples; V = 2y, read at each keyphasor

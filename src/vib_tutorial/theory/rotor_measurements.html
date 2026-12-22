@@ -82,6 +82,18 @@ then read at each keyphasor pulse (<m>V</m> is twice what comes out). The page a
 response changes faster than the filter settles, as through a sharp critical at a fast ramp, the filter lags,
 smears the peak later and clips it lower. Its output also carries a small ripple from the 2X image of the
 demodulation, <m>V̄ e<sup>−2iφ</sup></m>, that the two lags cut down but not out.</p>
+<p><b>Which tracker is right?</b> Through a fast critical the two disagree, and the one-revolution DFT is the one
+to trust. On the single mode run up at 2000 rpm/s with no noise, the shaft's own motion, the largest reading in
+each revolution, peaks at 34.8 µm at 3245 rpm; the DFT reads 34.9 µm there; the band filter, settling in 1 s,
+reads 9.4 µm, late, at 3372 rpm. And the ripple after the peak is real, not the DFT's artifact: the raw motion
+beats, down to 6.3 µm, up to 15.7, down to 5.3, as the mode's free ringing at its own frequency drifts in and out
+of step with the 1X that drives it, now above it. The DFT follows the beat: on its crests within half a micron, and
+lower in its troughs, where the 1X has all but cancelled and what the revolution's largest reading holds is mostly
+the free ringing, which isn't 1X. The band filter's
+curve is smoother because it averages the beat away, and the peak with it. That makes it look the better
+measurement and gives fits that look clean, with the wrong ζ: a filter that can't follow the response is the
+error, not the cure. Choose the settling time against the run, shorter than the time the speed takes to cross the
+half-power band, or use the DFT; noise is the one thing the band filter buys.</p>
 
 <h3><a name="phase-convention"></a>Lag, and whether it matters</h3>
 <p>The page shows phase as a <b>lag</b>, <m>−arg V</m>, in 0 to 360°, as machinery instruments do: the time from
