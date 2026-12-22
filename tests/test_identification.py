@@ -174,3 +174,21 @@ def test_complex_numerators_fit_a_response_to_a_force_turning_forward():
     exact = sorted(poles, key=abs)
     for r in range(2):
         assert abs(exact[r] - lam[r]) < 0.1 * abs(biased[r] - lam[r])
+
+
+def test_lsrfs_basis_in_iw_is_far_worse_conditioned_than_lscfs_over_a_wide_band():
+    """The notes (rotor measurements): over slow roll to the top, at order 16, about a million times worse in iΩ
+    than in e^{iΩΔt}; over a narrow band both are poor."""
+
+    def cond(lo: float, order: int) -> tuple[float, float]:
+        f = np.linspace(lo, 3000.0, 300) / 60.0
+        top = f.max()
+        powers = np.arange(order + 1)
+        z = np.exp(1j * np.pi * f[:, None] / top * powers)  # dt = 1 / (2 f_top), as lscf's
+        s = (1j * f[:, None] / top) ** powers
+        return float(np.linalg.cond(z)), float(np.linalg.cond(s))
+
+    z, s = cond(300.0, 16)
+    assert 3e5 < s / z < 3e6
+    z, s = cond(2750.0, 16)
+    assert z > 1e12 and s > 1e12

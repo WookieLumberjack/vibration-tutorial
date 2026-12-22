@@ -103,9 +103,9 @@ TIPS = {
     "<b>constant force</b> turning with the shaft, the same size at every speed (as a bowed shaft's load). Each is "
     "sized for the same steady peak.</p>",
     "sensor": "<p>Check the sensors to plot and fit: the Bode, the polar plot and the Fit tab all use the checked "
-    "ones, each in its own color. LSCF and the swept fit fit them together, then each alone as a reference; "
+    "ones, each in its own color. LSRF, LSCF and the swept fit fit them together, then each alone as a reference; "
     "half-power, the phase slope and the circle fit each one alone. The bearing last checked (or a probe clicked "
-    "on the end view) is the one drawn end on, with its signals below. The MAC tab uses every sensor.</p>",
+    "on the end view) is the one drawn end on, with its signals below. The MAC tab reads the checked ones too.</p>",
     "layout": "<p>Where the two probes at each bearing point: 45° either side of the top, as most machines have "
     "them, up and sideways, or angles of your own (set for the bearing shown).</p>",
     "angle": "<p>The probe's angle from the top, + to the right, seen from the rotor's far end (the shaft turning "
@@ -135,8 +135,10 @@ TIPS = {
     "bow's and the runout's reading taken off.</p>",
     "integrate": "<p>The pedestals' velocities divided by iΩ: their displacement, to set beside the probes'.</p>",
     "method": "<p>How the critical's speed and damping are worked out from the vectors in the band: half-power, "
-    "the phase's slope, a circle fit on one sensor, LSCF on one sensor or all, or the swept fit: each mode modeled "
-    "as the run drove it, at its ramp, read by its tracker, from the modes LSCF or half-power found.</p>",
+    "the phase's slope, a circle fit on one sensor, LSRF or LSCF on one sensor or all, or the swept fit: each mode "
+    "modeled as the run drove it, at its ramp, read by its tracker, from the modes LSCF or half-power found. LSRF is "
+    "LSCF's model in powers of iΩ rather than of e<sup>iΩΔt</sup>: there to set beside it, its own diagram and picks; "
+    "the swept fit starts from LSCF's.</p>",
     "forcing": "<p>What the swept fit says drives each mode: an unbalance, growing with Ω²; a bow, the same at every "
     "speed; or both. On a machine you don't know which: try each.</p>",
     "weight": "<p>The vectors as measured, or divided by Ω²: an unbalance's force grows with Ω², so over Ω² the "
@@ -176,7 +178,7 @@ FIT_TIP = (
 )
 BAND_STEP = 10.0  # rpm: a dragged band's edges round to this
 STAB_TIP = (
-    "<p>LSCF fits a model of every order from 1 up and finds its poles; each row is one order's. A physical mode's "
+    "<p>LSCF (or LSRF) fits a model of every order from 1 up and finds its poles; each row is one order's. A physical mode's "
     "pole holds its frequency as the order grows, so it stacks into a column; a computational one wanders. A pole "
     "is stable in frequency within 1 % of one at the order below, and in damping too within 5 %. The table's "
     "<i>Stable over</i> says how many orders each mode used held its frequency over, and how many of them its "
@@ -237,6 +239,11 @@ def _stab_key(fitted: str, data: str) -> str:
         f"The diagram is the fit in the table's first rows ({fitted}). With nothing picked, the fit takes each column of "
         f"poles stable in frequency over {ident.AUTO_RUN} orders or more; a pick replaces that choice on its own leg."
     )
+
+
+def _sentence(text: str) -> str:
+    """`text` with its first letter capitalized, the rest kept ("LSRF fit", not "Lsrf fit")."""
+    return text[:1].upper() + text[1:]
 
 
 class PolarFrame:
@@ -1458,7 +1465,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         assert self.live is not None, "drawn with a run"
         state = self._state()
         self.forcing_group.setVisible(state.method is rf.Method.SWEPT)
-        poles = state.method in (rf.Method.LSCF, rf.Method.SWEPT)
+        poles = state.method in (*rf.POLES, rf.Method.SWEPT)
         self.stab_plot.setVisible(poles)  # before a fit's ready, too
         self.stab_key.setVisible(poles)
         self.pole_table.setVisible(poles)
@@ -1486,7 +1493,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
             self._style_key(legend, self._leg_rows(state))
             if fv.fits:
                 self._fit_row.setPen(pg.mkPen(colors.fit, width=2.5))
-                legend.addItem(self._fit_row, fv.fits[0].label.rpartition(", ")[2].capitalize())
+                legend.addItem(self._fit_row, _sentence(fv.fits[0].label.rpartition(", ")[2]))
             if any(c.steady for c in fv.fits):
                 self._steady_row.setPen(pg.mkPen(colors.fit, width=2.5, style=DOT))
                 legend.addItem(self._steady_row, view.STEADY_FIT.capitalize())

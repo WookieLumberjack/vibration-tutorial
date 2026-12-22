@@ -289,7 +289,7 @@ class Stabilization:
 def lscf(
     freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_order: int, real: bool = True
 ) -> Stabilization:
-    """Fit a common denominator of every order 1..max_order; keep each order's physical poles.
+    """Fit a common denominator of every order 1..max_order; keep each order's physical poles (`_common`).
 
     `real`: the numerators' coefficients real too, as a real system's FRF has (H(-ω) = H(ω)*). A rotor's response
     to a force turning with it isn't one (its force, F_y = -iF_x, is complex), so its numerators are fitted complex
@@ -301,13 +301,37 @@ def lscf(
     sum_j sum_f |W_j (N_j - H_j D)|^2 after the numerators N_j are eliminated.
     A root z of the denominator is the pole lambda = ln(z) / dt.
     """
+    return _common(freqs, H, band, max_order, real, z_domain=True)
+
+
+def lsrf(
+    freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_order: int, real: bool = True
+) -> Stabilization:
+    """The rational fraction polynomial (Richardson and Formenti 1982), by least squares: `lscf`'s common
+    denominator and numerators, but polynomials in s = iω (scaled by the band's top, ω_top) rather than in
+    z = e^{iω dt}. The same model; the basis is the difference. Powers of iω/ω_top all point along the imaginary
+    axis and differ only in size, so their columns grow nearly parallel with the order; z's powers turn round the
+    unit circle, and over a band from near 0 they stay apart (at order 16 over 300 to 3000 rpm the basis's condition
+    number is about 4e6 in z, 8e12 in s). Over a narrow band neither turns far, and both are poorly conditioned
+    (Richardson and Formenti used Forsythe's orthogonal polynomials against it). A root s of the denominator is the
+    pole lambda = s ω_top."""
+    return _common(freqs, H, band, max_order, real, z_domain=False)
+
+
+def _common(
+    freqs: np.ndarray, H: np.ndarray, band: tuple[float, float], max_order: int, real: bool, z_domain: bool
+) -> Stabilization:
+    """`lscf` (`z_domain`) or `lsrf`: a common denominator of every order, its physical poles."""
     mask = band_mask(freqs, band)
     f, h = freqs[mask], H[mask]
     lo, hi = band
     f_top = float(f.max()) if f.size else hi
     dt = 1.0 / (2.0 * f_top)
     P = min(max_order, f.size - 1)  # order p needs at least p + 1 lines
-    Om = np.exp(1j * TWO_PI * f[:, None] * dt * np.arange(P + 1)[None, :])  # (F, P+1)
+    if z_domain:
+        Om = np.exp(1j * TWO_PI * f[:, None] * dt * np.arange(P + 1)[None, :])  # (F, P+1)
+    else:
+        Om = (1j * f[:, None] / f_top) ** np.arange(P + 1)[None, :]
     part = np.real if real else np.asarray  # complex numerators: the normal equations' blocks kept complex
     R0 = part(Om.conj().T @ Om)
     rms = np.sqrt(np.mean(np.abs(h) ** 2, axis=0))
@@ -334,8 +358,11 @@ def lscf(
         except np.linalg.LinAlgError:
             continue
         z = np.roots(alpha[::-1])
-        z = z[np.abs(z) > 0]
-        lam = np.log(z.astype(complex)) / dt
+        if z_domain:
+            z = z[np.abs(z) > 0]
+            lam = np.log(z.astype(complex)) / dt
+        else:
+            lam = z.astype(complex) * TWO_PI * f_top
         fn = np.abs(lam) / TWO_PI
         keep = (lam.imag > 0) & (lam.real < 0) & (fn >= lo) & (fn <= hi)
         lam = lam[keep]

@@ -911,11 +911,11 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                 Curve(f"{labels[k]}, {stage.value.lower()}, measured", sensor_role(k), stage is Stage.DOWN, p.rpm,
                       p.vectors[:, k])
             )  # fmt: skip
-    together = state.method in (rf.Method.LSCF, rf.Method.SWEPT)
+    together = state.method in (*rf.POLES, rf.Method.SWEPT)
     groups: list[tuple[str, list[int]]] = []
     if together:
         groups.append((labels[ks[0]] if len(ks) == 1 else f"{len(ks)} together", ks))
-    if not together or (len(ks) > 1 and state.method is rf.Method.LSCF):
+    if not together or (len(ks) > 1 and state.method in rf.POLES):
         groups += [(labels[k], [k]) for k in ks]
     for g, (who, group) in enumerate(groups):
         first = g == 0
@@ -951,7 +951,7 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
         legs_named: list[str] = []
         for stage, p, _ in data.legs:
             f = rf.fit(p, state.method, group, lo, hi, leg_picks(picks, stage) if first else None)
-            if state.method is rf.Method.LSCF:  # every mode used, the steadiest first: the leg's reading
+            if state.method in rf.POLES:  # every mode used, the steadiest first: the leg's reading
                 if first:
                     add_stab(stage, f)
                 if f.curve is not None:
@@ -1144,7 +1144,7 @@ def keep(run: LiveMeasurement, state: MeasureState, fv: FitView, n: int) -> Kept
     return KeptFit(f"Kept {n}", setup_text(run, state, fv), rows)
 
 
-FIT_NAMES = {rf.Method.LSCF: "LSCF fit"}  # the methods that draw a curve
+FIT_NAMES = {rf.Method.LSRF: "LSRF fit", rf.Method.LSCF: "LSCF fit"}  # the methods that draw a curve
 
 
 def _column(curve: tuple[np.ndarray, np.ndarray], k: int) -> tuple[np.ndarray, np.ndarray]:

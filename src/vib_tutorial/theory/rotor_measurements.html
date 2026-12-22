@@ -223,6 +223,15 @@ with a common denominator in the sampled-time variable e<sup>−<m>iω</m>Δ<m>t
 it stays well conditioned to high orders, which is what lets the page's stabilization diagram run to order 24.
 A run's vectors suit the frequency-domain fits: they're spaced unevenly in speed and lag the run, so there's no
 clean impulse response to transform them into.</p>
+<p>The method list has <i>LSRF (rational fraction)</i> just above LSCF, to set beside it. It fits the same
+common-denominator model and numerators, by the same least squares, the same poles by the same columns; only the
+basis differs: plain powers of <m>iΩ</m> scaled by the band's top, without Richardson and Formenti's orthogonal
+polynomials. Those powers all point along the imaginary axis and differ only in size, so their columns grow
+nearly parallel with the order; LSCF's powers of e<sup><m>iΩ</m>Δ<m>t</m></sup> turn round the unit circle and
+stay apart. Over a band from slow roll to the top that is a gulf: at order 16 the basis is about a million times
+worse conditioned in <m>iΩ</m>. Over the narrow band about one critical, as most trials fit, neither basis turns
+far, both lose digits, and the two find the same modes within a percent or so; where they part is in the stray
+poles. Its own diagram and picks are kept apart from LSCF's, and the swept fit still starts from LSCF.</p>
 <p>Each leg's fit is set against the exact critical in the band, and the two legs' mean beside it.</p>
 
 <h3><a name="swept"></a>Fitting the run as it was run</h3>
