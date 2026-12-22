@@ -318,3 +318,30 @@ def test_a_kept_mac_stays_per_probe_layout_until_cleared(page, app):
     assert len(drawn) >= live + sum(len(k.curves) for k in page.kept_mac.values())
     page.clear_mac.click()
     assert page.kept_mac == {} and not page.clear_mac.isEnabled()
+
+
+def test_lscf_lists_every_mode_used_and_clear_picks_gives_the_choice_back(page, app):
+    """#705 note 5: every mode LSCF used is a row, the leg's reading first with its column; a pick replaces the
+    fit's choice on its leg, and *Clear picks* gives it back."""
+    page.load_trial(trial("A fast run-up"))
+    page.speed.setCurrentIndex(page.speed.count() - 1)
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_FIT)
+    page.method.setCurrentIndex([m.value for m in rf.Method].index(rf.Method.LSCF.value))
+    app.processEvents()
+    fv = page._fit_shown
+    assert fv is not None and fv.rows[0].orders >= 5 and "orders" in page.table.item(0, 6).text()
+    assert "stable in frequency and damping" in page.stab_key.text() and "1 %" in page.stab_key.text()
+    assert not page.clear_picks.isEnabled()
+    pole = next(p for p in fv.stabilization if not p.used)
+    page._picks.append(pole.key)  # as a click on it does
+    page._fit = None
+    page._draw_tab()
+    app.processEvents()
+    assert page.clear_picks.isEnabled()
+    picked = [p for p in page._fit_shown.stabilization if p.used and p.leg == pole.leg]
+    assert [p.key for p in picked] == [pole.key]  # the pick replaced the choice on its leg
+    page.clear_picks.click()
+    app.processEvents()
+    assert page._picks == [] and not page.clear_picks.isEnabled()
+    assert [p.key for p in page._fit_shown.stabilization if p.used] == [p.key for p in fv.stabilization if p.used]

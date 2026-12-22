@@ -34,6 +34,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..core import identification as ident
 from ..core import rotor_fits as rf
 from ..core import rotor_measurements as rm
 from ..core import rotor_swept_fit as sf
@@ -156,9 +157,13 @@ FIT_TIP = (
 )
 BAND_STEP = 10.0  # rpm: a dragged band's edges round to this
 STAB_TIP = (
-    "<p>LSCF fits a model of every order from 1 up and finds its poles; each row is one order's. A real mode's "
-    "pole stays put as the order grows, so it stacks into a column; a numerical one wanders. Each leg's diagram is "
-    "its own. Hover a pole for its speed and ζ; click one to pick it, again to drop it.</p>"
+    "<p>LSCF fits a model of every order from 1 up and finds its poles; each row is one order's. A physical mode's "
+    "pole holds its frequency as the order grows, so it stacks into a column; a computational one wanders. A pole "
+    "is stable in frequency within 1 % of one at the order below, and in damping too within 5 %. The table's "
+    "<i>Stable over</i> says how many orders each mode used held its frequency over, and how many of them its "
+    "damping too (●): the leg's reading, listed first, has the most ●, as a tester picks. Each leg's diagram is its "
+    "own. Hover a pole for its speed and ζ; click one to pick it, again to drop it; <i>Clear picks</i> drops them "
+    "all.</p>"
 )
 MAC_TIP = (
     "<p>How alike the measured 1X vectors at each speed are to each exact whirl mode at that speed, read by the "
@@ -185,18 +190,21 @@ def _pole_tip(x: float, y: float, data) -> str:
     return f"{leg}, order {order}: {sig(rpm, 4)} rpm, ζ {sig(100 * zeta, 3)} %"
 
 
-def _stab_key() -> str:
-    """What the diagram's markers mean, colored as they're drawn."""
+def _stab_key(fitted: str, data: str) -> str:
+    """What the diagram's markers mean, colored as they're drawn: `fitted` the sensors its fit is of, `data` the
+    sensor whose run is drawn faint behind."""
 
     def span(color: str, text: str) -> str:
         return f'<span style="color:{color}">{text}</span>'
 
     up, down = role("mass.0"), role("mass.1")
     return (
-        f"○ new · △ frequency stayed put · ● frequency and damping stayed put (from the order below) · "
+        f"○ new · △ stable in frequency · ● stable in frequency and damping (each against the order below: within "
+        f"{sig(100 * ident.STABLE_FREQ, 2)} % and {sig(100 * ident.STABLE_DAMPING, 2)} %) · "
         f"{span(colors.fit, '◯ used by the fit')} · {span(colors.force, '● picked by you')}. "
-        f"{span(up, 'Run-up')}, {span(down, 'coast-down')} (a third of a row up); the data faint behind. "
-        "Click a pole to pick it, again to drop it; none picked, the fit picks the steadiest columns."
+        f"{span(up, 'Run-up')}, {span(down, 'coast-down')} (a third of a row up); {data}'s run faint behind. "
+        f"The diagram is the fit in the table's first rows ({fitted}). With nothing picked, the fit takes each column of "
+        f"poles stable in frequency over {ident.AUTO_RUN} orders or more; a pick replaces that choice on its own leg."
     )
 
 
@@ -515,8 +523,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         for item in (*self.stab_data, self.stab_used, self.stab_points):
             self.stab_plot.addItem(item)
         self.stab_key = note_label()  # what the markers mean, under the diagram
-        self.table = QtWidgets.QTableWidget(0, 6)
-        self.table.setHorizontalHeaderLabels(["Sensors", "Leg", "Speed (rpm)", "ζ (%)", "Speed error", "ζ error"])
+        self.table = QtWidgets.QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(
+            ["Sensors", "Leg", "Speed (rpm)", "ζ (%)", "Speed error", "ζ error", "Stable over"]
+        )
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setAccessibleName("The fit against the exact critical")
@@ -537,8 +547,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.clear_kept = QtWidgets.QPushButton("Clear kept")
         self.clear_kept.setToolTip("<p>Drop the kept fits.</p>")
         self.clear_kept.clicked.connect(self.drop_kept)
+        self.clear_picks = QtWidgets.QPushButton("Clear picks")
+        self.clear_picks.setToolTip("<p>Drop the poles picked on the diagram: the fit chooses its own again.</p>")
+        self.clear_picks.clicked.connect(self.drop_picks)
         ftop.add(group("Method:", self.method), self.forcing_group, group("Weight:", self.weight),
-                 group("Band:", self.band_lo, "to", self.band_hi), self.keep_button, self.clear_kept)  # fmt: skip
+                 group("Band:", self.band_lo, "to", self.band_hi), self.keep_button, self.clear_kept,
+                 self.clear_picks)  # fmt: skip
         fv.addLayout(ftop)
         fv.addWidget(self.fit_plot, 4)
         fv.addWidget(self.stab_plot, 2)
@@ -859,6 +873,12 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self._fit = None
         self._draw_tab()
 
+    def drop_picks(self) -> None:
+        """Every pick dropped: the fit chooses its own poles again."""
+        self._picks = []
+        self._fit = None
+        self._draw_tab()
+
     # ------------------------------------------------------------- the run
     def _reset_run(self) -> None:
         """The run again from slow roll as the controls say, held until started."""
@@ -1114,6 +1134,8 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         poles = state.method in (rf.Method.LSCF, rf.Method.SWEPT)
         self.stab_plot.setVisible(poles)  # before a fit's ready, too
         self.stab_key.setVisible(poles)
+        self.clear_picks.setVisible(poles)
+        self.clear_picks.setEnabled(bool(self._picks))
         fv = self._current_fit()
         if fv is None:
             self.fit_note.setText("Fitting…")
@@ -1160,7 +1182,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         muted = QtGui.QBrush(QtGui.QColor(colors.muted))
         for r, (who, row, setup) in enumerate(rows):
             cells = (who, row.leg, sig(row.rpm, 4), sig(100 * row.zeta, 3), _share(row.rpm_error),
-                     _share(row.zeta_error))  # fmt: skip
+                     _share(row.zeta_error), _stable(row.orders, row.damped))  # fmt: skip
             for col, text in enumerate(cells):
                 item = QtWidgets.QTableWidgetItem(text)
                 if setup:
@@ -1246,7 +1268,9 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
                 continue
             item.setPen(pg.mkPen(c.faint, width=1.5, style=DASH if d.dashed else SOLID))
             item.setData(d.rpm, np.abs(d.values) * top)  # the data's 1 at the top order
-        self.stab_key.setText(_stab_key())
+        fitted = next((r.who for r in fv.rows if r.who), "the sensors")
+        data = fv.data[0].label.split(",")[0] if fv.data else "the first sensor"
+        self.stab_key.setText(_stab_key(fitted, data))
 
     def _draw_mac(self) -> None:
         assert self.live is not None, "drawn with a run"
@@ -1295,6 +1319,11 @@ KEPT_STYLES = (DOT, QtCore.Qt.PenStyle.DashDotLine, QtCore.Qt.PenStyle.DashDotDo
 def _keyed(key: tuple, job, *args) -> tuple:
     """A worker's job tagged with what it was made from."""
     return key, job(*args)
+
+
+def _stable(orders: int, damped: int) -> str:
+    """A mode's column in words: its orders, and its poles stable in damping too."""
+    return "" if not orders else f"{orders} orders, {damped} ●"
 
 
 def _share(x: float) -> str:

@@ -170,7 +170,38 @@ def test_a_runs_lscf_finds_both_legs_on_every_noise_seed():
         )
         while not r.finished:
             r.advance(5.0)
-        rows = {x.leg: x for x in v.fit_view(r, t).rows}
+        rows: dict[str, v.FitRow] = {}
+        for x in v.fit_view(r, t).rows:
+            rows.setdefault(x.leg, x)  # each leg's first row: its reading (the longest column); the rest follow
         assert rows["Run-up"].rpm == pytest.approx(2905, abs=15) and rows["Coast-down"].rpm == pytest.approx(
             2848, abs=15
         )
+
+
+@pytest.mark.slow  # six runs
+def test_the_legs_reading_is_the_column_stable_in_damping_on_every_seed():
+    """The walkthrough's case (#705 note 5): the single mode run up at 500 rpm/s, four probes fitted together. The
+    ringing after the critical gives some orders two poles at the critical's frequency, which used to cut its
+    column short, and the row nearest the exact critical was reported (a computational pole at 2986 rpm, ζ 26 %).
+    Now every mode used is listed, and the reading is the column with the most poles stable in damping too, on every
+    noise seed (3099–3123 rpm, ζ 3.8–4.4 %: the run-up's lag); not the longest column (seed 1: the critical's poles
+    wander over 2.5 % and fall into two columns, while a computational mode at 2791 rpm, ζ 0.35 %, stacks 10 orders,
+    stable in frequency but never in damping), nor each mode's share of the response (seed 0: 3214 rpm)."""
+    import dataclasses
+
+    from vib_tutorial.core import identification as ident
+    from vib_tutorial.view_models import rotor_measurements as v
+
+    s = v.MeasureState("", "", system=v.System.SINGLE, checked=(0, 1, 2, 3), legs=v.Legs.UP, method=rf.Method.LSCF)
+    rotor, top = v.run_rotor(s, OPENING_ROTOR), v.run_top(s, 0.0)
+    c = v.compatible(rotor, top)
+    for seed in range(6):
+        r = LiveMeasurement(rotor, top, c.slow_roll, dataclasses.replace(v.setup(s, rotor), seed=seed))
+        while not r.finished:
+            r.advance(5.0)
+        fv = v.fit_view(r, s)
+        mine = [x for x in fv.rows if x.who == "4 together"]
+        first = mine[0]  # the leg's reading: the column with the most poles stable in damping too
+        assert first.rpm == pytest.approx(3110, rel=0.01) and 0.03 < first.zeta < 0.05, (seed, first)  # the lag's
+        assert first.damped == max(x.damped for x in mine) and first.damped >= 2, (seed, first)
+        assert all(x.orders >= ident.AUTO_RUN for x in mine), seed  # each a column of AUTO_RUN orders at least

@@ -24,9 +24,18 @@ pushes with U Ω² (its size and angle unknown), a bow with K_s b, the same at e
     and two residual terms (`lsfd`). A run's vectors aren't a fixed-pole system's: its pole holds its frequency as
     the order grows but its fitted damping wanders, so `identification.auto_select`'s columns of poles stable in
     frequency *and* damping are rare and turn on rounding (found on 3 noise seeds in 10, #705). `run_select` takes
-    columns of poles stable in frequency over `identification.AUTO_RUN` orders, each column one pole an order and no
-    wider than 2 `identification.STABLE_FREQ` (so neighbors can't chain into one), and its pole nearest the
-    column's median frequency. The numerators and residues are complex (`real=False`), as a force turning with the shaft gives.
+    columns of poles stable in frequency over `identification.AUTO_RUN` orders, each column no wider than 2
+    `identification.STABLE_FREQ` (so neighbors can't chain into one; a chain too wide is split at its widest gap),
+    and its pole nearest the column's median in frequency and damping. A column counts its orders, not its poles: two poles of one order in it (the ringing after a fast
+    critical gives such pairs) don't cut it in two (which circled one mode twice, or missed it, #705 walkthrough
+    note 5). Each mode used carries its column's span (`SpeedFit.spans`, `column_span`, the reader's picks too):
+    how many orders it held its frequency over, and how many of its poles held their damping too
+    (`SpeedFit.damped`). The leg's reading is the column with the most poles stable in damping too, the longer
+    first on a tie: what a tester looks for. Measured on the walkthrough's case over six noise seeds (#705), it
+    finds the critical every time; the longest column doesn't (a run's critical wanders over 2 % between orders,
+    so its poles fall into two columns while a narrow computational mode, ζ 0.35 %, stacks up longer: stable in
+    frequency, never in damping), nor each mode's share of the response (close modes' large, canceling residues). The numerators
+    and residues are complex (`real=False`), as a force turning with the shaft gives.
   Each found mode (`Found`) has its damped critical speed (rpm, where its damped frequency meets 1X), its ζ, and its
   shape at the sensors: the vectors at its peak for the single-mode methods, LSFD's residues for LSCF.
 - **Compared** (`compare`): each exact critical (`rotor_builder_sweep.Critical`, the mode's damped frequency meeting
@@ -136,6 +145,8 @@ class SpeedFit:
     curve: tuple[np.ndarray, np.ndarray] | None = None  # (rpm, vectors (n, sensors)): LSCF's synthesized fit
     stabilization: ident.Stabilization | None = None
     chosen: list[tuple[int, int]] = field(default_factory=list)  # LSCF: the diagram's poles used, (order, index)
+    spans: list[int] = field(default_factory=list)  # LSCF: each found mode's column, in orders (`column_span`)
+    damped: list[int] = field(default_factory=list)  # LSCF: each found mode's column's poles stable in damping too
     # What went wrong, as codes the page words: "few" (too few vectors in the band), "edge" (the peak or the
     # steepest climb at the band's edge), "no climb" / "flat" (the phase doesn't climb, or barely: no critical this
     # sensor sees), "no circle" (the fit ran to its bounds: half-power's values kept), "unstable" (no pole picked);
@@ -226,29 +237,71 @@ def circle(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
 
 
 # ------------------------------------------------------------------ LSCF
-def run_select(stab: ident.Stabilization) -> list[tuple[int, int]]:
-    """(order, index) of one pole per column of a run's stabilization diagram (see the module's docstring)."""
-    held = sorted(
+def _held(stab: ident.Stabilization) -> list[tuple[float, int, int]]:
+    """(|λ|, order, index) of every pole stable in frequency and not overdamped, by frequency."""
+    return sorted(
         (abs(lam), order, i)
         for k, order in enumerate(stab.orders)
         for i, (lam, st) in enumerate(zip(stab.poles[k], stab.status[k]))
         if st in (ident.Stability.FREQUENCY, ident.Stability.STABLE) and 0 < -lam.real / abs(lam) <= ident.MAX_ZETA
     )
-    columns: list[list[tuple[float, int, int]]] = []
+
+
+def _columns(stab: ident.Stabilization) -> list[list[tuple[float, int, int]]]:
+    """The held poles in columns, each no wider than 2 STABLE_FREQ; an order may sit in one twice. Chained where
+    each is within STABLE_FREQ of the next, then a chain too wide split at its widest gap, again until each fits: the
+    columns part where the poles do, not where a window from the lowest happens to end."""
+    held = _held(stab)
+    chains: list[list[tuple[float, int, int]]] = []
     for item in held:
-        col = columns[-1] if columns else None
-        if col and item[0] - col[0][0] <= 2 * ident.STABLE_FREQ * item[0] and item[1] not in {c[1] for c in col}:
-            col.append(item)
+        if chains and item[0] - chains[-1][-1][0] <= ident.STABLE_FREQ * item[0]:
+            chains[-1].append(item)
         else:
-            columns.append([item])
-    chosen = []
-    for col in columns:
-        if len(col) < ident.AUTO_RUN:  # one pole an order: as many orders
+            chains.append([item])
+    columns: list[list[tuple[float, int, int]]] = []
+    while chains:
+        c = chains.pop()
+        if len(c) < 2 or c[-1][0] - c[0][0] <= 2 * ident.STABLE_FREQ * c[-1][0]:
+            columns.append(c)
             continue
-        middle = float(np.median([w for w, _, _ in col]))
-        _, order, i = min(col, key=lambda t: (abs(t[0] - middle), -t[1]))
-        chosen.append((order, i))
+        j = int(np.argmax(np.diff([w for w, _, _ in c])))  # the widest gap
+        chains += [c[: j + 1], c[j + 1 :]]
+    return sorted(columns, key=lambda c: c[0][0])
+
+
+def run_select(stab: ident.Stabilization) -> list[tuple[int, int]]:
+    """(order, index) of one pole per column of a run's stabilization diagram (see the module's docstring)."""
+    chosen = []
+    for col in _columns(stab):
+        if len({order for _, order, _ in col}) < ident.AUTO_RUN:  # its orders, not its poles
+            continue
+        chosen.append(_middle(stab, col))
     return chosen
+
+
+def _middle(stab: ident.Stabilization, col: list[tuple[float, int, int]]) -> tuple[int, int]:
+    """The column's pole nearest its median in frequency and damping together, each over the column's own spread
+    (median absolute deviation): by frequency alone, a stray pole beside the column at another damping can win."""
+    lam = np.array([stab.pole(order, i) for _, order, i in col])
+    w, z = np.abs(lam), np.log(-lam.real / np.abs(lam))
+
+    def spread(x: np.ndarray) -> np.ndarray:
+        d = np.abs(x - np.median(x))
+        return d / (np.median(d) or 1.0)
+
+    score = spread(w) + spread(z)
+    k = min(range(len(col)), key=lambda j: (score[j], -col[j][1]))
+    return col[k][1], col[k][2]
+
+
+def column_span(stab: ident.Stabilization, order: int, i: int) -> tuple[int, int]:
+    """The pole (order, index)'s column: how many orders it held its frequency over, and how many of its poles held
+    their damping too ((0, 0): it isn't held)."""
+    for col in _columns(stab):
+        if any(o == order and j == i for _, o, j in col):
+            both = sum(stab.status[stab.orders.index(o)][j] is ident.Stability.STABLE for _, o, j in col)
+            return len({o for _, o, _ in col}), both
+    return 0, 0
 
 
 def lscf(
@@ -277,6 +330,8 @@ def lscf(
         else run_select(stab)
     )
     out.chosen = list(chosen)
+    held = [column_span(stab, order, i) for order, i in chosen]
+    out.spans, out.damped = [a for a, _ in held], [b for _, b in held]
     if not chosen:
         out.notes.append("unstable")
         return out
