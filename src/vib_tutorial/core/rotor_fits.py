@@ -247,7 +247,7 @@ def _held(stab: ident.Stabilization) -> list[tuple[float, int, int]]:
     )
 
 
-def _columns(stab: ident.Stabilization) -> list[list[tuple[float, int, int]]]:
+def columns(stab: ident.Stabilization) -> list[list[tuple[float, int, int]]]:
     """The held poles in columns, each no wider than 2 STABLE_FREQ; an order may sit in one twice. Chained where
     each is within STABLE_FREQ of the next, then a chain too wide split at its widest gap, again until each fits: the
     columns part where the poles do, not where a window from the lowest happens to end."""
@@ -272,14 +272,14 @@ def _columns(stab: ident.Stabilization) -> list[list[tuple[float, int, int]]]:
 def run_select(stab: ident.Stabilization) -> list[tuple[int, int]]:
     """(order, index) of one pole per column of a run's stabilization diagram (see the module's docstring)."""
     chosen = []
-    for col in _columns(stab):
+    for col in columns(stab):
         if len({order for _, order, _ in col}) < ident.AUTO_RUN:  # its orders, not its poles
             continue
-        chosen.append(_middle(stab, col))
+        chosen.append(middle(stab, col))
     return chosen
 
 
-def _middle(stab: ident.Stabilization, col: list[tuple[float, int, int]]) -> tuple[int, int]:
+def middle(stab: ident.Stabilization, col: list[tuple[float, int, int]]) -> tuple[int, int]:
     """The column's pole nearest its median in frequency and damping together, each over the column's own spread
     (median absolute deviation): by frequency alone, a stray pole beside the column at another damping can win."""
     lam = np.array([stab.pole(order, i) for _, order, i in col])
@@ -297,7 +297,7 @@ def _middle(stab: ident.Stabilization, col: list[tuple[float, int, int]]) -> tup
 def column_span(stab: ident.Stabilization, order: int, i: int) -> tuple[int, int]:
     """The pole (order, index)'s column: how many orders it held its frequency over, and how many of its poles held
     their damping too ((0, 0): it isn't held)."""
-    for col in _columns(stab):
+    for col in columns(stab):
         if any(o == order and j == i for _, o, j in col):
             both = sum(stab.status[stab.orders.index(o)][j] is ident.Stability.STABLE for _, o, j in col)
             return len({o for _, o, _ in col}), both

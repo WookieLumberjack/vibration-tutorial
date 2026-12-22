@@ -522,6 +522,22 @@ class FitRow:
 
 
 Pick = tuple[str, int, int]  # a pole picked on the stabilization diagram: its leg (Stage's value), order, index
+POLE_ROW_ORDERS = 3  # the pole table lists columns of this many orders or more
+
+
+@dataclass(frozen=True)
+class PoleColumn:
+    """One column of the stabilization diagram's poles stable in frequency, as the pole table shows it (#705 note
+    9): a row of the table, a cell an order, to pick a pole exactly, or the column by its middle pole."""
+
+    leg: str  # Stage's value
+    rpm: float  # its middle pole's
+    zeta: float
+    orders: int  # how many orders it holds its frequency over
+    damped: int  # how many of its poles hold their damping too
+    cells: tuple[tuple[int, int, str], ...]  # (order, index, status) of its poles, by order
+    middle: tuple[int, int]  # (order, index): the pole a click on the column picks, as the fit's choice would
+    used: bool  # the fit used one of its poles
 
 
 @dataclass(frozen=True)
@@ -551,6 +567,7 @@ class FitView:
     found: tuple[rf.Found, ...]  # each leg's mode nearest the critical (the swept fit: both legs' modes)
     note: str
     misfit: float = math.nan  # the swept fit's: how far its model misses the vectors in the band
+    pole_table: tuple[PoleColumn, ...] = ()  # each leg's columns of poles stable in frequency, to pick from
 
 
 STEADY_FIT = "steady at the fit's speed and ζ"  # the swept fit's dotted curve (its legend row)
@@ -669,6 +686,7 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     rows: list[FitRow] = []
     found: list[rf.Found] = []
     stab: list[StabPoint] = []
+    table: list[PoleColumn] = []
     notes: list[str] = []
     misfit = math.nan
 
@@ -682,6 +700,15 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
                 zeta = -lam.real / abs(lam) if abs(lam) else math.nan
                 stab.append(StabPoint(float(lam.imag / TWO_PI * 60.0), order, st.value, float(zeta), stage.value, i,
                                       (order, i) in used))  # fmt: skip
+        for col in rf.columns(s):
+            if len({o for _, o, _ in col}) < POLE_ROW_ORDERS:  # shorter: picked on the diagram
+                continue
+            mo, mi = rf.middle(s, col)
+            lam = s.pole(mo, mi)
+            orders, damped = rf.column_span(s, mo, mi)
+            cells = tuple(sorted((o, i, s.status[s.orders.index(o)][i].value) for _, o, i in col))
+            table.append(PoleColumn(stage.value, float(lam.imag / TWO_PI * 60.0), float(-lam.real / abs(lam)), orders,
+                                    damped, cells, (mo, mi), any((o, i) in used for o, i, _ in cells)))  # fmt: skip
 
     def best(f: list[rf.Found]) -> rf.Found | None:
         return min(f, key=lambda x: abs(x.rpm - aim), default=None)
@@ -782,7 +809,16 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
     if notes:
         note += (" " if note else "") + "; ".join(dict.fromkeys(notes)).capitalize() + "."
     return FitView(
-        tuple(ks), tuple(data_curves), tuple(fits), tuple(rows), tuple(stab), (lo, hi), tuple(found), note, misfit
+        tuple(ks),
+        tuple(data_curves),
+        tuple(fits),
+        tuple(rows),
+        tuple(stab),
+        (lo, hi),
+        tuple(found),
+        note,
+        misfit,
+        pole_table=tuple(table),
     )
 
 
