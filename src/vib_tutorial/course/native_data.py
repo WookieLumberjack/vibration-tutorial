@@ -1,0 +1,85 @@
+"""What the egui port's shell reads from the Python course (#689 item 14), written as JSON into `native/data/`.
+
+The Python app stays the reference while the port catches up, so the shell takes what both must agree on from here
+rather than a copy kept by hand:
+
+- `course.json`: the groups and their pages in the course's order (`links.COURSE`): each page's attribute, its
+  tab title and what it's about.
+- `themes.json`: every theme (`style.THEMES`), each field as `style.Theme` holds it: a color `#rrggbb`, a palette a
+  list, `energy` a mapping, `block_tints` keyed `"b|i"`, and `null` where the Light theme keeps the platform's own
+  widget colors. A view model names a color by its role (`style.role`: "force", "mass.0", "energy.kinetic"), and
+  the port looks it up the same way.
+- `keys.json`: the app's keys (`links.KEYS`) and how macOS writes them (`links.MAC_KEYS`).
+
+`scripts/export_native_data.py` writes them; `tests/test_native_data.py` fails while the files in the repo differ
+from what this makes, so a change to the course, a theme or the keys reaches the port in the same PR.
+
+Working on it: keep it Qt-free (it's a `course` module) and the JSON stable (sorted where Python's order means
+nothing), so a regenerated file differs only where the data did.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from pathlib import Path
+from typing import Any
+
+from . import links, style
+
+FOLDER = Path(__file__).resolve().parents[3] / "native" / "data"  # in a checkout of the repo
+
+
+def course() -> dict[str, Any]:
+    return {
+        "about": "The course's pages in order, in groups (links.COURSE). Written by scripts/export_native_data.py.",
+        "groups": [
+            {"name": group, "pages": [{"attr": a, "title": t, "about": about} for a, t, about in pages]}
+            for group, pages in links.COURSE
+        ],
+    }
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, tuple):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {("|".join(k) if isinstance(k, tuple) else k): _plain(v) for k, v in value.items()}
+    return value
+
+
+def theme(t: style.Theme) -> dict[str, Any]:
+    return {f.name: _plain(getattr(t, f.name)) for f in dataclasses.fields(t)}
+
+
+def themes() -> dict[str, Any]:
+    return {
+        "about": "Every theme's fields (style.THEMES); null keeps the platform's widget colors. Written by "
+        "scripts/export_native_data.py.",
+        "themes": [theme(t) for t in style.THEMES.values()],
+    }
+
+
+def keys() -> dict[str, Any]:
+    return {
+        "about": "The app's keys (links.KEYS), and macOS's spelling, applied last to first (links.MAC_KEYS). Written "
+        "by scripts/export_native_data.py.",
+        "keys": [{"keys": k, "what": what} for k, what in links.KEYS],
+        "mac": [{"pc": pc, "mac": mac} for pc, mac in links.MAC_KEYS],
+    }
+
+
+def texts() -> dict[str, str]:
+    """Each file's name and its JSON text."""
+    made = {"course.json": course(), "themes.json": themes(), "keys.json": keys()}
+    return {name: json.dumps(data, indent=2, ensure_ascii=False) + "\n" for name, data in made.items()}
+
+
+def write(folder: Path = FOLDER) -> list[Path]:
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, text in texts().items():
+        path = folder / name
+        path.write_text(text, encoding="utf-8")
+        written.append(path)
+    return written

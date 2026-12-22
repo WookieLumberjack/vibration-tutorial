@@ -1,0 +1,255 @@
+{
+  "about": "The course's pages in order, in groups (links.COURSE). Written by scripts/export_native_data.py.",
+  "groups": [
+    {
+      "name": "One oscillator",
+      "pages": [
+        {
+          "attr": "sdof_page",
+          "title": "Single oscillator",
+          "about": "one mass on a spring and a damper: free decay, resonance, half-power, beats, poles, and the damper's law: viscous, hysteretic, friction, viscoelastic"
+        },
+        {
+          "attr": "pendulum_page",
+          "title": "Pendulums",
+          "about": "gravity as the spring, large swings that soften, and the rotational form of every one-mass formula"
+        },
+        {
+          "attr": "isolation_page",
+          "title": "Vibration isolation",
+          "about": "a machine on mounts: transmissibility, static deflection, damping, two stages, start-up"
+        },
+        {
+          "attr": "forcing_page",
+          "title": "Forcing an oscillator",
+          "about": "hits, pushes, pulses and periodic forces on the live mass: the impulse response, convolution, the Laplace transform, pulse spectra, Fourier series and resonance through a harmonic"
+        }
+      ]
+    },
+    {
+      "name": "Equations",
+      "pages": [
+        {
+          "attr": "deriving_page",
+          "title": "Deriving the equations",
+          "about": "free-body diagrams against Lagrange's equations: a disc rolling on a sliding block, and a double pendulum"
+        },
+        {
+          "attr": "bases_page",
+          "title": "Coordinates && bases",
+          "about": "two masses whose motion is a point in a plane: any basis, the coupling it brings, the modes that remove it, and Rayleigh's quotient from one arrow"
+        },
+        {
+          "attr": "state_page",
+          "title": "State-space modes",
+          "about": "the same two masses in x and ẋ together: a basis of the state that uncouples any dampers, its modes' spirals and complex shapes"
+        },
+        {
+          "attr": "rigid_body_page",
+          "title": "3D rigid body",
+          "about": "a body tumbling in space: its inertia tensor, principal axes, Euler's equations and the intermediate-axis flip"
+        }
+      ]
+    },
+    {
+      "name": "Modes",
+      "pages": [
+        {
+          "attr": "sim_page",
+          "title": "Simulation && modal analysis",
+          "about": "one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction"
+        },
+        {
+          "attr": "frf_page",
+          "title": "FRF matrix",
+          "about": "every receptance H<sub>jk</sub>, how the modes add up to it, and a force worked back from its response"
+        },
+        {
+          "attr": "mounts_page",
+          "title": "Rigid body on mounts",
+          "about": "a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them"
+        }
+      ]
+    },
+    {
+      "name": "Building models",
+      "pages": [
+        {
+          "attr": "coupling_page",
+          "title": "Modal coupling",
+          "about": "two parts joined, one mode each: when their modes split"
+        },
+        {
+          "attr": "cms_page",
+          "title": "Substructuring (CMS)",
+          "about": "a chain reduced to a few modes per part, and back"
+        },
+        {
+          "attr": "integration_page",
+          "title": "Numerical integration",
+          "about": "central difference, Newmark, HHT-α and Runge–Kutta against the exact update: stability, period error, numerical damping"
+        }
+      ]
+    },
+    {
+      "name": "Continuous systems",
+      "pages": [
+        {
+          "attr": "continuum_page",
+          "title": "Continuous systems",
+          "about": "a string, a bar, a beam or a plate live beside the chain that copies it: dispersion, cut-off, thick beams and modal density"
+        },
+        {
+          "attr": "frame_page",
+          "title": "Frame builder",
+          "about": "build a frame or truss from beams, bars and springs: assembly, supports, modes"
+        }
+      ]
+    },
+    {
+      "name": "Signals and random",
+      "pages": [
+        {
+          "attr": "signals_page",
+          "title": "Signals && spectra",
+          "about": "sampling, aliasing, leakage, windows and averaging, and the transducers that make the signals"
+        },
+        {
+          "attr": "random_page",
+          "title": "Random vibration",
+          "about": "a random force or base: the response's spectrum, RMS and peaks"
+        }
+      ]
+    },
+    {
+      "name": "Rotating machines",
+      "pages": [
+        {
+          "attr": "gyroscope_page",
+          "title": "Gyroscope",
+          "about": "a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top"
+        },
+        {
+          "attr": "torsional_page",
+          "title": "Torsional vibration",
+          "about": "a drive train run up and twisted: its criticals, built by hand"
+        },
+        {
+          "attr": "rotor_page",
+          "title": "Jeffcott rotor",
+          "about": "a disk on a spinning shaft: its critical speeds, run up through and balanced"
+        },
+        {
+          "attr": "stability_page",
+          "title": "Rotor stability",
+          "about": "a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub"
+        },
+        {
+          "attr": "bearings_page",
+          "title": "Bearings",
+          "about": "a journal in its oil film or between its magnets: its locus, oil whip and a magnetic bearing's control"
+        },
+        {
+          "attr": "rotor_builder_page",
+          "title": "Rotor builder",
+          "about": "build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability"
+        },
+        {
+          "attr": "diagnostics_page",
+          "title": "Machinery diagnostics",
+          "about": "one machine run live, its faults read from its signals: a run-up's orders, gear-mesh sidebands, bearing defects by the envelope, and a cracked, rubbing or hot shaft"
+        }
+      ]
+    },
+    {
+      "name": "Testing",
+      "pages": [
+        {
+          "attr": "test_page",
+          "title": "Virtual modal test",
+          "about": "measuring the FRF from force and response signals, and fitting modes"
+        },
+        {
+          "attr": "oma_page",
+          "title": "Operational modal analysis",
+          "about": "the modes from the responses alone, the forces unknown"
+        },
+        {
+          "attr": "rotor_measurements_page",
+          "title": "Rotor measurements",
+          "about": "a rotor run up and coasted down, measured by probes at its bearings: its criticals and damping fitted"
+        },
+        {
+          "attr": "updating_page",
+          "title": "Model updating",
+          "about": "comparing a model with a test, and correcting it"
+        },
+        {
+          "attr": "planning_page",
+          "title": "Test planning",
+          "about": "where to put the sensors, and what the structure does as it runs"
+        },
+        {
+          "attr": "variability_page",
+          "title": "Variability && localization",
+          "about": "scatter in the chain's properties by Monte Carlo, and modes localized in a mistuned ring of blades"
+        }
+      ]
+    },
+    {
+      "name": "Environments",
+      "pages": [
+        {
+          "attr": "shock_page",
+          "title": "Shock and earthquakes",
+          "about": "a pulse or an earthquake fired on a shaking table under a row of oscillators and a building"
+        },
+        {
+          "attr": "quarter_car_page",
+          "title": "Quarter-car",
+          "about": "a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car"
+        },
+        {
+          "attr": "fatigue_page",
+          "title": "Fatigue",
+          "about": "a bracket shaken at random, its stress counted by rainflow as it runs: S–N curves, Miner's rule, narrow-band and Dirlik estimates"
+        },
+        {
+          "attr": "acoustics_page",
+          "title": "Vibro-acoustics && SEA",
+          "about": "a panel's sound, built live by dwelling: radiation efficiency, coincidence, the mass law and SEA's loss factors"
+        }
+      ]
+    },
+    {
+      "name": "Nonlinear and flow",
+      "pages": [
+        {
+          "attr": "duffing_page",
+          "title": "Duffing && Mathieu",
+          "about": "a nonlinear spring: jumps, chaos, and parametric resonance"
+        },
+        {
+          "attr": "fluid_page",
+          "title": "Fluid–structure",
+          "about": "a cylinder ringing in water, open or in a pipe, and a tank's sloshing, held or damping a structure, live"
+        },
+        {
+          "attr": "self_excited_page",
+          "title": "Self-excited vibration",
+          "about": "negative damping and limit cycles, live: stick-slip on a belt, galloping, vortex-induced vibration and flutter"
+        }
+      ]
+    },
+    {
+      "name": "Control",
+      "pages": [
+        {
+          "attr": "active_control_page",
+          "title": "Active control",
+          "about": "the chain live with a feedback loop on it: velocity or position, collocation, spillover, lag and the actuator's limit, against a tuned mass damper and a skyhook"
+        }
+      ]
+    }
+  ]
+}
