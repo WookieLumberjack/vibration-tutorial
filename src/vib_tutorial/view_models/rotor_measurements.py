@@ -59,7 +59,7 @@ REAL_TIME = PLAYBACK.index(1.0)
 VELOCITY_NOISE = 80.0  # 1/s: a velocity transducer's noise (m/s) per probe's (m), the page's one noise box
 EXACT_POINTS = 400  # the steady curve's speeds
 MAC_POINTS = 80  # speeds a leg's MAC against speed is worked out at, at most
-LAG_FLOOR = 0.03  # the share of a curve's largest amplitude below which its lag isn't drawn
+LAG_FLOOR = 0.1  # the share of a curve's largest amplitude below which its lag isn't drawn
 ORBIT_TURNS = 3  # revolutions the end view's orbit trails over
 BAND = 0.12  # the fit's automatic band: this share below the lowest measured peak and above the highest
 RUN_FIELDS = ("system", "fn", "zeta", "drive", "layout", "angles", "distance", "bow", "bow_angle", "runout", "scratch",
@@ -349,6 +349,14 @@ class Waves:
     ticks: np.ndarray  # the keyphasor's pulses (s)
 
 
+def waves_unit(w: Waves) -> str:
+    """The time trace's axis: its signal and units, both when probes (µm) and pedestals (mm/s) share it."""
+    units = list(dict.fromkeys(t.unit for t in w.traces))
+    if len(units) == 1:
+        return f"Signal ({units[0]})"
+    return "Probes (µm), pedestals (mm/s)" if set(units) == {"µm", "mm/s"} else "Signal (" + ", ".join(units) + ")"
+
+
 def waves(run: LiveMeasurement, bearing: int, seconds: float) -> Waves:
     """The bearing's raw signals over the last `seconds`: probes in µm, a pedestal's velocity in mm/s."""
     t, y = run.raw.window(seconds)
@@ -452,16 +460,45 @@ def bode(run: LiveMeasurement, state: MeasureState) -> BodeView:
     return BodeView(tuple(curves), "µm", note)
 
 
-def lag(values: np.ndarray) -> np.ndarray:
-    """The phase lag (degrees, 0 to 360), the field's convention: wrapped, as an instrument plots it (noise at slow
-    roll would unwrap into whole turns), a NaN where it wraps so no line crosses the plot, and where the amplitude is
-    under LAG_FLOOR of the curve's largest."""
-    out = np.mod(-np.degrees(np.angle(values)), 360.0)
+def lag(values: np.ndarray, cut: float = 0.0) -> np.ndarray:
+    """The phase lag (degrees), the field's convention: wrapped, as an instrument plots it (noise at slow roll would
+    unwrap into whole turns), into the 360° from `cut` (0: 0 to 360; `lag_cut` moves the wrap off the curves), a NaN
+    where it wraps so no line crosses the plot, and where the amplitude is under LAG_FLOOR of the curve's largest."""
+    out = cut + np.mod(-np.degrees(np.angle(values)) - cut, 360.0)
     if out.size:
         out[np.abs(values) < LAG_FLOOR * np.abs(values).max()] = np.nan  # too small to have a phase but noise's
     if out.size > 1:
         out[1:][np.abs(np.diff(out)) > 180.0] = np.nan
     return out
+
+
+LAG_BIN = 10  # degrees: `lag_cut`'s bins
+
+
+def lag_cut(curves: list[np.ndarray]) -> float:
+    """Where to wrap the lag plot's 360° so no curve jumps across it (#705: wraps where the lag hovers at 0/360°):
+    the middle of the widest run of LAG_BIN° bins none of the curves' lags (above LAG_FLOOR) falls in, rounded to the
+    bin; 0 when every bin is used. One cut for every curve on the plot, so they stay comparable."""
+    used = np.zeros(360 // LAG_BIN, dtype=bool)
+    for values in curves:
+        if not values.size:
+            continue
+        keep = np.abs(values) >= LAG_FLOOR * np.abs(values).max()
+        deg = np.mod(-np.degrees(np.angle(values[keep])), 360.0)
+        used[(deg // LAG_BIN).astype(int) % used.size] = True
+    if used.all() or not used.any():
+        return 0.0
+    n = used.size
+    best, best_len = 0, 0
+    for start in range(n):  # the widest circular run of free bins
+        if used[start] or not used[start - 1]:
+            continue
+        length = 0
+        while length < n and not used[(start + length) % n]:
+            length += 1
+        if length > best_len:
+            best, best_len = start, length
+    return float(((best + best_len // 2) % n) * LAG_BIN)
 
 
 @dataclass(frozen=True)
@@ -1233,6 +1270,12 @@ class KeptMac:
 
     layout: str  # its probes, in words
     curves: tuple[Curve, ...]  # each exact mode's MAC, the first leg shown
+
+
+def kept_text(k: KeptFit) -> str:
+    """Said when a fit is kept (#705 note 8)."""
+    return (f"Kept as {k.label}: {k.setup}. Its rows sit at the top of the table, muted; change the method, the "
+            "tracker, the band or the run and set the next fit beside it.")  # fmt: skip
 
 
 def layout_name(state: MeasureState) -> str:

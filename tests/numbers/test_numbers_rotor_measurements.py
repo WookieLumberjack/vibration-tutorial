@@ -36,7 +36,7 @@ def test_the_settings_and_conventions():
         40.0,
     )
     assert OPENING.top_rpm == 12000.0
-    assert 100 * v.LAG_FLOOR == quoted("rotor_measurements", "3 %")
+    assert 100 * v.LAG_FLOOR == quoted("rotor_measurements", "10 %")
     two_lags = lambda x: 1 - (1 + x) * math.exp(-x)  # noqa: E731  # a step through two equal lags
     assert two_lags(rm.SETTLE_TAUS) == pytest.approx(quoted("rotor_measurements", "98 %") / 100, abs=1e-4)
     assert rm.SETTLE_TAUS == pytest.approx(quoted("rotor_measurements", "5.83"), abs=0.005)
