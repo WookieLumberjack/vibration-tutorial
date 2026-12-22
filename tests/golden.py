@@ -23,6 +23,10 @@ The cases:
   the loop with the spring's force in, the turn, friction stuck, the ring-down, the energy books, the free-body
   diagram and its scale, the grips, and dragging a pole.
 - `text`: numbers as the pages print them (`view_models/text.py`) on a table of values.
+- `sdof_problems`: the Single oscillator's practice problems, each from 10 seeds: the draws, which the Rust replays
+  (it has its own generator), the question they make (its texts exactly, its setup and design as the trials the
+  page loads), and `check`'s verdicts on each choice, on a number right and out by each usual slip, or on a spec's
+  setup and design.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -528,7 +532,86 @@ def asymmetric_shaft() -> dict:
     return {"about": "Rotor stability's asymmetric shaft (stability_page, 'A shaft stiffer one way')", "cases": cases}
 
 
-FIXTURES = {"sdof": sdof, "asymmetric_shaft": asymmetric_shaft, "text": text}
+# ------------------------------------------------------------------ practice problems
+
+PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
+
+
+class Draws:
+    """A generator that keeps what it drew, for the Rust to draw the same: `integers(n)` as ["below", n, i],
+    `permutation(n)` as ["permutation", n, order]. A problem drawing otherwise fails here, to be added."""
+
+    def __init__(self, seed: int):
+        self.rng = np.random.default_rng(seed)
+        self.kept: list = []
+
+    def integers(self, n, *more, **options):
+        assert not more and not options, "only integers(n) is recorded"
+        i = int(self.rng.integers(n))
+        self.kept.append(["below", int(n), i])
+        return i
+
+    def permutation(self, n):
+        order = self.rng.permutation(n)
+        self.kept.append(["permutation", int(n), [int(k) for k in order]])
+        return order
+
+
+def _responses(q) -> list:
+    """Answers to mark: each choice; or the number right, out by each usual slip, the wrong sign, off, and not a
+    number (as typed, `repr`, which Rust reads back to the same float)."""
+    from vib_tutorial.core.practice import SLIPS
+
+    if q.is_choice:
+        return list(range(len(q.choices)))
+    a = q.answer
+    wrong = [a * f for f, _ in SLIPS] + [a / f for f, _ in SLIPS] + [-a, 1.5 * a, 1.01 * a]
+    return [repr(a), *(repr(v) for v in wrong), "1,5", "−2×10^3", "abc"]
+
+
+def sdof_problems() -> dict:
+    """The Single oscillator's practice problems (`course/sdof_trials.PROBLEMS`, the damping ones with them): for
+    each, the questions `PROBLEM_SEEDS` make, the draws that made them, and how `check` marks a set of answers (a
+    spec's goal on its setup and its design)."""
+    from vib_tutorial.core.practice import check
+    from vib_tutorial.course.sdof_trials import PROBLEMS
+    from vib_tutorial.view_models.sdof import SdofTrial
+
+    def trial(setup):
+        return None if setup is None else plain(SdofTrial("", "", **setup))
+
+    cases = {}
+    for problem in PROBLEMS:
+        made = []
+        for seed in PROBLEM_SEEDS:
+            draws = Draws(seed)
+            q = problem.ask(draws)  # type: ignore[arg-type]  # draws as a Generator does
+            out = {
+                "draws": draws.kept,
+                "prompt": q.prompt,
+                "answer": plain(q.answer),
+                "solution": q.solution,
+                "unit": q.unit,
+                "choices": list(q.choices),
+                "tolerance": q.tolerance,
+                "setup": trial(q.setup),
+                "predict": q.predict,
+                "design": trial(q.design),
+                "why": list(q.why),
+            }
+            if q.is_spec:
+                out["goal"] = {
+                    which: plain(check(q, SdofTrial("", "", **setup)))
+                    for which, setup in (("setup", q.setup), ("design", q.design))
+                }
+            else:
+                out["checks"] = [[r, plain(check(q, r))] for r in _responses(q)]
+            made.append(out)
+        cases[problem.key] = {"inputs": {"seeds": list(PROBLEM_SEEDS)}, "outputs": made}
+    return {"about": "the Single oscillator's practice problems (course/sdof_trials.PROBLEMS)", "cases": cases}
+
+
+FIXTURES = {"sdof": sdof, "asymmetric_shaft": asymmetric_shaft, "text": text, "sdof_problems": sdof_problems}
 
 
 # ------------------------------------------------------------------ comparing
