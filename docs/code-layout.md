@@ -463,6 +463,10 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
 - **Version floors.** `pyproject.toml` asks for numpy ≥ 2.5.3 and scipy ≥ 1.18.1, the versions it's tested on.
   Pyodide ships its own builds, often a release or two behind: check its package list, and run the suite on its
   versions before lowering a floor.
+- **The port's shared data.** `native/data/` holds what the egui shell takes from the Python rather than a copy kept
+  by hand: the course's order (`course.json`), the themes (`themes.json`) and the keys (`keys.json`), written by
+  `scripts/export_native_data.py` from `course/native_data.py`. `tests/test_native_data.py` fails while they're
+  out of date.
 - **The Rust kernels.** `_native` is built for desktop Pythons, not Pyodide. `core/native.py` falls back to the
   Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
   same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already
