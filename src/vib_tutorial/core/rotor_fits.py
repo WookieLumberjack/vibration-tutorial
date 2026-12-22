@@ -138,6 +138,22 @@ class Found:
     sensor: int | None = None  # the sensor a single-sensor fit used
 
 
+@dataclass(frozen=True, eq=False)
+class Inputs:
+    """What a single-sensor method read off the data, to draw on its plot (#705 note 6), in the prepared vectors'
+    units: half-power's peak (rpm, |V|) and its half-power speeds (None: that side not reached); phase slope's
+    steepest point (rpm, lag in degrees, unwrapped as fitted), its slope (degrees per rpm) and the speeds it fitted
+    it over; the circle fit's points (their vectors), its circle (center, radius) and the vector nearest its Ω_n."""
+
+    peak: tuple[float, float] | None = None
+    half: tuple[float | None, float | None] = (None, None)
+    steep: tuple[float, float, float] | None = None
+    window: tuple[float, float] | None = None
+    points: np.ndarray | None = None
+    circle: tuple[complex, float] | None = None
+    resonance: complex | None = None
+
+
 @dataclass(eq=False)
 class SpeedFit:
     method: Method
@@ -152,6 +168,7 @@ class SpeedFit:
     # sensor sees), "no circle" (the fit ran to its bounds: half-power's values kept), "unstable" (no pole picked);
     # LSFD's own sentences pass through.
     notes: list[str] = field(default_factory=list)
+    inputs: Inputs | None = None  # the single-sensor methods: what they read, to draw (#705 note 6)
 
 
 # ------------------------------------------------------------------ single-sensor methods
@@ -171,7 +188,11 @@ def half_power(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
         out.notes.append("few")
         return out
     idx, k = got
-    zeta = ident.half_power_damping(p.rpm[idx], np.abs(p.vectors[idx, sensor]), int(k - idx[0]))
+    mag = np.abs(p.vectors[idx, sensor])
+    zeta = ident.half_power_damping(p.rpm[idx], mag, int(k - idx[0]))
+    out.inputs = Inputs(
+        peak=(float(p.rpm[k]), float(mag[k - idx[0]])), half=ident.half_power_points(p.rpm[idx], mag, int(k - idx[0]))
+    )
     if zeta is None:
         out.notes.append("edge")
         return out
@@ -198,10 +219,14 @@ def phase_slope(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
         [np.polyfit(r[i - half : i + half + 1], phi[i - half : i + half + 1], 1)[0] for i in range(half, r.size - half)]
     )
     j = int(np.argmax(slopes))
+    i = j + half
+    out.inputs = Inputs(
+        steep=(float(r[i]), float(np.degrees(phi[i])), float(np.degrees(slopes[j]))),
+        window=(float(r[i - half]), float(r[i + half])),
+    )
     if slopes[j] <= 0:
         out.notes.append("no climb")
         return out
-    i = j + half
     if j in (0, slopes.size - 1):
         out.notes.append("edge")
     if 1.0 / (r[i] * slopes[j]) > FLAT:
@@ -226,11 +251,16 @@ def circle(p: Prepared, sensor: int, lo: float, hi: float) -> SpeedFit:
         return out
     w = p.rpm[idx] * RPM
     wr, zeta = ident._circle_parameters(w, p.vectors[idx, sensor], f0.rpm * RPM, f0.zeta)
+    k = int(np.argmin(np.abs(p.rpm - wr / RPM)))
+    out.inputs = Inputs(
+        points=p.vectors[idx, sensor].copy(),
+        circle=ident.fit_circle(p.vectors[idx, sensor]),
+        resonance=complex(p.vectors[k, sensor]),
+    )
     if not (lo <= wr / RPM <= hi and CIRCLE_ZETA[0] < zeta < CIRCLE_ZETA[1]):  # ran to its bounds: no circle
         out.notes.append("no circle")
         out.found.append(Found(f0.rpm, f0.zeta, f0.shape, sensor))
         return out
-    k = int(np.argmin(np.abs(p.rpm - wr / RPM)))
     rpm = wr / RPM * math.sqrt(max(1.0 - zeta**2, 0.0))  # the damped crossing
     out.found.append(Found(rpm, zeta, p.vectors[k].copy(), sensor))
     return out

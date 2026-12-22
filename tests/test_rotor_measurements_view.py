@@ -537,3 +537,26 @@ def test_the_high_spot_follows_the_heavy_spot_below_the_critical_and_sits_opposi
     assert r is not None
     r.advance(0.5)  # slow roll: the 1X far under the noise
     assert v.end_view(r, 0).high is None
+
+
+def test_each_method_draws_what_it_read_and_the_axis_says_what_was_done(fast):
+    """#705 note 6: half-power's marks on the amplitude; phase slope's lag and the circle's polar beside it."""
+    t, r = fast
+    hp = v.fit_view(r, t.with_(method=rf.Method.HALF_POWER))
+    labels = [m.label for m in hp.marks]
+    assert any(x.endswith("the peak") for x in labels) and any("peak/√2" in x for x in labels)
+    assert any("half-power speed" in x for x in labels) and hp.method is None
+    peak = next(m for m in hp.marks if m.label.endswith("the peak"))
+    assert 0.0 < peak.y[0] <= 1.0 + 1e-9  # on the plot's scale, the band's largest 1
+    ps = v.fit_view(r, t.with_(method=rf.Method.PHASE_SLOPE))
+    assert ps.method is not None and ps.method.kind == "lag" and not ps.marks
+    assert any("steepest" in m.label for m in ps.method.marks)
+    cf = v.fit_view(r, t.with_(method=rf.Method.CIRCLE))
+    assert cf.method is not None and cf.method.kind == "polar" and cf.method.grid is not None
+    assert any("circle" in m.label for m in cf.method.marks)
+    assert v.fit_view(r, t.with_(method=rf.Method.LSCF)).method is None
+    assert (
+        v.fit_axis(t.with_(weight=rf.Weight.UNBALANCE, compensate=True))
+        == "1X ÷ Ω², slow roll off (the band's largest 1)"
+    )
+    assert v.fit_axis(t.with_(weight=rf.Weight.NONE, compensate=False)) == "1X (the band's largest 1)"

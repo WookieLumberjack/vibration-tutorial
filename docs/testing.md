@@ -129,7 +129,9 @@ Operational modal analysis's unknown force.
 - **Bode & polar**: each checked sensor's 1X amplitude and phase lag against the speed, both legs beside the
   steady curve, and their polar plot: rings of amplitude, the lag clockwise round the rim from each sensor's zero
   where it's mounted, an arrow for the rotation. A pedestal's velocity can be integrated to compare with the probes.
-- **Fit**: half-power, phase slope or circle fit on each checked sensor alone, LSCF and the swept fit on them
+- **Fit**: half-power, phase slope or circle fit on each checked sensor alone, each drawing what it read
+  (half-power's peak, peak/√2 line and half-power speeds on the amplitude; phase slope's lag, steepest climb and
+  slope; the circle fit's points, circle, center and Ω_n on a polar plot), LSCF and the swept fit on them
   together (LSCF then each alone as a reference), each leg against the exact
   critical, over a band dragged on the whole run's plot; LSCF's stabilization diagram, every mode it used listed
   with its column (how many orders it held its frequency over, and its damping), the leg's reading the one with
