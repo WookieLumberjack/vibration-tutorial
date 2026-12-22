@@ -282,6 +282,10 @@ class EndView:
     bow: float | None  # rad: the bow's high side now (None: no bow)
     pedestal: bool
     title: str = ""  # which bearing, seen from where
+    high: float | None = None  # rad: the high spot's angle now, from the orbit's forward 1X (None: lost in noise)
+
+
+HIGH_CLEAR = 0.5  # the forward 1X's radius, at least this share of the orbit's reach, for the high spot to show
 
 
 def end_view(run: LiveMeasurement, bearing: int, at: float | None = None, span: float = 0.0) -> EndView:
@@ -302,10 +306,17 @@ def end_view(run: LiveMeasurement, bearing: int, at: float | None = None, span: 
             t = t[: len(y)]
             y = y[t >= t[-1] - ORBIT_TURNS * turn]
     orbit = np.zeros((0, 2))
+    high = None
     if y.size and len(ks) == 2:
         n = np.array([run.sensors[k].direction for k in ks])  # rows: each probe's (nx, ny)
         if abs(np.linalg.det(n)) > 1e-6:
             orbit = np.linalg.solve(n, y[:, [2 + k for k in ks]].T).T * 1e6
+            # the orbit's forward 1X, A: x + iy = A e^{iφ} + B e^{-iφ} + noise, so the mean of (x + iy) e^{-iφ} over
+            # whole turns is A; the high spot now is where it points, arg A + φ
+            forward = complex(np.mean((orbit[:, 0] + 1j * orbit[:, 1]) * np.exp(-1j * y[:, 1])))
+            radius = float(np.hypot(orbit[:, 0], orbit[:, 1]).max())
+            if radius > 0 and abs(forward) >= HIGH_CLEAR * radius:
+                high = (cmath.phase(forward) + phase) % TWO_PI
     reach = max(float(np.abs(orbit).max()) if orbit.size else 0.0, 1.0) * 1.25
     u = rm.heavy_spot(run.rotor)
     has_unbalance = any(d.unbalance for d in run.rotor.discs)
@@ -319,6 +330,7 @@ def end_view(run: LiveMeasurement, bearing: int, at: float | None = None, span: 
         (phase + u + run.setup.bow.angle) % TWO_PI if run.setup.bow.size else None,
         run.rotor.pedestal_dof(bearing) is not None,
         f"Bearing {bearing + 1}, seen from the far end",
+        high,
     )
 
 
@@ -453,33 +465,78 @@ def lag(values: np.ndarray) -> np.ndarray:
 
 
 @dataclass(frozen=True)
+class PolarGrid:
+    """A polar plot's frame, in the end view's (degrees from top, + clockwise, seen from the far end): rings of
+    amplitude, the lag round the rim counted from the first sensor's zero, each sensor's zero where it's mounted."""
+
+    rings: tuple[float, ...]  # each ring's amplitude, outward; the last the rim
+    ring_labels: tuple[str, ...]
+    ticks: tuple[tuple[float, str], ...]  # (angle, the first sensor's lag there: "90°")
+    zeros: tuple[tuple[float, str, str], ...]  # each sensor's zero: (its angle, its name, its color role)
+    rotation: int = 1  # +1: the shaft turns counterclockwise, as seen here (the lag runs clockwise)
+
+
+@dataclass(frozen=True)
 class PolarView:
-    curves: tuple[Curve, ...]
+    curves: tuple[Curve, ...]  # values: each point x + iy in the plot, as `on_polar` puts it
     label: str
     unit: str
+    grid: PolarGrid | None = None  # None: nothing to scale it to yet
+
+
+POLAR_TICK = 30  # degrees between the rim's lag labels
+POLAR_RINGS = 4  # about this many rings of amplitude
+
+
+def on_polar(values: np.ndarray, angle: float) -> np.ndarray:
+    """1X vectors of a sensor mounted at `angle` (degrees from top, + right) as points x + iy on a polar plot in the
+    end view's frame: the amplitude out from the center, at the sensor's angle plus its lag, clockwise (against the
+    rotation, which is counterclockwise seen from the far end), as a machinery instrument draws it. A point is then
+    where the high spot was as the keyphasor mark passed its pickup, so a round forward orbit puts every probe's point
+    together."""
+    theta = np.radians(angle) - np.angle(values)  # the lag is -arg V
+    r = np.abs(values)
+    return r * np.sin(theta) + 1j * r * np.cos(theta)
+
+
+def polar_grid(reach: float, sensors: list[tuple[float, str, str]]) -> PolarGrid:
+    """Rings out to `reach` (round steps of 1, 2 or 5), the first sensor's lag round the rim every POLAR_TICK°, and
+    each sensor's zero: `sensors` (angle, name, role), the first's lag labeling the rim."""
+    e = 10.0 ** math.floor(math.log10(max(reach, 1e-12) / POLAR_RINGS))
+    step = min((m * e for m in (1, 2, 2.5, 5, 10)), key=lambda v: abs(reach / v - POLAR_RINGS))
+    count = max(1, math.ceil(reach / step - 1e-9))
+    rings = tuple(step * (i + 1) for i in range(count))
+    zero = sensors[0][0] if sensors else 0.0
+    ticks = tuple(((zero + lag) % 360.0, f"{lag}°") for lag in range(0, 360, POLAR_TICK))
+    return PolarGrid(rings, tuple(number(x, 3) for x in rings), ticks, tuple(sensors))
 
 
 def polar(run: LiveMeasurement, state: MeasureState) -> PolarView:
-    """The checked sensors' 1X vectors as points in the plane, each leg and the steady curve, each sensor in its
-    Bode color: the lag runs clockwise from the right, against the rotation, as an instrument's polar plot has it."""
+    """The checked sensors' 1X vectors on a polar plot (`on_polar`), each leg and the steady curve, each sensor in its
+    Bode color, its zero where it's mounted, on rings scaled to the largest (`polar_grid`)."""
     er, ev = exact(run)
     ks = checked(run, state)
     curves = []
     for k in ks:
         s = run.sensors[k]
         role = sensor_role(k)
-        curves.append(Curve(f"{s.label} steady", role, False, er, _shown(ev, er, s, k, state.integrate), True))
+        curves.append(
+            Curve(f"{s.label} steady", role, False, er, on_polar(_shown(ev, er, s, k, state.integrate), s.angle), True)
+        )
         for stage in legs(state):
             rpm, V = measured(run, state, stage)
             if rpm.size:
                 curves.append(
                     Curve(f"{s.label} {stage.value.lower()}", role, stage is Stage.DOWN, rpm,
-                          _shown(V, rpm, s, k, state.integrate))
+                          on_polar(_shown(V, rpm, s, k, state.integrate), s.angle))
                 )  # fmt: skip
     first = run.sensors[ks[0]]
     label = first.label if len(ks) == 1 else "1X"
     units = {unit(run.sensors[k], state.integrate)[0] for k in ks}
-    return PolarView(tuple(curves), label, units.pop() if len(units) == 1 else "µm")
+    reach = max((float(np.nanmax(np.abs(c.values))) for c in curves if c.values.size), default=0.0)
+    grid = polar_grid(reach, [(run.sensors[k].angle, run.sensors[k].label, sensor_role(k)) for k in ks]) if (
+        reach > 0) else None  # fmt: skip
+    return PolarView(tuple(curves), label, units.pop() if len(units) == 1 else "µm", grid)
 
 
 # ------------------------------------------------------------------ the fit
