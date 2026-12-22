@@ -185,8 +185,9 @@ STAB_TIP = (
     "all.</p>"
 )
 MAC_TIP = (
-    "<p>How alike the measured 1X vectors at each speed are to each exact whirl mode at that speed, read by the "
-    "same sensors: 1 the same shape, 0 nothing alike.</p>"
+    "<p>How alike the measured 1X vectors at each speed are to each exact whirl mode at that speed, read at the "
+    "checked sensors: 1 the same shape, 0 nothing alike; a curve a mode the run passes, solid up, dashed down. The "
+    "dashed verticals: the speeds the fit found its shapes at, listed in the table below.</p>"
 )
 WAVE_TIP = (
     "<p>The shown bearing's raw signals: its probes in µm, its pedestal's velocity in mm/s, noise and all. The "
@@ -771,7 +772,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         fv.addWidget(self.table, 2)  # kept fits scroll under the live one
         fv.addWidget(self.fit_note)
 
-        self.mac_plot = plot("MAC", None, "Speed", "rpm", height=220)
+        self.mac_plot = plot("MAC", None, "Speed", "rpm", height=300)  # its legend takes room off the top
         self.mac_plot.setToolTip(MAC_TIP)
         self.mac_plot.getAxis("left").enableAutoSIPrefix(False)
         add_legend(self.mac_plot.getPlotItem(), offset=(-10, 10))
@@ -782,6 +783,20 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.mac_table.setAccessibleName("The found shapes' MAC with each exact mode")
         self.mac_table.setMinimumHeight(80)
         FitColumns(self.mac_table)
+        self.auto_table = QtWidgets.QTableWidget(0, 1)  # the exact modes' AutoMAC at the checked sensors (#705 14)
+        self.auto_table.verticalHeader().setVisible(False)
+        self.auto_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.auto_table.setAccessibleName("The exact modes' MAC with each other at the checked sensors")
+        self.auto_table.setToolTip(
+            "<p>The exact modes against each other, read at the checked sensors: how far these sensors tell the modes "
+            "apart. Off the diagonal near 0, they can; near 1, two modes look alike to them, and a measured shape can't "
+            "say which it is. More sensors, or placed where the modes differ, pull it down (Test planning, later, "
+            "picks sensors this way).</p>"
+        )
+        self.auto_table.setMinimumHeight(80)
+        FitColumns(self.auto_table)
+        self.found_lines: list[pg.InfiniteLine] = []  # each found shape's speed on the chart
+        self._mode_keys: list[pg.PlotDataItem] = []  # the MAC legend's row a mode
         self.mac_note = note_label()
         self.keep_mac_button = QtWidgets.QPushButton("Keep this MAC")
         self.keep_mac_button.setToolTip(
@@ -800,6 +815,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         mv.addLayout(mac_top)
         mv.addWidget(self.mac_plot, 3)
         mv.addWidget(self.mac_table, 1)
+        mv.addWidget(self.auto_table, 1)
         mv.addWidget(self.mac_note)
 
         self.notes = theory(NOTES_HTML)
@@ -808,7 +824,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.addTab(ColumnScroll(bode_tab), "Bode && polar")  # scrolls on a short screen, as the Fit tab
         self.tabs.addTab(ColumnScroll(fit_tab), "Fit")  # scrolls on a short screen, the plots kept their height
-        self.tabs.addTab(mac_tab, "MAC")
+        self.tabs.addTab(ColumnScroll(mac_tab), "MAC")  # scrolls on a short screen, as the Fit tab
         self.tabs.addTab(self.notes, "Theory")
 
         # what every tab shows, above them: the sensors checked, then how the vectors are read
@@ -1636,21 +1652,50 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         data = fv.data[0].label.split(",")[0] if fv.data else "the first sensor"
         self.stab_key.setText(_stab_key(fitted, data))
 
+    def _mode_key(self, i: int, c: view.Curve) -> pg.PlotDataItem:
+        """The legend's row for mode i: its color, solid, whichever legs are drawn."""
+        while len(self._mode_keys) <= i:
+            self._mode_keys.append(pg.PlotDataItem())
+        key = self._mode_keys[i]
+        key.setPen(pg.mkPen(role(c.role), width=1.5))
+        return key
+
+    def _fill_auto(self, mv: view.MacView) -> None:
+        """The modes' AutoMAC at the checked sensors: a row and a column a mode; hidden under two sensors."""
+        auto = mv.auto
+        self.auto_table.setVisible(auto is not None and len(mv.modes) > 1)
+        if auto is None:
+            return
+        n = auto.shape[0]
+        heads = [f"Mode {j + 1}" for j in range(n)]
+        self.auto_table.setColumnCount(1 + n)
+        self.auto_table.setHorizontalHeaderLabels(["Exact modes, at the checked sensors", *heads])
+        self.auto_table.setRowCount(n)
+        for i in range(n):
+            self.auto_table.setItem(i, 0, QtWidgets.QTableWidgetItem(mv.modes[i]))
+            for j in range(n):
+                self.auto_table.setItem(i, 1 + j, _mac_cell(float(auto[i, j])))
+
     def _draw_mac(self) -> None:
         assert self.live is not None, "drawn with a run"
         state = self._state()
         fv = self._current_fit()
-        mv = self._mac_shown = view.mac_view(self.live, state, fv.found if fv is not None else ())
+        mv = self._mac_shown = view.mac_view(
+            self.live, state, fv.found if fv is not None else (), fv.found_names if fv is not None else ()
+        )
         kept = [(style, c) for (style, k) in zip(KEPT_STYLES, self.kept_mac.values()) for c in k.curves]
         self._pool(self.mac_plot, self.mac_items, len(mv.curves) + len(kept))
         legend = self.mac_plot.getPlotItem().legend
         if legend is not None:
             legend.clear()
+        listed: set[str] = set()
         for item, c in zip(self.mac_items, mv.curves):
             item.setPen(self._curve_pen(c))
             item.setData(c.rpm, c.values.real)
-            if legend is not None and not c.dashed:
-                legend.addItem(item, c.label.rsplit(",", 1)[0])
+            mode = c.label.rsplit(",", 1)[0]
+            if legend is not None and mode not in listed:  # each mode once, whichever legs are shown (#705 13)
+                listed.add(mode)
+                legend.addItem(self._mode_key(len(listed) - 1, c), mode)
         for item, (style, c) in zip(self.mac_items[len(mv.curves) :], kept):
             item.setPen(pg.mkPen(role(c.role), width=1.5, style=style))
             item.setData(c.rpm, c.values.real)
@@ -1665,16 +1710,32 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.clear_mac.setEnabled(bool(self.kept_mac))
         self.mac_plot.setYRange(0.0, 1.05, padding=0)
         self.mac_plot.setXRange(0.0, self.live.top, padding=0.02)
+        while len(self.found_lines) < len(mv.found_at):
+            line = pg.InfiniteLine(angle=90, movable=False)
+            self.mac_plot.addItem(line)
+            self.found_lines.append(line)
+        for i, line in enumerate(self.found_lines):
+            if i < len(mv.found_at):
+                rpm, name = mv.found_at[i]
+                line.setPen(pg.mkPen(colors.fit, width=1.5, style=DASH))
+                line.setValue(rpm)
+                line.setToolTip(name)
+            line.setVisible(i < len(mv.found_at))
+        self._fill_auto(mv)
         self.mac_table.setColumnCount(1 + len(mv.modes))
-        self.mac_table.setHorizontalHeaderLabels(["Shape", *[f"Mode {j + 1}" for j in range(len(mv.modes))]])
+        self.mac_table.setHorizontalHeaderLabels(["Shape found", *[f"Mode {j + 1}" for j in range(len(mv.modes))]])
         self.mac_table.setRowCount(len(mv.shapes))
         for r, (name, macs) in enumerate(mv.shapes):
             self.mac_table.setItem(r, 0, QtWidgets.QTableWidgetItem(name))
             for j, m in enumerate(macs):
-                self.mac_table.setItem(
-                    r, 1 + j, QtWidgets.QTableWidgetItem(fixed(float(m), 2) if math.isfinite(m) else "–")
-                )
+                self.mac_table.setItem(r, 1 + j, _mac_cell(float(m)))
         self.mac_note.setText(mv.note)
+
+
+def _mac_cell(x: float) -> QtWidgets.QTableWidgetItem:
+    item = QtWidgets.QTableWidgetItem(fixed(float(x), 2) if math.isfinite(x) else "–")
+    item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+    return item
 
 
 KEPT_STYLES = (DOT, QtCore.Qt.PenStyle.DashDotLine, QtCore.Qt.PenStyle.DashDotDotLine)  # a kept MAC's, by layout

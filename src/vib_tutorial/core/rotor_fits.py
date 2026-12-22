@@ -465,6 +465,75 @@ def mac_by_speed(
     return SpeedMac(p.rpm, mac, hz, whirl)
 
 
+GRID_POINTS = 120  # the exact modes' speed grid: this many evenly over the run
+GRID_NEAR = 30  # and this many more within GRID_SPAN of each critical, where the MAC turns fastest
+GRID_SPAN = 0.08
+
+
+def grid_speeds(top_rpm: float, criticals: list[float]) -> np.ndarray:
+    """The speeds (rpm) the exact modes are solved at once a run: evenly up to the top, denser near each critical."""
+    parts = [np.linspace(0.0, top_rpm, GRID_POINTS)[1:]]
+    parts += [np.linspace((1 - GRID_SPAN) * c, (1 + GRID_SPAN) * c, GRID_NEAR) for c in criticals if 0 < c < top_rpm]
+    r = np.unique(np.concatenate(parts))
+    return r[(r > 0) & (r <= top_rpm)]
+
+
+@dataclass(frozen=True, eq=False)
+class ExactGrid:
+    """The exact whirl modes solved once on a speed grid (`grid_speeds`), read at every sensor: a MAC against the
+    speed reads them here, not solving the rotor again each redraw (#705: 226 ms a call on the MAC tab)."""
+
+    rpm: np.ndarray  # (g,)
+    shapes: np.ndarray  # (g, sensors, branches) complex
+    hz: np.ndarray  # (g, branches), NaN past the modes there are
+    whirl: np.ndarray  # (g, branches)
+
+
+def exact_grid(assembly: Assembly, sensors: tuple[Sensor, ...], rpm: np.ndarray, branches: int) -> ExactGrid:
+    C = _displacement_rows(assembly, sensors)
+    basis = None if assembly.films else assembly.basis(0.5 * float(rpm.max(initial=0.0)) * RPM)
+    g = rpm.size
+    shapes = np.zeros((g, len(sensors), branches), dtype=complex)
+    hz, whirl = np.full((g, branches), np.nan), np.zeros((g, branches))
+    for i, r in enumerate(rpm):
+        w = r * RPM
+        m = modes(assembly, w, assembly.basis(w) if assembly.films else basis)
+        k = min(branches, m.hz.size)
+        shapes[i, :, :k] = C @ m.shapes[:, :k]
+        hz[i, :k], whirl[i, :k] = m.hz[:k], m.whirl[:k]
+    return ExactGrid(rpm, shapes, hz, whirl)
+
+
+def mac_on_grid(grid: ExactGrid, p: Prepared, use: list[int]) -> SpeedMac:
+    """`mac_by_speed` read off the grid: at each grid speed within the leg's, its nearest measured vector against
+    each exact mode there, over the sensors `use`."""
+    if not p.rpm.size:
+        return SpeedMac(p.rpm, np.zeros((0, grid.hz.shape[1])), np.zeros((0, grid.hz.shape[1])), np.zeros((0, 0)))
+    inside = np.flatnonzero((grid.rpm >= p.rpm.min()) & (grid.rpm <= p.rpm.max()))
+    near = np.clip(np.searchsorted(p.rpm, grid.rpm[inside]), 1, p.rpm.size - 1)
+    near -= (grid.rpm[inside] - p.rpm[near - 1]) < (p.rpm[near] - grid.rpm[inside])
+    branches = grid.hz.shape[1]
+    mac = np.zeros((inside.size, branches))
+    for row, (i, j) in enumerate(zip(inside, near)):
+        for b in range(branches):
+            if np.isfinite(grid.hz[i, b]):
+                mac[row, b] = _mac(p.vectors[j, use], grid.shapes[i, use, b])
+    return SpeedMac(grid.rpm[inside], mac, grid.hz[inside], grid.whirl[inside])
+
+
+def auto_mac(assembly: Assembly, sensors: tuple[Sensor, ...], criticals: list[Critical], use: list[int]) -> np.ndarray:
+    """The AutoMAC of the exact modes at their own criticals, read at the sensors `use` (N, N): how far those
+    sensors tell the modes apart (1 off the diagonal: two modes they can't)."""
+    C = _displacement_rows(assembly, sensors)[use]
+    cols = []
+    for c in criticals:
+        w = c.rpm * RPM
+        m = modes(assembly, w, assembly.basis(w) if assembly.films else None)
+        cols.append(C @ m.shapes[:, c.branch])
+    n = len(cols)
+    return np.array([[_mac(cols[i], cols[j]) for j in range(n)] for i in range(n)])
+
+
 def shape_mac(
     assembly: Assembly, sensors: tuple[Sensor, ...], found: Found, branches: int = MAC_BRANCHES
 ) -> np.ndarray:

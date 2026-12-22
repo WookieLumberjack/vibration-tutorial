@@ -110,11 +110,14 @@ def test_a_shape_fitted_at_one_sensor_shows_no_mac_and_says_why(fast):
     n = len(r.sensors)
     one = np.zeros(n, complex)
     one[0] = 1.0
-    alone = v.mac_view(r, t, (rf.Found(2584.0, 0.01, one, sensor=0),))
+    pair = t.with_(checked=(0, 1))
+    alone = v.mac_view(r, pair, (rf.Found(2584.0, 0.01, one, sensor=0),))
     assert all(np.isnan(m).all() for _, m in alone.shapes)
-    assert "check more sensors" in alone.note
-    every = v.mac_view(r, t, (rf.Found(2584.0, 0.01, np.ones(n, complex)),))
-    assert np.isfinite(every.shapes[0][1]).any() and "check more sensors" not in every.note
+    every = v.mac_view(r, pair, (rf.Found(2584.0, 0.01, np.ones(n, complex)),), ("Run-up, 2 together",))
+    assert np.isfinite(every.shapes[0][1]).any() and every.shapes[0][0] == "Run-up, 2 together, at 2584 rpm"
+    assert every.found_at == ((2584.0, "Run-up, 2 together, at 2584 rpm"),)  # marked on the chart
+    single = v.mac_view(r, t.with_(checked=(1,)))
+    assert "Check two or more" in single.note and single.auto is None
 
 
 def test_every_fit_curve_says_its_leg_and_what_it_is(fast):
@@ -151,7 +154,8 @@ def test_the_bode_and_polar_draw_the_checked_sensors_each_in_its_own_color(fast)
 def test_the_end_view_names_its_bearing_and_the_mac_its_sensors(fast):
     t, r = fast
     assert v.end_view(r, 0).title == "Bearing 1, seen from the far end"
-    assert f"{len(r.sensors)} sensors" in v.mac_view(r, t).note
+    m = v.mac_view(r, t.with_(checked=(0, 1)))
+    assert m.sensors == "Bearing 1 45°L and Bearing 1 45°R" and m.sensors in m.note
     assert v.KEYPHASOR == 90.0  # the mark (its angle φ from +x) passes the pickup at φ = 0
 
 
@@ -331,14 +335,14 @@ def test_45_degree_probes_see_both_halves_and_the_mac_tells_them_apart():
     f = v.fit_view(r, t)
     assert 2584 < row(f, "Mean").rpm < 2878.4 + 10
     assert 2.5 < row(f, "Mean").zeta / 0.0062 < 3
-    m = v.mac_view(r, t)
+    m = v.mac_view(r, t.with_(checked=(0, 1)))  # both probes, as the trial says
     up = [c for c in m.curves if "run-up" in c.label]
 
     def mac(j: int, rpm: float) -> float:
         c = up[j]
         return float(c.values[np.argmin(np.abs(c.rpm - rpm))].real)
 
-    assert mac(0, 2584) > 0.95 and mac(1, 2878) > 0.95
+    assert mac(0, 2584) > 0.9 and mac(1, 2878) > 0.9  # at two probes, a fast enough run to lag a little
     assert mac(1, 2584) < 0.1 and mac(0, 2878) < 0.1
 
 
@@ -501,7 +505,7 @@ def test_a_kept_mac_is_named_by_its_probes_layout(fast):
 def test_a_square_probe_pair_reads_the_same_mac_whatever_its_angle_and_a_skew_one_does_not():
     """What keeping a MAC a layout lets the reader see: a pair at right angles reads the whole orbit in a turned
     frame, and the MAC doesn't turn with it; a pair not at right angles reads less of it (#705 step 4)."""
-    base = trial("45° probes on a split critical")
+    base = trial("45° probes on a split critical").with_(checked=(0, 1))  # the pair, as the trial says to check
 
     def mode(t: v.MeasureState, j: int) -> tuple[np.ndarray, np.ndarray]:
         c = [c for c in v.mac_view(run(t), t).curves if not c.dashed][j]
@@ -510,7 +514,7 @@ def test_a_square_probe_pair_reads_the_same_mac_whatever_its_angle_and_a_skew_on
     for j in (0, 1):
         rpm, diagonal = mode(base, j)
         near = (rpm > 2400) & (rpm < 3100)
-        for layout, angles, lo, hi in ((v.Layout.XY, (), 0.0, 0.01), (v.Layout.CUSTOM, ((0.0, 30.0),) * 2, 0.15, 1)):
+        for layout, angles, lo, hi in ((v.Layout.XY, (), 0.0, 0.02), (v.Layout.CUSTOM, ((0.0, 30.0),) * 2, 0.15, 1)):
             r2, other = mode(base.with_(layout=layout, angles=angles), j)
             moved = float(np.max(np.abs(diagonal[near] - np.interp(rpm[near], r2, other))))
             assert lo <= moved < hi, (layout, j, moved)
@@ -566,3 +570,31 @@ def test_the_band_filters_bandwidth_falls_as_its_settling_time_grows():
     assert rm.band_width(1.0) == pytest.approx(math.sqrt(math.sqrt(2) - 1) * rm.SETTLE_TAUS / (2 * math.pi))
     assert rm.band_width(3.0) == pytest.approx(rm.band_width(1.0) / 3)
     assert v.band_text(1.0) == "±36 rpm"
+
+
+def test_the_mac_reads_the_exact_modes_off_a_grid_as_the_solve_at_each_speed_would(fast):
+    """#705 G: the exact modes solved once on a grid, denser near the criticals; read there, the MAC is what solving
+    at each measured speed gives, at the speeds the grid holds."""
+    t, r = fast
+    grid = v.exact_grid(r.rotor, r.sensors, r.top)
+    crit = [c.rpm for c in v.compatible(r.rotor, r.top).criticals if c.rpm <= r.top]
+    near = np.abs(grid.rpm[:, None] / np.array(crit)[None, :] - 1).min(axis=1) < rf.GRID_SPAN
+    assert np.median(np.diff(grid.rpm[near])) < 0.5 * np.median(np.diff(grid.rpm[~near]))  # denser near them
+    p = v.prepared(r, t.with_(integrate=True), v.Stage.UP)
+    every = list(range(len(r.sensors)))
+    on = rf.mac_on_grid(grid, p, every)
+    pick = slice(0, None, 12)
+    near_vectors = p.vectors[[int(np.argmin(np.abs(p.rpm - x))) for x in on.rpm[pick]]]
+    solved = rf.mac_by_speed(v._assembly(r.rotor), r.sensors, rf.Prepared(on.rpm[pick], near_vectors, p.weight))
+    k = min(solved.mac.shape[1], on.mac.shape[1])
+    assert on.mac[pick, :k] == pytest.approx(solved.mac[:, :k], abs=0.02)  # the same MAC, solved once
+    assert v.exact_grid(r.rotor, r.sensors, r.top) is grid  # cached: solved once a rotor, sensors and top
+
+
+def test_the_mac_lists_every_mode_the_run_passes_and_its_autoMAC(fast):
+    t, r = fast
+    m = v.mac_view(r, t.with_(checked=(0, 1)))
+    crit = sorted(c.rpm for c in v.compatible(r.rotor, r.top).criticals if c.rpm <= r.top)
+    assert len(m.modes) >= len(crit) and m.auto is not None and m.auto.shape == (len(crit), len(crit))
+    assert np.allclose(np.diag(m.auto), 1.0) and np.allclose(m.auto, m.auto.T)
+    assert "straight-line: its orbit is a line" in m.note

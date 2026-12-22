@@ -182,8 +182,8 @@ TRIALS = (
         "45° probes on a split critical",
         "Supports softer sideways than up split the first critical in two, at 2584 rpm (sideways) and 2878 rpm "
         "(up), each whirl a straight line along x or y. The probes are at 45°. Fit one probe by half-power over "
-        "both halves and set its damping beside the exact rows; then try LSCF and the swept fit. On the MAC tab, keep "
-        "this pair's MAC to set beside the next trial's.",
+        "both halves and set its damping beside the exact rows; then try LSCF and the swept fit. On the MAC tab, check "
+        "its 45°L probe too (a MAC at one sensor is always 1) and keep this pair's MAC to set beside the next trial's.",
         accel=200.0,
         decel=200.0,
         tab=TAB_FIT,

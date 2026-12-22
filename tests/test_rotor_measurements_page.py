@@ -440,3 +440,13 @@ def test_the_settling_time_and_its_band_sit_by_the_tracker_with_the_band_filter(
     assert page.settling_group.isVisibleTo(page) and page.band_label.text() == "±36 rpm"
     page.settling.setValue(3.0)
     assert page.band_label.text() == "±12 rpm"  # three times longer, a third as wide
+
+
+def test_the_mac_legend_keeps_its_modes_with_the_coast_down_alone_and_shows_the_automac(page):
+    """#705 note 13's bug: with Coast-down alone, only dashed curves, the legend lost its modes."""
+    run_through(page)
+    page.tabs.setCurrentIndex(TAB_MAC)
+    page.legs.setCurrentIndex([m.value for m in view.Legs].index(view.Legs.DOWN.value))
+    rows = [label.text for _, label in page.mac_plot.getPlotItem().legend.items]
+    assert any(r.startswith("Mode 1") for r in rows) and any(r.startswith("Mode 2") for r in rows)
+    assert page.auto_table.isVisibleTo(page) and page.auto_table.rowCount() == page.auto_table.columnCount() - 1
