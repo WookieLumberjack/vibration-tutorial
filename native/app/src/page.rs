@@ -2,7 +2,7 @@
 //! the Python app's `transport()` and `lesson.RunButton` are. A page that simulates opens at rest and waits for
 //! Start; only the reader and the page's own trials start it.
 //!
-//! Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+//! Ported so far: the Single oscillator (`sdof_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use eframe::egui;
 
@@ -46,7 +46,10 @@ impl Page for Unported {
 
 /// The page that runs for `info`: its port, once it has one.
 pub fn make(info: &PageInfo) -> Box<dyn Page> {
-    Box::new(Unported { info: info.clone() })
+    match info.attr.as_str() {
+        "sdof_page" => Box::new(crate::sdof_page::SdofPage::new()),
+        _ => Box::new(Unported { info: info.clone() }),
+    }
 }
 
 fn capitalized(s: &str) -> String {

@@ -39,7 +39,7 @@ fn place(h: &Harness<'_, Shell>) -> String {
 
 #[test]
 fn the_pages_are_the_courses_in_order() {
-    let h = harness(None, quiet());
+    let mut h = harness(None, quiet());
     let groups = data::course();
     let attrs: Vec<&str> = groups
         .iter()
@@ -51,7 +51,7 @@ fn the_pages_are_the_courses_in_order() {
     for g in &groups {
         h.get_by_label(&g.name);
     }
-    // The first group is open on its first page, which says it isn't ported yet.
+    // The first group is open on its first page.
     for p in &groups[0].pages {
         assert!(
             !h.get_all_by_label(&p.title).collect::<Vec<_>>().is_empty(),
@@ -60,6 +60,10 @@ fn the_pages_are_the_courses_in_order() {
         );
     }
     h.get_by_label(&place(&h));
+    // The first page is ported; the next isn't yet.
+    h.get_by_label("Mass m:");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -142,10 +146,14 @@ impl Page for Moving {
 #[test]
 fn the_run_bar_drives_a_pages_motion_and_a_placeholder_has_none() {
     let mut h = harness(None, quiet());
+    let second = data::course()[0].pages[1].attr.clone(); // not ported yet: no motion
+    h.state_mut().show(&second);
+    h.run();
     assert!(h.get_by_label("Start").accesskit_node().is_disabled());
     assert!(h.get_by_label("Reset").accesskit_node().is_disabled());
     let motion = Rc::new(RefCell::new(Motion::default()));
     h.state_mut().set_page("sdof_page", Box::new(Moving(motion.clone())));
+    h.state_mut().show("sdof_page");
     h.run();
     assert!(!h.get_by_label("Start").accesskit_node().is_disabled());
     assert_eq!(motion.borrow().t, 0.0, "a page waits for Start");

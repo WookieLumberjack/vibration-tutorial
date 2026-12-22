@@ -1,0 +1,609 @@
+{
+  "about": "The Single oscillator's Things to try and tips (course/sdof_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Ringing down: the log decrement",
+      "note": "<m>m</m> = 1 kg, <m>k</m> = 400 N/m, <m>c</m> = 2 N·s/m: <m>f<sub>n</sub></m> = 3.18 Hz and <m>ζ = 0.05</m>. Plucked from 10 mm, each peak is 1.37 times the next: the log decrement <m>δ = ln 1.37 = 0.315</m>, and <m>ζ = δ/2π = 0.050</m>. The readout under the time plot measures it from the peaks as they come; the phase plane winds in, a turn a cycle. Drag the damper's handle while it rings and the decay changes there and then.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 10.0,
+      "drive": false,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 3,
+      "predict": {
+        "prompt": "Plucked from 10 mm with ζ = 0.05, how much smaller is each peak than the one before?",
+        "choices": [
+          "5 % smaller",
+          "About 27 % smaller",
+          "Half the size"
+        ],
+        "answer": 1,
+        "ordered": true,
+        "why": [
+          "ζ isn't the fraction lost a cycle: each peak is e<sup>−2πζ</sup> = 0.73 of the one before, so about 2π times as much goes.",
+          "",
+          "That would take ζ ≈ 0.11, twice this. At ζ = 0.05 each peak is e<sup>−2πζ</sup> = 0.73 of the one before."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Critical damping: c = 40 N·s/m",
+      "note": "<m>c</m> = 40 N·s/m, the critical damping <m>2√(km)</m>: plucked, the mass comes back without crossing zero, the fastest that does. Hold the curves (H), set <m>c</m> to 80 N·s/m (<m>ζ = 2</m>) and pluck it again: it creeps back, held up by its slow root at <m>−0.27ω<sub>n</sub></m> (a time constant of 0.19 s against critical's 0.05 s).",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 40.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 10.0,
+      "drive": false,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 3,
+      "predict": {
+        "prompt": "The same mass and spring, plucked from the same place: ζ = 1 or ζ = 2, which is back at rest sooner?",
+        "choices": [
+          "ζ = 1",
+          "ζ = 2",
+          "They settle together"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "More damping takes energy out faster, but it also holds the mass back: past critical, the slow root moves toward zero and the creep back takes longer.",
+          "Their slowest roots differ: −ω<sub>n</sub> for ζ = 1 and −0.27ω<sub>n</sub> for ζ = 2."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Overdamped: two real poles",
+      "note": "<m>c</m> = 80 N·s/m, <m>ζ = 2</m>. The poles have left the imaginary axis for two points on the real one, at −5.4 and −74.6 s<sup>−1</sup>: two decays and no oscillation. Drag either along the real axis, or off it, and <m>k</m> and <m>c</m> follow, the motion carrying on.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 80.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 10.0,
+      "drive": false,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 3,
+      "predict": null
+    },
+    {
+      "name": "Resonance: a 90° lag",
+      "note": "A 1 N force at <m>f<sub>n</sub></m> = 3.18 Hz, switched on at rest. The swing grows over a few time constants (1 s) to <m>(F/k)/2ζ</m> = 25 mm, ten times the static 2.5 mm: the quality factor <m>Q = 1/2ζ = 10</m>. Once it's steady its point lands on the Frequency response tab, lagging the force by 90°. On the body, the spring's and the mass's forces cancel: the damper's arrow alone balances the drive's.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": true,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 1,
+      "predict": {
+        "prompt": "1 N on a 400 N/m spring is 2.5 mm, pushed slowly. Driven at f<sub>n</sub> with ζ = 0.05, how big does the steady swing grow? Put the line at its peak.",
+        "plot": "strip",
+        "answer": 0.025,
+        "span": [
+          0.0,
+          0.05
+        ],
+        "low": "Short of 25 mm the force still puts in more each cycle than the damper takes out, so the swing grows on, to (F/k)/2ζ: ten times static.",
+        "high": "The damper's loss grows as the swing squared, the force's input only as the swing: they balance at (F/k)/2ζ = 25 mm.",
+        "axis": "y",
+        "log": false,
+        "tolerance": 0.25,
+        "scale": 1000.0,
+        "unit": "mm",
+        "placement": true
+      }
+    },
+    {
+      "name": "Building the frequency response: a sweep",
+      "note": "The drive steps from 1.05 to 9.55 Hz, dwelling at each frequency until the swing is steady, and each point lands as it's measured: the peak builds up near <m>f<sub>n</sub></m>, and the lag climbs through 90° there. Show the theory's curve over the points: <m>|H|</m> falls to <m>1/√2</m> of its peak at 3.01 and 3.33 Hz, 0.32 Hz apart, so <m>ζ ≈ Δf/2f<sub>n</sub> = 0.050</m>. On the Nyquist plot below, the points near resonance trace nearly a circle of diameter <m>1/cω<sub>n</sub></m> = 25 mm/N.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": true,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "name": "Undamped, just off resonance",
+      "note": "<m>c = 0</m>, a 1 N force at 3.0 Hz, 0.18 Hz below <m>f<sub>n</sub></m>. The free vibration the start sets off never dies, and it drifts in and out of step with the forced one: the swing beats at <m>|f − f<sub>n</sub>|</m> = 0.18 Hz, every 5.5 s, between zero and twice the steady 22 mm. It never settles, so no point lands on the Frequency response tab.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 0,
+      "predict": {
+        "prompt": "No damping, driven from rest 0.18 Hz below f<sub>n</sub>. What does the swing do?",
+        "choices": [
+          "Grows for ever",
+          "Settles to a steady swing",
+          "Swells and fades, over and over"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Only exactly at f<sub>n</sub>. 0.18 Hz off, the forced swing drifts out of step with the free one, and they cancel every 5.5 s.",
+          "Settling needs damping to kill the free vibration the start sets off. With none it rings on, beating against the forced swing.",
+          ""
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Exactly at resonance, undamped",
+      "note": "<m>c = 0</m> and the force at <m>f<sub>n</sub></m>. There is no steady state: the swing grows in a straight line, <m>F/2mω<sub>n</sub></m> = 25 mm a second, for ever, and the Energy tab shows the drive's work all going into store. Drag the damper's handle up while it grows and it levels off.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": true,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 0,
+      "predict": {
+        "prompt": "No damping, driven from rest exactly at f<sub>n</sub>. What does the swing do?",
+        "choices": [
+          "Grows steadily, for ever",
+          "Settles to a steady swing",
+          "Swells and fades, over and over"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "With no damping nothing takes out the energy the force puts in, and at resonance it puts some in every cycle.",
+          "Beating needs two frequencies apart. Here they're the same, so the free and forced swings never drift out of step."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A rotating unbalance",
+      "note": "An unbalance <m>m<sub>e</sub>e</m> = 1×10<sup>−4</sup> kg·m (10 g at 10 mm) on a 1 kg machine. Its force grows as <m>Ω²</m>, so the response starts at zero, peaks at resonance at <m>(m<sub>e</sub>e/m)/2ζ</m> = 1 mm, and levels off far above it at <m>m<sub>e</sub>e/m</m> = 0.1 mm, 180° out of phase: the machine turns round the shared center of mass. Sweep it to see the curve build.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 1,
+      "amplitude": 0.0001,
+      "freq_hz": 3.0,
+      "tune": true,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 1,
+      "predict": {
+        "prompt": "An unbalanced machine run faster and faster, far past its resonance: its swing…",
+        "choices": [
+          "keeps growing, as the speed squared",
+          "levels off",
+          "falls back to nothing"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "The force does, but far above resonance the mass's inertia takes it all, x ≈ −F/mΩ²: the Ω² cancel, leaving m<sub>e</sub>e/m.",
+          "",
+          "That's a fixed force's response, falling as 1/Ω². The unbalance's force grows as Ω², and the two cancel: it levels off."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Four loops, one energy",
+      "note": "<m>m</m> = 1 kg, <m>k</m> = 400 N/m (<m>f<sub>n</sub></m> = 3.18 Hz), each damping law matched to the damper <m>c</m> = 2 N·s/m (<m>ζ</m> = 0.05) there. Driven at <m>f<sub>n</sub></m> by 0.4 N, the viscous mass settles to ±10 mm, and its loop of damping force against <m>x</m> encloses <m>πcω<sub>n</sub>X²</m> = 12.6 mJ a cycle: the work the damper takes. Every model's loop at that cycle, drawn faint, encloses the same: that is what matched means. Viscous, hysteretic and Zener damping make ellipses, their force a quarter cycle ahead of the motion; friction makes a rectangle, <m>±F<sub>f</sub></m> = ±0.31 N. Pick each law in the Damper box in turn, as it runs.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 0.4,
+      "freq_hz": 3.0,
+      "tune": true,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 2,
+      "predict": {
+        "prompt": "Viscous, hysteretic, friction and Zener damping, matched at fₙ and cycled there through ±10 mm. Which takes out the most energy a cycle?",
+        "choices": [
+          "Viscous",
+          "Friction",
+          "All the same"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Matched means taking the same energy a cycle, at f<sub>n</sub> and this amplitude: every loop encloses πcω<sub>n</sub>X² = 12.6 mJ.",
+          "Friction's loop is a rectangle and viscous damping's an ellipse, but matched they enclose the same 12.6 mJ.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Twice the frequency",
+      "note": "Driven at <m>2f<sub>n</sub></m> = 6.37 Hz by 12 N, the swing is about ±10 mm again. The viscous loop is twice as fat (25.1 mJ: its force grows with the velocity), the hysteretic and friction loops are unchanged (12.6 mJ), and the Zener element's, past its loss peak, is thinner (10.7 mJ).",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 12.0,
+      "freq_hz": 6.366,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 2,
+      "predict": {
+        "prompt": "The same cycle at twice fₙ. Which loops grow?",
+        "choices": [
+          "All of them",
+          "Only the viscous one",
+          "None of them"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Hysteretic and friction loops don't depend on frequency, and the Zener element's thins past its loss peak: only the viscous loop grows.",
+          "",
+          "The viscous damper's force grows with the velocity: at twice the frequency its loop is twice as fat, 25.1 mJ."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "With the spring: what a test machine draws",
+      "note": "The whole force, spring and damping together, as a test machine measures it on a sample: the loop is the spring's line <m>kx</m> (dashed) opened out by the damping. The tilt is the stiffness (4 N at 10 mm), the width the loss (0.4 N): a lightly damped part draws a thin loop.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "VISCOUS",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 0.4,
+      "freq_hz": 3.0,
+      "tune": true,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": false,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "name": "Friction at resonance",
+      "note": "Friction alone, driven by 1 N at <m>f<sub>n</sub></m>. Friction takes at most <m>4F<sub>f</sub>X</m> a cycle, which grows only as <m>X</m>, while the force puts in <m>πFX</m>: since <m>F</m> = 1 N &gt; <m>4F<sub>f</sub>/π</m> = 0.4 N, the swing grows and grows, where the viscous ghost settles at 25 mm. Set the force below 0.4 N and friction holds it.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "COULOMB",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": true,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 0,
+      "predict": {
+        "prompt": "1 N at resonance, friction matched to the viscous damper at 10 mm. Where does friction's swing stop?",
+        "choices": [
+          "At 25 mm, as viscous does",
+          "Lower: friction holds it",
+          "It doesn't: it runs away"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "That's where viscous damping's loss, growing as X², catches the force's input. Friction's grows only as X, as the input does: it never catches up.",
+          "Friction holds the mass only under a force of 4F<sub>f</sub>/π = 0.4 N. At 1 N it can't.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Released against friction",
+      "note": "Plucked from 10 mm, beside the viscous ghost. The ghost's swing falls by the same fraction each cycle, <m>e<sup>−δ</sup></m> = 0.73, for ever. Friction's falls by the same amount, <m>4F<sub>f</sub>/k</m> = 3.1 mm, and stops dead after three cycles, 0.58 mm off center, where the spring can no longer beat the friction.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "COULOMB",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 10.0,
+      "drive": false,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 2,
+      "predict": {
+        "prompt": "Released from 10 mm against friction. How does its swing die away?",
+        "choices": [
+          "By the same fraction each cycle, for ever",
+          "By the same amount each cycle, then it stops",
+          "It doesn't die away"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "That's viscous damping, whose force shrinks with the motion. Friction's doesn't: it takes the same 4F<sub>f</sub>/k off each cycle.",
+          "",
+          "Friction takes 4F<sub>f</sub>/k = 3.1 mm off every cycle, until the spring can no longer beat it."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "A viscoelastic loss peak",
+      "note": "The Zener element: a spring <m>k<sub>0</sub></m> beside a spring <m>k<sub>1</sub></m> and a dashpot in series. Slowly the dashpot gives and only <m>k<sub>0</sub></m> = 364 N/m holds; fast it locks and <m>k<sub>0</sub> + k<sub>1</sub></m> = 444 N/m does. In between, at its relaxation frequency (here <m>f<sub>n</sub></m>), the loss factor peaks at 0.1 (the lower plot). Plucked, it rings down beside the viscous ghost almost as one: matched at <m>f<sub>n</sub></m>, they lose the same there. Rubber mounts and polymers behave like this.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "ZENER",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 10.0,
+      "drive": false,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 2,
+      "predict": {
+        "prompt": "A spring beside a spring and dashpot in series (Zener). Where is its loss factor largest?",
+        "choices": [
+          "At low frequency",
+          "At its relaxation frequency",
+          "It grows for ever with frequency"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Slowly, the dashpot gives and only the spring k<sub>0</sub> works: nothing is lost.",
+          "",
+          "Fast, the dashpot locks and the two springs work as one: nothing is lost then either. The loss peaks in between."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Relaxing well above resonance",
+      "note": "The Zener element's peak moved to <m>10f<sub>n</sub></m>. Below it, its loss grows in proportion to frequency, as a viscous damper's does: through the oscillator's band it is a viscous damper. It needs a stiffer arm for the same damping at <m>f<sub>n</sub></m>.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "ZENER",
+      "friction_mm": 10.0,
+      "relax": 10.0,
+      "ghost": true,
+      "x0_mm": 10.0,
+      "drive": false,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": false,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "name": "Hysteretic damping's stand-in, swept",
+      "note": "Hysteretic damping (<m>η</m> = 0.1) has no model in time that respects cause and effect, so the page runs its stand-in: a viscous damper with the same loss at the frequency it runs at, <m>c = ηk/Ω</m>, changed as the drive's frequency is. Swept, its points land on the hysteretic curve: over the viscous ghost's above <m>f<sub>n</sub></m>, where viscous damping's loss grows with the frequency, and under it below.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "model": "HYSTERETIC",
+      "friction_mm": 10.0,
+      "relax": 1.0,
+      "ghost": true,
+      "x0_mm": 0.0,
+      "drive": true,
+      "kind": 0,
+      "amplitude": 1.0,
+      "freq_hz": 3.0,
+      "tune": false,
+      "sweep": true,
+      "sweep_from": 0.33,
+      "sweep_to": 3.0,
+      "sweep_points": 15,
+      "damping_only": true,
+      "tab": 1,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "mass": "<p>The mass m. Drag the handle on the mass's corner to change it as it runs: added mass is caught at rest (the momentum kept), removed mass leaves at the mass's speed.</p>",
+    "stiffness": "<p>The spring's stiffness k: the force per meter of stretch. Drag the handle on the spring (up: stiffer) to change it as it runs.</p>",
+    "damping": "<p>The viscous damper's coefficient c: the force per m/s of velocity. Its critical value 2√(km) is the least that stops the oscillator overshooting. Drag the handle on the damper to change it. Under another damping law, the law is matched to this c at f<sub>n</sub>: the same energy a cycle there.</p>",
+    "drive": "<p>Switch the drive on or off (press again to stop). It joins in at the frequency and phase it has, the mass carrying on from where it is.</p>",
+    "kind": "<p><b>Force:</b> F sin Ωt on the mass.<br><b>Rotating unbalance:</b> a mass m<sub>e</sub> turning at radius e inside the machine, whose force m<sub>e</sub>eΩ² sin Ωt grows with the speed.</p>",
+    "amplitude": "<p>The force's amplitude F, or the unbalance m<sub>e</sub>e.</p>",
+    "freq": "<p>The drive's frequency Ω/2π. A change joins on with no jump in the force; the swing then settles to its new steady state, and a point lands on the Frequency response tab once it has.</p>",
+    "model": "<p>The damper's law, matched at f<sub>n</sub> to the damper c: viscous, c itself; hysteretic (by its stand-in in time, c = ηk/Ω at the frequency it runs at); Coulomb friction (matched at the amplitude X); or the viscoelastic Zener element. Change it as it runs.</p>",
+    "friction_mm": "<p>The amplitude X where friction is matched to c: F<sub>f</sub> = πcω<sub>n</sub>X/4.</p>",
+    "relax": "<p>Where the Zener element's loss factor peaks, as a multiple of f<sub>n</sub>.</p>",
+    "ghost": "<p>A viscous mass with the damper c, plucked and driven as this one is: drawn in gray beside it (a gray line on the time plot, a dashed outline on the mass, a dashed curve on the Frequency response).</p>",
+    "damping_only": "<p>Ticked, the loops are the damper's force alone. Untick it to add the spring's force kx, as a test machine measures a part: the loop then leans along the spring's dashed line, the lean the stiffness and the width the damping.</p>"
+  }
+}

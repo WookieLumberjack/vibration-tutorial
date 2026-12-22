@@ -10,6 +10,9 @@ rather than a copy kept by hand:
   widget colors. A view model names a color by its role (`style.role`: "force", "mass.0", "energy.kinetic"), and
   the port looks it up the same way.
 - `keys.json`: the app's keys (`links.KEYS`) and how macOS writes them (`links.MAC_KEYS`).
+- `<page>.json`, a page the port runs (`PORTED`): its Things to try (each trial's state as `core/plain.py` writes
+  it, its prediction's choices in the order they show, `Prediction.shown_order`, or `placement` marking a `Placement`) and its controls' tips. The texts
+  stay rich text (`<m>`, `<sub>`, …), which the port lays out itself.
 
 `scripts/export_native_data.py` writes them; `tests/test_native_data.py` fails while the files in the repo differ
 from what this makes, so a change to the course, a theme or the keys reaches the port in the same PR.
@@ -25,6 +28,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ..core.practice import Prediction
 from . import links, style
 
 FOLDER = Path(__file__).resolve().parents[3] / "native" / "data"  # in a checkout of the repo
@@ -69,9 +73,35 @@ def keys() -> dict[str, Any]:
     }
 
 
+def _trial(trial: Any) -> dict[str, Any]:
+    from ..core.plain import to_plain
+
+    out = to_plain(trial)
+    if isinstance(trial.predict, Prediction):
+        out["predict"]["order"] = list(trial.predict.shown_order())
+    elif trial.predict is not None:  # a Placement: answered by a line on a plot
+        out["predict"]["placement"] = True
+    return out
+
+
+def sdof_page() -> dict[str, Any]:
+    from . import sdof_trials
+
+    return {
+        "about": "The Single oscillator's Things to try and tips (course/sdof_trials.py), for the port. Written by "
+        "scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in sdof_trials.TRIALS],
+        "tips": sdof_trials.TIPS,
+    }
+
+
+PORTED = {"sdof_page.json": sdof_page}  # the pages the port runs, by file
+
+
 def texts() -> dict[str, str]:
     """Each file's name and its JSON text."""
     made = {"course.json": course(), "themes.json": themes(), "keys.json": keys()}
+    made.update({name: make() for name, make in PORTED.items()})
     return {name: json.dumps(data, indent=2, ensure_ascii=False) + "\n" for name, data in made.items()}
 
 
