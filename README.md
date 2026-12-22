@@ -52,6 +52,30 @@ uv run mypy           # type-check
 uvx pre-commit install  # run ruff and mypy before each commit
 ```
 
+### The Rust app, being ported
+
+The app is being ported to Rust, with an [egui](https://www.egui.rs/) interface
+([#689](https://github.com/WookieLumberjack/vibration-tutorial/issues/689) tracks it, page by page).
+Only the Single oscillator is ported so far; the other pages say "Not ported yet". There's no
+release build yet, so run it from source: it needs only the [Rust toolchain](https://rustup.rs/)
+(on macOS, also Xcode's command-line tools: `xcode-select --install`).
+
+```bash
+cd native
+cargo run --release -p vib-app   # build and launch it (the first build takes a few minutes)
+cargo test -p vib-app            # its tests, run headless
+```
+
+Its Notes button (F1) opens the page's notes in the browser, from a folder you export once:
+
+```bash
+uv run python scripts/export_notes.py notes     # from the repository's root
+cd native && VIB_NOTES=../notes cargo run --release -p vib-app
+```
+
+On Linux it needs the usual desktop libraries (X11 or Wayland, `libxkbcommon`). The
+[code layout](docs/code-layout.md) describes the crates.
+
 ## Contents
 
 The course runs through 11 groups of pages, in the order the app's tabs take them: each page uses only ideas from the pages before it.

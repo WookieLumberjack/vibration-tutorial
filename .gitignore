@@ -18,3 +18,5 @@ src/vib_tutorial/_native*.so
 src/vib_tutorial/_native*.pyd
 # scripts/mac_timings.py writes here
 /timings/
+# The notes exported for the egui app (README: The Rust app, being ported)
+/notes/
