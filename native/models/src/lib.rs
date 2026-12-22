@@ -8,7 +8,8 @@
 //! laws' panels `damping`), recorder (`recorder`, on `signals`' phasor fit), session (`sdof_session`), free-body
 //! diagram (`free_body`), grips (`grips`) and practice problems (`sdof_problems`, on `practice`); what the views are made of (`plot`'s curves, `numeric`'s NumPy and
 //! SciPy routines) and the numbers as the pages print them (`text`); and Rotor stability's
-//! asymmetric shaft (`rotor`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! rotors: the Jeffcott rotor with a massless shaft (`rotor_system`, its oil films `fluid_bearing`), its whirl
+//! modes, Campbell diagram, onset and presets (`rotor_modes`), and the asymmetric shaft's rotating frame (`rotor`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -21,6 +22,7 @@ pub mod arm_mass;
 pub mod chain;
 pub mod damping;
 pub mod damping_models;
+pub mod fluid_bearing;
 pub mod forcing;
 pub mod free_body;
 pub mod grips;
@@ -32,6 +34,8 @@ pub mod plot;
 pub mod practice;
 pub mod recorder;
 pub mod rotor;
+pub mod rotor_modes;
+pub mod rotor_system;
 pub mod sdof;
 pub mod sdof_problems;
 pub mod sdof_session;
