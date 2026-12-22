@@ -110,6 +110,35 @@ pub fn fixed(value: f64, decimals: usize) -> String {
     }
 }
 
+/// A number box's text, as the Python's `panels.NumberBox` shows it: `fixed` to its `decimals`, thousands separated
+/// from 10,000 (12,500 N/m).
+pub fn box_text(value: f64, decimals: usize) -> String {
+    let text = fixed(value, decimals);
+    if value.abs() < 1e4 {
+        return text;
+    }
+    let (whole, part) = text
+        .split_once('.')
+        .map_or((text.as_str(), None), |(w, p)| (w, Some(p)));
+    let (sign, digits) = whole.strip_prefix('-').map_or(("", whole), |d| ("-", d));
+    let mut grouped = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(c);
+    }
+    match part {
+        Some(p) => format!("{sign}{grouped}.{p}"),
+        None => format!("{sign}{grouped}"),
+    }
+}
+
+/// A number box's text read back: separators and a typographic minus taken (None: not a number).
+pub fn box_number(text: &str) -> Option<f64> {
+    text.trim().replace(',', "").replace('−', "-").parse().ok()
+}
+
 /// 20 log₁₀ of an amplitude ratio.
 pub fn db(ratio: f64) -> f64 {
     if ratio > 0.0 {
@@ -158,6 +187,20 @@ fn separate(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_box_shows_its_number_as_the_pythons_number_box() {
+        assert_eq!(box_text(1.0, 3), "1");
+        assert_eq!(box_text(0.25, 3), "0.25");
+        assert_eq!(box_text(3.0, 2), "3");
+        assert_eq!(box_text(0.0001, 6), "0.0001");
+        assert_eq!(box_text(12500.0, 1), "12,500");
+        assert_eq!(box_text(-1234567.5, 1), "-1,234,567.5");
+        assert_eq!(box_number("12,500"), Some(12500.0));
+        assert_eq!(box_number("−2.5"), Some(-2.5));
+        assert_eq!(box_number("kg"), None);
+    }
+
     use super::*;
 
     #[test]

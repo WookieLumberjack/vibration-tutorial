@@ -24,12 +24,14 @@ use vib_models::damping_models::Model;
 use vib_models::free_body::{Also, ArrowScale, FreeBody, one_mass};
 use vib_models::grips::Grip;
 use vib_models::live_mass::{DriveKind, F, Row, V, X, energy_view, ring_down};
+use vib_models::live_run::EnergyView;
 use vib_models::plot::Curve;
 use vib_models::sdof::{self, SdofTrial, TAB_ENERGY, TAB_FRF, TAB_LOOP, TAB_POLES, pole_drag, pole_pair, poles_view};
 use vib_models::sdof_session::{PEAK_SECONDS, SdofSession};
 use vib_models::stepping::Stepper;
-use vib_models::text::{fmt, fmt_with, number};
+use vib_models::text::{box_number, box_text, fmt, fmt_with, number};
 
+use crate::controls::action_toggle;
 use crate::data::ThemeData;
 use crate::drawn::{BodyView, Did, Paint, free_body};
 use crate::look::color;
@@ -203,7 +205,18 @@ impl SdofPage {
     }
 
     /// The live mass and the ghost to the controls: a live change (the motion carries on), the drive with it.
+    /// The state's numbers as the boxes hold them: a Qt box rounds whatever is set into it to its decimals, so the
+    /// Python runs a trial's, Tune's or a grip's value as rounded (Tune's 3.183 Hz, not 3.183099).
+    fn round_to_boxes(&mut self) {
+        let unbalance = self.state.kind == DriveKind::Unbalance;
+        for f in Field::ALL {
+            let (v, d) = (f.get(&mut self.state), f.decimals(unbalance) as i32);
+            *v = (*v * 10f64.powi(d)).round() / 10f64.powi(d);
+        }
+    }
+
     pub fn push(&mut self) {
+        self.round_to_boxes();
         let s = &self.state;
         let damper = (s.model != Model::Viscous).then(|| {
             format!(
@@ -224,7 +237,7 @@ impl SdofPage {
 
     pub fn tune(&mut self) {
         if let Ok(o) = self.state.oscillator() {
-            self.state.freq_hz = (o.natural_hz() * 1e6).round() / 1e6;
+            self.state.freq_hz = o.natural_hz(); // to the box's decimals, by `push`
             self.drive_changed(true);
         }
     }
@@ -251,6 +264,7 @@ impl SdofPage {
             state.freq_hz = t.drive_freq();
         }
         self.state = state;
+        self.round_to_boxes();
         let go = SdofTrial {
             x0_mm: t.x0_mm,
             sweep: t.sweep,
@@ -379,6 +393,8 @@ impl SdofPage {
                 .range(range.0..=range.1)
                 .speed(speed)
                 .max_decimals(digits)
+                .custom_formatter(move |v, _| box_text(v, digits))
+                .custom_parser(box_number)
                 .suffix(suffix),
         );
         let r = r.labelled_by(l.id);
@@ -388,7 +404,7 @@ impl SdofPage {
         changed
     }
 
-    fn controls(&mut self, ui: &mut egui::Ui) {
+    fn controls(&mut self, ui: &mut egui::Ui, force: Color32) {
         ui.strong("Oscillator");
         let tips: [String; 6] =
             ["mass", "stiffness", "damping", "model", "friction_mm", "relax"].map(|k| self.tip(k).to_string());
@@ -528,8 +544,7 @@ impl SdofPage {
                 self.tune();
             }
             let (off, on) = DRIVE_TEXTS[usize::from(unbalance)];
-            let text = if self.state.drive { on } else { off };
-            let r = ui.toggle_value(&mut self.state.drive, text);
+            let r = action_toggle(ui, &mut self.state.drive, off, on, force);
             drive |= r.changed();
             rich::tip(r, &tips[3]);
         });
@@ -539,6 +554,11 @@ impl SdofPage {
         ui.separator();
 
         let runs = self.trial_box.ui(ui, TRIALS_TIP);
+        self.act(runs);
+    }
+
+    /// What picking a trial asks of the page.
+    fn act(&mut self, runs: Vec<Run>) {
         for run in runs {
             match run {
                 Run::Trial(i) => {
@@ -581,8 +601,10 @@ impl SdofPage {
         if let Some(h) = live.held {
             peak = peak.max(h.abs());
         }
-        if self.running || scrubbed.is_some() {
-            self.body.fit(peak, scrubbed.is_some()); // only as it runs: a repaint at rest leaves it be
+        // as it runs; paused, at once to the swing at the scrub (the Python's Pause shows its scrub at the end,
+        // which fits it); a repaint at rest leaves it be
+        if self.running || self.scrub.is_some() {
+            self.body.fit(peak, !self.running);
         }
         let p = live.params;
         let also = Also {
@@ -625,7 +647,7 @@ impl SdofPage {
                     })
                     .inner;
                 ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                    free_body(ui, height, &fb, &self.labels, paint, paint("strong"))
+                    free_body(ui, height, &fb, &self.labels, paint)
                 });
                 did
             })
@@ -633,8 +655,8 @@ impl SdofPage {
         self.hand(did);
 
         ui.horizontal_wrapped(|ui| {
-            let l = ui.label("Speed");
-            egui::ComboBox::from_id_salt("speed")
+            ui.label("Speed:");
+            let speed = egui::ComboBox::from_id_salt("speed")
                 .selected_text(speed_text(SPEEDS[self.speed]))
                 .show_ui(ui, |ui| {
                     for (i, s) in SPEEDS.iter().enumerate() {
@@ -642,8 +664,9 @@ impl SdofPage {
                     }
                 })
                 .response
-                .labelled_by(l.id)
                 .on_hover_text("Simulated seconds per second.");
+            // named as the Python's box (its label has the colon)
+            speed.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Speed"));
             let clock = match &scrubbed {
                 Some(s) => s.clock.clone(),
                 None => format!("t = {} s", number(self.session.live.t(), 4)),
@@ -703,11 +726,12 @@ impl SdofPage {
         let guessed = self.trial_box.guessed;
         let lin = (false, false);
         let h = ((ui.available_height() - 140.0) * 0.62).clamp(110.0, 220.0);
-        let mut plot = still("strip", h, "Time (s)", "Displacement x (m)");
+        let mut plot = still(ui, "strip", h, "Time (s)", "Displacement x (m)");
         if let Some(span) = placing {
-            plot = plot.include_y(span.0).include_y(span.1);
+            plot = plot.with(|p| p.include_y(span.0).include_y(span.1));
         }
         let x_curve = Curve::new(t.clone(), xs);
+        let scrub_at = scrubbed.or(self.scrub);
         let response = plot.show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             if let Some((lo, hi)) = placing {
@@ -726,8 +750,8 @@ impl SdofPage {
                         .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
                 );
             }
-            if let Some(s) = scrubbed.or(self.scrub) {
-                p.vline(VLine::new("scrub", s).color(paint("strong")).width(1.5));
+            if let Some(s) = scrub_at {
+                p.vline(VLine::new("", s).color(paint("strong")).width(1.5));
             }
             if let Some(g) = self.trial_box.placing.or(guessed) {
                 p.hline(
@@ -739,8 +763,10 @@ impl SdofPage {
             }
             (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
         });
-        plots::named(&response.response, "Displacement against time");
         let r = rich::tip(response.response.clone(), STRIP_TIP);
+        if let Some(s) = scrub_at {
+            scrub_diamond(ui, &response.transform, s, paint("strong"));
+        }
         let (pointer, pressed) = response.inner;
         if pressed && let Some(at) = pointer {
             if self.trial_box.placing.is_some() {
@@ -753,9 +779,12 @@ impl SdofPage {
         }
         let _ = r;
         let force = Curve::new(t, fs);
-        let response = still("force", (h * 0.5).max(70.0), "Time (s)", "Drive f (N)").show(ui, |p| {
+        let response = still(ui, "force", (h * 0.5).max(70.0), "Time (s)", "Drive f (N)").show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             p.line(line("f", &force, paint("force"), 1.5, lin));
+            if let Some(s) = scrub_at {
+                p.vline(VLine::new("", s).color(paint("strong")).width(1.5));
+            }
             for m in &marks {
                 p.vline(
                     VLine::new("change", *m)
@@ -764,7 +793,9 @@ impl SdofPage {
                 );
             }
         });
-        plots::named(&response.response, "Drive force against time");
+        if let Some(s) = scrub_at {
+            scrub_diamond(ui, &response.transform, s, paint("strong"));
+        }
     }
 
     fn placement_span(&self) -> Option<(f64, f64)> {
@@ -855,29 +886,35 @@ impl SdofPage {
         let from = r.window_start(STRIP_SECONDS);
         let t: Vec<f64> = r.t.range(from..).copied().collect();
         let rows: Vec<Row> = r.rows.range(from..).copied().collect();
-        let Some(e) = energy_view(&t, &rows) else {
-            ui.label(RichText::new("Pluck the mass or drive it: where its energy goes shows here.").weak());
+        let e = energy_view(&t, &rows);
+        let empty = Vec::new();
+        let ys = |pick: fn(&EnergyView) -> &Vec<f64>| e.as_ref().map_or(&empty, pick);
+        // the Python's order, its legend's too
+        let curves = [
+            ("put in", ys(|e| &e.put_in), "force"),
+            ("taken out", ys(|e| &e.taken_out), "energy.dissipated"),
+            ("the changes", ys(|e| &e.changes), "energy.added"),
+            ("stored", ys(|e| &e.stored), "energy.stored"),
+        ];
+        let times = e.as_ref().map_or(&empty, |e| &e.t);
+        let response = still(ui, "energy", 200.0, "Time (s)", "Energy (J)")
+            .legend()
+            .show(ui, |p| {
+                for (name, y, role) in curves {
+                    p.line(line(
+                        name,
+                        &Curve::new(times.clone(), y.clone()),
+                        paint(role),
+                        2.0,
+                        (false, false),
+                    ));
+                }
+            });
+        rich::tip(response.response, ENERGY_TIP);
+        let Some(e) = e else {
+            ui.label("Start it, or pluck the mass, to see where the energy goes.");
             return;
         };
-        let curves = [
-            ("stored", &e.stored, "energy.stored"),
-            ("put in", &e.put_in, "force"),
-            ("taken out", &e.taken_out, "energy.dissipated"),
-            ("the changes", &e.changes, "energy.added"),
-        ];
-        let response = plots::legend(still("energy", 200.0, "Time (s)", "Energy (J)")).show(ui, |p| {
-            for (name, y, role) in curves {
-                p.line(line(
-                    name,
-                    &Curve::new(e.t.clone(), y.clone()),
-                    paint(role),
-                    2.0,
-                    (false, false),
-                ));
-            }
-        });
-        plots::named(&response.response, "Energy against time");
-        rich::tip(response.response, ENERGY_TIP);
         egui::Grid::new("ledger").num_columns(2).show(ui, |ui| {
             for row in e.rows.iter().filter(|r| r.value != 0.0 || r.name.starts_with("Stored")) {
                 ui.label(RichText::new(format!("■ {}", row.name)).color(paint(&row.role)));
@@ -891,8 +928,7 @@ impl SdofPage {
     fn frf_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         ui.horizontal_wrapped(|ui| {
             let mut sweeping = self.session.sweep.is_some();
-            let text = if sweeping { "Sweeping: click to stop" } else { "Sweep" };
-            let r = ui.toggle_value(&mut sweeping, text);
+            let r = action_toggle(ui, &mut sweeping, "Sweep", "Sweeping: click to stop", paint("force"));
             if r.changed() {
                 if sweeping {
                     self.start_sweep();
@@ -904,7 +940,13 @@ impl SdofPage {
             for (name, value, lo) in [("Sweep from", 0usize, 0.01), ("Sweep to", 1, 0.01)] {
                 ui.label(if value == 0 { "from" } else { "to" });
                 let v = if value == 0 { &mut self.state.sweep_from } else { &mut self.state.sweep_to };
-                let r = ui.add(egui::DragValue::new(v).range(lo..=100.0).speed(0.01).max_decimals(2).suffix(" × fₙ"));
+                let r = ui.add(egui::DragValue::new(v)
+                        .range(lo..=100.0)
+                        .speed(0.01)
+                        .max_decimals(2)
+                        .custom_formatter(|v, _| box_text(v, 2))
+                        .custom_parser(box_number)
+                        .suffix(" × fₙ"));
                 let r = r.on_hover_ui(|ui| {
                     rich::label(ui, SWEEP_TIP, false);
                 });
@@ -929,72 +971,68 @@ impl SdofPage {
             (v.y_span.0.log10(), v.y_span.1.log10()),
         );
         let fn_ = v.natural_hz.log10();
-        let response = plots::log_y(plots::log_x(still(
-            "magnitude",
-            150.0,
-            "Frequency (Hz)",
-            &v.amplification,
-        )))
-        .show(ui, |p| {
-            p.set_plot_bounds_x(lx.0..=lx.1);
-            p.set_plot_bounds_y(ly.0..=ly.1);
-            if let Some((a, b)) = v.band {
-                let (a, b) = (a.log10(), b.log10());
-                p.polygon(
-                    Polygon::new(
-                        "half-power band",
-                        PlotPoints::from(vec![[a, ly.0], [b, ly.0], [b, ly.1], [a, ly.1]]),
-                    )
-                    .fill_color(paint("fit").gamma_multiply(0.18))
-                    .stroke(egui::Stroke::new(1.0, paint("fit"))),
+        let response = still(ui, "magnitude", 150.0, "Frequency (Hz)", &v.amplification)
+            .logs(true, true)
+            .show(ui, |p| {
+                p.set_plot_bounds_x(lx.0..=lx.1);
+                p.set_plot_bounds_y(ly.0..=ly.1);
+                if let Some((a, b)) = v.band {
+                    let (a, b) = (a.log10(), b.log10());
+                    p.polygon(
+                        Polygon::new(
+                            "half-power band",
+                            PlotPoints::from(vec![[a, ly.0], [b, ly.0], [b, ly.1], [a, ly.1]]),
+                        )
+                        .fill_color(paint("fit").gamma_multiply(0.18))
+                        .stroke(egui::Stroke::new(1.0, paint("fit"))),
+                    );
+                }
+                p.vline(
+                    VLine::new("fn", fn_)
+                        .color(paint("muted"))
+                        .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
                 );
-            }
-            p.vline(
-                VLine::new("fn", fn_)
-                    .color(paint("muted"))
-                    .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
-            );
-            p.line(dashed("viscous ghost", &v.ghost, paint("grey"), 1.0, ll));
-            p.line(line("theory", &v.theory, paint("strong"), 1.5, ll));
-            p.points(dots("earlier", &v.earlier, paint("grey"), 3.0, false, ll));
-            p.line(line("joined", &v.joined, paint("mass.0"), 1.5, ll));
-            p.points(dots("points", &v.points, paint("mass.0"), 4.0, true, ll));
-            p.points(dots("drive", &v.drive, paint("force"), 6.0, false, ll));
-        });
-        plots::named(&response.response, "Amplification against frequency");
+                p.line(dashed("viscous ghost", &v.ghost, paint("grey"), 1.0, ll));
+                p.line(line("theory", &v.theory, paint("strong"), 1.5, ll));
+                p.points(dots("earlier", &v.earlier, paint("grey"), 3.0, false, ll));
+                p.line(line("joined", &v.joined, paint("mass.0"), 1.5, ll));
+                p.points(dots("points", &v.points, paint("mass.0"), 4.0, true, ll));
+                p.points(dots("drive", &v.drive, paint("force"), 6.0, false, ll));
+            });
         rich::tip(response.response, FRF_TIP);
         let lin_y = (true, false);
-        let response = plots::log_x(still("lag", 100.0, "Frequency (Hz)", "Lag (°)")).show(ui, |p| {
-            p.set_plot_bounds_x(lx.0..=lx.1);
-            p.set_plot_bounds_y(-9.0..=189.0);
-            p.vline(
-                VLine::new("fn", fn_)
-                    .color(paint("muted"))
-                    .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
-            );
-            p.line(line("theory", &v.theory_lag, paint("strong"), 1.5, lin_y));
-            p.points(dots("earlier", &v.earlier_lags, paint("grey"), 3.0, false, lin_y));
-            p.line(line("joined", &v.joined_lag, paint("mass.0"), 1.5, lin_y));
-            p.points(dots("points", &v.lags, paint("mass.0"), 4.0, true, lin_y));
-            p.points(dots("drive", &v.drive_lag, paint("force"), 6.0, false, lin_y));
-        });
-        plots::named(&response.response, "Lag against frequency");
+        let response = still(ui, "lag", 100.0, "Frequency (Hz)", "Lag (°)")
+            .logs(true, false)
+            .y_ticks(&[0.0, 45.0, 90.0, 135.0, 180.0])
+            .show(ui, |p| {
+                p.set_plot_bounds_x(lx.0..=lx.1);
+                p.set_plot_bounds_y(-9.0..=189.0);
+                p.vline(
+                    VLine::new("fn", fn_)
+                        .color(paint("muted"))
+                        .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                );
+                p.line(line("theory", &v.theory_lag, paint("strong"), 1.5, lin_y));
+                p.points(dots("earlier", &v.earlier_lags, paint("grey"), 3.0, false, lin_y));
+                p.line(line("joined", &v.joined_lag, paint("mass.0"), 1.5, lin_y));
+                p.points(dots("points", &v.lags, paint("mass.0"), 4.0, true, lin_y));
+                p.points(dots("drive", &v.drive_lag, paint("force"), 6.0, false, lin_y));
+            });
         rich::tip(response.response, FRF_TIP);
         let phasors = damping::phasors(&self.state, self.session.live.t()).unwrap_or_default();
         let turn = damping::turn(&self.state, self.session.live.t()).ok().flatten();
         let lin = (false, false);
         ui.columns(2, |cols| {
-            let response = still("nyquist", 140.0, "Re H (m/N)", "Im H (m/N)")
-                .data_aspect(1.0)
+            let response = still(&cols[0], "nyquist", 140.0, "Re H (m/N)", "Im H (m/N)")
+                .with(|p| p.data_aspect(1.0))
                 .show(&mut cols[0], |p| {
                     p.line(line("theory", &v.nyquist_theory, paint("strong"), 1.5, lin));
                     p.line(line("joined", &v.joined_nyquist, paint("mass.0"), 1.5, lin));
                     p.points(dots("points", &v.nyquist, paint("mass.0"), 4.0, true, lin));
                 });
-            plots::named(&response.response, "The response in the complex plane");
             rich::tip(response.response, FRF_TIP);
-            let response = still("phasors", 140.0, "Real (N)", "Imaginary (N)")
-                .data_aspect(1.0)
+            let response = still(&cols[1], "phasors", 140.0, "Real (N)", "Imaginary (N)")
+                .with(|p| p.data_aspect(1.0))
                 .show(&mut cols[1], |p| {
                     for ph in phasors.iter().filter(|ph| {
                         [ph.start.0, ph.start.1, ph.end.0, ph.end.1]
@@ -1014,7 +1052,6 @@ impl SdofPage {
                         p.line(line("lag", &t.arc, paint("grey"), 1.5, lin));
                     }
                 });
-            plots::named(&response.response, "The driving forces as phasors");
             rich::tip(response.response, PHASOR_TIP);
         });
         if let Some(t) = &turn {
@@ -1046,44 +1083,34 @@ impl SdofPage {
         );
         let lin = (false, false);
         if let Ok(l) = damping::loop_view(&self.state, &t, &x, &v, &f, period) {
-            let response =
-                plots::legend(still("loop", 190.0, "Displacement x (m)", &format!("{} (N)", l.axis))).show(ui, |p| {
-                    for (m, c) in &l.theory {
-                        p.line(line(sdof::short(*m), c, paint(law_role(*m)), 1.5, lin));
+            still(ui, "loop", 190.0, "Displacement x (m)", &format!("{} (N)", l.axis))
+                .legend()
+                .show(ui, |p| {
+                    // every law in the legend, drawn or not, as the Python's items
+                    let none = Curve::empty();
+                    for m in Model::ALL {
+                        let c = l.theory.iter().find(|(law, _)| *law == m).map_or(&none, |(_, c)| c);
+                        p.line(line(sdof::short(m), c, paint(law_role(m)), 1.5, lin));
                     }
-                    p.line(dashed("kx", &l.spring, paint("grey"), 1.0, lin));
-                    p.line(line("this run", &l.live, paint("mass.0"), 2.5, lin));
+                    p.line(dashed("", &l.spring, paint("grey"), 1.0, lin)); // kx: in no legend, as the Python's
+                    p.line(line("This run", &l.live, paint("mass.0"), 2.5, lin));
                 });
-            plots::named(&response.response, "The hysteresis loop");
             rich::label(ui, &l.note, true);
         }
         if let Ok(loss) = damping::loss_view(&self.state) {
             let ll = (true, true);
-            let response = plots::legend(plots::log_y(plots::log_x(still(
-                "loss",
-                130.0,
-                "Frequency / fₙ",
-                "Loss factor η",
-            ))))
-            .show(ui, |p| {
-                for (m, c) in &loss.loss {
-                    p.line(line(sdof::short(*m), c, paint(law_role(*m)), 1.5, ll));
-                }
-                if let Some(now) = loss.now {
-                    p.vline(VLine::new("the drive", now.log10()).color(paint("force")));
-                }
-            });
-            plots::named(&response.response, "Loss factor against frequency");
-            let lx = (true, false);
-            let response = plots::log_x(still("storage", 110.0, "Frequency / fₙ", "Storage K′/k")).show(ui, |p| {
-                for (m, c) in &loss.storage {
-                    p.line(line(sdof::short(*m), c, paint(law_role(*m)), 1.5, lx));
-                }
-                if let Some(now) = loss.now {
-                    p.vline(VLine::new("the drive", now.log10()).color(paint("force")));
-                }
-            });
-            plots::named(&response.response, "Storage stiffness against frequency");
+            still(ui, "loss", 130.0, "Frequency / fₙ", "Loss factor η")
+                .logs(true, true)
+                .legend()
+                .show(ui, |p| {
+                    for (m, c) in &loss.loss {
+                        p.line(line(sdof::short(*m), c, paint(law_role(*m)), 1.5, ll));
+                    }
+                    if let Some(now) = loss.now {
+                        // the drive: in no legend, as the Python's
+                        p.vline(VLine::new("", now.log10()).color(paint("force")));
+                    }
+                });
         }
     }
 
@@ -1100,8 +1127,8 @@ impl SdofPage {
                 .fold(1e-6_f64, |m, v| m.max(v.abs()));
         let range = self.pole_drag.map_or((-reach, 0.1 * reach, -reach, reach), |d| d.2);
         let lin = (false, false);
-        let response = still("poles", 200.0, "Real part (1/s)", "Imaginary part (rad/s)")
-            .data_aspect(1.0)
+        let response = still(ui, "poles", 200.0, "Real part (1/s)", "Imaginary part (rad/s)")
+            .with(|p| p.data_aspect(1.0))
             .show(ui, |plot| {
                 plot.set_plot_bounds_x(range.0..=range.1);
                 plot.set_plot_bounds_y(range.2..=range.3);
@@ -1111,9 +1138,10 @@ impl SdofPage {
                 plot.line(line("ωₙ", &pv.arc, paint("faint"), 1.0, lin));
                 plot.points(
                     Points::new("poles", plots::points(&pv.poles, false, false))
-                        .color(paint("mass.0"))
-                        .radius(6.0)
-                        .shape(egui_plot::MarkerShape::Cross),
+                        .color(paint("force"))
+                        .radius(7.0) // the Python's DragPoint, 14 px across
+                        .filled(true)
+                        .shape(egui_plot::MarkerShape::Circle),
                 );
                 let r = plot.response();
                 let screen = |i: usize| plot.screen_from_plot(egui_plot::PlotPoint::new(pv.poles.x[i], pv.poles.y[i]));
@@ -1129,7 +1157,6 @@ impl SdofPage {
                     near,
                 )
             });
-        plots::named(&response.response, "The poles in the complex plane");
         rich::tip(response.response.clone(), POLES_TIP);
         let (at, started, dragged, stopped, clicked, near) = response.inner;
         if started && let Some(i) = near {
@@ -1158,13 +1185,12 @@ impl SdofPage {
         if let Ok(o) = self.state.oscillator() {
             let curve = sdof::phase_plane(&r.column(X, from), &r.column(V, from), o.omega_n());
             let now = Curve::point(self.session.live.x(), self.session.live.v() / o.omega_n());
-            let response = still("plane", 190.0, "Displacement (m)", "Velocity / ωₙ (m)")
-                .data_aspect(1.0)
+            let response = still(ui, "plane", 190.0, "Displacement (m)", "Velocity / ωₙ (m)")
+                .with(|p| p.data_aspect(1.0))
                 .show(ui, |p| {
                     p.line(line("path", &curve, paint("mass.0"), 1.5, lin));
                     p.points(dots("now", &now, paint("mass.0"), 5.0, true, lin));
                 });
-            plots::named(&response.response, "The phase plane");
             rich::tip(response.response, PLANE_TIP);
         }
     }
@@ -1186,6 +1212,27 @@ fn speed_text(s: f64) -> String {
     format!("{}×", number(s, 3))
 }
 
+/// The scrub's diamond, at the top of its line at time `s`, to take it by, as the Python's `Scrub`: painted over the
+/// plot, not a point in it, which would widen its range.
+fn scrub_diamond(ui: &egui::Ui, transform: &egui_plot::PlotTransform, s: f64, color: Color32) {
+    let frame = transform.frame();
+    let x = transform.position_from_point_x(s);
+    if !(frame.left()..=frame.right()).contains(&x) {
+        return;
+    }
+    let (y, r) = (frame.top() + 7.0, 6.0);
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![
+            egui::pos2(x, y - r),
+            egui::pos2(x + r, y),
+            egui::pos2(x, y + r),
+            egui::pos2(x - r, y),
+        ],
+        color,
+        egui::Stroke::NONE,
+    ));
+}
+
 fn accessible(r: &egui::Response, name: &str) {
     let name = name.to_string();
     r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
@@ -1204,6 +1251,26 @@ enum Field {
 }
 
 impl Field {
+    const ALL: [Field; 7] = [
+        Field::Mass,
+        Field::Stiffness,
+        Field::Damping,
+        Field::FrictionMm,
+        Field::Relax,
+        Field::Amplitude,
+        Field::Freq,
+    ];
+
+    /// Its box's decimals, the Python's.
+    fn decimals(self, unbalance: bool) -> usize {
+        match self {
+            Field::Stiffness | Field::FrictionMm => 2,
+            Field::Amplitude if unbalance => 6,
+            Field::Amplitude => 4,
+            _ => 3,
+        }
+    }
+
     fn named(name: &str) -> Self {
         match name {
             "mass" => Field::Mass,
@@ -1236,11 +1303,17 @@ impl Page for SdofPage {
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
-        self.scrub = if on { None } else { Some(self.session.live.t()) };
+        // paused after it ran, the scrub at the end (at rest at t = 0 there's nothing to scrub)
+        let t = self.session.live.t();
+        self.scrub = (!on && t > 0.0).then_some(t);
     }
 
     fn has_defaults(&self) -> bool {
         true
+    }
+
+    fn started(&self) -> bool {
+        self.session.live.t() > 0.0
     }
 
     fn trial_names(&self) -> Vec<String> {
@@ -1251,6 +1324,11 @@ impl Page for SdofPage {
         let t = self.trials[i].clone();
         self.apply_trial(&t);
         self.trial_box.show_note(i);
+    }
+
+    fn step_trial(&mut self, by: i32) {
+        let run = self.trial_box.step(by);
+        self.act(run.into_iter().collect());
     }
 
     fn tab_names(&self) -> Vec<String> {
@@ -1310,7 +1388,7 @@ impl Page for SdofPage {
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
-                    .show(ui, |ui| self.controls(ui));
+                    .show(ui, |ui| self.controls(ui, paint("force")));
             });
         egui::Panel::right("sdof tabs")
             .resizable(true)
