@@ -42,6 +42,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from ..core import identification as ident
 from ..core import rotor_fits as rf
 from ..core import rotor_measurements as rm
 from ..core import rotor_swept_fit as sf
@@ -516,6 +517,8 @@ class FitRow:
     zeta: float
     rpm_error: float  # share, NaN for the exact row or a miss
     zeta_error: float
+    orders: int = 0  # LSCF: how many orders its pole held its frequency over (0: not LSCF's)
+    damped: int = 0  # LSCF: how many of its column's poles held their damping too (the leg's reading has the most)
 
 
 Pick = tuple[str, int, int]  # a pole picked on the stabilization diagram: its leg (Stage's value), order, index
@@ -525,7 +528,7 @@ Pick = tuple[str, int, int]  # a pole picked on the stabilization diagram: its l
 class StabPoint:
     rpm: float
     order: int
-    status: str  # "new", "frequency" (its frequency stayed put from the order below) or "stable" (and its damping)
+    status: str  # "new", "frequency" (stable in frequency against the order below) or "stable" (and in damping)
     zeta: float
     leg: str  # the leg whose fit it's from (Stage's value)
     index: int  # its index among its order's poles: a pick is (leg, order, index)
@@ -557,7 +560,7 @@ NOTES = {
     "no climb": "the phase doesn't climb here",
     "flat": "the phase barely climbs: no critical this sensor sees",
     "no circle": "no circle to fit: the half-power values kept",
-    "unstable": "no pole stayed put: pick poles on the diagram",
+    "unstable": "no pole held its frequency over enough orders: pick poles on the diagram",
     "no start": "nothing to start from: no fit found a mode in the band",
     "failed": "the search didn't settle",
 }
@@ -731,6 +734,25 @@ def fit_from(data: FitData, state: MeasureState, picks: list[Pick] | None = None
         legs_found: list[rf.Found] = []
         for stage, p, _ in data.legs:
             f = rf.fit(p, state.method, group, lo, hi, leg_picks(picks, stage) if first else None)
+            if state.method is rf.Method.LSCF:  # every mode used, the steadiest first: the leg's reading
+                if first:
+                    add_stab(stage, f)
+                if f.curve is not None:
+                    for k in ks if first else group:
+                        fits.append(
+                            Curve(f"{labels[k]}, {stage.value.lower()}, {FIT_NAMES[state.method]}", "fit",
+                                  stage is Stage.DOWN, *_column(f.curve, k))
+                        )  # fmt: skip
+                notes += [NOTES.get(n, n) for n in f.notes]
+                used = sorted(zip(f.found, f.spans, f.damped, strict=True), key=lambda t: (-t[2], -t[1]))
+                if used:
+                    legs_found.append(used[0][0])
+                for j, (x, span, damped) in enumerate(used if first else used[:1]):  # only the reading compared
+                    row = _row(who, stage.value, x, _matched(x, data.criticals) if j == 0 else None, span)
+                    rows.append(dataclasses.replace(row, damped=damped))
+                if not used:
+                    rows.append(_row(who, stage.value, None, target))
+                continue
             notes += [NOTES.get(n, n) for n in f.notes]
             if f.curve is not None and (first or not together):
                 for k in ks if together else group:
@@ -814,12 +836,19 @@ def _column(curve: tuple[np.ndarray, np.ndarray], k: int) -> tuple[np.ndarray, n
     return curve[0], curve[1][:, k]
 
 
-def _row(who: str, leg: str, f: rf.Found | None, target) -> FitRow:
+def _row(who: str, leg: str, f: rf.Found | None, target, orders: int = 0) -> FitRow:
     if f is None:
-        return FitRow(who, leg, math.nan, math.nan, math.nan, math.nan)
+        return FitRow(who, leg, math.nan, math.nan, math.nan, math.nan, orders)
     if target is None:
-        return FitRow(who, leg, f.rpm, f.zeta, math.nan, math.nan)
-    return FitRow(who, leg, f.rpm, f.zeta, f.rpm / target.rpm - 1, f.zeta / target.zeta - 1)
+        return FitRow(who, leg, f.rpm, f.zeta, math.nan, math.nan, orders)
+    return FitRow(who, leg, f.rpm, f.zeta, f.rpm / target.rpm - 1, f.zeta / target.zeta - 1, orders)
+
+
+def _matched(f: rf.Found, criticals: tuple[Critical, ...]) -> Critical | None:
+    """The exact critical nearest a found mode, within `identification.MATCH_FREQ` of it (None: no mode of the
+    rotor's there, a computational one)."""
+    near = min(criticals, key=lambda c: abs(c.rpm - f.rpm), default=None)
+    return near if near is not None and abs(near.rpm / f.rpm - 1) <= ident.MATCH_FREQ else None
 
 
 # ------------------------------------------------------------------ the MAC

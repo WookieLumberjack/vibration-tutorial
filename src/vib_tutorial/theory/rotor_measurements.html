@@ -190,7 +190,10 @@ added to every vector only moves the circle, so runout leaves it alone.</li>
 to one sensor or to all at once, its poles <m>λ</m> picked from a stabilization diagram. A forward-turning force
 makes the residues at <m>λ</m> and at <m>λ̄</m> differ, so the page fits complex numerators and residues for each:
 the real ones of a chain's FRF would bias the poles. A run's vectors aren't a fixed system's (the run lags, the
-filter lags), so a pole may not stay put from order to order; then pick one on the diagram.</li>
+filter lags), so a pole wanders from order to order. The fit takes each column of poles stable in frequency over
+five orders or more, and lists every mode it used. The leg's reading is the column with the most poles stable in
+damping too, as a tester picks: a computational mode can stack as long a column in frequency, but its damping
+doesn't hold. Pick a pole on the diagram to choose for yourself.</li>
 </ul>
 <p>LSCF is one of a family of least-squares fits that find many modes at once. The <b>least-squares complex
 exponential</b> (LSCE, <cite>brown-lsce</cite>) fits the impulse responses, the FRFs' inverse transforms, in time,
