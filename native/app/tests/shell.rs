@@ -144,6 +144,28 @@ impl Page for Moving {
 }
 
 #[test]
+fn pages_folds_the_course_list_away_and_back() {
+    let mut h = harness(None, quiet());
+    let groups = data::course();
+    let named = |h: &Harness<'_, Shell>, text: &str| h.query_all_by_label(text).count();
+    let first = format!("{}: {}", groups[0].name, groups[0].pages[0].title);
+    assert_eq!(named(&h, &groups[1].name), 1, "the list shows at first");
+    assert_eq!(named(&h, &first), 0);
+    h.get_by_label("Pages").click();
+    h.run();
+    assert_eq!(named(&h, &groups[1].name), 0, "the list folded away");
+    h.get_by_label(&first);
+    // The keys still move through the course, and the run bar follows.
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageDown);
+    h.run();
+    h.get_by_label(&format!("{}: {}", groups[0].name, groups[0].pages[1].title));
+    h.get_by_label("Pages").click();
+    h.run();
+    assert_eq!(named(&h, &groups[1].name), 1, "the list back");
+    assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
+}
+
+#[test]
 fn the_run_bar_drives_a_pages_motion_and_a_placeholder_has_none() {
     let mut h = harness(None, quiet());
     let second = data::course()[0].pages[1].attr.clone(); // not ported yet: no motion
