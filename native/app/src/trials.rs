@@ -222,6 +222,13 @@ impl TrialBox {
     }
 
     /// Back as it opened (Defaults, a new setup from elsewhere).
+    /// Back at the prompt, as Defaults leaves it: nothing picked, asked or noted. What the reader has played
+    /// and tried is kept.
+    pub fn unpick(&mut self) {
+        self.clear();
+        self.picked = None;
+    }
+
     pub fn clear(&mut self) {
         self.note.clear();
         self.verdict.clear();

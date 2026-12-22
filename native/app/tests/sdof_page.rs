@@ -229,3 +229,31 @@ fn every_trials_and_tips_text_has_its_glyphs() {
     });
     h.run();
 }
+
+#[test]
+fn defaults_put_the_page_back_as_it_opened() {
+    let mut h = harness();
+    let opening = h.state().state.clone();
+    let page = h.state_mut();
+    // Handled and changed every way: a trial run, a law and the mass changed, a tab picked, the run on.
+    let unbalance = trial(page, "A rotating unbalance");
+    if let Some(Run::Trial(i)) = page.trial_box.pick(unbalance) {
+        page.apply_trial(&page.trials[i].clone());
+    }
+    page.state.model = Model::Hysteretic;
+    page.state.mass = 2.5;
+    page.state.tab = TAB_FRF;
+    page.changed();
+    page.set_running(true);
+    page.frame(0.5);
+    assert_ne!(page.state, opening);
+    page.defaults();
+    h.run();
+    let page = h.state();
+    let mut expected = opening;
+    expected.tab = TAB_FRF;
+    assert_eq!(page.state, expected, "the controls back, the tab kept");
+    assert!(!page.running(), "at rest, waiting for Start");
+    assert_eq!(page.session.live.t(), 0.0);
+    assert_eq!(page.trial_box.picked, None, "Things to try back at the prompt");
+}

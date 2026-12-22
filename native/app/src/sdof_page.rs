@@ -136,6 +136,7 @@ type PoleDrag = (usize, c64, (f64, f64, f64, f64));
 pub struct SdofPage {
     pub session: SdofSession,
     pub state: SdofTrial, // the controls' values: what Defaults and a practice spec would read
+    opening: SdofTrial,   // the controls as the page opened, which Defaults puts back
     pub trials: Vec<SdofTrial>,
     pub trial_box: TrialBox,
     tips: HashMap<String, String>,
@@ -172,6 +173,7 @@ impl SdofPage {
         let mut page = Self {
             session: SdofSession::new().expect("the default oscillator"),
             state: SdofTrial::default(),
+            opening: SdofTrial::default(),
             trials,
             trial_box,
             tips,
@@ -188,6 +190,7 @@ impl SdofPage {
             error: None,
         };
         page.push();
+        page.opening = page.state.clone();
         page
     }
 
@@ -1233,6 +1236,21 @@ impl Page for SdofPage {
     fn set_running(&mut self, on: bool) {
         self.running = on;
         self.scrub = if on { None } else { Some(self.session.live.t()) };
+    }
+
+    fn has_defaults(&self) -> bool {
+        true
+    }
+
+    fn defaults(&mut self) {
+        let setup = SdofTrial {
+            tab: self.state.tab,
+            ..self.opening.clone()
+        };
+        self.pole_drag = None;
+        self.error = None;
+        self.apply_trial(&setup);
+        self.trial_box.unpick();
     }
 
     fn reset(&mut self) {

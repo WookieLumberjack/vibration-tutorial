@@ -470,7 +470,7 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   out of date.
 - **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the shell the ported pages run in: the course's pages
   down the left in their groups, the run bar (Pages, which folds that list away; Previous, n / N, Next; Start/Pause
-  and Reset; the theme; the keys; the notes, opened in the browser from `scripts/export_notes.py`'s folder), and the page. A page is a `page::Page`;
+  and Reset; Defaults, the page as it opened (Ctrl+R); the theme; the keys; the notes, opened in the browser from `scripts/export_notes.py`'s folder), and the page. A page is a `page::Page`;
   until it's ported, an `Unported` placeholder. Ported: the Single oscillator (`sdof_page.rs`, on `vib-models`'
   session and views), drawn with `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot, held
   still), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
