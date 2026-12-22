@@ -12,8 +12,11 @@ isn't finite spelled `"nan"`, `"inf"` or `"-inf"`: JSON has none, and Rust's ser
 The cases:
 
 - `sdof`: the readiness views (`tests/readiness/sdof.py`) on the page's opening state and on a trial of each
-  damping law and drive (`SDOF_TRIALS`); two live runs' records (`view_models/live_mass.py`): plucked, the spring
-  stiffened while it rings, then driven; and plucked against friction (stick–slip).
+  damping law and drive (`SDOF_TRIALS`); three live runs' records (`view_models/live_mass.py`): plucked, the spring
+  stiffened while it rings, then driven; plucked against friction (stick–slip); and with a Zener arm, its spring
+  changed, the arm taken away and put back while it rings, then driven; and the damping laws matched at f_n
+  (`core/damping_models.Matched`) on two oscillators: the matched values, and each law's dynamic stiffness, loss
+  factor, energy a cycle, loop, receptance and free decay.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -35,11 +38,13 @@ from __future__ import annotations
 
 import importlib.util
 import math
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from vib_tutorial.core.damping_models import Matched
 from vib_tutorial.core.plain import to_plain
 
 GOLDEN = Path(__file__).parent / "golden"
@@ -51,6 +56,7 @@ SDOF_TRIALS = (  # one trial of each law and drive beside the opening state's vi
     "A viscoelastic loss peak",
     "Hysteretic damping's stand-in, swept",
 )
+LAWS_ON = (Matched(), Matched(2.0, 900.0, 0.12, 0.004, 2.5))  # the damping laws' oscillators
 RTOL = 1e-6
 MAC_MIN = 1 - 1e-6
 # Fields not compared. At standstill an asymmetric shaft's modes come in pairs whose forward/backward split is
@@ -146,7 +152,76 @@ def sdof() -> dict:
         "inputs": {"params": plain(rough), "steps": [{"hold": 0.03}, "let_go", {"advance": frame, "frames": 90}]},
         "outputs": record(live),
     }
+
+    k0, k1, tau = Matched().zener()
+    arm = Params(stiffness=k0, damping=0.0, arm_stiffness=k1, arm_damping=k1 * tau)
+    steps: list[Any] = [
+        {"hold": 0.02},
+        "let_go",
+        {"advance": frame, "frames": 60},
+        {"set_params": replace(arm, stiffness=1.5 * k0, mass=1.3)},  # the spring's change at the arm's stretch
+        {"advance": frame, "frames": 60},
+        {"set_params": Params(mass=0.8)},  # the arm taken away mid-swing
+        {"advance": frame, "frames": 30},
+        {"set_params": arm},  # and put back, relaxed
+        {"set_drive": drive},
+        {"advance": frame, "frames": 90},
+    ]
+    live = _run(LiveMass(arm), steps)
+    cases["live run, Zener"] = {
+        "inputs": {"params": plain(arm), "steps": plain(steps)},
+        "outputs": {**record(live), "edits": plain(live.edits)},
+    }
+    cases["matched laws"] = {"inputs": {"oscillators": plain(LAWS_ON)}, "outputs": [_laws(m) for m in LAWS_ON]}
     return {"about": "the Single oscillator (sdof_page)", "cases": cases}
+
+
+def _run(live, steps: list) -> Any:
+    """A live mass taken through `steps` (as `sdof`'s cases spell them)."""
+    for step in steps:
+        if step == "let_go":
+            live.let_go()
+        elif "hold" in step:
+            live.hold(step["hold"])
+        elif "set_params" in step:
+            live.set_params(step["set_params"])
+        elif "set_drive" in step:
+            live.set_drive(step["set_drive"])
+        else:
+            for _ in range(step["frames"]):
+                live.advance(step["advance"])
+    return live
+
+
+def _laws(m) -> dict:
+    """Each damping law on the matched oscillator `m`: what `native/models`' damping_models is held to."""
+    from vib_tutorial.core.damping_models import MODELS, coulomb_stop
+
+    omega = m.omega_n * np.geomspace(0.1, 10.0, 25)
+    freqs = m.natural_hz * np.geomspace(0.2, 5.0, 24)  # an even count: not f_n itself, where friction's is infinite
+    t = np.linspace(0.0, 3.0, 301)
+    k0, k1, tau = m.zener()
+    out: dict[str, Any] = {
+        "c": m.c,
+        "eta": m.eta,
+        "friction": m.friction,
+        "zener": [k0, k1, tau],
+        "omega": omega,
+        "freqs": freqs,
+        "t": t,
+        "coulomb_stop": list(coulomb_stop(m.stiffness, m.friction, 3.0 * m.amplitude)),
+    }
+    for model in MODELS:
+        x, force, damping = m.loop(model, m.omega_n, points=60)
+        out[model.value] = {
+            "dynamic_stiffness": m.dynamic_stiffness(model, omega),
+            "loss_factor": m.loss_factor(model, omega),
+            "energy_per_cycle": m.energy_per_cycle(model, omega),
+            "loop": {"x": x, "force": force, "damping": damping},
+            "receptance": m.receptance(model, freqs, 1.5),
+            "free_decay": m.free_decay(model, 2.0 * m.amplitude, t),
+        }
+    return plain(out)
 
 
 # ------------------------------------------------------------------ the asymmetric shaft

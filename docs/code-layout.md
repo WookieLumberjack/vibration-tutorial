@@ -478,8 +478,8 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
 - **The models crate.** `native/models/` (`vib-models`, plain Rust on faer and the kernels, #689) is the egui port's
   core: models a Rust or WebAssembly front end runs whole. So far: the chain, its input and the step clock
   (`core/model.py`, `forcing.py`, `stepping.py`), the chain stepped with its energy ledger and live changes
-  (`core/simulator.py`), the Single oscillator's live mass (`view_models/live_mass.py`, without the Zener arm yet),
-  and the asymmetric shaft's rotating frame (its state matrix, growth rate and onset). The Python stays the
+  (`core/simulator.py`), the Single oscillator's damping laws matched at f<sub>n</sub> (`core/damping_models.py`),
+  its mass with a Zener arm (`core/arm_mass.py`) and its live mass (`view_models/live_mass.py`), and the asymmetric shaft's rotating frame (its state matrix, growth rate and onset). The Python stays the
   reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 

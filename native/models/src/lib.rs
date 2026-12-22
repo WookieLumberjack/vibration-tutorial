@@ -3,7 +3,8 @@
 //! The kernels crate (`native/kernels`) holds hot loops the Python app calls; this one holds models a front end
 //! other than Qt runs whole, building on them: the chain (`chain`), its input (`forcing`), the step clock
 //! (`stepping`), the chain stepped with its energy ledger and live changes (`simulator`), the Single oscillator's
-//! live mass (`live_mass`), and Rotor stability's asymmetric shaft (`rotor`). It needs faer for a general real
+//! damping laws matched at f_n (`damping_models`), its mass with a Zener arm (`arm_mass`) and its live mass
+//! (`live_mass`), and Rotor stability's asymmetric shaft (`rotor`). It needs faer for a general real
 //! matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -12,7 +13,9 @@
 //! Working on it: no Python, no I/O, nothing that doesn't build for wasm32-unknown-unknown (CI builds
 //! `examples/size.rs` there and holds it to a size budget). Name each model after the Python it mirrors.
 
+pub mod arm_mass;
 pub mod chain;
+pub mod damping_models;
 pub mod forcing;
 pub mod live_mass;
 pub mod rotor;
