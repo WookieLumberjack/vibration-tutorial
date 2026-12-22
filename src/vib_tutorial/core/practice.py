@@ -174,7 +174,10 @@ class Problem:
 
     def question(self, seed: int | None = None) -> Question:
         """A fresh question; a choice's options are shuffled (`make` may list the right one anywhere)."""
-        rng = np.random.default_rng(seed)
+        return self.ask(np.random.default_rng(seed))
+
+    def ask(self, rng: np.random.Generator) -> Question:
+        """`question`, drawing from `rng` (`tests/golden.py` records the draws, which the egui port replays)."""
         q = self.make(rng)
         if not q.is_choice:
             return q

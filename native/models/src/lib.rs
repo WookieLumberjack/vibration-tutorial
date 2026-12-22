@@ -6,7 +6,7 @@
 //! closed forms (`oscillator`), its damping laws matched at f_n (`damping_models`), its mass with a Zener arm
 //! (`arm_mass`), its live mass (`live_mass`, its energy books on `live_run`'s), its state and panels (`sdof`, the
 //! laws' panels `damping`), recorder (`recorder`, on `signals`' phasor fit), session (`sdof_session`), free-body
-//! diagram (`free_body`) and grips (`grips`); what the views are made of (`plot`'s curves, `numeric`'s NumPy and
+//! diagram (`free_body`), grips (`grips`) and practice problems (`sdof_problems`, on `practice`); what the views are made of (`plot`'s curves, `numeric`'s NumPy and
 //! SciPy routines) and the numbers as the pages print them (`text`); and Rotor stability's
 //! asymmetric shaft (`rotor`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
@@ -29,9 +29,11 @@ pub mod live_run;
 pub mod numeric;
 pub mod oscillator;
 pub mod plot;
+pub mod practice;
 pub mod recorder;
 pub mod rotor;
 pub mod sdof;
+pub mod sdof_problems;
 pub mod sdof_session;
 pub mod signals;
 pub mod simulator;

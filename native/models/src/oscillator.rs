@@ -180,6 +180,26 @@ impl Oscillator {
         f
     }
 
+    /// How long a release from rest takes to stay within `band` of where it was let go (inf with no damping):
+    /// the last time |x| leaves the band, sampled over the decay and refined by `brentq` (`sdof.settling_time`).
+    pub fn settling_time(&self, band: f64) -> f64 {
+        const POINTS: usize = 20000;
+        if self.damping == 0.0 {
+            return f64::INFINITY;
+        }
+        let span = self.time_constant() * ((1.0 / band).ln() + 5.0) + 2.0 * self.period();
+        let t = crate::damping_models::linspace(0.0, span, POINTS);
+        let (x, _) = self.free_response(1.0, 0.0, &t);
+        let Some(i) = x.iter().rposition(|x| x.abs() > band) else {
+            return 0.0;
+        };
+        if i + 1 == t.len() {
+            return f64::INFINITY;
+        }
+        let off = |s: f64| self.free_response(1.0, 0.0, &[s]).0[0].abs() - band;
+        crate::numeric::brentq(off, t[i], t[i + 1]).expect("|x| leaves the band between the samples")
+    }
+
     /// (x, v) of the free motion from x(0) = x0, x'(0) = v0, in closed form for every damping.
     pub fn free_response(&self, x0: f64, v0: f64, t: &[f64]) -> (Vec<f64>, Vec<f64>) {
         let (wn, z) = (self.omega_n(), self.zeta());

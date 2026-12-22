@@ -93,6 +93,76 @@ fn sign(v: f64) -> i8 {
     }
 }
 
+/// A root of `f` between `a` and `b`, where its signs differ (`scipy.optimize.brentq`, ported from its C with
+/// its defaults: xtol 2e-12, rtol 4ε, 100 iterations). None if the signs don't differ.
+pub fn brentq(f: impl Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
+    const XTOL: f64 = 2e-12;
+    const RTOL: f64 = 4.0 * f64::EPSILON;
+    let (mut xpre, mut xcur) = (a, b);
+    let (mut xblk, mut fblk, mut spre, mut scur) = (0.0, 0.0, 0.0, 0.0);
+    let (mut fpre, mut fcur) = (f(xpre), f(xcur));
+    if fpre == 0.0 {
+        return Some(xpre);
+    }
+    if fcur == 0.0 {
+        return Some(xcur);
+    }
+    if fpre.is_sign_negative() == fcur.is_sign_negative() {
+        return None;
+    }
+    for _ in 0..100 {
+        if fpre != 0.0 && fcur != 0.0 && fpre.is_sign_negative() != fcur.is_sign_negative() {
+            xblk = xpre;
+            fblk = fpre;
+            spre = xcur - xpre;
+            scur = spre;
+        }
+        if fblk.abs() < fcur.abs() {
+            xpre = xcur;
+            xcur = xblk;
+            xblk = xpre;
+            fpre = fcur;
+            fcur = fblk;
+            fblk = fpre;
+        }
+        let delta = (XTOL + RTOL * xcur.abs()) / 2.0;
+        let sbis = (xblk - xcur) / 2.0;
+        if fcur == 0.0 || sbis.abs() < delta {
+            return Some(xcur);
+        }
+        if spre.abs() > delta && fcur.abs() < fpre.abs() {
+            let stry = if xpre == xblk {
+                -fcur * (xcur - xpre) / (fcur - fpre) // interpolate
+            } else {
+                let dpre = (fpre - fcur) / (xpre - xcur); // extrapolate
+                let dblk = (fblk - fcur) / (xblk - xcur);
+                -fcur * (fblk * dblk - fpre * dpre) / (dblk * dpre * (fblk - fpre))
+            };
+            if 2.0 * stry.abs() < spre.abs().min(3.0 * sbis.abs() - delta) {
+                spre = scur; // good short step
+                scur = stry;
+            } else {
+                spre = sbis; // bisect
+                scur = sbis;
+            }
+        } else {
+            spre = sbis;
+            scur = sbis;
+        }
+        xpre = xcur;
+        fpre = fcur;
+        xcur += if scur.abs() > delta {
+            scur
+        } else if sbis > 0.0 {
+            delta
+        } else {
+            -delta
+        };
+        fcur = f(xcur);
+    }
+    Some(xcur)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
