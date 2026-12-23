@@ -3,7 +3,7 @@
 //! Start; only the reader and the page's own trials start it.
 //!
 //! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`), Vibration isolation
-//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`) and Rotor stability (`stability_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`) and Rotor stability (`stability_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use std::any::Any;
 
@@ -121,7 +121,7 @@ impl Page for Unported {
 }
 
 /// The pages ported, by attribute: those `make` builds.
-pub const PORTED: [&str; 17] = [
+pub const PORTED: [&str; 18] = [
     "sdof_page",
     "pendulum_page",
     "isolation_page",
@@ -139,6 +139,7 @@ pub const PORTED: [&str; 17] = [
     "integration_page",
     "continuum_page",
     "frame_page",
+    "signals_page",
 ];
 
 /// The page that runs for `info`: its port, once it has one.
@@ -161,6 +162,7 @@ pub fn make(info: &PageInfo) -> Box<dyn Page> {
         "integration_page" => Box::new(crate::integration_page::IntegrationPage::new()),
         "continuum_page" => Box::new(crate::continuum_page::ContinuumPage::new()),
         "frame_page" => Box::new(crate::frame_page::FramePage::new()),
+        "signals_page" => Box::new(crate::signals_page::SignalsPage::new()),
         _ => Box::new(Unported { info: info.clone() }),
     }
 }

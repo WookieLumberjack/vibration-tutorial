@@ -64,6 +64,13 @@ impl ThemeData {
     pub fn number(&self, name: &str) -> Option<f64> {
         self.fields.get(name)?.as_f64()
     }
+
+    /// A color field written as its red, green, blue and alpha (`band_shade`, a band's fill).
+    pub fn rgba(&self, name: &str) -> Option<[u8; 4]> {
+        let a = self.fields.get(name)?.as_array()?;
+        let byte = |i: usize| a.get(i)?.as_u64().and_then(|v| u8::try_from(v).ok());
+        Some([byte(0)?, byte(1)?, byte(2)?, byte(3)?])
+    }
 }
 
 #[derive(Deserialize)]

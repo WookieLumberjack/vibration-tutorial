@@ -88,7 +88,7 @@ const DRIVE_TEXTS: [(&str, &str); 2] = [
     ("Spin the unbalance", "Unbalance spinning: click to stop"),
 ];
 
-fn grip(name: &str) -> Grip {
+pub(crate) fn grip(name: &str) -> Grip {
     match name {
         "mass" => Grip::new("mass", 0.01, 1e4, 0.4, 0.0),
         "stiffness" => Grip::new("stiffness", 0.01, 1e8, 0.3, 0.0),

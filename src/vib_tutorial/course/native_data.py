@@ -334,6 +334,26 @@ def frame_page() -> dict[str, Any]:
     }
 
 
+def signals_page() -> dict[str, Any]:
+    from . import signals_trials as st
+
+    return {
+        "about": "Signals & spectra's Things to try, tips and practice problems' names "
+        "(course/signals_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in st.TRIALS],
+        "tips": st.TIPS
+        | {
+            "body": st.BODY_TIP,
+            "time": st.TIME_TIP,
+            "spectrum": st.SPECTRUM_TIP,
+            "windows": st.WINDOWS_TIP,
+            "spectrogram": st.SPECTROGRAM_TIP,
+            "sensors": st.SENSOR_TIP,
+        },
+        "problems": [_problem(p) for p in st.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -352,6 +372,7 @@ PORTED = {
     "integration_page.json": integration_page,
     "continuum_page.json": continuum_page,
     "frame_page.json": frame_page,
+    "signals_page.json": signals_page,
 }  # the pages the port runs, by file
 
 
