@@ -5783,6 +5783,152 @@ def live_signals() -> dict:
     )
 
 
+def signals_views() -> dict:
+    """Signals & spectra's views (`view_models/signals.py`): for each state (the opening, every trial, and the force
+    channel as a PSD, the hammer by hand, a raw chirp close up, a heavy slow sensor, a random force as an amplitude),
+    its texts, the Windows and Sensors tabs; then its run at two checkpoints of the page's 60 frames a second (early,
+    the first block filling; late, once the spectrogram has two blocks or `MOST` frames ran): the block filling, the
+    spectrum, the forces, the readout and the spectrogram; and the opening's run changed as it runs. A long curve
+    keeps every kth point (`n` its length). `noisy`: the run draws noise, so a port compares what doesn't depend on
+    the draws."""
+    from vib_tutorial.core.signals import Window
+    from vib_tutorial.course.signals_trials import TRIALS
+    from vib_tutorial.view_models import signals as view
+    from vib_tutorial.view_models.live_signals import Channel, Drive
+    from vib_tutorial.view_models.signals import Scale, SignalsState, Start
+
+    frame, early, most = 1 / 60, 6, 600
+
+    def thin(c) -> dict:
+        """Every kth point, those under 1e-9 of the whole curve's largest written as 0: the points kept may miss
+        its peaks (a tone's line) and be round-off, which each BLAS rounds its own way."""
+        n = len(c.x)
+        k = max(1, n // 40)
+        y = np.asarray(c.y, dtype=float)
+        top = float(np.max(np.abs(y))) if n else 0.0
+        return {"n": n, "x": np.asarray(c.x)[::k], "y": _round_off(y[::k], 1e-9 * top)}
+
+    def views(run, st) -> dict:
+        tv = view.time_view(run, st)
+        sv = view.spectrum_view(run, st)
+        fb = view.free_body(run)
+        gv = view.spectrogram_view(run, st)
+        image = np.asarray(gv.image)
+        kr = max(1, image.shape[0] // 30) if image.size else 1
+        kc = max(1, image.shape[1] // 10) if image.size else 1
+        return {
+            "t": run.t,
+            "time": {
+                "analog": thin(tv.analog),
+                "samples": thin(tv.samples),
+                "dots": tv.dots,
+                "upper": thin(tv.upper),
+                "lower": thin(tv.lower),
+                "blows": tv.blows.x,
+                "span": tv.span,
+                "peak": tv.peak,
+                "label": tv.label,
+                "units": tv.units,
+            },
+            "spectrum": {
+                "spectrum": thin(sv.spectrum),
+                "tones": sv.tones,
+                "truth": thin(sv.truth),
+                "noise": sv.noise,
+                "band": sv.band,
+                "nyquist": sv.nyquist,
+                "y_range": sv.y_range,
+                "label": sv.label,
+                "units": sv.units,
+                "note": sv.note,
+            },
+            "free_body": {
+                "arrows": [[a.name, a.value, a.role, a.symbol, a.label] for a in fb.arrows],
+                "net": fb.net.value,
+                "scale": fb.scale,
+            },
+            "readout": view.readout(run, st),
+            "spectrogram": {
+                "shape": list(image.shape) if image.size else [0, 0],
+                "image": image[::kr, ::kc] if image.size else [],
+                "rect": gv.rect,
+                "nyquist": gv.nyquist,
+                "note": gv.note,
+            },
+        }
+
+    states = {
+        "opening": SignalsState("", ""),
+        **{f"trial: {t.name}": t for t in TRIALS},
+        "the force channel as a PSD": SignalsState(
+            "", "", channel=Channel.FORCE, scale=Scale.PSD, block=256, start=Start.SETTLED
+        ),
+        "the hammer by hand": SignalsState("", "", drive=Drive.NONE, block=512, overlap=0.0, start=Start.RUN),
+        "a raw chirp close up": SignalsState(
+            "", "", drive=Drive.CHIRP, f1=10.0, f2=300.0, sweep=1.0, filtered=False, zoom=True, block=256,
+            window=Window.FLAT_TOP, start=Start.RUN,
+        ),
+        "a heavy slow sensor": SignalsState(
+            "", "", mass=2.0, force2=0.0, sensor_mass=0.1, sensor_hz=5000.0, sensor_zeta=0.3, block=512,
+            start=Start.SETTLED,
+        ),
+        "a random force as an amplitude": SignalsState("", "", drive=Drive.NOISE, block=512, start=Start.RUN),
+    }  # fmt: skip
+    cases: dict[str, Any] = {}
+    for name, st in states.items():
+        out: dict[str, Any] = {
+            "noisy": st.drive is Drive.NOISE or st.noise > 0,
+            "info": view.info(st),
+            "acquisition_note": view.acquisition_note(st),
+            "natural_hz": [view.natural_hz(st, False), view.natural_hz(st)],
+            "zeta": view.zeta(st),
+        }
+        wv = view.windows_view(st)
+        out["windows"] = {"current": wv.current, "note": wv.note, "shapes": [thin(c) for c in wv.shapes]}
+        sn = view.sensor_view(st)
+        out["sensor"] = {
+            "accelerometer": thin(sn.accelerometer),
+            "seismometer": thin(sn.seismometer),
+            "lag": thin(sn.lag),
+            "tones": sn.tones,
+            "note": sn.note,
+        }
+        run = view.live(st)
+        hits = (0, 30) if name == "the hammer by hand" else ()
+        out["at rest"] = views(run, st)
+        ran = 0
+        while ran < early:
+            if ran in hits:
+                run.hit()
+            run.advance(frame)
+            ran += 1
+        out["early"] = views(run, st)
+        while ran < most and len(run.history) < 2:
+            if ran in hits:
+                run.hit()
+            run.advance(frame)
+            ran += 1
+        out["frames"] = ran
+        out["late"] = views(run, st)
+        if name == "opening":
+            moved = replace(st, f1=70.0, mass=1.5, block=512, averages=2)
+            view.configure(run, moved)
+            for _ in range(40):
+                run.advance(frame)
+            out["configured"] = {"state": plain(moved), **views(run, moved)}
+        cases[name] = {"inputs": {"state": plain(st), "hits": list(hits)}, "outputs": out}
+    return plain({"about": "Signals & spectra's views", "frame": frame, "early": early, "most": most, "cases": cases})
+
+
+def signals_problems() -> dict:
+    """Signals & spectra's practice problems (`course/signals_trials.PROBLEMS`)."""
+    from vib_tutorial.course.signals_trials import PROBLEMS
+    from vib_tutorial.view_models.signals import SignalsState
+
+    return {"about": "Signals & spectra's practice problems (course/signals_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: SignalsState("", "", **setup))}  # fmt: skip
+
+
 def _medium_plain(c) -> dict:
     return {
         "kind": c.kind.value,
@@ -6590,6 +6736,8 @@ FIXTURES = {
     "frame_problems": frame_problems,
     "signals": signals,
     "live_signals": live_signals,
+    "signals_views": signals_views,
+    "signals_problems": signals_problems,
 }
 
 
