@@ -10,6 +10,7 @@
 
 pub mod bases_drawn;
 pub mod bases_page;
+pub mod chain_drawn;
 pub mod challenge;
 pub mod controls;
 pub mod data;
@@ -34,6 +35,8 @@ pub mod rotor_drawn;
 pub mod sdof_page;
 pub mod shell;
 pub mod shown;
+pub mod sim_drawn;
+pub mod sim_page;
 pub mod stability_page;
 pub mod state_page;
 pub mod tables;

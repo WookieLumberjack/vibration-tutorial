@@ -18,19 +18,14 @@ import math
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.sim_trials import DAMPING_TIP
 from ..course.style import colors, role
 from ..view_models.damper_sweep import DampingView
 from .layouts import FlowLayout, group, plot_height, wrapped
 from .lesson import plot
 from .theming import add_legend
 
-TIP = (
-    "<p>Pick a damper, then change its c in the chain's boxes (<i>System parameters</i>), as the chain runs: each "
-    "value lands every mode's exact damping ratio ζ here, from the state-space eigenvalues. The c axis is "
-    "logarithmic, so try values from 0.5 to 1000 N·s/m.</p>"
-    "<p>Hollow dots were landed before another change to the chain. <i>Show the curves</i> draws each mode's exact "
-    "ζ over the whole range (solid) and the usual approximation, ζ = φᵀCφ/2ω with the undamped shapes (dashed).</p>"
-)
+TIP = DAMPING_TIP
 APPROX_CAP = 2.0  # the approximation's ζ drawn no higher: it climbs without end
 
 

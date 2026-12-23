@@ -532,6 +532,65 @@ I, L = Iω, dL/dt + ω × L = τ and how closely they agree), the orientation fo
   none until there are curves.
 - **The energy's residual**, round-off: "closes to 0 J" in the Python, a few 10⁻¹⁶ of the largest term in the egui.
 
+## Simulation & modal analysis (`sim_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and six Things to try (Resonance building up,
+Non-proportional damping: mode 3 released, A complex mode, released, One damper, from nothing to rigid, Friction: a
+straight-line decay, Vibration absorber), on all 4 tabs, in Light, and in Dark for the first two. Past the run's
+buttons, the opening note and the boxes' names, the texts match: the modal table both ways (1.105, 3.183, 4.877,
+5.982 Hz; ζ 0.0174 to 0.0940; λ₅ = −5.433 + 29.66i with ζ 0.1802), the notes under it, the energy (96.7 J stored and
+151 J in and out after 6 s at resonance; 377 mJ released for the complex mode), the FRF's title and curves (the
+absorber's antiresonance, the chain without it dashed, friction's describing function at 10 N) and the Damping tab's
+points and note (the locked joint's 1.42, 3.97, 5.74 Hz).
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| System parameters: Preset (and its note), Number of masses, Defaults, Copy row 1 → all, m, k, c and F<sub>f</sub> for each mass, Static / sliding friction; changed as it runs | the same (`Simulator::set_system`) | ported |
+| Excitation: Input (a force or the ground), Apply to, Type (step, harmonic, pulse, chirp), Amplitude, Frequency and Tune to, Pulse length, Sweep and Sweep time, Log sweep; the force button | the same | ported |
+| Simulation: Speed, Plot window, Fit window (cycles of a mode), Auto-scale, the clock | the same | ported |
+| Simulation: Pause/Run and Reset | the run bar's | dropped: see the shell |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+
+### The chain
+
+| Python | egui | Status |
+|---|---|---|
+| The chain: the wall (moving with the ground), a spring and a dashpot to each mass, the masses sized by their mass, the scale bar, the force's arrow; magnified to the motion | the same (`chain_drawn::ChainView`) | ported |
+| A mass dragged and let go: the rest of the chain in static balance (with friction, where friction holds it), time held still, the arrow the hand's force | the same (`chain::drag_shape`) | ported |
+| The energy: stored now and the balance since the reset, or each mode's share | the same (`sim_drawn::energy_bars`) | ported |
+| The strip chart: physical, modal, energy or element-force coordinates over the force or the ground; the live changes marked; paused, a press looks back | the same | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Runs from the start, the force switched by Space | opens at rest waiting for Start, as every ported page; the force button, a release, a mass let go and a trial set it going | dropped: the egui shell gives Space to Start/Pause |
+| Its steps a frame budgeted (`stepping::Budget`) | the same | ported |
+| Reset: from rest at t = 0, the force off | the same, held there | ported |
+| Defaults: the page as it opened | the same | ported |
+| Practice: sixteen problems, the two specs among them | the same (`practice.rs`) | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Modal analysis: Method; the table (a row picked); the note; the shapes (animated, the picked one wide, its envelope in state space) and, in state space, the complex plane with its table of \|ψ\| and phase; Animate, Initial displacement, Release selected mode | the same | ported |
+| Frequency response: Compare with the chain without its last mass; friction's note; \|X/F\| or \|X/X<sub>g</sub>\| and the phase, the modes dotted, the drive dashed | the same | ported |
+| Damping: Damper, Show the curves, Clear points; each mode's ζ against c, a point a value, the earlier chain's hollow; the note | the same; the sweep worked out in the frame, not a worker | ported |
+| Damping: the c axis's log ticks, 1, 10, 100, 1000 at the tab's width | 0.2 to 2000 at every 1, 2, 5, crowded past 500 | gap |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run and Space.** The Python's Pause, Run, *[Space]* on the force button and its opening note ("Press Space
+  to switch the force on") are the egui's Start in the run bar and "Press Apply force".
+- **The boxes' names**, as on Pendulums.
+- **The Damping tab's ζ axis**: pyqtgraph scales it ("ζ (×0.001)"); the egui's reads ζ as it is.
+- **The chain's scale after a jump.** The Python check draws once after the run, the egui after each slice of it, so
+  the magnification (which grows slowly) has grown further in the egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

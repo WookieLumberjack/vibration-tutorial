@@ -48,7 +48,23 @@ from ..core import (
 )
 from ..core.presets import Preset, without_absorber
 from ..core.stepping import Budget
-from ..course.sim_trials import COUPLING_TIP, NOTES_HTML, PROBLEMS, TRIALS
+from ..course.sim_trials import (
+    COMPARE_TIP,
+    COORDS_TIP,
+    COUPLING_TIP,
+    ENERGY_COORDS_TIP,
+    FORCES_COORDS_TIP,
+    FRICTION_FRF_NOTE,
+    FRICTION_FRF_TIP,
+    METHOD_TIP,
+    NOTES_HTML,
+    PHASOR_TIP,
+    PROBLEMS,
+    RELEASE_AMPLITUDE_TIP,
+    RELEASE_FIT_TIP,
+    RELEASE_TIP,
+    TRIALS,
+)
 from ..course.style import role
 from ..view_models import damper_sweep as ds
 from ..view_models import simulation as vm
@@ -75,106 +91,6 @@ PROBE_STEPS = 200  # steps in a frame while the cost of a step isn't known yet (
 
 MODE_ANIMATION_HZ = 0.5  # visual rate for the animated mode-shape plot
 TYPING_S = 0.4  # s: a chain change this soon after the last replaces it in the Damping tab's landing (a value typed)
-
-METHOD_TIP = (
-    "<p><b>Classical:</b> solve the undamped problem Kφ = ω²Mφ for N real mode shapes, "
-    "then estimate each mode's damping from φᵀCφ. Exact only for proportional damping.</p>"
-    "<p><b>State-space:</b> rewrite the N second-order equations as 2N first-order ones, "
-    "ż = Az with z = [x, ẋ], and solve the full damped eigenproblem Aψ = λψ. This gives "
-    "2N eigenvalues: complex-conjugate pairs λ, λ* for oscillatory modes (and real ones for "
-    "overdamped motion), with complex mode shapes. Exact for any damping.</p>"
-)
-RELEASE_TIP_COMMON = (
-    "<p><b>Free vibration from a mode shape.</b></p>"
-    "<p>Switches off the applied force, puts the masses into the mode selected in the table "
-    "above (the first row if none is selected), then lets go.</p>"
-)
-RELEASE_TIP = {
-    Method.CLASSICAL: RELEASE_TIP_COMMON + "<p>The masses start at rest in the real (undamped) shape.</p>"
-    "<p>With <b>proportional</b> damping only that mode responds: every mass oscillates "
-    "at the mode's damped frequency f<sub>d</sub>, keeping the same shape while the motion "
-    "decays at the rate set by ζ.</p>"
-    "<p>With <b>non-proportional</b> damping the real shape is not an exact "
-    "mode, so other modes are excited too and the shape drifts as it decays.</p>",
-    Method.STATE_SPACE: RELEASE_TIP_COMMON
-    + "<p>The motion of one eigenvalue pair is x(t) = Re(ψ e<sup>λt</sup>), so the masses "
-    "start at displacement Re(ψ) <i>with velocity</i> Re(λψ). That excites only this "
-    "eigenvalue pair, even with non-proportional damping: the masses keep their relative "
-    "amplitudes and phase lags while the motion decays.</p>"
-    "<p>λ and its conjugate λ* give the same real motion, so releasing either one does "
-    "the same thing. A real eigenvalue releases a non-oscillatory decay.</p>",
-}
-COORDS_TIP_COMMON = (
-    "<p><b>Physical coordinates:</b> the displacement x<sub>i</sub> of each mass.</p>"
-    "<p><b>Modal coordinates:</b> the same motion split into one curve per mode, "
-    "in mode colors. Each curve is that mode's share of the displacement of the mass it "
-    "moves most (where its shape is 1), so its size compares directly with x. "
-    "The past motion is projected onto the modes of the current parameters. While the "
-    "ground moves, the modes split the motion relative to it, x − x<sub>g</sub>.</p>"
-)
-COORDS_TIP = {
-    Method.CLASSICAL: COORDS_TIP_COMMON + "<p><b>Classical:</b> q = Φ<sup>T</sup>Mx with the real mode shapes, and "
-    "x = Σ φ<sub>r</sub> q<sub>r</sub> exactly. With <b>proportional</b> damping each "
-    "q<sub>r</sub> is an independent damped oscillator: release a mode and only its curve "
-    "moves. With <b>non-proportional</b> damping the damping couples them, so the other "
-    "curves pick up motion too.</p>",
-    Method.STATE_SPACE: COORDS_TIP_COMMON + "<p><b>State-space:</b> p = V<sup>−1</sup>z with the complex eigenvectors "
-    "V = [ψ; λψ], using velocities as well as displacements. A conjugate pair adds "
-    "2 Re(ψp) to x, so its curve is 2 Re(p); a real root's curve is p. These decouple "
-    "for <i>any</i> damping: release a complex mode and only its curve moves.</p>",
-}
-ENERGY_COORDS_TIP = (
-    "<p><b>Energy:</b> the energy bars beside the animation as time histories. "
-    "Kinetic energy T, potential energy V and the stored energy T + V; the energy given "
-    "by a release or a parameter edit E<sub>0</sub>, the work done by the force (or the moving "
-    "ground) W and "
-    "the energy dissipated by the dampers D and by friction D<sub>f</sub>, all since the last "
-    "reset. At every instant</p>"
-    "<p>&nbsp;&nbsp;E<sub>0</sub> + W = T + V + D + D<sub>f</sub>.</p>"
-    "<p>Release a mode: T and V swap twice per cycle while T + V decays and D rises to "
-    "E<sub>0</sub>. Drive at resonance: W and D climb together once T + V has built up.</p>"
-)
-FORCES_COORDS_TIP = (
-    "<p><b>Element forces:</b> the tension in each spring and damper, in the colors of "
-    "their rows under <i>System parameters</i>. Element i joins mass i−1 to mass i "
-    "(element 1 joins mass 1 to the ground).</p>"
-    "<p>&nbsp;&nbsp;spring: k<sub>i</sub>(x<sub>i</sub> − x<sub>i−1</sub>), "
-    "damper: c<sub>i</sub>(ẋ<sub>i</sub> − ẋ<sub>i−1</sub>)</p>"
-    "<p>Positive is tension: the element is stretched (or stretching) and pulls its two "
-    "masses together. <i>Spring + damper</i> is the total force the element carries; "
-    "for element 1 that is the force on the ground. With ground motion, element 1 stretches "
-    "by x<sub>1</sub> − x<sub>g</sub>.</p>"
-    "<p>Apply a step force at the last mass: once the motion settles, every spring carries "
-    "the full force and the dampers carry none. While it vibrates, each element also carries "
-    "the inertia force of the masses beyond it. The damper force leads the spring force "
-    "by a quarter cycle.</p>"
-)
-COMPARE_TIP = (
-    "<p>Also draws, thin and dashed, the frequency response of the chain with its last mass "
-    "removed. When the last mass is a vibration absorber or tuned mass damper (see "
-    "<i>System parameters → Preset</i>), this is the structure before it was added.</p>"
-    "<p>An undamped absorber puts an antiresonance at its own frequency √(k/m), where the "
-    "mass it hangs on stands still, and splits the old resonance into two peaks. A tuned "
-    "mass damper's damper flattens those two peaks.</p>"
-)
-FRICTION_FRF_TIP = (
-    "<p>Friction is nonlinear, so the chain has no single frequency response: its force stays "
-    "the same as the motion grows, so it matters most for small motions.</p>"
-    "<p>The dash-dot curves keep only the first harmonic of each friction force, a square wave "
-    "against the velocity of size F<sub>f</sub>: its fundamental is a damper "
-    "c<sub>eq</sub> = 4F<sub>f</sub>/πωX that weakens as the amplitude X grows. The chain is "
-    "solved at each frequency with these dampers, at the amplitude set on the Excitation panel "
-    "(a force, or a ground motion). A mass that friction holds still through the whole cycle "
-    "leaves a gap.</p>"
-    "<p>Raise the amplitude and the curves approach the linear ones; lower it and friction "
-    "flattens the peaks. It's an approximation: good while every mass slides through the cycle, "
-    "rougher near sticking, where the real motion stick-slips. Compare a harmonic drive on the "
-    "simulation, or the stepped sine on the Virtual modal test.</p>"
-)
-RELEASE_FIT_TIP = (
-    "<p>While <i>Auto-scale animation and plots</i> is on, the plot window is also "
-    "fitted to this mode (Simulation \u2192 Fit window cycles).</p>"
-)
 
 
 class SimulationPage(QtWidgets.QWidget):
@@ -283,31 +199,14 @@ class SimulationPage(QtWidgets.QWidget):
         self.table = ModalTable()
         self.mode_plot = ModeShapePlot()
         self.phasor_plot = PhasorPanel()
-        self.phasor_plot.setToolTip(
-            "<p>The selected mode shape ψ in the complex plane: one arrow per mass "
-            "(mass colors), length = amplitude, angle = phase.</p>"
-            "<p>With <i>Animate mode shapes</i> on, the arrows rotate as ψe<sup>iω<sub>d</sub>t</sup> "
-            "(counterclockwise for Im λ &gt; 0, clockwise for its conjugate λ*). The circles on "
-            "the real axis are the real parts, i.e. the masses' displacements.</p>"
-            "<p>All arrows on one line (0° or 180° apart): a real mode, a standing wave. "
-            "Arrows at other angles: the masses peak at different times.</p>"
-        )
+        self.phasor_plot.setToolTip(PHASOR_TIP)
         self.phasor_plot.setMinimumWidth(180)
         self.modal_note = wrapped()
         self.modal_note.setToolTip(COUPLING_TIP)
         self.modal_note.linkActivated.connect(weak.slot(self, lambda self, _: self.tabs.setCurrentWidget(self.theory)))
         self.animate_modes = QtWidgets.QCheckBox("Animate mode shapes")
         self.release_amp = spin(0.001, 1000.0, 20.0, 3, " mm")
-        amp_tip = (
-            "<p>Starting displacement of the mass that moves most when a mode is released. "
-            "The other masses are scaled by the mode shape.</p>"
-            "<p>Without friction the system is linear, so this changes the size of the motion but "
-            "not how fast it decays; the decay rate is set by the mode's damping ratio ζ. To watch "
-            "a well-damped mode, slow the simulation down (Simulation → Speed).</p>"
-            "<p>With friction it does matter: friction takes a fixed amplitude out per cycle, so a "
-            "small release dies out sooner. The table's <i>ζ friction</i> column is worked out at "
-            "this amplitude.</p>"
-        )
+        amp_tip = RELEASE_AMPLITUDE_TIP
         self.release_amp.setToolTip(amp_tip)
         self.release_amp.valueChanged.connect(self._refresh_table)
         amp_label = QtWidgets.QLabel("Initial displacement:")
@@ -337,10 +236,7 @@ class SimulationPage(QtWidgets.QWidget):
         fv = QtWidgets.QVBoxLayout(frf_tab)
         fv.setContentsMargins(0, 4, 0, 0)
         fv.addWidget(self.frf_compare)
-        self.frf_friction_note = QtWidgets.QLabel(
-            "With friction the response depends on the input's size. Dash-dot: an approximate response "
-            "at the Excitation panel's amplitude (describing function); a gap marks a mass that sticks."
-        )
+        self.frf_friction_note = QtWidgets.QLabel(FRICTION_FRF_NOTE)
         self.frf_friction_note.setWordWrap(True)
         self.frf_friction_note.setToolTip(FRICTION_FRF_TIP)
         theming.mute(self.frf_friction_note)

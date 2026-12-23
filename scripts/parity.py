@@ -115,6 +115,14 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Euler's rates blow up", 1.0),
         ("Step it three ways", 1.0),
     ],
+    "sim_page": [
+        ("Resonance building up", 6.0),
+        ("Non-proportional damping", 3.0),
+        ("A complex mode, released", 2.0),
+        ("One damper, from nothing", 1.0),
+        ("Friction: a straight-line decay", 3.0),
+        ("Vibration absorber", 6.0),
+    ],
     "stability_page": [
         ("Internal damping", 4.0),
         ("A shaft stiffer one way", 5.0),
@@ -122,7 +130,7 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Full rub", 3.0),
     ],
 }
-UNPORTED = "sim_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "frf_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:
@@ -223,6 +231,20 @@ def side_by_side(left: Path, right: Path, out: Path) -> None:
     pair.save(out)
 
 
+def sim_step(page, trial: int, seconds: float) -> None:
+    """Simulation & modal analysis's trial `trial` run on by `seconds` of simulated time, then paused and drawn."""
+    from vib_tutorial.course.sim_trials import TRIALS
+
+    page.apply_trial(TRIALS[trial])
+    end = page.sim.t + seconds
+    while page.sim.t < end - 1e-9:
+        page._sim_target = min(end, page.sim.t + 0.05)
+        page._start()
+        page._collect()
+    page.controls.run.setChecked(False)
+    page._tick()
+
+
 def run_page(attr: str, out: Path, quick: bool) -> list[dict]:
     """Every state of page `attr`, both sides: what the report lists."""
     out.mkdir(parents=True, exist_ok=True)
@@ -246,7 +268,9 @@ def run_page(attr: str, out: Path, quick: bool) -> list[dict]:
             page = getattr(window, attr)
             window.pages.setCurrentWidget(page)
             page.loop.enabled = False
-            if trial >= 0:
+            if trial >= 0 and attr == "sim_page":  # not a LivePage: its trial, stepped, then paused
+                sim_step(page, trial, seconds)
+            elif trial >= 0:
                 page.load_trial(trial)
                 page.step(seconds)
                 page._run(False)

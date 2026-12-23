@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6 import QtCore, QtGui, QtWidgets
 
+from ..course.sim_trials import BY_MODE_TIP, BY_TYPE_TIP
 from ..course.style import colors
 from ..view_models.simulation import EnergyState
 from ..view_models.text import fmt
@@ -12,38 +13,6 @@ from .layouts import wrapped
 # Below this the motion has decayed to float noise, so shares are meaningless
 # (a 400 N/m spring stretched 1e-7 m holds 2e-12 J).
 MIN_SHARE_ENERGY = 1e-12  # J
-
-BY_TYPE_TIP = (
-    "<p><b>Stored now:</b> kinetic energy T = ½ẋ<sup>T</sup>Mẋ and potential energy "
-    "V = ½x<sup>T</sup>Kx (the springs). As a mode vibrates, energy swings between T and "
-    "V twice per cycle while their sum only decays.</p>"
-    "<p><b>Since reset:</b> where the energy came from and where it went. <i>In</i>: "
-    "energy given by releasing a mode or editing a parameter (a stiffer spring holds more "
-    "energy at the same stretch), and the work done by the force, ∫F·ẋ dt, or by the moving "
-    "ground, −∫N<sub>1</sub>ẋ<sub>g</sub> dt (N<sub>1</sub>: tension in element 1). <i>Out</i>: "
-    "the energy stored now, and the energy the dampers turned into heat, "
-    "∫ẋ<sup>T</sup>Cẋ dt, and friction, Σ F<sub>f,i</sub> × (distance mass i slid). All are "
-    "integrated exactly, so the two columns always match. "
-    "A force that pushes against the motion takes energy out; it then shows in the "
-    "<i>Out</i> column.</p>"
-    "<p>The stored-energy bars are scaled to the largest stored energy in the plot window "
-    "(frozen while <i>Auto-scale</i> is off); the balance columns to their total.</p>"
-)
-BY_MODE_TIP = (
-    "<p>Each bar is one undamped (classical) mode's share of the stored energy T + V now, "
-    "so it shows where the energy is even while the total decays. With "
-    "mass-normalized modal coordinates q = Φ<sup>T</sup>Mx,</p>"
-    "<p>&nbsp;&nbsp;T + V = Σ ½(q̇<sub>r</sub>² + ω<sub>r</sub>²q<sub>r</sub>²)</p>"
-    "<p>exactly, for any damping, because Φ<sup>T</sup>MΦ = I and "
-    "Φ<sup>T</sup>KΦ = diag(ω<sub>r</sub>²).</p>"
-    "<p>With <b>proportional</b> damping each mode's energy only decays (or is fed by the "
-    "force). With <b>non-proportional</b> damping the dampers also move energy between "
-    "modes: release mode 3 with c<sub>1</sub> = 15 and watch the energy move to mode 1.</p>"
-    "<p>The split uses the classical modes whichever <i>Method</i> is selected: the complex "
-    "modes are not orthogonal in energy, so their energies do not add up to the total.</p>"
-    "<p>While the ground moves (base excitation) the modes split the motion relative to the "
-    "ground, x − x<sub>g</sub>, whose kinetic energy differs from T.</p>"
-)
 
 
 def fmt_energy(joules: float) -> str:
