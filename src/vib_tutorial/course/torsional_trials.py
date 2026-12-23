@@ -353,7 +353,8 @@ def _critical(rng: np.random.Generator) -> Question:
 
 
 def _margin(rng: np.random.Generator) -> Question:
-    f, rpm = pick(rng, (45, 50, 52.3, 55, 60)), pick(rng, (1200, 1480, 1500, 1780))
+    # no pair puts the 2× critical (30 f rpm) on the running speed: a 0 % margin no tolerance could mark
+    f, rpm = pick(rng, (45, 50, 52.3, 55, 60)), pick(rng, (1200, 1450, 1480, 1780))
     order = 2.0
     critical = 60 * f / order
     margin = 100 * separation(critical, rpm)

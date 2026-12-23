@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Torsional vibration**: the critical-margin problem no longer draws a mode at 50 Hz with a running speed of
+  1500 rpm, which put the 2× critical on the running speed (a 0 % margin no answer could be marked right for).
+  A drive train's order tracker skips an order at 0 Hz instead of raising an error.
 - **Frame builder**: a real mode's MPD on the Formulations tab reads 0°, not round-off such as 7.32×10⁻¹⁴°;
   the damper spec's goal reads an undamped frame's first ζ as 0 %, not −1.95×10⁻¹³ %.
 - **Numerical integration**: the exact update's row reads its period as exact, not a round-off error such as
