@@ -506,7 +506,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   `view_models/jeffcott.py`: `jeffcott`), the asymmetric shaft's rotating frame (its state matrix, growth rate
   and onset), and Pendulums' pendulum (`core/pendulum.py` without `swing`, the elliptic period or the period
   measured from a record, which only tests and notes use: `pendulum`, on `ode`, `core/ode.py`'s RK4 step and a
-  Gauss–Kronrod `quad`) and live pendulum (`view_models/live_pendulum.py`: `live_pendulum`). The Python stays the
+  Gauss–Kronrod `quad`) live pendulum (`view_models/live_pendulum.py`: `live_pendulum`), state, views and problems
+  (`view_models/pendulum.py`: `pendulum_trials` and `pendulum_views`; `course/pendulum_trials.py`'s `PROBLEMS`:
+  `pendulum_problems`). The Python stays the
   reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 

@@ -13,7 +13,8 @@
 //! rotor (`live_rotor`, its spectra `rotor_waterfall`), Rotor stability's state, views and session
 //! (`stability_trials`, `stability`, `stability_session`, with the Jeffcott page's body and free-body diagram,
 //! `jeffcott`) and the asymmetric shaft's rotating frame (`rotor`); and Pendulums' pendulum (`pendulum`, on `ode`'s
-//! RK4 step and quadrature) and live pendulum (`live_pendulum`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! RK4 step and quadrature) live pendulum (`live_pendulum`), state (`pendulum_trials`), views (`pendulum_views`) and practice problems
+//! (`pendulum_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -39,6 +40,9 @@ pub mod numeric;
 pub mod ode;
 pub mod oscillator;
 pub mod pendulum;
+pub mod pendulum_problems;
+pub mod pendulum_trials;
+pub mod pendulum_views;
 pub mod plot;
 pub mod practice;
 pub mod recorder;
