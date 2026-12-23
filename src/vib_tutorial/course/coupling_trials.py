@@ -1,4 +1,6 @@
-"""The Modal coupling page's Things to try, practice problems and Theory notes, without Qt (#478 item 9).
+"""The Modal coupling page's Things to try, practice problems, tooltips (`TIPS`, the tables' `HEADERS` and
+`HEADER_TIPS`, the combos' names) and Theory notes, without Qt (#478 item 9); the egui port reads the tips from
+`native/data/coupling_page.json`.
 
 Its state, `CouplingTrial`, is `view_models/coupling.py`'s, which `ModalCouplingPage.apply_trial` sets up; each
 trial's chain goes to the Simulation page. The Theory tab (`NOTES_HTML`, gathered without Qt by
@@ -24,9 +26,121 @@ from . import coupling_figures
 from .links import load_notes, page_link
 from .trials_text import trials_html
 
-__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "CouplingTrial"]
+__all__ = [
+    "FRF_POINT_NAMES",
+    "HEADERS",
+    "HEADER_TIPS",
+    "NOTES_HTML",
+    "PROBLEMS",
+    "SWEEP_NAMES",
+    "TIPS",
+    "TRIALS",
+    "CouplingTrial",
+]
 
 TWO_PI = 2.0 * math.pi
+
+SPLIT_TIP = (
+    "<p>Split the chain after this mass. <b>A</b> is the masses up to it, on the ground as "
+    "before. <b>B</b> is the rest; the spring and damper that joined it to A are tied to the "
+    "ground instead.</p>"
+    "<p>Each is solved on its own, one mode of each becomes a single-DOF oscillator, and the two "
+    "oscillators are joined again, B's on A's.</p>"
+)
+A_MASS_TIP = (
+    "<p>The mass of A's oscillator.</p>"
+    "<p><b>Modal mass at the interface</b>, 1/φ<sub>tip</sub>² (φ mass-normalized): the mass of "
+    "A's mode as its tip feels it. B is joined to A at A's tip, so this is the right one.</p>"
+    "<p><b>Effective mass (base)</b>, Γ² with Γ = φᵀM1: the mass of A's mode as a shaking ground "
+    "feels it. Right for B, which is joined at its base, but not for A. Choose it to see the "
+    "difference.</p>"
+)
+RESIDUAL_TIP = (
+    "<p>B's mass that is not in its chosen mode, m<sub>B</sub> − m<sub>eff</sub>, belongs to its "
+    "other modes. Well below their frequencies they move rigidly with B's base, which is A's "
+    "tip, so this mass rides on A's oscillator.</p>"
+    "<p>With it (and the modal mass at the interface), the 2-DOF model is a Rayleigh–Ritz model "
+    "of the chain, so its frequencies can only be too high.</p>"
+)
+SWEEP_TIP = (
+    "<p><b>B's frequency:</b> B's springs are scaled so that f<sub>B</sub>/f<sub>A</sub> runs "
+    "across the plot while the mass ratio μ stays as it is.</p>"
+    "<p><b>Mass ratio:</b> all of B (masses and springs) is scaled so that μ runs across the plot "
+    "while f<sub>B</sub> stays as it is.</p>"
+    "<p>B's dampers are scaled with it, so its damping ratios stay the same.</p>"
+)
+SWEEP_NAMES = {"frequency": "B's frequency over A's", "mass": "Mass ratio μ (B's over A's)"}  # plain text: a combo's
+FRF_POINT_TIP = (
+    "<p>Where the force is applied and the response read (a drive-point FRF).</p>"
+    "<p><b>A's tip (the interface):</b> the 2-DOF model's u<sub>a</sub>.</p>"
+    "<p><b>B's tip (the free end):</b> where a force is usually applied. The 2-DOF model gives it as "
+    "u<sub>a</sub> + Γφ<sub>tip</sub>(u<sub>b</sub> − u<sub>a</sub>): B moving with its base plus its "
+    "mode relative to it (the shapes on the Mode shapes tab).</p>"
+    "<p>Both views also show A and B on their own, each at its own tip: A with B removed, B with A "
+    "removed and its base on the ground. Their peaks are the modes the oscillators stand for.</p>"
+)
+FRF_POINT_NAMES = {"interface": "A's tip (the interface)", "free": "B's tip (the free end)"}
+
+# The page's tooltips and its tables' headers, read by gui/modal_coupling.py and exported for the port
+TIPS = {
+    "trials": "<p>Each loads a chain into the Simulation page and splits and couples it to show one idea from the "
+    "Theory tab.</p>",
+    "mode": "The mode of this subsystem that becomes its oscillator. Or click its row in the table below.",
+    "split": SPLIT_TIP,
+    "a_mass": A_MASS_TIP,
+    "residual": RESIDUAL_TIP,
+    "sweep": SWEEP_TIP,
+    "frf_point": FRF_POINT_TIP,
+}
+HEADERS = {
+    "subsystems": (
+        "Mode",
+        "fₙ [Hz]",
+        "ζ modal",
+        "Effective\nmass [kg]",
+        "Share of\nits mass",
+        "Modal mass at\ninterface [kg]",
+    ),
+    "oscillators": ("Oscillator", "m [kg]", "k [N/m]", "c [N·s/m]", "fₙ [Hz]", "ζ"),
+    "results": ("2-DOF\nmode", "fₙ 2-DOF\n[Hz]", "ζ 2-DOF", "Chain\nmode", "fₙ chain\n[Hz]", "ζ chain", "Error", "MAC"),
+}
+HEADER_TIPS = {
+    "subsystems": (
+        "Mode r of A (grounded, tip free) or of B (its first spring and damper tied to ground). "
+        "Click a row to couple that mode.",
+        "Natural frequency of the subsystem on its own: Kφ = ω²Mφ",
+        "Modal damping ratio φᵀCφ / (2ω), φ mass-normalized: the damping of the equivalent oscillator",
+        "Γ² with Γ = φᵀM1: the mass of this mode that a motion of the subsystem's base (the ground) "
+        "feels. They add up to the subsystem's mass. For B, whose base is A's tip, this is the mass "
+        "of its oscillator.",
+        "Effective mass as a fraction of the subsystem's total mass",
+        "1/φ_tip² for A: the mass of this mode that A's tip feels, as for a vibration absorber's "
+        "primary. B is joined to A at A's tip, so this is the mass of A's oscillator (by default).",
+    ),
+    "oscillators": (
+        "The mode each oscillator stands for",
+        "<p>m<sub>a</sub>: A's modal mass at the interface (or its effective mass), plus B's residual "
+        "mass if added. m<sub>b</sub>: B's effective mass.</p>",
+        "k = m ω²: the oscillator keeps its mode's natural frequency",
+        "c = m φᵀCφ = 2ζωm: the oscillator keeps its mode's modal damping ratio",
+        "Natural frequency of the oscillator on its own (without the residual mass)",
+        "Damping ratio of the oscillator on its own",
+    ),
+    "results": (
+        "<p>Mode of the 2-DOF model (ground – k<sub>a</sub> – m<sub>a</sub> – k<sub>b</sub> – m<sub>b</sub>)</p>",
+        "Natural frequency of the 2-DOF model",
+        "Exact damping ratio of the 2-DOF model (from its damped eigenvalues)",
+        "The chain's mode whose shape the 2-DOF mode matches best (each 2-DOF mode a different one)",
+        "Natural frequency of that mode of the whole chain",
+        "Exact damping ratio of that mode of the whole chain",
+        "<p>(f<sub>2-DOF</sub> − f<sub>chain</sub>) / f<sub>chain</sub>. With the modal mass at the "
+        "interface and the residual mass the 2-DOF model is a Rayleigh–Ritz model, so its mode 1 is "
+        "never below the chain's mode 1, nor its mode 2 below the chain's mode 2. Paired by shape with "
+        "higher chain modes, the error can be negative.</p>",
+        "Modal assurance criterion between the chain's mode and the 2-DOF mode drawn on the chain "
+        "(Mode shapes tab). Low: the two modes are too far apart for this pairing to mean much.",
+    ),
+}
 
 TRIALS = (
     CouplingTrial(

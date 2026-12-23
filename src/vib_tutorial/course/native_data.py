@@ -250,6 +250,22 @@ def mounts_page() -> dict[str, Any]:
     }
 
 
+def coupling_page() -> dict[str, Any]:
+    from . import coupling_trials
+
+    return {
+        "about": "Modal coupling's Things to try, tips, tables' headers and practice problems' names "
+        "(course/coupling_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in coupling_trials.TRIALS],
+        "tips": coupling_trials.TIPS,
+        "headers": coupling_trials.HEADERS,
+        "header_tips": coupling_trials.HEADER_TIPS,
+        "sweeps": coupling_trials.SWEEP_NAMES,
+        "points": coupling_trials.FRF_POINT_NAMES,
+        "problems": [_problem(p) for p in coupling_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -263,6 +279,7 @@ PORTED = {
     "sim_page.json": sim_page,
     "frf_page.json": frf_page,
     "mounts_page.json": mounts_page,
+    "coupling_page.json": coupling_page,
 }  # the pages the port runs, by file
 
 

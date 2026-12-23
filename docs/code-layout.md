@@ -485,13 +485,13 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   equations at an instant and the orientation four ways laid out by `equations_ui.rs`), Simulation & modal analysis (`sim_page.rs`, the
   chain drawn by `chain_drawn.rs`, the energy bars and the strip chart's thinning by `sim_drawn.rs`), FRF matrix
   (`frf_page.rs`, its N × N grid painted; it and the Simulation page follow the chain the shell keeps), Rigid body on mounts (`mounts_page.rs`, the box on its mounts
-  in 3D and the forces on it drawn and handled by `mounts_drawn.rs`, its six modes a table whose rows let it go) and Rotor stability
+  in 3D and the forces on it drawn and handled by `mounts_drawn.rs`, its six modes a table whose rows let it go), Modal coupling (`coupling_page.rs`, its schematic painted; it follows the chain too) and Rotor stability
   (`stability_page.rs`, the rotor drawn in 3D by `rotor_drawn.rs`; its frames budgeted by `stepping::Budget`), the
   planar free-body diagrams of Pendulums, Deriving and Rotor stability by `plane_body.rs`, drawn with
   `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot held still, with the Python's SI-prefixed
   units, pyqtgraph's ticks and which of them are labeled, legends kept off the data and held curves), `controls.rs`
   (the action toggles), `rich.rs` (the course's rich text, a theme role's color on `text::tint`'s spans) and `trials.rs` (Things to try, predictions after play). Its tests
-  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/deriving_page.rs`, `tests/bases_page.rs`, `tests/state_page.rs`, `tests/rigid_body_page.rs`, `tests/sim_page.rs`, `tests/frf_page.rs`, `tests/mounts_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
+  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/deriving_page.rs`, `tests/bases_page.rs`, `tests/state_page.rs`, `tests/rigid_body_page.rs`, `tests/sim_page.rs`, `tests/frf_page.rs`, `tests/mounts_page.rs`, `tests/coupling_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
   AccessKit.
 - **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
   few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one

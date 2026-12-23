@@ -713,6 +713,53 @@ run up at 2250 rpm), the readouts and the tabs' notes.
 - **Fixed in the Python on the way**: its free-body diagram printed a net force that cancels as round-off (m a =
   2.36×10⁻⁶ nN with the box let go in pitch, the disc spinning); a sum below 10⁻⁹ of its terms now reads 0, in both.
 
+## Modal coupling (`coupling_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (An absorber is
+already a 2-DOF model, Two equal halves, A light half, tuned, The wrong mass for A, A mode left out (8 masses)), on
+all 5 tabs, in Light, and in Dark for the first two. Past the controls' names and the tables' cells, which the check
+reads only on the egui side, the texts match: the summary (joined, 1.117 and 3.339 Hz as it opens), the shapes'
+titles (error +1.07 %, MAC 0.999; −13.7 %, MAC 0.634 with a mode left out), the sweeps' and the FRF's titles and
+notes, and the Matrices tab's steps.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Number of masses (asks for the course's chain with that many) | the same | ported |
+| Split after: a button a mass, the split's marked ✂ | the same, named "Split after m*n*" | ported |
+| Mode of A, Mode of B (each side's modes and frequencies); a row of the subsystems' table clicked | the same | ported |
+| Mass of A's oscillator; Add B's residual mass to A | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| The link to the Simulation page's elements | a note, as on FRF matrix | changed |
+
+### The left column
+
+| Python | egui | Status |
+|---|---|---|
+| The schematic: A and B on their own, then the equivalent 2-DOF system, its masses' labels | the same, painted | ported |
+| The summary: the two modes, f<sub>B</sub>/f<sub>A</sub>, μ, what they become, strongly or weakly coupled | the same | ported |
+| The 2-DOF model against the chain (error colored, low MAC flagged), its note; the equivalent oscillators; A and B on their own, the masses each oscillator takes in bold | the same (`coupling_views`' rows), headers with their tips | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Veering & splitting: Sweep (B's frequency or the mass ratio); the chain's frequencies (thick: the two paired), the 2-DOF model's dashed, A's and B's alone dotted, the current point circled under "now"; the note | the same | ported |
+| Mode shapes: each 2-DOF mode on the chain over the chain's mode it stands for, the split marked; the chain's mode swinging, its nodes marked | the same; it swings whenever the tab shows | ported |
+| Drive-point FRF: Force and response at (A's tip or B's); the chain, the 2-DOF model, A and B alone, the 2-DOF frequencies dotted | the same | ported |
+| Matrices (step by step): the nine steps, the matrices tinted by block, the term-by-term tables with their totals; the notes' notation table at the end | the same; the notation is the notes' (Notes, F1) | changed |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The tables' cells and the split buttons' names**: the check reads neither on the Python side.
+- **The axes' labels** are plain text in egui: f<sub>B</sub> / f<sub>A</sub> reads "fB / fA".
+- **The legends** draw a dot for each series, not a stroke of its line, as on the other ported pages.
+- **A swing's phase**: each app's shapes are caught at their own point in the cycle.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,
