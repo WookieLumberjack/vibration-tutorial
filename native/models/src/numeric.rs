@@ -1,7 +1,8 @@
 //! The few NumPy and SciPy routines the views use, as they compute them: `np.gradient` (second order inside,
 //! first at the ends, on uneven spacing), `np.trapezoid`, SciPy's `PchipInterpolator` (`core/sdof.monotone`),
 //! `np.searchsorted`'s left side, SciPy's root finders and its bounded scalar minimizer (`fminbound`), and the error
-//! function and its complement (`erf`, `erfc`).
+//! function and its complement (`erf`, `erfc`), the complete elliptic integral of the first kind (`ellipk`), NumPy's
+//! Gauss–Legendre nodes (`leggauss`) and a cubic's roots as `np.roots` gives them (`cubic_roots`).
 
 /// dy/dx at each sample, as `np.gradient(y, x)`: central differences weighted for uneven spacing inside, one-sided
 /// at the ends. Fewer than two samples: zeros.
@@ -409,6 +410,119 @@ fn erfc_tail(x: f64) -> f64 {
         }
     }
     (-x * x).exp() / (std::f64::consts::PI.sqrt() * f)
+}
+
+/// K(m), the complete elliptic integral of the first kind in SciPy's parameter m (`scipy.special.ellipk`): π/2 over
+/// the arithmetic–geometric mean of 1 and √(1 − m). Infinite at m = 1; NaN past it.
+pub fn ellipk(m: f64) -> f64 {
+    if m.is_nan() || m > 1.0 {
+        return f64::NAN;
+    }
+    if m == 1.0 {
+        return f64::INFINITY;
+    }
+    let (mut a, mut b) = (1.0f64, (1.0 - m).sqrt());
+    for _ in 0..64 {
+        if (a - b).abs() <= 1e-16 * a {
+            break;
+        }
+        (a, b) = (0.5 * (a + b), (a * b).sqrt());
+    }
+    std::f64::consts::FRAC_PI_2 / a
+}
+
+/// The n-point Gauss–Legendre rule on [−1, 1], as `np.polynomial.legendre.leggauss(n)`: its nodes ascending and
+/// their weights (each node by Newton's method on Pₙ from Chebyshev's guess).
+pub fn leggauss(n: usize) -> (Vec<f64>, Vec<f64>) {
+    let (mut x, mut w) = (vec![0.0; n], vec![0.0; n]);
+    for i in 0..n.div_ceil(2) {
+        let mut z = (std::f64::consts::PI * (i as f64 + 0.75) / (n as f64 + 0.5)).cos();
+        let mut dp = 1.0;
+        for _ in 0..100 {
+            // Pₙ(z) and Pₙ'(z) by the three-term recurrence
+            let (mut p0, mut p1) = (1.0, z);
+            for k in 2..=n {
+                let k = k as f64;
+                (p0, p1) = (p1, ((2.0 * k - 1.0) * z * p1 - (k - 1.0) * p0) / k);
+            }
+            let pn = if n == 0 { 1.0 } else { p1 };
+            let pm = if n <= 1 { 1.0 } else { p0 };
+            dp = n as f64 * (z * pn - pm) / (z * z - 1.0);
+            let step = pn / dp;
+            z -= step;
+            if step.abs() < 1e-16 {
+                break;
+            }
+        }
+        x[i] = -z;
+        x[n - 1 - i] = z;
+        w[i] = 2.0 / ((1.0 - z * z) * dp * dp);
+        w[n - 1 - i] = w[i];
+    }
+    (x, w)
+}
+
+/// The roots of c₃u³ + c₂u² + c₁u + c₀ as (real, imaginary) parts, as `np.roots` gives them: leading zero
+/// coefficients dropped (a quadratic or a line), each real root polished by Newton's method on the cubic.
+pub fn cubic_roots(c3: f64, c2: f64, c1: f64, c0: f64) -> Vec<(f64, f64)> {
+    let quadratic = |a: f64, b: f64, c: f64| -> Vec<(f64, f64)> {
+        if a == 0.0 {
+            return if b == 0.0 { vec![] } else { vec![(-c / b, 0.0)] };
+        }
+        let disc = b * b - 4.0 * a * c;
+        if disc >= 0.0 {
+            let q = -0.5 * (b + b.signum() * disc.sqrt()); // no cancellation
+            if q == 0.0 {
+                return vec![(0.0, 0.0), (0.0, 0.0)];
+            }
+            vec![(q / a, 0.0), (c / q, 0.0)]
+        } else {
+            let (re, im) = (-b / (2.0 * a), (-disc).sqrt() / (2.0 * a).abs());
+            vec![(re, im), (re, -im)]
+        }
+    };
+    if c3 == 0.0 {
+        return quadratic(c2, c1, c0);
+    }
+    let (a, b, c) = (c2 / c3, c1 / c3, c0 / c3);
+    let f = |u: f64| ((u + a) * u + b) * u + c;
+    let df = |u: f64| (3.0 * u + 2.0 * a) * u + b;
+    // one real root: bracketed by Cauchy's bound, bisected, then polished
+    let bound = 1.0 + a.abs().max(b.abs()).max(c.abs());
+    let (mut lo, mut hi) = (-bound, bound);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if f(mid) > 0.0 {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+        if hi - lo <= 1e-15 * bound {
+            break;
+        }
+    }
+    let polish = |mut u: f64| {
+        for _ in 0..8 {
+            let d = df(u);
+            if d == 0.0 {
+                break;
+            }
+            let step = f(u) / d;
+            if !step.is_finite() || step == 0.0 {
+                break;
+            }
+            u -= step;
+        }
+        u
+    };
+    let r = polish(0.5 * (lo + hi));
+    // the quadratic left, u² + (a + r)u + (b + (a + r)r), with its real roots polished on the cubic
+    let (p, q) = (a + r, b + (a + r) * r);
+    let mut roots = vec![(r, 0.0)];
+    for (re, im) in quadratic(1.0, p, q) {
+        roots.push(if im == 0.0 { (polish(re), 0.0) } else { (re, im) });
+    }
+    roots
 }
 
 #[cfg(test)]
