@@ -5812,7 +5812,8 @@ def signals_views() -> dict:
         tv = view.time_view(run, st)
         sv = view.spectrum_view(run, st)
         fb = view.free_body(run)
-        biggest = max([abs(fb.net.value), *(abs(a.value) for a in fb.arrows)])
+        # beside the largest force now, or the drive's size (at a tone's zero every force may be small)
+        biggest = max([abs(fb.net.value), *(abs(a.value) for a in fb.arrows), st.force1, st.force2, st.random])
         gv = view.spectrogram_view(run, st)
         image = np.asarray(gv.image)
         kr = max(1, image.shape[0] // 30) if image.size else 1
@@ -5838,7 +5839,8 @@ def signals_views() -> dict:
                 "noise": sv.noise,
                 "band": sv.band,
                 "nyquist": sv.nyquist,
-                "y_range": sv.y_range,
+                # the bottom is the weakest line's (a line at round-off reads its own way) or 10⁻⁷ of the top
+                "y_range": (round(sv.y_range[0], 2), sv.y_range[1]),
                 "label": sv.label,
                 "units": sv.units,
                 "note": sv.note,

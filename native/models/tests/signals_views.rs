@@ -210,9 +210,13 @@ fn views(what: &str, run: &LiveSignals, st: &SignalsState, want: &Value, noisy: 
     if !noisy {
         let (fb, w) = (free_body(run, None), &want["free_body"]);
         let arrows = w["arrows"].as_array().unwrap();
+        // beside the largest force, or the drive's size (the fixture writes what's under 1e-9 of it as 0)
         let largest = arrows
             .iter()
-            .fold(number(&w["net"]).abs(), |m, a| m.max(number(&a[1]).abs()));
+            .fold(number(&w["net"]).abs(), |m, a| m.max(number(&a[1]).abs()))
+            .max(st.force1)
+            .max(st.force2)
+            .max(st.random);
         assert_eq!(fb.arrows.len(), arrows.len(), "{what}: arrows");
         for (a, want) in fb.arrows.iter().zip(arrows) {
             assert_eq!(a.name, want[0].as_str().unwrap(), "{what}: an arrow");
