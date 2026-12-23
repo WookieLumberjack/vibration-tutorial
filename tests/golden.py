@@ -6831,6 +6831,154 @@ def random_vibration() -> dict:
     )
 
 
+def live_random() -> dict:
+    """Random vibration's live run (`view_models/live_random.py`), its knots silenced (`knots.rms` 0) from a state set
+    by hand, so the port matches it step by step (its own knots it checks by their statistics): scripts of what the
+    reader does (run on, change the output, the block, the stretch, the masses, a spring, the input's kind and band,
+    settle, another number of masses); after each the clock, the step, the states, the books, the trace, the
+    analyzer, the statistics, the running RMS, the prediction and Rice's rates, and what acts now."""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core import random_vibration as rv
+    from vib_tutorial.view_models import live_random as lr
+
+    def plain_input(inp: rv.RandomInput) -> dict:
+        return {
+            "kind": inp.kind.name,
+            "level": inp.level,
+            "f_lo": inp.f_lo,
+            "f_hi": inp.f_hi,
+            "mass": inp.mass,
+        }
+
+    def plain_chain(c: ChainSystem) -> dict:
+        return {"masses": c.masses, "stiffness": c.stiffness, "damping": c.damping}
+
+    def checkpoint(live: lr.LiveRandom, op: list, n: int | None) -> dict:
+        spec = live.spectrum()
+        st = live.statistics()
+        forces, base = live.acting()
+        size = live.trace.size
+        return {
+            "op": op,
+            "steps": n,
+            "t": live.t,
+            "h": live.step_size(),
+            "dropped": live.dropped,
+            "started": live.started,
+            "x": live.x.copy(),
+            "energy": live.energy(),
+            "jumps": [[j.t, j.energy, j.cause] for j in live.jumps],
+            "trace": size,
+            "trace_last": live.trace.y[size - 1].copy() if size else [],
+            "block": live.block,
+            "fs": live.fs,
+            "blocks": live.blocks,
+            "filled": live.filled(),
+            "psd": spec.psd if spec is not None else None,
+            "rms": live.rms(),
+            "rms_history": [len(live.rms_history), list(live.rms_history[-1]) if live.rms_history else None],
+            "statistics": {
+                "duration": st.duration,
+                "steps": st.steps,
+                "rms": st.rms,
+                "skewness": st.skewness,
+                "kurtosis": st.kurtosis,
+                "exceedance": list(st.exceedance),
+                "density": st.density,
+                "nu0": st.nu0,
+                "nu_peak": st.nu_peak,
+                "peak_density": st.peak_density,
+                "peaks": st.peaks,
+                "maxima": st.maxima,
+            },
+            "prediction": [live.prediction.rms, live.prediction.miles_rms],
+            "rice": [live.rice.sigma, live.rice.nu0, live.rice.nu_peak, live.rice.delta],
+            "acting": [forces, base],
+        }
+
+    def run(chain: ChainSystem, x0: list[float], script: list[list], **setup) -> dict:
+        live = lr.LiveRandom(chain, **setup)
+        live.x[: len(x0)] = x0
+        live.knots.rms = 0.0
+        start = plain_input(live.input)
+        out = [checkpoint(live, ["new"], None)]
+        for op in script:
+            n = None
+            match op[0]:
+                case "advance":
+                    n = live.advance(op[1], *op[2:])
+                case "output":
+                    live.set_output(rv.Output(rv.Quantity[op[1]], op[2]))
+                case "block":
+                    live.set_block(op[1])
+                case "stretch":
+                    live.set_stretch(op[1])
+                case "chain":
+                    live.set_system(ChainSystem(np.array(op[1]), np.array(op[2]), np.array(op[3])))
+                case "input":
+                    live.set_input(rv.RandomInput(rv.Input[op[1]], *op[2:]))
+                case "settle":
+                    live.settle()
+                case "kick":
+                    live.x[: len(op[1])] = op[1]
+            live.knots.rms = 0.0  # a reset or a new input draws again: silenced
+            out.append(checkpoint(live, op, n))
+        return {
+            "chain": plain_chain(chain),
+            "x0": x0,
+            "setup": setup | {"input": start},
+            "checkpoints": out,
+        }
+
+    graded = ChainSystem(np.array([1.0, 2.0, 0.5]), np.array([500.0, 300.0, 800.0]), np.array([0.5, 8.0, 0.2]))
+    scripts = {
+        "the base, every change": run(
+            graded,
+            [0.01, -0.02, 0.015, 0.1, 0.0, -0.2],
+            [
+                ["advance", 0.37],
+                ["advance", 1.0],
+                ["output", "SPRING", 1],
+                ["advance", 2.0],
+                ["block", 128],
+                ["advance", 5.0],
+                ["advance", 1.0, 100],
+                ["chain", [1.0, 3.0, 0.5], [500.0, 300.0, 800.0], [0.5, 8.0, 0.2]],
+                ["advance", 0.5],
+                ["chain", [1.0, 3.0, 0.5], [500.0, 450.0, 800.0], [0.5, 8.0, 0.2]],
+                ["advance", 0.5],
+                ["stretch", 0.3],
+                ["advance", 3.0],
+                ["input", "FORCE_ONE", 1.0, 0.0, 20.0, 2],
+                ["advance", 1.0],
+                ["input", "FORCE_ALL", 0.5, 1.0, 15.0],
+                ["advance", 1.0],
+                ["output", "DISPLACEMENT", 0],
+                ["advance", 2.0],
+                ["settle"],
+                ["advance", 0.5],
+                ["input", "BASE", 0.02, 0.5, 10.0],
+                ["advance", 1.0],
+            ],
+            block=256,
+            stretch=1.0,
+        ),
+        "the default, then fewer masses": run(
+            ChainSystem.uniform(4),
+            [0.02, 0.0, -0.01, 0.0],
+            [
+                ["advance", 3.0],
+                ["output", "ACCELERATION", 1],
+                ["advance", 0.4],
+                ["chain", [1.0, 1.0, 1.0], [1000.0, 1000.0, 1000.0], [1.0, 1.0, 1.0]],
+                ["kick", [0.0, 0.01, 0.0, 0.0, 0.0, 0.3]],
+                ["advance", 0.2],
+            ],
+        ),
+    }
+    return plain({"scripts": scripts})
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -6895,6 +7043,7 @@ FIXTURES = {
     "signals_problems": signals_problems,
     "noise": noise,
     "random_vibration": random_vibration,
+    "live_random": live_random,
 }
 
 
