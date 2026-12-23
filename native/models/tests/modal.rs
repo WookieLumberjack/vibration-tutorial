@@ -176,7 +176,7 @@ fn modal_case(s: &ChainSystem, c: &Value, free: bool) -> Value {
                         "shape": pairs(&m.shape),
                         "state_vector": pairs(&m.state_vector),
                         "conjugate": m.conjugate,
-                        "zeta": num(m.zeta()),
+                        "zeta": num(if m.zeta().abs() < 1e-12 { 0.0 } else { m.zeta() }),
                         "fd_hz": num(m.fd_hz()),
                     })
                 })

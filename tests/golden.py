@@ -3331,7 +3331,7 @@ def _modal_case(system, free: bool) -> dict:
                 "shape": _pairs(m.shape),
                 "state_vector": _pairs(m.state_vector),
                 "conjugate": m.conjugate,
-                "zeta": m.zeta,
+                "zeta": 0.0 if abs(m.zeta) < 1e-12 else m.zeta,  # an undamped chain's is round-off
                 "fd_hz": m.fd_hz,
             }
             for m in r.complex_modes
