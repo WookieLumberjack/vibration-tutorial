@@ -914,12 +914,13 @@ class Draws:
 
 def _responses(q) -> list:
     """Answers to mark: each choice; or the number right, out by each usual slip, the wrong sign, off, and not a
-    number (as typed, `repr`, which Rust reads back to the same float)."""
+    number (as typed: `repr` of the answer to 12 significant digits, which Rust reads back to the same float, and
+    which a last digit's round-off from machine to machine doesn't change)."""
     from vib_tutorial.core.practice import SLIPS
 
     if q.is_choice:
         return list(range(len(q.choices)))
-    a = q.answer
+    a = float(f"{q.answer:.12g}")
     wrong = [a * f for f, _ in SLIPS] + [a / f for f, _ in SLIPS] + [-a, 1.5 * a, 1.01 * a]
     return [repr(a), *(repr(v) for v in wrong), "1,5", "−2×10^3", "abc"]
 
