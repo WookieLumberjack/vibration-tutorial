@@ -1,6 +1,7 @@
 DejaVuSans-Symbols.ttf: DejaVu Sans (https://dejavu-fonts.github.io/), cut down to its symbol blocks
-(super- and subscripts, arrows, maths operators, technical symbols, geometric shapes, symbols and
-dingbats) with fontTools' pyftsubset, as the fallback behind IBM Plex Sans and STIX Two Text.
+(super- and subscripts, the subscript letters U+1D62-1D6A, arrows, maths operators, technical symbols,
+geometric shapes, symbols and dingbats) with fontTools' pyftsubset (--no-hinting), as the fallback behind
+IBM Plex Sans and STIX Two Text.
 
 Copyright: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. 
 Bitstream Vera is a trademark of Bitstream, Inc.

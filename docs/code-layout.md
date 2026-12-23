@@ -475,13 +475,14 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`sdof_page.rs`, on `vib-models`' session and views), Pendulums (`pendulum_page.rs`, the pendulum drawn and
   handled by `pendulum_drawn.rs`), Vibration isolation (`isolation_page.rs`, the machine on its mounts drawn and
   handled by `isolation_drawn.rs`, its forces in columns by `drawn.rs`, its specs tuned on the page in
-  `challenge.rs`'s box) and Rotor stability (`stability_page.rs`, the rotor drawn in 3D by
+  `challenge.rs`'s box), Forcing an oscillator (`forcing_page.rs`, on the Single oscillator's body, its
+  Convolution, Pulse spectrum and Harmonics tabs `vib-models`' views) and Rotor stability (`stability_page.rs`, the rotor drawn in 3D by
   `rotor_drawn.rs`; its frames budgeted by `stepping::Budget`), the planar free-body diagrams of the last two by
   `plane_body.rs`, drawn with
   `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot held still, with the Python's SI-prefixed
   units, pyqtgraph's ticks and which of them are labeled, legends kept off the data and held curves), `controls.rs`
   (the action toggles), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
-  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
+  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
   AccessKit.
 - **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
   few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one
@@ -516,7 +517,11 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   `let_go` or `state_space`, which only tests use: `isolation`, its peak refined by `numeric`'s `fminbound`,
   SciPy's bounded search), its live run (`view_models/live_isolation.py`: `live_isolation`), state, views and
   problems (`view_models/isolation.py`: `isolation_trials` and `isolation_views`; `course/isolation_trials.py`'s
-  `PROBLEMS`: `isolation_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  `PROBLEMS`: `isolation_problems`), and Forcing an oscillator's forces: pulses and their spectra
+  (`core/transient.py`: `transient`), periodic forces and their steady response (`core/periodic.py`: `periodic`),
+  the live forced mass with its pulses' peaks, harmonics and convolution (`view_models/live_forcing.py`:
+  `live_forcing`), its state, views and problems (`view_models/forcing.py`: `forcing_trials` and `forcing_views`;
+  `course/forcing_trials.py`'s `PROBLEMS`: `forcing_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.

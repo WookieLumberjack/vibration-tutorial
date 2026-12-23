@@ -3,7 +3,7 @@
 //! Start; only the reader and the page's own trials start it.
 //!
 //! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`), Vibration isolation
-//! (`isolation_page`) and Rotor stability (`stability_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+//! (`isolation_page`), Forcing an oscillator (`forcing_page`) and Rotor stability (`stability_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use std::any::Any;
 
@@ -104,7 +104,13 @@ impl Page for Unported {
 }
 
 /// The pages ported, by attribute: those `make` builds.
-pub const PORTED: [&str; 4] = ["sdof_page", "pendulum_page", "isolation_page", "stability_page"];
+pub const PORTED: [&str; 5] = [
+    "sdof_page",
+    "pendulum_page",
+    "isolation_page",
+    "forcing_page",
+    "stability_page",
+];
 
 /// The page that runs for `info`: its port, once it has one.
 pub fn make(info: &PageInfo) -> Box<dyn Page> {
@@ -112,6 +118,7 @@ pub fn make(info: &PageInfo) -> Box<dyn Page> {
         "sdof_page" => Box::new(crate::sdof_page::SdofPage::new()),
         "pendulum_page" => Box::new(crate::pendulum_page::PendulumPage::new()),
         "isolation_page" => Box::new(crate::isolation_page::IsolationPage::new()),
+        "forcing_page" => Box::new(crate::forcing_page::ForcingPage::new()),
         "stability_page" => Box::new(crate::stability_page::StabilityPage::new()),
         _ => Box::new(Unported { info: info.clone() }),
     }

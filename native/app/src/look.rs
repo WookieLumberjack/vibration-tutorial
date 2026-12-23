@@ -1,5 +1,5 @@
 //! The look: the bundled fonts (IBM Plex Sans, then STIX Two and a cut of DejaVu Sans for the glyphs Plex lacks:
-//! ◂ ▸, ⌘ ⌥, arrows, subscripts like ₙ), the text at 12 px as in the
+//! ◂ ▸, ⌘ ⌥, arrows, subscripts like ₙ and ᵢ), the text at 12 px as in the
 //! Python app, and a theme from `native/data/themes.json` as egui's visuals. A theme's widget colors left `null`
 //! (Light's) keep egui's own light or dark ones.
 

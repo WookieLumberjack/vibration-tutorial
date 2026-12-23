@@ -176,12 +176,21 @@ fn ask_isolation(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_forcing(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::forcing_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Forcing an oscillator problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 /// Page `attr`'s problems' names and what asks them, if it has any (the page isn't built).
 pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
     match attr {
         "sdof_page" => Some((infos(crate::sdof_page::DATA), ask_sdof as AskFn)),
         "pendulum_page" => Some((infos(crate::pendulum_page::DATA), ask_pendulum as AskFn)),
         "isolation_page" => Some((infos(crate::isolation_page::DATA), ask_isolation as AskFn)),
+        "forcing_page" => Some((infos(crate::forcing_page::DATA), ask_forcing as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

@@ -238,6 +238,65 @@ on the soft mounts; 111 N at 560 rpm on the run up; T = 0.038 on two stages).
   its axis turns to the machine's motion; the egui's is named from its axis: "Machine's motion against Speed".
 - **The legends' corners**: the egui's move to the corner with least data under them, as on the other pages.
 
+## Forcing an oscillator (`forcing_page`)
+
+Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and five Things to try (A step, Watch the
+convolution build, A pulse half a period long, A square wave at a third, Hammer blows), on all 4 tabs, in Light, and
+in Dark for the first two. Past the run bar's and boxes' names, the texts match; the readouts agree to the digit (the
+step's 2.7 mm at 2 s both from Duhamel's integral and the run; the rectangle's peak at 1.85 times static; the square
+wave's power 89.7 % in its 3rd harmonic; the hammer blows' 2.03 mm).
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Oscillator: Mass m, Stiffness k, Damping c; fₙ, Tₙ, ζ, ω_d and the static deflection under them | the same (`forcing_views::info`) | ported |
+| A force: Kind; Force F or Impulse I; Length T or Rise time T for the kinds that have one; Apply, and Let go while a push is held | the same | ported |
+| A periodic force: Wave; Height F or Each blow I; Frequency f₀, greyed while tuned; f₀ = fₙ / n (off, 1 to 9); Duty d for pulses; Switch the wave on | the same (`controls::action_toggle`) | ported |
+| A box changed as it runs changes the mass (or the wave) live, the change marked | the same (`LiveForcing::set_params`, `set_wave`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play, a Placement on the displacement's plot | the same | ported |
+| Speed (0.1× to 5×) and the clock | the same | ported |
+
+### The mass and its forces
+
+| Python | egui | Status |
+|---|---|---|
+| The mass on its spring and damper; pluck it, or drag the grips on its corner, the spring and the damper as it runs | the same (`drawn::BodyView`, the Single oscillator's) | ported |
+| The forces on it held still: spring, damper, the force acting, the hand's while held, the net | the same (`drawn::free_body`) | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial, Apply, the wave or a pluck starts it | the same | ported |
+| A pulse applied from rest, alone, lands its peak on the spectrum a period after it ends; the wave's harmonics measured from the steady run (every 0.25 s) | the same (`live_forcing::pulse_peak`, `harmonics`) | ported |
+| Reset: from rest, every force off, the spectrum's points kept; a trial starts the spectrum afresh | the same | ported |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: eighteen problems, two of them specs | the same (`practice.rs`) | ported |
+
+### Plots
+
+| Python | egui | Status |
+|---|---|---|
+| Displacement x and Force f against time, 8 s, each hit a ▲, each change marked, the scrub | the same, 1 px as the Python's | ported |
+| Convolution: f(τ) and h(t − τ) flipped and slid, the hits; their product shaded; at the scrubbed instant when paused; τ from the integral's start to 1.25 times past now | the same (`live_forcing::convolution`, `forcing_views::conv_view`) | ported |
+| Pulse spectrum: the landed peaks by kind (■ ● ▼) against T/Tₙ on a log axis; Clear points; Show the theory, each kind's curve at this ζ | the same | ported |
+| Harmonics: the force's and the response's lines as stems, the series' own lines and \|H\| scaled on request, fₙ dotted; Harmonics (1 to 50) | the same | ported |
+
+### Theory tab
+
+| Python | egui | Status |
+|---|---|---|
+| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, and the boxes' (named after their labels), as on
+  Pendulums.
+- **The body's scale bar at rest.** The Python's refits the drawing on every redraw, so as it opens, with nothing
+  moving, its bar shrinks toward a few µm; the egui's keeps its scale until the mass moves, as the Single
+  oscillator's.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,
