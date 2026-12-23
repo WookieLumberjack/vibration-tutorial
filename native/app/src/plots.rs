@@ -39,6 +39,7 @@ pub struct Still<'a> {
     legend_first: usize, // the corner a legend starts in (`CORNERS`), as the Python's offset puts it
     y_ticks: Option<Vec<f64>>,
     x_prefixed: bool,
+    x_names: Option<Vec<String>>, // the x axis ticked by name at 0, 1, 2… (a bar chart's)
 }
 
 /// A still plot `id` (unique on the page), `height` px tall, its axes named `x` and `y`.
@@ -69,6 +70,7 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         legend_first: 0,
         y_ticks: None,
         x_prefixed: true,
+        x_names: None,
     }
 }
 
@@ -92,6 +94,13 @@ impl<'a> Still<'a> {
         self
     }
 
+    /// With a legend that starts at the bottom left (the Python's `add_legend(offset=(10, -10))`).
+    pub fn legend_bottom_left(mut self) -> Self {
+        self.legend = true;
+        self.legend_first = 3;
+        self
+    }
+
     /// Its x axis in its unit as written, with no SI prefix (Rotor stability's speeds read 1000 rpm, as the Python's
     /// do, not 1 krpm).
     pub fn x_unprefixed(mut self) -> Self {
@@ -102,6 +111,12 @@ impl<'a> Still<'a> {
     /// Its y axis ticked at `values` only (the lag's 0, 45, 90, 135, 180°).
     pub fn y_ticks(mut self, values: &[f64]) -> Self {
         self.y_ticks = Some(values.to_vec());
+        self
+    }
+
+    /// Its x axis ticked at 0, 1, 2… with `names` (a bar chart's bars, as the Python's `setTicks`).
+    pub fn x_names(mut self, names: &[String]) -> Self {
+        self.x_names = Some(names.to_vec());
         self
     }
 
@@ -150,7 +165,25 @@ impl<'a> Still<'a> {
             .label(y.0)
             .label_spacing(0.0..=1.0)
             .min_thickness(36.0);
-        if self.logs.0 {
+        if let Some(names) = self.x_names {
+            let n = names.len();
+            plot = plot.x_grid_spacer(Box::new(move |_| {
+                (0..n)
+                    .map(|k| GridMark {
+                        value: k as f64,
+                        step_size: 1.0,
+                    })
+                    .collect()
+            }));
+            x_axis = x_axis.formatter(move |m, _| {
+                let k = m.value.round();
+                if (m.value - k).abs() < 1e-6 && k >= 0.0 {
+                    names.get(k as usize).cloned().unwrap_or_default()
+                } else {
+                    String::new()
+                }
+            });
+        } else if self.logs.0 {
             plot = plot.x_grid_spacer(Box::new(log_spacer));
             x_axis = x_axis.formatter(log_ticks);
         } else {

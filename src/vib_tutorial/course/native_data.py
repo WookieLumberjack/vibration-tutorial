@@ -169,6 +169,18 @@ def deriving_page() -> dict[str, Any]:
     }
 
 
+def bases_page() -> dict[str, Any]:
+    from . import bases_trials
+
+    return {
+        "about": "Coordinates & bases' Things to try, tips and practice problems' names (course/bases_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in bases_trials.TRIALS],
+        "tips": bases_trials.TIPS,
+        "problems": [_problem(p) for p in bases_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -176,6 +188,7 @@ PORTED = {
     "isolation_page.json": isolation_page,
     "forcing_page.json": forcing_page,
     "deriving_page.json": deriving_page,
+    "bases_page.json": bases_page,
 }  # the pages the port runs, by file
 
 
