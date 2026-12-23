@@ -5812,6 +5812,7 @@ def signals_views() -> dict:
         tv = view.time_view(run, st)
         sv = view.spectrum_view(run, st)
         fb = view.free_body(run)
+        biggest = max([abs(fb.net.value), *(abs(a.value) for a in fb.arrows)])
         gv = view.spectrogram_view(run, st)
         image = np.asarray(gv.image)
         kr = max(1, image.shape[0] // 30) if image.size else 1
@@ -5843,8 +5844,19 @@ def signals_views() -> dict:
                 "note": sv.note,
             },
             "free_body": {
-                "arrows": [[a.name, a.value, a.role, a.symbol, a.label] for a in fb.arrows],
-                "net": fb.net.value,
+                # an arrow under 1e-9 of the largest is round-off (a tone at its zero, a frame on its period):
+                # written as 0, its label left out
+                "arrows": [
+                    [
+                        a.name,
+                        a.value if abs(a.value) > 1e-9 * biggest else 0.0,
+                        a.role,
+                        a.symbol,
+                        a.label if abs(a.value) > 1e-6 * biggest else None,
+                    ]
+                    for a in fb.arrows
+                ],
+                "net": fb.net.value if abs(fb.net.value) > 1e-9 * biggest else 0.0,
                 "scale": fb.scale,
             },
             "readout": view.readout(run, st),
