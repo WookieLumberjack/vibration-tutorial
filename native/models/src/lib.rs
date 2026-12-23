@@ -41,7 +41,7 @@
 //! problems (`cms_problems`). Numerical integration's schemes, their amplification and spectral properties
 //! (`integration`), its live run (`live_integration`), its state and views (`integration_views`) and problems
 //! (`integration_problems`). Continuous systems' string, bar and beam, their exact modes, meshes and dispersion
-//! (`continuum`), and Timoshenko's beams and the plates (`beams_plates`), and its live bodies (`continuum_bodies`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! (`continuum`), and Timoshenko's beams and the plates (`beams_plates`), and its live bodies (`continuum_bodies`) and live run (`live_continuum`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -98,6 +98,7 @@ pub mod isolation_trials;
 pub mod isolation_views;
 pub mod jeffcott;
 pub mod live_bases;
+pub mod live_continuum;
 pub mod live_disc_block;
 pub mod live_double_pendulum;
 pub mod live_forcing;

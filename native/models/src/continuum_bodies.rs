@@ -1250,6 +1250,16 @@ impl Waveguide {
         self.theta0 + self.forcing.omega * (t - self.t0)
     }
 
+    /// The shaken support's displacement and velocity at t (0, 0 when it isn't).
+    pub fn support(&self, t: f64) -> (f64, f64) {
+        let f = &self.forcing;
+        if !(f.on() && f.support) {
+            return (0.0, 0.0);
+        }
+        let th = self.theta(t);
+        (f.amplitude * th.sin(), f.amplitude * f.omega * th.cos())
+    }
+
     pub fn drive_value(&self, t: f64) -> f64 {
         if self.forcing.on() {
             self.forcing.amplitude * self.theta(t).sin()

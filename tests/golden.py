@@ -5168,6 +5168,237 @@ def continuum_bodies() -> dict:
     return {"about": "Continuous systems' live bodies", "cases": plain(cases)}
 
 
+def live_continuum() -> dict:
+    """Continuous systems' live run (`view_models/live_continuum.py`), as scripts of actions (hold, let go, tap,
+    advance, a new drive, a new setup, run until a point lands, one 1/60 s frame of the page's pace at a time), with
+    after each the time, both bodies' fields (every 40th point along s, every 37th of a plate's grid; the mesh's every
+    DOF), which windows have landed and the points landed so far: a pluck, a tap, live changes (heavier, tauter,
+    longer, a new mesh, a free end, a new kind), a drive changed while it runs, points landing (a string, a matched
+    one and a new mesh beside it, a consistent beam mesh on its second branch, two masses a cell in the gap), a joint's
+    waveguide held and tapped, a thick beam pushed, and the plates held, tapped, pushed and stretched."""
+    from vib_tutorial.core import continuum_bodies as cb
+    from vib_tutorial.core.beams_plates import Plate, Theory
+    from vib_tutorial.core.continuum import PRESETS, Scheme, dispersion
+    from vib_tutorial.view_models.live_continuum import Drive, LiveContinuum, Setup, pace
+
+    string = _medium("String", 1.0, "Fixed", "Fixed", tension=100.0, line_density=0.01)
+    beam = PRESETS[4].continuum
+
+    def plain_setup(st) -> dict:
+        m = st.medium
+        medium = (
+            {"plate": {"a": m.a, "b": m.b, "thickness": m.thickness, "circular": m.circular}}
+            if isinstance(m, Plate)
+            else _medium_plain(m)
+        )
+        spec = st.mesh
+        return {
+            "medium": medium,
+            "mesh": {
+                "elements": spec.elements,
+                "scheme": spec.scheme.value,
+                "cell_ratio": spec.cell_ratio,
+                "joint_at": spec.joint_at,
+                "joint_ratio": spec.joint_ratio,
+                "matched": spec.matched,
+            },
+            "theory": st.theory.name,
+            "damping": st.damping,
+            "poisson": st.poisson,
+        }
+
+    def plain_drive(d) -> dict:
+        return {"amplitude": d.amplitude, "freq_hz": d.freq_hz, "at": list(d.at)}
+
+    def checkpoint(live) -> dict:
+        u, v = live.continuum_fields()
+        step = 37 if live.setup.plate else 40
+        out: dict[str, Any] = {
+            "t": live.t,
+            "continuum": [_round_off(u[::step], 1e-15), _round_off(v[::step], 1e-12)],
+            "landed": [live.windows["continuum"].landed, live.windows["mesh"].landed],
+            "points": [[p.freq_hz, p.kappa, p.body, p.travels] for p in live.recorder.points],
+            "edits": list(live.edits),
+        }
+        if live.mesh is not None:
+            x, w = live.mesh_fields()
+            out["mesh"] = [_round_off(x, 1e-15), _round_off(w, 1e-12)]
+        return out
+
+    def play(setup, drive, actions) -> dict:
+        live = LiveContinuum(setup, drive)
+        steps = []
+        for act in actions:
+            kind = act["do"]
+            result: Any = None
+            if kind == "hold":
+                at = act["at"][0] if len(act["at"]) == 1 else tuple(act["at"])
+                result = live.hold(at, act["value"])
+            elif kind == "let_go":
+                live.let_go()
+            elif kind == "tap":
+                at = act["at"][0] if len(act["at"]) == 1 else tuple(act["at"])
+                live.tap(at, act["speed"])
+            elif kind == "advance":
+                result = live.advance(act["duration"])
+            elif kind == "drive":
+                live.set_drive(Drive(act["amplitude"], act["freq_hz"], tuple(act["at"])))
+            elif kind == "setup":
+                live.set_setup(act["setup"])
+                act = {**act, "setup": plain_setup(act["setup"])}
+            elif kind == "until_landed":
+                frame = pace(live.setup) / 60
+                result = 0
+                while not all(w.landed for w in live.windows.values()):
+                    live.advance(frame)
+                    result += 1
+                    assert result < 20000, "no point landed"
+            steps.append({"action": act, "result": result, "after": checkpoint(live)})
+        return {"inputs": {"setup": plain_setup(setup), "drive": plain_drive(drive)}, "outputs": {"steps": steps}}
+
+    def pluck(at, value):
+        return [{"do": "hold", "at": [at], "value": value}, {"do": "let_go"}]
+
+    def advance(d):
+        return {"do": "advance", "duration": d}
+
+    h6 = beam.length / 6
+    folded = float(dispersion(beam, h6, Scheme.CONSISTENT, np.array([0.5 * math.pi / h6]))[0, 1])
+    h40 = string.length / 40
+    lower, upper = cb.diatomic_dispersion(string, h40, 3.0, np.array([math.pi / (2 * h40)]))[0]
+    rectangle, circle = Plate(0.6, 0.4, 0.003), Plate(0.3, 0.3, 0.003, circular=True)
+    base = Setup(string, cb.MeshSpec(20))
+    free_left = _medium("String", 1.0, "Free", "Fixed", tension=100.0, line_density=0.01)
+    scripts = {
+        "a pluck": (
+            Setup(string, cb.MeshSpec(10), damping=0.0),
+            Drive(),
+            [*pluck(0.3, 0.004), advance(0.01), advance(0.02)],
+        ),
+        "a held point can't be plucked": (
+            Setup(string, cb.MeshSpec(10)),
+            Drive(),
+            [{"do": "hold", "at": [0.0], "value": 0.004}],
+        ),
+        "a tap": (
+            Setup(string, cb.MeshSpec(40), damping=0.0),
+            Drive(),
+            [{"do": "tap", "at": [0.5], "speed": 0.5}, advance(0.0025)],
+        ),
+        "live changes": (
+            base,
+            Drive(),
+            [
+                *pluck(0.3, 0.004),
+                advance(0.003),
+                {"do": "setup", "setup": base.with_(medium=string.with_(line_density=0.02))},
+                advance(0.002),
+                {"do": "setup", "setup": base.with_(medium=string.with_(line_density=0.02, tension=200.0))},
+                {"do": "setup", "setup": base.with_(medium=string.with_(line_density=0.02, tension=200.0, length=1.5))},
+                {
+                    "do": "setup",
+                    "setup": base.with_(
+                        medium=string.with_(line_density=0.02, tension=200.0, length=1.5),
+                        mesh=cb.MeshSpec(10, Scheme.CONSISTENT),
+                    ),
+                },
+                advance(0.002),
+                {
+                    "do": "setup",
+                    "setup": base.with_(
+                        medium=string.with_(line_density=0.02, tension=200.0, length=1.5, right=cb.End.FREE),
+                        mesh=cb.MeshSpec(10, Scheme.CONSISTENT),
+                    ),
+                },
+                advance(0.002),
+                {"do": "setup", "setup": base.with_(damping=0.05)},
+                {"do": "setup", "setup": Setup(PRESETS[2].continuum, cb.MeshSpec(8))},
+                *pluck(0.7, 0.002),
+                advance(0.001),
+            ],
+        ),
+        "a drive changed": (
+            base,
+            Drive(1e-3, 180.0),
+            [
+                advance(0.0123),
+                {"do": "drive", "amplitude": 1e-3, "freq_hz": 260.0, "at": [0.37, 0.29]},
+                advance(0.005),
+                *pluck(0.5, 0.003),
+                advance(0.002),
+            ],
+        ),
+        "a string lands": (Setup(string, cb.MeshSpec(20), damping=0.03), Drive(1e-3, 180.0), [{"do": "until_landed"}]),
+        "past the mesh's band": (
+            Setup(string, cb.MeshSpec(20), damping=0.03),
+            Drive(1e-3, 700.0),
+            [{"do": "until_landed"}],
+        ),
+        "a matched string lands, then a new mesh": (
+            Setup(string, cb.MeshSpec(20, matched=True)),
+            Drive(1e-3, 180.0),
+            [
+                {"do": "until_landed"},
+                {"do": "setup", "setup": Setup(string, cb.MeshSpec(10, matched=True))},
+                {"do": "until_landed"},
+            ],
+        ),
+        "a beam mesh's second branch": (
+            Setup(beam, cb.MeshSpec(6, Scheme.CONSISTENT), damping=0.03),
+            Drive(1e-4, folded / cb.TWO_PI),
+            [{"do": "until_landed"}],
+        ),
+        "two masses a cell, in the gap": (
+            Setup(string, cb.MeshSpec(40, cell_ratio=3.0), damping=0.03),
+            Drive(1e-3, 0.5 * (lower + upper) / cb.TWO_PI),
+            [{"do": "until_landed"}],
+        ),
+        "a joint": (
+            Setup(string, cb.MeshSpec(30, joint_at=0.5, joint_ratio=2.0), damping=0.0),
+            Drive(),
+            [*pluck(0.7, 0.003), advance(0.004), {"do": "tap", "at": [0.25], "speed": 0.3}, advance(0.006)],
+        ),
+        "a pushed matched string": (
+            Setup(free_left, cb.MeshSpec(30, matched=True)),
+            Drive(1e-3, 50.0),
+            [advance(0.004), advance(0.01)],
+        ),
+        "a thick beam pushed": (
+            Setup(PRESETS[3].continuum, cb.MeshSpec(10), theory=Theory.TIMOSHENKO),
+            Drive(1e-5, 900.0),
+            [advance(0.0011), {"do": "tap", "at": [0.2], "speed": 0.1}, advance(0.0007)],
+        ),
+        "a plate": (
+            Setup(rectangle),
+            Drive(),
+            [
+                *[{**a, "at": [0.2, 0.1]} if a["do"] == "hold" else a for a in pluck(0, 0.002)],
+                {"do": "tap", "at": [0.4, 0.3], "speed": 0.5},
+                {"do": "drive", "amplitude": 1e-4, "freq_hz": 30.0, "at": [0.37, 0.29]},
+                advance(0.05),
+                {"do": "drive", "amplitude": 0.0, "freq_hz": 100.0, "at": [0.37, 0.29]},
+                {"do": "setup", "setup": Setup(Plate(0.9, 0.4, 0.003))},
+                advance(0.01),
+            ],
+        ),
+        "a circular plate": (
+            Setup(circle),
+            Drive(),
+            [
+                {"do": "hold", "at": [0.05, -0.1], "value": 0.001},
+                {"do": "let_go"},
+                {"do": "tap", "at": [-0.1, 0.0], "speed": 0.3},
+                advance(0.004),
+                {"do": "setup", "setup": Setup(Plate(0.4, 0.4, 0.003, circular=True))},
+                advance(0.004),
+                {"do": "setup", "setup": Setup(rectangle)},
+            ],
+        ),
+    }
+    cases = {name: play(*script) for name, script in scripts.items()}
+    return {"about": "Continuous systems' live run", "cases": plain(cases)}
+
+
 def _medium_plain(c) -> dict:
     return {
         "kind": c.kind.value,
@@ -5461,6 +5692,7 @@ FIXTURES = {
     "integration_problems": integration_problems,
     "continuum": continuum,
     "continuum_bodies": continuum_bodies,
+    "live_continuum": live_continuum,
 }
 
 
