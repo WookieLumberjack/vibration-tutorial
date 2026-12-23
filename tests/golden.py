@@ -4146,6 +4146,176 @@ def mounts_problems() -> dict:
     }
 
 
+def substructure() -> dict:
+    """Substructuring's core (`core/substructure.py`, `core/cms_response.py`, `core/back_expansion.py`): for chains
+    cut, modes kept and reduced each of the three ways, the modes each substructure may keep, each substructure's
+    matrices, its own modes (signs fixed), Ψ, T and reduced matrices, the rigid modes and residual flexibility, the
+    assembled model (labels, T, M̂, Ĉ, K̂, frequencies, shapes), its modes paired with the chain's, each component
+    mode and the chain mode it becomes, the reduced receptance at the tip and the damping coupling; the cases it
+    refuses, with why (the chain with two rigid modes only there: they're a degenerate pair LAPACK picks); and the full chain and reduced model stepped side by side under a step, a harmonic and a
+    pulse, with the back expansion's three recoveries and spring forces (a sample in `CMS_EVERY`)."""
+    from vib_tutorial.core import ChainSystem, ForceController, ForceKind, ForceSettings
+    from vib_tutorial.core import substructure as cs
+    from vib_tutorial.core.back_expansion import RecoveryResponse
+    from vib_tutorial.core.modal import modal_analysis
+
+    def floating() -> ChainSystem:
+        s = ChainSystem.uniform(8)
+        s.stiffness[:2] = 0.0
+        return s
+
+    chains = {
+        "eight": ChainSystem.uniform(8),
+        "graded": ChainSystem(
+            np.array([1.0, 1.5, 0.8, 2.0, 1.2, 0.9]),
+            np.array([400.0, 300.0, 500.0, 250.0, 350.0, 450.0]),
+            np.array([0.6, 1.0, 0.4, 2.0, 0.8, 0.5]),
+        ),
+        "undamped": ChainSystem(np.ones(5), np.full(5, 400.0), np.zeros(5)),
+        "floating": floating(),  # two rigid modes, a degenerate pair LAPACK picks: refused only
+        "free": ChainSystem(np.ones(6), np.array([0.0, *[400.0] * 5]), np.full(6, 1.0)),  # one rigid mode
+    }
+    freqs = np.geomspace(0.5, 15.0, 23)
+
+    def opt(z: float | None) -> float:
+        return math.nan if z is None else z
+
+    def zeta(z: float | None) -> float:
+        """A damping ratio as the fixture holds it: NaN for none, 0 for an undamped chain's round-off."""
+        return math.nan if z is None else (0.0 if abs(z) < 1e-12 else z)
+
+    def sub_case(sub) -> dict:
+        return {
+            "name": sub.name,
+            "elements": sub.elements.tolist(),
+            "interior": sub.interior.tolist(),
+            "boundary": sub.boundary.tolist(),
+            "M": sub.M.tolist(),
+            "C": sub.C.tolist(),
+            "K": sub.K.tolist(),
+            "free": sub.free,
+            "omegas": sub.omegas.tolist(),
+            "Phi": sub.Phi.tolist(),
+            "n_kept": sub.n_kept,
+            "Psi": sub.Psi.tolist(),
+            "T": sub.T.tolist(),
+            "M_red": sub.M_red.tolist(),
+            "C_red": sub.C_red.tolist(),
+            "K_red": sub.K_red.tolist(),
+            "n_rigid": sub.n_rigid,
+            "G": None if sub.G is None else sub.G.tolist(),
+            "damping": list(cs.substructure_damping(sub)),
+        }
+
+    cases = []
+    for name, interfaces, kept in (
+        ("eight", [], [2]),
+        ("eight", [3], [1, 1]),
+        ("eight", [3], [0, 0]),
+        ("eight", [3], [3, 4]),
+        ("eight", [1, 4], [1, 2, 1]),
+        ("eight", [2, 3], [1, 0, 2]),
+        ("graded", [2], [1, 2]),
+        ("graded", [1, 3], [1, 1, 1]),
+        ("undamped", [2], [1, 1]),
+        ("free", [2], [1, 2]),
+        ("free", [], [2]),
+    ):
+        s = chains[name]
+        full = modal_analysis(s)
+        for method in cs.METHODS:
+            ranges = cs.kept_ranges(s, interfaces, method)
+            fitted = [int(np.clip(k, lo, hi)) for k, (lo, hi) in zip(kept, ranges)]
+            case: dict[str, Any] = {**_chain_inputs(s), "interfaces": interfaces, "kept": fitted, "method": method}
+            case["ranges"] = [list(r) for r in ranges]
+            try:
+                m = cs.component_mode_synthesis(s, interfaces, fitted, method)
+            except ValueError as exc:
+                case["error"] = str(exc)
+                cases.append(case)
+                continue
+            case |= {
+                "subs": [sub_case(sub) for sub in m.substructures],
+                "boundary": m.boundary.tolist(),
+                "labels": m.labels,
+                "T": m.T.tolist(),
+                "M": m.M.tolist(),
+                "C": m.C.tolist(),
+                "K": m.K.tolist(),
+                "omegas": m.omegas.tolist(),
+                "shapes": m.shapes.tolist(),
+                "compare": [
+                    [c.index, c.fn_true, opt(c.fn_red), opt(c.mac), zeta(c.zeta_true), zeta(c.zeta_red)]
+                    for c in cs.compare_modes(m, full)
+                ],
+                "red_shapes": [[] if c.shape_red is None else c.shape_red.tolist() for c in cs.compare_modes(m, full)],
+                "components": [
+                    [c.substructure, c.index, c.fn_hz, zeta(c.zeta), c.kept, c.closest, c.closest_fn_hz, c.share]
+                    for c in cs.component_modes(m, full)
+                ],
+                "component_shapes": [c.shape.tolist() for c in cs.component_modes(m, full)],
+                "frf": [[[h.real, h.imag] for h in row] for row in cs.reduced_frf(m, freqs, s.n - 1)],
+            }
+            cases.append(case)
+
+    refused = []
+    for name, interfaces, kept, method in (
+        ("eight", [7], [1, 1], "craig-bampton"),
+        ("eight", [3], [1], "rubin"),
+        ("eight", [3], [1, 1], "guyan"),
+        ("floating", [3], [1, 1], "craig-bampton"),
+    ):
+        try:
+            cs.component_mode_synthesis(chains[name], interfaces, kept, method)
+        except ValueError as exc:
+            refused.append({"chain": name, "interfaces": interfaces, "kept": kept, "method": method, "why": str(exc)})
+
+    runs = []
+    for name, interfaces, kept, method, kind, dof in (
+        ("eight", [3], [1, 1], "craig-bampton", ForceKind.STEP, None),
+        ("eight", [3], [1, 1], "macneal", ForceKind.HARMONIC, None),
+        ("graded", [2], [1, 1], "rubin", ForceKind.PULSE, None),
+        ("eight", [1, 4], [1, 2, 1], "macneal", ForceKind.STEP, 2),
+        ("undamped", [2], [0, 0], "craig-bampton", ForceKind.HARMONIC, 1),
+    ):
+        s = chains[name]
+        m = cs.component_mode_synthesis(s, interfaces, kept, method)
+        force = ForceController(ForceSettings(kind=kind, freq_hz=2.5))
+        force.switch_on()
+        run = RecoveryResponse(m, force, dof)
+        rec = run.recovery
+        samples = run.record(0.4)
+        pick = slice(CMS_EVERY - 1, None, CMS_EVERY)
+        r = samples.r[pick]
+        boundary = rec.boundary_only(r)
+        runs.append(
+            {
+                **_chain_inputs(s),
+                "interfaces": interfaces,
+                "kept": kept,
+                "method": method,
+                "kind": kind.name.lower(),
+                "dof": dof,
+                "h": run.step_size(),
+                "steps": len(samples.t),
+                "t": samples.t[pick].tolist(),
+                "force": samples.force[pick].tolist(),
+                "x_full": samples.x_full[pick].tolist(),
+                "r": r.tolist(),
+                "x_enhanced": samples.x_enhanced[pick].tolist(),
+                "coupled": rec.coupled(r).tolist(),
+                "from_boundary": rec.from_boundary(r).tolist(),
+                "from_modes": rec.from_modes(r).tolist(),
+                "boundary_only": None if boundary is None else boundary.tolist(),
+                "springs": rec.spring_forces(rec.coupled(r)).tolist(),
+                "owners": [rec.owner(d) for d in range(s.n)],
+                "x_reduced_end": run.x_reduced.tolist(),
+                "x_enhanced_end": run.x_enhanced.tolist(),
+            }
+        )
+    return plain({"freqs": freqs, "cases": cases, "refused": refused, "runs": runs})
+
+
 def modal_coupling() -> dict:
     """Modal coupling's core (`core/modal_coupling.py`): for chains of `_chains` split, a mode of each side kept and
     A's mass chosen both ways, each side's modes (their frequencies, Γ, effective and tip masses, modal damping and
@@ -4258,6 +4428,7 @@ def modal_coupling() -> dict:
 
 
 COUPLING_EVERY = 6  # the Veering tab's curves every sixth point
+CMS_EVERY = 25  # a time response's sample in this many
 COUPLING_FRF_EVERY = 50  # the Drive-point FRF tab's
 
 
@@ -4413,6 +4584,7 @@ FIXTURES = {
     "mounts_views": mounts_views,
     "mounts_problems": mounts_problems,
     "modal_coupling": modal_coupling,
+    "substructure": substructure,
     "coupling_views": coupling_views,
     "coupling_problems": coupling_problems,
 }
