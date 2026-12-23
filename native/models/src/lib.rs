@@ -21,7 +21,8 @@
 //! (`forcing_problems`); and Deriving the equations' disc rolling on a sliding block (`disc_block`, stepped
 //! exactly through stick and slip) and double pendulum (`double_pendulum`), and their live runs (`live_disc_block`,
 //! `live_double_pendulum`); and Coordinates & bases' two masses in any basis (`bases`, stepped exactly, free or on a
-//! rail) and their live run (`live_bases`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! rail) and their live run (`live_bases`), its state
+//! (`bases_trials`), views (`bases_views`) and practice problems (`bases_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -32,6 +33,9 @@
 
 pub mod arm_mass;
 pub mod bases;
+pub mod bases_problems;
+pub mod bases_trials;
+pub mod bases_views;
 pub mod chain;
 pub mod damping;
 pub mod damping_models;

@@ -2561,6 +2561,121 @@ def bases() -> dict:
     }
 
 
+def _bases_state(setup: dict):
+    from vib_tutorial.view_models.bases import BasesTrial
+
+    return BasesTrial("", "", **setup)
+
+
+def bases_views() -> dict:
+    """Coordinates & bases' views (`view_models/bases.py`): for each state (the opening one, each trial's, one arrow
+    damped, arrows along one line, damped unequal masses on the modes, a heavy weighted mass), the plane's still parts,
+    the matrices, the readouts, the weights and the modes' angle, arrows dragged and snapped, the parallelogram; and
+    from a live run plucked as the page plucks it, the coordinates, the energy along each arrow, its bars and
+    triangles, thinned, and the One arrow tab with rails landed."""
+    from vib_tutorial.course import bases_trials as bt
+    from vib_tutorial.view_models import bases as view
+    from vib_tutorial.view_models import live_bases as lb
+
+    states = {
+        "opening": view.BasesTrial("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in bt.TRIALS},
+        "one arrow at 30°, damped": view.BasesTrial(
+            "", "", c=0.6, rail=True, v1=(0.866025, 0.5), pluck=(0.03, 0.02), theory=True
+        ),
+        "arrows along one line": view.BasesTrial("", "", v1=(1.0, 0.5), v2=(2.0, 1.0004), pluck=(0.02, 0.01)),
+        "damped unequal masses on the modes": view.BasesTrial(
+            "", "", m2=2.0, c=0.5, v1=bt._modes(bt.UNEQUAL)[0], v2=bt._modes(bt.UNEQUAL)[1], pluck=(0.04, 0.0)
+        ),
+        "a heavy mass, weighted": view.BasesTrial("", "", m2=10.0, k2=250.0, weighted=True, modes=True),
+    }
+    tips = [(0.03, 0.031), (-0.01, 0.0405), (0.0, 0.0), (0.2, -0.001), (0.004, 0.0002), (-0.05, -0.049)]
+    cases: dict[str, Any] = {}
+    for name, state in states.items():
+        s, V = view.system(state), view.basis(state)
+        w = view.weights(s, state.weighted)
+        rail_u = V[:, 0] / float(np.hypot(*V[:, 0]))
+        out: dict[str, Any] = {
+            "plane": view.plane_view(s, V, state.rail, state.modes, state.weighted),
+            "matrices": view.matrices_view(s, V, state.rail),
+            "weights": w,
+            "mode_angle": [view.mode_angle(s, False), view.mode_angle(s, True)],
+            "snap_targets": list(view.snap_targets(s)),
+            "dragged": [view.arrow_dragged(t, view.snap_targets(s)) for t in tips],
+            "dragged free": [view.arrow_dragged(t) for t in tips],
+            "unweighted": view.unweighted(w, (0.01, -0.02)),
+            "projection": [
+                view.projection(V, state.rail, np.array(x), wt)
+                for x in ((0.02, 0.01), (-0.013, 0.027))
+                for wt in (None, w)
+            ],
+            "readouts": [
+                view.readout(np.array([0.0123, -0.0045]), V, held=True, plucked=False, rail=None, hz=None),
+                view.readout(np.zeros(2), V, held=False, plucked=False, rail=None, hz=None),
+                view.readout(np.array([0.0123, -0.0045]), V, held=False, plucked=True, rail=None, hz=None),
+                view.readout(np.array([0.0123, 0.0071]), V, held=False, plucked=True, rail=rail_u, hz=None),
+                view.readout(np.array([0.0123, 0.0071]), V, held=False, plucked=True, rail=rail_u, hz=3.4567),
+            ],
+        }
+        live = lb.LiveBases(s)
+        if state.rail:
+            live.set_rail(V[:, 0])
+        live.hold(np.array(state.pluck if any(state.pluck) else (0.03, -0.01)))
+        live.let_go()
+        for _ in range(90):
+            live.advance(1 / 60)
+        n = live.record.size
+        y = live.record.y[:n]
+        x, v = y[:, 0:2], y[:, 2:4]
+        sh = view.shares(s, V, state.rail, x, v)
+        q = view.coordinates(V, state.rail, x)
+        out["live"] = {
+            "n": n,
+            "q": q[::EVERY],
+            "own": [e[::EVERY] for e in sh.own],
+            "coupling": sh.coupling[::EVERY],
+            "note": sh.note,
+            "sum": view.energy_sum(sh),
+            "triangles": list(view.energy_triangles(s, V, state.rail, x, v)),
+            "rail_hz": live.rail_hz(),
+        }
+        rec = view.RailRecorder()
+        k = view.key(s)
+        other = view.key(replace(s, k2=s.k2 + 50.0))
+        landed = [
+            rec.update(a, view.rayleigh_hz(view.direction(a), *s.matrices()[::2]), k, i)
+            for i, a in enumerate((0.0, 30.0, 30.3, 45.0, 100.0))
+        ]
+        landed.append(rec.update(30.3, view.rayleigh_hz(view.direction(30.3), *s.matrices()[::2]), k, 9.0))
+        landed.append(rec.update(60.0, 4.5, other, 10.0))
+        out["rails"] = {
+            "landed": landed,
+            "points": [(p.angle, p.hz, p.t) for p in rec.points],
+            "views": [
+                view.rail_view(s, rec.current(k)[:n_], rec.earlier(k), theory, now)
+                for n_, theory, now in (
+                    (0, False, None),
+                    (1, False, 30.0),
+                    (2, True, None),
+                    (4, False, 45.0),
+                    (4, True, 100.0),
+                )
+            ],
+        }
+        cases[name] = {"inputs": {"state": plain(state)}, "outputs": plain(out)}
+    return {"about": "Coordinates & bases' views, for native/models' bases_trials and bases_views.", "cases": cases}
+
+
+def bases_problems() -> dict:
+    """Coordinates & bases' practice problems (`course/bases_trials.PROBLEMS`)."""
+    from vib_tutorial.course.bases_trials import PROBLEMS
+
+    return {
+        "about": "Coordinates & bases' practice problems (course/bases_trials.PROBLEMS)",
+        "cases": _problems(PROBLEMS, _bases_state),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -2583,6 +2698,8 @@ FIXTURES = {
     "deriving_views": deriving_views,
     "deriving_problems": deriving_problems,
     "bases": bases,
+    "bases_views": bases_views,
+    "bases_problems": bases_problems,
 }
 
 

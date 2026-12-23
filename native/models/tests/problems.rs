@@ -9,6 +9,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use vib_models::bases_trials::BasesTrial;
 use vib_models::deriving_trials::DerivingTrial;
 use vib_models::forcing_trials::{self, ForcingTrial};
 use vib_models::isolation_trials::{IsolationTrial, Start};
@@ -147,6 +148,13 @@ fn deriving_plain(t: &DerivingTrial) -> Value {
     })
 }
 
+fn bases_plain(t: &BasesTrial) -> Value {
+    json!({
+        "m1": t.m1, "m2": t.m2, "k1": t.k1, "k2": t.k2, "k3": t.k3, "c": t.c, "v1": t.v1, "v2": t.v2,
+        "rail": t.rail, "modes": t.modes, "weighted": t.weighted, "theory": t.theory, "pluck": t.pluck, "tab": t.tab,
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -155,6 +163,13 @@ fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: 
     for (k, v) in plain(t).as_object().unwrap() {
         match v {
             Value::Number(n) if !want[k].is_boolean() => close(n.as_f64().unwrap(), &want[k], &format!("{what}.{k}")),
+            Value::Array(a) if a.iter().all(Value::is_number) => {
+                let w = want[k].as_array().unwrap_or_else(|| panic!("{what}.{k}: {}", want[k]));
+                assert_eq!(a.len(), w.len(), "{what}.{k}");
+                for (i, (f, x)) in a.iter().zip(w).enumerate() {
+                    close(f.as_f64().unwrap(), x, &format!("{what}.{k}[{i}]"));
+                }
+            }
             _ => assert_eq!(v, &want[k], "{what}.{k}"),
         }
     }
@@ -247,6 +262,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "deriving_problems",
         deriving_plain,
     );
+    asks_and_marks(&vib_models::bases_problems::PROBLEMS, "bases_problems", bases_plain);
 }
 
 #[test]
@@ -257,6 +273,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::isolation_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::forcing_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::deriving_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::bases_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
