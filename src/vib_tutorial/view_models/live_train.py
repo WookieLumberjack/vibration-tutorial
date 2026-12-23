@@ -163,8 +163,9 @@ class OrderTracker:
         steady = True
         for a, order in enumerate(self.orders):
             hz = order * rpm / 60.0
-            need = max(WINDOW, PERIODS / hz) if hz > 0 else math.inf
-            k = math.ceil(need / BLOCK - 1e-9)
+            if hz <= 0:  # standing or turning back: no swing at an order of it
+                continue
+            k = math.ceil(max(WINDOW, PERIODS / hz) / BLOCK - 1e-9)
             if k > len(blocks):
                 continue
             use = blocks[-k:]
