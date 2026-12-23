@@ -16,7 +16,8 @@
 //! RK4 step and quadrature) live pendulum (`live_pendulum`), state (`pendulum_trials`), views (`pendulum_views`) and practice problems
 //! (`pendulum_problems`); and Vibration isolation's machine on its mounts (`isolation`, its bounded peak search
 //! `numeric::fminbound`), its live run (`live_isolation`), state (`isolation_trials`), views (`isolation_views`) and practice
-//! problems (`isolation_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! problems (`isolation_problems`); and Forcing an oscillator's pulses (`transient`), periodic forces (`periodic`) and live
+//! forced mass (`live_forcing`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -38,6 +39,7 @@ pub mod isolation_problems;
 pub mod isolation_trials;
 pub mod isolation_views;
 pub mod jeffcott;
+pub mod live_forcing;
 pub mod live_isolation;
 pub mod live_mass;
 pub mod live_pendulum;
@@ -50,6 +52,7 @@ pub mod pendulum;
 pub mod pendulum_problems;
 pub mod pendulum_trials;
 pub mod pendulum_views;
+pub mod periodic;
 pub mod plot;
 pub mod practice;
 pub mod recorder;
@@ -69,6 +72,7 @@ pub mod stability_session;
 pub mod stability_trials;
 pub mod stepping;
 pub mod text;
+pub mod transient;
 
 /// A model's result: a shape mismatch, or a factorization that failed, is an error naming it.
 pub type Result<T> = std::result::Result<T, String>;
