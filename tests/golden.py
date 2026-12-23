@@ -7937,6 +7937,120 @@ def live_train() -> dict:
     return plain(out)
 
 
+def torsional_problems() -> dict:
+    """Torsional vibration's practice problems (`course/torsional_trials.PROBLEMS`)."""
+    from vib_tutorial.course.torsional_trials import PROBLEMS, TorsionalTrial
+
+    return {"about": "Torsional vibration's practice problems (course/torsional_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: TorsionalTrial("", "", **setup))}  # fmt: skip
+
+
+def torsional_views() -> dict:
+    """`view_models/torsional.py`: each trial's train run live (`LiveTrain`, started as the page starts it) for a
+    while in 0.05 s steps, its twist scale and the picked disk's arcs updated each; then its state's numbers (the
+    motor, the running and top speeds), the picker's items and every element's boxes, the orders, what can be added
+    or removed, the layout, the drawing and the free-body diagram (scaled and not), the interference diagram with
+    and without the theory, the response with the steady one at a few speeds, the mode shapes, Holzer's walks and
+    curve, the strip and the readout. Then the fan twisted by hand, and the editing helpers."""
+    from vib_tutorial.course.torsional_trials import TRIALS, TorsionalTrial
+    from vib_tutorial.view_models import torsional as view
+    from vib_tutorial.view_models.free_body import ArrowScale
+    from vib_tutorial.view_models.live_train import LiveTrain
+
+    def panels(live, state, twist, arcs):
+        train = live.train
+        link = min(state.element // 2, train.n - 2) if state.element % 2 == 0 else state.element // 2
+        disc = state.element // 2
+        top = state.top_rpm()
+        rpm = np.linspace(top / 5, top, 5)
+        steady = view.steady_response(live.sim, rpm)
+        log = view.HolzerLog()
+        for hz in (5.0, 40.0, 52.3, 300.0):
+            log.walk(train, hz)
+        ms = view.mode_shapes(train)
+        strip = view.strip(live, link, 5.0)
+        return {
+            "link": link,
+            "disc": disc,
+            "drawing": view.drawing(live),
+            "drawing_scaled": view.drawing(live, twist),
+            "free_bodies": [view.free_body(live, i) for i in range(train.n)],
+            "free_body_scaled": view.free_body(live, disc, arcs),
+            "criticals": view.criticals(live, link, top, False),
+            "criticals_theory": view.criticals(live, link, top, True),
+            "response": view.response(live, link, rpm, steady),
+            "modes": ms,
+            "holzer": view.holzer_view(train, log, 400.0, False),
+            "holzer_curve": {k: (_thin(v, 20) if k in ("hz", "share") else v)
+                             for k, v in vars(view.holzer_view(train, log, 400.0, True)).items()},
+            "strip": {"size": strip.t.size, "t": _thin(strip.t, 50), "torque": _thin(strip.torque, 50),
+                      "high": _thin(strip.high, 50), "low": _thin(strip.low, 50), "rpm": _thin(strip.rpm, 50),
+                      "marks": strip.marks},
+            "readout": view.readout(live, link),
+        }  # fmt: skip
+
+    cases = {}
+    for trial in TRIALS:
+        train = trial.drive_train()
+        live = LiveTrain(train, trial.drive_motor(), trial.load, trial.rpm)
+        twist, arcs = view.TwistScale(), ArrowScale(1.0)
+        disc = trial.element // 2
+        seconds = 1.0 if train.meshes else 2.0
+        while live.t < seconds - 1e-9:
+            live.advance(0.05)
+            view.drawing(live, twist)
+            view.free_body(live, disc, arcs)
+        cases[trial.name] = {
+            "state": trial,
+            "seconds": seconds,
+            "motor": trial.drive_motor(),
+            "running_rpm": trial.running_rpm(),
+            "top_rpm": trial.top_rpm(),
+            "load": trial.load,
+            "names": view.element_names(train),
+            "boxes": [view.element_boxes(train, e) for e in range(2 * train.n - 1)],
+            "orders": view.order_names(train),
+            "can_add": view.can_add(train),
+            "can_remove": [view.can_remove(train, i) for i in range(train.n)],
+            "layout": view.layout(train),
+            "panels": panels(live, trial, twist, arcs),
+        }
+    # the fan twisted by hand, and the editing helpers
+    trial = TRIALS[0]
+    live = LiveTrain(trial.drive_train(), trial.drive_motor(), trial.load, trial.rpm)
+    live.advance(0.5)
+    torque = view.hand_torque(live.motor.breakdown, 0.2)
+    live.hand(1, torque)
+    live.advance(0.05)
+    held = view.free_body(live, 1)
+    live.hand(1, 0.0)
+    live.advance(0.1)
+    fan = trial.drive_train()
+    comp = TorsionalTrial(preset="Geared compressor").drive_train()
+    edits = {
+        "fan inertia": view.edited(fan, 2, 0, 12.0),
+        "fan damping": view.edited(fan, 2, 1, 3.0),
+        "coupling stiffness": view.edited(fan, 1, 0, 90.0),
+        "coupling damping": view.edited(fan, 1, 1, 40.0),
+        "mesh stiffness": view.edited(comp, 3, 0, 1500.0),
+        "mesh error": view.edited(comp, 3, 1, 3.5),
+        "amplitude": view.with_amplitude(comp, 0, 35.0),
+    }
+    return plain(
+        {
+            "cases": cases,
+            "hand": {
+                "torque": torque,
+                "held": held,
+                "let_go": view.free_body(live, 1),
+                "readout": view.readout(live, 0),
+            },
+            "edits": edits,
+            "fmt": [view.fmt_torque(t) for t in (0.0, 1.234, -56.7, 6012.0, 1.5e6)],
+        }
+    )
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -8011,6 +8125,8 @@ FIXTURES = {
     "gyroscope_problems": gyroscope_problems,
     "torsional": torsional,
     "live_train": live_train,
+    "torsional_views": torsional_views,
+    "torsional_problems": torsional_problems,
 }
 
 

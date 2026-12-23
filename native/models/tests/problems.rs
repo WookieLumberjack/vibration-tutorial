@@ -37,6 +37,8 @@ use vib_models::signals_views::{self, SignalsState};
 use vib_models::sim_trials::{COORDS, SimTrial, kind_key};
 use vib_models::stability_trials::StabilityTrial;
 use vib_models::state_space_trials::StateTrial;
+use vib_models::torsional::{DriveTrain, Link};
+use vib_models::torsional_views::TorsionalState;
 
 fn fixture(name: &str) -> Value {
     let path: PathBuf = [
@@ -393,6 +395,48 @@ fn gyro_plain(t: &GyroState) -> Value {
     })
 }
 
+/// A float as the fixtures keep it: 10 significant digits (`tests/golden.py`'s `plain`).
+fn g10(x: f64) -> f64 {
+    format!("{x:.9e}").parse().unwrap()
+}
+
+fn train_plain(t: &DriveTrain) -> Value {
+    let discs: Vec<Value> = t
+        .discs
+        .iter()
+        .map(|d| json!({"name": d.name, "inertia": g10(d.inertia), "damping": g10(d.damping)}))
+        .collect();
+    let links: Vec<Value> = t
+        .links
+        .iter()
+        .map(|l| match l {
+            Link::Shaft(s) => json!({"stiffness": g10(s.stiffness), "damping": g10(s.damping), "name": s.name}),
+            Link::Mesh(m) => json!({
+                "teeth_in": m.teeth_in, "teeth_out": m.teeth_out, "base_radius": g10(m.base_radius),
+                "stiffness": g10(m.stiffness), "damping": g10(m.damping), "error": g10(m.error), "name": m.name,
+            }),
+        })
+        .collect();
+    let excitation = t.excitation.as_ref().map_or(Value::Null, |e| {
+        let h: Vec<Value> = e.harmonics.iter().map(|(o, a)| json!([g10(*o), g10(*a)])).collect();
+        json!({"disc": e.disc, "harmonics": h, "name": e.name})
+    });
+    json!({"discs": discs, "links": links, "excitation": excitation})
+}
+
+fn torsional_plain(t: &TorsionalState) -> Value {
+    let motor = match t.motor {
+        vib_models::torsional_startup::MotorKind::Drive => "DRIVE",
+        vib_models::torsional_startup::MotorKind::Induction => "INDUCTION",
+        vib_models::torsional_startup::MotorKind::Synchronous => "SYNCHRONOUS",
+    };
+    json!({
+        "preset": t.preset, "train": t.train.as_ref().map_or(Value::Null, train_plain), "motor": motor,
+        "rpm": t.rpm, "element": t.element, "harmonic": t.harmonic, "playback": t.playback, "tab": t.tab,
+        "theory": t.theory,
+    })
+}
+
 fn mounts_plain(t: &MountsTrial) -> Value {
     let start = |s: Option<mounts_trials::Start>| match s {
         None => Value::Null,
@@ -558,6 +602,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "gyroscope_problems",
         gyro_plain,
     );
+    asks_and_marks(
+        &vib_models::torsional_problems::PROBLEMS,
+        "torsional_problems",
+        torsional_plain,
+    );
 }
 
 #[test]
@@ -582,6 +631,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::signals_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::random_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::gyroscope_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::torsional_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
