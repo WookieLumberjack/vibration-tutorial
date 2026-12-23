@@ -528,7 +528,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   runs (`view_models/live_disc_block.py`, `live_double_pendulum.py`: `live_disc_block`, `live_double_pendulum`; a
   change of the disc's masses by `chain::change_pieces`), with its state, views and problems
   (`view_models/deriving.py`: `deriving_trials` and `deriving_views`; `course/deriving_trials.py`'s `PROBLEMS`:
-  `deriving_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  `deriving_problems`); Coordinates & bases' two masses in any basis (`core/bases.py`: `bases`, its frequencies
+  and modes in closed form for the 2 × 2 pencil) and their live run, free or on a rail (`view_models/live_bases.py`:
+  `live_bases`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.

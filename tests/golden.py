@@ -2382,6 +2382,185 @@ def deriving_problems() -> dict:
     }
 
 
+# ------------------------------------------------------------------ Coordinates & bases
+
+
+def _two_masses() -> dict:
+    """Two masses: the page's, a damped one, unequal masses and walls, and no coupling spring."""
+    from vib_tutorial.core.bases import TwoMass
+
+    return {
+        "the page's": TwoMass(),
+        "damped": TwoMass(c=0.8),
+        "unequal": TwoMass(m1=1.5, m2=0.6, k1=300.0, k2=150.0, k3=500.0, c=0.3),
+        "uncoupled": TwoMass(k2=0.0, k3=250.0),
+    }
+
+
+def _bases_case(p) -> dict:
+    from vib_tutorial.core import bases
+
+    M, C, K = p.matrices()
+    hz, shapes = p.modes()
+    arrows = {
+        "the masses": np.eye(2),
+        "skewed": np.column_stack([bases.direction(20.0), bases.direction(115.0)]),
+        "the modes": shapes,
+    }
+    rails = [0.0, 30.0, 45.0, 100.0, 135.0]
+    out: dict[str, Any] = {
+        "M": M,
+        "C": C,
+        "K": K,
+        "hz": hz,
+        "shapes": shapes,
+        "in bases": {
+            name: {
+                "M": bases.transformed(V, M),
+                "C": bases.transformed(V, C),
+                "K": bases.transformed(V, K),
+                "hz": bases.frequencies(bases.transformed(V, M), bases.transformed(V, K)),
+            }
+            for name, V in arrows.items()
+        },
+        "rails": [
+            {
+                "degrees": d,
+                "u": bases.direction(d),
+                "rayleigh": bases.rayleigh(bases.direction(d), M, K),
+                "hz": bases.rayleigh_hz(bases.direction(d), M, K),
+                "angle": bases.angle(-bases.direction(d)),
+                "unit": bases.unit(-3.0 * bases.direction(d)),
+            }
+            for d in rails
+        ],
+        "state matrix": bases.state_matrix(M, C, K),
+    }
+    steps = bases.Steps(M, C, K, np.array([0.02, -0.01, 0.0, 0.3]))
+    runs = [steps.advance(d) for d in (0.1, 0.0123, 0.25)]
+    out["steps"] = {
+        "h": steps.step_size(),
+        "runs": [{"t": t[::5], "z": z[::5], "lost": lost[::5], "n": len(t)} for t, z, lost in runs],
+        "t": steps.t,
+        "z": steps.z,
+        "dissipated": steps.dissipated,
+    }
+    return {"inputs": {"system": p}, "outputs": out}
+
+
+def _live_bases(p, script: list) -> dict:
+    """Live two masses run by `script`: frames of 1/60 s (a number: how many), ("set", system), ("rail", degrees or
+    None), ("hold", x₁, x₂), ("hold_state", x₁, x₂, v₁, v₂), ("let_go",), ("reset",). Its record, books, the rail's
+    measured frequency and energy balance at the end."""
+    from vib_tutorial.core.bases import direction
+    from vib_tutorial.view_models import live_bases as lb
+
+    live = lb.LiveBases(p)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "set":
+            live.set_system(step[1])
+        elif step[0] == "rail":
+            live.set_rail(None if step[1] is None else direction(step[1]))
+        elif step[0] == "hold":
+            live.hold(np.array(step[1:3]))
+        elif step[0] == "hold_state":
+            live.hold_state(np.array(step[1:3]), np.array(step[3:5]))
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "reset":
+            live.reset()
+    n = live.record.size
+    ev = lb.energy_view(live.record.t[:n], live.record.y[:n])
+    books = {
+        "t": live.t,
+        "x": live.x,
+        "v": live.v,
+        "rail": live.rail,
+        "held": live.held,
+        "changed_at": live.changed_at,
+        "edits": live.edits,
+        "books": live.books,
+        "stored": live.stored(),
+        "rail_hz": live.rail_hz(),
+    }
+    return {
+        "inputs": {"system": p, "script": script},
+        "outputs": {"record": record(live), "books": books, "energy": _books_closed(ev)},
+    }
+
+
+def _live_bases_scripts() -> dict:
+    from vib_tutorial.core.bases import TwoMass
+
+    p, damped = TwoMass(), TwoMass(c=0.5)
+    return {
+        "plucked, on a rail, turned, taken off": (
+            p,
+            [("hold", 0.03, 0.01), ("let_go",), 40, ("rail", 30.0), 90, ("rail", 140.0), 60, ("rail", None), 40],
+        ),
+        "on a rail from rest, plucked, its frequency measured": (
+            p,
+            [("rail", 60.0), ("hold", 0.02, 0.03), ("let_go",), 150],
+        ),
+        "damped: heavier, lighter, a stiffer coupling spring": (
+            damped,
+            [
+                ("hold", 0.02, -0.02),
+                ("let_go",),
+                30,
+                ("set", replace(damped, m2=2.0)),
+                30,
+                ("set", replace(damped, m2=2.0, m1=0.5)),
+                30,
+                ("set", replace(damped, m2=2.0, m1=0.5, k2=300.0)),
+                40,
+            ],
+        ),
+        "a heavier mass on a rail, held on it and turned, reset": (
+            damped,
+            [
+                ("rail", 45.0),
+                ("hold", 0.03, 0.0),
+                ("let_go",),
+                40,
+                ("set", replace(damped, m1=2.5)),
+                30,
+                ("hold", 0.0, 0.02),
+                ("rail", 120.0),
+                ("let_go",),
+                40,
+                ("reset",),
+                ("hold", 0.01, 0.01),
+                ("let_go",),
+                30,
+            ],
+        ),
+        "a state held whole, let go moving": (
+            p,
+            [("hold_state", 0.01, -0.02, 0.4, 0.1), 3, ("let_go",), 60],
+        ),
+    }
+
+
+def bases() -> dict:
+    """Coordinates & bases' core (`core/bases.py`) and live model (`view_models/live_bases.py`): each system's
+    matrices, modes, the matrices and frequencies in three bases, Rayleigh along five rails, the state matrix and the
+    exact steps; and live runs scripted through plucks, rails put on, turned and taken off, live changes, holds and
+    resets."""
+    cases: dict[str, Any] = {}
+    for name, p in _two_masses().items():
+        cases[f"system: {name}"] = _bases_case(p)
+    for name, (p, script) in _live_bases_scripts().items():
+        cases[f"live: {name}"] = _live_bases(p, script)
+    return {
+        "about": "Coordinates & bases' core and live model, for native/models' bases and live_bases.",
+        "cases": plain(cases),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -2403,6 +2582,7 @@ FIXTURES = {
     "deriving": deriving,
     "deriving_views": deriving_views,
     "deriving_problems": deriving_problems,
+    "bases": bases,
 }
 
 
