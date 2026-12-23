@@ -5924,6 +5924,142 @@ def frame() -> dict:
     return {"about": frame.__doc__, "cases": plain({"frames": cases, "errors": errors, "editing": editing})}
 
 
+def live_frame() -> dict:
+    """The Frame builder's live run (`view_models/live_frame.py`): scripts of what the reader does (tap, hold and
+    let go, drive, start from a mode, edit as it runs, a layout change, reset) on the `frame` fixture's frames and a
+    frame that can't run, and after each the clock, the drive's phase, the samples stepped, every DOF's displacement,
+    the energies, the reactions, the members' forces, the books, the record's length and last row."""
+    from vib_tutorial.core import frame as fr
+    from vib_tutorial.view_models import live_frame as lf
+
+    frames = _frames()
+
+    def checkpoint(live: lf.LiveFrame, op: list, n: int | None) -> dict:
+        members = [k for k, e in enumerate(live.frame.elements) if e.kind.member]
+        last = live.records.y[live.records.size - 1] if live.records.size else []
+        return {
+            "op": op,
+            "error": live.error,
+            "t": live.t,
+            "theta": live.theta,
+            "samples": n,
+            "q": _round_off(live.displacements(), 1e-15),
+            "energies": live.energies(),
+            "reactions": _round_off(live.reactions(), 1e-9),
+            "forces": _round_off(live.member_forces()[members], 1e-6) if members else [],
+            "jumps": [[j.t, j.energy, j.cause] for j in live.jumps],
+            "records": live.records.size,
+            "last": _round_off(last, 1e-15),
+            "held": live.held is not None,
+            "step": live.step_size() if live.result is not None else None,
+            "pace": live.pace(),
+        }
+
+    def run(frame: fr.Frame, script: list[list], drive: lf.Drive | None = None) -> dict:
+        live = lf.LiveFrame(frame, drive)
+        out = [checkpoint(live, ["new"], None)]
+        for op in script:
+            n = None
+            match op[0]:
+                case "advance":
+                    n = live.advance(op[1])
+                case "tap":
+                    live.tap(op[1], (op[2], op[3]))
+                case "hold":
+                    n = int(live.hold(op[1], (op[2], op[3])))
+                case "let go":
+                    live.let_go()
+                case "drive":
+                    live.set_drive(lf.Drive(op[1], op[2], op[3], op[4]))
+                case "frame":
+                    n = int(live.set_frame(op[1]))
+                case "mode":
+                    assert live.result is not None
+                    live.start(live.result.shapes[:, op[1]] * op[2])
+                case "reset":
+                    live.reset()
+            out.append(checkpoint(live, op, n))
+        return {"frame": frame, "drive": drive, "steps": out}
+
+    cant = frames["cantilever"]
+    portal = frames["proportional zeta"]
+    f1 = float(fr.modes(portal).hz[0])
+    damped = frames["damped"]
+    deeper = replace(
+        portal,
+        elements=tuple(
+            replace(e, section=fr.Section(depth=0.07, width=0.05)) if e.kind.member else e for e in portal.elements
+        ),
+    )
+    scripts = {
+        "cantilever tapped then plucked": (
+            cant,
+            [
+                ["tap", 4, 0.0, 2.0],
+                ["advance", 0.05],
+                ["advance", 0.1],
+                ["hold", 2, 0.0, 0.002],
+                ["advance", 0.1],
+                ["let go"],
+                ["advance", 0.05],
+            ],
+        ),
+        "portal driven and edited": (
+            portal,
+            [
+                ["drive", 2, 1, 50.0, 0.9 * f1],
+                ["advance", 0.5],
+                ["advance", 1.0],
+                ["drive", 2, 1, 50.0, 1.1 * f1],
+                ["advance", 0.4],
+                ["frame", replace(portal, zeta=0.05)],
+                ["advance", 0.3],
+                ["frame", deeper],
+                ["advance", 0.3],
+                ["frame", deeper.with_node(3.0, 0.0, fr.Support.PINNED)],
+                ["advance", 0.1],
+            ],
+        ),
+        "warren plucked and tapped": (
+            frames["warren"],
+            [["hold", 6, 0.001, -0.003], ["let go"], ["advance", 0.02], ["tap", 2, 1.0, -3.0], ["advance", 0.03]],
+        ),
+        "damped, its mass halved": (
+            damped,
+            [
+                ["tap", 3, 0.0, 1.0],
+                ["advance", 0.1],
+                ["frame", damped.replace_element(len(damped.elements) - 1, replace(damped.elements[-1], value=1.0))],
+                ["advance", 0.1],
+            ],
+        ),
+        "massless node": (
+            frames["massless node"],
+            [["tap", 0, 0.5, 0.0], ["advance", 0.3], ["hold", 1, 0.01, 0.0], ["let go"], ["advance", 0.2]],
+        ),
+        "mechanism held": (frames["mechanism"], [["hold", 1, 0.002, 0.001], ["let go"], ["advance", 0.01]]),
+        "a mode, then reset": (
+            frames["storeys"],
+            [["mode", 1, 0.01], ["advance", 0.5], ["reset"], ["tap", 4, 3.0, 0.0], ["advance", 0.2]],
+        ),
+        "a drive on a fixed DOF": (cant, [["drive", 0, 1, 10.0, 30.0], ["advance", 0.1]]),
+        "edited while held": (
+            cant,
+            [["hold", 4, 0.0, 0.003], ["frame", replace(cant, zeta=0.03)], ["let go"], ["advance", 0.05]],
+        ),
+        "torsion between": (frames["torsion between"], [["tap", 0, 0.0, 0.0], ["mode", 1, 0.1], ["advance", 0.4]]),
+        "can't run": (
+            fr.Frame((fr.Node(0.0, 0.0, fr.Support.PINNED), fr.Node(1.0, 0.0))).with_element(
+                fr.Element(fr.Kind.SPRING, 0, 1, value=10.0)
+            ),
+            [["advance", 0.1], ["tap", 1, 1.0, 0.0], ["hold", 1, 0.01, 0.0], ["let go"]],
+        ),
+    }
+    cases = {name: run(f, script) for name, (f, script) in scripts.items()}
+    cases["driven from the start"] = run(portal, [["advance", 0.6]], lf.Drive(4, 0, 20.0, 1.3 * f1))
+    return {"about": live_frame.__doc__, "cases": plain(cases)}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -5979,6 +6115,7 @@ FIXTURES = {
     "continuum_views": continuum_views,
     "continuum_problems": continuum_problems,
     "frame": frame,
+    "live_frame": live_frame,
 }
 
 

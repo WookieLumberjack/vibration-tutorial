@@ -106,6 +106,7 @@ pub mod live_continuum;
 pub mod live_disc_block;
 pub mod live_double_pendulum;
 pub mod live_forcing;
+pub mod live_frame;
 pub mod live_integration;
 pub mod live_isolation;
 pub mod live_mass;
