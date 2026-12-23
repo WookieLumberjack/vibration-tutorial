@@ -480,14 +480,15 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   double pendulum drawn by `deriving_drawn.rs`, the derivations' matrices drawn beside their text), Coordinates & bases
   (`bases_page.rs`, the two masses drawn by `bases_drawn.rs`, the plane and its arrows dragged on an `egui_plot`, the
   matrices drawn as tinted tables by `tables.rs`), State-space modes (`state_page.rs`, on the same masses, the
-  (x₁, x₂) plane and the coordinate pairs' planes held square, your own shapes dragged, the matrices by `tables.rs`)
-  and Rotor stability
+  (x₁, x₂) plane and the coordinate pairs' planes held square, your own shapes dragged, the matrices by `tables.rs`),
+  3D rigid body (`rigid_body_page.rs`, the body tumbling and the frame turned by hand drawn by `rigid_drawn.rs`, the
+  equations at an instant and the orientation four ways laid out by `equations_ui.rs`) and Rotor stability
   (`stability_page.rs`, the rotor drawn in 3D by `rotor_drawn.rs`; its frames budgeted by `stepping::Budget`), the
   planar free-body diagrams of Pendulums, Deriving and Rotor stability by `plane_body.rs`, drawn with
   `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot held still, with the Python's SI-prefixed
   units, pyqtgraph's ticks and which of them are labeled, legends kept off the data and held curves), `controls.rs`
   (the action toggles), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
-  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/deriving_page.rs`, `tests/bases_page.rs`, `tests/state_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
+  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/deriving_page.rs`, `tests/bases_page.rs`, `tests/state_page.rs`, `tests/rigid_body_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
   AccessKit.
 - **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
   few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one
@@ -540,7 +541,7 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`core/state_modes.py`: `state_modes`), its state and views (`view_models/state_space.py`: `state_space_trials` and
   `state_space_views`) and problems (`course/state_space_trials.py`'s `PROBLEMS`: `state_space_problems`); 3D rigid
   body's rotations (`core/rotation.py`: `rotation`), its body tumbling (`core/rigid_body.py`: `rigid_body`) and its
-  live run (`view_models/live_rigid_body.py`: `live_rigid_body`), its state and views (`view_models/rigid_body.py`: `rigid_body_trials`, `rigid_body_views`; `view_models/components.py`: `components`) and problems (`course/rigid_body_trials.py`'s `PROBLEMS`: `rigid_body_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  live run (`view_models/live_rigid_body.py`: `live_rigid_body`), its state and views (`view_models/rigid_body.py`: `rigid_body_trials`, `rigid_body_views`; `view_models/components.py`: `components`) and problems (`course/rigid_body_trials.py`'s `PROBLEMS`: `rigid_body_problems`), and the equations at an instant written out (`course/equations_snapshot.py`: `equations_snapshot`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.

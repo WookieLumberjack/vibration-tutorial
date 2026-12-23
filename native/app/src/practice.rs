@@ -200,6 +200,14 @@ fn ask_state(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_rigid(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::rigid_body_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no 3D rigid body problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_bases(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::bases_problems::PROBLEMS
         .iter()
@@ -218,6 +226,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "deriving_page" => Some((infos(crate::deriving_page::DATA), ask_deriving as AskFn)),
         "bases_page" => Some((infos(crate::bases_page::DATA), ask_bases as AskFn)),
         "state_page" => Some((infos(crate::state_page::DATA), ask_state as AskFn)),
+        "rigid_body_page" => Some((infos(crate::rigid_body_page::DATA), ask_rigid as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

@@ -32,10 +32,13 @@ def _power(values: np.ndarray) -> int:
 
 
 def _entry(value: float, scale: float, top: float) -> str:
-    if abs(value) <= 1e-9 * top:
-        return "0"
+    """An entry to about four figures of the bracket's largest, "0" if it would round to zero there (not "−0.000",
+    which round-off about zero gives on one machine and not another)."""
     v = value / scale
-    digits = max(0, 3 - math.floor(math.log10(max(top / scale, 1e-300))))
+    # nudged: a top within round-off of a power of ten (a rotation's 1 ± an ulp) counts as it, on every machine
+    digits = max(0, 3 - math.floor(math.log10(max(top / scale, 1e-300)) + 1e-6))
+    if abs(v) < 0.5 * 10.0**-digits:
+        return "0"
     return f"{v:.{digits}f}".replace("-", "−")
 
 
