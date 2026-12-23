@@ -55,6 +55,10 @@ The cases:
   force, series, response series and exact steady state) and live forced masses scripted through hits, pushes let
   go, pulses, waves changed and stopped, live changes of m and k, a pluck and a reset: their records, books, each
   push's landed peak, the harmonics and the convolution.
+- `forcing_views`: Forcing an oscillator's views: each state's info, the Pulse spectrum from made-up peaks and the
+  Harmonics tab from made-up harmonics; and live runs as the page makes them (a trial's start, then changes), the
+  drive note, Convolution, Harmonics and Pulse spectrum at each checkpoint.
+- `forcing_problems`: Forcing an oscillator's practice problems, as `sdof_problems`.
 
 A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
 
@@ -1838,6 +1842,151 @@ def forcing() -> dict:
     }
 
 
+def _forcing_state(setup: dict):
+    from vib_tutorial.view_models.forcing import ForcingTrial
+
+    return ForcingTrial("", "", **setup)
+
+
+def forcing_views() -> dict:
+    """Forcing an oscillator's views (`view_models/forcing.py`): for each state (the opening one, each trial's, an
+    overdamped and an undamped oscillator), the oscillator's info, the wave's frequency, the Pulse spectrum from
+    made-up peaks and the Harmonics tab with no harmonics, unsteady ones and made-up steady ones, with and without
+    the theory; and live runs as the page makes them (a trial's start, then changes), at each checkpoint the drive
+    note, the Convolution tab, the Harmonics tab and the Pulse spectrum from the peaks landed."""
+    from vib_tutorial.core.transient import PulseKind
+    from vib_tutorial.course import forcing_trials as ft
+    from vib_tutorial.view_models import forcing as view
+    from vib_tutorial.view_models import live_forcing as lf
+
+    states = {
+        "opening": view.ForcingTrial("", ""),
+        **{f"trial: {t.name}": t for t in ft.TRIALS},
+        "overdamped, pulses": view.ForcingTrial("", "", damping=60.0, wave=view.Wave.PULSES, duty=0.4),
+        "undamped, tuned": view.ForcingTrial("", "", damping=0.0, tune=5, harmonics=9),
+    }
+
+    def made_up_peaks(zeta: float) -> list:
+        return [
+            lf.PulsePeak(PulseKind.RECTANGLE, 0.3, 1.6, zeta),
+            lf.PulsePeak(PulseKind.HALF_SINE, 0.8, 1.65, zeta),
+            lf.PulsePeak(PulseKind.RAMP, 2.75, 1.06, zeta),
+            lf.PulsePeak(PulseKind.RECTANGLE, 0.5, 1.9, zeta + 0.1),  # another damping's: not shown
+            lf.PulsePeak(PulseKind.RECTANGLE, 1.2, 1.85, zeta),
+        ]
+
+    def made_up_harmonics(wave, count: int, steady: bool):
+        j = np.arange(count + 1)
+        force = wave.coefficients(count) * (1 + 0.01j)
+        response = (0.002 / (1 + j)) * np.exp(-0.3j * j)
+        return lf.Harmonics(wave.freq_hz, force, response, steady)
+
+    cases: dict[str, Any] = {}
+    for name, state in states.items():
+        osc = view.oscillator(state)
+        wave = view.forcing(state)
+        peaks = made_up_peaks(osc.zeta)
+        cases[name] = {
+            "inputs": {"state": plain(state)},
+            "outputs": plain(
+                {
+                    "info": view.info(osc),
+                    "wave_hz": view.wave_hz(state),
+                    "pulse_view": [
+                        view.pulse_view(p, osc.zeta, th) for p, th in ((peaks, False), (peaks, True), ([], True))
+                    ],
+                    "harmonics_view": [
+                        view.harmonics_view(h, osc, wave, state.harmonics, th)
+                        for h, th in (
+                            (None, False),
+                            (None, True),
+                            (made_up_harmonics(wave, state.harmonics, False), True),
+                            (made_up_harmonics(wave, state.harmonics, True), False),
+                            (made_up_harmonics(wave, state.harmonics, True), True),
+                        )
+                    ],
+                    "conv_view": view.conv_view(None, osc),
+                }
+            ),
+        }
+
+    scripts = {
+        "A blow, a second, then held": (
+            "A blow",
+            [40, ("apply",), 30, ("hold", 0.002), 5],
+        ),
+        "A step held, then let go": ("A step", [60, ("release",), 40]),
+        "A pulse half a period long lands its peak": ("A pulse half a period long", [80]),
+        "A slow ramp, a stiffer spring": ("A slow ramp", [40, ("set", {"stiffness": 900.0}), 40]),
+    }
+    for t in ft.TRIALS:
+        if t.start != view.WAVE:
+            continue
+        scripts[f"{t.name}: until steady"] = (t.name, [240])
+    by_name = {t.name: t for t in ft.TRIALS}
+    for name, (trial, script) in scripts.items():
+        state = by_name[trial]
+        live = lf.LiveForcing(osc=view.oscillator(state))
+        landed: list = []
+        pending: list = []
+
+        def start(state=state, live=live, pending=pending):
+            if state.start == view.APPLY:
+                pending.append(live.apply(view.pulse(state)))
+            elif state.start == view.WAVE:
+                live.set_wave(view.forcing(state))
+
+        start()
+        checkpoints = []
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    live.advance(1 / 60)
+                    for push in list(pending):
+                        peak = lf.pulse_peak(live, push)
+                        if peak is not None:
+                            landed.append(peak)
+                            pending.remove(push)
+                osc = live.osc
+                checkpoints.append(
+                    plain(
+                        {
+                            "t": live.t,
+                            "drive_note": view.drive_note(live),
+                            "conv_view": view.conv_view(lf.convolution(live), osc),
+                            "harmonics_view": view.harmonics_view(
+                                lf.harmonics(live, state.harmonics), osc, view.forcing(state), state.harmonics, True
+                            ),
+                            "pulse_view": view.pulse_view(landed, osc.zeta, True),
+                        }
+                    )
+                )
+            elif step[0] == "apply":
+                pending.append(live.apply(view.pulse(state)))
+            elif step[0] == "release":
+                live.release()
+            elif step[0] == "hold":
+                live.hold(step[1])
+            elif step[0] == "set":
+                state = replace(state, **step[1])
+                live.set_params(view.oscillator(state))
+        cases[f"live: {name}"] = {
+            "inputs": {"trial": trial, "state": plain(by_name[trial]), "script": plain(script)},
+            "outputs": {"checkpoints": checkpoints},
+        }
+    return {"about": "Forcing an oscillator's views, for native/models' forcing_views.", "cases": cases}
+
+
+def forcing_problems() -> dict:
+    """Forcing an oscillator's practice problems (`course/forcing_trials.PROBLEMS`)."""
+    from vib_tutorial.course.forcing_trials import PROBLEMS
+
+    return {
+        "about": "Forcing an oscillator's practice problems (course/forcing_trials.PROBLEMS)",
+        "cases": _problems(PROBLEMS, _forcing_state),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -1854,6 +2003,8 @@ FIXTURES = {
     "isolation_views": isolation_views,
     "isolation_problems": isolation_problems,
     "forcing": forcing,
+    "forcing_views": forcing_views,
+    "forcing_problems": forcing_problems,
 }
 
 

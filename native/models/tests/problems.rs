@@ -1,5 +1,6 @@
 //! The ported pages' practice problems against the Python's (`tests/golden/<page>_problems.json`, made by
-//! `tests/golden.py`): the Single oscillator's, Rotor stability's, Pendulums' and Vibration isolation's. From the
+//! `tests/golden.py`): the Single oscillator's, Rotor stability's, Pendulums', Vibration isolation's and Forcing an
+//! oscillator's. From the
 //! draws each seed made, every question's texts exactly, its numbers, its setup and design as the trials the page
 //! loads, and how `check` marks each choice, a number right and out by each usual
 //! slip, and a spec's setup and design.
@@ -8,6 +9,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use vib_models::forcing_trials::{self, ForcingTrial};
 use vib_models::isolation_trials::{IsolationTrial, Start};
 use vib_models::live_isolation::Shaking;
 use vib_models::live_mass::DriveKind;
@@ -120,6 +122,20 @@ fn isolation_plain(t: &IsolationTrial) -> Value {
     })
 }
 
+fn forcing_plain(t: &ForcingTrial) -> Value {
+    json!({
+        "mass": t.mass, "stiffness": t.stiffness, "damping": t.damping, "kind": t.kind.name(),
+        "amplitude": t.amplitude, "duration": t.duration, "wave": t.wave.name(),
+        "wave_amplitude": t.wave_amplitude, "freq_hz": t.freq_hz, "duty": t.duty, "harmonics": t.harmonics,
+        "tune": t.tune, "tab": t.tab, "theory": t.theory,
+        "start": match t.start {
+            None => Value::Null,
+            Some(forcing_trials::Start::Apply) => json!(0),
+            Some(forcing_trials::Start::Wave) => json!(1),
+        },
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -210,6 +226,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "isolation_problems",
         isolation_plain,
     );
+    asks_and_marks(
+        &vib_models::forcing_problems::PROBLEMS,
+        "forcing_problems",
+        forcing_plain,
+    );
 }
 
 #[test]
@@ -218,6 +239,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::stability_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::pendulum_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::isolation_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::forcing_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
