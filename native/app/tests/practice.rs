@@ -232,9 +232,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("gyroscope_page", "moments")));
-    h.get_by_label("Next").click(); // Torsional vibration, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("gyroscope_page", "moments")));
+    assert_eq!(h.state_mut().practice().at(), Some(("torsional_page", "two-discs")));
+    h.get_by_label("Next").click(); // the Jeffcott rotor, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("torsional_page", "two-discs")));
 }
 
 #[test]

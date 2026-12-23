@@ -1,0 +1,345 @@
+{
+  "about": "Torsional vibration's Things to try, tips and practice problems' names (course/torsional_trials.py; the boxes' tips view_models/torsional.py's), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Twist it by hand",
+      "note": "The motor and fan run at 1480 rpm with nothing pulsing. Drag the fan's disk up or down to twist it against the motor, and let go: the coupling rings at the train's one mode, 52.3 Hz, the fan swinging a fifth as far as the motor and the other way (the Modes tab's shape), and dies away in a few swings. Its <m>ζ</m> is 0.076, most of it the motor's: its torque falls as it speeds up, a damper on its disk. The coupling's own gives 0.018.",
+      "preset": "Motor and fan: two inertias",
+      "train": {
+        "discs": [
+          {
+            "name": "Motor",
+            "inertia": 2.0,
+            "damping": 0.0
+          },
+          {
+            "name": "Fan",
+            "inertia": 10.0,
+            "damping": 2.0
+          }
+        ],
+        "links": [
+          {
+            "stiffness": 180000.0,
+            "damping": 20.0,
+            "name": "Coupling"
+          }
+        ],
+        "excitation": {
+          "disc": 1,
+          "harmonics": [
+            [
+              2.0,
+              0.0
+            ]
+          ],
+          "name": "Misalignment"
+        }
+      },
+      "motor": "DRIVE",
+      "rpm": 1480.0,
+      "element": 2,
+      "harmonic": 0,
+      "playback": 1,
+      "tab": 1,
+      "theory": false,
+      "predict": {
+        "prompt": "The fan made twice as heavy, 20 kg·m² instead of 10. Twisted and let go, how does it ring?",
+        "choices": [
+          "A little slower",
+          "About half as fast",
+          "Faster",
+          "Just the same"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The motor, at 2 kg·m², is the light one, and it does most of the swinging: doubling the fan only takes 52.3 Hz to 50.1 Hz.",
+          "More inertia on the same spring is slower, never faster: 52.3 Hz to 50.1 Hz.",
+          "The fan swings in the mode too, if less than the motor: heavier, it rings a little slower, at 50.1 Hz."
+        ],
+        "order": [
+          2,
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "Run up through a critical",
+      "note": "Set to 1800 rpm, the drive runs the train up at 200 rpm a second, and the Criticals tab traces the misalignment's 2× as it goes: each point the coupling's swing at that order, at the speed and frequency it was measured. It peaks where 2× crosses the 52.3 Hz mode, at 1569 rpm (a little after, running up), at about 61 N·m, two and a half times its swing at 1800. <i>Show the theory</i> draws the mode and the order line crossing there.",
+      "preset": "Motor and fan: two inertias",
+      "train": null,
+      "motor": "DRIVE",
+      "rpm": 1800.0,
+      "element": 1,
+      "harmonic": 0,
+      "playback": 6,
+      "tab": 0,
+      "theory": false,
+      "predict": {
+        "prompt": "The coupling made four times softer. Where would its 2× swing peak on the way up?",
+        "choices": [
+          "At half the speed, about 785 rpm",
+          "At a quarter of it",
+          "At the same speed",
+          "At twice the speed"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The frequency goes as √k: a quarter of the stiffness halves it, 52.3 to 26.2 Hz, met by 2× at 785 rpm.",
+          "The critical is where 2× meets the mode, and a softer coupling lowers the mode: 26.2 Hz, at 785 rpm.",
+          "Softer is lower, never higher: the mode falls to 26.2 Hz, and 2× meets it at 785 rpm."
+        ],
+        "order": [
+          2,
+          0,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "name": "A softer coupling, as it runs",
+      "note": "At 1480 rpm the misalignment's 2×, 49.3 Hz, sits just under the 52.3 Hz mode, and the coupling swings ±47 N·m. Halve its stiffness as it runs, 180 to 90 kN·m/rad: the mode falls to 37.0 Hz, below the 2×, and the swing drops to ±10 N·m, the running speed now above its critical (passed at 1110 rpm). The trace keeps what came before, the change marked.",
+      "preset": "Motor and fan: two inertias",
+      "train": null,
+      "motor": "DRIVE",
+      "rpm": 1480.0,
+      "element": 1,
+      "harmonic": 0,
+      "playback": 6,
+      "tab": 0,
+      "theory": false,
+      "predict": null
+    },
+    {
+      "name": "Direct on line",
+      "note": "Switched straight on to the line, the motor gives a switch-on torque at the line's 50 Hz, just under the coupling's 52.3 Hz, and the coupling's torque peaks at 6.0 kN·m in the first 0.07 s, 10 times the 580 N·m it carries once running at 1444 rpm. The strip chart shows the coupling's torque; run it at 1/20 to watch the first tenth of a second.",
+      "preset": "Motor and fan: two inertias",
+      "train": null,
+      "motor": "INDUCTION",
+      "rpm": 1480.0,
+      "element": 1,
+      "harmonic": 0,
+      "playback": 2,
+      "tab": 0,
+      "theory": false,
+      "predict": {
+        "prompt": "A softer coupling, 120 kN·m/rad, puts the mode at 42.7 Hz, further from the line's 50 Hz. Started on the line, how does its first peak compare?",
+        "choices": [
+          "Smaller",
+          "Larger",
+          "The same"
+        ],
+        "answer": 0,
+        "ordered": true,
+        "why": [
+          "",
+          "Further from 50 Hz, the switch-on torque rings it less: 7.0 times its running torque, not 10.",
+          "The peak is a resonance's: further from the line's frequency, it's 7.0 times, not 10."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Damping at a critical",
+      "note": "Held at 1569 rpm, where 2× meets the mode, the coupling swings ±56 N·m: 6.8 times the 8.33 N·m it carries slowly (the motor's share of the 50 N·m on the fan), close to 1/2<m>ζ</m> = 6.7 with <m>ζ</m> = 0.075. The coupling's own damping gives only 0.018: the rest is the motor's. Double the coupling's damping as it runs, 20 to 40 N·m·s/rad: <m>ζ</m> = 0.093, and the swing falls to ±45 N·m.",
+      "preset": "Motor and fan: two inertias",
+      "train": null,
+      "motor": "DRIVE",
+      "rpm": 1569.0,
+      "element": 1,
+      "harmonic": 0,
+      "playback": 6,
+      "tab": 0,
+      "theory": true,
+      "predict": null
+    },
+    {
+      "name": "The gears' own mode",
+      "note": "The bull gear's 120 teeth pass at 120× the motor's speed, and at 1344 rpm that meets the mesh's own 2688 Hz mode: the gears bounce on their teeth. The mesh swings ±7.1 kN·m on the bull gear though it carries 2.0 kN·m steadily, while the couplings hardly notice. The Modes tab shows that mode, the gears swinging against each other.",
+      "preset": "Geared compressor",
+      "train": null,
+      "motor": "DRIVE",
+      "rpm": 1344.0,
+      "element": 3,
+      "harmonic": 0,
+      "playback": 6,
+      "tab": 1,
+      "theory": false,
+      "predict": {
+        "prompt": "If the mesh were made rigid, the two gears one inertia, what would the train's two lower modes, 38.9 and 83.1 Hz, do?",
+        "choices": [
+          "Barely move",
+          "Rise a lot",
+          "Fall a lot",
+          "Disappear"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "They twist the soft couplings, not the teeth: a rigid mesh barely stiffens them (under 0.1 %).",
+          "Merging the gears keeps their inertia, referred by n²: the coupling modes move under 0.1 %.",
+          "Only the mesh's own mode, at 2688 Hz, goes; the lower two hardly twist the teeth."
+        ],
+        "order": [
+          1,
+          2,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "A synchronous start",
+      "note": "A synchronous motor starts on its cage, and its poles' torque pulses at twice the slip frequency: 100 Hz at rest, down to nothing at 1500 rpm. On the way up it passes mode 2 (83.1 Hz) at 254 rpm and mode 1 (38.9 Hz) at 916 rpm, and the low-speed coupling's torque peaks at about 11.5 kN·m just after the second. Near synchronism the field pulls it into step.",
+      "preset": "Geared compressor",
+      "train": null,
+      "motor": "SYNCHRONOUS",
+      "rpm": 1480.0,
+      "element": 1,
+      "harmonic": 0,
+      "playback": 4,
+      "tab": 0,
+      "theory": false,
+      "predict": null
+    },
+    {
+      "name": "The diesel's firing",
+      "note": "A six-cylinder four-stroke fires three times a turn, and its torque has 3× and 6× orders. Set to 600 rpm, it runs up through the flexible coupling's 18.9 Hz mode, met by 6× at 189 rpm and by 3× at 378: the coupling's 3× swing peaks at about 7 kN·m just after 378 rpm, six times its swing at 600. A generator set runs at 1500 rpm, above both, so it passes them on every start.",
+      "preset": "Diesel generator set",
+      "train": null,
+      "motor": "DRIVE",
+      "rpm": 600.0,
+      "element": 15,
+      "harmonic": 0,
+      "playback": 6,
+      "tab": 0,
+      "theory": false,
+      "predict": {
+        "prompt": "The flexible coupling made four times stiffer, 400 kN·m/rad. Where would 3× meet its mode now?",
+        "choices": [
+          "At about twice the speed",
+          "At four times the speed",
+          "At the same speed",
+          "At half the speed"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The frequency goes as √k: four times stiffer is about twice, 18.9 to 37.4 Hz, met by 3× at 748 rpm.",
+          "Stiffer raises the mode, and so the speed 3× meets it at: 37.4 Hz, at 748 rpm.",
+          "Stiffer is higher, never lower: the mode rises to 37.4 Hz, met by 3× at 748 rpm."
+        ],
+        "order": [
+          3,
+          1,
+          0,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "preset": "<p>A drive train: a motor and a fan on a coupling; a motor driving a compressor through a gearbox; a six-cylinder diesel and its generator. Changing it starts again, held until Start.</p>",
+    "motor": "<p>What turns the train: a drive (a variable-frequency supply) that runs it up to the speed set and holds it there; an induction motor switched straight on to the line; or a synchronous motor started on its cage, pulled into step by its field. Changing it starts again.</p>",
+    "speed": "<p>The speed the drive runs the motor at; it ramps there at 200 rpm a second. Change it as it runs to run up, dwell or coast down.</p>",
+    "element": "<p>The disk or shaft to change: or press it in the drawing.</p>",
+    "add": "<p>Add a copy of the picked disk after it, on a copy of its shaft. It starts again.</p>",
+    "remove": "<p>Take the picked disk away with its shaft. It starts again.</p>",
+    "order": "<p>One of the excitation's orders: a torque on that disk pulsing that many times a turn (a misaligned coupling's 2×, an engine's firing).</p>",
+    "amplitude": "<p>The picked order's torque amplitude. It changes as it runs.</p>",
+    "theory": "<p>Draw the train's modes (flat lines), the orders (lines through the origin) and where they cross, and the steady response the measured points should lie on.</p>",
+    "inertia": "<p>The disk's polar moment of inertia J about its shaft. Changed as it runs, its angular momentum J θ̇ is kept: heavier, it turns slower at once.</p>",
+    "disc_damping": "<p>A damper from the disk to ground: a fan's or pump's load rising with speed, or windage. It damps every mode the disk swings in.</p>",
+    "stiffness": "<p>The shaft's (or coupling's) torsional stiffness: torque per radian of twist, GJ/L for a plain shaft. Changed as it runs, it keeps its twist, so its strain energy jumps by ½Δk·twist².</p>",
+    "shaft_damping": "<p>The shaft's damping: torque per rad/s of twist rate. A rubber coupling has a lot; steel very little.</p>",
+    "mesh_stiffness": "<p>The mesh's stiffness along the line of action: the teeth bending and the contact flattening, about 14 N/µm per mm of face width for steel spur gears.</p>",
+    "error": "<p>The transmission error: how far the far gear lags or leads where perfect teeth would put it, one harmonic at the tooth-pass frequency (teeth × speed). It drives the mesh as a stretch it imposes.</p>",
+    "interference_plot": "<p>The interference (Campbell) diagram, built as it runs: each point an order's swing in the picked shaft, measured at the speed it ran and the order's frequency there, larger the bigger the swing. The band is ±10 % round the running speed, the line the speed now. <i>Show the theory</i> adds the modes (flat: they don't change with speed), the orders' lines and where they cross: the critical speeds.</p>",
+    "response_plot": "<p>The picked shaft's swing at each order against the motor's speed: your measured points, and with the theory, the steady response, the motor and the load counted as the dampers they are.</p>",
+    "strip_plot": "<p>The picked shaft's torque as it runs, each millisecond's highest and lowest shaded (a tooth-pass's kilohertz fills the band) and the line through their middle, each change marked.</p>",
+    "shapes_plot": "<p>Each mode's swing at each disk, referred to the motor's shaft (θ / speed ratio, so the whole train turning would be flat), largest +1. A shaft the curve crosses zero over holds a node, and twists.</p>",
+    "holzer": "<p>Holzer's walk: swing the motor's disk by 1 at a frequency, and walk out along the train, each disk adding J ω² θ to the torque the next shaft carries, which twists it. What's left past the last disk, over the whole train's J ω², is plotted: it's zero at a natural frequency. Walk at a few frequencies and close in on a zero; <i>Show the curve</i> draws the whole of it.</p>",
+    "forces": "<p>The picked disk cut free, seen end on: the torques on it as arcs (the shafts' either side, the motor's or the load's, the pulsing torque, its damper's, your hand's), which add up to J θ̈.</p>"
+  },
+  "problems": [
+    {
+      "key": "two-discs",
+      "title": "Two disks on a shaft",
+      "hint": "See <a href=\"page:torsional_page#torsion\">Torsional vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "shaft-stiffness",
+      "title": "A shaft's stiffness",
+      "hint": "See <a href=\"page:torsional_page#torsion\">Torsional vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "referred",
+      "title": "An inertia through a gear",
+      "hint": "See <a href=\"page:torsional_page#gears\">Gears</a>.",
+      "figure": ""
+    },
+    {
+      "key": "critical",
+      "title": "A critical speed",
+      "hint": "See <a href=\"page:torsional_page#interference\">The interference diagram</a>.",
+      "figure": ""
+    },
+    {
+      "key": "margin",
+      "title": "The margin to a critical",
+      "hint": "See <a href=\"page:torsional_page#interference\">The interference diagram</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tooth-pass",
+      "title": "Tooth-pass meets the mesh",
+      "hint": "See <a href=\"page:torsional_page#gears\">Gears</a>.",
+      "figure": ""
+    },
+    {
+      "key": "node",
+      "title": "Where the node is",
+      "hint": "See <a href=\"page:torsional_page#torsion\">Torsional vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "softer-coupling",
+      "title": "Predict: a softer coupling",
+      "hint": "See <a href=\"page:torsional_page#torsion\">Torsional vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rigid-gears",
+      "title": "Predict: rigid gears",
+      "hint": "See <a href=\"page:torsional_page#gears\">Gears</a>.",
+      "figure": ""
+    },
+    {
+      "key": "faster-running",
+      "title": "Predict: running faster",
+      "hint": "See <a href=\"page:torsional_page#interference\">The interference diagram</a>.",
+      "figure": ""
+    },
+    {
+      "key": "coupling-spec",
+      "title": "Spec: a coupling's stiffness",
+      "hint": "See <a href=\"page:torsional_page#interference\">The interference diagram</a>.",
+      "figure": ""
+    }
+  ]
+}
