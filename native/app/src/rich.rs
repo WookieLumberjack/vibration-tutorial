@@ -88,8 +88,13 @@ fn pieces_with_roles(text: &str) -> Vec<(String, Style, Option<String>)> {
             rest = &rest[end + 1..];
             continue;
         }
+        // an entity's name is short: look for its ';' in the next 8 bytes, cut at a character's edge
+        let reach = (0..=rest.len().min(8))
+            .rev()
+            .find(|i| rest.is_char_boundary(*i))
+            .unwrap_or(0);
         if c == '&'
-            && let Some(end) = rest[..rest.len().min(8)].find(';')
+            && let Some(end) = rest[..reach].find(';')
         {
             let ch = match &rest[1..end] {
                 "lt" => Some('<'),
@@ -216,5 +221,11 @@ mod tests {
             "fn = 3.18 Hz & e−2πζ.\n\nNext."
         );
         assert_eq!(plain("a <a href=\"page:x#y\">link</a> &lt;b&gt;"), "a link <b>");
+    }
+
+    #[test]
+    fn an_entity_before_a_wide_character_reads_whole() {
+        // the look-ahead for its ';' must not cut √ (three bytes) in two
+        assert_eq!(plain("I₃ω₃ &gt; 2√(I₁mgl) & √√√"), "I₃ω₃ > 2√(I₁mgl) & √√√");
     }
 }

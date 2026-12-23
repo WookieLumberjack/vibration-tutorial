@@ -1129,3 +1129,55 @@ H G Hᴴ, the cumulative RMS against Miles', and the two histograms against the 
 - **The band's edges' handles** are ◀▶ near their top, as Vibration isolation's, not pyqtgraph's diamonds.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
 - **The speed and the clock** sit above the response, as on Signals & spectra, not in the window's run bar.
+
+## Gyroscope (`gyroscope_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (Let go at rest,
+Steady precession, Nearly upright at 400 rpm, On a slippery table, A tippe top spun fast), on all 4 tabs, in Light,
+and in Dark for the first two. Past the controls' and plots' names, which the check reads only on the egui side, and
+the run bar's, the texts match: the top's moments (or a table's), the launch's steady rates, the readout (the nod's
+ends, the precession since the last change, Jellett's λ and where it leads, the books), the free-body diagram's rows,
+the notes under the tabs and the latest point. The top in 3D (the disk, square or ball, its trail, a table's track, L,
+ω and τ or F), the top cut free, the tilt with its turning points, the path or track from above, the point against
+the steady rates, and the potential or E_λ with the energy's trace match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Top: Setting, Shape (not a ball's), Mass m, Disk radius r (Side s, Ball radius R), Height l (not a ball's), Tip radius R (a round tip's), Weight below center and I₁/I₃ (a tippe top's), Friction μ (on a table), Gravity g; the top's note | the same | ported |
+| Mass, size, height, gravity and friction changed as it runs, L kept; the setting, shape, tip and launch let it go again | the same (`LiveTop::set_top`) | ported |
+| Let go: Spin ω₃, Tilt θ₀, Precession and φ̇₀ (in the cup); the launch's note | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a change) | the same | ported |
+
+### The center
+
+| Python | egui | Status |
+|---|---|---|
+| The top in 3D, turned by dragging off it: a push from the end of its axis, a spin up or down on the ring at its rim | the same (`gyroscope_drawn::TopView`) | ported |
+| The top cut free: mg and R (or N and F), ma, gravity's moment and the parts across the plane, the hand's | the same (`plane_body`) | ported |
+| Vectors, Speed, the clock | the same, in a row above the tilt | ported |
+| The tilt: the last 10 s (a table's last minute), its turning points dashed, the changes marked; the scrub when paused | the same, drawn per pixel column's least and largest, as pyqtgraph's peak downsampling | ported |
+| The readout | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Path: the axis's end from above since the last change, the turning points' circles; on a table the tip's track in mm | the same | ported |
+| Precession (the cup's only): the points by dwelling 3 s, Show the theory, Clear points, the note | the same | ported |
+| Potential: U(θ) about the nod with E′ and the turning points; on a table E_λ(θ) and the energy's trace | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: seventeen problems, two of them specs | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The Precession tab on a table**: the check opens it on the Python although it's disabled there, and shows the
+  cup's contents; the egui keeps it shut and stays on the tab it was on.
+- **The potential's axis and name**: the Python relabels the axis "U (J)" (or "E (J)") at run time, which drops its
+  unit, so pyqtgraph scales it "(x0.001)", and its plot keeps the name it was built with, "U (J) against Tilt θ"; the
+  egui's keeps the unit, "U (mJ)" or "E (mJ)", and its name follows the axis.
+- **The log axis's labels** on the Precession tab: pyqtgraph labels more minor ticks (0.8, 0.9, 3, 4, 6, 7) than
+  the egui's 1, 2, 5.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
