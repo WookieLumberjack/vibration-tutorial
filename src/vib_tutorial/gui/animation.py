@@ -6,6 +6,7 @@ import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
+from ..course.sim_trials import DRAG_TIP
 from ..course.style import colors, text_on
 from ..view_models.text import fmt
 from ..view_models.text import number as sig
@@ -27,17 +28,6 @@ MAX_DRAG = MAX_SWING
 # Magnification when a mass is grabbed at rest: a full drag is then 30 mm,
 # rather than the micrometers the auto-scale grows to while nothing moves.
 DRAG_GAIN = 10.0  # display units per meter
-DRAG_TIP = (
-    "<p><b>Pluck:</b> drag any mass sideways with the mouse and let go.</p>"
-    "<p>While you hold it the force is switched off and time stands still; the other masses "
-    "take the static shape a slow pull gives (every spring balanced), and the red arrow is "
-    "the force your hand needs. Let go and the chain vibrates freely from that shape, "
-    "which excites every mode, most of all the low ones.</p>"
-    "<p>With <b>friction</b> the other masses stay put until their springs pull harder than "
-    "the static friction, then slide only as far as the sliding friction lets them. The shape "
-    "then depends on how you dragged: pull a mass out and back and the others stay out. Let go "
-    "and the chain may not move at all.</p>"
-)
 
 
 def spring_path(x0: float, x1: float, y: float, coils: int = 6, amp: float = 0.05):

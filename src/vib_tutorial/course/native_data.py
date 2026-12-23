@@ -205,6 +205,18 @@ def rigid_body_page() -> dict[str, Any]:
     }
 
 
+def sim_page() -> dict[str, Any]:
+    from . import sim_trials
+
+    return {
+        "about": "Simulation & modal analysis's Things to try, tips and practice problems' names "
+        "(course/sim_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in sim_trials.TRIALS],
+        "tips": sim_trials.TIPS,
+        "problems": [_problem(p) for p in sim_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -215,6 +227,7 @@ PORTED = {
     "bases_page.json": bases_page,
     "state_page.json": state_page,
     "rigid_body_page.json": rigid_body_page,
+    "sim_page.json": sim_page,
 }  # the pages the port runs, by file
 
 

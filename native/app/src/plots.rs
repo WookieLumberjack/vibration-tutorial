@@ -291,14 +291,17 @@ impl<'a> Still<'a> {
             let widest = kept.iter().map(|k| k.name.chars().count()).max().unwrap_or(0);
             let size = Vec2::new(widest as f32 * 7.0 + 34.0, entries as f32 * 19.0 + 8.0);
             let t = &response.transform;
-            let cells = covered_cells(kept.iter().map(|k| {
-                let screen: Vec<Pos2> = k
-                    .points
-                    .iter()
-                    .map(|p| t.position_from_point(&egui_plot::PlotPoint::new(p[0], p[1])))
-                    .collect();
-                (screen, k.line)
-            }));
+            let cells = covered_cells(
+                t.frame(),
+                kept.iter().map(|k| {
+                    let screen: Vec<Pos2> = k
+                        .points
+                        .iter()
+                        .map(|p| t.position_from_point(&egui_plot::PlotPoint::new(p[0], p[1])))
+                        .collect();
+                    (screen, k.line)
+                }),
+            );
             let mut entries: Vec<Held> = Vec::new();
             for k in kept.iter().filter(|k| !k.name.is_empty()) {
                 if !entries.iter().any(|e| e.name == k.name) {
@@ -711,20 +714,24 @@ const CORNERS: [Corner; 4] = [
 const CELL: f32 = 4.0; // px a side
 const KEEP: usize = 2; // cells a legend may cover before it looks for a better corner
 
-/// The 4 px cells the series cover on screen: their points, and the lines between a line's points.
-fn covered_cells(series: impl Iterator<Item = (Vec<Pos2>, bool)>) -> std::collections::HashSet<(i32, i32)> {
+/// The 4 px cells the series cover on screen inside `frame` (where a legend can go): their points, and the lines
+/// between a line's points, clipped to it. A plot whose bounds just jumped draws its data far outside for a frame:
+/// unclipped, each of those lines filled 10 000 cells.
+fn covered_cells(
+    frame: &Rect,
+    series: impl Iterator<Item = (Vec<Pos2>, bool)>,
+) -> std::collections::HashSet<(i32, i32)> {
     let mut cells = std::collections::HashSet::new();
     let cell = |p: Pos2| ((p.x / CELL).floor() as i32, (p.y / CELL).floor() as i32);
     for (points, line) in series {
-        for p in points.iter().filter(|p| p.x.is_finite() && p.y.is_finite()) {
+        for p in points.iter().filter(|p| frame.contains(**p)) {
             cells.insert(cell(*p));
         }
         if line {
             for w in points.windows(2) {
-                let (a, b) = (w[0], w[1]);
-                if !(a.x.is_finite() && a.y.is_finite() && b.x.is_finite() && b.y.is_finite()) {
+                let Some((a, b)) = clipped(w[0], w[1], frame) else {
                     continue;
-                }
+                };
                 let n = ((b - a).length() / (CELL * 0.5)).ceil().min(10_000.0) as usize;
                 for i in 1..n {
                     cells.insert(cell(a + (b - a) * (i as f32 / n as f32)));
@@ -733,6 +740,35 @@ fn covered_cells(series: impl Iterator<Item = (Vec<Pos2>, bool)>) -> std::collec
         }
     }
     cells
+}
+
+/// The part of the segment a–b inside `rect` (Liang–Barsky), if any.
+fn clipped(a: Pos2, b: Pos2, rect: &Rect) -> Option<(Pos2, Pos2)> {
+    if !(a.x.is_finite() && a.y.is_finite() && b.x.is_finite() && b.y.is_finite()) {
+        return None;
+    }
+    let d = b - a;
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for (p, q) in [
+        (-d.x, a.x - rect.left()),
+        (d.x, rect.right() - a.x),
+        (-d.y, a.y - rect.top()),
+        (d.y, rect.bottom() - a.y),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return None;
+            }
+        } else {
+            let r = q / p;
+            if p < 0.0 {
+                t0 = t0.max(r);
+            } else {
+                t1 = t1.min(r);
+            }
+        }
+    }
+    (t0 <= t1).then(|| (a + d * t0, a + d * t1))
 }
 
 /// The legend's corner: `was` while it covers at most `KEEP` cells, else the one covering fewest (ties: `was`,
@@ -901,12 +937,28 @@ mod tests {
         let frame = Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 200.0));
         let size = Vec2::new(80.0, 40.0);
         // a line along the top right: the legend goes top left
-        let top_right = covered_cells(std::iter::once((
-            vec![Pos2::new(250.0, 20.0), Pos2::new(395.0, 20.0)],
-            true,
-        )));
+        let top_right = covered_cells(
+            &frame,
+            std::iter::once((vec![Pos2::new(250.0, 20.0), Pos2::new(395.0, 20.0)], true)),
+        );
         assert_eq!(best_corner(&top_right, frame, size, 0), 1);
         // nothing under the corner it's in: it stays
         assert_eq!(best_corner(&top_right, frame, size, 3), 3);
+    }
+
+    #[test]
+    fn a_line_far_outside_the_frame_covers_only_what_shows() {
+        let frame = Rect::from_min_size(Pos2::ZERO, Vec2::new(400.0, 200.0));
+        // a swing a million px tall, as a plot draws for a frame after its bounds jump
+        let swing = covered_cells(
+            &frame,
+            std::iter::once((
+                vec![Pos2::new(100.0, -1e6), Pos2::new(104.0, 1e6), Pos2::new(500.0, 1e6)],
+                true,
+            )),
+        );
+        assert!(swing.len() <= 60, "{}", swing.len());
+        assert!(swing.iter().all(|(x, y)| (24..=26).contains(x) && (0..=50).contains(y)));
+        assert_eq!(clipped(Pos2::new(-10.0, 50.0), Pos2::new(-5.0, 60.0), &frame), None);
     }
 }

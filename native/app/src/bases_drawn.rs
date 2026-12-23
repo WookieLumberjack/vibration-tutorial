@@ -67,7 +67,7 @@ enum Hand {
 }
 
 /// A spring from x0 to x1 at height y: straight leads, `coils` zigzags between (`animation.spring_path`).
-fn spring(x0: f64, x1: f64, y: f64, coils: usize, amp: f64) -> Vec<Point> {
+pub(crate) fn spring(x0: f64, x1: f64, y: f64, coils: usize, amp: f64) -> Vec<Point> {
     let lead = 0.12 * (x1 - x0);
     let mut out = vec![(x0, y), (x0 + lead, y)];
     let n = 2 * coils;
@@ -80,7 +80,7 @@ fn spring(x0: f64, x1: f64, y: f64, coils: usize, amp: f64) -> Vec<Point> {
 }
 
 /// A dashpot from x0 to x1 at y: its open cylinder on x0, the piston's rod from x1 (`animation.damper_path`).
-fn dashpot(x0: f64, x1: f64, y: f64, gap: f64, h: f64) -> Vec<Vec<Point>> {
+pub(crate) fn dashpot(x0: f64, x1: f64, y: f64, gap: f64, h: f64) -> Vec<Vec<Point>> {
     let (c0, c1) = (x0 + 0.15 * gap, x0 + 0.7 * gap);
     let mut piston = (x1 - 0.5 * gap).clamp(c0 + 0.05 * gap, c1 - 0.02 * gap);
     if x1 < piston {

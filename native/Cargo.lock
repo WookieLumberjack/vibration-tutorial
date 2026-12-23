@@ -3634,6 +3634,7 @@ dependencies = [
  "faer",
  "serde",
  "serde_json",
+ "vib-kernels",
  "vib-models",
  "webbrowser",
 ]

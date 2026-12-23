@@ -15,7 +15,7 @@ import numpy as np
 from ..core import ChainSystem, ForceKind
 from ..core.modal import frf, modal_analysis
 from ..core.practice import Prediction, Problem, Question, Requirement, at_least, at_most, kept, number, pick, rounded
-from ..view_models.simulation import SimTrial, chain
+from ..view_models.simulation import Method, SimTrial, chain
 from ..view_models.text import number as sig
 from . import background_figures
 from .links import load_notes, page_link
@@ -718,5 +718,301 @@ COUPLING_TIP = (
     "about as strongly as it damps its own. How much this matters also depends on how "
     "close the modes' frequencies are. See the Theory tab.</p>"
 )
+
+# The page's tips, here rather than in its Qt modules so the port reads them (`native_data`, `TIPS`).
+METHOD_TIP = (
+    "<p><b>Classical:</b> solve the undamped problem Kφ = ω²Mφ for N real mode shapes, "
+    "then estimate each mode's damping from φᵀCφ. Exact only for proportional damping.</p>"
+    "<p><b>State-space:</b> rewrite the N second-order equations as 2N first-order ones, "
+    "ż = Az with z = [x, ẋ], and solve the full damped eigenproblem Aψ = λψ. This gives "
+    "2N eigenvalues: complex-conjugate pairs λ, λ* for oscillatory modes (and real ones for "
+    "overdamped motion), with complex mode shapes. Exact for any damping.</p>"
+)
+
+RELEASE_TIP_COMMON = (
+    "<p><b>Free vibration from a mode shape.</b></p>"
+    "<p>Switches off the applied force, puts the masses into the mode selected in the table "
+    "above (the first row if none is selected), then lets go.</p>"
+)
+
+RELEASE_TIP = {
+    Method.CLASSICAL: RELEASE_TIP_COMMON + "<p>The masses start at rest in the real (undamped) shape.</p>"
+    "<p>With <b>proportional</b> damping only that mode responds: every mass oscillates "
+    "at the mode's damped frequency f<sub>d</sub>, keeping the same shape while the motion "
+    "decays at the rate set by ζ.</p>"
+    "<p>With <b>non-proportional</b> damping the real shape is not an exact "
+    "mode, so other modes are excited too and the shape drifts as it decays.</p>",
+    Method.STATE_SPACE: RELEASE_TIP_COMMON
+    + "<p>The motion of one eigenvalue pair is x(t) = Re(ψ e<sup>λt</sup>), so the masses "
+    "start at displacement Re(ψ) <i>with velocity</i> Re(λψ). That excites only this "
+    "eigenvalue pair, even with non-proportional damping: the masses keep their relative "
+    "amplitudes and phase lags while the motion decays.</p>"
+    "<p>λ and its conjugate λ* give the same real motion, so releasing either one does "
+    "the same thing. A real eigenvalue releases a non-oscillatory decay.</p>",
+}
+
+COORDS_TIP_COMMON = (
+    "<p><b>Physical coordinates:</b> the displacement x<sub>i</sub> of each mass.</p>"
+    "<p><b>Modal coordinates:</b> the same motion split into one curve per mode, "
+    "in mode colors. Each curve is that mode's share of the displacement of the mass it "
+    "moves most (where its shape is 1), so its size compares directly with x. "
+    "The past motion is projected onto the modes of the current parameters. While the "
+    "ground moves, the modes split the motion relative to it, x − x<sub>g</sub>.</p>"
+)
+
+COORDS_TIP = {
+    Method.CLASSICAL: COORDS_TIP_COMMON + "<p><b>Classical:</b> q = Φ<sup>T</sup>Mx with the real mode shapes, and "
+    "x = Σ φ<sub>r</sub> q<sub>r</sub> exactly. With <b>proportional</b> damping each "
+    "q<sub>r</sub> is an independent damped oscillator: release a mode and only its curve "
+    "moves. With <b>non-proportional</b> damping the damping couples them, so the other "
+    "curves pick up motion too.</p>",
+    Method.STATE_SPACE: COORDS_TIP_COMMON + "<p><b>State-space:</b> p = V<sup>−1</sup>z with the complex eigenvectors "
+    "V = [ψ; λψ], using velocities as well as displacements. A conjugate pair adds "
+    "2 Re(ψp) to x, so its curve is 2 Re(p); a real root's curve is p. These decouple "
+    "for <i>any</i> damping: release a complex mode and only its curve moves.</p>",
+}
+
+ENERGY_COORDS_TIP = (
+    "<p><b>Energy:</b> the energy bars beside the animation as time histories. "
+    "Kinetic energy T, potential energy V and the stored energy T + V; the energy given "
+    "by a release or a parameter edit E<sub>0</sub>, the work done by the force (or the moving "
+    "ground) W and "
+    "the energy dissipated by the dampers D and by friction D<sub>f</sub>, all since the last "
+    "reset. At every instant</p>"
+    "<p>&nbsp;&nbsp;E<sub>0</sub> + W = T + V + D + D<sub>f</sub>.</p>"
+    "<p>Release a mode: T and V swap twice per cycle while T + V decays and D rises to "
+    "E<sub>0</sub>. Drive at resonance: W and D climb together once T + V has built up.</p>"
+)
+
+FORCES_COORDS_TIP = (
+    "<p><b>Element forces:</b> the tension in each spring and damper, in the colors of "
+    "their rows under <i>System parameters</i>. Element i joins mass i−1 to mass i "
+    "(element 1 joins mass 1 to the ground).</p>"
+    "<p>&nbsp;&nbsp;spring: k<sub>i</sub>(x<sub>i</sub> − x<sub>i−1</sub>), "
+    "damper: c<sub>i</sub>(ẋ<sub>i</sub> − ẋ<sub>i−1</sub>)</p>"
+    "<p>Positive is tension: the element is stretched (or stretching) and pulls its two "
+    "masses together. <i>Spring + damper</i> is the total force the element carries; "
+    "for element 1 that is the force on the ground. With ground motion, element 1 stretches "
+    "by x<sub>1</sub> − x<sub>g</sub>.</p>"
+    "<p>Apply a step force at the last mass: once the motion settles, every spring carries "
+    "the full force and the dampers carry none. While it vibrates, each element also carries "
+    "the inertia force of the masses beyond it. The damper force leads the spring force "
+    "by a quarter cycle.</p>"
+)
+
+COMPARE_TIP = (
+    "<p>Also draws, thin and dashed, the frequency response of the chain with its last mass "
+    "removed. When the last mass is a vibration absorber or tuned mass damper (see "
+    "<i>System parameters → Preset</i>), this is the structure before it was added.</p>"
+    "<p>An undamped absorber puts an antiresonance at its own frequency √(k/m), where the "
+    "mass it hangs on stands still, and splits the old resonance into two peaks. A tuned "
+    "mass damper's damper flattens those two peaks.</p>"
+)
+
+FRICTION_FRF_TIP = (
+    "<p>Friction is nonlinear, so the chain has no single frequency response: its force stays "
+    "the same as the motion grows, so it matters most for small motions.</p>"
+    "<p>The dash-dot curves keep only the first harmonic of each friction force, a square wave "
+    "against the velocity of size F<sub>f</sub>: its fundamental is a damper "
+    "c<sub>eq</sub> = 4F<sub>f</sub>/πωX that weakens as the amplitude X grows. The chain is "
+    "solved at each frequency with these dampers, at the amplitude set on the Excitation panel "
+    "(a force, or a ground motion). A mass that friction holds still through the whole cycle "
+    "leaves a gap.</p>"
+    "<p>Raise the amplitude and the curves approach the linear ones; lower it and friction "
+    "flattens the peaks. It's an approximation: good while every mass slides through the cycle, "
+    "rougher near sticking, where the real motion stick-slips. Compare a harmonic drive on the "
+    "simulation, or the stepped sine on the Virtual modal test.</p>"
+)
+
+RELEASE_FIT_TIP = (
+    "<p>While <i>Auto-scale animation and plots</i> is on, the plot window is also "
+    "fitted to this mode (Simulation \u2192 Fit window cycles).</p>"
+)
+
+PRESET_TIP = (
+    "<p>Load a ready-made chain, and the excitation that shows it off. The simulation is "
+    "reset.</p>"
+    "<p>The absorber presets put one small mass on the end of the chain, tuned to a mode of "
+    "the chain it is attached to. The <i>Frequency response</i> tab then also shows the "
+    "chain without it (dashed). Edit the absorber's k and c to see what mistuning does.</p>"
+)
+
+FRICTION_TIP = (
+    "<p><b>Coulomb friction</b> between mass i and the floor: a force of size "
+    "F<sub>f</sub> = μN (N) against the mass's velocity while it slides. At rest it holds "
+    "the mass still as long as the pull of the springs, dampers and force on it is no more "
+    "than the static friction F<sub>s</sub> (F<sub>f</sub> unless <i>Static / sliding</i> is "
+    "raised). 0 means no friction.</p>"
+    "<p>Friction makes the chain <b>nonlinear</b>: the force does not grow with the motion, "
+    "so doubling the input does not double the response. Released from rest, a single mass "
+    "still swings at its undamped natural frequency, but loses a fixed 4F<sub>f</sub>/k of "
+    "amplitude per cycle (a straight-line decay rather than viscous damping's exponential) "
+    "and stops for good at the first turn within F<sub>s</sub>/k of its rest position, "
+    "F<sub>s</sub> being the static friction (see <i>Static / sliding</i> below).</p>"
+    "<p>Only the simulation includes friction. The modes, frequency responses and the other "
+    "pages use M, C and K, the linear part of the chain. Two approximations bring it back: the "
+    "modal table's <i>ζ friction</i> column, friction's equivalent viscous damping at a chosen "
+    "amplitude, and the dash-dot curves on the Frequency response tab, the response at the "
+    "Excitation panel's amplitude.</p>"
+)
+
+STATIC_TIP = (
+    "<p><b>Static friction</b> as a multiple of the sliding friction F<sub>f</sub>, the same for "
+    "every mass (the same floor under each). A mass at rest stays stuck until the pull of its "
+    "springs, dampers and the force exceeds F<sub>s</sub> = ratio × F<sub>f</sub>; then it slides "
+    "against the smaller F<sub>f</sub>, so it lurches off.</p>"
+    "<p>Above 1 this gives <b>stick-slip</b>: pull a mass slowly through a spring (a slow ground "
+    "motion, or a slow force) and it sticks while the spring winds up, jumps, and sticks again, "
+    "like a squeaking door or a bowed violin string. Static friction holds; it does no work, so "
+    "the energy balance is unchanged.</p>"
+)
+
+BASE_TIP = (
+    "<p><b>Ground motion (base excitation):</b> instead of pushing a mass, the wall that "
+    "k<sub>1</sub> and c<sub>1</sub> are fixed to moves, x<sub>g</sub>(t), like a machine on a "
+    "shaking floor or a building in an earthquake. It reaches the chain only through element 1, "
+    "as the force k<sub>1</sub>x<sub>g</sub> + c<sub>1</sub>ẋ<sub>g</sub> on m1.</p>"
+    "<p>The plots show the absolute displacements x; the <i>Frequency response</i> tab shows "
+    "the transmissibility |X<sub>i</sub>/X<sub>g</sub>|, which is 1 at low frequency (the chain "
+    "moves with the ground) and falls away above the modes (isolation). For a single mass "
+    "it is below 1 only above √2 f<sub>n</sub>, whatever the damping.</p>"
+)
+
+CHIRP_TIP = (
+    "<p><b>Chirp:</b> a sine whose frequency sweeps from the start to the end frequency over "
+    "the sweep time, then stops. As it passes each natural frequency the response swells, so "
+    "a slow sweep traces out the frequency response in time. The dashed line on the "
+    "<i>Frequency response</i> tab follows the frequency.</p>"
+    "<p>Sweep too fast and a lightly damped mode has no time to build up: its peak comes "
+    "late and low, and it rings on after the sweep has moved on.</p>"
+    "<p><b>Log sweep:</b> equal time per octave rather than per hertz. A mode's bandwidth "
+    "(2ζf<sub>n</sub>) and its cycles per second both grow with frequency, so a linear sweep "
+    "rushes through the low modes; a log sweep gives each mode (at equal damping) about the "
+    "same time across its peak.</p>"
+)
+
+BY_TYPE_TIP = (
+    "<p><b>Stored now:</b> kinetic energy T = ½ẋ<sup>T</sup>Mẋ and potential energy "
+    "V = ½x<sup>T</sup>Kx (the springs). As a mode vibrates, energy swings between T and "
+    "V twice per cycle while their sum only decays.</p>"
+    "<p><b>Since reset:</b> where the energy came from and where it went. <i>In</i>: "
+    "energy given by releasing a mode or editing a parameter (a stiffer spring holds more "
+    "energy at the same stretch), and the work done by the force, ∫F·ẋ dt, or by the moving "
+    "ground, −∫N<sub>1</sub>ẋ<sub>g</sub> dt (N<sub>1</sub>: tension in element 1). <i>Out</i>: "
+    "the energy stored now, and the energy the dampers turned into heat, "
+    "∫ẋ<sup>T</sup>Cẋ dt, and friction, Σ F<sub>f,i</sub> × (distance mass i slid). All are "
+    "integrated exactly, so the two columns always match. "
+    "A force that pushes against the motion takes energy out; it then shows in the "
+    "<i>Out</i> column.</p>"
+    "<p>The stored-energy bars are scaled to the largest stored energy in the plot window "
+    "(frozen while <i>Auto-scale</i> is off); the balance columns to their total.</p>"
+)
+
+BY_MODE_TIP = (
+    "<p>Each bar is one undamped (classical) mode's share of the stored energy T + V now, "
+    "so it shows where the energy is even while the total decays. With "
+    "mass-normalized modal coordinates q = Φ<sup>T</sup>Mx,</p>"
+    "<p>&nbsp;&nbsp;T + V = Σ ½(q̇<sub>r</sub>² + ω<sub>r</sub>²q<sub>r</sub>²)</p>"
+    "<p>exactly, for any damping, because Φ<sup>T</sup>MΦ = I and "
+    "Φ<sup>T</sup>KΦ = diag(ω<sub>r</sub>²).</p>"
+    "<p>With <b>proportional</b> damping each mode's energy only decays (or is fed by the "
+    "force). With <b>non-proportional</b> damping the dampers also move energy between "
+    "modes: release mode 3 with c<sub>1</sub> = 15 and watch the energy move to mode 1.</p>"
+    "<p>The split uses the classical modes whichever <i>Method</i> is selected: the complex "
+    "modes are not orthogonal in energy, so their energies do not add up to the total.</p>"
+    "<p>While the ground moves (base excitation) the modes split the motion relative to the "
+    "ground, x − x<sub>g</sub>, whose kinetic energy differs from T.</p>"
+)
+
+DRAG_TIP = (
+    "<p><b>Pluck:</b> drag any mass sideways with the mouse and let go.</p>"
+    "<p>While you hold it the force is switched off and time stands still; the other masses "
+    "take the static shape a slow pull gives (every spring balanced), and the red arrow is "
+    "the force your hand needs. Let go and the chain vibrates freely from that shape, "
+    "which excites every mode, most of all the low ones.</p>"
+    "<p>With <b>friction</b> the other masses stay put until their springs pull harder than "
+    "the static friction, then slide only as far as the sliding friction lets them. The shape "
+    "then depends on how you dragged: pull a mass out and back and the others stay out. Let go "
+    "and the chain may not move at all.</p>"
+)
+
+PHASOR_TIP = (
+    "<p>The selected mode shape ψ in the complex plane: one arrow per mass "
+    "(mass colors), length = amplitude, angle = phase.</p>"
+    "<p>With <i>Animate mode shapes</i> on, the arrows rotate as ψe<sup>iω<sub>d</sub>t</sup> "
+    "(counterclockwise for Im λ &gt; 0, clockwise for its conjugate λ*). The circles on "
+    "the real axis are the real parts, i.e. the masses' displacements.</p>"
+    "<p>All arrows on one line (0° or 180° apart): a real mode, a standing wave. "
+    "Arrows at other angles: the masses peak at different times.</p>"
+)
+
+RELEASE_AMPLITUDE_TIP = (
+    "<p>Starting displacement of the mass that moves most when a mode is released. "
+    "The other masses are scaled by the mode shape.</p>"
+    "<p>Without friction the system is linear, so this changes the size of the motion but "
+    "not how fast it decays; the decay rate is set by the mode's damping ratio ζ. To watch "
+    "a well-damped mode, slow the simulation down (Simulation → Speed).</p>"
+    "<p>With friction it does matter: friction takes a fixed amplitude out per cycle, so a "
+    "small release dies out sooner. The table's <i>ζ friction</i> column is worked out at "
+    "this amplitude.</p>"
+)
+
+FRICTION_FRF_NOTE = (
+    "With friction the response depends on the input's size. Dash-dot: an approximate response "
+    "at the Excitation panel's amplitude (describing function); a gap marks a mass that sticks."
+)
+
+TUNE_TIP = (
+    "Set the drive frequency to an undamped natural frequency fₙ (resonance). "
+    "The response lags the force by 90° there; the displacement peak "
+    "is slightly lower, at fₙ√(1 − 2ζ²)."
+)
+
+FIT_TIP = (
+    "<p>Set the plot window to show this many cycles of a mode (window = cycles / f\u2099; "
+    "f<sub>d</sub> for the state-space method).</p>"
+    "<p>Changing the cycle count re-fits to the last mode picked. "
+    "Releasing a mode also fits to it while auto-scale is on.</p>"
+)
+
+AUTO_SCALE_TIP = (
+    "On: magnify the animation and fit the plot axes to the recent motion.\n"
+    "Off: freeze the current magnification and plot ranges (drag an axis to adjust)."
+)
+
+DAMPING_TIP = (
+    "<p>Pick a damper, then change its c in the chain's boxes (<i>System parameters</i>), as the chain runs: each "
+    "value lands every mode's exact damping ratio ζ here, from the state-space eigenvalues. The c axis is "
+    "logarithmic, so try values from 0.5 to 1000 N·s/m.</p>"
+    "<p>Hollow dots were landed before another change to the chain. <i>Show the curves</i> draws each mode's exact "
+    "ζ over the whole range (solid) and the usual approximation, ζ = φᵀCφ/2ω with the undamped shapes (dashed).</p>"
+)
+
+TIPS = {
+    "method": METHOD_TIP,
+    "release.classical": RELEASE_TIP[Method.CLASSICAL] + RELEASE_FIT_TIP,
+    "release.state_space": RELEASE_TIP[Method.STATE_SPACE] + RELEASE_FIT_TIP,
+    "coords.classical": COORDS_TIP[Method.CLASSICAL] + ENERGY_COORDS_TIP + FORCES_COORDS_TIP,
+    "coords.state_space": COORDS_TIP[Method.STATE_SPACE] + ENERGY_COORDS_TIP + FORCES_COORDS_TIP,
+    "element": FORCES_COORDS_TIP,
+    "compare": COMPARE_TIP,
+    "friction_frf": FRICTION_FRF_TIP,
+    "friction_frf_note": FRICTION_FRF_NOTE,
+    "coupling": COUPLING_TIP,
+    "phasor": PHASOR_TIP,
+    "amplitude": RELEASE_AMPLITUDE_TIP,
+    "base": BASE_TIP,
+    "chirp": CHIRP_TIP,
+    "tune": TUNE_TIP,
+    "fit": FIT_TIP,
+    "auto_scale": AUTO_SCALE_TIP,
+    "preset": PRESET_TIP,
+    "friction": FRICTION_TIP,
+    "static": STATIC_TIP,
+    "by_type": BY_TYPE_TIP,
+    "by_mode": BY_MODE_TIP,
+    "drag": DRAG_TIP,
+    "damping": DAMPING_TIP,
+}
 
 NOTES_HTML = load_notes("background", figures=background_figures.FIGURES, trials=trials_html(TRIALS))

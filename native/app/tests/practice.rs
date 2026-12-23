@@ -193,9 +193,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("rigid_body_page", "box-moment")));
-    h.get_by_label("Next").click(); // Simulation & modal analysis, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("rigid_body_page", "box-moment")));
+    assert_eq!(h.state_mut().practice().at(), Some(("sim_page", "lowest-frequency")));
+    h.get_by_label("Next").click(); // FRF matrix, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("sim_page", "lowest-frequency")));
 }
 
 #[test]

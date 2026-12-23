@@ -8,6 +8,16 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from ..core import ChainSystem, ForceController, ForceKind, ForceSettings
 from ..core.model import DEFAULT_DAMPING, DEFAULT_MASS, DEFAULT_STIFFNESS
 from ..core.presets import Preset, presets
+from ..course.sim_trials import (
+    AUTO_SCALE_TIP,
+    BASE_TIP,
+    CHIRP_TIP,
+    FIT_TIP,
+    FRICTION_TIP,
+    PRESET_TIP,
+    STATIC_TIP,
+    TUNE_TIP,
+)
 from ..course.style import MAX_DOF, colors, text_on
 from ..view_models.simulation import ModeEntry
 from ..view_models.text import fixed
@@ -78,46 +88,7 @@ def fill_mode_combo(
             combo.addItem(f"{e.key} ({sig(e.freq_hz)} Hz)", data(e))
 
 
-PRESET_TIP = (
-    "<p>Load a ready-made chain, and the excitation that shows it off. The simulation is "
-    "reset.</p>"
-    "<p>The absorber presets put one small mass on the end of the chain, tuned to a mode of "
-    "the chain it is attached to. The <i>Frequency response</i> tab then also shows the "
-    "chain without it (dashed). Edit the absorber's k and c to see what mistuning does.</p>"
-)
-
-
 SPIN_MIN_WIDTH = 64  # px, for the parameter table's spin boxes
-FRICTION_TIP = (
-    "<p><b>Coulomb friction</b> between mass i and the floor: a force of size "
-    "F<sub>f</sub> = μN (N) against the mass's velocity while it slides. At rest it holds "
-    "the mass still as long as the pull of the springs, dampers and force on it is no more "
-    "than the static friction F<sub>s</sub> (F<sub>f</sub> unless <i>Static / sliding</i> is "
-    "raised). 0 means no friction.</p>"
-    "<p>Friction makes the chain <b>nonlinear</b>: the force does not grow with the motion, "
-    "so doubling the input does not double the response. Released from rest, a single mass "
-    "still swings at its undamped natural frequency, but loses a fixed 4F<sub>f</sub>/k of "
-    "amplitude per cycle (a straight-line decay rather than viscous damping's exponential) "
-    "and stops for good at the first turn within F<sub>s</sub>/k of its rest position, "
-    "F<sub>s</sub> being the static friction (see <i>Static / sliding</i> below).</p>"
-    "<p>Only the simulation includes friction. The modes, frequency responses and the other "
-    "pages use M, C and K, the linear part of the chain. Two approximations bring it back: the "
-    "modal table's <i>ζ friction</i> column, friction's equivalent viscous damping at a chosen "
-    "amplitude, and the dash-dot curves on the Frequency response tab, the response at the "
-    "Excitation panel's amplitude.</p>"
-)
-
-
-STATIC_TIP = (
-    "<p><b>Static friction</b> as a multiple of the sliding friction F<sub>f</sub>, the same for "
-    "every mass (the same floor under each). A mass at rest stays stuck until the pull of its "
-    "springs, dampers and the force exceeds F<sub>s</sub> = ratio × F<sub>f</sub>; then it slides "
-    "against the smaller F<sub>f</sub>, so it lurches off.</p>"
-    "<p>Above 1 this gives <b>stick-slip</b>: pull a mass slowly through a spring (a slow ground "
-    "motion, or a slow force) and it sticks while the spring winds up, jumps, and sticks again, "
-    "like a squeaking door or a bowed violin string. Static friction holds; it does no work, so "
-    "the energy balance is unchanged.</p>"
-)
 
 
 def space_bar(button: QtWidgets.QAbstractButton) -> None:
@@ -311,30 +282,6 @@ class ParameterPanel(QtWidgets.QGroupBox):
         )
 
 
-BASE_TIP = (
-    "<p><b>Ground motion (base excitation):</b> instead of pushing a mass, the wall that "
-    "k<sub>1</sub> and c<sub>1</sub> are fixed to moves, x<sub>g</sub>(t), like a machine on a "
-    "shaking floor or a building in an earthquake. It reaches the chain only through element 1, "
-    "as the force k<sub>1</sub>x<sub>g</sub> + c<sub>1</sub>ẋ<sub>g</sub> on m1.</p>"
-    "<p>The plots show the absolute displacements x; the <i>Frequency response</i> tab shows "
-    "the transmissibility |X<sub>i</sub>/X<sub>g</sub>|, which is 1 at low frequency (the chain "
-    "moves with the ground) and falls away above the modes (isolation). For a single mass "
-    "it is below 1 only above √2 f<sub>n</sub>, whatever the damping.</p>"
-)
-CHIRP_TIP = (
-    "<p><b>Chirp:</b> a sine whose frequency sweeps from the start to the end frequency over "
-    "the sweep time, then stops. As it passes each natural frequency the response swells, so "
-    "a slow sweep traces out the frequency response in time. The dashed line on the "
-    "<i>Frequency response</i> tab follows the frequency.</p>"
-    "<p>Sweep too fast and a lightly damped mode has no time to build up: its peak comes "
-    "late and low, and it rings on after the sweep has moved on.</p>"
-    "<p><b>Log sweep:</b> equal time per octave rather than per hertz. A mode's bandwidth "
-    "(2ζf<sub>n</sub>) and its cycles per second both grow with frequency, so a linear sweep "
-    "rushes through the low modes; a log sweep gives each mode (at equal damping) about the "
-    "same time across its peak.</p>"
-)
-
-
 class ForcePanel(QtWidgets.QGroupBox):
     """Edits the ForceController's settings in place and switches it on/off."""
 
@@ -378,11 +325,7 @@ class ForcePanel(QtWidgets.QGroupBox):
         self.freq.setAccessibleName("Frequency")
         freq_row.addWidget(self.freq, 1)
         self.tune = QtWidgets.QComboBox()
-        self.tune.setToolTip(
-            "Set the drive frequency to an undamped natural frequency fₙ (resonance). "
-            "The response lags the force by 90° there; the displacement peak "
-            "is slightly lower, at fₙ√(1 − 2ζ²)."
-        )
+        self.tune.setToolTip(TUNE_TIP)
         self.tune.setAccessibleName("Tune to a natural frequency")
         freq_row.addWidget(self.tune)
         self.freq_label = QtWidgets.QLabel("Frequency:")
@@ -596,12 +539,7 @@ class SimControls(QtWidgets.QGroupBox):
         self.fit_window = QtWidgets.QComboBox()
         self.fit_window.activated.connect(self._on_fit_window)
         fit_row.addWidget(self.fit_window, 1)
-        fit_tip = (
-            "<p>Set the plot window to show this many cycles of a mode (window = cycles / f\u2099; "
-            "f<sub>d</sub> for the state-space method).</p>"
-            "<p>Changing the cycle count re-fits to the last mode picked. "
-            "Releasing a mode also fits to it while auto-scale is on.</p>"
-        )
+        fit_tip = FIT_TIP
         for w in (self.cycles, self.fit_window):
             w.setToolTip(fit_tip)
         self.cycles.setAccessibleName("Fit window cycles")
@@ -612,10 +550,7 @@ class SimControls(QtWidgets.QGroupBox):
 
         self.auto_scale = QtWidgets.QCheckBox("Auto-scale animation and plots")
         self.auto_scale.setChecked(True)
-        self.auto_scale.setToolTip(
-            "On: magnify the animation and fit the plot axes to the recent motion.\n"
-            "Off: freeze the current magnification and plot ranges (drag an axis to adjust)."
-        )
+        self.auto_scale.setToolTip(AUTO_SCALE_TIP)
         form.addRow(self.auto_scale)
 
         self.time_label = LiveLabel()  # the clock: rewritten every frame (#409 P-2)
