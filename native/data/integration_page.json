@@ -1,0 +1,273 @@
+{
+  "about": "Numerical integration's Things to try, tips and practice problems' names (course/integration_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Ten steps a period",
+      "note": "1 kg on 400 N/m (3.18 Hz), let go from 10 mm, ten steps a period. Each scheme's mass jumps once a step and waits for the next, its dots on the trace; the dashed outline is where the mass really is. Neither blows up, but each gets the period wrong: central difference 1.7 % short, average acceleration 3.2 % long. Watch them drift off the outline: by ten periods average acceleration is a third of a cycle behind. Pick RK4 for B: 0.11 % long, but its swing shrinks, by 0.065 % of numerical damping nobody put in.",
+      "per_period": 10.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 0.0,
+      "x0": 0.01,
+      "force": 0.0,
+      "freq_hz": 2.0,
+      "scheme_a": "CENTRAL",
+      "scheme_b": "AVERAGE",
+      "alpha": -0.1,
+      "tab": 1,
+      "theory": false,
+      "predict": null
+    },
+    {
+      "name": "Central difference's limit",
+      "note": "Three steps a period: <m>ωΔt</m> = 2.09, past central difference's limit of <m>ωΔt ≤ 2</m> (<m>Δt ≤ T/π</m>). Its error grows every step and its mass flies off: it blows up. Drag the step on the plot to 3.2 steps a period (<m>ωΔt</m> = 1.96) and pluck the mass: stable now, but its period 29 % short. Average acceleration runs at any step, its period 30 % long.",
+      "per_period": 3.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 0.0,
+      "x0": 0.01,
+      "force": 0.0,
+      "freq_hz": 2.0,
+      "scheme_a": "CENTRAL",
+      "scheme_b": "AVERAGE",
+      "alpha": -0.1,
+      "tab": 0,
+      "theory": false,
+      "predict": null
+    },
+    {
+      "name": "One step a period",
+      "note": "<m>Δt = T</m>. Average acceleration is unconditionally stable: the amplitude holds at 10 mm, but the motion it computes has a period 2.5 times too long, nothing like the oscillator's. Linear acceleration needs <m>ωΔt ≤ 2√3</m> (<m>Δt ≤ 0.55T</m>) and blows up. Stable is not the same as accurate.",
+      "per_period": 1.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 0.0,
+      "x0": 0.01,
+      "force": 0.0,
+      "freq_hz": 2.0,
+      "scheme_a": "AVERAGE",
+      "scheme_b": "LINEAR",
+      "alpha": -0.1,
+      "tab": 0,
+      "theory": false,
+      "predict": {
+        "prompt": "Δt = T: one step a period. What does the motion Newmark's average acceleration computes do?",
+        "choices": [
+          "It follows the true motion closely",
+          "It dies away",
+          "It blows up",
+          "It keeps its amplitude, its period far too long"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Stable isn't accurate: at one step a period the method can't follow a swing at all, and its period comes out 2.5 times too long.",
+          "Average acceleration adds no numerical damping at any step: the amplitude holds at 10 mm.",
+          "That's linear acceleration, which needs Δt ≤ 0.55T. Average acceleration is unconditionally stable.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "name": "RK4's numerical damping",
+      "note": "Five steps a period. RK4 gets the period nearly right (1.1 % long), but it shrinks the amplitude by 2.2 % a step: numerical damping of <m>ζ̄</m> = 1.8 %, so after ten periods only 33 % of the swing is left. Average acceleration keeps the amplitude exactly, its period 12 % long.",
+      "per_period": 5.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 0.0,
+      "x0": 0.01,
+      "force": 0.0,
+      "freq_hz": 2.0,
+      "scheme_a": "RK4",
+      "scheme_b": "AVERAGE",
+      "alpha": -0.1,
+      "tab": 2,
+      "theory": false,
+      "predict": null
+    },
+    {
+      "name": "Explicit Euler grows",
+      "note": "Fifty steps a period, which would be plenty for any other scheme. Explicit Euler steps along the tangent, which always points out of the circle the motion should go round: the amplitude grows by 0.8 % a step, 48 % a period, and in ten periods it's 50 times as big, where the page calls it blown up. Its spectral radius is above 1 at every <m>Δt</m> for an undamped oscillator.",
+      "per_period": 50.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 0.0,
+      "x0": 0.01,
+      "force": 0.0,
+      "freq_hz": 2.0,
+      "scheme_a": "EULER",
+      "scheme_b": "CENTRAL",
+      "alpha": -0.1,
+      "tab": 0,
+      "theory": false,
+      "predict": null
+    },
+    {
+      "name": "A stiff mode beside the slow one",
+      "note": "A 0.1 kg mass on a stiff spring hangs from the first: a 1049 Hz mode beside the 3.03 Hz one, as a fine mesh has. The step is 50 steps per period of the slow mode, which gives the stiff one <m>ωΔt</m> = 43, a seventh of a step per period. Central difference blows up within 20 ms, although nothing that matters happens up there. Average acceleration doesn't: what limits an explicit step is the fastest mode in the model, not the one you want.",
+      "per_period": 50.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 1000.0,
+      "x0": 0.01,
+      "force": 0.0,
+      "freq_hz": 2.0,
+      "scheme_a": "CENTRAL",
+      "scheme_b": "AVERAGE",
+      "alpha": -0.1,
+      "tab": 0,
+      "theory": false,
+      "predict": {
+        "prompt": "A light mass on a stiff spring adds a 1049 Hz mode beside the 3.03 Hz one. Stepped by central difference with 50 steps per period of the slow mode, what happens?",
+        "choices": [
+          "It runs, the stiff mode's period wrong",
+          "It runs, the stiff mode damped out",
+          "It runs, the slow mode accurate",
+          "It blows up"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Below ωΔt = 2 it would be; at 43 the stiff mode is unstable and grows every step.",
+          "Central difference adds no damping: past its limit of ωΔt = 2 a mode grows every step; it isn't damped.",
+          "An explicit step has to resolve every mode in the model. The stiff one's ωΔt = 43 is far past central difference's limit of 2, so it blows up whatever the slow mode does.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "HHT-α damps what it can't resolve",
+      "note": "The same stiff mode. No step this long can follow it: whatever rings up there, average acceleration keeps forever (<m>ρ</m> = 1 at any step), as noise a real model would show in its stresses. HHT-α with <m>α</m> = −0.3 has <m>ρ</m> = 0.57 a step at the stiff mode's <m>ωΔt</m> = 43 (the dotted line), so such noise is gone within a few steps, while the 3.03 Hz mode loses only <m>ζ̄</m> = 0.004 % (the step line): the readout gives both. That is what finite-element codes use it for.",
+      "per_period": 50.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 1000.0,
+      "x0": 0.01,
+      "force": 0.0,
+      "freq_hz": 2.0,
+      "scheme_a": "AVERAGE",
+      "scheme_b": "HHT",
+      "alpha": -0.3,
+      "tab": 2,
+      "theory": true,
+      "predict": null
+    },
+    {
+      "name": "The exact update and a sine force",
+      "note": "A 1 N sine at 2 Hz from rest, ten steps a period. The first-order-hold update every other page uses is exact for the oscillator at any <m>Δt</m>; its only error comes from treating the force as straight between samples: over the first ten periods, at most 1.3 % of the swing. Average acceleration's is 61 %: the start sets the undamped mass ringing at its natural frequency as well, and its period error puts that ringing out of phase.",
+      "per_period": 10.0,
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.0,
+      "stiff_hz": 0.0,
+      "x0": 0.0,
+      "force": 1.0,
+      "freq_hz": 2.0,
+      "scheme_a": "FOH",
+      "scheme_b": "AVERAGE",
+      "alpha": -0.1,
+      "tab": 1,
+      "theory": false,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "mass": "<p>The mass m. Changed as it runs, a heavier mass keeps the momentum, a lighter one the speed.</p>",
+    "stiffness": "<p>The spring k. Changed as it runs, the step stays the same in seconds, as a code's fixed step would: a stiffer spring is fewer steps a period.</p>",
+    "damping": "<p>The damper c.</p>",
+    "stiff": "<p>A second mass, a tenth of the first, hung from it on a spring stiff enough that alone it would vibrate at this frequency: a mode far above the first, as a fine mesh has. 0: none.</p>",
+    "per_period": "<p>The time step, as steps per period of the first mode: Δt = T₁ / this. Drag it on the spectral plots too.</p>",
+    "force": "<p>A sine force F sin 2πft on the first mass. 0: none (the mass let go from 10 mm).</p>",
+    "freq": "<p>Its frequency.</p>",
+    "scheme": "<p>The scheme this mass is stepped by. A new one starts from where the true motion is now.</p>",
+    "alpha": "<p>HHT-α's α, from −1/3 to 0 (0 is the average acceleration scheme): the more negative, the more it damps motion it can't resolve.</p>",
+    "theory": "<p>Draw each scheme's curve from its amplification matrix over the points the runs measured.</p>",
+    "clear": "<p>Forget the measured points.</p>",
+    "body": "<p>The mass as each scheme steps it: it jumps once a step and waits there for the next. The dashed outline is where the mass really is (the closed form). Pluck either mass, or drag its grips to change m, k and c as it runs. With the stiff mode on, the light mass isn't drawn; its mode shows in the trace.</p>",
+    "time": "<p>The first mass's displacement: the true motion (the line) and each scheme's steps (dots). Dashed: a change. A scheme that blows up stops.</p>",
+    "error": "<p>Each scheme's error at its steps, against the true motion.</p>",
+    "spectral": "<p>Each point is measured from a run's own steps once it has run ten of them since its last change, at its Δt/T. Drag the step line to try another Δt; the dotted line is the stiff mode's Δt/T.</p>",
+    "step": "<p>The step, as Δt/T of the first mode: drag it.</p>"
+  },
+  "problems": [
+    {
+      "key": "central-limit",
+      "title": "Central difference's step",
+      "hint": "See <a href=\"page:integration_page#central\">Central difference</a>.",
+      "figure": ""
+    },
+    {
+      "key": "average-period",
+      "title": "Average acceleration's period",
+      "hint": "See <a href=\"page:integration_page#newmark\">Newmark and HHT-α</a>.",
+      "figure": ""
+    },
+    {
+      "key": "euler-growth",
+      "title": "Explicit Euler's growth",
+      "hint": "See <a href=\"page:integration_page#rk4\">Runge–Kutta</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rk4-damping",
+      "title": "RK4's numerical damping",
+      "hint": "See <a href=\"page:integration_page#rk4\">Runge–Kutta</a>.",
+      "figure": ""
+    },
+    {
+      "key": "stiff-steps",
+      "title": "A stiff mode's toll",
+      "hint": "See <a href=\"page:integration_page#central\">Central difference</a>.",
+      "figure": ""
+    },
+    {
+      "key": "halve-step",
+      "title": "Predict: half the step",
+      "hint": "See <a href=\"page:integration_page#central\">Central difference</a>.",
+      "figure": ""
+    },
+    {
+      "key": "one-step",
+      "title": "Predict: one step a period",
+      "hint": "See <a href=\"page:integration_page#newmark\">Newmark and HHT-α</a>.",
+      "figure": ""
+    },
+    {
+      "key": "stiff-explicit",
+      "title": "Predict: a stiff mode",
+      "hint": "See <a href=\"page:integration_page#central\">Central difference</a>.",
+      "figure": ""
+    },
+    {
+      "key": "exact-big-step",
+      "title": "Predict: the exact update",
+      "hint": "See <a href=\"page:integration_page#exact\">The exact update</a>.",
+      "figure": ""
+    },
+    {
+      "key": "step-spec",
+      "title": "Spec: two schemes and a step",
+      "hint": "See <a href=\"page:integration_page#newmark\">Newmark and HHT-α</a>.",
+      "figure": ""
+    }
+  ]
+}

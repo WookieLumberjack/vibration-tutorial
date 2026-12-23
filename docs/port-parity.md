@@ -810,6 +810,53 @@ basis's titles, the live tabs' headers and chains' titles, and the Matrices tab'
 - **The legends** draw a dot for each series, not a stroke of its line, as on the other ported pages.
 - **The axes' labels** are plain text in egui.
 
+## Numerical integration (`integration_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (Ten steps a period,
+Central difference's limit, RK4's numerical damping, A stiff mode beside the slow one, The exact update and a sine
+force), on all 4 tabs, in Light, and in Dark for the first two. Past the controls' names, which the check reads only
+on the egui side, the texts match: the captions (blew up at t = 838 ms, 19.8 ms), the info and step notes, the
+schemes' rows (ρ = 1.8443, period 1.7 % short, ρ = 1880 at mode 2), the spectral plots' titles and notes, and the
+trials' notes.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Oscillator: Mass m, Stiffness k, Damping c, Stiff mode; the modes' note | the same | ported |
+| Force: Force F, at f | the same | ported |
+| Stepping: Steps a period, Scheme A, Scheme B, HHT α (shown while HHT is picked); the step's note | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| The grips on the bodies: m, k, c as it runs; a pluck holds both masses, letting go runs it | the same | ported |
+
+### The center
+
+| Python | egui | Status |
+|---|---|---|
+| Two masses, each as its scheme steps it, in its slot's color, against a dashed outline of the true motion; a blown-up run's mass gone | the same (`drawn::BodyView`, `gone`) | ported |
+| Captions: the scheme's name, when it blew up | the same | ported |
+| Displacement x₁: the true motion, each scheme's steps as dots, the changes marked | the same | ported |
+| Error (log): each scheme's | the same | ported |
+| The schemes' rows: ρ, period error, numerical damping, a stiff mode's ρ, unstable, blew up | the same | ported |
+| Paused: the scrub over both strips, the masses where their steps left them | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Spectral radius, Period error, Numerical damping: Clear points, Show the theory; each run's measured point, the faded ones, the theory's curves, the unit line, the stiff mode's Δt/T dotted; the step line dragged to try another Δt; the note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: ten problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The scale bars**: the Python's page under the check draws once after its run, so its slow refit (3 % a draw) lags
+  and its bar differs from tab to tab (16.4 to 18.9 mm); the egui page refits after each 1/60 s slice, as the Python
+  does as it runs (10 mm for a 10 mm swing).
+- **The log axis's ticks** read 1×10⁻⁶, not 10⁻⁶, as on the other ported pages.
+- **The axes' labels** are plain text in egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

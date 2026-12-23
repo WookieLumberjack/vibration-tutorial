@@ -281,6 +281,25 @@ def cms_page() -> dict[str, Any]:
     }
 
 
+def integration_page() -> dict[str, Any]:
+    from . import integration_trials as it
+
+    return {
+        "about": "Numerical integration's Things to try, tips and practice problems' names "
+        "(course/integration_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in it.TRIALS],
+        "tips": it.TIPS
+        | {
+            "body": it.BODY_TIP,
+            "time": it.TIME_TIP,
+            "error": it.ERROR_TIP,
+            "spectral": it.SPECTRAL_TIP,
+            "step": it.STEP_TIP,
+        },
+        "problems": [_problem(p) for p in it.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -296,6 +315,7 @@ PORTED = {
     "mounts_page.json": mounts_page,
     "coupling_page.json": coupling_page,
     "cms_page.json": cms_page,
+    "integration_page.json": integration_page,
 }  # the pages the port runs, by file
 
 
