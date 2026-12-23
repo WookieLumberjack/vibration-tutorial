@@ -69,6 +69,11 @@ The cases:
   modal coordinate maps, friction's decay, the FRF and transmissibility, modal energies, element forces, a pluck and
   a drag; friction's describing-function responses; the exact modes against the approximation and two sweeps; pole
   matching; and the presets.
+- `sim_views`: Simulation & modal analysis's views: for each state (the opening one, each trial's, friction, the
+  ground moving, a free chain) its setup and read-back, the modes, table and note both ways, the Frequency response
+  tab (every 10th point) and friction's curves, the strip chart's curves and rows, the energy, a release, the
+  stride; the Damping tab through landed values, a changed chain and its curves; the clock and the drive's mark.
+- `sim_problems`: Simulation & modal analysis's practice problems, as `sdof_problems`.
 
 A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
 
@@ -3450,6 +3455,144 @@ def modal() -> dict:
     return {"about": "the chain's modal analysis, friction's FRF, sweeps and presets (#689 step 3)", **plain(out)}
 
 
+def _entry_plain(e) -> dict:
+    return {"key": e.key, "shape": _pairs(e.shape), "spin": e.spin, "freq_hz": e.freq_hz, "color": e.color,
+            "legend": e.legend, "state0": e.state0, "listed": e.listed}  # fmt: skip
+
+
+def _frf_plain(curves, every: int) -> list:
+    return [
+        {
+            "magnitude": c.magnitude[::every],
+            "phase": None if c.phase is None else c.phase[::every],
+            "color": c.color,
+            "style": c.style,
+            "name": c.name,
+        }
+        for c in curves
+    ]
+
+
+def sim_views() -> dict:
+    """Simulation & modal analysis's views (`view_models/simulation.py`, `damper_sweep.py`): for each state (the
+    opening one, each trial's, friction, the ground moving, a free chain), its setup and the state read back, the
+    modes both ways, the modal table and note both ways, the Frequency response tab (every `FRF_EVERY`th point) and
+    friction's curves, the strip chart's curves and a few rows in each coordinate, the energy, a release, the
+    stride and the clock; then the Damping tab, damper values landed, a chain changed, the curves shown."""
+    from vib_tutorial.core import friction_zeta, modal_analysis, modal_coordinate_map
+    from vib_tutorial.core.presets import without_absorber
+    from vib_tutorial.course import sim_trials as st
+    from vib_tutorial.view_models import damper_sweep as ds
+    from vib_tutorial.view_models import simulation as v
+
+    every = 10
+    states = {
+        "opening": v.SimTrial("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in st.TRIALS},
+        "friction": v.SimTrial("", "", friction=0.5, n=3),
+        "ground": v.SimTrial("", "", base=(5.0, 1.6)),
+        "free": v.SimTrial("", "", masses=(1.0, 2.0, 1.0), springs=(0.0, 300.0, 300.0), dampers=(0.5, 1.0, 1.0)),
+    }
+    cases: dict[str, Any] = {}
+    rng = np.random.default_rng(3)
+    for name, t in states.items():
+        system, force = v.setup(t)
+        result = modal_analysis(system)
+        n = system.n
+        zf = friction_zeta(system, result, 0.02) if system.friction.any() else None
+        frf = v.frf_view(system, result, force.target, force.base, without_absorber(system), 0.5)
+        x, vel = rng.normal(0, 0.01, n), rng.normal(0, 0.1, n)
+        e, s_el, g = rng.normal(0, 1, 6), rng.normal(0, 1, 2 * n), rng.normal(0, 0.001, 2)
+        maps = {False: modal_coordinate_map(system, result), True: modal_coordinate_map(system, result, True)}
+        out: dict[str, Any] = {
+            "state": plain(t),
+            "system": {"masses": system.masses, "stiffness": system.stiffness, "damping": system.damping,
+                       "friction": system.friction},
+            "force": {"target": force.target, "kind": force.kind.name, "amplitude": force.amplitude,
+                      "freq_hz": force.freq_hz, "sweep": [force.sweep_start_hz, force.sweep_end_hz, force.sweep_time],
+                      "base": force.base, "base_amplitude": force.base_amplitude},
+            "read_back": plain(v.state_of(system, force, t)),
+            "frf": {"freqs": frf.freqs[::every], "count": len(frf.freqs), "curves": _frf_plain(frf.curves, every),
+                    "mode_lines": [list(m) for m in frf.mode_lines], "label": frf.label, "title": frf.title,
+                    "span": list(frf.span)},
+            "x": x, "v": vel, "e": e, "s_el": s_el, "g": g,
+            "energy": vars(v.energy_state(system, result, x, vel, float(g[0]), float(g[1]), (0.1, 0.2, 0.03, 0.01))),
+            "stride": [v.store_stride(h, 6.0, force) for h in (1e-4, 1e-3)],
+        }  # fmt: skip
+        if frf.friction is not None:
+            f, curves = v.friction_view(frf.friction)
+            out["friction"] = {"freqs": f[::every], "curves": _frf_plain(curves, every)}
+        for method in v.Method:
+            entries = v.mode_entries(result, method)
+            table = v.table_view(result, method, zf)
+            complex_ = method is v.Method.STATE_SPACE
+            out[method.name] = {
+                "entries": [_entry_plain(en) for en in entries],
+                "table": {"headers": list(table.headers), "rows": [list(r) for r in table.rows],
+                          "colors": list(table.colors), "hidden": list(table.hidden)},
+                "note": v.modal_note(system, result, method),
+                "release": v.release_state(entries[0], 20.0),
+                "rotated": _pairs(v.rotate(entries[0], 0.7)),
+                "curves": [vars(v.plot_curves(c, k, n, entries)) for c in v.COORDS for k in range(3)],
+                "rows": [v.plot_rows(c, k, maps[complex_], x[None], vel[None], np.array([0.4]), e[None], s_el[None],
+                                     g[None])(slice(None))[0] for c in v.COORDS for k in range(3)],
+            }  # fmt: skip
+        cases[name] = out
+    swept = {}
+    base = ds.ChainSystem.uniform(4)
+    record = ds.DamperRecord(0)
+    steps = []
+    for label, element, values, changed in (
+        ("damper 1", 0, (0.5, 2.0, 15.0, 200.0, 1000.0), None),
+        ("a spring changed", 0, (5.0, 60.0), 600.0),
+        ("damper 3", 2, (1.0, 1000.0), None),
+    ):
+        system = base.copy()
+        if changed is not None:
+            system.stiffness[1] = changed
+        landing = []
+        for c in values:
+            s = system.copy()
+            s.damping[element] = c
+            landing.append(s)
+        record, view = ds.update(record, tuple(landing), landing[-1], element, False)
+        shown = ds.damping_view(record, landing[-1], element, True)
+        steps.append({"label": label, "element": element, "values": values, "changed": changed,
+                      "zeta": [list(p.zeta) for p in record.points], "points": len(record.points),
+                      "hidden": _damping_plain(view), "shown": _damping_plain(shown)})  # fmt: skip
+    swept["steps"] = steps
+    swept["locked_hz"] = [list(ds.locked_hz(base, k)) for k in range(4)]
+    cases["damping tab"] = swept
+    cases["clock"] = [v.clock_text(1.5, 1e-3, None), v.clock_text(12.25, 5e-4, 3.125)]
+    cases["drive_hz"] = [
+        v.drive_hz(v.ForceSettings(kind=k), on, 2.5) for k in (v.ForceKind.HARMONIC, v.ForceKind.CHIRP, v.ForceKind.STEP)
+        for on in (False, True)
+    ]  # fmt: skip
+    return {"about": "Simulation & modal analysis's views (#689 step 3)", "cases": plain(cases)}
+
+
+def _damping_plain(view) -> dict:
+    return {
+        "title": view.title, "x_label": view.x_label, "y_label": view.y_label, "marker": view.marker,
+        "x_range": list(view.x_range), "y_range": list(view.y_range), "note": view.note, "empty": view.empty,
+        "modes": [{"label": m.label, "role": m.role, "now": list(m.now), "earlier": list(m.earlier),
+                   "exact": None if m.exact is None else list(m.exact),
+                   "approx": None if m.approx is None else list(m.approx)} for m in view.modes],
+    }  # fmt: skip
+
+
+def sim_problems() -> dict:
+    """Simulation & modal analysis's practice problems (`course/sim_trials.PROBLEMS`)."""
+    from vib_tutorial.course.sim_trials import PROBLEMS
+    from vib_tutorial.view_models.simulation import SimTrial
+
+    def state(setup):
+        return SimTrial("", "", **setup)
+
+    return {"about": "Simulation & modal analysis's practice problems (course/sim_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, state)}  # fmt: skip
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -3482,6 +3625,8 @@ FIXTURES = {
     "rigid_body_problems": rigid_body_problems,
     "equations_snapshot": equations_snapshot,
     "modal": modal,
+    "sim_views": sim_views,
+    "sim_problems": sim_problems,
 }
 
 

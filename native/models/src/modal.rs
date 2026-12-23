@@ -292,8 +292,10 @@ pub fn state_space_modes(system: &ChainSystem) -> Result<Vec<ComplexMode>> {
             // scaled by its largest displacement entry first: an eigensolver may hand back a real vector turned
             let v = vec_of(i);
             let s = v[largest(&v[..n])];
+            // a rigid-body root is round-off either side of 0: it is 0
+            let root = if l.re.abs() <= tol { 0.0 } else { l.re };
             groups.push((
-                c64::new(l.re, 0.0),
+                c64::new(root, 0.0),
                 v.iter().map(|x| c64::new((x / s).re, 0.0)).collect(),
                 false,
             ));

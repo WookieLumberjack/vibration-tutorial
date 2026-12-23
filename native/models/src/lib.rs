@@ -28,8 +28,9 @@
 //! (`live_rigid_body`), its state (`rigid_body_trials`), views (`rigid_body_views`, with the Components tab's
 //! `components`) and problems (`rigid_body_problems`), with the equations at an instant written out
 //! (`equations_snapshot`); Simulation & modal analysis's modes of the chain (`modal`), friction's frequency response
-//! (`describing`), the exact modes against the approximation and a damper swept (`complex_modes`) and the presets
-//! (`presets`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! (`describing`), the exact modes against the approximation and a damper swept (`complex_modes`), the presets
+//! (`presets`), its state (`sim_trials`), views (`sim_views`), Damping tab (`damper_sweep`) and problems
+//! (`sim_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -45,6 +46,7 @@ pub mod bases_views;
 pub mod chain;
 pub mod complex_modes;
 pub mod components;
+pub mod damper_sweep;
 pub mod damping;
 pub mod damping_models;
 pub mod deriving_problems;
@@ -103,6 +105,9 @@ pub mod sdof;
 pub mod sdof_problems;
 pub mod sdof_session;
 pub mod signals;
+pub mod sim_problems;
+pub mod sim_trials;
+pub mod sim_views;
 pub mod simulator;
 pub mod stability;
 pub mod stability_problems;
