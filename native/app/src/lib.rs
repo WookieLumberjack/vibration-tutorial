@@ -23,6 +23,8 @@ pub mod frf_page;
 pub mod isolation_drawn;
 pub mod isolation_page;
 pub mod look;
+pub mod mounts_drawn;
+pub mod mounts_page;
 pub mod page;
 pub mod pendulum_drawn;
 pub mod pendulum_page;

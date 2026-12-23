@@ -286,11 +286,14 @@ impl<'a> Still<'a> {
             }
             build(p)
         });
-        // named for a screen reader as the Python's are: "<y> against <x>"
-        named(
-            &response.response,
-            &format!("{} against {}", self.y_label.0, self.x_label.0),
-        );
+        // named for a screen reader as the Python's are: "<y> against <x>", or the one axis with a name
+        let (y, x) = (&self.y_label.0, &self.x_label.0);
+        let name = match (y.is_empty(), x.is_empty()) {
+            (false, false) => format!("{y} against {x}"),
+            (true, _) => x.clone(),
+            (false, true) => y.clone(),
+        };
+        named(&response.response, &name);
         LEGEND.set(outer);
         let kept = KEPT.replace(outer_kept).unwrap_or_default();
         let extent = match EXTENT.replace(outer_extent) {
@@ -420,6 +423,9 @@ fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32) {
 
 /// "Name (unit)" as its name and unit.
 fn split_unit(label: &str) -> (String, Option<String>) {
+    if let Some(unit) = label.strip_prefix('(').and_then(|l| l.strip_suffix(')')) {
+        return (String::new(), Some(unit.to_string())); // "(m)": units only
+    }
     match label.strip_suffix(')').and_then(|l| l.rsplit_once(" (")) {
         Some((name, unit)) => (name.to_string(), Some(unit.to_string())),
         None => (label.to_string(), None),
@@ -435,6 +441,9 @@ fn axis_label((name, unit): &(String, Option<String>), log: bool, range: Option<
         Some([lo, hi]) if !log => si_scale(lo.abs().max(hi.abs())),
         _ => (1.0, ""),
     };
+    if name.is_empty() {
+        return (format!("({prefix}{unit})"), scale); // units only, as pyqtgraph writes a label with no text
+    }
     (format!("{name} ({prefix}{unit})"), scale)
 }
 

@@ -199,9 +199,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("frf_page", "static-compliance")));
-    h.get_by_label("Next").click(); // Rigid body on mounts, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("frf_page", "static-compliance")));
+    assert_eq!(h.state_mut().practice().at(), Some(("mounts_page", "bounce")));
+    h.get_by_label("Next").click(); // Modal coupling, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("mounts_page", "bounce")));
 }
 
 #[test]

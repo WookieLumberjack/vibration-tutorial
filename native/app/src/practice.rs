@@ -216,6 +216,14 @@ fn ask_frf(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_mounts(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::mounts_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Rigid body on mounts problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_rigid(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::rigid_body_problems::PROBLEMS
         .iter()
@@ -245,6 +253,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "rigid_body_page" => Some((infos(crate::rigid_body_page::DATA), ask_rigid as AskFn)),
         "sim_page" => Some((infos(crate::sim_page::DATA), ask_sim as AskFn)),
         "frf_page" => Some((infos(crate::frf_page::DATA), ask_frf as AskFn)),
+        "mounts_page" => Some((infos(crate::mounts_page::DATA), ask_mounts as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }
