@@ -3346,6 +3346,80 @@ def _modal_case(system, free: bool) -> dict:
     return case
 
 
+def _chain_inputs(s) -> dict:
+    return {
+        "masses": np.asarray(s.masses, dtype=float).tolist(),
+        "stiffness": np.asarray(s.stiffness, dtype=float).tolist(),
+        "damping": np.asarray(s.damping, dtype=float).tolist(),
+        "friction": np.asarray(s.friction, dtype=float).tolist(),
+        "static_ratio": s.static_ratio,
+    }
+
+
+def frf_matrix() -> dict:
+    """FRF matrix's core (`core/frf_matrix.py`, `core/force_id.py`): for four of `_chains`, H(ω) and its modal terms
+    both ways (each term's label, mode, f, ζ, poles and its H); for two, force identification: the step, the three
+    force shapes (the burst from `draws`, NumPy's `default_rng(1).standard_normal`, which the app is given), G for a
+    displacement and an acceleration sensor, and from a noisy measurement G's singular values, the L-curve, its
+    corner, the discrepancy principle's λ and the solutions Tikhonov and truncated SVD give. Not the singular
+    vectors, the data's coefficients on them or the plain inverse: those turn on round-off in the smallest
+    singular values, which differs from one LAPACK to another."""
+    from vib_tutorial.core import force_id as fid
+    from vib_tutorial.core.frf_matrix import frf_matrix, modal_frf_terms
+    from vib_tutorial.core.modal import modal_analysis
+
+    chains = _chains()
+    freqs = np.geomspace(0.3, 15.0, 25)
+    out: dict[str, Any] = {"freqs": freqs.tolist(), "chains": {}}
+    for name in ("uniform", "graded", "overdamped", "undamped"):
+        s = chains[name]
+        r = modal_analysis(s)
+        case: dict[str, Any] = {**_chain_inputs(s), "H": _pairs(frf_matrix(s, freqs))}
+        for exact in (True, False):
+            case["exact" if exact else "classical"] = [
+                {
+                    "label": t.label,
+                    "mode": t.mode,
+                    "fn_hz": t.fn_hz,
+                    "zeta": 0.0 if abs(t.zeta) < 1e-12 else t.zeta,  # an undamped chain's: round-off
+                    "poles": _pairs(t.poles),
+                    "H": _pairs(t.evaluate(freqs)),
+                }
+                for t in modal_frf_terms(s, r, exact)
+            ]
+        out["chains"][name] = case
+    draws = np.random.default_rng(1).standard_normal(2 * fid.SAMPLES)  # two sensors read 600
+    out["draws"] = draws.tolist()
+    out["force_id"] = {}
+    for name, force, sensors in (("uniform", 3, (0,)), ("graded", 0, (2, 1))):
+        s = chains[name]
+        h = fid.step_for(s)
+        case = {**_chain_inputs(s), "h": h, "force": force, "sensors": list(sensors)}
+        case["shapes"] = {sh.name: fid.force_history(sh, fid.SAMPLES, h, 0.1).tolist() for sh in fid.SHAPES}
+        truth = fid.force_history(fid.Shape.DOUBLE, fid.SAMPLES, h, 0.1)
+        for output in fid.OUTPUTS:
+            G = fid.markov(s, force, sensors, output, h, fid.SAMPLES)
+            p = fid.set_up(G, truth, 0.02)
+            curve = fid.l_curve(p)
+            lam = fid.discrepancy(p)
+            case[output.name] = {
+                "G": G[:, :3].tolist(),  # its first columns: the rest are these shifted down
+                "y": p.y.tolist(),
+                "noise": p.noise,
+                "s": p.s.tolist(),
+                "lams": curve.lams.tolist(),
+                "residual": curve.residual.tolist(),
+                "size": curve.size.tolist(),
+                "corner": curve.corner,
+                "discrepancy": lam,
+                "tikhonov": {str(k): fid.tikhonov(p, v).tolist() for k, v in (("corner", curve.corner), ("discrepancy", lam))},
+                "tsvd": {str(k): fid.tsvd(p, k).tolist() for k in (10, 40)},
+                "error": fid.error(fid.tikhonov(p, curve.corner), truth),
+            }  # fmt: skip
+        out["force_id"][name] = case
+    return finite(out)
+
+
 def modal() -> dict:
     """Simulation & modal analysis's core (`core/modal.py`, `describing.py`, `complex_modes.py`, `presets.py`, and
     `model.py`'s shapes and forces): for each of `_chains`, the undamped modes, the state-space modes, their coupling,
@@ -3627,6 +3701,7 @@ FIXTURES = {
     "modal": modal,
     "sim_views": sim_views,
     "sim_problems": sim_problems,
+    "frf_matrix": frf_matrix,
 }
 
 
