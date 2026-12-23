@@ -1,0 +1,359 @@
+{
+  "about": "Deriving the equations' Things to try, tips and practice problems' names (course/deriving_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Pull the block and let go",
+      "note": "The block pulled 20 mm from rest and let go. The disc stays behind at first, rolling back along the block as the block leaves, and the two trade the motion. The floor's friction, <m>μN</m> = 0.589 N, takes <m>2μN/k<sub>1</sub></m> = 2.94 mm off each half swing of the block alone; here the disc's pull on the post joins in, and the block soon sticks, while the disc rocks on it. Watch the free-body diagrams: the contact force <m>F<sub>t</sub></m> is in both, equal and opposite, and the Two ways tab plots it.",
+      "system": 0,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.1,
+      "shape": "DISC",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.02,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 20.0,
+      "pull2": 0.0,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "name": "No friction",
+      "note": "The same pull with the floor oiled, <m>μ</m> = 0. Pulled with the disc at rest on it, the block's swing is two modes in equal parts, 10 mm each, at 1.52 and 2.53 Hz. They fall in and out of step about once a second (2.53 − 1.52 = 1.01 Hz): in step the block swings 20 mm, out of step it all but stops while the disc rolls to and fro on it, then it takes the motion back. Each alone would swing at 1.84 Hz: coupled, they split.",
+      "system": 0,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.1,
+      "shape": "DISC",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.0,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 20.0,
+      "pull2": 0.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "The block pulled 20 mm and let go, the disc at rest on it, no friction anywhere. Over the next few seconds, the block…",
+        "choices": [
+          "swings steadily, dying slowly",
+          "swings in bursts, all but stopping between them",
+          "stops at once"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "It would if it were alone. But each pull on the axle's spring sets the disc rolling, and the disc takes the motion: the block's two modes beat.",
+          "",
+          "Nothing holds it: with no friction it can only hand its motion to the disc and take it back."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "A ring instead of the disc",
+      "note": "The disc swapped for a ring of the same mass, its mass all at the rim: <m>J = m<sub>2</sub>r²</m>, not <m>½m<sub>2</sub>r²</m>, so <m>J/r²</m> = 1 kg. The disc's travel <m>s</m> now carries <m>m<sub>2</sub> + J/r²</m> = 2 kg, not 1.5 kg, and both frequencies fall, to 1.42 and 2.25 Hz. Try a block that slides without turning (no spin): 1.59 and 3.18 Hz.",
+      "system": 0,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.1,
+      "shape": "RING",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.0,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 20.0,
+      "pull2": 0.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "The disc swapped for a ring of the same mass and size. Its frequencies…",
+        "choices": [
+          "fall",
+          "stay the same",
+          "rise"
+        ],
+        "answer": 0,
+        "ordered": true,
+        "why": [
+          "",
+          "The same mass, but spread out to the rim: twice the spin inertia, J = m₂r². Every roll now spins up more inertia, and the frequencies fall.",
+          "A ring spins harder than a disc: twice the inertia J = m₂r², more to drive, so slower."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A disc twice as wide",
+      "note": "The disc twice as wide, 0.2 m, its mass the same. <m>J = ½m<sub>2</sub>r²</m> is four times as big, but it turns <m>θ = s/r</m>, half as far for each meter it rolls: <m>½Jθ̇² = ½(J/r²)ṡ²</m>, and <m>J/r²</m> = <m>½m<sub>2</sub></m> whatever <m>r</m> is. The frequencies don't move, 1.52 and 2.53 Hz; only the mark on it turns slower. Drag the ring on its rim as it rolls: nothing changes but the turning.",
+      "system": 0,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.2,
+      "shape": "DISC",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.0,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 20.0,
+      "pull2": 0.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "The disc made twice as wide, its mass the same. Its frequencies…",
+        "choices": [
+          "fall",
+          "stay the same",
+          "rise"
+        ],
+        "answer": 1,
+        "ordered": true,
+        "why": [
+          "J = ½m₂r² is four times bigger, but the disc turns half as far for each meter it rolls: J/r² is the same, and so is the motion.",
+          "",
+          "Nothing about it is stiffer or lighter: J/r² = ½m₂ whatever the size, and the motion is the same."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "The floor holds the block",
+      "note": "A grippy floor, <m>μ</m> = 0.3, so the floor can hold the block with up to <m>μN</m> = 8.83 N, and the disc pulled 30 mm along it. Rolling, the disc pulls on the post and pushes back along the top, at most <m>m<sub>2</sub>s̈ = m<sub>2</sub>k<sub>2</sub>s/(m<sub>2</sub> + J/r²)</m> = 4 N between them: the block never moves. With one coordinate held the disc swings alone, at <m>√(k<sub>2</sub>/(m<sub>2</sub> + J/r²))</m>, 1.84 Hz, and each free-body diagram's forces still add up: the floor's friction is whatever holds the block.",
+      "system": 0,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.1,
+      "shape": "DISC",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.3,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 0.0,
+      "pull2": 30.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "The disc breaks it loose",
+      "note": "A smoother floor, <m>μ</m> = 0.1, holding the block with at most 2.94 N, and the disc pulled 30 mm: rolling back it pushes 4 N, and the block breaks free at once. Through the disc's first swings the block lurches, sticks and breaks free again; each slide takes energy out as heat, and within a second the floor holds it for good while the disc rolls on. The floor's friction does work only while the block slides: the Energy tab books its heat apart from the dampers'.",
+      "system": 0,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.1,
+      "shape": "DISC",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.1,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 0.0,
+      "pull2": 30.0,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "name": "A double pendulum in its slower mode",
+      "note": "The double pendulum, two 1 kg bobs on 0.5 m rods, let go with the upper rod at 10° and the lower at 14.1°, √2 times as far: the slower mode's shape. It swings in that shape at 0.540 Hz, both rods together, and its linear ghost keeps with it. Here <m>M</m> couples the angles and <m>K</m> doesn't: the disc's kind of coupling, through the inertia.",
+      "system": 1,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.1,
+      "shape": "DISC",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.02,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 10.0,
+      "pull2": 14.1,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Let go from 120° and 150°",
+      "note": "Let go from high up. The whole equations are nonlinear, and the linear ghost is soon nowhere near. The faint twin started a millionth of a radian further over: at first they swing as one, but the gap between them doubles about every third of a second, and within ten seconds nothing about one tells you where the other is. That's chaos: deterministic, and unpredictable all the same.",
+      "system": 1,
+      "block": 2.0,
+      "disc": 1.0,
+      "radius": 0.1,
+      "shape": "DISC",
+      "k1": 400.0,
+      "c1": 1.0,
+      "k2": 200.0,
+      "c2": 0.5,
+      "friction": 0.02,
+      "coordinates": "RELATIVE",
+      "upper": 1.0,
+      "lower": 1.0,
+      "upper_length": 0.5,
+      "lower_length": 0.5,
+      "damping": 0.0,
+      "gravity": 9.81,
+      "angles": "ABSOLUTE",
+      "pull1": 120.0,
+      "pull2": 150.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "A twin pendulum let go from the same place, its lower rod a millionth of a radian further over. Ten seconds later, the two…",
+        "choices": [
+          "still swing as one",
+          "differ by about a thousandth of a radian",
+          "swing wholly differently"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "A small swing would: its difference stays small. From this high the motion is chaotic, and the difference doubles about every third of a second.",
+          "Thirty doublings in ten seconds make a millionth a whole radian and more.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "system": "<p>The disc rolling on a sliding block: translation and rotation joined by rolling, with friction under the block. The double pendulum: two pendulums, one hung from the other, whose whole equations are nonlinear. Switched as it runs, the other system starts at rest.</p>",
+    "block": "<p>m₁: the block that slides on the floor. Changed as it runs, the momenta are kept (∂T/∂q̇).</p>",
+    "disc": "<p>m₂: the disc's mass. Its spin J/r² = βm₂ goes with it.</p>",
+    "radius": "<p>r: the disc's radius. It sets how far the disc turns, θ = s/r, and nothing else: J/r² is the same whatever r is.</p>",
+    "shape": "<p>How the rolling body's mass is spread: a disc (J = ½m₂r²), a ring (J = m₂r²), or a block that slides on a frictionless top without turning (J = 0).</p>",
+    "k1": "<p>k₁: the spring from the wall to the block.</p>",
+    "c1": "<p>c₁: the damper beside it.</p>",
+    "k2": "<p>k₂: the spring from a post on the block to the disc's axle.</p>",
+    "c2": "<p>c₂: the damper beside it.</p>",
+    "friction": "<p>μ: the friction coefficient between the block and the floor. The floor pushes up N = (m₁ + m₂)g, so it holds the block still with up to μN, and slows it with μN while it slides. 0: the floor oiled, and the motion is linear.</p>",
+    "coordinates": "<p>Which coordinates the Equations tab derives in: the block's x and the disc's travel on it s, or each from its rest, x and the disc's center X = x + s. The motion is the same.</p>",
+    "upper": "<p>m₁: the upper bob.</p>",
+    "lower": "<p>m₂: the lower bob, hung from the upper.</p>",
+    "upper_length": "<p>L₁: the upper rod, from the pivot.</p>",
+    "lower_length": "<p>L₂: the lower rod, from the upper bob.</p>",
+    "damping": "<p>c: a damper at each joint, at the pivot on θ̇₁ and at the elbow on the bend's rate.</p>",
+    "gravity": "<p>g: gravity is both rods' spring.</p>",
+    "angles": "<p>Which coordinates the Equations tab derives in: each rod's angle from the vertical, or the upper's and the elbow's bend φ = θ₂ − θ₁.</p>"
+  },
+  "problems": [
+    {
+      "key": "rolling-mass",
+      "title": "M₂₂ of a rolling disc",
+      "hint": "See <a href=\"page:deriving_page#disc-block\">A disc rolling on a sliding block</a>.",
+      "figure": ""
+    },
+    {
+      "key": "disc-alone",
+      "title": "The disc on a held block",
+      "hint": "See <a href=\"page:deriving_page#disc-block\">A disc rolling on a sliding block</a>.",
+      "figure": ""
+    },
+    {
+      "key": "block-holds",
+      "title": "When the floor holds the block",
+      "hint": "See <a href=\"page:deriving_page#friction\">Friction under the block</a>.",
+      "figure": ""
+    },
+    {
+      "key": "contact-force",
+      "title": "The contact force",
+      "hint": "See <a href=\"page:deriving_page#free-body\">Free-body diagrams</a>.",
+      "figure": ""
+    },
+    {
+      "key": "no-constraints",
+      "title": "What Lagrange leaves out",
+      "hint": "See <a href=\"page:deriving_page#lagrange\">Lagrange's equations</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pendulum-frequency",
+      "title": "A double pendulum's slower mode",
+      "hint": "See <a href=\"page:deriving_page#double-pendulum\">A double pendulum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pendulum-mass",
+      "title": "M₁₂ of a double pendulum",
+      "hint": "See <a href=\"page:deriving_page#double-pendulum\">A double pendulum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pendulum-twins",
+      "title": "Predict: two releases from high up",
+      "hint": "See <a href=\"page:deriving_page#double-pendulum\">A double pendulum</a>.",
+      "figure": ""
+    }
+  ]
+}

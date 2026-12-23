@@ -297,6 +297,62 @@ wave's power 89.7 % in its 3rd harmonic; the hammer blows' 2.03 mm).
   moving, its bar shrinks toward a few µm; the egui's keeps its scale until the mass moves, as the Single
   oscillator's.
 
+## Deriving the equations (`deriving_page`)
+
+Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and five Things to try (Pull the block and
+let go, No friction, The disc breaks it loose, A double pendulum in its slower mode, Let go from 120° and 150°), on all
+4 tabs, in Light, and in Dark for the first two. Past the run bar's and boxes' names and the derivations (below), the
+texts match: the free-body diagrams' rows, the readouts (the floor holding the block with 394 mN of its 589 mN; the
+twin 6.07×10⁻⁷ rad away in the slower mode, 0.0013 rad at 4 s from 120°), the constraint forces' notes (|Fₜ| at most
+1.74 N, μ ≥ 0.177) and the energy books.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| System: the disc rolling on a sliding block, or the double pendulum; switched, the other starts at rest | the same | ported |
+| The disc and the block: Block m₁, Disc m₂, Rolling (a disc, a ring, a slider), Radius r, Wall spring k₁, Wall damper c₁, Axle spring k₂, Axle damper c₂, Floor friction μ; the numbers under them | the same (`deriving_views::disc_info`) | ported |
+| The double pendulum: Upper bob m₁, Lower bob m₂, Upper rod L₁, Lower rod L₂, Joint damping c, Gravity g; the numbers under them | the same (`pendulum_info`) | ported |
+| A box changed as it runs changes the system live, its momenta kept, the change marked | the same (`LiveDiscBlock::set_system`, `LiveDoublePendulum::set_pendulum`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| Speed (0.1× to 5×) and the clock | the same | ported |
+
+### The bodies and their forces
+
+| Python | egui | Status |
+|---|---|---|
+| The disc on the block drawn to scale, the floor's hold a bar under the block; pluck the block or the disc; grips on the block's corner, the disc's axle and rim, each spring and damper | the same (`deriving_drawn::DiscBlockView`) | ported |
+| The double pendulum drawn to scale with its ghost and twin; pluck either bob; grips on each rod and bob | the same (`DoublePendulumView`) | ported |
+| Each body cut free beside it, drawn as it is: the block and the disc, the contact force on both, the disc's spin as an arc; or each bob at its rods; sizes rewritten every 0.2 s | the same (`plane_free_body`) | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial or a pluck starts it | the same | ported |
+| Scrubbed back, the bodies and their forces as they were at the nearest sample | the same | ported |
+| Reset: from rest at t = 0 | the same | ported |
+| Defaults: the page as it opened | the same | ported |
+| Practice: eight problems, one a prediction whose setup runs on the page | the same (`practice.rs`) | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Equations: Coordinates (or Angles), Lagrange's derivation in a text browser, its matrices a bracketed table, the coupling entries bold | the same, the matrices drawn bracketed beside their names; bold shows as the strong color, as everywhere in the egui's rich text | ported |
+| Two ways: the free-body diagrams' derivation; the force of constraint against time, the last 10 s; its note | the same (`contact_view`, `pulls_view`) | ported |
+| Energy: put in, taken out, the changes, stored; the ledger and its sentence | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, and the boxes' (named after their labels), as on
+  Pendulums.
+- **The derivations.** The Python's text browsers are read by their names alone ("Lagrange's derivation", "The
+  free-body diagrams' derivation"), so the egui's text, laid out as labels, shows on its side only, its matrices as
+  "M = [3, 1; 1, 1.5]"; `tests/golden/deriving_views.json` holds the text to the Python's.
+- **The energy sentence's residual**, which is round-off ("It closes to 0.001 pJ" against 0.0034 pJ).
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,
