@@ -12,6 +12,7 @@ use vib_models::force_id::{
     LAMBDAS, Output, SAMPLES, Shape, discrepancy, error, force_history, l_curve, markov, set_up, step_for, tikhonov,
     tsvd,
 };
+use vib_models::frf_draws::DRAWS;
 use vib_models::frf_matrix::{Frf, frf_matrix, modal_frf_terms};
 use vib_models::modal::modal_analysis;
 
@@ -162,6 +163,18 @@ fn every_chain_s_frf_matrix_and_its_modal_terms() {
             );
             same(&found, &c[key], &format!("{name}.{key}"));
         }
+    }
+}
+
+#[test]
+fn the_draws_are_numpys() {
+    let f = fixture();
+    let want = arr(&f["draws"]);
+    for (i, (got, w)) in DRAWS.iter().zip(&want).enumerate() {
+        assert!(
+            (got - w).abs() <= 1e-9 * w.abs().max(1.0),
+            "draw {i}: {got} against {w}"
+        );
     }
 }
 

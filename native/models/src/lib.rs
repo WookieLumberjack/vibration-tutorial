@@ -31,7 +31,8 @@
 //! (`describing`), the exact modes against the approximation and a damper swept (`complex_modes`), the presets
 //! (`presets`), its state (`sim_trials`), views (`sim_views`), Damping tab (`damper_sweep`) and problems
 //! (`sim_problems`); FRF matrix's receptance matrix and its modal terms (`frf_matrix`) and force identification
-//! (`force_id`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! (`force_id`, its draws `frf_draws`), its state and views (`frf_views`), Forces tab (`frf_forces`) and problems
+//! (`frf_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -64,7 +65,11 @@ pub mod forcing_problems;
 pub mod forcing_trials;
 pub mod forcing_views;
 pub mod free_body;
+pub mod frf_draws;
+pub mod frf_forces;
 pub mod frf_matrix;
+pub mod frf_problems;
+pub mod frf_views;
 pub mod grips;
 pub mod isolation;
 pub mod isolation_problems;

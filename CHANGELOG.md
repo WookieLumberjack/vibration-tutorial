@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **FRF matrix**'s *as few modes as will do* problem: a mode with a node in the cell holds 0 % of its static
+  compliance, and with every mode ticked the error reads 0 %, not round-offs like 6.67×10⁻³⁰ % that differed from
+  machine to machine.
 - **Rotor measurements reworked** (#705):
   - a single mode to measure first, before the Rotor builder's rotor;
   - the polar plot drawn as an instrument draws it, and the end view with the shaft, its heavy spot, bow

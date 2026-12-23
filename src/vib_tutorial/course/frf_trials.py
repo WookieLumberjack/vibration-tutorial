@@ -174,15 +174,17 @@ TRIALS = (
 
 
 def static_shares(j: int, k: int) -> np.ndarray:
-    """Each mode's share of the uniform 4-mass chain's static compliance H_jk(0) = (K⁻¹)_jk, in %."""
+    """Each mode's share of the uniform 4-mass chain's static compliance H_jk(0) = (K⁻¹)_jk, in %: a mode with a
+    node at m_j or m_k holds 0 (its share is round-off, which differs from machine to machine)."""
     system = ChainSystem.uniform(4)
     flexibility = np.linalg.inv(system.matrices()[2])[j, k]
-    return np.array(
+    shares = np.array(
         [
             100.0 * m.shape_mass_normalized[j] * m.shape_mass_normalized[k] / m.omega_n**2 / flexibility
             for m in modal_analysis(system).modes
         ]
     )
+    return np.where(np.abs(shares) < 1e-9, 0.0, shares)
 
 
 def _static_compliance(rng: np.random.Generator) -> Question:
@@ -370,6 +372,8 @@ def _truncation_spec(rng: np.random.Generator) -> Question:
     def goal(t: FrfTrial):
         kept_modes = [r for r in range(4) if r + 1 not in t.unticked]
         error = abs(100.0 - float(shares[kept_modes].sum()))
+        if error < 1e-9:
+            error = 0.0  # every mode ticked: the shares' sum is 100 % to round-off
         return (
             Requirement(
                 f"The cell H<sub>{j + 1}{k + 1}</sub>",
