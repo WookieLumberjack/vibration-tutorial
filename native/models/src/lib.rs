@@ -32,7 +32,8 @@
 //! (`presets`), its state (`sim_trials`), views (`sim_views`), Damping tab (`damper_sweep`) and problems
 //! (`sim_problems`); FRF matrix's receptance matrix and its modal terms (`frf_matrix`) and force identification
 //! (`force_id`, its draws `frf_draws`), its state and views (`frf_views`), Forces tab (`frf_forces`) and problems
-//! (`frf_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! (`frf_problems`); Rigid body on mounts' box on its six-mode mounts (`rigid_mounts`) and its live run
+//! (`live_mounts`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -82,6 +83,7 @@ pub mod live_double_pendulum;
 pub mod live_forcing;
 pub mod live_isolation;
 pub mod live_mass;
+pub mod live_mounts;
 pub mod live_pendulum;
 pub mod live_rigid_body;
 pub mod live_rotor;
@@ -103,6 +105,7 @@ pub mod rigid_body;
 pub mod rigid_body_problems;
 pub mod rigid_body_trials;
 pub mod rigid_body_views;
+pub mod rigid_mounts;
 pub mod rotation;
 pub mod rotor;
 pub mod rotor_modes;
