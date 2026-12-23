@@ -326,7 +326,7 @@ impl IsolationPage {
         let rpm = self.state.rpm;
         let live = &mut self.live;
         if sweeping || (live.target > 0.0 && !self.run_down) {
-            if self.run_up {
+            if self.run_up && live.rate > 0.0 {
                 // climbing: on to the new speed at the same rate
                 let seconds = (TWO_PI_RPM * rpm - live.omega).abs() / live.rate;
                 live.set_speed(rpm, seconds);
