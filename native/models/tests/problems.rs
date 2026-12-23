@@ -1,6 +1,6 @@
 //! The ported pages' practice problems against the Python's (`tests/golden/<page>_problems.json`, made by
-//! `tests/golden.py`): the Single oscillator's, Rotor stability's, Pendulums', Vibration isolation's and Forcing an
-//! oscillator's. From the
+//! `tests/golden.py`): the Single oscillator's, Rotor stability's, Pendulums', Vibration isolation's, Forcing an
+//! oscillator's and Deriving the equations'. From the
 //! draws each seed made, every question's texts exactly, its numbers, its setup and design as the trials the page
 //! loads, and how `check` marks each choice, a number right and out by each usual
 //! slip, and a spec's setup and design.
@@ -9,6 +9,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use vib_models::deriving_trials::DerivingTrial;
 use vib_models::forcing_trials::{self, ForcingTrial};
 use vib_models::isolation_trials::{IsolationTrial, Start};
 use vib_models::live_isolation::Shaking;
@@ -136,6 +137,16 @@ fn forcing_plain(t: &ForcingTrial) -> Value {
     })
 }
 
+fn deriving_plain(t: &DerivingTrial) -> Value {
+    json!({
+        "system": t.system, "block": t.block, "disc": t.disc, "radius": t.radius, "shape": t.shape.name(),
+        "k1": t.k1, "c1": t.c1, "k2": t.k2, "c2": t.c2, "friction": t.friction,
+        "coordinates": t.coordinates.name(), "upper": t.upper, "lower": t.lower, "upper_length": t.upper_length,
+        "lower_length": t.lower_length, "damping": t.damping, "gravity": t.gravity, "angles": t.angles.name(),
+        "pull1": t.pull1, "pull2": t.pull2, "tab": t.tab,
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -231,6 +242,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "forcing_problems",
         forcing_plain,
     );
+    asks_and_marks(
+        &vib_models::deriving_problems::PROBLEMS,
+        "deriving_problems",
+        deriving_plain,
+    );
 }
 
 #[test]
@@ -240,6 +256,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::pendulum_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::isolation_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::forcing_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::deriving_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

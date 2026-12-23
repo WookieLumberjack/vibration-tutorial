@@ -2260,6 +2260,128 @@ def deriving() -> dict:
     }
 
 
+def _deriving_state(setup: dict):
+    from vib_tutorial.view_models.deriving import DerivingTrial
+
+    return DerivingTrial("", "", **setup)
+
+
+def _thinned(curve) -> dict:
+    """A curve's length and every `EVERY`th point."""
+    return {"n": int(curve.x.size), "x": plain(curve.x[::EVERY]), "y": plain(curve.y[::EVERY])}
+
+
+def deriving_views() -> dict:
+    """Deriving the equations' views (`view_models/deriving.py`): for each state (the opening one, each trial's, the
+    other coordinates and angles, a slider, damped joints), the numbers under the boxes, the Equations and Two ways
+    tabs' derivations in both coordinates; each body's free-body diagram at made-up states (moving, sliding, stuck,
+    held), unscaled and on scales through time; and the Two ways tab's constraint forces from live runs as the page
+    makes them (a trial's pull let go, then frames), thinned."""
+    from vib_tutorial.core.disc_block import Coordinates, Shape
+    from vib_tutorial.core.double_pendulum import Angles
+    from vib_tutorial.course import deriving_trials as dt
+    from vib_tutorial.view_models import deriving as view
+    from vib_tutorial.view_models import live_disc_block as ldb
+    from vib_tutorial.view_models import live_double_pendulum as ldp
+    from vib_tutorial.view_models.free_body import ArrowScale
+
+    states = {
+        "opening": view.DerivingTrial("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in dt.TRIALS},
+        "a slider, absolute coordinates": view.DerivingTrial(
+            "", "", shape=Shape.SLIDER, coordinates=Coordinates.ABSOLUTE, k1=900.0
+        ),
+        "damped joints, relative angles": view.DerivingTrial(
+            "", "", system=view.PENDULUM, damping=0.05, angles=Angles.RELATIVE, lower=2.0, lower_length=0.8
+        ),
+    }
+    discs = [  # (z, floor, stuck, held)
+        ([0.02, 0.005, 0.0, 0.0], 0.0, False, False),
+        ([0.01, -0.02, 0.1, -0.3], 0.3, False, False),
+        ([0.01, -0.02, 0.0, -0.3], -0.2, True, False),
+        ([0.01, -0.02, 0.0, 0.0], 0.0, False, True),
+    ]
+    bobs = [([0.2, 0.3, 0.0, 0.0], False), ([2.0, 2.6, 1.5, -2.0], False), ([0.5, 0.8, 1.0, 1.0], True)]
+    cases: dict[str, Any] = {}
+    for name, state in states.items():
+        d, pd = view.disc_block(state), view.double_pendulum(state)
+        out: dict[str, Any] = {
+            "disc_info": view.disc_info(d),
+            "pendulum_info": view.pendulum_info(pd),
+            "disc_equations": [view.disc_equations(d, c) for c in Coordinates],
+            "disc_two_ways": view.disc_two_ways(d),
+            "pendulum_equations": [view.pendulum_equations(pd, a) for a in Angles],
+            "pendulum_two_ways": view.pendulum_two_ways(pd),
+            "block_bodies": [view.block_body(d, np.array(z), f, st, h) for z, f, st, h in discs],
+            "disc_bodies": [view.disc_body(d, np.array(z), f, st, h) for z, f, st, h in discs],
+            "bob_bodies": [list(view.bob_bodies(pd, np.array(z), h)) for z, h in bobs],
+        }
+        scales = [ArrowScale(1.0) for _ in range(5)]
+        scaled = []
+        for i, (z, f, st, h) in enumerate(discs * 2):
+            t = 0.7 * i
+            scaled.append(
+                [
+                    view.block_body(d, np.array(z) * (1 + 0.37 * i), f, st, h, scales[0], t),
+                    view.disc_body(d, np.array(z) * (1 + 0.37 * i), f, st, h, scales[1], scales[2], t),
+                    *view.bob_bodies(pd, np.array(bobs[i % 3][0]), bobs[i % 3][1], (scales[3], scales[4]), t),
+                ]
+            )
+        out["scaled"] = scaled
+        cases[name] = {"inputs": {"state": plain(state)}, "outputs": plain(out)}
+
+    for t in dt.TRIALS:
+        state = replace(t, predict=None)
+        disc = state.system == view.DISC
+        live: Any = (
+            ldb.LiveDiscBlock(view.disc_block(state)) if disc else ldp.LiveDoublePendulum(view.double_pendulum(state))
+        )
+        checkpoints = []
+        empty_t, empty_y = live.record.window(view.CONSTRAINT_SECONDS)
+        first = (
+            view.contact_view(live.system, empty_t, empty_y)
+            if disc
+            else view.pulls_view(live.pendulum, empty_t, empty_y)
+        )
+        if disc:
+            live.hold(state.pull1 / 1000, state.pull2 / 1000)
+        else:
+            live.hold(math.radians(state.pull1), math.radians(state.pull2))
+        live.let_go()
+        for frames in (30, 300, 420):
+            for _ in range(frames):
+                live.advance(1 / 60)
+            tw, yw = live.record.window(view.CONSTRAINT_SECONDS)
+            v = view.contact_view(live.system, tw, yw) if disc else view.pulls_view(live.pendulum, tw, yw)
+            checkpoints.append(
+                {
+                    "t": live.t,
+                    "n": int(tw.size),
+                    "curves": [_thinned(c) for c in v.curves],
+                    "names": list(v.names),
+                    "note": v.note,
+                }
+            )
+        cases[f"live: {t.name}"] = {
+            "inputs": {"state": plain(state), "frames": [30, 300, 420]},
+            "outputs": {
+                "empty": {"names": list(first.names), "note": first.note, "curves": len(first.curves)},
+                "checkpoints": plain(checkpoints),
+            },
+        }
+    return {"about": "Deriving the equations' views, for native/models' deriving_views.", "cases": cases}
+
+
+def deriving_problems() -> dict:
+    """Deriving the equations' practice problems (`course/deriving_trials.PROBLEMS`)."""
+    from vib_tutorial.course.deriving_trials import PROBLEMS
+
+    return {
+        "about": "Deriving the equations' practice problems (course/deriving_trials.PROBLEMS)",
+        "cases": _problems(PROBLEMS, _deriving_state),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -2279,6 +2401,8 @@ FIXTURES = {
     "forcing_views": forcing_views,
     "forcing_problems": forcing_problems,
     "deriving": deriving,
+    "deriving_views": deriving_views,
+    "deriving_problems": deriving_problems,
 }
 
 
