@@ -120,6 +120,7 @@ pub mod live_rigid_body;
 pub mod live_rotor;
 pub mod live_run;
 pub mod live_signals;
+pub mod live_top;
 pub mod modal;
 pub mod modal_coupling;
 pub mod mounts_problems;
