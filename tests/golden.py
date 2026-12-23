@@ -4015,6 +4015,137 @@ def rigid_mounts() -> dict:
     }
 
 
+def _canonical_modes(freqs, columns: list) -> list[int]:
+    """The modes' order with each group sharing a frequency (to 1e-9 of it) sorted by its main coordinate: such modes'
+    order is round-off's choice (a level box's x and y)."""
+    order = list(range(len(freqs)))
+    i = 0
+    while i < len(order):
+        j = i + 1
+        while j < len(order) and abs(freqs[j] - freqs[i]) <= 1e-9 * freqs[i]:
+            j += 1
+        order[i:j] = sorted(order[i:j], key=lambda c: columns[c])
+        i = j
+    return order
+
+
+def mounts_views() -> dict:
+    """Rigid body on mounts' views (`view_models/mounts.py`): for each state (the opening, each trial, and others
+    reaching each branch), the focus note, the modes table at its speed and standing still, the point it lands, the
+    Frequencies tab from made-up points with and without the curves, the Elastic center tab and the Floor force tab
+    from made-up turns, with and without the theory; then live runs as the page makes them, and the free-body diagram,
+    the drawing's magnification and the readout at their end. A group of modes sharing a frequency is sorted by main
+    coordinate (`_canonical_modes`)."""
+    from vib_tutorial.core.rigid_mounts import Excitation
+    from vib_tutorial.course import mounts_trials as mt
+    from vib_tutorial.view_models import mounts as view
+    from vib_tutorial.view_models.live_mounts import LiveMounts
+
+    states = {
+        "opening": view.MountsTrial("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in mt.TRIALS},
+        "the torque against the speed, spinning": view.MountsTrial(
+            "", "", excitation=Excitation.TORQUE, against=view.Against.SPEED, drop=0.04, crank=20.0
+        ),
+        "no tilt can focus": view.MountsTrial("", "", drop=0.2, shear_ratio=0.5, against=view.Against.TILT),
+        "off center against the offset, no disc": view.MountsTrial(
+            "", "", offset=0.05, against=view.Against.OFFSET, spin_inertia=0.0
+        ),
+        "against the shear, below": view.MountsTrial("", "", drop=0.06, against=view.Against.SHEAR),
+    }
+
+    def modes(state, rpm) -> dict:
+        m = view.modes_view(state, rpm)
+        order = _canonical_modes(m.frequencies, [int(np.argmax(m.energy[:, c])) for c in range(6)])
+        return {
+            "frequencies": m.frequencies[order],
+            "energy": m.energy[:, order],
+            "driven": m.driven[order],
+            "names": [m.names[c] for c in order],
+            "note": m.note,
+        }
+
+    def point(p) -> dict:
+        order = _canonical_modes(p.frequencies, list(p.dominant))
+        return {"x": p.x, "frequencies": [p.frequencies[c] for c in order], "dominant": [p.dominant[c] for c in order]}
+
+    rpm = np.array([300.0, 600.0, 900.0, 1200.0, 2000.0])
+    peaks = np.array([[1.0, 1.1, 0.9, 1.2, 4.0], [3.0, 2.5, 3.2, 2.8, 11.0], [9.0, 8.0, 7.5, 8.8, 30.0],
+                      [2.0, 2.1, 1.9, 2.2, 8.0], [1.5, 1.4, 1.6, 1.3, 5.5]])  # fmt: skip
+    cases: dict[str, Any] = {}
+    for name, state in states.items():
+        lo, hi = view.AXES[state.against][3]
+        others = [view.with_value(state, lo + f * (hi - lo)) for f in (0.2, 0.7)]
+        elsewhere = replace(state, mass=state.mass + 10.0)
+        made = [view.point(s) for s in (state, *others, elsewhere)]
+        if state.against is not view.Against.SPEED:
+            made.append(view.point(replace(state, against=view.Against.SPEED)))
+        cases[name] = {
+            "inputs": {"state": plain(state), "points": [point(p) | {"mine": p.key == view.key(state),
+                       "against": p.key[0].name} for p in made], "rpm": plain(rpm), "peaks": plain(peaks)},
+            "outputs": plain(
+                {
+                    "focus_note": view.focus_note(state),
+                    "modes": [modes(state, state.rpm), modes(state, 0.0)],
+                    "point": point(view.point(state)),
+                    "frequencies": [view.frequencies_view(state, made, c) for c in (False, True)],
+                    "centre": view.centre_view(state),
+                    "force": [
+                        view.force_view(state, r, k, th)
+                        for r, k, th in ((rpm, peaks, False), (rpm, peaks, True), (np.empty(0), np.empty((0, 5)), True))
+                    ],
+                }
+            ),
+        }  # fmt: skip
+
+    scripts = {
+        "running at speed, unbalance": (states["opening"], [60]),
+        "the torque, spinning": (states["the torque against the speed, spinning"], [45]),
+        "held at a corner": (states["opening"], [10, ("hold", [0.002, 0.0, 0.001, 0.0, 0.01, 0.0])]),
+        "run up": (view.MountsTrial("", "", drop=0.04), [("speed", 0.0, 0.0), 5, ("speed", 1500.0, 2.0), 30]),
+        "standing still, released": (view.MountsTrial("", "", rpm=0.0), [("release", 2, 0.003), 20]),
+    }
+    for name, (state, script) in scripts.items():
+        live = LiveMounts(view.layout(state), view.drive(state))
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    live.advance(1 / 60)
+            elif step[0] == "hold":
+                live.hold(step[1])
+            elif step[0] == "speed":
+                live.set_speed(step[1], step[2])
+            elif step[0] == "release":
+                live.release(step[1], step[2])
+        n = live.record.size
+        fb = view.free_body(live)
+        cases[f"live: {name}"] = {
+            "inputs": {"state": plain(state), "script": script},
+            "outputs": plain(
+                {
+                    "free_body": fb,
+                    "magnification": view.magnification(live, live.record.t[:n], live.record.y[:n]),
+                    "readout": view.readout(live),
+                }
+            ),
+        }
+    return {"about": "Rigid body on mounts' views, for native/models' mounts_views.", "cases": cases}
+
+
+def mounts_problems() -> dict:
+    """Rigid body on mounts' practice problems (`course/mounts_trials.PROBLEMS`)."""
+    from vib_tutorial.course.mounts_trials import PROBLEMS
+    from vib_tutorial.view_models.mounts import MountsTrial
+
+    def state(setup):
+        return MountsTrial("", "", **setup)
+
+    return {
+        "about": "Rigid body on mounts' practice problems (course/mounts_trials.PROBLEMS)",
+        "cases": _problems(PROBLEMS, state),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -4053,6 +4184,8 @@ FIXTURES = {
     "frf_views": frf_views,
     "frf_problems": frf_problems,
     "rigid_mounts": rigid_mounts,
+    "mounts_views": mounts_views,
+    "mounts_problems": mounts_problems,
 }
 
 
