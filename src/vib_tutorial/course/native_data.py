@@ -300,6 +300,26 @@ def integration_page() -> dict[str, Any]:
     }
 
 
+def continuum_page() -> dict[str, Any]:
+    from . import continuum_trials as ct
+
+    return {
+        "about": "Continuous systems' Things to try, tips and practice problems' names "
+        "(course/continuum_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in ct.TRIALS],
+        "tips": ct.TIPS
+        | {
+            "body": ct.BODY_TIP,
+            "plate": ct.PLATE_TIP,
+            "dispersion": ct.DISPERSION_TIP,
+            "freq_line": ct.FREQ_TIP,
+            "errors": ct.ERROR_TIP,
+            "modes": ct.DENSITY_TIP,
+        },
+        "problems": [_problem(p) for p in ct.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -316,6 +336,7 @@ PORTED = {
     "coupling_page.json": coupling_page,
     "cms_page.json": cms_page,
     "integration_page.json": integration_page,
+    "continuum_page.json": continuum_page,
 }  # the pages the port runs, by file
 
 

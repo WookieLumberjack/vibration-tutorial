@@ -248,6 +248,14 @@ fn ask_integration(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_continuum(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::continuum_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Continuous systems problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_rigid(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::rigid_body_problems::PROBLEMS
         .iter()
@@ -281,6 +289,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "coupling_page" => Some((infos(crate::coupling_page::DATA), ask_coupling as AskFn)),
         "cms_page" => Some((infos(crate::cms_page::DATA), ask_cms as AskFn)),
         "integration_page" => Some((infos(crate::integration_page::DATA), ask_integration as AskFn)),
+        "continuum_page" => Some((infos(crate::continuum_page::DATA), ask_continuum as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

@@ -15,6 +15,7 @@ pub mod challenge;
 pub mod cms_matrices;
 pub mod cms_page;
 pub mod cms_runs;
+pub mod continuum_page;
 pub mod controls;
 pub mod coupling_page;
 pub mod data;

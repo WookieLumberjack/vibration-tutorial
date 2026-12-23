@@ -857,6 +857,51 @@ trials' notes.
 - **The log axis's ticks** read 1×10⁻⁶, not 10⁻⁶, as on the other ported pages.
 - **The axes' labels** are plain text in egui.
 
+## Continuous systems (`continuum_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (A string in beads,
+Building the dispersion curve, A ruler's overtones, Two masses a cell, A plate's nodal lines), on all 4 tabs, in
+Light, and in Dark for the first two. Past the controls' and plots' names, which the check reads only on the egui
+side, the texts match: the medium's and the mesh's notes (c = 106.8 m/s, a gap from 363.5 Hz to 629.5 Hz), the
+readout (Continuum: settling, Mesh: landed), the tabs' notes and legends, and the trials' notes. The bodies, the
+plate's colors and nodal lines, and each tab's curves and points match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Medium: Medium, Length L (Side a, Radius a), Side b, Tension T, Mass per length μ, Modulus E, Density ρ, Depth h, Thickness h, Ends (the kind's ends; Matched for a string or bar), Thick (Timoshenko); each shown for the media that take it; the medium's note | the same | ported |
+| Mesh: Elements N, Masses (Two a cell for a string or bar), Heavy / light, A joint to a heavier stretch, Impedance ratio; the mesh's note | the same | ported |
+| Drive: Shake the left end (Push the left end, Push the plate), Frequency f, Damping ζ | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+
+### The center
+
+| Python | egui | Status |
+|---|---|---|
+| The continuum over its mesh, each end drawn as held (wall, pin, free end, matched dashpot), a bar's sections, the joint and the heavier stretch, the heavy masses larger | the same | ported |
+| The scale: grows at once with the motion, shrinks 2 % a frame, held while the hand pulls | the same (`Scale`) | ported |
+| Drag a body to pluck it, click to tap it; the ring at the right end drags the length, the joint's the joint | the same | ported |
+| A plate from above: its deflection in color, the zero isocurve, the outline, the drive's +, the hand | the same, the nodal lines by marching squares over the grid | ported |
+| Speed, the clock, the readout | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Dispersion: Clear points, Show the theory; the landed points (hollow where no wave travels, faded from an earlier setup), the theory's curves, the cut-off dotted, the frequency line dragged; the note | the same | ported |
+| Mesh error: each scheme's error by mode (click to choose a mode), the chosen mode's against N; the note | the same | ported |
+| Modes per hertz: the continuum's and the mesh's staircases, the asymptote dashed; the note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: twenty problems, two of them specs | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The frequency line's handle** is ▲▼ at its right end, as Numerical integration's step line, not pyqtgraph's diamond.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
+- **The axes' labels** are plain text in egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,
