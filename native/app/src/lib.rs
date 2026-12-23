@@ -32,4 +32,6 @@ pub mod sdof_page;
 pub mod shell;
 pub mod shown;
 pub mod stability_page;
+pub mod state_page;
+pub mod tables;
 pub mod trials;

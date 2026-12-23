@@ -181,6 +181,18 @@ def bases_page() -> dict[str, Any]:
     }
 
 
+def state_page() -> dict[str, Any]:
+    from . import state_space_trials
+
+    return {
+        "about": "State-space modes' Things to try, tips and practice problems' names (course/state_space_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in state_space_trials.TRIALS],
+        "tips": state_space_trials.TIPS,
+        "problems": [_problem(p) for p in state_space_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -189,6 +201,7 @@ PORTED = {
     "forcing_page.json": forcing_page,
     "deriving_page.json": deriving_page,
     "bases_page.json": bases_page,
+    "state_page.json": state_page,
 }  # the pages the port runs, by file
 
 

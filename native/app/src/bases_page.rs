@@ -98,6 +98,47 @@ out, and what's stored now. Put in, less taken out, with the changes, is what's 
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
 the masses, some ask you to predict what you'll see first.</p>";
 
+/// The theme's roles these pages paint with, by name ("mass.0", "block_tints.b|i"), gray where one is missing.
+pub(crate) fn theme_paint(theme: &ThemeData) -> impl Fn(&str) -> Color32 + use<> {
+    let dark = theme.dark;
+    let mut names: Vec<String> = [
+        "force",
+        "mass.0",
+        "mass.1",
+        "structure",
+        "grey",
+        "muted",
+        "strong",
+        "faint",
+        "background",
+        "cell_border",
+        "dim_tint",
+        "energy.potential",
+        "energy.dissipated",
+        "energy.added",
+        "energy.stored",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for g in ["i|i", "b|b", "b|i", "q|q"] {
+        names.push(format!("block_tints.{g}"));
+    }
+    let roles: HashMap<String, Color32> = names
+        .into_iter()
+        .filter_map(|r| {
+            let c = color(theme.role(&r)?)?;
+            Some((r, c))
+        })
+        .collect();
+    move |name: &str| {
+        roles
+            .get(name)
+            .copied()
+            .unwrap_or(if dark { Color32::LIGHT_GRAY } else { Color32::DARK_GRAY })
+    }
+}
+
 /// A trial from the exported JSON (`core/plain.py`'s form of `BasesTrial`).
 pub fn trial(v: &Value) -> BasesTrial {
     let d = BasesTrial::default();
@@ -330,49 +371,13 @@ impl BasesPage {
     }
 
     fn paint(&self, theme: &ThemeData) -> impl Fn(&str) -> Color32 + use<> {
-        let dark = theme.dark;
-        let mut names: Vec<String> = [
-            "force",
-            "mass.0",
-            "mass.1",
-            "structure",
-            "grey",
-            "muted",
-            "strong",
-            "faint",
-            "background",
-            "cell_border",
-            "dim_tint",
-            "energy.potential",
-            "energy.dissipated",
-            "energy.added",
-            "energy.stored",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-        for g in ["i|i", "b|b", "b|i", "q|q"] {
-            names.push(format!("block_tints.{g}"));
-        }
-        let roles: HashMap<String, Color32> = names
-            .into_iter()
-            .filter_map(|r| {
-                let c = color(theme.role(&r)?)?;
-                Some((r, c))
-            })
-            .collect();
-        move |name: &str| {
-            roles
-                .get(name)
-                .copied()
-                .unwrap_or(if dark { Color32::LIGHT_GRAY } else { Color32::DARK_GRAY })
-        }
+        theme_paint(theme)
     }
 
     // ------------------------------------------------------------- the left: the controls
 
     #[allow(clippy::too_many_arguments)]
-    fn number(
+    pub(crate) fn number(
         ui: &mut egui::Ui,
         label: &str,
         value: &mut f64,
@@ -1244,110 +1249,22 @@ fn matrices_ui(ui: &mut egui::Ui, m: &MatricesView, paint: &dyn Fn(&str) -> Colo
     rich::label(ui, &m.note, true);
 }
 
-/// One matrix as a table (`matrix_table.table_html`): its title (symbol and unit) in the corner, its columns' and
-/// rows' names, each cell tinted by its pair of groups, a 0 gray, a coupling term bold in the force's color.
+/// One matrix as a table (`tables::table`).
 fn matrix_table(ui: &mut egui::Ui, mat: &Matrix, paint: &dyn Fn(&str) -> Color32) {
-    let font = FontId::proportional(TEXT_PX);
-    let text = ui.visuals().text_color();
-    let strong = ui.visuals().strong_text_color();
-    let (grey, force, border) = (paint("grey"), paint("force"), paint("cell_border"));
-    let measure = |t: &str| ui.fonts_mut(|f| f.layout_no_wrap(t.to_string(), font.clone(), text).size().x);
-    let pad = 6.0;
-    let row_h = TEXT_PX + 2.0 * pad;
-    let title_w = measure(&mat.symbol).max(measure(&mat.unit));
-    let first_w = mat.rows.iter().map(|r| measure(r)).fold(title_w, f32::max) + 2.0 * pad;
-    let col_w: Vec<f32> = (0..mat.cols.len())
-        .map(|j| {
-            mat.entries
-                .iter()
-                .map(|r| measure(&r[j]))
-                .fold(measure(mat.cols[j]), f32::max)
-                + 2.0 * pad
-        })
-        .collect();
-    let head_h = if mat.unit.is_empty() {
-        row_h
-    } else {
-        2.0 * TEXT_PX + 2.0 * pad
-    };
-    let w = first_w + col_w.iter().sum::<f32>();
-    let h = head_h + row_h * mat.rows.len() as f32;
-    let (rect, response) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-    let words = {
-        let rows: Vec<String> = mat.entries.iter().map(|r| r.join(", ")).collect();
-        let unit = if mat.unit.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", mat.unit)
-        };
-        format!("{}{unit} = [{}]", mat.symbol, rows.join("; "))
-    };
-    response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Label, true, &words));
-    rich::tip(response, MATRICES_TIP);
-    let painter = ui.painter_at(rect.expand(1.0));
-    let stroke = Stroke::new(1.0, border);
-    let cell = |x: f32, y: f32, cw: f32, ch: f32| Rect::from_min_size(pos2(x, y), vec2(cw, ch));
-    // the corner: the symbol, its unit under it
-    let corner = cell(rect.left(), rect.top(), first_w, head_h);
-    painter.rect_stroke(corner, 0.0, stroke, egui::StrokeKind::Inside);
-    let title_y = if mat.unit.is_empty() {
-        corner.center().y
-    } else {
-        corner.top() + pad + 0.5 * TEXT_PX
-    };
-    painter.text(
-        pos2(corner.center().x, title_y),
-        Align2::CENTER_CENTER,
-        &mat.symbol,
-        font.clone(),
-        strong,
-    );
-    if !mat.unit.is_empty() {
-        painter.text(
-            pos2(corner.center().x, corner.bottom() - pad - 0.5 * TEXT_PX),
-            Align2::CENTER_CENTER,
-            &mat.unit,
-            font.clone(),
-            text,
-        );
-    }
-    let mut x = rect.left() + first_w;
-    for (j, name) in mat.cols.iter().enumerate() {
-        let c = cell(x, rect.top(), col_w[j], head_h);
-        painter.rect_stroke(c, 0.0, stroke, egui::StrokeKind::Inside);
-        painter.text(c.center(), Align2::CENTER_CENTER, *name, font.clone(), strong);
-        x += col_w[j];
-    }
     let marked = mat.marked();
-    for (i, name) in mat.rows.iter().enumerate() {
-        let y = rect.top() + head_h + row_h * i as f32;
-        let c = cell(rect.left(), y, first_w, row_h);
-        painter.rect_stroke(c, 0.0, stroke, egui::StrokeKind::Inside);
-        painter.text(c.center(), Align2::CENTER_CENTER, *name, font.clone(), strong);
-        let mut x = rect.left() + first_w;
-        for (j, entry) in mat.entries[i].iter().enumerate() {
-            let c = cell(x, y, col_w[j], row_h);
-            let mut pair = [mat.row_groups[i], mat.col_groups[j]];
-            pair.sort_unstable();
-            painter.rect_filled(c, 0.0, paint(&format!("block_tints.{}|{}", pair[0], pair[1])));
-            painter.rect_stroke(c, 0.0, stroke, egui::StrokeKind::Inside);
-            let ink = if marked[i][j] {
-                force
-            } else if entry == "0" {
-                grey
-            } else {
-                text
-            };
-            painter.text(
-                pos2(c.right() - pad, c.center().y),
-                Align2::RIGHT_CENTER,
-                entry,
-                font.clone(),
-                ink,
-            );
-            x += col_w[j];
-        }
-    }
+    let table = crate::tables::Table {
+        symbol: &mat.symbol,
+        unit: &mat.unit,
+        entries: &mat.entries,
+        rows: mat.rows.clone(),
+        cols: mat.cols.clone(),
+        row_groups: &mat.row_groups,
+        col_groups: &mat.col_groups,
+        marked: &marked,
+        lit: None,
+        tip: MATRICES_TIP,
+    };
+    crate::tables::table(ui, &table, paint);
 }
 
 impl Default for BasesPage {
