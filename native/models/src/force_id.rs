@@ -91,6 +91,14 @@ pub enum Method {
 impl Method {
     pub const ALL: [Method; 3] = [Method::Inverse, Method::Tsvd, Method::Tikhonov];
 
+    pub fn name(self) -> &'static str {
+        match self {
+            Method::Inverse => "INVERSE",
+            Method::Tsvd => "TSVD",
+            Method::Tikhonov => "TIKHONOV",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Method::Inverse => "None: G⁻¹y",

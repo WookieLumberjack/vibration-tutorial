@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use vib_models::bases_trials::BasesTrial;
 use vib_models::deriving_trials::DerivingTrial;
 use vib_models::forcing_trials::{self, ForcingTrial};
+use vib_models::frf_views::FrfTrial;
 use vib_models::isolation_trials::{IsolationTrial, Start};
 use vib_models::live_isolation::Shaking;
 use vib_models::live_mass::DriveKind;
@@ -197,6 +198,15 @@ fn sim_plain(t: &SimTrial) -> Value {
     })
 }
 
+fn frf_plain(t: &FrfTrial) -> Value {
+    json!({
+        "output": t.output, "inputs": t.inputs, "quantity": t.quantity.name(), "unticked": t.unticked,
+        "damping": t.damping, "expansion": t.expansion.name(), "show_terms": t.show_terms, "stiffness": t.stiffness,
+        "shape": t.shape.name(), "width": t.width, "measure": t.measure.name(), "noise": t.noise,
+        "method": t.method.name(), "log_lam": t.log_lam, "keep": t.keep, "tab": t.tab,
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -316,6 +326,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         rigid_plain,
     );
     asks_and_marks(&vib_models::sim_problems::PROBLEMS, "sim_problems", sim_plain);
+    asks_and_marks(&vib_models::frf_problems::PROBLEMS, "frf_problems", frf_plain);
 }
 
 #[test]
@@ -330,6 +341,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::state_space_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::rigid_body_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::sim_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::frf_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

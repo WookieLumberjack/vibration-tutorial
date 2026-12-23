@@ -918,14 +918,21 @@ PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
 
 class Draws:
     """A generator that keeps what it drew, for the Rust to draw the same: `integers(n)` as ["below", n, i],
-    `permutation(n)` as ["permutation", n, order], `choice(a, k, replace=False)` as ["choice", len(a), picked]. A problem drawing otherwise fails here, to be added."""
+    `integers(low, high, size)` as size of ["below", high − low, i − low], `permutation(n)` as ["permutation", n, order],
+    `choice(a, k, replace=False)` as ["choice", len(a), picked] (a number a: range(a)). A problem drawing otherwise fails here, to be added."""
 
     def __init__(self, seed: int):
         self.rng = np.random.default_rng(seed)
         self.kept: list = []
 
     def integers(self, n, *more, **options):
-        assert not more and not options, "only integers(n) is recorded"
+        if more:  # integers(low, high, size): each of the size draws as a draw below high − low, from low
+            assert len(more) == 2 and not options, "only integers(n) and integers(low, high, size) are recorded"
+            low, (high, size) = int(n), more
+            values = self.rng.integers(low, high, size)
+            self.kept.extend(["below", int(high) - low, int(v) - low] for v in values)
+            return values
+        assert not options, "only integers(n) and integers(low, high, size) are recorded"
         i = int(self.rng.integers(n))
         self.kept.append(["below", int(n), i])
         return i
@@ -937,9 +944,10 @@ class Draws:
 
     def choice(self, a, size=None, replace=True):
         assert size is not None and not replace, "only choice(a, k, replace=False) is recorded"
-        picked = self.rng.choice(len(a), size, replace=False)
-        self.kept.append(["choice", len(a), [int(k) for k in picked]])
-        return np.asarray(a)[picked]
+        count = int(a) if isinstance(a, (int, np.integer)) else len(a)  # choice(n, …) picks from range(n)
+        picked = self.rng.choice(count, size, replace=False)
+        self.kept.append(["choice", count, [int(k) for k in picked]])
+        return picked if isinstance(a, (int, np.integer)) else np.asarray(a)[picked]
 
 
 def _responses(q) -> list:
@@ -3420,6 +3428,130 @@ def frf_matrix() -> dict:
     return finite(out)
 
 
+FRF_EVERY = 20  # the FRF matrix page's curves: every this many points of the 600 kept
+
+
+def _frf_curve(values, complex_values, scale: float) -> Any:
+    if float(np.nanmax(np.abs(complex_values))) <= 1e-12 * scale:
+        return "round-off"
+    return values[::FRF_EVERY]
+
+
+def frf_views() -> dict:
+    """FRF matrix's views (`view_models/frf_matrix.py`, `frf_forces.py`): for each state (the opening one, each
+    trial's, the classical expansion with modes unticked, the terms shown, an overdamped mode, a free chain), what
+    every panel draws from (the terms, the static compliance and its shares), the mode boxes, the grid, the selected
+    cell large, the Antiresonances tab; and for the Forces tab's states the force worked back, the L-curve and the
+    Picard plot. Curves every `FRF_EVERY`th point; a term that is round-off as "round-off". The plain inverse's
+    solution turns on round-off in G's smallest singular values, which differs from one LAPACK to another: for it,
+    only what doesn't (the title, the clipped range, what solved it, the decades)."""
+    from vib_tutorial.core import force_id as fid
+    from vib_tutorial.core import modal_analysis
+    from vib_tutorial.course import frf_trials as ft
+    from vib_tutorial.view_models import frf_forces as ff
+    from vib_tutorial.view_models import frf_matrix as v
+
+    every = FRF_EVERY
+    states = {
+        "opening": v.FrfTrial("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in ft.TRIALS},
+        "classical, modes unticked": v.FrfTrial("", "", output=1, inputs=(3,), expansion=v.Expansion.CLASSICAL,
+                                                unticked=(2, 4), quantity=v.Quantity.IMAG),
+        "terms shown": v.FrfTrial("", "", show_terms=True, unticked=(3,)),
+        "overdamped": v.FrfTrial("", "", output=2, inputs=(0,), damping=(1.0, 120.0, 2.0, 2.0)),
+        "free": v.FrfTrial("", "", output=3, inputs=(3,), stiffness=(0.0, 400.0, 400.0, 400.0)),
+        "burst, truncated SVD": v.FrfTrial("", "", output=1, inputs=(3,), shape=fid.Shape.BURST, width=0.2,
+                                           method=fid.Method.TSVD, keep=30, tab=2),
+        "two impacts, Tikhonov": v.FrfTrial("", "", output=0, inputs=(3,), shape=fid.Shape.DOUBLE, noise=5.0, tab=2),
+    }  # fmt: skip
+    cases: dict[str, Any] = {}
+    for name, t in states.items():
+        system = t.system()
+        result = modal_analysis(system)
+        data = v.frf_data(system, result, t.expansion)
+        sel = v.selected(data, t.unticked)
+        grid = v.grid_view(data, t.quantity, sel, t.show_terms)
+        detail = v.detail_view(data, t.quantity, t.output, t.inputs, sel)
+        anti = v.antiresonance_view(system, result, data, t.output, t.inputs)
+        j, ks = t.output, tuple(sorted(t.inputs))
+        cell = data.H[:, j, ks].sum(axis=1)
+        cell_scale = float(np.abs(cell).max())
+        # each detail curve's complex values: a term's (one force) or a force's sum (several)
+        sources = (
+            [h[:, j, ks[0]] for h, on in zip(data.term_h, sel) if on]
+            if len(ks) == 1
+            else [data.term_h[sel].sum(axis=0)[:, j, k] for k in ks]
+        )
+        out: dict[str, Any] = {
+            "state": plain(t),
+            "freqs": data.freqs[::every],
+            "count": len(data.freqs),
+            "terms": [{"label": tm.label, "mode": tm.mode, "fn_hz": tm.fn_hz,
+                       "zeta": 0.0 if abs(tm.zeta) < 1e-12 else tm.zeta} for tm in data.terms],
+            "roles": list(data.roles),
+            "static": data.static,
+            "term_static": np.where(np.abs(data.term_static) < 1e-12 * float(np.nanmax(np.abs(data.term_static))),
+                                    0.0, data.term_static),
+            "note": data.note,
+            "items": [list(i) for i in v.mode_items(data)],
+            "selected": sel.tolist(),
+            "grid": {"title": grid.title, "y_range": list(grid.y_range), "full": grid.full[::every],
+                     "total": grid.total[::every],
+                     "terms": [None if g is None else [g[0], g[1][::every]] for g in grid.terms]},
+            "detail": {
+                "header": detail.header,
+                "lines": [list(x) for x in detail.lines],
+                "worst": None if detail.worst is None else list(detail.worst),
+                "panels": [
+                    {"quantity": p.quantity.name, "y_range": list(p.y_range), "full": p.full[::every],
+                     "total": p.total[::every],
+                     "curves": [[c.name, c.role, _frf_curve(c.values, src, cell_scale)]
+                                for c, src in zip(p.terms, sources)]}
+                    for p in detail.panels
+                ],
+            },
+            "antiresonances": {
+                "header": anti.header, "note": anti.note, "zeros": list(anti.zeros),
+                "peaks": [list(x) for x in anti.peaks], "y_range": list(anti.y_range),
+                "damped_range": list(anti.damped_range), "single": anti.single,
+                "terms": [[c.name, c.role, c.values[::every]] for c in anti.terms],
+                "total": anti.total[::every], "damped": anti.damped[::every],
+            },
+        }  # fmt: skip
+        if t.tab == 2:
+            found = ff.identify(t, system)
+            force = ff.force_view(t, found)
+            picard = ff.picard_view(t, found)
+            curve = ff.lcurve_view(found)
+            forces: dict[str, Any] = {
+                "h": found.h, "truth": found.truth, "s": found.problem.s, "decades": found.decades,
+                "how": ff.how(t, found), "title": force.title,
+                "y_range": None if force.y_range is None else list(force.y_range), "smooth": force.smooth,
+                "lcurve": {"note": curve.note, "curve": [curve.curve.x, curve.curve.y],
+                           "corner": [curve.corner.x, curve.corner.y]},
+                "picard": {"note": picard.note, "lam": picard.lam, "top": picard.y_range[1],  # the bottom: G's smallest s, round-off
+                           "singular": picard.singular.y, "data": picard.data.y[:20]},
+            }  # fmt: skip
+            if t.method is not fid.Method.INVERSE:
+                forces.update(
+                    error=found.error, lam=found.lam, estimate=found.estimate, note=force.note,
+                    now=[curve.now.x, curve.now.y],
+                )  # fmt: skip
+            out["forces"] = forces
+        cases[name] = out
+    ticks = {f"{lo} {hi} {m}": v.log_ticks(lo, hi, m) for lo, hi, m in ((1e-5, 3e-2, (1,)), (0.2, 15.0, (1, 2, 5)))}
+    return plain({"cases": cases, "log_ticks": ticks, "hz_list": [v.hz_list(x) for x in ((1.42,), (1.97, 5.15))]})
+
+
+def frf_problems() -> dict:
+    """FRF matrix's practice problems (`course/frf_trials.PROBLEMS`)."""
+    from vib_tutorial.course.frf_trials import PROBLEMS
+    from vib_tutorial.view_models.frf_matrix import FrfTrial
+
+    return {"about": "FRF matrix's practice problems (course/frf_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: FrfTrial("", "", **setup))}  # fmt: skip
+
+
 def modal() -> dict:
     """Simulation & modal analysis's core (`core/modal.py`, `describing.py`, `complex_modes.py`, `presets.py`, and
     `model.py`'s shapes and forces): for each of `_chains`, the undamped modes, the state-space modes, their coupling,
@@ -3702,6 +3834,8 @@ FIXTURES = {
     "sim_views": sim_views,
     "sim_problems": sim_problems,
     "frf_matrix": frf_matrix,
+    "frf_views": frf_views,
+    "frf_problems": frf_problems,
 }
 
 
