@@ -2084,6 +2084,11 @@ def _double_pendulum_case(p) -> dict:
     return {"inputs": {"pendulum": p, "state": state}, "outputs": out}
 
 
+def _cut(values: np.ndarray, scale: float) -> np.ndarray:
+    """`values` with what is round-off beside `scale` (under 1e-9 of it) set to zero, as machines differ there."""
+    return np.where(np.abs(values) < 1e-9 * scale, 0.0, values)
+
+
 def _books_closed(ev) -> dict | None:
     """An energy view less its residual, which is round-off and differs by machine: its rows, and its text up to
     where it says what the books close to."""
@@ -2633,10 +2638,14 @@ def bases_views() -> dict:
             "n": n,
             "q": q[::EVERY],
             "own": [e[::EVERY] for e in sh.own],
-            "coupling": sh.coupling[::EVERY],
+            # along the modes the cross term is round-off about zero, which differs by machine: cut to zero
+            "coupling": _cut(sh.coupling, max(np.abs(e).max() for e in sh.own))[::EVERY],
             "note": sh.note,
             "sum": view.energy_sum(sh),
-            "triangles": list(view.energy_triangles(s, V, state.rail, x, v)),
+            "triangles": [
+                replace(t, cross=float(_cut(np.array([t.cross]), t.span**2)[0]))
+                for t in view.energy_triangles(s, V, state.rail, x, v)
+            ],
             "rail_hz": live.rail_hz(),
         }
         rec = view.RailRecorder()
