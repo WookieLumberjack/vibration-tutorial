@@ -2566,6 +2566,87 @@ def bases() -> dict:
     }
 
 
+def _re_im(z) -> list:
+    """A complex array as [re, im] pairs, nested as it is."""
+    a = np.asarray(z, dtype=complex)
+    return np.stack([a.real, a.imag], axis=-1).tolist()
+
+
+def _state_case(p) -> dict:
+    """One system through `core/state_modes.py`: A's modes, the four bases and A in each, their coupling and what
+    each pair passes, the complex columns, coordinates, and guessed shapes with the λ they ask for."""
+    from vib_tutorial.core import state_modes as sm
+    from vib_tutorial.core.bases import state_matrix
+
+    M, C, K = p.matrices()
+    A = state_matrix(M, C, K)
+    modes = sm.state_modes(M, C, K)
+    out: dict[str, Any] = {
+        "system": [p.m1, p.m2, p.k1, p.k2, p.k3, p.c],
+        "modes": [
+            {
+                "eigenvalues": _re_im(m.eigenvalues),
+                "shape": _re_im(m.shape),
+                "columns": m.columns,
+                "swings": m.swings,
+                # beside their mode's size, what's round-off about zero is cut: machines differ there
+                "sigma": float(_cut(np.array([m.sigma]), m.natural)[0]),
+                "omega": float(_cut(np.array([m.omega]), m.natural)[0]),
+                "natural": m.natural,
+                "zeta": float(_cut(np.array([m.zeta]), 1.0)[0]),
+                "phase": float(_cut(np.array([m.phase]), 180.0)[0]),
+                "ratio": _re_im(sm.ratio(m)),
+            }
+            for m in modes
+        ],
+        "own_frequency": [sm.own_frequency(M, K, i) for i in range(2)],
+        "undamped_modes": list(sm.undamped_modes(M, K)),
+    }
+    ratios = (0.8 + 0.3j, -1.2 - 0.1j)
+    bases = {name: sm.basis(name, M, C, K) for name in sm.BASES}
+    bases["shape"] = sm.shape_basis(M, C, K, ratios)
+    out["bases"] = {}
+    for name, B in bases.items():
+        Ab = sm.in_basis(B, A)
+        out["bases"][name] = {
+            "B": B,
+            "in_basis": Ab,
+            "coupling": float(_cut(np.array([sm.coupling(Ab)]), 1.0)[0]),
+            "passed": [float(_cut(np.array([sm.passed(Ab, r)]), 1.0)[0]) for r in range(2)],
+            "coordinates": sm.coordinates(B, np.array([[0.03, -0.01, 0.2, 0.5], [0.0, 0.02, -0.4, 0.1]])),
+        }
+    Y = sm.complex_columns(bases["state"], [m.swings for m in modes])
+    out["complex_columns"] = _re_im(Y)
+    out["guessed"] = []
+    for r in (*ratios, 1.0 + 0j, -1.0 + 0j, 0.0 + 2.0j):
+        psi, lam = sm.guessed_mode(M, C, K, r)
+        out["guessed"].append(
+            {"ratio": _re_im(r), "shape": _re_im(psi), "lambda": _re_im(lam), "pair": sm.pair_columns(psi, lam)}
+        )
+    return out
+
+
+def state_modes() -> dict:
+    """State-space modes' core (`core/state_modes.py`): for each system (the bases page's, damped equal masses,
+    damped unequal masses, one mode overdamped, both overdamped, no coupling spring), A's modes, the four bases and A
+    in each, the coupling and what each pair passes, the complex columns, coordinates, and guessed shapes."""
+    from vib_tutorial.core.bases import TwoMass
+
+    systems = {
+        "undamped": TwoMass(),
+        "damped equal masses": TwoMass(c=2.0),
+        "damped unequal masses": TwoMass(m2=2.0, c=3.0),
+        "one mode overdamped": TwoMass(m2=2.0, c=25.0),
+        "both overdamped": TwoMass(c=80.0),
+        "no coupling spring, damped": TwoMass(m2=1.5, k2=0.0, c=1.0),
+        "light and stiff": TwoMass(m1=0.2, m2=3.0, k1=900.0, k2=250.0, k3=60.0, c=4.0),
+    }
+    return {
+        "about": "State-space modes' core, for native/models' state_modes.",
+        "cases": plain({name: _state_case(p) for name, p in systems.items()}),
+    }
+
+
 def _bases_state(setup: dict):
     from vib_tutorial.view_models.bases import BasesTrial
 
@@ -2709,6 +2790,7 @@ FIXTURES = {
     "bases": bases,
     "bases_views": bases_views,
     "bases_problems": bases_problems,
+    "state_modes": state_modes,
 }
 
 

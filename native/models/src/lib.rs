@@ -22,7 +22,8 @@
 //! exactly through stick and slip) and double pendulum (`double_pendulum`), and their live runs (`live_disc_block`,
 //! `live_double_pendulum`); and Coordinates & bases' two masses in any basis (`bases`, stepped exactly, free or on a
 //! rail) and their live run (`live_bases`), its state
-//! (`bases_trials`), views (`bases_views`) and practice problems (`bases_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! (`bases_trials`), views (`bases_views`) and practice problems (`bases_problems`); State-space modes' bases of the
+//! state (`state_modes`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -90,6 +91,7 @@ pub mod stability;
 pub mod stability_problems;
 pub mod stability_session;
 pub mod stability_trials;
+pub mod state_modes;
 pub mod stepping;
 pub mod text;
 pub mod transient;
