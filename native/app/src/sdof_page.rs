@@ -767,7 +767,7 @@ impl SdofPage {
         });
         let r = rich::tip(response.response.clone(), STRIP_TIP);
         if let Some(s) = scrub_at {
-            scrub_diamond(ui, &response.transform, s, paint("strong"));
+            plots::scrub_diamond(ui, &response.transform, s, paint("strong"));
         }
         let (pointer, pressed) = response.inner;
         if pressed && let Some(at) = pointer {
@@ -796,7 +796,7 @@ impl SdofPage {
             }
         });
         if let Some(s) = scrub_at {
-            scrub_diamond(ui, &response.transform, s, paint("strong"));
+            plots::scrub_diamond(ui, &response.transform, s, paint("strong"));
         }
     }
 
@@ -1212,27 +1212,6 @@ impl Default for SdofPage {
 
 fn speed_text(s: f64) -> String {
     format!("{}×", number(s, 3))
-}
-
-/// The scrub's diamond, at the top of its line at time `s`, to take it by, as the Python's `Scrub`: painted over the
-/// plot, not a point in it, which would widen its range.
-fn scrub_diamond(ui: &egui::Ui, transform: &egui_plot::PlotTransform, s: f64, color: Color32) {
-    let frame = transform.frame();
-    let x = transform.position_from_point_x(s);
-    if !(frame.left()..=frame.right()).contains(&x) {
-        return;
-    }
-    let (y, r) = (frame.top() + 7.0, 6.0);
-    ui.painter().add(egui::Shape::convex_polygon(
-        vec![
-            egui::pos2(x, y - r),
-            egui::pos2(x + r, y),
-            egui::pos2(x, y + r),
-            egui::pos2(x - r, y),
-        ],
-        color,
-        egui::Stroke::NONE,
-    ));
 }
 
 fn accessible(r: &egui::Response, name: &str) {

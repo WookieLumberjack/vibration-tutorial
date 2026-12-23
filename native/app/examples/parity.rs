@@ -3,8 +3,8 @@
 //!
 //! `cargo run --release -p vib-app --example parity -- <page> <trial> <seconds> <tab> <theme> <png> <texts>`:
 //! page `<page>` (its attribute), the course list folded, in theme `<theme>`; trial `<trial>` loaded as the Python
-//! page's `load_trial` loads it (-1: none, as it opened), run on by `<seconds>` s of simulated time in the 0.05 s
-//! slices the Python page's `step` takes, then paused; tab `<tab>` showing.
+//! page's `load_trial` loads it (-1: none, as it opened), run on by `<seconds>` s of simulated time as the Python
+//! page's `step` runs it (`Page::step`), then paused; tab `<tab>` showing.
 //!
 //! - `<texts>`, JSON: every text a screen reader reads (AccessKit's labels and values, from a headless run through
 //!   egui_kittest) and the painted ones (`shown`: plots' axes and series, the body's labels).
@@ -20,7 +20,6 @@ use vib_app::look;
 use vib_app::shell::Shell;
 
 const SIZE: [f32; 2] = [1280.0, 800.0];
-const SLICE: f64 = 0.05; // s: the Python page's step's slice
 
 struct State {
     page: String,
@@ -40,9 +39,7 @@ impl State {
         if self.trial >= 0 {
             page.load_trial(self.trial as usize);
         }
-        for _ in 0..(self.seconds / SLICE).round() as usize {
-            page.frame(SLICE);
-        }
+        page.step(self.seconds);
         page.set_running(false);
         page.set_tab(self.tab);
     }

@@ -18,11 +18,12 @@
 //! needs them (a legend to place, curves to hold).
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Ui, Vec2};
 use egui_plot::{
-    AxisHints, Corner, GridInput, GridMark, Legend, Line, LineStyle, Plot, PlotMemory, PlotPoints, PlotResponse,
-    PlotUi, Points, uniform_grid_spacer,
+    Axis, AxisHints, Corner, GridInput, GridMark, Legend, Line, LineStyle, Plot, PlotMemory, PlotPoints, PlotResponse,
+    PlotUi, Points,
 };
 use vib_models::plot::Curve;
 use vib_models::text::number;
@@ -36,6 +37,7 @@ pub struct Still<'a> {
     logs: (bool, bool),
     legend: bool,
     y_ticks: Option<Vec<f64>>,
+    x_prefixed: bool,
 }
 
 /// A still plot `id` (unique on the page), `height` px tall, its axes named `x` and `y`.
@@ -50,7 +52,12 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         .allow_boxed_zoom(false)
         .allow_double_click_reset(false)
         .show_x(false)
-        .show_y(false);
+        .show_y(false)
+        // pyqtgraph's grid, in the axis' color at the Python's alpha 0.15: each line at its level's share of it
+        // (`grid_mark`), not faded by its spacing alone as egui_plot's own would
+        .grid_color(ui.visuals().strong_text_color().gamma_multiply(GRID_ALPHA))
+        .grid_spacing(GRID_PX as f32..=(GRID_PX + GRID_RANGE_PX) as f32)
+        .grid_fade(1.0);
     Still {
         plot,
         id,
@@ -59,6 +66,7 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         logs: (false, false),
         legend: false,
         y_ticks: None,
+        x_prefixed: true,
     }
 }
 
@@ -72,6 +80,13 @@ impl<'a> Still<'a> {
     /// With a legend naming its series.
     pub fn legend(mut self) -> Self {
         self.legend = true;
+        self
+    }
+
+    /// Its x axis in its unit as written, with no SI prefix (Rotor stability's speeds read 1000 rpm, as the Python's
+    /// do, not 1 krpm).
+    pub fn x_unprefixed(mut self) -> Self {
+        self.x_prefixed = false;
         self
     }
 
@@ -97,6 +112,8 @@ impl<'a> Still<'a> {
         // pyqtgraph's range where the data give none: 0 to 1 with nothing drawn, ±0.5 about a flat series
         match ctx.data(|d| d.get_temp::<Extent>(id.with("extent"))) {
             Some(Extent::Empty) => {
+                // exactly 0 to 1, as pyqtgraph's empty view is: no margin, so its end labels stick out and go
+                plot = plot.set_margin_fraction(Vec2::ZERO);
                 if !self.logs.0 {
                     plot = plot.include_x(0.0).include_x(1.0);
                 }
@@ -114,35 +131,38 @@ impl<'a> Still<'a> {
             }
             None => {}
         }
-        let x = axis_label(&self.x_label, self.logs.0, range(0));
+        let x = axis_label(&self.x_label, self.logs.0 || !self.x_prefixed, range(0));
         let y = axis_label(&self.y_label, self.logs.1, range(1));
         crate::shown::record("axis", &x.0);
         crate::shown::record("axis", &y.0);
-        // labels as close as pyqtgraph's (egui_plot hides x labels under 60 px apart)
-        let mut x_axis = AxisHints::new_x().label(x.0).label_spacing(36.0..=44.0);
+        // which ticks are labeled is pyqtgraph's rule, decided by the spacer (egui_plot's own fade and spacing off)
+        let mut x_axis = AxisHints::new_x().label(x.0).label_spacing(0.0..=1.0);
         let mut y_axis = AxisHints::new_y()
             .label(y.0)
-            .label_spacing(16.0..=20.0)
+            .label_spacing(0.0..=1.0)
             .min_thickness(36.0);
         if self.logs.0 {
             plot = plot.x_grid_spacer(Box::new(log_spacer));
             x_axis = x_axis.formatter(log_ticks);
         } else {
-            let scale = x.1;
-            plot = plot.x_grid_spacer(uniform_grid_spacer(|i| steps(i, X_SPACING)));
-            x_axis = x_axis.formatter(move |m, r| ticks(m, r, scale));
+            let (scale, labeled) = (x.1, Rc::new(Cell::new(Labeled::new(Axis::X))));
+            let decided = labeled.clone();
+            plot = plot.x_grid_spacer(Box::new(move |i| pyqtgraph_ticks(i, Axis::X, scale, &decided)));
+            x_axis = x_axis.formatter(move |m, r| labeled_tick(m, r, scale, labeled.get()));
         }
         if let Some(values) = self.y_ticks {
-            let scale = y.1;
-            plot = plot.y_grid_spacer(Box::new(move |_| fixed(&values)));
-            y_axis = y_axis.formatter(move |m, r| ticks(m, r, scale));
+            let (scale, labeled) = (y.1, Rc::new(Cell::new(Labeled::new(Axis::Y))));
+            let decided = labeled.clone();
+            plot = plot.y_grid_spacer(Box::new(move |i| fixed(&values, i, &decided)));
+            y_axis = y_axis.formatter(move |m, r| labeled_tick(m, r, scale, labeled.get()));
         } else if self.logs.1 {
             plot = plot.y_grid_spacer(Box::new(log_spacer));
             y_axis = y_axis.formatter(log_ticks);
         } else {
-            let scale = y.1;
-            plot = plot.y_grid_spacer(uniform_grid_spacer(|i| steps(i, Y_SPACING)));
-            y_axis = y_axis.formatter(move |m, r| ticks(m, r, scale));
+            let (scale, labeled) = (y.1, Rc::new(Cell::new(Labeled::new(Axis::Y))));
+            let decided = labeled.clone();
+            plot = plot.y_grid_spacer(Box::new(move |i| pyqtgraph_ticks(i, Axis::Y, scale, &decided)));
+            y_axis = y_axis.formatter(move |m, r| labeled_tick(m, r, scale, labeled.get()));
         }
         plot = plot.custom_x_axes(vec![x_axis]).custom_y_axes(vec![y_axis]);
         let corner_id = id.with("legend corner");
@@ -357,10 +377,6 @@ pub fn si_scale(x: f64) -> (f64, &'static str) {
     (10f64.powi(-3 * m), PREFIXES[(m + 8) as usize])
 }
 
-/// The least spacing between grid steps, in egui_plot's 8 px steps: pyqtgraph's, about 45 px across and 24 up.
-const X_SPACING: f64 = 5.0;
-const Y_SPACING: f64 = 2.5;
-
 /// A tick's value as the course writes numbers (no float noise at zero), at `scale` (its SI prefix).
 fn ticks(mark: GridMark, _: &std::ops::RangeInclusive<f64>, scale: f64) -> String {
     let (value, step) = (mark.value * scale, mark.step_size * scale);
@@ -374,39 +390,229 @@ fn ticks(mark: GridMark, _: &std::ops::RangeInclusive<f64>, scale: f64) -> Strin
     number(v, needed.clamp(3, 8) as usize)
 }
 
-/// Grid steps of 1, 2 or 5 a decade, the middle one spaced at least `labels` of egui_plot's `base_step_size` (8 px)
-/// apart: its own steps go 1 → 10, so a 10 s window labeled only its ends.
-fn steps(input: GridInput, labels: f64) -> [f64; 3] {
-    let want = labels * input.base_step_size;
-    let decade = 10f64.powf(want.log10().floor());
-    let lead = want / decade;
-    match () {
-        _ if lead <= 1.0 => [0.5 * decade, decade, 5.0 * decade],
-        _ if lead <= 2.0 => [decade, 2.0 * decade, 10.0 * decade],
-        _ if lead <= 5.0 => [decade, 5.0 * decade, 10.0 * decade],
-        _ => [5.0 * decade, 10.0 * decade, 50.0 * decade],
+/// egui_plot's `grid_spacing.min`, the px its `base_step_size` spans: what turns a spacer's input into the axis' px.
+const GRID_PX: f64 = 8.0;
+/// The grid's alpha (`lesson.plot`'s `showGrid(alpha=0.15)`) and pyqtgraph's share of it for each tick level (major,
+/// minor, the finest): 1, ½, ⅓, each scaled by its ticks' spacing up to `GRID_FULL_PX`.
+const GRID_ALPHA: f32 = 0.15;
+const LEVEL_SHARE: [f64; 3] = [1.0, 0.5, 1.0 / 3.0];
+const GRID_FULL_PX: f64 = 20.0;
+/// egui_plot sets a grid line's strength from its mark's step alone, from nothing at `GRID_PX` to full this many px
+/// further: a mark reports the step that gives its level's share (`grid_mark`).
+const GRID_RANGE_PX: f64 = 60.0;
+/// A tick label's size along its axis as pyqtgraph measures it, in px: 12 px Plex's figures about 6.6 px wide across;
+/// a line's height (16 px) cut to 0.8 up.
+const CHAR_PX: f64 = 6.6;
+const LINE_PX: f64 = 12.8;
+/// pyqtgraph's `textFillLimits`: with this many labels drawn, a finer level's labels go in only while all of them fill
+/// less than this share of the axis.
+const FILL_LIMITS: [(usize, f64); 4] = [(0, 0.8), (2, 0.6), (4, 0.4), (6, 0.2)];
+
+/// Which of a linear axis' ticks are labeled, as its spacer decided: the multiples of `step` whose label lies inside
+/// the axis (between `lo` and `hi`, `px` a unit; a label's size along it from `axis`).
+#[derive(Clone, Copy)]
+struct Labeled {
+    step: f64,
+    axis: Axis,
+    lo: f64,
+    hi: f64,
+    px: f64,
+}
+
+impl Labeled {
+    fn new(axis: Axis) -> Self {
+        Self {
+            step: 0.0,
+            axis,
+            lo: f64::NEG_INFINITY,
+            hi: f64::INFINITY,
+            px: 1.0,
+        }
+    }
+
+    /// Whether `v` is one of the labeled steps.
+    fn steps_on(&self, v: f64) -> bool {
+        self.step > 0.0 && ((v / self.step).round() * self.step - v).abs() < 1e-6 * self.step
+    }
+
+    /// Whether the label `text` at `v` lies inside the axis (pyqtgraph draws none that would stick out: an empty
+    /// plot's 0 and 1, a time axis' ends).
+    fn inside(&self, v: f64, text: &str) -> bool {
+        let size = match self.axis {
+            Axis::X => text.chars().count() as f64 * CHAR_PX,
+            Axis::Y => LINE_PX,
+        };
+        (v - self.lo) * self.px >= size / 2.0 && (self.hi - v) * self.px >= size / 2.0
     }
 }
 
-/// Marks at `values` only.
-fn fixed(values: &[f64]) -> Vec<GridMark> {
+/// A grid mark at `value` on tick level `level` whose ticks are `spacing` px apart (pyqtgraph's: the axis' length
+/// over the level's own ticks and one), reporting to egui_plot, `px` a unit, the step that draws its line at the
+/// level's alpha. (The formatter reads the labeled step from `Labeled`, not the mark's.)
+fn grid_mark(value: f64, level: usize, spacing: f64, px: f64) -> GridMark {
+    let strength = LEVEL_SHARE[level] * (spacing / GRID_FULL_PX).clamp(0.0, 1.0);
+    GridMark {
+        value,
+        step_size: (GRID_PX + GRID_RANGE_PX * strength) / px,
+    }
+}
+
+/// A linear axis' ticks as pyqtgraph's `AxisItem` places them (`tick_spacing`): its three levels' grid lines, and
+/// its labels: the major ticks', and the minor ones' too while all their labels (at `scale`, the unit's prefix) fit
+/// pyqtgraph's limits. Writes what's labeled into `labeled` for the formatter.
+fn pyqtgraph_ticks(input: GridInput, axis: Axis, scale: f64, labeled: &Cell<Labeled>) -> Vec<GridMark> {
+    let (lo, hi) = input.bounds;
+    let dif = hi - lo;
+    if !(dif.is_finite() && dif > 0.0 && input.base_step_size > 0.0) {
+        return Vec::new();
+    }
+    let size = dif / input.base_step_size * GRID_PX;
+    let px = size / dif;
+    // each level's values, less those of the levels above it
+    let mut levels: Vec<Vec<f64>> = Vec::new();
+    for step in tick_spacing(dif, size) {
+        let (first, last) = ((lo / step).ceil() as i64, (hi / step).floor() as i64);
+        let above = |v: f64| levels.iter().flatten().any(|u| (u - v).abs() < 1e-9 * step);
+        let own: Vec<f64> = (first..=last).map(|k| k as f64 * step).filter(|v| !above(*v)).collect();
+        levels.push(own);
+    }
+    let steps = tick_spacing(dif, size);
+    let label = |v: f64, step: f64| {
+        ticks(
+            GridMark {
+                value: v,
+                step_size: step,
+            },
+            &(lo..=hi),
+            scale,
+        )
+    };
+    let room = |v: f64, step: f64| match axis {
+        Axis::X => label(v, step).chars().count() as f64 * CHAR_PX,
+        Axis::Y => LINE_PX,
+    };
+    let mut decided = Labeled {
+        step: steps[0],
+        axis,
+        lo,
+        hi,
+        px,
+    };
+    if let (Some(majors), Some(minors)) = (levels.first(), levels.get(1)) {
+        // the space every label takes counts, but only those drawn count as drawn
+        let filled: f64 = majors.iter().map(|v| room(*v, steps[0])).sum::<f64>()
+            + minors.iter().map(|v| room(*v, steps[1])).sum::<f64>();
+        let drawn = majors
+            .iter()
+            .filter(|v| decided.inside(**v, &label(**v, steps[0])))
+            .count();
+        let crowded = FILL_LIMITS
+            .iter()
+            .any(|(least, limit)| drawn >= *least && filled / size >= *limit);
+        if !crowded && !minors.is_empty() {
+            decided.step = steps[1];
+        }
+    }
+    labeled.set(decided);
+    levels
+        .iter()
+        .enumerate()
+        .flat_map(|(level, values)| {
+            let spacing = size / (values.len() + 1) as f64;
+            values.iter().map(move |v| grid_mark(*v, level, spacing, px))
+        })
+        .collect()
+}
+
+/// pyqtgraph's `AxisItem.tickSpacing` for a span `dif` over `size` px: its major step, the largest 1, 2 or 5 a decade
+/// under the span over max(2.25, 2.25 √(px/300)); a minor one and a finer one, each at least 2 px apart. Its power
+/// of ten is found from the float's binary exponent as pyqtgraph's is (which can land a decade low, and then steps by
+/// 10).
+fn tick_spacing(dif: f64, size: f64) -> Vec<f64> {
+    let intervals = (2.25 * (size / 300.0).sqrt()).max(2.25);
+    let most = dif / intervals;
+    let exp2 = most.log2().floor() + 1.0; // frexp's exponent: most = m 2^exp2, m in [0.5, 1)
+    let mut unit = 10f64.powf(((exp2 - 1.0) / std::f64::consts::LOG2_10).floor() - 1.0);
+    let factor = if 100.0 * unit <= most {
+        unit *= 10.0;
+        10.0
+    } else {
+        [50.0, 20.0, 10.0]
+            .into_iter()
+            .find(|f| f * unit <= most)
+            .unwrap_or(10.0)
+    };
+    let least = 2.0 * dif / size;
+    let first_fit = |trials: &[f64]| {
+        trials
+            .iter()
+            .map(|f| f * unit)
+            .find(|m| *m >= least)
+            .unwrap_or(trials[trials.len() - 1] * unit)
+    };
+    let minor = first_fit(if factor == 10.0 {
+        &[5.0, 10.0]
+    } else {
+        &[10.0, 20.0, 50.0]
+    });
+    let trials: &[f64] = match factor as i64 {
+        10 => &[1.0, 2.0, 5.0, 10.0],
+        20 => &[2.0, 5.0, 10.0, 20.0],
+        _ => &[5.0, 10.0, 50.0],
+    };
+    let finest = trials
+        .iter()
+        .map(|f| f * unit)
+        .find(|m| *m >= least || (*m - minor).abs() < 1e-12 * minor)
+        .unwrap_or(minor);
+    let mut steps = vec![factor * unit, minor];
+    if finest < minor * (1.0 - 1e-9) {
+        steps.push(finest);
+    }
+    steps
+}
+
+/// A tick's label at `labeled`'s step, or none for a tick between them or whose label would stick out.
+fn labeled_tick(mark: GridMark, range: &std::ops::RangeInclusive<f64>, scale: f64, labeled: Labeled) -> String {
+    if !labeled.steps_on(mark.value) {
+        return String::new();
+    }
+    let text = ticks(
+        GridMark {
+            value: mark.value,
+            step_size: labeled.step,
+        },
+        range,
+        scale,
+    );
+    if !labeled.inside(mark.value, &text) {
+        return String::new();
+    }
+    text
+}
+
+/// Marks at `values` only, all labeled, their grid lines a major level's.
+fn fixed(values: &[f64], input: GridInput, labeled: &Cell<Labeled>) -> Vec<GridMark> {
     let step = values
         .windows(2)
         .map(|w| (w[1] - w[0]).abs())
         .fold(f64::INFINITY, f64::min);
     let step = if step.is_finite() { step } else { 1.0 };
-    values
-        .iter()
-        .map(|&value| GridMark { value, step_size: step })
-        .collect()
+    let px = GRID_PX / input.base_step_size.max(1e-300);
+    labeled.set(Labeled {
+        step,
+        ..Labeled::new(Axis::Y)
+    });
+    values.iter().map(|&value| grid_mark(value, 0, step * px, px)).collect()
 }
 
 /// A log axis' marks (in log₁₀ units): each decade's 1 strongest, its 2 and 5 next (both labeled), the rest faint.
 fn log_spacer(input: GridInput) -> Vec<GridMark> {
     let (lo, hi) = input.bounds;
-    if !(lo.is_finite() && hi.is_finite()) || hi - lo > 40.0 {
+    if !(lo.is_finite() && hi.is_finite()) || hi - lo > 40.0 || input.base_step_size <= 0.0 {
         return Vec::new();
     }
+    let px = GRID_PX / input.base_step_size;
     let mut marks = Vec::new();
     for decade in (lo.floor() as i64)..=(hi.ceil() as i64) {
         for k in 1..=9 {
@@ -414,12 +620,12 @@ fn log_spacer(input: GridInput) -> Vec<GridMark> {
             if value < lo || value > hi {
                 continue;
             }
-            let step_size = match k {
-                1 => 1.0,
-                2 | 5 => 0.3,
-                _ => 0.1,
+            let (level, spacing) = match k {
+                1 => (0, 1.0),
+                2 | 5 => (1, 0.3),
+                _ => (2, 0.1),
             };
-            marks.push(GridMark { value, step_size });
+            marks.push(grid_mark(value, level, spacing * px, px));
         }
     }
     marks
@@ -567,6 +773,28 @@ fn shown(name: &str, pts: Vec<[f64; 2]>) -> PlotPoints<'static> {
 /// A point that draws nothing and widens no range (NaN), for a series that must be in the legend.
 fn placeholder() -> PlotPoints<'static> {
     PlotPoints::from(vec![[f64::NAN, f64::NAN]])
+}
+
+/// The scrub's diamond, at the top of its line at time `s`, to take it by, as the Python's `Scrub`: painted over the
+/// plot, not a point in it, which would widen its range.
+pub fn scrub_diamond(ui: &egui::Ui, transform: &egui_plot::PlotTransform, s: f64, color: Color32) {
+    let frame = transform.frame();
+    let x = transform.position_from_point_x(s);
+    if !(frame.left() - 0.5..=frame.right() + 0.5).contains(&x) {
+        // (half a px of play: a scrub at the end, paused or tripped, sits on the frame's edge)
+        return;
+    }
+    let (y, r) = (frame.top() + 7.0, 6.0);
+    ui.painter().add(egui::Shape::convex_polygon(
+        vec![
+            egui::pos2(x, y - r),
+            egui::pos2(x + r, y),
+            egui::pos2(x, y + r),
+            egui::pos2(x - r, y),
+        ],
+        color,
+        egui::Stroke::NONE,
+    ));
 }
 
 /// A plot's name read by a screen reader (it has no text of its own to read).

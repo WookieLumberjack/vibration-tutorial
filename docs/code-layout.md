@@ -465,17 +465,20 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   versions before lowering a floor.
 - **The port's shared data.** `native/data/` holds what the egui shell takes from the Python rather than a copy kept
   by hand: the course's order (`course.json`), the themes (`themes.json`), the keys (`keys.json`) and each ported
-  page's Things to try and tips (`sdof_page.json`), written by
+  page's Things to try and tips (`sdof_page.json`, `stability_page.json`), written by
   `scripts/export_native_data.py` from `course/native_data.py`. `tests/test_native_data.py` fails while they're
   out of date.
 - **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the shell the ported pages run in: the course's pages
   down the left in their groups, the run bar (Pages, which folds that list away; Previous, n / N, Next; Start/Pause
   and Reset; Defaults, the page as it opened (Ctrl+R); the theme; the keys; the notes, opened in the browser from `scripts/export_notes.py`'s folder; Practice (Ctrl+F2), `practice.rs`'s window of each page's problems, their questions `vib-models`'), and the page. A page is a `page::Page`;
-  until it's ported, an `Unported` placeholder. Ported: the Single oscillator (`sdof_page.rs`, on `vib-models`'
-  session and views), drawn with `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot held
-  still, with the Python's SI-prefixed units, ticks, legends kept off the data and held curves), `controls.rs`
+  until it's ported, an `Unported` placeholder (`page::PORTED` lists those that are). Ported: the Single oscillator
+  (`sdof_page.rs`, on `vib-models`' session and views) and Rotor stability (`stability_page.rs`, the rotor drawn in
+  3D by `rotor_drawn.rs`, with its planar free-body diagram; its frames budgeted by `stepping::Budget`), drawn with
+  `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot held still, with the Python's SI-prefixed
+  units, pyqtgraph's ticks and which of them are labeled, legends kept off the data and held curves), `controls.rs`
   (the action toggles), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
-  (`tests/shell.rs`, `tests/sdof_page.rs`) run it headless through AccessKit.
+  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
+  AccessKit.
 - **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
   few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one
   shows: the Python's widgets' against the egui's AccessKit texts and its painted ones (`shown.rs`, which

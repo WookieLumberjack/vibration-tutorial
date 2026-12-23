@@ -206,3 +206,35 @@ fn every_problems_names_are_its_and_its_text_has_its_glyphs() {
         }
     }
 }
+
+#[test]
+fn rotor_stabilitys_problems_are_its_and_its_prediction_runs_on_the_page() {
+    let (infos, _) = vib_app::practice::problems("stability_page").unwrap();
+    let keys: Vec<&str> = infos.iter().map(|i| i.key.as_str()).collect();
+    let ported: Vec<&str> = vib_models::stability_problems::PROBLEMS.iter().map(|p| p.key).collect();
+    assert_eq!(keys, ported, "the exported names in the problems' order");
+    let mut h = asking("natural-frequency", 0);
+    for key in &ported {
+        for seed in 0..3 {
+            h.state_mut().practice().show_problem("stability_page", key, Some(seed));
+            h.run();
+            h.get_by_label("Hint").click();
+            h.run();
+            h.get_by_label("Solution").click();
+            h.run();
+        }
+    }
+    // the prediction: answered, the page runs its setup
+    h.state_mut()
+        .practice()
+        .show_problem("stability_page", "oil-damping", Some(0));
+    h.run();
+    let choice = h.state_mut().practice().asked().unwrap().choices()[0].clone();
+    h.get_by_label(&choice).click();
+    h.run();
+    h.get_by_label("Check").click();
+    h.run_steps(3);
+    h.get_by_label_contains("Solution:");
+    h.get_by_label("Pause");
+    assert_eq!(h.state().current().attr, "stability_page", "it shows the page");
+}

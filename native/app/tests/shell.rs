@@ -300,9 +300,15 @@ fn every_pages_text_has_its_glyphs() {
     for _ in 1..n {
         h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageDown);
         h.run();
-        let title = h.state().current().title.clone();
+        let (title, attr) = (h.state().current().title.clone(), h.state().current().attr.clone());
+        // a placeholder heads itself with its title; a ported page names itself in the run bar's "<group>: <title>"
+        let least = if vib_app::page::PORTED.contains(&attr.as_str()) {
+            1
+        } else {
+            2
+        };
         assert!(
-            h.get_all_by_label(&title).count() >= 2,
+            h.get_all_by_label(&title).count() >= least,
             "{title}: in the list and as the heading (a group may share the name)"
         );
     }
