@@ -150,6 +150,8 @@ pub mod sdof;
 pub mod sdof_problems;
 pub mod sdof_session;
 pub mod signals;
+pub mod signals_problems;
+pub mod signals_views;
 pub mod sim_problems;
 pub mod sim_trials;
 pub mod sim_views;

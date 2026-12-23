@@ -21,12 +21,15 @@ use vib_models::integration_views::IntegrationTrial;
 use vib_models::isolation_trials::{IsolationTrial, Start};
 use vib_models::live_isolation::Shaking;
 use vib_models::live_mass::DriveKind;
+use vib_models::live_signals::{Channel, Drive};
 use vib_models::mounts_trials::{self, MountsTrial};
 use vib_models::pendulum::Kind;
 use vib_models::pendulum_trials::PendulumTrial;
 use vib_models::practice::{Drawn, Problem, Question, Replay, Response, Verdict, check};
 use vib_models::rigid_body_trials::RigidTrial;
 use vib_models::sdof::SdofTrial;
+use vib_models::signals::Window;
+use vib_models::signals_views::{self, SignalsState};
 use vib_models::sim_trials::{COORDS, SimTrial, kind_key};
 use vib_models::stability_trials::StabilityTrial;
 use vib_models::state_space_trials::StateTrial;
@@ -307,6 +310,41 @@ fn continuum_plain(t: &ContinuumState) -> Value {
     })
 }
 
+fn signals_plain(t: &SignalsState) -> Value {
+    let drive = match t.drive {
+        Drive::None => "NONE",
+        Drive::Tones => "TONES",
+        Drive::Chirp => "CHIRP",
+        Drive::Noise => "NOISE",
+    };
+    let window = match t.window {
+        Window::Rectangular => "RECTANGULAR",
+        Window::Hann => "HANN",
+        Window::FlatTop => "FLAT_TOP",
+    };
+    let channel = match t.channel {
+        Channel::Acceleration => "ACCELERATION",
+        Channel::Force => "FORCE",
+    };
+    let scale = match t.scale {
+        signals_views::Scale::Amplitude => "AMPLITUDE",
+        signals_views::Scale::Psd => "PSD",
+    };
+    let start = match t.start {
+        None => Value::Null,
+        Some(signals_views::Start::Settled) => json!("SETTLED"),
+        Some(signals_views::Start::Run) => json!("RUN"),
+    };
+    json!({
+        "mass": t.mass, "stiffness": t.stiffness, "damping": t.damping, "sensor_mass": t.sensor_mass,
+        "sensor_hz": t.sensor_hz, "sensor_zeta": t.sensor_zeta, "drive": drive, "f1": t.f1, "force1": t.force1,
+        "f2": t.f2, "force2": t.force2, "sweep": t.sweep, "random": t.random, "hammer": t.hammer, "tip": t.tip,
+        "auto_hit": t.auto_hit, "fs": t.fs, "filtered": t.filtered, "noise": t.noise, "block": t.block,
+        "window": window, "overlap": t.overlap, "averages": t.averages, "channel": channel, "scale": scale,
+        "zoom": t.zoom, "tab": t.tab, "start": start,
+    })
+}
+
 fn mounts_plain(t: &MountsTrial) -> Value {
     let start = |s: Option<mounts_trials::Start>| match s {
         None => Value::Null,
@@ -461,6 +499,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         continuum_plain,
     );
     asks_and_marks(&vib_models::frame_problems::PROBLEMS, "frame_problems", frame_plain);
+    asks_and_marks(
+        &vib_models::signals_problems::PROBLEMS,
+        "signals_problems",
+        signals_plain,
+    );
 }
 
 #[test]
@@ -482,6 +525,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::integration_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::continuum_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::frame_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::signals_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
