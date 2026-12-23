@@ -50,6 +50,11 @@ The cases:
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
   (M, C, K, H, G, J) and its state matrix at 1580 rpm, from which `native/models` builds its own; an `AsymmetryChart` grid.
+- `forcing`: Forcing an oscillator's core (each pulse's force and impulse, the pulse spectrum `peak_ratio`, the
+  impulse and step responses and the step's shape on oscillators either side of critical damping, each wave's
+  force, series, response series and exact steady state) and live forced masses scripted through hits, pushes let
+  go, pulses, waves changed and stopped, live changes of m and k, a pluck and a reset: their records, books, each
+  push's landed peak, the harmonics and the convolution.
 
 A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
 
@@ -1605,6 +1610,234 @@ def isolation_problems() -> dict:
     }
 
 
+# ------------------------------------------------------------------ Forcing an oscillator
+
+
+def _oscillators() -> dict:
+    """Below, at and above critical damping, and undamped."""
+    from vib_tutorial.core.sdof import Oscillator
+
+    return {
+        "light": Oscillator(),
+        "damped": Oscillator(2.0, 900.0, 12.0),
+        "critical": Oscillator(1.0, 400.0, 40.0),
+        "overdamped": Oscillator(1.0, 400.0, 100.0),
+        "undamped": Oscillator(1.0, 400.0, 0.0),
+    }
+
+
+def _forcing_core() -> dict:
+    """The pulses and waves themselves, the closed-form responses, the pulse spectrum, the step's shape, each wave's
+    series and the steady state each makes (`core/transient.py`, `core/periodic.py`, `core/sdof.py`)."""
+    from vib_tutorial.core import periodic, sdof, transient
+    from vib_tutorial.core.periodic import Forcing, Wave
+    from vib_tutorial.core.transient import Pulse, PulseKind
+
+    cases: dict[str, Any] = {}
+    t = np.linspace(-0.05, 0.4, 37)
+    for kind in PulseKind:
+        p = Pulse(kind, 1.5, 0.12)
+        cases[f"pulse: {kind.name}"] = {
+            "inputs": {"pulse": p, "t": t},
+            "outputs": {"force": p.force(t), "impulse": p.impulse(), "has_duration": p.has_duration},
+        }
+    ratios = np.geomspace(0.05, 4.0, 12)
+    for kind in (PulseKind.RECTANGLE, PulseKind.HALF_SINE, PulseKind.RAMP):
+        cases[f"peak_ratio: {kind.name}"] = {
+            "inputs": {"kind": kind.name, "zetas": [0.0, 0.05, 0.3], "ratios": ratios},
+            "outputs": {
+                "peak": [transient.peak_ratio(z, kind, ratios) for z in (0.0, 0.05, 0.3)],
+                "undamped": [transient.peak_ratio_undamped(kind, r) for r in ratios]
+                if kind is not PulseKind.HALF_SINE
+                else None,
+            },
+        }
+    times = np.linspace(-0.1, 1.5, 41)
+    for name, osc in _oscillators().items():
+        m = transient.step_metrics(osc)
+        cases[f"oscillator: {name}"] = {
+            "inputs": {"osc": osc, "t": times},
+            "outputs": {
+                "impulse_response": sdof.impulse_response(osc, times),
+                "step_response": sdof.step_response(osc, times),
+                "step_overshoot": sdof.step_overshoot(osc),
+                "step_metrics": m,
+            },
+        }
+    osc = sdof.Oscillator(1.0, 400.0, 6.0)
+    tp = np.linspace(-0.3, 2.2, 53)
+    for wave in Wave:
+        fo = Forcing(wave, 1.5, 1.3, 0.3)
+        cases[f"wave: {wave.name}"] = {
+            "inputs": {"forcing": fo, "osc": osc, "t": tp, "harmonics": 9},
+            "outputs": {
+                "force": fo.force(tp),
+                "coefficients": fo.coefficients(9),
+                "response": periodic.response_coefficients(osc, fo, 9),
+                "steady": periodic.periodic_steady(osc, fo, tp),
+            },
+        }
+    undamped = sdof.Oscillator(1.0, 400.0, 0.0)
+    fo = Forcing(Wave.SQUARE, 1.0, undamped.natural_hz / 3)  # its 3rd harmonic on f_n: no steady state
+    cases["wave: on resonance, undamped"] = {
+        "inputs": {"forcing": fo, "osc": undamped, "t": tp},
+        "outputs": {"steady": periodic.periodic_steady(undamped, fo, tp)},
+    }
+    return cases
+
+
+def _settled(values) -> np.ndarray:
+    """A complex array with each real or imaginary part under 1e-9 of its largest value set to 0: a part that is
+    zero in exact arithmetic (a square wave's harmonics are sines) is round-off, which differs by machine."""
+    a = np.asarray(values, dtype=complex)
+    tiny = 1e-9 * float(np.max(np.abs(a), initial=0.0))
+    return np.where(np.abs(a.real) < tiny, 0.0, a.real) + 1j * np.where(np.abs(a.imag) < tiny, 0.0, a.imag)
+
+
+def _live_forcing(osc, script: list) -> dict:
+    """A live forced mass run by `script`: frames of 1/60 s (a number: how many), ("apply", kind, amplitude,
+    duration), ("release",), ("wave", None) or ("wave", wave, amplitude, freq_hz, duty), ("params", m, k, c),
+    ("hold", x), ("let_go",), ("reset",). Its record, books, pushes and each one's peak, the harmonics and the
+    convolution now and 0.3 s before."""
+    from vib_tutorial.core.periodic import Forcing, Wave
+    from vib_tutorial.core.sdof import Oscillator
+    from vib_tutorial.core.transient import Pulse, PulseKind
+    from vib_tutorial.view_models import live_forcing as lf
+
+    live = lf.LiveForcing(osc=osc)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "apply":
+            live.apply(Pulse(PulseKind[step[1]], step[2], step[3]))
+        elif step[0] == "release":
+            live.release()
+        elif step[0] == "wave":
+            live.set_wave(None if step[1] is None else Forcing(Wave[step[1]], step[2], step[3], step[4]))
+        elif step[0] == "params":
+            live.set_params(Oscillator(step[1], step[2], step[3]))
+        elif step[0] == "hold":
+            live.hold(step[1])
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "reset":
+            live.reset()
+    books = {name: getattr(live, name) for name in "t z wave_start held_at since changed_at edits".split()}
+    books["hits"] = [list(h) for h in live.hits]
+    books["step_size"] = live.step_size()
+    books["force_now"] = live.force_now()
+    books["holding"] = live.holding()
+    pushes = []
+    for p in live.pushes:
+        peak = lf.pulse_peak(live, p)
+        pushes.append(
+            {
+                "start": p.start,
+                "end": p.end,
+                "finish": p.finish,
+                "quiet": p.quiet,
+                "alone": p.alone,
+                "peak": None if peak is None else {"ratio": peak.ratio, "peak": peak.peak, "zeta": peak.zeta},
+            }
+        )
+    harm = {}
+    for count in (5, 12):
+        h = lf.harmonics(live, count)
+        harm[str(count)] = (
+            None if h is None else {"force": _settled(h.force), "response": _settled(h.response), "steady": h.steady}
+        )
+    conv = {}
+    for name, at in (("now", None), ("before", live.t - 0.3)):
+        c = lf.convolution(live, at)
+        conv[name] = (
+            None
+            if c is None
+            else {
+                "size": c.tau.size,
+                "tau": c.tau[::EVERY],
+                "force": c.force[::EVERY],
+                "h": c.h[::EVERY],
+                "product": c.product[::EVERY],
+                "hits": [list(h) for h in c.hits],
+                "area": c.area,
+                "x": c.x,
+                "since": c.since,
+                "at": c.at,
+            }
+        )
+    return {
+        "inputs": {"osc": osc, "script": script},
+        "outputs": {"record": record(live), "books": books, "pushes": pushes, "harmonics": harm, "convolution": conv},
+    }
+
+
+def _live_forcing_scripts() -> dict:
+    from vib_tutorial.core.sdof import Oscillator
+
+    light, damped = Oscillator(), Oscillator(1.0, 400.0, 8.0)
+    return {
+        "a hit, then a second on its motion": (
+            light,
+            [("apply", "IMPULSE", 0.05, 0.1), 40, ("apply", "IMPULSE", 0.05, 0.1), 60],
+        ),
+        "a push held, then let go": (light, [("apply", "STEP", 1.0, 0.1), 90, ("release",), 60]),
+        "a ramp held to its peak": (damped, [("apply", "RAMP", 2.0, 0.3), 120]),
+        "a rectangular pulse from rest lands its peak": (light, [("apply", "RECTANGLE", 1.0, 0.08), 100]),
+        "a half-sine pulse, then a stiffer spring": (
+            light,
+            [("apply", "HALF_SINE", 1.0, 0.2), 60, ("params", 1.0, 900.0, 2.0), 60],
+        ),
+        "a square wave until steady": (damped, [("wave", "SQUARE", 1.0, 1.0, 0.25), 240]),
+        "hammer blows": (damped, [("wave", "IMPULSES", 0.02, 2.0, 0.25), 200]),
+        "rectangular pulses, faster mid-run, then stopped": (
+            damped,
+            [("wave", "PULSES", 1.0, 2.0, 0.3), 60, ("wave", "PULSES", 1.0, 3.0, 0.3), 60, ("wave", None), 30],
+        ),
+        "a sawtooth switched to a triangle, a pulse on it": (
+            damped,
+            [
+                ("wave", "SAWTOOTH", 1.0, 1.5, 0.25),
+                50,
+                ("wave", "TRIANGLE", 1.0, 1.5, 0.25),
+                20,
+                ("apply", "RECTANGLE", 0.5, 0.05),
+                50,
+            ],
+        ),
+        "plucked, a heavier mass, a lighter, reset, a rectified sine": (
+            light,
+            [
+                ("hold", 0.01),
+                5,
+                ("let_go",),
+                30,
+                ("params", 2.0, 400.0, 2.0),
+                30,
+                ("params", 0.5, 400.0, 2.0),
+                20,
+                ("reset",),
+                ("wave", "RECTIFIED", 1.0, 2.0, 0.25),
+                60,
+            ],
+        ),
+    }
+
+
+def forcing() -> dict:
+    """Forcing an oscillator's core (pulses, waves, closed forms, the pulse spectrum, the series and steady state)
+    and live forced mass (`view_models/live_forcing.py`), scripted through hits, pushes, pulses, waves, live
+    changes, a pluck and a reset."""
+    cases = _forcing_core()
+    for name, (osc, script) in _live_forcing_scripts().items():
+        cases[f"live: {name}"] = _live_forcing(osc, script)
+    return {
+        "about": "Forcing an oscillator's core and live forced mass, for native/models' transient, periodic and "
+        "live_forcing.",
+        "cases": plain(cases),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -1620,6 +1853,7 @@ FIXTURES = {
     "isolation": isolation,
     "isolation_views": isolation_views,
     "isolation_problems": isolation_problems,
+    "forcing": forcing,
 }
 
 

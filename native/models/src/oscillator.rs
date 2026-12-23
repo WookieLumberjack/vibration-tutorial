@@ -1,5 +1,6 @@
 //! One mass on a spring and a viscous damper in closed form: `core/sdof.py`'s `Oscillator`, `receptance`,
-//! `frequency_grid` and `free_response`, which this mirrors. m x'' + c x' + k x = f, SI units.
+//! `frequency_grid`, `free_response`, `impulse_response`, `step_response` and `step_overshoot`, which this mirrors.
+//! m x'' + c x' + k x = f, SI units.
 
 use std::f64::consts::PI;
 
@@ -198,6 +199,40 @@ impl Oscillator {
         }
         let off = |s: f64| self.free_response(1.0, 0.0, &[s]).0[0].abs() - band;
         crate::numeric::brentq(off, t[i], t[i + 1]).expect("|x| leaves the band between the samples")
+    }
+
+    /// (A, B) of z' = A z + B f with z = [x, x'].
+    pub fn matrices(&self) -> (vib_kernels::linalg::Mat, vib_kernels::linalg::Mat) {
+        let (m, c, k) = (self.mass, self.damping, self.stiffness);
+        (
+            vib_kernels::linalg::Mat::from_rows(2, 2, vec![0.0, 1.0, -k / m, -c / m]),
+            vib_kernels::linalg::Mat::from_rows(2, 1, vec![0.0, 1.0 / m]),
+        )
+    }
+
+    /// h(t): the displacement after a unit impulse (1 N·s) at t = 0, the free motion from x' = 1/m (0 before).
+    pub fn impulse_response(&self, t: &[f64]) -> Vec<f64> {
+        let (x, _) = self.free_response(0.0, 1.0 / self.mass, &t.iter().map(|t| t.max(0.0)).collect::<Vec<_>>());
+        x.iter().zip(t).map(|(x, t)| if *t >= 0.0 { *x } else { 0.0 }).collect()
+    }
+
+    /// The displacement under a unit force switched on at t = 0: (1/k)(1 − the free decay from x = 1).
+    pub fn step_response(&self, t: &[f64]) -> Vec<f64> {
+        let (x, _) = self.free_response(1.0, 0.0, &t.iter().map(|t| t.max(0.0)).collect::<Vec<_>>());
+        x.iter()
+            .zip(t)
+            .map(|(x, t)| if *t >= 0.0 { (1.0 - x) / self.stiffness } else { 0.0 })
+            .collect()
+    }
+
+    /// The step response's first peak over its final value, minus 1: e^{−ζπ/√(1 − ζ²)}; 0 at and above critical.
+    pub fn step_overshoot(&self) -> f64 {
+        let z = self.zeta();
+        if z < 1.0 {
+            (-z * PI / (1.0 - z * z).sqrt()).exp()
+        } else {
+            0.0
+        }
     }
 
     /// (x, v) of the free motion from x(0) = x0, x'(0) = v0, in closed form for every damping.
