@@ -38,7 +38,9 @@
 //! its state and views (`coupling_views`, the cells in `table`) and problems (`coupling_problems`).
 //! Substructuring's reductions, Craig–Bampton, Rubin and MacNeal (`substructure`), the reduced model stepped beside
 //! the chain (`cms_response`) and the back expansion (`back_expansion`), its state and views (`cms_views`) and
-//! problems (`cms_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! problems (`cms_problems`). Numerical integration's schemes, their amplification and spectral properties
+//! (`integration`) and its live run (`live_integration`). It needs faer for a general real matrix's complex
+//! eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -83,6 +85,7 @@ pub mod frf_matrix;
 pub mod frf_problems;
 pub mod frf_views;
 pub mod grips;
+pub mod integration;
 pub mod isolation;
 pub mod isolation_problems;
 pub mod isolation_trials;
@@ -92,6 +95,7 @@ pub mod live_bases;
 pub mod live_disc_block;
 pub mod live_double_pendulum;
 pub mod live_forcing;
+pub mod live_integration;
 pub mod live_isolation;
 pub mod live_mass;
 pub mod live_mounts;
