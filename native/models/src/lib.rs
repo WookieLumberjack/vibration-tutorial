@@ -30,7 +30,8 @@
 //! (`equations_snapshot`); Simulation & modal analysis's modes of the chain (`modal`), friction's frequency response
 //! (`describing`), the exact modes against the approximation and a damper swept (`complex_modes`), the presets
 //! (`presets`), its state (`sim_trials`), views (`sim_views`), Damping tab (`damper_sweep`) and problems
-//! (`sim_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! (`sim_problems`); FRF matrix's receptance matrix and its modal terms (`frf_matrix`) and force identification
+//! (`force_id`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -57,11 +58,13 @@ pub mod disc_block;
 pub mod double_pendulum;
 pub mod equations_snapshot;
 pub mod fluid_bearing;
+pub mod force_id;
 pub mod forcing;
 pub mod forcing_problems;
 pub mod forcing_trials;
 pub mod forcing_views;
 pub mod free_body;
+pub mod frf_matrix;
 pub mod grips;
 pub mod isolation;
 pub mod isolation_problems;
