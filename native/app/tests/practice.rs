@@ -184,9 +184,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("deriving_page", "rolling-mass")));
-    h.get_by_label("Next").click(); // Coordinates & bases, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("deriving_page", "rolling-mass")));
+    assert_eq!(h.state_mut().practice().at(), Some(("bases_page", "symmetric-pair")));
+    h.get_by_label("Next").click(); // State-space modes, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("bases_page", "symmetric-pair")));
 }
 
 #[test]

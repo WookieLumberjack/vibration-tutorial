@@ -1,5 +1,5 @@
 DejaVuSans-Symbols.ttf: DejaVu Sans (https://dejavu-fonts.github.io/), cut down to its symbol blocks
-(super- and subscripts, the subscript letters U+1D62-1D6A, arrows, maths operators, technical symbols,
+(super- and subscripts, the modifier and subscript letters U+1D2C-1D6A, arrows, maths operators, technical symbols,
 geometric shapes, symbols and dingbats) with fontTools' pyftsubset (--no-hinting), as the fallback behind
 IBM Plex Sans and STIX Two Text.
 

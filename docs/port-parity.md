@@ -353,6 +353,68 @@ twin 6.07×10⁻⁷ rad away in the slower mode, 0.0013 rad at 4 s from 120°), 
   "M = [3, 1; 1, 1.5]"; `tests/golden/deriving_views.json` holds the text to the Python's.
 - **The energy sentence's residual**, which is round-off ("It closes to 0.001 pJ" against 0.0034 pJ).
 
+## Coordinates & bases (`bases_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (Pluck one mass, The
+arrows along the modes, One arrow along x₁, Unequal masses, mass-weighted, Coupled through the masses), on all 5 tabs,
+in Light, and in Dark for the first two. Past the run bar's and boxes' names and the matrices (below), the texts
+match: the masses', springs' and arrows' labels, the readouts (x = (−32.2, −15.4) mm = −32.2 v₁ + −15.4 v₂ at 3 s;
+one arrow at 0°: 3.559 Hz, measured), the plane's and matrices' notes, the frequencies (3.183 and 3.898 Hz; 2.421
+and 3.624 Hz unequal), the Coupling tab's notes and triangles' angles (102° apart along the axes), the One arrow
+tab's note, and the energy books.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Two masses: Mass m₁, Mass m₂, Spring k₁, Coupling k₂, Spring k₃, Each damper c; changed as it runs, the change marked | the same (`LiveBases::set_system`) | ported |
+| Basis: One arrow (v₁ alone, the masses on a rail), Draw the modes, Mass-weighted plane | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| Speed (0.1× to 5×) and the clock | the same | ported |
+
+### The masses and the plane
+
+| Python | egui | Status |
+|---|---|---|
+| The two masses between their walls, magnified; pluck a mass (the other held); grips on each mass, each spring and the middle damper | the same (`bases_drawn::ChainView`) | ported |
+| The plane: the point and its last 3 s, the arrows v₁ and v₂ (drag a tip: snapped onto a mode or an axis, never onto the other arrow's line), the parallelogram q₁v₁ + q₂v₂, the basis's grid, the modes, the rail; drag elsewhere to pluck | the same, on an `egui_plot` held square | ported |
+| The coordinates q against time, the last 10 s, described again whenever the arrows move; the changes marked | the same | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial or a pluck starts it | the same | ported |
+| On a rail, its frequency measured every 0.2 s and landed on the One arrow tab | the same | ported |
+| Scrubbed back, the masses and the point as they were | the same | ported |
+| Reset: from rest at t = 0, the angles measured kept | the same | ported |
+| Defaults: the page as it opened | the same | ported |
+| Practice: four problems | the same (`practice.rs`) | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Matrices: M, K and C; V and Vᵀ; VᵀMV, VᵀKV and VᵀCV as tables, tinted by block, a coupling entry bold in color; the frequencies and the note | the same, the tables painted (`matrix_table`) | ported |
+| Coupling: the energy along each arrow and the cross term, the last 10 s; the sum in bars; the kinetic and potential triangles with their notes | the same | ported |
+| One arrow: Show the theory, Clear points; the frequency against the angle, earlier points faded | the same | ported |
+| Energy: put in, taken out, the changes, stored; the ledger and its sentence | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, and the boxes' (named after their labels), as on
+  Pendulums.
+- **The matrices.** The Python's tables are one rich-text label, read cell by cell (its titles join the step above
+  them); the egui's are painted, each named as a whole ("K (N/m) = [500, -100; -100, 500]"). Step 4 and the note under
+  it are one label in the Python, two in the egui.
+- **One arrow's legends.** With one arrow the Python keeps "q₂, along v₂" and "along v₂" in its legends with nothing
+  drawn; the egui shows only what's drawn.
+- **The energy sentence's residual**, which is round-off ("It closes to 0.02 pJ" against 0.079 pJ).
+- **Pulling a mass on the mass-weighted plane** (not a check's state): the Python's `_on_mass_pulled` reads the drag
+  in the plane's weighted units, so a pull there lands the mass off the pointer by √(m/m̄); the egui takes the mass
+  where it's dragged.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,
