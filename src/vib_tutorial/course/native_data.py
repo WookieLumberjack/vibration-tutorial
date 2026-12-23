@@ -354,6 +354,30 @@ def signals_page() -> dict[str, Any]:
     }
 
 
+def random_page() -> dict[str, Any]:
+    from . import random_trials as rt
+
+    return {
+        "about": "Random vibration's Things to try, tips and practice problems' names (course/random_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in rt.TRIALS],
+        "tips": rt.TIPS
+        | {
+            "chain": rt.CHAIN_TIP,
+            "time": rt.TIME_TIP,
+            "rms": rt.RMS_TIP,
+            "input": rt.INPUT_TIP,
+            "psd": rt.PSD_TIP,
+            "cumulative": rt.CUMULATIVE_TIP,
+            "amplitude": rt.AMPLITUDE_TIP,
+            "peaks": rt.PEAKS_TIP,
+            "band_edge": rt.BAND_TIP,
+            "miles": rt.MILES_TIP,
+        },
+        "problems": [_problem(p) for p in rt.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -373,6 +397,7 @@ PORTED = {
     "continuum_page.json": continuum_page,
     "frame_page.json": frame_page,
     "signals_page.json": signals_page,
+    "random_page.json": random_page,
 }  # the pages the port runs, by file
 
 

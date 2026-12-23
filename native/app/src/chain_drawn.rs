@@ -6,6 +6,11 @@
 //! The magnification follows the motion while `auto_scale` is on (`fit`): it shrinks at once and grows slowly, so
 //! the view stays calm as the motion decays, and never magnifies below `MIN_AUTO_PEAK`. Pressed, a mass is held at
 //! the pointer (at most `MAX_SWING` from rest); the scale holds still under the hand.
+//!
+//! With `grips` (Random vibration's `RandomChainView`), a handle sits on each mass's corner, each spring and each
+//! damper instead: a drag reports `GripTaken`, `GripMoved` (display units since it was taken, + to grow: up and right
+//! for a mass, up for a spring or damper) and `GripReleased`, and a press on a mass that isn't a handle picks it
+//! (`Picked`); no mass is held. The watched mass or spring is outlined (`watched`).
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::text::{fmt_with, number_with};
@@ -24,6 +29,9 @@ const DAMPER_Y: f64 = -0.13;
 pub const MAX_SWING: f64 = 0.3 * SPACING; // the auto-scale's target for the largest displacement
 const MIN_AUTO_PEAK: f64 = 1e-6; // m: decaying motion is never magnified past this
 const DRAG_GAIN: f64 = 10.0; // display units a meter when a mass is taken at rest: a full drag is 30 mm
+const GRIP_R: f64 = 0.055; // a handle's radius (display units), and how near a press must be (×1.6)
+/// The handles, in the order each element's are laid: its mass, its spring, its damper.
+pub const GRIPS: [&str; 3] = ["mass", "stiffness", "damping"];
 
 /// The colors it's drawn in, the theme's.
 pub struct ChainPaint {
@@ -49,6 +57,24 @@ pub enum ChainDid {
     Grabbed(usize),
     Dragged(usize, f64), // the mass, its displacement from rest (m)
     LetGo(usize),
+    GripTaken(&'static str, usize), // with `grips`: a handle (`GRIPS`) of element i taken
+    GripMoved(&'static str, usize, f64), // display units since it was taken, + to grow
+    GripReleased(&'static str, usize),
+    Picked(usize), // a press on a mass, not on a handle
+}
+
+/// The handles' colors, with `grips` on.
+#[derive(Clone, Copy, Debug)]
+pub struct Grips {
+    pub fill: Color32,
+    pub edge: Color32,
+}
+
+/// What's watched, outlined: a mass or a spring.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Watched {
+    Mass(usize),
+    Spring(usize),
 }
 
 pub struct ChainView {
@@ -58,6 +84,12 @@ pub struct ChainView {
     centers: Vec<f64>,
     pub held: Option<usize>,
     pub recovered: Vec<usize>, // masses drawn hollow, a dashed outline: recovered afterwards, not solved for
+    pub grips: Option<Grips>,  // handles on every element instead of holding a mass
+    pub name: &'static str,    // for a screen reader
+    pub watched: Option<Watched>,
+    spots: Vec<(&'static str, usize, Point)>,
+    grip: Option<(&'static str, usize, Point)>, // the handle taken, and where
+    pick: Option<usize>,                        // a mass pressed, picked when let go
 }
 
 impl Default for ChainView {
@@ -69,6 +101,12 @@ impl Default for ChainView {
             centers: Vec::new(),
             held: None,
             recovered: Vec::new(),
+            grips: None,
+            name: "The chain of masses, moving",
+            watched: None,
+            spots: Vec::new(),
+            grip: None,
+            pick: None,
         }
     }
 }
@@ -138,6 +176,71 @@ impl ChainView {
         (self.centers.get(i).copied().unwrap_or((i + 1) as f64 * SPACING), 0.0)
     }
 
+    /// Where a handle is, in display units (tests drag them): `name` one of `GRIPS`.
+    pub fn spot(&self, name: &str, i: usize) -> Option<Point> {
+        self.spots.iter().find(|(n, j, _)| *n == name && *j == i).map(|s| s.2)
+    }
+
+    /// The handles' places for the masses as drawn (`_place_handles`): each mass's top right corner, the middle of
+    /// its spring and its damper.
+    fn place_spots(&mut self, ground: f64) {
+        self.spots.clear();
+        let mut left_prev = self.gain * ground;
+        for i in 0..self.centers.len() {
+            let left = self.centers[i] - MASS_WIDTH / 2.0;
+            let mid = 0.5 * (left_prev + left);
+            let h = self.height(i);
+            self.spots.push(("mass", i, (left + MASS_WIDTH, h / 2.0)));
+            self.spots.push(("stiffness", i, (mid, SPRING_Y + 0.1)));
+            self.spots.push(("damping", i, (mid, DAMPER_Y - 0.1)));
+            left_prev = left + MASS_WIDTH;
+        }
+    }
+
+    /// With `grips`: a handle taken, moved and let go, or a mass picked.
+    fn grip_hand(&mut self, response: &egui::Response, pressed: Option<Point>, at: Option<Point>) -> Vec<ChainDid> {
+        let mut did = Vec::new();
+        if (response.drag_started() || response.clicked())
+            && let Some(p) = pressed
+        {
+            let reach = (1.6 * GRIP_R).powi(2);
+            let handle = self
+                .spots
+                .iter()
+                .find(|(_, _, (x, y))| (p.0 - x).powi(2) + (p.1 - y).powi(2) <= reach)
+                .copied();
+            if let Some((name, i, _)) = handle {
+                if response.drag_started() {
+                    self.grip = Some((name, i, p));
+                    did.push(ChainDid::Picked(i));
+                    did.push(ChainDid::GripTaken(name, i));
+                }
+            } else if let Some(i) = self.mass_at(p) {
+                if response.clicked() {
+                    did.push(ChainDid::Picked(i));
+                } else {
+                    self.pick = Some(i);
+                }
+            }
+        }
+        if let Some((name, i, from)) = self.grip
+            && (response.dragged() || response.drag_started())
+            && let Some(p) = at
+        {
+            let (dx, dy) = (p.0 - from.0, p.1 - from.1);
+            did.push(ChainDid::GripMoved(name, i, if name == "mass" { dx + dy } else { dy }));
+        }
+        if response.drag_stopped() {
+            if let Some((name, i, _)) = self.grip.take() {
+                did.push(ChainDid::GripReleased(name, i));
+            }
+            if let Some(i) = self.pick.take() {
+                did.push(ChainDid::Picked(i));
+            }
+        }
+        did
+    }
+
     /// The displacement (m) the pointer at `at` holds mass i at, within reach.
     fn dragged_to(&self, i: usize, at: Point) -> f64 {
         (at.0 - (i + 1) as f64 * SPACING).clamp(-MAX_SWING, MAX_SWING) / self.gain
@@ -157,7 +260,8 @@ impl ChainView {
             ui.set_max_width(320.0);
             crate::rich::label(ui, tip, false);
         });
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The chain of masses, moving"));
+        let name = self.name;
+        response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, name));
         let n = self.n();
         self.centers = (0..n)
             .map(|i| (i + 1) as f64 * SPACING + self.gain * state.x.get(i).copied().unwrap_or(0.0))
@@ -167,6 +271,12 @@ impl ChainView {
         let pressed = ui
             .input(|i| i.pointer.press_origin())
             .or(response.interact_pointer_pos());
+        if self.grips.is_some() {
+            self.place_spots(state.ground);
+            let did = self.grip_hand(&response, pressed.map(from), response.interact_pointer_pos().map(from));
+            self.paint(ui, rect, state, paint);
+            return did;
+        }
         if response.drag_started()
             && let Some(at) = pressed.map(from)
             && let Some(i) = self.mass_at(at)
@@ -224,12 +334,19 @@ impl ChainView {
         let n = self.n();
         let rest_gap = SPACING - MASS_WIDTH;
         let mut right_prev = wall;
+        let outline = paint.structure;
+        let watched_color = self.grips.map_or(outline, |g| g.edge);
         for (i, center) in self.centers.iter().enumerate().take(n) {
             let xr = (i + 1) as f64 * SPACING;
             line(&[(xr, -0.5), (xr, -0.42)], Stroke::new(1.0, paint.grey));
             let left = center - MASS_WIDTH / 2.0;
             let gap = if i > 0 { rest_gap } else { SPACING - MASS_WIDTH / 2.0 };
-            line(&spring(right_prev, left, SPRING_Y, 6, 0.05), structure);
+            let coil = if self.watched == Some(Watched::Spring(i)) {
+                Stroke::new(4.0, watched_color)
+            } else {
+                structure
+            };
+            line(&spring(right_prev, left, SPRING_Y, 6, 0.05), coil);
             for piece in dashpot(right_prev, left, DAMPER_Y, gap, 0.045) {
                 line(&piece, structure);
             }
@@ -253,13 +370,12 @@ impl ChainView {
                 ];
                 painter.extend(Shape::dashed_line(&corners, Stroke::new(2.5, fill), 6.0, 4.0));
             } else {
-                painter.rect(
-                    r,
-                    0.0,
-                    fill,
-                    Stroke::new(1.5, paint.structure),
-                    egui::StrokeKind::Middle,
-                );
+                let edge = if self.watched == Some(Watched::Mass(i)) {
+                    Stroke::new(4.0, watched_color)
+                } else {
+                    Stroke::new(1.5, paint.structure)
+                };
+                painter.rect(r, 0.0, fill, edge, egui::StrokeKind::Middle);
             }
             let name = if n == 1 { "m".to_string() } else { format!("m{}", i + 1) };
             crate::shown::record("label", &name);
@@ -270,6 +386,12 @@ impl ChainView {
                 font.clone(),
                 if hollow { paint.structure } else { text_on(fill) },
             );
+        }
+        if let Some(g) = self.grips {
+            let px = f64::from(to((1.0, 0.0)).x - to((0.0, 0.0)).x);
+            for (_, _, at) in &self.spots {
+                painter.circle(to(*at), (GRIP_R * px) as f32, g.fill, Stroke::new(2.0, g.edge));
+            }
         }
         let (f, target) = (state.force, state.target);
         if f.abs() > 1e-12 && state.force_scale > 0.0 && target < n {

@@ -36,9 +36,11 @@ from ..core.random_vibration import Input, Quantity
 from ..core.stepping import FRAME_BUDGET, Budget
 from ..course.random_trials import (
     AMPLITUDE_TIP,
+    BAND_TIP,
     CHAIN_TIP,
     CUMULATIVE_TIP,
     INPUT_TIP,
+    MILES_TIP,
     NOTES_HTML,
     OPENING,
     PEAKS_TIP,
@@ -89,15 +91,6 @@ GRIPS = {
     "stiffness": Grip("stiffness", 0.01, 1e9, per=0.3),
     "damping": Grip("damping", 0.0, 1e7, per=0.3, zero_below=0.002),
 }
-BAND_TIP = (
-    "<p>An edge of the input's band. Drag it to narrow or widen the band: the boxes follow, and the counting "
-    "starts again. Drag the top past the modes to see the mass line, or in round one mode to see Miles' equation "
-    "overestimate.</p>"
-)
-MILES_TIP = (
-    "<p>Each mode in the band as a single-degree-of-freedom system under the input at its frequency: its Q = 1/2ζ, "
-    "and the RMS Miles' equation gives it. Their SRSS is the Miles estimate.</p>"
-)
 
 
 class RandomVibrationPage(QtWidgets.QWidget, LivePage):

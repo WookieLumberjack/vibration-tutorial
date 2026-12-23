@@ -1075,3 +1075,57 @@ Past the run bar's names listed under the Single oscillator, the texts differ on
 - **The waterfall's major step** can differ near a threshold: pyqtgraph's rule takes the plot's width, and the
   egui's is a few px narrower (in the oil whirl state, 100 Hz against the Python's 50 Hz).
 
+
+## Random vibration (`random_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (Base shake, Force on
+the last mass, Coarse lines, Narrow band on mode 2, The largest peak), on all 4 tabs, in Light, and in Dark for the
+first two. Past the controls' and plots' names, which the check reads only on the egui side, and the numbers the run
+draws (below), the texts match: the chain's note (its modes, the input's RMS), the analyzer's note (the lines'
+spacing, how many across the narrowest peak, a block's length and when one is added), the readout's exact RMS and the
+scatter a run that long allows, the PSD's note, the Statistics table's Gaussian and Rice column, Davenport's and
+Vanmarcke's largest values, and the Miles table and note. The chain and its handles, the watched mass outlined, the
+response against ±σ and ±3σ, the RMS settling inside its scatter, the input's band, the response PSD against
+H G Hᴴ, the cumulative RMS against Miles', and the two histograms against the Gaussian and Rice match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The chain: Masses (the course's chain), Element (the last mass's at first), Its mass m, Its spring k, Its damper c; the chain's note | the same | ported |
+| The input: Input, Level, From, To, On mass (a force on one mass only) | the same | ported |
+| The response: Watch, Of (a mass, or a spring for its force), Welch's block; the analyzer's note | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (5 s of run past a change) | the same | ported |
+
+### The center
+
+| Python | egui | Status |
+|---|---|---|
+| The chain, shaken: the base moving under it, a force's arrow and size; a handle on each mass's corner, spring and damper, dragged to change m, k and c as it runs; a press on a mass picks it; the watched mass or spring outlined | the same (`chain_drawn::ChainView` with `grips`) | ported |
+| Speed, the clock | the same, beside the response | ported |
+| The response: the last stretch of the run, ±σ dashed and ±3σ dotted of the exact RMS, the changes marked | the same | ported |
+| The readout | the same | ported |
+| RMS so far: the run's against the exact, inside the scatter a run that long allows | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| PSD: the input's PSD, its band's edges dragged; the response PSD, Welch's estimate so far against H G Hᴴ, the modes marked; the cumulative RMS, exact and estimated, against Miles'; the note | the same | ported |
+| Statistics: the amplitude histogram against the Gaussian; the peaks' against Rice; the table (time beyond 1, 2, 3σ, skewness, kurtosis, the rates, α); Largest value over; the largest values' note | the same | ported |
+| Miles: the table (mode, fn, ζ, Q, the input there, its RMS); the note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: eleven problems, one of them a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The knots** are the port's own generator's (`practice::Rng`), not NumPy's: the run's RMS, its histograms, its
+  rates, its largest value and a force's size read the same as the Python's on average, not draw by draw.
+- **The chain's scale bar**: the Python fits it a little each frame it draws, the check draws the egui page once, so
+  the bar can read differently there (11.4 µm against 7.08 µm at the opening). Run live, the two fit alike.
+- **The response's and RMS's axes** read mg where the Python's read g: pyqtgraph keeps the prefix it had before
+  the page relabels the axis, so the Python's prefix lags the range; its Cumulative RMS reads mg as the port's does.
+- **The band's edges' handles** are ◀▶ near their top, as Vibration isolation's, not pyqtgraph's diamonds.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
+- **The speed and the clock** sit above the response, as on Signals & spectra, not in the window's run bar.

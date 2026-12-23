@@ -1,0 +1,361 @@
+{
+  "about": "Random vibration's Things to try, tips and practice problems' names (course/random_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Base shake",
+      "note": "The base shaken flat at 0.01 g²/Hz across the chain's modes, the last mass's acceleration: watch the RMS settle toward the exact one, and the estimate's peaks rise out of the scatter, one per mode. On the Miles tab, Miles' equation, mode by mode, is within a few percent of the exact RMS.",
+      "kind": "BASE",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "ACCELERATION",
+      "index": -1,
+      "block": null,
+      "stretch": 60.0,
+      "speed": 1.0,
+      "tab": 0,
+      "band": null,
+      "block_scale": 1.0,
+      "settled": true,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Force on the last mass",
+      "note": "A random force on the last mass, its own acceleration: above the modes the estimate stays up, the force over the mass, <m>F/m</m> (the mass line), not a resonance, and Miles' equation misses it: the wider the band, the more.",
+      "kind": "FORCE_ONE",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "ACCELERATION",
+      "index": -1,
+      "block": null,
+      "stretch": 60.0,
+      "speed": 1.0,
+      "tab": 2,
+      "band": null,
+      "block_scale": 1.0,
+      "settled": true,
+      "predict": {
+        "prompt": "A random force on the last mass, its own acceleration measured. Does Miles' equation, mode by mode, get its RMS right?",
+        "choices": [
+          "Yes, within a few percent",
+          "No: it misses what the force does above the modes",
+          "It overestimates, counting the peaks twice"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Miles' equation counts each mode's peak. Pushed and measured at the same mass, the acceleration above the modes is <m>F/m</m>, the mass line, which no peak includes.",
+          "",
+          "Each peak is counted once. What it leaves out is the mass line above the modes, so it comes out low."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Forces on every mass",
+      "note": "Independent forces on every mass (wind, say), the last mass's displacement: mode 1, the most flexible, is almost all of it. The cumulative RMS steps up once, at mode 1.",
+      "kind": "FORCE_ALL",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "DISPLACEMENT",
+      "index": -1,
+      "block": null,
+      "stretch": 60.0,
+      "speed": 1.0,
+      "tab": 0,
+      "band": null,
+      "block_scale": 1.0,
+      "settled": true,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "The base spring's force",
+      "note": "Spring 1, which carries the whole chain off the base: the force a fatigue check would need. Its RMS is almost all mode 1.",
+      "kind": "BASE",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "SPRING",
+      "index": 0,
+      "block": null,
+      "stretch": 60.0,
+      "speed": 1.0,
+      "tab": 0,
+      "band": null,
+      "block_scale": 1.0,
+      "settled": true,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Coarse lines",
+      "note": "Blocks a sixteenth as long, at 20 times the speed: the lines are coarser than mode 1's peak, which comes out low and wide (the window smears it). The RMS, the area, is still right.",
+      "kind": "BASE",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "ACCELERATION",
+      "index": -1,
+      "block": null,
+      "stretch": 60.0,
+      "speed": 20.0,
+      "tab": 0,
+      "band": null,
+      "block_scale": 0.0625,
+      "settled": true,
+      "predict": {
+        "prompt": "Welch's blocks cut to a sixteenth, so the lines are coarser than mode 1's peak. What happens to the estimated peak, and to the RMS?",
+        "choices": [
+          "Neither changes",
+          "The peak comes out high, the RMS low",
+          "Both come out low",
+          "The peak comes out low; the RMS is still right"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Lines coarser than the peak can't resolve it: the window smears it, low and wide.",
+          "Smearing lowers and widens a peak; it doesn't raise it. And it keeps the area, so the RMS holds.",
+          "Smearing spreads the peak's area over its neighbors but keeps it: the RMS, the area's root, holds.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Narrow band on mode 2",
+      "note": "Only ±10 % round mode 2: one peak, its skirts cut off. Miles' equation, which counts the whole of a mode's peak, now overestimates.",
+      "kind": "BASE",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "ACCELERATION",
+      "index": -1,
+      "block": null,
+      "stretch": 60.0,
+      "speed": 1.0,
+      "tab": 2,
+      "band": [
+        0.9,
+        1.1
+      ],
+      "block_scale": 1.0,
+      "settled": true,
+      "predict": {
+        "prompt": "Only ±10 % round mode 2 is shaken: one peak, its skirts cut off. How does Miles' equation's RMS compare with the exact one?",
+        "choices": [
+          "About right",
+          "Too low",
+          "Too high"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Miles' equation assumes a flat input across the whole peak, skirts and all. Cut to ±10 %, the skirts get little, so it counts response that isn't there.",
+          "It counts the whole peak, skirts included, but the input reaches only its middle: it errs high.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "One mode: Rayleigh peaks",
+      "note": "The base shaken only round mode 1, the last mass's displacement: one mode, a narrow band. On the Statistics tab, <m>α<sub>i</sub></m> comes near 1, one peak a cycle, and the peaks' heights fill in Rayleigh's distribution, none below zero.",
+      "kind": "BASE",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "DISPLACEMENT",
+      "index": -1,
+      "block": null,
+      "stretch": 60.0,
+      "speed": 20.0,
+      "tab": 1,
+      "band": [
+        0.15,
+        0.55
+      ],
+      "block_scale": 1.0,
+      "settled": true,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "The largest peak",
+      "note": "Ten-minute stretches, at 100 times the speed: each one's largest value, against Davenport's and Vanmarcke's. Then try ten seconds: a stretch sixty times shorter loses only about a third of its largest peak. <m>3σ</m> isn't a maximum.",
+      "kind": "BASE",
+      "level": null,
+      "f_lo": null,
+      "f_hi": null,
+      "mass": -1,
+      "quantity": "ACCELERATION",
+      "index": -1,
+      "block": null,
+      "stretch": 600.0,
+      "speed": 100.0,
+      "tab": 1,
+      "band": null,
+      "block_scale": 1.0,
+      "settled": true,
+      "predict": {
+        "prompt": "Each stretch's largest value is averaged. With stretches of ten minutes instead of ten seconds, sixty times as long, what happens to it?",
+        "choices": [
+          "It grows a little",
+          "It stays the same",
+          "It grows about √60 times",
+          "It grows sixty times"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "A longer stretch has more cycles, and more chances of a rare large value: it grows, as <m>√(2 ln ν<sub>0</sub>T)</m>.",
+          "The largest value grows only as <m>√(2 ln ν<sub>0</sub>T)</m>: sixty times the time, about a third more.",
+          "<m>σ</m> doesn't change with the stretch, only the chance of a rare peak, which grows slowly."
+        ],
+        "order": [
+          1,
+          3,
+          0,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "kind": "<p><b>Force on one mass</b> or <b>on every mass</b> (independent forces, each with the PSD), or the <b>base's acceleration</b>, as a shaker table or a vehicle's floor drives it: the base moves, and the chain with it.</p>",
+    "level": "<p>The input's power spectral density across its band: its mean square per hertz. A force's in N²/Hz, the base's in g²/Hz, as test specifications give it. Its RMS is about √(level × bandwidth).</p>",
+    "band": "<p>The band the input covers, its edges falling 48 dB an octave outside it. A shaken base's starts above 0 Hz: a table can't hold a steady acceleration, and its base would wander off.</p>",
+    "mass": "<p>The mass the force acts on.</p>",
+    "quantity": "<p>The response watched: a mass's displacement (relative to the base), its acceleration (absolute, in g), or a spring's force (spring 1 ties m1 to the base). Changing it starts the counting again; the chain carries on.</p>",
+    "index": "<p>Which mass, or which spring.</p>",
+    "block": "<p>Welch's block: its length sets the lines' spacing, f<sub>s</sub>/block. Long blocks resolve the peaks but take long to fill; short ones average more in the same time. Changing it empties the average.</p>",
+    "element": "<p>The element whose mass, spring and damper the boxes show. Click a mass, spring or damper on the chain to pick it, or drag its handle there: the chain carries on from where it is.</p>",
+    "element_m": "<p>The picked mass, changed as the chain runs: a heavier one keeps its momentum.</p>",
+    "element_k": "<p>The picked spring (spring 1 to the base), changed as the chain runs: its stretch is kept.</p>",
+    "element_c": "<p>The picked damper, changed as the chain runs.</p>",
+    "stretch": "<p>How long a stretch to ask the largest value of: each whole stretch's largest is kept, and their mean compared with Davenport's and Vanmarcke's expected largest peak.</p>",
+    "chain": "<p>The chain, shaken as it runs (magnified: the bar underneath is to scale). The base moves with a base input; a force's arrow shows it as it acts.</p><p><b>Change it as it runs:</b> drag the handle on a mass (heavier up), on a spring (stiffer up) or on a damper (more damping up). The motion carries on from where it is, and the counting starts again: it's another chain now.</p>",
+    "time": "<p>The response as it runs, with ±1σ and ±3σ of the exact RMS. A dashed line marks a change.</p>",
+    "rms": "<p>The RMS so far, against the exact one from H G Hᴴ: it settles toward it, inside the band a record that long is expected to scatter by, 1/(2√(BT)) (B the response's bandwidth, T the time counted).</p>",
+    "input": "<p>The input's PSD: flat across its band, its edges dragged on the plot below.</p>",
+    "psd": "<p>The response's power spectral density: exact, G<sub>y</sub> = H G<sub>u</sub> H<sup>H</sup>, and Welch's estimate from the run so far, a block added each time one fills. Each mode is a peak; the dotted lines mark them. Drag the band's edges here.</p>",
+    "cumulative": "<p>The RMS up to f, √∫<sub>0</sub><sup>f</sup> G df: each mode a step, its height its share. Exact and estimated, beside Miles' estimate (the modes together) and the run's own RMS.</p>",
+    "amplitude": "<p>How the response's values fall, over σ (the exact RMS), against the Gaussian: a linear system's response to a Gaussian input is Gaussian.</p>",
+    "peaks": "<p>The heights of the response's peaks (its local maxima), over σ, against Rice's distribution for its irregularity α = ν₀/ν<sub>p</sub>: Rayleigh for a narrow band (α = 1: one peak a cycle, all above zero), toward Gaussian for a broad one (many small wiggles, some below zero).</p>",
+    "band_edge": "<p>An edge of the input's band. Drag it to narrow or widen the band: the boxes follow, and the counting starts again. Drag the top past the modes to see the mass line, or in round one mode to see Miles' equation overestimate.</p>",
+    "miles": "<p>Each mode in the band as a single-degree-of-freedom system under the input at its frequency: its Q = 1/2ζ, and the RMS Miles' equation gives it. Their SRSS is the Miles estimate.</p>"
+  },
+  "problems": [
+    {
+      "key": "grms",
+      "title": "A test's Grms",
+      "hint": "See <a href=\"page:random_page#psd\">Random vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "miles-base",
+      "title": "Miles' equation",
+      "hint": "See <a href=\"page:random_page#miles\">Miles' equation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "miles-force",
+      "title": "Miles' equation for a force",
+      "hint": "See <a href=\"page:random_page#miles\">Miles' equation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "crossings",
+      "title": "Crossing a level",
+      "hint": "See <a href=\"page:random_page#statistics\">How often, how high</a>.",
+      "figure": ""
+    },
+    {
+      "key": "davenport",
+      "title": "The largest peak",
+      "hint": "See <a href=\"page:random_page#statistics\">How often, how high</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lines",
+      "title": "Lines across a peak",
+      "hint": "See <a href=\"page:random_page#welch\">Estimating it from a record</a>.",
+      "figure": ""
+    },
+    {
+      "key": "double-damping",
+      "title": "Predict: twice the damping",
+      "hint": "See <a href=\"page:random_page#miles\">Miles' equation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "longer-record",
+      "title": "Predict: a longer record",
+      "hint": "See <a href=\"page:random_page#statistics\">How often, how high</a>.",
+      "figure": ""
+    },
+    {
+      "key": "coarse-lines",
+      "title": "Predict: coarse lines",
+      "hint": "See <a href=\"page:random_page#welch\">Estimating it from a record</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mass-line",
+      "title": "Predict: a wider band",
+      "hint": "See <a href=\"page:random_page#miles\">Miles' equation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "welch-spec",
+      "title": "Spec: a block",
+      "hint": "See <a href=\"page:random_page#welch\">Estimating it from a record</a>.",
+      "figure": ""
+    }
+  ]
+}

@@ -226,9 +226,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("signals_page", "alias")));
-    h.get_by_label("Next").click(); // Random vibration, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("signals_page", "alias")));
+    assert_eq!(h.state_mut().practice().at(), Some(("random_page", "grms")));
+    h.get_by_label("Next").click(); // Gyroscope, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("random_page", "grms")));
 }
 
 #[test]

@@ -549,6 +549,7 @@ impl SimPage {
                 }
                 ChainDid::Dragged(i, x) => self.drag_mass(i, x),
                 ChainDid::LetGo(_) => self.running = true,
+                _ => {} // no grips on this chain
             }
         }
     }
