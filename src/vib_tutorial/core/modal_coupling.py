@@ -283,6 +283,9 @@ def _zetas(M: np.ndarray, C: np.ndarray, K: np.ndarray, w2: np.ndarray) -> list[
     return out
 
 
+ROUND_OFF = 1e-9  # a relative frequency error below this is round-off: the 2-DOF model is exact there
+
+
 @dataclass(frozen=True)
 class CoupledComparison:
     """One 2-DOF mode against the chain's mode it stands for."""
@@ -297,7 +300,11 @@ class CoupledComparison:
 
     @property
     def error(self) -> float | None:
-        return (self.fn - self.fn_full) / self.fn_full if self.fn_full > 0 else None
+        """The 2-DOF frequency's relative error; 0 within `ROUND_OFF` (the model is the chain there)."""
+        if self.fn_full <= 0:
+            return None
+        err = (self.fn - self.fn_full) / self.fn_full
+        return 0.0 if abs(err) < ROUND_OFF else err
 
     @property
     def zeta_error(self) -> float | None:
@@ -400,7 +407,9 @@ def sweep(model: CoupledModel, kind: str, points: int = 241) -> Sweep:
     else:
         x_now = model.mass_ratio
         lo, hi = min(0.005, x_now / 2), max(2.0, 2 * x_now)
-    x = np.unique(np.concatenate([np.geomspace(lo, hi, points), [x_now]]))
+    grid = np.geomspace(lo, hi, points)
+    # x_now joins the grid, unless a point is already on it (to round-off, which differs between machines)
+    x = grid if np.any(np.abs(grid / x_now - 1) < ROUND_OFF) else np.sort(np.append(grid, x_now))
     scale = (x / x_now) ** 2 if kind == "frequency" else x / x_now
     B = slice(model.split, model.system.n)
     fa, fb, two, full = [], [], [], []

@@ -9,6 +9,7 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 use vib_models::bases_trials::BasesTrial;
+use vib_models::coupling_views::CouplingTrial;
 use vib_models::deriving_trials::DerivingTrial;
 use vib_models::forcing_trials::{self, ForcingTrial};
 use vib_models::frf_views::FrfTrial;
@@ -207,6 +208,14 @@ fn frf_plain(t: &FrfTrial) -> Value {
     })
 }
 
+fn coupling_plain(t: &CouplingTrial) -> Value {
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "split": t.split, "mode_a": t.mode_a,
+        "mode_b": t.mode_b, "a_mass": t.a_mass, "residual": t.residual, "sweep": t.sweep,
+        "frf_point": t.frf_point, "tab": t.tab,
+    })
+}
+
 fn mounts_plain(t: &MountsTrial) -> Value {
     let start = |s: Option<mounts_trials::Start>| match s {
         None => Value::Null,
@@ -344,6 +353,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
     asks_and_marks(&vib_models::sim_problems::PROBLEMS, "sim_problems", sim_plain);
     asks_and_marks(&vib_models::frf_problems::PROBLEMS, "frf_problems", frf_plain);
     asks_and_marks(&vib_models::mounts_problems::PROBLEMS, "mounts_problems", mounts_plain);
+    asks_and_marks(
+        &vib_models::coupling_problems::PROBLEMS,
+        "coupling_problems",
+        coupling_plain,
+    );
 }
 
 #[test]
@@ -360,6 +374,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::sim_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::frf_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::mounts_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::coupling_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
