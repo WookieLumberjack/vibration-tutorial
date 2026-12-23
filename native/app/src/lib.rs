@@ -13,6 +13,7 @@ pub mod bases_page;
 pub mod chain_drawn;
 pub mod challenge;
 pub mod controls;
+pub mod coupling_page;
 pub mod data;
 pub mod deriving_drawn;
 pub mod deriving_page;

@@ -25,7 +25,16 @@ from PySide6 import QtCore, QtWidgets
 from ..core import ChainSystem, ModalResult, modal_analysis
 from ..core.modal_coupling import A_MASS_NAMES, A_MASSES, FRF_POINTS, SWEEPS, CoupledModel
 from ..course.coupling_matrices import matrices_html
-from ..course.coupling_trials import NOTES_HTML, PROBLEMS, TRIALS
+from ..course.coupling_trials import (
+    FRF_POINT_NAMES,
+    HEADER_TIPS,
+    HEADERS,
+    NOTES_HTML,
+    PROBLEMS,
+    SWEEP_NAMES,
+    TIPS,
+    TRIALS,
+)
 from ..course.style import colors, paint, role, text_on
 from ..view_models import coupling as v
 from ..view_models.coupling import (
@@ -54,46 +63,6 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "TAB_SHAPES", "TRIALS", "CouplingTrial", "M
 
 DASH = QtCore.Qt.PenStyle.DashLine
 DOT = QtCore.Qt.PenStyle.DotLine
-SPLIT_TIP = (
-    "<p>Split the chain after this mass. <b>A</b> is the masses up to it, on the ground as "
-    "before. <b>B</b> is the rest; the spring and damper that joined it to A are tied to the "
-    "ground instead.</p>"
-    "<p>Each is solved on its own, one mode of each becomes a single-DOF oscillator, and the two "
-    "oscillators are joined again, B's on A's.</p>"
-)
-A_MASS_TIP = (
-    "<p>The mass of A's oscillator.</p>"
-    "<p><b>Modal mass at the interface</b>, 1/φ<sub>tip</sub>² (φ mass-normalized): the mass of "
-    "A's mode as its tip feels it. B is joined to A at A's tip, so this is the right one.</p>"
-    "<p><b>Effective mass (base)</b>, Γ² with Γ = φᵀM1: the mass of A's mode as a shaking ground "
-    "feels it. Right for B, which is joined at its base, but not for A. Choose it to see the "
-    "difference.</p>"
-)
-RESIDUAL_TIP = (
-    "<p>B's mass that is not in its chosen mode, m<sub>B</sub> − m<sub>eff</sub>, belongs to its "
-    "other modes. Well below their frequencies they move rigidly with B's base, which is A's "
-    "tip, so this mass rides on A's oscillator.</p>"
-    "<p>With it (and the modal mass at the interface), the 2-DOF model is a Rayleigh–Ritz model "
-    "of the chain, so its frequencies can only be too high.</p>"
-)
-SWEEP_TIP = (
-    "<p><b>B's frequency:</b> B's springs are scaled so that f<sub>B</sub>/f<sub>A</sub> runs "
-    "across the plot while the mass ratio μ stays as it is.</p>"
-    "<p><b>Mass ratio:</b> all of B (masses and springs) is scaled so that μ runs across the plot "
-    "while f<sub>B</sub> stays as it is.</p>"
-    "<p>B's dampers are scaled with it, so its damping ratios stay the same.</p>"
-)
-SWEEP_NAMES = {"frequency": "B's frequency over A's", "mass": "Mass ratio μ (B's over A's)"}  # plain text: a combo's
-FRF_POINT_TIP = (
-    "<p>Where the force is applied and the response read (a drive-point FRF).</p>"
-    "<p><b>A's tip (the interface):</b> the 2-DOF model's u<sub>a</sub>.</p>"
-    "<p><b>B's tip (the free end):</b> where a force is usually applied. The 2-DOF model gives it as "
-    "u<sub>a</sub> + Γφ<sub>tip</sub>(u<sub>b</sub> − u<sub>a</sub>): B moving with its base plus its "
-    "mode relative to it (the shapes on the Mode shapes tab).</p>"
-    "<p>Both views also show A and B on their own, each at its own tip: A with B removed, B with A "
-    "removed and its base on the ground. Their peaks are the modes the oscillators stand for.</p>"
-)
-FRF_POINT_NAMES = {"interface": "A's tip (the interface)", "free": "B's tip (the free end)"}
 
 
 def sub_color(name: str) -> str:
@@ -198,26 +167,8 @@ class CouplingSchematic(pg.PlotWidget):
 class SubsystemTable(QtWidgets.QTableWidget):
     """The modes of A and of B on their own, with the masses a joint would feel. A click couples that mode."""
 
-    HEADERS = [
-        "Mode",
-        "fₙ [Hz]",
-        "ζ modal",
-        "Effective\nmass [kg]",
-        "Share of\nits mass",
-        "Modal mass at\ninterface [kg]",
-    ]
-    TIPS = [
-        "Mode r of A (grounded, tip free) or of B (its first spring and damper tied to ground). "
-        "Click a row to couple that mode.",
-        "Natural frequency of the subsystem on its own: Kφ = ω²Mφ",
-        "Modal damping ratio φᵀCφ / (2ω), φ mass-normalized: the damping of the equivalent oscillator",
-        "Γ² with Γ = φᵀM1: the mass of this mode that a motion of the subsystem's base (the ground) "
-        "feels. They add up to the subsystem's mass. For B, whose base is A's tip, this is the mass "
-        "of its oscillator.",
-        "Effective mass as a fraction of the subsystem's total mass",
-        "1/φ_tip² for A: the mass of this mode that A's tip feels, as for a vibration absorber's "
-        "primary. B is joined to A at A's tip, so this is the mass of A's oscillator (by default).",
-    ]
+    HEADERS = HEADERS["subsystems"]
+    TIPS = HEADER_TIPS["subsystems"]
 
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(0, len(self.HEADERS), parent)
@@ -244,10 +195,10 @@ class VeeringPlot(QtWidgets.QWidget):
         self.kind.setAccessibleName("Sweep")
         for k in SWEEPS:
             self.kind.addItem(SWEEP_NAMES[k], k)
-        self.kind.setToolTip(SWEEP_TIP)
+        self.kind.setToolTip(TIPS["sweep"])
         top = QtWidgets.QHBoxLayout()
         label = QtWidgets.QLabel("Sweep:")
-        label.setToolTip(SWEEP_TIP)
+        label.setToolTip(TIPS["sweep"])
         top.addWidget(label)
         top.addWidget(self.kind)
         top.addStretch(1)
@@ -385,10 +336,10 @@ class DrivePointFrf(QtWidgets.QWidget):
         self.point.setAccessibleName("Force and response at")
         for p in FRF_POINTS:
             self.point.addItem(FRF_POINT_NAMES[p], p)
-        self.point.setToolTip(FRF_POINT_TIP)
+        self.point.setToolTip(TIPS["frf_point"])
         top = QtWidgets.QHBoxLayout()
         label = QtWidgets.QLabel("Force and response at:")
-        label.setToolTip(FRF_POINT_TIP)
+        label.setToolTip(TIPS["frf_point"])
         top.addWidget(label)
         top.addWidget(self.point)
         top.addStretch(1)
@@ -438,8 +389,7 @@ class ModalCouplingPage(QtWidgets.QWidget):
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Each loads a chain into the Simulation page and splits and couples it to "
-            "show one idea from the Theory tab.</p>",
+            TIPS["trials"],
             predictions=[t.predict for t in TRIALS],
         )
         self.trials.picked.connect(self.load_trial)
@@ -449,7 +399,7 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.dof = chain_page.dof_box(self)
         form.addRow("Number of masses:", self.dof)
         splits = QtWidgets.QWidget()
-        splits.setToolTip(SPLIT_TIP)
+        splits.setToolTip(TIPS["split"])
         self.split_row = QtWidgets.QHBoxLayout(splits)
         self.split_row.setContentsMargins(0, 0, 0, 0)
         self.split_row.setSpacing(3)
@@ -458,15 +408,13 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.split_group.idClicked.connect(self._on_split)
         self.split_buttons: list[QtWidgets.QPushButton] = []
         split_label = QtWidgets.QLabel("Split after:")
-        split_label.setToolTip(SPLIT_TIP)
+        split_label.setToolTip(TIPS["split"])
         form.addRow(split_label, splits)
         self.mode_a = QtWidgets.QComboBox()
         self.mode_b = QtWidgets.QComboBox()
         for s, combo in enumerate((self.mode_a, self.mode_b)):
             combo.setAccessibleName(f"{'AB'[s]}'s mode")
-            combo.setToolTip(
-                "The mode of this subsystem that becomes its oscillator. Or click its row in the table below."
-            )
+            combo.setToolTip(TIPS["mode"])
             combo.activated.connect(weak.slot(self, lambda self, i, s=s: self._on_mode(s, i)))
         self.mode_labels = [QtWidgets.QLabel(), QtWidgets.QLabel()]
         form.addRow(self.mode_labels[0], self.mode_a)
@@ -475,13 +423,13 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.a_mass.setAccessibleName("Mass of A's oscillator")
         for key in A_MASSES:
             self.a_mass.addItem(A_MASS_NAMES[key][0].upper() + A_MASS_NAMES[key][1:], key)
-        self.a_mass.setToolTip(A_MASS_TIP)
+        self.a_mass.setToolTip(TIPS["a_mass"])
         a_mass_label = QtWidgets.QLabel("Mass of A's oscillator:")
-        a_mass_label.setToolTip(A_MASS_TIP)
+        a_mass_label.setToolTip(TIPS["a_mass"])
         form.addRow(a_mass_label, self.a_mass)
         self.residual = QtWidgets.QCheckBox("Add B's residual mass to A")
         self.residual.setChecked(True)
-        self.residual.setToolTip(RESIDUAL_TIP)
+        self.residual.setToolTip(TIPS["residual"])
         form.addRow(self.residual)
         link = chain_page.edit_link(
             self, "Masses, springs and dampers are edited on the <a href='#sim'>Simulation page</a>."
@@ -494,38 +442,9 @@ class ModalCouplingPage(QtWidgets.QWidget):
         self.sub_table = SubsystemTable()
         self.sub_table.cellClicked.connect(self._on_sub_row)
         self.osc_title = QtWidgets.QLabel("<b>Equivalent oscillators</b>")
-        self.osc_table = setup_table(
-            QtWidgets.QTableWidget(),
-            ["Oscillator", "m [kg]", "k [N/m]", "c [N·s/m]", "fₙ [Hz]", "ζ"],
-            [
-                "The mode each oscillator stands for",
-                "<p>m<sub>a</sub>: A's modal mass at the interface (or its effective mass), plus B's residual "
-                "mass if added. m<sub>b</sub>: B's effective mass.</p>",
-                "k = m ω²: the oscillator keeps its mode's natural frequency",
-                "c = m φᵀCφ = 2ζωm: the oscillator keeps its mode's modal damping ratio",
-                "Natural frequency of the oscillator on its own (without the residual mass)",
-                "Damping ratio of the oscillator on its own",
-            ],
-        )
+        self.osc_table = setup_table(QtWidgets.QTableWidget(), HEADERS["oscillators"], HEADER_TIPS["oscillators"])
         self.result_title = QtWidgets.QLabel("<b>Coupled: the 2-DOF model against the whole chain</b>")
-        self.result_table = setup_table(
-            QtWidgets.QTableWidget(),
-            ["2-DOF\nmode", "fₙ 2-DOF\n[Hz]", "ζ 2-DOF", "Chain\nmode", "fₙ chain\n[Hz]", "ζ chain", "Error", "MAC"],
-            [
-                "<p>Mode of the 2-DOF model (ground – k<sub>a</sub> – m<sub>a</sub> – k<sub>b</sub> – m<sub>b</sub>)</p>",
-                "Natural frequency of the 2-DOF model",
-                "Exact damping ratio of the 2-DOF model (from its damped eigenvalues)",
-                "The chain's mode whose shape the 2-DOF mode matches best (each 2-DOF mode a different one)",
-                "Natural frequency of that mode of the whole chain",
-                "Exact damping ratio of that mode of the whole chain",
-                "<p>(f<sub>2-DOF</sub> − f<sub>chain</sub>) / f<sub>chain</sub>. With the modal mass at the "
-                "interface and the residual mass the 2-DOF model is a Rayleigh–Ritz model, so its mode 1 is "
-                "never below the chain's mode 1, nor its mode 2 below the chain's mode 2. Paired by shape with "
-                "higher chain modes, the error can be negative.</p>",
-                "Modal assurance criterion between the chain's mode and the 2-DOF mode drawn on the chain "
-                "(Mode shapes tab). Low: the two modes are too far apart for this pairing to mean much.",
-            ],
-        )
+        self.result_table = setup_table(QtWidgets.QTableWidget(), HEADERS["results"], HEADER_TIPS["results"])
         self.result_note = wrapped(muted=True)
         left = QtWidgets.QWidget()
         lv = QtWidgets.QVBoxLayout(left)
@@ -700,7 +619,7 @@ class ModalCouplingPage(QtWidgets.QWidget):
             b = QtWidgets.QPushButton(f"m{i + 1}")
             b.setCheckable(True)
             b.setMinimumWidth(10)
-            b.setToolTip(SPLIT_TIP)
+            b.setToolTip(TIPS["split"])
             self.split_group.addButton(b, i)
             self.split_row.addWidget(b, 1)
             self.split_buttons.append(b)

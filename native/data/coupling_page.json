@@ -1,0 +1,364 @@
+{
+  "about": "Modal coupling's Things to try, tips, tables' headers and practice problems' names (course/coupling_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [
+        1.0,
+        0.1
+      ],
+      "springs": [
+        400.0,
+        40.0
+      ],
+      "dampers": [
+        1.0,
+        0.0
+      ],
+      "name": "An absorber is already a 2-DOF model",
+      "note": "The Vibration absorber chain, split after m1: A is the machine, B the absorber, tuned to it with <m>μ</m> = 0.1. The 2-DOF model is the chain itself, so the errors are 0. The two modes sit <m>√0.1</m> ≈ 32% of <m>f<sub>A</sub></m> apart, one either side.",
+      "split": 1,
+      "mode_a": 0,
+      "mode_b": 0,
+      "a_mass": "tip",
+      "residual": true,
+      "sweep": "frequency",
+      "frf_point": "interface",
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Two equal halves",
+      "note": "The uniform chain split after m2. Both halves have the same mode 1, so <m>f<sub>B</sub> = f<sub>A</sub></m>, but <m>μ</m> = 1.27 is large: the modes are pushed far apart. The upper one is 4.9% too high, with a MAC of 0.96, because the halves' second modes aren't far off and are left out.",
+      "split": 2,
+      "mode_a": 0,
+      "mode_b": 0,
+      "a_mass": "tip",
+      "residual": true,
+      "sweep": "frequency",
+      "frf_point": "interface",
+      "tab": 0,
+      "predict": {
+        "prompt": "The uniform chain split after m2: both halves have the same mode 1 (f<sub>B</sub> = f<sub>A</sub>), but B is heavy (μ = 1.27). How far apart are the two coupled modes?",
+        "choices": [
+          "Close together, as under a light absorber",
+          "Far apart",
+          "At the same frequency"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "A close pair comes from a light B, μ small. Here B is the heavier half, μ = 1.27, and the splitting grows with √μ.",
+          "",
+          "Equal frequencies don't stay equal once coupled: the interface pushes them apart, the more the heavier B is."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        0.1,
+        0.1
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        40.0,
+        40.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        0.2,
+        0.2
+      ],
+      "name": "A light half, tuned",
+      "note": "m3 and m4 at 0.1 kg on 40 N/m springs: B is tuned to A with <m>μ</m> = 0.14, and the 2-DOF model is within 0.2% and 0.3%, both above the chain (the Rayleigh–Ritz bound). The Veering tab sweeps B's frequency: the two curves veer apart instead of crossing. Switch it to the mass ratio to see the splitting shrink as B gets lighter.",
+      "split": 2,
+      "mode_a": 0,
+      "mode_b": 0,
+      "a_mass": "tip",
+      "residual": true,
+      "sweep": "frequency",
+      "frf_point": "interface",
+      "tab": 0,
+      "predict": {
+        "prompt": "A light B (μ = 0.14) tuned to A. Where do the 2-DOF model's two frequencies fall against the chain's?",
+        "choices": [
+          "Below them",
+          "One either side",
+          "At or above them, within a fraction of a percent"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "The 2-DOF model holds the chain to two shapes, a Rayleigh–Ritz model: its frequencies can't fall below the true ones.",
+          "Both err high: holding the structure to fewer shapes (Rayleigh–Ritz) only stiffens it.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        0.1,
+        0.1
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        40.0,
+        40.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        0.2,
+        0.2
+      ],
+      "name": "The wrong mass for A",
+      "note": "The same light half, with A's oscillator given its effective mass instead of its modal mass at the interface. The errors grow to 2.9% and −2.2%: no longer Rayleigh–Ritz, so they can have either sign.",
+      "split": 2,
+      "mode_a": 0,
+      "mode_b": 0,
+      "a_mass": "effective",
+      "residual": true,
+      "sweep": "frequency",
+      "frf_point": "interface",
+      "tab": 0,
+      "predict": {
+        "prompt": "A's oscillator given its effective mass instead of its modal mass at the interface. What happens to the 2-DOF model's frequencies against the chain's?",
+        "choices": [
+          "Nothing: either mass will do",
+          "They stay upper bounds, just less close",
+          "Their errors grow, and can have either sign"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "The modal mass at the interface is what makes the oscillator A's mode. With the effective mass it's another model: 2.9 % and −2.2 % off.",
+          "The bound holds only for a Rayleigh–Ritz model. With the effective mass it's no longer one, and the errors take either sign.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "A mode left out (8 masses)",
+      "note": "Eight masses split after m6, A's mode 2 coupled with B's mode 1. The pair now stands for the chain's modes 2 and 3, but the lower is 14% too low with a MAC of 0.63: A's mode 1 moves the tip too and couples to B's just as much, but it is left out. The bound still holds by mode number: the 2-DOF mode 1 is above the chain's mode 1. The Mode shapes tab shows the mismatch.",
+      "split": 6,
+      "mode_a": 1,
+      "mode_b": 0,
+      "a_mass": "tip",
+      "residual": true,
+      "sweep": "frequency",
+      "frf_point": "interface",
+      "tab": 1,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "trials": "<p>Each loads a chain into the Simulation page and splits and couples it to show one idea from the Theory tab.</p>",
+    "mode": "The mode of this subsystem that becomes its oscillator. Or click its row in the table below.",
+    "split": "<p>Split the chain after this mass. <b>A</b> is the masses up to it, on the ground as before. <b>B</b> is the rest; the spring and damper that joined it to A are tied to the ground instead.</p><p>Each is solved on its own, one mode of each becomes a single-DOF oscillator, and the two oscillators are joined again, B's on A's.</p>",
+    "a_mass": "<p>The mass of A's oscillator.</p><p><b>Modal mass at the interface</b>, 1/φ<sub>tip</sub>² (φ mass-normalized): the mass of A's mode as its tip feels it. B is joined to A at A's tip, so this is the right one.</p><p><b>Effective mass (base)</b>, Γ² with Γ = φᵀM1: the mass of A's mode as a shaking ground feels it. Right for B, which is joined at its base, but not for A. Choose it to see the difference.</p>",
+    "residual": "<p>B's mass that is not in its chosen mode, m<sub>B</sub> − m<sub>eff</sub>, belongs to its other modes. Well below their frequencies they move rigidly with B's base, which is A's tip, so this mass rides on A's oscillator.</p><p>With it (and the modal mass at the interface), the 2-DOF model is a Rayleigh–Ritz model of the chain, so its frequencies can only be too high.</p>",
+    "sweep": "<p><b>B's frequency:</b> B's springs are scaled so that f<sub>B</sub>/f<sub>A</sub> runs across the plot while the mass ratio μ stays as it is.</p><p><b>Mass ratio:</b> all of B (masses and springs) is scaled so that μ runs across the plot while f<sub>B</sub> stays as it is.</p><p>B's dampers are scaled with it, so its damping ratios stay the same.</p>",
+    "frf_point": "<p>Where the force is applied and the response read (a drive-point FRF).</p><p><b>A's tip (the interface):</b> the 2-DOF model's u<sub>a</sub>.</p><p><b>B's tip (the free end):</b> where a force is usually applied. The 2-DOF model gives it as u<sub>a</sub> + Γφ<sub>tip</sub>(u<sub>b</sub> − u<sub>a</sub>): B moving with its base plus its mode relative to it (the shapes on the Mode shapes tab).</p><p>Both views also show A and B on their own, each at its own tip: A with B removed, B with A removed and its base on the ground. Their peaks are the modes the oscillators stand for.</p>"
+  },
+  "headers": {
+    "subsystems": [
+      "Mode",
+      "fₙ [Hz]",
+      "ζ modal",
+      "Effective\nmass [kg]",
+      "Share of\nits mass",
+      "Modal mass at\ninterface [kg]"
+    ],
+    "oscillators": [
+      "Oscillator",
+      "m [kg]",
+      "k [N/m]",
+      "c [N·s/m]",
+      "fₙ [Hz]",
+      "ζ"
+    ],
+    "results": [
+      "2-DOF\nmode",
+      "fₙ 2-DOF\n[Hz]",
+      "ζ 2-DOF",
+      "Chain\nmode",
+      "fₙ chain\n[Hz]",
+      "ζ chain",
+      "Error",
+      "MAC"
+    ]
+  },
+  "header_tips": {
+    "subsystems": [
+      "Mode r of A (grounded, tip free) or of B (its first spring and damper tied to ground). Click a row to couple that mode.",
+      "Natural frequency of the subsystem on its own: Kφ = ω²Mφ",
+      "Modal damping ratio φᵀCφ / (2ω), φ mass-normalized: the damping of the equivalent oscillator",
+      "Γ² with Γ = φᵀM1: the mass of this mode that a motion of the subsystem's base (the ground) feels. They add up to the subsystem's mass. For B, whose base is A's tip, this is the mass of its oscillator.",
+      "Effective mass as a fraction of the subsystem's total mass",
+      "1/φ_tip² for A: the mass of this mode that A's tip feels, as for a vibration absorber's primary. B is joined to A at A's tip, so this is the mass of A's oscillator (by default)."
+    ],
+    "oscillators": [
+      "The mode each oscillator stands for",
+      "<p>m<sub>a</sub>: A's modal mass at the interface (or its effective mass), plus B's residual mass if added. m<sub>b</sub>: B's effective mass.</p>",
+      "k = m ω²: the oscillator keeps its mode's natural frequency",
+      "c = m φᵀCφ = 2ζωm: the oscillator keeps its mode's modal damping ratio",
+      "Natural frequency of the oscillator on its own (without the residual mass)",
+      "Damping ratio of the oscillator on its own"
+    ],
+    "results": [
+      "<p>Mode of the 2-DOF model (ground – k<sub>a</sub> – m<sub>a</sub> – k<sub>b</sub> – m<sub>b</sub>)</p>",
+      "Natural frequency of the 2-DOF model",
+      "Exact damping ratio of the 2-DOF model (from its damped eigenvalues)",
+      "The chain's mode whose shape the 2-DOF mode matches best (each 2-DOF mode a different one)",
+      "Natural frequency of that mode of the whole chain",
+      "Exact damping ratio of that mode of the whole chain",
+      "<p>(f<sub>2-DOF</sub> − f<sub>chain</sub>) / f<sub>chain</sub>. With the modal mass at the interface and the residual mass the 2-DOF model is a Rayleigh–Ritz model, so its mode 1 is never below the chain's mode 1, nor its mode 2 below the chain's mode 2. Paired by shape with higher chain modes, the error can be negative.</p>",
+      "Modal assurance criterion between the chain's mode and the 2-DOF mode drawn on the chain (Mode shapes tab). Low: the two modes are too far apart for this pairing to mean much."
+    ]
+  },
+  "sweeps": {
+    "frequency": "B's frequency over A's",
+    "mass": "Mass ratio μ (B's over A's)"
+  },
+  "points": {
+    "interface": "A's tip (the interface)",
+    "free": "B's tip (the free end)"
+  },
+  "problems": [
+    {
+      "key": "tip-mass",
+      "title": "A's modal mass at the interface",
+      "hint": "See <a href=\"page:coupling_page#a-modal-mass\">A: its modal mass at the interface</a>.",
+      "figure": ""
+    },
+    {
+      "key": "effective-mass",
+      "title": "B's effective mass",
+      "hint": "See <a href=\"page:coupling_page#effective-mass\">B: its effective mass</a>.",
+      "figure": ""
+    },
+    {
+      "key": "oscillator-stiffness",
+      "title": "An oscillator's spring",
+      "hint": "See <a href=\"page:coupling_page#masses\">Which mass?</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tuned-gap",
+      "title": "Split by tuning",
+      "hint": "See <a href=\"page:coupling_page#splitting\">The 2-DOF system and mode splitting</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tuned-lower",
+      "title": "The lower mode",
+      "hint": "See <a href=\"page:coupling_page#splitting\">The 2-DOF system and mode splitting</a>.",
+      "figure": ""
+    },
+    {
+      "key": "wrong-mass",
+      "title": "Predict: the wrong mass for A",
+      "hint": "See <a href=\"page:coupling_page#rayleigh-ritz\">Why this works</a>.",
+      "figure": ""
+    },
+    {
+      "key": "no-residual",
+      "title": "Predict: no residual mass",
+      "hint": "See <a href=\"page:coupling_page#effective-mass\">B: its effective mass</a>.",
+      "figure": ""
+    },
+    {
+      "key": "heavier-b",
+      "title": "Predict: a heavier B",
+      "hint": "See <a href=\"page:coupling_page#splitting\">The 2-DOF system and mode splitting</a>.",
+      "figure": ""
+    },
+    {
+      "key": "detuned",
+      "title": "Predict: B far off",
+      "hint": "See <a href=\"page:coupling_page#splitting\">The 2-DOF system and mode splitting</a>.",
+      "figure": ""
+    },
+    {
+      "key": "shared-damping",
+      "title": "Predict: shared damping",
+      "hint": "See <a href=\"page:coupling_page#damping\">Damping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "split-spec",
+      "title": "Spec: a split to order",
+      "hint": "See <a href=\"page:coupling_page#splitting\">The 2-DOF system and mode splitting</a>.",
+      "figure": ""
+    }
+  ]
+}

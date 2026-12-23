@@ -202,9 +202,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("mounts_page", "bounce")));
-    h.get_by_label("Next").click(); // Modal coupling, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("mounts_page", "bounce")));
+    assert_eq!(h.state_mut().practice().at(), Some(("coupling_page", "tip-mass")));
+    h.get_by_label("Next").click(); // Substructuring, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("coupling_page", "tip-mass")));
 }
 
 #[test]
