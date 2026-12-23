@@ -14,6 +14,8 @@ use vib_models::continuum_views::{self, ContinuumState};
 use vib_models::coupling_views::CouplingTrial;
 use vib_models::deriving_trials::DerivingTrial;
 use vib_models::forcing_trials::{self, ForcingTrial};
+use vib_models::frame::Frame;
+use vib_models::frame_views::FrameState;
 use vib_models::frf_views::FrfTrial;
 use vib_models::integration_views::IntegrationTrial;
 use vib_models::isolation_trials::{IsolationTrial, Start};
@@ -238,6 +240,46 @@ fn integration_plain(t: &IntegrationTrial) -> Value {
     })
 }
 
+/// A number as the fixtures write it: to 10 significant digits (`golden.finite`).
+fn ten(x: f64) -> f64 {
+    format!("{x:.9e}").parse().unwrap()
+}
+
+/// A frame as `core/plain.py` writes it, its numbers to the fixtures' ten digits.
+fn frame_json(f: &Frame) -> Value {
+    let nodes: Vec<Value> = f
+        .nodes
+        .iter()
+        .map(|n| json!({"x": ten(n.x), "y": ten(n.y), "support": n.support.key()}))
+        .collect();
+    let elements: Vec<Value> = f
+        .elements
+        .iter()
+        .map(|e| {
+            json!({
+                "kind": e.kind.key(), "i": e.i, "j": e.j,
+                "material": {"name": e.material.name, "E": ten(e.material.e), "nu": ten(e.material.nu),
+                             "rho": ten(e.material.rho)},
+                "section": {"shape": e.section.shape.key(), "depth": ten(e.section.depth),
+                            "width": ten(e.section.width), "wall": ten(e.section.wall)},
+                "value": ten(e.value), "inertia": ten(e.inertia),
+                "anchor": e.anchor.map(|(x, y)| vec![ten(x), ten(y)]),
+            })
+        })
+        .collect();
+    json!({"nodes": nodes, "elements": elements, "lumped": f.lumped, "theory": f.theory.key(), "zeta": ten(f.zeta)})
+}
+
+/// Frame builder's state as `core/plain.py` writes it, less its name, note and prediction.
+fn frame_plain(t: &FrameState) -> Value {
+    json!({
+        "frame": frame_json(&t.frame), "mode": t.mode, "start": t.start.key(), "tab": t.tab, "picked": t.picked,
+        "matrix": t.matrix.key(), "free_only": t.free_only, "grid": t.grid, "color": t.color.key(),
+        "shake": t.shake, "drive_node": t.drive_node, "drive_dof": t.drive_dof, "force": t.force,
+        "freq_hz": t.freq_hz, "out": t.out,
+    })
+}
+
 fn continuum_plain(t: &ContinuumState) -> Value {
     let upper = |name: &str| name.to_uppercase();
     let medium = match t.medium {
@@ -418,6 +460,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "continuum_problems",
         continuum_plain,
     );
+    asks_and_marks(&vib_models::frame_problems::PROBLEMS, "frame_problems", frame_plain);
 }
 
 #[test]
@@ -438,6 +481,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::cms_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::integration_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::continuum_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::frame_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

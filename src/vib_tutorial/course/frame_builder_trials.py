@@ -473,6 +473,7 @@ def _damper_spec(rng: np.random.Generator) -> Question:
         except FrameError:
             first = None
         zeta = 100 * first.zeta_exact if first is not None and first.pole is not None else 0.0
+        zeta = 0.0 if abs(zeta) < 1e-6 else zeta  # an undamped mode's is round-off, not −10⁻¹³ %
         mpc = first.measures.mpc if first is not None and first.measures is not None else 0.0
         same = t.frame.nodes[: len(start.nodes)] == start.nodes
         return (
