@@ -178,12 +178,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
         h.state_mut().practice().at(),
         Some(("isolation_page", "mount-frequency"))
     );
-    h.get_by_label("Next").click(); // Forcing an oscillator, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(
-        h.state_mut().practice().at(),
-        Some(("isolation_page", "mount-frequency"))
-    );
+    assert_eq!(h.state_mut().practice().at(), Some(("forcing_page", "impulse-peak")));
+    h.get_by_label("Next").click(); // Deriving the equations, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("forcing_page", "impulse-peak")));
 }
 
 #[test]

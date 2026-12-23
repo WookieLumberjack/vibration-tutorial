@@ -1,0 +1,428 @@
+{
+  "about": "Forcing an oscillator's Things to try, tips and practice problems' names (course/forcing_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A blow",
+      "note": "A blow of 0.1 N·s on the 1 kg oscillator (<m>f<sub>n</sub></m> = 3.18 Hz, <m>ζ = 0.05</m>) starts it at 0.1 m/s from where it is: the free vibration <m>h(t)</m> times 0.1. Its first swing, 4.6 mm, is a little under <m>I/mω<sub>n</sub></m> = 5 mm: the damping takes some in the first quarter period. Hit it again as it rings: the second blow's ring adds to the first's.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "IMPULSE",
+      "amplitude": 0.1,
+      "duration": 0.1,
+      "wave": "SQUARE",
+      "wave_amplitude": 1.0,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 5,
+      "tune": 0,
+      "tab": 0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "A blow of 0.1 N·s on the 1 kg oscillator: I/mωₙ is 5 mm. How far does its first swing go?",
+        "choices": [
+          "Exactly 5 mm",
+          "A little under 5 mm",
+          "About 10 mm"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "That's undamped. With ζ = 0.05 the damper takes some of the energy in the first quarter period: 4.6 mm.",
+          "",
+          "Twice static is what a step does. A blow just starts the mass at I/m, and I/mω<sub>n</sub> is as far as that speed carries it."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A step",
+      "note": "1 N pushed on and held. The mass overshoots its static 2.5 mm by <m>M<sub>p</sub> = e<sup>−ζπ/√(1 − ζ²)</sup></m> = 85 %, to 4.64 mm, at <m>t<sub>p</sub> = π/ω<sub>d</sub></m> = 0.157 s, and settles within 2 % after 3.8 s (the rule <m>4/ζω<sub>n</sub></m> says 4 s). Let go and it rings back down about zero: the same step, the other way.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "STEP",
+      "amplitude": 1.0,
+      "duration": 0.1,
+      "wave": "SQUARE",
+      "wave_amplitude": 1.0,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 5,
+      "tune": 0,
+      "tab": 0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "1 N pushed on and held, with a static deflection of 2.5 mm. How far does the mass get? Put the line at its farthest.",
+        "plot": "x_plot",
+        "answer": 0.00464,
+        "span": [
+          0.0,
+          0.008
+        ],
+        "low": "It reaches 2.5 mm with speed to spare and overshoots: light damping lets it go 85 % past, to 4.64 mm.",
+        "high": "Twice static, 5 mm, is the undamped limit. With ζ = 0.05 it stops short, at 4.64 mm.",
+        "axis": "y",
+        "log": false,
+        "tolerance": 0.06,
+        "scale": 1000.0,
+        "unit": "mm",
+        "placement": true
+      }
+    },
+    {
+      "name": "Watch the convolution build",
+      "note": "A 0.2 s rectangular pulse of 1 N. The Convolution tab is the integral at the instant shown: the force, the impulse response flipped and slid to that instant, and their product, whose signed area is the response there. Pause and drag the time line back: the area follows the response.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "RECTANGLE",
+      "amplitude": 1.0,
+      "duration": 0.2,
+      "wave": "SQUARE",
+      "wave_amplitude": 1.0,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 5,
+      "tune": 0,
+      "tab": 0,
+      "theory": false,
+      "start": 0,
+      "predict": null
+    },
+    {
+      "name": "A pulse half a period long",
+      "note": "A 1 N rectangle 0.16 s long, half the period. Undamped, a rectangle of half a period or more throws the mass to twice its static deflection, as a step would: the most a rectangle can do. Its pulse-spectrum curve rises to 2 at <m>T = T<sub>n</sub>/2</m> and stays there; with <m>ζ</m> = 0.05 this one lands at 1.85.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "RECTANGLE",
+      "amplitude": 1.0,
+      "duration": 0.157,
+      "wave": "SQUARE",
+      "wave_amplitude": 1.0,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 5,
+      "tune": 0,
+      "tab": 1,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "A 1 N rectangle half a period long (static: 2.5 mm). How far does the mass swing?",
+        "choices": [
+          "About 2.5 mm",
+          "About twice that",
+          "About half that"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "That's the force applied slowly. Suddenly, the mass overshoots as after a step, and the pulse ends with it at its peak.",
+          "",
+          "A pulse this long is no impulse: the mass reaches a step's full overshoot, twice static, as the force ends."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "A half-sine's worst length",
+      "note": "A 1 N half-sine 0.26 s long, about 0.8 of the period: undamped, its peak would be 1.77 times static, the half-sine curve's top; with <m>ζ = 0.05</m>, 1.65. Shorter, it is an impulse; much longer, the mass follows it statically.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "HALF_SINE",
+      "amplitude": 1.0,
+      "duration": 0.26,
+      "wave": "SQUARE",
+      "wave_amplitude": 1.0,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 5,
+      "tune": 0,
+      "tab": 1,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "A 1 N half-sine about 0.8 of a period long, the worst length. Is its peak above twice the static 2.5 mm?",
+        "choices": [
+          "Yes, above twice",
+          "No: between 1.5 and 2 times",
+          "No: under static"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Twice is the most even a rectangle, with its sudden start, can do. A half-sine starts gently: 1.77 times static undamped, 1.65 here.",
+          "",
+          "At 0.8 of a period it's near its worst. Under static is for pulses far shorter than the period."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "A slow ramp",
+      "note": "1 N reached over 0.87 s, 2.75 periods, and held. The mass follows the ramp, lagging, and overshoots the end by only <m>|sin(πT/T<sub>n</sub>)|/(πT/T<sub>n</sub>)</m> = 8 % of the static 2.5 mm (undamped; 6 % with <m>ζ = 0.05</m>). A ramp of a whole number of periods leaves no swing at all.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "RAMP",
+      "amplitude": 1.0,
+      "duration": 0.864,
+      "wave": "SQUARE",
+      "wave_amplitude": 1.0,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 5,
+      "tune": 0,
+      "tab": 1,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "1 N reached over 2.75 periods. How far past the static 2.5 mm does the mass overshoot?",
+        "choices": [
+          "Twice it, as a step does",
+          "A few percent",
+          "About half of it"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "A step jumps. Over 2.75 periods the mass has time to follow, which leaves only |sin πr|/πr = 8 %.",
+          "",
+          "|sin πr|/πr at r = 2.75 is 0.08. Half would take a ramp only about 0.6 of a period long."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "A square wave at a third",
+      "note": "A ±1 N square wave at <m>f<sub>n</sub>/3</m> = 1.06 Hz. Its fundamental is far below resonance, but its third harmonic, <m>4/3π</m> = 0.42 N, sits on <m>f<sub>n</sub></m>, where <m>|H| = 1/cω<sub>n</sub></m> = 25 mm/N: it alone swings the mass 10.6 mm, three times the fundamental's 3.6 mm. The response rings at three times the drive: slow machines excite fast modes this way.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "STEP",
+      "amplitude": 1.0,
+      "duration": 0.1,
+      "wave": "SQUARE",
+      "wave_amplitude": 1.0,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 7,
+      "tune": 3,
+      "tab": 2,
+      "theory": false,
+      "start": 1,
+      "predict": {
+        "prompt": "The square wave at a third of the natural frequency. Which harmonic swings the mass most?",
+        "choices": [
+          "The fundamental, the largest",
+          "The third, on resonance",
+          "Neither: it's far below resonance"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "It's the largest force, 1.27 N, but far below resonance: 3.6 mm. The third's 0.42 N, on resonance, is amplified ten times.",
+          "",
+          "The fundamental is, but the square wave's third harmonic, at 3 × f<sub>n</sub>/3, sits right on f<sub>n</sub>."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Hammer blows",
+      "note": "A 0.1 N·s blow every second. An impulse train has every harmonic at the same height, <m>2I/T<sub>0</sub></m> = 0.2 N, so the response's lines are <m>H</m> itself, sampled at 1 Hz steps. In time, each blow sets the mass ringing and the next arrives before it has died away (<m>1/ζω<sub>n</sub></m> = 1 s): the steady state swings from −4.5 to 5.2 mm about the mean <m>I/kT<sub>0</sub></m> = 0.25 mm.",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 2.0,
+      "kind": "STEP",
+      "amplitude": 1.0,
+      "duration": 0.1,
+      "wave": "IMPULSES",
+      "wave_amplitude": 0.1,
+      "freq_hz": 1.0,
+      "duty": 0.25,
+      "harmonics": 20,
+      "tune": 0,
+      "tab": 2,
+      "theory": false,
+      "start": 1,
+      "predict": {
+        "prompt": "A blow every second. How do the impulse train's harmonics fall with their number j?",
+        "choices": [
+          "As 1/j",
+          "As 1/j²",
+          "They don't: all the same height"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "That's a square wave's, with its jumps. A blow is sharper than any jump: its harmonics don't fall at all.",
+          "That's a triangle's, with its kinks. A train of blows has every harmonic at 2I/T.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "mass": "<p>The mass m. Changed as it runs, a heavier mass captures its extra at rest (the momentum kept).</p>",
+    "stiffness": "<p>The spring k.</p>",
+    "damping": "<p>The damper c.</p>",
+    "kind": "<p>The force <i>Apply</i> fires, from the moment it's pressed, on whatever the mass is doing. <b>Hit:</b> a blow of impulse I (N·s), over in an instant. <b>Push and hold:</b> F switched on and held until <i>Let go</i>. <b>Ramp, then hold:</b> F reached in a straight line over the time T, held until Let go. <b>Rectangular pulse:</b> F for T. <b>Half-sine pulse:</b> F sin(πt/T) for T.</p>",
+    "amplitude": "<p>The force F, or a hit's impulse I = ∫F dt.</p>",
+    "duration": "<p>A pulse's length T, or a ramp's rise time.</p>",
+    "apply": "<p>Fire the force from now. Applied with the mass at rest, a pulse lands its peak on the Pulse spectrum tab a period after it ends; applied while it moves, its response adds to the motion (superposition).</p>",
+    "let_go": "<p>End a push or a ramp being held: the force drops to zero, and the mass rings about its rest.</p>",
+    "wave": "<p>The periodic force <i>Wave</i> switches on: each has its Fourier series in closed form.</p>",
+    "wave_amplitude": "<p>The wave's height F (for hammer blows, each blow's impulse I, N·s).</p>",
+    "freq": "<p>How often it repeats, f₀ = 1/T₀. Changed as it runs, the wave carries on from where it is in its period.</p>",
+    "duty": "<p>The fraction d of each period the rectangular pulses are on.</p>",
+    "harmonics": "<p>How many harmonics N the Harmonics tab shows.</p>",
+    "tune": "<p>Set f₀ to f<sub>n</sub> divided by this, so that harmonic sits on resonance (0: the frequency box's).</p>",
+    "wave_on": "<p>Switch the wave on from now, or off.</p>",
+    "theory": "<p>Draw the theory over what's measured: the pulse spectrum's curves; the series' lines and |H|.</p>",
+    "x_plot": "<p>The mass's displacement, the last 8 s. A dashed line marks a change of m, k or c, or a pluck. Paused, drag the line at the end back: the Convolution tab draws the integral at that instant.</p>",
+    "f_plot": "<p>The force on the mass, the last 8 s; a hit as a mark (its impulse I is a force for an instant).</p>",
+    "conv": "<p>Duhamel's integral x(t) = ∫ f(τ) h(t − τ) dτ at the instant shown, from the run's record since the mass was last let go or changed: each slice f(τ)dτ of the force is a small impulse, which rings as h from then on; at t it has rung for t − τ. Their product (shaded) summed, with each hit's I h(t − tᵢ), is x(t). h is scaled to the force's plot.</p>",
+    "pulse": "<p>The largest |x| over its static F/k against the pulse's length over the natural period, one point per pulse applied with the mass at rest. Short pulses are impulses (the peak grows with the area); long ones are static, a rectangle's at twice and a ramp's at once the static deflection. <i>Show the theory</i> draws each kind's curve for this damping.</p>",
+    "harm": "<p>Each harmonic's height at its frequency, measured from the steady run: the force's (top) and the response's (bottom). <i>Show the theory</i> adds the series' own lines and |H| (dashed, scaled to the response's largest line); f<sub>n</sub> dotted.</p>"
+  },
+  "problems": [
+    {
+      "key": "impulse-peak",
+      "title": "Swing after a blow",
+      "hint": "See <a href=\"page:forcing_page#impulse-response\">An impulse and the impulse response</a>.",
+      "figure": ""
+    },
+    {
+      "key": "step-peak",
+      "title": "Overshoot of a step",
+      "hint": "See <a href=\"page:forcing_page#step-response\">The step response</a>.",
+      "figure": ""
+    },
+    {
+      "key": "peak-time",
+      "title": "When a step peaks",
+      "hint": "See <a href=\"page:forcing_page#step-response\">The step response</a>: in rad/s, ω<sub>d</sub>.",
+      "figure": ""
+    },
+    {
+      "key": "rectangle-peak",
+      "title": "A rectangular pulse",
+      "hint": "See <a href=\"page:forcing_page#pulses\">Pulses</a>: first, its length in periods.",
+      "figure": ""
+    },
+    {
+      "key": "ramp-overshoot",
+      "title": "Overshoot of a ramp",
+      "hint": "See <a href=\"page:forcing_page#pulses\">Pulses</a>.",
+      "figure": ""
+    },
+    {
+      "key": "sudden-load",
+      "title": "Predict: a load let go",
+      "hint": "See <a href=\"page:forcing_page#step-response\">The step response</a>.",
+      "figure": ""
+    },
+    {
+      "key": "short-pulse",
+      "title": "Predict: a longer short pulse",
+      "hint": "See <a href=\"page:forcing_page#pulses\">Pulses</a>.",
+      "figure": ""
+    },
+    {
+      "key": "whole-periods",
+      "title": "Predict: a ramp of whole periods",
+      "hint": "See <a href=\"page:forcing_page#pulses\">Pulses</a>.",
+      "figure": ""
+    },
+    {
+      "key": "ramp-spec",
+      "title": "Spec: put a load on gently",
+      "hint": "See <a href=\"page:forcing_page#pulses\">Pulses</a>: where is |sin πr|/πr zero?",
+      "figure": ""
+    },
+    {
+      "key": "square-harmonic",
+      "title": "A square wave's harmonic",
+      "hint": "See <a href=\"page:forcing_page#shapes\">Shapes and their harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pulse-harmonic",
+      "title": "A pulse train's harmonic",
+      "hint": "See <a href=\"page:forcing_page#shapes\">Shapes and their harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rectified-sag",
+      "title": "The mean of a force",
+      "hint": "See <a href=\"page:forcing_page#superposition\">Each harmonic through H</a>.",
+      "figure": ""
+    },
+    {
+      "key": "harmonic-resonance",
+      "title": "A harmonic on resonance",
+      "hint": "See <a href=\"page:forcing_page#superposition\">Each harmonic through H</a>.",
+      "figure": ""
+    },
+    {
+      "key": "impulse-lines",
+      "title": "A hammer's harmonics",
+      "hint": "See <a href=\"page:forcing_page#shapes\">Shapes and their harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "square-at-half",
+      "title": "Predict: half the natural frequency",
+      "hint": "See <a href=\"page:forcing_page#shapes\">Shapes and their harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "fastest-falling",
+      "title": "Predict: the smoothest wave",
+      "hint": "See <a href=\"page:forcing_page#shapes\">Shapes and their harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gibbs",
+      "title": "Predict: more harmonics",
+      "hint": "See <a href=\"page:forcing_page#shapes\">Shapes and their harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "speed-spec",
+      "title": "Spec: a running speed",
+      "hint": "See <a href=\"page:forcing_page#superposition\">Each harmonic through H</a>: which harmonics does a square wave have?.",
+      "figure": ""
+    }
+  ]
+}

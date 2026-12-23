@@ -138,11 +138,31 @@ def isolation_page() -> dict[str, Any]:
     }
 
 
+def forcing_page() -> dict[str, Any]:
+    from . import forcing_trials
+
+    return {
+        "about": "Forcing an oscillator's Things to try, tips and practice problems' names (course/forcing_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in forcing_trials.TRIALS],
+        "tips": forcing_trials.TIPS
+        | {
+            "x_plot": forcing_trials.X_TIP,
+            "f_plot": forcing_trials.F_TIP,
+            "conv": forcing_trials.CONV_TIP,
+            "pulse": forcing_trials.PULSE_TIP,
+            "harm": forcing_trials.HARM_TIP,
+        },
+        "problems": [_problem(p) for p in forcing_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
     "pendulum_page.json": pendulum_page,
     "isolation_page.json": isolation_page,
+    "forcing_page.json": forcing_page,
 }  # the pages the port runs, by file
 
 

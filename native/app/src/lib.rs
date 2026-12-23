@@ -12,6 +12,7 @@ pub mod challenge;
 pub mod controls;
 pub mod data;
 pub mod drawn;
+pub mod forcing_page;
 pub mod isolation_drawn;
 pub mod isolation_page;
 pub mod look;
