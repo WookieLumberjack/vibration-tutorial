@@ -1,7 +1,9 @@
 # The quick loop on every pull request (#574 N5): the tests not marked gui or slow (the math, the notes, the
-# trials' numbers, the view models), with the Rust kernels built as the release ships them. About a minute of
-# CI. The GUI tests and the slow ones stay local (run the whole suite before pushing) and run in the release
-# builds (release.yml).
+# trials' numbers, the view models), with the Rust kernels built as the release ships them. The GUI tests and the
+# slow ones stay local (run the whole suite before pushing) and run in the release builds (release.yml).
+#
+# Beside it, the Rust crates' tests (#689): the kernels and the port's models, with their WebAssembly builds and
+# the models' size budget, in one job; the egui app's in another, so the two build at once.
 name: Tests
 
 on:
@@ -39,3 +41,65 @@ jobs:
       - name: Quick loop
         timeout-minutes: 15
         run: uv run pytest -m "not gui and not slow"  # pytest-timeout (pyproject) fails a hung test
+
+  rust-models:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v7
+
+      # The runners come with rustup.
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+
+      # The dependencies' builds kept between runs; saved from main only, so pull requests read main's.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # The kernels are plain Rust: their own tests, and they must keep building for WebAssembly.
+      - name: kernels' tests
+        run: cargo test -p vib-kernels
+
+      - name: kernels for WebAssembly
+        run: cargo build -p vib-kernels --target wasm32-unknown-unknown
+
+      # The port's models: checked against the Python's golden fixtures (tests/golden/), and their WebAssembly
+      # build held to a size budget (examples/size.rs calls the eigensolver and runs the live mass against friction:
+      # 355 KB on 2026-12-20 with the rotor alone, 506 KB on 2026-12-22 with the simulator).
+      - name: models' tests
+        run: cargo test -p vib-models
+
+      - name: models for WebAssembly, within its size
+        run: |
+          cargo build -p vib-models --release --target wasm32-unknown-unknown --example size
+          size=$(stat -c %s target/wasm32-unknown-unknown/release/examples/size.wasm)
+          echo "size.wasm: $size bytes (budget 600000)"
+          test "$size" -le 600000
+
+  rust-app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # The egui app (#689 item 14), run headless and read through AccessKit (egui_kittest): no display needed.
+      - name: app's tests
+        run: cargo test -p vib-app

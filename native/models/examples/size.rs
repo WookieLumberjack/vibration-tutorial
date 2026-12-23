@@ -1,5 +1,5 @@
 //! What the models cost a WebAssembly build: CI builds this for wasm32-unknown-unknown (release) and holds the
-//! `.wasm` to a size budget (`.github/workflows/lint.yml`). It calls the eigensolver, the largest part, and runs
+//! `.wasm` to a size budget (`.github/workflows/tests.yml`). It calls the eigensolver, the largest part, and runs
 //! the live mass against friction and then with a Zener arm, so the build keeps the simulator, both kinds of
 //! steps and the arm; and a session sweeping, so it keeps the recorder, the phasor fit and the text.
 

@@ -1,6 +1,6 @@
 # Style checks on every push and pull request: ruff (lint and format) and mypy on the Python, rustfmt
-# and clippy on the Rust kernels, models and egui app (and their tests and wasm builds). Quick, and separate from the
-# release builds and their tests.
+# and clippy on the Rust kernels, models and egui app (and their tests and examples). Quick, and separate from the
+# tests (tests.yml, where the Rust crates' tests and the wasm size budget run) and the release builds.
 name: Lint
 
 on:
@@ -43,35 +43,17 @@ jobs:
       # The runners come with rustup.
       - name: Install Rust
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable
+
+      # The dependencies' builds kept between runs; saved from main only, so pull requests read main's.
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: rustfmt
         run: cargo fmt --all --check
 
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
-
-      # The kernels are plain Rust: their own tests, and they must keep building for WebAssembly.
-      - name: kernels' tests
-        run: cargo test -p vib-kernels
-
-      - name: kernels for WebAssembly
-        run: cargo build -p vib-kernels --target wasm32-unknown-unknown
-
-      # The port's models (#689): checked against the Python's golden fixtures (tests/golden/), and their
-      # WebAssembly build held to a size budget (examples/size.rs calls the eigensolver and runs the live mass
-      # against friction: 355 KB on 2026-12-20 with the rotor alone, 506 KB on 2026-12-22 with the simulator).
-      - name: models' tests
-        run: cargo test -p vib-models
-
-      - name: models for WebAssembly, within its size
-        run: |
-          cargo build -p vib-models --release --target wasm32-unknown-unknown --example size
-          size=$(stat -c %s target/wasm32-unknown-unknown/release/examples/size.wasm)
-          echo "size.wasm: $size bytes (budget 600000)"
-          test "$size" -le 600000
-
-      # The egui app (#689 item 14), run headless and read through AccessKit (egui_kittest): no display needed.
-      - name: app's tests
-        run: cargo test -p vib-app
