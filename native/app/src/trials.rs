@@ -265,9 +265,16 @@ impl TrialBox {
         let mut chosen = None;
         let mut step = 0;
         let row = ui.horizontal(|ui| {
+            // the combo takes what the two buttons leave: a row any wider would widen its panel every frame
+            let font = egui::TextStyle::Button.resolve(ui.style());
+            let glyph =
+                |t: &str| ui.fonts_mut(|f| f.layout_no_wrap(t.into(), font.clone(), egui::Color32::WHITE).size().x);
+            let s = ui.spacing();
+            let button = |w: f32| (w + 2.0 * s.button_padding.x).max(s.interact_size.y);
+            let buttons = button(glyph("◂")) + button(glyph("▸")) + 2.0 * s.item_spacing.x + 1.0;
             let combo = egui::ComboBox::from_id_salt("trials")
                 .selected_text(shown)
-                .width(ui.available_width() - 52.0)
+                .width((ui.available_width() - buttons).max(60.0))
                 .show_ui(ui, |ui| {
                     for (i, name) in self.names.iter().enumerate() {
                         let mark = if self.tried.contains(&i) { "✓ " } else { "" };

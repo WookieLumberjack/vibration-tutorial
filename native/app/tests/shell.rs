@@ -60,8 +60,11 @@ fn the_pages_are_the_courses_in_order() {
         );
     }
     h.get_by_label(&place(&h));
-    // The first page is ported; the next isn't yet.
+    // The first two pages are ported; the third isn't yet.
     h.get_by_label("Mass m:");
+    h.get_by_label("Next").click();
+    h.run();
+    h.get_by_label("Kind:");
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label_contains("Not ported yet");
@@ -169,6 +172,11 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
+/// A page not ported yet: the first group's third, Vibration isolation.
+fn unported() -> String {
+    data::course()[0].pages[2].attr.clone()
+}
+
 #[test]
 fn defaults_puts_the_page_back_and_a_placeholder_has_none() {
     // The page's values coming back is `tests/sdof_page.rs`'s; here, that Ctrl+R and the button reach it.
@@ -184,7 +192,7 @@ fn defaults_puts_the_page_back_and_a_placeholder_has_none() {
     h.get_by_label("Defaults").click();
     h.run();
     h.get_by_label("Start");
-    h.get_by_label("Next").click();
+    h.state_mut().show(&unported());
     h.run();
     assert!(h.get_by_label("Defaults").accesskit_node().is_disabled());
 }
@@ -192,8 +200,7 @@ fn defaults_puts_the_page_back_and_a_placeholder_has_none() {
 #[test]
 fn the_run_bar_drives_a_pages_motion_and_a_placeholder_has_none() {
     let mut h = harness(None, quiet());
-    let second = data::course()[0].pages[1].attr.clone(); // not ported yet: no motion
-    h.state_mut().show(&second);
+    h.state_mut().show(&unported()); // no motion
     h.run();
     assert!(h.get_by_label("Start").accesskit_node().is_disabled());
     assert!(h.get_by_label("Reset").accesskit_node().is_disabled());

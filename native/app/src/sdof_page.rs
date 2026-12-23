@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, Color32};
 use egui_plot::{HLine, Line, PlotPoints, Points, Polygon, VLine};
 use faer::c64;
 use serde_json::Value;
@@ -919,12 +919,12 @@ impl SdofPage {
         };
         egui::Grid::new("ledger").num_columns(2).show(ui, |ui| {
             for row in e.rows.iter().filter(|r| r.value != 0.0 || r.name.starts_with("Stored")) {
-                ui.label(RichText::new(format!("■ {}", row.name)).color(paint(&row.role)));
+                ui.label(crate::rich::ledger_name(ui, &row.name, paint(&row.role)));
                 ui.label(fmt_with(row.value, "J", 3, "k", "n", false));
                 ui.end_row();
             }
         });
-        rich::label(ui, &e.text, true);
+        rich::label(ui, &e.text, false);
     }
 
     fn frf_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -1210,7 +1210,8 @@ impl Default for SdofPage {
     }
 }
 
-fn speed_text(s: f64) -> String {
+/// A playback speed as its box shows it ("0.25×"); the other live pages' boxes too.
+pub(crate) fn speed_text(s: f64) -> String {
     format!("{}×", number(s, 3))
 }
 

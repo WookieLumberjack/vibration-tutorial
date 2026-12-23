@@ -112,6 +112,70 @@ These show in every run of `scripts/parity.py` and aren't gaps:
 - **Arrow lengths** in the free-body diagram after the check's runs: the egui's scale sees only the last frame,
   as the check steps the page without drawing between frames.
 
+## Pendulums (`pendulum_page`)
+
+Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and five Things to try (A quarter of the
+string, Nearly over the top, A rod, A disk on a wire, Inverted on a weaker spring), on all 4 tabs, in Light, and in
+Dark for the first two. Past the run bar's names, the texts match.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Kind (simple, rod, disk on a wire, inverted on a spring) | the same | ported |
+| Mass m, Length L or Radius r, Pivot from center, Torsion spring, Gravity g, Damping ζ: each shown for the kinds it applies to | the same | ported |
+| A box changed as it swings changes the pendulum live, Jθ̇ kept, the change booked and marked | the same (`LivePendulum::set_pendulum`) | ported |
+| J, k_θ, fₙ, T₀, L_eq under the boxes; for a leaning one, why it can't stay at θ = 0 | the same (`pendulum_views::info`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| The first trial's Placement: guess the period on the Period tab, the points hidden while you guess | the same | ported |
+| Speed (0.1× to 5×) and the clock | under the body, named "Speed", as on the Single oscillator | ported |
+
+### The pendulum and its moments
+
+| Python | egui | Status |
+|---|---|---|
+| The pendulum drawn as itself: string and bob, rod, disk seen from above, or inverted on its spring; the pivot's hatching; the linearized ghost, dashed | the same (`pendulum_drawn.rs`) | ported |
+| Press the body and drag to turn it; let go to swing; its grips (mass, length, pivot, spring) dragged as it runs | the same, the grip taken where the press was, as Qt's | ported |
+| The drawing's reach follows the last 4 s of swing | the same | ported |
+| The pendulum cut free beside it: forces and moments in one column, sizes rewritten every 0.2 s | the same (`plane_body.rs`, shared with Rotor stability) | ported |
+| The kind's label ("Seen from above: the wire at the center") and its values (L, m, k_t), drawn off the view | none | dropped: the Python draws them outside the view, so they never show |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial or a pluck starts it | the same | ported |
+| A frame's work held to its budget | the same (`stepping::Budget`) | ported |
+| Each whole swing lands its period on the Period tab; one at the same amplitude replaces it | the same (`PeriodRecorder`) | ported |
+| Reset: from rest, the periods kept | the same | ported |
+| Defaults: the simple pendulum as it opened, the Period tab | the same | ported |
+| Practice: ten problems, the pivot's design spec among them | the same (`practice.rs`) | ported |
+
+### Plots
+
+| Python | egui | Status |
+|---|---|---|
+| Angle θ against time, 20 s, linearized and whole, legend top right, each change marked, the scrub | the same | ported |
+| Moment against θ over the swing's reach, the tangent at 0, the angle now | the same | ported |
+| Period against amplitude: measured, earlier ones muted; Show the theory: small swing, Duffing's first harmonic, exact; legend top left | the same (`Still::legend_top_left`) | ported |
+| Phase plane: the trail over the orbits of constant energy, the separatrix bold | the same | ported |
+| Energy: put in, taken out, the changes, stored; the time axis 25 % past now, stepped on as the run outgrows it; the ledger, its squares in the curves' colors | the same | ported |
+| Clear points | the same | ported |
+
+### Theory tab
+
+| Python | egui | Status |
+|---|---|---|
+| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The boxes' names.** The egui names each box after its label ("Mass m"), as Rotor stability's; the Python's take
+  their label as a buddy, which the check doesn't read as a name.
+- **The swing plot's minor labels** can differ near a threshold: pyqtgraph's rule takes the plot's height, and the
+  egui's is a few px taller (nearly over the top: every 50° against the Python's 100°).
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

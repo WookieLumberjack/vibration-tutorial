@@ -114,7 +114,23 @@ def stability_page() -> dict[str, Any]:
     }
 
 
-PORTED = {"sdof_page.json": sdof_page, "stability_page.json": stability_page}  # the pages the port runs, by file
+def pendulum_page() -> dict[str, Any]:
+    from . import pendulum_trials
+
+    return {
+        "about": "Pendulums' Things to try, tips and practice problems' names (course/pendulum_trials.py), for the "
+        "port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in pendulum_trials.TRIALS],
+        "tips": pendulum_trials.TIPS,
+        "problems": [_problem(p) for p in pendulum_trials.PROBLEMS],
+    }
+
+
+PORTED = {
+    "sdof_page.json": sdof_page,
+    "stability_page.json": stability_page,
+    "pendulum_page.json": pendulum_page,
+}  # the pages the port runs, by file
 
 
 def texts() -> dict[str, str]:

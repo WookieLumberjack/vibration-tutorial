@@ -2,7 +2,8 @@
 //! the Python app's `transport()` and `lesson.RunButton` are. A page that simulates opens at rest and waits for
 //! Start; only the reader and the page's own trials start it.
 //!
-//! Ported so far (`PORTED`): the Single oscillator (`sdof_page`) and Rotor stability (`stability_page`). Until a
+//! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`) and Rotor stability
+//! (`stability_page`). Until a
 //! page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use std::any::Any;
@@ -98,12 +99,13 @@ impl Page for Unported {
 }
 
 /// The pages ported, by attribute: those `make` builds.
-pub const PORTED: [&str; 2] = ["sdof_page", "stability_page"];
+pub const PORTED: [&str; 3] = ["sdof_page", "pendulum_page", "stability_page"];
 
 /// The page that runs for `info`: its port, once it has one.
 pub fn make(info: &PageInfo) -> Box<dyn Page> {
     match info.attr.as_str() {
         "sdof_page" => Box::new(crate::sdof_page::SdofPage::new()),
+        "pendulum_page" => Box::new(crate::pendulum_page::PendulumPage::new()),
         "stability_page" => Box::new(crate::stability_page::StabilityPage::new()),
         _ => Box::new(Unported { info: info.clone() }),
     }

@@ -34,11 +34,10 @@ use vib_models::text::{box_number, box_text, number};
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
+use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, line, still};
 use crate::rich;
-use crate::rotor_drawn::{
-    BEARING_A, BEARING_B, DISK, RotorDid, RotorPaint, RotorView, SHAFT, plane_free_body, size_text,
-};
+use crate::rotor_drawn::{BEARING_A, BEARING_B, DISK, RotorDid, RotorPaint, RotorView, SHAFT};
 use crate::trials::{Ask, Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/stability_page.json");
@@ -74,6 +73,8 @@ const WATERFALL_TIP: &str = "<p>The disk's full spectrum, half a second at a tim
 goes: forward whirl to the right, backward to the left. Each line rises from the time it was taken. The solid line \
 is 1X, the speed, where the unbalance drives; the dashed one ½X. A whirl that grows by itself stays at its own \
 frequency while 1X moves.</p>";
+const DISK_TIP: &str = "<p>The disk cut free, seen end on, held still: each arrow grows and turns as its force does; \
+the dashed one under the rule is their sum, m·a. The pin is where the bearings' axis is, seen from the disk's center.</p>";
 const STRIP_TIP: &str = "<p>The disk's whirl as a probe reads it, sideways (x) and up and down (y), each change \
 marked. A whirl that grows by itself swells here before the run trips.</p>";
 
@@ -422,21 +423,10 @@ impl StabilityPage {
         let t = scrubbed.unwrap_or(live.t());
         if !self.running
             || t - self.sizes_at >= TEXT_EVERY
-            || self.sizes.len() != fb.arrows.len() + 1
+            || self.sizes.len() != plane_body::rows(&fb).len()
             || t < self.sizes_at
         {
-            let largest = fb
-                .arrows
-                .iter()
-                .chain([&fb.net])
-                .map(|a| a.value.abs())
-                .fold(0.0, f64::max);
-            self.sizes = fb
-                .arrows
-                .iter()
-                .chain([&fb.net])
-                .map(|a| size_text(a.value, largest))
-                .collect();
+            self.sizes = plane_body::sizes(&fb);
             self.sizes_at = t;
         }
         let height = (ui.available_height() * 0.5).clamp(200.0, 420.0);
@@ -461,7 +451,7 @@ impl StabilityPage {
                     .inner;
                 ui.add(egui::Separator::default().vertical().spacing(0.0));
                 ui.allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                    plane_free_body(ui, height, &fb, &self.sizes, paint)
+                    plane_free_body(ui, height, &fb, &self.sizes, "The forces on the disk", DISK_TIP, paint)
                 });
                 did
             })

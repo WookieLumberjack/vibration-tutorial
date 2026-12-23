@@ -192,26 +192,26 @@ impl LivePendulum {
     }
 }
 
-/// The energy balance over the record and the ledger at its end, or None if empty: the Energy tab's.
-pub fn energy_view(record: &Record<N_COLUMNS>) -> Option<EnergyView> {
-    let end = record.rows.back()?;
-    let column = |name: &str| record.column(col(name), 0);
-    let (kinetic, potential) = (column("kinetic"), column("potential"));
-    let stored: Vec<f64> = kinetic.iter().zip(&potential).map(|(k, v)| k + v).collect();
+/// The energy balance over the samples (t, rows) and the ledger at their end, or None if empty: the Energy tab's,
+/// over its window of the record.
+pub fn energy_view(t: &[f64], rows: &[[f64; N_COLUMNS]]) -> Option<EnergyView> {
+    let end = rows.last()?;
+    let column = |name: &str| rows.iter().map(|r| r[col(name)]).collect::<Vec<f64>>();
+    let stored: Vec<f64> = rows.iter().map(|r| r[col("kinetic")] + r[col("potential")]).collect();
     let last = stored[stored.len() - 1];
-    let rows = vec![
+    let ledger = vec![
         EnergyRow::new("Put in by your hand", end[col("released")], "muted"),
         EnergyRow::new("Changing the pendulum", end[col("changes")], "energy.added"),
         EnergyRow::new("Taken out by the damper", -end[col("dissipated")], "energy.dissipated"),
         EnergyRow::new("Stored now", last, "energy.stored"),
     ];
     Some(balance(
-        record.t.iter().copied().collect(),
+        t.to_vec(),
         stored,
         column("released"),
         column("dissipated"),
         column("changes"),
-        rows,
+        ledger,
         "what your hand put in, less what the damper took out, with the changes' own work",
     ))
 }
