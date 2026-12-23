@@ -317,6 +317,54 @@ pub fn fminbound(f: impl Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
     (xf, fx)
 }
 
+/// Σ_k (±1)^k (x/2)^{2k+n} / (k! (k+n)!), the power series of J_n (`sign` −1) or I_n (+1), summed until a term
+/// no longer counts; and the sum of its terms' sizes, I_n(x), which bounds its round-off.
+fn bessel_series(n: u32, x: f64, sign: f64) -> (f64, f64) {
+    let half = x / 2.0;
+    let mut term = (1..=n).fold(1.0, |t, j| t * half / j as f64); // (x/2)^n / n!
+    let (mut sum, mut size) = (term, term.abs());
+    for k in 1..1000 {
+        term *= sign * half * half / (k as f64 * (k + n) as f64);
+        sum += term;
+        size += term.abs();
+        if term.abs() <= 1e-17 * size {
+            break;
+        }
+    }
+    (sum, size)
+}
+
+/// J_n(x), the Bessel function of the first kind of integer order (`scipy.special.jv` for integer n). Its power
+/// series rounds off by about ε I_n(x), the trapezoid rule on (1/2π) ∫₀^{2π} cos(nτ − x sin τ) dτ (exact for a
+/// periodic integrand once its points pass 2(x + n)) by about ε: so the series while I_n(x) ≤ 1, where J_n is
+/// small (below its first zero, too small for the trapezoid's round-off), the trapezoid past it.
+pub fn bessel_j(n: u32, x: f64) -> f64 {
+    let (sum, size) = bessel_series(n, x, -1.0);
+    if size <= 1.0 {
+        return sum;
+    }
+    let m = (2.0 * (x.abs() + n as f64) + 48.0).ceil() as usize;
+    let step = std::f64::consts::TAU / m as f64;
+    (0..m)
+        .map(|j| {
+            let t = j as f64 * step;
+            (n as f64 * t - x * t.sin()).cos()
+        })
+        .sum::<f64>()
+        / m as f64
+}
+
+/// I_n(x), the modified Bessel function of integer order (`scipy.special.iv`), x ≥ 0: its power series, every term
+/// positive.
+pub fn bessel_i(n: u32, x: f64) -> f64 {
+    bessel_series(n, x, 1.0).0
+}
+
+/// e^{−x} I_n(x) (`scipy.special.ive`).
+pub fn bessel_ie(n: u32, x: f64) -> f64 {
+    bessel_i(n, x) * (-x).exp()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
