@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Frame builder**: a real mode's MPD on the Formulations tab reads 0°, not round-off such as 7.32×10⁻¹⁴°;
+  the damper spec's goal reads an undamped frame's first ζ as 0 %, not −1.95×10⁻¹³ %.
 - **Numerical integration**: the exact update's row reads its period as exact, not a round-off error such as
   1.1×10⁻¹⁴ % short.
 - **Substructuring**: a reduced model's rigid-body mode reads 0 Hz with no damping ratio, not a round-off

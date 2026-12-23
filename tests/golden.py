@@ -5497,6 +5497,15 @@ def continuum_problems() -> dict:
             "cases": _problems(PROBLEMS, lambda setup: ContinuumState("", "", **setup))}  # fmt: skip
 
 
+def frame_problems() -> dict:
+    """Frame builder's practice problems (`course/frame_builder_trials.PROBLEMS`)."""
+    from vib_tutorial.course.frame_builder_trials import PROBLEMS
+    from vib_tutorial.view_models.frame_builder import FrameState
+
+    return {"about": "Frame builder's practice problems (course/frame_builder_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: FrameState("", "", **setup))}  # fmt: skip
+
+
 def _medium_plain(c) -> dict:
     return {
         "kind": c.kind.value,
@@ -6060,6 +6069,190 @@ def live_frame() -> dict:
     return {"about": live_frame.__doc__, "cases": plain(cases)}
 
 
+def frame_views() -> dict:
+    """The Frame builder's panels (`view_models/frame_builder.py`): for each trial and the states that reach each
+    branch (each matrix, an element of each kind picked, a node, the free DOFs only, a shaker on a held DOF or a
+    turn, a frame that can't run, nothing built), the summary, the modes' table, the shaker's DOF, the plotted DOF,
+    the trace's span, the start, the Assembly tab's blocks and the Formulations tab; the Response tab after a short
+    run; and the canvas through scripts (a start, a run, a tap of `tap_impulse`'s size, a hold, a color change), its
+    `Display` carried along."""
+    from vib_tutorial.core import frame as fr
+    from vib_tutorial.course import frame_builder_trials as ft
+    from vib_tutorial.view_models import frame_builder as fb
+
+    def blocks(view) -> list:
+        return [
+            {
+                "text": b.text,
+                "matrix": None
+                if b.matrix is None
+                else _round_off(b.matrix, 1e-12 * max(1.0, float(np.abs(b.matrix).max(initial=0.0)))),
+                "rows": list(b.rows),
+                "cols": list(b.cols),
+                "title": b.title,
+                "tint": None if b.tint is None else b.tint,
+                "struck_rows": None if b.struck_rows is None else b.struck_rows,
+                "struck_cols": None if b.struck_cols is None else b.struck_cols,
+            }
+            for b in view.blocks
+        ]
+
+    def c(z) -> dict:
+        z = np.asarray(z, dtype=complex)
+        floor = 1e-9 * float(np.abs(z).max(initial=0.0))
+        return {"re": _round_off(z.real, floor), "im": _round_off(z.imag, floor)}
+
+    def panels(state: fb.FrameState, node: int | None = None) -> dict:
+        s = fb.solved(state.frame)
+        start = fb.mode_start(state)
+        forms = fb.formulations_view(state)
+        run = fb.live(state)
+        run.advance(min(0.05, 6 * fb.trace_span(state, s.result) / fb.TRACE_PERIODS))
+        r = fb.response_view(state, run)
+        return {
+            "state": state,
+            "node": node,
+            "summary": fb.summary(state),
+            "rows": [list(row) for row in fb.mode_rows(state)],
+            "default_drive": list(fb.default_drive(state.frame)),
+            "drive_at": list(fb.drive_at(state)),
+            "out_at": fb.out_at(state),
+            "drive": fb.drive(state),
+            "span": fb.trace_span(state, s.result),
+            "start": None if start is None else [_round_off(start[0], 1e-15), _round_off(start[1], 1e-12)],
+            "assembly": {"note": (av := fb.assembly_view(state, node)).note, "blocks": blocks(av)},
+            "formulations": {
+                "rows": [list(row) for row in forms.rows],
+                "note": forms.note,
+                "x": _round_off(forms.x, 1e-9),
+                "y": _round_off(forms.y, 1e-9),
+                "shape_note": forms.shape_note,
+            },
+            "response": {
+                "freqs": r.freqs[::37],
+                "exact": c(r.exact[::37]),
+                "conventional": c(r.conventional[::37]),
+                "points": r.freqs.size,
+                "label": r.magnitude_label,
+                "note": r.note,
+                "t": r.t[::50],
+                "y": _round_off(r.y[::50], 1e-15),
+                "samples": r.t.size,
+                "trace_label": r.trace_label,
+                "trace_unit": r.trace_unit,
+            },
+        }
+
+    trials = {t.name: t for t in ft.TRIALS}
+    cant = trials["A cantilever in four beams"]
+    tuned = trials["A tuned mass damper"]
+    timo = fb.FrameState("", "", frame=replace(fr.cantilever(1.0, 2), theory=fr.Theory.TIMOSHENKO), picked=1)
+    torsion = fb.FrameState(
+        "",
+        "",
+        frame=fr.cantilever(1.0, 2)
+        .with_element(fr.Element(fr.Kind.TORSION_SPRING, 2, None, value=500.0))
+        .with_element(fr.Element(fr.Kind.TORSION_DAMPER, 1, None, value=2.0)),
+        picked=4,
+        matrix=fb.Matrix.C,
+    )
+    states = {
+        **{name: (t, None) for name, t in trials.items()},
+        "stiffness, a node": (cant.with_(picked=None), 2),
+        "mass, the tip mass picked": (tuned.with_(picked=7, matrix=fb.Matrix.M), None),
+        "damping, the damper picked": (tuned.with_(picked=6, matrix=fb.Matrix.C), None),
+        "the spring picked, free DOFs only": (tuned.with_(picked=5, free_only=True), None),
+        "a Timoshenko beam picked": (timo, None),
+        "a torsion damper picked": (torsion, None),
+        "a bar at an angle picked": (trials["A Warren truss: bars only"].with_(picked=4), None),
+        "the shaker on a clamped node": (cant.with_(shake=True, drive_node=0), None),
+        "a turn plotted, a moment shaking": (cant.with_(shake=True, drive_node=4, drive_dof=2, out=14), None),
+        "a node gone": (cant.with_(drive_node=9, out=40), None),
+        "in a damped mode": (trials["A damper in the first story"].with_(mode=1), None),
+        "a mode past the last": (cant.with_(mode=40), None),
+        "can't run": (
+            fb.FrameState(
+                "",
+                "",
+                frame=fr.Frame((fr.Node(0.0, 0.0, fr.Support.PINNED), fr.Node(1.0, 0.0))).with_element(
+                    fr.Element(fr.Kind.SPRING, 0, 1, value=10.0)
+                ),
+            ),
+            1,
+        ),
+        "nothing built": (fb.FrameState("", ""), None),
+        "a massless damped node": (
+            fb.FrameState("", "", frame=_frames()["massless node"], start=fb.Start.DAMPED),
+            None,
+        ),
+    }
+    cases: dict[str, Any] = {name: panels(state, node) for name, (state, node) in states.items()}
+
+    def canvas(state: fb.FrameState, script: list) -> dict:
+        first = state
+        run = fb.live(state)
+        display = fb.Display()
+        out = []
+        for op in script:
+            if op[0] == "advance":
+                run.advance(op[1])
+            elif op[0] == "tap":
+                impulse = fb.tap_impulse(run, op[1])
+                run.tap(op[1], impulse)
+                display.reset()
+            elif op[0] == "hold":
+                run.hold(op[1], (op[2], op[3]))
+                display.reset()
+            elif op[0] == "let go":
+                run.let_go()
+                display.reset()
+            elif op[0] == "color":
+                state = state.with_(color=fb.Color[op[1]])
+            v = fb.canvas_view(state, run, display)
+            out.append(
+                {
+                    "op": op,
+                    "impulse": list(impulse) if op[0] == "tap" else None,
+                    "q": _round_off(v.q, 1e-12),
+                    "gain": v.gain,
+                    "strokes": [{"role": k.role, "level": k.level, "x": k.x, "y": k.y} for k in v.strokes],
+                    "reactions": [[r.node, r.fx, r.fy, r.moment] for r in v.reactions],
+                    "text": v.text,
+                    "reach": display.reach,
+                    "top": {k: float(_round_off(v, 1e-6)) for k, v in display.top.items()},  # round-off: 0
+                }
+            )
+        return {"state": first, "steps": out}
+
+    run_script = [
+        ["start"],
+        ["advance", 0.01],
+        ["tap", 2],
+        ["advance", 0.004],
+        ["color", "AXIAL"],
+        ["hold", 3, 0.0, 0.004],
+        ["color", "PLAIN"],
+        ["let go"],
+        ["advance", 0.003],
+    ]
+    canvases = {
+        # a horizontal cantilever's members carry no axial force: its shading by it would be round-off
+        "a cantilever": canvas(cant, [op for op in run_script if op != ["color", "AXIAL"]]),
+        "a portal": canvas(trials["A portal frame: sway"], run_script),
+        "a truss": canvas(
+            trials["A Warren truss: bars only"],
+            [["start"], ["advance", 0.002], ["tap", 6], ["advance", 0.002], ["color", "BENDING"]],
+        ),
+        "a square of bars": canvas(trials["A square of bars"], [["start"], ["tap", 2], ["advance", 0.05]]),
+        "shaken": canvas(
+            trials["Resonance from rest"], [["start"], ["advance", 0.2], ["color", "AXIAL"], ["advance", 0.05]]
+        ),
+        "a tip on a guide": canvas(tuned, [["start"], ["tap", 5], ["advance", 0.03], ["hold", 4, 0.0, -0.002]]),
+        "can't run": canvas(states["can't run"][0], [["start"], ["tap", 1], ["advance", 0.1]]),
+    }
+    return {"about": frame_views.__doc__, "cases": plain(cases), "canvases": plain(canvases)}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -6116,6 +6309,8 @@ FIXTURES = {
     "continuum_problems": continuum_problems,
     "frame": frame,
     "live_frame": live_frame,
+    "frame_views": frame_views,
+    "frame_problems": frame_problems,
 }
 
 

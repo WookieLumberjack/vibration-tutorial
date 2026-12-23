@@ -25,7 +25,8 @@ edit would be drawn past `SWING` of the frame's size; then less. A decaying swin
 growing one grows until it fills it. The members' shading and the reactions' arrows are sized to their largest
 since the last such event, the same way.
 
-Working on it: Qt-free (the package's docstring); `tests/test_frame_view.py` checks the panels.
+Working on it: Qt-free (the package's docstring); `tests/readiness/frame.py` and the Frame builder's smoke tests in
+`tests/smoke/test_smoke_continuous.py` check the panels, and `tests/golden/frame_views.json` holds them for the port.
 """
 
 from __future__ import annotations
@@ -67,6 +68,7 @@ MATRIX_LIMIT = 90  # DOFs: beyond this the Assembly tab lists the free ones only
 TRACE_PERIODS = 12  # of the first mode (or the drive's, if longer) on the Response tab's trace
 ROLES = {"tension": "force", "compression": "mass.0", "bending": "mass.1"}
 DOF_NAMES = ("u", "v", "θ")
+MPD_FLOOR = 1e-6  # degrees: an MPD under this is shown as 0
 
 
 class Matrix(Enum):
@@ -716,8 +718,9 @@ def formulations_view(state: FrameState) -> FormulationsView:
     x = np.column_stack([np.zeros(moves.size), moves.real, np.full(moves.size, np.nan)]).ravel()
     y = np.column_stack([np.zeros(moves.size), moves.imag, np.full(moves.size, np.nan)]).ravel()
     measures = chosen.measures
+    mpd = measures.mpd if measures.mpd >= MPD_FLOOR else 0.0  # a real mode's is round-off, not 10⁻¹³°
     shape_note = (
         f"Mode {state.mode + 1}'s shape ψ in the state space: each node's u and v as a point in the complex plane. "
-        f"A real mode's lie on one line through 0. MPC = {measures.mpc:.3f}, MPD = {number(measures.mpd)}°."
+        f"A real mode's lie on one line through 0. MPC = {measures.mpc:.3f}, MPD = {number(mpd)}°."
     )
     return FormulationsView(tuple(rows), note, x, y, moves.real.copy(), moves.imag.copy(), shape_note)

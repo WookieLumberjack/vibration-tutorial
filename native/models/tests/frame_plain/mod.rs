@@ -59,6 +59,31 @@ pub fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
     }
 }
 
+/// `close`, but within `floor` too: where the fixture wrote round-off as 0.
+pub fn close_floor(what: &str, got: &[f64], want: &[f64], rtol: f64, floor: f64) {
+    assert_eq!(
+        got.len(),
+        want.len(),
+        "{what}: {} values, the Python has {}",
+        got.len(),
+        want.len()
+    );
+    let scale = want
+        .iter()
+        .filter(|x| x.is_finite())
+        .fold(0.0f64, |m, x| m.max(x.abs()));
+    for (i, (g, w)) in got.iter().zip(want).enumerate() {
+        if w.is_nan() {
+            assert!(g.is_nan(), "{what}[{i}]: {g}, the Python's NaN");
+            continue;
+        }
+        assert!(
+            (g - w).abs() <= (rtol * scale).max(floor),
+            "{what}[{i}]: {g}, the Python's {w}"
+        );
+    }
+}
+
 pub fn close_c(what: &str, got: &[c64], want: &[c64], rtol: f64) {
     let scale = want.iter().fold(0.0f64, |m, x| m.max(x.norm())).max(1e-300);
     assert_eq!(got.len(), want.len(), "{what}");
@@ -158,6 +183,10 @@ pub fn same(what: &str, got: &Frame, want: &Frame) {
     assert_eq!(round(got), round(want), "{what}");
 }
 
+/// The flags in v, nested lists flattened in order.
 pub fn bools(v: &Value) -> Vec<bool> {
-    v.as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect()
+    match v {
+        Value::Array(a) => a.iter().flat_map(bools).collect(),
+        _ => vec![v.as_bool().unwrap()],
+    }
 }
