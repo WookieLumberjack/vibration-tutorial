@@ -1282,6 +1282,196 @@ def pendulum_problems() -> dict:
     return {"about": "Pendulums' practice problems (course/pendulum_trials.PROBLEMS)", "cases": cases}
 
 
+# ------------------------------------------------------------------ Vibration isolation
+
+
+def _isolators() -> dict:
+    """Each kind of mount, and those reaching the core's other paths: a relaxation mount with no damper, a heavy
+    block, undamped mounts, two stages on a light intermediate mass, a stiff mount run slow."""
+    from vib_tutorial.core.isolation import Isolator, Mount
+
+    return {
+        "spring + damper": Isolator(),
+        "relaxation": Isolator(mount=Mount.RELAXATION, zeta=0.2),
+        "relaxation, no damper": Isolator(mount=Mount.RELAXATION, zeta=0.0),
+        "two stages": Isolator(mount=Mount.TWO_STAGE),
+        "two stages, light, damped": Isolator(mount=Mount.TWO_STAGE, stage_mass=0.1, zeta=0.15),
+        "a block bolted on": Isolator(block=150.0, zeta=0.1),
+        "undamped": Isolator(zeta=0.0, deflection=0.002),
+        "stiff, slow": Isolator(mass=20.0, rpm=300.0, deflection=0.0004, zeta=0.3, unbalance=0.002),
+    }
+
+
+def _complex(values) -> dict:
+    a = np.asarray(values, dtype=complex)
+    return {"re": a.real, "im": a.imag}
+
+
+def _isolator_case(iso) -> dict:
+    from vib_tutorial.core import isolation as core
+
+    freqs = iso.natural_hz * np.geomspace(0.1, 10.0, 40)  # not at 1: undamped, T is infinite there
+    H, T = iso.response(freqs)
+    live = core.live_system(iso)
+    out = {name: getattr(iso, name) for name in "total stiffness damping natural_hz speed_hz".split()}
+    out["force_at"] = iso.force_at(iso.speed_hz)
+    out["held_stage"] = iso.held_stage(0.003)
+    out["receptance"] = _complex(H)
+    out["transmissibility"] = _complex(T)
+    out["peak_transmissibility"] = iso.peak_transmissibility()
+    out["at_speed"] = list(iso.at_speed())
+    out["live_system"] = {"A": live.A, "B": live.B, "D": live.D, "E": live.E, "velocity": live.velocity}
+    out["held"] = core.held(iso, 0.002, -0.0005)
+    return {"inputs": {"isolator": iso, "freqs": freqs}, "outputs": out}
+
+
+def _carries() -> dict:
+    """`carry` between kinds and masses, from a state of the old kind's size."""
+    from vib_tutorial.core.isolation import Isolator, Mount
+
+    v, r, t = Isolator(), Isolator(mount=Mount.RELAXATION, zeta=0.2), Isolator(mount=Mount.TWO_STAGE)
+    z = {
+        Mount.VISCOUS: [0.002, -0.05],
+        Mount.RELAXATION: [0.002, -0.05, 0.001],
+        Mount.TWO_STAGE: [0.002, 0.0007, -0.05, 0.02],
+    }
+    pairs = {
+        "heavier": (v, replace(v, mass=150.0)),
+        "lighter": (v, replace(v, mass=60.0)),
+        "a damper put in": (v, r),
+        "a relaxation kept, a block": (r, replace(r, block=40.0)),
+        "a second stage put in": (v, t),
+        "a second stage kept, its mass changed": (t, replace(t, stage_mass=0.8, mass=120.0)),
+        "back to one stage": (t, v),
+    }
+    from vib_tutorial.core.isolation import carry
+
+    return {
+        name: {
+            "inputs": {"old": old, "new": new, "z": z[old.mount], "g": 0.0003},
+            "outputs": {"z": carry(old, new, np.array(z[old.mount]), 0.0003)},
+        }
+        for name, (old, new) in pairs.items()
+    }
+
+
+def _live_isolation(iso, shaking: int, script: list) -> dict:
+    """A live isolator run by `script`: frames of 1/60 s (a number: how many), ("set", isolator), ("speed", rpm,
+    seconds), ("shake", which), ("hold", x), ("let_go",), ("reset",). Its record, books, step, dwell, turns by
+    speed and free-body diagram at the end."""
+    from vib_tutorial.view_models import live_isolation as li
+
+    live = li.LiveIsolation(iso, shaking)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "set":
+            live.set_isolator(step[1])
+        elif step[0] == "speed":
+            live.set_speed(step[1], step[2])
+        elif step[0] == "shake":
+            live.set_shaking(step[1])
+        elif step[0] == "hold":
+            live.hold(step[1])
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "reset":
+            live.reset()
+    n = live.record.size
+    t, y = live.record.t[:n], live.record.y[:n]
+    books = {name: getattr(live, name) for name in "t z omega phase target rate held_at changed_at edits".split()}
+    books["ramping"] = live.ramping
+    books["step_size"] = live.step_size()
+    books["floor_force"] = live.floor_force()
+    m = li.dwell(live)
+    rpm, peak = li.by_speed(t, y[:, li.COL["speed"]], y[:, li.COL["phase"]], y[:, li.COL["floor"]])
+    fb = li.free_body(live)
+    arrows = [
+        {"name": a.name, "label": a.label, "value": a.value, "role": a.role, "symbol": a.symbol}
+        for a in (*fb.arrows, fb.net, *fb.aside)
+    ]
+    return {
+        "inputs": {"isolator": iso, "shaking": shaking, "script": script},
+        "outputs": {
+            "record": record(live),
+            "books": books,
+            "dwell": None
+            if m is None
+            else {"freq_hz": m.freq_hz, "re": m.response.real, "im": m.response.imag, "steady": m.steady},
+            "by_speed": {"rpm": rpm, "peak": peak},
+            "free_body": {"arrows": arrows, "scale": fb.scale, "aside_scale": fb.aside_scale},
+        },
+    }
+
+
+def _live_isolation_scripts() -> dict:
+    from vib_tutorial.core.isolation import Isolator, Mount
+    from vib_tutorial.view_models.live_isolation import FLOOR, MACHINE
+
+    iso = Isolator()
+    relax = Isolator(mount=Mount.RELAXATION, zeta=0.2)
+    return {
+        "run at speed until a dwell lands": (iso, MACHINE, [240]),
+        "run up from rest through resonance": (iso, MACHINE, [("speed", 0.0, 0.0), 10, ("speed", 1500.0, 2.0), 150]),
+        "the floor shaking, a heavier machine mid-run": (
+            iso,
+            FLOOR,
+            [60, ("set", replace(iso, mass=180.0)), 60],
+        ),
+        "plucked, stopped, then switched to the floor": (
+            replace(iso, rpm=0.0),
+            MACHINE,
+            [("hold", 0.003), 5, ("let_go",), 40, ("shake", FLOOR), ("speed", 600.0, 0.0), 40],
+        ),
+        "relaxation, its damper taken out and put back": (
+            relax,
+            MACHINE,
+            [40, ("set", replace(relax, zeta=0.0)), 20, ("set", relax), 40],
+        ),
+        "a second stage put in while held, then run down": (
+            iso,
+            MACHINE,
+            [
+                30,
+                ("hold", -0.001),
+                ("set", replace(iso, mount=Mount.TWO_STAGE)),
+                ("let_go",),
+                30,
+                ("speed", 300.0, 0.5),
+                40,
+            ],
+        ),
+        "two stages under the floor, reset, run again": (
+            Isolator(mount=Mount.TWO_STAGE, stage_mass=0.2, zeta=0.1),
+            FLOOR,
+            [50, ("reset",), 30],
+        ),
+    }
+
+
+def isolation() -> dict:
+    """Vibration isolation's core (`core/isolation.py`) and live isolator (`view_models/live_isolation.py`): each
+    isolator's stiffness, response, peak and live state space; `carry` across kinds and masses; `deflection_for`;
+    and live runs scripted through dwells, ramps, live changes, a pluck, a switch of what shakes and a reset."""
+    from vib_tutorial.core.isolation import deflection_for
+
+    cases: dict[str, Any] = {name: _isolator_case(iso) for name, iso in _isolators().items()}
+    for name, case in _carries().items():
+        cases[f"carry: {name}"] = case
+    pairs = [(25.0, 0.9), (10.0, 0.5), (50.0, 0.99), (4.0, 0.2)]
+    cases["deflection_for"] = {
+        "inputs": {"pairs": pairs},
+        "outputs": {"deflection": [deflection_for(f, i) for f, i in pairs]},
+    }
+    for name, (iso, shaking, script) in _live_isolation_scripts().items():
+        cases[f"live: {name}"] = _live_isolation(iso, shaking, script)
+    return {
+        "about": "Vibration isolation's core and live isolator, for native/models' isolation and live_isolation.",
+        "cases": plain(cases),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -1294,6 +1484,7 @@ FIXTURES = {
     "pendulum": pendulum,
     "pendulum_views": pendulum_views,
     "pendulum_problems": pendulum_problems,
+    "isolation": isolation,
 }
 
 
