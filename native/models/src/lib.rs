@@ -18,7 +18,9 @@
 //! `numeric::fminbound`), its live run (`live_isolation`), state (`isolation_trials`), views (`isolation_views`) and practice
 //! problems (`isolation_problems`); and Forcing an oscillator's pulses (`transient`), periodic forces (`periodic`), live
 //! forced mass (`live_forcing`), state (`forcing_trials`), views (`forcing_views`) and practice problems
-//! (`forcing_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! (`forcing_problems`); and Deriving the equations' disc rolling on a sliding block (`disc_block`, stepped
+//! exactly through stick and slip) and double pendulum (`double_pendulum`), and their live runs (`live_disc_block`,
+//! `live_double_pendulum`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -31,6 +33,8 @@ pub mod arm_mass;
 pub mod chain;
 pub mod damping;
 pub mod damping_models;
+pub mod disc_block;
+pub mod double_pendulum;
 pub mod fluid_bearing;
 pub mod forcing;
 pub mod forcing_problems;
@@ -43,6 +47,8 @@ pub mod isolation_problems;
 pub mod isolation_trials;
 pub mod isolation_views;
 pub mod jeffcott;
+pub mod live_disc_block;
+pub mod live_double_pendulum;
 pub mod live_forcing;
 pub mod live_isolation;
 pub mod live_mass;

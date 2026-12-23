@@ -59,6 +59,11 @@ The cases:
   Harmonics tab from made-up harmonics; and live runs as the page makes them (a trial's start, then changes), the
   drive note, Convolution, Harmonics and Pulse spectrum at each checkpoint.
 - `forcing_problems`: Forcing an oscillator's practice problems, as `sdof_problems`.
+- `deriving`: Deriving the equations' core (the disc on the block, and those reaching its other paths: its
+  matrices in both coordinates, modes, accelerations sliding and stuck, contact, pull, and its exact steps through
+  stick and slip; the double pendulum's positions, energies, matrices, free-body rows, damping and modes in both
+  angles, accelerations, RK4 steps, momenta and speeds) and both live models scripted through plucks, live changes
+  (the momenta kept), holds and resets: their records, books and energy balance.
 
 A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
 
@@ -1987,6 +1992,263 @@ def forcing_problems() -> dict:
     }
 
 
+# ------------------------------------------------------------------ Deriving the equations
+
+
+def _disc_blocks() -> dict:
+    """The disc on the block, and those reaching the core's other paths: a ring, a slider, no friction, a light disc
+    on a grippy floor, and stiff springs."""
+    from vib_tutorial.core.disc_block import DiscBlock, Shape
+
+    return {
+        "a disc": DiscBlock(),
+        "a ring": DiscBlock(shape=Shape.RING, radius=0.2),
+        "a slider": DiscBlock(shape=Shape.SLIDER),
+        "no friction": DiscBlock(friction=0.0, c1=0.0, c2=0.0),
+        "a light disc, a grippy floor": DiscBlock(disc=0.2, friction=0.3, k2=50.0),
+        "stiff": DiscBlock(k1=4000.0, k2=3000.0, c1=4.0, friction=0.05),
+    }
+
+
+def _disc_case(p) -> dict:
+    from vib_tutorial.core import disc_block as db
+
+    z = np.array([0.01, -0.02, 0.05, 0.1])
+    out: dict[str, Any] = {name: getattr(p, name) for name in "spin inertia normal sliding".split()}
+    for c in db.Coordinates:
+        M, C, K = p.matrices(c)
+        out[f"matrices {c.name}"] = {"M": M, "C": C, "K": K}
+    out["energies"] = [float(e) for e in p.energies(*z)]
+    out["frequencies"] = p.frequencies()
+    f, shapes = p.modes()
+    out["modes"] = {"frequencies": f, "shapes": shapes}
+    out["separate_frequencies"] = list(p.separate_frequencies())
+    out["accelerations sliding"] = list(db.accelerations(p, z, -p.sliding, False))
+    out["accelerations stuck"] = list(db.accelerations(p, z, 0.0, True))
+    out["contact"] = db.contact(p, 1.5)
+    out["pull"] = db.pull(p, z)
+    steps = db.Steps(p, np.array([0.02, -0.01, 0.0, 0.0]))
+    out["step_size"] = steps.step_size()
+    runs = []
+    for duration in (0.3, 0.7, 1 / 60):
+        ts, zs, forces, lost, heat = steps.advance(duration)
+        runs.append(
+            {"t": ts[::EVERY], "z": zs[::EVERY], "force": forces[::EVERY], "lost": lost[::EVERY], "heat": heat[::EVERY]}
+        )
+    out["steps"] = {
+        "runs": runs,
+        "z": steps.z,
+        "t": steps.t,
+        "stuck": steps.stuck,
+        "way": steps.way,
+        "dissipated": steps.dissipated,
+        "heat": steps.heat,
+    }
+    return {"inputs": {"system": p, "z": z}, "outputs": out}
+
+
+def _double_pendulums() -> dict:
+    from vib_tutorial.core.double_pendulum import DoublePendulum
+
+    return {
+        "even": DoublePendulum(),
+        "a heavy upper bob, a long lower rod": DoublePendulum(upper=3.0, lower=0.5, lower_length=1.2),
+        "damped joints": DoublePendulum(pivot_damping=0.05, elbow_damping=0.02),
+        "on the moon": DoublePendulum(gravity=1.62, upper_length=0.3),
+    }
+
+
+def _double_pendulum_case(p) -> dict:
+    from vib_tutorial.core import double_pendulum as dp
+
+    state = (0.4, -0.7, 0.3, 1.1)
+    out: dict[str, Any] = {}
+    out["positions"] = [float(v) for v in p.positions(state[0], state[1])]
+    out["energies"] = [float(e) for e in p.energies(*state)]
+    out["separate_frequencies"] = list(p.separate_frequencies())
+    for a in dp.Angles:
+        m, n = dp.matrices(p, a), dp.newton(p, a)
+        out[f"matrices {a.name}"] = {"M": m.M, "K": m.K}
+        out[f"newton {a.name}"] = {"M": n.M, "K": n.K}
+        out[f"damping {a.name}"] = dp.damping(p, a)
+        out[f"modes {a.name}"] = [
+            {"frequency": md.frequency, "shape": md.shape, "ratio": md.ratio} for md in dp.modes(p, a)
+        ]
+    out["accelerations"] = list(dp.accelerations(p, *state))
+    out["step_size"] = dp.step_size(p)
+    out["rk4"] = dp.rk4(p, np.array(state), dp.step_size(p), 300)[::EVERY]
+    out["linear_system"] = dp.linear_system(p)
+    momenta = dp.momenta(p, *state)
+    out["momenta"] = momenta
+    out["speeds"] = list(dp.speeds(p, state[0], state[1], momenta * 1.5))
+    return {"inputs": {"pendulum": p, "state": state}, "outputs": out}
+
+
+def _live_disc(p, script: list) -> dict:
+    """A live disc on its block run by `script`: frames of 1/60 s (a number: how many), ("set", system),
+    ("hold", x, s), ("let_go",), ("reset",). Its record, books and energy balance at the end."""
+    from vib_tutorial.view_models import live_disc_block as ldb
+
+    live = ldb.LiveDiscBlock(p)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "set":
+            live.set_system(step[1])
+        elif step[0] == "hold":
+            live.hold(step[1], step[2])
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "reset":
+            live.reset()
+    n = live.record.size
+    ev = ldb.energy_view(live.record.t[:n], live.record.y[:n])
+    books = {
+        "t": live.t,
+        "z": live.z,
+        "held": live.held,
+        "changed_at": live.changed_at,
+        "edits": live.edits,
+        "books": live.books,
+        "stuck": live.stuck,
+        "floor_force": live.floor_force,
+        "angle": live.angle,
+        "accelerations": list(live.accelerations()),
+        "contact": live.contact(),
+        "stored": live.stored(),
+    }
+    return {
+        "inputs": {"system": p, "script": script},
+        "outputs": {"record": record(live), "books": books, "energy": plain(ev)},
+    }
+
+
+def _live_double_pendulum(p, script: list) -> dict:
+    """A live double pendulum run by `script`: frames of 1/60 s (a number), ("set", pendulum), ("hold", θ₁, θ₂),
+    ("let_go",), ("reset",). Its record, books and energy balance at the end."""
+    from vib_tutorial.view_models import live_double_pendulum as ldp
+
+    live = ldp.LiveDoublePendulum(p)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "set":
+            live.set_pendulum(step[1])
+        elif step[0] == "hold":
+            live.hold(step[1], step[2])
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "reset":
+            live.reset()
+    n = live.record.size
+    ev = ldp.energy_view(live.record.t[:n], live.record.y[:n])
+    books = {
+        name: getattr(live, name)
+        for name in "t z ghost twin held changed_at edits dissipated released changes stored".split()
+    }
+    books["apart"] = live.apart()
+    return {
+        "inputs": {"pendulum": p, "script": script},
+        "outputs": {"record": record(live), "books": books, "energy": plain(ev)},
+    }
+
+
+def _live_deriving_scripts() -> tuple[dict, dict]:
+    from vib_tutorial.core.disc_block import DiscBlock, Shape
+    from vib_tutorial.core.double_pendulum import DoublePendulum
+
+    disc, pend = DiscBlock(), DoublePendulum()
+    discs = {
+        "plucked, rings down and sticks": (disc, [("hold", 0.03, -0.02), 3, ("let_go",), 240]),
+        "a ring, then a heavier block mid-run, then a lighter disc": (
+            disc,
+            [
+                ("hold", 0.02, 0.03),
+                ("let_go",),
+                40,
+                ("set", replace(disc, shape=Shape.RING)),
+                30,
+                ("set", replace(disc, shape=Shape.RING, block=4.0)),
+                30,
+                ("set", replace(disc, shape=Shape.RING, block=4.0, disc=0.5)),
+                40,
+            ],
+        ),
+        "no friction, a stiffer wall spring, reset, plucked again": (
+            replace(disc, friction=0.0),
+            [
+                ("hold", 0.0, 0.04),
+                ("let_go",),
+                50,
+                ("set", replace(disc, friction=0.0, k1=900.0)),
+                40,
+                ("reset",),
+                ("hold", 0.01, 0.0),
+                ("let_go",),
+                30,
+            ],
+        ),
+        "held mid-run, changed while held, let go": (
+            disc,
+            [
+                ("hold", 0.02, 0.0),
+                ("let_go",),
+                30,
+                ("hold", -0.01, 0.02),
+                ("set", replace(disc, k2=400.0)),
+                5,
+                ("let_go",),
+                60,
+            ],
+        ),
+    }
+    pendulums = {
+        "a small swing beside its ghost": (pend, [("hold", 0.1, 0.15), 2, ("let_go",), 180]),
+        "a large swing: the twin parts": (pend, [("hold", 2.0, 2.6), ("let_go",), 300]),
+        "damped joints, a heavier lower bob mid-swing, a longer rod": (
+            replace(pend, pivot_damping=0.05, elbow_damping=0.02),
+            [
+                ("hold", 0.6, -0.4),
+                ("let_go",),
+                60,
+                ("set", replace(pend, pivot_damping=0.05, elbow_damping=0.02, lower=2.0)),
+                60,
+                ("set", replace(pend, pivot_damping=0.05, elbow_damping=0.02, lower=2.0, lower_length=0.8)),
+                60,
+            ],
+        ),
+        "reset, then held over the top": (
+            pend,
+            [("hold", 0.3, 0.0), ("let_go",), 30, ("reset",), ("hold", 3.0, 3.0), ("let_go",), 120],
+        ),
+    }
+    return discs, pendulums
+
+
+def deriving() -> dict:
+    """Deriving the equations' core (`core/disc_block.py`, `core/double_pendulum.py`) and live models
+    (`view_models/live_disc_block.py`, `live_double_pendulum.py`): each system's matrices in both coordinates, modes,
+    accelerations, contact and pull, the disc's exact steps through stick and slip, the pendulum's RK4 steps, momenta
+    and speeds; and live runs scripted through plucks, live changes, holds and resets."""
+    cases: dict[str, Any] = {}
+    for name, p in _disc_blocks().items():
+        cases[f"disc: {name}"] = _disc_case(p)
+    for name, p in _double_pendulums().items():
+        cases[f"pendulum: {name}"] = _double_pendulum_case(p)
+    discs, pendulums = _live_deriving_scripts()
+    for name, (p, script) in discs.items():
+        cases[f"live disc: {name}"] = _live_disc(p, script)
+    for name, (p, script) in pendulums.items():
+        cases[f"live pendulum: {name}"] = _live_double_pendulum(p, script)
+    return {
+        "about": "Deriving the equations' core and live models, for native/models' disc_block, double_pendulum, "
+        "live_disc_block and live_double_pendulum.",
+        "cases": plain(cases),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -2005,6 +2267,7 @@ FIXTURES = {
     "forcing": forcing,
     "forcing_views": forcing_views,
     "forcing_problems": forcing_problems,
+    "deriving": deriving,
 }
 
 

@@ -201,6 +201,57 @@ pub fn change_masses(m_old: &[f64], m_new: &[f64], rates: &[f64]) -> MassChange 
     }
 }
 
+/// A live change of masses whose pieces move at u = E q̇ (`change_masses` with `pieces` E, one row a piece): a
+/// lighter piece drops what it loses at its speed; then a heavier one captures its extra at rest, keeping the
+/// momentum Eᵀ diag(m) E q̇.
+pub fn change_pieces(m_old: &[f64], m_new: &[f64], rates: &[f64], pieces: &[Vec<f64>]) -> MassChange {
+    let n = rates.len();
+    let u: Vec<f64> = pieces
+        .iter()
+        .map(|e| e.iter().zip(rates).map(|(a, r)| a * r).sum())
+        .collect();
+    let kept: Vec<f64> = m_old.iter().zip(m_new).map(|(a, b)| a.min(*b)).collect();
+    let carried = 0.5
+        * m_old
+            .iter()
+            .zip(&kept)
+            .zip(&u)
+            .map(|((m, k), v)| (m - k) * v * v)
+            .sum::<f64>();
+    if kept == m_new {
+        return MassChange {
+            rates: rates.to_vec(),
+            carried_off: carried,
+            capture_loss: 0.0,
+        };
+    }
+    // Eᵀ diag(m) E
+    let gram = |m: &[f64]| {
+        let mut g = vib_kernels::linalg::Mat::zeros(n, n);
+        for i in 0..n {
+            for j in 0..n {
+                g.set(i, j, pieces.iter().zip(m).map(|(e, mk)| e[i] * mk * e[j]).sum());
+            }
+        }
+        g
+    };
+    let (middle, heavier) = (gram(&kept), gram(m_new));
+    let mut rhs = vec![0.0; n];
+    middle.mul_add(rates, &mut rhs);
+    let new = vib_kernels::linalg::solve(heavier.clone(), vib_kernels::linalg::Mat::from_rows(n, 1, rhs.clone())).data;
+    let quad = |g: &vib_kernels::linalg::Mat, v: &[f64]| {
+        let mut gv = vec![0.0; n];
+        g.mul_add(v, &mut gv);
+        gv.iter().zip(v).map(|(a, b)| a * b).sum::<f64>()
+    };
+    let capture = 0.5 * quad(&middle, rates) - 0.5 * quad(&heavier, &new);
+    MassChange {
+        rates: new,
+        carried_off: carried,
+        capture_loss: capture,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

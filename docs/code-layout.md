@@ -521,7 +521,12 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`core/transient.py`: `transient`), periodic forces and their steady response (`core/periodic.py`: `periodic`),
   the live forced mass with its pulses' peaks, harmonics and convolution (`view_models/live_forcing.py`:
   `live_forcing`), its state, views and problems (`view_models/forcing.py`: `forcing_trials` and `forcing_views`;
-  `course/forcing_trials.py`'s `PROBLEMS`: `forcing_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  `course/forcing_trials.py`'s `PROBLEMS`: `forcing_problems`), and Deriving the equations' bodies: the disc
+  rolling on a sliding block (`core/disc_block.py`: `disc_block`, stepped exactly through stick and slip, its events
+  found by the kernels' `friction::first_root`) and the double pendulum (`core/double_pendulum.py` without `swing`,
+  `divergence`, `sweep`, `mix` or `slipped`, which only the notes and tests use: `double_pendulum`), and their live
+  runs (`view_models/live_disc_block.py`, `live_double_pendulum.py`: `live_disc_block`, `live_double_pendulum`; a
+  change of the disc's masses by `chain::change_pieces`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.
