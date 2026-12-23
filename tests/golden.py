@@ -5833,7 +5833,9 @@ def frame() -> dict:
         shown = min(m.hz.size, 6)
         out["hz"] = _round_off(m.hz, 1e-9)
         out["mechanisms"], out["condensed"] = m.mechanisms, m.condensed
-        out["energy"] = _round_off(m.energy[:, :shown])
+        energy = m.energy[:, :shown].copy()
+        energy[:, : m.mechanisms] = 0.0  # a mechanism's strain is round-off, its shares round-off over round-off
+        out["energy"] = _round_off(energy)
         q = m.shapes[:, m.mechanisms]  # the first elastic mode
         out["shapes"] = _round_off(m.shapes[:, m.mechanisms : m.mechanisms + 3], 1e-9)
         out["forces"] = _round_off(fr.member_forces(a, q * 1e-3), 1e-6)

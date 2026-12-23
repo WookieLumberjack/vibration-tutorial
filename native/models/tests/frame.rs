@@ -223,7 +223,13 @@ fn every_frame_matches_the_python() {
             "{name}: condensed"
         );
         let shown = m.hz.len().min(6);
-        let energy: Vec<f64> = m.energy.iter().flat_map(|row| row[..shown].to_vec()).collect();
+        // a mechanism's shares are round-off over round-off: written as 0
+        let share = |k: usize, row: &[f64]| if k < m.mechanisms { 0.0 } else { row[k] };
+        let energy: Vec<f64> = m
+            .energy
+            .iter()
+            .flat_map(|row| (0..shown).map(|k| share(k, row)).collect::<Vec<_>>())
+            .collect();
         close(&format!("{name}: energy"), &energy, &flat(&case["energy"]), 1e-7);
         let first = m.mechanisms;
         let last = (first + 3).min(m.hz.len());
