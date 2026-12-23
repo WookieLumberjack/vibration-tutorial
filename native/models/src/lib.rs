@@ -34,7 +34,8 @@
 //! (`force_id`, its draws `frf_draws`), its state and views (`frf_views`), Forces tab (`frf_forces`) and problems
 //! (`frf_problems`); Rigid body on mounts' box on its six-mode mounts (`rigid_mounts`), its live run
 //! (`live_mounts`), state (`mounts_trials`), views (`mounts_views`) and problems (`mounts_problems`);
-//! Modal coupling's two subsystems, their oscillators, the 2-DOF model, its FRFs and sweeps (`modal_coupling`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! Modal coupling's two subsystems, their oscillators, the 2-DOF model, its FRFs and sweeps (`modal_coupling`),
+//! its state and views (`coupling_views`, the cells in `table`) and problems (`coupling_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -50,6 +51,8 @@ pub mod bases_views;
 pub mod chain;
 pub mod complex_modes;
 pub mod components;
+pub mod coupling_problems;
+pub mod coupling_views;
 pub mod damper_sweep;
 pub mod damping;
 pub mod damping_models;
@@ -134,6 +137,7 @@ pub mod state_space_problems;
 pub mod state_space_trials;
 pub mod state_space_views;
 pub mod stepping;
+pub mod table;
 pub mod text;
 pub mod transient;
 

@@ -91,7 +91,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -4257,6 +4257,121 @@ def modal_coupling() -> dict:
     return plain({"freqs": freqs, "cases": cases, "refused": refused})
 
 
+COUPLING_EVERY = 6  # the Veering tab's curves every sixth point
+COUPLING_FRF_EVERY = 50  # the Drive-point FRF tab's
+
+
+def coupling_views() -> dict:
+    """Modal coupling's views (`view_models/coupling.py`): for each state (the opening, each trial's, and others
+    reaching each branch: one mass, the residual off, A one mass with its effective mass, B far off, B floating on no
+    spring, the free end's FRF, the mass swept), the mode boxes, the three tables, the summary and the
+    note, the schematic, the Veering tab (or why there's none), the Mode shapes and Drive-point FRF tabs, and the
+    numbers the Matrices tab works out (`course/coupling_matrices.py`'s). Curves every `COUPLING_EVERY`th point (the
+    FRF's every `COUPLING_FRF_EVERY`th, and its last)."""
+    from vib_tutorial.core import modal_analysis
+    from vib_tutorial.course import coupling_trials as ct
+    from vib_tutorial.view_models import coupling as v
+
+    def trial(**kw):
+        return v.CouplingTrial("", "", **kw)
+
+    states = {
+        "opening": trial(),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in ct.TRIALS},
+        "one mass": trial(masses=(1.0,), springs=(400.0,), dampers=(2.0,)),
+        "residual off": trial(**v.chain("light"), residual=False),
+        "A one mass, effective": trial(**v.chain("absorber"), split=1, a_mass="effective"),
+        "B far off, mode 2": trial(masses=(1.0, 1.0, 0.1, 0.1), springs=(400.0, 400.0, 160.0, 160.0),
+                                   dampers=(2.0, 2.0, 0.8, 0.8), mode_b=1),
+        "B on no spring": trial(springs=(400.0, 400.0, 0.0, 400.0)),
+        "free end's FRF, the mass swept": trial(**v.chain("light"), frf_point="free", sweep="mass"),
+        "split clipped, modes clipped": trial(split=9, mode_a=5, mode_b=5),
+    }  # fmt: skip
+
+    def rows(rs):
+        return [{"cells": [[c.text, c.role or "", c.bold] for c in r.cells], "sub": r.sub, "mode": r.mode} for r in rs]
+
+    def curves(cs, every):
+        out = []
+        for c in cs:
+            idx = list(range(0, len(c.x), every))
+            if idx[-1] != len(c.x) - 1:
+                idx.append(len(c.x) - 1)
+            out.append({"x": np.asarray(c.x)[idx], "y": np.asarray(c.y)[idx], "role": c.role, "width": c.width,
+                        "style": c.style, "name": c.name, "points": len(c.x)})  # fmt: skip
+        return out
+
+    def steps(model):
+        A, B = model.A, model.B
+        j, n = model.split, model.system.n
+        M, _, K = model.system.matrices()
+        phi_a, phi_b = A.Phi[:, model.mode_a], B.Phi[:, model.mode_b]
+        tip = phi_a[-1]
+        psi_a = phi_a / tip if abs(tip) > 1e-12 else phi_a / np.abs(phi_a).max()
+        peak = int(np.argmax(np.abs(phi_b)))
+        psi_b = phi_b / phi_b[peak]
+        kj = model.system.stiffness[j]
+        rhs = np.zeros(n - j)
+        rhs[0] = kj
+        r_vec = np.linalg.solve(B.K, rhs) if kj > 0 else np.ones(n - j)
+        part_b = np.diag(B.M) * r_vec * phi_b
+        T = np.zeros((n, 2))
+        T[:j, 0] = psi_a if abs(tip) > 1e-12 else 0.0
+        rel = B.participation[model.mode_b] * phi_b
+        T[j:, 0] = r_vec - rel
+        T[j:, 1] = rel
+        TM, TK = T.T @ M @ T, T.T @ K @ T
+        same = np.allclose(TM, model.M, atol=1e-9 * max(1.0, M.max())) and np.allclose(
+            TK, model.K, rtol=1e-9, atol=1e-9 * K.max()
+        )
+        return {"psi_a": psi_a, "gm_a": float(psi_a @ A.M @ psi_a), "tip": tip, "peak": peak, "psi_b": psi_b,
+                "gm_b": float(psi_b @ B.M @ psi_b), "rhs": rhs, "r": r_vec, "part_b": part_b,
+                "gamma": float(part_b.sum()), "m_tip": float(A.tip_masses()[model.mode_a]),
+                "psi_mr": float(psi_b @ B.M @ r_vec), "gamma_a": float(A.participation[model.mode_a]),
+                "T": T, "TM": TM, "TK": TK, "same": bool(same)}  # fmt: skip
+
+    cases = {}
+    for name, t in states.items():
+        system = t.system()
+        c = v.couple(t, modal_analysis(system))
+        a_items, b_items = v.mode_choices(c)
+        out: dict[str, Any] = {
+            "state": {**_chain_inputs(system), "split": t.split, "mode_a": t.mode_a, "mode_b": t.mode_b,
+                      "a_mass": t.a_mass, "residual": t.residual, "sweep": t.sweep, "frf_point": t.frf_point},
+            "split": c.split, "mode_a": c.mode_a, "mode_b": c.mode_b, "reason": c.reason,
+            "choices": [list(a_items), list(b_items)],
+            "subsystems": rows(v.subsystem_rows(c)),
+            "summary": v.summary(c),
+            "note": v.result_note(c),
+            "schematic": asdict(v.schematic_view(c)),
+        }  # fmt: skip
+        if c.model is not None:
+            out["oscillators"] = rows(v.oscillator_rows(c.model))
+            out["results"] = rows(v.result_rows(c.comparisons))
+            veer = v.veering_view(c, t.sweep)
+            out["veering"] = veer if isinstance(veer, str) else {
+                "kind": veer.kind, "curves": curves(veer.curves, COUPLING_EVERY), "x_now": veer.x_now,
+                "now": list(veer.now), "x_range": list(veer.x_range), "y_range": list(veer.y_range),
+                "bottom": veer.bottom, "title": veer.title, "note": veer.note}  # fmt: skip
+            out["shapes"] = [asdict(p) for p in v.shapes_view(c)]
+            frf = v.frf_view(c, t.frf_point)
+            assert frf is not None, "a model's FRF"
+            out["frf"] = {"freqs": len(frf.freqs), "curves": curves(frf.curves, COUPLING_FRF_EVERY),
+                          "lines": list(frf.lines), "title": frf.title}  # fmt: skip
+            out["steps"] = steps(c.model)
+        cases[name] = out
+    return plain({"about": "Modal coupling's views, for native/models' coupling_views.", "cases": cases})
+
+
+def coupling_problems() -> dict:
+    """Modal coupling's practice problems (`course/coupling_trials.PROBLEMS`)."""
+    from vib_tutorial.course.coupling_trials import PROBLEMS
+    from vib_tutorial.view_models.coupling import CouplingTrial
+
+    return {"about": "Modal coupling's practice problems (course/coupling_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: CouplingTrial("", "", **setup))}  # fmt: skip
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -4298,6 +4413,8 @@ FIXTURES = {
     "mounts_views": mounts_views,
     "mounts_problems": mounts_problems,
     "modal_coupling": modal_coupling,
+    "coupling_views": coupling_views,
+    "coupling_problems": coupling_problems,
 }
 
 

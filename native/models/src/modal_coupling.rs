@@ -17,6 +17,7 @@ use crate::chain::{ChainSystem, assemble_chain};
 use crate::modal::{ModalResult, complexified, mac, normal_modes, receptance};
 use crate::oscillator::TWO_PI;
 
+pub const ROUND_OFF: f64 = 1e-9; // a relative frequency error below this is round-off: the 2-DOF model is exact
 pub const A_MASSES: [&str; 2] = ["tip", "effective"]; // how A's oscillator mass is chosen
 pub const SWEEPS: [&str; 2] = ["frequency", "mass"];
 pub const FRF_POINTS: [&str; 2] = ["interface", "free"]; // A's tip, or B's tip (the chain's free end)
@@ -408,8 +409,12 @@ pub struct CoupledComparison {
 }
 
 impl CoupledComparison {
+    /// The 2-DOF frequency's relative error; 0 within `ROUND_OFF` (the model is the chain there).
     pub fn error(&self) -> Option<f64> {
-        (self.fn_full > 0.0).then(|| (self.fn_hz - self.fn_full) / self.fn_full)
+        (self.fn_full > 0.0).then(|| {
+            let err = (self.fn_hz - self.fn_full) / self.fn_full;
+            if err.abs() < ROUND_OFF { 0.0 } else { err }
+        })
     }
 
     pub fn zeta_error(&self) -> Option<f64> {
@@ -563,9 +568,11 @@ pub fn sweep(model: &CoupledModel, kind: &str, points: usize) -> Result<Sweep> {
         _ => return Err("kind must be one of ('frequency', 'mass')".to_string()),
     };
     let mut x = geomspace(lo, hi, points);
-    x.push(x_now);
-    x.sort_by(f64::total_cmp);
-    x.dedup(); // np.unique
+    // x_now joins the grid, unless a point is already on it (to round-off, which differs between machines)
+    if !x.iter().any(|g| (g / x_now - 1.0).abs() < ROUND_OFF) {
+        x.push(x_now);
+        x.sort_by(f64::total_cmp);
+    }
     let sys = &model.system;
     let split = model.split;
     let (mut f_a, mut f_b, mut two, mut full) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());

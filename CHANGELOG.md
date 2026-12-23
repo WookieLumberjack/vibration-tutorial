@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Modal coupling**: a 2-DOF frequency that is the chain's to round-off reads an error of 0 %, not
+  −1.13×10⁻¹⁴ % (B on no spring); a sweep no longer adds the current point beside a grid point it already sits on.
 - **Rigid body on mounts**' free-body diagram reads a net force or moment that cancels as 0, not round-off such as
   2.36×10⁻⁶ nN (the box let go in pitch with the disc spinning).
 - **FRF matrix** opens its Forces tab on Tikhonov, its state's default, rather than the plain inverse; the decades
