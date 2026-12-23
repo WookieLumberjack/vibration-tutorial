@@ -191,10 +191,10 @@ fn checkpoint(live: &LiveIntegration, recorder: &SpectralRecorder, want: &Value,
     close(&[tv.span.0, tv.span.1], &wt["span"], &w("span"));
     close(&[tv.y_range.0, tv.y_range.1], &wt["y_range"], &w("y range"));
     let ev = view::error_view(live);
-    for (d, wd) in ev.curves.iter().zip(want["error"]["curves"].as_array().unwrap()) {
+    for (d, wd) in ev.curves.iter().zip(want["error"].as_array().unwrap()) {
         dots(d, wd, &w("errors"));
     }
-    close(&[ev.span.0, ev.span.1], &want["error"]["span"], &w("error span"));
+    assert_eq!(ev.span, tv.span, "{}", w("error span"));
     for (r, wr) in view::scheme_rows(live).iter().zip(want["rows"].as_array().unwrap()) {
         text(&r.text, &wr["text"], &w("row"));
         text(&r.role, &wr["role"], &w("row role"));

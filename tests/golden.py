@@ -4800,11 +4800,11 @@ def integration() -> dict:
     }
 
 
-def _round_off(x):
-    """Numbers under 1e-12 written as 0: an undamped scheme's damping ratio and an exact one's period error are
+def _round_off(x, floor: float = 1e-12):
+    """Numbers under `floor` written as 0: an undamped scheme's damping ratio and an exact one's period error are
     round-off, which each BLAS rounds its own way."""
     x = np.asarray(x, dtype=float)
-    return np.where(np.abs(x) < 1e-12, 0.0, x)
+    return np.where(np.abs(x) < floor, 0.0, x)
 
 
 def _tidy_spectral(s) -> dict:
@@ -4855,6 +4855,20 @@ def _integration_scripts() -> dict:
             [("schemes", "CENTRAL", "EULER"), 60, ("hold", -0.01), 10, ("let_go",), 20, ("reset",), 15],
         ),
     }
+
+
+def _tidy_measured(m) -> dict | None:
+    """A measurement with its round-off (under 1e-9: an exact fit's period error, an undamped one's damping) as 0."""
+    return None if m is None else {k: float(_round_off(v, 1e-9)) for k, v in asdict(m).items()}
+
+
+def _tidy_spectral_view(v):
+    """A spectral tab with its curves' and points' round-off as 0, as `_tidy_measured`."""
+    return replace(
+        v,
+        curves=tuple(replace(c, y=_round_off(c.y, 1e-9)) for c in v.curves),
+        points=tuple(replace(m, y=_round_off(m.y, 1e-9)) for m in v.points),
+    )
 
 
 def integration_views() -> dict:
@@ -4912,7 +4926,7 @@ def integration_views() -> dict:
     made_up = {k: (np.array(plain(x), dtype=float), o, z, b) for k, (x, o, z, b) in made_up.items()}
     cases["measure"] = {
         "inputs": {k: {"x": x, "omega_h": o, "z": z, "blown": b} for k, (x, o, z, b) in made_up.items()},
-        "outputs": plain({k: view.measure(x, o, z, b) for k, (x, o, z, b) in made_up.items()}),
+        "outputs": plain({k: _tidy_measured(view.measure(x, o, z, b)) for k, (x, o, z, b) in made_up.items()}),
     }
 
     scripts = {
@@ -4958,14 +4972,19 @@ def integration_views() -> dict:
                         "span": tv.span,
                         "y_range": tv.y_range,
                     },
-                    "error": view.error_view(live),
+                    "error": [  # an exact run's errors are round-off: written as 0 under 1e-12 m
+                        replace(d, y=_round_off(d.y)) for d in view.error_view(live).curves
+                    ],
                     "rows": view.scheme_rows(live),
                     "measurable": view.measurable(live),
                     "points": [
-                        {"scheme": p.scheme.name, "ratio": p.ratio, "measured": p.measured} for p in recorder.points
+                        {"scheme": p.scheme.name, "ratio": p.ratio, "measured": _tidy_measured(p.measured)}
+                        for p in recorder.points
                     ],
                     "spectral": [
-                        view.spectral_view(tab, live, recorder, theory) for tab in range(3) for theory in (False, True)
+                        _tidy_spectral_view(view.spectral_view(tab, live, recorder, theory))
+                        for tab in range(3)
+                        for theory in (False, True)
                     ],
                 }
             )
