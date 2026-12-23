@@ -202,6 +202,7 @@ pub fn free_body(live: &LiveRotor, scale: Option<&mut ArrowScale>, at: Option<f6
         net,
         scale: k,
         outline: Some(outline),
+        ..FreeBody::default()
     }
 }
 

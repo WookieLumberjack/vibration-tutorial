@@ -42,6 +42,10 @@ The cases:
   exact and Duffing periods, moment, potential, phase curves, orbits, tilted rest and step) and RK4 runs; and live
   pendulums scripted through plucks, live changes (Jθ' kept), a grab mid-swing and a reset: their records, books
   and energy balance.
+- `pendulum_views`: Pendulums' views: each trial's state and pendulum; each pendulum's readout, pull, free-body
+  diagram, moment, phase plane and Period tab's theory; and live runs as the page makes them, the swings landed on
+  the Period tab after each change, the diagrams on their scales and the phase plane at each checkpoint.
+- `pendulum_problems`: Pendulums' practice problems, as `sdof_problems`.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -1137,6 +1141,147 @@ def pendulum() -> dict:
     }
 
 
+def pendulum_views() -> dict:
+    """Pendulums' views (`view_models/pendulum.py`): each trial's state and pendulum; each pendulum's readout,
+    pull, free-body diagram (held and swinging), moment, phase reach and phase plane, and its Period tab's theory;
+    then live runs as the page makes them, the swings landed on the Period tab after each change (a reset keeping
+    the points), the diagrams on their scales, and the phase plane of the path since the last change."""
+    from vib_tutorial.course import pendulum_trials as pt
+    from vib_tutorial.view_models import live_pendulum as lp
+    from vib_tutorial.view_models import pendulum as view
+    from vib_tutorial.view_models.free_body import ArrowScale
+
+    trials = [{"setup": plain(t), "pendulum": plain(view.pendulum(t))} for t in pt.TRIALS]
+
+    def thin(c) -> dict:  # a long curve's every `EVERY`th point
+        return {"x": c.x[::EVERY], "y": c.y[::EVERY], "n": c.x.size}
+
+    def phase(v, orbits: bool = True) -> dict:
+        out = {"path": thin(v.path), "x_span": v.x_span, "note": v.note}
+        return {**out, "orbits": thin(v.orbits), "separatrix": thin(v.separatrix)} if orbits else out
+
+    def moment(v) -> dict:
+        return {"moment": thin(v.moment), "tangent": thin(v.tangent), "now": v.now, "x_span": v.x_span}
+
+    pendulums = {**_pendulums(), **{f"trial: {t.name}": view.pendulum(t) for t in pt.TRIALS}}
+    states = ((0.3, 1.2, False), (2.0, -0.5, False), (-0.7, 0.0, True))
+    cases: dict[str, Any] = {}
+    for name, p in pendulums.items():
+        cases[name] = {
+            "inputs": {"pendulum": plain(p), "states": [list(s) for s in states]},
+            "outputs": plain(
+                {
+                    "info": view.info(p),
+                    "pull": [list(view.pull(p, th, om)) for th, om, _ in states],
+                    "free_body": [view.free_body(p, th, om, held) for th, om, held in states],
+                    "moment": moment(view.moment_view(p, 0.4, 1.1)),
+                    "phase_reach": [view.phase_reach(p, a) for a in (0.1, 1.0)],
+                    "phase": phase(
+                        view.phase_view(p, np.array([0.1, 0.2]), np.array([0.5, -0.3]), view.phase_reach(p, 1.0))
+                    ),
+                    "period": view.period_view(p, [], [], True),
+                }
+            ),
+        }
+    cases["pivot_dragged"] = {
+        "inputs": {"cases": [[1.0, 0.3, 0.1], [1.0, 0.3, 0.5], [2.0, 0.1, -0.2]]},
+        "outputs": [view.pivot_dragged(*c) for c in [[1.0, 0.3, 0.1], [1.0, 0.3, 0.5], [2.0, 0.1, -0.2]]],
+    }
+    cases["longer"] = {
+        "inputs": {"cases": [[2.1, 2.0], [2.0, 2.0], [2.00000001, 2.0], [1.9, 2.0]]},
+        "outputs": [view.longer(a, b) for a, b in [[2.1, 2.0], [2.0, 2.0], [2.00000001, 2.0], [1.9, 2.0]]],
+    }
+
+    from vib_tutorial.core.pendulum import Kind, Pendulum
+
+    scripts = {
+        "from 120°, damped, then shortened": (
+            Pendulum(zeta=0.01),
+            [("hold", math.radians(120)), ("let_go",), 700, ("set", Pendulum(length=0.5, zeta=0.01)), 500],
+        ),
+        "a rod's pivot moved, reset, plucked again": (
+            Pendulum(Kind.ROD),
+            [
+                ("hold", 0.5),
+                ("let_go",),
+                400,
+                ("set", Pendulum(Kind.ROD, pivot=0.2)),
+                400,
+                ("reset",),
+                ("hold", 0.3),
+                10,
+                ("let_go",),
+                400,
+            ],
+        ),
+        "a disk twisted, held again mid-swing": (
+            Pendulum(Kind.TORSION, length=0.1, spring=0.5),
+            [("hold", 2.0), ("let_go",), 200, ("hold", 1.0), 5, ("let_go",), 200],
+        ),
+        "inverted, on a weaker spring": (
+            Pendulum(Kind.INVERTED, spring=9.0, zeta=0.1),
+            [("hold", math.radians(1)), ("let_go",), 240],
+        ),
+    }
+    for name, (p, script) in scripts.items():
+        live = lp.LivePendulum(p)
+        recorder = view.PeriodRecorder()
+        arrows, pulls = ArrowScale(room=1.0), ArrowScale(room=1.0)
+        checkpoints = []
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    live.advance(1 / 60)
+                    t, y = live.since_change()
+                    if live.held is None:
+                        recorder.update(t, y[:, 0], live.changed_at, view.key(live.pendulum))
+                    fb = view.free_body(
+                        live.pendulum, live.theta, live.omega, live.held is not None, arrows, pulls, live.t
+                    )
+                key = view.key(live.pendulum)
+                t, y = live.record.window(30.0)
+                keep = t >= live.changed_at
+                checkpoints.append(
+                    plain(
+                        {
+                            "t": live.t,
+                            "landed": len(recorder.points),
+                            "period": view.period_view(
+                                live.pendulum, recorder.current(key), recorder.earlier(key), False
+                            ),
+                            "free_body": fb,
+                            "phase": phase(view.phase_view(live.pendulum, y[keep, 0], y[keep, 1], 1.0), orbits=False),
+                        }
+                    )
+                )
+            elif step[0] == "hold":
+                live.hold(step[1])
+            elif step[0] == "let_go":
+                live.let_go()
+            elif step[0] == "set":
+                live.set_pendulum(step[1])
+            elif step[0] == "reset":
+                live.reset()
+                recorder.restart()
+        cases[f"live: {name}"] = {
+            "inputs": {"pendulum": plain(p), "script": plain(script)},
+            "outputs": {"checkpoints": checkpoints},
+        }
+    return {"about": "Pendulums' views, for native/models' pendulum_views.", "cases": cases, "trials": trials}
+
+
+def pendulum_problems() -> dict:
+    """Pendulums' practice problems (`course/pendulum_trials.PROBLEMS`)."""
+    from vib_tutorial.course.pendulum_trials import PROBLEMS
+    from vib_tutorial.view_models.pendulum import PendulumTrial
+
+    def state(setup):
+        return PendulumTrial("", "", **setup)
+
+    cases = _problems(PROBLEMS, state)
+    return {"about": "Pendulums' practice problems (course/pendulum_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -1147,6 +1292,8 @@ FIXTURES = {
     "sdof_problems": sdof_problems,
     "stability_problems": stability_problems,
     "pendulum": pendulum,
+    "pendulum_views": pendulum_views,
+    "pendulum_problems": pendulum_problems,
 }
 
 
