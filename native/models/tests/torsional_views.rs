@@ -167,7 +167,7 @@ fn pair(v: &Value) -> Option<(f64, f64)> {
     (!v.is_null()).then(|| (number(&v[0]), number(&v[1])))
 }
 
-fn same_arrow(a: &Arrow, w: &Value, what: &str, rtol: f64) {
+fn same_arrow(a: &Arrow, w: &Value, value: f64, what: &str) {
     assert_eq!(
         (a.name.as_str(), a.role.as_str(), a.symbol.as_str(), a.unit.as_str()),
         (
@@ -178,9 +178,8 @@ fn same_arrow(a: &Arrow, w: &Value, what: &str, rtol: f64) {
         ),
         "{what}"
     );
-    close(&format!("{what} value"), &[a.value], &[number(&w["value"])], rtol);
     // the label prints three figures: compare it where the value isn't on a rounding's edge
-    if (a.value - number(&w["value"])).abs() <= 1e-12 * a.value.abs().max(1.0) {
+    if (a.value - value).abs() <= 1e-12 * a.value.abs().max(1.0) {
         assert_eq!(a.label, w["label"].as_str().unwrap(), "{what} label");
     }
     assert_eq!(a.at, pair(&w["at"]), "{what} at");
@@ -188,30 +187,19 @@ fn same_arrow(a: &Arrow, w: &Value, what: &str, rtol: f64) {
     close(&format!("{what} radius"), &[a.radius], &[number(&w["radius"])], RTOL);
 }
 
+/// A free body against the fixture's, its torques (`values`: the arrows', then the net) on the largest's scale: a
+/// link's carries the whole turn's rounding, and a gear's net cancels its mesh's.
 fn same_body(b: &FreeBody, w: &Value, what: &str) {
     let wa = w["arrows"].as_array().unwrap();
     assert_eq!(b.arrows.len(), wa.len(), "{what} arrows");
-    // each torque on the scale of the largest: a link's carries the whole turn's rounding
-    let scale = wa
-        .iter()
-        .map(|a| number(&a["value"]).abs())
-        .fold(number(&w["net"]["value"]).abs(), f64::max);
+    let values = flat(&w["values"]);
+    let got: Vec<f64> = b.arrows.iter().map(|a| a.value).chain([b.net.value]).collect();
+    let scale = values.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    close_on(&format!("{what} torques"), &got, &values, LIVE * scale);
     for (i, (a, x)) in b.arrows.iter().zip(wa).enumerate() {
-        same_arrow(a, x, &format!("{what} arrow {i}"), 1.0);
-        close_on(
-            &format!("{what} arrow {i}"),
-            &[a.value],
-            &[number(&x["value"])],
-            LIVE * scale,
-        );
+        same_arrow(a, x, values[i], &format!("{what} arrow {i}"));
     }
-    same_arrow(&b.net, &w["net"], &format!("{what} net"), 1.0);
-    close_on(
-        &format!("{what} net"),
-        &[b.net.value],
-        &[number(&w["net"]["value"])],
-        LIVE * scale,
-    );
+    same_arrow(&b.net, &w["net"], values[wa.len()], &format!("{what} net"));
     close(&format!("{what} turn"), &[b.turn], &[number(&w["turn"])], LIVE);
     let o = b.outline.as_ref().unwrap();
     let wo = &w["outline"];

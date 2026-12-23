@@ -7957,6 +7957,14 @@ def torsional_views() -> dict:
     from vib_tutorial.view_models.free_body import ArrowScale
     from vib_tutorial.view_models.live_train import LiveTrain
 
+    def body(fb) -> dict:
+        """A free body with its torques in one list, the arrows' then the net: compared on the largest's scale, as
+        the net on a gear cancels a mesh's torques, which each BLAS rounds its own way."""
+        d = plain(fb)
+        rows = [*d["arrows"], d["net"]]
+        d["values"] = [r.pop("value") for r in rows]
+        return d
+
     def panels(live, state, twist, arcs):
         train = live.train
         link = min(state.element // 2, train.n - 2) if state.element % 2 == 0 else state.element // 2
@@ -7974,8 +7982,8 @@ def torsional_views() -> dict:
             "disc": disc,
             "drawing": view.drawing(live),
             "drawing_scaled": view.drawing(live, twist),
-            "free_bodies": [view.free_body(live, i) for i in range(train.n)],
-            "free_body_scaled": view.free_body(live, disc, arcs),
+            "free_bodies": [body(view.free_body(live, i)) for i in range(train.n)],
+            "free_body_scaled": body(view.free_body(live, disc, arcs)),
             "criticals": view.criticals(live, link, top, False),
             "criticals_theory": view.criticals(live, link, top, True),
             "response": view.response(live, link, rpm, steady),
@@ -8022,7 +8030,7 @@ def torsional_views() -> dict:
     torque = view.hand_torque(live.motor.breakdown, 0.2)
     live.hand(1, torque)
     live.advance(0.05)
-    held = view.free_body(live, 1)
+    held = body(view.free_body(live, 1))
     live.hand(1, 0.0)
     live.advance(0.1)
     fan = trial.drive_train()
@@ -8042,7 +8050,7 @@ def torsional_views() -> dict:
             "hand": {
                 "torque": torque,
                 "held": held,
-                "let_go": view.free_body(live, 1),
+                "let_go": body(view.free_body(live, 1)),
                 "readout": view.readout(live, 0),
             },
             "edits": edits,
