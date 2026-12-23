@@ -105,7 +105,7 @@ fn sign_or_one(x: f64) -> f64 {
 
 /// `simulator.first_root`: the first time in (0, h] where the cubic with g(0) = g0, g'(0) = d0,
 /// g(h) = g1, g'(h) = d1 is zero.
-fn first_root(g0: f64, d0: f64, g1: f64, d1: f64, h: f64) -> f64 {
+pub fn first_root(g0: f64, d0: f64, g1: f64, d1: f64, h: f64) -> f64 {
     let (a, b) = (h * d0, h * d1);
     let c = [2.0 * g0 + a - 2.0 * g1 + b, -3.0 * g0 - 2.0 * a + 3.0 * g1 - b, a, g0];
     match smallest_root(c) {
