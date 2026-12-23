@@ -3381,7 +3381,7 @@ def frf_matrix() -> dict:
                     "label": t.label,
                     "mode": t.mode,
                     "fn_hz": t.fn_hz,
-                    "zeta": t.zeta,
+                    "zeta": 0.0 if abs(t.zeta) < 1e-12 else t.zeta,  # an undamped chain's: round-off
                     "poles": _pairs(t.poles),
                     "H": _pairs(t.evaluate(freqs)),
                 }

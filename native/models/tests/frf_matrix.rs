@@ -153,7 +153,7 @@ fn every_chain_s_frf_matrix_and_its_modal_terms() {
                             "label": t.label,
                             "mode": t.mode,
                             "fn_hz": num(t.fn_hz),
-                            "zeta": num(t.zeta),
+                            "zeta": num(if t.zeta.abs() < 1e-12 { 0.0 } else { t.zeta }),
                             "poles": pairs(&t.poles),
                             "H": frf(&t.evaluate(&freqs)),
                         })
