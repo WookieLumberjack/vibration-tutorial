@@ -181,9 +181,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("forcing_page", "impulse-peak")));
-    h.get_by_label("Next").click(); // Deriving the equations, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("forcing_page", "impulse-peak")));
+    assert_eq!(h.state_mut().practice().at(), Some(("deriving_page", "rolling-mass")));
+    h.get_by_label("Next").click(); // Coordinates & bases, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("deriving_page", "rolling-mass")));
 }
 
 #[test]

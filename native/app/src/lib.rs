@@ -11,6 +11,8 @@
 pub mod challenge;
 pub mod controls;
 pub mod data;
+pub mod deriving_drawn;
+pub mod deriving_page;
 pub mod drawn;
 pub mod forcing_page;
 pub mod isolation_drawn;

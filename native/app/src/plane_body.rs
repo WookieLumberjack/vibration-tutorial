@@ -2,7 +2,8 @@
 //! words' column on the left (each row's symbol and size; a rule and a half row before each net and before the
 //! aside rows), the body to its right in its own units (about 1.2 across, centered on 0), each force an arrow from
 //! where it acts and each moment an arc about its point, + counterclockwise. A row with no point is listed, not
-//! drawn (a wire's pull, out of the plane). Rotor stability's disk and Pendulums' pendulum use it.
+//! drawn (a wire's pull, out of the plane). Rotor stability's disk, Pendulums' pendulum and
+//! Deriving the equations' bodies use it.
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::free_body::{Arrow, FreeBody};

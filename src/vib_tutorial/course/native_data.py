@@ -157,12 +157,25 @@ def forcing_page() -> dict[str, Any]:
     }
 
 
+def deriving_page() -> dict[str, Any]:
+    from . import deriving_trials
+
+    return {
+        "about": "Deriving the equations' Things to try, tips and practice problems' names "
+        "(course/deriving_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in deriving_trials.TRIALS],
+        "tips": deriving_trials.TIPS,
+        "problems": [_problem(p) for p in deriving_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
     "pendulum_page.json": pendulum_page,
     "isolation_page.json": isolation_page,
     "forcing_page.json": forcing_page,
+    "deriving_page.json": deriving_page,
 }  # the pages the port runs, by file
 
 

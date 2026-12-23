@@ -1,5 +1,5 @@
 //! The course's rich text laid out for egui: the notes', trials' and tips' Qt rich text, as far as they use it.
-//! `<m>` (maths) and `<i>` are italic, `<b>` strong, `<sub>` and `<sup>` smaller and lowered or raised; `<p>` and
+//! `<m>` (maths) and `<i>` are italic, `<b>` and `<h3>` (a heading, on a line of its own) strong, `<sub>` and `<sup>` smaller and lowered or raised; `<p>` and
 //! `<br>` break lines; any other tag (a link's) keeps its text; `&lt;`, `&gt;`, `&amp;`, `&nbsp;`, `&quot;` and
 //! `&#39;` are their characters. What isn't markup is text.
 
@@ -57,6 +57,15 @@ fn pieces(text: &str) -> Vec<(String, Style)> {
                 "p" if closing => run.push_str("\n\n"),
                 "br" => run.push('\n'),
                 "li" if !closing => run.push_str("\n• "),
+                "ul" if closing => run.push_str("\n\n"),
+                "h3" if closing => {
+                    step(&mut style.strong);
+                    run.push('\n');
+                }
+                "h3" => {
+                    run.push_str("\n\n");
+                    step(&mut style.strong);
+                }
                 _ => {}
             }
             rest = &rest[end + 1..];
