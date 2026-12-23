@@ -27,7 +27,9 @@
 //! (`state_space_problems`); 3D rigid body's rotations (`rotation`), its body tumbling (`rigid_body`), its live run
 //! (`live_rigid_body`), its state (`rigid_body_trials`), views (`rigid_body_views`, with the Components tab's
 //! `components`) and problems (`rigid_body_problems`), with the equations at an instant written out
-//! (`equations_snapshot`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! (`equations_snapshot`); Simulation & modal analysis's modes of the chain (`modal`), friction's frequency response
+//! (`describing`), the exact modes against the approximation and a damper swept (`complex_modes`) and the presets
+//! (`presets`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -41,12 +43,14 @@ pub mod bases_problems;
 pub mod bases_trials;
 pub mod bases_views;
 pub mod chain;
+pub mod complex_modes;
 pub mod components;
 pub mod damping;
 pub mod damping_models;
 pub mod deriving_problems;
 pub mod deriving_trials;
 pub mod deriving_views;
+pub mod describing;
 pub mod disc_block;
 pub mod double_pendulum;
 pub mod equations_snapshot;
@@ -72,6 +76,7 @@ pub mod live_pendulum;
 pub mod live_rigid_body;
 pub mod live_rotor;
 pub mod live_run;
+pub mod modal;
 pub mod numeric;
 pub mod ode;
 pub mod oscillator;
@@ -82,6 +87,7 @@ pub mod pendulum_views;
 pub mod periodic;
 pub mod plot;
 pub mod practice;
+pub mod presets;
 pub mod recorder;
 pub mod rigid_body;
 pub mod rigid_body_problems;

@@ -1,6 +1,7 @@
 //! The chain of masses, springs and dampers (and Coulomb friction): `core/model.py`'s `ChainSystem`, its
-//! matrices and first-order form, `core/energy.py`'s energies, and `change_masses` and `held`, which every live
-//! change and stick–slip test shares.
+//! matrices and first-order form, `core/energy.py`'s energies, `change_masses` and `held`, which every live
+//! change and stick–slip test shares, and the chain's element forces, a pluck's shape and a slow drag's (with
+//! friction, the masses that slide found by trial).
 //!
 //! Element i joins mass i-1 to mass i, element 0 the ground to mass 0, so K and C are tridiagonal and M diagonal:
 //! M⁻¹ is a division by each mass, as `second_order`'s `solve` gives for a diagonal M.
@@ -250,6 +251,137 @@ pub fn change_pieces(m_old: &[f64], m_new: &[f64], rates: &[f64], pieces: &[Vec<
         carried_off: carried,
         capture_loss: capture,
     }
+}
+
+impl ChainSystem {
+    /// A copy with n masses, padded with the last element's values (`ChainSystem.resized`).
+    pub fn resized(&self, n: usize) -> Result<Self> {
+        let fit = |a: &[f64]| -> Vec<f64> { (0..n).map(|i| a[i.min(a.len() - 1)]).collect() };
+        Self::new(
+            fit(&self.masses),
+            fit(&self.stiffness),
+            fit(&self.damping),
+            fit(&self.friction),
+            self.static_ratio,
+        )
+    }
+
+    /// Whether `other` is this chain, to rounding (`ChainSystem.same_as`).
+    pub fn same_as(&self, other: &ChainSystem) -> bool {
+        let close = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-8 + 1e-5 * y.abs());
+        other.n() == self.n()
+            && close(&self.masses, &other.masses)
+            && close(&self.stiffness, &other.stiffness)
+            && close(&self.damping, &other.damping)
+            && close(&self.friction, &other.friction)
+            && (self.static_ratio - other.static_ratio).abs()
+                <= 1e-9 * self.static_ratio.abs().max(other.static_ratio.abs())
+    }
+}
+
+/// The tension in each spring kᵢ(xᵢ − xᵢ₋₁) and damper cᵢ(vᵢ − vᵢ₋₁) (N), x₋₁ the ground (`model.element_forces`).
+pub fn element_forces(system: &ChainSystem, x: &[f64], v: &[f64]) -> (Vec<f64>, Vec<f64>) {
+    let stretch = |a: &[f64], i: usize| a[i] - if i == 0 { 0.0 } else { a[i - 1] };
+    let n = system.n();
+    (
+        (0..n).map(|i| system.stiffness[i] * stretch(x, i)).collect(),
+        (0..n).map(|i| system.damping[i] * stretch(v, i)).collect(),
+    )
+}
+
+/// The least-squares, least-norm solution of A x = b for a symmetric A (numpy's `lstsq`: eigenvalues under
+/// ε·n of the largest are dropped).
+pub fn symmetric_lstsq(a: &Mat, b: &[f64]) -> Vec<f64> {
+    use faer::{Mat as FMat, Side};
+    let n = a.rows;
+    let sym = FMat::from_fn(n, n, |i, j| 0.5 * (a.at(i, j) + a.at(j, i)));
+    let Ok(evd) = sym.self_adjoint_eigen(Side::Lower) else {
+        return vec![f64::NAN; n];
+    };
+    let s: Vec<f64> = (0..n).map(|i| evd.S()[i]).collect();
+    let top = s.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    let cut = f64::EPSILON * n as f64 * top;
+    let mut x = vec![0.0; n];
+    for (k, &sk) in s.iter().enumerate() {
+        if sk.abs() <= cut {
+            continue;
+        }
+        let along: f64 = (0..n).map(|i| evd.U()[(i, k)] * b[i]).sum::<f64>() / sk;
+        for (i, xi) in x.iter_mut().enumerate() {
+            *xi += along * evd.U()[(i, k)];
+        }
+    }
+    x
+}
+
+/// The static displacements (m) with mass `dof` held at `x_dof` and no other load: K_ff x_f = −K_fd x_d, least
+/// squares where a part is held by no spring (`model.pluck_shape`).
+pub fn pluck_shape(system: &ChainSystem, dof: usize, x_dof: f64) -> Vec<f64> {
+    let k = system.matrices().2;
+    let n = system.n();
+    let mut x = vec![0.0; n];
+    x[dof] = x_dof;
+    let free: Vec<usize> = (0..n).filter(|&i| i != dof).collect();
+    if !free.is_empty() {
+        let rhs: Vec<f64> = free.iter().map(|&i| -k.at(i, dof) * x_dof).collect();
+        let sol = symmetric_lstsq(&k.select(&free, &free), &rhs);
+        for (j, &i) in free.iter().enumerate() {
+            x[i] = sol[j];
+        }
+    }
+    x
+}
+
+/// The displacements (m) after mass `dof` is moved slowly from `x` (at rest) to `x_dof`: with friction each other
+/// mass sticks while its pull is within static friction, or slides until the pull falls to sliding friction, the
+/// sliding set found by trial (`model.drag_shape`).
+pub fn drag_shape(system: &ChainSystem, x: &[f64], dof: usize, x_dof: f64) -> Vec<f64> {
+    if !system.has_friction() {
+        return pluck_shape(system, dof, x_dof);
+    }
+    let k = system.matrices().2;
+    let n = system.n();
+    let (fk, fs) = (system.friction(), system.static_friction());
+    let mut old = x.to_vec();
+    old[dof] = x_dof;
+    let mut sliding = vec![false; n];
+    let mut way = vec![0.0; n];
+    let mut y = old.clone();
+    let pull_of = |y: &[f64], i: usize| -> f64 { -(0..n).map(|j| k.at(i, j) * y[j]).sum::<f64>() };
+    for _ in 0..4 * n + 4 {
+        y = old.clone();
+        let s: Vec<usize> = (0..n).filter(|&i| sliding[i]).collect();
+        if !s.is_empty() {
+            let rhs: Vec<f64> = s
+                .iter()
+                .map(|&i| -fk[i] * way[i] - (0..n).map(|j| k.at(i, j) * old[j]).sum::<f64>())
+                .collect();
+            let d = symmetric_lstsq(&k.select(&s, &s), &rhs);
+            for (j, &i) in s.iter().enumerate() {
+                y[i] += d[j];
+            }
+        }
+        let backwards: Vec<usize> = (0..n)
+            .filter(|&i| sliding[i] && fk[i] > 0.0 && way[i] * (y[i] - old[i]) < 0.0)
+            .collect();
+        if !backwards.is_empty() {
+            for i in backwards {
+                sliding[i] = false;
+            }
+            continue;
+        }
+        let slips: Vec<usize> = (0..n)
+            .filter(|&i| i != dof && !sliding[i] && !held(pull_of(&y, i), fs[i]))
+            .collect();
+        if slips.is_empty() {
+            break;
+        }
+        for i in slips {
+            way[i] = pull_of(&y, i).signum();
+            sliding[i] = true;
+        }
+    }
+    y
 }
 
 #[cfg(test)]
