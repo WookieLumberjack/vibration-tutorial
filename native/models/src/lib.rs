@@ -84,6 +84,8 @@ pub mod forcing;
 pub mod forcing_problems;
 pub mod forcing_trials;
 pub mod forcing_views;
+pub mod frame;
+pub mod frame_response;
 pub mod free_body;
 pub mod frf_draws;
 pub mod frf_forces;

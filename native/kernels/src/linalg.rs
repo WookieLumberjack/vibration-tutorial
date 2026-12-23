@@ -544,6 +544,15 @@ pub fn expm_foh(a: &Mat, b: &Mat, h: f64) -> (Mat, Mat, Mat) {
     )
 }
 
+/// D⁻¹ A D balanced (`balance`), and D's diagonal: what LAPACK's `geev` does before its QR algorithm, so an
+/// eigensolver on a stiff state matrix keeps its small eigenvalues' digits. A's eigenvectors are D times the balanced
+/// matrix's.
+pub fn balanced(a: &Mat) -> (Mat, Vec<f64>) {
+    let mut t = a.clone();
+    let d = balance(&mut t, &mut Mat::zeros(a.rows, 0));
+    (t, d)
+}
+
 /// e^A, balanced first (`balance`): for matrices as badly scaled as a chain's or a rotor's A h.
 pub fn expm_balanced(a: &Mat) -> Mat {
     let n = a.rows;
