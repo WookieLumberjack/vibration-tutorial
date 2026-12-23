@@ -2858,6 +2858,210 @@ def state_space_problems() -> dict:
     }
 
 
+def rigid_body() -> dict:
+    """3D rigid body's core (`core/rotation.py`, `core/rigid_body.py`, `view_models/live_rigid_body.py`): the
+    rotations written every way (matrices, Euler's angles and their rates, quaternions and their axes and angles,
+    products, transforms, projections); five bodies' tensors, principal axes (where the moments differ: a repeated
+    moment's axes are any in its plane) and corners; frames turned and snapped; the transport theorem at samples
+    of a run in fixed and body axes; a tumbler stepped free, thinned, kicked and changed; the three ways of stepping
+    compared; and a live run started, changed and kicked, its record and books."""
+    from vib_tutorial.core import rotation as rot
+    from vib_tutorial.core.rigid_body import (
+        Body,
+        Shape,
+        Torque,
+        Tumbler,
+        compare,
+        in_frame,
+        products_share,
+        snapped,
+    )
+    from vib_tutorial.view_models import live_rigid_body as lrb
+
+    out: dict[str, Any] = {}
+    quaternions = [
+        [1.0, 0.0, 0.0, 0.0],
+        list(np.array([0.9, 0.1, -0.3, 0.2]) / np.linalg.norm([0.9, 0.1, -0.3, 0.2])),
+        list(np.array([0.05, 0.99, 0.1, -0.05]) / np.linalg.norm([0.05, 0.99, 0.1, -0.05])),
+        list(np.array([0.02, 0.1, 0.98, 0.15]) / np.linalg.norm([0.02, 0.1, 0.98, 0.15])),
+        list(np.array([-0.1, 0.05, -0.2, 0.97]) / np.linalg.norm([-0.1, 0.05, -0.2, 0.97])),
+    ]
+    out["quaternions"] = [
+        {
+            "q": q,
+            "matrix": rot.matrix(np.array(q)),
+            "back": rot.quaternion(rot.matrix(np.array(q))),
+            "axis_angle": list(rot.axis_angle(np.array(q))),
+            "times_next": rot.multiply(np.array(q), np.array(quaternions[(i + 1) % len(quaternions)])),
+        }
+        for i, q in enumerate(quaternions)
+    ]
+    angles = [(0.3, 0.8, -1.2), (2.5, 2.9, 0.4), (-1.0, 0.0, 0.7), (0.6, math.pi, -0.2), (1.1, 1e-9, 0.5)]
+    out["euler"] = [
+        {"angles": a, "matrix": rot.from_euler(*a), "back": list(rot.to_euler(rot.from_euler(*a)))} for a in angles
+    ]
+    out["about"] = [rot.about(axis, 0.7) for axis in range(3)]
+    rates = [(0.8, 0.3, (1.0, -2.0, 5.0)), (1e-8, 0.3, (1.0, -2.0, 5.0)), (1e-8, 0.0, (0.0, 0.0, 2.0))]
+    out["euler_rates"] = [
+        {"theta": th, "psi": ps, "w": w, "rates": list(rot.euler_rates(th, ps, np.array(w)))} for th, ps, w in rates
+    ]
+    out["homogeneous"] = rot.homogeneous(rot.matrix(np.array(quaternions[1])), np.array([0.1, -0.2, 0.3]))
+    points = np.array([[0.1, 0.2, 0.3], [-0.4, 0.05, 0.2]])
+    out["projections"] = {
+        "z_up": [list(rot.project_z_up(p, 0.6, 0.4)) for p in points],
+        "y_up": [list(rot.project_y_up(p, 0.6, 0.4)) for p in points],
+    }
+
+    bodies = {
+        "box": Body(),
+        "cylinder": Body(Shape.CYLINDER, 2.0, 0.1, 0.0, 0.4),
+        "sphere": Body(Shape.SPHERE, 3.0, 0.15),
+        "box with a point mass": Body(point=0.4, offset=(0.1, -0.05, 0.08)),
+        "cylinder with a point mass": Body(Shape.CYLINDER, 2.0, 0.1, 0.0, 0.4, point=0.3, offset=(0.05, 0.02, 0.15)),
+    }
+
+    def body_case(b: Body) -> dict:
+        moments, P = b.principal()
+        distinct = bool(np.min(np.diff(moments)) > 1e-9 * moments[-1])
+        return {
+            "body": {
+                "shape": b.shape.name,
+                "mass": b.mass,
+                "a": b.a,
+                "b": b.b,
+                "c": b.c,
+                "point": b.point,
+                "offset": list(b.offset),
+            },
+            "total": b.total,
+            "shape_inertia": b.shape_inertia(),
+            "centre": b.centre(),
+            "inertia": b.inertia(),
+            "moments": moments,
+            "axes": P if distinct else None,
+            "corners": b.corners(),
+        }
+
+    out["bodies"] = {name: body_case(b) for name, b in bodies.items()}
+    lumpy = bodies["box with a point mass"]
+    I = lumpy.inertia()
+    _, P = lumpy.principal()
+    near = P @ rot.about(2, math.radians(3.0))
+    far = rot.from_euler(0.3, 0.5, 0.2)
+    out["frames"] = {
+        "in_frame": in_frame(I, far),
+        "share": [products_share(I), products_share(in_frame(I, P)), products_share(in_frame(I, far))],
+        "snapped near": snapped(near, P, 5.0),
+        "snapped far": snapped(far, P, 5.0),
+        "snapped swapped": snapped(near[:, [1, 0, 2]] * np.array([1.0, 1.0, -1.0]), P, 5.0),
+    }
+
+    # the transport theorem at samples of a run, in fixed axes and the body's
+    sim = Tumbler(lumpy, (1.0, 5.0, 0.5))
+    s = sim.advance(0.2)
+    rows = np.transpose(rot.matrix(s.q), (0, 2, 1))
+    fixed = np.broadcast_to(np.eye(3), rows.shape)
+
+    def snap(axes: np.ndarray, turning: rot.Turning, k: int) -> dict:
+        sn = rot.snapshot(s.t, rows, axes, s.momentum, s.torque, I, turning, k)
+        return {
+            "t": sn.t,
+            "orientation": sn.orientation,
+            "frame": sn.frame,
+            "inertia": sn.inertia,
+            "omega": sn.omega,
+            "momentum": sn.momentum,
+            "rate": sn.rate,
+            "frame_rate": sn.frame_rate,
+            "torque": sn.torque,
+            "turn": sn.turn,
+            "carried": sn.carried,
+        }
+
+    n = len(s.t)
+    out["snapshot"] = {
+        "run": {"body": "box with a point mass", "omega": [1.0, 5.0, 0.5], "duration": 0.2},
+        "cases": [
+            {"turning": turning.name, "k": k, "snapshot": snap(axes, turning, k)}
+            for turning, axes in ((rot.Turning.FIXED, fixed), (rot.Turning.BODY, rows))
+            for k in (0, 1, n // 2, n - 1)
+        ],
+    }
+
+    # a tumbler: free, thinned, short of steps, kicked, changed
+    def tumbler_state(tb: Tumbler) -> dict:
+        return {
+            "t": tb.t,
+            "q": list(tb.q),
+            "L": list(tb.L),
+            "work": tb.work,
+            "energy": tb.energy(),
+            "last_steps": tb.last_steps,
+            "dropped": tb.dropped,
+        }
+
+    def samples(sm) -> dict:
+        return {"t": sm.t, "q": sm.q, "momentum": sm.momentum, "torque": sm.torque, "work": sm.work}
+
+    omega = lrb.start_rate(lumpy, 1, 20.0, 2.0)
+    free = Tumbler(lumpy, tuple(omega))
+    step = free.step_size()
+    stride = free.store_stride(step)
+    all_steps = free.advance(0.5)
+    thinned = free.advance(0.5, thin=True)
+    short = free.advance(1.0, max_steps=50)
+    free_state = tumbler_state(free)
+    free.held = Torque.BODY
+    free.torque = (0.2, 0.0, 0.1)
+    free.kick(0.05)
+    kicked = free.advance(0.3, thin=True)
+    kicked_state = tumbler_state(free)
+    jump = free.set_body(replace(lumpy, point=0.8))
+    after = free.advance(0.2, thin=True)
+    out["tumbler"] = {
+        "omega": omega,
+        "step": step,
+        "stride": stride,
+        "all steps": {"n": len(all_steps.t), "last": samples(all_steps)["q"][-1], "L": all_steps.momentum[-1]},
+        "thinned": samples(thinned),
+        "short": {"n": len(short.t)},
+        "free": free_state,
+        "kicked": samples(kicked),
+        "kicked state": kicked_state,
+        "jump": jump,
+        "after": samples(after),
+        "end": tumbler_state(free),
+    }
+
+    q0 = rot.quaternion(rot.from_euler(0.4, 0.9, -0.3))
+    drift = compare(lumpy, np.array([0.5, 4.0, 0.3]), q0, 0.5, 0.02)
+    locked = compare(lumpy, np.array([0.5, 4.0, 0.3]), np.array([1.0, 0.0, 0.0, 0.0]), 0.1, 0.02)
+    out["compare"] = {"q0": q0, "drift": plain(drift), "locked": plain(locked)}
+
+    live = lrb.LiveRigidBody(replace(lumpy, point=0.3, offset=(0.1, 0.0, 0.05)))
+    live.start(1, 15.0, 3.0, (20.0, 30.0, 10.0))
+    live.advance(0.5)
+    live.set_body(replace(live.body, point=0.6))
+    live.advance(0.3)
+    live.kick((0.01, 0.0, 0.02), Torque.SPACE)
+    live.advance(0.4)
+    live.kick((0.0, 0.01, 0.0), Torque.BODY)
+    live.advance(0.2)
+    t, y = live.record.t[: live.record.size], live.record.y[: live.record.size]
+    out["live"] = {
+        "start_q": live.start_q,
+        "t": t,
+        "rows": y,
+        "edits": live.edits,
+        "omega": live.omega(),
+        "energy": _books_closed(lrb.energy_view(t, y)),
+    }
+    return {
+        "about": "3D rigid body's core, for native/models' rotation, rigid_body and live_rigid_body.",
+        "cases": plain(out),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -2885,6 +3089,7 @@ FIXTURES = {
     "state_modes": state_modes,
     "state_space_views": state_space_views,
     "state_space_problems": state_space_problems,
+    "rigid_body": rigid_body,
 }
 
 
