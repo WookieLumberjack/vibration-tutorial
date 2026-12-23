@@ -96,6 +96,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import scipy.special
 
 from vib_tutorial.core.damping_models import Matched
 from vib_tutorial.core.plain import to_plain
@@ -4800,6 +4801,143 @@ def integration() -> dict:
     }
 
 
+def _medium(kind: str, length: float, left: str, right: str, **more) -> Any:
+    from vib_tutorial.core.continuum import Continuum, End, Kind
+
+    return Continuum(Kind(kind), length, End(left), End(right), **more)
+
+
+def _signed(shape) -> np.ndarray:
+    """A mode shape with a sign no round-off picks: positive against fixed, irregular weights (a shape scaled by its
+    largest deflection takes its sign from whichever of two mirror-image nodes rounds larger)."""
+    shape = np.asarray(shape, dtype=float)
+    weights = 1.0 / (np.arange(shape.size) + 1.3)
+    return -shape if shape @ weights < 0 else shape
+
+
+def _shown_order(p: float | None) -> float | None:
+    """The convergence's order as the page shows it, to one decimal: it is fitted to the finest meshes' errors,
+    which each BLAS rounds its own way in the third."""
+    return None if p is None else round(p, 1)
+
+
+def continuum() -> dict:
+    """Continuous systems' string, bar and beam (`core/continuum.py`) and thick beams and plates
+    (`core/beams_plates.py`): each medium's rigidity, speed and exact modes; the beam's roots for every pair of
+    ends (240 of one, the page's count); each kind's element matrices and dispersion in each scheme; meshes' modes
+    (a shape where its frequency is single), a shape between the nodes, the errors, the convergence and its order;
+    Timoshenko's and the other theories' branches; the rectangle's modes, and the clamped circle's roots, modes and
+    radial shapes. Errors under 1e-12 are written as 0 (round-off), a shape with a sign of its own (`_signed`) and
+    the convergence's order as the page shows it."""
+    from vib_tutorial.core import beams_plates as bp
+    from vib_tutorial.core import continuum as cc
+
+    def medium(c) -> dict:
+        return {
+            "kind": c.kind.value,
+            "length": c.length,
+            "left": c.left.value,
+            "right": c.right.value,
+            "tension": c.tension,
+            "line_density": c.line_density,
+            "modulus": c.modulus,
+            "density": c.density,
+            "width": c.width,
+            "depth": c.depth,
+        }
+
+    media = {
+        "string fixed-fixed": _medium("String", 0.648, "Fixed", "Fixed", tension=73.0, line_density=6.4e-3),
+        "string fixed-free": _medium("String", 1.0, "Fixed", "Free"),
+        "bar free-free": _medium("Bar", 2.0, "Free", "Free", width=0.03, depth=0.02),
+        "bar fixed-free": _medium("Bar", 1.0, "Fixed", "Free", width=0.02, depth=0.02),
+        "beam clamped-free": _medium("Beam", 0.3, "Clamped", "Free", width=0.025, depth=0.001),
+        "beam free-free": _medium("Beam", 0.3, "Free", "Free", modulus=69e9, density=2700.0, width=0.04, depth=0.012),
+        "beam pinned-pinned": _medium("Beam", 1.0, "Pinned", "Pinned", width=0.05, depth=0.01),
+        "beam pinned-free": _medium("Beam", 0.8, "Pinned", "Free"),
+        "beam clamped-pinned": _medium("Beam", 1.2, "Clamped", "Pinned"),
+        "beam clamped-clamped": _medium("Beam", 0.5, "Clamped", "Clamped"),
+    }
+    cases: dict[str, Any] = {}
+    for name, c in media.items():
+        out: dict[str, Any] = {
+            "rigidity": c.rigidity,
+            "mass_per_length": c.mass_per_length,
+            "speed": c.speed,
+            "rigid_modes": c.rigid_modes,
+            "exact_wavenumbers": c.exact_wavenumbers(8),
+            "exact_hz": c.exact_hz(8),
+        }
+        kappa = np.linspace(0.5, 30.0, 13)
+        out["omega"] = c.omega(kappa)
+        for scheme in cc.SCHEMES:
+            h = c.length / 10
+            ke, me = cc.element_matrices(c, h, scheme)
+            out[f"elements {scheme.value}"] = {"K": ke, "M": me}
+            out[f"dispersion {scheme.value}"] = cc.dispersion(c, h, scheme, np.linspace(0.0, math.pi / h, 9))
+            if c.kind is not cc.Kind.BEAM:
+                out[f"string_dispersion {scheme.value}"] = cc.string_dispersion(
+                    c, h, scheme, np.linspace(0.1, math.pi / h, 9)
+                )
+            for n in (1, 3, 8):
+                model = cc.FEModel(c, n, scheme)
+                hz, shapes = model.modes()
+                single = [j for j in range(hz.size) if np.sum(np.abs(hz - hz[j]) <= 1e-9 * max(hz[j], 1.0)) == 1]
+                exact, err = cc.errors(model)
+                last = _signed(shapes[:, -1]) if hz.size else None
+                out[f"mesh {scheme.value} {n}"] = {
+                    "hz": _round_off(hz, 1e-6),
+                    "single": single,
+                    "shapes": [_round_off(_signed(shapes[:, j])) for j in single],
+                    "free_dofs": model.free_dofs(),
+                    "field": _round_off(model.field(last, np.linspace(0.0, c.length, 11))) if last is not None else [],
+                    "deflections": _round_off(model.deflections(last)) if last is not None else [],
+                    "exact": exact,
+                    "errors": _round_off(err),
+                }
+            for mode in (1, 2, 3):
+                counts, errs = cc.convergence(c, scheme, mode)
+                out[f"convergence {scheme.value} {mode}"] = {
+                    "counts": counts,
+                    "errors": errs,
+                    "order": _shown_order(cc.order(counts, errs)),
+                }
+        cases[name] = {"inputs": medium(c), "outputs": out}
+    ends = {"Clamped": cc.End.CLAMPED, "Pinned": cc.End.PINNED, "Free": cc.End.FREE}
+    roots = {f"{a} {b}": cc._beam_roots(ends[a], ends[b], 10) for a in ends for b in ends}
+    roots["Clamped Free 240"] = cc._beam_roots(cc.End.CLAMPED, cc.End.FREE, 240)
+    roots["Free Free 240"] = cc._beam_roots(cc.End.FREE, cc.End.FREE, 240)
+    beam = bp.Beam(1.0, 0.1, 0.05, bp.Material())
+    ks = np.array([0.5, 3.0, 10.0, 31.4, 100.0, 300.0])
+    theories = {t.name: bp.beam_omega(beam, ks, t) for t in bp.THEORIES}
+    theories["TIMOSHENKO upper"] = bp.beam_omega(beam, ks, bp.Theory.TIMOSHENKO, 1)
+    theories["frequencies"] = bp.beam_frequencies(beam, 6, bp.Theory.TIMOSHENKO)
+    rect = bp.Plate(0.6, 0.4, 0.003, bp.Material())
+    circ = bp.Plate(0.25, 0.25, 0.002, bp.Material(69e9, 0.33, 2700.0), circular=True)
+    modes = bp.circular_modes(circ, 120)
+    plates = {
+        "rigidity": rect.rigidity,
+        "scale": rect.scale,
+        "rect": [[p.m, p.n, p.freq_hz] for p in bp.rect_modes(rect, 30)],
+        "circular_roots": {str(n): bp.circular_roots(n, 5) for n in range(5)},
+        "circular": [[p.m, p.n, p.freq_hz, p.root] for p in modes],
+        "radial": [
+            [
+                float(v)
+                for v in (
+                    scipy.special.jv(p.m, p.root * r)
+                    - scipy.special.jv(p.m, p.root) / scipy.special.iv(p.m, p.root) * scipy.special.iv(p.m, p.root * r)
+                    for r in np.linspace(0.0, 1.0, 6)
+                )
+            ]
+            for p in modes[::10]
+        ],
+    }
+    cases["beam roots"] = {"inputs": {}, "outputs": roots}
+    cases["beams and plates"] = {"inputs": {}, "outputs": {"theories": theories, "plates": plates}}
+    return {"about": "Continuous systems' media, meshes, beams and plates", "cases": plain(cases)}
+
+
 def _round_off(x, floor: float = 1e-12):
     """Numbers under `floor` written as 0: an undamped scheme's damping ratio and an exact one's period error are
     round-off, which each BLAS rounds its own way."""
@@ -5076,6 +5214,7 @@ FIXTURES = {
     "integration": integration,
     "integration_views": integration_views,
     "integration_problems": integration_problems,
+    "continuum": continuum,
 }
 
 
