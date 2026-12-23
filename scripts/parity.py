@@ -123,6 +123,14 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Friction: a straight-line decay", 3.0),
         ("Vibration absorber", 6.0),
     ],
+    "frf_page": [
+        ("A driving point (H22)", 0.0),
+        ("A force at a node", 0.0),
+        ("Truncate the high modes", 0.0),
+        ("Two forces at once", 0.0),
+        ("Opposite signs, two antiresonances anyway", 0.0),
+        ("Measure where the force is", 0.0),
+    ],
     "stability_page": [
         ("Internal damping", 4.0),
         ("A shaft stiffer one way", 5.0),
@@ -130,7 +138,7 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Full rub", 3.0),
     ],
 }
-UNPORTED = "frf_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "mounts_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:
@@ -267,9 +275,12 @@ def run_page(attr: str, out: Path, quick: bool) -> list[dict]:
             QTest.qWait(200)
             page = getattr(window, attr)
             window.pages.setCurrentWidget(page)
-            page.loop.enabled = False
+            if hasattr(page, "loop"):
+                page.loop.enabled = False
             if trial >= 0 and attr == "sim_page":  # not a LivePage: its trial, stepped, then paused
                 sim_step(page, trial, seconds)
+            elif trial >= 0 and not hasattr(page, "step"):  # nothing runs (FRF matrix): its trial alone
+                page.load_trial(trial)
             elif trial >= 0:
                 page.load_trial(trial)
                 page.step(seconds)

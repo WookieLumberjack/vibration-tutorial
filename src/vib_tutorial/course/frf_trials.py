@@ -25,7 +25,36 @@ from . import frf_figures
 from .links import load_notes, page_link
 from .trials_text import trials_html
 
-__all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "FrfTrial", "static_shares"]
+__all__ = ["NOTES_HTML", "PROBLEMS", "TIPS", "TRIALS", "FrfTrial", "static_shares"]
+
+# The page's tooltips, here so the port shows the same (`native_data`).
+TIPS = {
+    "trials": "<p>Each sets up the chain and the plots to show one idea from the Theory tab. Loading one replaces the "
+    "Simulation page's chain.</p>",
+    "quantity": "<p>What each small plot shows. The large plot on the right shows the pair: magnitude with phase, or "
+    "real with imaginary part.</p><p>The modal terms add as complex numbers, so their <b>real and imaginary parts "
+    "add directly</b>; their magnitudes and phases do not.</p>",
+    "expansion": "<p><b>Exact:</b> each eigenvalue pair of the state-space model contributes R/(iΩ − λ) + R*/(iΩ − "
+    "λ*). The sum of all of them is the full solution for any damping.</p><p><b>Classical:</b> each undamped mode "
+    "contributes φφᵀ/(ω<sub>r</sub>² − Ω² + 2iζ<sub>r</sub>ω<sub>r</sub>Ω). With non-proportional damping even the "
+    "sum of all modes misses the full solution, because the coupling terms of ΦᵀCΦ are dropped.</p>",
+    "build": "<p>Sum the modal terms from the first: the slider ticks the first ones and leaves the rest out, and "
+    "<i>Start</i> on the run bar (Build H, Space) steps it from one term to all of them, so each mode's term can be "
+    "seen adding its peak, and the dips appearing where neighboring terms cancel. Reset sums them all.</p>",
+    "show_terms": "The large plot always draws them. In the grid they can crowd the small plots.",
+    "shape": "<p>The force to identify: an impact (a half-sine), two of them, or a smooth random burst. It acts on the "
+    "selected cell's column: click a cell to move it.</p>",
+    "width": "<p>How long each impact lasts (a burst's smoothing).</p>",
+    "measure": "<p>What the sensor on the selected cell's row measures. An accelerometer on the force's own mass feels "
+    "it at once.</p>",
+    "noise": "<p>The sensor's noise, as a share of its RMS.</p>",
+    "method": "<p>How G f = y is solved: plainly (useless), keeping the first k singular directions, or Tikhonov's "
+    "weighting s²/(s² + α²).</p>",
+    "lam": "<p>Tikhonov's α, as log₁₀ α.</p>",
+    "keep": "<p>How many singular directions truncated SVD keeps.</p>",
+    "corner": "<p>Set α to the L-curve's corner.</p>",
+    "discrepancy": "<p>The discrepancy principle: the α whose residual ‖Gf − y‖ is the noise's own size.</p>",
+}
 
 TRIALS = (
     FrfTrial(

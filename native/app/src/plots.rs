@@ -41,6 +41,7 @@ pub struct Still<'a> {
     x_prefixed: bool,
     y_prefixed: bool,
     x_names: Option<Vec<String>>, // the x axis ticked by name at 0, 1, 2… (a bar chart's)
+    decades: bool,                // its log axes ticked at powers of ten only, labeled 10ⁿ
 }
 
 /// A still plot `id` (unique on the page), `height` px tall, its axes named `x` and `y`.
@@ -73,6 +74,7 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         x_prefixed: true,
         y_prefixed: true,
         x_names: None,
+        decades: false,
     }
 }
 
@@ -125,6 +127,13 @@ impl<'a> Still<'a> {
     /// Its x axis ticked at 0, 1, 2… with `names` (a bar chart's bars, as the Python's `setTicks`).
     pub fn x_names(mut self, names: &[String]) -> Self {
         self.x_names = Some(names.to_vec());
+        self
+    }
+
+    /// Its log axes ticked at each power of ten only (every few over a wide span), labeled 10ⁿ: the Python's
+    /// `frf_forces.decades`, where pyqtgraph's own labels crowd.
+    pub fn decades(mut self) -> Self {
+        self.decades = true;
         self
     }
 
@@ -191,9 +200,14 @@ impl<'a> Still<'a> {
                     String::new()
                 }
             });
+        } else if self.logs.0 && self.decades {
+            plot = plot.x_grid_spacer(Box::new(decade_spacer));
+            x_axis = x_axis.formatter(decade_ticks);
         } else if self.logs.0 {
-            plot = plot.x_grid_spacer(Box::new(log_spacer));
-            x_axis = x_axis.formatter(log_ticks);
+            let fives = Rc::new(Cell::new(true));
+            let decided = fives.clone();
+            plot = plot.x_grid_spacer(Box::new(move |i| log_spacer(i, Axis::X, &decided)));
+            x_axis = x_axis.formatter(move |m, r| log_ticks(m, r, fives.get()));
         } else {
             let (scale, labeled) = (x.1, Rc::new(Cell::new(Labeled::new(Axis::X))));
             let decided = labeled.clone();
@@ -205,9 +219,14 @@ impl<'a> Still<'a> {
             let decided = labeled.clone();
             plot = plot.y_grid_spacer(Box::new(move |i| fixed(&values, i, &decided)));
             y_axis = y_axis.formatter(move |m, r| labeled_tick(m, r, scale, labeled.get()));
+        } else if self.logs.1 && self.decades {
+            plot = plot.y_grid_spacer(Box::new(decade_spacer));
+            y_axis = y_axis.formatter(decade_ticks);
         } else if self.logs.1 {
-            plot = plot.y_grid_spacer(Box::new(log_spacer));
-            y_axis = y_axis.formatter(log_ticks);
+            let fives = Rc::new(Cell::new(true));
+            let decided = fives.clone();
+            plot = plot.y_grid_spacer(Box::new(move |i| log_spacer(i, Axis::Y, &decided)));
+            y_axis = y_axis.formatter(move |m, r| log_ticks(m, r, fives.get()));
         } else {
             let (scale, labeled) = (y.1, Rc::new(Cell::new(Labeled::new(Axis::Y))));
             let decided = labeled.clone();
@@ -669,13 +688,18 @@ fn fixed(values: &[f64], input: GridInput, labeled: &Cell<Labeled>) -> Vec<GridM
     values.iter().map(|&value| grid_mark(value, 0, step * px, px)).collect()
 }
 
-/// A log axis' marks (in log₁₀ units): each decade's 1 strongest, its 2 and 5 next (both labeled), the rest faint.
-fn log_spacer(input: GridInput) -> Vec<GridMark> {
+/// The least room between a log axis' 2 and 5 labels (and 5 and 10, 0.3 decades): px across, px up.
+const LOG_LABEL_PX: [f64; 2] = [30.0, 16.0];
+
+/// A log axis' marks (in log₁₀ units): each decade's 1 strongest, its 2 and 5 next (labeled where a decade has the
+/// room, `LOG_LABEL_PX`, written into `fives` for the formatter), the rest faint.
+fn log_spacer(input: GridInput, axis: Axis, fives: &Cell<bool>) -> Vec<GridMark> {
     let (lo, hi) = input.bounds;
     if !(lo.is_finite() && hi.is_finite()) || hi - lo > 40.0 || input.base_step_size <= 0.0 {
         return Vec::new();
     }
     let px = GRID_PX / input.base_step_size;
+    fives.set(0.3 * px >= LOG_LABEL_PX[if axis == Axis::X { 0 } else { 1 }]);
     let mut marks = Vec::new();
     for decade in (lo.floor() as i64)..=(hi.ceil() as i64) {
         for k in 1..=9 {
@@ -694,15 +718,49 @@ fn log_spacer(input: GridInput) -> Vec<GridMark> {
     marks
 }
 
-fn log_ticks(mark: GridMark, _: &std::ops::RangeInclusive<f64>) -> String {
+fn log_ticks(mark: GridMark, _: &std::ops::RangeInclusive<f64>, fives: bool) -> String {
     let v = 10f64.powf(mark.value);
-    // only the decades and their 2s and 5s
+    // only the decades, and their 2s and 5s where there's room
     let lead = v / 10f64.powf(mark.value.floor());
-    if [1.0, 2.0, 5.0].iter().any(|l| (lead - l).abs() < 1e-6) {
+    let labeled: &[f64] = if fives { &[1.0, 2.0, 5.0] } else { &[1.0] };
+    if labeled.iter().any(|l| (lead - l).abs() < 1e-6) {
         number(v, 3)
     } else {
         String::new()
     }
+}
+
+/// A log axis' marks at its powers of ten only, every `step` of them for about six (`frf_forces.decades`).
+fn decade_spacer(input: GridInput) -> Vec<GridMark> {
+    let (lo, hi) = input.bounds;
+    if !(lo.is_finite() && hi.is_finite()) || hi - lo > 400.0 || input.base_step_size <= 0.0 {
+        return Vec::new();
+    }
+    // inside the bounds only: egui_plot paints a mark's label outside them too, over whatever is there
+    let (first, last) = (lo.ceil() as i64, hi.floor() as i64);
+    let step = ((last - first) / 6).max(1);
+    let px = GRID_PX / input.base_step_size;
+    (first..=last)
+        .filter(|e| (e - first) % step == 0)
+        .map(|e| grid_mark(e as f64, 0, step as f64 * px, px))
+        .collect()
+}
+
+/// 10ⁿ at a power of ten.
+fn decade_ticks(mark: GridMark, _: &std::ops::RangeInclusive<f64>) -> String {
+    let e = mark.value.round();
+    if (mark.value - e).abs() > 1e-6 {
+        return String::new();
+    }
+    let digits: String = (e as i64)
+        .to_string()
+        .chars()
+        .map(|c| match c {
+            '-' => '⁻',
+            d => ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][d.to_digit(10).unwrap_or(0) as usize],
+        })
+        .collect();
+    format!("10{digits}")
 }
 
 const CORNERS: [Corner; 4] = [
@@ -919,17 +977,31 @@ mod tests {
     }
 
     #[test]
-    fn a_log_axis_marks_each_decades_1_2_and_5() {
-        let input = GridInput {
-            bounds: (0.0, 1.0),
-            base_step_size: 0.01,
+    fn a_log_axis_marks_each_decades_1_2_and_5_where_theres_room() {
+        let labeled = |bounds: (f64, f64), base_step_size: f64| -> Vec<String> {
+            let fives = Cell::new(true);
+            let marks = log_spacer(GridInput { bounds, base_step_size }, Axis::Y, &fives);
+            marks
+                .into_iter()
+                .map(|m| log_ticks(m, &(bounds.0..=bounds.1), fives.get()))
+                .filter(|t| !t.is_empty())
+                .collect()
         };
-        let labeled: Vec<String> = log_spacer(input)
-            .into_iter()
-            .map(|m| log_ticks(m, &(0.0..=1.0)))
-            .filter(|t| !t.is_empty())
-            .collect();
-        assert_eq!(labeled, ["1", "2", "5", "10"]);
+        assert_eq!(labeled((0.0, 1.0), 0.01), ["1", "2", "5", "10"]); // a decade 2400 px tall
+        assert_eq!(labeled((0.0, 3.0), 1.0), ["1", "10", "100", "1000"]); // 24 px: decades alone
+    }
+
+    #[test]
+    fn decades_alone_are_labeled_ten_to_the_n() {
+        let marks = decade_spacer(GridInput {
+            bounds: (-14.2, 0.3),
+            base_step_size: 0.1,
+        });
+        let labels: Vec<String> = marks.into_iter().map(|m| decade_ticks(m, &(-14.2..=0.3))).collect();
+        assert_eq!(
+            labels,
+            ["10⁻¹⁴", "10⁻¹²", "10⁻¹⁰", "10⁻⁸", "10⁻⁶", "10⁻⁴", "10⁻²", "10⁰"]
+        );
     }
 
     #[test]
