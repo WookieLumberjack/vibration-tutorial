@@ -142,6 +142,11 @@ fn opt(x: Option<f64>) -> Value {
     num(x.unwrap_or(f64::NAN))
 }
 
+/// A damping ratio as the fixture holds it: NaN for none, 0 for an undamped chain's round-off.
+fn zeta(z: Option<f64>) -> Value {
+    num(z.map_or(f64::NAN, |z| if z.abs() < 1e-12 { 0.0 } else { z }))
+}
+
 fn usizes(v: &Value) -> Vec<usize> {
     v.as_array()
         .unwrap()
@@ -214,9 +219,9 @@ fn every_reduction_matches_the_python() {
             "K": mat(&m.k),
             "omegas": nums(&m.omegas),
             "shapes": mat(&m.shapes),
-            "compare": compare.iter().map(|c| json!([c.index, num(c.fn_true), opt(c.fn_red), opt(c.mac), opt(c.zeta_true), opt(c.zeta_red)])).collect::<Vec<_>>(),
+            "compare": compare.iter().map(|c| json!([c.index, num(c.fn_true), opt(c.fn_red), opt(c.mac), zeta(c.zeta_true), zeta(c.zeta_red)])).collect::<Vec<_>>(),
             "red_shapes": compare.iter().map(|c| nums(c.shape_red.as_deref().unwrap_or(&[]))).collect::<Vec<_>>(),
-            "components": components.iter().map(|c| json!([c.substructure.to_string(), c.index, num(c.fn_hz), opt(c.zeta), c.kept, c.closest, num(c.closest_fn_hz), num(c.share)])).collect::<Vec<_>>(),
+            "components": components.iter().map(|c| json!([c.substructure.to_string(), c.index, num(c.fn_hz), zeta(c.zeta), c.kept, c.closest, num(c.closest_fn_hz), num(c.share)])).collect::<Vec<_>>(),
             "component_shapes": components.iter().map(|c| nums(&c.shape)).collect::<Vec<_>>(),
             "frf": frf,
         });

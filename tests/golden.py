@@ -4180,6 +4180,10 @@ def substructure() -> dict:
     def opt(z: float | None) -> float:
         return math.nan if z is None else z
 
+    def zeta(z: float | None) -> float:
+        """A damping ratio as the fixture holds it: NaN for none, 0 for an undamped chain's round-off."""
+        return math.nan if z is None else (0.0 if abs(z) < 1e-12 else z)
+
     def sub_case(sub) -> dict:
         return {
             "name": sub.name,
@@ -4241,12 +4245,12 @@ def substructure() -> dict:
                 "omegas": m.omegas.tolist(),
                 "shapes": m.shapes.tolist(),
                 "compare": [
-                    [c.index, c.fn_true, opt(c.fn_red), opt(c.mac), opt(c.zeta_true), opt(c.zeta_red)]
+                    [c.index, c.fn_true, opt(c.fn_red), opt(c.mac), zeta(c.zeta_true), zeta(c.zeta_red)]
                     for c in cs.compare_modes(m, full)
                 ],
                 "red_shapes": [[] if c.shape_red is None else c.shape_red.tolist() for c in cs.compare_modes(m, full)],
                 "components": [
-                    [c.substructure, c.index, c.fn_hz, opt(c.zeta), c.kept, c.closest, c.closest_fn_hz, c.share]
+                    [c.substructure, c.index, c.fn_hz, zeta(c.zeta), c.kept, c.closest, c.closest_fn_hz, c.share]
                     for c in cs.component_modes(m, full)
                 ],
                 "component_shapes": [c.shape.tolist() for c in cs.component_modes(m, full)],
