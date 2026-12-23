@@ -165,13 +165,16 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Friction from a decay").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("sdof_page", "friction-decay")));
-    // Following: a page without problems leaves the window as it is; the Single oscillator turns to its first
-    // unsolved problem only from another page's.
+    // Following: the next page's problems come up at its first unsolved one; a page without problems leaves the
+    // window as it is.
     h.get_by_label("Follow the page").click();
     h.run();
     h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("sdof_page", "friction-decay")));
+    assert_eq!(h.state_mut().practice().at(), Some(("pendulum_page", "simple-period")));
+    h.get_by_label("Next").click();
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("pendulum_page", "simple-period")));
 }
 
 #[test]
@@ -237,4 +240,41 @@ fn rotor_stabilitys_problems_are_its_and_its_prediction_runs_on_the_page() {
     h.get_by_label_contains("Solution:");
     h.get_by_label("Pause");
     assert_eq!(h.state().current().attr, "stability_page", "it shows the page");
+}
+
+#[test]
+fn pendulums_problems_are_its_and_its_pivot_spec_is_checked_on_the_page() {
+    let (infos, _) = vib_app::practice::problems("pendulum_page").unwrap();
+    let keys: Vec<&str> = infos.iter().map(|i| i.key.as_str()).collect();
+    let ported: Vec<&str> = vib_models::pendulum_problems::PROBLEMS.iter().map(|p| p.key).collect();
+    assert_eq!(keys, ported, "the exported names in the problems' order");
+    let mut h = asking("natural-frequency", 0);
+    for key in ported.iter().filter(|k| **k != "pivot-spec") {
+        for seed in 0..3 {
+            h.state_mut().practice().show_problem("pendulum_page", key, Some(seed));
+            h.run();
+            h.get_by_label("Hint").click();
+            h.run();
+            h.get_by_label("Solution").click();
+            h.run();
+        }
+    }
+    // the spec: its setup fails on the page, its design passes
+    h.state_mut()
+        .practice()
+        .show_problem("pendulum_page", "pivot-spec", Some(0));
+    h.run();
+    h.get_by_label("Show on the page").click();
+    h.run_steps(3);
+    assert_eq!(h.state().current().attr, "pendulum_page", "it shows the page");
+    h.get_by_label("Check").click();
+    h.run_steps(3);
+    h.get_by_label_contains("Not yet");
+    h.get_by_label("Solution").click();
+    h.run_steps(3);
+    h.get_by_label("Show a design on the page").click();
+    h.run_steps(3);
+    h.get_by_label("Check").click();
+    h.run_steps(3);
+    h.get_by_label("It meets the spec.");
 }

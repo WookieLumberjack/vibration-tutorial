@@ -64,6 +64,13 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Building the frequency", 60.0),
         ("Four loops", 3.0),
     ],
+    "pendulum_page": [
+        ("A quarter of the string", 4.0),
+        ("Nearly over the top", 6.0),
+        ("A rod: where to pivot it", 3.0),
+        ("A disk on a wire", 2.0),
+        ("Inverted, on a weaker spring", 4.0),
+    ],
     "stability_page": [
         ("Internal damping", 4.0),
         ("A shaft stiffer one way", 5.0),
@@ -71,7 +78,7 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Full rub", 3.0),
     ],
 }
-UNPORTED = "pendulum_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "isolation_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:

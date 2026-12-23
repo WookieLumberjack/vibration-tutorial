@@ -148,6 +148,15 @@ pub fn tip(response: egui::Response, text: &str) -> egui::Response {
     })
 }
 
+/// An energy ledger's row name: its square in the curve's color, the name in the text's, as the Python's ledger.
+pub fn ledger_name(ui: &egui::Ui, name: &str, color: egui::Color32) -> egui::text::LayoutJob {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let mut job = egui::text::LayoutJob::default();
+    job.append("■ ", 0.0, egui::TextFormat::simple(font.clone(), color));
+    job.append(name, 0.0, egui::TextFormat::simple(font, ui.visuals().text_color()));
+    job
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

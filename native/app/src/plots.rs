@@ -36,6 +36,7 @@ pub struct Still<'a> {
     x_label: (String, Option<String>),
     logs: (bool, bool),
     legend: bool,
+    legend_first: usize, // the corner a legend starts in (`CORNERS`), as the Python's offset puts it
     y_ticks: Option<Vec<f64>>,
     x_prefixed: bool,
 }
@@ -65,6 +66,7 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         y_label: split_unit(y),
         logs: (false, false),
         legend: false,
+        legend_first: 0,
         y_ticks: None,
         x_prefixed: true,
     }
@@ -80,6 +82,13 @@ impl<'a> Still<'a> {
     /// With a legend naming its series.
     pub fn legend(mut self) -> Self {
         self.legend = true;
+        self
+    }
+
+    /// With a legend that starts at the top left (the Python's `add_legend(offset=(10, 10))`).
+    pub fn legend_top_left(mut self) -> Self {
+        self.legend = true;
+        self.legend_first = 1;
         self
     }
 
@@ -166,12 +175,13 @@ impl<'a> Still<'a> {
         }
         plot = plot.custom_x_axes(vec![x_axis]).custom_y_axes(vec![y_axis]);
         let corner_id = id.with("legend corner");
+        let first = self.legend_first;
         let entries_id = id.with("legend entries");
         // egui_plot lays a bottom corner's legend out bottom up: there, last frame's entries go in first, reversed
         // and empty, so it reads top down in the page's order (an entry is placed where its name first comes)
         let mut lead: Vec<Held> = Vec::new();
         if self.legend {
-            let corner = ctx.data(|d| d.get_temp::<usize>(corner_id)).unwrap_or(0);
+            let corner = ctx.data(|d| d.get_temp::<usize>(corner_id)).unwrap_or(first);
             if corner >= 2 {
                 lead = ctx.data(|d| d.get_temp::<Vec<Held>>(entries_id)).unwrap_or_default();
                 lead.reverse();
@@ -258,7 +268,7 @@ impl<'a> Still<'a> {
                 }
             }
             ctx.data_mut(|d| d.insert_temp(entries_id, entries));
-            let was = ctx.data(|d| d.get_temp::<usize>(corner_id)).unwrap_or(0);
+            let was = ctx.data(|d| d.get_temp::<usize>(corner_id)).unwrap_or(first);
             let now = best_corner(&cells, *t.frame(), size, was);
             ctx.data_mut(|d| d.insert_temp(corner_id, now));
         }
@@ -400,10 +410,19 @@ const GRID_FULL_PX: f64 = 20.0;
 /// egui_plot sets a grid line's strength from its mark's step alone, from nothing at `GRID_PX` to full this many px
 /// further: a mark reports the step that gives its level's share (`grid_mark`).
 const GRID_RANGE_PX: f64 = 60.0;
-/// A tick label's size along its axis as pyqtgraph measures it, in px: 12 px Plex's figures about 6.6 px wide across;
-/// a line's height (16 px) cut to 0.8 up.
-const CHAR_PX: f64 = 6.6;
-const LINE_PX: f64 = 12.8;
+/// A tick label's width as pyqtgraph measures it (`QPainter.boundingRect` in the app's 9 pt Plex): 7.19 px a figure
+/// or minus sign, 3.25 px a point, 4.78 px a hyphen.
+fn text_px(text: &str) -> f64 {
+    text.chars()
+        .map(|c| match c {
+            '.' => 3.25,
+            '-' => 4.78125,
+            _ => 7.1875,
+        })
+        .sum()
+}
+/// A tick label's height as pyqtgraph measures it: a line's (15.6 px) cut to 0.8.
+const LINE_PX: f64 = 12.475;
 /// pyqtgraph's `textFillLimits`: with this many labels drawn, a finer level's labels go in only while all of them fill
 /// less than this share of the axis.
 const FILL_LIMITS: [(usize, f64); 4] = [(0, 0.8), (2, 0.6), (4, 0.4), (6, 0.2)];
@@ -439,7 +458,7 @@ impl Labeled {
     /// plot's 0 and 1, a time axis' ends).
     fn inside(&self, v: f64, text: &str) -> bool {
         let size = match self.axis {
-            Axis::X => text.chars().count() as f64 * CHAR_PX,
+            Axis::X => text_px(text),
             Axis::Y => LINE_PX,
         };
         (v - self.lo) * self.px >= size / 2.0 && (self.hi - v) * self.px >= size / 2.0
@@ -488,7 +507,7 @@ fn pyqtgraph_ticks(input: GridInput, axis: Axis, scale: f64, labeled: &Cell<Labe
         )
     };
     let room = |v: f64, step: f64| match axis {
-        Axis::X => label(v, step).chars().count() as f64 * CHAR_PX,
+        Axis::X => text_px(&label(v, step)),
         Axis::Y => LINE_PX,
     };
     let mut decided = Labeled {

@@ -242,7 +242,11 @@ fn live_runs_are_the_pythons() {
             (Some(g), v) => one(g, v, &w("ghost_angle")),
             (None, v) => panic!("{name}: no ghost, the Python's {v}"),
         }
-        let view = energy_view(&live.record);
+        let (t, rows): (Vec<f64>, Vec<_>) = (
+            live.record.t.iter().copied().collect(),
+            live.record.rows.iter().copied().collect(),
+        );
+        let view = energy_view(&t, &rows);
         match (&view, &out["energy"]) {
             (None, Value::Null) => {}
             (Some(v), e) => {

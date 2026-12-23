@@ -160,10 +160,19 @@ fn ask_stability(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_pendulum(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::pendulum_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Pendulums problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 /// Page `attr`'s problems' names and what asks them, if it has any (the page isn't built).
 pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
     match attr {
         "sdof_page" => Some((infos(crate::sdof_page::DATA), ask_sdof as AskFn)),
+        "pendulum_page" => Some((infos(crate::pendulum_page::DATA), ask_pendulum as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }
