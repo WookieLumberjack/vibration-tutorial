@@ -66,7 +66,7 @@ SUBSTRUCTURE_NAMES = "ABCDEFGH"
 METHODS = ("craig-bampton", "rubin", "macneal")
 METHOD_NAMES = {"craig-bampton": "Craig–Bampton", "rubin": "Rubin", "macneal": "MacNeal"}
 METHOD_SHORT = {"craig-bampton": "CB", "rubin": "Rubin", "macneal": "MacNeal"}
-ROUND_OFF = 1e-9  # a relative damping coupling below this is round-off
+ROUND_OFF = 1e-9  # a relative error or damping coupling below this is round-off
 
 
 @dataclass(frozen=True)
@@ -519,17 +519,18 @@ class ModeComparison:
 
     @property
     def error(self) -> float | None:
-        """Relative frequency error (f_red - f_true) / f_true; >= 0 for Rayleigh-Ritz methods."""
+        """Relative frequency error (f_red - f_true) / f_true; >= 0 for Rayleigh-Ritz methods, 0 below ROUND_OFF
+        (an exact model's round-off)."""
         if self.fn_red is None or self.fn_true <= 0:
             return None
-        return (self.fn_red - self.fn_true) / self.fn_true
+        return _chop_signed((self.fn_red - self.fn_true) / self.fn_true)
 
     @property
     def zeta_error(self) -> float | None:
-        """Relative damping-ratio error (zeta_red - zeta_true) / zeta_true; either sign."""
+        """Relative damping-ratio error (zeta_red - zeta_true) / zeta_true; either sign, 0 below ROUND_OFF."""
         if self.zeta_red is None or not self.zeta_true:
             return None
-        return (self.zeta_red - self.zeta_true) / self.zeta_true
+        return _chop_signed((self.zeta_red - self.zeta_true) / self.zeta_true)
 
 
 def compare_modes(model: CMSModel, full: ModalResult) -> list[ModeComparison]:
@@ -624,6 +625,11 @@ def substructure_damping(sub: Substructure) -> tuple[float, float]:
     qq = rel[:k, :k] - np.diag(np.diag(rel[:k, :k]))
     qb = rel[:k, k:]
     return (_chop(float(qq.max())) if qq.size else 0.0, _chop(float(qb.max())) if qb.size else 0.0)
+
+
+def _chop_signed(v: float) -> float:
+    """0 for a relative error of round-off size (`ROUND_OFF`): an exact model's, which machines round differently."""
+    return v if abs(v) >= ROUND_OFF else 0.0
 
 
 def _chop(v: float) -> float:

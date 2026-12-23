@@ -918,7 +918,7 @@ PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
 
 class Draws:
     """A generator that keeps what it drew, for the Rust to draw the same: `integers(n)` as ["below", n, i],
-    `integers(low, high, size)` as size of ["below", high − low, i − low], `permutation(n)` as ["permutation", n, order],
+    `integers(low, high)` as ["below", high − low, i − low], `integers(low, high, size)` as size of ["below", high − low, i − low], `permutation(n)` as ["permutation", n, order],
     `choice(a, k, replace=False)` as ["choice", len(a), picked] (a number a: range(a)). A problem drawing otherwise fails here, to be added."""
 
     def __init__(self, seed: int):
@@ -926,13 +926,20 @@ class Draws:
         self.kept: list = []
 
     def integers(self, n, *more, **options):
+        if len(more) == 1 and not options:  # integers(low, high): a draw below high − low, from low
+            low, high = int(n), int(more[0])
+            i = int(self.rng.integers(low, high))
+            self.kept.append(["below", high - low, i - low])
+            return i
         if more:  # integers(low, high, size): each of the size draws as a draw below high − low, from low
-            assert len(more) == 2 and not options, "only integers(n) and integers(low, high, size) are recorded"
+            assert len(more) == 2 and not options, (
+                "only integers(n), integers(low, high) and integers(low, high, size) are recorded"
+            )
             low, (high, size) = int(n), more
             values = self.rng.integers(low, high, size)
             self.kept.extend(["below", int(high) - low, int(v) - low] for v in values)
             return values
-        assert not options, "only integers(n) and integers(low, high, size) are recorded"
+        assert not options, "only integers(n), integers(low, high) and integers(low, high, size) are recorded"
         i = int(self.rng.integers(n))
         self.kept.append(["below", int(n), i])
         return i
@@ -4534,6 +4541,113 @@ def coupling_views() -> dict:
     return plain({"about": "Modal coupling's views, for native/models' coupling_views.", "cases": cases})
 
 
+def cms_views() -> dict:
+    """Substructuring's views (`view_models/cms.py`): for each state (the opening, each trial's, and others reaching
+    each branch: MacNeal keeping every mode, three substructures, a cut at m7, a chain with one rigid mode by Rubin,
+    the floating chain Craig–Bampton refuses, three masses, modes kept past what there is), the cuts and modes kept
+    fitted, the method's buttons, the kept-mode boxes, the summary, both tables with their headers, the note, the
+    schematic, each mode's shape (with the first component mode that becomes it), the FRF (every
+    `COUPLING_FRF_EVERY`th point, and its last), the basis, and the three methods compared: the table, its header,
+    each method's errors and sweep, and each mode's convergence."""
+    from vib_tutorial.core import modal_analysis
+    from vib_tutorial.course import cms_trials as ct
+    from vib_tutorial.view_models import cms as v
+
+    def trial(**kw):
+        return v.CmsTrial("", "", **kw)
+
+    states = {
+        "opening": trial(),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in ct.TRIALS},
+        "MacNeal, every mode": trial(interfaces=(3,), kept=(8,), method="macneal"),
+        "three substructures": trial(interfaces=(1, 4), kept=(1, 2, 1)),
+        "cut at m7": trial(interfaces=(6,), kept=(1, 0)),
+        "one rigid mode, Rubin": trial(masses=(1.0,) * 6, springs=(0.0, *(400.0,) * 5), dampers=(1.0,) * 6,
+                                       interfaces=(2,), kept=(1, 2), method="rubin"),
+        "floating, Craig–Bampton": trial(**v.chain(floating=True), interfaces=(3,)),
+        "three masses": trial(**v.chain(3), interfaces=(1,), kept=(1,)),
+        "kept clipped, cuts clipped": trial(interfaces=(3, 9, 3), kept=(9,)),
+    }  # fmt: skip
+
+    def rows(rs):
+        return [
+            {"cells": [[c.text, c.role or "", c.bold, c.tip] for c in r.cells], "sub": r.sub, "mode": r.mode}
+            for r in rs
+        ]
+
+    def curves(cs, every=1):
+        out = []
+        for c in cs:
+            idx = list(range(0, len(c.x), every))
+            if idx[-1] != len(c.x) - 1:
+                idx.append(len(c.x) - 1)
+            out.append({"x": np.asarray(c.x)[idx], "y": np.asarray(c.y)[idx], "role": c.role, "width": c.width,
+                        "style": c.style, "name": c.name, "symbol": c.symbol, "filled": c.filled,
+                        "points": len(c.x)})  # fmt: skip
+        return out
+
+    cases = {}
+    for name, t in states.items():
+        system = t.system()
+        c = v.reduce(t, modal_analysis(system))
+        text = v.method_text(t.method)
+        headers, tips = v.comparison_headers(t.method)
+        out: dict[str, Any] = {
+            "state": {**_chain_inputs(system), "interfaces": list(t.interfaces), "kept": list(t.kept),
+                      "method": t.method},
+            "interfaces": list(c.interfaces), "ranges": [list(r) for r in c.ranges], "kept": list(c.kept),
+            "reason": c.reason,
+            "method_text": asdict(text),
+            "kept_rows": [asdict(r) for r in v.kept_rows(c)],
+            "summary": v.summary(c),
+            "comparison_headers": [list(headers), list(tips)],
+            "comparisons": rows(v.comparison_rows(c)),
+            "component_tips": list(v.component_tips(t.method)),
+            "components": rows(v.component_rows(c)),
+            "component_note": v.component_note(c),
+            "schematic": asdict(v.schematic_view(c)),
+        }  # fmt: skip
+        shapes = []
+        for r in range(len(c.comparisons)):
+            comp = next((i for i, k in enumerate(c.components) if k.closest == r + 1), None)
+            view = v.shape_view(c, r, comp)
+            assert view is not None, "a mode compared"
+            shapes.append({"component": comp, "n": view.n, "interfaces": list(view.interfaces),
+                           "curves": curves(view.curves), "title": view.title})  # fmt: skip
+        out["shapes"] = shapes
+        frf = v.frf_view(c)
+        out["frf"] = {"freqs": len(frf.freqs), "curves": curves(frf.curves, COUPLING_FRF_EVERY),
+                      "lines": list(frf.lines), "span": list(frf.span), "title": frf.title}  # fmt: skip
+        basis = v.basis_view(c)
+        out["basis"] = None if basis is None else asdict(basis)
+        m = v.methods(c)
+        out["methods"] = {
+            "rows": rows(v.methods_rows(m)),
+            "header": v.methods_header(m),
+            "errors": [list(e) for e in m.errors],
+            "reasons": list(m.reasons),
+            "sweeps": [[[n, list(e)] for n, e in points] for points in m.sweeps],
+            "convergence": [
+                {"curves": curves(cv.curves), "now": curves(cv.now), "ticks": list(cv.ticks), "title": cv.title}
+                for cv in (v.convergence_view(m, r) for r in range(len(m.full.modes)))
+                if cv is not None
+            ],
+        }
+        cases[name] = out
+    return plain({"about": "Substructuring's views, for native/models' cms_views.", "headers": [
+        list(v.COMPONENT_HEADERS), list(v.METHODS_HEADERS), list(v.METHODS_TIPS)], "note": v.CONVERGENCE_NOTE,
+        "cases": cases})  # fmt: skip
+
+
+def cms_problems() -> dict:
+    """Substructuring's practice problems (`course/cms_trials.PROBLEMS`)."""
+    from vib_tutorial.course.cms_trials import PROBLEMS
+    from vib_tutorial.view_models.cms import CmsTrial
+
+    return {"about": "Substructuring's practice problems (course/cms_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: CmsTrial("", "", **setup))}  # fmt: skip
+
+
 def coupling_problems() -> dict:
     """Modal coupling's practice problems (`course/coupling_trials.PROBLEMS`)."""
     from vib_tutorial.course.coupling_trials import PROBLEMS
@@ -4587,6 +4701,8 @@ FIXTURES = {
     "substructure": substructure,
     "coupling_views": coupling_views,
     "coupling_problems": coupling_problems,
+    "cms_views": cms_views,
+    "cms_problems": cms_problems,
 }
 
 

@@ -9,7 +9,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 - **Substructuring**: a reduced model's rigid-body mode reads 0 Hz with no damping ratio, not a round-off
   frequency with a spurious one (ζ 0.028 on a chain with no first spring); a mode shape whose largest entries tie
-  takes the first's sign on every machine; a damping coupling of round-off size reads as none.
+  takes the first's sign on every machine; a damping coupling of round-off size reads as none. An exact model's
+  errors read 0 %, not round-offs such as −2.46×10⁻¹³ % that differed from machine to machine.
 - **Modal coupling**: a 2-DOF frequency that is the chain's to round-off reads an error of 0 %, not
   −1.13×10⁻¹⁴ % (B on no spring); a sweep no longer adds the current point beside a grid point it already sits on.
 - **Rigid body on mounts**' free-body diagram reads a net force or moment that cancels as 0, not round-off such as
