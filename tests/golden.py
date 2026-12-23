@@ -7571,6 +7571,276 @@ def live_top() -> dict:
     return plain(out)
 
 
+def torsional() -> dict:
+    """`core/torsional.py`, the start-up's motor and `core/torsional_run.py`: the presets and edited trains, their
+    speeds, matrices, referred and rigid-geared trains, modes, Holzer walks, sources, order lines, criticals, steady
+    responses and response speeds; Kloss's torque for each kind of motor, the drag and the steady slip; and
+    `TrainSimulator` scripted (a start on the line, a drive's run-up with a new speed, live changes and the hand, a
+    synchronous start), its samples thinned."""
+    from vib_tutorial.core import torsional as tv
+    from vib_tutorial.core import torsional_run as tr
+    from vib_tutorial.core import torsional_startup as ts
+
+    fan, comp, gen = (p.train for p in tv.PRESETS)
+    trains = {
+        "fan": fan,
+        "compressor": comp,
+        "genset": gen,
+        "fan, a disk added": fan.inserted(0),
+        "compressor, a disk added past the mesh": comp.inserted(2),
+        "compressor, the bull gear removed": comp.removed(1),
+        "genset, the last disk removed": gen.removed(8),
+        "fan, stiffer and heavier": fan.with_disc(1, tv.Disc("Fan", 14.0, 3.0)).with_link(
+            0, tv.Shaft(2.4e5, 30.0, "Coupling")
+        ),
+        "two meshes": tv.DriveTrain(
+            (
+                tv.Disc("Motor", 4.0),
+                tv.Disc("Gear", 0.4),
+                tv.Disc("Pinion", 0.1),
+                tv.Disc("Gear 2", 0.2),
+                tv.Disc("Load", 1.5, 0.3),
+            ),
+            (
+                tv.Shaft(3e5, 10.0),
+                tv.Mesh(40, 20, 0.12, 8e8, 1e4, 1e-6, "First mesh"),
+                tv.Shaft(1.5e5, 5.0),
+                tv.Mesh(18, 54, 0.05, 6e8, 8e3, 0.0, "Second mesh"),
+            ),
+            tv.Excitation(4, ((1.0, 15.0), (2.5, 4.0), (0.0, 3.0)), "Load"),
+        ),
+    }
+    out_trains = {}
+    for name, train in trains.items():
+        m, c, k = train.matrices()
+        ms = tv.modes(train)
+        top = 3600.0
+        try:
+            rigid = train.rigid_gears()
+            rigid_out = {"discs": rigid.discs, "links": rigid.links, "hz": tv.natural_hz(rigid)}
+        except ValueError as err:
+            rigid_out = {"error": str(err)}
+        rpm = np.linspace(20.0, top, 13)
+        fr = tv.forced_response(train, rpm)
+        out_trains[name] = {
+            "train": train,
+            "speeds": train.speeds,
+            "M": m,
+            "C": c,
+            "K": k,
+            "referred": train.referred(),
+            "rigid": rigid_out,
+            "meshes": train.meshes,
+            "modes": [
+                {"freq_hz": md.freq_hz, "zeta": md.zeta, "shape": md.shape, "twist": md.twist, "link": md.link}
+                for md in ms
+            ],
+            "holzer": [
+                {
+                    "omega": w,
+                    "angles": hw.angles,
+                    "torques": hw.torques,
+                    "residual": hw.residual,
+                    "inertia": hw.inertia,
+                    "share": hw.share,
+                }
+                for w in (0.0, 100.0, 2 * math.pi * ms[0].freq_hz, 900.0)
+                for hw in [tv.holzer(train, w)]
+            ],
+            "sources": tv.sources(train),
+            "order_lines": tv.order_lines(train),
+            "top_rpm": top,
+            "criticals": tv.criticals(train, top),
+            "rpm": rpm,
+            "torque": fr.torque,
+            "angle": fr.angle,
+            "total": fr.total(),
+            "response_speeds": tv.response_speeds(train, top, 30),
+            "pulses": [
+                {"disc": p.disc, "order": p.order, "sine": p.sine, "rate": p.rate, "weights": p.weights, "name": p.name}
+                for p in tr.pulses(train)
+            ],
+        }
+    shapes = [
+        [tv.PRESETS[0].train, trains["fan, stiffer and heavier"]],
+        [tv.PRESETS[0].train, trains["fan, a disk added"]],
+        [tv.PRESETS[1].train, trains["two meshes"]],
+        [trains["two meshes"], trains["two meshes"].with_link(1, tv.Mesh(41, 20, 0.12, 8e8))],
+        [trains["two meshes"], trains["two meshes"].with_link(2, tv.Mesh(40, 20, 0.12, 8e8))],
+    ]
+    motors = {
+        "induction": ts.FAN_START.motor,
+        "synchronous": ts.COMPRESSOR_START.motor,
+        "drive": dataclasses.replace(ts.FAN_START.motor, kind=ts.MotorKind.DRIVE, transient=0.0),
+        "six poles at 60 Hz": ts.Motor(
+            ts.MotorKind.INDUCTION, 60.0, 3, 900.0, 0.15, transient=200.0, time_constant=0.08
+        ),
+    }
+    torques = {}
+    for name, motor in motors.items():
+        rows = []
+        for t, angle, speed, on, sync, base in [
+            (0.0, 0.0, 0.0, False, None, None),
+            (0.013, 0.4, 30.0, False, None, None),
+            (0.2, 12.0, 140.0, True, None, None),
+            (0.05, 3.0, 150.0, False, 120.0, motor.sync_speed),
+            (1.1, 80.0, 160.0, True, 158.0, None),
+        ]:
+            rows.append(
+                {
+                    "t": t,
+                    "angle": angle,
+                    "speed": speed,
+                    "field_on": on,
+                    "sync": sync,
+                    "base": base,
+                    "torque": list(motor.torque(t, angle, speed, on, sync, base)),
+                }
+            )
+        torques[name] = {
+            "motor": motor,
+            "sync_speed": motor.sync_speed,
+            "sync_rpm": motor.sync_rpm,
+            "cage": [list(motor.cage(s)) for s in (0.0, 0.01, 0.2, 0.7, 1.0, -0.05)],
+            "pulsation_hz": [motor.pulsation_hz(s) for s in (0.0, 0.3, 1.0)],
+            "torques": rows,
+        }
+    drags = [
+        {
+            "train": name,
+            "motor": mname,
+            "load": load,
+            "speed": speed,
+            "drag": ts.drag(trains[name], ts.StartUp(motors[mname], load), speed),
+            "slip": tr.steady_slip(trains[name], motors[mname], load, speed),
+        }
+        for name, mname, load, speed in [
+            ("fan", "induction", 300.0, 150.0),
+            ("compressor", "synchronous", 600.0, 157.0),
+            ("two meshes", "drive", 50.0, 80.0),
+            ("fan", "drive", 3000.0, 150.0),
+            ("fan", "drive", 0.0, 0.0),
+        ]
+    ]
+    runs = {}
+    for name, (train, motor, load, rpm, script) in {
+        "fan on the line": (
+            fan,
+            ts.FAN_START.motor,
+            300.0,
+            None,
+            [("advance", 0.6), ("hand", 1, -200.0), ("advance", 0.1), ("hand", 1, 0.0), ("advance", 0.2)],
+        ),
+        "compressor on a drive": (
+            comp,
+            dataclasses.replace(ts.FAN_START.motor, kind=ts.MotorKind.DRIVE, breakdown=6000.0, transient=0.0),
+            600.0,
+            400.0,
+            [
+                ("advance", 0.06),
+                ("speed", 700.0),
+                ("advance", 0.05),
+                ("train", comp.with_link(0, tv.Shaft(7e5, 25.0, "Low-speed coupling"))),
+                ("advance", 0.04),
+                ("train", comp.inserted(0)),
+                (
+                    "motor",
+                    dataclasses.replace(ts.FAN_START.motor, kind=ts.MotorKind.DRIVE, breakdown=7000.0, transient=0.0),
+                    400.0,
+                ),
+                ("advance", 0.04),
+            ],
+        ),
+        "compressor's synchronous start": (comp, ts.COMPRESSOR_START.motor, 600.0, None, [("advance", 0.12)]),
+        "genset on a drive": (
+            gen,
+            dataclasses.replace(ts.FAN_START.motor, kind=ts.MotorKind.DRIVE, breakdown=40000.0, transient=0.0),
+            2000.0,
+            300.0,
+            [
+                ("advance", 0.3),
+                ("hand", 4, 500.0),
+                ("advance", 0.05),
+                ("hand", 4, 0.0),
+                ("speed", 250.0),
+                ("advance", 0.2),
+            ],
+        ),
+    }.items():
+        sim = tr.TrainSimulator(train, motor, load, rpm)
+        steps = [{"op": "start", "h": sim.h, "ramp": [sim.ramp.t0, sim.ramp.start, sim.ramp.rate, sim.ramp.to]}]
+        for op in script:
+            if op[0] == "advance":
+                s = sim.advance(op[1])
+                rows = np.column_stack(
+                    [
+                        s.t,
+                        s.angles,
+                        s.speeds,
+                        s.links,
+                        s.motor,
+                        s.load,
+                        s.stored,
+                        s.motor_work,
+                        s.load_work,
+                        s.pulse_work,
+                        s.hand_work,
+                        s.lost,
+                        s.changes,
+                    ]
+                )
+                steps.append(
+                    {
+                        "op": "advance",
+                        "duration": op[1],
+                        "count": len(s.t),
+                        "rows": _thin(rows, max(len(rows) // 25, 1)),
+                    }
+                )
+            elif op[0] == "hand":
+                sim.hand(op[1], op[2])
+                steps.append({"op": "hand", "disc": op[1], "torque": op[2]})
+            elif op[0] == "speed":
+                sim.set_speed(op[1])
+                steps.append({"op": "speed", "rpm": op[1]})
+            elif op[0] == "train":
+                kept = sim.set_train(op[1])
+                steps.append({"op": "train", "train": op[1], "kept": kept})
+            else:
+                sim.set_motor(op[1], op[2])
+                steps.append({"op": "motor", "motor": op[1], "load": op[2]})
+            now = sim.now()
+            steps[-1]["after"] = {
+                "t": sim.t,
+                "h": sim.h,
+                "z": sim.z,
+                "rpm": sim.rpm,
+                "sync_rpm": sim.sync_rpm,
+                "set_rpm": sim.set_rpm,
+                "field_on": sim.field_on,
+                "ramp": [sim.ramp.t0, sim.ramp.start, sim.ramp.rate, sim.ramp.to],
+                "stored": sim.stored(),
+                "changes": sim.changes,
+                "now": [now.links[0], now.motor[0], now.load[0], now.motor_work[0], now.lost[0]],
+                "damped": [d.damping for d in sim.damped().discs],
+                "damped_at": [d.damping for d in sim.damped(900.0).discs],
+            }
+        runs[name] = {"train": train, "motor": motor, "load": load, "rpm": rpm, "steps": steps}
+    return plain(
+        {
+            "trains": out_trains,
+            "same_shape": [{"a": a, "b": b, "same": tr.same_shape(a, b)} for a, b in shapes],
+            "two_inertia_hz": tv.two_inertia_hz(2.0, 10.0, 1.8e5),
+            "separation": tv.separation(1569.0, 1480.0),
+            "presets": [{"name": p.name, "operating_rpm": p.operating_rpm, "top_rpm": p.top_rpm} for p in tv.PRESETS],
+            "starts": {"fan": ts.FAN_START, "compressor": ts.COMPRESSOR_START},
+            "motors": torques,
+            "drags": drags,
+            "runs": runs,
+        }
+    )
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -7643,6 +7913,7 @@ FIXTURES = {
     "live_top": live_top,
     "gyroscope_views": gyroscope_views,
     "gyroscope_problems": gyroscope_problems,
+    "torsional": torsional,
 }
 
 

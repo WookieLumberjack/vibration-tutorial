@@ -178,6 +178,9 @@ pub mod stepping;
 pub mod substructure;
 pub mod table;
 pub mod text;
+pub mod torsional;
+pub mod torsional_run;
+pub mod torsional_startup;
 pub mod transient;
 
 /// A model's result: a shape mismatch, or a factorization that failed, is an error naming it.
