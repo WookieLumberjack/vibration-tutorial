@@ -18,6 +18,8 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.frame import MAX_NODES, TWO_PI, Element, Frame, Kind, Support, member_curve
+from ..course.frame_builder_trials import CANVAS_TIP
+from ..course.frame_builder_trials import TOOL_HINTS as HINTS
 from ..course.style import colors, role
 from ..view_models.frame_builder import LEVELS, ROLES, Reaction, Stroke
 from . import coalesce
@@ -40,26 +42,7 @@ class Tool(Enum):
 
 
 TOOLS = tuple(Tool)
-TOOL_HINTS = {
-    Tool.HAND: "Drag a node to pull it, and let go: a pluck. Click a node to tap it. The other tools build.",
-    Tool.SELECT: "Click a node or an element to edit it on the left; drag a node to move it. Delete removes it.",
-    Tool.NODE: "Click the grid to place a node.",
-    Tool.BEAM: "Click two nodes (or grid points, which become nodes) to join them with a beam; keep clicking to "
-    "go on from the last. Esc or a right click stops.",
-    Tool.BAR: "Click two nodes (or grid points) to join them with a bar (pinned ends: it only stretches). Esc or "
-    "a right click stops.",
-    Tool.SPRING: "Click a node, then another node, or a grid point to anchor it to the ground there.",
-    Tool.DAMPER: "Click a node, then another node, or a grid point to anchor it to the ground there.",
-    Tool.TORSION: "Click a node to add a torsion spring from its turn to the ground.",
-    Tool.MASS: "Click a node to add a point mass there.",
-    Tool.SUPPORT: "Pick a support, then click a node to give it that support (click again to free it).",
-}
-
-CANVAS_TIP = (
-    "<p>The frame on its grid, moving (exaggerated: the readout below says how much). Pick a tool above: the "
-    "Hand plucks and taps it, the others build it. Dotted: the frame at rest. Shaded: each member's force; arrows "
-    "at the supports, their reactions. Numbers are the nodes'.</p>"
-)
+TOOL_HINTS = {tool: HINTS[tool.value] for tool in TOOLS}
 
 
 # ------------------------------------------------------------------ drawing helpers

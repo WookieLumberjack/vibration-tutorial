@@ -320,6 +320,20 @@ def continuum_page() -> dict[str, Any]:
     }
 
 
+def frame_page() -> dict[str, Any]:
+    from . import frame_builder_trials as ft
+
+    return {
+        "about": "Frame builder's Things to try, tips, tools' hints and practice problems' names "
+        "(course/frame_builder_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in ft.TRIALS],
+        "tips": ft.TIPS
+        | {"canvas": ft.CANVAS_TIP, "table": ft.TABLE_TIP, "forms": ft.FORMS_TIP, "assembly": ft.ASSEMBLY_TIP},
+        "tools": ft.TOOL_HINTS,
+        "problems": [_problem(p) for p in ft.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -337,6 +351,7 @@ PORTED = {
     "cms_page.json": cms_page,
     "integration_page.json": integration_page,
     "continuum_page.json": continuum_page,
+    "frame_page.json": frame_page,
 }  # the pages the port runs, by file
 
 

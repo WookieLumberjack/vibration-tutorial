@@ -902,6 +902,58 @@ plate's colors and nodal lines, and each tab's curves and points match pair by p
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
 - **The axes' labels** are plain text in egui.
 
+## Frame builder (`frame_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (A cantilever in four
+beams, A portal frame: sway, A Warren truss: bars only, A damper in the first story, Resonance from rest), on all 4
+tabs, in Light, and in Dark for the first two. Past the controls' and plots' names, which the check reads only on the
+egui side, the texts match: the live readout (Drawn 80 times larger, the largest bending moment, where it's shaken),
+the modes' table, the summary, the Assembly tab's note, its matrices entry by entry (tinted and struck alike) and the
+element's text, the Response tab's note, and the Formulations tab's table (f, ζ, f exact, ζ exact, MPC) and its
+shape's note (MPC = 0.796, MPD = 11.4°). The frame, its shading by force, its supports, links, masses, shaker arrow
+and probe square, and each tab's curves match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Selected: a node's x, y, Support, Point mass m and its J, Torsion spring, Torsion damper; a member's Kind, Material, Section, Depth (in plane), Width or Wall, its L, A, I and L/r, Divide into 2–16; a spring's or damper's value and length; Delete | the same | ported |
+| Model: Mass (Consistent, Lumped), Beams (Euler–Bernoulli, Timoshenko), Damping ζ, Grid | the same | ported |
+| Shaker: Shake the frame, At node (node and DOF), Force F, Frequency f, Plot at (node and DOF) | the same, the node and DOF boxes named Shaker node, Shaker DOF, Plotted node, Plotted DOF | ported |
+| Show: Matrix, Free DOFs only, Shade by | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+
+### The center
+
+| Python | egui | Status |
+|---|---|---|
+| The ten tools, the support's kind for the Support tool, Undo, Redo, Clear, the tool's hint | the same; Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y), Del and Esc too | ported |
+| The canvas: the frame at rest dotted, beams and bars, each member's shade by its force, springs, dampers and torsion springs, supports' symbols, masses as squares, node numbers, the selection, the shaker's arrow, the plotted DOF's square, the reactions' arrows | the same | ported |
+| The Hand plucks (drag a node, let go) and taps (click); the other tools build; Select drags a node to a new place | the same | ported |
+| Speed, the clock, the live readout | the same | ported |
+| The modes' table (click a row to start that mode), the summary | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Assembly: the note; the global matrix (its power of ten in the corner, a dot for a zero, the picked element's share tinted, held and unused DOFs grayed and struck); the element's text and its own matrices, or the picked node's | the same, each matrix painted as a table | ported |
+| Response: the note; the receptance by both models, the shaker's frequency dragged on it; the phase; the plotted DOF's trace | the same | ported |
+| Formulations: the note; the table of undamped and state-space modes (click a row to start the damped mode); the picked mode's shape in the complex plane and its note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: twelve problems, two of them specs | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The reactions' arrows** are scaled to the largest seen so far. The Python draws every frame from the trial's
+  start; the check steps the egui page and draws it once, so its arrows can be larger at the same instant. Run live,
+  the two scale alike.
+- **The modes' table** marks the picked row cell by cell, as egui's selectable labels do, not as one band.
+- **The frequency line's handle** is ◀▶ near its top, as Vibration isolation's, not pyqtgraph's diamond.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
+- **The axes' labels** are plain text in egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

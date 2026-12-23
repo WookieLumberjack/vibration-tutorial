@@ -106,6 +106,9 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("The continuum and its mesh");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label("The frame on its grid");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -211,9 +214,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Continuous systems group's second, Frame builder.
+/// A page not ported yet: the Signals group's first, Signals & spectra.
 fn unported() -> String {
-    data::course()[4].pages[1].attr.clone()
+    data::course()[5].pages[0].attr.clone()
 }
 
 #[test]

@@ -1,0 +1,2205 @@
+{
+  "about": "Frame builder's Things to try, tips, tools' hints and practice problems' names (course/frame_builder_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A cantilever in four beams",
+      "note": "A steel beam 50 × 50 mm, 1 m long, clamped at its left end and cut into four beam elements, swinging in its first mode: 41.78, 262.1 and 738.7 Hz, against Euler's exact 41.78, 261.8 and 733.1. Each is a little high, the higher ones more: the mesh is a Rayleigh–Ritz model, so it can only be too stiff. Mode 4 (1301 Hz) stretches it: all its strain energy is axial. Drag the tip and let go, or click a node to tap it: the shading is the bending moment, largest at the root. The first beam is picked: its matrices are under K, tinted where they land.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 0.25,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.75,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "support": "FREE"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BEAM",
+            "i": 0,
+            "j": 1,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 1,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 3,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.0
+      },
+      "mode": 0,
+      "start": "MODE",
+      "tab": 0,
+      "picked": 0,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.125,
+      "color": "BENDING",
+      "shake": false,
+      "drive_node": null,
+      "drive_dof": 1,
+      "force": 100.0,
+      "freq_hz": 10.0,
+      "out": null,
+      "predict": null
+    },
+    {
+      "name": "A portal frame: sway",
+      "note": "Two columns 1.5 m high and a girder 2 m long, 50 × 50 mm steel, the bases clamped: the first mode, 14.90 Hz, sways the girder sideways on its columns, which bend in double curvature, their moment largest at both ends. Pin the bases (Select a base, Support on the left) and it drops to 6.78 Hz: the columns now bend in single curvature, like cantilevers held at the top by the girder.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 0.0,
+            "y": 0.375,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 0.75,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 1.125,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 1.5,
+            "support": "FREE"
+          },
+          {
+            "x": 0.5,
+            "y": 1.5,
+            "support": "FREE"
+          },
+          {
+            "x": 1.0,
+            "y": 1.5,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 1.5,
+            "support": "FREE"
+          },
+          {
+            "x": 2.0,
+            "y": 1.5,
+            "support": "FREE"
+          },
+          {
+            "x": 2.0,
+            "y": 1.125,
+            "support": "FREE"
+          },
+          {
+            "x": 2.0,
+            "y": 0.75,
+            "support": "FREE"
+          },
+          {
+            "x": 2.0,
+            "y": 0.375,
+            "support": "FREE"
+          },
+          {
+            "x": 2.0,
+            "y": 0.0,
+            "support": "CLAMPED"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BEAM",
+            "i": 0,
+            "j": 1,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 1,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 3,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 4,
+            "j": 5,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 5,
+            "j": 6,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 6,
+            "j": 7,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 7,
+            "j": 8,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 8,
+            "j": 9,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 9,
+            "j": 10,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 10,
+            "j": 11,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 11,
+            "j": 12,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.0
+      },
+      "mode": 0,
+      "start": "MODE",
+      "tab": 0,
+      "picked": null,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.25,
+      "color": "BENDING",
+      "shake": false,
+      "drive_node": null,
+      "drive_dof": 1,
+      "force": 100.0,
+      "freq_hz": 10.0,
+      "out": null,
+      "predict": {
+        "prompt": "The portal frame, its bases clamped, sways at 14.90 Hz. If its bases were pinned instead, what would the sway mode do?",
+        "choices": [
+          "Fall to 0 Hz: a mechanism",
+          "Hardly change",
+          "Rise",
+          "Fall to about half"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Pinned bases let the columns' feet turn, but the girder's rigid joints still hold the frame square: it sways more easily, not freely.",
+          "Clamped, the columns bend in double curvature; pinned, as cantilevers held at the top, far softer: 6.78 Hz.",
+          "Freeing the bases to turn takes stiffness away; it can't add any.",
+          ""
+        ],
+        "order": [
+          0,
+          2,
+          3,
+          1
+        ]
+      }
+    },
+    {
+      "name": "A Warren truss: bars only",
+      "note": "Four bays of 1 m, 0.8 m high, 50 × 50 mm steel bars, pinned at the left and on a roller at the right. A bar carries no moment, so nothing turns its nodes: their nine turns are unused, struck out with the supports' three DOFs, leaving 2 × 9 − 3 = 15. The first mode, 112.6 Hz, bends the truss as a whole, but every bar only stretches: its strain energy is all axial. The shading is each bar's force, tension and compression in turn: as the truss sags, the bottom chord pulls and the top chord pushes.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "PINNED"
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 2.0,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 3.0,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 4.0,
+            "y": 0.0,
+            "support": "ROLLER_X"
+          },
+          {
+            "x": 0.5,
+            "y": 0.8,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 0.8,
+            "support": "FREE"
+          },
+          {
+            "x": 2.5,
+            "y": 0.8,
+            "support": "FREE"
+          },
+          {
+            "x": 3.5,
+            "y": 0.8,
+            "support": "FREE"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BAR",
+            "i": 0,
+            "j": 1,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 0,
+            "j": 5,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 5,
+            "j": 1,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 5,
+            "j": 6,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 1,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 1,
+            "j": 6,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 6,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 6,
+            "j": 7,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 2,
+            "j": 7,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 7,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 7,
+            "j": 8,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 3,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 3,
+            "j": 8,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 8,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.0
+      },
+      "mode": 0,
+      "start": "MODE",
+      "tab": 0,
+      "picked": null,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.1,
+      "color": "AXIAL",
+      "shake": false,
+      "drive_node": null,
+      "drive_dof": 1,
+      "force": 100.0,
+      "freq_hz": 10.0,
+      "out": null,
+      "predict": null
+    },
+    {
+      "name": "A square of bars",
+      "note": "Four bars, the bottom two corners pinned: four free DOFs, but mode 1 is at 0 Hz, a parallelogram folding with no bar stretching. Tap a top corner and it folds away, never coming back. Maxwell's count, <m>2j = b + r</m> (2 × 4 = 4 + 4), says it might be rigid, but the bottom bar joins two pins and holds nothing (a state of self-stress): the count is needed, not enough. Add a diagonal (the Bar tool, node 1 to node 3) and the first mode is at 276.9 Hz.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "PINNED"
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "support": "PINNED"
+          },
+          {
+            "x": 1.0,
+            "y": 1.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "support": "FREE"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BAR",
+            "i": 0,
+            "j": 1,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 1,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BAR",
+            "i": 3,
+            "j": 0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.0
+      },
+      "mode": 0,
+      "start": "REST",
+      "tab": 0,
+      "picked": null,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.25,
+      "color": "AXIAL",
+      "shake": false,
+      "drive_node": null,
+      "drive_dof": 1,
+      "force": 100.0,
+      "freq_hz": 10.0,
+      "out": null,
+      "predict": {
+        "prompt": "Four bars make a square, its bottom two corners pinned. How many of its modes are at 0 Hz?",
+        "choices": [
+          "Four",
+          "Two",
+          "None",
+          "One"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "The three bars that work hold three of the top joints' four DOFs; only one, the fold into a parallelogram, is free.",
+          "The three bars that work leave one of the top joints' four DOFs free: a single fold into a parallelogram.",
+          "Maxwell's count (8 = 4 + 4) is needed but not enough: the bottom bar between two pins does nothing, and the square folds into a parallelogram.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Two stories: the chain again",
+      "note": "Columns 50 × 20 mm, 1 m high, clamped; floors 1.5 m long, 100 × 20 mm, with 100 kg on each. The two sway modes are at 3.44 and 9.14 Hz. As a chain (the Simulation page's) each story is <m>k = 2 × 12EI/L<sub>c</sub><sup>3</sup></m> = 168 kN/m (<m>L<sub>c</sub></m> = 1 m, a column's height), and each floor 131.4 kg (its 100 kg, the 23.6 kg floor beam, and half the columns, 7.9 kg): 3.52 and 9.21 Hz. The frame's are a little lower: its floors bend, so the columns' tops turn.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 1.5,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 1.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 0.5,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 2.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 2.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 1.5,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 1.5,
+            "support": "FREE"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BEAM",
+            "i": 0,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 4,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 1,
+            "j": 5,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 5,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.1,
+              "width": 0.02,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 2,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 3,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 8,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 8,
+            "j": 6,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 3,
+            "j": 9,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 9,
+            "j": 7,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 6,
+            "j": 7,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.1,
+              "width": 0.02,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 6,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 7,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.0
+      },
+      "mode": 0,
+      "start": "MODE",
+      "tab": 0,
+      "picked": null,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.25,
+      "color": "BENDING",
+      "shake": false,
+      "drive_node": null,
+      "drive_dof": 1,
+      "force": 100.0,
+      "freq_hz": 10.0,
+      "out": null,
+      "predict": null
+    },
+    {
+      "name": "A damper in the first story",
+      "note": "The two-story frame, undamped, with a 5000 N·s/m damper from its first floor to the ground, swinging in its first damped mode. The conventional model keeps <m>Φ<sup>T</sup>CΦ</m>'s diagonal: modes at 3.44 and 9.14 Hz with <m>ζ</m> = 23.9 and 23.2 %. The state space's are at 3.64 and 8.65 Hz, with <m>ζ</m> = 24.6 and 23.7 %, and complex: MPC 0.796 and 0.833 (the floors swing out of step, and their points spread on the Argand plot). On the Response tab, at the damper's floor, the conventional FRF is off by 25.8 % of the exact peak. Delete the damper and give the frame Rayleigh damping instead (Damping <m>ζ</m>, on the left): every MPC is 1.000, and the two models agree.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 1.5,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 0.0,
+            "y": 1.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 1.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 0.5,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 0.5,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 2.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 2.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.0,
+            "y": 1.5,
+            "support": "FREE"
+          },
+          {
+            "x": 1.5,
+            "y": 1.5,
+            "support": "FREE"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BEAM",
+            "i": 0,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 4,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 1,
+            "j": 5,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 5,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.1,
+              "width": 0.02,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 2,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 3,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 8,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 8,
+            "j": 6,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 3,
+            "j": 9,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 9,
+            "j": 7,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.02,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 6,
+            "j": 7,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.1,
+              "width": 0.02,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 6,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 7,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 50.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "DAMPER",
+            "i": 2,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 5000.0,
+            "inertia": 0.0,
+            "anchor": [
+              -0.5,
+              1.0
+            ]
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.0
+      },
+      "mode": 0,
+      "start": "DAMPED",
+      "tab": 2,
+      "picked": null,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.25,
+      "color": "BENDING",
+      "shake": false,
+      "drive_node": 2,
+      "drive_dof": 0,
+      "force": 10.0,
+      "freq_hz": 3.6,
+      "out": null,
+      "predict": null
+    },
+    {
+      "name": "Resonance from rest",
+      "note": "The cantilever with 1 % Rayleigh damping, shaken at its first mode, 41.78 Hz, by 100 N at its tip. From rest the swing grows toward 14.8 mm, 48.5 times the static 0.305 mm (<m>1/2ζ</m> = 50 for one mode on its own). After 20 cycles (0.48 s) it has reached 10.6 mm: it grows as <m>1 − e<sup>−ζω<sub>1</sub>t</sup></m>, and <m>1/ζω<sub>1</sub></m> is 0.38 s. Drag the line on the Response tab off the peak and the swing beats, then settles far lower.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 0.25,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.75,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "support": "FREE"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BEAM",
+            "i": 0,
+            "j": 1,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 1,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 3,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.01
+      },
+      "mode": 0,
+      "start": "REST",
+      "tab": 1,
+      "picked": null,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.125,
+      "color": "BENDING",
+      "shake": true,
+      "drive_node": 4,
+      "drive_dof": 1,
+      "force": 100.0,
+      "freq_hz": 41.78,
+      "out": null,
+      "predict": null
+    },
+    {
+      "name": "A tuned mass damper",
+      "note": "A 0.25 kg mass on a guide at the cantilever's tip, held by a 15.6 kN/m spring and a 16.0 N·s/m damper, with 1 % Rayleigh damping: Den Hartog's tuning for <m>μ</m> = 0.25/4.91 = 5.1 % of the first mode's modal mass at the tip, tuned to <m>f<sub>1</sub>/(1 + μ)</m> = 39.75 Hz with <m>ζ</m> = 12.8 %. The tip's FRF has two nearly equal peaks, at 37.4 and 44.0 Hz, 5.61 and 5.53 times the static deflection, where the bare beam's is 48.5. The conventional model gives 3.74 and 3.86: the damper couples the two close modes strongly (MPC 0.833 and 0.596), the conventional model drops that, and its peaks are a third too low, on the unsafe side. Drag the shaker's line across the two peaks and watch the small mass work.",
+      "frame": {
+        "nodes": [
+          {
+            "x": 0.0,
+            "y": 0.0,
+            "support": "CLAMPED"
+          },
+          {
+            "x": 0.25,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.5,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 0.75,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.0,
+            "y": 0.0,
+            "support": "FREE"
+          },
+          {
+            "x": 1.0,
+            "y": 0.25,
+            "support": "GUIDED_Y"
+          }
+        ],
+        "elements": [
+          {
+            "kind": "BEAM",
+            "i": 0,
+            "j": 1,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 1,
+            "j": 2,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 2,
+            "j": 3,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "BEAM",
+            "i": 3,
+            "j": 4,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "SPRING",
+            "i": 4,
+            "j": 5,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 15600.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "DAMPER",
+            "i": 4,
+            "j": 5,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 16.0,
+            "inertia": 0.0,
+            "anchor": null
+          },
+          {
+            "kind": "MASS",
+            "i": 5,
+            "j": null,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "section": {
+              "shape": "RECTANGLE",
+              "depth": 0.05,
+              "width": 0.05,
+              "wall": 0.025
+            },
+            "value": 0.25,
+            "inertia": 0.0,
+            "anchor": null
+          }
+        ],
+        "lumped": false,
+        "theory": "EULER",
+        "zeta": 0.01
+      },
+      "mode": 0,
+      "start": "REST",
+      "tab": 1,
+      "picked": null,
+      "matrix": "K",
+      "free_only": false,
+      "grid": 0.125,
+      "color": "BENDING",
+      "shake": true,
+      "drive_node": 4,
+      "drive_dof": 1,
+      "force": 100.0,
+      "freq_hz": 40.0,
+      "out": 13,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "x": "<p>The node's position, x across.</p>",
+    "y": "<p>The node's position, y up.</p>",
+    "support": "<p>Which of the node's DOFs (u, v, θ) a support holds: pinned holds u and v, a roller one of them, clamped all three, guided one translation and the turn.</p>",
+    "point_mass": "<p>A point mass at the node (0: none). It adds m to its u and v on M's diagonal.</p>",
+    "point_inertia": "<p>The point mass's rotary inertia J about the node, on its θ.</p>",
+    "torsion": "<p>A torsion spring from the node's turn to the ground (0: none), on its θ in K.</p>",
+    "torsion_c": "<p>A torsion damper from the node's turn to the ground (0: none), on its θ in C.</p>",
+    "kind": "<p>A beam bends and stretches (three DOFs a node); a bar only stretches: its ends are pinned.</p>",
+    "material": "<p>Steel (210 GPa, 7850 kg/m³), aluminum (70 GPa, 2700) or titanium (114 GPa, 4430).</p>",
+    "shape": "<p>The section: a rectangle, or a round tube (solid when its wall is half its diameter).</p>",
+    "depth": "<p>The section's depth in the frame's plane (a tube's outer diameter): I grows as its cube.</p>",
+    "width": "<p>The rectangle's width, out of the plane.</p>",
+    "wall": "<p>The tube's wall thickness.</p>",
+    "divide": "<p>Cut the member into this many equal members, adding nodes between (the run stops: its DOFs change).</p>",
+    "value": "<p>The spring's stiffness or the damper's coefficient.</p>",
+    "lumped": "<p>Consistent mass comes from the same shape functions as the stiffness (Rayleigh–Ritz: the frequencies are upper bounds); lumped puts half each member's mass at each end.</p>",
+    "theory": "<p>Euler–Bernoulli beams bend only; Timoshenko's also shear, and their sections' turning has inertia, which matters for deep beams and high modes.</p>",
+    "grid": "<p>The spacing new nodes snap to.</p>",
+    "matrix": "<p>The matrix the Assembly tab shows.</p>",
+    "free_only": "<p>List only the free DOFs: the matrix the eigenproblem solves.</p>",
+    "color": "<p>Shade each member by its axial force (tension and compression in two colors) or its bending moment, from its stiffness and its ends' moves, as it runs: the darker, the nearer the largest since the last pluck, tap or change.</p>",
+    "zeta": "<p>Rayleigh damping C = αM + βK, with this ζ at the first two modes (between them it's less, beyond them more). It's proportional: on its own it leaves the modes real. The dampers come on top.</p>",
+    "shake": "<p>A shaker on one DOF of a node, F sin 2πft: the arrow on the canvas. Its frequency is the line on the Response tab; drag it there.</p>",
+    "drive_at": "<p>The node and the DOF the shaker drives (a moment on a turn).</p>",
+    "force": "<p>The shaker's force amplitude: N, N·m on a turn.</p>",
+    "freq": "<p>The shaker's frequency.</p>",
+    "out_at": "<p>The node and the DOF the Response tab plots (the square on the canvas).</p>",
+    "canvas": "<p>The frame on its grid, moving (exaggerated: the readout below says how much). Pick a tool above: the Hand plucks and taps it, the others build it. Dotted: the frame at rest. Shaded: each member's force; arrows at the supports, their reactions. Numbers are the nodes'.</p>",
+    "table": "<p>The modes: each one's frequency and how its strain energy splits between the members' stretching, their bending (and shear), and the springs. Click a row to set the frame swinging in that mode.</p>",
+    "forms": "<p>Each undamped mode (its f and the conventional ζ = φᵀCφ/2ω) beside the state space's mode that pairs with it (|λ|/2π and −Re λ/|λ|), and how complex that is: MPC 1 for a real mode. Click a row to set the frame swinging in that damped mode.</p>",
+    "assembly": "<p>The global matrix over every DOF: tinted, the picked element's share Tᵀk'T; grayed and struck out, the DOFs a support holds or no element touches. A dot is an exact zero. Under it, the picked element's own matrices.</p>"
+  },
+  "tools": {
+    "Hand": "Drag a node to pull it, and let go: a pluck. Click a node to tap it. The other tools build.",
+    "Select": "Click a node or an element to edit it on the left; drag a node to move it. Delete removes it.",
+    "Node": "Click the grid to place a node.",
+    "Beam": "Click two nodes (or grid points, which become nodes) to join them with a beam; keep clicking to go on from the last. Esc or a right click stops.",
+    "Bar": "Click two nodes (or grid points) to join them with a bar (pinned ends: it only stretches). Esc or a right click stops.",
+    "Spring": "Click a node, then another node, or a grid point to anchor it to the ground there.",
+    "Damper": "Click a node, then another node, or a grid point to anchor it to the ground there.",
+    "Torsion spring": "Click a node to add a torsion spring from its turn to the ground.",
+    "Mass": "Click a node to add a point mass there.",
+    "Support": "Pick a support, then click a node to give it that support (click again to free it)."
+  },
+  "problems": [
+    {
+      "key": "bar-entry",
+      "title": "A bar's share of K",
+      "hint": "See <a href=\"page:frame_page#transformation\">From the element's axes to the frame's</a>.",
+      "figure": ""
+    },
+    {
+      "key": "one-element",
+      "title": "Predict: one beam element",
+      "hint": "See <a href=\"page:frame_page#modes\">The modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "truss-dofs",
+      "title": "A truss's free DOFs",
+      "hint": "See <a href=\"page:frame_page#constraints\">Supports and struck-out DOFs</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tip-mass",
+      "title": "A mass on a cantilever",
+      "hint": "See <a href=\"page:frame_page#elements\">The elements' matrices</a>.",
+      "figure": ""
+    },
+    {
+      "key": "square",
+      "title": "Predict: a square of bars",
+      "hint": "See <a href=\"page:frame_page#mechanisms\">Mechanisms</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lumped",
+      "title": "Predict: lumped mass",
+      "hint": "See <a href=\"page:frame_page#modes\">The modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pinned-bases",
+      "title": "Predict: pinned bases",
+      "hint": "See <a href=\"page:frame_page#elements\">The elements' matrices</a>.",
+      "figure": ""
+    },
+    {
+      "key": "timoshenko",
+      "title": "Predict: Timoshenko beams",
+      "hint": "See <a href=\"page:frame_page#timoshenko\">Timoshenko beams</a>.",
+      "figure": ""
+    },
+    {
+      "key": "brace-spec",
+      "title": "Spec: brace a portal frame",
+      "hint": "See <a href=\"page:frame_page#mechanisms\">Mechanisms</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rayleigh",
+      "title": "Rayleigh damping's ζ",
+      "hint": "See <a href=\"page:frame_page#damping\">Damping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "step",
+      "title": "A step on a cantilever",
+      "hint": "See <a href=\"page:frame_page#forced\">Loads and responses</a>.",
+      "figure": ""
+    },
+    {
+      "key": "damper-spec",
+      "title": "Spec: damp a two-story frame",
+      "hint": "See <a href=\"page:frame_page#complex\">Complex modes</a>.",
+      "figure": ""
+    }
+  ]
+}

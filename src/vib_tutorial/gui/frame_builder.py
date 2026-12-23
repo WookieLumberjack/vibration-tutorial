@@ -43,6 +43,7 @@ from ..core.frame import (
 )
 from ..core.practice import number
 from ..core.undo import UndoStack
+from ..course.frame_builder_trials import ASSEMBLY_TIP, FORMS_TIP, TABLE_TIP, TIPS
 from ..course.frame_builder_trials import NOTES_HTML as NOTES_HTML
 from ..course.frame_builder_trials import PROBLEMS as PROBLEMS
 from ..course.frame_builder_trials import TRIALS as TRIALS
@@ -93,59 +94,6 @@ __all__ = [
 GRIDS = (0.05, 0.1, 0.125, 0.25, 0.5, 1.0)  # m
 DOF_CHOICES = ("u, along x", "v, along y", "θ, a turn")
 FREQ_BOUNDS = (0.01, 1e5)  # Hz
-
-
-TIPS = {
-    "x": "<p>The node's position, x across.</p>",
-    "y": "<p>The node's position, y up.</p>",
-    "support": "<p>Which of the node's DOFs (u, v, θ) a support holds: pinned holds u and v, a roller one of them, "
-    "clamped all three, guided one translation and the turn.</p>",
-    "point_mass": "<p>A point mass at the node (0: none). It adds m to its u and v on M's diagonal.</p>",
-    "point_inertia": "<p>The point mass's rotary inertia J about the node, on its θ.</p>",
-    "torsion": "<p>A torsion spring from the node's turn to the ground (0: none), on its θ in K.</p>",
-    "torsion_c": "<p>A torsion damper from the node's turn to the ground (0: none), on its θ in C.</p>",
-    "kind": "<p>A beam bends and stretches (three DOFs a node); a bar only stretches: its ends are pinned.</p>",
-    "material": "<p>Steel (210 GPa, 7850 kg/m³), aluminum (70 GPa, 2700) or titanium (114 GPa, 4430).</p>",
-    "shape": "<p>The section: a rectangle, or a round tube (solid when its wall is half its diameter).</p>",
-    "depth": "<p>The section's depth in the frame's plane (a tube's outer diameter): I grows as its cube.</p>",
-    "width": "<p>The rectangle's width, out of the plane.</p>",
-    "wall": "<p>The tube's wall thickness.</p>",
-    "divide": "<p>Cut the member into this many equal members, adding nodes between (the run stops: its DOFs "
-    "change).</p>",
-    "value": "<p>The spring's stiffness or the damper's coefficient.</p>",
-    "lumped": "<p>Consistent mass comes from the same shape functions as the stiffness (Rayleigh–Ritz: the "
-    "frequencies are upper bounds); lumped puts half each member's mass at each end.</p>",
-    "theory": "<p>Euler–Bernoulli beams bend only; Timoshenko's also shear, and their sections' turning has "
-    "inertia, which matters for deep beams and high modes.</p>",
-    "grid": "<p>The spacing new nodes snap to.</p>",
-    "matrix": "<p>The matrix the Assembly tab shows.</p>",
-    "free_only": "<p>List only the free DOFs: the matrix the eigenproblem solves.</p>",
-    "color": "<p>Shade each member by its axial force (tension and compression in two colors) or its bending "
-    "moment, from its stiffness and its ends' moves, as it runs: the darker, the nearer the largest since the "
-    "last pluck, tap or change.</p>",
-    "zeta": "<p>Rayleigh damping C = αM + βK, with this ζ at the first two modes (between them it's less, "
-    "beyond them more). It's proportional: on its own it leaves the modes real. The dampers come on top.</p>",
-    "shake": "<p>A shaker on one DOF of a node, F sin 2πft: the arrow on the canvas. Its frequency is the line on "
-    "the Response tab; drag it there.</p>",
-    "drive_at": "<p>The node and the DOF the shaker drives (a moment on a turn).</p>",
-    "force": "<p>The shaker's force amplitude: N, N·m on a turn.</p>",
-    "freq": "<p>The shaker's frequency.</p>",
-    "out_at": "<p>The node and the DOF the Response tab plots (the square on the canvas).</p>",
-}
-TABLE_TIP = (
-    "<p>The modes: each one's frequency and how its strain energy splits between the members' stretching, their "
-    "bending (and shear), and the springs. Click a row to set the frame swinging in that mode.</p>"
-)
-FORMS_TIP = (
-    "<p>Each undamped mode (its f and the conventional ζ = φᵀCφ/2ω) beside the state space's mode that pairs "
-    "with it (|λ|/2π and −Re λ/|λ|), and how complex that is: MPC 1 for a real mode. Click a row to set the frame "
-    "swinging in that damped mode.</p>"
-)
-ASSEMBLY_TIP = (
-    "<p>The global matrix over every DOF: tinted, the picked element's share Tᵀk'T; grayed and struck out, the "
-    "DOFs a support holds or no element touches. A dot is an exact zero. Under it, the picked element's own "
-    "matrices.</p>"
-)
 
 
 # ------------------------------------------------------------------ the matrices as tables
