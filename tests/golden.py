@@ -6690,6 +6690,147 @@ def frame_views() -> dict:
     return {"about": frame_views.__doc__, "cases": plain(cases), "canvases": plain(canvases)}
 
 
+def noise() -> dict:
+    """`core/noise.py`'s filters and driven chain: Butterworth bands as states (scipy's realization) and their power
+    gains, the knots' PSD, and the chain driven by streams onto a mass or the base, through a filter or straight in,
+    with other forces. (The knots' draws are NumPy's: a port checks their statistics, not these.)"""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core import noise as nz
+
+    f = np.geomspace(0.05, 500.0, 60)
+    bands = {}
+    for name, (order, hi, lo) in {
+        "a live band": (8, 40.0, 0.5),
+        "a low-pass": (8, 40.0, 0.0),
+        "a gentle band": (2, 10.0, 1.0),
+        "one pole": (1, 5.0, 0.0),
+    }.items():
+        b = nz.butterworth(order, hi, lo)
+        bands[name] = {"order": order, "f_hi": hi, "f_lo": lo, "A": b.A, "b": b.b, "c": b.c, "gain": b.gain(f)}
+    chain = ChainSystem(np.array([1.0, 2.0, 0.5]), np.array([500.0, 300.0, 800.0]), np.array([0.5, 8.0, 0.2]))
+    shaping = nz.butterworth(2, 10.0, 1.0)
+    driven = {}
+    for name, (targets, shaped, forces, base) in {
+        "the base, filtered": ([nz.BASE], True, [], False),
+        "two masses, straight in, a force": ([0, 2], False, [1], False),
+        "a mass filtered, the base kept": ([1], True, [], True),
+    }.items():
+        d = nz.driven_chain(chain, targets, shaping if shaped else None, forces, base)
+        driven[name] = {
+            "targets": targets,
+            "shaped": shaped,
+            "forces": forces,
+            "base": base,
+            "A": d.A,
+            "B": d.B,
+            "filters": d.filters,
+            "is_base": d.base,
+            "rows": d.stream_rows,
+        }
+    return plain(
+        {
+            "f": f,
+            "bands": bands,
+            "knot_psd": {"rms": 0.7, "spacing": 0.01, "psd": nz.knot_psd(f, 0.7, 0.01)},
+            "chain": {"masses": chain.masses, "stiffness": chain.stiffness, "damping": chain.damping},
+            "shaping": {"order": 2, "f_hi": 10.0, "f_lo": 1.0},
+            "driven": driven,
+        }
+    )
+
+
+def random_vibration() -> dict:
+    """`core/random_vibration.py`: for each case (a chain, an input, an output) the input's PSD, reach and RMS, the
+    transfer at a few lines, the exact response PSD on its grid (every kth point), its RMS, Miles' estimate mode by
+    mode, Rice's rates, the statistical bandwidth and the RMS's scatter, the peak factors and the settling time; and
+    Davenport, Vanmarcke, the Gaussian exceedances and Rice's peak distribution alone."""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core import random_vibration as rv
+    from vib_tutorial.core.measurement import settle_time
+    from vib_tutorial.core.modal import modal_analysis
+
+    graded = ChainSystem(np.array([1.0, 2.0, 0.5]), np.array([500.0, 300.0, 800.0]), np.array([0.5, 8.0, 0.2]))
+    uniform = ChainSystem.uniform(4)
+    chains = {"graded": graded, "uniform": uniform}
+    live = 1 / (32 * 40.0)
+    cases = {
+        "a flat base, absolute acceleration": ("uniform", rv.RandomInput(), rv.Output()),
+        "a live base band": (
+            "uniform",
+            rv.RandomInput(rv.Input.BASE, 0.02, 0.5, 40.0, edges=8, step=live),
+            rv.Output(rv.Quantity.ACCELERATION, 3),
+        ),
+        "a force on one mass, a displacement": (
+            "graded",
+            rv.RandomInput(rv.Input.FORCE_ONE, 1.0, 2.0, 50.0, mass=1),
+            rv.Output(rv.Quantity.DISPLACEMENT, 2),
+        ),
+        "forces on every mass, a spring, live": (
+            "graded",
+            rv.RandomInput(rv.Input.FORCE_ALL, 0.5, 0.0, 40.0, edges=8, step=live),
+            rv.Output(rv.Quantity.SPRING, 1),
+        ),
+        "a base under a spring force": (
+            "graded",
+            rv.RandomInput(rv.Input.BASE, 0.01, 1.0, 30.0),
+            rv.Output(rv.Quantity.SPRING, 0),
+        ),
+    }
+    lines = np.array([0.3, 1.0, 3.7, 9.0, 22.0, 39.5, 55.0])
+    out_cases = {}
+    for name, (chain_name, inp, out) in cases.items():
+        system = chains[chain_name]
+        result = modal_analysis(rv.linear(system))
+        p = rv.predict(system, inp, out, result)
+        r = rv.rice(p)
+        k = max(1, p.f.size // 60)
+        out_cases[name] = {
+            "chain": chain_name,
+            "input": {
+                "kind": inp.kind.name,
+                "level": inp.level,
+                "f_lo": inp.f_lo,
+                "f_hi": inp.f_hi,
+                "mass": inp.mass,
+                "edges": inp.edges,
+                "step": inp.step,
+            },
+            "output": {"quantity": out.quantity.name, "index": out.index},
+            "si_level": inp.si_level,
+            "rms_in": inp.rms,
+            "reach": inp.reach,
+            "psd_in": inp.psd(lines),
+            "transfer": _complex(rv.transfer(system, inp, out, lines)),
+            "grid": {"n": p.f.size, "first": p.f[0], "last": p.f[-1], "f": p.f[::k], "psd": p.psd[::k]},
+            "rms": p.rms,
+            "cumulative": p.cumulative[::k],
+            "miles": [list(m) for m in p.miles],
+            "miles_rms": p.miles_rms,
+            "rice": {"sigma": r.sigma, "nu0": r.nu0, "nu_peak": r.nu_peak, "delta": r.delta, "alpha": r.alpha},
+            "moments": rv.spectral_moments(p.f, p.psd),
+            "bandwidth": rv.statistical_bandwidth(p),
+            "scatter": rv.rms_scatter(p, 10.0),
+            "peak_factors": [r.peak_factor(60.0), r.clumped_peak_factor(60.0)],
+            "settle": settle_time(result),
+            "narrowest": rv.narrowest(inp, result),
+        }
+    eta = np.linspace(-3.0, 5.0, 33)
+    return plain(
+        {
+            "chains": {
+                n: {"masses": c.masses, "stiffness": c.stiffness, "damping": c.damping} for n, c in chains.items()
+            },
+            "lines": lines,
+            "cases": out_cases,
+            "davenport": [[c, rv.davenport(c)] for c in (0.5, 1.0, 10.0, 300.0, 1e6)],
+            "vanmarcke": [[c, d, rv.vanmarcke(c, d)] for c, d in ((0.5, 0.3), (50.0, 0.1), (300.0, 0.3), (1e5, 0.9))],
+            "exceedance": [rv.gaussian_exceedance(x) for x in (0.5, 1.0, 2.0, 3.0, 4.5)],
+            "eta": eta,
+            "peak_pdf": {str(a): rv.peak_pdf(eta, a) for a in (1.0, 0.95, 0.7, 0.2, 0.0)},
+        }
+    )
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -6752,6 +6893,8 @@ FIXTURES = {
     "live_signals": live_signals,
     "signals_views": signals_views,
     "signals_problems": signals_problems,
+    "noise": noise,
+    "random_vibration": random_vibration,
 }
 
 

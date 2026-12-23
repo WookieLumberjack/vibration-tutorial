@@ -1,6 +1,7 @@
 //! The few NumPy and SciPy routines the views use, as they compute them: `np.gradient` (second order inside,
 //! first at the ends, on uneven spacing), `np.trapezoid`, SciPy's `PchipInterpolator` (`core/sdof.monotone`),
-//! `np.searchsorted`'s left side, SciPy's root finders and its bounded scalar minimizer (`fminbound`).
+//! `np.searchsorted`'s left side, SciPy's root finders and its bounded scalar minimizer (`fminbound`), and the error
+//! function and its complement (`erf`, `erfc`).
 
 /// dy/dx at each sample, as `np.gradient(y, x)`: central differences weighted for uneven spacing inside, one-sided
 /// at the ends. Fewer than two samples: zeros.
@@ -363,6 +364,51 @@ pub fn bessel_i(n: u32, x: f64) -> f64 {
 /// e^{−x} I_n(x) (`scipy.special.ive`).
 pub fn bessel_ie(n: u32, x: f64) -> f64 {
     bessel_i(n, x) * (-x).exp()
+}
+
+/// The error function (`scipy.special.erf`): its positive-term series below |x| = 2.5, 1 − `erfc` past it.
+pub fn erf(x: f64) -> f64 {
+    if x.is_nan() {
+        return f64::NAN;
+    }
+    if x.abs() >= 2.5 {
+        return x.signum() * (1.0 - erfc_tail(x.abs()));
+    }
+    // erf x = 2/√π e^{−x²} Σ 2ⁿ x^{2n+1} / (1·3·…·(2n+1)): every term positive, no cancellation
+    let (mut term, mut sum) = (x, x);
+    let mut n = 0.0;
+    while term.abs() > 1e-17 * sum.abs() {
+        n += 1.0;
+        term *= 2.0 * x * x / (2.0 * n + 1.0);
+        sum += term;
+    }
+    std::f64::consts::FRAC_2_SQRT_PI * (-x * x).exp() * sum
+}
+
+/// The complementary error function, 1 − erf x (`math.erfc`), kept accurate in its tail.
+pub fn erfc(x: f64) -> f64 {
+    if x >= 2.5 { erfc_tail(x) } else { 1.0 - erf(x) }
+}
+
+/// erfc x for x ≥ 2.5 by its continued fraction, e^{−x²}/√π · 1/(x + ½/(x + 1/(x + 3⁄2/(x + …)))), by Lentz's method.
+fn erfc_tail(x: f64) -> f64 {
+    let tiny = 1e-300;
+    let mut f = x;
+    let (mut c, mut d) = (x, 0.0);
+    for k in 1..500 {
+        let a = 0.5 * k as f64;
+        d = x + a * d;
+        d = if d.abs() < tiny { tiny } else { d };
+        c = x + a / c;
+        c = if c.abs() < tiny { tiny } else { c };
+        d = 1.0 / d;
+        let delta = c * d;
+        f *= delta;
+        if (delta - 1.0).abs() < 1e-16 {
+            break;
+        }
+    }
+    (-x * x).exp() / (std::f64::consts::PI.sqrt() * f)
 }
 
 #[cfg(test)]
