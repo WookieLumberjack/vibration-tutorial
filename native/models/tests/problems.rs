@@ -20,6 +20,7 @@ use vib_models::pendulum_trials::PendulumTrial;
 use vib_models::practice::{Drawn, Problem, Question, Replay, Response, Verdict, check};
 use vib_models::sdof::SdofTrial;
 use vib_models::stability_trials::StabilityTrial;
+use vib_models::state_space_trials::StateTrial;
 
 fn fixture(name: &str) -> Value {
     let path: PathBuf = [
@@ -155,6 +156,13 @@ fn bases_plain(t: &BasesTrial) -> Value {
     })
 }
 
+fn state_space_plain(t: &StateTrial) -> Value {
+    json!({
+        "m1": t.m1, "m2": t.m2, "k1": t.k1, "k2": t.k2, "k3": t.k3, "c": t.c, "basis": t.basis, "start": t.start,
+        "tab": t.tab, "written": t.written, "own1": t.own1, "own2": t.own2,
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -263,6 +271,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         deriving_plain,
     );
     asks_and_marks(&vib_models::bases_problems::PROBLEMS, "bases_problems", bases_plain);
+    asks_and_marks(
+        &vib_models::state_space_problems::PROBLEMS,
+        "state_space_problems",
+        state_space_plain,
+    );
 }
 
 #[test]
@@ -274,6 +287,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::forcing_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::deriving_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::bases_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::state_space_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

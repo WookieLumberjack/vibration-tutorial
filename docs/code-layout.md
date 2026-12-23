@@ -535,7 +535,8 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   and modes in closed form for the 2 × 2 pencil) and their live run, free or on a rail (`view_models/live_bases.py`:
   `live_bases`), with its state, views and problems (`view_models/bases.py`: `bases_trials` and `bases_views`;
   `course/bases_trials.py`'s `PROBLEMS`: `bases_problems`); State-space modes' bases of the state
-  (`core/state_modes.py`: `state_modes`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  (`core/state_modes.py`: `state_modes`), its state and views (`view_models/state_space.py`: `state_space_trials` and
+  `state_space_views`) and problems (`course/state_space_trials.py`'s `PROBLEMS`: `state_space_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.

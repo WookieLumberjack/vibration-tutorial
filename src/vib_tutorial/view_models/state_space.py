@@ -635,7 +635,8 @@ def pair_shapes(s: TwoMass, which: int, own: Own = None, written: int = REAL) ->
         if abs(psi[0]) > 1e-12 and abs(psi[1]) > 1e-12:
             rho = complex(psi[1] / psi[0])
             m1, m2 = min(1.0, EDGE * span), (rho.real, rho.imag)
-            angle = math.degrees(math.atan2(rho.imag, rho.real))
+            im = rho.imag if abs(rho.imag) > 1e-9 * abs(rho) else 0.0  # a real shape's round-off: 0° or 180°
+            angle = math.degrees(math.atan2(im, rho.real))
             where = f"m₂/m₁ = {sig(abs(rho), 3)} at {sig(angle, 3)}°. "
         else:  # one mass doesn't move: the other's part is the unit
             m1, m2, where = 0.0, (min(1.0, EDGE * span), 0.0), ""
