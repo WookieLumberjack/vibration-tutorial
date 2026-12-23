@@ -937,6 +937,7 @@ fn matrix(
         col_groups: groups.1,
         marked: &marked,
         lit: None,
+        dim_from: None,
         tip: "",
     };
     crate::tables::table(ui, &table, paint);

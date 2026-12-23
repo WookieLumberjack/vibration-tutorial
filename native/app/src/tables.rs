@@ -20,6 +20,7 @@ pub struct Table<'a> {
     pub col_groups: &'a [&'a str],
     pub marked: &'a [Vec<bool>],
     pub lit: Option<(usize, usize, Color32)>, // the columns lit, first and last, and their color
+    pub dim_from: Option<usize>,              // the columns from this one on grayed (modes discarded)
     pub tip: &'a str,
 }
 
@@ -30,16 +31,19 @@ pub fn table(ui: &mut egui::Ui, mat: &Table<'_>, paint: &dyn Fn(&str) -> Color32
     let strong = ui.visuals().strong_text_color();
     let (grey, force, border) = (paint("grey"), paint("force"), paint("cell_border"));
     let measure = |t: &str| ui.fonts_mut(|f| f.layout_no_wrap(t.to_string(), font.clone(), text).size().x);
+    // a row's or a column's name may be rich text (q<sub>A1</sub>)
+    let name_job = |t: &str, color: Color32| rich::job(t, color, color, f32::INFINITY);
+    let measure_name = |t: &str| ui.fonts_mut(|f| f.layout_job(name_job(t, strong)).size().x);
     let pad = 6.0;
     let row_h = TEXT_PX + 2.0 * pad;
-    let title_w = measure(mat.symbol).max(measure(mat.unit));
-    let first_w = mat.rows.iter().map(|r| measure(r)).fold(title_w, f32::max) + 2.0 * pad;
+    let title_w = measure_name(mat.symbol).max(measure(mat.unit));
+    let first_w = mat.rows.iter().map(|r| measure_name(r)).fold(title_w, f32::max) + 2.0 * pad;
     let col_w: Vec<f32> = (0..mat.cols.len())
         .map(|j| {
             mat.entries
                 .iter()
                 .map(|r| measure(&r[j]))
-                .fold(measure(mat.cols[j]), f32::max)
+                .fold(measure_name(mat.cols[j]), f32::max)
                 + 2.0 * pad
         })
         .collect();
@@ -53,12 +57,13 @@ pub fn table(ui: &mut egui::Ui, mat: &Table<'_>, paint: &dyn Fn(&str) -> Color32
     let (rect, response) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
     let words = {
         let rows: Vec<String> = mat.entries.iter().map(|r| r.join(", ")).collect();
+        let symbol = rich::plain(mat.symbol);
         let unit = if mat.unit.is_empty() {
             String::new()
         } else {
             format!(" ({})", mat.unit)
         };
-        format!("{}{unit} = [{}]", mat.symbol, rows.join("; "))
+        format!("{symbol}{unit} = [{}]", rows.join("; "))
     };
     response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Label, true, &words));
     rich::tip(response, mat.tip);
@@ -73,13 +78,9 @@ pub fn table(ui: &mut egui::Ui, mat: &Table<'_>, paint: &dyn Fn(&str) -> Color32
     } else {
         corner.top() + pad + 0.5 * TEXT_PX
     };
-    painter.text(
-        pos2(corner.center().x, title_y),
-        Align2::CENTER_CENTER,
-        mat.symbol,
-        font.clone(),
-        strong,
-    );
+    let galley = ui.fonts_mut(|f| f.layout_job(name_job(mat.symbol, strong)));
+    let at = pos2(corner.center().x, title_y);
+    painter.galley(Align2::CENTER_CENTER.anchor_size(at, galley.size()).min, galley, strong);
     if !mat.unit.is_empty() {
         painter.text(
             pos2(corner.center().x, corner.bottom() - pad - 0.5 * TEXT_PX),
@@ -97,14 +98,29 @@ pub fn table(ui: &mut egui::Ui, mat: &Table<'_>, paint: &dyn Fn(&str) -> Color32
             Some((a, b, color)) if (a..=b).contains(&j) => color,
             _ => strong,
         };
-        painter.text(c.center(), Align2::CENTER_CENTER, *name, font.clone(), head);
+        let head = if mat.dim_from.is_some_and(|d| j >= d) {
+            grey
+        } else {
+            head
+        };
+        let galley = ui.fonts_mut(|f| f.layout_job(name_job(name, head)));
+        painter.galley(
+            Align2::CENTER_CENTER.anchor_size(c.center(), galley.size()).min,
+            galley,
+            head,
+        );
         x += col_w[j];
     }
     for (i, name) in mat.rows.iter().enumerate() {
         let y = rect.top() + head_h + row_h * i as f32;
         let c = cell(rect.left(), y, first_w, row_h);
         painter.rect_stroke(c, 0.0, stroke, egui::StrokeKind::Inside);
-        painter.text(c.center(), Align2::CENTER_CENTER, *name, font.clone(), strong);
+        let galley = ui.fonts_mut(|f| f.layout_job(name_job(name, strong)));
+        painter.galley(
+            Align2::CENTER_CENTER.anchor_size(c.center(), galley.size()).min,
+            galley,
+            strong,
+        );
         let mut x = rect.left() + first_w;
         for (j, entry) in mat.entries[i].iter().enumerate() {
             let c = cell(x, y, col_w[j], row_h);
@@ -115,7 +131,7 @@ pub fn table(ui: &mut egui::Ui, mat: &Table<'_>, paint: &dyn Fn(&str) -> Color32
             let lit = mat.lit.is_some_and(|(a, b, _)| (a..=b).contains(&j));
             let ink = if mat.marked[i][j] {
                 force
-            } else if entry == "0" {
+            } else if entry == "0" || mat.dim_from.is_some_and(|d| j >= d) {
                 grey
             } else if lit {
                 strong

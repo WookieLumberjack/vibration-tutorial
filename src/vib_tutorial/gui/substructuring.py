@@ -28,7 +28,16 @@ from PySide6 import QtCore, QtWidgets
 from ..core import ChainSystem, ComponentMode, ModalResult, modal_analysis
 from ..core.substructure import METHODS, CMSModel
 from ..course.cms_matrices import matrices_html
-from ..course.cms_trials import NOTES_HTML, PROBLEMS, TRIALS
+from ..course.cms_trials import (
+    COMPONENTS_TIP,
+    INTERFACE_TIP,
+    METHOD_ITEMS,
+    METHOD_TIP,
+    NOTES_HTML,
+    PROBLEMS,
+    TRIALS,
+    TRIALS_TIP,
+)
 from ..course.style import MAX_DOF, colors, current, paint, role, text_on
 from ..view_models import cms as v
 from ..view_models.cms import BasisView, CmsTrial, ConvergenceView, FrfView, SchematicView, ShapeView
@@ -47,20 +56,6 @@ from .view_tables import pen, set_headers, set_rows, setup_table
 
 __all__ = ["NOTES_HTML", "PROBLEMS", "TRIALS", "CmsTrial", "SubstructuringPage"]
 
-INTERFACE_TIP = (
-    "<p>Cut the chain at these masses: click a mass to add or remove a cut. Each interface becomes a boundary (master) "
-    "DOF shared by the substructures on either side, A from the ground, then B, C, ... The tip, where the force acts, "
-    "is always a boundary DOF too.</p>"
-    "<p>With no cut the whole chain is one substructure and the tip is its only boundary DOF: "
-    "the smallest model, and the largest error.</p>"
-    "<p>More cuts make smaller substructures, each with fewer modes to keep, but every interface "
-    "stays in the reduced model as a physical DOF.</p>"
-)
-METHOD_ITEMS = (
-    "Craig–Bampton (fixed interface)",
-    "Rubin (free interface)",
-    "MacNeal (free interface, massless residual)",
-)
 DASH = QtCore.Qt.PenStyle.DashLine
 DOT = QtCore.Qt.PenStyle.DotLine
 
@@ -153,10 +148,7 @@ class ComponentTable(QtWidgets.QTableWidget):
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         setup_table(self, v.COMPONENT_HEADERS, v.component_tips(v.CB), selectable=True)
-        self.setToolTip(
-            "Click a row to draw this component mode over the coupled mode it becomes "
-            "(Modes & FRF tab). Click it again to clear."
-        )
+        self.setToolTip(COMPONENTS_TIP)
 
     def mousePressEvent(self, event) -> None:
         index = self.indexAt(event.position().toPoint())
@@ -409,13 +401,7 @@ class SubstructuringPage(QtWidgets.QWidget):
         # sized to its longest item, the combo set the pane's minimum and left the tabs too little on macOS
         self.method.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.method.setMinimumContentsLength(22)
-        self.method.setToolTip(
-            "Craig–Bampton: modes of each substructure with its boundary held, plus static constraint "
-            "modes.\nRubin: modes with the boundary free, plus the residual flexibility of the "
-            "discarded modes (and their residual mass).\nMacNeal: as Rubin, but the residual "
-            "flexibility has no mass, so the boundary DOFs carry no inertia.\n"
-            "The Compare methods tab shows all three side by side."
-        )
+        self.method.setToolTip(METHOD_TIP)
         form.addRow("Method:", self.method)
         cuts = QtWidgets.QWidget()
         cuts.setToolTip(INTERFACE_TIP)
@@ -450,8 +436,7 @@ class SubstructuringPage(QtWidgets.QWidget):
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Each loads the 8-mass chain into the Simulation page and sets the cut, the "
-            "modes kept and the method to show one idea from the Theory tab.</p>",
+            TRIALS_TIP,
             predictions=[t.predict for t in TRIALS],
         )
         self.trials.picked.connect(self.load_trial)

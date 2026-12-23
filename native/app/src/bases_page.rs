@@ -1262,6 +1262,7 @@ fn matrix_table(ui: &mut egui::Ui, mat: &Matrix, paint: &dyn Fn(&str) -> Color32
         col_groups: &mat.col_groups,
         marked: &marked,
         lit: None,
+        dim_from: None,
         tip: MATRICES_TIP,
     };
     crate::tables::table(ui, &table, paint);

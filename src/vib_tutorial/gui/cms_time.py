@@ -13,6 +13,7 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core import CMSModel, ForceController, ForceKind, ForceSettings, ModalResult
 from ..core.cms_response import CMSResponse
+from ..course.cms_trials import TIME_TIP as TIP
 from ..course.style import colors
 from ..view_models.record import SampleBuffer
 from ..view_models.text import fmt
@@ -31,17 +32,6 @@ KINDS = (ForceKind.STEP, ForceKind.HARMONIC, ForceKind.PULSE)
 SPEEDS = (0.1, 0.25, 0.5, 1.0, 2.0)
 MIN_SPAN = 1e-9  # m; smaller motions are float noise
 DASH = QtCore.Qt.PenStyle.DashLine
-TIP = (
-    "<p>The full chain and the reduced model, stepped side by side with the same exact "
-    "(first-order-hold) update and the same force F(t) at the tip. The reduced model's "
-    "motion is recovered in physical coordinates, x = T r, so every difference between the two "
-    "is the reduction error.</p>"
-    "<p>A step shows the static error first (none for Craig–Bampton: its constraint modes are "
-    "the exact static shapes) and then the ringing of the modes it gets wrong. Drive at a true "
-    "natural frequency that the reduced model has shifted and the two drift out of phase; keep "
-    "more modes and they lock together.</p>"
-    "<p>Changing the model (method, interface, modes kept, or the chain) restarts both from rest.</p>"
-)
 
 
 class CMSRunView(QtWidgets.QWidget):

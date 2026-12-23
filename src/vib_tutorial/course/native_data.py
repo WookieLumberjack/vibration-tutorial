@@ -7,7 +7,8 @@ rather than a copy kept by hand:
   tab title and what it's about.
 - `themes.json`: every theme (`style.THEMES`), each field as `style.Theme` holds it: a color `#rrggbb`, a palette a
   list, `energy` a mapping, `block_tints` keyed `"b|i"`, and `null` where the Light theme keeps the platform's own
-  widget colors. A view model names a color by its role (`style.role`: "force", "mass.0", "energy.kinetic"), and
+  widget colors; and `method`, the roles the theme works out for the methods of component mode synthesis
+  (`Theme.method`). A view model names a color by its role (`style.role`: "force", "mass.0", "energy.kinetic"), and
   the port looks it up the same way.
 - `keys.json`: the app's keys (`links.KEYS`) and how macOS writes them (`links.MAC_KEYS`).
 - `<page>.json`, a page the port runs (`PORTED`): its Things to try (each trial's state as `core/plain.py` writes
@@ -54,7 +55,8 @@ def _plain(value: Any) -> Any:
 
 
 def theme(t: style.Theme) -> dict[str, Any]:
-    return {f.name: _plain(getattr(t, f.name)) for f in dataclasses.fields(t)}
+    fields = {f.name: _plain(getattr(t, f.name)) for f in dataclasses.fields(t)}
+    return fields | {"method": t.method}  # a role a view model names that the theme works out
 
 
 def themes() -> dict[str, Any]:
@@ -266,6 +268,19 @@ def coupling_page() -> dict[str, Any]:
     }
 
 
+def cms_page() -> dict[str, Any]:
+    from . import cms_trials
+
+    return {
+        "about": "Substructuring's Things to try, tips, method names and practice problems' names "
+        "(course/cms_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in cms_trials.TRIALS],
+        "tips": cms_trials.TIPS,
+        "methods": list(cms_trials.METHOD_ITEMS),
+        "problems": [_problem(p) for p in cms_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -280,6 +295,7 @@ PORTED = {
     "frf_page.json": frf_page,
     "mounts_page.json": mounts_page,
     "coupling_page.json": coupling_page,
+    "cms_page.json": cms_page,
 }  # the pages the port runs, by file
 
 
