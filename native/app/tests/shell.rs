@@ -60,7 +60,7 @@ fn the_pages_are_the_courses_in_order() {
         );
     }
     h.get_by_label(&place(&h));
-    // Every page of the first four groups is ported; the fifth group's first isn't yet.
+    // Every page of the first four groups is ported, and the fifth group's first; its second isn't yet.
     h.get_by_label("Mass m:");
     h.get_by_label("Next").click();
     h.run();
@@ -101,6 +101,9 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label("The mass as scheme A steps it");
+    h.get_by_label("Next").click();
+    h.run();
+    h.get_by_label("The continuum and its mesh");
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label_contains("Not ported yet");
@@ -208,9 +211,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Continuous systems group's first, Continuous systems.
+/// A page not ported yet: the Continuous systems group's second, Frame builder.
 fn unported() -> String {
-    data::course()[4].pages[0].attr.clone()
+    data::course()[4].pages[1].attr.clone()
 }
 
 #[test]
