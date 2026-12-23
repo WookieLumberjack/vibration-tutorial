@@ -39,6 +39,8 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | Size box (scales the window) | none | gap |
 | About | none | gap |
 | Run bar: Start/Pause/Resume, Reset, Speed, the clock | the same; Speed and the clock on the page | ported |
+| Run bar: what Start runs, where a page says ("Build H") | the same (`Page::motion_label`) | ported |
+| The chain the pages follow: a trial on one replaces it on all, Defaults puts back the one they opened with | the same: the shell keeps it, hands it to a page that follows it as it shows and takes back the one it leaves (`Page::chain`) | ported |
 | Run bar: Hold curves, Clear held, H / Shift+H; Defaults clears them | the same (`plots.rs`) | ported |
 | F5 Present; F6 pointer, F7 ink, Esc | none | gap |
 | Alt+PgDown / PgUp (next and previous Thing to try) | the same | ported |
@@ -579,7 +581,7 @@ points and note (the locked joint's 1.42, 3.97, 5.74 Hz).
 | Modal analysis: Method; the table (a row picked); the note; the shapes (animated, the picked one wide, its envelope in state space) and, in state space, the complex plane with its table of \|ψ\| and phase; Animate, Initial displacement, Release selected mode | the same | ported |
 | Frequency response: Compare with the chain without its last mass; friction's note; \|X/F\| or \|X/X<sub>g</sub>\| and the phase, the modes dotted, the drive dashed | the same | ported |
 | Damping: Damper, Show the curves, Clear points; each mode's ζ against c, a point a value, the earlier chain's hollow; the note | the same; the sweep worked out in the frame, not a worker | ported |
-| Damping: the c axis's log ticks, 1, 10, 100, 1000 at the tab's width | 0.2 to 2000 at every 1, 2, 5, crowded past 500 | gap |
+| Damping: the c axis's log ticks, 1, 10, 100, 1000 at the tab's width | the same: a log axis labels its 2s and 5s only where a decade has the room | ported |
 | Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
 
 ### Known differences the check lists
@@ -590,6 +592,62 @@ points and note (the locked joint's 1.42, 3.97, 5.74 Hz).
 - **The Damping tab's ζ axis**: pyqtgraph scales it ("ζ (×0.001)"); the egui's reads ζ as it is.
 - **The chain's scale after a jump.** The Python check draws once after the run, the egui after each slice of it, so
   the magnification (which grows slowly) has grown further in the egui.
+
+## FRF matrix (`frf_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and six Things to try (A driving point (H22),
+A force at a node, Truncate the high modes, Two forces at once, Opposite signs, two antiresonances anyway, Measure
+where the force is), on all 4 tabs, in Light, and in Dark for the first two. Past the boxes' names and the grid's
+painted labels, the texts match: every header (the static compliance's 0.0025 m/N and each mode's share, 43.1 %,
+33.3 %, 18.4 %, 5.2 % at H11), the modes' boxes (1.11, 3.18, 4.88, 5.98 Hz), the Antiresonances tab's constants and
+notes (H22's antiresonances at 1.97, 4.50 and 5.15 Hz) and the Forces tab's notes (Tikhonov at α = 0.0251 from m4's
+acceleration: off by 5.05 %, the singular values over 3.06 decades).
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Number of masses (the course's chain resized), Show, Modal terms; a link to the Simulation page | the same; the link a note | ported |
+| Modes included in the sum: a box each (its swatch, frequency and ζ), All, None, First (the first so many), Draw each mode's term in the grid too | the same | ported |
+| Response and forces: Response of, Unit forces at (a box each), the note | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+
+### The grid
+
+| Python | egui | Status |
+|---|---|---|
+| N × N small plots of H<sub>jk</sub>: the full solution, the ticked terms' sum dashed, each term if asked; the driving points shaded; F at m<sub>k</sub> over each column, x<sub>j</sub> by each row; the selected cells outlined | the same, painted (`frf_page::grid_ui`) | ported |
+| A click selects a cell; Ctrl+click adds its force in the row | the same | ported |
+| The y axis: decades on a log one, 180° on a phase | the same | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Build H on the run bar: the terms summed from one to all, a step each 0.9 s; Pause holds it, Resume carries on; Reset sums them all | the same | ported |
+| Defaults: the page as it opened, the tab kept; the chain the pages follow back to the one they opened with | the same | ported |
+| Practice: thirteen problems, the two specs among them | the same (`practice.rs`) | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Selected: the header (what the sum misses, the static compliance and each mode's share, colored); the cell large, its terms, their sum and the full solution, the natural frequencies dotted, the worst band shaded | the same | ported |
+| Antiresonances: the header (each mode's constant); the cell undamped, its terms, their sum and the antiresonances; damped, the antiresonances marked; the note | the same | ported |
+| Forces: Force, Lasting, Sensor reads, Noise, Solved by, log₁₀ α or Keep q, α at the corner, α from the noise; the force against the true one, the L-curve (its ticks at powers of ten), the Picard plot; their notes | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The boxes' names**, as on Pendulums; the mode and force boxes are named by their text.
+- **The grid's labels** (F at m<sub>k</sub>, x<sub>j</sub>, the axis and Frequency [Hz]): painted in both, and read
+  only from the egui's.
+- **The plots' titles**: the Python's are part of each plot, read as one text; the egui's are labels above them.
+- **Fixed in the Python on the way**:
+  - it opened its Forces tab on the plain inverse, the solver box's first item, though its state's default is
+    Tikhonov;
+  - the decades its singular values span counted one that is round-off (2.8×10⁻¹⁷ for a displacement at the force's
+    own mass): it now cuts at NumPy's rank tolerance.
 
 ## Rotor stability (`stability_page`)
 

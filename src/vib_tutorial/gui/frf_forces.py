@@ -17,6 +17,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core import force_id as fid
+from ..course.frf_trials import TIPS
 from ..course.style import colors
 from ..view_models import frf_forces as ff
 from ..view_models.frf_forces import ForceView, LCurveView, PicardView
@@ -24,19 +25,6 @@ from .layouts import ColumnScroll, plot_height, wrapped
 from .lesson import Form, combo
 
 PLOT_PX = 190
-
-TIPS = {
-    "shape": "<p>The force to identify: an impact (a half-sine), two of them, or a smooth random burst. It acts on "
-    "the selected cell's column: click a cell to move it.</p>",
-    "width": "<p>How long each impact lasts (a burst's smoothing).</p>",
-    "measure": "<p>What the sensor on the selected cell's row measures. An accelerometer on the force's own mass "
-    "feels it at once.</p>",
-    "noise": "<p>The sensor's noise, as a share of its RMS.</p>",
-    "method": "<p>How G f = y is solved: plainly (useless), keeping the first k singular directions, or Tikhonov's "
-    "weighting s²/(s² + α²).</p>",
-    "lam": "<p>Tikhonov's α, as log₁₀ α.</p>",
-    "keep": "<p>How many singular directions truncated SVD keeps.</p>",
-}
 
 
 def decades(values) -> list[tuple[float, str]]:
@@ -75,11 +63,9 @@ class ForcesTab(ColumnScroll):
         self.keep = form.number("Keep q:", 1, fid.SAMPLES, 40, 0, "", TIPS["keep"])
         buttons = QtWidgets.QHBoxLayout()
         self.corner_button = QtWidgets.QPushButton("α at the corner")
-        self.corner_button.setToolTip("<p>Set α to the L-curve's corner.</p>")
+        self.corner_button.setToolTip(TIPS["corner"])
         self.discrepancy_button = QtWidgets.QPushButton("α from the noise")
-        self.discrepancy_button.setToolTip(
-            "<p>The discrepancy principle: the α whose residual ‖Gf − y‖ is the noise's own size.</p>"
-        )
+        self.discrepancy_button.setToolTip(TIPS["discrepancy"])
         buttons.addWidget(self.corner_button)
         buttons.addWidget(self.discrepancy_button)
         form.row(buttons)

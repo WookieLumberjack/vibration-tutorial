@@ -2107,6 +2107,14 @@ impl Page for SimPage {
         }
     }
 
+    fn chain(&self) -> Option<&ChainSystem> {
+        Some(self.system())
+    }
+
+    fn follow_chain(&mut self, system: &ChainSystem) {
+        self.set_system(system.clone());
+    }
+
     fn practice_state(&self) -> Option<&dyn std::any::Any> {
         Some(&self.practice)
     }

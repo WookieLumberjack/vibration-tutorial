@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **FRF matrix** opens its Forces tab on Tikhonov, its state's default, rather than the plain inverse; the decades
+  G's singular values span leave out one that is round-off (H11's read 14.4, now 2.81).
 - **FRF matrix**'s *as few modes as will do* problem: a mode with a node in the cell holds 0 % of its static
   compliance, and with every mode ticked the error reads 0 %, not round-offs like 6.67×10⁻³⁰ % that differed from
   machine to machine.

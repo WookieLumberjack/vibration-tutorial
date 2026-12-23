@@ -409,7 +409,7 @@ Each page in the course's order (`links.COURSE`): its GUI module and the core mo
   - 3D rigid body (`rigid_body_page`): `gui/rigid_body.py` (#478 Phase 4, live: its view model `view_models/rigid_body.py`, stepping `view_models/live_rigid_body.py`; `rigid_body_trials.py`, its trials, problems and notes; `rigid_body_view.py`, the body drawn with its grips, point mass and kick, and the frame turned by hand; `equations_snapshot.py`; `components_tab.py`, its Components tab); core `rigid_body`, `rotation`
 - Modes:
   - Simulation & modal analysis (`sim_page`): `gui/simulation_page.py` (on the Qt-free template, its content not yet rebuilt: its view model and state `view_models/simulation.py`; `sim_trials.py`, its trials, problems and notes; `panels.py`, the chain's and the force's boxes; `plots.py`, its table, mode shapes, phasors, FRF and strip chart; `animation.py`, the chain drawn; `damping_tab.py`, the Damping tab, one damper swept by hand, its model `view_models/damper_sweep.py`); core `simulator`, `modal`, `model`, `forcing`, `energy`, `presets`
-  - FRF matrix (`frf_page`): `gui/frf_matrix.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/frf_matrix.py`, the Antiresonances tab's model too; the Forces tab's `view_models/frf_forces.py` and `gui/frf_forces.py`; `frf_trials.py`, its trials, problems and notes); core `frf_matrix`, `force_id`
+  - FRF matrix (`frf_page`): `gui/frf_matrix.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/frf_matrix.py`, the Antiresonances tab's model too; the Forces tab's `view_models/frf_forces.py` and `gui/frf_forces.py`; `frf_trials.py`, its trials, problems, tooltips and notes); core `frf_matrix`, `force_id`
   - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py` (#478 Phase 4, live, a spinning disc on the box: its view model `view_models/mounts.py`, stepping `view_models/live_mounts.py`; `mounts_trials.py`, its trials, problems and notes; `mounts_view.py`, the box in 3D with its grips and its forces beside it); core `rigid_mounts`
 - Building models:
   - Modal coupling (`coupling_page`): `gui/modal_coupling.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/coupling.py`; `coupling_trials.py`, its trials, problems and notes; `coupling_matrices.py`, the Matrices tab); core `modal_coupling`
@@ -483,13 +483,14 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (x₁, x₂) plane and the coordinate pairs' planes held square, your own shapes dragged, the matrices by `tables.rs`),
   3D rigid body (`rigid_body_page.rs`, the body tumbling and the frame turned by hand drawn by `rigid_drawn.rs`, the
   equations at an instant and the orientation four ways laid out by `equations_ui.rs`), Simulation & modal analysis (`sim_page.rs`, the
-  chain drawn by `chain_drawn.rs`, the energy bars and the strip chart's thinning by `sim_drawn.rs`) and Rotor stability
+  chain drawn by `chain_drawn.rs`, the energy bars and the strip chart's thinning by `sim_drawn.rs`), FRF matrix
+  (`frf_page.rs`, its N × N grid painted; it and the Simulation page follow the chain the shell keeps) and Rotor stability
   (`stability_page.rs`, the rotor drawn in 3D by `rotor_drawn.rs`; its frames budgeted by `stepping::Budget`), the
   planar free-body diagrams of Pendulums, Deriving and Rotor stability by `plane_body.rs`, drawn with
   `drawn.rs` (the body and its free-body diagram), `plots.rs` (egui_plot held still, with the Python's SI-prefixed
   units, pyqtgraph's ticks and which of them are labeled, legends kept off the data and held curves), `controls.rs`
-  (the action toggles), `rich.rs` (the course's rich text) and `trials.rs` (Things to try, predictions after play). Its tests
-  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/deriving_page.rs`, `tests/bases_page.rs`, `tests/state_page.rs`, `tests/rigid_body_page.rs`, `tests/sim_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
+  (the action toggles), `rich.rs` (the course's rich text, a theme role's color on `text::tint`'s spans) and `trials.rs` (Things to try, predictions after play). Its tests
+  (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/deriving_page.rs`, `tests/bases_page.rs`, `tests/state_page.rs`, `tests/rigid_body_page.rs`, `tests/sim_page.rs`, `tests/frf_page.rs`, `tests/stability_page.rs`, `tests/practice.rs`) run it headless through
   AccessKit.
 - **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
   few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one

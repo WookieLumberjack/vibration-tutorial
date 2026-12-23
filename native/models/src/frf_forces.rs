@@ -42,10 +42,12 @@ impl Identified {
         fid::error(&self.estimate, &self.truth)
     }
 
-    /// How far G's singular values spread, those zero to round-off left out.
+    /// How far G's singular values spread, those zero to round-off left out (under NumPy's `matrix_rank`
+    /// tolerance, s₀ max(G's shape) ε).
     pub fn decades(&self) -> f64 {
         let s = &self.problem.s;
-        let kept: Vec<f64> = s.iter().copied().filter(|v| *v > s[0] * 1e-15).collect();
+        let floor = s[0] * self.problem.g.rows.max(self.problem.g.cols) as f64 * f64::EPSILON;
+        let kept: Vec<f64> = s.iter().copied().filter(|v| *v > floor).collect();
         (kept[0] / kept[kept.len() - 1]).log10()
     }
 }

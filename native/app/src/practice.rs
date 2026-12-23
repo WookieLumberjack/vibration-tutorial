@@ -208,6 +208,14 @@ fn ask_sim(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_frf(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::frf_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no FRF matrix problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_rigid(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::rigid_body_problems::PROBLEMS
         .iter()
@@ -236,6 +244,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "state_page" => Some((infos(crate::state_page::DATA), ask_state as AskFn)),
         "rigid_body_page" => Some((infos(crate::rigid_body_page::DATA), ask_rigid as AskFn)),
         "sim_page" => Some((infos(crate::sim_page::DATA), ask_sim as AskFn)),
+        "frf_page" => Some((infos(crate::frf_page::DATA), ask_frf as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

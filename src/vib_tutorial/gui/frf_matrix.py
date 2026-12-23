@@ -25,7 +25,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core import ChainSystem, ModalResult, modal_analysis
 from ..core import force_id as fid
-from ..course.frf_trials import NOTES_HTML, PROBLEMS, TRIALS
+from ..course.frf_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
 from ..course.style import colors, paint, role
 from ..view_models import frf_forces as ff
 from ..view_models import frf_matrix as v
@@ -43,11 +43,6 @@ __all__ = ["PROBLEMS", "THEORY_HTML", "TRIALS", "Expansion", "FrfMatrixPage", "F
 
 BUILD_MS = 900  # each step of the build-up
 PLOTS_PX = 480  # the Antiresonances tab's two plots together, at least
-BUILD_TIP = (
-    "<p>Sum the modal terms from the first: the slider ticks the first ones and leaves the rest out, and "
-    "<i>Start</i> on the run bar (Build H, Space) steps it from one term to all of them, so each mode's term can "
-    "be seen adding its peak, and the dips appearing where neighboring terms cancel. Reset sums them all.</p>"
-)
 
 
 def set_phase_ticks(axis: pg.AxisItem, phase: bool) -> None:
@@ -446,8 +441,7 @@ class FrfMatrixPage(QtWidgets.QWidget):
         # --- controls
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Each sets up the chain and the plots to show one idea from the Theory tab. "
-            "Loading one replaces the Simulation page's chain.</p>",
+            TIPS["trials"],
             predictions=[t.predict for t in TRIALS],
         )
         self.trials.picked.connect(self.load_trial)
@@ -459,24 +453,12 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.quantity = QtWidgets.QComboBox()
         for q in Quantity:
             self.quantity.addItem(q.value, q)
-        self.quantity.setToolTip(
-            "<p>What each small plot shows. The large plot on the right shows the pair: "
-            "magnitude with phase, or real with imaginary part.</p>"
-            "<p>The modal terms add as complex numbers, so their <b>real and imaginary parts add "
-            "directly</b>; their magnitudes and phases do not.</p>"
-        )
+        self.quantity.setToolTip(TIPS["quantity"])
         form.addRow("Show:", self.quantity)
         self.expansion = QtWidgets.QComboBox()
         for e in Expansion:
             self.expansion.addItem(e.value, e)
-        self.expansion.setToolTip(
-            "<p><b>Exact:</b> each eigenvalue pair of the state-space model contributes "
-            "R/(iΩ − λ) + R*/(iΩ − λ*). The sum of all of them is the full solution for any "
-            "damping.</p>"
-            "<p><b>Classical:</b> each undamped mode contributes φφᵀ/(ω<sub>r</sub>² − Ω² + "
-            "2iζ<sub>r</sub>ω<sub>r</sub>Ω). With non-proportional damping even the sum of all modes "
-            "misses the full solution, because the coupling terms of ΦᵀCΦ are dropped.</p>"
-        )
+        self.expansion.setToolTip(TIPS["expansion"])
         form.addRow("Modal terms:", self.expansion)
         link = chain_page.edit_link(
             self, "Masses, springs and dampers are edited on the <a href='#sim'>Simulation page</a>."
@@ -500,7 +482,7 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.build = QtWidgets.QSlider(QtCore.Qt.Orientation.Horizontal)
         self.build.setAccessibleName("Modes summed, from the first")
         self.build_label.setBuddy(self.build)
-        self.build.setToolTip(BUILD_TIP)
+        self.build.setToolTip(TIPS["build"])
         self.build.setPageStep(1)
         self.build.valueChanged.connect(self._on_build)
         self.build_count = QtWidgets.QLabel()
@@ -511,10 +493,10 @@ class FrfMatrixPage(QtWidgets.QWidget):
         # Built mode by mode from the run bar (#409 U-16: it ran while the bar said nothing did), which stands in
         # for these two and hides them.
         self.build_play = RunButton()
-        self.build_play.setToolTip(BUILD_TIP)
+        self.build_play.setToolTip(TIPS["build"])
         self.build_play.toggled.connect(self._on_build_play)
         self.build_reset = ResetButton()
-        self.build_reset.setToolTip(BUILD_TIP)
+        self.build_reset.setToolTip(TIPS["build"])
         self.build_reset.clicked.connect(self._on_build_reset)
         build_run = QtWidgets.QHBoxLayout()
         build_run.addWidget(self.build_play)
@@ -525,7 +507,7 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.build_timer.setInterval(BUILD_MS)
         self.build_timer.timeout.connect(self._build_step)
         self.show_terms = QtWidgets.QCheckBox("Draw each mode's term in the grid too")
-        self.show_terms.setToolTip("The large plot always draws them. In the grid they can crowd the small plots.")
+        self.show_terms.setToolTip(TIPS["show_terms"])
         mv.addWidget(self.show_terms)
         self.mode_note = wrapped(muted=True)
         mv.addWidget(self.mode_note)
@@ -603,6 +585,7 @@ class FrfMatrixPage(QtWidgets.QWidget):
         self.found: ff.Identified | None = None  # the Forces tab's last identification
 
         three_panes(self, left, centre, self.tabs, sizes=(350, 800, 550))
+        self.bindings.write(FrfTrial("", ""))  # the state's defaults, not each combo's first item (the plain inverse)
 
     def apply_theme(self) -> None:
         """Swatches now; the grid, its curves and the large plot are redrawn when the page shows."""

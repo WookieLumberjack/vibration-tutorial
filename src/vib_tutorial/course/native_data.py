@@ -217,6 +217,18 @@ def sim_page() -> dict[str, Any]:
     }
 
 
+def frf_page() -> dict[str, Any]:
+    from . import frf_trials
+
+    return {
+        "about": "FRF matrix's Things to try, tips and practice problems' names (course/frf_trials.py), for the port. "
+        "Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in frf_trials.TRIALS],
+        "tips": frf_trials.TIPS,
+        "problems": [_problem(p) for p in frf_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -228,6 +240,7 @@ PORTED = {
     "state_page.json": state_page,
     "rigid_body_page.json": rigid_body_page,
     "sim_page.json": sim_page,
+    "frf_page.json": frf_page,
 }  # the pages the port runs, by file
 
 

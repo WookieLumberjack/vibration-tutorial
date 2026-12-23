@@ -50,9 +50,10 @@ class Identified:
 
     @property
     def decades(self) -> float:
-        """How far G's singular values spread, the plain inverse's (those zero to round-off left out)."""
+        """How far G's singular values spread, the plain inverse's (those zero to round-off left out: under NumPy's
+        `matrix_rank` tolerance, s₀ max(G's shape) ε; a displacement at the force's own mass gives one)."""
         s = self.problem.s
-        kept = s[s > s[0] * 1e-15]
+        kept = s[s > s[0] * max(self.problem.G.shape) * np.finfo(float).eps]
         return math.log10(float(kept[0] / kept[-1]))
 
 

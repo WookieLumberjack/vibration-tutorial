@@ -1,0 +1,370 @@
+{
+  "about": "FRF matrix's Things to try, tips and practice problems' names (course/frf_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A driving point (H22)",
+      "note": "Force and response both at <m>m<sub>2</sub></m>. Peaks and dips alternate, and the phase falls 180° at each peak and climbs back at each dip. Undamped, the dips would be at 1.97 Hz and 5.15 Hz (<m>m<sub>3</sub></m> and <m>m<sub>4</sub></m> vibrating on their own with <m>m<sub>2</sub></m> held) and 4.50 Hz (<m>m<sub>1</sub></m> between the ground and <m>m<sub>2</sub></m>). With the dampers the one at 5.15 Hz, squeezed between the peaks at 4.88 and 5.98 Hz, is washed out to a shoulder.",
+      "output": 1,
+      "inputs": [
+        1
+      ],
+      "quantity": "MAGNITUDE",
+      "unticked": [],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "DISPLACEMENT",
+      "noise": 2.0,
+      "method": "TIKHONOV",
+      "log_lam": -4.0,
+      "keep": 40,
+      "tab": 0,
+      "predict": {
+        "prompt": "Force and response both at m2: a driving point. Undamped, between two neighboring peaks of its FRF, what is there? (The plot has the chain's dampers: compare it after.)",
+        "choices": [
+          "Never a dip",
+          "Sometimes a dip, sometimes not",
+          "Always an antiresonance"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "At a driving point every mode's term φ<sub>jr</sub>²/(ω<sub>r</sub>² − ω²) has a positive numerator, so between two peaks the sum crosses zero: a dip.",
+          "That's a transfer FRF, whose numerators φ<sub>jr</sub>φ<sub>kr</sub> can change sign. At a driving point they're all positive: always a dip.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A force at a node (m3 in mode 2)",
+      "note": "Mode 2 has a node at <m>m<sub>3</sub></m> (its shape is 0.58, 0.58, 0, −0.58). Pushing there can't excite it, and measuring there can't see it, so <m>H<sub>33</sub></m>, and the whole of row 3 and column 3, have no peak at 3.18 Hz. Click another cell in row 3: still no mode 2.",
+      "output": 2,
+      "inputs": [
+        2
+      ],
+      "quantity": "MAGNITUDE",
+      "unticked": [],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "DISPLACEMENT",
+      "noise": 2.0,
+      "method": "TIKHONOV",
+      "log_lam": -4.0,
+      "keep": 40,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "End to end (H14): no antiresonances",
+      "note": "Force at <m>m<sub>4</sub></m>, response at <m>m<sub>1</sub></m>. Between <m>m<sub>1</sub></m> and <m>m<sub>4</sub></m> there is no chain left outside, so there are no dips, and the phase keeps falling by 180° at every peak, 720° in all. Compare <m>H<sub>22</sub></m>'s phase, which swings back up at each dip.",
+      "output": 0,
+      "inputs": [
+        3
+      ],
+      "quantity": "PHASE",
+      "unticked": [],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "DISPLACEMENT",
+      "noise": 2.0,
+      "method": "TIKHONOV",
+      "log_lam": -4.0,
+      "keep": 40,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Truncate the high modes (H11)",
+      "note": "Modes 3 and 4 unticked, the real part shown. Near modes 1 and 2 the sum is close, but below them it sits low: modes 3 and 4 hold 24% of <m>m<sub>1</sub></m>'s static compliance (their residual flexibility), and the header lists each mode's share. Tick mode 3 back and the offset mostly closes.",
+      "output": 0,
+      "inputs": [
+        0
+      ],
+      "quantity": "REAL",
+      "unticked": [
+        3,
+        4
+      ],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "DISPLACEMENT",
+      "noise": 2.0,
+      "method": "TIKHONOV",
+      "log_lam": -4.0,
+      "keep": 40,
+      "tab": 0,
+      "predict": {
+        "prompt": "Modes 3 and 4 left out of H11's sum. Below modes 1 and 2, how does the sum compare with the full FRF?",
+        "choices": [
+          "The same",
+          "Too large",
+          "Too small"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "The highest mode still adds φ<sub>jr</sub>²/ω<sub>r</sub>² to the static compliance: without it the sum falls short by that, its residual flexibility.",
+          "At a driving point every mode's term starts positive at low frequency, φ<sub>jr</sub>²/ω<sub>r</sub>²: leaving one out can only take some away.",
+          ""
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Two forces at once (m3 and m4)",
+      "note": "Unit forces at <m>m<sub>3</sub></m> and <m>m<sub>4</sub></m>, in phase, the response at <m>m<sub>4</sub></m>: the sum of <m>H<sub>43</sub></m> and <m>H<sub>44</sub></m>. At mode 1 (1.11 Hz) <m>m<sub>3</sub></m> and <m>m<sub>4</sub></m> move together in the mode, the forces help each other and <m>m<sub>4</sub></m> moves almost twice as far. At mode 3 (4.88 Hz) they move in opposite directions, the forces fight, and the sum is smaller than either term alone.",
+      "output": 3,
+      "inputs": [
+        2,
+        3
+      ],
+      "quantity": "MAGNITUDE",
+      "unticked": [],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "DISPLACEMENT",
+      "noise": 2.0,
+      "method": "TIKHONOV",
+      "log_lam": -4.0,
+      "keep": 40,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Opposite signs, two antiresonances anyway (H23)",
+      "note": "<m>k<sub>1</sub></m> = 200 N/m, force at <m>m<sub>3</sub></m>, response at <m>m<sub>2</sub></m>, on the Antiresonances tab. Modes 2 and 3 (2.86 and 4.67 Hz) have constants of opposite sign, so on their own they add. Yet the sum crosses zero twice between their peaks: at 3.18 Hz, <m>m<sub>4</sub></m> on its spring with <m>m<sub>3</sub></m> held, and at 3.90 Hz, <m>m<sub>1</sub></m> between <m>k<sub>1</sub></m> and <m>k<sub>2</sub></m> with <m>m<sub>2</sub></m> held. Opposite signs give none or two; click <m>H<sub>14</sub></m> for none.",
+      "output": 1,
+      "inputs": [
+        2
+      ],
+      "quantity": "MAGNITUDE",
+      "unticked": [],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [
+        200.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "DISPLACEMENT",
+      "noise": 2.0,
+      "method": "TIKHONOV",
+      "log_lam": -4.0,
+      "keep": 40,
+      "tab": 1,
+      "predict": {
+        "prompt": "k1 softened to 200 N/m; force at m3, response at m2. Modes 2 and 3's constants φ<sub>2r</sub>φ<sub>3r</sub> have opposite signs. How many antiresonances lie between their two peaks?",
+        "choices": [
+          "None: opposite signs add",
+          "One",
+          "Two"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Usually, but not here. With opposite signs the sum starts and ends on the same side of zero, so it crosses an even number of times, and the other modes can make that two: the chain outside m2 to m3, held, has two frequencies between the peaks.",
+          "One crossing takes constants of the same sign. With opposite signs the sum starts and ends on the same side of zero between the peaks, so it crosses an even number of times.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Which force made it? The plain inverse (H14)",
+      "note": "On the Forces tab, turned round: a 0.1 s impact on <m>m<sub>4</sub></m>, read as <m>m<sub>1</sub></m>'s displacement with 2 % noise. Every sample of the reading is a sum over the force's samples so far, <m>y = Gf</m>, and solving it plainly fails: G's singular values span 9.31 decades, and dividing the noise by the smallest blows the force up to 1.3 million times its true peak. Press <i>α at the corner</i>: Tikhonov's α from the L-curve brings the impact back, within 39.7 %, spread and low, since <m>m<sub>1</sub></m> never felt its sharpest part.",
+      "output": 0,
+      "inputs": [
+        3
+      ],
+      "quantity": "MAGNITUDE",
+      "unticked": [],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "DISPLACEMENT",
+      "noise": 2.0,
+      "method": "INVERSE",
+      "log_lam": -4.0,
+      "keep": 40,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "name": "Measure where the force is (H44)",
+      "note": "The same impact, read by an accelerometer on <m>m<sub>4</sub></m> itself, solved with Tikhonov at <m>α</m> = 0.025: within 5.06 %. An acceleration feels the force at once (<m>a = F/m</m>, before any spring moves), so G's singular values span only 3.06 decades. Where the sensor is, and what it reads, matter more than how it's solved.",
+      "output": 3,
+      "inputs": [
+        3
+      ],
+      "quantity": "MAGNITUDE",
+      "unticked": [],
+      "damping": [],
+      "expansion": "EXACT",
+      "show_terms": false,
+      "stiffness": [],
+      "shape": "IMPACT",
+      "width": 0.1,
+      "measure": "ACCELERATION",
+      "noise": 2.0,
+      "method": "TIKHONOV",
+      "log_lam": -1.6020599913279623,
+      "keep": 40,
+      "tab": 2,
+      "predict": {
+        "prompt": "The impact on m4, now read by an accelerometer on m4 itself rather than m1's displacement, and regularized. How close does the identified force come?",
+        "choices": [
+          "Further off than from m1",
+          "About as close, 39.7 % off",
+          "Much closer"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Nearer the force, the reading keeps more of it: G loses less, not more.",
+          "The method is the same, but G isn't: an accelerometer on the force's own mass feels it at once, and G's singular values span far fewer decades.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "trials": "<p>Each sets up the chain and the plots to show one idea from the Theory tab. Loading one replaces the Simulation page's chain.</p>",
+    "quantity": "<p>What each small plot shows. The large plot on the right shows the pair: magnitude with phase, or real with imaginary part.</p><p>The modal terms add as complex numbers, so their <b>real and imaginary parts add directly</b>; their magnitudes and phases do not.</p>",
+    "expansion": "<p><b>Exact:</b> each eigenvalue pair of the state-space model contributes R/(iΩ − λ) + R*/(iΩ − λ*). The sum of all of them is the full solution for any damping.</p><p><b>Classical:</b> each undamped mode contributes φφᵀ/(ω<sub>r</sub>² − Ω² + 2iζ<sub>r</sub>ω<sub>r</sub>Ω). With non-proportional damping even the sum of all modes misses the full solution, because the coupling terms of ΦᵀCΦ are dropped.</p>",
+    "build": "<p>Sum the modal terms from the first: the slider ticks the first ones and leaves the rest out, and <i>Start</i> on the run bar (Build H, Space) steps it from one term to all of them, so each mode's term can be seen adding its peak, and the dips appearing where neighboring terms cancel. Reset sums them all.</p>",
+    "show_terms": "The large plot always draws them. In the grid they can crowd the small plots.",
+    "shape": "<p>The force to identify: an impact (a half-sine), two of them, or a smooth random burst. It acts on the selected cell's column: click a cell to move it.</p>",
+    "width": "<p>How long each impact lasts (a burst's smoothing).</p>",
+    "measure": "<p>What the sensor on the selected cell's row measures. An accelerometer on the force's own mass feels it at once.</p>",
+    "noise": "<p>The sensor's noise, as a share of its RMS.</p>",
+    "method": "<p>How G f = y is solved: plainly (useless), keeping the first k singular directions, or Tikhonov's weighting s²/(s² + α²).</p>",
+    "lam": "<p>Tikhonov's α, as log₁₀ α.</p>",
+    "keep": "<p>How many singular directions truncated SVD keeps.</p>",
+    "corner": "<p>Set α to the L-curve's corner.</p>",
+    "discrepancy": "<p>The discrepancy principle: the α whose residual ‖Gf − y‖ is the noise's own size.</p>"
+  },
+  "problems": [
+    {
+      "key": "static-compliance",
+      "title": "Static compliance",
+      "hint": "See <a href=\"page:frf_page#truncation\">Truncation</a>: the static compliance.",
+      "figure": ""
+    },
+    {
+      "key": "mode-share",
+      "title": "A mode's share",
+      "hint": "See <a href=\"page:frf_page#truncation\">Truncation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "accelerance-limit",
+      "title": "Accelerance far above",
+      "hint": "See <a href=\"page:frf_page#three-forms\">Three forms</a>.",
+      "figure": ""
+    },
+    {
+      "key": "antiresonance",
+      "title": "An antiresonance",
+      "hint": "See <a href=\"page:frf_page#sum-of-modes\">Every term is a sum of modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "count-dips",
+      "title": "Counting antiresonances",
+      "hint": "See <a href=\"page:frf_page#sum-of-modes\">Every term is a sum of modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mobility",
+      "title": "Mobility from receptance",
+      "hint": "See <a href=\"page:frf_page#three-forms\">Three forms</a>.",
+      "figure": ""
+    },
+    {
+      "key": "reciprocity",
+      "title": "Predict: swap force and sensor",
+      "hint": "See <a href=\"page:frf_page#receptance-matrix\">The FRF matrix</a>.",
+      "figure": ""
+    },
+    {
+      "key": "truncated-static",
+      "title": "Predict: the highest mode left out",
+      "hint": "See <a href=\"page:frf_page#truncation\">Truncation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "driving-point-dips",
+      "title": "Predict: between two peaks",
+      "hint": "See <a href=\"page:frf_page#sum-of-modes\">Every term is a sum of modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "neighbor-signs",
+      "title": "Predict: opposite signs between two peaks",
+      "hint": "See <a href=\"page:frf_page#antiresonances\">Where the dips are</a>.",
+      "figure": ""
+    },
+    {
+      "key": "truncation-spec",
+      "title": "Spec: as few modes as will do",
+      "hint": "See <a href=\"page:frf_page#truncation\">Truncation</a>: each mode's share of the static compliance.",
+      "figure": ""
+    },
+    {
+      "key": "filter-factor",
+      "title": "Tikhonov's filter factor",
+      "hint": "See <a href=\"page:frf_page#regularization\">Regularization</a>.",
+      "figure": ""
+    },
+    {
+      "key": "identify-spec",
+      "title": "Spec: identify an impact",
+      "hint": "See <a href=\"page:frf_page#regularization\">Regularization</a>.",
+      "figure": ""
+    }
+  ]
+}

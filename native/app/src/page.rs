@@ -3,11 +3,13 @@
 //! Start; only the reader and the page's own trials start it.
 //!
 //! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`), Vibration isolation
-//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`) and Rotor stability (`stability_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`) and Rotor stability (`stability_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use std::any::Any;
 
 use eframe::egui;
+
+use vib_models::chain::ChainSystem;
 
 use crate::data::{PageInfo, ThemeData};
 
@@ -25,6 +27,21 @@ pub trait Page {
 
     /// Back to t = 0 at rest, stopped.
     fn reset(&mut self) {}
+
+    /// What the run bar's Start runs, where that isn't plain from the page ("Build H"); "" for its motion.
+    fn motion_label(&self) -> &str {
+        ""
+    }
+
+    /// The course's chain as the page shows it, if it follows it (Simulation & modal analysis, FRF matrix): the shell
+    /// hands it the chain when it shows (`follow_chain`) and takes back the chain it leaves, as the Python's main
+    /// window passes a page's `system_requested` on to the rest.
+    fn chain(&self) -> Option<&ChainSystem> {
+        None
+    }
+
+    /// Show the course's chain, as a chain change on the page would.
+    fn follow_chain(&mut self, _system: &ChainSystem) {}
 
     /// Whether it has run since it was last at rest: its button then reads Resume, not Start.
     fn started(&self) -> bool {
@@ -104,7 +121,7 @@ impl Page for Unported {
 }
 
 /// The pages ported, by attribute: those `make` builds.
-pub const PORTED: [&str; 10] = [
+pub const PORTED: [&str; 11] = [
     "sdof_page",
     "pendulum_page",
     "isolation_page",
@@ -115,6 +132,7 @@ pub const PORTED: [&str; 10] = [
     "rigid_body_page",
     "stability_page",
     "sim_page",
+    "frf_page",
 ];
 
 /// The page that runs for `info`: its port, once it has one.
@@ -130,6 +148,7 @@ pub fn make(info: &PageInfo) -> Box<dyn Page> {
         "rigid_body_page" => Box::new(crate::rigid_body_page::RigidBodyPage::new()),
         "stability_page" => Box::new(crate::stability_page::StabilityPage::new()),
         "sim_page" => Box::new(crate::sim_page::SimPage::new()),
+        "frf_page" => Box::new(crate::frf_page::FrfPage::new()),
         _ => Box::new(Unported { info: info.clone() }),
     }
 }

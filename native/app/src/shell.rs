@@ -20,15 +20,18 @@ use std::path::PathBuf;
 
 use eframe::egui::{self, Key, Modifiers};
 
+use vib_models::chain::ChainSystem;
+
 use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
 use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
 
-/// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`, less the chain, which no ported page follows yet).
+/// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`).
 const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it opened (Ctrl+R): its motion at rest, \
-                            waiting for Start.";
+                            waiting for Start. A page that shows the chain puts back the chain it opened with too, on \
+                            every page.";
 
 /// What opens a URL: the browser, or a test's recorder.
 pub type Opener = Box<dyn FnMut(&str)>;
@@ -52,6 +55,8 @@ pub struct Shell {
     practice: PracticeWindow,
     notes: Option<PathBuf>,
     opener: Opener,
+    /// The chain the pages that show one follow (`Page::chain`): the last one a page left.
+    chain: ChainSystem,
 }
 
 impl Shell {
@@ -96,6 +101,7 @@ impl Shell {
             practice,
             notes,
             opener,
+            chain: ChainSystem::uniform(4, 1.0, 400.0, 2.0).expect("the default chain"),
         }
     }
 
@@ -132,6 +138,25 @@ impl Shell {
         self.last_in_group[self.group_of[i]] = i;
         let attr = self.order[i].attr.clone();
         self.practice.follow_page(&attr);
+        let chain = self.chain.clone();
+        let page = self.page();
+        if page.chain().is_some_and(|c| !c.same_as(&chain)) {
+            page.follow_chain(&chain);
+        }
+    }
+
+    /// The chain the page showing leaves, for the other pages to follow.
+    fn take_chain(&mut self) {
+        if let Some(c) = self.page().chain().cloned()
+            && !c.same_as(&self.chain)
+        {
+            self.chain = c;
+        }
+    }
+
+    /// The chain the pages that show one follow.
+    pub fn chain(&self) -> &ChainSystem {
+        &self.chain
     }
 
     /// The page showing.
@@ -351,6 +376,10 @@ impl Shell {
             ui.separator();
             let page = self.page();
             let (motion, running, started) = (page.has_motion(), page.running(), page.started());
+            let what = page.motion_label().to_string();
+            if !what.is_empty() {
+                ui.label(what);
+            }
             let label = if running {
                 "Pause"
             } else if started {
@@ -504,6 +533,7 @@ impl eframe::App for Shell {
         self.keys_window(&ctx);
         let actions = self.practice.ui(&ctx, &theme);
         self.act(actions);
+        self.take_chain();
     }
 }
 

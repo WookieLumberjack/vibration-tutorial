@@ -1,7 +1,8 @@
 //! The course's rich text laid out for egui: the notes', trials' and tips' Qt rich text, as far as they use it.
 //! `<m>` (maths) and `<i>` are italic, `<b>` and `<h3>` (a heading, on a line of its own) strong, `<sub>` and `<sup>` smaller and lowered or raised; `<p>` and
 //! `<br>` break lines; any other tag (a link's) keeps its text; `&lt;`, `&gt;`, `&amp;`, `&nbsp;`, `&quot;` and
-//! `&#39;` are their characters. What isn't markup is text.
+//! `&#39;` are their characters; `<span role="…">` (`text::tint`'s) takes a theme role's color where the page gives
+//! its colors (`painted`). What isn't markup is text.
 
 use eframe::egui::{self, Align, Color32, FontId, TextFormat, text::LayoutJob};
 
@@ -26,13 +27,20 @@ struct Style {
 
 /// The text's runs, each with its style.
 fn pieces(text: &str) -> Vec<(String, Style)> {
+    pieces_with_roles(text).into_iter().map(|(s, st, _)| (s, st)).collect()
+}
+
+/// The text's runs, each with its style and the role of the innermost `<span role="…">` around it.
+fn pieces_with_roles(text: &str) -> Vec<(String, Style, Option<String>)> {
     let (mut out, mut style, mut run) = (Vec::new(), Style::default(), String::new());
+    let mut roles: Vec<Option<String>> = Vec::new();
     let mut rest = text;
-    let flush = |run: &mut String, out: &mut Vec<(String, Style)>, style: Style| {
-        if !run.is_empty() {
-            out.push((std::mem::take(run), style));
-        }
-    };
+    let flush =
+        |run: &mut String, out: &mut Vec<(String, Style, Option<String>)>, style: Style, roles: &[Option<String>]| {
+            if !run.is_empty() {
+                out.push((std::mem::take(run), style, roles.iter().rev().flatten().next().cloned()));
+            }
+        };
     while let Some(c) = rest.chars().next() {
         if c == '<'
             && let Some(end) = rest.find('>')
@@ -48,8 +56,17 @@ fn pieces(text: &str) -> Vec<(String, Style)> {
             let step = |n: &mut u8| {
                 if closing { *n = n.saturating_sub(1) } else { *n += 1 }
             };
-            flush(&mut run, &mut out, style);
+            flush(&mut run, &mut out, style, &roles);
             match name.as_str() {
+                "span" if closing => {
+                    roles.pop();
+                }
+                "span" => roles.push(
+                    tag.split("role=\"")
+                        .nth(1)
+                        .and_then(|r| r.split('"').next())
+                        .map(str::to_string),
+                ),
                 "m" | "i" | "em" => step(&mut style.italic),
                 "b" | "strong" => step(&mut style.strong),
                 "sub" => step(&mut style.sub),
@@ -92,19 +109,19 @@ fn pieces(text: &str) -> Vec<(String, Style)> {
         run.push(c);
         rest = &rest[c.len_utf8()..];
     }
-    flush(&mut run, &mut out, style);
+    flush(&mut run, &mut out, style, &roles);
     // paragraphs: no blank lines at the ends, at most one between
-    let mut joined: Vec<(String, Style)> = Vec::new();
-    for (mut s, st) in out {
+    let mut joined: Vec<(String, Style, Option<String>)> = Vec::new();
+    for (mut s, st, role) in out {
         while s.contains("\n\n\n") {
             s = s.replace("\n\n\n", "\n\n");
         }
-        joined.push((s, st));
+        joined.push((s, st, role));
     }
-    if let Some((s, _)) = joined.first_mut() {
+    if let Some((s, _, _)) = joined.first_mut() {
         *s = s.trim_start().to_string();
     }
-    if let Some((s, _)) = joined.last_mut() {
+    if let Some((s, _, _)) = joined.last_mut() {
         *s = s.trim_end().to_string();
     }
     joined
@@ -112,16 +129,28 @@ fn pieces(text: &str) -> Vec<(String, Style)> {
 
 /// The text as a layout job in `color` (`strong` for `<b>`), wrapped at `width`.
 pub fn job(text: &str, color: Color32, strong: Color32, width: f32) -> LayoutJob {
+    painted_job(text, color, strong, width, &|_| None)
+}
+
+/// As `job`, a `<span role="…">`'s run in `paint`'s color for its role (where it gives one).
+pub fn painted_job(
+    text: &str,
+    color: Color32,
+    strong: Color32,
+    width: f32,
+    paint: &dyn Fn(&str) -> Option<Color32>,
+) -> LayoutJob {
     let mut job = LayoutJob::default();
     job.wrap.max_width = width;
-    for (piece, style) in pieces(text) {
+    for (piece, style, role) in pieces_with_roles(text) {
+        let tinted = role.as_deref().and_then(paint);
         let small = style.sub > 0 || style.sup > 0;
         job.append(
             &piece,
             0.0,
             TextFormat {
                 font_id: FontId::proportional(if small { TEXT_PX - 3.0 } else { TEXT_PX }),
-                color: if style.strong > 0 { strong } else { color },
+                color: tinted.unwrap_or(if style.strong > 0 { strong } else { color }),
                 italics: style.italic > 0,
                 valign: if style.sub > 0 {
                     Align::BOTTOM
@@ -142,6 +171,16 @@ pub fn label(ui: &mut egui::Ui, text: &str, weak: bool) -> egui::Response {
     let v = ui.visuals();
     let color = if weak { v.weak_text_color() } else { v.text_color() };
     let job = job(text, color, v.strong_text_color(), ui.available_width());
+    ui.add(egui::Label::new(job).wrap())
+}
+
+/// As `label`, a `<span role="…">`'s run in its role's color (`paint`).
+pub fn painted(ui: &mut egui::Ui, text: &str, weak: bool, paint: &dyn Fn(&str) -> Color32) -> egui::Response {
+    let v = ui.visuals();
+    let color = if weak { v.weak_text_color() } else { v.text_color() };
+    let job = painted_job(text, color, v.strong_text_color(), ui.available_width(), &|r| {
+        Some(paint(r))
+    });
     ui.add(egui::Label::new(job).wrap())
 }
 
