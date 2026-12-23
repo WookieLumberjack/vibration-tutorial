@@ -1,6 +1,5 @@
 //! The ported pages' practice problems against the Python's (`tests/golden/<page>_problems.json`, made by
-//! `tests/golden.py`): the Single oscillator's, Rotor stability's, Pendulums', Vibration isolation's, Forcing an
-//! oscillator's and Deriving the equations'. From the
+//! `tests/golden.py`): every ported page's, each with its state's plain form (`<page>_plain`). From the
 //! draws each seed made, every question's texts exactly, its numbers, its setup and design as the trials the page
 //! loads, and how `check` marks each choice, a number right and out by each usual
 //! slip, and a spec's setup and design.
@@ -16,6 +15,7 @@ use vib_models::frf_views::FrfTrial;
 use vib_models::isolation_trials::{IsolationTrial, Start};
 use vib_models::live_isolation::Shaking;
 use vib_models::live_mass::DriveKind;
+use vib_models::mounts_trials::{self, MountsTrial};
 use vib_models::pendulum::Kind;
 use vib_models::pendulum_trials::PendulumTrial;
 use vib_models::practice::{Drawn, Problem, Question, Replay, Response, Verdict, check};
@@ -207,6 +207,22 @@ fn frf_plain(t: &FrfTrial) -> Value {
     })
 }
 
+fn mounts_plain(t: &MountsTrial) -> Value {
+    let start = |s: Option<mounts_trials::Start>| match s {
+        None => Value::Null,
+        Some(mounts_trials::Start::Run) => json!(0),
+        Some(mounts_trials::Start::RunUp) => json!(1),
+    };
+    json!({
+        "mass": t.mass, "length": t.length, "width": t.width, "height": t.height, "offset": t.offset,
+        "span": t.span, "track": t.track, "drop": t.drop, "tilt": t.tilt, "stiffness": t.stiffness,
+        "shear_ratio": t.shear_ratio, "zeta": t.zeta, "excitation": t.excitation.name(), "rpm": t.rpm,
+        "unbalance": t.unbalance, "torque": t.torque, "at_x": t.at_x, "at_z": t.at_z, "crank": t.crank,
+        "spin_inertia": t.spin_inertia, "ramp": t.ramp, "against": t.against.name(), "curves": t.curves,
+        "theory": t.theory, "tab": t.tab, "start": start(t.start), "release": t.release,
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -327,6 +343,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
     );
     asks_and_marks(&vib_models::sim_problems::PROBLEMS, "sim_problems", sim_plain);
     asks_and_marks(&vib_models::frf_problems::PROBLEMS, "frf_problems", frf_plain);
+    asks_and_marks(&vib_models::mounts_problems::PROBLEMS, "mounts_problems", mounts_plain);
 }
 
 #[test]
@@ -342,6 +359,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::rigid_body_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::sim_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::frf_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::mounts_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
