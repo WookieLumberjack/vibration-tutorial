@@ -3799,6 +3799,222 @@ def sim_problems() -> dict:
             "cases": _problems(PROBLEMS, state)}  # fmt: skip
 
 
+# ------------------------------------------------------------------ Rigid body on mounts
+
+
+def _mount_layouts() -> dict:
+    """The page's layouts, reaching each coupling: level (tilted, so that no two modes share a frequency: a level
+    box's x and y would, and their shapes be any mix), dropped below the center of mass, off center, tilted to the
+    focus (the tilt as `plain` writes it, so the native side builds the same box), damped, and a heavier, longer box
+    with stiff shear."""
+    from vib_tutorial.core.rigid_mounts import Body, Layout
+
+    dropped = Layout(drop=0.08)
+    return {
+        "level, tilted": Layout(tilt=0.3),
+        "dropped": dropped,
+        "off center": Layout(offset=0.06, drop=0.03),
+        "focused": replace(dropped, tilt=float(f"{dropped.focus_tilt():.10g}")),
+        "tilted past the focus, damped": Layout(drop=0.05, tilt=0.6, zeta=0.08),
+        "heavy, long, stiff in shear": Layout(Body(45.0, 0.9, 0.4, 0.35), span=0.35, shear_ratio=0.7, drop=0.02),
+    }
+
+
+def _mount_drives() -> dict:
+    from vib_tutorial.core.rigid_mounts import Drive, Excitation
+
+    return {
+        "unbalance": Drive(),
+        "torque, 2nd order": Drive(kind=Excitation.TORQUE),
+        "unbalance, crank tilted, spinning": Drive(crank=0.4, at=(0.05, 0.02, 0.12), spin_inertia=0.05),
+        "torque, 3rd order, spinning": Drive(kind=Excitation.TORQUE, order=3, torque=6.0, spin_inertia=0.08),
+    }
+
+
+def _mount_layout_case(layout) -> dict:
+    from vib_tutorial.core import rigid_mounts as core
+
+    mounts = layout.mounts()
+    m = layout.modes()
+    point, left = core.elastic_centre(mounts)
+    roll, pitch = core.plane_centres(mounts)
+    values = {
+        core.Sweep.DROP: np.linspace(0.0, 0.15, 5),
+        core.Sweep.TILT: np.linspace(0.0, 0.8, 5),
+        core.Sweep.OFFSET: np.linspace(-0.1, 0.1, 5),
+        core.Sweep.SHEAR: np.linspace(0.1, 1.0, 5),
+    }
+    sweeps = {}
+    for which, v in values.items():
+        f, d = core.sweep(layout, which, v)
+        sweeps[which.name] = {"values": v, "frequencies": f, "dominant": d}
+    q = np.array([0.001, -0.0005, 0.0008, 0.004, -0.003, 0.002])
+    out = {
+        "K": core.stiffness_matrix(mounts),
+        "K_about": core.stiffness_matrix(mounts, (0.02, -0.01, 0.05)),
+        "frequencies": m.frequencies,
+        "shapes": m.shapes,
+        "energy": m.energy,
+        "names": [m.name(j) for j in range(6)],
+        "dominant": [m.dominant(j) for j in range(6)],
+        # to a nanometer: where a center is 0 by symmetry, or none is left, the rest is round-off
+        "elastic_centre": {"point": np.round(point, 9), "left": round(left, 9)},
+        "plane_centres": {"roll": round(roll, 9), "pitch": np.round(pitch, 9)},
+        "roll_centre": layout.roll_centre(),
+        "focus_tilt": layout.focus_tilt(),
+        "beta": layout.beta(),
+        "sweeps": sweeps,
+        "corner_motion": core.corner_motion(layout.body, q),
+        "torque_roll_axis": core.torque_roll_axis(layout.body, np.array([0.8, 0.0, 0.6])),
+    }
+    return {"inputs": {"layout": layout, "q": q}, "outputs": out}
+
+
+def _mount_drive_case(layout, drive) -> dict:
+    from vib_tutorial.core import rigid_mounts as core
+
+    rpm = np.linspace(200.0, 4000.0, 24)
+    sp = core.spectrum(layout, 0.1, drive, rpm)
+    live = core.live_system(layout, drive, drive.rpm)
+    spin = core.spinning_modes(layout, drive, drive.rpm)
+    loads = core.loads_in_time(
+        drive, np.array([150.0, 160.0, 171.0]), np.array([0.0, 1.3, 2.9]), np.array([0.0, 40.0, -25.0])
+    )
+    out = {
+        "frequency": drive.frequency(),
+        "load": _complex(drive.load()),
+        "gyroscopic": drive.gyroscopic(),
+        "spectrum": {"mounts": sp.mounts, "total": sp.total, "applied": sp.applied},
+        "participation": core.participation(layout.modes(), drive.load()),
+        "live_system": {"A": live.A, "B": live.B, "D": live.D},
+        "spinning": {"frequencies": spin.frequencies, "states": _complex(spin.states), "energy": spin.energy,
+                     "names": [spin.name(j) for j in range(6)]},
+        "loads_in_time": loads,
+    }  # fmt: skip
+    return {"inputs": {"layout": layout, "drive": drive, "rpm": rpm, "loss": 0.1}, "outputs": out}
+
+
+def _mount_carries() -> dict:
+    from vib_tutorial.core.rigid_mounts import Body, Layout, carry
+
+    base = Layout(drop=0.05)
+    z = [0.001, -0.002, 0.0005, 0.003, -0.004, 0.002, 0.05, -0.02, 0.01, 0.3, -0.2, 0.15]
+    pairs = {
+        "heavier": (base, replace(base, body=replace(base.body, mass=35.0))),
+        "lighter": (base, replace(base, body=replace(base.body, mass=12.0))),
+        "longer": (base, replace(base, body=replace(base.body, length=0.9))),
+        "heavier and squatter": (base, replace(base, body=Body(30.0, 0.6, 0.5, 0.3))),
+        "mounts tilted": (base, replace(base, tilt=0.5)),
+    }
+    return {
+        name: {"inputs": {"old": old, "new": new, "z": z}, "outputs": {"z": carry(old, new, np.array(z))}}
+        for name, (old, new) in pairs.items()
+    }
+
+
+def _live_mounts(layout, drive, script: list) -> dict:
+    """A live box run by `script`: frames of 1/60 s (a number), ("layout", layout), ("drive", drive), ("speed", rpm,
+    seconds), ("hold", q), ("let_go",), ("release", mode, size), ("reset",). Its record, books and step at the end,
+    and each turn's largest floor force by speed."""
+    from vib_tutorial.view_models import live_mounts as lm
+
+    live = lm.LiveMounts(layout, drive)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "layout":
+            live.set_layout(step[1])
+        elif step[0] == "drive":
+            live.set_drive(step[1])
+        elif step[0] == "speed":
+            live.set_speed(step[1], step[2])
+        elif step[0] == "hold":
+            live.hold(step[1])
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "release":
+            live.release(step[1], step[2])
+        elif step[0] == "reset":
+            live.reset()
+    n = live.record.size
+    t, y = live.record.t[:n], live.record.y[:n]
+    books = {name: getattr(live, name) for name in "t z omega phase target rate held changed_at edits".split()}
+    books["ramping"] = live.ramping
+    books["step_size"] = live.step_size()
+    books["load"] = live.load()
+    books["mount_forces"] = live.mount_forces()
+    rpm, peak = lm.by_speed(t, y[:, lm.COL["speed"]], y[:, lm.COL["phase"]], y[:, lm.COL["floor"]])
+    return {
+        "inputs": {"layout": layout, "drive": drive, "script": script},
+        "outputs": {"record": record(live), "books": books, "by_speed": {"rpm": rpm, "peak": peak}},
+    }
+
+
+def _live_mounts_scripts() -> dict:
+    from vib_tutorial.core.rigid_mounts import Body, Drive, Excitation, Layout
+
+    lay = Layout(drop=0.05, zeta=0.05)
+    spin = Drive(spin_inertia=0.05, crank=0.3)
+    return {
+        "run at speed": (lay, Drive(), [90]),
+        "run up from rest, spinning": (lay, spin, [("speed", 0.0, 0.0), 10, ("speed", 2400.0, 1.5), 100]),
+        "a heavier box and tilted mounts mid-run": (
+            lay,
+            Drive(),
+            [40, ("layout", replace(lay, body=Body(30.0, 0.6, 0.5, 0.6))), 30, ("layout", replace(lay, tilt=0.4)), 30],
+        ),
+        "the torque, then the drive changed": (
+            lay,
+            Drive(kind=Excitation.TORQUE),
+            [40, ("drive", Drive(kind=Excitation.TORQUE, torque=20.0, order=3)), 40],
+        ),
+        "held, let go, released from a mode, run down": (
+            replace(lay, zeta=0.02),
+            Drive(rpm=0.0),
+            [
+                ("hold", [0.0, 0.002, 0.0, 0.01, 0.0, 0.0]),
+                5,
+                ("let_go",),
+                30,
+                ("release", 3, 0.004),
+                40,
+                ("speed", 1200.0, 0.0),
+                20,
+                ("speed", 300.0, 0.5),
+                40,
+            ],
+        ),
+        "spinning, released, reset, run again": (
+            Layout(zeta=0.03, drop=0.04),
+            Drive(spin_inertia=0.1, rpm=3000.0),
+            [("release", 4, 0.003), 30, ("reset",), 30],
+        ),
+    }
+
+
+def rigid_mounts() -> dict:
+    """Rigid body on mounts' core (`core/rigid_mounts.py`) and live box (`view_models/live_mounts.py`): each layout's
+    K, modes, elastic centers, closed forms and sweeps; each drive's load, spectrum, live state space and spinning
+    modes; `carry` across masses and sizes; and live runs scripted through ramps, live changes, a hold, a released
+    mode and a reset."""
+    cases: dict[str, Any] = {}
+    layouts = _mount_layouts()
+    for name, layout in layouts.items():
+        cases[f"layout: {name}"] = _mount_layout_case(layout)
+    for lname in ("dropped", "off center"):
+        for dname, drive in _mount_drives().items():
+            cases[f"drive: {lname}, {dname}"] = _mount_drive_case(layouts[lname], drive)
+    for name, case in _mount_carries().items():
+        cases[f"carry: {name}"] = case
+    for name, (layout, drive, script) in _live_mounts_scripts().items():
+        cases[f"live: {name}"] = _live_mounts(layout, drive, script)
+    return {
+        "about": "Rigid body on mounts' core and live box, for native/models' rigid_mounts and live_mounts.",
+        "cases": plain(cases),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -3836,6 +4052,7 @@ FIXTURES = {
     "frf_matrix": frf_matrix,
     "frf_views": frf_views,
     "frf_problems": frf_problems,
+    "rigid_mounts": rigid_mounts,
 }
 
 
