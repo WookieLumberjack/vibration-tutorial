@@ -497,6 +497,10 @@ impl eframe::App for Shell {
         }
         let theme = self.themes[self.theme].clone();
         egui::CentralPanel::default().show(ui, |ui| self.page().ui(ui, &theme));
+        if let Some(key) = self.page().take_solved() {
+            let attr = self.current().attr.clone();
+            self.practice.mark_solved(&attr, &key); // a challenge met on the page counts, as in the Practice window
+        }
         self.keys_window(&ctx);
         let actions = self.practice.ui(&ctx, &theme);
         self.act(actions);

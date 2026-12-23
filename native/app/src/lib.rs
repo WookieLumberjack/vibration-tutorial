@@ -5,11 +5,15 @@
 //! the themes, the keys) is read from `native/data/`, which the Python exports (`data`). `shell` is the app,
 //! `page` what a page is to it, `look` the fonts and themes, `controls` the shared controls, `practice` the Practice window, `shown` the painted
 //! texts the parity check reads (`examples/parity.rs`); the ported pages (`sdof_page`) draw with `drawn`'s body and
-//! free-body diagram, `plots`' still plots, `rich`'s text and `trials`' Things to try.
+//! free-body diagram, `plots`' still plots, `rich`'s text, `trials`' Things to try and
+//! `challenge`'s spec problems tuned on the page.
 
+pub mod challenge;
 pub mod controls;
 pub mod data;
 pub mod drawn;
+pub mod isolation_drawn;
+pub mod isolation_page;
 pub mod look;
 pub mod page;
 pub mod pendulum_drawn;

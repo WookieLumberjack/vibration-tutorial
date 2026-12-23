@@ -1,0 +1,343 @@
+{
+  "about": "Vibration isolation's Things to try, tips and practice problems' names (course/isolation_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Soft mounts",
+      "note": "A 100 kg machine with a 0.01 kg·m unbalance at 1500 rpm (25 Hz) on mounts that sag 5 mm: <m>f<sub>n</sub></m> = <m>15.76/√5</m> = 7.05 Hz, so the speed is <m>3.5f<sub>n</sub></m>. Started at speed, the machine first rings on its mounts as well; once that has died away, its point lands on the Transmissibility tab. The unbalance pulls with 247 N; only 23 N, 9 %, reaches the floor (−21 dB): 91 % isolation.",
+      "deflection_mm": 5.0,
+      "zeta": 0.05,
+      "mount": "VISCOUS",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 0.0,
+      "rpm": 1500.0,
+      "ramp": 2.0,
+      "tab": 0,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 0,
+      "target": 90.0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "A machine running at 3.5 times its mounts' natural frequency. How much of its unbalance force reaches the floor?",
+        "choices": [
+          "All of it",
+          "About a tenth",
+          "More than all of it"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Above √2 f<sub>n</sub> a mount passes less than all of it: at 3.5 f<sub>n</sub>, 1/(r² − 1) ≈ 9 %.",
+          "",
+          "Only below √2 f<sub>n</sub>. At 3.5 f<sub>n</sub> the machine's inertia takes most of the force."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Stiff mounts",
+      "note": "The same machine on mounts that sag only 0.3 mm: <m>f<sub>n</sub></m> = 28.8 Hz, just above the running speed. The mounts now amplify: 3.9 times the unbalance's force reaches the floor. Below <m>√2 f<sub>n</sub></m> a mount can only make things worse.",
+      "deflection_mm": 0.3,
+      "zeta": 0.05,
+      "mount": "VISCOUS",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 0.0,
+      "rpm": 1500.0,
+      "ramp": 2.0,
+      "tab": 0,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 0,
+      "target": 90.0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "The same machine on mounts sagging only 0.3 mm: their natural frequency is just above the speed. What share of the unbalance's force reaches the floor now? Put the line at that transmissibility.",
+        "plot": "tr_plot",
+        "answer": 3.86,
+        "span": [
+          0.001,
+          10.0
+        ],
+        "low": "Below √2 f<sub>n</sub> a mount can only pass more than all of it, and 25 Hz is just under f<sub>n</sub> = 28.8 Hz, near resonance: 3.9 times.",
+        "high": "Near resonance, but not on it: at r = 0.87, with ζ = 0.05, the mounts pass 1/(1 − r²) ≈ 3.9 times the force.",
+        "axis": "y",
+        "log": true,
+        "tolerance": 0.3,
+        "scale": 1.0,
+        "unit": "",
+        "placement": true
+      }
+    },
+    {
+      "name": "Soft mounts, more damping",
+      "note": "Back on the soft mounts, with <m>ζ</m> = 0.3 instead of 0.05. Above <m>√2 f<sub>n</sub></m> the damper passes force to the floor in proportion to the speed: 20 % now reaches it instead of 9 %. Damping only helps at resonance, which the machine passes through at start-up.",
+      "deflection_mm": 5.0,
+      "zeta": 0.3,
+      "mount": "VISCOUS",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 0.0,
+      "rpm": 1500.0,
+      "ramp": 2.0,
+      "tab": 0,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 0,
+      "target": 90.0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "Back on the soft mounts, with ζ = 0.3 instead of 0.05. Does the floor get more or less?",
+        "choices": [
+          "Less: damping always helps",
+          "More: about twice as much",
+          "The same"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Only at resonance. Above √2 f<sub>n</sub> the damper's force grows with speed and passes more to the floor: 20 % against 9 %.",
+          "",
+          "Above √2 f<sub>n</sub> the damper's force, cΩX, adds to what the spring passes: more damping, more force on the floor."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Running up through resonance",
+      "note": "A 2 s run up from standstill to 1500 rpm on the soft, lightly damped mounts. As the speed passes <m>f<sub>n</sub></m> = 7 Hz (420 rpm) the machine and the floor force swell, then settle to the isolated running state: the Floor force tab builds each turn's force against the speed, peaking at 111 N. The unbalance's force grows as the speed squared, so the resonance is passed at a twelfth of the running force, which is what keeps it tolerable. Try Run down, and a slower run.",
+      "deflection_mm": 5.0,
+      "zeta": 0.05,
+      "mount": "VISCOUS",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 0.0,
+      "rpm": 1500.0,
+      "ramp": 2.0,
+      "tab": 1,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 0,
+      "target": 90.0,
+      "theory": false,
+      "start": 1,
+      "predict": null
+    },
+    {
+      "name": "An elastically supported damper",
+      "note": "A relaxation mount at 3000 rpm: the damper sits on a spring 3 times as stiff as the mount's, with <m>ζ</m> = 0.3. At resonance it passes a little more than the plain mount of the same <m>ζ</m> (2.1 times against 2.0), but high above it the spring in series lets the damper float, and the transmissibility falls as <m>1/r²</m> again, not <m>1/r</m>: 7.0 % reaches the floor against the plain mount's 8.8 % (at 6000 rpm, 1.9 % against 4.3 %).",
+      "deflection_mm": 5.0,
+      "zeta": 0.3,
+      "mount": "RELAXATION",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 0.0,
+      "rpm": 3000.0,
+      "ramp": 2.0,
+      "tab": 0,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 0,
+      "target": 90.0,
+      "theory": false,
+      "start": 0,
+      "predict": null
+    },
+    {
+      "name": "Two stages",
+      "note": "The machine on mounts on a 50 kg intermediate mass, itself on mounts sagging 5 mm under both. Two resonances, but above them the transmissibility falls as <m>1/r⁴</m> (80 dB a decade) instead of <m>1/r²</m>: 3.8 % reaches the floor here (one stage: 9 %), and at 3000 rpm the two stages pass 0.2 % against one stage's 2.5 %.",
+      "deflection_mm": 5.0,
+      "zeta": 0.05,
+      "mount": "TWO_STAGE",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 0.0,
+      "rpm": 1500.0,
+      "ramp": 2.0,
+      "tab": 0,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 0,
+      "target": 90.0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "One stage passes 9 %. Now two stages, a 50 kg mass between them, each on mounts sagging 5 mm. They pass?",
+        "choices": [
+          "More than 9 %",
+          "About 4 %",
+          "About 9 %"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Two stages bring two resonances, but well above both the transmissibility falls as 1/r⁴, not 1/r².",
+          "",
+          "The second stage isolates what the first passes, again: 3.8 %."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "An inertia block",
+      "note": "The machine bolted to a 300 kg block, the mounts stiffened to sag the same 5 mm. The transmissibility doesn't change (<m>f<sub>n</sub></m> depends only on <m>δ</m>), nor does the force on the floor, but the machine moves a quarter as much (±27 µm instead of ±109 µm): a block steadies the machine, it doesn't isolate better.",
+      "deflection_mm": 5.0,
+      "zeta": 0.05,
+      "mount": "VISCOUS",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 300.0,
+      "rpm": 1500.0,
+      "ramp": 2.0,
+      "tab": 0,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 0,
+      "target": 90.0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "Bolt the machine to a 300 kg block, the mounts stiffened to sag the same 5 mm. What changes?",
+        "choices": [
+          "Less force reaches the floor",
+          "The machine moves less; the floor's force stays",
+          "Nothing at all"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "The transmissibility depends only on f<sub>n</sub>, which the 5 mm sag sets: the same share of the unbalance gets through.",
+          "",
+          "The machine's swing is the unbalance over the whole mass: with 300 kg added it's a quarter as large."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "The floor shakes instead",
+      "note": "The soft mounts again, the machine's unbalance stopped and the floor under the mounts moving ±0.1 mm at 25 Hz, as from a press nearby. The machine moves ±9.16 µm: T = 0.0916, the same share as the force the machine sent into the floor. Its point (◆) lands on the machine's (●): one curve answers both questions.",
+      "deflection_mm": 5.0,
+      "zeta": 0.05,
+      "mount": "VISCOUS",
+      "stiffness_ratio": 3.0,
+      "stage_mass": 0.5,
+      "block": 0.0,
+      "rpm": 1500.0,
+      "ramp": 2.0,
+      "tab": 0,
+      "mass": 100.0,
+      "unbalance": 0.01,
+      "shaking": 1,
+      "target": 90.0,
+      "theory": false,
+      "start": 0,
+      "predict": {
+        "prompt": "The machine's unbalance stops, and the floor under its soft mounts shakes ±0.1 mm at 25 Hz instead. How much of the floor's motion reaches the machine?",
+        "choices": [
+          "All of it: the mounts are soft",
+          "About a tenth, as the force did",
+          "Nothing at all"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Soft mounts can't make the machine follow a floor that moves faster than √2 f<sub>n</sub>: its inertia holds it nearly still.",
+          "",
+          "Some does: the spring and the damper still push on the machine as the floor moves, 9 % of the way."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "mass": "<p>The machine's mass M.</p>",
+    "rpm": "<p>Its running speed. Running, it changes at once; stopped, it's the speed Run up goes to. The clock under the plots shows the speed now, with ▲ or ▼ while it climbs or slows.</p>",
+    "unbalance": "<p>Its unbalance m<sub>e</sub>e: an off-center mass times its radius. Its force is m<sub>e</sub>eΩ².</p>",
+    "deflection": "<p>How far the mounts sag under the machine's weight. Since k = Mg/δ, the natural frequency is √(g/δ)/2π = 15.76/√δ<sub>mm</sub> Hz, whatever the mass: the softer the mount, the lower.</p>",
+    "zeta": "<p>The mounts' damping ratio.</p>",
+    "mount": "<p><b>Spring + damper:</b> side by side. <b>Relaxation:</b> the damper in series with a spring N times the mount's, so it can't stiffen the mount at high frequency. <b>Two stages:</b> the machine on mounts on an intermediate mass, itself on mounts.</p>",
+    "ratio": "<p>The relaxation damper's spring, over the mount's (N).</p>",
+    "stage": "<p>The intermediate mass, over the machine's.</p>",
+    "block": "<p>An inertia block bolted to the machine. The mounts are stiffened to keep their sag.</p>",
+    "target": "<p>The isolation wanted at the running speed: the share of the unbalance's force kept off the floor.</p>",
+    "ramp": "<p>How long Run up and Run down take to change the speed, at a steady rate.</p>",
+    "run_up": "<p>Run the machine up to the Speed box's speed at a steady rate (from standstill in the time below), through the mounts' resonance; lit while it climbs, and pressed again it holds the speed it's reached. The Floor force tab builds the force on the floor as it goes. The page opens with the machine stopped, so a pull and let go rings it freely.</p>",
+    "run_down": "<p>Run the machine down to a stop at the same rate: it coasts through resonance the other way. Lit while it slows; pressed again, it holds the speed.</p>",
+    "shaking": "<p><b>The machine:</b> its unbalance shakes it, and the mounts pass some of that force to the floor. <b>The floor:</b> the unbalance stops and the floor under the mounts moves ±0.1 mm at the speed's frequency, as from a machine nearby: the same ±0.1 mm at every speed, not growing as the unbalance's force does. The mounts pass some of that motion to the machine. Both share are the transmissibility, and their points land on one curve.</p>",
+    "theory": "<p>Draw the theory over what's measured: this isolator's transmissibility and plain mounts' at ζ = 0, 0.1, 0.3 and 0.7; on the Floor force tab, the steady force at each speed.</p>"
+  },
+  "problems": [
+    {
+      "key": "mount-frequency",
+      "title": "Natural frequency from the sag",
+      "hint": "See <a href=\"page:isolation_page#static-deflection\">Static deflection</a>.",
+      "figure": ""
+    },
+    {
+      "key": "transmissibility",
+      "title": "Force on the floor",
+      "hint": "See <a href=\"page:isolation_page#transmissibility\">Transmissibility</a>: first r = f/f<sub>n</sub>.",
+      "figure": ""
+    },
+    {
+      "key": "sag-for",
+      "title": "Mounts for an isolation",
+      "hint": "See <a href=\"page:isolation_page#static-deflection\">Static deflection</a>: undamped, T = 1/(r² − 1).",
+      "figure": ""
+    },
+    {
+      "key": "stiff-or-soft",
+      "title": "Predict: isolate or amplify?",
+      "hint": "See <a href=\"page:isolation_page#transmissibility\">Transmissibility</a>: where does T cross 1?",
+      "figure": ""
+    },
+    {
+      "key": "damping-above",
+      "title": "Predict: more damping, running",
+      "hint": "See <a href=\"page:isolation_page#damping-trade-off\">The damping trade-off</a>.",
+      "figure": ""
+    },
+    {
+      "key": "isolate-spec",
+      "title": "Spec: isolate the machine",
+      "hint": "See <a href=\"page:isolation_page#static-deflection\">Static deflection</a>: the softer the mounts, the better they isolate.",
+      "figure": ""
+    },
+    {
+      "key": "trade-off-spec",
+      "title": "Spec: through resonance and at speed",
+      "hint": "See <a href=\"page:isolation_page#damping-trade-off\">The damping trade-off</a>.",
+      "figure": ""
+    },
+    {
+      "key": "block-spec",
+      "title": "Spec: steady the machine",
+      "hint": "See <a href=\"page:isolation_page#inertia-block\">An inertia block</a>.",
+      "figure": ""
+    }
+  ]
+}

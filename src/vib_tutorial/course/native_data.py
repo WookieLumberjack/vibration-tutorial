@@ -126,10 +126,23 @@ def pendulum_page() -> dict[str, Any]:
     }
 
 
+def isolation_page() -> dict[str, Any]:
+    from . import isolation_trials
+
+    return {
+        "about": "Vibration isolation's Things to try, tips and practice problems' names (course/isolation_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in isolation_trials.TRIALS],
+        "tips": isolation_trials.TIPS,
+        "problems": [_problem(p) for p in isolation_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
     "pendulum_page.json": pendulum_page,
+    "isolation_page.json": isolation_page,
 }  # the pages the port runs, by file
 
 
