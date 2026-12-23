@@ -75,8 +75,8 @@ impl Top {
     pub fn polar(&self) -> f64 {
         match self.shape {
             Shape::Rectangle => self.mass * (self.radius * self.radius + self.breadth * self.breadth) / 12.0,
-            Shape::Disc => self.mass * self.radius * self.radius / 2.0,
-            Shape::Square => self.mass * self.radius * self.radius / 6.0,
+            Shape::Disc => self.mass * (self.radius * self.radius) / 2.0,
+            Shape::Square => self.mass * (self.radius * self.radius) / 6.0,
         }
     }
 
@@ -84,14 +84,14 @@ impl Top {
     /// rectangle.
     pub fn plate(&self) -> f64 {
         if self.shape == Shape::Rectangle {
-            return self.mass * self.breadth * self.breadth / 12.0;
+            return self.mass * (self.breadth * self.breadth) / 12.0;
         }
         0.5 * self.polar()
     }
 
     /// I₁, about the body's x axis through the tip (parallel axes).
     pub fn transverse(&self) -> f64 {
-        self.plate() + self.mass * self.height * self.height
+        self.plate() + self.mass * (self.height * self.height)
     }
 
     /// I₂, about the body's y axis through the tip: I₁ but for a rectangle, m(a²/12 + l²).
@@ -290,7 +290,7 @@ impl Motion {
     }
 
     pub fn total_energy(&self) -> f64 {
-        self.energy() + 0.5 * self.top.polar() * self.spin * self.spin
+        self.energy() + 0.5 * self.top.polar() * (self.spin * self.spin)
     }
 
     /// L (space axes, z up) at the start: I₁φ' ẑ + (I₃ω₃ − I₁φ' cos θ) e₃, the axis leaning toward −y.
@@ -555,8 +555,8 @@ impl TopSimulator {
         let along = lx * ex + ly * ey + lz * ez;
         let across = lx * 2.0 * (x * y - w * z) + ly * (1.0 - 2.0 * (x * x + z * z)) + lz * 2.0 * (y * z + w * x);
         0.5 * (lx * lx + ly * ly + lz * lz) / self.i1
-            + 0.5 * (1.0 / self.i3 - 1.0 / self.i1) * along * along
-            + 0.5 * self.skew * across * across
+            + 0.5 * (1.0 / self.i3 - 1.0 / self.i1) * (along * along)
+            + 0.5 * self.skew * (across * across)
             + self.w * ez
     }
 
@@ -642,8 +642,8 @@ impl TopSimulator {
             ]);
             out.energy.push(
                 0.5 * (lx * lx + ly * ly + lz * lz) / i1
-                    + 0.5 * (1.0 / i3 - 1.0 / i1) * along * along
-                    + 0.5 * skew * across * across
+                    + 0.5 * (1.0 / i3 - 1.0 / i1) * (along * along)
+                    + 0.5 * skew * (across * across)
                     + wgt * ez,
             );
             out.momentum.push([lx, ly, lz]);
