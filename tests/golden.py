@@ -4146,6 +4146,117 @@ def mounts_problems() -> dict:
     }
 
 
+def modal_coupling() -> dict:
+    """Modal coupling's core (`core/modal_coupling.py`): for chains of `_chains` split, a mode of each side kept and
+    A's mass chosen both ways, each side's modes (their frequencies, Γ, effective and tip masses, modal damping and
+    shapes, signed by Γ), the two oscillators, the residual mass, the 2-DOF model's matrices, frequencies, exact
+    damping ratios and shapes on the chain, its modes paired with the chain's, the drive-point FRFs (the model's at
+    both points, each side's alone) and both sweeps; and the cases it refuses, with why. Not the 2-DOF modes in
+    [u_a, u_b] themselves: their signs are LAPACK's."""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core import modal_coupling as mc
+    from vib_tutorial.core.modal import modal_analysis
+
+    chains = _chains()
+    chains["five"] = ChainSystem(
+        np.array([1.0, 1.5, 0.8, 2.0, 1.2]), np.array([400.0, 300.0, 500.0, 250.0, 350.0]), np.array([0.6, 1.0, 0.4, 2.0, 0.8])
+    )  # fmt: skip
+    freqs = np.geomspace(0.5, 12.0, 19)
+
+    def zeta(z: float | None) -> float:
+        """A damping ratio as the fixture holds it: NaN for none, 0 for an undamped chain's round-off."""
+        return math.nan if z is None else (0.0 if abs(z) < 1e-12 else z)
+
+    def side(sub) -> dict:
+        return {
+            "omegas": sub.omegas.tolist(),
+            "participation": sub.participation.tolist(),
+            "effective": sub.effective_masses.tolist(),
+            "tip": sub.tip_masses().tolist(),
+            "modal_damping": sub.modal_damping.tolist(),
+            "zetas": sub.zetas.tolist(),
+            "phi": sub.Phi.tolist(),
+        }
+
+    cases = []
+    for name, split, mode_a, mode_b, a_mass, residual in (
+        ("uniform", 2, 0, 0, "tip", True),
+        ("uniform", 1, 0, 1, "effective", True),
+        ("uniform", 3, 1, 0, "tip", False),
+        ("graded", 1, 0, 0, "tip", True),
+        ("graded", 2, 1, 0, "effective", False),
+        ("undamped", 2, 0, 0, "tip", True),
+        ("five", 2, 0, 0, "tip", True),
+        ("five", 3, 2, 1, "tip", True),
+        ("five", 2, 1, 2, "effective", True),
+    ):
+        s = chains[name]
+        m = mc.coupled_model(s, split, mode_a, mode_b, a_mass, residual)
+        case: dict[str, Any] = {
+            **_chain_inputs(s),
+            "split": split,
+            "mode_a": mode_a,
+            "mode_b": mode_b,
+            "a_mass": a_mass,
+            "residual": residual,
+            "A": side(m.A),
+            "B": side(m.B),
+            "osc_a": [m.osc_a.m, m.osc_a.k, m.osc_a.c],
+            "osc_b": [m.osc_b.m, m.osc_b.k, m.osc_b.c],
+            "m_residual": m.m_residual,
+            "M": m.M.tolist(),
+            "C": m.C.tolist(),
+            "K": m.K.tolist(),
+            "omegas": m.omegas.tolist(),
+            "zetas": [zeta(z) for z in m.zetas],
+            "shapes": m.shapes.tolist(),
+            "mass_ratio": m.mass_ratio,
+            "freq_ratio": m.freq_ratio,
+            "rayleigh_ritz": m.rayleigh_ritz,
+            "compare": [
+                [c.index, c.fn, zeta(c.zeta), c.full_index, c.fn_full, zeta(c.zeta_full), c.mac]
+                for c in mc.compare_coupled(m, modal_analysis(s))
+            ],
+            "points": {p: mc.point_vector(m, p).tolist() for p in mc.FRF_POINTS},
+            "frf": {p: _pairs(mc.coupled_frf(m, freqs, p)) for p in mc.FRF_POINTS},
+            "alone": {side_: _pairs(mc.alone_frf(m, freqs, side_)) for side_ in ("A", "B")},
+            "sweeps": {},
+        }
+        for kind in mc.SWEEPS:
+            sw = mc.sweep(m, kind, points=25)
+            case["sweeps"][kind] = {
+                "x": sw.x.tolist(),
+                "f_a": sw.f_a.tolist(),
+                "f_b": sw.f_b.tolist(),
+                "two_dof": sw.two_dof.tolist(),
+                "full": sw.full.tolist(),
+                "x_now": sw.x_now,
+            }
+        cases.append(case)
+    refused = []
+    for name, split, mode_a, mode_b, a_mass in (
+        ("uniform", 0, 0, 0, "tip"),
+        ("uniform", 4, 0, 0, "tip"),
+        ("uniform", 2, 2, 0, "tip"),
+        ("uniform", 2, 0, 0, "neither"),
+    ):
+        s = chains[name]
+        try:
+            mc.coupled_model(s, split, mode_a, mode_b, a_mass)
+        except ValueError as e:
+            refused.append(
+                {
+                    **_chain_inputs(s),
+                    "split": split,
+                    "mode_a": mode_a,
+                    "mode_b": mode_b,
+                    "a_mass": a_mass,
+                    "why": str(e),
+                }
+            )
+    return plain({"freqs": freqs, "cases": cases, "refused": refused})
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -4186,6 +4297,7 @@ FIXTURES = {
     "rigid_mounts": rigid_mounts,
     "mounts_views": mounts_views,
     "mounts_problems": mounts_problems,
+    "modal_coupling": modal_coupling,
 }
 
 
