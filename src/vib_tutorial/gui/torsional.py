@@ -30,12 +30,19 @@ from ..core.stepping import Budget
 from ..core.torsional import PRESETS, DriveTrain, modes
 from ..course.style import colors
 from ..course.torsional_trials import (
+    FORCES_TIP,
+    HOLZER_TIP,
+    INTERFERENCE_TIP,
     MARGIN,
     MOTOR_KINDS,
     MOTOR_NAMES,
     PLAYBACK,
+    RESPONSE_TIP,
+    SHAPES_TIP,
+    STRIP_TIP,
     TAB_CRITICALS,
     TAB_MODES,
+    TIPS,
     TorsionalTrial,
 )
 from ..course.torsional_trials import NOTES_HTML as NOTES_HTML
@@ -64,52 +71,6 @@ STRIP_POINTS = 2500
 TEXT_EVERY = 6  # frames between the readout's rewrites
 RESPONSE_SPEEDS = 240  # the steady response's speeds
 HOLZER_TOP = 1.3  # the Holzer curve runs to this times the highest mode it shows
-
-TIPS = {
-    "preset": "<p>A drive train: a motor and a fan on a coupling; a motor driving a compressor through a gearbox; a "
-    "six-cylinder diesel and its generator. Changing it starts again, held until Start.</p>",
-    "motor": "<p>What turns the train: a drive (a variable-frequency supply) that runs it up to the speed set and "
-    "holds it there; an induction motor switched straight on to the line; or a synchronous motor started on its "
-    "cage, pulled into step by its field. Changing it starts again.</p>",
-    "speed": "<p>The speed the drive runs the motor at; it ramps there at 200 rpm a second. Change it as it runs to "
-    "run up, dwell or coast down.</p>",
-    "element": "<p>The disk or shaft to change: or press it in the drawing.</p>",
-    "add": "<p>Add a copy of the picked disk after it, on a copy of its shaft. It starts again.</p>",
-    "remove": "<p>Take the picked disk away with its shaft. It starts again.</p>",
-    "order": "<p>One of the excitation's orders: a torque on that disk pulsing that many times a turn (a "
-    "misaligned coupling's 2×, an engine's firing).</p>",
-    "amplitude": "<p>The picked order's torque amplitude. It changes as it runs.</p>",
-    "theory": "<p>Draw the train's modes (flat lines), the orders (lines through the origin) and where they cross, "
-    "and the steady response the measured points should lie on.</p>",
-}
-INTERFERENCE_TIP = (
-    "<p>The interference (Campbell) diagram, built as it runs: each point an order's swing in the picked shaft, "
-    "measured at the speed it ran and the order's frequency there, larger the bigger the swing. The band is "
-    f"±{sig(MARGIN, 2)} % round the running speed, the line the speed now. <i>Show the theory</i> adds the modes "
-    "(flat: they don't change with speed), the orders' lines and where they cross: the critical speeds.</p>"
-)
-RESPONSE_TIP = (
-    "<p>The picked shaft's swing at each order against the motor's speed: your measured points, and with the "
-    "theory, the steady response, the motor and the load counted as the dampers they are.</p>"
-)
-STRIP_TIP = (
-    "<p>The picked shaft's torque as it runs, each millisecond's highest and lowest shaded (a tooth-pass's "
-    "kilohertz fills the band) and the line through their middle, each change marked.</p>"
-)
-SHAPES_TIP = (
-    "<p>Each mode's swing at each disk, referred to the motor's shaft (θ / speed ratio, so the whole train turning "
-    "would be flat), largest +1. A shaft the curve crosses zero over holds a node, and twists.</p>"
-)
-HOLZER_TIP = (
-    "<p>Holzer's walk: swing the motor's disk by 1 at a frequency, and walk out along the train, each disk adding "
-    "J ω² θ to the torque the next shaft carries, which twists it. What's left past the last disk, over the whole "
-    "train's J ω², is plotted: it's zero at a natural frequency. Walk at a few frequencies and close in on a zero; "
-    "<i>Show the curve</i> draws the whole of it.</p>"
-)
-FORCES_TIP = (
-    "<p>The picked disk cut free, seen end on: the torques on it as arcs (the shafts' either side, the motor's or "
-    "the load's, the pulsing torque, its damper's, your hand's), which add up to J θ̈.</p>"
-)
 
 
 class TorsionalPage(QtWidgets.QWidget, LivePage):

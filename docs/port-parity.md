@@ -1181,3 +1181,49 @@ the steady rates, and the potential or E_λ with the energy's trace match pair b
 - **The log axis's labels** on the Precession tab: pyqtgraph labels more minor ticks (0.8, 0.9, 3, 4, 6, 7) than
   the egui's 1, 2, 5.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Torsional vibration (`torsional_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (Twist it by hand,
+Run up through a critical, Direct on line, The gears' own mode, A synchronous start), on all 3 tabs, in Light, and in
+Dark for the first two. Past the controls' and plots' names, which the check reads only on the egui side, and the run
+bar's, the texts match: the modes under the controls, the free-body diagram's rows, the readout, the points' note,
+the mode list and Holzer's note. The train turning (its disks, marks, shafts colored by their torque, a mesh's gears,
+the dial), the disk cut free, the strip's band, the interference diagram with its band, line and points, the swing
+against speed, the mode shapes and Holzer's walk match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Drive train: Train, Motor, Speed (a drive's), Picked, the picked element's two boxes (J and damping, k and c, a mesh's stiffness and error), Add a disk, Remove it, Order, Amplitude; the modes' note | the same | ported |
+| J, k, damping and the order's amplitude changed as it runs, each disk's angular momentum kept; the drive's speed ramped there; a disk added or removed, a preset or a motor started again | the same (`LiveTrain::set_train`, `set_speed`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a change) | the same | ported |
+
+### The center
+
+| Python | egui | Status |
+|---|---|---|
+| The train turning, in a frame turning with it: a press picks a disk or a shaft, a drag twists a disk, letting go lets it ring | the same (`torsional_drawn::TrainDrawn`) | ported |
+| The picked disk cut free, end on: its torques as arcs adding to J θ̈ | the same (`plane_body`) | ported |
+| Speed, the clock, Reset | the same, in a row above the strip | ported |
+| The strip: the picked shaft's torque over 5 s, each millisecond's band and its middle, the changes marked; the scrub when paused | the same, the band filled per pixel column | ported |
+| The readout | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Criticals: the interference diagram built as it runs (points sized by their swing, the ±10 % band, the speed now), Show the theory (the modes, the orders' lines, the crossings, the steady response), Clear points, the swing against speed, the note | the same, the points' sizes in six steps | ported |
+| Modes: the shapes ticked at each disk with the mode list (the gears made rigid), Holzer's frequency, Walk the train, Show the curve, the note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The drawing's words**: the Python's speed under the dial and the twist's magnification are pyqtgraph text items,
+  which the check reads; the egui paints them, so the check doesn't.
+- **Holzer's frequency** reads "40 Hz", not "40.0 Hz": the boxes' rule (`text::box_text`) drops trailing zeros.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
+

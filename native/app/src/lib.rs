@@ -54,4 +54,6 @@ pub mod sim_page;
 pub mod stability_page;
 pub mod state_page;
 pub mod tables;
+pub mod torsional_drawn;
+pub mod torsional_page;
 pub mod trials;

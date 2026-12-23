@@ -401,6 +401,28 @@ def gyroscope_page() -> dict[str, Any]:
     }
 
 
+def torsional_page() -> dict[str, Any]:
+    from ..view_models import torsional as tv
+    from . import torsional_trials as tt
+
+    return {
+        "about": "Torsional vibration's Things to try, tips and practice problems' names (course/torsional_trials.py; "
+        "the boxes' tips view_models/torsional.py's), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in tt.TRIALS],
+        "tips": tt.TIPS
+        | tv.TIPS
+        | {
+            "interference_plot": tt.INTERFERENCE_TIP,
+            "response_plot": tt.RESPONSE_TIP,
+            "strip_plot": tt.STRIP_TIP,
+            "shapes_plot": tt.SHAPES_TIP,
+            "holzer": tt.HOLZER_TIP,
+            "forces": tt.FORCES_TIP,
+        },
+        "problems": [_problem(p) for p in tt.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -422,6 +444,7 @@ PORTED = {
     "signals_page.json": signals_page,
     "random_page.json": random_page,
     "gyroscope_page.json": gyroscope_page,
+    "torsional_page.json": torsional_page,
 }  # the pages the port runs, by file
 
 
