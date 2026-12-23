@@ -287,15 +287,16 @@ impl Drive {
     }
 }
 
-/// The samples, oldest first, the oldest dropped past `capacity` (`SampleBuffer`).
+/// The samples, oldest first, the oldest dropped past `capacity` (`SampleBuffer`): `N` columns a row (the live
+/// mass's 13 by default; the live pendulum's 8).
 #[derive(Clone, Debug)]
-pub struct Record {
+pub struct Record<const N: usize = 13> {
     pub t: VecDeque<f64>,
-    pub rows: VecDeque<Row>,
+    pub rows: VecDeque<[f64; N]>,
     pub capacity: usize,
 }
 
-impl Record {
+impl<const N: usize> Record<N> {
     pub fn new(capacity: usize) -> Self {
         Self {
             t: VecDeque::new(),
@@ -304,7 +305,7 @@ impl Record {
         }
     }
 
-    fn push(&mut self, t: f64, row: Row) {
+    pub(crate) fn push(&mut self, t: f64, row: [f64; N]) {
         if self.t.len() == self.capacity {
             self.t.pop_front();
             self.rows.pop_front();

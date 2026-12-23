@@ -38,6 +38,10 @@ The cases:
   scripted sessions (a trial loaded, taps, a box changed, a push, a preset changed, the speed, the trip and the
   restart), every panel at each checkpoint.
 - `stability_problems`: Rotor stability's practice problems, as `sdof_problems`.
+- `pendulum`: Pendulums' core (each kind of pendulum and those reaching the core's other paths: its properties,
+  exact and Duffing periods, moment, potential, phase curves, orbits, tilted rest and step) and RK4 runs; and live
+  pendulums scripted through plucks, live changes (Jθ' kept), a grab mid-swing and a reset: their records, books
+  and energy balance.
 - `asymmetric_shaft`: the readiness views (`tests/readiness/stability.py`) on the trial's state; a live run's
   record held at the trial's speed, and a run-up through the band with its waterfall; `growth_rate` on a grid of
   speeds; the onset (`stability_onset`); `whirl_modes` at four speeds (from 100 rpm); the rotating frame's matrices
@@ -972,6 +976,167 @@ def stability_problems() -> dict:
     return {"about": "Rotor stability's practice problems (course/stability_trials.PROBLEMS)", "cases": cases}
 
 
+# ------------------------------------------------------------------ Pendulums
+
+
+def _pendulums() -> dict:
+    """Each kind of pendulum, and those reaching the core's other paths: a damped rod pivoted near its center, a
+    stiff wire, an inverted pendulum stable on its spring, one leaning over (too weak a spring), and one with none."""
+    from vib_tutorial.core.pendulum import Kind, Pendulum
+
+    return {
+        "simple": Pendulum(),
+        "simple short, damped": Pendulum(length=0.25, zeta=0.05),
+        "rod": Pendulum(Kind.ROD, mass=2.0, length=1.2, pivot=0.4),
+        "rod near its center, damped": Pendulum(Kind.ROD, length=1.0, pivot=0.05, zeta=0.1),
+        "disk on a wire": Pendulum(Kind.TORSION, mass=3.0, length=0.2, spring=4.0, zeta=0.02),
+        "inverted, stable": Pendulum(Kind.INVERTED, length=0.5, spring=15.0),
+        "inverted, leaning": Pendulum(Kind.INVERTED, length=1.0, spring=6.0),
+        "inverted, no spring": Pendulum(Kind.INVERTED, length=1.0, spring=0.0),
+        "on the moon": Pendulum(gravity=1.62, length=2.0, mass=0.5),
+    }
+
+
+PENDULUM_AMPLITUDES = (0.0, 0.05, 0.3, 1.0, 1.5, 2.2, 2.8, 3.1)
+
+
+def _pendulum_case(p) -> dict:
+    from vib_tutorial.core import pendulum as core
+
+    grid = np.linspace(-3.5, 3.5, 71)
+    energies = [
+        float(e) for e in np.linspace(float(np.min(p.potential(grid))), float(np.max(p.potential(grid))), 5)[1:4]
+    ]
+    props = (
+        "inertia arm weight_moment torsion stiffness cubic stable omega0 natural_hz period0 damping equivalent_length"
+    ).split()
+    out = {name: getattr(p, name) for name in props}
+    out["leaning"] = p.leaning()
+    out["step_size"] = core.step_size(p)
+    out["period"] = [core.period(p, a) if p.stable else math.nan for a in PENDULUM_AMPLITUDES]  # (as the page)
+    out["duffing_period"] = [core.duffing_period(p, a) if p.stable else math.nan for a in PENDULUM_AMPLITUDES]
+    out["moment"] = p.moment(grid)
+    out["potential"] = p.potential(grid)
+    out["phase_curve"] = [core.phase_curve(p, e, grid) for e in energies]
+    out["orbit"] = [dict(zip(("theta", "omega"), core.orbit(p, e, grid))) for e in energies]
+    if p.kind.name == "ROD":
+        out["conjugate_pivot"] = core.conjugate_pivot(p.length, p.pivot)
+    return {"inputs": {"pendulum": p, "grid": grid, "energies": energies}, "outputs": out}
+
+
+def _pendulum_rk4(p, state) -> dict:
+    from vib_tutorial.core import pendulum as core
+
+    h = core.step_size(p)
+    y = core.rk4(p, state, h, 400)
+    return {"inputs": {"pendulum": p, "state": list(state), "h": h, "n": 400}, "outputs": {"rows": y[::EVERY]}}
+
+
+def _live_pendulum(p, script: list) -> dict:
+    """A live pendulum run by `script`: frames of 1/60 s (a number: how many), ("hold", θ), ("let_go",),
+    ("set", pendulum), ("reset",). Its record, books and the energy view at the end."""
+    from vib_tutorial.view_models import live_pendulum as lp
+
+    live = lp.LivePendulum(p)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "hold":
+            live.hold(step[1])
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "set":
+            live.set_pendulum(step[1])
+        elif step[0] == "reset":
+            live.reset()
+    n = live.record.size
+    t, y = live.record.t[:n], live.record.y[:n]
+    books = {
+        name: getattr(live, name)
+        for name in "t theta omega ghost ghost_omega held changed_at edits dissipated released changes".split()
+    }
+    books["stored"] = live.stored
+    books["acceleration"] = live.acceleration
+    view = lp.energy_view(t, y)
+    return {
+        "inputs": {"pendulum": p, "script": script},
+        "outputs": {
+            "record": record(live),
+            "books": books,
+            "energy": None if view is None else {"rows": view.rows, "residual": view.residual, "text": view.text},
+            "ghost_angle": lp.ghost_angle(live.ghost),
+        },
+    }
+
+
+def _live_pendulum_scripts() -> dict:
+    from vib_tutorial.core.pendulum import Kind, Pendulum
+
+    simple = Pendulum()
+    return {
+        "plucked from 10°": (simple, [("hold", math.radians(10)), ("let_go",), 120]),
+        "from 90°, shortened mid-swing": (
+            Pendulum(zeta=0.02),
+            [("hold", math.pi / 2), ("let_go",), 40, ("set", Pendulum(length=0.5, zeta=0.02)), 60],
+        ),
+        "a rod, its pivot moved and gravity changed": (
+            Pendulum(Kind.ROD, pivot=0.3),
+            [
+                ("hold", 0.6),
+                ("let_go",),
+                30,
+                ("set", Pendulum(Kind.ROD, pivot=0.2)),
+                10,
+                ("set", Pendulum(Kind.ROD, pivot=0.2, gravity=5.0)),
+                40,
+            ],
+        ),
+        "a damped disk, grabbed again and reset": (
+            Pendulum(Kind.TORSION, length=0.2, spring=4.0, zeta=0.1),
+            [
+                ("hold", 1.0),
+                ("let_go",),
+                50,
+                ("hold", -0.5),
+                5,
+                ("let_go",),
+                30,
+                ("reset",),
+                ("hold", 0.2),
+                ("let_go",),
+                20,
+            ],
+        ),
+        "inverted, its ghost running away": (
+            Pendulum(Kind.INVERTED, length=1.0, spring=6.0),
+            [("hold", 0.05), ("let_go",), 150],
+        ),
+    }
+
+
+def pendulum() -> dict:
+    """Pendulums' core (`core/pendulum.py`) and live pendulum (`view_models/live_pendulum.py`): each pendulum's
+    properties, periods, moments, orbits and tilted rest; RK4 runs; and live runs scripted through plucks, live
+    changes (Jθ' kept), a grab mid-swing and a reset."""
+    from vib_tutorial.core.pendulum import Kind, Pendulum
+
+    cases: dict[str, Any] = {name: _pendulum_case(p) for name, p in _pendulums().items()}
+    for name, (p, state) in {
+        "simple from 120°": (Pendulum(), (2.1, 0.0, 2.1, 0.0)),
+        "damped rod spun": (Pendulum(Kind.ROD, pivot=0.25, zeta=0.1), (0.0, 6.0, 0.0, 6.0)),
+        "inverted leaning": (Pendulum(Kind.INVERTED, length=1.0, spring=6.0), (0.01, 0.0, 0.01, 0.0)),
+        "over the top": (Pendulum(), (0.0, 7.0, 0.0, 7.0)),
+    }.items():
+        cases[f"rk4: {name}"] = _pendulum_rk4(p, state)
+    for name, (p, script) in _live_pendulum_scripts().items():
+        cases[f"live: {name}"] = _live_pendulum(p, script)
+    return {
+        "about": "Pendulums' core and live pendulum, for native/models' pendulum and live_pendulum.",
+        "cases": plain(cases),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -981,6 +1146,7 @@ FIXTURES = {
     "text": text,
     "sdof_problems": sdof_problems,
     "stability_problems": stability_problems,
+    "pendulum": pendulum,
 }
 
 
