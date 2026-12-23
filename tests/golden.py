@@ -93,6 +93,7 @@ import dataclasses
 import importlib.util
 import math
 from dataclasses import asdict, replace
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -5600,6 +5601,188 @@ def signals() -> dict:
     )
 
 
+def live_signals() -> dict:
+    """Signals & spectra's live run (`view_models/live_signals.py`): scripts of what the reader does (settle the tones,
+    hit, change the body, the sensor, the force and the acquisition as it runs, reset) on tones, a hammer by hand and
+    triggered, a raw chirp, a tone past Nyquist with the filter off and on, and the force channel; after each the
+    clock, the step, the states, the books, the trace's and the samples' length and last row, the analyzer's blocks
+    and spectrum, the spectrogram's rows, the block filling, the blows and the tones' truths. Then the body's
+    accelerance, a blow's spectrum and the random force's PSD. No noise: the port draws its own (its tests check its
+    statistics)."""
+    from vib_tutorial.core.signals import Window
+    from vib_tutorial.view_models import live_signals as ls
+
+    def acquisition(**kw) -> ls.Acquisition:
+        return ls.Acquisition(**{"block": 256, **kw})
+
+    def plain_of(x) -> dict:
+        out = {}
+        for f in dataclasses.fields(x):
+            v = getattr(x, f.name)
+            out[f.name] = v.value if isinstance(v, Enum) else v
+        return out
+
+    def checkpoint(live: ls.LiveSignals, op: list, n: int | None) -> dict:
+        spec = live.spectrum()
+        times, _, rows = live.spectrogram()
+        ft, fx = live.filling()
+        return {
+            "op": op,
+            "steps": n,
+            "t": live.t,
+            "K": live.K,
+            "h": live.step_size(),
+            "x": live.x.copy(),
+            "energy": live.energy(),
+            "jumps": [[j.t, j.energy, j.cause] for j in live.jumps],
+            "trace": live.trace.size,
+            "trace_last": live.trace.y[live.trace.size - 1].copy() if live.trace.size else [],
+            "samples": live.samples.size,
+            "samples_last": live.samples.y[live.samples.size - 1].copy() if live.samples.size else [],
+            "blocks": live.blocks,
+            "averaged": live.averaged,
+            "amplitude": spec.amplitude if spec is not None else None,
+            "psd": spec.psd if spec is not None else None,
+            "history": times.copy(),
+            "history_first": rows[0].copy() if len(rows) else [],
+            "filling": [len(ft), ft[-1] if len(ft) else None, fx[-1] if len(fx) else None],
+            "next_sample": live.next_sample(),
+            "blows": list(live.blows),
+            "truth": [[u.hz, u.acceleration, u.force] for u in live.tone_truth()],
+        }
+
+    def run(script: list[list], **setup) -> dict:
+        live = ls.LiveSignals(**setup)
+        out = [checkpoint(live, ["new"], None)]
+        for op in script:
+            n = None
+            match op[0]:
+                case "advance":
+                    n = live.advance(op[1])
+                case "hit":
+                    live.hit()
+                case "settle":
+                    live.settle()
+                case "body":
+                    live.set_body(ls.Body(*op[1:]))
+                case "sensor":
+                    live.set_sensor(ls.Sensor(*op[1:]))
+                case "excitation":
+                    live.set_excitation(replace(live.excitation, **op[1]))
+                case "acquisition":
+                    live.set_acquisition(replace(live.acquisition, **op[1]))
+                case "reset":
+                    live.reset()
+            out.append(checkpoint(live, op, n))
+        return {
+            "body": plain_of(setup.get("body", ls.Body())),
+            "sensor": plain_of(setup.get("sensor", ls.Sensor())),
+            "excitation": plain_of(setup.get("excitation", ls.Excitation())),
+            "acquisition": plain_of(setup.get("acquisition", ls.Acquisition())),
+            "script": script,
+            "steps": out,
+        }
+
+    def named(op: list) -> list:
+        """An op as the fixture keeps it: a change's enums by their values."""
+        if op[0] in ("excitation", "acquisition"):
+            return [op[0], {k: v.value if isinstance(v, Enum) else v for k, v in op[1].items()}]
+        return op
+
+    scripts = {
+        "tones settled": (
+            [["settle"], ["advance", 0.3], ["advance", 0.2]],
+            {"acquisition": acquisition(averages=2)},
+        ),
+        "tones, the body and sensor changed": (
+            [
+                ["settle"],
+                ["advance", 0.1],
+                ["body", 2.0, 35530.6, 7.54],
+                ["advance", 0.1],
+                ["sensor", 0.05, 30000.0, 0.01],
+                ["advance", 0.1],
+                ["excitation", {"f1": 60.0, "force2": 0.3}],
+                ["advance", 0.1],
+                ["excitation", {"tip": 0.0002}],
+                ["advance", 0.05],
+            ],
+            {"acquisition": acquisition(block=128)},
+        ),
+        "the hammer by hand": (
+            [["hit"], ["advance", 0.25], ["hit"], ["advance", 0.3]],
+            {"excitation": ls.Excitation(drive=ls.Drive.NONE), "acquisition": acquisition(block=512, overlap=0.0)},
+        ),
+        "triggered hits": (
+            [["advance", 0.7], ["acquisition", {"averages": 2}], ["advance", 0.3]],
+            {
+                "excitation": ls.Excitation(drive=ls.Drive.NONE, auto_hit=True, tip=0.002),
+                "acquisition": acquisition(averages=4),
+            },
+        ),
+        "a raw chirp": (
+            [["advance", 0.6], ["excitation", {"f2": 300.0}], ["advance", 0.3]],
+            {
+                "excitation": ls.Excitation(drive=ls.Drive.CHIRP, f1=10.0, f2=200.0, sweep=0.5),
+                "acquisition": acquisition(fs=512.0, filtered=False, window=Window.FLAT_TOP),
+            },
+        ),
+        "a tone past Nyquist": (
+            [
+                ["settle"],
+                ["advance", 0.5],
+                ["acquisition", {"filtered": True}],
+                ["advance", 0.3],
+                ["acquisition", {"fs": 2048.0}],
+                ["advance", 0.3],
+                ["acquisition", {"averages": 3}],
+                ["advance", 0.3],
+                ["acquisition", {"averages": 1}],
+                ["reset"],
+                ["advance", 0.1],
+            ],
+            {
+                "excitation": ls.Excitation(f2=700.0, force2=0.5),
+                "acquisition": acquisition(filtered=False, overlap=0.75),
+            },
+        ),
+        "the force channel": (
+            [["settle"], ["advance", 0.4], ["acquisition", {"channel": ls.Channel.ACCELERATION}], ["advance", 0.3]],
+            {
+                "body": ls.Body.tuned(80.0, 0.05),
+                "acquisition": acquisition(block=128, channel=ls.Channel.FORCE, window=Window.RECTANGULAR),
+            },
+        ),
+    }
+    runs = {}
+    for name, (script, setup) in scripts.items():
+        result = run(script, **setup)
+        result["script"] = [named(op) for op in script]
+        for step in result["steps"]:
+            step["op"] = named(step["op"])
+        runs[name] = result
+    hz = np.geomspace(1.0, 20000.0, 60)
+    bodies = {"default": (ls.Body(), ls.Sensor()), "heavy sensor": (ls.Body.tuned(200.0, 0.01, 0.1), ls.Sensor(0.05))}
+    return plain(
+        {
+            "about": "Signals & spectra's live run (view_models/live_signals.py)",
+            "runs": runs,
+            "hz": hz,
+            "accelerances": {k: ls.accelerances(b, s, hz) for k, (b, s) in bodies.items()},
+            "accelerance": {
+                k: [ls.accelerance(b, s, f) for f in (30.0, 200.0, 1000.0)] for k, (b, s) in bodies.items()
+            },
+            "blow": {str(tip): ls.blow_spectrum(100.0, tip, hz) for tip in (0.001, 0.0002, 1 / 40.0)},
+            "random_psd": ls.random_psd(1.5, hz),
+            "steps_a_sample": [
+                [e.f1, e.f2, e.tip, a.fs, ls.steps_a_sample(e, a)]
+                for e in (ls.Excitation(), ls.Excitation(f2=5000.0), ls.Excitation(tip=0.01))
+                for a in (ls.Acquisition(), ls.Acquisition(fs=8192.0), ls.Acquisition(fs=256.0))
+            ],
+        }
+    )
+
+
 def _medium_plain(c) -> dict:
     return {
         "kind": c.kind.value,
@@ -6406,6 +6589,7 @@ FIXTURES = {
     "frame_views": frame_views,
     "frame_problems": frame_problems,
     "signals": signals,
+    "live_signals": live_signals,
 }
 
 
