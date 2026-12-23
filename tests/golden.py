@@ -2084,6 +2084,17 @@ def _double_pendulum_case(p) -> dict:
     return {"inputs": {"pendulum": p, "state": state}, "outputs": out}
 
 
+def _books_closed(ev) -> dict | None:
+    """An energy view less its residual, which is round-off and differs by machine: its rows, and its text up to
+    where it says what the books close to."""
+    if ev is None:
+        return None
+    out = plain(ev)
+    del out["residual"]
+    out["text"] = out["text"].split(" It closes")[0]
+    return out
+
+
 def _live_disc(p, script: list) -> dict:
     """A live disc on its block run by `script`: frames of 1/60 s (a number: how many), ("set", system),
     ("hold", x, s), ("let_go",), ("reset",). Its record, books and energy balance at the end."""
@@ -2120,7 +2131,7 @@ def _live_disc(p, script: list) -> dict:
     }
     return {
         "inputs": {"system": p, "script": script},
-        "outputs": {"record": record(live), "books": books, "energy": plain(ev)},
+        "outputs": {"record": record(live), "books": books, "energy": _books_closed(ev)},
     }
 
 
@@ -2151,7 +2162,7 @@ def _live_double_pendulum(p, script: list) -> dict:
     books["apart"] = live.apart()
     return {
         "inputs": {"pendulum": p, "script": script},
-        "outputs": {"record": record(live), "books": books, "energy": plain(ev)},
+        "outputs": {"record": record(live), "books": books, "energy": _books_closed(ev)},
     }
 
 
