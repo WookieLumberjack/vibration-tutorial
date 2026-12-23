@@ -5739,6 +5739,191 @@ def integration_problems() -> dict:
             "cases": _problems(PROBLEMS, lambda setup: IntegrationTrial("", "", **setup))}  # fmt: skip
 
 
+def _frames() -> dict:
+    """The Frame builder's frames for the `frame` fixture: the presets in each theory and mass, and frames with
+    springs, dampers, torsion, point masses, a mechanism, massless nodes and a damper's massless end."""
+    from vib_tutorial.core import frame as fr
+
+    tube = fr.Section(fr.Shape.TUBE, depth=0.06, width=0.06, wall=0.005)
+    cant = fr.cantilever(1.0, 4)
+    frames: dict[str, Any] = {
+        "cantilever": cant,
+        "cantilever lumped": replace(cant, lumped=True),
+        "cantilever timoshenko": replace(
+            fr.cantilever(0.5, 4, fr.Section(depth=0.1, width=0.05)), theory=fr.Theory.TIMOSHENKO
+        ),
+        "cantilever timoshenko lumped": replace(
+            fr.cantilever(0.5, 3, fr.Section(depth=0.1, width=0.05)), theory=fr.Theory.TIMOSHENKO, lumped=True
+        ),
+        "tube aluminum": fr.cantilever(1.2, 3, tube, fr.ALUMINIUM),
+        "simply supported": fr.simply_supported(2.0, 5),
+        "portal": fr.portal(2.0, 1.5, 2, girder=fr.Section(depth=0.08, width=0.05)),
+        "portal pinned": fr.portal(2.5, 1.2, 1, base=fr.Support.PINNED),
+        "warren": fr.warren(4),
+        "warren lumped": replace(fr.warren(3, 1.2, 0.9), lumped=True),
+        "storeys": fr.storeys(2),
+    }
+    damped = (
+        fr.cantilever(1.0, 3)
+        .with_element(fr.Element(fr.Kind.SPRING, 3, None, value=2e4, anchor=(1.0, -0.4)))
+        .with_element(fr.Element(fr.Kind.DAMPER, 2, None, value=40.0, anchor=(0.9, -0.5)))
+        .with_element(fr.Element(fr.Kind.TORSION_SPRING, 1, None, value=500.0))
+        .with_element(fr.Element(fr.Kind.MASS, 3, value=2.0, inertia=0.01))
+    )
+    frames["damped"] = damped
+    frames["damped zeta"] = replace(damped, zeta=0.02)
+    frames["proportional zeta"] = replace(fr.portal(2.0, 1.5, 2), zeta=0.03)
+    two = fr.simply_supported(2.0, 4).with_element(fr.Element(fr.Kind.DAMPER, 1, 3, value=300.0))
+    frames["damper between"] = two.with_element(fr.Element(fr.Kind.TORSION_DAMPER, 2, 4, value=5.0))
+    # a four-bar linkage of bars: one mechanism
+    frames["mechanism"] = fr.Frame(
+        (
+            fr.Node(0.0, 0.0, fr.Support.PINNED),
+            fr.Node(0.0, 1.0),
+            fr.Node(1.0, 1.0),
+            fr.Node(1.0, 0.0, fr.Support.PINNED),
+        ),
+        tuple(fr.Element(fr.Kind.BAR, i, i + 1) for i in range(3)),
+    )
+    # a mass on a massless node: a spring to ground, a spring and a damper in series through a node with no mass
+    frames["massless node"] = fr.Frame(
+        (fr.Node(0.0, 0.0, fr.Support.GUIDED_X), fr.Node(1.0, 0.0, fr.Support.GUIDED_X)),
+        (
+            fr.Element(fr.Kind.MASS, 0, value=1.5),
+            fr.Element(fr.Kind.SPRING, 0, None, value=1e4, anchor=(-0.5, 0.0)),
+            fr.Element(fr.Kind.SPRING, 0, 1, value=3e3),
+            fr.Element(fr.Kind.DAMPER, 1, None, value=20.0, anchor=(1.5, 0.0)),
+        ),
+    )
+    frames["torsion between"] = (
+        fr.Frame((fr.Node(0.0, 0.0, fr.Support.PINNED), fr.Node(1.0, 0.0, fr.Support.PINNED)))
+        .with_element(fr.Element(fr.Kind.MASS, 0, inertia=0.2))
+        .with_element(fr.Element(fr.Kind.MASS, 1, inertia=0.1))
+        .with_element(fr.Element(fr.Kind.TORSION_SPRING, 0, 1, value=100.0))
+        .with_element(fr.Element(fr.Kind.TORSION_SPRING, 0, None, value=50.0))
+    )
+    return frames
+
+
+def frame() -> dict:
+    """The Frame builder's model and forced response (`core/frame.py`, `core/frame_response.py`): each frame (its
+    plain form) with its matrices' traces, the first element's local matrices, its modes (Hz, the counts, the energy
+    shares, the first shapes), the member forces and the first member's curve under mode 1, Rayleigh's α and β, both
+    models' modes (ζ, the exact poles, MPC), the real roots and whether it's proportional, the FRF on a sample of the
+    grid and the three loads' responses, sampled; the frames that can't be solved, with why; and the editing."""
+    from vib_tutorial.core import frame as fr
+    from vib_tutorial.core import frame_response as frr
+
+    def c(z) -> dict:
+        """A complex series, parts under 1e-9 of its largest |z| written as 0 (an undamped FRF's imaginary part is
+        round-off, each BLAS's own)."""
+        z = np.asarray(z, dtype=complex)
+        floor = 1e-9 * float(np.abs(z).max(initial=0.0))
+        return {"re": _round_off(z.real, floor), "im": _round_off(z.imag, floor)}
+
+    cases: dict[str, Any] = {}
+    for name, f in _frames().items():
+        a = fr.assemble(f)
+        out: dict[str, Any] = {"frame": f}
+        out["traces"] = [float(np.trace(a.M)), float(np.trace(a.C)), float(np.trace(a.K))]
+        out["fixed"], out["unused"] = a.fixed, a.unused
+        part = fr.local(f, 0)
+        out["local"] = {"dofs": part.dofs, "k": part.k, "m": part.m, "T": part.T, "phi": part.phi}
+        m = fr.modes(f, a)
+        shown = min(m.hz.size, 6)
+        out["hz"] = _round_off(m.hz, 1e-9)
+        out["mechanisms"], out["condensed"] = m.mechanisms, m.condensed
+        energy = m.energy[:, :shown].copy()
+        energy[:, : m.mechanisms] = 0.0  # a mechanism's strain is round-off, its shares round-off over round-off
+        out["energy"] = _round_off(energy)
+        q = m.shapes[:, m.mechanisms]  # the first elastic mode
+        out["shapes"] = _round_off(m.shapes[:, m.mechanisms : m.mechanisms + 3], 1e-9)
+        out["forces"] = _round_off(fr.member_forces(a, q * 1e-3), 1e-6)
+        members = [k for k, e in enumerate(f.elements) if e.kind.member]
+        if members:
+            out["curve"] = fr.member_curve(f, members[0], q * 1e-3, 9)
+        out["rayleigh"] = frr.rayleigh(f.zeta, m.hz)
+        F = frr.formulations(f, a, m)
+        out["modes"] = [
+            {
+                "zeta": _round_off(d.zeta_conventional),
+                "hz_exact": d.hz_exact,
+                "zeta_exact": _round_off(d.zeta_exact, 1e-6),  # the eigensolver's round-off on a stiff A: ~1e-8
+                "mpc": None if d.measures is None else d.measures.mpc,
+            }
+            for d in F.modes[:shown]
+        ]
+        out["roots"], out["proportional"] = F.roots, F.proportional
+        out["states"] = [F.exact.size, F.conventional.size]
+        moving = [i for i in range(f.n_dof) if a.free[i] and not a.massless[i]]
+        across = [i for i in moving if i % 3 == 1]  # a v DOF where there's one, coupled to the others
+        dof = (across or moving)[0]
+        last = [i for i in moving if i % 3 == dof % 3][-1]
+        load = frr.Load(node=dof // 3, dof=dof % 3, size=50.0)
+        freqs = frr.frf_grid(m.hz)
+        out["load"], out["out"] = load, last
+        out["grid"] = [freqs.size, freqs[0], freqs[-1], freqs[::97]]
+        sample = np.array(plain(freqs[::37]), dtype=float)  # as written: an undamped FRF is steep by its modes
+        out["frf"] = {
+            "freqs": sample,
+            "exact": c(frr.frf(F.exact, sample, dof, last)),
+            "conventional": c(frr.frf(F.conventional, sample, dof, last)),
+        }
+        runs = {}
+        for kind in frr.LoadKind:
+            ld = replace(load, kind=kind, hz=float(m.hz[m.mechanisms] * 0.8))
+            t = frr.record(m.hz, ld)[:601]
+            ex, co = frr.response(F.exact, ld, t), frr.response(F.conventional, ld, t)
+            runs[kind.name] = {"t": [t[0], t[-1], t.size], "exact": ex[::100, last], "conventional": co[::100, last]}
+        out["responses"] = runs
+        cases[name] = out
+    errors = {}
+    loose = fr.Frame((fr.Node(0.0, 0.0, fr.Support.PINNED), fr.Node(1.0, 0.0))).with_element(
+        fr.Element(fr.Kind.SPRING, 0, 1, value=10.0)
+    )
+    # two massless nodes, each sprung to the ground, joined by a damper alone: C over them is singular
+    unresisted = fr.Frame(
+        (
+            fr.Node(0.0, 0.0, fr.Support.GUIDED_X),
+            fr.Node(1.0, 0.0, fr.Support.GUIDED_X),
+            fr.Node(2.0, 0.0, fr.Support.GUIDED_X),
+        )
+    )
+    for e in (
+        fr.Element(fr.Kind.MASS, 0, value=1.0),
+        fr.Element(fr.Kind.SPRING, 0, None, value=100.0, anchor=(-1.0, 0.0)),
+        fr.Element(fr.Kind.SPRING, 1, None, value=100.0, anchor=(0.0, 0.0)),
+        fr.Element(fr.Kind.SPRING, 2, None, value=100.0, anchor=(3.0, 0.0)),
+        fr.Element(fr.Kind.DAMPER, 1, 2, value=5.0),
+    ):
+        unresisted = unresisted.with_element(e)
+    for name, f in {
+        "no free": fr.Frame((fr.Node(0.0, 0.0, fr.Support.CLAMPED),)),
+        "no mass": loose,
+        "loose": fr.Frame((fr.Node(0.0, 0.0, fr.Support.PINNED), fr.Node(1.0, 0.0), fr.Node(2.0, 0.0)))
+        .with_element(fr.Element(fr.Kind.MASS, 1, value=1.0))
+        .with_element(fr.Element(fr.Kind.SPRING, 0, 1, value=10.0))
+        .with_element(fr.Element(fr.Kind.SPRING, 1, 2, value=10.0))
+        .with_element(fr.Element(fr.Kind.TORSION_DAMPER, 2, None, value=1.0)),
+        "unresisted": unresisted,
+    }.items():
+        try:
+            frr.formulations(f)
+            errors[name] = {"frame": f, "error": None}
+        except fr.FrameError as e:
+            errors[name] = {"frame": f, "error": str(e)}
+    p = fr.portal(2.0, 1.5, 1)
+    editing = {
+        "frame": p,
+        "divided": p.divide(1, 3),
+        "without node": p.divide(1, 3).without_node(4),
+        "node at": [p.node_at(2.0, 1.5), p.node_at(1.0, 1.0)],
+        "extent": fr.storeys(2).extent(),
+        "labels": [fr.dof_label(d) for d in (0, 4, 8, 11)],
+    }
+    return {"about": frame.__doc__, "cases": plain({"frames": cases, "errors": errors, "editing": editing})}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -5793,6 +5978,7 @@ FIXTURES = {
     "live_continuum": live_continuum,
     "continuum_views": continuum_views,
     "continuum_problems": continuum_problems,
+    "frame": frame,
 }
 
 
