@@ -1472,6 +1472,138 @@ def isolation() -> dict:
     }
 
 
+def isolation_views() -> dict:
+    """Vibration isolation's views (`view_models/isolation.py`): each trial's state and isolator; for each state, the
+    mounts' info, the steady readouts both ways, the design notes, the chart, a sweep's speeds, and the
+    Transmissibility and Floor force tabs from made-up points and turns, with and without the theory; then live
+    runs as the page makes them, the dwells landed on the Transmissibility tab and the turns built on the Floor
+    force tab."""
+    from vib_tutorial.core.isolation import Mount
+    from vib_tutorial.course import isolation_trials as it
+    from vib_tutorial.view_models import isolation as view
+    from vib_tutorial.view_models import live_isolation as li
+    from vib_tutorial.view_models.recorder import Point, Recorder
+
+    trials = [{"setup": plain(t), "isolator": plain(view.isolator(t))} for t in it.TRIALS]
+    states = {
+        "opening": view.IsolationTrial("", ""),
+        **{f"trial: {t.name}": t for t in it.TRIALS},
+        "undamped, slow": view.IsolationTrial("", "", zeta=0.0, rpm=300.0),
+        "two stages, the floor shaking": view.IsolationTrial(
+            "", "", mount=Mount.TWO_STAGE, shaking=li.FLOOR, rpm=900.0
+        ),
+    }
+
+    def made_up_points(state) -> list:
+        now = view.key(state)
+        other = replace(now, deflection=0.002)
+        fn = view.isolator(state).natural_hz
+        return [
+            Point(3.0 * fn, 0.11 + 0.01j, (now, li.MACHINE)),
+            Point(0.5 * fn, 1.3 - 0.2j, (now, li.MACHINE)),
+            Point(2.0 * fn, 0.33 + 0.0j, (now, li.FLOOR)),
+            Point(10.0, 0.7j, (other, li.MACHINE)),
+            Point(5.0, 2.0, (other, li.FLOOR)),
+        ]
+
+    rpm = np.array([200.0, 400.0, 420.0, 800.0, 1500.0])
+    peaks = np.array([10.0, 90.0, 111.0, 40.0, 23.0])
+    cases: dict[str, Any] = {}
+    for name, state in states.items():
+        iso = view.isolator(state)
+        points = made_up_points(state)
+        cases[name] = {
+            "inputs": {
+                "state": plain(state),
+                "points": plain([[p.freq_hz, p.response.real, p.response.imag, p.key[0], p.key[1]] for p in points]),
+                "rpm": plain(rpm),
+                "peaks": plain(peaks),
+            },
+            "outputs": plain(
+                {
+                    "mount_info": view.mount_info(iso),
+                    "steady_note": [view.steady_note(iso, T, s) for T in (0.09, 3.86) for s in (li.MACHINE, li.FLOOR)],
+                    "design_note": [view.design_note(iso, x) for x in (0.9, 0.5, 0.99, 1.0)],
+                    "chart": view.chart(iso),
+                    "sweep_speeds": list(view.sweep_speeds(state)),
+                    "t_view": [view.t_view(state, p, th) for p, th in ((points, False), (points, True), ([], False))],
+                    "force_view": [
+                        view.force_view(state, r, k, th)
+                        for r, k, th in ((rpm, peaks, False), (rpm, peaks, True), (np.empty(0), np.empty(0), True))
+                    ],
+                }
+            ),
+        }
+
+    scripts = {
+        "a dwell at speed, then softer mounts": (
+            view.IsolationTrial("", ""),
+            [300, ("set", {"deflection_mm": 8.0}), 300],
+        ),
+        "a run up, then the floor shaking": (
+            view.IsolationTrial("", "", tab=view.TAB_FORCE),
+            [("speed", 0.0, 0.0), 5, ("speed", 1500.0, 2.0), 200, ("shake", li.FLOOR), 300],
+        ),
+    }
+    for name, (state, script) in scripts.items():
+        live = li.LiveIsolation(view.isolator(state), state.shaking)
+        recorder = Recorder()
+        checkpoints = []
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    live.advance(1 / 60)
+                    m = li.dwell(live)
+                    if m is not None:
+                        recorder.land(m, (view.key(state), live.shaking))
+                n = live.record.size
+                t, y = live.record.t[:n], live.record.y[:n]
+                column = "floor" if live.shaking == li.MACHINE else "x"
+                r, k = li.by_speed(t, y[:, li.COL["speed"]], y[:, li.COL["phase"]], y[:, li.COL[column]])
+                checkpoints.append(
+                    plain(
+                        {
+                            "t": live.t,
+                            "landed": len(recorder.points),
+                            "t_view": view.t_view(state, recorder.points, True),
+                            "force_view": view.force_view(state, r, k, True),
+                        }
+                    )
+                )
+            elif step[0] == "set":
+                state = replace(state, **step[1])
+                live.set_isolator(view.isolator(state))
+            elif step[0] == "speed":
+                live.set_speed(step[1], step[2])
+                state = replace(state, rpm=step[1])
+            elif step[0] == "shake":
+                live.set_shaking(step[1])
+                state = replace(state, shaking=step[1])
+        cases[f"live: {name}"] = {
+            "inputs": {"state": plain(scripts[name][0]), "script": plain(script)},
+            "outputs": {"checkpoints": checkpoints},
+        }
+    return {
+        "about": "Vibration isolation's views, for native/models' isolation_views.",
+        "cases": cases,
+        "trials": trials,
+    }
+
+
+def isolation_problems() -> dict:
+    """Vibration isolation's practice problems (`course/isolation_trials.PROBLEMS`)."""
+    from vib_tutorial.course.isolation_trials import PROBLEMS
+    from vib_tutorial.view_models.isolation import IsolationTrial
+
+    def state(setup):
+        return IsolationTrial("", "", **setup)
+
+    return {
+        "about": "Vibration isolation's practice problems (course/isolation_trials.PROBLEMS)",
+        "cases": _problems(PROBLEMS, state),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -1485,6 +1617,8 @@ FIXTURES = {
     "pendulum_views": pendulum_views,
     "pendulum_problems": pendulum_problems,
     "isolation": isolation,
+    "isolation_views": isolation_views,
+    "isolation_problems": isolation_problems,
 }
 
 
