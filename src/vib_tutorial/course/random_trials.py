@@ -79,6 +79,16 @@ PEAKS_TIP = (
     "toward Gaussian for a broad one (many small wiggles, some below zero).</p>"
 )
 
+BAND_TIP = (
+    "<p>An edge of the input's band. Drag it to narrow or widen the band: the boxes follow, and the counting "
+    "starts again. Drag the top past the modes to see the mass line, or in round one mode to see Miles' equation "
+    "overestimate.</p>"
+)
+MILES_TIP = (
+    "<p>Each mode in the band as a single-degree-of-freedom system under the input at its frequency: its Q = 1/2ζ, "
+    "and the RMS Miles' equation gives it. Their SRSS is the Miles estimate.</p>"
+)
+
 
 def _trial(name: str, note: str, **changes) -> RandomState:
     return RandomState(name, note, **changes)
