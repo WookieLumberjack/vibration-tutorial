@@ -229,6 +229,27 @@ def frf_page() -> dict[str, Any]:
     }
 
 
+def mounts_page() -> dict[str, Any]:
+    from . import mounts_trials
+
+    return {
+        "about": "Rigid body on mounts' Things to try, tips and practice problems' names (course/mounts_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in mounts_trials.TRIALS],
+        "tips": mounts_trials.TIPS
+        | {
+            "view": mounts_trials.VIEW_TIP,
+            "table": mounts_trials.TABLE_TIP,
+            "strip": mounts_trials.STRIP_TIP,
+            "forces": mounts_trials.FORCES_TIP,
+            "frequencies": mounts_trials.FREQUENCIES_TIP,
+            "force_plot": mounts_trials.FORCE_TIP,
+            "centre": mounts_trials.CENTRE_TIP,
+        },
+        "problems": [_problem(p) for p in mounts_trials.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -241,6 +262,7 @@ PORTED = {
     "rigid_body_page.json": rigid_body_page,
     "sim_page.json": sim_page,
     "frf_page.json": frf_page,
+    "mounts_page.json": mounts_page,
 }  # the pages the port runs, by file
 
 

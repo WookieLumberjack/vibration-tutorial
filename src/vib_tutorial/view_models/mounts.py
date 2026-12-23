@@ -65,6 +65,7 @@ CURVE_POINTS = 61
 PEAK_SECONDS = 2.0  # the drawing's magnification fits the largest motion this recent
 SWING = 0.05  # m: the largest recent motion of a corner, as drawn
 MAX_MAGNIFICATION = 1e5
+ROUND_OFF = 1e-9  # a sum of forces or moments this small beside its terms is 0
 SPEEDS = np.geomspace(60.0, 12000.0, 400)  # rpm, the theory's on the Floor force tab
 
 
@@ -507,6 +508,12 @@ def free_body(live: LiveMounts, scale: ArrowScale | None = None) -> FreeBody3:
         rows.append(Force3("load", f"torque = {fmt(abs(T), 'N·m')}", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), "force"))
     total = np.sum([r.vector for r in rows], axis=0)
     moment = np.sum([np.cross(r.at, r.vector) for r in rows[:-1]], axis=0) + Q[3:]
+    # a sum that cancels is round-off (pitch let go, the disc spinning: 2×10⁻¹⁵ N of N), shown as the 0 it is
+    if np.linalg.norm(total) <= ROUND_OFF * sum(float(np.linalg.norm(r.vector)) for r in rows):
+        total = np.zeros(3)
+    moments = sum(float(np.linalg.norm(np.cross(r.at, r.vector))) for r in rows[:-1]) + float(np.linalg.norm(Q[3:]))
+    if np.linalg.norm(moment) <= ROUND_OFF * moments:
+        moment = np.zeros(3)
     net = Force3(
         "net",
         f"m a = {fmt(float(np.linalg.norm(total)), 'N')}",

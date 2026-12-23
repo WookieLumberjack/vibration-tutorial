@@ -21,6 +21,7 @@ pub const CURVE_POINTS: usize = 61;
 pub const PEAK_SECONDS: f64 = 2.0; // the drawing's magnification fits the largest motion this recent
 pub const SWING: f64 = 0.05; // m: the largest recent motion of a corner, as drawn
 pub const MAX_MAGNIFICATION: f64 = 1e5;
+pub const ROUND_OFF: f64 = 1e-9; // a sum of forces or moments this small beside its terms is 0
 
 fn empty() -> Curve {
     Curve::new(Vec::new(), Vec::new())
@@ -505,6 +506,18 @@ pub fn free_body(live: &LiveMounts, scale: Option<&mut ArrowScale>) -> FreeBody3
         for k in 0..3 {
             moment[k] += c[k];
         }
+    }
+    // a sum that cancels is round-off (pitch let go, the disc spinning: 2×10⁻¹⁵ N of N), shown as the 0 it is
+    if norm(&total) <= ROUND_OFF * rows.iter().map(|r| norm(&r.vector)).sum::<f64>() {
+        total = [0.0; 3];
+    }
+    let moments: f64 = rows[..rows.len() - 1]
+        .iter()
+        .map(|r| norm(&cross(r.at, r.vector)))
+        .sum::<f64>()
+        + norm(&q[3..6]);
+    if norm(&moment) <= ROUND_OFF * moments {
+        moment = [0.0; 3];
     }
     let net = Force3 {
         name: "net".into(),

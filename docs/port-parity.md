@@ -649,6 +649,70 @@ acceleration: off by 5.05 %, the singular values over 3.06 decades).
   - the decades its singular values span counted one that is round-off (2.8×10⁻¹⁷ for a displacement at the force's
     own mass): it now cuts at NumPy's rank tolerance.
 
+## Rigid body on mounts (`mounts_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (Level with the center
+of mass: six pure modes, Tilted to the focus: decoupled again, Run up through the modes, A tilted crank: the torque
+roll axis, The disc's spin: pitch and yaw split), on all 4 tabs, in Light, and in Dark for the first two. Past the
+boxes' names, the texts match: the modes table (7.96, 7.96, 8.47, 9.79, 15.9, 16.2 Hz as it opens; roll at 7.56 Hz
+once focused), the forces on the box (m a = 544 µN and I α = 2.21 N·m on the focused box; 116 N and 16.8 N·m on the
+run up at 2250 rpm), the readouts and the tabs' notes.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Box: Mass m, Length l, Width w, Height h, Center of mass ahead | the same | ported |
+| Mounts: Fore and aft, half s<sub>x</sub>; Either side, half s<sub>y</sub>; Below the center of mass d; Tilt toward the middle β; Stiffness along, k<sub>a</sub>; Across over along, ρ<sub>s</sub>; Damping ζ; the focus's note under them | the same (`mounts_views::focus_note`) | ported |
+| Disc: Load, Speed, Unbalance mₑe or Torque τ (the load's own), Axis tilt γ, Its inertia J<sub>p</sub>, Run up/down in; Run up and Run down, lit while the speed ramps, pressed again to hold it | the same (`controls::action_toggle`) | ported |
+| A box changed as it runs changes the box live, by `rigid_mounts.carry`'s rules, the change marked | the same (`LiveMounts::set_layout`, `set_drive`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| Speed (0.1× to 5×) and the clock with the rpm, ▲ or ▼ while it ramps | under the body, named "Playback speed" as the Python's | ported |
+
+### The box and its forces
+
+| Python | egui | Status |
+|---|---|---|
+| The box on its mounts in 3D, its motion magnified (× N under it): the floor, where it rests (dotted), the springs, the disc turning and its axis, the elastic center's cross, the torque roll axis for a torque; drag off the box to turn it, double-click to put it back | the same (`mounts_drawn::MountView`) | ported |
+| Pull the box and let go; the grips: the center of mass, the front mount's foot (depth and track) and top (tilt), the disc, the end of its axis, a corner (the mass) | the same, the values rounded as the boxes hold them | ported |
+| The forces on the box: their sizes in a column in their colors, the moment under them; the box's outline held still with each force's arrow where it acts, in the view's turn | the same (`mounts_drawn::forces_ui`) | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial, a pull, a row of the table or Run up starts it | the same | ported |
+| The six modes at the speed now: frequency, each coordinate's share of the energy, how hard the load drives it, the cells shaded; a click lets the box go in the mode; updated every 0.2 s as the speed moves; its note | the same, painted (`mounts_page::table_ui`) | ported |
+| Reset: from rest, the disc stopped, the points kept | the same | ported |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: twelve problems, two of them specs | the same (`practice.rs`) | ported |
+
+### Plots
+
+| Python | egui | Status |
+|---|---|---|
+| The translations (m) and the turns (rad) against time, 6 s, each change marked, the scrub | the same, their units SI-prefixed as pyqtgraph's | ported |
+| Frequencies: Against, Show the curves, Clear points; a point a mode each time the system changes (against the speed, as the spinning disc runs up), colored by its main coordinate, earlier ones faded; the value now, the focus's tilt | the same | ported |
+| Elastic center: the roll and pitch planes, square: the box, the mounts and their lines of action, the center of mass and each plane's elastic center; the note | the same | ported |
+| Floor force: each turn's largest force against the speed (krpm), all four mounts' and each one's, the unbalance's own dashed, the modes' speeds dotted, the theory on request; the note rewritten every 0.1 s as it runs | the same | ported |
+
+### Theory tab
+
+| Python | egui | Status |
+|---|---|---|
+| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's and trials combo's names**, and the boxes' (named after their labels), as on Pendulums; the
+  table's rows are buttons named "Let the box go in mode n".
+- **The Frequencies plot's name.** The Python's keeps the name it opened with ("… against The mounts' depth below the
+  center of mass (mm)") as Against changes; the egui's follows its axis.
+- **The strips' axes**: the Python's units-only labels aren't read by the check; the egui's are.
+- **The legends**: one column in the egui's, in the corner with least data under it, as on the other pages.
+- **Fixed in the Python on the way**: its free-body diagram printed a net force that cancels as round-off (m a =
+  2.36×10⁻⁶ nN with the box let go in pitch, the disc spinning); a sum below 10⁻⁹ of its terms now reads 0, in both.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

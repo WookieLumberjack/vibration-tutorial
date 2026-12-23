@@ -186,3 +186,20 @@ def test_the_disc_couples_pitch_and_yaw_and_splits_them():
     np.testing.assert_allclose(spun.frequencies[:3], still[:3], rtol=1e-9)  # x, y and roll don't feel it
     level = modes(layout.body, layout.mounts())
     assert [spun.name(i) for i in range(3)] == [level.name(i) for i in range(3)]
+
+
+def test_a_net_force_that_cancels_reads_zero_not_round_off():
+    """The box let go in pitch with the disc spinning: its mounts' forces cancel to round-off (2×10⁻¹⁵ N of N),
+    shown as 0."""
+    from vib_tutorial.course.mounts_trials import TRIALS
+    from vib_tutorial.view_models import mounts as view
+
+    trial = next(t for t in TRIALS if t.name.startswith("The disc's spin"))
+    live = LiveMounts(view.layout(trial), view.drive(trial))
+    assert trial.release is not None, "it lets the box go"
+    live.set_speed(trial.rpm)
+    live.release(trial.release, 0.005)
+    run(live, 2.0)
+    fb = view.free_body(live)
+    assert max(np.linalg.norm(f.vector) for f in fb.forces) > 1e-3
+    assert fb.net.label == "m a = 0 N" and fb.net.vector == (0.0, 0.0, 0.0)

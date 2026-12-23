@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Rigid body on mounts**' free-body diagram reads a net force or moment that cancels as 0, not round-off such as
+  2.36×10⁻⁶ nN (the box let go in pitch with the disc spinning).
 - **FRF matrix** opens its Forces tab on Tikhonov, its state's default, rather than the plain inverse; the decades
   G's singular values span leave out one that is round-off (H11's read 14.4, now 2.81).
 - **FRF matrix**'s *as few modes as will do* problem: a mode with a node in the cell holds 0 % of its static
