@@ -26,6 +26,7 @@ import scipy.linalg
 from .model import ChainSystem, state_space
 
 TWO_PI = 2.0 * np.pi
+RIGID_TOL = 1e-12  # an ω² below this times the largest is a rigid-body mode's
 COUPLING_TOL = 1e-12  # entries of Φ^T C Φ below this times its largest are round-off, not coupling
 
 
@@ -181,8 +182,15 @@ def mac_matrix(A: np.ndarray, B: np.ndarray) -> np.ndarray:
         return np.where(den > 0, num / den, 0.0)
 
 
+def largest(v: np.ndarray) -> int:
+    """The index of v's largest |entry|, the first of several within SIGN_TIE of it: argmax alone lets round-off
+    pick among tied entries (a symmetric shape's), which machines round differently."""
+    a = np.abs(v)
+    return int(np.argmax(a >= (1 - SIGN_TIE) * a.max())) if a.size else 0
+
+
 def _normalize_real(v: np.ndarray) -> np.ndarray:
-    return v / v[np.argmax(np.abs(v))]
+    return v / v[largest(v)]
 
 
 def modal_analysis(system: ChainSystem) -> ModalResult:
@@ -190,7 +198,9 @@ def modal_analysis(system: ChainSystem) -> ModalResult:
 
     # --- Undamped normal modes. eigh(K, M) returns M-orthonormal eigenvectors.
     w2, Phi = normal_modes(K, M)  # each shape's largest entry positive, like the peak-normalized shape
-    omegas = np.sqrt(np.clip(w2, 0.0, None))
+    # a rigid-body mode's ω² is round-off either side of 0, which machines round differently: it is 0
+    rigid = w2 <= RIGID_TOL * float(np.abs(w2).max()) if w2.size else w2 > 0
+    omegas = np.where(rigid, 0.0, np.sqrt(np.clip(w2, 0.0, None)))
     Cm = Phi.T @ C @ Phi
     # Round-off below this is no coupling: a rigid-body mode's C_rr is ~1e-31, not 0, and dividing the
     # off-diagonal's ~1e-16 by its root would call an exactly proportional free chain coupled.
@@ -262,7 +272,7 @@ def _state_space_modes(system: ChainSystem) -> list[ComplexMode]:
 
     out: list[ComplexMode] = []
     for li, v, oscillatory in groups:
-        v = v / v[np.argmax(np.abs(v[:n]))]  # largest displacement entry -> 1+0j
+        v = v / v[largest(v[:n])]  # largest displacement entry -> 1+0j
         k = len(out) + 1
         if oscillatory:
             # Store the partner as the exact conjugate so the pair is consistent.
@@ -296,7 +306,7 @@ def modal_coordinate_map(system: ChainSystem, result: ModalResult, complex_modes
     if not complex_modes:
         M = system.matrices()[0]
         Phi = np.column_stack([m.shape_mass_normalized for m in result.modes])
-        peak = Phi[np.argmax(np.abs(Phi), axis=0), np.arange(n)]
+        peak = np.array([Phi[largest(Phi[:, r]), r] for r in range(n)])
         P = np.zeros((2 * n, n))
         P[:n] = M @ Phi * peak
         return P

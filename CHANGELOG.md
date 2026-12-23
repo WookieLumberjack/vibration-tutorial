@@ -18,6 +18,8 @@ about monthly or when a group of pages is done, renames it to its version.
   - the tracker's settling time and band, and which tracker reads a fast critical right.
 - **A trial picked before you play keeps its prediction**, and its note shows in the Theory once seen.
 - **The notes export** has a KaTeX mode; every equation parses in it.
+- **Simulation & modal analysis**: a mode whose largest entries tie (the uniform chain's second) is scaled by
+  the first of them, so its sign is the same on every machine; a free chain's rigid-body mode reads 0 Hz.
 - **3D rigid body** and the **Gyroscope**: the equations at an instant write an entry that rounds to zero as
   0, not −0.00000, and a rotation's entries of 1 to the same places on every machine.
 - **State-space modes**: a real mode's shape on the Matrices tab reads 0° (or 180°) between the masses, not a

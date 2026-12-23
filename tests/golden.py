@@ -64,6 +64,11 @@ The cases:
   stick and slip; the double pendulum's positions, energies, matrices, free-body rows, damping and modes in both
   angles, accelerations, RK4 steps, momenta and speeds) and both live models scripted through plucks, live changes
   (the momenta kept), holds and resets: their records, books and energy balance.
+- `modal`: Simulation & modal analysis's core: for six chains (a graded one damped out of proportion, one with a
+  mode overdamped, one undamped, one with friction, a free one) the undamped and exact damped modes, coupling, both
+  modal coordinate maps, friction's decay, the FRF and transmissibility, modal energies, element forces, a pluck and
+  a drag; friction's describing-function responses; the exact modes against the approximation and two sweeps; pole
+  matching; and the presets.
 
 A record keeps every `EVERY`th row, and the floats 10 significant digits, to keep the fixtures small.
 
@@ -3254,6 +3259,197 @@ def equations_snapshot() -> dict:
     return {"about": "the equations at an instant written out (course/equations_snapshot.py)", "cases": plain(cases)}
 
 
+def _pairs(values) -> list:
+    """A complex array as [re, im] pairs (the last axis), so a part that is round-off is judged against the whole."""
+    a = np.asarray(values, dtype=complex)
+    return np.stack([a.real, a.imag], axis=-1).tolist()
+
+
+def _chains() -> dict:
+    """The chains `modal` holds the core to: the default, a graded chain damped out of proportion, one with a mode
+    overdamped, one undamped, one with friction, and a free one (its first spring 0)."""
+    from vib_tutorial.core import ChainSystem
+
+    return {
+        "uniform": ChainSystem.uniform(4),
+        "graded": ChainSystem(np.array([1.0, 2.0, 0.5]), np.array([500.0, 300.0, 800.0]), np.array([0.5, 8.0, 0.2])),
+        "overdamped": ChainSystem(np.array([1.0, 1.0]), np.array([400.0, 400.0]), np.array([1.0, 100.0])),
+        "undamped": ChainSystem(np.array([1.0, 1.5, 2.0]), np.array([300.0, 300.0, 300.0]), np.zeros(3)),
+        "friction": ChainSystem(np.array([1.0, 1.0, 1.0]), np.full(3, 400.0), np.full(3, 1.0), np.array([0.5, 0.0, 0.8]), 1.3),
+        "free": ChainSystem(np.array([1.0, 2.0]), np.array([0.0, 300.0]), np.array([0.0, 1.0])),
+    }  # fmt: skip
+
+
+def _modal_case(system, free: bool) -> dict:
+    from vib_tutorial.core.energy import modal_energies
+    from vib_tutorial.core.modal import (
+        frf,
+        friction_decay,
+        friction_zeta,
+        modal_analysis,
+        modal_coordinate_map,
+        transmissibility,
+    )
+    from vib_tutorial.core.model import drag_shape, element_forces, pluck_shape
+
+    r = modal_analysis(system)
+    n = system.n
+    rng = np.random.default_rng(7)
+    x, v = rng.normal(0.0, 0.01, n), rng.normal(0.0, 0.1, n)
+    freqs = np.geomspace(0.3, 15.0, 40)
+    case: dict[str, Any] = {
+        "modes": [
+            {
+                "omega_n": m.omega_n,
+                "shape": m.shape,
+                "mass_normalized": m.shape_mass_normalized,
+                "zeta_modal": m.zeta_modal,
+                "damped": None if m.damped is None else m.damped.index,
+            }
+            for m in r.modes
+        ],
+        "coupling": r.coupling,
+        "proportional": r.is_proportional,
+        "classical_map": modal_coordinate_map(system, r),
+        "friction_decay": friction_decay(system, r),
+        "friction_zeta": friction_zeta(system, r, 0.01),
+        "x": x,
+        "v": v,
+        "modal_energies": modal_energies(system, r, x, v),
+        "element_forces": list(element_forces(system, x, v)),
+        "pluck": pluck_shape(system, n - 1, 0.02),
+        "drag": drag_shape(system, x, 0, 0.03),
+        "freqs": freqs,
+        "frf": _pairs(frf(system, freqs, n - 1)),
+        "transmissibility": _pairs(transmissibility(system, freqs)),
+    }
+    if not free:  # a free chain's λ = 0 is defective: its eigenvectors and V⁻¹ are round-off's to pick
+        case["complex_modes"] = [
+            {
+                "index": m.index,
+                "eigenvalue": _pairs(m.eigenvalue),
+                "shape": _pairs(m.shape),
+                "state_vector": _pairs(m.state_vector),
+                "conjugate": m.conjugate,
+                "zeta": m.zeta,
+                "fd_hz": m.fd_hz,
+            }
+            for m in r.complex_modes
+        ]
+        case["overdamped_roots"] = r.overdamped_roots
+        case["complex_map"] = modal_coordinate_map(system, r, complex_modes=True)
+    return case
+
+
+def modal() -> dict:
+    """Simulation & modal analysis's core (`core/modal.py`, `describing.py`, `complex_modes.py`, `presets.py`, and
+    `model.py`'s shapes and forces): for each of `_chains`, the undamped modes, the state-space modes, their coupling,
+    both modal coordinate maps, friction's decay, the FRF and transmissibility, the modal energies, the element
+    forces, a pluck and a drag; friction's describing-function responses; two sweeps (a damper, a spring) and the
+    comparison of the exact modes with the approximation; pole matching; and the presets."""
+    from vib_tutorial.core.complex_modes import Parameter, compare, match_poles, sweep, sweep_values
+    from vib_tutorial.core.describing import friction_frf, friction_transmissibility
+    from vib_tutorial.core.identification import complexity
+    from vib_tutorial.core.modal import log_decrement, mac, modal_analysis
+    from vib_tutorial.core.presets import den_hartog, modal_mass, presets, without_absorber
+
+    chains = _chains()
+    out: dict[str, Any] = {
+        "chains": {
+            name: {
+                "masses": s.masses,
+                "stiffness": s.stiffness,
+                "damping": s.damping,
+                "friction": s.friction,
+                "static_ratio": s.static_ratio,
+                **_modal_case(s, name == "free"),
+            }
+            for name, s in chains.items()
+        }
+    }
+    assert out["chains"]["overdamped"]["overdamped_roots"], "a mode overdamped"
+    freqs = np.geomspace(0.3, 15.0, 40)
+    fr = chains["friction"]
+    out["describing"] = {}
+    for amplitude in (2.0, 6.0):
+        for name, resp in (
+            ("frf", friction_frf(fr, freqs, 2, amplitude)),
+            ("transmissibility", friction_transmissibility(fr, freqs, amplitude * 0.005)),
+        ):
+            out["describing"][f"{name} {amplitude}"] = {
+                "X": _pairs(resp.X), "stuck": resp.stuck.tolist(), "converged": resp.converged.tolist()
+            }  # fmt: skip
+    graded = chains["graded"]
+    out["compare"] = [
+        {
+            "index": c.index,
+            "fn_hz": c.fn_hz,
+            "zeta_approx": c.zeta_approx,
+            "approx": _pairs(c.approx),
+            "exact": None if c.exact is None else _pairs(c.exact),
+            "mac": c.mac,
+            "mpc": None if c.measures is None else c.measures.mpc,
+            "mpd": None if c.measures is None else c.measures.mpd,
+        }
+        for s in (graded, chains["overdamped"])
+        for c in compare(s, modal_analysis(s))
+    ]
+    out["sweeps"] = {}
+    for label, parameter, element, points in (
+        ("damper", Parameter.DAMPER, 1, 161),
+        ("spring", Parameter.SPRING, 0, 21),
+    ):
+        values = sweep_values(graded, parameter, element, points)
+        sw = sweep(graded, parameter, element, values)
+        out["sweeps"][label] = {
+            "values": sw.values,
+            "poles": _pairs(sw.poles),
+            "roots": [list(r) for r in sw.roots],
+            "fn": sw.fn,
+            "zeta_exact": sw.zeta_exact,
+            "zeta_approx": sw.zeta_approx,
+            "mpc": sw.mpc,
+            "mpd": sw.mpd,
+            "peaks": [list(sw.peak(k)) for k in range(graded.n)],
+        }
+    poles = np.array([-1 + 10j, -0.5 + 31j, -3 + 20j])
+    reference = np.array([-0.4 + 30j, -1.2 + 9j, -2 + 21j, -9 + 50j])
+    out["match_poles"] = [
+        [r.tolist() for r in match_poles(poles, reference)],
+        [r.tolist() for r in match_poles(reference, poles)],
+    ]
+    shape = np.array([1.0, 0.4 - 0.2j, -0.7 + 0.05j, 0.1j])
+    c = complexity(shape)
+    out["complexity"] = {"shape": _pairs(shape), "mpc": c.mpc, "mpd": c.mpd, "angle": c.angle}
+    out["mac"] = mac(shape, np.array([0.9, 0.5, -0.6, 0.0]))
+    out["log_decrement"] = [log_decrement(z) for z in (0.0, 0.02, 0.5, 1.0, 1.5, -0.1)]
+    out["den_hartog"] = [list(den_hartog(mu)) for mu in (0.01, 0.05, 0.2)]
+    out["modal_mass"] = [modal_mass(chains["uniform"], r, 3) for r in range(4)]
+    out["presets"] = []
+    for p in presets():
+        less = without_absorber(p.system)
+        out["presets"].append(
+            {
+                "name": p.name,
+                "summary": p.summary,
+                "masses": p.system.masses,
+                "stiffness": p.system.stiffness,
+                "damping": p.system.damping,
+                "force": {
+                    "target": p.force.target,
+                    "kind": p.force.kind.name,
+                    "amplitude": p.force.amplitude,
+                    "freq_hz": p.force.freq_hz,
+                    "base": p.force.base,
+                    "base_amplitude": p.force.base_amplitude,
+                },
+                "absorber": p.absorber,
+                "without": None if less is None else less.masses,
+            }
+        )
+    return {"about": "the chain's modal analysis, friction's FRF, sweeps and presets (#689 step 3)", **plain(out)}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -3285,6 +3481,7 @@ FIXTURES = {
     "rigid_body_views": rigid_body_views,
     "rigid_body_problems": rigid_body_problems,
     "equations_snapshot": equations_snapshot,
+    "modal": modal,
 }
 
 
