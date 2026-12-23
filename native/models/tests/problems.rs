@@ -26,6 +26,8 @@ use vib_models::mounts_trials::{self, MountsTrial};
 use vib_models::pendulum::Kind;
 use vib_models::pendulum_trials::PendulumTrial;
 use vib_models::practice::{Drawn, Problem, Question, Replay, Response, Verdict, check};
+use vib_models::random_vibration::{Input, Quantity};
+use vib_models::random_views::RandomState;
 use vib_models::rigid_body_trials::RigidTrial;
 use vib_models::sdof::SdofTrial;
 use vib_models::signals::Window;
@@ -345,6 +347,25 @@ fn signals_plain(t: &SignalsState) -> Value {
     })
 }
 
+fn random_plain(t: &RandomState) -> Value {
+    let kind = match t.kind {
+        Input::ForceOne => "FORCE_ONE",
+        Input::ForceAll => "FORCE_ALL",
+        Input::Base => "BASE",
+    };
+    let quantity = match t.quantity {
+        Quantity::Displacement => "DISPLACEMENT",
+        Quantity::Acceleration => "ACCELERATION",
+        Quantity::Spring => "SPRING",
+    };
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "kind": kind, "level": t.level,
+        "f_lo": t.f_lo, "f_hi": t.f_hi, "mass": t.mass, "quantity": quantity, "index": t.index, "block": t.block,
+        "stretch": t.stretch, "speed": t.speed, "tab": t.tab, "band": t.band.map(|(a, b)| vec![a, b]),
+        "block_scale": t.block_scale, "settled": t.settled,
+    })
+}
+
 fn mounts_plain(t: &MountsTrial) -> Value {
     let start = |s: Option<mounts_trials::Start>| match s {
         None => Value::Null,
@@ -504,6 +525,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "signals_problems",
         signals_plain,
     );
+    asks_and_marks(&vib_models::random_problems::PROBLEMS, "random_problems", random_plain);
 }
 
 #[test]
@@ -526,6 +548,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::continuum_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::frame_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::signals_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::random_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

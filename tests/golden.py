@@ -6979,6 +6979,143 @@ def live_random() -> dict:
     return plain({"scripts": scripts})
 
 
+def random_views() -> dict:
+    """Random vibration's views (`view_models/random_vibration.py`): for each state (the opening, every trial, a force
+    on m2 read at spring 3, a chain of its own, a ten-second stretch) on the default chain, what `resolve` leaves it,
+    then its run at two checkpoints of the page's 60 frames a second at the state's speed (early, 6 frames; late,
+    240), the knots silenced from a state set by hand (the port's knots are its own): the info, the analyzer's note,
+    the drawn chain, the time trace, the running RMS, the PSD and the input's, the statistics, Miles' table and the
+    readout; and the opening's run changed to a trial as it runs. A long curve keeps every kth point."""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core.random_vibration import Input, Quantity
+    from vib_tutorial.course.random_trials import TRIALS
+    from vib_tutorial.view_models import random_vibration as view
+    from vib_tutorial.view_models.random_vibration import RandomState
+
+    frame, early, late = 1 / 60, 6, 240
+
+    def thin(c) -> dict:
+        n = len(c.x)
+        k = max(1, n // 40)
+        y = np.asarray(c.y, dtype=float)
+        top = float(np.max(np.abs(y))) if n else 0.0
+        return {"n": n, "x": np.asarray(c.x)[::k], "y": _round_off(y[::k], 1e-9 * top)}
+
+    def views(run) -> dict:
+        cv = view.chain_view(run)
+        tv = view.time_view(run)
+        rv = view.rms_view(run)
+        pv = view.psd_view(run)
+        iv = view.input_view(run)
+        sv = view.statistics_view(run)
+        mv = view.miles_view(run)
+        return {
+            "t": run.t,
+            "info": view.info(run),
+            "analyzer_note": view.analyzer_note(run),
+            "chain": {
+                "x": cv.x,
+                "ground": cv.ground,
+                "peak": cv.peak,
+                "force": cv.force,
+                "target": cv.target,
+                "force_scale": cv.force_scale,
+            },
+            "time": {
+                "response": thin(tv.response),
+                "sigma": tv.sigma,
+                "span": tv.span,
+                "marks": tv.marks,
+                "label": tv.label,
+                "units": tv.units,
+            },
+            "rms": {
+                "run": thin(rv.run),
+                "exact": rv.exact,
+                "upper": thin(rv.upper),
+                "lower": thin(rv.lower),
+                "span": rv.span,
+            },
+            "psd": {
+                "estimate": thin(pv.estimate),
+                "exact": thin(pv.exact),
+                "modes": pv.modes,
+                "cumulative_exact": thin(pv.cumulative_exact),
+                "cumulative_estimate": thin(pv.cumulative_estimate),
+                "miles": pv.miles,
+                "run": pv.run,
+                "x_range": pv.x_range,
+                "units": pv.units,
+                "note": pv.note,
+            },
+            "input": {"psd": thin(iv.psd), "band": iv.band, "units": iv.units},
+            "statistics": {
+                "histogram": thin(sv.histogram),
+                "gaussian": thin(sv.gaussian),
+                "peaks": thin(sv.peaks),
+                "rice": thin(sv.rice),
+                "alpha": sv.alpha,
+                "rows": [list(r) for r in sv.rows],
+                "largest": sv.largest,
+            },
+            "miles": {"rows": [list(r) for r in mv.rows], "note": mv.note},
+            "readout": view.readout(run),
+        }
+
+    def quiet_run(st: RandomState):
+        run = view.live(replace(st, settled=False))
+        run.knots.rms = 0.0
+        n = run.n
+        run.x[:n] = [0.01 * (i + 1) * (-1) ** i for i in range(n)]
+        run.x[n : 2 * n] = [0.05 * (-1) ** i for i in range(n)]
+        return run
+
+    def frames(run, count: int, speed: float) -> None:
+        for _ in range(count):
+            run.advance(frame * speed)
+
+    chain = ChainSystem.uniform(4)
+    states = {
+        "opening": RandomState("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in TRIALS},
+        "a force on m2, spring 3": RandomState("", "", kind=Input.FORCE_ONE, mass=1, quantity=Quantity.SPRING, index=2),
+        "a chain of its own": RandomState(
+            "", "", masses=(1.0, 2.0, 0.5), springs=(500.0, 300.0, 800.0), dampers=(0.5, 8.0, 0.2), level=0.02
+        ),
+        "a ten-second stretch": RandomState("", "", stretch=10.0, speed=20.0, tab=view.TAB_STATISTICS),
+    }
+    cases: dict[str, Any] = {}
+    for name, st in states.items():
+        system = st.chain() or chain
+        resolved = view.resolve(st, system)
+        run = quiet_run(resolved)
+        out: dict[str, Any] = {"state": plain(st), "resolved": plain(resolved), "views": []}
+        frames(run, early, st.speed)
+        out["views"].append(views(run))
+        frames(run, late - early, st.speed)
+        out["views"].append(views(run))
+        cases[name] = out
+    opening = view.resolve(RandomState("", ""), chain)
+    run = quiet_run(opening)
+    frames(run, 60, 1.0)
+    target = view.resolve(next(t for t in TRIALS if t.name == "Forces on every mass"), chain)
+    view.configure(run, target)
+    run.knots.rms = 0.0
+    frames(run, 60, 1.0)
+    cases["the opening, then forces on every mass"] = {"target": plain(target), "views": [views(run)]}
+    return plain({"chain": {"masses": chain.masses, "stiffness": chain.stiffness, "damping": chain.damping},
+                  "frame": frame, "early": early, "late": late, "cases": cases})  # fmt: skip
+
+
+def random_problems() -> dict:
+    """Random vibration's practice problems (`course/random_trials.PROBLEMS`)."""
+    from vib_tutorial.course.random_trials import PROBLEMS
+    from vib_tutorial.view_models.random_vibration import RandomState
+
+    return {"about": "Random vibration's practice problems (course/random_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: RandomState("", "", **setup))}  # fmt: skip
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -7044,6 +7181,8 @@ FIXTURES = {
     "noise": noise,
     "random_vibration": random_vibration,
     "live_random": live_random,
+    "random_views": random_views,
+    "random_problems": random_problems,
 }
 
 
