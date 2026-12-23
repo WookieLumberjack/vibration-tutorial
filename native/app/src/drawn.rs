@@ -58,6 +58,9 @@ pub enum Did {
 pub struct BodyView {
     pub gain: f64, // display units a meter
     pub hand: Option<Hand>,
+    pub gone: bool, // the mass, its spring and damper not drawn (a run that blew up): the ghost only
+    pub name: &'static str, // for a screen reader
+    pub tip: Option<String>, // in place of BODY_TIP
     side: f64,
     centre: f64,
     labels: [String; 3], // m, k, the damper
@@ -68,6 +71,9 @@ impl Default for BodyView {
         Self {
             gain: PLUCK_GAIN,
             hand: None,
+            gone: false,
+            name: "The mass on its spring and damper, moving",
+            tip: None,
             side: SIDE,
             centre: REST_X,
             labels: Default::default(),
@@ -155,14 +161,14 @@ impl BodyView {
     /// The body at `x` (m), the ghost at `ghost`, in `rect`; what the hand did.
     pub fn ui(&mut self, ui: &mut egui::Ui, height: f32, x: f64, ghost: Option<f64>, paint: &Paint) -> Vec<Did> {
         let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click_and_drag());
+        let tip = self.tip.clone().unwrap_or_else(|| BODY_TIP.to_string());
         let response = response.on_hover_ui(|ui| {
             ui.set_max_width(320.0);
-            crate::rich::label(ui, BODY_TIP, false);
+            crate::rich::label(ui, &tip, false);
         });
         // named for a screen reader as the Python's view
-        response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::Role::Image, true, "The mass on its spring and damper, moving")
-        });
+        let name = self.name;
+        response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, name));
         let (x0, y0, x1, y1) = VIEW;
         let scale = (rect.width() as f64 / (x1 - x0)).min(rect.height() as f64 / (y1 - y0));
         let mid = rect.center();
@@ -172,6 +178,7 @@ impl BodyView {
 
         let mut did = Vec::new();
         if response.drag_started()
+            && !self.gone
             && let Some(p) = response.interact_pointer_pos()
         {
             let at = from(p);
@@ -220,12 +227,14 @@ impl BodyView {
             line(&[(0.0, y), (-0.1, y - 0.1)], structure);
         }
         line(&[(REST_X, -0.62), (REST_X, -0.52)], Stroke::new(1.0, paint.grey));
-        self.centre = REST_X + self.gain * x;
+        self.centre = REST_X + self.gain * if self.gone { ghost.unwrap_or(0.0) } else { x };
         let s = self.side;
         let left = self.centre - s / 2.0;
-        line(&zigzag(0.0, left, SPRING_Y), structure);
-        for part in dashpot(0.0, left, DAMPER_Y, REST_X - SIDE / 2.0) {
-            line(&part, structure);
+        if !self.gone {
+            line(&zigzag(0.0, left, SPRING_Y), structure);
+            for part in dashpot(0.0, left, DAMPER_Y, REST_X - SIDE / 2.0) {
+                line(&part, structure);
+            }
         }
         let font = FontId::proportional(crate::look::TEXT_PX);
         if let Some(g) = ghost {
@@ -246,6 +255,10 @@ impl BodyView {
             painter.extend(dash);
         }
         let block = Rect::from_two_pos(to((left, s / 2.0)), to((left + s, -s / 2.0)));
+        if self.gone {
+            self.scale_bar(&painter, &to, &font, paint);
+            return did;
+        }
         painter.rect(
             block,
             0.0,
@@ -278,11 +291,25 @@ impl BodyView {
         for (_, spot) in self.grip_spots() {
             painter.circle(to(spot), r, paint.background, Stroke::new(2.0, paint.strong));
         }
-        line(&[(0.0, -0.68), (SWING, -0.68)], Stroke::new(2.0, paint.grey));
+        self.scale_bar(&painter, &to, &font, paint);
+        did
+    }
+
+    /// The bar a swing of SWING display units fills, and what it is in meters.
+    fn scale_bar(&self, painter: &egui::Painter, to: &dyn Fn((f64, f64)) -> Pos2, font: &FontId, paint: &Paint) {
+        painter.add(Shape::line(
+            vec![to((0.0, -0.68)), to((SWING, -0.68))],
+            Stroke::new(2.0, paint.grey),
+        ));
         let bar = format!("= {}", fmt_with(SWING / self.gain, "m", 3, "", "µ", false));
         crate::shown::record("label", &bar);
-        painter.text(to((SWING + 0.05, -0.68)), Align2::LEFT_CENTER, bar, font, paint.muted);
-        did
+        painter.text(
+            to((SWING + 0.05, -0.68)),
+            Align2::LEFT_CENTER,
+            bar,
+            font.clone(),
+            paint.muted,
+        );
     }
 
     /// The display-unit point `at` on the screen, for a body drawn in `rect` (tests).

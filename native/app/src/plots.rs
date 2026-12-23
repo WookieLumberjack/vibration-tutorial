@@ -1043,3 +1043,34 @@ mod tests {
         assert_eq!(clipped(Pos2::new(-10.0, 50.0), Pos2::new(-5.0, 60.0), &frame), None);
     }
 }
+
+/// One axis following its data's span with `HEADROOM` round it, but moved only when the data passes the range or
+/// shrinks to under `SHRINK` of it: the Python's `plots.SteadyRange` (an axis refitted every frame jitters).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SteadyRange {
+    pub shown: Option<(f64, f64)>,
+}
+
+impl SteadyRange {
+    pub const HEADROOM: f64 = 1.15;
+    pub const SHRINK: f64 = 0.5;
+
+    /// The data now spans lo to hi; the range shown after it.
+    pub fn fit(&mut self, lo: f64, hi: f64) -> Option<(f64, f64)> {
+        if lo.is_finite() && hi.is_finite() && hi - lo > 0.0 {
+            let inside = self
+                .shown
+                .is_some_and(|(a, b)| a <= lo && hi <= b && hi - lo >= Self::SHRINK * (b - a));
+            if !inside {
+                let (mid, half) = ((lo + hi) / 2.0, (hi - lo) / 2.0 * Self::HEADROOM);
+                self.shown = Some((mid - half, mid + half));
+            }
+        }
+        self.shown
+    }
+
+    /// Fit afresh at the next `fit`.
+    pub fn reset(&mut self) {
+        self.shown = None;
+    }
+}
