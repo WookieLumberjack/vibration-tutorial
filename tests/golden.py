@@ -7116,6 +7116,84 @@ def random_problems() -> dict:
             "cases": _problems(PROBLEMS, lambda setup: RandomState("", "", **setup))}  # fmt: skip
 
 
+def gyroscope_problems() -> dict:
+    """The Gyroscope's practice problems (`course/gyroscope_trials.PROBLEMS`)."""
+    from vib_tutorial.course.gyroscope_trials import PROBLEMS, GyroTrial
+
+    return {"about": "The Gyroscope's practice problems (course/gyroscope_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: GyroTrial("", "", **setup))}  # fmt: skip
+
+
+def gyroscope_views() -> dict:
+    """`view_models/gyroscope.py`: each trial's top let go live (`LiveTop`) and run in quarter seconds, its
+    precession offered each one; then its texts, the readout, the path from above, the potential (or E_λ), the
+    log's points and the steady rates beside them, and the free-body diagram (unscaled). Then the first trial
+    pushed and spun on the rim: the push's torque, the rim's, and the diagram with the hand on it. Curves keep
+    every `every`-th point and the last."""
+    from vib_tutorial.course.gyroscope_trials import TRIALS, Setting
+    from vib_tutorial.view_models import gyroscope as view
+    from vib_tutorial.view_models.live_top import AXIS, COL, MOMENTUM, LiveTop
+
+    def views(live, log, trial):
+        row = live.last()
+        if live.on_table:
+            pv = view.table_potential_view(live.table, float(row[COL["jellett"]]), row[AXIS], float(row[COL["energy"]]))
+        else:
+            pv = view.potential_view(live.motion.top, row[MOMENTUM], row[AXIS], float(row[COL["energy"]]))
+        path = view.path_view(live)
+        tilt = math.degrees(math.acos(max(-1.0, min(1.0, float(row[AXIS][2])))))
+        most = max([abs(p.spin) for p in log.points] + [abs(trial.spin_rpm), 100.0]) * 2.0
+        prec = view.precession_view(live.motion.top, tilt, log.points, most)
+        body = view.free_body(live)
+        return {
+            "t": live.t,
+            "readout": view.readout(live),
+            "path": {"x": _thin(path.x, 25), "y": _thin(path.y, 25), "now": path.now, "track": path.track,
+                     "size": len(path.x)},
+            "potential": {"theta": _thin(pv.theta, 12), "U": _thin(pv.U, 12), "level": pv.level, "now": pv.now,
+                          "turns": pv.turns},
+            "points": [vars(p) for p in log.points],
+            "precession": {"tilt": tilt, "most": most, "spin": _thin(prec.spin, 10), "slow": _thin(prec.slow, 10),
+                           "fast": _thin(prec.fast, 10)},
+            "free_body": body,
+        }  # fmt: skip
+
+    cases = {}
+    for trial in TRIALS:
+        live, log = LiveTop(trial.motion, trial.round_top), view.PrecessionLog()
+        seconds = 4.0 if trial.setting is Setting.CUP else 1.5
+        offers = []
+        while live.t < seconds - 1e-9:
+            live.advance(0.25)
+            offers.append(log.offer(live, live.motion.top.polar))
+        cases[trial.name] = {
+            "state": trial,
+            "seconds": seconds,
+            "info": view.info(trial.top),
+            "table_info": None if trial.round_top is None else view.table_info(trial.round_top),
+            "launch_info": view.launch_info(trial.motion, trial.launch),
+            "offered": [o is not None for o in offers],
+            "views": views(live, log, trial),
+        }
+    trial = TRIALS[0]
+    live, log = LiveTop(trial.motion), view.PrecessionLog()
+    live.advance(0.5)
+    reach = 0.05
+    at = live.last()[AXIS] * reach
+    torque = view.push_torque(view.live_mass(live), reach, at, np.array([0.0, 0.01, 0.0]))
+    live.push(torque)
+    live.advance(0.02)
+    pushed = view.free_body(live)
+    rim = view.rim_torque(live.motion.top.polar, live.motion.spin, 1)
+    live.spin(rim)
+    live.advance(0.25)
+    hand = {"at": at, "torque": torque, "pushed": pushed, "rim": rim, "spun": views(live, log, trial),
+            "about": view.push_torque(0.3, 0.04, np.array([0.01, 0.0, 0.04]), np.array([0.0, 0.02, 0.0]),
+                                      np.array([0.0, 0.0, 0.02])),
+            "against": view.rim_torque(4e-4, -10.0, -1)}  # fmt: skip
+    return plain({"cases": cases, "hand": hand})
+
+
 def _thin(rows: np.ndarray, every: int) -> np.ndarray:
     """Every `every`-th row, and the last."""
     if len(rows) == 0:
@@ -7563,6 +7641,8 @@ FIXTURES = {
     "gyroscope": gyroscope,
     "sliding_top": sliding_top,
     "live_top": live_top,
+    "gyroscope_views": gyroscope_views,
+    "gyroscope_problems": gyroscope_problems,
 }
 
 

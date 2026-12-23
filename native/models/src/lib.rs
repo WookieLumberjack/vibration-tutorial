@@ -96,6 +96,8 @@ pub mod frf_problems;
 pub mod frf_views;
 pub mod grips;
 pub mod gyroscope;
+pub mod gyroscope_problems;
+pub mod gyroscope_views;
 pub mod integration;
 pub mod integration_problems;
 pub mod integration_views;

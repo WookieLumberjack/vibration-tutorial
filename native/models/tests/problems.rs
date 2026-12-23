@@ -17,6 +17,8 @@ use vib_models::forcing_trials::{self, ForcingTrial};
 use vib_models::frame::Frame;
 use vib_models::frame_views::FrameState;
 use vib_models::frf_views::FrfTrial;
+use vib_models::gyroscope::{Launch, Shape};
+use vib_models::gyroscope_views::{GyroState, Setting};
 use vib_models::integration_views::IntegrationTrial;
 use vib_models::isolation_trials::{IsolationTrial, Start};
 use vib_models::live_isolation::Shaking;
@@ -366,6 +368,31 @@ fn random_plain(t: &RandomState) -> Value {
     })
 }
 
+fn gyro_plain(t: &GyroState) -> Value {
+    let launch = match t.launch {
+        Launch::Rest => "REST",
+        Launch::Slow => "SLOW",
+        Launch::Fast => "FAST",
+        Launch::Set => "SET",
+    };
+    let setting = match t.setting {
+        Setting::Cup => "CUP",
+        Setting::Table => "TABLE",
+        Setting::Tippe => "TIPPE",
+    };
+    let shape = match t.shape {
+        Shape::Disc => "DISC",
+        Shape::Square => "SQUARE",
+        Shape::Rectangle => "RECTANGLE",
+    };
+    json!({
+        "mass": t.mass, "radius": t.radius, "height": t.height, "gravity": t.gravity, "spin_rpm": t.spin_rpm,
+        "tilt": t.tilt, "launch": launch, "precession": t.precession, "playback": t.playback, "tab": t.tab,
+        "setting": setting, "tip_radius": t.tip_radius, "friction": t.friction, "low": t.low, "ratio": t.ratio,
+        "shape": shape, "breadth": t.breadth,
+    })
+}
+
 fn mounts_plain(t: &MountsTrial) -> Value {
     let start = |s: Option<mounts_trials::Start>| match s {
         None => Value::Null,
@@ -526,6 +553,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         signals_plain,
     );
     asks_and_marks(&vib_models::random_problems::PROBLEMS, "random_problems", random_plain);
+    asks_and_marks(
+        &vib_models::gyroscope_problems::PROBLEMS,
+        "gyroscope_problems",
+        gyro_plain,
+    );
 }
 
 #[test]
@@ -549,6 +581,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::frame_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::signals_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::random_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::gyroscope_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
