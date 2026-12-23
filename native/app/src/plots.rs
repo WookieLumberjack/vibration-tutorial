@@ -39,6 +39,7 @@ pub struct Still<'a> {
     legend_first: usize, // the corner a legend starts in (`CORNERS`), as the Python's offset puts it
     y_ticks: Option<Vec<f64>>,
     x_prefixed: bool,
+    y_prefixed: bool,
     x_names: Option<Vec<String>>, // the x axis ticked by name at 0, 1, 2… (a bar chart's)
 }
 
@@ -70,6 +71,7 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         legend_first: 0,
         y_ticks: None,
         x_prefixed: true,
+        y_prefixed: true,
         x_names: None,
     }
 }
@@ -105,6 +107,12 @@ impl<'a> Still<'a> {
     /// do, not 1 krpm).
     pub fn x_unprefixed(mut self) -> Self {
         self.x_prefixed = false;
+        self
+    }
+
+    /// Its y axis in its unit as written, with no SI prefix (a plane in mm stays in mm, zoomed in or not).
+    pub fn y_unprefixed(mut self) -> Self {
+        self.y_prefixed = false;
         self
     }
 
@@ -156,7 +164,7 @@ impl<'a> Still<'a> {
             None => {}
         }
         let x = axis_label(&self.x_label, self.logs.0 || !self.x_prefixed, range(0));
-        let y = axis_label(&self.y_label, self.logs.1, range(1));
+        let y = axis_label(&self.y_label, self.logs.1 || !self.y_prefixed, range(1));
         crate::shown::record("axis", &x.0);
         crate::shown::record("axis", &y.0);
         // which ticks are labeled is pyqtgraph's rule, decided by the spacer (egui_plot's own fade and spacing off)

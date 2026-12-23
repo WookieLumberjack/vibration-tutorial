@@ -192,6 +192,14 @@ fn ask_deriving(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_state(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::state_space_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no State-space modes problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_bases(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::bases_problems::PROBLEMS
         .iter()
@@ -209,6 +217,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "forcing_page" => Some((infos(crate::forcing_page::DATA), ask_forcing as AskFn)),
         "deriving_page" => Some((infos(crate::deriving_page::DATA), ask_deriving as AskFn)),
         "bases_page" => Some((infos(crate::bases_page::DATA), ask_bases as AskFn)),
+        "state_page" => Some((infos(crate::state_page::DATA), ask_state as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

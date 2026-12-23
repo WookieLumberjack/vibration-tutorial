@@ -415,6 +415,64 @@ tab's note, and the energy books.
   in the plane's weighted units, so a pull there lands the mass off the pointer by √(m/m̄); the egui takes the mass
   where it's dragged.
 
+## State-space modes (`state_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and six Things to try (Each mass's own
+coordinates, The dampers couple the modes of M and K, One state-space mode alone, Heavier dampers: complex shapes, Find
+A's modes by hand, Mode 2 overdamped), on all 3 tabs, in Light, and in Dark for the first two. Past the run bar's and
+boxes' names and the matrices (as on Coordinates & bases), the texts match: the masses' labels, the start notes
+(State-space mode 1: x = (11.7, 30) mm, ẋ = (−47, −18.7) mm/s), the readouts (the pairs' sizes 0.358 and 0.975 mm
+at 3 s), the plane's note (the masses 6.7° out of step at most), the shapes' notes and columns (m₂/m₁ = 2.69 at 0°;
+λ = −1.07 + 15.2i /s), the modes (2.421 and 3.619 Hz, ζ = 2.35 and 5.02 %), the Matrices tab's steps and the Sizes
+tab's note.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Two masses: Mass m₁, Mass m₂, Spring k₁, Coupling k₂, Spring k₃, Each damper c; changed as it runs, the change marked | the same (`LiveBases::set_system`) | ported |
+| The planes' coordinates: each mass, the modes of M and K, the state-space modes, your own | the same | ported |
+| Start from: the four buttons, the last start's x and ẋ under them | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| Speed (0.1× to 5×) and the clock | the same | ported |
+
+### The masses and the planes
+
+| Python | egui | Status |
+|---|---|---|
+| The two masses between their walls; pluck a mass; grips on each mass, each spring and the middle damper | the same (`bases_drawn::ChainView`) | ported |
+| The (x₁, x₂) plane: each state-space mode's Re ψ and Im ψ, the ellipse a mode alone traces, the point and its last 2 s; drag to take the masses there | the same, on an `egui_plot` held square | ported |
+| The two pairs' planes, each zoomed to its path (grown at once, shrunk past half); drag to set a pair, the other kept | the same | ported |
+| The four coordinates against time, the last 8 s, described again in the basis picked; the changes marked | the same | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a start, a trial or a pluck starts it | the same | ported |
+| Scrubbed back, the masses and the planes as they were | the same | ported |
+| Reset: from rest at t = 0 | the same | ported |
+| Defaults: the page as it opened, your own shapes cleared | the same | ported |
+| Practice: three problems | the same (`practice.rs`) | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Matrices: each pair as a shape (m₂'s phasor beside m₁'s; in your own basis dragged, snapped onto A's own, with How near A's own and Back to the modes of M and K); the basis written real (T) or complex (Y); T and T⁻¹AT, the modes, M, C, K and A as tables, tinted by block, a coupling entry in color, the dragged pair's columns lit | the same, the tables painted (`tables.rs`) | ported |
+| Sizes: each pair's size on a log axis in both modal bases, the last 8 s, and the note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, and the boxes', as on Pendulums.
+- **The matrices**, as on Coordinates & bases: the Python's are one rich-text label read cell by cell, the egui's
+  painted tables each named as a whole ("T⁻¹AT = [0, 15.2, 0, 0; …]").
+- **The plots' names.** The Python names the coordinates and Sizes plots with their units ("Coordinates (mm) against
+  Time"), the egui without, as on Coordinates & bases.
+- **An overdamped pair at zero**, which is round-off: started in mode 2 with mode 1 overdamped, mode 1's pair reads
+  2.15×10⁻²⁰ mm in the Python and 4.48×10⁻¹⁹ in the egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

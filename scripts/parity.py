@@ -98,6 +98,14 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Unequal masses, mass-weighted", 2.0),
         ("Coupled through the masses", 2.0),
     ],
+    "state_page": [
+        ("Each mass's own coordinates", 2.0),
+        ("The dampers couple the modes of M and K", 3.0),
+        ("One state-space mode alone", 2.0),
+        ("Heavier dampers: complex shapes", 2.0),
+        ("Find A's modes by hand", 1.0),
+        ("Mode 2 overdamped", 2.0),
+    ],
     "stability_page": [
         ("Internal damping", 4.0),
         ("A shaft stiffer one way", 5.0),
@@ -105,7 +113,7 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Full rub", 3.0),
     ],
 }
-UNPORTED = "state_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "rigid_body_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:
