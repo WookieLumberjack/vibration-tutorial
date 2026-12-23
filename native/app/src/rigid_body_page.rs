@@ -776,6 +776,7 @@ impl RigidBodyPage {
                 col_groups: &["i", "i", "i"],
                 marked: &marked,
                 lit: None,
+                dim_from: None,
                 tip: AXES_TIP,
             },
             paint,

@@ -57,6 +57,7 @@ pub struct ChainView {
     masses: Vec<f64>,
     centers: Vec<f64>,
     pub held: Option<usize>,
+    pub recovered: Vec<usize>, // masses drawn hollow, a dashed outline: recovered afterwards, not solved for
 }
 
 impl Default for ChainView {
@@ -67,6 +68,7 @@ impl Default for ChainView {
             masses: vec![1.0; 4],
             centers: Vec::new(),
             held: None,
+            recovered: Vec::new(),
         }
     }
 }
@@ -237,13 +239,28 @@ impl ChainView {
             let h = self.height(i);
             let left = self.centers[i] - MASS_WIDTH / 2.0;
             let fill = paint.masses[i % paint.masses.len()];
-            painter.rect(
-                Rect::from_two_pos(to((left, -h / 2.0)), to((left + MASS_WIDTH, h / 2.0))),
-                0.0,
-                fill,
-                Stroke::new(1.5, paint.structure),
-                egui::StrokeKind::Middle,
-            );
+            let r = Rect::from_two_pos(to((left, -h / 2.0)), to((left + MASS_WIDTH, h / 2.0)));
+            let hollow = self.recovered.contains(&i);
+            if hollow {
+                // hollow, a dashed outline in the mass's color: a derived result (`set_recovered`)
+                painter.rect_filled(r, 0.0, fill.gamma_multiply(60.0 / 255.0));
+                let corners = [
+                    r.left_top(),
+                    r.right_top(),
+                    r.right_bottom(),
+                    r.left_bottom(),
+                    r.left_top(),
+                ];
+                painter.extend(Shape::dashed_line(&corners, Stroke::new(2.5, fill), 6.0, 4.0));
+            } else {
+                painter.rect(
+                    r,
+                    0.0,
+                    fill,
+                    Stroke::new(1.5, paint.structure),
+                    egui::StrokeKind::Middle,
+                );
+            }
             let name = if n == 1 { "m".to_string() } else { format!("m{}", i + 1) };
             crate::shown::record("label", &name);
             painter.text(
@@ -251,7 +268,7 @@ impl ChainView {
                 Align2::CENTER_CENTER,
                 name,
                 font.clone(),
-                text_on(fill),
+                if hollow { paint.structure } else { text_on(fill) },
             );
         }
         let (f, target) = (state.force, state.target);

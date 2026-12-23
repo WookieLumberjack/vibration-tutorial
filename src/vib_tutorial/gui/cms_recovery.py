@@ -16,6 +16,7 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core import CMSModel
 from ..core.back_expansion import RECOVERIES, RECOVERY_NAMES, Recovery, RecoveryResponse
+from ..course.cms_trials import RECOVERY_TIP as TIP
 from ..course.style import colors
 from ..view_models.record import SampleBuffer
 from ..view_models.text import number as sig
@@ -31,24 +32,6 @@ DASH, DOT, DASH_DOT = (QtCore.Qt.PenStyle.DashLine, QtCore.Qt.PenStyle.DotLine, 
 SOLID = QtCore.Qt.PenStyle.SolidLine
 CAPACITY = 100_000  # samples kept for the plots
 HEADROOM = 1.6  # y range above the data, relative to below it: room for the legend
-TIP = (
-    "<p>The system-level (coupled) analysis solves only for the reduced coordinates "
-    "p = [q, x<sub>b</sub>]: the kept component modes and the boundary DOFs. The interior masses "
-    "are not in it. Afterwards each substructure <b>back-expands</b> them from r, and so recovers "
-    "their motion and the forces in their springs (data recovery).</p>"
-    "<p><b>Coupled solution:</b> the reduced model's own rows of T, "
-    "x<sub>i</sub> = T<sub>ib</sub> x<sub>b</sub> + T<sub>iq</sub> q. For Craig–Bampton "
-    "T<sub>ib</sub> = Ψ (the static shape the boundary drags the interior into) and "
-    "T<sub>iq</sub> = Φ<sub>k</sub> (the kept fixed-interface modes).</p>"
-    "<p><b>Boundary only:</b> the static shape alone, x<sub>i</sub> = −K<sub>ii</sub><sup>−1</sup>"
-    "K<sub>ib</sub> x<sub>b</sub>, as when q was not kept from the system run. It misses all the "
-    "interior's own vibration.</p>"
-    "<p><b>Enhanced:</b> each substructure's interior re-solved on its own, with every one of its "
-    "DOFs, and x<sub>b</sub>(t) from the coupled solve imposed. It recovers the modes the reduction "
-    "truncated; what is left is the error in x<sub>b</sub> itself.</p>"
-    "<p>Hollow, dashed masses in the lower chain are recovered; solid ones (the boundary) come "
-    "straight from the coupled solve.</p>"
-)
 
 
 def _owner(rec: Recovery, dof: int) -> int:

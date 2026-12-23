@@ -760,6 +760,56 @@ notes, and the Matrices tab's steps.
 - **The legends** draw a dot for each series, not a stroke of its line, as on the other ported pages.
 - **A swing's phase**: each app's shapes are caught at their own point in the cycle.
 
+## Substructuring (`cms_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (One substructure:
+Guyan, Cut at m4, one mode each, Cut at m4, two modes each, Free interface: Rubin, Three methods compared), on all 7
+tabs, in Light, and in Dark for the first two. Past the controls' names and the tables' cells, which the check reads
+only on the egui side, the texts match: the summary (2 DOFs instead of 4 as it opens, +2.71 % its largest error),
+the mode's title (error +0.191 %, MAC 1.000), the FRF's title, the methods' header and convergence title, the
+basis's titles, the live tabs' headers and chains' titles, and the Matrices tab's steps.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Number of masses (asks for the course's chain with that many) | the same | ported |
+| Method: Craig–Bampton, Rubin, MacNeal | the same | ported |
+| Interfaces at: a button a mass, a cut marked ✂ and bold | the same, named "Interface at m*n*" | ported |
+| Modes kept in each substructure (its color), what it keeps and the next; Guyan / Fewest modes, All modes | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| The link to the Simulation page's elements | a note, as on Modal coupling | changed |
+
+### The left column
+
+| Python | egui | Status |
+|---|---|---|
+| The schematic: the substructures banded, each spring in its substructure's color, the boundary masses outlined bold, their marks, the force at the tip | the same, painted | ported |
+| The summary: the reduced model's size and coordinates, what kind of reduction, its largest errors | the same | ported |
+| The reduced model against the chain (a row picked: the mode drawn); the substructures on their own (a row clicked: drawn over the coupled mode, again to clear), its note | the same (`cms_views`' rows), headers with their tips | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Modes & FRF: the picked mode, true and reduced, the interfaces marked, a component drawn over it; the tip's FRF and the interfaces', the reduced model's frequencies dotted | the same | ported |
+| Time response: Force at tip (step, harmonic tuned to a mode, pulse), Apply force, Reset, Speed, Window; the two chains; the tip and interfaces full and reduced, their difference; the RMS note | the same; it runs while its tab shows | ported |
+| Back expansion: the same force controls; Interior mass, Spring, Lower chain; the true and the recovered chain, the recovered masses hollow; the mass, the errors and the spring's force, three recoveries; the note | the same | ported |
+| Compare methods: the three methods' errors; each method's error as it keeps more, the settings circled; the note | the same | ported |
+| Basis (T): every column of T a shape, two to a row | the same | ported |
+| Matrices (step by step): the ten steps, the matrices tinted by block, discarded modes gray | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: twelve problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The tables' cells and the cut buttons' names**: the check reads neither on the Python side.
+- **The live tabs' time**: the Python's frame loop is held still under the check, the egui page's runs a few
+  frames, so the RMS note's t and the chains' scale bars differ.
+- **The legends** draw a dot for each series, not a stroke of its line, as on the other ported pages.
+- **The axes' labels** are plain text in egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

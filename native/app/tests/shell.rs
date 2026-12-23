@@ -97,6 +97,9 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("The two subsystems and their coupling");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label("The substructures and their interfaces");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -202,9 +205,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Building models group's first, Modal coupling.
+/// A page not ported yet: the Building models group's third, Numerical integration.
 fn unported() -> String {
-    data::course()[3].pages[1].attr.clone()
+    data::course()[3].pages[2].attr.clone()
 }
 
 #[test]

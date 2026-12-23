@@ -87,7 +87,12 @@
       },
       "dim_tint": "#f4f4f4",
       "line_scale": 1.0,
-      "marker_scale": 1.0
+      "marker_scale": 1.0,
+      "method": {
+        "craig-bampton": "#000000",
+        "rubin": "#2a9d8f",
+        "macneal": "#e76f51"
+      }
     },
     {
       "name": "Dark",
@@ -175,7 +180,12 @@
       },
       "dim_tint": "#26282b",
       "line_scale": 1.0,
-      "marker_scale": 1.0
+      "marker_scale": 1.0,
+      "method": {
+        "craig-bampton": "#f2f3f5",
+        "rubin": "#3ccab8",
+        "macneal": "#f58f70"
+      }
     },
     {
       "name": "Solarized",
@@ -263,7 +273,12 @@
       },
       "dim_tint": "#f2ecd9",
       "line_scale": 1.0,
-      "marker_scale": 1.0
+      "marker_scale": 1.0,
+      "method": {
+        "craig-bampton": "#073642",
+        "rubin": "#1f8a82",
+        "macneal": "#bd3613"
+      }
     },
     {
       "name": "Nord",
@@ -351,7 +366,12 @@
       },
       "dim_tint": "#353a45",
       "line_scale": 1.0,
-      "marker_scale": 1.0
+      "marker_scale": 1.0,
+      "method": {
+        "craig-bampton": "#eceff4",
+        "rubin": "#8fbcbb",
+        "macneal": "#e5957a"
+      }
     },
     {
       "name": "Projector",
@@ -439,7 +459,12 @@
       },
       "dim_tint": "#f4f4f4",
       "line_scale": 2.0,
-      "marker_scale": 1.4
+      "marker_scale": 1.4,
+      "method": {
+        "craig-bampton": "#000000",
+        "rubin": "#2a9d8f",
+        "macneal": "#e76f51"
+      }
     }
   ]
 }

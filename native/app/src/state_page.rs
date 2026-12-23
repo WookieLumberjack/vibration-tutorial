@@ -1180,6 +1180,7 @@ fn grid_table(ui: &mut egui::Ui, g: &Grid, paint: &dyn Fn(&str) -> Color32) {
         col_groups: &g.col_groups,
         marked: &g.marked,
         lit,
+        dim_from: None,
         tip: MATRICES_TIP,
     };
     crate::tables::table(ui, &table, paint);

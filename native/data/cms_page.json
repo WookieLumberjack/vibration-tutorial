@@ -1,0 +1,475 @@
+{
+  "about": "Substructuring's Things to try, tips, method names and practice problems' names (course/cms_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "One substructure: Guyan",
+      "note": "No cut and no modes kept: only <m>x<sub>8</sub></m> is left, one DOF and one frequency, 0.630 Hz against the true 0.587 Hz (+7.3%). The Basis tab shows why: the one constraint mode is a straight line from the ground to the tip, so this is Rayleigh's quotient with a linear shape.",
+      "interfaces": [],
+      "kept": [
+        0
+      ],
+      "method": "craig-bampton",
+      "tab": 4,
+      "force": null,
+      "tune": 0,
+      "mode": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "One substructure: one mode kept",
+      "note": "The first mode with the tip held (1.24 Hz) joins the basis. Mode 1 falls to 0.33% and mode 2 is 7.4% high. Keep 2 and mode 3 is 4.4% high; keep all 7 (All modes) and every error is zero.",
+      "interfaces": [],
+      "kept": [
+        1
+      ],
+      "method": "craig-bampton",
+      "tab": 0,
+      "force": null,
+      "tune": 0,
+      "mode": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Cut at m4, one mode each",
+      "note": "4 DOFs (<m>q<sub>A1</sub>, q<sub>B1</sub>, x<sub>4</sub>, x<sub>8</sub></m>) instead of 8. Mode 1 is within 0.03%, mode 4 is 7% high with MAC 0.84, and modes 5 to 8 aren't in the model at all. Under <i>Substructures on their own</i>, A and B are identical three-mass pieces with a clamped mode at 2.44 Hz each; coupled, they split into modes 3 (2.84 Hz) and 4 (3.84 Hz), each carrying about half its energy.",
+      "interfaces": [
+        3
+      ],
+      "kept": [
+        1
+      ],
+      "method": "craig-bampton",
+      "tab": 0,
+      "force": null,
+      "tune": 0,
+      "mode": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Cut at m4, two modes each",
+      "note": "6 DOFs. Every frequency stays above the true one. The kept fixed-interface modes reach 4.5 Hz (Matrices tab, step 3), and modes 1 to 3 (up to 2.8 Hz) are within 0.03%; mode 6 is still 2.7% high.",
+      "interfaces": [
+        3
+      ],
+      "kept": [
+        2
+      ],
+      "method": "craig-bampton",
+      "tab": 5,
+      "force": null,
+      "tune": 0,
+      "mode": 0,
+      "predict": {
+        "prompt": "The 8-mass chain cut at m4, two fixed-interface modes kept in each half. How do the reduced model's frequencies compare with the chain's?",
+        "choices": [
+          "Some above, some below",
+          "Each at or below the true one",
+          "Each at or above the true one"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Craig–Bampton keeps the boundary and a few fixed-interface modes: a Rayleigh–Ritz model, whose frequencies err high only.",
+          "Holding the halves to a few shapes stiffens the model: every frequency comes out at or above the true one.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Driving at mode 4",
+      "note": "Cut at m4, 1 mode each, a harmonic force at the full chain's mode 4 (3.84 Hz). The Craig–Bampton model resonates at 4.11 Hz instead, so its tip moves 30% less and lags behind: the error is about half the motion. Keep 2 modes in each and it drops to 9%; keep 3 and the two chains move as one. (Tuned to mode 1, they stay within 1%.)",
+      "interfaces": [
+        3
+      ],
+      "kept": [
+        1
+      ],
+      "method": "craig-bampton",
+      "tab": 1,
+      "force": "HARMONIC",
+      "tune": 4,
+      "mode": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Free interface: Rubin",
+      "note": "Cut at m4, 1 mode each, Rubin. B's one kept mode is now its rigid-body mode (B1 at 0 Hz, carrying 83% of coupled mode 1's kinetic energy). Mode 1 is within 0.003% (Craig–Bampton: 0.02%) and mode 2 within 0.9%, but mode 4 is 10% high against Craig–Bampton's 7%. In the Basis tab the boundary columns are residual attachment modes, which already bend like the higher modes. Pick <i>MacNeal</i>: still 4 coordinates, but its boundary DOFs are massless, so there are only 2 modes, mode 1 0.6% high and mode 2 22%.",
+      "interfaces": [
+        3
+      ],
+      "kept": [
+        1
+      ],
+      "method": "rubin",
+      "tab": 0,
+      "force": null,
+      "tune": 0,
+      "mode": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Three methods compared",
+      "note": "Mode 3's error against the model's size, for each method. Every curve falls as modes are added; Craig–Bampton and Rubin reach the exact answer with all modes (drawn at the floor), MacNeal stays 0.8% high, and for mode 3 Craig–Bampton and Rubin take turns in the lead. Select mode 1: Rubin is ahead at every size.",
+      "interfaces": [
+        3
+      ],
+      "kept": [
+        1
+      ],
+      "method": "craig-bampton",
+      "tab": 3,
+      "force": null,
+      "tune": 0,
+      "mode": 3,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Back expansion after a step",
+      "note": "Cut at m4, 1 mode each, a step force; m2 and spring k2 plotted. The hollow masses are recovered, the solid ones come straight from the coupled solve. Once the ringing dies away every recovery agrees with the truth (the constraint modes are exact static shapes). While it rings, x2 is about 2% off from the coupled solution and 4% from the boundary alone: the gap is the q part. With Guyan the two recoveries are the same, both about 28% off.",
+      "interfaces": [
+        3
+      ],
+      "kept": [
+        1
+      ],
+      "method": "craig-bampton",
+      "tab": 2,
+      "force": "STEP",
+      "tune": 0,
+      "mode": 0,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "interface": "<p>Cut the chain at these masses: click a mass to add or remove a cut. Each interface becomes a boundary (master) DOF shared by the substructures on either side, A from the ground, then B, C, ... The tip, where the force acts, is always a boundary DOF too.</p><p>With no cut the whole chain is one substructure and the tip is its only boundary DOF: the smallest model, and the largest error.</p><p>More cuts make smaller substructures, each with fewer modes to keep, but every interface stays in the reduced model as a physical DOF.</p>",
+    "method": "Craig–Bampton: modes of each substructure with its boundary held, plus static constraint modes.\nRubin: modes with the boundary free, plus the residual flexibility of the discarded modes (and their residual mass).\nMacNeal: as Rubin, but the residual flexibility has no mass, so the boundary DOFs carry no inertia.\nThe Compare methods tab shows all three side by side.",
+    "trials": "<p>Each loads the 8-mass chain into the Simulation page and sets the cut, the modes kept and the method to show one idea from the Theory tab.</p>",
+    "components": "Click a row to draw this component mode over the coupled mode it becomes (Modes & FRF tab). Click it again to clear.",
+    "time": "<p>The full chain and the reduced model, stepped side by side with the same exact (first-order-hold) update and the same force F(t) at the tip. The reduced model's motion is recovered in physical coordinates, x = T r, so every difference between the two is the reduction error.</p><p>A step shows the static error first (none for Craig–Bampton: its constraint modes are the exact static shapes) and then the ringing of the modes it gets wrong. Drive at a true natural frequency that the reduced model has shifted and the two drift out of phase; keep more modes and they lock together.</p><p>Changing the model (method, interface, modes kept, or the chain) restarts both from rest.</p>",
+    "recovery": "<p>The system-level (coupled) analysis solves only for the reduced coordinates p = [q, x<sub>b</sub>]: the kept component modes and the boundary DOFs. The interior masses are not in it. Afterwards each substructure <b>back-expands</b> them from r, and so recovers their motion and the forces in their springs (data recovery).</p><p><b>Coupled solution:</b> the reduced model's own rows of T, x<sub>i</sub> = T<sub>ib</sub> x<sub>b</sub> + T<sub>iq</sub> q. For Craig–Bampton T<sub>ib</sub> = Ψ (the static shape the boundary drags the interior into) and T<sub>iq</sub> = Φ<sub>k</sub> (the kept fixed-interface modes).</p><p><b>Boundary only:</b> the static shape alone, x<sub>i</sub> = −K<sub>ii</sub><sup>−1</sup>K<sub>ib</sub> x<sub>b</sub>, as when q was not kept from the system run. It misses all the interior's own vibration.</p><p><b>Enhanced:</b> each substructure's interior re-solved on its own, with every one of its DOFs, and x<sub>b</sub>(t) from the coupled solve imposed. It recovers the modes the reduction truncated; what is left is the error in x<sub>b</sub> itself.</p><p>Hollow, dashed masses in the lower chain are recovered; solid ones (the boundary) come straight from the coupled solve.</p>"
+  },
+  "methods": [
+    "Craig–Bampton (fixed interface)",
+    "Rubin (free interface)",
+    "MacNeal (free interface, massless residual)"
+  ],
+  "problems": [
+    {
+      "key": "reduced-dofs",
+      "title": "The reduced model's size",
+      "hint": "See <a href=\"page:cms_page#boundary\">Boundary and interior DOFs</a>.",
+      "figure": ""
+    },
+    {
+      "key": "guyan-frequency",
+      "title": "Guyan's frequency",
+      "hint": "See <a href=\"page:cms_page#guyan\">Guyan reduction</a>.",
+      "figure": ""
+    },
+    {
+      "key": "guyan-error",
+      "title": "Guyan's error",
+      "hint": "See <a href=\"page:cms_page#guyan\">Guyan reduction</a>.",
+      "figure": ""
+    },
+    {
+      "key": "fixed-mode",
+      "title": "A fixed-interface mode",
+      "hint": "See <a href=\"page:cms_page#craig-bampton\">The Craig–Bampton basis</a>.",
+      "figure": ""
+    },
+    {
+      "key": "upper-bound",
+      "title": "Predict: above or below",
+      "hint": "See <a href=\"page:cms_page#basis\">Reduction: a tall basis</a>.",
+      "figure": ""
+    },
+    {
+      "key": "all-modes",
+      "title": "Predict: every mode kept",
+      "hint": "See <a href=\"page:cms_page#craig-bampton\">The Craig–Bampton basis</a>.",
+      "figure": ""
+    },
+    {
+      "key": "late-cut",
+      "title": "Predict: the interface at m7",
+      "hint": "See <a href=\"page:cms_page#craig-bampton\">The Craig–Bampton basis</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rubin-one",
+      "title": "Predict: Rubin, uncut",
+      "hint": "See <a href=\"page:cms_page#free\">Free-interface methods</a>.",
+      "figure": ""
+    },
+    {
+      "key": "macneal-all",
+      "title": "Predict: MacNeal, every mode",
+      "hint": "See <a href=\"page:cms_page#free\">Free-interface methods</a>.",
+      "figure": ""
+    },
+    {
+      "key": "floating-parts",
+      "title": "Predict: parts that float",
+      "hint": "See <a href=\"page:cms_page#free\">Free-interface methods</a>.",
+      "figure": ""
+    },
+    {
+      "key": "recovered-force",
+      "title": "Predict: a recovered force",
+      "hint": "See <a href=\"page:cms_page#recovery\">Back expansion</a>.",
+      "figure": ""
+    },
+    {
+      "key": "fewest-spec",
+      "title": "Spec: the fewest coordinates",
+      "hint": "See <a href=\"page:cms_page#boundary\">Boundary and interior DOFs</a>.",
+      "figure": ""
+    }
+  ]
+}
