@@ -510,7 +510,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   measured from a record, which only tests and notes use: `pendulum`, on `ode`, `core/ode.py`'s RK4 step and a
   Gauss–Kronrod `quad`) live pendulum (`view_models/live_pendulum.py`: `live_pendulum`), state, views and problems
   (`view_models/pendulum.py`: `pendulum_trials` and `pendulum_views`; `course/pendulum_trials.py`'s `PROBLEMS`:
-  `pendulum_problems`). The Python stays the
+  `pendulum_problems`), and Vibration isolation's machine on its mounts (`core/isolation.py` without `start_up`,
+  `let_go` or `state_space`, which only tests use: `isolation`, its peak refined by `numeric`'s `fminbound`,
+  SciPy's bounded search) and its live run (`view_models/live_isolation.py`: `live_isolation`). The Python stays the
   reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 

@@ -1,6 +1,6 @@
 //! The few NumPy and SciPy routines the views use, as they compute them: `np.gradient` (second order inside,
-//! first at the ends, on uneven spacing), `np.trapezoid`, SciPy's `PchipInterpolator` (`core/sdof.monotone`) and
-//! `np.searchsorted`'s left side.
+//! first at the ends, on uneven spacing), `np.trapezoid`, SciPy's `PchipInterpolator` (`core/sdof.monotone`),
+//! `np.searchsorted`'s left side, SciPy's root finders and its bounded scalar minimizer (`fminbound`).
 
 /// dy/dx at each sample, as `np.gradient(y, x)`: central differences weighted for uneven spacing inside, one-sided
 /// at the ends. Fewer than two samples: zeros.
@@ -224,6 +224,97 @@ pub fn brent(f: impl Fn(f64) -> f64, a: f64, b: f64, xtol: f64, rtol: f64) -> f6
         fcur = f(xcur);
     }
     xcur
+}
+
+/// (x, f(x)) at f's least in [a, b], as SciPy's `minimize_scalar(method="bounded")` (`_minimize_scalar_bounded`,
+/// line for line: golden sections and parabolas, to xatol 1e-5, at most 500 evaluations).
+pub fn fminbound(f: impl Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
+    const XATOL: f64 = 1e-5;
+    const MAXFUN: usize = 500;
+    let sqrt_eps = 2.2e-16f64.sqrt();
+    let golden_mean = 0.5 * (3.0 - 5.0f64.sqrt());
+    let (mut a, mut b) = (a, b);
+    let mut fulc = a + golden_mean * (b - a);
+    let (mut nfc, mut xf) = (fulc, fulc);
+    let (mut rat, mut e) = (0.0f64, 0.0f64);
+    let mut fx = f(xf);
+    let mut num = 1;
+    let (mut ffulc, mut fnfc) = (fx, fx);
+    let mut xm = 0.5 * (a + b);
+    let mut tol1 = sqrt_eps * xf.abs() + XATOL / 3.0;
+    let mut tol2 = 2.0 * tol1;
+    let sign = |v: f64| {
+        if v > 0.0 {
+            1.0
+        } else if v < 0.0 {
+            -1.0
+        } else {
+            0.0
+        }
+    };
+    while (xf - xm).abs() > tol2 - 0.5 * (b - a) {
+        let mut golden = true;
+        if e.abs() > tol1 {
+            golden = false;
+            let mut r = (xf - nfc) * (fx - ffulc);
+            let mut q = (xf - fulc) * (fx - fnfc);
+            let mut p = (xf - fulc) * q - (xf - nfc) * r;
+            q = 2.0 * (q - r);
+            if q > 0.0 {
+                p = -p;
+            }
+            q = q.abs();
+            r = e;
+            e = rat;
+            if p.abs() < (0.5 * q * r).abs() && p > q * (a - xf) && p < q * (b - xf) {
+                rat = p / q;
+                let x = xf + rat;
+                if (x - a) < tol2 || (b - x) < tol2 {
+                    let si = sign(xm - xf) + if xm - xf == 0.0 { 1.0 } else { 0.0 };
+                    rat = tol1 * si;
+                }
+            } else {
+                golden = true;
+            }
+        }
+        if golden {
+            e = if xf >= xm { a - xf } else { b - xf };
+            rat = golden_mean * e;
+        }
+        let si = sign(rat) + if rat == 0.0 { 1.0 } else { 0.0 };
+        let x = xf + si * rat.abs().max(tol1);
+        let fu = f(x);
+        num += 1;
+        if fu <= fx {
+            if x >= xf {
+                a = xf;
+            } else {
+                b = xf;
+            }
+            (fulc, ffulc) = (nfc, fnfc);
+            (nfc, fnfc) = (xf, fx);
+            (xf, fx) = (x, fu);
+        } else {
+            if x < xf {
+                a = x;
+            } else {
+                b = x;
+            }
+            if fu <= fnfc || nfc == xf {
+                (fulc, ffulc) = (nfc, fnfc);
+                (nfc, fnfc) = (x, fu);
+            } else if fu <= ffulc || fulc == xf || fulc == nfc {
+                (fulc, ffulc) = (x, fu);
+            }
+        }
+        xm = 0.5 * (a + b);
+        tol1 = sqrt_eps * xf.abs() + XATOL / 3.0;
+        tol2 = 2.0 * tol1;
+        if num >= MAXFUN {
+            break;
+        }
+    }
+    (xf, fx)
 }
 
 #[cfg(test)]

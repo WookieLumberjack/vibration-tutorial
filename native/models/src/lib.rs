@@ -14,7 +14,8 @@
 //! (`stability_trials`, `stability`, `stability_session`, with the Jeffcott page's body and free-body diagram,
 //! `jeffcott`) and the asymmetric shaft's rotating frame (`rotor`); and Pendulums' pendulum (`pendulum`, on `ode`'s
 //! RK4 step and quadrature) live pendulum (`live_pendulum`), state (`pendulum_trials`), views (`pendulum_views`) and practice problems
-//! (`pendulum_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
+//! (`pendulum_problems`); and Vibration isolation's machine on its mounts (`isolation`, its bounded peak search
+//! `numeric::fminbound`) and its live run (`live_isolation`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra
 //! lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
@@ -31,7 +32,9 @@ pub mod fluid_bearing;
 pub mod forcing;
 pub mod free_body;
 pub mod grips;
+pub mod isolation;
 pub mod jeffcott;
+pub mod live_isolation;
 pub mod live_mass;
 pub mod live_pendulum;
 pub mod live_rotor;
