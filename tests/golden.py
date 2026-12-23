@@ -3202,6 +3202,58 @@ def rigid_body_problems() -> dict:
     }
 
 
+def equations_snapshot() -> dict:
+    """The equations at an instant written out (`course/equations_snapshot.py`): a lopsided box's run (a point mass
+    off its axes, so its tensor has products) in each of the 3D rigid body's frames, a symmetric one's in its own
+    axes, and a frame turning its own way (Ω, ω's Z part); for each, the snapshot's inputs and its rich text."""
+    from vib_tutorial.core import rotation as rot
+    from vib_tutorial.core.rigid_body import Body, Shape, Tumbler
+    from vib_tutorial.course.equations_snapshot import bracket, equation, snapshot_html
+    from vib_tutorial.view_models import rigid_body as view
+
+    cases: dict[str, Any] = {}
+    note = "AᵀB = Pᵀ, the body's axes in its principal ones: constant, as both turn with it."
+    for which, body in (
+        ("lopsided", Body(Shape.CUBOID, 1.0, 0.3, 0.2, 0.1, 0.3, (0.1, 0.08, 0.0))),
+        ("symmetric", Body(Shape.CYLINDER, 2.0, 0.05, 0.0, 0.2)),
+    ):
+        tumbler = Tumbler(body, (1.0, 5.0, 0.5))
+        run = tumbler.advance(0.2, thin=False)
+        t, rows = run.t[:9], view.body_rows(run.q[:9])
+        L, tau = run.momentum[:9], np.outer(np.linspace(0.0, 1.0, 9), [0.002, 0.0, -0.001])
+        _, P = body.principal()
+        frames = view.FRAMES if which == "lopsided" else (view.Axes.BODY,)
+        for frame in frames:
+            for k in (0, 4, 8):
+                axes = view.frame_rows(frame, rows, P)
+                turning = rot.Turning.FIXED if frame is view.Axes.SPACE else rot.Turning.BODY
+                s = rot.snapshot(t, rows, axes, L, tau, body.inertia(), turning, k, kind=frame)
+                cases[f"{which} {frame.name} {k}"] = {
+                    "inputs": {"t": t, "body": rows, "axes": axes, "L": L, "tau": tau, "turning": turning.name, "k": k,
+                               "inertia": body.inertia(), "where": view.WHERE[frame], "frame_note": note},
+                    "html": snapshot_html(s, view.WHERE[frame], frame_note=note),
+                }  # fmt: skip
+    yaw = 0.3 * t
+    axes = np.array([[[math.cos(a), math.sin(a), 0.0], [-math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]] for a in yaw])
+    s = rot.snapshot(
+        t, rows, axes, L, tau, body.inertia(), rot.Turning.OTHER, 4, frame_rate=lambda w: w * [0.0, 0.0, 1.0]
+    )
+    cases["turning its own way"] = {
+        "inputs": {"t": t, "body": rows, "axes": axes, "L": L, "tau": tau, "turning": "OTHER", "k": 4,
+                   "inertia": body.inertia(), "where": "in the gimbal's axes", "frame_note": "A turns about Z.",
+                   "turning_note": "ω's Z part"},
+        "html": snapshot_html(s, "in the gimbal's axes", frame_note="A turns about Z.", turning_note="ω's Z part"),
+    }  # fmt: skip
+    cases["brackets"] = {
+        "html": [
+            equation("q =", bracket(np.array([0.9, -0.1, 0.3, 1e-12])), "n̂ =", bracket(np.array([0.0, 2.5e-5, 1.0]))),
+            bracket(np.array([[12345.0, 0.0], [0.0, -3.0]]), bold_off_diagonal=True),
+            bracket(np.array([[1e-4, 2e-5], [2e-5, 3e-4]]), bold_off_diagonal=True),
+        ]
+    }
+    return {"about": "the equations at an instant written out (course/equations_snapshot.py)", "cases": plain(cases)}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -3232,6 +3284,7 @@ FIXTURES = {
     "rigid_body": rigid_body,
     "rigid_body_views": rigid_body_views,
     "rigid_body_problems": rigid_body_problems,
+    "equations_snapshot": equations_snapshot,
 }
 
 

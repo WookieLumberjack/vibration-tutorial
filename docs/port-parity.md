@@ -473,6 +473,65 @@ tab's note.
 - **An overdamped pair at zero**, which is round-off: started in mode 2 with mode 1 overdamped, mode 1's pair reads
   2.15×10⁻²⁰ mm in the Python and 4.48×10⁻¹⁹ in the egui.
 
+## 3D rigid body (`rigid_body_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and seven Things to try (Spun about the
+middle axis, Spun about the greatest axis, An off-center mass tilts the principal axes, Pull the point mass in, A kick
+from rest, Euler's rates blow up at the lock, Step it three ways), on all 5 tabs, in Light, and in Dark for the first
+two. Past the boxes' names, the brackets and the empty plots' legends, the texts match: the moments and G under the
+boxes (4.167, 15.83, 18.33 ×10⁻³ kg·m², G 50 mm along x), the readouts (ω 1.33° from L at 4 s on the middle axis),
+the Principal axes tab's tensor and note, the components' note and the equations at the instant (t = 3.992 s, B,
+I, L = Iω, dL/dt + ω × L = τ and how closely they agree), the orientation four ways (φ = 29.2°, θ = 48.3°, ψ = 92.6°;
+φ̇ = 7.67 rad/s; χ = 127°), the Energy tab's ledger and the drift note.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Body: Shape, Mass, Side a, b, c (a radius and a length for a cylinder, a radius for a sphere), the moments and G under them; changed as it turns, L kept | the same (`LiveRigidBody::set_body`) | ported |
+| Point mass: Mass, At x, y, z | the same | ported |
+| Let go: Spun about, Rate, Nudge | the same | ported |
+| Kick: About, Size, the Kick button | the same | ported |
+| Show: Vectors L, ω, τ; Principal axes; ω's path | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| Speed (0.1× to 5×) and the clock | the same | ported |
+
+### The body
+
+| Python | egui | Status |
+|---|---|---|
+| The body in 3D about G: lit faces toward the viewer, its lines on the visible side, its own axes from the shape's center (d from G), its principal axes (or the one it was nudged off) dashed, L, ω and τ, ω's trail in space and its path on the body, the point mass and G; drag off it to turn the view, double-click to reset | the same (`rigid_drawn::BodyView`); a sphere's gradient as shaded rings | ported |
+| The grips: the faces' rings (out or in: the side), the corner's (up: the mass), the point mass's dot; a drag across the body let go kicks it | the same | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial, a kick or a drag across the body starts it | the same | ported |
+| Its steps a frame budgeted (`stepping::Budget`): a fast spin plays slower than asked rather than stall the window | the same | ported |
+| Reset: from the start at t = 0, held there | the same | ported |
+| Defaults: the page as it opened | the same | ported |
+| Practice: ten problems, the slow-flip spec among them | the same (`practice.rs`) | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Principal axes: the body held still and a frame x′, y′, z′ to turn by its arrows' tips, clicking onto the principal axes within 4°; Back to the body's axes; the tensor in the frame as a table, its products in bold; the note | the same (`rigid_drawn::FrameView`, `tables.rs`) | ported |
+| Components: Show, In axes, Over; the components against time with |·| dashed; the note; the equations at an instant, the line dragged to pick it while paused | the same, the brackets painted (`equations_ui.rs`) | ported |
+| Energy: the balance and the ledger, the changes marked | the same | ported |
+| Orientation: the start's Euler angles; the orientation four ways at the instant; Step it three ways, the two log plots and the note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The boxes' names**, as on Pendulums.
+- **The brackets.** The Python's equations are one rich-text label read cell by cell; the egui's brackets are painted,
+  each named as a whole ("[4.167, 0, 0; 0, 8.333, 0; 0, 0, 10.83]").
+- **The empty drift plots' legends.** Before *Step them* the Python's legend names the five curves; the egui's has
+  none until there are curves.
+- **The energy's residual**, round-off: "closes to 0 J" in the Python, a few 10⁻¹⁶ of the largest term in the egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

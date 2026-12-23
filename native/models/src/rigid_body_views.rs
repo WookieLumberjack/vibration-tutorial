@@ -4,6 +4,7 @@
 //! for the Orientation tab; `readout` and `nudge_note` under the body; and the spin from the record.
 
 use crate::components::{InAxes, SHOW_I, SHOW_L, SHOW_W};
+use crate::equations_snapshot::Part;
 use crate::rigid_body::{Body, Drift, in_frame, products_share, snapped};
 use crate::rigid_body_trials::{Axes, RigidTrial, SNAP_DEGREES};
 use crate::rotation::{self as rot, M3, Q, V3, dot, inv, mat_mul, matrix, mul, norm, transpose};
@@ -338,4 +339,86 @@ pub fn components(body: &Body, show: usize, frame: Axes, rows: &[M3], momentum: 
         _ => torque.to_vec(),
     };
     InAxes::Vectors(axes.iter().zip(&vectors).map(|(a, v)| mul(a, v)).collect())
+}
+
+// ------------------------------------------------------------------ the Orientation tab's text
+
+/// A rate as the Orientation tab writes it: ∞ at the lock, 0 for round-off, a true minus.
+fn rate_text(v: f64) -> String {
+    if !v.is_finite() {
+        "∞".into()
+    } else if v.abs() < 1e-9 {
+        "0".into()
+    } else {
+        sig(v).replace('-', "−")
+    }
+}
+
+/// The orientation four ways, as the Python page's `_draw_orientation` writes it.
+pub fn orientation_parts(o: &OrientationView) -> Vec<Part> {
+    use crate::equations_snapshot::{b, column, matrix, words};
+    let [phi, theta, psi] = o.angles;
+    let locked = if o.locked {
+        format!(
+            " <b>Locked:</b> sin θ = 0, so φ and ψ turn about the same axis and only their {} is set (ψ is taken as 0).",
+            if theta < 1.0 { "sum" } else { "difference" }
+        )
+    } else {
+        String::new()
+    };
+    let inverse = if o.sin_theta.abs() < rot::LOCK {
+        "∞".to_string()
+    } else {
+        sig(1.0 / o.sin_theta.abs())
+    };
+    let t4: Vec<Vec<f64>> = o.transform.iter().map(|r| r.to_vec()).collect();
+    let mut out = vec![
+        Part::Para(format!("<b>At t = {} s</b>, the body's orientation four ways.", number(o.t, 4))),
+        Part::Para(
+            "<b>1. Rotation matrix</b> B: its columns are the body's axes x, y, z in space (drawn on the body). Nine \
+             numbers, held to three by BᵀB = 1; turns compose by multiplying, and a vector's components go from the \
+             body's axes to space's as v = B v<sub>b</sub>."
+                .into(),
+        ),
+        Part::Equation(vec![words("B ="), b(matrix(&o.b, false))]),
+        Part::Para(
+            "<b>2. Euler's angles</b>, z-x-z: turn φ about Z, then θ about the line of nodes (where x has got to), then \
+             ψ about the body's z, so B = R<sub>z</sub>(φ) R<sub>x</sub>(θ) R<sub>z</sub>(ψ)."
+                .into(),
+        ),
+        Part::Para(format!("φ = {}°, θ = {}°, ψ = {}°.", sig(phi), sig(theta), sig(psi)).replace('-', "−") + &locked),
+        Part::Para(format!(
+            "Their rates from ω: φ̇ = (ω₁ sin ψ + ω₂ cos ψ)/sin θ = {}, θ̇ = {}, ψ̇ = ω₃ − φ̇ cos θ = {} rad/s; 1/sin θ = \
+             {inverse}. Near θ = 0 or 180° φ̇ and ψ̇ grow without bound, whatever ω is.",
+            rate_text(o.rates[0]),
+            rate_text(o.rates[1]),
+            rate_text(o.rates[2])
+        )),
+        Part::Para(
+            "<b>3. Quaternion</b> q = (cos χ/2, sin χ/2 n̂): every orientation is one turn χ about one axis n̂. Four \
+             numbers with |q| = 1; q̇ = ½ q ⊗ (0, ω) has no singular place, which is why the page steps it."
+                .into(),
+        ),
+        Part::Equation(vec![words("q ="), b(column(&o.q)), words("n̂ ="), b(column(&o.axis))]),
+        Part::Para(format!("A turn of χ = {}° about n̂.", sig(o.chi))),
+        Part::Para(
+            "<b>4. Homogeneous transform</b> T, 4 × 4: B with the shape's center's place in space as a fourth column, \
+             so a point of the body p (from the shape's center, a 1 as its fourth component) is at T(p, 1) in space, \
+             and a direction (0) only turns."
+                .into(),
+        ),
+        Part::Equation(vec![words("T ="), b(crate::equations_snapshot::bracket(&t4, false))]),
+    ];
+    if let Some((p, carried)) = o.point {
+        out.push(Part::Para(
+            "The point mass, at p in the body, is at T(p, 1) in space (mm):".into(),
+        ));
+        out.push(Part::Equation(vec![
+            words("T"),
+            b(column(&p)),
+            words("→"),
+            b(column(&carried)),
+        ]));
+    }
+    out
 }

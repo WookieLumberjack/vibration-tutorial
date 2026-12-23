@@ -26,8 +26,8 @@
 //! state (`state_modes`), its state (`state_space_trials`), views (`state_space_views`) and practice problems
 //! (`state_space_problems`); 3D rigid body's rotations (`rotation`), its body tumbling (`rigid_body`), its live run
 //! (`live_rigid_body`), its state (`rigid_body_trials`), views (`rigid_body_views`, with the Components tab's
-//! `components`) and problems (`rigid_body_problems`). It needs faer for a general real matrix's complex
-//! eigenvalues, which nalgebra lacks.
+//! `components`) and problems (`rigid_body_problems`), with the equations at an instant written out
+//! (`equations_snapshot`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -49,6 +49,7 @@ pub mod deriving_trials;
 pub mod deriving_views;
 pub mod disc_block;
 pub mod double_pendulum;
+pub mod equations_snapshot;
 pub mod fluid_bearing;
 pub mod forcing;
 pub mod forcing_problems;

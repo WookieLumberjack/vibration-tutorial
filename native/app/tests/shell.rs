@@ -60,7 +60,7 @@ fn the_pages_are_the_courses_in_order() {
         );
     }
     h.get_by_label(&place(&h));
-    // The first group's four pages are ported, and the next group's first three; its fourth isn't yet.
+    // The first two groups' pages are ported; the third group's first isn't yet.
     h.get_by_label("Mass m:");
     h.get_by_label("Next").click();
     h.run();
@@ -80,6 +80,9 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label("State-space mode 2");
+    h.get_by_label("Next").click();
+    h.run();
+    h.get_by_label("Spun about");
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label_contains("Not ported yet");
@@ -189,7 +192,7 @@ fn pages_folds_the_course_list_away_and_back() {
 
 /// A page not ported yet: the second group's fourth, 3D rigid body.
 fn unported() -> String {
-    data::course()[1].pages[3].attr.clone()
+    data::course()[2].pages[0].attr.clone()
 }
 
 #[test]
