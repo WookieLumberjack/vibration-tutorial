@@ -2766,6 +2766,98 @@ def bases_problems() -> dict:
     }
 
 
+def _state_space_state(setup: dict):
+    from vib_tutorial.view_models.state_space import StateTrial
+
+    return StateTrial("", "", **setup)
+
+
+def _x_plane_cut(xp):
+    """The (x₁, x₂) plane with Im ψ's round-off about zero (a real shape's, alone in its array) cut beside the shape's
+    drawn size: machines differ there."""
+    from vib_tutorial.view_models.state_space import ARROW, MM
+
+    size = ARROW * MM
+    return replace(xp, shapes=tuple(replace(m, im=tuple(_cut(np.array(m.im), size).tolist())) for m in xp.shapes))
+
+
+def state_space_views() -> dict:
+    """State-space modes' views (`view_models/state_space.py`): for each state (the opening one, each trial's, both
+    modes overdamped, your own shapes set, no coupling spring), every basis's labels, names and pairs as shapes, the
+    matrices written real and complex, the (x₁, x₂) plane, the starts and where they put the planes' pairs, the
+    Sizes tab's sizes and note, a state placed on a plane, and drags snapped."""
+    from vib_tutorial.course import state_space_trials as st
+    from vib_tutorial.view_models import state_space as view
+
+    states = {
+        "opening": view.StateTrial("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in st.TRIALS},
+        "both overdamped": view.StateTrial("", "", m2=1.0, c=80.0, basis=view.STATE),
+        "your own shapes": view.StateTrial("", "", c=3.0, basis=view.OWN, own1=(0.9, 0.2), own2=(-0.6, 0.1)),
+        "no coupling spring": view.StateTrial("", "", k2=0.0, c=2.0, basis=view.MASS),
+    }
+    cases: dict[str, Any] = {}
+    for name, t in states.items():
+        s = view.system(t)
+        own = view.own_of(t)
+        x = np.array([[0.03, -0.01], [0.0, 0.02], [-0.012, 0.004]])
+        v = np.array([[0.2, 0.5], [-0.4, 0.1], [0.0, -0.3]])
+        out: dict[str, Any] = {
+            "state": plain(t),
+            "undamped_ratios": _re_im(view.undamped_ratios(s)),
+            "own_span": [view.own_span(s, r) for r in range(2)],
+            "x_plane": _x_plane_cut(view.x_plane(s)),
+            "sizes": view.sizes(s, x, v),
+            "starts": [
+                {
+                    "state": list(view.start_state(s, i)),
+                    "conditions": view.start_conditions(s, i),
+                    "note": view.start_note(s, i, t.basis, own),
+                }
+                for i in range(len(view.STARTS))
+            ],
+            "snapped": [
+                _re_im(view.snap(s, r, at))
+                for r in range(2)
+                for at in (complex(0.2, 0.1), view.ratio(view.modes(s)[r]) + complex(0.01, -0.01), complex(9.0, -9.0))
+            ],
+            "bases": {},
+        }
+        for which in range(4):
+            if which == view.OWN and not np.isfinite(view.own_span(s, 0) + view.own_span(s, 1)):
+                continue  # a mode of M and K that's one mass alone has no ratio: your own shapes are NaN there
+            B = view.basis_of(s, which, own)
+            w = view.pairs(B, x, v)
+            out["bases"][view.BASIS_NAMES[which]] = {
+                "B": B,
+                "labels": list(view.labels(s, which)),
+                "names": list(view.names(s, which)),
+                "complex_names": list(view.complex_names(s, which)),
+                "pairs_swing": list(view.pairs_swing(s, which)),
+                "pairs": w,
+                "placed": list(view.place(B, w[0], 1, 3.0, -2.0)),
+                "matrices": [
+                    view.matrices_view(s, which, own, 1 if which == view.OWN else None, wr) for wr in range(2)
+                ],
+                "shapes": [list(view.pair_shapes(s, which, own, wr)) for wr in range(2)],
+            }
+        cases[name] = out
+    return {
+        "about": "State-space modes' views, for native/models' state_space_views.",
+        "cases": plain(cases),
+    }
+
+
+def state_space_problems() -> dict:
+    """State-space modes' practice problems (`course/state_space_trials.PROBLEMS`)."""
+    from vib_tutorial.course.state_space_trials import PROBLEMS
+
+    return {
+        "about": "State-space modes' practice problems (course/state_space_trials.PROBLEMS)",
+        "cases": _problems(PROBLEMS, _state_space_state),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -2791,6 +2883,8 @@ FIXTURES = {
     "bases_views": bases_views,
     "bases_problems": bases_problems,
     "state_modes": state_modes,
+    "state_space_views": state_space_views,
+    "state_space_problems": state_space_problems,
 }
 
 
