@@ -24,6 +24,7 @@ pub mod deriving_page;
 pub mod drawn;
 pub mod equations_ui;
 pub mod forcing_page;
+pub mod frame_page;
 pub mod frf_page;
 pub mod integration_page;
 pub mod isolation_drawn;

@@ -1,6 +1,7 @@
-"""The Frame builder page's Things to try and practice problems: its trials (each a `FrameState`, the page's state,
-`view_models/frame_builder.py`) and their frames, and the problems, each worked from its printed numbers with
-core/frame.py and core/frame_response.py.
+"""The Frame builder page's Things to try, practice problems and tips: its trials (each a `FrameState`, the page's
+state, `view_models/frame_builder.py`) and their frames, the problems, each worked from its printed numbers with
+core/frame.py and core/frame_response.py, and the controls' tips and the canvas's tools' hints, here so the egui port
+reads them through `course/native_data.py`.
 
 `FramePage.apply_trial` applies a trial; the page re-exports `TRIALS` and `PROBLEMS`, where the practice window and
 the Theory tab look for them. `tests/numbers/test_numbers_frame_builder.py` checks the trials' numbers, `tests/test_practice.py`
@@ -62,6 +63,82 @@ TUNED = (
     .with_element(Element(Kind.DAMPER, 4, 5, value=16.0))
     .with_element(Element(Kind.MASS, 5, value=0.25))
 )
+
+# ------------------------------------------------------------------ the page's tips (the egui port reads them too)
+TIPS = {
+    "x": "<p>The node's position, x across.</p>",
+    "y": "<p>The node's position, y up.</p>",
+    "support": "<p>Which of the node's DOFs (u, v, θ) a support holds: pinned holds u and v, a roller one of them, "
+    "clamped all three, guided one translation and the turn.</p>",
+    "point_mass": "<p>A point mass at the node (0: none). It adds m to its u and v on M's diagonal.</p>",
+    "point_inertia": "<p>The point mass's rotary inertia J about the node, on its θ.</p>",
+    "torsion": "<p>A torsion spring from the node's turn to the ground (0: none), on its θ in K.</p>",
+    "torsion_c": "<p>A torsion damper from the node's turn to the ground (0: none), on its θ in C.</p>",
+    "kind": "<p>A beam bends and stretches (three DOFs a node); a bar only stretches: its ends are pinned.</p>",
+    "material": "<p>Steel (210 GPa, 7850 kg/m³), aluminum (70 GPa, 2700) or titanium (114 GPa, 4430).</p>",
+    "shape": "<p>The section: a rectangle, or a round tube (solid when its wall is half its diameter).</p>",
+    "depth": "<p>The section's depth in the frame's plane (a tube's outer diameter): I grows as its cube.</p>",
+    "width": "<p>The rectangle's width, out of the plane.</p>",
+    "wall": "<p>The tube's wall thickness.</p>",
+    "divide": "<p>Cut the member into this many equal members, adding nodes between (the run stops: its DOFs "
+    "change).</p>",
+    "value": "<p>The spring's stiffness or the damper's coefficient.</p>",
+    "lumped": "<p>Consistent mass comes from the same shape functions as the stiffness (Rayleigh–Ritz: the "
+    "frequencies are upper bounds); lumped puts half each member's mass at each end.</p>",
+    "theory": "<p>Euler–Bernoulli beams bend only; Timoshenko's also shear, and their sections' turning has "
+    "inertia, which matters for deep beams and high modes.</p>",
+    "grid": "<p>The spacing new nodes snap to.</p>",
+    "matrix": "<p>The matrix the Assembly tab shows.</p>",
+    "free_only": "<p>List only the free DOFs: the matrix the eigenproblem solves.</p>",
+    "color": "<p>Shade each member by its axial force (tension and compression in two colors) or its bending "
+    "moment, from its stiffness and its ends' moves, as it runs: the darker, the nearer the largest since the "
+    "last pluck, tap or change.</p>",
+    "zeta": "<p>Rayleigh damping C = αM + βK, with this ζ at the first two modes (between them it's less, "
+    "beyond them more). It's proportional: on its own it leaves the modes real. The dampers come on top.</p>",
+    "shake": "<p>A shaker on one DOF of a node, F sin 2πft: the arrow on the canvas. Its frequency is the line on "
+    "the Response tab; drag it there.</p>",
+    "drive_at": "<p>The node and the DOF the shaker drives (a moment on a turn).</p>",
+    "force": "<p>The shaker's force amplitude: N, N·m on a turn.</p>",
+    "freq": "<p>The shaker's frequency.</p>",
+    "out_at": "<p>The node and the DOF the Response tab plots (the square on the canvas).</p>",
+}
+TABLE_TIP = (
+    "<p>The modes: each one's frequency and how its strain energy splits between the members' stretching, their "
+    "bending (and shear), and the springs. Click a row to set the frame swinging in that mode.</p>"
+)
+FORMS_TIP = (
+    "<p>Each undamped mode (its f and the conventional ζ = φᵀCφ/2ω) beside the state space's mode that pairs "
+    "with it (|λ|/2π and −Re λ/|λ|), and how complex that is: MPC 1 for a real mode. Click a row to set the frame "
+    "swinging in that damped mode.</p>"
+)
+ASSEMBLY_TIP = (
+    "<p>The global matrix over every DOF: tinted, the picked element's share Tᵀk'T; grayed and struck out, the "
+    "DOFs a support holds or no element touches. A dot is an exact zero. Under it, the picked element's own "
+    "matrices.</p>"
+)
+
+# what each of the canvas's tools does, by its name
+TOOL_HINTS = {
+    "Hand": "Drag a node to pull it, and let go: a pluck. Click a node to tap it. The other tools build.",
+    "Select": "Click a node or an element to edit it on the left; drag a node to move it. Delete removes it.",
+    "Node": "Click the grid to place a node.",
+    "Beam": "Click two nodes (or grid points, which become nodes) to join them with a beam; keep clicking to "
+    "go on from the last. Esc or a right click stops.",
+    "Bar": "Click two nodes (or grid points) to join them with a bar (pinned ends: it only stretches). Esc or "
+    "a right click stops.",
+    "Spring": "Click a node, then another node, or a grid point to anchor it to the ground there.",
+    "Damper": "Click a node, then another node, or a grid point to anchor it to the ground there.",
+    "Torsion spring": "Click a node to add a torsion spring from its turn to the ground.",
+    "Mass": "Click a node to add a point mass there.",
+    "Support": "Pick a support, then click a node to give it that support (click again to free it).",
+}
+
+CANVAS_TIP = (
+    "<p>The frame on its grid, moving (exaggerated: the readout below says how much). Pick a tool above: the "
+    "Hand plucks and taps it, the others build it. Dotted: the frame at rest. Shaded: each member's force; arrows "
+    "at the supports, their reactions. Numbers are the nodes'.</p>"
+)
+
 
 TRIALS = (
     FrameState(

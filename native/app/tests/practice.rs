@@ -220,12 +220,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
         h.state_mut().practice().at(),
         Some(("continuum_page", "string-fundamental"))
     );
-    h.get_by_label("Next").click(); // Frame builder, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(
-        h.state_mut().practice().at(),
-        Some(("continuum_page", "string-fundamental"))
-    );
+    assert_eq!(h.state_mut().practice().at(), Some(("frame_page", "bar-entry")));
+    h.get_by_label("Next").click(); // Signals & spectra, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("frame_page", "bar-entry")));
 }
 
 #[test]
