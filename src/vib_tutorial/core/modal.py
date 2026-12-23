@@ -267,7 +267,9 @@ def _state_space_modes(system: ChainSystem) -> list[ComplexMode]:
         lower.discard(partner)
         groups.append((complex(lam[i]), vecs[:, i], True))
     for i in real:
-        groups.append((complex(lam[i].real), vecs[:, i].real.astype(complex), False))
+        # a rigid-body root is round-off either side of 0 (it would print as ±7×10⁻¹⁴): it is 0
+        root = 0.0 if abs(lam[i].real) <= tol else lam[i].real
+        groups.append((complex(root), vecs[:, i].real.astype(complex), False))
     groups.sort(key=lambda g: abs(g[0]))
 
     out: list[ComplexMode] = []

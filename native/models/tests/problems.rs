@@ -20,6 +20,7 @@ use vib_models::pendulum_trials::PendulumTrial;
 use vib_models::practice::{Drawn, Problem, Question, Replay, Response, Verdict, check};
 use vib_models::rigid_body_trials::RigidTrial;
 use vib_models::sdof::SdofTrial;
+use vib_models::sim_trials::{COORDS, SimTrial, kind_key};
 use vib_models::stability_trials::StabilityTrial;
 use vib_models::state_space_trials::StateTrial;
 
@@ -183,6 +184,19 @@ fn rigid_plain(t: &RigidTrial) -> Value {
     })
 }
 
+fn sim_plain(t: &SimTrial) -> Value {
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "preset": t.preset, "n": t.n,
+        "damping": t.damping.iter().map(|(i, c)| json!([i, c])).collect::<Vec<_>>(), "friction": t.friction,
+        "state_space": t.state_space, "coords": COORDS[t.coords], "by_mode": t.by_mode, "speed": t.speed,
+        "window": t.window, "release": t.release, "amplitude": t.amplitude, "animate": t.animate, "tune": t.tune,
+        "kind": t.kind.map(kind_key), "sweep": t.sweep.map(|(a, b, c)| json!([a, b, c])),
+        "base": t.base.map(|(a, b)| json!([a, b])), "apply": t.apply, "frf_tab": t.frf_tab,
+        "damping_tab": t.damping_tab, "swept": t.swept, "curves": t.curves, "target": t.target,
+        "freq_hz": t.freq_hz, "force": t.force,
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -301,6 +315,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "rigid_body_problems",
         rigid_plain,
     );
+    asks_and_marks(&vib_models::sim_problems::PROBLEMS, "sim_problems", sim_plain);
 }
 
 #[test]
@@ -314,6 +329,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::bases_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::state_space_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::rigid_body_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::sim_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
