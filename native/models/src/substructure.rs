@@ -20,7 +20,7 @@ use crate::oscillator::TWO_PI;
 
 pub const SUBSTRUCTURE_NAMES: [char; 8] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 pub const METHODS: [&str; 3] = ["craig-bampton", "rubin", "macneal"];
-pub const ROUND_OFF: f64 = 1e-9; // a relative damping coupling below this is round-off
+pub const ROUND_OFF: f64 = 1e-9; // a relative error or damping coupling below this is round-off
 
 /// A method's name, as the page writes it (`METHOD_NAMES`).
 pub fn method_name(method: &str) -> &'static str {
@@ -679,6 +679,11 @@ pub fn component_modes(model: &CmsModel, full: &ModalResult) -> Vec<ComponentMod
     out
 }
 
+/// 0 for a relative error of round-off size: an exact model's, which machines round differently.
+fn chop_signed(v: f64) -> f64 {
+    if v.abs() >= ROUND_OFF { v } else { 0.0 }
+}
+
 /// A reduced mode against the chain's (`ModeComparison`).
 #[derive(Clone, Debug)]
 pub struct ModeComparison {
@@ -693,16 +698,16 @@ pub struct ModeComparison {
 }
 
 impl ModeComparison {
-    /// (f_red − f_true) / f_true; ≥ 0 for the Rayleigh–Ritz methods.
+    /// (f_red − f_true) / f_true; ≥ 0 for the Rayleigh–Ritz methods, 0 below `ROUND_OFF` (an exact model's round-off).
     pub fn error(&self) -> Option<f64> {
         let red = self.fn_red?;
-        (self.fn_true > 0.0).then(|| (red - self.fn_true) / self.fn_true)
+        (self.fn_true > 0.0).then(|| chop_signed((red - self.fn_true) / self.fn_true))
     }
 
-    /// (ζ_red − ζ_true) / ζ_true.
+    /// (ζ_red − ζ_true) / ζ_true, 0 below `ROUND_OFF`.
     pub fn zeta_error(&self) -> Option<f64> {
         let (red, truth) = (self.zeta_red?, self.zeta_true?);
-        (truth != 0.0).then(|| (red - truth) / truth)
+        (truth != 0.0).then(|| chop_signed((red - truth) / truth))
     }
 }
 

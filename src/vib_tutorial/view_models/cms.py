@@ -599,6 +599,7 @@ def frf_view(c: Cms) -> FrfView:
     if model is not None:
         peaks += list(model.fn_hz[model.fn_hz > 0])
     f = np.unique(np.concatenate([np.geomspace(lo, hi, FRF_FREQS), fn, [p for p in peaks if lo < p < hi]]))
+    f = f[np.concatenate([[True], np.diff(f) > 1e-9 * f[1:]])]  # an exact model's fₙ, the chain's to round-off: one
     H = frf(system, f, tip)
     Hr = reduced_frf(model, f, tip) if model is not None else None
     dofs = [tip] if model is None else [tip] + [int(b) for b in model.boundary[:-1]]
