@@ -1686,6 +1686,14 @@ def _forcing_core() -> dict:
     return cases
 
 
+def _settled(values) -> np.ndarray:
+    """A complex array with each real or imaginary part under 1e-9 of its largest value set to 0: a part that is
+    zero in exact arithmetic (a square wave's harmonics are sines) is round-off, which differs by machine."""
+    a = np.asarray(values, dtype=complex)
+    tiny = 1e-9 * float(np.max(np.abs(a), initial=0.0))
+    return np.where(np.abs(a.real) < tiny, 0.0, a.real) + 1j * np.where(np.abs(a.imag) < tiny, 0.0, a.imag)
+
+
 def _live_forcing(osc, script: list) -> dict:
     """A live forced mass run by `script`: frames of 1/60 s (a number: how many), ("apply", kind, amplitude,
     duration), ("release",), ("wave", None) or ("wave", wave, amplitude, freq_hz, duty), ("params", m, k, c),
@@ -1736,7 +1744,9 @@ def _live_forcing(osc, script: list) -> dict:
     harm = {}
     for count in (5, 12):
         h = lf.harmonics(live, count)
-        harm[str(count)] = None if h is None else {"force": h.force, "response": h.response, "steady": h.steady}
+        harm[str(count)] = (
+            None if h is None else {"force": _settled(h.force), "response": _settled(h.response), "steady": h.steady}
+        )
     conv = {}
     for name, at in (("now", None), ("before", live.t - 0.3)):
         c = lf.convolution(live, at)
