@@ -540,7 +540,7 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`core/state_modes.py`: `state_modes`), its state and views (`view_models/state_space.py`: `state_space_trials` and
   `state_space_views`) and problems (`course/state_space_trials.py`'s `PROBLEMS`: `state_space_problems`); 3D rigid
   body's rotations (`core/rotation.py`: `rotation`), its body tumbling (`core/rigid_body.py`: `rigid_body`) and its
-  live run (`view_models/live_rigid_body.py`: `live_rigid_body`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  live run (`view_models/live_rigid_body.py`: `live_rigid_body`), its state and views (`view_models/rigid_body.py`: `rigid_body_trials`, `rigid_body_views`; `view_models/components.py`: `components`) and problems (`course/rigid_body_trials.py`'s `PROBLEMS`: `rigid_body_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.

@@ -39,10 +39,12 @@ pub const SLIPS: [(f64, &str); 4] = [
 const SLIP_BAND: f64 = 0.03; // how close the ratio has to come to a slip's factor for the hint
 pub const KEEP: f64 = 0.005; // how near a spec's given number has to stay to what it says (the boxes round)
 
-/// Where a problem's numbers come from: an index below `n`, or an order of `0..n`.
+/// Where a problem's numbers come from: an index below `n`, an order of `0..n`, or `k` different indices below `n`
+/// (NumPy's `choice(a, k, replace=False)`).
 pub trait Draw {
     fn below(&mut self, n: usize) -> usize;
     fn permutation(&mut self, n: usize) -> Vec<usize>;
+    fn choose(&mut self, n: usize, k: usize) -> Vec<usize>;
 }
 
 /// One of `values`, at random (`practice.pick`).
@@ -108,6 +110,18 @@ impl Draw for Rng {
         }
         order
     }
+
+    /// The first `k` of a Fisher–Yates shuffle.
+    fn choose(&mut self, n: usize, k: usize) -> Vec<usize> {
+        assert!(k <= n, "{k} different from {n}");
+        let mut pool: Vec<usize> = (0..n).collect();
+        for i in 0..k {
+            let j = i + self.below(n - i);
+            pool.swap(i, j);
+        }
+        pool.truncate(k);
+        pool
+    }
 }
 
 /// One step of what was drawn, as `tests/golden.py` keeps it.
@@ -115,6 +129,7 @@ impl Draw for Rng {
 pub enum Drawn {
     Below(usize, usize),
     Permutation(Vec<usize>),
+    Choice(usize, Vec<usize>),
 }
 
 /// The draws the Python made, drawn again in order: a problem drawing otherwise than it did fails.
@@ -134,6 +149,13 @@ impl Draw for Replay {
         match self.draws.pop_front() {
             Some(Drawn::Permutation(order)) if order.len() == n => order,
             other => panic!("drew an order of {n}, the Python drew {other:?}"),
+        }
+    }
+
+    fn choose(&mut self, n: usize, k: usize) -> Vec<usize> {
+        match self.draws.pop_front() {
+            Some(Drawn::Choice(m, picked)) if m == n && picked.len() == k => picked,
+            other => panic!("drew {k} of {n}, the Python drew {other:?}"),
         }
     }
 }

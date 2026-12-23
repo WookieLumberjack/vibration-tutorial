@@ -18,6 +18,7 @@ use vib_models::live_mass::DriveKind;
 use vib_models::pendulum::Kind;
 use vib_models::pendulum_trials::PendulumTrial;
 use vib_models::practice::{Drawn, Problem, Question, Replay, Response, Verdict, check};
+use vib_models::rigid_body_trials::RigidTrial;
 use vib_models::sdof::SdofTrial;
 use vib_models::stability_trials::StabilityTrial;
 use vib_models::state_space_trials::StateTrial;
@@ -61,6 +62,14 @@ fn draws(v: &Value) -> Replay {
         .map(|d| match d[0].as_str().unwrap() {
             "below" => Drawn::Below(d[1].as_u64().unwrap() as usize, d[2].as_u64().unwrap() as usize),
             "permutation" => Drawn::Permutation(
+                d[2].as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|k| k.as_u64().unwrap() as usize)
+                    .collect(),
+            ),
+            "choice" => Drawn::Choice(
+                d[1].as_u64().unwrap() as usize,
                 d[2].as_array()
                     .unwrap()
                     .iter()
@@ -160,6 +169,17 @@ fn state_space_plain(t: &StateTrial) -> Value {
     json!({
         "m1": t.m1, "m2": t.m2, "k1": t.k1, "k2": t.k2, "k3": t.k3, "c": t.c, "basis": t.basis, "start": t.start,
         "tab": t.tab, "written": t.written, "own1": t.own1, "own2": t.own2,
+    })
+}
+
+fn rigid_plain(t: &RigidTrial) -> Value {
+    json!({
+        "shape": t.shape.key(), "mass": t.mass, "a": t.a, "b": t.b, "c": t.c, "point": t.point,
+        "point_x": t.point_x, "point_y": t.point_y, "point_z": t.point_z, "spin_axis": t.spin_axis, "rate": t.rate,
+        "nudge": t.nudge, "pose_phi": t.pose_phi, "pose_theta": t.pose_theta, "pose_psi": t.pose_psi,
+        "kick_axis": t.kick_axis, "kick_size": t.kick_size, "kicked": t.kicked, "tab": t.tab, "show": t.show,
+        "frame": t.frame.key(), "vectors": t.vectors, "principal": t.principal, "path": t.path,
+        "drift_step": t.drift_step, "drift_span": t.drift_span, "speed": t.speed,
     })
 }
 
@@ -276,6 +296,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "state_space_problems",
         state_space_plain,
     );
+    asks_and_marks(
+        &vib_models::rigid_body_problems::PROBLEMS,
+        "rigid_body_problems",
+        rigid_plain,
+    );
 }
 
 #[test]
@@ -288,6 +313,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::deriving_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::bases_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::state_space_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::rigid_body_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

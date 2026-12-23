@@ -908,7 +908,7 @@ PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
 
 class Draws:
     """A generator that keeps what it drew, for the Rust to draw the same: `integers(n)` as ["below", n, i],
-    `permutation(n)` as ["permutation", n, order]. A problem drawing otherwise fails here, to be added."""
+    `permutation(n)` as ["permutation", n, order], `choice(a, k, replace=False)` as ["choice", len(a), picked]. A problem drawing otherwise fails here, to be added."""
 
     def __init__(self, seed: int):
         self.rng = np.random.default_rng(seed)
@@ -924,6 +924,12 @@ class Draws:
         order = self.rng.permutation(n)
         self.kept.append(["permutation", int(n), [int(k) for k in order]])
         return order
+
+    def choice(self, a, size=None, replace=True):
+        assert size is not None and not replace, "only choice(a, k, replace=False) is recorded"
+        picked = self.rng.choice(len(a), size, replace=False)
+        self.kept.append(["choice", len(a), [int(k) for k in picked]])
+        return np.asarray(a)[picked]
 
 
 def _responses(q) -> list:
@@ -3062,6 +3068,140 @@ def rigid_body() -> dict:
     }
 
 
+def rigid_body_views() -> dict:
+    """3D rigid body's views (`view_models/rigid_body.py`, `components.py`): for each state (the opening one, each
+    trial's, a cylinder, a sphere), the info line, the Principal axes tab at the body's axes, a turned frame and the
+    principal axes, a drag snapped and not, the nudge note, the orientation at the pose, and the Components tab's
+    every show in every frame over a short run (its q, L and τ given); then the notes, the readout, a drift note,
+    the kicks and the drags."""
+    from vib_tutorial.core import rotation
+    from vib_tutorial.core.rigid_body import Drift, Tumbler
+    from vib_tutorial.course import rigid_body_trials as rt
+    from vib_tutorial.view_models import components as cv
+    from vib_tutorial.view_models import rigid_body as view
+
+    states = {
+        "opening": view.RigidTrial("", ""),
+        **{f"trial: {t.name}": replace(t, predict=None) for t in rt.TRIALS},
+        "a cylinder": view.RigidTrial("", "", shape=view.Shape.CYLINDER, a=0.05, c=0.2, point=0.2, point_z=0.08),
+        "a sphere": view.RigidTrial("", "", shape=view.Shape.SPHERE, a=0.1),
+    }
+    cases: dict[str, Any] = {}
+    for name, t in states.items():
+        body = view.body_of(t)
+        moments, P = body.principal()
+        scale = float(moments.max())
+        tilted = view.turned(np.eye(3), np.array([1.0, 0.0, 0.0]), np.array([1.0, 0.3, 0.1]))
+        frames = {"body": np.eye(3), "tilted": tilted, "principal": P}
+        q0 = rotation.from_euler(*(math.radians(v) for v in view.pose(t)))
+        tumbler = Tumbler(body, np.array([0.4, 2.0, 0.3]) * max(t.rate, 1.0), q0)
+        run = tumbler.advance(0.6, thin=False)
+        k = slice(0, len(run.t), max(1, len(run.t) // 12))
+        q, L = run.q[k], run.momentum[k]
+        tau = np.outer(np.linspace(0.0, 1.0, len(q)), [0.01, -0.02, 0.005])
+        rows = view.body_rows(q)
+        shows: dict[str, Any] = {}
+        for show in range(len(cv.SHOWS)):
+            for frame in view.FRAMES:
+                got = view.components(body, show, frame, rows, L, tau)
+                s = cv.series(show, view.AXIS_NAMES[frame], got)
+                size = scale if show == cv.SHOW_I else float(np.abs(got).max()) or 1.0
+                shows[f"{show} {frame.name}"] = {
+                    "labels": list(s.labels),
+                    "name": s.name,
+                    "unit": s.unit,
+                    "curves": [_cut(np.asarray(c), size) for _, c in s.curves],
+                    "size": None if s.size is None else s.size,
+                }
+        o = view.orientation_view(0.3, q[-1], L[-1], body)
+        out: dict[str, Any] = {
+            "state": plain(t),
+            "info": view.info(body),
+            "axes": {},
+            "snap": {
+                which: _cut(view.frame_after_drag(np.eye(3), P, np.array([1.0, 0.0, 0.0]), to), 1.0)
+                for which, to in (("near", P[:, 0] + 0.02 * P[:, 1]), ("far", np.array([1.0, 1.0, 0.0])))
+            },
+            "nudge": view.nudge_note(t),
+            "run": {"q": q, "L": L, "tau": tau},
+            "spin_body": view.spin_in_body(body, q, L),
+            "spin_space": view.spin_in_space(body, q, L),
+            "directions": view.directions(np.vstack([L, np.zeros((1, 3))])),
+            "shows": shows,
+            "orientation": {
+                "B": o.B,
+                "angles": list(o.angles),
+                "locked": o.locked,
+                "rates": list(o.rates),
+                "sin_theta": o.sin_theta,
+                "q": o.q,
+                "chi": o.chi,
+                "axis": o.axis,
+                "T": o.T,
+                "point": None if o.point is None else [o.point[0], o.point[1]],
+            },
+        }
+        for which, R in frames.items():
+            a = view.axes_view(body, R)
+            out["axes"][which] = {
+                "tensor": _cut(a.tensor, scale),
+                "snapped": a.snapped,
+                "moments": a.moments,
+                "note": a.note,
+            }
+        cases[name] = out
+    t = np.linspace(0.0, 5.0, 6)
+    drifts = {
+        "kept": Drift(t, t * 0.06, t * 2.6, t * 0.01, t * 1e-5, t * 2e-7, 1.0 + t),
+        "locked": Drift(t, t * 0.06, np.where(t > 2.5, np.nan, t), t * 0.01, t * 1e-5, t * 2e-7, 1.0 + t),
+    }
+    cases["notes"] = {
+        "components": {
+            f"{show} {frame.name} {kicked}": view.components_note(show, frame, kicked)
+            for show in range(4)
+            for frame in view.FRAMES
+            for kicked in (False, True)
+        },
+        "readouts": [
+            view.readout(1.25, np.array([0.5, 2.0, 0.1]), np.array([0.01, 0.06, 0.004]), 0.0612, " Nudged.", 1.0),
+            view.readout(0.0, np.zeros(3), np.zeros(3), 0.0),
+            view.readout(12.5, np.array([20.0, 0.0, 0.0]), np.array([0.2, 0.0, 0.0]), 2.0, pace=0.4),
+        ],
+        "drifts": {
+            which: {
+                "inputs": {
+                    f: getattr(d, f) for f in ("t", "matrix", "euler", "quaternion", "orthogonality", "length", "lock")
+                },
+                "note": view.drift_note(d, 0.0125),
+            }
+            for which, d in drifts.items()
+        },
+        "kicks": [[list(view.kick_impulse(axis, 0.02)[0]), view.kick_impulse(axis, 0.02)[1].name] for axis in range(6)],
+        "drag_kick": list(view.drag_kick(1.5, np.array([0.1, 0.0, 0.05]), np.array([0.0, 0.02, 0.0]))),
+        "sides": [view.side_dragged(0.3, out) for out in (0.05, -0.2, 0.5)],
+        "offsets": [
+            list(view.offset_dragged(np.array([0.1, 0.0, 0.0]), np.array(m)))
+            for m in ([0.05, 0.02, 0.0], [0.6, 0.3, 0.0])
+        ],
+        "grips": {key: [g.dragged(0.5, d) for d in (-0.3, 0.0, 0.2)] for key, g in view.GRIPS.items()},
+    }
+    return {"about": "3D rigid body's views (view_models/rigid_body.py, components.py)", "cases": plain(cases)}
+
+
+def rigid_body_problems() -> dict:
+    """3D rigid body's practice problems (`course/rigid_body_trials.PROBLEMS`)."""
+    from vib_tutorial.course.rigid_body_trials import PROBLEMS
+    from vib_tutorial.view_models.rigid_body import RigidTrial
+
+    def state(setup):
+        return RigidTrial("", "", **setup)
+
+    return {
+        "about": "3D rigid body's practice problems (course/rigid_body_trials.PROBLEMS)",
+        "cases": _problems(PROBLEMS, state),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -3090,6 +3230,8 @@ FIXTURES = {
     "state_space_views": state_space_views,
     "state_space_problems": state_space_problems,
     "rigid_body": rigid_body,
+    "rigid_body_views": rigid_body_views,
+    "rigid_body_problems": rigid_body_problems,
 }
 
 
