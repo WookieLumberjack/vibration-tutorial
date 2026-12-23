@@ -381,3 +381,106 @@ pub fn free_body(ui: &mut egui::Ui, height: f32, body: &FreeBody, labels: &[Stri
         ));
     }
 }
+
+/// The free-body diagram turned for a body that moves up and down (the Python's `free_body_view` with
+/// `vertical=True`, Vibration isolation's machine): a column a force, its arrow up or down from a slim body across
+/// the columns, its symbol and size under the arrows' room; the net's column after a rule, the aside ones (on their
+/// own scale) after another. As the Python's, the view isn't held to one aspect: the columns share the pane's width,
+/// the arrows' room its height.
+pub fn free_body_columns(
+    ui: &mut egui::Ui,
+    height: f32,
+    body: &FreeBody,
+    labels: &[String],
+    name: &str,
+    tip: &str,
+    color: impl Fn(&str) -> Color32,
+) {
+    const HALF: f64 = 0.1; // the body's half-height
+    const ROOM: f64 = 1.0; // the largest arrow's length, above or below the body
+    const GAP: f64 = 0.62; // between columns
+    const HEAD: f32 = 12.0; // px: an arrowhead's length, its tip 40° across
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    let response = response.on_hover_ui(|ui| {
+        ui.set_max_width(320.0);
+        crate::rich::label(ui, tip, false);
+    });
+    let name = name.to_string();
+    response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, &name));
+    let painter = ui.painter_at(rect);
+    let all: Vec<_> = body.arrows.iter().chain([&body.net]).chain(body.aside.iter()).collect();
+    let n = all.len();
+    let net = n - 1 - body.aside.len();
+    let column =
+        |i: usize| GAP * (i as f64 + if i >= net && net > 0 { 0.5 } else { 0.0 } + if i > net { 0.5 } else { 0.0 });
+    let words = -HALF - ROOM - 0.08; // the symbols' top; the sizes a line under them
+    let (low, high) = (words - 0.75, HALF + ROOM + 0.05);
+    let (first, last) = (column(0) - 0.5 * GAP, column(n - 1) + 0.5 * GAP);
+    let (sx, sy) = (
+        rect.width() as f64 / (last - first),
+        rect.height() as f64 / (high - low),
+    );
+    let to = |x: f64, y: f64| {
+        pos2(
+            rect.left() + ((x - first) * sx) as f32,
+            rect.bottom() - ((y - low) * sy) as f32,
+        )
+    };
+    let mass = color("mass.0");
+    painter.rect(
+        Rect::from_two_pos(to(first, -HALF), to(column(net) + 0.5 * GAP, HALF)),
+        0.0,
+        mass.gamma_multiply(0.25),
+        Stroke::new(2.0, mass),
+        egui::StrokeKind::Middle,
+    );
+    let faint = Stroke::new(1.0, color("faint"));
+    let rule = |x: f64| painter.line_segment([to(x, low), to(x, HALF + ROOM)], faint);
+    if net > 0 {
+        rule(0.5 * (column(net - 1) + column(net)));
+    }
+    if net + 1 < n {
+        rule(0.5 * (column(net) + column(net + 1)));
+    }
+    let font = FontId::proportional(crate::look::TEXT_PX);
+    let line_px = 1.3 * crate::look::TEXT_PX; // a line of text
+    for (i, a) in all.iter().enumerate() {
+        let x = column(i);
+        let c = color(&a.role);
+        let label = labels.get(i).cloned().unwrap_or_default();
+        crate::shown::record("label", &format!("{} {label}", a.symbol));
+        let top = to(x, words);
+        painter.text(top, Align2::CENTER_TOP, &a.symbol, font.clone(), c);
+        painter.text(top + vec2(0.0, line_px), Align2::CENTER_TOP, label, font.clone(), c);
+        let length = if i > net {
+            a.value * body.aside_scale
+        } else {
+            body.length(a)
+        } * ROOM;
+        let from = if length >= 0.0 { HALF } else { -HALF };
+        let start = to(x, from);
+        let tip = to(x, from + length);
+        let stroke = Stroke::new(3.0, c);
+        let shown = length.abs() > 0.02;
+        let way = (tip.y - start.y).signum();
+        let head = HEAD.min((tip.y - start.y).abs());
+        let back = if shown { pos2(tip.x, tip.y - way * head) } else { tip };
+        if (back.y - start.y).abs() < 0.5 {
+            continue; // no length: nothing drawn (a zero-length line would paint a dot)
+        }
+        if a.name == "net" {
+            painter.extend(Shape::dashed_line(&[start, back], stroke, 5.0, 3.0));
+        } else {
+            painter.line_segment([start, back], stroke);
+        }
+        if !shown {
+            continue;
+        }
+        let wide = head * 20f32.to_radians().tan();
+        painter.add(Shape::convex_polygon(
+            vec![tip, pos2(back.x - wide, back.y), pos2(back.x + wide, back.y)],
+            c,
+            Stroke::NONE,
+        ));
+    }
+}

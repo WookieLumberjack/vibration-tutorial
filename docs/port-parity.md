@@ -176,6 +176,68 @@ Dark for the first two. Past the run bar's names, the texts match.
 - **The swing plot's minor labels** can differ near a threshold: pyqtgraph's rule takes the plot's height, and the
   egui's is a few px taller (nearly over the top: every 50° against the Python's 100°).
 
+## Vibration isolation (`isolation_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and four Things to try (Soft mounts,
+Running up through resonance, Two stages, The floor shakes instead), on all 4 tabs, in Light, and in Dark for the
+first two. Past the run bar's and boxes' names, the texts match; the readouts agree to the digit (T = 0.0916, 90.8 %
+on the soft mounts; 111 N at 560 rpm on the run up; T = 0.038 on two stages).
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Machine: Mass M, Speed, Unbalance mₑe, Inertia block, Run up/down in | the same | ported |
+| Run up, Run down: lit while the speed ramps, pressed again to hold the speed; greyed with nothing to do | the same (`controls::action_toggle`); greyed ones fade, where the Python's keep their color | ported |
+| What shakes: the machine's unbalance or the floor | the same | ported |
+| Mounts: Kind, Static sag δ, Damping ζ, and Damper's spring N or Intermediate mass for the kinds they apply to; the mounts' k, c, fₙ and r under them | the same (`isolation_views::mount_info`) | ported |
+| A box changed as it runs changes the machine live, by `isolation.carry`'s rules, the change marked | the same (`LiveIsolation::set_isolator`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+| Stiff mounts' Placement: guess T on the Transmissibility tab's log axis, the plot emptied while you guess | the same (a Placement's `log`, new in `trials.rs`) | ported |
+| Challenge: the three specs, picked to set the page up, each requirement ticked as it's met, Start over and New numbers; met, it counts in Practice | the same (`challenge.rs`, the port's first; `Page::take_solved`) | ported |
+| Speed (0.1× to 5×) and the clock with the rpm, ▲ or ▼ while it ramps | under the body, named "Playback speed" as the Python's (Speed is the machine's here) | ported |
+
+### The machine and its forces
+
+| Python | egui | Status |
+|---|---|---|
+| The machine on its mounts: the unbalance turning, the floor moving when it shakes, the two stages' plate, the block; the force on the floor and the rigid mount's under it, to one scale | the same (`isolation_drawn.rs`) | ported |
+| Pull the machine and let go; the grips on its corner, the spring and the damper dragged as it runs | the same, the grip taken where the press was, as Qt's | ported |
+| The forces on it in columns, up and down, the net after a rule, the floor's aside on its own scale | the same (`drawn::free_body_columns`) | ported |
+
+### The run
+
+| Python | egui | Status |
+|---|---|---|
+| Opens at rest; a trial, a pull, Run up or Sweep starts it | the same | ported |
+| A dwell lands T once the mounts' ring has died away (every 0.2 s), both ways; Sweep steps the speed from 0.4 to 5 fₙ | the same (`live_isolation::dwell`, `recorder::Sweep`) | ported |
+| Reset: from rest, the points kept | the same | ported |
+| Defaults: the machine as it opened, the tab kept, the challenge back at its prompt | the same | ported |
+| Practice: eight problems, three of them specs | the same (`practice.rs`) | ported |
+
+### Plots
+
+| Python | egui | Status |
+|---|---|---|
+| Displacement against time, 8 s, the floor's too when it shakes; Force against time, the unbalance's and the floor's, legend; each change marked, the scrub | the same, 1 px as the Python's | ported |
+| Transmissibility: points both ways (● and ◆), earlier ones faded; Show the theory: this isolator and plain mounts at ζ = 0, 0.1, 0.3, 0.7; T = 1 and √2 fₙ; the speed's line, dragged to set the speed | the same, the line's ◀▶ drawn near its top | ported |
+| Floor force: each turn's largest against speed, the rigid mount's dashed, fₙ dotted, the theory on request; the floor shaking, the machine's motion | the same | ported |
+| Design chart: Isolation wanted, its note, Use that sag; the sag each isolation needs against speed, the machine's circle | the same | ported |
+
+### Theory tab
+
+| Python | egui | Status |
+|---|---|---|
+| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, and the boxes' (named after their labels), as on
+  Pendulums.
+- **The Floor force plot's name with the floor shaking.** The Python's keeps "Force on the floor against Speed" as
+  its axis turns to the machine's motion; the egui's is named from its axis: "Machine's motion against Speed".
+- **The legends' corners**: the egui's move to the corner with least data under them, as on the other pages.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

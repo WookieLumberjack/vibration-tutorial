@@ -174,7 +174,16 @@ fn next_unsolved_the_filter_and_following_the_page() {
     assert_eq!(h.state_mut().practice().at(), Some(("pendulum_page", "simple-period")));
     h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("pendulum_page", "simple-period")));
+    assert_eq!(
+        h.state_mut().practice().at(),
+        Some(("isolation_page", "mount-frequency"))
+    );
+    h.get_by_label("Next").click(); // Forcing an oscillator, not ported: no problems
+    h.run();
+    assert_eq!(
+        h.state_mut().practice().at(),
+        Some(("isolation_page", "mount-frequency"))
+    );
 }
 
 #[test]

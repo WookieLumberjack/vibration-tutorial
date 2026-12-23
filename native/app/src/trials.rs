@@ -31,6 +31,7 @@ pub enum Ask {
         tolerance: f64,
         scale: f64,
         unit: String,
+        log: bool, // on a log axis: the line starts at the span's geometric middle
     },
 }
 
@@ -52,6 +53,7 @@ impl Ask {
                 tolerance: f("tolerance"),
                 scale: f("scale"),
                 unit: s("unit"),
+                log: v["log"].as_bool().unwrap_or(false),
             });
         }
         let strings = |k: &str| {
@@ -135,8 +137,12 @@ impl TrialBox {
         }
         self.asking = Some(i);
         self.note.clear();
-        if let Some(Ask::Placement { span, .. }) = &self.asks[i] {
-            let start = (span.0 + span.1) / 2.0;
+        if let Some(Ask::Placement { span, log, .. }) = &self.asks[i] {
+            let start = if *log {
+                (span.0 * span.1).sqrt()
+            } else {
+                (span.0 + span.1) / 2.0
+            };
             self.placing = Some(start);
             return Some(Run::StartPlacing(start, *span));
         }
@@ -341,7 +347,7 @@ impl TrialBox {
                     }
                 }
                 Ask::Placement { .. } => {
-                    ui.label(egui::RichText::new("Drag the line on the time plot to your guess.").weak());
+                    ui.label(egui::RichText::new("Drag the line on the plot to your guess.").weak());
                     if ui
                         .button("That's my guess")
                         .on_hover_text("Run the trial with the line where you've put it.")
