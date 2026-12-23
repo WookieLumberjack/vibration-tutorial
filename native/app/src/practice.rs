@@ -264,6 +264,14 @@ fn ask_frame(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_signals(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::signals_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Signals & spectra problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_rigid(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::rigid_body_problems::PROBLEMS
         .iter()
@@ -299,6 +307,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "integration_page" => Some((infos(crate::integration_page::DATA), ask_integration as AskFn)),
         "continuum_page" => Some((infos(crate::continuum_page::DATA), ask_continuum as AskFn)),
         "frame_page" => Some((infos(crate::frame_page::DATA), ask_frame as AskFn)),
+        "signals_page" => Some((infos(crate::signals_page::DATA), ask_signals as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

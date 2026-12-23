@@ -60,7 +60,7 @@ fn the_pages_are_the_courses_in_order() {
         );
     }
     h.get_by_label(&place(&h));
-    // Every page of the first four groups is ported, and the fifth group's first; its second isn't yet.
+    // Every page of the first five groups is ported, and the sixth group's first; its second isn't yet.
     h.get_by_label("Mass m:");
     h.get_by_label("Next").click();
     h.run();
@@ -107,6 +107,9 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label("The frame on its grid");
+    h.get_by_label("Next").click();
+    h.run();
+    h.get_by_label("The body on its spring and damper, an accelerometer on it");
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label_contains("Not ported yet");
@@ -214,9 +217,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Signals group's first, Signals & spectra.
+/// A page not ported yet: the Signals group's second, Random vibration.
 fn unported() -> String {
-    data::course()[5].pages[0].attr.clone()
+    data::course()[5].pages[1].attr.clone()
 }
 
 #[test]

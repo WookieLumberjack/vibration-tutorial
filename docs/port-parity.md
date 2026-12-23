@@ -954,6 +954,63 @@ and probe square, and each tab's curves match pair by pair.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
 - **The axes' labels** are plain text in egui.
 
+## Signals & spectra (`signals_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and five Things to try (A tone between
+lines, Windows, Aliasing, A struck mode, A chirp's spectrogram), on all 4 tabs, in Light, and in Dark for the first
+two. Past the controls' and plots' names, which the check reads only on the egui side, the texts match: the block's
+note, the readout (what acts, how full the block is, when the next lands), the spectrum's note (each tone's truth and
+reading, the scalloping, the PSD's area), the forces' sizes, the Windows tab's note, the spectrogram's note (61 blocks
+of 250 ms, 62.5 ms apart, Δf Δt = 1) and the Transducers tab's note. The body and its accelerometer, the block
+filling under its window, the spectrum against its truth and tones, the windows' spectra, the spectrogram's sweep and
+the sensors' curves match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The body: Mass m, Stiffness k, Damping c, its fₙ and ζ with the accelerometer on it | the same | ported |
+| The force: Shaker, f₁ and f₂ (From f₁, To f₂ for a chirp), Force F₁, Force F₂, Sweep time, RMS, Hammer, Tip T, each shown for its shaker; Hit, At each block's start | the same | ported |
+| The analyzer: Sample rate fₛ, Anti-alias filter, Block N, Window, Overlap, Averages, Noise RMS, Channel, the block's note | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play | the same | ported |
+
+### The center
+
+| Python | egui | Status |
+|---|---|---|
+| The body on its spring and damper, the accelerometer on its top sized by its mass, the hammer's arrow while a blow lasts; a press on the mass strikes it; the grips set m, k and c as it runs | the same (`drawn::BodyView`, its `Accelerometer`) | ported |
+| The forces on the body, beside it | the same | ported |
+| Speed, the clock | the same | ported |
+| The block filling: the analog signal, the samples as dots (or a line past 2048), the window over the block, the blows' marks; Close up: the last 64 samples | the same | ported |
+| The readout | the same | ported |
+| Spectrum as (Peak amplitude, PSD); the spectrum: the analyzer's average, the truth, the noise's expected level, the true tones, the band the filter cuts; the legend listing only what's drawn; its note | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Windows: the three windows' spectra about a line, the one in use thicker, the ±½ line marks; their shapes across the block; the note | the same | ported |
+| Spectrogram: a column a block, filling as each lands, in dB below the strongest; the note | the same, painted as a texture | ported |
+| Transducers: Its mass mₛ, Its fₙ, Its damping ζ; reading over truth for an accelerometer and a seismometer, the ±5 % band, the tones on the curve; the accelerometer's lag; the note | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened, the tab kept | the same | ported |
+| Practice: ten problems, one of them a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The noise** is the port's own generator (`practice::Rng`), not NumPy's: a random force or measurement noise
+  reads the same as the Python's on average, not draw by draw.
+- **The body's scale bar** at rest and early on: the Python fits it a little each frame it draws, the check draws the
+  egui page once, so the bar reads 1 µm there against the Python's 5–34 µm. Run live, the two fit alike.
+- **A force at round-off**, such as the drive's arrow at an exact zero of its tone, prints as 0 N where it's under
+  10⁻⁹ of the largest row, the net among them; the Python leaves the net out, so it can print 0.00186 nN.
+- **An empty spectrogram** spans 0 to 1 s, as an empty plot does; the Python's empty image spans −400 to 400 ms.
+- **The block's plot at rest** fits both halves of the window's envelope; the Python's fits only its upper half.
+- **The Transducers plots' names** leave out "(the sensor's)", which the axes still show: the plots read text in
+  brackets as a unit.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
+- **The axes' labels** are plain text in egui.
+
 ## Rotor stability (`stability_page`)
 
 Compared with `scripts/parity.py` on 2026-12-22. It covered the opening and four Things to try (Internal damping,

@@ -1,7 +1,8 @@
 //! What a live page draws besides its plots: the mass on its spring and damper, which the reader plucks and whose
 //! grips set m, k and c (`gui/live_body.py`'s `LiveMassView`), and its free-body diagram beside it
 //! (`gui/free_body_view.py`, for one mass along a line). Both only draw and report what the hand does; what a drag
-//! means is the models' (`vib_models::grips`, the session's grab, pull and let go).
+//! means is the models' (`vib_models::grips`, the session's grab, pull and let go). Signals & spectra's body has an
+//! accelerometer on it (`Accelerometer`, `gui/signals_view.py`'s) and is struck, not plucked (`strikes`).
 //!
 //! The body is drawn in display units, as the Python's: the wall at 0, the mass's center at rest at `REST_X`, the
 //! motion magnified so the largest recent swing fills `SWING` (the scale bar under it is to scale), held still
@@ -55,8 +56,24 @@ pub enum Did {
     GripMoved(&'static str, f64), // display units since it was taken, + to grow
 }
 
+/// An accelerometer on the mass's top (Signals & spectra's `SignalsBodyView`): its case, the seismic mass inside on
+/// its crystal and a cable off it, sized by its mass against the body's; and the hammer's arrow against the mass
+/// while a blow lasts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Accelerometer {
+    pub ratio: f64, // the sensor's mass over the body's
+    pub blow: bool, // the hammer's arrow shown
+    pub force: Color32,
+}
+
+/// The case's width over the mass's side, smallest and largest (`SENSOR_SHARE`).
+const SENSOR_SHARE: (f64, f64) = (0.12, 0.7);
+
 pub struct BodyView {
     pub gain: f64, // display units a meter
+    pub accelerometer: Option<Accelerometer>,
+    pub strikes: bool, // a press on the mass strikes it (`struck`), as a hammer would, rather than plucking it
+    pub struck: bool,  // a press struck it since the page last looked (the page clears it)
     pub hand: Option<Hand>,
     pub gone: bool, // the mass, its spring and damper not drawn (a run that blew up): the ghost only
     pub name: &'static str, // for a screen reader
@@ -70,6 +87,9 @@ impl Default for BodyView {
     fn default() -> Self {
         Self {
             gain: PLUCK_GAIN,
+            accelerometer: None,
+            strikes: false,
+            struck: false,
             hand: None,
             gone: false,
             name: "The mass on its spring and damper, moving",
@@ -189,7 +209,9 @@ impl BodyView {
             if let Some((name, _)) = grip {
                 self.hand = Some(Hand::Grip { name, from: at });
                 did.push(Did::GripTaken(name));
-            } else if (at.0 - self.centre).abs() <= self.side / 2.0 && at.1.abs() <= self.side / 2.0 {
+            } else if self.strikes && self.on_mass(at) {
+                self.struck = true;
+            } else if self.on_mass(at) {
                 self.hand = Some(Hand::Pluck { dx: at.0 - self.centre });
                 did.push(Did::Grabbed);
             }
@@ -208,6 +230,17 @@ impl BodyView {
                     did.push(Did::Pulled(offset / self.gain));
                 }
             }
+        }
+        if self.strikes
+            && response.clicked()
+            && let Some(p) = response.interact_pointer_pos()
+            && self.on_mass(from(p))
+            && !self.grip_spots().iter().any(|(_, (gx, gy))| {
+                let at = from(p);
+                (at.0 - gx).powi(2) + (at.1 - gy).powi(2) <= (1.5 * GRIP_R).powi(2)
+            })
+        {
+            self.struck = true; // a click with no drag: a strike all the same
         }
         if response.drag_stopped() {
             if matches!(self.hand, Some(Hand::Pluck { .. })) {
@@ -287,12 +320,75 @@ impl BodyView {
             font.clone(),
             paint.muted,
         );
+        if let Some(a) = self.accelerometer {
+            self.draw_accelerometer(&painter, &to, &a, paint);
+        }
         let r = (GRIP_R * scale) as f32;
         for (_, spot) in self.grip_spots() {
             painter.circle(to(spot), r, paint.background, Stroke::new(2.0, paint.strong));
         }
         self.scale_bar(&painter, &to, &font, paint);
         did
+    }
+
+    fn on_mass(&self, at: (f64, f64)) -> bool {
+        (at.0 - self.centre).abs() <= self.side / 2.0 && at.1.abs() <= self.side / 2.0
+    }
+
+    /// The accelerometer on the mass's top, and the hammer's arrow while a blow lasts (`SignalsBodyView._place`).
+    fn draw_accelerometer(
+        &self,
+        painter: &egui::Painter,
+        to: &dyn Fn((f64, f64)) -> Pos2,
+        a: &Accelerometer,
+        paint: &Paint,
+    ) {
+        let (s, xc) = (self.side, self.centre);
+        let w = s * a.ratio.cbrt().clamp(SENSOR_SHARE.0, SENSOR_SHARE.1);
+        let h = 0.8 * w;
+        let top = s / 2.0;
+        let rect = |x0: f64, y0: f64, x1: f64, y1: f64| Rect::from_two_pos(to((x0, y1)), to((x1, y0)));
+        let cable: Vec<Pos2> = (0..12)
+            .map(|i| {
+                let u = i as f64 / 11.0;
+                to((
+                    xc + w / 2.0 + 0.25 * u,
+                    top + h / 2.0 + 0.12 * (std::f64::consts::PI * u).sin(),
+                ))
+            })
+            .collect();
+        painter.add(Shape::line(cable, Stroke::new(1.5, paint.grey)));
+        painter.rect(
+            rect(xc - w / 2.0, top, xc + w / 2.0, top + h),
+            0.0,
+            paint.background,
+            Stroke::new(1.5, paint.structure),
+            egui::StrokeKind::Middle,
+        );
+        painter.rect_filled(
+            rect(xc - 0.3 * w, top + 0.1 * h, xc + 0.3 * w, top + 0.35 * h),
+            0.0,
+            paint.grey,
+        );
+        painter.rect_filled(
+            rect(xc - 0.3 * w, top + 0.35 * h, xc + 0.3 * w, top + 0.75 * h),
+            0.0,
+            paint.structure,
+        );
+        if a.blow {
+            let right = xc + s / 2.0;
+            let arrow = [
+                (right + 0.32, 0.0),
+                (right + 0.04, 0.0),
+                (right + 0.12, 0.06),
+                (right + 0.04, 0.0),
+                (right + 0.12, -0.06),
+            ];
+            painter.add(Shape::line(
+                arrow.iter().map(|p| to(*p)).collect(),
+                Stroke::new(4.0, a.force),
+            ));
+        }
     }
 
     /// The bar a swing of SWING display units fills, and what it is in meters.
@@ -331,6 +427,18 @@ impl BodyView {
 /// largest `ROOM` long; the net, dashed, under a rule, on the body too. `labels` are the sizes as last written (the
 /// page rewrites them every so often, so they can be read).
 pub fn free_body(ui: &mut egui::Ui, height: f32, body: &FreeBody, labels: &[String], color: impl Fn(&str) -> Color32) {
+    free_body_named(ui, height, body, labels, "The forces on the mass", color);
+}
+
+/// The free-body diagram (`free_body`), named `name` for a screen reader (the Python's `FreeBodyView(name=…)`).
+pub fn free_body_named(
+    ui: &mut egui::Ui,
+    height: f32,
+    body: &FreeBody,
+    labels: &[String],
+    name: &'static str,
+    color: impl Fn(&str) -> Color32,
+) {
     const HALF: f32 = 0.1; // the body's half-width
     const ROOM: f32 = 1.0; // the largest arrow's length, either side of the body
     const RIGHT: f32 = HALF + ROOM + 0.1;
@@ -339,16 +447,26 @@ pub fn free_body(ui: &mut egui::Ui, height: f32, body: &FreeBody, labels: &[Stri
     const HEAD: f32 = 12.0; // px: an arrowhead's length, its tip 40° across
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let response = response.on_hover_text("The forces on the mass, held still: each arrow grows and turns as its force does; the dashed one under the rule is their sum, m·ẍ.");
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The forces on the mass"));
+    response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, name));
     let painter = ui.painter_at(rect);
-    let unit = rect.width() / (COLUMN + 2.0 * RIGHT);
+    let font = FontId::proportional(crate::look::TEXT_PX);
+    // the words' column: COLUMN units, or wider where its widest symbol and size need it (Signals' "sensor")
+    let wide = |texts: &mut dyn Iterator<Item = &String>| {
+        texts
+            .map(|t| painter.layout_no_wrap(t.clone(), font.clone(), Color32::WHITE).size().x)
+            .fold(0.0f32, f32::max)
+    };
+    let symbols = wide(&mut body.arrows.iter().chain([&body.net]).map(|a| &a.symbol));
+    let needed = 4.0 + symbols + 10.0 + wide(&mut labels.iter());
+    let column = (rect.width() * COLUMN / (COLUMN + 2.0 * RIGHT)).max(needed.min(0.6 * rect.width()));
+    let unit = (rect.width() - column) / (2.0 * RIGHT);
     let pitch = GAP * unit;
     let rows = body.arrows.len() + 1;
     let net = rows - 1;
     let span = pitch * (net as f32 + 0.5);
     let top = rect.center().y - span / 2.0;
     let row_y = |i: usize| top + pitch * (i as f32 + if i == net { 0.5 } else { 0.0 });
-    let body_x = rect.left() + (COLUMN + RIGHT) * unit;
+    let body_x = rect.left() + column + RIGHT * unit;
     let half = HALF * unit;
     let mass = color("mass.0");
     painter.rect(
@@ -366,7 +484,6 @@ pub fn free_body(ui: &mut egui::Ui, height: f32, body: &FreeBody, labels: &[Stri
         [pos2(rect.left(), rule), pos2(rect.right(), rule)],
         Stroke::new(1.0, color("faint")),
     );
-    let font = FontId::proportional(crate::look::TEXT_PX);
     for (i, a) in body.arrows.iter().chain([&body.net]).enumerate() {
         let y = row_y(i);
         let c = color(&a.role);
@@ -380,7 +497,7 @@ pub fn free_body(ui: &mut egui::Ui, height: f32, body: &FreeBody, labels: &[Stri
             c,
         );
         painter.text(
-            pos2(rect.left() + COLUMN * unit, y),
+            pos2(rect.left() + column, y),
             Align2::RIGHT_CENTER,
             label,
             font.clone(),

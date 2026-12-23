@@ -45,6 +45,7 @@ pub mod rotor_drawn;
 pub mod sdof_page;
 pub mod shell;
 pub mod shown;
+pub mod signals_page;
 pub mod sim_drawn;
 pub mod sim_page;
 pub mod stability_page;
