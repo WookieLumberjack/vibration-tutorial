@@ -89,6 +89,7 @@ tests/test_golden.py`, and say why in the commit.
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import math
 from dataclasses import asdict, replace
@@ -5399,6 +5400,103 @@ def live_continuum() -> dict:
     return {"about": "Continuous systems' live run", "cases": plain(cases)}
 
 
+def continuum_views() -> dict:
+    """Continuous systems' views (`view_models/continuum.py`): for each state (the opening, every trial, and a
+    beam asked for what it can't take, a matched string, a joint, a bar, free ends, a circular plate), the state
+    coerced, its setup's mesh, the texts, the pluck's size and the tap's speed, the error and density views; then the
+    run it makes, `FRAMES` frames of the page's pace (a trial that shakes run on until both points land, or `MOST`
+    frames), its bodies, a bar's sections, and the dispersion view with and without the theory."""
+    from vib_tutorial.course.continuum_trials import TRIALS
+    from vib_tutorial.view_models import continuum as view
+    from vib_tutorial.view_models.continuum import ContinuumState, Masses, Medium, Start
+    from vib_tutorial.view_models.live_continuum import pace
+
+    frames, most = 30, 900
+    E = view.End
+    states = {
+        "opening": ContinuumState("", ""),
+        **{f"trial: {t.name}": t for t in TRIALS},
+        "a beam asked for too much": ContinuumState(
+            "", "", medium=Medium.BEAM, matched=True, joint=True, masses=Masses.TWO, left=E.FIXED, right=E.FREE
+        ),
+        "a matched string, tapped": ContinuumState("", "", matched=True, start=Start.TAP, elements=30),
+        "a joint, plucked": ContinuumState("", "", joint=True, joint_at=0.4, start=Start.PLUCK, elements=20),
+        "a bar, plucked": ContinuumState("", "", medium=Medium.BAR, length=1.0, right=E.FREE, start=Start.PLUCK),
+        "a free-free beam, mixed": ContinuumState(
+            "",
+            "",
+            medium=Medium.BEAM,
+            length=0.3,
+            left=E.FREE,
+            right=E.FREE,
+            masses=Masses.MIXED,
+            start=Start.TAP,
+            mode=3,
+            depth=0.012,
+        ),
+        "a circular plate, plucked": ContinuumState(
+            "", "", medium=Medium.CIRCLE, length=0.3, start=Start.PLUCK, shake=True, freq_hz=150.0
+        ),
+        "a matched string's density": ContinuumState("", "", matched=True, tab=view.TAB_DENSITY),
+    }
+    cases: dict[str, Any] = {}
+    for name, st in states.items():
+        out: dict[str, Any] = {
+            "coerced": plain(view.coerced(st)),
+            "info": view.info(st),
+            "mesh_text": view.mesh_text(st),
+            "first_hz": view.first_hz(st),
+            "start_size": view.start_size(st),
+            "tap_speed": view.tap_speed(st),
+            "error": plain(view.error_view(st)),
+            "density": plain(view.density_view(st)),
+        }
+        if not st.plate:
+            out["mesh_top_hz"] = view.mesh_top_hz(st)
+        run = view.live(st)
+        frame = pace(run.setup) / 60
+        ran = 0
+        while ran < frames or (
+            st.shake and not st.plate and ran < most and not all(w.landed for w in run.windows.values())
+        ):
+            run.advance(frame)
+            ran += 1
+        out["frames"] = ran
+        if st.plate:
+            pv = view.plate_view(run)
+            out["plate"] = plain(
+                dataclasses.replace(pv, u=_round_off(np.nan_to_num(pv.u, nan=0.0).ravel()[::29], 1e-15))
+            )
+        else:
+            bv = view.body_view(run)
+            out["body"] = plain(
+                dataclasses.replace(
+                    bv,
+                    x=bv.x[::40],
+                    u=_round_off(bv.u[::40], 1e-15),
+                    w=_round_off(bv.w, 1e-15),
+                    curve_x=bv.curve_x[::40],
+                    curve=_round_off(bv.curve[::40], 1e-15),
+                    peak=_round_off(bv.peak, 1e-15),
+                )
+            )
+            if bv.axial:
+                out["sections"] = plain(view.sections(bv, 50.0))
+        out["dispersion"] = plain(view.dispersion_view(st, run, False))
+        out["dispersion_theory"] = plain(view.dispersion_view(st, run, True))
+        cases[name] = {"inputs": {"state": plain(st)}, "outputs": out}
+    return {"about": "Continuous systems' views", "cases": cases}
+
+
+def continuum_problems() -> dict:
+    """Continuous systems' practice problems (`course/continuum_trials.PROBLEMS`)."""
+    from vib_tutorial.course.continuum_trials import PROBLEMS
+    from vib_tutorial.view_models.continuum import ContinuumState
+
+    return {"about": "Continuous systems' practice problems (course/continuum_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: ContinuumState("", "", **setup))}  # fmt: skip
+
+
 def _medium_plain(c) -> dict:
     return {
         "kind": c.kind.value,
@@ -5693,6 +5791,8 @@ FIXTURES = {
     "continuum": continuum,
     "continuum_bodies": continuum_bodies,
     "live_continuum": live_continuum,
+    "continuum_views": continuum_views,
+    "continuum_problems": continuum_problems,
 }
 
 

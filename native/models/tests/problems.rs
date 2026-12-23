@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 use vib_models::bases_trials::BasesTrial;
 use vib_models::cms_views::CmsTrial;
+use vib_models::continuum_views::{self, ContinuumState};
 use vib_models::coupling_views::CouplingTrial;
 use vib_models::deriving_trials::DerivingTrial;
 use vib_models::forcing_trials::{self, ForcingTrial};
@@ -237,6 +238,33 @@ fn integration_plain(t: &IntegrationTrial) -> Value {
     })
 }
 
+fn continuum_plain(t: &ContinuumState) -> Value {
+    let upper = |name: &str| name.to_uppercase();
+    let medium = match t.medium {
+        continuum_views::Medium::Rect => "RECT".to_string(),
+        continuum_views::Medium::Circle => "CIRCLE".to_string(),
+        m => upper(m.name()),
+    };
+    let masses = match t.masses {
+        continuum_views::Masses::Two => "TWO".to_string(),
+        m => upper(m.name()),
+    };
+    let start = match t.start {
+        continuum_views::Start::Rest => "REST",
+        continuum_views::Start::Pluck => "PLUCK",
+        continuum_views::Start::Tap => "TAP",
+    };
+    json!({
+        "medium": medium, "length": t.length, "left": upper(t.left.name()), "right": upper(t.right.name()),
+        "matched": t.matched, "tension": t.tension, "line_density": t.line_density, "modulus": t.modulus,
+        "density": t.density, "width": t.width, "depth": t.depth, "side": t.side, "thickness": t.thickness,
+        "thick": t.thick, "elements": t.elements, "masses": masses, "cell_ratio": t.cell_ratio, "joint": t.joint,
+        "joint_at": t.joint_at, "joint_ratio": t.joint_ratio, "damping": t.damping, "start": start,
+        "start_at": t.start_at, "shake": t.shake, "amplitude": t.amplitude, "freq_hz": t.freq_hz,
+        "drive_x": t.drive_x, "drive_y": t.drive_y, "mode": t.mode, "tab": t.tab, "theory": t.theory,
+    })
+}
+
 fn mounts_plain(t: &MountsTrial) -> Value {
     let start = |s: Option<mounts_trials::Start>| match s {
         None => Value::Null,
@@ -385,6 +413,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "integration_problems",
         integration_plain,
     );
+    asks_and_marks(
+        &vib_models::continuum_problems::PROBLEMS,
+        "continuum_problems",
+        continuum_plain,
+    );
 }
 
 #[test]
@@ -404,6 +437,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::coupling_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::cms_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::integration_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::continuum_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
