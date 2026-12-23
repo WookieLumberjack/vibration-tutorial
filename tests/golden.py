@@ -7116,6 +7116,285 @@ def random_problems() -> dict:
             "cases": _problems(PROBLEMS, lambda setup: RandomState("", "", **setup))}  # fmt: skip
 
 
+def _thin(rows: np.ndarray, every: int) -> np.ndarray:
+    """Every `every`-th row, and the last."""
+    if len(rows) == 0:
+        return rows
+    keep = list(range(every - 1, len(rows), every))
+    if keep[-1:] != [len(rows) - 1]:
+        keep.append(len(rows) - 1)
+    return rows[keep]
+
+
+def gyroscope() -> dict:
+    """`core/gyroscope.py`: the tops' moments; steady precession, the least spin, the effective potential and the
+    turning points from momenta; let-go motions' momenta, energy, cubic, roots, turning tilts, nutation period, mean
+    precession and path; and `TopSimulator` scripted (advance, a push, a spin on the rim, a live change of the top),
+    its samples thinned, a symmetric top's and a rectangle's."""
+    from vib_tutorial.core import gyroscope as gy
+
+    tops = {
+        "disk": gy.Top(),
+        "square": gy.Top(0.6, 0.05, 0.035, shape=gy.Shape.SQUARE),
+        "rectangle": gy.Top(0.4, 0.06, 0.03, shape=gy.Shape.RECTANGLE, breadth=0.02),
+        "moon": gy.Top(0.8, 0.05, 0.04, gravity=1.62),
+    }
+    out_tops = {}
+    for name, top in tops.items():
+        out_tops[name] = {
+            "top": top,
+            "symmetric": top.symmetric,
+            "polar": top.polar,
+            "plate": top.plate,
+            "transverse": top.transverse,
+            "second": top.second,
+            "corner": top.corner,
+            "weight_moment": top.weight_moment,
+            "sleeping_spin": top.sleeping_spin,
+        }
+    disk = tops["disk"]
+    rpm = gy.RPM
+    steady = [
+        {
+            "rpm": round(w / rpm, 6),  # the spin in rpm and π/2 named: a port starts from the numbers used
+            "flat": th == math.pi / 2,
+            "tilt": th,
+            "rates": list(gy.steady_precession(disk, w, th)),
+            "least": gy.least_spin(disk, th),
+        }
+        for w, th in [
+            (2000 * rpm, 0.5),
+            (300 * rpm, 1.0),
+            (40 * rpm, 0.5),
+            (1500 * rpm, math.pi / 2),
+            (1500 * rpm, 2.0),
+            (-900 * rpm, 0.3),
+            (0.0, math.pi / 2),
+        ]
+    ]
+    theta = np.linspace(0.1, 3.0, 30)
+    potential = {"theta": theta, "U": gy.effective_potential(disk, 0.004, 0.003, theta)}
+    turning = [
+        {"p_psi": a, "p_phi": b, "energy": e, "tilts": list(gy.turning_points(disk, a, b, e))}
+        for a, b, e in [(0.004, 0.003, 0.15), (0.01, 0.0095, 0.148), (0.002, 0.0, 0.05), (0.004, 0.003, 0.0)]
+    ]
+    motions = {}
+    for name, (top, w, th, launch, rate) in {
+        "fast, at rest": ("disk", 2000 * rpm, 0.5, gy.Launch.REST, 0.0),
+        "slow steady": ("disk", 1500 * rpm, 0.8, gy.Launch.SLOW, 0.0),
+        "fast steady": ("square", 1200 * rpm, 0.6, gy.Launch.FAST, 0.0),
+        "loops": ("disk", 900 * rpm, 0.7, gy.Launch.SET, -3.0),
+        "waves": ("disk", 900 * rpm, 0.7, gy.Launch.SET, 4.0),
+        "slow, at rest": ("moon", 300 * rpm, 1.2, gy.Launch.REST, 0.0),
+        "no steady": ("disk", 40 * rpm, 0.5, gy.Launch.FAST, 0.0),
+        "no gravity": ("disk", 600 * rpm, 0.6, gy.Launch.SET, 2.0),
+    }.items():
+        t = tops[top] if name != "no gravity" else gy.Top(gravity=0.0)
+        m = gy.Motion.launched(t, w, th, launch, rate)
+        u = np.linspace(-0.9, 0.9, 7)
+        motions[name] = {
+            "top": t,
+            "spin": w,
+            "rpm": round(w / rpm, 6),
+            "tilt": th,
+            "launch": launch.name,
+            "rate": rate,
+            "precession": m.precession,
+            "spin_momentum": m.spin_momentum,
+            "vertical_momentum": m.vertical_momentum,
+            "energy": m.energy,
+            "total_energy": m.total_energy,
+            "angular_momentum": m.angular_momentum(),
+            "cubic": list(m.cubic()),
+            "roots": list(m.roots()),
+            "turning": list(m.turning()),
+            "steady": m.steady,
+            "nutation_period": m.nutation_period(),
+            "mean_precession": m.mean_precession(),
+            "path": m.path().name,
+            "u": u,
+            "precession_rate": m.precession_rate(u),
+            "f": m.f(u),
+            "theta": theta,
+            "potential": m.effective_potential(theta),
+        }
+    runs = {}
+    for name, (top, w, th, launch, rate, script) in {
+        "a disk": (
+            "disk",
+            1500 * rpm,
+            0.5,
+            gy.Launch.REST,
+            0.0,
+            [
+                ("advance", 0.3),
+                ("push", [0.0, 0.02, 0.01], 0.05),
+                ("advance", 0.2),
+                ("axial", 0.004),
+                ("advance", 0.25),
+                ("axial", 0.0),
+                ("top", "moon"),
+                ("advance", 0.2),
+            ],
+        ),
+        "a rectangle": (
+            "rectangle",
+            1200 * rpm,
+            0.4,
+            gy.Launch.REST,
+            0.0,
+            [("advance", 0.4), ("push", [0.01, 0.0, 0.0], 0.03), ("advance", 0.3)],
+        ),
+        "upright, slow": ("square", 400 * rpm, 0.05, gy.Launch.REST, 0.0, [("advance", 0.6)]),
+    }.items():
+        sim = gy.TopSimulator(gy.Motion.launched(tops[top], w, th, launch, rate))
+        steps = []
+        for op in script:
+            if op[0] == "advance":
+                s = sim.advance(op[1])
+                rows = np.column_stack([s.t, s.axis, s.mark, s.energy, s.momentum, s.work])
+                steps.append({"op": "advance", "duration": op[1], "count": len(s.t), "rows": _thin(rows, 25)})
+            elif op[0] == "push":
+                sim.push(tuple(op[1]), op[2])
+                steps.append({"op": "push", "torque": op[1], "duration": op[2]})
+            elif op[0] == "axial":
+                sim.axial = op[1]
+                steps.append({"op": "axial", "torque": op[1]})
+            else:
+                jump = sim.set_top(tops[op[1]])
+                steps.append({"op": "top", "top": tops[op[1]], "jump": jump})
+            steps[-1]["after"] = {
+                "q": list(sim.q),
+                "L": list(sim.L),
+                "t": sim.t,
+                "h": sim.h,
+                "work": sim.work,
+                "energy": sim.energy(),
+                "omega": list(sim.omega()),
+                "axis": list(sim.axis()),
+            }
+        runs[name] = {
+            "top": tops[top],
+            "spin": w,
+            "rpm": round(w / rpm, 6),
+            "tilt": th,
+            "launch": launch.name,
+            "rate": rate,
+            "h": None,
+            "steps": steps,
+        }
+    return plain(
+        {
+            "rpm": rpm,
+            "tops": out_tops,
+            "steady": steady,
+            "potential": potential,
+            "turning": turning,
+            "motions": motions,
+            "runs": runs,
+        }
+    )
+
+
+def sliding_top() -> dict:
+    """`core/sliding_top.py`: round tops (the disk on a round tip, a square, a tippe top), their tilts, Jellett's J,
+    E_J, the end spins, the turning spin, the least and rolling tilts and friction's rate; the launch state; and
+    `SlidingSimulator` scripted (advance, a push, a spin on the rim, a live change), its samples thinned, to the
+    events (the rim touching)."""
+    from vib_tutorial.core import gyroscope as gy
+    from vib_tutorial.core import sliding_top as st
+
+    tops = {
+        "disk": st.RoundTop.disc(gy.Top(), 0.005, 0.3),
+        "square": st.RoundTop.disc(gy.Top(0.6, 0.05, 0.035, shape=gy.Shape.SQUARE), 0.008, 0.2),
+        "tippe": st.RoundTop.tippe(0.02, 0.015, 0.003, 0.95, 0.3),
+        "heavy tippe": st.RoundTop.tippe(0.05, 0.02, 0.002, 1.2, 0.5, 9.81),
+    }
+    theta = np.linspace(0.0, 3.0, 25)
+    out = {}
+    for name, top in tops.items():
+        J = top.jellett(100.0, 0.2)
+        out[name] = {
+            "top": top,
+            "weight": top.weight,
+            "alpha": top.alpha,
+            "ratio": top.ratio,
+            "inverts": top.inverts,
+            "height": [top.height(th) for th in (0.0, 0.5, 1.5)],
+            "rim_tilt": top.rim_tilt(),
+            "J": J,
+            "least_energy": top.least_energy(J, theta),
+            "end_spin": [top.end_spin(J, True), top.end_spin(J, False)],
+            "turning_spin": top.turning_spin(),
+            "least_tilt": top.least_tilt(J),
+            "rolling_tilt": top.rolling_tilt(),
+            "contact_rate": top.contact_rate(),
+            "launch": st.launch_state(top, 100.0, 0.2),
+        }
+    runs = {}
+    for name, (top, w, th, script) in {
+        "a disk rising": (
+            "disk",
+            150.0,
+            0.3,
+            [
+                ("advance", 0.15),
+                ("push", [0.0, 0.004, 0.0], 0.05),
+                ("advance", 0.1),
+                ("axial", 0.002),
+                ("advance", 0.1),
+                ("axial", 0.0),
+                ("top", "disk, slippery"),
+                ("advance", 0.1),
+            ],
+        ),
+        "a tippe top": ("tippe", 200.0, 0.1, [("advance", 0.3)]),
+        "a slow disk falls": ("disk", 5.0, 0.6, [("advance", 1.0)]),
+    }.items():
+        sim = st.SlidingSimulator(tops[top], w, th)
+        steps = []
+        for op in script:
+            if op[0] == "advance":
+                s = sim.advance(op[1])
+                rows = np.column_stack(
+                    [
+                        s.t,
+                        s.axis,
+                        s.mark,
+                        s.centre,
+                        s.contact,
+                        s.energy,
+                        s.work,
+                        s.jellett,
+                        s.normal,
+                        s.friction,
+                        s.momentum,
+                        s.slip,
+                        s.hand,
+                    ]
+                )
+                steps.append({"op": "advance", "duration": op[1], "count": len(s.t), "rows": _thin(rows, 20)})
+            elif op[0] == "push":
+                sim.push(tuple(op[1]), op[2])
+                steps.append({"op": "push", "torque": op[1], "duration": op[2]})
+            elif op[0] == "axial":
+                sim.axial = op[1]
+                steps.append({"op": "axial", "torque": op[1]})
+            else:
+                changed = replace(tops["disk"], friction=0.1, mass=0.6)
+                steps.append({"op": "top", "top": changed, "jump": sim.set_top(changed)})
+            steps[-1]["after"] = {
+                "state": list(sim.state),
+                "t": sim.t,
+                "h": sim.h,
+                "stride": sim.stride,
+                "event": None if sim.event is None else sim.event.name,
+                "spin": sim.spin(),
+            }
+        runs[name] = {"top": tops[top], "spin": w, "tilt": th, "steps": steps}
+    return plain({"theta": theta, "tops": out, "runs": runs})
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -7183,6 +7462,8 @@ FIXTURES = {
     "live_random": live_random,
     "random_views": random_views,
     "random_problems": random_problems,
+    "gyroscope": gyroscope,
+    "sliding_top": sliding_top,
 }
 
 
