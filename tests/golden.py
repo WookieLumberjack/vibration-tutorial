@@ -4657,6 +4657,193 @@ def coupling_problems() -> dict:
             "cases": _problems(PROBLEMS, lambda setup: CouplingTrial("", "", **setup))}  # fmt: skip
 
 
+# ------------------------------------------------------------------ Numerical integration
+
+
+def _integration_models() -> dict:
+    from vib_tutorial.core.integration import Model
+
+    return {
+        "default": Model(),
+        "damped": Model(mass=2.0, stiffness=300.0, damping=3.0),
+        "stiff mode": Model(stiff_hz=40.0),
+        "damped, stiff mode": Model(mass=0.5, stiffness=800.0, damping=1.5, stiff_hz=25.0),
+    }
+
+
+def _integration_live(model, h: float | None, script: list) -> dict:
+    """A live run scripted by `script`: frames of 1/60 s (a number: how many), ("step", h), ("model", Model),
+    ("schemes", a, b) by name, ("alpha", α), ("drive", F, f), ("hold", x), ("let_go",), ("reset",). Its record,
+    each slot's steps and the books at the end."""
+    from vib_tutorial.core.integration import Scheme
+    from vib_tutorial.view_models import live_integration as li
+
+    live = li.LiveIntegration(model, h)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "step":
+            live.set_step(step[1])
+        elif step[0] == "model":
+            live.set_model(step[1])
+        elif step[0] == "schemes":
+            live.set_schemes((Scheme[step[1]], Scheme[step[2]]))
+        elif step[0] == "alpha":
+            live.set_alpha(step[1])
+        elif step[0] == "drive":
+            live.set_drive(li.Drive(step[1], step[2]))
+        elif step[0] == "hold":
+            live.hold(step[1])
+        elif step[0] == "let_go":
+            live.let_go()
+        elif step[0] == "reset":
+            live.reset()
+    steps = []
+    for i, b in enumerate(live.steps):
+        n = b.size
+        run = live.runs[i]
+        steps.append(
+            {
+                "t": b.t[:n:EVERY],
+                "columns": b.y[:n:EVERY],
+                "size": n,
+                "since_change": int(live.since_change(i)[0].size),
+                "x": None if run is None else run.x,
+                "v": None if run is None else run.v,
+            }
+        )
+    books = {
+        "t": live.t,
+        "h": live.h,
+        "x": live.x,
+        "true_state": live.true_state(live.t)[0],
+        "swing": live.swing,
+        "held": live.held,
+        "edits": live.edits,
+        "changed_at": live.changed_at,
+        "blew_at": live.blew_at,
+        "size": live.record.size,
+    }
+    script_plain = [s if isinstance(s, int) or s[0] != "model" else ("model", asdict(s[1])) for s in script]
+    return {
+        "inputs": {"model": model, "h": h, "script": script_plain},
+        "outputs": {"record": record(live), "steps": steps, "books": books},
+    }
+
+
+def integration() -> dict:
+    """Numerical integration's core (`core/integration.py`) and live run (`view_models/live_integration.py`): each
+    model's matrices, first-order form and frequencies; the closed form from a state under a force at a phase, and
+    `exact`; every scheme simulated on each model, free and driven, at a fine and a coarse step (central difference
+    and Euler blowing up); the amplification matrix and `spectral` at several Ω, ζ and α, `spectral_curves` and
+    `stable_limit`; and live runs scripted through Δt changed, live changes of m, k, c and the stiff mode, schemes
+    swapped, α, the drive, a pluck, a reset and a run blowing up."""
+    from vib_tutorial.core import integration as ci
+    from vib_tutorial.view_models.live_integration import period
+
+    cases: dict[str, Any] = {}
+    models = _integration_models()
+    taus = np.linspace(0.0, 0.4, 9)
+    for name, m in models.items():
+        M, C, K = m.matrices()
+        A, B = m.state_space()
+        n = m.n
+        z0 = np.concatenate([np.full(n, 0.01), np.full(n, -0.05)])
+        out: dict[str, Any] = {
+            "M": M,
+            "C": C,
+            "K": K,
+            "A": A,
+            "B": B,
+            "frequencies_hz": m.frequencies_hz(),
+            "period": period(m),
+            "closed_form": ci.closed_form(m, z0, 2.0, 3.5, 0.7, taus),
+            "closed_form_free": ci.closed_form(m, z0, 0.0, 3.5, 0.0, taus),
+            "exact": ci.exact(m, ci.Load(0.01, 1.5, 2.5), taus),
+        }
+        T = period(m)
+        sims = {}
+        for scheme in ci.SCHEMES:
+            for label, h, steps in (("fine", T / 40, 120), ("coarse", T / 2.5, 40)):
+                for load_name, load in (("free", ci.Load()), ("driven", ci.Load(0.0, 2.0, 1.3))):
+                    sims[f"{scheme.name} {label} {load_name}"] = ci.simulate(scheme, m, load, h, steps, -0.1, 1e3)
+        out["simulate"] = sims
+        cases[f"model: {name}"] = {"inputs": {"model": m, "z0": z0, "taus": taus}, "outputs": out}
+    omegas = [0.05, 0.3, 1.0, 1.9, 2.5, 3.2, 6.0, 20.0]
+    spec = {}
+    for scheme in ci.SCHEMES:
+        for zeta in (0.0, 0.05):
+            for alpha in (-0.1, -0.3):
+                if alpha != -0.1 and scheme is not ci.Scheme.HHT:
+                    continue
+                key = f"{scheme.name} zeta={zeta} alpha={alpha}"
+                spec[key] = {
+                    "amplification": [ci.amplification(scheme, o, zeta, alpha) for o in omegas],
+                    "spectral": [ci.spectral(scheme, o, zeta, alpha) for o in omegas],
+                    "curves": ci.spectral_curves(scheme, np.geomspace(0.01, 30.0, 25), zeta, alpha),
+                    "stable_limit": ci.stable_limit(scheme, zeta, alpha),
+                    "newmark": ci.newmark_parameters(scheme, alpha),
+                }
+    cases["spectral"] = {"inputs": {"omegas": omegas}, "outputs": spec}
+    cases["stable limits"] = {
+        "inputs": {},
+        "outputs": {s.name: ci.STABLE_LIMIT[s] for s in ci.SCHEMES},
+    }
+    for name, (m, h, script) in _integration_scripts().items():
+        cases[f"live: {name}"] = _integration_live(m, h, script)
+    return {
+        "about": "Numerical integration's core and live run, for native/models' integration and live_integration.",
+        "cases": plain(cases),
+    }
+
+
+def _integration_scripts() -> dict:
+    from vib_tutorial.core.integration import Model
+
+    m = Model()
+    return {
+        "opening, then Δt doubled and halved": (m, None, [40, ("step", 0.0628), 40, ("step", 0.01), 30]),
+        "plucked, heavier, lighter, stiffer, damped": (
+            m,
+            None,
+            [
+                ("hold", 0.02),
+                ("let_go",),
+                30,
+                ("model", Model(mass=2.0)),
+                30,
+                ("model", Model(mass=0.5)),
+                30,
+                ("model", Model(mass=0.5, stiffness=900.0)),
+                30,
+                ("model", Model(mass=0.5, stiffness=900.0, damping=2.0)),
+                30,
+            ],
+        ),
+        "a stiff mode added and taken away": (
+            m,
+            0.01,
+            [20, ("model", Model(stiff_hz=30.0)), 40, ("model", Model(mass=1.5, stiff_hz=30.0)), 20, ("model", m), 20],
+        ),
+        "schemes swapped, HHT-α's α changed": (
+            m,
+            None,
+            [20, ("schemes", "HHT", "RK4"), 30, ("alpha", -0.3), 30, ("schemes", "LINEAR", "FOH"), 30],
+        ),
+        "driven, its frequency changed, then stopped": (
+            Model(damping=1.0),
+            None,
+            [("drive", 5.0, 2.0), 40, ("drive", 5.0, 3.2), 40, ("drive", 0.0, 3.2), 30],
+        ),
+        "central difference blows up, Euler too, then reset": (
+            m,
+            0.12,
+            [("schemes", "CENTRAL", "EULER"), 60, ("hold", -0.01), 10, ("let_go",), 20, ("reset",), 15],
+        ),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -4703,6 +4890,7 @@ FIXTURES = {
     "coupling_problems": coupling_problems,
     "cms_views": cms_views,
     "cms_problems": cms_problems,
+    "integration": integration,
 }
 
 
