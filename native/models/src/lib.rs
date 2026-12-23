@@ -114,6 +114,7 @@ pub mod live_isolation;
 pub mod live_mass;
 pub mod live_mounts;
 pub mod live_pendulum;
+pub mod live_random;
 pub mod live_rigid_body;
 pub mod live_rotor;
 pub mod live_run;
