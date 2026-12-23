@@ -526,7 +526,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   found by the kernels' `friction::first_root`) and the double pendulum (`core/double_pendulum.py` without `swing`,
   `divergence`, `sweep`, `mix` or `slipped`, which only the notes and tests use: `double_pendulum`), and their live
   runs (`view_models/live_disc_block.py`, `live_double_pendulum.py`: `live_disc_block`, `live_double_pendulum`; a
-  change of the disc's masses by `chain::change_pieces`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  change of the disc's masses by `chain::change_pieces`), with its state, views and problems
+  (`view_models/deriving.py`: `deriving_trials` and `deriving_views`; `course/deriving_trials.py`'s `PROBLEMS`:
+  `deriving_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.
