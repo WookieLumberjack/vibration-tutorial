@@ -4938,6 +4938,251 @@ def continuum() -> dict:
     return {"about": "Continuous systems' media, meshes, beams and plates", "cases": plain(cases)}
 
 
+def continuum_bodies() -> dict:
+    """Continuous systems' live bodies (`core/continuum_bodies.py`): each medium's unit shapes (κL, how many are
+    rigid, and every 40th mode's shape with a sign of its own), its ω in each theory, its support shape and static
+    shapes; the continuum, the meshes (lumped, consistent, a lumped beam, two masses a cell, a joint, a matched end)
+    and the plates (rectangular, circular) run from a held shape, then driven, then the drive changed, their outputs
+    sampled; each mesh's matrices; the waveguide (a matched end, a joint) stepped; `wavenumber` on made-up patterns
+    and the two-mass chain's dispersion."""
+    from vib_tutorial.core import beams_plates as bp
+    from vib_tutorial.core import continuum as cc
+    from vib_tutorial.core import continuum_bodies as cb
+
+    cases: dict[str, Any] = {}
+    s = cb.s_grid()
+    every = slice(None, None, 40)
+    cols = np.arange(0, s.size, 40)
+    times = np.array([0.0, 0.01, 0.05, 0.2])
+
+    def run(body, coords_of, drive_of, cols) -> dict:
+        """Started at 0 from `coords_of(body, t)`, driven from 0.2 s, the drive doubled at 0.5 s."""
+        out: dict[str, Any] = {}
+        body.start(0.0, *coords_of(body, 0.0))
+        out["free"] = body.outputs_many(times, cols)
+        body.set_drive(0.2, drive_of(body, 1.0), 0.0)
+        u, w = body.outputs(0.35)
+        out["driven"] = [u[cols], w[cols]]
+        body.set_drive(0.5, drive_of(body, 2.0), float(body.theta(0.5)))
+        u, w = body.outputs(0.6)
+        out["doubled"] = [u[cols], w[cols]]
+        out["later"] = body.outputs_many(np.array([0.7, 0.9]), cols)
+        return out
+
+    media = {
+        "string fixed-fixed": _medium("String", 1.0, "Fixed", "Fixed"),
+        "string fixed-free": _medium("String", 1.0, "Fixed", "Free"),
+        "string free-fixed": _medium("String", 1.0, "Free", "Fixed"),
+        "bar free-free": _medium("Bar", 1.0, "Free", "Free", width=0.02, depth=0.02),
+        "beam clamped-free": _medium("Beam", 1.0, "Clamped", "Free", width=0.02, depth=0.01),
+        "beam pinned-pinned": _medium("Beam", 1.0, "Pinned", "Pinned", width=0.02, depth=0.05),
+        "beam free-free": _medium("Beam", 1.0, "Free", "Free", width=0.02, depth=0.01),
+        "beam free-clamped": _medium("Beam", 1.0, "Free", "Clamped", width=0.02, depth=0.01),
+    }
+    for name, c in media.items():
+        roots, shapes, rigid = cb.unit_shapes(c.kind, c.left, c.right)
+        out: dict[str, Any] = {
+            "roots": roots[::20],
+            "rigid": rigid,
+            "shapes": [_signed(row[every]) for row in shapes[::40]],
+            "support": None if (sh := cb.support_shape(c)) is None else sh[every],
+            "impedance": [cb.impedance(c, w) for w in (10.0, 300.0)],
+            "static": {str(at): _round_off(cb.static_shape(c, at)[every]) for at in (0.0, 0.3, 1.0)},
+        }
+        theories = (
+            (bp.Theory.EULER, bp.Theory.TIMOSHENKO, bp.Theory.RAYLEIGH)
+            if c.kind is cc.Kind.BEAM
+            else (bp.Theory.EULER,)
+        )
+        out["omega"] = {t.name: cb.continuum_omega(c, t)[::20] for t in theories}
+        body = cb.continuum_body(c, 0.02, bp.Theory.TIMOSHENKO if c.kind is cc.Kind.BEAM else bp.Theory.EULER)
+        f1 = float(body.omega[body.omega > 0][0])
+        held = 0.01 * cb.static_shape(c, 0.3)
+        out["run"] = run(
+            body,
+            lambda b, t, c=c, held=held: cb.continuum_coords(b, c, held, np.zeros_like(held), t),
+            lambda b, k, c=c, f1=f1: cb.continuum_forcing(b, c, 0.002 * k, 1.3 * f1),
+            cols,
+        )
+        cases[f"continuum: {name}"] = {"inputs": {"medium": _medium_plain(c)}, "outputs": out}
+    meshes = {
+        "string lumped": (media["string fixed-fixed"], cb.MeshSpec(12)),
+        "string consistent": (media["string fixed-free"], cb.MeshSpec(10, cc.Scheme.CONSISTENT)),
+        "string pushed": (media["string free-fixed"], cb.MeshSpec(9, cc.Scheme.MIXED)),
+        "bar free-free": (media["bar free-free"], cb.MeshSpec(8)),
+        "beam lumped": (media["beam clamped-free"], cb.MeshSpec(8)),
+        "beam consistent": (media["beam pinned-pinned"], cb.MeshSpec(6, cc.Scheme.CONSISTENT)),
+        "two masses a cell": (media["string fixed-fixed"], cb.MeshSpec(16, cell_ratio=3.0)),
+        "a joint": (media["string fixed-fixed"], cb.MeshSpec(12, joint_at=0.5, joint_ratio=2.0)),
+        "a matched end": (media["string fixed-fixed"], cb.MeshSpec(10, matched=True)),
+        "a matched end, pushed": (media["string free-fixed"], cb.MeshSpec(10, matched=True)),
+    }
+    for name, (c, spec) in meshes.items():
+        mesh = cb.Mesh(c, spec)
+        body = cb.mesh_body(mesh, 0.02)
+        omega = mesh_omega = None
+        if isinstance(body, cb.ModalBody):
+            mesh_omega = body.omega
+            omega = float(body.omega[body.omega > 0][0])
+        else:
+            omega = float(np.min(np.abs(body.lam.imag)[np.abs(body.lam.imag) > 1e-9]))
+        held = 0.01 * cb.static_shape(c, 0.3)
+        full = cb.mesh_field_from(c, mesh, s, held)
+        dof_cols = np.arange(mesh.size)
+        out = {
+            "a": mesh.a,
+            "o": mesh.o,
+            "K": mesh.k,
+            "M": mesh.m,
+            "C": mesh.c,
+            "ta": mesh.ta,
+            "ty": mesh.ty,
+            "support_force": mesh.support_force(40.0),
+            "field": full,
+            "curve": cb.dof_curve(mesh, full, s[every]),
+            "omega": None if mesh_omega is None else _round_off(mesh_omega, 1e-6),
+            "run": run(
+                body,
+                lambda b, t, mesh=mesh, full=full: cb.mesh_coords(b, mesh, full, np.zeros_like(full)),
+                lambda b, k, mesh=mesh, omega=omega: cb.mesh_forcing(b, mesh, 0.002 * k, 1.3 * omega),
+                dof_cols,
+            ),
+        }
+        if mesh.shaken is None:
+            out["push_force"] = mesh.push_force(40.0)
+        spec_plain = {
+            "elements": spec.elements,
+            "scheme": spec.scheme.value,
+            "cell_ratio": spec.cell_ratio,
+            "joint_at": spec.joint_at,
+            "joint_ratio": spec.joint_ratio,
+            "matched": spec.matched,
+        }
+        cases[f"mesh: {name}"] = {"inputs": {"medium": _medium_plain(c), "spec": spec_plain}, "outputs": out}
+    for name, (c, spec) in {
+        "matched": (media["string fixed-fixed"], cb.MeshSpec(10, matched=True)),
+        "a joint": (_medium("String", 1.0, "Fixed", "Free"), cb.MeshSpec(12, joint_at=0.4, joint_ratio=3.0)),
+        "pushed": (media["string free-fixed"], cb.MeshSpec(10)),
+    }.items():
+        g = cb.Waveguide(c, spec)
+        u0 = np.interp(g.x / c.length, s, 0.01 * cb.static_shape(c, 0.3))
+        g.start(0.0, u0, np.zeros_like(u0))
+        g.set_drive(
+            0.0,
+            cb.Forcing(0.002, 2 * math.pi * 30.0, np.zeros(1, dtype=complex), support=c.left is not cc.End.FREE),
+            0.0,
+        )
+        g.steps(0.013)
+        u1, v1 = g.fields()
+        g.set_drive(
+            g.t,
+            cb.Forcing(0.004, 2 * math.pi * 45.0, np.zeros(1, dtype=complex), support=c.left is not cc.End.FREE),
+            float(g.theta(g.t)),
+        )
+        g.steps(0.031)
+        u2, v2 = g.fields()
+        pick = slice(None, None, 50)
+        cases[f"waveguide: {name}"] = {
+            "inputs": {
+                "medium": _medium_plain(c),
+                "spec": {
+                    "elements": spec.elements,
+                    "joint_at": spec.joint_at,
+                    "joint_ratio": spec.joint_ratio,
+                    "matched": spec.matched,
+                },
+            },
+            "outputs": {
+                "tau": g.tau,
+                "cells": g.x.size,
+                "junction": g.junction,
+                "x": g.x[pick],
+                "t": g.t,
+                "first": [u1[pick], v1[pick]],
+                "second": [u2[pick], v2[pick]],
+            },
+        }
+    for name, plate in {
+        "rectangle": bp.Plate(0.6, 0.4, 0.003, bp.Material()),
+        "circle": bp.Plate(0.3, 0.3, 0.002, bp.Material(), circular=True),
+    }.items():
+        grid = cb.plate_grid(plate)
+        body = cb.plate_body(plate, 0.02)
+        at = (0.25 * plate.a, 0.1 * plate.b) if not plate.circular else (0.1 * plate.a, -0.2 * plate.a)
+        held = 0.003 * cb.plate_static(body, grid, *at)
+        pick = np.arange(0, held.size, 37)
+        other = bp.Plate(plate.a * 1.3, plate.b * 0.9, plate.thickness, plate.material, plate.circular)
+        out = {
+            "x": grid.x,
+            "y": grid.y,
+            "inside": grid.inside.ravel(),
+            "omega": body.omega[::10],
+            "drive_force": cb.drive_force(body, grid, *at),
+            "static": _round_off(held[pick] / 0.003),
+            "resampled": _round_off(cb.plate_resample(held, grid, plate, cb.plate_grid(other), other)[::23]),
+            "run": run(
+                body,
+                lambda b, t, grid=grid, plate=plate, held=held: cb.plate_coords(
+                    b, plate, grid, held, np.zeros_like(held)
+                ),
+                lambda b, k, grid=grid, at=at, f1=float(body.omega[0]): cb.plate_forcing(
+                    b, grid, at, 0.001 * k, 1.3 * f1
+                ),
+                pick,
+            ),
+        }
+        cases[f"plate: {name}"] = {
+            "inputs": {"a": plate.a, "b": plate.b, "thickness": plate.thickness, "circular": plate.circular, "at": at},
+            "outputs": out,
+        }
+    patterns = {}
+    xs = np.arange(30) * 0.05
+    for label, a, terms in (
+        ("traveling", np.exp(1j * 7.0 * xs), 3),
+        ("standing", np.sin(5.0 * xs + 0.3) + 0j, 3),
+        ("evanescent", np.exp(-4.0 * xs) * (-1.0) ** np.arange(30) + 0j, 3),
+        ("still", np.zeros(30, dtype=complex), 3),
+        ("beam", np.sin(6.0 * xs) + 0.3 * np.exp(-6.0 * xs) + 0j, 5),
+        ("beam traveling", np.exp(1j * 9.0 * xs) + 0.2 * np.exp(-9.0 * xs), 5),
+        ("beam evanescent", np.exp(-3.0 * xs) + 0.5 * np.exp(-7.0 * xs) + 0j, 5),  # one alone underdetermines it
+    ):
+        a = np.array(finite(a.real.tolist())) + 1j * np.array(finite(a.imag.tolist()))  # as written: measured as kept
+        for stride in (1, 2):
+            w = cb.wavenumber(a, 0.05, terms, stride)
+            patterns[f"{label} {stride}"] = {
+                "amplitudes": a,
+                "terms": terms,
+                "stride": stride,
+                "found": None if w is None else [w.kappa, w.travels],
+            }
+    c = media["string fixed-fixed"]
+    q = np.linspace(0.0, math.pi / (2 * 0.05), 9)
+    cases["wavenumbers"] = {
+        "inputs": {},
+        "outputs": {
+            "patterns": patterns,
+            "diatomic": cb.diatomic_dispersion(c, 0.05, 3.0, q),
+            "far_side": [_medium_plain(cb.far_side(c, 2.0)), _medium_plain(cb.far_side(media["bar free-free"], 2.0))],
+        },
+    }
+    return {"about": "Continuous systems' live bodies", "cases": plain(cases)}
+
+
+def _medium_plain(c) -> dict:
+    return {
+        "kind": c.kind.value,
+        "length": c.length,
+        "left": c.left.value,
+        "right": c.right.value,
+        "tension": c.tension,
+        "line_density": c.line_density,
+        "modulus": c.modulus,
+        "density": c.density,
+        "width": c.width,
+        "depth": c.depth,
+    }
+
+
 def _round_off(x, floor: float = 1e-12):
     """Numbers under `floor` written as 0: an undamped scheme's damping ratio and an exact one's period error are
     round-off, which each BLAS rounds its own way."""
@@ -5215,6 +5460,7 @@ FIXTURES = {
     "integration_views": integration_views,
     "integration_problems": integration_problems,
     "continuum": continuum,
+    "continuum_bodies": continuum_bodies,
 }
 
 
