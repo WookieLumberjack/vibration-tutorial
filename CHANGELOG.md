@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Numerical integration**: the exact update's row reads its period as exact, not a round-off error such as
+  1.1×10⁻¹⁴ % short.
 - **Substructuring**: a reduced model's rigid-body mode reads 0 Hz with no damping ratio, not a round-off
   frequency with a spurious one (ζ 0.028 on a chain with no first spring); a mode shape whose largest entries tie
   takes the first's sign on every machine; a damping coupling of round-off size reads as none. An exact model's

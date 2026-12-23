@@ -4857,6 +4857,157 @@ def _integration_scripts() -> dict:
     }
 
 
+def integration_views() -> dict:
+    """Numerical integration's views (`view_models/integration.py`): for each state (the opening, each trial's, a
+    driven one with the stiff mode, every scheme in turn), its info, step text and limits; `measure` on made-up
+    steps (decaying, growing, a real root, too few, blown up, a flat run); and live runs as the page makes them
+    (a state's start, frames of 1/60 s each followed by `SpectralRecorder.take`, then Δt changed, a heavier mass, the
+    schemes swapped, α, the drive, a pluck, the points cleared): at each checkpoint the body, the trace (every
+    `EVERY`th sample of the true motion), the errors, the schemes' rows, why it can't be measured and each spectral
+    tab, with and without the theory."""
+    from vib_tutorial.core.integration import SCHEMES, Scheme
+    from vib_tutorial.course.integration_trials import TRIALS
+    from vib_tutorial.view_models import integration as view
+    from vib_tutorial.view_models.live_integration import Drive
+
+    def trial(**kw):
+        return view.IntegrationTrial("", "", **kw)
+
+    states = {
+        "opening": trial(),
+        **{f"trial: {t.name}": t for t in TRIALS},
+        "driven, a stiff mode, damped": trial(damping=2.0, stiff_hz=200.0, force=3.0, freq_hz=5.0, per_period=20.0),
+        **{
+            f"schemes: {a.name}, {b.name}": trial(scheme_a=a, scheme_b=b, per_period=6.0)
+            for a, b in zip(SCHEMES, SCHEMES[1:] + SCHEMES[:1])
+        },
+    }
+    cases: dict[str, Any] = {}
+    for name, st in states.items():
+        m = st.model()
+        cases[f"state: {name}"] = {
+            "inputs": {"state": plain(st)},
+            "outputs": plain(
+                {
+                    "step": st.step(),
+                    "zeta": view.zeta(m),
+                    "info": view.info(m),
+                    "step_text": view.step_text(m, st.step()),
+                    "limit_text": view.limit_text(st.schemes),
+                }
+            ),
+        }
+
+    t = np.arange(40)
+    made_up = {
+        "decaying": (np.exp(-0.02 * t) * np.cos(0.6 * t), 0.6, 0.0, False),
+        "damped oscillator": (np.exp(-0.03 * t) * np.cos(0.5 * t + 0.3), 0.5, 0.05, False),
+        "growing": (np.exp(0.05 * t) * np.cos(0.9 * t), 0.9, 0.0, False),
+        "a real root": (0.9**t, 0.4, 0.0, False),
+        "too few": (np.cos(0.6 * t[:8]), 0.6, 0.0, False),
+        "blown up, few": (np.cos(2.5 * t[:6]) * 3.0 ** t[:6], 2.5, 0.0, True),
+        "flat": (np.full(20, 0.01), 0.6, 0.0, False),
+    }
+    # measured as written: the fixture keeps 10 figures, and a made-up run's fit can turn on the last of them
+    made_up = {k: (np.array(plain(x), dtype=float), o, z, b) for k, (x, o, z, b) in made_up.items()}
+    cases["measure"] = {
+        "inputs": {k: {"x": x, "omega_h": o, "z": z, "blown": b} for k, (x, o, z, b) in made_up.items()},
+        "outputs": plain({k: view.measure(x, o, z, b) for k, (x, o, z, b) in made_up.items()}),
+    }
+
+    scripts = {
+        "opening: Δt changed, heavier, points cleared": (
+            "opening",
+            [90, ("per_period", 4.0), 60, ("model", {"mass": 2.0}), 40, ("clear",), 30],
+        ),
+        "central difference's limit, theory": ("trial: Central difference's limit", [60, ("per_period", 3.2), 60]),
+        "RK4's numerical damping, swapped for HHT-α": (
+            "trial: RK4's numerical damping",
+            [70, ("schemes", "HHT", "AVERAGE"), 50, ("alpha", -0.3), 50],
+        ),
+        "Explicit Euler grows, blows up": ("trial: Explicit Euler grows", [200]),
+        "a stiff mode beside the slow one": ("trial: A stiff mode beside the slow one", [40]),
+        "HHT-α with a stiff mode, taken away": (
+            "trial: HHT-α damps what it can't resolve",
+            [40, ("model", {"stiff_hz": 0.0}), 60],
+        ),
+        "the exact update under a force, stopped, plucked": (
+            "trial: The exact update and a sine force",
+            [60, ("drive", 0.0, 2.0), 40, ("hold", 0.015), 5, ("let_go",), 60],
+        ),
+    }
+    for name, (state_name, script) in scripts.items():
+        st = states[state_name]
+        live = view.live(st)
+        recorder = view.SpectralRecorder()
+        checkpoints = []
+
+        def snap(live, recorder) -> dict:
+            tv = view.time_view(live)
+            return plain(
+                {
+                    "t": live.t,
+                    "body": view.body_view(live),
+                    "time": {
+                        "every": EVERY,
+                        "t": tv.t[::EVERY],
+                        "x": tv.x[::EVERY],
+                        "size": tv.t.size,
+                        "dots": tv.dots,
+                        "edits": tv.edits,
+                        "span": tv.span,
+                        "y_range": tv.y_range,
+                    },
+                    "error": view.error_view(live),
+                    "rows": view.scheme_rows(live),
+                    "measurable": view.measurable(live),
+                    "points": [
+                        {"scheme": p.scheme.name, "ratio": p.ratio, "measured": p.measured} for p in recorder.points
+                    ],
+                    "spectral": [
+                        view.spectral_view(tab, live, recorder, theory) for tab in range(3) for theory in (False, True)
+                    ],
+                }
+            )
+
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    live.advance(1 / 60)
+                    recorder.take(live)
+                checkpoints.append(snap(live, recorder))
+            elif step[0] == "per_period":
+                live.set_step(view.period(live.model) / step[1])
+            elif step[0] == "model":
+                live.set_model(replace(live.model, **step[1]))
+            elif step[0] == "schemes":
+                live.set_schemes((Scheme[step[1]], Scheme[step[2]]))
+            elif step[0] == "alpha":
+                live.set_alpha(step[1])
+            elif step[0] == "drive":
+                live.set_drive(Drive(step[1], step[2]))
+            elif step[0] == "hold":
+                live.hold(step[1])
+            elif step[0] == "let_go":
+                live.let_go()
+            elif step[0] == "clear":
+                recorder.clear()
+        cases[f"live: {name}"] = {"inputs": {"state": state_name, "script": script}, "outputs": checkpoints}
+    return {
+        "about": "Numerical integration's views (view_models/integration.py), for native/models' integration_views.",
+        "cases": plain(cases),
+    }
+
+
+def integration_problems() -> dict:
+    """Numerical integration's practice problems (`course/integration_trials.PROBLEMS`)."""
+    from vib_tutorial.course.integration_trials import PROBLEMS
+    from vib_tutorial.view_models.integration import IntegrationTrial
+
+    return {"about": "Numerical integration's practice problems (course/integration_trials.PROBLEMS)",
+            "cases": _problems(PROBLEMS, lambda setup: IntegrationTrial("", "", **setup))}  # fmt: skip
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -4904,6 +5055,8 @@ FIXTURES = {
     "cms_views": cms_views,
     "cms_problems": cms_problems,
     "integration": integration,
+    "integration_views": integration_views,
+    "integration_problems": integration_problems,
 }
 
 

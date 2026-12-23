@@ -356,7 +356,9 @@ def _step_spec(rng: np.random.Generator) -> Question:
                 " and ".join(dict.fromkeys(s.value for s in run)),
                 Scheme.FOH not in run,
             ),
-            Requirement("Both schemes stable at both modes (ρ ≤ 1)", f"ρ = {number(radius, 4)}", radius <= 1 + 1e-9),
+            Requirement(  # ρ to 12 places: an unconditionally stable scheme's is 1 to round-off, either side
+                "Both schemes stable at both modes (ρ ≤ 1)", f"ρ = {number(round(radius, 12), 4)}", radius <= 1 + 1e-9
+            ),
             at_most("The slow mode's period error", error, worst, "%"),
             at_most("Steps a period", t.per_period, most),
         )

@@ -235,6 +235,9 @@ def scheme_rows(run: LiveIntegration) -> tuple[SchemeRow, SchemeRow]:
 
 
 def _signed(error: float) -> str:
+    """A period error as the row gives it: round-off (the exact update's) is "exact"."""
+    if abs(error) <= 1e-9:
+        return "exact"
     word = "long" if error > 0 else "short"
     return f"{number(abs(100 * error), 2)} % {word}"
 

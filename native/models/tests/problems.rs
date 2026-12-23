@@ -14,6 +14,7 @@ use vib_models::coupling_views::CouplingTrial;
 use vib_models::deriving_trials::DerivingTrial;
 use vib_models::forcing_trials::{self, ForcingTrial};
 use vib_models::frf_views::FrfTrial;
+use vib_models::integration_views::IntegrationTrial;
 use vib_models::isolation_trials::{IsolationTrial, Start};
 use vib_models::live_isolation::Shaking;
 use vib_models::live_mass::DriveKind;
@@ -228,6 +229,14 @@ fn cms_plain(t: &CmsTrial) -> Value {
     })
 }
 
+fn integration_plain(t: &IntegrationTrial) -> Value {
+    json!({
+        "per_period": t.per_period, "mass": t.mass, "stiffness": t.stiffness, "damping": t.damping,
+        "stiff_hz": t.stiff_hz, "x0": t.x0, "force": t.force, "freq_hz": t.freq_hz, "scheme_a": t.scheme_a.key(),
+        "scheme_b": t.scheme_b.key(), "alpha": t.alpha, "tab": t.tab, "theory": t.theory,
+    })
+}
+
 fn mounts_plain(t: &MountsTrial) -> Value {
     let start = |s: Option<mounts_trials::Start>| match s {
         None => Value::Null,
@@ -371,6 +380,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         coupling_plain,
     );
     asks_and_marks(&vib_models::cms_problems::PROBLEMS, "cms_problems", cms_plain);
+    asks_and_marks(
+        &vib_models::integration_problems::PROBLEMS,
+        "integration_problems",
+        integration_plain,
+    );
 }
 
 #[test]
@@ -389,6 +403,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::mounts_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::coupling_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::cms_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::integration_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
