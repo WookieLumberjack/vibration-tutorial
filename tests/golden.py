@@ -5506,6 +5506,100 @@ def frame_problems() -> dict:
             "cases": _problems(PROBLEMS, lambda setup: FrameState("", "", **setup))}  # fmt: skip
 
 
+def signals() -> dict:
+    """Signals & spectra's core (`core/signals.py`): each window's points, its properties at three lengths and its
+    spectrum about a line; where tones fold; the samples blocks take; records' averaged spectra (two tones, the same
+    with noise, a ringing mode, a tone past Nyquist; each window, block and overlap the cases name), with the line
+    each tone reads on; a seismic sensor's two readings and lag; its usable band; mass loading; and the anti-alias
+    filter at three rates. A record's samples are kept, so the port analyzes the same numbers."""
+    from vib_tutorial.core import signals as sg
+
+    def sample(source, fs, n):
+        return sg.sample(source, fs, n)[1]
+
+    windows = {w.name: w for w in sg.WINDOWS}
+    records = {
+        "two tones": (sg.Source(), 1024.0, 2048),
+        "two tones with noise": (sg.Source(noise=0.05), 1024.0, 1024),
+        "ringing": (sg.Source(kind=sg.Kind.RINGING, f1=37.3, zeta=0.02), 512.0, 1024),
+        "a tone past Nyquist": (sg.Source(f2=700.0, a2=0.5), 1024.0, 1024),
+    }
+    tones = {
+        "two tones": (50.0, 120.0),
+        "two tones with noise": (50.0, 120.0),
+        "ringing": (37.3,),
+        "a tone past Nyquist": (50.0, 700.0),
+    }
+    analyses = (
+        ("two tones", 256, "HANN", 0.0),
+        ("two tones", 256, "RECTANGULAR", 0.5),
+        ("two tones", 512, "FLAT_TOP", 0.75),
+        ("two tones with noise", 128, "HANN", 0.5),
+        ("ringing", 1024, "RECTANGULAR", 0.0),
+        ("ringing", 256, "FLAT_TOP", 0.5),
+        ("a tone past Nyquist", 256, "HANN", 0.5),
+    )
+    spectra = []
+    for name, block, kind, overlap in analyses:
+        _, fs, _ = records[name]
+        x = sample(*records[name])
+        spec = sg.spectrum(x, fs, block, windows[kind], overlap)
+        reads = {f: sg.nearest_line_reading(spec, sg.apparent(f, fs)) for f in tones[name]}
+        spectra.append(
+            {
+                "record": name,
+                "fs": fs,
+                "block": block,
+                "window": windows[kind].value,
+                "overlap": overlap,
+                "freqs": spec.freqs,
+                "amplitude": spec.amplitude,
+                "psd": spec.psd,
+                "blocks": spec.blocks,
+                "df": spec.df,
+                "reads": [[f, *r] for f, r in reads.items()],
+            }
+        )
+
+    rs = np.geomspace(0.01, 100.0, 41)
+    zetas = (0.0, 0.01, 0.05, 0.3, 0.6, 0.707)
+    return plain(
+        {
+            "about": "Signals & spectra's core (core/signals.py)",
+            "windows": {w.value: {str(n): sg.window(w, n) for n in (16, 64, 257)} for w in sg.WINDOWS},
+            "props": {w.value: {str(n): asdict(sg.window_props(w, n)) for n in (64, 1024, 4096)} for w in sg.WINDOWS},
+            "kernels": {w.value: dict(zip(("bins", "level"), sg.kernel(w, 12.0), strict=True)) for w in sg.WINDOWS},
+            "apparent": [
+                [f, fs, sg.apparent(f, fs)]
+                for f in (0.0, 50.0, 512.0, 700.0, 1100.0, -300.0, 2048.0)
+                for fs in (1024.0, 400.0)
+            ],
+            "blocks_needed": [
+                [b, a, o, sg.blocks_needed(b, a, o)] for b in (64, 1024) for a in (1, 4) for o in (0.0, 0.5, 0.75)
+            ],
+            "records": {name: sample(*r) for name, r in records.items()},
+            "spectra": spectra,
+            "base_excited": {
+                str(z): dict(zip(("r", "acc", "seis", "lag"), (rs, *sg.base_excited(rs, z)), strict=True))
+                for z in zetas
+            },
+            "usable_band": [
+                [z, tol, acc, sg.usable_band(z, tol, acc)]
+                for z in zetas
+                for tol in (0.05, 0.1)
+                for acc in (True, False)
+            ],
+            "mass_loaded": [
+                [f, m, ms, sg.mass_loaded(f, m, ms)] for f, m, ms in ((30.0, 1.0, 0.01), (500.0, 0.2, 0.05))
+            ],
+            "anti_alias": {
+                str(fs): dict(zip("Abc", sg.anti_alias(fs, sg.FILTER_POLES, sg.FILTER_RATIO), strict=True))
+                for fs in (256.0, 1024.0, 4096.0)
+            },
+        }
+    )
+
+
 def _medium_plain(c) -> dict:
     return {
         "kind": c.kind.value,
@@ -6311,6 +6405,7 @@ FIXTURES = {
     "live_frame": live_frame,
     "frame_views": frame_views,
     "frame_problems": frame_problems,
+    "signals": signals,
 }
 
 
