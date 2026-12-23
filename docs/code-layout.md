@@ -512,8 +512,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`view_models/pendulum.py`: `pendulum_trials` and `pendulum_views`; `course/pendulum_trials.py`'s `PROBLEMS`:
   `pendulum_problems`), and Vibration isolation's machine on its mounts (`core/isolation.py` without `start_up`,
   `let_go` or `state_space`, which only tests use: `isolation`, its peak refined by `numeric`'s `fminbound`,
-  SciPy's bounded search) and its live run (`view_models/live_isolation.py`: `live_isolation`). The Python stays the
-  reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
+  SciPy's bounded search), its live run (`view_models/live_isolation.py`: `live_isolation`), state, views and
+  problems (`view_models/isolation.py`: `isolation_trials` and `isolation_views`; `course/isolation_trials.py`'s
+  `PROBLEMS`: `isolation_problems`). The Python stays the reference: its `cargo test` reads the golden fixtures (`tests/golden/`), and CI holds its wasm build to a size
   budget (`.github/workflows/lint.yml`). Nothing in the Python app calls it.
 
 Nothing else in `core/` touches the file system, the network or a native library beyond numpy and scipy.

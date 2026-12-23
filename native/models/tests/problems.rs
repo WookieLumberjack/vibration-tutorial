@@ -1,12 +1,15 @@
 //! The ported pages' practice problems against the Python's (`tests/golden/<page>_problems.json`, made by
-//! `tests/golden.py`): the Single oscillator's and Rotor stability's. From the draws each seed made, every question's texts exactly, its numbers, its setup and
-//! design as the trials the page loads, and how `check` marks each choice, a number right and out by each usual
+//! `tests/golden.py`): the Single oscillator's, Rotor stability's, Pendulums' and Vibration isolation's. From the
+//! draws each seed made, every question's texts exactly, its numbers, its setup and design as the trials the page
+//! loads, and how `check` marks each choice, a number right and out by each usual
 //! slip, and a spec's setup and design.
 
 use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use vib_models::isolation_trials::{IsolationTrial, Start};
+use vib_models::live_isolation::Shaking;
 use vib_models::live_mass::DriveKind;
 use vib_models::pendulum::Kind;
 use vib_models::pendulum_trials::PendulumTrial;
@@ -106,6 +109,17 @@ fn pendulum_plain(t: &PendulumTrial) -> Value {
     })
 }
 
+fn isolation_plain(t: &IsolationTrial) -> Value {
+    json!({
+        "deflection_mm": t.deflection_mm, "zeta": t.zeta, "mount": t.mount.name(),
+        "stiffness_ratio": t.stiffness_ratio, "stage_mass": t.stage_mass, "block": t.block, "rpm": t.rpm,
+        "ramp": t.ramp, "tab": t.tab, "mass": t.mass, "unbalance": t.unbalance,
+        "shaking": match t.shaking { Shaking::Machine => 0, Shaking::Floor => 1 }, "target": t.target,
+        "theory": t.theory,
+        "start": match t.start { None => Value::Null, Some(Start::Run) => json!(0), Some(Start::RunUp) => json!(1) },
+    })
+}
+
 fn same_trial<S>(found: Option<&S>, want: &Value, plain: fn(&S) -> Value, what: &str) {
     let Some(t) = found else {
         assert!(want.is_null(), "{what}: none, the Python has one");
@@ -191,6 +205,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "pendulum_problems",
         pendulum_plain,
     );
+    asks_and_marks(
+        &vib_models::isolation_problems::PROBLEMS,
+        "isolation_problems",
+        isolation_plain,
+    );
 }
 
 #[test]
@@ -198,6 +217,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::sdof_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::stability_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::pendulum_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::isolation_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
