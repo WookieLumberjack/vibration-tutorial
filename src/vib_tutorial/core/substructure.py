@@ -59,13 +59,14 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.linalg
 
-from .modal import TWO_PI, ModalResult, normal_modes, receptance
+from .modal import TWO_PI, ModalResult, largest, normal_modes, receptance
 from .model import ChainSystem, assemble_chain
 
 SUBSTRUCTURE_NAMES = "ABCDEFGH"
 METHODS = ("craig-bampton", "rubin", "macneal")
 METHOD_NAMES = {"craig-bampton": "Craig–Bampton", "rubin": "Rubin", "macneal": "MacNeal"}
 METHOD_SHORT = {"craig-bampton": "CB", "rubin": "Rubin", "macneal": "MacNeal"}
+ROUND_OFF = 1e-9  # a relative damping coupling below this is round-off
 
 
 @dataclass(frozen=True)
@@ -295,8 +296,10 @@ def _assemble(system: ChainSystem, method: str, subs: list[Substructure], bounda
     T[boundary, nq + np.arange(boundary.size)] = 1.0
 
     w2, eta = normal_modes(Kr, Mr, massless=True)
+    if w2.size:
+        w2[: _rigid_count(w2)] = 0.0  # a rigid-body mode's ω² is round-off of either sign: 0
     shapes = T @ eta
-    shapes = shapes / shapes[np.argmax(np.abs(shapes), axis=0), np.arange(shapes.shape[1])]
+    shapes = shapes / np.array([shapes[largest(col), c] for c, col in enumerate(shapes.T)])  # a tie: the first
     return CMSModel(
         system=system,
         method=method,
@@ -611,6 +614,7 @@ def substructure_damping(sub: Substructure) -> tuple[float, float]:
     of C^_qq and the largest term of C^_qb, each relative to the diagonal
     sqrt(C^_rr C^_ss). For Craig-Bampton both are 0 when the substructure's
     damping is proportional to its stiffness (C = beta K gives C^ = beta K^).
+    Below ROUND_OFF either is 0.
     """
     Cr = sub.C_red
     d = np.sqrt(np.abs(np.outer(np.diag(Cr), np.diag(Cr))))
@@ -619,4 +623,9 @@ def substructure_damping(sub: Substructure) -> tuple[float, float]:
     k = sub.n_kept
     qq = rel[:k, :k] - np.diag(np.diag(rel[:k, :k]))
     qb = rel[:k, k:]
-    return (float(qq.max()) if qq.size else 0.0, float(qb.max()) if qb.size else 0.0)
+    return (_chop(float(qq.max())) if qq.size else 0.0, _chop(float(qb.max())) if qb.size else 0.0)
+
+
+def _chop(v: float) -> float:
+    """0 for a coupling of round-off size (`ROUND_OFF`), which machines round differently."""
+    return v if v >= ROUND_OFF else 0.0

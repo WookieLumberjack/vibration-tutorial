@@ -35,7 +35,9 @@
 //! (`frf_problems`); Rigid body on mounts' box on its six-mode mounts (`rigid_mounts`), its live run
 //! (`live_mounts`), state (`mounts_trials`), views (`mounts_views`) and problems (`mounts_problems`);
 //! Modal coupling's two subsystems, their oscillators, the 2-DOF model, its FRFs and sweeps (`modal_coupling`),
-//! its state and views (`coupling_views`, the cells in `table`) and problems (`coupling_problems`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
+//! its state and views (`coupling_views`, the cells in `table`) and problems (`coupling_problems`).
+//! Substructuring's reductions, Craig–Bampton, Rubin and MacNeal (`substructure`), the reduced model stepped beside
+//! the chain (`cms_response`) and the back expansion (`back_expansion`). It needs faer for a general real matrix's complex eigenvalues, which nalgebra lacks.
 //!
 //! Python stays the reference: each model mirrors a Python function, and `tests/golden.rs` checks it against the
 //! numbers the Python keeps in `tests/golden/*.json` (`tests/golden.py` in the repo says what they hold).
@@ -44,11 +46,13 @@
 //! `examples/size.rs` there and holds it to a size budget). Name each model after the Python it mirrors.
 
 pub mod arm_mass;
+pub mod back_expansion;
 pub mod bases;
 pub mod bases_problems;
 pub mod bases_trials;
 pub mod bases_views;
 pub mod chain;
+pub mod cms_response;
 pub mod complex_modes;
 pub mod components;
 pub mod coupling_problems;
@@ -137,6 +141,7 @@ pub mod state_space_problems;
 pub mod state_space_trials;
 pub mod state_space_views;
 pub mod stepping;
+pub mod substructure;
 pub mod table;
 pub mod text;
 pub mod transient;
