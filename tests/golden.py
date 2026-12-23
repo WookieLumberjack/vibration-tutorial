@@ -4780,8 +4780,10 @@ def integration() -> dict:
                 key = f"{scheme.name} zeta={zeta} alpha={alpha}"
                 spec[key] = {
                     "amplification": [ci.amplification(scheme, o, zeta, alpha) for o in omegas],
-                    "spectral": [ci.spectral(scheme, o, zeta, alpha) for o in omegas],
-                    "curves": ci.spectral_curves(scheme, np.geomspace(0.01, 30.0, 25), zeta, alpha),
+                    "spectral": [_tidy_spectral(ci.spectral(scheme, o, zeta, alpha)) for o in omegas],
+                    "curves": [
+                        _round_off(c) for c in ci.spectral_curves(scheme, np.geomspace(0.01, 30.0, 25), zeta, alpha)
+                    ],
                     "stable_limit": ci.stable_limit(scheme, zeta, alpha),
                     "newmark": ci.newmark_parameters(scheme, alpha),
                 }
@@ -4796,6 +4798,17 @@ def integration() -> dict:
         "about": "Numerical integration's core and live run, for native/models' integration and live_integration.",
         "cases": plain(cases),
     }
+
+
+def _round_off(x):
+    """Numbers under 1e-12 written as 0: an undamped scheme's damping ratio and an exact one's period error are
+    round-off, which each BLAS rounds its own way."""
+    x = np.asarray(x, dtype=float)
+    return np.where(np.abs(x) < 1e-12, 0.0, x)
+
+
+def _tidy_spectral(s) -> dict:
+    return {k: float(_round_off(v)) for k, v in asdict(s).items()}
 
 
 def _integration_scripts() -> dict:
