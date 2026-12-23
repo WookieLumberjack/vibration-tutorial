@@ -7395,6 +7395,104 @@ def sliding_top() -> dict:
     return plain({"theta": theta, "tops": out, "runs": runs})
 
 
+def live_top() -> dict:
+    """`view_models/live_top.py`: the top live, scripted in its cup and on a table: let go, run, a push, the hand on
+    the rim and off, a live change it carries and one it can't (the shape), the books; the record thinned (every
+    `every`-th row and the last), its marks, the change's time and the energy view."""
+    from vib_tutorial.core import gyroscope as gy
+    from vib_tutorial.core import sliding_top as st
+    from vib_tutorial.view_models.live_top import LiveTop
+
+    rpm = gy.RPM
+    disk = gy.Top()
+    tops = {"disk": disk, "heavy": replace(disk, mass=0.8), "square": replace(disk, shape=gy.Shape.SQUARE)}
+    tables = {
+        "round tip": st.RoundTop.disc(disk, 0.005, 0.3),
+        "slippery": st.RoundTop.disc(disk, 0.005, 0.1),
+        "rounder": st.RoundTop.disc(disk, 0.008, 0.3),
+    }
+    scripts = {
+        "in the cup": (
+            ("disk", 1500, 0.5, None),
+            [
+                ("advance", 0.4),
+                ("push", [0.0, 0.02, 0.01]),
+                ("advance", 0.3),
+                ("spin", 0.004),
+                ("advance", 0.3),
+                ("spin", 0.0),
+                ("top", "heavy", None),
+                ("top", "square", None),
+                ("advance", 0.3),
+            ],
+        ),
+        "on a table": (
+            ("disk", 150 / rpm, 0.3, "round tip"),
+            [
+                ("advance", 0.2),
+                ("push", [0.0, 0.004, 0.0]),
+                ("advance", 0.1),
+                ("top", "disk", "slippery"),
+                ("top", "disk", "rounder"),
+                ("spin", 0.002),
+                ("advance", 0.1),
+            ],
+        ),
+    }
+    out = {}
+    for name, ((top, n, tilt, table), script) in scripts.items():
+        motion = gy.Motion(tops[top], n * rpm, tilt)
+        live = LiveTop(motion, None if table is None else tables[table])
+        steps = []
+        for op in script:
+            if op[0] == "advance":
+                steps.append({"op": "advance", "duration": op[1], "kept": live.advance(op[1])})
+            elif op[0] == "push":
+                live.push(op[1])
+                steps.append({"op": "push", "torque": op[1]})
+            elif op[0] == "spin":
+                live.spin(op[1])
+                steps.append({"op": "spin", "torque": op[1]})
+            else:
+                carried = live.set_top(tops[op[1]], None if op[2] is None else tables[op[2]])
+                steps.append(
+                    {
+                        "op": "top",
+                        "top": tops[op[1]],
+                        "table": None if op[2] is None else tables[op[2]],
+                        "carried": carried,
+                    }
+                )
+            steps[-1]["after"] = {
+                "t": live.t,
+                "held": live.held,
+                "changed_at": live.changed_at,
+                "changes": live.changes,
+                "size": live.record.size,
+            }
+        size = live.record.size
+        every = 40
+        keep = list(range(0, size, every)) + ([size - 1] if (size - 1) % every else [])
+        view = live.energy_view()
+        assert view is not None
+        out[name] = {
+            "motion": {"top": tops[top], "rpm": n, "tilt": tilt},
+            "table": None if table is None else tables[table],
+            "steps": steps,
+            "every": every,
+            "t": live.record.t[keep],
+            "rows": live.record.y[keep],
+            "edits": list(live.edits),
+            "stopped": live.stopped,
+            "energy": {
+                "rows": [[r.name, r.value, r.role] for r in view.rows],
+                "residual": view.residual,
+                "text": view.text,
+            },
+        }
+    return plain(out)
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -7464,6 +7562,7 @@ FIXTURES = {
     "random_problems": random_problems,
     "gyroscope": gyroscope,
     "sliding_top": sliding_top,
+    "live_top": live_top,
 }
 
 
