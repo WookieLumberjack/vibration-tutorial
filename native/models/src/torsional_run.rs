@@ -564,7 +564,13 @@ impl TrainSimulator {
         )
     }
 
-    fn pulse_torques(&self, z: &[f64]) -> Vec<f64> {
+    /// s of the time last asked for that the step budget left out.
+    pub fn dropped(&self) -> f64 {
+        self.clock.dropped
+    }
+
+    /// Each disk's torque from the pulses at the state z.
+    pub fn pulse_torques(&self, z: &[f64]) -> Vec<f64> {
         let n = self.n();
         let mut out = vec![0.0; n];
         for p in &self.pulses {

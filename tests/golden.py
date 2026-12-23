@@ -7841,6 +7841,102 @@ def torsional() -> dict:
     )
 
 
+def live_train() -> dict:
+    """`view_models/live_train.py`: the train live, scripted: the fan on its drive run up in frames, a new speed, a
+    live change, the hand on and off, a change of shape and another kind of motor it refuses, a new motor; the
+    compressor's synchronous start with a change of the excitation (the same orders) and of the mesh's error (other
+    orders); the record thinned (every `every`-th row and the last), its marks, the change's time, the tracker's
+    points and the energy view."""
+    from vib_tutorial.core import torsional as tv
+    from vib_tutorial.core import torsional_startup as ts
+    from vib_tutorial.view_models import live_train as lt
+
+    fan, comp, _ = (p.train for p in tv.PRESETS)
+    heavier = fan.with_disc(1, tv.Disc("Fan", 12.0, 2.0))
+    louder = comp.with_(excitation=tv.Excitation(3, ((1.0, 35.0),), "Compressor"))
+    quiet = louder.with_link(1, replace(comp.links[1], error=0.0))
+    scripts = {
+        "the fan on its drive": (
+            (fan, lt.DRIVE, 300.0, 1480.0),
+            [
+                ("frames", 60),
+                ("advance", 0.5),
+                ("speed", 1569.0),
+                ("frames", 60),
+                ("train", heavier),
+                ("advance", 0.5),
+                ("hand", 1, -150.0),
+                ("frames", 6),
+                ("hand", 1, 0.0),
+                ("advance", 0.3),
+                ("train", fan.inserted(0)),
+                ("motor", ts.FAN_START.motor, 300.0),
+                ("motor", replace(lt.DRIVE, breakdown=2000.0), 350.0),
+                ("advance", 0.4),
+            ],
+        ),
+        "the compressor's synchronous start": (
+            (comp, ts.COMPRESSOR_START.motor, 600.0, None),
+            [
+                ("advance", 0.1),
+                ("train", louder),
+                ("advance", 0.06),
+                ("train", quiet),
+                ("advance", 0.06),
+            ],
+        ),
+    }
+    out = {}
+    for name, ((train, motor, load, rpm), script) in scripts.items():
+        live = lt.LiveTrain(train, motor, load, rpm)
+        steps = []
+        for op in script:
+            if op[0] == "frames":
+                kept = sum(live.advance(1 / 60) for _ in range(op[1]))
+                steps.append({"op": "frames", "count": op[1], "kept": kept})
+            elif op[0] == "advance":
+                steps.append({"op": "advance", "duration": op[1], "kept": live.advance(op[1])})
+            elif op[0] == "speed":
+                live.set_speed(op[1])
+                steps.append({"op": "speed", "rpm": op[1]})
+            elif op[0] == "train":
+                steps.append({"op": "train", "train": op[1], "carried": live.set_train(op[1])})
+            elif op[0] == "motor":
+                steps.append({"op": "motor", "motor": op[1], "load": op[2], "carried": live.set_motor(op[1], op[2])})
+            else:
+                live.hand(op[1], op[2])
+                steps.append({"op": "hand", "disc": op[1], "torque": op[2]})
+            steps[-1]["after"] = {
+                "t": live.t,
+                "held": live.held,
+                "changed_at": live.changed_at,
+                "size": live.record.size,
+                "h": live.sim.h,
+                "points": len(live.tracker.points),
+            }
+        size = live.record.size
+        every = 40
+        keep = list(range(0, size, every)) + ([size - 1] if (size - 1) % every else [])
+        view = live.energy_view()
+        assert view is not None
+        out[name] = {
+            "start": {"train": train, "motor": motor, "load": load, "rpm": rpm},
+            "steps": steps,
+            "columns": lt.columns(train.n),
+            "every": every,
+            "t": live.record.t[keep],
+            "rows": live.record.y[keep],
+            "edits": list(live.edits),
+            "points": [{"t": p.t, "rpm": p.rpm, "swing": p.swing, "steady": p.steady} for p in live.tracker.points],
+            "orders": live.tracker.orders,
+            "energy": {  # what it closes to is rounding, which BLAS's kernels round differently
+                "rows": [[r.name, r.value, r.role] for r in view.rows],
+                "text": view.text.split(" It closes to")[0],
+            },
+        }
+    return plain(out)
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -7914,6 +8010,7 @@ FIXTURES = {
     "gyroscope_views": gyroscope_views,
     "gyroscope_problems": gyroscope_problems,
     "torsional": torsional,
+    "live_train": live_train,
 }
 
 
