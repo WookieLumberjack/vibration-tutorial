@@ -24,21 +24,13 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.gyroscope import Shape, Top
 from ..core.sliding_top import RoundTop
+from ..course.gyroscope_trials import VIEW_TIP
 from ..course.style import colors
 from .lesson import Dot
 from .orbit_view import OrbitView
 
 GRIP_PX = 7.0  # the rim's grip's radius on screen
 NEAR_PX = 12.0  # how near a press must be to the axis's end or the rim's grip
-VIEW_TIP = (
-    "<p>The top on its tip, in 3D: drag off the top to turn the view, double-click to reset it. The line through "
-    "the disk is its axis and the tick on the disk a mark that turns with it; the thin line is where the end of the "
-    "axis has been, between the dotted circles at the turning points it has now. With <i>Vectors</i> ticked: the "
-    "angular momentum L, the angular velocity ω and gravity's moment τ (on a table, friction F), each scaled to "
-    "fit.</p>"
-    "<p><b>Handle it as it runs:</b> drag from the end of its axis and let go to <b>push</b> it; hold the ring "
-    "on its rim and drag along the rim to <b>spin it</b> up (with the spin) or down (against it).</p>"
-)
 
 
 class TopView(OrbitView, pg.PlotWidget):

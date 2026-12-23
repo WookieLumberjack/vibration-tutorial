@@ -1,0 +1,459 @@
+{
+  "about": "The Gyroscope's Things to try, tips and practice problems' names (course/gyroscope_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Let go at rest",
+      "note": "A 0.5 kg disk 40 mm in radius, 30 mm up its stem, spun at 1500 rpm and let go at 30° without pushing it round. It doesn't fall: it drops only to 31.5° and comes back, nodding 14.7 times a second, while the whole top precesses round at 2.39 rad/s (a turn in 2.63 s). Each nod starts from rest, so the axis's path (the Path tab) has a cusp at the top of each.",
+      "mass": 0.5,
+      "radius": 0.04,
+      "height": 0.03,
+      "gravity": 9.81,
+      "spin_rpm": 1500.0,
+      "tilt": 30.0,
+      "launch": "REST",
+      "precession": 0.0,
+      "playback": 5,
+      "tab": 0,
+      "setting": "CUP",
+      "tip_radius": 0.01,
+      "friction": 0.3,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "DISC",
+      "breadth": 0.04,
+      "predict": {
+        "prompt": "Let go at 30° spinning at 1500 rpm, without being pushed round. What does the tip of its axis trace?",
+        "choices": [
+          "A circle",
+          "Cusps: it stops, dips and goes on",
+          "Loops",
+          "Smooth waves"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "A circle is steady precession, which needs the right push round. Let go at rest, it nods, stopping at the top of each nod.",
+          "",
+          "Loops need the precession to turn backward at the top of each nod: let go pushed back. Let go at rest, it just stops there.",
+          "Waves need it never to stop precessing: let go pushed forward. At rest, each nod starts from a standstill, a cusp."
+        ],
+        "order": [
+          1,
+          2,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "Steady precession",
+      "note": "The same top let go already precessing at the slow steady rate, 2.39 rad/s: the root of <m>I₁</m> cos <m>θ φ̇</m>² − <m>I₃ω₃φ̇</m> + <m>mgl</m> = 0. It doesn't nod at all, and its axis traces a circle; after a few seconds its rate lands on the Precession tab. <m>mgl</m>/<m>I₃ω₃</m> = 2.34 rad/s is the fast top's estimate of it. Push its axis across (drag the end of it) and it nods.",
+      "mass": 0.5,
+      "radius": 0.04,
+      "height": 0.03,
+      "gravity": 9.81,
+      "spin_rpm": 1500.0,
+      "tilt": 30.0,
+      "launch": "SLOW",
+      "precession": 0.0,
+      "playback": 5,
+      "tab": 1,
+      "setting": "CUP",
+      "tip_radius": 0.01,
+      "friction": 0.3,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "DISC",
+      "breadth": 0.04,
+      "predict": {
+        "prompt": "Let go already turning round at the slow steady rate. What does the tip of its axis trace?",
+        "choices": [
+          "Cusps",
+          "Loops",
+          "Smooth waves",
+          "A circle"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Cusps come from starting at rest. At the steady rate it has just the push round it needs: a circle.",
+          "Loops need it let go turning backward. At the steady rate it doesn't nod at all: a circle.",
+          "Waves need it let go turning round slower or faster than the steady rate. At that rate it holds its tilt.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "Spun slowly",
+      "note": "At 600 rpm the nods are deep, from 30° to 43.9°, and slow, 4.53 a second; the precession is 6.70 rad/s on average. The fast top's estimates (nods 2<m>I₁mgl</m> sin <m>θ</m>/(<m>I₃ω₃</m>)² = 8.7° deep, at <m>I₃ω₃</m>/2π<m>I₁</m> = 6.2 Hz) no longer hold. Spin it up by the rim as it runs and watch the nods shrink.",
+      "mass": 0.5,
+      "radius": 0.04,
+      "height": 0.03,
+      "gravity": 9.81,
+      "spin_rpm": 600.0,
+      "tilt": 30.0,
+      "launch": "REST",
+      "precession": 0.0,
+      "playback": 3,
+      "tab": 0,
+      "setting": "CUP",
+      "tip_radius": 0.01,
+      "friction": 0.3,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "DISC",
+      "breadth": 0.04,
+      "predict": {
+        "prompt": "The first trial's top spun at 600 rpm instead of 1500, let go at rest at 30°. How do its nods change?",
+        "choices": [
+          "Deeper and slower",
+          "Shallower and faster",
+          "Just the same",
+          "It falls over"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "Less spin is less angular momentum for gravity to turn: it dips further before it's turned, and nods more slowly.",
+          "The nods depend on the spin: with less, gravity's moment turns it further, from 30° to 43.9°, 4.53 times a second.",
+          "It still has enough spin to be turned round rather than fall: it dips to 43.9° and comes back."
+        ],
+        "order": [
+          0,
+          3,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Nearly upright at 400 rpm",
+      "note": "At 400 rpm, under the 467 rpm that <m>I₃ω₃</m> &gt; 2√(<m>I₁mgl</m>) asks, upright is unstable: let go at 2°, it falls to 62.2° before it comes back up, nearly a second a nod. At 1000 rpm it sleeps, nodding between 2° and 2.26°. A real top's spin dies away in the friction at its tip, and once under 467 rpm it starts to wobble.",
+      "mass": 0.5,
+      "radius": 0.04,
+      "height": 0.03,
+      "gravity": 9.81,
+      "spin_rpm": 400.0,
+      "tilt": 2.0,
+      "launch": "REST",
+      "precession": 0.0,
+      "playback": 5,
+      "tab": 2,
+      "setting": "CUP",
+      "tip_radius": 0.01,
+      "friction": 0.3,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "DISC",
+      "breadth": 0.04,
+      "predict": {
+        "prompt": "At 1000 rpm the top sleeps upright; it needs 467. Let go at 2° spinning at only 400 rpm, what does it do?",
+        "choices": [
+          "It stays near 2°, nodding a little",
+          "It falls far and comes back up",
+          "It stands upright",
+          "It precesses at 2° without nodding"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Under 467 rpm upright is unstable: a 2° lean isn't held but grows, to 62°, before it comes back.",
+          "",
+          "To stand upright it has to spin faster than 467 rpm; at 400 upright is unstable.",
+          "Steady precession at 2° needs a fast enough spin; under 467 rpm upright is unstable, and it falls far."
+        ],
+        "order": [
+          2,
+          3,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "No gravity: nutation is the free wobble",
+      "note": "With g = 0 and let go precessing at 5 rad/s, nothing acts on it, so <b>L</b> stays put, 28.5° from the vertical, and the axis turns round L once every 2π<m>I₁</m>/|<b>L</b>| = 65.0 ms. Seen from the vertical, its tilt nods between 27.0° and 30°: nutation is this free wobble, which gravity's precession carries round. Set g back to 9.81 as it runs and watch gravity carry it round.",
+      "mass": 0.5,
+      "radius": 0.04,
+      "height": 0.03,
+      "gravity": 0.0,
+      "spin_rpm": 1500.0,
+      "tilt": 30.0,
+      "launch": "SET",
+      "precession": 5.0,
+      "playback": 1,
+      "tab": 0,
+      "setting": "CUP",
+      "tip_radius": 0.01,
+      "friction": 0.3,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "DISC",
+      "breadth": 0.04,
+      "predict": null
+    },
+    {
+      "name": "A square top",
+      "note": "A 0.5 kg square plate 69.28 mm on a side in place of the disk: <m>I₃</m> = <m>ms</m>²/6 = 4 kg·cm², the first trial's disk's <m>mr</m>²/2 (<m>r</m> = <m>s</m>/√3 = 40 mm), and about every line across its axis <m>ms</m>²/12, that disk's <m>mr</m>²/4. So it does just what the disk did: drops to 31.5°, nods 14.7 times a second and precesses at 2.39 rad/s. Its corners make no difference; only its moments do.",
+      "mass": 0.5,
+      "radius": 0.06928,
+      "height": 0.03,
+      "gravity": 9.81,
+      "spin_rpm": 1500.0,
+      "tilt": 30.0,
+      "launch": "REST",
+      "precession": 0.0,
+      "playback": 5,
+      "tab": 0,
+      "setting": "CUP",
+      "tip_radius": 0.01,
+      "friction": 0.3,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "SQUARE",
+      "breadth": 0.04,
+      "predict": {
+        "prompt": "The first trial's disk swapped for a square plate of the same mass, 69.28 mm on a side, let go the same way. How does it move?",
+        "choices": [
+          "Just as the disk did",
+          "It wobbles four times a turn, at its corners",
+          "It precesses faster"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "Its motion depends only on its moments of inertia, and the square's equal the disk's: no wobble from its corners.",
+          "Its moments equal the disk's, so it precesses at the disk's 2.39 rad/s."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "On a slippery table",
+      "note": "Out of the cup: a disk 20 mm up a stem whose tip is rounded to 10 mm, let go at 20° spinning at 1500 rpm on a table with <m>μ</m> = 0.01. Its tip slides, and friction raises it: under 10° in 12 s, 5° in 19 s. Jellett's <m>λ</m> = <m>I₃ω₃</m>(<m>a</m> + <m>R</m> cos <m>θ</m>) stays put as friction takes energy out, and the least energy <m>λ</m> allows (the Potential tab) is upright. Below 4.6° (sin <m>θ</m> = <m>μI₃</m>/<m>maR</m>) friction can make its tip roll instead, and the rise stalls there, spinning at 1457 rpm (upright, <m>λ</m> would leave 1455). On wood (<m>μ</m> = 0.3) its tip catches and rolls, and it doesn't rise.",
+      "mass": 0.5,
+      "radius": 0.04,
+      "height": 0.02,
+      "gravity": 9.81,
+      "spin_rpm": 1500.0,
+      "tilt": 20.0,
+      "launch": "REST",
+      "precession": 0.0,
+      "playback": 6,
+      "tab": 2,
+      "setting": "TABLE",
+      "tip_radius": 0.01,
+      "friction": 0.01,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "DISC",
+      "breadth": 0.04,
+      "predict": {
+        "prompt": "Out of the cup, on a slippery table: a disk on a round tip let go at 20°, spinning fast. Its tip slides. What does friction do to its tilt?",
+        "choices": [
+          "It falls over",
+          "It rises toward upright",
+          "Nothing: it holds at 20°"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Friction takes energy out, and with Jellett's λ held the least energy is upright: it rises.",
+          "",
+          "The tip slides, and friction at it turns the top up: from 20° to under 10° in 12 s."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A tippe top spun fast",
+      "note": "A 20 g ball 15 mm in radius, weighted 4.5 mm below its center (<m>α</m> = 0.3), with <m>I₁</m>/<m>I₃</m> = 0.8, spun at 1200 rpm on its bottom, 5° off upright. 1 − <m>α</m> &lt; <m>I₁</m>/<m>I₃</m> &lt; 1 + <m>α</m> and it spins faster than 468 rpm, so turned over is the least energy Jellett's <m>λ</m> allows: friction turns it over, past 90° in 1.8 s, and it ends on its top spinning at <m>λ</m>/<m>I₃</m>(<m>R</m> − <m>a</m>) = 643 rpm, the same way seen from above but the other way about its own axis. Its center of mass rises 9 mm, and half its energy goes in the friction. At 400 rpm, under 468, it stays up.",
+      "mass": 0.02,
+      "radius": 0.015,
+      "height": 0.03,
+      "gravity": 9.81,
+      "spin_rpm": 1200.0,
+      "tilt": 5.0,
+      "launch": "REST",
+      "precession": 0.0,
+      "playback": 3,
+      "tab": 2,
+      "setting": "TIPPE",
+      "tip_radius": 0.01,
+      "friction": 0.3,
+      "low": 0.0045,
+      "ratio": 0.8,
+      "shape": "DISC",
+      "breadth": 0.04,
+      "predict": {
+        "prompt": "A ball weighted below its center, spun at 1200 rpm on its bottom, 5° off upright, on a table. What does it do?",
+        "choices": [
+          "It stays upright, its weight low",
+          "It turns over onto its top, the weight up",
+          "It rolls onto its side and spins there"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Spun this fast, friction at the table turns it over: inverted is the least energy its Jellett's λ allows.",
+          "",
+          "It passes 90° on the way over, in 1.8 s, and goes on to its top."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "setting": "<p>The disk (or square) with its tip held in a cup (it can turn there but not slide), the same on a round tip that slides and rolls on a table, or a tippe top (a ball weighted low) on a table. Changing it lets the top go again.</p>",
+    "shape": "<p>A disk, or a square plate: a quarter turn leaves the square as it was, so its moment is the same about every line across its axis, and it is a symmetric top too. Changing it lets the top go again.</p>",
+    "mass": "<p>The disk's mass (the stem's left out). Changed as it runs, its angular momentum is kept: a heavier top precesses faster, right there.</p>",
+    "radius": "<p>The disk's radius: I₃ = mr²/2. Changed as it runs, its angular momentum is kept.</p>",
+    "side": "<p>The square's side: I₃ = ms²/6, the same as a disk of radius s/√3.</p>",
+    "ball": "<p>The tippe top's ball's radius R (its stem left out).</p>",
+    "height": "<p>From the tip to the disk's center, l: gravity's arm, and I₁ = m(r²/4 + l²) about the tip. Changed as it runs, its angular momentum is kept.</p>",
+    "gravity": "<p>g: 9.81 m/s² on Earth; 0 for a free top. Set it to 0 as it precesses and it wobbles freely.</p>",
+    "tip_radius": "<p>The round tip's radius R: its center is R up the axis from the end of the stem, and the disk's center a = l − R above that. Changing it lets the top go again.</p>",
+    "friction": "<p>μ, Coulomb's friction between the tip and the table: μN against the slip (smoothed below 5 mm/s). 0.01 is a polished, oiled surface; 0.3 is wood. It changes as it runs.</p>",
+    "low": "<p>How far the tippe top's center of mass sits below the ball's center, −a (a &lt; 0): α = −a/R.</p>",
+    "ratio": "<p>I₁/I₃ about the center of mass (I₃ = 0.4mR², a ball's). It turns over if 1 − α &lt; I₁/I₃ &lt; 1 + α.</p>",
+    "spin": "<p>ω₃, the spin about the axis it's let go with (ψ̇ + φ̇ cos θ). Negative spins it the other way. To change it as it runs, hold the ring on its rim.</p>",
+    "tilt": "<p>The axis's angle from the vertical when it's let go, its tilt not changing then (a turning point).</p>",
+    "launch": "<p>How it's let go: not precessing (φ̇ = 0), at the slow or fast steady rate (where there is one), or at the rate set below.</p>",
+    "precession": "<p>φ̇, the axis's rate round the vertical when it's let go.</p>",
+    "vectors": "<p>Draw L, ω and gravity's moment τ (on a table, friction F) on the top.</p>",
+    "theory": "<p>Draw the steady precession rates at the tilt now against the spin, beside your points.</p>",
+    "tilt_plot": "<p>The axis's tilt from the vertical as it runs, each change marked. Dashed: the turning points it has now, from its energy and its two momenta.</p>",
+    "table_tilt_plot": "<p>The axis's tilt from the vertical as it runs, the last minute, each change marked.</p>",
+    "potential_plot": "<p>The tilt moves in U(θ) = (p<sub>φ</sub> − p<sub>ψ</sub> cos θ)²/2I₁ sin²θ + mgl cos θ with energy E′, from the momenta it has now: it nods between where U = E′ (dashed). A push or a spin moves the curve. The dot is the tilt now.</p>",
+    "energy_plot": "<p>E<sub>λ</sub>(θ), the least energy the top can have at each tilt with its Jellett's λ, which friction can't change (solid), and its energy against its tilt as it runs (thin), down to the dot, now. Friction takes energy out, so it sinks onto the curve, toward its lowest point.</p>",
+    "precession_plot": "<p>Your points: each run let go or changed, once it has run 3 s, lands at its spin and the precession rate measured from its axis turning round (and moves as it runs on). <i>Show the theory</i> draws the two steady rates at the tilt now.</p>",
+    "path_plot": "<p>The end of the axis, seen from above since the last change, the axis's length 1. Dotted: the turning points it has now.</p>",
+    "track_plot": "<p>The tip's track on the table (mm), seen from above, since the last change.</p>",
+    "forces": "<p>The top cut free, seen side on in the plane of its axis: its weight mg at its center of mass and the cup's push R at its tip (on a table, the normal force N and friction F where it touches), which add up to its mass times its center's acceleration (ma, dashed). Under them, out of this plane: gravity's moment about the tip, which turns L round (the precession), each force's part across the plane, and the hand's.</p>",
+    "view": "<p>The top on its tip, in 3D: drag off the top to turn the view, double-click to reset it. The line through the disk is its axis and the tick on the disk a mark that turns with it; the thin line is where the end of the axis has been, between the dotted circles at the turning points it has now. With <i>Vectors</i> ticked: the angular momentum L, the angular velocity ω and gravity's moment τ (on a table, friction F), each scaled to fit.</p><p><b>Handle it as it runs:</b> drag from the end of its axis and let go to <b>push</b> it; hold the ring on its rim and drag along the rim to <b>spin it</b> up (with the spin) or down (against it).</p>"
+  },
+  "problems": [
+    {
+      "key": "moments",
+      "title": "A disk on a stem",
+      "hint": "See <a href=\"page:gyroscope_page#rigid-body\">A rigid body turning</a>.",
+      "figure": ""
+    },
+    {
+      "key": "square-moments",
+      "title": "A square on a stem",
+      "hint": "See <a href=\"page:gyroscope_page#square\">A rigid body turning</a>.",
+      "figure": ""
+    },
+    {
+      "key": "square-swap",
+      "title": "Predict: a square for the disk",
+      "hint": "See <a href=\"page:gyroscope_page#square\">A rigid body turning</a>.",
+      "figure": ""
+    },
+    {
+      "key": "flat-precession",
+      "title": "A wheel on a pivot",
+      "hint": "See <a href=\"page:gyroscope_page#precession\">Steady precession</a>.",
+      "figure": ""
+    },
+    {
+      "key": "steady-tilted",
+      "title": "Steady precession",
+      "hint": "See <a href=\"page:gyroscope_page#precession\">Steady precession</a>.",
+      "figure": ""
+    },
+    {
+      "key": "sleeping",
+      "title": "A sleeping top",
+      "hint": "See <a href=\"page:gyroscope_page#sleeping\">The sleeping top</a>.",
+      "figure": ""
+    },
+    {
+      "key": "nutation",
+      "title": "Nutation",
+      "hint": "See <a href=\"page:gyroscope_page#nutation\">Nutation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "faster-spin",
+      "title": "Predict: spin it faster",
+      "hint": "See <a href=\"page:gyroscope_page#precession\">Steady precession</a>.",
+      "figure": ""
+    },
+    {
+      "key": "at-rest-path",
+      "title": "Predict: let go at rest",
+      "hint": "See <a href=\"page:gyroscope_page#nutation\">Nutation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pushed-back",
+      "title": "Predict: pushed back",
+      "hint": "See <a href=\"page:gyroscope_page#nutation\">Nutation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "too-slow",
+      "title": "Predict: too slow to sleep",
+      "hint": "See <a href=\"page:gyroscope_page#sleeping\">The sleeping top</a>.",
+      "figure": ""
+    },
+    {
+      "key": "reverse",
+      "title": "Predict: the other way",
+      "hint": "See <a href=\"page:gyroscope_page#precession\">Steady precession</a>.",
+      "figure": ""
+    },
+    {
+      "key": "period-spec",
+      "title": "Spec: a steady precession",
+      "hint": "See <a href=\"page:gyroscope_page#precession\">Steady precession</a>.",
+      "figure": ""
+    },
+    {
+      "key": "sleep-spec",
+      "title": "Spec: a top that sleeps",
+      "hint": "See <a href=\"page:gyroscope_page#sleeping\">The sleeping top</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rising-end",
+      "title": "Rising to sleep",
+      "hint": "See <a href=\"page:gyroscope_page#jellett\">Jellett's constant: the rising top and the tippe top</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tippe-end",
+      "title": "A tippe top's spin",
+      "hint": "See <a href=\"page:gyroscope_page#jellett\">Jellett's constant: the rising top and the tippe top</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tippe-turns",
+      "title": "Predict: will it turn over?",
+      "hint": "See <a href=\"page:gyroscope_page#jellett\">Jellett's constant: the rising top and the tippe top</a>.",
+      "figure": ""
+    }
+  ]
+}

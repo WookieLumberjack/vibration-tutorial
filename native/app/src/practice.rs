@@ -280,6 +280,14 @@ fn ask_random(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_gyroscope(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::gyroscope_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Gyroscope problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_rigid(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::rigid_body_problems::PROBLEMS
         .iter()
@@ -317,6 +325,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "frame_page" => Some((infos(crate::frame_page::DATA), ask_frame as AskFn)),
         "signals_page" => Some((infos(crate::signals_page::DATA), ask_signals as AskFn)),
         "random_page" => Some((infos(crate::random_page::DATA), ask_random as AskFn)),
+        "gyroscope_page" => Some((infos(crate::gyroscope_page::DATA), ask_gyroscope as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

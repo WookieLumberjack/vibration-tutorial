@@ -30,6 +30,79 @@ PLAYBACK = (0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0)
 REAL_TIME = PLAYBACK.index(1.0)
 
 
+# the page's tips (gui/gyroscope.py, gui/gyroscope_view.py), here for the port's page too (course/native_data.py)
+TIPS = {
+    "setting": "<p>The disk (or square) with its tip held in a cup (it can turn there but not slide), the same on a "
+    "round tip that slides and rolls on a table, or a tippe top (a ball weighted low) on a table. Changing it lets "
+    "the top go again.</p>",
+    "shape": "<p>A disk, or a square plate: a quarter turn leaves the square as it was, so its moment is the same "
+    "about every line across its axis, and it is a symmetric top too. Changing it lets the top go again.</p>",
+    "mass": "<p>The disk's mass (the stem's left out). Changed as it runs, its angular momentum is kept: a heavier top "
+    "precesses faster, right there.</p>",
+    "radius": "<p>The disk's radius: I₃ = mr²/2. Changed as it runs, its angular momentum is kept.</p>",
+    "side": "<p>The square's side: I₃ = ms²/6, the same as a disk of radius s/√3.</p>",
+    "ball": "<p>The tippe top's ball's radius R (its stem left out).</p>",
+    "height": "<p>From the tip to the disk's center, l: gravity's arm, and I₁ = m(r²/4 + l²) about the tip. Changed "
+    "as it runs, its angular momentum is kept.</p>",
+    "gravity": "<p>g: 9.81 m/s² on Earth; 0 for a free top. Set it to 0 as it precesses and it wobbles freely.</p>",
+    "tip_radius": "<p>The round tip's radius R: its center is R up the axis from the end of the stem, and the disk's "
+    "center a = l − R above that. Changing it lets the top go again.</p>",
+    "friction": "<p>μ, Coulomb's friction between the tip and the table: μN against the slip (smoothed below "
+    "5 mm/s). 0.01 is a polished, oiled surface; 0.3 is wood. It changes as it runs.</p>",
+    "low": "<p>How far the tippe top's center of mass sits below the ball's center, −a (a &lt; 0): α = −a/R.</p>",
+    "ratio": "<p>I₁/I₃ about the center of mass (I₃ = 0.4mR², a ball's). It turns over if 1 − α &lt; I₁/I₃ &lt; "
+    "1 + α.</p>",
+    "spin": "<p>ω₃, the spin about the axis it's let go with (ψ̇ + φ̇ cos θ). Negative spins it the other way. To "
+    "change it as it runs, hold the ring on its rim.</p>",
+    "tilt": "<p>The axis's angle from the vertical when it's let go, its tilt not changing then (a turning point).</p>",
+    "launch": "<p>How it's let go: not precessing (φ̇ = 0), at the slow or fast steady rate (where there is one), "
+    "or at the rate set below.</p>",
+    "precession": "<p>φ̇, the axis's rate round the vertical when it's let go.</p>",
+    "vectors": "<p>Draw L, ω and gravity's moment τ (on a table, friction F) on the top.</p>",
+    "theory": "<p>Draw the steady precession rates at the tilt now against the spin, beside your points.</p>",
+}
+TILT_TIP = (
+    "<p>The axis's tilt from the vertical as it runs, each change marked. Dashed: the turning points it has now, "
+    "from its energy and its two momenta.</p>"
+)
+TABLE_TILT_TIP = "<p>The axis's tilt from the vertical as it runs, the last minute, each change marked.</p>"
+POTENTIAL_TIP = (
+    "<p>The tilt moves in U(θ) = (p<sub>φ</sub> − p<sub>ψ</sub> cos θ)²/2I₁ sin²θ + mgl cos θ with energy E′, from "
+    "the momenta it has now: it nods between where U = E′ (dashed). A push or a spin moves the curve. The dot is "
+    "the tilt now.</p>"
+)
+ENERGY_TIP = (
+    "<p>E<sub>λ</sub>(θ), the least energy the top can have at each tilt with its Jellett's λ, which friction can't "
+    "change (solid), and its energy against its tilt as it runs (thin), down to the dot, now. Friction takes energy "
+    "out, so it sinks onto the curve, toward its lowest point.</p>"
+)
+PRECESSION_TIP = (
+    "<p>Your points: each run let go or changed, once it has run 3 s, lands at its spin and the precession rate "
+    "measured from its axis turning round (and moves as it runs on). <i>Show the theory</i> draws the two steady "
+    "rates at the tilt now.</p>"
+)
+PATH_TIP = (
+    "<p>The end of the axis, seen from above since the last change, the axis's length 1. Dotted: the turning "
+    "points it has now.</p>"
+)
+TRACK_TIP = "<p>The tip's track on the table (mm), seen from above, since the last change.</p>"
+FORCES_TIP = (
+    "<p>The top cut free, seen side on in the plane of its axis: its weight mg at its center of mass and the cup's "
+    "push R at its tip (on a table, the normal force N and friction F where it touches), which add up to its mass "
+    "times its center's acceleration (ma, dashed). Under them, out of this plane: gravity's moment about the tip, "
+    "which turns L round (the precession), each force's part across the plane, and the hand's.</p>"
+)
+VIEW_TIP = (
+    "<p>The top on its tip, in 3D: drag off the top to turn the view, double-click to reset it. The line through "
+    "the disk is its axis and the tick on the disk a mark that turns with it; the thin line is where the end of the "
+    "axis has been, between the dotted circles at the turning points it has now. With <i>Vectors</i> ticked: the "
+    "angular momentum L, the angular velocity ω and gravity's moment τ (on a table, friction F), each scaled to "
+    "fit.</p>"
+    "<p><b>Handle it as it runs:</b> drag from the end of its axis and let go to <b>push</b> it; hold the ring "
+    "on its rim and drag along the rim to <b>spin it</b> up (with the spin) or down (against it).</p>"
+)
+
+
 class Setting(enum.Enum):
     CUP = "Its tip in a cup"
     TABLE = "On a round tip, on a table"

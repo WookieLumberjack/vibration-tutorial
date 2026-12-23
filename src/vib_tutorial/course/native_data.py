@@ -378,6 +378,29 @@ def random_page() -> dict[str, Any]:
     }
 
 
+def gyroscope_page() -> dict[str, Any]:
+    from . import gyroscope_trials as gt
+
+    return {
+        "about": "The Gyroscope's Things to try, tips and practice problems' names (course/gyroscope_trials.py), for "
+        "the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in gt.TRIALS],
+        "tips": gt.TIPS
+        | {
+            "tilt_plot": gt.TILT_TIP,
+            "table_tilt_plot": gt.TABLE_TILT_TIP,
+            "potential_plot": gt.POTENTIAL_TIP,
+            "energy_plot": gt.ENERGY_TIP,
+            "precession_plot": gt.PRECESSION_TIP,
+            "path_plot": gt.PATH_TIP,
+            "track_plot": gt.TRACK_TIP,
+            "forces": gt.FORCES_TIP,
+            "view": gt.VIEW_TIP,
+        },
+        "problems": [_problem(p) for p in gt.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "stability_page.json": stability_page,
@@ -398,6 +421,7 @@ PORTED = {
     "frame_page.json": frame_page,
     "signals_page.json": signals_page,
     "random_page.json": random_page,
+    "gyroscope_page.json": gyroscope_page,
 }  # the pages the port runs, by file
 
 

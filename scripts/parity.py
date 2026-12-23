@@ -187,6 +187,13 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Narrow band on mode 2", 60.0),
         ("The largest peak", 60.0),
     ],
+    "gyroscope_page": [
+        ("Let go at rest", 4.0),
+        ("Steady precession", 4.0),
+        ("Nearly upright at 400 rpm", 3.0),
+        ("On a slippery table", 3.0),
+        ("A tippe top spun fast", 2.0),
+    ],
     "stability_page": [
         ("Internal damping", 4.0),
         ("A shaft stiffer one way", 5.0),
@@ -194,7 +201,7 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Full rub", 3.0),
     ],
 }
-UNPORTED = "gyroscope_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "torsional_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:
