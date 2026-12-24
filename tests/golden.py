@@ -13067,6 +13067,97 @@ def live_fatigue() -> dict:
     return out
 
 
+def fatigue_views() -> dict:
+    """`view_models/fatigue.py`'s panels: the opening state's run at rest (the bracket drawn, the free body, the
+    trace, the readout, each tab); 4 s of running (each panel, the bracket 0.3 s back); a heavier payload and a
+    steeper curve as it runs (the state configured), 1 s on; and Dirlik's life of three setups."""
+    from dataclasses import replace
+
+    from vib_tutorial.course.fatigue_trials import dirlik_hours
+    from vib_tutorial.view_models import fatigue as vf
+
+    def drawing(d) -> dict:
+        return {
+            "x": d.x,
+            "ground": d.ground,
+            "peak": d.peak,
+            "force": d.force,
+            "target": d.target,
+            "scale": d.force_scale,
+        }
+
+    def fb(run) -> dict:
+        f = vf.free_body(run)
+        return {"arrows": [[a.name, a.symbol, a.value, a.role] for a in f.arrows], "net": f.net.value, "scale": f.scale}
+
+    def line(c) -> list:
+        return [c.x, c.y]
+
+    def panels(run) -> dict:
+        tv = vf.trace(run)
+        rv = vf.rainflow_view(run)
+        gv = vf.ranges_view(run)
+        dv = vf.damage_view(run)
+        return {
+            "t": run.t,
+            "modes": vf.modes(run),
+            "drawing": drawing(vf.chain_drawing(run)),
+            "free_body": fb(run),
+            "trace": {
+                "stress": [tv.stress.x[::11], tv.stress.y[::11]],
+                "size": tv.stress.x.size,
+                "sigma": tv.sigma,
+                "span": list(tv.span),
+                "marks": list(tv.marks),
+            },
+            "readout": vf.readout(run),
+            "rainflow": {
+                "reversals": line(rv.reversals),
+                "open": line(rv.open),
+                "full": [list(c) for c in rv.full],
+                "half": [list(c) for c in rv.half],
+                "span": list(rv.span),
+                "note": rv.note,
+            },
+            "ranges": {
+                name: line(getattr(gv, name))
+                for name in ("counted", "rayleigh", "dirlik", "counted_damage", "rayleigh_damage", "dirlik_damage")
+            }
+            | {"note": gv.note},
+            "damage": {name: line(getattr(dv, name)) for name in ("sn", "reference", "dirlik", "narrow")}
+            | {
+                "spectrum": [dv.spectrum.x[::7], dv.spectrum.y[::7]],
+                "spectrum_size": dv.spectrum.x.size,
+                "counted": [dv.counted.x[::3], dv.counted.y[::3]],
+                "note": dv.note,
+            },
+        }
+
+    s = vf.FatigueState("", "")
+    run = vf.live(s)
+    out: dict = {"rest": panels(run)}
+    for _ in range(4):
+        run.advance(1.0)
+    out["run"] = panels(run)
+    out["back"] = drawing(vf.picture_at(run, run.t - 0.3))
+    s2 = replace(s, payload=2.0, b=5.0)
+    vf.configure(run, s2)
+    run.advance(1.0)
+    out["changed"] = panels(run)
+    out["lives"] = [vf.life(r) for r in (0.0, 1e-9, 1e-6, 1e-4, 1e-2, 1.0)]
+    out["dirlik_hours"] = [dirlik_hours(x) for x in (s, s2, replace(s, zeta=5.0))]
+    return plain(out)
+
+
+def fatigue_problems() -> dict:
+    """Fatigue's practice problems (`course/fatigue_trials.PROBLEMS`)."""
+    from vib_tutorial.course.fatigue_trials import PROBLEMS
+    from vib_tutorial.view_models.fatigue import FatigueState
+
+    cases = _problems(PROBLEMS, lambda setup: FatigueState("", "", **setup), digits=9)
+    return {"about": "Fatigue's practice problems (course/fatigue_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -13198,6 +13289,8 @@ FIXTURES = {
     "quarter_car_problems": quarter_car_problems,
     "fatigue": fatigue,
     "live_fatigue": live_fatigue,
+    "fatigue_views": fatigue_views,
+    "fatigue_problems": fatigue_problems,
 }
 
 

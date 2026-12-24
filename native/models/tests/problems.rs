@@ -606,6 +606,14 @@ fn quarter_car_plain(t: &vib_models::quarter_car_trials::CarState) -> Value {
     })
 }
 
+fn fatigue_plain(t: &vib_models::fatigue_trials::FatigueState) -> Value {
+    json!({
+        "name": t.name, "note": t.note, "level": t.level, "arm": t.arm, "payload": t.payload, "k_arm": t.k_arm,
+        "k_mount": t.k_mount, "zeta": t.zeta, "b": t.b, "s_ref": t.s_ref, "tab": t.tab, "speed": t.speed,
+        "predict": Value::Null,
+    })
+}
+
 fn measure_plain(t: &vib_models::rotor_measurements_trials::MeasureState) -> Value {
     assert!(t.rotor.is_none(), "a problem's setup loads no rotor");
     json!({
@@ -855,6 +863,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "quarter_car_problems",
         quarter_car_plain,
     );
+    asks_and_marks(
+        &vib_models::fatigue_problems::PROBLEMS,
+        "fatigue_problems",
+        fatigue_plain,
+    );
 }
 
 #[test]
@@ -892,6 +905,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::variability_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::shock_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::quarter_car_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::fatigue_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
