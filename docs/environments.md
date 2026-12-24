@@ -100,7 +100,7 @@ curve, and it grows toward the spectral estimates from the stress PSD: Dirlik's 
 - **Damage** tab: the S–N curve (its slope and its range at two million cycles), the counted cycles
   against it, and Miner's sum as it grows against the two estimates' straight lines.
 
-![Fatigue page: the bracket after 60 s; 4680 cycles counted, a life of 6.16 hours at that rate, against Dirlik's 6.01 hours and the narrow band's 5.36](images/fatigue.png)
+![Fatigue page: the bracket after 60 s; 4620 cycles counted, a life of 5.43 hours at that rate, against Dirlik's 6.01 hours and the narrow band's 5.36](images/fatigue.png)
 
 ## Vibro-acoustics & SEA
 

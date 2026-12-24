@@ -7,6 +7,10 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Random vibration** and **Fatigue**: the random shaking is drawn with the egui app's generator, so both apps shake
+  the same for a seed. Fatigue's minute on the opening bracket now counts 4620 cycles, a damage of 0.00307 and a life
+  of 5.43 hours, 10 % short of Dirlik's 6.01; the notes say a minute's count is one sample, and another seed reads
+  several percent either way. Random vibration's twenty-minute run reads 0.898 g RMS at the last mass.
 - **Quarter-car**: the road is laid with the egui app's generator, so both apps drive the same road. The minute's
   drive on the opening car reads 1.46 m/s² at the body (it was 1.45), 10.2 mm of travel and ±24.5 % of the tire's
   load.

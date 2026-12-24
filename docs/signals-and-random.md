@@ -58,18 +58,18 @@ because a lightly damped mode takes minutes of record to resolve.
   force, coarse lines (the peak comes out low but the RMS keeps its area), a narrow band on mode 2, one
   mode's Rayleigh peaks, and the largest peak over ten-minute stretches.
 
-![Random vibration page: the default chain's base shaken at 0.01 g²/Hz from 0.5 to 10 Hz for 20 minutes. The last mass's acceleration runs between ±1σ and ±3σ; its RMS so far, 0.885 g, has settled within its ±3.9 % scatter of the exact 0.907 g; 10 blocks of Welch's estimate lie on the exact PSD's four peaks, and the cumulative RMS climbs mostly at mode 1](images/random_vibration.png)
+![Random vibration page: the default chain's base shaken at 0.01 g²/Hz from 0.5 to 10 Hz for 20 minutes. The last mass's acceleration runs between ±1σ and ±3σ; its RMS so far, 0.898 g, has settled within its ±3.9 % scatter of the exact 0.907 g; 10 blocks of Welch's estimate lie on the exact PSD's four peaks, and the cumulative RMS climbs mostly at mode 1](images/random_vibration.png)
 
 Shaken at 0.01 g²/Hz, 0.31 g RMS, the default chain's last mass sees 0.91 g RMS, most of it from
-mode 1 (Q = 29). After 20 minutes the run's RMS is 0.885 g, within the ±3.9 % a record that long is
+mode 1 (Q = 29). After 20 minutes the run's RMS is 0.898 g, within the ±3.9 % a record that long is
 expected to scatter by.
 
-![Random vibration page, the Statistics tab for the base spring's force after 20 minutes: the run's values follow the Gaussian (30.5 % beyond ±1σ against 31.7 %; kurtosis 2.91), its peaks Rice's distribution; 1.13 upward zero crossings and 1.72 peaks a second against Rice's 1.15 and 1.74; each minute's largest value averages 2.75σ over 20 minutes, against Davenport's 3.11σ and Vanmarcke's 2.82σ](images/random_statistics.png)
+![Random vibration page, the Statistics tab for the base spring's force after 20 minutes: the run's values follow the Gaussian (32.7 % beyond ±1σ against 31.7 %; kurtosis 2.74), its peaks Rice's distribution; 1.16 upward zero crossings and 1.69 peaks a second against Rice's 1.15 and 1.74; each minute's largest value averages 2.61σ over 20 minutes, against Davenport's 3.11σ and Vanmarcke's 2.82σ](images/random_statistics.png)
 
 The force in the spring that carries the chain off the base crosses zero about 1.1 times a second, as
 Rice predicts from its spectrum. Over a minute Davenport expects its largest peak at 3.11σ. But most of
 the force is mode 1, a narrow band whose peaks come in clumps, and Vanmarcke's 2.82σ is closer to the
-2.75σ the run averages.
+2.61σ the run averages.
 
 ---
 

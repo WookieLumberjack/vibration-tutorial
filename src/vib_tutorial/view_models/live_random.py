@@ -70,6 +70,7 @@ from ..core.random_vibration import (
 )
 from ..core.signals import Spectrum, Window, block_power, scaled, window
 from ..core.stepping import StepClock
+from ..core.xoshiro import Xoshiro
 from .record import SampleBuffer
 
 STEPS_A_PERIOD = 32  # steps a period of the band's top: its knots' sinc⁴ is 0.994 there
@@ -85,6 +86,11 @@ PEAK_BINS = 35
 RMS_EVERY = 0.5  # s of simulated time between the running RMS's points
 STRETCH = 60.0  # s: the largest value's stretch, by default
 OPENING = RandomInput(Input.BASE, 0.01, 0.5, 10.0)  # g²/Hz from 0.5 Hz (a base needs a band above 0) to 10 Hz
+
+
+def warm_seed(seed: int, step: int) -> int:
+    """The warm-up's own knots' seed, from the run's and the step it starts at (the egui app's, `live_random.rs`)."""
+    return (seed * 0x9E3779B97F4A7C15) % (1 << 64) ^ step
 
 
 @dataclass(frozen=True)
@@ -228,7 +234,7 @@ class LiveRandom:
         self.trace = SampleBuffer(2 + self.n)
         self._build()
         self.x = np.zeros(self.A.shape[0])
-        self.knots = Knots(self.streams, self._knot_rms(), np.random.default_rng(self.seed))
+        self.knots = Knots(self.streams, self._knot_rms(), Xoshiro(self.seed))
         self._predict()
         self._restart()
 
@@ -267,7 +273,7 @@ class LiveRandom:
         Phi, G0, G1 = self._update()
         total = math.ceil(min(settle_time(self.result), WARM_UP_MAX) / self.h)
         run = self.knots  # the warm-up has knots of its own: the run's go on as they'd have gone
-        self.knots = Knots(self.streams, run.rms, np.random.default_rng((self.seed, round(self.t / self.h))))
+        self.knots = Knots(self.streams, run.rms, Xoshiro(warm_seed(self.seed, round(self.t / self.h))))
         self.knots.last = run.last
         for start in range(0, total, MAX_STEPS):
             m = min(MAX_STEPS, total - start)
