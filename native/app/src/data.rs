@@ -30,9 +30,14 @@ struct CourseFile {
 
 /// The course's groups, their pages in order (`links.COURSE`).
 pub fn course() -> Vec<Group> {
-    serde_json::from_str::<CourseFile>(COURSE)
+    let mut groups = serde_json::from_str::<CourseFile>(COURSE)
         .expect("native/data/course.json is the export's")
-        .groups
+        .groups;
+    // the titles are Qt's, an ampersand doubled so it isn't taken for a mnemonic: "Signals && spectra"
+    for p in groups.iter_mut().flat_map(|g| g.pages.iter_mut()) {
+        p.title = p.title.replace("&&", "&");
+    }
+    groups
 }
 
 /// A theme as `style.Theme` holds it: its fields by name (`null` where Light keeps the platform's widget colors).

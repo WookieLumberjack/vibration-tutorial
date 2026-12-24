@@ -1682,3 +1682,58 @@ ODS's dots and each mode's share match pair by pair.
   frames so far left it at.
 - **The legends** sit in the corner with least data under them, as on the other pages; where every corner holds data
   (the target modes', the trace's) the Python's goes above the plot, which egui_plot can't do. Their keys are dots.
+
+## Variability & localization (`variability_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and six Things to try (5 % scatter in the
+springs; Damping scatter only; A tuned bladed disk; Mistune one blade; Strong coupling, 1 % mistuning; Forced response:
+one blade takes more), on all 4 tabs, in Light, and in Dark for the first two. Past the names listed below, the texts
+match: the readout's wording and numbers, the free body's sizes, the Scatter tab's table, peak and note, the Ring modes'
+and Forced tab's notes, every axis. The bladed disk with its blades shaded by how hard they move and the force's
+arrows, the picked blade's displacement with the tuned ring's amplitude and each change marked, its free body, the
+blades over the tuned ring's with Whitehead's bound, the chains' band, samples and nominal receptance, the frequency
+deviations' histograms with their first-order normals, the mode's shape tuned and mistuned, the participation numbers,
+each blade's response over the band and the amplification against mistuning match pair by pair. Both apps draw the
+chains and patterns with the egui app's generator (`core/xoshiro.py`, #861), so a seed gives the same ring.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The ring: Blades (a new ring at rest, running on if it was), Coupling, Mistuning (another pattern at that level), Roll another pattern (the next seed), Engine order (its tuned resonance); each as it runs, the change marked | the same (`variability_trials::configure`, `rolled`) | ported |
+| The drive: Frequency, Sweep through the band (0.01 Hz/s from below the band, past its top) | the same | ported |
+| The picked blade: Blade, Its stiffness (a pattern by hand from then on) | the same (`with_blade`) | ported |
+| A click on a blade picks it; a handle on each blade's spring (its stiffness) and on the coupling, dragged as it runs | the same (`ring_drawn::RingView`, `RingDid`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (10 s of run past a touch) | the same | ported |
+| Speed (playback), the clock | the same | ported |
+| Paused: the trace scrubbed back, the ring drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Scatter: Masses (the course's chain), the masses', springs' and dampers' scatter, Chains drawn; the receptance's 5–95 % band, five chains and the nominal; each mode's spread by Monte Carlo and to first order; the peak's band; the deviations' histograms and normals; the note | the same (`variability_views::chains_view`, the chains worked out again only when the chain, a scatter or the count changes) | ported |
+| Ring modes: Mode; its shape, tuned outlined and this ring's filled; the participation numbers, tuned and this ring's, the drive's frequency marked; the note | the same (`modes_view`) | ported |
+| Forced: each blade's response over the band, the tuned ring's dashed, the drive's frequency; the worst blade against mistuning, the mean and worst of 12 patterns, this ring, Whitehead's bound; the note | the same (`forced_view`, the curve worked out once for each ring and order) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (12 tuned blades, engine order 3 at its resonance, 5 % scatter in the springs) | the same | ported |
+| Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the
+  ring, not in the run bar.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only. The Scatter tab's scatter boxes read "Scatter in
+  the masses" and so on, where the Python's buddy labels say "Masses:".
+- **The table's name**: the egui names the Scatter tab's table "Each mode's spread"; its cells match.
+- **The legends** sit in the corner with least data under them, as on the other pages. Their keys are dots.
+
+### Found by the check, fixed
+
+- The shell's run bar read Qt's "Variability && localization" (and "Signals && spectra" and the other titles with
+  an ampersand): the titles are read with one ampersand now (`data::course`).
+- The Python and the egui drew different mistuning patterns and scattered chains for the same seed, so the egui
+  contradicted its trials' notes: both draw with the egui app's generator now (#861).
+- The histograms' step curves came out as filled bands: egui_plot merges a line's points into bands when several
+  share a pixel column, which a step's vertical pairs do; they are drawn with `allow_band(false)`.
