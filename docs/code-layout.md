@@ -525,7 +525,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   rotor page's state, views and practice problems (`course/jeffcott_trials.py`: `jeffcott_trials`,
   `jeffcott_problems`; `view_models/jeffcott.py` with the page's balancing helpers: `jeffcott`), Rotor
   stability's state, views and session (`course/stability_trials.py`, `view_models/stability.py`,
-  `stability_session.py`), the asymmetric shaft's rotating frame (its state matrix, growth rate
+  `stability_session.py`), the Bearings page's state, views and practice problems (`course/bearings_trials.py`:
+  `bearings_trials`, `bearings_problems`; `view_models/bearings.py`: `bearings`), the asymmetric shaft's rotating
+  frame (its state matrix, growth rate
   and onset), and Pendulums' pendulum (`core/pendulum.py` without `swing`, the elliptic period or the period
   measured from a record, which only tests and notes use: `pendulum`, on `ode`, `core/ode.py`'s RK4 step and a
   Gauss–Kronrod `quad`) live pendulum (`view_models/live_pendulum.py`: `live_pendulum`), state, views and problems

@@ -1149,6 +1149,124 @@ def bearings_live() -> dict:
     return {"about": "The Bearings page's live rotor (view_models/live_bearing.py)", "cases": cases}
 
 
+BEARINGS_FRAMES = 270  # frames of 1/60 s each trial is run as the page starts it
+
+
+def _bearings_panels(live, theory: bool) -> dict:
+    """The Bearings page's panels on a live rotor: the journal now and half a second back, cut free, the two tabs,
+    the readout, the strip (thinned), the shaft's angle and the picked parts' boxes."""
+    from vib_tutorial.view_models import bearings as view
+
+    back = live.t - 0.5
+    film = view.fluid_film(live, theory)
+    strip = view.strip(live, 2.0)
+
+    def body(b) -> dict:
+        # places to 1e-9 of the clearance: a y the shaker along x leaves at round-off (1e-14) reads 0
+        out = plain(b)
+        for k in ("x", "y", "trail_x", "trail_y"):
+            out[k] = plain(np.round(np.asarray(getattr(b, k), dtype=float), 9) + 0.0)
+        return out
+
+    boxes = {}
+    for element in (0, 1):
+        specs = view.element_boxes(live.system, element)
+        boxes[str(element)] = {
+            "boxes": [[b.label, b.unit, b.value, b.scale, b.low, b.high, b.decimals] for b in specs],
+            "edited": [plain(view.edited(live.system, element, k, 1.1 * b.value)) for k, b in enumerate(specs)],
+        }
+    return {
+        "body": body(view.body(live)),
+        "body_at": body(view.body(live, back)),
+        "free_body": plain(view.free_body(live, None, None)),
+        "free_body_at": plain(view.free_body(live, None, back)),
+        "film": plain(film),
+        "coefficients": view.coefficients(film),
+        "magnetic": plain(view.magnetic(live, theory)),
+        "readout": view.readout(live),
+        "strip": {
+            "t": plain(strip.t[::EVERY]),
+            "x": plain(np.round(strip.x[::EVERY], 6) + 0.0),
+            "y": plain(np.round(strip.y[::EVERY], 6) + 0.0),
+        },
+        "phase": view.phase(live),
+        "phase_at": view.phase(live, back),
+        "hand_force": plain(view.hand_force(live.system, 0.3 - 0.2j)),
+        "boxes": boxes,
+    }
+
+
+def _bearings_run(trial, frames: int, script=()) -> tuple:
+    """A trial started as the page starts it (its rotor, the trip, the ramp, the speed, the shaker), run `frames`
+    frames, then `script`'s steps (frames, or ("hand", drag), ("box", element, which, shown))."""
+    from vib_tutorial.course.bearings_trials import SHAKE, TRIP
+    from vib_tutorial.view_models import bearings as view
+    from vib_tutorial.view_models.live_bearing import LiveBearing
+
+    system = trial.system()
+    live = LiveBearing(system, 0.0)
+    live.trip = TRIP
+    live.set_ramp(trial.ramp)
+    live.start(system, 0.0)
+    live.set_speed(trial.running_rpm())
+    live.shake(SHAKE if trial.shaking else 0.0, trial.shake_hz)
+    for _ in range(frames):
+        live.advance(1 / 60)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+        elif step[0] == "hand":
+            live.hand(view.hand_force(live.system, step[1]))
+        elif step[0] == "box":
+            live.set_system(view.edited(live.system, step[1], step[2], step[3]))
+    return live
+
+
+def bearings_views() -> dict:
+    """`view_models/bearings.py`: each trial's rotor run live as the page starts it (`BEARINGS_FRAMES` frames), its
+    panels then (Too little gain pushed first, as round-off would); and the journal bearings pushed by hand, then a box
+    changed (the locus going stale)."""
+    from vib_tutorial.course import bearings_trials as bt
+
+    cases = {}
+    # Too little gain falls from wherever round-off starts it, machine to machine: pushed first, it falls from there
+    kick = (("hand", 0.05), 5, ("hand", 0j), 120)
+    runs = [
+        (t.name, t, 5, kick) if t.name == "Too little gain" else (t.name, t, BEARINGS_FRAMES, ()) for t in bt.TRIALS
+    ]
+    runs.append(
+        (
+            "pushed by hand, a box changed",
+            bt.TRIALS[0],
+            BEARINGS_FRAMES,
+            (("hand", 0.4 + 0.3j), 10, ("hand", 0j), 20, ("box", 1, 3, 20.0), 20),
+        )
+    )
+    for name, trial, frames, script in runs:
+        live = _bearings_run(trial, frames, script)
+        steps = [s if isinstance(s, int) else [s[0], *(plain(x) for x in s[1:])] for s in script]
+        cases[name] = {
+            "inputs": {"trial": plain(trial), "frames": frames, "script": steps},
+            "outputs": {
+                "t": live.t,
+                "loci": len(live.loci),
+                "stiffness": len(live.stiffness),
+                **_bearings_panels(live, trial.theory),
+                "theory": _bearings_panels(live, True)["film"] if not trial.theory else None,
+            },
+        }
+    return {"about": "the Bearings page's views (view_models/bearings.py) on its live rotor", "cases": cases}
+
+
+def bearings_problems() -> dict:
+    """The Bearings page's practice problems (`course/bearings_trials.PROBLEMS`)."""
+    from vib_tutorial.course.bearings_trials import PROBLEMS, BearingsTrial
+
+    cases = _problems(PROBLEMS, lambda setup: BearingsTrial(**setup))
+    return {"about": "the Bearings page's practice problems (course/bearings_trials.PROBLEMS)", "cases": cases}
+
+
 def _jeffcott_live_scripts() -> dict:
     """The Jeffcott rotor page's runs: through the critical (the tracker's revolutions), the off-center disk tapped
     at speed and the overhung one at rest (the rings' peaks, the tilt's too), the long shaft with its mass (its
@@ -8729,6 +8847,8 @@ FIXTURES = {
     "jeffcott_problems": jeffcott_problems,
     "bearings_model": bearings_model,
     "bearings_live": bearings_live,
+    "bearings_views": bearings_views,
+    "bearings_problems": bearings_problems,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,

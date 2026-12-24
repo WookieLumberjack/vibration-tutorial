@@ -1789,3 +1789,235 @@ fn the_bearings_live_runs_are_the_pythons() {
         }
     }
 }
+
+fn bearings_trial(v: &Value) -> vib_models::bearings_trials::BearingsTrial {
+    let of = |k: &str| opt(&v[k]).map(number);
+    vib_models::bearings_trials::BearingsTrial {
+        name: v["name"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap().into(),
+        preset: v["preset"].as_str().unwrap().into(),
+        length: of("length"),
+        diameter: of("diameter"),
+        position: of("position"),
+        disc_mass: of("disc_mass"),
+        internal_damping: of("internal_damping"),
+        kx: of("kx"),
+        ky: of("ky"),
+        cx: of("cx"),
+        target_rpm: of("target_rpm"),
+        top_rpm: of("top_rpm"),
+        rotor: opt(&v["rotor"]).map(system),
+        bearing_length: of("bearing_length"),
+        bearing_diameter: of("bearing_diameter"),
+        clearance: of("clearance"),
+        viscosity: of("viscosity"),
+        kp: of("kp"),
+        ki: of("ki"),
+        kd: of("kd"),
+        bias: of("bias"),
+        amplifier_hz: of("amplifier_hz"),
+        element: number(&v["element"]) as usize,
+        tab: number(&v["tab"]) as usize,
+        theory: v["theory"].as_bool().unwrap(),
+        shaking: v["shaking"].as_bool().unwrap(),
+        shake_hz: number(&v["shake_hz"]),
+        playback: number(&v["playback"]) as usize,
+        ramp: number(&v["ramp"]),
+    }
+}
+
+/// Places as the fixture keeps them (to 1e-9 of the clearance), held to 1e-6 of the clearance at least.
+fn same_places(found: &[f64], want: &Value, what: &str) {
+    let w = flat(want);
+    let scale = w.iter().fold(1.0_f64, |m, v| m.max(v.abs()));
+    close_to(found, &w, scale, what);
+}
+
+fn same_body(b: &vib_models::bearings::BodyView, w: &Value, what: &str) {
+    close(&[b.size], &[number(&w["size"])], &format!("{what}: size"));
+    same_places(&[b.x, b.y], &json_pair(w, "x", "y"), &format!("{what}: the journal"));
+    same_places(&b.trail_x, &w["trail_x"], &format!("{what}: its path x"));
+    same_places(&b.trail_y, &w["trail_y"], &format!("{what}: its path y"));
+    assert_eq!(b.film, w["film"].as_bool().unwrap(), "{what}: film");
+    close(&b.theta, &flat(&w["theta"]), &format!("{what}: θ"));
+    close(&b.pressure, &flat(&w["pressure"]), &format!("{what}: the pressure"));
+    close(&[b.peak], &[number(&w["peak"])], &format!("{what}: its peak"));
+    close(&b.currents, &flat(&w["currents"]), &format!("{what}: the coils"));
+}
+
+fn json_pair(w: &Value, a: &str, b: &str) -> Value {
+    Value::Array(vec![w[a].clone(), w[b].clone()])
+}
+
+#[test]
+fn the_bearings_pages_views_are_the_pythons() {
+    use vib_models::bearings as view;
+    use vib_models::bearings_trials::{SHAKE, TRIP};
+    use vib_models::live_bearing::LiveBearing;
+    let cases = fixture("bearings_views")["cases"].as_object().unwrap().clone();
+    assert_eq!(cases.len(), 8);
+    for (name, c) in cases {
+        let (inputs, out) = (&c["inputs"], &c["outputs"]);
+        let trial = bearings_trial(&inputs["trial"]);
+        let system = trial.system();
+        let mut live = LiveBearing::new(system.clone(), 0.0).unwrap();
+        live.live.trip = Some(TRIP);
+        live.live.set_ramp(trial.ramp);
+        live.start(system, 0.0).unwrap();
+        live.set_speed(trial.running_rpm());
+        live.shake(c64::new(if trial.shaking { SHAKE } else { 0.0 }, 0.0), trial.shake_hz);
+        for _ in 0..number(&inputs["frames"]) as usize {
+            live.advance(1.0 / 60.0).unwrap();
+        }
+        for step in inputs["script"].as_array().unwrap() {
+            if let Some(frames) = step.as_u64() {
+                for _ in 0..frames {
+                    live.advance(1.0 / 60.0).unwrap();
+                }
+                continue;
+            }
+            match step[0].as_str().unwrap() {
+                "hand" => {
+                    let drag = if step[1].is_object() {
+                        complex(&step[1])
+                    } else {
+                        c64::new(number(&step[1]), 0.0)
+                    };
+                    live.hand(view::hand_force(live.system(), drag));
+                }
+                "box" => {
+                    let s = view::edited(
+                        live.system(),
+                        number(&step[1]) as usize,
+                        number(&step[2]) as usize,
+                        number(&step[3]),
+                    );
+                    live.set_system(s).unwrap();
+                }
+                other => panic!("{other}"),
+            }
+        }
+        let what = |k: &str| format!("{name}: {k}");
+        close(&[live.t()], &[number(&out["t"])], &what("t"));
+        assert_eq!(live.watch.loci.len() as f64, number(&out["loci"]), "{name}: loci");
+        assert_eq!(
+            live.watch.stiffness.len() as f64,
+            number(&out["stiffness"]),
+            "{name}: stiffness points"
+        );
+        let back = live.t() - 0.5;
+        same_body(&view::body(&live, None), &out["body"], &what("the body"));
+        same_body(
+            &view::body(&live, Some(back)),
+            &out["body_at"],
+            &what("the body scrubbed"),
+        );
+        same_free_body(
+            &view::free_body(&live, None, None),
+            &out["free_body"],
+            &what("cut free"),
+        );
+        same_free_body(
+            &view::free_body(&live, None, Some(back)),
+            &out["free_body_at"],
+            &what("cut free, scrubbed"),
+        );
+        let film = view::fluid_film(&live, trial.theory);
+        let same_film = |f: &view::FilmView, w: &Value, what: &str| {
+            close(&f.rpm, &flat(&w["rpm"]), &format!("{what}: rpm"));
+            close(&f.x, &flat(&w["x"]), &format!("{what}: x"));
+            close(&f.y, &flat(&w["y"]), &format!("{what}: y"));
+            let stale: Vec<bool> = w["stale"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| b.as_bool().unwrap())
+                .collect();
+            assert_eq!(f.stale, stale, "{what}: stale");
+            same_places(&[f.now.0, f.now.1], &w["now"], &format!("{what}: now"));
+            close(&f.theory_x, &flat(&w["theory_x"]), &format!("{what}: theory x"));
+            close(&f.theory_y, &flat(&w["theory_y"]), &format!("{what}: theory y"));
+            close(&f.k.concat(), &flat(&w["k"]), &format!("{what}: k"));
+            close(&f.c.concat(), &flat(&w["c"]), &format!("{what}: c"));
+            close(
+                &[f.eccentricity, f.attitude, f.sommerfeld],
+                &[
+                    number(&w["eccentricity"]),
+                    number(&w["attitude"]),
+                    number(&w["sommerfeld"]),
+                ],
+                &format!("{what}: ε, χ, S"),
+            );
+            assert_eq!(f.note, w["note"].as_str().unwrap(), "{what}: note");
+        };
+        same_film(&film, &out["film"], &what("the film"));
+        if !trial.theory {
+            same_film(
+                &view::fluid_film(&live, true),
+                &out["theory"],
+                &what("the film's theory"),
+            );
+        }
+        assert_eq!(
+            view::coefficients(&film),
+            out["coefficients"].as_str().unwrap(),
+            "{name}: coefficients"
+        );
+        let m = view::magnetic(&live, trial.theory);
+        let w = &out["magnetic"];
+        close(&m.hz, &flat(&w["hz"]), &what("magnet f"));
+        close(&m.k, &flat(&w["k"]), &what("magnet k"));
+        close(&m.c, &flat(&w["c"]), &what("magnet c"));
+        close(&m.theory_hz, &flat(&w["theory_hz"]), &what("theory f"));
+        close(&m.theory_k, &flat(&w["theory_k"]), &what("theory k"));
+        close(&m.theory_c, &flat(&w["theory_c"]), &what("theory c"));
+        let band = flat(&w["band"]);
+        for (f, b) in [m.band.0, m.band.1].iter().zip(&band) {
+            assert!(
+                f == b || (f.is_nan() && b.is_nan()) || (f - b).abs() <= 1e-9 * b.abs(),
+                "{name}: band"
+            );
+        }
+        assert_eq!(m.note, w["note"].as_str().unwrap(), "{name}: magnet note");
+        assert_eq!(
+            view::readout(&live),
+            out["readout"].as_str().unwrap(),
+            "{name}: readout"
+        );
+        let strip = view::strip(&live, 2.0);
+        let every = 10;
+        let thin = |v: &[f64]| v.iter().step_by(every).copied().collect::<Vec<f64>>();
+        close(&thin(&strip.t), &flat(&out["strip"]["t"]), &what("strip t"));
+        let (sx, sy) = (flat(&out["strip"]["x"]), flat(&out["strip"]["y"]));
+        // to 1e-5 of the strip's scale: just after a push lands on an oil film, its whole force's Newton stops at
+        // its tolerance, which the two sides' round-off reach by different steps
+        let scale = 10.0 * sx.iter().chain(&sy).fold(1.0_f64, |m, v| m.max(v.abs()));
+        close_to(&thin(&strip.x), &sx, scale, &what("strip x"));
+        close_to(&thin(&strip.y), &sy, scale, &what("strip y"));
+        close(&[view::phase(&live, None)], &[number(&out["phase"])], &what("the mark"));
+        close(
+            &[view::phase(&live, Some(back))],
+            &[number(&out["phase_at"])],
+            &what("the mark, scrubbed"),
+        );
+        let hf = view::hand_force(live.system(), c64::new(0.3, -0.2));
+        close_c(&[hf], &out["hand_force"], &what("the hand"));
+        for element in 0..2 {
+            let want = &out["boxes"][element.to_string()];
+            let specs = view::element_boxes(live.system(), element);
+            let rows = want["boxes"].as_array().unwrap();
+            assert_eq!(specs.len(), rows.len(), "{name}: boxes {element}");
+            for (k, (b, r)) in specs.iter().zip(rows).enumerate() {
+                assert_eq!(b.label, r[0].as_str().unwrap());
+                assert_eq!(b.unit, r[1].as_str().unwrap());
+                close(
+                    &[b.value, b.scale, b.low, b.high, b.decimals as f64],
+                    &flat(&Value::Array(r.as_array().unwrap()[2..].to_vec())),
+                    &what("a box"),
+                );
+                let edited = view::edited(live.system(), element, k, 1.1 * b.value);
+                same_system(&edited, &want["edited"][k], &what("edited"));
+            }
+        }
+    }
+}

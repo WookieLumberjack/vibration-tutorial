@@ -13,7 +13,8 @@
 //! modes, Campbell diagram, onset and presets (`rotor_modes`), its time response (`rotor_simulator`), the live
 //! rotor (`live_rotor`, its spectra `rotor_waterfall`; the Bearings page's at journal A, `live_bearing`), the Jeffcott page's state, views and practice problems
 //! (`jeffcott_trials`, `jeffcott`, `jeffcott_problems`), Rotor stability's state, views and session
-//! (`stability_trials`, `stability`, `stability_session`, on the Jeffcott page's body and free-body diagram) and the asymmetric shaft's rotating frame (`rotor`); and Pendulums' pendulum (`pendulum`, on `ode`'s
+//! (`stability_trials`, `stability`, `stability_session`, on the Jeffcott page's body and free-body diagram), the
+//! Bearings page's state, views and practice problems (`bearings_trials`, `bearings`, `bearings_problems`) and the asymmetric shaft's rotating frame (`rotor`); and Pendulums' pendulum (`pendulum`, on `ode`'s
 //! RK4 step and quadrature) live pendulum (`live_pendulum`), state (`pendulum_trials`), views (`pendulum_views`) and practice problems
 //! (`pendulum_problems`); and Vibration isolation's machine on its mounts (`isolation`, its bounded peak search
 //! `numeric::fminbound`), its live run (`live_isolation`), state (`isolation_trials`), views (`isolation_views`) and practice
@@ -57,6 +58,9 @@ pub mod bases_problems;
 pub mod bases_trials;
 pub mod bases_views;
 pub mod beams_plates;
+pub mod bearings;
+pub mod bearings_problems;
+pub mod bearings_trials;
 pub mod chain;
 pub mod cms_problems;
 pub mod cms_response;
