@@ -188,6 +188,7 @@ pub mod rotor_builder;
 pub mod rotor_builder_problems;
 pub mod rotor_builder_sweep;
 pub mod rotor_builder_trials;
+pub mod rotor_measurements;
 pub mod rotor_modes;
 pub mod rotor_simulator;
 pub mod rotor_sweep;
