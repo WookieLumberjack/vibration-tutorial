@@ -11867,11 +11867,13 @@ def test_planning() -> dict:
                         "sensors": p.sensors,
                         "steps": [[s.candidates, s.score, s.dropped] for s in p.steps],
                         "final": p.final,
+                        # a singular placement's information and orthogonal shapes' MACs are round-off, which moves
+                        # with the machine's BLAS: kept as 0
                         "quality": {
-                            "information": q.information,
+                            "information": 0.0 if q.singular else q.information,
                             "noise": [1e300 if math.isinf(v) else v for v in q.noise],
-                            "auto_mac": q.auto_mac,
-                            "worst": q.worst,
+                            "auto_mac": np.where(q.auto_mac < 1e-12, 0.0, q.auto_mac),
+                            "worst": 0.0 if q.worst < 1e-12 else q.worst,
                         },
                     }
                 )
