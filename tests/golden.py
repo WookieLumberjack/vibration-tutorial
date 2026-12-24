@@ -10796,8 +10796,9 @@ def rotor_fits() -> dict:
     not); every method on the opening rotor's steady vectors (each single-sensor one at every sensor over three
     bands; LSCF and LSRF on every sensor, LSCF on one, LSCF on the picks), `compare`, the MAC against speed, on a
     grid, the AutoMAC and each found shape's MAC; and the single-sensor methods on a fast run-up. On the steady
-    vectors every order finds the same poles to round-off, so LSCF and LSRF without picks keep only how many they
-    chose and what they found, to 5 figures; no LSCF keeps its shapes (LSFD's residues move 1e-6 with the BLAS,
+    vectors every order finds the same poles to round-off, so LSCF and LSRF without picks keep only how many poles
+    they chose and modes they found (any rounding of what they found flips a digit on some machine), each checked with
+    picks, as are the comparison and the shapes' MACs; no LSCF keeps its shapes (LSFD's residues move 1e-6 with the BLAS,
     and `identification`'s fixture checks them); the circle fits keep their points, not the circle drawn through them
     (near-flat arcs': it moves 1e-5 with the BLAS). Not LSCF on the
     run: its poles wander between orders, and which columns hold turns on the vectors' last digits (the module's
@@ -10854,7 +10855,7 @@ def rotor_fits() -> dict:
                     "fit": _speed_fit(rf.fit(steady, method, [k], lo, hi)),
                 }
     every = list(range(len(chosen)))
-    lscf = rf.fit(steady, rf.Method.LSCF, every, 2300.0, 4800.0)
+    lscf = rf.fit(steady, rf.Method.LSCF, every, 2300.0, 4800.0, [(10, 0), (10, 2)])
     poles = {
         "LSCF every": {"method": "LSCF", "sensors": every, "band": [2300.0, 4800.0], "picks": None},
         "LSRF every": {"method": "LSRF", "sensors": every, "band": [2300.0, 4800.0], "picks": None},
@@ -10862,20 +10863,22 @@ def rotor_fits() -> dict:
         # picked where the diagram holds just the modes: past order 13 it holds computational poles too, which come
         # and go with round-off, and a pick is an index into its order's poles
         "LSCF picks": {"method": "LSCF", "sensors": every, "band": [2300.0, 4800.0], "picks": [[10, 0], [10, 2]]},
+        # LSRF's poles on exact data move 1e-5 with the BLAS at every order but the lowest, an underfit one
+        "LSRF picks": {"method": "LSRF", "sensors": every, "band": [2300.0, 3100.0], "picks": [[2, 0]]},
     }
     for case in poles.values():
         picks = None if case["picks"] is None else [tuple(x) for x in case["picks"]]
         fit = rf.fit(steady, rf.Method[case["method"]], case["sensors"], *case["band"], picks)
         case["fit"] = _speed_fit(fit)
         if picks is None:  # each order finds the steady vectors' poles to round-off: which is picked is the BLAS's
-            case["fit"]["found"] = [
-                {"rpm": float(f"{f.rpm:.5g}"), "zeta": float(f"{f.zeta:.5g}"), "shape": None, "sensor": f.sensor}
-                for f in fit.found
-            ]
+            case["fit"]["found"] = len(fit.found)
             case["fit"]["chosen"], case["fit"]["spans"], case["fit"]["damped"] = len(fit.chosen), None, None
             case["fit"]["curve"] = None
-        for f in case["fit"]["found"]:  # LSFD's residues move 1e-6 with the BLAS (`identification`'s own are checked)
-            f["shape"] = None
+        else:
+            for f in case["fit"][
+                "found"
+            ]:  # LSFD's residues move 1e-6 with the BLAS (`identification`'s own are checked)
+                f["shape"] = None
     comparison = rf.compare(lscf.found, criticals, 2300.0, 4800.0)
     some = rf.Prepared(steady.rpm[::20], steady.vectors[::20], steady.weight)
     by_speed = rf.mac_by_speed(assembly, chosen, some)

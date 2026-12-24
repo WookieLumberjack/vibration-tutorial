@@ -90,6 +90,16 @@ fn same_fit(found: &SpeedFit, want: &Value, what: &str, rtol: f64, picks: bool) 
         .map(|n| n.as_str().unwrap())
         .collect();
     assert_eq!(found.notes, notes, "{what}: the notes");
+    if let Some(count) = want["found"].as_u64() {
+        // what's found where the picks are the BLAS's: how many (the fixture keeps no values)
+        assert_eq!(found.found.len(), count as usize, "{what}: how many found");
+        assert_eq!(
+            found.chosen.len(),
+            want["chosen"].as_u64().unwrap() as usize,
+            "{what}: how many poles chosen"
+        );
+        return;
+    }
     let w = want["found"].as_array().unwrap();
     assert_eq!(found.found.len(), w.len(), "{what}: how many found");
     for (f, w) in found.found.iter().zip(w) {
@@ -289,12 +299,11 @@ fn lscf_and_lsrf_fit_the_steady_vectors_as_the_python() {
         });
         let fit = rf::fit(&p, method, &use_, band[0], band[1], picks.as_deref());
         // on the steady vectors each order finds the same poles to round-off, so which of a column's is its middle
-        // is round-off's to say: what's found is compared (the fixture keeps it to 5 figures), not which pole
-        let rtol = if picks.is_some() { builder_plain::RTOL } else { 1e-4 }; // kept to 5 figures
-        same_fit(&fit, &case["fit"], name, rtol, picks.is_some());
+        // is round-off's to say: unpicked, only how many are compared
+        same_fit(&fit, &case["fit"], name, builder_plain::RTOL, picks.is_some());
     }
     let every: Vec<usize> = (0..sensors.len()).collect();
-    let lscf = rf::fit(&p, Method::Lscf, &every, 2300.0, 4800.0, None);
+    let lscf = rf::fit(&p, Method::Lscf, &every, 2300.0, 4800.0, Some(&[(10, 0), (10, 2)]));
     let comparison = rf::compare(&lscf.found, &criticals, 2300.0, 4800.0);
     let want = c["compare"].as_array().unwrap();
     assert_eq!(comparison.len(), want.len(), "compared");
