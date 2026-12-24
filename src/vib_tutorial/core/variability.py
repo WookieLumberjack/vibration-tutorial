@@ -16,7 +16,9 @@ The *Variability & localization* page. Two models:
 Working on it
 -------------
 The scatter is lognormal; the ring's mistuning pattern is seeded, its mean removed; the amplification curve is
-cached per ring.
+cached per ring. A tuned ring's pairs are turned to a cosine and a sine wave (`ring_modes`), so the shapes and their
+participation numbers are the same on every machine. The egui port's `native/models/src/variability.rs` mirrors this
+module (`tests/golden/variability.json`), its draws the app's own generator's.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .modal import normal_modes
+from .modal import fix_signs, normal_modes
 from .modal import receptance as modal_receptance
 from .model import ChainSystem
 from .random_vibration import linear
@@ -143,10 +145,29 @@ class Ring:
         return M, C, K
 
 
+PAIRED = 1e-9  # ω²'s relative gap under which two modes are a tuned ring's pair
+
+
 def ring_modes(ring: Ring, deltas: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """The ring's frequencies (Hz) and mass-normalized shapes. A tuned ring's modes come in pairs at one frequency
+    (n nodal diameters, a wave either way round), any turn of the pair as good as another, so LAPACK's pick changes
+    from machine to machine: each pair is turned so its first shape is largest on blade 1 (a cosine standing
+    wave) and its second is 0 there (a sine), their signs then fixed (`fix_signs`)."""
     M, _, K = ring.matrices(deltas)
     w2, phi = normal_modes(K, M)
-    return np.sqrt(w2) / TWO_PI, phi
+    top = float(np.abs(w2).max()) if w2.size else 0.0
+    i = 0
+    while i + 1 < w2.size:
+        if w2[i + 1] - w2[i] <= PAIRED * top:
+            u, v = phi[:, i], phi[:, i + 1]
+            a, b = float(u[0]), float(v[0])
+            r = math.hypot(a, b)
+            if r > 0:
+                phi[:, i], phi[:, i + 1] = (a * u + b * v) / r, (a * v - b * u) / r
+            i += 2
+        else:
+            i += 1
+    return np.sqrt(w2) / TWO_PI, fix_signs(phi)
 
 
 def participation(phi: np.ndarray) -> np.ndarray:
