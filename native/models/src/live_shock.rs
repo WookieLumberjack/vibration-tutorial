@@ -73,8 +73,8 @@ pub struct Records {
 }
 
 impl Records {
-    /// Record `seed` (1-based, wrapping at RECORDS) to the design spectrum.
-    pub fn get(&mut self, design: &Design, seed: u64) -> Result<Record> {
+    /// The RECORDS ground motions to the design spectrum's ground and ζ, at a_g = 1 g (made once, then kept).
+    pub fn unit(&mut self, design: &Design) -> Result<&[Accelerogram]> {
         let key = (design.ground, design.zeta.to_bits());
         if let std::collections::hash_map::Entry::Vacant(e) = self.unit.entry(key) {
             let unit = Design { pga_g: 1.0, ..*design };
@@ -83,7 +83,12 @@ impl Records {
                 .collect::<Result<Vec<_>>>()?;
             e.insert(all);
         }
-        let g = &self.unit[&key][((seed.max(1) - 1) as usize) % RECORDS];
+        Ok(&self.unit[&key])
+    }
+
+    /// Record `seed` (1-based, wrapping at RECORDS) to the design spectrum.
+    pub fn get(&mut self, design: &Design, seed: u64) -> Result<Record> {
+        let g = &self.unit(design)?[((seed.max(1) - 1) as usize) % RECORDS];
         let a = g.a.iter().map(|v| v * design.pga_g).collect();
         Ok(Record::new(Pulse::default(), g.fs, a, None))
     }
@@ -605,6 +610,11 @@ impl LiveShock {
         let zmax = self.s[z..z + n].iter().fold(0.0f64, |a, b| a.max(b.abs()));
         let vmax = self.s[v..v + n].iter().fold(0.0f64, |a, b| a.max(b.abs()));
         zmax < STILL * scale && vmax < STILL * w * scale
+    }
+
+    /// The record's first sample after the last change (not at it).
+    pub fn since_change(&self) -> usize {
+        self.record.t.partition_point(|t| *t <= self.changed_at)
     }
 
     /// The table's displacement now (m).

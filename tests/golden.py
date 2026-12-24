@@ -12520,6 +12520,155 @@ def live_shock() -> dict:
     return plain(out)
 
 
+def shock_views() -> dict:
+    """`view_models/shock.py`'s panels: the state resolved (the duration from the building) and the row; for a
+    half-sine on the page's chain, at rest, during the shot and after it, the table picture (now and scrubbed), the
+    picked oscillator's free body and trace, the dots, the readout, and the Spectrum and Building tabs by every rule;
+    then the row on floor 2 and the building on bearings, after a terminal-peak sawtooth; an earthquake on the
+    five-story building (the Building tab and the dots); and the Design tab on three grounds."""
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.core.seismic import Rule, building
+    from vib_tutorial.core.shock import Shape
+    from vib_tutorial.view_models import shock as vs
+    from vib_tutorial.view_models.chain_state import elements
+
+    chain = ChainSystem(np.array([1.0, 1.0, 1.0, 1.0]), np.array([400.0] * 4), np.array([2.0] * 4))
+
+    def picture(p) -> dict:
+        return plain(
+            {
+                "table": list(p.table),
+                "floors": p.floors,
+                "columns": p.columns,
+                "reeds": p.reeds,
+                "tips": p.tips,
+                "reached": list(p.reached),
+                "picked": p.picked,
+                "shelf": p.shelf,
+                "spots": [[w, i, x, y] for w, i, x, y in p.spots],
+            }
+        )
+
+    def panels(run, s) -> dict:
+        fb = vs.free_body(run, s.picked)
+        tr = vs.trace(run, s.picked)
+        d = vs.dots(run, s.picked)
+        sp = vs.spectrum_view(run)
+        out = {
+            "t": run.t,
+            "picture": picture(vs.table_picture(run, s.picked)),
+            "free_body": {
+                "arrows": [[a.name, a.value, a.label] for a in fb.arrows],
+                "net": fb.net.value,
+                "scale": fb.scale,
+            },
+            "trace": {
+                "picked": _sparse(tr.picked.y, 11),
+                "table": _sparse(tr.table.y, 11),
+                "t": _sparse(tr.picked.x, 11),
+                "span": list(tr.span),
+                "top": tr.top,
+                "end": tr.end,
+            },
+            "dots": {"reached": d.reached, "rising": d.rising, "modes": list(d.modes), "picked": d.picked},
+            "readout": vs.readout(run, s.picked),
+            "spectrum": None
+            if sp is None
+            else {
+                "maximax": _sparse(sp.maximax.y, 7),
+                "primary": _sparse(sp.primary.y, 7),
+                "residual": _sparse(sp.residual.y, 7),
+                "pseudo_velocity": _sparse(sp.pseudo_velocity.y, 7),
+                "f": _sparse(sp.maximax.x, 7),
+                "peak": sp.peak,
+                "impulse": _sparse(sp.impulse.y, 7),
+                "note": sp.note,
+            },
+            "building": {},
+        }
+        for rule in Rule:
+            b = vs.building_view(run, rule)
+            out["building"][rule.value] = (
+                None
+                if b is None
+                else {
+                    "f": b.f,
+                    "share": b.share,
+                    "run": b.run,
+                    "rule": b.rule,
+                    "rules": b.rules,
+                    "table": b.table,
+                    "note": b.note,
+                }
+            )
+        return plain(out)
+
+    s = vs.resolve(vs.ShockState("", ""), chain)
+    run = vs.live(s, chain)
+    out: dict = {"resolved": {"duration": s.duration, "mount": s.mount, "picked": s.picked}, "freqs": run.freqs}
+    out["rest"] = panels(run, s)
+    vs.fire(run, s)
+    for name, seconds in (("during", 0.05), ("after", 1.5), ("long", 6.0)):
+        while run.t - run.changed_at < seconds - 1e-9:
+            run.advance(min(0.1, seconds - (run.t - run.changed_at)))
+        out[name] = panels(run, s)
+    out["scrubbed"] = picture(vs.table_picture(run, 7, at=run.changed_at + 0.08))
+    s2 = vs.resolve(replace(s, shape=Shape.TERMINAL_PEAK, mount=2, bearings=True, picked=9, q=25.0), chain)
+    vs.configure(run, s2, chain)
+    vs.fire(run, s2)
+    while run.t - run.changed_at < 2.0 - 1e-9:
+        run.advance(0.1)
+    out["floor"] = {
+        "freqs": run.freqs,
+        "system": [run.building.masses, run.building.stiffness, run.building.damping],
+        **panels(run, s2),
+    }
+    quake = vs.ShockState("", "", quake=True, pga=0.25, ground=3, record=2, **elements(building(5)))
+    q = vs.resolve(quake, chain)
+    qrun = vs.live(q, chain)
+    vs.fire(qrun, q)
+    while qrun.t - qrun.changed_at < 4.0 - 1e-9:
+        qrun.advance(0.1)
+    qp = panels(qrun, q)
+    out["quake"] = {
+        "freqs": qrun.freqs,
+        "dots": qp["dots"],
+        "building": qp["building"],
+        "readout": qp["readout"],
+        "picture": qp["picture"],
+    }
+    designs = {}
+    for name, state in (
+        ("C", quake),
+        ("A at 15 %", replace(quake, ground=0, zeta_design=15.0)),
+        ("bearings", replace(quake, bearings=True)),
+    ):
+        d = vs.design_view(state, chain)
+        designs[name] = plain(
+            {
+                "target": _sparse(d.target.y, 9),
+                "T": _sparse(d.target.x, 9),
+                "mean": _sparse(d.mean.y, 5),
+                "mean_T": _sparse(d.mean.x, 5),
+                "modes": d.modes,
+                "shear": d.shear,
+                "drift": d.drift,
+                "note": d.note,
+            }
+        )
+    out["design"] = designs
+    return plain(out)
+
+
+def shock_problems() -> dict:
+    """Shock and earthquakes' practice problems (`course/shock_trials.PROBLEMS`, the earthquakes' with them)."""
+    from vib_tutorial.course.shock_trials import PROBLEMS
+    from vib_tutorial.view_models.shock import ShockState
+
+    cases = _problems(PROBLEMS, lambda setup: ShockState("", "", **setup), digits=9)
+    return {"about": "Shock and earthquakes' practice problems (course/shock_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -12639,6 +12788,8 @@ FIXTURES = {
     "shock": shock,
     "seismic": seismic,
     "live_shock": live_shock,
+    "shock_views": shock_views,
+    "shock_problems": shock_problems,
     "variability_views": variability_views,
     "variability_problems": variability_problems,
     "planning_views": planning_views,
