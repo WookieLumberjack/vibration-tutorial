@@ -3,7 +3,7 @@
 xoshiro256** seeded through splitmix64; a uniform draw from the top 53 bits; a normal one by Box–Muller, one of
 each pair. NumPy's generators give other numbers for the same seed, and a page whose notes quote what one seeded draw
 gives (Variability's mistuning patterns and scattered chains; Shock's transient, its noise, a synthesized pulse's
-delays and the earthquake records) draws here instead, so the egui port reads the same.
+delays and the earthquake records; the Duffing pump's noise) draws here instead, so the egui port reads the same.
 
 Working on it: pure Python, a draw at a time: fine for the hundreds to tens of thousands a page draws, not for
 millions. `tests/test_xoshiro.py` checks it against `tests/golden.py`'s replay of the Rust (which the golden fixtures
