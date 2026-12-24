@@ -135,6 +135,7 @@ pub mod live_integration;
 pub mod live_isolation;
 pub mod live_machine;
 pub mod live_mass;
+pub mod live_measurement;
 pub mod live_modal_test;
 pub mod live_mounts;
 pub mod live_oma;

@@ -202,6 +202,24 @@ pub struct LiveBuilder {
     pub jumps: Vec<Jump>,
     pub sweeps: Vec<Sweep>,
     tracker: RevolutionTracker,
+    /// A load turning with the shaft besides the unbalance, Re(B e^{iφ}) on every DOF, the same at every speed
+    /// (`live_measurement`'s bow and push, its `forcing`); empty: none.
+    pub(crate) turning: Vec<c64>,
+    /// Whether the steps feed the Bode points (`sweeps`): `live_measurement` tracks its own sensors instead.
+    pub(crate) track: bool,
+    /// The steps taken since it was last emptied, kept for a run built on this one to read (`live_measurement`'s
+    /// `_take`); None: not kept.
+    pub(crate) samples: Option<Samples>,
+}
+
+/// Steps' times, speeds (rad/s), angles and states, and where each chunk of held matrices ended.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Samples {
+    pub ends: Vec<usize>,
+    pub t: Vec<f64>,
+    pub omega: Vec<f64>,
+    pub phase: Vec<f64>,
+    pub z: Vec<Vec<f64>>,
 }
 
 impl LiveBuilder {
@@ -227,6 +245,9 @@ impl LiveBuilder {
             jumps: vec![],
             sweeps: vec![],
             tracker: RevolutionTracker::default(),
+            turning: vec![],
+            track: true,
+            samples: None,
         };
         let rotor = live.rotor.clone();
         live.start(rotor, rpm, at_speed)?;
@@ -404,6 +425,38 @@ impl LiveBuilder {
         self.z[r..2 * r].copy_from_slice(&pdot);
     }
 
+    /// The basis made again at its speed with `vectors` added, so they're held exactly (`live_measurement`'s bow's
+    /// shape): the motion at rest.
+    pub(crate) fn hold_in_basis(&mut self, vectors: &[Vec<f64>]) {
+        self.model = model(&self.assembly, self.model.omega, vectors);
+        self.z = vec![0.0; 2 * self.model.r() + self.assembly.n_control()];
+    }
+
+    /// The state now as the steady state under the loads at this speed (`live_measurement._steady_start`): z =
+    /// Re(Z e^{iφ}), Z = (iΩ - A)⁻¹ B F, F the unbalance's Ω² U and the load turning with the shaft.
+    pub(crate) fn hold_steady(&mut self) {
+        let (w, r) = (self.omega, self.model.r());
+        let a = self.assembly.state_matrix(w, self.model.basis.as_ref());
+        let ns = a.nrows();
+        let u = unbalance_load(&self.rotor);
+        let f: Vec<c64> = (0..u.len())
+            .map(|i| u[i] * (w * w) + self.turning.get(i).copied().unwrap_or_default())
+            .collect();
+        let t = &self.model.t;
+        let tf: Vec<c64> = (0..r).map(|j| (0..t.nrows()).map(|i| f[i] * t[(i, j)]).sum()).collect();
+        let mut b = Mat::<c64>::zeros(ns, 1);
+        for i in 0..r {
+            b[(r + i, 0)] = (0..r).map(|j| tf[j] * self.model.minv[(i, j)]).sum();
+        }
+        let m = Mat::<c64>::from_fn(ns, ns, |i, j| {
+            let d = if i == j { c64::new(0.0, w) } else { c64::new(0.0, 0.0) };
+            d - c64::new(a[(i, j)], 0.0)
+        });
+        let z = m.partial_piv_lu().solve(b);
+        let turn = c64::from_polar(1.0, self.phase);
+        self.z = (0..ns).map(|i| (z[(i, 0)] * turn).re).collect();
+    }
+
     fn basis_speed(&self, omega: f64) -> f64 {
         if self.assembly.films.is_empty() { 0.0 } else { omega }
     }
@@ -428,7 +481,11 @@ impl LiveBuilder {
     fn forcing(&self, p: &[c64], omega: f64, phase: f64, alpha: f64) -> Vec<f64> {
         let turn = c64::from_polar(1.0, phase);
         let s = c64::new(omega * omega, -alpha);
-        p.iter().zip(&self.hand).map(|(u, h)| (s * u * turn).re + h).collect()
+        let mut f: Vec<f64> = p.iter().zip(&self.hand).map(|(u, h)| (s * u * turn).re + h).collect();
+        for (x, b) in f.iter_mut().zip(&self.turning) {
+            *x += (b * turn).re;
+        }
+        f
     }
 
     /// q'' now (n): from the state's derivative, the loads included.
@@ -613,8 +670,17 @@ impl LiveBuilder {
             xy.push(at);
         }
         self.record.extend(t, &rows);
-        let sweep = &mut self.sweeps.last_mut().expect("a sweep from the start").tracked;
-        self.tracker.feed(sweep, phase, omega, &xy);
+        if self.track {
+            let sweep = &mut self.sweeps.last_mut().expect("a sweep from the start").tracked;
+            self.tracker.feed(sweep, phase, omega, &xy);
+        }
+        if let Some(kept) = &mut self.samples {
+            kept.t.extend(t);
+            kept.omega.extend(omega);
+            kept.phase.extend(phase);
+            kept.z.extend(z.iter().cloned());
+            kept.ends.push(kept.t.len());
+        }
         if biggest > TRIP {
             self.tripped = true;
         }
