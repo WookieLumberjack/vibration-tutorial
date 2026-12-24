@@ -1644,34 +1644,6 @@ fn gcd(a: usize, b: usize) -> usize {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 
-/// Gauss–Legendre nodes and weights on [-1, 1], ascending (NumPy's `leggauss`), by Newton's method on P_n.
-pub fn leggauss(n: usize) -> (Vec<f64>, Vec<f64>) {
-    let mut x = vec![0.0; n];
-    let mut w = vec![0.0; n];
-    for i in 0..n {
-        let mut t = (PI * (i as f64 + 0.75) / (n as f64 + 0.5)).cos();
-        let mut dp = 1.0;
-        for _ in 0..100 {
-            let (mut p0, mut p1) = (1.0, t);
-            for j in 2..=n {
-                let jf = j as f64;
-                let p2 = ((2.0 * jf - 1.0) * t * p1 - (jf - 1.0) * p0) / jf;
-                p0 = p1;
-                p1 = p2;
-            }
-            dp = n as f64 * (t * p1 - p0) / (t * t - 1.0);
-            let dx = p1 / dp;
-            t -= dx;
-            if dx.abs() < 1e-16 {
-                break;
-            }
-        }
-        x[n - 1 - i] = t;
-        w[n - 1 - i] = 2.0 / ((1.0 - t * t) * dp * dp);
-    }
-    (x, w)
-}
-
 /// F(a/h): K = σ √(πa) F for an edge crack of depth a in a strip of height h (Tada's fits, 0.5 %).
 fn edge_crack_factor(s: f64, bending: bool) -> f64 {
     let x = 0.5 * PI * s;
@@ -1684,7 +1656,7 @@ fn edge_crack_factor(s: f64, bending: bool) -> f64 {
 }
 
 /// A straight-fronted crack's bending compliance in a round shaft, per (1 - ν²)/(E R³): (opening, across), by
-/// its depth a/D from the surface (Dimarogonas and Papadopoulos; `crack_compliance`). The crack is cut into
+/// its depth a/D from the surface (Dimarogonas and Papadopoulos; `crack_compliance`, by `numeric::leggauss`). The crack is cut into
 /// strips across its front, each an edge crack in a strip as tall as the shaft there; the energy released as it
 /// grows gives the extra rotation across it under a bending moment.
 pub fn crack_compliance(depth: f64) -> (f64, f64) {
@@ -1694,7 +1666,7 @@ pub fn crack_compliance(depth: f64) -> (f64, f64) {
     let (radius, a) = (1.0f64, 2.0 * depth);
     let half = (a * (2.0 * radius - a)).sqrt(); // half the crack front's length
     let inertia = PI * radius.powi(4) / 4.0;
-    let (x, w) = leggauss(96);
+    let (x, w) = crate::numeric::leggauss(96);
     let (mut opening, mut across) = (0.0, 0.0);
     for (xi, wi) in x.iter().zip(&w) {
         let (xi, wx) = (half * xi, half * wi);
