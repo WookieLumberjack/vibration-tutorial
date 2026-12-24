@@ -1840,3 +1840,56 @@ apps lay the road with the egui app's generator (`core/xoshiro.py`, #867), so a 
   beside the car at its 3:2.
 - The half car's free body crowded five columns: as the Python's, the beam is drawn cut free in the plane
   (`plane_body::plane_free_body`), its forces in rows.
+
+## Fatigue (`fatigue_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and four Things to try (A bracket on a shaken
+base; Rainflow, a cycle at a time; The ranges; A steeper S–N curve), on all 4 tabs, in Light, and in Dark for the first
+two. Past the names listed below, the texts match: the readout's wording and numbers (the notes' minute, 4620 cycles
+and a life of 5.43 hours, on the shaking both apps draw), the free body's sizes, the Rainflow, Ranges and Damage tabs'
+notes, every axis. The bracket shaking with its grips, its free body, the root's stress with ±σ and each change marked,
+the rainflow count with its open stack, the counted ranges against Rayleigh's and Dirlik's and their damage, the S–N
+curve with the counted exceedance, and Miner's sum against the two estimates match pair by pair. Both apps shake the
+base with the egui app's generator (`core/xoshiro.py`, #871), so a seed gives the same shaking.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The shaking: Level (flat from 10 to 250 Hz), as it runs, the change marked | the same (`fatigue_trials::configure`) | ported |
+| The bracket: Bracket, Payload, Root, Mount, Damping, each as it runs, the change marked | the same | ported |
+| Grips on both masses, both springs and both dampers (one damping ratio) | the same (`chain_drawn::ChainView`, `ChainDid`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (3 s of running past a touch) | the same | ported |
+| Start, Reset (back to rest, the count emptied); Speed (playback), the clock | the same | ported |
+| Paused: the trace scrubbed back, the bracket drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Rainflow: the last 40 reversals, the cycles counted full and half, the open stack; the note | the same (`fatigue_views::rainflow_view`) | ported |
+| Ranges: the counted density against Rayleigh's and Dirlik's, each weighted by its damage; the note | the same (`ranges_view`) | ported |
+| Damage: Slope b, Range at 2 million; the S–N curve with the counted exceedance, Miner's sum against the estimates; the note | the same (`damage_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (a 2 kg bracket and a 1 kg payload at 0.02 g²/Hz) | the same | ported |
+| Practice: nine problems, one of them a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the
+  bracket, not in the run bar. The Python's Challenge box is the egui shell's Practice.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The scale bar's length** (= 5.02 mm against 14.4 mm): each app sizes the bar to its drawing, which the panes'
+  widths set.
+- **The legends** sit in the corner with least data under them, as on the other pages. Their keys are dots.
+- **The Rainflow plot at rest** spans ±3.5σ, where the Python's keeps pyqtgraph's 0 to 1 until a reversal is read.
+- **The S–N plot's axes** are ticked at whole decades, where pyqtgraph's labels would crowd.
+
+### Found by the check, fixed
+
+- The free body was drawn as crowded columns: it's now the Python's rows (`drawn::free_body_named`).
+- The trace's time axis kept seconds; as the Python's, it takes an SI prefix (ms) over a short span.
+- The Ranges plots' names left out "(per MPa)", and the Damage tab's legend left out the counted series before a
+  cycle was counted.
+- The side panes were wider than the Python's, which squeezed the bracket's free body.

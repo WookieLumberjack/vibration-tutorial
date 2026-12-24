@@ -3,7 +3,7 @@
 //! Start; only the reader and the page's own trials start it.
 //!
 //! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`), Vibration isolation
-//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`), Random vibration (`random_page`), the Gyroscope (`gyroscope_page`), Torsional vibration (`torsional_page`), the Jeffcott rotor (`rotor_page`), Rotor stability (`stability_page`), Bearings (`bearings_page`), the Rotor builder (`builder_page`), Machinery diagnostics (`diagnostics_page`), the Virtual modal test (`test_page`), Operational modal analysis (`oma_page`), Rotor measurements (`rotor_measurements_page`), Model updating (`updating_page`), Test planning (`planning_page`), Variability & localization (`variability_page`), Shock & earthquakes (`shock_page`) and the Quarter-car (`quarter_car_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`), Random vibration (`random_page`), the Gyroscope (`gyroscope_page`), Torsional vibration (`torsional_page`), the Jeffcott rotor (`rotor_page`), Rotor stability (`stability_page`), Bearings (`bearings_page`), the Rotor builder (`builder_page`), Machinery diagnostics (`diagnostics_page`), the Virtual modal test (`test_page`), Operational modal analysis (`oma_page`), Rotor measurements (`rotor_measurements_page`), Model updating (`updating_page`), Test planning (`planning_page`), Variability & localization (`variability_page`), Shock & earthquakes (`shock_page`), the Quarter-car (`quarter_car_page`) and Fatigue (`fatigue_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use std::any::Any;
 
@@ -137,7 +137,7 @@ impl Page for Unported {
 }
 
 /// The pages ported, by attribute: those `make` builds.
-pub const PORTED: [&str; 33] = [
+pub const PORTED: [&str; 34] = [
     "sdof_page",
     "pendulum_page",
     "isolation_page",
@@ -171,6 +171,7 @@ pub const PORTED: [&str; 33] = [
     "variability_page",
     "shock_page",
     "quarter_car_page",
+    "fatigue_page",
 ];
 
 /// The page that runs for `info`: its port, once it has one.
@@ -209,6 +210,7 @@ pub fn make(info: &PageInfo) -> Box<dyn Page> {
         "variability_page" => Box::new(crate::variability_page::VariabilityPage::new()),
         "shock_page" => Box::new(crate::shock_page::ShockPage::new()),
         "quarter_car_page" => Box::new(crate::quarter_car_page::QuarterCarPage::new()),
+        "fatigue_page" => Box::new(crate::fatigue_page::FatiguePage::new()),
         _ => Box::new(Unported { info: info.clone() }),
     }
 }

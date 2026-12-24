@@ -172,6 +172,10 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("Height against Time");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label("The bracket and its payload, shaken as it runs");
+    h.get_by_label("Root stress against Time");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -279,9 +283,9 @@ fn pages_folds_the_course_list_away_and_back() {
 
 const FORCES_NAME_SHOCK: &str = vib_app::shock_page::FORCES_NAME;
 
-/// A page not ported yet: the Environments group's third, Fatigue.
+/// A page not ported yet: the Environments group's fourth, Vibro-acoustics.
 fn unported() -> String {
-    data::course()[8].pages[2].attr.clone()
+    data::course()[8].pages[3].attr.clone()
 }
 
 #[test]
