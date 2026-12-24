@@ -115,23 +115,23 @@ def test_the_earthquake_trials_notes():
         dv = v.design_view(s, CHAIN)
         shears[ground] = (live.peaks.shear[0] / 1e3, dv.shear / 1e3)
         assert dv.modes.x[0] == pytest.approx(0.99, abs=0.005)
-    assert shears[2] == pytest.approx((208, 230), abs=0.5) and shears[3] == pytest.approx((341, 357), abs=0.5)
+    assert shears[2] == pytest.approx((223, 230), abs=0.5) and shears[3] == pytest.approx((355, 357), abs=0.5)
     S, _, TC, _ = v.design(soft_soil).corners
     assert (S, TC) == pytest.approx((1.35, 0.8))
 
     s, live = run(by_name("A soft story"), 30.0)
     p = live.peaks
     assert v.design_view(s, CHAIN).modes.x[0] == pytest.approx(1.58, abs=0.005)
-    assert p.shear[0] == pytest.approx(98e3, abs=500) and p.drift[0] == pytest.approx(0.098, abs=5e-4)
-    assert p.floor[-1] == pytest.approx(0.145, abs=5e-4) and p.drift[0] / p.floor[-1] == pytest.approx(0.68, abs=0.005)
+    assert p.shear[0] == pytest.approx(101e3, abs=500) and p.drift[0] == pytest.approx(0.101, abs=5e-4)
+    assert p.floor[-1] == pytest.approx(0.151, abs=5e-4) and p.drift[0] / p.floor[-1] == pytest.approx(0.67, abs=0.005)
     _, fixed = run(v.ShockState("", "", **_quake(soft_soil)), 30.0)
-    assert fixed.peaks.drift[0] == pytest.approx(0.042, abs=5e-4)
+    assert fixed.peaks.drift[0] == pytest.approx(0.045, abs=5e-4)
 
     s, live = run(by_name("Base isolation"), 30.0)
     p = live.peaks
     assert v.design_view(s, CHAIN).modes.x[0] == pytest.approx(2.94, abs=0.005)
-    assert p.shear[1] == pytest.approx(51e3, abs=500) and p.drift[1] == pytest.approx(0.010, abs=5e-4)
-    assert p.drift[0] == pytest.approx(0.188, abs=5e-4) and fixed.peaks.shear[0] == pytest.approx(208e3, abs=500)
+    assert p.shear[1] == pytest.approx(56e3, abs=500) and p.drift[1] == pytest.approx(0.011, abs=5e-4)
+    assert p.drift[0] == pytest.approx(0.184, abs=5e-4) and fixed.peaks.shear[0] == pytest.approx(223e3, abs=500)
 
 
 def _quake(t: v.ShockState) -> dict:

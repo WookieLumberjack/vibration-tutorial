@@ -7,6 +7,10 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Shock and earthquakes**: the transient, the noise, a synthesized pulse's delays and the earthquake records are
+  drawn with the egui app's generator, so both apps fire the same record for a seed. The earthquake runs move a
+  little: on ground C the base shear in the run is 223 kN (it was 208), the isolated building's first story carries
+  56 kN.
 - **Variability & localization**: a tuned ring's pair of modes at one frequency is drawn the same way on every
   computer, as a cosine wave and a sine wave round the ring; which turn of the pair showed, and with it the mode's
   participation number at some orders, used to depend on the machine's linear algebra.

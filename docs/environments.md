@@ -48,10 +48,10 @@ A 10 g half-sine lasting 100 ms, 0.6 of the default chain's fastest period, puts
 the rising side of the spectrum. The spectrum peaks at 1.65 × the pulse, for an oscillator whose period
 is a little longer than the pulse.
 
-![Shock and earthquakes page, Building tab: five 10 t stories on a 10 t slab on bearings of 300 kN/m at 15 % damping, under an earthquake record matched to the ground C spectrum at 0.3 g. Mode 1, the whole building on its bearings at 0.34 Hz, carries 99.8 % of the mass; from the spectrum by SRSS the base shear is 55.8 kN, against the run's 56.3 kN](images/shock_isolation.png)
+![Shock and earthquakes page, Building tab: five 10 t stories on a 10 t slab on bearings of 300 kN/m at 15 % damping, under an earthquake record matched to the ground C spectrum at 0.3 g. Mode 1, the whole building on its bearings at 0.34 Hz, carries 99.8 % of the mass; from the spectrum by SRSS the base shear is 55.4 kN, against the run's 55.3 kN](images/shock_isolation.png)
 
 On bearings the whole building moves as one, at a period of 2.94 s, past the spectrum's plateau: the
-story above the bearings carries 51 kN, against 208 kN with the building fixed to the ground.
+story above the bearings carries 56 kN, against 223 kN with the building fixed to the ground.
 
 ## Quarter-car
 

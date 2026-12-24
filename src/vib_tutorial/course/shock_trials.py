@@ -94,9 +94,9 @@ TRIALS = (
     ShockState(
         "Soft soil",
         "A five-story building (10 t floors on 5 MN/m stories, <m>T<sub>1</sub></m> = 0.99 s) under a record "
-        "matched to the code's spectrum at 0.3 g. On ground C its base shear in the run is 208 kN (230 by CQC from the "
+        "matched to the code's spectrum at 0.3 g. On ground C its base shear in the run is 223 kN (230 by CQC from the "
         "spectrum). On ground D the plateau runs on to <m>T<sub>C</sub></m> = 0.8 s, near the building's period, and "
-        "<m>S</m> rises to 1.35: 341 kN in the run, 357 from the spectrum.",
+        "<m>S</m> rises to 1.35: 355 kN in the run, 357 from the spectrum.",
         ground=3,
         tab=TAB_DESIGN,
         quake=True,
@@ -126,8 +126,8 @@ TRIALS = (
     ShockState(
         "A soft story",
         "The first story a fifth as stiff, 1 MN/m (an open ground floor): <m>T<sub>1</sub></m> = 1.58 s, further down "
-        "the spectrum, so the base shear falls to 98 kN. But the first story drifts 98 mm against 42 mm, 68 % of the "
-        "roof's 145 mm: the building's sway in one story, which is where it yields and fails.",
+        "the spectrum, so the base shear falls to 101 kN. But the first story drifts 101 mm against 45 mm, 67 % of the "
+        "roof's 151 mm: the building's sway in one story, which is where it yields and fails.",
         tab=TAB_BUILDING,
         quake=True,
         speed=1.0,
@@ -138,8 +138,8 @@ TRIALS = (
     ShockState(
         "Base isolation",
         "The five stories on a 10 t slab on bearings of 300 kN/m at 15 % damping: the whole building's period 2.94 s, "
-        "past the spectrum's plateau. The story above the bearings carries 51 kN against 208 kN fixed to the ground, "
-        "and drifts 10 mm against 42 mm; the bearings move 188 mm.",
+        "past the spectrum's plateau. The story above the bearings carries 56 kN against 223 kN fixed to the ground, "
+        "and drifts 11 mm against 45 mm; the bearings move 184 mm.",
         bearings=True,
         tab=TAB_BUILDING,
         quake=True,
