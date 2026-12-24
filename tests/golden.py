@@ -10940,6 +10940,115 @@ def _swept_fit(fit) -> dict:
     }
 
 
+def _measurement_cases() -> dict:
+    """The live measurement runs: (rotor, top rpm, slow rpm, setup)."""
+    from vib_tutorial.core import rotor_measurements as rm
+    from vib_tutorial.course.rotor_measurements_trials import OPENING_ROTOR
+    from vib_tutorial.view_models.live_measurement import Setup
+
+    single = rm.one_mode(3000.0, 0.03, unbalance=False)
+    return {
+        "opening, fast": (OPENING_ROTOR, 6000.0, 300.0, Setup(accel=2000.0, decel=1000.0, seed=1)),
+        "bowed, runout, quiet": (
+            OPENING_ROTOR,
+            5000.0,
+            250.0,
+            Setup(
+                angles=(rm.XY, (-30.0, 60.0)),
+                distance=0.1,
+                bow=rm.Bow(10e-6, 1.0),
+                runout=rm.Runout(4e-6, 0.5, 2e-6),
+                probe_noise=0.0,
+                velocity_noise=0.0,
+                settling=0.5,
+                accel=3000.0,
+                decel=3000.0,
+            ),
+        ),
+        "single mode, pushed": (
+            single,
+            6000.0,
+            300.0,
+            Setup(push=rm.push_size(single, 0.03), accel=2500.0, decel=2500.0, seed=7),
+        ),
+    }
+
+
+def _setup_plain(s) -> dict:
+    return {
+        "angles": [list(a) for a in s.angles],
+        "distance": s.distance,
+        "bow": {"size": s.bow.size, "angle": s.bow.angle},
+        "push": s.push,
+        "runout": {"size": s.runout.size, "angle": s.runout.angle, "scratch": s.runout.scratch},
+        "probe_noise": s.probe_noise,
+        "velocity_noise": s.velocity_noise,
+        "settling": s.settling,
+        "accel": s.accel,
+        "decel": s.decel,
+        "seed": s.seed,
+    }
+
+
+MEASUREMENT_ADVANCE = 0.75  # s a call
+
+
+def rotor_measurements_live() -> dict:
+    """`view_models/live_measurement.py`'s run, whole: from slow roll up to the top speed and down, then on at slow
+    roll, `MEASUREMENT_ADVANCE` s a call (the steps and the stage after each); every leg's speeds and both trackers'
+    vectors, the slow-roll vector, the raw readings' first, middle and last rows and the record's last. The noise is
+    the egui app's generator's (`_AppRng`), so the Rust draws its own."""
+    from vib_tutorial.view_models import live_measurement as lm
+
+    cases: dict[str, Any] = {}
+    lm.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        for name, (rotor, top, slow, setup) in _measurement_cases().items():
+            run = lm.LiveMeasurement(rotor, top, slow, setup)
+            steps, stages = [], []
+            done_calls = 0
+            while done_calls < 2:
+                steps.append(run.advance(MEASUREMENT_ADVANCE))
+                stages.append(run.stage.name)
+                done_calls += run.finished
+            raw, record = run.raw, run.record
+            n = raw.size
+            cases[name] = plain(
+                {
+                    "inputs": {"rotor": plain(rotor), "top": top, "slow": slow, "setup": _setup_plain(setup)},
+                    "sensors": [x.label for x in run.sensors],
+                    "steps": steps,
+                    "stages": stages,
+                    "t": run.t,
+                    "rpm": run.omega / lm.RPM,
+                    "legs": [
+                        {
+                            "stage": g.stage.name,
+                            "rate": g.rate,
+                            "dft rpm": np.array(g.dft_rpm),
+                            "dft": np.array(g.dft).reshape(len(g.dft_rpm), -1),
+                            "band rpm": np.array(g.band_rpm),
+                            "band": np.array(g.band).reshape(len(g.band_rpm), -1),
+                        }
+                        for g in run.legs
+                    ],
+                    "slow roll": run.slow_roll,
+                    "raw": {
+                        "length": n,
+                        "rows": [n // 2, n - 1],
+                        "t": np.array([raw.t[0], raw.t[n // 2], raw.t[n - 1]]),
+                        "first": raw.y[0],
+                        "middle": raw.y[n // 2],
+                        "last": raw.y[n - 1],
+                    },
+                    "record last": record.y[record.size - 1],
+                }
+            )
+    finally:
+        lm.np = np  # type: ignore[assignment]
+    return {"about": "the Rotor measurements page's live run (view_models/live_measurement.py), whole", "cases": cases}
+
+
 def rotor_swept_fit() -> dict:
     """`core/rotor_swept_fit.py` on a fast run of the opening rotor (up at 2000 rpm/s, down at 1000), read by the
     one-revolution DFT and by the band filter: `swept` on a leg and on both (each leg alone first), driven by an
@@ -11127,6 +11236,7 @@ FIXTURES = {
     "rotor_measurements_model": rotor_measurements_model,
     "rotor_fits": rotor_fits,
     "rotor_swept_fit": rotor_swept_fit,
+    "rotor_measurements_live": rotor_measurements_live,
 }
 
 
