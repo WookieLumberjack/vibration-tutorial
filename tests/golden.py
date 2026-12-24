@@ -1160,6 +1160,86 @@ def diagnostics() -> dict:
     return cases
 
 
+def _machine(fault, casing, rpm: float, script: list) -> dict:
+    """A live machine run by `script` (frames of 1/60 s, or ("knock",), ("casing", c), ("shaft", f), ("run-up",
+    rpm, s), ("queue", rpm, s)), its casing's draws replayed (`_Replay`): what the page reads from it at the end."""
+    from vib_tutorial.view_models.live_machine import LiveMachine
+
+    m = LiveMachine(fault, casing, rpm)
+    m.stepper.rng = _Replay()  # type: ignore[assignment]
+    m.stepper._next = m.stepper.rng.uniform(0.0, 1.0)
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                m.advance(1 / 60)
+        elif step[0] == "knock":
+            m.knock()
+        elif step[0] == "casing":
+            m.set_casing(step[1])
+        elif step[0] == "shaft":
+            m.set_shaft(step[1])
+        elif step[0] == "run-up":
+            m.run_up(step[1], step[2])
+        elif step[0] == "queue":
+            m.queue_run_up(step[1], step[2])
+    t, x = m.recent()
+    rec = m.run_record()
+    spec = m.spectrum()
+    trends = {d: m.trend(d) for d in ("x", "y", "forward")}
+    ot, ox, oy = m.orbit(0.5)
+    return {
+        "t": m.t,
+        "rpm": m.rpm,
+        "changed_at": m.changed_at,
+        "edits": plain(m.edits),
+        "knocks": plain(m.knocks),
+        "impacts": plain(m.impacts),
+        "recent": {"n": t.size, "t0": t[0] if t.size else None, "x": plain(x[::13])},
+        "spectrum": None if spec is None else plain(spec.amplitude[:600]),
+        "kurtosis": [m.kurtosis(), m.kurtosis((2000.0, 4000.0))],
+        "run": {"n": rec.t.size, "t": plain(rec.t[::8]), "x": plain(rec.x[::8]), "speed": plain(rec.speed[::8])},
+        "trend": {d: {"t": plain(a), "rpm": plain(b), "one": plain(c)} for d, (a, b, c) in trends.items()},
+        "orbit": {"t": plain(ot[::10]), "x": plain(ox[::10]), "y": plain(oy[::10])},
+        "angles": [m.cage_angle(), m.defect_angle()],
+    }
+
+
+def live_machine() -> dict:
+    """`view_models/live_machine.py`: the machine run live, its casing's draws replayed. A bearing's defect
+    knocked, changed and run up; a cracked shaft turned to a rubbing one."""
+    from vib_tutorial.core.diagnostics import BearingFault, Casing, GearFault
+    from vib_tutorial.view_models.live_machine import ShaftFault
+
+    outer = Casing(bearing_fault=BearingFault.OUTER)
+    inner = Casing(bearing_fault=BearingFault.INNER, gear=GearFault.ECCENTRIC)
+    ball = Casing(bearing_fault=BearingFault.BALL, gear=GearFault.CRACK)
+    runs = {
+        "a defect knocked, changed and run up": (
+            ShaftFault.NONE,
+            outer,
+            900.0,
+            [60, ("knock",), 30, ("casing", inner), 40, ("queue", 1500.0, 1.0), 90],
+        ),
+        "a crack, then a rub": (
+            ShaftFault.CRACK,
+            ball,
+            1300.0,
+            [100, ("run-up", 1100.0, 0.5), 20, ("shaft", ShaftFault.RUB), 60],
+        ),
+    }
+    cases: dict[str, Any] = {}
+    for name, (fault, casing, rpm, script) in runs.items():
+        steps = [
+            s if isinstance(s, int) else [s[0], *(plain(v) if not isinstance(v, Enum) else v.name for v in s[1:])]
+            for s in script
+        ]
+        cases[name] = {
+            "inputs": {"fault": fault.name, "casing": plain(casing), "rpm": rpm, "script": steps},
+            "outputs": _machine(fault, casing, rpm, script),
+        }
+    return cases
+
+
 def _magnets() -> dict:
     """Magnetic bearings: the page's, without its integral or its derivative, too weak for its magnets, and a wider
     gap at a higher bias."""
@@ -9603,6 +9683,7 @@ FIXTURES = {
     "rotor_live": rotor_live,
     "rotor_faults": rotor_faults,
     "diagnostics": diagnostics,
+    "live_machine": live_machine,
     "jeffcott_model": jeffcott_model,
     "jeffcott_live": jeffcott_live,
     "jeffcott_views": jeffcott_views,

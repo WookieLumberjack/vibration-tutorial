@@ -519,6 +519,12 @@ impl CasingStepper {
         }
     }
 
+    /// Its draws from now on, the next impact's place drawn first (the golden fixtures' replayed sequence).
+    pub fn set_draws(&mut self, draws: Box<dyn Draws>) {
+        self.rng = draws;
+        self.next = self.rng.uniform();
+    }
+
     /// A live change: the filters keep their state (a new resonance rings on from it); a new defect starts its
     /// impacts afresh from the shaft's angle `theta` now.
     pub fn set_casing(&mut self, casing: Casing, theta: f64) {
