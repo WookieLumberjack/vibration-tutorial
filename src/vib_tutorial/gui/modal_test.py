@@ -614,10 +614,12 @@ class ModalTestPage(QtWidgets.QWidget, LivePage):
             if self.tabs.currentIndex() == view.TAB_MODES:
                 self._draw_shape(self._modes_view())
             return
-        state = view.resolve(self.practice_state(), self.live.system)
+        own = self.practice_state()
+        system = own.system()  # the run's chain, its friction the box's: on, changed or off
+        state = view.resolve(own, system)
         if field in ("exciter", "sensors"):  # the exciter's usual window; a response that's measured
             if field == "exciter":
-                state = view.resolve(replace(state, window=None, exp_end=100.0), self.live.system)
+                state = view.resolve(replace(state, window=None, exp_end=100.0), system)
             self._loading = True
             self.bindings.write(state)
             self._loading = False

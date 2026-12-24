@@ -1425,3 +1425,55 @@ trend and the 1X, 2X and 3X against the speed match pair by pair.
 - **An empty axis' prefix**: before a run-up, pyqtgraph writes the empty map's axis in mHz and the empty trend's in
   mµm; the egui keeps Hz and µm.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Virtual modal test (`test_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and five Things to try (A force at a node;
+Force noise: H1 against H2; A short block; Burst random needs no window; One damper at the base: complex modes), on
+all 4 tabs, in Light, and in Dark for the first two. Past the run bar's names listed under the Single oscillator, the
+texts match: the test's info and readout, the FRF's title and its note, the modes' table and note, the shape's title,
+the MAC's cells, the stabilization's note, every axis. The chain under test with its accelerometers and the blow's
+arrow, the struck mass's free body, the force and response strips with each change marked, the block filling under
+its window, the FRF against the exact one with the modes' fit, its phase and the coherence, the shape in the complex
+plane, the MAC matrix and the stabilization diagram match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The chain: Masses, Element, Its mass m, Its spring k, Its damper c, Friction; each changed as it runs (this page's chain only), the change marked and the test started again | the same (`LiveModalTest::set_system`, `modal_test_trials::configure`) | ported |
+| A handle on each mass, spring and damper, dragged as it runs | the same (`chain_drawn::Grips`) | ported |
+| The test: Exciter (its usual window with it), On mass, Blow lasts (the hammer's), Force, the accelerometers (one at least), Block, Averages | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (10 s of run past a touch) | the same | ported |
+| Speed (playback), the clock, Hit (a second blow inside a block rejects it), Measure again | the same | ported |
+| Paused: the strips scrubbed back, the chain drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Measurement: Show, Window (to … % at the end for the exponential), Estimator, the noise on the force and the responses; the block under its window, the FRF against the exact one with the modes' fit, its phase, the coherence, the note | the same (`modal_test_views::block_view`, `frf_view`) | ported |
+| Modes: Method, Highest order (LSCF's), Remove the window's damping, Real modes; the table against the exact modes, the note, the shape in the complex plane, the MAC matrix | the same (`modal_test_views::modes_view`, `shape_view`), the MAC painted cell by cell | ported |
+| Stabilization: LSCF's poles at each order by status, those used ringed, the mode indicator behind; a pole clicked used or dropped; Pick automatically, Clear the poles | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened | the same | ported |
+| Practice: thirteen problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only. The accelerometers' boxes read m1 … m4 in the
+  Python and "An accelerometer on m1" … in the egui.
+- **The plots' names**: the Python names each plot once, as the page is built (`accessible.name_plots`), so the FRF
+  keeps its first title (A4,4) after a trial strikes another mass, though it draws the new one; and its strips and
+  block are named with their units. The egui names each plot as it draws it.
+- **The table's and MAC's texts**: the Python's table headers and the MAC's axes aren't read by the check; the egui's
+  are.
+- **The numbers the random draws move**: the chain's start, the shaker's signal and each block's noise are random
+  draws on both sides, so the opening's scale bar (11.4 or 7.08 µm), and on a noisy test the poles LSCF finds stable
+  (2 or 4 on Force noise), differ; with the draws replayed, `tests/golden/modal_test_views.json` holds every panel
+  to 1e-9.
+- **An empty axis' prefix**: before the averages are in, pyqtgraph writes the empty MAC's axes with a ×0.001; the egui
+  leaves them plain.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.

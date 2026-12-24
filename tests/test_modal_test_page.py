@@ -156,6 +156,10 @@ def test_the_accelerometers_and_friction(page):
     page._run(True)
     page.step(3.0)
     assert "friction" in [name for name, _ in page.forces.rows()] or len(page.forces.rows()) == 5
+    page.friction.setValue(0.2)  # changed as it runs, then off: the box's, not the first value's
+    assert page.live.system.friction.tolist() == [0.2] * 4
+    page.friction.setValue(0.0)
+    assert not page.live.nonlinear and page.practice_state().friction == 0.0
 
 
 def test_every_trial_sets_it_going_and_predictions_come_after_play(page):

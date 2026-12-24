@@ -320,6 +320,14 @@ fn ask_diagnostics(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_modal_test(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::modal_test_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Virtual modal test problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -372,6 +380,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "bearings_page" => Some((infos(crate::bearings_page::DATA), ask_bearings as AskFn)),
         "rotor_builder_page" => Some((infos(crate::builder_page::DATA), ask_builder as AskFn)),
         "diagnostics_page" => Some((infos(crate::diagnostics_page::DATA), ask_diagnostics as AskFn)),
+        "test_page" => Some((infos(crate::test_page::DATA), ask_modal_test as AskFn)),
         _ => None,
     }
 }

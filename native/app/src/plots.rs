@@ -465,7 +465,7 @@ fn ticks(mark: GridMark, _: &std::ops::RangeInclusive<f64>, scale: f64) -> Strin
     let v = if value.abs() < 1e-9 * step { 0.0 } else { value };
     // as many figures as the step needs: 1.002 beside 1.004, not 1 beside 1
     let needed = if v != 0.0 && step > 0.0 {
-        (v.abs().log10() - step.log10()).floor() as i64 + 1
+        v.abs().log10().floor() as i64 - step.log10().floor() as i64 + 1 // 1292 on a step of 2: four
     } else {
         0
     };
@@ -983,6 +983,16 @@ mod tests {
         assert_eq!(label("Time (s)", [0.0, 10.0]), "Time (s)");
         assert_eq!(label("Re H (m/N)", [-0.02, 0.02]), "Re H (mm/N)");
         assert_eq!(label("Frequency / fₙ", [0.1, 10.0]), "Frequency / fₙ");
+    }
+
+    #[test]
+    fn a_tick_keeps_the_figures_its_step_needs() {
+        let tick = |value: f64, step_size: f64| ticks(GridMark { value, step_size }, &(0.0..=1.0), 1.0);
+        assert_eq!(tick(1292.0, 2.0), "1292", "a long run's clock, not 1290");
+        assert_eq!(tick(1.002, 0.002), "1.002");
+        assert_eq!(tick(1.5, 0.5), "1.5");
+        assert_eq!(tick(40.0, 20.0), "40");
+        assert_eq!(tick(0.25, 0.05), "0.25");
     }
 
     #[test]

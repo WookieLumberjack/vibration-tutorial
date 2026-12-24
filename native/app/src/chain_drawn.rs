@@ -70,6 +70,14 @@ pub struct Grips {
     pub edge: Color32,
 }
 
+/// Accelerometers on masses: a square on each one's top, in `fill` edged in `edge` (the Python's `ModalChainView`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sensors {
+    pub on: Vec<usize>,
+    pub fill: Color32,
+    pub edge: Color32,
+}
+
 /// What's watched, outlined: a mass or a spring.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Watched {
@@ -87,6 +95,7 @@ pub struct ChainView {
     pub grips: Option<Grips>,  // handles on every element instead of holding a mass
     pub name: &'static str,    // for a screen reader
     pub watched: Option<Watched>,
+    pub sensors: Option<Sensors>, // accelerometers marked on their masses (the Virtual modal test's)
     spots: Vec<(&'static str, usize, Point)>,
     grip: Option<(&'static str, usize, Point)>, // the handle taken, and where
     pick: Option<usize>,                        // a mass pressed, picked when let go
@@ -104,6 +113,7 @@ impl Default for ChainView {
             grips: None,
             name: "The chain of masses, moving",
             watched: None,
+            sensors: None,
             spots: Vec::new(),
             grip: None,
             pick: None,
@@ -412,6 +422,19 @@ impl ChainView {
             let text = format!("F = {} N", number_with(f, 3, false, true));
             crate::shown::record("label", &text);
             painter.text(to((xc, y + 0.14)), Align2::CENTER_BOTTOM, text, font, paint.force);
+        }
+        if let Some(sensors) = &self.sensors {
+            for &i in sensors.on.iter().filter(|i| **i < self.centers.len()) {
+                let at = to((self.centers[i], self.height(i) / 2.0 + 0.06));
+                let square = Rect::from_center_size(at, vec2(9.0, 9.0));
+                painter.rect(
+                    square,
+                    0.0,
+                    sensors.fill,
+                    Stroke::new(1.0, sensors.edge),
+                    egui::StrokeKind::Middle,
+                );
+            }
         }
     }
 }
