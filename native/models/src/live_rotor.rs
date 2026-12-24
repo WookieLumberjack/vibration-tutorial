@@ -127,22 +127,42 @@ struct Ring {
 pub struct RotorRecord<R = Row> {
     pub t: Vec<f64>,
     pub rows: Vec<R>,
+    /// The most rows kept: the oldest half dropped when full.
+    pub capacity: usize,
 }
 
 impl<R> Default for RotorRecord<R> {
     fn default() -> Self {
+        Self::with_capacity(CAPACITY)
+    }
+}
+
+impl<R> RotorRecord<R> {
+    pub fn with_capacity(capacity: usize) -> Self {
         Self {
             t: Vec::new(),
             rows: Vec::new(),
+            capacity,
         }
+    }
+
+    pub fn clear(&mut self) {
+        self.t.clear();
+        self.rows.clear();
+    }
+
+    /// The first row after `t0` (not at it): `live_run.after`'s.
+    pub fn after(&self, t0: f64) -> usize {
+        self.t.partition_point(|t| *t <= t0)
     }
 }
 
 impl<R: Copy> RotorRecord<R> {
     pub fn extend(&mut self, t: &[f64], rows: &[R]) {
-        let k = t.len().min(CAPACITY);
-        if self.t.len() + k > CAPACITY {
-            let keep = self.t.len().min(CAPACITY / 2).min(CAPACITY - k);
+        let cap = self.capacity;
+        let k = t.len().min(cap);
+        if self.t.len() + k > cap {
+            let keep = self.t.len().min(cap / 2).min(cap - k);
             let start = self.t.len() - keep;
             self.t.drain(..start);
             self.rows.drain(..start);
@@ -254,7 +274,8 @@ impl LiveRotor {
         }
     }
 
-    fn mark_change(&mut self) {
+    /// A change, marked: what's read since the last one starts from now.
+    pub fn mark_change(&mut self) {
         self.changed_at = self.changed_at.max(self.t());
         self.mark();
     }

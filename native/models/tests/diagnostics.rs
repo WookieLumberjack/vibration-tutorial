@@ -14,6 +14,8 @@ use vib_models::diagnostics::{
     ring_filter, sidebands,
 };
 
+use vib_models::live_machine::{LiveMachine, SHAFT_FAULTS, SIGNAL_S, ShaftFault};
+
 const RTOL: f64 = 1e-9;
 
 fn fixture() -> Value {
@@ -372,4 +374,158 @@ fn the_decimator_is_the_pythons() {
     }
     close("the kept samples", &keep, &flat(&c["outputs"]["keep"]), 0.0);
     close("their values", &values, &flat(&c["outputs"]["values"]), 1e-8);
+}
+
+fn live_fixture() -> Value {
+    let path: PathBuf = [
+        env!("CARGO_MANIFEST_DIR"),
+        "..",
+        "..",
+        "tests",
+        "golden",
+        "live_machine.json",
+    ]
+    .iter()
+    .collect();
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap()
+}
+
+fn shaft_fault(name: &str) -> ShaftFault {
+    *SHAFT_FAULTS
+        .iter()
+        .find(|f| format!("{f:?}").to_uppercase() == name)
+        .unwrap_or_else(|| panic!("shaft fault {name}"))
+}
+
+/// A complex array as the fixture keeps it, {"re": [...], "im": [...]}, as (re, im) pairs.
+fn complex(v: &Value) -> Vec<f64> {
+    flat(&v["re"])
+        .into_iter()
+        .zip(flat(&v["im"]))
+        .flat_map(|(r, i)| [r, i])
+        .collect()
+}
+
+/// `tests/golden.py`'s `live_machine`: the machine run by each script, its casing's draws replayed, read as the
+/// page reads it.
+#[test]
+fn the_live_machine_is_the_pythons() {
+    let g = live_fixture();
+    for (name, case) in g.as_object().unwrap() {
+        let inp = &case["inputs"];
+        let mut m = LiveMachine::new(
+            shaft_fault(inp["fault"].as_str().unwrap()),
+            casing(&inp["casing"]),
+            number(&inp["rpm"]),
+        )
+        .unwrap();
+        m.set_draws(Box::new(Replay::default()));
+        for step in inp["script"].as_array().unwrap() {
+            if let Some(frames) = step.as_u64() {
+                for _ in 0..frames {
+                    m.advance(1.0 / 60.0).unwrap();
+                }
+                continue;
+            }
+            let s = step.as_array().unwrap();
+            match s[0].as_str().unwrap() {
+                "knock" => m.knock(),
+                "casing" => m.set_casing(casing(&s[1])),
+                "shaft" => m.set_shaft(shaft_fault(s[1].as_str().unwrap())).unwrap(),
+                "run-up" => m.run_up(number(&s[1]), number(&s[2])),
+                "queue" => m.queue_run_up(number(&s[1]), number(&s[2])),
+                other => panic!("step {other}"),
+            }
+        }
+        let out = &case["outputs"];
+        let at = |what: &str| format!("{name}: {what}");
+        close(
+            &at("t, rpm"),
+            &[m.t(), m.rpm()],
+            &[number(&out["t"]), number(&out["rpm"])],
+            RTOL,
+        );
+        close(
+            &at("changed at"),
+            &[m.live.changed_at],
+            &[number(&out["changed_at"])],
+            RTOL,
+        );
+        close(&at("the marks"), &m.live.edits, &flat(&out["edits"]), 1e-9);
+        close(&at("the knocks"), &m.knocks, &flat(&out["knocks"]), 1e-9);
+        close(&at("the impacts"), m.impacts(), &flat(&out["impacts"]), 1e-9);
+        let (t, x) = m.recent(SIGNAL_S);
+        assert_eq!(
+            t.len(),
+            number(&out["recent"]["n"]) as usize,
+            "{name}: the recent record"
+        );
+        close(&at("its start"), &t[..1], &[number(&out["recent"]["t0"])], RTOL);
+        let x: Vec<f64> = x.into_iter().step_by(13).collect();
+        close(&at("the casing"), &x, &flat(&out["recent"]["x"]), 1e-7);
+        let spec = m.spectrum().expect("a block since the change");
+        close(
+            &at("its spectrum"),
+            &spec.amplitude[..600],
+            &flat(&out["spectrum"]),
+            1e-7,
+        );
+        close(
+            &at("its kurtosis"),
+            &[m.kurtosis(None), m.kurtosis(Some((2000.0, 4000.0)))],
+            &flat(&out["kurtosis"]),
+            1e-7,
+        );
+        let rec = m.run_record();
+        assert_eq!(
+            rec.t.len(),
+            number(&out["run"]["n"]) as usize,
+            "{name}: the run-up's record"
+        );
+        let every = |v: &[f64]| v.iter().step_by(8).copied().collect::<Vec<_>>();
+        close(&at("the run-up's times"), &every(&rec.t), &flat(&out["run"]["t"]), RTOL);
+        close(
+            &at("the run-up's record"),
+            &every(&rec.x),
+            &flat(&out["run"]["x"]),
+            1e-7,
+        );
+        close(
+            &at("the run-up's speed"),
+            &every(&rec.speed),
+            &flat(&out["run"]["speed"]),
+            1e-9,
+        );
+        for direction in ["x", "y", "forward"] {
+            let want = &out["trend"][direction];
+            let (t, rpm, one) = m.trend(direction);
+            close(
+                &at(&format!("the {direction} trend's times")),
+                &t,
+                &flat(&want["t"]),
+                1e-9,
+            );
+            close(
+                &at(&format!("the {direction} trend's speeds")),
+                &rpm,
+                &flat(&want["rpm"]),
+                1e-9,
+            );
+            let got: Vec<f64> = one.iter().flat_map(|z| [z.re, z.im]).collect();
+            close(&at(&format!("its {direction} 1X")), &got, &complex(&want["one"]), 1e-6);
+        }
+        let (t, x, y) = m.orbit(0.5);
+        let ten = |v: &[f64]| v.iter().step_by(10).copied().collect::<Vec<_>>();
+        close(&at("the orbit's times"), &ten(&t), &flat(&out["orbit"]["t"]), RTOL);
+        close(&at("the orbit's x"), &ten(&x), &flat(&out["orbit"]["x"]), 1e-6);
+        close(&at("the orbit's y"), &ten(&y), &flat(&out["orbit"]["y"]), 1e-6);
+        let angles = out["angles"].as_array().unwrap();
+        close(&at("the cage"), &[m.cage_angle(None)], &[number(&angles[0])], 1e-9);
+        let defect = m.defect_angle(None);
+        match &angles[1] {
+            Value::Null => assert!(defect.is_none(), "{name}: no defect"),
+            v => close(&at("the defect"), &[defect.unwrap()], &[number(v)], 1e-9),
+        }
+    }
 }
