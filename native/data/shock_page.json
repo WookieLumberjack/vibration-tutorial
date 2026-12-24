@@ -1,0 +1,476 @@
+{
+  "about": "Shock and earthquakes' Things to try, tips and practice problems' names (course/shock_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Half-sine",
+      "note": "A 10 g, 100 ms half-sine fired on the table under twelve oscillators from 1 to 100 Hz, at <m>Q</m> = 10. The stiff ones follow the table (10.1 g at 100 Hz); the one near <m>fτ</m> = 0.8 takes the most, 16.5 g at 8.1 Hz, 1.65 × the table's peak; the soft ones take the pulse as a blow, <m>Δv</m> = 6.24 m/s, and swing after it (3.69 g at 1 Hz, residual).",
+      "shape": "HALF_SINE",
+      "quake": false,
+      "peak": 10.0,
+      "duration": null,
+      "q": 10.0,
+      "pga": 0.3,
+      "ground": 2,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 0,
+      "bearings": false,
+      "rule": "SRSS",
+      "picked": 4,
+      "tab": 0,
+      "speed": 0.03,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Terminal-peak sawtooth",
+      "note": "Rising slowly, dropping at once. The drop sets the stiffer oscillators ringing, so the top of the spectrum stays near the pulse's peak (1.03 × at 18.7 Hz) and its hump is low, 1.14 × at 5.3 and 8.1 Hz, against the half-sine's 1.65 ×: the same peak and duration, half the area.",
+      "shape": "TERMINAL_PEAK",
+      "quake": false,
+      "peak": 10.0,
+      "duration": null,
+      "q": 10.0,
+      "pga": 0.3,
+      "ground": 2,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 0,
+      "bearings": false,
+      "rule": "SRSS",
+      "picked": 4,
+      "tab": 0,
+      "speed": 0.03,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Light damping, Q = 50",
+      "note": "The half-sine at <m>Q</m> = 50: the spectrum hardly changes, 1.74 × at 8.1 Hz against 1.65 ×. A shock is over before the damping has acted on the first peak; a steady sine's resonance would rise five times.",
+      "shape": "HALF_SINE",
+      "quake": false,
+      "peak": 10.0,
+      "duration": null,
+      "q": 50.0,
+      "pga": 0.3,
+      "ground": 2,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 0,
+      "bearings": false,
+      "rule": "SRSS",
+      "picked": 4,
+      "tab": 0,
+      "speed": 0.03,
+      "predict": {
+        "prompt": "The half-sine's spectrum peaked at 1.65 × the pulse at Q = 10. What does it peak at with Q = 50?",
+        "choices": [
+          "Less",
+          "About √5 times as much",
+          "About five times as much",
+          "Hardly more"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Less damping can't lower the peak; it barely raises it, as the shock is over before damping acts.",
+          "Damping hardly touches the first swing a shock sets off, whatever the Q: the peak barely moves.",
+          "That's a steady sine's resonance, which builds over many cycles. A shock is over before the damping has acted on the first peak.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "A component on the last mass",
+      "note": "The row moved to the last mass: what shakes it now is that floor, ringing at the building's modes (1.11, 3.18, 4.88 and 5.98 Hz). The 1 Hz oscillator, near mode 1, takes 22.3 g from the 10 g shot, six times what it took on the table; the stiff ones follow the floor, 9.1 g. A component is specified by the spectrum where it's mounted, not at the base.",
+      "shape": "HALF_SINE",
+      "quake": false,
+      "peak": 10.0,
+      "duration": null,
+      "q": 10.0,
+      "pga": 0.3,
+      "ground": 2,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 4,
+      "bearings": false,
+      "rule": "SRSS",
+      "picked": 0,
+      "tab": 0,
+      "speed": 0.03,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Modes combined",
+      "note": "The building is a row of oscillators too: each mode one at its own <m>f</m> and <m>ζ</m>, driven by <m>Γ</m> times the table. Mode 1 carries 89 % of the mass. From the spectrum the base shear is 197 N by ABS, 186 by NRL, 154 by SRSS (CQC the same, the modes far apart); the run's is 135 N. Each mode's peak is its largest, but they come at different moments, so even the root of the squares is over here.",
+      "shape": "HALF_SINE",
+      "quake": false,
+      "peak": 10.0,
+      "duration": null,
+      "q": 10.0,
+      "pga": 0.3,
+      "ground": 2,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 0,
+      "bearings": false,
+      "rule": "SRSS",
+      "picked": 4,
+      "tab": 1,
+      "speed": 0.03,
+      "predict": {
+        "prompt": "ABS adds every mode's peak base shear from the spectrum. Against the run's own base shear, what does ABS give?",
+        "choices": [
+          "Too little",
+          "About the same",
+          "Too much"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "Adding every mode's peak is the most they could give together, never less than what they do.",
+          "ABS assumes every mode peaks at the same moment with the same sign; they don't, so it overestimates.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [
+        10000.0,
+        10000.0,
+        10000.0,
+        10000.0,
+        10000.0
+      ],
+      "springs": [
+        5000000.0,
+        5000000.0,
+        5000000.0,
+        5000000.0,
+        5000000.0
+      ],
+      "dampers": [
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886
+      ],
+      "name": "Soft soil",
+      "note": "A five-story building (10 t floors on 5 MN/m stories, <m>T<sub>1</sub></m> = 0.99 s) under a record matched to the code's spectrum at 0.3 g. On ground C its base shear in the run is 223 kN (230 by CQC from the spectrum). On ground D the plateau runs on to <m>T<sub>C</sub></m> = 0.8 s, near the building's period, and <m>S</m> rises to 1.35: 355 kN in the run, 357 from the spectrum.",
+      "shape": "HALF_SINE",
+      "quake": true,
+      "peak": 10.0,
+      "duration": null,
+      "q": 10.0,
+      "pga": 0.3,
+      "ground": 3,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 0,
+      "bearings": false,
+      "rule": "SRSS",
+      "picked": 4,
+      "tab": 2,
+      "speed": 1.0,
+      "predict": {
+        "prompt": "The five-story building (T₁ = 0.99 s) moved from ground type C to D, the same a<sub>g</sub>. What does its base shear do?",
+        "choices": [
+          "It falls",
+          "It stays the same",
+          "It rises a little, as S does (1.15 to 1.35)",
+          "It rises by more than half"
+        ],
+        "answer": 3,
+        "ordered": true,
+        "why": [
+          "Softer ground amplifies the shaking: S rises, and the plateau runs on to T<sub>C</sub> = 0.8 s.",
+          "The ground type sets S and the spectrum's corners, and on D both work against this building.",
+          "S alone would give 17 %. The plateau also runs on, to T<sub>C</sub> = 0.8 s, close to T₁ = 0.99 s.",
+          ""
+        ],
+        "order": [
+          3,
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        10000.0,
+        10000.0,
+        10000.0,
+        10000.0,
+        10000.0
+      ],
+      "springs": [
+        1000000.0,
+        5000000.0,
+        5000000.0,
+        5000000.0,
+        5000000.0
+      ],
+      "dampers": [
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886
+      ],
+      "name": "A soft story",
+      "note": "The first story a fifth as stiff, 1 MN/m (an open ground floor): <m>T<sub>1</sub></m> = 1.58 s, further down the spectrum, so the base shear falls to 101 kN. But the first story drifts 101 mm against 45 mm, 67 % of the roof's 151 mm: the building's sway in one story, which is where it yields and fails.",
+      "shape": "HALF_SINE",
+      "quake": true,
+      "peak": 10.0,
+      "duration": null,
+      "q": 10.0,
+      "pga": 0.3,
+      "ground": 2,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 0,
+      "bearings": false,
+      "rule": "SRSS",
+      "picked": 4,
+      "tab": 1,
+      "speed": 1.0,
+      "predict": null
+    },
+    {
+      "masses": [
+        10000.0,
+        10000.0,
+        10000.0,
+        10000.0,
+        10000.0
+      ],
+      "springs": [
+        5000000.0,
+        5000000.0,
+        5000000.0,
+        5000000.0,
+        5000000.0
+      ],
+      "dampers": [
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886,
+        78560.60564836886
+      ],
+      "name": "Base isolation",
+      "note": "The five stories on a 10 t slab on bearings of 300 kN/m at 15 % damping: the whole building's period 2.94 s, past the spectrum's plateau. The story above the bearings carries 56 kN against 223 kN fixed to the ground, and drifts 11 mm against 45 mm; the bearings move 184 mm.",
+      "shape": "HALF_SINE",
+      "quake": true,
+      "peak": 10.0,
+      "duration": null,
+      "q": 10.0,
+      "pga": 0.3,
+      "ground": 2,
+      "zeta_design": 5.0,
+      "record": 1,
+      "mount": 0,
+      "bearings": true,
+      "rule": "SRSS",
+      "picked": 4,
+      "tab": 1,
+      "speed": 1.0,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "input": "<p>What's fired on the table. <b>Classical</b> pulses, as shock tests specify them: half-sine, haversine, the two sawtooths, a trapezoid, a square. <b>Earthquake</b>: a ground motion matched to a code's design spectrum (the Design tab's).</p>",
+    "peak": "<p>The pulse's peak acceleration, in g.</p>",
+    "duration": "<p>The pulse's duration τ. The spectrum's shape depends on fτ: the row spans fτ from 0.1 to 10.</p>",
+    "q": "<p>The oscillators' Q = 1/2ζ, the same for every one. Shock specifications use Q = 10 (ζ = 5 %).</p>",
+    "pga": "<p>The earthquake's peak ground acceleration a<sub>g</sub> on rock, in g.</p>",
+    "ground": "<p>The ground type: it sets the design spectrum's amplification S and its corners.</p>",
+    "zeta_design": "<p>The damping the design spectrum is drawn for: the building's as designed (dampers added). η = √(10/(5 + ζ%)) scales the code's 5 % spectrum, down to 0.55.</p>",
+    "record": "<p>Which of the seven records matched to the design spectrum is fired.</p>",
+    "mount": "<p>Where the row of oscillators stands: on the table, or on a floor of the building (a component mounted there).</p>",
+    "bearings": "<p>Stand the building on a slab on soft bearings, as heavy as a floor, 6 % as stiff as a story, at 15 % damping: base isolation.</p>",
+    "fire": "<p>Fire the shot on the table now, whatever it's doing: the row's peaks start again.</p>",
+    "picked": "<p>The oscillator the free body and the trace show. Click a reed to pick it.</p>",
+    "rule": "<p>How the Building tab combines the modes' peaks: ABS (their sum), SRSS (the root of their squares), NRL (the largest plus the root of the others' squares) or CQC (with each pair's correlation).</p>",
+    "split": "<p>Show the primary spectrum (the peaks while the shot lasts) and the residual one (after it).</p>",
+    "tripartite": "<p>Show the pseudo-velocity ω |z|max on log axes: four-way paper's.</p>",
+    "table": "<p>The shaking table, drawn riding with it: the building's floors swaying on it, the row of oscillators as reeds, each bent in proportion to its spring's force. A reed turns solid once its peak is reached. Drag a floor sideways to change its story's stiffness; click a reed to pick it.</p>",
+    "forces_plot": "<p>The forces on the picked oscillator's mass (1 kg): its spring's and its damper's. Their net is its absolute acceleration.</p>",
+    "trace_plot": "<p>The picked oscillator's absolute acceleration since the shot, the table's behind it (gray).</p>",
+    "dots_plot": "<p>The shock response spectrum as the row builds it: each oscillator's largest absolute acceleration so far (hollow while it could still grow, solid once reached), against its frequency. Dotted: the building's modes.</p>",
+    "spectrum_plot": "<p>The whole spectrum of the shot at the row's Q, worked out from its record: what the row's dots land on. Dashed: the shot's peak (the stiff oscillators' asymptote) and 2π f Δv (the soft ones').</p>",
+    "building_plot": "<p>Each story's largest shear in the run (bars) against the modes' peaks from the spectrum combined by the rule (line).</p>",
+    "design_plot": "<p>The code's design spectrum for the ground and a<sub>g</sub> (solid), the mean of the seven records matched to it (dashed), and the building's modes on it.</p>"
+  },
+  "problems": [
+    {
+      "key": "velocity-change",
+      "title": "A pulse's velocity change",
+      "hint": "See <a href=\"page:shock_page#regions\">Three regions</a>.",
+      "figure": ""
+    },
+    {
+      "key": "soft-asymptote",
+      "title": "A soft oscillator's peak",
+      "hint": "See <a href=\"page:shock_page#regions\">Three regions</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rattle-space",
+      "title": "A soft mount's stretch",
+      "hint": "See <a href=\"page:shock_page#tripartite\">Four-way paper</a>.",
+      "figure": ""
+    },
+    {
+      "key": "hardest-hit",
+      "title": "Which component it hits hardest",
+      "hint": "See <a href=\"page:shock_page#regions\">Three regions</a>.",
+      "figure": ""
+    },
+    {
+      "key": "component-force",
+      "title": "A component's mount force",
+      "hint": "See <a href=\"page:shock_page#srs\">The shock response spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "combine",
+      "title": "Modes' peaks combined",
+      "hint": "See <a href=\"page:shock_page#chain\">The chain's peak from the spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "more-q",
+      "title": "Predict: lighter damping",
+      "hint": "See <a href=\"page:shock_page#damping\">Damping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "square-top",
+      "title": "Predict: a square pulse's top",
+      "hint": "See <a href=\"page:shock_page#regions\">Three regions</a>.",
+      "figure": ""
+    },
+    {
+      "key": "srss-short",
+      "title": "Predict: SRSS on a shock",
+      "hint": "See <a href=\"page:shock_page#chain\">The chain's peak from the spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "zero-shift",
+      "title": "A zero shift",
+      "hint": "See <a href=\"page:shock_page#measured\">Measured shocks</a>.",
+      "figure": ""
+    },
+    {
+      "key": "test-spec",
+      "title": "Spec: a shock test's pulse",
+      "hint": "See <a href=\"page:shock_page#regions\">Three regions</a>.",
+      "figure": ""
+    },
+    {
+      "key": "design-sa",
+      "title": "Reading the design spectrum",
+      "hint": "See <a href=\"page:shock_page#design-spectrum\">A design spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "eta",
+      "title": "Damping's correction",
+      "hint": "See <a href=\"page:shock_page#design-spectrum\">A design spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "period",
+      "title": "A building's period",
+      "hint": "See <a href=\"page:shock_page#participation\">Participation and effective mass</a>.",
+      "figure": ""
+    },
+    {
+      "key": "effective-mass",
+      "title": "Effective mass",
+      "hint": "See <a href=\"page:shock_page#participation\">Participation and effective mass</a>.",
+      "figure": ""
+    },
+    {
+      "key": "modal-shear",
+      "title": "A mode's base shear",
+      "hint": "See <a href=\"page:shock_page#participation\">Participation and effective mass</a>.",
+      "figure": ""
+    },
+    {
+      "key": "srss",
+      "title": "SRSS",
+      "hint": "See <a href=\"page:shock_page#combination\">Combining the modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rho",
+      "title": "Two modes' correlation",
+      "hint": "See <a href=\"page:shock_page#combination\">Combining the modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "soft-soil",
+      "title": "Predict: softer soil",
+      "hint": "See <a href=\"page:shock_page#design-spectrum\">A design spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "stiffer",
+      "title": "Predict: a stiffer building",
+      "hint": "See <a href=\"page:shock_page#design-spectrum\">A design spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tank-srss",
+      "title": "Predict: close modes by SRSS",
+      "hint": "See <a href=\"page:shock_page#combination\">Combining the modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "abs",
+      "title": "Predict: ABS",
+      "hint": "See <a href=\"page:shock_page#combination\">Combining the modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "damping-spec",
+      "title": "Spec: damping for a base shear",
+      "hint": "See <a href=\"page:shock_page#design-spectrum\">A design spectrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "isolation-spec",
+      "title": "Spec: isolate the base",
+      "hint": "See <a href=\"page:shock_page#isolation\">Base isolation</a>.",
+      "figure": ""
+    }
+  ]
+}

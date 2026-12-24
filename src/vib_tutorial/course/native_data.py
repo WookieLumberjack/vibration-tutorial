@@ -632,6 +632,27 @@ def variability_page() -> dict[str, Any]:
     }
 
 
+def shock_page() -> dict[str, Any]:
+    from . import shock_trials as st
+
+    return {
+        "about": "Shock and earthquakes' Things to try, tips and practice problems' names (course/shock_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in st.TRIALS],
+        "tips": st.TIPS
+        | {
+            "table": st.TABLE_TIP,
+            "forces_plot": st.FORCES_TIP,
+            "trace_plot": st.TRACE_TIP,
+            "dots_plot": st.DOTS_TIP,
+            "spectrum_plot": st.SPECTRUM_TIP,
+            "building_plot": st.BUILDING_TIP,
+            "design_plot": st.DESIGN_TIP,
+        },
+        "problems": [_problem(p) for p in st.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -698,6 +719,7 @@ PORTED = {
     "updating_page.json": updating_page,
     "planning_page.json": planning_page,
     "variability_page.json": variability_page,
+    "shock_page.json": shock_page,
 }  # the pages the port runs, by file
 
 

@@ -1737,3 +1737,55 @@ chains and patterns with the egui app's generator (`core/xoshiro.py`, #861), so 
   contradicted its trials' notes: both draw with the egui app's generator now (#861).
 - The histograms' step curves came out as filled bands: egui_plot merges a line's points into bands when several
   share a pixel column, which a step's vertical pairs do; they are drawn with `allow_band(false)`.
+
+## Shock and earthquakes (`shock_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and six Things to try (Half-sine;
+Terminal-peak sawtooth; A component on the last mass; Modes combined; Soft soil; Base isolation), on all 4 tabs, in
+Light, and in Dark for the first two. Past the names listed below, the texts match: the readout's wording and numbers,
+the free body's sizes, the Spectrum, Building and Design tabs' notes, the modes' table, every axis. The table riding
+with the shot, the row of oscillators swinging on it and the building swaying, the picked oscillator's free body, its
+trace over the table's with each change marked, the dots of the spectrum built live with the building's modes dotted,
+the whole spectrum with its primary and residual and on four-way paper, the story shears of the run against the
+spectrum's, and the design spectrum with the records' mean and the building's modes match pair by pair. Both apps draw
+the measured pulses and the ground motions with the egui app's generator (`core/xoshiro.py`, #863), so a seed gives
+the same record.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The shot: Input (the classical pulses, Earthquake), Peak, Duration (a pulse's own when picked; off for an earthquake), Fire | the same (`shock_trials::resolve`, `fire`) | ported |
+| The row: Q, Mounted on (the table or a floor), each as it runs, the change marked | the same (`configure`) | ported |
+| The building: Floors (the course's chain), On bearings, the link to the Simulation page | the same | ported |
+| A click on an oscillator picks it; a handle on each floor (its story's stiffness), dragged as it runs | the same (`table_drawn::TableView`, `TableDid`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (1 s of run past a touch) | the same | ported |
+| Start with nothing fired fires the shot; Speed (playback), the clock | the same | ported |
+| Paused: the trace scrubbed back, the table drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Spectrum: Primary and residual, Four-way paper; the maximax, the table's peak, the impulse's asymptote, the dots reached; the note | the same (`shock_views::spectrum_view`) | ported |
+| Building: Rule; the run's story shears against the spectrum's; the modes' table; the note | the same (`building_view`) | ported |
+| Design: a<sub>g</sub>, Ground, ζ, Record; the design spectrum, the records' mean, the building's modes; the note | the same (`design_view`, the records kept by the run's `Records`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (a 10 g, 100 ms half-sine on the four-story chain) | the same | ported |
+| Practice: twenty-four problems, three of them specs | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the
+  table, not in the run bar.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The link's sentence**: the egui draws "Its floors, stories and dampers are the Simulation page's chain." in three
+  runs around its link, which the check reads as pieces.
+- **The legends** sit in the corner with least data under them, as on the other pages. Their keys are dots.
+
+### Found by the check, fixed
+
+- The Design tab's a<sub>g</sub> and S<sub>a</sub> read "a_g" and "S_a": the box's label is the course's rich text,
+  subscripted, and the plot's axis "Sa", as the Python's names read.
+- The dots plot had a legend the Python's hasn't, and the Design plot's axis didn't start at zero as the Python's does.
