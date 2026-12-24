@@ -10,6 +10,9 @@ about monthly or when a group of pages is done, renames it to its version.
 - **Variability & localization**: a tuned ring's pair of modes at one frequency is drawn the same way on every
   computer, as a cosine wave and a sine wave round the ring; which turn of the pair showed, and with it the mode's
   participation number at some orders, used to depend on the machine's linear algebra.
+- **Variability & localization**: with only the dampers scattered, the Scatter tab's table reads σ = 0 for every
+  mode, as the note says; it showed round-off (2.22×10⁻¹⁶ Hz). A tuned ring's blades, all alike, name blade 1 the
+  worst in the readout, not whichever round-off put on top.
 - **Operational modal analysis**: the clock no longer jumps when a live change alters the sample rate (a heavier mass,
   a softer spring); it carried on from the old step's count at the new step.
 - **Virtual modal test**: the Friction box changes the chain's friction as it runs, and turns it off; once on, it

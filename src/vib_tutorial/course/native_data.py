@@ -609,6 +609,29 @@ def planning_page() -> dict[str, Any]:
     }
 
 
+def variability_page() -> dict[str, Any]:
+    from . import variability_trials as vt
+
+    return {
+        "about": "Variability's Things to try, tips and practice problems' names (course/variability_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in vt.TRIALS],
+        "tips": vt.TIPS
+        | {
+            "ring": vt.RING_TIP,
+            "forces_plot": vt.FORCES_TIP,
+            "trace_plot": vt.TRACE_TIP,
+            "blades_plot": vt.BLADES_TIP,
+            "frf_plot": vt.FRF_TIP,
+            "hist_plot": vt.HIST_TIP,
+            "modes_plot": vt.MODES_TIP,
+            "forced_plot": vt.FORCED_TIP,
+            "reset": vt.RESET_TIP,
+        },
+        "problems": [_problem(p) for p in vt.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -674,6 +697,7 @@ PORTED = {
     "rotor_measurements_page.json": rotor_measurements_page,
     "updating_page.json": updating_page,
     "planning_page.json": planning_page,
+    "variability_page.json": variability_page,
 }  # the pages the port runs, by file
 
 

@@ -405,6 +405,7 @@ RING_TIP = (
     "Drag a blade's spring (its handle) to change its stiffness, the coupling spring's handle to change the coupling; "
     "click a blade to pick it.</p>"
 )
+RESET_TIP = "<p>Back to rest at t = 0, the ring as it is.</p>"
 FORCES_TIP = "<p>The forces on the picked blade now, + clockwise: they add up to its mass times its acceleration.</p>"
 TRACE_TIP = (
     "<p>The picked blade's displacement, and the tuned ring's steady amplitude at this frequency either side "

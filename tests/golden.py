@@ -12108,6 +12108,114 @@ def live_ring() -> dict:
     return plain({"steps": steps})
 
 
+def _ring_panels(run, s, curves: dict) -> dict:
+    """Every panel of Variability's ring as it runs, and its Ring modes and Forced tabs."""
+    from vib_tutorial.view_models import variability as v
+
+    n = run.n
+    blades = v.blades_view(run)
+    tr = v.trace(run, s.blade)
+    key = (run.ring.blades, run.ring.coupling, run.drive.engine_order)
+    forced = v.forced_view(run.ring, run.deltas, run.drive.engine_order)
+    curves[key] = {"mean": forced.mean.y, "top": forced.top.y}
+    return {
+        "state": {"hz": s.hz, "blade": s.blade, "mode": s.mode, "pattern": list(s.pattern)},
+        "t": run.t,
+        "picture": v.ring_picture(run, 40.0, s.blade),
+        "picture_at": v.ring_picture(run, 40.0, s.blade, at=1.0),
+        "free_body": [v.free_body(run, j) for j in (s.blade, (s.blade + 1) % n)],
+        "trace": {"picked": _every(tr.picked, 31), "tuned": tr.tuned, "span": list(tr.span), "top": tr.top},
+        "blades": blades,
+        "readout": v.readout(run, blades),
+        "modes": [v.modes_view(run.ring, run.deltas, m) for m in sorted({s.mode, 2, n})],
+        "forced": {
+            "f": _every(forced.tuned, 23),
+            "blades": [_every(c, 23) for c in forced.blades],
+            "mean": forced.mean,
+            "top": forced.top,
+            "now": forced.now,
+            "bound": forced.bound,
+            "note": forced.note,
+        },
+    }
+
+
+def variability_views() -> dict:
+    """`view_models/variability.py`'s panels, with the app's draws (`_AppRng`): the opening's ring and each ring trial
+    resolved and run 6 s from rest, every panel (the ring drawn now and scrubbed back, two blades' free bodies, the
+    trace, the blades over the tuned ring's and the readout, three of the Ring modes tab's modes, the Forced tab); a
+    blade's spring set by hand, another pattern rolled and a sweep started, each `configure`d as the ring runs; the
+    opening's chain and each scatter trial's Monte Carlo on the Scatter tab (the band, a few chains, the table, the
+    histograms)."""
+    import re
+    from dataclasses import replace
+
+    from vib_tutorial.core import variability as cv
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.course.variability_trials import OPENING, TRIALS
+    from vib_tutorial.view_models import variability as v
+
+    rings, scatters, curves = {}, {}, {}
+    cv.np = _AppNumpy()  # type: ignore[assignment]
+    v._curve.cache_clear()  # a curve drawn by NumPy in this process is the Python app's, not the port's
+    try:
+        for i, trial in enumerate((OPENING, *TRIALS)):
+            name = trial.name or "opening"
+            s = v.resolve(trial)
+            if (trial.tab == v.TAB_SCATTER and trial.chain() is not None) or i == 0:
+                system = trial.chain() or ChainSystem.uniform(4)
+                sc = v.scatter(s)
+                f, mc = v.chains(system, sc, s.count, v.frf_grid(system))
+                view = v.chains_view(system, sc, f, mc)
+                cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", view.table)
+                scatters[name] = {
+                    "chain": {"masses": system.masses, "springs": system.stiffness, "dampers": system.damping},
+                    "scatter": [s.mass, s.stiffness, s.damping],
+                    "count": s.count,
+                    "f": _every(view.nominal, 17),
+                    "low": _every(view.low, 17),
+                    "high": _every(view.high, 17),
+                    "samples": [_every(c, 17) for c in view.samples],
+                    "cells": cells,
+                    "peak": view.table.split("</table>")[1],
+                    "histograms": [
+                        {"steps": h.steps, "normal": _every(h.normal, 13), "role": h.role, "name": h.name}
+                        for h in view.histograms
+                    ],
+                    "span": view.span,
+                    "note": view.note,
+                }
+            if trial.tab == v.TAB_SCATTER and i > 0:
+                continue
+            run = v.live(s)
+            run.advance(6.0)
+            rings[name] = _ring_panels(run, s, curves)
+            if name == "Mistune one blade":
+                t = v.resolve(v.with_blade(s, 3, 4.0))
+                v.configure(run, t)
+                run.advance(2.0)
+                rings["a blade set by hand"] = _ring_panels(run, t, curves)
+                t = v.resolve(v.rolled(replace(t, mistuning=2.0)))
+                v.configure(run, t)
+                run.advance(1.5)
+                rings["rolled"] = _ring_panels(run, t, curves)
+            if i == 0:
+                t = v.resolve(replace(s, sweep=True))
+                v.configure(run, t)
+                run.advance(2.0)
+                rings["a sweep started"] = _ring_panels(run, t, curves)
+    finally:
+        cv.np = np
+        v._curve.cache_clear()
+    return plain(
+        {
+            "rings": rings,
+            "scatters": scatters,
+            "curves": [[*key, value] for key, value in curves.items()],
+        }
+    )
+
+
 def _planning_panels(run, p) -> dict:
     """Every panel of Test planning's run and plan."""
     from vib_tutorial.view_models import planning as v
@@ -12210,6 +12318,21 @@ def planning_problems() -> dict:
 
     cases = _problems(PROBLEMS, lambda setup: PlanningState("", "", **setup))
     return {"about": "Test planning's practice problems (course/planning_trials.PROBLEMS)", "cases": cases}
+
+
+def variability_problems() -> dict:
+    """Variability's practice problems (`course/variability_trials.PROBLEMS`), a ring's pattern drawn by the app's own
+    generator (`_AppRng`), as the port draws it."""
+    from vib_tutorial.core import variability as cv
+    from vib_tutorial.course.variability_trials import PROBLEMS
+    from vib_tutorial.view_models.variability import VariabilityState
+
+    cv.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        cases = _problems(PROBLEMS, lambda setup: VariabilityState("", "", **setup))
+    finally:
+        cv.np = np
+    return {"about": "Variability's practice problems (course/variability_trials.PROBLEMS)", "cases": cases}
 
 
 FIXTURES = {
@@ -12328,6 +12451,8 @@ FIXTURES = {
     "live_planning": live_planning,
     "variability": variability,
     "live_ring": live_ring,
+    "variability_views": variability_views,
+    "variability_problems": variability_problems,
     "planning_views": planning_views,
     "planning_problems": planning_problems,
 }

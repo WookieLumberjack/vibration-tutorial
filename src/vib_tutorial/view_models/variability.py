@@ -71,6 +71,8 @@ DISK_R = 1.0  # the disk's radius, display units
 BLADE_R = 1.6  # a blade's mass's, at rest
 MAX_SWING = 0.22  # display units: the largest blade's swing, drawn
 COLORS = 8
+ROUND_OFF = 1e-12  # a frequency's spread, relative, under which it's round-off (the Scatter tab's table)
+TIE = 1e-6  # blades within this of the largest, relative, are tied: the first is the worst (a tuned ring's are)
 
 
 @dataclass(frozen=True)
@@ -379,6 +381,11 @@ class BladesView:
         return self.bars.x.size == 0
 
 
+def _worst(ratios: np.ndarray) -> int:
+    """The worst blade: the first within TIE of the largest, so round-off doesn't pick among a tuned ring's equals."""
+    return int(np.flatnonzero(ratios >= ratios.max() * (1 - TIE))[0])
+
+
 def blades_view(run: LiveRing) -> BladesView:
     n, d = run.n, run.drive
     bound = whitehead(n)
@@ -386,7 +393,7 @@ def blades_view(run: LiveRing) -> BladesView:
     if d.sweep > 0:
         top = d.force * tuned_peak(run.ring, d.engine_order)
         ratios = run.peaks / top if top > 0 else np.zeros(n)
-        worst = int(np.argmax(ratios))
+        worst = _worst(ratios)
         return BladesView(Curve(idx, ratios), worst, float(ratios[worst]), bound, 0.0, True, 0)
     X = run.amplitudes()
     if X is None:
@@ -395,7 +402,7 @@ def blades_view(run: LiveRing) -> BladesView:
     ratios = np.abs(X) / tuned if tuned > 0 else np.zeros(n)
     exact = d.force * forced(run.ring, d.engine_order, np.array([d.freq]), run.deltas)[0]
     error = float(np.linalg.norm(np.abs(X) - exact) / np.linalg.norm(exact)) if np.any(exact) else 0.0
-    worst = int(np.argmax(ratios))
+    worst = _worst(ratios)
     return BladesView(Curve(idx, ratios), worst, float(ratios[worst]), bound, error, False, min(run.drive_periods(), 4))
 
 
@@ -479,11 +486,14 @@ def chains_view(system: ChainSystem, sc: Scatter, f: np.ndarray, mc: MonteCarlo)
     low, high = mc.band()
     samples = tuple(Curve(f, mc.frf[i]) for i in range(min(5, mc.frf.shape[0])))
     sigma = sensitivity_sigma(system, sc)
+    # chains whose masses and springs don't scatter share their frequencies: their spread is round-off, shown as 0
+    std = mc.freqs.std(axis=0)
+    std = np.where(std <= ROUND_OFF * mc.nominal_freqs, 0.0, std)
     rows = "".join(
         f"<tr><td>{r + 1}</td><td align='right'>{sig(mc.nominal_freqs[r], 4)}</td>"
-        f"<td align='right'>{sig(mc.freqs[:, r].mean(), 4)}</td><td align='right'>{sig(mc.freqs[:, r].std())}</td>"
+        f"<td align='right'>{sig(mc.freqs[:, r].mean(), 4)}</td><td align='right'>{sig(std[r])}</td>"
         f"<td align='right'>{sig(sigma[r])}</td>"
-        f"<td align='right'>{sig(100 * mc.freqs[:, r].std() / mc.nominal_freqs[r])} %</td></tr>"
+        f"<td align='right'>{sig(100 * std[r] / mc.nominal_freqs[r])} %</td></tr>"
         for r in range(n)
     )
     peak = int(np.argmax(mc.nominal_frf))
@@ -494,6 +504,7 @@ def chains_view(system: ChainSystem, sc: Scatter, f: np.ndarray, mc: MonteCarlo)
         f"{sig(high[peak] / mc.nominal_frf[peak], 2)} times the nominal receptance; {mc.freqs.shape[0]} chains."
     )
     dev = 100 * (mc.freqs / mc.nominal_freqs - 1)
+    dev = np.where(np.abs(dev) < 1e-7, 0.0, dev)  # round-off (%), counted in the bins at 0, not either side by chance
     pct = 100 * sigma / mc.nominal_freqs
     span = max(float(np.max(np.abs(dev))), 1e-3) * 1.1
     edges = np.linspace(-span, span, 41)

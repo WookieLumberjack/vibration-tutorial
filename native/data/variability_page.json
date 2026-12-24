@@ -1,0 +1,406 @@
+{
+  "about": "Variability's Things to try, tips and practice problems' names (course/variability_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "5 % scatter in the springs",
+      "note": "Two hundred copies of the uniform chain, each spring scattered by 5 % (lognormal). Each frequency scatters by about 1.4 % (mode 1: <m>σ<sub>f</sub></m> = 0.015 Hz on 1.105 Hz), and the first-order estimate from the modes' strain energies, <m>σ<sub>f</sub>/f</m> = ½<m>V<sub>k</sub></m>√Σ<m>s<sub>i</sub>²</m>, gives 1.44 % for every mode. The receptance's band is narrow between the peaks and wide at them: a sharp peak moves sideways, so at the nominal peak 5 % of the chains answer below 0.54 of it, and between the peaks a scattered one can arrive and raise the response.",
+      "mass": 0.0,
+      "stiffness": 5.0,
+      "damping": 0.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 5.0,
+      "mistuning": 0.0,
+      "seed": 1,
+      "pattern": [],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": false,
+      "blade": 0,
+      "mode": 1,
+      "tab": 0,
+      "speed": 3.0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Masses scatter too",
+      "note": "5 % on the masses as well as the springs: the frequencies scatter by about 2 % (mode 1: <m>σ<sub>f</sub></m> = 0.023 Hz). Independent sources add in quadrature: √2 times the springs' alone.",
+      "mass": 5.0,
+      "stiffness": 5.0,
+      "damping": 0.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 5.0,
+      "mistuning": 0.0,
+      "seed": 1,
+      "pattern": [],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": false,
+      "blade": 0,
+      "mode": 1,
+      "tab": 0,
+      "speed": 3.0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Damping scatter only",
+      "note": "30 % scatter on the dampers and none on the rest: the frequencies don't move at all, but the peaks do, by about the damping's scatter. The band only opens at the resonances.",
+      "mass": 0.0,
+      "stiffness": 0.0,
+      "damping": 30.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 5.0,
+      "mistuning": 0.0,
+      "seed": 1,
+      "pattern": [],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": false,
+      "blade": 0,
+      "mode": 1,
+      "tab": 0,
+      "speed": 3.0,
+      "predict": {
+        "prompt": "Only the dampers scatter, by 30 %; the masses and springs are exact. What do the natural frequencies do?",
+        "choices": [
+          "They all drop",
+          "They scatter by about 30 %",
+          "They scatter by about 15 %",
+          "They don't move"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Damping lowers a damped frequency only by √(1 − ζ²), and the scatter goes both ways; the natural frequencies, from M and K, stay.",
+          "The undamped frequencies depend only on M and K, which are exact here: they don't move.",
+          "That would be a stiffness scatter of 30 %, the frequency going as √k. The undamped frequencies depend only on M and K.",
+          ""
+        ],
+        "order": [
+          2,
+          3,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "A tuned bladed disk",
+      "note": "Twelve identical blades, each on a spring to the disk, joined by springs of 5 % of theirs round the ring, driven by engine order 3 at its tuned resonance, 16.692 Hz. Every blade answers alike, the force's wave going round. Its modes (Ring modes tab) are waves round the ring: 0 to 6 nodal diameters, all but the first and last in pairs, in a band from 15.9 to 17.4 Hz. Every mode moves 6 to 12 blades.",
+      "mass": 0.0,
+      "stiffness": 5.0,
+      "damping": 0.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 5.0,
+      "mistuning": 0.0,
+      "seed": 1,
+      "pattern": [],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": false,
+      "blade": 0,
+      "mode": 1,
+      "tab": 1,
+      "speed": 3.0,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Mistune one blade",
+      "note": "Blade 1 made 5 % softer, the rest as they were, with a 2 % coupling, driven at the tuned ring's engine order 3 resonance, 16.231 Hz. The softer blade answers only 0.50 times the tuned ring's amplitude, and its neighbor, blade 2, takes 1.45 times: one blade's change moves the response onto another. Drag another blade's spring and watch the bars.",
+      "mass": 0.0,
+      "stiffness": 5.0,
+      "damping": 0.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 2.0,
+      "mistuning": 0.0,
+      "seed": 1,
+      "pattern": [
+        -5.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": false,
+      "blade": 0,
+      "mode": 1,
+      "tab": 2,
+      "speed": 3.0,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Weak coupling, 1 % mistuning",
+      "note": "The coupling cut to 0.5 % and each blade's stiffness scattered by 1 %: the scatter is now twice the coupling, the waves can't get past the blades that differ, and the lowest mode moves 1.3 blades (<m>P</m> = 1.3): it is one blade's. A mode localized on a few blades puts all the energy there.",
+      "mass": 0.0,
+      "stiffness": 5.0,
+      "damping": 0.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 0.5,
+      "mistuning": 1.0,
+      "seed": 1,
+      "pattern": [],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": false,
+      "blade": 0,
+      "mode": 1,
+      "tab": 1,
+      "speed": 3.0,
+      "predict": {
+        "prompt": "Twelve blades with 1 % mistuning, joined by springs of only 0.5 % of their own. How many blades does the lowest mode move?",
+        "choices": [
+          "All twelve",
+          "About half of them",
+          "About one"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "That's the tuned assembly. With the mistuning twice the coupling the mode localizes onto about one blade.",
+          "The mistuning is twice the coupling: waves can't get past the blades that differ, and the mode collapses onto about one.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Strong coupling, 1 % mistuning",
+      "note": "The same 1 % mistuning with a 20 % coupling: every mode still spreads over 6 to 12 blades. What matters is the mistuning over the coupling, not the mistuning alone.",
+      "mass": 0.0,
+      "stiffness": 5.0,
+      "damping": 0.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 20.0,
+      "mistuning": 1.0,
+      "seed": 1,
+      "pattern": [],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": false,
+      "blade": 0,
+      "mode": 1,
+      "tab": 1,
+      "speed": 3.0,
+      "predict": {
+        "prompt": "The same 1 % mistuning, but the coupling raised to 20 %. How many blades does the lowest mode move?",
+        "choices": [
+          "About one",
+          "About half of them",
+          "Most of the twelve"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "Localization is set by the mistuning over the coupling. Against a 20 % coupling, 1 % is small: the modes spread over 6 to 12 blades.",
+          "With a 20 % coupling every mode spreads over 6 to 12 blades, and the lowest over most of the twelve.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Forced response: one blade takes more",
+      "note": "Engine order 3 swept through the band on the ring with a 2 % coupling (Forced tab). Tuned, every blade answers alike. With this 1 % pattern the worst blade peaks only 1.06 times the tuned one, but over 12 patterns the worst reaches 1.34 at 1 % and 1.42 at 2 %, where the mistuning matches the coupling: still below Whitehead's bound (1 + √<m>N</m>)/2 = 2.23. More mistuning helps again (1.28 at 10 %): the blades decouple.",
+      "mass": 0.0,
+      "stiffness": 5.0,
+      "damping": 0.0,
+      "count": 200,
+      "blades": 12,
+      "coupling": 2.0,
+      "mistuning": 1.0,
+      "seed": 1,
+      "pattern": [],
+      "engine_order": 3,
+      "hz": null,
+      "sweep": true,
+      "blade": 0,
+      "mode": 1,
+      "tab": 2,
+      "speed": 10.0,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "cov": "<p>The coefficient of variation (σ over the mean) of each mass, spring or damper, drawn independently and lognormal.</p>",
+    "count": "<p>How many scattered chains to draw.</p>",
+    "blades": "<p>The number of blades round the disk: a new ring, at rest.</p>",
+    "coupling": "<p>The springs between neighboring blades, as a share of each blade's own. Drag the handle on a coupling spring to change it as the ring runs.</p>",
+    "mistuning": "<p>The scatter (σ) of the blades' stiffnesses: a pattern drawn at it, its mean removed. <i>Roll</i> draws another.</p>",
+    "roll": "<p>Another pattern of blade stiffnesses at the same mistuning, as the ring runs.</p>",
+    "eo": "<p>The engine order E: the force on blade j has phase 2πEj/N, a wave E times round the disk. It drives the tuned ring's E-nodal-diameter mode.</p>",
+    "hz": "<p>The drive's frequency. It opens at the tuned ring's resonance for the engine order.</p>",
+    "sweep": "<p>Sweep the drive slowly up through the band (0.01 Hz/s), keeping each blade's peak, instead of dwelling at one frequency.</p>",
+    "blade": "<p>The blade whose forces and motion are shown, and whose stiffness the box below sets. A click on a blade picks it.</p>",
+    "blade_k": "<p>The picked blade's stiffness, as a change from the tuned blade's 10 kN/m. Drag the handle on its spring to change it as the ring runs.</p>",
+    "mode": "<p>Which of the ring's modes to draw, from the lowest.</p>",
+    "ring": "<p>The bladed disk running: each blade a mass on its spring to the disk, joined to its neighbors by the coupling springs, pushed by the engine-order force (arrows). Each blade is shaded by its share of the largest response. Drag a blade's spring (its handle) to change its stiffness, the coupling spring's handle to change the coupling; click a blade to pick it.</p>",
+    "forces_plot": "<p>The forces on the picked blade now, + clockwise: they add up to its mass times its acceleration.</p>",
+    "trace_plot": "<p>The picked blade's displacement, and the tuned ring's steady amplitude at this frequency either side (dashed).</p>",
+    "blades_plot": "<p>Each blade's response over the tuned ring's: dwelling, its amplitude so far over the tuned ring's at this frequency; sweeping, its peak so far over the tuned ring's peak. 1 is the tuned ring; Whitehead's bound dotted.</p>",
+    "frf_plot": "<p>The receptance at the last mass from a force there: nominal (bold), the 5–95 % band of the scattered chains (shaded), and a few of them.</p>",
+    "hist_plot": "<p>Each mode's frequency deviation in the scattered chains, with the first-order normal curve.</p>",
+    "modes_plot": "<p>Top: the chosen mode's blade amplitudes, tuned (outline) and this ring's (filled). Bottom: how many blades each mode moves (participation number).</p>",
+    "forced_plot": "<p>Top: each blade's steady amplitude under the engine-order force over the band, this ring's (thin) and tuned (dashed). Bottom: the worst blade's peak over the tuned one against the mistuning, the mean and worst of the patterns, this ring's (the large dot), and Whitehead's bound.</p>",
+    "reset": "<p>Back to rest at t = 0, the ring as it is.</p>"
+  },
+  "problems": [
+    {
+      "key": "one-mass",
+      "title": "One mass's scatter",
+      "hint": "See <a href=\"page:variability_page#scatter\">No two structures are alike</a>.",
+      "figure": ""
+    },
+    {
+      "key": "shares",
+      "title": "A mode's scatter",
+      "hint": "See <a href=\"page:variability_page#scatter\">No two structures are alike</a>.",
+      "figure": ""
+    },
+    {
+      "key": "percentile",
+      "title": "A lognormal's percentile",
+      "hint": "See <a href=\"page:variability_page#scatter\">No two structures are alike</a>.",
+      "figure": ""
+    },
+    {
+      "key": "draws",
+      "title": "How many chains",
+      "hint": "See <a href=\"page:variability_page#scatter\">No two structures are alike</a>.",
+      "figure": ""
+    },
+    {
+      "key": "band",
+      "title": "A ring's band of modes",
+      "hint": "See <a href=\"page:variability_page#localization\">Mode localization</a>.",
+      "figure": ""
+    },
+    {
+      "key": "participation",
+      "title": "A participation number",
+      "hint": "See <a href=\"page:variability_page#localization\">Mode localization</a>.",
+      "figure": ""
+    },
+    {
+      "key": "whitehead",
+      "title": "Whitehead's bound",
+      "hint": "See <a href=\"page:variability_page#mistuning\">Forced response of a mistuned disk</a>.",
+      "figure": ""
+    },
+    {
+      "key": "damping-only",
+      "title": "Predict: damping scatter",
+      "hint": "See <a href=\"page:variability_page#scatter\">No two structures are alike</a>.",
+      "figure": ""
+    },
+    {
+      "key": "weak-coupling",
+      "title": "Predict: weak coupling",
+      "hint": "See <a href=\"page:variability_page#localization\">Mode localization</a>.",
+      "figure": ""
+    },
+    {
+      "key": "strong-coupling",
+      "title": "Predict: strong coupling",
+      "hint": "See <a href=\"page:variability_page#localization\">Mode localization</a>.",
+      "figure": ""
+    },
+    {
+      "key": "ring-spec",
+      "title": "Spec: a coupling that spreads",
+      "hint": "See <a href=\"page:variability_page#localization\">Mode localization</a>.",
+      "figure": ""
+    }
+  ]
+}
