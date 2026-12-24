@@ -376,6 +376,14 @@ fn ask_shock(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_quarter_car(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::quarter_car_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Quarter-car problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -435,6 +443,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "planning_page" => Some((infos(crate::planning_page::DATA), ask_planning as AskFn)),
         "variability_page" => Some((infos(crate::variability_page::DATA), ask_variability as AskFn)),
         "shock_page" => Some((infos(crate::shock_page::DATA), ask_shock as AskFn)),
+        "quarter_car_page" => Some((infos(crate::quarter_car_page::DATA), ask_quarter_car as AskFn)),
         _ => None,
     }
 }
