@@ -9779,6 +9779,95 @@ def torsional_views() -> dict:
     )
 
 
+def _id_cases() -> dict:
+    """Identification's inputs: a chain's receptance column at the first mass on a line grid with a little noise (a
+    fixed seed; the noisy H itself is kept, so the Rust reads it rather than drawing), LSCF's top order for each: the
+    chain at 0.1 %, two close modes at 0.1 %, the chain at 0.3 % (noise poles crowd in)."""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core.measurement import transfer
+
+    rng = np.random.default_rng(7)
+    chain = ChainSystem(np.array([1.0, 1.5, 2.0]), np.full(3, 4000.0), np.array([1.0, 2.0, 1.5]))
+    close = ChainSystem(np.ones(4), np.array([4000.0, 150.0, 4000.0, 150.0]), np.full(4, 0.6))
+    cases = {}
+    for name, system, top, df, noise, order in (
+        ("chain", chain, 40.0, 0.1, 0.001, 24),
+        ("close", close, 25.0, 0.05, 0.001, 24),
+        ("noisy", chain, 40.0, 0.1, 0.003, 30),
+    ):
+        freqs = np.arange(0.0, top + df / 2, df)
+        H = transfer(system, 1j * 2 * np.pi * freqs, 0)
+        scale = noise * np.abs(H).max(axis=0)
+        H = H + scale * (rng.standard_normal(H.shape) + 1j * rng.standard_normal(H.shape)) / np.sqrt(2)
+        cases[name] = (system, freqs, H, (0.5, top), order)
+    return cases
+
+
+def identification() -> dict:
+    """`core/identification.py`: on `_id_cases`' FRFs, the peaks, peak picking, the circle fit, LSCF's and LSRF's
+    stabilization (each order's poles, their stability and runs), the automatic choice, LSFD (real and complex
+    residues) on it, the fitted FRF, the match with the exact modes and the MAC matrix (at every mass and at two),
+    each mode's complexity, and real-mode LSFD; SciPy's peaks and prominences on a vector with a flat top; and
+    `%.3g` on a few values."""
+    import scipy.signal
+
+    from vib_tutorial.core import identification as ident
+    from vib_tutorial.core.modal import modal_analysis
+
+    def stab_plain(st: Any) -> dict:
+        return {
+            "orders": st.orders,
+            "poles": [_complex(p) for p in st.poles],
+            "status": [[s.name for s in row] for row in st.status],
+            "runs": [r.tolist() for r in st.runs],
+        }
+
+    cases: dict[str, Any] = {}
+    for name, (system, freqs, H, band, order) in _id_cases().items():
+        result = modal_analysis(system)
+        stab = ident.lscf(freqs, H, band, order)
+        chosen = ident.auto_select(stab)
+        poles = [stab.pole(o, i) for o, i in chosen]
+        fitted = ident.lsfd(freqs, H, band, poles)
+        mask = ident.band_mask(freqs, band)
+        modes, fit = ident.real_mode_lsfd(freqs[mask], H[mask], poles)
+        at_two = [ident.IdentifiedMode(m.pole, m.plus[[0, 2]], m.minus[[0, 2]]) for m in fitted.modes]
+        cases[name] = {
+            "inputs": {
+                "chain": plain(system),
+                "freqs": freqs,
+                "H": _complex(H),
+                "band": list(band),
+                "order": order,
+            },
+            "outputs": {
+                "indicator": ident.mode_indicator(H),
+                "peaks": [plain(pk) for pk in ident.find_peaks(freqs, H, band, 6)],
+                "peak": plain(ident.peak_picking(freqs, H, band, 6)),
+                "circle": plain(ident.circle_fit(freqs, H, band, 6)),
+                "lscf": stab_plain(stab),
+                "lsrf": stab_plain(ident.lsrf(freqs, H, band, 12)),
+                "chosen": [list(c) for c in chosen],
+                "lsfd": plain(fitted),
+                "complex_lsfd": plain(ident.lsfd(freqs, H, band, poles, real=False)),
+                "synthesized": _complex(fitted.synthesize(freqs[1::7])),
+                "shifted": plain(fitted.shifted(0.3)),
+                "matches": [plain(m) for m in ident.match_modes(fitted.modes, result, band[1])],
+                "mac": ident.mac_matrix(fitted.modes, result),
+                "mac_at": ident.mac_matrix(at_two, result, [0, 2]),
+                "complexity": [plain(ident.complexity(m.shape)) for m in fitted.modes],
+                "real_modes": [plain(m) for m in modes],
+                "real_fit": _complex(fit),
+            },
+        }
+    x = np.array([0.0, 1.0, 3.0, 3.0, 3.0, 1.0, 2.0, 0.5, 0.6, 0.55, 4.0, 4.0, 1.0, 0.0, 2.5, 2.4, 2.6, 0.0])
+    found, props = scipy.signal.find_peaks(x, prominence=0.05)
+    cases["peaks"] = {"inputs": {"x": x}, "outputs": {"peaks": found.tolist(), "prominences": props["prominences"]}}
+    values = [0.0004567, 0.001234, 0.98765, 9.9951, 12.345, 123.4, 999.6, 1234.5, -45.67, 3.0]
+    cases["g3"] = {"inputs": {"values": values}, "outputs": {"text": [f"{v:.3g}" for v in values]}}
+    return {"about": "the Virtual modal test's identification (core/identification.py)", "cases": plain(cases)}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -9786,6 +9875,7 @@ FIXTURES = {
     "rotor_live": rotor_live,
     "rotor_faults": rotor_faults,
     "diagnostics": diagnostics,
+    "identification": identification,
     "live_machine": live_machine,
     "diagnostics_views": diagnostics_views,
     "diagnostics_problems": diagnostics_problems,
