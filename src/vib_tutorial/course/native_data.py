@@ -557,6 +557,17 @@ def oma_page() -> dict[str, Any]:
     }
 
 
+def rotor_measurements_page() -> dict[str, Any]:
+    from . import rotor_measurements_trials as rt
+
+    return {
+        "about": "Rotor measurements' Things to try and practice problems' names (course/rotor_measurements_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in rt.TRIALS],
+        "problems": [_problem(p) for p in rt.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "rotor_page.json": rotor_page,
@@ -585,6 +596,7 @@ PORTED = {
     "diagnostics_page.json": diagnostics_page,
     "test_page.json": test_page,
     "oma_page.json": oma_page,
+    "rotor_measurements_page.json": rotor_measurements_page,
 }  # the pages the port runs, by file
 
 

@@ -543,6 +543,20 @@ fn oma_plain(t: &vib_models::oma_trials::OmaState) -> Value {
     })
 }
 
+fn measure_plain(t: &vib_models::rotor_measurements_trials::MeasureState) -> Value {
+    assert!(t.rotor.is_none(), "a problem's setup loads no rotor");
+    json!({
+        "name": t.name, "note": t.note, "system": t.system.key(), "fn": t.fn_, "zeta": t.zeta,
+        "drive": t.drive.key(), "rotor": Value::Null, "top_rpm": t.top_rpm, "layout": t.layout.key(),
+        "angles": t.angles.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>(), "distance": t.distance,
+        "bow": t.bow, "bow_angle": t.bow_angle, "runout": t.runout, "scratch": t.scratch, "noise": t.noise,
+        "accel": t.accel, "decel": t.decel, "settling": t.settling, "tracking": t.tracking.key(),
+        "legs": t.legs.key(), "checked": t.checked, "sensor": t.sensor, "compensate": t.compensate,
+        "integrate": t.integrate, "weight": t.weight.key(), "method": t.method.key(), "forcing": t.forcing.key(),
+        "band_lo": t.band_lo, "band_hi": t.band_hi, "tab": t.tab, "playback": t.playback, "predict": Value::Null,
+    })
+}
+
 fn torsional_plain(t: &TorsionalState) -> Value {
     let motor = match t.motor {
         vib_models::torsional_startup::MotorKind::Drive => "DRIVE",
@@ -752,6 +766,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         modal_test_plain,
     );
     asks_and_marks(&vib_models::oma_problems::PROBLEMS, "oma_problems", oma_plain);
+    asks_and_marks(
+        &vib_models::rotor_measurements_problems::PROBLEMS,
+        "rotor_measurements_problems",
+        measure_plain,
+    );
 }
 
 #[test]
@@ -783,6 +802,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::diagnostics_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::modal_test_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::oma_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::rotor_measurements_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
