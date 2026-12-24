@@ -92,6 +92,7 @@ STILL = TWO_PI * 0.01  # rad/s: a root slower than this (0.01 Hz) is a rigid-bod
 OVERDAMPED = 0.05  # a root with |Im λ| below this times |Re λ| is taken as not oscillating
 REPEATED = 1e-7  # eigenvalues this close (relative) are a pair to make circular
 NEUTRAL = 1e-9  # a damping ratio smaller than this is round-off: an undamped rotor's is 0, not growing
+TIE = 1e-6  # a mode shape's entries this close (relatively) to its largest are as large (`modes`)
 GAP = 1e-9  # m: two positions this close are the same node
 ECCENTRICITY = 10e-6  # m: a library disk's center of mass off the shaft's (its unbalance m e; ISO G2.5 at ~2400 rpm)
 REDUCED = 32  # DOFs: a sweep over the speed works on the lowest this many undamped modes (see `Basis`)
@@ -868,8 +869,11 @@ def modes(assembly: Assembly, omega: float, basis: Basis | None = None) -> Whirl
     _circularize(assembly, lam_up, Q)
     if Q.size:
         trans = np.abs(Q[np.concatenate(assembly.rotor.translations())]).max(axis=0)
-        top = np.argmax(np.abs(Q), axis=0)
-        size = np.where(trans > 0, trans, np.abs(Q).max(axis=0))
+        mag = np.abs(Q)
+        # the phase is set by the first entry within TIE of the largest: a circular whirl's x and y are equal, and
+        # round-off alone would say which of them a mode starts from
+        top = np.argmax(mag >= (1 - TIE) * mag.max(axis=0), axis=0)
+        size = np.where(trans > 0, trans, mag.max(axis=0))
         Q = Q * np.exp(-1j * np.angle(Q[top, np.arange(Q.shape[1])])) / size
     w = np.abs(lam_up)
     zeta = -lam_up.real / np.where(w > 0, w, 1.0)

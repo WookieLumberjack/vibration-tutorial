@@ -372,6 +372,21 @@ impl LiveBuilder {
         self.omega / RPM
     }
 
+    /// The Ritz basis now, q = T p (the identity: the whole model).
+    pub fn basis_t(&self) -> &Mat<f64> {
+        &self.model.t
+    }
+
+    /// The reduced mass matrix's inverse, (Tᵀ M T)⁻¹.
+    pub fn reduced_mass_inverse(&self) -> &Mat<f64> {
+        &self.model.minv
+    }
+
+    /// The state: p, p' and the magnets' controllers' (in the basis: never compared with the Python's).
+    pub fn state(&self) -> &[f64] {
+        &self.z
+    }
+
     pub fn q(&self) -> Vec<f64> {
         mat_vec(&self.model.t, &self.z[..self.model.r()])
     }

@@ -89,6 +89,7 @@ RESPONSE_SPEEDS = 241  # the steady response's speeds, 0 to the top one
 PEAK_SPAN, PEAK_SPEEDS = 0.02, 81  # and these many within this share of each critical
 API_LOG_DEC = 0.1  # API 684's least log decrement at the running speed
 DISK_R = 0.45  # the free-body diagram's disk, in its units
+STRAIGHT = 1e-6  # a whirl ratio this close to 0 is a straight line's (`_branches`)
 
 
 class Matrix(Enum):
@@ -519,8 +520,9 @@ class CampbellView:
 
 
 def _branches(s: Sweep, values: np.ndarray, forward: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Every branch's line, NaN where it whirls the other way and between branches."""
-    keep = np.where((s.whirl > 0) == forward, values, np.nan)
+    """Every branch's line, NaN where it whirls the other way and between branches. A straight-line whirl (on
+    anisotropic supports at rest, its ratio round-off's either side of 0) goes with the forward ones."""
+    keep = np.where((s.whirl > -STRAIGHT) == forward, values, np.nan)
     gap = np.full((1, keep.shape[1]), np.nan)
     return np.tile(np.r_[s.rpm, np.nan], keep.shape[1]), np.vstack([keep, gap]).T.ravel()
 
