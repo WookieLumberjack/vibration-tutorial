@@ -73,6 +73,96 @@ pub fn butter_sos(order: usize, band: &[f64], fs: f64) -> Vec<Section> {
     sections
 }
 
+/// z for w = sn(z, m), w complex (SciPy's `_arc_jac_sn`, by the descending Landen transformation).
+fn arc_jac_sn(w: c64, m: f64) -> c64 {
+    let complement = |k: c64| ((1.0 - k) * (1.0 + k)).sqrt();
+    let k = m.sqrt();
+    if k == 1.0 {
+        return w.atanh();
+    }
+    let mut ks = vec![k];
+    while *ks.last().expect("one at least") != 0.0 && ks.len() <= 11 {
+        let kp = complement(c64::new(*ks.last().expect("one at least"), 0.0)).re;
+        ks.push((1.0 - kp) / (1.0 + kp));
+    }
+    let capk: f64 = ks[1..].iter().map(|k| 1.0 + k).product::<f64>() * PI / 2.0;
+    let mut wn = w;
+    for pair in ks.windows(2) {
+        wn = 2.0 * wn / ((1.0 + pair[1]) * (1.0 + complement(pair[0] * wn)));
+    }
+    capk * 2.0 / PI * wn.asin()
+}
+
+/// m for N K(m)/K'(m) = K(m₁)/K'(m₁), the elliptic filter's degree equation (SciPy's `_ellipdeg`, by nomes).
+fn ellipdeg(n: usize, m1: f64) -> f64 {
+    use crate::numeric::{ellipk, ellipkm1};
+    let q1 = (-PI * ellipkm1(m1) / ellipk(m1)).exp();
+    let q = q1.powf(1.0 / n as f64);
+    let num: f64 = (0..=7).map(|j| q.powi(j * (j + 1))).sum();
+    let den = 1.0 + 2.0 * (1..=8).map(|j| q.powi(j * j)).sum::<f64>();
+    16.0 * q * (num / den).powi(4)
+}
+
+/// The elliptic (Cauer) low-pass as second-order sections (`ellip(order, rp, rs, edge, fs=fs, output="sos")`): `rp`
+/// dB of ripple in the passband up to `edge` Hz, `rs` dB down past it; an even `order`. Its analog prototype is
+/// SciPy's `ellipap`, taken to `edge` and to the sample rate `fs` by the bilinear transform; each section a pair of
+/// conjugate poles with the zeros nearest them, so the filter is SciPy's to round-off.
+pub fn ellip_sos(order: usize, rp: f64, rs: f64, edge: f64, fs: f64) -> Vec<Section> {
+    use crate::numeric::{ellipj, ellipk};
+    assert!(order >= 2 && order.is_multiple_of(2), "an even order");
+    let ln10 = 10f64.ln();
+    let eps_sq = (0.1 * rp * ln10).exp_m1();
+    let ck1_sq = eps_sq / (0.1 * rs * ln10).exp_m1();
+    let m = ellipdeg(order, ck1_sq);
+    let capk = ellipk(m);
+    let n = order as f64;
+    let (mut zeros, mut poles) = (Vec::new(), Vec::new());
+    let r = arc_jac_sn(c64::new(0.0, 1.0 / eps_sq.sqrt()), ck1_sq).im;
+    let v0 = capk * r / (n * ellipk(ck1_sq));
+    let (sv, cv, dv, _) = ellipj(v0, 1.0 - m);
+    for j in (1..order).step_by(2) {
+        let (s, c, d, _) = ellipj(j as f64 * capk / n, m);
+        zeros.push(c64::new(0.0, 1.0 / (m.sqrt() * s)));
+        poles.push(-(c64::new(c * d * sv * cv, s * dv)) / (1.0 - (d * sv).powi(2)));
+    }
+    let conj = |v: &[c64]| v.iter().map(|z| z.conj()).collect::<Vec<_>>();
+    let (zs, ps) = (
+        [zeros.clone(), conj(&zeros)].concat(),
+        [poles.clone(), conj(&poles)].concat(),
+    );
+    let gain =
+        (ps.iter().map(|p| -p).product::<c64>() / zs.iter().map(|z| -z).product::<c64>()).re / (1.0 + eps_sq).sqrt();
+    // to the edge, prewarped, then the bilinear transform at fs = 2 (SciPy's, the edge normalized to Nyquist)
+    let wo = 4.0 * (PI * (2.0 * edge / fs) / 2.0).tan();
+    let fs2 = 4.0;
+    let digital = |v: c64| (fs2 + v * wo) / (fs2 - v * wo);
+    let k =
+        gain * (zs.iter().map(|z| fs2 - z * wo).product::<c64>() / ps.iter().map(|p| fs2 - p * wo).product::<c64>()).re;
+    let (zd, pd): (Vec<c64>, Vec<c64>) = (
+        zeros.iter().map(|&z| digital(z)).collect(),
+        poles.iter().map(|&p| digital(p)).collect(),
+    );
+    // each upper pole with the upper zero nearest it, the poles farthest from the unit circle first
+    let mut order_p: Vec<usize> = (0..pd.len()).collect();
+    order_p.sort_by(|&a, &b| (1.0 - pd[b].norm()).total_cmp(&(1.0 - pd[a].norm())));
+    let mut free: Vec<c64> = zd.iter().map(|z| if z.im < 0.0 { z.conj() } else { *z }).collect();
+    let mut sections: Vec<Section> = order_p
+        .iter()
+        .map(|&i| {
+            let q = if pd[i].im < 0.0 { pd[i].conj() } else { pd[i] };
+            let near = (0..free.len())
+                .min_by(|&a, &b| (free[a] - q).norm().total_cmp(&(free[b] - q).norm()))
+                .expect("a zero a pole");
+            let z = free.remove(near);
+            [1.0, -2.0 * z.re, z.norm_sqr(), 1.0, -2.0 * q.re, q.norm_sqr()]
+        })
+        .collect();
+    for c in &mut sections[0][..3] {
+        *c *= k;
+    }
+    sections
+}
+
 /// The sections run forward over x from the states `zi` (two a section, direct form II transposed, as
 /// `sosfilt`): the output, and the states after.
 pub fn sosfilt(sos: &[Section], x: &[f64], zi: &[[f64; 2]]) -> (Vec<f64>, Vec<[f64; 2]>) {

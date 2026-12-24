@@ -68,6 +68,18 @@ impl ChainSystem {
         self.masses.len()
     }
 
+    /// The same chain without its friction: what a linear model of it holds (`ChainSystem(m, k, c)`).
+    pub fn linear(&self) -> ChainSystem {
+        let n = self.n();
+        Self {
+            masses: self.masses.clone(),
+            stiffness: self.stiffness.clone(),
+            damping: self.damping.clone(),
+            friction: vec![0.0; n],
+            static_ratio: 1.0,
+        }
+    }
+
     pub fn masses(&self) -> &[f64] {
         &self.masses
     }
