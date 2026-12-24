@@ -9953,6 +9953,11 @@ class _AppRng:
         shape = (size,) if isinstance(size, int) else tuple(size)
         return np.array([self._normal() for _ in range(int(np.prod(shape)))]).reshape(shape)
 
+    def normal(self, loc=0.0, scale=1.0, size=None):
+        """loc + scale·z, a draw at a time (`practice::Rng::normal`)."""
+        z = self.standard_normal(size)
+        return loc + scale * z
+
 
 class _AppNumpy:
     """NumPy as OMA's run sees it, its generators `_AppRng`s."""
@@ -11964,6 +11969,145 @@ def live_planning() -> dict:
     return plain({"steps": steps})
 
 
+def variability() -> dict:
+    """`core/variability.py` with the app's draws (`_AppRng`): the graded chain's scattered samples, its Monte Carlo
+    (frequencies, receptances, the 5–95 % band) and first-order spreads, for two scatters; rings tuned and mistuned
+    (twelve blades, seven, two, a weak coupling): the pattern, K, the modes (a tuned ring's pairs turned to cosine and
+    sine waves), participation numbers, the band, the sweep's grid, the engine-order response for orders 3 and 0, the
+    amplification and Whitehead's bound; and the amplification against mistuning over four patterns a level."""
+    from vib_tutorial.core import variability as cv
+    from vib_tutorial.core.model import ChainSystem
+
+    system = ChainSystem(
+        np.array([1.0, 2.0, 0.5, 1.2]), np.array([500.0, 300.0, 800.0, 400.0]), np.array([0.5, 8.0, 0.2, 1.0])
+    )
+    f = np.linspace(0.5, 8.0, 40)
+    chains = {}
+    cv.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        for name, sc, seed in (
+            ("springs", cv.Scatter(), 1),
+            ("everything", cv.Scatter(mass=0.03, stiffness=0.08, damping=0.2), 7),
+        ):
+            draws = cv.samples(system, sc, 3, seed)
+            mc = cv.monte_carlo(system, sc, 25, f, 3, 1, seed)
+            low, high = mc.band()
+            chains[name] = {
+                "scatter": [sc.mass, sc.stiffness, sc.damping],
+                "seed": seed,
+                "samples": [[d.masses, d.stiffness, d.damping] for d in draws],
+                "freqs": mc.freqs,
+                "frf": mc.frf,
+                "nominal_freqs": mc.nominal_freqs,
+                "nominal_frf": mc.nominal_frf,
+                "band": [low, high],
+                "sigma": cv.sensitivity_sigma(system, sc),
+            }
+        rings = {}
+        for name, ring in (
+            ("tuned", cv.Ring()),
+            ("mistuned", cv.Ring(mistuning=0.02, seed=3)),
+            ("seven", cv.Ring(blades=7, coupling=0.1, mistuning=0.05, seed=2)),
+            ("two", cv.Ring(blades=2, mistuning=0.01)),
+            ("weak", cv.Ring(coupling=0.01, mistuning=0.03, seed=5)),
+        ):
+            d = ring.deltas()
+            hz, phi = cv.ring_modes(ring)
+            grid = cv.sweep_grid(ring, 30)
+            rings[name] = {
+                "ring": [ring.blades, ring.mass, ring.stiffness, ring.coupling, ring.zeta, ring.mistuning, ring.seed],
+                "deltas": d,
+                "K": ring.matrices(d)[2],
+                "hz": hz,
+                "phi": phi,
+                "participation": cv.participation(phi),
+                "band": list(cv.tuned_band(ring)),
+                "grid": grid,
+                "forced": {str(e): cv.forced(ring, e, grid) for e in (3, 0)},
+                "amplification": cv.amplification(ring, 3),
+                "whitehead": cv.whitehead(ring.blades),
+            }
+        levels = np.array([0.001, 0.01, 0.05])
+        mean, top = cv.amplification_curve(cv.Ring(), 3, levels, 4)
+    finally:
+        cv.np = np
+    return plain(
+        {
+            "chain": {"masses": system.masses, "springs": system.stiffness, "dampers": system.damping},
+            "f": f,
+            "chains": chains,
+            "rings": rings,
+            "curve": {"levels": levels, "seeds": 4, "mean": mean, "top": top},
+        }
+    )
+
+
+def live_ring() -> dict:
+    """`view_models/live_ring.py` scripted, with the app's draws: six mistuned blades driven at engine order 2 in their
+    band until the amplitudes settle, a blade gripped, the coupling changed, another frequency, a sweep through the band
+    and on past its top, engine order 0, a reset; the run's state after each, and the steady response it settles to."""
+    from dataclasses import replace
+
+    from vib_tutorial.core import variability as cv
+    from vib_tutorial.view_models import live_ring as lr
+
+    cv.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        ring = cv.Ring(blades=6, coupling=0.05, mistuning=0.02, seed=2)
+        live = lr.LiveRing(ring, lr.Drive(engine_order=2, freq=16.4, force=1.5))
+    finally:
+        cv.np = np
+    steps = []
+
+    def check(action: str) -> None:
+        X = live.amplitudes()
+        rows = live.record.size
+        d = live.drive
+        steps.append(
+            {
+                "action": action,
+                "t": live.t,
+                "h": live.h,
+                "changed_at": live.changed_at,
+                "edits": list(live.edits),
+                "deltas": live.deltas,
+                "freq": d.freq,
+                "z": live.z,
+                "peaks": live.peaks,
+                "forces": live.forces(),
+                "records": rows,
+                "record_tail": live.record.y[max(0, rows - 3) : rows],
+                "periods": live.drive_periods(),
+                "amplitudes": None if X is None else _joint(X),
+                "steady": d.force * cv.forced(live.ring, d.engine_order, np.array([d.freq]), live.deltas)[0],
+            }
+        )
+
+    live.advance(30.0)
+    check("settled")
+    live.set_blade(1, 0.08)
+    live.advance(1.2)
+    check("grip")
+    live.set_ring(replace(live.ring, coupling=0.1))
+    live.advance(2.0)
+    check("coupling")
+    live.set_drive(lr.Drive(engine_order=2, freq=17.0, force=1.5))
+    live.advance(2.0)
+    check("frequency")
+    live.set_drive(lr.Drive(engine_order=2, freq=15.5, force=1.5, sweep=0.5, to=17.5))
+    live.advance(3.0)
+    check("sweeping")
+    live.advance(2.5)
+    check("swept past the top")
+    live.set_drive(lr.Drive(engine_order=0, freq=16.0, force=1.0))
+    live.advance(1.0)
+    check("engine order 0")
+    live.reset()
+    live.advance(0.6)
+    check("reset")
+    return plain({"steps": steps})
+
+
 def _planning_panels(run, p) -> dict:
     """Every panel of Test planning's run and plan."""
     from vib_tutorial.view_models import planning as v
@@ -12182,6 +12326,8 @@ FIXTURES = {
     "updating_views": updating_views,
     "test_planning": test_planning,
     "live_planning": live_planning,
+    "variability": variability,
+    "live_ring": live_ring,
     "planning_views": planning_views,
     "planning_problems": planning_problems,
 }
