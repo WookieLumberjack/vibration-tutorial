@@ -265,7 +265,7 @@ pub fn rainflow_view(run: &LiveFatigue) -> RainflowView {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RangesView {
-    pub counted: Line, // the counted ranges' density (per MPa), steps: x the bins' edges
+    pub counted: Line, // the counted ranges' density (per MPa), steps: x the bins' edges, y its last 0
     pub rayleigh: Line,
     pub dirlik: Line,
     pub counted_damage: Line, // the same, each range weighted by Sᵇ, each scaled to area 1
@@ -281,6 +281,11 @@ fn scaled(x: &[f64], y: &[f64]) -> Vec<f64> {
     } else {
         y.to_vec()
     }
+}
+
+/// A histogram's densities with a 0 after the last, as many as its edges (`random_views`' step curves).
+fn with_zero(d: &[f64]) -> Vec<f64> {
+    d.iter().copied().chain([0.0]).collect()
 }
 
 pub fn ranges_view(run: &LiveFatigue) -> RangesView {
@@ -322,10 +327,10 @@ pub fn ranges_view(run: &LiveFatigue) -> RangesView {
         sig(top / sigma)
     );
     RangesView {
-        counted: Line::new(edges.clone(), density),
+        counted: Line::new(edges.clone(), with_zero(&density)),
         rayleigh: Line::new(s.clone(), ray),
         dirlik: Line::new(s.clone(), dir),
-        counted_damage: Line::new(edges, weighted),
+        counted_damage: Line::new(edges, with_zero(&weighted)),
         rayleigh_damage: Line::new(s.clone(), ray_d),
         dirlik_damage: Line::new(s, dir_d),
         note,

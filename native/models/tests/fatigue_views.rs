@@ -150,6 +150,13 @@ fn panels(what: &str, run: &LiveFatigue, want: &Value) {
         ("rayleigh_damage", &gv.rayleigh_damage),
         ("dirlik_damage", &gv.dirlik_damage),
     ] {
+        if name.starts_with("counted") {
+            // a step curve: the densities' last 0 is the Rust's, as `random_views`' are
+            assert_eq!(c.y.last(), Some(&0.0), "{what}: {name}'s last 0");
+            close(&format!("{what}: {name}: x"), &c.x, &gw[name][0], 1e-8);
+            close(&format!("{what}: {name}: y"), &c.y[..c.y.len() - 1], &gw[name][1], 1e-8);
+            continue;
+        }
         line(&format!("{what}: {name}"), c, &gw[name], 1e-8);
     }
     text(&format!("{what}: ranges' note"), &gv.note, &gw["note"]);
