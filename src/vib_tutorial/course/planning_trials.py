@@ -387,5 +387,6 @@ STEPS_TIP = (
 )
 COMPARE_TIP = "<p>This placement beside the methods', with as many sensors: information, noise and aliasing.</p>"
 AUTO_TIP = "<p>The target modes against each other at the sensors: an off-diagonal near 1 is spatial aliasing.</p>"
+RESET_TIP = "<p>Back to rest at t = 0, the chain as it is.</p>"
 
 NOTES_HTML = load_notes("test_planning", figures=planning_figures.FIGURES, trials=trials_html(TRIALS))

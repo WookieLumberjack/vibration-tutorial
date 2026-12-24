@@ -238,4 +238,7 @@ pub mod updating_views;
 /// A model's result: a shape mismatch, or a factorization that failed, is an error naming it.
 pub type Result<T> = std::result::Result<T, String>;
 pub mod live_planning;
+pub mod planning_problems;
+pub mod planning_trials;
+pub mod planning_views;
 pub mod test_planning;
