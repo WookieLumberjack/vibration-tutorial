@@ -58,6 +58,8 @@ pub const STILL: f64 = TWO_PI * 0.01;
 pub const OVERDAMPED: f64 = 0.05;
 /// Eigenvalues this close (relative) are a pair to make circular.
 pub const REPEATED: f64 = 1e-7;
+/// A mode shape's entries this close (relatively) to its largest are as large (`modes`).
+pub const TIE: f64 = 1e-6;
 /// A damping ratio smaller than this is round-off.
 pub const NEUTRAL: f64 = 1e-9;
 /// m: two positions this close are the same node.
@@ -130,7 +132,7 @@ pub fn round_even(x: f64) -> f64 {
 }
 
 /// `np.linspace(a, b, n + 1)`: its steps as NumPy works them, the last exactly b.
-fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
+pub fn linspace(a: f64, b: f64, n: usize) -> Vec<f64> {
     let step = (b - a) / n as f64;
     let mut out: Vec<f64> = (0..=n).map(|k| k as f64 * step + a).collect();
     out[n] = b;
@@ -1613,12 +1615,11 @@ pub fn modes(assembly: &Assembly, omega: f64, basis: Option<&Basis>) -> Result<W
     let trans: Vec<usize> = tx.into_iter().chain(ty).collect();
     for k in 0..q.ncols() {
         let t = trans.iter().map(|i| q[(*i, k)].norm()).fold(0.0, f64::max);
-        let mut top = 0;
-        for r in 0..n {
-            if q[(r, k)].norm() > q[(top, k)].norm() {
-                top = r;
-            }
-        }
+        // the first entry within TIE of the largest: a circular whirl's x and y are equal
+        let largest = (0..n).map(|r| q[(r, k)].norm()).fold(0.0, f64::max);
+        let top = (0..n)
+            .position(|r| q[(r, k)].norm() >= (1.0 - TIE) * largest)
+            .unwrap_or(0);
         let size = if t > 0.0 { t } else { q[(top, k)].norm() };
         let a = q[(top, k)].arg();
         let turn = c64::new((-a).cos(), (-a).sin()) / size;

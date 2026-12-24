@@ -160,6 +160,15 @@ fn bearings_plain(t: &vib_models::bearings_trials::BearingsTrial) -> Value {
     })
 }
 
+/// The Rotor builder's state's own fields: its rotor is checked through the prompts and the goals worked from it.
+fn builder_plain(t: &vib_models::rotor_builder_trials::BuilderState) -> Value {
+    json!({
+        "name": t.name, "note": t.note, "rpm": t.rpm, "ramp": t.ramp, "start": t.start.name(), "mode": t.mode,
+        "tab": t.tab, "picked": t.picked.map(|(k, i)| json!([k, i])), "matrix": t.matrix.name(), "grid": t.grid,
+        "top_rpm": t.top_rpm, "probe": t.probe,
+    })
+}
+
 fn pendulum_plain(t: &PendulumTrial) -> Value {
     let kind = match t.kind {
         Kind::Simple => "SIMPLE",
@@ -650,6 +659,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "bearings_problems",
         bearings_plain,
     );
+    asks_and_marks(
+        &vib_models::rotor_builder_problems::PROBLEMS,
+        "builder_problems",
+        builder_plain,
+    );
 }
 
 #[test]
@@ -677,6 +691,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::torsional_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::jeffcott_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::bearings_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::rotor_builder_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

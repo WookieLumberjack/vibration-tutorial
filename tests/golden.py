@@ -1585,6 +1585,183 @@ def builder_live() -> dict:
     return {"about": "the Rotor builder's live run (view_models/live_builder.py), scripted", "cases": cases}
 
 
+BUILDER_FRAMES = 30  # the frames each Rotor builder trial runs before its panels are read
+
+
+BUILDER_WHOLE = ("A stepped compressor rotor", "A seal's swirl")  # their Campbell and response curves kept whole
+
+
+def _five(x: Any) -> Any:
+    """To 5 significant figures."""
+    return plain(np.array([float(f"{v:.5g}") for v in np.atleast_1d(x)]))
+
+
+def _digest(view: Any) -> Any:
+    """A view's long arrays as their size, finite count and sum, every tenth value, to 5 figures (an undamped
+    rotor's response peaks are near-singular): the sweep's own numbers are `rotor_builder_model`'s."""
+    if isinstance(view, dict):
+        return {k: _digest(v) for k, v in view.items()}
+    if isinstance(view, list) and len(view) > 20 and all(isinstance(x, (int, float, str)) for x in view):
+        a = np.array([np.nan if isinstance(x, str) else x for x in view], dtype=float)
+        return {
+            "size": a.size,
+            "finite": int(np.isfinite(a).sum()),
+            "sum": _five(np.nansum(a)),
+            "every": _five(a[::10]),
+        }
+    if isinstance(view, list):
+        return [_digest(v) for v in view]
+    return view
+
+
+def _builder_panels(state, run, display, whole: bool = False) -> dict:
+    """What every Rotor builder panel shows of the state and its run now (the long curves `_digest`ed unless
+    `whole`)."""
+    from vib_tutorial.view_models import rotor_builder as vb
+
+    rotor = state.rotor
+    rpm = run.rpm if run is not None else state.rpm
+    s = vb.swept(rotor, state.top_rpm)
+    curve = vb.steady(rotor, state.top_rpm)
+    probe = vb.probe_at(state)
+    body, what = vb.free_body(state, run, display)
+    whirl = vb.whirl_view(run)
+    out = {
+        "side": plain(vb.side_view(state, run, display, 1.0)),
+        "whirl": None
+        if whirl is None
+        else {
+            "q": plain(whirl.q),
+            "orbits": len(whirl.orbits),
+            "lengths": [len(o) for o in whirl.orbits],
+            "ends": plain([o[[0, -1]] if len(o) else [] for o in whirl.orbits]),
+        },
+        "body": plain(body),
+        "what": what,
+        "rows": vb.mode_rows(rotor, rpm),
+        "summary": vb.summary(rotor, rpm),
+        "campbell": (plain if whole else lambda v: _digest(plain(v)))(vb.campbell_view(state, s, rpm))
+        if not isinstance(s, str)
+        else s,
+        "response": (plain if whole else lambda v: _digest(plain(v)))(
+            vb.response_view(state, run, None if isinstance(curve, str) else curve, None if isinstance(s, str) else s)
+        ),
+        "assembly": vb.assembly_view(state, rpm).note,
+        "probe": probe,
+        "body_part": vb.body_part(state),
+    }
+    if run is not None:
+        out["flexibility"] = vb.flexibility(run, probe)
+        out["hand"] = plain(vb.hand_force(run, probe, 1e-3))
+        out["tap"] = plain(vb.tap_impulse(run, probe))
+        out["reach"] = vb.recent_reach(run)
+    return out
+
+
+def builder_views() -> dict:
+    """`view_models/rotor_builder.py`: each trial's (and the opening's) rotor run live as the page starts it
+    (`live`), its side view and free body drawn every frame for `BUILDER_FRAMES` frames, every panel then; the
+    compressor pushed and tapped by hand (`hand_force`, `tap_impulse`), and edited as it runs (its points going
+    stale); the Assembly tab on every kind of part and matrix; and the readout of a rotor that can't be worked out."""
+    import dataclasses
+
+    from vib_tutorial.course import rotor_builder_trials as rt
+    from vib_tutorial.view_models import rotor_builder as vb
+
+    def run_frames(state, run, display, frames, between=None):
+        for f in range(frames):
+            if between is not None:
+                between(f, run)
+            run.advance(1 / 60)
+            vb.side_view(state, run, display, 1.0)
+            vb.free_body(state, run, display)
+
+    cases = {}
+    states = {"opening": rt.OPENING, **{t.name: t for t in rt.TRIALS}}
+    for name, state in states.items():
+        run, display = vb.live(state), vb.Display()
+        run_frames(state, run, display, BUILDER_FRAMES)
+        cases[name] = {
+            "inputs": {"state": plain(state)},
+            "outputs": _builder_panels(state, run, display, name in BUILDER_WHOLE),
+        }
+
+    compressor = rt.TRIALS[5]
+
+    def hands(f, run):
+        if f == 10:
+            run.push(3, vb.hand_force(run, 3, 2e-3))
+        elif f == 20:
+            run.push(3, 0j)
+            run.tap(5, vb.tap_impulse(run, 5))
+
+    run, display = vb.live(compressor), vb.Display()
+    run_frames(compressor, run, display, BUILDER_FRAMES, hands)
+    cases["pushed, let go, tapped"] = {
+        "inputs": {"state": plain(compressor), "script": [[10, "push", 3, 2e-3], [20, "let go", 3], [20, "tap", 5]]},
+        "outputs": _builder_panels(compressor, run, display),
+    }
+    stiffer = dataclasses.replace(
+        compressor.rotor,
+        bearings=tuple(dataclasses.replace(b, kxx=8e7, kyy=8e7) for b in compressor.rotor.bearings),
+    )
+    edited = compressor.with_(rotor=stiffer)
+    run, display = vb.live(compressor), vb.Display()
+    run_frames(compressor, run, display, BUILDER_FRAMES, lambda f, r: f == 15 and r.set_rotor(stiffer))
+    cases["edited as it runs"] = {
+        "inputs": {"state": plain(compressor), "edited": plain(edited), "at": 15},
+        "outputs": _builder_panels(edited, run, display),
+    }
+    broken = compressor.with_(rotor=dataclasses.replace(compressor.rotor, bearings=()))
+    cases["can't be worked out"] = {
+        "inputs": {"state": plain(broken)},
+        "outputs": {
+            "side": plain(vb.side_view(broken, None, vb.Display(), 1.0)),
+            "summary": vb.summary(broken.rotor, broken.rpm),
+            "assembly": plain(vb.assembly_view(broken, broken.rpm)),
+            "body": vb.free_body(broken, None, vb.Display())[1],
+        },
+    }
+    assembly = {}
+    picks = [
+        (compressor, ("section", 2)),
+        (compressor, ("disc", 2)),
+        (compressor, ("bearing", 1)),
+        (compressor, None),
+        (rt.TRIALS[0], ("section", 0)),
+        (states["opening"], ("pedestal", 1)),
+        (states["opening"], ("bearing", 0)),
+        (rt.TRIALS[6], ("seal", 0)),
+    ]
+    films = vb.BuilderState("", "", rt.FILMS, rpm=3000.0, picked=("bearing", 0))
+    magnets = vb.BuilderState("", "", rt.MAGNETS, rpm=3000.0, picked=("bearing", 1))
+    rayleigh = rt.TRIALS[0].with_(rotor=dataclasses.replace(rt.UNIFORM, theory=vb.Theory.RAYLEIGH))
+    every = {("section", 2), ("disc", 2)}  # every matrix for these; K alone (and C on a film) for the rest
+    for state, picked in [*picks, (films, ("bearing", 0)), (magnets, ("bearing", 1)), (rayleigh, ("section", 1))]:
+        kinds = vb.MATRICES if picked in every and state is compressor else (vb.Matrix.K, vb.Matrix.C)
+        for matrix in kinds:
+            st = state.with_(picked=picked, matrix=matrix)
+            key = f"{state.name or state.rotor.discs[0].name if state.rotor.discs else state.name}, {picked}, {matrix.name}"
+            assembly[key] = {"state": plain(st), "rpm": st.rpm, "view": plain(vb.assembly_view(st, st.rpm))}
+    return {
+        "about": "the Rotor builder's views (view_models/rotor_builder.py) on its live rotor",
+        "cases": cases,
+        "assembly": assembly,
+    }
+
+
+def builder_problems() -> dict:
+    """The Rotor builder page's practice problems (`course/rotor_builder_trials.PROBLEMS`)."""
+    from vib_tutorial.course.rotor_builder_trials import PROBLEMS
+    from vib_tutorial.view_models.rotor_builder import BuilderState
+
+    cases = _problems(PROBLEMS, lambda setup: BuilderState("", "", **setup), digits=4)  # a free shaft: near-rigid
+    return {
+        "about": "the Rotor builder page's practice problems (course/rotor_builder_trials.PROBLEMS)",
+        "cases": cases,
+    }
+
+
 def _jeffcott_live_scripts() -> dict:
     """The Jeffcott rotor page's runs: through the critical (the tracker's revolutions), the off-center disk tapped
     at speed and the overhung one at rest (the rings' peaks, the tilt's too), the long shaft with its mass (its
@@ -2055,7 +2232,7 @@ class Draws:
         return picked if isinstance(a, (int, np.integer)) else np.asarray(a)[picked]
 
 
-def _responses(q) -> list:
+def _responses(q, digits: int = 12) -> list:
     """Answers to mark: each choice; or the number right, out by each usual slip, the wrong sign, off, and not a
     number (as typed: `repr` of the answer to 12 significant digits, which Rust reads back to the same float, and
     which a last digit's round-off from machine to machine doesn't change)."""
@@ -2063,15 +2240,16 @@ def _responses(q) -> list:
 
     if q.is_choice:
         return list(range(len(q.choices)))
-    a = float(f"{q.answer:.12g}")
+    a = float(f"{q.answer:.{digits}g}")
     wrong = [a * f for f, _ in SLIPS] + [a / f for f, _ in SLIPS] + [-a, 1.5 * a, 1.01 * a]
     return [repr(a), *(repr(v) for v in wrong), "1,5", "−2×10^3", "abc"]
 
 
-def _problems(problems, state) -> dict:
+def _problems(problems, state, digits: int = 12) -> dict:
     """A page's practice problems: for each, the questions `PROBLEM_SEEDS` make, the draws that made them, and
     how `check` marks a set of answers (a spec's goal on its setup and its design). `state` makes the page's state
-    from a question's setup."""
+    from a question's setup; the answers marked are typed to `digits` figures (fewer where an answer comes from an
+    eigensolve, whose last digits move with the machine's BLAS)."""
     from vib_tutorial.core.practice import check
 
     def trial(setup):
@@ -2101,7 +2279,7 @@ def _problems(problems, state) -> dict:
                     which: plain(check(q, state(setup))) for which, setup in (("setup", q.setup), ("design", q.design))
                 }
             else:
-                out["checks"] = [[r, plain(check(q, r))] for r in _responses(q)]
+                out["checks"] = [[r, plain(check(q, r))] for r in _responses(q, digits)]
             made.append(out)
         cases[problem.key] = {"inputs": {"seeds": list(PROBLEM_SEEDS)}, "outputs": made}
     return cases
@@ -9169,6 +9347,8 @@ FIXTURES = {
     "bearings_problems": bearings_problems,
     "rotor_builder_model": rotor_builder_model,
     "builder_live": builder_live,
+    "builder_views": builder_views,
+    "builder_problems": builder_problems,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,
