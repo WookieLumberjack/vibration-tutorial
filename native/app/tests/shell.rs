@@ -60,7 +60,7 @@ fn the_pages_are_the_courses_in_order() {
         );
     }
     h.get_by_label(&place(&h));
-    // Every page up to the Testing group's last is ported; the Environments group's first isn't yet.
+    // Every page up to the Environments group's first is ported; its second isn't yet.
     h.get_by_label("Mass m:");
     h.get_by_label("Next").click();
     h.run();
@@ -162,6 +162,10 @@ fn the_pages_are_the_courses_in_order() {
     h.run();
     h.get_by_label("The bladed disk, running under its engine-order force");
     h.get_by_label("Response / tuned against Blade");
+    h.get_by_label("Next").click();
+    h.run();
+    h.get_by_label("The shaking table, the building and the row of oscillators on it");
+    h.get_by_label(FORCES_NAME_SHOCK);
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label_contains("Not ported yet");
@@ -269,9 +273,11 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Environments group's first, Shock & earthquakes.
+const FORCES_NAME_SHOCK: &str = vib_app::shock_page::FORCES_NAME;
+
+/// A page not ported yet: the Environments group's second, the Quarter-car.
 fn unported() -> String {
-    data::course()[8].pages[0].attr.clone()
+    data::course()[8].pages[1].attr.clone()
 }
 
 #[test]
