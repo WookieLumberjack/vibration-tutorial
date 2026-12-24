@@ -1418,6 +1418,173 @@ def rotor_builder_model() -> dict:
     }
 
 
+def _builder_scripts() -> dict:
+    """The Rotor builder's live run, scripted: what the reader does, a `look` taking a snapshot."""
+    import dataclasses
+
+    from vib_tutorial.course import rotor_builder_trials as rt
+
+    c = rt.COMPRESSOR
+    stiffer = dataclasses.replace(c, bearings=tuple(dataclasses.replace(b, kxx=8e7, kyy=8e7) for b in c.bearings))
+    heavier = dataclasses.replace(c, discs=(dataclasses.replace(c.discs[0], mass=2 * c.discs[0].mass), *c.discs[1:]))
+    o = rt.OVERHUNG
+    huge = dataclasses.replace(o, discs=(dataclasses.replace(o.discs[0], unbalance=0.5),))  # kg·m: it trips
+    look = ["look"]
+    return {
+        "run-up": (
+            rt.OPENING_ROTOR,
+            [["ramp", 2000.0], ["start", 4000.0, False], ["advance", 0.5, 30], look, ["advance", 1.7, 4], look],
+        ),
+        "films": (
+            rt.FILMS,
+            [
+                ["start", 4000.0, True],
+                ["advance", 0.2, 12],
+                ["tap", 3, 0.0, -2e-3],
+                ["advance", 0.1, 6],
+                look,
+                ["ramp", 3000.0],
+                ["speed", 6000.0],
+                ["advance", 0.8, 8],
+                look,
+            ],
+        ),
+        "magnets": (
+            rt.MAGNETS,
+            [
+                ["start", 2000.0, True],
+                ["push", 3, 50.0, 20.0],
+                ["advance", 0.2, 12],
+                look,
+                ["push", 3, 0.0, 0.0],
+                ["advance", 0.15, 9],
+                look,
+            ],
+        ),
+        "edits": (
+            c,
+            [
+                ["start", 3000.0, True],
+                ["advance", 0.3, 18],
+                ["rotor", stiffer],
+                ["advance", 0.1, 6],
+                look,
+                ["rotor", heavier],
+                look,
+                ["advance", 0.1, 6],
+                ["rotor", c.split(2, 0.45)],
+                look,
+                ["advance", 0.1, 6],
+                ["rotor", c.without_part("disc", 2)],
+                look,
+                ["advance", 0.1, 6],
+                look,
+            ],
+        ),
+        # on anisotropic supports: a round rotor's pairs (and a circular whirl's largest translation) are ties
+        "swing": (
+            rt.ON_PEDESTALS,
+            [["start", 0.0, False], ["swing", 0, 1e-4], ["advance", 0.1, 6], look, ["swing", 999, 1e-4], look],
+        ),
+        "spinning swing": (
+            rt.ON_PEDESTALS,
+            [["start", 3000.0, True], ["swing", 1, 1e-4], ["advance", 0.2, 4], look],
+        ),
+        "pedestals": (rt.ON_PEDESTALS, [["start", 2500.0, True], ["push", 2, 0.0, -40.0], ["advance", 0.3, 18], look]),
+        "seals": (rt.SEALED, [["start", 3000.0, True], ["tap", 4, 1e-3, 0.0], ["advance", 0.2, 12], look]),
+        "trip": (huge, [["start", 3000.0, True], ["advance", 0.5, 5], look, ["advance", 0.1, 1], look]),
+    }
+
+
+def _builder_look(live) -> dict:
+    rotor = live.rotor
+    picks = (
+        [("disc", i) for i in range(len(rotor.discs))]
+        + [("bearing", i) for i in range(len(rotor.bearings))]
+        + [("seal", i) for i in range(len(rotor.seals))]
+        + [("pedestal", i) for i, b in enumerate(rotor.bearings) if b.pedestal is not None]
+    )
+    n = live.record.size
+    last = live.sweeps[-1].tracked
+    speed, vectors, _ = last.arrays() if len(last.speed) else (np.zeros(0), np.zeros((0, 0, 2), complex), None)
+    return {
+        "t": live.t,
+        "rpm": live.rpm,
+        "target": live.target,
+        "phase": live.phase,
+        "owed": live.owed,
+        "tripped": live.tripped,
+        "held": live.held,
+        "q": plain(live.q),
+        "qdot": plain(live.qdot),
+        "energy": live.energy(),
+        "acceleration": plain(live.acceleration()),
+        "moments": plain(live.moments()),
+        "bearing_forces": plain(np.round(live.bearing_forces(), 9)),
+        # to 1e-9 N (N·m): a disk at a node that hardly tilts has a gyroscopic moment of round-off, a mode swung
+        # in x a bearing's y force
+        "parts": [
+            [
+                k,
+                i,
+                {
+                    name: plain(complex(round(v.real, 9), round(v.imag, 9)))
+                    for name, v in live.part_forces((k, i)).items()
+                },
+            ]
+            for k, i in picks
+        ],
+        "swing": live.largest_swing(0.5),
+        "record": {
+            "size": n,
+            "rows": plain(live.record.y[[0, n // 2, n - 1]]) if n else [],
+            "t": plain(live.record.t[[0, n // 2, n - 1]]) if n else [],
+        },
+        "sweeps": [s.stale for s in live.sweeps],
+        "sweep": {"count": int(speed.size), "speed": plain(speed[-3:]), "vectors": plain(vectors[-3:])},
+        "edits": plain(live.edits),
+        "jumps": [[j.t, j.energy] for j in live.jumps],
+        "changed_at": live.changed_at,
+    }
+
+
+def builder_live() -> dict:
+    """`view_models/live_builder.py`'s run, scripted (`_builder_scripts`): started, ramped, pushed, tapped, swung,
+    edited and tripped, a snapshot at each `look`: the motion (q, q', q''), the energy, the moments and forces, the
+    record's first, middle and last rows, the Bode points' last three, the marks and the jumps. Never z: the Ritz
+    basis' vectors' signs are the solver's."""
+    from vib_tutorial.view_models.live_builder import LiveBuilder
+
+    scripts = _builder_scripts()
+    cases = {}
+    for name, (rotor, steps) in scripts.items():
+        live = LiveBuilder(rotor)
+        out = []
+        for step in steps:
+            kind = step[0]
+            if kind == "start":
+                live.start(rotor, step[1], step[2])
+            elif kind == "ramp":
+                live.set_ramp(step[1])
+            elif kind == "speed":
+                live.set_speed(step[1])
+            elif kind == "advance":
+                out.append({"steps": [live.advance(step[1] / step[2]) for _ in range(step[2])]})
+            elif kind == "push":
+                live.push(step[1], complex(step[2], step[3]))
+            elif kind == "tap":
+                live.tap(step[1], complex(step[2], step[3]))
+            elif kind == "swing":
+                out.append({"swung": live.swing(step[1], step[2])})
+            elif kind == "rotor":
+                out.append({"carried": live.set_rotor(step[1])})
+            else:
+                out.append(_builder_look(live))
+        plain_steps = [[step[0], plain(step[1]), *step[2:]] if step[0] == "rotor" else step for step in steps]
+        cases[name] = {"inputs": {"rotor": plain(rotor), "steps": plain_steps}, "outputs": out}
+    return {"about": "the Rotor builder's live run (view_models/live_builder.py), scripted", "cases": cases}
+
+
 def _jeffcott_live_scripts() -> dict:
     """The Jeffcott rotor page's runs: through the critical (the tracker's revolutions), the off-center disk tapped
     at speed and the overhung one at rest (the rings' peaks, the tilt's too), the long shaft with its mass (its
@@ -9001,6 +9168,7 @@ FIXTURES = {
     "bearings_views": bearings_views,
     "bearings_problems": bearings_problems,
     "rotor_builder_model": rotor_builder_model,
+    "builder_live": builder_live,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,

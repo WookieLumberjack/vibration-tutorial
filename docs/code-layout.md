@@ -530,7 +530,8 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   `stability_session.py`), the Bearings page's state, views and practice problems (`course/bearings_trials.py`:
   `bearings_trials`, `bearings_problems`; `view_models/bearings.py`: `bearings`), the Rotor builder's rotor
   (`core/rotor_builder.py`: `rotor_builder`, its repeated whirl pairs refined from the dynamic stiffness; its sweep,
-  criticals, onset and unbalance response, `core/rotor_builder_sweep.py`: `rotor_builder_sweep`), the asymmetric shaft's rotating
+  criticals, onset and unbalance response, `core/rotor_builder_sweep.py`: `rotor_builder_sweep`; its live run,
+  `view_models/live_builder.py`: `live_builder`), the asymmetric shaft's rotating
   frame (its state matrix, growth rate
   and onset), and Pendulums' pendulum (`core/pendulum.py` without `swing`, the elliptic period or the period
   measured from a record, which only tests and notes use: `pendulum`, on `ode`, `core/ode.py`'s RK4 step and a
