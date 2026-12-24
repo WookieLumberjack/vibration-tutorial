@@ -11204,6 +11204,201 @@ def rotor_measurements_views() -> dict:
     }
 
 
+def _measure_fit_cases() -> dict:
+    """The fit views' cases: (run, the state it's fitted under, the picks). Two runs: the "A fast run-up" trial's
+    (the opening rotor to 3600 rpm, finished) and the "One mode, run up quickly" trial's (a single mode to 6000)."""
+    from vib_tutorial.core import rotor_fits as rf
+    from vib_tutorial.course.rotor_measurements_trials import TRIALS
+    from vib_tutorial.view_models.live_measurement import Stage
+
+    fast = next(t for t in TRIALS if t.name == "A fast run-up")
+    single = next(t for t in TRIALS if t.name == "One mode, run up quickly")
+    return (
+        {
+            "fast, half-power": ("fast", fast, None),
+            "fast, phase slope": ("fast", fast.with_(method=rf.Method.PHASE_SLOPE), None),
+            "fast, circle": ("fast", fast.with_(method=rf.Method.CIRCLE), None),
+            "fast, circle, compensated, weighted": (
+                "fast",
+                fast.with_(method=rf.Method.CIRCLE, compensate=True, weight=rf.Weight.UNBALANCE),
+                None,
+            ),
+            "single, half-power, coast-down": (
+                "single",
+                single.with_(method=rf.Method.HALF_POWER, legs=single.legs.DOWN),
+                None,
+            ),
+            "single, nothing in the band": (
+                "single",
+                single.with_(method=rf.Method.HALF_POWER, band_lo=100.0, band_hi=900.0),
+                None,
+            ),
+        },
+        {"fast": fast, "single": single},
+        Stage,
+    )
+
+
+def _fit_data_plain(d) -> dict:
+    return {
+        "legs": [{"stage": st.name, "prepared": _prepared_plain(p), "rate": rate} for st, p, rate in d.legs],
+        "band": list(d.band),
+        "sensors": list(d.sensors),
+        "criticals": plain(list(d.criticals)),
+        "settling": d.settling,
+        "labels": list(d.labels),
+        "angles": list(d.angles),
+    }
+
+
+def _fit_data_rounded(d):
+    """The fit data as the fixture holds it, to ten digits: the fit runs on what the Rust reads."""
+    import dataclasses
+
+    from vib_tutorial.core import rotor_fits as rf
+
+    def ten(a):
+        a = np.asarray(a)
+        if not a.size:
+            return a
+        with np.errstate(invalid="ignore"):  # a slow roll integrated at no speed is NaN
+            return _ten(a)
+
+    def _ten(a):
+        if np.iscomplexobj(a):
+            return np.vectorize(lambda z: complex(float(f"{z.real:.10g}"), float(f"{z.imag:.10g}")))(a) if a.size else a
+        return np.vectorize(lambda x: float(f"{x:.10g}"))(a) if a.size else a
+
+    legs = tuple((st, rf.Prepared(ten(p.rpm), ten(p.vectors), p.weight), rate) for st, p, rate in d.legs)
+    return dataclasses.replace(d, legs=legs, band=tuple(float(f"{x:.10g}") for x in d.band))
+
+
+def _curves_plain(cs) -> list:
+    return [
+        {"label": c.label, "role": c.role, "dashed": c.dashed, "steady": c.steady, "rpm": plain(c.rpm),
+         "values": plain(c.values)}
+        for c in cs
+    ]  # fmt: skip
+
+
+def _marks_plain(ms) -> list:
+    return [{"label": m.label, "role": m.role, "dashed": m.dashed, "x": plain(m.x), "y": plain(m.y), "dots": m.dots}
+            for m in ms]  # fmt: skip
+
+
+def rotor_measurements_fit_views() -> dict:
+    """`view_models/rotor_measurements.py`'s fit and MAC views: two runs (`_measure_fit_cases`) on the app's own draws,
+    and on them `fit_data` and `fit_from` under each case's state and picks, every method, and the swept fit's
+    reports in words (not its misfit steps: their count is the search's path); the MAC view on each run with every
+    probe checked (the fast run's: the single mode's exact modes lie close, and their MACs move 1e-5 with the BLAS);
+    the kept fit and MAC. Not LSCF, LSRF or the swept fit, which starts from LSCF's modes: on a run their poles, picked
+    or not, move with the machine's BLAS (up to 240 rpm on the single mode at order 3; on the steady vectors the
+    diagram by a pole or two), so `fit_from`'s branches for them are checked in Rust against its own `rotor_fits` and
+    `rotor_swept_fit`, which `rotor_fits` and `rotor_swept_fit`'s fixtures check."""
+    from vib_tutorial.core import worker
+    from vib_tutorial.course.rotor_measurements_trials import SPLIT_TOP
+    from vib_tutorial.view_models import live_measurement as lm
+    from vib_tutorial.view_models import rotor_measurements as v
+
+    cases, runs_states, Stage = _measure_fit_cases()
+    runs = {}
+    lm.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        for key, state in runs_states.items():
+            rotor = v.run_rotor(state, state.rotor)
+            top = v.run_top(state, state.top_rpm or SPLIT_TOP)
+            run = v.live(state, rotor, top)
+            assert run is not None
+            while not run.finished:
+                run.advance(0.5)
+            runs[key] = (run, rotor)
+    finally:
+        lm.np = np  # type: ignore[assignment]
+    out: dict[str, Any] = {
+        "runs": {
+            key: {"state": plain(runs_states[key].with_(predict=None)), "rotor": plain(rotor), "t": run.t}
+            for key, (run, rotor) in runs.items()
+        }
+    }
+    fits = {}
+    for name, (key, state, picks) in cases.items():
+        run = runs[key][0]
+        data = _fit_data_rounded(v.fit_data(run, state))
+        steps: list = []
+        with worker.reporting(steps.append):
+            fv = v.fit_from(data, state, [(Stage(leg), o, i) for leg, o, i in picks] if picks else None)
+        method = fv.method
+        fits[name] = plain(
+            {
+                "run": key,
+                "state": plain(state.with_(predict=None)),
+                "picks": [[Stage(leg).name, o, i] for leg, o, i in picks] if picks else None,
+                "data": _fit_data_plain(data),
+                "steps": [v.step_text(x) for x in steps if getattr(x, "kind", "") != "misfit"],
+                "view": {
+                    "sensors": list(fv.sensors),
+                    "data": _curves_plain(fv.data),
+                    "fits": _curves_plain(fv.fits),
+                    "rows": plain(list(fv.rows)),
+                    "stabilization": [
+                        [x.rpm, x.order, x.status, x.zeta, Stage(x.leg).name, x.index, x.used] for x in fv.stabilization
+                    ],
+                    "band": list(fv.band),
+                    "found": _found(fv.found),
+                    "note": fv.note,
+                    "misfit": fv.misfit,
+                    "marks": _marks_plain(fv.marks),
+                    "method": None
+                    if method is None
+                    else {
+                        "kind": method.kind,
+                        "curves": _curves_plain(method.curves),
+                        "marks": _marks_plain(method.marks),
+                        "grid": None if method.grid is None else {"rings": list(method.grid.rings)},
+                        "title": method.title,
+                    },
+                    "found_names": list(fv.found_names),
+                },
+                "kept": None,
+            }
+        )
+        kept = v.keep(run, state, fv, 2)
+        fits[name]["kept"] = plain({"label": kept.label, "setup": kept.setup, "rows": list(kept.rows),
+                                    "text": v.kept_text(kept)})  # fmt: skip
+    out["fits"] = fits
+    macs = {}
+    for key, (run, _) in runs.items():
+        if key != "fast":  # the single mode's exact modes lie close: their MACs move 1e-5 with the BLAS
+            continue
+        state = runs_states[key].with_(checked=tuple(range(len(run.sensors))))
+        # the shapes found: half-power's on each sensor alone (LSCF's are the BLAS's, `_measure_fit_cases`)
+        data = _fit_data_rounded(v.fit_data(run, state.with_(method=state.method.HALF_POWER)))
+        fv = v.fit_from(data, state.with_(method=state.method.HALF_POWER))
+        mv = v.mac_view(run, state, fv.found, fv.found_names)
+        kept = v.keep_mac(mv, state)
+        macs[key] = plain(
+            {
+                "found": _found(fv.found),
+                "names": list(fv.found_names),
+                "curves": _curves_plain(mv.curves),
+                "shapes": [[n, plain(m)] for n, m in mv.shapes],
+                "modes": list(mv.modes),
+                "note": mv.note,
+                "found_at": [list(x) for x in mv.found_at],
+                "auto": None if mv.auto is None else plain(mv.auto),
+                "sensors": mv.sensors,
+                "kept": {"layout": kept.layout, "labels": [c.label for c in kept.curves]},
+                "fit axis": v.fit_axis(state),
+                "band text": v.band_text(state.settling),
+            }
+        )
+    out["macs"] = macs
+    return {
+        "about": "the Rotor measurements page's fit and MAC views (view_models/rotor_measurements.py)",
+        "cases": out,
+    }
+
+
 def rotor_swept_fit() -> dict:
     """`core/rotor_swept_fit.py` on a fast run of the opening rotor (up at 2000 rpm/s, down at 1000), read by the
     one-revolution DFT and by the band filter: `swept` on a leg and on both (each leg alone first), driven by an
@@ -11394,6 +11589,7 @@ FIXTURES = {
     "rotor_measurements_live": rotor_measurements_live,
     "rotor_measurements_problems": rotor_measurements_problems,
     "rotor_measurements_views": rotor_measurements_views,
+    "rotor_measurements_fit_views": rotor_measurements_fit_views,
 }
 
 

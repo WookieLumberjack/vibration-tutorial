@@ -1124,7 +1124,7 @@ def setup_text(run: LiveMeasurement, state: MeasureState, fv: FitView) -> str:
     extras = [x for x, on in (("compensated", state.compensate), ("integrated", state.integrate)) if on]
     method = state.method.value + (f", {state.forcing.value.lower()}" if state.method is rf.Method.SWEPT else "")
     parts = [
-        system.capitalize(),
+        system[:1].upper() + system[1:],  # not capitalize(): it lowers the rest ("45°l")
         f"up {number(s.accel, 4)} rpm/s, down {number(s.decel, 4)} rpm/s",
         f"noise {number(state.noise, 3)} µm",
         tracker,
