@@ -20,6 +20,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.rotation import project_y_up
 from ..core.rotor_builder import DISC_LIBRARY, TWO_PI, Bearing, BearingKind, Disc, Rotor, Seal, Selection, deflection
+from ..course.rotor_builder_trials import CANVAS_TIP, WHIRL_TIP
+from ..course.rotor_builder_trials import TOOL_HINTS as HINTS
 from ..course.style import colors, role
 from ..view_models.rotor_builder import EMPTY, LEVELS, Push, Stroke, WhirlFrame
 from . import coalesce
@@ -41,29 +43,8 @@ class Tool(Enum):
 
 
 TOOLS = tuple(Tool)
-TOOL_HINTS = {
-    Tool.HAND: "Drag a node up or down to push the shaft there, and let go: it rings. Click a node to tap it. The "
-    "other tools build; a part moved, added or removed stops the run.",
-    Tool.SELECT: "Click a section or a part to edit it on the left; drag a part along the shaft. Delete removes it.",
-    Tool.SPLIT: "Click the shaft to cut its section in two there (each keeps its share of the elements).",
-    Tool.DISC: "Pick a disk from the library (or Custom), then click the shaft to put it there.",
-    Tool.BEARING: "Pick a kind of bearing, then click the shaft to put one there.",
-    Tool.SEAL: "Click the shaft to put a seal there.",
-}
+TOOL_HINTS = {tool: HINTS[tool.value] for tool in TOOLS}
 PART_OF_TOOL = {Tool.DISC: "disc", Tool.BEARING: "bearing", Tool.SEAL: "seal"}
-CANVAS_TIP = (
-    "<p>The rotor from the side, its radii stretched to be seen: the shaft's sections, the disks, the bearings "
-    "below it (springs, an oil film's housing, a magnet's stator), a pedestal's block under a bearing on one (click "
-    "it to pick it), and the seals' teeth. Pick a tool above. As it "
-    "runs it bends (magnified), each shaft element shaded by its bending moment (the darker, the nearer the "
-    "largest of the last seconds), each bearing's push on it an arrow; the dotted line is its axis at rest.</p>"
-)
-WHIRL_TIP = (
-    "<p>The rotor as it runs, in 3D (magnified): the shaft's center line, each node's orbit over the last "
-    "revolutions, the disks, and each bearing's springs up and down and sideways (to the ground and a wall, or to "
-    "its pedestal: a block on springs of its own, with an upright the bearing's sideways spring pushes on). Forward "
-    "whirl goes round the way the shaft spins (x toward y); backward, against it.</p>"
-)
 
 
 # ------------------------------------------------------------------ drawing helpers
