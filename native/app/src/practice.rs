@@ -360,6 +360,14 @@ fn ask_planning(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_variability(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::variability_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Variability problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -417,6 +425,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "rotor_measurements_page" => Some((infos(crate::measurements_page::DATA), ask_measurements as AskFn)),
         "updating_page" => Some((infos(crate::updating_page::DATA), ask_updating as AskFn)),
         "planning_page" => Some((infos(crate::planning_page::DATA), ask_planning as AskFn)),
+        "variability_page" => Some((infos(crate::variability_page::DATA), ask_variability as AskFn)),
         _ => None,
     }
 }

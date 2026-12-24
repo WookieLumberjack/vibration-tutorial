@@ -60,7 +60,7 @@ fn the_pages_are_the_courses_in_order() {
         );
     }
     h.get_by_label(&place(&h));
-    // Every page of the first five groups is ported, and the sixth group's first; its second isn't yet.
+    // Every page up to the Testing group's last is ported; the Environments group's first isn't yet.
     h.get_by_label("Mass m:");
     h.get_by_label("Next").click();
     h.run();
@@ -158,6 +158,10 @@ fn the_pages_are_the_courses_in_order() {
     h.run();
     h.get_by_label("The chain under its operating force, its sensors marked");
     h.get_by_label("Mode (largest 1) against Mass");
+    h.get_by_label("Next").click();
+    h.run();
+    h.get_by_label("The bladed disk, running under its engine-order force");
+    h.get_by_label("Response / tuned against Blade");
     h.get_by_label("Next").click();
     h.run();
     h.get_by_label_contains("Not ported yet");
@@ -265,9 +269,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Testing group's fifth, Test planning.
+/// A page not ported yet: the Environments group's first, Shock & earthquakes.
 fn unported() -> String {
-    data::course()[7].pages[5].attr.clone()
+    data::course()[8].pages[0].attr.clone()
 }
 
 #[test]
@@ -448,4 +452,14 @@ fn alt_page_down_steps_the_pages_things_to_try() {
         picked.is_some_and(|v| v.starts_with("Ringing down")),
         "the first, from the prompt"
     );
+}
+
+#[test]
+fn a_title_reads_one_ampersand_not_qts_two() {
+    let titles: Vec<String> = data::course()
+        .iter()
+        .flat_map(|g| g.pages.iter().map(|p| p.title.clone()))
+        .collect();
+    assert!(titles.iter().any(|t| t == "Signals & spectra"), "{titles:?}");
+    assert!(titles.iter().all(|t| !t.contains("&&")), "{titles:?}");
 }
