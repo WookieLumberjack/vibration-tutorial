@@ -101,6 +101,7 @@ import cmath
 import dataclasses
 import importlib.util
 import math
+import types
 from dataclasses import asdict, replace
 from enum import Enum
 from pathlib import Path
@@ -9868,6 +9869,188 @@ def identification() -> dict:
     return {"about": "the Virtual modal test's identification (core/identification.py)", "cases": plain(cases)}
 
 
+class _KeyedReplay:
+    """NumPy's generators as the Virtual modal test's live run keys them, replaced by a sequence the Rust replays
+    (`tests/live_modal_test.rs`): the kth normal √2 sin(1.3 (k + o) + 0.4), the offset o 0 for an integer seed and
+    1000 + 7919 b + 104729 r for a key [seed, b, r]; a shape's normals row by row."""
+
+    def __init__(self, key) -> None:
+        if isinstance(key, (list, tuple)):
+            _, b, r = key
+            self.k = 1000 + 7919 * int(b) + 104729 * int(r)
+        else:
+            self.k = 0
+
+    def standard_normal(self, size=None):
+        if size is None:
+            self.k += 1
+            return math.sqrt(2) * math.sin(1.3 * self.k + 0.4)
+        shape = (size,) if isinstance(size, int) else tuple(size)
+        count = int(np.prod(shape))
+        k = self.k + 1 + np.arange(count)
+        self.k += count
+        return (math.sqrt(2) * np.sin(1.3 * k + 0.4)).reshape(shape)
+
+
+class _ReplayedNumpy:
+    """NumPy as the live modal test's module sees it, its generators `_KeyedReplay`s."""
+
+    def __init__(self) -> None:
+        self.random = types.SimpleNamespace(default_rng=_KeyedReplay)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(np, name)
+
+
+MODAL_FRAME = 1 / 60
+
+
+def _modal_scripts() -> dict:
+    """The live modal test's scripts: (chain, test, processing, actions); an action ("run", s), ("hit",),
+    ("system", chain), ("measurement", test) or ("processing", processing)."""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core.measurement import Estimator, Processing, Window
+    from vib_tutorial.view_models.live_modal_test import Exciter, Measurement
+
+    chain = ChainSystem(np.array([1.0, 1.5, 2.0]), np.full(3, 4000.0), np.full(3, 20.0))
+    heavier = ChainSystem(np.array([1.0, 2.5, 2.0]), np.full(3, 4000.0), np.full(3, 20.0))
+    rough = ChainSystem(np.array([1.0, 1.5, 2.0]), np.full(3, 4000.0), np.full(3, 20.0), np.array([0.0, 2.0, 0.0]), 1.3)
+    hammer = Measurement(sensors=(0, 2), block=256, averages=3)
+    noisy = Processing(window=Window.FORCE_EXPONENTIAL, estimator=Estimator.H2, force_noise=0.02, response_noise=0.05)
+    return {
+        "hammer": (
+            chain,
+            hammer,
+            Processing(),
+            [("run", 7.0), ("hit",), ("run", 13.0), ("processing", noisy), ("run", 0.5)],
+        ),
+        "random": (
+            chain,
+            Measurement(exciter=Exciter.RANDOM, block=256, averages=2, at=1),
+            Processing(window=Window.HANN),
+            [("run", 9.0), ("system", heavier), ("run", 16.0)],
+        ),
+        "burst, friction": (
+            rough,
+            Measurement(exciter=Exciter.BURST, block=256, averages=2, burst=0.4, sensors=(1,)),
+            Processing(window=Window.RECTANGULAR),
+            [
+                ("run", 6.0),
+                ("measurement", Measurement(exciter=Exciter.BURST, block=256, averages=2, sensors=(1, 2))),
+                ("run", 10.0),
+            ],
+        ),
+    }
+
+
+def _modal_state(live) -> dict:
+    """What a script's checkpoint keeps: the clock, state, blocks, record's tail, estimate and the exact FRF."""
+    e = live.estimate()
+    n = live.record.size
+    out = {
+        "t": live.t,
+        "fs": live.fs,
+        "per": live.per,
+        "z": live.z,
+        "accel": live.accel,
+        "force": live.force,
+        "blocks": [{"f": b[0], "x": b[1]} for b in live.blocks],
+        "rejected": live.rejected,
+        "filled": live.filled(),
+        "filling": live.filling(),
+        "edits": list(live.edits),
+        "record_t": live.record.t[max(0, n - 40) : n],
+        "record": live.record.y[max(0, n - 40) : n],
+        "lines": live.lines_across(),
+    }
+    if e is not None:
+        out["estimate"] = {
+            "freqs": e.freqs,
+            "H": _complex(e.H),
+            "coherence": e.coherence,
+            "f": e.f,
+            "x": e.x,
+            "window": e.response_window,
+            "count": e.count,
+        }
+        out["truth"] = _complex(live.truth(e.freqs[1::5]))
+    return out
+
+
+def live_modal_test() -> dict:
+    """`view_models/live_modal_test.py` (on `core/measurement.py`): the Virtual modal test's live run, by three
+    scripts (`_modal_scripts`: a hammer with a blow inside a block, its processing changed after; continuous random
+    with a heavier mass as it runs; burst random on a chain with friction, its sensors changed), the run's NumPy
+    draws replayed (`_KeyedReplay`); and the measurement's helpers: the windows, the impact's spectrum, the settling
+    time, the receptance's forms and the added noise."""
+    from vib_tutorial.core import measurement as me
+    from vib_tutorial.core.modal import modal_analysis
+    from vib_tutorial.view_models import live_modal_test as lm
+
+    cases: dict[str, Any] = {}
+    lm.np = _ReplayedNumpy()  # type: ignore[assignment]
+    try:
+        for name, (chain, test, processing, actions) in _modal_scripts().items():
+            live = lm.LiveModalTest(chain, test, processing, seed=3)
+            checkpoints = []
+            for action in actions:
+                kind = action[0]
+                if kind == "run":
+                    for _ in range(round(action[1] / MODAL_FRAME)):
+                        live.advance(MODAL_FRAME)
+                    checkpoints.append(_modal_state(live))
+                elif kind == "hit":
+                    live.hit()
+                elif kind == "system":
+                    live.set_system(action[1])
+                elif kind == "measurement":
+                    live.set_measurement(action[1])
+                else:
+                    live.set_processing(action[1])
+            cases[name] = {
+                "inputs": {
+                    "chain": chain,
+                    "test": test,
+                    "processing": processing,
+                    "actions": [list(a) for a in actions],
+                    "frame": MODAL_FRAME,
+                },
+                "outputs": {"checkpoints": checkpoints},
+            }
+    finally:
+        lm.np = np
+    settings = me.MeasurementSettings(fs=52.0, block=64, tip_width=0.05)
+    freqs = np.array([0.0, 1.0, 7.5, 10.0, 15.0, 30.0, 45.0])
+    system = _modal_scripts()["hammer"][0]
+    f = np.linspace(-1.0, 3.0, 9)
+    x = np.column_stack([np.sin(np.arange(9.0)), np.cos(np.arange(9.0))])
+    rng = _KeyedReplay(0)
+    nf, nx = rng.standard_normal(9), rng.standard_normal((9, 2))
+    cases["helpers"] = {
+        "inputs": {"settings": settings, "freqs": freqs, "chain": system, "f": f, "x": x, "nf": nf, "nx": nx},
+        "outputs": {
+            "windows": {
+                w.name: list(me.block_windows(settings, me.Processing(window=w, exp_end=0.1))) for w in me.Window
+            },
+            "impact": me.impact_spectrum(0.05, np.array([0.0, 5.0, 10.0, 15.0, 30.0, 50.0])),
+            "settle": me.settle_time(modal_analysis(system)),
+            "transfer": _complex(me.transfer(system, 1j * 2 * np.pi * freqs, 1)),
+            "accelerance": _complex(
+                me.from_receptance(freqs, me.transfer(system, 1j * 2 * np.pi * freqs, 1), me.Response.ACCELERATION)
+            ),
+            "back": _complex(
+                me.to_receptance(
+                    freqs[1:], me.transfer(system, 1j * 2 * np.pi * freqs[1:], 1) * 3.0, me.Response.ACCELERATION
+                )
+            ),
+            "noise": list(me.add_noise(f, x, nf, nx, me.Processing(force_noise=0.1, response_noise=0.2))),
+            "rate": lm.sample_rate(modal_analysis(system)),
+            "steps": [lm.steps_a_sample(52.0, lm.Measurement(tip=tip)) for tip in (0.05, 0.01, 0.002)],
+        },
+    }
+    return {"about": "the Virtual modal test's live run (view_models/live_modal_test.py)", "cases": plain(cases)}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -9876,6 +10059,7 @@ FIXTURES = {
     "rotor_faults": rotor_faults,
     "diagnostics": diagnostics,
     "identification": identification,
+    "live_modal_test": live_modal_test,
     "live_machine": live_machine,
     "diagnostics_views": diagnostics_views,
     "diagnostics_problems": diagnostics_problems,

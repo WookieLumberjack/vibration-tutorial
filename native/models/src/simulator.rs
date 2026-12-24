@@ -22,7 +22,7 @@ use vib_kernels::linalg::{Mat, RowsMut, expm};
 use vib_kernels::linear::LinearSteps;
 
 use crate::Result;
-use crate::chain::{ChainSystem, change_masses};
+use crate::chain::{ChainSystem, change_masses, held};
 use crate::forcing::{ForceController, ForceKind};
 use crate::stepping::MAX_STEPS;
 
@@ -59,6 +59,9 @@ impl Samples {
         self.t.is_empty()
     }
 }
+
+/// `Simulator::drive`'s states z = [x, v] after each step, and the accelerations there.
+pub type Driven = (Vec<Vec<f64>>, Vec<Vec<f64>>);
 
 pub struct Simulator {
     pub force: ForceController,
@@ -389,6 +392,68 @@ impl Simulator {
         Ok(self.friction.get_mut(&key).expect("made above"))
     }
 
+    /// Step h at a time through given force samples, with friction, for the Virtual modal test (`Simulator.drive`):
+    /// `f[k]` (N, on the force's target mass) is the force at the end of step k, the first step starting from the
+    /// force where the last call ended (`set_knot`). The force controller, the clock and the ledger are left alone.
+    /// The state z = [x, v] after each step, and the accelerations there: none on a mass held stuck, else
+    /// (pull − friction) / m.
+    pub fn drive(&mut self, f: &[f64], h: f64) -> Result<Driven> {
+        let n = self.system.n();
+        let (z0, u0) = (self.state.clone(), self.u);
+        let mut zs = vec![0.0; f.len() * 2 * n];
+        {
+            let steps = self.friction_steps()?;
+            steps.drive(
+                &z0,
+                u0,
+                f,
+                h,
+                RowsMut {
+                    data: &mut zs,
+                    rows: f.len(),
+                    cols: 2 * n,
+                },
+            )?;
+        }
+        let (_, b, b_du) = self.input();
+        let aw = input_system(&self.a, &b, b_du.as_deref());
+        let (masses, friction, stat) = (
+            self.system.masses().to_vec(),
+            self.system.friction().to_vec(),
+            self.system.static_friction(),
+        );
+        let mut states = Vec::with_capacity(f.len());
+        let mut accels = Vec::with_capacity(f.len());
+        for (k, z) in zs.chunks(2 * n).enumerate() {
+            let a: Vec<f64> = (0..n)
+                .map(|i| {
+                    // the springs', dampers' and force's pull on mass i: m_i Aw[n + i] · [z, f, 0]
+                    let pull = masses[i]
+                        * ((0..2 * n).map(|j| aw.at(n + i, j) * z[j]).sum::<f64>() + aw.at(n + i, 2 * n) * f[k]);
+                    let v = z[n + i];
+                    let way = if v != 0.0 { v.signum() } else { sign(pull) };
+                    if v == 0.0 && friction[i] > 0.0 && held(pull, stat[i]) {
+                        0.0
+                    } else {
+                        (pull - friction[i] * way) / masses[i]
+                    }
+                })
+                .collect();
+            states.push(z.to_vec());
+            accels.push(a);
+        }
+        if let (Some(z), Some(&u)) = (states.last(), f.last()) {
+            self.state = z.clone();
+            self.u = u;
+        }
+        Ok((states, accels))
+    }
+
+    /// The force the next `drive` starts from (`Simulator._u`).
+    pub fn set_knot(&mut self, u: f64) {
+        self.u = u;
+    }
+
     /// Step on by about `duration` s (at most `MAX_STEPS` steps): each step's samples and the ledger there.
     pub fn advance(&mut self, duration: f64) -> Result<Samples> {
         let h = self.step_size();
@@ -492,6 +557,17 @@ impl Simulator {
             ledger,
             ground_velocity,
         })
+    }
+}
+
+/// numpy's `sign`: 0 at 0.
+fn sign(x: f64) -> f64 {
+    if x > 0.0 {
+        1.0
+    } else if x < 0.0 {
+        -1.0
+    } else {
+        0.0
     }
 }
 
