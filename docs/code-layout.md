@@ -518,7 +518,8 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`rotor_modes.py`, `rotor_stability.py`, `rotor_presets.py`: `rotor_modes`), its stations' 1X vectors and the
   probes' phase and the 1X tracker (`rotor_sweep.py` without the staged runs: `rotor_sweep`), balancing's influence
   coefficients (`rotor_balance.py` without the steady measurement: `rotor_balance`), its time response
-  (`rotor_simulator.py`: `rotor_simulator`, on the kernels' rub and film steps), the live rotor
+  (`rotor_simulator.py`: `rotor_simulator`, on the kernels' rub and film steps, with the magnets' controllers and
+  the shaker), the active magnetic bearing (`magnetic_bearing.py`: `magnetic_bearing`), the live rotor
   (`view_models/live_rotor.py`, its sweeps and the rings' peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), the Jeffcott
   rotor page's state, views and practice problems (`course/jeffcott_trials.py`: `jeffcott_trials`,
   `jeffcott_problems`; `view_models/jeffcott.py` with the page's balancing helpers: `jeffcott`), Rotor

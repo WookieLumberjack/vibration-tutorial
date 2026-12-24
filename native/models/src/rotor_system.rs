@@ -1,5 +1,5 @@
-//! The Jeffcott rotor on flexible bearings, `core/rotor.py`'s `RotorSystem`: the rotors Rotor stability and the
-//! Jeffcott rotor page offer (`core/rotor_presets.py`). Its docstring has the model; in short, a shaft through
+//! The Jeffcott rotor on flexible bearings, `core/rotor.py`'s `RotorSystem`: the rotors Rotor stability, the
+//! Jeffcott rotor page and Bearings offer (`core/rotor_presets.py`). Its docstring has the model; in short, a shaft through
 //! bearings A (z = 0) and B (z = L) carries a rigid disk at z = a, and bends in two planes, each with four
 //! station DOFs, q = [x_A, x_D, θx, x_B, y_A, y_D, θy, y_B], then, for a shaft with mass, its modal coordinates
 //! (`n_dof`). The equations of motion are
@@ -7,8 +7,11 @@
 //!   M q'' + (C + Ω G) q' + (K + Ω H) q = f,
 //!
 //! G the disk's (and the shaft's sections') gyroscopic moment, H the skew stiffness per unit speed of the shaft's
-//! internal damping and of the bearings' and the seal's fluid swirl. A bearing is springs and dampers, or a plain
-//! journal bearing whose oil film is linearized about where its journal settles (`film_terms`). An asymmetric
+//! internal damping and of the bearings' and the seal's fluid swirl. A bearing is springs and dampers, a plain
+//! journal bearing whose oil film is linearized about where its journal settles (`film_terms`), or an active
+//! magnetic bearing (`magnetic_bearing`): its magnets' negative stiffness in K, its controllers' states after q and
+//! q' in the state (`n_states`, `state_matrix`, `static_state`) and their push in the steady responses
+//! (`support_stiffness`, `dynamic_solve`). An asymmetric
 //! shaft's stiffness turns with it (`stiffness_at`). A ring round the disk (`Stator`) is rubbed in the time
 //! response only (`stator_force`, the kernels' `rub`).
 //!
@@ -19,7 +22,7 @@
 //! doesn't depend on its elements). What turns with the shaft, the unbalance, the disk's skew and balance weights
 //! on the disk or along the shaft, is `rotating_load`'s.
 //!
-//! What the port leaves out, until a page needs it: a crack, magnetic bearings, the bow and the Morton effect.
+//! What the port leaves out, until a page needs it: a crack, the bow and the Morton effect.
 
 use std::f64::consts::PI;
 
@@ -28,6 +31,7 @@ use faer::{Mat, Side, c64};
 
 use crate::Result;
 use crate::fluid_bearing::{BearingState, JournalBearing};
+use crate::magnetic_bearing::MagneticBearing;
 
 /// The station DOFs of q, by name (a shaft with mass adds its modal coordinates after them).
 pub const XA: usize = 0;
@@ -48,7 +52,7 @@ pub const MAX_MODES: usize = 12;
 /// The closest the disk may come to a bearing, as a share of the span.
 const MIN_GAP: f64 = 1e-3;
 
-/// A bearing journal on its support: springs and dampers to ground in x and y, or an oil film (`Bearing`).
+/// A bearing journal on its support: springs and dampers to ground in x and y, an oil film or a magnet (`Bearing`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bearing {
     pub kx: f64,
@@ -64,6 +68,9 @@ pub struct Bearing {
     pub cxy: f64,
     pub cyx: f64,
     pub film: Option<JournalBearing>,
+    /// Or an active magnetic bearing: K is then its magnets' negative stiffness, its controllers' push their own
+    /// states.
+    pub magnet: Option<MagneticBearing>,
 }
 
 impl Default for Bearing {
@@ -80,6 +87,7 @@ impl Default for Bearing {
             cxy: 0.0,
             cyx: 0.0,
             film: None,
+            magnet: None,
         }
     }
 }
@@ -94,15 +102,19 @@ impl Bearing {
         self.kyx.unwrap_or(-self.kxy)
     }
 
-    /// True if the springs' cross-coupling grows with the speed (λ c ≠ 0, no film).
+    /// True if the springs' cross-coupling grows with the speed (λ c ≠ 0, and no film or magnet).
     pub fn swirling(&self) -> bool {
-        self.film.is_none() && self.swirl * self.damping() != 0.0
+        self.film.is_none() && self.magnet.is_none() && self.swirl * self.damping() != 0.0
     }
 
-    /// (K, C), each 2 × 2: the springs and dampers (none with a film).
+    /// (K, C), each 2 × 2: the springs and dampers (none with a film; a magnet's -k_m).
     pub fn springs(&self) -> ([[f64; 2]; 2], [[f64; 2]; 2]) {
         if self.film.is_some() {
             return ([[0.0; 2]; 2], [[0.0; 2]; 2]);
+        }
+        if let Some(m) = self.magnet {
+            let k = -m.negative_stiffness();
+            return ([[k, 0.0], [0.0, k]], [[0.0; 2]; 2]);
         }
         (
             [[self.kx, self.kxy], [self.k_yx(), self.ky]],
@@ -357,6 +369,14 @@ impl RotorSystem {
         }
         if self.internal_damping < 0.0 {
             return Err("the internal damping cannot be negative".into());
+        }
+        for b in [self.bearing_a, self.bearing_b] {
+            if b.film.is_some() && b.magnet.is_some() {
+                return Err("a bearing is an oil film or a magnet, not both".into());
+            }
+            if let Some(m) = b.magnet {
+                m.check()?;
+            }
         }
         if self.bearing_a.swirl.min(self.bearing_b.swirl) < 0.0 {
             return Err("the fluid swirls with the shaft: the swirl ratio cannot be negative".into());
@@ -777,6 +797,91 @@ impl RotorSystem {
         self.bearing_a.film.is_some() || self.bearing_b.film.is_some()
     }
 
+    /// True if either bearing is an active magnetic bearing.
+    pub fn magnets(&self) -> bool {
+        self.bearing_a.magnet.is_some() || self.bearing_b.magnet.is_some()
+    }
+
+    /// Each magnet's axes: (the journal's DOF in q, its bearing), x then y, A then B.
+    pub fn axes(&self) -> Vec<(usize, MagneticBearing)> {
+        let mut out = Vec::new();
+        for (j, b) in [(XA, self.bearing_a), (XB, self.bearing_b)] {
+            if let Some(m) = b.magnet {
+                out.push((j, m));
+                out.push((j + 4, m));
+            }
+        }
+        out
+    }
+
+    /// The controllers' states, after q and q' in the state: 0 without magnets.
+    pub fn n_control(&self) -> usize {
+        self.axes().iter().map(|(_, m)| m.n_states()).sum()
+    }
+
+    /// The length of the state z = [q, q', the controllers' states].
+    pub fn n_states(&self) -> usize {
+        2 * self.n_dof() + self.n_control()
+    }
+
+    /// (A_c, B_c, F_c): the controllers' x_c' = A_c x_c + B_c q, and their push on q, F_c x_c (`_control`). Each
+    /// axis's journal displacement drives its controller; its current pushes the journal back by -k_i c x_c (the
+    /// magnets' -k_m x is in K).
+    pub fn control(&self) -> (Mat<f64>, Mat<f64>, Mat<f64>) {
+        let (n, nc) = (self.n_dof(), self.n_control());
+        let (mut ac, mut bc, mut fc) = (Mat::zeros(nc, nc), Mat::zeros(nc, n), Mat::zeros(n, nc));
+        let mut k = 0;
+        for (d, m) in self.axes() {
+            let (a, b, c) = m.state_space();
+            for i in 0..b.len() {
+                for j in 0..b.len() {
+                    ac[(k + i, k + j)] = a[i][j];
+                }
+                bc[(k + i, d)] = b[i];
+                fc[(d, k + i)] = -m.current_gain() * c[i];
+            }
+            k += b.len();
+        }
+        (ac, bc, fc)
+    }
+
+    /// (D, pinned): the magnets' controlled push at s (on top of K's -k_m), -D(s) q, n_dof square; D(s) = k_i G(s)
+    /// on each axis. With integral action it is infinite at s = 0: a steady load cannot move the journal there, so
+    /// those DOFs are `pinned`, held at 0.
+    pub fn support_stiffness(&self, s: c64) -> (Mat<c64>, Vec<usize>) {
+        let n = self.n_dof();
+        let mut d = Mat::<c64>::zeros(n, n);
+        let mut pinned = Vec::new();
+        for (j, m) in self.axes() {
+            if s == c64::new(0.0, 0.0) && m.integral() {
+                pinned.push(j);
+            } else {
+                d[(j, j)] = m.current_gain() * m.gain(s);
+            }
+        }
+        (d, pinned)
+    }
+
+    /// Q from (Z + D(s)) Q = f: Z the rest of the dynamic stiffness at s, D the magnets' (`support_stiffness`).
+    pub fn dynamic_solve(&self, z: &Mat<c64>, f: &[c64], s: c64) -> Vec<c64> {
+        let n = z.nrows();
+        let mut z = z.clone();
+        let mut f = f.to_vec();
+        if self.magnets() {
+            let (d, pinned) = self.support_stiffness(s);
+            z += &d;
+            for p in pinned {
+                for j in 0..n {
+                    z[(p, j)] = c64::new(0.0, 0.0);
+                }
+                z[(p, p)] = c64::new(1.0, 0.0);
+                f[p] = c64::new(0.0, 0.0);
+            }
+        }
+        let q = z.partial_piv_lu().solve(Mat::<c64>::from_fn(n, 1, |i, _| f[i]));
+        (0..n).map(|i| q[(i, 0)]).collect()
+    }
+
     /// True if the time response takes the films' whole force (on a round shaft).
     pub fn whole_films(&self) -> bool {
         self.nonlinear_films && self.films() && !self.periodic()
@@ -900,10 +1005,16 @@ impl RotorSystem {
         k
     }
 
-    /// True if both bearings are alike in x and y and turn alike (no film, a pure turn for their cross terms).
+    /// True if both bearings are alike in x and y and turn alike (no film or magnet, a pure turn for their cross terms).
     pub fn isotropic_supports(&self) -> bool {
         [self.bearing_a, self.bearing_b].iter().all(|b| {
-            b.film.is_none() && b.kx == b.ky && b.cx == b.cy && b.cxy == 0.0 && b.cyx == 0.0 && b.k_yx() == -b.kxy
+            b.film.is_none()
+                && b.magnet.is_none()
+                && b.kx == b.ky
+                && b.cx == b.cy
+                && b.cxy == 0.0
+                && b.cyx == 0.0
+                && b.k_yx() == -b.kxy
         })
     }
 
@@ -934,7 +1045,7 @@ impl RotorSystem {
         }
     }
 
-    /// A(Ω) (2n square) for z = [q, q']: z' = A z + B u.
+    /// A(Ω) (n_states square) for z = [q, q', x_c]: z' = A z + B u.
     pub fn state_matrix(&self, omega: f64) -> Mat<f64> {
         let g = self.matrices().2;
         let k = self.stiffness(omega);
@@ -942,12 +1053,66 @@ impl RotorSystem {
         let minv = self.mass_inverse();
         let (mk, mc) = (&minv * &k, &minv * &c);
         let n = k.nrows();
-        Mat::from_fn(2 * n, 2 * n, |i, j| match (i < n, j < n) {
+        let mut a = Mat::from_fn(self.n_states(), self.n_states(), |i, j| match (i < n, j < n) {
             (true, true) => 0.0,
             (true, false) => f64::from(u8::from(j - n == i)),
-            (false, true) => -mk[(i - n, j)],
-            (false, false) => -mc[(i - n, j - n)],
+            (false, true) if i < 2 * n => -mk[(i - n, j)],
+            (false, false) if i < 2 * n && j < 2 * n => -mc[(i - n, j - n)],
+            _ => 0.0,
+        });
+        if self.magnets() {
+            let (ac, bc, fc) = self.control();
+            let mf = &minv * &fc;
+            let nc = ac.nrows();
+            for i in 0..n {
+                for j in 0..nc {
+                    a[(n + i, 2 * n + j)] = mf[(i, j)];
+                }
+            }
+            for i in 0..nc {
+                for j in 0..n {
+                    a[(2 * n + i, j)] = bc[(i, j)];
+                }
+                for j in 0..nc {
+                    a[(2 * n + i, 2 * n + j)] = ac[(i, j)];
+                }
+            }
+        }
+        a
+    }
+
+    /// B (n_states × n): the inputs u = f (n), a force or moment on each DOF.
+    pub fn input_matrix(&self) -> Mat<f64> {
+        let minv = self.mass_inverse();
+        let n = minv.nrows();
+        Mat::from_fn(self.n_states(), n, |i, j| {
+            if (n..2 * n).contains(&i) { minv[(i - n, j)] } else { 0.0 }
         })
+    }
+
+    /// The state z (n_states) where gravity alone holds the rotor still at speed Ω: A z + B f_g = 0; its q at shaft
+    /// angle `phase` on an asymmetric shaft (`static_state`). Its controllers' states hold the weight on the
+    /// magnets.
+    pub fn static_state(&self, omega: f64, phase: Option<f64>) -> Vec<f64> {
+        let ns = self.n_states();
+        if self.gravity == 0.0 {
+            return vec![0.0; ns];
+        }
+        let mut a = self.state_matrix(omega);
+        let n = self.n_dof();
+        if let Some(phi) = phase {
+            let mk = self.mass_inverse() * self.stiffness_at(omega, phi);
+            for i in 0..n {
+                for j in 0..n {
+                    a[(n + i, j)] = -mk[(i, j)];
+                }
+            }
+        }
+        let f = self.gravity_load(omega);
+        let bf = self.input_matrix() * Mat::from_fn(n, 1, |i, _| f[i]);
+        let rhs = Mat::from_fn(ns, 1, |i, _| -bf[(i, 0)]);
+        let z = a.partial_piv_lu().solve(rhs);
+        (0..ns).map(|i| z[(i, 0)]).collect()
     }
 
     /// f_g (n_dof): the journals', the disk's and the shaft's weights in -y, with films also the load p(Ω) that
@@ -976,6 +1141,12 @@ impl RotorSystem {
         if self.periodic() {
             return Ok(self.gravity_response(omega)?.0.iter().map(|q| q.re).collect());
         }
+        if self.magnets() {
+            // the magnets' push has states of their own
+            let mut z = self.static_state(omega, None);
+            z.truncate(self.n_dof());
+            return Ok(z);
+        }
         let f = self.gravity_load(omega);
         Ok(solve_real(&self.stiffness(omega), &f))
     }
@@ -985,6 +1156,11 @@ impl RotorSystem {
     pub fn rest_deflection(&self, phase: f64) -> Result<Vec<f64>> {
         if self.gravity == 0.0 || !self.periodic() {
             return self.static_deflection(0.0);
+        }
+        if self.magnets() {
+            let mut z = self.static_state(0.0, Some(phase));
+            z.truncate(self.n_dof());
+            return Ok(z);
         }
         Ok(solve_real(&self.stiffness_at(0.0, phase), &self.gravity_load(0.0)))
     }

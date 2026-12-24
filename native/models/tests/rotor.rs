@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use faer::{Mat, c64};
 use serde_json::Value;
 use vib_models::fluid_bearing::JournalBearing;
+use vib_models::magnetic_bearing::MagneticBearing;
 use vib_models::rotor_balance::{corrections, influence, influence_matrix};
 use vib_models::rotor_modes::{
     campbell, jeffcott_presets, stability_onset, stability_presets, synchronous_response, whirl_modes,
@@ -110,6 +111,22 @@ fn bearing(v: &Value) -> Bearing {
             viscosity: number(&j["viscosity"]),
             load: number(&j["load"]),
         }),
+        magnet: opt(&v["magnet"]).map(magnet),
+    }
+}
+
+/// The Python's `MagneticBearing`, from its plain form.
+fn magnet(j: &Value) -> MagneticBearing {
+    MagneticBearing {
+        gap: number(&j["gap"]),
+        bias: number(&j["bias"]),
+        area: number(&j["area"]),
+        turns: number(&j["turns"]) as u32,
+        kp: number(&j["kp"]),
+        ki: number(&j["ki"]),
+        kd: number(&j["kd"]),
+        filter_hz: number(&j["filter_hz"]),
+        amplifier_hz: number(&j["amplifier_hz"]),
     }
 }
 
@@ -1503,5 +1520,179 @@ fn the_jeffcott_pages_views_are_the_pythons() {
         run(&mut live, 90);
         read(&live, &mut log, &mut k);
         assert_eq!(k, steps.len(), "{name}: every step");
+    }
+}
+
+fn bearing_cases() -> Vec<(String, Value, Value)> {
+    fixture("bearings_model")["cases"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, c)| (k.clone(), c["inputs"].clone(), c["outputs"].clone()))
+        .collect()
+}
+
+#[test]
+fn the_magnetic_bearings_are_the_pythons() {
+    let mut seen = 0;
+    for (name, inputs, out) in bearing_cases()
+        .into_iter()
+        .filter(|(n, _, _)| n.starts_with("magnet: "))
+    {
+        let m = magnet(&inputs["magnet"]);
+        m.check().unwrap();
+        let what = |k: &str| format!("{name}: {k}");
+        for (k, v) in [
+            ("force_constant", m.force_constant()),
+            ("current_gain", m.current_gain()),
+            ("negative_stiffness", m.negative_stiffness()),
+            ("capacity", m.capacity()),
+            ("touchdown", m.touchdown()),
+        ] {
+            close(&[v], &[number(&out[k])], &what(k));
+        }
+        assert_eq!(m.n_states() as f64, number(&out["n_states"]), "{name}");
+        let (a, b, c) = m.state_space();
+        close(&a.concat(), &flat(&out["a"]), &what("a"));
+        close(&b, &flat(&out["b"]), &what("b"));
+        close(&c, &flat(&out["c"]), &what("c"));
+        let s: Vec<c64> = inputs["s"].as_array().unwrap().iter().map(complex).collect();
+        // G(0) with integral action is infinite: compared part by part (inf and NaN as they are)
+        let parts = |v: Vec<c64>| v.iter().flat_map(|c| [c.re, c.im]).collect::<Vec<f64>>();
+        let want = |k: &str| parts(out[k].as_array().unwrap().iter().map(complex).collect());
+        let gains = parts(s.iter().map(|&x| m.gain(x)).collect());
+        let stiff = parts(s.iter().map(|&x| m.dynamic_stiffness(x)).collect());
+        for (found, want, k) in [(gains, want("gain"), "gain"), (stiff, want("dynamic_stiffness"), "K_b")] {
+            for (i, (f, w)) in found.iter().zip(&want).enumerate() {
+                let same = (f.is_nan() && w.is_nan()) || f == w || (f - w).abs() <= RTOL * w.abs().max(1.0);
+                assert!(same, "{name}: {k}[{i}] {f} against {w}");
+            }
+        }
+        let (kb, cb): (Vec<f64>, Vec<f64>) = flat(&inputs["hz"]).iter().map(|&f| m.equivalent(f)).unzip();
+        close(&kb, &flat(&out["k_b"]), &what("k_b"));
+        close(&cb, &flat(&out["c_b"]), &what("c_b"));
+        let (lo, hi) = m.damped_band(1e6);
+        let band = flat(&out["damped_band"]);
+        for (f, w) in [(lo, band[0]), (hi, band[1])] {
+            assert!(
+                f == w || (f.is_nan() && w.is_nan()) || (f - w).abs() <= 1e-9 * w.abs(),
+                "{name}: band {f} against {w}"
+            );
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 5);
+}
+
+#[test]
+fn the_rotor_on_magnets_is_the_pythons() {
+    let mut seen = 0;
+    for (name, inputs, out) in bearing_cases()
+        .into_iter()
+        .filter(|(n, _, _)| !n.starts_with("magnet: ") && !n.starts_with("run: ") && n != "presets")
+    {
+        let s = system(&inputs["system"]);
+        s.check().unwrap();
+        let what = |k: &str| format!("{name}: {k}");
+        assert_eq!(s.n_control() as f64, number(&out["n_control"]), "{name}");
+        assert_eq!(s.n_states() as f64, number(&out["n_states"]), "{name}");
+        let speeds = flat(&inputs["speeds"]);
+        let a: Vec<f64> = speeds.iter().flat_map(|&w| mat(&s.state_matrix(w))).collect();
+        close(&a, &flat(&out["state_matrix"]), &what("A"));
+        close(&mat(&s.input_matrix()), &flat(&out["input_matrix"]), &what("B"));
+        let z: Vec<f64> = speeds.iter().flat_map(|&w| s.static_state(w, None)).collect();
+        close(&z, &flat(&out["static_state"]), &what("the rest state"));
+        let q: Vec<f64> = speeds.iter().flat_map(|&w| s.static_deflection(w).unwrap()).collect();
+        close(&q, &flat(&out["static_deflection"]), &what("the sag"));
+        close(
+            &s.rest_deflection(0.3).unwrap(),
+            &flat(&out["rest_deflection"]),
+            &what("at rest"),
+        );
+        for (k, (sv, want)) in [c64::new(0.0, 0.0), c64::new(0.0, 300.0)]
+            .iter()
+            .zip(out["support_stiffness"].as_array().unwrap())
+            .enumerate()
+        {
+            let (d, pinned) = s.support_stiffness(*sv);
+            let diag: Vec<c64> = (0..d.nrows()).map(|i| d[(i, i)]).collect();
+            close_c(&diag, &want["D"], &what(&format!("D {k}")));
+            let want_p: Vec<usize> = flat(&want["pinned"]).iter().map(|&p| p as usize).collect();
+            assert_eq!(pinned, want_p, "{name}: pinned {k}");
+        }
+        let r = synchronous_response(&s, &[100.0, 300.0, 600.0]).unwrap();
+        close_c(&r.concat(), &out["synchronous_response"], &what("1X"));
+        for (rpm, want) in [100.0, 1000.0, 2500.0]
+            .iter()
+            .zip(out["whirl_modes"].as_array().unwrap())
+        {
+            let found = whirl_modes(&s, rpm * 2.0 * std::f64::consts::PI / 60.0).unwrap();
+            let at = format!("{name} at {rpm} rpm");
+            modes_match(&found, want, &at);
+            let d = number(&want["drift"]);
+            assert!(
+                found.drift == d || (found.drift - d).abs() <= 1e-6 * d.abs(),
+                "{at}: drift {} against {d}",
+                found.drift
+            );
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 4);
+}
+
+#[test]
+fn the_simulator_on_magnets_and_films_with_the_shaker_is_the_pythons() {
+    use vib_models::rotor_simulator::RotorSimulator;
+    let mut seen = 0;
+    for (name, inputs, out) in bearing_cases().into_iter().filter(|(n, _, _)| n.starts_with("run: ")) {
+        let mut sim = RotorSimulator::new(system(&inputs["system"])).unwrap();
+        let every = number(&inputs["every"]) as usize;
+        let (mut t, mut q, mut omega, mut control) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for step in inputs["script"].as_array().unwrap() {
+            let x = |i: usize| number(&step[i]);
+            match step[0].as_str().unwrap() {
+                "accel" => sim.accel = x(1),
+                "target" => sim.target = x(1),
+                "hand" => (sim.hand, sim.hand_at) = (c64::new(x(1), x(2)), x(3) as usize),
+                "shake" => (sim.shake, sim.shake_hz) = (c64::new(x(1), x(2)), x(3)),
+                "system" => sim.set_system(system(&step[1])).unwrap(),
+                _ => {
+                    let r = sim.advance(x(1)).unwrap();
+                    for k in (0..r.t.len()).step_by(every) {
+                        t.push(r.t[k]);
+                        q.extend_from_slice(&r.q[k]);
+                        omega.push(r.omega[k]);
+                        if let Some(c) = &r.control {
+                            control.extend_from_slice(&c[k]);
+                        }
+                    }
+                }
+            }
+        }
+        let what = |k: &str| format!("{name}: {k}");
+        close(&t, &flat(&out["t"]), &what("t"));
+        close(&omega, &flat(&out["omega"]), &what("Ω"));
+        close(&q, &flat(&out["q"]), &what("q"));
+        close(&control, &flat(&out["control"]), &what("the controllers"));
+        close(&sim.state, &flat(&out["state"]), &what("the state"));
+        close(&[sim.step_size().unwrap()], &[number(&out["step_size"])], &what("h"));
+        seen += 1;
+    }
+    assert_eq!(seen, 2);
+}
+
+#[test]
+fn the_bearings_presets_are_the_pythons() {
+    let cases = bearing_cases();
+    let want = &cases.iter().find(|(n, _, _)| n == "presets").unwrap().2;
+    for (p, w) in vib_models::rotor_modes::bearings_presets()
+        .iter()
+        .zip(want.as_array().unwrap())
+    {
+        assert_eq!(p.name, w["name"].as_str().unwrap());
+        assert_eq!(p.top_rpm, number(&w["top_rpm"]));
+        assert_eq!(p.target_rpm, number(&w["target_rpm"]));
+        same_system(&p.system, &w["system"], p.name);
     }
 }

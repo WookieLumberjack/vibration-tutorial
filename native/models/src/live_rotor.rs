@@ -611,7 +611,7 @@ pub fn disk_forces(
     let _ = c0;
     (0..q.len())
         .map(|r| {
-            let every = sim.force(phase[r], omega[r], alpha[r], w);
+            let every = sim.force(phase[r], omega[r], alpha[r], w, None);
             let unb = s.mass_unbalance() * c64::new(omega[r] * omega[r], -alpha[r]) * c64::from_polar(1.0, phase[r]);
             let dot = |row: usize, m: &dyn Fn(usize, usize) -> f64, v: &[f64]| -> f64 {
                 v.iter().enumerate().map(|(j, x)| m(row, j) * x).sum()
