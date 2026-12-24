@@ -13502,9 +13502,6 @@ def duffing() -> dict:
         for _ in range(8):
             s = sim.advance(0.5)
             cycles += s.cycles
-        if p.name.startswith("Escape"):
-            while not sim.escaped and sim.t < 200.0:
-                sim.advance(5.0)
         runs[p.name] = plain(
             {
                 "t": sim.t,
@@ -13522,6 +13519,11 @@ def duffing() -> dict:
                 "legs": [c.leg for c in cycles],
             }
         )
+        if p.name.startswith("Escape"):
+            # it parts from the saddle by round-off near 100 s, so only whether it escaped and roughly when
+            while not sim.escaped and sim.t < 200.0:
+                sim.advance(5.0)
+            runs[p.name]["escaped_in"] = [sim.escaped, 90.0 < sim.t < 130.0]
     start = du.DuffingSimulator(du.Duffing(), du.Drive(freq_hz=4.0))
     start.drive.phase = 1.1
     start.start_on(0.03)

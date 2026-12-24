@@ -265,16 +265,6 @@ fn every_preset_runs_as_the_python() {
             last = Some(s);
         }
         let name = p.name;
-        if name.starts_with("Escape") {
-            // run on to the runaway: the two agree to 1e-12 until the mass nears the hilltop, where the time it
-            // lingers by the saddle grows as the log of how near, so only the escape and about when are compared
-            while !sim.escaped && sim.t < 200.0 {
-                sim.advance(5.0);
-            }
-            assert!(sim.escaped, "{name}: escaped");
-            close(&format!("{name}: escaped at"), &[sim.t], &w["t"], 5e-4);
-            continue;
-        }
         // Ueda's is chaotic: its 4 s are compared looser
         let rtol = if name.starts_with("Chaos") { 1e-5 } else { RUN };
         assert_eq!(sim.escaped, w["escaped"].as_bool().unwrap(), "{name}: escaped");
@@ -320,6 +310,16 @@ fn every_preset_runs_as_the_python() {
         }
         let legs: Vec<Leg> = w["legs"].as_array().unwrap().iter().map(leg).collect();
         assert_eq!(cycles.iter().map(|c| c.leg).collect::<Vec<_>>(), legs, "{name}: legs");
+        if name.starts_with("Escape") {
+            // run on to the runaway: the two agree to 1e-12 until the mass nears the hilltop, where the time it
+            // lingers by the saddle grows as the log of how near (round-off decides it, even between BLAS kernels),
+            // so only that it escaped, and about when, are compared
+            while !sim.escaped && sim.t < 200.0 {
+                sim.advance(5.0);
+            }
+            let want: Vec<bool> = w["escaped_in"].as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect();
+            assert_eq!(vec![sim.escaped, 90.0 < sim.t && sim.t < 130.0], want, "{name}: escaped, and about when");
+        }
     }
 }
 
