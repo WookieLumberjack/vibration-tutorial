@@ -308,27 +308,27 @@ impl LiveMachine {
         (r.t[i..].to_vec(), r.rows[i..].iter().map(|row| row[0]).collect())
     }
 
-    fn signal(&self) -> Option<Vec<f64>> {
+    fn block(&self) -> Option<Vec<f64>> {
         let (_, x) = self.recent(SIGNAL_S);
         (x.len() >= BLOCK).then_some(x)
     }
 
     /// The casing's amplitude spectrum (flat-top, averaged), once a block has filled since the change.
     pub fn spectrum(&self) -> Option<Spectrum> {
-        dg::amplitude_spectrum(&self.signal()?, FS, BLOCK)
+        dg::amplitude_spectrum(&self.block()?, FS, BLOCK)
     }
 
     pub fn envelope_spectrum(&self, band: (f64, f64)) -> Option<Spectrum> {
-        dg::envelope_spectrum(&self.signal()?, FS, band, BLOCK)
+        dg::envelope_spectrum(&self.block()?, FS, band, BLOCK)
     }
 
     pub fn cepstrum(&self) -> Option<(Vec<f64>, Vec<f64>)> {
-        dg::cepstrum(&self.signal()?, FS, BLOCK)
+        dg::cepstrum(&self.block()?, FS, BLOCK)
     }
 
     /// The record's kurtosis (3 for noise), or its band's; NaN with too little of it.
     pub fn kurtosis(&self, band: Option<(f64, f64)>) -> f64 {
-        match (self.signal(), band) {
+        match (self.block(), band) {
             (None, _) => f64::NAN,
             (Some(x), None) => dg::kurtosis(&x),
             (Some(x), Some(b)) => dg::kurtosis(&dg::band_pass(&x, FS, b)),
@@ -347,6 +347,16 @@ impl LiveMachine {
             speed: column(2),
             fs: RUN_FS,
         }
+    }
+
+    /// The casing's record: a row a sample, (acceleration, the shaft's angle, its speed in Hz).
+    pub fn signal(&self) -> &RotorRecord<[f64; 3]> {
+        &self.watch.signal
+    }
+
+    /// When the run-up's record began (s; 0: none yet).
+    pub fn run_from(&self) -> f64 {
+        self.watch.run_from
     }
 
     /// The bearing defect's latest impacts (s).

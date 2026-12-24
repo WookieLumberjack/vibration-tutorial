@@ -1240,6 +1240,109 @@ def live_machine() -> dict:
     return cases
 
 
+DIAG_FRAMES = 180  # frames each trial runs before its panels are read
+
+
+def _diag_map(m) -> Any:
+    """A map image, every 4th row and 8th column of it."""
+    return None if m is None else {"rpm": plain(m.rpm), "axis": plain(m.axis), "db": plain(m.db[::4, ::8])}
+
+
+def _diag_panels(m, trial) -> dict:
+    """Every panel of the Machinery diagnostics page on the machine as it is now, thinned."""
+    from vib_tutorial.view_models import diagnostics as dv
+
+    def body(b) -> dict:
+        return {
+            "numbers": plain(
+                [b.pinion, b.wheel, b.cage, b.flash, b.knock, b.acceleration, *b.whirl, b.crack_open, b.hot]
+            ),
+            "defect": b.defect,
+            "counts": [b.teeth, b.wheel_teeth, b.balls],
+        }
+
+    st = dv.strip(m)
+    ru = dv.run_up(m)
+    sh = dv.shaft(m)
+    gears = {}
+    for view in range(3):
+        g = dv.gear_bearing(m, trial.band(), view)
+        gears[str(view)] = {
+            "ready": g.ready,
+            "freqs": [len(g.freqs), *plain(g.freqs[:1])],
+            "amplitude": plain(g.amplitude[::5]),
+            "mesh": plain(g.mesh),
+            "side": plain([*g.side_f, *g.side_a]),
+            "cepstrum": [len(g.quefrency), *plain(g.cepstrum[::5])],
+            "rahmonics": plain(g.rahmonics),
+            "mesh_period": g.mesh_period,
+            "env": plain([*g.env_f[::3], *g.env_a[::3]]),
+            "lines": plain([*g.defect_lines, *g.env_side_f, *g.env_side_a]),
+            "kurtosis": g.kurtosis,
+            "note": g.note,
+        }
+    return {
+        "body": body(dv.body(m)),
+        "body then": body(dv.body(m, m.t - 0.1)),
+        "strip": [len(st.t), *plain(st.x[::20])],
+        "run_up": {
+            "frequency": _diag_map(ru.frequency),
+            "order": _diag_map(ru.order),
+            "tracks": plain([*ru.rpm, *ru.one, *ru.two]),
+            "steady": plain([*ru.steady_rpm[::10], *ru.steady_one[::10], *ru.steady_two[::10]]),
+            "mode_hz": ru.mode_hz,
+            "note": ru.note,
+        },
+        "gear": gears,
+        "shaft": {
+            "orbit": plain([*sh.orbit_x[::5], *sh.orbit_y[::5]]),
+            "trend": plain([*sh.trend_re, *sh.trend_im]),
+            "orders": plain([*sh.rpm, *sh.orders[0], *sh.orders[1], *sh.orders[2]]),
+            "note": sh.note,
+        },
+        "readout": dv.readout(m),
+    }
+
+
+def diagnostics_views() -> dict:
+    """`view_models/diagnostics.py`: each trial started as the page starts it (`DIAG_FRAMES` frames, its casing's
+    draws replayed), every panel then."""
+    from vib_tutorial.course import diagnostics_trials as dt
+    from vib_tutorial.view_models.live_machine import LiveMachine
+
+    cases = {}
+    for trial in dt.TRIALS:
+        m = LiveMachine(trial.shaft, trial.casing())
+        m.trip = dt.TRIP
+        m.set_ramp(dt.RAMP)
+        m.start(rpm=trial.rpm)
+        m.stepper.rng = _Replay()  # type: ignore[assignment]
+        m.stepper._next = m.stepper.rng.uniform(0.0, 1.0)
+        if trial.run:
+            m.queue_run_up(trial.run_to, trial.run_s)
+        for _ in range(DIAG_FRAMES):
+            m.advance(1 / 60)
+        cases[trial.name] = {
+            "inputs": {"trial": plain(replace(trial, predict=None)), "frames": DIAG_FRAMES},
+            "outputs": {"t": m.t, **_diag_panels(m, trial)},
+        }
+    return {
+        "about": "the Machinery diagnostics page's views (view_models/diagnostics.py) on its live machine",
+        "cases": cases,
+    }
+
+
+def diagnostics_problems() -> dict:
+    """The Machinery diagnostics page's practice problems (`course/diagnostics_trials.PROBLEMS`)."""
+    from vib_tutorial.course.diagnostics_trials import PROBLEMS, DiagnosticsTrial
+
+    cases = _problems(PROBLEMS, lambda setup: DiagnosticsTrial(**setup))
+    return {
+        "about": "the Machinery diagnostics page's practice problems (course/diagnostics_trials.PROBLEMS)",
+        "cases": cases,
+    }
+
+
 def _magnets() -> dict:
     """Magnetic bearings: the page's, without its integral or its derivative, too weak for its magnets, and a wider
     gap at a higher bias."""
@@ -9684,6 +9787,8 @@ FIXTURES = {
     "rotor_faults": rotor_faults,
     "diagnostics": diagnostics,
     "live_machine": live_machine,
+    "diagnostics_views": diagnostics_views,
+    "diagnostics_problems": diagnostics_problems,
     "jeffcott_model": jeffcott_model,
     "jeffcott_live": jeffcott_live,
     "jeffcott_views": jeffcott_views,

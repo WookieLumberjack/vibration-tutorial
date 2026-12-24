@@ -466,6 +466,34 @@ fn train_plain(t: &DriveTrain) -> Value {
     json!({"discs": discs, "links": links, "excitation": excitation})
 }
 
+fn diagnostics_plain(t: &vib_models::diagnostics_trials::DiagnosticsTrial) -> Value {
+    use vib_models::diagnostics::{BearingFault, GearFault};
+    use vib_models::live_machine::ShaftFault;
+    let gear = match t.gear {
+        GearFault::None => "NONE",
+        GearFault::Eccentric => "ECCENTRIC",
+        GearFault::Crack => "CRACK",
+    };
+    let bearing = match t.bearing {
+        BearingFault::None => "NONE",
+        BearingFault::Outer => "OUTER",
+        BearingFault::Inner => "INNER",
+        BearingFault::Ball => "BALL",
+    };
+    let shaft = match t.shaft {
+        ShaftFault::None => "NONE",
+        ShaftFault::Crack => "CRACK",
+        ShaftFault::Rub => "RUB",
+        ShaftFault::Morton => "MORTON",
+    };
+    json!({
+        "name": t.name, "note": t.note, "rpm": t.rpm, "teeth": t.teeth, "gear": gear, "bearing": bearing,
+        "shaft": shaft, "noise": t.noise, "run_to": t.run_to, "run_s": t.run_s, "run": t.run, "low": t.low,
+        "high": t.high, "resonance": t.resonance, "mode": t.mode, "tab": t.tab, "view": t.view,
+        "playback": t.playback, "predict": Value::Null,
+    })
+}
+
 fn torsional_plain(t: &TorsionalState) -> Value {
     let motor = match t.motor {
         vib_models::torsional_startup::MotorKind::Drive => "DRIVE",
@@ -664,6 +692,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "builder_problems",
         builder_plain,
     );
+    asks_and_marks(
+        &vib_models::diagnostics_problems::PROBLEMS,
+        "diagnostics_problems",
+        diagnostics_plain,
+    );
 }
 
 #[test]
@@ -692,6 +725,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::jeffcott_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::bearings_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::rotor_builder_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::diagnostics_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
