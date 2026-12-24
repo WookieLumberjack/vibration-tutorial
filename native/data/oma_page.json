@@ -1,0 +1,430 @@
+{
+  "about": "Operational modal analysis's Things to try, tips and practice problems' names (course/oma_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "A short record",
+      "note": "Ten minutes instead of an hour: four blocks to average, so s₁ is rough and EFDD's damping scatters from record to record (mode 1's comes out about half the exact one on the first). Press <i>Record again</i> a few times and watch the Modes tab.",
+      "forces": 0,
+      "colour": "WHITE",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 1.0,
+      "sensors": [],
+      "duration": 600.0,
+      "block": 4096,
+      "noise": 2.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 1,
+      "machine": "",
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Short blocks",
+      "note": "Blocks of 512 samples, an eighth as long: smooth spectra but lines eight times coarser, and the Hann window's leakage widens every peak: mode 1's damping comes out nearly twice the exact one.",
+      "forces": 0,
+      "colour": "WHITE",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 1.0,
+      "sensors": [],
+      "duration": 3600.0,
+      "block": 512,
+      "noise": 2.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 1,
+      "machine": "",
+      "predict": {
+        "prompt": "Blocks an eighth as long: smoother spectra, coarser lines. What happens to mode 1's damping?",
+        "choices": [
+          "It comes out right, only noisier",
+          "It comes out too low",
+          "It comes out too high"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Short blocks do lower the scatter, but they bias the estimate: the coarse lines and leakage widen the peak, raising ζ.",
+          "Coarse lines and the Hann window's leakage widen the peak, and a wide peak reads as more damping.",
+          ""
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Forces at m3 only",
+      "note": "On the uniform chain m3 sits on a node of mode 2: the forces do no work on it, so it isn't excited and s₁ has no peak there. Neither method finds it.",
+      "forces": 3,
+      "colour": "WHITE",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 1.0,
+      "sensors": [],
+      "duration": 3600.0,
+      "block": 4096,
+      "noise": 2.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 0,
+      "machine": "",
+      "predict": {
+        "prompt": "The ambient forces on m3 alone, which sits on a node of mode 2. What does FDD find of mode 2?",
+        "choices": [
+          "It, as usual",
+          "It, with too much damping",
+          "It, twice over",
+          "Nothing: it isn't excited"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "OMA finds only the modes the ambient forces excite, and a force at a node excites none of that mode.",
+          "A force at the node does no work on the mode: it isn't excited at all, so there's no peak to fit.",
+          "A force at its node doesn't excite mode 2 at all, so there's nothing to find, let alone twice.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Colored forces",
+      "note": "Forces low-passed at 1.6 Hz, just above mode 1: the higher modes are barely driven, and the top of the band sinks into the sensors' noise. EFDD loses mode 4 and takes a bump of noise near the band's edge for a mode (an extra, with next to no damping); SSI, fitting the correlations, still finds all four.",
+      "forces": 0,
+      "colour": "LOW_PASS",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 1.0,
+      "sensors": [],
+      "duration": 3600.0,
+      "block": 4096,
+      "noise": 2.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 1,
+      "machine": "",
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Noisy sensors",
+      "note": "Noise at twice each channel's RMS fills the troughs between the peaks: modes 3 and 4's bells drown in it, and EFDD's damping for them comes out a hundred times too low. SSI's, from the correlations the noise barely touches past zero lag, holds.",
+      "forces": 0,
+      "colour": "WHITE",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 1.0,
+      "sensors": [],
+      "duration": 3600.0,
+      "block": 4096,
+      "noise": 200.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 1,
+      "machine": "",
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "SSI on close, damped modes",
+      "note": "On the uniform chain modes 3 and 4 are close and heavily damped: their bells overlap and cut each other short, and EFDD's damping for mode 4 comes out less than half the exact one. SSI fits every mode at once, and gets it within a few percent. Its poles are on the Stabilization tab.",
+      "forces": 0,
+      "colour": "WHITE",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 1.0,
+      "sensors": [],
+      "duration": 3600.0,
+      "block": 4096,
+      "noise": 2.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 1,
+      "machine": "",
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "A machine running",
+      "note": "A sine force on m1 halfway between modes 1 and 2: a sharp peak with almost no damping, like a lightly damped mode. Its filtered response has a kurtosis of about 1.5, a sine's, so it is crossed out.",
+      "forces": 0,
+      "colour": "WHITE",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 1.0,
+      "sensors": [],
+      "duration": 3600.0,
+      "block": 4096,
+      "noise": 2.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 0,
+      "machine": "between",
+      "predict": {
+        "prompt": "A machine on m1, a sine between the chain's first two modes. What does FDD make of it?",
+        "choices": [
+          "It shifts the modes beside it",
+          "A broad bump",
+          "Nothing: a sine isn't random",
+          "A sharp, nearly undamped peak, like a mode"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "A sine is a force, not part of the structure: it adds its own peak and leaves the modes where they were.",
+          "A sine is a single frequency: in s₁ it's a sharp peak, narrower than any mode's.",
+          "FDD sees the spectrum, and a sine puts all its power into one line: a sharp peak, like a lightly damped mode.",
+          ""
+        ],
+        "order": [
+          0,
+          3,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "A machine near a mode",
+      "note": "The sine 2 % above mode 2, three times as strong: FDD's peak there is the sine's (crossed out, kurtosis near 1.5), and mode 2 hides under it. SSI fits mode 2 beside the sine.",
+      "forces": 0,
+      "colour": "WHITE",
+      "corner": 1.6,
+      "machine_hz": 0.0,
+      "machine_force": 3.0,
+      "sensors": [],
+      "duration": 3600.0,
+      "block": 4096,
+      "noise": 2.0,
+      "mode": 1,
+      "speed": 100.0,
+      "tab": 1,
+      "machine": "near",
+      "predict": null
+    }
+  ],
+  "tips": {
+    "forces": "<p>Where the ambient forces act: independent random forces on every mass (wind, traffic, people: what OMA assumes), or on one mass only. A mode with a node there isn't excited, and no method finds it. Nobody measures them: they're drawn on the picked mass, never recorded.</p>",
+    "colour": "<p>The forces' spectrum. OMA assumes it is flat (white) over the modes, so the responses' spectra are the structure's. Low-passed at the corner, the modes above it are barely driven and sink toward the sensors' noise.</p>",
+    "machine": "<p>A machine running on m1: a sine force at this frequency (0: none) and amplitude (each random force is 1 N RMS). Its response is a sharp peak, a pole with next to no damping: it looks like a lightly damped mode. A peak whose filtered response has a kurtosis near 1.5 (a sine's; a mode's random response has 3) is crossed out as a harmonic.</p>",
+    "sensors": "<p>The masses with an accelerometer: the responses recorded, and the points each mode shape is known at. Changing them records again.</p>",
+    "duration": "<p>How long the structure is recorded, once it has settled. OMA needs long records, a thousand periods of the slowest mode or more: the input is unknown and random, and only averaging many blocks makes the spectra smooth. A longer record only goes on; a shorter one stops.</p>",
+    "block": "<p>Samples per block in Welch's averaging: the lines are f<sub>s</sub>/N<sub>b</sub> apart. A long block resolves narrow peaks and leaks less, so the damping comes out right; a short one gives more blocks to average, so the spectra are smoother. Reprocesses the record.</p>",
+    "noise": "<p>Random noise on each sensor, a percentage of its channel's RMS. It fills the troughs between the peaks, and the weakest modes sink into it. Reprocesses the record.</p>",
+    "element": "<p>The element whose mass, spring and damper the boxes show, and whose mass's forces are drawn. Click a mass, spring or damper on the chain to pick it, or drag its handle there: the chain carries on from where it is, and the record starts again.</p>",
+    "element_m": "<p>The picked mass, changed as the chain runs: a heavier one keeps its momentum.</p>",
+    "element_k": "<p>The picked spring (spring 1 to the base), changed as the chain runs: its stretch is kept.</p>",
+    "element_c": "<p>The picked damper, changed as the chain runs.</p>",
+    "mode": "<p>The peak whose EFDD fit is drawn, counted up from the lowest.</p>",
+    "chain": "<p>The chain, shaken by forces nobody measures; the squares are the accelerometers. The arrow is the force on the picked mass. Click an element to pick it; drag a mass's, spring's or damper's handle to change it as it runs.</p>",
+    "forces_plot": "<p>The forces on the picked mass now, a row each: the spring and the damper below it and above, the ambient force (drawn here, never measured) and, on m1, the machine's. The dashed row is their sum, m·ẍ.</p>",
+    "strip_plot": "<p>Each accelerometer's signal as the chain runs: all OMA has. It looks like noise; the modes are in its spectra. A dashed line marks a change.</p>",
+    "spectrum_plot": "<p>The singular values of the responses' cross-spectral matrix at each line, averaged over the blocks in so far: s₁ bold, the rest gray. Near a mode the matrix is that mode's alone, so s₁ peaks at every mode and the rest stay low. Dotted lines: the exact natural frequencies. The shaded bells are each mode's lines for EFDD; a crossed peak is a harmonic. Click near a peak to add or drop it.</p>",
+    "modes_table": "<p>Each exact mode as EFDD (from s₁'s bells) and SSI-cov (from the responses' correlations) find it, colored by the error: green within 0.5 % in f<sub>n</sub> and 10 % in ζ, amber 2 % and 30 %. Hover for the errors and the MAC.</p>",
+    "efdd_plot": "<p>The picked peak's bell (the lines round it whose first singular vector looks like the peak's), and its autocorrelation, the bell taken back to the time domain: a decaying cosine. The circled extremes give the decay (dashed), the zero crossings the frequency.</p>",
+    "stabilization_plot": "<p>SSI's poles at every model order, over s₁ (gray). Physical modes stay put as the order rises and form columns; noise poles scatter. The poles used are ringed. <b>Click</b> a pole to use it or drop it.</p>"
+  },
+  "problems": [
+    {
+      "key": "line-spacing",
+      "title": "FDD's lines",
+      "hint": "See <a href=\"page:oma_page#fdd\">Frequency domain decomposition</a>.",
+      "figure": ""
+    },
+    {
+      "key": "blocks",
+      "title": "Welch's averages",
+      "hint": "See <a href=\"page:oma_page#fdd\">Frequency domain decomposition</a>.",
+      "figure": ""
+    },
+    {
+      "key": "record-length",
+      "title": "How long a record",
+      "hint": "See <a href=\"page:oma_page#limits\">What OMA can't do</a>.",
+      "figure": ""
+    },
+    {
+      "key": "line-error",
+      "title": "A frequency to the line",
+      "hint": "See <a href=\"page:oma_page#fdd\">Frequency domain decomposition</a>.",
+      "figure": ""
+    },
+    {
+      "key": "efdd-damping",
+      "title": "Damping from the bell",
+      "hint": "See <a href=\"page:oma_page#fdd\">Frequency domain decomposition</a>.",
+      "figure": ""
+    },
+    {
+      "key": "kurtosis",
+      "title": "A sine in the noise",
+      "hint": "See <a href=\"page:oma_page#harmonics\">Harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "node",
+      "title": "Predict: forces at a node",
+      "hint": "See <a href=\"page:oma_page#oma\">Operational modal analysis</a>.",
+      "figure": ""
+    },
+    {
+      "key": "short-blocks",
+      "title": "Predict: short blocks",
+      "hint": "See <a href=\"page:oma_page#limits\">What OMA can't do</a>.",
+      "figure": ""
+    },
+    {
+      "key": "machine",
+      "title": "Predict: a machine running",
+      "hint": "See <a href=\"page:oma_page#harmonics\">Harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "harmonic-block",
+      "title": "Predict: a longer block",
+      "hint": "See <a href=\"page:oma_page#harmonics\">Harmonics</a>.",
+      "figure": ""
+    },
+    {
+      "key": "acquisition-spec",
+      "title": "Spec: a record and a block",
+      "hint": "See <a href=\"page:oma_page#limits\">What OMA can't do</a>.",
+      "figure": ""
+    }
+  ]
+}

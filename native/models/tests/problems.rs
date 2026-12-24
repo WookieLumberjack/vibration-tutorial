@@ -528,6 +528,21 @@ fn modal_test_plain(t: &vib_models::modal_test_trials::ModalTestState) -> Value 
     })
 }
 
+fn oma_plain(t: &vib_models::oma_trials::OmaState) -> Value {
+    use vib_models::oma::Colour;
+    let colour = match t.colour {
+        Colour::White => "WHITE",
+        Colour::LowPass => "LOW_PASS",
+    };
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "name": t.name, "note": t.note,
+        "forces": t.forces, "colour": colour, "corner": t.corner, "machine_hz": t.machine_hz,
+        "machine_force": t.machine_force, "sensors": t.sensors, "duration": t.duration, "block": t.block,
+        "noise": t.noise, "mode": t.mode, "speed": t.speed, "tab": t.tab, "machine": t.machine,
+        "predict": Value::Null,
+    })
+}
+
 fn torsional_plain(t: &TorsionalState) -> Value {
     let motor = match t.motor {
         vib_models::torsional_startup::MotorKind::Drive => "DRIVE",
@@ -736,6 +751,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "modal_test_problems",
         modal_test_plain,
     );
+    asks_and_marks(&vib_models::oma_problems::PROBLEMS, "oma_problems", oma_plain);
 }
 
 #[test]
@@ -766,6 +782,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::rotor_builder_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::diagnostics_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::modal_test_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::oma_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

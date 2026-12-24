@@ -536,6 +536,27 @@ def test_page() -> dict[str, Any]:
     }
 
 
+def oma_page() -> dict[str, Any]:
+    from . import oma_trials as ot
+
+    return {
+        "about": "Operational modal analysis's Things to try, tips and practice problems' names "
+        "(course/oma_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in ot.TRIALS],
+        "tips": ot.TIPS
+        | {
+            "chain": ot.CHAIN_TIP,
+            "forces_plot": ot.FORCES_TIP,
+            "strip_plot": ot.STRIP_TIP,
+            "spectrum_plot": ot.SV_TIP,
+            "modes_table": ot.MODES_TIP,
+            "efdd_plot": ot.EFDD_TIP,
+            "stabilization_plot": ot.STAB_TIP,
+        },
+        "problems": [_problem(p) for p in ot.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "rotor_page.json": rotor_page,
@@ -563,6 +584,7 @@ PORTED = {
     "torsional_page.json": torsional_page,
     "diagnostics_page.json": diagnostics_page,
     "test_page.json": test_page,
+    "oma_page.json": oma_page,
 }  # the pages the port runs, by file
 
 
