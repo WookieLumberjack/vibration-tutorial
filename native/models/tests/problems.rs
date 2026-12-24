@@ -144,6 +144,22 @@ fn jeffcott_plain(t: &vib_models::jeffcott_trials::JeffcottTrial) -> Value {
     })
 }
 
+fn bearings_plain(t: &vib_models::bearings_trials::BearingsTrial) -> Value {
+    assert!(
+        t.rotor.is_none(),
+        "a problem's setup is a preset and what's changed on it"
+    );
+    json!({
+        "preset": t.preset, "length": t.length, "diameter": t.diameter, "position": t.position,
+        "disc_mass": t.disc_mass, "internal_damping": t.internal_damping, "kx": t.kx, "ky": t.ky, "cx": t.cx,
+        "target_rpm": t.target_rpm, "top_rpm": t.top_rpm, "name": t.name, "note": t.note,
+        "bearing_length": t.bearing_length, "bearing_diameter": t.bearing_diameter, "clearance": t.clearance,
+        "viscosity": t.viscosity, "kp": t.kp, "ki": t.ki, "kd": t.kd, "bias": t.bias,
+        "amplifier_hz": t.amplifier_hz, "element": t.element, "tab": t.tab, "theory": t.theory,
+        "shaking": t.shaking, "shake_hz": t.shake_hz, "playback": t.playback, "ramp": t.ramp,
+    })
+}
+
 fn pendulum_plain(t: &PendulumTrial) -> Value {
     let kind = match t.kind {
         Kind::Simple => "SIMPLE",
@@ -629,6 +645,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "jeffcott_problems",
         jeffcott_plain,
     );
+    asks_and_marks(
+        &vib_models::bearings_problems::PROBLEMS,
+        "bearings_problems",
+        bearings_plain,
+    );
 }
 
 #[test]
@@ -655,6 +676,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::gyroscope_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::torsional_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::jeffcott_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::bearings_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
