@@ -673,6 +673,29 @@ def quarter_car_page() -> dict[str, Any]:
     }
 
 
+def acoustics_page() -> dict[str, Any]:
+    from . import acoustics_trials as at
+
+    return {
+        "about": "Vibro-acoustics' Things to try, tips and practice problems' names (course/acoustics_trials.py), for "
+        "the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in at.TRIALS],
+        "tips": at.TIPS
+        | {
+            "panel": at.PANEL_TIP,
+            "slice": at.SLICE_TIP,
+            "forces_plot": at.FORCES_TIP,
+            "trace_plot": at.TRACE_TIP,
+            "sigma_plot": at.SIGMA_TIP,
+            "waves_plot": at.WAVES_TIP,
+            "tl_plot": at.TL_TIP,
+            "eta_plot": at.ETA_TIP,
+            "power_plot": at.POWER_TIP,
+        },
+        "problems": [_problem(p) for p in at.PROBLEMS],
+    }
+
+
 def fatigue_page() -> dict[str, Any]:
     from . import fatigue_trials as ft
 
@@ -763,6 +786,7 @@ PORTED = {
     "shock_page.json": shock_page,
     "quarter_car_page.json": quarter_car_page,
     "fatigue_page.json": fatigue_page,
+    "acoustics_page.json": acoustics_page,
 }  # the pages the port runs, by file
 
 

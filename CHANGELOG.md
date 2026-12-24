@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Vibro-acoustics**: during a sweep, the slice's sound was labeled with the next band's frequency, and its axes
+  worked out for it, rather than the band it landed at. The measured velocity's axis now reads its unit right (mm/s
+  or µm/s, where it read "mmm/s").
 - **Random vibration** and **Fatigue**: the random shaking is drawn with the egui app's generator, so both apps shake
   the same for a seed. Fatigue's minute on the opening bracket now counts 4620 cycles, a damage of 0.00307 and a life
   of 5.43 hours, 10 % short of Dirlik's 6.01; the notes say a minute's count is one sample, and another seed reads

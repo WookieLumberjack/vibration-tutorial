@@ -1893,3 +1893,57 @@ base with the egui app's generator (`core/xoshiro.py`, #871), so a seed gives th
 - The Ranges plots' names left out "(per MPa)", and the Damage tab's legend left out the counted series before a
   cycle was counted.
 - The side panes were wider than the Python's, which squeezed the bracket's free body.
+
+## Vibro-acoustics (`acoustics_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and four Things to try (A shaker on a steel
+panel, A corner mode, The mass law, Coincidence at an angle), on all 4 tabs, in Light, and in Dark for the first two.
+Past the names listed below, the texts match: the readout's wording and numbers, the free body's sizes, the slice's
+caption, the Radiation, Transmission and SEA tabs' notes, every axis. The panel's deflection with its nodal lines and
+the shaker, its free body, the slice with the landed sound, the panel's section and the incoming wave, the velocity
+settling with each change marked, σ against Maidanik's and the infinite plate's with the wavenumbers, the TL against the
+mass law, the infinite panel and field incidence, and the loss factors and powers against SEA's match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The drive: Drive (a shaker or sound), Frequency, Sound's angle, Shaker at x and y (each on only for its drive), as it runs, the change marked | the same (`acoustics_trials::configure`) | ported |
+| Sweep (a stepped sweep through the third octaves, a point landing at each; the reader's frequency stops it), Clear points | the same (`recorder::Sweep`) | ported |
+| The panel: Thickness, Material, Loss factor η, as it runs | the same | ported |
+| The shaker dragged on the panel, kept in from the edges | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (3 s of the page's clock past a touch) | the same | ported |
+| Start, Reset (back to rest, the points kept); Speed (in drive periods), the clock | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Radiation: σ landed now and earlier against Maidanik's and the infinite plate's, f<sub>c</sub> and the drive marked; the wavenumbers; the note | the same (`acoustics_views::radiation_view`) | ported |
+| Transmission: the TL landed now and earlier against the mass law, the infinite panel at the angle and field incidence, the angle's coincidence marked; the note | the same (`transmission_view`) | ported |
+| SEA: η<sub>rad</sub> against ρcσ/ωm″ and η; the shaker's power in and the sound out against SEA's; the note | the same (`sea_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (3 mm steel, the shaker at 500 Hz) | the same | ported |
+| Practice: twelve problems, one of them a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the
+  slice, not in the run bar. The Python's Challenge box is the egui shell's Practice.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The legends' names** with a subscript (k<sub>b</sub>, η<sub>rad</sub>) read k_b and η_rad: egui's legends are
+  plain text. The legends sit in the corner with least data under them, as on the other pages.
+- **The slice's sound** shows in the egui app as soon as a test's step lands its point; the Python's works it out off
+  the GUI thread, so its shot can catch it still "Updating…", the slice captioned "The sound lands with the first
+  point."
+
+### Found by the check, fixed
+
+- The Python labeled a sweep's slice with the next band's frequency and worked its axes out for it: the slicer's
+  request read a variable the sweep then rebound (`gui/vibroacoustics.py`'s `_measure`). Fixed there, and a check
+  added to `tests/test_acoustics_page.py`.
+- The Python's velocity axis read "mmm/s" and "µmm/s", pyqtgraph's prefix on a unit that had one: both apps now plot
+  it in m/s, prefixed.
+- The free body was drawn in rows: it's now the Python's columns (`drawn::free_body_columns`).
+- The Sweep button takes the Python's action color, filled while it sweeps.

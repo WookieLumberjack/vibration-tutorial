@@ -654,13 +654,19 @@ impl LiveAcoustics {
     /// The pressure across the panel's middle on the room's side (rows out from the panel, `slice_axes`), from the
     /// modes' phasors `x` at the drive's frequency, or the last point's at its own (None).
     pub fn slice(&self, x: Option<&[c64]>) -> Vec<Vec<c64>> {
+        self.slice_job(x)()
+    }
+
+    /// `slice(x)` as a job owning what it reads, for a worker thread (0.04 to 0.3 s at the panel's defaults).
+    pub fn slice_job(&self, x: Option<&[c64]>) -> impl FnOnce() -> Vec<Vec<c64>> + Send + 'static {
         let (x, f) = match x {
             Some(x) => (x.to_vec(), self.drive.freq_hz),
             None => (self.landed_phasors.clone().expect("a point has landed"), self.landed_hz),
         };
         let (xs, zs) = self.slice_axes(f);
         let u: Vec<c64> = x.iter().map(|z| z / self.norm).collect();
-        radiation::pressure_slice(&self.plate, &self.m, &self.n, &u, f, &xs, &zs, 0.5 * self.plate.b, &AIR)
+        let (plate, m, n) = (self.plate, self.m.clone(), self.n.clone());
+        move || radiation::pressure_slice(&plate, &m, &n, &u, f, &xs, &zs, 0.5 * plate.b, &AIR)
     }
 
     /// The slice's x (along a, a fifth of a beyond each edge) and z (out to the panel's length) (m): at least

@@ -93,6 +93,8 @@ def test_a_sweep_steps_through_the_bands(page):
     landed = page.live.recorder.points
     assert len(landed) >= 2 and page.freq.value() > view.SWEEP[1] - 0.05
     assert [p.freq_hz for p in landed] == pytest.approx([round(f, 1) for f in view.SWEEP[: len(landed)]])
+    page.slicer.wait()
+    assert page.field is not None and page.field[1] == landed[-1].freq_hz  # its own band's, not the next
     page.freq.setValue(2000.0)  # the reader took the frequency over: the sweep stops
     assert page.sweep is None and not page.sweep_button.isChecked()
     page.clear_points()

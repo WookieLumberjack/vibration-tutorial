@@ -392,6 +392,14 @@ fn ask_fatigue(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_acoustics(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::acoustics_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Vibro-acoustics problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -453,6 +461,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "shock_page" => Some((infos(crate::shock_page::DATA), ask_shock as AskFn)),
         "quarter_car_page" => Some((infos(crate::quarter_car_page::DATA), ask_quarter_car as AskFn)),
         "fatigue_page" => Some((infos(crate::fatigue_page::DATA), ask_fatigue as AskFn)),
+        "acoustics_page" => Some((infos(crate::acoustics_page::DATA), ask_acoustics as AskFn)),
         _ => None,
     }
 }

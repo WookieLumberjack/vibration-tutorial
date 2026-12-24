@@ -1,0 +1,324 @@
+{
+  "about": "Vibro-acoustics' Things to try, tips and practice problems' names (course/acoustics_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A shaker on a steel panel",
+      "note": "A steel panel 600 × 400 mm, 3 mm thick, set in a wall, shaken by 1 N at a point and stepped through the third octaves from 100 Hz to 8 kHz, a point landing at each once the start-up has died away. Its bending waves are slower than sound below the critical frequency, <m>f<sub>c</sub></m> = 3.99 kHz: their sound cancels over the panel and only its edges and corners radiate, so <m>σ</m> stays far below 1, scattered about Maidanik's band average. Above <m>f<sub>c</sub></m> the whole panel radiates, <m>σ</m> on the infinite plate's <m>1/√(1 − f<sub>c</sub>/f)</m>.",
+      "kind": "SHAKER",
+      "freq": 500.0,
+      "at_x": 0.35,
+      "at_y": 0.33,
+      "angle": 0.0,
+      "sweep": true,
+      "thickness": 3.0,
+      "material": "Steel",
+      "loss": 0.01,
+      "tab": 0,
+      "speed": 200.0,
+      "predict": null
+    },
+    {
+      "name": "A corner mode",
+      "note": "At 66.6 Hz, the panel's first mode, (1, 1): sound's wavelength, 5.2 m, dwarfs the panel, which pumps the air in phase like a small piston. Most of what it pushes out sloshes round its edges into the wall's other side and back: <m>σ</m> = 0.0369, as Wallace's integral gives for the mode alone. In the slice the pressure is largest at the panel and falls off within a panel's length.",
+      "kind": "SHAKER",
+      "freq": 66.6,
+      "at_x": 0.5,
+      "at_y": 0.5,
+      "angle": 0.0,
+      "sweep": false,
+      "thickness": 3.0,
+      "material": "Steel",
+      "loss": 0.01,
+      "tab": 0,
+      "speed": 100.0,
+      "predict": null
+    },
+    {
+      "name": "Above coincidence",
+      "note": "At 6.3 kHz, above <m>f<sub>c</sub></m>: the bending wave now outruns sound, and its trace along the panel sends sound off at <m>sin θ = k/k<sub>b</sub> = √(f<sub>c</sub>/f)</m>, 52.7° from the normal: two beams in the slice, one for each way the panel's standing waves run. <m>σ</m> = 1.66, the infinite plate's 1.65: from here on, nothing cancels.",
+      "kind": "SHAKER",
+      "freq": 6300.0,
+      "at_x": 0.35,
+      "at_y": 0.33,
+      "angle": 0.0,
+      "sweep": false,
+      "thickness": 3.0,
+      "material": "Steel",
+      "loss": 0.01,
+      "tab": 0,
+      "speed": 100.0,
+      "predict": {
+        "prompt": "Above the critical frequency, which way does the sound leave the panel?",
+        "choices": [
+          "Straight out, along the normal",
+          "At an angle from the normal",
+          "Along the wall"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Straight out is a piston's, a panel far smaller than the wavelength. Here the bending wave's trace along the panel sets the angle: sin θ = k/k<sub>b</sub>.",
+          "",
+          "Along the wall would take k = k<sub>b</sub>, just at f<sub>c</sub>; above it k/k<sub>b</sub> < 1 and the beam leans out from the wall."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Sound is a small leak",
+      "note": "The SEA tab, the shaker stepped through the bands. What the panel radiates takes a share of its energy each cycle, the radiation's own loss factor <m>η<sub>rad</sub> = W/ωE</m>: at 1 kHz Maidanik's average gives <m>ρcσ/ωm″</m> = 0.000152, a 66th of the steel's <m>η</m> = 0.01. So of the power the shaker puts in only <m>η<sub>rad</sub>/(η + η<sub>rad</sub>)</m> comes out as sound (2.1 % at 1 kHz). A single frequency's input scatters about the infinite plate's <m>F<sup>2</sup>/16√(Dρh)</m> = 565 µW, high at a resonance and low between: SEA's band averages.",
+      "kind": "SHAKER",
+      "freq": 500.0,
+      "at_x": 0.35,
+      "at_y": 0.33,
+      "angle": 0.0,
+      "sweep": true,
+      "thickness": 3.0,
+      "material": "Steel",
+      "loss": 0.01,
+      "tab": 2,
+      "speed": 200.0,
+      "predict": {
+        "prompt": "Below the critical frequency, how much of the power the shaker puts in comes out as sound?",
+        "choices": [
+          "Most of it",
+          "About half",
+          "A few percent or less"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "Sound takes only η<sub>rad</sub>/(η + η<sub>rad</sub>) of it, and η<sub>rad</sub> is far below the steel's own η below f<sub>c</sub>.",
+          "That would take η<sub>rad</sub> = η. Below f<sub>c</sub> it's tens of times smaller: the damping takes almost all of it.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "The mass law",
+      "note": "Sound from the next room, straight on, the panel stepped through the bands (Transmission tab). Below <m>f<sub>c</sub></m> its mass holds the sound back: <m>TL = 10 log[1 + (ωm″/2ρc)<sup>2</sup>]</m>, 45.0 dB at 1 kHz for 23.6 kg/m² and 51.0 dB at 2 kHz, the panel's 45.9 and 51.3 dB. At the lowest frequencies the small panel's stiffness holds it above the law, and near and above <m>f<sub>c</sub></m> its resonances let more through.",
+      "kind": "SOUND",
+      "freq": 500.0,
+      "at_x": 0.35,
+      "at_y": 0.33,
+      "angle": 0.0,
+      "sweep": true,
+      "thickness": 3.0,
+      "material": "Steel",
+      "loss": 0.01,
+      "tab": 1,
+      "speed": 200.0,
+      "predict": {
+        "prompt": "Below coincidence, how much does each doubling of the frequency add to the transmission loss?",
+        "choices": [
+          "Nothing: the panel's stiffness sets it",
+          "3 dB",
+          "6 dB",
+          "12 dB"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Below coincidence (and above its first modes) a panel's inertia holds the sound back: TL ≈ 20 log(ωm″/2ρc).",
+          "That's 10 log 2, as for a power. TL goes as (ωm″/2ρc)², 20 log f: 6 dB.",
+          "",
+          "That would take four times the frequency: 20 log 2 = 6 dB for twice."
+        ],
+        "order": [
+          3,
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Coincidence at an angle",
+      "note": "Sound at 60° from the normal, at <m>f<sub>c</sub>/sin<sup>2</sup>θ</m> = 5.32 kHz: its trace along the panel moves at <m>c/sin θ</m>, just the speed of the panel's free bending wave there. The wave the sound forces is one the panel would carry anyway, and it passes the sound on: TL = 20.5 dB, against the mass law's 59.5 dB.",
+      "kind": "SOUND",
+      "freq": 5317.0,
+      "at_x": 0.35,
+      "at_y": 0.33,
+      "angle": 60.0,
+      "sweep": false,
+      "thickness": 3.0,
+      "material": "Steel",
+      "loss": 0.01,
+      "tab": 1,
+      "speed": 100.0,
+      "predict": {
+        "prompt": "Sound at 60° and 5.32 kHz, where its trace matches the panel's bending wave. Against the mass law, its transmission loss is…",
+        "choices": [
+          "Much lower",
+          "About the same",
+          "Higher"
+        ],
+        "answer": 0,
+        "ordered": true,
+        "why": [
+          "",
+          "The mass law is the panel's inertia alone. At coincidence its stiffness cancels its inertia for this wave, and only the damping is left to hold the sound back.",
+          "Coincidence lets the sound through: the forced wave is one the panel carries freely."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A glass pane",
+      "note": "The panel in glass, 10 mm thick, shaken and stepped through the bands. Its bending waves catch sound up at 1.20 kHz, against the 3 mm steel's 3.99 kHz: thicker, it's stiffer for its mass. <m>σ</m> reaches 1 from there, in the middle of speech, where the steel's is still well below 1, and a window's insulation dips there too.",
+      "kind": "SHAKER",
+      "freq": 500.0,
+      "at_x": 0.35,
+      "at_y": 0.33,
+      "angle": 0.0,
+      "sweep": true,
+      "thickness": 10.0,
+      "material": "Glass",
+      "loss": 0.01,
+      "tab": 0,
+      "speed": 200.0,
+      "predict": null
+    },
+    {
+      "name": "Damping at coincidence",
+      "note": "The steel's loss factor raised tenfold, to 0.1 (a damping layer), the sound at 60° and 5.32 kHz again: only the damping held the sound back there, and the TL rises from 20.5 to 36.8 dB. At 2 kHz, below coincidence, it hardly moves (43.0 to 43.3 dB): the mass holds the sound back there.",
+      "kind": "SOUND",
+      "freq": 5317.0,
+      "at_x": 0.35,
+      "at_y": 0.33,
+      "angle": 60.0,
+      "sweep": false,
+      "thickness": 3.0,
+      "material": "Steel",
+      "loss": 0.1,
+      "tab": 1,
+      "speed": 100.0,
+      "predict": {
+        "prompt": "Ten times the damping, the sound at coincidence. The transmission loss…",
+        "choices": [
+          "Hardly changes",
+          "Rises a few dB",
+          "Rises by well over 10 dB"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "Below coincidence it hardly changes; at coincidence the damping is all that holds the sound back.",
+          "At coincidence τ goes as 1/η², about 20 dB for ten times the damping: the panel's is 16 dB.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "kind": "<p>What drives the panel: a shaker pushing at a point (1 N), or sound from the room behind (a plane wave of 1 Pa) at an angle.</p>",
+    "freq": "<p>The drive's frequency. Each change starts a new measurement; a point lands once the start-up has died away.</p>",
+    "angle": "<p>The sound's angle from the panel's normal, in the plane along its long side.</p>",
+    "at": "<p>Where the shaker pushes, as a fraction of each side (drag the + on the panel).</p>",
+    "sweep": "<p>Step the drive through the third octaves from 100 Hz to 8 kHz, dwelling at each until its point lands.</p>",
+    "thickness": "<p>The panel's thickness h: its mass ρh and its bending stiffness D ∝ h³.</p>",
+    "material": "<p>Steel, aluminum or glass: each with its E, ν and ρ.</p>",
+    "loss": "<p>The panel's loss factor η (each mode's damping ratio η/2): 0.001 to 0.01 for bare metal or glass, 0.1 or more with a damping layer.</p>",
+    "panel": "<p>The panel from the room, its deflection in color, live; the + is the shaker (drag it). Displacements are scaled to fit.</p>",
+    "slice": "<p>A slice across the panel's middle, out into the room: the panel's section moving (exaggerated), and the sound pressure that landed with the last point, at the drive's phase now (red pushing, blue pulling). Under sound, the arrow is the incoming wave's way, from the room behind.</p>",
+    "forces_plot": "<p>The forces on the whole panel along its normal: the drive (the shaker's push, or the sound's), what the edges hold it with, and the damping's. Their sum is the panel's mass times its mean acceleration.</p>",
+    "trace_plot": "<p>The velocity a point is measured by (at the shaker, or the panel's mean under sound), its amplitude each drive period, settling after each change (ticks). The dashed line is when a point may land.</p>",
+    "sigma_plot": "<p>The radiation efficiency σ = W/ρcS⟨v²⟩ the points landed (filled: what's set now), against Maidanik's band average and the infinite plate's 1/√(1 − f<sub>c</sub>/f) above f<sub>c</sub>.</p>",
+    "waves_plot": "<p>Wavenumbers against frequency: the panel's bending wave k<sub>b</sub> ∝ √f and sound's k = ω/c ∝ f, crossing at the critical frequency. The line is the drive's frequency.</p>",
+    "tl_plot": "<p>The transmission loss 10 log(W<sub>in</sub>/W) the points landed under sound (filled: this angle), against the mass law at normal incidence, the infinite panel at this angle, and field incidence (every angle to 78°). The faint line is this angle's coincidence, f<sub>c</sub>/sin²θ.</p>",
+    "eta_plot": "<p>The radiation's loss factor η<sub>rad</sub> = W/ωE the points landed, against ρcσ/ωm″ with Maidanik's σ, and the panel's own η: what each takes of its energy a radian.</p>",
+    "power_plot": "<p>The shaker's power in and the sound power out at each point, against SEA's band averages: the infinite plate's input F²/16√(Dρh), and the share η<sub>rad</sub>/(η + η<sub>rad</sub>) of it radiated.</p>"
+  },
+  "problems": [
+    {
+      "key": "critical",
+      "title": "The critical frequency",
+      "hint": "See <a href=\"page:acoustics_page#coincidence\">Coincidence</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mass-law",
+      "title": "The mass law",
+      "hint": "See <a href=\"page:acoustics_page#transmission\">Between two rooms</a>.",
+      "figure": ""
+    },
+    {
+      "key": "radiated",
+      "title": "Radiated power",
+      "hint": "See <a href=\"page:acoustics_page#efficiency\">Radiation efficiency</a>.",
+      "figure": ""
+    },
+    {
+      "key": "corner",
+      "title": "A mode far below resonance",
+      "hint": "See <a href=\"page:acoustics_page#modes\">A mode's radiation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "leak",
+      "title": "Sound's share of the power",
+      "hint": "See <a href=\"page:acoustics_page#driven\">A point-driven panel</a>.",
+      "figure": ""
+    },
+    {
+      "key": "thicker-fc",
+      "title": "Predict: a thicker panel",
+      "hint": "See <a href=\"page:acoustics_page#coincidence\">Coincidence</a>.",
+      "figure": ""
+    },
+    {
+      "key": "double-mass",
+      "title": "Predict: twice the mass",
+      "hint": "See <a href=\"page:acoustics_page#transmission\">Between two rooms</a>.",
+      "figure": ""
+    },
+    {
+      "key": "even-mode",
+      "title": "Predict: which mode radiates",
+      "hint": "See <a href=\"page:acoustics_page#modes\">A mode's radiation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "window-spec",
+      "title": "Spec: a window's glass",
+      "hint": "See <a href=\"page:acoustics_page#transmission\">Between two rooms</a>.",
+      "figure": ""
+    },
+    {
+      "key": "clf",
+      "title": "A coupling loss factor",
+      "hint": "See <a href=\"page:acoustics_page#junction\">Plates at a corner</a>.",
+      "figure": ""
+    },
+    {
+      "key": "reciprocity",
+      "title": "Reciprocity",
+      "hint": "See <a href=\"page:acoustics_page#sea\">Statistical energy analysis</a>.",
+      "figure": ""
+    },
+    {
+      "key": "two-plates",
+      "title": "Two plates' energies",
+      "hint": "See <a href=\"page:acoustics_page#sea\">Statistical energy analysis</a>.",
+      "figure": ""
+    }
+  ]
+}

@@ -159,7 +159,7 @@ class VibroAcousticsPage(QtWidgets.QWidget, LivePage):
         )
         self.reset_button.clicked.connect(self.reset)
 
-        self.trace_plot = plot("Velocity", "mm/s", "Time", "s", height=120)
+        self.trace_plot = plot("Velocity", "m/s", "Time", "s", height=120)  # SI, so its prefix reads right
         self.trace_plot.setToolTip(TRACE_TIP)
         self.trace_plot.setMouseEnabled(x=False, y=False)
         self.trace_plot.enableAutoRange(x=False)
@@ -418,11 +418,11 @@ class VibroAcousticsPage(QtWidgets.QWidget, LivePage):
             job, run, f = live.slice_job(), self._field_for, live.landed_hz
             self.slicer.request(lambda: (run, f, job()))
             if self.sweep is not None:
-                f = self.sweep.landed()
-                if f is None:
+                after = self.sweep.landed()  # not `f`: the request above reads it when it runs
+                if after is None:
                     self._stop_sweep()
                 else:
-                    self._sweep_to(f)
+                    self._sweep_to(after)
         self._was_landed = live.landed
 
     def _on_slice(self, result: tuple[int, float, np.ndarray]) -> None:
@@ -505,10 +505,11 @@ class VibroAcousticsPage(QtWidgets.QWidget, LivePage):
         self.free_body.show(view.free_body(live, self.arrows_scale, self._page_t))
         self.clock.setText(f"t = {sig(live.t, 4)} s")
         tv = view.trace(live, self.envelope)
-        self.amplitude_item.setData(*tv.amplitude)
+        v = 1e-3 * tv.amplitude.y  # the view's mm/s, plotted in m/s
+        self.amplitude_item.setData(tv.amplitude.x, v)
         self.trace_plot.setXRange(*tv.span, padding=0)
-        top = float(tv.amplitude.y.max()) if tv.amplitude.y.size else 0.0
-        self.trace_plot.setYRange(0.0, top * 1.1 if top > 0 else 1.0, padding=0)
+        top = float(v.max()) if v.size else 0.0
+        self.trace_plot.setYRange(0.0, top * 1.1 if top > 0 else 1e-3, padding=0)
         self.settle_line.setVisible(tv.settled_at is not None)
         if tv.settled_at is not None:
             self.settle_line.setValue(tv.settled_at)
