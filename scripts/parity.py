@@ -252,8 +252,15 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("A narrow tracking filter", 9.0),
         ("Vertical and horizontal probes", 38.0),
     ],
+    "updating_page": [
+        ("One mass 20 % too heavy", 30.0),
+        ("Two sensors", 20.0),
+        ("Dampers twice too strong", 30.0),
+        ("Update: find the stiff spring", 30.0),
+        ("Update: regularized", 30.0),
+    ],
 }
-UNPORTED = "updating_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "planning_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:

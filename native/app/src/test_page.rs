@@ -27,7 +27,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Align2, Color32, FontId, Rect, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32};
 use egui_plot::{LineStyle, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -44,10 +44,10 @@ use vib_models::stepping::Budget;
 use vib_models::text::{box_number, box_text, number};
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, Sensors};
-use crate::controls::text_on;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
-use crate::look::{TEXT_PX, color};
+use crate::look::color;
+use crate::matrix_plot::{Matrix, matrix_plot};
 use crate::page::Page;
 use crate::plots::{SteadyRange, dashed, dots, line, scrub_diamond, still};
 use crate::rich;
@@ -1294,7 +1294,23 @@ impl ModalTestPage {
                     p.points(dots("", &sv.found, paint("mass.0"), 3.0, true, lin));
                 });
             rich::tip(response.response, &shape_tip);
-            mac_plot(&mut cols[1], 220.0, &mv.macs, &mv.found, &mv.exact, paint);
+            matrix_plot(
+                &mut cols[1],
+                220.0,
+                &Matrix {
+                    title: "MAC: identified vs exact shapes",
+                    x_label: "Exact mode",
+                    y_label: "Identified",
+                    values: &mv.macs,
+                    rows: &mv.found,
+                    columns: &mv.exact,
+                    text: None,
+                    signed: false,
+                    boxes: &[],
+                },
+                MAC_TIP,
+                paint,
+            );
         });
     }
 
@@ -1394,91 +1410,6 @@ impl ModalTestPage {
             None => mv.note.split("<br>").next().unwrap_or_default().to_string(),
         };
         rich::label(ui, &note, true);
-    }
-}
-
-/// The MAC of each identified shape (rows) with each exact one (columns): each cell colored from the background at
-/// 0 to the theme's `mac_high` at 1, its value written on it (`MacPlot`).
-fn mac_plot(
-    ui: &mut egui::Ui,
-    height: f32,
-    macs: &[Vec<f64>],
-    rows: &[String],
-    cols: &[String],
-    paint: &dyn Fn(&str) -> Color32,
-) {
-    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "MAC: identified vs exact shapes"));
-    rich::tip(response, MAC_TIP);
-    let painter = ui.painter_at(rect);
-    let font = FontId::proportional(TEXT_PX);
-    let small = FontId::proportional(TEXT_PX - 1.0);
-    let text = ui.visuals().text_color();
-    let title = "MAC: identified vs exact shapes";
-    crate::shown::record("label", title);
-    painter.text(
-        pos2(rect.center().x, rect.top()),
-        Align2::CENTER_TOP,
-        title,
-        font.clone(),
-        text,
-    );
-    let grid = Rect::from_min_max(
-        pos2(rect.left() + 78.0, rect.top() + 22.0),
-        pos2(rect.right() - 6.0, rect.bottom() - 34.0),
-    );
-    let label = |at, align, s: &str, f: &FontId| {
-        crate::shown::record("label", s);
-        painter.text(at, align, s, f.clone(), text);
-    };
-    label(
-        pos2(grid.center().x, rect.bottom()),
-        Align2::CENTER_BOTTOM,
-        "Exact mode",
-        &font,
-    );
-    // turned up the left side, as pyqtgraph's axis label is, clear of the rows' names
-    crate::shown::record("label", "Identified");
-    let galley = painter.layout_no_wrap("Identified".into(), font.clone(), text);
-    let at = pos2(rect.left(), grid.center().y + galley.size().x / 2.0);
-    painter.add(egui::epaint::TextShape::new(at, galley, text).with_angle(-std::f32::consts::FRAC_PI_2));
-    if macs.is_empty() || macs[0].is_empty() {
-        return;
-    }
-    let (r, c) = (macs.len(), macs[0].len());
-    let (w, h) = (grid.width() / c as f32, grid.height() / r as f32);
-    let (low, high) = (paint("background"), paint("mac_high"));
-    let mix = |v: f64| {
-        let t = v.clamp(0.0, 1.0) as f32;
-        let m = |a: u8, b: u8| (f32::from(a) + t * (f32::from(b) - f32::from(a))).round() as u8;
-        Color32::from_rgb(m(low.r(), high.r()), m(low.g(), high.g()), m(low.b(), high.b()))
-    };
-    for (i, row) in macs.iter().enumerate() {
-        for (j, v) in row.iter().enumerate() {
-            let cell = Rect::from_min_size(pos2(grid.left() + j as f32 * w, grid.top() + i as f32 * h), vec2(w, h));
-            let fill = mix(*v);
-            painter.rect_filled(cell, 0.0, fill);
-            let s = format!("{v:.2}");
-            crate::shown::record("label", &s);
-            painter.text(cell.center(), Align2::CENTER_CENTER, s, small.clone(), text_on(fill));
-        }
-    }
-    painter.rect_stroke(grid, 0.0, Stroke::new(1.0, paint("grey")), egui::StrokeKind::Middle);
-    for (j, name) in cols.iter().enumerate() {
-        label(
-            pos2(grid.left() + (j as f32 + 0.5) * w, grid.bottom() + 3.0),
-            Align2::CENTER_TOP,
-            name,
-            &small,
-        );
-    }
-    for (i, name) in rows.iter().enumerate() {
-        label(
-            pos2(grid.left() - 4.0, grid.top() + (i as f32 + 0.5) * h),
-            Align2::RIGHT_CENTER,
-            name,
-            &small,
-        );
     }
 }
 

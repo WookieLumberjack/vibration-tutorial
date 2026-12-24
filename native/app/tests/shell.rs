@@ -152,6 +152,10 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("1X amplitude against Speed");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label("The model, to handle as it runs");
+    h.get_by_label("MAC: test against model shapes");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -257,9 +261,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Testing group's fourth, Model updating.
+/// A page not ported yet: the Testing group's fifth, Test planning.
 fn unported() -> String {
-    data::course()[7].pages[3].attr.clone()
+    data::course()[7].pages[4].attr.clone()
 }
 
 #[test]
