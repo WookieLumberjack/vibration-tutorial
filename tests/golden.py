@@ -1267,6 +1267,157 @@ def bearings_problems() -> dict:
     return {"about": "the Bearings page's practice problems (course/bearings_trials.PROBLEMS)", "cases": cases}
 
 
+def _builder_rotors() -> dict:
+    """Every rotor the Rotor builder's trials start from, with the top speed its sweep runs to."""
+    from vib_tutorial.course import rotor_builder_trials as rt
+
+    return {
+        "uniform": (rt.UNIFORM, 30000.0),
+        "stubby": (rt.STUBBY, 30000.0),
+        "quarter disc": (rt.QUARTER_DISC, 15000.0),
+        "free": (rt.FREE, 10000.0),
+        "overhung": (rt.OVERHUNG, 10000.0),
+        "compressor": (rt.COMPRESSOR, 20000.0),
+        "films": (rt.FILMS, 10000.0),
+        "magnets": (rt.MAGNETS, 10000.0),
+        "sealed": (rt.SEALED, 10000.0),
+        "on pedestals": (rt.ON_PEDESTALS, 8000.0),
+        "internal": (rt.INTERNAL, 8000.0),
+        "opening": (rt.OPENING_ROTOR, 8000.0),
+    }
+
+
+def _sixth(x) -> Any:
+    """To 1e-6: a damping or whirl ratio at round-off (a free rotor's, a line's) reads 0."""
+    return plain(np.round(np.asarray(x, dtype=float), 6) + 0.0)
+
+
+def _builder_modes(m, branches: int = 8) -> dict:
+    k = min(branches, m.hz.size)
+    return {
+        "hz": plain(m.hz[:k]),
+        "zeta": _sixth(m.zeta[:k]),
+        "whirl": _sixth(m.whirl[:k]),
+        "rigid": m.rigid,
+        "roots": plain(m.roots),
+        "count": int(m.hz.size),
+    }
+
+
+def rotor_builder_model() -> dict:
+    """`core/rotor_builder.py` and `rotor_builder_sweep.py` on every trial's rotor: the mesh, the matrices, the loads, the parts, the modes at three speeds
+    in full and in the Ritz basis, the slowest mode, a sweep (31 speeds), the unbalance response and a mode's
+    deflection; then the edits and the check's complaints. The matrices are whole for the oil films' rotor and the
+    opening one (on pedestals), their diagonals and row sums for the rest."""
+    import dataclasses
+
+    from vib_tutorial.core import rotor_builder as rb
+    from vib_tutorial.core import rotor_builder_sweep as rs
+
+    cases = {}
+    for name, (rotor, top) in _builder_rotors().items():
+        a = rb.assemble(rotor)
+        speeds = [0.0, 0.5 * top * rb.RPM, top * rb.RPM]
+        basis = a.basis(0.5 * top * rb.RPM)
+        small = name in ("films", "opening")  # whole matrices: an oil film at speed, pedestals and dampers
+        matrices = {"K": a.stiffness(speeds[1]), "C": a.damping(speeds[1]), "M": a.M, "G": a.G, "H": a.H}
+
+        sw = rs.sweep(a, top, n_speeds=31)
+        rpm = np.linspace(0.0, top, 9)
+        Q = rs.unbalance_response(a, rpm)
+        node = rotor.node_at(rotor.discs[0].z) if rotor.discs else rotor.nodes.size // 2
+        z, x, y = rb.deflection(rotor, 1e-3 * np.sin(0.7 * np.arange(rotor.n_dof)), 4)
+        cases[name] = {
+            "inputs": {"rotor": plain(rotor), "top_rpm": top},
+            "outputs": {
+                "nodes": plain(rotor.nodes),
+                "element_sections": plain(rotor.element_sections),
+                "n_dof": rotor.n_dof,
+                "translations": plain(rotor.translations()),
+                "planes": plain(rotor.planes()),
+                "mass": rotor.mass,
+                "loads": plain(a.loads),
+                "labels": [rb.dof_label(rotor, d) for d in range(rotor.n_dof)],
+                "parts": [[p.owner[0], p.owner[1], p.label, list(p.dofs), p.phi, p.length] for p in a.parts],
+                "matrices": {
+                    k: plain(v) if small else {"diag": plain(np.diag(v)), "rows": plain(v.sum(axis=1))}
+                    for k, v in matrices.items()
+                },
+                "n_states": a.n_states,
+                "modes": [_builder_modes(rb.modes(a, w)) for w in speeds],
+                "basis_size": None if basis is None else int(basis.T.shape[1]),
+                "basis_modes": [_builder_modes(rb.modes(a, w, basis)) for w in speeds],
+                "lowest": a.lowest_frequency(speeds[1]),
+                "lowest_basis": a.lowest_frequency(speeds[1], basis),
+                # (none for the free rotor: its rigid-body roots' round-off sets its criticals and onset)
+                "sweep": None
+                if name == "free"
+                else {
+                    "rpm": plain(sw.rpm),
+                    "hz": plain(sw.hz),
+                    "zeta": _sixth(sw.zeta),
+                    "whirl": _sixth(sw.whirl),
+                    "least": _sixth(sw.least),
+                    "criticals": [[c.rpm, c.whirl, c.zeta, c.branch] for c in sw.criticals],
+                    "onset": sw.onset,
+                },
+                "response_rpm": plain(rpm),
+                "orbit": plain(rs.orbit(Q, node)),
+                "lag": plain(rs.lag(Q, node, rotor)),
+                "node": node,
+                "deflection": {"z": plain(z), "x": plain(x), "y": plain(y)},
+            },
+        }
+    from vib_tutorial.course import rotor_builder_trials as rt
+
+    r = rt.COMPRESSOR
+    edits = {
+        "split": r.split(2, 0.45),
+        "split at an end": r.split(2, 0.25),
+        "longer": r.replace_section(1, dataclasses.replace(r.sections[1], length=0.2)),
+        "without the first": r.without_section(0),
+        "without the middle": r.without_section(2),
+        "without the last": r.without_section(4),
+        "with a section": r.with_section(),
+        "without a disk": r.without_part("disc", 1),
+        "with a seal": r.with_part("seal", rb.Seal(0.6)),
+    }
+    broken = {
+        "no shaft": dataclasses.replace(r, sections=()),
+        "a bore too big": dataclasses.replace(r, sections=(rb.Section(0.5, 0.05, 0.06),)),
+        "off the shaft": dataclasses.replace(r, discs=(rb.DISC_LIBRARY[0].at(1.5),)),
+        "two bearings together": dataclasses.replace(r, bearings=(rb.Bearing(0.2), rb.Bearing(0.2))),
+        "a pedestal with no mass": dataclasses.replace(
+            r, bearings=(rb.Bearing(0.2, pedestal=rb.Pedestal(mx=0.0)), rb.Bearing(0.7))
+        ),
+        "too many nodes": dataclasses.replace(
+            r, sections=tuple(rb.Section(0.1, 0.05, 0.0, rb.STEEL, 12) for _ in range(6))
+        ),
+        "a film on one bearing": dataclasses.replace(r, bearings=(rb.Bearing(0.2, rb.BearingKind.FILM),)),
+    }
+
+    def complaint(rotor):
+        try:
+            rb.assemble(rotor)
+        except rb.RotorError as e:
+            return str(e)
+        return None
+
+    return {
+        "about": "the Rotor builder's model (core/rotor_builder.py, rotor_builder_sweep.py) on its trials' rotors",
+        "cases": cases,
+        "edits": {
+            "rotor": plain(r),
+            "out": {k: plain(v) for k, v in edits.items()},
+            "part_at": [r.part_at("disc", 0.36, 0.02), r.part_at("disc", 0.45, 0.02), r.part_at("bearing", 0.7)],
+            "section_at": [r.section_at(z) for z in (-0.1, 0.0, 0.15, 0.2, 0.62, 1.0, 1.1)],
+            "outer_at": [r.outer_at(z) for z in (0.0, 0.15, 0.2, 0.62, 1.0, 1.1)],
+        },
+        "broken": {k: {"rotor": plain(v), "error": complaint(v)} for k, v in broken.items()},
+        "library": [plain(t.at(0.5)) for t in rb.DISC_LIBRARY],
+    }
+
+
 def _jeffcott_live_scripts() -> dict:
     """The Jeffcott rotor page's runs: through the critical (the tracker's revolutions), the off-center disk tapped
     at speed and the overhung one at rest (the rings' peaks, the tilt's too), the long shaft with its mass (its
@@ -8849,6 +9000,7 @@ FIXTURES = {
     "bearings_live": bearings_live,
     "bearings_views": bearings_views,
     "bearings_problems": bearings_problems,
+    "rotor_builder_model": rotor_builder_model,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,
