@@ -673,6 +673,27 @@ def quarter_car_page() -> dict[str, Any]:
     }
 
 
+def fatigue_page() -> dict[str, Any]:
+    from . import fatigue_trials as ft
+
+    return {
+        "about": "Fatigue's Things to try, tips and practice problems' names (course/fatigue_trials.py), for the port. "
+        "Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in ft.TRIALS],
+        "tips": ft.TIPS
+        | {
+            "chain": ft.CHAIN_TIP,
+            "forces_plot": ft.FORCES_TIP,
+            "trace_plot": ft.TRACE_TIP,
+            "rainflow_plot": ft.RAINFLOW_TIP,
+            "ranges_plot": ft.RANGES_TIP,
+            "sn_plot": ft.SN_TIP,
+            "damage_plot": ft.DAMAGE_TIP,
+        },
+        "problems": [_problem(p) for p in ft.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -741,6 +762,7 @@ PORTED = {
     "variability_page.json": variability_page,
     "shock_page.json": shock_page,
     "quarter_car_page.json": quarter_car_page,
+    "fatigue_page.json": fatigue_page,
 }  # the pages the port runs, by file
 
 

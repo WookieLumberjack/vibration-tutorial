@@ -1,0 +1,296 @@
+{
+  "about": "Fatigue's Things to try, tips and practice problems' names (course/fatigue_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A bracket on a shaken base",
+      "note": "A 2 kg bracket on a stiff root carries a 1 kg payload on a soft mount, its base shaken by 0.02 g²/Hz from 10 to 250 Hz. The stress at its root, 30.4 MPa RMS, has two peaks, the payload's mode at 30.1 Hz and the bracket's at 75.4 Hz. Rainflow counts its cycles as it runs and Miner's rule adds up their damage: the Damage tab's line grows toward Dirlik's estimate, a life of 6.01 hours, and under the narrow band's, 5.36 hours.",
+      "level": 0.02,
+      "arm": 2.0,
+      "payload": 1.0,
+      "k_arm": 400.0,
+      "k_mount": 40.0,
+      "zeta": 2.0,
+      "b": 3.0,
+      "s_ref": 80.0,
+      "tab": 2,
+      "speed": 5.0,
+      "predict": null
+    },
+    {
+      "name": "Rainflow, a cycle at a time",
+      "note": "Slowed to a fiftieth. Each reversal of the stress is read onto a stack; when the newest range is at least the one before it, the stress has gone over that one and back, and it's counted, a full cycle, and taken off. A small ripple on a big swing closes a small cycle and leaves the swing to be counted whole.",
+      "level": 0.02,
+      "arm": 2.0,
+      "payload": 1.0,
+      "k_arm": 400.0,
+      "k_mount": 40.0,
+      "zeta": 2.0,
+      "b": 3.0,
+      "s_ref": 80.0,
+      "tab": 0,
+      "speed": 0.02,
+      "predict": null
+    },
+    {
+      "name": "The ranges",
+      "note": "The counted ranges' density builds toward Dirlik's, an exponential for the small cycles the fast mode rides on the slow one and Rayleigh humps for the rest, not toward Rayleigh's single hump, the narrow band's. Weighted by the damage each does, <m>S<sup>3</sup></m>, it is the large ranges, well above the RMS, that count.",
+      "level": 0.02,
+      "arm": 2.0,
+      "payload": 1.0,
+      "k_arm": 400.0,
+      "k_mount": 40.0,
+      "zeta": 2.0,
+      "b": 3.0,
+      "s_ref": 80.0,
+      "tab": 1,
+      "speed": 5.0,
+      "predict": null
+    },
+    {
+      "name": "A heavier payload",
+      "note": "Twice the payload, 2 kg: its mode falls, and the two peaks part further (<m>α<sub>i</sub></m> = 0.68, from 0.81). The narrow-band formula counts every up-crossing as a cycle of the whole stress's Rayleigh, and now overestimates the damage by 24 %: a life of 4.46 hours against Dirlik's 5.55.",
+      "level": 0.02,
+      "arm": 2.0,
+      "payload": 2.0,
+      "k_arm": 400.0,
+      "k_mount": 40.0,
+      "zeta": 2.0,
+      "b": 3.0,
+      "s_ref": 80.0,
+      "tab": 2,
+      "speed": 5.0,
+      "predict": {
+        "prompt": "The payload doubled to 2 kg, its mode further below the bracket's. Against the count, the narrow-band formula's damage comes out…",
+        "choices": [
+          "Too low",
+          "About right",
+          "Too high"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "It errs the other way: counting every crossing as a cycle of the whole stress overcounts.",
+          "With two peaks far apart the stress isn't a narrow band: many crossings are small ripples, which the formula counts as large cycles. It comes out 24 % high.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A stiff mount",
+      "note": "The payload's mount 100 times stiffer, 4000 kN/m: the payload rides with the bracket, so the root carries it all at the bracket's own mode, and the stress has one peak (<m>α<sub>i</sub></m> = 0.95), 49.8 MPa RMS. The narrow-band formula and Dirlik's agree within 1.2 %, and the life falls to 1.34 hours: the soft mount was isolating the payload.",
+      "level": 0.02,
+      "arm": 2.0,
+      "payload": 1.0,
+      "k_arm": 400.0,
+      "k_mount": 4000.0,
+      "zeta": 2.0,
+      "b": 3.0,
+      "s_ref": 80.0,
+      "tab": 2,
+      "speed": 5.0,
+      "predict": {
+        "prompt": "The payload's mount made 100 times stiffer. The bracket's fatigue life…",
+        "choices": [
+          "Gets longer",
+          "Stays about the same",
+          "Gets shorter"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "A stiff mount doesn't stiffen the root: it ties the payload to the bracket, so its inertia loads the root at the bracket's resonance.",
+          "The soft mount was isolating the payload: its mode sat below the bracket's. Stiff, the payload loads the root at the bracket's resonance.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Twice the RMS",
+      "note": "The shaking's PSD four times as high, 0.08 g²/Hz, so every stress twice as large. On a slope of 3 each cycle does <m>2<sup>3</sup></m> = 8 times the damage: the life falls from 6.01 hours to 45 minutes. A load 10 % high costs a quarter of the life (<m>1/1.1<sup>3</sup></m> = 0.75): the load must be right before anything else is.",
+      "level": 0.08,
+      "arm": 2.0,
+      "payload": 1.0,
+      "k_arm": 400.0,
+      "k_mount": 40.0,
+      "zeta": 2.0,
+      "b": 3.0,
+      "s_ref": 80.0,
+      "tab": 2,
+      "speed": 5.0,
+      "predict": {
+        "prompt": "The shaking's PSD made four times as high, on an S–N slope of 3. How much faster does the damage grow?",
+        "choices": [
+          "Twice",
+          "Four times",
+          "Eight times",
+          "Sixty-four times"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "The PSD four times as high makes the stress twice as large, and the damage goes as S³.",
+          "That's the PSD's factor. The stress is twice as large, and the damage goes as S³: 8 times.",
+          "",
+          "That's the PSD's factor cubed. The stress (its square root) is twice as large: 2³ = 8 times."
+        ],
+        "order": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "A steeper S–N curve",
+      "note": "A slope of 5, closer to a machined part than a weld. Each cycle's damage goes as <m>S<sup>5</sup></m>, so the Ranges tab's damage weighting moves to the largest, rarest ranges, and the life falls to 2.15 hours (the curve still through 80 MPa at two million cycles). The narrow-band formula is now 16 % high.",
+      "level": 0.02,
+      "arm": 2.0,
+      "payload": 1.0,
+      "k_arm": 400.0,
+      "k_mount": 40.0,
+      "zeta": 2.0,
+      "b": 5.0,
+      "s_ref": 80.0,
+      "tab": 1,
+      "speed": 5.0,
+      "predict": {
+        "prompt": "The S–N slope made 5. Which of the stress's cycles do most of the damage?",
+        "choices": [
+          "The many small ones",
+          "The ones near the RMS",
+          "The few largest"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Small cycles are many, but each does damage as S⁵: half the range does 1/32 of the damage.",
+          "The damage per cycle grows as S⁵, so it's weighted hard toward the largest, rarest ranges, far above the RMS.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "More damping",
+      "note": "Each spring's damping from 2 % to 5 %. The resonant peaks fall as <m>1/√ζ</m> in RMS (Miles), so the stress falls to 19.2 MPa RMS, and the damage, as its cube, by about <m>2.5<sup>1.5</sup></m>: the life rises from 6.01 hours to 24.2, four times.",
+      "level": 0.02,
+      "arm": 2.0,
+      "payload": 1.0,
+      "k_arm": 400.0,
+      "k_mount": 40.0,
+      "zeta": 5.0,
+      "b": 3.0,
+      "s_ref": 80.0,
+      "tab": 2,
+      "speed": 5.0,
+      "predict": {
+        "prompt": "The damping raised from 2 % to 5 % (2.5 times). The bracket's life grows about…",
+        "choices": [
+          "2.5 times",
+          "4 times",
+          "16 times"
+        ],
+        "answer": 1,
+        "ordered": true,
+        "why": [
+          "The RMS stress falls as 1/√ζ, and the damage as its cube: 2.5<sup>1.5</sup> ≈ 4 times.",
+          "",
+          "The damage goes as the stress cubed, and the stress only as 1/√ζ: 2.5<sup>1.5</sup> ≈ 4 times."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "level": "<p>The base's shaking: a flat acceleration PSD from 10 to 250 Hz, in g²/Hz. Four times the level is twice the RMS.</p>",
+    "arm": "<p>The bracket's own mass, lumped at its middle.</p>",
+    "payload": "<p>What the bracket carries, on its mount.</p>",
+    "k_arm": "<p>The bracket's stiffness at its root, where the stress is: the root spring's force times the stress factor (0.25 MPa a newton) is the stress.</p>",
+    "k_mount": "<p>The payload's mount: soft, it isolates the payload below the bracket's own mode; stiff, the payload rides with the bracket.</p>",
+    "zeta": "<p>Each spring's damping ratio.</p>",
+    "b": "<p>The S–N curve's slope: N ∝ S<sup>−b</sup>. About 3 for welded joints, 5 to 10 for smooth machined parts. Changing it only reweighs what's counted.</p>",
+    "s_ref": "<p>The stress range the detail survives two million cycles of (a weld detail's category).</p>",
+    "chain": "<p>The bracket (left mass) on its root over the shaken base, and its payload (right) on the mount, live; the root's spring is outlined, its stress the trace's. Displacements are exaggerated, all alike.</p><p><b>Drag the grips</b> as it runs: a mass's corner (heavier), a spring (stiffer), a damper (more damping): the run carries on, and the count starts again.</p>",
+    "forces_plot": "<p>The forces on the bracket: its root's spring k₁s₁ and damper c₁ṡ₁ (s₁ the root's stretch), and the mount's pull k₂s₂ and c₂ṡ₂. Their sum is the bracket's mass times its acceleration. The stress is the root spring's force times the stress factor.</p>",
+    "trace_plot": "<p>The stress at the bracket's root (MPa) over the last few periods, ±σ dashed. A tick marks a change.</p>",
+    "rainflow_plot": "<p>The three-point (ASTM) rainflow count as it runs: the last reversals read, numbered; ringed, those still on the stack. When the newest range is at least the one before it, that one is counted and taken off: a solid line joins a full cycle's two reversals, a dashed one a half's. Slow the run to watch.</p>",
+    "ranges_plot": "<p>The counted ranges as a density (steps), against Rayleigh's (the narrow band's) and Dirlik's. Below, each weighted by the damage a range does, S<sup>b</sup>: where the damage comes from.</p>",
+    "sn_plot": "<p>The S–N curve (log–log), and the counted cycles: how many had at least each range. Where the steps sit far left of the curve, the detail has much life left.</p>",
+    "damage_plot": "<p>Miner's sum over the cycles counted since the last change, as it grows, against the straight lines the PSD says it should follow: Dirlik's and the narrow band's.</p>"
+  },
+  "problems": [
+    {
+      "key": "basquin",
+      "title": "Cycles to failure",
+      "hint": "See <a href=\"page:fatigue_page#sn\">The S–N curve</a>.",
+      "figure": ""
+    },
+    {
+      "key": "miner",
+      "title": "Miner's sum",
+      "hint": "See <a href=\"page:fatigue_page#miner\">Miner's rule</a>.",
+      "figure": ""
+    },
+    {
+      "key": "narrow-life",
+      "title": "A narrow band's life",
+      "hint": "See <a href=\"page:fatigue_page#spectral\">Damage from the PSD</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rainflow",
+      "title": "Rainflow by hand",
+      "hint": "See <a href=\"page:fatigue_page#rainflow\">Rainflow counting</a>.",
+      "figure": ""
+    },
+    {
+      "key": "overload",
+      "title": "A higher stress",
+      "hint": "See <a href=\"page:fatigue_page#sn\">The S–N curve</a>.",
+      "figure": ""
+    },
+    {
+      "key": "second-mode",
+      "title": "Predict: a second mode",
+      "hint": "See <a href=\"page:fatigue_page#spectral\">Damage from the PSD</a>.",
+      "figure": ""
+    },
+    {
+      "key": "steep-slope",
+      "title": "Predict: a steep curve",
+      "hint": "See <a href=\"page:fatigue_page#sn\">The S–N curve</a>.",
+      "figure": ""
+    },
+    {
+      "key": "short-record",
+      "title": "Predict: a short record",
+      "hint": "See <a href=\"page:fatigue_page#record\">The record</a>.",
+      "figure": ""
+    },
+    {
+      "key": "damping-spec",
+      "title": "Spec: damping for a life",
+      "hint": "See <a href=\"page:fatigue_page#spectral\">Damage from the PSD</a>.",
+      "figure": ""
+    }
+  ]
+}
