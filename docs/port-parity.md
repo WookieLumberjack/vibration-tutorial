@@ -1274,3 +1274,49 @@ supports), the Campbell diagram and the balancing form match pair by pair.
 - **The balancing boxes' names** ("Trial weight", "At"): the check reads them only on the egui side.
 - **The motion's scale at rest**, as on Rotor stability.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Bearings (`bearings_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and four Things to try (Off center, sideways;
+Push it, past the onset; Held in the middle; A slow amplifier), on all 3 tabs, in Light, and in Dark for the first two.
+Past the run bar's names listed under the Single oscillator, the texts match: the free-body diagram's rows, the
+readout, the film's eight coefficients, the locus's and the magnets' notes. The journal in its bearing (the film's
+pressure round it, the four magnets' currents), the journal cut free, the strip, the locus with its point on the
+short bearing's curve, and the spring and damper against frequency with the theory and the damped band match pair by
+pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Bearings (journal or magnetic), cut short in its box; Speed (rpm); Picked (the rotor or the bearings) and its boxes: m and U, an oil film's L, D, c and μ, a magnet's gains, bias and amplifier | the same (`bearings::element_boxes`, `edited`) | ported |
+| A box changed as it runs changes the bearings live, the points on the old ones going pale; another rotor starts it again from rest, the tab turned to its bearings' | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a change) | the same | ported |
+| Speed (playback) and the clock | the same | ported |
+| A magnet's journal landing on its backup bearing stops the run; Start runs it again from rest, the points kept | the same | ported |
+
+### The journal and its forces
+
+| Python | egui | Status |
+|---|---|---|
+| Journal A in its bearing, the clearance magnified: the bore, the reach of its center, its tick and recent path; the film's pressure (cavitated where it would pull) or the magnets each filled to its current; press the journal and drag to push it | the same, painted (`bearings::body`, `hand_force`) | ported |
+| The journal cut free, its forces' column | the same (`plane_free_body`) | ported |
+| The strip, x and y, each change marked; paused, the scrub | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Fluid film: Show the theory, Clear points; the locus a point per held speed, stale ones muted, the journal now, the short bearing's locus asked for; the coefficients' table; the note | the same (`bearings::fluid_film`), the table as a grid | ported |
+| Magnetic: Shake journal A, its frequency, Show the theory; the spring and damper a point per frequency, the controller's asked for, the damped band dotted; the note | the same (`bearings::magnetic`) | ported |
+| The two tabs' Show the theory, one box | one state field | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened | the same | ported |
+| Practice: four problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The strip's points**: the Python thins it to 2500 points, the egui draws every one, so a fast whirl's band can
+  reach a little further.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.

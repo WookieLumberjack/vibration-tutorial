@@ -128,6 +128,10 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("Damping ratio ζ against Speed");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label("Journal A in its bearing");
+    h.get_by_label("Up against Sideways");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -233,9 +237,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Rotating machines group's fifth, Bearings.
+/// A page not ported yet: the Rotating machines group's sixth, Rotor builder.
 fn unported() -> String {
-    data::course()[6].pages[4].attr.clone()
+    data::course()[6].pages[5].attr.clone()
 }
 
 #[test]

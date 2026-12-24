@@ -140,6 +140,26 @@ def rotor_page() -> dict[str, Any]:
     }
 
 
+def bearings_page() -> dict[str, Any]:
+    from . import bearings_trials as bt
+
+    return {
+        "about": "Bearings' Things to try, tips and practice problems' names (course/bearings_trials.py), for the "
+        "port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in bt.TRIALS],
+        "tips": bt.TIPS
+        | {
+            "trials": bt.TRIALS_TIP,
+            "reset": bt.RESET_TIP,
+            "locus_plot": bt.LOCUS_TIP,
+            "stiffness_plot": bt.STIFFNESS_TIP,
+            "strip_plot": bt.STRIP_TIP,
+            "forces": bt.FORCES_TIP,
+        },
+        "problems": [_problem(p) for p in bt.PROBLEMS],
+    }
+
+
 def pendulum_page() -> dict[str, Any]:
     from . import pendulum_trials
 
@@ -451,6 +471,7 @@ PORTED = {
     "sdof_page.json": sdof_page,
     "rotor_page.json": rotor_page,
     "stability_page.json": stability_page,
+    "bearings_page.json": bearings_page,
     "pendulum_page.json": pendulum_page,
     "isolation_page.json": isolation_page,
     "forcing_page.json": forcing_page,
