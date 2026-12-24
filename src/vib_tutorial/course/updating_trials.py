@@ -53,6 +53,8 @@ TIPS = {
     "update": "<p>One Gauss–Newton step on the parameters' logarithms, from the model's sensitivities, applied to "
     "the model as it runs. Press again for the next; a change by hand starts the updating again from there.</p>",
 }
+SPEED_TIP = "<p>Simulated seconds per second. The model's response settles in about a minute.</p>"
+RESET_TIP = "<p>Back to rest at t = 0, the model as it is.</p>"
 CHAINS_TIP = (
     "<p>The structure (above, the thing tested; the squares are its sensors) and the model (below, yours), both "
     "driven on m1 at the picked test mode's frequency and drawn to one scale. Click an element of the model to pick "

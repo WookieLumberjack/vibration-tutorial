@@ -48,7 +48,9 @@ from ..course.updating_trials import (
     OPENING,
     PAIRS_TIP,
     PROBLEMS,
+    RESET_TIP,
     SENSITIVITY_TIP,
+    SPEED_TIP,
     TIPS,
     TRACE_TIP,
     TRIALS,
@@ -239,9 +241,9 @@ class ModelUpdatingPage(QtWidgets.QWidget, LivePage):
         body.addLayout(chains, 2)
         body.addWidget(self.free_body, 1)
         row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, SPEEDS)
-        self.speed.setToolTip("<p>Simulated seconds per second. The model's response settles in about a minute.</p>")
+        self.speed.setToolTip(SPEED_TIP)
         self.run_button.toggled.connect(self._on_run)
-        self.reset_button.setToolTip("<p>Back to rest at t = 0, the model as it is.</p>")
+        self.reset_button.setToolTip(RESET_TIP)
         self.reset_button.clicked.connect(self.reset)
         self.update_button = QtWidgets.QPushButton("Update")
         self.update_button.setToolTip(TIPS["update"])

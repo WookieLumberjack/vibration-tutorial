@@ -2642,7 +2642,8 @@ PROBLEM_SEEDS = range(10)  # each problem's questions from these seeds
 class Draws:
     """A generator that keeps what it drew, for the Rust to draw the same: `integers(n)` as ["below", n, i],
     `integers(low, high)` as ["below", high − low, i − low], `integers(low, high, size)` as size of ["below", high − low, i − low], `permutation(n)` as ["permutation", n, order],
-    `choice(a, k, replace=False)` as ["choice", len(a), picked] (a number a: range(a)). A problem drawing otherwise fails here, to be added."""
+    `choice(a, k, replace=False)` as ["choice", len(a), picked] (a number a: range(a)), `uniform(low, high, size)` as
+    each value's ["uniform", low, high, value]. A problem drawing otherwise fails here, to be added."""
 
     def __init__(self, seed: int):
         self.rng = np.random.default_rng(seed)
@@ -2666,6 +2667,11 @@ class Draws:
         i = int(self.rng.integers(n))
         self.kept.append(["below", int(n), i])
         return i
+
+    def uniform(self, low, high, size=None):
+        values = self.rng.uniform(low, high, size)
+        self.kept.extend(["uniform", float(low), float(high), float(v)] for v in np.ravel(values))
+        return values
 
     def permutation(self, n):
         order = self.rng.permutation(n)
@@ -10620,6 +10626,15 @@ def modal_test_problems() -> dict:
     return {"about": "the Virtual modal test's practice problems (course/modal_test_trials.PROBLEMS)", "cases": cases}
 
 
+def updating_problems() -> dict:
+    """Model updating's practice problems (`course/updating_trials.PROBLEMS`)."""
+    from vib_tutorial.course.updating_trials import PROBLEMS
+    from vib_tutorial.view_models.updating import UpdatingState
+
+    cases = _problems(PROBLEMS, lambda setup: UpdatingState("", "", **setup))
+    return {"about": "Model updating's practice problems (course/updating_trials.PROBLEMS)", "cases": cases}
+
+
 # ------------------------------------------------------------------ Rotor measurements
 
 
@@ -11725,6 +11740,91 @@ def live_updating() -> dict:
     )
 
 
+def _updating_panels(run) -> dict:
+    """Every panel of Model updating's run."""
+    from vib_tutorial.view_models import updating as v
+
+    tr = v.trace(run, 1)
+    corr = v.correlation_view(run)
+    sens = v.sensors_view(run)
+    up = v.updating_view(run)
+    return {
+        "info": v.info(run),
+        "chains": v.chain_views(run),
+        "chains_at": v.chain_views(run, at=1.0),
+        "free_body": [v.free_body(run, i) for i in range(run.n)],
+        "trace": {
+            "structure": _every(tr.structure, 41),
+            "model": _every(tr.model, 41),
+            "span": list(tr.span),
+            "marks": list(tr.marks),
+            "top": tr.top,
+        },
+        "readout": v.readout(run),
+        "correlation": {
+            "mac": corr.mac,
+            "rows": [[list(c) for c in r] for r in corr.rows],
+            # x and y in one array: the errors (%) are differences of near-equal frequencies, held to the mode
+            # numbers' scale (an update's step leaves them to ~1e-8 %, moving with the BLAS)
+            "errors": [corr.errors.x, corr.errors.y],
+            "roles": list(corr.roles),
+            "note": corr.note,
+        },
+        "sensors": sens,
+        "updating": up,
+    }
+
+
+def updating_views() -> dict:
+    """Model updating's state and panels (`view_models/updating.py`): the opening state and each trial resolved on the
+    uniform chain, its test measured on the app's draws (`_AppRng`, `_HammerRng`), run from rest 6 s, every panel; a
+    trial on the Updating tab pressed twice more and run on 2 s, every panel again; and the opening's run
+    `configure`d to another model, mode and fit."""
+    from vib_tutorial.core import measurement as me
+    from vib_tutorial.core import model_updating as mu
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.course.updating_trials import OPENING, TRIALS
+    from vib_tutorial.view_models import updating as v
+
+    chain = ChainSystem.uniform()
+    cases = []
+    me.np = _AppNumpy()  # type: ignore[assignment]
+    me.np.random.default_rng = _HammerRng  # type: ignore[attr-defined]
+    mu.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        for trial in (OPENING, *TRIALS):
+            s = v.resolve(trial, chain)
+            run = v.live(s)
+            run.advance(6.0)
+            case = {
+                "trial": replace(trial, predict=None),
+                "resolved": replace(s, predict=None),
+                "errors": s.errors(chain.n),
+                "mask": v.mask(s, chain.n),
+                "panels": _updating_panels(run),
+            }
+            if s.tab == v.TAB_UPDATING:
+                run.update_step()
+                run.update_step()
+                run.advance(2.0)
+                case["updated"] = _updating_panels(run)
+            cases.append(case)
+        s = v.resolve(OPENING, chain)
+        run = v.live(s)
+        run.advance(3.0)
+        other = replace(
+            s, mass_factors=(1.0, 1.25, 1.0, 1.0), mode=2, kinds=(mu.Kind.SPRING, mu.Kind.MASS), regularization=0.3
+        )
+        v.configure(run, other)
+        run.update_step()
+        run.advance(4.0)
+        configured = {"state": replace(other, predict=None), "panels": _updating_panels(run)}
+    finally:
+        me.np = np  # type: ignore[assignment]
+        mu.np = np  # type: ignore[assignment]
+    return plain({"cases": cases, "configured": configured})
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -11835,6 +11935,8 @@ FIXTURES = {
     "rotor_measurements_fit_views": rotor_measurements_fit_views,
     "model_updating": model_updating,
     "live_updating": live_updating,
+    "updating_problems": updating_problems,
+    "updating_views": updating_views,
 }
 
 

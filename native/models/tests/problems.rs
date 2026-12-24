@@ -85,6 +85,7 @@ fn draws(v: &Value) -> Replay {
                     .map(|k| k.as_u64().unwrap() as usize)
                     .collect(),
             ),
+            "uniform" => Drawn::Uniform(d[1].as_f64().unwrap(), d[2].as_f64().unwrap(), d[3].as_f64().unwrap()),
             "choice" => Drawn::Choice(
                 d[1].as_u64().unwrap() as usize,
                 d[2].as_array()
@@ -543,6 +544,31 @@ fn oma_plain(t: &vib_models::oma_trials::OmaState) -> Value {
     })
 }
 
+fn updating_plain(t: &vib_models::updating_trials::UpdatingState) -> Value {
+    use vib_models::model_updating::{Kind, Source};
+    let source = match t.source {
+        Source::Hammer => "HAMMER",
+        Source::Exact => "EXACT",
+    };
+    let kinds: Vec<&str> = t
+        .kinds
+        .iter()
+        .map(|k| match k {
+            Kind::Mass => "MASS",
+            Kind::Spring => "SPRING",
+            Kind::Damper => "DAMPER",
+        })
+        .collect();
+    let changes: Vec<Value> = t.changes.iter().map(|(k, i, f)| json!([k, i, f])).collect();
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "name": t.name, "note": t.note,
+        "source": source, "sensors": t.sensors, "mass_factors": t.mass_factors, "spring_factors": t.spring_factors,
+        "damper_factors": t.damper_factors, "changes": changes, "scale_springs": t.scale_springs,
+        "scale_dampers": t.scale_dampers, "mode": t.mode, "kinds": kinds, "shapes": t.shapes, "damping": t.damping,
+        "regularization": t.regularization, "speed": t.speed, "tab": t.tab, "predict": Value::Null,
+    })
+}
+
 fn measure_plain(t: &vib_models::rotor_measurements_trials::MeasureState) -> Value {
     assert!(t.rotor.is_none(), "a problem's setup loads no rotor");
     json!({
@@ -771,6 +797,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "rotor_measurements_problems",
         measure_plain,
     );
+    asks_and_marks(
+        &vib_models::updating_problems::PROBLEMS,
+        "updating_problems",
+        updating_plain,
+    );
 }
 
 #[test]
@@ -803,6 +834,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::modal_test_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::oma_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::rotor_measurements_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::updating_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
