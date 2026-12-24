@@ -991,6 +991,175 @@ def _fault_bows(system, rpm: float, script: list, ramp: float) -> dict:
     return plain(np.array(bows[::10]))
 
 
+class _Replay:
+    """The casing stepper's draws, a sequence the Rust replays (`tests/diagnostics.rs`): the kth uniform the
+    fractional part of k φ⁻¹, the kth normal √2 sin(1.3 k + 0.4)."""
+
+    def __init__(self) -> None:
+        self.u = 0
+        self.n = 0
+
+    def uniform(self, low: float = 0.0, high: float = 1.0) -> float:
+        self.u += 1
+        return low + (high - low) * ((self.u * 0.6180339887498949) % 1.0)
+
+    def standard_normal(self, size: int | None = None):
+        if size is None:
+            self.n += 1
+            return math.sqrt(2) * math.sin(1.3 * self.n + 0.4)
+        k = self.n + 1 + np.arange(size)
+        self.n += size
+        return math.sqrt(2) * np.sin(1.3 * k + 0.4)
+
+
+DIAG_CHUNK = 37  # shaft samples a feed, 1 ms apart
+
+
+def _diag_signal(n: int, fs: float) -> np.ndarray:
+    """A record to read: a 1 kHz tone swelling at 30 Hz, a 4.1 kHz one, a spike every 683 samples and a ripple
+    (`tests/diagnostics.rs` builds the same)."""
+    k = np.arange(n)
+    t = k / fs
+    x = np.cos(2 * np.pi * 1000 * t) * (1 + 0.5 * np.cos(2 * np.pi * 30 * t))
+    x += 0.3 * np.sin(2 * np.pi * 4100 * t + 0.2) + 0.1 * np.sin(1.3 * k + 0.4) ** 3
+    x[::683] += 2.0
+    return x
+
+
+def _diag_record() -> Any:
+    """A run-up's record at RUN_FS: 5 to 20 Hz over 3 s, orders 3 and 27 and a 60 Hz tone (`tests/diagnostics.rs`
+    builds the same)."""
+    from vib_tutorial.core.diagnostics import RUN_FS, RunRecord
+
+    t = np.arange(round(3 * RUN_FS)) / RUN_FS
+    theta = 2 * np.pi * (5 * t + 2.5 * t * t)
+    x = np.cos(3 * theta) + 0.5 * np.cos(27 * theta + 0.3) + 0.2 * np.sin(2 * np.pi * 60 * t)
+    return RunRecord(t, x, theta, 5 + 5 * t, RUN_FS)
+
+
+def _casing_run(casing, w0: float, alpha: float, chunks: int, events: dict) -> dict:
+    """A casing stepper fed a shaft turning at w0 + alpha t (rad/s), `chunks` feeds of DIAG_CHUNK samples; before
+    a feed its events: a knock, or a new casing (set at the shaft's angle then)."""
+    from vib_tutorial.core.diagnostics import CasingStepper
+
+    st = CasingStepper(casing)
+    st.rng = _Replay()  # type: ignore[assignment]
+    st._next = st.rng.uniform(0.0, 1.0)
+    parts: dict[str, list] = {"t": [], "x": [], "theta": [], "speed": [], "impacts": []}
+    last = 0.0
+    for c in range(chunks):
+        for ev in events.get(c, []):
+            if ev == "knock":
+                st.knock()
+            else:
+                st.set_casing(ev, last)
+        t = (c * DIAG_CHUNK + 1 + np.arange(DIAG_CHUNK)) * 1e-3
+        phase = w0 * t + alpha * t * t / 2
+        s = st.feed(t, phase, w0 + alpha * t)
+        for key in parts:
+            parts[key].append(getattr(s, key))
+        last = float(phase[-1])
+    out = {key: np.concatenate(v) for key, v in parts.items()}
+    return {
+        "samples": out["t"].size,
+        "t_ends": plain([out["t"][0], out["t"][-1]]),
+        "x": plain(out["x"]),
+        "theta": plain(out["theta"][::16]),
+        "speed": plain(out["speed"][::16]),
+        "impacts": plain(out["impacts"]),
+        "next": st._next,
+    }
+
+
+def diagnostics() -> dict:
+    """`core/diagnostics.py`, Machinery diagnostics' casing: the bearing's defect frequencies, the gear's
+    modulation, the casing's filters and steady 1X/2X, a record's spectra, envelope, cepstrum and kurtosis, a
+    run-up's order and frequency maps, the casing stepper's live runs (its draws replayed, `_Replay`) and the
+    decimator."""
+    from vib_tutorial.core import diagnostics as d
+
+    cases: dict[str, Any] = {}
+    thetas = [0.0, 0.05, 1.0, 3.0, 6.2, -0.1, 12.6]
+    speeds = [5.0, 20.0, 40.0, 60.0]
+    cases["bearing"] = {"outputs": {str(deg): d.Bearing(contact_deg=deg).frequencies(30.0) for deg in (0.0, 15.0)}}
+    cases["casing"] = {
+        "inputs": {"thetas": thetas, "speeds": speeds},
+        "outputs": {
+            "gear": {g.name: plain(d.gear_modulation(d.Casing(gear=g), np.array(thetas))) for g in d.GearFault},
+            "ratios": {
+                b.name: [d.Casing(bearing_fault=b).defect_ratio(), d.Casing(bearing_fault=b).modulation_ratio()]
+                for b in d.BearingFault
+            },
+            "steady": [plain(d.Casing().steady(order, np.array(speeds))) for order in (1, 2)],
+            "mesh": plain(d.Casing().mesh(29.95)),
+            "ring": plain(d.ring_filter(3000.0, 0.05, d.FS)),
+            "mode": plain(d.mode_filter(40.0, 0.03, d.FS)),
+        },
+    }
+    x = _diag_signal(20480, d.FS)
+    block = 4096
+    q, c = d.cepstrum(x, d.FS, block)
+    amp = d.amplitude_spectrum(x, d.FS, block)
+    cases["signal"] = {
+        "inputs": {"n": 20480, "block": block, "envelope band": [800.0, 1200.0], "band": [3000.0, 5000.0]},
+        "outputs": {
+            "amplitude": plain(amp.amplitude),
+            "envelope": plain(d.envelope(x, d.FS, (800.0, 1200.0))[::20]),
+            "envelope spectrum": plain(d.envelope_spectrum(x, d.FS, (800.0, 1200.0), block).amplitude),
+            "cepstrum": plain([q[-1], *c]),
+            "kurtosis": d.kurtosis(x),
+            "band pass": plain(d.band_pass(x, d.FS, (3000.0, 5000.0))[::20]),
+            "lines": plain([d.line_amplitude(amp.freqs, amp.amplitude, f) for f in (1000.0, 1030.0, 4100.0, 2.5)]),
+            "sidebands": plain(d.sidebands(amp.freqs, amp.amplitude, 1000.0, 30.0, 3)[1]),
+        },
+    }
+    rec = _diag_record()
+    angles, y = d.resample_by_angle(rec)
+    om, fm = d.order_map(rec), d.frequency_map(rec)
+    cases["run-up"] = {
+        "outputs": {
+            "angles": [angles.size, angles[-1]],
+            "resampled": plain(y[::4]),
+            "order map": {"speed": plain(om.speed), "axis": plain(om.axis), "amplitude": plain(om.amplitude)},
+            "frequency map": {"speed": plain(fm.speed), "axis": plain(fm.axis), "amplitude": plain(fm.amplitude)},
+            "tracks": [plain(d.order_track(om, k)) for k in (3.0, 27.0)],
+        }
+    }
+    outer = d.Casing(bearing_fault=d.BearingFault.OUTER)
+    inner = d.Casing(bearing_fault=d.BearingFault.INNER, gear=d.GearFault.ECCENTRIC)
+    ball = d.Casing(bearing_fault=d.BearingFault.BALL, gear=d.GearFault.CRACK)
+    changed = replace(ball, resonance=2500.0, mode=35.0, bearing_fault=d.BearingFault.OUTER)
+    runs = {
+        "outer race at 30 Hz": (outer, 2 * np.pi * 30, 0.0, 4, {}),
+        "inner race, eccentric pinion, ramping": (inner, 2 * np.pi * 10, 2 * np.pi * 100, 4, {2: ["knock"]}),
+        "ball, cracked tooth, changed": (ball, 2 * np.pi * 25, 0.0, 5, {2: [changed], 3: ["knock", "knock"]}),
+    }
+    for name, (casing, w0, alpha, chunks, events) in runs.items():
+        cases[name] = {
+            "inputs": {
+                "casing": plain(casing),
+                "w0": w0,
+                "alpha": alpha,
+                "chunks": chunks,
+                "events": {str(k): [e if e == "knock" else plain(e) for e in v] for k, v in events.items()},
+            },
+            "outputs": _casing_run(casing, w0, alpha, chunks, events),
+        }
+    dec = d.Decimator()
+    pieces = (1000, 1517, 3, 20480 - 2520)
+    keep, values, at = [], [], 0
+    for n in pieces:
+        k, v = dec.feed(x[at : at + n])
+        keep.extend(at + k)
+        values.extend(v)
+        at += n
+    cases["decimator"] = {
+        "inputs": {"pieces": list(pieces)},
+        "outputs": {"keep": plain(np.array(keep)), "values": plain(values)},
+    }
+    return cases
+
+
 def _magnets() -> dict:
     """Magnetic bearings: the page's, without its integral or its derivative, too weak for its magnets, and a wider
     gap at a higher bias."""
@@ -9433,6 +9602,7 @@ FIXTURES = {
     "rotor_model": rotor_model,
     "rotor_live": rotor_live,
     "rotor_faults": rotor_faults,
+    "diagnostics": diagnostics,
     "jeffcott_model": jeffcott_model,
     "jeffcott_live": jeffcott_live,
     "jeffcott_views": jeffcott_views,
