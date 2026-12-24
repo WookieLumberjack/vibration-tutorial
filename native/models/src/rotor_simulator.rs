@@ -2,15 +2,20 @@
 //! first-order-hold update of z = [q, q', the magnets' controllers' states], held over chunks at a speed while it
 //! ramps, pushed by the hand (at the disk or a journal) and a shaker on journal A, with
 //!
-//! - an asymmetric shaft's turning stiffness as a kick to the velocities at mid-step, between two exact half
-//!   steps of the rest (`split_steps`, Strang splitting);
+//! - an asymmetric or cracked shaft's turning stiffness as a kick to the velocities at mid-step, between two
+//!   exact half steps of the rest (`split_steps`, Strang splitting), its harmonics `RotorSystem::harmonics`;
 //! - a ring round the disk, its push and drag solved by Newton each step (the kernels' `RubSteps`);
 //! - the oil films' whole force (`nonlinear_films`), the update carrying their damping bound and Newton the rest
 //!   (the kernels' `FilmSteps`).
 //!
 //! The FOH exponential is the kernels' (`expm_foh`, balanced), as the Python's kernels take it for the films;
-//! SciPy's, which the Python takes elsewhere, agrees to round-off. Not ported: the thermal bows (Newkirk,
-//! Morton), which no rotor here has.
+//! SciPy's, which the Python takes elsewhere, agrees to round-off.
+//!
+//! With a ring's `thermal_gain` the rub's heat bows the shaft (Newkirk): `thermal_bow`, complex from the mark, held
+//! over chunks of at most τ/`THERMAL_STEPS` and moved on by `warm` (an exact first-order lag), loads the shaft as a
+//! residual bow would (`bow_load`, in `force`). With `RotorSystem::morton` the film at journal A bows it too:
+//! `film_bow`, moved on over the same chunks by `warm_film` (the journal's high spot seen on the shaft). Each
+//! `RotorSamples::bow` is their sum.
 
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -21,7 +26,7 @@ use vib_kernels::linalg::{Mat as KMat, RowsMut, expm_foh};
 use vib_kernels::rub::RubSteps;
 
 use crate::Result;
-use crate::rotor_system::{N_DOF, RotorSystem, XA, XB, XD, YD};
+use crate::rotor_system::{N_DOF, RotorSystem, XA, XB, XD, YA, YD};
 use crate::simulator::{MAX_STEP, STEPS_PER_PERIOD};
 use crate::stepping::MAX_STEPS;
 
@@ -38,6 +43,8 @@ const RUB_TOL: f64 = 1e-9;
 const RUB_ITERATIONS: usize = 30;
 /// m/s: the rim's friction reaches 0.71 μ N at this slip (`rotor.SLIP`).
 pub const SLIP: f64 = 0.01;
+/// A thermal bow is moved on at least this often per time constant.
+pub const THERMAL_STEPS: f64 = 200.0;
 
 /// What one advance returns, a row per step (`RotorSamples`).
 #[derive(Debug, Clone, Default)]
@@ -50,6 +57,8 @@ pub struct RotorSamples {
     pub phase: Vec<f64>,
     /// With a ring: its force on the disk (f_x, f_y), the normal force and the friction's heat.
     pub rub: Option<Vec<[f64; 4]>>,
+    /// With a thermal bow: the bow at the disk (m), from the mark.
+    pub bow: Option<Vec<c64>>,
     /// With magnets: each step's controllers' states (n_control; NaN where a ring is stepped).
     pub control: Option<Vec<Vec<f64>>>,
 }
@@ -189,8 +198,14 @@ pub struct RotorSimulator {
     pub shake: c64,
     /// Its frequency ω_s/2π (Hz).
     pub shake_hz: f64,
+    /// The rub's thermal bow at the disk (m), turning with the shaft, from the mark.
+    pub thermal_bow: c64,
+    /// The oil film's at journal A (the Morton effect), the same way.
+    pub film_bow: c64,
     /// n_dof, the length of q.
     n: usize,
+    /// The turning stiffness's pull on the accelerations, (k, 2 M⁻¹ Re E_k, -2 M⁻¹ Im E_k) per harmonic.
+    kick: Vec<(f64, faer::Mat<f64>, faer::Mat<f64>)>,
     /// M⁻¹, kept with the system.
     minv: faer::Mat<f64>,
 }
@@ -218,9 +233,13 @@ impl RotorSimulator {
             hand_at: XD,
             shake: c64::new(0.0, 0.0),
             shake_hz: 0.0,
+            thermal_bow: c64::new(0.0, 0.0),
+            film_bow: c64::new(0.0, 0.0),
             n,
             minv,
+            kick: Vec::new(),
         };
+        s.kick = s.kicks();
         s.f_still = s.highest_freq(0.0)?;
         s.films = s.system.whole_films().then(|| Films::new(&s.system));
         s.state = s.rest()?;
@@ -257,7 +276,38 @@ impl RotorSimulator {
         self.f_at.clear();
         self.f_still = self.highest_freq(0.0)?;
         self.films = self.system.whole_films().then(|| Films::new(&self.system));
+        self.kick = self.kicks();
+        if !self.thermal() {
+            self.thermal_bow = c64::new(0.0, 0.0);
+        }
+        if self.system.morton.is_none() {
+            self.film_bow = c64::new(0.0, 0.0);
+        }
         Ok(())
+    }
+
+    /// (k, S_c, S_s): the turning stiffness's pull on the accelerations is M⁻¹ ΔK(φ) q = Σ (cos kφ S_c + sin kφ
+    /// S_s) q (`_kick`).
+    fn kicks(&self) -> Vec<(f64, faer::Mat<f64>, faer::Mat<f64>)> {
+        self.system
+            .harmonics()
+            .into_iter()
+            .map(|(k, e)| {
+                let re = faer::Mat::from_fn(e.nrows(), e.ncols(), |i, j| 2.0 * e[(i, j)].re);
+                let im = faer::Mat::from_fn(e.nrows(), e.ncols(), |i, j| -2.0 * e[(i, j)].im);
+                (k as f64, &self.minv * re, &self.minv * im)
+            })
+            .collect()
+    }
+
+    /// True if the rub bows the shaft (a ring with a thermal gain).
+    pub fn thermal(&self) -> bool {
+        self.system.stator.is_some_and(|s| s.thermal_gain > 0.0)
+    }
+
+    /// True if anything bows the shaft as it runs: a rub (`thermal`) or the film at journal A (Morton).
+    pub fn bowing(&self) -> bool {
+        self.thermal() || self.system.morton.is_some()
     }
 
     /// The state at rest, sagging under gravity, the magnets' controllers already holding the weight.
@@ -275,6 +325,8 @@ impl RotorSimulator {
     /// Back to rest, not spinning (the target kept).
     pub fn reset(&mut self) -> Result<()> {
         (self.t, self.phase, self.omega, self.alpha) = (0.0, 0.0, 0.0, 0.0);
+        self.thermal_bow = c64::new(0.0, 0.0);
+        self.film_bow = c64::new(0.0, 0.0);
         self.hand = c64::new(0.0, 0.0);
         self.state = self.rest()?;
         Ok(())
@@ -402,12 +454,15 @@ impl RotorSimulator {
     /// `rotating_load`), gravity, the hand's push at `hand_at` and, at a time `t`, the shaker's on journal A.
     pub fn force(&mut self, phase: f64, omega: f64, alpha: f64, held: f64, t: Option<f64>) -> Vec<f64> {
         let turn = c64::from_polar(1.0, phase);
-        let p: Vec<c64> = self
-            .system
-            .rotating_load(omega, alpha)
-            .iter()
-            .map(|v| v * turn)
-            .collect();
+        let mut p = self.system.rotating_load(omega, alpha);
+        let bow = self.thermal_bow + self.film_bow;
+        if bow != c64::new(0.0, 0.0) {
+            // the thermal bow loads the shaft as a residual bow does
+            for (v, b) in p.iter_mut().zip(self.system.bow_load()) {
+                *v += bow * b;
+            }
+        }
+        let p: Vec<c64> = p.iter().map(|v| v * turn).collect();
         let mut f = RotorSystem::plane_load(&p);
         for (a, g) in f.iter_mut().zip(self.gravity(held)) {
             *a += g;
@@ -452,15 +507,32 @@ impl RotorSimulator {
             omega: Vec::with_capacity(steps),
             phase: Vec::with_capacity(steps),
             rub: self.system.stator.map(|_| vec![[0.0; 4]; steps]),
+            bow: self.bowing().then(|| Vec::with_capacity(steps)),
             control: None,
         };
         let nc = self.system.n_control();
         let mut ctrl = (nc > 0).then(|| vec![vec![f64::NAN; nc]; steps]);
         let chunk = ((CHUNK_TIME / h) as usize).max(1);
+        // A thermal bow is held over each chunk, then moved on by the chunk's heat.
+        let thermal = self.thermal();
+        let morton = self.system.morton;
+        let lags: Vec<f64> = (thermal.then(|| self.system.stator.expect("thermal").thermal_lag))
+            .into_iter()
+            .chain(morton.map(|m| m.time_constant))
+            .collect();
+        let warm = if lags.is_empty() {
+            steps.max(1)
+        } else {
+            ((lags.iter().copied().fold(f64::INFINITY, f64::min) / (THERMAL_STEPS * h)) as usize).max(1)
+        };
         let mut k = 0;
         while k < steps {
             let steady = self.omega == self.target;
-            let n = if steady { steps - k } else { (steps - k).min(chunk) };
+            let n = if steady {
+                (steps - k).min(warm)
+            } else {
+                (steps - k).min(chunk).min(warm)
+            };
             let w1 = self.speeds(h, n);
             let w0: Vec<f64> = std::iter::once(self.omega).chain(w1[..n - 1].iter().copied()).collect();
             let alpha: Vec<f64> = w1.iter().zip(&w0).map(|(a, b)| (a - b) / h).collect();
@@ -558,6 +630,19 @@ impl RotorSimulator {
                 }
             };
             self.state = z;
+            if let Some(bows) = out.bow.as_mut() {
+                bows.extend(std::iter::repeat_n(self.thermal_bow + self.film_bow, n));
+                if thermal {
+                    let heat: Vec<f64> = out.rub.as_ref().expect("the heat comes from a rub")[k..k + n]
+                        .iter()
+                        .map(|r| r[3])
+                        .collect();
+                    self.warm(n as f64 * h, &heat, &out.q[k..k + n], &phi1);
+                }
+                if morton.is_some() {
+                    self.warm_film(n as f64 * h, &out.q[k..k + n], &phi1, &w1)?;
+                }
+            }
             out.t.extend((1..=n).map(|j| self.t + h * j as f64));
             out.omega.extend(&w1);
             out.phase.extend(&phi1);
@@ -567,6 +652,43 @@ impl RotorSimulator {
         }
         out.control = ctrl;
         Ok(out)
+    }
+
+    /// Move the thermal bow on over `span` s of the rub's `heat` (W) at each step, the disk at q (`_warm`): the
+    /// heat goes into the shaft where it touches the ring, seen on the shaft (from the mark); its mean over the
+    /// span drives τ b' = β H - b, exact for it held.
+    fn warm(&mut self, span: f64, heat: &[f64], q: &[Vec<f64>], phase: &[f64]) {
+        let st = self.system.stator.expect("only rubbing heats");
+        let (cx, cy) = st.centre();
+        let hot: c64 = heat
+            .iter()
+            .zip(q)
+            .zip(phase)
+            .map(|((h, q), p)| c64::from_polar(*h, (q[YD] - cy).atan2(q[XD] - cx) - p))
+            .sum::<c64>()
+            / heat.len() as f64;
+        let decay = (-span / st.thermal_lag).exp();
+        self.thermal_bow = self.thermal_bow * decay + hot * (st.thermal_gain * (1.0 - decay));
+    }
+
+    /// Move the film's bow on over `span` s, journal A at q, turning at Ω (`_warm_film`): seen on the shaft, the
+    /// journal's whirl is z e^{-iφ}, its mean over the span the 1X orbit's forward part, the high spot; the hot
+    /// spot lags it by ψ, and the bow it settles to grows with the speed: τ b' = g (Ω/Ω_ref) e^{-iψ} F_A - b.
+    fn warm_film(&mut self, span: f64, q: &[Vec<f64>], phase: &[f64], omega: &[f64]) -> Result<()> {
+        let morton = self.system.morton.expect("only a film with the Morton effect heats it");
+        let mean = omega.iter().sum::<f64>() / omega.len() as f64;
+        let sag = self.system.static_deflection(mean)?;
+        let hot: c64 = q
+            .iter()
+            .zip(phase)
+            .zip(omega)
+            .map(|((q, p), w)| c64::new(q[XA] - sag[XA], q[YA] - sag[YA]) * c64::from_polar(*w, -p))
+            .sum::<c64>()
+            / q.len() as f64
+            * (RPM / morton.reference_rpm);
+        let decay = (-span / morton.time_constant).exp();
+        self.film_bow = self.film_bow * decay + hot * c64::from_polar(morton.gain * (1.0 - decay), -morton.lag);
+        Ok(())
     }
 
     /// Steps with the oil films' whole force (`_film_steps`), by the kernels' `FilmSteps`.
@@ -606,8 +728,8 @@ impl RotorSimulator {
         Ok(z)
     }
 
-    /// Steps with an asymmetric shaft (`_split_steps`): half a step of the rest, the turning stiffness's kick at
-    /// mid-step (v -= h M⁻¹ ΔK(φ) q), the other half step.
+    /// Steps with an asymmetric or cracked shaft (`_split_steps`): half a step of the rest, the turning
+    /// stiffness's kick at mid-step (v -= h M⁻¹ ΔK(φ) q), the other half step.
     #[allow(clippy::too_many_arguments)]
     fn split_steps(
         &mut self,
@@ -623,10 +745,9 @@ impl RotorSimulator {
     ) -> Vec<f64> {
         let n = w1.len();
         let foh = self.discrete(0.5 * h, held, steady, None);
-        let (kc, ks) = self.system.deviatoric();
+        let kick = std::mem::take(&mut self.kick);
         let nd = self.n;
         let ns = 2 * nd;
-        let alpha_s = 2.0 * self.system.asymmetry_angle;
         let mut z = self.state.clone();
         let (mut phi0, mut cum, mut a, mut b) = (self.phase, 0.0, vec![0.0; ns], vec![0.0; ns]);
         let mut next = vec![0.0; ns];
@@ -642,14 +763,16 @@ impl RotorSimulator {
             next.iter_mut().zip(a.iter().zip(&b)).for_each(|(v, (x, y))| *v = x + y);
             foh.phi.mul_add(&z, &mut next);
             std::mem::swap(&mut z, &mut next);
-            // the kick: ΔK(φ) = cos 2(φ+α) K_c + sin 2(φ+α) K_s
-            let th = 2.0 * phim + alpha_s;
-            let (c, s) = (th.cos(), th.sin());
-            for (i, d) in dk.iter_mut().enumerate() {
-                *d = (0..nd).map(|m| (c * kc[(i, m)] + s * ks[(i, m)]) * z[m]).sum();
+            // the kick: M⁻¹ ΔK(φ) q = Σ_k (cos kφ S_c + sin kφ S_s) q
+            dk.fill(0.0);
+            for (k, sc, ss) in &kick {
+                let (c, s) = ((k * phim).cos(), (k * phim).sin());
+                for (i, d) in dk.iter_mut().enumerate() {
+                    *d += (0..nd).map(|m| (c * sc[(i, m)] + s * ss[(i, m)]) * z[m]).sum::<f64>();
+                }
             }
             for i in 0..nd {
-                z[nd + i] -= h * (0..nd).map(|m| self.minv[(i, m)] * dk[m]).sum::<f64>();
+                z[nd + i] -= h * dk[i];
             }
             // second half
             mul(&foh.g0, &um, &mut a);
@@ -661,6 +784,7 @@ impl RotorSimulator {
             cum += 0.5 * h * (w0[j] + w1[j]);
             phi0 = self.phase + cum;
         }
+        self.kick = kick;
         z
     }
 }

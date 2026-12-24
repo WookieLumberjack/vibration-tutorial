@@ -14,7 +14,7 @@ use vib_models::rotor_modes::{
     campbell, jeffcott_presets, stability_onset, stability_presets, synchronous_response, whirl_modes,
 };
 use vib_models::rotor_sweep::{DIRECTIONS, phase_degrees, probe, steady_vectors};
-use vib_models::rotor_system::{Bearing, PlaneWeight, RotorSystem, Seal, Stator};
+use vib_models::rotor_system::{Bearing, Crack, Morton, PlaneWeight, RotorSystem, Seal, Stator};
 
 const RTOL: f64 = 1e-6;
 
@@ -177,12 +177,27 @@ fn system(v: &Value) -> RotorSystem {
             friction: number(&s["friction"]),
             offset: number(&s["offset"]),
             offset_angle: number(&s["offset_angle"]),
+            thermal_gain: number(&s["thermal_gain"]),
+            thermal_lag: number(&s["thermal_lag"]),
         }),
         seal: opt(&v["seal"]).map(|s| Seal {
             k: number(&s["k"]),
             c: number(&s["c"]),
             kxy: number(&s["kxy"]),
             swirl: number(&s["swirl"]),
+        }),
+        crack: opt(&v["crack"]).map(|c| Crack {
+            position: number(&c["position"]),
+            depth: number(&c["depth"]),
+            angle: number(&c["angle"]),
+            breathing: c["breathing"].as_bool().unwrap(),
+            compliance: opt(&c["compliance"]).map(|p| (number(&p[0]), number(&p[1]))),
+        }),
+        morton: opt(&v["morton"]).map(|m| Morton {
+            gain: number(&m["gain"]),
+            reference_rpm: number(&m["reference_rpm"]),
+            lag: number(&m["lag"]),
+            time_constant: number(&m["time_constant"]),
         }),
     }
 }
@@ -409,6 +424,13 @@ fn live_run(inputs: &Value) -> vib_models::live_rotor::LiveRotor {
 fn the_live_runs_are_the_pythons() {
     let cases = fixture("rotor_live")["cases"].as_object().unwrap().clone();
     for (name, c) in cases {
+        live_matches(&name, &c);
+    }
+}
+
+/// A live run replayed, its record, decays, sweeps, edits and waterfall against the Python's.
+fn live_matches(name: &str, c: &Value) -> vib_models::live_rotor::LiveRotor {
+    {
         let live = live_run(&c["inputs"]);
         let out = &c["outputs"];
         let every = out["every"].as_u64().unwrap() as usize;
@@ -483,6 +505,149 @@ fn the_live_runs_are_the_pythons() {
             let amps: Vec<f64> = b.amps.iter().map(|a| f64::from(*a)).collect();
             close(&amps, &flat(&w["amps"]), &format!("{name}: block's spectrum"));
         }
+        live
+    }
+}
+
+fn plain_c(v: &Value) -> Vec<f64> {
+    flat(&v["re"])
+        .into_iter()
+        .zip(flat(&v["im"]))
+        .flat_map(|(r, i)| [r, i])
+        .collect()
+}
+
+fn mat_c(m: &Mat<c64>) -> Vec<f64> {
+    (0..m.nrows())
+        .flat_map(|i| (0..m.ncols()).flat_map(move |j| [m[(i, j)].re, m[(i, j)].im]))
+        .collect()
+}
+
+#[test]
+fn the_crack_and_the_bows_are_the_pythons() {
+    let f = fixture("rotor_faults");
+    let cases = f["cases"].as_object().unwrap();
+    let comp = &cases["compliance"];
+    let found: Vec<f64> = flat(&comp["inputs"]["depths"])
+        .iter()
+        .flat_map(|&d| {
+            let (o, a) = vib_models::rotor_system::crack_compliance(d);
+            [o, a]
+        })
+        .collect();
+    close(&found, &flat(&comp["outputs"]), "crack compliance");
+    for (name, c) in cases {
+        let out = &c["outputs"];
+        if out.get("crack_sign").is_none() {
+            continue;
+        }
+        let s = system(&c["inputs"]["system"]);
+        s.check().unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            i64::from(s.crack_sign()),
+            out["crack_sign"].as_i64().unwrap(),
+            "{name}: sign"
+        );
+        close(
+            &[s.crack_opening()],
+            &[number(&out["crack_opening"])],
+            &format!("{name}: opening"),
+        );
+        let (o, a) = s.crack_compliances();
+        close(
+            &[o, a],
+            &flat(&out["crack_compliances"]),
+            &format!("{name}: compliances"),
+        );
+        let open: Vec<f64> = [0.0, 1.0, 2.5, 4.0].iter().map(|&p| s.crack_open(p)).collect();
+        close(&open, &flat(&out["crack_open"]), &format!("{name}: open"));
+        assert_eq!(s.periodic(), out["periodic"].as_bool().unwrap(), "{name}: periodic");
+        assert_eq!(s.spacing() as u64, out["spacing"].as_u64().unwrap(), "{name}: spacing");
+        assert_eq!(
+            s.rotating_frame(),
+            out["rotating_frame"].as_bool().unwrap(),
+            "{name}: frame"
+        );
+        if s.density > 0.0 {
+            // a massless shaft's mesh is its stations' alone here (exact: it bends as a cubic between them)
+            close(&s.reduced().nodes, &flat(&out["nodes"]), &format!("{name}: nodes"));
+        }
+        close(&mat(&s.matrices().3), &flat(&out["K"]), &format!("{name}: K"));
+        let want = out["harmonics"].as_object().unwrap();
+        let found = s.harmonics();
+        let keys: Vec<String> = found.iter().map(|(k, _)| k.to_string()).collect();
+        assert_eq!(keys, want.keys().cloned().collect::<Vec<_>>(), "{name}: harmonics");
+        for (k, e) in &found {
+            close(&mat_c(e), &plain_c(&want[&k.to_string()]), &format!("{name}: E_{k}"));
+        }
+        close(
+            &mat(&s.stiffness_at(300.0, 0.7)),
+            &flat(&out["stiffness_at"]),
+            &format!("{name}: K(Ω, φ)"),
+        );
+        close(
+            &s.rest_deflection(0.3).unwrap(),
+            &flat(&out["rest_deflection"]),
+            &format!("{name}: at rest"),
+        );
+        let sag: Vec<f64> = flat(&c["inputs"]["speeds"])
+            .iter()
+            .flat_map(|&w| s.static_deflection(w).unwrap())
+            .collect();
+        close(&sag, &flat(&out["static_deflection"]), &format!("{name}: q_s"));
+        for (odd, key) in [(None, "None"), (Some(true), "True"), (Some(false), "False")] {
+            let orders: Vec<f64> = s.harmonic_orders(odd).iter().map(|&k| f64::from(k)).collect();
+            assert_eq!(orders, flat(&out["orders"][key]), "{name}: orders {key}");
+        }
+        close(
+            &s.bow_shape(),
+            &flat(&out["bow_shape"]),
+            &format!("{name}: bow's shape"),
+        );
+        close(&s.bow_load(), &flat(&out["bow_load"]), &format!("{name}: bow's load"));
+        for (stiff, want) in [false, true].iter().zip(out["axis K"].as_array().unwrap()) {
+            close(
+                &mat(&s.axis_system(*stiff).matrices().3),
+                &flat(want),
+                &format!("{name}: axis {stiff}"),
+            );
+        }
+        if let Some(g) = out.get("gravity_response") {
+            let (q0, q2) = s.gravity_response(150.0).unwrap();
+            let sag: Vec<f64> = q0.iter().map(|c| c.re).collect();
+            close(&sag, &flat(&g["q0"]), &format!("{name}: gravity's mean sag"));
+            let found: Vec<f64> = q2.iter().flat_map(|c| [c.re, c.im]).collect();
+            close(&found, &plain_c(&g["q2"]), &format!("{name}: gravity's 2X"));
+        }
+    }
+}
+
+#[test]
+fn the_faults_live_runs_are_the_pythons() {
+    let f = fixture("rotor_faults");
+    for (name, c) in f["cases"].as_object().unwrap() {
+        let Some(bows) = c["outputs"].get("bows") else {
+            continue;
+        };
+        live_matches(name, c);
+        // the bows after every tenth frame, replayed
+        let i = &c["inputs"];
+        let mut live = vib_models::live_rotor::LiveRotor::new(system(&i["system"]), 0.0).unwrap();
+        live.set_ramp(number(&i["ramp"]));
+        live.set_speed(number(&i["rpm"]));
+        let mut found = Vec::new();
+        for step in i["script"].as_array().unwrap() {
+            if let Some(frames) = step.as_u64() {
+                for _ in 0..frames {
+                    live.advance(1.0 / 60.0).unwrap();
+                    found.push(live.sim.thermal_bow + live.sim.film_bow);
+                }
+            } else {
+                live.tap();
+            }
+        }
+        let found: Vec<f64> = found.iter().step_by(10).flat_map(|c| [c.re, c.im]).collect();
+        close(&found, &plain_c(bows), &format!("{name}: bows"));
     }
 }
 

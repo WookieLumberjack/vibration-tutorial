@@ -22,7 +22,15 @@
 //! doesn't depend on its elements). What turns with the shaft, the unbalance, the disk's skew and balance weights
 //! on the disk or along the shaft, is `rotating_load`'s.
 //!
-//! What the port leaves out, until a page needs it: a crack, the bow and the Morton effect.
+//! The shaft may be cracked (`crack`, a `Crack`): a hinge at the crack, its compliance from fracture mechanics
+//! (`crack_compliance`, by depth), condensed exactly onto the stations (`hinge_loss`). Breathing, the weight opens
+//! it (`crack_sign`, `crack_open`), so its stiffness has 1X, 2X and 3X; held open it turns with the shaft like the
+//! asymmetric one. Both are one Fourier series (`periodic_terms`: the crack's mean goes in K, the harmonics E_k
+//! turn); `spacing` is 1 for a breathing crack, 2 otherwise. The ring's rub may heat and bow the shaft (Newkirk,
+//! `Stator::thermal_gain`) and journal A's film too (`morton`, a `Morton`): the time response's
+//! (`rotor_simulator`), each bow loading the shaft as a residual bow would (`bow_load`).
+//!
+//! What the port leaves out, until a page needs it: the residual bow, which no ported page sets.
 
 use std::f64::consts::PI;
 
@@ -139,7 +147,9 @@ impl Seal {
     }
 }
 
-/// A rigid ring round the disk that its rim rubs once it reaches it (`Stator`; its thermal bow isn't ported).
+/// A rigid ring round the disk that its rim rubs once it reaches it (`Stator`). The drag heats the shaft where it
+/// rubs and bows it toward the hot spot (Newkirk): with a `thermal_gain` β the bow at the disk settles to β times
+/// the rub's heat, lagging by `thermal_lag` τ (τ b' = β H - b).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stator {
     pub clearance: f64,
@@ -148,6 +158,10 @@ pub struct Stator {
     pub friction: f64,
     pub offset: f64,
     pub offset_angle: f64,
+    /// m/W: the bow at the disk per watt of rub heat (0: no thermal bow).
+    pub thermal_gain: f64,
+    /// s, the bow's time constant.
+    pub thermal_lag: f64,
 }
 
 impl Default for Stator {
@@ -159,6 +173,8 @@ impl Default for Stator {
             friction: 0.1,
             offset: 0.0,
             offset_angle: -0.5 * std::f64::consts::PI,
+            thermal_gain: 0.0,
+            thermal_lag: 10.0,
         }
     }
 }
@@ -170,6 +186,63 @@ impl Stator {
             self.offset * self.offset_angle.cos(),
             self.offset * self.offset_angle.sin(),
         )
+    }
+}
+
+/// The shaft's Poisson's ratio, for a crack's compliance.
+pub const POISSON: f64 = 0.3;
+/// a / D: the strip model's crack compliance holds to half the shaft's diameter.
+pub const CRACK_DEPTH_MAX: f64 = 0.5;
+
+/// A transverse crack in the shaft, at z = position L, its mouth at `angle` from the keyphasor mark (`Crack`).
+/// Breathing, the shaft's weight opens and closes it as it turns; not breathing, it's held open (a sawn notch).
+/// `compliance` (rad/(N·m), opening and across) overrides the one its depth gives.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Crack {
+    /// z / L, as the disk's position.
+    pub position: f64,
+    /// a / D, from the shaft's surface.
+    pub depth: f64,
+    /// rad, of its mouth from the keyphasor mark, in the direction of spin.
+    pub angle: f64,
+    pub breathing: bool,
+    pub compliance: Option<(f64, f64)>,
+}
+
+impl Default for Crack {
+    fn default() -> Self {
+        Self {
+            position: 0.5,
+            depth: 0.3,
+            angle: 0.0,
+            breathing: true,
+            compliance: None,
+        }
+    }
+}
+
+/// The Morton effect (`Morton`): journal A's oil film heats it unevenly as it whirls, and the shaft bows. The hot
+/// spot is the journal's high spot seen on the shaft, lagging it by `lag` against the spin; the bow at the disk
+/// settles to `gain` (Ω / Ω_ref) times it through a first-order lag τ: τ b' = β(Ω) e^{-iψ} F_A - b.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Morton {
+    /// The bow at the disk per meter of journal A's high spot, at `reference_rpm`.
+    pub gain: f64,
+    pub reference_rpm: f64,
+    /// rad, ψ: the hot spot behind the high spot.
+    pub lag: f64,
+    /// s, τ.
+    pub time_constant: f64,
+}
+
+impl Default for Morton {
+    fn default() -> Self {
+        Self {
+            gain: 2.0,
+            reference_rpm: 1000.0,
+            lag: 20f64.to_radians(),
+            time_constant: 10.0,
+        }
     }
 }
 
@@ -222,6 +295,10 @@ pub struct RotorSystem {
     pub nonlinear_films: bool,
     pub stator: Option<Stator>,
     pub seal: Option<Seal>,
+    /// A transverse crack in the shaft.
+    pub crack: Option<Crack>,
+    /// Journal A's film bowing the shaft as it heats it.
+    pub morton: Option<Morton>,
 }
 
 impl Default for RotorSystem {
@@ -252,6 +329,8 @@ impl Default for RotorSystem {
             nonlinear_films: false,
             stator: None,
             seal: None,
+            crack: None,
+            morton: None,
         }
     }
 }
@@ -405,15 +484,37 @@ impl RotorSystem {
         if self.plane_weights.iter().any(|p| !p.disc && !(lo..=hi).contains(&p.z)) {
             return Err("balance weights go on the shaft, between its ends".into());
         }
+        if let Some(c) = self.crack {
+            if !(0.0..=CRACK_DEPTH_MAX).contains(&c.depth) {
+                return Err(format!("the crack's depth a/D is in [0, {CRACK_DEPTH_MAX}]"));
+            }
+            let z = c.position * self.length;
+            if !(lo < z && z < hi) {
+                return Err("the crack is in the shaft, between its ends".into());
+            }
+        }
         if let Some(st) = self.stator {
             if st.clearance <= 0.0 || st.stiffness <= 0.0 {
                 return Err("the stator's clearance and contact stiffness must be positive".into());
             }
-            if st.damping.min(st.friction).min(st.offset) < 0.0 {
+            if st.damping.min(st.friction).min(st.offset).min(st.thermal_gain) < 0.0 {
                 return Err("the stator's damping, friction, offset and thermal gain cannot be negative".into());
+            }
+            if st.thermal_lag <= 0.0 {
+                return Err("the thermal bow's time constant must be positive".into());
             }
             if self.periodic() || self.whole_films() {
                 return Err("a stator rubs only on a round shaft, with its oil films linearized".into());
+            }
+        }
+        if let Some(m) = self.morton {
+            if m.gain < 0.0 || m.reference_rpm <= 0.0 {
+                return Err(
+                    "the Morton bow's gain cannot be negative, and its reference speed must be positive".into(),
+                );
+            }
+            if m.time_constant <= 0.0 {
+                return Err("the Morton bow's time constant must be positive".into());
             }
         }
         Ok(())
@@ -486,13 +587,20 @@ impl RotorSystem {
 
     /// The shaft's nodes' z (m) in axial order, and the nodes at bearing A, the disk and bearing B (`_mesh`):
     /// each stretch between the stations gets elements in proportion to its length, at least one. A massless
-    /// shaft bends as one cubic between stations, so it needs no more nodes than theirs.
+    /// shaft bends as one cubic between stations, so it needs no more nodes than theirs. A crack has a node of
+    /// its own, unless it's next to a station.
     fn mesh(&self) -> (Vec<f64>, [usize; 3]) {
-        let mut st = [(0.0, 0usize), (self.a(), 1), (self.length, 2)];
+        let mut st = vec![(0.0, 0usize), (self.a(), 1), (self.length, 2)];
+        let zc = self.crack_z();
+        if self.crack.is_some()
+            && st.iter().map(|s| (zc - s.0).abs()).fold(f64::INFINITY, f64::min) > MIN_GAP * self.length
+        {
+            st.push((zc, 3));
+        }
         st.sort_by(|p, q| p.0.total_cmp(&q.0));
-        let span = st[2].0 - st[0].0;
+        let span = st[st.len() - 1].0 - st[0].0;
         let mut z = vec![st[0].0];
-        let mut node = [0usize; 3];
+        let mut node = [0usize; 4];
         for w in st.windows(2) {
             let (z0, (z1, n1)) = (w[0].0, w[1]);
             let k = if self.density > 0.0 {
@@ -506,7 +614,248 @@ impl RotorSystem {
             z.push(z1);
             node[n1] = z.len() - 1;
         }
-        (z, node)
+        (z, [node[0], node[1], node[2]])
+    }
+
+    // ------------------------------------------------------------- the crack
+    /// The crack's axial position (m from bearing A); NaN without one.
+    pub fn crack_z(&self) -> f64 {
+        self.crack.map_or(f64::NAN, |c| c.position * self.length)
+    }
+
+    /// The node nearest the crack (NumPy's argmin: the first of a tie).
+    fn crack_node(z: &[f64], zc: f64) -> usize {
+        (0..z.len()).fold(0, |b, i| if (z[i] - zc).abs() < (z[b] - zc).abs() { i } else { b })
+    }
+
+    /// The crack's compliance (rad/(N·m)): to bending that opens it, and across; zeros without one.
+    pub fn crack_compliances(&self) -> (f64, f64) {
+        let Some(c) = self.crack else {
+            return (0.0, 0.0);
+        };
+        if let Some(given) = c.compliance {
+            return given;
+        }
+        let scale = (1.0 - POISSON * POISSON) / (self.youngs * (0.5 * self.diameter).powi(3));
+        let (o, a) = crack_compliance(c.depth);
+        (o * scale, a * scale)
+    }
+
+    /// (b, s): the crack as a hinge, a jump Δθ in the shaft's slope there, condensed onto the stations
+    /// (`_crack_hinge`): the shaft's energy on [stations, Δθ], all else free, is ½ [q; Δθ]ᵀ [[K_ss, b], [bᵀ, s]]
+    /// [q; Δθ].
+    fn crack_hinge(&self) -> ([f64; 4], f64) {
+        let (z, [na, nd, nb]) = self.mesh();
+        let (k, _, _) = self.assembled(&z);
+        let n = k.nrows();
+        let node = Self::crack_node(&z, self.crack_z());
+        // The jump turns the element past the crack at its near end (or, at the shaft's end, the one before it).
+        let (e, j) = if node < z.len() - 1 { (node, 1) } else { (node - 1, 3) };
+        let ke = beam_stiffness(self.ei(), z[e + 1] - z[e]);
+        let mut kx = Mat::<f64>::zeros(n + 1, n + 1);
+        for r in 0..n {
+            for c in 0..n {
+                kx[(r, c)] = k[(r, c)];
+            }
+        }
+        for i in 0..4 {
+            kx[(n, 2 * e + i)] += ke[j][i];
+            kx[(2 * e + i, n)] += ke[i][j];
+        }
+        kx[(n, n)] += ke[j][j];
+        let kept = [2 * na, 2 * nd, 2 * nd + 1, 2 * nb, n];
+        let inner: Vec<usize> = (0..=n).filter(|i| !kept.contains(i)).collect();
+        let ni = inner.len();
+        let kii = Mat::from_fn(ni, ni, |r, c| kx[(inner[r], inner[c])]);
+        let kik = Mat::from_fn(ni, 5, |r, c| kx[(inner[r], kept[c])]);
+        let x = kii.partial_piv_lu().solve(&kik);
+        let kc = Mat::from_fn(5, 5, |r, c| {
+            kx[(kept[r], kept[c])] - (0..ni).map(|i| kx[(kept[r], inner[i])] * x[(i, c)]).sum::<f64>()
+        });
+        ([kc[(0, 4)], kc[(1, 4)], kc[(2, 4)], kc[(3, 4)]], kc[(4, 4)])
+    }
+
+    /// One plane's stiffness lost (4 + r square) to a hinge of this compliance at the crack (`_hinge_loss`):
+    /// condensing the jump out, the stations' stiffness is K_ss - b bᵀ c/(1 + c s).
+    fn hinge_loss(&self, compliance: f64) -> Mat<f64> {
+        let p = 4 + self.modes_kept();
+        let mut loss = Mat::zeros(p, p);
+        if compliance > 0.0 {
+            let (b, s) = self.crack_hinge();
+            let f = compliance / (1.0 + compliance * s);
+            for i in 0..4 {
+                for j in 0..4 {
+                    loss[(i, j)] = b[i] * b[j] * f;
+                }
+            }
+        }
+        loss
+    }
+
+    /// Where the weight opens a breathing crack (`crack_sign`): +1 its mouth down (the shaft sags there), -1 up,
+    /// 0 never; the sign of the shaft's curvature at the crack under its weight, the journals held.
+    pub fn crack_sign(&self) -> i32 {
+        if self.crack.is_none() || self.gravity == 0.0 {
+            return 0;
+        }
+        let (z, [na, nd, nb]) = self.mesh();
+        let (k, m, _) = self.assembled(&z);
+        let n = k.nrows();
+        let mut f: Vec<f64> = (0..n)
+            .map(|i| -(0..z.len()).map(|j| m[(i, 2 * j)]).sum::<f64>())
+            .collect();
+        f[2 * nd] -= self.disc_mass;
+        let free: Vec<usize> = (0..n).filter(|&i| i != 2 * na && i != 2 * nb).collect();
+        let kf = Mat::from_fn(free.len(), free.len(), |r, c| k[(free[r], free[c])]);
+        let ff: Vec<f64> = free.iter().map(|&i| f[i]).collect();
+        let uf = solve_real(&kf, &ff);
+        let mut u = vec![0.0; n];
+        for (&i, v) in free.iter().zip(uf) {
+            u[i] = v;
+        }
+        let node = Self::crack_node(&z, self.crack_z());
+        let (e, end) = if node < z.len() - 1 {
+            (node, 0.0)
+        } else {
+            (node - 1, 1.0)
+        };
+        let l = z[e + 1] - z[e];
+        // w'' of the element's cubic at its end, from its [w1, θ1, w2, θ2].
+        let curve = [
+            12.0 * end - 6.0,
+            l * (6.0 * end - 4.0),
+            6.0 - 12.0 * end,
+            l * (6.0 * end - 2.0),
+        ]
+        .map(|c| c / (l * l));
+        let ue = &u[2 * e..2 * e + 4];
+        let w2: f64 = curve.iter().zip(ue).map(|(c, v)| c * v).sum();
+        let scale: f64 = curve.iter().zip(ue).map(|(c, v)| (c * v).abs()).sum::<f64>() + 1e-300;
+        if w2.abs() <= 1e-9 * scale {
+            0
+        } else if w2 > 0.0 {
+            1
+        } else {
+            -1
+        }
+    }
+
+    /// How open the crack is on average over a turn: 1 held open, ½ breathing, 0 shut (or none).
+    pub fn crack_opening(&self) -> f64 {
+        let Some(c) = self.crack else {
+            return 0.0;
+        };
+        if c.depth == 0.0 && c.compliance.is_none() {
+            return 0.0;
+        }
+        if !c.breathing {
+            return 1.0;
+        }
+        if self.crack_sign() != 0 { 0.5 } else { 0.0 }
+    }
+
+    /// How open the crack is (0 to 1) with the keyphasor mark at angle φ: (1 - s sin θ)/2, θ its mouth's angle.
+    pub fn crack_open(&self, phase: f64) -> f64 {
+        let Some(c) = self.crack else {
+            return 0.0;
+        };
+        if self.crack_opening() == 0.0 {
+            return 0.0;
+        }
+        if !c.breathing {
+            return 1.0;
+        }
+        0.5 * (1.0 - f64::from(self.crack_sign()) * (phase + c.angle).sin())
+    }
+
+    /// The crack's P and W (n_dof square): an open crack takes P + Re(W e^{2iθ}) off the stiffness, θ = φ + β_c.
+    fn crack_parts(&self) -> (Mat<f64>, Mat<c64>) {
+        let (c_open, c_across) = self.crack_compliances();
+        let (d_open, d_across) = (self.hinge_loss(c_open), self.hinge_loss(c_across));
+        let dm = faer::Scale(0.5) * (&d_open + &d_across);
+        let dd = faer::Scale(0.5) * (&d_open - &d_across);
+        let zero = Mat::zeros(dm.nrows(), dm.ncols());
+        let p = Self::blocks(&dm, &dm, None, None);
+        let re = Self::blocks(&dd, &(faer::Scale(-1.0) * &dd), None, None);
+        let im = Self::blocks(&zero, &zero, Some(&dd), Some(&dd));
+        let w = Mat::from_fn(re.nrows(), re.ncols(), |i, j| {
+            c64::new(0.5 * re[(i, j)], -0.5 * im[(i, j)])
+        });
+        (p, w)
+    }
+
+    /// The crack's mean loss of stiffness (n_dof square, taken off K): its opening times P.
+    fn crack_mean(&self) -> Option<Mat<f64>> {
+        let opening = self.crack_opening();
+        (opening > 0.0).then(|| faer::Scale(-opening) * self.crack_parts().0)
+    }
+
+    /// {k: E_k}, the turning stiffness's harmonics (`_periodic_terms`): the stiffness less its mean is Σ_k E_k
+    /// e^{ikφ} + conj, k ≥ 1. The asymmetric shaft's is E_2 alone; a crack held open adds to E_2, and breathing,
+    /// open by g = (1 - s sin θ)/2, it takes harmonics 1 to 3 of θ.
+    pub fn harmonics(&self) -> Vec<(usize, Mat<c64>)> {
+        let n = self.n_dof();
+        let mut e: Vec<(usize, Mat<c64>)> = Vec::new();
+        if self.asymmetry != 0.0 {
+            let (kc, ks) = self.deviatoric();
+            let turn = c64::from_polar(0.5, 2.0 * self.asymmetry_angle);
+            e.push((2, Mat::from_fn(n, n, |i, j| c64::new(kc[(i, j)], -ks[(i, j)]) * turn)));
+        }
+        let opening = self.crack_opening();
+        if opening > 0.0 {
+            let c = self.crack.expect("it opens");
+            let (p, w) = self.crack_parts();
+            let turn = c64::from_polar(1.0, c.angle);
+            let two = Mat::from_fn(n, n, |i, j| -w[(i, j)] * turn * turn * opening);
+            match e.iter_mut().find(|(k, _)| *k == 2) {
+                Some((_, e2)) => *e2 = &*e2 + &two,
+                None => e.push((2, two)),
+            }
+            if c.breathing {
+                // g = ½ + (is/4) e^{iθ} - (is/4) e^{-iθ}
+                let quarter = c64::new(0.0, 0.25 * f64::from(self.crack_sign()));
+                e.push((
+                    1,
+                    Mat::from_fn(n, n, |i, j| -quarter * (c64::new(p[(i, j)], 0.0) - w[(i, j)]) * turn),
+                ));
+                e.push((3, Mat::from_fn(n, n, |i, j| -quarter * w[(i, j)] * turn * turn * turn)));
+            }
+        }
+        e.retain(|(_, m)| (0..n).any(|i| (0..n).any(|j| m[(i, j)] != c64::new(0.0, 0.0))));
+        e.sort_by_key(|(k, _)| *k);
+        e
+    }
+
+    /// The harmonics of φ the stiffness changes by are multiples of this: 2 (turning with the shaft) or 1 (a
+    /// breathing crack).
+    pub fn spacing(&self) -> usize {
+        let h = self.harmonics();
+        if h.is_empty() {
+            return 2;
+        }
+        h.iter().fold(0, |g, (k, _)| gcd(g, *k))
+    }
+
+    /// One plane's bow (4 + r) on [w_A, w_D, θ_D, w_B, ξ], per meter of bow at the disk (`bow_shape`): the shape a
+    /// load at the disk gives with the bearings held.
+    pub fn bow_shape(&self) -> Vec<f64> {
+        let k = self.shaft_stiffness();
+        let (a, b, c, d) = (k[(1, 1)], k[(1, 2)], k[(2, 1)], k[(2, 2)]);
+        let det = a * d - b * c;
+        let (w, theta) = (d / det, -c / det);
+        let mut shape = vec![0.0; 4 + self.modes_kept()];
+        shape[1] = 1.0;
+        shape[2] = theta / w;
+        shape
+    }
+
+    /// One plane's load (4 + r) of a unit bow at the disk on a round shaft, K_shaft q_bow per meter.
+    pub fn bow_load(&self) -> Vec<f64> {
+        let k = self.shaft_stiffness();
+        let shape = self.bow_shape();
+        (0..k.nrows())
+            .map(|i| (0..k.ncols()).map(|j| k[(i, j)] * shape[j]).sum())
+            .collect()
     }
 
     /// One plane's whole shaft on every node's [w, θ]: (K, M, R).
@@ -769,6 +1118,9 @@ impl RotorSystem {
         gp[(2, 2)] += self.ip;
         let zero = Mat::zeros(gp.nrows(), gp.ncols());
         let g = Self::blocks(&zero, &zero, Some(&gp), Some(&(faer::Scale(-1.0) * &gp)));
+        if let Some(mean) = self.crack_mean() {
+            k += mean;
+        }
         (m, c, g, k)
     }
 
@@ -971,9 +1323,9 @@ impl RotorSystem {
         if self.films() { c + self.film_terms(omega).c } else { c }
     }
 
-    /// True if the stiffness turns with the shaft (an asymmetric one).
+    /// True if the stiffness changes as the shaft turns: an asymmetric shaft, or an open or breathing crack.
     pub fn periodic(&self) -> bool {
-        self.asymmetry != 0.0
+        self.asymmetry != 0.0 || self.crack_opening() > 0.0
     }
 
     /// (K_c, K_s): the asymmetric shaft's stiffness less its mean is cos 2θ K_c + sin 2θ K_s, θ = φ + α.
@@ -987,20 +1339,12 @@ impl RotorSystem {
         )
     }
 
-    /// E_2, the turning stiffness's harmonic: Σ E_k e^{ikφ} + conj is the stiffness less its mean.
-    pub fn turning_harmonic(&self) -> Mat<c64> {
-        let (kc, ks) = self.deviatoric();
-        let turn = c64::from_polar(0.5, 2.0 * self.asymmetry_angle);
-        Mat::from_fn(kc.nrows(), kc.ncols(), |i, j| c64::new(kc[(i, j)], -ks[(i, j)]) * turn)
-    }
-
-    /// K + Ω H + the deviatoric part at shaft angle φ: the whole stiffness at that instant.
+    /// K + Ω H + the turning part at shaft angle φ: the whole stiffness at that instant.
     pub fn stiffness_at(&self, omega: f64, phase: f64) -> Mat<f64> {
         let mut k = self.stiffness(omega);
-        if self.periodic() {
-            let (kc, ks) = self.deviatoric();
-            let th = 2.0 * (phase + self.asymmetry_angle);
-            k = k + faer::Scale(th.cos()) * kc + faer::Scale(th.sin()) * ks;
+        for (h, e) in self.harmonics() {
+            let turn = c64::from_polar(2.0, h as f64 * phase);
+            k += Mat::from_fn(e.nrows(), e.ncols(), |i, j| (turn * e[(i, j)]).re);
         }
         k
     }
@@ -1018,18 +1362,47 @@ impl RotorSystem {
         })
     }
 
-    /// True if the rotor is time-invariant in axes turning with the shaft.
+    /// True if the rotor is time-invariant in axes turning with the shaft: its stiffness turns rigidly with it
+    /// (only 2X: not a breathing crack), on isotropic supports.
     pub fn rotating_frame(&self) -> bool {
-        self.isotropic_supports()
+        self.spacing() == 2 && self.isotropic_supports()
     }
 
-    /// The same rotor with a round shaft as stiff as this one's stiff (or soft) axis: EI(1 ± Δ).
+    /// The same rotor with a round shaft as stiff as this one's stiff (or soft) axis: EI(1 ± Δ). A crack's axes
+    /// are along its mouth (soft) and across: it takes ḡ D_o and ḡ D_a off them on average (ḡ = crack_opening),
+    /// so each axis's round shaft has a crack held open that takes that off both planes; with an asymmetry too,
+    /// the crack's mean loss goes on both axes (approximate).
     pub fn axis_system(&self, stiff: bool) -> Self {
         let f = 1.0 + if stiff { self.asymmetry } else { -self.asymmetry };
-        Self {
+        let out = Self {
             youngs: self.youngs * f,
             asymmetry: 0.0,
             ..self.clone()
+        };
+        let opening = self.crack_opening();
+        let Some(crack) = self.crack.filter(|_| opening > 0.0) else {
+            return Self { crack: None, ..out };
+        };
+        let (_, s) = self.crack_hinge();
+        let (co, ca) = self.crack_compliances();
+        let taus = [co / (1.0 + co * s), ca / (1.0 + ca * s)]; // each loss is b bᵀ τ
+        let tau = opening
+            * if self.asymmetry != 0.0 {
+                0.5 * (taus[0] + taus[1])
+            } else if stiff {
+                taus[1]
+            } else {
+                taus[0]
+            };
+        // Its hinge's b and s scale with EI, by f: f² τ(c') = τ.
+        let c = if f > tau * s { tau / (f * (f - tau * s)) } else { 1e12 };
+        Self {
+            crack: Some(Crack {
+                breathing: false,
+                compliance: Some((c, c)),
+                ..crack
+            }),
+            ..out
         }
     }
 
@@ -1165,65 +1538,153 @@ impl RotorSystem {
         Ok(solve_real(&self.stiffness_at(0.0, phase), &self.gravity_load(0.0)))
     }
 
-    /// Gravity's steady state on an asymmetric shaft turning at a constant speed: (the mean sag Q_0, the 2X
-    /// vector Q_2), by harmonic balance (`gravity_response`, on isotropic supports: harmonics 0 and ±2).
+    /// Gravity's steady state at a constant speed (`rotor_modes.gravity_response`): (the mean sag Q_0, the 2X
+    /// vector Q_2). A round shaft just sags; a turning one's weight acts on a stiffness that changes as it turns,
+    /// so it vibrates too, by harmonic balance over the even harmonics (all of them with a breathing crack, whose
+    /// stiffness changes once a turn).
     pub fn gravity_response(&self, omega: f64) -> Result<(Vec<c64>, Vec<c64>)> {
+        let n = self.n_dof();
         if !self.periodic() {
             let q = self.static_deflection(omega)?;
-            let n = q.len();
             return Ok((
                 q.iter().map(|&v| c64::new(v, 0.0)).collect(),
                 vec![c64::new(0.0, 0.0); n],
             ));
         }
-        if !self.rotating_frame() {
-            return Err("the port's harmonic balance is the asymmetric shaft's on isotropic supports".into());
+        let orders = self.harmonic_orders(Some(false));
+        let fg = self.gravity_load(omega);
+        let zero = orders.iter().position(|&k| k == 0).expect("the even orders hold 0");
+        let mut loads = vec![vec![c64::new(0.0, 0.0); n]; orders.len()];
+        loads[zero] = fg.iter().map(|&v| c64::new(v, 0.0)).collect();
+        let q = self.harmonic_response(omega, &orders, &loads);
+        let two = orders.iter().position(|&k| k == 2);
+        let q2 = two.map_or(vec![c64::new(0.0, 0.0); n], |i| q[i].iter().map(|v| v * 2.0).collect());
+        Ok((q[zero].clone(), q2))
+    }
+
+    /// The harmonics of φ a turning shaft's steady state needs (`harmonic_orders`): odd (to a 1X load), even (to
+    /// gravity) or all (`None`). On isotropic supports a turning shaft's chain closes at once (1X stays ±1, the
+    /// sag gives only ±2); otherwise `HARMONICS` each side; a breathing crack shifts them by 1, so every load
+    /// reaches every harmonic: 2 `HARMONICS` each side, whichever is asked.
+    pub fn harmonic_orders(&self, odd: Option<bool>) -> Vec<i32> {
+        let h = HARMONICS as i32;
+        if self.spacing() == 1 {
+            return (-2 * h..=2 * h).collect();
         }
-        let orders = [-2i32, 0, 2];
-        let (m, c, g, k) = self.matrices();
+        let top = if self.rotating_frame() { 1 } else { 2 * h - 1 };
+        match odd {
+            None => (-top - 1..=top + 1).collect(),
+            Some(true) => (-top..=top).step_by(2).collect(),
+            Some(false) => (-top - 1..=top + 1).step_by(2).collect(),
+        }
+    }
+
+    /// Harmonic balance at constant speed Ω (`harmonic_response`): the periodic q = Σ Q_k e^{ikφ} under
+    /// f = Σ F_k e^{ikφ}, for the `orders` k (in order) and their loads F_k. Row k reads (K(Ω) - k²Ω²M +
+    /// ikΩ(C(Ω) + ΩG)) Q_k + Σ_j E_j Q_{k-j} = F_k, harmonics past the ends taken as zero; magnetic bearings add
+    /// their push to row k, and at k = 0 with integral action their journals are held at the center.
+    pub fn harmonic_response(&self, omega: f64, orders: &[i32], loads: &[Vec<c64>]) -> Vec<Vec<c64>> {
+        let (m, _, g, _) = self.matrices();
+        let (k, c) = (self.stiffness(omega), self.damping(omega));
+        let e = self.harmonics();
         let n = m.nrows();
-        let h = if self.speed_dependent() {
-            self.circulatory()
-        } else {
-            Mat::zeros(n, n)
-        };
-        let e2 = self.turning_harmonic();
         let size = orders.len() * n;
         let mut a = Mat::<c64>::zeros(size, size);
+        let mut f: Vec<c64> = loads.iter().flatten().copied().collect();
         for (i, &ko) in orders.iter().enumerate() {
             let s = f64::from(ko) * omega;
             for r in 0..n {
                 for q in 0..n {
-                    let re = k[(r, q)] + omega * h[(r, q)] - s * s * m[(r, q)];
+                    let re = k[(r, q)] - s * s * m[(r, q)];
                     let im = s * (c[(r, q)] + omega * g[(r, q)]);
                     a[(i * n + r, i * n + q)] = c64::new(re, im);
                 }
             }
             for (j, &kj) in orders.iter().enumerate() {
                 let gap = ko - kj;
-                if gap.abs() == 2 {
+                if let Some((_, ej)) = e.iter().find(|(h, _)| *h as i32 == gap.abs())
+                    && gap != 0
+                {
                     for r in 0..n {
                         for q in 0..n {
-                            let e = e2[(r, q)];
-                            a[(i * n + r, j * n + q)] = if gap > 0 { e } else { e.conj() };
+                            let v = ej[(r, q)];
+                            a[(i * n + r, j * n + q)] = if gap > 0 { v } else { v.conj() };
                         }
                     }
                 }
             }
-        }
-        let fg = self.gravity_load(omega);
-        let rhs = Mat::<c64>::from_fn(size, 1, |i, _| {
-            if i / n == 1 {
-                c64::new(fg[i % n], 0.0)
-            } else {
-                c64::new(0.0, 0.0)
+            if self.magnets() {
+                let (d, pinned) = self.support_stiffness(c64::new(0.0, s));
+                for r in 0..n {
+                    for q in 0..n {
+                        a[(i * n + r, i * n + q)] += d[(r, q)];
+                    }
+                }
+                for &p in &pinned {
+                    let row = i * n + p;
+                    for col in 0..size {
+                        a[(row, col)] = c64::new(0.0, 0.0);
+                    }
+                    a[(row, row)] = c64::new(1.0, 0.0);
+                    f[row] = c64::new(0.0, 0.0);
+                }
             }
-        });
-        let sol = a.partial_piv_lu().solve(&rhs);
-        let q0 = (0..n).map(|i| sol[(n + i, 0)]).collect();
-        let q2 = (0..n).map(|i| sol[(2 * n + i, 0)] * 2.0).collect();
-        Ok((q0, q2))
+        }
+        let sol = a.partial_piv_lu().solve(Mat::from_fn(size, 1, |i, _| f[i]));
+        (0..orders.len())
+            .map(|i| (0..n).map(|r| sol[(i * n + r, 0)]).collect())
+            .collect()
     }
+}
+
+/// Harmonics kept each side of the 1X (or 0X) one for a turning shaft off isotropic supports.
+pub const HARMONICS: usize = 3;
+
+fn gcd(a: usize, b: usize) -> usize {
+    if b == 0 { a } else { gcd(b, a % b) }
+}
+
+/// F(a/h): K = σ √(πa) F for an edge crack of depth a in a strip of height h (Tada's fits, 0.5 %).
+fn edge_crack_factor(s: f64, bending: bool) -> f64 {
+    let x = 0.5 * PI * s;
+    let root = (x.tan() / x).sqrt() / x.cos();
+    if bending {
+        root * (0.923 + 0.199 * (1.0 - x.sin()).powi(4))
+    } else {
+        root * (0.752 + 2.02 * s + 0.37 * (1.0 - x.sin()).powi(3))
+    }
+}
+
+/// A straight-fronted crack's bending compliance in a round shaft, per (1 - ν²)/(E R³): (opening, across), by
+/// its depth a/D from the surface (Dimarogonas and Papadopoulos; `crack_compliance`, by `numeric::leggauss`). The crack is cut into
+/// strips across its front, each an edge crack in a strip as tall as the shaft there; the energy released as it
+/// grows gives the extra rotation across it under a bending moment.
+pub fn crack_compliance(depth: f64) -> (f64, f64) {
+    if depth <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let (radius, a) = (1.0f64, 2.0 * depth);
+    let half = (a * (2.0 * radius - a)).sqrt(); // half the crack front's length
+    let inertia = PI * radius.powi(4) / 4.0;
+    let (x, w) = crate::numeric::leggauss(96);
+    let (mut opening, mut across) = (0.0, 0.0);
+    for (xi, wi) in x.iter().zip(&w) {
+        let (xi, wx) = (half * xi, half * wi);
+        let chord = (radius * radius - xi * xi).sqrt();
+        let height = 2.0 * chord; // each strip's height, and its crack's depth
+        let deep = chord - (radius - a);
+        let (mut o, mut c) = (0.0, 0.0);
+        for (xj, wj) in x.iter().zip(&w) {
+            let alpha = 0.5 * deep * (xj + 1.0);
+            let wa = 0.5 * deep * wj;
+            let s = alpha / height;
+            o += wa * (0.5 * height / inertia).powi(2) * PI * alpha * edge_crack_factor(s, true).powi(2);
+            c += wa * (xi / inertia).powi(2) * PI * alpha * edge_crack_factor(s, false).powi(2);
+        }
+        opening += wx * o;
+        across += wx * c;
+    }
+    (2.0 * opening, 2.0 * across)
 }
 
 /// The shaft's stiffness at the disk with the bearings held, from one plane's shaft stiffness: 1/(k⁻¹)₀₀ of

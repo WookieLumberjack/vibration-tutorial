@@ -517,7 +517,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`recorder.py`, `sdof_session.py`), free-body diagram and grips (`free_body.py`, `grips.py`), energy books
   (`live_run.py`), its practice problems (`core/practice.py`, `course/sdof_trials.py` and `damping_trials.py`'s
   `PROBLEMS`, checked from the Python's recorded draws), the numbers as the pages print them (`view_models/text.py`), and Rotor stability's and the Jeffcott rotor page's rotors: the Jeffcott rotor (`core/rotor.py`'s `RotorSystem`
-  without cracks, magnets or the bow, a shaft with mass reduced to its fixed-interface modes: `rotor_system`, its
+  without the residual bow, a shaft with mass reduced to its fixed-interface modes, a crack breathing or held open
+  and its turning stiffness's harmonics, the sag by harmonic balance, the ring's and the hot journal's thermal bows
+  in its time response: `rotor_system`, its
   oil films `fluid_bearing`), its whirl modes, Campbell diagram, steady 1X response, onset and presets
   (`rotor_modes.py`, `rotor_stability.py`, `rotor_presets.py`: `rotor_modes`), its stations' 1X vectors and the
   probes' phase and the 1X tracker (`rotor_sweep.py` without the staged runs: `rotor_sweep`), balancing's influence
