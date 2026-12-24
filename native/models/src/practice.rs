@@ -45,9 +45,11 @@ pub trait Draw {
     fn below(&mut self, n: usize) -> usize;
     fn permutation(&mut self, n: usize) -> Vec<usize>;
     fn choose(&mut self, n: usize, k: usize) -> Vec<usize>;
-    /// Uniform on [low, high) (`Generator.uniform`): by default from a draw below 2⁵³.
+    /// Uniform on [low, high) (`Generator.uniform`): by default from 53 bits, drawn 26 and 27 at a time (a `usize`
+    /// is 32 bits in WebAssembly).
     fn uniform(&mut self, low: f64, high: f64) -> f64 {
-        low + (high - low) * (self.below(1 << 53) as f64 / (1u64 << 53) as f64)
+        let bits = ((self.below(1 << 26) as u64) << 27) | self.below(1 << 27) as u64;
+        low + (high - low) * (bits as f64 / (1u64 << 53) as f64)
     }
 }
 
