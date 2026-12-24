@@ -72,6 +72,7 @@ BLADE_R = 1.6  # a blade's mass's, at rest
 MAX_SWING = 0.22  # display units: the largest blade's swing, drawn
 COLORS = 8
 ROUND_OFF = 1e-12  # a frequency's spread, relative, under which it's round-off (the Scatter tab's table)
+TIE = 1e-6  # blades within this of the largest, relative, are tied: the first is the worst (a tuned ring's are)
 
 
 @dataclass(frozen=True)
@@ -380,6 +381,11 @@ class BladesView:
         return self.bars.x.size == 0
 
 
+def _worst(ratios: np.ndarray) -> int:
+    """The worst blade: the first within TIE of the largest, so round-off doesn't pick among a tuned ring's equals."""
+    return int(np.flatnonzero(ratios >= ratios.max() * (1 - TIE))[0])
+
+
 def blades_view(run: LiveRing) -> BladesView:
     n, d = run.n, run.drive
     bound = whitehead(n)
@@ -387,7 +393,7 @@ def blades_view(run: LiveRing) -> BladesView:
     if d.sweep > 0:
         top = d.force * tuned_peak(run.ring, d.engine_order)
         ratios = run.peaks / top if top > 0 else np.zeros(n)
-        worst = int(np.argmax(ratios))
+        worst = _worst(ratios)
         return BladesView(Curve(idx, ratios), worst, float(ratios[worst]), bound, 0.0, True, 0)
     X = run.amplitudes()
     if X is None:
@@ -396,7 +402,7 @@ def blades_view(run: LiveRing) -> BladesView:
     ratios = np.abs(X) / tuned if tuned > 0 else np.zeros(n)
     exact = d.force * forced(run.ring, d.engine_order, np.array([d.freq]), run.deltas)[0]
     error = float(np.linalg.norm(np.abs(X) - exact) / np.linalg.norm(exact)) if np.any(exact) else 0.0
-    worst = int(np.argmax(ratios))
+    worst = _worst(ratios)
     return BladesView(Curve(idx, ratios), worst, float(ratios[worst]), bound, error, False, min(run.drive_periods(), 4))
 
 

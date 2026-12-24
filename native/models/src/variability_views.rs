@@ -26,9 +26,16 @@ pub const BLADE_R: f64 = 1.6; // a blade's mass's, at rest
 pub const MAX_SWING: f64 = 0.22; // display units: the largest blade's swing, drawn
 pub const COLORS: usize = 8;
 pub const ROUND_OFF: f64 = 1e-12; // a frequency's spread, relative, under which it's round-off (the Scatter tab's table)
+pub const TIE: f64 = 1e-6; // blades within this of the largest, relative, are tied: the first is the worst
 
 fn largest(values: impl IntoIterator<Item = f64>) -> f64 {
     values.into_iter().fold(0.0f64, |a, v| a.max(v.abs()))
+}
+
+/// The worst blade: the first within TIE of the largest, so round-off doesn't pick among a tuned ring's equals.
+fn worst_blade(ratios: &[f64]) -> usize {
+    let top = ratios.iter().fold(f64::NEG_INFINITY, |a, v| a.max(*v));
+    ratios.iter().position(|v| *v >= top * (1.0 - TIE)).unwrap_or(0)
 }
 
 fn argmax(values: &[f64]) -> usize {
@@ -377,7 +384,7 @@ pub fn blades_view(run: &LiveRing) -> BladesView {
         } else {
             vec![0.0; n]
         };
-        let worst = argmax(&ratios);
+        let worst = worst_blade(&ratios);
         return BladesView {
             ratio: ratios[worst],
             bars: Curve::new(idx, ratios),
@@ -417,7 +424,7 @@ pub fn blades_view(run: &LiveRing) -> BladesView {
     } else {
         0.0
     };
-    let worst = argmax(&ratios);
+    let worst = worst_blade(&ratios);
     BladesView {
         ratio: ratios[worst],
         bars: Curve::new(idx, ratios),
