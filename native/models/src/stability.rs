@@ -155,7 +155,7 @@ pub fn element_boxes(system: &RotorSystem, element: usize) -> Vec<Box> {
 /// `system` with the picked part's box `which` set to `shown` (in the box's units).
 pub fn edited(system: &RotorSystem, element: usize, which: usize, shown: f64) -> RotorSystem {
     let value = shown * element_boxes(system, element)[which].scale;
-    let mut s = *system;
+    let mut s = system.clone();
     match (element, which) {
         (0, 0) => s.disc_mass = value,
         (0, _) => s.unbalance = value,

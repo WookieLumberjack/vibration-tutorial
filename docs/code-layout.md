@@ -510,11 +510,13 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`view_models/live_mass.py`), state and panels (`view_models/sdof.py`, `damping.py`), recorder and session
   (`recorder.py`, `sdof_session.py`), free-body diagram and grips (`free_body.py`, `grips.py`), energy books
   (`live_run.py`), its practice problems (`core/practice.py`, `course/sdof_trials.py` and `damping_trials.py`'s
-  `PROBLEMS`, checked from the Python's recorded draws), the numbers as the pages print them (`view_models/text.py`), and Rotor stability's rotors: the Jeffcott rotor with a massless shaft (`core/rotor.py`'s `RotorSystem`
-  without the shaft's mass, cracks, magnets, bow, skew or weights: `rotor_system`, its oil films
-  `fluid_bearing`), its whirl modes, Campbell diagram, onset and presets (`rotor_modes.py`, `rotor_stability.py`,
-  `rotor_presets.py`: `rotor_modes`), its time response (`rotor_simulator.py`: `rotor_simulator`, on the
-  kernels' rub and film steps), the live rotor (`view_models/live_rotor.py` without the 1X tracker or the rings'
+  `PROBLEMS`, checked from the Python's recorded draws), the numbers as the pages print them (`view_models/text.py`), and Rotor stability's and the Jeffcott rotor page's rotors: the Jeffcott rotor (`core/rotor.py`'s `RotorSystem`
+  without cracks, magnets or the bow, a shaft with mass reduced to its fixed-interface modes: `rotor_system`, its
+  oil films `fluid_bearing`), its whirl modes, Campbell diagram, steady 1X response, onset and presets
+  (`rotor_modes.py`, `rotor_stability.py`, `rotor_presets.py`: `rotor_modes`), its stations' 1X vectors and the
+  probes' phase (`rotor_sweep.py` without the tracker or the staged runs: `rotor_sweep`), balancing's influence
+  coefficients (`rotor_balance.py` without the steady measurement: `rotor_balance`), its time response
+  (`rotor_simulator.py` on a massless shaft: `rotor_simulator`, on the kernels' rub and film steps), the live rotor (`view_models/live_rotor.py` without the 1X tracker or the rings'
   peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), Rotor stability's state, views and session
   (`course/stability_trials.py`, `view_models/stability.py`, `stability_session.py`, and what it shares from
   `view_models/jeffcott.py`: `jeffcott`), the asymmetric shaft's rotating frame (its state matrix, growth rate

@@ -128,7 +128,11 @@ impl Films {
                 N_DOF,
                 m,
                 (0..N_DOF)
-                    .flat_map(|i| d.iter().map(move |&j| if i == j { minv[i] } else { 0.0 }))
+                    .flat_map(|i| {
+                        d.iter()
+                            .map(|&j| if i == j { minv[(i, i)] } else { 0.0 })
+                            .collect::<Vec<_>>()
+                    })
                     .collect(),
             );
             let idx: Vec<usize> = d.iter().copied().chain(d.iter().map(|&i| i + N_DOF)).collect();
@@ -153,12 +157,21 @@ impl Films {
     }
 }
 
+/// The rotor's checks, and the one the port's time response makes: its shaft massless (8 DOFs, M diagonal).
+fn massless(system: &RotorSystem) -> Result<()> {
+    system.check()?;
+    if system.n_dof() != N_DOF {
+        return Err("the port's time response is the massless shaft's".into());
+    }
+    Ok(())
+}
+
 /// B (16 × 8): a force on each DOF, M⁻¹ on the rates.
 fn input_matrix(system: &RotorSystem) -> KMat {
     let minv = system.mass_inverse();
     let mut b = KMat::zeros(NS, N_DOF);
-    for (i, m) in minv.iter().enumerate() {
-        b.set(N_DOF + i, i, *m);
+    for i in 0..N_DOF {
+        b.set(N_DOF + i, i, minv[(i, i)]);
     }
     b
 }
@@ -188,7 +201,7 @@ pub struct RotorSimulator {
 
 impl RotorSimulator {
     pub fn new(system: RotorSystem) -> Result<Self> {
-        system.check()?;
+        massless(&system)?;
         let mut s = Self {
             system,
             t: 0.0,
@@ -206,20 +219,20 @@ impl RotorSimulator {
             hand: c64::new(0.0, 0.0),
         };
         s.f_still = s.highest_freq(0.0)?;
-        s.films = system.whole_films().then(|| Films::new(&system));
+        s.films = s.system.whole_films().then(|| Films::new(&s.system));
         s.state = s.rest()?;
         Ok(s)
     }
 
     /// New parameters, keeping the motion (live editing).
     pub fn set_system(&mut self, system: RotorSystem) -> Result<()> {
-        system.check()?;
+        massless(&system)?;
         self.system = system;
         self.cache.clear();
         self.gravity_at = (f64::NAN, Vec::new());
         self.f_at.clear();
         self.f_still = self.highest_freq(0.0)?;
-        self.films = system.whole_films().then(|| Films::new(&system));
+        self.films = self.system.whole_films().then(|| Films::new(&self.system));
         Ok(())
     }
 
@@ -243,7 +256,7 @@ impl RotorSimulator {
     pub fn tap(&mut self, impulse_x: f64, impulse_y: f64, tilt_x: f64, tilt_y: f64) {
         let minv = self.system.mass_inverse();
         for (d, v) in [(XD, impulse_x), (YD, impulse_y), (XD + 1, tilt_x), (YD + 1, tilt_y)] {
-            self.state[N_DOF + d] += minv[d] * v;
+            self.state[N_DOF + d] += minv[(d, d)] * v;
         }
     }
 
@@ -313,7 +326,7 @@ impl RotorSimulator {
             let minv = self.system.mass_inverse();
             for i in 0..N_DOF {
                 for j in 0..N_DOF {
-                    a[(N_DOF + i, j)] = -minv[i] * k[(i, j)];
+                    a[(N_DOF + i, j)] = -minv[(i, i)] * k[(i, j)];
                 }
             }
         }
@@ -497,7 +510,7 @@ impl RotorSimulator {
         u: &[[f64; N_DOF]],
         qs: &mut [[f64; N_DOF]],
     ) -> Result<Vec<f64>> {
-        let system = self.system;
+        let system = self.system.clone();
         let n = w1.len();
         let state = self.state.clone();
         let omega0 = self.omega;
@@ -562,7 +575,7 @@ impl RotorSimulator {
             let (c, s) = (th.cos(), th.sin());
             for i in 0..N_DOF {
                 let dk: f64 = (0..N_DOF).map(|m| (c * kc[(i, m)] + s * ks[(i, m)]) * z[m]).sum();
-                z[N_DOF + i] -= h * minv[i] * dk;
+                z[N_DOF + i] -= h * minv[(i, i)] * dk;
             }
             // second half
             mul(&foh.g0, &um, &mut a);

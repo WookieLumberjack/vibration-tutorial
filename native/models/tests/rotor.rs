@@ -1,14 +1,19 @@
 //! Rotor stability's rotors against the Python's numbers (`tests/golden/rotor_model.json`; `tests/golden.py` says
 //! what it holds): the matrices, the speed-dependent stiffness and damping (oil films too), gravity's load and
-//! sag, the shaft's shape, the whirl modes, the Campbell diagram and the onset.
+//! sag, the shaft's shape, the whirl modes, the Campbell diagram and the onset; and the Jeffcott rotor page's
+//! (`tests/golden/jeffcott_model.json`): a shaft with mass, the 1X load, the steady response, probes and balancing.
 
 use std::path::PathBuf;
 
 use faer::{Mat, c64};
 use serde_json::Value;
 use vib_models::fluid_bearing::JournalBearing;
-use vib_models::rotor_modes::{campbell, stability_onset, stability_presets, whirl_modes};
-use vib_models::rotor_system::{Bearing, RotorSystem, Seal, Stator};
+use vib_models::rotor_balance::{corrections, influence, influence_matrix};
+use vib_models::rotor_modes::{
+    campbell, jeffcott_presets, stability_onset, stability_presets, synchronous_response, whirl_modes,
+};
+use vib_models::rotor_sweep::{DIRECTIONS, phase_degrees, probe, steady_vectors};
+use vib_models::rotor_system::{Bearing, PlaneWeight, RotorSystem, Seal, Stator};
 
 const RTOL: f64 = 1e-6;
 
@@ -108,6 +113,10 @@ fn bearing(v: &Value) -> Bearing {
     }
 }
 
+fn complex(v: &Value) -> c64 {
+    c64::new(number(&v["re"]), number(&v["im"]))
+}
+
 /// The Python's `RotorSystem`, from its plain form.
 fn system(v: &Value) -> RotorSystem {
     let f = |k: &str| number(&v[k]);
@@ -124,7 +133,23 @@ fn system(v: &Value) -> RotorSystem {
         unbalance: f("unbalance"),
         unbalance_angle: f("unbalance_angle"),
         internal_damping: f("internal_damping"),
+        skew: f("skew"),
+        skew_angle: f("skew_angle"),
+        weights: v["weights"].as_array().unwrap().iter().map(complex).collect(),
+        plane_weights: v["plane_weights"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| PlaneWeight {
+                z: number(&p[0]),
+                weight: complex(&p[1]),
+                disc: p[2].as_bool().unwrap(),
+            })
+            .collect(),
         gravity: f("gravity"),
+        density: f("density"),
+        elements: v["elements"].as_u64().unwrap() as usize,
+        lumped: v["lumped"].as_bool().unwrap(),
         asymmetry: f("asymmetry"),
         asymmetry_angle: f("asymmetry_angle"),
         nonlinear_films: v["nonlinear_films"].as_bool().unwrap(),
@@ -188,7 +213,7 @@ fn the_matrices_are_the_pythons() {
         for (what, found) in [("M", &m), ("C", &c), ("G", &g), ("K", &k), ("H", &s.circulatory())] {
             close(&mat(found), &flat(&out[what]), &format!("{name}: {what}"));
         }
-        let ks: Vec<f64> = s.shaft_stiffness().iter().flatten().copied().collect();
+        let ks = mat(&s.shaft_stiffness());
         close(&ks, &flat(&out["shaft_stiffness"]), &format!("{name}: shaft"));
         let (a, b) = s.bearing_loads();
         close(&[a, b], &flat(&out["bearing_loads"]), &format!("{name}: bearing loads"));
@@ -211,7 +236,7 @@ fn the_matrices_are_the_pythons() {
             let (lo, hi) = s.extent();
             (0..7).map(|i| lo + (hi - lo) * i as f64 / 6.0).collect()
         };
-        let shape: Vec<f64> = s.shape_matrix(&z).iter().flatten().copied().collect();
+        let shape: Vec<f64> = s.shape_matrix(&z).concat();
         close(&shape, &flat(&out["shape_matrix"]), &format!("{name}: shape"));
     }
 }
@@ -263,8 +288,9 @@ fn modes_match(found: &vib_models::rotor_modes::WhirlModes, want: &Value, what: 
         if !simple {
             continue;
         }
-        let w: Vec<c64> = (0..8).map(|i| c64::new(re[8 * k + i], im[8 * k + i])).collect();
         let s = &found.shapes[k];
+        let n = s.len();
+        let w: Vec<c64> = (0..n).map(|i| c64::new(re[n * k + i], im[n * k + i])).collect();
         let dot: c64 = s.iter().zip(&w).map(|(a, b)| a.conj() * b).sum();
         let norm = |v: &[c64]| v.iter().map(|c| c.norm_sqr()).sum::<f64>();
         let mac = dot.norm_sqr() / (norm(s) * norm(&w));
@@ -778,4 +804,232 @@ fn rotor_stabilitys_views_and_session_are_the_pythons() {
             other => panic!("{name}: the state's rotor {other:?}"),
         }
     }
+}
+
+// ------------------------------------------------------------------ the Jeffcott rotor page's rotors
+
+fn jeffcott_rotors() -> Vec<(String, RotorSystem, Value, Value)> {
+    let cases = fixture("jeffcott_model")["cases"].as_object().unwrap().clone();
+    cases
+        .into_iter()
+        .filter(|(name, _)| name != "presets" && name != "balancing")
+        .map(|(name, c)| {
+            let s = system(&c["inputs"]["system"]);
+            s.check().unwrap_or_else(|e| panic!("{name}: {e}"));
+            (name, s, c["inputs"].clone(), c["outputs"].clone())
+        })
+        .collect()
+}
+
+fn complexes(v: &Value) -> Vec<c64> {
+    flat(&v["re"])
+        .into_iter()
+        .zip(flat(&v["im"]))
+        .map(|(r, i)| c64::new(r, i))
+        .collect()
+}
+
+/// Complex values, re and im together to the scale of the whole (an im of round-off isn't to its own scale).
+fn close_c(found: &[c64], want: &Value, what: &str) {
+    let found: Vec<f64> = found.iter().flat_map(|c| [c.re, c.im]).collect();
+    let want: Vec<f64> = complexes(want).iter().flat_map(|c| [c.re, c.im]).collect();
+    close(&found, &want, what);
+}
+
+#[test]
+fn the_jeffcott_presets_are_the_pythons() {
+    let want = fixture("jeffcott_model")["cases"]["presets"]["outputs"].clone();
+    let cases = fixture("jeffcott_model")["cases"].clone();
+    for (p, w) in jeffcott_presets().iter().zip(want.as_array().unwrap()) {
+        assert_eq!(p.name, w["name"].as_str().unwrap());
+        assert_eq!(
+            (p.top_rpm, p.target_rpm),
+            (number(&w["top_rpm"]), number(&w["target_rpm"]))
+        );
+        let mut kept = system(&cases[p.name]["inputs"]["system"]);
+        // m R²/2 and m R²/4, kept to 10 digits
+        for (k, f) in [(&mut kept.ip, p.system.ip), (&mut kept.id, p.system.id)] {
+            assert!((*k - f).abs() <= 1e-9 * f, "{}: kept to 10 digits", p.name);
+            *k = f;
+        }
+        assert_eq!(p.system, kept, "{}", p.name);
+    }
+}
+
+#[test]
+fn the_jeffcott_rotors_matrices_and_loads_are_the_pythons() {
+    for (name, s, _, out) in jeffcott_rotors() {
+        assert_eq!(s.n_dof() as u64, out["n_dof"].as_u64().unwrap(), "{name}: n_dof");
+        close(
+            &s.fixed_interface_freqs(),
+            &flat(&out["fixed_interface_freqs"]),
+            &format!("{name}: the shaft's modes"),
+        );
+        let (m, c, g, k) = s.matrices();
+        for (what, found) in [("M", &m), ("C", &c), ("G", &g), ("K", &k), ("H", &s.circulatory())] {
+            close(&mat(found), &flat(&out[what]), &format!("{name}: {what}"));
+        }
+        close(
+            &mat(&s.shaft_stiffness()),
+            &flat(&out["shaft_stiffness"]),
+            &format!("{name}: shaft"),
+        );
+        close(
+            &mat(&s.plane_mass()),
+            &flat(&out["plane_mass"]),
+            &format!("{name}: plane mass"),
+        );
+        close_c(
+            &[s.mass_unbalance()],
+            &out["mass_unbalance"],
+            &format!("{name}: unbalance"),
+        );
+        close_c(
+            &[s.couple_unbalance()],
+            &out["couple_unbalance"],
+            &format!("{name}: couple"),
+        );
+        for (i, (w, a)) in [(100.0, 0.0), (300.0, 50.0)].into_iter().enumerate() {
+            close_c(
+                &s.rotating_load(w, a),
+                &out["rotating_load"][i],
+                &format!("{name}: 1X load at {w}"),
+            );
+        }
+        let z: Vec<f64> = {
+            let (lo, hi) = s.extent();
+            (0..9).map(|i| lo + (hi - lo) * i as f64 / 8.0).collect()
+        };
+        close(
+            &s.shape_matrix(&z).concat(),
+            &flat(&out["shape_matrix"]),
+            &format!("{name}: shape"),
+        );
+        let (a, b) = s.bearing_loads();
+        close(&[a, b], &flat(&out["bearing_loads"]), &format!("{name}: bearing loads"));
+        close(
+            &s.gravity_load(0.0),
+            &flat(&out["gravity_load"]),
+            &format!("{name}: f_g"),
+        );
+        close(
+            &s.static_deflection(0.0).unwrap(),
+            &flat(&out["static_deflection"]),
+            &format!("{name}: q_s"),
+        );
+        close(
+            &mat(&s.state_matrix(300.0)),
+            &flat(&out["state_matrix"]),
+            &format!("{name}: A(Ω)"),
+        );
+    }
+}
+
+#[test]
+fn the_jeffcott_rotors_whirl_is_the_pythons() {
+    for (name, s, inputs, out) in jeffcott_rotors() {
+        for (r, want) in [0.0, 1000.0, 3000.0].iter().zip(out["whirl_modes"].as_array().unwrap()) {
+            let found = whirl_modes(&s, r * 2.0 * std::f64::consts::PI / 60.0).unwrap();
+            modes_match(&found, want, &format!("{name} at {r} rpm"));
+        }
+        let top = number(&inputs["omega_max"]);
+        let c = campbell(&s, top, 21, 8).unwrap();
+        let want = &out["campbell"];
+        close(
+            &c.freq_hz.concat(),
+            &flat(&want["freq_hz"]),
+            &format!("{name}: Campbell f"),
+        );
+        close(&c.zeta.concat(), &flat(&want["zeta"]), &format!("{name}: Campbell ζ"));
+        whirl_close(
+            &c.whirl.concat(),
+            &flat(&want["whirl"]),
+            &format!("{name}: Campbell whirl"),
+        );
+        let digits = |w: f64| format!("{w:.8e}").parse::<f64>().unwrap();
+        let sorted = |mut c: Vec<[f64; 3]>| {
+            c.sort_by(|a, b| (digits(a[0]), a[1]).partial_cmp(&(digits(b[0]), b[1])).unwrap());
+            c.concat()
+        };
+        let crit = sorted(c.criticals.iter().map(|&(w, r, z)| [w, r, z]).collect());
+        let kept = sorted(flat(&want["criticals"]).chunks(3).map(|c| [c[0], c[1], c[2]]).collect());
+        close(&crit, &kept, &format!("{name}: criticals"));
+    }
+}
+
+#[test]
+fn the_jeffcott_rotors_steady_response_and_probes_are_the_pythons() {
+    for (name, s, inputs, out) in jeffcott_rotors() {
+        let sweep = flat(&inputs["sweep"]);
+        let every: Vec<f64> = sweep.iter().step_by(6).copied().collect();
+        let q = synchronous_response(&s, &every).unwrap();
+        close_c(
+            &q.concat(),
+            &out["synchronous_response"],
+            &format!("{name}: 1X response"),
+        );
+        let vectors = steady_vectors(&s, &sweep).unwrap();
+        for d in DIRECTIONS {
+            for k in 0..4 {
+                let at: Vec<(c64, c64)> = vectors.iter().map(|v| v[k]).collect();
+                let read = probe(&at, d);
+                close_c(&read, &out["probes"][d][k], &format!("{name}: {d} at station {k}"));
+                // the phase where the reading is more than round-off (a probe at a node reads nothing)
+                let big = read.iter().map(|c| c.norm()).fold(0.0, f64::max);
+                let found = phase_degrees(&read, None);
+                let want = flat(&out["phases"][d][k]);
+                for (i, (f, w)) in found.iter().zip(&want).enumerate() {
+                    if read[i].norm() > 1e-6 * big {
+                        assert!(
+                            (f - w).abs() < 1e-4,
+                            "{name}: {d} at station {k}, phase {i}: {f} against {w}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn balancing_is_the_pythons() {
+    let out = fixture("jeffcott_model")["cases"]["balancing"]["outputs"].clone();
+    let one = &out["single"];
+    let (found, run, trial) = (
+        complexes(&one["found"]),
+        complexes(&one["run"]),
+        complexes(&one["trial"])[0],
+    );
+    let alpha: Vec<c64> = (0..2).map(|k| influence(found[k], run[k], trial).unwrap()).collect();
+    close_c(&alpha, &one["alpha"], "single plane: α");
+    let a = Mat::from_fn(2, 1, |i, _| alpha[i]);
+    close_c(
+        &corrections(&found, &a, c64::new(0.0, 0.0)).unwrap(),
+        &one["correction"],
+        "single plane: W",
+    );
+    let two = &out["two"];
+    let found = complexes(&two["found"]);
+    let runs: Vec<Vec<c64>> = two["runs"]["re"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(two["runs"]["im"].as_array().unwrap())
+        .map(|(r, i)| flat(r).into_iter().zip(flat(i)).map(|(r, i)| c64::new(r, i)).collect())
+        .collect();
+    let trials = complexes(&two["trials"]);
+    let alpha = influence_matrix(&found, &runs, &trials).unwrap();
+    let flat_alpha: Vec<c64> = (0..4)
+        .flat_map(|i| (0..2).map(move |j| (i, j)))
+        .map(|(i, j)| alpha[(i, j)])
+        .collect();
+    close_c(&flat_alpha, &two["alpha"], "two planes: α");
+    close_c(
+        &corrections(&found, &alpha, c64::new(0.0, 0.0)).unwrap(),
+        &two["corrections"],
+        "two planes: W",
+    );
+    // A second probe on the same plane can't tell two planes apart.
+    let same = Mat::from_fn(2, 2, |i, _| alpha[(i, 0)]);
+    assert!(corrections(&found[..2], &same, c64::new(0.0, 0.0)).is_err());
 }
