@@ -54,6 +54,9 @@
 //! Working on it: no Python, no I/O, nothing that doesn't build for wasm32-unknown-unknown (CI builds
 //! `examples/size.rs` there and holds it to a size budget). Name each model after the Python it mirrors.
 
+pub mod acoustics_problems;
+pub mod acoustics_trials;
+pub mod acoustics_views;
 pub mod arm_mass;
 pub mod back_expansion;
 pub mod bases;

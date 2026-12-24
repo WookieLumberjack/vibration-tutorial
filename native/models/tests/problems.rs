@@ -606,6 +606,18 @@ fn quarter_car_plain(t: &vib_models::quarter_car_trials::CarState) -> Value {
     })
 }
 
+fn acoustics_plain(t: &vib_models::acoustics_trials::AcousticsState) -> Value {
+    let kind = match t.kind {
+        vib_models::live_acoustics::Kind::Shaker => "SHAKER",
+        vib_models::live_acoustics::Kind::Sound => "SOUND",
+    };
+    json!({
+        "name": t.name, "note": t.note, "kind": kind, "freq": t.freq, "at_x": t.at_x, "at_y": t.at_y,
+        "angle": t.angle, "sweep": t.sweep, "thickness": t.thickness, "material": t.material, "loss": t.loss,
+        "tab": t.tab, "speed": t.speed, "predict": Value::Null,
+    })
+}
+
 fn fatigue_plain(t: &vib_models::fatigue_trials::FatigueState) -> Value {
     json!({
         "name": t.name, "note": t.note, "level": t.level, "arm": t.arm, "payload": t.payload, "k_arm": t.k_arm,
@@ -868,6 +880,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "fatigue_problems",
         fatigue_plain,
     );
+    asks_and_marks(
+        &vib_models::acoustics_problems::PROBLEMS,
+        "acoustics_problems",
+        acoustics_plain,
+    );
 }
 
 #[test]
@@ -906,6 +923,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::shock_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::quarter_car_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::fatigue_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::acoustics_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
