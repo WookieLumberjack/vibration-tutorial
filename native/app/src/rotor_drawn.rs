@@ -144,6 +144,8 @@ pub struct RotorView {
     pub yaw: f64,
     pub pitch: f64,
     pub gain: f64, // display units per meter of lateral motion
+    /// The heavy spot drawn (not when balancing blind).
+    pub show_heavy: bool,
     grip: Option<Pos2>,
     turning: Option<Pos2>,
 }
@@ -156,6 +158,7 @@ impl Default for RotorView {
             yaw: YAW,
             pitch: PITCH,
             gain: f64::INFINITY,
+            show_heavy: true,
             grip: None,
             turning: None,
         }
@@ -377,7 +380,7 @@ impl RotorView {
         painter.add(Shape::closed_line(rim, Stroke::new(2.0, paint.mass[1])));
         let phase = body.phase;
         let net = s.mass_unbalance();
-        if net.norm() > 0.0 {
+        if net.norm() > 0.0 && self.show_heavy {
             let spot = on_disc(phase + net.im.atan2(net.re), 0.8);
             polyline(&[c, spot], Stroke::new(2.0, paint.force));
             painter.circle(to_screen(spot), 4.5, paint.force, Stroke::new(1.0, paint.background));

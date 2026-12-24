@@ -1227,3 +1227,50 @@ against speed, the mode shapes and Holzer's walk match pair by pair.
 - **Holzer's frequency** reads "40 Hz", not "40.0 Hz": the boxes' rule (`text::box_text`) drops trailing zeros.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
 
+## Jeffcott rotor (`rotor_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and four Things to try (Through the critical,
+Tap it at speed, Supports stiffer one way, Balance it by hand), on all 4 tabs, in Light, and in Dark for the first two.
+Past the run bar's names listed under the Single oscillator, the balancing boxes' names (which the check reads only
+on the egui side) and the motion's scale at rest (as on Rotor stability), the texts match: the rest frequencies under
+the controls, the free-body diagram's rows, the readout with the heavy spot's lag, the points' notes, the balancing
+hint. The rotor in 3D, the disk cut free, the strip, the Bode plot through the critical (on round and anisotropic
+supports), the Campbell diagram and the balancing form match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Rotor (the five presets), cut short in its box; Speed (rpm); Picked (disk, shaft, bearing A or B) and its boxes; what it rings at at rest | the same (`jeffcott::element_boxes`, `rest_hz`) | ported |
+| A box changed as it runs changes the rotor live, the disk's momentum kept; another preset starts it again, held | the same | ported |
+| Balancing blind: the heavy spot and the unbalance's box hidden | the same (`JeffcottTrial::hidden`, `RotorView::show_heavy`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a change) | the same | ported |
+| Tap the disk; Speed (playback) and the clock | beside Tap, as on Rotor stability | ported |
+
+### The rotor and its forces
+
+| Python | egui | Status |
+|---|---|---|
+| The rotor in 3D (a shaft with its mass drawn through its modes); drag to turn, press the disk and drag to push, press the shaft or a bearing to pick it | the same (`rotor_drawn.rs`) | ported |
+| The disk cut free, its forces' column, the heavy spot's dot (hidden blind) and the bearings' axis | the same (`plane_free_body`) | ported |
+| The gain at rest, as it opens | fitted at the first frame, as on Rotor stability | ported: a redraw count, not a rule |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Response: Station, Probe, Show the theory, Polar, Clear points; the amplitude and phase a revolution a point, stale ones muted; the steady response dashed and the criticals dotted asked for; the note | the same (`jeffcott::response`) | ported |
+| The phase plot's speed axis linked to the amplitude's | both fixed to 0 to the top speed (the Python's link lets the phase plot's start follow its points) | ported |
+| Polar: each revolution's vector, the steady one's loop asked for | the same, square | ported |
+| Campbell: each ring's peaks (forward filled, backward hollow, sized by their share), 1X dashed, the speed now; the branches (forward solid, backward dashed) and the crossings asked for; the note | the same (`jeffcott::campbell`) | ported |
+| Balancing: Planes, Trial weight, At, In (two planes), Read it, Stick it on, Put the correction on, Start over; the runs' table, the status, the influence and the correction | the same (`BalanceLog`, `jeffcott::stuck`, `corrected`, `with_planes`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened | the same | ported |
+| Practice: eleven problems, three predictions with their setups, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The balancing boxes' names** ("Trial weight", "At"): the check reads them only on the egui side.
+- **The motion's scale at rest**, as on Rotor stability.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.

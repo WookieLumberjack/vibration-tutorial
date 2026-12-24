@@ -235,9 +235,15 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("torsional_page", "two-discs")));
-    h.get_by_label("Next").click(); // the Jeffcott rotor, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("torsional_page", "two-discs")));
+    assert_eq!(h.state_mut().practice().at(), Some(("rotor_page", "critical")));
+    h.get_by_label("Next").click();
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("stability_page", "oil-whip")));
+    h.get_by_label("Next").click(); // Bearings, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("stability_page", "oil-whip")));
 }
 
 #[test]
