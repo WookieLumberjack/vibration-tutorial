@@ -9902,6 +9902,62 @@ class _ReplayedNumpy:
         return getattr(np, name)
 
 
+_MASK = (1 << 64) - 1
+_GOLDEN = 0x9E3779B97F4A7C15
+
+
+class _AppRng:
+    """NumPy's generator replaced by the egui app's own (`practice::Rng`: xoshiro256** seeded through splitmix64,
+    Box–Muller normals, one of each pair), keyed as OMA's run keys it (`live_oma::OwnDraws`): an integer seed, or
+    [seed, marks] for seed ^ (marks + 1)·φ₆₄. The Rust then runs the app's own draws (`LiveOma::new`)."""
+
+    def __init__(self, key) -> None:
+        seed = int(key) if not isinstance(key, (list, tuple)) else int(key[0]) ^ (((int(key[1]) + 1) * _GOLDEN) & _MASK)
+        z, state = seed & _MASK, []
+        for _ in range(4):
+            z = (z + _GOLDEN) & _MASK
+            x = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & _MASK
+            x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & _MASK
+            state.append(x ^ (x >> 31))
+        self.s = state
+
+    def _next(self) -> int:
+        s = self.s
+        rot = lambda v, k: ((v << k) | (v >> (64 - k))) & _MASK  # noqa: E731
+        out = (rot((s[1] * 5) & _MASK, 7) * 9) & _MASK
+        t = (s[1] << 17) & _MASK
+        s[2] ^= s[0]
+        s[3] ^= s[1]
+        s[1] ^= s[2]
+        s[0] ^= s[3]
+        s[2] ^= t
+        s[3] = rot(s[3], 45)
+        return out
+
+    def _uniform(self) -> float:
+        return (self._next() >> 11) * (1.0 / (1 << 53))
+
+    def _normal(self) -> float:
+        r = math.sqrt(-2.0 * math.log(1.0 - self._uniform()))
+        return r * math.cos(math.tau * self._uniform())
+
+    def standard_normal(self, size=None):
+        if size is None:
+            return self._normal()
+        shape = (size,) if isinstance(size, int) else tuple(size)
+        return np.array([self._normal() for _ in range(int(np.prod(shape)))]).reshape(shape)
+
+
+class _AppNumpy:
+    """NumPy as OMA's run sees it, its generators `_AppRng`s."""
+
+    def __init__(self) -> None:
+        self.random = types.SimpleNamespace(default_rng=_AppRng)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(np, name)
+
+
 MODAL_FRAME = 1 / 60
 
 
@@ -10397,6 +10453,152 @@ def modal_test_views() -> dict:
     }
 
 
+OMA_CHUNK_S = 5.0  # s a call to `advance`, in the views' runs
+OMA_LONGEST = 300.0  # s: the views' records at most
+
+
+def _oma_cases() -> dict:
+    """OMA's opening state and trials, each on its chain (the uniform chain where it follows the page's), its
+    record no longer than `OMA_LONGEST` and its block no longer than 1024, so each runs to the end quickly."""
+    from vib_tutorial.course import oma_trials as ot
+    from vib_tutorial.view_models.oma import OmaState
+
+    states = {"opening": OmaState("", ""), **{t.name: replace(t, predict=None) for t in ot.TRIALS}}
+    return {
+        name: replace(state, duration=min(state.duration, OMA_LONGEST), block=min(state.block, 1024))
+        for name, state in states.items()
+    }
+
+
+def _every(c, every: int) -> dict:
+    """A long curve kept small: its length, every `every`th point and its last."""
+    x, y = np.asarray(c.x), np.asarray(c.y)
+    return {"n": int(x.size), "x": x[::every], "y": y[::every], "last": [x[-1], y[-1]] if x.size else []}
+
+
+def _thin_strip(view) -> dict:
+    return {
+        "signals": [[_every(c, 37), role] for c, role in view.signals],
+        "span": list(view.span),
+        "marks": list(view.marks),
+        "top": view.top,
+        "record_from": view.record_from,
+    }
+
+
+def _thin_efdd(view) -> dict:
+    return {
+        "near": view.near,
+        "bell": view.bell,
+        "role": view.role,
+        "correlation": _every(view.correlation, 7),
+        "extremes": view.extremes,
+        "envelope": _every(view.envelope, 7),
+        "span": view.span,
+        "note": view.note,
+    }
+
+
+def _oma_panels(run, peaks=None, picked=None) -> dict:
+    """Every panel of OMA's run (SSI's new poles left out: its spurious ones, moving with the BLAS)."""
+    from vib_tutorial.core.identification import Stability
+    from vib_tutorial.view_models import oma as v
+
+    a = v.analyze(run, peaks)
+    ssi = v.ssi_fit(run, picked)
+    diagram = v.ssi_view(run, a, ssi)
+    stab = diagram.diagram
+    modes = v.modes_view(run, a, ssi)
+    return {
+        "info": v.info(run),
+        "chain": v.chain_view(run, 0),
+        "chain_last": v.chain_view(run, run.n - 1),
+        "chain_at": v.chain_view(run, 1, at=1.0),
+        "free_body": [v.free_body(run, i) for i in range(run.n)],
+        "strip": _thin_strip(v.strip(run)),
+        "spectrum": v.spectrum_view(run, a),
+        "modes": {"rows": [[list(c) for c in r] for r in modes.rows], "note": modes.note, "count": modes.count},
+        "efdd": [_thin_efdd(v.efdd_view(a, k)) for k in range(1, modes.count + 2)],
+        "ssi": {
+            "exact": list(diagram.exact),
+            "note": diagram.note,
+            "poles": [list(p) for p in ssi.poles] if ssi else None,
+            "diagram": None
+            if stab is None
+            else {
+                "points": [
+                    [st.name, c, [list(i) for i in ids]] for st, c, ids in stab.points if st is not Stability.NEW
+                ],
+                "used": stab.used,
+                "indicator": stab.indicator,
+                "band": list(stab.band),
+                "top": stab.top,
+            },
+        },
+        "readout": v.readout(run),
+    }
+
+
+def oma_views() -> dict:
+    """`view_models/oma.py`: the opening state and each trial (`_oma_cases`) resolved on its chain and run from rest
+    in `OMA_CHUNK_S` chunks, the run's draws the egui app's own (`_AppRng`): every panel after the first chunk, once
+    two blocks are in, and once the record is in; on the opening state, peaks picked by hand (one dropped, one off a
+    mode) and SSI's poles too."""
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.view_models import live_oma as lo
+    from vib_tutorial.view_models import oma as v
+
+    cases: dict[str, Any] = {}
+    lo.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        for name, state in _oma_cases().items():
+            s = v.resolve(state, state.chain() or ChainSystem.uniform())
+            run = v.live(s)
+            run.advance(OMA_CHUNK_S)
+            first = _oma_panels(run)
+            chunks = 1
+            while (sp := run.spectra()) is None or sp.blocks < 2:
+                run.advance(OMA_CHUNK_S)
+                chunks += 1
+            early, early_chunks = _oma_panels(run), chunks
+            while not run.done:
+                run.advance(OMA_CHUNK_S)
+                chunks += 1
+            out = {
+                "first": first,
+                "early_chunks": early_chunks,
+                "early": early,
+                "chunks": chunks,
+                "t": run.t,
+                "late": _oma_panels(run),
+            }
+            if name == "opening":
+                a = v.analyze(run)
+                found = [float(a.fdd.freqs[m.line]) for m in a.modes]
+                peaks = (*found[1:], 0.5 * (found[0] + found[1]))
+                ssi = v.ssi_fit(run)
+                assert ssi is not None, "the record is in"
+                picked = tuple((o, float(abs(ssi.stab.pole(o, i)) / (2 * np.pi))) for o, i in ssi.poles[1:])
+                out["picked"] = {
+                    "peaks": list(peaks),
+                    "poles": [list(p) for p in picked],
+                    **_oma_panels(run, peaks, picked),
+                }
+            cases[name] = {"inputs": {"state": plain(s), "chunk": OMA_CHUNK_S}, "outputs": out}
+    finally:
+        lo.np = np
+    return {"about": "Operational modal analysis's views (view_models/oma.py) on its live run", "cases": plain(cases)}
+
+
+def oma_problems() -> dict:
+    """Operational modal analysis's practice problems (`course/oma_trials.PROBLEMS`)."""
+    from vib_tutorial.course.oma_trials import PROBLEMS
+    from vib_tutorial.view_models.oma import OmaState
+
+    cases = _problems(PROBLEMS, lambda setup: OmaState("", "", **setup))
+    return {"about": "Operational modal analysis's practice problems (course/oma_trials.PROBLEMS)", "cases": cases}
+
+
 def modal_test_problems() -> dict:
     """The Virtual modal test's practice problems (`course/modal_test_trials.PROBLEMS`)."""
     from vib_tutorial.course.modal_test_trials import PROBLEMS
@@ -10505,6 +10707,8 @@ FIXTURES = {
     "torsional_problems": torsional_problems,
     "oma": oma,
     "live_oma": live_oma,
+    "oma_views": oma_views,
+    "oma_problems": oma_problems,
 }
 
 
