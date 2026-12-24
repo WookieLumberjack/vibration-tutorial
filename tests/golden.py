@@ -10746,6 +10746,283 @@ def rotor_measurements_model() -> dict:
     }
 
 
+def _found(found) -> list[dict]:
+    return [{"rpm": f.rpm, "zeta": f.zeta, "shape": plain(np.asarray(f.shape)), "sensor": f.sensor} for f in found]
+
+
+def _speed_fit(fit) -> dict:
+    inputs = fit.inputs
+    return {
+        "found": _found(fit.found),
+        "notes": list(fit.notes),
+        "chosen": [list(c) for c in fit.chosen],
+        "spans": list(fit.spans),
+        "damped": list(fit.damped),
+        "curve": None if fit.curve is None else {"rpm": plain(fit.curve[0]), "vectors": plain(fit.curve[1])},
+        "orders": None if fit.stabilization is None else list(fit.stabilization.orders),
+        "inputs": None
+        if inputs is None
+        else {
+            "peak": inputs.peak,
+            "half": list(inputs.half),
+            "steep": inputs.steep,
+            "window": inputs.window,
+            "points": None if inputs.points is None else plain(inputs.points),
+            "resonance": None if inputs.resonance is None else plain(inputs.resonance),
+        },
+    }
+
+
+def _measured_run():
+    """The Rotor measurements page's opening rotor run up at 2000 rpm/s and down at 1000 (its fast trial's ramps), the
+    state it was run with and the run."""
+    from vib_tutorial.course.rotor_measurements_trials import OPENING_ROTOR, SPLIT_TOP
+    from vib_tutorial.view_models import rotor_measurements as v
+
+    state = v.MeasureState("", "").with_(accel=2000.0, decel=1000.0)
+    run = v.live(state, OPENING_ROTOR, SPLIT_TOP)
+    assert run is not None
+    while not run.finished:
+        run.advance(5.0)
+    return state, run
+
+
+def _prepared_plain(p) -> dict:
+    return {"rpm": plain(p.rpm), "vectors": plain(p.vectors), "weight": p.weight.name}
+
+
+def rotor_fits() -> dict:
+    """`core/rotor_fits.py`: `prepare` on a run's coast-down (raw, integrated or not, compensated or not, weighted or
+    not); every method on the opening rotor's steady vectors (each single-sensor one at every sensor over three
+    bands; LSCF and LSRF on every sensor, LSCF on one, LSCF on the picks), `compare`, the MAC against speed, on a
+    grid, the AutoMAC and each found shape's MAC; and the single-sensor methods on a fast run-up. On the steady
+    vectors every order finds the same poles to round-off, so LSCF and LSRF without picks keep only how many poles
+    they chose and modes they found (any rounding of what they found flips a digit on some machine), each checked with
+    picks, as are the comparison and the shapes' MACs; no LSCF keeps its shapes (LSFD's residues move 1e-6 with the BLAS,
+    and `identification`'s fixture checks them); the circle fits keep their points, not the circle drawn through them
+    (near-flat arcs': it moves 1e-5 with the BLAS). Not LSCF on the
+    run: its poles wander between orders, and which columns hold turns on the vectors' last digits (the module's
+    docstring), so the fixture's ten digits alone change what it finds."""
+    from vib_tutorial.core import rotor_fits as rf
+    from vib_tutorial.core import rotor_measurements as rm
+    from vib_tutorial.course.rotor_measurements_trials import OPENING_ROTOR
+    from vib_tutorial.view_models import rotor_measurements as v
+    from vib_tutorial.view_models.live_measurement import Stage
+
+    cases: dict[str, Any] = {}
+    state, run = _measured_run()
+    sensors = run.sensors
+    sensor_plain = [{"kind": x.kind.value, "bearing": x.bearing, "angle": x.angle, "z": x.z} for x in sensors]
+    rpm, vectors = run.leg(Stage.DOWN).arrays()
+    slow = run.slow_roll
+    prepares = {}
+    for integrated in (True, False):
+        for compensated in (True, False):
+            for weight in rf.Weight:
+                name = (
+                    f"{'integrated' if integrated else 'raw'}, {'compensated' if compensated else 'not'}, {weight.name}"
+                )
+                p = rf.prepare(rpm, vectors, sensors, slow if compensated else None, run.slow, integrated, weight)
+                prepares[name] = {
+                    "integrated": integrated,
+                    "compensated": compensated,
+                    "weight": weight.name,
+                    "out": _prepared_plain(p),
+                }
+    cases["prepare"] = {
+        "sensors": sensor_plain,
+        "rpm": plain(rpm),
+        "vectors": plain(vectors),
+        "slow roll": plain(slow),
+        "slow rpm": run.slow,
+        "cases": prepares,
+    }
+
+    assembly = rm.assemble(OPENING_ROTOR)
+    chosen = rm.sensors(OPENING_ROTOR)
+    srpm = np.linspace(300.0, 6000.0, 400)
+    steady = rf.prepare(srpm, rm.steady_vectors(assembly, chosen, srpm, rm.Bow()), chosen)
+    criticals = rm.compatibility(OPENING_ROTOR, 6000.0).criticals
+    bands = [(2400.0, 3100.0), (2750.0, 3100.0), (3600.0, 4800.0)]
+    singles = {}
+    for method in rf.SINGLE:
+        for lo, hi in bands:
+            for k in range(len(chosen)):
+                singles[f"{method.name} {lo:g}-{hi:g} {k}"] = {
+                    "method": method.name,
+                    "band": [lo, hi],
+                    "sensor": k,
+                    "fit": _speed_fit(rf.fit(steady, method, [k], lo, hi)),
+                }
+    every = list(range(len(chosen)))
+    lscf = rf.fit(steady, rf.Method.LSCF, every, 2300.0, 4800.0, [(10, 0), (10, 2)])
+    poles = {
+        "LSCF every": {"method": "LSCF", "sensors": every, "band": [2300.0, 4800.0], "picks": None},
+        "LSRF every": {"method": "LSRF", "sensors": every, "band": [2300.0, 4800.0], "picks": None},
+        "LSCF one": {"method": "LSCF", "sensors": [1], "band": [2400.0, 3100.0], "picks": None},
+        # picked where the diagram holds just the modes: past order 13 it holds computational poles too, which come
+        # and go with round-off, and a pick is an index into its order's poles
+        "LSCF picks": {"method": "LSCF", "sensors": every, "band": [2300.0, 4800.0], "picks": [[10, 0], [10, 2]]},
+        # LSRF's poles on exact data move 1e-5 with the BLAS at every order but the lowest, an underfit one
+        "LSRF picks": {"method": "LSRF", "sensors": every, "band": [2300.0, 3100.0], "picks": [[2, 0]]},
+    }
+    for case in poles.values():
+        picks = None if case["picks"] is None else [tuple(x) for x in case["picks"]]
+        fit = rf.fit(steady, rf.Method[case["method"]], case["sensors"], *case["band"], picks)
+        case["fit"] = _speed_fit(fit)
+        if picks is None:  # each order finds the steady vectors' poles to round-off: which is picked is the BLAS's
+            case["fit"]["found"] = len(fit.found)
+            case["fit"]["chosen"], case["fit"]["spans"], case["fit"]["damped"] = len(fit.chosen), None, None
+            case["fit"]["curve"] = None
+        else:
+            for f in case["fit"][
+                "found"
+            ]:  # LSFD's residues move 1e-6 with the BLAS (`identification`'s own are checked)
+                f["shape"] = None
+    comparison = rf.compare(lscf.found, criticals, 2300.0, 4800.0)
+    some = rf.Prepared(steady.rpm[::20], steady.vectors[::20], steady.weight)
+    by_speed = rf.mac_by_speed(assembly, chosen, some)
+    speeds = rf.grid_speeds(3600.0, [c.rpm for c in criticals])
+    grid = rf.exact_grid(assembly, chosen, speeds, rf.MAC_BRANCHES)
+    in_run = rf.Prepared(steady.rpm[40:200:3], steady.vectors[40:200:3], steady.weight)
+    on_grid = rf.mac_on_grid(grid, in_run, [0, 1, 4, 5])
+    cases["steady"] = {
+        "prepared": _prepared_plain(steady),
+        "criticals": [{"rpm": c.rpm, "whirl": c.whirl, "zeta": c.zeta, "branch": c.branch} for c in criticals],
+        "singles": singles,
+        "poles": poles,
+        "compare": [
+            {"critical": c.critical.rpm, "found": None if c.found is None else c.found.rpm} for c in comparison
+        ],
+        "mac by speed": {
+            "every": 20,
+            "mac": plain(by_speed.mac),
+            "hz": plain(by_speed.hz),
+            "whirl": plain(by_speed.whirl),
+        },
+        "grid": {"top": 3600.0, "speeds": plain(speeds), "hz": plain(grid.hz), "whirl": plain(grid.whirl)},
+        "on grid": {
+            "slice": [40, 200, 3],
+            "use": [0, 1, 4, 5],
+            "rpm": plain(on_grid.rpm),
+            "mac": plain(on_grid.mac),
+        },
+        "auto mac": {"use": every, "mac": plain(rf.auto_mac(assembly, chosen, list(criticals), every))},
+        "shape mac": [plain(rf.shape_mac(assembly, chosen, f)) for f in lscf.found],
+    }
+
+    up = v.prepared(run, state, Stage.UP)
+    band = (2400.0, 3100.0)
+    cases["run"] = {
+        "prepared": _prepared_plain(up),
+        "band": list(band),
+        "singles": {
+            f"{m.name} {k}": {"method": m.name, "sensor": k, "fit": _speed_fit(rf.fit(up, m, [k], *band))}
+            for m in rf.SINGLE
+            for k in range(4)
+        },
+    }
+    return {
+        "about": "the Rotor measurements fits (core/rotor_fits.py): prepare, every method, compare and the MACs, on the "
+        "opening rotor's steady vectors and a fast run",
+        "cases": plain(cases),
+    }
+
+
+def _swept_fit(fit) -> dict:
+    return {
+        "found": _found(fit.found),
+        "misfit": fit.misfit,
+        "notes": list(fit.notes),
+        "curves": [{"rpm": plain(r), "vectors": plain(c)} for r, c in fit.curves],
+        "alone": [_swept_fit(a) for a in fit.alone],
+        "steady": None if fit.steady is None else {"rpm": plain(fit.steady[0]), "vectors": plain(fit.steady[1])},
+    }
+
+
+def rotor_swept_fit() -> dict:
+    """`core/rotor_swept_fit.py` on a fast run of the opening rotor (up at 2000 rpm/s, down at 1000), read by the
+    one-revolution DFT and by the band filter: `swept` on a leg and on both (each leg alone first), driven by an
+    unbalance or a bow; on the steady vectors (a ramp of 0), by an unbalance and by both (on a run both's two
+    forces are near collinear: SciPy's search moves 1e-5 with the BLAS); `grow` from one start, on a leg and on both; and
+    what it can't fit. The steps each reports, its misfit's aside (the Python reports those on a timer)."""
+    from vib_tutorial.core import rotor_fits as rf
+    from vib_tutorial.core import rotor_measurements as rm
+    from vib_tutorial.core import rotor_swept_fit as sf
+    from vib_tutorial.core import worker
+    from vib_tutorial.course.rotor_measurements_trials import OPENING_ROTOR
+    from vib_tutorial.view_models import rotor_measurements as v
+    from vib_tutorial.view_models.live_measurement import Stage
+
+    state, run = _measured_run()
+    band = (2400.0, 3100.0)
+    legs: dict[str, list] = {}
+    for tracking in (v.Tracking.DFT, v.Tracking.BAND):
+        s = state.with_(tracking=tracking, weight=rf.Weight.UNBALANCE)
+        legs[tracking.name] = [
+            sf.SweptLeg(p.rpm, p.vectors, rate, state.settling if tracking is v.Tracking.BAND else 0.0, True)
+            for stage, rate in ((Stage.UP, state.accel), (Stage.DOWN, -state.decel))
+            for p in [v.prepared(run, s, stage)]
+        ]
+    assembly = rm.assemble(OPENING_ROTOR)
+    chosen = rm.sensors(OPENING_ROTOR)
+    srpm = np.linspace(2000.0, 3500.0, 150)
+    steady = rf.prepare(srpm, rm.steady_vectors(assembly, chosen, srpm, rm.Bow()), chosen)
+    legs["STEADY"] = [sf.SweptLeg(steady.rpm, steady.vectors, 0.0, 0.0, True)]
+    exact = [c for c in rm.compatibility(OPENING_ROTOR, 3600.0).criticals if band[0] <= c.rpm <= band[1]]
+    start = [[c.rpm * 1.03, 3 * c.zeta] for c in exact]
+    one = [[exact[0].rpm * 1.02, 0.05]]
+    four = [0, 1, 2, 3]
+    runs = {
+        "DFT up": ("swept", "DFT", [0], four, start, "UNBALANCE"),
+        "DFT both": ("swept", "DFT", [0, 1], four, start, "UNBALANCE"),
+        "band both": ("swept", "BAND", [0, 1], four, start, "UNBALANCE"),
+        "DFT down, bow": ("swept", "DFT", [1], four, start, "BOW"),
+        "steady, both forces": ("swept", "STEADY", [0], four, start, "BOTH"),
+        "steady": ("swept", "STEADY", [0], four, start, "UNBALANCE"),
+        "grow, up": ("grow", "DFT", [0], four, one, "UNBALANCE"),
+        "grow, both": ("grow", "DFT", [0, 1], four, one, "UNBALANCE"),
+        "too few": ("swept", "DFT", [0], four, start * 12, "UNBALANCE"),
+        "no start": ("swept", "DFT", [0], four, [], "UNBALANCE"),
+    }
+    cases: dict[str, Any] = {
+        "legs": {
+            name: [
+                {"rpm": plain(x.rpm), "vectors": plain(x.vectors), "rate": x.rate, "settling": x.settling}
+                for x in group
+            ]
+            for name, group in legs.items()
+        },
+        "band": list(band),
+    }
+    for name, (how, group, which, sensors, begin, forcing) in runs.items():
+        steps: list = []
+        chosen_legs = [legs[group][k] for k in which]
+        with worker.reporting(steps.append):
+            if how == "swept":
+                fit = sf.swept(chosen_legs, sensors, *band, [tuple(x) for x in begin], sf.Forcing[forcing])
+            else:
+                fit = sf.grow(chosen_legs, sensors, *band, [tuple(x) for x in begin], sf.Forcing[forcing])
+        cases[name] = {
+            "how": how,
+            "legs": group,
+            "which": which,
+            "sensors": sensors,
+            "start": begin,
+            "forcing": forcing,
+            "fit": _swept_fit(fit),
+            "steps": [
+                {"kind": x.kind, "legs": list(x.legs), "modes": plain(x.modes), "at": x.at, "why": x.why}
+                for x in steps
+                if x.kind != "misfit"
+            ],
+        }
+    return {
+        "about": "the Rotor measurements swept fit (core/rotor_swept_fit.py) on a fast run's legs and the steady vectors",
+        "cases": plain(cases),
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -10848,6 +11125,8 @@ FIXTURES = {
     "oma_views": oma_views,
     "oma_problems": oma_problems,
     "rotor_measurements_model": rotor_measurements_model,
+    "rotor_fits": rotor_fits,
+    "rotor_swept_fit": rotor_swept_fit,
 }
 
 
