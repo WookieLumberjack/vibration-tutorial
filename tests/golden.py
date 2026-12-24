@@ -11964,6 +11964,110 @@ def live_planning() -> dict:
     return plain({"steps": steps})
 
 
+def _planning_panels(run, p) -> dict:
+    """Every panel of Test planning's run and plan."""
+    from vib_tutorial.view_models import planning as v
+
+    tr = v.trace(run, 1)
+    view = v.ods_view(run, p)
+    pl = v.placement_view(p)
+    parts = v.parts_view(run)
+    return {
+        "info": v.info(p),
+        "chain": v.chain_picture(run),
+        "chain_at": v.chain_picture(run, at=1.0),
+        "free_body": [v.free_body(run, i) for i in range(run.n)],
+        "trace": {
+            "picked": _every(tr.picked, 41),
+            "reference": _every(tr.reference, 41),
+            "span": list(tr.span),
+            "marks": list(tr.marks),
+            "top": tr.top,
+        },
+        "ods": {
+            "ods": view.ods,
+            "quarter": view.quarter,
+            "mode_shape": view.mode_shape,
+            "measured": view.measured,
+            "mode": view.mode,
+            "macs": view.macs,
+            "driven": view.driven,
+            "reference": view.reference,
+            "error": view.error,
+            "periods": view.periods,
+        },
+        "readout": v.readout(run, view),
+        "placement": {
+            "modes": [{"name": m.name, "curve": m.curve, "role": m.role, "sensors": m.sensors} for m in pl.modes],
+            "sensors": list(pl.sensors),
+            "n": pl.n,
+            "summary": pl.summary,
+            "steps": {"head": list(pl.steps.head), "rows": pl.steps.rows},
+            "steps_note": pl.steps_note,
+            "compare": {"head": list(pl.compare.head), "rows": pl.compare.rows},
+            "compare_note": pl.compare_note,
+            "auto_mac": {"head": list(pl.auto_mac.head), "rows": pl.auto_mac.rows},
+        },
+        "spectrum": [[_every(c, 37), role] for c, role in v.spectrum_curves(run, p)],
+        "dots": v.spectrum_dots(run),
+        "parts": {"parts": parts.parts, "note": parts.note},
+    }
+
+
+def planning_views() -> dict:
+    """Test planning's state, plan and panels (`view_models/planning.py`): the opening on the uniform chain and each
+    trial on its own, resolved, planned and run from rest 6 s, every panel; the first trial's sensors toggled by hand
+    (one taken off, one put on) and the run `configure`d to them, then to another force, frequency and reference, run
+    on, every panel again."""
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.course.planning_trials import OPENING, TRIALS
+    from vib_tutorial.view_models import planning as v
+
+    chain = ChainSystem.uniform()
+    cases = []
+    for trial in (OPENING, *TRIALS):
+        system = trial.chain() or chain
+        s = v.resolve(trial, system)
+        p = v.plan(s, system)
+        run = v.live(s, system, p)
+        run.advance(6.0)
+        cases.append(
+            {
+                "trial": replace(trial, predict=None),
+                "resolved": replace(s, predict=None),
+                "plan": {"hz": p.hz, "sensors": list(p.sensors), "raised": p.raised, "keep": p.keep},
+                "panels": _planning_panels(run, p),
+            }
+        )
+    trial = TRIALS[0]
+    system = trial.system()
+    s = v.resolve(trial, system)
+    p = v.plan(s, system)
+    run = v.live(s, system, p)
+    run.advance(3.0)
+    s = v.toggled(s, p, p.sensors[0])
+    p = v.plan(s, system)
+    s = v.toggled(s, p, 0)
+    p = v.plan(s, system)
+    v.configure(run, s, p)
+    run.advance(1.5)
+    toggled = {"state": replace(s, predict=None), "panels": _planning_panels(run, p)}
+    s = replace(s, force=3, hz=1.842, reference=0)
+    v.configure(run, s, p)
+    run.advance(2.5)
+    configured = {"state": replace(s, predict=None), "panels": _planning_panels(run, p)}
+    return plain({"cases": cases, "toggled": toggled, "configured": configured})
+
+
+def planning_problems() -> dict:
+    """Test planning's practice problems (`course/planning_trials.PROBLEMS`)."""
+    from vib_tutorial.course.planning_trials import PROBLEMS
+    from vib_tutorial.view_models.planning import PlanningState
+
+    cases = _problems(PROBLEMS, lambda setup: PlanningState("", "", **setup))
+    return {"about": "Test planning's practice problems (course/planning_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -12078,6 +12182,8 @@ FIXTURES = {
     "updating_views": updating_views,
     "test_planning": test_planning,
     "live_planning": live_planning,
+    "planning_views": planning_views,
+    "planning_problems": planning_problems,
 }
 
 

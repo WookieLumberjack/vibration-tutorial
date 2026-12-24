@@ -569,6 +569,14 @@ fn updating_plain(t: &vib_models::updating_trials::UpdatingState) -> Value {
     })
 }
 
+fn planning_plain(t: &vib_models::planning_trials::PlanningState) -> Value {
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "name": t.name, "note": t.note,
+        "targets": t.targets, "sensors": t.sensors, "method": t.method.key(), "hand": t.hand, "force": t.force,
+        "hz": t.hz, "reference": t.reference, "speed": t.speed, "tab": t.tab, "predict": Value::Null,
+    })
+}
+
 fn measure_plain(t: &vib_models::rotor_measurements_trials::MeasureState) -> Value {
     assert!(t.rotor.is_none(), "a problem's setup loads no rotor");
     json!({
@@ -802,6 +810,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "updating_problems",
         updating_plain,
     );
+    asks_and_marks(
+        &vib_models::planning_problems::PROBLEMS,
+        "planning_problems",
+        planning_plain,
+    );
 }
 
 #[test]
@@ -835,6 +848,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::oma_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::rotor_measurements_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::updating_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::planning_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

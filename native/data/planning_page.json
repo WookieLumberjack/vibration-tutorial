@@ -1,0 +1,479 @@
+{
+  "about": "Test planning's Things to try, tips and practice problems' names (course/planning_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "Three sensors by effective independence",
+      "note": "Eight 1 kg masses on 1000 N/m springs, its first three modes (0.929, 2.755 and 4.487 Hz) the targets, and three sensors. EfI starts from all eight and drops, in turn, masses 1, 6, 4, 7 and 3, each the one that adds least to <m>det(ΦᵀΦ)</m>, leaving masses 2, 5 and 8: 10.5 % of all eight's Fisher information. The modes' noise is 1.61, 1.55 and 1.29 times what eight sensors would give, and no two of them look alike at the sensors (the auto-MAC's largest off-diagonal is 0.041).",
+      "targets": 3,
+      "sensors": 3,
+      "method": "EFI",
+      "hand": [],
+      "force": 7,
+      "hz": 0.929,
+      "reference": 7,
+      "speed": 3.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "Evenly spaced isn't as good",
+      "note": "The same chain and targets with three sensors spread evenly, at masses 3, 5 and 8: 7.75 % of the Fisher information, and modes 2 and 3 alike enough at the sensors that their MAC is 0.188. Effective independence's 2, 5 and 8 differ by one sensor, moved one mass.",
+      "targets": 3,
+      "sensors": 3,
+      "method": "EVEN",
+      "hand": [],
+      "force": 7,
+      "hz": 0.929,
+      "reference": 7,
+      "speed": 3.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "Sensors bunched at the ground",
+      "note": "Three sensors on masses 1, 2 and 3, where every mode starts out the same way, as a sine's first quarter. Modes 1 and 2 look nearly alike there (MAC 0.976): the fit can hardly tell them apart, the Fisher information is 7.8 × 10⁻⁷ of eight sensors', and mode 1's noise is 240 times as large. That's spatial aliasing.",
+      "targets": 3,
+      "sensors": 3,
+      "method": "HAND",
+      "hand": [
+        0,
+        1,
+        2
+      ],
+      "force": 7,
+      "hz": 0.929,
+      "reference": 7,
+      "speed": 3.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "Three sensors for the chain's first three modes, put on the three masses nearest the ground. What goes wrong?",
+        "choices": [
+          "Only the highest mode is lost",
+          "The sensors overload",
+          "Nothing: three sensors do for three modes",
+          "The modes look alike at the sensors, and the fit can't tell them apart"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "All three are measured, but near the ground every mode starts as a sine's first quarter: modes 1 and 2 look alike, MAC 0.976.",
+          "Near the ground the motion is smallest, if anything. The trouble is that the shapes look alike there.",
+          "Three can do, but only placed where the modes differ. Near the ground they all start alike, and the fit can't tell them apart.",
+          ""
+        ],
+        "order": [
+          1,
+          3,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "One sensor more",
+      "note": "Effective independence with four sensors for the three targets keeps masses 2, 3, 5 and 8: the Fisher information nearly doubles, to 19.9 %, and mode 2's noise falls from 1.55 to 1.23 times eight sensors'. A spare sensor is cheap insurance against one that fails.",
+      "targets": 3,
+      "sensors": 4,
+      "method": "EFI",
+      "hand": [],
+      "force": 7,
+      "hz": 0.929,
+      "reference": 7,
+      "speed": 3.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "An ODS at mode 2's frequency",
+      "note": "The chain driven at mode 2's frequency, 2.755 Hz, by a force on mass 8. With 1 N·s/m dampers the mode is lightly damped, and it is nearly the whole response: its share is 49.5 times the next largest, and the ODS's MAC with it is 0.999. That's why ODSs are measured at the peaks.",
+      "targets": 3,
+      "sensors": 3,
+      "method": "EFI",
+      "hand": [],
+      "force": 7,
+      "hz": 2.755,
+      "reference": 7,
+      "speed": 3.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "The lightly damped chain driven at exactly its second natural frequency. What does its operational deflection shape look like?",
+        "choices": [
+          "An even mix of every mode",
+          "The static deflection under the force",
+          "Mode 1's, the largest",
+          "Mode 2's shape"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "At a lightly damped mode's frequency that mode is amplified far beyond the rest: 49.5 times the next.",
+          "That's the response at 0 Hz. At resonance mode 2 is amplified by its 1/2ζ and swamps the rest.",
+          "Mode 1 is largest near its own frequency. At 2.755 Hz mode 2 is on resonance and swamps it.",
+          ""
+        ],
+        "order": [
+          0,
+          3,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "Between two modes: a mix",
+      "note": "Halfway between modes 1 and 2, at 1.842 Hz, the ODS is neither: its MAC is 0.734 with mode 1 and 0.249 with mode 2 (the ODS tab's bars: mode 1's share is 0.86 of the ODS's largest, mode 2's 0.50, in opposite phase). An ODS is what the structure does, not one of its modes.",
+      "targets": 3,
+      "sensors": 3,
+      "method": "EFI",
+      "hand": [],
+      "force": 7,
+      "hz": 1.842,
+      "reference": 7,
+      "speed": 3.0,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "Move the force",
+      "note": "The same 1.842 Hz, the force now on mass 4: the ODS changes (MAC 0.650 with mode 1, 0.331 with mode 2), and masses 1 to 4 hardly move, the rest swinging the other way. The modes don't depend on where the force is; an ODS does.",
+      "targets": 3,
+      "sensors": 3,
+      "method": "EFI",
+      "hand": [],
+      "force": 3,
+      "hz": 1.842,
+      "reference": 7,
+      "speed": 3.0,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0,
+        1000.0
+      ],
+      "dampers": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "name": "A reference that hardly moves",
+      "note": "The same ODS measured against a reference sensor on mass 1, which moves only 3.2 % as much as mass 8. Every ratio <m>X<sub>j</sub>/X<sub>ref</sub></m> is then up to 32 times larger, and in a real test the reference's noise is magnified by as much. Put the reference where the ODS moves most (mass 8 here).",
+      "targets": 3,
+      "sensors": 3,
+      "method": "EFI",
+      "hand": [],
+      "force": 3,
+      "hz": 1.842,
+      "reference": 0,
+      "speed": 3.0,
+      "tab": 1,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "targets": "<p>How many of the lowest modes the test is to identify.</p>",
+    "sensors": "<p>How many sensors: at least one per target, or the modes can't be told apart.</p>",
+    "method": "<p>Effective independence drops, one at a time, the candidate that adds least to the Fisher information det(ΦᵀΦ); weighted by the driving-point residue it favors where the response is large; or spread them evenly, or pick them by hand: click a mass's sensor spot on the chain.</p>",
+    "element": "<p>The mass, spring and damper the boxes below set, and the free body shows. Click a mass on the chain to pick it.</p>",
+    "element_m": "<p>The picked mass. It changes as the chain runs, keeping its momentum: the ODS starts building again.</p>",
+    "element_k": "<p>The spring below the picked mass (between it and the one before, or the wall).</p>",
+    "element_c": "<p>The damper below the picked mass.</p>",
+    "force": "<p>The mass the operating force acts on (the machine's unbalance, say).</p>",
+    "hz": "<p>The operating frequency: the ODS is the chain's deflection there.</p>",
+    "at_mode": "<p>Set the frequency to a natural frequency.</p>",
+    "reference": "<p>The reference sensor an ODS is measured against: each ratio X<sub>j</sub>/X<sub>ref</sub>.</p>",
+    "chain": "<p>The chain, running under the operating force (the arrow). The squares above the masses are the sensors: click one's spot to put a sensor there or take it off (that places them by hand). The ring marks the reference sensor. Drag a handle to change a mass, spring or damper as it runs; click a mass to pick it.</p>",
+    "forces_plot": "<p>The forces on the picked mass now: its springs', its dampers' and, on the driven mass, the force's.</p>",
+    "trace_plot": "<p>The picked mass's displacement and the reference sensor's, the last seconds. A change is marked: the ODS is built again from there.</p>",
+    "shapes_plot": "<p>The target modes (each scaled to largest 1) along the chain, and the sensors on them (the circles, and the gray lines). A mode with little movement at every sensor is hard to see.</p>",
+    "ods_plot": "<p>The operational deflection shape as the run builds it, period by period: the chain's deflection at the operating frequency at the instant it's largest (solid), and a quarter cycle later (dotted: zero for a real shape). Dashed: the mode most like it. The diamonds are what the sensors measure, as ratios to the reference (the square); the triangle is the force.</p>",
+    "spectrum_plot": "<p>Every mass's steady response per newton of force over frequency, the operating frequency dashed. The dots are the ODS built so far at that frequency: they climb onto the curves as the run settles.</p>",
+    "parts_plot": "<p>Each mode's share of the ODS: φ<sub>r</sub>p<sub>r</sub>'s largest entry against the ODS's.</p>",
+    "steps_table": "<p>Effective independence's eliminations: every candidate's share at each step, the dropped one in red.</p>",
+    "compare_table": "<p>This placement beside the methods', with as many sensors: information, noise and aliasing.</p>",
+    "auto_table": "<p>The target modes against each other at the sensors: an off-diagonal near 1 is spatial aliasing.</p>",
+    "reset": "<p>Back to rest at t = 0, the chain as it is.</p>"
+  },
+  "problems": [
+    {
+      "key": "one-mode-share",
+      "title": "EfI with one target",
+      "hint": "See <a href=\"page:planning_page#efi\">Effective independence</a>.",
+      "figure": ""
+    },
+    {
+      "key": "bunched",
+      "title": "Predict: bunched sensors",
+      "hint": "See <a href=\"page:planning_page#aliasing\">Noise and spatial aliasing</a>.",
+      "figure": ""
+    },
+    {
+      "key": "ods-at-mode",
+      "title": "Predict: an ODS at a mode",
+      "hint": "See <a href=\"page:planning_page#ods\">Operational deflection shapes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "reference",
+      "title": "Where the reference goes",
+      "hint": "See <a href=\"page:planning_page#reference\">Measuring an ODS</a>.",
+      "figure": ""
+    },
+    {
+      "key": "hand-spec",
+      "title": "Spec: three sensors by hand",
+      "hint": "See <a href=\"page:planning_page#efi\">Effective independence</a>.",
+      "figure": ""
+    },
+    {
+      "key": "two-mode-share",
+      "title": "EfI with two targets",
+      "hint": "See <a href=\"page:planning_page#efi\">Effective independence</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mac-pair",
+      "title": "The MAC of two shapes",
+      "hint": "See <a href=\"page:planning_page#aliasing\">Noise and spatial aliasing</a>.",
+      "figure": ""
+    },
+    {
+      "key": "excite-point",
+      "title": "Where to put the shaker",
+      "hint": "See <a href=\"page:planning_page#exciting\">Where to excite</a>.",
+      "figure": ""
+    }
+  ]
+}
