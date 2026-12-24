@@ -1527,3 +1527,56 @@ autocorrelation with the decay fitted, and SSI's stabilization diagram match pai
 - **The log axes' ticks**: the spectrum's are egui's 1-2-5, the bell's each decade as 10ⁿ; pyqtgraph thins its
   decades.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Rotor measurements (`rotor_measurements_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and five Things to try (One mode, run up
+quickly; One mode, a constant force; A fast run-up; A narrow tracking filter; Vertical and horizontal probes), on all
+4 tabs, in Light, and in Dark for the first two. Past the names listed below, the texts match: the compatibility note,
+the readout's wording, the Bode note, each fit's note, the fit table's columns and rows, the MAC note, every axis. The
+rotor whirling in 3D, the bearing end on (its probes, the orbit, the shaft with its keyphasor notch, the heavy spot,
+the high spot and the bow, the legend), the signals with the keyphasor's ticks, the Bode amplitude and lag, the polar
+plot with its rings, the sensors' zeros and the rotation's arrow, the fit plot with its band, each method's own plot
+(phase slope's lag, the circle fit's polar), the stabilization diagram and its pole table, and the MAC against speed
+with its tables match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| System: Measure (single mode or rotor), Natural freq., Damping, Drive; the rotor's compatibility note, Load a rotor that can be measured, the link to the Rotor builder | the same; the link shows the builder (`Page::take_link`) | ported |
+| The rotor: the Rotor builder's, handed over when the page shows; a trial's handed back to the builder | the same, through the shell (`Page::rotor`, `follow_rotor`) | ported |
+| Measurement: Probes (and a custom pair's angles), From bearing, Top speed, Run-up, Coast-down, Noise; The shaft: Bow, Bow at, Runout, Scratch; each change starts the run again, held | the same | ported |
+| Above the tabs: a checkbox a sensor in its curves' color (one at least), Tracker (and the band filter's settling and band), Legs, Compensate slow roll, Integrate velocity | the same | ported |
+| A probe clicked on the end view: checked, and its bearing shown | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a touch) | the same | ported |
+| Speed (playback), the clock, Reset; done, Start runs it again; paused, the signals scrubbed back and the end view drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Bode & polar: each checked sensor's 1X amplitude and lag, each leg, beside the steady response; the polar plot; the note | the same (`rotor_measurements_views::bode`, `polar`) | ported |
+| Fit: Method, Forcing (the swept fit), Weight, Band (dragged on the plot too), Keep this fit, Clear kept, Clear picks; the fit plot, phase slope's lag or the circle fit's polar, LSCF's and LSRF's stabilization diagram (a pole picked by a click, its speed and ζ on hover) and pole table (a cell picks its pole), the table with the kept fits on top, the note | the same (`fit_view`, `keep`); the swept fit on a thread of its own, its running model and its steps shown as it searches | ported |
+| MAC: Keep this MAC, Clear kept; each exact mode's MAC against speed, the kept layouts' dotted, the found shapes' speeds; the found shapes' MAC table and the modes' AutoMAC; the note | the same (`mac_view`, `keep_mac`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (a single mode) | the same | ported |
+| Practice: four problems | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the body,
+  not in the run bar.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The link to the Rotor builder** reads as three texts in the egui (the sentence's head, the link, its tail), one
+  in the Python.
+- **The plots' and the end view's titles**: the end view's title and legend are painted in the egui, items of a
+  pyqtgraph plot in the Python; the check reads them on the egui side only.
+- **The tables' texts**: the Python's tables aren't read by the check; the egui's are.
+- **The numbers the random draws move**: the probes' and transducers' noise are random draws on both sides, so the
+  readout's vectors, the fitted speeds and ζ and the MACs differ; with the app's draws replayed in the Python,
+  `tests/golden/rotor_measurements_views.json` and `rotor_measurements_fit_views.json` hold every panel.
+- **The lag's ticks**: the Python labels each tick mod 360°; the egui draws the lag a whole turn down where that keeps
+  them under 360°.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.

@@ -21,6 +21,8 @@ use std::path::PathBuf;
 use eframe::egui::{self, Key, Modifiers};
 
 use vib_models::chain::ChainSystem;
+use vib_models::rotor_builder::Rotor;
+use vib_models::rotor_builder_trials as builder_trials;
 
 use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
@@ -57,6 +59,8 @@ pub struct Shell {
     opener: Opener,
     /// The chain the pages that show one follow (`Page::chain`): the last one a page left.
     chain: ChainSystem,
+    /// The course's rotor, the Rotor builder's, and its top speed (rpm): the pages that follow it share it.
+    rotor: (Rotor, f64),
 }
 
 impl Shell {
@@ -102,6 +106,7 @@ impl Shell {
             notes,
             opener,
             chain: ChainSystem::uniform(4, 1.0, 400.0, 2.0).expect("the default chain"),
+            rotor: (builder_trials::opening_rotor(), builder_trials::opening().top_rpm),
         }
     }
 
@@ -143,6 +148,26 @@ impl Shell {
         if page.chain().is_some_and(|c| !c.same_as(&chain)) {
             page.follow_chain(&chain);
         }
+        let (rotor, top) = self.rotor.clone();
+        let page = self.page();
+        if page.rotor().is_some_and(|(r, t)| *r != rotor || t != top) {
+            page.follow_rotor(&rotor, top);
+        }
+    }
+
+    /// The rotor the page showing leaves, for the other pages that follow it.
+    fn take_rotor(&mut self) {
+        let left = self.page().rotor().map(|(r, t)| (r.clone(), t));
+        if let Some(left) = left
+            && left != self.rotor
+        {
+            self.rotor = left;
+        }
+    }
+
+    /// The course's rotor (the Rotor builder's) and its top speed.
+    pub fn rotor(&self) -> &(Rotor, f64) {
+        &self.rotor
     }
 
     /// The chain the page showing leaves, for the other pages to follow.
@@ -534,6 +559,10 @@ impl eframe::App for Shell {
         let actions = self.practice.ui(&ctx, &theme);
         self.act(actions);
         self.take_chain();
+        self.take_rotor();
+        if let Some(attr) = self.page().take_link() {
+            self.show(attr);
+        }
     }
 }
 

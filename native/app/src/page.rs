@@ -3,13 +3,14 @@
 //! Start; only the reader and the page's own trials start it.
 //!
 //! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`), Vibration isolation
-//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`), Random vibration (`random_page`), the Gyroscope (`gyroscope_page`), Torsional vibration (`torsional_page`), the Jeffcott rotor (`rotor_page`), Rotor stability (`stability_page`), Bearings (`bearings_page`), the Rotor builder (`builder_page`), Machinery diagnostics (`diagnostics_page`), the Virtual modal test (`test_page`) and Operational modal analysis (`oma_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
+//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`), Random vibration (`random_page`), the Gyroscope (`gyroscope_page`), Torsional vibration (`torsional_page`), the Jeffcott rotor (`rotor_page`), Rotor stability (`stability_page`), Bearings (`bearings_page`), the Rotor builder (`builder_page`), Machinery diagnostics (`diagnostics_page`), the Virtual modal test (`test_page`), Operational modal analysis (`oma_page`) and Rotor measurements (`rotor_measurements_page`). Until a page is ported it's an `Unported` placeholder, which has no motion and points to the Python app.
 
 use std::any::Any;
 
 use eframe::egui;
 
 use vib_models::chain::ChainSystem;
+use vib_models::rotor_builder::Rotor;
 
 use crate::data::{PageInfo, ThemeData};
 
@@ -42,6 +43,21 @@ pub trait Page {
 
     /// Show the course's chain, as a chain change on the page would.
     fn follow_chain(&mut self, _system: &ChainSystem) {}
+
+    /// The Rotor builder's rotor and its top speed as the page holds them, if it follows them (the Rotor builder,
+    /// Rotor measurements): the shell hands the page the rotor when it shows (`follow_rotor`) and takes back the one
+    /// it leaves, as the Python's main window passes `set_rotor` and `rotor_requested` between the pages.
+    fn rotor(&self) -> Option<(&Rotor, f64)> {
+        None
+    }
+
+    /// Show the course's rotor at its top speed, as the builder hands it over.
+    fn follow_rotor(&mut self, _rotor: &Rotor, _top_rpm: f64) {}
+
+    /// A page the reader followed a link to (its attribute), once: the shell shows it (`builder_requested`).
+    fn take_link(&mut self) -> Option<&'static str> {
+        None
+    }
 
     /// Whether it has run since it was last at rest: its button then reads Resume, not Start.
     fn started(&self) -> bool {
@@ -121,7 +137,7 @@ impl Page for Unported {
 }
 
 /// The pages ported, by attribute: those `make` builds.
-pub const PORTED: [&str; 27] = [
+pub const PORTED: [&str; 28] = [
     "sdof_page",
     "pendulum_page",
     "isolation_page",
@@ -149,6 +165,7 @@ pub const PORTED: [&str; 27] = [
     "diagnostics_page",
     "test_page",
     "oma_page",
+    "rotor_measurements_page",
 ];
 
 /// The page that runs for `info`: its port, once it has one.
@@ -181,6 +198,7 @@ pub fn make(info: &PageInfo) -> Box<dyn Page> {
         "diagnostics_page" => Box::new(crate::diagnostics_page::DiagnosticsPage::new()),
         "test_page" => Box::new(crate::test_page::ModalTestPage::new()),
         "oma_page" => Box::new(crate::oma_page::OmaPage::new()),
+        "rotor_measurements_page" => Box::new(crate::measurements_page::MeasurementsPage::new()),
         _ => Box::new(Unported { info: info.clone() }),
     }
 }

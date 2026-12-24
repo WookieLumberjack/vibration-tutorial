@@ -38,6 +38,7 @@ pub mod isolation_drawn;
 pub mod isolation_page;
 pub mod jeffcott_page;
 pub mod look;
+pub mod measurements_page;
 pub mod mounts_drawn;
 pub mod mounts_page;
 pub mod oma_page;

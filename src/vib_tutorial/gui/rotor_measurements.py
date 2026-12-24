@@ -40,9 +40,32 @@ from ..core import rotor_measurements as rm
 from ..core import rotor_swept_fit as sf
 from ..core.rotor_builder import Rotor
 from ..course.rotor_builder_trials import OPENING
+from ..course.rotor_measurements_trials import (
+    AUTO_TIP,
+    BODE_TIP,
+    BUILDER_LINK,
+    CIRCLE_TIP,
+    CLEAR_KEPT_TIP,
+    CLEAR_MAC_TIP,
+    CLEAR_PICKS_TIP,
+    END_TIP,
+    FIT_TIP,
+    KEEP_MAC_TIP,
+    KEEP_TIP,
+    LOAD_TIP,
+    MAC_TIP,
+    POLAR_TIP,
+    POLE_TIP,
+    RESET_TIP,
+    SLOPE_TIP,
+    SPLIT_TOP,
+    STAB_TIP,
+    TIPS,
+    TRIALS_TIP,
+    WAVE_TIP,
+)
 from ..course.rotor_measurements_trials import NOTES_HTML as NOTES_HTML
 from ..course.rotor_measurements_trials import PROBLEMS as PROBLEMS
-from ..course.rotor_measurements_trials import SPLIT_TOP
 from ..course.rotor_measurements_trials import TRIALS as TRIALS
 from ..course.style import colors, role
 from ..view_models import rotor_builder as builder_view
@@ -90,132 +113,14 @@ DOT = QtCore.Qt.PenStyle.DotLine
 OPENING_STATE = MeasureState("", "", system=System.SINGLE)  # one mode first, the fundamentals
 COMPATIBLE = (OPENING.rotor, SPLIT_TOP)  # what the button loads into the builder
 
-TIPS = {
-    "system": "<p><b>Single mode</b>: one mode on its own, its natural frequency and damping yours, to learn what a "
-    "run does to a resonance before a real rotor's. <b>Rotor</b>: the Rotor builder's rotor, its modes and bearings "
-    "as built there.</p>",
-    "top": "<p>How fast the run goes before it coasts down. It starts at the Rotor builder's <i>Sweep to</i> "
-    "({}), and follows it when that changes there; a Thing to try sets its own. Set it here to run this rotor "
-    "higher or lower without changing the builder.</p>",
-    "fn": "<p>The single mode's undamped natural frequency. The run goes to twice it and back.</p>",
-    "zeta": "<p>The single mode's damping ratio, as a percentage of critical.</p>",
-    "drive": "<p>What drives the single mode: its <b>unbalance</b>, a force growing with the speed squared, or a "
-    "<b>constant force</b> turning with the shaft, the same size at every speed (as a bowed shaft's load). Each is "
-    "sized for the same steady peak.</p>",
-    "sensor": "<p>Check the sensors to plot and fit: the Bode, the polar plot and the Fit tab all use the checked "
-    "ones, each in its own color. LSRF, LSCF and the swept fit fit them together, then each alone as a reference; "
-    "half-power, the phase slope and the circle fit each one alone. The bearing last checked (or a probe clicked "
-    "on the end view) is the one drawn end on, with its signals below. The MAC tab reads the checked ones too.</p>",
-    "layout": "<p>Where the two probes at each bearing point: 45° either side of the top, as most machines have "
-    "them, up and sideways, or angles of your own (set for the bearing shown).</p>",
-    "angle": "<p>The probe's angle from the top, + to the right, seen from the rotor's far end (the shaft turning "
-    "counterclockwise).</p>",
-    "distance": "<p>How far the probes sit from their bearing along the shaft, inboard toward the span (negative: "
-    "outboard). A bearing's journal hardly moves; a probe further in reads more of the shaft's bending.</p>",
-    "accel": "<p>How fast the run goes up. The response takes time to build: fast, it never reaches its steady "
-    "peak, and peaks late.</p>",
-    "decel": "<p>How fast it coasts down from the top: the peaks come early.</p>",
-    "settling": "<p>The band filter's settling time (to 98 % of a step), and beside it its band: how far from 1X it "
-    "still passes half the power. The longer, the narrower its band and the less noise gets through, but the more "
-    "it lags and clips a peak the speed sweeps through, and smooths away the ringing after it, which is real. Keep "
-    "it shorter than the time the run takes to cross a critical's half-power band; the one-revolution DFT follows "
-    "the shaft's own motion (the Theory: <i>Which tracker is right?</i>).</p>",
-    "noise": "<p>Noise on the probes' signals, µm RMS (the pedestals' transducers get the same share).</p>",
-    "bow": "<p>A bowed shaft: an arc between the bearings, this much at midspan. It pushes with the shaft's own "
-    "stiffness at every speed, and the probes read it at slow roll.</p>",
-    "bow_angle": "<p>The bow's high side, from the heavy spot, in the direction of rotation. At 180° the two oppose: "
-    "the amplitude dips to a null before the critical.</p>",
-    "runout": "<p>The shaft's surface out of round under the probes, read as motion though nothing moves: an "
-    "error, not a force.</p>",
-    "scratch": "<p>A spot of other material or a scratch under the probes: a blip in the signal once a turn.</p>",
-    "tracking": "<p>How the 1X vector is taken: a DFT over each revolution, keyphasor to keyphasor; or a band "
-    "filter, two first-order lags round 1X, read at each keyphasor pulse.</p>",
-    "legs": "<p>Which legs to show and fit: the run-up, the coast-down or both.</p>",
-    "compensate": "<p>Subtract each sensor's slow-roll vector, what it read before the run, from every vector: the "
-    "bow's and the runout's reading taken off.</p>",
-    "integrate": "<p>The pedestals' velocities divided by iΩ: their displacement, to set beside the probes'.</p>",
-    "method": "<p>How the critical's speed and damping are worked out from the vectors in the band: half-power, "
-    "the phase's slope, a circle fit on one sensor, LSRF or LSCF on one sensor or all, or the swept fit: each mode "
-    "modeled as the run drove it, at its ramp, read by its tracker, from the modes LSCF or half-power found. LSRF is "
-    "LSCF's model in powers of iΩ rather than of e<sup>iΩΔt</sup>: there to set beside it, its own diagram and picks; "
-    "the swept fit starts from LSCF's.</p>",
-    "forcing": "<p>What the swept fit says drives each mode: an unbalance, growing with Ω²; a bow, the same at every "
-    "speed; or both. On a machine you don't know which: try each.</p>",
-    "weight": "<p>The vectors as measured, or divided by Ω²: an unbalance's force grows with Ω², so over Ω² the "
-    "response is a frequency response times a constant.</p>",
-    "band": "<p>The speeds the fit uses: drag it on the plot, or type it. <i>Auto</i> (the top at 0): from "
-    f"{sig(100 * view.BAND, 2)} % below the lowest peak the checked sensors measured to as far above the highest "
-    "(a run-up peaks late, a coast-down early), shown in the note under the table.</p>",
-}
-BODE_TIP = (
-    "<p>Each checked sensor, in its own color: its 1X amplitude and phase lag against the speed, run-up solid, "
-    "coast-down dashed, the steady response dotted. The lag climbs through 90° at each critical.</p>"
-)
-POLAR_TIP = (
-    "<p>The checked sensors' 1X vectors as a polar plot, seen from the far end as the end view is: the amplitude out "
-    "from the center, the lag clockwise (against the rotation, the arrow) from each sensor's zero, which sits where "
-    "the sensor is mounted. The rim counts the first sensor's lag. A point is where the high spot was as the "
-    "keyphasor mark passed its pickup, so on a round orbit both probes' points land together. Each critical is a "
-    "loop; slow roll sits near the center.</p>"
-)
-SLOPE_TIP = (
-    "<p>What phase slope reads: each sensor's lag over the band, each leg (unwrapped, as it's fitted), the point "
-    "where it climbs fastest (the dot) and its slope there, fitted over the span between the small dots. ζ = 1/(Ω_n "
-    "dφ/dΩ), the slope in radians per rpm: the steeper, the lighter the damping.</p>"
-)
-CIRCLE_TIP = (
-    "<p>What the circle fit reads: each sensor's vectors over the band on a polar plot (as on the Bode tab), the points "
-    "near the peak it fitted (dots), the circle through them and its center, and the vector at its Ω_n (the large "
-    "dot): there the speed along the circle runs fastest. ζ comes from how the angle about the center sweeps with "
-    "speed either side.</p>"
-)
-FIT_TIP = (
-    "<p>The checked sensors' 1X vectors over the whole run as the fit takes them: velocities integrated, slow roll "
-    "taken off and divided by Ω² (what an unbalance's push grows with) as set, each leg's over the largest in the "
-    "band; the fit's curve over the band; half-power's peak, its peak/√2 line and its half-power speeds. The swept fit draws the "
-    "run it models, and dotted beside it the same modes held steady at its speed and ζ: what the ramp bent. Drag "
-    "the shaded band, or its edges, to choose what's fitted; the boxes follow.</p>"
-)
 BAND_STEP = 10.0  # rpm: a dragged band's edges round to this
-STAB_TIP = (
-    "<p>LSCF (or LSRF) fits a model of every order from 1 up and finds its poles; each row is one order's. A physical mode's "
-    "pole holds its frequency as the order grows, so it stacks into a column; a computational one wanders. A pole "
-    "is stable in frequency within 1 % of one at the order below, and in damping too within 5 %. The table's "
-    "<i>Stable over</i> says how many orders each mode used held its frequency over, and how many of them its "
-    "damping too (●): the leg's reading, listed first, has the most ●, as a tester picks. Each leg's diagram is its "
-    "own. Hover a pole for its speed and ζ; click one to pick it, again to drop it; <i>Clear picks</i> drops them "
-    "all.</p>"
-)
-MAC_TIP = (
-    "<p>How alike the measured 1X vectors at each speed are to each exact whirl mode at that speed, read at the "
-    "checked sensors: 1 the same shape, 0 nothing alike; a curve a mode the run passes, solid up, dashed down. The "
-    "dashed verticals: the speeds the fit found its shapes at, listed in the table below.</p>"
-)
-WAVE_TIP = (
-    "<p>The shown bearing's raw signals: its probes in µm, its pedestal's velocity in mm/s, noise and all. The "
-    "ticks are the keyphasor's pulses, one each revolution.</p>"
-)
 SHAFT = 0.4  # the end view's shaft disk, its radius over the orbit's reach
-END_TIP = (
-    "<p>The shown bearing seen end on from the rotor's far end, the shaft turning counterclockwise: its two probes, "
-    "the orbit they read (runout and noise included), and the shaft as a disk where the orbit is now, far bigger "
-    "than to scale. On its rim: the keyphasor notch, which passes the pickup on the housing (90°R) once a turn, the "
-    "pulse each phase lag is counted from; in red what no sensor reads, the heavy spot (and the bow's high side, a "
-    "triangle); and the high spot (hollow), the side of the shaft the 1X orbit throws out, nearest the probes when "
-    "they read their peak. Below the critical the high spot follows the heavy spot; through it, it falls 90° "
-    "behind; above it, it sits opposite. Shown only where the 1X stands clear of the noise.</p>"
-)
 
 
 STAB_LIFT = 0.35  # the coast-down's poles, this much of a row up, beside the run-up's
 STAB_MARKS = {"new": ("o", 5, False), "frequency": ("t1", 8, False), "stable": ("o", 8, True)}  # symbol, size, filled
 POLE_TEXT = {"new": "○", "frequency": "△", "stable": "●"}  # the pole table's cells, as the diagram marks them
 POLE_FIXED = 4  # the pole table's columns before the orders': leg, speed, ζ, stable over
-POLE_TIP = (
-    "<p>Each row is a column of the diagram: poles stable in frequency, one an order. Click an order's cell to pick "
-    "that pole, again to drop it; click the row's speed to pick the column's middle pole, as the fit would. Poles "
-    "the fit used are shaded in its color, picks in yours.</p>"
-)
 
 
 def _pole_tip(x: float, y: float, data) -> str:
@@ -555,12 +460,10 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         rv.setContentsMargins(0, 0, 0, 0)
         self.rotor_note = note_label()
         self.load_button = QtWidgets.QPushButton("Load a rotor that can be measured")
-        self.load_button.setToolTip(
-            "<p>Load the Rotor builder's opening rotor into the builder, to use here as it is or change there.</p>"
-        )
+        self.load_button.setToolTip(LOAD_TIP)
         self.load_button.clicked.connect(self.load_compatible)
         self.builder_link = note_label()  # where the rotor comes from, and changes (#705 note 1)
-        self.builder_link.setText("The rotor is the <a href='#builder'>Rotor builder</a>'s: change it there.")
+        self.builder_link.setText(BUILDER_LINK)
         self.builder_link.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.LinksAccessibleByMouse)
         self.builder_link.linkActivated.connect(self._on_builder_link)
         rv.addWidget(self.builder_link)
@@ -592,8 +495,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Setups to come back to: the first three on a single mode, the rest each loading its rotor into the "
-            "Rotor builder. Once you've run one, some ask you to predict what you'll see first.</p>",
+            TRIALS_TIP,
             predictions=[t.predict for t in TRIALS],
             ask_after_play=True,
         )
@@ -615,7 +517,7 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.end.setMinimumHeight(200)
         row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, PLAYBACK)
         self.run_button.toggled.connect(self._on_run)
-        self.reset_button.setToolTip("<p>Back to slow roll, the record cleared, held until started.</p>")
+        self.reset_button.setToolTip(RESET_TIP)
         self.reset_button.clicked.connect(self.reset)
         self.waves = plot("Signal", None, "Time", "s", height=130)
         self.waves_empty = pg.TextItem("Start the run: the bearing's signals scroll here.", anchor=(0.5, 0.5))
@@ -765,17 +667,13 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         ftop = FlowLayout()
         self.forcing_group = group("Forcing:", self.forcing)
         self.keep_button = QtWidgets.QPushButton("Keep this fit")
-        self.keep_button.setToolTip(
-            "<p>Keep the fit as it stands, listed under the table with what it was measured and fitted with (hover a "
-            "kept row): change the ramps, the tracker, the sensors, the method or the band, fit again, and compare. "
-            "Kept fits stay through new runs, until cleared.</p>"
-        )
+        self.keep_button.setToolTip(KEEP_TIP)
         self.keep_button.clicked.connect(self.keep_fit)
         self.clear_kept = QtWidgets.QPushButton("Clear kept")
-        self.clear_kept.setToolTip("<p>Drop the kept fits.</p>")
+        self.clear_kept.setToolTip(CLEAR_KEPT_TIP)
         self.clear_kept.clicked.connect(self.drop_kept)
         self.clear_picks = QtWidgets.QPushButton("Clear picks")
-        self.clear_picks.setToolTip("<p>Drop the poles picked on the diagram: the fit chooses its own again.</p>")
+        self.clear_picks.setToolTip(CLEAR_PICKS_TIP)
         self.clear_picks.clicked.connect(self.drop_picks)
         ftop.add(group("Method:", self.method), self.forcing_group, group("Weight:", self.weight),
                  group("Band:", self.band_lo, "to", self.band_hi), self.keep_button, self.clear_kept,
@@ -805,26 +703,17 @@ class RotorMeasurementsPage(QtWidgets.QWidget, LivePage):
         self.auto_table.verticalHeader().setVisible(False)
         self.auto_table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.auto_table.setAccessibleName("The exact modes' MAC with each other at the checked sensors")
-        self.auto_table.setToolTip(
-            "<p>The exact modes against each other, read at the checked sensors: how far these sensors tell the modes "
-            "apart. Off the diagonal near 0, they can; near 1, two modes look alike to them, and a measured shape can't "
-            "say which it is. More sensors, or placed where the modes differ, pull it down (Test planning, later, "
-            "picks sensors this way).</p>"
-        )
+        self.auto_table.setToolTip(AUTO_TIP)
         self.auto_table.setMinimumHeight(80)
         FitColumns(self.auto_table)
         self.found_lines: list[pg.InfiniteLine] = []  # each found shape's speed on the chart
         self._mode_keys: list[pg.PlotDataItem] = []  # the MAC legend's row a mode
         self.mac_note = note_label()
         self.keep_mac_button = QtWidgets.QPushButton("Keep this MAC")
-        self.keep_mac_button.setToolTip(
-            "<p>Keep the MAC against the speed, drawn dotted under its probes' layout: change the probes, run again "
-            "and set the two side by side. Try a pair at right angles, then a custom pair that isn't. One kept a "
-            "layout; kept through new runs until cleared.</p>"
-        )
+        self.keep_mac_button.setToolTip(KEEP_MAC_TIP)
         self.keep_mac_button.clicked.connect(self.keep_mac)
         self.clear_mac = QtWidgets.QPushButton("Clear kept")
-        self.clear_mac.setToolTip("<p>Drop the kept MACs.</p>")
+        self.clear_mac.setToolTip(CLEAR_MAC_TIP)
         self.clear_mac.clicked.connect(self.drop_kept_mac)
         mac_top = FlowLayout()
         mac_top.add(self.keep_mac_button, self.clear_mac)
