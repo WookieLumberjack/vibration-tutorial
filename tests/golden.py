@@ -12315,6 +12315,211 @@ def variability_problems() -> dict:
     return {"about": "Variability's practice problems (course/variability_trials.PROBLEMS)", "cases": cases}
 
 
+def _sparse(a, every: int) -> dict:
+    """A long sequence kept small: its length, every `every`th value and its last."""
+    a = np.asarray(a)
+    return {"n": int(a.size), "every": a[::every], "last": a[-1] if a.size else None}
+
+
+def _srs(sp, every: int = 7) -> dict:
+    return {
+        "f": _sparse(sp.f, every),
+        "primary": [_sparse(sp.primary[0], every), _sparse(sp.primary[1], every)],
+        "residual": [_sparse(sp.residual[0], every), _sparse(sp.residual[1], every)],
+        "displacement": _sparse(sp.displacement, every),
+    }
+
+
+def shock() -> dict:
+    """`core/shock.py`: every classical pulse sampled at its bank's rate (the record, its velocity change and end
+    displacement, its Q = 10 spectrum over the bank); a half-sine's spectrum at ζ = 0 and one oscillator's response
+    with its tail; the chain's absolute acceleration at a mass under a base half-sine (`chain_response`, the
+    measured AT_A_MASS record) and a transient with noise and an offset, each with its spectrum; damped sines and
+    wavelets synthesized to the target (the components, delays, amplitudes, the errors and rounds, the record); the
+    bank widened round the chain's modes, the target, and the spectrum's log–log interpolation."""
+    from vib_tutorial.core import shock as cs
+    from vib_tutorial.core.modal import modal_analysis
+    from vib_tutorial.core.model import ChainSystem
+
+    chain = ChainSystem(np.array([1.0, 1.5, 0.8]), np.array([4000.0, 2500.0, 3000.0]), np.array([4.0, 2.0, 6.0]))
+    out: dict = {"classical": {}, "measured": {}, "synthesized": {}}
+    for shape in cs.CLASSICAL:
+        pulse = cs.Pulse(shape, 12.0, 0.011)
+        f = cs.bank(pulse)
+        rec = cs.record(pulse, cs.sample_rate(pulse, f[-1]))
+        sp = cs.srs(rec, f, 0.05)
+        out["classical"][shape.value] = {
+            "fs": rec.fs,
+            "end": rec.end,
+            "a": _sparse(rec.a, 23),
+            "velocity_change": rec.velocity_change,
+            "displacement_end": rec.displacement()[-1],
+            "srs": _srs(sp),
+            "maximax": _sparse(sp.maximax, 7),
+            "at": sp.at(300.0),
+        }
+    half = cs.Pulse()
+    f = cs.bank(half)
+    rec = cs.record(half, cs.sample_rate(half, f[-1]))
+    out["undamped"] = _srs(cs.srs(rec, f, 0.0))
+    osc = cs.oscillator(rec, 7.5, 0.05, 0.3)
+    out["oscillator"] = {
+        "t": _sparse(osc.t, 41),
+        "acceleration": _sparse(osc.acceleration, 41),
+        "displacement": _sparse(osc.displacement, 41),
+        "end": osc.end,
+    }
+    result = modal_analysis(chain)
+    for name, pulse in (
+        ("at a mass", cs.Pulse(cs.Shape.AT_A_MASS, 5.0, 0.02, mass=1)),
+        ("transient", cs.Pulse(cs.Shape.TRANSIENT, 50.0, 0.01, noise=0.02, offset=0.01, seed=3)),
+    ):
+        f = cs.bank(pulse, result)
+        rec = cs.record(pulse, cs.sample_rate(pulse, f[-1]), chain, result)
+        sp = cs.srs(rec, f, 0.05)
+        out["measured"][name] = {
+            "fs": rec.fs,
+            "a": _sparse(rec.a, 29),
+            "velocity_change": rec.velocity_change,
+            "bank": _sparse(f, 5),
+            "srs": _srs(sp),
+        }
+    for shape in (cs.Shape.SINES, cs.Shape.WAVELETS):
+        pulse = cs.Pulse(shape, 20.0, knee=8.0, seed=2)
+        rec = cs.record(pulse, 1500.0)
+        syn = rec.synthesis
+        f = cs.bank(pulse)
+        out["synthesized"][shape.value] = {
+            "length": pulse.length,
+            "band": list(pulse.band),
+            "fs": rec.fs,
+            "components": syn.f,
+            "delay": syn.delay,
+            "amplitude": syn.amplitude,
+            "half_cycles": syn.half_cycles,
+            "zeta": syn.zeta,
+            "error": syn.error,
+            "iterations": syn.iterations,
+            "a": _sparse(rec.a, 31),
+            "target": cs.target(pulse, f),
+        }
+    base = cs.record(cs.Pulse(cs.Shape.HAVERSINE, 3.0, 0.05), 2000.0)
+    response = cs.chain_response(chain, np.r_[base.a, np.zeros(300)], base.fs)
+    out["chain"] = {
+        "fs": base.fs,
+        "displacement": response.displacement[::13],
+        "acceleration": response.acceleration[::13],
+    }
+    return plain(out)
+
+
+def seismic() -> dict:
+    """`core/seismic.py`: the uniform building, it with a tank and on bearings; the design spectrum on every ground
+    at two dampings; the modes' frequencies, periods, Γ², effective masses, S_a and peaks (floors, drifts, shears;
+    signs aren't compared: Γφ is) and their combinations by every rule (Der Kiureghian's ρ for CQC), for the
+    building and it on bearings; a ground motion to the spectrum (the app's draws) and the first two records at
+    0.25 g on ground D."""
+    from vib_tutorial.core import seismic as se
+
+    b = se.building()
+    tank = se.with_tank(b, 0.02)
+    bear = se.on_bearings(b)
+    T = np.geomspace(0.02, 5.0, 60)
+    spectra = {g: [se.design_sa(se.Design(0.3, g, z), T) for z in (0.05, 0.15)] for g in se.GROUNDS}
+    modal = {}
+    for name, system in (("building", b), ("tank", tank), ("bearings", bear)):
+        m = se.modal(system, se.Design())
+        rho = se.correlation(m.f, 0.05)
+        modal[name] = {
+            "f": m.f,
+            "T": m.T,
+            "gamma2": m.gamma**2,
+            "gamma_phi": m.phi * m.gamma,
+            "effective_mass": m.effective_mass,
+            "sa": m.sa,
+            "displacement": np.abs(m.displacement),
+            "drift": np.abs(m.drift),
+            "shear": np.abs(m.shear),
+            "rho": rho,
+            "combined": {r.value: se.combine(m.shear, r, rho) for r in se.Rule},
+            "floors": {r.value: se.combine(m.displacement, r, rho) for r in se.Rule},
+        }
+    g = se.accelerogram(se.Design(), 1)
+    recs = se.records(se.Design(0.25, se.GROUNDS[3]), 2)
+    return plain(
+        {
+            "systems": {
+                n: [s.masses, s.stiffness, s.damping] for n, s in (("building", b), ("tank", tank), ("bearings", bear))
+            },
+            "T": T,
+            "spectra": spectra,
+            "eta": [se.Design(zeta=z).eta for z in (0.02, 0.05, 0.3)],
+            "modal": modal,
+            "accelerogram": {"a": _sparse(g.a, 17), "f": g.f, "spectrum": g.spectrum},
+            "records": [{"a": _sparse(r.a, 19), "spectrum": r.spectrum} for r in recs],
+        }
+    )
+
+
+def live_shock() -> dict:
+    """`view_models/live_shock.py`: the building with the row on the table, at rest, then a half-sine fired (its step
+    and the record's samples a step); 0.3 s run in three calls of 0.1 s (the input, table, floors and row's
+    accelerations every 9th sample, the peaks and which are reached), then the row's damping and an oscillator
+    changed, the row moved onto floor 2, a heavier floor, a fourth floor; run 0.2 s after each, the state and the
+    peaks; and a ground motion (record 2 at 0.2 g on ground B) fired on a fresh run, 1.5 s, the peaks."""
+    from vib_tutorial.core import seismic as se
+    from vib_tutorial.core import shock as cs
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.view_models import live_shock as ls
+
+    b = se.building(3, 1e4, 2e6)
+
+    def peaks(run) -> dict:  # plain now: a later change zeroes the arrays in place
+        p = run.peaks
+        return plain(
+            {
+                "primary": p.primary,
+                "residual": p.residual,
+                "when": p.when,
+                "reached": [bool(r) for r in p.reached],
+                "floor": p.floor,
+                "drift": p.drift,
+                "shear": p.shear,
+                "base_shear": p.base_shear,
+            }
+        )
+
+    def now(run) -> dict:
+        return plain({"t": run.t, "h": run.h, "s": run.s, "edits": list(run.edits), "peaks": peaks(run)})
+
+    run = ls.LiveShock(b)
+    out: dict = {"rest": {"h": run.h, "freqs": run.freqs, "size": run.s.size}}
+    run.fire(ls.Shot(cs.Pulse(cs.Shape.HALF_SINE, 30.0, 0.05)))
+    out["fired"] = {"h": run.h, "end": run.end}
+    for _ in range(3):
+        run.advance(0.1)
+    t, y = run.record.t[: run.record.size], run.record.y[: run.record.size]
+    out["run"] = {"record_t": plain(t[::9]), "y": plain(y[::9]), **now(run)}
+    steps = []
+    for name, change in (
+        ("zeta", lambda: run.set_row(run.freqs, 0.1)),
+        ("one", lambda: run.set_row(np.r_[run.freqs[:-1], 40.0])),
+        ("mount", lambda: run.set_mount(2)),
+        ("heavier", lambda: run.set_building(ChainSystem(b.masses * [1, 2, 1], b.stiffness, b.damping))),
+        ("floors", lambda: run.set_building(se.building(4, 1e4, 2e6))),
+    ):
+        change()
+        run.advance(0.2)
+        steps.append({"change": name, **now(run)})
+    out["changes"] = steps
+    quake = ls.LiveShock(b)
+    quake.fire(ls.Shot(quake=True, design=se.Design(0.2, se.GROUNDS[1]), seed=2))
+    for _ in range(15):
+        quake.advance(0.1)
+    out["quake"] = {"h": quake.h, "end": quake.end, **now(quake)}
+    return plain(out)
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -12431,6 +12636,9 @@ FIXTURES = {
     "live_planning": live_planning,
     "variability": variability,
     "live_ring": live_ring,
+    "shock": shock,
+    "seismic": seismic,
+    "live_shock": live_shock,
     "variability_views": variability_views,
     "variability_problems": variability_problems,
     "planning_views": planning_views,
