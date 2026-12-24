@@ -12795,6 +12795,145 @@ def live_car() -> dict:
     return plain(out)
 
 
+def quarter_car_views() -> dict:
+    """`view_models/quarter_car.py`'s panels: the opening state's run at rest (the car drawn, the free body, the
+    trace, the readout, the PSD tab with its theory); 12 s of driving (the car drawn now and 0.5 s back, the free
+    body, the trace, the readout, each channel's PSD tab, the Trade-off tab); the damper softened as it drives, 1 s
+    on; the half car switched on (the state configured), 3 s on: its panels and the Half car tab; and the Half car tab
+    at a dynamic index of 0.8, at rest."""
+    from dataclasses import replace
+
+    from vib_tutorial.view_models import quarter_car as vq
+
+    def picture(p) -> dict:
+        return {
+            "road": [p.road.x, p.road.y],
+            "tyres": [p.tyres.x, p.tyres.y],
+            "springs": [p.springs.x, p.springs.y],
+            "dampers": [p.dampers.x, p.dampers.y],
+            "wheels": [list(w) for w in p.wheels],
+            "body": [p.body.x, p.body.y],
+            "rest": [p.rest.x, p.rest.y],
+            "spots": [[n, x, y] for n, x, y in p.spots],
+            "values": [list(v) for v in p.values],
+            "x_range": list(p.x_range),
+        }
+
+    def fb(run) -> dict:
+        f = vq.free_body(run)
+        return {
+            "arrows": [[a.name, a.value, a.label, a.at, a.direction] for a in f.arrows],
+            "net": [f.net.name, f.net.value, f.net.label, f.net.at, f.net.direction],
+            "scale": f.scale,
+            "outline": None if f.outline is None else {"boxes": f.outline.boxes, "pins": f.outline.pins},
+        }
+
+    def tr(run) -> dict:
+        t = vq.trace(run)
+        return {
+            "n": int(t.road.x.size),
+            "road": t.road.y[::23],
+            "wheel": t.wheel.y[::23],
+            "body": t.body.y[::23],
+            "rear": t.rear.y[::23],
+            "span": list(t.span),
+            "top": t.top,
+            "marks": list(t.marks),
+        }
+
+    def psd(run, channel, theory) -> dict:
+        v = vq.psd_view(run, channel, theory)
+        return {
+            "built": [v.built.x[::5], v.built.y[::5]],
+            "theory": [v.theory.x[::29], v.theory.y[::29]],
+            "modes": list(v.modes),
+            "title": v.title,
+            "unit": v.unit,
+            "note": v.note,
+        }
+
+    def trade(s, run) -> dict:
+        v = vq.trade_view(s, run)
+        return {
+            "curves": [[c.x[::5], c.y[::5]] for c in v.curves],
+            "labels": list(v.labels),
+            "now": [v.now.x, v.now.y],
+            "drive": [v.drive.x, v.drive.y],
+            "note": v.note,
+        }
+
+    def half(s, run) -> dict:
+        v = vq.half_view(s, run)
+        return {
+            "bounce": v.bounce.y[::37],
+            "pitch": v.pitch.y[::37],
+            "modes": list(v.modes),
+            "ends": list(v.ends),
+            "note": v.note,
+        }
+
+    s = vq.CarState("", "")
+    run = vq.live(s)
+    out: dict = {
+        "rest": plain(
+            {
+                "picture": picture(vq.car_picture(run, 1.0)),
+                "peak": vq.peak(run),
+                "free_body": fb(run),
+                "trace": tr(run),
+                "readout": vq.readout(run),
+                "psd": psd(run, vq.BODY, True),
+            }
+        )
+    }
+    for _ in range(12):
+        run.advance(1.0)
+    out["drive"] = plain(
+        {
+            "peak": vq.peak(run),
+            "picture": picture(vq.car_picture(run, 2.0)),
+            "back": picture(vq.car_picture(run, 2.0, run.t - 0.5)),
+            "peak_back": vq.peak(run, run.t - 0.5),
+            "free_body": fb(run),
+            "trace": tr(run),
+            "readout": vq.readout(run),
+            "psd": [psd(run, c, c != vq.TRAVEL) for c in range(3)],
+            "trade": trade(s, run),
+        }
+    )
+    softer = replace(s, damper=830.0)
+    vq.configure(run, softer)
+    run.advance(1.0)
+    out["softer"] = plain({"readout": vq.readout(run), "free_body": fb(run), "trace": tr(run)})
+    halved = replace(softer, half=True)
+    vq.configure(run, halved)
+    for _ in range(3):
+        run.advance(1.0)
+    out["half"] = plain(
+        {
+            "picture": picture(vq.car_picture(run, 2.0)),
+            "free_body": fb(run),
+            "trace": tr(run),
+            "readout": vq.readout(run),
+            "half": half(halved, run),
+            "psd": psd(run, vq.TYRE, True),
+            "trade": trade(halved, run),
+        }
+    )
+    pitched = vq.CarState("", "", index=0.8)
+    out["index"] = plain(half(pitched, vq.live(pitched)))
+    return out
+
+
+def quarter_car_problems() -> dict:
+    """The Quarter-car's practice problems (`course/quarter_car_trials.PROBLEMS`)."""
+    from vib_tutorial.course.quarter_car_trials import PROBLEMS
+    from vib_tutorial.view_models.quarter_car import CarState
+
+    cases = _problems(PROBLEMS, lambda setup: CarState("", "", **setup), digits=9)
+    return {"about": "The Quarter-car's practice problems (course/quarter_car_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -12922,6 +13061,8 @@ FIXTURES = {
     "planning_problems": planning_problems,
     "quarter_car": quarter_car,
     "live_car": live_car,
+    "quarter_car_views": quarter_car_views,
+    "quarter_car_problems": quarter_car_problems,
 }
 
 
