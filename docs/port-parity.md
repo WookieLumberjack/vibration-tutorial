@@ -1632,3 +1632,53 @@ press by press, the residual and the sensitivities match pair by pair.
 - **The scale bar at rest**: both grow the chains' magnification slowly toward rest's, frame by frame, so at rest it
   reads what the frames so far left it at; once running, it agrees.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Test planning (`planning_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and five Things to try (Three sensors by
+effective independence; Sensors bunched at the ground; An ODS at mode 2's frequency; Between two modes: a mix; A
+reference that hardly moves), on all 3 tabs, in Light, and in Dark for the first two. Past the names listed below, the
+texts match: the targets' note, the readout's wording and numbers, the placement's summary, the steps' and the
+comparison's notes, the parts' note, every axis. The chain with its sensor spots, the reference ringed and the force's
+arrow, the picked mass's free body, the picked mass's and the reference's displacements with each change marked, the
+ODS built so far with a quarter cycle on, the mode most like it and the sensors' points, the target modes with the
+sensors on them, EfI's eliminations, the methods compared, the auto-MAC, every mass's response over frequency with the
+ODS's dots and each mode's share match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The sensors: Masses, Target modes, Sensors (off when placed by hand), Placed by (EfI, EfI × DPR, evenly, by hand); the targets' note | the same (`planning_trials::plan`) | ported |
+| The operating point: Force on mass, Frequency, At mode (sets the frequency to a mode's), Reference on mass; a change of drive marked, the sensors and the reference not | the same (`planning_trials::configure`) | ported |
+| The picked element: Element, Its mass m, Its spring k, Its damper c; each changed as it runs (this page's chain only), the change marked | the same (`LivePlanning::set_system`) | ported |
+| A sensor spot above each mass, filled with a sensor, hollow without, the reference ringed; a click puts a sensor there or takes it off, placing them by hand | the same (`chain_drawn::SensorSpots`, `ChainDid::SensorToggled`) | ported |
+| A handle on each mass, spring and damper, dragged as it runs | the same (`chain_drawn::Grips`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (15 s of run past a touch) | the same | ported |
+| Speed (playback), the clock | the same | ported |
+| Paused: the trace scrubbed back, the chain drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Placement: the target modes along the chain with the sensors on them and a line at each; the summary; EfI's eliminations (the dropped one red, the kept bold) and their note; this placement against the methods' and its note; the auto-MAC (an off-diagonal over 0.5 marked) | the same (`planning_views::placement_view`) | ported |
+| ODS: every mass's response per newton over frequency, log–log, the operating frequency dashed, the ODS's dots in each mass's color; each mode's share, a bar a mode; the note | the same (`spectrum_curves`, worked out again only when the chain or the driven mass changes; `spectrum_dots`, `parts_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (three sensors by EfI, the force and the reference on the last mass, at mode 1) | the same | ported |
+| Practice: eight problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the
+  chain, not in the run bar.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The tables' texts**: the Python's tables aren't read by the check; the egui's are. Their powers of ten read
+  10^-5 in both, as the Python's table cells write them.
+- **The scale bar while it runs**: both ease the chain's magnification toward its target a little each frame; the
+  check draws the Python a frame every half second of a trial's run and the egui once, so a trial that changes the
+  swing's size reads another bar length (4.38 mm against 16.4 mm). At rest, as on Model updating, it reads what the
+  frames so far left it at.
+- **The legends** sit in the corner with least data under them, as on the other pages; where every corner holds data
+  (the target modes', the trace's) the Python's goes above the plot, which egui_plot can't do. Their keys are dots.

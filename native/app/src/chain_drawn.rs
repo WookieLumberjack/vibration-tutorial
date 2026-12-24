@@ -13,6 +13,10 @@
 //! (`Picked`); no mass is held. The watched mass or spring is outlined (`watched`).
 //!
 //! With `fixed` (Model updating's structure, as tested), it's drawn moving and never handled.
+//!
+//! With `spots` (Test planning's `PlanningChainView`), a sensor spot sits above each mass: filled where there's a
+//! sensor, a hollow square where there could be, the reference ringed; a click on one reports `SensorToggled` (it's
+//! looked for before the handles).
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::text::{fmt_with, number_with};
@@ -31,6 +35,8 @@ const DAMPER_Y: f64 = -0.13;
 pub const MAX_SWING: f64 = 0.3 * SPACING; // the auto-scale's target for the largest displacement
 const MIN_AUTO_PEAK: f64 = 1e-6; // m: decaying motion is never magnified past this
 const DRAG_GAIN: f64 = 10.0; // display units a meter when a mass is taken at rest: a full drag is 30 mm
+const SPOT_Y: f64 = 0.08; // a sensor spot's height over its mass's top (display units)
+const SPOT_R: f64 = 0.06; // and its reach
 const GRIP_R: f64 = 0.055; // a handle's radius (display units), and how near a press must be (×1.6)
 /// The handles, in the order each element's are laid: its mass, its spring, its damper.
 pub const GRIPS: [&str; 3] = ["mass", "stiffness", "damping"];
@@ -62,7 +68,8 @@ pub enum ChainDid {
     GripTaken(&'static str, usize), // with `grips`: a handle (`GRIPS`) of element i taken
     GripMoved(&'static str, usize, f64), // display units since it was taken, + to grow
     GripReleased(&'static str, usize),
-    Picked(usize), // a press on a mass, not on a handle
+    Picked(usize),        // a press on a mass, not on a handle
+    SensorToggled(usize), // with `spots`: a click on mass i's sensor spot
 }
 
 /// The handles' colors, with `grips` on.
@@ -78,6 +85,18 @@ pub struct Sensors {
     pub on: Vec<usize>,
     pub fill: Color32,
     pub edge: Color32,
+}
+
+/// Sensor spots above the masses, with `spots`: `on` filled in `fill` edged in `edge`, the rest hollow in `off`, the
+/// reference ringed in `ring`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SensorSpots {
+    pub on: Vec<usize>,
+    pub reference: usize,
+    pub fill: Color32,
+    pub edge: Color32,
+    pub off: Color32,
+    pub ring: Color32,
 }
 
 /// What's watched, outlined: a mass or a spring.
@@ -99,6 +118,7 @@ pub struct ChainView {
     pub watched: Option<Watched>,
     pub sensors: Option<Sensors>, // accelerometers marked on their masses (the Virtual modal test's)
     pub fixed: bool,              // drawn moving, never handled (Model updating's structure, as tested)
+    pub sensor_spots: Option<SensorSpots>, // clickable sensor spots above the masses (Test planning's)
     spots: Vec<(&'static str, usize, Point)>,
     grip: Option<(&'static str, usize, Point)>, // the handle taken, and where
     pick: Option<usize>,                        // a mass pressed, picked when let go
@@ -118,6 +138,7 @@ impl Default for ChainView {
             watched: None,
             sensors: None,
             fixed: false,
+            sensor_spots: None,
             spots: Vec::new(),
             grip: None,
             pick: None,
@@ -190,6 +211,20 @@ impl ChainView {
         (self.centers.get(i).copied().unwrap_or((i + 1) as f64 * SPACING), 0.0)
     }
 
+    /// Where mass i's sensor spot is, in display units (tests click it).
+    pub fn sensor_point(&self, i: usize) -> Point {
+        (self.mass_point(i).0, self.height(i) / 2.0 + SPOT_Y)
+    }
+
+    /// The sensor spot under a point, with `spots`.
+    fn sensor_at(&self, at: Point) -> Option<usize> {
+        self.sensor_spots.as_ref()?;
+        (0..self.centers.len()).find(|&i| {
+            let (x, y) = self.sensor_point(i);
+            (at.0 - x).powi(2) + (at.1 - y).powi(2) <= SPOT_R * SPOT_R
+        })
+    }
+
     /// Where a handle is, in display units (tests drag them): `name` one of `GRIPS`.
     pub fn spot(&self, name: &str, i: usize) -> Option<Point> {
         self.spots.iter().find(|(n, j, _)| *n == name && *j == i).map(|s| s.2)
@@ -214,6 +249,14 @@ impl ChainView {
     /// With `grips`: a handle taken, moved and let go, or a mass picked.
     fn grip_hand(&mut self, response: &egui::Response, pressed: Option<Point>, at: Option<Point>) -> Vec<ChainDid> {
         let mut did = Vec::new();
+        if (response.drag_started() || response.clicked())
+            && let Some(i) = pressed.and_then(|p| self.sensor_at(p))
+        {
+            if response.clicked() {
+                did.push(ChainDid::SensorToggled(i));
+            }
+            return did;
+        }
         if (response.drag_started() || response.clicked())
             && let Some(p) = pressed
         {
@@ -431,6 +474,32 @@ impl ChainView {
             let text = format!("F = {} N", number_with(f, 3, false, true));
             crate::shown::record("label", &text);
             painter.text(to((xc, y + 0.14)), Align2::CENTER_BOTTOM, text, font, paint.force);
+        }
+        if let Some(spots) = &self.sensor_spots {
+            for i in 0..self.centers.len() {
+                let at = to(self.sensor_point(i));
+                let square = Rect::from_center_size(at, vec2(10.0, 10.0));
+                if spots.on.contains(&i) {
+                    painter.rect(
+                        square,
+                        0.0,
+                        spots.fill,
+                        Stroke::new(1.0, spots.edge),
+                        egui::StrokeKind::Middle,
+                    );
+                } else {
+                    painter.rect(
+                        square,
+                        0.0,
+                        Color32::TRANSPARENT,
+                        Stroke::new(1.0, spots.off),
+                        egui::StrokeKind::Middle,
+                    );
+                }
+                if i == spots.reference {
+                    painter.circle_stroke(at, 9.0, Stroke::new(2.0, spots.ring));
+                }
+            }
         }
         if let Some(sensors) = &self.sensors {
             for &i in sensors.on.iter().filter(|i| **i < self.centers.len()) {

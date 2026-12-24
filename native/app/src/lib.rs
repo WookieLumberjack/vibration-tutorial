@@ -47,6 +47,7 @@ pub mod page;
 pub mod pendulum_drawn;
 pub mod pendulum_page;
 pub mod plane_body;
+pub mod planning_page;
 pub mod plots;
 pub mod practice;
 pub mod random_page;
