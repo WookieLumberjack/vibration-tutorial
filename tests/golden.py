@@ -11647,6 +11647,84 @@ def model_updating() -> dict:
     )
 
 
+def _updating_state(live) -> dict:
+    """What the live updating run's checkpoint holds: the clock, the step, the state, the marks, the record's tail, the
+    phasors and the updating's history."""
+    ph = live.phasors()
+    rows = live.record.size
+    return {
+        "t": live.t,
+        "h": live.h,
+        "changed_at": live.changed_at,
+        "edits": list(live.edits),
+        "z": live.z,
+        "force": live.force,
+        "records": rows,
+        "record_tail": live.record.y[max(0, rows - 3) : rows],
+        "periods": live.drive_periods(),
+        "phasors": None
+        if ph is None
+        else {"structure": _joint(ph.structure), "model": _joint(ph.model), "periods": ph.periods},
+        "errors": {"m": live.errors.mass, "k": live.errors.stiffness, "c": live.errors.damping},
+        "history": [{"theta": it.theta, "cost": it.cost, "singular": it.singular} for it in live.history],
+        "params": [q.name for q in live.params],
+    }
+
+
+def live_updating() -> dict:
+    """`view_models/live_updating.py` scripted: the structure and a wrong model under the drive at the first measured
+    mode (the exact modes plus noise on the app's draws), run, a grip's change to the model, another mode driven, two
+    update presses (springs, then masses and springs, regularized), another set of sensors, and a reset, the run's
+    state after each."""
+    from vib_tutorial.core import model_updating as mu
+    from vib_tutorial.view_models import live_updating as lu
+
+    structure = _updating_chain()
+    wrong = mu.Errors(np.array([1.0, 1.0, 1.2]), np.array([1.0, 1.3, 1.0]), np.array([1.0, 1.0, 2.0]))
+    mu.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        test = mu.measure(structure, mu.Source.EXACT, np.array([True, True, True]), seed=5)
+    finally:
+        mu.np = np  # type: ignore[assignment]
+    live = lu.LiveUpdating(structure, wrong, test)
+    steps = []
+
+    def check(action: str) -> None:
+        steps.append({"action": action, **_updating_state(live)})
+
+    live.advance(3.0)
+    check("run")
+    live.set_errors(mu.Errors(np.array([1.0, 1.4, 1.2]), wrong.stiffness, wrong.damping))
+    live.advance(1.5)
+    check("heavier m2")
+    live.set_drive(lu.Drive(mode=1, force=2.0))
+    live.advance(2.0)
+    check("mode 2")
+    live.update_step()
+    live.advance(1.0)
+    check("update")
+    live.set_updating(lu.Updating(kinds=(mu.Kind.MASS, mu.Kind.SPRING), regularization=0.05))
+    live.update_step()
+    live.update_step()
+    live.advance(2.5)
+    check("update twice")
+    live.set_test(test.with_sensors(np.array([True, False, True])))
+    live.advance(1.0)
+    check("sensors")
+    live.set_drive(lu.Drive(mode=7, force=1.0))
+    live.advance(0.7)
+    check("past the last mode")
+    live.reset()
+    live.advance(0.5)
+    check("reset")
+    return plain(
+        {
+            "test": [{"fn_hz": m.fn_hz, "zeta": m.zeta, "shape": _joint(m.shape)} for m in test.modes],
+            "steps": steps,
+        }
+    )
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -11756,6 +11834,7 @@ FIXTURES = {
     "rotor_measurements_views": rotor_measurements_views,
     "rotor_measurements_fit_views": rotor_measurements_fit_views,
     "model_updating": model_updating,
+    "live_updating": live_updating,
 }
 
 
