@@ -11825,6 +11825,143 @@ def updating_views() -> dict:
     return plain({"cases": cases, "configured": configured})
 
 
+def test_planning() -> dict:
+    """Test planning's core (`core/test_planning.py`): on four chains, each target count's shares and driving-point
+    residues, every placement (EfI and EfI-DPR keeping each count, evenly spaced, two by hand) with EfI's steps and
+    its quality; the ODS at a frequency between the modes, its modal parts, its spectrum, at its phase, and the
+    spectrum's grid."""
+    from vib_tutorial.core import test_planning as tp
+    from vib_tutorial.core.model import ChainSystem
+
+    chains = {
+        "uniform": ChainSystem.uniform(),
+        "six": ChainSystem.uniform(6),
+        "graded": ChainSystem(np.array([1.0, 2.0, 0.5]), np.array([500.0, 300.0, 800.0]), np.array([0.5, 8.0, 0.2])),
+        "eight": ChainSystem(
+            np.linspace(1.0, 2.4, 8), np.linspace(900.0, 300.0, 8), np.array([2.0, 0, 0, 0, 0, 0, 0, 30.0])
+        ),
+    }
+    cases = {}
+    for name, system in chains.items():
+        hz, phi = system.modes()
+        n = system.n
+        targets = {}
+        for m in range(1, min(4, n) + 1):
+            t = phi[:, :m]
+            placements = []
+            for method in (tp.Method.EFI, tp.Method.EFI_DPR):
+                for keep in range(m, n + 1):
+                    placements.append((method, keep, ()))
+            for keep in range(1, n + 1):
+                placements.append((tp.Method.EVEN, keep, ()))
+            placements += [(tp.Method.HAND, 0, (0, n - 1)), (tp.Method.HAND, 0, tuple(range(0, n, 2)))]
+            rows = []
+            for method, keep, hand in placements:
+                p = tp.place(t, hz[:m], method, keep, hand)
+                q = tp.quality(t, p.sensors)
+                rows.append(
+                    {
+                        "method": method.name,
+                        "keep": keep,
+                        "hand": list(hand),
+                        "sensors": p.sensors,
+                        "steps": [[s.candidates, s.score, s.dropped] for s in p.steps],
+                        "final": p.final,
+                        "quality": {
+                            "information": q.information,
+                            "noise": [1e300 if math.isinf(v) else v for v in q.noise],
+                            "auto_mac": q.auto_mac,
+                            "worst": q.worst,
+                        },
+                    }
+                )
+            targets[str(m)] = {
+                "shares": tp.shares(t),
+                "dpr": tp.driving_point_residue(t, hz[:m]),
+                "placements": rows,
+            }
+        f = 0.5 * (hz[0] + hz[1]) if n > 1 else 1.3 * hz[0]
+        x = tp.ods(system, n - 1, f)
+        freqs = np.array([0.5 * hz[0], hz[0] * 1.001, f, 1.2 * hz[-1]])
+        cases[name] = {
+            "chain": {"masses": system.masses, "springs": system.stiffness, "dampers": system.damping},
+            "hz": hz,
+            "phi": phi,
+            "targets": targets,
+            "ods": {
+                "force": n - 1,
+                "hz": f,
+                "x": _joint(x),
+                "parts": _joint(tp.ods_parts(system, n - 1, f)),
+                "parts_at_mode": _joint(tp.ods_parts(system, 0, hz[0] * 1.001)),
+                "spectrum": {"freqs": freqs, "x": _joint(tp.ods_spectrum(system, 0, freqs))},
+                "at_phase": tp.at_phase(x),
+            },
+            "grid": tp.spectrum_grid(hz, 50),
+        }
+    return plain({"cases": cases})
+
+
+def live_planning() -> dict:
+    """`view_models/live_planning.py` scripted: the graded chain driven on m3 between its first two modes, run until
+    the ODS settles, a grip's change (m2 heavier, k2 stiffer), another frequency, another mass driven, other sensors and
+    reference, a drive past every mode and a reset, the run's state after each, and the steady ODS it settles to."""
+    from vib_tutorial.core import test_planning as tp
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.view_models import live_planning as lp
+
+    system = ChainSystem(
+        np.array([1.0, 2.0, 0.5, 1.2]), np.array([500.0, 300.0, 800.0, 400.0]), np.array([0.5, 8.0, 0.2, 1.0])
+    )
+    live = lp.LivePlanning(system, lp.Drive(mass=2, freq=3.0, force=1.5))
+    steps = []
+
+    def check(action: str) -> None:
+        X = live.ods()
+        T = live.measured()
+        rows = live.record.size
+        steps.append(
+            {
+                "action": action,
+                "t": live.t,
+                "h": live.h,
+                "changed_at": live.changed_at,
+                "edits": list(live.edits),
+                "z": live.z,
+                "force": live.force,
+                "records": rows,
+                "record_tail": live.record.y[max(0, rows - 3) : rows],
+                "periods": live.drive_periods(),
+                "ods": None if X is None else _joint(X),
+                "measured": None if T is None else _joint(np.nan_to_num(T, nan=1e300)),
+                "steady": _joint(tp.ods(live.system, live.drive.mass, live.drive.freq) * live.drive.force),
+            }
+        )
+
+    live.advance(40.0)
+    check("settled")
+    live.set_system(ChainSystem(np.array([1.0, 2.6, 0.5, 1.2]), np.array([500.0, 420.0, 800.0, 400.0]), system.damping))
+    live.advance(1.2)
+    check("grip")
+    live.set_drive(lp.Drive(mass=2, freq=4.5, force=1.5))
+    live.advance(2.0)
+    check("frequency")
+    live.set_drive(lp.Drive(mass=0, freq=4.5, force=0.5))
+    live.advance(3.0)
+    check("mass driven")
+    live.set_sensors(np.array([True, False, True, True]))
+    live.set_reference(3)
+    live.advance(0.5)
+    check("sensors")
+    live.set_drive(lp.Drive(mass=9, freq=60.0, force=1.0))
+    live.advance(0.8)
+    check("past every mode")
+    live.reset()
+    live.advance(0.6)
+    check("reset")
+    return plain({"steps": steps})
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -11937,6 +12074,8 @@ FIXTURES = {
     "live_updating": live_updating,
     "updating_problems": updating_problems,
     "updating_views": updating_views,
+    "test_planning": test_planning,
+    "live_planning": live_planning,
 }
 
 
