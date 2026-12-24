@@ -244,9 +244,18 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("bearings_page", "attitude")));
-    h.get_by_label("Next").click(); // Rotor builder, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("bearings_page", "attitude")));
+    assert_eq!(
+        h.state_mut().practice().at(),
+        Some(("rotor_builder_page", "section-inertia"))
+    );
+    h.get_by_label("Next").click(); // Machinery diagnostics, not ported: no problems
+    h.run();
+    assert_eq!(
+        h.state_mut().practice().at(),
+        Some(("rotor_builder_page", "section-inertia"))
+    );
 }
 
 #[test]

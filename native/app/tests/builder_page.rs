@@ -1,0 +1,291 @@
+//! Rotor builder, ported: run headless, as `tests/test_rotor_builder.py` runs the Python page. Its controls are found
+//! through AccessKit, as a screen reader finds them; a trial, a part built and dragged, the Hand's push and tap, a
+//! change as it runs, Undo and Redo, the sweeps on the worker, a rotor that can't be worked out and a practice setup
+//! are driven through the page itself.
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use vib_app::builder_page::{BuilderPage, TABS, Tool};
+use vib_app::data;
+use vib_app::look;
+use vib_app::page::Page;
+use vib_models::rotor_builder::{AnyPart, Bearing};
+use vib_models::rotor_builder_trials::{TAB_ASSEMBLY, TAB_CAMPBELL, TAB_RESPONSE};
+
+fn harness() -> Harness<'static, BuilderPage> {
+    let theme = data::themes().remove(0);
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
+        move |ui, page: &mut BuilderPage| {
+            look::install_fonts(ui.ctx());
+            page.ui(ui, &theme)
+        },
+        BuilderPage::new(),
+    );
+    h.run();
+    h
+}
+
+fn trial(page: &BuilderPage, name: &str) -> usize {
+    page.trials
+        .iter()
+        .position(|t| t.name == name)
+        .unwrap_or_else(|| panic!("no trial {name}"))
+}
+
+fn t(page: &BuilderPage) -> f64 {
+    page.live.as_ref().map_or(0.0, |l| l.t())
+}
+
+#[test]
+fn every_control_is_named_and_it_opens_at_rest() {
+    let h = harness();
+    for name in [
+        "Beams:",
+        "Rotor:",
+        "Internal damping τi",
+        "Grid:",
+        "Speed",
+        "Ramp",
+        "Sweep to",
+        "Response at node",
+        "Matrix:",
+        "Trial",
+        "Undo",
+        "Redo",
+        "Clear",
+        "Playback speed",
+        "r against z",
+        "The whirl shape along the shaft",
+        "The forces on the picked part",
+        // the opening's disk is picked: its boxes
+        "At z",
+        "Library:",
+        "Mass m",
+        "Unbalance",
+        "Heavy spot at",
+        "Delete",
+    ] {
+        h.get_by_label(name);
+    }
+    assert_eq!(h.get_all_by_label("Challenge").count(), 2, "its heading and its combo");
+    for tool in ["Hand", "Select", "Split", "Disk", "Bearing", "Seal"] {
+        h.get_by_label(tool);
+    }
+    for tab in TABS {
+        h.get_by_label(tab);
+    }
+    let page = h.state();
+    assert!(!page.running && t(page) == 0.0, "it waits for Start");
+    assert_eq!(page.trials.len(), 8, "all of the Python's trials");
+    assert_eq!(page.state.tab, TAB_RESPONSE);
+    assert!(
+        page.has_steady() && matches!(page.sweep(), Some(Ok(_))),
+        "its tab worked out as it opens"
+    );
+    assert!(!page.rows().is_empty(), "the modes' table");
+}
+
+#[test]
+fn a_trial_runs_with_its_tab_worked_out() {
+    let mut h = harness();
+    let i = trial(h.state(), "An overhung fan run up");
+    h.state_mut().load_trial(i);
+    let page = h.state();
+    assert!(page.running, "a trial starts it");
+    assert_eq!(page.state.tab, TAB_RESPONSE);
+    assert!(page.has_steady() && matches!(page.sweep(), Some(Ok(_))));
+    h.state_mut().step(2.0);
+    h.run();
+    let page = h.state();
+    assert!((t(page) - 2.0).abs() < 1e-6, "{}", t(page));
+    assert!(page.rpm_now() > 900.0, "running up at 500 rpm/s: {}", page.rpm_now());
+    h.get_by_label("Orbit against Speed (rpm)");
+    h.get_by_label("Lag against Speed (rpm)");
+    for k in [TAB_CAMPBELL, TAB_ASSEMBLY] {
+        h.state_mut().set_tab(k);
+        h.run();
+    }
+    assert!(
+        h.get_all_by_label_contains("matrix,").count() >= 2,
+        "the global matrix and the part's"
+    );
+}
+
+#[test]
+fn a_disk_put_on_and_dragged_along_stops_the_run_and_undo_takes_it_back() {
+    let mut h = harness();
+    let i = trial(h.state(), "A stepped compressor rotor");
+    h.state_mut().load_trial(i);
+    h.state_mut().step(0.5);
+    h.run();
+    let page = h.state_mut();
+    let before = page.rotor().clone();
+    let discs = before.discs.len();
+    page.set_tool(Tool::Disc);
+    let z = 0.5 * before.length();
+    page.press([z, 0.0]);
+    page.release();
+    assert_eq!(page.rotor().discs.len(), discs + 1, "a disk put on");
+    assert!(!page.running, "a part added stops the run");
+    assert_eq!(page.selection, Some(("disc", discs)));
+    assert!(page.can_undo());
+    // dragged along with Select
+    page.set_tool(Tool::Select);
+    let at = page.rotor().discs[discs].z;
+    page.press([at, 0.0]);
+    page.drag_to([at - 0.05, 0.0]); // to 0.40: the next disk's at 0.55
+    page.release();
+    let moved = page.rotor().discs[discs].z;
+    assert!((moved - at + 0.05).abs() < 1e-9, "a grid step: {at} → {moved}");
+    page.undo();
+    assert!((page.rotor().discs[discs].z - at).abs() < 1e-12);
+    page.undo();
+    assert_eq!(*page.rotor(), before);
+    page.redo();
+    assert_eq!(page.rotor().discs.len(), discs + 1);
+}
+
+#[test]
+fn the_hand_taps_and_pushes_a_node() {
+    let mut h = harness();
+    h.run();
+    let page = h.state_mut();
+    page.set_tool(Tool::Hand);
+    let z = 0.5 * page.rotor().length();
+    let node = page.rotor().node_at(z);
+    let at = page.rotor().nodes()[node];
+    page.press([at, 0.0]);
+    page.release();
+    assert!(page.running, "a tap sets it going");
+    page.step(0.2);
+    let q = page.live.as_ref().unwrap().q();
+    assert!(q.iter().any(|x| x.abs() > 1e-9), "it rings");
+    // a pull, held, then let go
+    page.press([at, 0.0]);
+    page.drag_to([at, 0.05]);
+    assert!(page.live.as_ref().unwrap().held(), "the hand holds it");
+    page.release();
+    assert!(!page.live.as_ref().unwrap().held(), "let go");
+}
+
+#[test]
+fn a_box_change_carries_the_run_on_and_the_sweeps_come_from_the_worker() {
+    let mut h = harness();
+    let i = trial(h.state(), "A stepped compressor rotor");
+    h.state_mut().load_trial(i);
+    h.state_mut().step(0.5);
+    h.run();
+    let page = h.state_mut();
+    let before = t(page);
+    let mut r = page.rotor().clone();
+    let b = Bearing {
+        kxx: 2.0 * r.bearings[0].kxx,
+        ..r.bearings[0]
+    };
+    r = r.replace_part(0, AnyPart::Bearing(b));
+    page.set_rotor(r, true, Some(("bearing", 0)), false);
+    assert!(page.running, "a value changed: the run carries on");
+    assert!(t(page) >= before);
+    assert!(page.sweep().is_none(), "the sweep is stale");
+    // the tab asks the worker; its result comes in a later frame
+    h.run_steps(3);
+    assert!(h.state().working() || h.state().sweep().is_some());
+    h.state_mut().settle();
+    h.run();
+    assert!(matches!(h.state().sweep(), Some(Ok(_))));
+    assert!(!h.state().working());
+}
+
+#[test]
+fn clear_leaves_a_bare_free_shaft_and_undo_brings_the_rotor_back() {
+    let mut h = harness();
+    let before = h.state().rotor().clone();
+    h.state_mut().clear();
+    h.run_steps(2);
+    h.state_mut().settle();
+    h.run();
+    let page = h.state();
+    let r = page.rotor();
+    assert!(r.bearings.is_empty() && r.discs.is_empty() && r.sections.len() == 1);
+    assert!(page.live.is_some() && !page.running, "a free shaft, at rest");
+    assert!(page.has_steady() && !page.working(), "its sweeps from the worker");
+    h.state_mut().undo();
+    h.run_steps(2);
+    h.state_mut().settle();
+    h.run();
+    assert_eq!(*h.state().rotor(), before);
+}
+
+#[test]
+fn the_parts_boxes_follow_the_selection() {
+    let mut h = harness();
+    let i = trial(h.state(), "A pedestal resonance");
+    h.state_mut().load_trial(i);
+    h.state_mut().select(Some(("bearing", 0)));
+    h.run();
+    h.get_by_label("Kind:");
+    h.get_by_label("On a pedestal");
+    h.get_by_label("Pedestal mx");
+    h.get_by_label("Support kx");
+    h.state_mut().select(Some(("section", 0)));
+    h.run();
+    h.get_by_label("Diameter D");
+    h.get_by_label("Elements");
+    h.get_by_label("Add a section after the shaft's end");
+    h.state_mut().select(None);
+    h.run();
+    h.get_by_label_contains("Nothing picked");
+}
+
+#[test]
+fn a_spec_problem_sets_the_page_up() {
+    let mut h = harness();
+    let problem = vib_models::rotor_builder_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == "stiffen-spec")
+        .unwrap();
+    let q = problem.ask(&mut vib_models::practice::Rng::new(0));
+    h.state_mut().load_setup(q.setup.as_ref().unwrap());
+    h.run();
+    let goal = q.goal.as_ref().unwrap();
+    assert!(!goal(&h.state().practice()).iter().all(|r| r.met));
+    h.state_mut().load_setup(q.design.as_ref().unwrap());
+    assert!(goal(&h.state().practice()).iter().all(|r| r.met));
+}
+
+#[test]
+fn defaults_puts_the_page_back() {
+    let mut h = harness();
+    let opening = h.state().practice();
+    let i = trial(h.state(), "Internal damping");
+    h.state_mut().load_trial(i);
+    h.state_mut().step(0.5);
+    h.state_mut().defaults();
+    h.run();
+    let page = h.state();
+    assert!(!page.running && t(page) == 0.0);
+    assert_eq!(page.practice().rotor, opening.rotor);
+    assert_eq!(page.practice().rpm, opening.rpm);
+}
+
+#[test]
+fn a_challenge_met_on_the_page_counts_as_solved() {
+    let mut h = harness();
+    let setup = h
+        .state_mut()
+        .challenge
+        .pick("stiffen-spec", Some(3))
+        .expect("a spec's setup");
+    h.state_mut().apply_trial(&setup, true);
+    h.run();
+    h.get_by_label_contains("Not yet");
+    assert!(h.state_mut().take_solved().is_none());
+    let design = h.state().challenge.question.as_ref().unwrap().design.clone().unwrap();
+    h.state_mut().apply_trial(&design, true);
+    h.run();
+    h.get_by_label_contains("It meets the spec");
+    assert_eq!(h.state_mut().take_solved().as_deref(), Some("stiffen-spec"));
+    h.state_mut().defaults();
+    h.run();
+    assert!(h.state().challenge.picked.is_none(), "Defaults clears it");
+}

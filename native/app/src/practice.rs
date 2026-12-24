@@ -304,6 +304,14 @@ fn ask_bearings(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_builder(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::rotor_builder_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Rotor builder problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -354,6 +362,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "rotor_page" => Some((infos(crate::jeffcott_page::DATA), ask_jeffcott as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         "bearings_page" => Some((infos(crate::bearings_page::DATA), ask_bearings as AskFn)),
+        "rotor_builder_page" => Some((infos(crate::builder_page::DATA), ask_builder as AskFn)),
         _ => None,
     }
 }

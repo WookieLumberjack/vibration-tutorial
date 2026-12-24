@@ -160,6 +160,29 @@ def bearings_page() -> dict[str, Any]:
     }
 
 
+def rotor_builder_page() -> dict[str, Any]:
+    from . import rotor_builder_trials as rt
+
+    return {
+        "about": "Rotor builder's Things to try, tips, tools' hints and practice problems' names "
+        "(course/rotor_builder_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in rt.TRIALS],
+        "opening": _trial(rt.OPENING),
+        "tips": rt.TIPS
+        | {
+            "trials": rt.TRIALS_TIP,
+            "reset": rt.RESET_TIP,
+            "table": rt.TABLE_TIP,
+            "assembly": rt.ASSEMBLY_TIP,
+            "forces": rt.FORCES_TIP,
+            "canvas": rt.CANVAS_TIP,
+            "whirl": rt.WHIRL_TIP,
+        },
+        "tools": rt.TOOL_HINTS,
+        "problems": [_problem(p) for p in rt.PROBLEMS],
+    }
+
+
 def pendulum_page() -> dict[str, Any]:
     from . import pendulum_trials
 
@@ -472,6 +495,7 @@ PORTED = {
     "rotor_page.json": rotor_page,
     "stability_page.json": stability_page,
     "bearings_page.json": bearings_page,
+    "rotor_builder_page.json": rotor_builder_page,
     "pendulum_page.json": pendulum_page,
     "isolation_page.json": isolation_page,
     "forcing_page.json": forcing_page,

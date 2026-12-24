@@ -1320,3 +1320,60 @@ pair.
 - **The strip's points**: the Python thins it to 2500 points, the egui draws every one, so a fast whirl's band can
   reach a little further.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Rotor builder (`rotor_builder_page`)
+
+Compared with `scripts/parity.py` on 2026-12-23. It covered the opening and four Things to try (A disk off center;
+An overhung fan run up; A stepped compressor rotor; A seal's swirl), on all 4 tabs, in Light, and in Dark for the
+first two. Past the run bar's names listed under the Single oscillator, the texts match: the side view's readout,
+the free-body diagram's rows, the modes' table, the summary, the Campbell, response and Assembly notes, the matrices'
+cells. The side view (the shaft bending as it runs, its sections, disks, bearings, pedestals and seals, the picked
+part lit), the run in 3D, the part cut free, the Campbell diagram with its damping beneath, the response with the
+run's points on it, and the global matrix with the picked part's share tinted match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Selected: the picked section's, disk's, bearing's (and its pedestal's) or seal's boxes; Delete; Add a section | the same | ported |
+| Model: Beams, Rotor (horizontal or vertical), Internal damping, Grid; Run: Speed, Ramp, Sweep to, Response at node, Matrix | the same | ported |
+| A value changed as it runs carries the motion on; a part added, moved or removed, a section split or the element count stops it at rest | the same (`LiveBuilder::set_rotor`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a touch) | the same | ported |
+| Challenge: the page's specs | the same (`challenge.rs`) | ported |
+| Speed (playback) and the clock | the same | ported |
+
+### The rotor and its run
+
+| Python | egui | Status |
+|---|---|---|
+| The tools: Hand (drag a node to push, click to tap), Select (pick, drag along), Split, Disk (with its library), Bearing (with its kind), Seal; Undo, Redo (Ctrl+Z, Ctrl+Shift+Z), Clear; Del deletes | the same (`builder_drawn.rs`'s hit tests) | ported |
+| The side view, the motion drawn larger and its recent sweep shaded; the hand's push arrows | the same (`builder_views::side_view`) | ported |
+| The run in 3D, the shaft's whirl along it | the same, painted (`builder_drawn::whirl_view`) | ported |
+| The picked part cut free, its forces' column | the same (`plane_free_body`) | ported |
+| The modes at the speed now (ζ and δ in red when a mode grows); a click sets the rotor whirling in it | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Campbell: forward and backward branches, 1X, the criticals (sharp filled, soft hollow), the speed now; each branch's ζ, the onset | the same (`builder_views::campbell_view`) | ported |
+| Response: the steady orbit and lag at the node, the criticals, the run's points (muted before a change) | the same (`response_view`) | ported |
+| Assembly: the global matrix about the picked part, its share tinted, then the part's own | the same (`assembly_view`, the Frame builder's table) | ported |
+| The sweeps worked out off the frame after a change (`Recompute`), at once for a trial | the same, on a worker thread | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened | the same | ported |
+| Practice: twelve problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The modes' table's cells**: the check doesn't read a Python `QTableWidget`, so they show as egui only.
+- **The modes' table's speed after a run-up**: the Python's table is worked out again at most every 0.2 s of the
+  clock on the wall, so after a fast step it trails the speed by however far the step ran in the last of them (3475
+  or 3875 rpm for 4000 rpm in two checks); the egui's brings it up to date as a step ends.
+- **A sweep in flight**: the Python, still sweeping off the frame when the check reads it (A disk off center), shows
+  "Sweeping to the top speed…" and "Updating…"; the egui waits for its worker as a step ends.
+- **The orbit's axis**: pyqtgraph writes it in kµm once the orbit passes 1000 µm on its log axis; the egui keeps µm.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.

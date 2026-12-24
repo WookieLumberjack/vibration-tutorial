@@ -2293,7 +2293,7 @@ fn superscript(n: i32) -> String {
 
 /// A matrix block typeset as a table (`matrix_html`): its common power of ten in the corner, a dot for an exact zero,
 /// the picked element's share tinted, the held and unused DOFs grayed and struck out.
-fn matrix_table(ui: &mut egui::Ui, b: &Block, paint: &dyn Fn(&str) -> Color32) -> egui::Response {
+pub(crate) fn matrix_table(ui: &mut egui::Ui, b: &Block, paint: &dyn Fn(&str) -> Color32) -> egui::Response {
     let a = b.matrix.as_ref().expect("a matrix block");
     let top = a.data.iter().fold(0.0f64, |m, v| m.max(v.abs()));
     let scale = if top > 0.0 { top.log10().floor() as i32 } else { 0 };

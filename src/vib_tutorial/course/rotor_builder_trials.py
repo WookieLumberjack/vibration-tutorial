@@ -1,6 +1,7 @@
 """The Rotor builder page's Things to try and practice problems: its trials (each a `BuilderState`, the page's
 state, `view_models/rotor_builder.py`) and their rotors, the problems, each worked from its printed numbers with
-core/rotor_builder.py (`first_mode`: a rotor's slowest mode at a speed), and the notes (Qt-free).
+core/rotor_builder.py (`first_mode`: a rotor's slowest mode at a speed), the page's tips and its tools' hints
+(the Python page's, and the egui port's through `native/data/rotor_builder_page.json`), and the notes (Qt-free).
 
 `RotorBuilderPage.apply_trial` applies a trial; the page re-exports `TRIALS` and `PROBLEMS`, where the practice
 window and the Theory tab look for them. `tests/test_rotor_builder.py` checks the trials' numbers,
@@ -43,6 +44,127 @@ from ..view_models.text import number as sig
 from . import rotor_builder_figures
 from .links import load_notes, page_link
 from .trials_text import trials_html
+
+# ------------------------------------------------------------------ the page's tips
+# (the Python page's, and the port's through `native/data/rotor_builder_page.json`)
+TIPS = {
+    "length": "<p>The section's length along the shaft. Parts past it move with its end.</p>",
+    "outer": "<p>The section's outside diameter: its I grows as D⁴, its mass as D².</p>",
+    "inner": "<p>The section's bore (0: solid). A hollow shaft is stiffer for its mass.</p>",
+    "material": "<p>Steel (210 GPa, 7850 kg/m³), aluminum (70 GPa, 2700) or titanium (114 GPa, 4430).</p>",
+    "elements": "<p>Beam elements in the section (more where a part cuts it): more find the higher modes better.</p>",
+    "z": "<p>Where the part sits along the shaft, from its left end.</p>",
+    "library": "<p>A disk from the library, by material and size (its mass and inertias worked out from them), or "
+    "Custom, by its mass and inertias.</p>",
+    "disc_mass": "<p>The disk's mass, on its x and y.</p>",
+    "ip": "<p>The polar moment of inertia, about the spin axis: the gyroscopic moment I<sub>p</sub>Ω × the tilt "
+    "rate.</p>",
+    "id": "<p>The diametral moment of inertia, about a diameter: on the slopes θx and θy.</p>",
+    "diameter": "<p>The disk's diameter (drawn; from the library, it sets the inertias).</p>",
+    "thickness": "<p>The disk's thickness (drawn; from the library, it sets the inertias).</p>",
+    "bearing_kind": "<p>Springs and dampers to the ground; a plain journal bearing's oil film, its stiffness and "
+    "damping changing with the speed and its load; or an active magnetic bearing under PID control.</p>",
+    "kxx": "<p>The bearing's stiffness along x (sideways).</p>",
+    "kyy": "<p>The bearing's stiffness along y (up).</p>",
+    "kxy": "<p>Cross-coupled stiffness: a push along x from a displacement in y, f<sub>x</sub> = −k<sub>xy</sub> y. "
+    "k<sub>xy</sub> = −k<sub>yx</sub> feeds a forward whirl.</p>",
+    "kyx": "<p>Cross-coupled stiffness: f<sub>y</sub> = −k<sub>yx</sub> x.</p>",
+    "cxx": "<p>The bearing's damping along x.</p>",
+    "cyy": "<p>The bearing's damping along y.</p>",
+    "pedestal": "<p>Sit the bearing in a pedestal: a block of its own mass on springs and dampers to the ground, so "
+    "the bearing works across the gap between the journal and the pedestal, and the pedestal moves too. Click "
+    "its block under the bearing to see its forces. Adding or removing one stops the run.</p>",
+    "ped_mx": "<p>The pedestal's mass moving sideways (x): its effective mass that way, which a frame under it may "
+    "make larger than up.</p>",
+    "ped_my": "<p>The pedestal's mass moving up and down (y).</p>",
+    "ped_kx": "<p>The pedestal's support stiffness to the ground sideways: usually the softer way.</p>",
+    "ped_ky": "<p>The pedestal's support stiffness to the ground up and down.</p>",
+    "ped_cx": "<p>The pedestal's support damping sideways.</p>",
+    "ped_cy": "<p>The pedestal's support damping up and down.</p>",
+    "film_length": "<p>The oil film's axial length L<sub>b</sub>.</p>",
+    "film_diameter": "<p>The journal's diameter D<sub>b</sub> (the shaft's, where it sits).</p>",
+    "clearance": "<p>The radial clearance c<sub>r</sub> between the journal and its bearing.</p>",
+    "viscosity": "<p>The oil's viscosity μ<sub>oil</sub>.</p>",
+    "gap": "<p>Each magnet's air gap with the journal centered.</p>",
+    "bias": "<p>The bias current in every coil.</p>",
+    "kp": "<p>The PID's proportional gain: k<sub>i</sub>k<sub>p</sub> has to beat the magnets' k<sub>m</sub>.</p>",
+    "ki": "<p>The PID's integral gain (0: none).</p>",
+    "kd": "<p>The PID's derivative gain: the bearing's damping.</p>",
+    "amplifier": "<p>The amplifier's bandwidth: its lag turns the damping negative above it.</p>",
+    "seal_k": "<p>The seal's direct stiffness, on x and y.</p>",
+    "seal_c": "<p>The seal's direct damping.</p>",
+    "swirl": "<p>The fluid in the seal swirls round at λ times the shaft's speed, which gives it a cross-coupled "
+    "stiffness k<sub>xy</sub> = λΩc, growing with the speed.</p>",
+    "seal_mass": "<p>The fluid's added mass, on x and y.</p>",
+    "theory": "<p>Timoshenko's beams shear, and their sections' turning has inertia (and spins, with its "
+    "gyroscopic moment); Euler–Bernoulli's here keep the turning inertia (a Rayleigh beam) but don't shear.</p>",
+    "gravity": "<p>A horizontal rotor's weight loads its bearings (an oil film's stiffness depends on it); a "
+    "vertical one's doesn't, and its films run centered.</p>",
+    "rpm": "<p>The speed the rotor runs at: change it as it runs and it heads there at the ramp's rate. The "
+    "modes' table, the gyroscopic matrix, an oil film's coefficients and a seal's cross-coupling follow the speed "
+    "now.</p>",
+    "ramp": "<p>How fast the speed changes, up or down: slow through a critical, and the whirl has time to build "
+    "toward the steady response.</p>",
+    "grid": "<p>The spacing parts and cuts snap to.</p>",
+    "unbalance": "<p>The disk's unbalance m e: its mass times how far its center of mass is off the shaft's "
+    "(1 g·mm = 10⁻⁶ kg·m). A library disk's is 10 µm of its mass.</p>",
+    "heavy": "<p>Where the heavy spot is, as an angle from the shaft's keyphasor mark in the direction of spin.</p>",
+    "internal": "<p>The shaft's internal damping, as its loss time τ<sub>i</sub> (its material's, or a shrink fit's "
+    "slip): τ<sub>i</sub>K<sub>shaft</sub> on the "
+    "bending rate in the turning shaft. It damps at rest, but above a critical speed it drives the forward "
+    "whirl.</p>",
+    "top_rpm": "<p>The top of the speed range the Campbell diagram, its damping and the steady unbalance response "
+    "sweep.</p>",
+    "probe": "<p>The node whose orbit the Response tab plots against the speed.</p>",
+    "matrix": "<p>The matrix the Assembly tab shows, at the speed now.</p>",
+}
+TABLE_TIP = (
+    "<p>The modes at the speed now: each one's damped frequency, its damping ratio and log decrement (negative: it "
+    "grows, the rotor is unstable), and whether it whirls with the spin (forward) or against it. Click a row to "
+    "set the rotor whirling in it.</p>"
+)
+ASSEMBLY_TIP = (
+    "<p>The global matrix, node by node [x, θx, y, θy]: tinted, the picked part's share. A dot is an exact zero.</p>"
+)
+FORCES_TIP = (
+    "<p>The picked part cut free, seen along the shaft (x right, y up, spinning counterclockwise). A disk: its "
+    "unbalance's pull, turning with it (the dot is the heavy spot), the shaft's push on it, the hand's, and their "
+    "sum, its mass times its acceleration; its gyroscopic moment listed under them. A bearing or a seal: its "
+    "spring's and its damper's push on the shaft (and a magnet's controller's), and their sum. A pedestal: the "
+    "bearing's push on it, its support's spring and damper, and their sum, its m a.</p>"
+)
+
+
+TRIALS_TIP = (
+    "<p>Rotors to come back to, each showing one idea from the Theory tab; then they're yours to change. Once "
+    "you've handled the rotor, some ask you to predict what you'll see first.</p>"
+)
+RESET_TIP = "<p>Back to t = 0, at rest and still.</p>"
+
+# what each of the side view's tools does, by its name
+TOOL_HINTS = {
+    "Hand": "Drag a node up or down to push the shaft there, and let go: it rings. Click a node to tap it. The "
+    "other tools build; a part moved, added or removed stops the run.",
+    "Select": "Click a section or a part to edit it on the left; drag a part along the shaft. Delete removes it.",
+    "Split": "Click the shaft to cut its section in two there (each keeps its share of the elements).",
+    "Disk": "Pick a disk from the library (or Custom), then click the shaft to put it there.",
+    "Bearing": "Pick a kind of bearing, then click the shaft to put one there.",
+    "Seal": "Click the shaft to put a seal there.",
+}
+CANVAS_TIP = (
+    "<p>The rotor from the side, its radii stretched to be seen: the shaft's sections, the disks, the bearings "
+    "below it (springs, an oil film's housing, a magnet's stator), a pedestal's block under a bearing on one (click "
+    "it to pick it), and the seals' teeth. Pick a tool above. As it "
+    "runs it bends (magnified), each shaft element shaded by its bending moment (the darker, the nearer the "
+    "largest of the last seconds), each bearing's push on it an arrow; the dotted line is its axis at rest.</p>"
+)
+WHIRL_TIP = (
+    "<p>The rotor as it runs, in 3D (magnified): the shaft's center line, each node's orbit over the last "
+    "revolutions, the disks, and each bearing's springs up and down and sideways (to the ground and a wall, or to "
+    "its pedestal: a block on springs of its own, with an upright the bearing's sideways spring pushes on). Forward "
+    "whirl goes round the way the shaft spins (x toward y); backward, against it.</p>"
+)
+
 
 # ------------------------------------------------------------------ the trials' rotors
 UNIFORM = pinned_ends(Rotor(uniform(1.0, 0.05, 4, 3)))
