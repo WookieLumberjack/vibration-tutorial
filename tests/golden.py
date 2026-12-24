@@ -10051,6 +10051,136 @@ def live_modal_test() -> dict:
     return {"about": "the Virtual modal test's live run (view_models/live_modal_test.py)", "cases": plain(cases)}
 
 
+MODAL_EARLY_S = 3.0  # s: the panels read early, before the averages are in
+MODAL_CHUNK_S = 1.0  # s: the run's advances to the end
+
+
+def _modal_cases() -> dict:
+    """The Virtual modal test's opening state and trials, each on its chain (the uniform chain where it follows
+    the page's), a block no longer than 512 and three averages at most so each runs to the end quickly; LSCF to
+    order 20 at most (past it, its least squares are ill-conditioned enough that the poles move with the machine's
+    BLAS: found 2026-12-24 by running these cases under Nehalem's and Prescott's kernels), 0.1 % noise on the
+    response at least."""
+    from vib_tutorial.course import modal_test_trials as mt
+    from vib_tutorial.view_models.modal_test import ModalTestState
+
+    states = {"opening": ModalTestState("", ""), **{t.name: replace(t, predict=None) for t in mt.TRIALS}}
+    return {
+        name: replace(
+            state,
+            block=min(state.block, 512),
+            order=min(state.order, 20),
+            averages=min(state.averages, 3),
+            response_noise=max(state.response_noise, 0.1),
+        )
+        for name, state in states.items()
+    }
+
+
+def _joint(z) -> list:
+    """Complex shapes as [re, im], one array: compared on the shapes' own scale, not on their imaginary parts' alone
+    (a nearly real mode's are round-off)."""
+    return [np.real(z), np.imag(z)]
+
+
+def _shape_points(view) -> dict:
+    """A shape's view, each curve's x and y as one array: compared on the shape's own scale, not on its imaginary
+    parts' alone (a nearly real mode's are round-off)."""
+    curves = {"found": view.found, "exact": view.exact, "line": view.line}
+    return {k: [list(c.x), list(c.y)] for k, c in curves.items()} | {"title": view.title}
+
+
+def _modal_panels(run, s, picked=None) -> dict:
+    """Every panel of the modal test's run (LSCF's new poles left out: its spurious ones, moving with the BLAS)."""
+    from vib_tutorial.core.identification import Stability
+    from vib_tutorial.view_models import modal_test as v
+
+    modes = v.modes_view(run, s, picked)
+    stab = modes.stabilization
+    return {
+        "info": v.info(run),
+        "chain": v.chain_view(run),
+        "chain_at": v.chain_view(run, at=1.0),
+        "chain_held": v.chain_view(run, hold=0.5),
+        "free_body": v.free_body(run),
+        "strip": v.strip(run, s),
+        "block": v.block_view(run, s),
+        "frf": v.frf_view(run, s, modes),
+        "modes": {
+            "rows": [[list(c) for c in r] for r in modes.rows],
+            "macs": modes.macs,
+            "found": list(modes.found),
+            "exact": list(modes.exact),
+            "fit": modes.fit,
+            "fit_freqs": modes.fit_freqs,
+            "exact_hz": list(modes.exact_hz),
+            "count": modes.count,
+            "note": modes.note,
+            "shapes": _joint(modes.shapes),
+            "exact_shapes": _joint(modes.exact_shapes),
+            "stabilization": None
+            if stab is None
+            else {
+                "points": [
+                    [st.name, c, [list(i) for i in ids]] for st, c, ids in stab.points if st is not Stability.NEW
+                ],
+                "used": stab.used,
+                "indicator": stab.indicator,
+                "band": list(stab.band),
+                "top": stab.top,
+            },
+        },
+        "shapes": [_shape_points(v.shape_view(modes, k)) for k in range(1, modes.count + 2)],
+        "readout": v.readout(run),
+    }
+
+
+def modal_test_views() -> dict:
+    """`view_models/modal_test.py`: the opening state and each trial (`_modal_cases`) resolved on its chain and run
+    from rest, the run's NumPy draws replayed (`_KeyedReplay`): every panel after `MODAL_EARLY_S`, and again once the
+    averages are in; LSCF's poles picked by hand on the opening state's."""
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.view_models import live_modal_test as lm
+    from vib_tutorial.view_models import modal_test as v
+
+    cases: dict[str, Any] = {}
+    lm.np = _ReplayedNumpy()  # type: ignore[assignment]
+    try:
+        for name, state in _modal_cases().items():
+            s = v.resolve(state, state.chain() or ChainSystem.uniform())
+            run = v.live(s)
+            for _ in range(round(MODAL_EARLY_S / MODAL_FRAME)):
+                run.advance(MODAL_FRAME)
+            early = _modal_panels(run, s)
+            chunks = 0
+            while not run.done:
+                run.advance(MODAL_CHUNK_S)
+                chunks += 1
+            late = _modal_panels(run, s)
+            out = {"t": run.t, "chunks": chunks, "early": early, "late": late}
+            if name == "opening":
+                stab = v.modes_view(run, s).stabilization
+                assert stab is not None, "LSCF's"
+                picked = ((stab.top, float(stab.used.x[0])), (stab.top - 6, float(stab.used.x[-1])))
+                out["picked"] = {"picked": [list(p) for p in picked], **_modal_panels(run, s, picked)["modes"]}
+            cases[name] = {"inputs": {"state": plain(s), "frame": MODAL_FRAME}, "outputs": out}
+    finally:
+        lm.np = np
+    return {
+        "about": "the Virtual modal test's views (view_models/modal_test.py) on its live run",
+        "cases": plain(cases),
+    }
+
+
+def modal_test_problems() -> dict:
+    """The Virtual modal test's practice problems (`course/modal_test_trials.PROBLEMS`)."""
+    from vib_tutorial.course.modal_test_trials import PROBLEMS
+    from vib_tutorial.view_models.modal_test import ModalTestState
+
+    cases = _problems(PROBLEMS, lambda setup: ModalTestState("", "", **setup))
+    return {"about": "the Virtual modal test's practice problems (course/modal_test_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -10060,6 +10190,8 @@ FIXTURES = {
     "diagnostics": diagnostics,
     "identification": identification,
     "live_modal_test": live_modal_test,
+    "modal_test_views": modal_test_views,
+    "modal_test_problems": modal_test_problems,
     "live_machine": live_machine,
     "diagnostics_views": diagnostics_views,
     "diagnostics_problems": diagnostics_problems,

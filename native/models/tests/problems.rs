@@ -494,6 +494,40 @@ fn diagnostics_plain(t: &vib_models::diagnostics_trials::DiagnosticsTrial) -> Va
     })
 }
 
+fn modal_test_plain(t: &vib_models::modal_test_trials::ModalTestState) -> Value {
+    use vib_models::identification::Method;
+    use vib_models::live_modal_test::Exciter;
+    use vib_models::measurement::{Estimator, Window};
+    let exciter = match t.exciter {
+        Exciter::Hammer => "HAMMER",
+        Exciter::Random => "RANDOM",
+        Exciter::Burst => "BURST",
+    };
+    let window = t.window.map(|w| match w {
+        Window::Rectangular => "RECTANGULAR",
+        Window::Hann => "HANN",
+        Window::FlatTop => "FLAT_TOP",
+        Window::ForceExponential => "FORCE_EXPONENTIAL",
+    });
+    let estimator = match t.estimator {
+        Estimator::H1 => "H1",
+        Estimator::H2 => "H2",
+    };
+    let method = match t.method {
+        Method::Peak => "PEAK",
+        Method::Circle => "CIRCLE",
+        Method::Lscf => "LSCF",
+    };
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "name": t.name, "note": t.note,
+        "exciter": exciter, "at": t.at, "sensors": t.sensors, "tip": t.tip, "blow": t.blow, "block": t.block,
+        "averages": t.averages, "window": window, "exp_end": t.exp_end, "estimator": estimator,
+        "force_noise": t.force_noise, "response_noise": t.response_noise, "shown": t.shown, "method": method,
+        "order": t.order, "correct": t.correct, "real": t.real, "shape": t.shape, "friction": t.friction,
+        "speed": t.speed, "tab": t.tab, "predict": Value::Null,
+    })
+}
+
 fn torsional_plain(t: &TorsionalState) -> Value {
     let motor = match t.motor {
         vib_models::torsional_startup::MotorKind::Drive => "DRIVE",
@@ -697,6 +731,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "diagnostics_problems",
         diagnostics_plain,
     );
+    asks_and_marks(
+        &vib_models::modal_test_problems::PROBLEMS,
+        "modal_test_problems",
+        modal_test_plain,
+    );
 }
 
 #[test]
@@ -726,6 +765,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::bearings_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::rotor_builder_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::diagnostics_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::modal_test_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
