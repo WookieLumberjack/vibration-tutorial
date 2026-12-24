@@ -1,5 +1,6 @@
 //! The rotor's time response, `core/rotor_simulator.py`'s `RotorSimulator` for the port's rotors: the exact
-//! first-order-hold update of z = [q, q'], held over chunks at a speed while it ramps, with
+//! first-order-hold update of z = [q, q', the magnets' controllers' states], held over chunks at a speed while it
+//! ramps, pushed by the hand (at the disk or a journal) and a shaker on journal A, with
 //!
 //! - an asymmetric shaft's turning stiffness as a kick to the velocities at mid-step, between two exact half
 //!   steps of the rest (`split_steps`, Strang splitting);
@@ -9,7 +10,7 @@
 //!
 //! The FOH exponential is the kernels' (`expm_foh`, balanced), as the Python's kernels take it for the films;
 //! SciPy's, which the Python takes elsewhere, agrees to round-off. Not ported: the thermal bows (Newkirk,
-//! Morton), the shaker and a magnet's controller states, which no rotor here has.
+//! Morton), which no rotor here has.
 
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -20,7 +21,7 @@ use vib_kernels::linalg::{Mat as KMat, RowsMut, expm_foh};
 use vib_kernels::rub::RubSteps;
 
 use crate::Result;
-use crate::rotor_system::{RotorSystem, XA, XB, XD, YD};
+use crate::rotor_system::{N_DOF, RotorSystem, XA, XB, XD, YD};
 use crate::simulator::{MAX_STEP, STEPS_PER_PERIOD};
 use crate::stepping::MAX_STEPS;
 
@@ -49,6 +50,8 @@ pub struct RotorSamples {
     pub phase: Vec<f64>,
     /// With a ring: its force on the disk (f_x, f_y), the normal force and the friction's heat.
     pub rub: Option<Vec<[f64; 4]>>,
+    /// With magnets: each step's controllers' states (n_control; NaN where a ring is stepped).
+    pub control: Option<Vec<Vec<f64>>>,
 }
 
 /// The FOH update over one step: z₁ = Φ z₀ + Γ0 u₀ + Γ1 u₁ (u on q's DOFs).
@@ -154,17 +157,9 @@ impl Films {
     }
 }
 
-/// B (2n × n): a force on each DOF, M⁻¹ on the rates.
+/// B (n_states × n): a force on each DOF, M⁻¹ on the rates.
 fn input_matrix(system: &RotorSystem) -> KMat {
-    let minv = system.mass_inverse();
-    let n = minv.nrows();
-    let mut b = KMat::zeros(2 * n, n);
-    for i in 0..n {
-        for j in 0..n {
-            b.set(n + i, j, minv[(i, j)]);
-        }
-    }
-    b
+    kmat(&system.input_matrix())
 }
 
 /// Steps the rotor exactly while its speed follows a target (`RotorSimulator`).
@@ -190,6 +185,10 @@ pub struct RotorSimulator {
     pub hand: c64,
     /// Where the hand pushes: the disk (`XD`) or a journal (`XA`, `XB`), its x; its y is 4 on.
     pub hand_at: usize,
+    /// A shaker's amplitude at journal A (N, f_x + i f_y): it pushes shake cos(ω_s t).
+    pub shake: c64,
+    /// Its frequency ω_s/2π (Hz).
+    pub shake_hz: f64,
     /// n_dof, the length of q.
     n: usize,
     /// M⁻¹, kept with the system.
@@ -205,7 +204,7 @@ impl RotorSimulator {
             system,
             t: 0.0,
             phase: 0.0,
-            state: vec![0.0; 2 * n],
+            state: Vec::new(),
             omega: 0.0,
             target: 0.0,
             accel: 500.0 / RPM,
@@ -217,6 +216,8 @@ impl RotorSimulator {
             films: None,
             hand: c64::new(0.0, 0.0),
             hand_at: XD,
+            shake: c64::new(0.0, 0.0),
+            shake_hz: 0.0,
             n,
             minv,
         };
@@ -227,14 +228,25 @@ impl RotorSimulator {
     }
 
     /// New parameters, keeping the motion (live editing). If the shaft's modal coordinates change in number, the
-    /// stations keep their motion and the shaft starts again from its static shape between them.
+    /// stations keep their motion and the shaft starts again from its static shape between them. If the magnets'
+    /// controllers change their states, those start where they hold the rotor's weight.
     pub fn set_system(&mut self, system: RotorSystem) -> Result<()> {
         system.check()?;
         let (n0, n1) = (self.n, system.n_dof());
-        if n1 != n0 {
-            let mut state = vec![0.0; 2 * n1];
-            state[..8].copy_from_slice(&self.state[..8]);
-            state[n1..n1 + 8].copy_from_slice(&self.state[n0..n0 + 8]);
+        let (c0, c1) = (self.system.n_control(), system.n_control());
+        if n1 != n0 || c1 != c0 {
+            let mut state = vec![0.0; system.n_states()];
+            if n1 == n0 {
+                state[..2 * n1].copy_from_slice(&self.state[..2 * n0]);
+            } else {
+                state[..N_DOF].copy_from_slice(&self.state[..N_DOF]);
+                state[n1..n1 + N_DOF].copy_from_slice(&self.state[n0..n0 + N_DOF]);
+            }
+            if c1 == c0 {
+                state[2 * n1..].copy_from_slice(&self.state[2 * n0..]);
+            } else {
+                state[2 * n1..].copy_from_slice(&system.static_state(self.omega, None)[2 * n1..]);
+            }
             self.state = state;
         }
         self.n = n1;
@@ -248,10 +260,15 @@ impl RotorSimulator {
         Ok(())
     }
 
-    /// The state at rest, sagging under gravity.
+    /// The state at rest, sagging under gravity, the magnets' controllers already holding the weight.
     fn rest(&self) -> Result<Vec<f64>> {
-        let mut z = self.system.rest_deflection(self.phase)?;
+        let s = &self.system;
+        let mut z = s.rest_deflection(self.phase)?;
         z.extend(vec![0.0; self.n]);
+        if s.magnets() {
+            let held = s.static_state(0.0, s.periodic().then_some(self.phase));
+            z.extend_from_slice(&held[2 * self.n..]);
+        }
         Ok(z)
     }
 
@@ -279,7 +296,12 @@ impl RotorSimulator {
     }
 
     pub fn qdot(&self) -> &[f64] {
-        &self.state[self.n..]
+        &self.state[self.n..2 * self.n]
+    }
+
+    /// The magnets' controllers' states (`RotorSystem::control`); empty without magnets.
+    pub fn control(&self) -> &[f64] {
+        &self.state[2 * self.n..]
     }
 
     /// n_dof, the length of q.
@@ -287,14 +309,15 @@ impl RotorSimulator {
         self.n
     }
 
-    /// The fastest root at speed Ω (Hz), |λ|/2π; with oil films the fastest oscillation, |Im λ|/2π.
+    /// The fastest root at speed Ω (Hz), |λ|/2π; with oil films or magnets' controllers (fast real roots) the
+    /// fastest oscillation, |Im λ|/2π.
     fn highest_freq(&self, omega: f64) -> Result<f64> {
         let lam = self
             .system
             .state_matrix(omega)
             .eigenvalues()
             .map_err(|e| format!("the rotor's roots: {e:?}"))?;
-        let films = self.system.films();
+        let films = self.system.films() || self.system.magnets();
         Ok(lam
             .iter()
             .map(|l| if films { l.im.abs() } else { l.norm() })
@@ -376,8 +399,8 @@ impl RotorSimulator {
     }
 
     /// The load on q at one instant: what turns with the shaft (the unbalance, the weights, the disk's skew,
-    /// `rotating_load`), gravity and the hand's push at `hand_at`.
-    pub fn force(&mut self, phase: f64, omega: f64, alpha: f64, held: f64) -> Vec<f64> {
+    /// `rotating_load`), gravity, the hand's push at `hand_at` and, at a time `t`, the shaker's on journal A.
+    pub fn force(&mut self, phase: f64, omega: f64, alpha: f64, held: f64, t: Option<f64>) -> Vec<f64> {
         let turn = c64::from_polar(1.0, phase);
         let p: Vec<c64> = self
             .system
@@ -391,6 +414,13 @@ impl RotorSimulator {
         }
         f[self.hand_at] += self.hand.re;
         f[self.hand_at + 4] += self.hand.im;
+        if let Some(t) = t
+            && self.shake != c64::new(0.0, 0.0)
+        {
+            let push = (2.0 * PI * self.shake_hz * t).cos();
+            f[XA] += self.shake.re * push;
+            f[XA + 4] += self.shake.im * push;
+        }
         f
     }
 
@@ -422,7 +452,10 @@ impl RotorSimulator {
             omega: Vec::with_capacity(steps),
             phase: Vec::with_capacity(steps),
             rub: self.system.stator.map(|_| vec![[0.0; 4]; steps]),
+            control: None,
         };
+        let nc = self.system.n_control();
+        let mut ctrl = (nc > 0).then(|| vec![vec![f64::NAN; nc]; steps]);
         let chunk = ((CHUNK_TIME / h) as usize).max(1);
         let mut k = 0;
         while k < steps {
@@ -443,8 +476,11 @@ impl RotorSimulator {
             } else {
                 w1.iter().sum::<f64>() / n as f64
             };
-            let u0 = self.force(self.phase, self.omega, self.alpha, held);
-            let u: Vec<Vec<f64>> = (0..n).map(|j| self.force(phi1[j], w1[j], alpha[j], held)).collect();
+            let t0 = self.t;
+            let u0 = self.force(self.phase, self.omega, self.alpha, held, Some(t0));
+            let u: Vec<Vec<f64>> = (0..n)
+                .map(|j| self.force(phi1[j], w1[j], alpha[j], held, Some(t0 + h * (j + 1) as f64)))
+                .collect();
             let still = self.system.periodic() && steady && self.omega == 0.0;
             let qs = &mut out.q[k..k + n];
             let z = if self.films.is_some() {
@@ -454,7 +490,7 @@ impl RotorSimulator {
             } else {
                 let foh = self.discrete(h, held, steady, still.then_some(self.phase));
                 // The loads' part of each step: Γ0 u₀ + Γ1 u₁.
-                let ns = 2 * self.n;
+                let ns = self.state.len();
                 let mut drive = KMat::zeros(ns, n);
                 let mut a = vec![0.0; ns];
                 let mut b = vec![0.0; ns];
@@ -514,6 +550,9 @@ impl RotorSimulator {
                         foh.phi.mul_add(&z, &mut next);
                         std::mem::swap(&mut z, &mut next);
                         *q = z[..self.n].to_vec();
+                        if let Some(c) = ctrl.as_mut() {
+                            c[k + j] = z[2 * self.n..].to_vec();
+                        }
                     }
                     z
                 }
@@ -526,6 +565,7 @@ impl RotorSimulator {
             (self.omega, self.phase, self.alpha) = (w1[n - 1], phi1[n - 1], alpha[n - 1]);
             k += n;
         }
+        out.control = ctrl;
         Ok(out)
     }
 
@@ -594,7 +634,7 @@ impl RotorSimulator {
         for j in 0..n {
             let wm = 0.5 * (w0[j] + w1[j]);
             let phim = phi0 + 0.25 * h * (w0[j] + wm);
-            let um = self.force(phim, wm, alpha[j], held);
+            let um = self.force(phim, wm, alpha[j], held, Some(self.t + h * (j as f64 + 0.5)));
             let before = if j == 0 { u0 } else { &u[j - 1] };
             // first half
             mul(&foh.g0, before, &mut a);

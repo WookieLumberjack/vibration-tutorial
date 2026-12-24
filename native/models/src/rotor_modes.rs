@@ -1,15 +1,16 @@
 //! The rotor's whirl, `core/rotor_modes.py` and `core/rotor_stability.py` for the port's rotors: the modes at a
 //! speed (an asymmetric shaft's Floquet modes in axes turning with it, exact on isotropic supports), the Campbell
 //! diagram with its criticals, the steady 1X response, the least damped mode and the onset of instability. The
-//! presets Rotor stability and the Jeffcott rotor page offer (`core/rotor_presets.py`) are here too.
+//! presets Rotor stability, the Jeffcott rotor page and Bearings offer (`core/rotor_presets.py`) are here too.
 
 use std::f64::consts::PI;
 
-use faer::linalg::solvers::Solve;
 use faer::{Mat, Side, c64};
+use vib_kernels::linalg::{Mat as KMat, balanced};
 
 use crate::Result;
 use crate::fluid_bearing::JournalBearing;
+use crate::magnetic_bearing::MagneticBearing;
 use crate::rotor_system::{Bearing, N_DOF, RotorSystem, STEEL, Stator, merge, plane_part};
 
 /// A root with |Im λ| below this times |Re λ| is taken as not oscillating (`OVERDAMPED`).
@@ -81,6 +82,26 @@ fn eigen(a: &Mat<f64>, what: &str) -> Result<(Vec<c64>, Mat<c64>)> {
     let s = e.S();
     let lam = (0..a.nrows()).map(|i| s[i]).collect();
     Ok((lam, e.U().to_owned()))
+}
+
+/// `eigen`, balanced first as LAPACK's `geev` is (`linalg::balanced`): on magnets, whose controller rows are scaled
+/// far from the rest, the solver unbalanced splits a repeated pair by 1e-7 (the plain rotors keep `eigen`, which
+/// their numbers were checked on).
+fn eigen_balanced(a: &Mat<f64>, what: &str) -> Result<(Vec<c64>, Mat<c64>)> {
+    let n = a.nrows();
+    let mut k = KMat::zeros(n, n);
+    for i in 0..n {
+        for j in 0..n {
+            k.set(i, j, a[(i, j)]);
+        }
+    }
+    let (b, d) = balanced(&k);
+    let b = Mat::<f64>::from_fn(n, n, |i, j| b.at(i, j));
+    let e = b.eigen().map_err(|e| format!("{what}: {e:?}"))?;
+    let s = e.S();
+    let lam = (0..n).map(|i| s[i]).collect();
+    let u = e.U();
+    Ok((lam, Mat::from_fn(n, n, |i, j| u[(i, j)] * d[i])))
 }
 
 /// J (n_dof square): turns every plane pair x toward y, J [x; y] = [-y; x].
@@ -220,7 +241,12 @@ pub fn whirl_modes(system: &RotorSystem, omega: f64) -> Result<WhirlModes> {
         }
         (lam, shapes) = rotating_modes(system, omega)?;
     } else {
-        let (l, vec) = eigen(&system.state_matrix(omega), "the whirl modes")?;
+        let a = system.state_matrix(omega);
+        let (l, vec) = if system.magnets() {
+            eigen_balanced(&a, "the whirl modes")?
+        } else {
+            eigen(&a, "the whirl modes")?
+        };
         let (keep, d) = oscillation(&l);
         drift = d;
         lam = Vec::new();
@@ -358,7 +384,8 @@ pub fn rotating_force(system: &RotorSystem, omega: f64) -> Vec<c64> {
 }
 
 /// The steady 1X response at constant speeds, Q (n_dof) each, q(t) = Re(Q e^{iΩt}) with the mark along +x at
-/// t = 0 (`synchronous_response`): the unbalance, the disk's skew and the weights together. A round shaft's; the
+/// t = 0 (`synchronous_response`): the unbalance, the disk's skew and the weights together, magnets' push added
+/// (`dynamic_solve`). A round shaft's; the
 /// port's turning shafts (an asymmetric one) take harmonic balance, which it leaves out.
 pub fn synchronous_response(system: &RotorSystem, omegas: &[f64]) -> Result<Vec<Vec<c64>>> {
     if system.periodic() {
@@ -375,8 +402,7 @@ pub fn synchronous_response(system: &RotorSystem, omegas: &[f64]) -> Result<Vec<
                 c64::new(k[(i, j)] - w * w * m[(i, j)], w * (c[(i, j)] + w * g[(i, j)]))
             });
             let f = rotating_force(system, w);
-            let q = z.partial_piv_lu().solve(Mat::<c64>::from_fn(n, 1, |i, _| f[i]));
-            Ok((0..n).map(|i| q[(i, 0)]).collect())
+            Ok(system.dynamic_solve(&z, &f, c64::new(0.0, w)))
         })
         .collect()
 }
@@ -474,6 +500,8 @@ pub const OFF_CENTER: &str = "Off-center disk";
 pub const OVERHUNG: &str = "Overhung rotor";
 pub const ANISOTROPIC: &str = "Anisotropic supports";
 pub const LONG: &str = "Long shaft, with its mass";
+pub const JOURNAL: &str = "Journal bearings (oil whip)";
+pub const MAGNETIC: &str = "Magnetic bearings (midspan)";
 
 /// The presets Rotor stability offers, in its order (`stability_trials.PRESETS`).
 pub fn stability_presets() -> [RotorPreset; 6] {
@@ -643,8 +671,51 @@ pub fn jeffcott_presets() -> [RotorPreset; 5] {
     ]
 }
 
-/// The preset of that name, the Jeffcott page's or Rotor stability's (the classic rotor if there's none).
+/// The rotors the Bearings page offers (`bearings_trials.PRESETS`): the Jeffcott rotor horizontal in plain journal
+/// bearings, their films' whole force, and floating in active magnetic bearings (`MAGNETIC_PRESET`).
+pub fn bearings_presets() -> [RotorPreset; 2] {
+    let journal = Bearing {
+        film: Some(JournalBearing::default()),
+        ..Default::default()
+    };
+    let magnet = Bearing {
+        magnet: Some(MagneticBearing::default()),
+        ..Default::default()
+    };
+    let base = RotorSystem::default();
+    [
+        RotorPreset {
+            name: JOURNAL,
+            system: RotorSystem {
+                bearing_a: journal,
+                bearing_b: journal,
+                gravity: 9.81,
+                nonlinear_films: true,
+                ..base.clone()
+            },
+            top_rpm: 10_000.0,
+            target_rpm: 2500.0,
+        },
+        RotorPreset {
+            name: MAGNETIC,
+            system: RotorSystem {
+                bearing_a: magnet,
+                bearing_b: magnet,
+                gravity: 9.81,
+                ..base
+            },
+            top_rpm: 10_000.0,
+            target_rpm: 3000.0,
+        },
+    ]
+}
+
+/// The preset of that name, the Jeffcott page's, Rotor stability's or Bearings' (the classic rotor if there's none).
 pub fn preset(name: &str) -> RotorPreset {
-    let all: Vec<RotorPreset> = jeffcott_presets().into_iter().chain(stability_presets()).collect();
+    let all: Vec<RotorPreset> = jeffcott_presets()
+        .into_iter()
+        .chain(stability_presets())
+        .chain(bearings_presets())
+        .collect();
     all.iter().find(|p| p.name == name).unwrap_or(&all[0]).clone()
 }

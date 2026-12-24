@@ -897,6 +897,183 @@ def rotor_live() -> dict:
     }
 
 
+def _magnets() -> dict:
+    """Magnetic bearings: the page's, without its integral or its derivative, too weak for its magnets, and a wider
+    gap at a higher bias."""
+    from vib_tutorial.core.magnetic_bearing import MagneticBearing
+
+    return {
+        "the page's": MagneticBearing(),
+        "no integral": MagneticBearing(ki=0.0),
+        "no derivative": MagneticBearing(kd=0.0),
+        "too weak": MagneticBearing(kp=300.0),
+        "a wider gap": MagneticBearing(gap=2e-3, bias=2.0, amplifier_hz=600.0),
+    }
+
+
+MAGNET_S = (0j, 100j, 2000j, -50 + 300j)  # 1/s: G(s) and K_b(s) at these
+MAGNET_HZ = (1.0, 50.0, 500.0, 5000.0)  # Hz: the equivalent spring and damper at these
+BEARING_SPEEDS = (0.0, 300.0)  # rad/s: the state matrix and the rest state at these
+
+
+def _bearing_systems() -> dict:
+    """The rotors the Bearings page offers, and on magnets: A without its integral, B without its derivative (so
+    their controllers differ), and magnets too weak to hold."""
+    from dataclasses import replace
+
+    from vib_tutorial.core.magnetic_bearing import MagneticBearing
+    from vib_tutorial.course import bearings_trials as bt
+
+    m = bt.MAGNETIC_ROTOR
+    return {
+        "journal bearings": bt.BearingsTrial(preset=bt.JOURNAL).system(),
+        "magnetic bearings": m,
+        "magnets: A no integral, B no derivative": m.with_(
+            bearing_a=replace(m.bearing_a, magnet=MagneticBearing(ki=0.0)),
+            bearing_b=replace(m.bearing_b, magnet=MagneticBearing(kd=0.0)),
+        ),
+        "magnets too weak": m.with_(
+            bearing_a=replace(m.bearing_a, magnet=MagneticBearing(kp=300.0)),
+            bearing_b=replace(m.bearing_b, magnet=MagneticBearing(kp=300.0)),
+        ),
+    }
+
+
+def _bearing_runs() -> dict:
+    """Simulator runs (rad/s, s, N): on magnets the ramp, the hand on journal A held and let go, the shaker, and
+    a controller losing its integral as it runs (its states start again where they hold the weight); in journal
+    bearings (the films' whole force) the shaker and the hand."""
+    from dataclasses import replace
+
+    from vib_tutorial.core.magnetic_bearing import MagneticBearing
+    from vib_tutorial.core.rotor import XA
+
+    systems = _bearing_systems()
+    m = systems["magnetic bearings"]
+    plain_a = m.with_(bearing_a=replace(m.bearing_a, magnet=MagneticBearing(ki=0.0)))
+    return {
+        "magnets: ramp, hand, shaker, a controller changed": (
+            m,
+            [
+                ["accel", 3000.0 / 60 * 2 * math.pi],
+                ["target", 300.0],
+                ["advance", 0.15],
+                ["hand", 3.0, -2.0, XA],
+                ["advance", 0.1],
+                ["hand", 0.0, 0.0, XA],
+                ["shake", 2.0, 0.0, 120.0],
+                ["advance", 0.15],
+                ["system", plain_a],
+                ["advance", 0.1],
+            ],
+        ),
+        "journal bearings: shaker and hand": (
+            systems["journal bearings"],
+            [
+                ["accel", 2000.0 / 60 * 2 * math.pi],
+                ["target", 150.0],
+                ["advance", 0.1],
+                ["shake", 1.5, 0.5, 60.0],
+                ["advance", 0.1],
+                ["hand", 0.0, 4.0, XA],
+                ["advance", 0.05],
+            ],
+        ),
+    }
+
+
+def bearings_model() -> dict:
+    from vib_tutorial.core.rotor_modes import synchronous_response, whirl_modes
+    from vib_tutorial.core.rotor_simulator import RotorSimulator
+    from vib_tutorial.course import bearings_trials as bt
+    from vib_tutorial.view_models.jeffcott import RPM
+
+    cases: dict[str, Any] = {}
+    for name, b in _magnets().items():
+        a, bb, c = b.state_space()
+        k, cb = b.equivalent(np.array(MAGNET_HZ))
+        cases[f"magnet: {name}"] = {
+            "inputs": {"magnet": plain(b), "s": plain(list(MAGNET_S)), "hz": list(MAGNET_HZ)},
+            "outputs": {
+                "force_constant": b.force_constant,
+                "current_gain": b.current_gain,
+                "negative_stiffness": b.negative_stiffness,
+                "capacity": b.capacity,
+                "touchdown": b.touchdown,
+                "n_states": b.n_states,
+                "a": plain(a),
+                "b": plain(bb),
+                "c": plain(c),
+                "gain": plain([complex(b.gain(s)) for s in MAGNET_S]),
+                "dynamic_stiffness": plain([complex(b.dynamic_stiffness(s)) for s in MAGNET_S]),
+                "k_b": plain(k),
+                "c_b": plain(cb),
+                "damped_band": plain(list(b.damped_band())),
+            },
+        }
+    for name, s in _bearing_systems().items():
+        D0, pinned0 = s.support_stiffness(0j)
+        D1, pinned1 = s.support_stiffness(300j)
+        out: dict[str, Any] = {
+            "n_control": s.n_control,
+            "n_states": s.n_states,
+            "state_matrix": plain([s.state_matrix(w) for w in BEARING_SPEEDS]),
+            "input_matrix": plain(s.input_matrix()),
+            "static_state": plain([s.static_state(w) for w in BEARING_SPEEDS]),
+            "static_deflection": plain([s.static_deflection(w) for w in BEARING_SPEEDS]),
+            "rest_deflection": plain(s.rest_deflection(0.3)),
+            "support_stiffness": [
+                {"D": plain(np.diag(D0)), "pinned": list(pinned0)},
+                {"D": plain(np.diag(D1)), "pinned": list(pinned1)},
+            ],
+            "synchronous_response": plain(synchronous_response(s, np.array([100.0, 300.0, 600.0]))),
+            "whirl_modes": [_whirl_kept(plain(whirl_modes(s, rpm / RPM))) for rpm in ROTOR_RPM],
+        }
+        cases[name] = {"inputs": {"system": plain(s), "speeds": list(BEARING_SPEEDS)}, "outputs": out}
+    for name, (system, script) in _bearing_runs().items():
+        sim = RotorSimulator(system)
+        rows: dict[str, list] = {"t": [], "q": [], "omega": [], "control": []}
+        for step in script:
+            if step[0] == "accel":
+                sim.accel = step[1]
+            elif step[0] == "target":
+                sim.target = step[1]
+            elif step[0] == "hand":
+                sim.hand, sim.hand_at = complex(step[1], step[2]), step[3]
+            elif step[0] == "shake":
+                sim.shake, sim.shake_hz = complex(step[1], step[2]), step[3]
+            elif step[0] == "system":
+                sim.set_system(step[1])
+            else:
+                r = sim.advance(step[1])
+                rows["t"] += list(r.t[::EVERY])
+                rows["q"] += list(r.q[::EVERY])
+                rows["omega"] += list(r.omega[::EVERY])
+                rows["control"] += list(r.control[::EVERY]) if r.control is not None else []
+        steps = [[x if not hasattr(x, "matrices") else plain(x) for x in step] for step in script]
+        cases[f"run: {name}"] = {
+            "inputs": {"system": plain(system), "script": steps, "every": EVERY},
+            "outputs": {
+                **{k: plain(v) for k, v in rows.items()},
+                "state": plain(sim.state),
+                "step_size": sim.step_size(),
+            },
+        }
+    presets = [bt.BearingsTrial(preset=p).base for p in bt.PRESETS]
+    cases["presets"] = {
+        "inputs": {},
+        "outputs": [
+            {"name": p.name, "system": plain(p.system), "top_rpm": p.top_rpm, "target_rpm": p.target_rpm}
+            for p in presets
+        ],
+    }
+    return {
+        "about": "The Bearings page's model (core/magnetic_bearing.py, the magnets in core/rotor.py and "
+        "rotor_simulator.py, the shaker)",
+        "cases": cases,
+    }
+
+
 def _jeffcott_live_scripts() -> dict:
     """The Jeffcott rotor page's runs: through the critical (the tracker's revolutions), the off-center disk tapped
     at speed and the overhung one at rest (the rings' peaks, the tilt's too), the long shaft with its mass (its
@@ -8475,6 +8652,7 @@ FIXTURES = {
     "jeffcott_live": jeffcott_live,
     "jeffcott_views": jeffcott_views,
     "jeffcott_problems": jeffcott_problems,
+    "bearings_model": bearings_model,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,

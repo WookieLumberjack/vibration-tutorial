@@ -8,7 +8,8 @@
 //! laws' panels `damping`), recorder (`recorder`, on `signals`' phasor fit), session (`sdof_session`), free-body
 //! diagram (`free_body`), grips (`grips`) and practice problems (`sdof_problems`, on `practice`); what the views are made of (`plot`'s curves, `numeric`'s NumPy and
 //! SciPy routines) and the numbers as the pages print them (`text`); and Rotor stability's
-//! rotors: the Jeffcott rotor with a massless shaft (`rotor_system`, its oil films `fluid_bearing`), its whirl
+//! rotors: the Jeffcott rotor with a massless shaft (`rotor_system`, its oil films `fluid_bearing`, its magnets
+//! `magnetic_bearing`), its whirl
 //! modes, Campbell diagram, onset and presets (`rotor_modes`), its time response (`rotor_simulator`), the live
 //! rotor (`live_rotor`, its spectra `rotor_waterfall`), the Jeffcott page's state, views and practice problems
 //! (`jeffcott_trials`, `jeffcott`, `jeffcott_problems`), Rotor stability's state, views and session
@@ -126,6 +127,7 @@ pub mod live_run;
 pub mod live_signals;
 pub mod live_top;
 pub mod live_train;
+pub mod magnetic_bearing;
 pub mod modal;
 pub mod modal_coupling;
 pub mod mounts_problems;
