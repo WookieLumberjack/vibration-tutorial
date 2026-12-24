@@ -13307,6 +13307,111 @@ def live_acoustics() -> dict:
     return plain(out)
 
 
+def acoustics_views() -> dict:
+    """`view_models/acoustics.py`'s panels: the opening state's run at rest (the panel and the slice drawn, the free
+    body, the readout, the three tabs); driven at 500 Hz in 2 ms frames with the envelope sampled each frame until a
+    point lands (each panel, the slice with the landed field and the caption once the drive moves on); then the state
+    changed to sound at 45° on 6 mm aluminum (configured) until a point lands (each panel); and the three tabs' curves
+    for a glass panel at 30°."""
+    from dataclasses import replace
+
+    from vib_tutorial.view_models import acoustics as va
+    from vib_tutorial.view_models.live_acoustics import Kind
+
+    def line(c) -> list:
+        return [c.x, c.y]
+
+    def panels(run, env, field=None, field_hz=0.0) -> dict:
+        pd = va.panel_drawing(run)
+        sd = va.slice_drawing(run, field, field_hz)
+        fb = va.free_body(run)
+        tv = va.trace(run, env)
+        rv, tr, sv = va.radiation_view(run), va.transmission_view(run), va.sea_view(run)
+        return {
+            "t": run.t,
+            "panel": {"u": pd.u.ravel()[::29], "peak": pd.peak, "shaker": pd.shaker, "kind": pd.kind.value},
+            "slice": {
+                "x": sd.x,
+                "z": sd.z,
+                "p": None if sd.p is None else sd.p.ravel()[::7],
+                "peak": sd.peak,
+                "section": line(sd.section),
+                "section_peak": sd.section_peak,
+                "incoming": sd.incoming,
+                "caption": sd.caption,
+            },
+            "free_body": {"arrows": [[a.name, a.value] for a in fb.arrows], "net": fb.net.value, "scale": fb.scale},
+            "trace": {
+                "amplitude": line(tv.amplitude),
+                "span": list(tv.span),
+                "marks": list(tv.marks),
+                "settled_at": tv.settled_at,
+            },
+            "readout": va.readout(run),
+            "radiation": {"current": line(rv.current), "earlier": line(rv.earlier), "fc": rv.fc, "note": rv.note},
+            "transmission": {
+                "current": line(tr.current),
+                "earlier": line(tr.earlier),
+                "coincidence": tr.coincidence,
+                "note": tr.note,
+            },
+            "sea": {
+                "eta_current": line(sv.eta_current),
+                "eta_earlier": line(sv.eta_earlier),
+                "power_in": line(sv.power_in),
+                "radiated": line(sv.radiated),
+                "note": sv.note,
+            },
+        }
+
+    s = va.AcousticsState("", "")
+    run = va.live(s)
+    env = va.Envelope()
+    out: dict = {"rest": panels(run, env)}
+    while not run.landed and run.t < 3.0:
+        run.advance(0.002)
+        env.sample(run)
+    field = run.slice(None if run.landed_phasors is None else run.landed_phasors)
+    out["landed"] = panels(run, env, field, run.landed_hz)
+    s2 = replace(s, freq=630.0)
+    va.configure(run, s2)
+    run.advance(0.002)
+    env.sample(run)
+    out["moved"] = panels(run, env, field, 500.0)
+    s3 = replace(s2, kind=Kind.SOUND, angle=45.0, freq=2000.0, thickness=6.0, material="Aluminum")
+    va.configure(run, s3)
+    while not run.landed and run.t < 6.0:
+        run.advance(0.002)
+        env.sample(run)
+    out["sound"] = panels(run, env)
+    glass = va.panel(replace(s, material="Glass", thickness=8.0, loss=0.02))
+    maid, wave = va._radiation_curves(glass)
+    mass, oblique, fieldtl = va._transmission_curves(glass, 30.0)
+    eta_rad, p_inf, w_sea = va._sea_curves(glass)
+    out["curves"] = {
+        "f": va._F,
+        "maidanik": maid,
+        "wave": wave,
+        "mass": mass,
+        "oblique": oblique,
+        "field": fieldtl,
+        "eta_rad": eta_rad,
+        "p_inf": p_inf,
+        "w_sea": w_sea,
+    }
+    out["sweep"] = list(va.SWEEP)
+    return plain(out)
+
+
+def acoustics_problems() -> dict:
+    """Vibro-acoustics' practice problems (`course/acoustics_trials.PROBLEMS`)."""
+    from vib_tutorial.course.acoustics_trials import PROBLEMS
+    from vib_tutorial.view_models.acoustics import AcousticsState
+
+    cases = _problems(PROBLEMS, lambda setup: AcousticsState("", "", **setup), digits=9)
+    return {"about": "Vibro-acoustics' practice problems (course/acoustics_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -13442,6 +13547,8 @@ FIXTURES = {
     "fatigue_problems": fatigue_problems,
     "radiation": radiation,
     "live_acoustics": live_acoustics,
+    "acoustics_views": acoustics_views,
+    "acoustics_problems": acoustics_problems,
 }
 
 
