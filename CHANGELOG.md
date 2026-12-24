@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Duffing & Mathieu**: the pump's noise is drawn with the egui app's generator, so both apps pump from the same
+  noise. The pumped linear spring's growth now lands at 0.0497 ω<sub>n</sub>, Floquet's 0.0498 to 0.2 %.
 - **Vibro-acoustics**: during a sweep, the slice's sound was labeled with the next band's frequency, and its axes
   worked out for it, rather than the band it landed at. The measured velocity's axis now reads its unit right (mm/s
   or µm/s, where it read "mmm/s").
