@@ -897,6 +897,100 @@ def rotor_live() -> dict:
     }
 
 
+def _fault_systems() -> dict:
+    """Machinery diagnostics' shaft faults (`live_machine.shaft_system`) and variants reaching what they don't: a
+    crack off the disk at an angle on a shaft with mass, one held open on an asymmetric shaft, one with no weight
+    to open it, and one on anisotropic supports."""
+    from vib_tutorial.core.rotor import Bearing, Crack
+    from vib_tutorial.view_models.live_machine import ShaftFault, shaft_system
+
+    cracked = shaft_system(ShaftFault.CRACK)
+    return {
+        "cracked machine": cracked,
+        "crack off the disk, at an angle, with mass": cracked.with_(
+            density=7800.0, elements=8, crack=Crack(position=0.3, depth=0.25, angle=0.7)
+        ),
+        "crack held open, asymmetric": cracked.with_(
+            asymmetry=0.1, asymmetry_angle=0.3, crack=Crack(position=0.6, depth=0.3, breathing=False)
+        ),
+        "crack with no weight on it": cracked.with_(gravity=0.0),
+        "crack on anisotropic supports": cracked.with_(bearing_b=Bearing(kx=4e4, ky=6e4, cx=80.0, cy=120.0)),
+        "Newkirk ring": shaft_system(ShaftFault.RUB),
+        "hot journal": shaft_system(ShaftFault.MORTON),
+    }
+
+
+def rotor_faults() -> dict:
+    """`core/rotor.py`'s crack (its compliance by depth, the hinge, where the weight opens it, the turning
+    stiffness's harmonics, the sag by harmonic balance, each axis's round shaft), the bows' load, and the live
+    runs Machinery diagnostics makes of its shaft faults: a cracked run-up, Newkirk's rub and Morton's journal
+    (`core/rotor_simulator.py`'s split steps over the crack's harmonics and its thermal bows)."""
+    from vib_tutorial.core.rotor import crack_compliance
+    from vib_tutorial.core.rotor_modes import gravity_response, harmonic_orders
+    from vib_tutorial.view_models.live_machine import ShaftFault, shaft_system
+
+    cases: dict[str, Any] = {}
+    depths = [0.0, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]
+    cases["compliance"] = {"inputs": {"depths": depths}, "outputs": plain([crack_compliance(d) for d in depths])}
+    for name, s in _fault_systems().items():
+        out: dict[str, Any] = {
+            "crack_sign": s.crack_sign,
+            "crack_opening": s.crack_opening,
+            "crack_compliances": plain(list(s.crack_compliances)),
+            "crack_open": plain(s.crack_open(np.array([0.0, 1.0, 2.5, 4.0]))),
+            "periodic": s.periodic,
+            "spacing": s.spacing,
+            "rotating_frame": s.rotating_frame,
+            "nodes": plain(s.nodes),
+            "K": plain(s.matrices()[3]),
+            "harmonics": {str(k): plain(e) for k, e in s._periodic_terms[1].items()},
+            "stiffness_at": plain(s.stiffness_at(300.0, 0.7)),
+            "rest_deflection": plain(s.rest_deflection(0.3)),
+            "static_deflection": plain([s.static_deflection(w) for w in ROTOR_SPEEDS]),
+            "orders": {str(odd): plain(harmonic_orders(s, odd)) for odd in (None, True, False)},
+            "bow_shape": plain(s.bow_shape()),
+            "bow_load": plain(s.bow_load),
+            "axis K": [plain(s.axis_system(stiff).matrices()[3]) for stiff in (False, True)],
+        }
+        if s.periodic and s.gravity:
+            q0, q2 = gravity_response(s, np.array([150.0]))
+            out["gravity_response"] = {"q0": plain(q0[0].real), "q2": plain(q2[0])}
+        cases[name] = {"inputs": {"system": plain(s), "speeds": list(ROTOR_SPEEDS)}, "outputs": out}
+    runs = {
+        # through half the critical (1584 rpm), where the crack's 2X peaks
+        "cracked run-up": (shaft_system(ShaftFault.CRACK), 1100.0, [150, ("tap",), 60], 500.0),
+        "Newkirk at 1300 rpm": (shaft_system(ShaftFault.RUB), 1300.0, [300], 1000.0),
+        "hot journal at 1450 rpm": (shaft_system(ShaftFault.MORTON), 1450.0, [300], 1000.0),
+    }
+    for name, (system, rpm, script, ramp) in runs.items():
+        steps = [x if isinstance(x, int) else [x[0], *(plain(v) for v in x[1:])] for x in script]
+        out = _live(system, rpm, script, ramp)
+        out["bows"] = _fault_bows(system, rpm, script, ramp)
+        cases[name] = {
+            "inputs": {"system": plain(system), "rpm": rpm, "script": steps, "ramp": ramp, "trip": None},
+            "outputs": out,
+        }
+    return {"about": "Machinery diagnostics' shaft faults (core/rotor.py, rotor_simulator)", "cases": cases}
+
+
+def _fault_bows(system, rpm: float, script: list, ramp: float) -> dict:
+    """The same run as `_live`'s, its simulator's thermal and film bows after each frame of the script."""
+    from vib_tutorial.view_models.live_rotor import LiveRotor
+
+    live = LiveRotor(system, 0.0)
+    live.set_ramp(ramp)
+    live.set_speed(rpm)
+    bows = []
+    for step in script:
+        if isinstance(step, int):
+            for _ in range(step):
+                live.advance(1 / 60)
+                bows.append(live.sim.thermal_bow + live.sim.film_bow)
+        elif step[0] == "tap":
+            live.tap()
+    return plain(np.array(bows[::10]))
+
+
 def _magnets() -> dict:
     """Magnetic bearings: the page's, without its integral or its derivative, too weak for its magnets, and a wider
     gap at a higher bias."""
@@ -9338,6 +9432,7 @@ FIXTURES = {
     "asymmetric_shaft": asymmetric_shaft,
     "rotor_model": rotor_model,
     "rotor_live": rotor_live,
+    "rotor_faults": rotor_faults,
     "jeffcott_model": jeffcott_model,
     "jeffcott_live": jeffcott_live,
     "jeffcott_views": jeffcott_views,
