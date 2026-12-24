@@ -220,7 +220,7 @@ pub fn stability(live: &LiveRotor, top_rpm: f64, show_theory: bool) -> Result<St
         hz: pts.iter().map(|p| p.hz).collect(),
         stale: pts
             .iter()
-            .map(|p| p.rotor >= live.sweeps.len() || live.sweeps[p.rotor])
+            .map(|p| p.rotor >= live.sweeps.len() || live.sweeps[p.rotor].stale)
             .collect(),
         top_rpm,
         theory_rpm: Vec::new(),
