@@ -8,6 +8,7 @@
 //! free-body diagram, `plots`' still plots, `rich`'s text, `trials`' Things to try and
 //! `challenge`'s spec problems tuned on the page.
 
+pub mod acoustics_page;
 pub mod bases_drawn;
 pub mod bases_page;
 pub mod bearings_page;

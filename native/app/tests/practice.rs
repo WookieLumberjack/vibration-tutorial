@@ -280,9 +280,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("fatigue_page", "basquin")));
-    h.get_by_label("Next").click(); // Vibro-acoustics, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("fatigue_page", "basquin")));
+    assert_eq!(h.state_mut().practice().at(), Some(("acoustics_page", "critical")));
+    h.get_by_label("Next").click(); // the Duffing oscillator, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("acoustics_page", "critical")));
 }
 
 #[test]

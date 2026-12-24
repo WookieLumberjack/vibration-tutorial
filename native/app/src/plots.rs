@@ -98,6 +98,13 @@ impl<'a> Still<'a> {
         self
     }
 
+    /// With a legend that starts at the bottom right (the Python's `add_legend(offset=(-10, -10))`).
+    pub fn legend_bottom_right(mut self) -> Self {
+        self.legend = true;
+        self.legend_first = 2;
+        self
+    }
+
     /// With a legend that starts at the bottom left (the Python's `add_legend(offset=(10, -10))`).
     pub fn legend_bottom_left(mut self) -> Self {
         self.legend = true;
