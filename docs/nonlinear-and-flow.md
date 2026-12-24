@@ -49,7 +49,7 @@ its fold at 4.45 Hz, then drops to the lower branch. Sweeping down, it follows t
 the other fold, at 3.64 Hz, and jumps up. Near a fold the steady state is barely stable, so a
 sweep overruns it before the mass leaves: here it drops at 4.67 Hz and jumps up at 3.57 Hz.
 
-![The hardening spring with no force, its stiffness pulsing ±30 % at 6.37 Hz, twice its natural frequency, from rest: the swing grows at half the pump's frequency and settles at 27.4 mm, and its point lands on the Ince–Strutt chart inside the first tongue, rest having grown as e^(0.049 ωn t), over Floquet's chart at ζ = 2.5 %](images/duffing_pump.png)
+![The hardening spring with no force, its stiffness pulsing ±30 % at 6.37 Hz, twice its natural frequency, from rest: the swing grows at half the pump's frequency and settles at 27.4 mm, and its point lands on the Ince–Strutt chart inside the first tongue, rest having grown as e^(0.0497 ωn t), over Floquet's chart at ζ = 2.5 %](images/duffing_pump.png)
 
 Pump the spring's stiffness instead of pushing the mass and rest itself turns unstable near twice
 the natural frequency: the mass swings at half the pump's frequency. On a linear spring the swing

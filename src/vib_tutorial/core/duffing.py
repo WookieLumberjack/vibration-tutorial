@@ -84,6 +84,7 @@ import scipy.optimize
 from . import native
 from .foh import foh_discretize
 from .ode import rk4_step
+from .xoshiro import Xoshiro
 
 TWO_PI = 2.0 * math.pi
 MAX_STEP = 0.01  # s
@@ -93,7 +94,7 @@ REACH = 1.5  # the step resolves the stiffness at this many times the largest am
 NEWTON_ITERATIONS = 12
 ESCAPED = 2.0  # a softening spring's mass this many times the escape amplitude out has run away
 RUNAWAY = 1e3  # m: past this a spring with nothing to stop it (pumped, linear) has grown without bound
-NOISE_SEED = 1
+NOISE_SEED = 2  # the pump's noise; see `pump_point` on how a seed sways a point near the tongue
 
 
 @dataclass(frozen=True)
@@ -638,7 +639,7 @@ class DuffingSimulator:
         self.v = 0.0
         self.escaped = False  # over a softening spring's hilltop, or grown past RUNAWAY
         self.turned = self.drive.phase  # the drive's phase φ unwrapped (rad): `drive.phase` is kept wrapped
-        self._rng = np.random.default_rng(seed)
+        self._rng = Xoshiro(seed)  # the egui app's generator: both apps pump from the same noise
         self._noise = 0.0  # the random force at the current step's start (N)
         self._cache: dict[tuple, tuple] = {}
         self._tip = 0.0

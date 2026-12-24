@@ -155,5 +155,5 @@ def test_duffing_live_numbers():
     live = started(t)
     landed, pumped = run(live, 40.0)
     assert pumped is not None and pumped.grows
-    assert pumped.rate == pytest.approx(quoted("duffing", "0.0494"), abs=0.00005)
+    assert pumped.rate == pytest.approx(quoted("duffing", "0.0497"), abs=0.00005)
     assert landed is not None and 1e3 * landed.amplitude == pytest.approx(quoted("duffing", "27.4"), abs=0.05)
