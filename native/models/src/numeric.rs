@@ -2,7 +2,8 @@
 //! first at the ends, on uneven spacing), `np.trapezoid`, SciPy's `PchipInterpolator` (`core/sdof.monotone`),
 //! `np.searchsorted`'s left side, SciPy's root finders and its bounded scalar minimizer (`fminbound`), and the error
 //! function and its complement (`erf`, `erfc`), the complete elliptic integral of the first kind (`ellipk`), NumPy's
-//! Gauss–Legendre nodes (`leggauss`) and a cubic's roots as `np.roots` gives them (`cubic_roots`).
+//! Gauss–Legendre nodes (`leggauss`), a cubic's roots as `np.roots` gives them (`cubic_roots`) and the gamma function
+//! (`gamma`, `math.gamma`).
 
 /// dy/dx at each sample, as `np.gradient(y, x)`: central differences weighted for uneven spacing inside, one-sided
 /// at the ends. Fewer than two samples: zeros.
@@ -30,6 +31,33 @@ pub fn trapezoid(y: &[f64], x: &[f64]) -> f64 {
         .zip(x.windows(2))
         .map(|(y, x)| (x[1] - x[0]) * (y[0] + y[1]) / 2.0)
         .sum()
+}
+
+/// Γ(x) for x > 0, as `math.gamma`: Lanczos' approximation (g = 7, nine terms), within about 1e-15 relative; below
+/// ½ by the reflection formula.
+pub fn gamma(x: f64) -> f64 {
+    const G: f64 = 7.0;
+    const C: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+    if x < 0.5 {
+        return std::f64::consts::PI / ((std::f64::consts::PI * x).sin() * gamma(1.0 - x));
+    }
+    let x = x - 1.0;
+    let mut a = C[0];
+    let t = x + G + 0.5;
+    for (i, c) in C.iter().enumerate().skip(1) {
+        a += c / (x + i as f64);
+    }
+    (2.0 * std::f64::consts::PI).sqrt() * t.powf(x + 0.5) * (-t).exp() * a
 }
 
 /// The index of the first `t` not less than `v` in sorted `t` (`np.searchsorted`, side "left").

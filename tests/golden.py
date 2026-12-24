@@ -12934,6 +12934,139 @@ def quarter_car_problems() -> dict:
     return {"about": "The Quarter-car's practice problems (course/quarter_car_trials.PROBLEMS)", "cases": cases}
 
 
+def fatigue() -> dict:
+    """`core/fatigue.py`: the rates of three moment sets; two S–N curves' cycles, the narrow-band and Dirlik damage
+    rates, Dirlik's parameters and both range densities; a fixed record's reversals and rainflow count, and the
+    live counter fed it in uneven pieces (its counts, stack, numbers, recent reversals, closed cycles, residue);
+    Miner's sum and a histogram of the count."""
+    from vib_tutorial.core import fatigue as fa
+
+    moments = [[400.0, 1200.0, 4000.0, 2e5], [900.0, 9e3, 1.2e5, 4e7], [100.0, 150.0, 300.0, 1500.0]]
+    curves = [fa.Curve(), fa.Curve(5.0, 100.0, 1e6)]
+    S = np.linspace(0.0, 200.0, 9)
+    rates = []
+    for m in moments:
+        r = fa.rates_of(np.array(m))
+        rates.append(
+            {
+                "moments": m,
+                "rates": [r.sigma, r.nu0, r.nup, r.alpha2, r.xm],
+                "dirlik_parameters": fa.dirlik_parameters_of(r),
+                "dirlik_pdf": fa.dirlik_pdf_of(r, S),
+                "rayleigh_pdf": fa.rayleigh_pdf_of(r.sigma, S),
+                "narrow_band": [fa.narrow_band_rate(r, c) for c in curves],
+                "dirlik": [fa.dirlik_rate(r, c) for c in curves],
+            }
+        )
+    t = np.arange(400) * 0.013
+    x = 30.0 * np.sin(2.1 * t) + 12.0 * np.sin(17.3 * t + 0.4) + 5.0 * np.sin(41.0 * t + 1.1)
+    x[50:53] = x[50]  # a flat run: no reversal in it
+    ranges, counts = fa.rainflow(x)
+    live = fa.Rainflow()
+    for a, b in ((0, 1), (1, 7), (7, 120), (120, 121), (121, 333), (333, 400)):
+        live.add(x[a:b])
+    edges = np.linspace(0.0, 100.0, 11)
+    hist, _ = np.histogram(ranges, bins=edges, weights=counts)
+    residue = live.residue()
+    return plain(
+        {
+            "S": S,
+            "curves": [[c.b, c.s_ref, c.n_ref, c.K, c.cycles(50.0)] for c in curves],
+            "rates": rates,
+            "record": x,
+            "reversals": fa.reversals(x),
+            "rainflow": {"ranges": ranges, "counts": counts},
+            "live": {
+                "ranges": live.ranges,
+                "counts": live.counts,
+                "stack": live.stack,
+                "ids": live.ids,
+                "read": live.read,
+                "recent": [list(r) for r in live.recent],
+                "closed": [list(c) for c in live.closed],
+                "residue": {"ranges": residue[0], "counts": residue[1]},
+            },
+            "miner": [fa.miner(ranges, counts, c) for c in curves],
+            "edges": edges,
+            "histogram": hist,
+        }
+    )
+
+
+def live_fatigue() -> dict:
+    """`view_models/live_fatigue.py`: the opening bracket's spectral estimate (every 37th line); its run (seed 1) at
+    rest, 3 s in three calls; a heavier payload as it runs, 1 s; a higher level, 1 s; a steeper curve; settled, 1 s;
+    reset; and the notes' minute on a fresh run (its count, damage and rate)."""
+    from dataclasses import replace
+
+    from vib_tutorial.core import fatigue as fa
+    from vib_tutorial.view_models import live_fatigue as lf
+
+    def now(run) -> dict:
+        ranges, counts = run.counted()
+        t, d = run.damage_history()
+        st, sy = run.stress_trace(0.02)
+        return plain(
+            {
+                "t": run.t,
+                "h": run.step_size(),
+                "cycles": run.cycles(),
+                "damage": run.damage(),
+                "rate": run.damage_rate(),
+                "counted_for": run.counted_for(),
+                "ranges": ranges[-12:],
+                "counts": counts[-12:],
+                "read": run.rainflow.read,
+                "stack": run.rainflow.stack[-8:],
+                "histogram": run.histogram(np.linspace(0.0, 120.0, 13)),
+                "history": {"t": t[::5], "d": d[::5], "last": [t[-1], d[-1]]},
+                "trace": {"t": st[::9], "stress": sy[::9]},
+                "state": run.state,
+                "acceleration": run.acceleration(),
+                "edits": list(run.edits),
+                "jumps": [[j.t, j.energy, j.cause] for j in run.jumps],
+            }
+        )
+
+    def spectral(sp) -> dict:
+        r = sp.rates
+        return plain(
+            {
+                "f": sp.f[::37],
+                "psd": sp.psd[::37],
+                "lines": sp.f.size,
+                "rates": [r.sigma, r.nu0, r.nup, r.alpha2, r.xm],
+                "narrow_band": sp.narrow_band,
+                "dirlik": sp.dirlik,
+            }
+        )
+
+    run = lf.LiveFatigue()
+    out: dict = {"spectral": spectral(lf.spectral(lf.Bracket(), lf.OPENING, fa.Curve())), "rest": now(run)}
+    for _ in range(3):
+        run.advance(1.0)
+    out["run"] = now(run)
+    out["prediction"] = spectral(run.prediction())
+    run.set_bracket(replace(run.bracket, payload=1.5))
+    run.advance(1.0)
+    out["payload"] = now(run)
+    run.set_input(replace(lf.OPENING, level=0.04))
+    run.advance(1.0)
+    out["level"] = now(run)
+    run.set_curve(fa.Curve(5.0, 100.0, 1e6))
+    out["curve"] = now(run)
+    run.settle()
+    run.advance(1.0)
+    out["settled"] = now(run)
+    run.reset()
+    out["reset"] = now(run)
+    minute = lf.LiveFatigue()
+    for _ in range(60):
+        minute.advance(1.0)
+    out["minute"] = plain({"cycles": minute.cycles(), "damage": minute.damage(), "rate": minute.damage_rate()})
+    return out
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -13063,6 +13196,8 @@ FIXTURES = {
     "live_car": live_car,
     "quarter_car_views": quarter_car_views,
     "quarter_car_problems": quarter_car_problems,
+    "fatigue": fatigue,
+    "live_fatigue": live_fatigue,
 }
 
 

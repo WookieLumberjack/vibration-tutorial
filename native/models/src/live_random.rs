@@ -570,6 +570,14 @@ impl LiveRandom {
         self.h
     }
 
+    /// Each mass's acceleration now (m/s²), from the state alone: A's mass rows times x (Fatigue's free body).
+    pub fn accelerations(&self) -> Vec<f64> {
+        let n = self.n();
+        (n..2 * n)
+            .map(|i| self.a.row(i).iter().zip(&self.x).map(|(a, x)| a * x).sum())
+            .collect()
+    }
+
     /// Run on by `duration` (s), in at most `most` steps (past them the rest is dropped, `dropped` s): the steps
     /// taken.
     pub fn advance(&mut self, duration: f64, most: usize) -> usize {
