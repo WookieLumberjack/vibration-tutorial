@@ -10608,6 +10608,144 @@ def modal_test_problems() -> dict:
     return {"about": "the Virtual modal test's practice problems (course/modal_test_trials.PROBLEMS)", "cases": cases}
 
 
+# ------------------------------------------------------------------ Rotor measurements
+
+
+def _tracked_signal(n: int = 1400, seed: int = 0) -> dict:
+    """Two channels' readings through a ramp from 300 to 2400 rpm: each a 1X vector growing with the speed, a 2X
+    component and a little hum, sampled at uneven steps (runs of equal ones, then a change), starting between marks."""
+    rng = np.random.default_rng(seed)
+    h = np.repeat([2e-3, 1.5e-3, 2.5e-3, 1e-3], n // 4)
+    h[::97] *= 1.0 + 0.3 * rng.random(h[::97].size)
+    t = np.concatenate([[0.0], np.cumsum(h)])[:n]
+    omega = (300.0 + 2100.0 * t / t[-1]) * (2 * math.pi / 60)
+    phase = 0.7 + np.concatenate([[0.0], np.cumsum(0.5 * np.diff(t) * (omega[1:] + omega[:-1]))])
+    gain = np.array([1.0 + 2j, -0.5 + 0.8j])
+    s = np.real(np.outer(np.exp(1j * phase), gain) * (1 + t[:, None]))
+    s += 0.3 * np.cos(2 * phase + 0.2)[:, None] + 0.05 * np.sin(5.0 * t)[:, None]
+    return {"t": t, "phase": phase, "omega": omega, "s": s}
+
+
+def _chunks(n: int) -> list[tuple[int, int]]:
+    """Uneven slices of n samples: a lone first sample, then 1, 7, 50, 3, 200, … ."""
+    sizes, out, start = [1, 1, 7, 50, 3, 200, 13, 400], [], 0
+    k = 0
+    while start < n:
+        stop = min(n, start + sizes[k % len(sizes)])
+        out.append((start, stop))
+        start, k = stop, k + 1
+    return out
+
+
+def rotor_measurements_model() -> dict:
+    """`core/rotor_measurements.py`: the angles' labels; on the Rotor builder's opening rotor (on pedestals), a single
+    mode and a single mode with no unbalance, the sensors (as they open, a pair set and a distance outboard and past
+    the middle), their labels and rows, the bow's shape and load, a constant force's, the steady vectors at five
+    speeds (integrated and compensated too), compatibility; the runout's readings and 1X vectors; both trackers on a
+    ramped signal fed in uneven chunks; the band's width; the single mode's bearings and its constant force."""
+    from vib_tutorial.core import rotor_measurements as rm
+    from vib_tutorial.course.rotor_builder_trials import OPENING_ROTOR
+
+    labels = [0.0, 45.0, -45.0, 90.0, 135.0, -180.0, 22.5, 360.0, -90.0, 12.345678]
+    cases: dict[str, Any] = {"labels": {"angles": labels, "labels": [rm.angle_label(a) for a in labels]}}
+    rpm = np.array([300.0, 1500.0, 2600.0, 2900.0, 4000.0])
+    bow, push = rm.Bow(20e-6, 0.7), 3.0
+    rotors = {
+        "opening": (OPENING_ROTOR, 3600.0),
+        "one mode": (rm.one_mode(3000.0, 0.02), 6000.0),
+        "one mode, pushed": (rm.one_mode(3000.0, 0.02, unbalance=False), 6000.0),
+    }
+    for name, (rotor, top) in rotors.items():
+        assembly = rm.assemble(rotor)
+        chosen = rm.sensors(rotor)
+        layouts = {
+            "opening": chosen,
+            "xy, outboard": rm.sensors(rotor, (rm.XY,), -0.05),
+            "past the middle": rm.sensors(rotor, (), 5.0),
+        }
+        V = rm.steady_vectors(assembly, chosen, rpm, bow, push)
+        compat = rm.compatibility(rotor, top)
+        cases[name] = {
+            "rotor": plain(rotor),
+            "top": top,
+            "layouts": {
+                k: [
+                    {"kind": s.kind.value, "bearing": s.bearing, "angle": s.angle, "z": s.z, "label": s.label}
+                    for s in v
+                ]
+                for k, v in layouts.items()
+            },
+            "rows": plain(rm.rows(rotor, chosen)),
+            "bow": {"size": bow.size, "angle": bow.angle},
+            "push": push,
+            "bow shape": plain(rm.bow_shape(rotor, bow)),
+            "bow load": plain(rm.bow_load(assembly, bow)),
+            "push load": plain(rm.push_load(rotor, push)),
+            "rpm": plain(rpm),
+            "steady": plain(V),
+            "integrated": plain(rm.integrate(V, rpm)),
+            "compensated": plain(rm.compensate(V, V[0])),
+            "compatibility": {
+                "error": compat.error,
+                "bearings": compat.bearings,
+                "criticals": [c.rpm for c in compat.criticals],
+                "onset": compat.onset,
+                "slow roll": compat.slow_roll,
+                "ok": compat.ok,
+            },
+        }
+    rotor = OPENING_ROTOR
+    runout = rm.Runout(10e-6, 0.4, 5e-6)
+    probes = [s for s in rm.sensors(rotor) if s.kind is rm.Kind.PROBE][:2] + [rm.sensors(rotor)[-1]]
+    betas = np.linspace(-4.0, 7.0, 23)
+    phis = np.array([0.0, 0.4, 1.9, 3.3, 6.0])
+    cases["runout"] = {
+        "runout": {"size": runout.size, "angle": runout.angle, "scratch": runout.scratch},
+        "betas": plain(betas),
+        "readings": plain(runout.reading(betas)),
+        "sensors": [{"kind": s.kind.value, "bearing": s.bearing, "angle": s.angle, "z": s.z} for s in probes],
+        "phis": plain(phis),
+        "at": [plain(runout.at(s, phis)) for s in probes],
+        "vectors": [plain(runout.vector(s)) for s in probes],
+    }
+    sig = _tracked_signal()
+    chunks = _chunks(sig["t"].size)
+    revs = rm.Revolutions(2)
+    found = []
+    for a, b in chunks:
+        found += revs.feed(sig["phase"][a:b], sig["omega"][a:b], sig["s"][a:b])
+    start = np.array([1.0 + 2j, -0.5 + 0.8j])
+    band = rm.BandFilter(0.5, start, sig["omega"][0], sig["phase"][0])
+    read = []
+    for a, b in chunks:
+        read += band.feed(sig["t"][a:b], sig["phase"][a:b], sig["omega"][a:b], sig["s"][a:b])
+    cases["tracking"] = {
+        "signal": plain(sig),
+        "chunks": chunks,
+        "revolutions": {"speeds": [w for w, _ in found], "vectors": plain(np.array([v for _, v in found]))},
+        "band": {
+            "settling": 0.5,
+            "start": plain(start),
+            "tau": band.tau,
+            "bandwidth": band.bandwidth,
+            "speeds": [w for w, _ in read],
+            "vectors": plain(np.array([v for _, v in read])),
+        },
+        "band width": rm.band_width(0.5),
+    }
+    one = rotors["one mode"][0]
+    cases["single mode"] = {
+        "bearings": [[b.kxx, b.cxx] for b in one.bearings],
+        "unbalance": one.discs[0].unbalance,
+        "push size": rm.push_size(one, 0.02),
+    }
+    return {
+        "about": "the Rotor measurements model (core/rotor_measurements.py): sensors, rows, the bow and the loads, "
+        "steady vectors, compatibility, the runout, both trackers, the single mode",
+        "cases": cases,
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -10709,6 +10847,7 @@ FIXTURES = {
     "live_oma": live_oma,
     "oma_views": oma_views,
     "oma_problems": oma_problems,
+    "rotor_measurements_model": rotor_measurements_model,
 }
 
 
