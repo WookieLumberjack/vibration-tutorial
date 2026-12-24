@@ -1,0 +1,1694 @@
+{
+  "about": "Rotor measurements' Things to try and practice problems' names (course/rotor_measurements_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "One mode, run up quickly",
+      "note": "One mode on its own, damped 2 %, run up and coasted down at 2000 rpm/s. Watch where each leg peaks against the dotted steady curve, how high, and what follows the peak. Then set both ramps to 50 rpm/s and run it again.",
+      "system": "SINGLE",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": null,
+      "top_rpm": null,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 2000.0,
+      "decel": 2000.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        0,
+        1
+      ],
+      "sensor": 0,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "LSCF",
+      "forcing": "UNBALANCE",
+      "band_lo": 0.0,
+      "band_hi": 0.0,
+      "tab": 0,
+      "playback": 2,
+      "predict": {
+        "prompt": "You ran it up at 2000 rpm/s. Run up at 50 rpm/s instead, forty times slower: where will the 1X amplitude peak?",
+        "choices": [
+          "Past 3000 rpm and lower, as at 2000 rpm/s",
+          "Nearly at 3000 rpm, nearly as high as the steady peak",
+          "Before 3000 rpm"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Slower gives the response more time to build at each speed: the run follows the steady curve more closely, not less.",
+          "",
+          "A run-up's response still lags the speed: slower, it peaks nearer the critical, never before it."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "One mode, damped more",
+      "note": "The same ramps, 2000 rpm/s, on the mode damped 10 %. Set it beside the last run: where each leg peaks, and how high against the steady curve. Then try 0.5 % at 500 rpm/s.",
+      "system": "SINGLE",
+      "fn": 3000.0,
+      "zeta": 10.0,
+      "drive": "UNBALANCE",
+      "rotor": null,
+      "top_rpm": null,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 2000.0,
+      "decel": 2000.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        0,
+        1
+      ],
+      "sensor": 0,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "LSCF",
+      "forcing": "UNBALANCE",
+      "band_lo": 0.0,
+      "band_hi": 0.0,
+      "tab": 0,
+      "playback": 2,
+      "predict": {
+        "prompt": "Now damped 0.5 % and run up at 500 rpm/s, four times slower than this. Against its own steady curve, it peaks:",
+        "choices": [
+          "Nearer than at 10 %: the ramp is four times slower",
+          "Nearly at it, as at 10 %",
+          "Far below it, further than the 2 % run at 2000 rpm/s"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "The ramp is four times slower, but the mode builds twenty times slower than at 10 %: what counts is 2ζ²ω<sub>n</sub>²/Ω̇, the damping squared over the ramp.",
+          "At 0.5 % the mode takes twenty times longer to build than at 10 %: a ramp four times slower doesn't make that up.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "One mode, a constant force",
+      "note": "The mode driven by a constant force turning with the shaft, the same size at every speed, in place of the unbalance (sized for the same steady peak). Watch the slow roll, the top speed, and the lag, against the unbalance's (Drive).",
+      "system": "SINGLE",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "CONSTANT",
+      "rotor": null,
+      "top_rpm": null,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 500.0,
+      "decel": 250.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        0,
+        1
+      ],
+      "sensor": 0,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "LSCF",
+      "forcing": "UNBALANCE",
+      "band_lo": 0.0,
+      "band_hi": 0.0,
+      "tab": 0,
+      "playback": 2,
+      "predict": {
+        "prompt": "Switch Drive back to the unbalance, sized for the same peak. At the top speed, twice the critical, it reads:",
+        "choices": [
+          "The same as the constant force",
+          "Four times as much",
+          "A quarter as much"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Sized for the same peak, the two match at the critical; away from it the unbalance's force grows with Ω², the constant force's doesn't.",
+          "",
+          "The unbalance's force is the one that grows with speed: above the critical it's the larger."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A slow run",
+      "note": "Up at 50 rpm/s and down again, through the split critical, played fast. Watch where each leg peaks against the steady curve (dotted), and how high. Then on the Fit tab set each method's speed and damping beside the exact row: which comes nearest, and is it the speed or the damping that suffers?",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 3600.0,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 50.0,
+      "decel": 50.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        1
+      ],
+      "sensor": 1,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "PHASE_SLOPE",
+      "forcing": "UNBALANCE",
+      "band_lo": 2750.0,
+      "band_hi": 3000.0,
+      "tab": 0,
+      "playback": 4,
+      "predict": null
+    },
+    {
+      "name": "A fast run-up",
+      "note": "Up at 2000 rpm/s and down at 1000, twenty times faster than the slow run. Read what half-power makes of each leg and of their mean against the exact row. Keep the fit, then switch the method to the swept fit, which models the run at its own ramps, and set the two side by side.",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 3600.0,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 2000.0,
+      "decel": 1000.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        1
+      ],
+      "sensor": 1,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "HALF_POWER",
+      "forcing": "UNBALANCE",
+      "band_lo": 2500.0,
+      "band_hi": 3400.0,
+      "tab": 1,
+      "playback": 2,
+      "predict": {
+        "prompt": "Now the swept fit, which models the run at its own ramps, on the same vectors. The damping it finds:",
+        "choices": [
+          "As high as half-power's: the vectors are the same",
+          "Near the exact 0.62 %",
+          "Below the exact"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Half-power reads the run's width as damping; the swept fit models the ramp that made it wide.",
+          "",
+          "It models the ramp's widening, not more: the damping that's there, it keeps."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "A narrow tracking filter",
+      "note": "The band filter set to settle in 3 s, the run at 1000 rpm/s. Set its peak, where and how high, beside the one-revolution DFT's on the same signals (switch the tracker above the tabs), and work out how long the speed takes to cross the half-power band.",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 3600.0,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 1000.0,
+      "decel": 1000.0,
+      "settling": 3.0,
+      "tracking": "BAND",
+      "legs": "BOTH",
+      "checked": [
+        0,
+        1
+      ],
+      "sensor": 0,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "LSCF",
+      "forcing": "UNBALANCE",
+      "band_lo": 0.0,
+      "band_hi": 0.0,
+      "tab": 0,
+      "playback": 2,
+      "predict": null
+    },
+    {
+      "name": "45° probes on a split critical",
+      "note": "Supports softer sideways than up split the first critical in two, at 2584 rpm (sideways) and 2878 rpm (up), each whirl a straight line. Fit one 45° probe by half-power over both halves and set its damping beside the exact rows. On the MAC tab, check the 45°L probe too and keep the pair's MAC for the next trial.",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 3600.0,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 200.0,
+      "decel": 200.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        1
+      ],
+      "sensor": 1,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "HALF_POWER",
+      "forcing": "UNBALANCE",
+      "band_lo": 2400.0,
+      "band_hi": 3100.0,
+      "tab": 1,
+      "playback": 2,
+      "predict": {
+        "prompt": "The next trial puts the probes up and sideways instead, along the two whirls. What does each probe see through the split critical?",
+        "choices": [
+          "Both halves, as the 45° probes do",
+          "Mostly one half each",
+          "Neither half"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "A probe at 45° has a share of both whirls; along one whirl, a probe is nearly square to the other.",
+          "",
+          "Each whirl is a line along x or y: the probe along it reads it in full."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Vertical and horizontal probes",
+      "note": "The same rotor with its probes up and sideways, along the split critical's two whirls. Check one probe, then the other, and set what each sees beside the 45° pair's; then look at the MAC tab against the speed.",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 3600.0,
+      "layout": "XY",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 200.0,
+      "decel": 200.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        0,
+        1
+      ],
+      "sensor": 0,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "LSCF",
+      "forcing": "UNBALANCE",
+      "band_lo": 2400.0,
+      "band_hi": 3100.0,
+      "tab": 2,
+      "playback": 2,
+      "predict": null
+    },
+    {
+      "name": "The pedestal moves too",
+      "note": "Up to 6000 rpm, through a third critical at 4389 rpm. A probe reads the shaft less its housing; the pedestal's transducer reads the housing. Check bearing 1's horizontal probe and its pedestal's H, and set what each reads at 4389 rpm side by side.",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 6000.0,
+      "layout": "XY",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 500.0,
+      "decel": 250.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        4
+      ],
+      "sensor": 4,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "LSCF",
+      "forcing": "UNBALANCE",
+      "band_lo": 4100.0,
+      "band_hi": 4700.0,
+      "tab": 0,
+      "playback": 2,
+      "predict": null
+    },
+    {
+      "name": "A bowed shaft",
+      "note": "The shaft bowed 2 µm at midspan, against the heavy spot: the bow pushes the same at every speed, the unbalance with Ω². Watch the 1X amplitude and phase from slow roll up through the critical, then turn on slow-roll compensation: what does it take off?",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 3600.0,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 2.0,
+      "bow_angle": 180.0,
+      "runout": 0.0,
+      "scratch": 0.0,
+      "noise": 0.25,
+      "accel": 200.0,
+      "decel": 200.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        0,
+        1
+      ],
+      "sensor": 0,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "LSCF",
+      "forcing": "UNBALANCE",
+      "band_lo": 0.0,
+      "band_hi": 0.0,
+      "tab": 0,
+      "playback": 2,
+      "predict": {
+        "prompt": "Now turn on slow-roll compensation, which takes the vector read at slow roll off every reading. The critical's peak:",
+        "choices": [
+          "Rises to the unbalance's alone: the bow is taken off",
+          "Stays where it is",
+          "Drops to nothing"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "It takes off the bow's reading, a few tenths of a µm; the bow's push on the rotor goes on at every speed, and so does what it cancels.",
+          "",
+          "Only the slow-roll vector is taken off: the response to the unbalance stays."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Runout",
+      "note": "The shaft's surface 8 µm out of round with a 4 µm spot of other material. Look at the raw waveforms and at slow roll, then on the Fit tab set half-power beside the circle fit. Then turn on slow-roll compensation and fit again.",
+      "system": "ROTOR",
+      "fn": 3000.0,
+      "zeta": 2.0,
+      "drive": "UNBALANCE",
+      "rotor": {
+        "sections": [
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          },
+          {
+            "length": 0.25,
+            "outer": 0.05,
+            "inner": 0.0,
+            "material": {
+              "name": "Steel",
+              "E": 210000000000.0,
+              "nu": 0.3,
+              "rho": 7850.0
+            },
+            "elements": 3
+          }
+        ],
+        "discs": [
+          {
+            "z": 0.5,
+            "mass": 22.195352097611885,
+            "ip": 0.24969771109813368,
+            "id": 0.12780823582874845,
+            "diameter": 0.3,
+            "thickness": 0.04,
+            "name": "Steel disk Ø300 × 40 mm",
+            "unbalance": 0.00018,
+            "unbalance_angle": 0.0
+          }
+        ],
+        "bearings": [
+          {
+            "z": 0.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          },
+          {
+            "z": 1.0,
+            "kind": "SPRINGS",
+            "kxx": 20000000.0,
+            "kyy": 20000000.0,
+            "kxy": 0.0,
+            "kyx": 0.0,
+            "cxx": 10000.0,
+            "cyy": 10000.0,
+            "film": {
+              "length": 0.025,
+              "diameter": 0.05,
+              "clearance": 5e-05,
+              "viscosity": 0.03,
+              "load": 0.0
+            },
+            "magnet": {
+              "gap": 0.001,
+              "bias": 1.0,
+              "area": 0.0004,
+              "turns": 200,
+              "kp": 3500.0,
+              "ki": 35000.0,
+              "kd": 5.0,
+              "filter_hz": 2000.0,
+              "amplifier_hz": 1000.0
+            },
+            "pedestal": {
+              "mx": 60.0,
+              "my": 60.0,
+              "kx": 10000000.0,
+              "ky": 40000000.0,
+              "cx": 2000.0,
+              "cy": 2000.0
+            }
+          }
+        ],
+        "seals": [],
+        "theory": "TIMOSHENKO",
+        "gravity": 9.81,
+        "internal": 0.0
+      },
+      "top_rpm": 3600.0,
+      "layout": "DIAGONAL",
+      "angles": [],
+      "distance": 40.0,
+      "bow": 0.0,
+      "bow_angle": 0.0,
+      "runout": 8.0,
+      "scratch": 4.0,
+      "noise": 0.25,
+      "accel": 200.0,
+      "decel": 200.0,
+      "settling": 1.0,
+      "tracking": "DFT",
+      "legs": "BOTH",
+      "checked": [
+        1
+      ],
+      "sensor": 1,
+      "compensate": false,
+      "integrate": true,
+      "weight": "NONE",
+      "method": "HALF_POWER",
+      "forcing": "UNBALANCE",
+      "band_lo": 0.0,
+      "band_hi": 0.0,
+      "tab": 1,
+      "playback": 2,
+      "predict": null
+    }
+  ],
+  "problems": [
+    {
+      "key": "af",
+      "title": "The amplification factor",
+      "hint": "See <a href=\"page:rotor_measurements_page#fits\">Fitting a critical</a>.",
+      "figure": ""
+    },
+    {
+      "key": "phase-slope",
+      "title": "Damping from the phase slope",
+      "hint": "See <a href=\"page:rotor_measurements_page#fits\">Fitting a critical</a>.",
+      "figure": ""
+    },
+    {
+      "key": "sweep",
+      "title": "Crossing the half-power band",
+      "hint": "See <a href=\"page:rotor_measurements_page#ramp\">A run is not a steady state</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rotate",
+      "title": "Probes at 45°",
+      "hint": "See <a href=\"page:rotor_measurements_page#probes\">The probes</a>.",
+      "figure": ""
+    }
+  ]
+}

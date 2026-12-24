@@ -151,7 +151,7 @@ fn a_quiet_slow_roll_reads_the_runout_and_the_bow() {
     let steady = vib_models::rotor_measurements::steady_vectors(
         &run.live.assembly,
         &run.sensors,
-        &[run.slow / vib_models::rotor_builder::RPM],
+        &[run.slow],
         run.setup.bow,
         run.setup.push,
     )[0]

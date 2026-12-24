@@ -10599,6 +10599,18 @@ def oma_problems() -> dict:
     return {"about": "Operational modal analysis's practice problems (course/oma_trials.PROBLEMS)", "cases": cases}
 
 
+def rotor_measurements_problems() -> dict:
+    """Rotor measurements' practice problems (`course/rotor_measurements_trials.PROBLEMS`)."""
+    from vib_tutorial.course.rotor_measurements_trials import PROBLEMS
+    from vib_tutorial.view_models.rotor_measurements import MeasureState
+
+    cases = _problems(PROBLEMS, lambda setup: MeasureState("", "", **setup))
+    return {
+        "about": "Rotor measurements' practice problems (course/rotor_measurements_trials.PROBLEMS)",
+        "cases": cases,
+    }
+
+
 def modal_test_problems() -> dict:
     """The Virtual modal test's practice problems (`course/modal_test_trials.PROBLEMS`)."""
     from vib_tutorial.course.modal_test_trials import PROBLEMS
@@ -11049,6 +11061,149 @@ def rotor_measurements_live() -> dict:
     return {"about": "the Rotor measurements page's live run (view_models/live_measurement.py), whole", "cases": cases}
 
 
+MEASURE_SECONDS = 8.0  # s a views case runs, at most
+MEASURE_EVERY = 7  # the waves' samples kept: every this many
+
+
+def _measure_cases() -> dict:
+    """The Rotor measurements views' cases: the opening, every trial and one compensated, its velocities as measured,
+    on custom angles."""
+    from vib_tutorial.course.rotor_measurements_trials import TRIALS
+    from vib_tutorial.view_models import rotor_measurements as v
+
+    cases = {"opening": v.MeasureState("", "", system=v.System.SINGLE)}
+    cases |= {t.name: t for t in TRIALS}
+    bowed = next(t for t in TRIALS if t.name == "A bowed shaft")
+    cases["compensated, as measured, custom"] = bowed.with_(
+        compensate=True,
+        integrate=False,
+        layout=v.Layout.CUSTOM,
+        angles=((-30.0, 60.0),),
+        checked=(0, 4, 5),
+        sensor=4,
+        tracking=v.Tracking.BAND,
+        legs=v.Legs.UP,
+    )
+    return cases
+
+
+def _measure_snapshot(run, state, whole: bool) -> dict:
+    """What the page shows of the run now: the readout, the end view now and scrubbed, the waves (every
+    `MEASURE_EVERY`th sample), the band; `whole`: Bode and polar too, each Bode curve's lag at the plot's cut."""
+    from vib_tutorial.view_models import rotor_measurements as v
+
+    bearing = v.shown_bearing(run, state)
+
+    def end(e) -> dict:
+        return {
+            "probes": list(e.probes),
+            "labels": list(e.labels),
+            "orbit": plain(e.orbit),
+            "reach": e.reach,
+            "mark": e.mark,
+            "heavy": e.heavy,
+            "bow": e.bow,
+            "pedestal": e.pedestal,
+            "title": e.title,
+            "high": e.high,
+        }
+
+    w = v.waves(run, bearing, 0.5)
+    out = {
+        "t": run.t,
+        "readout": v.readout(run, state),
+        "end": end(v.end_view(run, bearing)),
+        "scrubbed": end(v.end_view(run, bearing, run.t - 0.4, 1.0)),
+        "waves": {
+            "length": int(w.t.size),
+            "t": plain(w.t[::MEASURE_EVERY]),
+            "unit": v.waves_unit(w),
+            "ticks": plain(w.ticks),
+            "traces": [
+                {"label": x.label, "role": x.role, "unit": x.unit, "values": plain(x.values[::MEASURE_EVERY])}
+                for x in w.traces
+            ],
+        },
+        "band": list(v.band(run, state)),
+    }
+    if whole:
+
+        def curves(cs) -> list:
+            return [
+                {"label": c.label, "role": c.role, "dashed": c.dashed, "steady": c.steady, "rpm": plain(c.rpm),
+                 "values": plain(c.values)}
+                for c in cs
+            ]  # fmt: skip
+
+        b = v.bode(run, state)
+        cut = v.lag_cut([c.values for c in b.curves])
+        p = v.polar(run, state)
+        g = p.grid
+        out |= {
+            "bode": {"curves": curves(b.curves), "unit": b.unit, "note": b.note},
+            "cut": cut,
+            "lags": [plain(v.lag(c.values, cut)) for c in b.curves],
+            "polar": {
+                "curves": curves(p.curves),
+                "label": p.label,
+                "unit": p.unit,
+                "grid": None
+                if g is None
+                else {
+                    "rings": list(g.rings),
+                    "ring_labels": list(g.ring_labels),
+                    "ticks": [list(t) for t in g.ticks],
+                    "zeros": [list(z) for z in g.zeros],
+                },
+            },
+        }
+    return out
+
+
+def rotor_measurements_views() -> dict:
+    """`view_models/rotor_measurements.py`'s panels (the fit's and the MAC's aside): the opening and every trial (and
+    one compensated, as measured, on custom angles), each run from slow roll on the app's own draws (`_AppRng`), to its
+    end or `MEASURE_SECONDS`, half a second a call: what's shown at 1 s, and at the end with Bode and polar; the
+    compatibility in words and the sensors' names. The rotor run is kept: a single mode's bearings' damping is tuned
+    to an eigenvalue's real part (`one_mode`), to 1e-6 of the machine's eigensolver, which a run through the critical
+    shows."""
+    from vib_tutorial.course.rotor_measurements_trials import OPENING_ROTOR, SPLIT_TOP
+    from vib_tutorial.view_models import live_measurement as lm
+    from vib_tutorial.view_models import rotor_measurements as v
+
+    cases: dict[str, Any] = {}
+    lm.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        for name, state in _measure_cases().items():
+            builders = state.rotor if state.rotor is not None else OPENING_ROTOR
+            rotor = v.run_rotor(state, builders)
+            top = v.run_top(state, state.top_rpm or SPLIT_TOP)
+            run = v.live(state, rotor, top)
+            assert run is not None, name
+            snapshots = []
+            while run.t < MEASURE_SECONDS - 1e-9 and not run.finished:
+                run.advance(0.5)
+                if abs(run.t - 1.0) < 0.26 and not snapshots:
+                    snapshots.append(_measure_snapshot(run, state, whole=False))
+            snapshots.append(_measure_snapshot(run, state, whole=True))
+            cases[name] = plain(
+                {
+                    "state": plain(state.with_(predict=None)),
+                    "rotor": plain(rotor),
+                    "top": top,
+                    "compatibility": v.compatibility_text(v.compatible(rotor, top)),
+                    "sensors": v.sensor_names(state, rotor),
+                    "snapshots": snapshots,
+                }
+            )
+    finally:
+        lm.np = np  # type: ignore[assignment]
+    return {
+        "about": "the Rotor measurements page's panels (view_models/rotor_measurements.py), on runs",
+        "cases": cases,
+    }
+
+
 def rotor_swept_fit() -> dict:
     """`core/rotor_swept_fit.py` on a fast run of the opening rotor (up at 2000 rpm/s, down at 1000), read by the
     one-revolution DFT and by the band filter: `swept` on a leg and on both (each leg alone first), driven by an
@@ -11237,6 +11392,8 @@ FIXTURES = {
     "rotor_fits": rotor_fits,
     "rotor_swept_fit": rotor_swept_fit,
     "rotor_measurements_live": rotor_measurements_live,
+    "rotor_measurements_problems": rotor_measurements_problems,
+    "rotor_measurements_views": rotor_measurements_views,
 }
 
 

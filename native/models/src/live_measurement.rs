@@ -163,9 +163,9 @@ pub struct LiveMeasurement {
     /// The Rotor builder's run it is: the rotor, the motion, the record.
     pub live: LiveBuilder,
     pub setup: Setup,
-    /// rad/s.
+    /// rpm.
     pub top: f64,
-    /// rad/s.
+    /// rpm.
     pub slow: f64,
     pub sensors: Vec<Sensor>,
     /// Each sensor's row on the DOFs.
@@ -192,8 +192,8 @@ impl LiveMeasurement {
         let mut run = Self {
             live,
             setup,
-            top: top_rpm * RPM,
-            slow: slow_rpm * RPM,
+            top: top_rpm,
+            slow: slow_rpm,
             sensors: vec![],
             c: vec![],
             velocity: vec![],
@@ -216,7 +216,7 @@ impl LiveMeasurement {
 
     /// From slow roll, steady, under `setup`.
     pub fn start(&mut self, rotor: Rotor) -> Result<()> {
-        let slow_rpm = self.slow / RPM;
+        let slow_rpm = self.slow;
         self.live.start(rotor, slow_rpm, true)?;
         let s = self.setup.clone();
         let rotor = self.live.rotor.clone();
@@ -267,10 +267,10 @@ impl LiveMeasurement {
         };
         if stage == Stage::Up {
             self.live.set_ramp(rate);
-            self.live.set_speed(self.top / RPM);
+            self.live.set_speed(self.top);
         } else if stage == Stage::Down {
             self.live.set_ramp(rate);
-            self.live.set_speed(self.slow / RPM);
+            self.live.set_speed(self.slow);
         }
         if stage != Stage::Done {
             self.legs.push(Leg::new(stage, rate));
