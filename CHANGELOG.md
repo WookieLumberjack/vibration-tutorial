@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Virtual modal test**: the Friction box changes the chain's friction as it runs, and turns it off; once on, it
+  used to stay at its first value whatever the box read.
 - **Virtual modal test**: a live change that lowers the sample rate (a heavier mass, a softer spring) no longer
   jumps the clock and the time plots forward; time runs on from where it was.
 - **Torsional vibration**: the critical-margin problem no longer draws a mode at 50 Hz with a running speed of
