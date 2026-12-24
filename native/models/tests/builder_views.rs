@@ -62,22 +62,25 @@ fn five(x: f64) -> f64 {
     format!("{x:.5e}").parse().unwrap()
 }
 
-/// A curve, whole or as the fixture's digest (`_digest`: its size, finite count, sum and every tenth value, to 5
-/// figures).
+/// A curve, whole or as the fixture's digest (`_digest`: its size, finite count, Σ log₁₀|x| and every tenth value,
+/// to 5 figures).
 fn curve(found: &[f64], want: &Value, what: &str) {
     if want.get("size").is_some() {
         assert_eq!(found.len() as f64, number(&want["size"]), "{what}: size");
         let finite = found.iter().filter(|x| x.is_finite()).count();
         assert_eq!(finite as f64, number(&want["finite"]), "{what}: finite");
-        let sum: f64 = found.iter().filter(|x| x.is_finite()).sum();
-        // the sum to 1e-3: an undamped rotor's response peaks (the pinned shafts') are near-singular, and they
-        // dominate it
+        // Σ log₁₀|x|: a plain sum is an undamped rotor's near-singular peak's alone, moving with the BLAS
+        let logs: f64 = found
+            .iter()
+            .filter(|x| x.is_finite() && **x != 0.0)
+            .map(|x| x.abs().log10())
+            .sum();
         close_to(
-            &[five(sum)],
-            &flat(&want["sum"]),
-            five(sum).abs().max(1e-9),
-            1e-3,
-            &format!("{what}: sum"),
+            &[five(logs)],
+            &flat(&want["logs"]),
+            five(logs).abs().max(1.0),
+            1e-4,
+            &format!("{what}: logs"),
         );
         let every: Vec<f64> = found.iter().step_by(10).map(|x| five(*x)).collect();
         let w = flat(&want["every"]);

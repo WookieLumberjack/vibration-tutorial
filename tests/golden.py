@@ -1597,8 +1597,9 @@ def _five(x: Any) -> Any:
 
 
 def _digest(view: Any) -> Any:
-    """A view's long arrays as their size, finite count and sum, every tenth value, to 5 figures (an undamped
-    rotor's response peaks are near-singular): the sweep's own numbers are `rotor_builder_model`'s."""
+    """A view's long arrays as their size, finite count, the sum of log₁₀|x| over the finite nonzero values (a plain
+    sum is the near-singular peak's alone on an undamped rotor, which moves with the machine's BLAS) and every
+    tenth value, to 5 figures: the sweep's own numbers are `rotor_builder_model`'s."""
     if isinstance(view, dict):
         return {k: _digest(v) for k, v in view.items()}
     if isinstance(view, list) and len(view) > 20 and all(isinstance(x, (int, float, str)) for x in view):
@@ -1606,7 +1607,7 @@ def _digest(view: Any) -> Any:
         return {
             "size": a.size,
             "finite": int(np.isfinite(a).sum()),
-            "sum": _five(np.nansum(a)),
+            "logs": _five(np.log10(np.abs(a[np.isfinite(a) & (a != 0)])).sum()),
             "every": _five(a[::10]),
         }
     if isinstance(view, list):
