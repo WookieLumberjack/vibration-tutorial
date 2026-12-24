@@ -156,6 +156,10 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("MAC: test against model shapes");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label("The chain under its operating force, its sensors marked");
+    h.get_by_label("Mode (largest 1) against Mass");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -263,7 +267,7 @@ fn pages_folds_the_course_list_away_and_back() {
 
 /// A page not ported yet: the Testing group's fifth, Test planning.
 fn unported() -> String {
-    data::course()[7].pages[4].attr.clone()
+    data::course()[7].pages[5].attr.clone()
 }
 
 #[test]

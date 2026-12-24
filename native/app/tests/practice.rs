@@ -265,9 +265,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("updating_page", "mac")));
-    h.get_by_label("Next").click(); // Test planning, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("updating_page", "mac")));
+    assert_eq!(h.state_mut().practice().at(), Some(("planning_page", "one-mode-share")));
+    h.get_by_label("Next").click(); // Variability, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("planning_page", "one-mode-share")));
 }
 
 #[test]
