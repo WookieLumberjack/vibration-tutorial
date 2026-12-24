@@ -127,9 +127,9 @@ def test_the_laid_road_the_drive_and_the_half_car():
     for _ in range(60):
         run.advance(1.0)
     rms = run.rms()
-    assert rms[0] == pytest.approx(quoted("quarter_car", "1.45"), abs=0.005)
-    assert 1e3 * rms[1] == pytest.approx(quoted("quarter_car", "10.1"), abs=0.05)
-    assert 100 * rms[2] / run.weights()[0] == pytest.approx(quoted("quarter_car", "24.1 %"), abs=0.05)
+    assert rms[0] == pytest.approx(quoted("quarter_car", "1.46"), abs=0.005)
+    assert 1e3 * rms[1] == pytest.approx(quoted("quarter_car", "10.2"), abs=0.05)
+    assert 100 * rms[2] / run.weights()[0] == pytest.approx(quoted("quarter_car", "24.5 %"), abs=0.05)
     assert run.blocks() == 10 and run.block_seconds() == pytest.approx(quoted("quarter_car", "10.24"))
     assert f"{rms[0]:.3g} m/s²" in view.readout(run)  # as the readout prints it
 

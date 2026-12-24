@@ -27,6 +27,8 @@ import numpy as np
 import scipy.signal
 import scipy.special
 
+from .xoshiro import Xoshiro
+
 TWO_PI = 2.0 * math.pi
 G = 9.80665
 N0 = 0.1  # cycles/m, ISO 8608's reference spatial frequency
@@ -270,12 +272,12 @@ class LaidRoad:
     def __init__(self, grade: str = "C", seed: int = 1) -> None:
         self.grade = grade
         self.seed = seed
-        self.rng = np.random.default_rng(seed)
+        self.rng = Xoshiro(seed)  # the egui app's generator, so both lay the same road
         self.z = 0.0
         self.extra: deque[float] = deque()  # a bump's heights, knot by knot, still to lay
 
     def take(self, count: int) -> np.ndarray:
-        e = self.rng.standard_normal(count) * road_sigma(self.grade)
+        e = self.rng.normal(0.0, road_sigma(self.grade), count)
         out, _ = scipy.signal.lfilter([1.0], [1.0, -RHO], e, zi=[RHO * self.z])
         self.z = float(out[-1])
         for k in range(min(count, len(self.extra))):
