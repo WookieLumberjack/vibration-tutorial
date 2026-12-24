@@ -11482,6 +11482,171 @@ def rotor_swept_fit() -> dict:
     }
 
 
+class _HammerRng(_AppRng):
+    """The batch acquisition's generators as the app's (`measurement::impact_draws`): its seed's `integers` give the
+    seed back as the noise's, and record c's [noise seed, c] is keyed seed ^ (c + 1)·φ₆₄."""
+
+    def __init__(self, key) -> None:
+        super().__init__(key)
+        self.key = key
+
+    def integers(self, high) -> int:
+        return int(self.key)
+
+
+def _updating_chain():
+    from vib_tutorial.core.model import ChainSystem
+
+    return ChainSystem(np.array([1.0, 1.5, 2.0]), np.array([4000.0, 3000.0, 2500.0]), np.array([4.0, 3.0, 5.0]))
+
+
+def model_updating() -> dict:
+    """`core/model_updating.py` and what its test takes: the elliptic anti-alias filter's response (its sections are
+    paired otherwise in the Rust) and the Jacobian elliptic functions under it; the batch hammer test on the app's
+    draws (`_HammerRng`): its oversampling, its first and last blocks' samples, H1 at a few lines and the modes
+    `hammer_modes` finds; the exact modes plus noise on the app's draws; the correlation of a wrong model with each
+    test (MACs, pairs, auto-MAC, COMAC); the closed-form sensitivities; the residuals with and without shapes and
+    damping; and the updating's steps, each with its θ, cost and singular values."""
+    import scipy.signal
+
+    from vib_tutorial.core import measurement as me
+    from vib_tutorial.core import model_updating as mu
+    from vib_tutorial.core import oma as om
+    from vib_tutorial.core.modal import modal_analysis
+
+    filters = []
+    for order, rp, rs, edge, fs in (
+        (8, 0.05, 90.0, 400.0, 6400.0),
+        (8, 0.05, 90.0, 25.6, 409.6),
+        (4, 0.5, 40.0, 30.0, 200.0),
+    ):
+        sos = scipy.signal.ellip(order, rp, rs, edge, fs=fs, output="sos")
+        freqs = np.linspace(0.0, fs / 2, 97)
+        _, h = scipy.signal.sosfreqz(sos, freqs, fs=fs)
+        filters.append({"order": order, "rp": rp, "rs": rs, "edge": edge, "fs": fs, "freqs": freqs, "h": _complex(h)})
+    us = [0.0, 0.3, 1.1, 2.5, 4.0]
+    ms = [0.0, 1e-10, 0.2, 0.7, 0.999, 0.99999999999, 1.0]
+    ellipj = [[list(scipy.special.ellipj(u, m)) for m in ms] for u in us]
+    ellipkm1 = [float(scipy.special.ellipkm1(p)) for p in (1e-12, 1e-6, 0.01, 0.3, 0.9)]
+
+    structure = _updating_chain()
+    result = modal_analysis(structure)
+    fs = mu.sample_rate(result)
+    me.np = _AppNumpy()  # type: ignore[assignment]
+    me.np.random.default_rng = _HammerRng  # type: ignore[attr-defined]
+    mu.np = _AppNumpy()  # type: ignore[assignment]
+    try:
+        settings = me.MeasurementSettings(
+            excitation=me.Excitation.IMPACT,
+            input_dof=0,
+            response=me.Response.DISPLACEMENT,
+            fs=fs,
+            block=om.HAMMER_BLOCK,
+            averages=om.HAMMER_AVERAGES,
+            seed=3,
+        )
+        acq = me.Acquisition(structure, settings, result)
+        while not acq.done:
+            acq.step()
+        blocks = []
+        for b in (0, om.HAMMER_AVERAGES - 1):
+            f, x, nf, nx = acq.block(b)
+            blocks.append({"b": b, "f": f[::37], "x": x[::37], "nf": nf[:8], "nx": nx[:4]})
+        processing = me.Processing(window=me.Window.FORCE_EXPONENTIAL, exp_end=0.05, response_noise=om.HAMMER_NOISE)
+        est = me.FrfEstimator(acq, processing).estimate()
+        assert est is not None
+        found, tau = om.hammer_modes(structure, result, fs, seed=3)
+        hammer = {
+            "fs": fs,
+            "seed": 3,
+            "oversample": acq.oversample,
+            "settle": acq.settle,
+            "blocks": blocks,
+            "lines": list(range(0, est.freqs.size, 41)),
+            "H": [_joint(est.H[k]) for k in range(0, est.freqs.size, 41)],
+            "coherence": est.coherence[::41],
+            "tau": tau,
+            "modes": [{"fn_hz": m.fn_hz, "zeta": m.zeta, "shape": _joint(m.shape)} for m in found],
+        }
+        sensors = np.array([True, False, True])
+        tests = {
+            "hammer": mu.measure(structure, mu.Source.HAMMER, sensors, seed=3),
+            "exact": mu.measure(structure, mu.Source.EXACT, sensors, seed=5),
+        }
+    finally:
+        me.np = np  # type: ignore[assignment]
+        mu.np = np  # type: ignore[assignment]
+    wrong = mu.Errors(np.array([1.0, 1.0, 1.2]), np.array([1.0, 1.3, 1.0]), np.array([1.0, 1.0, 2.0]))
+    out_tests = {}
+    for name, test in tests.items():
+        corr = mu.correlate(structure, wrong, test)
+        full = test.with_sensors(np.ones(3, dtype=bool))
+        pairs = [(p.test, p.model) for p in corr.pairs]
+        params = mu.parameters(3, [mu.Kind.MASS, mu.Kind.SPRING])
+        residuals = {
+            "frequencies": mu.residual(structure, wrong, full, pairs, mu.Residuals(shapes=False)),
+            "shapes": mu.residual(structure, wrong, full, pairs, mu.Residuals()),
+            "damping": mu.residual(
+                structure, wrong, full, pairs, mu.Residuals(shapes=True, damping=True, shape_weight=0.5)
+            ),
+        }
+        updates = {}
+        for label, kinds, what, reg in (
+            ("springs", [mu.Kind.SPRING], mu.Residuals(shapes=False), 0.0),
+            ("masses and springs", [mu.Kind.MASS, mu.Kind.SPRING], mu.Residuals(), 0.0),
+            ("all, regularized", [mu.Kind.MASS, mu.Kind.SPRING, mu.Kind.DAMPER], mu.Residuals(damping=True), 0.05),
+        ):
+            up = mu.update(structure, wrong, full, mu.parameters(3, kinds), what, reg, iterations=6)
+            updates[label] = {
+                "kinds": [k.value for k in kinds],
+                "shapes": what.shapes,
+                "damping": what.damping,
+                "regularization": reg,
+                "pairs": [list(p) for p in up.pairs],
+                "theta": [it.theta for it in up.history],
+                "cost": [it.cost for it in up.history],
+                "singular": [it.singular for it in up.history],
+                "factors": up.factors(),
+            }
+        out_tests[name] = {
+            "modes": [{"fn_hz": m.fn_hz, "zeta": m.zeta, "shape": _joint(m.shape)} for m in test.modes],
+            "macs": corr.macs,
+            "pairs": [
+                {
+                    "test": p.test,
+                    "model": p.model,
+                    "mac": p.mac,
+                    "f_test": p.f_test,
+                    "f_model": p.f_model,
+                    "error": p.error,
+                }
+                for p in corr.pairs
+            ],
+            "auto_mac": corr.auto_mac,
+            "comac": corr.comac,
+            "full_pairs": [list(p) for p in pairs],
+            "residuals": residuals,
+            "updates": updates,
+        }
+    model = wrong.model(structure)
+    params = mu.parameters(3, [mu.Kind.MASS, mu.Kind.SPRING, mu.Kind.DAMPER])
+    return plain(
+        {
+            "filters": filters,
+            "us": us,
+            "ms": ms,
+            "ellipj": ellipj,
+            "ellipkm1": ellipkm1,
+            "structure": {"m": structure.masses, "k": structure.stiffness, "c": structure.damping},
+            "wrong": {"m": wrong.mass, "k": wrong.stiffness, "c": wrong.damping},
+            "hammer": hammer,
+            "tests": out_tests,
+            "sensitivity": mu.frequency_sensitivity(model, modal_analysis(model), params),
+            "pair_ties": [p.__dict__ for p in mu.pair(np.array([[0.9, 0.9], [0.9, 0.4]]), [1.0, 2.0], [1.5, 2.5])],
+        }
+    )
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -11590,6 +11755,7 @@ FIXTURES = {
     "rotor_measurements_problems": rotor_measurements_problems,
     "rotor_measurements_views": rotor_measurements_views,
     "rotor_measurements_fit_views": rotor_measurements_fit_views,
+    "model_updating": model_updating,
 }
 
 

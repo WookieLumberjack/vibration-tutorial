@@ -13,7 +13,9 @@
 //! The decompositions' signs and phases are faer's, not LAPACK's: a shape is compared once `real_shape` has turned
 //! its largest entry real and positive, and a pole doesn't depend on them.
 //!
-//! `hammer_modes`, the virtual modal test's chain (Model updating's measurement), is ported with Model updating.
+//! `hammer_modes` is the virtual modal test's chain run as a batch, Model updating's measurement: the blows on m1
+//! (`measurement::impact_blocks`), H1 under the force-exponential window, LSCF's stable poles picked automatically
+//! and LSFD's residues, the window's damping taken off.
 //!
 //! Working on it: `tests/oma.rs` (golden-checked against `tests/golden/oma.json`: the spectra, FDD's singular
 //! values and shapes, EFDD's modes, the kurtosis and SSI's poles, on records the Python wrote).
@@ -533,4 +535,54 @@ pub fn ssi_modes(ssi: &SsiStabilization, picked: &[(usize, usize)]) -> Vec<Ident
         .collect();
     out.sort_by(|a, b| a.fn_hz().total_cmp(&b.fn_hz()));
     out
+}
+
+pub const HAMMER_BLOCK: usize = 2048;
+pub const HAMMER_AVERAGES: usize = 5;
+pub const HAMMER_NOISE: f64 = 0.01; // the response's noise, of each channel's peak
+pub const HAMMER_ORDER: usize = 30;
+
+/// The virtual modal test's way to the modes (`hammer_modes`): blows on m1 at `fs`, the force and the displacements
+/// measured, H1 averaged under the force-exponential window, LSCF's stable poles picked automatically and LSFD's
+/// residues, the window's damping taken off. The modes by frequency, and the force window's time constant (s).
+/// `draws` gives each record's unit noise (`measurement::impact_draws`).
+pub fn hammer_modes(
+    system: &crate::chain::ChainSystem,
+    result: &crate::modal::ModalResult,
+    fs: f64,
+    draws: &mut dyn FnMut(usize, usize, usize) -> (Vec<f64>, Vec<Vec<f64>>),
+) -> crate::Result<(Vec<IdentifiedMode>, f64)> {
+    use crate::measurement::{
+        Estimator, ImpactTest, Processing, Response, Window, estimate_blocks, impact_blocks, to_receptance,
+    };
+    let linear = system.linear();
+    let test = ImpactTest {
+        fs,
+        block: HAMMER_BLOCK,
+        averages: HAMMER_AVERAGES,
+        input_dof: 0,
+        tip_width: 0.05,
+        force_level: 1.0,
+    };
+    let processing = Processing {
+        window: Window::ForceExponential,
+        exp_end: 0.05,
+        estimator: Estimator::H1,
+        force_noise: 0.0,
+        response_noise: HAMMER_NOISE,
+    };
+    let blocks = impact_blocks(&linear, result, &test, draws);
+    let est = estimate_blocks(&blocks, &test.settings(), &processing, Response::Displacement).expect("every block in");
+    let h = to_receptance(&est.freqs, &est.h, Response::Displacement);
+    let band = (0.0, test.band());
+    let stab = crate::identification::lscf(&est.freqs, &h, band, HAMMER_ORDER, true);
+    let poles: Vec<c64> = crate::identification::auto_select(&stab)
+        .into_iter()
+        .map(|(o, i)| stab.pole(o, i))
+        .collect();
+    let ident = crate::identification::lsfd(&est.freqs, &h, band, &poles, true);
+    let tau = processing.exp_tau(&test.settings());
+    let mut modes = ident.shifted(1.0 / tau).modes;
+    modes.sort_by(|a, b| a.fn_hz().total_cmp(&b.fn_hz()));
+    Ok((modes, tau))
 }

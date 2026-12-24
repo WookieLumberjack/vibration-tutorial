@@ -431,6 +431,81 @@ pub fn ellipk(m: f64) -> f64 {
     std::f64::consts::FRAC_PI_2 / a
 }
 
+/// K(1 − p), the complete elliptic integral of the first kind near m = 1 (`scipy.special.ellipkm1`): π/2 over the
+/// arithmetic–geometric mean of 1 and √p, which keeps a tiny p's digits that 1 − p would lose.
+pub fn ellipkm1(p: f64) -> f64 {
+    if p.is_nan() || p < 0.0 {
+        return f64::NAN;
+    }
+    if p == 0.0 {
+        return f64::INFINITY;
+    }
+    let (mut a, mut b) = (1.0f64, p.sqrt());
+    for _ in 0..64 {
+        if (a - b).abs() <= 1e-16 * a {
+            break;
+        }
+        (a, b) = (0.5 * (a + b), (a * b).sqrt());
+    }
+    std::f64::consts::FRAC_PI_2 / a
+}
+
+/// The Jacobian elliptic functions sn, cn, dn and the amplitude φ of u in the parameter m (`scipy.special.ellipj`,
+/// Cephes' `ellpj`): the descending arithmetic–geometric mean, then back by its recurrence; a series near m = 0
+/// and m = 1. NaN outside 0 ≤ m ≤ 1.
+pub fn ellipj(u: f64, m: f64) -> (f64, f64, f64, f64) {
+    const MACHEP: f64 = 1.110_223_024_625_156_5e-16;
+    if !(0.0..=1.0).contains(&m) {
+        return (f64::NAN, f64::NAN, f64::NAN, f64::NAN);
+    }
+    if m < 1e-9 {
+        let (t, b) = (u.sin(), u.cos());
+        let ai = 0.25 * m * (u - t * b);
+        return (t - ai * b, b + ai * t, 1.0 - 0.5 * m * t * t, u - ai);
+    }
+    if m >= 0.999_999_999_9 {
+        let mut ai = 0.25 * (1.0 - m);
+        let (b, t) = (u.cosh(), u.tanh());
+        let phi = 1.0 / b;
+        let twon = b * u.sinh();
+        let sn = t + ai * (twon - u) / (b * b);
+        let ph = 2.0 * u.exp().atan() - std::f64::consts::FRAC_PI_2 + ai * (twon - u) / b;
+        ai *= t * phi;
+        return (sn, phi - ai * (twon - u), phi + ai * (twon + u), ph);
+    }
+    let (mut a, mut c) = ([0.0f64; 9], [0.0f64; 9]);
+    a[0] = 1.0;
+    let mut b = (1.0 - m).sqrt();
+    c[0] = m.sqrt();
+    let mut twon = 1.0;
+    let mut i = 0;
+    while (c[i] / a[i]).abs() > MACHEP && i < 8 {
+        let ai = a[i];
+        i += 1;
+        c[i] = (ai - b) / 2.0;
+        let t = (ai * b).sqrt();
+        a[i] = (ai + b) / 2.0;
+        b = t;
+        twon *= 2.0;
+    }
+    let mut phi = twon * a[i] * u;
+    let mut last = phi;
+    while i > 0 {
+        let t = c[i] * phi.sin() / a[i];
+        last = phi;
+        phi = (t.asin() + phi) / 2.0;
+        i -= 1;
+    }
+    let (sn, cn) = (phi.sin(), phi.cos());
+    let fix = cn / (phi - last).cos();
+    let dn = if fix.abs() < 0.1 {
+        (1.0 - m * sn * sn).sqrt()
+    } else {
+        fix
+    };
+    (sn, cn, dn, phi)
+}
+
 /// The n-point Gauss–Legendre rule on [−1, 1], as `np.polynomial.legendre.leggauss(n)`: its nodes ascending and
 /// their weights (each node by Newton's method on Pₙ from Chebyshev's guess).
 pub fn leggauss(n: usize) -> (Vec<f64>, Vec<f64>) {

@@ -154,6 +154,7 @@ pub mod modal_coupling;
 pub mod modal_test_problems;
 pub mod modal_test_trials;
 pub mod modal_test_views;
+pub mod model_updating;
 pub mod mounts_problems;
 pub mod mounts_trials;
 pub mod mounts_views;
