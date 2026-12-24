@@ -490,6 +490,17 @@ def torsional_page() -> dict[str, Any]:
     }
 
 
+def diagnostics_page() -> dict[str, Any]:
+    from . import diagnostics_trials as dt
+
+    return {
+        "about": "Machinery diagnostics' Things to try and practice problems' names (course/diagnostics_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in dt.TRIALS],
+        "problems": [_problem(p) for p in dt.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "rotor_page.json": rotor_page,
@@ -515,6 +526,7 @@ PORTED = {
     "random_page.json": random_page,
     "gyroscope_page.json": gyroscope_page,
     "torsional_page.json": torsional_page,
+    "diagnostics_page.json": diagnostics_page,
 }  # the pages the port runs, by file
 
 

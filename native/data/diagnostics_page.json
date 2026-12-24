@@ -1,0 +1,355 @@
+{
+  "about": "Machinery diagnostics' Things to try and practice problems' names (course/diagnostics_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A healthy gearbox",
+      "note": "The shaft turns at 1797 rpm (29.95 Hz) and drives a 27-tooth pinion: the mesh is at 27 × 29.95 = 808.65 Hz, with harmonics at 1617 and 2426 Hz (Gear & bearing tab), the pinion's teeth meshing on the drawing. Beside them the shaft's 1X and 2X, its unbalance and misalignment through the casing's 40 Hz mode, and noise. Nothing stands above the floor round the mesh, and the record's kurtosis is 2.5, below a Gaussian's 3: a sum of steady sines is flatter-topped than noise. Change the speed and the lines move with it. Knock the casing: it rings at its 3 kHz resonance.",
+      "rpm": 1797.0,
+      "teeth": 27,
+      "gear": "NONE",
+      "bearing": "NONE",
+      "shaft": "NONE",
+      "noise": 0.2,
+      "run_to": 4200.0,
+      "run_s": 20.0,
+      "run": false,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 1,
+      "view": 0,
+      "playback": 3,
+      "predict": {
+        "prompt": "Run the healthy gearbox twice as fast, at 3594 rpm. Where is the mesh's line now?",
+        "choices": [
+          "At 1617 Hz",
+          "At 808.65 Hz still",
+          "At 404 Hz"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The mesh is a tooth meeting its mate: 27 a turn, so it moves with the speed, to 27 × 59.9 Hz.",
+          "Faster, the teeth meet more often, not less: 27 × 59.9 = 1617 Hz."
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "name": "An eccentric pinion",
+      "note": "The pinion runs out of true: once a turn the mesh grows and shrinks, and its phase swings, so lines appear at 808.65 ± 29.95 Hz (Round the mesh), 0.23 and 0.08 m/s² beside the mesh's 1.0. Amplitude and phase modulation together make the pair unequal. One pair of sidebands is a smooth, once-a-turn change. Switch the fault on as it runs: the spectrum starts again from the change.",
+      "rpm": 1797.0,
+      "teeth": 27,
+      "gear": "ECCENTRIC",
+      "bearing": "NONE",
+      "shaft": "NONE",
+      "noise": 0.2,
+      "run_to": 4200.0,
+      "run_s": 20.0,
+      "run": false,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 1,
+      "view": 1,
+      "playback": 3,
+      "predict": null
+    },
+    {
+      "name": "A cracked tooth",
+      "note": "One tooth is cracked: once a turn, for about one tooth's mesh, the mesh kicks. A short event once a turn has a long family of sidebands, all about 0.04 m/s², spaced by the shaft's 29.95 Hz. The cepstrum gathers the whole family into one peak at 1/29.95 Hz = 33.4 ms, 0.12 against 0.025 for the healthy gear.",
+      "rpm": 1797.0,
+      "teeth": 27,
+      "gear": "CRACK",
+      "bearing": "NONE",
+      "shaft": "NONE",
+      "noise": 0.2,
+      "run_to": 4200.0,
+      "run_s": 20.0,
+      "run": false,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 1,
+      "view": 2,
+      "playback": 3,
+      "predict": null
+    },
+    {
+      "name": "Outer race defect",
+      "note": "A spall on the bearing's outer race (a 6205: 9 balls), in a noisier machine (1 m/s² RMS): a ball strikes it at BPFO = 3.585 × the shaft's speed = 107.4 Hz, the spall flashing on the drawing, and each strike rings the casing's 3 kHz resonance. The plain spectrum reads 0.057 m/s² at 107 Hz, where its floor is 0.042: lost. The record's kurtosis is about 3, like noise, but the band round 3 kHz has 5.5, and its envelope's spectrum has 0.45 m/s² at BPFO, then 0.34 and 0.24 at its harmonics, ten times its floor. Drag the band off the resonance and the lines sink into the floor.",
+      "rpm": 1797.0,
+      "teeth": 27,
+      "gear": "NONE",
+      "bearing": "OUTER",
+      "shaft": "NONE",
+      "noise": 1.0,
+      "run_to": 4200.0,
+      "run_s": 20.0,
+      "run": false,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 1,
+      "view": 0,
+      "playback": 3,
+      "predict": {
+        "prompt": "The same spall with the shaft at 3000 rpm. Where is the envelope's first line now?",
+        "choices": [
+          "At 179 Hz",
+          "At 107.4 Hz still",
+          "At 3 kHz"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "BPFO is the balls passing a point on the race: 3.585 a turn of the shaft, so it moves with the speed, to 3.585 × 50 Hz.",
+          "The resonance is where the strikes ring, the envelope's carrier; its lines are at their rate, 3.585 × 50 Hz."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Inner race defect",
+      "note": "The defect on the inner race turns with the shaft, through the load zone at the bottom once a turn, so its strikes (at BPFI = 162.2 Hz) are hard, then soft: the envelope spectrum has BPFI with sidebands at ± 1X (0.16 and 0.13 m/s² beside 0.32), the mark of a defect that turns.",
+      "rpm": 1797.0,
+      "teeth": 27,
+      "gear": "NONE",
+      "bearing": "INNER",
+      "shaft": "NONE",
+      "noise": 1.0,
+      "run_to": 4200.0,
+      "run_s": 20.0,
+      "run": false,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 1,
+      "view": 0,
+      "playback": 3,
+      "predict": {
+        "prompt": "The spall on a ball instead, riding round with the cage. What spaces the sidebands round its line?",
+        "choices": [
+          "± FTF, the cage's speed",
+          "± 1X, the shaft's speed",
+          "Nothing: it has none"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "A ball's defect rides round with the cage, through the load zone once a turn of the cage: ± FTF, 11.9 Hz.",
+          "It passes through the load zone as the cage turns, so its strikes swell and fade at FTF."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "A run-up through a resonance",
+      "note": "The shaft runs up from 600 to 4200 rpm in 20 s, its unbalance (∝ speed²) and a misalignment (2X) driving the casing's 40 Hz mode (Run-up tab). Against frequency the orders fan out as rays and the mode is a band they light up as they cross it; against order they stand still. Tracked, the 1X peaks at 10.5 m/s² at 2445 rpm, close to the steady curve's 10.6 at 2407 rpm. The 2X peaks near 1250 rpm, half the speed, but at 0.65 m/s² against its steady 0.75: it sweeps through the mode twice as fast.",
+      "rpm": 600.0,
+      "teeth": 27,
+      "gear": "NONE",
+      "bearing": "NONE",
+      "shaft": "NONE",
+      "noise": 0.2,
+      "run_to": 4200.0,
+      "run_s": 20.0,
+      "run": true,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 0,
+      "view": 0,
+      "playback": 3,
+      "predict": {
+        "prompt": "Run it up five times faster, in 4 s. What does the tracked 1X's peak do?",
+        "choices": [
+          "It peaks lower and later",
+          "It peaks higher and earlier",
+          "It doesn't change"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "A fast run gives the response too few cycles to build up: it peaks lower, and late, as the build-up lags.",
+          "The 1X crosses the half-power band in about six of its cycles, too few to build up: lower and later."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A cracked shaft run up",
+      "note": "A crack 40 % deep at midspan breathes: the shaft's weight opens it as it turns to the bottom and shuts it at the top, so the shaft's stiffness changes twice a turn. Run up from 500 to 2000 rpm in 15 s (Shaft tab): the probes' 1X peaks at the critical, 1590 rpm, but the 2X peaks too, at about 800 rpm, half of it, and a smaller 3X at about 540 rpm, a third. A 2X at half the critical in a run-up points to a crack.",
+      "rpm": 500.0,
+      "teeth": 27,
+      "gear": "NONE",
+      "bearing": "NONE",
+      "shaft": "CRACK",
+      "noise": 0.2,
+      "run_to": 2000.0,
+      "run_s": 15.0,
+      "run": true,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 2,
+      "view": 0,
+      "playback": 3,
+      "predict": {
+        "prompt": "Run the shaft up the same way with no crack. What's left of the 2X peak at half the critical?",
+        "choices": [
+          "None: the 2X stays small",
+          "The same peak: the weight makes it",
+          "A larger one"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "The weight only sags the shaft; it is the crack's breathing, its stiffness changing twice a turn, that turns the sag into 2X.",
+          "Without the crack nothing changes twice a turn: the shaft sags steadily, and the 2X stays near nothing."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Newkirk, then Morton",
+      "note": "A ring round the disk, 15 µm wider than it, sits 10 µm below where the disk hangs, so the disk brushes its top as it whirls. At 1300 rpm, below the critical (1584 rpm), each brush heats the shaft on its high spot and bows it toward the rub: the bow rubs harder, and the 1X vector (Shaft tab) spirals out against the spin from 12 µm, faster and faster, until about 20 s in the protection trips at 0.5 mm: the Newkirk effect. Now pick Hot journal (Morton) and 1450 rpm: no rub at all, but the journal's oil film heats the side that passes the narrowest gap, and the bow spirals out the same way, from the bearing, more slowly: it trips about 37 s in.",
+      "rpm": 1300.0,
+      "teeth": 27,
+      "gear": "NONE",
+      "bearing": "NONE",
+      "shaft": "RUB",
+      "noise": 0.2,
+      "run_to": 4200.0,
+      "run_s": 20.0,
+      "run": false,
+      "low": 2550.0,
+      "high": 3450.0,
+      "resonance": 3000.0,
+      "mode": 40.0,
+      "tab": 2,
+      "view": 0,
+      "playback": 3,
+      "predict": {
+        "prompt": "The hot journal at 1100 rpm instead of 1450. What does the 1X vector do?",
+        "choices": [
+          "It settles",
+          "It spirals out more slowly",
+          "It spirals out faster"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "Slower, the film's bow feeds back too little to grow: the loop is stable below its onset (about 1300 rpm), and the vector settles near 11 µm.",
+          "Below its onset, about 1300 rpm, the bow's feedback is too weak to grow: it settles."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    }
+  ],
+  "problems": [
+    {
+      "key": "mesh",
+      "title": "The mesh frequency",
+      "hint": "See <a href=\"page:diagnostics_page#gears\">Gear-mesh sidebands</a>.",
+      "figure": ""
+    },
+    {
+      "key": "sideband",
+      "title": "A sideband",
+      "hint": "See <a href=\"page:diagnostics_page#gears\">Gear-mesh sidebands</a>.",
+      "figure": ""
+    },
+    {
+      "key": "bpfo",
+      "title": "BPFO",
+      "hint": "See <a href=\"page:diagnostics_page#envelope\">Bearings and the envelope</a>.",
+      "figure": ""
+    },
+    {
+      "key": "bpfi-sideband",
+      "title": "An inner race's sideband",
+      "hint": "See <a href=\"page:diagnostics_page#envelope\">Bearings and the envelope</a>.",
+      "figure": ""
+    },
+    {
+      "key": "quefrency",
+      "title": "The cepstrum's peak",
+      "hint": "See <a href=\"page:diagnostics_page#cepstrum\">The cepstrum</a>.",
+      "figure": ""
+    },
+    {
+      "key": "crossing",
+      "title": "An order meets a mode",
+      "hint": "See <a href=\"page:diagnostics_page#orders\">Run-ups and order tracking</a>.",
+      "figure": ""
+    },
+    {
+      "key": "envelope-shows",
+      "title": "Predict: where BPFO shows",
+      "hint": "See <a href=\"page:diagnostics_page#envelope\">Bearings and the envelope</a>.",
+      "figure": ""
+    },
+    {
+      "key": "inner-sidebands",
+      "title": "Predict: an inner race's sidebands",
+      "hint": "See <a href=\"page:diagnostics_page#envelope\">Bearings and the envelope</a>.",
+      "figure": ""
+    },
+    {
+      "key": "healthy-kurtosis",
+      "title": "Predict: a healthy kurtosis",
+      "hint": "See <a href=\"page:diagnostics_page#machines\">What a machine's vibration says</a>.",
+      "figure": ""
+    },
+    {
+      "key": "fast-run",
+      "title": "Predict: a fast run-up",
+      "hint": "See <a href=\"page:diagnostics_page#orders\">Run-ups and order tracking</a>.",
+      "figure": ""
+    },
+    {
+      "key": "band-spec",
+      "title": "Spec: the envelope's band",
+      "hint": "See <a href=\"page:diagnostics_page#envelope\">Bearings and the envelope</a>.",
+      "figure": ""
+    }
+  ]
+}
