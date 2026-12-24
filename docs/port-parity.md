@@ -1477,3 +1477,53 @@ plane, the MAC matrix and the stabilization diagram match pair by pair.
 - **An empty axis' prefix**: before the averages are in, pyqtgraph writes the empty MAC's axes with a ×0.001; the egui
   leaves them plain.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Operational modal analysis (`oma_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and five Things to try (A short record;
+Forces at m3 only; Colored forces; Noisy sensors; A machine running), on all 4 tabs, in Light, and in Dark for the
+first two. Past the names listed below, the texts match: the test's info and readout, the spectrum's note, the
+modes' note, each EFDD fit's note, SSI's note, every axis. The chain under test with its accelerometers and the
+ambient force's arrow on the picked mass, its free body (the ambient force and the machine's), the accelerations
+strip with each change marked and where the record starts, the singular values with each peak's bell filled and a
+machine's harmonic crossed out and labeled, the table of exact modes against EFDD's and SSI's, the bell and its
+autocorrelation with the decay fitted, and SSI's stabilization diagram match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The chain: Masses, Element, Its mass m, Its spring k, Its damper c; each changed as it runs (this page's chain only), the change marked and the record started again | the same (`LiveOma::set_system`) | ported |
+| A handle on each mass, spring and damper, dragged as it runs | the same (`chain_drawn::Grips`) | ported |
+| The test: Forces on, Spectrum (and its corner, low-passed), Machine on m1 (its frequency and force), the accelerometers (one at least), Record, Block, Sensor noise; the block and the noise reprocess the record | the same (`oma_trials::configure`) | ported |
+| Things to try: the combo, its note, ◂ ▸; a trial's machine worked out from the chain; predictions after play (400 s of run past a touch) | the same | ported |
+| Speed (playback), the clock, Record again, Fit now | the same | ported |
+| Paused: the strip scrubbed back, the chain drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Spectrum: s₁ and the smaller singular values as the blocks come in, each peak's bell filled, the harmonics crossed out with their kurtosis, the exact modes' lines; a click near a peak drops it, elsewhere adds the highest line there | the same (`oma_views::spectrum_view`, `OmaPage::click_spectrum`) | ported |
+| Modes: the exact modes against EFDD's and SSI's (harmonics and extras listed after), the note, EFDD of peak, its bell and autocorrelation with the decay fitted, the note | the same (`oma_views::modes_view`, `efdd_view`) | ported |
+| Stabilization: SSI's poles at each order by status, those used ringed, s₁ behind; a pole clicked used or dropped; Pick automatically (the peaks too) | the same (`oma_views::ssi_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened | the same | ported |
+| Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels ("Spectrum, The forces' spectrum"),
+  which a screen reader reads but the check doesn't; the egui names each box, so they show as egui only. The
+  accelerometers' boxes read m1 … m4 in the Python and "An accelerometer on m1" … in the egui.
+- **The plots' names and titles**: the Python names the strip once, as the page is built ("Time"); the egui names each
+  plot as it draws it. The strip's title and the exact modes' numbers on the spectrum are pyqtgraph items the check
+  doesn't read.
+- **The table's texts**: the Python's table isn't read by the check; the egui's is.
+- **The numbers the random draws move**: the ambient forces and the sensors' noise are random draws on both sides,
+  so the free body's sizes, the scale bar, the peaks found and each method's fₙ and ζ differ; with the app's draws
+  replayed in the Python, `tests/golden/oma_views.json` holds every panel to 1e-9 (1e-6 through an SVD or a fit).
+- **The log axes' ticks**: the spectrum's are egui's 1-2-5, the bell's each decade as 10ⁿ; pyqtgraph thins its
+  decades.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
