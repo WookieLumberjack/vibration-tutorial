@@ -16,10 +16,22 @@ const OVERLAP: f64 = 0.5;
 /// The oldest blocks are dropped past this.
 const MAX_BLOCKS: usize = 400;
 
-/// The discrete Fourier transform in place, a power of two long (NumPy's `fft`, unnormalized).
+/// The discrete Fourier transform in place (NumPy's `fft`, unnormalized): radix 2 a power of two long, directly
+/// otherwise (a ring's spectrum, cut short).
 pub fn fft(a: &mut [c64]) {
     let n = a.len();
-    assert!(n.is_power_of_two(), "a power of two");
+    if !n.is_power_of_two() {
+        let x = a.to_vec();
+        for (k, out) in a.iter_mut().enumerate() {
+            // The twiddle's angle reduced to a turn first: exact as k j grows.
+            *out = x
+                .iter()
+                .enumerate()
+                .map(|(j, v)| v * c64::from_polar(1.0, -2.0 * PI * ((k * j) % n) as f64 / n as f64))
+                .sum();
+        }
+        return;
+    }
     let mut j = 0;
     for i in 1..n {
         let mut bit = n >> 1;

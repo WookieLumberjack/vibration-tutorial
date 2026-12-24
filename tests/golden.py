@@ -39,6 +39,9 @@ The cases:
 - `rotor_live`: Rotor stability's live rotor (`_live_scripts`), run by a script of frames, taps, pushes, speeds
   and live changes through each of the simulator's paths (linear, an asymmetric shaft's split steps, a ring's rub,
   oil films' whole force): its record, its rings' decays, the trip and its waterfall's last blocks.
+- `jeffcott_live`: the Jeffcott rotor page's live rotor (`_jeffcott_live_scripts`): through the critical, taps at
+  speed and at rest, the long shaft with its mass, weights and the skew put on live, a push let go; its record,
+  each rotor's sweep (the tracker's 1X and 2X vectors and peaks, a revolution a point), the rings' peaks and decays.
 - `stability`: Rotor stability's state (each trial's and preset's rotor), and its views and session through
   scripted sessions (a trial loaded, taps, a box changed, a push, a preset changed, the speed, the trip and the
   restart), every panel at each checkpoint.
@@ -890,6 +893,94 @@ def rotor_live() -> dict:
         }
     return {
         "about": "Rotor stability's live rotor (view_models/live_rotor.py, core/rotor_simulator.py)",
+        "cases": cases,
+    }
+
+
+def _jeffcott_live_scripts() -> dict:
+    """The Jeffcott rotor page's runs: through the critical (the tracker's revolutions), the off-center disk tapped
+    at speed and the overhung one at rest (the rings' peaks, the tilt's too), the long shaft with its mass (its
+    modal coordinates, a full M⁻¹) and made massless as it runs, weights, plane weights and the skew put on live,
+    and a push let go."""
+    from vib_tutorial.core.rotor import PlaneWeight
+    from vib_tutorial.course import jeffcott_trials as jt
+
+    presets = {name: jt._preset(name).system for name in jt.PRESETS}
+    classic = presets[jt.CLASSIC]
+    weighted = classic.with_(
+        weights=(1e-5 * cmath.exp(1j),),
+        plane_weights=(PlaneWeight(0.1, 6e-6 * cmath.exp(-0.5j)),),
+        skew=math.radians(0.1),
+    )
+    return {
+        "through the critical": (classic, 2500.0, [180], 1000.0),
+        "off-center, tapped at speed": (presets[jt.OFF_CENTER], 3000.0, [70, ("tap",), 70], 3000.0),
+        "overhung, tapped at rest": (presets[jt.OVERHUNG], 0.0, [5, ("tap",), 65], 500.0),
+        "long shaft with its mass, tapped, made massless": (
+            presets[jt.LONG],
+            2000.0,
+            [40, ("tap",), 65, ("system", presets[jt.LONG].with_(density=0.0)), 30],
+            4000.0,
+        ),
+        "weights and skew put on live, a push let go": (
+            classic,
+            1200.0,
+            [60, ("system", weighted), 40, ("hand", 1.0 - 2.0j), 15, ("hand", 0j), 65],
+            2000.0,
+        ),
+    }
+
+
+def jeffcott_live() -> dict:
+    from vib_tutorial.view_models.live_rotor import LiveRotor
+
+    cases = {}
+    for name, (system, rpm, script, ramp) in _jeffcott_live_scripts().items():
+        live = LiveRotor(system, 0.0)
+        live.set_ramp(ramp)
+        live.set_speed(rpm)
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    live.advance(1 / 60)
+            elif step[0] == "tap":
+                live.tap()
+            elif step[0] == "hand":
+                live.hand(step[1])
+            elif step[0] == "system":
+                live.set_system(step[1])
+        n = live.record.size
+        every = 4 * EVERY
+        sweeps = []
+        for sw in live.sweeps:
+            w, v, peaks = sw.sweep.arrays()
+            sweeps.append(
+                {
+                    "stale": sw.stale,
+                    "rate": sw.sweep.rate,
+                    "speed": plain(w),
+                    "vectors": plain(v),
+                    "peaks": plain(peaks),
+                    "vectors2": plain(np.array(sw.sweep.vectors2).reshape(v.shape)),
+                }
+            )
+        steps = [s if isinstance(s, int) else [s[0], *(plain(x) for x in s[1:])] for s in script]
+        cases[name] = {
+            "inputs": {"system": plain(system), "rpm": rpm, "script": steps, "ramp": ramp},
+            "outputs": {
+                "every": every,
+                "t": plain(live.record.t[:n:every]),
+                "columns": plain(live.record.y[:n:every]),
+                "sweeps": sweeps,
+                "rings": plain(live.rings),
+                # at rest a ring's forward and backward whirl are one mode: which the decay measures is a tie
+                "decays": [plain(replace(d, hz=abs(d.hz)) if d.rpm == 0 else d) for d in live.decays],
+                "edits": plain(live.edits),
+            },
+        }
+    return {
+        "about": "the Jeffcott rotor page's live rotor (view_models/live_rotor.py, core/rotor_simulator.py, "
+        "core/rotor_sweep.py's RevolutionTracker)",
         "cases": cases,
     }
 
@@ -8206,6 +8297,7 @@ FIXTURES = {
     "rotor_model": rotor_model,
     "rotor_live": rotor_live,
     "jeffcott_model": jeffcott_model,
+    "jeffcott_live": jeffcott_live,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,

@@ -514,10 +514,10 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   without cracks, magnets or the bow, a shaft with mass reduced to its fixed-interface modes: `rotor_system`, its
   oil films `fluid_bearing`), its whirl modes, Campbell diagram, steady 1X response, onset and presets
   (`rotor_modes.py`, `rotor_stability.py`, `rotor_presets.py`: `rotor_modes`), its stations' 1X vectors and the
-  probes' phase (`rotor_sweep.py` without the tracker or the staged runs: `rotor_sweep`), balancing's influence
+  probes' phase and the 1X tracker (`rotor_sweep.py` without the staged runs: `rotor_sweep`), balancing's influence
   coefficients (`rotor_balance.py` without the steady measurement: `rotor_balance`), its time response
-  (`rotor_simulator.py` on a massless shaft: `rotor_simulator`, on the kernels' rub and film steps), the live rotor (`view_models/live_rotor.py` without the 1X tracker or the rings'
-  peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), Rotor stability's state, views and session
+  (`rotor_simulator.py`: `rotor_simulator`, on the kernels' rub and film steps), the live rotor
+  (`view_models/live_rotor.py`, its sweeps and the rings' peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), Rotor stability's state, views and session
   (`course/stability_trials.py`, `view_models/stability.py`, `stability_session.py`, and what it shares from
   `view_models/jeffcott.py`: `jeffcott`), the asymmetric shaft's rotating frame (its state matrix, growth rate
   and onset), and Pendulums' pendulum (`core/pendulum.py` without `swing`, the elliptic period or the period

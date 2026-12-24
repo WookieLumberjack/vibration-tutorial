@@ -1,14 +1,14 @@
-//! The Jeffcott rotor live, `view_models/live_rotor.py`'s `LiveRotor` as Rotor stability runs it: spun up, held
-//! at a speed, pushed and tapped by hand, changed as it runs, its whirl's spectra fed to a waterfall and the run
-//! tripped once the disk whirls past a limit.
+//! The Jeffcott rotor live, `view_models/live_rotor.py`'s `LiveRotor`: spun up, held at a speed, pushed and
+//! tapped by hand, weighted and changed as it runs; for Rotor stability, its whirl's spectra fed to a waterfall and
+//! the run tripped once the disk whirls past a limit.
 //!
 //! `advance` steps the simulator and keeps a row every `RECORD_DT` (`COLUMNS`: the speed and the mark's angle,
 //! the shaft's center at bearing A, the disk, midspan and bearing B about where gravity holds it, the disk's
-//! slopes, and the forces on the disk cut free, `DISK_FORCES`). Each tap or let-go rings: over `RING_TIME` its
-//! least damped whirl's decay is measured (`ring_decay`, the matrix pencil), a point on the Stability tab.
-//!
-//! Not ported, as Rotor stability doesn't show them: the 1X tracker's sweeps (only whether each rotor since
-//! changed is stale is kept, for the decays) and the ring's spectral peaks (the Jeffcott page's Campbell points).
+//! slopes, and the forces on the disk cut free, `DISK_FORCES`). `sweeps` holds the run's 1X vectors, a revolution
+//! a point (`RevolutionTracker`), one `Sweep` for each rotor the run has had, stale once it's changed: the Jeffcott
+//! page's Bode and polar points. Each tap or let-go rings: over `RING_TIME` its full spectrum's peaks, the disk's
+//! whirl's and its tilt's, land on the Campbell diagram (`rings`, `ring_peaks`), and its least damped whirl's decay
+//! is measured (`ring_decay`, the matrix pencil), a point on Rotor stability's Stability tab.
 
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -19,14 +19,25 @@ use faer::{Mat, c64};
 use crate::Result;
 use crate::numeric::gradient;
 use crate::rotor_simulator::{RPM, RotorSamples, RotorSimulator};
-use crate::rotor_system::{N_DOF, RotorSystem, XD, YD};
-use crate::rotor_waterfall::{Waterfall, interp};
+use crate::rotor_sweep::{RevolutionTracker, TrackedSweep, station_positions};
+use crate::rotor_system::{RotorSystem, XD, YD, plane_part};
+use crate::rotor_waterfall::{Waterfall, interp, whirl_spectrum};
 
 /// s a row.
 pub const RECORD_DT: f64 = 5e-4;
 /// s a ring is measured over.
 pub const RING_TIME: f64 = 1.0;
+/// s: and over its first part, for the well damped modes.
+const SHORT_RING: f64 = 0.25;
 const RING_DRIFT: f64 = 0.03;
+/// The most peaks a ring lands.
+const RING_PEAKS: usize = 4;
+/// A peak under this share of the ring's largest isn't landed.
+const RING_FLOOR: f64 = 0.1;
+/// Nor on its tilt, where the bouncing modes tilt the disk too, and more.
+const TILT_FLOOR: f64 = 0.005;
+/// Samples the ring's spectrum is taken over (resampled evenly).
+const RING_POINTS: usize = 4096;
 /// N·s: a tap on the disk, downward.
 pub const TAP_IMPULSE: f64 = 5e-3;
 /// N·m·s on θx + iθy: and on its face, tilting it.
@@ -82,12 +93,31 @@ pub struct DecayPoint {
     pub rotor: usize,
 }
 
+/// A peak a ring landed (`RingPoint`): the speed it rang at (rpm), its frequency (Hz, + forward, − backward) and
+/// its height on the ring's full spectrum, as a share of its largest.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RingPoint {
+    pub rpm: f64,
+    pub hz: f64,
+    pub size: f64,
+}
+
+/// The 1X vectors measured on one rotor (`Sweep`), and whether that rotor has since been changed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sweep {
+    pub sweep: TrackedSweep,
+    pub stale: bool,
+}
+
 #[derive(Debug, Clone)]
 struct Ring {
     t0: f64,
     rpm: f64,
     t: Vec<f64>,
+    /// The disk's vibration, x + iy.
     z: Vec<c64>,
+    /// Its slopes, θx + iθy.
+    tilt: Vec<c64>,
     phase: Vec<f64>,
 }
 
@@ -125,14 +155,16 @@ pub struct LiveRotor {
     pub changed_at: f64,
     pub edits: Vec<f64>,
     pub sim: RotorSimulator,
-    /// Each rotor the run has had: whether it has since been changed (its decays stale).
-    pub sweeps: Vec<bool>,
+    /// Each rotor the run has had: its 1X vectors, and whether it has since been changed.
+    pub sweeps: Vec<Sweep>,
+    pub rings: Vec<RingPoint>,
     pub decays: Vec<DecayPoint>,
     pub waterfall: Option<Waterfall>,
     /// m: the disk's whirl past which the run trips.
     pub trip: Option<f64>,
     pub tripped: bool,
     ring: Option<Ring>,
+    tracker: RevolutionTracker,
     next_row: f64,
     sags: HashMap<i64, Vec<f64>>,
 }
@@ -145,11 +177,13 @@ impl LiveRotor {
             edits: Vec::new(),
             sim: RotorSimulator::new(system.clone())?,
             sweeps: Vec::new(),
+            rings: Vec::new(),
             decays: Vec::new(),
             waterfall: None,
             trip: None,
             tripped: false,
             ring: None,
+            tracker: RevolutionTracker::default(),
             next_row: 0.0,
             sags: HashMap::new(),
         };
@@ -203,7 +237,7 @@ impl LiveRotor {
         self.mark();
     }
 
-    /// From rest, heading for `rpm`: the clock, the record and the rings start again.
+    /// From rest, heading for `rpm`: the clock, the record, the sweeps and the rings start again.
     pub fn start(&mut self, system: RotorSystem, rpm: f64) -> Result<()> {
         let accel = self.sim.accel;
         self.sim = RotorSimulator::new(system)?;
@@ -213,6 +247,7 @@ impl LiveRotor {
         self.changed_at = 0.0;
         self.edits.clear();
         self.sweeps.clear();
+        self.rings.clear();
         self.decays.clear();
         self.tripped = false;
         if let Some(w) = self.waterfall.as_mut() {
@@ -221,27 +256,44 @@ impl LiveRotor {
         self.ring = None;
         self.next_row = 0.0;
         self.sags.clear();
-        self.sweeps.push(false);
+        self.new_sweep();
         Ok(())
     }
 
-    /// A live change: the motion carries on (a heavier disk keeps its momentum), the change marked.
+    /// A new sweep for the rotor as it now is, tracked from here.
+    fn new_sweep(&mut self) {
+        self.sweeps.push(Sweep {
+            sweep: TrackedSweep::new(self.sim.accel * RPM, true),
+            stale: false,
+        });
+        self.tracker = RevolutionTracker::default();
+    }
+
+    /// The old rotors' sweeps gone, a new one begun.
+    pub fn clear_sweeps(&mut self) {
+        self.sweeps.clear();
+        self.new_sweep();
+    }
+
+    /// A live change: the motion carries on (a heavier disk keeps its momentum), the change marked; the old
+    /// rotor's sweeps go stale.
     pub fn set_system(&mut self, system: RotorSystem) -> Result<()> {
         if system == self.sim.system {
             return Ok(());
         }
-        let old = self.sim.system.disc_mass;
+        let (old, n_old) = (self.sim.system.disc_mass, self.sim.n_dof());
         let new = system.disc_mass;
         self.sim.set_system(system)?;
-        if new != old {
+        let n = self.sim.n_dof();
+        if new != old && n == n_old {
             for d in [XD, YD] {
-                self.sim.state[N_DOF + d] *= old / new;
+                self.sim.state[n + d] *= old / new;
             }
         }
         self.sags.clear();
         self.mark_change();
-        self.sweeps.iter_mut().for_each(|s| *s = true);
-        self.sweeps.push(false);
+        self.sweeps.iter_mut().for_each(|s| s.stale = true);
+        self.new_sweep();
         self.ring = None;
         Ok(())
     }
@@ -280,6 +332,7 @@ impl LiveRotor {
     }
 
     pub fn clear_rings(&mut self) {
+        self.rings.clear();
         self.decays.clear();
     }
 
@@ -294,6 +347,7 @@ impl LiveRotor {
             rpm: self.rpm(),
             t: Vec::new(),
             z: Vec::new(),
+            tilt: Vec::new(),
             phase: Vec::new(),
         });
     }
@@ -328,7 +382,7 @@ impl LiveRotor {
     }
 
     /// q less where gravity holds the rotor at each step's speed (`rotor_sweep.vibration`).
-    fn vibration(&mut self, q: &[[f64; N_DOF]], omega: &[f64]) -> Result<Vec<[f64; N_DOF]>> {
+    fn vibration(&mut self, q: &[Vec<f64>], omega: &[f64]) -> Result<Vec<Vec<f64>>> {
         let system = self.sim.system.clone();
         if system.gravity == 0.0 {
             return Ok(q.to_vec());
@@ -336,17 +390,24 @@ impl LiveRotor {
         let (lo, hi) = omega
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), w| (a.min(*w), b.max(*w)));
-        let less = |q: &[f64; N_DOF], s: &[f64]| -> [f64; N_DOF] { std::array::from_fn(|i| q[i] - s[i]) };
+        let less = |q: &[f64], s: &[f64]| -> Vec<f64> { q.iter().zip(s).map(|(a, b)| a - b).collect() };
         if system.periodic() && omega.len() > 1 && hi > lo {
             let first = (lo / SAG_NODE).floor() as i64;
             let last = (hi / SAG_NODE).ceil() as i64;
             let grid: Vec<f64> = (first..=last).map(|k| SAG_NODE * k as f64).collect();
             let sags: Vec<Vec<f64>> = grid.iter().map(|&w| self.sag(w)).collect::<Result<_>>()?;
-            let cols: Vec<Vec<f64>> = (0..N_DOF).map(|i| sags.iter().map(|s| s[i]).collect()).collect();
+            let cols: Vec<Vec<f64>> = (0..sags[0].len())
+                .map(|i| sags.iter().map(|s| s[i]).collect())
+                .collect();
             return Ok(q
                 .iter()
                 .zip(omega)
-                .map(|(q, &w)| std::array::from_fn(|i| q[i] - interp(w, &grid, &cols[i])))
+                .map(|(q, &w)| {
+                    q.iter()
+                        .enumerate()
+                        .map(|(i, v)| v - interp(w, &grid, &cols[i]))
+                        .collect()
+                })
                 .collect());
         }
         if system.periodic() && !omega.is_empty() {
@@ -366,25 +427,32 @@ impl LiveRotor {
     fn take(&mut self, s: &RotorSamples) -> Result<()> {
         let system = self.sim.system.clone();
         let vib = self.vibration(&s.q, &s.omega)?;
-        let z_m = [0.0, system.a(), 0.5 * system.length, system.length];
-        let shape = system.shape_matrix(&z_m);
+        let shape = system.shape_matrix(&station_positions(&system));
         let xy: Vec<[f64; 8]> = vib
             .iter()
             .map(|q| {
+                let (x, y) = (plane_part(q, 0), plane_part(q, 1));
                 let mut out = [0.0; 8];
                 for (st, row) in shape.iter().enumerate() {
-                    out[2 * st] = (0..4).map(|j| row[j] * q[j]).sum();
-                    out[2 * st + 1] = (0..4).map(|j| row[j] * q[4 + j]).sum();
+                    out[2 * st] = row.iter().zip(&x).map(|(a, b)| a * b).sum();
+                    out[2 * st + 1] = row.iter().zip(&y).map(|(a, b)| a * b).sum();
                 }
                 out
             })
             .collect();
+        let stations: Vec<Vec<[f64; 2]>> = xy
+            .iter()
+            .map(|p| (0..4).map(|k| [p[2 * k], p[2 * k + 1]]).collect())
+            .collect();
+        let sweep = &mut self.sweeps.last_mut().expect("a sweep from the start").sweep;
+        self.tracker.feed(sweep, &s.phase, &s.omega, &stations);
         let z: Vec<c64> = xy.iter().map(|p| c64::new(p[2], p[3])).collect();
         if let Some(w) = self.waterfall.as_mut() {
             w.feed(&s.t, &z, &s.omega);
         }
         if self.ring.is_some() {
-            self.feed_ring(s, &z);
+            let tilt: Vec<c64> = vib.iter().map(|q| c64::new(q[XD + 1], q[YD + 1])).collect();
+            self.feed_ring(s, &z, &tilt);
         }
         let mut k = self.rows(&s.t);
         if let Some(trip) = self.trip
@@ -419,16 +487,17 @@ impl LiveRotor {
 
     fn table(&mut self, s: &RotorSamples, k: &[usize], xy: &[[f64; 8]]) -> Vec<Row> {
         let n = s.t.len();
-        let (qdot, alpha): (Vec<[f64; N_DOF]>, Vec<f64>) = if n > 1 {
-            let cols: Vec<Vec<f64>> = (0..N_DOF)
+        let nd = self.sim.n_dof();
+        let (qdot, alpha): (Vec<Vec<f64>>, Vec<f64>) = if n > 1 {
+            let cols: Vec<Vec<f64>> = (0..nd)
                 .map(|i| gradient(&s.q.iter().map(|q| q[i]).collect::<Vec<_>>(), &s.t))
                 .collect();
             (
-                (0..n).map(|r| std::array::from_fn(|i| cols[i][r])).collect(),
+                (0..n).map(|r| (0..nd).map(|i| cols[i][r]).collect()).collect(),
                 gradient(&s.omega, &s.t),
             )
         } else {
-            (vec![std::array::from_fn(|i| self.sim.qdot()[i])], vec![0.0])
+            (vec![self.sim.qdot().to_vec()], vec![0.0])
         };
         let pick = |v: &[f64]| k.iter().map(|&i| v[i]).collect::<Vec<_>>();
         let (phase, omega, al) = (
@@ -436,8 +505,8 @@ impl LiveRotor {
             pick(&s.omega),
             k.iter().map(|&i| alpha[i]).collect::<Vec<_>>(),
         );
-        let q: Vec<[f64; N_DOF]> = k.iter().map(|&i| s.q[i]).collect();
-        let qd: Vec<[f64; N_DOF]> = k.iter().map(|&i| qdot[i]).collect();
+        let q: Vec<Vec<f64>> = k.iter().map(|&i| s.q[i].clone()).collect();
+        let qd: Vec<Vec<f64>> = k.iter().map(|&i| qdot[i].clone()).collect();
         let rub: Option<Vec<[f64; 4]>> = s.rub.as_ref().map(|r| k.iter().map(|&i| r[i]).collect());
         let f = disk_forces(&mut self.sim, &q, &qd, &phase, &omega, &al, rub.as_deref());
         k.iter()
@@ -458,7 +527,7 @@ impl LiveRotor {
             .collect()
     }
 
-    fn feed_ring(&mut self, s: &RotorSamples, z: &[c64]) {
+    fn feed_ring(&mut self, s: &RotorSamples, z: &[c64], tilt: &[c64]) {
         let (rpm, now) = (self.rpm(), self.t());
         let ring = self.ring.as_mut().expect("ringing");
         if ring.rpm > 0.0 && (rpm - ring.rpm).abs() > RING_DRIFT * ring.rpm {
@@ -467,18 +536,42 @@ impl LiveRotor {
         }
         ring.t.extend(&s.t);
         ring.z.extend(z);
+        ring.tilt.extend(tilt);
         ring.phase.extend(&s.phase);
         if now - ring.t0 >= RING_TIME {
             let _ = self.end_ring();
         }
     }
 
-    /// The ring is over (its time is up, or the run tripped): land its decay.
+    /// The ring is over (its time is up, or the run tripped): land its peaks and its decay.
     fn end_ring(&mut self) -> Result<()> {
         let Some(ring) = self.ring.take() else { return Ok(()) };
         if ring.t.is_empty() {
             return Ok(());
         }
+        // A well damped mode has died away long before the ring's end: its first part too, on the tilt.
+        let short = ring.t.partition_point(|&t| t <= ring.t[0] + SHORT_RING);
+        let parts = [
+            ring_peaks(ring.rpm, &ring.t, &ring.z, &ring.phase, RING_FLOOR),
+            ring_peaks(ring.rpm, &ring.t, &ring.tilt, &ring.phase, TILT_FLOOR),
+            ring_peaks(
+                ring.rpm,
+                &ring.t[..short],
+                &ring.tilt[..short],
+                &ring.phase[..short],
+                TILT_FLOOR,
+            ),
+        ];
+        let mut found: Vec<RingPoint> = Vec::new();
+        for part in parts {
+            let before = found.len();
+            for p in part {
+                if found[..before].iter().all(|q| (p.hz - q.hz).abs() > 3.0 / SHORT_RING) {
+                    found.push(p);
+                }
+            }
+        }
+        self.rings.extend(found);
         if let Some(mut d) = ring_decay(ring.rpm, &ring.t, &ring.z, &ring.phase)? {
             d.rotor = self.sweeps.len() - 1;
             self.decays.push(d);
@@ -491,8 +584,8 @@ impl LiveRotor {
 /// the cross-coupled push, the damping, a ring's, gravity, the hand's, and their sum, m a.
 pub fn disk_forces(
     sim: &mut RotorSimulator,
-    q: &[[f64; N_DOF]],
-    qdot: &[[f64; N_DOF]],
+    q: &[Vec<f64>],
+    qdot: &[Vec<f64>],
     phase: &[f64],
     omega: &[f64],
     alpha: &[f64],
@@ -506,7 +599,11 @@ pub fn disk_forces(
     };
     let g = s.gravity_load(w);
     let grav = c64::new(g[XD], g[YD]);
-    let hand = sim.hand;
+    let hand = if sim.hand_at == XD {
+        sim.hand
+    } else {
+        c64::new(0.0, 0.0)
+    };
     let k = s.stiffness(w);
     let skew = |i: usize, j: usize| 0.5 * (k[(i, j)] - k[(j, i)]);
     let (_, c0, gm, _) = s.matrices();
@@ -516,8 +613,8 @@ pub fn disk_forces(
         .map(|r| {
             let every = sim.force(phase[r], omega[r], alpha[r], w);
             let unb = s.mass_unbalance() * c64::new(omega[r] * omega[r], -alpha[r]) * c64::from_polar(1.0, phase[r]);
-            let dot = |row: usize, m: &dyn Fn(usize, usize) -> f64, v: &[f64; N_DOF]| -> f64 {
-                (0..N_DOF).map(|j| m(row, j) * v[j]).sum()
+            let dot = |row: usize, m: &dyn Fn(usize, usize) -> f64, v: &[f64]| -> f64 {
+                v.iter().enumerate().map(|(j, x)| m(row, j) * x).sum()
             };
             let cross = c64::new(-dot(XD, &skew, &q[r]), -dot(YD, &skew, &q[r]));
             let kt = if s.periodic() {
@@ -540,7 +637,9 @@ pub fn disk_forces(
         .collect()
 }
 
-/// z less its steady part, a constant and 1X forward and backward, by least squares (`_without_1x`).
+/// z less its steady part, a constant and 1X forward and backward, by least squares (`_without_1x`): z less its
+/// projection on the basis's span, which every least-squares fit leaves. At rest the three are one column (φ
+/// constant): the span's rank is NumPy's `lstsq`'s, the singular values above max(n, 3) ε of the largest.
 fn without_1x(z: &[c64], phase: &[f64]) -> Vec<c64> {
     let n = z.len();
     let basis = Mat::<c64>::from_fn(n, 3, |i, j| match j {
@@ -548,11 +647,22 @@ fn without_1x(z: &[c64], phase: &[f64]) -> Vec<c64> {
         1 => c64::from_polar(1.0, phase[i]),
         _ => c64::from_polar(1.0, -phase[i]),
     });
-    let rhs = Mat::<c64>::from_fn(n, 1, |i, _| z[i]);
-    let fit = basis.qr().solve_lstsq(&rhs);
-    (0..n)
-        .map(|i| z[i] - (0..3).map(|j| basis[(i, j)] * fit[(j, 0)]).sum::<c64>())
-        .collect()
+    let Ok(svd) = basis.thin_svd() else {
+        return z.to_vec();
+    };
+    let sv: Vec<f64> = (0..svd.S().dim()).map(|i| svd.S()[i].re).collect();
+    let top = sv.iter().copied().fold(0.0, f64::max);
+    let u = svd.U();
+    let mut rest = z.to_vec();
+    for (k, _) in sv
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| **s > top * n.max(3) as f64 * f64::EPSILON)
+    {
+        let along: c64 = (0..n).map(|i| u[(i, k)].conj() * z[i]).sum();
+        rest.iter_mut().enumerate().for_each(|(i, r)| *r -= u[(i, k)] * along);
+    }
+    rest
 }
 
 /// The poles s (1/s) of the damped complex exponentials in z, evenly sampled at dt, and their amplitudes: the
@@ -618,4 +728,56 @@ pub fn ring_decay(rpm: f64, t: &[f64], z: &[c64], phase: &[f64]) -> Result<Optio
         zeta: zeta(i),
         rotor: 0,
     }))
+}
+
+/// The whirl frequencies a ring rang at (`ring_peaks`): the disk's whirl z = x + iy (or its tilt), its steady 1X
+/// taken out, resampled evenly, its full spectrum's peaks (forward +, backward −), the largest `RING_PEAKS` above
+/// `floor` of the largest, each refined between its bins.
+pub fn ring_peaks(rpm: f64, t: &[f64], z: &[c64], phase: &[f64], floor: f64) -> Vec<RingPoint> {
+    if t.len() < 64 || t[t.len() - 1] <= t[0] {
+        return Vec::new();
+    }
+    let rest = without_1x(z, phase);
+    let (re, im): (Vec<f64>, Vec<f64>) = rest.iter().map(|c| (c.re, c.im)).unzip();
+    let n = RING_POINTS.min(t.len());
+    let (t0, t1) = (t[0], t[t.len() - 1]);
+    let step = (t1 - t0) / (n - 1) as f64;
+    let even: Vec<f64> = (0..n)
+        .map(|i| if i == n - 1 { t1 } else { i as f64 * step + t0 })
+        .collect();
+    let zs: Vec<c64> = even
+        .iter()
+        .map(|&x| c64::new(interp(x, t, &re), interp(x, t, &im)))
+        .collect();
+    let (f, a) = whirl_spectrum(&zs, even[1] - even[0]);
+    let df = f[1] - f[0];
+    let one_x = rpm / 60.0;
+    // The 1X's leftover too.
+    let clear = |i: usize| f[i].abs() > 2.0 * df && (f[i].abs() - one_x).abs() > 3.0 * df;
+    let mut top: Vec<usize> = (1..a.len() - 1)
+        .filter(|&i| a[i] > a[i - 1] && a[i] >= a[i + 1] && clear(i))
+        .collect();
+    if top.is_empty() {
+        return Vec::new();
+    }
+    let big = top.iter().map(|&i| a[i]).fold(0.0, f64::max);
+    top.retain(|&i| a[i] >= floor * big);
+    // np.argsort (stable, ascending), reversed: the largest first, of equals the later first.
+    top.sort_by(|&p, &q| a[p].total_cmp(&a[q]));
+    top.reverse();
+    top.truncate(RING_PEAKS);
+    let first = a[top[0]];
+    top.iter()
+        .map(|&i| {
+            let ln = |k: usize| (a[k] + 1e-300).ln();
+            let (lo, mid, hi) = (ln(i - 1), ln(i), ln(i + 1));
+            let bend = lo - 2.0 * mid + hi;
+            let shift = if bend < 0.0 { 0.5 * (lo - hi) / bend } else { 0.0 };
+            RingPoint {
+                rpm,
+                hz: f[i] + shift * df,
+                size: a[i] / first,
+            }
+        })
+        .collect()
 }

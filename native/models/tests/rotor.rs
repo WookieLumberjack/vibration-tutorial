@@ -442,7 +442,8 @@ fn the_live_runs_are_the_pythons() {
             .iter()
             .map(|v| v.as_bool().unwrap())
             .collect();
-        assert_eq!(live.sweeps, stale, "{name}: stale");
+        let found: Vec<bool> = live.sweeps.iter().map(|s| s.stale).collect();
+        assert_eq!(found, stale, "{name}: stale");
         close(&live.edits, &flat(&out["edits"]), &format!("{name}: edits"));
         let wf = live.waterfall.as_ref().unwrap();
         close(
@@ -1032,4 +1033,113 @@ fn balancing_is_the_pythons() {
     // A second probe on the same plane can't tell two planes apart.
     let same = Mat::from_fn(2, 2, |i, _| alpha[(i, 0)]);
     assert!(corrections(&found[..2], &same, c64::new(0.0, 0.0)).is_err());
+}
+
+/// Each of the Jeffcott page's live runs, run by its script as the Python ran it (`jeffcott_live`).
+fn jeffcott_run(inputs: &Value) -> vib_models::live_rotor::LiveRotor {
+    use vib_models::live_rotor::LiveRotor;
+    let mut live = LiveRotor::new(system(&inputs["system"]), 0.0).unwrap();
+    live.set_ramp(number(&inputs["ramp"]));
+    live.set_speed(number(&inputs["rpm"]));
+    for step in inputs["script"].as_array().unwrap() {
+        if let Some(frames) = step.as_u64() {
+            for _ in 0..frames {
+                live.advance(1.0 / 60.0).unwrap();
+            }
+            continue;
+        }
+        match step[0].as_str().unwrap() {
+            "tap" => live.tap(),
+            "hand" => live.hand(complex(&step[1])),
+            "system" => live.set_system(system(&step[1])).unwrap(),
+            other => panic!("a step {other}"),
+        }
+    }
+    live
+}
+
+#[test]
+fn the_jeffcott_live_runs_are_the_pythons() {
+    use vib_models::live_rotor::N_COLUMNS;
+    let cases = fixture("jeffcott_live")["cases"].as_object().unwrap().clone();
+    for (name, c) in cases {
+        let live = jeffcott_run(&c["inputs"]);
+        let out = &c["outputs"];
+        let every = out["every"].as_u64().unwrap() as usize;
+        let t: Vec<f64> = live.record.t.iter().step_by(every).copied().collect();
+        close(&t, &flat(&out["t"]), &format!("{name}: t"));
+        let want = out["columns"].as_array().unwrap();
+        // each column to its group's scale: the speed, the mark's angle, the stations and slopes, the forces
+        let group = |c: usize| match c {
+            0 | 1 => c..c + 1,
+            2..12 => 2..12,
+            _ => 12..N_COLUMNS,
+        };
+        for col in 0..N_COLUMNS {
+            let scale = want
+                .iter()
+                .flat_map(|r| group(col).map(move |g| number(&r[g]).abs()))
+                .fold(0.0_f64, f64::max);
+            let found: Vec<f64> = live.record.rows.iter().step_by(every).map(|r| r[col]).collect();
+            let mut kept: Vec<f64> = want.iter().map(|r| number(&r[col])).collect();
+            if col == 1 {
+                let tau = 2.0 * std::f64::consts::PI;
+                for (k, f) in kept.iter_mut().zip(&found) {
+                    *k = f + ((*k - f + 0.5 * tau).rem_euclid(tau) - 0.5 * tau);
+                }
+            }
+            close_to(&found, &kept, scale, &format!("{name}: column {col}"));
+        }
+        close(&live.edits, &flat(&out["edits"]), &format!("{name}: edits"));
+        let sweeps = out["sweeps"].as_array().unwrap();
+        assert_eq!(live.sweeps.len(), sweeps.len(), "{name}: sweeps");
+        for (k, (s, w)) in live.sweeps.iter().zip(sweeps).enumerate() {
+            let what = format!("{name}: sweep {k}");
+            assert_eq!(s.stale, w["stale"].as_bool().unwrap(), "{what}: stale");
+            close(&[s.sweep.rate], &[number(&w["rate"])], &format!("{what}: rate"));
+            close(&s.sweep.speed, &flat(&w["speed"]), &format!("{what}: speed"));
+            let parts = |v: &[Vec<[c64; 2]>]| -> Vec<c64> { v.iter().flatten().flatten().copied().collect() };
+            for (field, found) in [("vectors", &s.sweep.vectors), ("vectors2", &s.sweep.vectors2)] {
+                let found = parts(found);
+                if found.is_empty() {
+                    assert!(flat(&w[field]).is_empty(), "{what}: {field}");
+                    continue;
+                }
+                close_c(&found, &w[field], &format!("{what}: {field}"));
+            }
+            let peaks: Vec<f64> = s.sweep.peaks.iter().flatten().flatten().copied().collect();
+            close(&peaks, &flat(&w["peaks"]), &format!("{what}: peaks"));
+        }
+        // the rings' peaks by frequency: a forward and a backward whirl of one height (at rest) come in either order
+        let mut found: Vec<[f64; 3]> = live.rings.iter().map(|r| [r.rpm, r.hz, r.size]).collect();
+        let mut kept: Vec<[f64; 3]> = out["rings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| [number(&r["rpm"]), number(&r["hz"]), number(&r["size"])])
+            .collect();
+        found.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        kept.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        close(&found.concat(), &kept.concat(), &format!("{name}: rings"));
+        let decays: Vec<[f64; 4]> = live
+            .decays
+            .iter()
+            // at rest the forward and backward whirl are one mode: either may be the one measured
+            .map(|d| {
+                [
+                    d.rpm,
+                    if d.rpm == 0.0 { d.hz.abs() } else { d.hz },
+                    d.zeta,
+                    d.rotor as f64,
+                ]
+            })
+            .collect();
+        let kept: Vec<f64> = out["decays"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|d| [&d["rpm"], &d["hz"], &d["zeta"], &d["rotor"]].map(number))
+            .collect();
+        close(&decays.concat(), &kept, &format!("{name}: decays"));
+    }
 }

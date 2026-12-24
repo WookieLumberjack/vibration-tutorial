@@ -20,7 +20,7 @@ use vib_kernels::linalg::{Mat as KMat, RowsMut, expm_foh};
 use vib_kernels::rub::RubSteps;
 
 use crate::Result;
-use crate::rotor_system::{N_DOF, RotorSystem, XA, XB, XD, YD};
+use crate::rotor_system::{RotorSystem, XA, XB, XD, YD};
 use crate::simulator::{MAX_STEP, STEPS_PER_PERIOD};
 use crate::stepping::MAX_STEPS;
 
@@ -37,13 +37,13 @@ const RUB_TOL: f64 = 1e-9;
 const RUB_ITERATIONS: usize = 30;
 /// m/s: the rim's friction reaches 0.71 μ N at this slip (`rotor.SLIP`).
 pub const SLIP: f64 = 0.01;
-const NS: usize = 2 * N_DOF;
 
 /// What one advance returns, a row per step (`RotorSamples`).
 #[derive(Debug, Clone, Default)]
 pub struct RotorSamples {
     pub t: Vec<f64>,
-    pub q: Vec<[f64; N_DOF]>,
+    /// Each step's q (n_dof).
+    pub q: Vec<Vec<f64>>,
     pub omega: Vec<f64>,
     /// The keyphasor mark's angle (rad, unwrapped).
     pub phase: Vec<f64>,
@@ -124,18 +124,15 @@ impl Films {
                 vec![0.0; m]
             };
             let minv = system.mass_inverse();
+            let n = minv.nrows();
             let minv_d = KMat::from_rows(
-                N_DOF,
+                n,
                 m,
-                (0..N_DOF)
-                    .flat_map(|i| {
-                        d.iter()
-                            .map(|&j| if i == j { minv[(i, i)] } else { 0.0 })
-                            .collect::<Vec<_>>()
-                    })
+                (0..n)
+                    .flat_map(|i| d.iter().map(|&j| minv[(i, j)]).collect::<Vec<_>>())
                     .collect(),
             );
-            let idx: Vec<usize> = d.iter().copied().chain(d.iter().map(|&i| i + N_DOF)).collect();
+            let idx: Vec<usize> = d.iter().copied().chain(d.iter().map(|&i| i + n)).collect();
             let steps = FilmSteps::new(
                 kmat(&system.state_matrix(omega)),
                 input_matrix(system),
@@ -157,21 +154,15 @@ impl Films {
     }
 }
 
-/// The rotor's checks, and the one the port's time response makes: its shaft massless (8 DOFs, M diagonal).
-fn massless(system: &RotorSystem) -> Result<()> {
-    system.check()?;
-    if system.n_dof() != N_DOF {
-        return Err("the port's time response is the massless shaft's".into());
-    }
-    Ok(())
-}
-
-/// B (16 × 8): a force on each DOF, M⁻¹ on the rates.
+/// B (2n × n): a force on each DOF, M⁻¹ on the rates.
 fn input_matrix(system: &RotorSystem) -> KMat {
     let minv = system.mass_inverse();
-    let mut b = KMat::zeros(NS, N_DOF);
-    for i in 0..N_DOF {
-        b.set(N_DOF + i, i, minv[(i, i)]);
+    let n = minv.nrows();
+    let mut b = KMat::zeros(2 * n, n);
+    for i in 0..n {
+        for j in 0..n {
+            b.set(n + i, j, minv[(i, j)]);
+        }
     }
     b
 }
@@ -195,18 +186,26 @@ pub struct RotorSimulator {
     f_at: HashMap<u64, f64>,
     f_still: f64,
     films: Option<Films>,
-    /// The reader's push on the disk (N, f_x + i f_y), held over each advance.
+    /// The reader's push (N, f_x + i f_y) at `hand_at`, held over each advance.
     pub hand: c64,
+    /// Where the hand pushes: the disk (`XD`) or a journal (`XA`, `XB`), its x; its y is 4 on.
+    pub hand_at: usize,
+    /// n_dof, the length of q.
+    n: usize,
+    /// M⁻¹, kept with the system.
+    minv: faer::Mat<f64>,
 }
 
 impl RotorSimulator {
     pub fn new(system: RotorSystem) -> Result<Self> {
-        massless(&system)?;
+        system.check()?;
+        let n = system.n_dof();
+        let minv = system.mass_inverse();
         let mut s = Self {
             system,
             t: 0.0,
             phase: 0.0,
-            state: vec![0.0; NS],
+            state: vec![0.0; 2 * n],
             omega: 0.0,
             target: 0.0,
             accel: 500.0 / RPM,
@@ -217,6 +216,9 @@ impl RotorSimulator {
             f_still: 0.0,
             films: None,
             hand: c64::new(0.0, 0.0),
+            hand_at: XD,
+            n,
+            minv,
         };
         s.f_still = s.highest_freq(0.0)?;
         s.films = s.system.whole_films().then(|| Films::new(&s.system));
@@ -224,9 +226,19 @@ impl RotorSimulator {
         Ok(s)
     }
 
-    /// New parameters, keeping the motion (live editing).
+    /// New parameters, keeping the motion (live editing). If the shaft's modal coordinates change in number, the
+    /// stations keep their motion and the shaft starts again from its static shape between them.
     pub fn set_system(&mut self, system: RotorSystem) -> Result<()> {
-        massless(&system)?;
+        system.check()?;
+        let (n0, n1) = (self.n, system.n_dof());
+        if n1 != n0 {
+            let mut state = vec![0.0; 2 * n1];
+            state[..8].copy_from_slice(&self.state[..8]);
+            state[n1..n1 + 8].copy_from_slice(&self.state[n0..n0 + 8]);
+            self.state = state;
+        }
+        self.n = n1;
+        self.minv = system.mass_inverse();
         self.system = system;
         self.cache.clear();
         self.gravity_at = (f64::NAN, Vec::new());
@@ -239,7 +251,7 @@ impl RotorSimulator {
     /// The state at rest, sagging under gravity.
     fn rest(&self) -> Result<Vec<f64>> {
         let mut z = self.system.rest_deflection(self.phase)?;
-        z.extend([0.0; N_DOF]);
+        z.extend(vec![0.0; self.n]);
         Ok(z)
     }
 
@@ -254,18 +266,25 @@ impl RotorSimulator {
     /// Hit the disk: impulses (N·s) in x and y and angular ones (N·m·s) on its slopes change the velocities at
     /// once, by M⁻¹ times them.
     pub fn tap(&mut self, impulse_x: f64, impulse_y: f64, tilt_x: f64, tilt_y: f64) {
-        let minv = self.system.mass_inverse();
+        let n = self.n;
         for (d, v) in [(XD, impulse_x), (YD, impulse_y), (XD + 1, tilt_x), (YD + 1, tilt_y)] {
-            self.state[N_DOF + d] += minv[(d, d)] * v;
+            for i in 0..n {
+                self.state[n + i] += self.minv[(i, d)] * v;
+            }
         }
     }
 
     pub fn q(&self) -> &[f64] {
-        &self.state[..N_DOF]
+        &self.state[..self.n]
     }
 
     pub fn qdot(&self) -> &[f64] {
-        &self.state[N_DOF..]
+        &self.state[self.n..]
+    }
+
+    /// n_dof, the length of q.
+    pub fn n_dof(&self) -> usize {
+        self.n
     }
 
     /// The fastest root at speed Ω (Hz), |λ|/2π; with oil films the fastest oscillation, |Im λ|/2π.
@@ -287,7 +306,9 @@ impl RotorSimulator {
     pub fn step_size(&mut self) -> Result<f64> {
         let top = self.omega.abs().max(self.target.abs());
         let spin = top / (2.0 * PI);
-        let gyro = self.system.ip / self.system.id;
+        // A forward mode rises with the speed by at most (Ip/Id) Ω (the shaft's own sections: 2Ω).
+        let shaft = if self.system.density != 0.0 { 2.0 } else { 0.0 };
+        let gyro = (self.system.ip / self.system.id).max(shaft);
         let mut fmax = (self.f_still + spin * gyro).max(spin);
         if self.system.films() {
             let key = top.to_bits();
@@ -322,11 +343,11 @@ impl RotorSimulator {
         }
         let mut a = self.system.state_matrix(omega);
         if let Some(phi) = phase {
-            let k = self.system.stiffness_at(omega, phi);
-            let minv = self.system.mass_inverse();
-            for i in 0..N_DOF {
-                for j in 0..N_DOF {
-                    a[(N_DOF + i, j)] = -minv[(i, i)] * k[(i, j)];
+            let n = self.n;
+            let mk = &self.minv * self.system.stiffness_at(omega, phi);
+            for i in 0..n {
+                for j in 0..n {
+                    a[(n + i, j)] = -mk[(i, j)];
                 }
             }
         }
@@ -354,17 +375,22 @@ impl RotorSimulator {
         self.gravity_at.1.clone()
     }
 
-    /// The load on q at one instant: the unbalance (1X), gravity and the hand's push on the disk.
-    pub fn force(&mut self, phase: f64, omega: f64, alpha: f64, held: f64) -> [f64; N_DOF] {
-        let mut f = [0.0; N_DOF];
-        let p = self.system.mass_unbalance() * c64::new(omega * omega, -alpha) * c64::from_polar(1.0, phase);
-        f[XD] = p.re;
-        f[YD] = p.im;
+    /// The load on q at one instant: what turns with the shaft (the unbalance, the weights, the disk's skew,
+    /// `rotating_load`), gravity and the hand's push at `hand_at`.
+    pub fn force(&mut self, phase: f64, omega: f64, alpha: f64, held: f64) -> Vec<f64> {
+        let turn = c64::from_polar(1.0, phase);
+        let p: Vec<c64> = self
+            .system
+            .rotating_load(omega, alpha)
+            .iter()
+            .map(|v| v * turn)
+            .collect();
+        let mut f = RotorSystem::plane_load(&p);
         for (a, g) in f.iter_mut().zip(self.gravity(held)) {
             *a += g;
         }
-        f[XD] += self.hand.re;
-        f[YD] += self.hand.im;
+        f[self.hand_at] += self.hand.re;
+        f[self.hand_at + 4] += self.hand.im;
         f
     }
 
@@ -392,7 +418,7 @@ impl RotorSimulator {
         let steps = ((duration / h).round().max(0.0) as usize).min(MAX_STEPS);
         let mut out = RotorSamples {
             t: Vec::with_capacity(steps),
-            q: vec![[0.0; N_DOF]; steps],
+            q: vec![Vec::new(); steps],
             omega: Vec::with_capacity(steps),
             phase: Vec::with_capacity(steps),
             rub: self.system.stator.map(|_| vec![[0.0; 4]; steps]),
@@ -405,11 +431,12 @@ impl RotorSimulator {
             let w1 = self.speeds(h, n);
             let w0: Vec<f64> = std::iter::once(self.omega).chain(w1[..n - 1].iter().copied()).collect();
             let alpha: Vec<f64> = w1.iter().zip(&w0).map(|(a, b)| (a - b) / h).collect();
+            // phase + cumsum(½ h (Ω₀ + Ω₁)), summed as NumPy does: a sample on a mark falls in the same revolution.
             let mut phi1 = Vec::with_capacity(n);
-            let mut acc = self.phase;
+            let mut cum = 0.0;
             for (a, b) in w0.iter().zip(&w1) {
-                acc += 0.5 * h * (a + b);
-                phi1.push(acc);
+                cum += 0.5 * h * (a + b);
+                phi1.push(self.phase + cum);
             }
             let held = if steady {
                 self.omega
@@ -417,7 +444,7 @@ impl RotorSimulator {
                 w1.iter().sum::<f64>() / n as f64
             };
             let u0 = self.force(self.phase, self.omega, self.alpha, held);
-            let u: Vec<[f64; N_DOF]> = (0..n).map(|j| self.force(phi1[j], w1[j], alpha[j], held)).collect();
+            let u: Vec<Vec<f64>> = (0..n).map(|j| self.force(phi1[j], w1[j], alpha[j], held)).collect();
             let still = self.system.periodic() && steady && self.omega == 0.0;
             let qs = &mut out.q[k..k + n];
             let z = if self.films.is_some() {
@@ -427,13 +454,14 @@ impl RotorSimulator {
             } else {
                 let foh = self.discrete(h, held, steady, still.then_some(self.phase));
                 // The loads' part of each step: Γ0 u₀ + Γ1 u₁.
-                let mut drive = KMat::zeros(NS, n);
-                let mut a = vec![0.0; NS];
-                let mut b = vec![0.0; NS];
+                let ns = 2 * self.n;
+                let mut drive = KMat::zeros(ns, n);
+                let mut a = vec![0.0; ns];
+                let mut b = vec![0.0; ns];
                 for j in 0..n {
                     mul(&foh.g0, if j == 0 { &u0 } else { &u[j - 1] }, &mut a);
                     mul(&foh.g1, &u[j], &mut b);
-                    for i in 0..NS {
+                    for i in 0..ns {
                         drive.set(i, j, a[i] + b[i]);
                     }
                 }
@@ -443,7 +471,7 @@ impl RotorSimulator {
                         foh.phi.clone(),
                         foh.g0.clone(),
                         foh.g1.clone(),
-                        N_DOF,
+                        self.n,
                         XD,
                         YD,
                         (st.clearance, st.stiffness, st.damping, st.friction, cx, cy),
@@ -452,7 +480,8 @@ impl RotorSimulator {
                         RUB_TOL * (1.0 + st.stiffness * st.clearance),
                         RUB_ITERATIONS,
                     )?;
-                    let mut flat_q = vec![0.0; n * N_DOF];
+                    let nd = self.n;
+                    let mut flat_q = vec![0.0; n * nd];
                     let mut flat_r = vec![0.0; n * 4];
                     let z = kernel.steps(
                         &self.state,
@@ -462,7 +491,7 @@ impl RotorSimulator {
                         RowsMut {
                             data: &mut flat_q,
                             rows: n,
-                            cols: N_DOF,
+                            cols: nd,
                         },
                         RowsMut {
                             data: &mut flat_r,
@@ -471,20 +500,20 @@ impl RotorSimulator {
                         },
                     )?;
                     for (j, q) in qs.iter_mut().enumerate() {
-                        q.copy_from_slice(&flat_q[j * N_DOF..(j + 1) * N_DOF]);
+                        *q = flat_q[j * nd..(j + 1) * nd].to_vec();
                         rubs[k + j].copy_from_slice(&flat_r[j * 4..(j + 1) * 4]);
                     }
                     z
                 } else {
                     let mut z = self.state.clone();
-                    let mut next = vec![0.0; NS];
+                    let mut next = vec![0.0; ns];
                     for (j, q) in qs.iter_mut().enumerate() {
                         for (i, v) in next.iter_mut().enumerate() {
                             *v = drive.at(i, j);
                         }
                         foh.phi.mul_add(&z, &mut next);
                         std::mem::swap(&mut z, &mut next);
-                        q.copy_from_slice(&z[..N_DOF]);
+                        *q = z[..self.n].to_vec();
                     }
                     z
                 }
@@ -506,9 +535,9 @@ impl RotorSimulator {
         h: f64,
         held: f64,
         w1: &[f64],
-        u0: &[f64; N_DOF],
-        u: &[[f64; N_DOF]],
-        qs: &mut [[f64; N_DOF]],
+        u0: &[f64],
+        u: &[Vec<f64>],
+        qs: &mut [Vec<f64>],
     ) -> Result<Vec<f64>> {
         let system = self.system.clone();
         let n = w1.len();
@@ -516,8 +545,9 @@ impl RotorSimulator {
         let omega0 = self.omega;
         let films = self.films.as_mut().expect("called with whole films");
         let kernel = films.stepper(&system, h, held)?;
-        let um = KMat::from_rows(n, N_DOF, u.iter().flatten().copied().collect());
-        let mut flat = vec![0.0; n * N_DOF];
+        let nd = self.n;
+        let um = KMat::from_rows(n, nd, u.iter().flatten().copied().collect());
+        let mut flat = vec![0.0; n * nd];
         let z = kernel.steps(
             &state,
             u0,
@@ -527,11 +557,11 @@ impl RotorSimulator {
             RowsMut {
                 data: &mut flat,
                 rows: n,
-                cols: N_DOF,
+                cols: nd,
             },
         )?;
         for (j, q) in qs.iter_mut().enumerate() {
-            q.copy_from_slice(&flat[j * N_DOF..(j + 1) * N_DOF]);
+            *q = flat[j * nd..(j + 1) * nd].to_vec();
         }
         Ok(z)
     }
@@ -547,18 +577,20 @@ impl RotorSimulator {
         w0: &[f64],
         w1: &[f64],
         alpha: &[f64],
-        u0: &[f64; N_DOF],
-        u: &[[f64; N_DOF]],
-        qs: &mut [[f64; N_DOF]],
+        u0: &[f64],
+        u: &[Vec<f64>],
+        qs: &mut [Vec<f64>],
     ) -> Vec<f64> {
         let n = w1.len();
         let foh = self.discrete(0.5 * h, held, steady, None);
         let (kc, ks) = self.system.deviatoric();
-        let minv = self.system.mass_inverse();
+        let nd = self.n;
+        let ns = 2 * nd;
         let alpha_s = 2.0 * self.system.asymmetry_angle;
         let mut z = self.state.clone();
-        let (mut phi0, mut a, mut b) = (self.phase, vec![0.0; NS], vec![0.0; NS]);
-        let mut next = vec![0.0; NS];
+        let (mut phi0, mut cum, mut a, mut b) = (self.phase, 0.0, vec![0.0; ns], vec![0.0; ns]);
+        let mut next = vec![0.0; ns];
+        let mut dk = vec![0.0; nd];
         for j in 0..n {
             let wm = 0.5 * (w0[j] + w1[j]);
             let phim = phi0 + 0.25 * h * (w0[j] + wm);
@@ -573,9 +605,11 @@ impl RotorSimulator {
             // the kick: ΔK(φ) = cos 2(φ+α) K_c + sin 2(φ+α) K_s
             let th = 2.0 * phim + alpha_s;
             let (c, s) = (th.cos(), th.sin());
-            for i in 0..N_DOF {
-                let dk: f64 = (0..N_DOF).map(|m| (c * kc[(i, m)] + s * ks[(i, m)]) * z[m]).sum();
-                z[N_DOF + i] -= h * minv[(i, i)] * dk;
+            for (i, d) in dk.iter_mut().enumerate() {
+                *d = (0..nd).map(|m| (c * kc[(i, m)] + s * ks[(i, m)]) * z[m]).sum();
+            }
+            for i in 0..nd {
+                z[nd + i] -= h * (0..nd).map(|m| self.minv[(i, m)] * dk[m]).sum::<f64>();
             }
             // second half
             mul(&foh.g0, &um, &mut a);
@@ -583,8 +617,9 @@ impl RotorSimulator {
             next.iter_mut().zip(a.iter().zip(&b)).for_each(|(v, (x, y))| *v = x + y);
             foh.phi.mul_add(&z, &mut next);
             std::mem::swap(&mut z, &mut next);
-            qs[j].copy_from_slice(&z[..N_DOF]);
-            phi0 += 0.5 * h * (w0[j] + w1[j]);
+            qs[j] = z[..nd].to_vec();
+            cum += 0.5 * h * (w0[j] + w1[j]);
+            phi0 = self.phase + cum;
         }
         z
     }
