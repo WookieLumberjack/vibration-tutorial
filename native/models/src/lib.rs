@@ -158,6 +158,7 @@ pub mod mounts_views;
 pub mod noise;
 pub mod numeric;
 pub mod ode;
+pub mod oma;
 pub mod oscillator;
 pub mod pendulum;
 pub mod pendulum_problems;

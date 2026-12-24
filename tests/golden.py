@@ -10077,6 +10077,98 @@ def _modal_cases() -> dict:
     }
 
 
+def _oma_record(n: int, samples: int, fs: float, seed: int, sine: tuple[int, float, float] | None) -> np.ndarray:
+    """A uniform chain's displacements under white forces on every mass (zero-order hold, exact), sampled at fs:
+    (samples, n); with `sine` = (mass, Hz, N) a machine's harmonic on one mass too."""
+    import scipy.linalg
+
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core.model import state_space
+
+    A, B = state_space(ChainSystem.uniform(n))
+    h = 1.0 / fs
+    big = np.zeros((3 * n, 3 * n))
+    big[: 2 * n, : 2 * n] = A * h
+    big[: 2 * n, 2 * n :] = B * h
+    E = scipy.linalg.expm(big)
+    Ad, Bd = E[: 2 * n, : 2 * n], E[: 2 * n, 2 * n :]
+    f = np.random.default_rng(seed).standard_normal((samples, n))
+    if sine is not None:
+        mass, hz, amp = sine
+        f[:, mass] += amp * np.sin(2 * np.pi * hz * np.arange(samples) * h)
+    z = np.zeros(2 * n)
+    out = np.empty((samples, n))
+    for k in range(samples):
+        out[k] = z[:n]
+        z = Ad @ z + Bd @ f[k]
+    return out
+
+
+def oma() -> dict:
+    """`core/oma.py` on records written here (stored with the fixture): Welch's cross-spectra, FDD's singular values
+    and its peaks, EFDD's modes (the bell, the autocorrelation, the extremes and crossings fitted, fₙ and ζ), each
+    mode's kurtosis and whether it's a harmonic, and SSI-cov's stabilization (poles, status) with the poles picked and
+    their shapes. Shapes are turned real at their largest entry; SSI's order is kept low, where its poles don't move
+    with the BLAS."""
+    from vib_tutorial.core import oma as om
+    from vib_tutorial.core.identification import auto_select
+
+    cases = []
+    for name, n, samples, fs, block, sine in (
+        ("chain", 3, 6000, 20.0, 512, None),
+        ("harmonic", 3, 6000, 20.0, 512, (1, 2.4, 30.0)),
+        ("four", 4, 4000, 16.0, 256, None),
+    ):
+        y = _oma_record(n, samples, fs, 7 + n, sine)
+        sp = om.cross_spectra(y, fs, block)
+        result = om.fdd(sp)
+        band = (0.0, 0.4 * fs)
+        peaks = om.pick_peaks(result, band, n + 1)
+        modes = om.identify(result, peaks)
+        kurt = om.harmonic_flags(y, fs, result, modes)
+        ssi = om.ssi_cov(y, fs, 10, 20, band)
+        picked = auto_select(ssi)
+        found = om.ssi_modes(ssi, picked)
+        lines = sp.freqs.size
+        cases.append(
+            {
+                "name": name,
+                "fs": fs,
+                "block": block,
+                "y": y.tolist(),
+                "freqs": sp.freqs.tolist(),
+                "blocks": sp.blocks,
+                "G_diag": np.real(np.einsum("kii->ki", sp.G)).tolist(),
+                "G_01": _joint(sp.G[:, 0, 1]),
+                "s": result.s.tolist(),
+                "first": [_joint(om.real_shape(result.first[k])) for k in range(0, lines, 16)],
+                "peaks": peaks,
+                "modes": [
+                    {
+                        "line": m.line,
+                        "peak_hz": m.peak_hz,
+                        "shape": _joint(m.shape),
+                        "bell": np.flatnonzero(m.bell).tolist(),
+                        "fn_hz": m.fn_hz,
+                        "zeta": m.zeta,
+                        "correlation": m.correlation[:200].tolist(),
+                        "extremes": m.extremes.tolist(),
+                        "crossings": m.crossings.tolist(),
+                    }
+                    for m in modes
+                ],
+                "kurtosis": kurt,
+                "harmonics": om.harmonics([m.zeta for m in modes], kurt),
+                "ssi_orders": ssi.orders,
+                "ssi_poles": [_joint(p) for p in ssi.poles],
+                "ssi_status": [[s.name for s in st] for st in ssi.status],
+                "picked": [list(p) for p in picked],
+                "ssi_modes": [{"pole": _joint(m.pole), "shape": _joint(m.shape)} for m in found],
+            }
+        )
+    return {"cases": plain(cases)}
+
+
 def _joint(z) -> list:
     """Complex shapes as [re, im], one array: compared on the shapes' own scale, not on their imaginary parts' alone
     (a nearly real mode's are round-off)."""
@@ -10278,6 +10370,7 @@ FIXTURES = {
     "live_train": live_train,
     "torsional_views": torsional_views,
     "torsional_problems": torsional_problems,
+    "oma": oma,
 }
 
 
