@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Quarter-car**: the road is laid with the egui app's generator, so both apps drive the same road. The minute's
+  drive on the opening car reads 1.46 m/s² at the body (it was 1.45), 10.2 mm of travel and ±24.5 % of the tire's
+  load.
 - **Shock and earthquakes**: the transient, the noise, a synthesized pulse's delays and the earthquake records are
   drawn with the egui app's generator, so both apps fire the same record for a seed. The earthquake runs move a
   little: on ground C the base shear in the run is 223 kN (it was 208), the isolated building's first story carries

@@ -77,7 +77,7 @@ are counted as it drives, and their RMS values settle toward the exact ones.
   own frequency (the same at a dynamic index of 1).
 - **Challenge**: a damper for both comfort and grip.
 
-![Quarter-car page: a quarter of a family car after a minute at 72 km/h on a class C road; the body's PSD built from 10 blocks over the exact one, humps at 1.24 Hz (bounce) and 11.8 Hz (wheel hop); the drive's RMS 1.45 m/s² at the body against the exact 1.48, 10.1 mm of travel, the tire's load ±24.1 % of its static 3.33 kN](images/quarter_car.png)
+![Quarter-car page: a quarter of a family car after a minute at 72 km/h on a class C road; the body's PSD built from 10 blocks over the exact one, humps at 1.24 Hz (bounce) and 11.8 Hz (wheel hop); the drive's RMS 1.46 m/s² at the body against the exact 1.48, 10.2 mm of travel, the tire's load ±24.5 % of its static 3.33 kN](images/quarter_car.png)
 
 ## Fatigue
 
