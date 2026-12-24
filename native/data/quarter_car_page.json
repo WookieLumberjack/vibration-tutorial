@@ -1,0 +1,323 @@
+{
+  "about": "The Quarter-car's Things to try, tips and practice problems' names (course/quarter_car_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A car on an average road",
+      "note": "A quarter of a family car (300 kg of body on 20 kN/m and 1.5 kN·s/m, a 40 kg wheel on a 200 kN/m tire) at 72 km/h on a class C road. The body bounces at 1.24 Hz and the wheel hops at 11.8 Hz: the PSD tab builds a hump at each. As it drives, the RMS values settle toward the exact ones: the body's acceleration 1.48 m/s², the suspension's travel 10.7 mm, and the tire's load swinging by 23.9 % of its static load.",
+      "grade": "C",
+      "kmh": 72.0,
+      "sprung": 300.0,
+      "unsprung": 40.0,
+      "spring": 20.0,
+      "damper": 1500.0,
+      "tyre": 200.0,
+      "half": false,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 0,
+      "theory": false,
+      "tab": 0,
+      "speed": 1.0,
+      "bump": 0.0,
+      "predict": null
+    },
+    {
+      "name": "Rougher and faster",
+      "note": "Each ISO class is four times the last's PSD, so twice its RMS, and the road's velocity is white with a PSD in proportion to <m>v</m>, so the RMS grows as <m>√v</m>. Class D at 108 km/h: 3.63 m/s², and the tire's load swings by 58.6 % of its static load: were it free to, it would leave the road 4.39 % of the time.",
+      "grade": "D",
+      "kmh": 108.0,
+      "sprung": 300.0,
+      "unsprung": 40.0,
+      "spring": 20.0,
+      "damper": 1500.0,
+      "tyre": 200.0,
+      "half": false,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 0,
+      "theory": false,
+      "tab": 0,
+      "speed": 1.0,
+      "bump": 0.0,
+      "predict": null
+    },
+    {
+      "name": "A softer damper",
+      "note": "The damper at 830 N·s/m, the best for comfort on this spring (<m>ζ</m> = 0.169 on the body): 1.36 m/s², better than 1.48. But the wheel hop is now lightly damped: the tire's load swings by 29 %, and the suspension travels 14.4 mm.",
+      "grade": "C",
+      "kmh": 72.0,
+      "sprung": 300.0,
+      "unsprung": 40.0,
+      "spring": 20.0,
+      "damper": 830.0,
+      "tyre": 200.0,
+      "half": false,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 0,
+      "theory": false,
+      "tab": 1,
+      "speed": 1.0,
+      "bump": 0.0,
+      "predict": {
+        "prompt": "The damper softened from 1.5 to 0.83 kN·s/m. What happens to comfort, and to the tire's grip?",
+        "choices": [
+          "Comfort worsens, grip improves",
+          "Both worsen",
+          "Both improve",
+          "Comfort improves, grip worsens"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "That's a harder damper. Softening it takes the harshness out but lets the wheel hop, worsening grip.",
+          "A softer damper passes less of the road's harshness to the body: comfort improves; it's grip that suffers.",
+          "The damper is the conflict: softer lets the body ride more gently, but it also lets the wheel hop more freely, so the tire's load swings more.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A firmer damper",
+      "note": "The damper at 2.34 kN·s/m, near the best for the tire's grip (<m>ζ</m> = 0.478): its load swings by 22.7 %, while the body's acceleration rises to 1.72 m/s². No damper is best for both: the classic conflict, the Trade-off tab's curve.",
+      "grade": "C",
+      "kmh": 72.0,
+      "sprung": 300.0,
+      "unsprung": 40.0,
+      "spring": 20.0,
+      "damper": 2340.0,
+      "tyre": 200.0,
+      "half": false,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 0,
+      "theory": false,
+      "tab": 1,
+      "speed": 1.0,
+      "bump": 0.0,
+      "predict": {
+        "prompt": "The damper firmed up from 1.5 to 2.34 kN·s/m. What happens to comfort, and to the tire's grip?",
+        "choices": [
+          "Comfort worsens, grip improves",
+          "Both worsen",
+          "Both improve",
+          "Comfort improves, grip worsens"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "A firmer damper holds the wheel to the road: the tire's load swings less. It's comfort that pays.",
+          "A firmer damper passes more of the road to the body: its acceleration rises. Only grip improves.",
+          "That's softening it. Firmed up, it passes more of the road to the body and holds the wheel down better."
+        ],
+        "order": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "A softer spring",
+      "note": "The spring halved to 10 kN/m: the body bounces at 0.897 Hz and its acceleration falls to 1.35 m/s² at the same damper (the Trade-off tab's curves move left as the spring softens). The price is sag: the body sits 294 mm down on its spring, twice as far, so a soft car needs room to move and springs that level themselves, as luxury cars' air springs do.",
+      "grade": "C",
+      "kmh": 72.0,
+      "sprung": 300.0,
+      "unsprung": 40.0,
+      "spring": 10.0,
+      "damper": 1500.0,
+      "tyre": 200.0,
+      "half": false,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 0,
+      "theory": false,
+      "tab": 0,
+      "speed": 1.0,
+      "bump": 0.0,
+      "predict": null
+    },
+    {
+      "name": "A heavier wheel",
+      "note": "The unsprung mass up from 40 to 60 kg (heavier wheels, a solid axle): the wheel hops at 9.65 Hz, and the tire's load swings by 26.4 % instead of 23.9 %. Unsprung mass costs grip, which is why racing cars chase light wheels and inboard brakes.",
+      "grade": "C",
+      "kmh": 72.0,
+      "sprung": 300.0,
+      "unsprung": 60.0,
+      "spring": 20.0,
+      "damper": 1500.0,
+      "tyre": 200.0,
+      "half": false,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 2,
+      "theory": false,
+      "tab": 0,
+      "speed": 1.0,
+      "bump": 0.0,
+      "predict": {
+        "prompt": "The wheel up from 40 to 60 kg (heavier wheels, a solid axle). What happens to the tire's grip?",
+        "choices": [
+          "It stays the same",
+          "It improves",
+          "It worsens"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Unsprung mass moves the wheel hop, and with it the swing in the tire's load.",
+          "A heavier wheel is harder for the tire to keep on the road: it hops lower and harder, and the tire's load swings more.",
+          ""
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "A bump",
+      "note": "A smooth class A road at 36 km/h, and a 5 cm bump laid ahead. The wheel rides over it on its tire, ringing briefly at its hop; the body rises less, later, and floats down at its own bounce, over a few swings. The trace keeps it: the road, the wheel and the body, each the height of the thing drawn.",
+      "grade": "A",
+      "kmh": 36.0,
+      "sprung": 300.0,
+      "unsprung": 40.0,
+      "spring": 20.0,
+      "damper": 1500.0,
+      "tyre": 200.0,
+      "half": false,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 1,
+      "theory": false,
+      "tab": 0,
+      "speed": 1.0,
+      "bump": 0.05,
+      "predict": null
+    },
+    {
+      "name": "Half a car",
+      "note": "The body as a beam on two wheels, a wheelbase of 2.6 m: its dynamic index <m>r²/ab</m> is 1, so each end bounces on its own spring, 1.19 Hz at the front and 1.40 Hz at the rear (the Half car tab). The rear wheel meets each bump 0.13 s after the front. At 3.85 Hz the road lifts one end as it drops the other and the body only pitches; at 7.69 Hz it lifts both together and the body only bounces.",
+      "grade": "C",
+      "kmh": 72.0,
+      "sprung": 300.0,
+      "unsprung": 40.0,
+      "spring": 20.0,
+      "damper": 1500.0,
+      "tyre": 200.0,
+      "half": true,
+      "index": 1.0,
+      "rear": 1.2,
+      "channel": 0,
+      "theory": false,
+      "tab": 2,
+      "speed": 1.0,
+      "bump": 0.0,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "grade": "<p>ISO 8608's road class: A (very good) to H (very poor), each with four times the last's displacement PSD. A change lays the new class from the end of the road ahead.</p>",
+    "kmh": "<p>The car's speed: the road's PSD in space becomes a PSD in time, growing as the speed.</p>",
+    "bump": "<p>Lay a 5 cm bump, 50 cm long, at the end of the road ahead: the car meets it in a moment.</p>",
+    "sprung": "<p>The body's share on this wheel (the half car's body is twice it). Drag the body's corner too.</p>",
+    "unsprung": "<p>The wheel, tire, brake and part of the axle and suspension. Drag the wheel's corner too.</p>",
+    "spring": "<p>The suspension spring, at the wheel (the half car's front; its rear is this times the Rear spring). Drag the spring too.</p>",
+    "damper": "<p>The suspension damper, at the wheel (each of the half car's). Drag the damper too.</p>",
+    "tyre": "<p>The tire's vertical stiffness.</p>",
+    "half": "<p>Half a car: the body bounces and pitches over a front wheel and a rear one, 2.6 m apart, the rear wheel on the front's road a moment later. Switched as it drives, set down at rest.</p>",
+    "index": "<p>The dynamic index r²/ab: the body's pitch inertia over m times the axles' distances from its center of mass. At 1 each end bounces on its own spring.</p>",
+    "rear": "<p>The half car's rear spring over its front: above 1 the front is the softer, as Olley's flat ride has it.</p>",
+    "channel": "<p>The output whose PSD the tab builds.</p>",
+    "theory": "<p>Draw the exact PSD, |H|² times the road's, over the drive's estimate.</p>",
+    "car": "<p>The car driving, live: the road behind and ahead goes by under the tire; the wheel rides on the tire and the body on the suspension. Heights are exaggerated, all alike.</p><p><b>Drag the grips</b> as it drives: the body's corner (heavier), the wheel's (heavier), the spring and the damper (up: stiffer). The motion carries on by the physics.</p>",
+    "forces_plot": "<p>The forces on the body from the suspension, measured from rest (its weight and the springs' static share cancel): the spring's −kₛs and the damper's −cₛṡ, s the suspension's stretch; their sum is the body's mass times its acceleration. On the half car, each at its axle.</p>",
+    "trace_plot": "<p>The last few seconds: the road under the front wheel, the wheel and the body, each the height of the thing drawn, in mm. A tick marks a change.</p>",
+    "psd_plot": "<p>The output's PSD, built as the car drives: Hann blocks averaged since the last change (Welch's method). Dotted: the car's natural frequencies.</p>",
+    "trade_plot": "<p>The RMS body acceleration (comfort) against the tire load's RMS over its static load (grip), worked out: a curve per spring, the damper rising along it. Lower left is better. The dot is this car; the ring, the drive's own values so far.</p>",
+    "half_plot": "<p>How much of the road reaches the body's bounce (the two wheels' inputs' mean) and its pitch (their difference), the rear wheel's a wheelbase behind the front's. Dotted: the body's two modes.</p>"
+  },
+  "problems": [
+    {
+      "key": "road-psd",
+      "title": "A road's PSD in time",
+      "hint": "See <a href=\"page:quarter_car_page#road\">A road as a random input</a>.",
+      "figure": ""
+    },
+    {
+      "key": "rougher-faster",
+      "title": "Rougher and faster",
+      "hint": "See <a href=\"page:quarter_car_page#road\">A road as a random input</a>.",
+      "figure": ""
+    },
+    {
+      "key": "bounce",
+      "title": "Body bounce",
+      "hint": "See <a href=\"page:quarter_car_page#quarter-car\">The quarter-car</a>.",
+      "figure": "fig:quarter"
+    },
+    {
+      "key": "wheel-hop",
+      "title": "Wheel hop",
+      "hint": "See <a href=\"page:quarter_car_page#quarter-car\">The quarter-car</a>.",
+      "figure": "fig:quarter"
+    },
+    {
+      "key": "body-zeta",
+      "title": "The body's damping",
+      "hint": "See <a href=\"page:quarter_car_page#conflict\">The conflict</a>.",
+      "figure": "fig:quarter"
+    },
+    {
+      "key": "sag",
+      "title": "Sag",
+      "hint": "See <a href=\"page:quarter_car_page#conflict\">The conflict</a>.",
+      "figure": "fig:quarter"
+    },
+    {
+      "key": "lift",
+      "title": "The tire off the road",
+      "hint": "See <a href=\"page:quarter_car_page#quarter-car\">The quarter-car</a>.",
+      "figure": "fig:quarter"
+    },
+    {
+      "key": "soft-damper",
+      "title": "Predict: a softer damper",
+      "hint": "See <a href=\"page:quarter_car_page#conflict\">The conflict</a>.",
+      "figure": "fig:quarter"
+    },
+    {
+      "key": "heavy-wheel",
+      "title": "Predict: a heavier wheel",
+      "hint": "See <a href=\"page:quarter_car_page#conflict\">The conflict</a>.",
+      "figure": "fig:quarter"
+    },
+    {
+      "key": "faster",
+      "title": "Predict: four times as fast",
+      "hint": "See <a href=\"page:quarter_car_page#road\">A road as a random input</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pitch-only",
+      "title": "Pitch without bounce",
+      "hint": "See <a href=\"page:quarter_car_page#wheelbase\">Wheelbase filtering</a>.",
+      "figure": "fig:wheelbase"
+    },
+    {
+      "key": "damper-spec",
+      "title": "Spec: a damper for comfort and grip",
+      "hint": "See <a href=\"page:quarter_car_page#conflict\">The conflict</a>.",
+      "figure": "fig:quarter"
+    }
+  ]
+}

@@ -1789,3 +1789,54 @@ the same record.
 - The Design tab's a<sub>g</sub> and S<sub>a</sub> read "a_g" and "S_a": the box's label is the course's rich text,
   subscripted, and the plot's axis "Sa", as the Python's names read.
 - The dots plot had a legend the Python's hasn't, and the Design plot's axis didn't start at zero as the Python's does.
+
+## Quarter-car (`quarter_car_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and five Things to try (A car on an average
+road; A softer damper; A softer spring; A bump; Half a car), on all 4 tabs, in Light, and in Dark for the first two.
+Past the names listed below, the texts match: the readout's wording and numbers (the notes' minute, 1.46 m/s², on the
+road both apps lay), the free body's sizes, the PSDs, Trade-off and Half car tabs' notes, every axis. The car driving
+over the road with its grips and their values, the body's free body, the trace of the road, the wheel and the body
+with each change marked, the PSD built by driving with the exact one and the modes dotted, the Trade-off's curves with
+this car and the drive's point, and the Half car's shares of the road with the body's modes match pair by pair. Both
+apps lay the road with the egui app's generator (`core/xoshiro.py`, #867), so a seed gives the same road.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The road: Class, Speed, Lay a bump (a bump laid ahead, the drive started) | the same (`LiveCar::bump`) | ported |
+| The car: Body, Wheel, Spring, Damper, Tire, Half car, each as it drives, the change marked | the same (`quarter_car_trials::configure`) | ported |
+| Grips on the body and the wheel (drag up or right: heavier), the spring and the damper (drag up: stiffer) | the same (`car_drawn::CarView`, `CarDid`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (3 s of driving past a touch) | the same | ported |
+| Start, Reset (the same road from its start, at rest); Speed (playback), the clock | the same | ported |
+| Paused: the trace scrubbed back, the car drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| PSDs: Output, Exact PSD; the PSD built by driving, the exact one, the modes; the note | the same (`quarter_car_views::psd_view`) | ported |
+| Trade-off: comfort against grip over dampers for four springs, this car, the drive's point; the note | the same (`trade_view`, the sweep kept by the page) | ported |
+| Half car: Dynamic index, Rear spring; the shares of the road to bounce and to pitch, the body's modes; the note | the same (`half_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (a quarter of a family car at 72 km/h on a class C road) | the same | ported |
+| Practice: twelve problems, one of them a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the car,
+  not in the run bar.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The grips' values** (m = 300 kg, k = 20 kN/m, …): the Python's are text items in the scene, which the check reads;
+  the egui paints them on the car, so they show as Python only.
+- **The legends** sit in the corner with least data under them, as on the other pages. Their keys are dots.
+
+### Found by the check, fixed
+
+- The trace's legend left out the rear wheel on the quarter car; the Python's lists it always.
+- The body's free body was drawn small and sideways: it's now the Python's column a force (`drawn::free_body_columns`),
+  beside the car at its 3:2.
+- The half car's free body crowded five columns: as the Python's, the beam is drawn cut free in the plane
+  (`plane_body::plane_free_body`), its forces in rows.

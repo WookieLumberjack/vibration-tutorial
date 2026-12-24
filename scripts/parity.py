@@ -282,8 +282,15 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Soft soil", 10.0),
         ("Base isolation", 10.0),
     ],
+    "quarter_car_page": [
+        ("A car on an average road", 12.0),
+        ("A softer damper", 12.0),
+        ("A softer spring", 12.0),
+        ("A bump", 3.0),
+        ("Half a car", 6.0),
+    ],
 }
-UNPORTED = "quarter_car_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "fatigue_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:
