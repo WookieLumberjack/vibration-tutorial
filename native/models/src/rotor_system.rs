@@ -1,28 +1,35 @@
-//! The Jeffcott rotor on flexible bearings, `core/rotor.py`'s `RotorSystem`, for a massless shaft: the rotors
-//! Rotor stability offers (`core/rotor_presets.py`). Its docstring has the model; in short, a massless shaft
-//! through bearings A (z = 0) and B (z = L) carries a rigid disk at z = a, and bends in two planes, each with
-//! four degrees of freedom: q = [x_A, x_D, θx, x_B, y_A, y_D, θy, y_B]. The equations of motion are
+//! The Jeffcott rotor on flexible bearings, `core/rotor.py`'s `RotorSystem`: the rotors Rotor stability and the
+//! Jeffcott rotor page offer (`core/rotor_presets.py`). Its docstring has the model; in short, a shaft through
+//! bearings A (z = 0) and B (z = L) carries a rigid disk at z = a, and bends in two planes, each with four
+//! station DOFs, q = [x_A, x_D, θx, x_B, y_A, y_D, θy, y_B], then, for a shaft with mass, its modal coordinates
+//! (`n_dof`). The equations of motion are
 //!
 //!   M q'' + (C + Ω G) q' + (K + Ω H) q = f,
 //!
-//! G the disk's gyroscopic moment, H the skew stiffness per unit speed of the shaft's internal damping and of
-//! the bearings' and the seal's fluid swirl. A bearing is springs and dampers, or a plain journal bearing whose
-//! oil film is linearized about where its journal settles (`film_terms`). An asymmetric shaft's stiffness turns
-//! with it (`stiffness_at`). A ring round the disk (`Stator`) is rubbed in the time response only
-//! (`stator_force`, the kernels' `rub`).
+//! G the disk's (and the shaft's sections') gyroscopic moment, H the skew stiffness per unit speed of the shaft's
+//! internal damping and of the bearings' and the seal's fluid swirl. A bearing is springs and dampers, or a plain
+//! journal bearing whose oil film is linearized about where its journal settles (`film_terms`). An asymmetric
+//! shaft's stiffness turns with it (`stiffness_at`). A ring round the disk (`Stator`) is rubbed in the time
+//! response only (`stator_force`, the kernels' `rub`).
 //!
-//! What the port leaves out, until a page needs it: the shaft's mass (its Craig–Bampton modes), a crack,
-//! magnetic bearings, the bow, the disk's skew, balance weights and the Morton effect. With none of them the
-//! Python's model is exactly this one: its reduction of the meshed shaft is the static condensation done here
-//! on the stations alone (a test there checks that a massless shaft doesn't depend on its elements).
+//! The shaft may have mass (`density` > 0): it is then `elements` beam elements (Rayleigh beams, consistent or
+//! `lumped` mass), reduced Craig–Bampton style to the stations and the shaft's lowest modes with them held, up to
+//! `MODE_LIMIT` (`reduced`). Massless, the reduction is the static condensation onto the stations, done on the
+//! stations' own nodes (exactly what the Python's meshed shaft gives: a test there checks that a massless shaft
+//! doesn't depend on its elements). What turns with the shaft, the unbalance, the disk's skew and balance weights
+//! on the disk or along the shaft, is `rotating_load`'s.
+//!
+//! What the port leaves out, until a page needs it: a crack, magnetic bearings, the bow and the Morton effect.
+
+use std::f64::consts::PI;
 
 use faer::linalg::solvers::Solve;
-use faer::{Mat, c64};
+use faer::{Mat, Side, c64};
 
 use crate::Result;
 use crate::fluid_bearing::{BearingState, JournalBearing};
 
-/// The DOFs of q, by name.
+/// The station DOFs of q, by name (a shaft with mass adds its modal coordinates after them).
 pub const XA: usize = 0;
 pub const XD: usize = 1;
 pub const TX: usize = 2;
@@ -32,6 +39,12 @@ pub const YD: usize = 5;
 pub const TY: usize = 6;
 pub const YB: usize = 7;
 pub const N_DOF: usize = 8;
+/// kg/m³.
+pub const STEEL: f64 = 7850.0;
+/// Hz: the shaft's fixed-interface modes are kept up to this frequency.
+pub const MODE_LIMIT: f64 = 1000.0;
+/// And at most this many in each plane.
+pub const MAX_MODES: usize = 12;
 /// The closest the disk may come to a bearing, as a share of the span.
 const MIN_GAP: f64 = 1e-3;
 
@@ -148,8 +161,18 @@ impl Stator {
     }
 }
 
-/// A Jeffcott rotor with a massless shaft (SI), `RotorSystem`'s fields that the port keeps.
+/// A balance weight in a plane at axial position z (m from bearing A), m r e^{iθ} (kg·m) from the mark
+/// (`PlaneWeight`): on the disk (`disc`) it adds w to the disk's unbalance and w (z - a) to its couple; on the
+/// shaft it is a point force there.
 #[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlaneWeight {
+    pub z: f64,
+    pub weight: c64,
+    pub disc: bool,
+}
+
+/// A Jeffcott rotor (SI), `RotorSystem`'s fields that the port keeps.
+#[derive(Debug, Clone, PartialEq)]
 pub struct RotorSystem {
     pub length: f64,
     pub diameter: f64,
@@ -165,8 +188,21 @@ pub struct RotorSystem {
     pub unbalance: f64,
     pub unbalance_angle: f64,
     pub internal_damping: f64,
+    /// rad, the disk's principal axis's tilt from the shaft's, toward `skew_angle` from the mark.
+    pub skew: f64,
+    pub skew_angle: f64,
+    /// Balance weights on the disk, each m r e^{iθ} (kg·m) from the mark.
+    pub weights: Vec<c64>,
+    /// Weights in planes along the rotor (two-plane balancing).
+    pub plane_weights: Vec<PlaneWeight>,
     /// m/s², pulling in -y.
     pub gravity: f64,
+    /// kg/m³ of the shaft: 0 for the Jeffcott model's massless shaft.
+    pub density: f64,
+    /// Beam elements along a shaft with mass, shared between its stretches by length.
+    pub elements: usize,
+    /// The shaft's mass lumped at the nodes, rather than the consistent mass matrix.
+    pub lumped: bool,
     /// Δ: EI(1 + Δ) toward the stiff axis, EI(1 - Δ) across it.
     pub asymmetry: f64,
     pub asymmetry_angle: f64,
@@ -191,7 +227,14 @@ impl Default for RotorSystem {
             unbalance: 20e-6,
             unbalance_angle: 0.0,
             internal_damping: 0.0,
+            skew: 0.0,
+            skew_angle: 0.0,
+            weights: Vec::new(),
+            plane_weights: Vec::new(),
             gravity: 0.0,
+            density: 0.0,
+            elements: 8,
+            lumped: false,
             asymmetry: 0.0,
             asymmetry_angle: 0.0,
             nonlinear_films: false,
@@ -201,7 +244,7 @@ impl Default for RotorSystem {
     }
 }
 
-/// A 4 × 4 block of one plane, on [w_A, w_D, θ_D, w_B].
+/// A 4 × 4 beam element block, on [w1, θ1, w2, θ2].
 pub type Plane = [[f64; 4]; 4];
 
 /// Euler–Bernoulli beam element stiffness on [w1, θ1, w2, θ2], θ = dw/dz.
@@ -213,6 +256,78 @@ pub fn beam_stiffness(ei: f64, l: f64) -> Plane {
         [-12.0 * s, -6.0 * l * s, 12.0 * s, -6.0 * l * s],
         [6.0 * l * s, 2.0 * l * l * s, -6.0 * l * s, 4.0 * l * l * s],
     ]
+}
+
+/// A beam element's mass on [w1, θ1, w2, θ2], (translation, rotary inertia), ρA and ρI per length
+/// (`beam_mass`): consistent, the cubic shape functions' (a Rayleigh beam), or lumped, half to each node.
+pub fn beam_mass(rho_a: f64, rho_i: f64, l: f64, lumped: bool) -> (Plane, Plane) {
+    if lumped {
+        let (a, i) = (0.5 * rho_a * l, 0.5 * rho_i * l);
+        let diag = |d: [f64; 4]| std::array::from_fn(|r| std::array::from_fn(|c| if r == c { d[r] } else { 0.0 }));
+        return (diag([a, 0.0, a, 0.0]), diag([0.0, i, 0.0, i]));
+    }
+    let t = [
+        [156.0, 22.0 * l, 54.0, -13.0 * l],
+        [22.0 * l, 4.0 * l * l, 13.0 * l, -3.0 * l * l],
+        [54.0, 13.0 * l, 156.0, -22.0 * l],
+        [-13.0 * l, -3.0 * l * l, -22.0 * l, 4.0 * l * l],
+    ];
+    let r = [
+        [36.0, 3.0 * l, -36.0, 3.0 * l],
+        [3.0 * l, 4.0 * l * l, -3.0 * l, -l * l],
+        [-36.0, -3.0 * l, 36.0, -3.0 * l],
+        [3.0 * l, -l * l, -3.0 * l, 4.0 * l * l],
+    ];
+    (
+        t.map(|row| row.map(|v| rho_a * l / 420.0 * v)),
+        r.map(|row| row.map(|v| rho_i / (30.0 * l) * v)),
+    )
+}
+
+/// One plane's shaft reduced to the stations and its fixed-interface modes (`_reduced`): the nodes' z, T (the
+/// nodes' [w, θ] from [stations, ξ]), Tᵀ K T, Tᵀ M T and Tᵀ R T (R the sections' rotary inertia), and the modes
+/// kept (Hz).
+#[derive(Debug, Clone)]
+pub struct Reduced {
+    pub nodes: Vec<f64>,
+    pub t: Mat<f64>,
+    pub k: Mat<f64>,
+    pub m: Mat<f64>,
+    pub r: Mat<f64>,
+    pub freqs: Vec<f64>,
+}
+
+impl Reduced {
+    /// r, the modal coordinates of each plane.
+    pub fn modes(&self) -> usize {
+        self.k.nrows() - 4
+    }
+}
+
+/// The index in q of one plane's DOF i (of 4 + r; plane 0 is x, 1 is y).
+pub fn plane_index(i: usize, r: usize, plane: usize) -> usize {
+    if i < 4 {
+        i + 4 * plane
+    } else {
+        N_DOF + plane * r + i - 4
+    }
+}
+
+/// q (n_dof) from the two planes' parts (4 + r each): `merge`.
+pub fn merge<T: Copy + Default>(x: &[T], y: &[T]) -> Vec<T> {
+    let r = x.len() - 4;
+    let mut q = vec![T::default(); N_DOF + 2 * r];
+    for i in 0..x.len() {
+        q[plane_index(i, r, 0)] = x[i];
+        q[plane_index(i, r, 1)] = y[i];
+    }
+    q
+}
+
+/// One plane's part (4 + r) of q.
+pub fn plane_part<T: Copy>(q: &[T], plane: usize) -> Vec<T> {
+    let r = (q.len() - N_DOF) / 2;
+    (0..4 + r).map(|i| q[plane_index(i, r, plane)]).collect()
 }
 
 /// The film's terms at a speed: (K_f, C_f, p), `_film_terms`.
@@ -254,8 +369,21 @@ impl RotorSystem {
         if self.gravity < 0.0 {
             return Err("gravity pulls down (-y): give its size".into());
         }
+        if self.skew < 0.0 {
+            return Err("the bow and the skew are sizes; give their direction as an angle".into());
+        }
+        if self.density < 0.0 {
+            return Err("the shaft's density cannot be negative".into());
+        }
         if !(0.0..1.0).contains(&self.asymmetry) {
             return Err("the asymmetry Δ is in [0, 1): EI(1 - Δ) about the soft axis must stay positive".into());
+        }
+        if self.elements < 2 {
+            return Err("the shaft needs at least two elements, one each side of the disk".into());
+        }
+        let (lo, hi) = self.extent();
+        if self.plane_weights.iter().any(|p| !p.disc && !(lo..=hi).contains(&p.z)) {
+            return Err("balance weights go on the shaft, between its ends".into());
         }
         if let Some(st) = self.stator {
             if st.clearance <= 0.0 || st.stiffness <= 0.0 {
@@ -271,10 +399,38 @@ impl RotorSystem {
         Ok(())
     }
 
+    /// True if the plane weight is on the disk: put there, or on the shaft at the disk's center plane.
+    pub fn on_disc(&self, p: &PlaneWeight) -> bool {
+        p.disc || (p.z - self.a()).abs() <= 1e-9 * self.length
+    }
+
+    /// The disk's net mass unbalance (kg·m), the unbalance and the weights on it, its angle the heavy spot's.
+    pub fn mass_unbalance(&self) -> c64 {
+        let on_disc: c64 = self
+            .plane_weights
+            .iter()
+            .filter(|p| self.on_disc(p))
+            .map(|p| p.weight)
+            .sum();
+        c64::from_polar(self.unbalance, self.unbalance_angle) + self.weights.iter().sum::<c64>() + on_disc
+    }
+
+    /// The disk's net couple unbalance (kg·m²), the skew's and the plane weights' on it: its moment on the
+    /// disk's slopes is this times (Ω² - iΩ') e^{iφ}.
+    pub fn couple_unbalance(&self) -> c64 {
+        let on_disc: c64 = self
+            .plane_weights
+            .iter()
+            .filter(|p| self.on_disc(p))
+            .map(|p| p.weight * (p.z - self.a()))
+            .sum();
+        c64::from_polar((self.id - self.ip) * self.skew, self.skew_angle) + on_disc
+    }
+
     // ------------------------------------------------------------- the shaft
     /// EI (N·m²) of the round shaft.
     pub fn ei(&self) -> f64 {
-        self.youngs * std::f64::consts::PI * self.diameter.powi(4) / 64.0
+        self.youngs * PI * self.diameter.powi(4) / 64.0
     }
 
     /// The disk's radius (m), a uniform thin disk's: I_p = m R²/2.
@@ -287,85 +443,160 @@ impl RotorSystem {
         self.position * self.length
     }
 
+    /// True if the disk sits outside the bearings.
+    pub fn overhung(&self) -> bool {
+        !(0.0 < self.position && self.position < 1.0)
+    }
+
     /// The shaft's ends (m): the bearings, or the disk where it overhangs one.
     pub fn extent(&self) -> (f64, f64) {
         (self.a().min(0.0), self.a().max(self.length))
     }
 
-    /// The disk's net mass unbalance (kg·m), its angle the heavy spot's.
-    pub fn mass_unbalance(&self) -> c64 {
-        c64::from_polar(self.unbalance, self.unbalance_angle)
+    /// The shaft's cross-section (m²).
+    pub fn area(&self) -> f64 {
+        PI * self.diameter.powi(2) / 4.0
     }
 
-    /// The stations in axial order: (z, which: 0 A, 1 the disk, 2 B).
-    fn stations(&self) -> [(f64, usize); 3] {
-        let mut s = [(0.0, 0), (self.a(), 1), (self.length, 2)];
-        s.sort_by(|p, q| p.0.total_cmp(&q.0));
-        s
+    /// The whole shaft's mass (kg), 0 for the Jeffcott model's massless shaft.
+    pub fn shaft_mass(&self) -> f64 {
+        let (lo, hi) = self.extent();
+        self.density * self.area() * (hi - lo)
     }
 
-    /// The whole shaft on its three nodes' [w, θ] (6 × 6), and each station's DOFs in it: [w_A, w_D, θ_D, w_B].
-    fn assembled(&self) -> ([[f64; 6]; 6], [usize; 4]) {
-        let s = self.stations();
-        let mut k = [[0.0; 6]; 6];
-        for e in 0..2 {
-            let ke = beam_stiffness(self.ei(), s[e + 1].0 - s[e].0);
+    /// The shaft's nodes' z (m) in axial order, and the nodes at bearing A, the disk and bearing B (`_mesh`):
+    /// each stretch between the stations gets elements in proportion to its length, at least one. A massless
+    /// shaft bends as one cubic between stations, so it needs no more nodes than theirs.
+    fn mesh(&self) -> (Vec<f64>, [usize; 3]) {
+        let mut st = [(0.0, 0usize), (self.a(), 1), (self.length, 2)];
+        st.sort_by(|p, q| p.0.total_cmp(&q.0));
+        let span = st[2].0 - st[0].0;
+        let mut z = vec![st[0].0];
+        let mut node = [0usize; 3];
+        for w in st.windows(2) {
+            let (z0, (z1, n1)) = (w[0].0, w[1]);
+            let k = if self.density > 0.0 {
+                // Python's round: half to even.
+                ((self.elements as f64) * (z1 - z0) / span).round_ties_even().max(1.0) as usize
+            } else {
+                1
+            };
+            let step = (z1 - z0) / k as f64;
+            z.extend((1..k).map(|i| i as f64 * step + z0));
+            z.push(z1);
+            node[n1] = z.len() - 1;
+        }
+        (z, node)
+    }
+
+    /// One plane's whole shaft on every node's [w, θ]: (K, M, R).
+    fn assembled(&self, z: &[f64]) -> (Mat<f64>, Mat<f64>, Mat<f64>) {
+        let n = 2 * z.len();
+        let (mut k, mut m, mut r) = (Mat::zeros(n, n), Mat::zeros(n, n), Mat::zeros(n, n));
+        let rho_a = self.density * self.area();
+        let rho_i = self.density * PI * self.diameter.powi(4) / 64.0;
+        for (e, pair) in z.windows(2).enumerate() {
+            let l = pair[1] - pair[0];
+            let ke = beam_stiffness(self.ei(), l);
+            let (tr, rot) = beam_mass(rho_a, rho_i, l, self.lumped);
             for i in 0..4 {
                 for j in 0..4 {
-                    k[2 * e + i][2 * e + j] += ke[i][j];
+                    k[(2 * e + i, 2 * e + j)] += ke[i][j];
+                    m[(2 * e + i, 2 * e + j)] += tr[i][j] + rot[i][j];
+                    r[(2 * e + i, 2 * e + j)] += rot[i][j];
                 }
             }
         }
-        let node = |which: usize| s.iter().position(|p| p.1 == which).expect("every station is a node");
-        (k, [2 * node(0), 2 * node(1), 2 * node(1) + 1, 2 * node(2)])
+        (k, m, r)
     }
 
-    /// T (6 × 4): the shaft's nodes' [w, θ] from the stations, the other slopes their static shape.
-    fn shape_from_stations(&self) -> [[f64; 4]; 6] {
-        let (k, kept) = self.assembled();
-        let inner: Vec<usize> = (0..6).filter(|i| !kept.contains(i)).collect();
-        let kii = Mat::from_fn(2, 2, |i, j| k[inner[i]][inner[j]]);
-        let kib = Mat::from_fn(2, 4, |i, j| k[inner[i]][kept[j]]);
+    /// One plane's shaft reduced to the stations [w_A, w_D, θ_D, w_B] and its fixed-interface modes
+    /// (`_reduced`): the other DOFs are the static shape the stations give them, -K_ii⁻¹ K_ib, plus the shaft's
+    /// modes with the stations held, mass-normalized, up to `MODE_LIMIT` (at most `MAX_MODES`).
+    pub fn reduced(&self) -> Reduced {
+        let (nodes, [na, nd, nb]) = self.mesh();
+        let (k, m, r) = self.assembled(&nodes);
+        let n = k.nrows();
+        let kept = [2 * na, 2 * nd, 2 * nd + 1, 2 * nb];
+        let inner: Vec<usize> = (0..n).filter(|i| !kept.contains(i)).collect();
+        let ni = inner.len();
+        let kii = Mat::from_fn(ni, ni, |i, j| k[(inner[i], inner[j])]);
+        let kib = Mat::from_fn(ni, 4, |i, j| k[(inner[i], kept[j])]);
         let stat = kii.partial_piv_lu().solve(&kib);
-        let mut t = [[0.0; 4]; 6];
+        let (w2, shapes) = if self.density > 0.0 {
+            let mii = Mat::from_fn(ni, ni, |i, j| m[(inner[i], inner[j])]);
+            fixed_interface_modes(&kii, &mii)
+        } else {
+            (Vec::new(), Mat::zeros(ni, 0))
+        };
+        let nr = w2.len();
+        let mut t = Mat::zeros(n, 4 + nr);
         for (j, &d) in kept.iter().enumerate() {
-            t[d][j] = 1.0;
+            t[(d, j)] = 1.0;
         }
         for (i, &d) in inner.iter().enumerate() {
             for j in 0..4 {
-                t[d][j] = -stat[(i, j)];
+                t[(d, j)] = -stat[(i, j)];
+            }
+            for j in 0..nr {
+                t[(d, 4 + j)] = shapes[(i, j)];
             }
         }
-        t
-    }
-
-    /// One plane's shaft stiffness on [w_A, w_D, θ_D, w_B]: the exact static stiffness of the massless shaft.
-    pub fn shaft_stiffness(&self) -> Plane {
-        let (k, _) = self.assembled();
-        let t = self.shape_from_stations();
-        let mut out = [[0.0; 4]; 4];
-        for (i, row) in out.iter_mut().enumerate() {
-            for (j, v) in row.iter_mut().enumerate() {
-                for a in 0..6 {
-                    for b in 0..6 {
-                        *v += t[a][i] * k[a][b] * t[b][j];
-                    }
-                }
-            }
+        let tt = t.transpose();
+        Reduced {
+            k: tt * &k * &t,
+            m: tt * &m * &t,
+            r: tt * &r * &t,
+            freqs: w2.iter().map(|w| w.sqrt() / (2.0 * PI)).collect(),
+            nodes,
+            t,
         }
-        out
     }
 
-    /// One plane's mass on [stations]: the journals', the disk's m and I_d.
-    pub fn plane_mass(&self) -> [f64; 4] {
-        [self.bearing_a.mass, self.disc_mass, self.id, self.bearing_b.mass]
+    /// r, the shaft's fixed-interface modes kept in each plane (0 for a massless shaft).
+    pub fn modes_kept(&self) -> usize {
+        if self.density > 0.0 { self.reduced().modes() } else { 0 }
+    }
+
+    /// The length of q: the 8 stations' DOFs and the shaft's modal coordinates in each plane.
+    pub fn n_dof(&self) -> usize {
+        N_DOF + 2 * self.modes_kept()
+    }
+
+    /// The indices in q of the x plane's DOFs and the y plane's, each [stations, modal coordinates].
+    pub fn plane_dofs(&self) -> (Vec<usize>, Vec<usize>) {
+        let r = self.modes_kept();
+        (
+            (0..4 + r).map(|i| plane_index(i, r, 0)).collect(),
+            (0..4 + r).map(|i| plane_index(i, r, 1)).collect(),
+        )
+    }
+
+    /// One plane's shaft stiffness on [w_A, w_D, θ_D, w_B, ξ]: the stations' block is the shaft's exact static
+    /// stiffness; each fixed-interface mode adds its ω² on the diagonal.
+    pub fn shaft_stiffness(&self) -> Mat<f64> {
+        self.reduced().k
+    }
+
+    /// One plane's mass matrix on [stations, ξ]: the shaft's, the journals', the disk's m and I_d.
+    pub fn plane_mass(&self) -> Mat<f64> {
+        self.plane_mass_of(&self.reduced())
+    }
+
+    fn plane_mass_of(&self, red: &Reduced) -> Mat<f64> {
+        let mut m = red.m.clone();
+        for (i, v) in [self.bearing_a.mass, self.disc_mass, self.id, self.bearing_b.mass]
+            .into_iter()
+            .enumerate()
+        {
+            m[(i, i)] += v;
+        }
+        m
     }
 
     /// The shaft's stiffness at the disk with the bearings held (N/m).
     pub fn disc_stiffness(&self) -> f64 {
-        let k = self.shaft_stiffness();
-        let det = k[1][1] * k[2][2] - k[1][2] * k[2][1];
-        det / k[2][2]
+        disc_stiffness_of(&self.shaft_stiffness())
     }
 
     /// η (s): the internal damping is η K_shaft, c_i on the disk's own stiffness.
@@ -373,57 +604,111 @@ impl RotorSystem {
         self.internal_damping / self.disc_stiffness()
     }
 
-    /// S (len(z) × 4): the shaft's deflection at axial positions z is S times one plane's DOFs, a cubic within
-    /// each stretch (exact for the massless shaft), the end stretch carried on past the shaft's ends.
-    pub fn shape_matrix(&self, z: &[f64]) -> Vec<[f64; 4]> {
-        let s = self.stations();
-        let t = self.shape_from_stations();
+    /// The frequencies (Hz) of the shaft's modes kept, with the stations held.
+    pub fn fixed_interface_freqs(&self) -> Vec<f64> {
+        self.reduced().freqs
+    }
+
+    /// S (len(z) × (4 + r)): the shaft's deflection at axial positions z is S times one plane's DOFs, a cubic
+    /// within each element through its nodes' displacements and slopes, the end element carried on past the
+    /// shaft's ends.
+    pub fn shape_matrix(&self, z: &[f64]) -> Vec<Vec<f64>> {
+        let red = self.reduced();
+        let nodes = &red.nodes;
+        let last = nodes.len() - 2;
         z.iter()
             .map(|&z| {
-                let e = if z < s[1].0 { 0 } else { 1 };
-                let l = s[e + 1].0 - s[e].0;
-                let u = (z - s[e].0) / l;
+                // NumPy's searchsorted(side="right") - 1, clipped to the elements.
+                let e = nodes.partition_point(|&n| n <= z).saturating_sub(1).min(last);
+                let l = nodes[e + 1] - nodes[e];
+                let u = (z - nodes[e]) / l;
                 let h = [
                     1.0 - 3.0 * u * u + 2.0 * u.powi(3),
                     l * (u - 2.0 * u * u + u.powi(3)),
                     3.0 * u * u - 2.0 * u.powi(3),
                     l * (u.powi(3) - u * u),
                 ];
-                let mut row = [0.0; 4];
-                for (k, hk) in h.iter().enumerate() {
-                    for (j, r) in row.iter_mut().enumerate() {
-                        *r += hk * t[2 * e + k][j];
-                    }
-                }
-                row
+                (0..red.t.ncols())
+                    .map(|j| (0..4).map(|k| h[k] * red.t[(2 * e + k, j)]).sum())
+                    .collect()
             })
             .collect()
     }
 
     /// The shaft's center (x, y) at axial positions z for displacements q.
     pub fn deflection(&self, q: &[f64], z: &[f64]) -> Vec<(f64, f64)> {
+        let (x, y) = (plane_part(q, 0), plane_part(q, 1));
         self.shape_matrix(z)
             .iter()
             .map(|s| {
-                let dot = |o: usize| (0..4).map(|j| s[j] * q[o + j]).sum::<f64>();
-                (dot(0), dot(4))
+                let dot = |p: &[f64]| s.iter().zip(p).map(|(a, b)| a * b).sum::<f64>();
+                (dot(&x), dot(&y))
             })
             .collect()
     }
 
+    /// The shaft's center (x, y) at axial positions z for complex amplitudes Q.
+    pub fn deflection_c(&self, q: &[c64], z: &[f64]) -> Vec<(c64, c64)> {
+        let (x, y) = (plane_part(q, 0), plane_part(q, 1));
+        self.shape_matrix(z)
+            .iter()
+            .map(|s| {
+                let dot = |p: &[c64]| s.iter().zip(p).map(|(a, b)| *b * *a).sum::<c64>();
+                (dot(&x), dot(&y))
+            })
+            .collect()
+    }
+
+    // ------------------------------------------------------------- loads turning with the shaft
+    /// The 1X load on one plane's DOFs as f_x + i f_y = P e^{iφ}: P (4 + r) at speed Ω and acceleration Ω'
+    /// (`rotating_load`): the unbalance and the weights on the disk, its couple on the slopes, and each weight
+    /// on the shaft as a point force there, shared over the DOFs as S(z)ᵀ.
+    pub fn rotating_load(&self, omega: f64, alpha: f64) -> Vec<c64> {
+        let drive = c64::new(omega * omega, -alpha);
+        let mut per = vec![c64::new(0.0, 0.0); 4 + self.modes_kept()];
+        per[1] = self.mass_unbalance();
+        per[2] = self.couple_unbalance();
+        let shaft: Vec<&PlaneWeight> = self.plane_weights.iter().filter(|p| !self.on_disc(p)).collect();
+        if !shaft.is_empty() {
+            let z: Vec<f64> = shaft.iter().map(|p| p.z).collect();
+            for (p, s) in shaft.iter().zip(self.shape_matrix(&z)) {
+                for (v, sj) in per.iter_mut().zip(s) {
+                    *v += p.weight * sj;
+                }
+            }
+        }
+        per.iter().map(|p| drive * p).collect()
+    }
+
+    /// The real load f (n_dof) of a turning one f_x + i f_y = P: f_x = Re P, f_y = Im P.
+    pub fn plane_load(p: &[c64]) -> Vec<f64> {
+        let re: Vec<f64> = p.iter().map(|c| c.re).collect();
+        let im: Vec<f64> = p.iter().map(|c| c.im).collect();
+        merge(&re, &im)
+    }
+
     // ------------------------------------------------------------- matrices
-    /// An 8 × 8 matrix from its plane blocks: x on x, y on y, x's rows on y's columns, and back.
-    pub fn blocks(xx: &Plane, yy: &Plane, xy: Option<&Plane>, yx: Option<&Plane>) -> Mat<f64> {
-        let mut a = Mat::zeros(N_DOF, N_DOF);
-        for i in 0..4 {
-            for j in 0..4 {
-                a[(i, j)] = xx[i][j];
-                a[(i + 4, j + 4)] = yy[i][j];
+    /// An n_dof square matrix from its plane blocks (4 + r square): x on x, y on y, x's rows on y's columns,
+    /// and back.
+    pub fn blocks(xx: &Mat<f64>, yy: &Mat<f64>, xy: Option<&Mat<f64>>, yx: Option<&Mat<f64>>) -> Mat<f64> {
+        let p = xx.nrows();
+        let r = p - 4;
+        let mut a = Mat::zeros(2 * p, 2 * p);
+        for i in 0..p {
+            for j in 0..p {
+                let (xi, yi, xj, yj) = (
+                    plane_index(i, r, 0),
+                    plane_index(i, r, 1),
+                    plane_index(j, r, 0),
+                    plane_index(j, r, 1),
+                );
+                a[(xi, xj)] = xx[(i, j)];
+                a[(yi, yj)] = yy[(i, j)];
                 if let Some(b) = xy {
-                    a[(i, j + 4)] = b[i][j];
+                    a[(xi, yj)] = b[(i, j)];
                 }
                 if let Some(b) = yx {
-                    a[(i + 4, j)] = b[i][j];
+                    a[(yi, xj)] = b[(i, j)];
                 }
             }
         }
@@ -431,15 +716,15 @@ impl RotorSystem {
     }
 
     /// (M, C, G, K), `matrices()`: K with the bearings' and the seal's cross-coupling, C the shaft's internal
-    /// damping; the films are left out (`stiffness`, `damping`).
+    /// damping, G the disk's and the shaft's sections' gyroscopic moment; the films are left out (`stiffness`,
+    /// `damping`).
     pub fn matrices(&self) -> (Mat<f64>, Mat<f64>, Mat<f64>, Mat<f64>) {
-        let ks = self.shaft_stiffness();
-        let mp = self.plane_mass();
-        let diag: Plane = std::array::from_fn(|i| std::array::from_fn(|j| if i == j { mp[i] } else { 0.0 }));
-        let m = Self::blocks(&diag, &diag, None, None);
-        let mut k = Self::blocks(&ks, &ks, None, None);
-        let eta = self.loss_time();
-        let cs = ks.map(|r| r.map(|v| eta * v));
+        let red = self.reduced();
+        let ks = &red.k;
+        let mp = self.plane_mass_of(&red);
+        let m = Self::blocks(&mp, &mp, None, None);
+        let mut k = Self::blocks(ks, ks, None, None);
+        let cs = faer::Scale(self.internal_damping / disc_stiffness_of(ks)) * ks;
         let mut c = Self::blocks(&cs, &cs, None, None);
         for (j, b) in [(XA, self.bearing_a), (XB, self.bearing_b)] {
             let (kb, cb) = b.springs();
@@ -458,18 +743,21 @@ impl RotorSystem {
             c[(XD, XD)] += seal.c;
             c[(YD, YD)] += seal.c;
         }
-        let mut g = Mat::zeros(N_DOF, N_DOF);
-        g[(TX, TY)] = self.ip;
-        g[(TY, TX)] = -self.ip;
+        // Id θx'' + Ω Ip θy' = moment in x-z; Id θy'' - Ω Ip θx' = moment in y-z. The shaft's own sections do
+        // the same, with twice their diametral rotary inertia.
+        let mut gp = faer::Scale(2.0) * &red.r;
+        gp[(2, 2)] += self.ip;
+        let zero = Mat::zeros(gp.nrows(), gp.ncols());
+        let g = Self::blocks(&zero, &zero, Some(&gp), Some(&(faer::Scale(-1.0) * &gp)));
         (m, c, g, k)
     }
 
-    /// H (8 × 8): the skew stiffness per unit speed, Ω H (`circulatory`).
+    /// H (n_dof square): the skew stiffness per unit speed, Ω H (`circulatory`).
     pub fn circulatory(&self) -> Mat<f64> {
-        let eta = self.loss_time();
-        let eks = self.shaft_stiffness().map(|r| r.map(|v| eta * v));
-        let neg = eks.map(|r| r.map(|v| -v));
-        let zero = [[0.0; 4]; 4];
+        let ks = self.shaft_stiffness();
+        let eks = faer::Scale(self.internal_damping / disc_stiffness_of(&ks)) * &ks;
+        let neg = faer::Scale(-1.0) * &eks;
+        let zero = Mat::zeros(ks.nrows(), ks.ncols());
         let mut h = Self::blocks(&zero, &zero, Some(&eks), Some(&neg));
         for (j, b) in [(XA, self.bearing_a), (XB, self.bearing_b)] {
             if b.swirling() {
@@ -509,17 +797,20 @@ impl RotorSystem {
         if self.gravity == 0.0 {
             return (0.0, 0.0);
         }
-        let ks = self.shaft_stiffness();
-        let mp = self.plane_mass();
-        let f: Vec<f64> = [1.0, 1.0, 0.0, 1.0]
-            .iter()
-            .zip(mp)
-            .map(|(s, m)| -self.gravity * m * s)
+        let red = self.reduced();
+        let ks = &red.k;
+        let mp = self.plane_mass_of(&red);
+        let p = ks.nrows();
+        let shift: Vec<f64> = (0..p).map(|i| if [0, 1, 3].contains(&i) { 1.0 } else { 0.0 }).collect();
+        let f: Vec<f64> = (0..p)
+            .map(|i| -self.gravity * (0..p).map(|j| mp[(i, j)] * shift[j]).sum::<f64>())
             .collect();
-        // Held: the disk's [w, θ] with the journals pinned.
-        let krr = Mat::from_fn(2, 2, |i, j| ks[1 + i][1 + j]);
-        let held = krr.partial_piv_lu().solve(Mat::from_fn(2, 1, |i, _| f[1 + i]));
-        let push = |j: usize| ks[j][1] * held[(0, 0)] + ks[j][2] * held[(1, 0)] - f[j];
+        // Held: everything but the journals, with them pinned.
+        let rest: Vec<usize> = (0..p).filter(|i| *i != 0 && *i != 3).collect();
+        let krr = Mat::from_fn(rest.len(), rest.len(), |i, j| ks[(rest[i], rest[j])]);
+        let fr: Vec<f64> = rest.iter().map(|&i| f[i]).collect();
+        let held = solve_real(&krr, &fr);
+        let push = |j: usize| rest.iter().zip(&held).map(|(&i, h)| ks[(j, i)] * h).sum::<f64>() - f[j];
         (push(0), push(3))
     }
 
@@ -532,10 +823,11 @@ impl RotorSystem {
 
     /// (K_f, C_f, p): the films' stiffness and damping at speed Ω, and the load that holds them there.
     pub fn film_terms(&self, omega: f64) -> FilmTerms {
+        let n = self.n_dof();
         let mut out = FilmTerms {
-            k: Mat::zeros(N_DOF, N_DOF),
-            c: Mat::zeros(N_DOF, N_DOF),
-            p: vec![0.0; N_DOF],
+            k: Mat::zeros(n, n),
+            c: Mat::zeros(n, n),
+            p: vec![0.0; n],
         };
         let (wa, wb) = self.bearing_loads();
         let states = self.bearing_states(omega);
@@ -581,9 +873,9 @@ impl RotorSystem {
 
     /// (K_c, K_s): the asymmetric shaft's stiffness less its mean is cos 2θ K_c + sin 2θ K_s, θ = φ + α.
     pub fn deviatoric(&self) -> (Mat<f64>, Mat<f64>) {
-        let dk = self.shaft_stiffness().map(|r| r.map(|v| self.asymmetry * v));
-        let neg = dk.map(|r| r.map(|v| -v));
-        let zero = [[0.0; 4]; 4];
+        let dk = faer::Scale(self.asymmetry) * self.shaft_stiffness();
+        let neg = faer::Scale(-1.0) * &dk;
+        let zero = Mat::zeros(dk.nrows(), dk.ncols());
         (
             Self::blocks(&dk, &neg, None, None),
             Self::blocks(&zero, &zero, Some(&dk), Some(&dk)),
@@ -594,7 +886,7 @@ impl RotorSystem {
     pub fn turning_harmonic(&self) -> Mat<c64> {
         let (kc, ks) = self.deviatoric();
         let turn = c64::from_polar(0.5, 2.0 * self.asymmetry_angle);
-        Mat::from_fn(N_DOF, N_DOF, |i, j| c64::new(kc[(i, j)], -ks[(i, j)]) * turn)
+        Mat::from_fn(kc.nrows(), kc.ncols(), |i, j| c64::new(kc[(i, j)], -ks[(i, j)]) * turn)
     }
 
     /// K + Ω H + the deviatoric part at shaft angle φ: the whole stiffness at that instant.
@@ -626,41 +918,52 @@ impl RotorSystem {
         Self {
             youngs: self.youngs * f,
             asymmetry: 0.0,
-            ..*self
+            ..self.clone()
         }
     }
 
-    /// M⁻¹'s diagonal (M is diagonal for the massless shaft).
-    pub fn mass_inverse(&self) -> [f64; N_DOF] {
-        let mp = self.plane_mass();
-        std::array::from_fn(|i| 1.0 / mp[i % 4])
+    /// M⁻¹: diagonal for the massless shaft, full once the shaft's mass couples the DOFs (`mass_inverse`).
+    pub fn mass_inverse(&self) -> Mat<f64> {
+        let m = self.matrices().0;
+        let n = m.nrows();
+        let diagonal = (0..n).all(|i| (0..n).all(|j| i == j || m[(i, j)] == 0.0));
+        if diagonal {
+            Mat::from_fn(n, n, |i, j| if i == j { 1.0 / m[(i, i)] } else { 0.0 })
+        } else {
+            m.partial_piv_lu().solve(Mat::<f64>::identity(n, n))
+        }
     }
 
-    /// A(Ω) (16 × 16) for z = [q, q']: z' = A z + B u.
+    /// A(Ω) (2n square) for z = [q, q']: z' = A z + B u.
     pub fn state_matrix(&self, omega: f64) -> Mat<f64> {
         let g = self.matrices().2;
         let k = self.stiffness(omega);
         let c = self.damping(omega) + faer::Scale(omega) * g;
         let minv = self.mass_inverse();
-        let n = N_DOF;
+        let (mk, mc) = (&minv * &k, &minv * &c);
+        let n = k.nrows();
         Mat::from_fn(2 * n, 2 * n, |i, j| match (i < n, j < n) {
             (true, true) => 0.0,
             (true, false) => f64::from(u8::from(j - n == i)),
-            (false, true) => -minv[i - n] * k[(i - n, j)],
-            (false, false) => -minv[i - n] * c[(i - n, j - n)],
+            (false, true) => -mk[(i - n, j)],
+            (false, false) => -mc[(i - n, j - n)],
         })
     }
 
-    /// f_g (8): the journals' and the disk's weights in -y, with films also the load p(Ω) that holds them.
+    /// f_g (n_dof): the journals', the disk's and the shaft's weights in -y, with films also the load p(Ω) that
+    /// holds them.
     pub fn gravity_load(&self, omega: f64) -> Vec<f64> {
         let mp = self.plane_mass();
-        let mut f = vec![0.0; N_DOF];
-        for (i, s) in [1.0, 1.0, 0.0, 1.0].iter().enumerate() {
-            f[4 + i] = -self.gravity * mp[i] * s;
-        }
+        let p = mp.nrows();
+        // The stations moving together, the slope at the disk held, is a rigid shift (modal coordinates 0).
+        let shift: Vec<f64> = (0..p).map(|i| if [0, 1, 3].contains(&i) { 1.0 } else { 0.0 }).collect();
+        let fy: Vec<f64> = (0..p)
+            .map(|i| -self.gravity * (0..p).map(|j| mp[(i, j)] * shift[j]).sum::<f64>())
+            .collect();
+        let mut f = merge(&vec![0.0; p], &fy);
         if self.films() && self.gravity != 0.0 {
-            let p = self.film_terms(omega).p;
-            f.iter_mut().zip(p).for_each(|(a, b)| *a += b);
+            let pf = self.film_terms(omega).p;
+            f.iter_mut().zip(pf).for_each(|(a, b)| *a += b);
         }
         f
     }
@@ -668,7 +971,7 @@ impl RotorSystem {
     /// q_s: where gravity holds the rotor at speed Ω; an asymmetric shaft's, the mean of its periodic response.
     pub fn static_deflection(&self, omega: f64) -> Result<Vec<f64>> {
         if self.gravity == 0.0 {
-            return Ok(vec![0.0; N_DOF]);
+            return Ok(vec![0.0; self.n_dof()]);
         }
         if self.periodic() {
             return Ok(self.gravity_response(omega)?.0.iter().map(|q| q.re).collect());
@@ -691,9 +994,10 @@ impl RotorSystem {
     pub fn gravity_response(&self, omega: f64) -> Result<(Vec<c64>, Vec<c64>)> {
         if !self.periodic() {
             let q = self.static_deflection(omega)?;
+            let n = q.len();
             return Ok((
                 q.iter().map(|&v| c64::new(v, 0.0)).collect(),
-                vec![c64::new(0.0, 0.0); N_DOF],
+                vec![c64::new(0.0, 0.0); n],
             ));
         }
         if !self.rotating_frame() {
@@ -701,13 +1005,13 @@ impl RotorSystem {
         }
         let orders = [-2i32, 0, 2];
         let (m, c, g, k) = self.matrices();
+        let n = m.nrows();
         let h = if self.speed_dependent() {
             self.circulatory()
         } else {
-            Mat::zeros(N_DOF, N_DOF)
+            Mat::zeros(n, n)
         };
         let e2 = self.turning_harmonic();
-        let n = N_DOF;
         let size = orders.len() * n;
         let mut a = Mat::<c64>::zeros(size, size);
         for (i, &ko) in orders.iter().enumerate() {
@@ -744,6 +1048,45 @@ impl RotorSystem {
         let q2 = (0..n).map(|i| sol[(2 * n + i, 0)] * 2.0).collect();
         Ok((q0, q2))
     }
+}
+
+/// The shaft's stiffness at the disk with the bearings held, from one plane's shaft stiffness: 1/(k⁻¹)₀₀ of
+/// its disk block.
+fn disc_stiffness_of(ks: &Mat<f64>) -> f64 {
+    let det = ks[(1, 1)] * ks[(2, 2)] - ks[(1, 2)] * ks[(2, 1)];
+    det / ks[(2, 2)]
+}
+
+/// The shaft's modes with the stations held, up to `MODE_LIMIT` (at most `MAX_MODES`): (ω², shapes), lowest
+/// first, mass-normalized, each shape's largest entry positive (`scipy.linalg.eigh`, as `_reduced` takes them).
+fn fixed_interface_modes(k: &Mat<f64>, m: &Mat<f64>) -> (Vec<f64>, Mat<f64>) {
+    let n = k.nrows();
+    let l = m
+        .llt(Side::Lower)
+        .expect("a shaft with mass has a positive definite mass matrix")
+        .L()
+        .to_owned();
+    let linv = l.partial_piv_lu().solve(Mat::<f64>::identity(n, n));
+    let a = &linv * k * linv.transpose();
+    let a = Mat::from_fn(n, n, |i, j| 0.5 * (a[(i, j)] + a[(j, i)]));
+    let e = a
+        .self_adjoint_eigen(Side::Lower)
+        .expect("the shaft's fixed-interface modes");
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&p, &q| e.S()[p].total_cmp(&e.S()[q]));
+    let limit = (2.0 * PI * MODE_LIMIT).powi(2);
+    let r = order.iter().filter(|&&i| e.S()[i] <= limit).count().min(MAX_MODES);
+    let phi = linv.transpose() * e.U();
+    let mut shapes = Mat::zeros(n, r);
+    for (c, &i) in order.iter().take(r).enumerate() {
+        // The first largest entry, as NumPy's argmax.
+        let big = (0..n).fold(0, |b, j| if phi[(j, i)].abs() > phi[(b, i)].abs() { j } else { b });
+        let sign = phi[(big, i)].signum();
+        for j in 0..n {
+            shapes[(j, c)] = sign * phi[(j, i)];
+        }
+    }
+    (order.iter().take(r).map(|&i| e.S()[i]).collect(), shapes)
 }
 
 /// x from K x = f.

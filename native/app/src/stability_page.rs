@@ -440,7 +440,7 @@ impl StabilityPage {
             mass: [paint("mass.0"), paint("mass.1"), paint("mass.2"), paint("mass.3")],
         };
         let width = ui.available_width();
-        let system = self.session.system;
+        let system = self.session.system.clone();
         let did = ui
             .horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
@@ -574,7 +574,7 @@ impl StabilityPage {
         if !self.state.theory {
             return None;
         }
-        let key = (self.session.system, top);
+        let key = (self.session.system.clone(), top);
         if self.theory.as_ref().is_none_or(|(k, _)| *k != key) {
             let sv = stability::stability(&self.session.live, top, true);
             let sv = self.report(sv)?;

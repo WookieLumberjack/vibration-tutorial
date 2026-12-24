@@ -87,8 +87,8 @@ impl StabilityTrial {
     /// The rotor it sets up: the preset with what's changed (`RotorSetup.system`), then the seal and the
     /// bearings' swirl.
     pub fn system(&self) -> RotorSystem {
-        if let Some(r) = self.rotor {
-            return r;
+        if let Some(r) = &self.rotor {
+            return r.clone();
         }
         let mut s = self.base().system;
         let set = |field: &mut f64, v: Option<f64>| {

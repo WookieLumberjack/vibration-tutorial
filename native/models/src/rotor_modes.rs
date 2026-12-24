@@ -1,15 +1,16 @@
 //! The rotor's whirl, `core/rotor_modes.py` and `core/rotor_stability.py` for the port's rotors: the modes at a
 //! speed (an asymmetric shaft's Floquet modes in axes turning with it, exact on isotropic supports), the Campbell
-//! diagram with its criticals, the least damped mode and the onset of instability. The presets Rotor stability
-//! offers (`core/rotor_presets.py`) are here too.
+//! diagram with its criticals, the steady 1X response, the least damped mode and the onset of instability. The
+//! presets Rotor stability and the Jeffcott rotor page offer (`core/rotor_presets.py`) are here too.
 
 use std::f64::consts::PI;
 
+use faer::linalg::solvers::Solve;
 use faer::{Mat, Side, c64};
 
 use crate::Result;
 use crate::fluid_bearing::JournalBearing;
-use crate::rotor_system::{Bearing, N_DOF, RotorSystem, Stator};
+use crate::rotor_system::{Bearing, N_DOF, RotorSystem, STEEL, Stator, merge, plane_part};
 
 /// A root with |Im λ| below this times |Re λ| is taken as not oscillating (`OVERDAMPED`).
 const OVERDAMPED: f64 = 0.05;
@@ -24,7 +25,8 @@ pub struct WhirlModes {
     pub zeta: Vec<f64>,
     /// > 0 forward, < 0 backward.
     pub whirl: Vec<f64>,
-    /// Each mode's displacement shape (8), its largest entry 1.
+    /// Each mode's displacement shape (n_dof), its largest station entry 1 (a shaft mode that barely moves
+    /// them: its largest).
     pub shapes: Vec<Vec<c64>>,
     /// 1/s, the fastest growth of a root that doesn't oscillate (> 0: it diverges).
     pub drift: f64,
@@ -32,13 +34,22 @@ pub struct WhirlModes {
 
 /// The whirl ratio of a shape: +1 a circular forward whirl, -1 backward, 0 a line, weighted by kinetic energy.
 pub fn whirl_ratio(system: &RotorSystem, q: &[c64]) -> f64 {
-    let mp = system.plane_mass();
-    let (mut num, mut den) = (0.0, 0.0);
-    for i in 0..4 {
-        let (x, y) = (q[i], q[i + 4]);
-        num += 2.0 * (y.conj() * x).im * mp[i];
-        den += mp[i] * (x.norm_sqr() + y.norm_sqr());
-    }
+    whirl_ratio_with(&system.plane_mass(), q)
+}
+
+/// v^H mp w over one plane's parts.
+fn form(mp: &Mat<f64>, v: &[c64], w: &[c64]) -> c64 {
+    let p = mp.nrows();
+    (0..p)
+        .map(|i| (0..p).map(|j| v[i].conj() * w[j] * mp[(i, j)]).sum::<c64>())
+        .sum()
+}
+
+/// `whirl_ratio` with one plane's mass matrix given.
+fn whirl_ratio_with(mp: &Mat<f64>, q: &[c64]) -> f64 {
+    let (x, y) = (plane_part(q, 0), plane_part(q, 1));
+    let num = 2.0 * form(mp, &y, &x).im;
+    let den = (form(mp, &x, &x) + form(mp, &y, &y)).re;
     if den > 0.0 { num / den } else { 0.0 }
 }
 
@@ -72,33 +83,32 @@ fn eigen(a: &Mat<f64>, what: &str) -> Result<(Vec<c64>, Mat<c64>)> {
     Ok((lam, e.U().to_owned()))
 }
 
-/// J (8 × 8): turns every plane pair x toward y, J [x; y] = [-y; x].
-pub fn turn() -> Mat<f64> {
-    let mut j = Mat::zeros(N_DOF, N_DOF);
-    for i in 0..4 {
-        j[(i, i + 4)] = -1.0;
-        j[(i + 4, i)] = 1.0;
-    }
-    j
+/// J (n_dof square): turns every plane pair x toward y, J [x; y] = [-y; x].
+pub fn turn(n: usize) -> Mat<f64> {
+    let p = n / 2;
+    let zero = Mat::zeros(p, p);
+    let eye = Mat::<f64>::identity(p, p);
+    RotorSystem::blocks(&zero, &zero, Some(&(faer::Scale(-1.0) * &eye)), Some(&eye))
 }
 
-/// A_r(Ω) (16 × 16) in coordinates turning with the shaft, constant on isotropic supports
+/// A_r(Ω) (2n square) in coordinates turning with the shaft, constant on isotropic supports
 /// (`rotating_state_matrix`).
 pub fn rotating_state_matrix(system: &RotorSystem, omega: f64) -> Mat<f64> {
     let (m, _, g, _) = system.matrices();
     let c = system.damping(omega);
-    let j = turn();
+    let n = m.nrows();
+    let j = turn(n);
     let w = faer::Scale(omega);
     let w2 = faer::Scale(omega * omega);
     let kr = system.stiffness_at(omega, 0.0) - w2 * &m + w * (&c * &j) + w2 * (&g * &j);
     let cr = &c + w * &g + faer::Scale(2.0 * omega) * (&m * &j);
     let minv = system.mass_inverse();
-    let n = N_DOF;
+    let (mk, mc) = (&minv * &kr, &minv * &cr);
     Mat::from_fn(2 * n, 2 * n, |i, k| match (i < n, k < n) {
         (true, true) => 0.0,
         (true, false) => f64::from(u8::from(k - n == i)),
-        (false, true) => -minv[i - n] * kr[(i - n, k)],
-        (false, false) => -minv[i - n] * cr[(i - n, k - n)],
+        (false, true) => -mk[(i - n, k)],
+        (false, false) => -mc[(i - n, k - n)],
     })
 }
 
@@ -107,21 +117,23 @@ fn rotating_modes(system: &RotorSystem, omega: f64) -> Result<(Vec<c64>, Vec<Vec
     let (mu, vec) = eigen(&rotating_state_matrix(system, omega), "the rotating frame's modes")?;
     let least = oscillating(&mu);
     let mp = system.plane_mass();
+    let n = 2 * mp.nrows();
     let i1 = c64::new(0.0, 1.0);
     let (mut lam, mut shapes) = (Vec::new(), Vec::new());
     for (k, &m) in mu.iter().enumerate() {
         if m.im < -least {
             continue;
         }
-        let a: Vec<c64> = (0..4).map(|i| vec[(i, k)] + i1 * vec[(i + 4, k)]).collect();
-        let b: Vec<c64> = (0..4).map(|i| vec[(i, k)] - i1 * vec[(i + 4, k)]).collect();
-        let energy = |v: &[c64]| (0..4).map(|i| mp[i] * v[i].norm_sqr()).sum::<f64>();
-        let forward = energy(&a) >= energy(&b);
+        let q: Vec<c64> = (0..n).map(|i| vec[(i, k)]).collect();
+        let (x, y) = (plane_part(&q, 0), plane_part(&q, 1));
+        let a: Vec<c64> = x.iter().zip(&y).map(|(x, y)| x + i1 * y).collect();
+        let b: Vec<c64> = x.iter().zip(&y).map(|(x, y)| x - i1 * y).collect();
+        let forward = form(&mp, &a, &a).re >= form(&mp, &b, &b).re;
         let mut l = m + if forward { i1 } else { -i1 } * omega;
         let mut shape: Vec<c64> = if forward {
-            a.iter().copied().chain(a.iter().map(|v| -i1 * v)).collect()
+            merge(&a, &a.iter().map(|v| -i1 * v).collect::<Vec<_>>())
         } else {
-            b.iter().copied().chain(b.iter().map(|v| i1 * v)).collect()
+            merge(&b, &b.iter().map(|v| i1 * v).collect::<Vec<_>>())
         };
         if l.im < 0.0 {
             l = l.conj();
@@ -159,24 +171,22 @@ fn circularize(system: &RotorSystem, lam: &[c64], shapes: &mut [Vec<c64>]) -> Re
         }
         let g = j - i;
         if g > 1 {
-            let v = |r: usize, k: usize| shapes[i + k][r];
+            let parts: Vec<(Vec<c64>, Vec<c64>)> = shapes[i..j]
+                .iter()
+                .map(|s| (plane_part(s, 0), plane_part(s, 1)))
+                .collect();
             // v^H H v and v^H D v, H = [0 i mp; -i mp 0], D = [mp 0; 0 mp], on the group's span.
-            let form = |hermit: bool| {
+            let forms = |hermit: bool| {
                 Mat::<c64>::from_fn(g, g, |p, q| {
-                    (0..4)
-                        .map(|r| {
-                            let (xp, yp, xq, yq) = (v(r, p), v(r + 4, p), v(r, q), v(r + 4, q));
-                            mp[r]
-                                * if hermit {
-                                    c64::new(0.0, 1.0) * (xp.conj() * yq - yp.conj() * xq)
-                                } else {
-                                    xp.conj() * xq + yp.conj() * yq
-                                }
-                        })
-                        .sum()
+                    let ((xp, yp), (xq, yq)) = (&parts[p], &parts[q]);
+                    if hermit {
+                        c64::new(0.0, 1.0) * (form(&mp, xp, yq) - form(&mp, yp, xq))
+                    } else {
+                        form(&mp, xp, xq) + form(&mp, yp, yq)
+                    }
                 })
             };
-            let (h, d) = (form(true), form(false));
+            let (h, d) = (forms(true), forms(false));
             // Whitened by D's eigenvectors, the generalized problem is an ordinary Hermitian one.
             let de = d
                 .self_adjoint_eigen(Side::Lower)
@@ -189,7 +199,7 @@ fn circularize(system: &RotorSystem, lam: &[c64], shapes: &mut [Vec<c64>]) -> Re
             let coef = &w * ce.U();
             let old: Vec<Vec<c64>> = shapes[i..j].to_vec();
             for k in 0..g {
-                shapes[i + k] = (0..N_DOF)
+                shapes[i + k] = (0..old[0].len())
                     .map(|r| (0..g).map(|p| old[p][r] * coef[(p, k)]).sum())
                     .collect();
             }
@@ -218,7 +228,7 @@ pub fn whirl_modes(system: &RotorSystem, omega: f64) -> Result<WhirlModes> {
         for (k, &kept) in keep.iter().enumerate() {
             if kept {
                 lam.push(l[k]);
-                shapes.push((0..N_DOF).map(|r| vec[(r, k)]).collect::<Vec<_>>());
+                shapes.push((0..system.n_dof()).map(|r| vec[(r, k)]).collect::<Vec<_>>());
             }
         }
     }
@@ -229,12 +239,21 @@ pub fn whirl_modes(system: &RotorSystem, omega: f64) -> Result<WhirlModes> {
     if !system.periodic() {
         circularize(system, &lam, &mut shapes)?;
     }
-    for s in &mut shapes {
+    let largest = |v: &[c64]| {
         // The first largest entry, as NumPy's argmax.
-        let big = s
-            .iter()
+        v.iter()
             .copied()
-            .fold(c64::new(0.0, 0.0), |b, v| if v.norm() > b.norm() { v } else { b });
+            .fold(c64::new(0.0, 0.0), |b, v| if v.norm() > b.norm() { v } else { b })
+    };
+    for s in &mut shapes {
+        // By a station's largest entry (a shaft mode may barely move them: then by its largest).
+        let all = largest(s);
+        let stations = largest(&s[..N_DOF]);
+        let big = if stations.norm() > 1e-6 * all.norm() {
+            stations
+        } else {
+            all
+        };
         s.iter_mut().for_each(|v| *v /= big);
     }
     Ok(WhirlModes {
@@ -330,6 +349,38 @@ fn refine_critical(system: &RotorSystem, branch: usize, guess: f64, lo: f64, hi:
     Ok(if (lo..=hi).contains(&x1) { x1 } else { guess })
 }
 
+/// F (n_dof): the 1X load at speed Ω is Re(F e^{iφ}) (`_rotating_force`): f_x + i f_y = P e^{iφ}, so f_x =
+/// Re(P e^{iφ}) and f_y = Re(-iP e^{iφ}).
+pub fn rotating_force(system: &RotorSystem, omega: f64) -> Vec<c64> {
+    let load = system.rotating_load(omega, 0.0);
+    let turned: Vec<c64> = load.iter().map(|p| c64::new(0.0, -1.0) * p).collect();
+    merge(&load, &turned)
+}
+
+/// The steady 1X response at constant speeds, Q (n_dof) each, q(t) = Re(Q e^{iΩt}) with the mark along +x at
+/// t = 0 (`synchronous_response`): the unbalance, the disk's skew and the weights together. A round shaft's; the
+/// port's turning shafts (an asymmetric one) take harmonic balance, which it leaves out.
+pub fn synchronous_response(system: &RotorSystem, omegas: &[f64]) -> Result<Vec<Vec<c64>>> {
+    if system.periodic() {
+        return Err("the port's steady 1X response is a round shaft's".into());
+    }
+    let (m, _, g, _) = system.matrices();
+    let n = m.nrows();
+    omegas
+        .iter()
+        .map(|&w| {
+            let k = system.stiffness(w);
+            let c = system.damping(w);
+            let z = Mat::<c64>::from_fn(n, n, |i, j| {
+                c64::new(k[(i, j)] - w * w * m[(i, j)], w * (c[(i, j)] + w * g[(i, j)]))
+            });
+            let f = rotating_force(system, w);
+            let q = z.partial_piv_lu().solve(Mat::<c64>::from_fn(n, 1, |i, _| f[i]));
+            Ok((0..n).map(|i| q[(i, 0)]).collect())
+        })
+        .collect()
+}
+
 /// Where the rotor first goes unstable as it speeds up (`Onset`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Onset {
@@ -405,7 +456,7 @@ fn bisect(changed: &dyn Fn(f64) -> Result<bool>, mut lo: f64, mut hi: f64) -> Re
 }
 
 /// A ready-made rotor: its name, the speeds its plots show and the speed it runs at (`RotorPreset`).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RotorPreset {
     pub name: &'static str,
     pub system: RotorSystem,
@@ -419,6 +470,10 @@ pub const OIL_WHIRL: &str = "Oil whirl (vertical rotor)";
 pub const ASYMMETRIC: &str = "Two-pole rotor (asymmetric shaft)";
 pub const PARTIAL_RUB: &str = "Partial rub (½X)";
 pub const FULL_RUB: &str = "Full rub (a tight seal)";
+pub const OFF_CENTER: &str = "Off-center disk";
+pub const OVERHUNG: &str = "Overhung rotor";
+pub const ANISOTROPIC: &str = "Anisotropic supports";
+pub const LONG: &str = "Long shaft, with its mass";
 
 /// The presets Rotor stability offers, in its order (`stability_trials.PRESETS`).
 pub fn stability_presets() -> [RotorPreset; 6] {
@@ -434,7 +489,7 @@ pub fn stability_presets() -> [RotorPreset; 6] {
     [
         RotorPreset {
             name: CLASSIC,
-            system: base,
+            system: base.clone(),
             top_rpm: 10_000.0,
             target_rpm: 1000.0,
         },
@@ -443,7 +498,7 @@ pub fn stability_presets() -> [RotorPreset; 6] {
             system: RotorSystem {
                 bearing_a: swirl,
                 bearing_b: swirl,
-                ..base
+                ..base.clone()
             },
             top_rpm: 10_000.0,
             target_rpm: 2500.0,
@@ -454,7 +509,7 @@ pub fn stability_presets() -> [RotorPreset; 6] {
                 bearing_a: journal,
                 bearing_b: journal,
                 nonlinear_films: true,
-                ..base
+                ..base.clone()
             },
             top_rpm: 10_000.0,
             target_rpm: 3500.0,
@@ -465,7 +520,7 @@ pub fn stability_presets() -> [RotorPreset; 6] {
                 asymmetry: 0.15,
                 gravity: 9.81,
                 unbalance: 5e-6,
-                ..base
+                ..base.clone()
             },
             top_rpm: 3000.0,
             target_rpm: 785.0,
@@ -479,7 +534,7 @@ pub fn stability_presets() -> [RotorPreset; 6] {
                     clearance: 385e-6,
                     ..Default::default()
                 }),
-                ..base
+                ..base.clone()
             },
             top_rpm: 10_000.0,
             target_rpm: 4400.0,
@@ -492,7 +547,7 @@ pub fn stability_presets() -> [RotorPreset; 6] {
                     friction: 0.3,
                     ..Default::default()
                 }),
-                ..base
+                ..base.clone()
             },
             top_rpm: 10_000.0,
             target_rpm: 2000.0,
@@ -500,8 +555,96 @@ pub fn stability_presets() -> [RotorPreset; 6] {
     ]
 }
 
-/// The preset of that name (the classic rotor if there's none).
+/// The presets the Jeffcott rotor page offers, in its order (`jeffcott_trials.PRESETS`): the overhung rotor a
+/// 3 kg disk of radius 150 mm 100 mm past bearing B, on stiffer supports; the long shaft a 2 kg disk of radius
+/// 80 mm on a 1 m steel shaft of 20 mm, on stiff supports.
+pub fn jeffcott_presets() -> [RotorPreset; 5] {
+    let base = RotorSystem::default();
+    let anisotropic = Bearing {
+        kx: 2e4,
+        ky: 8e4,
+        ..Default::default()
+    };
+    let (m, r) = (3.0, 0.15);
+    let overhung = Bearing {
+        kx: 2e5,
+        ky: 2e5,
+        cx: 400.0,
+        cy: 400.0,
+        ..Default::default()
+    };
+    let (m2, r2) = (2.0, 0.08);
+    let long = Bearing {
+        kx: 1e6,
+        ky: 1e6,
+        cx: 200.0,
+        cy: 200.0,
+        mass: 0.5,
+        ..Default::default()
+    };
+    [
+        RotorPreset {
+            name: CLASSIC,
+            system: base.clone(),
+            top_rpm: 10_000.0,
+            target_rpm: 1000.0,
+        },
+        RotorPreset {
+            name: OFF_CENTER,
+            system: RotorSystem {
+                position: 0.3,
+                ..base.clone()
+            },
+            top_rpm: 10_000.0,
+            target_rpm: 1000.0,
+        },
+        RotorPreset {
+            name: ANISOTROPIC,
+            system: RotorSystem {
+                bearing_a: anisotropic,
+                bearing_b: anisotropic,
+                ..base.clone()
+            },
+            top_rpm: 5000.0,
+            target_rpm: 1500.0,
+        },
+        RotorPreset {
+            name: OVERHUNG,
+            system: RotorSystem {
+                position: 1.2,
+                disc_mass: m,
+                ip: m * r * r / 2.0,
+                id: m * r * r / 4.0,
+                bearing_a: overhung,
+                bearing_b: overhung,
+                unbalance: 60e-6,
+                ..base.clone()
+            },
+            top_rpm: 5000.0,
+            target_rpm: 1000.0,
+        },
+        RotorPreset {
+            name: LONG,
+            system: RotorSystem {
+                length: 1.0,
+                diameter: 0.02,
+                position: 0.3,
+                disc_mass: m2,
+                ip: m2 * r2 * r2 / 2.0,
+                id: m2 * r2 * r2 / 4.0,
+                bearing_a: long,
+                bearing_b: long,
+                density: STEEL,
+                ..base
+            },
+            top_rpm: 10_000.0,
+            target_rpm: 2500.0,
+        },
+    ]
+}
+
+/// The preset of that name, the Jeffcott page's or Rotor stability's (the classic rotor if there's none).
 pub fn preset(name: &str) -> RotorPreset {
-    let all = stability_presets();
-    all.iter().find(|p| p.name == name).copied().unwrap_or(all[0])
+    let all: Vec<RotorPreset> = jeffcott_presets().into_iter().chain(stability_presets()).collect();
+    all.iter().find(|p| p.name == name).unwrap_or(&all[0]).clone()
 }

@@ -37,7 +37,7 @@ pub struct StabilitySession {
 impl StabilitySession {
     pub fn new(first: StabilityTrial) -> Result<Self> {
         let system = first.system();
-        let mut live = LiveRotor::new(system, 0.0)?;
+        let mut live = LiveRotor::new(system.clone(), 0.0)?;
         live.trip = Some(TRIP);
         live.watch_spectra();
         Ok(Self {
@@ -87,7 +87,7 @@ impl StabilitySession {
     /// The page's state: `read`, the controls' settings over the loaded setup, with the rotor as changed (None
     /// while it is still the setup's own).
     pub fn state(&self, read: &StabilityTrial) -> StabilityTrial {
-        let rotor = (self.system != read.system()).then_some(self.system);
+        let rotor = (self.system != read.system()).then(|| self.system.clone());
         StabilityTrial { rotor, ..read.clone() }
     }
 
@@ -123,7 +123,7 @@ impl StabilitySession {
         if system == self.system {
             return Ok(false);
         }
-        self.system = system;
+        self.system = system.clone();
         self.live.set_system(system)?;
         Ok(true)
     }
@@ -146,7 +146,7 @@ impl StabilitySession {
     /// From rest, heading for the state's speed at its ramp.
     pub fn start(&mut self, state: &StabilityTrial) -> Result<()> {
         self.live.set_ramp(state.ramp);
-        self.live.start(self.system, 0.0)?;
+        self.live.start(self.system.clone(), 0.0)?;
         self.live.set_speed(state.running_rpm());
         Ok(())
     }

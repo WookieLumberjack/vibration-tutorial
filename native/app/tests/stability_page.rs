@@ -103,7 +103,7 @@ fn a_box_changes_the_rotor_as_it_runs() {
     page.set_running(true);
     page.run_for(0.5);
     let t = page.session.live.t();
-    let before = page.session.system;
+    let before = page.session.system.clone();
     let changed = page.session.edit(0, 0, 2.0).expect("a mass of 2 kg");
     assert!(changed && page.session.system != before);
     assert_eq!(page.session.live.t(), t, "the run carries on");

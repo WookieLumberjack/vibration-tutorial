@@ -143,7 +143,7 @@ impl LiveRotor {
             record: RotorRecord::default(),
             changed_at: 0.0,
             edits: Vec::new(),
-            sim: RotorSimulator::new(system)?,
+            sim: RotorSimulator::new(system.clone())?,
             sweeps: Vec::new(),
             decays: Vec::new(),
             waterfall: None,
@@ -230,11 +230,12 @@ impl LiveRotor {
         if system == self.sim.system {
             return Ok(());
         }
-        let old = self.sim.system;
+        let old = self.sim.system.disc_mass;
+        let new = system.disc_mass;
         self.sim.set_system(system)?;
-        if system.disc_mass != old.disc_mass {
+        if new != old {
             for d in [XD, YD] {
-                self.sim.state[N_DOF + d] *= old.disc_mass / system.disc_mass;
+                self.sim.state[N_DOF + d] *= old / new;
             }
         }
         self.sags.clear();
@@ -328,7 +329,7 @@ impl LiveRotor {
 
     /// q less where gravity holds the rotor at each step's speed (`rotor_sweep.vibration`).
     fn vibration(&mut self, q: &[[f64; N_DOF]], omega: &[f64]) -> Result<Vec<[f64; N_DOF]>> {
-        let system = self.sim.system;
+        let system = self.sim.system.clone();
         if system.gravity == 0.0 {
             return Ok(q.to_vec());
         }
@@ -363,7 +364,7 @@ impl LiveRotor {
     }
 
     fn take(&mut self, s: &RotorSamples) -> Result<()> {
-        let system = self.sim.system;
+        let system = self.sim.system.clone();
         let vib = self.vibration(&s.q, &s.omega)?;
         let z_m = [0.0, system.a(), 0.5 * system.length, system.length];
         let shape = system.shape_matrix(&z_m);
@@ -497,7 +498,7 @@ pub fn disk_forces(
     alpha: &[f64],
     rub: Option<&[[f64; 4]]>,
 ) -> Vec<[c64; 8]> {
-    let s = sim.system;
+    let s = sim.system.clone();
     let w = if omega.is_empty() {
         0.0
     } else {

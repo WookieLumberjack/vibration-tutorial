@@ -31,6 +31,11 @@ The cases:
   damping, an overhung disk on anisotropic cross-coupled supports, oil films carrying weight): their matrices,
   stiffness and damping at a few speeds, gravity's load and sag (an asymmetric shaft's by harmonic balance), the
   shaft's shape, `whirl_modes`, a coarse Campbell diagram with its criticals, and `stability_onset`.
+- `jeffcott_model`: the Jeffcott rotor page's rotors (`_jeffcott_systems`: its five presets, and variants reaching
+  the disk's skew, balance weights on the disk and along the shaft, a lumped shaft, a disk overhung past A on a shaft
+  with mass, gravity and internal damping on one): as `rotor_model`'s, with the shaft's reduction (its modes kept),
+  the 1X load turning with the shaft, the steady 1X response, the stations' 1X vectors as each probe reads them
+  with their phase, and single- and two-plane balancing's influence coefficients and corrections.
 - `rotor_live`: Rotor stability's live rotor (`_live_scripts`), run by a script of frames, taps, pushes, speeds
   and live changes through each of the simulator's paths (linear, an asymmetric shaft's split steps, a ring's rub,
   oil films' whole force): its record, its rings' decays, the trip and its waterfall's last blocks.
@@ -89,6 +94,7 @@ tests/test_golden.py`, and say why in the commit.
 
 from __future__ import annotations
 
+import cmath
 import dataclasses
 import importlib.util
 import math
@@ -658,6 +664,141 @@ def rotor_model() -> dict:
         "outputs": [{"name": p.name, "top_rpm": p.top_rpm, "target_rpm": p.target_rpm} for p in presets],
     }
     return {"about": "Rotor stability's rotors (core/rotor.py, rotor_modes, rotor_stability)", "cases": cases}
+
+
+def _jeffcott_systems() -> dict:
+    """The rotors the Jeffcott rotor page offers, and variants that reach what they don't: the disk's skew and
+    balance weights (on the disk, at an offset on it, along the shaft), a lumped shaft, a disk overhung past A on
+    a shaft with mass, gravity and internal damping on a shaft with mass."""
+    from vib_tutorial.core.rotor import STEEL, PlaneWeight
+    from vib_tutorial.course import jeffcott_trials as jt
+
+    out = {name: jt._preset(name).system for name in jt.PRESETS}
+    classic, long = out[jt.CLASSIC], out[jt.LONG]
+    out["weights and skew"] = classic.with_(
+        position=0.3,
+        skew=math.radians(0.05),
+        skew_angle=1.0,
+        weights=(5e-6 * cmath.exp(2j),),
+        plane_weights=(
+            PlaneWeight(0.05, 4e-6j),
+            PlaneWeight(0.17, 3e-6 + 1e-6j, disc=True),
+            PlaneWeight(0.45, -2e-6 + 0j),
+        ),
+    )
+    out["lumped shaft"] = long.with_(lumped=True, elements=5)
+    out["overhung past A, with its mass"] = classic.with_(position=-0.2, density=STEEL, elements=6, gravity=9.81)
+    out["long shaft under gravity"] = long.with_(gravity=9.81, internal_damping=5.0)
+    return out
+
+
+JEFFCOTT_RPM = (0.0, 1000.0, 3000.0)  # whirl modes at these
+
+
+def _whirl_kept(modes: dict) -> dict:
+    """Whirl modes with their whirl ratios (in [-1, 1]) kept to 1e-9: a straight-line mode's (anisotropic
+    supports at rest) is round-off, machine to machine."""
+    return {**modes, "whirl": plain(np.round(np.array(modes["whirl"], dtype=float), 9) + 0.0)}
+
+
+JEFFCOTT_LOADS = ((100.0, 0.0), (300.0, 50.0))  # (Ω, Ω') the 1X load at these
+
+
+def jeffcott_model() -> dict:
+    from vib_tutorial.core.rotor import PlaneWeight
+    from vib_tutorial.core.rotor_balance import corrections, influence, influence_matrix
+    from vib_tutorial.core.rotor_modes import campbell, synchronous_response, whirl_modes
+    from vib_tutorial.core.rotor_sweep import DIRECTIONS, phase_degrees, probe, steady_vectors
+    from vib_tutorial.course import jeffcott_trials as jt
+    from vib_tutorial.view_models.jeffcott import RPM
+
+    cases: dict[str, Any] = {}
+    for name, s in _jeffcott_systems().items():
+        M, C, G, K = s.matrices()
+        top = 6000.0 / RPM
+        sweep = np.linspace(top / 40, top, 40)  # not from rest: a zero reading's phase is ±0's, machine to machine
+        vectors = steady_vectors(s, sweep)
+        reads = {d: [plain(probe(vectors[:, k], d)) for k in range(4)] for d in DIRECTIONS}
+        phases = {d: [plain(phase_degrees(probe(vectors[:, k], d))) for k in range(4)] for d in DIRECTIONS}
+        c = campbell(s, top, 21, 8)
+        out: dict[str, Any] = {
+            "n_dof": s.n_dof,
+            "fixed_interface_freqs": plain(s.fixed_interface_freqs),
+            "M": plain(M),
+            "C": plain(C),
+            "G": plain(G),
+            "K": plain(K),
+            "H": plain(s.circulatory()),
+            "shaft_stiffness": plain(s.shaft_stiffness()),
+            "plane_mass": plain(s.plane_mass()),
+            "mass_unbalance": plain(s.mass_unbalance),
+            "couple_unbalance": plain(s.couple_unbalance),
+            "rotating_load": [plain(s.rotating_load(w, a)) for w, a in JEFFCOTT_LOADS],
+            "shape_matrix": plain(s.shape_matrix(np.linspace(*s.extent, 9))),
+            "bearing_loads": plain(list(s.bearing_loads)),
+            "gravity_load": plain(s.gravity_load(0.0)),
+            "static_deflection": plain(s.static_deflection(0.0)),
+            "state_matrix": plain(s.state_matrix(300.0)),
+            "campbell": {
+                "freq_hz": plain(c.freq_hz),
+                "zeta": plain(c.zeta),
+                "whirl": plain(np.round(c.whirl, 9) + 0.0),
+                # a round rotor's forward and backward whirls cross 1X at one speed, in either order by machine
+                "criticals": plain(sorted(c.criticals, key=lambda x: (float(f"{x[0]:.9g}"), x[1]))),
+            },
+            "whirl_modes": [_whirl_kept(plain(whirl_modes(s, rpm / RPM))) for rpm in JEFFCOTT_RPM],
+            "synchronous_response": plain(synchronous_response(s, sweep[::6])),
+            "probes": reads,
+            "phases": phases,
+        }
+        cases[name] = {"inputs": {"system": plain(s), "omega_max": top, "sweep": plain(sweep)}, "outputs": out}
+
+    # Single-plane: the classic rotor at 1200 rpm, read at the disk in x and y, a trial weight on it.
+    w = np.array([1200.0 / RPM])
+    s = jt._preset(jt.CLASSIC).system.with_(unbalance=35e-6, unbalance_angle=math.radians(130.0))
+    trial = 10e-6 * cmath.exp(0.5j)
+    found = steady_vectors(s, w)[0, 1]
+    run = steady_vectors(s.with_(weights=(trial,)), w)[0, 1]
+    alpha = np.array([[influence(found[k], run[k], trial)] for k in range(2)])
+    single = {
+        "found": plain(found),
+        "run": plain(run),
+        "trial": plain(trial),
+        "alpha": plain(alpha),
+        "correction": plain(corrections(found, alpha)),
+    }
+    # Two planes: the off-center disk, skewed, read at both bearings in x and y, a trial weight in each plane.
+    s2 = jt._preset(jt.OFF_CENTER).system.with_(
+        unbalance=20e-6, unbalance_angle=math.radians(60.0), skew=math.radians(0.05)
+    )
+    planes = [z * s2.length for z in jt.TWO_PLANES]
+    trials = np.array([8e-6 * cmath.exp(1j), 6e-6 * cmath.exp(-2j)])
+
+    def read(system) -> np.ndarray:
+        v = steady_vectors(system, w)[0]
+        return np.array([v[0, 0], v[0, 1], v[3, 0], v[3, 1]])
+
+    found2 = read(s2)
+    runs = np.array([read(s2.with_(plane_weights=(PlaneWeight(z, t),))) for z, t in zip(planes, trials)])
+    alpha2 = influence_matrix(found2, runs, trials)
+    two = {
+        "found": plain(found2),
+        "runs": plain(runs),
+        "trials": plain(trials),
+        "planes": plain(planes),
+        "alpha": plain(alpha2),
+        "corrections": plain(corrections(found2, alpha2)),
+    }
+    presets = [jt._preset(n) for n in jt.PRESETS]
+    cases["presets"] = {
+        "inputs": {},
+        "outputs": [{"name": p.name, "top_rpm": p.top_rpm, "target_rpm": p.target_rpm} for p in presets],
+    }
+    cases["balancing"] = {"inputs": {"rpm": 1200.0}, "outputs": {"single": single, "two": two}}
+    return {
+        "about": "the Jeffcott rotor page's rotors (core/rotor.py, rotor_modes, rotor_sweep, rotor_balance)",
+        "cases": cases,
+    }
 
 
 def _live(system, rpm: float, script: list, ramp: float = 500.0, trip: float | None = None) -> dict:
@@ -8064,6 +8205,7 @@ FIXTURES = {
     "asymmetric_shaft": asymmetric_shaft,
     "rotor_model": rotor_model,
     "rotor_live": rotor_live,
+    "jeffcott_model": jeffcott_model,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,
