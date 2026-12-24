@@ -1,0 +1,476 @@
+{
+  "about": "The Virtual modal test's Things to try, tips and practice problems' names (course/modal_test_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "A force at a node",
+      "note": "The hammer hits m3, which doesn't move in mode 2 of the uniform chain. Mode 2 isn't excited, drops out of every FRF, and no method can find it: the Modes tab lists three. Hit m4 and it's back.",
+      "exciter": "HAMMER",
+      "at": 2,
+      "sensors": [],
+      "tip": 50.0,
+      "blow": 100.0,
+      "block": 2048,
+      "averages": 5,
+      "window": null,
+      "exp_end": 100.0,
+      "estimator": "H1",
+      "force_noise": 0.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "LSCF",
+      "order": 30,
+      "correct": true,
+      "real": false,
+      "shape": 1,
+      "friction": 0.0,
+      "speed": 30.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "The hammer hits m3, which doesn't move in mode 2 of the uniform chain. How many modes can the test find?",
+        "choices": [
+          "Two",
+          "All four",
+          "Three"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Only mode 2 has its node at m3; the other three are still excited.",
+          "A force at a mode's node puts nothing into it: mode 2 drops out of every FRF in the column.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Force noise: H1 against H2",
+      "note": "20 % noise on the force channel. H1 = <m>G<sub>fx</sub>/G<sub>ff</sub></m> reads low across the band: the noise adds to <m>G<sub>ff</sub></m>, and the coherence drops with it. Switch the estimator to H2, which leaves <m>G<sub>ff</sub></m> out: the peaks come back up, near the exact FRF. Then move the noise to the responses (force 0 %, response 5 %): the roles swap, H1 unbiased and H2 high, most at the antiresonances, where the response is small.",
+      "exciter": "HAMMER",
+      "at": -1,
+      "sensors": [],
+      "tip": 50.0,
+      "blow": 100.0,
+      "block": 2048,
+      "averages": 10,
+      "window": null,
+      "exp_end": 100.0,
+      "estimator": "H1",
+      "force_noise": 20.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "LSCF",
+      "order": 30,
+      "correct": true,
+      "real": false,
+      "shape": 1,
+      "friction": 0.0,
+      "speed": 30.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "With 20 % noise on the force channel, the FRF estimated by H1 = G<sub>fx</sub>/G<sub>ff</sub>: what does H1 do?",
+        "choices": [
+          "It's unaffected",
+          "It reads high",
+          "It reads low"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Noise on the force adds to G<sub>ff</sub>, H1's denominator, at every line, so H1 reads low.",
+          "Noise on the force adds to G<sub>ff</sub>, the denominator of H1: it can only read low.",
+          ""
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "A short block",
+      "note": "<m>N<sub>b</sub></m> = 256 with no window, the modes picked from the peaks: the hit is still ringing when the block ends, so the peaks leak, low and wide, and mode 1's damping comes out too high. Lengthen the block until it holds the whole ring. Or switch to LSCF: it fits a model of the decay itself, and reads even the cut-off ring right.",
+      "exciter": "HAMMER",
+      "at": -1,
+      "sensors": [],
+      "tip": 50.0,
+      "blow": 100.0,
+      "block": 256,
+      "averages": 5,
+      "window": "RECTANGULAR",
+      "exp_end": 100.0,
+      "estimator": "H1",
+      "force_noise": 0.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "PEAK",
+      "order": 30,
+      "correct": true,
+      "real": false,
+      "shape": 1,
+      "friction": 0.0,
+      "speed": 30.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "N<sub>b</sub> = 256 and no window: the response is still ringing when the block ends. How does the damping read from the peaks come out?",
+        "choices": [
+          "About right",
+          "Too low",
+          "Too high"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "The block ends while the response still rings: leakage widens the peaks, and the half-power points read the width as damping.",
+          "Cutting the ringing off spreads the peak out, low and wide, and a wide peak looks more damped, not less.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "The exponential window's damping",
+      "note": "The same short block under the force + exponential window, down to 5 % at the block's end: the ring dies inside the block and the leakage goes, but every mode gains <m>Δζ = 1/τ<sub>w</sub>ω<sub>n</sub></m>, mode 1's damping read about three times too high. Tick <i>Remove the window's damping</i>: the poles move back by <m>1/τ<sub>w</sub></m>, and the damping comes out right.",
+      "exciter": "HAMMER",
+      "at": -1,
+      "sensors": [],
+      "tip": 50.0,
+      "blow": 100.0,
+      "block": 256,
+      "averages": 5,
+      "window": "FORCE_EXPONENTIAL",
+      "exp_end": 5.0,
+      "estimator": "H1",
+      "force_noise": 0.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "LSCF",
+      "order": 30,
+      "correct": false,
+      "real": false,
+      "shape": 1,
+      "friction": 0.0,
+      "speed": 30.0,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Burst random needs no window",
+      "note": "A shaker's burst of random force, then quiet: each block holds the whole response, as a hit's does, so it needs no window and reads the FRF as closely. Switch to continuous random: the blocks wait for the chain to settle, and need Hann's window.",
+      "exciter": "BURST",
+      "at": -1,
+      "sensors": [],
+      "tip": 50.0,
+      "blow": 100.0,
+      "block": 2048,
+      "averages": 5,
+      "window": null,
+      "exp_end": 100.0,
+      "estimator": "H1",
+      "force_noise": 0.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "LSCF",
+      "order": 30,
+      "correct": true,
+      "real": false,
+      "shape": 1,
+      "friction": 0.0,
+      "speed": 30.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Friction: the linearity check",
+      "note": "0.5 N of friction on every mass, a light 20 N blow: friction holds the ringing back, so the peaks come out low and wide, and the coherence drops with no noise at all. Hit harder (200 N): the peaks grow taller and sharper, toward the exact frictionless FRF. A linear chain's FRF doesn't depend on the blow.",
+      "exciter": "HAMMER",
+      "at": -1,
+      "sensors": [],
+      "tip": 50.0,
+      "blow": 20.0,
+      "block": 2048,
+      "averages": 3,
+      "window": null,
+      "exp_end": 100.0,
+      "estimator": "H1",
+      "force_noise": 0.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "LSCF",
+      "order": 30,
+      "correct": true,
+      "real": false,
+      "shape": 1,
+      "friction": 0.5,
+      "speed": 30.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "With friction on every mass, you measured with a 20 N blow. Hit ten times harder, 200 N: how do the FRF's peaks change?",
+        "choices": [
+          "They stay the same",
+          "Lower and wider",
+          "Taller and sharper"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "That's a linear chain: an FRF is the same at any level. Friction's force doesn't grow with the blow, so it holds a light ring back more.",
+          "Friction takes a fixed force off: it matters less as the blow grows, not more.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Two accelerometers",
+      "note": "Accelerometers on m1 and m2 only. The test still finds the four modes, but each shape is known at two points: four shapes can't all look different there, and the MAC matrix lights up off its diagonal. Add a sensor at a time and watch it clear.",
+      "exciter": "HAMMER",
+      "at": -1,
+      "sensors": [
+        0,
+        1
+      ],
+      "tip": 50.0,
+      "blow": 100.0,
+      "block": 4096,
+      "averages": 5,
+      "window": null,
+      "exp_end": 100.0,
+      "estimator": "H1",
+      "force_noise": 0.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "LSCF",
+      "order": 30,
+      "correct": true,
+      "real": false,
+      "shape": 1,
+      "friction": 0.0,
+      "speed": 30.0,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        20.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "name": "One damper at the base: complex modes",
+      "note": "All the chain's damping in one 20 N·s/m damper, between the ground and <m>m<sub>1</sub></m>: not proportional, so the modes are complex. Fitted with complex modes, every shape matches (MAC 1) and the Modes tab's MPC column shows how complex each is, mode 3 most (0.2): its entries spread off a line in the shape's plot. Tick <i>Real modes</i>: on the same poles, the fit can't take the phases, misses the FRF by 7 % and reads mode 3's shape at a MAC of 0.70.",
+      "exciter": "HAMMER",
+      "at": -1,
+      "sensors": [],
+      "tip": 50.0,
+      "blow": 100.0,
+      "block": 4096,
+      "averages": 5,
+      "window": null,
+      "exp_end": 100.0,
+      "estimator": "H1",
+      "force_noise": 0.0,
+      "response_noise": 0.0,
+      "shown": -1,
+      "method": "LSCF",
+      "order": 30,
+      "correct": true,
+      "real": false,
+      "shape": 3,
+      "friction": 0.0,
+      "speed": 30.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "One damper at the base, the chain's damping not proportional. Fitted with real modes (each mode's constants real), how do the shapes come out?",
+        "choices": [
+          "As well as with complex modes",
+          "The lowest mode's worst",
+          "Some read wrong, the most complex worst"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "A real-mode fit can't give the masses different phases, and these modes have them.",
+          "Mode 1 is nearly real (MPC 0.99): the fit misses most where a mode is most complex.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "exciter": "<p>The <b>impact hammer</b> strikes the mass, a half-sine pulse as long as its tip makes it; a block starts just before each blow. A <b>shaker</b> drives it with random force: <b>random</b> without a pause (the blocks wait for the chain to settle, and need a window), or <b>burst random</b>, a burst then quiet, each block holding all of the response.</p>",
+    "at": "<p>The mass the hammer strikes or the shaker drives: the FRFs measured are that column of the matrix.</p>",
+    "sensors": "<p>The masses with an accelerometer: the responses measured, and the points each mode shape is known at.</p>",
+    "tip": "<p>How long the hammer's blow lasts: a harder tip, a shorter blow and a wider band. The force's spectrum falls to zero at 1.5/τ<sub>p</sub>.</p>",
+    "blow": "<p>The blow's peak force (the shaker's RMS is set to match). On a linear chain the FRF doesn't depend on it; with friction it does.</p>",
+    "block": "<p>The samples a block holds: the lines are f<sub>s</sub>/N<sub>b</sub> apart and a block lasts N<sub>b</sub>/f<sub>s</sub>. Changing it measures again.</p>",
+    "averages": "<p>How many blocks are averaged: more beats noise down, and lets the coherence show it.</p>",
+    "friction": "<p>Dry friction on every mass (N): a nonlinearity the FRF can't hold. Its estimate depends on the blow, and the coherence drops with no noise at all.</p>",
+    "element": "<p>The element whose mass, spring and damper the boxes show. Click a mass, spring or damper on the chain to pick it, or drag its handle there: the chain carries on from where it is, and the test starts again.</p>",
+    "element_m": "<p>The picked mass, changed as the chain runs: a heavier one keeps its momentum.</p>",
+    "element_k": "<p>The picked spring (spring 1 to the base), changed as the chain runs: its stretch is kept.</p>",
+    "element_c": "<p>The picked damper, changed as the chain runs.</p>",
+    "shown": "<p>The response whose FRF, block and strip are shown.</p>",
+    "window": "<p>The window on each block: <b>none</b> for a hit that has died away, <b>Hann</b> for random that doesn't, or <b>force + exponential</b> for a hit still ringing at the block's end (the response forced to decay, which adds damping the extraction can take off again). Reprocesses the blocks already in.</p>",
+    "estimator": "<p><b>H1</b> = G<sub>fx</sub>/G<sub>ff</sub> is right with noise on the response, <b>H2</b> = G<sub>xx</sub>/G<sub>xf</sub> with noise on the force. Reprocesses.</p>",
+    "noise": "<p>Noise on the channel, as a share of its largest value: what a real sensor's cable and amplifier add. Reprocesses.</p>",
+    "method": "<p>How the modes are read from the FRFs: <b>peak picking</b> (the peaks and their half-power points), the <b>circle fit</b> (each mode's circle in the Nyquist plane) or <b>LSCF</b> (a model fitted to every line at many orders, its poles picked on the stabilization diagram).</p>",
+    "order": "<p>LSCF's highest model order. Order p gives up to p poles, so a few times the number of modes: the extra ones soak up noise and leakage.</p>",
+    "correct": "<p>The exponential window moves every pole 1/τ<sub>w</sub> to the left. Moving the identified poles back gives the chain's own damping.</p>",
+    "real": "<p>Fit each mode with real modal constants, the model of a proportionally damped chain, on the same poles. Where the damping isn't proportional, it can't take the modes' phases: the fit misses the FRF and the shapes' MACs fall.</p>",
+    "shape": "<p>The identified mode (counted up from the lowest) whose shape the plot draws.</p>",
+    "method_peak": "<p>One mode per peak of the summed FRF magnitude. f<sub>n</sub> is the frequency line at the peak, ζ = (f<sub>2</sub> − f<sub>1</sub>)/(2f<sub>n</sub>) from where the peak falls to 1/√2 of its height, and the shape is the FRF of every response at the peak.</p><p>Quick, and it shows why the line spacing matters: f<sub>n</sub> can only land on a line, and a peak between lines looks lower and wider (too much damping). Close or heavily damped modes merge into one peak.</p>",
+    "method_circle": "<p>Near a resonance the mobility iωH traces a circle in the complex plane. The angle each measured point makes about the center depends on ω<sub>n</sub> and ζ, so both are fitted to the angles, between the frequency lines. Each response's modal constant comes from a fit around the peak, with a constant for the other modes.</p><p>More accurate than peak picking, but still one mode at a time: it needs a few lines across each peak and well-separated modes.</p>",
+    "method_lscf": "<p><b>LSCF</b> (least-squares complex frequency; here the single-reference form, which PolyMAX extends to several references) fits one rational fraction with a common denominator to every response at once, at every model order up to the maximum. The denominator's roots are the poles.</p><p>Physical poles come back at the same frequency and damping as the order rises; poles that only fit noise wander. The <b>stabilization diagram</b> plots them all: pick the stable columns (automatically, or by clicking).</p><p><b>LSFD</b> then fits the residues of the chosen poles, plus a constant and a 1/ω² term for the modes outside the band, by linear least squares.</p>",
+    "chain": "<p>The chain under test (magnified), the accelerometers marked; the hammer's or shaker's arrow shows the force as it acts.</p><p><b>Change it as it runs:</b> drag the handle on a mass (heavier up), a spring (stiffer up) or a damper (more damping up). The motion carries on from where it is, and the test starts again: it's another chain now.</p>",
+    "shape_plot": "<p>The identified mode's shape in the complex plane, one dot for each accelerometer (largest entry 1), with the exact shape's entries ringed and the best-fit line through the origin dashed. A real mode's entries lie on the line: MPC 1, MPD 0°.</p>",
+    "strip_plot": "<p>The force and the response shown as the test runs. A dashed line marks a change.</p>",
+    "block_plot": "<p>The block being filled: the force and the response, as the analyzer sees them. Once the averages are in, the last one as analyzed, its window drawn dashed.</p>",
+    "frf_plot": "<p>The FRF estimated from the blocks so far against the exact one (dashed): the response's acceleration per newton of force. Below, its phase and the coherence.</p>"
+  },
+  "problems": [
+    {
+      "key": "half-power",
+      "title": "Damping from the half-power points",
+      "hint": "See <a href=\"page:test_page#extraction\">Modal parameter extraction</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lines",
+      "title": "Lines across a peak",
+      "hint": "See <a href=\"page:test_page#leakage\">Blocks, the DFT and leakage</a>.",
+      "figure": ""
+    },
+    {
+      "key": "exp-window",
+      "title": "The exponential window's damping",
+      "hint": "See <a href=\"page:test_page#excitation\">Excitation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tip",
+      "title": "A hammer tip's spectrum",
+      "hint": "See <a href=\"page:test_page#excitation\">Excitation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "coherence",
+      "title": "Coherence from H1 and H2",
+      "hint": "See <a href=\"page:test_page#estimators\">Averaging and estimators</a>.",
+      "figure": ""
+    },
+    {
+      "key": "alias",
+      "title": "Where a mode aliases",
+      "hint": "See <a href=\"page:test_page#sampling\">Sampling</a>.",
+      "figure": ""
+    },
+    {
+      "key": "node",
+      "title": "Predict: a force at a node",
+      "hint": "See <a href=\"page:test_page#measured\">What is measured, and where</a>.",
+      "figure": ""
+    },
+    {
+      "key": "force-noise",
+      "title": "Predict: force noise",
+      "hint": "See <a href=\"page:test_page#estimators\">Averaging and estimators</a>.",
+      "figure": ""
+    },
+    {
+      "key": "short-block",
+      "title": "Predict: a short block",
+      "hint": "See <a href=\"page:test_page#leakage\">Blocks, the DFT and leakage</a>.",
+      "figure": ""
+    },
+    {
+      "key": "one-average",
+      "title": "Predict: one average",
+      "hint": "See <a href=\"page:test_page#estimators\">Averaging and estimators</a>.",
+      "figure": ""
+    },
+    {
+      "key": "acquisition-spec",
+      "title": "Spec: a block and the averages",
+      "hint": "See <a href=\"page:test_page#leakage\">Blocks, the DFT and leakage</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mpc",
+      "title": "MPC of a shape",
+      "hint": "See <a href=\"page:test_page#complex-modes\">Complex modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mac",
+      "title": "MAC of two shapes",
+      "hint": "See <a href=\"page:test_page#complex-modes\">Complex modes</a>.",
+      "figure": ""
+    }
+  ]
+}

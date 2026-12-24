@@ -516,6 +516,26 @@ def diagnostics_page() -> dict[str, Any]:
     }
 
 
+def test_page() -> dict[str, Any]:
+    from . import modal_test_trials as mt
+
+    return {
+        "about": "The Virtual modal test's Things to try, tips and practice problems' names "
+        "(course/modal_test_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in mt.TRIALS],
+        "tips": mt.TIPS
+        | {f"method_{m.name.lower()}": tip for m, tip in mt.METHOD_TIPS.items()}
+        | {
+            "chain": mt.CHAIN_TIP,
+            "shape_plot": mt.SHAPE_TIP,
+            "strip_plot": mt.STRIP_TIP,
+            "block_plot": mt.BLOCK_TIP,
+            "frf_plot": mt.FRF_TIP,
+        },
+        "problems": [_problem(p) for p in mt.PROBLEMS],
+    }
+
+
 PORTED = {
     "sdof_page.json": sdof_page,
     "rotor_page.json": rotor_page,
@@ -542,6 +562,7 @@ PORTED = {
     "gyroscope_page.json": gyroscope_page,
     "torsional_page.json": torsional_page,
     "diagnostics_page.json": diagnostics_page,
+    "test_page.json": test_page,
 }  # the pages the port runs, by file
 
 
