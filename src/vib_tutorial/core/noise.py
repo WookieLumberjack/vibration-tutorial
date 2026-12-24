@@ -30,6 +30,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .model import ChainSystem
+from .xoshiro import Xoshiro
 
 TWO_PI = 2.0 * np.pi
 BASE = -1  # a stream's target: the base, not a mass
@@ -87,7 +88,7 @@ class Knots:
     the start), where the FOH update's next input begins. Each sample is drawn once, in order, from `rng`, as
     unit normals scaled by `rms` when used (so a new `rms` applies from the next step)."""
 
-    def __init__(self, streams: int, rms: float, rng: np.random.Generator, per: int = 1) -> None:
+    def __init__(self, streams: int, rms: float, rng: np.random.Generator | Xoshiro, per: int = 1) -> None:
         self.streams, self.rms, self.rng, self.per = streams, rms, rng, per
         self.step = 0
         self.last = np.zeros(streams)

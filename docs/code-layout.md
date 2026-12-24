@@ -159,7 +159,8 @@
   and a mistuned bladed ring's modes, localization and forced response.
 - `core/xoshiro.py`: the egui app's random generator (xoshiro256**), for draws both apps must make alike
   (Variability's scattered chains and mistuning patterns; Shock's transient, noise, synthesis delays and earthquake
-  records; the Quarter-car's laid road).
+  records; the Quarter-car's laid road; the random knots `view_models/live_random.py` shakes Random vibration's and
+  Fatigue's chains with).
 - `core/self_excited.py`: van der Pol, galloping, a wake oscillator and two-mode flutter: their
   stability, limit cycles by averaging, and time responses.
 - `core/active_control.py`: velocity feedback on the chain (the closed loop with lags), the modal

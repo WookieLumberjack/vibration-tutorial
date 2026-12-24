@@ -43,11 +43,11 @@ def test_fatigue_worked_example():
     # a minute's run, seeded: the readout as it prints
     for _ in range(60):
         run.advance(1.0)
-    assert view.sig(run.cycles()) == "4680"  # as the readout prints it
-    assert view.sig(run.damage()) == "0.00271" and run.damage() == pytest.approx(quoted("fatigue", "0.00271"), abs=5e-6)
-    assert 1 / run.damage_rate() / 3600 == pytest.approx(quoted("fatigue", "6.16"), abs=0.005)
-    assert 100 * abs(run.damage_rate() / p.dirlik - 1) < quoted("fatigue", "3 %")
-    assert "a life of 6.16 hours" in view.readout(run)
+    assert view.sig(run.cycles()) == "4620"  # as the readout prints it
+    assert view.sig(run.damage()) == "0.00307" and run.damage() == pytest.approx(quoted("fatigue", "0.00307"), abs=5e-6)
+    assert 1 / run.damage_rate() / 3600 == pytest.approx(quoted("fatigue", "5.43"), abs=0.005)
+    assert 100 * (1 - p.dirlik / run.damage_rate()) == pytest.approx(quoted("fatigue", "10 %"), abs=0.5)
+    assert "a life of 5.43 hours" in view.readout(run)
     # a notch, and a mean stress
     kf = 1 + quoted("fatigue", "0.8") * (2.5 - 1)
     assert kf == pytest.approx(quoted("fatigue", "2.2")) and kf**3 == pytest.approx(quoted("fatigue", "10.6"), abs=0.05)

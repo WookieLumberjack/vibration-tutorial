@@ -13,6 +13,7 @@ check against the Rust); the fixtures check what is drawn with it.
 from __future__ import annotations
 
 import math
+from typing import overload
 
 import numpy as np
 
@@ -53,8 +54,17 @@ class Xoshiro:
         """Uniform on [0, 1)."""
         return (self.next() >> 11) * (1.0 / (1 << 53))
 
-    def standard_normal(self) -> float:
-        """A standard normal draw (Box–Muller, one of the pair)."""
+    @overload
+    def standard_normal(self) -> float: ...
+
+    @overload
+    def standard_normal(self, size: int) -> np.ndarray: ...
+
+    def standard_normal(self, size: int | None = None) -> float | np.ndarray:
+        """A standard normal draw (Box–Muller, one of the pair), or `size` of them in order (NumPy's
+        `Generator.standard_normal`'s form, as `noise.Knots` draws a row)."""
+        if size is not None:
+            return np.array([self.standard_normal() for _ in range(size)])
         r = math.sqrt(-2.0 * math.log(1.0 - self.uniform()))
         return r * math.cos(math.tau * self.uniform())
 

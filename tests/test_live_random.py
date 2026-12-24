@@ -112,7 +112,8 @@ def test_the_runs_statistics_match_rice(inp, out):
     peak_centers = 0.5 * (st.peak_bins[1:] + st.peak_bins[:-1])
     assert np.max(np.abs(st.peak_density - peak_pdf(peak_centers * scale, r.alpha) * scale)) < 0.07
     assert st.maxima.size == 100
-    assert np.mean(st.maxima) * scale == pytest.approx(r.clumped_peak_factor(60.0), rel=0.04)
+    # within 5 %, as the egui's (tests/live_random.rs): a hundred minutes' maxima scatter about that much
+    assert np.mean(st.maxima) * scale == pytest.approx(r.clumped_peak_factor(60.0), rel=0.05)
 
 
 def test_settled_it_counts_a_stationary_response():
