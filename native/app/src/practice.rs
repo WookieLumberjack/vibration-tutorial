@@ -344,6 +344,14 @@ fn ask_measurements(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_updating(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::updating_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Model updating problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -399,6 +407,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "test_page" => Some((infos(crate::test_page::DATA), ask_modal_test as AskFn)),
         "oma_page" => Some((infos(crate::oma_page::DATA), ask_oma as AskFn)),
         "rotor_measurements_page" => Some((infos(crate::measurements_page::DATA), ask_measurements as AskFn)),
+        "updating_page" => Some((infos(crate::updating_page::DATA), ask_updating as AskFn)),
         _ => None,
     }
 }

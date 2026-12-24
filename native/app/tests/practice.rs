@@ -262,9 +262,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("rotor_measurements_page", "af")));
-    h.get_by_label("Next").click(); // Model updating, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("rotor_measurements_page", "af")));
+    assert_eq!(h.state_mut().practice().at(), Some(("updating_page", "mac")));
+    h.get_by_label("Next").click(); // Test planning, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("updating_page", "mac")));
 }
 
 #[test]

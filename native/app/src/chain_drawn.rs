@@ -11,6 +11,8 @@
 //! damper instead: a drag reports `GripTaken`, `GripMoved` (display units since it was taken, + to grow: up and right
 //! for a mass, up for a spring or damper) and `GripReleased`, and a press on a mass that isn't a handle picks it
 //! (`Picked`); no mass is held. The watched mass or spring is outlined (`watched`).
+//!
+//! With `fixed` (Model updating's structure, as tested), it's drawn moving and never handled.
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::text::{fmt_with, number_with};
@@ -96,6 +98,7 @@ pub struct ChainView {
     pub name: &'static str,    // for a screen reader
     pub watched: Option<Watched>,
     pub sensors: Option<Sensors>, // accelerometers marked on their masses (the Virtual modal test's)
+    pub fixed: bool,              // drawn moving, never handled (Model updating's structure, as tested)
     spots: Vec<(&'static str, usize, Point)>,
     grip: Option<(&'static str, usize, Point)>, // the handle taken, and where
     pick: Option<usize>,                        // a mass pressed, picked when let go
@@ -114,6 +117,7 @@ impl Default for ChainView {
             name: "The chain of masses, moving",
             watched: None,
             sensors: None,
+            fixed: false,
             spots: Vec::new(),
             grip: None,
             pick: None,
@@ -265,7 +269,12 @@ impl ChainView {
         paint: &ChainPaint,
         tip: &str,
     ) -> Vec<ChainDid> {
-        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click_and_drag());
+        let sense = if self.fixed {
+            Sense::hover()
+        } else {
+            Sense::click_and_drag()
+        };
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), sense);
         let response = response.on_hover_ui(|ui| {
             ui.set_max_width(320.0);
             crate::rich::label(ui, tip, false);

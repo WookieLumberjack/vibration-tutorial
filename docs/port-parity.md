@@ -1580,3 +1580,55 @@ with its tables match pair by pair.
 - **The lag's ticks**: the Python labels each tick mod 360°; the egui draws the lag a whole turn down where that keeps
   them under 360°.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Model updating (`updating_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and five Things to try (One mass 20 % too
+heavy; Two sensors; Dampers twice too strong; Update: find the stiff spring; Update: regularized), on all 4 tabs, in
+Light, and in Dark for the first two. Past the names listed below, the texts match: the test's info, the model's note,
+the readout's wording, the pairs' note, the auto-MAC's and COMAC's notes, the updating's note, every axis. The
+structure as tested with its sensors and the model with its handles, drawn to one scale, the drive's arrow on m1, the
+model's picked mass's free body, the picked mass's displacement in both with each change marked, the MAC with the
+pairs outlined, the pairs' table, the frequency errors' bars, the auto-MAC, the COMAC's bars, each parameter's factor
+press by press, the residual and the sensitivities match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The test: Masses, Measured by (a hammer test on the page's worker), the sensors (one at least; the test read at them, nothing measured again), Driven at test mode; the test's info | the same; a hammer test measured at once (`updating_trials::measured`), a fraction of a second | ported |
+| The model: Element, Its mass m, Its spring k, Its damper c; each changed as it runs (the model only), the change marked; the errors against the structure | the same (`LiveUpdating::set_model`) | ported |
+| A handle on each of the model's masses, springs and dampers, dragged as it runs; the structure not to be handled | the same (`chain_drawn::Grips`; the structure's view `fixed`) | ported |
+| The updating: Update the springs, masses, dampers; Regularization λ | the same (`updating_trials::configure`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (20 s of run past a touch) | the same | ported |
+| Speed (playback), the clock, Update (one Gauss–Newton step, live; off with nothing to fit), Measure again (the next seed) | the same | ported |
+| Paused: the trace scrubbed back, the chains drawn then | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Correlation: the MAC of test against model shapes, the pairs outlined; the pairs' table; each pair's frequency error, a bar in its model mode's color; the note | the same (`updating_views::correlation_view`) | ported |
+| Sensors: the test's auto-MAC and its note; the COMAC, a bar a sensor, and its note | the same (`sensors_view`) | ported |
+| Updating: Fit the frequencies and the shapes, the damping ratios; each parameter's factor press by press (k solid, m dashed, c dotted); the residual on a log axis; the sensitivities ∂ln f/∂ln p, signed; the note | the same (`updating_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (k3 30 % too stiff) | the same | ported |
+| Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator; the speed sits under the body,
+  not in the run bar.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only. The sensors' boxes read m1 … m4 in the Python and
+  "A sensor on m1" … in the egui, the kinds' springs … and "Update the springs" ….
+- **The matrices' titles, axes and cells**: the MAC, auto-MAC and sensitivity plots are pyqtgraph plots in the Python,
+  their axes read as axes and their cells not read; the egui paints them (`matrix_plot.rs`), and the check reads every
+  text as a label.
+- **The table's texts**: the Python's table isn't read by the check; the egui's is.
+- **The numbers the random draws move**: the exact test's noise is a random draw on both sides, so its frequencies,
+  the drive's, the phases, the free body's sizes and the MACs differ (a hammer test's agree to about 0.5 %); with the
+  app's draws replayed in the Python, `tests/golden/updating_views.json` holds every panel.
+- **The scale bar at rest**: both grow the chains' magnification slowly toward rest's, frame by frame, so at rest it
+  reads what the frames so far left it at; once running, it agrees.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.
