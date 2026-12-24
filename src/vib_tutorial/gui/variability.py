@@ -46,6 +46,7 @@ from ..course.variability_trials import (
     NOTES_HTML,
     OPENING,
     PROBLEMS,
+    RESET_TIP,
     RING_TIP,
     TIPS,
     TRACE_TIP,
@@ -164,7 +165,7 @@ class VariabilityPage(QtWidgets.QWidget, LivePage):
         self.free_body = FreeBodyView(name="The forces on the picked blade", tip=FORCES_TIP)
         row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, SPEEDS)
         self.run_button.toggled.connect(self._on_run)
-        self.reset_button.setToolTip("<p>Back to rest at t = 0, the ring as it is.</p>")
+        self.reset_button.setToolTip(RESET_TIP)
         self.reset_button.clicked.connect(self.reset)
 
         self.trace_plot = plot("Displacement", "m", "Time (s)", None, height=100)

@@ -244,3 +244,6 @@ pub mod planning_trials;
 pub mod planning_views;
 pub mod test_planning;
 pub mod variability;
+pub mod variability_problems;
+pub mod variability_trials;
+pub mod variability_views;
