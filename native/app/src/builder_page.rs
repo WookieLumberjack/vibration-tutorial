@@ -2181,6 +2181,23 @@ impl Page for BuilderPage {
         self.running = on && self.live.as_ref().is_some_and(|l| !l.tripped);
     }
 
+    fn rotor(&self) -> Option<(&Rotor, f64)> {
+        Some((&self.state.rotor, self.state.top_rpm))
+    }
+
+    /// Another page's rotor (a Rotor measurements trial's), loaded at rest, as the Python's `_load_rotor`.
+    fn follow_rotor(&mut self, rotor: &Rotor, top_rpm: f64) {
+        if (&self.state.rotor, self.state.top_rpm) != (rotor, top_rpm) {
+            let t = BuilderState {
+                rotor: rotor.clone(),
+                top_rpm,
+                start: Start::Rest,
+                ..self.state.clone()
+            };
+            self.apply_trial(&t, true);
+        }
+    }
+
     fn reset(&mut self) {
         self.back_to_rest();
     }

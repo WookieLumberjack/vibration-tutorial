@@ -561,9 +561,32 @@ def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
     return {
-        "about": "Rotor measurements' Things to try and practice problems' names (course/rotor_measurements_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "about": "Rotor measurements' Things to try, tips and practice problems' names "
+        "(course/rotor_measurements_trials.py), for the port. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in rt.TRIALS],
+        "tips": rt.TIPS
+        | {
+            "builder_link": rt.BUILDER_LINK,
+            "trials": rt.TRIALS_TIP,
+            "load": rt.LOAD_TIP,
+            "reset": rt.RESET_TIP,
+            "keep": rt.KEEP_TIP,
+            "clear_kept": rt.CLEAR_KEPT_TIP,
+            "clear_picks": rt.CLEAR_PICKS_TIP,
+            "keep_mac": rt.KEEP_MAC_TIP,
+            "clear_mac": rt.CLEAR_MAC_TIP,
+            "bode_plot": rt.BODE_TIP,
+            "polar_plot": rt.POLAR_TIP,
+            "slope_plot": rt.SLOPE_TIP,
+            "circle_plot": rt.CIRCLE_TIP,
+            "fit_plot": rt.FIT_TIP,
+            "stabilization_plot": rt.STAB_TIP,
+            "pole_table": rt.POLE_TIP,
+            "mac_plot": rt.MAC_TIP,
+            "auto_table": rt.AUTO_TIP,
+            "waves_plot": rt.WAVE_TIP,
+            "end_view": rt.END_TIP,
+        },
         "problems": [_problem(p) for p in rt.PROBLEMS],
     }
 
