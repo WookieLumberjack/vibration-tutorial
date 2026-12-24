@@ -40,13 +40,13 @@ TRIALS = (
         "scatters by about 1.4 % (mode 1: <m>σ<sub>f</sub></m> = 0.015 Hz on 1.105 Hz), and the first-order "
         "estimate from the modes' strain energies, <m>σ<sub>f</sub>/f</m> = ½<m>V<sub>k</sub></m>√Σ<m>s<sub>i</sub>²</m>, "
         "gives 1.44 % for every mode. The receptance's band is narrow between the peaks and wide at them: a sharp "
-        "peak moves sideways, so at the nominal peak 5 % of the chains answer below 0.54 of it, and between the "
+        "peak moves sideways, so at the nominal peak 5 % of the chains answer below 0.56 of it, and between the "
         "peaks a scattered one can arrive and raise the response.",
     ),
     _chain_trial(
         "Masses scatter too",
         "5 % on the masses as well as the springs: the frequencies scatter by about 2 % (mode 1: "
-        "<m>σ<sub>f</sub></m> = 0.023 Hz). Independent sources add in quadrature: √2 times the springs' alone.",
+        "<m>σ<sub>f</sub></m> = 0.022 Hz). Independent sources add in quadrature: √2 times the springs' alone.",
         mass=5.0,
     ),
     _chain_trial(
@@ -137,10 +137,10 @@ TRIALS = (
     VariabilityState(
         "Forced response: one blade takes more",
         "Engine order 3 swept through the band on the ring with a 2 % coupling (Forced tab). Tuned, every blade "
-        "answers alike. With this 1 % pattern the worst blade peaks only 1.06 times the tuned one, but over 12 "
-        "patterns the worst reaches 1.34 at 1 % and 1.42 at 2 %, where the mistuning matches the coupling: still "
-        "below Whitehead's bound (1 + √<m>N</m>)/2 = 2.23. More mistuning helps again (1.28 at 10 %): the blades "
-        "decouple.",
+        "answers alike. With this 1 % pattern the worst blade peaks at 1.25 times the tuned one, and over 12 "
+        "patterns the worst reaches 1.43 at 1 %, 1.56 at 2 % and 1.68 at 5 %, where the mistuning is of the order of "
+        "the coupling: still below Whitehead's bound (1 + √<m>N</m>)/2 = 2.23. More mistuning helps again (1.38 at "
+        "10 %): the blades decouple.",
         coupling=2.0,
         mistuning=1.0,
         sweep=True,

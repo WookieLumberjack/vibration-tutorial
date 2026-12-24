@@ -233,7 +233,7 @@ to Whitehead's bound (*Forced* tab). The *Scatter* tab scatters the chain itself
 drawn lognormal by Monte Carlo, the frequencies' histograms against the first-order estimate from each mode's
 energies, and the band the receptance falls in.
 
-![Variability & localization page: the twelve-blade ring with a 2 % coupling, blade 1 made 5 % softer, driven at engine order 3's tuned resonance; settled, the soft blade answers 0.5 times the tuned ring's amplitude and its neighbor, blade 2, 1.45 times; the Forced tab shows each blade's response over the band and the amplification against mistuning, this ring's above the worst of 12 random patterns, under Whitehead's bound of 2.23](images/variability.png)
+![Variability & localization page: the twelve-blade ring with a 2 % coupling, blade 1 made 5 % softer, driven at engine order 3's tuned resonance; settled, the soft blade answers 0.5 times the tuned ring's amplitude and its neighbor, blade 2, 1.45 times; the Forced tab shows each blade's response over the band and the amplification against mistuning, this ring's level with the worst of 12 random patterns, all under Whitehead's bound of 2.23](images/variability.png)
 
 ---
 

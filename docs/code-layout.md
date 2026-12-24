@@ -157,6 +157,8 @@
   by band.
 - `core/variability.py`: Monte Carlo on the chain with lognormal scatter and the first-order estimate,
   and a mistuned bladed ring's modes, localization and forced response.
+- `core/xoshiro.py`: the egui app's random generator (xoshiro256**), for draws both apps must make alike
+  (Variability's scattered chains and mistuning patterns).
 - `core/self_excited.py`: van der Pol, galloping, a wake oscillator and two-mode flutter: their
   stability, limit cycles by averaging, and time responses.
 - `core/active_control.py`: velocity feedback on the chain (the closed loop with lags), the modal

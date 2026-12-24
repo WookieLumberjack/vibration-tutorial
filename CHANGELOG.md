@@ -13,6 +13,10 @@ about monthly or when a group of pages is done, renames it to its version.
 - **Variability & localization**: with only the dampers scattered, the Scatter tab's table reads σ = 0 for every
   mode, as the note says; it showed round-off (2.22×10⁻¹⁶ Hz). A tuned ring's blades, all alike, name blade 1 the
   worst in the readout, not whichever round-off put on top.
+- **Variability & localization**: the scattered chains and the mistuning patterns are drawn with the egui app's
+  generator, so both apps show the same ring for a seed. The numbers move a little (mode 1's spread 0.0152 Hz; the
+  band at the peak from 0.56), the forced ring's more: the 1 % pattern's worst blade peaks at 1.25, and the worst of
+  12 patterns reaches 1.68 at 5 %.
 - **Operational modal analysis**: the clock no longer jumps when a live change alters the sample rate (a heavier mass,
   a softer spring); it carried on from the old step's count at the new step.
 - **Virtual modal test**: the Friction box changes the chain's friction as it runs, and turns it off; once on, it

@@ -28,10 +28,10 @@ def test_variability_trials():
     springs = monte_carlo(chain, Scatter(0.0, 0.05, 0.0), 200, f, 3, 3)
     assert springs.nominal_freqs[0] == pytest.approx(quoted("variability", "1.105"), abs=5e-4)
     assert springs.freqs[:, 0].std() == pytest.approx(0.015, abs=5e-4)
-    assert np.mean(springs.freqs.std(axis=0) / springs.nominal_freqs) == pytest.approx(0.014, abs=5e-4)
+    assert np.mean(springs.freqs.std(axis=0) / springs.nominal_freqs) == pytest.approx(0.014, abs=1e-3)
     assert sensitivity_sigma(chain, Scatter(0.0, 0.05, 0.0)) / springs.nominal_freqs == pytest.approx(0.0144, abs=5e-5)
     both = monte_carlo(chain, Scatter(0.05, 0.05, 0.0), 200, f, 3, 3)
-    assert both.freqs[:, 0].std() == pytest.approx(0.023, abs=5e-4)
+    assert both.freqs[:, 0].std() == pytest.approx(0.022, abs=5e-4)
     assert np.mean(both.freqs.std(axis=0) / both.nominal_freqs) == pytest.approx(0.02, abs=1e-3)
     dampers = monte_carlo(chain, Scatter(0.0, 0.0, 0.3), 200, f, 3, 3)
     assert np.ptp(dampers.freqs, axis=0) == pytest.approx(0.0, abs=1e-12)
@@ -43,12 +43,12 @@ def test_variability_trials():
     weak = Ring(coupling=0.005, mistuning=0.01)
     assert participation(ring_modes(weak)[1])[0] == pytest.approx(1.3, abs=0.05)
     strong = participation(ring_modes(Ring(coupling=0.2, mistuning=0.01))[1])
-    assert (strong.min(), strong.max()) == pytest.approx((6.0, 12.0), abs=0.1)
+    assert (strong.min(), strong.max()) == pytest.approx((6.0, 11.7), abs=0.05)  # "6 to 12"
 
     forced = Ring(coupling=0.02, mistuning=0.01)
-    assert amplification(forced, 3) == pytest.approx(1.06, abs=0.005)
-    _, top = amplification_curve(forced, 3, np.array([0.01, 0.02, 0.1]), 12)
-    assert top == pytest.approx([1.34, 1.42, 1.28], abs=0.005)
+    assert amplification(forced, 3) == pytest.approx(1.25, abs=0.005)
+    _, top = amplification_curve(forced, 3, np.array([0.01, 0.02, 0.05, 0.1]), 12)
+    assert top == pytest.approx([1.43, 1.56, 1.68, 1.38], abs=0.005)
     assert whitehead(12) == pytest.approx(quoted("variability", "2.23"), abs=0.005)
 
 
@@ -108,12 +108,14 @@ def test_variability_worked_example():
     grid = np.geomspace(0.3 * f[0], 1.8 * f[-1], 900)  # the page's
     mc = monte_carlo(chain, scatter, 200, grid, 3, 3)
     spread = mc.freqs.std(axis=0)
-    assert spread[0] == pytest.approx(quoted("variability", "0.0155"), abs=5e-5)
-    assert 100 * spread[0] / f[0] == pytest.approx(quoted("variability", "1.40 %"), abs=5e-3)
+    assert spread[0] == pytest.approx(quoted("variability", "0.0152"), abs=5e-5)
+    assert 100 * spread[0] / f[0] == pytest.approx(quoted("variability", "1.37 %"), abs=5e-3)
     rel = 100 * spread / f
     assert (rel.min(), rel.max()) == pytest.approx(
-        (quoted("variability", "1.36"), quoted("variability", "1.45 %")), abs=5e-3
+        (quoted("variability", "1.28"), quoted("variability", "1.41 %")), abs=5e-3
     )
+    assert rel[2] == pytest.approx(quoted("variability", "1.28 %"), abs=5e-3)  # mode 3's, the lowest
+    assert (1.44 - 1.28) / 1.44 / 0.05 == pytest.approx(2.2, abs=0.05)  # "some two such steps below"
     assert 1 / math.sqrt(398) == pytest.approx(quoted("variability", "0.05"), abs=5e-4)
     assert 100 / math.sqrt(398) == pytest.approx(
         quoted("variability", "5.0 %"), abs=0.05
@@ -132,8 +134,8 @@ def test_variability_worked_example():
     assert 1 / math.sqrt(1 + (2.82 / 1.74) ** 2) == pytest.approx(quoted("variability", "0.53"), abs=5e-3)
     low, high = mc.band()
     peak = int(np.argmax(mc.nominal_frf))
-    assert low[peak] / mc.nominal_frf[peak] == pytest.approx(quoted("variability", "0.54"), abs=5e-3)
-    assert high[peak] / mc.nominal_frf[peak] == pytest.approx(quoted("variability", "1.00"), abs=5e-3)
+    assert low[peak] / mc.nominal_frf[peak] == pytest.approx(quoted("variability", "0.56"), abs=5e-3)
+    assert high[peak] / mc.nominal_frf[peak] == pytest.approx(quoted("variability", "1.01"), abs=5e-3)
 
     ring = Ring()
     assert ring.blade_hz == pytest.approx(quoted("variability", "15.92"), abs=5e-3)
