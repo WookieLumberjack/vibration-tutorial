@@ -288,6 +288,14 @@ fn ask_gyroscope(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_jeffcott(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::jeffcott_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Jeffcott rotor problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -335,6 +343,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "random_page" => Some((infos(crate::random_page::DATA), ask_random as AskFn)),
         "gyroscope_page" => Some((infos(crate::gyroscope_page::DATA), ask_gyroscope as AskFn)),
         "torsional_page" => Some((infos(crate::torsional_page::DATA), ask_torsional as AskFn)),
+        "rotor_page" => Some((infos(crate::jeffcott_page::DATA), ask_jeffcott as AskFn)),
         "stability_page" => Some((infos(crate::stability_page::DATA), ask_stability as AskFn)),
         _ => None,
     }

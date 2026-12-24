@@ -1,0 +1,419 @@
+{
+  "about": "The Jeffcott rotor's Things to try, tips and practice problems' names (course/jeffcott_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "preset": "Classic Jeffcott rotor",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 3000.0,
+      "top_rpm": null,
+      "rotor": null,
+      "name": "Through the critical",
+      "note": "The disk at midspan runs up to 3000 rpm at 200 rpm a second, and the Response tab plots the disk's 1X a revolution a point. It peaks just past the critical speed, 1584 rpm, at about 0.22 mm, and its phase swings from in step with the heavy spot, through 90° behind it at the critical, to nearly opposite it above. Watch the free-body diagram as it passes: the shaft's pull swings round with it.",
+      "unbalance": null,
+      "unbalance_angle": null,
+      "skew": null,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 0,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 1,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "Now well above the critical, at 3000 rpm. Where is the disk's high spot, the way it is pushed out?",
+        "choices": [
+          "Nearly opposite the heavy spot",
+          "At the heavy spot",
+          "90° behind it"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "That's below the critical, where the shaft's spring outweighs the disk's inertia.",
+          "90° is the critical itself, where only the damping holds it."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "preset": "Classic Jeffcott rotor",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 4800.0,
+      "top_rpm": null,
+      "rotor": null,
+      "name": "It centers itself",
+      "note": "Held at 4800 rpm, three times the critical, the disk whirls about 23 µm: just over <m>e</m>, how far its center of mass sits off the shaft's axis (20 g·mm on 1 kg is 20 µm). It spins about its own center of mass, the heavy spot on the inside of its orbit. Push the disk by hand and let go: it rings at 1584 rpm's 26.4 Hz and settles back.",
+      "unbalance": null,
+      "unbalance_angle": null,
+      "skew": null,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 0,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 1,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "The unbalance doubled to 40 g·mm, still at 4800 rpm. How far does the disk whirl?",
+        "choices": [
+          "About twice as far",
+          "About the same",
+          "Four times as far"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "Well above the critical the disk whirls about <m>e = U/m</m>: twice the unbalance, twice <m>e</m>.",
+          "The whirl goes as the unbalance, not its square."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "preset": "Off-center disk",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 3000.0,
+      "top_rpm": 8000.0,
+      "rotor": null,
+      "name": "Tap it at speed",
+      "note": "The disk at <m>a</m>/<m>L</m> = 0.3 tilts as it whirls. Tap it at rest, then at 3000 and 6000 rpm, each time held a second: the Campbell tab lands what it rings at. The first mode hardly moves, but the disk's tilting mode splits: 360 Hz at rest, 289 Hz backward and 465 Hz forward at 6000 rpm. <i>Show the theory</i> draws the branches.",
+      "unbalance": null,
+      "unbalance_angle": null,
+      "skew": null,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 1,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 1,
+      "ramp": 200.0,
+      "predict": null
+    },
+    {
+      "preset": "Overhung rotor",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 2000.0,
+      "top_rpm": null,
+      "rotor": null,
+      "name": "An overhung disk",
+      "note": "A large disk 100 mm past bearing B tilts as much as it moves, and its first mode, 870 rpm at rest, splits with the speed. Running up to 2000 rpm, the unbalance finds only the forward branch, at 1284 rpm; the backward one, met at 664 rpm, it passes by.",
+      "unbalance": null,
+      "unbalance_angle": null,
+      "skew": null,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 0,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 1,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "A large disk overhung past bearing B, its first mode 870 rpm at rest. Spinning, where does the unbalance find its critical speed?",
+        "choices": [
+          "Below 870 rpm",
+          "At 870 rpm",
+          "Above 870 rpm"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "Below, at 664 rpm, is the backward branch, which the unbalance, turning forward, doesn't drive.",
+          "Spinning changes the rotor's frequencies: the gyroscopic moment stiffens the forward whirl, so the unbalance finds it higher.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "preset": "Anisotropic supports",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 2500.0,
+      "top_rpm": null,
+      "rotor": null,
+      "name": "Supports stiffer one way",
+      "note": "The supports are four times stiffer up and down than sideways. Running up to 2500 rpm, the probe in x peaks at 1365 rpm and the one in y (pick it) at 1668 rpm; between them the disk whirls backward, against the spin, on a flat ellipse.",
+      "unbalance": null,
+      "unbalance_angle": null,
+      "skew": null,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 0,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 1,
+      "ramp": 200.0,
+      "predict": {
+        "prompt": "The supports are four times stiffer vertically than horizontally. Running up through the first mode, how many critical speeds does the unbalance find?",
+        "choices": [
+          "One, between the two stiffnesses' speeds",
+          "Two, with backward whirl between them",
+          "None: the supports damp it out"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Each direction has its own stiffness, so each has its own critical: 1365 and 1668 rpm.",
+          "",
+          "Unequal stiffnesses split the critical in two; they don't damp it."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "preset": "Long shaft, with its mass",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 8000.0,
+      "top_rpm": 8000.0,
+      "rotor": null,
+      "name": "A shaft with its own mass",
+      "note": "A 2 kg disk on a 1 m shaft that weighs more than it does. Running up to 8000 rpm, it passes two criticals, 1589 and 6582 rpm: the second is the shaft's own bending, which a massless shaft (the Jeffcott model) would miss.",
+      "unbalance": null,
+      "unbalance_angle": null,
+      "skew": null,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 0,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 1,
+      "ramp": 200.0,
+      "predict": null
+    },
+    {
+      "preset": "Classic Jeffcott rotor",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 1200.0,
+      "top_rpm": null,
+      "rotor": null,
+      "name": "Balance it by hand",
+      "note": "The heavy spot is hidden. At a steady 1200 rpm, read it as found (Balancing tab), stick a trial weight on the disk and read it again: the two readings give the influence coefficient, and the weight that cancels the unbalance. Put that on and read it a third time.",
+      "unbalance": 35.0,
+      "unbalance_angle": 130.0,
+      "skew": null,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 2,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 1,
+      "ramp": 200.0,
+      "predict": null
+    },
+    {
+      "preset": "Off-center disk",
+      "length": null,
+      "diameter": null,
+      "position": null,
+      "disc_mass": null,
+      "internal_damping": null,
+      "kx": null,
+      "ky": null,
+      "cx": null,
+      "target_rpm": 1200.0,
+      "top_rpm": null,
+      "rotor": null,
+      "name": "Two planes",
+      "note": "The disk is skewed on its shaft as well as unbalanced: a couple, which one weight on the disk can't cancel at both bearings. Read the probes at the bearings, try a weight in each plane in turn, and the three readings give the two weights that cancel both.",
+      "unbalance": 20.0,
+      "unbalance_angle": 60.0,
+      "skew": 0.05,
+      "element": 0,
+      "station": 1,
+      "direction": "x",
+      "tab": 2,
+      "theory": false,
+      "polar": false,
+      "playback": 6,
+      "planes": 2,
+      "ramp": 200.0,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "preset": "<p>A rotor: the classic Jeffcott rotor, a disk at the middle of a slender shaft; the disk off center, where it tilts as it whirls; supports stiffer one way than the other; a large disk overhung past a bearing; a long shaft as heavy as its disk. Changing it starts again, held until Start.</p>",
+    "speed": "<p>The speed the rotor heads for, at 200 rpm a second. Change it as it runs to run up, dwell or coast down.</p>",
+    "element": "<p>The part to change: the disk, the shaft or a bearing. Or press it in the drawing.</p>",
+    "tap": "<p>Hit the disk sharply, a little off center: it rings at its whirl frequencies, forward and backward, its tilting ones too. Held at one speed for a second, the ring lands its frequencies on the Campbell tab.</p>",
+    "station": "<p>Where the probe reads the shaft: at a bearing, the disk or midspan.</p>",
+    "probe": "<p>Which way the probe reads: sideways (x) or up and down (y). A probe reads the 1X's projection on its axis; on round supports the two read the same size, 90° apart.</p>",
+    "theory": "<p>Draw what the model predicts: on the Response tab the steady 1X response and the critical speeds; on the Campbell tab the whirl modes' frequencies against speed (forward solid, backward dashed) and where the 1X line meets them.</p>",
+    "polar": "<p>Show the 1X as a polar plot: each revolution's vector, its length the amplitude and its angle the phase, a loop through each critical.</p>",
+    "clear": "<p>Forget the measured points.</p>",
+    "planes": "<p>Balance in one plane (the disk's, read at the disk), or in two planes near the bearings, read at both bearings: a skewed disk's couple needs two.</p>",
+    "weight": "<p>The trial weight: its mass times its radius (g·mm), and where it goes, in degrees from the keyphasor mark the way the shaft turns.</p>",
+    "read": "<p>Read the probes now: the 1X averaged over the last 10 revolutions, at a steady speed.</p>",
+    "stick": "<p>Stick the trial weight on in the plane picked, as it runs: any trial weight in another plane comes off.</p>",
+    "correct": "<p>Take the trial weights off and put the correction the readings call for on.</p>",
+    "again": "<p>Forget the readings and take every weight back off, to the rotor as found.</p>",
+    "trials": "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the rotor, some ask you to predict what you'll see first.</p>",
+    "reset": "<p>Start the rotor again from rest, held until started; your points are kept.</p>",
+    "bode_plot": "<p>The 1X at the picked station and probe against speed, a revolution a point as it runs: its amplitude, and its phase, the angle the vibration peaks at measured from the keyphasor mark (a lag is negative). Points on a rotor since changed are paler. <i>Show the theory</i> adds the steady response and the critical speeds.</p>",
+    "polar_plot": "<p>The 1X as a vector each revolution: amplitude out from the center, phase round it. A run through a critical draws a loop, its widest point at the critical.</p>",
+    "campbell_plot": "<p>The Campbell diagram, built by hand: tap the disk at a steady speed and, a second later, what it rang at lands here, forward whirls filled and backward ones hollow, larger the stronger. The dashed line is 1X, where the unbalance drives it; the vertical line the speed now. <i>Show the theory</i> adds the whirl modes' branches and where 1X meets them: the critical speeds.</p>",
+    "strip_plot": "<p>The disk's whirl as a probe reads it, sideways (x) and up and down (y), each change marked. The two are 90° apart on round supports: the disk circles.</p>",
+    "forces": "<p>The disk cut free, seen end on, the shaft turning counterclockwise: the unbalance's pull, out through the heavy spot (the dot), the shaft's spring, pulling the disk back toward the bearings' axis (the small circle), any damping and your push. They add up to m a. Through a critical the shaft's pull swings round from behind the heavy spot to opposite it.</p>"
+  },
+  "stations": [
+    "Bearing A",
+    "Disk",
+    "Midspan",
+    "Bearing B"
+  ],
+  "probes": [
+    "x, sideways",
+    "y, up and down"
+  ],
+  "planes": [
+    "One plane, the disk",
+    "Two planes, near the bearings"
+  ],
+  "problems": [
+    {
+      "key": "critical",
+      "title": "A critical speed",
+      "hint": "See <a href=\"page:rotor_page#classic\">The classic case</a>.",
+      "figure": ""
+    },
+    {
+      "key": "whirl-radius",
+      "title": "The unbalance's whirl",
+      "hint": "See <a href=\"page:rotor_page#unbalance\">Unbalance response</a>.",
+      "figure": ""
+    },
+    {
+      "key": "phase-lag",
+      "title": "Heavy spot to high spot",
+      "hint": "See <a href=\"page:rotor_page#unbalance\">Unbalance response</a>.",
+      "figure": "fig:spots"
+    },
+    {
+      "key": "conical",
+      "title": "A forward conical critical",
+      "hint": "See <a href=\"page:rotor_page#gyroscopic\">The gyroscopic effect</a>.",
+      "figure": ""
+    },
+    {
+      "key": "balance",
+      "title": "A balance weight",
+      "hint": "See <a href=\"page:rotor_page#single-plane\">Single-plane balancing</a>.",
+      "figure": ""
+    },
+    {
+      "key": "high-spot",
+      "title": "Predict: above the critical",
+      "hint": "See <a href=\"page:rotor_page#unbalance\">Unbalance response</a>.",
+      "figure": ""
+    },
+    {
+      "key": "overhung",
+      "title": "Predict: an overhung disk",
+      "hint": "See <a href=\"page:rotor_page#overhung\">The overhung rotor</a>.",
+      "figure": ""
+    },
+    {
+      "key": "anisotropic",
+      "title": "Predict: anisotropic supports",
+      "hint": "See <a href=\"page:rotor_page#anisotropic\">Anisotropic supports</a>.",
+      "figure": ""
+    },
+    {
+      "key": "stiff-shaft",
+      "title": "Spec: a stiff shaft",
+      "hint": "See <a href=\"page:rotor_page#classic\">The classic case</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gyro-matrix",
+      "title": "Which term splits the whirls",
+      "hint": "See <a href=\"page:rotor_page#solving\">Solving: modes that move with the speed</a>.",
+      "figure": ""
+    },
+    {
+      "key": "ramp-rate",
+      "title": "A ramp slow enough",
+      "hint": "See <a href=\"page:rotor_page#run-up\">Run-up and coast-down</a>.",
+      "figure": ""
+    }
+  ]
+}

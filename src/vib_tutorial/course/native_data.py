@@ -116,6 +116,30 @@ def stability_page() -> dict[str, Any]:
     }
 
 
+def rotor_page() -> dict[str, Any]:
+    from . import jeffcott_trials as jt
+
+    return {
+        "about": "The Jeffcott rotor's Things to try, tips and practice problems' names (course/jeffcott_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in jt.TRIALS],
+        "tips": jt.TIPS
+        | {
+            "trials": jt.TRIALS_TIP,
+            "reset": jt.RESET_TIP,
+            "bode_plot": jt.BODE_TIP,
+            "polar_plot": jt.POLAR_TIP,
+            "campbell_plot": jt.CAMPBELL_TIP,
+            "strip_plot": jt.STRIP_TIP,
+            "forces": jt.FORCES_TIP,
+        },
+        "stations": list(jt.STATION_NAMES),
+        "probes": list(jt.PROBE_NAMES),
+        "planes": list(jt.PLANE_NAMES),
+        "problems": [_problem(p) for p in jt.PROBLEMS],
+    }
+
+
 def pendulum_page() -> dict[str, Any]:
     from . import pendulum_trials
 
@@ -425,6 +449,7 @@ def torsional_page() -> dict[str, Any]:
 
 PORTED = {
     "sdof_page.json": sdof_page,
+    "rotor_page.json": rotor_page,
     "stability_page.json": stability_page,
     "pendulum_page.json": pendulum_page,
     "isolation_page.json": isolation_page,

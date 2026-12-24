@@ -30,16 +30,29 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.rotor import PlaneWeight, RotorSystem
 from ..core.stepping import Budget
-from ..course.jeffcott_trials import NOTES_HTML as NOTES_HTML
 from ..course.jeffcott_trials import (
+    BODE_TIP,
+    CAMPBELL_TIP,
+    FORCES_TIP,
+    PLANE_NAMES,
+    PLANES,
     PLAYBACK,
+    POLAR_TIP,
     PRESETS,
+    PROBE_NAMES,
+    PROBES,
+    RESET_TIP,
+    STATION_NAMES,
+    STRIP_TIP,
     TAB_BALANCING,
     TAB_CAMPBELL,
     TAB_RESPONSE,
+    TIPS,
+    TRIALS_TIP,
     TWO_PLANES,
     JeffcottTrial,
 )
+from ..course.jeffcott_trials import NOTES_HTML as NOTES_HTML
 from ..course.jeffcott_trials import PROBLEMS as PROBLEMS
 from ..course.jeffcott_trials import TRIALS as TRIALS
 from ..course.style import colors
@@ -66,66 +79,6 @@ PRACTICE_SETUP = JeffcottTrial  # what a practice problem's setup and the page's
 STRIP_SECONDS = 5.0
 STRIP_POINTS = 2500
 TEXT_EVERY = 6  # frames between the readout's and the Bode plot's rewrites
-STATION_NAMES = ("Bearing A", "Disk", "Midspan", "Bearing B")
-PROBES = ("x", "y")
-PROBE_NAMES = ("x, sideways", "y, up and down")
-PLANES = (1, 2)
-PLANE_NAMES = ("One plane, the disk", "Two planes, near the bearings")
-
-TIPS = {
-    "preset": "<p>A rotor: the classic Jeffcott rotor, a disk at the middle of a slender shaft; the disk off "
-    "center, where it tilts as it whirls; supports stiffer one way than the other; a large disk overhung past a "
-    "bearing; a long shaft as heavy as its disk. Changing it starts again, held until Start.</p>",
-    "speed": "<p>The speed the rotor heads for, at 200 rpm a second. Change it as it runs to run up, dwell or "
-    "coast down.</p>",
-    "element": "<p>The part to change: the disk, the shaft or a bearing. Or press it in the drawing.</p>",
-    "tap": "<p>Hit the disk sharply, a little off center: it rings at its whirl frequencies, forward and "
-    "backward, its tilting ones too. Held at one speed for a second, the ring lands its frequencies on the "
-    "Campbell tab.</p>",
-    "station": "<p>Where the probe reads the shaft: at a bearing, the disk or midspan.</p>",
-    "probe": "<p>Which way the probe reads: sideways (x) or up and down (y). A probe reads the 1X's projection on "
-    "its axis; on round supports the two read the same size, 90° apart.</p>",
-    "theory": "<p>Draw what the model predicts: on the Response tab the steady 1X response and the critical "
-    "speeds; on the Campbell tab the whirl modes' frequencies against speed (forward solid, backward dashed) and "
-    "where the 1X line meets them.</p>",
-    "polar": "<p>Show the 1X as a polar plot: each revolution's vector, its length the amplitude and its angle "
-    "the phase, a loop through each critical.</p>",
-    "clear": "<p>Forget the measured points.</p>",
-    "planes": "<p>Balance in one plane (the disk's, read at the disk), or in two planes near the bearings, read "
-    "at both bearings: a skewed disk's couple needs two.</p>",
-    "weight": "<p>The trial weight: its mass times its radius (g·mm), and where it goes, in degrees from the "
-    "keyphasor mark the way the shaft turns.</p>",
-    "read": "<p>Read the probes now: the 1X averaged over the last 10 revolutions, at a steady speed.</p>",
-    "stick": "<p>Stick the trial weight on in the plane picked, as it runs: any trial weight in another plane "
-    "comes off.</p>",
-    "correct": "<p>Take the trial weights off and put the correction the readings call for on.</p>",
-    "again": "<p>Forget the readings and take every weight back off, to the rotor as found.</p>",
-}
-BODE_TIP = (
-    "<p>The 1X at the picked station and probe against speed, a revolution a point as it runs: its amplitude, and "
-    "its phase, the angle the vibration peaks at measured from the keyphasor mark (a lag is negative). Points on "
-    "a rotor since changed are paler. <i>Show the theory</i> adds the steady response and the critical speeds.</p>"
-)
-POLAR_TIP = (
-    "<p>The 1X as a vector each revolution: amplitude out from the center, phase round it. A run through a "
-    "critical draws a loop, its widest point at the critical.</p>"
-)
-CAMPBELL_TIP = (
-    "<p>The Campbell diagram, built by hand: tap the disk at a steady speed and, a second later, what it rang at "
-    "lands here, forward whirls filled and backward ones hollow, larger the stronger. The dashed line is 1X, where "
-    "the unbalance drives it; the vertical line the speed now. <i>Show the theory</i> adds the whirl modes' "
-    "branches and where 1X meets them: the critical speeds.</p>"
-)
-STRIP_TIP = (
-    "<p>The disk's whirl as a probe reads it, sideways (x) and up and down (y), each change marked. The two are "
-    "90° apart on round supports: the disk circles.</p>"
-)
-FORCES_TIP = (
-    "<p>The disk cut free, seen end on, the shaft turning counterclockwise: the unbalance's pull, out through the "
-    "heavy spot (the dot), the shaft's spring, pulling the disk back toward the bearings' axis (the small circle), "
-    "any damping and your push. They add up to m a. Through a critical the shaft's pull swings round from behind "
-    "the heavy spot to opposite it.</p>"
-)
 
 
 class JeffcottPage(QtWidgets.QWidget, LivePage):
@@ -176,8 +129,7 @@ class JeffcottPage(QtWidgets.QWidget, LivePage):
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the rotor, "
-            "some ask you to predict what you'll see first.</p>",
+            TRIALS_TIP,
             predictions=[t.predict for t in TRIALS],
             ask_after_play=True,
         )
@@ -198,9 +150,7 @@ class JeffcottPage(QtWidgets.QWidget, LivePage):
         self.forces = FreeBodyView(name="The forces on the disk", tip=FORCES_TIP)
         row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, PLAYBACK)
         self.run_button.toggled.connect(self._on_run)
-        self.reset_button.setToolTip(
-            "<p>Start the rotor again from rest, held until started; your points are kept.</p>"
-        )
+        self.reset_button.setToolTip(RESET_TIP)
         self.reset_button.clicked.connect(self.reset)
         self.tap_button = QtWidgets.QPushButton("Tap the disk")
         self.tap_button.setToolTip(TIPS["tap"])
