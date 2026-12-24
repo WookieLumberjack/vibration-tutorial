@@ -24,6 +24,8 @@ pub mod coupling_page;
 pub mod data;
 pub mod deriving_drawn;
 pub mod deriving_page;
+pub mod diagnostics_drawn;
+pub mod diagnostics_page;
 pub mod drawn;
 pub mod equations_ui;
 pub mod forcing_page;

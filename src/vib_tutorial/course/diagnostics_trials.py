@@ -38,6 +38,69 @@ RAMP = 1000.0  # rpm/s: the speed box's ramp
 TRIP = 0.5e-3  # m: the disk's whirl past which the run trips, as a machine's protection would stop it
 
 
+# The page's tips (`gui/diagnostics.py`, `gui/machine_view.py`), here so the port's export carries them.
+TIPS = {
+    "rpm": "<p>The speed the shaft heads for; the pinion and the bearing's inner race turn with it.</p>",
+    "teeth": "<p>The pinion's teeth: the mesh is at teeth × the shaft's speed.</p>",
+    "gear": "<p>An eccentric pinion modulates the mesh once a turn; a cracked tooth kicks it once a turn. "
+    "Changed as it runs, the spectra start again from the change.</p>",
+    "bearing": "<p>Where the pinion's bearing (a 6205, 9 balls) has its defect: each ball that meets it strikes "
+    "it, ringing the casing.</p>",
+    "shaft": "<p>A fault on the shaft, read by the probes at the disk: a breathing crack, a rub that bows it "
+    "(Newkirk), or a journal its oil film heats on one side (Morton). Changed as it runs, the motion carries "
+    "on.</p>",
+    "noise": "<p>The rest of the machine, as white noise at the accelerometer, RMS.</p>",
+    "run_to": "<p>The speed the run-up ends at.</p>",
+    "run_s": "<p>How long it takes: the speed rises steadily.</p>",
+    "run_up": "<p>Run up (or down) from the speed now, recording for the Run-up tab's maps.</p>",
+    "knock": "<p>Knock the casing with a hammer (or press it on the drawing): it rings at its resonance, where "
+    "the envelope's band belongs.</p>",
+    "view": "<p>The casing's spectrum, the whole of it or round the mesh, or its cepstrum.</p>",
+    "band": "<p>The band the envelope is taken in: round a resonance the strikes ring, clear of the mesh. Drag "
+    "it on the whole spectrum.</p>",
+}
+STRIP_TIP = "<p>The accelerometer on the casing over the last fifth of a second, each change marked.</p>"
+MAP_TIP = (
+    "<p>The run-up's spectrum, each block's line against the speed then. Top: against frequency (the orders fan "
+    "out, the casing's mode a band they light up). Bottom: against order, from the record resampled at equal "
+    "angles (they stand still).</p>"
+)
+ORDERS_TIP = "<p>The 1X and 2X tracked through the run-up; dashed: their steady state at each speed.</p>"
+SPECTRUM_TIP = (
+    "<p>The casing's amplitude spectrum (flat-top window, averaged) since the last change: each tone reads its "
+    "amplitude. Dotted: the mesh's harmonics. The shaded band is the envelope's: drag it, or its edges. Round "
+    "the mesh, the dots are the lines at the mesh ± k × the shaft's speed.</p>"
+)
+CEPSTRUM_TIP = (
+    "<p>The real cepstrum: the inverse FFT of the log power spectrum. Dotted: 1/the shaft's speed and its "
+    "multiples; dashed: 1/the mesh.</p>"
+)
+ENVELOPE_TIP = (
+    "<p>The spectrum of the envelope of the record band-passed to the shaded band: the strikes' rate. Dotted: the "
+    "defect's frequency and its harmonics; dots: its sidebands.</p>"
+)
+ORBIT_TIP = "<p>The disk's center as the two probes read it over the last fifth of a second.</p>"
+TREND_TIP = (
+    "<p>The probe's 1X vector, a revolution a point, since the shaft last changed: its length the amplitude, its "
+    "angle the phase. A rub's or a hot journal's bow makes it spiral, against the spin.</p>"
+)
+BODE_TIP = "<p>The probe's 1X, 2X and 3X against the speed, a revolution a point, since the shaft last changed.</p>"
+TRIALS_TIP = (
+    "<p>Setups to come back to, each showing a fault and how its signals give it away. Once you've "
+    "handled the machine, some ask you to predict what you'll see first.</p>"
+)
+RESET_TIP = "<p>Start the machine again from rest, held until started.</p>"
+BODY_TIP = (
+    "<p>Left, the gearbox end on: the pinion on the shaft drives the wheel; the accelerometer sits on top of the "
+    "casing. Beside the gears, the pinion's ball bearing, magnified: the balls roll round on their cage, and a "
+    "defect flashes as a ball strikes it (an outer race's stays at the bottom, in the load zone; an inner race's "
+    "turns with the shaft; a ball's rides round with the cage). <b>Press the casing</b> to knock it.</p>"
+    "<p>Right, the shaft side on between its bearings, the disk's whirl magnified; the two proximity probes at "
+    "the disk read it. A crack is the tick at midspan, opening as the shaft turns it to the bottom; a rub's ring "
+    "is drawn round the disk; a hot journal glows at bearing A.</p>"
+)
+
+
 @dataclass(frozen=True)
 class DiagnosticsTrial:
     """The page's state, and a trial (see the module)."""
@@ -506,12 +569,25 @@ NOTES_HTML = load_notes(
 
 __all__ = [
     "BEARING_FAULTS",
+    "BODE_TIP",
+    "BODY_TIP",
+    "CEPSTRUM_TIP",
+    "ENVELOPE_TIP",
     "GEAR_FAULTS",
+    "MAP_TIP",
     "NOTES_HTML",
+    "ORBIT_TIP",
+    "ORDERS_TIP",
     "PRACTICE_SETUP",
     "PROBLEMS",
+    "RESET_TIP",
     "SHAFT_FAULTS",
+    "SPECTRUM_TIP",
+    "STRIP_TIP",
+    "TIPS",
+    "TREND_TIP",
     "TRIALS",
+    "TRIALS_TIP",
     "VIEWS",
     "DiagnosticsTrial",
 ]

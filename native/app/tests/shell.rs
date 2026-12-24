@@ -136,6 +136,10 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("The whirl shape along the shaft");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label("The machine, turning: press the casing to knock it");
+    h.get_by_label("Accelerometer against Time");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -241,9 +245,9 @@ fn pages_folds_the_course_list_away_and_back() {
     assert_eq!(h.state().current().attr, groups[0].pages[1].attr);
 }
 
-/// A page not ported yet: the Rotating machines group's seventh, Machinery diagnostics.
+/// A page not ported yet: the Testing group's first, the Virtual modal test.
 fn unported() -> String {
-    data::course()[6].pages[6].attr.clone()
+    data::course()[7].pages[0].attr.clone()
 }
 
 #[test]
