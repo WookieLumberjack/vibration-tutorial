@@ -15,7 +15,8 @@
 //! (`jeffcott_trials`, `jeffcott`, `jeffcott_problems`), Rotor stability's state, views and session
 //! (`stability_trials`, `stability`, `stability_session`, on the Jeffcott page's body and free-body diagram), the
 //! Bearings page's state, views and practice problems (`bearings_trials`, `bearings`, `bearings_problems`), the Rotor
-//! builder's rotor, assembled on a beam mesh, its modes and sweep (`rotor_builder`, `rotor_builder_sweep`) and the asymmetric shaft's rotating frame (`rotor`); and Pendulums' pendulum (`pendulum`, on `ode`'s
+//! builder's rotor, assembled on a beam mesh, its modes and sweep (`rotor_builder`, `rotor_builder_sweep`), its live run
+//! (`live_builder`) and the asymmetric shaft's rotating frame (`rotor`); and Pendulums' pendulum (`pendulum`, on `ode`'s
 //! RK4 step and quadrature) live pendulum (`live_pendulum`), state (`pendulum_trials`), views (`pendulum_views`) and practice problems
 //! (`pendulum_problems`); and Vibration isolation's machine on its mounts (`isolation`, its bounded peak search
 //! `numeric::fminbound`), its live run (`live_isolation`), state (`isolation_trials`), views (`isolation_views`) and practice
@@ -116,6 +117,7 @@ pub mod jeffcott_problems;
 pub mod jeffcott_trials;
 pub mod live_bases;
 pub mod live_bearing;
+pub mod live_builder;
 pub mod live_continuum;
 pub mod live_disc_block;
 pub mod live_double_pendulum;
