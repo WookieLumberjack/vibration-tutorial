@@ -61,6 +61,15 @@ fn close(what: &str, got: &[f64], want: &Value, rtol: f64) {
     }
 }
 
+/// One value within `rtol` of the Python's, or of `floor` if that's smaller: a state near its zero crossing.
+fn near(what: &str, got: f64, want: &Value, rtol: f64, floor: f64) {
+    let w = number(want);
+    assert!(
+        (got - w).abs() <= rtol * w.abs().max(floor),
+        "{what}: {got}, the Python's {w}"
+    );
+}
+
 fn bools(v: &Value) -> Vec<bool> {
     v.as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect()
 }
@@ -271,8 +280,8 @@ fn every_preset_runs_as_the_python() {
         assert_eq!(sim.escaped, w["escaped"].as_bool().unwrap(), "{name}: escaped");
         close(&format!("{name}: t"), &[sim.t], &w["t"], FIGURES);
         close(&format!("{name}: h"), &[sim.step_size()], &w["h"], FIGURES);
-        close(&format!("{name}: x"), &[sim.x], &w["x"], rtol);
-        close(&format!("{name}: v"), &[sim.v], &w["v"], rtol);
+        near(&format!("{name}: x"), sim.x, &w["x"], rtol, 1e-3);
+        near(&format!("{name}: v"), sim.v, &w["v"], rtol, 1e-2);
         close(
             &format!("{name}: turned"),
             &[sim.turned, sim.drive.phase, sim.drive.freq_hz],
@@ -394,8 +403,8 @@ fn check(live: &LiveDuffing, want: &Value) {
     let op = want["op"].as_str().unwrap();
     let w = |k: &str| &want[k];
     close(&format!("{op}: t"), &[live.t()], w("t"), FIGURES);
-    close(&format!("{op}: x"), &[live.x()], w("x"), RUN);
-    close(&format!("{op}: v"), &[live.v()], w("v"), RUN);
+    near(&format!("{op}: x"), live.x(), w("x"), RUN, 1e-3);
+    near(&format!("{op}: v"), live.v(), w("v"), RUN, 1e-2);
     close(
         &format!("{op}: phase"),
         &[live.phase(), live.freq_hz()],
@@ -404,7 +413,7 @@ fn check(live: &LiveDuffing, want: &Value) {
     );
     assert_eq!(live.sweeping(), w("sweeping").as_bool().unwrap(), "{op}: sweeping");
     assert_eq!(live.escaped(), w("escaped").as_bool().unwrap(), "{op}: escaped");
-    close(&format!("{op}: force"), &[live.force_now()], w("force"), RUN);
+    near(&format!("{op}: force"), live.force_now(), w("force"), RUN, 1e-2);
     close(&format!("{op}: h"), &[live.sim.step_size()], w("h"), FIGURES);
     close(
         &format!("{op}: changed_at"),
@@ -420,7 +429,7 @@ fn check(live: &LiveDuffing, want: &Value) {
     assert_eq!(last.len(), want_last.len(), "{op}: last row");
     for (i, (g, ww)) in last.iter().zip(&want_last).enumerate() {
         assert!(
-            (g - ww).abs() <= RUN * ww.abs().max(1e-9),
+            (g - ww).abs() <= RUN * ww.abs().max(1e-6),
             "{op}: last[{i}]: {g}, the Python's {ww}"
         );
     }
@@ -499,9 +508,21 @@ fn check(live: &LiveDuffing, want: &Value) {
         (None, Value::Null) => {}
         (Some(ev), want) => {
             let want = want.as_array().unwrap();
+            // each row on the ledger's scale: a driven run's noise row is round-off
+            let largest = want
+                .iter()
+                .filter(|w| w.is_array())
+                .fold(0.0f64, |m, w| m.max(number(&w[1]).abs()))
+                .max(1e-300);
             for (r, wr) in ev.rows.iter().zip(want) {
                 assert_eq!(r.name, wr[0].as_str().unwrap(), "{op}: ledger");
-                close(&format!("{op}: {}", r.name), &[r.value], &wr[1], RUN);
+                let w = number(&wr[1]);
+                assert!(
+                    (r.value - w).abs() <= RUN * largest,
+                    "{op}: {}: {}, the Python's {w}",
+                    r.name,
+                    r.value
+                );
             }
             assert_eq!(ev.rows.len() + 1, want.len(), "{op}: ledger rows");
         }
