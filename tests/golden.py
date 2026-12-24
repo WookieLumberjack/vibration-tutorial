@@ -13412,6 +13412,267 @@ def acoustics_problems() -> dict:
     return {"about": "Vibro-acoustics' practice problems (course/acoustics_trials.PROBLEMS)", "cases": cases}
 
 
+def duffing() -> dict:
+    """`core/duffing.py` on four oscillators (hardening, softening, linear, Ueda's) and the pumped ones: their
+    properties; the steady amplitudes, their stability and lags at a few frequencies; the response curve (its pieces
+    every 7th point, folds, tip, peak and band) and the linear response; a gap's stiffness; the tongue, the half-
+    harmonic amplitudes, lags and curve; a coarse Floquet chart; a drive planned across its legs' ends against
+    `advance`; each preset's simulator run 4 s in 0.5 s calls (its state and step, the last call's samples every 9th,
+    every cycle), the escape preset to its runaway; and the hardening and pumped sweeps' measured jumps."""
+    from vib_tutorial.core import duffing as du
+
+    oscs = {
+        "hardening": du.Duffing(),
+        "softening": du.Duffing(damping=0.8, cubic=-2e4, force=1.25),
+        "linear": du.Duffing(cubic=0.0),
+        "ueda": du.Duffing(stiffness=0.0, damping=0.05, cubic=1.0, force=7.5),
+        "pumped": du.Duffing(force=0.0, pump=0.3, noise=1e-3),
+        "pumped_linear": du.Duffing(cubic=0.0, force=0.0, pump=0.3, noise=1e-3),
+        "pumped_soft": du.Duffing(damping=0.5, cubic=-2e4, force=0.0, pump=0.4),
+    }
+    amps = [0.0, 0.004, 0.01, 0.03]
+    freqs = [1.0, 2.9, 3.6, 4.0, 4.4, 6.0]
+
+    def curve(c) -> dict:
+        return {
+            "pieces": [
+                {"f": f[::7], "a": a[::7], "n": f.size, "last": [f[-1], a[-1]], "stable": s} for f, a, s in c.pieces
+            ]
+            if c.pieces
+            else [],
+            "folds": [[fo.freq_hz, fo.amplitude, fo.lands_at] for fo in c.folds],
+            "tip": c.tip,
+            "peak": c.peak,
+            "band": c.band(),
+        }
+
+    cases = {}
+    for name, osc in oscs.items():
+        steady = []
+        for f in freqs:
+            a, stable = du.amplitudes(osc, f)
+            steady.append({"f": f, "a": a, "stable": stable, "lag": [du.steady_phase(osc, f, x) for x in a]})
+        pumped = osc.pump > 0
+        cases[name] = plain(
+            {
+                "osc": dataclasses.asdict(osc),
+                "natural_hz": osc.natural_hz,
+                "zeta": osc.zeta,
+                "escape": osc.escape,
+                "restoring": [osc.restoring(x) for x in amps],
+                "potential": [osc.potential(x) for x in amps],
+                "kappa": [osc.kappa(x) for x in amps],
+                "backbone_hz": [osc.backbone_hz(x) for x in amps],
+                "amplitude_of": [osc.amplitude_of(e) for e in (0.0, 1e-3, 0.05, 2.0)],
+                "steady": steady,
+                "curve": curve(du.response_curve(osc, 7.0, points=200)),
+                "linear": du.linear_response(osc, np.array(freqs)),
+                "tongue": du.tongue_hz(osc),
+                "parametric": [
+                    {
+                        "f": f,
+                        "a": du.parametric_amplitudes(osc, f)[0],
+                        "stable": du.parametric_amplitudes(osc, f)[1],
+                        "lag": [du.parametric_phase(osc, f, x) for x in du.parametric_amplitudes(osc, f)[0]],
+                    }
+                    for f in (5.0, 6.0, 6.4, 7.0, 8.0)
+                ]
+                if pumped
+                else [],
+                "parametric_curve": curve(du.parametric_curve(osc, 10.0, 200)) if pumped else None,
+            }
+        )
+    drive = du.Drive(freq_hz=3.0, start_hz=2.0, end_hz=6.0, sweep_time=0.37)
+    drive.start(du.Sweep.UP_DOWN)
+    legs, dphi, freqs_planned = drive.plan(0.01, 100)
+    plan = {"legs": legs, "dphi": dphi, "freqs": freqs_planned, "after": dataclasses.asdict(drive)}
+    stepped = du.Drive(freq_hz=3.0, start_hz=2.0, end_hz=6.0, sweep_time=0.37)
+    stepped.start(du.Sweep.UP_DOWN)
+    plan["advance"] = [stepped.advance(0.01) for _ in range(100)]
+    plan["advanced"] = dataclasses.asdict(stepped)
+
+    runs = {}
+    for p in du.PRESETS:
+        sim = du.DuffingSimulator(
+            p.osc, du.Drive(freq_hz=p.freq_hz, start_hz=p.start_hz, end_hz=p.end_hz, sweep_time=p.sweep_time)
+        )
+        sim.drive.start(p.mode)
+        cycles = []
+        s = None
+        for _ in range(8):
+            s = sim.advance(0.5)
+            cycles += s.cycles
+        runs[p.name] = plain(
+            {
+                "t": sim.t,
+                "x": sim.x,
+                "v": sim.v,
+                "escaped": sim.escaped,
+                "turned": sim.turned,
+                "phase": sim.drive.phase,
+                "freq_hz": sim.drive.freq_hz,
+                "h": sim.step_size(),
+                "energy": sim.energy,
+                "tip": sim._tip,
+                "last": {k: getattr(s, k)[::9] for k in ("t", "x", "v", "force", "freq_hz", "phase")},
+                "cycles": [[c.t, c.freq_hz, c.amplitude, c.lag, c.x, c.v, c.half] for c in cycles],
+                "legs": [c.leg for c in cycles],
+            }
+        )
+        if p.name.startswith("Escape"):
+            # it parts from the saddle by round-off near 100 s, so only whether it escaped and roughly when
+            while not sim.escaped and sim.t < 200.0:
+                sim.advance(5.0)
+            runs[p.name]["escaped_in"] = [sim.escaped, 90.0 < sim.t < 130.0]
+    start = du.DuffingSimulator(du.Duffing(), du.Drive(freq_hz=4.0))
+    start.drive.phase = 1.1
+    start.start_on(0.03)
+    on = [start.x, start.v]
+    start.set_system(du.Duffing(force=0.0, pump=0.3))
+    start.start_on(0.02, half=True)
+    on += [start.x, start.v]
+
+    def swept(osc, lo, hi, time, mode):
+        sim = du.DuffingSimulator(osc, du.Drive(start_hz=lo, end_hz=hi, sweep_time=time))
+        sim.drive.start(mode)
+        cycles = []
+        while sim.t < 2 * time - 1e-9 and not sim.escaped:
+            cycles += sim.advance(min(5.0, 2 * time - sim.t)).cycles
+        return cycles
+
+    hard = swept(du.Duffing(), 2.0, 6.0, 60.0, du.Sweep.UP_DOWN)
+    pump = swept(du.Duffing(force=0.0, pump=0.3, noise=1e-2), 5.0, 8.0, 60.0, du.Sweep.DOWN_UP)
+    jumps = {
+        "hardening": [du.measured_jump(hard, "up"), du.measured_jump(hard, "down")],
+        "pumped": [
+            du.measured_jump(pump, "down", half=True, floor=1e-3),
+            du.measured_jump(pump, "up", half=True, floor=1e-3),
+        ],
+        "cycles": [len(hard), len(pump)],
+    }
+    floquet = du.floquet_growth(0.025, np.linspace(0.6, 2.6, 9), np.array([0.0, 0.3, 0.6]), steps=400)
+    gap = du.gap_stiffness(500.0, 0.002, np.array([0.001, 0.002, 0.003, 0.01, 0.1]))
+    return {
+        "about": "core/duffing.py: harmonic balance, the pump's tongue, Floquet, the drive, the simulator, jumps",
+        "cases": {
+            "oscillators": {"inputs": {"amplitudes": amps, "freqs": freqs}, "outputs": cases},
+            "plan": {"inputs": {}, "outputs": plain(plan)},
+            "runs": {"inputs": {}, "outputs": runs},
+            "start_on": {"inputs": {}, "outputs": plain(on)},
+            "jumps": {"inputs": {}, "outputs": plain(jumps)},
+            "floquet": {"inputs": {}, "outputs": plain({"growth": floquet, "gap": gap})},
+        },
+    }
+
+
+def live_duffing() -> dict:
+    """`view_models/live_duffing.py`: scripts of what the reader does (driven, settled on a branch, a heavier mass and a
+    stiffer spring as it runs, held and let go, put onto the upper branch, a sweep; plucked free; pumped from rest
+    inside and outside the tongue), after each the clock, state, books, record's last row, cycles and what the tabs
+    measure: the steady point, the pump's point, the backbone, the harmonics, the free body and the energy balance."""
+    from dataclasses import replace
+
+    from vib_tutorial.core.duffing import Sweep
+    from vib_tutorial.view_models import live_duffing as ld
+
+    def now(live, op) -> dict:
+        t, y = live.record.t[: live.record.size], live.record.y[: live.record.size]
+        s, pp, bb, hh = ld.steady(live), ld.pump_point(live), ld.backbone(live), ld.harmonics(live)
+        fb = ld.free_body(live)
+        ev = ld.energy_view(t, y)
+        return plain(
+            {
+                "op": op,
+                "t": live.t,
+                "x": live.x,
+                "v": live.v,
+                "phase": live.phase,
+                "freq_hz": live.freq_hz,
+                "sweeping": live.sweeping,
+                "escaped": live.escaped,
+                "force": live.force_now,
+                "h": live.sim.step_size(),
+                "changed_at": live.changed_at,
+                "edits": list(live.edits),
+                "records": live.record.size,
+                "last": y[-1] if y.size else [],
+                "cycles": len(live.cycles),
+                "last_cycle": [live.cycles[-1].amplitude, live.cycles[-1].half] if live.cycles else [],
+                "steady": [s.freq_hz, s.amplitude, s.half] if s else None,
+                "pump_point": [pp.ratio, pp.depth, pp.grows, pp.rate] if pp else None,
+                "backbone": {"a": bb.amplitude, "f": bb.freq_hz} if bb else None,
+                "harmonics": {"a": hh.amplitudes, "periods": hh.periods} if hh else None,
+                "free_body": [[a.name, a.value] for a in fb.arrows] + [[fb.net.name, fb.net.value, fb.scale]],
+                "energy": [[r.name, r.value] for r in ev.rows] + [ev.text] if ev else None,
+            }
+        )
+
+    def run(live, seconds, chunk=0.5):
+        for _ in range(round(seconds / chunk)):
+            live.advance(chunk)
+
+    scripts = {}
+    live = ld.LiveDuffing()
+    out = [now(live, "rest")]
+    run(live, 20.0)
+    out.append(now(live, "driven 20 s"))
+    live.set_params(replace(live.params, mass=1.3))
+    out.append(now(live, "heavier"))
+    run(live, 3.0)
+    live.set_params(replace(live.params, mass=1.0, stiffness=450.0))
+    out.append(now(live, "lighter, stiffer"))
+    run(live, 3.0)
+    live.hold(0.02)
+    out.append(now(live, "held"))
+    live.advance(1.0)
+    live.let_go()
+    run(live, 2.0)
+    out.append(now(live, "let go"))
+    live.set_params(ld.Params())
+    live.set_excitation(replace(live.excitation, freq_hz=4.0))
+    run(live, 25.0)
+    out.append(now(live, "4 Hz"))
+    from vib_tutorial.core.duffing import amplitudes
+
+    live.start_on(float(amplitudes(live.sim.osc, 4.0)[0][-1]))
+    run(live, 25.0)
+    out.append(now(live, "upper branch"))
+    live.sweep(Sweep.UP, 3.0, 5.0, 10.0)
+    run(live, 6.0)
+    out.append(now(live, "sweeping"))
+    run(live, 6.0)
+    out.append(now(live, "swept"))
+    live.reset()
+    out.append(now(live, "reset"))
+    scripts["drive"] = out
+
+    live = ld.LiveDuffing(excitation=ld.Excitation(mode=ld.FREE))
+    live.hold(0.03)
+    live.let_go()
+    out = [now(live, "plucked")]
+    run(live, 6.0)
+    out.append(now(live, "ringing"))
+    live.set_params(replace(live.params, cubic=-2e4))
+    run(live, 2.0)
+    out.append(now(live, "softened"))
+    scripts["free"] = out
+
+    out = []
+    for f in (6.2, 8.0):
+        live = ld.LiveDuffing(excitation=ld.Excitation(mode=ld.PUMP, freq_hz=f))
+        run(live, 30.0, 1.0)
+        out.append(now(live, f"pumped at {f} Hz"))
+    live = ld.LiveDuffing(ld.Params(cubic=0.0), ld.Excitation(mode=ld.PUMP, pump=0.5, freq_hz=6.37))
+    while not live.escaped and live.t < 120.0:
+        live.advance(2.0)
+    out.append(now(live, "linear, run away"))
+    scripts["pump"] = out
+    return {
+        "about": "view_models/live_duffing.py: scripted runs, after each the state, books and what the tabs measure",
+        "cases": {k: {"inputs": {}, "outputs": v} for k, v in scripts.items()},
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -13549,6 +13810,8 @@ FIXTURES = {
     "live_acoustics": live_acoustics,
     "acoustics_views": acoustics_views,
     "acoustics_problems": acoustics_problems,
+    "duffing": duffing,
+    "live_duffing": live_duffing,
 }
 
 

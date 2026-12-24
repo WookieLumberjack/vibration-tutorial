@@ -58,8 +58,9 @@ pub fn pick(draw: &mut dyn Draw, values: &[f64]) -> f64 {
     values[draw.below(values.len())]
 }
 
-/// The app's generator: xoshiro256** seeded through splitmix64. Not NumPy's: the same seed gives other numbers
-/// than the Python app's.
+/// The app's generator: xoshiro256** seeded through splitmix64. Not NumPy's: `core/xoshiro.py` is it in Python, for
+/// the draws both apps must make alike.
+#[derive(Clone, Debug)]
 pub struct Rng {
     s: [u64; 4],
 }
