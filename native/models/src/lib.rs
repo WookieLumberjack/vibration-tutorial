@@ -231,6 +231,9 @@ pub mod torsional_run;
 pub mod torsional_startup;
 pub mod torsional_views;
 pub mod transient;
+pub mod updating_problems;
+pub mod updating_trials;
+pub mod updating_views;
 
 /// A model's result: a shape mismatch, or a factorization that failed, is an error naming it.
 pub type Result<T> = std::result::Result<T, String>;

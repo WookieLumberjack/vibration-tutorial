@@ -557,6 +557,33 @@ def oma_page() -> dict[str, Any]:
     }
 
 
+def updating_page() -> dict[str, Any]:
+    from . import updating_trials as ut
+
+    return {
+        "about": "Model updating's Things to try, tips and practice problems' names (course/updating_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in ut.TRIALS],
+        "tips": ut.TIPS
+        | {
+            "chains": ut.CHAINS_TIP,
+            "forces_plot": ut.FORCES_TIP,
+            "trace_plot": ut.TRACE_TIP,
+            "mac_plot": ut.MAC_TIP,
+            "pairs_table": ut.PAIRS_TIP,
+            "error_plot": ut.ERROR_TIP,
+            "auto_plot": ut.AUTO_TIP,
+            "comac_plot": ut.COMAC_TIP,
+            "factor_plot": ut.FACTOR_TIP,
+            "cost_plot": ut.COST_TIP,
+            "sensitivity_plot": ut.SENSITIVITY_TIP,
+            "speed": ut.SPEED_TIP,
+            "reset": ut.RESET_TIP,
+        },
+        "problems": [_problem(p) for p in ut.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -620,6 +647,7 @@ PORTED = {
     "test_page.json": test_page,
     "oma_page.json": oma_page,
     "rotor_measurements_page.json": rotor_measurements_page,
+    "updating_page.json": updating_page,
 }  # the pages the port runs, by file
 
 

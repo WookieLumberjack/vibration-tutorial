@@ -45,6 +45,12 @@ pub trait Draw {
     fn below(&mut self, n: usize) -> usize;
     fn permutation(&mut self, n: usize) -> Vec<usize>;
     fn choose(&mut self, n: usize, k: usize) -> Vec<usize>;
+    /// Uniform on [low, high) (`Generator.uniform`): by default from 53 bits, drawn 26 and 27 at a time (a `usize`
+    /// is 32 bits in WebAssembly).
+    fn uniform(&mut self, low: f64, high: f64) -> f64 {
+        let bits = ((self.below(1 << 26) as u64) << 27) | self.below(1 << 27) as u64;
+        low + (high - low) * (bits as f64 / (1u64 << 53) as f64)
+    }
 }
 
 /// One of `values`, at random (`practice.pick`).
@@ -141,6 +147,7 @@ pub enum Drawn {
     Below(usize, usize),
     Permutation(Vec<usize>),
     Choice(usize, Vec<usize>),
+    Uniform(f64, f64, f64), // low, high, the value
 }
 
 /// The draws the Python made, drawn again in order: a problem drawing otherwise than it did fails.
@@ -167,6 +174,13 @@ impl Draw for Replay {
         match self.draws.pop_front() {
             Some(Drawn::Choice(m, picked)) if m == n && picked.len() == k => picked,
             other => panic!("drew {k} of {n}, the Python drew {other:?}"),
+        }
+    }
+
+    fn uniform(&mut self, low: f64, high: f64) -> f64 {
+        match self.draws.pop_front() {
+            Some(Drawn::Uniform(a, b, v)) if a == low && b == high => v,
+            other => panic!("drew uniform on [{low}, {high}), the Python drew {other:?}"),
         }
     }
 }

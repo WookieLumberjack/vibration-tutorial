@@ -1,0 +1,394 @@
+{
+  "about": "Model updating's Things to try, tips and practice problems' names (course/updating_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "One mass 20 % too heavy",
+      "note": "The model's <m>m<sub>2</sub></m> is 1.2 times the structure's: its frequencies are too low, by 1.8, 3.2, 0.5 and 3.5 %, and driven at the test's mode 1 it lags further behind than the structure. A mass error and a spring error both just move the frequencies; which one it is, and where, takes the pattern of the errors over the modes.",
+      "source": "EXACT",
+      "sensors": [],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [
+        [
+          "m",
+          1,
+          1.2
+        ]
+      ],
+      "scale_springs": 1.0,
+      "scale_dampers": 1.0,
+      "mode": 1,
+      "kinds": [
+        "SPRING"
+      ],
+      "shapes": true,
+      "damping": false,
+      "regularization": 0.0,
+      "speed": 3.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Every spring 10 % too soft",
+      "note": "Every frequency is <m>√0.9</m> − 1 = −5.1 % off, and every shape exactly right: a uniform stiffness (or mass) error scales the frequencies and leaves the shapes alone, so the MACs see nothing.",
+      "source": "EXACT",
+      "sensors": [],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [],
+      "scale_springs": 0.9,
+      "scale_dampers": 1.0,
+      "mode": 1,
+      "kinds": [
+        "SPRING"
+      ],
+      "shapes": true,
+      "damping": false,
+      "regularization": 0.0,
+      "speed": 3.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "Every spring of the model 10 % too soft. What do the MACs between the test's shapes and the model's say?",
+        "choices": [
+          "They drop evenly, to about 0.9",
+          "They drop most for the highest modes",
+          "Nothing: they stay at about 1"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Every spring alike scales K, which scales every frequency and leaves every shape: the MACs stay at 1.",
+          "K scaled by 0.9 has exactly the same modes, high or low: only the frequencies move.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Dampers twice too strong",
+      "note": "The model's dampers are twice the structure's: its damping ratios are double the test's, its frequencies and shapes don't move, and driven at mode 1 it swings about half as far, in step. Press <i>Update</i> a few times: the dampers, fitted to the hammer test's damping ratios, come back to within 15 % of the truth; the test's <m>ζ</m> are its least accurate numbers.",
+      "source": "HAMMER",
+      "sensors": [],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [],
+      "scale_springs": 1.0,
+      "scale_dampers": 2.0,
+      "mode": 1,
+      "kinds": [
+        "DAMPER"
+      ],
+      "shapes": false,
+      "damping": true,
+      "regularization": 0.0,
+      "speed": 3.0,
+      "tab": 2,
+      "predict": {
+        "prompt": "The model's dampers twice the structure's. What happens to its frequencies against the test's?",
+        "choices": [
+          "The higher modes' fall most",
+          "They all rise",
+          "They all fall",
+          "They don't move"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "Damping lowers a damped frequency only by <m>√(1 − ζ²)</m>, a tiny amount when it's light: the frequencies stay.",
+          "The undamped frequencies depend only on M and K, and light damping hardly moves the damped ones: only the damping ratios show it.",
+          "The undamped frequencies depend only on M and K, and light damping hardly moves the damped ones: only the damping ratios show it.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Two sensors",
+      "note": "<m>k<sub>3</sub></m> 30 % too stiff, every mode measured, but on <m>m<sub>1</sub></m> and the last mass only. Each shape is now two numbers, and four modes can't all look different in two: modes 2 and 4 have an auto-MAC of 0.91 without noise (spatial aliasing), and only their frequencies tell them apart.",
+      "source": "EXACT",
+      "sensors": [
+        0,
+        -1
+      ],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [
+        [
+          "k",
+          2,
+          1.3
+        ]
+      ],
+      "scale_springs": 1.0,
+      "scale_dampers": 1.0,
+      "mode": 1,
+      "kinds": [
+        "SPRING"
+      ],
+      "shapes": true,
+      "damping": false,
+      "regularization": 0.0,
+      "speed": 3.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "Every mode measured, but with sensors on <m>m<sub>1</sub></m> and the last mass only. What does the test's auto-MAC show?",
+        "choices": [
+          "Every off-diagonal term exactly 0",
+          "Every mode still looks distinct",
+          "Some modes look alike: high off-diagonal terms"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Zeros need enough sensors to show the shapes are distinct. Seen in two numbers, four modes can't all differ: modes 2 and 4 reach 0.91.",
+          "Two numbers can't keep four shapes apart: modes 2 and 4 look alike, an auto-MAC of 0.91 (spatial aliasing).",
+          ""
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "No error: the test's own noise",
+      "note": "The model is exactly the structure, and the two swing in step. Every difference left in the table is the test's: its frequencies within 0.3 %, and the highest mode it finds (mode 3) at a MAC of only 0.92, its curve fit's error. The model can't be correlated more finely than that.",
+      "source": "HAMMER",
+      "sensors": [],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [],
+      "scale_springs": 1.0,
+      "scale_dampers": 1.0,
+      "mode": 1,
+      "kinds": [
+        "SPRING"
+      ],
+      "shapes": true,
+      "damping": false,
+      "regularization": 0.0,
+      "speed": 3.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Update: find the stiff spring",
+      "note": "<m>k<sub>3</sub></m> 30 % too stiff, the springs updated against the hammer test's three frequencies and shapes: press <i>Update</i> and watch the model close in on the structure, from well ahead of it to a little behind. <m>k<sub>3</sub></m> comes down from 1.30 to 1.02 in a few presses, and the other springs stay within 3.5 % of the truth. What is left is the test's: its shapes' errors pull the springs a little.",
+      "source": "HAMMER",
+      "sensors": [],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [
+        [
+          "k",
+          2,
+          1.3
+        ]
+      ],
+      "scale_springs": 1.0,
+      "scale_dampers": 1.0,
+      "mode": 1,
+      "kinds": [
+        "SPRING"
+      ],
+      "shapes": true,
+      "damping": false,
+      "regularization": 0.0,
+      "speed": 3.0,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Update: masses too, not unique",
+      "note": "Springs and masses updated together against every mode: press <i>Update</i> a few times. The fit is near perfect, but every factor comes out 2 to 4 % high instead of <m>k<sub>3</sub></m> alone coming down. Scaling every mass and spring together changes no frequency and no shape: one singular value is 0, and the data can't fix that direction. Pin it with a known mass (untick masses) or regularization.",
+      "source": "EXACT",
+      "sensors": [],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [
+        [
+          "k",
+          2,
+          1.3
+        ]
+      ],
+      "scale_springs": 1.0,
+      "scale_dampers": 1.0,
+      "mode": 1,
+      "kinds": [
+        "SPRING",
+        "MASS"
+      ],
+      "shapes": true,
+      "damping": false,
+      "regularization": 0.0,
+      "speed": 3.0,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "masses": [],
+      "springs": [],
+      "dampers": [],
+      "name": "Update: regularized",
+      "note": "The same springs, regularization λ = 1: press <i>Update</i> a few times. Each step is held near where the updating started, and <m>k<sub>3</sub></m> only comes down to 1.29: regularization trades the fit for the smallest change. It settles what the data can't, but here it keeps the model's error. Lower it and press again.",
+      "source": "HAMMER",
+      "sensors": [],
+      "mass_factors": [],
+      "spring_factors": [],
+      "damper_factors": [],
+      "changes": [
+        [
+          "k",
+          2,
+          1.3
+        ]
+      ],
+      "scale_springs": 1.0,
+      "scale_dampers": 1.0,
+      "mode": 1,
+      "kinds": [
+        "SPRING"
+      ],
+      "shapes": true,
+      "damping": false,
+      "regularization": 1.0,
+      "speed": 3.0,
+      "tab": 2,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "source": "<p><b>Virtual modal test</b>: a hammer on m1, every mass's displacement measured with a little noise, H1 averaged, LSCF's stable poles and LSFD's shapes, as on the <i>Virtual modal test</i> page: its modes carry its errors, and the weakest may be missed. <b>Exact modes + noise</b>: every mode, with a little noise on its frequency, damping and shape.</p>",
+    "sensors": "<p>The masses with a sensor. The test's shapes, and the model's, are compared there only.</p>",
+    "again": "<p>Measure again: the same structure, other noise.</p>",
+    "mode": "<p>The test mode both chains are driven at, on m1: the structure sits on its resonance, a quarter period behind the force; the model, if its paired mode is elsewhere, swings less and ahead of it or further behind.</p>",
+    "element": "<p>The model's element whose mass, spring and damper the boxes show, and whose mass's forces are drawn. Click a mass, spring or damper on the model to pick it, or drag its handle there: the model carries on from where it is. The structure, the thing tested, isn't yours to change here.</p>",
+    "element_m": "<p>The model's picked mass, changed as it runs: a heavier one keeps its momentum. The factor is the model's over the structure's: 1 is the truth, which only this page can know.</p>",
+    "element_k": "<p>The model's picked spring (spring 1 to the base), changed as it runs: its stretch is kept.</p>",
+    "element_c": "<p>The model's picked damper, changed as it runs.</p>",
+    "kinds": "<p>The parameters an <i>Update</i> press changes: every spring, every mass, every damper of the model, each by a factor.</p>",
+    "fit": "<p>What the update fits besides the paired frequencies: the shapes at the sensors, and the measured damping ratios (the only thing the dampers move).</p>",
+    "regularization": "<p>λ adds λ²‖ln p‖² to what each step minimizes: it holds the parameters near where the updating started, and settles what the data can't (a direction no measurement sees).</p>",
+    "update": "<p>One Gauss–Newton step on the parameters' logarithms, from the model's sensitivities, applied to the model as it runs. Press again for the next; a change by hand starts the updating again from there.</p>",
+    "chains": "<p>The structure (above, the thing tested; the squares are its sensors) and the model (below, yours), both driven on m1 at the picked test mode's frequency and drawn to one scale. Click an element of the model to pick it; drag a mass's, spring's or damper's handle to change it as it runs.</p>",
+    "forces_plot": "<p>The forces on the model's picked mass now, a row each: the spring and the damper below it and above, and, on m1, the drive. The dashed row is their sum, m·ẍ.</p>",
+    "trace_plot": "<p>The picked mass's displacement in the structure and in the model. At resonance the structure is a quarter period behind the force; a dashed line marks a change.</p>",
+    "mac_plot": "<p>MAC of each test shape (rows) with each model shape (columns), at the sensors: |ψ<sup>H</sup>φ|²/(ψ<sup>H</sup>ψ φ<sup>T</sup>φ). The pairs are outlined.</p>",
+    "pairs_table": "<p>Each test mode, the model mode it pairs with (best MAC first, at least 0.5), and the frequency error, colored: green within 1 %, amber 3 %.</p>",
+    "error_plot": "<p>Each pair's frequency error, model over test. A model uniformly too stiff or too heavy moves every mode alike; a local error moves some modes more than others.</p>",
+    "auto_plot": "<p>The test's shapes against each other. Distinct modes should be orthogonal-looking (small off-diagonal MAC); with too few or badly placed sensors different modes look alike: spatial aliasing.</p>",
+    "comac_plot": "<p>COMAC per sensor: how well the paired shapes agree there, over all the pairs, (Σ|ψ<sub>i</sub>φ<sub>i</sub>|)²/(Σ|ψ<sub>i</sub>|² Σφ<sub>i</sub>²), each test shape scaled onto its model shape first. Low where the shapes disagree.</p>",
+    "factor_plot": "<p>Each parameter's model value over the structure's, press by press: 1 is the truth, which only this page can know. Springs solid, masses dashed, dampers dotted, in their mass's color.</p>",
+    "cost_plot": "<p>The residual's size, test minus model, after each press.</p>",
+    "sensitivity_plot": "<p>∂ln f<sub>r</sub>/∂ln p: how much each model mode's frequency changes for a change in each parameter. A spring's is half its share of the mode's strain energy, a mass's minus half its share of the kinetic energy. A parameter no mode is sensitive to can't be updated from frequencies.</p>",
+    "speed": "<p>Simulated seconds per second. The model's response settles in about a minute.</p>",
+    "reset": "<p>Back to rest at t = 0, the model as it is.</p>"
+  },
+  "problems": [
+    {
+      "key": "mac",
+      "title": "A MAC",
+      "hint": "See <a href=\"page:updating_page#mac\">The modal assurance criterion</a>.",
+      "figure": ""
+    },
+    {
+      "key": "uniform-error",
+      "title": "A uniform error",
+      "hint": "See <a href=\"page:updating_page#shapes-blind\">What the shapes don't see</a>.",
+      "figure": ""
+    },
+    {
+      "key": "spring-share",
+      "title": "A spring's sensitivity",
+      "hint": "See <a href=\"page:updating_page#sensitivities\">Updating by sensitivities</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mass-share",
+      "title": "A mass's sensitivity",
+      "hint": "See <a href=\"page:updating_page#sensitivities\">Updating by sensitivities</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gauss-newton",
+      "title": "A Gauss–Newton step",
+      "hint": "See <a href=\"page:updating_page#sensitivities\">Updating by sensitivities</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pairing",
+      "title": "Pairing by MAC",
+      "hint": "See <a href=\"page:updating_page#mac\">The modal assurance criterion</a>.",
+      "figure": ""
+    },
+    {
+      "key": "uniform-shapes",
+      "title": "Predict: a uniform error's MACs",
+      "hint": "See <a href=\"page:updating_page#shapes-blind\">What the shapes don't see</a>.",
+      "figure": ""
+    },
+    {
+      "key": "dampers",
+      "title": "Predict: dampers too strong",
+      "hint": "See <a href=\"page:updating_page#shapes-blind\">What the shapes don't see</a>.",
+      "figure": ""
+    },
+    {
+      "key": "two-sensors",
+      "title": "Predict: two sensors",
+      "hint": "See <a href=\"page:updating_page#sensors\">Sensors</a>.",
+      "figure": ""
+    },
+    {
+      "key": "least-moved",
+      "title": "Predict: the mode least moved",
+      "hint": "See <a href=\"page:updating_page#sensitivities\">Updating by sensitivities</a>.",
+      "figure": ""
+    },
+    {
+      "key": "sensor-spec",
+      "title": "Spec: placing sensors",
+      "hint": "See <a href=\"page:updating_page#sensors\">Sensors</a>.",
+      "figure": ""
+    }
+  ]
+}
