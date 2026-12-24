@@ -301,7 +301,7 @@ class LiveOma(LiveRun):
             return 0
         a = self.ambient
         k = self._step + np.arange(1, steps + 1)
-        t = k * self.h
+        t = self.t + np.arange(1, steps + 1) * self.h  # on from now: a live change can change h
         u = np.zeros((steps, self.B.shape[1]))
         self.noise.rms = a.level
         u[:, : self.streams] = self.noise.next(steps)

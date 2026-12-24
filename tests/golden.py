@@ -9875,8 +9875,8 @@ class _KeyedReplay:
     1000 + 7919 b + 104729 r for a key [seed, b, r]; a shape's normals row by row."""
 
     def __init__(self, key) -> None:
-        if isinstance(key, (list, tuple)):
-            _, b, r = key
+        if isinstance(key, (list, tuple)):  # [seed, b, r], or OMA's [seed, marks]: r 0
+            b, r = (key[1], key[2]) if len(key) == 3 else (key[1], 0)
             self.k = 1000 + 7919 * int(b) + 104729 * int(r)
         else:
             self.k = 0
@@ -10169,6 +10169,139 @@ def oma() -> dict:
     return {"cases": plain(cases)}
 
 
+OMA_FRAME = 1 / 60
+
+
+def _oma_state(live) -> dict:
+    """What the OMA run's checkpoint holds: the clock, the books, the record's ends and the spectra."""
+    sp = live.spectra()
+    y, e = live.y, live.unit_noise
+    rows = live.record.window(1.0)[1]
+    out = {
+        "t": live.t,
+        "fs": live.fs,
+        "h": live.h,
+        "records": live.records,
+        "edits": list(live.edits),
+        "changed_at": live.changed_at,
+        "settling": live.settling,
+        "filled": live.filled(),
+        "samples": int(y.shape[0]),
+        "wanted": live.wanted,
+        "blocks_wanted": live.blocks_wanted(),
+        "y_head": y[:4].tolist(),
+        "y_tail": y[-4:].tolist(),
+        "noise_head": e[:4].tolist(),
+        "noise_tail": e[-4:].tolist(),
+        "measured_tail": live.measured()[-4:].tolist(),
+        "record_tail": rows[-3:].tolist(),
+        "z": live.z.tolist(),
+        "accel": live.accel.tolist(),
+        "forces": live.forces.tolist(),
+        "lines_across": live.lines_across(),
+    }
+    if sp is not None:
+        out["blocks"] = sp.blocks
+        out["G_diag"] = np.real(np.einsum("kii->ki", sp.G)).tolist()
+        out["G_01"] = _joint(sp.G[:, 0, -1])
+    return out
+
+
+def live_oma() -> dict:
+    """`view_models/live_oma.py`'s run, NumPy's draws replayed (`_KeyedReplay`), in 1/60 s frames: white forces on a
+    3-mass chain; low-passed forces on one mass with a machine's sine and two sensors, the chain changed (a heavier
+    mass), the record made longer, the processing changed; and a chain of four from a reset, recorded again. Each
+    checkpoint holds the clock, the books, the record's ends, the spectra, and the exact cross-spectra at a few lines."""
+    from vib_tutorial.core import ChainSystem
+    from vib_tutorial.core.oma import Colour
+    from vib_tutorial.view_models import live_oma as lo
+
+    three = ChainSystem.uniform(3)
+    scripts = {
+        "white": (
+            three,
+            lo.Ambient(duration=60.0),
+            lo.OmaProcessing(block=512),
+            [
+                ("run", 40.0),
+                ("run", 70.0),
+                ("ambient", lo.Ambient(at=2, colour=Colour.LOW_PASS, sensors=(0, 1), duration=60.0)),
+                ("run", 40.0),
+            ],
+        ),
+        "machine": (
+            three,
+            lo.Ambient(
+                at=1,
+                colour=Colour.LOW_PASS,
+                corner_hz=3.0,
+                machine_hz=2.2,
+                machine_force=2.0,
+                sensors=(0, 2),
+                duration=40.0,
+            ),
+            lo.OmaProcessing(block=256, noise=0.05),
+            [
+                ("run", 45.0),
+                ("system", ChainSystem([1.0, 1.6, 1.0], three.stiffness, three.damping)),
+                ("run", 20.0),
+                (
+                    "ambient",
+                    lo.Ambient(
+                        at=1,
+                        colour=Colour.LOW_PASS,
+                        corner_hz=3.0,
+                        machine_hz=2.2,
+                        machine_force=2.0,
+                        sensors=(0, 2),
+                        duration=80.0,
+                    ),
+                ),
+                ("processing", lo.OmaProcessing(block=512, noise=0.1)),
+                ("run", 30.0),
+            ],
+        ),
+        "resized": (
+            three,
+            lo.Ambient(duration=30.0),
+            lo.OmaProcessing(block=256),
+            [("run", 5.0), ("system", ChainSystem.uniform(4)), ("run", 30.0), ("restart",), ("run", 25.0)],
+        ),
+    }
+    cases: dict[str, Any] = {}
+    lo.np = _ReplayedNumpy()  # type: ignore[assignment]
+    try:
+        for name, (chain, ambient, processing, actions) in scripts.items():
+            live = lo.LiveOma(chain, ambient, processing, seed=5)
+            checkpoints = []
+            for action in actions:
+                kind = action[0]
+                if kind == "run":
+                    for _ in range(round(action[1] / OMA_FRAME)):
+                        live.advance(OMA_FRAME)
+                    checkpoints.append(_oma_state(live))
+                elif kind == "system":
+                    live.set_system(action[1])
+                elif kind == "ambient":
+                    live.set_ambient(action[1])
+                elif kind == "processing":
+                    live.set_processing(action[1])
+                else:
+                    live.restart()
+            freqs = np.array([0.3, 1.1, 2.5, 4.0])
+            cases[name] = {
+                "inputs": {"chain": chain, "ambient": ambient, "processing": processing, "actions": actions},
+                "outputs": {
+                    "checkpoints": checkpoints,
+                    "truth_at": freqs.tolist(),
+                    "truth": [_joint(g.ravel()) for g in live.truth(freqs)],
+                },
+            }
+    finally:
+        lo.np = np
+    return {"frame": OMA_FRAME, "cases": plain(cases)}
+
+
 def _joint(z) -> list:
     """Complex shapes as [re, im], one array: compared on the shapes' own scale, not on their imaginary parts' alone
     (a nearly real mode's are round-off)."""
@@ -10371,6 +10504,7 @@ FIXTURES = {
     "torsional_views": torsional_views,
     "torsional_problems": torsional_problems,
     "oma": oma,
+    "live_oma": live_oma,
 }
 
 

@@ -154,6 +154,23 @@ pub fn knot_psd(f: f64, rms: f64, spacing: f64) -> f64 {
     2.0 * rms * rms * spacing * sinc(f * spacing).powi(4)
 }
 
+/// Where unit normal draws come from: the app's generator (`practice::Rng`), or a test's replay of the Python's.
+pub trait Normal: Send {
+    fn normal(&mut self) -> f64;
+}
+
+impl Normal for Rng {
+    fn normal(&mut self) -> f64 {
+        Rng::normal(self)
+    }
+}
+
+impl Normal for Box<dyn Normal> {
+    fn normal(&mut self) -> f64 {
+        (**self).normal()
+    }
+}
+
 /// White Gaussian knots, `rms` each, one every `per` steps and linear between, for `streams` streams (`Knots`).
 ///
 /// Sample i falls on step i·per; sample 0 is drawn only if a step falls between it and sample 1 (per > 1).
@@ -162,7 +179,7 @@ pub fn knot_psd(f: f64, rms: f64, spacing: f64) -> f64 {
 pub struct Knots {
     pub streams: usize,
     pub rms: f64,
-    pub rng: Rng,
+    pub rng: Box<dyn Normal>,
     pub per: usize,
     pub step: i64,
     pub last: Vec<f64>,
@@ -170,11 +187,11 @@ pub struct Knots {
 }
 
 impl Knots {
-    pub fn new(streams: usize, rms: f64, rng: Rng, per: usize) -> Self {
+    pub fn new(streams: usize, rms: f64, rng: impl Normal + 'static, per: usize) -> Self {
         Self {
             streams,
             rms,
-            rng,
+            rng: Box::new(rng),
             per,
             step: 0,
             last: vec![0.0; streams],

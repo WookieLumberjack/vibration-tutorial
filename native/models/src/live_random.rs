@@ -508,7 +508,7 @@ impl LiveRandom {
             x[2 * n + 2..].copy_from_slice(&old[2 * n + 2..]); // the filters carry on (the same states, new corners)
             self.knots.rms = self.knot_rms();
         } else {
-            let rng = std::mem::replace(&mut self.knots.rng, Rng::new(0));
+            let rng = std::mem::replace(&mut self.knots.rng, Box::new(Rng::new(0)));
             self.knots = Knots::new(self.streams(), self.knot_rms(), rng, 1);
         }
         self.x = x;

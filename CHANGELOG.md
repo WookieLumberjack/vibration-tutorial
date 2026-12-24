@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Operational modal analysis**: the clock no longer jumps when a live change alters the sample rate (a heavier mass,
+  a softer spring); it carried on from the old step's count at the new step.
 - **Virtual modal test**: the Friction box changes the chain's friction as it runs, and turns it off; once on, it
   used to stay at its first value whatever the box read.
 - **Virtual modal test**: a live change that lowers the sample rate (a heavier mass, a softer spring) no longer
