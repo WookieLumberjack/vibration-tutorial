@@ -104,6 +104,31 @@ impl Shape {
         SHAPES.into_iter().find(|s| s.name() == name)
     }
 
+    /// Its key, the Python enum member's name (a state's plain form).
+    pub fn key(self) -> &'static str {
+        match self {
+            Shape::HalfSine => "HALF_SINE",
+            Shape::Haversine => "HAVERSINE",
+            Shape::TerminalPeak => "TERMINAL_PEAK",
+            Shape::InitialPeak => "INITIAL_PEAK",
+            Shape::Trapezoid => "TRAPEZOID",
+            Shape::Square => "SQUARE",
+            Shape::AtAMass => "AT_A_MASS",
+            Shape::Transient => "TRANSIENT",
+            Shape::Sines => "SINES",
+            Shape::Wavelets => "WAVELETS",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Shape> {
+        SHAPES.into_iter().find(|s| s.key() == key)
+    }
+
+    /// A classical pulse: neither measured nor synthesized.
+    pub fn classical(self) -> bool {
+        !(self.measured() || self.synthesized())
+    }
+
     pub fn measured(self) -> bool {
         matches!(self, Shape::AtAMass | Shape::Transient)
     }

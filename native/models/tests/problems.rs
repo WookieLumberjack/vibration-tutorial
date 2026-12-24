@@ -587,6 +587,16 @@ fn variability_plain(t: &vib_models::variability_trials::VariabilityState) -> Va
     })
 }
 
+fn shock_plain(t: &vib_models::shock_trials::ShockState) -> Value {
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "name": t.name, "note": t.note,
+        "shape": t.shape.key(), "quake": t.quake, "peak": t.peak, "duration": t.duration, "q": t.q, "pga": t.pga,
+        "ground": t.ground, "zeta_design": t.zeta_design, "record": t.record, "mount": t.mount,
+        "bearings": t.bearings, "rule": t.rule.name(), "picked": t.picked, "tab": t.tab, "speed": t.speed,
+        "predict": Value::Null,
+    })
+}
+
 fn measure_plain(t: &vib_models::rotor_measurements_trials::MeasureState) -> Value {
     assert!(t.rotor.is_none(), "a problem's setup loads no rotor");
     json!({
@@ -830,6 +840,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "variability_problems",
         variability_plain,
     );
+    asks_and_marks(&vib_models::shock_problems::PROBLEMS, "shock_problems", shock_plain);
 }
 
 #[test]
@@ -865,6 +876,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::updating_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::planning_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::variability_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::shock_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
