@@ -147,6 +147,7 @@ pub mod live_run;
 pub mod live_signals;
 pub mod live_top;
 pub mod live_train;
+pub mod live_updating;
 pub mod magnetic_bearing;
 pub mod measurement;
 pub mod modal;
