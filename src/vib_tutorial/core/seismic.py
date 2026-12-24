@@ -30,6 +30,7 @@ import scipy.linalg
 from .model import ChainSystem
 from .random_vibration import G, linear
 from .shock import Pulse, Record, srs
+from .xoshiro import Xoshiro
 
 TWO_PI = 2.0 * math.pi
 
@@ -208,11 +209,11 @@ def accelerogram(design: Design, seed: int = 1) -> Accelerogram:
     """A ground motion whose ζ-damped spectrum matches the design spectrum: SYNTH_FREQS sines at random phases
     under a rise–strong–decay envelope, each sine's amplitude scaled round after round by the target over the
     spectrum at its frequency."""
-    rng = np.random.default_rng(seed)
+    rng = Xoshiro(seed)
     fs = RECORD_FS
     t = np.arange(int(RECORD_LENGTH * fs)) / fs
     f = np.geomspace(*SYNTH_BAND, SYNTH_FREQS)
-    phase = rng.uniform(0, TWO_PI, f.size)
+    phase = rng.uniform_in(0.0, TWO_PI, f.size)
     target = design_sa(design, 1 / f)
     amp = 0.2 * target
     env = envelope(t)

@@ -2,11 +2,12 @@
 
 xoshiro256** seeded through splitmix64; a uniform draw from the top 53 bits; a normal one by Box–Muller, one of
 each pair. NumPy's generators give other numbers for the same seed, and a page whose notes quote what one seeded draw
-gives (Variability's mistuning patterns and scattered chains) draws here instead, so the egui port reads the same.
+gives (Variability's mistuning patterns and scattered chains; Shock's transient, its noise, a synthesized pulse's
+delays and the earthquake records) draws here instead, so the egui port reads the same.
 
 Working on it: pure Python, a draw at a time: fine for the hundreds to tens of thousands a page draws, not for
-millions. `tests/test_xoshiro.py` checks it against the Rust's first draws; the golden fixtures check what is drawn
-with it.
+millions. `tests/test_xoshiro.py` checks it against `tests/golden.py`'s replay of the Rust (which the golden fixtures
+check against the Rust); the fixtures check what is drawn with it.
 """
 
 from __future__ import annotations
@@ -60,3 +61,13 @@ class Xoshiro:
     def normal(self, loc: float, scale: float, size: int) -> np.ndarray:
         """`size` draws of loc + scale·z, in order."""
         return loc + scale * np.array([self.standard_normal() for _ in range(size)])
+
+    def uniform_in(self, low: float | np.ndarray, high: float | np.ndarray, size: int) -> np.ndarray:
+        """`size` draws uniform on [low, high), in order: low + (high − low)·u (`low` and `high` may be arrays of
+        that size)."""
+        u = np.array([self.uniform() for _ in range(size)])
+        return low + (high - low) * u
+
+    def signs(self, size: int) -> np.ndarray:
+        """`size` draws of −1 or +1, even odds: −1 for a uniform draw under ½."""
+        return np.array([-1.0 if self.uniform() < 0.5 else 1.0 for _ in range(size)])

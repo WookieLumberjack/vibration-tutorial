@@ -49,7 +49,8 @@ The classical ones (half-sine, haversine, the two sawtooths, a trapezoid, a squa
   pyrotechnic shock is. Each is the derivative of a damped sine in velocity, so the record
   starts and ends at rest (no net Δv), as a real one does.
 
-Either can have noise (white, seeded) and an offset added, as a measurement does. A small
+Either can have noise (white, seeded: the draws are the egui app's generator's, `xoshiro`) and an offset added, as a
+measurement does. A small
 offset is an accelerometer's zero shift: integrated over the record it is a velocity change the
 real shock didn't have, and the SRS's low end rises with it.
 
@@ -106,6 +107,7 @@ from .foh import FohSteps
 from .modal import TWO_PI, ModalResult, modal_analysis
 from .model import ChainSystem, state_space
 from .random_vibration import G, linear
+from .xoshiro import Xoshiro
 
 SAMPLES_PER_PULSE = 400  # samples across a classical pulse at least
 PER_PERIOD = 20  # samples per period of the bank's fastest oscillator at least
@@ -298,7 +300,7 @@ def record(pulse: Pulse, fs: float, system: ChainSystem | None = None, result: M
     if not pulse.shape.measured:
         a = A * classical(pulse.shape, np.arange(k + 1) / k)
         return Record(pulse, fs, a, k * h)
-    rng = np.random.default_rng(pulse.seed)
+    rng = Xoshiro(pulse.seed)
     if pulse.shape is Shape.AT_A_MASS:
         if system is None:
             raise ValueError("a measured response needs the chain")
@@ -315,9 +317,9 @@ def record(pulse: Pulse, fs: float, system: ChainSystem | None = None, result: M
     else:
         t = np.arange(k + 1) * h
         lo, hi = TRANSIENT_BAND
-        w = TWO_PI * np.exp(rng.uniform(math.log(lo), math.log(hi), TRANSIENT_SINES)) / T
-        start = rng.uniform(0.0, TRANSIENT_START * T, TRANSIENT_SINES)
-        amp = rng.uniform(0.3, 1.0, TRANSIENT_SINES) * rng.choice([-1.0, 1.0], TRANSIENT_SINES)
+        w = TWO_PI * np.exp(rng.uniform_in(math.log(lo), math.log(hi), TRANSIENT_SINES)) / T
+        start = rng.uniform_in(0.0, TRANSIENT_START * T, TRANSIENT_SINES)
+        amp = rng.uniform_in(0.3, 1.0, TRANSIENT_SINES) * rng.signs(TRANSIENT_SINES)
         sigma = TRANSIENT_DECAY / T
         s = np.maximum(t[:, None] - start[None, :], 0.0)
         # each a velocity (e^{−σs} − e^{−(σ + ρ)s}) sin ωs, which starts and ends at rest, its rise ρ = 3ω quick but
@@ -328,7 +330,7 @@ def record(pulse: Pulse, fs: float, system: ChainSystem | None = None, result: M
         a = np.sum(amp * (dg * np.sin(w * s) + g * w * np.cos(w * s)), axis=1)
         a *= A / np.max(np.abs(a))
     if pulse.noise > 0:
-        a = a + pulse.noise * A * rng.standard_normal(a.size)
+        a = a + pulse.noise * A * rng.normal(0.0, 1.0, a.size)
     if pulse.offset:
         a = a + pulse.offset * A
     return Record(pulse, fs, a, None)
@@ -547,18 +549,18 @@ def synthesize(pulse: Pulse, fs: float) -> Record:
     fs = k / T
     t = np.arange(k + 1) / fs
     w = TWO_PI * f
-    rng = np.random.default_rng(pulse.seed)
+    rng = Xoshiro(pulse.seed)
     half, zeta = None, None
     if pulse.shape is Shape.WAVELETS:
         half = np.clip(2.0 * np.floor(WAVELET_FIRST * f / f[0] / 2.0) + 1.0, 3.0, WAVELET_MOST)
         span = half / (2.0 * f)
-        delay = WAVELET_SPREAD * rng.uniform(0.0, T - span)
+        delay = WAVELET_SPREAD * rng.uniform_in(0.0, T - span, f.size)
         s = t[None, :] - delay[:, None]
         on = (s >= 0.0) & (s <= span[:, None])
         basis = np.where(on, np.sin(w[:, None] * s / half[:, None]) * np.sin(w[:, None] * s), 0.0)
     else:
         zeta = np.maximum(SINE_ZETA, SINE_DECAY / (w * T))
-        delay = rng.uniform(0.0, SINE_SPREAD * T, f.size)
+        delay = rng.uniform_in(0.0, SINE_SPREAD * T, f.size)
         s = np.maximum(t[None, :] - delay[:, None], 0.0)
         basis = np.exp(-(zeta * w)[:, None] * s) * np.sin(w[:, None] * s)
     goal = target(pulse, f)
