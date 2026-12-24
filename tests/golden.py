@@ -12669,6 +12669,132 @@ def shock_problems() -> dict:
     return {"about": "Shock and earthquakes' practice problems (course/shock_trials.PROBLEMS)", "cases": cases}
 
 
+def quarter_car() -> dict:
+    """`core/quarter_car.py`: the quarter car's matrices, modes and ζ; |H|² of each output at a few frequencies; the
+    grid and the response on a class C road at 20 m/s (every 97th line); a tradeoff over three springs and four
+    dampers and the best damper for each output; the half car's matrices, modes and ends, at two dynamic indices; a
+    road's σ, its laid PSD; a laid road (seed 3, class D) 300 knots with a bump laid after the first 100."""
+    from vib_tutorial.core import quarter_car as qc
+
+    car = qc.Car()
+    M, C, K = car.matrices()
+    f = np.array([0.3, 1.24, 3.0, 11.8, 40.0])
+    H = qc.transfer(car, f)
+    road = qc.Road("C", 20.0)
+    r = qc.response(car, road)
+    springs, dampers = np.array([15e3, 20e3, 30e3]), np.array([500.0, 1000.0, 2000.0, 4000.0])
+    t = qc.tradeoff(car, road, springs, dampers)
+    halves = []
+    for index in (1.0, 0.8):
+        h = qc.HalfCar(index=index)
+        Mh, Ch, Kh, E = h.matrices()
+        halves.append(
+            {
+                "index": index,
+                "M": Mh,
+                "C": Ch,
+                "K": Kh,
+                "inputs": E,
+                "modes": h.modes(),
+                "ends": h.ends(),
+                "weights": h.weights,
+                "inertia": h.inertia,
+            }
+        )
+    laid = qc.LaidRoad("D", 3)
+    first = laid.take(100)
+    laid.lay_bump(0.05, 0.5, 10)
+    rest = laid.take(200)
+    return plain(
+        {
+            "car": {"M": M, "C": C, "K": K, "modes": car.modes(), "zeta": car.body_zeta(), "weight": car.weight},
+            "transfer": {"f": f, **{o.value: np.abs(H[o]) ** 2 for o in qc.OUTPUTS}},
+            "grid": _sparse(qc.grid(car), 97),
+            "response": {
+                **{o.value: _sparse(r.psd[o], 97) for o in qc.OUTPUTS},
+                "rms": [r.rms[o] for o in qc.OUTPUTS],
+                "load_ratio": r.load_ratio,
+                "lift": r.lift_probability,
+            },
+            "tradeoff": {"springs": springs, "dampers": dampers, "body": t.body, "tyre": t.tyre, "travel": t.travel},
+            "best": {o.value: qc.best_damper(car, road, o, dampers) for o in qc.OUTPUTS},
+            "half": halves,
+            "sigma": {g: qc.road_sigma(g) for g in "ACE"},
+            "road_psd": qc.road_psd("C", 20.0, f),
+            "laid": {"first": first, "rest": rest},
+        }
+    )
+
+
+def live_car() -> dict:
+    """`view_models/live_car.py`: the quarter car at rest, then 3 s at 20 m/s on class C (seed 1) in three calls (the
+    record every 41st row, the RMS, the lift, the blocks); the car softened and made heavier as it drives, a bump, a
+    new speed and class, each run on 1 s; the half car set down, 2 s, a new wheelbase, 1 s; and a minute's drive on a
+    fresh run: the RMS, the Welch spectra (every 9th line) and the prediction at their lines."""
+    from dataclasses import replace
+
+    from vib_tutorial.core import quarter_car as qc
+    from vib_tutorial.view_models import live_car as lc
+
+    def now(run) -> dict:
+        size = run.record.size
+        return plain(
+            {
+                "t": run.t,
+                "h": run.h,
+                "z": run.z,
+                "under": run.under(),
+                "rms": run.rms(),
+                "lift": run.lift(),
+                "blocks": run.blocks(),
+                "counted": run.counted(),
+                "edits": list(run.edits),
+                "jumps": [[j.t, j.energy, j.cause] for j in run.jumps],
+                "ahead": run.ahead()[::7],
+                "last": run.record.y[size - 1] if size else None,
+            }
+        )
+
+    run = lc.LiveCar()
+    out: dict = {"rest": now(run)}
+    for _ in range(3):
+        run.advance(1.0)
+    size = run.record.size
+    out["drive"] = {"record_t": plain(run.record.t[:size:41]), "y": plain(run.record.y[:size:41]), **now(run)}
+    steps = []
+    for name, change in (
+        ("softer", lambda: run.set_car(replace(run.car, spring=15e3, damper=800.0))),
+        ("heavier", lambda: run.set_car(replace(run.car, sprung=400.0, unsprung=30.0))),
+        ("bump", lambda: run.bump(0.05, 0.5)),
+        ("speed", lambda: run.set_speed(30.0)),
+        ("grade", lambda: run.set_grade("D")),
+        ("half", lambda: run.set_body(qc.HalfCar())),
+        ("half heavier", lambda: run.set_half(replace(run.half, mass=700.0, spring_r=26e3))),
+        ("wheelbase", lambda: run.set_half(replace(run.half, rear=1.6))),
+        ("quarter", lambda: run.set_body(None)),
+    ):
+        change()
+        run.advance(2.0 if name == "half" else 1.0)
+        steps.append({"change": name, **now(run)})
+    out["changes"] = steps
+    minute = lc.LiveCar()
+    for _ in range(60):
+        minute.advance(1.0)
+    s = minute.spectra()
+    lines = s.f[1::9]
+    out["minute"] = {
+        **now(minute),
+        "block_seconds": minute.block_seconds(),
+        "f": plain(lines),
+        "psd": plain(s.psd[1::9]),
+        "prediction": plain(minute.prediction(lines)),
+    }
+    half = lc.LiveCar(half=qc.HalfCar(), speed=15.0)
+    half.advance(1.0)
+    out["half"] = {**now(half), "prediction": plain(half.prediction(np.array([0.5, 1.2, 3.0, 11.0])))}
+    return plain(out)
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -12794,6 +12920,8 @@ FIXTURES = {
     "variability_problems": variability_problems,
     "planning_views": planning_views,
     "planning_problems": planning_problems,
+    "quarter_car": quarter_car,
+    "live_car": live_car,
 }
 
 
