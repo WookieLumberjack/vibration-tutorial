@@ -241,9 +241,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("stability_page", "oil-whip")));
-    h.get_by_label("Next").click(); // Bearings, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("stability_page", "oil-whip")));
+    assert_eq!(h.state_mut().practice().at(), Some(("bearings_page", "attitude")));
+    h.get_by_label("Next").click(); // Rotor builder, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("bearings_page", "attitude")));
 }
 
 #[test]

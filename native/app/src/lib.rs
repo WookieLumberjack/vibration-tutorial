@@ -10,6 +10,7 @@
 
 pub mod bases_drawn;
 pub mod bases_page;
+pub mod bearings_page;
 pub mod chain_drawn;
 pub mod challenge;
 pub mod cms_matrices;

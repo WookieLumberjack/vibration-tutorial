@@ -36,6 +36,44 @@ PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
 REAL_TIME = PLAYBACK.index(1.0)
 JOURNAL, MAGNETIC = "Journal bearings (oil whip)", "Magnetic bearings (midspan)"
 PRESETS = (JOURNAL, MAGNETIC)  # the rotors the page offers
+
+TIPS = {
+    "preset": "<p>The Jeffcott rotor in plain journal bearings, carried on a film of oil, or in active magnetic "
+    "bearings, held by electromagnets a controller sets. Changing it starts again, held until Start.</p>",
+    "speed": "<p>The speed the rotor heads for. Hold one a second and the Fluid film tab lands the journal's "
+    "place.</p>",
+    "element": "<p>The part to change: the rotor (its mass, which the bearings carry, and its unbalance) or the "
+    "bearings, both alike.</p>",
+    "theory": "<p>Draw what the theory predicts beside your points.</p>",
+    "clear": "<p>Forget the measured points.</p>",
+    "shaking": "<p>Shake journal A sideways with a steady 2 N at the frequency set: half a second later the "
+    "bearing's push back, as a spring and a damper, lands on the plot.</p>",
+    "shake_hz": "<p>The shaker's frequency. Change it as it runs to land another point.</p>",
+}
+LOCUS_TIP = (
+    "<p>Where journal A's center settles in its clearance, built by hand: hold a speed a second and its place lands "
+    "here, a point per speed. The circle is the clearance: on it, the journal touches the bearing. The load is "
+    "down, the shaft turns counterclockwise. Points on a rotor since changed are paler. <i>Show the theory</i> "
+    "draws the short bearing's locus: every short bearing's journal sits on this one curve.</p>"
+)
+STIFFNESS_TIP = (
+    "<p>The magnetic bearing's push back on the journal, as a spring k and a damper c, a point per shaking "
+    "frequency, built by hand. <i>Show the theory</i> draws the controller's: its damping turns negative where "
+    "the amplifier's lag is too much.</p>"
+)
+STRIP_TIP = "<p>Journal A's place in its bearing, sideways (x) and up and down (y), each change marked.</p>"
+FORCES_TIP = (
+    "<p>Journal A cut free, seen end on, the shaft turning counterclockwise: the bearing's push (the film's "
+    "pressure added up, or the magnets' pull), the shaft's (holding the rest of the rotor to it), its weight, "
+    "the shaker's and your own. They add up to its mass times its acceleration, nearly nothing once it settles: "
+    "the bearing then carries what the shaft brings it.</p>"
+)
+
+TRIALS_TIP = (
+    "<p>Setups to come back to, each showing how a bearing carries the shaft. Once you've handled the rotor, "
+    "some ask you to predict what you'll see first.</p>"
+)
+RESET_TIP = "<p>Start the rotor again from rest, held until started; your points are kept.</p>"
 TRIP = 10e-3  # m: the disk's whirl past which the run trips
 SHAKE = 2.0  # N: the shaker's amplitude, along x
 FILM_FIELDS = ("bearing_length", "bearing_diameter", "clearance", "viscosity")

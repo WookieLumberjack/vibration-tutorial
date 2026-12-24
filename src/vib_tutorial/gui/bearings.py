@@ -28,8 +28,23 @@ from PySide6 import QtCore, QtWidgets
 
 from ..core.rotor import RotorSystem
 from ..core.stepping import Budget
+from ..course.bearings_trials import (
+    FORCES_TIP,
+    LOCUS_TIP,
+    PLAYBACK,
+    PRESETS,
+    RESET_TIP,
+    SHAKE,
+    STIFFNESS_TIP,
+    STRIP_TIP,
+    TAB_FILM,
+    TAB_MAGNET,
+    TIPS,
+    TRIALS_TIP,
+    TRIP,
+    BearingsTrial,
+)
 from ..course.bearings_trials import NOTES_HTML as NOTES_HTML
-from ..course.bearings_trials import PLAYBACK, PRESETS, SHAKE, TAB_FILM, TAB_MAGNET, TRIP, BearingsTrial
 from ..course.bearings_trials import PROBLEMS as PROBLEMS
 from ..course.bearings_trials import TRIALS as TRIALS
 from ..course.style import colors
@@ -58,38 +73,6 @@ STRIP_POINTS = 2500
 TEXT_EVERY = 6  # frames between the readout's rewrites
 DASH = QtCore.Qt.PenStyle.DashLine
 DOT = QtCore.Qt.PenStyle.DotLine
-
-TIPS = {
-    "preset": "<p>The Jeffcott rotor in plain journal bearings, carried on a film of oil, or in active magnetic "
-    "bearings, held by electromagnets a controller sets. Changing it starts again, held until Start.</p>",
-    "speed": "<p>The speed the rotor heads for. Hold one a second and the Fluid film tab lands the journal's "
-    "place.</p>",
-    "element": "<p>The part to change: the rotor (its mass, which the bearings carry, and its unbalance) or the "
-    "bearings, both alike.</p>",
-    "theory": "<p>Draw what the theory predicts beside your points.</p>",
-    "clear": "<p>Forget the measured points.</p>",
-    "shaking": "<p>Shake journal A sideways with a steady 2 N at the frequency set: half a second later the "
-    "bearing's push back, as a spring and a damper, lands on the plot.</p>",
-    "shake_hz": "<p>The shaker's frequency. Change it as it runs to land another point.</p>",
-}
-LOCUS_TIP = (
-    "<p>Where journal A's center settles in its clearance, built by hand: hold a speed a second and its place lands "
-    "here, a point per speed. The circle is the clearance: on it, the journal touches the bearing. The load is "
-    "down, the shaft turns counterclockwise. Points on a rotor since changed are paler. <i>Show the theory</i> "
-    "draws the short bearing's locus: every short bearing's journal sits on this one curve.</p>"
-)
-STIFFNESS_TIP = (
-    "<p>The magnetic bearing's push back on the journal, as a spring k and a damper c, a point per shaking "
-    "frequency, built by hand. <i>Show the theory</i> draws the controller's: its damping turns negative where "
-    "the amplifier's lag is too much.</p>"
-)
-STRIP_TIP = "<p>Journal A's place in its bearing, sideways (x) and up and down (y), each change marked.</p>"
-FORCES_TIP = (
-    "<p>Journal A cut free, seen end on, the shaft turning counterclockwise: the bearing's push (the film's "
-    "pressure added up, or the magnets' pull), the shaft's (holding the rest of the rotor to it), its weight, "
-    "the shaker's and your own. They add up to its mass times its acceleration, nearly nothing once it settles: "
-    "the bearing then carries what the shaft brings it.</p>"
-)
 
 
 class BearingsPage(QtWidgets.QWidget, LivePage):
@@ -136,8 +119,7 @@ class BearingsPage(QtWidgets.QWidget, LivePage):
 
         self.trials = TrialBox(
             [t.name for t in TRIALS],
-            "<p>Setups to come back to, each showing how a bearing carries the shaft. Once you've handled the "
-            "rotor, some ask you to predict what you'll see first.</p>",
+            TRIALS_TIP,
             predictions=[t.predict for t in TRIALS],
             ask_after_play=True,
         )
@@ -157,9 +139,7 @@ class BearingsPage(QtWidgets.QWidget, LivePage):
         self.forces = FreeBodyView(name="The forces on journal A", tip=FORCES_TIP)
         row, self.speed, self.run_button, self.reset_button, self.clock = run_row(self, PLAYBACK)
         self.run_button.toggled.connect(self._on_run)
-        self.reset_button.setToolTip(
-            "<p>Start the rotor again from rest, held until started; your points are kept.</p>"
-        )
+        self.reset_button.setToolTip(RESET_TIP)
         self.reset_button.clicked.connect(self.reset)
 
         self.strip = plot("Journal A", "µm", "Time", "s", height=130)
