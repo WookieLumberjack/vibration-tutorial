@@ -127,6 +127,23 @@ fn stability_plain(t: &StabilityTrial) -> Value {
     })
 }
 
+/// The Jeffcott page's state as `core/plain.py` writes it, less its name, note, whole rotor and prediction (no
+/// problem sets them).
+fn jeffcott_plain(t: &vib_models::jeffcott_trials::JeffcottTrial) -> Value {
+    assert!(
+        t.rotor.is_none(),
+        "a problem's setup is a preset and what's changed on it"
+    );
+    json!({
+        "preset": t.preset, "length": t.length, "diameter": t.diameter, "position": t.position,
+        "disc_mass": t.disc_mass, "internal_damping": t.internal_damping, "kx": t.kx, "ky": t.ky, "cx": t.cx,
+        "target_rpm": t.target_rpm, "top_rpm": t.top_rpm, "unbalance": t.unbalance,
+        "unbalance_angle": t.unbalance_angle, "skew": t.skew, "element": t.element, "station": t.station,
+        "direction": t.direction, "tab": t.tab, "theory": t.theory, "polar": t.polar, "playback": t.playback,
+        "planes": t.planes, "ramp": t.ramp,
+    })
+}
+
 fn pendulum_plain(t: &PendulumTrial) -> Value {
     let kind = match t.kind {
         Kind::Simple => "SIMPLE",
@@ -607,6 +624,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "torsional_problems",
         torsional_plain,
     );
+    asks_and_marks(
+        &vib_models::jeffcott_problems::PROBLEMS,
+        "jeffcott_problems",
+        jeffcott_plain,
+    );
 }
 
 #[test]
@@ -632,6 +654,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::random_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::gyroscope_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::torsional_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::jeffcott_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

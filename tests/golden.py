@@ -985,6 +985,181 @@ def jeffcott_live() -> dict:
     }
 
 
+JEFFCOTT_FRAMES = 150  # each trial's run: 2.5 s, tapped at rest (a tap as it changes speed rings at nothing)
+
+
+def _jeffcott_panels(live, trial, hidden: bool) -> dict:
+    """The Jeffcott page's panels on a live rotor: the body and free body (now, and scrubbed back half a second),
+    the response at the trial's probe (with and without the theory) and at bearing A's vertical one, the Campbell
+    diagram (with and without), the criticals, the strip and the readout."""
+    from vib_tutorial.view_models import jeffcott as view
+
+    top = trial.top()
+
+    def body(b) -> dict:
+        return {"q": plain(b.q), "phase": b.phase, "peak": b.peak, "rpm": b.rpm,
+                "trails": [plain(tr[::10]) for tr in b.trails]}  # fmt: skip
+
+    strip = view.strip(live)
+    back = live.t - 0.5
+    return {
+        "body": body(view.body(live)),
+        "body_at": body(view.body(live, back)),
+        "at": back,
+        "free_body": plain(view.free_body(live, None, None, hidden)),
+        "free_body_at": plain(view.free_body(live, None, back, hidden)),
+        "response": plain(view.response(live, trial.station, trial.direction, top, False)),
+        "response_theory": plain(view.response(live, trial.station, trial.direction, top, True)),
+        "response_a_y": plain(view.response(live, 0, "y", top, False)),
+        "campbell": plain(view.campbell(live, top, False)),
+        "campbell_theory": _campbell_ties(live.system, top, plain(view.campbell(live, top, True))),
+        "criticals": plain(view.criticals(live.system, top)),
+        "strip": {
+            "size": strip.t.size,
+            "t": plain(_thin(strip.t, 25)),
+            "x": plain(_thin(strip.x, 25)),
+            "y": plain(_thin(strip.y, 25)),
+            "rpm": plain(_thin(strip.rpm, 25)),
+            "edits": plain(strip.edits),
+        },
+        "readout": view.readout(live, hidden),
+    }
+
+
+def _campbell_ties(system, top: float, view: dict) -> dict:
+    """A Campbell view's forward flags, None where the whirl is a tie (a straight-line whirl on anisotropic
+    supports, its sign round-off's)."""
+    from vib_tutorial.core.rotor_modes import campbell
+    from vib_tutorial.view_models.jeffcott import BRANCHES, RPM
+
+    whirl = campbell(system, top / RPM, 81, BRANCHES).whirl
+    view["branches_forward"] = [
+        [None if abs(w) < 1e-6 else f for f, w in zip(row, wrow)] for row, wrow in zip(view["branches_forward"], whirl)
+    ]
+    return view
+
+
+def _balance_script(trial, trial_weights) -> dict:
+    """Balancing by hand as the page does it: run up to the trial's speed, read too soon (no reading), read as
+    found once steady, then each trial weight in turn (its plane's, the others off), each read after a settle; put
+    the correction on and read it a third time. The log's view after each step."""
+    from vib_tutorial.core.rotor import PlaneWeight
+    from vib_tutorial.course.jeffcott_trials import TWO_PLANES as TWO_PLANES_
+    from vib_tutorial.view_models import jeffcott as view
+    from vib_tutorial.view_models.live_rotor import LiveRotor
+
+    system = trial.system()
+    live = LiveRotor(system, 0.0)
+    live.set_ramp(trial.ramp)
+    live.set_speed(trial.running_rpm())
+    planes = trial.planes
+    log = (view.BalanceLog() if planes == 1 else
+           view.BalanceLog(tuple(z * system.length for z in TWO_PLANES_), ((0, "x"), (3, "x"))))  # fmt: skip
+
+    def run(frames: int) -> None:
+        for _ in range(frames):
+            live.advance(1 / 60)
+
+    steps: list[dict] = []
+
+    def read(what: str) -> None:
+        got = log.measure(live)
+        steps.append({"step": what, "t": live.t, "read": got is not None, "view": plain(view.balancing(log))})
+
+    run(120)
+    read("too soon")
+    run(300)
+    read("as found")
+    for plane, w in enumerate(trial_weights):
+        found = log.runs[0].weights
+        add = tuple(w if i == plane else 0j for i in range(len(log.planes)))
+        s = live.system
+        weights = [] if None in log.planes else list(s.weights)
+        kept_planes = [p for p in s.plane_weights if all(z is None or abs(p.z - z) > 1e-9 for z in log.planes)]
+        for z, w0, a in zip(log.planes, found, add):
+            if not w0 + a:
+                continue
+            if z is None:
+                weights.append(w0 + a)
+            else:
+                kept_planes.append(PlaneWeight(z, w0 + a))
+        live.set_system(s.with_(weights=tuple(weights), plane_weights=tuple(kept_planes)))
+        steps.append({"step": f"trial weight in plane {plane}", "system": plain(live.system)})
+        run(90)
+        read(f"with the trial weight in plane {plane}")
+    add = log.correction()
+    assert add is not None, "the runs tell the planes apart"
+    balanced = view.corrected(live.system, log, add)
+    live.set_system(balanced)
+    steps.append({"step": "corrected", "system": plain(balanced)})
+    run(90)
+    read("corrected")
+    return {
+        "inputs": {"trial": plain(trial), "trial_weights": plain(list(trial_weights))},
+        "outputs": {"steps": steps, "planes": plain(list(log.planes)), "probes": plain(list(log.probes))},
+    }
+
+
+def jeffcott_views() -> dict:
+    """`view_models/jeffcott.py`: each trial's rotor run live as the page starts it (`JEFFCOTT_FRAMES` frames,
+    tapped once), its state's numbers, every element's boxes (hidden for balancing blind or not), what it rings at
+    at rest, and the panels (`_jeffcott_panels`); the boxes edited on the first; and balancing by hand on one plane
+    and on two (`_balance_script`)."""
+    from vib_tutorial.course.jeffcott_trials import TRIALS
+    from vib_tutorial.view_models import jeffcott as view
+    from vib_tutorial.view_models.live_rotor import LiveRotor
+
+    by_name = {t.name: t for t in TRIALS}
+    runs = [(t.name, t, t.ramp, 0) for t in TRIALS]
+    # held at 3000 rpm by 0.75 s, tapped at 1 s: the off-center disk's tilting mode split
+    runs.append(("tapped at speed", by_name["Tap it at speed"], 4000.0, 60))
+    cases: dict[str, Any] = {}
+    for name, trial, ramp, tap in runs:
+        system = trial.system()
+        hidden = trial.unbalance_angle is not None
+        live = LiveRotor(system, 0.0)
+        live.set_ramp(ramp)
+        live.set_speed(trial.running_rpm())
+        for i in range(JEFFCOTT_FRAMES):
+            if i == tap:
+                live.tap()
+            live.advance(1 / 60)
+        cases[name] = {
+            "inputs": {"trial": plain(trial), "frames": JEFFCOTT_FRAMES, "ramp": ramp, "tap": tap},
+            "outputs": {
+                "system": plain(system),
+                "running_rpm": trial.running_rpm(),
+                "top": trial.top(),
+                "hidden": hidden,
+                "names": view.element_names(system),
+                "boxes": [plain(view.element_boxes(system, e, hidden)) for e in range(4)],
+                "rest_hz": plain(view.rest_hz(system)),
+                **_jeffcott_panels(live, trial, hidden),
+            },
+        }
+    first = TRIALS[0].system()
+    cases["edited"] = {
+        "inputs": {"system": plain(first), "by": 1.1},
+        "outputs": [
+            [plain(view.edited(first, e, i, b.value * 1.1)) for i, b in enumerate(view.element_boxes(first, e))]
+            for e in range(4)
+        ],
+    }
+    cases["balance on the disk"] = _balance_script(by_name["Balance it by hand"], (complex(100e-6),))
+    cases["balance in two planes"] = _balance_script(
+        by_name["Two planes"], (50e-6 * cmath.exp(0.5j), 50e-6 * cmath.exp(2.0j))
+    )
+    return {"about": "the Jeffcott rotor page's views (view_models/jeffcott.py)", "cases": cases}
+
+
+def jeffcott_problems() -> dict:
+    """The Jeffcott rotor page's practice problems (`course/jeffcott_trials.PROBLEMS`, the eleven it keeps)."""
+    from vib_tutorial.course.jeffcott_trials import PROBLEMS, JeffcottTrial
+
+    cases = _problems(PROBLEMS, lambda setup: JeffcottTrial(**setup))
+    return {"about": "the Jeffcott rotor page's practice problems (course/jeffcott_trials.PROBLEMS)", "cases": cases}
+
+
 def _stability_views(session, scale) -> dict:
     """Every Rotor stability panel at this moment of a session (`view_models/stability.py`, `jeffcott.py`)."""
     from vib_tutorial.view_models import jeffcott as body_view
@@ -8298,6 +8473,8 @@ FIXTURES = {
     "rotor_live": rotor_live,
     "jeffcott_model": jeffcott_model,
     "jeffcott_live": jeffcott_live,
+    "jeffcott_views": jeffcott_views,
+    "jeffcott_problems": jeffcott_problems,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,

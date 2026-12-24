@@ -290,7 +290,7 @@ impl RotorView {
         }
 
         // the magnification: shrink at once, grow slowly
-        let q = body.q;
+        let q = &body.q;
         let tilt = (q[2], q[6]); // the disk's own axis: the shaft's slope there
         let peak = body.peak.max(tilt.0.hypot(tilt.1) * disc_r * metres);
         let target = SWING / peak.max(MIN_PEAK);
@@ -313,7 +313,7 @@ impl RotorView {
         // the stations, where they are now
         let zs = [0.0, s.a(), 0.5 * s.length, s.length];
         let here: Vec<P3> = s
-            .deflection(&q, &zs)
+            .deflection(q, &zs)
             .iter()
             .zip(zs)
             .map(|((x, y), z)| [x * g, y * g, zd(z)])
@@ -355,7 +355,7 @@ impl RotorView {
         z.sort_by(f64::total_cmp);
         z.dedup();
         let line: Vec<P3> = s
-            .deflection(&q, &z)
+            .deflection(q, &z)
             .iter()
             .zip(&z)
             .map(|((x, y), z)| [x * g, y * g, zd(*z)])

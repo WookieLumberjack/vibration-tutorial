@@ -661,7 +661,7 @@ fn views_match(
             let f: Vec<f64> = tr.iter().step_by(10).flat_map(|(x, y)| [*x, *y]).collect();
             close(&f, &flat(wt), &format!("{what}: trail"));
         }
-        let fb = jeffcott::free_body(live, if at.is_none() { Some(&mut *scale) } else { None }, at);
+        let fb = jeffcott::free_body(live, if at.is_none() { Some(&mut *scale) } else { None }, at, false);
         let w = &want[format!("free_body_{name}").as_str()];
         let arrows = w["arrows"].as_array().unwrap();
         assert_eq!(fb.arrows.len(), arrows.len(), "{what}: arrows");
@@ -1141,5 +1141,367 @@ fn the_jeffcott_live_runs_are_the_pythons() {
             .flat_map(|d| [&d["rpm"], &d["hz"], &d["zeta"], &d["rotor"]].map(number))
             .collect();
         close(&decays.concat(), &kept, &format!("{name}: decays"));
+    }
+}
+
+/// The Jeffcott page's state as `core/plain.py` writes it (its prediction aside).
+fn jeffcott_trial(v: &Value) -> vib_models::jeffcott_trials::JeffcottTrial {
+    let o = |k: &str| opt(&v[k]).map(number);
+    let u = |k: &str| v[k].as_u64().unwrap() as usize;
+    let text = |k: &str| v[k].as_str().unwrap().to_string();
+    vib_models::jeffcott_trials::JeffcottTrial {
+        name: text("name"),
+        note: text("note"),
+        preset: text("preset"),
+        length: o("length"),
+        diameter: o("diameter"),
+        position: o("position"),
+        disc_mass: o("disc_mass"),
+        internal_damping: o("internal_damping"),
+        kx: o("kx"),
+        ky: o("ky"),
+        cx: o("cx"),
+        target_rpm: o("target_rpm"),
+        top_rpm: o("top_rpm"),
+        rotor: opt(&v["rotor"]).map(system),
+        unbalance: o("unbalance"),
+        unbalance_angle: o("unbalance_angle"),
+        skew: o("skew"),
+        element: u("element"),
+        station: u("station"),
+        direction: text("direction"),
+        tab: u("tab"),
+        theory: v["theory"].as_bool().unwrap(),
+        polar: v["polar"].as_bool().unwrap(),
+        playback: u("playback"),
+        planes: u("planes"),
+        ramp: number(&v["ramp"]),
+    }
+}
+
+/// A free body against the Python's: its forces as vectors to the largest's scale, names and roles, the arrows'
+/// scale and the outline.
+fn same_free_body(fb: &vib_models::free_body::FreeBody, w: &Value, what: &str) {
+    let arrows = w["arrows"].as_array().unwrap();
+    assert_eq!(fb.arrows.len(), arrows.len(), "{what}: arrows");
+    let forces = |a: &vib_models::free_body::Arrow| {
+        let d = a.direction.unwrap();
+        [a.value * d.0, a.value * d.1]
+    };
+    let found: Vec<f64> = fb.arrows.iter().chain([&fb.net]).flat_map(forces).collect();
+    let kept: Vec<f64> = arrows
+        .iter()
+        .chain([&w["net"]])
+        .flat_map(|a| {
+            let v = number(&a["value"]);
+            let d = flat(&a["direction"]);
+            [v * d[0], v * d[1]]
+        })
+        .collect();
+    close(&found, &kept, &format!("{what}: forces"));
+    for (a, wa) in fb.arrows.iter().zip(arrows) {
+        assert_eq!(a.name, wa["name"].as_str().unwrap());
+        assert_eq!(a.role, wa["role"].as_str().unwrap());
+    }
+    close(&[fb.scale], &[number(&w["scale"])], &format!("{what}: arrows' scale"));
+    let o = fb.outline.as_ref().unwrap();
+    let wo = &w["outline"];
+    close(&o.lines.concat(), &flat(&wo["lines"]), &format!("{what}: the mark"));
+    close(
+        &o.circles.concat(),
+        &flat(&wo["circles"]),
+        &format!("{what}: the disk and heavy spot"),
+    );
+    let pins: Vec<f64> = o.pins.iter().flat_map(|p| [p.0, p.1]).collect();
+    close(&pins, &flat(&wo["pins"]), &format!("{what}: the axis"));
+}
+
+/// `tests/golden.py`'s `_thin`: every `every`-th, and the last.
+fn thin(v: &[f64], every: usize) -> Vec<f64> {
+    let mut keep: Vec<usize> = (every - 1..v.len()).step_by(every).collect();
+    if !v.is_empty() && keep.last() != Some(&(v.len() - 1)) {
+        keep.push(v.len() - 1);
+    }
+    keep.iter().map(|&i| v[i]).collect()
+}
+
+fn same_response(r: &vib_models::jeffcott::ResponseView, w: &Value, what: &str) {
+    let traces = w["traces"].as_array().unwrap();
+    assert_eq!(r.traces.len(), traces.len(), "{what}: traces");
+    for (t, wt) in r.traces.iter().zip(traces) {
+        close(&t.rpm, &flat(&wt["rpm"]), &format!("{what}: rpm"));
+        close_c(&t.vector, &wt["vector"], &format!("{what}: vector"));
+        assert_eq!(t.stale, wt["stale"].as_bool().unwrap(), "{what}: stale");
+    }
+    close(&r.theory_rpm, &flat(&w["theory_rpm"]), &format!("{what}: theory rpm"));
+    if r.theory.is_empty() {
+        assert!(complexes(&w["theory"]).is_empty(), "{what}: no theory");
+    } else {
+        close_c(&r.theory, &w["theory"], &format!("{what}: theory"));
+    }
+    close(&r.criticals, &flat(&w["criticals"]), &format!("{what}: criticals"));
+    assert_eq!(r.station, w["station"].as_str().unwrap());
+    assert_eq!(r.direction, w["direction"].as_str().unwrap());
+}
+
+fn same_campbell(c: &vib_models::jeffcott::CampbellView, w: &Value, what: &str) {
+    // the rings' points by whirl, then frequency: a forward and backward pair of one height come in either order
+    let points = |rpm: &[f64], hz: &[f64], fw: &[bool], size: &[f64]| -> Vec<f64> {
+        let mut p: Vec<[f64; 4]> = (0..rpm.len())
+            .map(|i| [rpm[i], if fw[i] { hz[i] } else { -hz[i] }, size[i], 0.0])
+            .collect();
+        p.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        p.concat()
+    };
+    let fw: Vec<bool> = w["forward"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b.as_bool().unwrap())
+        .collect();
+    close(
+        &points(&c.rpm, &c.hz, &c.forward, &c.size),
+        &points(&flat(&w["rpm"]), &flat(&w["hz"]), &fw, &flat(&w["size"])),
+        &format!("{what}: rings"),
+    );
+    close(&[c.top_rpm], &[number(&w["top_rpm"])], &format!("{what}: top"));
+    close(
+        &c.branches_rpm,
+        &flat(&w["branches_rpm"]),
+        &format!("{what}: branches' rpm"),
+    );
+    close(
+        &c.branches_hz.concat(),
+        &flat(&w["branches_hz"]),
+        &format!("{what}: branches"),
+    );
+    let kept: Vec<&Value> = w["branches_forward"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|r| r.as_array().unwrap())
+        .collect();
+    let found = c.branches_forward.concat();
+    assert_eq!(found.len(), kept.len(), "{what}: branches' whirl");
+    for (i, (f, k)) in found.iter().zip(kept).enumerate() {
+        // null: a straight-line whirl, its sign round-off's
+        assert!(k.is_null() || k.as_bool() == Some(*f), "{what}: branch whirl {i}");
+    }
+    close(&c.criticals, &flat(&w["criticals"]), &format!("{what}: criticals"));
+}
+
+#[test]
+fn the_jeffcott_pages_views_are_the_pythons() {
+    use vib_models::free_body::FreeBody;
+    use vib_models::jeffcott;
+    use vib_models::live_rotor::LiveRotor;
+    let cases = fixture("jeffcott_views")["cases"].as_object().unwrap().clone();
+    for (name, c) in &cases {
+        if name == "edited" || name.starts_with("balance") {
+            continue;
+        }
+        let what = name.as_str();
+        let (inputs, out) = (&c["inputs"], &c["outputs"]);
+        let trial = jeffcott_trial(&inputs["trial"]);
+        let system = trial.system();
+        same_system(&system, &out["system"], &format!("{what}: system"));
+        close(
+            &[trial.running_rpm(), trial.top()],
+            &[number(&out["running_rpm"]), number(&out["top"])],
+            &format!("{what}: speeds"),
+        );
+        let hidden = trial.hidden();
+        assert_eq!(hidden, out["hidden"].as_bool().unwrap(), "{what}: hidden");
+        let names: Vec<&str> = out["names"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n.as_str().unwrap())
+            .collect();
+        assert_eq!(jeffcott::ELEMENTS.to_vec(), names, "{what}: names");
+        for (e, boxes) in out["boxes"].as_array().unwrap().iter().enumerate() {
+            let found = jeffcott::element_boxes(&system, e, hidden);
+            let boxes = boxes.as_array().unwrap();
+            assert_eq!(found.len(), boxes.len(), "{what}: part {e}'s boxes");
+            for (b, wb) in found.iter().zip(boxes) {
+                assert_eq!(b.label, wb["label"].as_str().unwrap());
+                assert_eq!(b.unit, wb["unit"].as_str().unwrap());
+                assert_eq!(b.tip, wb["tip"].as_str().unwrap());
+                assert_eq!(b.decimals as u64, wb["decimals"].as_u64().unwrap());
+                close(
+                    &[b.value, b.scale, b.low, b.high],
+                    &[&wb["value"], &wb["scale"], &wb["low"], &wb["high"]].map(number),
+                    &format!("{what}: box"),
+                );
+            }
+        }
+        close(
+            &jeffcott::rest_hz(&system, 3).unwrap(),
+            &flat(&out["rest_hz"]),
+            &format!("{what}: rest Hz"),
+        );
+
+        let mut live = LiveRotor::new(system.clone(), 0.0).unwrap();
+        live.set_ramp(number(&inputs["ramp"]));
+        live.set_speed(trial.running_rpm());
+        let tap = inputs["tap"].as_u64().unwrap();
+        for i in 0..inputs["frames"].as_u64().unwrap() {
+            if i == tap {
+                live.tap();
+            }
+            live.advance(1.0 / 60.0).unwrap();
+        }
+        let back = number(&out["at"]);
+        close(&[live.t() - 0.5], &[back], &format!("{what}: when"));
+        for (key, at) in [("body", None), ("body_at", Some(back))] {
+            let b = jeffcott::body(&live, at);
+            let w = &out[key];
+            close(&b.q, &flat(&w["q"]), &format!("{what}: {key} q"));
+            close(
+                &[b.phase, b.peak, b.rpm],
+                &[&w["phase"], &w["peak"], &w["rpm"]].map(number),
+                &format!("{what}: {key}"),
+            );
+            for (tr, wt) in b.trails.iter().zip(w["trails"].as_array().unwrap()) {
+                let f: Vec<f64> = tr.iter().step_by(10).flat_map(|(x, y)| [*x, *y]).collect();
+                close(&f, &flat(wt), &format!("{what}: {key} trail"));
+            }
+        }
+        let fb: FreeBody = jeffcott::free_body(&live, None, None, hidden);
+        same_free_body(&fb, &out["free_body"], &format!("{what}: free body"));
+        let fb = jeffcott::free_body(&live, None, Some(back), hidden);
+        same_free_body(&fb, &out["free_body_at"], &format!("{what}: free body back"));
+        let top = trial.top();
+        for (key, station, direction, theory) in [
+            ("response", trial.station, trial.direction.as_str(), false),
+            ("response_theory", trial.station, trial.direction.as_str(), true),
+            ("response_a_y", 0, "y", false),
+        ] {
+            let r = jeffcott::response(&live, station, direction, top, theory).unwrap();
+            same_response(&r, &out[key], &format!("{what}: {key}"));
+        }
+        for (key, theory) in [("campbell", false), ("campbell_theory", true)] {
+            let cv = jeffcott::campbell(&live, top, theory).unwrap();
+            same_campbell(&cv, &out[key], &format!("{what}: {key}"));
+        }
+        close(
+            &jeffcott::criticals(live.system(), top).unwrap(),
+            &flat(&out["criticals"]),
+            &format!("{what}: criticals"),
+        );
+        let st = jeffcott::strip(&live, 5.0);
+        let w = &out["strip"];
+        assert_eq!(st.t.len() as u64, w["size"].as_u64().unwrap(), "{what}: strip rows");
+        for (f, key) in [(&st.t, "t"), (&st.x, "x"), (&st.y, "y"), (&st.rpm, "rpm")] {
+            close(&thin(f, 25), &flat(&w[key]), &format!("{what}: strip {key}"));
+        }
+        close(&st.edits, &flat(&w["edits"]), &format!("{what}: strip edits"));
+        assert_eq!(
+            jeffcott::readout(&live, hidden),
+            out["readout"].as_str().unwrap(),
+            "{what}: readout"
+        );
+    }
+
+    let first = system(&cases["edited"]["inputs"]["system"]);
+    let by = number(&cases["edited"]["inputs"]["by"]);
+    for (e, edits) in cases["edited"]["outputs"].as_array().unwrap().iter().enumerate() {
+        for (i, (b, w)) in jeffcott::element_boxes(&first, e, false)
+            .iter()
+            .zip(edits.as_array().unwrap())
+            .enumerate()
+        {
+            same_system(
+                &jeffcott::edited(&first, e, i, b.value * by),
+                w,
+                &format!("edited {e} {i}"),
+            );
+        }
+    }
+
+    for name in ["balance on the disk", "balance in two planes"] {
+        let (inputs, out) = (&cases[name]["inputs"], &cases[name]["outputs"]);
+        let trial = jeffcott_trial(&inputs["trial"]);
+        let trial_weights: Vec<c64> = inputs["trial_weights"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(complex)
+            .collect();
+        let mut live = LiveRotor::new(trial.system(), 0.0).unwrap();
+        live.set_ramp(trial.ramp);
+        live.set_speed(trial.running_rpm());
+        let mut log = jeffcott::new_log(trial.planes, live.system());
+        let planes: Vec<f64> = log.planes.iter().map(|z| z.unwrap_or(f64::NAN)).collect();
+        let kept: Vec<f64> = out["planes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|z| opt(z).map_or(f64::NAN, number))
+            .collect();
+        close(&planes, &kept, &format!("{name}: planes"));
+        let probes: Vec<Value> = log.probes.iter().map(|(s, d)| serde_json::json!([s, d])).collect();
+        assert_eq!(&Value::Array(probes), &out["probes"], "{name}: probes");
+        let steps = out["steps"].as_array().unwrap();
+        let mut k = 0;
+        let run = |live: &mut LiveRotor, frames: usize| {
+            for _ in 0..frames {
+                live.advance(1.0 / 60.0).unwrap();
+            }
+        };
+        let read = |live: &LiveRotor, log: &mut jeffcott::BalanceLog, k: &mut usize| {
+            let w = &steps[*k];
+            let what = format!("{name}: {}", w["step"].as_str().unwrap());
+            let got = log.measure(live);
+            assert_eq!(got.is_some(), w["read"].as_bool().unwrap(), "{what}: read");
+            close(&[live.t()], &[number(&w["t"])], &format!("{what}: t"));
+            let v = jeffcott::balancing(log);
+            let wv = &w["view"];
+            let rows = wv["rows"].as_array().unwrap();
+            assert_eq!(v.rows.len(), rows.len(), "{what}: rows");
+            for (r, wr) in v.rows.iter().zip(rows) {
+                for (f, key) in [
+                    (&r.label, "label"),
+                    (&r.weights, "weights"),
+                    (&r.rpm, "rpm"),
+                    (&r.readings, "readings"),
+                ] {
+                    assert_eq!(f, wr[key].as_str().unwrap(), "{what}: row {key}");
+                }
+            }
+            assert_eq!(v.influence, wv["influence"].as_str().unwrap(), "{what}: influence");
+            assert_eq!(v.correction, wv["correction"].as_str().unwrap(), "{what}: correction");
+            match (&v.add, opt(&wv["add"])) {
+                (None, None) => {}
+                (Some(a), Some(wa)) => {
+                    let kept: Vec<c64> = wa.as_array().unwrap().iter().map(complex).collect();
+                    let f: Vec<f64> = a.iter().flat_map(|c| [c.re, c.im]).collect();
+                    let k2: Vec<f64> = kept.iter().flat_map(|c| [c.re, c.im]).collect();
+                    close(&f, &k2, &format!("{what}: add"));
+                }
+                other => panic!("{what}: add {other:?}"),
+            }
+            *k += 1;
+        };
+        run(&mut live, 120);
+        read(&live, &mut log, &mut k);
+        run(&mut live, 300);
+        read(&live, &mut log, &mut k);
+        for (plane, w) in trial_weights.iter().enumerate() {
+            let s = jeffcott::stuck(live.system(), &log, plane, *w);
+            same_system(&s, &steps[k]["system"], &format!("{name}: stuck {plane}"));
+            k += 1;
+            live.set_system(s).unwrap();
+            run(&mut live, 90);
+            read(&live, &mut log, &mut k);
+        }
+        let add = log.correction().expect("the runs tell the planes apart");
+        let balanced = jeffcott::corrected(live.system(), &log, &add);
+        same_system(&balanced, &steps[k]["system"], &format!("{name}: corrected"));
+        k += 1;
+        live.set_system(balanced).unwrap();
+        run(&mut live, 90);
+        read(&live, &mut log, &mut k);
+        assert_eq!(k, steps.len(), "{name}: every step");
     }
 }

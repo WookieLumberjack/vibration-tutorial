@@ -517,9 +517,11 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   probes' phase and the 1X tracker (`rotor_sweep.py` without the staged runs: `rotor_sweep`), balancing's influence
   coefficients (`rotor_balance.py` without the steady measurement: `rotor_balance`), its time response
   (`rotor_simulator.py`: `rotor_simulator`, on the kernels' rub and film steps), the live rotor
-  (`view_models/live_rotor.py`, its sweeps and the rings' peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), Rotor stability's state, views and session
-  (`course/stability_trials.py`, `view_models/stability.py`, `stability_session.py`, and what it shares from
-  `view_models/jeffcott.py`: `jeffcott`), the asymmetric shaft's rotating frame (its state matrix, growth rate
+  (`view_models/live_rotor.py`, its sweeps and the rings' peaks: `live_rotor`) and its waterfall (`rotor_waterfall.py`), the Jeffcott
+  rotor page's state, views and practice problems (`course/jeffcott_trials.py`: `jeffcott_trials`,
+  `jeffcott_problems`; `view_models/jeffcott.py` with the page's balancing helpers: `jeffcott`), Rotor
+  stability's state, views and session (`course/stability_trials.py`, `view_models/stability.py`,
+  `stability_session.py`), the asymmetric shaft's rotating frame (its state matrix, growth rate
   and onset), and Pendulums' pendulum (`core/pendulum.py` without `swing`, the elliptic period or the period
   measured from a record, which only tests and notes use: `pendulum`, on `ode`, `core/ode.py`'s RK4 step and a
   Gauss–Kronrod `quad`) live pendulum (`view_models/live_pendulum.py`: `live_pendulum`), state, views and problems

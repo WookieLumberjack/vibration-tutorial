@@ -419,7 +419,7 @@ impl StabilityPage {
         let live = &self.session.live;
         let scrubbed = self.scrub.filter(|t| *t < live.t() - 1e-9);
         let body: Body = jeffcott::body(live, scrubbed);
-        let fb = jeffcott::free_body(live, Some(&mut self.arrows), scrubbed);
+        let fb = jeffcott::free_body(live, Some(&mut self.arrows), scrubbed, false);
         let t = scrubbed.unwrap_or(live.t());
         if !self.running
             || t - self.sizes_at >= TEXT_EVERY
