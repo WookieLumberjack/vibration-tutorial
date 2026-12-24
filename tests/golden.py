@@ -11970,7 +11970,7 @@ def live_planning() -> dict:
 
 
 def variability() -> dict:
-    """`core/variability.py` with the app's draws (`_AppRng`): the graded chain's scattered samples, its Monte Carlo
+    """`core/variability.py`, its draws the app's generator's (`core/xoshiro.py`): the graded chain's scattered samples, its Monte Carlo
     (frequencies, receptances, the 5–95 % band) and first-order spreads, for two scatters; rings tuned and mistuned
     (twelve blades, seven, two, a weak coupling): the pattern, K, the modes (a tuned ring's pairs turned to cosine and
     sine waves), participation numbers, the band, the sweep's grid, the engine-order response for orders 3 and 0, the
@@ -11983,54 +11983,50 @@ def variability() -> dict:
     )
     f = np.linspace(0.5, 8.0, 40)
     chains = {}
-    cv.np = _AppNumpy()  # type: ignore[assignment]
-    try:
-        for name, sc, seed in (
-            ("springs", cv.Scatter(), 1),
-            ("everything", cv.Scatter(mass=0.03, stiffness=0.08, damping=0.2), 7),
-        ):
-            draws = cv.samples(system, sc, 3, seed)
-            mc = cv.monte_carlo(system, sc, 25, f, 3, 1, seed)
-            low, high = mc.band()
-            chains[name] = {
-                "scatter": [sc.mass, sc.stiffness, sc.damping],
-                "seed": seed,
-                "samples": [[d.masses, d.stiffness, d.damping] for d in draws],
-                "freqs": mc.freqs,
-                "frf": mc.frf,
-                "nominal_freqs": mc.nominal_freqs,
-                "nominal_frf": mc.nominal_frf,
-                "band": [low, high],
-                "sigma": cv.sensitivity_sigma(system, sc),
-            }
-        rings = {}
-        for name, ring in (
-            ("tuned", cv.Ring()),
-            ("mistuned", cv.Ring(mistuning=0.02, seed=3)),
-            ("seven", cv.Ring(blades=7, coupling=0.1, mistuning=0.05, seed=2)),
-            ("two", cv.Ring(blades=2, mistuning=0.01)),
-            ("weak", cv.Ring(coupling=0.01, mistuning=0.03, seed=5)),
-        ):
-            d = ring.deltas()
-            hz, phi = cv.ring_modes(ring)
-            grid = cv.sweep_grid(ring, 30)
-            rings[name] = {
-                "ring": [ring.blades, ring.mass, ring.stiffness, ring.coupling, ring.zeta, ring.mistuning, ring.seed],
-                "deltas": d,
-                "K": ring.matrices(d)[2],
-                "hz": hz,
-                "phi": phi,
-                "participation": cv.participation(phi),
-                "band": list(cv.tuned_band(ring)),
-                "grid": grid,
-                "forced": {str(e): cv.forced(ring, e, grid) for e in (3, 0)},
-                "amplification": cv.amplification(ring, 3),
-                "whitehead": cv.whitehead(ring.blades),
-            }
-        levels = np.array([0.001, 0.01, 0.05])
-        mean, top = cv.amplification_curve(cv.Ring(), 3, levels, 4)
-    finally:
-        cv.np = np
+    for name, sc, seed in (
+        ("springs", cv.Scatter(), 1),
+        ("everything", cv.Scatter(mass=0.03, stiffness=0.08, damping=0.2), 7),
+    ):
+        draws = cv.samples(system, sc, 3, seed)
+        mc = cv.monte_carlo(system, sc, 25, f, 3, 1, seed)
+        low, high = mc.band()
+        chains[name] = {
+            "scatter": [sc.mass, sc.stiffness, sc.damping],
+            "seed": seed,
+            "samples": [[d.masses, d.stiffness, d.damping] for d in draws],
+            "freqs": mc.freqs,
+            "frf": mc.frf,
+            "nominal_freqs": mc.nominal_freqs,
+            "nominal_frf": mc.nominal_frf,
+            "band": [low, high],
+            "sigma": cv.sensitivity_sigma(system, sc),
+        }
+    rings = {}
+    for name, ring in (
+        ("tuned", cv.Ring()),
+        ("mistuned", cv.Ring(mistuning=0.02, seed=3)),
+        ("seven", cv.Ring(blades=7, coupling=0.1, mistuning=0.05, seed=2)),
+        ("two", cv.Ring(blades=2, mistuning=0.01)),
+        ("weak", cv.Ring(coupling=0.01, mistuning=0.03, seed=5)),
+    ):
+        d = ring.deltas()
+        hz, phi = cv.ring_modes(ring)
+        grid = cv.sweep_grid(ring, 30)
+        rings[name] = {
+            "ring": [ring.blades, ring.mass, ring.stiffness, ring.coupling, ring.zeta, ring.mistuning, ring.seed],
+            "deltas": d,
+            "K": ring.matrices(d)[2],
+            "hz": hz,
+            "phi": phi,
+            "participation": cv.participation(phi),
+            "band": list(cv.tuned_band(ring)),
+            "grid": grid,
+            "forced": {str(e): cv.forced(ring, e, grid) for e in (3, 0)},
+            "amplification": cv.amplification(ring, 3),
+            "whitehead": cv.whitehead(ring.blades),
+        }
+    levels = np.array([0.001, 0.01, 0.05])
+    mean, top = cv.amplification_curve(cv.Ring(), 3, levels, 4)
     return plain(
         {
             "chain": {"masses": system.masses, "springs": system.stiffness, "dampers": system.damping},
@@ -12051,12 +12047,8 @@ def live_ring() -> dict:
     from vib_tutorial.core import variability as cv
     from vib_tutorial.view_models import live_ring as lr
 
-    cv.np = _AppNumpy()  # type: ignore[assignment]
-    try:
-        ring = cv.Ring(blades=6, coupling=0.05, mistuning=0.02, seed=2)
-        live = lr.LiveRing(ring, lr.Drive(engine_order=2, freq=16.4, force=1.5))
-    finally:
-        cv.np = np
+    ring = cv.Ring(blades=6, coupling=0.05, mistuning=0.02, seed=2)
+    live = lr.LiveRing(ring, lr.Drive(engine_order=2, freq=16.4, force=1.5))
     steps = []
 
     def check(action: str) -> None:
@@ -12141,7 +12133,7 @@ def _ring_panels(run, s, curves: dict) -> dict:
 
 
 def variability_views() -> dict:
-    """`view_models/variability.py`'s panels, with the app's draws (`_AppRng`): the opening's ring and each ring trial
+    """`view_models/variability.py`'s panels: the opening's ring and each ring trial
     resolved and run 6 s from rest, every panel (the ring drawn now and scrubbed back, two blades' free bodies, the
     trace, the blades over the tuned ring's and the readout, three of the Ring modes tab's modes, the Forced tab); a
     blade's spring set by hand, another pattern rolled and a sweep started, each `configure`d as the ring runs; the
@@ -12150,63 +12142,56 @@ def variability_views() -> dict:
     import re
     from dataclasses import replace
 
-    from vib_tutorial.core import variability as cv
     from vib_tutorial.core.model import ChainSystem
     from vib_tutorial.course.variability_trials import OPENING, TRIALS
     from vib_tutorial.view_models import variability as v
 
     rings, scatters, curves = {}, {}, {}
-    cv.np = _AppNumpy()  # type: ignore[assignment]
-    v._curve.cache_clear()  # a curve drawn by NumPy in this process is the Python app's, not the port's
-    try:
-        for i, trial in enumerate((OPENING, *TRIALS)):
-            name = trial.name or "opening"
-            s = v.resolve(trial)
-            if (trial.tab == v.TAB_SCATTER and trial.chain() is not None) or i == 0:
-                system = trial.chain() or ChainSystem.uniform(4)
-                sc = v.scatter(s)
-                f, mc = v.chains(system, sc, s.count, v.frf_grid(system))
-                view = v.chains_view(system, sc, f, mc)
-                cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", view.table)
-                scatters[name] = {
-                    "chain": {"masses": system.masses, "springs": system.stiffness, "dampers": system.damping},
-                    "scatter": [s.mass, s.stiffness, s.damping],
-                    "count": s.count,
-                    "f": _every(view.nominal, 17),
-                    "low": _every(view.low, 17),
-                    "high": _every(view.high, 17),
-                    "samples": [_every(c, 17) for c in view.samples],
-                    "cells": cells,
-                    "peak": view.table.split("</table>")[1],
-                    "histograms": [
-                        {"steps": h.steps, "normal": _every(h.normal, 13), "role": h.role, "name": h.name}
-                        for h in view.histograms
-                    ],
-                    "span": view.span,
-                    "note": view.note,
-                }
-            if trial.tab == v.TAB_SCATTER and i > 0:
-                continue
-            run = v.live(s)
-            run.advance(6.0)
-            rings[name] = _ring_panels(run, s, curves)
-            if name == "Mistune one blade":
-                t = v.resolve(v.with_blade(s, 3, 4.0))
-                v.configure(run, t)
-                run.advance(2.0)
-                rings["a blade set by hand"] = _ring_panels(run, t, curves)
-                t = v.resolve(v.rolled(replace(t, mistuning=2.0)))
-                v.configure(run, t)
-                run.advance(1.5)
-                rings["rolled"] = _ring_panels(run, t, curves)
-            if i == 0:
-                t = v.resolve(replace(s, sweep=True))
-                v.configure(run, t)
-                run.advance(2.0)
-                rings["a sweep started"] = _ring_panels(run, t, curves)
-    finally:
-        cv.np = np
-        v._curve.cache_clear()
+    for i, trial in enumerate((OPENING, *TRIALS)):
+        name = trial.name or "opening"
+        s = v.resolve(trial)
+        if (trial.tab == v.TAB_SCATTER and trial.chain() is not None) or i == 0:
+            system = trial.chain() or ChainSystem.uniform(4)
+            sc = v.scatter(s)
+            f, mc = v.chains(system, sc, s.count, v.frf_grid(system))
+            view = v.chains_view(system, sc, f, mc)
+            cells = re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", view.table)
+            scatters[name] = {
+                "chain": {"masses": system.masses, "springs": system.stiffness, "dampers": system.damping},
+                "scatter": [s.mass, s.stiffness, s.damping],
+                "count": s.count,
+                "f": _every(view.nominal, 17),
+                "low": _every(view.low, 17),
+                "high": _every(view.high, 17),
+                "samples": [_every(c, 17) for c in view.samples],
+                "cells": cells,
+                "peak": view.table.split("</table>")[1],
+                "histograms": [
+                    {"steps": h.steps, "normal": _every(h.normal, 13), "role": h.role, "name": h.name}
+                    for h in view.histograms
+                ],
+                "span": view.span,
+                "note": view.note,
+            }
+        if trial.tab == v.TAB_SCATTER and i > 0:
+            continue
+        run = v.live(s)
+        run.advance(6.0)
+        rings[name] = _ring_panels(run, s, curves)
+        if name == "Mistune one blade":
+            t = v.resolve(v.with_blade(s, 3, 4.0))
+            v.configure(run, t)
+            run.advance(2.0)
+            rings["a blade set by hand"] = _ring_panels(run, t, curves)
+            t = v.resolve(v.rolled(replace(t, mistuning=2.0)))
+            v.configure(run, t)
+            run.advance(1.5)
+            rings["rolled"] = _ring_panels(run, t, curves)
+        if i == 0:
+            t = v.resolve(replace(s, sweep=True))
+            v.configure(run, t)
+            run.advance(2.0)
+            rings["a sweep started"] = _ring_panels(run, t, curves)
     return plain(
         {
             "rings": rings,
@@ -12322,16 +12307,11 @@ def planning_problems() -> dict:
 
 def variability_problems() -> dict:
     """Variability's practice problems (`course/variability_trials.PROBLEMS`), a ring's pattern drawn by the app's own
-    generator (`_AppRng`), as the port draws it."""
-    from vib_tutorial.core import variability as cv
+    generator (`core/xoshiro.py`), as the port draws it."""
     from vib_tutorial.course.variability_trials import PROBLEMS
     from vib_tutorial.view_models.variability import VariabilityState
 
-    cv.np = _AppNumpy()  # type: ignore[assignment]
-    try:
-        cases = _problems(PROBLEMS, lambda setup: VariabilityState("", "", **setup))
-    finally:
-        cv.np = np
+    cases = _problems(PROBLEMS, lambda setup: VariabilityState("", "", **setup))
     return {"about": "Variability's practice problems (course/variability_trials.PROBLEMS)", "cases": cases}
 
 

@@ -110,7 +110,7 @@ def test_the_pictures_and_tabs():
     mv = v.modes_view(live.ring, live.deltas, 1)
     assert mv.n == 12 and "the blades 1.4 % RMS apart" in mv.note
     fv = v.forced_view(live.ring, live.deltas, 3)
-    assert len(fv.blades) == 12 and fv.now.y[0] > fv.top.y.max() and fv.bound == pytest.approx(2.23, abs=0.005)
+    assert len(fv.blades) == 12 and fv.now.y[0] > fv.mean.y.max() and fv.bound == pytest.approx(2.23, abs=0.005)
     two = v.live(v.resolve(v.VariabilityState("", "", blades=2, engine_order=1)))
     run_to(two, 1.0)
     assert [a.name for a in v.free_body(two, 0).arrows] == ["spring", "coupling", "damper", "drive"]

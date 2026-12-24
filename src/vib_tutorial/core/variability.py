@@ -17,8 +17,9 @@ Working on it
 -------------
 The scatter is lognormal; the ring's mistuning pattern is seeded, its mean removed; the amplification curve is
 cached per ring. A tuned ring's pairs are turned to a cosine and a sine wave (`ring_modes`), so the shapes and their
-participation numbers are the same on every machine. The egui port's `native/models/src/variability.rs` mirrors this
-module (`tests/golden/variability.json`), its draws the app's own generator's.
+participation numbers are the same on every machine. The draws (the chains' scatter, the patterns) are the egui
+app's generator's (`xoshiro.Xoshiro`), not NumPy's, so the numbers the notes quote for a seed are the port's too; the
+egui port's `native/models/src/variability.rs` mirrors this module (`tests/golden/variability.json`).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from .modal import fix_signs, normal_modes
 from .modal import receptance as modal_receptance
 from .model import ChainSystem
 from .random_vibration import linear
+from .xoshiro import Xoshiro
 
 TWO_PI = 2.0 * math.pi
 
@@ -46,7 +48,7 @@ class Scatter:
     damping: float = 0.0
 
 
-def lognormal(rng: np.random.Generator, cov: float, size: int) -> np.ndarray:
+def lognormal(rng: Xoshiro, cov: float, size: int) -> np.ndarray:
     """Factors with mean 1 and the given coefficient of variation (lognormal)."""
     if cov <= 0:
         return np.ones(size)
@@ -55,7 +57,7 @@ def lognormal(rng: np.random.Generator, cov: float, size: int) -> np.ndarray:
 
 
 def samples(system: ChainSystem, scatter: Scatter, count: int, seed: int = 1) -> list[ChainSystem]:
-    rng = np.random.default_rng(seed)
+    rng = Xoshiro(seed)
     lin = linear(system)
     n = lin.n
     return [
@@ -127,7 +129,7 @@ class Ring:
         the tuned one)."""
         if self.mistuning <= 0:
             return np.zeros(self.blades)
-        d = np.random.default_rng(self.seed).normal(0.0, self.mistuning, self.blades)
+        d = Xoshiro(self.seed).normal(0.0, self.mistuning, self.blades)
         return d - d.mean()
 
     def matrices(self, deltas: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
