@@ -250,12 +250,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
         h.state_mut().practice().at(),
         Some(("rotor_builder_page", "section-inertia"))
     );
-    h.get_by_label("Next").click(); // Machinery diagnostics, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(
-        h.state_mut().practice().at(),
-        Some(("rotor_builder_page", "section-inertia"))
-    );
+    assert_eq!(h.state_mut().practice().at(), Some(("diagnostics_page", "mesh")));
+    h.get_by_label("Next").click(); // the Virtual modal test, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("diagnostics_page", "mesh")));
 }
 
 #[test]

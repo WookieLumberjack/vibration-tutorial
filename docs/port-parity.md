@@ -1377,3 +1377,51 @@ run's points on it, and the global matrix with the picked part's share tinted ma
   "Sweeping to the top speed…" and "Updating…"; the egui waits for its worker as a step ends.
 - **The orbit's axis**: pyqtgraph writes it in kµm once the orbit passes 1000 µm on its log axis; the egui keeps µm.
 - **The legends' keys** are dots, as on the other ported pages, not short lines.
+
+## Machinery diagnostics (`diagnostics_page`)
+
+Compared with `scripts/parity.py` on 2026-12-24. It covered the opening and four Things to try (Outer race defect; A
+cracked tooth; A run-up through a resonance; A cracked shaft run up), on all 4 tabs, in Light, and in Dark for the
+first two. Past the run bar's names listed under the Single oscillator, the texts match: the drawing's labels and
+reading, the readout, the run-up's, gear's and shaft's notes, every axis. The machine turning (the gears, the bearing
+magnified with its defect flashing, the shaft side on with its whirl magnified, a crack's tick, the probes), the
+accelerometer's record with each change marked, the frequency and order maps, the orders tracked against their steady
+curves, the spectrum with its band, the cepstrum, the envelope's spectrum with the defect's lines, the orbit, the 1X
+trend and the 1X, 2X and 3X against the speed match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| Machine: Speed, Pinion teeth, Gear fault, Bearing defect, Shaft fault, Noise; each changed as it runs, the motion carried on and the change marked | the same (`LiveMachine::set_speed`, `set_casing`, `set_shaft`) | ported |
+| Run-up: To, Over, Run up (from the speed now) | the same | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a touch) | the same | ported |
+| Speed (playback), the clock, Knock; a press on the casing knocks it | the same | ported |
+| The protection: the disk's whirl past 0.5 mm trips the run; Start runs it again from rest | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Run-up: the frequency and order maps (viridis, 50 dB below the peak, its color bar), the casing's mode and the speed now; 1X and 2X tracked against their steady curves | the same, the maps painted as images | ported |
+| Gear & bearing: Whole spectrum / Round the mesh / Cepstrum, the envelope's band from and to; the spectrum with the mesh's lines, its sidebands' dots and the band; the envelope's spectrum with the defect's lines | the same (`diagnostics_views::gear_bearing`) | ported |
+| Shaft: the probes' orbit, the 1X vector's polar trend, the 1X, 2X and 3X against the speed | the same (`diagnostics_views::shaft`) | ported |
+| The tab worked out again every 0.25 s as it runs (the maps every 0.5 s), at once after a change | the same | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened | the same | ported |
+| Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The color bar's ticks**: pyqtgraph's `ColorBarItem` ticks its axis −50 to 0 beside its label, which the check
+  doesn't read; the egui writes −50, 0 and "dB below the peak" beside its key, so they show as egui only.
+- **The numbers the noise moves**: the casing's noise and the defect's slips are random draws on both sides, so the
+  notes' kurtosis and the tracked peak differ in their second or third digit (3.4 or 3.5; 0.471 or 0.477 m/s²), and
+  the drawing's reading, the casing's acceleration at that instant, differs outright (−2.1 or −0.37 m/s²); with
+  the draws replayed, `tests/golden/diagnostics_views.json` holds them to 1e-9.
+- **An empty axis' prefix**: before a run-up, pyqtgraph writes the empty map's axis in mHz and the empty trend's in
+  mµm; the egui keeps Hz and µm.
+- **The legends' keys** are dots, as on the other ported pages, not short lines.

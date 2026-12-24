@@ -22,6 +22,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from ..core.diagnostics import BearingFault, GearFault
+from ..course.diagnostics_trials import BODY_TIP
 from ..course.style import colors
 from ..view_models.diagnostics import WHIRL, BodyView
 from ..view_models.live_machine import ShaftFault
@@ -40,16 +41,6 @@ DISK_H, DISK_W = 1.0, 0.18
 SWING = 0.4  # the side view's largest drawn whirl
 WHIRL_GAIN = SWING  # display units a WHIRL of whirl
 RING_GAP = 0.12
-
-TIP = (
-    "<p>Left, the gearbox end on: the pinion on the shaft drives the wheel; the accelerometer sits on top of the "
-    "casing. Beside the gears, the pinion's ball bearing, magnified: the balls roll round on their cage, and a "
-    "defect flashes as a ball strikes it (an outer race's stays at the bottom, in the load zone; an inner race's "
-    "turns with the shaft; a ball's rides round with the cage). <b>Press the casing</b> to knock it.</p>"
-    "<p>Right, the shaft side on between its bearings, the disk's whirl magnified; the two proximity probes at "
-    "the disk read it. A crack is the tick at midspan, opening as the shaft turns it to the bottom; a rub's ring "
-    "is drawn round the disk; a hot journal glows at bearing A.</p>"
-)
 
 
 def _circle(r: float, x: float = 0.0, y: float = 0.0, n: int = 73) -> tuple[np.ndarray, np.ndarray]:
@@ -72,7 +63,7 @@ class MachineView(pg.PlotWidget):
     def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
         super().__init__(parent)
         self.setAccessibleName("The machine, turning: press the casing to knock it")
-        self.setToolTip(TIP)
+        self.setToolTip(BODY_TIP)
         self.setMenuEnabled(False)
         self.setMouseEnabled(x=False, y=False)
         self.hideButtons()

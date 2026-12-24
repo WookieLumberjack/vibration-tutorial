@@ -494,9 +494,24 @@ def diagnostics_page() -> dict[str, Any]:
     from . import diagnostics_trials as dt
 
     return {
-        "about": "Machinery diagnostics' Things to try and practice problems' names (course/diagnostics_trials.py), "
+        "about": "Machinery diagnostics' Things to try, tips and practice problems' names (course/diagnostics_trials.py), "
         "for the port. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in dt.TRIALS],
+        "tips": dt.TIPS
+        | {
+            "trials": dt.TRIALS_TIP,
+            "reset": dt.RESET_TIP,
+            "body": dt.BODY_TIP,
+            "strip_plot": dt.STRIP_TIP,
+            "map_plot": dt.MAP_TIP,
+            "orders_plot": dt.ORDERS_TIP,
+            "spectrum_plot": dt.SPECTRUM_TIP,
+            "cepstrum_plot": dt.CEPSTRUM_TIP,
+            "envelope_plot": dt.ENVELOPE_TIP,
+            "orbit_plot": dt.ORBIT_TIP,
+            "trend_plot": dt.TREND_TIP,
+            "bode_plot": dt.BODE_TIP,
+        },
         "problems": [_problem(p) for p in dt.PROBLEMS],
     }
 
