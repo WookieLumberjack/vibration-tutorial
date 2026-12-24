@@ -357,7 +357,7 @@ class LiveModalTest(LiveRun):
         zf = foh.run(Phi, G0, G1, np.vstack([self._last_channels, channels]), self.zf)[1:]
         measured = zf @ self._fC.T
         k = self._step + np.arange(1, steps + 1)
-        t = k * self.h
+        t = self.t + np.arange(1, steps + 1) * self.h  # on from now: a live change can change h
         every = np.zeros((steps, n))
         every[:, list(self.sensors)] = acc
         self.record.extend(t, np.column_stack([u, measured[:, 0], z[:, :n], every]))

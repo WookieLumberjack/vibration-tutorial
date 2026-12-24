@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Virtual modal test**: a live change that lowers the sample rate (a heavier mass, a softer spring) no longer
+  jumps the clock and the time plots forward; time runs on from where it was.
 - **Torsional vibration**: the critical-margin problem no longer draws a mode at 50 Hz with a running speed of
   1500 rpm, which put the 2× critical on the running speed (a 0 % margin no answer could be marked right for).
   A drive train's order tracker skips an order at 0 Hz instead of raising an error.
