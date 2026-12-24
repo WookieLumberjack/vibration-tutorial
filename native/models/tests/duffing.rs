@@ -317,8 +317,17 @@ fn every_preset_runs_as_the_python() {
             while !sim.escaped && sim.t < 200.0 {
                 sim.advance(5.0);
             }
-            let want: Vec<bool> = w["escaped_in"].as_array().unwrap().iter().map(|b| b.as_bool().unwrap()).collect();
-            assert_eq!(vec![sim.escaped, 90.0 < sim.t && sim.t < 130.0], want, "{name}: escaped, and about when");
+            let want: Vec<bool> = w["escaped_in"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| b.as_bool().unwrap())
+                .collect();
+            assert_eq!(
+                vec![sim.escaped, 90.0 < sim.t && sim.t < 130.0],
+                want,
+                "{name}: escaped, and about when"
+            );
         }
     }
 }
