@@ -137,6 +137,7 @@ pub mod live_machine;
 pub mod live_mass;
 pub mod live_modal_test;
 pub mod live_mounts;
+pub mod live_oma;
 pub mod live_pendulum;
 pub mod live_random;
 pub mod live_rigid_body;
