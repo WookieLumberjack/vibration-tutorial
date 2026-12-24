@@ -13158,6 +13158,155 @@ def fatigue_problems() -> dict:
     return {"about": "Fatigue's practice problems (course/fatigue_trials.PROBLEMS)", "cases": cases}
 
 
+def radiation() -> dict:
+    """`core/radiation.py` on two plates (steel 3 mm, aluminium 6 mm): the critical frequency, wavenumbers, the
+    infinite plate's efficiency, Wallace's σ_mn for orders 1–4 by 1–3 at four frequencies, the low-frequency limit,
+    third octaves and their edges, Maidanik's σ and the radiation loss factor across f_c, the oblique and field
+    transmission (η 0.01 and 0.1) and the mass law; the half-wave transforms (their limits included), the plane wave's
+    modal forces at two angles, the incident power, a panel's radiated power for three velocity patterns at four
+    frequencies, and a pressure slice."""
+    import math
+
+    import numpy as np
+
+    from vib_tutorial.core import beams_plates as bp
+    from vib_tutorial.core import radiation as rad
+
+    plates = {
+        "steel": bp.Plate(0.6, 0.4, 0.003, bp.Material()),
+        "aluminium": bp.Plate(0.9, 0.7, 0.006, bp.Material(70e9, 0.33, 2700.0)),
+    }
+    freqs = [50.0, 400.0, 2000.0, 6000.0]
+    out: dict = {}
+    for name, plate in plates.items():
+        fc = rad.critical_frequency(plate)
+        sweep = [0.2 * fc, 0.45 * fc, 0.8 * fc, fc, 1.3 * fc, 4.0 * fc]
+        ms, ns = np.array([1, 2, 3, 4]), np.array([1, 2, 3])
+        mm, nn = np.meshgrid(np.arange(1, 6), np.arange(1, 5), indexing="ij")
+        mm, nn = mm.ravel(), nn.ravel()
+        patterns = {
+            "one": np.where((mm == 1) & (nn == 1), 1.0 + 0j, 0.0),
+            "two": np.where((mm == 2) & (nn == 1), 1.0 + 0j, 0.0) + np.where((mm == 3) & (nn == 2), 0.4j, 0.0),
+            "many": np.exp(1j * (0.7 * mm - 0.3 * nn)) / (mm * nn) ** 1.2,
+        }
+        out[name] = {
+            "fc": fc,
+            "kb": [float(rad.bending_wavenumber(plate, f)) for f in freqs],
+            "wave": [float(rad.wave_efficiency(f, fc)) for f in sweep],
+            "modal": {str(f): rad.modal_efficiency(plate, ms, ns, f) for f in freqs},
+            "low": [float(rad.low_frequency_efficiency(plate, 3, 1, f)) for f in freqs],
+            "sweep": sweep,
+            "maidanik": [float(rad.maidanik(plate, f)) for f in sweep],
+            "loss": [rad.radiation_loss_factor(plate, f) for f in sweep],
+            "oblique": [float(rad.oblique_transmission(plate, 0.01, f, np.array([0.4]))[0]) for f in sweep],
+            "tl": {str(eta): list(rad.transmission_loss(plate, eta, np.array(sweep))) for eta in (0.01, 0.1)},
+            "tl_normal": list(rad.transmission_loss(plate, 0.01, np.array(sweep), limit=math.radians(60))),
+            "mass_law": [float(rad.mass_law(plate, f)) for f in sweep],
+            "forces": {str(ang): rad.plane_wave_forces(plate, mm, nn, ang, 700.0) for ang in (0.0, 0.6)},
+            "incident": rad.incident_power(plate, 0.6),
+            "power": {k: [rad.radiated_power(plate, mm, nn, u, f) for f in freqs] for k, u in patterns.items()},
+            "slice": rad.pressure_slice(
+                plate,
+                mm,
+                nn,
+                patterns["many"],
+                900.0,
+                np.linspace(-0.1, plate.a + 0.1, 7),
+                np.array([0.02, 0.3]),
+                0.5 * plate.b,
+            ),
+        }
+    kap = np.array([-30.0, -2 * math.pi / 0.6, 0.0, 5.0, 3 * math.pi / 0.6, 40.0])
+    out["transform"] = {"kappa": kap, "x": rad.half_wave_transform(np.array([1, 2, 3]), 0.6, kap)}
+    out["octaves"] = list(rad.third_octaves(45.0, 5100.0))
+    lo, hi = rad.band_edges(np.array(out["octaves"]))
+    out["edges"] = [list(lo), list(hi)]
+    return plain(out)
+
+
+def live_acoustics() -> dict:
+    """`view_models/live_acoustics.py`: the mode counts, first modes and paces of four panels; the opening panel
+    shaken at 300 Hz in 2 ms frames until a point lands (when, the point, the probe's weights, the slice's axes and
+    every fourth value of it, the exact steady phasors); the loss factor changed as it runs (the same modes), then the
+    thickness (rebuilt, its momentum kept), the shape after each (every 37th value); then sound at 30° and 800 Hz on
+    the thicker panel until a point lands (its transmission loss), the recorder's points and keys at the end."""
+    import math
+    from dataclasses import replace
+
+    from vib_tutorial.view_models import live_acoustics as la
+
+    panels = [
+        la.Panel(),
+        la.Panel(0.9, 0.7, 0.006, "Aluminum", 0.02),
+        la.Panel(0.5, 0.5, 0.004, "Glass", 0.005),
+        la.Panel(1.2, 0.3, 0.001, "Steel", 0.01),
+    ]
+    out: dict = {
+        "panels": [
+            {"count": la.mode_count(p.plate), "first": la.first_mode(p), "pace": la.pace(p, la.Drive())} for p in panels
+        ]
+    }
+
+    def point(p) -> dict:
+        return {
+            "freq_hz": p.freq_hz,
+            "v2": p.v2,
+            "radiated": p.radiated,
+            "sigma": p.sigma,
+            "eta_rad": p.eta_rad,
+            "power_in": p.power_in,
+            "dissipated": p.dissipated,
+            "tl": None if math.isnan(p.tl) else p.tl,
+            "level": p.level,
+        }
+
+    def until_landed(run, most: float) -> float:
+        while not run.landed and run.t < most:
+            run.advance(0.002)
+        return run.t
+
+    run = la.LiveAcoustics()
+    out["opening"] = {"count": run.m.size, "m": run.m[:30], "n": run.n[:30], "norm": run.norm}
+    run.set_drive(replace(run.drive, freq_hz=300.0))
+    out["settle"] = run.settle_time()
+    out["shaker"] = {
+        "landed_at": until_landed(run, 3.0),
+        "point": point(run.recorder.points[-1]),
+        "weights": run.probe_weights()[::17],
+        "axes": [list(a) for a in run.slice_axes()],
+        "slice": run.slice(run.landed_phasors).ravel()[::4],
+        "steady": run.steady_phasors()[::13],
+        "phasors": run.landed_phasors[::13],
+    }
+    for _ in range(20):
+        run.advance(0.002)
+    run.set_panel(replace(run.panel, loss=0.03))
+    out["loss"] = {"t": run.t, "shape": run.shape().ravel()[::37], "landed": run.landed, "edits": list(run.edits)}
+    for _ in range(10):
+        run.advance(0.002)
+    run.set_panel(replace(run.panel, thickness=0.004))
+    out["thicker"] = {
+        "count": run.m.size,
+        "shape": run.shape().ravel()[::37],
+        "theta": run.theta(),
+        "edits": list(run.edits),
+    }
+    for _ in range(10):
+        run.advance(0.002)
+    out["thicker"]["later"] = run.shape().ravel()[::37]
+    run.set_drive(replace(run.drive, kind=la.Kind.SOUND, freq_hz=800.0, angle=30.0))
+    out["sound"] = {
+        "landed_at": until_landed(run, 3.0),
+        "point": point(run.recorder.points[-1]),
+        "mean": run.mean_shapes()[::17],
+        "points": len(run.recorder.points),
+        "current": len(run.recorder.current(run.key)),
+    }
+    run.reset()
+    out["reset"] = {"t": run.t, "points": len(run.recorder.points), "landed": run.landed}
+    return plain(out)
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -13291,6 +13440,8 @@ FIXTURES = {
     "live_fatigue": live_fatigue,
     "fatigue_views": fatigue_views,
     "fatigue_problems": fatigue_problems,
+    "radiation": radiation,
+    "live_acoustics": live_acoustics,
 }
 
 
