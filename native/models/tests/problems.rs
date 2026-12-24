@@ -618,6 +618,23 @@ fn acoustics_plain(t: &vib_models::acoustics_trials::AcousticsState) -> Value {
     })
 }
 
+fn duffing_plain(t: &vib_models::duffing_trials::DuffingState) -> Value {
+    use vib_models::duffing::Sweep;
+    let sweep = match t.sweep {
+        Sweep::Hold => "HOLD",
+        Sweep::Up => "UP",
+        Sweep::Down => "DOWN",
+        Sweep::UpDown => "UP_DOWN",
+        Sweep::DownUp => "DOWN_UP",
+    };
+    json!({
+        "name": t.name, "note": t.note, "mode": t.mode.text(), "mass": t.mass, "stiffness": t.stiffness,
+        "damping": t.damping, "cubic": t.cubic, "force": t.force, "pump": t.pump, "freq_hz": t.freq_hz,
+        "sweep": sweep, "pluck_mm": t.pluck_mm, "upper": t.upper, "theory": t.theory, "tab": t.tab,
+        "predict": Value::Null,
+    })
+}
+
 fn fatigue_plain(t: &vib_models::fatigue_trials::FatigueState) -> Value {
     json!({
         "name": t.name, "note": t.note, "level": t.level, "arm": t.arm, "payload": t.payload, "k_arm": t.k_arm,
@@ -885,6 +902,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         "acoustics_problems",
         acoustics_plain,
     );
+    asks_and_marks(
+        &vib_models::duffing_problems::PROBLEMS,
+        "duffing_problems",
+        duffing_plain,
+    );
 }
 
 #[test]
@@ -924,6 +946,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::quarter_car_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::fatigue_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::acoustics_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::duffing_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
