@@ -1074,6 +1074,81 @@ def bearings_model() -> dict:
     }
 
 
+def _bearing_live_scripts() -> dict:
+    """The Bearings page's live runs (frames of 1/60 s, or ("speed", rpm), ("hand", f), ("shake", f, hz),
+    ("system", s)): journal bearings holding two speeds (the locus) and pushed by hand, linearized films, magnets
+    shaken at two frequencies with a box changed between (the stiffness points go stale), magnets too weak
+    landing on their backup bearings, and plain springs pushed by hand."""
+    from dataclasses import replace
+
+    from vib_tutorial.core.magnetic_bearing import MagneticBearing
+    from vib_tutorial.core.rotor import RotorSystem
+    from vib_tutorial.course import bearings_trials as bt
+
+    journal = bt.BearingsTrial(preset=bt.JOURNAL).system()
+    m = bt.MAGNETIC_ROTOR
+    stiffer = m.with_(
+        bearing_a=replace(m.bearing_a, magnet=MagneticBearing(kp=5000.0)),
+        bearing_b=replace(m.bearing_b, magnet=MagneticBearing(kp=5000.0)),
+    )
+    weak = m.with_(
+        bearing_a=replace(m.bearing_a, magnet=MagneticBearing(kp=300.0)),
+        bearing_b=replace(m.bearing_b, magnet=MagneticBearing(kp=300.0)),
+    )
+    return {
+        "journal bearings: two held speeds, then the hand": (
+            journal,
+            500.0,
+            [170, ("speed", 1000.0), 160, ("hand", 3j), 15, ("hand", 0j), 30],
+        ),
+        "linearized films: a held speed": (journal.with_(nonlinear_films=False), 800.0, [200]),
+        "magnets: shaken at two frequencies, a box changed": (
+            m,
+            0.0,
+            [("shake", 2.0, 100.0), 60, ("shake", 2.0 + 1.0j, 300.0), 60, ("system", stiffer), 50],
+        ),
+        "magnets too weak: landed": (weak, 0.0, [5, ("hand", 2.0), 5, ("hand", 0j), 60]),
+        "plain springs: the hand": (RotorSystem(gravity=9.81), 600.0, [80, ("hand", 4.0 - 2.0j), 20, ("hand", 0j), 20]),
+    }
+
+
+def bearings_live() -> dict:
+    from vib_tutorial.view_models.live_bearing import LiveBearing
+
+    cases = {}
+    for name, (system, rpm, script) in _bearing_live_scripts().items():
+        live = LiveBearing(system, rpm)
+        for step in script:
+            if isinstance(step, int):
+                for _ in range(step):
+                    live.advance(1 / 60)
+            elif step[0] == "speed":
+                live.set_speed(step[1])
+            elif step[0] == "hand":
+                live.hand(step[1])
+            elif step[0] == "shake":
+                live.shake(step[1], step[2])
+            elif step[0] == "system":
+                live.set_system(step[1])
+        n = live.journal.size
+        steps = [s if isinstance(s, int) else [s[0], *(plain(x) for x in s[1:])] for s in script]
+        cases[name] = {
+            "inputs": {"system": plain(system), "rpm": rpm, "script": steps},
+            "outputs": {
+                "every": EVERY,
+                "t": plain(live.journal.t[:n:EVERY]),
+                "journal": plain(live.journal.y[:n:EVERY]),
+                "last": plain(live.journal.y[n - 1]),
+                "loci": plain(live.loci),
+                "stiffness": plain(live.stiffness),
+                "landed": live.landed,
+                "tripped": live.tripped,
+                "time": live.t,
+            },
+        }
+    return {"about": "The Bearings page's live rotor (view_models/live_bearing.py)", "cases": cases}
+
+
 def _jeffcott_live_scripts() -> dict:
     """The Jeffcott rotor page's runs: through the critical (the tracker's revolutions), the off-center disk tapped
     at speed and the overhung one at rest (the rings' peaks, the tilt's too), the long shaft with its mass (its
@@ -8653,6 +8728,7 @@ FIXTURES = {
     "jeffcott_views": jeffcott_views,
     "jeffcott_problems": jeffcott_problems,
     "bearings_model": bearings_model,
+    "bearings_live": bearings_live,
     "stability": stability,
     "text": text,
     "sdof_problems": sdof_problems,

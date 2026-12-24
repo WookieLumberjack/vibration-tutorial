@@ -1696,3 +1696,96 @@ fn the_bearings_presets_are_the_pythons() {
         same_system(&p.system, &w["system"], p.name);
     }
 }
+
+#[test]
+fn the_bearings_live_runs_are_the_pythons() {
+    use vib_models::live_bearing::LiveBearing;
+    let cases = fixture("bearings_live")["cases"].as_object().unwrap().clone();
+    assert_eq!(cases.len(), 5);
+    for (name, c) in cases {
+        let (inputs, out) = (&c["inputs"], &c["outputs"]);
+        let mut live = LiveBearing::new(system(&inputs["system"]), number(&inputs["rpm"])).unwrap();
+        for step in inputs["script"].as_array().unwrap() {
+            if let Some(frames) = step.as_u64() {
+                for _ in 0..frames {
+                    live.advance(1.0 / 60.0).unwrap();
+                }
+                continue;
+            }
+            match step[0].as_str().unwrap() {
+                "speed" => live.set_speed(number(&step[1])),
+                "hand" => live.hand(if step[1].is_object() {
+                    complex(&step[1])
+                } else {
+                    c64::new(number(&step[1]), 0.0)
+                }),
+                "shake" => live.shake(
+                    if step[1].is_object() {
+                        complex(&step[1])
+                    } else {
+                        c64::new(number(&step[1]), 0.0)
+                    },
+                    number(&step[2]),
+                ),
+                "system" => live.set_system(system(&step[1])).unwrap(),
+                other => panic!("{other}"),
+            }
+        }
+        let what = |k: &str| format!("{name}: {k}");
+        let every = number(&out["every"]) as usize;
+        let j = &live.watch.journal;
+        assert_eq!(live.watch.landed, out["landed"].as_bool().unwrap(), "{name}: landed");
+        assert_eq!(live.live.tripped, out["tripped"].as_bool().unwrap(), "{name}: tripped");
+        close(&[live.t()], &[number(&out["time"])], &what("t"));
+        let t: Vec<f64> = j.t.iter().step_by(every).copied().collect();
+        close(&t, &flat(&out["t"]), &what("the journal's t"));
+        let rows: Vec<f64> = j.rows.iter().step_by(every).flatten().copied().collect();
+        let want = flat(&out["journal"]);
+        // each pair of columns (x and y) to its own scale: places (µm), velocities, forces and currents (a y left
+        // at round-off by a push along x is held to x's). A velocity is np.gradient of the places, a step's change
+        // in them about 1e-3 of their size, so their round-off comes through a thousandfold: the velocities, and
+        // the film's force on them, are held to 1e-4 of their scale.
+        let column = |v: &[f64], c: usize| -> Vec<f64> { v.iter().skip(c).step_by(8).copied().collect() };
+        for c in 0..8 {
+            let (f, w) = (column(&rows, c), column(&want, c));
+            let label = what(&format!(
+                "the journal's {}",
+                vib_models::live_bearing::JOURNAL_COLUMNS[c]
+            ));
+            let pair = c - c % 2;
+            let scale = [pair, pair + 1]
+                .iter()
+                .flat_map(|&p| column(&want, p))
+                .fold(0.0_f64, |m, v| m.max(v.abs()));
+            close_to(&f, &w, if (2..6).contains(&c) { 100.0 * scale } else { scale }, &label);
+        }
+        let (last, want_last) = (j.rows.last().unwrap(), flat(&out["last"]));
+        for (k, label) in [(0, "place"), (2, "rates"), (4, "push"), (6, "currents")] {
+            let scale = want_last[k].abs().max(want_last[k + 1].abs()) * if k == 2 || k == 4 { 100.0 } else { 1.0 };
+            close_to(
+                &last[k..k + 2],
+                &want_last[k..k + 2],
+                scale,
+                &what(&format!("its last {label}")),
+            );
+        }
+        let loci = out["loci"].as_array().unwrap();
+        assert_eq!(live.watch.loci.len(), loci.len(), "{name}: loci");
+        for (p, w) in live.watch.loci.iter().zip(loci) {
+            close(
+                &[p.rpm, p.x, p.y],
+                &[number(&w["rpm"]), number(&w["x"]), number(&w["y"])],
+                &what("a locus point"),
+            );
+            assert_eq!(p.stale, w["stale"].as_bool().unwrap(), "{name}");
+        }
+        let stiff = out["stiffness"].as_array().unwrap();
+        assert_eq!(live.watch.stiffness.len(), stiff.len(), "{name}: stiffness points");
+        for (p, w) in live.watch.stiffness.iter().zip(stiff) {
+            close(&[p.hz], &[number(&w["hz"])], &what("f"));
+            close(&[p.k], &[number(&w["k"])], &what("k"));
+            close(&[p.c], &[number(&w["c"])], &what("c"));
+            assert_eq!(p.stale, w["stale"].as_bool().unwrap(), "{name}");
+        }
+    }
+}

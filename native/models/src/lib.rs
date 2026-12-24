@@ -11,7 +11,7 @@
 //! rotors: the Jeffcott rotor with a massless shaft (`rotor_system`, its oil films `fluid_bearing`, its magnets
 //! `magnetic_bearing`), its whirl
 //! modes, Campbell diagram, onset and presets (`rotor_modes`), its time response (`rotor_simulator`), the live
-//! rotor (`live_rotor`, its spectra `rotor_waterfall`), the Jeffcott page's state, views and practice problems
+//! rotor (`live_rotor`, its spectra `rotor_waterfall`; the Bearings page's at journal A, `live_bearing`), the Jeffcott page's state, views and practice problems
 //! (`jeffcott_trials`, `jeffcott`, `jeffcott_problems`), Rotor stability's state, views and session
 //! (`stability_trials`, `stability`, `stability_session`, on the Jeffcott page's body and free-body diagram) and the asymmetric shaft's rotating frame (`rotor`); and Pendulums' pendulum (`pendulum`, on `ode`'s
 //! RK4 step and quadrature) live pendulum (`live_pendulum`), state (`pendulum_trials`), views (`pendulum_views`) and practice problems
@@ -110,6 +110,7 @@ pub mod jeffcott;
 pub mod jeffcott_problems;
 pub mod jeffcott_trials;
 pub mod live_bases;
+pub mod live_bearing;
 pub mod live_continuum;
 pub mod live_disc_block;
 pub mod live_double_pendulum;

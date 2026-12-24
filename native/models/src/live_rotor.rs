@@ -121,15 +121,25 @@ struct Ring {
     phase: Vec<f64>,
 }
 
-/// The rows kept, oldest first, the oldest half dropped when full (`SampleBuffer`).
-#[derive(Debug, Clone, Default)]
-pub struct RotorRecord {
+/// The rows kept, oldest first, the oldest half dropped when full (`SampleBuffer`); a row the live rotor's
+/// `COLUMNS` unless another is given.
+#[derive(Debug, Clone)]
+pub struct RotorRecord<R = Row> {
     pub t: Vec<f64>,
-    pub rows: Vec<Row>,
+    pub rows: Vec<R>,
 }
 
-impl RotorRecord {
-    fn extend(&mut self, t: &[f64], rows: &[Row]) {
+impl<R> Default for RotorRecord<R> {
+    fn default() -> Self {
+        Self {
+            t: Vec::new(),
+            rows: Vec::new(),
+        }
+    }
+}
+
+impl<R: Copy> RotorRecord<R> {
+    pub fn extend(&mut self, t: &[f64], rows: &[R]) {
         let k = t.len().min(CAPACITY);
         if self.t.len() + k > CAPACITY {
             let keep = self.t.len().min(CAPACITY / 2).min(CAPACITY - k);
@@ -147,6 +157,18 @@ impl RotorRecord {
             .last()
             .map_or(0, |end| self.t.partition_point(|t| *t < end - seconds))
     }
+}
+
+/// The steps to keep: the first at or after each multiple of `RECORD_DT` from `next` on, `next` moved past them.
+pub fn record_rows(t: &[f64], next: &mut f64) -> Vec<usize> {
+    let slot: Vec<f64> = t.iter().map(|v| (v / RECORD_DT).floor()).collect();
+    let keep: Vec<usize> = (0..t.len())
+        .filter(|&i| slot[i] >= *next / RECORD_DT - 1e-9 && (i == 0 || slot[i] - slot[i - 1] > 0.0))
+        .collect();
+    if let Some(&last) = keep.last() {
+        *next = (slot[last] + 1.0) * RECORD_DT;
+    }
+    keep
 }
 
 /// The rotor stepped live (`LiveRotor`).
@@ -354,6 +376,16 @@ impl LiveRotor {
 
     /// Step on by `duration` s (looping over the simulator's cap); the steps taken. Tripped, nothing.
     pub fn advance(&mut self, duration: f64) -> Result<usize> {
+        self.advance_with(duration, |_, _| Ok(()))
+    }
+
+    /// `advance`, `after` given each batch of samples once the rotor has taken it (what a page built on the live
+    /// rotor adds to `_take`; it may trip the run).
+    pub fn advance_with(
+        &mut self,
+        duration: f64,
+        mut after: impl FnMut(&mut Self, &RotorSamples) -> Result<()>,
+    ) -> Result<usize> {
         let end = self.t() + duration;
         let mut steps = 0;
         while self.t() < end - 1e-12 && !self.tripped {
@@ -363,6 +395,7 @@ impl LiveRotor {
             }
             steps += s.t.len();
             self.take(&s)?;
+            after(self, &s)?;
         }
         Ok(steps)
     }
@@ -475,14 +508,7 @@ impl LiveRotor {
 
     /// The steps to keep: the first at or after each multiple of RECORD_DT.
     fn rows(&mut self, t: &[f64]) -> Vec<usize> {
-        let slot: Vec<f64> = t.iter().map(|v| (v / RECORD_DT).floor()).collect();
-        let keep: Vec<usize> = (0..t.len())
-            .filter(|&i| slot[i] >= self.next_row / RECORD_DT - 1e-9 && (i == 0 || slot[i] - slot[i - 1] > 0.0))
-            .collect();
-        if let Some(&last) = keep.last() {
-            self.next_row = (slot[last] + 1.0) * RECORD_DT;
-        }
-        keep
+        record_rows(t, &mut self.next_row)
     }
 
     fn table(&mut self, s: &RotorSamples, k: &[usize], xy: &[[f64; 8]]) -> Vec<Row> {
