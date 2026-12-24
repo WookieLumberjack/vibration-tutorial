@@ -767,7 +767,7 @@ fn common(
 }
 
 /// Each pole's stability against the order below's (`prev`, None at the first), and its run of them.
-fn classify(lam: &[c64], prev: Option<&Vec<c64>>, prev_runs: Option<&Vec<usize>>) -> (Vec<Stability>, Vec<usize>) {
+pub fn classify(lam: &[c64], prev: Option<&Vec<c64>>, prev_runs: Option<&Vec<usize>>) -> (Vec<Stability>, Vec<usize>) {
     let mut status = Vec::new();
     let mut runs = vec![0; lam.len()];
     for (i, l) in lam.iter().enumerate() {
