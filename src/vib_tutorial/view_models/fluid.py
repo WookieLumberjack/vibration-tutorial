@@ -152,6 +152,11 @@ def hz(f: float) -> str:
     return fmt(f, "Hz", smallest="")
 
 
+def mass(kg: float) -> str:
+    """A mass in kg, or g under 1 kg (never "mkg")."""
+    return fmt(1000 * kg, "g")
+
+
 def fluid_name(fluid: float) -> str:
     return "air" if fluid == AIR else "water" if fluid == WATER else f"a fluid of {sig(fluid)} kg/m³"
 
@@ -230,7 +235,7 @@ def added_view(state: FluidTrial, points: list[AddedPoint]) -> AddedView:
         where = "open " + fluid_name(q.fluid) if math.isinf(q.gap_ratio) else f"R<sub>o</sub>/R = {sig(q.gap_ratio)}"
         note = (
             f"Last: in {where}, it rang at {hz(q.natural_hz)}, {sig(q.frequency_ratio, 4)} of its "
-            f"{hz(q.dry_hz)} in vacuum: m<sub>a</sub> = k/ω² − m = {fmt(q.added, 'kg')} a meter, "
+            f"{hz(q.dry_hz)} in vacuum: m<sub>a</sub> = k/ω² − m = {mass(q.added)} a meter, "
             f"C<sub>a</sub> = {sig(q.coefficient, 4)}."
         )
     return AddedView(
@@ -382,8 +387,8 @@ def readout(
         if isinstance(last, AddedPoint):
             return head + (
                 f"It rang at {hz(last.natural_hz)}: m + m<sub>a</sub> = k/ω² = "
-                f"{fmt(last.added + state.density * math.pi * RADIUS**2, 'kg')} a meter, so m<sub>a</sub> = "
-                f"{fmt(last.added, 'kg')}, C<sub>a</sub> = {sig(last.coefficient, 4)}."
+                f"{mass(last.added + state.density * math.pi * RADIUS**2)} a meter, so m<sub>a</sub> = "
+                f"{mass(last.added)}, C<sub>a</sub> = {sig(last.coefficient, 4)}."
             )
         return head + ("Ringing: its point lands after four swings." if moving else "At rest: pluck it.")
     if state.body == TANK_HELD:
