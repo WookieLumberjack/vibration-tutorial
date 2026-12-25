@@ -5,7 +5,6 @@ side runs on a real display."""
 
 from __future__ import annotations
 
-import ast
 import importlib
 import sys
 from pathlib import Path
@@ -17,14 +16,8 @@ frame_report = importlib.import_module("frame_report")
 
 
 def _mac_labels() -> set[str]:
-    """`mac_timings.SCENARIOS`' labels, from its source (each a literal, or an f-string over the laws)."""
-    labels = set()
-    for node in ast.walk(ast.parse((SCRIPTS / "mac_timings.py").read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Scenario" and node.args:
-            first = node.args[0]
-            if isinstance(first, ast.Constant):
-                labels.add(first.value)
-    return labels
+    """`mac_timings.SCENARIOS`' labels (the module builds no Qt until its main runs)."""
+    return {s.label for s in egui_timings.mac_timings.SCENARIOS}
 
 
 def test_every_scenario_is_a_mac_timings_scenario():
@@ -65,3 +58,58 @@ def test_the_log_is_cut_by_its_marks_and_summarized(tmp_path):
         "| Rotor stability: partial rub | 62.5 | 3.0 / 4.8 | 1.0 / 1.9 | 1.2 / 1.6 | 2.0 / 3.8 | 0% | 0.75× of 1× |"
     )
     assert rows[3].startswith("| Rotor stability: full rub | 0 frames")
+
+
+compare_timings = importlib.import_module("compare_timings")
+
+PYTHON_REPORT = """## Frame timings
+
+Linux, x86_64, Python 3.12; screen 1600×1000 @1x
+
+| Scenario | What it measures | fps | Work | Step | Draw | Paint | Late | Sim speed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Rotor stability: partial rub | the rub | 59.4 | 5.7 / 8.1 | 2.0 / 3.0 | 1.0 / 2.0 | 3.6 / 5.6 | 0% | 1.00× of 1× |
+| Substructuring: a step at the tip | both chains | 58.0 | 6.0 / 7.0 | | | 4.0 / 5.0 | 1% | 0.01× |
+
+### Packaged start-up
+
+| Run | To first window (s) | Since Python start (s) | MainWindow built (s) |
+| --- | --- | --- | --- |
+| cold | 4.10 | 3.90 | 2.50 |
+"""
+
+EGUI_REPORT = """## Frame timings, the egui app
+
+Linux, x86_64; window 1440×900
+
+| Scenario | fps | Work | Step | Draw | Paint | Late | Sim speed |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rotor stability: partial rub | 60.0 | 1.6 / 2.0 | 0.9 / 1.2 | 0.6 / 0.7 | 1.5 / 1.8 | 0% | 1.00× of 1× |
+
+### Start-up
+
+| Run | To first window (s) | Since the process began (s) |
+| --- | --- | --- |
+| cold | 0.30 | 0.25 |
+"""
+
+
+def test_the_reports_are_put_side_by_side_by_label():
+    python = compare_timings.parse_table(PYTHON_REPORT)
+    egui = compare_timings.parse_table(EGUI_REPORT)
+    assert list(python) == ["Rotor stability: partial rub", "Substructuring: a step at the tip"]
+    assert python["Rotor stability: partial rub"]["Paint"] == "3.6 / 5.6"
+    rows = compare_timings.side_by_side(python, egui)
+    assert rows[2] == (
+        "| Rotor stability: partial rub | 59.4 | 60.0 | 5.7 / 8.1 | 1.6 / 2.0 | 3.6 / 5.6 | 1.5 / 1.8 | 0% | 0% "
+        "| 1.00× of 1× | 1.00× of 1× |"
+    )
+    assert rows[3] == (
+        "| Substructuring: a step at the tip | 58.0 | — | 6.0 / 7.0 | — | 4.0 / 5.0 | — | 1% | — | 0.01× | — |"
+    )
+
+
+def test_the_start_up_sections_are_found():
+    assert compare_timings.section(EGUI_REPORT, "### Start-up")[-1] == "| cold | 0.30 | 0.25 |"
+    assert compare_timings.section(PYTHON_REPORT, "### Packaged start-up")[-1] == "| cold | 4.10 | 3.90 | 2.50 |"
+    assert compare_timings.section(EGUI_REPORT, "### Packaged start-up") == []

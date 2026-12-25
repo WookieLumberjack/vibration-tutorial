@@ -9,7 +9,7 @@ use vib_app::data;
 use vib_app::look;
 use vib_app::page;
 use vib_app::shell::Shell;
-use vib_app::timing::{self, FrameLog, MARK, Scenarios};
+use vib_app::timing::{self, FrameLog, MARK, Scenarios, Startup};
 
 fn scenarios_file() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/egui_timing_scenarios.json")
@@ -112,5 +112,23 @@ fn the_shell_runs_the_scenarios_through_and_closes() {
         }
     }
     assert!(!log.contains("failed "), "a scenario failed to set up:\n{log}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_start_up_is_written_once_the_first_frame_is_painted() {
+    let dir = std::env::temp_dir().join(format!("vib-startup-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("startup.json");
+    let mut startup = Startup::new(path.clone(), std::time::Instant::now(), Some(0.0));
+    assert!(!startup.frame(), "the first update isn't painted yet");
+    assert!(!path.exists());
+    assert!(startup.frame());
+    let written: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(written["window"].as_f64().unwrap() >= 0.0);
+    assert!(
+        written["launch"].as_f64().unwrap() > 1e9,
+        "since the Unix epoch, as launched at 0"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

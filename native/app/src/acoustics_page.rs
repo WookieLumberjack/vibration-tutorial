@@ -420,7 +420,7 @@ impl AcousticsPage {
     }
 
     fn advance(&mut self, duration: f64) {
-        self.live.advance(duration * pace(&self.live.panel, &self.live.drive));
+        crate::timing::stepping(|| self.live.advance(duration * pace(&self.live.panel, &self.live.drive)));
         self.page_t += duration;
     }
 
@@ -1177,6 +1177,18 @@ impl Page for AcousticsPage {
 
     fn step(&mut self, seconds: f64) {
         self.run_for(seconds);
+    }
+
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.page_t, self.state.speed))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
+            return false;
+        };
+        self.state.speed = SPEEDS[i];
+        true
     }
 
     fn frame(&mut self, dt: f64) {

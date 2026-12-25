@@ -1344,6 +1344,18 @@ impl Page for BasesPage {
         self.run_for(seconds);
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.t(), SPEEDS[self.speed]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
+            return false;
+        };
+        self.speed = i;
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.running {
             return;
@@ -1351,7 +1363,7 @@ impl Page for BasesPage {
         let wanted = dt * SPEEDS[self.speed];
         let duration = wanted.min(self.budget.allows(wanted));
         let (began, before) = (Instant::now(), self.t());
-        self.live.advance(duration);
+        crate::timing::stepping(|| self.live.advance(duration));
         let ran = self.t() - before;
         if ran > 0.0 {
             self.budget.spent(began.elapsed().as_secs_f64(), ran);

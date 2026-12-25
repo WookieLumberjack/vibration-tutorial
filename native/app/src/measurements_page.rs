@@ -2577,6 +2577,18 @@ impl Page for MeasurementsPage {
         self.settle();
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.run_t(), PLAYBACK[self.state.playback.min(PLAYBACK.len() - 1)]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&PLAYBACK, speed) else {
+            return false;
+        };
+        self.state.playback = i;
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.running {
             return;
@@ -2584,7 +2596,7 @@ impl Page for MeasurementsPage {
         let wanted = dt * PLAYBACK[self.state.playback.min(PLAYBACK.len() - 1)];
         let duration = wanted.min(self.budget.allows(wanted));
         let (began, before) = (Instant::now(), self.run_t());
-        self.advance(duration);
+        crate::timing::stepping(|| self.advance(duration));
         let ran = self.run_t() - before;
         if ran > 0.0 {
             self.budget.spent(began.elapsed().as_secs_f64(), ran);
