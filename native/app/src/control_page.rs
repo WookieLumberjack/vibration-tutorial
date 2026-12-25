@@ -890,7 +890,6 @@ impl ControlPage {
             absorber: d.absorber,
             limited: d.saturated,
             fill: paint("strong"),
-            edge: paint("background"),
             off: paint("grey"),
             background: paint("background"),
         });

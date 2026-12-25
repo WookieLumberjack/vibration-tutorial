@@ -112,8 +112,8 @@ pub struct SensorSpots {
 }
 
 /// A feedback loop's spots, with `loop_spots`: the sensor's mass, the actuator's, the absorber's displacement (m;
-/// None if none hangs) and whether the actuator is pushing its limit; filled in `sensor` and `force` edged in `edge`,
-/// the rest hollow in `off`, the absorber in `structure` on `background`.
+/// None if none hangs) and whether the actuator is pushing its limit; the sensor's filled in `fill`, the actuator's in
+/// the force's, each edged in `background`, the rest hollow in `off`, the absorber in `structure` on `background`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoopSpots {
     pub sensor: usize,
@@ -121,7 +121,6 @@ pub struct LoopSpots {
     pub absorber: Option<f64>,
     pub limited: bool,
     pub fill: Color32,
-    pub edge: Color32,
     pub off: Color32,
     pub background: Color32,
 }
