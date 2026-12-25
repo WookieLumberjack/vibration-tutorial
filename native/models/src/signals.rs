@@ -304,11 +304,18 @@ pub fn anti_alias(fs: f64, poles: usize, ratio: f64) -> (Mat, Vec<f64>, Vec<f64>
 /// rms of what's left: (c, rest). A fit, not a Fourier sum, so the samples needn't make whole turns.
 pub fn phasor(t: &[f64], y: &[f64], freq_hz: f64) -> (c64, f64) {
     let w = TWO_PI * freq_hz;
-    let basis = |t: f64| [(w * t).cos(), (w * t).sin(), 1.0];
+    let phase: Vec<f64> = t.iter().map(|t| w * t).collect();
+    phasor_on(&phase, y)
+}
+
+/// `phasor` against a drive's own phase φ at each sample rather than the time: y ≈ Re(c e^(iφ)) + a constant, c
+/// referred to the drive (a live model's, carried step to step; `core/signals.phasors_on` for one signal).
+pub fn phasor_on(phase: &[f64], y: &[f64]) -> (c64, f64) {
+    let basis = |p: f64| [p.cos(), p.sin(), 1.0];
     // The normal equations, BᵀB a = Bᵀy, solved by Gaussian elimination with partial pivoting.
     let mut m = [[0.0; 4]; 3];
-    for (&ti, &yi) in t.iter().zip(y) {
-        let b = basis(ti);
+    for (&pi, &yi) in phase.iter().zip(y) {
+        let b = basis(pi);
         for i in 0..3 {
             for j in 0..3 {
                 m[i][j] += b[i] * b[j];
@@ -317,19 +324,19 @@ pub fn phasor(t: &[f64], y: &[f64], freq_hz: f64) -> (c64, f64) {
         }
     }
     let coef = solve3(m);
-    let rest = if t.is_empty() {
+    let rest = if phase.is_empty() {
         0.0
     } else {
-        let sq: f64 = t
+        let sq: f64 = phase
             .iter()
             .zip(y)
-            .map(|(&ti, &yi)| {
-                let b = basis(ti);
+            .map(|(&pi, &yi)| {
+                let b = basis(pi);
                 let r = yi - (coef[0] * b[0] + coef[1] * b[1] + coef[2] * b[2]);
                 r * r
             })
             .sum();
-        (sq / t.len() as f64).sqrt()
+        (sq / phase.len() as f64).sqrt()
     };
     (c64::new(coef[0], -coef[1]), rest)
 }
