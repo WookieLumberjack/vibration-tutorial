@@ -183,3 +183,67 @@ fn every_pages_goals_and_what_it_builds_on_are_there() {
         }
     }
 }
+
+#[test]
+fn the_trials_tried_carry_to_the_next_run() {
+    let path = folder("tried").join(FILE);
+    let mut h = harness(Settings::at(path.clone()));
+    let page = h.state().current().clone();
+    let goal = page.goals[0].clone();
+    h.get_by_label("Try it").click(); // the strip's: as if picked in Things to try
+    h.step();
+    h.step();
+    assert!(h.state().trial_tried(&page.attr, goal.trial - 1));
+    assert_eq!(
+        read(&path).tried[&page.attr],
+        [goal.trial].into(),
+        "kept by its number from 1"
+    );
+    drop(h);
+
+    let mut h = harness(Settings::at(path));
+    assert!(
+        h.state().trial_tried(&page.attr, goal.trial - 1),
+        "known before the page is built"
+    );
+    let tried = h.state_mut().page_mut().trial_box().map(|b| b.tried.clone());
+    assert_eq!(
+        tried,
+        Some([goal.trial - 1].into()),
+        "and put back in its Things to try"
+    );
+}
+
+#[test]
+fn a_page_is_ticked_once_every_goal_is_met() {
+    let h = harness(Settings::none());
+    let page = h.state().order()[2].clone();
+    drop(h);
+    let all = |skip_last: bool| {
+        let goals = &page.goals[..page.goals.len() - usize::from(skip_last)];
+        Saved {
+            seen: [page.attr.clone()].into(),
+            tried: [(page.attr.clone(), goals.iter().map(|g| g.trial).collect())].into(),
+            solved: [(
+                page.attr.clone(),
+                page.goals.iter().map(|g| g.problem.clone()).collect(),
+            )]
+            .into(),
+            ..Saved::default()
+        }
+    };
+    for (skip_last, ticked) in [(true, false), (false, true)] {
+        let path = folder(&format!("tick-{skip_last}")).join(FILE);
+        std::fs::write(&path, serde_json::to_string(&all(skip_last)).unwrap()).unwrap();
+        let mut h = harness(Settings::at(path));
+        h.state_mut().show(&page.attr);
+        h.run();
+        assert_eq!(
+            h.state().page_done(2),
+            ticked,
+            "every goal's trial tried and problem solved"
+        );
+        let label = format!("✓ {}", page.title);
+        assert_eq!(h.query_by_label(&label).is_some(), ticked, "{label} in the course list");
+    }
+}

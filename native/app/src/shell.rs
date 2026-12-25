@@ -15,7 +15,8 @@
 //!   opens the page's in the browser. Without them, Notes says how to export them.
 //! - A page's first show (ever) puts up a strip over it (`first_visit`): what it builds on, its first goal with
 //!   Try it, F1 for the notes; it goes when closed, or when the reader moves on.
-//! - The theme, the pages seen and the problems solved are kept between runs (`settings`, `with_settings`): saved
+//! - A page whose goals are all met (each one's trial tried and its problem solved) is ticked in the course list.
+//! - The theme, the pages seen, the trials tried and the problems solved are kept between runs (`settings`, `with_settings`): saved
 //!   when one changes, not every frame.
 //! - Under `--timings` (`main.rs`), a `timing::Scenarios` drives the pages, and every frame's step, measure, draw
 //!   and paint go to its frame log.
@@ -79,8 +80,12 @@ pub struct Shell {
     settings: Settings,
     /// The pages shown, in this run or an earlier one.
     seen: BTreeSet<String>,
-    /// What was last kept: the theme, how many pages seen, how many problems solved (each only grows).
-    kept: (usize, usize, usize),
+    /// Each page's Things to try tried (by number from 0), in this run or an earlier one, by its place in `order`.
+    tried: Vec<BTreeSet<usize>>,
+    /// Whether each page's trial box has had the trials tried in earlier runs put back.
+    restored: Vec<bool>,
+    /// What was last kept: the theme, how many pages seen, problems solved and trials tried (each only grows).
+    kept: (usize, usize, usize, usize),
     /// The page whose first-visit strip shows, until it's closed or the reader moves on.
     strip: Option<usize>,
 }
@@ -106,6 +111,7 @@ impl Shell {
             })
             .collect();
         let pages = order.iter().map(|_| None).collect();
+        let n_pages = order.len();
         let group_names: Vec<String> = groups
             .iter()
             .flat_map(|g| std::iter::repeat_n(g.name.clone(), g.pages.len()))
@@ -133,7 +139,9 @@ impl Shell {
             startup: None,
             settings: Settings::none(),
             seen: BTreeSet::new(),
-            kept: (0, 0, 0),
+            tried: vec![BTreeSet::new(); n_pages],
+            restored: vec![false; n_pages],
+            kept: (0, 0, 0, 0),
             strip: None,
         }
     }
@@ -308,6 +316,11 @@ impl Shell {
                 self.practice.mark_solved(attr, key);
             }
         }
+        for (attr, numbers) in &saved.tried {
+            if let Some(i) = self.index(attr) {
+                self.tried[i].extend(numbers.iter().filter(|&&n| n > 0).map(|n| n - 1));
+            }
+        }
         self.settings = settings;
         self.kept = self.keeping();
         self
@@ -328,8 +341,43 @@ impl Shell {
         self.seen.contains(attr)
     }
 
-    fn keeping(&self) -> (usize, usize, usize) {
-        (self.theme, self.seen.len(), self.practice.solved().len())
+    fn keeping(&self) -> (usize, usize, usize, usize) {
+        let tried = self.tried.iter().map(BTreeSet::len).sum();
+        (self.theme, self.seen.len(), self.practice.solved().len(), tried)
+    }
+
+    /// Whether every one of page `i`'s goals is met: its trial tried and its problem solved (as the Python app ticks
+    /// a goal, `progress.marks`). A page with no goals is never done.
+    pub fn page_done(&self, i: usize) -> bool {
+        let page = &self.order[i];
+        !page.goals.is_empty()
+            && page
+                .goals
+                .iter()
+                .all(|g| self.tried[i].contains(&(g.trial - 1)) && self.practice.is_solved(&page.attr, &g.problem))
+    }
+
+    /// Whether trial `n` (from 0) of page `attr` has been tried, in this run or an earlier one.
+    pub fn trial_tried(&self, attr: &str, n: usize) -> bool {
+        self.index(attr).is_some_and(|i| self.tried[i].contains(&n))
+    }
+
+    /// The page showing's trial box and the shell's record of what's been tried there, kept in step: the trials
+    /// tried in earlier runs put back the first time, and any newly tried noted.
+    fn sync_tried(&mut self) {
+        let i = self.current;
+        let restore = (!self.restored[i]).then(|| self.tried[i].clone());
+        self.restored[i] = true;
+        let known = self.tried[i].len();
+        let grown = self.page().trial_box().and_then(|b| {
+            if let Some(earlier) = restore {
+                b.tried.extend(earlier);
+            }
+            (b.tried.len() != known).then(|| b.tried.clone())
+        });
+        if let Some(now) = grown {
+            self.tried[i].extend(now);
+        }
     }
 
     /// Note the page showing as seen, and save the settings if anything they keep has changed.
@@ -350,10 +398,18 @@ impl Shell {
         for (attr, key) in self.practice.solved() {
             solved.entry(attr.clone()).or_default().insert(key.clone());
         }
+        let tried = self
+            .order
+            .iter()
+            .zip(&self.tried)
+            .filter(|(_, t)| !t.is_empty())
+            .map(|(p, t)| (p.attr.clone(), t.iter().map(|n| n + 1).collect()))
+            .collect();
         self.settings.save(Saved {
             theme: Some(self.themes[self.theme].name.clone()),
             seen: self.seen.clone(),
             solved,
+            tried,
         });
     }
 
@@ -414,7 +470,11 @@ impl Shell {
         match act {
             Some(Do::Show(attr)) => self.show(&attr),
             Some(Do::Try(i)) => {
-                self.page().load_trial(i);
+                let page = self.page();
+                page.load_trial(i);
+                if let Some(b) = page.trial_box() {
+                    b.ran(i); // tried, as if picked in Things to try
+                }
                 self.strip = None;
             }
             Some(Do::Close) => self.strip = None,
@@ -721,6 +781,7 @@ impl Shell {
 
     fn course_list(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical().show(ui, |ui| {
+            let done: Vec<bool> = (0..self.order.len()).map(|i| self.page_done(i)).collect();
             let mut at = 0;
             let mut chosen = None;
             for (g, group) in self.groups.iter().enumerate() {
@@ -730,7 +791,18 @@ impl Shell {
                     .open(open.then_some(true))
                     .show(ui, |ui| {
                         for (k, page) in group.pages.iter().enumerate() {
-                            if ui.selectable_label(self.current == at + k, &page.title).clicked() {
+                            let title = if done[at + k] {
+                                format!("✓ {}", page.title)
+                            } else {
+                                page.title.clone()
+                            };
+                            let r = ui.selectable_label(self.current == at + k, title);
+                            let r = if done[at + k] {
+                                r.on_hover_text("Every goal met: each one's trial tried and its problem solved")
+                            } else {
+                                r
+                            };
+                            if r.clicked() {
                                 chosen = Some(at + k);
                             }
                         }
@@ -774,6 +846,7 @@ impl eframe::App for Shell {
         let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
         let step_began = Instant::now();
         timing::record(self.timing.is_some());
+        self.sync_tried(); // before the page draws its Things to try
         let page = self.page();
         page.frame(dt);
         let frame_ms = step_began.elapsed().as_secs_f64() * 1e3;
@@ -811,6 +884,7 @@ impl eframe::App for Shell {
             self.show(attr);
         }
         let strip = self.strip;
+        self.sync_tried();
         self.keep();
         if self.strip != strip {
             ctx.request_repaint(); // the strip comes or goes on the next frame
