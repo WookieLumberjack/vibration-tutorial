@@ -516,6 +516,12 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   shows: the Python's widgets' against the egui's AccessKit texts and its painted ones (`shown.rs`, which
   `plots.rs` and `drawn.rs` feed only while the check runs), from `native/app/examples/parity.rs`. What each page
   has ported, and its gaps, are in [`port-parity.md`](port-parity.md).
+- **The port's frame timings.** `scripts/egui_timings.py` is `scripts/mac_timings.py` for the egui app: it runs the
+  app with `--timings` on the real display, through the scenarios in `scripts/egui_timing_scenarios.json` (each
+  labeled as `mac_timings.py` labels the same run), and writes the same report from the app's frame log
+  (`native/app/src/timing.rs`: the work split into step, measure and draw as `frame_stats` splits it, a page's
+  clock and speed by `Page::sim_clock` and `set_speed`, its stepping counted where it wraps it in
+  `timing::stepping`). `tests/timing.rs` checks every scenario's page, trial, tab and speed.
 - **The Rust kernels.** `_native` is built for desktop Pythons, not Pyodide. `core/native.py` falls back to the
   Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
   same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already

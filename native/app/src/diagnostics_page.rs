@@ -356,13 +356,13 @@ impl DiagnosticsPage {
     /// On by `duration` s; a slice under half the simulator's step rounds to none, so it takes one whole step.
     fn advance(&mut self, duration: f64) {
         let queued = self.live.queued;
-        let r = self.live.advance(duration);
+        let r = crate::timing::stepping(|| self.live.advance(duration));
         if let Some(0) = self.report(r)
             && !self.live.live.tripped
         {
             let h = self.live.live.sim.step_size();
             if let Some(h) = self.report(h) {
-                let r = self.live.advance(h);
+                let r = crate::timing::stepping(|| self.live.advance(h));
                 self.report(r);
             }
         }
@@ -1068,6 +1068,18 @@ impl Page for DiagnosticsPage {
 
     fn step(&mut self, seconds: f64) {
         self.run_for(seconds);
+    }
+
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.live.t(), PLAYBACK[self.state.playback]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&PLAYBACK, speed) else {
+            return false;
+        };
+        self.state.playback = i;
+        true
     }
 
     fn frame(&mut self, dt: f64) {

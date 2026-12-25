@@ -289,7 +289,7 @@ impl RigidBodyPage {
             MAX_STEPS_PER_ADVANCE
         };
         let began = Instant::now();
-        self.live.advance_most(duration, steps.min(MAX_STEPS_PER_ADVANCE));
+        crate::timing::stepping(|| self.live.advance_most(duration, steps.min(MAX_STEPS_PER_ADVANCE)));
         let n = self.live.last_steps();
         if n > 0 {
             self.budget.spent(began.elapsed().as_secs_f64(), n as f64);
@@ -1228,6 +1228,18 @@ impl Page for RigidBodyPage {
 
     fn step(&mut self, seconds: f64) {
         self.run_for(seconds);
+    }
+
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.live.t(), SPEEDS[self.speed]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
+            return false;
+        };
+        self.speed = i;
+        true
     }
 
     fn frame(&mut self, dt: f64) {

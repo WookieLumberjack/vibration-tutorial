@@ -909,6 +909,18 @@ impl Page for StabilityPage {
         self.run_for(seconds);
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.session.live.t(), PLAYBACK[self.state.playback]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&PLAYBACK, speed) else {
+            return false;
+        };
+        self.state.playback = i;
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.running {
             return;
@@ -916,7 +928,7 @@ impl Page for StabilityPage {
         let wanted = dt * PLAYBACK[self.state.playback];
         let duration = wanted.min(self.budget.allows(wanted));
         let (began, before) = (Instant::now(), self.session.live.t());
-        let r = self.session.advance(duration);
+        let r = crate::timing::stepping(|| self.session.advance(duration));
         self.report(r);
         let ran = self.session.live.t() - before;
         if ran > 0.0 {

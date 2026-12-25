@@ -1180,6 +1180,18 @@ impl Page for JeffcottPage {
         self.run_for(seconds);
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.live.t(), PLAYBACK[self.state.playback]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&PLAYBACK, speed) else {
+            return false;
+        };
+        self.state.playback = i;
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.running {
             return;
@@ -1187,7 +1199,7 @@ impl Page for JeffcottPage {
         let wanted = dt * PLAYBACK[self.state.playback];
         let duration = wanted.min(self.budget.allows(wanted));
         let (began, before) = (Instant::now(), self.live.t());
-        let r = self.live.advance(duration);
+        let r = crate::timing::stepping(|| self.live.advance(duration));
         self.report(r);
         let ran = self.live.t() - before;
         if ran > 0.0 {

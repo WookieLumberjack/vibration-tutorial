@@ -1,0 +1,15 @@
+[
+  {"label": "Duffing: hardening spring swept, 20×", "page": "duffing_page", "trial": "Hardening spring: up, then down", "speed": 20.0},
+  {"label": "Jeffcott: the run-up through the critical, Response tab", "page": "rotor_page", "trial": "Through the critical", "tab": "Response", "seconds": 2.5},
+  {"label": "Rotor stability: a shaft stiffer one way", "page": "stability_page", "trial": "A shaft stiffer one way", "seconds": 2.5},
+  {"label": "Rotor stability: partial rub", "page": "stability_page", "trial": "Partial rub", "seconds": 2.5},
+  {"label": "Rotor stability: full rub", "page": "stability_page", "trial": "Full rub", "seconds": 2.5},
+  {"label": "Rotor stability: oil whirl in plain bearings, Waterfall tab", "page": "stability_page", "trial": "Oil whirl, then whip", "tab": "Waterfall", "seconds": 2.5},
+  {"label": "Bearings: oil whip past its onset, the film's pressure drawn", "page": "bearings_page", "trial": "Push it, past the onset", "seconds": 2.5},
+  {"label": "Machinery diagnostics: outer race defect, Gear & bearing tab", "page": "diagnostics_page", "trial": "Outer race defect", "tab": "Gear & bearing", "seconds": 2.5},
+  {"label": "Single oscillator: live, a sweep building its FRF", "page": "sdof_page", "trial": "Building the frequency response"},
+  {"label": "3D rigid body: a kick from rest, Energy tab", "page": "rigid_body_page", "trial": "A kick from rest", "tab": "Energy"},
+  {"label": "Machinery diagnostics: a cracked shaft run up, Shaft tab", "page": "diagnostics_page", "trial": "A cracked shaft run up", "tab": "Shaft"},
+  {"label": "Random vibration: base shake at 100×, PSD tab", "page": "random_page", "trial": "Base shake", "tab": "PSD", "speed": 100.0},
+  {"label": "Random vibration: base shake at 100×, Statistics tab", "page": "random_page", "trial": "Base shake", "tab": "Statistics", "speed": 100.0}
+]

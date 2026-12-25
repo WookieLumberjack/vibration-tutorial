@@ -1352,11 +1352,23 @@ impl Page for SdofPage {
         }
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.session.live.t(), SPEEDS[self.speed]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
+            return false;
+        };
+        self.speed = i;
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.running {
             return;
         }
-        self.session.advance(dt * SPEEDS[self.speed]);
+        crate::timing::stepping(|| self.session.advance(dt * SPEEDS[self.speed]));
         self.measure();
         self.check_played();
     }
