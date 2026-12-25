@@ -28,9 +28,10 @@ GLOSSARY = "glossary"  # the glossary's name where a page's would be
 def page_html(name: str) -> str:
     """Page `name`'s Theory notes (an attribute from links.COURSE), as its Theory tab shows them; or the glossary."""
     if name == GLOSSARY:
+        from .abbreviations import abbreviations_html
         from .notation import glossary_html
 
-        return anchored(links.load_notes("glossary", glossary=glossary_html()))
+        return anchored(links.load_notes("glossary", glossary=glossary_html(), abbreviations=abbreviations_html()))
     if name in links.NOTES_MODULES and "PySide6" not in sys.modules:  # a rebuilt page's notes, without Qt
         html = importlib.import_module(f"vib_tutorial.course.{links.NOTES_MODULES[name]}").NOTES_HTML
     elif name == "sdof_page":
