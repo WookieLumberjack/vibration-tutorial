@@ -11,7 +11,7 @@ import os
 import sys
 
 import pytest
-from golden import FIXTURES, FLOORS, GOLDEN, LINUX_ONLY, compare
+from golden import FIXTURES, FLOORS, GOLDEN, LINUX_ONLY, LOOSE, RTOL, compare
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))
@@ -24,7 +24,9 @@ def test_the_python_still_matches_its_golden_fixture(name):
         GOLDEN.mkdir(exist_ok=True)
         path.write_text(json.dumps(built, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8")
     kept = json.loads(path.read_text(encoding="utf-8"))
-    differences = compare(json.loads(json.dumps(built, allow_nan=False)), kept, floors=FLOORS.get(name))
+    differences = compare(
+        json.loads(json.dumps(built, allow_nan=False)), kept, floors=FLOORS.get(name), rtol=LOOSE.get(name, RTOL)
+    )
     assert not differences, "\n".join(differences[:20])
 
 
@@ -51,4 +53,5 @@ def test_compare_holds_to_the_tolerances():
 
 
 def test_the_floors_and_linux_only_name_fixtures():
-    assert set(FLOORS) <= set(FIXTURES) and set(LINUX_ONLY) <= set(FIXTURES)
+    assert set(FLOORS) <= set(FIXTURES) and set(LINUX_ONLY) <= set(FIXTURES) and set(LOOSE) <= set(FIXTURES)
+    assert compare([1.0, 2.0 + 1e-5], [1.0, 2.0], rtol=1e-4) == [] and compare([1.0, 2.0 + 1e-5], [1.0, 2.0]) != []

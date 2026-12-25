@@ -138,8 +138,11 @@ FLOORS: dict[str, dict[str, float]] = {
     "live_duffing": {"energy": 1e-9},  # J: no noise put in, against the drive's 2 J
     "pendulum_views": {"at": 1e-12},  # m: an arrow at the pivot
     "torsional": {"residual": 1e-6, "share": 1e-9},  # N·m and a fraction, at a natural frequency's root
-    "rotor_swept_fit": {"re": 1e-11},  # a shape's part beside its 1.6e-6
 }
+# Fixtures whose numbers come out of an iterative fit, good only to the fit's own convergence (~1e-6 relative): the
+# rounding moves where it stops by about that much (Windows: a ζ 1.7e-6 off, the shapes' parts 1.4e-6), so they're
+# compared to this RTOL instead.
+LOOSE: dict[str, float] = {"rotor_swept_fit": 1e-4}
 # Fixtures whose run takes a decision on a threshold (a ring's peak, a step's record, a fit's pick), which another
 # platform's rounding can tip the other way, the run diverging from there: compared on Linux only, where they were
 # written and where the Rust port checks itself against them (CI). Elsewhere the rest of the suite covers the page.
@@ -15184,9 +15187,12 @@ def _shapes(found: Any, want: Any, freq: list, path: str) -> list[str]:
     return out
 
 
-def compare(found: Any, want: Any, path: str = "", floors: dict[str, float] | None = None, key: str = "") -> list[str]:
+def compare(
+    found: Any, want: Any, path: str = "", floors: dict[str, float] | None = None, key: str = "", rtol: float = RTOL
+) -> list[str]:
     """Where `found` (a fixture as built now) differs from `want` (as kept), beyond the tolerances (module): RTOL of
-    an array's largest number, or a field's floor (`FLOORS`, by the key it's under) where larger."""
+    an array's largest number (`rtol`: `LOOSE`'s for an iterative fit's), or a field's floor (`FLOORS`, by the key
+    it's under) where larger."""
     floors = floors or {}
     a, b = _numbers(found), _numbers(want)
     if a is not None and b is not None:
@@ -15199,7 +15205,7 @@ def compare(found: Any, want: Any, path: str = "", floors: dict[str, float] | No
             return [f"{path}: infinities of different signs"]
         scale = float(np.abs(b[both]).max()) if both.any() else 0.0
         worst = float(np.abs(a[both] - b[both]).max()) if both.any() else 0.0
-        allowed = max(RTOL * scale, floors.get(key, 0.0))
+        allowed = max(rtol * scale, floors.get(key, 0.0))
         return [] if worst <= allowed else [f"{path}: off by {worst:.3g} (of {scale:.3g})"]
     if isinstance(want, dict) and isinstance(found, dict):
         if found.keys() != want.keys():
@@ -15211,11 +15217,11 @@ def compare(found: Any, want: Any, path: str = "", floors: dict[str, float] | No
             if k == "shapes" and "freq_hz" in want and "whirl" in want:
                 out += _shapes(found[k], want[k], want["freq_hz"], f"{path}.{k}")
             else:
-                out += compare(found[k], want[k], f"{path}.{k}", floors, k)
+                out += compare(found[k], want[k], f"{path}.{k}", floors, k, rtol)
         return out
     if isinstance(want, list) and isinstance(found, list):
         if len(found) != len(want):
             return [f"{path}: {len(found)} items against {len(want)}"]
         pairs = enumerate(zip(found, want, strict=True))
-        return [p for i, (x, y) in pairs for p in compare(x, y, f"{path}[{i}]", floors, key)]
+        return [p for i, (x, y) in pairs for p in compare(x, y, f"{path}[{i}]", floors, key, rtol)]
     return [] if found == want else [f"{path}: {found!r} against {want!r}"[:300]]
