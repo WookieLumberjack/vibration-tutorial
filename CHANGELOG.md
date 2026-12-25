@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app keeps its theme, the pages you've shown and the practice problems you've solved between runs, in
+  `egui-settings.json` in your settings folder (or `$VIB_SETTINGS`); a file it can't read is put aside, not
+  written over.
 - Practice: **Rotor stability** gains a seal's onset problem, **Bearings** two (the magnets' net stiffness, the
   film's cross-coupling), **Rotor measurements** two (a band filter's width, whether a ramp is slow enough) and
   **Substructuring** a prediction on Guyan's back expansion, in both apps: every page now has at least 6 problems and

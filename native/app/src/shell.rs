@@ -13,11 +13,14 @@
 //!   Ctrl+1 … Ctrl+9 a group, F1 the page's notes.
 //! - The notes stay HTML (#689 item 14): `scripts/export_notes.py` writes them, `<attr>.html` a page, and Notes
 //!   opens the page's in the browser. Without them, Notes says how to export them.
+//! - The theme, the pages seen and the problems solved are kept between runs (`settings`, `with_settings`): saved
+//!   when one changes, not every frame.
 //! - Under `--timings` (`main.rs`), a `timing::Scenarios` drives the pages, and every frame's step, measure, draw
 //!   and paint go to its frame log.
 //!
 //! Working on it: every control needs a name a screen reader can read (`tests/shell.rs` checks through AccessKit).
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -32,6 +35,7 @@ use crate::look;
 use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
+use crate::settings::{Saved, Settings};
 use crate::timing::{self, Ask, Scenario, Scenarios};
 
 /// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`).
@@ -69,6 +73,12 @@ pub struct Shell {
     timing: Option<Scenarios>,
     /// The start-up timed, the window closed once it's painted (`--startup`).
     startup: Option<timing::Startup>,
+    /// What's kept between runs (`settings`): none until `with_settings`.
+    settings: Settings,
+    /// The pages shown, in this run or an earlier one.
+    seen: BTreeSet<String>,
+    /// What was last kept: the theme, how many pages seen, how many problems solved (each only grows).
+    kept: (usize, usize, usize),
 }
 
 impl Shell {
@@ -117,6 +127,9 @@ impl Shell {
             rotor: (builder_trials::opening_rotor(), builder_trials::opening().top_rpm),
             timing: None,
             startup: None,
+            settings: Settings::none(),
+            seen: BTreeSet::new(),
+            kept: (0, 0, 0),
         }
     }
 
@@ -275,6 +288,65 @@ impl Shell {
     /// The page showing.
     pub fn page_mut(&mut self) -> &mut dyn Page {
         self.page()
+    }
+
+    /// The shell keeping what `settings` keeps, and starting from what they hold: the theme, the pages seen, the
+    /// problems solved.
+    pub fn with_settings(mut self, settings: Settings) -> Self {
+        let saved = settings.saved().clone();
+        if let Some(theme) = &saved.theme {
+            self.set_theme(theme);
+        }
+        self.seen.extend(saved.seen.iter().cloned());
+        for (attr, keys) in &saved.solved {
+            for key in keys {
+                self.practice.mark_solved(attr, key);
+            }
+        }
+        self.settings = settings;
+        self.kept = self.keeping();
+        self
+    }
+
+    /// The settings the shell keeps.
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// Whether problem `key` of page `attr` is solved, in this run or an earlier one.
+    pub fn practice_solved(&self, attr: &str, key: &str) -> bool {
+        self.practice.is_solved(attr, key)
+    }
+
+    /// Whether page `attr` has been shown, in this run or an earlier one.
+    pub fn seen(&self, attr: &str) -> bool {
+        self.seen.contains(attr)
+    }
+
+    fn keeping(&self) -> (usize, usize, usize) {
+        (self.theme, self.seen.len(), self.practice.solved().len())
+    }
+
+    /// Note the page showing as seen, and save the settings if anything they keep has changed.
+    fn keep(&mut self) {
+        let attr = &self.order[self.current].attr;
+        if !self.seen.contains(attr) {
+            self.seen.insert(attr.clone());
+        }
+        let now = self.keeping();
+        if now == self.kept {
+            return;
+        }
+        self.kept = now;
+        let mut solved: std::collections::BTreeMap<String, BTreeSet<String>> = Default::default();
+        for (attr, key) in self.practice.solved() {
+            solved.entry(attr.clone()).or_default().insert(key.clone());
+        }
+        self.settings.save(Saved {
+            theme: Some(self.themes[self.theme].name.clone()),
+            seen: self.seen.clone(),
+            solved,
+        });
     }
 
     /// Put on the theme named `name`, if there is one.
@@ -662,6 +734,7 @@ impl eframe::App for Shell {
         if let Some(attr) = self.page().take_link() {
             self.show(attr);
         }
+        self.keep();
         if self.timing.is_some() {
             let clock = self.page().sim_clock();
             let last_cpu_ms = frame.info().cpu_usage.map(|s| f64::from(s) * 1e3);
