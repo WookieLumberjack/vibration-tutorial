@@ -7,22 +7,125 @@
         {
           "attr": "sdof_page",
           "title": "Single oscillator",
-          "about": "one mass on a spring and a damper: free decay, resonance, half-power, beats, poles, and the damper's law: viscous, hysteretic, friction, viscoelastic"
+          "about": "one mass on a spring and a damper: free decay, resonance, half-power, beats, poles, and the damper's law: viscous, hysteretic, friction, viscoelastic",
+          "builds_on": [],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "log-decrement",
+              "text": "measure the damping ratio from how fast a free vibration dies away;"
+            },
+            {
+              "trial": 2,
+              "problem": "quickest-return",
+              "text": "see why critical damping is the quickest return without overshooting;"
+            },
+            {
+              "trial": 4,
+              "problem": "resonant-amplitude",
+              "text": "find how far resonance amplifies a force, and what limits it;"
+            },
+            {
+              "trial": 9,
+              "problem": "viscous-energy",
+              "text": "match four damping laws by the energy they take out each cycle;"
+            },
+            {
+              "trial": 13,
+              "problem": "friction-decay",
+              "text": "tell friction from viscous damping by how a free vibration dies away;"
+            },
+            {
+              "trial": 14,
+              "problem": "zener-peak",
+              "text": "see where a rubber mount's damping peaks, and why."
+            }
+          ]
         },
         {
           "attr": "pendulum_page",
           "title": "Pendulums",
-          "about": "gravity as the spring, large swings that soften, and the rotational form of every one-mass formula"
+          "about": "gravity as the spring, large swings that soften, and the rotational form of every one-mass formula",
+          "builds_on": [
+            "sdof_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "simple-period",
+              "text": "see gravity act as a spring, and set a pendulum's period whatever its mass;"
+            },
+            {
+              "trial": 2,
+              "problem": "large-swing",
+              "text": "see a large swing slow a pendulum down, and work out by how much;"
+            },
+            {
+              "trial": 5,
+              "problem": "rod-period",
+              "text": "turn a rod, a disk or an upright arm into the single oscillator's formula."
+            }
+          ]
         },
         {
           "attr": "isolation_page",
           "title": "Vibration isolation",
-          "about": "a machine on mounts: transmissibility, static deflection, damping, two stages, start-up"
+          "about": "a machine on mounts: transmissibility, static deflection, damping, two stages, start-up",
+          "builds_on": [
+            "sdof_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "mount-frequency",
+              "text": "set a mount's natural frequency from how far it sags, and see it isolate;"
+            },
+            {
+              "trial": 2,
+              "problem": "stiff-or-soft",
+              "text": "see why a mount stiffer than the speed allows makes things worse;"
+            },
+            {
+              "trial": 3,
+              "problem": "damping-above",
+              "text": "see what damping costs above resonance, and what it buys there."
+            }
+          ]
         },
         {
           "attr": "forcing_page",
           "title": "Forcing an oscillator",
-          "about": "hits, pushes, pulses and periodic forces on the live mass: the impulse response, convolution, the Laplace transform, pulse spectra, Fourier series and resonance through a harmonic"
+          "about": "hits, pushes, pulses and periodic forces on the live mass: the impulse response, convolution, the Laplace transform, pulse spectra, Fourier series and resonance through a harmonic",
+          "builds_on": [
+            "sdof_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "impulse-peak",
+              "text": "see a blow start the free vibration, and work out how far it swings;"
+            },
+            {
+              "trial": 2,
+              "problem": "step-peak",
+              "text": "see a step overshoot its static deflection, and by how much;"
+            },
+            {
+              "trial": 4,
+              "problem": "rectangle-peak",
+              "text": "find how a pulse's length against the period sets its peak;"
+            },
+            {
+              "trial": 7,
+              "problem": "harmonic-resonance",
+              "text": "see a slow force resonate the oscillator through one of its harmonics;"
+            },
+            {
+              "trial": 8,
+              "problem": "impulse-lines",
+              "text": "build a repeating force from its harmonics, and see each one through H."
+            }
+          ]
         }
       ]
     },
@@ -32,22 +135,103 @@
         {
           "attr": "deriving_page",
           "title": "Deriving the equations",
-          "about": "free-body diagrams against Lagrange's equations: a disc rolling on a sliding block, and a double pendulum"
+          "about": "free-body diagrams against Lagrange's equations: a disc rolling on a sliding block, and a double pendulum",
+          "builds_on": [
+            "sdof_page",
+            "pendulum_page"
+          ],
+          "goals": [
+            {
+              "trial": 2,
+              "problem": "rolling-mass",
+              "text": "derive a disc rolling on a sliding block's equations by Lagrange, and find its two modes;"
+            },
+            {
+              "trial": 1,
+              "problem": "contact-force",
+              "text": "derive them again from free-body diagrams, and see the contact force Lagrange never needed;"
+            },
+            {
+              "trial": 7,
+              "problem": "pendulum-frequency",
+              "text": "derive a double pendulum's equations and find its slower mode."
+            }
+          ]
         },
         {
           "attr": "bases_page",
           "title": "Coordinates && bases",
-          "about": "two masses whose motion is a point in a plane: any basis, the coupling it brings, the modes that remove it, and Rayleigh's quotient from one arrow"
+          "about": "two masses whose motion is a point in a plane: any basis, the coupling it brings, the modes that remove it, and Rayleigh's quotient from one arrow",
+          "builds_on": [
+            "deriving_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "beat-time",
+              "text": "see two coupled masses trade their energy back and forth, and time it;"
+            },
+            {
+              "trial": 2,
+              "problem": "coupling-kind",
+              "text": "turn the basis until the coupling vanishes, and find the modes there;"
+            },
+            {
+              "trial": 6,
+              "problem": "rail-frequency",
+              "text": "keep one arrow, a reduced basis, and see why its frequency is never too low, and nearly right near a mode."
+            }
+          ]
         },
         {
           "attr": "state_page",
           "title": "State-space modes",
-          "about": "the same two masses in x and ẋ together: a basis of the state that uncouples any dampers, its modes' spirals and complex shapes"
+          "about": "the same two masses in x and ẋ together: a basis of the state that uncouples any dampers, its modes' spirals and complex shapes",
+          "builds_on": [
+            "bases_page"
+          ],
+          "goals": [
+            {
+              "trial": 2,
+              "problem": "proportional",
+              "text": "see the dampers couple the modes of <m>M</m> and <m>K</m> when the damping isn't proportional;"
+            },
+            {
+              "trial": 4,
+              "problem": "halving",
+              "text": "start the masses in one of <m>A</m>'s own modes and watch it spiral in alone, at its own rate;"
+            },
+            {
+              "trial": 6,
+              "problem": "damping-ratio",
+              "text": "see why those modes' shapes are complex, and what that means for the masses."
+            }
+          ]
         },
         {
           "attr": "rigid_body_page",
           "title": "3D rigid body",
-          "about": "a body tumbling in space: its inertia tensor, principal axes, Euler's equations and the intermediate-axis flip"
+          "about": "a body tumbling in space: its inertia tensor, principal axes, Euler's equations and the intermediate-axis flip",
+          "builds_on": [
+            "bases_page"
+          ],
+          "goals": [
+            {
+              "trial": 4,
+              "problem": "point-product",
+              "text": "find a body's inertia tensor and turn a frame onto its principal axes;"
+            },
+            {
+              "trial": 1,
+              "problem": "flip-rate",
+              "text": "see why a spin about the middle axis is unstable, and how fast it flips;"
+            },
+            {
+              "trial": 7,
+              "problem": "euler-rate",
+              "text": "see Euler angles' rates blow up at gimbal lock, and why quaternions don't."
+            }
+          ]
         }
       ]
     },
@@ -57,17 +241,88 @@
         {
           "attr": "sim_page",
           "title": "Simulation && modal analysis",
-          "about": "one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction"
+          "about": "one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction",
+          "builds_on": [
+            "sdof_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "lowest-frequency",
+              "text": "find a chain's natural frequencies, and see resonance build up at one;"
+            },
+            {
+              "trial": 2,
+              "problem": "proportional-zeta",
+              "text": "see why proportional damping keeps each mode to itself;"
+            },
+            {
+              "trial": 11,
+              "problem": "absorber-stiffness",
+              "text": "tune an absorber to hold a machine still."
+            }
+          ]
         },
         {
           "attr": "frf_page",
           "title": "FRF matrix",
-          "about": "every receptance H<sub>jk</sub>, how the modes add up to it, and a force worked back from its response"
+          "about": "every receptance H<sub>jk</sub>, how the modes add up to it, and a force worked back from its response",
+          "builds_on": [
+            "sim_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "antiresonance",
+              "text": "find a driving point's antiresonances, and why they alternate with its peaks;"
+            },
+            {
+              "trial": 3,
+              "problem": "count-dips",
+              "text": "count an FRF's antiresonances from where it's driven and measured;"
+            },
+            {
+              "trial": 6,
+              "problem": "neighbor-signs",
+              "text": "see why an antiresonance falls between some peaks and not others;"
+            },
+            {
+              "trial": 4,
+              "problem": "mode-share",
+              "text": "see what leaving modes out costs: residual flexibility and residual mass;"
+            },
+            {
+              "trial": 8,
+              "problem": "identify-spec",
+              "text": "turn H round: work a force back from the response it made, and see why it needs regularizing."
+            }
+          ]
         },
         {
           "attr": "mounts_page",
           "title": "Rigid body on mounts",
-          "about": "a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them"
+          "about": "a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them",
+          "builds_on": [
+            "isolation_page",
+            "rigid_body_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "bounce",
+              "text": "find a machine's six modes on its mounts;"
+            },
+            {
+              "trial": 3,
+              "problem": "focus",
+              "text": "tilt the mounts to decouple sway and roll;"
+            },
+            {
+              "trial": 5,
+              "problem": "transmitted",
+              "text": "work out how much of an unbalance's force reaches the floor."
+            }
+          ]
         }
       ]
     },
@@ -77,17 +332,78 @@
         {
           "attr": "coupling_page",
           "title": "Modal coupling",
-          "about": "two parts joined, one mode each: when their modes split"
+          "about": "two parts joined, one mode each: when their modes split",
+          "builds_on": [
+            "sim_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "tuned-gap",
+              "text": "see a tuned half split a mode in two, by about √μ;"
+            },
+            {
+              "trial": 3,
+              "problem": "oscillator-stiffness",
+              "text": "build each half's oscillator from its modal mass and stiffness;"
+            },
+            {
+              "trial": 4,
+              "problem": "tip-mass",
+              "text": "find A's modal mass at the interface, and why it's the one to use."
+            }
+          ]
         },
         {
           "attr": "cms_page",
           "title": "Substructuring (CMS)",
-          "about": "a chain reduced to a few modes per part, and back"
+          "about": "a chain reduced to a few modes per part, and back",
+          "builds_on": [
+            "bases_page",
+            "coupling_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "guyan-frequency",
+              "text": "reduce a chain to a few coordinates by Guyan, and see what it costs;"
+            },
+            {
+              "trial": 3,
+              "problem": "reduced-dofs",
+              "text": "cut it into substructures and couple them by Craig–Bampton;"
+            },
+            {
+              "trial": 2,
+              "problem": "fixed-mode",
+              "text": "add fixed-interface modes, and watch the errors fall."
+            }
+          ]
         },
         {
           "attr": "integration_page",
           "title": "Numerical integration",
-          "about": "central difference, Newmark, HHT-α and Runge–Kutta against the exact update: stability, period error, numerical damping"
+          "about": "central difference, Newmark, HHT-α and Runge–Kutta against the exact update: stability, period error, numerical damping",
+          "builds_on": [
+            "sdof_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "average-period",
+              "text": "compare the schemes' period errors at ten steps a period;"
+            },
+            {
+              "trial": 2,
+              "problem": "central-limit",
+              "text": "find central difference's stability limit;"
+            },
+            {
+              "trial": 6,
+              "problem": "stiff-steps",
+              "text": "see why a stiff mode needs an implicit scheme."
+            }
+          ]
         }
       ]
     },
@@ -97,12 +413,63 @@
         {
           "attr": "continuum_page",
           "title": "Continuous systems",
-          "about": "a string, a bar, a beam or a plate live beside the chain that copies it: dispersion, cut-off, thick beams and modal density"
+          "about": "a string, a bar, a beam or a plate live beside the chain that copies it: dispersion, cut-off, thick beams and modal density",
+          "builds_on": [
+            "sim_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "halved-elements",
+              "text": "cut a string into beads, and see its harmonics fall flat;"
+            },
+            {
+              "trial": 2,
+              "problem": "cut-off",
+              "text": "build the dispersion curve by shaking it, and find the mesh's cut-off;"
+            },
+            {
+              "trial": 4,
+              "problem": "beam-overtones",
+              "text": "see a beam's overtones spread, its waves dispersive;"
+            },
+            {
+              "trial": 6,
+              "problem": "matched-dashpot",
+              "text": "send a front down a string and swallow it at a matched end;"
+            },
+            {
+              "trial": 8,
+              "problem": "plate-mode",
+              "text": "find a plate's modes and their nodal lines."
+            }
+          ]
         },
         {
           "attr": "frame_page",
           "title": "Frame builder",
-          "about": "build a frame or truss from beams, bars and springs: assembly, supports, modes"
+          "about": "build a frame or truss from beams, bars and springs: assembly, supports, modes",
+          "builds_on": [
+            "sim_page",
+            "continuum_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "tip-mass",
+              "text": "build a cantilever from beam elements, pluck it, and find its modes, a mass on its tip too;"
+            },
+            {
+              "trial": 3,
+              "problem": "truss-dofs",
+              "text": "count a truss's free DOFs, and watch its bars pull and push but never bend;"
+            },
+            {
+              "trial": 7,
+              "problem": "step",
+              "text": "shake a frame at its first mode and watch the swing grow; and see a step load overshoot to twice the static deflection."
+            }
+          ]
         }
       ]
     },
@@ -112,12 +479,53 @@
         {
           "attr": "signals_page",
           "title": "Signals && spectra",
-          "about": "sampling, aliasing, leakage, windows and averaging, and the transducers that make the signals"
+          "about": "sampling, aliasing, leakage, windows and averaging, and the transducers that make the signals",
+          "builds_on": [
+            "sdof_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "line-spacing",
+              "text": "set a block and a sample rate, and read the lines and the Nyquist frequency;"
+            },
+            {
+              "trial": 2,
+              "problem": "scalloping",
+              "text": "see leakage, and pick a window against it;"
+            },
+            {
+              "trial": 3,
+              "problem": "alias",
+              "text": "keep aliases out with an anti-alias filter."
+            }
+          ]
         },
         {
           "attr": "random_page",
           "title": "Random vibration",
-          "about": "a random force or base: the response's spectrum, RMS and peaks"
+          "about": "a random force or base: the response's spectrum, RMS and peaks",
+          "builds_on": [
+            "sim_page",
+            "signals_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "miles-base",
+              "text": "estimate a random response's RMS mode by mode with Miles' equation;"
+            },
+            {
+              "trial": 5,
+              "problem": "lines",
+              "text": "read a PSD from a run: lines across a peak, and how long it takes;"
+            },
+            {
+              "trial": 8,
+              "problem": "davenport",
+              "text": "find how often a response crosses a level, and its largest peak."
+            }
+          ]
         }
       ]
     },
@@ -127,37 +535,183 @@
         {
           "attr": "gyroscope_page",
           "title": "Gyroscope",
-          "about": "a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top"
+          "about": "a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top",
+          "builds_on": [
+            "rigid_body_page"
+          ],
+          "goals": [
+            {
+              "trial": 2,
+              "problem": "steady-tilted",
+              "text": "work out the steady precession rate, and see a top let go at it hold its tilt;"
+            },
+            {
+              "trial": 3,
+              "problem": "faster-spin",
+              "text": "see how the spin sets how deep and how fast it nods, and how fast it precesses;"
+            },
+            {
+              "trial": 4,
+              "problem": "sleeping",
+              "text": "find how fast a top must spin to sleep upright."
+            }
+          ]
         },
         {
           "attr": "torsional_page",
           "title": "Torsional vibration",
-          "about": "a drive train run up and twisted: its criticals, built by hand"
+          "about": "a drive train run up and twisted: its criticals, built by hand",
+          "builds_on": [
+            "sim_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "critical",
+              "text": "find a drive train's mode, and the speed where an order meets it;"
+            },
+            {
+              "trial": 2,
+              "problem": "tooth-pass",
+              "text": "refer a gearbox's inertias, and find where the tooth-pass meets its mesh;"
+            },
+            {
+              "trial": 3,
+              "problem": "margin",
+              "text": "check a running speed's margin to the criticals."
+            }
+          ]
         },
         {
           "attr": "rotor_page",
           "title": "Jeffcott rotor",
-          "about": "a disk on a spinning shaft: its critical speeds, run up through and balanced"
+          "about": "a disk on a spinning shaft: its critical speeds, run up through and balanced",
+          "builds_on": [
+            "sdof_page",
+            "gyroscope_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "critical",
+              "text": "find a rotor's critical speed, and run it up through it;"
+            },
+            {
+              "trial": 4,
+              "problem": "overhung",
+              "text": "see the spin split a tilting disk's whirl into forward and backward;"
+            },
+            {
+              "trial": 7,
+              "problem": "balance",
+              "text": "balance a rotor by hand from its readings, with a trial weight."
+            }
+          ]
         },
         {
           "attr": "stability_page",
           "title": "Rotor stability",
-          "about": "a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub"
+          "about": "a rotor whose whirl grows by itself: internal damping, seals, oil whip, a two-pole shaft and rub",
+          "builds_on": [
+            "rotor_page"
+          ],
+          "goals": [
+            {
+              "trial": 4,
+              "problem": "oil-whip",
+              "text": "find where oil whip sets in, and see why more damping doesn't move it;"
+            },
+            {
+              "trial": 5,
+              "problem": "gravity-critical",
+              "text": "see an asymmetric shaft's unstable band, and gravity's critical at half its speed;"
+            },
+            {
+              "trial": 7,
+              "problem": "rub-whirl",
+              "text": "see a rub drive a whirl rather than only damp it."
+            }
+          ]
         },
         {
           "attr": "bearings_page",
           "title": "Bearings",
-          "about": "a journal in its oil film or between its magnets: its locus, oil whip and a magnetic bearing's control"
+          "about": "a journal in its oil film or between its magnets: its locus, oil whip and a magnetic bearing's control",
+          "builds_on": [
+            "rotor_page",
+            "stability_page"
+          ],
+          "goals": [
+            {
+              "trial": 2,
+              "problem": "eccentricity",
+              "text": "see the journal climb its locus toward the center as the speed rises;"
+            },
+            {
+              "trial": 4,
+              "problem": "below-whip",
+              "text": "see a pushed journal come back below the onset and whip above it, and choose a bearing that whips later;"
+            },
+            {
+              "trial": 6,
+              "problem": "magnet-gain",
+              "text": "find the least gain that holds a journal between its magnets."
+            }
+          ]
         },
         {
           "attr": "rotor_builder_page",
           "title": "Rotor builder",
-          "about": "build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability"
+          "about": "build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability",
+          "builds_on": [
+            "frame_page",
+            "rotor_page",
+            "stability_page",
+            "bearings_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "section-inertia",
+              "text": "build a rotor from shaft sections and find its modes;"
+            },
+            {
+              "trial": 4,
+              "problem": "critical",
+              "text": "find its critical speeds on the Campbell diagram;"
+            },
+            {
+              "trial": 7,
+              "problem": "log-dec",
+              "text": "check its stability by the log decrement."
+            }
+          ]
         },
         {
           "attr": "diagnostics_page",
           "title": "Machinery diagnostics",
-          "about": "one machine run live, its faults read from its signals: a run-up's orders, gear-mesh sidebands, bearing defects by the envelope, and a cracked, rubbing or hot shaft"
+          "about": "one machine run live, its faults read from its signals: a run-up's orders, gear-mesh sidebands, bearing defects by the envelope, and a cracked, rubbing or hot shaft",
+          "builds_on": [
+            "torsional_page",
+            "rotor_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "mesh",
+              "text": "find a gearbox's mesh frequency and its harmonics;"
+            },
+            {
+              "trial": 3,
+              "problem": "quefrency",
+              "text": "find a cracked tooth by its sidebands and the cepstrum;"
+            },
+            {
+              "trial": 4,
+              "problem": "bpfo",
+              "text": "find a bearing defect by envelope analysis."
+            }
+          ]
         }
       ]
     },
@@ -167,32 +721,160 @@
         {
           "attr": "test_page",
           "title": "Virtual modal test",
-          "about": "measuring the FRF from force and response signals, and fitting modes"
+          "about": "measuring the FRF from force and response signals, and fitting modes",
+          "builds_on": [
+            "random_page"
+          ],
+          "goals": [
+            {
+              "trial": 3,
+              "problem": "half-power",
+              "text": "find a mode's damping from its half-power points, and see a short block widen them;"
+            },
+            {
+              "trial": 2,
+              "problem": "coherence",
+              "text": "read the coherence, and pick H1 or H2 against the noise;"
+            },
+            {
+              "trial": 4,
+              "problem": "exp-window",
+              "text": "use an exponential window, and take its damping off again;"
+            },
+            {
+              "trial": 8,
+              "problem": "mpc",
+              "text": "tell a complex mode from a real one, and see what a real-mode fit misses."
+            }
+          ]
         },
         {
           "attr": "oma_page",
           "title": "Operational modal analysis",
-          "about": "the modes from the responses alone, the forces unknown"
+          "about": "the modes from the responses alone, the forces unknown",
+          "builds_on": [
+            "test_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "line-spacing",
+              "text": "find a structure's modes from its ambient response alone, by FDD;"
+            },
+            {
+              "trial": 2,
+              "problem": "efdd-damping",
+              "text": "get each mode's damping from its bell (EFDD);"
+            },
+            {
+              "trial": 7,
+              "problem": "kurtosis",
+              "text": "tell a machine's sine from a mode by its kurtosis."
+            }
+          ]
         },
         {
           "attr": "rotor_measurements_page",
           "title": "Rotor measurements",
-          "about": "a rotor run up and coasted down, measured by probes at its bearings: its criticals and damping fitted"
+          "about": "a rotor run up and coasted down, measured by probes at its bearings: its criticals and damping fitted",
+          "builds_on": [
+            "rotor_builder_page",
+            "test_page",
+            "oma_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "sweep",
+              "text": "run one mode through its critical quickly and slowly, and see a run-up peak late and a coast-down early, lower than the steady peak, and why;"
+            },
+            {
+              "trial": 7,
+              "problem": "rotate",
+              "text": "see how probes at 45° read a split critical, and work any direction from two;"
+            },
+            {
+              "trial": 10,
+              "problem": "af",
+              "text": "tell a bowed shaft from an unbalanced one by its slow roll, and fit a critical's damping."
+            }
+          ]
         },
         {
           "attr": "updating_page",
           "title": "Model updating",
-          "about": "comparing a model with a test, and correcting it"
+          "about": "comparing a model with a test, and correcting it",
+          "builds_on": [
+            "sim_page",
+            "test_page"
+          ],
+          "goals": [
+            {
+              "trial": 2,
+              "problem": "mac",
+              "text": "compare a model's shapes with a test's by MAC;"
+            },
+            {
+              "trial": 1,
+              "problem": "spring-share",
+              "text": "see which modes an error moves, by their sensitivities;"
+            },
+            {
+              "trial": 6,
+              "problem": "gauss-newton",
+              "text": "update the model's springs against the test, a step a press."
+            }
+          ]
         },
         {
           "attr": "planning_page",
           "title": "Test planning",
-          "about": "where to put the sensors, and what the structure does as it runs"
+          "about": "where to put the sensors, and what the structure does as it runs",
+          "builds_on": [
+            "updating_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "one-mode-share",
+              "text": "place sensors by effective independence;"
+            },
+            {
+              "trial": 6,
+              "problem": "mac-pair",
+              "text": "see an operational deflection shape as a mix of modes;"
+            },
+            {
+              "trial": 8,
+              "problem": "reference",
+              "text": "put the reference sensor where the structure moves most."
+            }
+          ]
         },
         {
           "attr": "variability_page",
           "title": "Variability && localization",
-          "about": "scatter in the chain's properties by Monte Carlo, and modes localized in a mistuned ring of blades"
+          "about": "scatter in the chain's properties by Monte Carlo, and modes localized in a mistuned ring of blades",
+          "builds_on": [
+            "sim_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "shares",
+              "text": "estimate each mode's scatter from its strain energies;"
+            },
+            {
+              "trial": 4,
+              "problem": "band",
+              "text": "find a bladed disk's band of modes;"
+            },
+            {
+              "trial": 6,
+              "problem": "participation",
+              "text": "see weak coupling localize a mode on one blade."
+            }
+          ]
         }
       ]
     },
@@ -202,22 +884,123 @@
         {
           "attr": "shock_page",
           "title": "Shock and earthquakes",
-          "about": "a pulse or an earthquake fired on a shaking table under a row of oscillators and a building"
+          "about": "a pulse or an earthquake fired on a shaking table under a row of oscillators and a building",
+          "builds_on": [
+            "sim_page",
+            "random_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "soft-asymptote",
+              "text": "read a shock's response spectrum, from its stiff end to its soft one;"
+            },
+            {
+              "trial": 4,
+              "problem": "hardest-hit",
+              "text": "see a component on the building hit harder than the shot's peak;"
+            },
+            {
+              "trial": 5,
+              "problem": "combine",
+              "text": "combine the modes' peaks from the spectrum, and set the rules against the run;"
+            },
+            {
+              "trial": 6,
+              "problem": "design-sa",
+              "text": "read a design spectrum and find each mode's peak on it;"
+            },
+            {
+              "trial": 8,
+              "problem": "isolation-spec",
+              "text": "move a building off the spectrum's plateau on bearings."
+            }
+          ]
         },
         {
           "attr": "quarter_car_page",
           "title": "Quarter-car",
-          "about": "a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car"
+          "about": "a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car",
+          "builds_on": [
+            "random_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "bounce",
+              "text": "find a car's body bounce and wheel hop, and see each as a hump in the PSD a drive builds;"
+            },
+            {
+              "trial": 3,
+              "problem": "body-zeta",
+              "text": "see the damper trade comfort for grip;"
+            },
+            {
+              "trial": 2,
+              "problem": "rougher-faster",
+              "text": "work out how a rougher road and a higher speed raise the RMS;"
+            },
+            {
+              "trial": 8,
+              "problem": "pitch-only",
+              "text": "see the wheelbase filter the road into a half car's bounce and pitch."
+            }
+          ]
         },
         {
           "attr": "fatigue_page",
           "title": "Fatigue",
-          "about": "a bracket shaken at random, its stress counted by rainflow as it runs: S–N curves, Miner's rule, narrow-band and Dirlik estimates"
+          "about": "a bracket shaken at random, its stress counted by rainflow as it runs: S–N curves, Miner's rule, narrow-band and Dirlik estimates",
+          "builds_on": [
+            "random_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "narrow-life",
+              "text": "work out a random stress's fatigue life from its PSD;"
+            },
+            {
+              "trial": 2,
+              "problem": "rainflow",
+              "text": "count a stress's cycles by rainflow, as it runs;"
+            },
+            {
+              "trial": 4,
+              "problem": "miner",
+              "text": "add up damage by Miner's sum, and see when the narrow-band formula is too pessimistic;"
+            },
+            {
+              "trial": 8,
+              "problem": "damping-spec",
+              "text": "see damping buy life."
+            }
+          ]
         },
         {
           "attr": "acoustics_page",
           "title": "Vibro-acoustics && SEA",
-          "about": "a panel's sound, built live by dwelling: radiation efficiency, coincidence, the mass law and SEA's loss factors"
+          "about": "a panel's sound, built live by dwelling: radiation efficiency, coincidence, the mass law and SEA's loss factors",
+          "builds_on": [
+            "continuum_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "critical",
+              "text": "find a panel's critical frequency, where its bending waves match sound's;"
+            },
+            {
+              "trial": 5,
+              "problem": "mass-law",
+              "text": "work out the mass law's transmission loss, and its coincidence dip;"
+            },
+            {
+              "trial": 4,
+              "problem": "leak",
+              "text": "weigh the sound a panel radiates against what its damping takes, as SEA does."
+            }
+          ]
         }
       ]
     },
@@ -227,17 +1010,108 @@
         {
           "attr": "duffing_page",
           "title": "Duffing && Mathieu",
-          "about": "a nonlinear spring: jumps, chaos, and parametric resonance"
+          "about": "a nonlinear spring: jumps, chaos, and parametric resonance",
+          "builds_on": [
+            "sdof_page",
+            "pendulum_page"
+          ],
+          "goals": [
+            {
+              "trial": 4,
+              "problem": "backbone",
+              "text": "pluck a nonlinear spring and see its frequency follow its amplitude: the backbone;"
+            },
+            {
+              "trial": 1,
+              "problem": "lean",
+              "text": "see a hardening spring's resonance lean, and the sweeps up and down jump at different places;"
+            },
+            {
+              "trial": 3,
+              "problem": "hysteresis",
+              "text": "find two stable swings at one frequency, and which one the mass takes;"
+            },
+            {
+              "trial": 1,
+              "problem": "stiffening",
+              "text": "tell a nonlinear structure from a linear one: by the level, the sweeps and the harmonics;"
+            },
+            {
+              "trial": 6,
+              "problem": "threshold",
+              "text": "pump a spring's stiffness, and find when rest turns unstable and how fast it grows."
+            }
+          ]
         },
         {
           "attr": "fluid_page",
           "title": "Fluid–structure",
-          "about": "a cylinder ringing in water, open or in a pipe, and a tank's sloshing, held or damping a structure, live"
+          "about": "a cylinder ringing in water, open or in a pipe, and a tank's sloshing, held or damping a structure, live",
+          "builds_on": [
+            "duffing_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "cylinder",
+              "text": "find the water's added mass on a moving body;"
+            },
+            {
+              "trial": 4,
+              "problem": "confined",
+              "text": "see a narrow gap multiply it;"
+            },
+            {
+              "trial": 5,
+              "problem": "slosh",
+              "text": "find a tank's sloshing frequency;"
+            },
+            {
+              "trial": 7,
+              "problem": "tanks",
+              "text": "build a liquid damper's response by holding the drive's frequency, and see its sloshing mass hold the structure's peak down;"
+            },
+            {
+              "trial": 8,
+              "problem": "tuning",
+              "text": "tune a liquid damper by its depth."
+            }
+          ]
         },
         {
           "attr": "self_excited_page",
           "title": "Self-excited vibration",
-          "about": "negative damping and limit cycles, live: stick-slip on a belt, galloping, vortex-induced vibration and flutter"
+          "about": "negative damping and limit cycles, live: stick-slip on a belt, galloping, vortex-induced vibration and flutter",
+          "builds_on": [
+            "fluid_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "belt-zeta",
+              "text": "see a falling friction curve make a negative damping, and work out its ζ;"
+            },
+            {
+              "trial": 2,
+              "problem": "belt-onset",
+              "text": "see the swing it grows to stick to the belt, and find the speed that stops it;"
+            },
+            {
+              "trial": 3,
+              "problem": "galloping-onset",
+              "text": "find galloping's onset speed by Den Hartog's criterion;"
+            },
+            {
+              "trial": 5,
+              "problem": "lock-in",
+              "text": "find where vortex shedding locks in;"
+            },
+            {
+              "trial": 7,
+              "problem": "coalescence",
+              "text": "see flutter come as two modes' frequencies close in, and mass balance put it off."
+            }
+          ]
         }
       ]
     },
@@ -247,7 +1121,38 @@
         {
           "attr": "active_control_page",
           "title": "Active control",
-          "about": "the chain live with a feedback loop on it: velocity or position, collocation, spillover, lag and the actuator's limit, against a tuned mass damper and a skyhook"
+          "about": "the chain live with a feedback loop on it: velocity or position, collocation, spillover, lag and the actuator's limit, against a tuned mass damper and a skyhook",
+          "builds_on": [
+            "sim_page",
+            "self_excited_page"
+          ],
+          "goals": [
+            {
+              "trial": 1,
+              "problem": "modal-estimate",
+              "text": "add damping by collocated velocity feedback, and estimate it mode by mode;"
+            },
+            {
+              "trial": 2,
+              "problem": "position",
+              "text": "see why it's the velocity that's fed back, not the displacement;"
+            },
+            {
+              "trial": 4,
+              "problem": "spillover",
+              "text": "see a non-collocated loop spill over and go unstable, and its actuator's limit hold it in a limit cycle;"
+            },
+            {
+              "trial": 5,
+              "problem": "lag-phase",
+              "text": "see lag turn a collocated loop unstable;"
+            },
+            {
+              "trial": 8,
+              "problem": "skyhook",
+              "text": "isolate a machine with a skyhook damper."
+            }
+          ]
         }
       ]
     }

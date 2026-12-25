@@ -735,6 +735,43 @@ NOTES_MODULES = {
 }
 
 
+def notes_source(attr: str) -> str:
+    """Page `attr`'s notes as written, before `load_notes` fills them in: the `theory/` file its notes module
+    loads."""
+    module = (resources.files("vib_tutorial.course") / f"{NOTES_MODULES[attr]}.py").read_text(encoding="utf-8")
+    name = re.search(r'load_notes\(\s*"(\w+)"', module)
+    assert name, f"{attr}: no load_notes in {NOTES_MODULES[attr]}"
+    return (THEORY / f"{name.group(1)}.html").read_text(encoding="utf-8")
+
+
+def goals_of(attr: str) -> tuple[tuple[int, str, str], ...]:
+    """Page `attr`'s goals (*On this page you'll*): each its trial's number (from 1), its problem's key, its text."""
+    found = GOALS.search(notes_source(attr))
+    return (
+        tuple((int(n), key, " ".join(text.split())) for n, key, text in GOAL.findall(found.group(2))) if found else ()
+    )
+
+
+def builds_on(attr: str) -> tuple[str, ...]:
+    """The earlier pages page `attr` says it builds on (the page standard's item 5): those its notes' opening
+    paragraph, after its Before links and goals, links or names, in the course's order."""
+    import html as entities
+
+    pages = order()
+    earlier = pages[: pages.index(attr)]
+    text = notes_source(attr).split("</before>", 1)[-1]
+    text = re.sub(r"<goals.*?</goals>|<!--.*?-->|<h\d.*?</h\d>", "", text, flags=re.S)
+    paragraphs = [p for p in re.findall(r"<p[^>]*>(.*?)</p>", text, re.S) if "Symbols are defined" not in p]
+    first = paragraphs[0] if paragraphs else ""
+    linked = set(re.findall(r"page:(\w+)", first))
+    plain = entities.unescape(re.sub(r"<[^>]+>", "", first))
+
+    def named(page: str) -> bool:
+        return title(page).replace("&&", "&").split(" (")[0].split(" &")[0] in plain
+
+    return tuple(page for page in earlier if page in linked or named(page))
+
+
 def page_module(attr: str):
     """The module of page `attr` (imported now if it isn't yet: it imports Qt); the Simulation page's too, which the
     main window builds itself."""

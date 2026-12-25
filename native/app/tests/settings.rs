@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
 use vib_app::look;
 use vib_app::settings::{FILE, Saved, Settings};
 use vib_app::shell::Shell;
@@ -93,5 +94,92 @@ fn the_file_is_found_where_vib_settings_points() {
             "{}",
             path.display()
         );
+    }
+}
+
+#[test]
+fn a_pages_first_visit_puts_up_its_strip_once() {
+    let path = folder("strip").join(FILE);
+    let mut h = harness(Settings::at(path.clone()));
+    assert!(h.state().strip_showing(), "the first page, first shown");
+    h.get_by_label("The course starts here.");
+    h.get_by_label("F1 opens the page's notes.");
+    h.get_by_label("Close the first-visit strip").click();
+    h.run();
+    assert!(!h.state().strip_showing(), "closed");
+
+    let second = h.state().order()[1].clone();
+    h.state_mut().set_list(false); // the course list names the pages too
+    h.state_mut().show(&second.attr);
+    h.run();
+    h.run();
+    assert!(h.state().strip_showing(), "the next page's first visit");
+    let built_on = &second.builds_on[0];
+    let title = h
+        .state()
+        .order()
+        .iter()
+        .find(|p| &p.attr == built_on)
+        .unwrap()
+        .title
+        .clone();
+    h.get_by_label(&title).click(); // back to the page it builds on, by its link
+    h.run();
+    h.run();
+    assert_eq!(&h.state().current().attr, built_on);
+    assert!(
+        !h.state().strip_showing(),
+        "seen already: no strip, and the other page's went when it was left"
+    );
+    drop(h);
+
+    let mut h = harness(Settings::at(path));
+    h.state_mut().show(&second.attr);
+    h.run();
+    h.run();
+    assert!(!h.state().strip_showing(), "seen in an earlier run");
+}
+
+#[test]
+fn try_it_sets_up_the_first_goals_trial() {
+    let mut h = harness(Settings::none());
+    let goal = h.state().current().goals[0].clone();
+    h.get_by_label("Try it").click();
+    h.step(); // a frame: running, it keeps repainting
+    h.step();
+    assert!(!h.state().strip_showing(), "done with it");
+    assert!(
+        h.state_mut().page_mut().running(),
+        "trial {} set up and running",
+        goal.trial
+    );
+}
+
+#[test]
+fn every_pages_goals_and_what_it_builds_on_are_there() {
+    let h = harness(Settings::none());
+    let order: Vec<_> = h.state().order().to_vec();
+    for (i, page) in order.iter().enumerate() {
+        assert_eq!(
+            page.builds_on.is_empty(),
+            i == 0,
+            "{}: builds on an earlier page",
+            page.attr
+        );
+        for attr in &page.builds_on {
+            let at = order.iter().position(|p| &p.attr == attr);
+            assert!(at.is_some_and(|j| j < i), "{}: {attr} is an earlier page", page.attr);
+        }
+        assert!(!page.goals.is_empty(), "{}: its goals", page.attr);
+        let made = vib_app::page::make(page);
+        let trials = made.trial_names().len();
+        for goal in &page.goals {
+            assert!(
+                (1..=trials).contains(&goal.trial),
+                "{}: trial {} of {trials}",
+                page.attr,
+                goal.trial
+            );
+        }
     }
 }

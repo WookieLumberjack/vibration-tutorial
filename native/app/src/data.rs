@@ -15,6 +15,23 @@ pub struct PageInfo {
     pub attr: String,
     pub title: String,
     pub about: String,
+    /// The earlier pages it builds on (`links.builds_on`), by attribute.
+    #[serde(default)]
+    pub builds_on: Vec<String>,
+    /// Its goals, *On this page you'll* (`links.goals_of`).
+    #[serde(default)]
+    pub goals: Vec<Goal>,
+}
+
+/// One of a page's goals: a trial to try and a problem to solve.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Goal {
+    /// The trial's number in the page's Things to try, from 1.
+    pub trial: usize,
+    /// The practice problem's key.
+    pub problem: String,
+    /// What the reader will do, rich text ("set a mount's natural frequency …;").
+    pub text: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
