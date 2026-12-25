@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app opens a page you haven't seen before with a strip over it: the pages it builds on (each a link),
+  its first goal with a Try it button that sets up that trial, and F1 for the notes. It shows once a page, ever,
+  and closes with ✕ or when you move on.
 - The egui app keeps its theme, the pages you've shown and the practice problems you've solved between runs, in
   `egui-settings.json` in your settings folder (or `$VIB_SETTINGS`); a file it can't read is put aside, not
   written over.

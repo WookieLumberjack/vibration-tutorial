@@ -13,6 +13,8 @@
 //!   Ctrl+1 … Ctrl+9 a group, F1 the page's notes.
 //! - The notes stay HTML (#689 item 14): `scripts/export_notes.py` writes them, `<attr>.html` a page, and Notes
 //!   opens the page's in the browser. Without them, Notes says how to export them.
+//! - A page's first show (ever) puts up a strip over it (`first_visit`): what it builds on, its first goal with
+//!   Try it, F1 for the notes; it goes when closed, or when the reader moves on.
 //! - The theme, the pages seen and the problems solved are kept between runs (`settings`, `with_settings`): saved
 //!   when one changes, not every frame.
 //! - Under `--timings` (`main.rs`), a `timing::Scenarios` drives the pages, and every frame's step, measure, draw
@@ -79,6 +81,8 @@ pub struct Shell {
     seen: BTreeSet<String>,
     /// What was last kept: the theme, how many pages seen, how many problems solved (each only grows).
     kept: (usize, usize, usize),
+    /// The page whose first-visit strip shows, until it's closed or the reader moves on.
+    strip: Option<usize>,
 }
 
 impl Shell {
@@ -130,6 +134,7 @@ impl Shell {
             settings: Settings::none(),
             seen: BTreeSet::new(),
             kept: (0, 0, 0),
+            strip: None,
         }
     }
 
@@ -332,6 +337,9 @@ impl Shell {
         let attr = &self.order[self.current].attr;
         if !self.seen.contains(attr) {
             self.seen.insert(attr.clone());
+            self.strip = Some(self.current); // its first visit, ever
+        } else if self.strip.is_some_and(|i| i != self.current) {
+            self.strip = None; // moved on: it was for that page's first visit
         }
         let now = self.keeping();
         if now == self.kept {
@@ -347,6 +355,71 @@ impl Shell {
             seen: self.seen.clone(),
             solved,
         });
+    }
+
+    /// Whether the page showing has its first-visit strip up.
+    pub fn strip_showing(&self) -> bool {
+        self.strip == Some(self.current)
+    }
+
+    /// The first-visit strip, on a page's first show (ever): what it builds on, a link to each; its first goal, with
+    /// its trial a click away; and F1 for its notes. A page opens on its system, its notes a key away.
+    fn first_visit(&mut self, ui: &mut egui::Ui) {
+        enum Do {
+            Show(String),
+            Try(usize),
+            Close,
+        }
+        let info = self.order[self.current].clone();
+        let mut act = None;
+        ui.horizontal_wrapped(|ui| {
+            if info.builds_on.is_empty() {
+                ui.label("The course starts here.");
+            } else {
+                ui.label("Builds on");
+                let n = info.builds_on.len();
+                for (k, attr) in info.builds_on.iter().enumerate() {
+                    let title = self.index(attr).map_or(attr.as_str(), |i| self.order[i].title.as_str());
+                    if ui.link(title).on_hover_text("Go to that page").clicked() {
+                        act = Some(Do::Show(attr.clone()));
+                    }
+                    let joint = match n - 1 - k {
+                        0 => ".",
+                        1 => " and",
+                        _ => ",",
+                    };
+                    ui.label(joint);
+                }
+            }
+            if let Some(goal) = info.goals.first() {
+                ui.label("First:");
+                crate::rich::label(ui, &format!("{}.", goal.text.trim_end_matches([';', '.', ','])), false);
+                let r = ui
+                    .button("Try it")
+                    .on_hover_text("Set up the trial it names, in Things to try");
+                if r.clicked() {
+                    act = Some(Do::Try(goal.trial - 1));
+                }
+            }
+            ui.weak("F1 opens the page's notes.");
+            let r = ui.small_button("✕").on_hover_text("Close this");
+            let enabled = r.enabled();
+            r.widget_info(move || {
+                egui::WidgetInfo::labeled(egui::Role::Button, enabled, "Close the first-visit strip")
+            });
+            if r.clicked() {
+                act = Some(Do::Close);
+            }
+        });
+        match act {
+            Some(Do::Show(attr)) => self.show(&attr),
+            Some(Do::Try(i)) => {
+                self.page().load_trial(i);
+                self.strip = None;
+            }
+            Some(Do::Close) => self.strip = None,
+            None => {}
+        }
     }
 
     /// Put on the theme named `name`, if there is one.
@@ -709,6 +782,9 @@ impl eframe::App for Shell {
             ctx.request_repaint();
         }
         egui::Panel::top("run bar").show(ui, |ui| self.run_bar(ui));
+        if self.strip_showing() {
+            egui::Panel::top("first visit").show(ui, |ui| self.first_visit(ui));
+        }
         if self.show_list {
             egui::Panel::left("course")
                 .resizable(false)
@@ -734,7 +810,11 @@ impl eframe::App for Shell {
         if let Some(attr) = self.page().take_link() {
             self.show(attr);
         }
+        let strip = self.strip;
         self.keep();
+        if self.strip != strip {
+            ctx.request_repaint(); // the strip comes or goes on the next frame
+        }
         if self.timing.is_some() {
             let clock = self.page().sim_clock();
             let last_cpu_ms = frame.info().cpu_usage.map(|s| f64::from(s) * 1e3);

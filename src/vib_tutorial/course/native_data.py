@@ -4,7 +4,8 @@ The Python app stays the reference while the port catches up, so the shell takes
 rather than a copy kept by hand:
 
 - `course.json`: the groups and their pages in the course's order (`links.COURSE`): each page's attribute, its
-  tab title and what it's about.
+  tab title, what it's about, the earlier pages it builds on (`links.builds_on`) and its goals (`links.goals_of`:
+  each a trial's number from 1, a problem's key and the goal's text), which the first-visit strip shows.
 - `themes.json`: every theme (`style.THEMES`), each field as `style.Theme` holds it: a color `#rrggbb`, a palette a
   list, `energy` a mapping, `block_tints` keyed `"b|i"`, and `null` where the Light theme keeps the platform's own
   widget colors; and `method`, the roles the theme works out for the methods of component mode synthesis
@@ -40,9 +41,18 @@ def course() -> dict[str, Any]:
     return {
         "about": "The course's pages in order, in groups (links.COURSE). Written by scripts/export_native_data.py.",
         "groups": [
-            {"name": group, "pages": [{"attr": a, "title": t, "about": about} for a, t, about in pages]}
-            for group, pages in links.COURSE
+            {"name": group, "pages": [_page(a, t, about) for a, t, about in pages]} for group, pages in links.COURSE
         ],
+    }
+
+
+def _page(attr: str, title: str, about: str) -> dict[str, Any]:
+    return {
+        "attr": attr,
+        "title": title,
+        "about": about,
+        "builds_on": list(links.builds_on(attr)),
+        "goals": [{"trial": n, "problem": key, "text": text} for n, key, text in links.goals_of(attr)],
     }
 
 
