@@ -68,6 +68,7 @@ SHAPE_WEIGHT = 0.1  # a shape residual against a relative frequency one: the fre
 IN_STEP = 10.0  # degrees: a model's lag this close to the structure's is in step
 SAME_SIZE = 1.15  # an amplitude ratio within this (or its inverse): the same size
 LOOK_ALIKE = 0.5  # an off-diagonal auto-MAC above this: two modes the sensors can't tell apart
+TIE = 1e-12  # auto-MAC terms this close are a tie (round-off): the note names the first pair of them
 
 
 @dataclass(frozen=True)
@@ -401,10 +402,13 @@ def sensors_view(live: LiveUpdating) -> SensorsView:
     values = np.nan_to_num(c.comac, nan=0.0)
     auto_note = ""
     if k >= 2:
-        off = c.auto_mac - np.diag(np.diag(c.auto_mac))
-        i, j = np.unravel_index(int(np.argmax(off)), off.shape)
-        auto_note = f"Largest off-diagonal term {fixed(float(off[i, j]), 2)}, test modes {i + 1} and {j + 1}."
-        if off[i, j] > LOOK_ALIKE:
+        # The upper triangle (the matrix is symmetric), the first pair of a tie: which of a few zeros is largest is
+        # each machine's round-off.
+        pairs = [(i, j) for i in range(k) for j in range(i + 1, k)]
+        best = max(float(c.auto_mac[p]) for p in pairs)
+        i, j = next(p for p in pairs if c.auto_mac[p] >= best - TIE)
+        auto_note = f"Largest off-diagonal term {fixed(best, 2)}, test modes {i + 1} and {j + 1}."
+        if best > LOOK_ALIKE:
             auto_note += f" At {sensors.size} sensors these two look alike: add a sensor or move one."
     comac_note = ""
     if c.pairs and sensors.size:

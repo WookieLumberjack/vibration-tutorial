@@ -33,6 +33,7 @@ pub const HEADERS: [&str; 8] = ["Test", "f test", "ζ test", "Model", "f model",
 pub const IN_STEP: f64 = 10.0; // degrees: a model's lag this close to the structure's is in step
 pub const SAME_SIZE: f64 = 1.15; // an amplitude ratio within this (or its inverse): the same size
 pub const LOOK_ALIKE: f64 = 0.5; // an off-diagonal auto-MAC above this: two modes the sensors can't tell apart
+pub const TIE: f64 = 1e-12; // auto-MAC terms this close are a tie (round-off): the note names the first pair of them
 
 /// A table cell: its text, its color's role (None: the text's), its tip.
 pub type Cell = (String, Option<String>, String);
@@ -439,15 +440,17 @@ pub fn sensors_view(live: &mut LiveUpdating) -> Result<SensorsView> {
     let values: Vec<f64> = c.comac.iter().map(|v| if v.is_nan() { 0.0 } else { *v }).collect();
     let mut auto_note = String::new();
     if k >= 2 {
-        let (mut bi, mut bj, mut best) = (0, 0, f64::NEG_INFINITY);
-        for (i, row) in c.auto_mac.iter().enumerate() {
-            for (j, value) in row.iter().enumerate() {
-                let v = if i == j { 0.0 } else { *value };
-                if v > best {
-                    (bi, bj, best) = (i, j, v);
-                }
-            }
-        }
+        // The upper triangle (the matrix is symmetric), the first pair of a tie: which of a few zeros is largest is
+        // each machine's round-off.
+        let pairs: Vec<(usize, usize)> = (0..k).flat_map(|i| (i + 1..k).map(move |j| (i, j))).collect();
+        let best = pairs
+            .iter()
+            .map(|&(i, j)| c.auto_mac[i][j])
+            .fold(f64::NEG_INFINITY, f64::max);
+        let (bi, bj) = *pairs
+            .iter()
+            .find(|&&(i, j)| c.auto_mac[i][j] >= best - TIE)
+            .expect("k ≥ 2: a pair");
         auto_note = format!(
             "Largest off-diagonal term {}, test modes {} and {}.",
             fixed(best, 2),

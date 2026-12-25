@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Model updating**: when the auto-MAC's off-diagonal terms all round to zero, the Sensors tab's note named the
+  pair of test modes round-off made largest, which differed by computer ("modes 3 and 2" on one, "2 and 3" on
+  another); it now looks at each pair once and names the first of a tie, the same everywhere, in both apps.
 - **Self-excited vibration**: as the page opened, the scale bar under the block read 570 µm, from before its first
   fit; it reads the 33.8 µm it's drawn at.
 - **Self-excited vibration**: a tap's fit took a real pole for a mode whenever round-off gave it a tiny positive

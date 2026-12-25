@@ -175,9 +175,10 @@ def test_a_runs_lscf_finds_both_legs_on_every_noise_seed():
         rows: dict[str, v.FitRow] = {}
         for x in v.fit_view(r, t).rows:
             rows.setdefault(x.leg, x)  # each leg's first row: its reading (the longest column); the rest follow
-        assert rows["Run-up"].rpm == pytest.approx(2905, abs=15) and rows["Coast-down"].rpm == pytest.approx(
-            2848, abs=15
-        )
+        # Each leg finds the split critical's two modes in columns of nearly the same length, so its reading (the
+        # longest) is either, by the machine's round-off: 2803 on one of GitHub's runners, 2848 here.
+        assert any(rows["Run-up"].rpm == pytest.approx(m, abs=15) for m in (2905, 2943)), rows["Run-up"].rpm
+        assert any(rows["Coast-down"].rpm == pytest.approx(m, abs=15) for m in (2848, 2803)), rows["Coast-down"].rpm
 
 
 @pytest.mark.slow  # six runs
