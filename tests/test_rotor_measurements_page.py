@@ -357,7 +357,10 @@ def test_the_pole_table_picks_a_column_or_one_pole_of_it(page, app):
     fv = page._fit_shown
     assert fv is not None and fv.pole_table and page.pole_table.rowCount() == len(fv.pole_table)
     assert all(c.orders >= view.POLE_ROW_ORDERS for c in fv.pole_table)
-    r, col = next((r, c) for r, c in enumerate(fv.pole_table) if not c.used)
+    # A column the fit didn't use, where there is one (macOS's rounding has it use them all; picking one still
+    # makes it the only one used), with a pole beside its middle one to pick alone below.
+    columns = [(r, c) for r, c in enumerate(fv.pole_table) if len(c.cells) > 1]
+    r, col = min(columns, key=lambda rc: rc[1].used)
     page.pole_table.cellClicked.emit(r, 1)  # its speed: the column, by its middle pole
     app.processEvents()
     assert page._picks == [(col.leg, *col.middle)]
