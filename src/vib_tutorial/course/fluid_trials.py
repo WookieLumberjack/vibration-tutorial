@@ -369,7 +369,7 @@ def _tuning(rng: np.random.Generator) -> Question:
 
 
 def _tanks(rng: np.random.Generator) -> Question:
-    count = pick(rng, (2, 4, 6))
+    count = int(pick(rng, (2, 4, 6)))
     m1 = pick(rng, (500, 800, 1200))  # kg, each tank's first sloshing mass
     rest = pick(rng, (20, 40))  # t, the structure and the water that doesn't slosh
     mu = count * m1 / (rest * TONNE)

@@ -14022,6 +14022,210 @@ def live_fluid() -> dict:
     }
 
 
+def fluid_views() -> dict:
+    """`view_models/fluid.py`'s panels: `info` and `strip_label` on seven states; scripted live runs, points landed
+    as the page lands them (a ring's once a change, a dwell's kept up to date, measured every 0.5 s): the cylinder
+    plucked in water, in a pipe and in air with the theory; the held tank tapped at two depths; the tank on its
+    structure driven at two frequencies, then on a heavier structure; at each the three tabs' views and the readout
+    as the page shows it (`moving` from the stored energy, the point landed since the last change). Then the readout
+    held and at rest, and `damper_span`."""
+    from dataclasses import replace
+
+    from vib_tutorial.view_models import fluid as vf
+    from vib_tutorial.view_models import live_fluid as lf
+
+    def curve(c, every=1) -> dict:
+        return {"x": c.x[::every], "y": c.y[::every]} if c is not None else None
+
+    def run(state, script) -> dict:
+        live = lf.LiveFluid(state.params(), state.excitation())
+        landed, landed_from, measured_at = vf.Landed(), None, -1.0
+        out = []
+
+        def measure():
+            nonlocal landed_from, measured_at
+            if live.held is not None or live.t - measured_at < 0.5:
+                return
+            measured_at = live.t
+            body = live.params.body
+            if landed_from == live.changed_at and body != lf.TANK_ON:
+                return
+            point = (
+                lf.added_point(live)
+                if body == lf.CYLINDER
+                else lf.slosh_point(live)
+                if body == lf.TANK_HELD
+                else lf.dwell(live)
+            )
+            last = landed.last()
+            if (
+                isinstance(point, lf.DwellPoint)
+                and isinstance(last, lf.DwellPoint)
+                and landed_from == live.changed_at
+                and abs(point.ratio - last.ratio) <= 1e-5 * last.ratio
+            ):
+                return
+            if point is not None:
+                landed.land(point)
+                landed_from = live.changed_at
+
+        for op, arg in script:
+            if op == "run":
+                for _ in range(round(arg / 0.25)):
+                    live.advance(0.25)
+                    measure()
+            elif op == "pluck":
+                live.hold("body", arg)
+                live.let_go()
+            elif op == "tap":
+                live.hold("surface", arg)
+                live.let_go()
+            elif op == "hold":
+                live.hold("body", arg)
+            elif op == "state":
+                state = replace(state, **arg)
+                live.set_params(state.params())
+                live.set_excitation(state.excitation())
+            elif op == "look":
+                av = vf.added_view(state, landed.added)
+                sv = vf.slosh_view(state, landed.slosh)
+                dv = vf.damper_view(state, landed.dwell, lf._key(live))
+                fresh = landed.last() if landed_from == live.changed_at else None
+                moving = sum(live.stored()) > 1e-12
+                out.append(
+                    plain(
+                        {
+                            "op": arg,
+                            "t": live.t,
+                            "added": {
+                                "coefficient": curve(av.coefficient),
+                                "ratio": curve(av.ratio),
+                                "ratio_other": curve(av.ratio_other),
+                                "fritz": curve(av.fritz, 9),
+                                "open_line": curve(av.open_line),
+                                "ratio_curve": curve(av.ratio_curve, 9),
+                                "gap_now": av.gap_now,
+                                "density_now": av.density_now,
+                                "note": av.note,
+                            },
+                            "slosh": {
+                                "points": curve(sv.points),
+                                "other": curve(sv.other),
+                                "exact": curve(sv.exact, 9),
+                                "shallow": curve(sv.shallow, 9),
+                                "deep": curve(sv.deep),
+                                "depth_now": sv.depth_now,
+                                "note": sv.note,
+                            },
+                            "damper": {
+                                "points": curve(dv.points),
+                                "earlier": curve(dv.earlier),
+                                "with_tank": curve(dv.with_tank, 13),
+                                "bare": curve(dv.bare, 13),
+                                "hartog": curve(dv.hartog),
+                                "freq_now": dv.freq_now,
+                                "x_span": list(dv.x_span),
+                                "legend": list(dv.legend),
+                                "note": dv.note,
+                            },
+                            "readout": vf.readout(state, live.t, live.held is not None, moving, fresh),
+                        }
+                    )
+                )
+        return out
+
+    T = vf.FluidTrial
+    states = {
+        "default": T("", ""),
+        "air": T("", "", fluid=lf.AIR),
+        "pipe": T("", "", walled=True, ratio=1.05),
+        "other fluid": T("", "", fluid=850.0, walled=True, ratio=1.5),
+        "held": T("", "", body=lf.TANK_HELD),
+        "empty": T("", "", body=lf.TANK_HELD, depth=0.0),
+        "on": T("", "", body=lf.TANK_ON, mode=lf.DRIVE),
+    }
+    out: dict = {
+        "info": {k: vf.info(s) for k, s in states.items()},
+        "strip_label": {k: vf.strip_label(s) for k, s in states.items()},
+    }
+    theory = replace(states["default"], theory=True)
+    out["runs"] = {
+        "cylinder": run(
+            theory,
+            [
+                ("look", "rest"),
+                ("pluck", 0.02),
+                ("run", 3.0),
+                ("look", "in water"),
+                ("state", {"walled": True, "ratio": 1.5}),
+                ("run", 4.0),
+                ("look", "in a pipe"),
+                ("state", {"walled": False, "fluid": lf.AIR, "density": 500.0}),
+                ("run", 3.0),
+                ("look", "light, in air"),
+                ("hold", 0.01),
+                ("look", "held"),
+            ],
+        ),
+        "tank held": run(
+            replace(states["held"], theory=True),
+            [
+                ("look", "rest"),
+                ("tap", 0.02),
+                ("run", 12.0),
+                ("look", "sloshing"),
+                ("state", {"depth": 0.1}),
+                ("run", 2.0),
+                ("look", "draining"),
+                ("tap", 0.01),
+                ("run", 30.0),
+                ("look", "shallow"),
+                ("state", {"length": 1.0}),
+                ("tap", 0.01),
+                ("run", 12.0),
+                ("look", "shorter"),
+                ("state", {"depth": 0.0}),
+                ("look", "empty"),
+            ],
+        ),
+        "tank on": run(
+            replace(states["on"], theory=True),
+            [
+                ("look", "rest"),
+                ("run", 240.0),
+                ("look", "0.5 Hz"),
+                ("state", {"freq_hz": 0.45}),
+                ("run", 2.0),
+                ("look", "settling"),
+                ("run", 238.0),
+                ("look", "0.45 Hz"),
+                ("state", {"structure_mass": 25.0}),
+                ("run", 2.0),
+                ("look", "heavier"),
+                ("state", {"mode": lf.FREE}),
+                ("pluck", 0.05),
+                ("run", 2.0),
+                ("look", "free"),
+            ],
+        ),
+    }
+    out["span"] = [
+        list(vf.damper_span(states["on"], [])),
+        list(vf.damper_span(replace(states["on"], freq_hz=0.2), [])),
+        list(vf.damper_span(replace(states["on"], freq_hz=0.9), [])),
+    ]
+    return plain(out)
+
+
+def fluid_problems() -> dict:
+    """Fluid–structure's practice problems (`course/fluid_trials.PROBLEMS`)."""
+    from vib_tutorial.course.fluid_trials import PROBLEMS
+    from vib_tutorial.view_models.fluid import FluidTrial
+
+    cases = _problems(PROBLEMS, lambda setup: FluidTrial("", "", **setup), digits=9)
+    return {"about": "Fluid–structure's practice problems (course/fluid_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -14165,6 +14369,8 @@ FIXTURES = {
     "duffing_problems": duffing_problems,
     "fluid": fluid,
     "live_fluid": live_fluid,
+    "fluid_views": fluid_views,
+    "fluid_problems": fluid_problems,
 }
 
 
