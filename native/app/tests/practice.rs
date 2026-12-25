@@ -286,9 +286,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("duffing_page", "backbone")));
-    h.get_by_label("Next").click(); // Fluid–structure interaction, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("duffing_page", "backbone")));
+    assert_eq!(h.state_mut().practice().at(), Some(("fluid_page", "sphere")));
+    h.get_by_label("Next").click(); // Self-excited vibration, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("fluid_page", "sphere")));
 }
 
 #[test]

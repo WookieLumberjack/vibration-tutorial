@@ -61,6 +61,37 @@ TIPS = {
     "peak.</p>",
 }
 
+STRIP_TIP = (
+    "<p>The cylinder's or the structure's displacement, or the water's surface at the far wall when the tank is "
+    "held, the last 20 s. A dashed line marks a change: the motion carries on through it. Paused, drag the line at "
+    "the end back to see it then.</p>"
+)
+FORCES_TIP = (
+    "<p>The forces on the cylinder now: its spring's kx, its damper's cẋ and the fluid's push, −m<sub>a</sub>ẍ, "
+    "always against its acceleration. On the structure: its spring's and damper's, the water's pull on the tank's "
+    "walls as it sloshes, and the drive's. On the held tank, the water's pull and what holds it still. Dashed, "
+    "their sum.</p>"
+)
+ADDED_TIP = (
+    "<p>Each pluck lands a point once it has rung four times: its added mass m<sub>a</sub> = k/ω² − m over "
+    "ρ<sub>f</sub>πR², the added-mass coefficient C<sub>a</sub>, against the cylinder's radius over the pipe's "
+    "(0: open fluid). <i>Show the theory</i> draws Fritz's (R<sub>o</sub>² + R²)/(R<sub>o</sub>² − R²).</p>"
+)
+RATIO_TIP = (
+    "<p>Each pluck's frequency over the one its spring would give it in vacuum, against the cylinder's density over "
+    "the fluid's (filled: at the pipe now). The theory: 1/√(1 + C<sub>a</sub>ρ<sub>f</sub>/ρ<sub>s</sub>).</p>"
+)
+SLOSH_TIP = (
+    "<p>Each tap lands its slosh frequency against the water's depth (filled: this tank's length). The theory: "
+    "ω² = gκ tanh κd with κ = π/L, the shallow water's √(gd)/2L (dashed) and the deep water's √(gπ/L)/2π "
+    "(dotted).</p>"
+)
+DAMPER_TIP = (
+    "<p>The structure's swing over its static deflection F/k<sub>s</sub>, built by hand: hold a frequency until "
+    "the swing settles and its point lands (filled; hollow, from before a change). The theory: the response with "
+    "the tank sloshing, without its water, and Den Hartog's best peak for this much sloshing water.</p>"
+)
+
 TRIALS = (
     FluidTrial(
         "A cylinder in water",

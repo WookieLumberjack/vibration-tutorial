@@ -736,6 +736,26 @@ def duffing_page() -> dict[str, Any]:
     }
 
 
+def fluid_page() -> dict[str, Any]:
+    from . import fluid_trials as ft
+
+    return {
+        "about": "Fluid–structure's Things to try, tips and practice problems' names (course/fluid_trials.py), for "
+        "the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in ft.TRIALS],
+        "tips": ft.TIPS
+        | {
+            "strip_plot": ft.STRIP_TIP,
+            "forces_plot": ft.FORCES_TIP,
+            "added_plot": ft.ADDED_TIP,
+            "ratio_plot": ft.RATIO_TIP,
+            "slosh_plot": ft.SLOSH_TIP,
+            "damper_plot": ft.DAMPER_TIP,
+        },
+        "problems": [_problem(p) for p in ft.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -807,6 +827,7 @@ PORTED = {
     "fatigue_page.json": fatigue_page,
     "acoustics_page.json": acoustics_page,
     "duffing_page.json": duffing_page,
+    "fluid_page.json": fluid_page,
 }  # the pages the port runs, by file
 
 

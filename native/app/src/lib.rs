@@ -32,6 +32,8 @@ pub mod drawn;
 pub mod duffing_page;
 pub mod equations_ui;
 pub mod fatigue_page;
+pub mod fluid_drawn;
+pub mod fluid_page;
 pub mod forcing_page;
 pub mod frame_page;
 pub mod frf_page;

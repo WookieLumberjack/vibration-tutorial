@@ -1,0 +1,361 @@
+{
+  "about": "Fluid–structure's Things to try, tips and practice problems' names (course/fluid_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "A cylinder in water",
+      "note": "A steel cylinder 50 mm in radius, 61.7 kg a meter, on a spring that would ring it at 2.03 Hz in vacuum. In water it rings at 1.91 Hz. The water round it moves too (its streamlines, faded as it slows), and its kinetic energy is ½<m>m<sub>a</sub>ẋ</m>² with <m>m<sub>a</sub></m> = <m>ρπR</m>² = 7.85 kg a meter, the water it displaces (<m>C<sub>a</sub></m> = 1). On its free body, the water's push is −<m>m<sub>a</sub>ẍ</m>: always against the acceleration, as more mass would be.",
+      "body": "cylinder",
+      "density": 7850.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1000.0,
+      "walled": false,
+      "ratio": 1.2,
+      "length": 2.0,
+      "depth": 0.4,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "free",
+      "freq_hz": 0.5,
+      "pluck_mm": 20.0,
+      "tap_mm": 0.0,
+      "theory": false,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "In air",
+      "note": "The same cylinder in air, 1.21 kg/m³. <m>C<sub>a</sub></m> is still 1, but <m>m<sub>a</sub></m> is 9.50 g a meter, 1/6500 of the steel, and it rings at 2.03 Hz, 0.0077 % below vacuum. Added mass matters in water, and in air only for light structures (panels, membranes, balloons).",
+      "body": "cylinder",
+      "density": 7850.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1.21,
+      "walled": false,
+      "ratio": 1.2,
+      "length": 2.0,
+      "depth": 0.4,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "free",
+      "freq_hz": 0.5,
+      "pluck_mm": 20.0,
+      "tap_mm": 0.0,
+      "theory": false,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "A light body",
+      "note": "At 500 kg/m³, half the water's density (a float, or a thin tube): its 3.93 kg a meter carries 7.85 kg of water, twice its own, and it rings at 4.64 Hz against 8.03 Hz in vacuum, 0.577 of it. The fall depends only on the densities' ratio (the lower plot).",
+      "body": "cylinder",
+      "density": 500.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1000.0,
+      "walled": false,
+      "ratio": 1.2,
+      "length": 2.0,
+      "depth": 0.4,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "free",
+      "freq_hz": 0.5,
+      "pluck_mm": 20.0,
+      "tap_mm": 0.0,
+      "theory": false,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Close the gap",
+      "note": "Inside a pipe 1.05 times its radius, a gap of 2.5 mm: the water it pushes has to squeeze round it through the gap, about 20 times as fast as it moves. <m>C<sub>a</sub></m> = (<m>R<sub>o</sub></m>² + <m>R</m>²)/(<m>R<sub>o</sub></m>² − <m>R</m>²) = 20.5 (Fritz), so <m>m<sub>a</sub></m> = 161 kg a meter, 2.6 times the steel, and it rings at 1.07 Hz. Change the gap as it rings: the momentum of the cylinder and its water is kept, so it slows as the gap closes.",
+      "body": "cylinder",
+      "density": 7850.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1000.0,
+      "walled": true,
+      "ratio": 1.05,
+      "length": 2.0,
+      "depth": 0.4,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "free",
+      "freq_hz": 0.5,
+      "pluck_mm": 1.0,
+      "tap_mm": 0.0,
+      "theory": false,
+      "tab": 0,
+      "predict": {
+        "prompt": "The cylinder inside a pipe only 1.05 times its radius, a 2.5 mm gap full of water. Against the open water, its frequency…",
+        "choices": [
+          "rises: the wall stiffens the water",
+          "stays the same",
+          "falls, a little",
+          "falls, by about half"
+        ],
+        "answer": 3,
+        "ordered": true,
+        "why": [
+          "The wall adds no stiffness: it makes the water squeeze through the gap, fast, and that's mass.",
+          "The water has to get round it through the gap, about 20 times as fast as it moves: its added mass grows 20-fold.",
+          "More than a little: the added mass grows 20-fold, to 2.6 times the steel, and the frequency falls from 1.91 Hz to 1.07 Hz.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "Sloshing in a tank",
+      "note": "A tank 2 m long, filled to 0.4 m and held still. Tapped, its surface tilts one way and the other at <m>ω</m>² = <m>gκ</m> tanh <m>κd</m> with <m>κ</m> = π/<m>L</m>: 0.466 Hz. Of the 1600 kg of water, 1149 kg sloshes in this first mode; the rest moves with the tank. Its pull on the walls is the free body's.",
+      "body": "tank held",
+      "density": 7850.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1000.0,
+      "walled": false,
+      "ratio": 1.2,
+      "length": 2.0,
+      "depth": 0.4,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "free",
+      "freq_hz": 0.5,
+      "pluck_mm": 0.0,
+      "tap_mm": 20.0,
+      "theory": false,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "name": "Shallow, then deep",
+      "note": "Filled to 5 cm: a long wave, running at √(<m>gd</m>) from wall to wall and back, 0.175 Hz, just as √(<m>gd</m>)/2<m>L</m> says. Now fill it as it sloshes, to 2 m: the frequency rises, but only to 0.624 Hz, nearly the deep water's √(<m>gπ</m>/<m>L</m>)/2π = 0.625 Hz. The mode's flow dies away within about <m>L</m>/π of the surface, and the water below it stops mattering.",
+      "body": "tank held",
+      "density": 7850.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1000.0,
+      "walled": false,
+      "ratio": 1.2,
+      "length": 2.0,
+      "depth": 0.05,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "free",
+      "freq_hz": 0.5,
+      "pluck_mm": 0.0,
+      "tap_mm": 10.0,
+      "theory": false,
+      "tab": 1,
+      "predict": {
+        "prompt": "The 2 m tank filled to 2 m, forty times as deep as 5 cm. Its sloshing frequency…",
+        "choices": [
+          "rises √40 times, as √(gd) would",
+          "rises, but much less",
+          "stays the same",
+          "falls"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "√(gd) is the speed of waves long against the depth. At 2 m deep the first mode's flow dies away within L/π of the surface, and the depth stops mattering: it rises 3.6 times, not 6.3.",
+          "",
+          "More depth lets the wave run faster, up to a point: it rises from 0.175 Hz to 0.624 Hz.",
+          "More water below the surface doesn't slow the sloshing: the first mode's flow keeps near the surface, and a deeper wave runs faster."
+        ],
+        "order": [
+          3,
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A tuned liquid damper",
+      "note": "A 20 t structure at 0.5 Hz with 1 % damping carries the tank, its water sloshing at 0.466 Hz through screens that damp it at 13 %. Driven at 0.5 Hz, where it would swing 50.0 times F/<m>k<sub>s</sub></m> without its water, it settles at 4.88 times: the first sloshing mass, 1149 kg (<m>μ</m> = 0.0562), is a tuned mass damper. Hold other frequencies to build its response (speed the run up), and show the theory.",
+      "body": "tank on",
+      "density": 7850.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1000.0,
+      "walled": false,
+      "ratio": 1.2,
+      "length": 2.0,
+      "depth": 0.4,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "drive",
+      "freq_hz": 0.5,
+      "pluck_mm": 0.0,
+      "tap_mm": 0.0,
+      "theory": false,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "name": "Mistuned",
+      "note": "The tank filled to 0.25 m only: its slosh falls to 0.382 Hz, too far below the structure's, and at 0.5 Hz the structure swings 16.3 times F/<m>k<sub>s</sub></m>. A liquid damper is tuned by its depth.",
+      "body": "tank on",
+      "density": 7850.0,
+      "stiffness": 10000.0,
+      "damping": 5.0,
+      "fluid": 1000.0,
+      "walled": false,
+      "ratio": 1.2,
+      "length": 2.0,
+      "depth": 0.25,
+      "screens": 13.0,
+      "structure_mass": 20.0,
+      "structure_hz": 0.5,
+      "mode": "drive",
+      "freq_hz": 0.5,
+      "pluck_mm": 0.0,
+      "tap_mm": 0.0,
+      "theory": false,
+      "tab": 2,
+      "predict": {
+        "prompt": "The tank filled to 0.25 m instead of 0.4 m, still driven at 0.5 Hz. The structure swings…",
+        "choices": [
+          "less: it carries less water",
+          "about as much",
+          "more: the damper is out of tune"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "Less water is less to carry, but the damper works by sloshing against the structure, and at 0.25 m it sloshes at 0.382 Hz, too slow to take the 0.5 Hz swing.",
+          "The depth tunes it: at 0.25 m it sloshes at 0.382 Hz, and the swing at 0.5 Hz is three times the tuned tank's.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "body": "<p>What runs. <b>A cylinder on a spring:</b> a steel rod, across its axis, on a spring and a damper (a meter of it), in water or air, open or inside a pipe. <b>A tank, held still:</b> its water free to slosh. <b>A tank on a structure:</b> the same tank on a structure of one mode: a tuned liquid damper.</p>",
+    "density": "<p>The cylinder's density (a tube's mass over its outer volume, for a hollow one). Change it as it rings, or drag the handle on the cylinder: a heavier one is caught at rest, keeping the momentum.</p>",
+    "stiffness": "<p>The spring's stiffness, a meter of the cylinder's length.</p>",
+    "damping": "<p>The damper's, a meter of the cylinder's length.</p>",
+    "fluid": "<p>What the cylinder moves in: water, 1000 kg/m³, or air, 1.21 kg/m³. Switched as it rings, the momentum of the cylinder and the fluid it carries is kept.</p>",
+    "walled": "<p>A still pipe round the cylinder, concentric with it, full of the same fluid.</p>",
+    "ratio": "<p>The pipe's radius over the cylinder's, R<sub>o</sub>/R: the gap is R<sub>o</sub> − R. Change it as it rings.</p>",
+    "length": "<p>The tank's length L, along the motion (it's 2 m across).</p>",
+    "depth": "<p>The water's depth d. Fill or drain it as it sloshes: the surface's shape is kept.</p>",
+    "screens": "<p>How much the screens in the tank damp its sloshing, as a damping ratio: about 0.5 % for a bare tank.</p>",
+    "structure_mass": "<p>The structure's mass in the mode the damper is for (drag the handle on it, too).</p>",
+    "structure_hz": "<p>The structure's natural frequency without its water (its damping is 1 %).</p>",
+    "mode": "<p>What acts on the structure: nothing (pluck it, or tap the water), or a force of 2 kN, F cos φ, φ turning at f.</p>",
+    "freq": "<p>The drive's frequency f. Changed as it runs, the phase carries on; hold it until the swing settles, and a point lands on the Damper tab.</p>",
+    "theory": "<p>Draw the theory under the points: Fritz's added mass and the frequency it gives; the sloshing frequency against depth; the structure's response with the tank and without its water, and Den Hartog's peak.</p>",
+    "strip_plot": "<p>The cylinder's or the structure's displacement, or the water's surface at the far wall when the tank is held, the last 20 s. A dashed line marks a change: the motion carries on through it. Paused, drag the line at the end back to see it then.</p>",
+    "forces_plot": "<p>The forces on the cylinder now: its spring's kx, its damper's cẋ and the fluid's push, −m<sub>a</sub>ẍ, always against its acceleration. On the structure: its spring's and damper's, the water's pull on the tank's walls as it sloshes, and the drive's. On the held tank, the water's pull and what holds it still. Dashed, their sum.</p>",
+    "added_plot": "<p>Each pluck lands a point once it has rung four times: its added mass m<sub>a</sub> = k/ω² − m over ρ<sub>f</sub>πR², the added-mass coefficient C<sub>a</sub>, against the cylinder's radius over the pipe's (0: open fluid). <i>Show the theory</i> draws Fritz's (R<sub>o</sub>² + R²)/(R<sub>o</sub>² − R²).</p>",
+    "ratio_plot": "<p>Each pluck's frequency over the one its spring would give it in vacuum, against the cylinder's density over the fluid's (filled: at the pipe now). The theory: 1/√(1 + C<sub>a</sub>ρ<sub>f</sub>/ρ<sub>s</sub>).</p>",
+    "slosh_plot": "<p>Each tap lands its slosh frequency against the water's depth (filled: this tank's length). The theory: ω² = gκ tanh κd with κ = π/L, the shallow water's √(gd)/2L (dashed) and the deep water's √(gπ/L)/2π (dotted).</p>",
+    "damper_plot": "<p>The structure's swing over its static deflection F/k<sub>s</sub>, built by hand: hold a frequency until the swing settles and its point lands (filled; hollow, from before a change). The theory: the response with the tank sloshing, without its water, and Den Hartog's best peak for this much sloshing water.</p>"
+  },
+  "problems": [
+    {
+      "key": "sphere",
+      "title": "A sphere's added mass",
+      "hint": "See <a href=\"page:fluid_page#added-mass\">Added mass</a>.",
+      "figure": ""
+    },
+    {
+      "key": "cylinder",
+      "title": "A cylinder in water",
+      "hint": "See <a href=\"page:fluid_page#wet\">Wet and dry</a>.",
+      "figure": ""
+    },
+    {
+      "key": "confined",
+      "title": "A cylinder in a pipe",
+      "hint": "See <a href=\"page:fluid_page#confined\">Confined fluid</a>.",
+      "figure": ""
+    },
+    {
+      "key": "plate",
+      "title": "A plate mode in water",
+      "hint": "See <a href=\"page:fluid_page#plates\">A plate in water</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gap",
+      "title": "Predict: a narrower pipe",
+      "hint": "See <a href=\"page:fluid_page#confined\">Confined fluid</a>.",
+      "figure": ""
+    },
+    {
+      "key": "thicker",
+      "title": "Predict: a thicker plate",
+      "hint": "See <a href=\"page:fluid_page#plates\">A plate in water</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pipe-spec",
+      "title": "Spec: a rod in a pipe",
+      "hint": "See <a href=\"page:fluid_page#confined\">Confined fluid</a>.",
+      "figure": ""
+    },
+    {
+      "key": "slosh",
+      "title": "A tank's sloshing frequency",
+      "hint": "See <a href=\"page:fluid_page#sloshing\">Sloshing</a>.",
+      "figure": ""
+    },
+    {
+      "key": "slosh-mass",
+      "title": "A sloshing mass",
+      "hint": "See <a href=\"page:fluid_page#analogue\">The spring–mass analog</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tuning",
+      "title": "Tuning a liquid damper",
+      "hint": "See <a href=\"page:fluid_page#damper\">A tuned liquid damper</a>.",
+      "figure": ""
+    },
+    {
+      "key": "tanks",
+      "title": "Several tanks",
+      "hint": "See <a href=\"page:fluid_page#damper\">A tuned liquid damper</a>.",
+      "figure": ""
+    },
+    {
+      "key": "deeper",
+      "title": "Predict: a deeper tank",
+      "hint": "See <a href=\"page:fluid_page#sloshing\">Sloshing</a>.",
+      "figure": ""
+    },
+    {
+      "key": "even",
+      "title": "Predict: the second mode",
+      "hint": "See <a href=\"page:fluid_page#analogue\">The spring–mass analog</a>.",
+      "figure": ""
+    },
+    {
+      "key": "damper-spec",
+      "title": "Spec: a liquid damper's screens",
+      "hint": "See <a href=\"page:fluid_page#damper\">A tuned liquid damper</a>.",
+      "figure": ""
+    }
+  ]
+}
