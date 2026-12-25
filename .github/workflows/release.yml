@@ -1,4 +1,5 @@
-# Builds unsigned standalone apps for Linux, Windows and macOS with PyInstaller.
+# Builds unsigned standalone apps for Linux, Windows and macOS with PyInstaller, and the egui app
+# (native/app, #689 item 14) beside them as a preview: its release binary and the notes it opens.
 #
 # Pushing a version tag (git tag v0.2.0 && git push origin v0.2.0) builds all three and
 # publishes them as a GitHub Release. The tag must match the version in pyproject.toml.
@@ -167,9 +168,137 @@ jobs:
           compression-level: 0  # already compressed
           retention-days: ${{ github.event_name == 'schedule' && 5 || 0 }}  # nightly builds: 5 days; else the default
 
+  # The egui app, natively (#689 item 14): the release binary, the notes exported beside it (the app
+  # opens notes/ next to its executable), launched once to its first painted window (`--startup`).
+  # A preview beside the Python app until it replaces it.
+  egui:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04  # the oldest runner, for older glibc, as the Python build
+            name: linux-x86_64
+          - os: windows-latest
+            name: windows-x64
+          - os: macos-latest
+            name: macos-arm64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.2.0
+
+      # The X11 libraries winit loads, Mesa's software OpenGL and Xvfb, for the launch below.
+      - name: Install X11 and OpenGL
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-0 libxcursor1 libxrandr2 libxi6 libgl1 libegl1 \
+            libgl1-mesa-dri xvfb
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Build
+        working-directory: native
+        run: cargo build --release -p vib-app --locked
+
+      # The notes stay HTML (#689 item 14): exported by the Python package, which this job builds only for that.
+      - name: Export the notes
+        run: |
+          mkdir -p egui
+          case "$RUNNER_OS" in
+            Windows) cp native/target/release/vib-tutorial-egui.exe egui/ ;;
+            *) cp native/target/release/vib-tutorial-egui egui/ ;;
+          esac
+          uv sync --locked
+          uv run python scripts/export_notes.py egui/notes
+
+      # To the first painted window and out, twice, the start-up in the job summary. Under Xvfb on Linux;
+      # on Windows the runner has no GPU and only OpenGL 1.1, which egui can't draw with, so a failed
+      # launch there is noted, not fatal (a reader's machine has a driver).
+      - name: Smoke-test the build
+        run: |
+          case "$RUNNER_OS" in
+            Windows) exe=egui/vib-tutorial-egui.exe ;;
+            *) exe=egui/vib-tutorial-egui ;;
+          esac
+          rows=""
+          for run in cold warm; do
+            export VIB_TUTORIAL_LAUNCHED_AT=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+            # perl's alarm as the time limit: macOS has no timeout command.
+            limit=(perl -e 'alarm shift; exec @ARGV' 120)
+            if [ "$RUNNER_OS" = Linux ]; then
+              "${limit[@]}" xvfb-run -a -s "-screen 0 1440x900x24" "$exe" --startup "startup-$run.json" || true
+            else
+              "${limit[@]}" "$exe" --startup "startup-$run.json" || true
+            fi
+            if [ ! -s "startup-$run.json" ]; then
+              if [ "$RUNNER_OS" = Windows ]; then
+                echo "::warning::The $run launch painted no window (no OpenGL 2+ on the runner)"
+                continue
+              fi
+              echo "::error::The $run launch quit without painting its window"
+              exit 1
+            fi
+            t=$(cat "startup-$run.json")
+            echo "::notice title=egui start-up ($run)::$t"
+            rows="$rows| $run | $t |"$'\n'
+          done
+          { echo "### egui start-up, ${{ matrix.name }}"; echo; echo "| Run | Seconds |"; echo "| --- | --- |"
+            printf '%s' "$rows"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Package
+        run: |
+          label="${GITHUB_REF_NAME//\//-}"
+          [ "$GITHUB_REF_TYPE" = tag ] || label="${label}-${GITHUB_SHA::7}"
+          base="vib-tutorial-egui-preview-${label}-${{ matrix.name }}"
+          case "$RUNNER_OS" in
+            Linux)
+              mv egui vib-tutorial-egui
+              tar czf "$base.tar.gz" vib-tutorial-egui ;;
+            Windows)
+              mv egui vib-tutorial-egui
+              7z a -tzip -mx=9 "$base.zip" vib-tutorial-egui > /dev/null ;;
+            macOS)
+              # A plain bundle: the binary and its notes in Contents/MacOS, where the app looks for them.
+              app="Vibration Tutorial (egui preview).app"
+              mkdir -p "$app/Contents/MacOS"
+              mv egui/vib-tutorial-egui egui/notes "$app/Contents/MacOS/"
+              version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+              cat > "$app/Contents/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>Vibration Tutorial (egui preview)</string>
+            <key>CFBundleExecutable</key><string>vib-tutorial-egui</string>
+            <key>CFBundleIdentifier</key><string>io.github.wookielumberjack.vib-tutorial-egui</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$version</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          PLIST
+              codesign --force --deep --sign - "$app"  # ad hoc: Apple Silicon runs nothing unsigned
+              ditto -c -k --keepParent "$app" "$base.zip" ;;
+          esac
+          ls -lh vib-tutorial-egui-preview-*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: egui-${{ matrix.name }}
+          path: vib-tutorial-egui-preview-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: ${{ github.event_name == 'schedule' && 5 || 0 }}
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    needs: [build, egui]
     runs-on: ubuntu-latest
     permissions:
       contents: write
