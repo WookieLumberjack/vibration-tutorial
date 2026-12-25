@@ -67,6 +67,8 @@ pub struct Shell {
     rotor: (Rotor, f64),
     /// The timing scenarios driving the pages, and their frame log (`--timings`).
     timing: Option<Scenarios>,
+    /// The start-up timed, the window closed once it's painted (`--startup`).
+    startup: Option<timing::Startup>,
 }
 
 impl Shell {
@@ -114,12 +116,18 @@ impl Shell {
             chain: ChainSystem::uniform(4, 1.0, 400.0, 2.0).expect("the default chain"),
             rotor: (builder_trials::opening_rotor(), builder_trials::opening().top_rpm),
             timing: None,
+            startup: None,
         }
     }
 
     /// Run `scenarios`, logging every frame, and close the window after the last.
     pub fn time(&mut self, scenarios: Scenarios) {
         self.timing = Some(scenarios);
+    }
+
+    /// Time the start-up: once the first frame is painted, write its times and close.
+    pub fn time_startup(&mut self, startup: timing::Startup) {
+        self.startup = Some(startup);
     }
 
     /// Whether every timing scenario has run.
@@ -669,6 +677,14 @@ impl eframe::App for Shell {
                 });
             }
             ctx.request_repaint(); // every frame, as the display allows, while the scenarios run
+        }
+        if let Some(startup) = &mut self.startup {
+            if startup.frame() {
+                self.startup = None;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else {
+                ctx.request_repaint(); // the frame that shows the first one painted
+            }
         }
     }
 }

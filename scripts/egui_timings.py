@@ -4,6 +4,7 @@ for the port (#689 item 14).
     uv run python scripts/egui_timings.py                    # every scenario
     uv run python scripts/egui_timings.py --seconds 4 rotor  # just the scenarios whose label has "rotor"
     uv run python scripts/egui_timings.py --app native/target/release/vib-tutorial-egui  # a build already made
+    uv run python scripts/egui_timings.py --startup          # its start-up too, cold then warm
 
 It builds the app (`cargo build --release -p vib-app` in `native/`, unless `--app` names one), and runs it with
 `--timings`: the app opens its window on the real display, runs each scenario in
@@ -18,6 +19,10 @@ A scenario's label is `mac_timings.py`'s for the same run, so the two reports li
 paint is what eframe reports of a frame's CPU time less the app's own update: egui's tessellation and the OpenGL
 calls; the GPU's own time and the wait on the display aren't in it (they show in the frame rate).
 
+With `--startup`, the app's start-up is timed too, cold then warm (`--startup <file>`: to its first painted frame,
+since the process began and since the launch), as `mac_timings.py --app` times the packaged Python app's.
+`scripts/compare_timings.py` runs this and `mac_timings.py` back to back and puts their reports side by side.
+
 Leave the window alone while it runs: a click or a key changes the run. To share a run, paste <out>/report.md
 into the issue as it is.
 """
@@ -27,9 +32,11 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import os
 import platform
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -103,6 +110,23 @@ def table(picked: list[dict], frames: dict[str, list[dict[str, str]]]) -> list[s
     return lines
 
 
+def startup(app: Path, out: Path) -> list[str]:
+    """The app's start-up, cold then warm: to its first painted frame, since the launch and since the process
+    began."""
+    rows = ["| Run | To first window (s) | Since the process began (s) |", "| --- | --- | --- |"]
+    for run in ("cold", "warm"):
+        path = out / f"startup-{run}.json"
+        path.unlink(missing_ok=True)
+        env = dict(os.environ, VIB_TUTORIAL_LAUNCHED_AT=f"{time.time():.3f}")
+        subprocess.run([str(app), "--startup", str(path)], env=env, timeout=120, check=False)
+        if not path.exists():
+            rows.append(f"| {run} | (no window painted) | |")
+            continue
+        t = json.loads(path.read_text(encoding="utf-8"))
+        rows.append(f"| {run} | {t.get('launch', float('nan')):.2f} | {t['window']:.2f} |")
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("only", nargs="*", help="run only the scenarios whose label has one of these (any case)")
@@ -111,6 +135,7 @@ def main() -> int:
     parser.add_argument("--theme", default="Light")
     parser.add_argument("--size", default="1440x900", help="the window's size in logical pixels")
     parser.add_argument("--app", help="the app's executable, built already (default: build it for release)")
+    parser.add_argument("--startup", action="store_true", help="time the app's start-up too, cold then warm")
     args = parser.parse_args()
 
     picked = scenarios(args.only)
@@ -136,6 +161,8 @@ def main() -> int:
     if failed:
         lines += ["", "Failed to set up (the rest of its scenario ran as far as it got):", ""]
         lines += [f"- {f.removeprefix('failed ')}" for f in failed]
+    if args.startup:
+        lines += ["", "### Start-up", "", *startup(app, out)]
     report = "\n".join(lines) + "\n"
     (out / "report.md").write_text(report, encoding="utf-8")
     print("\n" + report)

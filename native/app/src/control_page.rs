@@ -1424,6 +1424,18 @@ impl Page for ControlPage {
         self.run_for(seconds);
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.live.t, self.state.speed))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
+            return false;
+        };
+        self.state.speed = SPEEDS[i];
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.running {
             return;
@@ -1431,7 +1443,7 @@ impl Page for ControlPage {
         let wanted = dt * self.state.speed;
         let duration = wanted.min(self.budget.allows(wanted));
         let (began, before) = (Instant::now(), self.live.t);
-        self.live.advance(duration, MAX_STEPS);
+        crate::timing::stepping(|| self.live.advance(duration, MAX_STEPS));
         let ran = self.live.t - before;
         if ran > 0.0 {
             self.budget.spent(began.elapsed().as_secs_f64(), ran);

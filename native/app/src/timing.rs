@@ -266,3 +266,47 @@ impl Scenarios {
         }
     }
 }
+
+/// The app's start-up, timed (`--startup <file>`, the Python's `VIB_TUTORIAL_STARTUP_FILE`): once its first frame
+/// has been painted (the frame after the first update), the seconds since the process began (`window`) and, if
+/// `VIB_TUTORIAL_LAUNCHED_AT` gave the launch's time (Unix seconds), since the launch (`launch`) are written to the
+/// file as JSON, and the window closes. The release build's smoke test, and `egui_timings.py --startup`.
+pub struct Startup {
+    path: std::path::PathBuf,
+    began: Instant,
+    launched_at: Option<f64>,
+    frames: u32,
+}
+
+impl Startup {
+    pub fn new(path: std::path::PathBuf, began: Instant, launched_at: Option<f64>) -> Self {
+        Self {
+            path,
+            began,
+            launched_at,
+            frames: 0,
+        }
+    }
+
+    /// A frame done: whether the first has been painted, its times written.
+    pub fn frame(&mut self) -> bool {
+        self.frames += 1;
+        if self.frames < 2 {
+            return false;
+        }
+        let window = self.began.elapsed().as_secs_f64();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64());
+        let launch = self.launched_at.map(|at| now - at);
+        let mut json = format!("{{\"window\": {window:.4}");
+        if let Some(launch) = launch {
+            json += &format!(", \"launch\": {launch:.4}");
+        }
+        json += "}\n";
+        if let Err(why) = std::fs::write(&self.path, json) {
+            eprintln!("{}: {why}", self.path.display());
+        }
+        true
+    }
+}

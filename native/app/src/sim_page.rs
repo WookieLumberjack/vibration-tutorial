@@ -2131,6 +2131,18 @@ impl Page for SimPage {
         self.run_for(seconds);
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.t(), self.shown.speed))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
+            return false;
+        };
+        self.shown.speed = SPEEDS[i];
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         self.wall += dt;
         if !self.running || self.chain.held.is_some() {
@@ -2140,7 +2152,7 @@ impl Page for SimPage {
         let wanted = (dt * speed).min(0.25 * speed + 0.05);
         let duration = wanted.min(self.budget.allows(wanted));
         let (began, before) = (Instant::now(), self.t());
-        self.advance(duration);
+        crate::timing::stepping(|| self.advance(duration));
         let ran = self.t() - before;
         if ran > 0.0 {
             self.budget.spent(began.elapsed().as_secs_f64(), ran);

@@ -2271,6 +2271,18 @@ impl Page for BuilderPage {
         self.settle();
     }
 
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.run_time, SPEEDS[self.playback]))
+    }
+
+    fn set_speed(&mut self, speed: f64) -> bool {
+        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
+            return false;
+        };
+        self.playback = i;
+        true
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.running || self.drag.is_some() {
             return; // not while a part is dragged to a new place
@@ -2278,7 +2290,7 @@ impl Page for BuilderPage {
         let wanted = dt * SPEEDS[self.playback];
         let duration = wanted.min(self.budget.allows(wanted));
         let (began, before) = (Instant::now(), self.run_time);
-        self.advance(duration);
+        crate::timing::stepping(|| self.advance(duration));
         let ran = self.run_time - before;
         if ran > 0.0 {
             self.budget.spent(began.elapsed().as_secs_f64(), ran);

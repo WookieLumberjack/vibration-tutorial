@@ -521,7 +521,10 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   labeled as `mac_timings.py` labels the same run), and writes the same report from the app's frame log
   (`native/app/src/timing.rs`: the work split into step, measure and draw as `frame_stats` splits it, a page's
   clock and speed by `Page::sim_clock` and `set_speed`, its stepping counted where it wraps it in
-  `timing::stepping`). `tests/timing.rs` checks every scenario's page, trial, tab and speed.
+  `timing::stepping`). `tests/timing.rs` checks every scenario's page, trial, tab and speed. `--startup` times
+  the app to its first painted frame (`timing::Startup`). `scripts/compare_timings.py` runs both apps back to back
+  and puts their reports side by side by label; the few `mac_timings.py` scenarios that need more than a page, a
+  trial, a tab and a speed (a damping law, a drag, a kept MAC) stay Python-only, "—" on the egui side.
 - **The Rust kernels.** `_native` is built for desktop Pythons, not Pyodide. `core/native.py` falls back to the
   Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
   same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already
