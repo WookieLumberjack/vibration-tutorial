@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **The notes**: every page after the first opens on the earlier page it builds on, as the page standard asks.
+  Vibration isolation, FRF matrix, Modal coupling, Torsional vibration, Machinery diagnostics, Operational modal
+  analysis and Test planning gain that line; Deriving the equations names the two pages its bodies come from.
 - **The egui app**: every model's modes come from one eigensolver, faer's QR algorithm at every size. A model of
   128 or more degrees of freedom (the Rotor builder's shaft on a fine mesh) used faer's divide and conquer, which can
   land a stiff mesh's low modes up to 2 × 10⁻³ off the Python's; the Python app is unchanged.

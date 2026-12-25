@@ -445,3 +445,31 @@ def test_every_page_is_on_a_path():
 
     on = {page for _, _, pages in PATHS for page in pages}
     assert [p for p in order() if p not in on] == []
+
+
+def test_each_page_opens_on_what_it_builds_on():
+    """The page standard's item 5: a page builds on an earlier page's system and says so in one line. Each page's
+    notes, after its Before links and goals, open on a paragraph that names or links an earlier page (the course's
+    first page has none to name). #689 item 18 added the eight that didn't."""
+    import html
+    from pathlib import Path
+
+    from vib_tutorial.course import links
+
+    course = Path(links.__file__).parent
+    order = links.order()
+    missing = []
+    for i, page in enumerate(order[1:], start=1):
+        module = course / f"{links.NOTES_MODULES[page]}.py"
+        name = re.search(r'load_notes\(\s*"(\w+)"', module.read_text(encoding="utf-8"))
+        assert name, f"{page}: no load_notes in {module.name}"
+        text = (Path(str(links.THEORY)) / f"{name.group(1)}.html").read_text(encoding="utf-8")
+        text = re.sub(r"<goals.*?</goals>|<!--.*?-->|<h\d.*?</h\d>", "", text.split("</before>", 1)[-1], flags=re.S)
+        paragraphs = [p for p in re.findall(r"<p[^>]*>(.*?)</p>", text, re.S) if "Symbols are defined" not in p]
+        first = paragraphs[0] if paragraphs else ""
+        earlier = order[:i]
+        plain = html.unescape(re.sub(r"<[^>]+>", "", first))
+        titles = [links.title(e).replace("&&", "&").split(" (")[0].split(" &")[0] for e in earlier]
+        if not set(re.findall(r"page:(\w+)", first)) & set(earlier) and not any(t in plain for t in titles):
+            missing.append(page)
+    assert not missing, f"open on the earlier page each builds on: {missing}"
