@@ -9,6 +9,9 @@
 //! `--startup <file.json>` times the start-up and closes once the first frame is painted (`timing::Startup`): the
 //! release build's smoke test.
 
+// No console window behind the app on Windows, in a release build (a debug build keeps it, for its messages).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::path::PathBuf;
 use std::time::Instant;
 
