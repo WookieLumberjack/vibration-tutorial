@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Coordinates & bases** gains two practice problems (a mode's shape with unequal masses; each mode's share of a
+  pluck's energy), and **State-space modes** three (a complex shape's lag, the swings before a mode halves, an
+  overdamped pair's ζ) and a prediction on its heavier dampers' lag, in both apps.
 - **The glossary** lists the notes' 58 abbreviations after the symbols (FRF, MAC, LSCF, PSD, SRSS, BPFO, …), each
   with what it stands for and the page that first uses it.
 - **The notes**: every page after the first opens on the earlier page it builds on, as the page standard asks.

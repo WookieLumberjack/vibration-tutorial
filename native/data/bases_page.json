@@ -338,6 +338,18 @@
       "title": "Which coupling?",
       "hint": "See <a href=\"page:bases_page#coupling\">Coupling belongs to the description</a>.",
       "figure": ""
+    },
+    {
+      "key": "mode-shape",
+      "title": "A mode's shape",
+      "hint": "See <a href=\"page:bases_page#modes\">The modes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "energy-share",
+      "title": "Each mode's energy",
+      "hint": "See <a href=\"page:bases_page#energy\">The energy along each arrow</a>.",
+      "figure": ""
     }
   ]
 }

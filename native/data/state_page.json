@@ -120,7 +120,26 @@
       "written": 0,
       "own1": null,
       "own2": null,
-      "predict": null
+      "predict": {
+        "prompt": "Each damper 10 N·s/m instead of 5. In mode 1, m₂ lags m₁ by…",
+        "choices": [
+          "less than 18.8°",
+          "about the same, 18.8°",
+          "more than 18.8°"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "The lag is the dampers' doing: they don't follow M and K, and stronger ones pull the masses further out of step, 24.0° here (it doesn't grow for ever: by 15 N·s/m it's back to 21.4°).",
+          "The masses' lag comes from the dampers that don't follow M and K: twice as strong, they pull mode 1's masses further apart in time, 24.0°.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
     },
     {
       "name": "Find A's modes by hand",
@@ -185,6 +204,24 @@
       "key": "proportional",
       "title": "Do the modes of M and K do?",
       "hint": "See <a href=\"page:state_page#compare\">Three bases compared</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lag",
+      "title": "A complex shape's lag",
+      "hint": "See <a href=\"page:state_page#complex-shapes\">Complex shapes</a>.",
+      "figure": ""
+    },
+    {
+      "key": "swings-to-halve",
+      "title": "Swings before halving",
+      "hint": "See <a href=\"page:state_page#real-basis\">A real basis: one plane a mode</a>.",
+      "figure": ""
+    },
+    {
+      "key": "overdamped-zeta",
+      "title": "An overdamped pair",
+      "hint": "See <a href=\"page:state_page#overdamped\">An overdamped mode</a>.",
       "figure": ""
     }
   ]

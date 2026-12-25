@@ -247,6 +247,47 @@ def _along(r: float) -> tuple[float, float]:
     return 0.03 / h, 0.03 * r / h
 
 
+def _mode_shape(rng: np.random.Generator) -> Question:
+    m2 = pick(rng, (2, 3, 4))
+    kc = pick(rng, (50, 100, 200))
+    s = TwoMass(1.0, m2, 400.0, kc, 400.0)
+    hz, P = s.modes()
+    w2 = float((2 * math.pi * hz[0]) ** 2)
+    r = float(P[1, 0] / P[0, 0])
+    return Question(
+        f"Two masses, 1 kg and {number(m2)} kg, are tied to the walls by 400 N/m springs and to each other by "
+        f"{number(kc)} N/m. In their first mode, how far does m₂ move for each meter m₁ moves (x₂/x₁)?",
+        r,
+        f"The first mode swings at f₁ = {number(float(hz[0]))} Hz, ω₁² = {number(w2)} rad²/s². Its first row, "
+        f"(k₁ + k<sub>c</sub> − ω₁²m₁)x₁ = k<sub>c</sub>x₂, gives x₂/x₁ = ({number(400 + kc)} − {number(w2)})/"
+        f"{number(kc)} = {number(r)}: both move the same way, the heavier mass the more, and the softer the coupling the more the "
+        "slow mode keeps to it.",
+        tolerance=0.03,
+        setup=dict(m2=m2, k2=kc, v1=_modes(s)[0], v2=_modes(s)[1], modes=True, pluck=(0.0, 0.0)),
+    )
+
+
+def _energy_share(rng: np.random.Generator) -> Question:
+    k = pick(rng, (200, 400, 1000))
+    kc = pick(rng, (20, 50, 100, 300))
+    s = TwoMass(1.0, 1.0, k, kc, k)
+    hz, P = s.modes()
+    w2 = (2 * math.pi * hz) ** 2
+    q = P.T @ np.array([0.05, 0.0])
+    energy = 0.5 * w2 * q**2
+    share = 100 * float(energy[0] / energy.sum())
+    return Question(
+        f"Two 1 kg masses are each tied to a wall by a {number(k)} N/m spring and to each other by a {number(kc)} N/m "
+        "spring. m₁ is pulled aside and let go, m₂ held at rest. What share of the energy is in the in-phase mode?",
+        share,
+        f"Let go at rest, all the energy is in the springs, ½Σω<sub>r</sub>²q<sub>r</sub>². Pulling m₁ alone puts "
+        f"equal amounts along the arrows (1, 1) and (1, −1), so each mode's share goes as its ω²: k/(2k + 2k<sub>c</sub>) "
+        f"= {number(k)}/{number(2 * k + 2 * kc)} = {number(share)} %. It stays there: the modes don't trade energy.",
+        unit="%",
+        setup=dict(k1=k, k2=kc, k3=k, v1=IN_PHASE, v2=OPPOSED, pluck=(0.05, 0.0), tab=TAB_COUPLING),
+    )
+
+
 COUPLINGS = ("Static: through the springs", "Dynamic: through the masses", "Both", "Neither: they're uncoupled")
 
 
@@ -298,6 +339,8 @@ PROBLEMS = tuple(
         ("beat-time", "The energy passing across", "energy", "The energy along each arrow", _beat_time),
         ("rail-frequency", "One arrow", "rail", "One arrow: a reduced basis, and Rayleigh's quotient", _rail_frequency),
         ("coupling-kind", "Which coupling?", "coupling", "Coupling belongs to the description", _coupling_kind),
+        ("mode-shape", "A mode's shape", "modes", "The modes", _mode_shape),
+        ("energy-share", "Each mode's energy", "energy", "The energy along each arrow", _energy_share),
     )
 )
 
