@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **The glossary** lists the notes' 58 abbreviations after the symbols (FRF, MAC, LSCF, PSD, SRSS, BPFO, …), each
+  with what it stands for and the page that first uses it.
 - **The notes**: every page after the first opens on the earlier page it builds on, as the page standard asks.
   Vibration isolation, FRF matrix, Modal coupling, Torsional vibration, Machinery diagnostics, Operational modal
   analysis and Test planning gain that line; Deriving the equations names the two pages its bodies come from.
