@@ -29,6 +29,7 @@ pub mod deriving_page;
 pub mod diagnostics_drawn;
 pub mod diagnostics_page;
 pub mod drawn;
+pub mod duffing_page;
 pub mod equations_ui;
 pub mod fatigue_page;
 pub mod forcing_page;

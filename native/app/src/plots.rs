@@ -885,6 +885,24 @@ fn best_corner(cells: &std::collections::HashSet<(i32, i32)>, frame: Rect, size:
     }
 }
 
+/// A curve's stretches between NaNs, each a line of its own (egui_plot joins across a gap).
+pub fn pieces(c: &Curve) -> Vec<Curve> {
+    let mut out = Vec::new();
+    let mut piece = Curve::empty();
+    for (x, y) in c.x.iter().zip(&c.y) {
+        if x.is_finite() && y.is_finite() {
+            piece.x.push(*x);
+            piece.y.push(*y);
+        } else if !piece.is_empty() {
+            out.push(std::mem::take(&mut piece));
+        }
+    }
+    if !piece.is_empty() {
+        out.push(piece);
+    }
+    out
+}
+
 /// The curve's points, x and y each through log₁₀ if asked (a point that can't be: left out).
 pub fn points(c: &Curve, lx: bool, ly: bool) -> Vec<[f64; 2]> {
     let f = |v: f64, log: bool| {

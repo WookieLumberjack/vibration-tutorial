@@ -283,9 +283,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("acoustics_page", "critical")));
-    h.get_by_label("Next").click(); // the Duffing oscillator, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("acoustics_page", "critical")));
+    assert_eq!(h.state_mut().practice().at(), Some(("duffing_page", "backbone")));
+    h.get_by_label("Next").click(); // Fluid–structure interaction, not ported: no problems
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("duffing_page", "backbone")));
 }
 
 #[test]

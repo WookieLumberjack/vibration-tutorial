@@ -717,6 +717,25 @@ def fatigue_page() -> dict[str, Any]:
     }
 
 
+def duffing_page() -> dict[str, Any]:
+    from . import duffing_trials as dt
+
+    return {
+        "about": "Duffing & Mathieu's Things to try, tips and practice problems' names (course/duffing_trials.py), for "
+        "the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in dt.TRIALS],
+        "tips": dt.TIPS
+        | {
+            "strip_plot": dt.STRIP_TIP,
+            "forces_plot": dt.FORCES_TIP,
+            "response_plot": dt.RESPONSE_TIP,
+            "phase_plot": dt.PHASE_TIP,
+            "chart_plot": dt.CHART_TIP,
+        },
+        "problems": [_problem(p) for p in dt.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -787,6 +806,7 @@ PORTED = {
     "quarter_car_page.json": quarter_car_page,
     "fatigue_page.json": fatigue_page,
     "acoustics_page.json": acoustics_page,
+    "duffing_page.json": duffing_page,
 }  # the pages the port runs, by file
 
 

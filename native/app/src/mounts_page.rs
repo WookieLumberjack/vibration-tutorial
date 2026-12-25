@@ -39,7 +39,7 @@ use crate::data::ThemeData;
 use crate::look::color;
 use crate::mounts_drawn::{MountDid, MountView, MountsPaint, SPRING, Shown, forces_ui};
 use crate::page::Page;
-use crate::plots::{self, dashed, dots, line, still};
+use crate::plots::{self, dashed, dots, line, pieces, still};
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
@@ -1204,24 +1204,6 @@ impl MountsPage {
         rich::tip(response.response, &self.tip("force_plot"));
         rich::label(ui, &self.force_note, true);
     }
-}
-
-/// A curve's stretches between NaNs, each a line of its own (egui_plot joins across a gap).
-fn pieces(c: &Curve) -> Vec<Curve> {
-    let mut out = Vec::new();
-    let mut piece = Curve::empty();
-    for (x, y) in c.x.iter().zip(&c.y) {
-        if x.is_finite() && y.is_finite() {
-            piece.x.push(*x);
-            piece.y.push(*y);
-        } else if !piece.is_empty() {
-            out.push(std::mem::take(&mut piece));
-        }
-    }
-    if !piece.is_empty() {
-        out.push(piece);
-    }
-    out
 }
 
 impl Default for MountsPage {
