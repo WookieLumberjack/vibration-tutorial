@@ -5,8 +5,18 @@ What changed in each release, in brief. The pull requests have the detail, and e
 yet released is under *Unreleased*, added with each pull request that changes what the app does; a release,
 about monthly or when a group of pages is done, renames it to its version.
 
-## Unreleased
+## 0.3.0 (2026-12-25)
 
+The course in Rust, as a preview (#689 item 14): every page now also runs in an egui app, offered beside the
+Python app, which stays the main download for this release.
+
+- **The egui app (preview):** all the course's pages, live, with Practice, Defaults and the notes (opened in the
+  browser). A 15–19 MB download that opens its first window in about a second, against 87–114 MB and about
+  3 s for the Python app. Each page's port was checked side by side against the Python's on every tab
+  (`docs/port-parity.md`), and its numbers against the Python's golden fixtures. Tell us what differs: the
+  next release is planned to make it the only download.
+- **Frame timings for both apps:** `scripts/egui_timings.py` times the egui app as `scripts/mac_timings.py`
+  times the Python, and `scripts/compare_timings.py` runs both back to back into one table.
 - **Model updating**: when the auto-MAC's off-diagonal terms all round to zero, the Sensors tab's note named the
   pair of test modes round-off made largest, which differed by computer ("modes 3 and 2" on one, "2 and 3" on
   another); it now looks at each pair once and names the first of a tie, the same everywhere, in both apps.
