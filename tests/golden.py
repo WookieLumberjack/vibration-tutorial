@@ -129,6 +129,25 @@ MAC_MIN = 1 - 1e-6
 # arbitrary (whirl ±1 by rounding: 3 forward on GitHub's runners, 4 here), and the Stability tab's theory curves
 # split the modes so, from 0 rpm: their count differs by machine. A port reproduces the rest.
 ARBITRARY = frozenset({"theory_zeta", "theory_forward"})
+# Fields that are round-off, compared to an absolute floor besides RTOL: a value that is zero in exact arithmetic
+# comes out as its machine's rounding, ~1e-15 of the numbers around it, and macOS's and Windows' libraries round
+# differently from the Linux the fixtures were written on (the nightly, from #689 step 3). By fixture, the field's key
+# and its floor in the field's own unit, far below anything the page shows. The Rust tests keep their own rules.
+FLOORS: dict[str, dict[str, float]] = {
+    "gyroscope": {"mean_precession": 1e-9},  # rad/s: no gravity, no precession, against a 63 rad/s spin
+    "live_duffing": {"energy": 1e-9},  # J: no noise put in, against the drive's 2 J
+    "pendulum_views": {"at": 1e-12},  # m: an arrow at the pivot
+    "torsional": {"residual": 1e-6, "share": 1e-9},  # N·m and a fraction, at a natural frequency's root
+    "rotor_swept_fit": {"re": 1e-11},  # a shape's part beside its 1.6e-6
+}
+# Fixtures whose run takes a decision on a threshold (a ring's peak, a step's record, a fit's pick), which another
+# platform's rounding can tip the other way, the run diverging from there: compared on Linux only, where they were
+# written and where the Rust port checks itself against them (CI). Elsewhere the rest of the suite covers the page.
+LINUX_ONLY: dict[str, str] = {
+    "jeffcott_live": "the tapped overhung rotor's ring is measured at another peak (14.5 against 43.5 Hz)",
+    "integration_views": "the exact update's error record stops at another step (34 against 39 points)",
+    "rotor_fits": "LSCF's stable poles pick another column (2580 rpm, 5 % apart)",
+}
 
 
 def _readiness(page: str):
@@ -15165,8 +15184,10 @@ def _shapes(found: Any, want: Any, freq: list, path: str) -> list[str]:
     return out
 
 
-def compare(found: Any, want: Any, path: str = "") -> list[str]:
-    """Where `found` (a fixture as built now) differs from `want` (as kept), beyond the tolerances (module)."""
+def compare(found: Any, want: Any, path: str = "", floors: dict[str, float] | None = None, key: str = "") -> list[str]:
+    """Where `found` (a fixture as built now) differs from `want` (as kept), beyond the tolerances (module): RTOL of
+    an array's largest number, or a field's floor (`FLOORS`, by the key it's under) where larger."""
+    floors = floors or {}
     a, b = _numbers(found), _numbers(want)
     if a is not None and b is not None:
         if a.shape != b.shape:
@@ -15178,7 +15199,8 @@ def compare(found: Any, want: Any, path: str = "") -> list[str]:
             return [f"{path}: infinities of different signs"]
         scale = float(np.abs(b[both]).max()) if both.any() else 0.0
         worst = float(np.abs(a[both] - b[both]).max()) if both.any() else 0.0
-        return [] if worst <= RTOL * scale else [f"{path}: off by {worst:.3g} (of {scale:.3g})"]
+        allowed = max(RTOL * scale, floors.get(key, 0.0))
+        return [] if worst <= allowed else [f"{path}: off by {worst:.3g} (of {scale:.3g})"]
     if isinstance(want, dict) and isinstance(found, dict):
         if found.keys() != want.keys():
             return [f"{path}: keys {sorted(found)} against {sorted(want)}"]
@@ -15189,10 +15211,11 @@ def compare(found: Any, want: Any, path: str = "") -> list[str]:
             if k == "shapes" and "freq_hz" in want and "whirl" in want:
                 out += _shapes(found[k], want[k], want["freq_hz"], f"{path}.{k}")
             else:
-                out += compare(found[k], want[k], f"{path}.{k}")
+                out += compare(found[k], want[k], f"{path}.{k}", floors, k)
         return out
     if isinstance(want, list) and isinstance(found, list):
         if len(found) != len(want):
             return [f"{path}: {len(found)} items against {len(want)}"]
-        return [p for i, (x, y) in enumerate(zip(found, want, strict=True)) for p in compare(x, y, f"{path}[{i}]")]
+        pairs = enumerate(zip(found, want, strict=True))
+        return [p for i, (x, y) in pairs for p in compare(x, y, f"{path}[{i}]", floors, key)]
     return [] if found == want else [f"{path}: {found!r} against {want!r}"[:300]]

@@ -8,20 +8,23 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 
 import pytest
-from golden import FIXTURES, GOLDEN, compare
+from golden import FIXTURES, FLOORS, GOLDEN, LINUX_ONLY, compare
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))
 def test_the_python_still_matches_its_golden_fixture(name):
+    if name in LINUX_ONLY and not sys.platform.startswith("linux") and os.environ.get("VIB_WRITE_GOLDEN") != "1":
+        pytest.skip(f"compared on Linux only: {LINUX_ONLY[name]}")
     built = FIXTURES[name]()
     path = GOLDEN / f"{name}.json"
     if os.environ.get("VIB_WRITE_GOLDEN") == "1":
         GOLDEN.mkdir(exist_ok=True)
         path.write_text(json.dumps(built, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8")
     kept = json.loads(path.read_text(encoding="utf-8"))
-    differences = compare(json.loads(json.dumps(built, allow_nan=False)), kept)
+    differences = compare(json.loads(json.dumps(built, allow_nan=False)), kept, floors=FLOORS.get(name))
     assert not differences, "\n".join(differences[:20])
 
 
@@ -39,3 +42,13 @@ def test_compare_holds_to_the_tolerances():
     assert compare(turned, modes) == []  # a simple mode's sign is free, a repeated pair's basis too
     bent = {**modes, "shapes": {"re": [[1, 0], [0, 1], [1, 0]], "im": [[0, 0]] * 3}}
     assert compare(bent, modes) != []
+    # A field's floor (FLOORS) lets its round-off through, under its own key only.
+    noisy = {"mean": [4e-15], "other": [4e-15]}
+    assert compare(noisy, {"mean": [0.0], "other": [4e-15]}, floors={"mean": 1e-9}) == []
+    assert compare(noisy, {"mean": [4e-15], "other": [0.0]}, floors={"mean": 1e-9}) != []
+    assert compare({"rows": [["x", 3e-12]]}, {"rows": [["x", 0.0]]}, floors={"rows": 1e-9}) == []  # nested rows
+    assert compare({"rows": [["x", 3e-12]]}, {"rows": [["x", 0.0]]}) != []
+
+
+def test_the_floors_and_linux_only_name_fixtures():
+    assert set(FLOORS) <= set(FIXTURES) and set(LINUX_ONLY) <= set(FIXTURES)
