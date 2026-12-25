@@ -416,6 +416,14 @@ fn ask_fluid(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_self(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::self_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Self-excited vibration problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -480,6 +488,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "acoustics_page" => Some((infos(crate::acoustics_page::DATA), ask_acoustics as AskFn)),
         "duffing_page" => Some((infos(crate::duffing_page::DATA), ask_duffing as AskFn)),
         "fluid_page" => Some((infos(crate::fluid_page::DATA), ask_fluid as AskFn)),
+        "self_excited_page" => Some((infos(crate::self_page::DATA), ask_self as AskFn)),
         _ => None,
     }
 }

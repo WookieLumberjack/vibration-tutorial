@@ -30,7 +30,19 @@ import pyqtgraph as pg
 from PySide6 import QtCore, QtWidgets
 
 from ..core.stepping import Budget
-from ..course.self_excited_trials import NOTES_HTML, PROBLEMS, TIPS, TRIALS
+from ..course.self_excited_trials import (
+    AMPLITUDE_TIP,
+    FORCES_TIP,
+    FREQ_TIP,
+    NOTES_HTML,
+    PHASE_TIP,
+    PROBLEMS,
+    RATIO_TIP,
+    STRIP_TIP,
+    TIPS,
+    TRIALS,
+    ZETA_TIP,
+)
 from ..course.style import colors
 from ..view_models import live_self as ls
 from ..view_models import self_excited as view
@@ -70,37 +82,6 @@ TAP_ROOM = 0.9  # a drag from rest reaches this share of the tap's limit (`live_
 WAKE_SECONDS = 6.0  # the cylinder's wake drawn this far back, at most
 WAKE_POINTS = 240
 SPEEDS = (0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0)
-STRIP_TIP = (
-    "<p>The body's displacement, the last 20 s (the block's from the wall's spring at rest, a section's up, the "
-    "wing's plunge down). A dashed line marks a change: the motion carries on through it. Paused, drag the line at "
-    "the end back to see it then.</p>"
-)
-FORCES_TIP = (
-    "<p>The forces on the body now: its spring's, its damper's and its source's (the belt's friction, the wind's, "
-    "the wake's lift, the wing's lift; for the cylinder, the water's damping and the reaction of the water it "
-    "carries too), and a hand's while it's held. Dashed, their sum. Watch the source's turn with the motion: "
-    "pushing along it, it feeds the swing.</p>"
-)
-ZETA_TIP = (
-    "<p>Each tap lands its damping ratio ζ (negative: growing) once it has rung four times, or grown twenty-fold, "
-    "against the speed that feeds it (filled; hollow, from before a change). The wing's two modes land both. "
-    "<i>Show the theory</i> draws the linearized ζ.</p>"
-)
-FREQ_TIP = "<p>The tap's frequency (each mode's), and the theory's.</p>"
-AMPLITUDE_TIP = (
-    "<p>Each steady swing (half its peak to peak) lands once it holds, or 0 once it rests, against the speed (the "
-    "cylinder's as a reduced velocity U/f<sub>n</sub>D). The vertical line is the speed now; <i>Show the theory</i> "
-    "draws the onset and, for galloping, the averaged steady swings (solid: they last).</p>"
-)
-RATIO_TIP = (
-    "<p>The steady swing's frequency over the body's own. For the cylinder, the lock-in plot: near 1 over a band of "
-    "speeds; the theory's dotted line is the wake's own, St U/D.</p>"
-)
-PHASE_TIP = (
-    "<p>The phase plane: the velocity against the displacement from rest since the last change, the last few "
-    "cycles; the dot is now. A growing swing spirals out, a dying one in; a limit cycle is a closed loop. For the "
-    "belt, the dashed line is its speed: a stuck block rides along it.</p>"
-)
 
 
 class SelfExcitedPage(QtWidgets.QWidget, LivePage):
@@ -340,6 +321,7 @@ class SelfExcitedPage(QtWidgets.QWidget, LivePage):
         self.apply_theme()
         self._push_params()
         self._fit(at_once=True)
+        self._draw_body()  # the scale bar's text with it
 
     # ------------------------------------------------------------- the state
     def practice_state(self) -> SelfTrial:

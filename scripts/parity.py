@@ -313,8 +313,14 @@ STATES: dict[str, list[tuple[str, float]]] = {
         ("Sloshing in a tank", 12.0),
         ("A tuned liquid damper", 240.0),
     ],
+    "self_excited_page": [
+        ("Negative damping on a belt", 8.0),
+        ("Stick-slip", 20.0),
+        ("Lock-in", 40.0),
+        ("A wing speeding up", 6.0),
+    ],
 }
-UNPORTED = "self_excited_page"  # a page not ported: the egui shell's own texts
+UNPORTED = "active_control_page"  # a page not ported: the egui shell's own texts
 
 
 def clean(text: str) -> str:

@@ -2051,3 +2051,51 @@ pair.
 - The body and its forces were squashed, the forces' rows overlapping: the side panels at the Python's widths.
 - The forces were grey: their energy colors, as the Python's.
 - Paused, the scale bar snapped to its target: the Python's snaps only on a scrub.
+
+## Self-excited vibration (`self_excited_page`)
+
+Compared with `scripts/parity.py` on 2026-12-25. It covered the opening and four Things to try (Negative damping on
+a belt, Stick-slip, Lock-in, A wing speeding up), on all 4 tabs, in Light, and in Dark for the opening and the first.
+Past the names listed below, the texts match: what runs, the readout's wording and numbers, the free body's sizes,
+the springs' and masses' labels, every tab's note. The block on its belt, the square, the cylinder with its wake and
+the wing on their springs, the forces across or up, the strip with each change marked, every tab's landed points
+against the theory and the phase plane's path match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| What runs: Body (the belt, the square, the cylinder, the wing), its info; another body starts at rest on its tab, its own boxes back to its defaults | the same (`self_views::info`, `self_trials::body_tab`, `SelfState::resolved`) | ported |
+| Its source, mass, spring and damper: the speed (its label the body's), Mass m, Stiffness k, Damping c, as it runs | the same (`SelfState::params`) | ported |
+| The belt's μ<sub>s</sub> and μ<sub>k</sub>; the section's side; the cylinder's diameter; the wing's center of mass | the same, each for its body only | ported |
+| The body tapped by hand (at rest the whole drag a tap), grips setting m, k, c and the speed as it runs | the same (`self_drawn::SelfView`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a touch) | the same | ported |
+| Start, Reset (back to rest, the points kept); Speed, the clock; paused, the scrub | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Onset: each tap's ζ and frequency against the speed (the wing's two modes), the linearized theory on request; Show the theory, Clear points; the note | the same (`self_views::onset_view`); the run looked at every 0.2 s by `self_trials::Lander`, the Python's `_measure` | ported |
+| Amplitude: each steady swing and its frequency over the body's own against the speed (the cylinder's reduced velocity), the onset, galloping's branches and the Strouhal line on request | the same (`amplitude_view`) | ported |
+| Phase plane: the path since the change over its last eight periods, the belt's speed, the last cycle's books | the same (`phase_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (the block on its belt, at rest) | the same | ported |
+| Practice: fifteen problems | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names, and the boxes'**, as on Duffing & Mathieu.
+- **The plots' names after another body**: the Python names its plots once, when the page is built, so they stay
+  "Block's x against Time" and "… against Belt speed V (m/s)" for the cylinder or the wing; the egui's follow the
+  axes, as on Fluid–structure. The axes themselves match.
+- **The reduced velocity's subscript**: U/f<sub>n</sub>D in the Python's rich text, U/fₙD in Unicode.
+- **A force's last digit** after the cylinder's 40 s (798 against 799 mN): the run's round-off.
+
+### Found by the check, fixed
+
+- The phase plane drawn at rest asked egui_plot for a dashed line a million times the plot's width, which it cut into
+  dashes until it ran out of memory: the belt's line is drawn across the plot only, as Qt clips it.
+- The phase plane's name carried its units: named as the Python's.
+- The Python opened with its scale bar reading 570 µm, written before its first fit; it reads the 33.8 µm it's drawn
+  at, as the egui did.

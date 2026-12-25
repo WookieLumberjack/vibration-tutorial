@@ -188,6 +188,10 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("Displacement x against Time");
     h.get_by_label("Next").click();
     h.run();
+    h.get_by_label(vib_app::self_drawn::NAME);
+    h.get_by_label("Block's x against Time");
+    h.get_by_label("Next").click();
+    h.run();
     h.get_by_label_contains("Not ported yet");
 }
 
@@ -297,7 +301,7 @@ const FORCES_NAME_SHOCK: &str = vib_app::shock_page::FORCES_NAME;
 
 /// A page not ported yet: the Nonlinear and flow group's second, Fluid–structure interaction.
 fn unported() -> String {
-    data::course()[9].pages[2].attr.clone()
+    data::course()[10].pages[0].attr.clone()
 }
 
 #[test]
