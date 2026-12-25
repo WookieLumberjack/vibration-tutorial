@@ -14424,6 +14424,203 @@ def live_self() -> dict:
     }
 
 
+def self_views() -> dict:
+    """`view_models/self_excited.py`'s panels: `info`, `strip_label` and `speed_label` on six states; scripted live
+    runs, points landed as the page lands them (`gui/self_excited.py`'s `_measure`: every 0.2 s of run, a tap's onset
+    once it has rung and the swing once it's steady, once a change each), looked at in 0.1 s steps: the belt tapped
+    into stick-slip, sped up to rest, with the theory, then heavier; the square section tapped below and above its
+    onset with the theory; the cylinder locked in, then faster with the theory; the wing tapped at two speeds with the
+    theory. At each the three tabs' views (the phase plane's path over its last eight periods, every 10th point) and
+    the readout as the page shows it (`moving` the swing over the last 4 s past `REST` of its scale, the point landed
+    since the last change)."""
+    from dataclasses import replace
+
+    from vib_tutorial.view_models import live_self as ls
+    from vib_tutorial.view_models import self_excited as vs
+
+    COL = ls.COL
+
+    def curve(c, every=1) -> dict | None:
+        return {"x": c.x[::every], "y": c.y[::every]} if c is not None else None
+
+    def run(state, script) -> list:
+        live = ls.LiveSelf(state.params())
+        landed = vs.Landed()
+        marks = {"measured": -1.0, "tapped": None, "onset": None, "amplitude": None, "landed": None}
+        out = []
+
+        def measure():
+            if live.held is not None or live.t - marks["measured"] < 0.2:
+                return
+            marks["measured"] = live.t
+            changed = live.changed_at
+            got = False
+            if marks["tapped"] == changed and marks["onset"] != changed:
+                onset = ls.onset_point(live)
+                if onset is not None:
+                    landed.land_onset(onset)
+                    marks["onset"] = changed
+                    got = True
+            if marks["amplitude"] != changed:
+                swing = ls.amplitude_point(live)
+                if swing is not None:
+                    landed.land_amplitude(swing)
+                    marks["amplitude"] = changed
+                    got = True
+            if got:
+                marks["landed"] = changed
+
+        for op, arg in script:
+            if op == "run":
+                for _ in range(round(arg / 0.1)):
+                    live.advance(0.1)
+                    measure()
+            elif op == "tap":
+                live.hold(live.params.rest + arg)
+                live.let_go()
+                marks["tapped"] = live.changed_at
+            elif op == "state":
+                state = replace(state, **arg)
+                live.set_params(state.params())
+            elif op == "look":
+                p = live.params
+                ov = vs.onset_view(state, landed.onsets)
+                av = vs.amplitude_view(state, landed.amplitudes)
+                t, y = live.since_change()
+                keep = t >= live.t - vs.PHASE_PERIODS / p.natural_hz
+                x, v = y[keep, COL["x"]] - p.rest, y[keep, COL["v"]]
+                cycle = vs.last_cycle(v, y[keep, COL["fed"]], y[keep, COL["dissipated"]])
+                pv = vs.phase_view(state, x, v, cycle)
+                tt, yy = live.record.t[: live.record.size], live.record.y[: live.record.size]
+                recent = yy[tt >= live.t - 4.0, COL["x"]] - p.rest
+                moving = (float(np.abs(recent).max()) if recent.size else 0.0) > ls.REST * p.scale
+                fresh = landed.last if marks["landed"] == live.changed_at else None
+                out.append(
+                    plain(
+                        {
+                            "op": arg,
+                            "t": live.t,
+                            "onset": {
+                                "zeta": curve(ov.zeta),
+                                "zeta_earlier": curve(ov.zeta_earlier),
+                                "freq": curve(ov.freq),
+                                "freq_earlier": curve(ov.freq_earlier),
+                                "zeta_theory": [curve(c, 7) for c in ov.zeta_theory],
+                                "freq_theory": [curve(c, 7) for c in ov.freq_theory],
+                                "speed_now": ov.speed_now,
+                                "x_span": list(ov.x_span),
+                                "zeta_span": list(ov.zeta_span),
+                                "freq_span": list(ov.freq_span),
+                                "note": ov.note,
+                            },
+                            "amplitude": {
+                                "amplitude": curve(av.amplitude),
+                                "amplitude_earlier": curve(av.amplitude_earlier),
+                                "ratio": curve(av.ratio),
+                                "ratio_earlier": curve(av.ratio_earlier),
+                                "stable": [curve(c, 7) for c in av.stable],
+                                "unstable": [curve(c, 7) for c in av.unstable],
+                                "onset": av.onset,
+                                "strouhal": curve(av.strouhal),
+                                "speed_now": av.speed_now,
+                                "x_span": list(av.x_span),
+                                "y_span": list(av.y_span),
+                                "ratio_span": list(av.ratio_span),
+                                "note": av.note,
+                            },
+                            "phase": {
+                                "path": curve(pv.path, 10),
+                                "points": len(pv.path.x),
+                                "belt": curve(pv.belt),
+                                "cycle": list(cycle) if cycle else None,
+                                "note": pv.note,
+                            },
+                            "moving": moving,
+                            "readout": vs.readout(state, live.t, live.held is not None, moving, live.stuck, fresh),
+                        }
+                    )
+                )
+        return out
+
+    T = vs.SelfTrial
+    states = {
+        "belt": T("", ""),
+        "slow belt": T("", "", speed=0.02, static=0.5, kinetic=0.2),
+        "gallop": T("", "", body=ls.GALLOP, side=0.2, mass=8.0),
+        "viv": T("", "", body=ls.VIV),
+        "light viv": T("", "", body=ls.VIV, mass=4.0, stiffness=235.42, damping=0.3747, diameter=0.08),
+        "wing": T("", "", body=ls.WING, x_cg=0.1),
+    }
+    texts = {k: [vs.info(t), vs.strip_label(t), vs.speed_label(t)] for k, t in states.items()}
+    scripts = {
+        "belt": (
+            T("", ""),
+            [
+                ("tap", 0.00002),
+                ("run", 25.0),
+                ("look", "stick-slip"),
+                ("state", {"speed": 0.3}),
+                ("run", 12.0),
+                ("look", "faster"),
+                ("state", {"theory": True}),
+                ("look", "theory"),
+                ("state", {"mass": 2.0, "speed": 0.1}),
+                ("tap", 0.00002),
+                ("run", 6.0),
+                ("look", "heavier"),
+            ],
+        ),
+        "gallop": (
+            T("", "", body=ls.GALLOP, speed=3.0),
+            [
+                ("tap", 0.004),
+                ("run", 8.0),
+                ("look", "below onset"),
+                ("state", {"speed": 6.0, "theory": True, "tab": vs.TAB_AMPLITUDE}),
+                ("tap", 0.004),
+                ("run", 160.0),
+                ("look", "galloping"),
+            ],
+        ),
+        "viv": (
+            T("", "", body=ls.VIV, tab=vs.TAB_AMPLITUDE),
+            [
+                ("run", 30.0),
+                ("look", "locked in"),
+                ("state", {"speed": 0.45, "theory": True}),
+                ("run", 30.0),
+                ("look", "faster"),
+            ],
+        ),
+        "wing": (
+            T("", "", body=ls.WING, speed=18.0),
+            [
+                ("tap", 0.003),
+                ("run", 4.0),
+                ("look", "18 m/s"),
+                ("state", {"speed": 25.0, "theory": True}),
+                ("tap", 0.003),
+                ("run", 15.0),
+                ("look", "25 m/s"),
+            ],
+        ),
+    }
+    out = {"texts": texts} | {k: run(state, script) for k, (state, script) in scripts.items()}
+    return {
+        "about": "view_models/self_excited.py's panels on scripted runs, points landed as the page lands them",
+        "cases": {k: {"inputs": {}, "outputs": v} for k, v in out.items()},
+    }
+
+
+def self_problems() -> dict:
+    """Self-excited vibration's practice problems (`course/self_excited_trials.PROBLEMS`)."""
+    from vib_tutorial.course.self_excited_trials import PROBLEMS
+    from vib_tutorial.view_models.self_excited import SelfTrial
+
+    cases = _problems(PROBLEMS, lambda setup: SelfTrial("", "", **setup), digits=9)
+    return {"about": "Self-excited vibration's practice problems (course/self_excited_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -14571,6 +14768,8 @@ FIXTURES = {
     "fluid_problems": fluid_problems,
     "self_excited": self_excited,
     "live_self": live_self,
+    "self_views": self_views,
+    "self_problems": self_problems,
 }
 
 

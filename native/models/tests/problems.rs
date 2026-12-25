@@ -645,6 +645,15 @@ fn fluid_plain(t: &vib_models::fluid_trials::FluidState) -> Value {
     })
 }
 
+fn self_plain(t: &vib_models::self_trials::SelfState) -> Value {
+    json!({
+        "name": t.name, "note": t.note, "body": t.body.text(), "speed": t.speed, "mass": t.mass,
+        "stiffness": t.stiffness, "damping": t.damping, "static": t.static_mu, "kinetic": t.kinetic, "side": t.side,
+        "diameter": t.diameter, "x_cg": t.x_cg, "start_mm": t.start_mm, "theory": t.theory, "tab": t.tab,
+        "predict": Value::Null,
+    })
+}
+
 fn fatigue_plain(t: &vib_models::fatigue_trials::FatigueState) -> Value {
     json!({
         "name": t.name, "note": t.note, "level": t.level, "arm": t.arm, "payload": t.payload, "k_arm": t.k_arm,
@@ -918,6 +927,7 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
         duffing_plain,
     );
     asks_and_marks(&vib_models::fluid_problems::PROBLEMS, "fluid_problems", fluid_plain);
+    asks_and_marks(&vib_models::self_problems::PROBLEMS, "self_problems", self_plain);
 }
 
 #[test]
@@ -959,6 +969,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::acoustics_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::duffing_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::fluid_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::self_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,

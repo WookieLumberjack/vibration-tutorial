@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- **Self-excited vibration**: a tap's fit took a real pole for a mode whenever round-off gave it a tiny positive
+  imaginary part, landing a ζ of 1; it now keeps only poles that oscillate, so the wing past flutter lands its two
+  growing modes the same way on every computer.
 - **Fluid–structure**: a mass under 1 kg reads in grams (the cylinder in air read "9.5 mkg"), and the *Several
   tanks* problem counts its tanks as whole numbers (it read "carries 2.0 identical liquid dampers").
 - **Duffing & Mathieu**: the pump's noise is drawn with the egui app's generator, so both apps pump from the same

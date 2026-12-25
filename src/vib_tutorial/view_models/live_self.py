@@ -88,6 +88,7 @@ RING_CROSSINGS = 9  # zero crossings of a tap's ring before it lands: four perio
 RING_POINTS = 400  # the ring resampled to at most this many points for the pencil
 LINEAR = 20.0  # a tap's ring is fitted until it has grown this many times its start
 TAP_LIMIT = 0.05  # a tap's start, as a share of the body's scale (`scale`), is small enough to be linear
+OSCILLATES = 1e-9  # a pole oscillates if its imaginary part is past this share of its size
 WINDOW = 3  # cycles in each of the two estimates a steady swing compares
 TOLERANCE = 0.002  # their relative difference that counts as steady
 REST = 1e-3  # a swing this share of its scale has died: at rest
@@ -624,7 +625,7 @@ def onset_point(live: LiveSelf) -> OnsetPoint | None:
     if ds.size < 16:
         return None
     poles, amps = pencil_poles(ds.astype(complex), float(t[every] - t[0]))
-    up = poles.imag > 0
+    up = poles.imag > OSCILLATES * np.abs(poles)  # a real pole's imaginary part is rounding, of either sign
     if not up.any():
         return None
     poles, amps = poles[up], amps[up]
