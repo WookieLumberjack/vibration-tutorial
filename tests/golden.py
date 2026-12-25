@@ -13831,6 +13831,197 @@ def duffing_problems() -> dict:
     return {"about": "Duffing & Mathieu's practice problems (course/duffing_trials.PROBLEMS)", "cases": cases}
 
 
+def fluid() -> dict:
+    """`core/added_mass.py` and `core/sloshing.py` as the Fluid–structure page uses them: a sphere's and a
+    cylinder's added mass open and walled, the wet frequency, the flow about a walled cylinder on a small grid; a
+    tank's slosh frequencies, masses, rigid mass and effective mass; a damper's masses, mass ratio, loaded frequency,
+    response and peak, Den Hartog's tuning."""
+    from vib_tutorial.core import added_mass as am
+    from vib_tutorial.core import sloshing as sl
+
+    bodies = {}
+    for shape in am.Shape:
+        for outer in (math.inf, 0.08, 0.051):
+            b = am.Body(shape=shape, radius=0.05, density=2700.0, fluid=am.WATER, outer=outer)
+            bodies[f"{shape.name} {outer}"] = [b.volume, b.mass, b.coefficient, b.added_mass]
+    x = np.linspace(-0.12, 0.12, 9)
+    fl = am.flow(am.Body(radius=0.05, outer=0.1), x, x)
+    flow = {"u": fl.u, "v": fl.v, "stream": fl.stream, "contours": fl.contours}
+    fs = am.flow(am.Body(shape=am.Shape.SPHERE, radius=0.05), x, x)
+    flow["sphere"] = {"u": fs.u, "v": fs.v, "stream": fs.stream, "contours": fs.contours}
+    tanks = {}
+    for t in (sl.Tank(), sl.Tank(2.0, 0.4, 2.0), sl.Tank(1.0, 0.05, 0.5), sl.Tank(1.0, 3.0, 1.0)):
+        n = np.arange(1, 8)
+        tanks[f"{t.length} {t.depth} {t.breadth}"] = {
+            "liquid": t.liquid_mass,
+            "k": sl.wavenumber(t, n),
+            "omega": sl.slosh_omega(t, n),
+            "f1": sl.slosh_frequency(t, 1),
+            "m": sl.slosh_mass(t, n),
+            "rigid": sl.rigid_mass(t),
+            "effective": sl.effective_mass(t, np.array([0.0, 0.3, 0.6, 2.0]), 0.02, 50),
+        }
+    structure = sl.Structure()
+    dampers = {}
+    for depth, count, zeta in ((0.4, 1, 0.05), (0.2, 3, 0.1), (0.6, 1, 0.005)):
+        d = sl.Damper(sl.Tank(2.0, depth, 2.0), count, zeta)
+        f = sl.response_band(structure, 40)
+        dampers[f"{depth} {count} {zeta}"] = {
+            "masses": d.masses,
+            "omegas": d.omegas,
+            "rigid": d.rigid,
+            "liquid": d.liquid,
+            "mu": sl.mass_ratio(structure, d),
+            "loaded": sl.loaded_frequency(structure, d),
+            "band": f,
+            "response": sl.damper_response(structure, d, f),
+            "peak": sl.peak(structure, d, 300),
+        }
+    f = sl.response_band(structure, 40)
+    alone = {"response": sl.damper_response(structure, None, f), "peak": sl.peak(structure, None, 300)}
+    return {
+        "about": "core/added_mass.py and core/sloshing.py: added masses, the flow, a tank's modes, a damper",
+        "cases": {
+            "bodies": {"inputs": {}, "outputs": plain(bodies)},
+            "wet": {"inputs": {}, "outputs": [am.wet_frequency(2.0, 10.0, 3.0), am.wet_frequency(5.0, 1.0, 0.0)]},
+            "flow": {"inputs": plain({"x": x}), "outputs": plain(flow)},
+            "tanks": {"inputs": {}, "outputs": plain(tanks)},
+            "dampers": {"inputs": {}, "outputs": plain(dampers)},
+            "alone": {"inputs": {}, "outputs": plain(alone)},
+            "den_hartog": {"inputs": {}, "outputs": [list(sl.den_hartog(mu)) for mu in (0.01, 0.05, 0.2)]},
+        },
+    }
+
+
+def live_fluid() -> dict:
+    """`view_models/live_fluid.py`: scripts of what the reader does with each body (the cylinder plucked in water,
+    walled, in air, made heavier and stiffer as it runs, driven; the held tank's surface tipped and let go, the tank
+    refilled as it sloshes; the tank on its structure driven to a steady dwell, its mass changed, held and let go),
+    after each the clock, state, books, record's last row and what the tabs measure: the ring, the added mass's and
+    slosh's points, the dwell, the surface, the free body and the energy balance."""
+    from dataclasses import replace
+
+    from vib_tutorial.view_models import live_fluid as lf
+
+    def now(live, op) -> dict:
+        t, _ = live.since_change()
+        T, Y = live.record.t[: live.record.size], live.record.y[: live.record.size]
+        r, ap, sp, dw = lf.ring(live), lf.added_point(live), lf.slosh_point(live), lf.dwell(live)
+        fb = lf.free_body(live)
+        ev = lf.energy_view(T, Y)
+        xs, eta = lf.surface(live.params, live.heights, 9)
+        return plain(
+            {
+                "op": op,
+                "t": live.t,
+                "x": live.x,
+                "v": live.v,
+                "z": live.z,
+                "wall": live.wall,
+                "heights": live.heights,
+                "force": live.force_now,
+                "walls": live.walls_now(),
+                "h": live.step_size(),
+                "changed_at": live.changed_at,
+                "edits": list(live.edits),
+                "records": live.record.size,
+                "since": len(t),
+                "last": Y[-1] if Y.size else [],
+                "books": dict(live.books),
+                "stored": list(live.stored()),
+                "ring": [r.natural_hz, r.zeta] if r else None,
+                "added": [ap.natural_hz, ap.added, ap.coefficient, ap.frequency_ratio, ap.density_ratio]
+                if ap
+                else None,
+                "slosh": [sp.natural_hz, sp.ratio] if sp else None,
+                "dwell": [dw.freq_hz, dw.ratio] if dw else None,
+                "surface": [xs, eta],
+                "free_body": [[a.name, a.value] for a in fb.arrows] + [[fb.net.name, fb.net.value, fb.scale]],
+                "energy": [[r.name, r.value] for r in ev.rows] + [ev.text] if ev else None,
+            }
+        )
+
+    def run(live, seconds, chunk=0.5):
+        for _ in range(round(seconds / chunk)):
+            live.advance(chunk)
+
+    scripts = {}
+    live = lf.LiveFluid()
+    out = [now(live, "rest")]
+    live.hold("body", 0.01)
+    out.append(now(live, "held"))
+    live.let_go()
+    run(live, 3.0)
+    out.append(now(live, "plucked in water"))
+    live.set_params(replace(live.params, gap_ratio=1.5))
+    run(live, 3.0)
+    out.append(now(live, "walled"))
+    live.set_params(replace(live.params, gap_ratio=math.inf, fluid=lf.AIR))
+    out.append(now(live, "in air"))
+    run(live, 3.0)
+    out.append(now(live, "ringing in air"))
+    live.set_params(replace(live.params, density=12000.0, stiffness=2e4))
+    run(live, 2.0)
+    out.append(now(live, "heavier, stiffer"))
+    live.set_params(replace(live.params, density=3000.0, damping=20.0))
+    run(live, 2.0)
+    out.append(now(live, "lighter, damped"))
+    live.set_excitation(lf.Excitation(mode=lf.DRIVE, force=50.0, freq_hz=2.0))
+    run(live, 4.0)
+    out.append(now(live, "driven"))
+    live.reset()
+    out.append(now(live, "reset"))
+    scripts["cylinder"] = out
+
+    live = lf.LiveFluid(lf.Params(body=lf.TANK_HELD))
+    live.hold("surface", 0.02)
+    out = [now(live, "surface held")]
+    live.let_go()
+    run(live, 12.0)
+    out.append(now(live, "sloshing"))
+    live.set_params(replace(live.params, depth=0.2))
+    run(live, 20.0)
+    out.append(now(live, "shallower"))
+    live.set_params(replace(live.params, screens=0.15, breadth=1.0))
+    run(live, 4.0)
+    out.append(now(live, "screens, narrower"))
+    live.set_excitation(lf.Excitation(mode=lf.DRIVE))
+    run(live, 1.0)
+    out.append(now(live, "driven, but held tanks aren't"))
+    scripts["tank held"] = out
+
+    live = lf.LiveFluid(lf.Params(body=lf.TANK_ON), lf.Excitation(mode=lf.DRIVE, force=500.0, freq_hz=0.45))
+    out = []
+    run(live, 120.0, 2.0)
+    out.append(now(live, "driven 120 s"))
+    run(live, 120.0, 2.0)
+    out.append(now(live, "driven 240 s"))
+    live.set_params(replace(live.params, structure_mass=14000.0))
+    run(live, 4.0)
+    out.append(now(live, "heavier structure"))
+    live.set_params(replace(live.params, structure_mass=8000.0, structure_hz=0.6, depth=0.3))
+    run(live, 4.0)
+    out.append(now(live, "lighter, stiffer, less water"))
+    live.hold("body", 0.05)
+    out.append(now(live, "held"))
+    live.hold("surface", 0.03)
+    out.append(now(live, "surface held"))
+    live.let_go()
+    live.set_excitation(lf.Excitation(mode=lf.FREE))
+    run(live, 20.0)
+    out.append(now(live, "let go, free"))
+    live.set_params(replace(live.params, depth=0.0))
+    run(live, 4.0)
+    out.append(now(live, "emptied"))
+    live.set_params(replace(live.params, body=lf.CYLINDER))
+    out.append(now(live, "switched to the cylinder"))
+    scripts["tank on"] = out
+    return {
+        "about": "view_models/live_fluid.py: scripted runs, after each the state, books and what the tabs measure",
+        "cases": {k: {"inputs": {}, "outputs": v} for k, v in scripts.items()},
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -13972,6 +14163,8 @@ FIXTURES = {
     "live_duffing": live_duffing,
     "duffing_views": duffing_views,
     "duffing_problems": duffing_problems,
+    "fluid": fluid,
+    "live_fluid": live_fluid,
 }
 
 
