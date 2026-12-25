@@ -9,12 +9,12 @@ glossary (`theory/glossary.html`'s ``<!--GLOSSARY-->``) lists them all, a table 
 A letter that does two jobs gets a row for each, with its own key (``T_trans``, transmissibility; ``energies``,
 kinetic and potential energy): a page lists the one it means. A few letters keep one meaning through the whole
 course (`RESERVED`, decided in #478 on the Theory notes audit's N1): a row that writes one is a row that letter
-lists.
+lists, a textbook convention its meaning names where it isn't the letter's one job (J<sub>n</sub>, a Bessel function;
+the last pending ones admitted so in #689 item 19).
 
 Working on it: `tests/test_notes_markup.py` checks every key a page lists is here, that no page lists a symbol
 brought in on a later page, that no page's table gives one letter two meanings, that each row's page is in the
-course, and that a reserved letter is written only by the rows it lists (a page not yet rebuilt has its other
-uses in the test's `RESERVED_PENDING`, taken off when the page is rebuilt).
+course, and that a reserved letter is written only by the rows it lists.
 """
 
 from __future__ import annotations
@@ -3425,19 +3425,29 @@ RESERVED: dict[str, tuple[str, frozenset[str]]] = {
         "a damping ratio",
         frozenset({"zeta", "absorber", "num_err", "mt_zj", "sensor_own", "state_fb", "ppf", "skyhook_z", "zeta_d"}),
     ),
-    "η": ("a loss factor", frozenset({"eta", "sea_terms", "room", "eta_rad", "eta_ij"})),
-    "Γ": ("a participation factor", frozenset({"Gamma_r"})),
+    "η": (
+        "a loss factor (and, by convention, a sloshing surface's height)",
+        frozenset({"eta", "sea_terms", "room", "eta_rad", "eta_ij", "slosh"}),
+    ),
+    "Γ": ("a participation factor (and Γ( ), by convention, the gamma function)", frozenset({"Gamma_r", "gamma_fn"})),
     "κ": (
-        "a wavenumber (and κ<sub>s</sub>, by convention, a beam's shear coefficient)",
-        frozenset({"wavenumber", "kappa_s", "plate_fluid", "slosh", "sound_drive"}),
+        "a wavenumber (and κ<sub>s</sub>, by convention, a beam's shear coefficient; κ(a), a nonlinear spring's "
+        "stiffness to the first harmonic)",
+        frozenset({"wavenumber", "kappa_s", "plate_fluid", "slosh", "sound_drive", "duffing"}),
     ),
     "J": (
-        "a moment of inertia (and J<sub>n</sub>, by convention, a Bessel function)",
-        frozenset({"J", "J_G", "M_sum", "disc_block", "bessel", "mt_Jp", "torsion_train", "gears", "half_car"}),
+        "a moment of inertia (and J<sub>n</sub>, by convention, a Bessel function; J, a fit's Jacobian)",
+        frozenset(
+            {"J", "J_G", "M_sum", "disc_block", "bessel", "mt_Jp", "torsion_train", "gears", "half_car", "updating"}
+        ),
     ),
-    "g": ("gravity", frozenset({"g", "tyre_w", "top_body"})),
+    "g": (
+        "gravity (and g<sub>1</sub>, g<sub>2</sub>, by convention, Maidanik's radiation functions)",
+        frozenset({"g", "tyre_w", "top_body", "maidanik_terms"}),
+    ),
     "φ": (
-        "a real mode shape (φ<sub>r</sub>, φ̃, φ̂); bare, a phase or an angle",
+        "a real mode shape (φ<sub>r</sub>, φ̃, φ̂); bare, a phase or an angle (and, by convention, a flow's velocity "
+        "potential)",
         frozenset(
             {
                 "phi",
@@ -3453,6 +3463,7 @@ RESERVED: dict[str, tuple[str, frozenset[str]]] = {
                 "maidanik_terms",
                 "duffing",
                 "asymmetric",
+                "potential_flow",
             }
         ),
     ),

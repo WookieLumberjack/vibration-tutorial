@@ -1,7 +1,0 @@
-# The notes' numbers no test ties yet (see tests/test_tutorial_numbers.py's docstring).
-background: 0.5 %
-cms_notes: 1.5
-modal_test: 0.9
-stability: 0.42 | 0.48
-sdof: 0.5 | 1 % | 10 % | 40 %
-shock: 1.5 | 10 % | 30 % | 90 %
