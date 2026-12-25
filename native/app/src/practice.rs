@@ -15,7 +15,7 @@
 //! The questions are `native/models`' (`<page>_problems`, checked against the Python's); their titles, hints and
 //! figures are in the page's exported data. A page's problems are found without building it (`problems`).
 //!
-//! Not yet: the problems solved are kept for the session only (the shell keeps no settings yet), and a problem's
+//! The problems solved are kept between runs, in the shell's settings (`settings`). Not yet: a problem's
 //! figure isn't drawn (the notes' figures aren't ported).
 //!
 //! Working on it: `tests/shell.rs` drives it through AccessKit: a number, a choice, a prediction run on the page,
@@ -669,7 +669,12 @@ impl PracticeWindow {
         }
     }
 
-    /// Problem `key` of page `attr` solved elsewhere (a challenge met on the page).
+    /// Every problem solved, as (page, key).
+    pub fn solved(&self) -> &BTreeSet<(String, String)> {
+        &self.solved
+    }
+
+    /// Problem `key` of page `attr` solved elsewhere (a challenge met on the page, or in an earlier run).
     pub fn mark_solved(&mut self, attr: &str, key: &str) {
         self.solved.insert((attr.to_string(), key.to_string()));
     }

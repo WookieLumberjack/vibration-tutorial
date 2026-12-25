@@ -67,6 +67,7 @@ pub mod rotor_drawn;
 pub mod sdof_page;
 pub mod self_drawn;
 pub mod self_page;
+pub mod settings;
 pub mod shell;
 pub mod shock_page;
 pub mod shown;

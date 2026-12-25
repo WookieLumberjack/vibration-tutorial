@@ -1,0 +1,120 @@
+//! What the app keeps between runs: the theme, the pages the reader has shown, and the practice problems solved, in
+//! one JSON file, `egui-settings.json` in the platform's settings folder (`vib-tutorial` under `%APPDATA%` on
+//! Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` elsewhere), or in the
+//! folder `VIB_SETTINGS` names, as the Python app's tests point its settings (`theming.settings`).
+//!
+//! - A file that's missing or can't be read starts the defaults; one that can't be parsed is kept aside, beside it
+//!   as `egui-settings.json.bad`, rather than written over unread.
+//! - It's written whole, to a temporary file renamed over the old, so a crash mid-write leaves the last one.
+//! - `Settings::none()` keeps nothing: the tests' shells and the timing runs use it, so they never touch the
+//!   reader's file.
+//!
+//! Working on it: a field added to `Saved` takes `#[serde(default)]`, so an older file still loads.
+//! `tests/settings.rs` round-trips it through the shell.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+/// The file's name, in its folder.
+pub const FILE: &str = "egui-settings.json";
+
+/// What's kept.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Saved {
+    /// The theme's name.
+    #[serde(default)]
+    pub theme: Option<String>,
+    /// The pages shown at least once, by attribute.
+    #[serde(default)]
+    pub seen: BTreeSet<String>,
+    /// The problems solved: each page's attribute, its problems' keys.
+    #[serde(default)]
+    pub solved: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// The settings and where they're kept (nowhere, for `none`).
+#[derive(Debug, Default)]
+pub struct Settings {
+    path: Option<PathBuf>,
+    saved: Saved,
+}
+
+impl Settings {
+    /// Settings that keep nothing.
+    pub fn none() -> Self {
+        Self::default()
+    }
+
+    /// The settings kept in the file `path`, read from it if it's there.
+    pub fn at(path: PathBuf) -> Self {
+        let saved = match std::fs::read_to_string(&path) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|why| {
+                eprintln!("vib-tutorial-egui: {}: {why}; starting afresh", path.display());
+                let _ = std::fs::rename(&path, path.with_extension("json.bad"));
+                Saved::default()
+            }),
+            Err(_) => Saved::default(),
+        };
+        Self {
+            path: Some(path),
+            saved,
+        }
+    }
+
+    /// The reader's settings: in `VIB_SETTINGS`, or the platform's folder (`None` if there's no home to find).
+    pub fn user() -> Self {
+        default_path().map_or_else(Self::none, Self::at)
+    }
+
+    /// What was read, or last saved.
+    pub fn saved(&self) -> &Saved {
+        &self.saved
+    }
+
+    /// The file they're kept in, if any.
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    /// Keep `saved`, writing the file if it changed; `none` keeps nothing.
+    pub fn save(&mut self, saved: Saved) {
+        let Some(path) = &self.path else {
+            return; // `none`: nothing kept
+        };
+        if saved == self.saved {
+            return;
+        }
+        if let Err(why) = write(path, &saved) {
+            eprintln!("vib-tutorial-egui: {}: {why}", path.display());
+        }
+        self.saved = saved;
+    }
+}
+
+fn write(path: &Path, saved: &Saved) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let text = serde_json::to_string_pretty(saved).map_err(std::io::Error::other)?;
+    let temporary = path.with_extension("json.tmp");
+    std::fs::write(&temporary, text)?;
+    std::fs::rename(&temporary, path)
+}
+
+/// Where the reader's settings go: `$VIB_SETTINGS/egui-settings.json`, or the platform's folder's `vib-tutorial`.
+pub fn default_path() -> Option<PathBuf> {
+    if let Some(folder) = std::env::var_os("VIB_SETTINGS").filter(|f| !f.is_empty()) {
+        return Some(PathBuf::from(folder).join(FILE));
+    }
+    let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = if cfg!(target_os = "windows") {
+        env("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|home| home.join("Library").join("Application Support"))
+    } else {
+        env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|home| home.join(".config")))
+    }?;
+    Some(base.join("vib-tutorial").join(FILE))
+}

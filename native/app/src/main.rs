@@ -6,6 +6,9 @@
 //! `scripts/egui_timings.py` passes these), with `--seconds <s>` of frames counted each (8), `--settle <s>` before
 //! (1), `--size <W>x<H>` (1440x900, as the Python's) and `--theme <name>` (Light).
 //!
+//! The theme, the pages seen and the problems solved are kept between runs (`settings`); the timing runs keep
+//! nothing.
+//!
 //! `--startup <file.json>` times the start-up and closes once the first frame is painted (`timing::Startup`): the
 //! release build's smoke test.
 
@@ -15,6 +18,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use vib_app::settings::Settings;
 use vib_app::timing::{self, FrameLog, Scenarios};
 use vib_app::{look, shell::Shell};
 
@@ -120,6 +124,9 @@ fn main() -> eframe::Result {
                 let _ = webbrowser::open(url);
             });
             let mut shell = Shell::new(notes_folder(), open);
+            if run.is_none() && startup.is_none() {
+                shell = shell.with_settings(Settings::user()); // the timing runs keep nothing
+            }
             if let Some((scenarios, theme)) = run {
                 shell.set_theme(&theme);
                 shell.time(scenarios);
