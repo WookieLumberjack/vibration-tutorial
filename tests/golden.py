@@ -13903,6 +13903,22 @@ def live_fluid() -> dict:
 
     from vib_tutorial.view_models import live_fluid as lf
 
+    def tidy(values):
+        """Books below 1e-9 of the largest as zero: a held run's refill is round-off, its digits the BLAS's."""
+        named = isinstance(values, dict)
+        vs = list(values.values()) if named else list(values)
+        top = max((abs(v) for v in vs), default=0.0)
+        vs = [0.0 if abs(v) < 1e-9 * top else v for v in vs]
+        return dict(zip(values, vs)) if named else vs
+
+    def last(Y):
+        """The record's last row, its books (kinetic energy on) tidied likewise."""
+        if not Y.size:
+            return []
+        row = [float(v) for v in Y[-1]]
+        row[8:17] = tidy(row[8:17])
+        return row
+
     def now(live, op) -> dict:
         t, _ = live.since_change()
         T, Y = live.record.t[: live.record.size], live.record.y[: live.record.size]
@@ -13926,8 +13942,8 @@ def live_fluid() -> dict:
                 "edits": list(live.edits),
                 "records": live.record.size,
                 "since": len(t),
-                "last": Y[-1] if Y.size else [],
-                "books": dict(live.books),
+                "last": last(Y),
+                "books": tidy(live.books),
                 "stored": list(live.stored()),
                 "ring": [r.natural_hz, r.zeta] if r else None,
                 "added": [ap.natural_hz, ap.added, ap.coefficient, ap.frequency_ratio, ap.density_ratio]
@@ -13937,7 +13953,9 @@ def live_fluid() -> dict:
                 "dwell": [dw.freq_hz, dw.ratio] if dw else None,
                 "surface": [xs, eta],
                 "free_body": [[a.name, a.value] for a in fb.arrows] + [[fb.net.name, fb.net.value, fb.scale]],
-                "energy": [[r.name, r.value] for r in ev.rows] + [ev.text] if ev else None,
+                "energy": [[r.name, v] for r, v in zip(ev.rows, tidy([r.value for r in ev.rows]))] + [ev.text]
+                if ev
+                else None,
             }
         )
 
