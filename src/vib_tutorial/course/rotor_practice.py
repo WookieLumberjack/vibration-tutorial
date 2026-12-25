@@ -200,6 +200,21 @@ def _internal_onset(rng: np.random.Generator) -> Question:
     )
 
 
+def _cross_onset(rng: np.random.Generator) -> Question:
+    c, f = pick(rng, (100, 200, 400)), pick(rng, (20, 25, 30, 40))
+    kxy = c * 2 * math.pi * f
+    return Question(
+        f"A rotor's disk has {sig(c, 6)} N·s/m of damping on it, and its forward whirl rings at {sig(f, 6)} Hz. A seal "
+        "pushes it at right angles to its displacement, with a cross-coupled stiffness k<sub>xy</sub>. Above what "
+        "k<sub>xy</sub> does the forward whirl grow?",
+        kxy,
+        f"On a forward circle of radius r the cross-coupled push feeds in 2πk<sub>xy</sub>r² a cycle, and the damper takes "
+        f"out 2πcωr²: the whirl grows once k<sub>xy</sub> > cω = {sig(c, 6)} × 2π × {sig(f, 6)} = {number(kxy)} N/m. The "
+        "backward whirl gains the same damping the forward loses.",
+        unit="N/m",
+    )
+
+
 # ------------------------------------------------------------------ predictions
 def _high_spot(rng: np.random.Generator) -> Question:
     return Question(
@@ -461,5 +476,6 @@ PROBLEMS = tuple(
         ("ramp-rate", "A ramp slow enough", "run-up", "Run-up and coast-down", _ramp_rate),
         ("gravity-critical", "The gravity critical", "gravity-critical", "The gravity critical", _gravity_critical),
         ("rub-whirl", "Which way a rub pushes", "rub", "Rotor–stator rub", _rub_whirl),
+        ("cross-onset", "A seal's onset", "cross-coupling", "Whirls that grow by themselves", _cross_onset),
     )
 )

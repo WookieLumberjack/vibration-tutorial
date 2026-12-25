@@ -315,6 +315,40 @@ def _min_gain(rng: np.random.Generator) -> Question:
     )
 
 
+def _net_stiffness(rng: np.random.Generator) -> Question:
+    bias, kp = pick(rng, (0.5, 1.0, 2.0)), pick(rng, (3.0, 3.5, 5.0))
+    m = MagneticBearing(bias=bias)
+    km, ki = rounded(m.negative_stiffness), rounded(m.current_gain)  # as printed
+    net = ki * kp * 1e3 - km
+    return Question(
+        f"A magnet pair with 1 mm air gaps and a bias of {number(bias)} A has a negative stiffness k<sub>m</sub> = "
+        f"{number(km)} N/m and a current gain k<sub>i</sub> = {number(ki)} N/A. Run with a proportional gain of "
+        f"{number(kp)} A/mm, what stiffness (kN/m) does the bearing hold the journal with?",
+        net / 1e3,
+        "The current pushes back with k<sub>i</sub>k<sub>p</sub> and the magnets pull with k<sub>m</sub>: "
+        f"k<sub>i</sub>k<sub>p</sub> − k<sub>m</sub> = {number(ki)} × {number(kp * 1e3)} − {number(km)} = "
+        f"{number(net / 1e3)} kN/m. Below the integral's corner it is stiffer, and the derivative adds the damping.",
+        unit="kN/m",
+    )
+
+
+def _skew(rng: np.random.Generator) -> Question:
+    rpm = pick(rng, (2000.0, 3000.0, 5000.0))
+    cxx, cyy = pick(rng, (5.0, 10.0, 20.0)), pick(rng, (10.0, 20.0, 40.0))
+    omega = rpm / RPM
+    skew = 0.5 * omega * (cxx + cyy) * 1e3
+    return Question(
+        f"A short plain bearing at {number(rpm)} rpm has direct damping coefficients c<sub>xx</sub> = {number(cxx)} "
+        f"and c<sub>yy</sub> = {number(cyy)} kN·s/m. What is its cross-coupling's skew part, k<sub>xy</sub> − "
+        "k<sub>yx</sub>, in MN/m?",
+        skew / 1e6,
+        f"For the short bearing k<sub>xy</sub> − k<sub>yx</sub> = ½Ω(c<sub>xx</sub> + c<sub>yy</sub>) at every load: "
+        f"Ω = {number(rpm)} rpm = {number(omega)} rad/s, so ½ × {number(omega)} × {number((cxx + cyy) * 1e3)} = "
+        f"{number(skew / 1e6)} MN/m. It is the oil swirling round at half the shaft's speed, λ = ½.",
+        unit="MN/m",
+    )
+
+
 def _below_whip(rng: np.random.Generator) -> Question:
     run = pick(rng, (4000.0, 4500.0, 5000.0))
     lowest = rounded(1.05 * run)
@@ -359,6 +393,8 @@ PROBLEMS = tuple(
         ("eccentricity", "Where the journal sits", "film", "The fluid-film bearing", _eccentricity),
         ("magnet-gain", "Enough gain to hold it", "magnetic", "Active magnetic bearings", _min_gain),
         ("below-whip", "Spec: below oil whip", "film", "The fluid-film bearing", _below_whip),
+        ("net-stiffness", "The magnets' net stiffness", "magnetic", "Active magnetic bearings", _net_stiffness),
+        ("skew", "The film's cross-coupling", "coefficients", "Its springs and dampers", _skew),
     )
 )
 

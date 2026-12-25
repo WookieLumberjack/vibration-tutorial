@@ -31,7 +31,8 @@ OIL_WHIRL, ASYMMETRIC, PARTIAL_RUB, FULL_RUB, SWIRL = (
 )
 PRESETS = (CLASSIC, SWIRL, OIL_WHIRL, ASYMMETRIC, PARTIAL_RUB, FULL_RUB)  # the rotors the page offers
 TRIP = 10e-3  # m: the disk's whirl past which the run trips, as a machine's protection would stop it
-MOVES = ("oil-whip", "internal-onset", "oil-damping", "gravity-critical", "rub-whirl")  # the old page's problems
+# the old page's problems, and the seal's onset (#689 item 18)
+MOVES = ("oil-whip", "internal-onset", "oil-damping", "gravity-critical", "rub-whirl", "cross-onset")
 
 
 def _preset(name: str) -> RotorPreset:

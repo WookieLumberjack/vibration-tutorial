@@ -1736,6 +1736,18 @@
       "title": "Probes at 45°",
       "hint": "See <a href=\"page:rotor_measurements_page#probes\">The probes</a>.",
       "figure": ""
+    },
+    {
+      "key": "bandwidth",
+      "title": "A band filter's width",
+      "hint": "See <a href=\"page:rotor_measurements_page#one-x\">The 1X vector and the keyphasor</a>.",
+      "figure": ""
+    },
+    {
+      "key": "ramp-ratio",
+      "title": "Slow enough to follow?",
+      "hint": "See <a href=\"page:rotor_measurements_page#ramp\">A run is not a steady state</a>.",
+      "figure": ""
     }
   ]
 }

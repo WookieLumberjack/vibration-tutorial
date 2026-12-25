@@ -15,7 +15,7 @@ use crate::rotor_measurements_trials::{Layout, MeasureState, TAB_BODE, TAB_FIT};
 use crate::text::number as sig;
 
 /// The page's problems, in the Python's order.
-pub const PROBLEMS: [Problem<MeasureState>; 4] = [
+pub const PROBLEMS: [Problem<MeasureState>; 6] = [
     Problem { key: "af", make: af },
     Problem {
         key: "phase-slope",
@@ -28,6 +28,14 @@ pub const PROBLEMS: [Problem<MeasureState>; 4] = [
     Problem {
         key: "rotate",
         make: rotate,
+    },
+    Problem {
+        key: "bandwidth",
+        make: bandwidth,
+    },
+    Problem {
+        key: "ramp-ratio",
+        make: ramp_ratio,
     },
 ];
 
@@ -169,6 +177,68 @@ fn rotate(draw: &mut dyn Draw) -> Question<MeasureState> {
         q,
         MeasureState {
             layout: Layout::Diagonal,
+            ..MeasureState::default()
+        },
+    )
+}
+
+fn bandwidth(draw: &mut dyn Draw) -> Question<MeasureState> {
+    let settle = pick(draw, &[0.1, 0.2, 0.5, 1.0]);
+    let tau = settle / 5.83;
+    let band = (2f64.sqrt() - 1.0).sqrt() / (2.0 * PI * tau);
+    Question::number(
+        format!(
+            "A tracking analyzer's band filter (two first-order lags in series) is set to settle in T<sub>s</sub> = \
+             {} s. How wide (Hz) is its band either side of 1X?",
+            sig(settle, 6)
+        ),
+        band,
+        format!(
+            "Two lags of τ<sub>f</sub> settle to 98 % in 5.83τ<sub>f</sub>: τ<sub>f</sub> = {}/5.83 = {} s, and B = \
+             √(√2 − 1)/(2πτ<sub>f</sub>) = 0.644/(2π × {}) = {} Hz. A longer T<sub>s</sub> is narrower and quieter, \
+             but lags a fast critical.",
+            sig(settle, 6),
+            sig(tau, 3),
+            sig(tau, 3),
+            sig(band, 3)
+        ),
+        "Hz",
+    )
+}
+
+fn ramp_ratio(draw: &mut dyn Draw) -> Question<MeasureState> {
+    let nc = pick(draw, &[2000.0, 3000.0, 4000.0]);
+    let zeta = pick(draw, &[0.01, 0.02, 0.05]);
+    let rate = pick(draw, &[100.0, 500.0, 2000.0]);
+    let (wn, accel) = (nc * 2.0 * PI / 60.0, rate * 2.0 * PI / 60.0);
+    let ratio = 2.0 * zeta.powi(2) * wn.powi(2) / accel;
+    let q = Question::number(
+        format!(
+            "A critical at {} rpm has ζ = {} %, and the rotor is run up through it at {} rpm/s. What is \
+             t<sub>cross</sub>/t<sub>build</sub>, the time to cross its half-power band over the time its response \
+             takes to build up?",
+            sig(nc, 6),
+            sig(100.0 * zeta, 3),
+            sig(rate, 6)
+        ),
+        ratio,
+        format!(
+            "t<sub>cross</sub>/t<sub>build</sub> = 2ζ²ω<sub>n</sub>²/Ω̇, with ω<sub>n</sub> = {} rad/s and Ω̇ = {} \
+             rad/s²: 2 × {}² × {}²/{} = {}. Well above 1 the run follows the steady curve; below it the peak comes \
+             late, low and wide.",
+            sig(wn, 4),
+            sig(accel, 4),
+            sig(zeta, 3),
+            sig(wn, 4),
+            sig(accel, 4),
+            sig(ratio, 3)
+        ),
+        "",
+    );
+    with_setup(
+        q,
+        MeasureState {
+            tab: TAB_BODE,
             ..MeasureState::default()
         },
     )

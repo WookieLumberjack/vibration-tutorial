@@ -187,6 +187,23 @@ TRIALS = (
         interfaces=(3,),
         tab=2,
         force=STEP,
+        predict=Prediction(
+            "The same step on the chain cut at m4, reduced by Guyan instead: no fixed-interface modes kept. How do "
+            "the coupled solution's recovery of the interior and the boundary alone's compare?",
+            (
+                "The coupled solution's is closer",
+                "They are the same",
+                "The boundary alone's is closer",
+            ),
+            1,
+            why=(
+                "The coupled solution's rows of T are Ψ x<sub>b</sub> + Φ<sub>k</sub>q, and with no modes kept there "
+                "is no q to add: what is left is the boundary's static shape.",
+                "",
+                "The boundary alone is the static shape −K<sub>ii</sub><sup>−1</sup>K<sub>ib</sub>x<sub>b</sub>; "
+                "with no modes kept the coupled solution's rows of T are that shape too, no better and no worse.",
+            ),
+        ),
     ),
 )
 

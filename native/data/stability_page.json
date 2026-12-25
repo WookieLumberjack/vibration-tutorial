@@ -316,6 +316,12 @@
       "title": "Which way a rub pushes",
       "hint": "See <a href=\"page:stability_page#rub\">Rotor–stator rub</a>.",
       "figure": ""
+    },
+    {
+      "key": "cross-onset",
+      "title": "A seal's onset",
+      "hint": "See <a href=\"page:stability_page#cross-coupling\">Whirls that grow by themselves</a>.",
+      "figure": ""
     }
   ]
 }

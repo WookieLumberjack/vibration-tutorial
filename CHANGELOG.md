@@ -7,6 +7,10 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- Practice: **Rotor stability** gains a seal's onset problem, **Bearings** two (the magnets' net stiffness, the
+  film's cross-coupling), **Rotor measurements** two (a band filter's width, whether a ramp is slow enough) and
+  **Substructuring** a prediction on Guyan's back expansion, in both apps: every page now has at least 6 problems and
+  2 predictions, and a test keeps it so.
 - **Coordinates & bases** gains two practice problems (a mode's shape with unequal masses; each mode's share of a
   pluck's energy), and **State-space modes** three (a complex shape's lag, the swings before a mode halves, an
   overdamped pair's ζ) and a prediction on its heavier dampers' lag, in both apps.

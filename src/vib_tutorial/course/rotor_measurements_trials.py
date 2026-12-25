@@ -338,6 +338,39 @@ def _rotate(rng: np.random.Generator) -> Question:
     )
 
 
+def _bandwidth(rng: np.random.Generator) -> Question:
+    settle = pick(rng, (0.1, 0.2, 0.5, 1.0))
+    tau = settle / 5.83
+    band = math.sqrt(math.sqrt(2) - 1) / (2 * math.pi * tau)
+    return Question(
+        f"A tracking analyzer's band filter (two first-order lags in series) is set to settle in T<sub>s</sub> = "
+        f"{sig(settle, 6)} s. How wide (Hz) is its band either side of 1X?",
+        band,
+        f"Two lags of τ<sub>f</sub> settle to 98 % in 5.83τ<sub>f</sub>: τ<sub>f</sub> = {sig(settle, 6)}/5.83 = "
+        f"{sig(tau, 3)} s, and B = √(√2 − 1)/(2πτ<sub>f</sub>) = 0.644/(2π × {sig(tau, 3)}) = {sig(band, 3)} Hz. A "
+        "longer T<sub>s</sub> is narrower and quieter, but lags a fast critical.",
+        unit="Hz",
+    )
+
+
+def _ramp_ratio(rng: np.random.Generator) -> Question:
+    nc = pick(rng, (2000.0, 3000.0, 4000.0))
+    zeta = pick(rng, (0.01, 0.02, 0.05))
+    rate = pick(rng, (100.0, 500.0, 2000.0))
+    wn, accel = nc * 2 * math.pi / 60, rate * 2 * math.pi / 60
+    ratio = 2 * zeta**2 * wn**2 / accel
+    return Question(
+        f"A critical at {sig(nc, 6)} rpm has ζ = {sig(100 * zeta, 3)} %, and the rotor is run up through it at "
+        f"{sig(rate, 6)} rpm/s. What is t<sub>cross</sub>/t<sub>build</sub>, the time to cross its half-power band "
+        "over the time its response takes to build up?",
+        ratio,
+        f"t<sub>cross</sub>/t<sub>build</sub> = 2ζ²ω<sub>n</sub>²/Ω̇, with ω<sub>n</sub> = {sig(wn, 4)} rad/s and Ω̇ = "
+        f"{sig(accel, 4)} rad/s²: 2 × {sig(zeta, 3)}² × {sig(wn, 4)}²/{sig(accel, 4)} = {sig(ratio, 3)}. Well above 1 "
+        "the run follows the steady curve; below it the peak comes late, low and wide.",
+        setup=dict(tab=TAB_BODE),
+    )
+
+
 PROBLEMS = tuple(
     Problem(
         key, title, "rotor_measurements_page", f"See {page_link('rotor_measurements_page', anchor, section)}.", make
@@ -347,6 +380,8 @@ PROBLEMS = tuple(
         ("phase-slope", "Damping from the phase slope", "fits", "Fitting a critical", _phase_slope),
         ("sweep", "Crossing the half-power band", "ramp", "A run is not a steady state", _sweep),
         ("rotate", "Probes at 45°", "probes", "The probes", _rotate),
+        ("bandwidth", "A band filter's width", "one-x", "The 1X vector and the keyphasor", _bandwidth),
+        ("ramp-ratio", "Slow enough to follow?", "ramp", "A run is not a steady state", _ramp_ratio),
     )
 )
 

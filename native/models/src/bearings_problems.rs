@@ -17,7 +17,7 @@ use crate::text::number;
 const ONSET_SPEEDS: usize = 121;
 
 /// The page's problems, in the Python's order.
-pub const PROBLEMS: [Problem<BearingsTrial>; 4] = [
+pub const PROBLEMS: [Problem<BearingsTrial>; 6] = [
     Problem {
         key: "attitude",
         make: attitude_angle,
@@ -33,6 +33,14 @@ pub const PROBLEMS: [Problem<BearingsTrial>; 4] = [
     Problem {
         key: "below-whip",
         make: below_whip,
+    },
+    Problem {
+        key: "net-stiffness",
+        make: net_stiffness,
+    },
+    Problem {
+        key: "skew",
+        make: skew,
     },
 ];
 
@@ -170,5 +178,67 @@ fn below_whip(draw: &mut dyn Draw) -> Question<BearingsTrial> {
         setup,
         Box::new(goal),
         design,
+    )
+}
+
+fn net_stiffness(draw: &mut dyn Draw) -> Question<BearingsTrial> {
+    let bias = pick(draw, &[0.5, 1.0, 2.0]);
+    let kp = pick(draw, &[3.0, 3.5, 5.0]);
+    let m = MagneticBearing {
+        bias,
+        ..Default::default()
+    };
+    let (km, ki) = (rounded(m.negative_stiffness(), 3), rounded(m.current_gain(), 3)); // as printed
+    let net = ki * kp * 1e3 - km;
+    Question::number(
+        format!(
+            "A magnet pair with 1 mm air gaps and a bias of {} A has a negative stiffness k<sub>m</sub> = {} N/m and \
+             a current gain k<sub>i</sub> = {} N/A. Run with a proportional gain of {} A/mm, what stiffness (kN/m) \
+             does the bearing hold the journal with?",
+            n(bias),
+            n(km),
+            n(ki),
+            n(kp)
+        ),
+        net / 1e3,
+        format!(
+            "The current pushes back with k<sub>i</sub>k<sub>p</sub> and the magnets pull with k<sub>m</sub>: \
+             k<sub>i</sub>k<sub>p</sub> − k<sub>m</sub> = {} × {} − {} = {} kN/m. Below the integral's corner it \
+             is stiffer, and the derivative adds the damping.",
+            n(ki),
+            n(kp * 1e3),
+            n(km),
+            n(net / 1e3)
+        ),
+        "kN/m",
+    )
+}
+
+fn skew(draw: &mut dyn Draw) -> Question<BearingsTrial> {
+    let rpm = pick(draw, &[2000.0, 3000.0, 5000.0]);
+    let cxx = pick(draw, &[5.0, 10.0, 20.0]);
+    let cyy = pick(draw, &[10.0, 20.0, 40.0]);
+    let omega = rpm / RPM;
+    let skew = 0.5 * omega * (cxx + cyy) * 1e3;
+    Question::number(
+        format!(
+            "A short plain bearing at {} rpm has direct damping coefficients c<sub>xx</sub> = {} and c<sub>yy</sub> = \
+             {} kN·s/m. What is its cross-coupling's skew part, k<sub>xy</sub> − k<sub>yx</sub>, in MN/m?",
+            n(rpm),
+            n(cxx),
+            n(cyy)
+        ),
+        skew / 1e6,
+        format!(
+            "For the short bearing k<sub>xy</sub> − k<sub>yx</sub> = ½Ω(c<sub>xx</sub> + c<sub>yy</sub>) at every \
+             load: Ω = {} rpm = {} rad/s, so ½ × {} × {} = {} MN/m. It is the oil swirling round at half the \
+             shaft's speed, λ = ½.",
+            n(rpm),
+            n(omega),
+            n(omega),
+            n((cxx + cyy) * 1e3),
+            n(skew / 1e6)
+        ),
+        "MN/m",
     )
 }
