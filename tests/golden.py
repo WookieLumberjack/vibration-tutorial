@@ -14791,6 +14791,192 @@ def live_control() -> dict:
     return plain({"steps": steps})
 
 
+def control_views() -> dict:
+    """`view_models/active_control.py`'s panels on scripted live runs (`script`, which the Rust replays): a state set
+    (resolved on its chain and the run configured), a tap rung down and landed, a dwell run until its point lands, a
+    run on; at each look the chain now and scrubbed back, the trace, the Damping, Root locus and Response tabs (their
+    long curves digested), the readout, the sweep's frequencies and the resolved state. The scripts: the opening's
+    loop tapped at three gains and then fed back by position; sensor and actuator apart, held to the limit; the
+    absorber and the loop on the tip's receptance; the machine on its mount over the shaking floor."""
+    from dataclasses import replace
+
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.course import active_control_trials as tr
+    from vib_tutorial.view_models import active_control as va
+    from vib_tutorial.view_models import live_control as lc
+    from vib_tutorial.view_models.recorder import Recorder
+
+    def curve(c) -> dict:
+        return {"x": c.x, "y": c.y}
+
+    def run(system, start: dict, script: list) -> dict:
+        state = va.resolve(replace(va.ControlState("", ""), **start).with_system(system), system)
+        live = va.live(state, system)
+        landed = va.Landed()
+        recorder = Recorder()
+        looks = []
+        for op, arg in script:
+            if op == "state":
+                state = va.resolve(replace(state, **arg), system)
+                va.configure(live, state)
+            elif op == "ring":
+                live.tap(arg)
+                for _ in range(400):
+                    if lc.ring_ready(live):
+                        break
+                    live.advance(0.1)
+                point = lc.damping_point(live)
+                assert point is not None, "a ring"
+                landed.land(point)
+            elif op == "dwell":
+                for _ in range(1200):
+                    live.advance(0.1)
+                    m = lc.response_measurement(live, state.out)
+                    if m is not None and recorder.land(m, va.response_key(live, state.out)) is not None:
+                        break
+            elif op == "run":
+                live.advance(arg)
+            elif op == "look":
+                pic = va.chain_picture(live)
+                back = va.chain_picture(live, arg["at"])
+                tv = va.trace(live, state.out)
+                dv = va.damping_view(live, landed)
+                lv = va.locus_view(live, tuple(arg["trail"]), arg["whole"])
+                rv = va.response_view(live, recorder, state.out)
+                looks.append(
+                    plain(
+                        {
+                            "t": live.t,
+                            "state": state,
+                            "picture": [
+                                pic.x,
+                                pic.force,
+                                pic.force_scale,
+                                pic.peak,
+                                pic.actuator,
+                                pic.sensor,
+                                pic.floor,
+                                pic.absorber,
+                                pic.saturated,
+                            ],
+                            "back": [back.x, back.force, back.floor, back.absorber],
+                            "trace": _digest(
+                                plain(
+                                    {
+                                        "watched": curve(tv.watched),
+                                        "sensor": curve(tv.sensor),
+                                        "force": curve(tv.force),
+                                        "rest": [tv.limit, list(tv.span), list(tv.marks), tv.top, tv.force_top],
+                                    }
+                                )
+                            ),
+                            "damping": _digest(
+                                plain(
+                                    {
+                                        "now": curve(dv.now),
+                                        "earlier": curve(dv.earlier),
+                                        "exact": [curve(c) for c in dv.exact],
+                                        "rest": [dv.gain, list(dv.x_range), list(dv.y_range), dv.unit, dv.note],
+                                    }
+                                )
+                            ),
+                            "locus": _digest(
+                                plain(
+                                    {
+                                        "open": curve(lv.open),
+                                        "now": curve(lv.now),
+                                        "trail": curve(lv.trail),
+                                        "path": _sorted_path(lv.path, lv.path_gains),
+                                        "rest": [lv.whole, lv.stable, list(lv.x_range), list(lv.y_range), lv.note],
+                                    }
+                                )
+                            ),
+                            "response": _digest(
+                                plain(
+                                    {
+                                        "now": curve(rv.now),
+                                        "earlier": curve(rv.earlier),
+                                        "exact": [[curve(c), name] for c, name in rv.exact],
+                                        "rest": [rv.hz, list(rv.x_range), rv.label, rv.units, rv.note],
+                                    }
+                                )
+                            ),
+                            "readout": va.readout(live),
+                            "info": va.info(live),
+                            "sweep": list(va.sweep_frequencies(live)),
+                        }
+                    )
+                )
+        return {
+            "system": plain([system.masses, system.stiffness, system.damping]),
+            "start": plain(start),
+            "script": script,
+            "looks": looks,
+        }
+
+    look = {"at": 1.0, "trail": [], "whole": False}
+    return {
+        "runs": [
+            run(
+                tr.UNIFORM,
+                {},
+                [
+                    ("look", look),
+                    ("ring", 3),
+                    ("look", {"at": 0.5, "trail": [20.0], "whole": True}),
+                    ("state", {"gain": 5.0}),
+                    ("ring", 3),
+                    ("state", {"gain": 200.0}),
+                    ("ring", 3),
+                    ("look", {"at": 2.0, "trail": [20.0, 5.0, 200.0], "whole": True}),
+                    ("state", {"law": "position", "gain": 400.0}),
+                    ("ring", 3),
+                    ("look", look),
+                ],
+            ),
+            run(
+                tr.UNIFORM,
+                {"sensor": 0, "actuator": 3, "limit": 5.0, "tab": 1},
+                [("ring", 3), ("run", 4.0), ("look", {"at": 3.0, "trail": [20.0], "whole": True})],
+            ),
+            run(
+                tr.UNIFORM,
+                {"gain": 2.3, "on": False, "absorber": True, "kind": "sine", "hz": 1.105, "tab": 2},
+                [
+                    ("dwell", None),
+                    ("look", look),
+                    ("state", {"hz": 1.5}),
+                    ("dwell", None),
+                    ("state", {"on": True, "absorber": False}),
+                    ("dwell", None),
+                    ("look", {"at": 30.0, "trail": [], "whole": False}),
+                ],
+            ),
+            run(
+                ChainSystem(np.array([1.0]), np.array([400.0]), np.array([4.0])),
+                {"sensor": 0, "actuator": 0, "on": False, "kind": "floor", "hz": 15.915, "tab": 2},
+                [("dwell", None), ("state", {"on": True}), ("run", 0.5), ("look", look)],
+            ),
+        ]
+    }
+
+
+def _sorted_path(path, gains) -> dict:
+    """The locus as its points by gain, then size, then real part (the eigensolvers' orders differ)."""
+    lam = path.x + 2j * np.pi * path.y  # the plane's y is Im λ/2π
+    order = np.lexsort((lam.real, np.abs(lam), gains))
+    return {"x": path.x[order], "y": path.y[order], "gains": np.asarray(gains)[order]}
+
+
+def control_problems() -> dict:
+    """Active control's practice problems (`course/active_control_trials.PROBLEMS`)."""
+    from vib_tutorial.course.active_control_trials import PROBLEMS
+    from vib_tutorial.view_models.active_control import ControlState
+
+    cases = _problems(PROBLEMS, lambda setup: ControlState("", "", **setup), digits=9)
+    return {"about": "Active control's practice problems (course/active_control_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -14942,6 +15128,8 @@ FIXTURES = {
     "self_problems": self_problems,
     "active_control": active_control,
     "live_control": live_control,
+    "control_views": control_views,
+    "control_problems": control_problems,
 }
 
 
