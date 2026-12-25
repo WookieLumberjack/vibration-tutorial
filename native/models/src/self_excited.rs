@@ -225,7 +225,7 @@ pub fn galloping_branches(model: &Galloping, speeds: &[f64], top: Option<f64>) -
     branches
 }
 
-/// A cylinder in a current, for its lock-in: the reduced velocity where St U/D meets f_n.
+/// A cylinder in a current, for its lock-in (the reduced velocity where St U/D meets f_n) and its added mass.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viv {
     pub diameter: f64,
@@ -244,6 +244,11 @@ impl Viv {
 
     pub fn lock_in_at(&self) -> f64 {
         1.0 / self.strouhal
+    }
+
+    /// The water it carries, C_M ρπD²/4 (C_M = 1, in water).
+    pub fn added_mass(&self) -> f64 {
+        1000.0 * std::f64::consts::PI * self.diameter.powi(2) / 4.0
     }
 }
 

@@ -64,6 +64,7 @@ pub const RING_CROSSINGS: usize = 9; // zero crossings of a tap's ring before it
 pub const RING_POINTS: usize = 400; // the ring resampled to at most this many points for the pencil
 pub const LINEAR: f64 = 20.0; // a tap's ring is fitted until it has grown this many times its start
 pub const TAP_LIMIT: f64 = 0.05; // a tap's start, as a share of the body's scale, is small enough to be linear
+pub const OSCILLATES: f64 = 1e-9; // a pole oscillates past this share of its size in its imaginary part
 pub const WINDOW: usize = 3; // cycles in each of the two estimates a steady swing compares
 pub const TOLERANCE: f64 = 0.002; // their relative difference that counts as steady
 pub const REST: f64 = 1e-3; // a swing this share of its scale has died: at rest
@@ -803,7 +804,11 @@ pub fn onset_point(live: &LiveSelf) -> Option<OnsetPoint> {
         return None;
     }
     let (poles, amps) = pencil_poles(&ds, t[every] - t[0]).ok()?;
-    let mut up: Vec<(c64, f64)> = poles.into_iter().zip(amps).filter(|(s, _)| s.im > 0.0).collect();
+    let mut up: Vec<(c64, f64)> = poles
+        .into_iter()
+        .zip(amps)
+        .filter(|(s, _)| s.im > OSCILLATES * s.norm())
+        .collect();
     if up.is_empty() {
         return None;
     }
