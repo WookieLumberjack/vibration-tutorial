@@ -6,12 +6,12 @@
 //! export's (`native/data/state_page.json`).
 
 use crate::bases::TwoMass;
-use crate::practice::{Draw, Problem, Question, number, pick};
+use crate::practice::{Draw, Problem, Question, number, pick, rounded};
 use crate::state_modes::state_modes;
 use crate::state_space_trials::{STATE, STATE_ONE, StateTrial, TAB_MATRICES, TAB_SIZES, UNDAMPED, UNDAMPED_TWO};
 
 /// The page's problems, in the Python's order.
-pub const PROBLEMS: [Problem<StateTrial>; 3] = [
+pub const PROBLEMS: [Problem<StateTrial>; 6] = [
     Problem {
         key: "damping-ratio",
         make: damping_ratio,
@@ -23,6 +23,15 @@ pub const PROBLEMS: [Problem<StateTrial>; 3] = [
     Problem {
         key: "proportional",
         make: proportional,
+    },
+    Problem { key: "lag", make: lag },
+    Problem {
+        key: "swings-to-halve",
+        make: swings_to_halve,
+    },
+    Problem {
+        key: "overdamped-zeta",
+        make: overdamped_zeta,
     },
 ];
 
@@ -169,4 +178,108 @@ fn proportional(rng: &mut dyn Draw) -> Question<StateTrial> {
         &why,
     )
     .setup(setup)
+}
+
+fn lag(rng: &mut dyn Draw) -> Question<StateTrial> {
+    let c = pick(rng, &[2.0, 5.0, 10.0]);
+    let m2 = pick(rng, &[1.5, 2.0, 3.0]);
+    let s = TwoMass {
+        m2,
+        c,
+        ..TwoMass::default()
+    };
+    let (mm, cc, kk) = s.matrices();
+    let one = &state_modes(&mm, &cc, &kk)[0];
+    let ratio = one.shape[1] / one.shape[0];
+    let (a, b) = (rounded(ratio.re, 3), rounded(-ratio.im, 3)); // as printed
+    let lag = b.atan2(a).to_degrees();
+    Question::number(
+        format!(
+            "Two masses, 1 kg and {} kg, with dampers of {} N·s/m beside the springs. Mode 1's shape, scaled so m₁'s \
+             part is 1, is ψ = (1, {} − {}i). By how many degrees does m₂ lag m₁?",
+            n3(m2),
+            n3(c),
+            n3(a),
+            n3(b)
+        ),
+        lag,
+        format!(
+            "Each mass moves as the real part of its ψ times e^(λt): m₂'s part, {} − {}i, sits arctan({}/{}) = {}° \
+             behind m₁'s 1, so m₂ reaches its peak that much later in each swing. A real shape would have no \
+             imaginary part, and no lag.",
+            n3(a),
+            n3(b),
+            n3(b),
+            n3(a),
+            n3(lag)
+        ),
+        "°",
+    )
+    .tolerance(0.03)
+    .setup(StateTrial {
+        m2,
+        c,
+        basis: STATE,
+        start: Some(STATE_ONE),
+        tab: TAB_MATRICES,
+        ..StateTrial::default()
+    })
+}
+
+fn swings_to_halve(rng: &mut dyn Draw) -> Question<StateTrial> {
+    let sigma = pick(rng, &[-0.5, -1.0, -2.0]);
+    let omega = pick(rng, &[10.0, 15.0, 20.0, 30.0]);
+    let t = 2f64.ln() / -sigma;
+    let hz = omega / (2.0 * std::f64::consts::PI);
+    let swings = t * omega / (2.0 * std::f64::consts::PI);
+    Question::number(
+        format!(
+            "A mode's eigenvalues are λ = {} ± {}i /s. Started in it alone, how many swings does it make before its \
+             size has halved?",
+            n3(sigma),
+            n3(omega)
+        ),
+        swings,
+        format!(
+            "Its size halves in t = ln 2/|σ| = 0.6931/{} = {} s, and it swings at ω/2π = {} Hz, so {} × {} = {} \
+             swings: the real part sets how fast it dies, the imaginary part how fast it turns.",
+            n3(-sigma),
+            n3(t),
+            n3(hz),
+            n3(t),
+            n3(hz),
+            n3(swings)
+        ),
+        "",
+    )
+    .tolerance(0.03)
+}
+
+fn overdamped_zeta(rng: &mut dyn Draw) -> Question<StateTrial> {
+    let fast = pick(rng, &[-30.0, -40.0, -60.0]);
+    let slow = pick(rng, &[-5.0, -10.0, -15.0]);
+    let wn = (fast * slow).sqrt();
+    let zeta = -(fast + slow) / (2.0 * wn);
+    Question::number(
+        format!(
+            "Strong dampers have stopped a mode swinging: its two eigenvalues are real, λ<sub>a</sub> = {} and \
+             λ<sub>b</sub> = {} /s. Read as one oscillator's pair, what is its damping ratio ζ?",
+            n3(slow),
+            n3(fast)
+        ),
+        zeta,
+        format!(
+            "A pair's product is ω<sub>n</sub>² and its sum −2ζω<sub>n</sub>, real or not: ω<sub>n</sub> = √({} × \
+             {}) = {} rad/s, and ζ = {}/(2 × {}) = {}. Over 1, as an overdamped mode's must be: it slides home \
+             without turning.",
+            n3(slow),
+            n3(fast),
+            n3(wn),
+            n3(-(fast + slow)),
+            n3(wn),
+            n3(zeta)
+        ),
+        "",
+    )
+    .tolerance(0.03)
 }

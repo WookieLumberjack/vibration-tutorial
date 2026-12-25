@@ -16,7 +16,7 @@ import math
 import numpy as np
 
 from ..core.bases import TwoMass
-from ..core.practice import Prediction, Problem, Question, number, pick
+from ..core.practice import Prediction, Problem, Question, number, pick, rounded
 from ..core.state_modes import state_modes
 from ..view_models.state_space import (
     MASS,
@@ -104,6 +104,19 @@ TRIALS = (
         c=5.0,
         basis=STATE,
         start=STATE_ONE,
+        predict=Prediction(
+            "Each damper 10 N·s/m instead of 5. In mode 1, m₂ lags m₁ by…",
+            ("less than 18.8°", "about the same, 18.8°", "more than 18.8°"),
+            2,
+            ordered=True,
+            why=(
+                "The lag is the dampers' doing: they don't follow M and K, and stronger ones pull the masses further "
+                "out of step, 24.0° here (it doesn't grow for ever: by 15 N·s/m it's back to 21.4°).",
+                "The masses' lag comes from the dampers that don't follow M and K: twice as strong, they pull mode 1's "
+                "masses further apart in time, 24.0°.",
+                "",
+            ),
+        ),
     ),
     StateTrial(
         "Find A's modes by hand",
@@ -165,6 +178,58 @@ def _halving(rng: np.random.Generator) -> Question:
     )
 
 
+def _lag(rng: np.random.Generator) -> Question:
+    c = pick(rng, (2.0, 5.0, 10.0))
+    m2 = pick(rng, (1.5, 2.0, 3.0))
+    one = state_modes(*TwoMass(m2=m2, c=c).matrices())[0]
+    ratio = complex(one.shape[1] / one.shape[0])
+    a, b = rounded(ratio.real), rounded(-ratio.imag)  # as printed
+    lag = math.degrees(math.atan2(b, a))
+    return Question(
+        f"Two masses, 1 kg and {number(m2)} kg, with dampers of {number(c)} N·s/m beside the springs. Mode 1's shape, "
+        f"scaled so m₁'s part is 1, is ψ = (1, {number(a)} − {number(b)}i). By how many degrees does m₂ lag m₁?",
+        lag,
+        f"Each mass moves as the real part of its ψ times e^(λt): m₂'s part, {number(a)} − {number(b)}i, sits "
+        f"arctan({number(b)}/{number(a)}) = {number(lag)}° behind m₁'s 1, so m₂ reaches its peak that much later in "
+        "each swing. A real shape would have no imaginary part, and no lag.",
+        unit="°",
+        tolerance=0.03,
+        setup=dict(m2=m2, c=c, basis=STATE, start=STATE_ONE, tab=TAB_MATRICES),
+    )
+
+
+def _swings_to_halve(rng: np.random.Generator) -> Question:
+    sigma = pick(rng, (-0.5, -1.0, -2.0))
+    omega = pick(rng, (10.0, 15.0, 20.0, 30.0))
+    t = math.log(2.0) / -sigma
+    swings = t * omega / (2 * math.pi)
+    return Question(
+        f"A mode's eigenvalues are λ = {number(sigma)} ± {number(omega)}i /s. Started in it alone, how many swings "
+        "does it make before its size has halved?",
+        swings,
+        f"Its size halves in t = ln 2/|σ| = 0.6931/{number(-sigma)} = {number(t)} s, and it swings at "
+        f"ω/2π = {number(omega / (2 * math.pi))} Hz, so {number(t)} × {number(omega / (2 * math.pi))} = "
+        f"{number(swings)} swings: the real part sets how fast it dies, the imaginary part how fast it turns.",
+        tolerance=0.03,
+    )
+
+
+def _overdamped_zeta(rng: np.random.Generator) -> Question:
+    fast = pick(rng, (-30.0, -40.0, -60.0))
+    slow = pick(rng, (-5.0, -10.0, -15.0))
+    wn = math.sqrt(fast * slow)
+    zeta = -(fast + slow) / (2 * wn)
+    return Question(
+        f"Strong dampers have stopped a mode swinging: its two eigenvalues are real, λ<sub>a</sub> = {number(slow)} "
+        f"and λ<sub>b</sub> = {number(fast)} /s. Read as one oscillator's pair, what is its damping ratio ζ?",
+        zeta,
+        f"A pair's product is ω<sub>n</sub>² and its sum −2ζω<sub>n</sub>, real or not: ω<sub>n</sub> = "
+        f"√({number(slow)} × {number(fast)}) = {number(wn)} rad/s, and ζ = {number(-(fast + slow))}/(2 × {number(wn)}) "
+        f"= {number(zeta)}. Over 1, as an overdamped mode's must be: it slides home without turning.",
+        tolerance=0.03,
+    )
+
+
 UNCOUPLES = ("Yes: they uncouple the dampers too", "No: the dampers still couple them")
 
 
@@ -217,6 +282,9 @@ PROBLEMS = tuple(
         ("damping-ratio", "A mode's damping ratio", "eigen", "A's modes come in pairs", _damping_ratio),
         ("halving", "A spiral halving", "real-basis", "A real basis: one plane a mode", _halving),
         ("proportional", "Do the modes of M and K do?", "compare", "Three bases compared", _proportional),
+        ("lag", "A complex shape's lag", "complex-shapes", "Complex shapes", _lag),
+        ("swings-to-halve", "Swings before halving", "real-basis", "A real basis: one plane a mode", _swings_to_halve),
+        ("overdamped-zeta", "An overdamped pair", "overdamped", "An overdamped mode", _overdamped_zeta),
     )
 )
 

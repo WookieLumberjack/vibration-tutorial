@@ -10,7 +10,7 @@ use crate::bases_trials::{BasesTrial, TAB_COUPLING};
 use crate::practice::{Draw, Problem, Question, number, pick};
 
 /// The page's problems, in the Python's order.
-pub const PROBLEMS: [Problem<BasesTrial>; 4] = [
+pub const PROBLEMS: [Problem<BasesTrial>; 6] = [
     Problem {
         key: "symmetric-pair",
         make: symmetric_pair,
@@ -26,6 +26,14 @@ pub const PROBLEMS: [Problem<BasesTrial>; 4] = [
     Problem {
         key: "coupling-kind",
         make: coupling_kind,
+    },
+    Problem {
+        key: "mode-shape",
+        make: mode_shape,
+    },
+    Problem {
+        key: "energy-share",
+        make: energy_share,
     },
 ];
 
@@ -257,4 +265,87 @@ fn coupling_kind(rng: &mut dyn Draw) -> Question<BasesTrial> {
         &why,
     )
     .setup(setup)
+}
+
+fn mode_shape(rng: &mut dyn Draw) -> Question<BasesTrial> {
+    let m2 = pick(rng, &[2.0, 3.0, 4.0]);
+    let kc = pick(rng, &[50.0, 100.0, 200.0]);
+    let s = two_mass(1.0, m2, 400.0, kc, 400.0);
+    let (hz, p) = s.modes();
+    let w2 = (2.0 * std::f64::consts::PI * hz[0]).powi(2);
+    let r = p[1][0] / p[0][0];
+    let (a, b) = modes_rounded(&s);
+    Question::number(
+        format!(
+            "Two masses, 1 kg and {} kg, are tied to the walls by 400 N/m springs and to each other by {} N/m. In \
+             their first mode, how far does m₂ move for each meter m₁ moves (x₂/x₁)?",
+            n3(m2),
+            n3(kc)
+        ),
+        r,
+        format!(
+            "The first mode swings at f₁ = {} Hz, ω₁² = {} rad²/s². Its first row, (k₁ + k<sub>c</sub> − \
+             ω₁²m₁)x₁ = k<sub>c</sub>x₂, gives x₂/x₁ = ({} − {})/{} = {}: both move the same way, the heavier mass \
+             the more, and the softer the coupling the more the slow mode keeps to it.",
+            n3(hz[0]),
+            n3(w2),
+            n3(400.0 + kc),
+            n3(w2),
+            n3(kc),
+            n3(r)
+        ),
+        "",
+    )
+    .tolerance(0.03)
+    .setup(BasesTrial {
+        m2,
+        k2: kc,
+        v1: a,
+        v2: b,
+        modes: true,
+        pluck: [0.0, 0.0],
+        ..BasesTrial::default()
+    })
+}
+
+fn energy_share(rng: &mut dyn Draw) -> Question<BasesTrial> {
+    let k = pick(rng, &[200.0, 400.0, 1000.0]);
+    let kc = pick(rng, &[20.0, 50.0, 100.0, 300.0]);
+    let (hz, p) = two_mass(1.0, 1.0, k, kc, k).modes();
+    let energy: Vec<f64> = (0..2)
+        .map(|r| {
+            let w2 = (2.0 * std::f64::consts::PI * hz[r]).powi(2);
+            let q = p[0][r] * 0.05 + p[1][r] * 0.0;
+            0.5 * w2 * q * q
+        })
+        .collect();
+    let share = 100.0 * energy[0] / (energy[0] + energy[1]);
+    Question::number(
+        format!(
+            "Two 1 kg masses are each tied to a wall by a {} N/m spring and to each other by a {} N/m spring. m₁ is \
+             pulled aside and let go, m₂ held at rest. What share of the energy is in the in-phase mode?",
+            n3(k),
+            n3(kc)
+        ),
+        share,
+        format!(
+            "Let go at rest, all the energy is in the springs, ½Σω<sub>r</sub>²q<sub>r</sub>². Pulling m₁ alone \
+             puts equal amounts along the arrows (1, 1) and (1, −1), so each mode's share goes as its ω²: k/(2k + \
+             2k<sub>c</sub>) = {}/{} = {} %. It stays there: the modes don't trade energy.",
+            n3(k),
+            n3(2.0 * k + 2.0 * kc),
+            n3(share)
+        ),
+        "%",
+    )
+    .setup(BasesTrial {
+        k1: k,
+        k2: kc,
+        k3: k,
+        v1: IN_PHASE,
+        v2: OPPOSED,
+        pluck: [0.05, 0.0],
+        tab: TAB_COUPLING,
+        ..BasesTrial::default()
+    })
 }
