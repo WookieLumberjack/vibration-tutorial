@@ -756,6 +756,27 @@ def fluid_page() -> dict[str, Any]:
     }
 
 
+def self_excited_page() -> dict[str, Any]:
+    from . import self_excited_trials as st
+
+    return {
+        "about": "Self-excited vibration's Things to try, tips and practice problems' names "
+        "(course/self_excited_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in st.TRIALS],
+        "tips": st.TIPS
+        | {
+            "strip_plot": st.STRIP_TIP,
+            "forces_plot": st.FORCES_TIP,
+            "zeta_plot": st.ZETA_TIP,
+            "freq_plot": st.FREQ_TIP,
+            "amplitude_plot": st.AMPLITUDE_TIP,
+            "ratio_plot": st.RATIO_TIP,
+            "phase_plot": st.PHASE_TIP,
+        },
+        "problems": [_problem(p) for p in st.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -828,6 +849,7 @@ PORTED = {
     "acoustics_page.json": acoustics_page,
     "duffing_page.json": duffing_page,
     "fluid_page.json": fluid_page,
+    "self_excited_page.json": self_excited_page,
 }  # the pages the port runs, by file
 
 

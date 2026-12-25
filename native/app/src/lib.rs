@@ -64,6 +64,8 @@ pub mod rigid_drawn;
 pub mod ring_drawn;
 pub mod rotor_drawn;
 pub mod sdof_page;
+pub mod self_drawn;
+pub mod self_page;
 pub mod shell;
 pub mod shock_page;
 pub mod shown;

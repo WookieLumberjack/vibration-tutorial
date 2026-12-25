@@ -1,0 +1,318 @@
+{
+  "about": "Self-excited vibration's Things to try, tips and practice problems' names (course/self_excited_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Negative damping on a belt",
+      "note": "A 1 kg block on a 400 N/m spring and a 0.5 N·s/m damper (<m>ζ</m> = 1.25 %) rides a belt at 0.1 m/s. Its friction falls as the slip grows: moving with the belt it slips less and is pushed harder, moving back it slips more and is pushed less. That fall is a negative damping, 3.98 N·s/m here against the damper's 0.5: tapped, the swing grows (<m>ζ</m> = −0.087 lands on the Onset tab), until the block sticks to the belt and slips back: stick-slip, 7.47 mm at 2.92 Hz.",
+      "body": "belt",
+      "speed": null,
+      "mass": null,
+      "stiffness": null,
+      "damping": null,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.2,
+      "start_mm": 0.02,
+      "theory": false,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Stick-slip",
+      "note": "At 0.02 m/s the block rides the belt, stuck, until the spring's pull beats the static friction, <m>Nμ<sub>s</sub></m> = 3.92 N, then slips back and sticks again: 3.49 mm at 1.88 Hz, well below its own 3.18 Hz, as it spends part of each cycle stuck. In the phase plane the stuck part is flat, at the belt's speed. Speed the belt up as it runs and the swing grows, until, past about 0.2 m/s, it dies away and the block slides steadily.",
+      "body": "belt",
+      "speed": 0.02,
+      "mass": null,
+      "stiffness": null,
+      "damping": null,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.2,
+      "start_mm": 0.02,
+      "theory": false,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "name": "Galloping's onset",
+      "note": "A 100 mm square section, 5 kg a meter on a spring at 2 Hz with <m>ζ</m> = 0.5 %, in a 4.5 m/s wind. Moving up, it sees the wind come from a little above, and a square's force at that angle pushes it further up (Den Hartog's d<m>C<sub>L</sub></m>/d<m>α</m> + <m>C<sub>D</sub></m> &lt; 0): a negative damping, ½<m>ρUDA<sub>1</sub></m>, that beats the structure's 2<m>mζω<sub>n</sub></m> above <m>U<sub>g</sub></m> = 3.81 m/s. At 4.5 m/s, <m>ζ</m> = −0.0009, and the swing grows slowly (speed the run up), to 0.20 <m>D</m>. Tap it at other speeds to build the Onset plot.",
+      "body": "gallop",
+      "speed": 4.5,
+      "mass": null,
+      "stiffness": null,
+      "damping": null,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.2,
+      "start_mm": 4.0,
+      "theory": false,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Galloping's hysteresis",
+      "note": "At 6 m/s the swing settles at 0.50 <m>D</m>. Raise the wind to 7.5 m/s and it grows to 1.64 <m>D</m>; bring it back to 6 m/s and it stays large, 1.28 <m>D</m>. Between 4.7 and 7.0 m/s a square section has two steady swings that last, with one between that doesn't, and which it takes depends on where it came from. Show the theory to see the averaged swings.",
+      "body": "gallop",
+      "speed": null,
+      "mass": null,
+      "stiffness": null,
+      "damping": null,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.2,
+      "start_mm": 4.0,
+      "theory": false,
+      "tab": 1,
+      "predict": {
+        "prompt": "The section has settled on its swing at 6 m/s. The wind is raised to 7.5 m/s for a while, then brought back to 6 m/s. Where does it settle?",
+        "choices": [
+          "On the same swing as before",
+          "On a larger swing",
+          "At rest"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "At 7.5 m/s the smaller swing is gone and it grows to 1.64 D; back at 6 m/s the larger one, 1.28 D, lasts too, and it stays there.",
+          "",
+          "At 6 m/s rest is unstable (past the 3.81 m/s onset): it can't come to rest."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Lock-in",
+      "note": "A 50 mm cylinder, 20 kg a meter (mass ratio 10.2), on a spring at 1 Hz in water, in a 0.275 m/s current: a reduced velocity <m>U</m>/<m>f<sub>n</sub>D</m> of 5.5. Its wake would shed at St <m>U</m>/<m>D</m> = 1.1 Hz, but the cylinder's motion pulls the wake to its own frequency: it swings 0.21 <m>D</m> at 1.01 <m>f<sub>n</sub></m>. Step the current up and down: over a band of speeds the frequency stays near <m>f<sub>n</sub></m>: lock-in.",
+      "body": "viv",
+      "speed": 0.275,
+      "mass": null,
+      "stiffness": null,
+      "damping": null,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.2,
+      "start_mm": 0.0,
+      "theory": false,
+      "tab": 1,
+      "predict": null
+    },
+    {
+      "name": "A light cylinder",
+      "note": "Five times lighter, 4 kg a meter (mass ratio 2.04), on a spring that keeps it at 1 Hz with 0.5 % damping, in a current at <m>U</m>/<m>f<sub>n</sub>D</m> = 7, where the 20 kg cylinder swings only 0.035 <m>D</m>: it swings 0.20 <m>D</m>, still locked in, at 1.15 <m>f<sub>n</sub></m>. A light body carries its wake farther: its lock-in band is wider.",
+      "body": "viv",
+      "speed": 0.35,
+      "mass": 4.0,
+      "stiffness": 235.42,
+      "damping": 0.3747,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.2,
+      "start_mm": 0.0,
+      "theory": false,
+      "tab": 1,
+      "predict": {
+        "prompt": "A cylinder five times lighter, on a spring that keeps it at 1 Hz with the same damping, in the current at U/f<sub>n</sub>D = 7, where the 20 kg one swings only 0.035 D. It swings…",
+        "choices": [
+          "less",
+          "about as little",
+          "much more: still locked in"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "Lighter, the wake's force moves it more, not less, and it holds the wake to it over a wider band of speeds: 0.20 D.",
+          "Its lock-in band is wider: at U/f<sub>n</sub>D = 7 it is still locked in, swinging 0.20 D.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "A wing speeding up",
+      "note": "A wing section, plunge at 3 Hz and pitch at 6 Hz in still air, its center of mass 0.2 semichords behind its elastic axis. Its steady lift is a stiffness growing as <m>U</m>²: tapped at 18 m/s, its two modes ring at 3.33 and 5.25 Hz (2.93 and 6.71 Hz at rest), closing in, the plunge-like one's damping falling (<m>ζ</m> = 0.0086). Speed it up and tap again: at 20.7 m/s, nearly met, its damping crosses zero, flutter, well below the 39.2 m/s at which the pitch spring alone would give out. Past it the swing grows until the pitch spring stiffens: 0.21 rad of pitch at 25 m/s.",
+      "body": "wing",
+      "speed": 18.0,
+      "mass": null,
+      "stiffness": null,
+      "damping": null,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.2,
+      "start_mm": 3.0,
+      "theory": false,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Mass balance",
+      "note": "The center of mass moved onto the elastic axis, <m>x<sub>cg</sub></m> = 0: the inertia no longer couples plunge and pitch, and at 25 m/s, where the section fluttered, a tap dies away at the plunge's own <m>ζ</m> = 0.01. The steady lift can't feed it; it only diverges, at 39.2 m/s. Lead in a control surface's leading edge does this. Halfway, <m>x<sub>cg</sub></m> = 0.1, flutter waits until 22.8 m/s.",
+      "body": "wing",
+      "speed": 25.0,
+      "mass": null,
+      "stiffness": null,
+      "damping": null,
+      "static": 0.4,
+      "kinetic": 0.25,
+      "side": 0.1,
+      "diameter": 0.05,
+      "x_cg": 0.0,
+      "start_mm": 3.0,
+      "theory": false,
+      "tab": 0,
+      "predict": {
+        "prompt": "The section fluttered at 25 m/s. Its center of mass is moved forward onto its elastic axis (x<sub>cg</sub> = 0), and it's tapped at 25 m/s again. It…",
+        "choices": [
+          "flutters harder",
+          "flutters as before",
+          "dies away: no flutter"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "The center of mass behind the axis is what lets the plunge and the pitch feed each other; on the axis they can't, and the tap dies away.",
+          "With the center of mass on the axis the inertia no longer couples plunge and pitch: the tap dies away at the plunge's own ζ = 0.01.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "body": "<p>What runs, each fed by a steady source. <b>A block on a moving belt:</b> on a spring and a damper from the wall, dragged by the belt's friction. <b>A square section in wind</b>, on a spring across it (a meter of it). <b>A cylinder in a current</b>, on a spring across it in water, shedding vortices. <b>A wing section</b> on a plunge spring and a pitch spring, in an airflow. Switched, it starts again at rest.</p>",
+    "speed": "<p>What feeds it: the belt's speed, the wind's, the current's or the airspeed. Change it as it runs, or drag the handle on the belt's or the flow's arrow: nothing jumps, the source changes.</p>",
+    "mass": "<p>The body's mass (a section's a meter of its length). Change it as it runs, or drag the handle on the body: a heavier one catches its extra at rest, keeping the momentum.</p>",
+    "stiffness": "<p>The spring's stiffness (the wing's plunge spring), or drag the handle on it: up, stiffer.</p>",
+    "damping": "<p>The damper's, or drag the handle on it: up, more.</p>",
+    "static": "<p>The belt's friction coefficient where the block doesn't slip on it: what holds a stuck block.</p>",
+    "kinetic": "<p>The friction coefficient the slip's friction falls toward as it grows (it falls by half within 35 mm/s).</p>",
+    "side": "<p>The square section's side D.</p>",
+    "diameter": "<p>The cylinder's diameter D (the water it carries is ρπD²/4 a meter).</p>",
+    "x_cg": "<p>The wing's center of mass behind its elastic axis, in semichords (negative: ahead of it).</p>",
+    "theory": "<p>Draw the theory under the points: the linearized ζ and frequencies against the speed, the onset, galloping's averaged steady swings, the wake's own frequency.</p>",
+    "strip_plot": "<p>The body's displacement, the last 20 s (the block's from the wall's spring at rest, a section's up, the wing's plunge down). A dashed line marks a change: the motion carries on through it. Paused, drag the line at the end back to see it then.</p>",
+    "forces_plot": "<p>The forces on the body now: its spring's, its damper's and its source's (the belt's friction, the wind's, the wake's lift, the wing's lift; for the cylinder, the water's damping and the reaction of the water it carries too), and a hand's while it's held. Dashed, their sum. Watch the source's turn with the motion: pushing along it, it feeds the swing.</p>",
+    "zeta_plot": "<p>Each tap lands its damping ratio ζ (negative: growing) once it has rung four times, or grown twenty-fold, against the speed that feeds it (filled; hollow, from before a change). The wing's two modes land both. <i>Show the theory</i> draws the linearized ζ.</p>",
+    "freq_plot": "<p>The tap's frequency (each mode's), and the theory's.</p>",
+    "amplitude_plot": "<p>Each steady swing (half its peak to peak) lands once it holds, or 0 once it rests, against the speed (the cylinder's as a reduced velocity U/f<sub>n</sub>D). The vertical line is the speed now; <i>Show the theory</i> draws the onset and, for galloping, the averaged steady swings (solid: they last).</p>",
+    "ratio_plot": "<p>The steady swing's frequency over the body's own. For the cylinder, the lock-in plot: near 1 over a band of speeds; the theory's dotted line is the wake's own, St U/D.</p>",
+    "phase_plot": "<p>The phase plane: the velocity against the displacement from rest since the last change, the last few cycles; the dot is now. A growing swing spirals out, a dying one in; a limit cycle is a closed loop. For the belt, the dashed line is its speed: a stuck block rides along it.</p>"
+  },
+  "problems": [
+    {
+      "key": "belt-onset",
+      "title": "Where stick-slip stops",
+      "hint": "See <a href=\"page:self_excited_page#friction\">Friction on a belt</a>.",
+      "figure": ""
+    },
+    {
+      "key": "belt-zeta",
+      "title": "A block on a belt",
+      "hint": "See <a href=\"page:self_excited_page#friction\">Friction on a belt</a>.",
+      "figure": ""
+    },
+    {
+      "key": "vdp-amplitude",
+      "title": "A limit cycle's size",
+      "hint": "See <a href=\"page:self_excited_page#vdp\">Van der Pol</a>.",
+      "figure": ""
+    },
+    {
+      "key": "vdp-growth",
+      "title": "Growing from rest",
+      "hint": "See <a href=\"page:self_excited_page#hopf\">Hopf bifurcation and limit cycles</a>.",
+      "figure": ""
+    },
+    {
+      "key": "galloping-onset",
+      "title": "Galloping's onset",
+      "hint": "See <a href=\"page:self_excited_page#galloping\">Galloping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "galloping-damping",
+      "title": "Damping against galloping",
+      "hint": "See <a href=\"page:self_excited_page#galloping\">Galloping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lock-in",
+      "title": "Where lock-in comes",
+      "hint": "See <a href=\"page:self_excited_page#viv\">Vortex-induced vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "divergence",
+      "title": "Divergence",
+      "hint": "See <a href=\"page:self_excited_page#flutter\">Flutter</a>.",
+      "figure": ""
+    },
+    {
+      "key": "double-eps",
+      "title": "Predict: twice ε",
+      "hint": "See <a href=\"page:self_excited_page#vdp\">Van der Pol</a>.",
+      "figure": ""
+    },
+    {
+      "key": "faster-belt",
+      "title": "Predict: a faster belt",
+      "hint": "See <a href=\"page:self_excited_page#friction\">Friction on a belt</a>.",
+      "figure": ""
+    },
+    {
+      "key": "heavier",
+      "title": "Predict: a heavier section",
+      "hint": "See <a href=\"page:self_excited_page#galloping\">Galloping</a>.",
+      "figure": ""
+    },
+    {
+      "key": "past-lock-in",
+      "title": "Predict: past lock-in",
+      "hint": "See <a href=\"page:self_excited_page#viv\">Vortex-induced vibration</a>.",
+      "figure": ""
+    },
+    {
+      "key": "coalescence",
+      "title": "Predict: toward flutter",
+      "hint": "See <a href=\"page:self_excited_page#flutter\">Flutter</a>.",
+      "figure": ""
+    },
+    {
+      "key": "mass-balance",
+      "title": "Predict: mass balance",
+      "hint": "See <a href=\"page:self_excited_page#flutter\">Flutter</a>.",
+      "figure": ""
+    },
+    {
+      "key": "scruton-spec",
+      "title": "Spec: damping against galloping",
+      "hint": "See <a href=\"page:self_excited_page#galloping\">Galloping</a>.",
+      "figure": ""
+    }
+  ]
+}
