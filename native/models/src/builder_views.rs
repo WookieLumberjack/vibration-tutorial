@@ -16,7 +16,7 @@
 
 use std::collections::BTreeMap;
 
-use faer::{Mat, Side, c64};
+use faer::{Mat, c64};
 use vib_kernels::linalg::Mat as KMat;
 
 use crate::frame_views::Block;
@@ -149,7 +149,7 @@ pub fn flexibility(run: &LiveBuilder, node: usize) -> f64 {
     let kr = t.transpose() * &ks * t;
     let r = kr.nrows();
     let e: Vec<f64> = (0..r).map(|j| t[(4 * node + 2, j)]).collect();
-    let Ok(eig) = kr.self_adjoint_eigen(Side::Lower) else {
+    let Ok(eig) = crate::numeric::self_adjoint_eigen(kr.as_ref()) else {
         return 0.0;
     };
     let w: Vec<f64> = (0..r).map(|i| eig.S()[i]).collect();

@@ -154,9 +154,7 @@ impl Body {
 /// A symmetric 3 × 3's eigenvalues, ascending, and its eigenvectors as columns (`np.linalg.eigh`).
 pub fn eigh(a: &M3) -> (V3, M3) {
     let m = Mat::<f64>::from_fn(3, 3, |i, j| a[i][j]);
-    let e = m
-        .self_adjoint_eigen(faer::Side::Lower)
-        .expect("a symmetric 3 × 3 has its eigenvectors");
+    let e = crate::numeric::self_adjoint_eigen(m.as_ref()).expect("a symmetric 3 × 3 has its eigenvectors");
     let mut order = [0usize, 1, 2];
     order.sort_by(|&i, &j| e.S()[i].total_cmp(&e.S()[j]));
     let values = order.map(|k| e.S()[k]);

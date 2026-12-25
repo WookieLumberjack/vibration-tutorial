@@ -22,7 +22,7 @@
 
 use std::f64::consts::PI;
 
-use faer::{Mat as FMat, Side, c64};
+use faer::{Mat as FMat, c64};
 
 use crate::filters::{butter_sos, irfft, sosfiltfilt};
 use crate::identification::{
@@ -204,9 +204,7 @@ pub fn fdd(spectra: &Spectra) -> Fdd {
     let mut u = Vec::with_capacity(spectra.freqs.len());
     for line in 0..spectra.freqs.len() {
         let g = FMat::<c64>::from_fn(n, n, |i, j| spectra.at(line, i, j));
-        let evd = g
-            .self_adjoint_eigen(Side::Lower)
-            .expect("a Hermitian matrix's eigenvalues");
+        let evd = crate::numeric::self_adjoint_eigen(g.as_ref()).expect("a Hermitian matrix's eigenvalues");
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by(|a, b| evd.S()[*b].re.total_cmp(&evd.S()[*a].re));
         s.push(order.iter().map(|&k| evd.S()[k].re.max(0.0)).collect());

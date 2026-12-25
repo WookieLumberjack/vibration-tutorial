@@ -304,10 +304,10 @@ pub fn element_forces(system: &ChainSystem, x: &[f64], v: &[f64]) -> (Vec<f64>, 
 /// The least-squares, least-norm solution of A x = b for a symmetric A (numpy's `lstsq`: eigenvalues under
 /// ε·n of the largest are dropped).
 pub fn symmetric_lstsq(a: &Mat, b: &[f64]) -> Vec<f64> {
-    use faer::{Mat as FMat, Side};
+    use faer::Mat as FMat;
     let n = a.rows;
     let sym = FMat::from_fn(n, n, |i, j| 0.5 * (a.at(i, j) + a.at(j, i)));
-    let Ok(evd) = sym.self_adjoint_eigen(Side::Lower) else {
+    let Ok(evd) = crate::numeric::self_adjoint_eigen(sym.as_ref()) else {
         return vec![f64::NAN; n];
     };
     let s: Vec<f64> = (0..n).map(|i| evd.S()[i]).collect();

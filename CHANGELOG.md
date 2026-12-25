@@ -5,6 +5,12 @@ What changed in each release, in brief. The pull requests have the detail, and e
 yet released is under *Unreleased*, added with each pull request that changes what the app does; a release,
 about monthly or when a group of pages is done, renames it to its version.
 
+## Unreleased
+
+- **The egui app**: every model's modes come from one eigensolver, faer's QR algorithm at every size. A model of
+  128 or more degrees of freedom (the Rotor builder's shaft on a fine mesh) used faer's divide and conquer, which can
+  land a stiff mesh's low modes up to 2 × 10⁻³ off the Python's; the Python app is unchanged.
+
 ## 0.3.0 (2026-12-25)
 
 The course in Rust, as a preview (#689 item 14): every page now also runs in an egui app, offered beside the

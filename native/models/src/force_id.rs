@@ -17,7 +17,7 @@
 
 use std::f64::consts::PI;
 
-use faer::{Mat as FMat, Side};
+use faer::Mat as FMat;
 use vib_kernels::linalg::{Mat, expm_foh};
 
 use crate::Result;
@@ -115,7 +115,7 @@ pub fn step_for(system: &ChainSystem, samples: usize, periods: f64) -> f64 {
     // M is diagonal: M⁻¹K's eigenvalues are those of M^(-1/2) K M^(-1/2), symmetric
     let d: Vec<f64> = (0..n).map(|i| 1.0 / m.at(i, i).sqrt()).collect();
     let sym = FMat::<f64>::from_fn(n, n, |i, j| d[i] * k.at(i, j) * d[j]);
-    let w2: Vec<f64> = match sym.self_adjoint_eigen(Side::Lower) {
+    let w2: Vec<f64> = match crate::numeric::self_adjoint_eigen(sym.as_ref()) {
         Ok(e) => (0..n).map(|i| e.S()[i]).collect(),
         Err(_) => Vec::new(),
     };

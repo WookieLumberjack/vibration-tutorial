@@ -12,7 +12,7 @@
 
 use std::f64::consts::PI;
 
-use faer::{Mat as FMat, Side, c64};
+use faer::{Mat as FMat, c64};
 
 use crate::chain::ChainSystem;
 use crate::force_id::{Method, Output, Shape};
@@ -208,7 +208,7 @@ pub fn term_role(term: &ModalTerm, roots_seen: usize) -> String {
 /// K⁻¹ if K's condition number is under 10¹² (`np.linalg.cond(K) < 1e12`).
 fn static_compliance(k: &FMat<f64>) -> Option<Vec<Vec<f64>>> {
     let n = k.nrows();
-    let e = k.self_adjoint_eigen(Side::Lower).ok()?;
+    let e = crate::numeric::self_adjoint_eigen(k.as_ref()).ok()?;
     let abs: Vec<f64> = (0..n).map(|i| e.S()[i].abs()).collect();
     let (big, small) = abs
         .iter()
@@ -798,7 +798,7 @@ fn held_hz(system: &ChainSystem, dofs: std::ops::Range<usize>) -> Vec<f64> {
     let scaled = FMat::<f64>::from_fn(size, size, |a, b| {
         k.at(idx[a], idx[b]) / (m.at(idx[a], idx[a]) * m.at(idx[b], idx[b])).sqrt()
     });
-    let Ok(e) = scaled.self_adjoint_eigen(Side::Lower) else {
+    let Ok(e) = crate::numeric::self_adjoint_eigen(scaled.as_ref()) else {
         return Vec::new();
     };
     let mut values: Vec<f64> = (0..size).map(|i| e.S()[i]).collect();
