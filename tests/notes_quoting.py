@@ -3,7 +3,7 @@
 `quoted("<notes file>", "1.7 %")` fails unless `theory/<notes file>.html` shows that number (outside its `<eq>`s)
 and gives its value (1.7). Any test module may use it (`from notes_quoting import quoted`, with two string
 literals); `test_tutorial_numbers.py`'s `test_every_quoted_number_is_checked` reads every module's calls, and fails on
-a decimal or percentage in the notes that none ties and `notes_unchecked_numbers.txt` doesn't list.
+a decimal or percentage in the notes that none ties.
 """
 
 import functools
