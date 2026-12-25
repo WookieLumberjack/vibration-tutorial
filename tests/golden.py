@@ -14621,6 +14621,176 @@ def self_problems() -> dict:
     return {"about": "Self-excited vibration's practice problems (course/self_excited_trials.PROBLEMS)", "cases": cases}
 
 
+def _sorted_poles(lam) -> list:
+    """Poles in the upper half plane (real ones included), by size, then by real part: [re, im]."""
+    lam = np.asarray(lam)
+    lam = lam[lam.imag >= 0]
+    lam = lam[np.lexsort((lam.real, np.abs(lam)))]
+    return _joint(lam)
+
+
+def active_control() -> dict:
+    """`core/active_control.py`: on the page's chain and a graded one, each loop (collocated, spilling over, lagging,
+    fed back by position, with an absorber hung): its open matrices, the closed loop's poles, its oscillating poles
+    and largest real part, a receptance; the root locus at four gains; the light-feedback estimate; each mode's damping
+    tracked over the gain and the best gain; Den Hartog's absorber; the skyhook's transmissibilities."""
+    from vib_tutorial.core import active_control as ac
+    from vib_tutorial.core.model import ChainSystem
+
+    systems = {
+        "uniform": ChainSystem.uniform(4),
+        "graded": ChainSystem(
+            np.array([1.0, 2.0, 0.5, 1.2]), np.array([500.0, 300.0, 800.0, 400.0]), np.array([0.5, 8.0, 0.2, 1.0])
+        ),
+    }
+    loops = {
+        "collocated": (ac.Controller(), None),
+        "spillover": (ac.Controller(sensor=0, actuator=3, gain=20.0), None),
+        "lag": (ac.Controller(gain=100.0, lag=0.02), None),
+        "position": (ac.Controller(gain=400.0, law=ac.POSITION), None),
+        "absorber": (ac.Controller(gain=2.3), 0.05),
+    }
+    f = np.linspace(0.2, 8.0, 25)
+    gains = np.concatenate([[0.0], np.geomspace(0.1, 1000.0, 30)])
+    out = {}
+    for sname, system in systems.items():
+        cases = {}
+        for lname, (ctrl, ratio) in loops.items():
+            tmd = None if ratio is None else ac.tmd_for(system, ctrl.actuator, ratio)
+            lp = ac.loop(system, ctrl, tmd)
+            A, B, Cx = ac.closed_loop(system, ctrl, tmd)
+            cases[lname] = {
+                "controller": [ctrl.sensor, ctrl.actuator, ctrl.gain, ctrl.lag, ctrl.law],
+                "ratio": ratio,
+                "A": lp.A,
+                "B": lp.B,
+                "b": lp.b,
+                "k": lp.k,
+                "Cx": lp.Cx,
+                "poles": _sorted_poles(np.linalg.eigvals(A)),
+                "oscillating": [[p.freq_hz, p.zeta] for p in ac.oscillating_poles(A)],
+                "max_real": ac.max_real(A),
+                "frf": _joint(ac.frf(A, B, Cx, 0, 3, f)),
+            }
+        locus = {}
+        for g in (0.0, 5.0, 50.0, 500.0):
+            roots, _ = ac.root_locus(system, ac.Controller(), np.array([g]))
+            locus[str(g)] = _sorted_poles(roots)
+        out[sname] = {
+            "system": [system.masses, system.stiffness, system.damping],
+            "loops": cases,
+            "locus": locus,
+            "estimate": {
+                "collocated": ac.modal_damping_estimate(system, ac.Controller()),
+                "spillover": ac.modal_damping_estimate(system, ac.Controller(sensor=0, actuator=3)),
+            },
+            "tracked": {
+                "collocated": ac.tracked_damping(system, ac.Controller(), gains),
+                "spillover": ac.tracked_damping(system, ac.Controller(sensor=0, actuator=3), gains),
+            },
+            "best": [
+                [*ac.best_gain(system, ac.Controller(sensor=s, actuator=3), mode)] for s in (3, 0) for mode in (0, 1)
+            ],
+            "tmd": [[*ac.tmd_for(system, mass, 0.05)] for mass in (3, 0)],
+        }
+    r = np.linspace(0.1, 4.0, 30)
+    return plain({"f": f, "gains": gains, "systems": out, "skyhook": {"r": r, "curves": ac.skyhook(r, 0.1, 0.4)}})
+
+
+def live_control() -> dict:
+    """`view_models/live_control.py` scripted on the page's chain: a lagging loop's tap rung down, a stiff loop's, an
+    unstable loop held to its limit, a hard tap pinned then let go, a sine dwell, a heavier mass, an absorber hung, the
+    floor shaking, the loop off and a reset: the run's state after each, its record's tail, the damping landed, the
+    dwell against the exact response, and the free body on the actuator's mass."""
+    from vib_tutorial.core.model import ChainSystem
+    from vib_tutorial.view_models import live_control as lc
+
+    chain = ChainSystem.uniform(4)
+    live = lc.LiveControl(chain, lc.Control(gain=20.0, lag=0.02))
+    steps = []
+
+    def check(action: str) -> None:
+        rows = live.record.size
+        point = lc.damping_point(live)
+        fb = lc.free_body(live)
+        ctrl = live.control.controller() if live.control.on else None
+        response = {}
+        for o in (3, 0):
+            m = lc.response_measurement(live, o)
+            response[str(o)] = (
+                None
+                if m is None
+                else {
+                    "measured": [m.freq_hz, m.response.real, m.response.imag, m.steady],
+                    "exact": _joint(
+                        lc.steady_response(live.system, ctrl, live.tmd, live.disturbance, o, np.array([m.freq_hz]))
+                    ),
+                }
+            )
+        steps.append(
+            {
+                "action": action,
+                "t": live.t,
+                "h": live.h,
+                "changed_at": live.changed_at,
+                "edits": list(live.edits),
+                "z": live.z,
+                "force": live.force,
+                "saturated": live.saturated,
+                "stable": live.stable(),
+                "records": rows,
+                "record_tail": live.record.y[max(0, rows - 3) : rows],
+                "ready": lc.ring_ready(live),
+                "point": None if point is None else [point.gain, list(point.freq_hz), list(point.zeta)],
+                "response": response,
+                "free_body": [[a.name, a.value] for a in fb.arrows] + [[fb.net.name, fb.net.value]],
+            }
+        )
+
+    def ring(mass: int = 3) -> None:
+        live.tap(mass)
+        while not lc.ring_ready(live):
+            live.advance(0.25)
+
+    ring()
+    check("lag rung")
+    live.set_control(lc.Control(gain=200.0))
+    ring()
+    check("stiff rung")
+    live.set_control(lc.Control(sensor=0, actuator=3, gain=20.0, limit=2.0))
+    live.tap(3)
+    live.advance(6.0)
+    check("held to its limit")
+    live.set_control(lc.Control(gain=20.0, limit=0.05))
+    live.advance(4.0)
+    live.tap(3)
+    live.advance(0.5)
+    check("pinned")
+    while not lc.ring_ready(live):
+        live.advance(0.25)
+    check("let go")
+    live.set_control(lc.Control(gain=5.0))
+    live.set_disturbance(lc.Disturbance(kind=lc.SINE, mass=3, freq=1.5))
+    live.advance(20.0)
+    check("dwell")
+    live.set_system(ChainSystem(np.array([1.0, 1.0, 2.0, 1.0]), chain.stiffness, chain.damping))
+    live.advance(1.0)
+    check("heavier")
+    live.set_absorber(0.05)
+    live.advance(2.0)
+    check("absorber")
+    live.set_disturbance(lc.Disturbance(kind=lc.FLOOR, freq=1.0))
+    live.advance(10.0)
+    check("floor")
+    live.set_control(lc.Control(gain=5.0, lag=0.01, on=False))
+    live.advance(1.0)
+    check("off")
+    live.reset()
+    live.advance(0.5)
+    check("reset")
+    return plain({"steps": steps})
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -14770,6 +14940,8 @@ FIXTURES = {
     "live_self": live_self,
     "self_views": self_views,
     "self_problems": self_problems,
+    "active_control": active_control,
+    "live_control": live_control,
 }
 
 
