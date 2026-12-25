@@ -57,6 +57,7 @@
 pub mod acoustics_problems;
 pub mod acoustics_trials;
 pub mod acoustics_views;
+pub mod active_control;
 pub mod added_mass;
 pub mod arm_mass;
 pub mod back_expansion;
@@ -144,6 +145,7 @@ pub mod live_bearing;
 pub mod live_builder;
 pub mod live_car;
 pub mod live_continuum;
+pub mod live_control;
 pub mod live_disc_block;
 pub mod live_double_pendulum;
 pub mod live_duffing;

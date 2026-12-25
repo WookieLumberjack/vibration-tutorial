@@ -85,6 +85,9 @@ RING_LEAST = 48  # samples: a shorter ring isn't measured
 RING_ORDER = 24  # the most exponentials the ring is split into
 RING_RANK = 1e-8  # singular values below this share of the largest are rounding (the run has no noise)
 RING_TRACE = 1e-4  # a pole carrying less of the ring than this share of the largest is dropped
+SPLIT = (
+    1e-6  # of |λ|: a pole with less imaginary part is real (the lags' double pole: an eigensolver may split it by ~√ε)
+)
 
 
 @dataclass(frozen=True)
@@ -196,7 +199,7 @@ class LiveControl(LiveRun):
         fastest = d.freq if d.kind != TAP else 0.0
         for A in (lp.A, lp.closed):
             lam = np.linalg.eigvals(A)
-            lam = lam[lam.imag > 1e-9]
+            lam = lam[lam.imag > SPLIT * np.abs(lam)]
             if lam.size:
                 fastest = max(fastest, float(np.abs(lam).max()) / TWO_PI)
         h = min(LONGEST_STEP, 1.0 / (STEPS_PER_PERIOD * max(fastest, 1e-3)))
