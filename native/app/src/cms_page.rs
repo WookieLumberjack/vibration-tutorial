@@ -987,6 +987,10 @@ impl Page for CmsPage {
         self.trial_box.unpick();
     }
 
+    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
+        Some(&mut self.trial_box)
+    }
+
     fn trial_names(&self) -> Vec<String> {
         self.trials.iter().map(|t| t.name.clone()).collect()
     }

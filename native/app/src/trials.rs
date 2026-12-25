@@ -149,6 +149,12 @@ impl TrialBox {
         None
     }
 
+    /// Trial `i` run from outside the box (the shell's `load_trial`, a goal's Try it): tried, and, if it predicts and
+    /// the reader hasn't played, asked once they have, as a trial run early from the box is.
+    pub fn ran(&mut self, i: usize) {
+        let _ = self.run(i, false);
+    }
+
     /// Trial `i`'s note shown, as a page's `load_trial` shows it, nothing asked.
     pub fn show_note(&mut self, i: usize) {
         self.asking = None;

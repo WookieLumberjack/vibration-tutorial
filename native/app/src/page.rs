@@ -81,6 +81,12 @@ pub trait Page {
     /// Trial `i` set up as the Python page's `load_trial(i)` sets it (its note shown), for the parity check.
     fn load_trial(&mut self, _i: usize) {}
 
+    /// Its Things to try, where what's been tried is kept (`TrialBox::tried`): the shell restores it from the
+    /// settings and saves it back.
+    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
+        None
+    }
+
     /// The next (`by` = 1) or previous (−1) Thing to try, as if picked (Alt+PgDown/PgUp).
     fn step_trial(&mut self, _by: i32) {}
 

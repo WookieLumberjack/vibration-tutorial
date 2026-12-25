@@ -1,7 +1,8 @@
-//! What the app keeps between runs: the theme, the pages the reader has shown, and the practice problems solved, in
-//! one JSON file, `egui-settings.json` in the platform's settings folder (`vib-tutorial` under `%APPDATA%` on
-//! Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or `~/.config` elsewhere), or in the
-//! folder `VIB_SETTINGS` names, as the Python app's tests point its settings (`theming.settings`).
+//! What the app keeps between runs: the theme, the pages the reader has shown, the Things to try tried and the
+//! practice problems solved, in one JSON file, `egui-settings.json` in the platform's settings folder
+//! (`vib-tutorial` under `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or
+//! `~/.config` elsewhere), or in the folder `VIB_SETTINGS` names, as the Python app's tests point its settings
+//! (`theming.settings`).
 //!
 //! - A file that's missing or can't be read starts the defaults; one that can't be parsed is kept aside, beside it
 //!   as `egui-settings.json.bad`, rather than written over unread.
@@ -32,6 +33,9 @@ pub struct Saved {
     /// The problems solved: each page's attribute, its problems' keys.
     #[serde(default)]
     pub solved: BTreeMap<String, BTreeSet<String>>,
+    /// The Things to try tried: each page's attribute, its trials' numbers from 1 (as a goal names them).
+    #[serde(default)]
+    pub tried: BTreeMap<String, BTreeSet<usize>>,
 }
 
 /// The settings and where they're kept (nowhere, for `none`).

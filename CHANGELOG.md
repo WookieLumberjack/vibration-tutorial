@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app keeps the Things to try you've tried between runs, and ticks a page in the course list (✓) once
+  every goal on it is met: each goal's trial tried and its problem solved, as the Python app ticks its goals.
 - The egui app opens a page you haven't seen before with a strip over it: the pages it builds on (each a link),
   its first goal with a Try it button that sets up that trial, and F1 for the notes. It shows once a page, ever,
   and closes with ✕ or when you move on.
