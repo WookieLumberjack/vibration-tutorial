@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Building models group's pages: Modal coupling and Substructuring (CMS)."""
+"""Headless smoke tests (#574 N3: the smoke tests, split by course group): the Building models group's pages: Modal coupling and Substructuring (CMS)."""
 
 import os
 

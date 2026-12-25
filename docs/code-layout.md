@@ -397,6 +397,44 @@ balanced = skewed.with_(plane_weights=tuple(p._replace(weight=w) for p, w in zip
 ```
 
 
+## Page machinery
+
+What every page is built from, by job, in both apps. CLAUDE.md's *Page machinery* holds the rules; this says where
+each piece lives. Python paths are under `src/vib_tutorial/`, the egui app's under `native/app/src/`.
+
+- **The registry and the course:** `course/links.py` (`COURSE`, the order; `PAGE_CLASSES`, which the window builds
+  the pages from; `KEYS`; the paths and the notes' links). `gui/main_window.py` holds the pages and what spans
+  them: the chain the pages follow, Defaults, the Theory and Practice windows, the theme, present mode and the keys.
+  In egui, `shell.rs` is the window and `page.rs` the trait a page implements (`page::make` returns it). Both read
+  the course from `course/native_data.py`'s export, the egui app through `data.rs`.
+- **A live page:** `view_models/live_run.py`'s `LiveRun`, a live model's record, clock and changes' marks with no Qt,
+  stepped by `core/stepping.py`'s `Stepper`; `gui/live_page.py`'s `LivePage`, its frame, its budget, Start and Pause, and
+  when the reader has played. The model is the Single oscillator: `view_models/live_mass.py` with
+  `view_models/grips.py` and `view_models/free_body.py`, drawn by `gui/live_body.py` and
+  `gui/free_body_view.py`; in egui, `drawn.rs`, and `plane_body.rs` for a body cut free in the plane.
+- **The state and its controls:** `view_models/chain_state.py`'s `ChainFields` for a page that follows the chain;
+  `gui/bindings.py`, the controls bound to the state, so Defaults round-trips; `core/plain.py`, a state, trial or
+  problem to JSON and back. egui's controls are `controls.rs`.
+- **Trials, practice and challenges:** `gui/lesson.py` (`TrialCombo`, `TrialSteps`, `RunButton`, `Dot`) runs a
+  page's `TRIALS`; `core/practice.py` and `gui/practice.py` its `PROBLEMS` and the Practice window;
+  `gui/challenge.py` a spec checked on the page. In egui: `trials.rs`, `practice.rs`, `challenge.rs`.
+- **Measuring as it runs:** `view_models/recorder.py`, a steady response measured at the drive; `gui/scrub.py`, the
+  paused run's scrub.
+- **The frame:** `gui/frame_loop.py`'s `FrameLoop`, timed by `gui/frame_stats.py` (`VIB_FRAME_STATS=1`, and
+  `scripts/mac_timings.py`'s scenarios); `gui/recompute.py`, work over ~100 ms off the frame; `gui/coalesce.py`,
+  one redraw for a batch of changes. The egui app's timings are `timing.rs`, run by `scripts/egui_timings.py`.
+- **Painting:** `gui/plot_patches.py` (with the measurements behind its rules), `gui/live_label.py`'s `LiveLabel`,
+  `gui/drag.py` (a value dragged on a plot), `gui/plot_export.py` (every plot's right-click menu); in egui,
+  `plots.rs`, `tables.rs` and `shown.rs` (the painted texts kept for AccessKit).
+- **The text and the look:** `view_models/text.py`, every number printed; `course/style.py`'s themes, read through
+  `gui/theming.py`; `gui/layouts.py` and `gui/panels.py`, the forms and panes that fit 1280 px. In egui:
+  `look.rs`, the fonts and the theme, and `rich.rs`, the notes' rich text.
+- **The notes:** `theory/<page>.html`, read by `links.load_notes`, shown in `gui/notes_view.py`'s `NotesBrowser`,
+  and exported as static HTML by `course/notes_export.py` (`scripts/export_notes.py`), which the egui app opens in
+  the browser.
+- **Object lifetimes (Python only):** `gui/weak.py`, a signal's slot that doesn't keep its window, and
+  `close_graphics`, which tears a page's plots down before PySide does.
+
 ## The pages, module by module
 
 Each page in the course's order (`links.COURSE`): its GUI module and the core modules it uses. Paths are under `src/vib_tutorial/`; a page's `*_trials.py` and `*_figures.py` are in `course/`. `links.PAGE_CLASSES` is the registry the window builds the pages from.

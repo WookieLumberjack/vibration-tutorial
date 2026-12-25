@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Rotating machines group's pages not in a module of their own: Rotor builder."""
+"""Headless smoke tests (#574 N3: the smoke tests, split by course group): the Rotating machines group's pages not in a module of their own: Rotor builder."""
 
 import os
 

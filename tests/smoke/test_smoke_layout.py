@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the layout: every page and its Theory fitting a 1280 px window, fonts, forms, flow layouts and tables."""
+"""Headless smoke tests (#574 N3: the smoke tests, split by course group): the layout: every page and its Theory fitting a 1280 px window, fonts, forms, flow layouts and tables."""
 
 import os
 import sys

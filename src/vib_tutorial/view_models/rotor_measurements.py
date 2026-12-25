@@ -58,7 +58,6 @@ PLAYBACK = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)
 REAL_TIME = PLAYBACK.index(1.0)
 VELOCITY_NOISE = 80.0  # 1/s: a velocity transducer's noise (m/s) per probe's (m), the page's one noise box
 EXACT_POINTS = 400  # the steady curve's speeds
-MAC_POINTS = 80  # speeds a leg's MAC against speed is worked out at, at most
 LAG_FLOOR = 0.1  # the share of a curve's largest amplitude below which its lag isn't drawn
 ORBIT_TURNS = 3  # revolutions the end view's orbit trails over
 BAND = 0.12  # the fit's automatic band: this share below the lowest measured peak and above the highest

@@ -6,7 +6,7 @@ it (the speed it heads for, the pinion's teeth, a gear fault, a bearing defect, 
 run-up the Run up button starts (to `run_to` over `run_s`; `run` starts one as the setup loads, once the machine
 reaches `rpm`), the envelope's band, the tab and the Gear & bearing tab's view, and the playback; with fields no
 control shows, which a problem may set: the casing's resonance (a knock finds it) and its low mode. The bearing is
-a 6205 throughout. `tests/test_diagnostics_page_model.py` checks the trials' numbers and the problems;
+a 6205 throughout. `tests/numbers/test_numbers_diagnostics.py` checks the trials' numbers and `tests/test_practice.py` the problems;
 `NOTES_HTML`, the Theory (`theory/diagnostics.html`), gathered without Qt.
 """
 

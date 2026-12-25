@@ -23,7 +23,7 @@ The house style, so the figures read as one set:
 - 13 px labels (`FONT`), lines 1.5 px (1 px for guides), about 360 px wide: the narrowest Theory tab is ~400 px
   with the window at 1280 px, less its table cell's padding (`test_every_theory_tab_fits_a_1280_px_window`) (the rotor's older figures are wider, and scroll there).
 
-Working on it: `tests/test_figures.py` checks every ``fig:`` name in the notes has a figure, and draws each in
+Working on it: `tests/test_notes_markup.py` checks every ``fig:`` name in the notes has a figure, and draws each in
 every theme.
 """
 

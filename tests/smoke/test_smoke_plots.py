@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the plots and frames: decimation, axes, legends, the grid, number formats, frame timing."""
+"""Headless smoke tests (#574 N3: the smoke tests, split by course group): the plots and frames: decimation, axes, legends, the grid, number formats, frame timing."""
 
 import math
 import os
