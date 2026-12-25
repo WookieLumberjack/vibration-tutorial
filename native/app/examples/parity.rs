@@ -4,7 +4,8 @@
 //! `cargo run --release -p vib-app --example parity -- <page> <trial> <seconds> <tab> <theme> <png> <texts>`:
 //! page `<page>` (its attribute), the course list folded, in theme `<theme>`; trial `<trial>` loaded as the Python
 //! page's `load_trial` loads it (-1: none, as it opened), run on by `<seconds>` s of simulated time as the Python
-//! page's `step` runs it (`Page::step`), then paused; tab `<tab>` showing.
+//! page's `step` runs it (`Page::step`), then paused; tab `<tab>` showing. `<page>` "placeholder": a page not ported
+//! (every page is), the shell's own texts.
 //!
 //! - `<texts>`, JSON: every text a screen reader reads (AccessKit's labels and values, from a headless run through
 //!   egui_kittest) and the painted ones (`shown`: plots' axes and series, the body's labels).
@@ -20,6 +21,7 @@ use vib_app::look;
 use vib_app::shell::Shell;
 
 const SIZE: [f32; 2] = [1280.0, 800.0];
+const PLACEHOLDER: &str = "placeholder"; // `<page>` for a page not ported: the shell's own texts
 
 struct State {
     page: String,
@@ -34,6 +36,14 @@ impl State {
     fn apply(&self, shell: &mut Shell) {
         shell.set_list(false);
         shell.set_theme(&self.theme);
+        if self.page == PLACEHOLDER {
+            // every page is ported: the last page's place given a placeholder, for the shell's own texts
+            let info = vib_app::data::course().last().unwrap().pages.last().unwrap().clone();
+            let attr = info.attr.clone();
+            shell.set_page(&attr, Box::new(vib_app::page::Unported { info }));
+            shell.show(&attr);
+            return;
+        }
         shell.show(&self.page);
         let page = shell.page_mut();
         if self.trial >= 0 {

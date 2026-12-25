@@ -2099,3 +2099,55 @@ against the theory and the phase plane's path match pair by pair.
 - The phase plane's name carried its units: named as the Python's.
 - The Python opened with its scale bar reading 570 µm, written before its first fit; it reads the 33.8 µm it's drawn
   at, as the egui did.
+
+## Active control (`active_control_page`)
+
+Compared with `scripts/parity.py` on 2026-12-25. It covered the opening and five Things to try (Velocity feedback
+at the tip, Position instead, Sensor and actuator apart, Active against a tuned mass damper, Skyhook on a shaking
+floor), on all 4 tabs, in Light, and in Dark for the opening and the first. Past the names listed below, the texts
+match: the readout's wording and numbers, the free body's sizes, the push's label under the actuator, every tab's
+note. The chain with its sensor's diamonds and actuator's triangles and the absorber set on its mass, the traces
+with each change marked, the taps' poles against each mode's exact ζ, the locus and the response against the exact
+curves match pair by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The loop: Masses (the course's chain), Sensor on mass, Actuator on mass, Feeds back (velocity or displacement), Gain (its unit the law's), Lags τ, Actuator's limit ("none" at 0), Loop on, as it runs | the same (`control_trials::configure`) | ported |
+| The disturbance: a tap, a sine force or the floor shaking; On mass, Frequency (each where it applies) | the same | ported |
+| The picked element: m, k, c in boxes and on grips, as it runs (this page's chain only) | the same (`chain_drawn::ChainView`'s grips) | ported |
+| A click on a mass taps it; on a diamond or triangle, moves the sensor or the actuator; Tap | the same (`chain_drawn::LoopSpots`) | ported |
+| Things to try: the combo, its note, ◂ ▸; a trial sets it going and taps it; predictions after play (3 s of run past a touch) | the same | ported |
+| Start, Reset (back to rest, a sweep started again); Speed, the clock; paused, the scrub | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Damping: each tap's poles landed once its ring is long enough, against the gain, each mode's exact ζ (a line that ends: overdamped), the gain set; Clear points; the note | the same (`control_views::damping_view`, `live_control::damping_point`) | ported |
+| Root locus: the poles at the gain set, the gains visited, the open loop's poles, the whole locus on request; a pole dragged along its path sets the gain | the same (`locus_view`); the drag picks the path's point nearest the pointer on the screen, as the Python's `DragDot` | ported |
+| Response: Response of mass, the tuned mass damper and its mass ratio; a dwell every 0.25 s once steady, Sweep (an action toggle), Clear points; the exact curves (no control, the loop, the absorber), the drive's line | the same (`response_view`, `recorder::Sweep`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (the course's four masses, at rest) | the same | ported |
+| Practice: twelve problems | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names, and the boxes'**, as on Duffing & Mathieu.
+- **The chain's scale bar**: both ease the magnification toward its target a little each frame; the check draws the
+  Python a frame at a time and the egui once, so it reads another length (16.9 µm against 7.08 µm at the opening).
+  Run live, the two fit alike.
+- **The plots' names after a change**: the Python names its plots once, when the page is built, so they stay
+  "|X/F| against Frequency" and "… against Gain (N·s/m)"; the egui's follow the axes ("|X4/F| (receptance)", "Gain
+  (N/m)" for displacement feedback), as on Self-excited vibration. The axes themselves match.
+- **The push's axis on the shaking floor** reads N where the egui's reads mN: pyqtgraph keeps the prefix it had
+  before the push grew, as on Random vibration.
+
+### Found by the check, fixed
+
+- The damping plot's name dropped the gain's unit: named with it, as the Python's.
+- The actuator's limit at 0 read "none N": "none" alone, as Qt's special value text shows it.
+- The push's axis with nothing pushed yet read mN round egui's default range: it spans about ±1 N, as pyqtgraph's
+  does round a flat zero.
+- Sweep was a plain button: an action toggle, as the Python's.

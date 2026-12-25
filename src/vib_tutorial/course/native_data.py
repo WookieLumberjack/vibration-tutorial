@@ -777,6 +777,26 @@ def self_excited_page() -> dict[str, Any]:
     }
 
 
+def active_control_page() -> dict[str, Any]:
+    from . import active_control_trials as at
+
+    return {
+        "about": "Active control's Things to try, tips and practice problems' names (course/active_control_trials.py), "
+        "for the port. Written by scripts/export_native_data.py.",
+        "trials": [_trial(t) for t in at.TRIALS],
+        "tips": at.TIPS
+        | {
+            "chain": at.CHAIN_TIP,
+            "forces_plot": at.FORCES_TIP,
+            "trace_plot": at.TRACE_TIP,
+            "damping_plot": at.DAMPING_TIP,
+            "locus_plot": at.LOCUS_TIP,
+            "response_plot": at.RESPONSE_TIP,
+        },
+        "problems": [_problem(p) for p in at.PROBLEMS],
+    }
+
+
 def rotor_measurements_page() -> dict[str, Any]:
     from . import rotor_measurements_trials as rt
 
@@ -850,6 +870,7 @@ PORTED = {
     "duffing_page.json": duffing_page,
     "fluid_page.json": fluid_page,
     "self_excited_page.json": self_excited_page,
+    "active_control_page.json": active_control_page,
 }  # the pages the port runs, by file
 
 

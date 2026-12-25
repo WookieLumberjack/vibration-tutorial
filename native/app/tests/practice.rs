@@ -292,9 +292,12 @@ fn next_unsolved_the_filter_and_following_the_page() {
     h.get_by_label("Next").click();
     h.run();
     assert_eq!(h.state_mut().practice().at(), Some(("self_excited_page", "belt-onset")));
-    h.get_by_label("Next").click(); // Active control, not ported: no problems
+    h.get_by_label("Next").click();
     h.run();
-    assert_eq!(h.state_mut().practice().at(), Some(("self_excited_page", "belt-onset")));
+    assert_eq!(h.state_mut().practice().at(), Some(("active_control_page", "one-mass")));
+    h.get_by_label("Next").click(); // the course's last problem: it stays
+    h.run();
+    assert_eq!(h.state_mut().practice().at(), Some(("active_control_page", "one-mass")));
 }
 
 #[test]
