@@ -14244,6 +14244,186 @@ def fluid_problems() -> dict:
     return {"about": "Fluid–structure's practice problems (course/fluid_trials.PROBLEMS)", "cases": cases}
 
 
+def self_excited() -> dict:
+    """`core/self_excited.py` where the page uses it: the belt's friction, rest, slope, ζ and onset at four speeds;
+    galloping's onset, averaged net power and its branches; the wing's poles, modes by continuity, flutter and
+    divergence speeds (steady, quasi-steady, and with its pitch's own damping); van der Pol's averaged amplitude; the
+    cylinder's lock-in."""
+    from vib_tutorial.core import self_excited as se
+
+    belt = {}
+    for V in (0.05, 0.1, 0.2, 0.3):
+        b = se.Belt(speed=V)
+        belt[str(V)] = [
+            b.normal,
+            b.mu(V),
+            b.friction(V),
+            b.friction(-V),
+            b.friction(0.0),
+            b.rest,
+            b.slope,
+            b.zeta,
+            b.onset,
+        ]
+    belt["damped"] = se.Belt(damping=40.0).onset
+    g = se.Galloping()
+    a = np.array([0.01, 0.05, 0.1])
+    speeds = np.linspace(0.5, 12.0, 24)
+    branches = [[b.stable, b.amplitude] for b in se.galloping_branches(g, speeds)]
+    flutter = {}
+    for name, f in (
+        ("steady", se.Flutter()),
+        ("quasi", se.Flutter(quasi_steady=True)),
+        ("pitch damped", se.Flutter(pitch_zeta=0.03, e=0.1)),
+    ):
+        fs, zs = f.modes(np.linspace(0.0, 40.0, 41))
+        flutter[name] = {
+            "poles": [f.poles(U) for U in (0.0, 10.0, 20.0)],
+            "f": fs,
+            "zeta": zs,
+            "flutter": f.flutter_speed(),
+            "divergence": f.divergence_speed(),
+        }
+    vdp = se.VanDerPol(1.0, 0.2, 0.01)
+    out = {
+        "belt": belt,
+        "galloping": {
+            "onset": g.onset,
+            "force": [se.force_coefficient(x) for x in (0.0, 0.05, 0.1, 0.3)],
+            "net": [g.net_power(a, U) for U in (0.0, 3.0, 6.0, 10.0)],
+            "branches": branches,
+        },
+        "flutter": flutter,
+        "vdp": [float(vdp.theory_amplitude(e)) for e in (-0.1, 0.2, 0.5)],
+        "viv": se.Viv(0.05, freq_hz=1.0).lock_in_at,
+    }
+    return {
+        "about": "core/self_excited.py: the belt, galloping, the wing's flutter, van der Pol and lock-in",
+        "cases": {k: {"inputs": {}, "outputs": plain(v)} for k, v in out.items()},
+    }
+
+
+def live_self() -> dict:
+    """`view_models/live_self.py`: scripts of what the reader does with each body (the belt tapped into stick-slip,
+    made heavier, stiffer and faster, held and let go; the square section tapped into galloping, then the wind
+    dropped below its onset; the cylinder locked in, then out; the wing tapped near flutter, made heavier and
+    lighter), after each the clock, state, books, record's last row, cycles and what the tabs measure: the tap's
+    onset point, the steady amplitude, the free body and the energy balance."""
+    from dataclasses import replace
+
+    from vib_tutorial.view_models import live_self as ls
+
+    def tidy(values):
+        """An energy row below 1e-9 of the largest as zero: its digits are round-off, the BLAS's."""
+        top = max((abs(v) for v in values), default=0.0)
+        return [0.0 if abs(v) < 1e-9 * top else v for v in values]
+
+    def now(live, op) -> dict:
+        t, y = live.record.t[: live.record.size], live.record.y[: live.record.size]
+        o, a = ls.onset_point(live), ls.amplitude_point(live)
+        cs = ls.cycles(live)
+        fb = ls.free_body(live)
+        ev = ls.energy_view(t, y)
+        return plain(
+            {
+                "op": op,
+                "t": live.t,
+                "z": list(live.z),
+                "stuck": live.stuck,
+                "held": live.held,
+                "h": live.step_size(),
+                "changed_at": live.changed_at,
+                "edits": list(live.edits),
+                "records": live.record.size,
+                "last": y[-1] if y.size else [],
+                "cycles": len(cs),
+                "last_cycle": [cs[-1].t, cs[-1].period, cs[-1].amplitude] if cs else [],
+                "onset": [o.speed, list(o.freq_hz), list(o.zeta)] if o else None,
+                "amplitude": [a.speed, a.amplitude, a.freq_hz] if a else None,
+                "free_body": [[a.name, a.value] for a in fb.arrows] + [[fb.net.name, fb.net.value, fb.scale]],
+                "energy": [[r.name, v] for r, v in zip(ev.rows, tidy([r.value for r in ev.rows]))] + [ev.text]
+                if ev
+                else None,
+            }
+        )
+
+    def run(live, seconds, chunk=0.5):
+        for _ in range(round(seconds / chunk)):
+            live.advance(chunk)
+
+    scripts = {}
+    live = ls.LiveSelf()
+    rest = live.params.rest
+    out = [now(live, "rest")]
+    live.hold(rest + 0.00004)
+    live.let_go()
+    run(live, 3.0)
+    out.append(now(live, "tapped"))
+    run(live, 20.0)
+    out.append(now(live, "stick-slip"))
+    live.set_params(replace(live.params, mass=1.3))
+    out.append(now(live, "heavier"))
+    run(live, 2.0)
+    live.set_params(replace(live.params, mass=1.0, stiffness=500.0))
+    out.append(now(live, "lighter, stiffer"))
+    run(live, 2.0)
+    live.set_params(replace(live.params, speed=0.3))
+    run(live, 15.0)
+    out.append(now(live, "faster"))
+    live.hold(0.02)
+    out.append(now(live, "held"))
+    live.advance(1.0)
+    live.let_go()
+    run(live, 2.0)
+    out.append(now(live, "let go"))
+    live.reset()
+    out.append(now(live, "reset"))
+    scripts["belt"] = out
+
+    live = ls.LiveSelf(ls.defaults(ls.GALLOP))
+    live.hold(0.002)
+    live.let_go()
+    run(live, 5.0)
+    out = [now(live, "tapped")]
+    run(live, 150.0)
+    out.append(now(live, "galloping"))
+    live.set_params(replace(live.params, speed=3.0))
+    run(live, 30.0)
+    out.append(now(live, "below onset"))
+    scripts["gallop"] = out
+
+    live = ls.LiveSelf(ls.defaults(ls.VIV))
+    run(live, 30.0)
+    out = [now(live, "locked in")]
+    live.set_params(replace(live.params, speed=0.4))
+    run(live, 30.0)
+    out.append(now(live, "faster current"))
+    live.set_params(replace(live.params, mass=25.0))
+    out.append(now(live, "heavier"))
+    scripts["viv"] = out
+
+    live = ls.LiveSelf(ls.defaults(ls.WING))
+    live.hold(0.003)
+    live.let_go()
+    run(live, 3.0)
+    out = [now(live, "tapped")]
+    live.set_params(replace(live.params, speed=25.0))
+    run(live, 20.0)
+    out.append(now(live, "faster"))
+    live.set_params(replace(live.params, mass=12.0))
+    out.append(now(live, "heavier"))
+    run(live, 1.0)
+    live.set_params(replace(live.params, mass=9.0, x_cg=0.1))
+    out.append(now(live, "lighter"))
+    run(live, 1.0)
+    out.append(now(live, "run on"))
+    scripts["wing"] = out
+    return {
+        "about": "view_models/live_self.py: scripted runs, after each the state, books and what the tabs measure",
+        "cases": {k: {"inputs": {}, "outputs": v} for k, v in scripts.items()},
+    }
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -14389,6 +14569,8 @@ FIXTURES = {
     "live_fluid": live_fluid,
     "fluid_views": fluid_views,
     "fluid_problems": fluid_problems,
+    "self_excited": self_excited,
+    "live_self": live_self,
 }
 
 
