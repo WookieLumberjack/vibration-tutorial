@@ -191,17 +191,19 @@ pub fn eigvals(a: &Mat) -> Vec<c64> {
         .unwrap_or_default()
 }
 
-/// The closed loop's poles in the upper half plane (real ones included) at each of `gains`, and each pole's gain.
+/// The closed loop's poles in the upper half plane (real ones included) at each of `gains`, and each pole's gain;
+/// a gain's poles by size, then by real part (the Python's are in LAPACK's order, which the locus doesn't depend on).
 pub fn root_locus(system: &ChainSystem, ctrl: &Controller, gains: &[f64]) -> (Vec<c64>, Vec<f64>) {
     let (mut roots, mut at) = (Vec::new(), Vec::new());
     for g in gains {
         let c = Controller { gain: *g, ..*ctrl };
-        for l in eigvals(&closed_loop(system, Some(&c), None).0) {
-            if l.im >= 0.0 {
-                roots.push(l);
-                at.push(*g);
-            }
-        }
+        let mut up: Vec<c64> = eigvals(&closed_loop(system, Some(&c), None).0)
+            .into_iter()
+            .filter(|l| l.im >= 0.0)
+            .collect();
+        up.sort_by(|p, q| p.norm().total_cmp(&q.norm()).then(p.re.total_cmp(&q.re)));
+        at.extend(std::iter::repeat_n(*g, up.len()));
+        roots.extend(up);
     }
     (roots, at)
 }

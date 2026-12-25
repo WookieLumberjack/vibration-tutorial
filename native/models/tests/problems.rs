@@ -654,6 +654,15 @@ fn self_plain(t: &vib_models::self_trials::SelfState) -> Value {
     })
 }
 
+fn control_plain(t: &vib_models::control_trials::ControlState) -> Value {
+    json!({
+        "masses": t.masses, "springs": t.springs, "dampers": t.dampers, "name": t.name, "note": t.note,
+        "sensor": t.sensor, "actuator": t.actuator, "law": t.law.text(), "gain": t.gain, "lag_ms": t.lag_ms,
+        "limit": t.limit, "on": t.on, "kind": t.kind.text(), "mass": t.mass, "hz": t.hz, "absorber": t.absorber,
+        "ratio": t.ratio, "out": t.out, "speed": t.speed, "tab": t.tab, "predict": Value::Null,
+    })
+}
+
 fn fatigue_plain(t: &vib_models::fatigue_trials::FatigueState) -> Value {
     json!({
         "name": t.name, "note": t.note, "level": t.level, "arm": t.arm, "payload": t.payload, "k_arm": t.k_arm,
@@ -928,6 +937,11 @@ fn every_problem_asks_and_marks_as_the_pythons_does() {
     );
     asks_and_marks(&vib_models::fluid_problems::PROBLEMS, "fluid_problems", fluid_plain);
     asks_and_marks(&vib_models::self_problems::PROBLEMS, "self_problems", self_plain);
+    asks_and_marks(
+        &vib_models::control_problems::PROBLEMS,
+        "control_problems",
+        control_plain,
+    );
 }
 
 #[test]
@@ -970,6 +984,7 @@ fn every_problem_holds_over_50_seeds_of_the_apps_own_draws() {
     holds_over_50_seeds(&vib_models::duffing_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::fluid_problems::PROBLEMS);
     holds_over_50_seeds(&vib_models::self_problems::PROBLEMS);
+    holds_over_50_seeds(&vib_models::control_problems::PROBLEMS);
 }
 
 /// As `tests/test_practice.py`: a number's answer finite and not zero, a choice's every wrong one with its why,
