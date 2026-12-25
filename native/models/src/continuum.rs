@@ -657,40 +657,14 @@ impl FeModel {
     }
 }
 
-/// A symmetric matrix's eigenvalues, ascending, and eigenvectors (a column each), by faer's tridiagonal QR
-/// algorithm. Its default for n ≥ 128, divide and conquer, gets a stiff mesh's low modes wrong by far more than
-/// round-off (a 192-element mixed beam's second mode 2 × 10⁻³ low where LAPACK's `eigh` is within 10⁻⁶).
+/// A symmetric matrix's eigenvalues, ascending, and eigenvectors (a column each), symmetrized first, by
+/// `numeric::self_adjoint_eigen` (faer's QR algorithm at every size).
 pub fn symmetric_eigen(a: &Mat) -> (Vec<f64>, Mat) {
-    use faer::diag::Diag;
-    use faer::dyn_stack::{MemBuffer, MemStack};
-    use faer::linalg::evd::{ComputeEigenvectors, SelfAdjointEvdParams, self_adjoint_evd, self_adjoint_evd_scratch};
-    use faer::{Auto, Mat as FMat, Par, Spec};
     let n = a.rows;
-    let fa = FMat::from_fn(n, n, |i, j| 0.5 * (a.at(i, j) + a.at(j, i)));
-    let params: Spec<SelfAdjointEvdParams, f64> = SelfAdjointEvdParams {
-        recursion_threshold: usize::MAX, // always the QR algorithm
-        ..<SelfAdjointEvdParams as Auto<f64>>::auto()
-    }
-    .into();
-    let mut s = Diag::<f64>::zeros(n);
-    let mut u = FMat::<f64>::zeros(n, n);
-    let mut buffer = MemBuffer::new(self_adjoint_evd_scratch::<f64>(
-        n,
-        ComputeEigenvectors::Yes,
-        Par::Seq,
-        params,
-    ));
-    self_adjoint_evd(
-        fa.as_ref(),
-        s.as_mut(),
-        Some(u.as_mut()),
-        Par::Seq,
-        MemStack::new(&mut buffer),
-        params,
-    )
-    .expect("a symmetric matrix's eigenvalues");
-    let values = (0..n).map(|i| s[i]).collect();
-    let vectors = Mat::from_rows(n, n, (0..n * n).map(|k| u[(k / n, k % n)]).collect());
+    let fa = faer::Mat::from_fn(n, n, |i, j| 0.5 * (a.at(i, j) + a.at(j, i)));
+    let e = crate::numeric::self_adjoint_eigen(fa.as_ref()).expect("a symmetric matrix's eigenvalues");
+    let values = (0..n).map(|i| e.S()[i]).collect();
+    let vectors = Mat::from_rows(n, n, (0..n * n).map(|k| e.U()[(k / n, k % n)]).collect());
     (values, vectors)
 }
 

@@ -3,7 +3,8 @@
 //! `np.searchsorted`'s left side, SciPy's root finders and its bounded scalar minimizer (`fminbound`), and the error
 //! function and its complement (`erf`, `erfc`), the complete elliptic integral of the first kind (`ellipk`), NumPy's
 //! Gauss–Legendre nodes (`leggauss`), a cubic's roots as `np.roots` gives them (`cubic_roots`) and the gamma function
-//! (`gamma`, `math.gamma`).
+//! (`gamma`, `math.gamma`), and a symmetric or Hermitian matrix's eigendecomposition (`self_adjoint_eigen`), faer's
+//! own with one setting fixed, which every model calls rather than faer's default.
 
 /// dy/dx at each sample, as `np.gradient(y, x)`: central differences weighted for uneven spacing inside, one-sided
 /// at the ends. Fewer than two samples: zeros.
@@ -626,6 +627,65 @@ pub fn cubic_roots(c3: f64, c2: f64, c1: f64, c0: f64) -> Vec<(f64, f64)> {
         roots.push(if im == 0.0 { (polish(re), 0.0) } else { (re, im) });
     }
     roots
+}
+
+/// A self-adjoint matrix's eigenvalues (ascending, in `s`) and eigenvectors (a column each, in `u`).
+pub struct SelfAdjointEigen<T> {
+    s: faer::diag::Diag<T>,
+    u: faer::Mat<T>,
+}
+
+// `S` and `U`, as faer's own decompositions name them, so a call site reads the same whichever it holds.
+#[allow(non_snake_case)]
+impl<T> SelfAdjointEigen<T> {
+    /// The eigenvalues, ascending (complex for a Hermitian matrix, with zero imaginary parts).
+    pub fn S(&self) -> faer::diag::DiagRef<'_, T> {
+        self.s.as_ref()
+    }
+
+    /// The eigenvectors, a column each.
+    pub fn U(&self) -> faer::MatRef<'_, T> {
+        self.u.as_ref()
+    }
+}
+
+/// The eigendecomposition of a symmetric or Hermitian matrix, read from its lower triangle: faer's own
+/// `self_adjoint_evd`, held to its tridiagonal QR algorithm at every size (`recursion_threshold` at its maximum).
+/// faer's default, `self_adjoint_eigen`, is the same QR algorithm below 128 rows but switches to faer's divide and
+/// conquer from there, which gets a stiff mesh's low modes wrong by far more than round-off: a 192-element mixed
+/// beam's second mode 2 × 10⁻³ low, where the QR algorithm and the Python's LAPACK `eigh` agree within 10⁻⁶ (#796,
+/// #689 item 23). It costs 13–22 % more time from 192 to 600 rows, and nothing below 128. Every model calls this,
+/// never faer's default; `tests/eigen.rs` holds them to it.
+pub fn self_adjoint_eigen<T: faer::traits::ComplexField>(
+    a: faer::MatRef<'_, T>,
+) -> Result<SelfAdjointEigen<T>, faer::linalg::evd::EvdError> {
+    use faer::dyn_stack::{MemBuffer, MemStack};
+    use faer::linalg::evd::{ComputeEigenvectors, SelfAdjointEvdParams, self_adjoint_evd, self_adjoint_evd_scratch};
+    use faer::{Auto, Par, Spec};
+    assert_eq!(a.nrows(), a.ncols(), "a square matrix");
+    let n = a.nrows();
+    let params: Spec<SelfAdjointEvdParams, T> = SelfAdjointEvdParams {
+        recursion_threshold: usize::MAX, // always the QR algorithm
+        ..<SelfAdjointEvdParams as Auto<T>>::auto()
+    }
+    .into();
+    let mut s = faer::diag::Diag::<T>::zeros(n);
+    let mut u = faer::Mat::<T>::zeros(n, n);
+    let mut buffer = MemBuffer::new(self_adjoint_evd_scratch::<T>(
+        n,
+        ComputeEigenvectors::Yes,
+        Par::Seq,
+        params,
+    ));
+    self_adjoint_evd(
+        a,
+        s.as_mut(),
+        Some(u.as_mut()),
+        Par::Seq,
+        MemStack::new(&mut buffer),
+        params,
+    )?;
+    Ok(SelfAdjointEigen { s, u })
 }
 
 #[cfg(test)]

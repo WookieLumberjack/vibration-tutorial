@@ -32,7 +32,7 @@
 use std::f64::consts::PI;
 
 use faer::linalg::solvers::Solve;
-use faer::{Mat, Side, c64};
+use faer::{Mat, c64};
 use vib_kernels::linalg::{Mat as KMat, balanced};
 
 use crate::Result;
@@ -1478,14 +1478,10 @@ fn circularize(assembly: &Assembly, lam: &[c64], vec: &mut Mat<c64>) -> Result<(
                 })
             };
             let (hf, df) = (forms(true), forms(false));
-            let de = df
-                .self_adjoint_eigen(Side::Lower)
-                .map_err(|e| format!("circular whirls: {e:?}"))?;
+            let de = crate::numeric::self_adjoint_eigen(df.as_ref()).map_err(|e| format!("circular whirls: {e:?}"))?;
             let w = Mat::<c64>::from_fn(g, g, |p, q| de.U()[(p, q)] / de.S()[q].re.sqrt());
             let cm = w.adjoint() * &hf * &w;
-            let ce = cm
-                .self_adjoint_eigen(Side::Lower)
-                .map_err(|e| format!("circular whirls: {e:?}"))?;
+            let ce = crate::numeric::self_adjoint_eigen(cm.as_ref()).map_err(|e| format!("circular whirls: {e:?}"))?;
             let coef = &w * ce.U();
             let old = Mat::<c64>::from_fn(vec.nrows(), g, |r, p| vec[(r, i + p)]);
             let new = &old * &coef;

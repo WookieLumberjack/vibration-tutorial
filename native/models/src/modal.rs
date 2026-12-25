@@ -12,7 +12,7 @@
 //! A rigid-body mode's ω² is round-off either side of 0: under `RIGID_TOL` of the largest, it is 0 (and its ζ NaN).
 
 use faer::linalg::solvers::Solve;
-use faer::{Mat as FMat, Side, c64};
+use faer::{Mat as FMat, c64};
 use vib_kernels::linalg::Mat;
 
 use crate::Result;
@@ -230,9 +230,7 @@ pub fn normal_modes(k: &Mat, m: &Mat, reference: Option<&[f64]>, first_moving: b
     // A = L⁻¹ K L⁻ᵀ, symmetric: its eigenvectors Y give Φ = L⁻ᵀ Y, M-orthonormal
     let a = transpose(&forward(&l, &transpose(&forward(&l, k))));
     let sym = FMat::from_fn(n, n, |i, j| 0.5 * (a.at(i, j) + a.at(j, i)));
-    let evd = sym
-        .self_adjoint_eigen(Side::Lower)
-        .map_err(|e| format!("the modes' eigenvalues: {e:?}"))?;
+    let evd = crate::numeric::self_adjoint_eigen(sym.as_ref()).map_err(|e| format!("the modes' eigenvalues: {e:?}"))?;
     let w2: Vec<f64> = (0..n).map(|i| evd.S()[i]).collect();
     let y = Mat::from_rows(n, n, (0..n * n).map(|idx| evd.U()[(idx / n, idx % n)]).collect());
     let phi = backward_t(&l, &y);

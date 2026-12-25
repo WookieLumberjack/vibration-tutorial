@@ -21,7 +21,7 @@
 //! - `set_drive`: another frequency (the phase carried on), engine order, force or sweep: marked.
 //! - `reset()`: back to t = 0 at rest, the ring as it is.
 
-use faer::{Mat as FMat, Side, c64};
+use faer::{Mat as FMat, c64};
 use vib_kernels::linalg::Mat;
 
 use crate::Result;
@@ -140,8 +140,7 @@ impl LiveRing {
         }
         // |λ| of a lightly damped mode is its ω_n: the largest is √(λ_max(K)/m)
         let sym = FMat::<f64>::from_fn(n, n, |i, j| k.at(i, j));
-        let top = sym
-            .self_adjoint_eigen(Side::Lower)
+        let top = crate::numeric::self_adjoint_eigen(sym.as_ref())
             .map(|e| (0..n).fold(0.0f64, |a, i| a.max(e.S()[i])))
             .unwrap_or(0.0);
         let fastest = ((top / mass).max(0.0).sqrt() / TWO_PI)

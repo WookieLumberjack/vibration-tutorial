@@ -14,7 +14,7 @@
 //!
 //! The draws are the app's own generator's (`practice::Rng`), not NumPy's: the fixture replays them in the Python.
 
-use faer::{Mat as FMat, Side, c64};
+use faer::{Mat as FMat, c64};
 use vib_kernels::linalg::Mat;
 
 use crate::Result;
@@ -326,9 +326,7 @@ pub fn forced_many(ring: &Ring, engine_order: i64, f: &[f64], patterns: &[Vec<f6
         .map(|d| {
             let (_, _, k) = ring.matrices(d);
             let sym = FMat::<f64>::from_fn(n, n, |i, j| k.at(i, j));
-            let evd = sym
-                .self_adjoint_eigen(Side::Lower)
-                .expect("a symmetric stiffness's modes");
+            let evd = crate::numeric::self_adjoint_eigen(sym.as_ref()).expect("a symmetric stiffness's modes");
             let (lam, phi) = (evd.S(), evd.U());
             let g: Vec<c64> = (0..n).map(|i| (0..n).map(|j| force[j] * phi[(j, i)]).sum()).collect();
             f.iter()

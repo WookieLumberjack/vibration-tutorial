@@ -5,7 +5,7 @@
 
 use std::f64::consts::PI;
 
-use faer::{Mat, Side, c64};
+use faer::{Mat, c64};
 use vib_kernels::linalg::{Mat as KMat, balanced};
 
 use crate::Result;
@@ -209,14 +209,10 @@ fn circularize(system: &RotorSystem, lam: &[c64], shapes: &mut [Vec<c64>]) -> Re
             };
             let (h, d) = (forms(true), forms(false));
             // Whitened by D's eigenvectors, the generalized problem is an ordinary Hermitian one.
-            let de = d
-                .self_adjoint_eigen(Side::Lower)
-                .map_err(|e| format!("circular whirls: {e:?}"))?;
+            let de = crate::numeric::self_adjoint_eigen(d.as_ref()).map_err(|e| format!("circular whirls: {e:?}"))?;
             let w = Mat::<c64>::from_fn(g, g, |p, q| de.U()[(p, q)] / de.S()[q].re.sqrt());
             let c = w.adjoint() * &h * &w;
-            let ce = c
-                .self_adjoint_eigen(Side::Lower)
-                .map_err(|e| format!("circular whirls: {e:?}"))?;
+            let ce = crate::numeric::self_adjoint_eigen(c.as_ref()).map_err(|e| format!("circular whirls: {e:?}"))?;
             let coef = &w * ce.U();
             let old: Vec<Vec<c64>> = shapes[i..j].to_vec();
             for k in 0..g {

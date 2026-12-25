@@ -1706,9 +1706,7 @@ fn fixed_interface_modes(k: &Mat<f64>, m: &Mat<f64>) -> (Vec<f64>, Mat<f64>) {
     let linv = l.partial_piv_lu().solve(Mat::<f64>::identity(n, n));
     let a = &linv * k * linv.transpose();
     let a = Mat::from_fn(n, n, |i, j| 0.5 * (a[(i, j)] + a[(j, i)]));
-    let e = a
-        .self_adjoint_eigen(Side::Lower)
-        .expect("the shaft's fixed-interface modes");
+    let e = crate::numeric::self_adjoint_eigen(a.as_ref()).expect("the shaft's fixed-interface modes");
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&p, &q| e.S()[p].total_cmp(&e.S()[q]));
     let limit = (2.0 * PI * MODE_LIMIT).powi(2);
