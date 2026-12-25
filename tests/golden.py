@@ -13673,6 +13673,164 @@ def live_duffing() -> dict:
     }
 
 
+def duffing_views() -> dict:
+    """`view_models/duffing.py`'s panels: `info` on six states; harmonic balance's `response` driven, softening and
+    pumped (every 7th point of each curve, its length, the folds and the top); scripted live runs, a panel's inputs
+    gathered as the page gathers them (steady points landed in a `Dwell` after each 0.5 s, pump points kept): held
+    at 4 Hz with the theory, then on a lighter mass; swept up and down; plucked free; pumped inside the tongue and a
+    linear spring pumped to its runaway; a softening spring let go past its hilltop; at each the response, phase and
+    chart views and the readout. Then the readout at rest and held, `steady_states`, and Floquet's `chart` at two
+    damping ratios (every 17th cell)."""
+    from dataclasses import replace
+
+    from vib_tutorial.core.duffing import Sweep
+    from vib_tutorial.view_models import duffing as vd
+    from vib_tutorial.view_models import live_duffing as ld
+
+    def curve(c, every=7) -> dict:
+        return {"x": c.x[::every], "y": c.y[::every], "n": len(c.x)}
+
+    def response(r) -> dict:
+        return {
+            "stable": curve(r.stable),
+            "unstable": curve(r.unstable),
+            "linear": curve(r.linear),
+            "backbone": curve(r.backbone),
+            "jumps": curve(r.jumps, 1),
+            "y_top": r.y_top,
+            "folds": [[f.freq_hz, f.amplitude, f.lands_at] for f in r.curve.folds],
+        }
+
+    def run(state, script) -> dict:
+        live = ld.LiveDuffing(state.params(), state.excitation())
+        dwell, points = ld.Dwell(), []
+        out = []
+        for op, arg in script:
+            if op == "run":
+                for _ in range(round(arg / 0.5)):
+                    live.advance(0.5)
+                    s = ld.steady(live)
+                    if s is not None:
+                        dwell.land(s)
+                    p = ld.pump_point(live)
+                    if p is not None and (not points or points[-1] != p):
+                        points.append(p)
+            elif op == "sweep":
+                live.sweep(arg, *vd.span(state), 30.0)
+            elif op == "pluck":
+                live.hold(arg)
+                live.let_go()
+            elif op == "hold":
+                live.hold(arg)
+            elif op == "params":
+                state = replace(state, **arg)
+                live.set_params(state.params())
+            elif op == "look":
+                key = ld._key(live)
+                bone = ld.backbone(live)
+                rv = vd.response_view(state, dwell.current(key), dwell.earlier(key), live.cycles, bone, live.freq_hz)
+                y = live.record.y[: live.record.size]
+                harm = ld.harmonics(live)
+                sec = vd.section(live.cycles, live.changed_at)
+                pv = vd.phase_view(y[-400:, 0], y[-400:, 1], sec, harm)
+                cv = vd.chart_view(state, points, live.freq_hz)
+                last = dwell.current(key)[-1] if dwell.current(key) else None
+                out.append(
+                    plain(
+                        {
+                            "op": arg,
+                            "t": live.t,
+                            "response": {
+                                "points": curve(rv.points, 1),
+                                "earlier": curve(rv.earlier, 1),
+                                "up": curve(rv.up),
+                                "down": curve(rv.down),
+                                "bone": curve(rv.bone, 1),
+                                "now": curve(rv.now, 1),
+                                "theory": response(rv.theory) if rv.theory else None,
+                                "x_span": list(rv.x_span),
+                                "y_span": list(rv.y_span),
+                                "y_label": rv.y_label,
+                                "legend": list(rv.legend),
+                                "note": rv.note,
+                            },
+                            "phase": {"path": curve(pv.path, 13), "section": curve(pv.section, 1), "note": pv.note},
+                            "chart": {
+                                "grew": curve(cv.grew, 1),
+                                "stayed": curve(cv.stayed, 1),
+                                "now": curve(cv.now, 1),
+                                "note": cv.note,
+                            },
+                            "readout": vd.readout(
+                                state,
+                                live.t,
+                                live.freq_hz,
+                                live.sweeping,
+                                live.cycles,
+                                last,
+                                live.escaped,
+                                live.held is not None,
+                            ),
+                        }
+                    )
+                )
+        return out
+
+    T = vd.DuffingTrial
+    states = {
+        "default": T("", ""),
+        "softening": T("", "", damping=0.8, cubic=-2e4, force=1.25),
+        "free": T("", "", mode=ld.FREE),
+        "pump": T("", "", mode=ld.PUMP, freq_hz=6.366),
+        "no spring": T("", "", stiffness=0.0, damping=0.314, cubic=39.5, force=296.0, freq_hz=1.0),
+        "weak pump": T("", "", mode=ld.PUMP, pump=0.005, freq_hz=6.366),
+    }
+    out: dict = {"info": {k: vd.info(s) for k, s in states.items()}}
+    out["response"] = {
+        "default": response(vd.response(states["default"].oscillator(), (2.0, 6.0), False)),
+        "softening": response(vd.response(states["softening"].oscillator(), (1.5, 4.5), False)),
+        "pump": response(vd.response(states["pump"].oscillator(), (5.0, 8.0), True)),
+        "linear pump": response(vd.response(replace(states["pump"], cubic=0.0).oscillator(), (5.0, 8.0), True)),
+    }
+    theory = replace(states["default"], freq_hz=4.0, theory=True)
+    out["runs"] = {
+        "held": run(
+            theory, [("run", 25.0), ("look", "4 Hz"), ("params", {"mass": 0.9}), ("run", 5.0), ("look", "lighter")]
+        ),
+        "swept": run(
+            replace(states["default"], theory=True),
+            [("sweep", Sweep.UP_DOWN), ("run", 40.0), ("look", "up"), ("run", 20.0), ("look", "down")],
+        ),
+        "free": run(replace(states["free"], theory=True), [("pluck", 0.05), ("run", 4.0), ("look", "plucked")]),
+        "pump": run(replace(states["pump"], theory=True), [("run", 30.0), ("look", "pumped")]),
+        "runaway": run(
+            T("", "", mode=ld.PUMP, cubic=0.0, pump=0.5, freq_hz=6.37), [("run", 14.0), ("look", "runaway")]
+        ),
+        "hilltop": run(T("", "", mode=ld.FREE, cubic=-4e4), [("pluck", 0.102), ("run", 2.0), ("look", "over")]),
+        "held hand": run(states["default"], [("look", "rest"), ("hold", 0.01), ("look", "held")]),
+        "weak": run(states["weak pump"], [("run", 1.0), ("look", "weak")]),
+    }
+    out["steady_states"] = {
+        "drive": [list(a) for a in vd.steady_states(states["default"], 4.0)],
+        "pump": [list(a) for a in vd.steady_states(states["pump"], 6.6)],
+    }
+    charts = {}
+    for z in (0.025, 0.1):
+        c = vd.chart(z)
+        charts[str(z)] = {"growth": c.growth.ravel()[::17], "rect": list(c.rect), "tongue": curve(c.tongue, 1)}
+    out["chart"] = charts
+    return plain(out)
+
+
+def duffing_problems() -> dict:
+    """Duffing & Mathieu's practice problems (`course/duffing_trials.PROBLEMS`)."""
+    from vib_tutorial.course.duffing_trials import PROBLEMS
+    from vib_tutorial.view_models.duffing import DuffingTrial
+
+    cases = _problems(PROBLEMS, lambda setup: DuffingTrial("", "", **setup), digits=9)
+    return {"about": "Duffing & Mathieu's practice problems (course/duffing_trials.PROBLEMS)", "cases": cases}
+
+
 FIXTURES = {
     "sdof": sdof,
     "asymmetric_shaft": asymmetric_shaft,
@@ -13812,6 +13970,8 @@ FIXTURES = {
     "acoustics_problems": acoustics_problems,
     "duffing": duffing,
     "live_duffing": live_duffing,
+    "duffing_views": duffing_views,
+    "duffing_problems": duffing_problems,
 }
 
 
