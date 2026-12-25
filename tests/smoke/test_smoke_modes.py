@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Modes group's pages: Simulation & modal analysis (the chain, its run, modes and energy), FRF matrix, Complex modes."""
+"""Headless smoke tests (#574 N3: the smoke tests, split by course group): the Modes group's pages: Simulation & modal analysis (the chain, its run, modes and energy), FRF matrix, Complex modes."""
 
 import math
 import os

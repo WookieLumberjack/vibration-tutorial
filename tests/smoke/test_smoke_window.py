@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the window and what spans its pages: building pages, the Theory and its window, themes, startup, trials and the run's controls."""
+"""Headless smoke tests (#574 N3: the smoke tests, split by course group): the window and what spans its pages: building pages, the Theory and its window, themes, startup, trials and the run's controls."""
 
 import os
 import re

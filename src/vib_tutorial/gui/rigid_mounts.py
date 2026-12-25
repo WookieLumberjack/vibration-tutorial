@@ -16,8 +16,8 @@ What the page shows is `view_models/mounts.py`'s and `live_mounts.py`'s; its tri
 Defaults round-trips by construction.
 
 Working on it: `tests/test_mounts_page.py` (the page live: a run up building the floor force, a row released, the
-grips, a pull, a change mid-run, points landing, predictions after play), `test_live_mounts.py` (the Qt-free run),
-`test_mounts_view.py` (the panels), `test_readiness.py`.
+grips, a pull, a change mid-run, points landing, predictions after play), `test_live_mounts.py` (the Qt-free run and
+the panels), `test_readiness.py`.
 """
 
 from __future__ import annotations

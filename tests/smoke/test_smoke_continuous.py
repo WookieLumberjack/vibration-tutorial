@@ -1,4 +1,4 @@
-"""Headless smoke tests (#574 N3: `test_gui_smoke.py` split by course group): the Continuous systems group's pages: the Frame builder."""
+"""Headless smoke tests (#574 N3: the smoke tests, split by course group): the Continuous systems group's pages: the Frame builder."""
 
 import os
 

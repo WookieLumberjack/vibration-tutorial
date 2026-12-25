@@ -7,7 +7,8 @@ Delete or Backspace is `delete_selected()`, Esc `cancel()` (the frame's half-dra
 pyqtgraph's own right-click menu is the canvas's right press (`plot_export` leaves a view that handles presses
 itself alone).
 
-Working on it: `tests/test_frame_builder.py` and `tests/test_rotor_builder.py` click and drag on the canvases.
+Working on it: `tests/test_drag.py`'s `test_a_builders_canvas_turns_mouse_and_keys_into_edits` clicks and drags on both builders'
+canvases.
 """
 
 from __future__ import annotations

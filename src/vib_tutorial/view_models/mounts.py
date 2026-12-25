@@ -23,7 +23,7 @@ the core's. The page runs it live (`live_mounts.LiveMounts`), and each panel has
   floor's push back), the load, and their sum, m times the center of mass's acceleration.
 - `readout(live, state)`, `focus_note(state)`: the texts.
 
-Working on it: keep it free of Qt (see the package's docstring). `tests/test_mounts_view.py` checks the panels;
+Working on it: keep it free of Qt (see the package's docstring). `tests/test_live_mounts.py` checks the panels;
 `tests/numbers/test_numbers_rigid_mounts.py` ties the readouts to the notes.
 """
 

@@ -117,3 +117,38 @@ def test_the_changelog_opens_on_whats_unreleased_or_on_this_version():
     headings = re.findall(r"^## (.+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
     assert headings[0] == "Unreleased" or headings[0].startswith(version[1] + " "), headings[0]
     assert headings.count("Unreleased") <= 1
+
+
+def test_every_test_the_docs_name_exists():
+    """A test named in backticks in the docs, CLAUDE.md, a docstring or a comment (a module's path or a test's name)
+    exists, as a test module or a test function (Python or Rust); a name ending in an underscore or "..." is a
+    prefix of one (test_numbers_ and the notes' name). A test renamed or split otherwise leaves its old name behind (#689 item 19 found 8)."""
+    tests = ROOT / "tests"
+    rust = [p for p in (ROOT / "native").rglob("*.rs") if "target" not in p.parts]
+    modules = {p.stem for p in tests.rglob("*.py")} | {p.stem for p in rust}
+    functions = set()
+    for p in [*tests.rglob("*.py"), *rust]:
+        functions |= set(re.findall(r"(?:def|fn) (test_\w+|\w+)\s*\(", p.read_text(encoding="utf-8")))
+    names = modules | functions
+    texts = [
+        *(ROOT / "src").rglob("*.py"),
+        *(ROOT / "scripts").rglob("*.py"),
+        *tests.rglob("*.py"),
+        *rust,
+        *PAGES,
+        ROOT / "CLAUDE.md",
+        ROOT / "CONTRIBUTING.md",
+    ]
+    stale = []
+    for path in texts:
+        text = path.read_text(encoding="utf-8")
+        for quoted in re.findall(r"`([^`\n]+)`", text):
+            for m in re.finditer(r"(?<![\w])(test_\w+)(\.py|\.rs)?(\.\.\.)?", quoted):
+                name, prefix = m.group(1), m.group(3) or m.group(1).endswith("_")
+                found = any(n.startswith(name) for n in names) if prefix else name in names
+                if not found:
+                    stale.append(f"{path.relative_to(ROOT)}: {quoted}")
+        for m in re.finditer(r"(?<![\w/])tests/([\w/]+\.py)\b", text):
+            if not (tests / m.group(1)).exists():
+                stale.append(f"{path.relative_to(ROOT)}: tests/{m.group(1)}")
+    assert not stale, f"tests named that don't exist: {sorted(set(stale))}"
