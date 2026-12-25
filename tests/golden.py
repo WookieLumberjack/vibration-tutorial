@@ -14313,6 +14313,11 @@ def live_self() -> dict:
 
     from vib_tutorial.view_models import live_self as ls
 
+    def tidy(values):
+        """An energy row below 1e-9 of the largest as zero: its digits are round-off, the BLAS's."""
+        top = max((abs(v) for v in values), default=0.0)
+        return [0.0 if abs(v) < 1e-9 * top else v for v in values]
+
     def now(live, op) -> dict:
         t, y = live.record.t[: live.record.size], live.record.y[: live.record.size]
         o, a = ls.onset_point(live), ls.amplitude_point(live)
@@ -14336,7 +14341,9 @@ def live_self() -> dict:
                 "onset": [o.speed, list(o.freq_hz), list(o.zeta)] if o else None,
                 "amplitude": [a.speed, a.amplitude, a.freq_hz] if a else None,
                 "free_body": [[a.name, a.value] for a in fb.arrows] + [[fb.net.name, fb.net.value, fb.scale]],
-                "energy": [[r.name, r.value] for r in ev.rows] + [ev.text] if ev else None,
+                "energy": [[r.name, v] for r, v in zip(ev.rows, tidy([r.value for r in ev.rows]))] + [ev.text]
+                if ev
+                else None,
             }
         )
 
