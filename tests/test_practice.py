@@ -365,6 +365,19 @@ def _trial_predictions():
     return list(found.values())
 
 
+def test_every_page_meets_the_practice_floors():
+    """Every page has at least 6 problems and 2 trials that ask for a prediction (#689 item 18)."""
+    from vib_tutorial.course import links, sim_trials
+
+    short = {}
+    for attr in links.order():
+        trials = sim_trials.TRIALS if attr == "sim_page" else getattr(links.page_module(attr), "TRIALS", ())
+        guesses = sum(isinstance(getattr(t, "predict", None), Prediction | Placement) for t in trials)
+        if len(problems(attr)) < 6 or guesses < 2:
+            short[attr] = (len(problems(attr)), guesses)
+    assert not short, f"(problems, predictions) below 6 and 2: {short}"
+
+
 def test_the_right_prediction_isnt_where_the_buttons_give_it_away():
     """The trials' choices are shuffled as they show (#409 C-7: the right one was written last in 98 of 157), the
     same each time, and an ordered scale only reversed or not."""

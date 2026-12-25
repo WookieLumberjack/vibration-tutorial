@@ -1,5 +1,5 @@
 //! Rotor stability's practice problems, as `course/stability_trials.py`'s `PROBLEMS` (the five it takes from the
-//! old rotor page, `course/rotor_practice.py`): each question's numbers printed round, its answer worked from them
+//! old rotor page and the seal's onset, `course/rotor_practice.py`): each question's numbers printed round, its answer worked from them
 //! as printed.
 //!
 //! Working on it: each mirrors its Python line for line, texts included; `tests/stability_problems.rs` holds every
@@ -12,7 +12,7 @@ use crate::stability_trials::StabilityTrial;
 use crate::text;
 
 /// The page's problems, in the Python's order.
-pub const PROBLEMS: [Problem<StabilityTrial>; 5] = [
+pub const PROBLEMS: [Problem<StabilityTrial>; 6] = [
     Problem {
         key: "oil-whip",
         make: oil_whip,
@@ -32,6 +32,10 @@ pub const PROBLEMS: [Problem<StabilityTrial>; 5] = [
     Problem {
         key: "rub-whirl",
         make: rub_whirl,
+    },
+    Problem {
+        key: "cross-onset",
+        make: cross_onset,
     },
 ];
 
@@ -168,4 +172,29 @@ fn rub_whirl(_: &mut dyn Draw) -> Question<StabilityTrial> {
             "",
         )
     }
+}
+
+fn cross_onset(draw: &mut dyn Draw) -> Question<StabilityTrial> {
+    let c = pick(draw, &[100.0, 200.0, 400.0]);
+    let f = pick(draw, &[20.0, 25.0, 30.0, 40.0]);
+    let kxy = c * 2.0 * std::f64::consts::PI * f;
+    Question::number(
+        format!(
+            "A rotor's disk has {} N·s/m of damping on it, and its forward whirl rings at {} Hz. A seal pushes it at \
+             right angles to its displacement, with a cross-coupled stiffness k<sub>xy</sub>. Above what \
+             k<sub>xy</sub> does the forward whirl grow?",
+            sig(c),
+            sig(f)
+        ),
+        kxy,
+        format!(
+            "On a forward circle of radius r the cross-coupled push feeds in 2πk<sub>xy</sub>r² a cycle, and the \
+             damper takes out 2πcωr²: the whirl grows once k<sub>xy</sub> > cω = {} × 2π × {} = {} N/m. The \
+             backward whirl gains the same damping the forward loses.",
+            sig(c),
+            sig(f),
+            number(kxy, 3)
+        ),
+        "N/m",
+    )
 }

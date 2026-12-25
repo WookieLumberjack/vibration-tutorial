@@ -348,6 +348,18 @@
       "title": "Spec: below oil whip",
       "hint": "See <a href=\"page:bearings_page#film\">The fluid-film bearing</a>.",
       "figure": ""
+    },
+    {
+      "key": "net-stiffness",
+      "title": "The magnets' net stiffness",
+      "hint": "See <a href=\"page:bearings_page#magnetic\">Active magnetic bearings</a>.",
+      "figure": ""
+    },
+    {
+      "key": "skew",
+      "title": "The film's cross-coupling",
+      "hint": "See <a href=\"page:bearings_page#coefficients\">Its springs and dampers</a>.",
+      "figure": ""
     }
   ]
 }
