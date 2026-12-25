@@ -160,6 +160,17 @@ impl BodyView {
         self.gain = self.gain.min(PLUCK_GAIN).min(0.7 * MAX_DRAG / x.abs().max(1e-9));
     }
 
+    /// Room for a pluck from x (m) whose full pull reaches `reach` m from rest (Duffing & Mathieu's
+    /// `DuffingBody.start_pluck`: past a softening spring's hilltop).
+    pub fn start_pluck_reaching(&mut self, x: f64, reach: f64) {
+        self.gain = self.gain.min(MAX_DRAG / reach).min(0.7 * MAX_DRAG / x.abs().max(1e-9));
+    }
+
+    /// The spring's label as given, after `set_values` (Duffing & Mathieu's adds k₃ on a second line).
+    pub fn set_spring_label(&mut self, text: String) {
+        self.labels[1] = text;
+    }
+
     fn grip_spots(&self) -> [(&'static str, (f64, f64)); 3] {
         let (s, left) = (self.side, self.centre - self.side / 2.0);
         [

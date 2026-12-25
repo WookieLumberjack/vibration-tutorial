@@ -1,0 +1,378 @@
+{
+  "about": "Duffing & Mathieu's Things to try, tips and practice problems' names (course/duffing_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "name": "Hardening spring: up, then down",
+      "note": "Driven by 2 N and swept up from 1.91 Hz, the swing rides the upper branch past the linear resonance (3.18 Hz): a big swing is a stiff one, so the curve leans right. Harmonic balance's upper branch ends at 4.45 Hz, and the swing falls off it a little later, as the sweep overruns the fold, from about 71 mm to 5 mm. Back down, it stays on the lower branch to its fold at 3.64 Hz and jumps up. Between the folds both branches are stable. Speed the run up to see it sooner, and show the theory.",
+      "mode": "drive",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 1.0,
+      "cubic": 100000.0,
+      "force": 2.0,
+      "pump": 0.3,
+      "freq_hz": 3.0,
+      "sweep": "UP_DOWN",
+      "pluck_mm": 0.0,
+      "upper": false,
+      "theory": false,
+      "tab": 0,
+      "predict": {
+        "prompt": "The same spring with three times the damping, 3 N·s/m, swept up and back down. Its swing…",
+        "choices": [
+          "jumps at the same two frequencies",
+          "jumps, at frequencies closer together",
+          "doesn't jump at all"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "More damping lowers the peak, so the curve leans less: the folds move together, and by 3 N·s/m they've met and gone.",
+          "They do move together as the damping grows, but by 3 N·s/m they've met and gone: the curve no longer folds over.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Softening spring: up, then down",
+      "note": "k<sub>3</sub> = −2×10⁴ N/m³, driven by 1.25 N. A softening spring's curve leans left: swept up, the lower branch reaches its fold first, at 2.97 Hz, and the swing jumps up, from 36 mm to 65 mm; back down, the upper branch carries it below the resonance to its fold at 2.55 Hz, where it drops. The run jumps a little past each fold, as a sweep overruns it.",
+      "mode": "drive",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 0.8,
+      "cubic": -20000.0,
+      "force": 1.25,
+      "pump": 0.3,
+      "freq_hz": 3.0,
+      "sweep": "UP_DOWN",
+      "pluck_mm": 0.0,
+      "upper": false,
+      "theory": false,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "name": "Two stable states",
+      "note": "Held at 4 Hz, a hand sets the mass going on harmonic balance's upper branch: it stays there, and lands 57.8 mm (harmonic balance, keeping one harmonic, says 58.3). Now Reset and Start it from rest: it settles on the lower branch, 8.80 mm. Two stable swings at one frequency, and between them a middle one, 52.0 mm, that no run finds: it's unstable.",
+      "mode": "drive",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 1.0,
+      "cubic": 100000.0,
+      "force": 2.0,
+      "pump": 0.3,
+      "freq_hz": 4.0,
+      "sweep": "HOLD",
+      "pluck_mm": 0.0,
+      "upper": true,
+      "theory": false,
+      "tab": 0,
+      "predict": {
+        "prompt": "Held at 4 Hz, but started from rest. It settles at…",
+        "choices": [
+          "8.8 mm, the lower branch",
+          "52 mm, the middle",
+          "58 mm, the upper"
+        ],
+        "answer": 0,
+        "ordered": true,
+        "why": [
+          "",
+          "The middle swing is unstable: a run near it leaves it for one of the others.",
+          "From rest the swing grows only until it meets the lower branch, which is stable: it stops there."
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "Pluck it: the backbone",
+      "note": "Nothing acting, plucked from 50 mm. Its first whole swing, 43.2 mm, takes it at 3.69 Hz, and as it dies away its frequency falls toward the small swing's 3.18 Hz: each swing lands a point, and together they trace the backbone, <m>f = √(κ(a)/m)/2π</m> with <m>κ(a) = k + ¾k<sub>3</sub>a²</m>. Show the theory.",
+      "mode": "free",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 1.0,
+      "cubic": 100000.0,
+      "force": 2.0,
+      "pump": 0.3,
+      "freq_hz": 3.0,
+      "sweep": "HOLD",
+      "pluck_mm": 50.0,
+      "upper": false,
+      "theory": false,
+      "tab": 0,
+      "predict": {
+        "prompt": "Plucked from 80 mm instead of 50 mm. Its first swing is…",
+        "choices": [
+          "slower than 3.69 Hz",
+          "3.69 Hz again",
+          "faster than 3.69 Hz"
+        ],
+        "answer": 2,
+        "ordered": true,
+        "why": [
+          "A hardening spring is stiffer at a bigger swing, so a bigger swing is faster.",
+          "Only a linear spring's frequency is the same at every swing; this one stiffens as it stretches.",
+          ""
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Over the hilltop",
+      "note": "A softening spring, k<sub>3</sub> = −4×10⁴ N/m³: its force kx + k<sub>3</sub>x³ is back to zero at √(k/−k<sub>3</sub>) = 100 mm, the potential's hilltop. Let go from 102 mm, past it, the spring pushes outward and the mass runs away. Drag it back inside and let go.",
+      "mode": "free",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 1.0,
+      "cubic": -40000.0,
+      "force": 2.0,
+      "pump": 0.3,
+      "freq_hz": 3.0,
+      "sweep": "HOLD",
+      "pluck_mm": 102.0,
+      "upper": false,
+      "theory": false,
+      "tab": 0,
+      "predict": {
+        "prompt": "The same spring, let go from 95 mm, inside the hilltop. It…",
+        "choices": [
+          "runs away all the same",
+          "swings back, slower than 3.18 Hz",
+          "swings back, faster than 3.18 Hz"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Inside the hilltop the spring still pulls back, however weakly: the mass swings back.",
+          "",
+          "A softening spring is weaker at a big swing, so a big swing is slower: its first is at 2.65 Hz."
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Pump a linear spring",
+      "note": "No force: the linear spring's stiffness pulses ±30 % at 6.37 Hz, twice its natural frequency, as a swing is pumped twice a swing. Rest is unstable there: the noise grows into a swing at half the pump's frequency, as <m>e<sup>σt</sup></m> with <m>σ ≈ (μ/4 − ζ)ω<sub>n</sub></m> = 0.05 ω<sub>n</sub>, and with nothing to stop it, it grows without bound. The Ince–Strutt tab lands its point inside the first tongue.",
+      "mode": "pump",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 1.0,
+      "cubic": 0.0,
+      "force": 2.0,
+      "pump": 0.3,
+      "freq_hz": 6.366,
+      "sweep": "HOLD",
+      "pluck_mm": 0.0,
+      "upper": false,
+      "theory": false,
+      "tab": 2,
+      "predict": {
+        "prompt": "Pumped at 3.18 Hz, the natural frequency itself, not twice it. Rest…",
+        "choices": [
+          "grows, faster",
+          "grows, slower",
+          "stays at rest"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "The second tongue, at Ω = ω<sub>n</sub>, is narrow and starts higher: at μ = 0.3 and this damping, it hasn't opened yet.",
+          "The second tongue, at Ω = ω<sub>n</sub>, is narrow and starts higher: at μ = 0.3 and this damping, it hasn't opened yet, so rest stays.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "Pump a hardening spring",
+      "note": "The same pump on the hardening spring. As the swing grows its frequency rises out of the tongue, and it settles at 27.4 mm, at 3.18 Hz, half the pump's frequency (harmonic balance says 27.5).",
+      "mode": "pump",
+      "mass": 1.0,
+      "stiffness": 400.0,
+      "damping": 1.0,
+      "cubic": 100000.0,
+      "force": 2.0,
+      "pump": 0.3,
+      "freq_hz": 6.366,
+      "sweep": "HOLD",
+      "pluck_mm": 0.0,
+      "upper": false,
+      "theory": false,
+      "tab": 0,
+      "predict": {
+        "prompt": "Pumped at 5.09 Hz, 1.6 times the natural frequency, from rest. It…",
+        "choices": [
+          "stays at rest",
+          "swings at 2.55 Hz, half the pump's",
+          "swings at 5.09 Hz, the pump's"
+        ],
+        "answer": 0,
+        "ordered": false,
+        "why": [
+          "",
+          "Only inside the tongue, 5.89 to 6.80 Hz here, is rest unstable: at 5.09 Hz nothing grows.",
+          "A pumped spring swings, if at all, at half the pump's frequency, and at 5.09 Hz rest is stable."
+        ],
+        "order": [
+          0,
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "Chaos",
+      "note": "No linear spring, light damping, a big drive: Ueda's <m>ẍ + 0.05ẋ + x³ = 7.5 cos t</m>, its clock sped up to 1 Hz. The swing never repeats: on the Phase plane tab, the Poincaré section's dot, the state once a drive cycle, lands somewhere new each time, tracing out a strange attractor.",
+      "mode": "drive",
+      "mass": 1.0,
+      "stiffness": 0.0,
+      "damping": 0.314,
+      "cubic": 39.5,
+      "force": 296.0,
+      "pump": 0.3,
+      "freq_hz": 1.0,
+      "sweep": "HOLD",
+      "pluck_mm": 0.0,
+      "upper": false,
+      "theory": false,
+      "tab": 1,
+      "predict": null
+    }
+  ],
+  "tips": {
+    "mode": "<p>What acts on the mass. <b>Free:</b> nothing; pluck it and watch its frequency change as the swing dies away. <b>Drive the mass:</b> a force F cos φ. <b>Pump the spring:</b> no force, but the stiffness pulses as k(1 + μ cos φ), as a child pumps a swing; a little noise gives rest something to grow from.</p>",
+    "mass": "<p>The mass m. Change it as it runs (or drag the handle on the mass): a heavier one is caught at rest, keeping the momentum.</p>",
+    "stiffness": "<p>The spring's linear stiffness k: its stiffness for small swings.</p>",
+    "damping": "<p>The viscous damping c.</p>",
+    "cubic": "<p>The spring's cubic term k<sub>3</sub>: its force is kx + k<sub>3</sub>x³. Positive hardens the spring (a big swing is stiffer, so faster), negative softens it, down to nothing at the escape amplitude √(k/−k<sub>3</sub>), the potential's hilltop.</p>",
+    "force": "<p>The drive's amplitude F: the force is F cos φ, φ turning at the frequency f.</p>",
+    "pump": "<p>The pump's depth μ: the stiffness swings ±μk at the frequency f. Near f = 2f<sub>n</sub> rest turns unstable and the mass swings at half the pump's frequency.</p>",
+    "freq": "<p>The drive's (or the pump's) frequency f. Changed as it runs, the phase carries on, so the force doesn't jump; typed during a sweep, it stops the sweep there.</p>",
+    "sweep": "<p>Sweep the frequency across the plot, 120 s a leg (speed the run up to see it sooner): up, down, or there and back. Each drive cycle lands a dot, so the jumps show. Hold stops a sweep where it is.</p>",
+    "theory": "<p>Draw harmonic balance's curves over the points: its stable and unstable steady swings, the backbone, and the spring without its cubic; on the Ince–Strutt tab, Floquet's chart.</p>",
+    "strip_plot": "<p>The mass's displacement, the last 20 s. A dashed line marks a change: the motion carries on through it. Paused, drag the line at the end back to see the mass then.</p>",
+    "forces_plot": "<p>The forces on the mass now: the spring's linear kx and its cubic k₃x³ apart (the cubic is what makes it nonlinear), the pump's μk cos φ x when the spring is pumped, the damper's cẋ, the drive's force, your hand's while you hold it, and (dashed) their sum, mẍ.</p>",
+    "response_plot": "<p>The amplitude against the frequency, built by hand. Hold a frequency until the swing settles and its point lands (filled; hollow, from before a change of the spring); a sweep's drive cycles land small dots, by direction, so its jumps show; a pluck's swings land theirs as it dies away, on the backbone. Pumped, the amplitude is the half harmonic's, ½X.</p><p><i>Show the theory</i> draws harmonic balance's curves: stable (solid), unstable (dashed: the middle branch), the backbone (dotted), the spring without its cubic (gray), and the jumps from the folds (thin).</p>",
+    "phase_plot": "<p>The phase plane: the velocity against the displacement since the last change, the last few cycles. The dots are the Poincaré section, the state once a drive cycle: one dot for a steady swing at the drive's frequency, two for a swing at half of it, a cloud that never settles for chaos. Under it, the steady swing's harmonics: a cubic spring's response has 3X in it.</p>",
+    "chart_plot": "<p>The Ince–Strutt chart: the pump's frequency over the natural frequency against its depth μ. Each pump setting started from rest lands a point once it's known: filled where rest grew, hollow where it stayed. The ring is the pump now; click the chart to pump there, from rest.</p><p><i>Show the theory</i> draws Floquet's chart behind them, at this damping: how fast the linear spring's swing grows (colored) inside the tongues, which reach down toward Ω = 2ω<sub>n</sub>/n, and harmonic balance's first tongue (dashed).</p>"
+  },
+  "problems": [
+    {
+      "key": "backbone",
+      "title": "The backbone",
+      "hint": "See <a href=\"page:duffing_page#harmonic-balance\">Harmonic balance</a>.",
+      "figure": ""
+    },
+    {
+      "key": "stiffening",
+      "title": "The cubic's share",
+      "hint": "See <a href=\"page:duffing_page#harmonic-balance\">Harmonic balance</a>.",
+      "figure": ""
+    },
+    {
+      "key": "escape",
+      "title": "The escape amplitude",
+      "hint": "See <a href=\"page:duffing_page#duffing\">The Duffing oscillator</a>.",
+      "figure": ""
+    },
+    {
+      "key": "pump-frequency",
+      "title": "Where to pump",
+      "hint": "See <a href=\"page:duffing_page#parametric\">Parametric excitation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "threshold",
+      "title": "The pump's threshold",
+      "hint": "See <a href=\"page:duffing_page#parametric\">Parametric excitation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "growth-time",
+      "title": "How fast it grows",
+      "hint": "See <a href=\"page:duffing_page#parametric\">Parametric excitation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "settled-swing",
+      "title": "A pumped swing's size",
+      "hint": "See <a href=\"page:duffing_page#parametric\">Parametric excitation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lean",
+      "title": "Predict: sweeping up",
+      "hint": "See <a href=\"page:duffing_page#jump\">The jump</a>.",
+      "figure": ""
+    },
+    {
+      "key": "hysteresis",
+      "title": "Predict: sweeping back",
+      "hint": "See <a href=\"page:duffing_page#jump\">The jump</a>.",
+      "figure": ""
+    },
+    {
+      "key": "softening",
+      "title": "Predict: a softening spring",
+      "hint": "See <a href=\"page:duffing_page#jump\">The jump</a>.",
+      "figure": ""
+    },
+    {
+      "key": "half-frequency",
+      "title": "Predict: pumped from rest",
+      "hint": "See <a href=\"page:duffing_page#parametric\">Parametric excitation</a>.",
+      "figure": ""
+    },
+    {
+      "key": "jump-spec",
+      "title": "Spec: damping out the jump",
+      "hint": "See <a href=\"page:duffing_page#jump\">The jump</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gap-stiffness",
+      "title": "A gap's stiffness",
+      "hint": "See <a href=\"page:duffing_page#describing\">Other force laws</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gap-level",
+      "title": "A gap at a low level",
+      "hint": "See <a href=\"page:duffing_page#describing\">Other force laws</a>.",
+      "figure": ""
+    },
+    {
+      "key": "friction-level",
+      "title": "Friction at two levels",
+      "hint": "See <a href=\"page:duffing_page#describing\">Other force laws</a>.",
+      "figure": ""
+    },
+    {
+      "key": "third-harmonic",
+      "title": "A cubic spring's 3X",
+      "hint": "See <a href=\"page:duffing_page#harmonics\">How good is one harmonic?</a>.",
+      "figure": ""
+    }
+  ]
+}

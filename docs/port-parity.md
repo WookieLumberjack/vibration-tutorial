@@ -1947,3 +1947,53 @@ mass law, the infinite panel and field incidence, and the loss factors and power
   it in m/s, prefixed.
 - The free body was drawn in rows: it's now the Python's columns (`drawn::free_body_columns`).
 - The Sweep button takes the Python's action color, filled while it sweeps.
+
+## Duffing & Mathieu (`duffing_page`)
+
+Compared with `scripts/parity.py` on 2026-12-25. It covered the opening and four Things to try (Hardening spring: up,
+then down, Two stable states, Pluck it: the backbone, Pump a linear spring), on all 4 tabs, in Light, and in Dark for
+the first two. Past the names listed below, the texts match: the oscillator's info, the readout's wording and numbers,
+the free body's sizes, the spring's k and k₃, the Response's, phase plane's and chart's notes, every axis. The mass on
+its spring with its forces, the displacement with each change marked, the Response's landed points, sweep cycles and
+backbone dots against harmonic balance, the phase plane with its section, and the Ince–Strutt chart's points match pair
+by pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| The oscillator: Mass m, Stiffness k, Cubic k₃, Damping c, as it runs, the change marked; the info under them | the same (`duffing_trials::DuffingState::params`, `duffing_views::info`) | ported |
+| What acts on it: Mode (free, drive, pump), Force F (driven only), Pump μ (pumped only), Frequency f, Sweep (not when free; the reader's frequency stops it) | the same (`live_duffing::LiveDuffing::sweep`) | ported |
+| The mass plucked (past a softening spring's hilltop), its grips setting m, k and c as it runs; k₃ on the spring's label | the same (`drawn::BodyView::start_pluck_reaching`, `set_spring_label`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a touch) | the same | ported |
+| Start, Reset (back to rest, the points kept); Speed, the clock; paused, the scrub | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Response: the points landed by dwelling now and before a change, a sweep's cycles by leg, a free swing's on the backbone, harmonic balance's curves on request; Show the theory, Clear points; the note | the same (`duffing_views::response_view`), worked out again every 0.2 s of run and on a change | ported |
+| Phase plane: the path since the change, the Poincaré section, the harmonics in the note | the same (`phase_view`) | ported |
+| Ince–Strutt: a point for each pump setting tried from rest, the pump now; Floquet's chart with its zero line and harmonic balance's tongue on request, off the GUI thread; a click pumps there from rest | the same (`chart_view`, `chart`; the chart on a worker thread, at once when its tab is picked) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (the hardening spring driven at 3 Hz, started as the Python's `apply_trial` starts it) | the same | ported |
+| Practice: sixteen problems | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names**, as on the Single oscillator. The Python's Challenge box is
+  the egui shell's Practice.
+- **The boxes' names**: the Python's boxes take theirs from their buddy labels, which a screen reader reads but the
+  check doesn't; the egui names each box, so they show as egui only.
+- **The Response's name when pumped**: the Python names a plot once, when the page is built (`accessible.name_plots`),
+  so its Response keeps "Amplitude (first harmonic) against Frequency" when the axis turns to the half harmonic; the
+  egui's name follows the axis. The axes themselves match.
+- **The scale bar at rest** (7.08 µm against the Python's 6 to 11 µm, as its tabs' sizes differ) and the phase plane's
+  empty axes in mm against m: nothing has moved, so each app sizes an empty drawing its own way.
+
+### Found by the check, fixed
+
+- The Ince–Strutt tab carried the Response's Show the theory and Clear points: the Python's are on the Response tab
+  only.
+- Paused, the drawing kept the scale it had while running; the Python's pause scrubs to the end, which fits the scale
+  at once (19.7 mm after the backbone trial's 6 s).

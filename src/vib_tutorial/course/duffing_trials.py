@@ -47,6 +47,37 @@ TIPS = {
     "backbone, and the spring without its cubic; on the Ince–Strutt tab, Floquet's chart.</p>",
 }
 
+STRIP_TIP = (
+    "<p>The mass's displacement, the last 20 s. A dashed line marks a change: the motion carries on through it. "
+    "Paused, drag the line at the end back to see the mass then.</p>"
+)
+FORCES_TIP = (
+    "<p>The forces on the mass now: the spring's linear kx and its cubic k₃x³ apart (the cubic is what makes it "
+    "nonlinear), the pump's μk cos φ x when the spring is pumped, the damper's cẋ, the drive's force, your hand's "
+    "while you hold it, and (dashed) their sum, mẍ.</p>"
+)
+RESPONSE_TIP = (
+    "<p>The amplitude against the frequency, built by hand. Hold a frequency until the swing settles and its point "
+    "lands (filled; hollow, from before a change of the spring); a sweep's drive cycles land small dots, by "
+    "direction, so its jumps show; a pluck's swings land theirs as it dies away, on the backbone. Pumped, the "
+    "amplitude is the half harmonic's, ½X.</p><p><i>Show the theory</i> draws harmonic balance's curves: stable "
+    "(solid), unstable (dashed: the middle branch), the backbone (dotted), the spring without its cubic (gray), and "
+    "the jumps from the folds (thin).</p>"
+)
+PHASE_TIP = (
+    "<p>The phase plane: the velocity against the displacement since the last change, the last few cycles. The dots "
+    "are the Poincaré section, the state once a drive cycle: one dot for a steady swing at the drive's frequency, "
+    "two for a swing at half of it, a cloud that never settles for chaos. Under it, the steady swing's harmonics: "
+    "a cubic spring's response has 3X in it.</p>"
+)
+CHART_TIP = (
+    "<p>The Ince–Strutt chart: the pump's frequency over the natural frequency against its depth μ. Each pump "
+    "setting started from rest lands a point once it's known: filled where rest grew, hollow where it stayed. The "
+    "ring is the pump now; click the chart to pump there, from rest.</p><p><i>Show the theory</i> draws Floquet's "
+    "chart behind them, at this damping: how fast the linear spring's swing grows (colored) inside the tongues, "
+    "which reach down toward Ω = 2ω<sub>n</sub>/n, and harmonic balance's first tongue (dashed).</p>"
+)
+
 UPPER_MM = 57.8  # the upper branch at 4 Hz, as the run lands it
 
 TRIALS = (

@@ -400,6 +400,14 @@ fn ask_acoustics(key: &str, seed: u64) -> Box<dyn Asked> {
     Box::new(problem.ask(&mut Rng::new(seed)))
 }
 
+fn ask_duffing(key: &str, seed: u64) -> Box<dyn Asked> {
+    let problem = vib_models::duffing_problems::PROBLEMS
+        .iter()
+        .find(|p| p.key == key)
+        .unwrap_or_else(|| panic!("no Duffing & Mathieu problem {key}"));
+    Box::new(problem.ask(&mut Rng::new(seed)))
+}
+
 fn ask_torsional(key: &str, seed: u64) -> Box<dyn Asked> {
     let problem = vib_models::torsional_problems::PROBLEMS
         .iter()
@@ -462,6 +470,7 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
         "quarter_car_page" => Some((infos(crate::quarter_car_page::DATA), ask_quarter_car as AskFn)),
         "fatigue_page" => Some((infos(crate::fatigue_page::DATA), ask_fatigue as AskFn)),
         "acoustics_page" => Some((infos(crate::acoustics_page::DATA), ask_acoustics as AskFn)),
+        "duffing_page" => Some((infos(crate::duffing_page::DATA), ask_duffing as AskFn)),
         _ => None,
     }
 }
