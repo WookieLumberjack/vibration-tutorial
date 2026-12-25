@@ -17,6 +17,12 @@
 //! With `spots` (Test planning's `PlanningChainView`), a sensor spot sits above each mass: filled where there's a
 //! sensor, a hollow square where there could be, the reference ringed; a click on one reports `SensorToggled` (it's
 //! looked for before the handles).
+//!
+//! With `loop_spots` (Active control's `ControlChainView`, with `grips`), a sensor's diamond sits above each mass and
+//! an actuator's triangle under each, filled at the loop's; a click on one reports `SensorMoved` or `ActuatorMoved`
+//! (looked for before the handles), and a press on a mass that isn't a handle taps it (`Tapped`, with `Picked`).
+//! The force's arrow is the actuator's push, drawn from its triangle under its mass, and an absorber, if one hangs,
+//! is a box set on the actuator's mass.
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::text::{fmt_with, number_with};
@@ -38,6 +44,9 @@ const DRAG_GAIN: f64 = 10.0; // display units a meter when a mass is taken at re
 const SPOT_Y: f64 = 0.08; // a sensor spot's height over its mass's top (display units)
 const SPOT_R: f64 = 0.06; // and its reach
 const GRIP_R: f64 = 0.055; // a handle's radius (display units), and how near a press must be (×1.6)
+const LOOP_Y: f64 = 0.09; // a loop's spot's distance from its mass's top or bottom (display units)
+const LOOP_R: f64 = 0.07; // and its reach (`SPOT_R`)
+const ABSORBER: f64 = 0.16; // the absorber's side (display units)
 /// The handles, in the order each element's are laid: its mass, its spring, its damper.
 pub const GRIPS: [&str; 3] = ["mass", "stiffness", "damping"];
 
@@ -70,6 +79,9 @@ pub enum ChainDid {
     GripReleased(&'static str, usize),
     Picked(usize),        // a press on a mass, not on a handle
     SensorToggled(usize), // with `spots`: a click on mass i's sensor spot
+    SensorMoved(usize),   // with `loop_spots`: a click on mass i's diamond
+    ActuatorMoved(usize), // and on its triangle
+    Tapped(usize),        // with `loop_spots`: a press on a mass, not on a handle
 }
 
 /// The handles' colors, with `grips` on.
@@ -99,6 +111,21 @@ pub struct SensorSpots {
     pub ring: Color32,
 }
 
+/// A feedback loop's spots, with `loop_spots`: the sensor's mass, the actuator's, the absorber's displacement (m;
+/// None if none hangs) and whether the actuator is pushing its limit; filled in `sensor` and `force` edged in `edge`,
+/// the rest hollow in `off`, the absorber in `structure` on `background`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LoopSpots {
+    pub sensor: usize,
+    pub actuator: usize,
+    pub absorber: Option<f64>,
+    pub limited: bool,
+    pub fill: Color32,
+    pub edge: Color32,
+    pub off: Color32,
+    pub background: Color32,
+}
+
 /// What's watched, outlined: a mass or a spring.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Watched {
@@ -119,6 +146,7 @@ pub struct ChainView {
     pub sensors: Option<Sensors>, // accelerometers marked on their masses (the Virtual modal test's)
     pub fixed: bool,              // drawn moving, never handled (Model updating's structure, as tested)
     pub sensor_spots: Option<SensorSpots>, // clickable sensor spots above the masses (Test planning's)
+    pub loop_spots: Option<LoopSpots>, // a loop's sensor and actuator spots (Active control's)
     spots: Vec<(&'static str, usize, Point)>,
     grip: Option<(&'static str, usize, Point)>, // the handle taken, and where
     pick: Option<usize>,                        // a mass pressed, picked when let go
@@ -139,6 +167,7 @@ impl Default for ChainView {
             sensors: None,
             fixed: false,
             sensor_spots: None,
+            loop_spots: None,
             spots: Vec::new(),
             grip: None,
             pick: None,
@@ -225,9 +254,32 @@ impl ChainView {
         })
     }
 
-    /// Where a handle is, in display units (tests drag them): `name` one of `GRIPS`.
+    /// Where a handle is, in display units (tests drag them): `name` one of `GRIPS`, or with `loop_spots` "sensor" or
+    /// "actuator".
     pub fn spot(&self, name: &str, i: usize) -> Option<Point> {
+        if self.loop_spots.is_some() && i < self.centers.len() {
+            let (x, h) = (self.centers[i], self.height(i) / 2.0 + LOOP_Y);
+            match name {
+                "sensor" => return Some((x, h)),
+                "actuator" => return Some((x, -h)),
+                _ => {}
+            }
+        }
         self.spots.iter().find(|(n, j, _)| *n == name && *j == i).map(|s| s.2)
+    }
+
+    /// The loop's spot under a point, with `loop_spots`: a sensor's (true) or an actuator's, and its mass.
+    fn loop_spot_at(&self, at: Point) -> Option<(bool, usize)> {
+        self.loop_spots.as_ref()?;
+        for i in 0..self.centers.len() {
+            for (sensor, name) in [(true, "sensor"), (false, "actuator")] {
+                let (x, y) = self.spot(name, i)?;
+                if (at.0 - x).powi(2) + (at.1 - y).powi(2) <= LOOP_R * LOOP_R {
+                    return Some((sensor, i));
+                }
+            }
+        }
+        None
     }
 
     /// The handles' places for the masses as drawn (`_place_handles`): each mass's top right corner, the middle of
@@ -249,6 +301,19 @@ impl ChainView {
     /// With `grips`: a handle taken, moved and let go, or a mass picked.
     fn grip_hand(&mut self, response: &egui::Response, pressed: Option<Point>, at: Option<Point>) -> Vec<ChainDid> {
         let mut did = Vec::new();
+        if (response.drag_started() || response.clicked())
+            && let Some((sensor, i)) = pressed.and_then(|p| self.loop_spot_at(p))
+        {
+            if response.clicked() {
+                did.push(if sensor {
+                    ChainDid::SensorMoved(i)
+                } else {
+                    ChainDid::ActuatorMoved(i)
+                });
+            }
+            return did;
+        }
+        let taps = self.loop_spots.is_some();
         if (response.drag_started() || response.clicked())
             && let Some(i) = pressed.and_then(|p| self.sensor_at(p))
         {
@@ -274,6 +339,9 @@ impl ChainView {
                 }
             } else if let Some(i) = self.mass_at(p) {
                 if response.clicked() {
+                    if taps {
+                        did.push(ChainDid::Tapped(i));
+                    }
                     did.push(ChainDid::Picked(i));
                 } else {
                     self.pick = Some(i);
@@ -292,6 +360,9 @@ impl ChainView {
                 did.push(ChainDid::GripReleased(name, i));
             }
             if let Some(i) = self.pick.take() {
+                if taps {
+                    did.push(ChainDid::Tapped(i));
+                }
                 did.push(ChainDid::Picked(i));
             }
         }
@@ -362,6 +433,83 @@ impl ChainView {
         }
         self.paint(ui, rect, state, paint);
         did
+    }
+
+    /// The loop's spots, the actuator's push from its triangle and the absorber (`ControlChainView.update_state`).
+    fn paint_loop(
+        &self,
+        painter: &egui::Painter,
+        to: &impl Fn(Point) -> Pos2,
+        spots: &LoopSpots,
+        state: &ChainState,
+        paint: &ChainPaint,
+    ) {
+        let n = self.centers.len();
+        let px = f64::from(to((1.0, 0.0)).x - to((0.0, 0.0)).x); // px a display unit
+        let (f, a) = (state.force, spots.actuator);
+        if f.abs() > 1e-12 && state.force_scale > 0.0 && a < n {
+            let xc = self.centers[a];
+            let y = -self.height(a) / 2.0 - LOOP_Y;
+            let len = 0.45 * SPACING * (f.abs() / state.force_scale).min(1.0);
+            let tip = xc + f.signum() * len;
+            let head = (18.0 / px).min(0.8 * len);
+            let back = tip - f.signum() * head;
+            let line = Stroke::new(4.0, paint.force);
+            painter.add(Shape::line(vec![to((xc, y)), to((back, y))], line));
+            let half = head * (20f64).to_radians().tan();
+            painter.add(Shape::convex_polygon(
+                vec![to((tip, y)), to((back, y + half)), to((back, y - half))],
+                paint.force,
+                Stroke::NONE,
+            ));
+            let limit = if spots.limited { " (its limit)" } else { "" };
+            let text = format!("u = {} N{limit}", number_with(f, 3, false, true));
+            crate::shown::record("label", &text);
+            painter.text(
+                to((xc, y - 0.07)),
+                Align2::CENTER_TOP,
+                text,
+                FontId::proportional(TEXT_PX),
+                paint.force,
+            );
+        }
+        for i in 0..n {
+            for (sensor, name) in [(true, "sensor"), (false, "actuator")] {
+                let Some(at) = self.spot(name, i) else { continue };
+                let c = to(at);
+                let on = if sensor { spots.sensor == i } else { spots.actuator == i };
+                let r = if on { 6.5 } else { 5.5 };
+                let points = if sensor {
+                    vec![c + vec2(0.0, -r), c + vec2(r, 0.0), c + vec2(0.0, r), c + vec2(-r, 0.0)]
+                } else {
+                    // a triangle pointing up, at the mass it pushes
+                    vec![c + vec2(0.0, -r), c + vec2(r, 0.8 * r), c + vec2(-r, 0.8 * r)]
+                };
+                if on {
+                    let fill = if sensor { spots.fill } else { paint.force };
+                    painter.add(Shape::convex_polygon(points, fill, Stroke::new(1.0, spots.background)));
+                } else {
+                    painter.add(Shape::closed_line(points, Stroke::new(1.0, spots.off)));
+                }
+            }
+        }
+        if let Some(x) = spots.absorber
+            && a < n
+        {
+            let xc = (a + 1) as f64 * SPACING + self.gain * x;
+            let base = self.height(a) / 2.0 + 0.18; // set on its mass, as a tuned mass damper on a roof
+            let stroke = Stroke::new(1.5, paint.structure);
+            let mass_x = self.centers[a] + MASS_WIDTH / 4.0;
+            painter.add(Shape::line(
+                vec![to((mass_x, self.height(a) / 2.0)), to((xc, base))],
+                stroke,
+            ));
+            let r = Rect::from_two_pos(
+                to((xc - ABSORBER / 2.0, base)),
+                to((xc + ABSORBER / 2.0, base + ABSORBER)),
+            );
+            painter.rect(r, 0.0, spots.background, stroke, egui::StrokeKind::Middle);
+        }
     }
 
     fn paint(&self, ui: &egui::Ui, rect: Rect, state: &ChainState, paint: &ChainPaint) {
@@ -456,7 +604,9 @@ impl ChainView {
             }
         }
         let (f, target) = (state.force, state.target);
-        if f.abs() > 1e-12 && state.force_scale > 0.0 && target < n {
+        if let Some(spots) = &self.loop_spots {
+            self.paint_loop(&painter, &to, spots, state, paint);
+        } else if f.abs() > 1e-12 && state.force_scale > 0.0 && target < n {
             let xc = self.centers[target];
             let y = self.height(target) / 2.0 + 0.12;
             let len = 0.45 * SPACING * (f.abs() / state.force_scale).min(1.0);

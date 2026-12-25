@@ -1,0 +1,495 @@
+{
+  "about": "Active control's Things to try, tips and practice problems' names (course/active_control_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "trials": [
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Velocity feedback at the tip",
+      "note": "The uniform chain (four 1 kg masses, 400 N/m), a velocity sensor and a force actuator both on <m>m<sub>4</sub></m>, <m>u</m> = −<m>k<sub>v</sub>ẋ<sub>4</sub></m> with <m>k<sub>v</sub></m> = 20 N·s/m: an active damper to the ground. Tap the chain and every mode rings down faster, mode 1 most (<m>ζ</m> from 1.74 % to 71.9 %). For light gain each mode gains Δ<m>ζ</m> = <m>k<sub>v</sub>φ<sub>r</sub></m>(4)²/2<m>ω<sub>r</sub></m>, so the modes that move the tip most are damped most. Tap again at other gains to build the Damping tab's curves.",
+      "sensor": -1,
+      "actuator": -1,
+      "law": "velocity",
+      "gain": 20.0,
+      "lag_ms": 0.0,
+      "limit": 0.0,
+      "on": true,
+      "kind": "tap",
+      "mass": -1,
+      "hz": null,
+      "absorber": false,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Position instead",
+      "note": "The same loop feeding back <m>m<sub>4</sub></m>'s displacement, <m>u</m> = −<m>k<sub>p</sub>x<sub>4</sub></m> with <m>k<sub>p</sub></m> = 400 N/m: a spring to the ground, not a damper. The modes move up (mode 1 from 1.105 to 1.968 Hz), and their damping hardly changes (mode 1's 1.97 %): the force is in phase with the displacement, so over a cycle it does no work. That's why vibration is damped by feeding back velocity.",
+      "sensor": -1,
+      "actuator": -1,
+      "law": "position",
+      "gain": 400.0,
+      "lag_ms": 0.0,
+      "limit": 0.0,
+      "on": true,
+      "kind": "tap",
+      "mass": -1,
+      "hz": null,
+      "absorber": false,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "The actuator at the tip pushes in proportion to the tip's displacement instead of its velocity. Tapped, how does the chain ring?",
+        "choices": [
+          "It rings down much faster",
+          "It goes unstable",
+          "Its frequencies rise, and it rings down about as slowly as before"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "A force in phase with the displacement does no work over a cycle: it adds stiffness, not damping.",
+          "A force against the displacement is a spring to the ground: stiffer, and as stable as before.",
+          ""
+        ],
+        "order": [
+          0,
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "A high gain",
+      "note": "Collocated feedback is stable at any gain, but more isn't better. At <m>k<sub>v</sub></m> = 200 N·s/m mode 1 has turned overdamped (its pole on the real axis, near 26 N·s/m), and a tap rings at three lightly damped frequencies: the actuator holds <m>m<sub>4</sub></m> nearly still, and the chain vibrates around it as the chain with <m>m<sub>4</sub></m> fixed (2.435, 4.499 and 5.881 Hz at 6.62, 7.96 and 9.44 %). Each mode's damping has an optimum gain, as a damper between two points does.",
+      "sensor": -1,
+      "actuator": -1,
+      "law": "velocity",
+      "gain": 200.0,
+      "lag_ms": 0.0,
+      "limit": 0.0,
+      "on": true,
+      "kind": "tap",
+      "mass": -1,
+      "hz": null,
+      "absorber": false,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 0,
+      "predict": {
+        "prompt": "Collocated velocity feedback at the tip, its gain raised far past 20 N·s/m. What happens to the higher modes' damping?",
+        "choices": [
+          "The loop goes unstable",
+          "It stays where it was",
+          "It keeps growing",
+          "It falls again"
+        ],
+        "answer": 3,
+        "ordered": false,
+        "why": [
+          "A collocated velocity loop is stable at any gain: it only ever takes energy out.",
+          "Past the optimum the actuator holds m4 almost still, and the chain rings around it with that point fixed: lightly damped again.",
+          "Each mode's damping has an optimum gain. Far past it the actuator pins m4, and the chain rings around it, lightly damped.",
+          ""
+        ],
+        "order": [
+          0,
+          2,
+          1,
+          3
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Sensor and actuator apart",
+      "note": "Sensor on <m>m<sub>1</sub></m>, actuator on <m>m<sub>4</sub></m>, <m>k<sub>v</sub></m> = 20 N·s/m, the actuator limited to 5 N. In mode 1 the two move together, so mode 1 is damped; in mode 2 they move against each other, so the feedback pushes with the motion: its <m>ζ</m> is −10.3 %, unstable (from 6.1 N·s/m). The tap's ring grows at mode 2's 3.183 Hz until the actuator pushes its 5 N (1.5 s in), then holds a limit cycle, the tip swinging 54 mm. Control designed for one mode spills over into the others.",
+      "sensor": 0,
+      "actuator": 3,
+      "law": "velocity",
+      "gain": 20.0,
+      "lag_ms": 0.0,
+      "limit": 5.0,
+      "on": true,
+      "kind": "tap",
+      "mass": -1,
+      "hz": null,
+      "absorber": false,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "Velocity measured at m1, the force on m4, k<sub>v</sub> = 20 N·s/m. Tapped, what does the chain do?",
+        "choices": [
+          "It rings down, mode 1 damped and the rest as before",
+          "It rings down faster in every mode",
+          "One mode grows, until the actuator can push no harder"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Mode 1 is damped, but in mode 2 m1 and m4 move against each other, so the force feeds that mode.",
+          "Measured at m1 and pushed at m4, the force opposes the motion only where they move together; in mode 2 they move against each other.",
+          ""
+        ],
+        "order": [
+          1,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Actuator lag",
+      "note": "Back to collocated, but the sensor filter and the actuator each lag by <m>τ</m> = 20 ms, the gain 100 N·s/m, the actuator limited to 5 N. At high frequency the two lags turn the force by 180°, and the feedback that damped now feeds the motion: the loop is unstable above 96 N·s/m (with 10 ms, 200), a pole at 8.621 Hz with <m>ζ</m> −0.63 %. Tapped, it rings at 8.5 Hz and never dies away. Every real loop has lag, so collocation alone doesn't guarantee stability.",
+      "sensor": -1,
+      "actuator": -1,
+      "law": "velocity",
+      "gain": 100.0,
+      "lag_ms": 20.0,
+      "limit": 5.0,
+      "on": true,
+      "kind": "tap",
+      "mass": -1,
+      "hz": null,
+      "absorber": false,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 1,
+      "predict": {
+        "prompt": "Collocated again, but the sensor filter and the actuator each lag by 20 ms, k<sub>v</sub> = 100 N·s/m. Tapped, does it ring down?",
+        "choices": [
+          "Yes: a collocated loop always takes energy out",
+          "No: one mode keeps ringing, fed by the loop"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Only without lag. The two 20 ms lags turn the force by 180° at high frequency, and the feedback feeds the motion: unstable above 96 N·s/m.",
+          ""
+        ],
+        "order": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "A hard tap",
+      "note": "Collocated at 20 N·s/m again, but the actuator can push only 0.05 N, and the tap asks it for 1 N (20 N·s/m × the tip's 0.05 m/s). For the first 1.5 s it pushes its limit, a constant force against the motion like the Single oscillator's Coulomb friction, and the loop is open: at 1 s the tip still swings 1.7 mm, where with no limit it swings 0.1 mm. Once the swing is small enough the loop closes and the ring dies as fast as before. A loop designed for small motion damps a big one less.",
+      "sensor": -1,
+      "actuator": -1,
+      "law": "velocity",
+      "gain": 20.0,
+      "lag_ms": 0.0,
+      "limit": 0.05,
+      "on": true,
+      "kind": "tap",
+      "mass": -1,
+      "hz": null,
+      "absorber": false,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 0,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "springs": [
+        400.0,
+        400.0,
+        400.0,
+        400.0
+      ],
+      "dampers": [
+        2.0,
+        2.0,
+        2.0,
+        2.0
+      ],
+      "name": "Active against a tuned mass damper",
+      "note": "A Den Hartog tuned mass damper hung on <m>m<sub>4</sub></m> with 5 % of mode 1's modal mass there (116 g), the loop off, the tip driven by a sine near mode 1. Sweep: the absorber cuts the tip's receptance peak from 0.257 to 0.051 m/N. Switch the loop on at 2.3 N·s/m and take the absorber off: velocity feedback does the same (0.051 m/N), and ten times the gain does much better and damps every mode, not just the one the absorber is tuned to; but it needs power, a sensor and a stable loop.",
+      "sensor": -1,
+      "actuator": -1,
+      "law": "velocity",
+      "gain": 2.3,
+      "lag_ms": 0.0,
+      "limit": 0.0,
+      "on": false,
+      "kind": "sine",
+      "mass": -1,
+      "hz": 1.105,
+      "absorber": true,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 2,
+      "predict": null
+    },
+    {
+      "masses": [
+        1.0
+      ],
+      "springs": [
+        400.0
+      ],
+      "dampers": [
+        4.0
+      ],
+      "name": "Skyhook on a shaking floor",
+      "note": "A machine on a mount: one 1 kg mass on 400 N/m with a 4 N·s/m damper (<m>ζ</m> = 0.1), the floor shaking under it. The passive damper trades the resonance peak (5.1) against isolation above √2 <m>f<sub>n</sub></m> (at 5 <m>f<sub>n</sub></m>, 15.9 Hz: 0.0589); raise it to 20 N·s/m and the isolation there worsens to 0.208. Velocity feedback of the machine's own motion pushes against an inertial frame (a skyhook damper): at 20 N·s/m (<m>ζ<sub>sky</sub></m> = 0.5) it caps the peak at 1.05 and leaves the isolation at 5 <m>f<sub>n</sub></m> as it was (0.0572).",
+      "sensor": 0,
+      "actuator": 0,
+      "law": "velocity",
+      "gain": 20.0,
+      "lag_ms": 0.0,
+      "limit": 0.0,
+      "on": false,
+      "kind": "floor",
+      "mass": -1,
+      "hz": 15.915,
+      "absorber": false,
+      "ratio": 0.05,
+      "out": -1,
+      "speed": 1.0,
+      "tab": 2,
+      "predict": {
+        "prompt": "A machine on a mount over a vibrating floor, its passive damper raised from ζ = 0.1 to 0.5. What happens to the isolation at 5 times its natural frequency?",
+        "choices": [
+          "It stays the same",
+          "It gets better",
+          "It gets worse"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Above √2 f<sub>n</sub> the damper's force grows with the damping, so more of the floor's motion comes through.",
+          "Damping helps only near resonance. Above √2 f<sub>n</sub> the damper to the floor carries the floor's motion through, more of it the more damping.",
+          ""
+        ],
+        "order": [
+          2,
+          0,
+          1
+        ]
+      }
+    }
+  ],
+  "tips": {
+    "sensor": "<p>The mass whose motion is measured. Or click the diamond above a mass on the chain.</p>",
+    "actuator": "<p>The mass the actuator pushes on, against the ground. Or click the triangle under a mass.</p>",
+    "law": "<p>What's fed back: the sensor's velocity (u = −k<sub>v</sub>ẋ, a damper) or its displacement (u = −k<sub>p</sub>x, a spring).</p>",
+    "gain": "<p>The gain: u = −k<sub>v</sub>ẋ (k<sub>v</sub> in N·s/m, a damper's units) or −k<sub>p</sub>x (k<sub>p</sub> in N/m). It changes as the chain runs.</p>",
+    "lag": "<p>The time constant of each of two first-order lags in the loop (a sensor filter and the actuator). 0: ideal.</p>",
+    "limit": "<p>The most the actuator can push. Asked for more, it pushes this, and the loop is open until the force asked for comes back inside it. 0: no limit.</p>",
+    "on": "<p>The loop on or off as the chain runs. Off, the actuator pushes nothing.</p>",
+    "kind": "<p>What disturbs the chain: a tap (click a mass, or Tap), a sine force on a mass, or the floor shaking under the first spring.</p>",
+    "mass": "<p>Where the sine force acts, and where Tap strikes.</p>",
+    "hz": "<p>The sine's (or the floor's) frequency. Dwell to land a point on the Response tab.</p>",
+    "element": "<p>The mass, spring and damper the boxes below set. Click a mass's handle on the chain to pick it.</p>",
+    "element_m": "<p>The picked mass. It changes as the chain runs, keeping its momentum.</p>",
+    "element_k": "<p>The spring below the picked mass (between it and the one before, or the wall).</p>",
+    "element_c": "<p>The damper below the picked mass.</p>",
+    "out": "<p>The mass whose response the Response tab measures, and the trace shows.</p>",
+    "absorber": "<p>Hang a Den Hartog tuned mass damper on the actuator's mass, tuned to mode 1.</p>",
+    "ratio": "<p>The absorber's mass, as a share of mode 1's modal mass at the actuator's mass.</p>",
+    "whole": "<p>Draw the whole locus, the gain from 0 up, not just the gains you've set.</p>",
+    "chain": "<p>The chain running with its loop. The diamond above a mass is the sensor, the triangle under one the actuator: click another mass's to move it. The arrow is the actuator's push (red while it pushes its limit). Click a mass to tap it; drag a handle to change a mass, spring or damper as it runs.</p>",
+    "forces_plot": "<p>The forces on the actuator's mass now: its springs', its dampers', the absorber's, the sine's, and the actuator's push.</p>",
+    "trace_plot": "<p>The watched mass's displacement and the sensor's, and below them the actuator's push, the last seconds. A change is marked.</p>",
+    "damping_plot": "<p>Each tap's ring split into its poles: each pole's damping ratio at the gain it was tapped at (dots). Once one has landed, each mode's exact ζ against the gain (lines); a line that ends has turned overdamped.</p>",
+    "locus_plot": "<p>The closed loop's poles: open circles the chain's own, large dots at the gain set (drag one along its path to set the gain), small dots the gains you've set since the last change. Right of Re λ = 0 is unstable.</p>",
+    "response_plot": "<p>The response at the watched mass over the force (or over the floor's motion), measured by dwelling: a point each time the swing settles. The lines are the exact responses: no control, the loop, the absorber.</p>"
+  },
+  "problems": [
+    {
+      "key": "one-mass",
+      "title": "An active damper",
+      "hint": "See <a href=\"page:active_control_page#feedback\">Feedback</a>.",
+      "figure": ""
+    },
+    {
+      "key": "position",
+      "title": "Position feedback",
+      "hint": "See <a href=\"page:active_control_page#position\">Velocity or position?</a>.",
+      "figure": ""
+    },
+    {
+      "key": "modal-estimate",
+      "title": "A mode's added damping",
+      "hint": "See <a href=\"page:active_control_page#feedback\">Feedback</a>.",
+      "figure": ""
+    },
+    {
+      "key": "spillover",
+      "title": "Spillover",
+      "hint": "See <a href=\"page:active_control_page#collocation\">Collocation and spillover</a>.",
+      "figure": ""
+    },
+    {
+      "key": "den-hartog",
+      "title": "A TMD's damping",
+      "hint": "See <a href=\"page:active_control_page#tmd\">Active or passive?</a>.",
+      "figure": ""
+    },
+    {
+      "key": "skyhook",
+      "title": "Skyhook isolation",
+      "hint": "See <a href=\"page:active_control_page#skyhook\">Skyhook</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lag-phase",
+      "title": "Two lags' phase",
+      "hint": "See <a href=\"page:active_control_page#lag\">Lag</a>.",
+      "figure": ""
+    },
+    {
+      "key": "too-much-gain",
+      "title": "Predict: too much gain",
+      "hint": "See <a href=\"page:active_control_page#feedback\">Feedback</a>.",
+      "figure": ""
+    },
+    {
+      "key": "non-collocated",
+      "title": "Predict: sensor and actuator apart",
+      "hint": "See <a href=\"page:active_control_page#collocation\">Collocation and spillover</a>.",
+      "figure": ""
+    },
+    {
+      "key": "lagged",
+      "title": "Predict: a lagging loop",
+      "hint": "See <a href=\"page:active_control_page#lag\">Lag</a>.",
+      "figure": ""
+    },
+    {
+      "key": "passive-damping",
+      "title": "Predict: more passive damping",
+      "hint": "See <a href=\"page:active_control_page#skyhook\">Skyhook</a>.",
+      "figure": ""
+    },
+    {
+      "key": "gain-spec",
+      "title": "Spec: the gain",
+      "hint": "See <a href=\"page:active_control_page#feedback\">Feedback</a>.",
+      "figure": ""
+    }
+  ]
+}

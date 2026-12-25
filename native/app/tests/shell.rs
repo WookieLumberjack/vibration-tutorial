@@ -192,7 +192,12 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label("Block's x against Time");
     h.get_by_label("Next").click();
     h.run();
-    h.get_by_label_contains("Not ported yet");
+    h.get_by_label(vib_app::control_page::CHAIN_NAME);
+    h.get_by_label("Push u against Time (s)");
+    assert!(
+        h.query_by_label_contains("Not ported yet").is_none(),
+        "every page ported"
+    );
 }
 
 #[test]
@@ -299,9 +304,13 @@ fn pages_folds_the_course_list_away_and_back() {
 
 const FORCES_NAME_SHOCK: &str = vib_app::shock_page::FORCES_NAME;
 
-/// A page not ported yet: the Nonlinear and flow group's second, Fluid–structure interaction.
-fn unported() -> String {
-    data::course()[10].pages[0].attr.clone()
+/// A placeholder, as a page not ported would be (every page is now): the last page's place given one.
+fn unported(h: &mut Harness<'static, Shell>) -> String {
+    let info = data::course().last().unwrap().pages.last().unwrap().clone();
+    let attr = info.attr.clone();
+    h.state_mut()
+        .set_page(&attr, Box::new(vib_app::page::Unported { info }));
+    attr
 }
 
 #[test]
@@ -319,7 +328,8 @@ fn defaults_puts_the_page_back_and_a_placeholder_has_none() {
     h.get_by_label("Defaults").click();
     h.run();
     h.get_by_label("Start");
-    h.state_mut().show(&unported());
+    let placeholder = unported(&mut h);
+    h.state_mut().show(&placeholder);
     h.run();
     assert!(h.get_by_label("Defaults").accesskit_node().is_disabled());
 }
@@ -327,7 +337,8 @@ fn defaults_puts_the_page_back_and_a_placeholder_has_none() {
 #[test]
 fn the_run_bar_drives_a_pages_motion_and_a_placeholder_has_none() {
     let mut h = harness(None, quiet());
-    h.state_mut().show(&unported()); // no motion
+    let placeholder = unported(&mut h);
+    h.state_mut().show(&placeholder); // no motion
     h.run();
     assert!(h.get_by_label("Start").accesskit_node().is_disabled());
     assert!(h.get_by_label("Reset").accesskit_node().is_disabled());
