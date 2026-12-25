@@ -1997,3 +1997,57 @@ by pair.
   only.
 - Paused, the drawing kept the scale it had while running; the Python's pause scrubs to the end, which fits the scale
   at once (19.7 mm after the backbone trial's 6 s).
+
+## Fluid–structure (`fluid_page`)
+
+Compared with `scripts/parity.py` on 2026-12-25. It covered the opening and four Things to try (A cylinder in water,
+Close the gap, Sloshing in a tank, A tuned liquid damper), on all 4 tabs, in Light, and in Dark for the first two. Past
+the names listed below, the texts match: what runs, the readout's wording and numbers, the free body's sizes, the
+springs' and masses' labels, every tab's note, the legend. The cylinder in its flow, the tank's surface, the structure
+with its forces, the strip with each change marked, and every tab's landed points against the theory match pair by
+pair.
+
+### Controls
+
+| Python | egui | Status |
+|---|---|---|
+| What runs: Body (the cylinder, the tank held, the tank on a structure), its info; another body starts at rest on its tab | the same (`fluid_views::info`, `fluid_trials::body_tab`) | ported |
+| The cylinder: Density ρ<sub>s</sub>, Stiffness k, Damping c, Fluid, In a pipe, Pipe R<sub>o</sub>/R (in a pipe only), as it runs | the same (`FluidState::params`) | ported |
+| The tank: Length L, Depth d, Screens ζ<sub>d</sub>; the structure: Mass M, Frequency f<sub>s</sub>, Drive, Frequency f (driven only) | the same | ported |
+| The body plucked, the surface tapped, grips setting ρ<sub>s</sub>, k, c and M as it runs (M in kg on the grip, t in the box) | the same (`fluid_drawn::FluidView`) | ported |
+| Things to try: the combo, its note, ◂ ▸; predictions after play (2 s of run past a touch) | the same | ported |
+| Start, Reset (back to rest, the points kept); Speed, the clock; paused, the scrub | the same | ported |
+
+### Tabs
+
+| Python | egui | Status |
+|---|---|---|
+| Added mass: each ring's C<sub>a</sub> against the gap, and its frequency's fall against the density ratio, the theory on request; Show the theory, Clear points; the note | the same (`fluid_views::added_view`); the run looked at every 0.2 s by `fluid_trials::Lander`, the Python's `_measure` | ported |
+| Sloshing: each tap's slosh frequency against the depth, shallow, deep and exact on request | the same (`slosh_view`) | ported |
+| Damper: the structure's swing at each frequency held, now and before a change; bare, Den Hartog's and the tank's response on request | the same (`damper_view`) | ported |
+| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Defaults: the page as it opened (the cylinder in open water, at rest) | the same | ported |
+| Practice: fourteen problems | the same (`practice.rs`) | ported |
+
+### Known differences the check lists
+
+- **The run button's, clock's and trials combo's names, and the boxes'**, as on Duffing & Mathieu.
+- **The strip's name for a tank**: the Python names its plot once, when the page is built, so it stays "Displacement
+  x against Time" when the axis turns to the surface or the structure; the egui's name follows the axis. The axes
+  themselves match.
+- **The axes' subscripts**: the Python's rich text (C<sub>a</sub>, R<sub>o</sub>, k<sub>s</sub>) against Unicode's
+  (Cₐ, Rₒ, kₛ; ρs/ρf, as Unicode has no subscript f), as on the other ported pages. The plots' names match.
+- **The scale bar**: it eases toward its target 0.03 of the way at each draw, as the Python's does, and both begin
+  from the same scale (the egui fits once as it builds, as the Python's first draw does). The egui harness draws more
+  frames before its shot, so the bar sits nearer its target: 26.9 against 28.2 mm after the cylinder's 4 s, 26.4
+  against 61.9 mm in the narrow pipe. At rest, as on Duffing & Mathieu, each sizes an empty drawing its own way.
+- **A log axis's end ticks** (0.1 and 10,000 on the density ratio): egui labels them where pyqtgraph leaves them off.
+
+### Found by the check, fixed
+
+- The tab plots' names dropped their units (pyqtgraph keeps "(Hz)" in a label it doesn't prefix): named as the
+  Python's.
+- The form labels showed their `<sub>` tags, and then wrapped mid-word: rich text, on one line.
+- The body and its forces were squashed, the forces' rows overlapping: the side panels at the Python's widths.
+- The forces were grey: their energy colors, as the Python's.
+- Paused, the scale bar snapped to its target: the Python's snaps only on a scrub.
