@@ -13,10 +13,13 @@
 //!   Ctrl+1 … Ctrl+9 a group, F1 the page's notes.
 //! - The notes stay HTML (#689 item 14): `scripts/export_notes.py` writes them, `<attr>.html` a page, and Notes
 //!   opens the page's in the browser. Without them, Notes says how to export them.
+//! - Under `--timings` (`main.rs`), a `timing::Scenarios` drives the pages, and every frame's step, measure, draw
+//!   and paint go to its frame log.
 //!
 //! Working on it: every control needs a name a screen reader can read (`tests/shell.rs` checks through AccessKit).
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use eframe::egui::{self, Key, Modifiers};
 
@@ -29,6 +32,7 @@ use crate::look;
 use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
+use crate::timing::{self, Ask, Scenario, Scenarios};
 
 /// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`).
 const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it opened (Ctrl+R): its motion at rest, \
@@ -61,6 +65,8 @@ pub struct Shell {
     chain: ChainSystem,
     /// The course's rotor, the Rotor builder's, and its top speed (rpm): the pages that follow it share it.
     rotor: (Rotor, f64),
+    /// The timing scenarios driving the pages, and their frame log (`--timings`).
+    timing: Option<Scenarios>,
 }
 
 impl Shell {
@@ -107,6 +113,80 @@ impl Shell {
             opener,
             chain: ChainSystem::uniform(4, 1.0, 400.0, 2.0).expect("the default chain"),
             rotor: (builder_trials::opening_rotor(), builder_trials::opening().top_rpm),
+            timing: None,
+        }
+    }
+
+    /// Run `scenarios`, logging every frame, and close the window after the last.
+    pub fn time(&mut self, scenarios: Scenarios) {
+        self.timing = Some(scenarios);
+    }
+
+    /// Whether every timing scenario has run.
+    pub fn timed(&self) -> bool {
+        self.timing.as_ref().is_some_and(Scenarios::done)
+    }
+
+    /// Set up a timing scenario: its page shown, its trial picked (which may start it) and tab shown, its speed
+    /// set, and its run started. What can't be found is noted in the log, and the scenario runs as far as it got.
+    fn set_up(&mut self, s: &Scenario) -> Result<(), String> {
+        if !self.order.iter().any(|p| p.attr == s.page) {
+            return Err(format!("no page {}", s.page));
+        }
+        self.show(&s.page);
+        let page = self.page();
+        if let Some(trial) = &s.trial {
+            let i = timing::find(&page.trial_names(), trial).ok_or(format!("no trial {trial:?}"))?;
+            page.load_trial(i);
+        }
+        if let Some(tab) = &s.tab {
+            let i = timing::find(&page.tab_names(), tab).ok_or(format!("no tab {tab:?}"))?;
+            page.set_tab(i);
+        }
+        if let Some(speed) = s.speed
+            && !page.set_speed(speed)
+        {
+            return Err(format!("no speed {speed}×"));
+        }
+        if page.has_motion() && !page.running() {
+            page.set_running(true);
+        }
+        Ok(())
+    }
+
+    /// What the timing scenarios ask this frame.
+    fn timing_frame(&mut self, ctx: &egui::Context) {
+        let Some(ask) = self.timing.as_mut().map(Scenarios::ask) else {
+            return;
+        };
+        match ask {
+            Ask::Nothing => {}
+            Ask::SetUp(s) => {
+                if let Err(why) = self.set_up(&s)
+                    && let Some(t) = &mut self.timing
+                {
+                    t.log.note("info", &format!("failed {}: {why}", s.label));
+                }
+                let info = ctx.input(|i| {
+                    let v = i.viewport();
+                    let size = v.inner_rect.map(|r| r.size()).unwrap_or_default();
+                    let monitor = v.monitor_size.unwrap_or_default();
+                    format!(
+                        "window {:.0}×{:.0}; monitor {:.0}×{:.0} @{}x; theme {}",
+                        size.x, size.y, monitor.x, monitor.y, i.pixels_per_point, self.themes[self.theme].name
+                    )
+                });
+                if let Some(t) = &mut self.timing {
+                    t.log.note("info", &info);
+                }
+            }
+            Ask::Stop => {
+                let page = self.page();
+                if page.running() {
+                    page.set_running(false);
+                }
+            }
+            Ask::Close => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
         }
     }
 
@@ -526,8 +606,10 @@ impl Shell {
 }
 
 impl eframe::App for Shell {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let update_began = Instant::now();
         let ctx = ui.ctx().clone();
+        self.timing_frame(&ctx);
         if self.applied != Some(self.theme) {
             look::apply(&ctx, &self.themes[self.theme]);
             self.applied = Some(self.theme);
@@ -537,8 +619,12 @@ impl eframe::App for Shell {
         plots::frame_start(grey);
         self.keys_pressed(&ctx);
         let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
+        let step_began = Instant::now();
+        timing::record(self.timing.is_some());
         let page = self.page();
         page.frame(dt);
+        let frame_ms = step_began.elapsed().as_secs_f64() * 1e3;
+        let stepping_ms = timing::take_stepping();
         if page.running() {
             ctx.request_repaint();
         }
@@ -550,7 +636,12 @@ impl eframe::App for Shell {
                 .show(ui, |ui| self.course_list(ui));
         }
         let theme = self.themes[self.theme].clone();
-        egui::CentralPanel::default().show(ui, |ui| self.page().ui(ui, &theme));
+        let mut draw_ms = 0.0;
+        egui::CentralPanel::default().show(ui, |ui| {
+            let draw_began = Instant::now();
+            self.page().ui(ui, &theme);
+            draw_ms = draw_began.elapsed().as_secs_f64() * 1e3;
+        });
         if let Some(key) = self.page().take_solved() {
             let attr = self.current().attr.clone();
             self.practice.mark_solved(&attr, &key); // a challenge met on the page counts, as in the Practice window
@@ -562,6 +653,22 @@ impl eframe::App for Shell {
         self.take_rotor();
         if let Some(attr) = self.page().take_link() {
             self.show(attr);
+        }
+        if self.timing.is_some() {
+            let clock = self.page().sim_clock();
+            let last_cpu_ms = frame.info().cpu_usage.map(|s| f64::from(s) * 1e3);
+            if let Some(t) = &mut self.timing {
+                t.log.frame(timing::Frame {
+                    page: self.order[self.current].attr.clone(),
+                    frame_ms,
+                    stepping_ms,
+                    draw_ms,
+                    update_ms: update_began.elapsed().as_secs_f64() * 1e3,
+                    last_cpu_ms,
+                    clock,
+                });
+            }
+            ctx.request_repaint(); // every frame, as the display allows, while the scenarios run
         }
     }
 }

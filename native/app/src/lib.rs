@@ -78,6 +78,7 @@ pub mod state_page;
 pub mod table_drawn;
 pub mod tables;
 pub mod test_page;
+pub mod timing;
 pub mod torsional_drawn;
 pub mod torsional_page;
 pub mod trials;

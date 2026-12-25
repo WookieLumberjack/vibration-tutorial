@@ -1,10 +1,61 @@
 //! The egui app, natively: `cargo run --release -p vib-app` (in `native/`). The notes open from the folder
 //! `VIB_NOTES` names, or `notes/` beside the executable: `uv run python scripts/export_notes.py <folder>` writes
 //! them.
+//!
+//! `--timings <scenarios.json> --frames <frames.csv>` runs the timing scenarios and logs every frame (`timing`;
+//! `scripts/egui_timings.py` passes these), with `--seconds <s>` of frames counted each (8), `--settle <s>` before
+//! (1), `--size <W>x<H>` (1440x900, as the Python's) and `--theme <name>` (Light).
 
 use std::path::PathBuf;
 
+use vib_app::timing::{self, FrameLog, Scenarios};
 use vib_app::{look, shell::Shell};
+
+/// What the command line asks: the timing run, if any.
+struct Timing {
+    scenarios: PathBuf,
+    frames: PathBuf,
+    seconds: f64,
+    settle: f64,
+    size: [f32; 2],
+    theme: String,
+}
+
+fn timing_args() -> Result<Option<Timing>, String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() {
+        return Ok(None);
+    }
+    let mut t = Timing {
+        scenarios: PathBuf::new(),
+        frames: PathBuf::from("frames.csv"),
+        seconds: 8.0,
+        settle: timing::SETTLE_S,
+        size: [1440.0, 900.0],
+        theme: "Light".into(),
+    };
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        let value = it.next().ok_or(format!("{flag} needs a value"))?;
+        let number = |v: &str| v.parse::<f64>().map_err(|e| format!("{flag} {v}: {e}"));
+        match flag.as_str() {
+            "--timings" => t.scenarios = PathBuf::from(value),
+            "--frames" => t.frames = PathBuf::from(value),
+            "--seconds" => t.seconds = number(value)?,
+            "--settle" => t.settle = number(value)?,
+            "--theme" => t.theme = value.clone(),
+            "--size" => {
+                let (w, h) = value.split_once('x').ok_or(format!("--size {value}: not WxH"))?;
+                t.size = [number(w)? as f32, number(h)? as f32];
+            }
+            _ => return Err(format!("unknown argument {flag}")),
+        }
+    }
+    if t.scenarios.as_os_str().is_empty() {
+        return Err("--timings <scenarios.json> is needed".into());
+    }
+    Ok(Some(t))
+}
 
 fn notes_folder() -> Option<PathBuf> {
     let folder = std::env::var_os("VIB_NOTES").map(PathBuf::from).or_else(|| {
@@ -15,21 +66,48 @@ fn notes_folder() -> Option<PathBuf> {
 }
 
 fn main() -> eframe::Result {
+    let timing = match timing_args() {
+        Ok(t) => t,
+        Err(why) => {
+            eprintln!("vib-tutorial-egui: {why}");
+            std::process::exit(2);
+        }
+    };
+    let run = match &timing {
+        Some(t) => {
+            let list = timing::read_scenarios(&t.scenarios).unwrap_or_else(|why| {
+                eprintln!("vib-tutorial-egui: {why}");
+                std::process::exit(2);
+            });
+            let log = FrameLog::create(&t.frames).unwrap_or_else(|why| {
+                eprintln!("vib-tutorial-egui: {}: {why}", t.frames.display());
+                std::process::exit(2);
+            });
+            Some((Scenarios::new(list, t.seconds, t.settle, log), t.theme.clone()))
+        }
+        None => None,
+    };
+    let size = timing.as_ref().map_or([1280.0, 800.0], |t| t.size);
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("Vibration tutorial")
-            .with_inner_size([1280.0, 800.0]),
+            .with_inner_size(size),
         ..Default::default()
     };
     eframe::run_native(
         "Vibration tutorial",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             look::install_fonts(&cc.egui_ctx);
             let open: vib_app::shell::Opener = Box::new(|url| {
                 let _ = webbrowser::open(url);
             });
-            Ok(Box::new(Shell::new(notes_folder(), open)))
+            let mut shell = Shell::new(notes_folder(), open);
+            if let Some((scenarios, theme)) = run {
+                shell.set_theme(&theme);
+                shell.time(scenarios);
+            }
+            Ok(Box::new(shell))
         }),
     )
 }

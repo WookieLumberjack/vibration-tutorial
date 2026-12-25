@@ -107,6 +107,17 @@ pub trait Page {
         None
     }
 
+    /// The page's simulated time (s) and the speed it's asked to run at (× real time), for the timing log
+    /// (`timing`): how fast it ran against what was asked. None for a page without a clock.
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        None
+    }
+
+    /// Run at `speed` × real time, if the page has that speed (a timing scenario's): whether it does.
+    fn set_speed(&mut self, _speed: f64) -> bool {
+        false
+    }
+
     /// A frame's step: on by `dt` s of real time, if it's running.
     fn frame(&mut self, _dt: f64) {}
 
