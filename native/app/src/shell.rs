@@ -603,7 +603,8 @@ impl Shell {
     /// The URL of page `attr`'s notes at section `anchor` (none if empty), percent-encoded (`notes_link`).
     fn notes_url_at(&self, attr: &str, anchor: &str) -> Option<String> {
         let path = self.notes.as_ref()?.join(format!("{attr}.html"));
-        path.is_file().then(|| notes_link::file_url(&path, anchor))?
+        let url = path.is_file().then(|| notes_link::file_url(&path, anchor))??;
+        Some(notes_link::with_theme(&url, &self.themes[self.theme].name)) // the notes in the app's theme
     }
 
     fn open_notes(&mut self) {

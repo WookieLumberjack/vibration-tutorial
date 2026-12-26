@@ -18,7 +18,9 @@ from vib_tutorial.course import notes_export, style
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out", type=Path, help="the folder to write the notes to")
-    parser.add_argument("--theme", default="Light", choices=sorted(style.THEMES))
+    parser.add_argument(
+        "--theme", default="Light", choices=sorted(style.THEMES), help="the theme a page shows when nothing picks one"
+    )
     parser.add_argument(
         "--equations",
         default="katex",
