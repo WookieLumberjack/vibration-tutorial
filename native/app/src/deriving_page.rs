@@ -48,6 +48,10 @@ use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Run, TrialBox};
 
+/// How far P slides the block (m), or turns the bobs: 10°.
+const PLUCK_M: f64 = 0.02;
+const PLUCK_RAD: f64 = 10.0 * std::f64::consts::PI / 180.0;
+
 pub(crate) const DATA: &str = include_str!("../../data/deriving_page.json");
 pub const TABS: [&str; 4] = ["Equations", "Two ways", "Energy", "Theory"];
 pub use crate::sdof_page::SPEEDS; // the Python's `live_parts.SPEEDS`, shared
@@ -1308,6 +1312,24 @@ impl Page for DerivingPage {
     fn defaults(&mut self) {
         self.apply_trial(&DerivingTrial::default());
         self.trial_box.unpick();
+    }
+
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The block slid 20 mm, its disc rolled with it; or the upper bob turned 10°, the lower hanging from it.
+    fn pluck_hold(&mut self) {
+        let pull = if self.is_disc() {
+            Did::Pulled(PLUCK_M, 0.0)
+        } else {
+            Did::Turned(PLUCK_RAD, PLUCK_RAD)
+        };
+        self.hand(vec![Did::Grabbed, pull]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![Did::LetGo]);
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {

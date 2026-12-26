@@ -14,6 +14,10 @@
       "what": "the page's controls back as it opened (Defaults)"
     },
     {
+      "keys": "P",
+      "what": "hold to pull the page's body out and hold it there, let go to pluck it (the egui app)"
+    },
+    {
       "keys": "H / Shift+H",
       "what": "hold the curves on the plots showing, in gray, to compare a change against / clear them"
     },

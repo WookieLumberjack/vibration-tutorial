@@ -29,6 +29,23 @@ pub trait Page {
     /// Back to t = 0 at rest, stopped.
     fn reset(&mut self) {}
 
+    /// Whether P plucks the page's body: pulled out and held while P is down (`pluck_hold`), let go when it comes up
+    /// (`pluck_release`), as the body's drag grip does.
+    fn can_pluck(&self) -> bool {
+        false
+    }
+
+    /// P down: the body pulled out to its pluck and held still there.
+    fn pluck_hold(&mut self) {}
+
+    /// P up: the body let go, its motion carrying on by the physics (and running, as a pluck by hand sets it).
+    fn pluck_release(&mut self) {}
+
+    /// What P says on a page it doesn't pluck: what does move it.
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck on this page: Space starts it.".into()
+    }
+
     /// What the run bar's Start runs, where that isn't plain from the page ("Build H"); "" for its motion.
     fn motion_label(&self) -> &str {
         ""

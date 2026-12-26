@@ -48,6 +48,9 @@ use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
 
+/// How far P lifts the machine on its mounts (m).
+const PLUCK_M: f64 = 0.005;
+
 pub(crate) const DATA: &str = include_str!("../../data/isolation_page.json");
 pub const TABS: [&str; 4] = ["Transmissibility", "Floor force", "Design chart", "Theory"];
 pub use crate::sdof_page::SPEEDS;
@@ -1268,6 +1271,18 @@ impl Page for IsolationPage {
         self.state.tab = tab;
         self.trial_box.unpick();
         self.challenge.clear();
+    }
+
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    fn pluck_hold(&mut self) {
+        self.hand(vec![Did::Grabbed, Did::Pulled(PLUCK_M)]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![Did::LetGo]);
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {

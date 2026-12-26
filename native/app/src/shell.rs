@@ -15,6 +15,9 @@
 //!   opens the page's in the browser. Without them, Notes says how to export them.
 //! - A page's first show (ever) puts up a strip over it (`first_visit`): what it builds on, its first goal with
 //!   Try it, F1 for the notes; it goes when closed, or when the reader moves on.
+//! - P (`pluck_key`) pulls the page's body out while it's down and lets go when it comes up, as the body's drag
+//!   grip does (`Page::can_pluck`); on a page with nothing to pluck it says what moves it. A page at rest ends the
+//!   run bar on a muted note of how to set it going (`run_bar_note`).
 //! - A page whose goals are all met (each one's trial tried and its problem solved) is ticked in the course list.
 //! - The theme, the pages seen, the trials tried and the problems solved are kept between runs (`settings`, `with_settings`): saved
 //!   when one changes, not every frame.
@@ -45,6 +48,9 @@ use crate::timing::{self, Ask, Scenario, Scenarios};
 const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it opened (Ctrl+R): its motion at rest, \
                             waiting for Start. A page that shows the chain puts back the chain it opened with too, on \
                             every page.";
+
+/// How long P's note shows, on a page it doesn't pluck (s).
+const NOTE_SECONDS: f64 = 4.0;
 
 /// What opens a URL: the browser, or a test's recorder.
 pub type Opener = Box<dyn FnMut(&str)>;
@@ -88,6 +94,10 @@ pub struct Shell {
     kept: (usize, usize, usize, usize),
     /// The page whose first-visit strip shows, until it's closed or the reader moves on.
     strip: Option<usize>,
+    /// Whether P is down, holding the page's body pulled out.
+    plucking: bool,
+    /// A note in the run bar until a time (egui's clock, s): what P does on a page it doesn't pluck.
+    note: Option<(String, f64)>,
 }
 
 impl Shell {
@@ -143,6 +153,8 @@ impl Shell {
             restored: vec![false; n_pages],
             kept: (0, 0, 0, 0),
             strip: None,
+            plucking: false,
+            note: None,
         }
     }
 
@@ -253,6 +265,11 @@ impl Shell {
     }
 
     fn go(&mut self, i: usize) {
+        if self.plucking {
+            self.page().pluck_release(); // let go of the page being left
+            self.plucking = false;
+        }
+        self.note = None; // it was about the page left
         self.current = i;
         self.last_in_group[self.group_of[i]] = i;
         let attr = self.order[i].attr.clone();
@@ -629,6 +646,7 @@ impl Shell {
         if hold {
             plots::hold_next(ctx);
         }
+        self.pluck_key(ctx);
         if unhold {
             plots::clear_held(ctx);
         }
@@ -660,6 +678,62 @@ impl Shell {
         if practice {
             self.toggle_practice();
         }
+    }
+
+    /// P down pulls the page's body out and holds it; P up lets go. On a page with nothing to pluck, a note says what
+    /// moves it. P is a text box's while one has the focus, but letting go always lets go.
+    fn pluck_key(&mut self, ctx: &egui::Context) {
+        let (down, up, plain, now) = ctx.input(|i| {
+            (
+                i.key_pressed(Key::P),
+                i.key_released(Key::P),
+                i.modifiers.is_none(),
+                i.time,
+            )
+        });
+        if down && plain && !self.plucking && !ctx.egui_wants_keyboard_input() {
+            let page = self.page();
+            if page.can_pluck() {
+                page.pluck_hold();
+                self.plucking = true;
+            } else {
+                let text = if page.has_motion() {
+                    page.no_pluck()
+                } else {
+                    "Nothing moves on this page.".into()
+                };
+                self.note = Some((text, now + NOTE_SECONDS));
+            }
+            ctx.request_repaint();
+        }
+        if up && self.plucking {
+            self.page().pluck_release();
+            self.plucking = false;
+            ctx.request_repaint();
+        }
+    }
+
+    /// Whether P is holding the page's body.
+    pub fn plucking(&self) -> bool {
+        self.plucking
+    }
+
+    /// The note the run bar ends on: P's on a page it doesn't pluck, for a few seconds; else, a page at rest, how to
+    /// set it going.
+    pub fn run_bar_note(&self, now: f64) -> Option<String> {
+        if let Some((text, until)) = &self.note
+            && now < *until
+        {
+            return Some(text.clone());
+        }
+        let page = self.pages[self.current].as_deref()?;
+        (page.has_motion() && !page.running() && !page.started() && !self.plucking).then(|| {
+            if page.can_pluck() {
+                "At rest: Space starts it, P plucks it.".to_string()
+            } else {
+                "At rest: Space starts it.".to_string()
+            }
+        })
     }
 
     fn run_bar(&mut self, ui: &mut egui::Ui) {
@@ -775,6 +849,19 @@ impl Shell {
             {
                 self.practice.open = !open;
                 self.toggle_practice();
+            }
+            let now = ui.input(|i| i.time);
+            if let Some(text) = self.run_bar_note(now) {
+                ui.separator();
+                ui.weak(text);
+            }
+            if let Some((_, until)) = &self.note {
+                if now < *until {
+                    ui.ctx()
+                        .request_repaint_after(std::time::Duration::from_secs_f64(until - now));
+                } else {
+                    self.note = None;
+                }
             }
         });
     }
