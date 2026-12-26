@@ -147,7 +147,10 @@ fn the_hint_opens_the_notes_at_its_section() {
     );
     h.get_by_label("Read it in the notes").click();
     h.run();
-    let want = format!("file://{}#free-vibration", folder.join("sdof_page.html").display());
+    let want = format!(
+        "file://{}?theme=light#free-vibration",
+        folder.join("sdof_page.html").display()
+    );
     assert_eq!(*opened.borrow(), vec![want]);
     std::fs::remove_dir_all(&folder).unwrap();
 }

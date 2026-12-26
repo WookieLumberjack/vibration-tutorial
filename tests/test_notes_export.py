@@ -29,10 +29,38 @@ def test_a_page_exports_with_its_equations_figures_and_links(tmp_path):
     assert all(f'href="{p}.html"' in index for p in pages)
 
 
-def test_dark_notes_draw_light_on_dark(tmp_path):
-    notes_export.export(tmp_path, "Dark", ["glossary"])
-    page = (tmp_path / "glossary.html").read_text(encoding="utf-8")
-    assert "background: #" in page and "color: #e4e6e9" in page
+def test_one_stylesheet_paints_every_theme_and_the_figures_take_its_colors(tmp_path):
+    """#915: the pages share notes.css, every theme's colors in it as CSS variables (Light unless the system is dark,
+    or `?theme=` picks one, through notes.js), and the figures paint with them, no color of their own baked in."""
+    from vib_tutorial.course import style
+
+    notes_export.export(tmp_path, "Light", ["isolation_page"])
+    page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
+    head = page.split("<body>")[0]
+    assert '<link rel="stylesheet" href="notes.css">' in head and '<script src="notes.js"></script>' in head
+    assert "<style" not in page and "STIX Two Text'; white-space" not in page, "nothing styled page by page"
+    figs = re.findall(r'<span class="fig">(<svg.*?</svg>)</span>', page, re.S)
+    assert len(figs) >= 2 and all("var(--" in f for f in figs)
+    assert not any(re.search(r"(?:fill|stroke)=['\"]#", f) for f in figs), "the figures' colors are the theme's"
+    css = (tmp_path / "notes.css").read_text(encoding="utf-8")
+    light, dark = style.THEMES["Light"], style.THEMES["Dark"]
+    assert css.index(f"--force: {light.force}") < css.index("prefers-color-scheme: dark")
+    for name, theme in style.THEMES.items():
+        block = css.split(f':root[data-theme="{notes_export.slug(name)}"]')[1].split("}")[0]
+        assert f"--page-text: {theme.text or theme.foreground};" in block and f"--mass-0: {theme.mass[0]}" in block
+    assert f"--page-text: {dark.text};" in css.split("prefers-color-scheme: dark")[1].split("}")[0]
+    script = (tmp_path / "notes.js").read_text(encoding="utf-8")
+    assert 'get("theme")' in script and "data-theme" in script and "localStorage" in script
+
+
+def test_a_figure_drawn_in_the_probe_names_every_role_it_used():
+    """`themed` turns each probe color into its role's variable, fill and stroke both, on one style attribute."""
+    probe, roles = notes_export._probe()
+    force, faint = probe.force, probe.faint
+    svg = f"<svg><line x1='0' stroke='{force}' fill='{faint}'/><text fill='#123456'>x</text></svg>"
+    assert notes_export.themed(svg, roles) == (
+        "<svg><line x1='0' style=\"stroke:var(--force);fill:var(--faint)\"/><text fill='#123456'>x</text></svg>"
+    )
 
 
 def test_the_export_draws_without_qt(tmp_path):
@@ -85,7 +113,8 @@ def test_katex_notes_carry_their_latex_and_load_the_katex_beside_them(tmp_path):
     assert "removeAttribute(&#x27;aria-label&#x27;)" in page, "the stand-in name goes once MathML is there"
     fonts = re.findall(r"url\((fonts/[^)]+\.woff2)\)", (tmp_path / "katex" / "katex.min.css").read_text())
     assert len(fonts) == 20 and all((tmp_path / "katex" / f).exists() for f in fonts), "every woff2 it names"
-    assert ".eq > svg" in page and ".eq svg" not in page, "the SVG equations' sizing leaves KaTeX's radicals be"
+    css = (tmp_path / "notes.css").read_text(encoding="utf-8")
+    assert ".eq > svg" in css and ".eq svg" not in css, "the SVG equations' sizing leaves KaTeX's radicals be"
     glossary = (tmp_path / "glossary.html").read_text(encoding="utf-8")
     assert "katex.min.js" not in glossary, "a page with no equations loads no KaTeX"
     try:
@@ -101,6 +130,7 @@ def test_svg_equations_are_still_there_to_choose(tmp_path):
     notes_export.export(tmp_path, "Light", ["isolation_page"], equations="svg")
     page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
     assert page.count('<span class="eq" role="img" aria-label="') > 5 and "katex" not in page
+    assert "fill='currentColor'" in page or 'fill="currentColor"' in page, "in the text's color, whatever the theme"
     assert not (tmp_path / "katex").exists()
 
 

@@ -3,6 +3,7 @@
 //! - `file_url` builds the URL with `url::Url::from_file_path`, so a path with a space or an accent is
 //!   percent-encoded and a Windows path is `file:///C:/…`; `dunce::simplified` first drops the `\\?\` a
 //!   canonicalized Windows path starts with (`main.rs` canonicalizes the folder with `dunce` too).
+//! - `with_theme` adds `?theme=<the app's theme>`, so the notes open in the theme the app shows (#915).
 //! - Some ways of handing a browser a `file://` URL drop its `#section` (or `?query`) on the way, landing the
 //!   reader at the top of the page. So `open` hands the browser no fragment at all: a URL with one goes through a
 //!   small page written to the temp folder (`redirect_page`), which moves to the URL itself, fragment and all.
@@ -19,6 +20,17 @@ pub fn file_url(path: &Path, anchor: &str) -> Option<String> {
         url.set_fragment(Some(anchor));
     }
     Some(url.into())
+}
+
+/// `url` asking the notes to show `theme` (the app's, by name): `?theme=<slug>`, "Light" as light, which the notes'
+/// `notes.js` reads (`course/notes_export.py`). The fragment stays.
+pub fn with_theme(url: &str, theme: &str) -> String {
+    let Ok(mut parsed) = url::Url::parse(url) else {
+        return url.to_owned();
+    };
+    let slug = theme.to_lowercase().replace(' ', "-");
+    parsed.query_pairs_mut().clear().append_pair("theme", &slug);
+    parsed.into()
 }
 
 /// A page that moves straight to `url` (a meta refresh, and a script for a browser that blocks it), with a link
@@ -70,6 +82,13 @@ mod tests {
     fn a_verbatim_windows_path_loses_its_prefix() {
         let url = file_url(Path::new(r"\\?\C:\Program Files\vib\notes\sdof_page.html"), "a").unwrap();
         assert_eq!(url, "file:///C:/Program%20Files/vib/notes/sdof_page.html#a");
+    }
+
+    #[test]
+    fn the_theme_rides_as_a_query_before_the_fragment() {
+        let url = with_theme("file:///n/p.html#free-vibration", "Solarized");
+        assert_eq!(url, "file:///n/p.html?theme=solarized#free-vibration");
+        assert_eq!(with_theme("file:///n/p.html", "Light"), "file:///n/p.html?theme=light");
     }
 
     #[test]
