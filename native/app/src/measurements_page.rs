@@ -2535,6 +2535,10 @@ impl Page for MeasurementsPage {
         self.trial_box.unpick();
     }
 
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck: Space starts the run.".into()
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

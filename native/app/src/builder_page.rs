@@ -2223,6 +2223,10 @@ impl Page for BuilderPage {
         self.challenge.take_solved()
     }
 
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck: pull a node with the Hand tool. Space starts the run.".into()
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

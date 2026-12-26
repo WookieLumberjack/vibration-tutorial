@@ -253,3 +253,17 @@ fn defaults_puts_the_page_back() {
     assert_eq!(page.state.preset, page.trials[0].preset);
     assert_eq!(page.practice().system(), page.trials[0].system());
 }
+
+#[test]
+fn a_run_shorter_than_the_rotors_step_comes_back() {
+    // the rotor steps on its own grid: a slice under one of its steps used to loop for ever (found by P's test)
+    use vib_app::page::Page;
+    let mut p = vib_app::bearings_page::BearingsPage::new();
+    p.set_running(true);
+    p.step(0.02);
+    let before = p.sim_clock().unwrap().0;
+    p.run_for(0.002);
+    p.push(0.02, 0.0);
+    p.run_for(0.002);
+    assert!(p.sim_clock().unwrap().0 > before, "it ran on");
+}

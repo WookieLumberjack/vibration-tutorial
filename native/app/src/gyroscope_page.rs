@@ -1131,6 +1131,10 @@ impl Page for GyroscopePage {
         self.trial_box.unpick();
     }
 
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck: drag the top to push it. Space starts it.".into()
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

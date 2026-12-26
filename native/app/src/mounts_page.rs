@@ -1246,6 +1246,19 @@ impl Page for MountsPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The box lifted, as a hand lifts it.
+    fn pluck_hold(&mut self) {
+        self.hand(vec![MountDid::Grabbed, MountDid::Pulled([0.0, 0.0, 0.1])]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![MountDid::LetGo]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

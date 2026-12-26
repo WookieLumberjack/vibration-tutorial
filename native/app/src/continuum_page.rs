@@ -1613,6 +1613,27 @@ impl Page for ContinuumPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// Held at 0.4 of the length (of each side, on a plate), off the middle so more than one mode rings, by the pluck the drawing starts at.
+    fn pluck_hold(&mut self) {
+        let s = &self.state;
+        let at = if s.plate() {
+            At::Point(0.4 * s.length, 0.4 * s.side)
+        } else {
+            At::Along(0.4)
+        };
+        let size = view::start_size(&self.state);
+        self.grab(at);
+        self.pull(size);
+    }
+
+    fn pluck_release(&mut self) {
+        self.let_go();
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

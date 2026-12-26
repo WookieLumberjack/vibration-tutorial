@@ -1142,6 +1142,20 @@ impl Page for JeffcottPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The disk pushed aside by a hand, held while P is down.
+    fn pluck_hold(&mut self) {
+        self.hand(vec![RotorDid::Pushed(0.2, 0.0)]);
+        self.running = true; // a push shows only while it runs
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![RotorDid::LetGo]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

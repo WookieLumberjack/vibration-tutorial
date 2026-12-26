@@ -1116,6 +1116,21 @@ impl Page for SelfPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The body pulled one of its swings' scale off rest: a tap to set it going.
+    fn pluck_hold(&mut self) {
+        self.hand(vec![SelfDid::Grabbed]);
+        let offset = self.live.params.scale();
+        self.hand(vec![SelfDid::Pulled(offset)]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![SelfDid::LetGo]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

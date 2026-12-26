@@ -109,10 +109,33 @@ fn every_page_that_plucks_swings_when_let_go() {
         plucked += 1;
         assert!(made.has_motion(), "{}: a pluck needs motion", info.attr);
         made.pluck_hold();
-        assert!(!made.running(), "{}: held still while P is down", info.attr);
+        // held still, or (a rotor, pushed by a hand's force) running so the push shows
+        assert_eq!(
+            made.running(),
+            PUSHED.contains(&info.attr.as_str()),
+            "{}: while P is down",
+            info.attr
+        );
+        made.step(0.2);
         made.pluck_release();
         assert!(made.running(), "{}: let go, it runs", info.attr);
         made.step(0.2);
     }
-    assert!(plucked >= 6, "{plucked} pages pluck");
+    assert_eq!(plucked, 18, "the pages P plucks");
+}
+
+/// The pages whose hand is a force, not a place: P pushes while it's down, the run going so the push shows.
+const PUSHED: [&str; 3] = ["rotor_page", "stability_page", "bearings_page"];
+
+#[test]
+fn every_page_p_doesnt_pluck_says_what_does_move_it() {
+    let h = harness();
+    let default = "Nothing to pluck on this page: Space starts it.";
+    for info in h.state().order() {
+        let made = page::make(info);
+        if made.has_motion() && !made.can_pluck() {
+            assert_ne!(made.no_pluck(), default, "{}: its own words", info.attr);
+            assert!(made.no_pluck().contains("Space"), "{}: what Space does", info.attr);
+        }
+    }
 }

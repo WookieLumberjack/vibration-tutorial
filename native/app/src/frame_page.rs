@@ -2441,6 +2441,25 @@ impl Page for FramePage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The picked node (the last if none is) pulled 0.05 m in the drawing, up.
+    fn pluck_hold(&mut self) {
+        let n = self.state.frame.nodes.len();
+        let node = match self.selection {
+            Some(Sel::Node(i)) if i < n => i,
+            _ => n.saturating_sub(1),
+        };
+        self.grabbed();
+        self.pulled_by(node, 0.0, 0.05);
+    }
+
+    fn pluck_release(&mut self) {
+        self.released();
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

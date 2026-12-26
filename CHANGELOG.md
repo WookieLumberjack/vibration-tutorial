@@ -7,10 +7,11 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
-- The egui app's P key plucks a page's body: hold P and it's pulled out and held, let go and it swings (the Single
-  oscillator, Pendulums, Vibration isolation, Forcing, Deriving the equations and Coordinates & bases so far); on
-  a page with nothing to pluck, P says what moves it. A page at rest ends the run bar on a muted note of how to
-  set it going.
+- Bearings: a run asked for less than one of the rotor's steps no longer loops for ever (the timing runs and tests
+  could hang there).
+- The egui app's P key plucks a page's body: hold P and it's pulled out and held, let go and it swings (18 pages; on
+  Jeffcott, Rotor stability and Bearings it's a hand's push, held while P is down); on a page with nothing to
+  pluck, P says what does move it. A page at rest ends the run bar on a muted note of how to set it going.
 - The egui app keeps the Things to try you've tried between runs, and ticks a page in the course list (✓) once
   every goal on it is met: each goal's trial tried and its problem solved, as the Python app ticks its goals.
 - The egui app opens a page you haven't seen before with a strip over it: the pages it builds on (each a link),

@@ -1070,6 +1070,19 @@ impl Page for FluidPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The body pulled 20 mm (the cylinder, or the structure under the tank).
+    fn pluck_hold(&mut self) {
+        self.hand(vec![FluidDid::Grabbed(Hold::Body), FluidDid::Pulled(0.02)]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![FluidDid::LetGo]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }
