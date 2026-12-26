@@ -22,6 +22,12 @@ variables) and `notes.js` (`SCRIPT`), which picks the theme before the page pain
 passes its own, `notes_link.rs`), else the one chosen last, else the system's light or dark, and carries it on in
 the pages' links.
 
+A page is laid out for reading in a browser (#915): the course down the side (`_sidebar`, this page marked, folded on a
+narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
+(`_headings`: each heading's `<a name>` its `id`, so the app's deep links still land, and its levels under the
+`<h1>`), previous and next (`_pager`, in place of the notes' own Next line), and its figures `FIG_SCALE` times the
+size they're drawn for Qt's pane.
+
 None of that needs Qt: `maths`, `figures` and `style` are Qt-free, and a figure's labels are measured from
 `font_metrics`' tables. A page's notes still come from its module, which for a page not yet rebuilt is a Qt
 widget's (see `notes_pages`), so exporting those loads Qt's libraries without using them. `scripts/export_notes.py`
@@ -183,16 +189,135 @@ def standalone(name: str, html: str, equations: str = "katex") -> str:
             svg = draw()
         finally:
             style.set_theme(before)
-        return f'<span class="fig">{themed(svg, roles)}</span>'
+        return f'<span class="fig">{_scaled(themed(svg, roles))}</span>'
 
     body = EQ_IMG.sub(equation, html)
     body = FIG_IMG.sub(figure, body)
+    body = NEXT_LINE.sub("", body)  # the pager says it
     body = PAGE_LINK.sub(lambda m: f'href="{file_name(m.group(1))}{m.group(2) or ""}"', body)
     body = ACTION_LINK.sub(r"\1", GOAL_ACTIONS.sub("", body))
     body = body.replace(INLINE_MATH_STYLE, "")  # the stylesheet's .m
-    title = "Glossary of symbols" if name == GLOSSARY else links.title(name)
-    nav = f'<p class="nav"><a href="index.html">Contents</a></p>\n{body}'
-    return _document(title, nav, katex=equations == "katex" and 'data-tex="' in body)
+    title = "Glossary of symbols" if name == GLOSSARY else page_title(name)
+    body, toc = _headings(body, title)
+    body = BEFORE.sub(_chips, body, count=1)
+    head = f"<h1>{html_lib.escape(title)}</h1>\n{toc}"
+    main = f"{head}\n{body}\n{_pager(name)}"
+    return _document(title, main, katex=equations == "katex" and 'data-tex="' in body, sidebar=_sidebar(name))
+
+
+HEADING = re.compile(r'<h([2-6])>(?:<a name="([^"]+)"></a>)?(.*?)</h\1>', re.S)
+ANCHOR = re.compile(r'<a name="([^"]+)"></a>')
+TAGS = re.compile(r"<[^>]+>")
+# The sections every page's notes share (`links`' markup writes them as <h3>): the top level, whatever the page's own
+# sections are (the rotor pages' are <h2> parts).
+TOP_LEVEL = {"goals", "try-it", "takeaways", "notation", "further-reading"}
+FIG_SCALE = 1.4  # a figure is drawn ~360 px wide for Qt's notes pane; a browser's column has the room
+
+
+def page_title(page: str) -> str:
+    """A page's title as the reader sees it (`links.COURSE` doubles an "&" for Qt's labels)."""
+    return links.title(page).replace("&&", "&")
+
+
+def _text(fragment: str) -> str:
+    return html_lib.unescape(TAGS.sub("", fragment)).strip()
+
+
+def _headings(body: str, title: str) -> tuple[str, str]:
+    """`body` with its headings under the page's `<h1>` (a page's top level becomes `<h2>`: most pages' sections are
+    `<h3>`, the rotor pages' parts `<h2>` under an `<h2>` title, which goes; the shared sections, `TOP_LEVEL`, are
+    always `<h2>`) and each one's `<a name>` its `id` (one
+    made from its words when it has none), the other `<a name>`s `id`s too; and the table of contents of its top level."""
+    named = next((m for m in HEADING.finditer(body) if m.group(1) == "2" and _text(m.group(3)) == title), None)
+    if named:
+        body = body[: named.start()] + body[named.end() :].lstrip("\n")
+    levels = [int(m.group(1)) for m in HEADING.finditer(body) if m.group(2) not in TOP_LEVEL]
+    shift = min(levels, default=2) - 2
+    taken = set(ANCHOR.findall(body))
+    entries: list[str] = []
+
+    def heading(m: re.Match[str]) -> str:
+        level, anchor, inner = int(m.group(1)) - shift, m.group(2), m.group(3)
+        if anchor in TOP_LEVEL:
+            level = 2
+        if not anchor:
+            stem = re.sub(r"[^a-z0-9]+", "-", _text(inner).lower()).strip("-") or "section"
+            anchor, n = stem, 2
+            while anchor in taken:
+                anchor, n = f"{stem}-{n}", n + 1
+            taken.add(anchor)
+        if level == 2:
+            entries.append(f'<li><a href="#{anchor}">{ANCHOR.sub("", inner)}</a></li>')  # no link in a link
+        return f'<h{level} id="{anchor}">{inner}</h{level}>'
+
+    body = ANCHOR.sub(r'<a id="\1"></a>', HEADING.sub(heading, body))
+    toc = ""
+    if len(entries) > 2:
+        toc = (
+            '<nav class="toc" aria-label="On this page"><details><summary>On this page</summary>'
+            f"<ol>{''.join(entries)}</ol></details></nav>"
+        )
+    return body, toc
+
+
+NEXT_LINE = re.compile(r'<p align="right"><a href="page:[a-z_]+"><b>Next: [^<]*</b></a></p>\n?')  # `links.next_html`
+BEFORE = re.compile(r"<p><i>Before this page: (.*?)\.</i></p>", re.S)
+BEFORE_ITEM = re.compile(r'<a href="([^"]+)">(.*?)</a> \(([^)]*)\)', re.S)
+
+
+def _chips(m: re.Match[str]) -> str:
+    """The "Before this page" line (`links.before`) as a row of chips, each a section and the page it's on."""
+    chips = "".join(
+        f'<li><a class="chip" href="{href}">{section}<span class="chip-page">{page.removesuffix(" page")}</span></a></li>'
+        for href, section, page in BEFORE_ITEM.findall(m.group(1))
+    )
+    return f'<nav class="before" aria-label="Before this page"><span>Before this page</span><ul>{chips}</ul></nav>'
+
+
+def _sidebar(current: str) -> str:
+    """The course down the side: Contents, the glossary, then each group's pages in order, `current` marked."""
+
+    def item(page: str, title: str) -> str:
+        mark = ' aria-current="page"' if page == current else ""
+        return f'<li><a href="{file_name(page)}"{mark}>{html_lib.escape(title)}</a></li>'
+
+    groups = "".join(
+        f'<p class="group">{html_lib.escape(group)}</p><ul>{"".join(item(p, page_title(p)) for p, _, _ in pages)}</ul>'
+        for group, pages in links.COURSE
+    )
+    return (
+        '<nav class="course" aria-label="The course"><details open><summary>The course</summary>'
+        f'<ul class="top"><li><a href="index.html">Contents</a></li>{item(GLOSSARY, "Glossary of symbols")}</ul>'
+        f"{groups}</details></nav>"
+    )
+
+
+def _pager(name: str) -> str:
+    """Previous and next in the course's order (`links.order`); none for the glossary."""
+    order = links.order()
+    if name not in order:
+        return ""
+    i = order.index(name)
+    parts = []
+    if i > 0:
+        parts.append(
+            f'<a rel="prev" href="{file_name(order[i - 1])}">← {html_lib.escape(page_title(order[i - 1]))}</a>'
+        )
+    if i + 1 < len(order):
+        parts.append(
+            f'<a rel="next" href="{file_name(order[i + 1])}">{html_lib.escape(page_title(order[i + 1]))} →</a>'
+        )
+    return f'<nav class="pager" aria-label="Previous and next">{"".join(parts)}</nav>'
+
+
+def _scaled(svg: str) -> str:
+    """`svg` drawn `FIG_SCALE` times its size (its viewBox keeps the drawing; the stylesheet keeps it in the column)."""
+
+    def size(m: re.Match[str]) -> str:
+        return f"{m.group(1)}='{round(float(m.group(2)) * FIG_SCALE, 1)}'"
+
+    end = svg.index(">")
+    return re.sub(r"\b(width|height)=['\"]([\d.]+)['\"]", size, svg[:end], count=2) + svg[end:]
 
 
 def _katex_head() -> str:
@@ -209,8 +334,12 @@ def _katex_head() -> str:
 """
 
 
-def _document(title: str, body: str, katex: bool = False) -> str:
-    """A page: `notes.css` for its look and `notes.js` for its theme, read before it paints."""
+def _document(title: str, body: str, katex: bool = False, sidebar: str = "") -> str:
+    """A page: `notes.css` for its look and `notes.js` for its theme, read before it paints; `body` in its `<main>`,
+    beside the course's `sidebar` when there is one."""
+    layout = (
+        f'<div class="layout">\n{sidebar}\n<main>\n{body}\n</main>\n</div>' if sidebar else f"<main>\n{body}\n</main>"
+    )
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -221,7 +350,7 @@ def _document(title: str, body: str, katex: bool = False) -> str:
 <link rel="stylesheet" href="notes.css">
 {_katex_head() if katex else ""}</head>
 <body>
-{body}
+{layout}
 </body>
 </html>
 """
@@ -244,15 +373,50 @@ def stylesheet(default: str = "Light") -> str:
         )
     blocks += [f':root[data-theme="{slug(n)}"] {{ {_variables(t)} }}' for n, t in themes.items()]
     rules = f"""body {{ font-family: 'IBM Plex Sans', sans-serif; font-size: {TEXT_PX}px; line-height: 1.5;
-       color: var(--page-text); background: var(--page-background); max-width: 760px; margin: 0 auto; padding: 16px; }}
+       color: var(--page-text); background: var(--page-background); margin: 0; padding: 16px; }}
+main {{ max-width: 760px; margin: 0 auto; min-width: 0; }}
+.layout {{ display: grid; grid-template-columns: 15rem minmax(0, 760px); gap: 2.5rem; justify-content: center;
+          align-items: start; }}
+.layout > main {{ margin: 0; }}
 a {{ color: var(--page-link); }}
+h1 {{ font-size: 1.75em; line-height: 1.2; margin: 0.4em 0 0.6em; }}
+h2 {{ font-size: 1.3em; margin-top: 1.6em; }}
+h3 {{ font-size: 1.1em; }}
+.course {{ position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; font-size: 0.875em;
+          line-height: 1.35; }}
+.course summary {{ font-weight: bold; cursor: pointer; }}
+.course ul {{ list-style: none; margin: 0 0 0.6em; padding: 0; }}
+.course li a {{ display: block; padding: 2px 6px; border-radius: 4px; text-decoration: none; }}
+.course li a:hover {{ text-decoration: underline; }}
+.course a[aria-current="page"] {{ font-weight: bold; color: var(--page-text);
+          background: color-mix(in srgb, var(--page-link) 14%, transparent); }}
+.course .group {{ margin: 0.8em 0 0.2em; color: var(--muted); font-size: 0.85em; text-transform: uppercase;
+          letter-spacing: 0.04em; }}
+.course .top {{ margin-top: 0.5em; }}
+.toc {{ margin: 0 0 1em; }}
+.toc summary {{ cursor: pointer; color: var(--muted); }}
+.toc ol {{ margin: 0.3em 0; }}
+.before {{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0 0 1em; color: var(--muted);
+          font-size: 0.9em; }}
+.before ul {{ display: contents; list-style: none; }}
+.chip {{ display: inline-block; padding: 1px 10px; border: 1px solid var(--faint); border-radius: 999px;
+         text-decoration: none; }}
+.chip:hover {{ border-color: var(--page-link); }}
+.chip-page {{ color: var(--muted); margin-left: 0.5em; font-size: 0.9em; }}
+.pager {{ display: flex; justify-content: space-between; gap: 1em; margin: 2.5em 0 1em; padding-top: 1em;
+          border-top: 1px solid var(--faint); }}
+.pager a[rel="next"] {{ margin-left: auto; text-align: right; }}
+@media (max-width: 1000px) {{
+  .layout {{ grid-template-columns: minmax(0, 760px); gap: 0.5em; }}
+  .course {{ position: static; max-height: none; }}
+}}
 .m {{ font-family: 'STIX Two Text', serif; white-space: nowrap; font-size: {maths.INLINE_SIZE}em; }}
 .eq > svg, .fig > svg {{ max-width: 100%; height: auto; }}  /* not KaTeX's own: its radicals are SVGs */
 .eq[data-tex] {{ display: block; text-align: center; margin: 0.5em 0; }}
 .fig {{ display: block; text-align: center; }}
 table {{ border-collapse: collapse; }}
 td, th {{ padding: 2px 8px; vertical-align: top; }}
-.nav {{ font-size: 0.9em; }}"""
+"""
     return "\n".join([_font_faces(), *blocks, rules]) + "\n"
 
 
@@ -263,10 +427,16 @@ SCRIPT = """// The notes' theme (#915): ?theme=<name> (the app passes its own), 
   var key = "vib-theme", theme = null;
   try { theme = new URLSearchParams(location.search).get("theme"); } catch (e) {}
   try { if (theme) localStorage.setItem(key, theme); else theme = localStorage.getItem(key); } catch (e) {}
-  if (!theme) return;
-  theme = theme.toLowerCase();
-  document.documentElement.setAttribute("data-theme", theme);
+  if (theme) {
+    theme = theme.toLowerCase();
+    document.documentElement.setAttribute("data-theme", theme);
+  }
   document.addEventListener("DOMContentLoaded", function () {
+    // The course list: folded on a narrow screen, scrolled to this page on a wide one.
+    var course = document.querySelector(".course"), here = document.querySelector('.course [aria-current="page"]');
+    if (course && window.matchMedia("(max-width: 1000px)").matches) course.querySelector("details").removeAttribute("open");
+    else if (course && here) course.scrollTop = here.offsetTop - course.clientHeight / 3;
+    if (!theme) return;
     document.querySelectorAll("a[href]").forEach(function (a) {
       var href = a.getAttribute("href"), at = href.indexOf("#");
       if (!/^[a-z_]+\\.html(#|$)/.test(href)) return;
@@ -286,8 +456,8 @@ def contents() -> str:
     ]
     for group, pages in links.COURSE:
         items = "".join(
-            f'<li><a href="{file_name(page)}">{html_lib.escape(title)}</a>: {html_lib.escape(about)}</li>'
-            for page, title, about in pages
+            f'<li><a href="{file_name(page)}">{html_lib.escape(page_title(page))}</a>: {html_lib.escape(about)}</li>'
+            for page, _, about in pages
         )
         parts.append(f"<h2>{html_lib.escape(group)}</h2>\n<ul>{items}</ul>")
     return _document("Vibration tutorial: the notes", "\n".join(parts))
