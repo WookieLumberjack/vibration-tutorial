@@ -339,6 +339,8 @@ pub struct BuilderPage {
     tips: HashMap<String, String>,
     hints: HashMap<String, String>,
     pub running: bool,
+    /// Paused, the instant the rotor is drawn at, pressed on the Response tab's time strip (`Scrub`); None: now.
+    pub scrub: Option<f64>,
     handled_at: Option<f64>,
     run_time: f64,
     pub playback: usize,
@@ -412,6 +414,7 @@ impl BuilderPage {
             tips: strings(&data["tips"]),
             hints: strings(&data["tools"]),
             running: false,
+            scrub: None,
             handled_at: None,
             run_time: 0.0,
             playback: REAL_TIME,
@@ -526,6 +529,7 @@ impl BuilderPage {
 
     /// The rotor edited: its run carries on, or stops at rest if its mesh or its parts' places changed.
     pub fn set_rotor(&mut self, rotor: Rotor, record: bool, selection: Option<Selection>, fit: bool) {
+        self.scrub = None;
         if record && rotor != self.state.rotor {
             self.record();
         }
@@ -791,6 +795,7 @@ impl BuilderPage {
     // ------------------------------------------------------------- the hand
 
     fn touched(&mut self) {
+        self.scrub = None; // a hand on it: back to now
         if self.handled_at.is_none() {
             self.handled_at = Some(self.run_time);
         }
@@ -957,6 +962,7 @@ impl BuilderPage {
 
     /// Back to t = 0, still and at rest, waiting; the run's points go with it.
     fn back_to_rest(&mut self) {
+        self.scrub = None;
         self.live = vb::live(&BuilderState {
             start: Start::Rest,
             ..self.state.clone()
@@ -1681,8 +1687,34 @@ impl BuilderPage {
     }
 
     /// The side view: drawn, and pressed and dragged with the tool picked (`RotorCanvas`).
+    /// The instant scrubbed to, if it's before now and its shape is kept.
+    pub fn scrubbed(&self) -> Option<f64> {
+        let live = self.live.as_ref()?;
+        let first = *live.shapes.t.first()?;
+        self.scrub.filter(|s| *s < live.t() - 1e-9 && *s >= first)
+    }
+
+    /// The run's clock, and the instant scrubbed to if any.
+    pub fn clock(&self) -> String {
+        let t = self.live.as_ref().map_or(0.0, |l| l.t());
+        match self.scrubbed() {
+            Some(s) => format!("t = {} s (paused at {} s)", number(s, 4), number(t, 4)),
+            None => format!("t = {} s", number(t, 4)),
+        }
+    }
+
+    /// The side view as drawn: now, or paused and scrubbed, as it was then.
+    pub fn side_view(&mut self) -> vb::SideView {
+        if let (Some(s), Some(live)) = (self.scrubbed(), self.live.as_ref())
+            && let Some(then) = vb::side_view_at(live, &self.display, self.height_m, s)
+        {
+            return then;
+        }
+        vb::side_view(&self.state, self.live.as_ref(), &mut self.display, self.height_m)
+    }
+
     fn canvas(&mut self, ui: &mut egui::Ui, height: f32, paint: &dyn Fn(&str) -> Color32) -> String {
-        let sv = vb::side_view(&self.state, self.live.as_ref(), &mut self.display, self.height_m);
+        let sv = self.side_view();
         let rotor = self.dragged.as_ref().unwrap_or(&self.state.rotor);
         let q = if self.dragged.is_none() { sv.q.as_deref() } else { None };
         let pushes = if self.dragged.is_none() {
@@ -1852,11 +1884,13 @@ impl BuilderPage {
                 .labelled_by(l.id)
                 .on_hover_text("Simulated seconds per second.");
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Playback speed"));
-            let t = self.live.as_ref().map_or(0.0, |l| l.t());
-            ui.label(format!("t = {} s", number(t, 4)));
+            ui.label(self.clock());
         });
         rich::label(ui, &text, false);
-        let (fb, what) = vb::free_body(&self.state, self.live.as_ref(), &mut self.display);
+        let (fb, mut what) = vb::free_body(&self.state, self.live.as_ref(), &mut self.display);
+        if fb.is_some() && self.scrubbed().is_some() {
+            what = format!("{what} (Its forces at the pause.)");
+        }
         let body = fb.unwrap_or_else(|| FreeBody {
             net: force("net", "ma", (0.0, 0.0), (0.0, 0.0), "strong"),
             ..FreeBody::default()
@@ -1872,7 +1906,10 @@ impl BuilderPage {
         }
         let body_h = (ui.available_height() * 0.35).clamp(170.0, 260.0);
         let width = ui.available_width();
-        let frame = vb::whirl_view(self.live.as_ref());
+        let frame = match (self.scrubbed(), self.live.as_ref()) {
+            (Some(s), Some(live)) => vb::whirl_view_at(live, s).or_else(|| vb::whirl_view(Some(live))),
+            _ => vb::whirl_view(self.live.as_ref()),
+        };
         let forces_tip = self.tip("forces");
         let whirl_tip = self.tip("whirl");
         ui.horizontal(|ui| {
@@ -2039,7 +2076,8 @@ impl BuilderPage {
         let lines2 = critical_lines.clone();
         let speed = self.speed_line(paint);
         let speed2 = self.speed_line(paint);
-        let h = ((ui.available_height() - 40.0) * 0.5).clamp(150.0, 320.0);
+        // three plots: the orbit, the lag, the time strip
+        let h = ((ui.available_height() - 60.0) / 3.0).clamp(120.0, 260.0);
         let r = still(ui, "bode", h, "Speed (rpm)", "Orbit (µm)")
             .logs(false, true)
             .x_unprefixed()
@@ -2063,7 +2101,6 @@ impl BuilderPage {
                 p.vline(speed);
             });
         plots::named(&r.response, "Orbit against Speed (rpm)");
-        let h = (ui.available_height() - 10.0).clamp(130.0, 300.0);
         let r = still(ui, "lag", h, "Speed (rpm)", "Lag (°)")
             .x_unprefixed()
             .y_unprefixed()
@@ -2078,6 +2115,55 @@ impl BuilderPage {
                 p.vline(speed2);
             });
         plots::named(&r.response, "Lag against Speed (rpm)");
+        self.strip(ui, (ui.available_height() - 10.0).clamp(110.0, 260.0), paint);
+    }
+
+    /// The probe's x against time, the scrub on it: paused, a press or a drag draws the rotor as it was then.
+    fn strip(&mut self, ui: &mut egui::Ui, h: f32, paint: &dyn Fn(&str) -> Color32) {
+        let sv = vb::strip_view(&self.state, self.live.as_ref());
+        let (x0, x1) = sv.span;
+        let trace = Curve::new(sv.t.clone(), sv.x.clone());
+        let top = sv.x.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+        let top = if top > 0.0 { 1.1 * top } else { 1.0 };
+        let (strong, faint, color) = (paint("strong"), paint("faint"), paint("mass.0"));
+        let edits = sv.edits.clone();
+        let scrub_at = self.scrub;
+        let r = still(ui, "builder strip", h, "Time (s)", &sv.label)
+            .x_unprefixed()
+            .y_unprefixed()
+            .show(ui, move |p| {
+                p.set_plot_bounds(PlotBounds::from_min_max([x0, -top], [x1, top]));
+                p.line(line("", &trace, color, 1.0, (false, false)));
+                for e in &edits {
+                    p.vline(
+                        VLine::new("change", *e)
+                            .color(faint)
+                            .style(LineStyle::Dashed { length: 5.0 }),
+                    );
+                }
+                if let Some(s) = scrub_at {
+                    p.vline(VLine::new("", s).color(strong).width(1.5));
+                }
+                (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
+            });
+        if let Some(s) = scrub_at {
+            plots::scrub_diamond(ui, &r.transform, s, strong);
+        }
+        plots::named(&r.response, "The probe's x against time");
+        rich::tip(
+            r.response.clone(),
+            "<p>The probe's x as the rotor runs, over the last two seconds; dashed, a change. Paused, press or drag \
+             across it to see the rotor then.</p>",
+        );
+        let (pointer, pressed) = r.inner;
+        if pressed
+            && !self.running
+            && let Some(at) = pointer
+            && let Some(live) = &self.live
+            && let Some(first) = live.shapes.t.first()
+        {
+            self.scrub = Some(at.x.clamp(first.max(x0), live.t()));
+        }
     }
 
     fn assembly(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -2179,6 +2265,10 @@ impl Page for BuilderPage {
 
     fn set_running(&mut self, on: bool) {
         self.running = on && self.live.as_ref().is_some_and(|l| !l.tripped);
+        self.scrub = match &self.live {
+            Some(l) if !self.running && l.shapes.len() > 1 => Some(l.t()),
+            _ => None,
+        };
     }
 
     fn rotor(&self) -> Option<(&Rotor, f64)> {

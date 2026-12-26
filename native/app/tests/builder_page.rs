@@ -289,3 +289,60 @@ fn a_challenge_met_on_the_page_counts_as_solved() {
     h.run();
     assert!(h.state().challenge.picked.is_none(), "Defaults clears it");
 }
+
+#[test]
+fn paused_the_strip_scrubs_the_rotor_back() {
+    let mut h = harness();
+    let page = h.state_mut();
+    let node = page.rotor().node_at(0.5 * page.rotor().length());
+    page.tap(node);
+    page.step(0.6);
+    let now = t(page);
+    let shape_now = page.side_view().q.expect("running");
+    page.set_running(false);
+    assert_eq!(page.scrub, Some(now), "paused: the scrub at now");
+    assert_eq!(page.scrubbed(), None, "which is now");
+    let live = page.live.as_ref().unwrap();
+    let strip = vib_models::builder_views::strip_view(&page.state, Some(live));
+    assert!(strip.t.len() > 10 && strip.t.len() <= vib_models::builder_views::STRIP_POINTS);
+    assert!(strip.x.iter().any(|x| x.abs() > 0.0), "the tap shows on the strip");
+    page.scrub = Some(0.5 * now);
+    assert_eq!(page.scrubbed(), Some(0.5 * now));
+    let then = page.side_view();
+    assert_ne!(then.q.expect("kept"), shape_now, "the rotor as it was then");
+    assert!(
+        then.pushes.is_empty(),
+        "no bearing pushes: the shapes keep no velocities"
+    );
+    assert!(then.text.contains("then"), "{}", then.text);
+    assert!(page.clock().contains("paused at"), "{}", page.clock());
+    page.set_running(true);
+    assert_eq!(page.scrub, None, "running: back to now");
+    h.run(); // the Response tab's strip drawn without a panic
+}
+
+#[test]
+fn the_shapes_keep_the_last_two_seconds() {
+    let mut h = harness();
+    let page = h.state_mut();
+    let node = page.rotor().node_at(0.5 * page.rotor().length());
+    page.tap(node);
+    page.step(5.0);
+    let live = page.live.as_ref().unwrap();
+    let kept = &live.shapes;
+    let (first, last) = (kept.t[0], *kept.t.last().unwrap());
+    let span = vib_models::live_builder::SHAPE_SECONDS;
+    assert!(
+        last - first >= span - 0.01 && last - first <= 2.0 * span + 0.01,
+        "{first}..{last}"
+    );
+    assert!(
+        kept.t
+            .windows(2)
+            .all(|w| w[1] - w[0] >= vib_models::live_builder::SHAPE_GAP - 1e-12)
+    );
+    assert_eq!(kept.q.len(), kept.len() * kept.columns);
+    assert!(kept.at(first - 1e-3).is_none(), "nothing before what's kept");
+    let mid = kept.at(0.5 * (first + last)).unwrap();
+    assert_eq!(mid.len(), kept.columns);
+}
