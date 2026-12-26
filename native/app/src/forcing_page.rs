@@ -45,6 +45,9 @@ use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
 
+/// How far P pulls the mass (m): the pluck the body is scaled for (`drawn::PLUCK_GAIN`).
+const PLUCK_M: f64 = 0.02;
+
 pub(crate) const DATA: &str = include_str!("../../data/forcing_page.json");
 pub const TABS: [&str; 4] = ["Convolution", "Pulse spectrum", "Harmonics", "Theory"];
 pub use crate::sdof_page::SPEEDS;
@@ -1127,6 +1130,19 @@ impl Page for ForcingPage {
         self.apply_trial(&ForcingTrial::default());
         self.state.tab = tab;
         self.trial_box.unpick();
+    }
+
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    fn pluck_hold(&mut self) {
+        self.hand(vec![Did::Grabbed, Did::Pulled(PLUCK_M)]);
+        self.body.start_pluck(PLUCK_M);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![Did::LetGo]);
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {

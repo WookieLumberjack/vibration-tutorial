@@ -40,6 +40,9 @@ use crate::plots::{self, dashed, dots, line, still};
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
+/// How far P pulls the mass (m): the pluck the body is scaled for (`drawn::PLUCK_GAIN`).
+const PLUCK_M: f64 = 0.02;
+
 pub(crate) const DATA: &str = include_str!("../../data/sdof_page.json");
 pub const STRIP_SECONDS: f64 = 10.0;
 const PHASE_SECONDS: f64 = 3.0;
@@ -1296,6 +1299,19 @@ impl Page for SdofPage {
 
     fn started(&self) -> bool {
         self.session.live.t() > 0.0
+    }
+
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    fn pluck_hold(&mut self) {
+        self.hand(vec![Did::Grabbed, Did::Pulled(PLUCK_M)]);
+        self.body.start_pluck(PLUCK_M);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![Did::LetGo]);
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {

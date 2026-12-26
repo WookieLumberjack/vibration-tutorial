@@ -42,6 +42,9 @@ use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
 
+/// How far P turns the bob: 10°.
+const PLUCK_RAD: f64 = 10.0 * std::f64::consts::PI / 180.0;
+
 /// The theory's exact and Duffing periods over `theory_degrees`.
 type Curves = (Vec<f64>, Vec<f64>);
 
@@ -997,6 +1000,18 @@ impl Page for PendulumPage {
     fn defaults(&mut self) {
         self.apply_trial(&PendulumTrial::default());
         self.trial_box.unpick();
+    }
+
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    fn pluck_hold(&mut self) {
+        self.hand(vec![Did::Grabbed, Did::Turned(PLUCK_RAD)]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![Did::LetGo]);
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
