@@ -462,6 +462,46 @@ def next_html(attr: str) -> str:
     return f'<p align="right"><a href="page:{after}"><b>Next: {shown} →</b></a></p>'
 
 
+# What each group of `COURSE` built, in a few lines: the egui app shows it once every page in the group is done,
+# with a round of the group's problems mixed together (`native_data.course`).
+GROUP_RECAPS = {
+    "One oscillator": "One mass on a spring and a damper carries most of what follows: its natural frequency and "
+    "damping ratio, resonance and its half-power width, isolation once the drive is well above resonance, and any "
+    "force's response as a convolution with the impulse response. The systems after it are many of these, coupled.",
+    "Equations": "The equations come from free-body diagrams or Lagrange's, and the coordinates are a choice: the "
+    "modes are the basis that uncouples the masses and springs, the state-space modes the one that uncouples any "
+    "dampers too, and a rigid body's principal axes do the same for its inertia.",
+    "Modes": "A chain's response is a sum of its modes, each a single oscillator: the FRF matrix is that sum, its "
+    "antiresonances where the modes cancel, and a force can be worked back from the response it makes. A machine on "
+    "mounts has six such modes, coupled until the mounts are placed and tilted to part them.",
+    "Building models": "Large models are built from parts: two parts' modes split where they're joined, a chain cut "
+    "into substructures keeps a few modes of each, and a stepped simulation trades accuracy against stability "
+    "through its scheme and its step.",
+    "Continuous systems": "A string, a bar, a beam or a plate is the chain in the limit of many small masses: waves "
+    "that disperse, modes set by the boundaries, and a frame assembled from beam elements as the chain is from "
+    "springs.",
+    "Signals and random": "A measured signal is sampled, windowed and averaged before its spectrum means anything, and "
+    "a random force is described by its PSD: the response's PSD is the FRF's magnitude squared times it, and its "
+    "mean square the area under that.",
+    "Rotating machines": "Spin adds gyroscopic coupling, splitting each whirl mode into forward and backward; "
+    "unbalance drives the forward whirl once per revolution, worst at the criticals; and forces that cross-couple, "
+    "from damping in the shaft, seals and oil films, can make the whirl grow by itself. A machine's faults show in "
+    "its orders and sidebands.",
+    "Testing": "A test measures the FRF from force and response, or the modes from the responses alone, and fits "
+    "modes to it; the model is then compared with the test and corrected, the sensors placed where they see each "
+    "mode, and the scatter between nominally identical parts allowed for.",
+    "Environments": "Real loads are pulses, earthquakes, roads and random shaking: the shock response spectrum for a "
+    "pulse, the road's PSD through the car's FRF, fatigue counted from the stress's cycles, and a panel's sound from "
+    "its vibration.",
+    "Nonlinear and flow": "Once the spring or the force depends on the motion, superposition fails: a stiffening "
+    "spring jumps between branches, a parametric drive pumps energy in, a fluid adds mass and damping, and a flow can "
+    "feed energy in until a limit cycle holds it.",
+    "Control": "Feedback changes the damping and stiffness the chain shows: velocity feedback adds damping, a "
+    "collocated sensor and actuator keep the loop stable, and the loop's lag and the actuator's limit set how far "
+    "it can go.",
+}
+
+
 PATHS = (
     (
         "Essentials",

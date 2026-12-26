@@ -404,3 +404,66 @@ fn pendulums_problems_are_its_and_its_pivot_spec_is_checked_on_the_page() {
     h.run_steps(3);
     h.get_by_label("It meets the spec.");
 }
+
+#[test]
+fn review_asks_a_round_of_the_groups_problems_mixed_and_counts_it() {
+    let mut h = harness(None, quiet());
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::F2);
+    h.run();
+    h.get_by_label("Review: One oscillator").click();
+    h.run();
+    let group: Vec<String> = vib_app::data::course()[0]
+        .pages
+        .iter()
+        .map(|p| p.attr.clone())
+        .collect();
+    let queue: Vec<(String, String)> = h
+        .state_mut()
+        .practice()
+        .review_queue()
+        .into_iter()
+        .map(|(a, k)| (a.to_string(), k.to_string()))
+        .collect();
+    assert_eq!(queue.len(), vib_app::practice::ROUND, "a full round");
+    assert!(
+        queue.iter().all(|(a, _)| group.contains(a)),
+        "the group's problems only"
+    );
+    assert!(
+        queue.windows(2).all(|w| w[0].0 != w[1].0),
+        "mixed: never one page's twice running"
+    );
+    let mut unique = queue.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), queue.len(), "no problem twice in a round");
+    for (n, (attr, key)) in queue.iter().enumerate() {
+        assert_eq!(h.state_mut().practice().at(), Some((attr.as_str(), key.as_str())));
+        h.get_by_label(&format!("Review: One oscillator, {} of {}", n + 1, queue.len()));
+        let q = h.state_mut().practice().asked().unwrap();
+        assert!(!q.is_spec(), "a spec is tuned on its page, not asked in a round");
+        let (choices, right) = (q.choices().to_vec(), q.answer());
+        if choices.is_empty() {
+            answer(&h, &format!("{right}"));
+        } else {
+            h.get_by_label(&vib_app::rich::plain(&choices[right as usize])).click();
+        }
+        h.get_by_label("Check").click();
+        h.run_steps(3); // a prediction checked runs on its page, which keeps repainting
+        let next = if n + 1 < queue.len() {
+            "Next in review"
+        } else {
+            "Finish the review"
+        };
+        h.get_by_label(next).click();
+        h.run_steps(3);
+    }
+    let done = format!(
+        "Review of One oscillator done: {0} of {0} right first time.",
+        queue.len()
+    );
+    h.get_by_label(&done);
+    assert_eq!(h.state_mut().practice().reviewed().get("One oscillator"), Some(&1));
+    assert_eq!(h.state_mut().practice().review(), None, "the round is over");
+    h.get_by_label("reviewed 1×");
+}

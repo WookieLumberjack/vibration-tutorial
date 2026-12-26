@@ -11,6 +11,10 @@
 //!   requirement, met or not; once the solution shows, Show on the page loads a design that meets it.
 //! - The hint's link opens the page's notes in the browser at its section (the notes the shell's Notes opens).
 //! - Follow the page turns to the problems of each page the shell turns to.
+//! - Review, beside each group's name, asks a round of that group's problems mixed together (`start_review`): up
+//!   to `ROUND`, one page's after another's in turn, each with new numbers, no spec among them (a spec is tuned on
+//!   its page). Next in review moves on; the round's end says how many were right first time, and counts the
+//!   group reviewed (kept with the problems solved). Picking another problem, or Next unsolved, leaves the round.
 //!
 //! The questions are `native/models`' (`<page>_problems`, checked against the Python's); their titles, hints and
 //! figures are in the page's exported data. A page's problems are found without building it (`problems`).
@@ -22,7 +26,7 @@
 //! a spec checked on the page and its design, the hint's link, Next unsolved and the filter.
 
 use std::any::Any;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher, RandomState};
 
 use eframe::egui::{self, Color32, RichText};
@@ -502,6 +506,18 @@ pub fn problems(attr: &str) -> Option<(Vec<ProblemInfo>, AskFn)> {
     }
 }
 
+/// The most problems a review round asks.
+pub const ROUND: usize = 6;
+
+/// A review round under way: a group's problems, mixed.
+struct Review {
+    group: String,
+    queue: Vec<(usize, usize)>, // (page, problem), in the order asked
+    at: usize,
+    right: usize, // right first time
+    marked: bool, // the problem asked has had its first answer marked
+}
+
 /// What the window asks of the shell.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
@@ -534,6 +550,8 @@ pub struct PracticeWindow {
     seeds: RandomState,
     asked_count: u64,
     focus: bool, // the answer box takes the focus next frame
+    review: Option<Review>,
+    reviewed: BTreeMap<String, usize>, // each group's review rounds finished
 }
 
 impl PracticeWindow {
@@ -576,6 +594,8 @@ impl PracticeWindow {
             seeds: RandomState::new(),
             asked_count: 0,
             focus: false,
+            review: None,
+            reviewed: BTreeMap::new(),
         }
     }
 
@@ -640,15 +660,123 @@ impl PracticeWindow {
         self.show_problem(attr, &key, None);
     }
 
-    /// The shell turned to page `attr`: its problems, if following.
+    /// The shell turned to page `attr`: its problems, if following (not during a review: a prediction's setup
+    /// turns the shell to its page).
     pub fn follow_page(&mut self, attr: &str) {
-        if self.follow {
+        if self.follow && self.review.is_none() {
             self.show_page(attr);
         }
     }
 
+    /// Start a round of group `group`'s problems, mixed (`ROUND`, one page's after another's in turn, no spec),
+    /// and ask its first.
+    pub fn start_review(&mut self, group: &str) {
+        self.asked_count += 1;
+        let mut rng = Rng::new(self.seeds.hash_one(("review", self.asked_count)));
+        let mut shuffle = |list: &mut Vec<usize>| {
+            for i in (1..list.len()).rev() {
+                let j = ((rng.uniform() * (i + 1) as f64) as usize).min(i);
+                list.swap(i, j);
+            }
+        };
+        let mut pages: Vec<usize> = (0..self.pages.len())
+            .filter(|&p| self.pages[p].group == group)
+            .collect();
+        shuffle(&mut pages);
+        let mut left: Vec<Vec<usize>> = pages
+            .iter()
+            .map(|&p| {
+                let mut ks: Vec<usize> = (0..self.pages[p].infos.len()).collect();
+                shuffle(&mut ks);
+                ks
+            })
+            .collect();
+        let mut queue = Vec::new();
+        while queue.len() < ROUND && left.iter().any(|ks| !ks.is_empty()) {
+            for (n, &p) in pages.iter().enumerate() {
+                if queue.len() == ROUND {
+                    break;
+                }
+                while let Some(k) = left[n].pop() {
+                    let page = &self.pages[p];
+                    if !(page.ask)(&page.infos[k].key, 0).is_spec() {
+                        queue.push((p, k));
+                        break;
+                    }
+                }
+            }
+        }
+        if queue.is_empty() {
+            return;
+        }
+        self.review = Some(Review {
+            group: group.to_string(),
+            queue,
+            at: 0,
+            right: 0,
+            marked: false,
+        });
+        self.ask_in_review();
+    }
+
+    fn ask_in_review(&mut self) {
+        let Some(r) = &self.review else { return };
+        let (p, k) = r.queue[r.at];
+        let (attr, key) = (self.pages[p].attr.clone(), self.pages[p].infos[k].key.clone());
+        self.show_problem(&attr, &key, None);
+    }
+
+    /// The review round under way: its group, the problem asked (from 1) and how many it has.
+    pub fn review(&self) -> Option<(&str, usize, usize)> {
+        self.review
+            .as_ref()
+            .map(|r| (r.group.as_str(), r.at + 1, r.queue.len()))
+    }
+
+    /// The review round's problems, as (page, key), in the order it asks them.
+    pub fn review_queue(&self) -> Vec<(&str, &str)> {
+        self.review.as_ref().map_or_else(Vec::new, |r| {
+            r.queue
+                .iter()
+                .map(|&(p, k)| (self.pages[p].attr.as_str(), self.pages[p].infos[k].key.as_str()))
+                .collect()
+        })
+    }
+
+    /// The review round's next problem; after its last, the round is done and the group counted reviewed.
+    pub fn next_in_review(&mut self) {
+        let Some(r) = self.review.as_mut() else { return };
+        r.at += 1;
+        r.marked = false;
+        if r.at < r.queue.len() {
+            self.ask_in_review();
+            return;
+        }
+        let r = self.review.take().expect("under way");
+        *self.reviewed.entry(r.group.clone()).or_default() += 1;
+        self.at = None;
+        self.asked = None;
+        self.note = format!(
+            "Review of {} done: {} of {} right first time.",
+            r.group,
+            r.right,
+            r.queue.len()
+        );
+    }
+
+    /// Each group's review rounds finished, in this run or an earlier one.
+    pub fn reviewed(&self) -> &BTreeMap<String, usize> {
+        &self.reviewed
+    }
+
+    /// Group `group`'s review rounds finished in an earlier run.
+    pub fn mark_reviewed(&mut self, group: &str, rounds: usize) {
+        self.reviewed.insert(group.to_string(), rounds);
+    }
+
     /// The first problem after this one (round to the start) not yet solved.
     pub fn next_unsolved(&mut self) {
+        self.review = None;
         let all: Vec<(String, String)> = self
             .pages
             .iter()
@@ -720,6 +848,10 @@ impl PracticeWindow {
     fn mark(&mut self, verdict: Verdict) {
         self.note.clear();
         self.checked = true;
+        if let Some(r) = self.review.as_mut().filter(|r| !r.marked) {
+            r.marked = true;
+            r.right += usize::from(verdict.right && !self.solution);
+        }
         if verdict.right && !self.solution {
             self.solve();
         }
@@ -792,6 +924,7 @@ impl PracticeWindow {
             .collect();
         let matches = |name: &str| words.iter().all(|w| name.to_lowercase().contains(w));
         let mut chosen = None;
+        let mut review = None;
         egui::ScrollArea::vertical()
             .id_salt("practice list")
             .max_height(420.0)
@@ -807,7 +940,20 @@ impl PracticeWindow {
                     }
                     if page.group != group {
                         group = &page.group;
-                        ui.strong(group);
+                        ui.horizontal(|ui| {
+                            ui.strong(group);
+                            let r = ui
+                                .small_button("Review")
+                                .on_hover_text("A round of this group's problems mixed together, with new numbers.");
+                            let (enabled, name) = (r.enabled(), format!("Review: {group}"));
+                            r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, enabled, &name));
+                            if r.clicked() {
+                                review = Some(group.to_string());
+                            }
+                            if let Some(n) = self.reviewed.get(group) {
+                                ui.weak(format!("reviewed {n}×"));
+                            }
+                        });
                     }
                     let done = page.infos.iter().filter(|i| self.is_solved(&page.attr, &i.key)).count();
                     ui.label(format!(
@@ -829,7 +975,11 @@ impl PracticeWindow {
                 }
             });
         if let Some((a, k)) = chosen {
+            self.review = None;
             self.show_problem(&a, &k, None);
+        }
+        if let Some(group) = review {
+            self.start_review(&group);
         }
     }
 
@@ -863,6 +1013,9 @@ impl PracticeWindow {
             .id_salt("practice question")
             .max_height(330.0)
             .show(ui, |ui| {
+                if let Some((group, n, of)) = self.review() {
+                    ui.weak(format!("Review: {group}, {n} of {of}"));
+                }
                 ui.heading(&title);
                 rich::label(ui, q.prompt(), false);
                 if q.predict() {
@@ -971,7 +1124,12 @@ impl PracticeWindow {
             {
                 click = Some(Click::New);
             }
-            if ui
+            if let Some((_, n, of)) = self.review() {
+                let label = if n < of { "Next in review" } else { "Finish the review" };
+                if ui.button(label).on_hover_text("The round's next problem.").clicked() {
+                    click = Some(Click::NextInReview);
+                }
+            } else if ui
                 .button("Next unsolved")
                 .on_hover_text("The next problem you haven't solved yet, in the course's order.")
                 .clicked()
@@ -1000,6 +1158,7 @@ impl PracticeWindow {
             }
             Some(Click::New) => self.show_problem(&attr, &key, None),
             Some(Click::Next) => self.next_unsolved(),
+            Some(Click::NextInReview) => self.next_in_review(),
             Some(Click::SetUp) => out.push(Action::SetUp {
                 attr,
                 design: shows_design,
@@ -1017,6 +1176,7 @@ enum Click {
     Solution,
     New,
     Next,
+    NextInReview,
     SetUp,
 }
 

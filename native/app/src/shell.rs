@@ -6,6 +6,8 @@
 //! - Defaults (Ctrl+R) puts the page showing back as it opened (`Page::defaults`), as the Python app's does.
 //! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
 //!   run bar names the group and the page showing.
+//! - Once every page of a group is done, a strip puts up the group's recap (`group_recap`, once a group, kept in
+//!   the settings) with Review: a round of the group's problems mixed together in Practice (`practice`).
 //! - A group's header shows its progress (`group_label`): "n/N" pages done once one is, a ✓ once all are; a
 //!   page is done when every goal is met (`page_done`), and the run bar's group name carries the same.
 //! - Pages are made the first time they're shown and kept after (a page once built stays built, as in the Python
@@ -96,8 +98,13 @@ pub struct Shell {
     tried: Vec<BTreeSet<usize>>,
     /// Whether each page's trial box has had the trials tried in earlier runs put back.
     restored: Vec<bool>,
-    /// What was last kept: the theme, how many pages seen, problems solved and trials tried (each only grows).
-    kept: (usize, usize, usize, usize),
+    /// What was last kept: the theme, how many pages seen, problems solved, trials tried, groups recapped and
+    /// review rounds finished (each but the theme only grows); None before the first frame.
+    kept: Option<(usize, usize, usize, usize, usize, usize)>,
+    /// The groups whose recap has shown, by name.
+    recapped: BTreeSet<String>,
+    /// The group whose recap strip shows, until it's closed or its review starts.
+    recap: Option<usize>,
     /// The page whose first-visit strip shows, until it's closed or the reader moves on.
     strip: Option<usize>,
     /// Whether P is down, holding the page's body pulled out.
@@ -158,7 +165,9 @@ impl Shell {
             seen: BTreeSet::new(),
             tried: vec![BTreeSet::new(); n_pages],
             restored: vec![false; n_pages],
-            kept: (0, 0, 0, 0),
+            kept: None,
+            recapped: BTreeSet::new(),
+            recap: None,
             strip: None,
             plucking: false,
             note: None,
@@ -357,8 +366,11 @@ impl Shell {
                 self.tried[i].extend(numbers.iter().filter(|&&n| n > 0).map(|n| n - 1));
             }
         }
+        self.recapped.extend(saved.recapped.iter().cloned());
+        for (group, &rounds) in &saved.reviewed {
+            self.practice.mark_reviewed(group, rounds);
+        }
         self.settings = settings;
-        self.kept = self.keeping();
         self
     }
 
@@ -377,9 +389,17 @@ impl Shell {
         self.seen.contains(attr)
     }
 
-    fn keeping(&self) -> (usize, usize, usize, usize) {
+    fn keeping(&self) -> Option<(usize, usize, usize, usize, usize, usize)> {
         let tried = self.tried.iter().map(BTreeSet::len).sum();
-        (self.theme, self.seen.len(), self.practice.solved().len(), tried)
+        let reviewed = self.practice.reviewed().values().sum();
+        Some((
+            self.theme,
+            self.seen.len(),
+            self.practice.solved().len(),
+            tried,
+            self.recapped.len(),
+            reviewed,
+        ))
     }
 
     /// Whether every one of page `i`'s goals is met: its trial tried and its problem solved (as the Python app ticks
@@ -443,11 +463,11 @@ impl Shell {
         } else if self.strip.is_some_and(|i| i != self.current) {
             self.strip = None; // moved on: it was for that page's first visit
         }
-        let now = self.keeping();
-        if now == self.kept {
-            return;
+        if self.keeping() == self.kept {
+            return; // nothing new done: no group newly finished either
         }
-        self.kept = now;
+        self.recap_done_group();
+        self.kept = self.keeping(); // the first frame too: a group finished in an earlier run recaps now
         let mut solved: std::collections::BTreeMap<String, BTreeSet<String>> = Default::default();
         for (attr, key) in self.practice.solved() {
             solved.entry(attr.clone()).or_default().insert(key.clone());
@@ -464,7 +484,55 @@ impl Shell {
             seen: self.seen.clone(),
             solved,
             tried,
+            recapped: self.recapped.clone(),
+            reviewed: self.practice.reviewed().clone(),
         });
+    }
+
+    /// Put up the recap of a group the reader has finished (every page done) and not yet seen it for: once a group.
+    fn recap_done_group(&mut self) {
+        if self.recap.is_some() {
+            return;
+        }
+        let done = (0..self.groups.len()).find(|&g| {
+            let (done, total) = self.group_progress(g);
+            done == total && !self.recapped.contains(&self.groups[g].name)
+        });
+        if let Some(g) = done {
+            self.recapped.insert(self.groups[g].name.clone());
+            self.recap = Some(g);
+        }
+    }
+
+    /// The group whose recap strip shows, if one does.
+    pub fn recap_showing(&self) -> Option<&str> {
+        self.recap.map(|g| self.groups[g].name.as_str())
+    }
+
+    /// The recap strip, once a group is done: what the group built, and a round of its problems mixed in Practice.
+    fn group_recap(&mut self, ui: &mut egui::Ui) {
+        let Some(g) = self.recap else { return };
+        let (name, text) = (self.groups[g].name.clone(), self.groups[g].recap.clone());
+        let (mut review, mut close) = (false, false);
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(format!("✓ {name}."));
+            crate::rich::label(ui, &text, false);
+            review = ui
+                .button(format!("Review: {name}"))
+                .on_hover_text("A round of the group's problems mixed together, with new numbers, in Practice")
+                .clicked();
+            let r = ui.small_button("✕").on_hover_text("Close this");
+            let enabled = r.enabled();
+            r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, enabled, "Close the recap"));
+            close = r.clicked();
+        });
+        if review {
+            self.practice.open = true;
+            self.practice.start_review(&name);
+        }
+        if review || close {
+            self.recap = None;
+        }
     }
 
     /// Whether the page showing has its first-visit strip up.
@@ -992,6 +1060,9 @@ impl eframe::App for Shell {
         egui::Panel::top("run bar").show(ui, |ui| self.run_bar(ui));
         if self.strip_showing() {
             egui::Panel::top("first visit").show(ui, |ui| self.first_visit(ui));
+        }
+        if self.recap.is_some() {
+            egui::Panel::top("group recap").show(ui, |ui| self.group_recap(ui));
         }
         if self.show_list {
             egui::Panel::left("course")

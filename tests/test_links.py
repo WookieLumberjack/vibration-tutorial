@@ -104,6 +104,14 @@ def test_the_course_lists_every_page_once():
     assert sorted(ORDER) == sorted(PAGE_TITLES) == sorted(notes())
 
 
+def test_every_group_has_its_recap():
+    from vib_tutorial.course.links import GROUP_RECAPS
+
+    assert list(GROUP_RECAPS) == [group for group, _ in COURSE], "one recap a group, in the course's order"
+    for group, text in GROUP_RECAPS.items():
+        assert text.endswith(".") and len(text.split()) <= 70, f"{group}'s recap: a few lines, ending a sentence"
+
+
 def test_every_page_but_the_main_windows_names_its_class():
     from PySide6 import QtWidgets
 
