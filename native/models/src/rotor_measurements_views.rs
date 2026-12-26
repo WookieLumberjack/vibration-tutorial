@@ -361,21 +361,24 @@ fn shown(v: &[Vec<c64>], rpm: &[f64], sensor: &Sensor, k: usize, integrate: bool
     column.iter().map(|x| x[0] * scale).collect()
 }
 
-/// The steady 1X vectors from slow roll to the top speed: the curve a slow enough run follows (rpm, [speed][sensor]).
-pub fn exact(run: &LiveMeasurement) -> (Vec<f64>, Vec<Vec<c64>>) {
-    let rotor = &run.live.rotor;
-    let (top, slow) = (run.top, run.slow);
-    let mut rpm = linspace(slow, top, EXACT_POINTS);
-    for c in rm::compatibility(rotor, top).criticals {
-        rpm.extend(linspace(0.9 * c.rpm, 1.1 * c.rpm, EXACT_POINTS / 2));
-    }
-    let mut rpm: Vec<f64> = rpm.into_iter().map(|x| x.clamp(slow, top)).collect();
-    rpm.sort_by(f64::total_cmp);
-    rpm.dedup();
-    let sensors = rm::sensors(rotor, &run.setup.angles, run.setup.distance);
-    let assembly = assemble(rotor).expect("a rotor the run was made from");
-    let v = rm::steady_vectors(&assembly, &sensors, &rpm, run.setup.bow, run.setup.push);
-    (rpm, v)
+/// The steady 1X vectors from slow roll to the top speed: the curve a slow enough run follows (rpm, [speed][sensor]),
+/// worked out once a run (a Campbell sweep and a solve a speed: far too slow for a frame, #911).
+pub fn exact(run: &LiveMeasurement) -> &(Vec<f64>, Vec<Vec<c64>>) {
+    run.steady.get_or_init(|| {
+        let rotor = &run.live.rotor;
+        let (top, slow) = (run.top, run.slow);
+        let mut rpm = linspace(slow, top, EXACT_POINTS);
+        for c in &run.compatibility().criticals {
+            rpm.extend(linspace(0.9 * c.rpm, 1.1 * c.rpm, EXACT_POINTS / 2));
+        }
+        let mut rpm: Vec<f64> = rpm.into_iter().map(|x| x.clamp(slow, top)).collect();
+        rpm.sort_by(f64::total_cmp);
+        rpm.dedup();
+        let sensors = rm::sensors(rotor, &run.setup.angles, run.setup.distance);
+        let assembly = assemble(rotor).expect("a rotor the run was made from");
+        let v = rm::steady_vectors(&assembly, &sensors, &rpm, run.setup.bow, run.setup.push);
+        (rpm, v)
+    })
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -444,7 +447,7 @@ fn curves(
 /// The checked sensors' 1X amplitude and lag against the speed, each leg, beside the steady curve.
 pub fn bode(run: &LiveMeasurement, state: &MeasureState) -> BodeView {
     let ex = exact(run);
-    let curves = curves(run, state, &ex, |v, _| v);
+    let curves = curves(run, state, ex, |v, _| v);
     let revolutions: usize = run
         .legs
         .iter()
@@ -599,7 +602,7 @@ pub fn polar_grid(reach: f64, sensors: Vec<(f64, String, String)>) -> PolarGrid 
 pub fn polar(run: &LiveMeasurement, state: &MeasureState) -> PolarView {
     let ex = exact(run);
     let ks = checked(run, state);
-    let curves = curves(run, state, &ex, |v, s| on_polar(&v, s.angle));
+    let curves = curves(run, state, ex, |v, s| on_polar(&v, s.angle));
     let label = if ks.len() == 1 {
         run.sensors[ks[0]].label()
     } else {
@@ -664,7 +667,7 @@ pub fn band(run: &LiveMeasurement, state: &MeasureState) -> (f64, f64) {
         let hi = peaks.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         return ((1.0 - BAND) * lo, (1.0 + BAND) * hi);
     }
-    let c = rm::compatibility(&run.live.rotor, run.top);
+    let c = run.compatibility();
     let first = c.criticals.first().map_or(0.5 * run.top, |x| x.rpm);
     ((1.0 - BAND) * first, (1.0 + BAND) * first)
 }
@@ -873,7 +876,7 @@ pub fn fit_data(run: &LiveMeasurement, state: &MeasureState) -> FitData {
             .collect(),
         band: band(run, state),
         sensors: checked(run, state),
-        criticals: rm::compatibility(&run.live.rotor, run.top).criticals,
+        criticals: run.compatibility().criticals.clone(),
         settling: if state.tracking == Tracking::Band {
             run.setup.settling
         } else {
@@ -1880,10 +1883,11 @@ pub fn exact_grid(rotor: &Rotor, sensors: &[Sensor], top_rpm: f64) -> ExactGrid 
 
 /// The criticals the run passes through, by speed: the modes the MAC tab compares with.
 fn in_run(run: &LiveMeasurement) -> Vec<Critical> {
-    let c = rm::compatibility(&run.live.rotor, run.top);
-    let mut out: Vec<Critical> = c
+    let mut out: Vec<Critical> = run
+        .compatibility()
         .criticals
-        .into_iter()
+        .iter()
+        .cloned()
         .filter(|x| x.rpm <= run.top && x.branch < rf::MAC_BRANCHES)
         .collect();
     out.sort_by(|a, b| a.rpm.total_cmp(&b.rpm));

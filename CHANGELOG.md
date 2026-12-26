@@ -7,6 +7,11 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app's Rotor measurements keeps up again (#911): the rotor's criticals and the steady 1X curve are
+  worked out once a run, and the controls' check once a change, not every frame (a frame took 0.3 s on the Bode
+  tab, now about a millisecond). Machinery diagnostics' cracked shaft steps about five times faster: the rotor's
+  matrices are built once a system, not at every speed of a run-up, and the crack's turning stiffness once a
+  stretch of run.
 - The egui app's Continuous systems scrubs: a time strip under the bodies follows the continuum and its mesh at
   0.4 of the length (on a plate, a dot), and paused, a press or drag on it draws the bodies as they were then. Every
   page with motion now scrubs but four, on purpose: FRF matrix, Random vibration, Signals and Vibro-acoustics.

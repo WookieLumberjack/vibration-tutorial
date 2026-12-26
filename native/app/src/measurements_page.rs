@@ -39,7 +39,7 @@ use vib_models::plot::Curve;
 use vib_models::rotor_builder::Rotor;
 use vib_models::rotor_builder_trials as builder_trials;
 use vib_models::rotor_fits::{ExactGrid, MAX_ORDER, Method, Weight};
-use vib_models::rotor_measurements::{self as rm, Kind, Sensor};
+use vib_models::rotor_measurements::{self as rm, Compatibility, Kind, Sensor};
 use vib_models::rotor_measurements_trials::{
     self as trials, Drive, Layout, Legs, MeasureState, PLAYBACK, System, TAB_BODE, TAB_FIT, TAB_MAC, Tracking,
 };
@@ -237,6 +237,9 @@ pub struct MeasurementsPage {
     /// MACs kept, one a probe layout, in the order kept.
     pub kept_mac: Vec<KeptMac>,
     grid: Option<(GridKey, ExactGrid)>,
+    /// The controls' rotor and top speed, and whether it can be measured: a Campbell sweep, worked out on a change
+    /// only (#911).
+    compat: Option<((Rotor, f64), Compatibility)>,
     /// Paused: the time the end view is drawn at, scrubbed back on the waves.
     pub scrub: Option<f64>,
     end_reach: f64,
@@ -284,6 +287,7 @@ impl MeasurementsPage {
             kept: Vec::new(),
             kept_mac: Vec::new(),
             grid: None,
+            compat: None,
             scrub: None,
             end_reach: 0.0,
             end_probes: Vec::new(),
@@ -334,6 +338,19 @@ impl MeasurementsPage {
         trials::run_rotor(&self.state, &self.rotor)
     }
 
+    /// `rm::compatibility` of the rotor and top speed the controls show, worked out again only when either changes.
+    fn compatibility(&mut self) -> Compatibility {
+        let key = (self.run_rotor(), trials::run_top(&self.state, self.top));
+        match &self.compat {
+            Some((k, c)) if *k == key => c.clone(),
+            _ => {
+                let c = rm::compatibility(&key.0, key.1);
+                self.compat = Some((key, c.clone()));
+                c
+            }
+        }
+    }
+
     fn handled(&mut self) {
         if self.handled_at.is_none() {
             self.handled_at = Some(self.run_t());
@@ -366,6 +383,9 @@ impl MeasurementsPage {
         let rotor = self.run_rotor();
         let top = trials::run_top(&self.state, self.top);
         self.live = trials::live(&self.state, &rotor, top).ok().flatten();
+        if let (Some(run), Some(((r, t), c))) = (&self.live, &self.compat) {
+            run.knows(r, *t, c);
+        }
         self.fit = None;
         self.swept = None;
         self.step_curves.clear();
@@ -782,8 +802,7 @@ impl MeasurementsPage {
             .tip("top")
             .replace("{}", &format!("{} rpm", number(self.builders_top, 6)));
         let single = self.state.system == System::Single;
-        let rotor = self.run_rotor();
-        let c = rm::compatibility(&rotor, trials::run_top(&self.state, self.top));
+        let c = self.compatibility();
         let mut load = false;
         let mut top = self.top;
         let mut pair: Option<(f64, f64)> = None;

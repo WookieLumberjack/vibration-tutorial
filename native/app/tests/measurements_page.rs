@@ -310,3 +310,36 @@ fn a_live_change_starts_the_run_again_held_and_paused_it_scrubs() {
         "a finished run starts over"
     );
 }
+
+/// A frame works nothing out again (#911): the criticals' Campbell sweep and the steady curve are once a run, the
+/// controls' check once a change. Each took a few hundred ms of every frame; a frame now takes a few.
+#[test]
+fn a_frame_solves_nothing_again() {
+    use vib_models::rotor_measurements_trials::TAB_BODE;
+    let mut h = harness();
+    let i = trial(h.state(), "A fast run-up");
+    h.state_mut().load_trial(i);
+    h.state_mut().state.tab = TAB_BODE;
+    for _ in 0..5 {
+        h.state_mut().run_for(1.0 / 60.0);
+        h.run();
+    }
+    let mut each = Vec::new();
+    for tab in [TAB_BODE, TAB_FIT] {
+        h.state_mut().state.tab = tab;
+        h.run();
+        for _ in 0..5 {
+            let t = std::time::Instant::now();
+            h.state_mut().run_for(1.0 / 60.0);
+            h.run();
+            each.push(t.elapsed().as_secs_f64() * 1e3);
+        }
+    }
+    each.sort_by(f64::total_cmp);
+    eprintln!("frames (ms): {each:?}");
+    let median = each[each.len() / 2];
+    assert!(
+        median < 60.0,
+        "a frame takes {median:.0} ms: something is solved every frame"
+    );
+}
