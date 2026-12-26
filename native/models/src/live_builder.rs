@@ -54,6 +54,73 @@ pub const RAMP: f64 = 500.0;
 pub const TRIP: f64 = 10e-3;
 /// Samples the record keeps.
 pub const CAPACITY: usize = 60_000;
+/// Seconds of shape kept for the scrub to go back over (`Shapes`), the time strip's span.
+pub const SHAPE_SECONDS: f64 = 2.0;
+/// The shortest gap between kept shapes (s): 40 a revolution at 3000 rpm.
+pub const SHAPE_GAP: f64 = 5e-4;
+
+/// Every DOF over the last `SHAPE_SECONDS`, a row at most every `SHAPE_GAP`, in f32 (the drawing's precision), for
+/// the scrub to draw the rotor as it was. The record keeps only the points' translations, and the Ritz basis the
+/// run steps in changes under it, so the shapes are kept in full. A new rotor starts them again.
+#[derive(Clone, Debug, Default)]
+pub struct Shapes {
+    pub columns: usize,
+    pub t: Vec<f64>,
+    pub q: Vec<f32>, // row-major, `columns` a row
+}
+
+impl Shapes {
+    pub fn new(columns: usize) -> Self {
+        Self {
+            columns,
+            t: vec![],
+            q: vec![],
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.t.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.t.is_empty()
+    }
+
+    fn push(&mut self, t: f64, q: &[f64]) {
+        if q.len() != self.columns || self.t.last().is_some_and(|last| t - last < SHAPE_GAP) {
+            return;
+        }
+        self.t.push(t);
+        self.q.extend(q.iter().map(|x| *x as f32));
+        if self.t[0] < t - 2.0 * SHAPE_SECONDS {
+            // in batches, so a row isn't moved every step
+            let start = self.t.partition_point(|s| *s < t - SHAPE_SECONDS);
+            self.t.drain(..start);
+            self.q.drain(..start * self.columns);
+        }
+    }
+
+    /// Every DOF at time `s`, between the rows either side of it (None outside what's kept).
+    pub fn at(&self, s: f64) -> Option<Vec<f64>> {
+        let (first, last) = (*self.t.first()?, *self.t.last()?);
+        if s < first || s > last {
+            return None;
+        }
+        let row = |i: usize| &self.q[i * self.columns..(i + 1) * self.columns];
+        let j = self.t.partition_point(|t| *t < s).min(self.t.len() - 1);
+        if j == 0 || self.t[j] == s {
+            return Some(row(j).iter().map(|x| *x as f64).collect());
+        }
+        let w = (s - self.t[j - 1]) / (self.t[j] - self.t[j - 1]);
+        let (a, b) = (row(j - 1), row(j));
+        Some(
+            a.iter()
+                .zip(b)
+                .map(|(a, b)| *a as f64 + w * (*b as f64 - *a as f64))
+                .collect(),
+        )
+    }
+}
 /// s: changes closer than this share one mark (`live_run.MARK_GAP`).
 const MARK_GAP: f64 = 0.25;
 /// Maps kept (`foh.MapCache(24)`).
@@ -197,6 +264,7 @@ pub struct LiveBuilder {
     pub tripped: bool,
     /// The speed (rpm), the mark's angle, every point's x, then every point's y.
     pub record: SampleBuffer,
+    pub shapes: Shapes,
     pub changed_at: f64,
     pub edits: Vec<f64>,
     pub jumps: Vec<Jump>,
@@ -228,6 +296,7 @@ impl LiveBuilder {
         let m = model(&assembly, 0.0, &[]);
         let mut live = Self {
             record: SampleBuffer::new(2 + 2 * rotor.points(), CAPACITY),
+            shapes: Shapes::default(),
             rotor,
             assembly,
             target: 0.0,
@@ -261,6 +330,7 @@ impl LiveBuilder {
     pub fn start(&mut self, rotor: Rotor, rpm: f64, at_speed: bool) -> Result<()> {
         self.assembly = assemble(&rotor)?;
         self.record = SampleBuffer::new(2 + 2 * rotor.points(), CAPACITY);
+        self.shapes = Shapes::new(self.assembly.n());
         self.rotor = rotor;
         self.target = rpm.max(0.0) * RPM;
         self.omega = if at_speed { self.target } else { 0.0 };
@@ -665,6 +735,7 @@ impl LiveBuilder {
             rows.push(phase[i]);
             rows.extend(xs.iter().map(|d| q[*d]));
             rows.extend(ys.iter().map(|d| q[*d]));
+            self.shapes.push(t[i], &q);
             let at: Vec<[f64; 2]> = xs.iter().zip(&ys).map(|(a, b)| [q[*a], q[*b]]).collect();
             biggest = at.iter().fold(biggest, |m, p| m.max(p[0].hypot(p[1])));
             xy.push(at);
@@ -713,7 +784,11 @@ impl LiveBuilder {
 
     /// Each shaft element's bending moment at its two ends (N·m): the two planes' together.
     pub fn moments(&self) -> Vec<[f64; 2]> {
-        let q = self.q();
+        self.moments_of(&self.q())
+    }
+
+    /// Each section's bending moment at its two ends, of the displacements `q` (N·m).
+    pub fn moments_of(&self, q: &[f64]) -> Vec<[f64; 2]> {
         self.assembly
             .parts
             .iter()

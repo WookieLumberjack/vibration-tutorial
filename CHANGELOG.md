@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app's Rotor builder scrubs: its Response tab gains a time strip of the probe's x over the last two
+  seconds, and paused, a press or drag on it draws the rotor and its whirl as they were then (the forces stay at
+  the pause: the kept shapes have no velocities).
 - The egui app's Frame builder scrubs: paused, press or drag across the Response tab's trace to see the frame as it
   was then, its members' forces colored (the supports' reactions aren't drawn there: the record keeps no
   accelerations).

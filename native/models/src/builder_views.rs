@@ -21,7 +21,7 @@ use vib_kernels::linalg::Mat as KMat;
 
 use crate::frame_views::Block;
 use crate::free_body::{Arrow, ArrowScale, FreeBody, Outline, force};
-use crate::live_builder::{LiveBuilder, TRIP};
+use crate::live_builder::{LiveBuilder, SHAPE_SECONDS, TRIP};
 use crate::rotor_builder::{
     Assembly, BearingKind, Part, RPM, Rotor, Selection, TWO_PI, Theory, WhirlModes, assemble, deflection, dof_label,
     film_state, modes,
@@ -306,6 +306,80 @@ pub fn side_view(state: &BuilderState, run: Option<&LiveBuilder>, display: &mut 
     }
 }
 
+/// The rotor as it was at time `s` (paused, scrubbed), from the run's shapes, drawn at the gain shown now: its
+/// sections shaded by the bending moment then, which follows from the shape alone. The bearings' pushes need the
+/// velocities and the magnets' currents the shapes don't keep, so none are drawn. None if `s` isn't kept.
+pub fn side_view_at(run: &LiveBuilder, display: &Display, height: f64, s: f64) -> Option<SideView> {
+    let q_then = run.shapes.at(s)?;
+    let reach = recent_reach(run);
+    let gain = SWING * height / reach;
+    let q: Vec<f64> = q_then.iter().map(|x| x * gain).collect();
+    let moments: Vec<f64> = run.moments_of(&q_then).iter().map(|m| m[0].max(m[1])).collect();
+    let strokes = strokes(&run.rotor, &q, &moments, display.moments.largest);
+    let rpm = rpm_at(run, s).unwrap_or(run.rpm());
+    let text = format!(
+        "{} rpm then. Drawn {} times larger; largest bending moment then {}.",
+        number(rpm, 4),
+        number(gain, 2),
+        fmt(moments.iter().copied().fold(0.0, f64::max), "N·m")
+    );
+    Some(SideView {
+        q: Some(q),
+        gain,
+        strokes,
+        pushes: vec![],
+        text,
+    })
+}
+
+/// The speed at time `s`, from the record (rpm).
+fn rpm_at(run: &LiveBuilder, s: f64) -> Option<f64> {
+    let t = &run.record.t;
+    let j = t.partition_point(|x| *x < s);
+    (j < t.len()).then(|| run.record.row(j)[0])
+}
+
+/// The time strip: the probe's x against time over the last `SHAPE_SECONDS` (µm), and the changes made in it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StripView {
+    pub t: Vec<f64>,
+    pub x: Vec<f64>,
+    /// (first, last) of the span shown (s).
+    pub span: (f64, f64),
+    pub edits: Vec<f64>,
+    pub label: String,
+}
+
+/// The most points the strip draws.
+pub const STRIP_POINTS: usize = 2000;
+
+pub fn strip_view(state: &BuilderState, run: Option<&LiveBuilder>) -> StripView {
+    let node = probe_at(state);
+    let label = format!("x at node {} (µm)", node + 1);
+    let Some(run) = run else {
+        return StripView {
+            t: vec![],
+            x: vec![],
+            span: (0.0, SHAPE_SECONDS),
+            edits: vec![],
+            label,
+        };
+    };
+    let end = run.t();
+    let span = ((end - SHAPE_SECONDS).max(0.0), end.max(SHAPE_SECONDS));
+    let from = run.record.window_start(SHAPE_SECONDS);
+    let len = run.record.len() - from;
+    let k = len.div_ceil(STRIP_POINTS).max(1);
+    let rows: Vec<usize> = (from..run.record.len()).step_by(k).collect();
+    StripView {
+        t: rows.iter().map(|i| run.record.t[*i]).collect(),
+        x: rows.iter().map(|i| run.record.row(*i)[2 + node] * 1e6).collect(),
+        span,
+        edits: run.edits.iter().copied().filter(|e| *e >= span.0).collect(),
+        label,
+    }
+}
+
 fn strokes(rotor: &Rotor, q: &[f64], moments: &[f64], top: f64) -> Vec<Stroke> {
     if top <= 0.0 {
         return vec![];
@@ -388,6 +462,19 @@ pub struct WhirlFrame {
 
 pub fn whirl_view(run: Option<&LiveBuilder>) -> Option<WhirlFrame> {
     let run = run?;
+    whirl_until(run, run.record.len(), run.q())
+}
+
+/// The whirl as it was at time `s` (paused, scrubbed): the orbits ending then, the shape then. None if `s` isn't
+/// kept.
+pub fn whirl_view_at(run: &LiveBuilder, s: f64) -> Option<WhirlFrame> {
+    let q = run.shapes.at(s)?;
+    let end = run.record.t.partition_point(|t| *t <= s);
+    whirl_until(run, end, q)
+}
+
+/// The orbits over the record's rows before `end`, and `q`, scaled for the whirl view.
+fn whirl_until(run: &LiveBuilder, end: usize, q: Vec<f64>) -> Option<WhirlFrame> {
     let scale = WHIRL / recent_reach(run);
     let turn = if run.omega > 0.0 {
         TWO_PI / run.omega
@@ -395,8 +482,12 @@ pub fn whirl_view(run: Option<&LiveBuilder>) -> Option<WhirlFrame> {
         ORBIT_TIME.1
     };
     let span = (ORBIT_TURNS * turn).clamp(ORBIT_TIME.0, ORBIT_TIME.1);
-    let from = run.record.window_start(span);
-    let len = run.record.len() - from;
+    let t = &run.record.t;
+    let from = match end.checked_sub(1) {
+        Some(last) => t[..end].partition_point(|x| *x < t[last] - span),
+        None => 0,
+    };
+    let len = end - from;
     // every k-th, ending on the sample now
     let k = len.div_ceil(ORBIT_POINTS).max(1);
     let mut rows: Vec<usize> = (0..len).rev().step_by(k).map(|i| from + i).collect();
@@ -417,7 +508,7 @@ pub fn whirl_view(run: Option<&LiveBuilder>) -> Option<WhirlFrame> {
         vec![]
     };
     Some(WhirlFrame {
-        q: run.q().iter().map(|x| x * scale).collect(),
+        q: q.iter().map(|x| x * scale).collect(),
         orbits,
     })
 }
