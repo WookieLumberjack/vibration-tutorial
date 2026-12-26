@@ -26,7 +26,9 @@ A page is laid out for reading in a browser (#915): the course down the side (`_
 narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
 (`_headings`: each heading's `<a name>` its `id`, so the app's deep links still land, and its levels under the
 `<h1>`), previous and next (`_pager`, in place of the notes' own Next line), and its figures `FIG_SCALE` times the
-size they're drawn for Qt's pane.
+size they're drawn for Qt's pane. For a screen reader and a keyboard: a figure is a `<figure>` (`_figures`, out of
+Qt's centering table, its caption row a `<figcaption>`), its SVG an image named by the docstring of the function that
+draws it (`_described`); a notation table has a caption and scoped headers (`_notation`); a skip link leads to `<main>`.
 
 None of that needs Qt: `maths`, `figures` and `style` are Qt-free, and a figure's labels are measured from
 `font_metrics`' tables. A page's notes still come from its module, which for a page not yet rebuilt is a Qt
@@ -45,7 +47,7 @@ import html as html_lib
 import json
 import re
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -189,10 +191,12 @@ def standalone(name: str, html: str, equations: str = "katex") -> str:
             svg = draw()
         finally:
             style.set_theme(before)
-        return f'<span class="fig">{_scaled(themed(svg, roles))}</span>'
+        named = svg.replace("<svg ", f'<svg role="img" aria-label="{_described(draw)}" ', 1)
+        return f'<span class="fig">{_scaled(themed(named, roles))}</span>'
 
     body = EQ_IMG.sub(equation, html)
-    body = FIG_IMG.sub(figure, body)
+    body = _figures(FIG_IMG.sub(figure, body))
+    body = NOTATION.sub(_notation, body)
     body = NEXT_LINE.sub("", body)  # the pager says it
     body = PAGE_LINK.sub(lambda m: f'href="{file_name(m.group(1))}{m.group(2) or ""}"', body)
     body = ACTION_LINK.sub(r"\1", GOAL_ACTIONS.sub("", body))
@@ -310,6 +314,47 @@ def _pager(name: str) -> str:
     return f'<nav class="pager" aria-label="Previous and next">{"".join(parts)}</nav>'
 
 
+FIG_SPAN = r'<span class="fig">(<svg.*?</svg>)</span>'
+FIG_WRAPPED = re.compile(
+    rf"<table[^>]*>\s*<tr><td[^>]*>\s*{FIG_SPAN}\s*</td></tr>(?:\s*<tr><td[^>]*>(.*?)</td></tr>)?\s*</table>"
+    rf"|<p[^>]*>\s*{FIG_SPAN}\s*</p>",
+    re.S,
+)
+NOTATION = re.compile(r'(<table[^>]*>)(<tr><th align="left">Symbol</th>.*?</tr>)')
+
+
+def _described(draw: Callable[[], str]) -> str:
+    """A figure's accessible name: the first paragraph of the docstring of the function that draws it."""
+    doc = (draw.__doc__ or "").strip().split("\n\n")[0]
+    if not doc:
+        raise ValueError(f"{draw.__qualname__} draws a figure with no docstring to name it by")
+    return html_lib.escape(" ".join(doc.split()), quote=True)
+
+
+def _figures(body: str) -> str:
+    """Each figure's wrapper (Qt's centering table, its second row a caption when it has one, or a paragraph of its
+    own) becomes a `<figure>`, the caption its `<figcaption>`."""
+
+    def figure(m: re.Match[str]) -> str:
+        svg, caption = m.group(1) or m.group(3), m.group(2)
+        if caption:
+            caption = re.sub(r"^\s*<i>(.*)</i>\s*$", r"\1", caption, flags=re.S)
+            return f'<figure class="fig">{svg}<figcaption>{caption}</figcaption></figure>'
+        return f'<figure class="fig">{svg}</figure>'
+
+    body = FIG_WRAPPED.sub(figure, body)
+    if left := body.count('<span class="fig">'):
+        raise ValueError(f"{left} figures in a wrapper the export doesn't know")
+    return body
+
+
+def _notation(m: re.Match[str]) -> str:
+    """A notation table (`notes_pages`) with a caption and its header cells' scope. (A visually hidden caption
+    widened Chrome's first column, so it shows.)"""
+    header = m.group(2).replace("<th ", '<th scope="col" ')
+    return f'{m.group(1)}<caption>Each symbol on this page, what it means and its units</caption>{header}'
+
+
 def _scaled(svg: str) -> str:
     """`svg` drawn `FIG_SCALE` times its size (its viewBox keeps the drawing; the stylesheet keeps it in the column)."""
 
@@ -337,9 +382,8 @@ def _katex_head() -> str:
 def _document(title: str, body: str, katex: bool = False, sidebar: str = "") -> str:
     """A page: `notes.css` for its look and `notes.js` for its theme, read before it paints; `body` in its `<main>`,
     beside the course's `sidebar` when there is one."""
-    layout = (
-        f'<div class="layout">\n{sidebar}\n<main>\n{body}\n</main>\n</div>' if sidebar else f"<main>\n{body}\n</main>"
-    )
+    main = f'<main id="content" tabindex="-1">\n{body}\n</main>'
+    layout = f'<div class="layout">\n{sidebar}\n{main}\n</div>' if sidebar else main
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -350,6 +394,7 @@ def _document(title: str, body: str, katex: bool = False, sidebar: str = "") -> 
 <link rel="stylesheet" href="notes.css">
 {_katex_head() if katex else ""}</head>
 <body>
+<a class="skip" href="#content">Skip to the notes</a>
 {layout}
 </body>
 </html>
@@ -413,7 +458,14 @@ h3 {{ font-size: 1.1em; }}
 .m {{ font-family: 'STIX Two Text', serif; white-space: nowrap; font-size: {maths.INLINE_SIZE}em; }}
 .eq > svg, .fig > svg {{ max-width: 100%; height: auto; }}  /* not KaTeX's own: its radicals are SVGs */
 .eq[data-tex] {{ display: block; text-align: center; margin: 0.5em 0; }}
-.fig {{ display: block; text-align: center; }}
+.fig {{ display: block; text-align: center; margin: 1em 0; }}
+figcaption {{ max-width: 560px; margin: 0.4em auto 0; text-align: left; font-size: 0.9em; color: var(--muted); }}
+td .m {{ white-space: normal; }}  /* a notation row's long list of symbols wraps */
+caption {{ caption-side: top; text-align: left; font-size: 0.9em; color: var(--muted); padding: 0 8px 4px; }}
+.skip {{ position: absolute; left: 8px; top: -40px; padding: 4px 10px; background: var(--page-background);
+         border: 1px solid var(--page-link); z-index: 1; }}
+.skip:focus {{ top: 8px; }}
+main:focus {{ outline: none; }}
 table {{ border-collapse: collapse; }}
 td, th {{ padding: 2px 8px; vertical-align: top; }}
 """
