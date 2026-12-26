@@ -49,7 +49,7 @@ const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: pred
 const RATIO_BOUNDS: (f64, f64) = (0.01, 10.0); // Δt/T the step line drags between (the plots' span)
 const LINE_REACH_PX: f32 = 8.0; // how near the step line a press takes it
 const SPEED: usize = 3; // 1×
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the run, some ask you to predict what you'll see first.</p>";
 const BODY_NAMES: [&str; 2] = ["The mass as scheme A steps it", "The mass as scheme B steps it"];
 
@@ -697,7 +697,7 @@ impl IntegrationPage {
         } else {
             rich::label(
                 ui,
-                "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                 false,
             );
         }

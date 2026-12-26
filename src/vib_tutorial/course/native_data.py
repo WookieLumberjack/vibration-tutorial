@@ -79,9 +79,9 @@ def themes() -> dict[str, Any]:
 
 def keys() -> dict[str, Any]:
     return {
-        "about": "The app's keys (links.KEYS), and macOS's spelling, applied last to first (links.MAC_KEYS). Written "
+        "about": "The app's keys (links.KEYS, but the Python app's own), and macOS's spelling, applied last to first (links.MAC_KEYS). Written "
         "by scripts/export_native_data.py.",
-        "keys": [{"keys": k, "what": what} for k, what in links.KEYS],
+        "keys": [{"keys": k, "what": what} for k, what in links.KEYS if not what.endswith(links.PYTHON_ONLY)],
         "mac": [{"pc": pc, "mac": mac} for pc, mac in links.MAC_KEYS],
     }
 

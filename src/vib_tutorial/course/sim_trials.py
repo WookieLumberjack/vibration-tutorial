@@ -716,7 +716,7 @@ COUPLING_TIP = (
     "It can never exceed 1, because C<sub>m</sub> is positive semidefinite. "
     "Values near 1 mean the damping force from one mode's motion drives another mode "
     "about as strongly as it damps its own. How much this matters also depends on how "
-    "close the modes' frequencies are. See the Theory tab.</p>"
+    "close the modes' frequencies are. See the notes.</p>"
 )
 
 # The page's tips, here rather than in its Qt modules so the port reads them (`native_data`, `TIPS`).

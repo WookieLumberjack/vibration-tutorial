@@ -221,7 +221,7 @@
     }
   ],
   "tips": {
-    "trials": "<p>Each loads a chain into the Simulation page and splits and couples it to show one idea from the Theory tab.</p>",
+    "trials": "<p>Each loads a chain into the Simulation page and splits and couples it to show one idea from the notes.</p>",
     "mode": "The mode of this subsystem that becomes its oscillator. Or click its row in the table below.",
     "split": "<p>Split the chain after this mass. <b>A</b> is the masses up to it, on the ground as before. <b>B</b> is the rest; the spring and damper that joined it to A are tied to the ground instead.</p><p>Each is solved on its own, one mode of each becomes a single-DOF oscillator, and the two oscillators are joined again, B's on A's.</p>",
     "a_mass": "<p>The mass of A's oscillator.</p><p><b>Modal mass at the interface</b>, 1/φ<sub>tip</sub>² (φ mass-normalized): the mass of A's mode as its tip feels it. B is joined to A at A's tip, so this is the right one.</p><p><b>Effective mass (base)</b>, Γ² with Γ = φᵀM1: the mass of A's mode as a shaking ground feels it. Right for B, which is joined at its base, but not for A. Choose it to see the difference.</p>",

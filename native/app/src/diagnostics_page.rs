@@ -683,7 +683,7 @@ impl DiagnosticsPage {
             _ => {
                 rich::label(
                     ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                     false,
                 );
             }

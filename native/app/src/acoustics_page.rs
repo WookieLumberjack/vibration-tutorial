@@ -70,7 +70,7 @@ const CLEAR_TIP: &str = "<p>Take every landed point off the tabs.</p>";
 const TRIALS_TIP: &str = "<p>Setups to come back to, started at once. Once you've handled the panel, some ask you to \
 predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `AcousticsState`), its prediction left to the trial
 /// box: a field it leaves out, the default's.

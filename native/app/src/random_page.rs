@@ -59,7 +59,7 @@ speed it up to watch the estimates settle.</p>";
 const TRIALS_TIP: &str = "<p>Setups to come back to, each started as a long-shaken chain would be. Once you've \
 handled the chain, some ask you to predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+bar, or F1.</p>";
 
 /// What a control belongs to: the chain's element, the input's kind, the rest of the input or the response or the
 /// analyzer (each changes the run), or the view alone.

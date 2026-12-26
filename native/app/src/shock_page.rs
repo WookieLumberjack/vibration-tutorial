@@ -61,7 +61,7 @@ const DOF_TIP: &str = "Same chain as the Simulation page; changing it here chang
 const TRIALS_TIP: &str = "<p>Shots to come back to, fired at once. Once you've handled the table, some ask you to \
 predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+bar, or F1.</p>";
 const EDIT_LINK: &str = "Its floors, stories and dampers are the <a href='#sim'>Simulation page</a>'s chain.";
 
 /// A story's stiffness factor: e times every 0.5 display units sideways (`STORY`).

@@ -57,10 +57,10 @@ const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: pred
 const TWO_PI_RPM: f64 = TWO_PI / 60.0;
 const READOUT_PX: f32 = 34.0; // the readout under the plots: two lines
 
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the box, some ask you to predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `MountsTrial`).
 pub fn trial(v: &Value) -> MountsTrial {

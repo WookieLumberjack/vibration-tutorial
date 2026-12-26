@@ -75,17 +75,25 @@ ITEM = re.compile(r"<li>(.*?)</li>", re.S)
 PART = re.compile(r"<!--([A-Z_]+)-->")
 EQ = re.compile(r"<eq>(.*?)</eq>", re.S)  # a display equation, in LaTeX (`maths`)
 
-# The keys, as the first page's notes and the About box list them (macOS shows ⌘ for Ctrl: `keys_html`).
+# The keys, as the first page's notes and the About box list them (macOS shows ⌘ for Ctrl: `keys_html`); a key
+# only one app has says which (`PYTHON_ONLY`), and the egui app's list leaves the Python app's out (`native_data.keys`).
 KEYS = (
     ("Space", "start, pause or resume the page's motion (on the Simulation page, its force)"),
-    ("F1", "the page's Theory tab"),
+    ("F1", "the page's notes"),
     ("Ctrl+R", "the page's controls back as it opened (Defaults)"),
     ("P", "hold to pull the page's body out and hold it there, let go to pluck it (the egui app)"),
     ("H / Shift+H", "hold the curves on the plots showing, in gray, to compare a change against / clear them"),
-    ("F5", "Present: the controls folded away, then the right-hand tabs too (the plots the whole width), then back"),
-    ("F6 / F7", "a pointer that follows the mouse / ink: drag to draw on the page (F7 again to use the page)"),
-    ("Esc", "the ink cleared, the pointer and ink off, and a Thing to try's large note hidden"),
-    ("Ctrl+F1", "the Theory window: any page's notes beside the page, the search and the glossary"),
+    (
+        "F5",
+        "Present: the controls folded away, then the right-hand tabs too (the plots the whole width), then back"
+        " (the Python app)",
+    ),
+    (
+        "F6 / F7",
+        "a pointer that follows the mouse / ink: drag to draw on the page (F7 again to use the page) (the Python app)",
+    ),
+    ("Esc", "the ink cleared, the pointer and ink off, and a Thing to try's large note hidden (the Python app)"),
+    ("Ctrl+F1", "the Theory window: any page's notes beside the page, the search and the glossary (the Python app)"),
     ("Ctrl+F2", "the Practice window: problems with new numbers each time"),
     ("Ctrl+1 … Ctrl+9", "a group of pages (the first nine), at the page it last showed"),
     ("Ctrl+PgDown / Ctrl+PgUp", "the next or the previous page in the course"),
@@ -94,14 +102,18 @@ KEYS = (
         "Alt+PgDown / Alt+PgUp",
         "the page's next or previous Thing to try (◂ ▸ beside them); presenting, its note shows large",
     ),
-    ("Ctrl+F", "search every page's notes, in the Theory window (from a page, it opens the window there)"),
-    ("Alt+← / Alt+→", "back and forward in the Theory window"),
+    (
+        "Ctrl+F",
+        "search every page's notes, in the Theory window (from a page, it opens the window there) (the Python app)",
+    ),
+    ("Alt+← / Alt+→", "back and forward in the Theory window (the Python app)"),
     (
         "Ctrl+= or Ctrl++ / Ctrl+- / Ctrl+0 / Ctrl+wheel",
-        "larger, smaller or the usual text in the notes",
+        "larger, smaller or the usual text in the notes (the Python app)",
     ),
     ("Ctrl+Z / Ctrl+Shift+Z", "undo and redo, in the Frame and Rotor builders"),
 )
+PYTHON_ONLY = " (the Python app)"
 MAC_KEYS = (("Alt+", "⌥"), ("Ctrl+", "⌘"), ("Alt+← / Alt+→", "⌘[ / ⌘]"))  # applied last to first: Alt is ⌥ there
 
 

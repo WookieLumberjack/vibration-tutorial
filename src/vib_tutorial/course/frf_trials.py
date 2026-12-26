@@ -29,7 +29,7 @@ __all__ = ["NOTES_HTML", "PROBLEMS", "TIPS", "TRIALS", "FrfTrial", "static_share
 
 # The page's tooltips, here so the port shows the same (`native_data`).
 TIPS = {
-    "trials": "<p>Each sets up the chain and the plots to show one idea from the Theory tab. Loading one replaces the "
+    "trials": "<p>Each sets up the chain and the plots to show one idea from the notes. Loading one replaces the "
     "Simulation page's chain.</p>",
     "quantity": "<p>What each small plot shows. The large plot on the right shows the pair: magnitude with phase, or "
     "real with imaginary part.</p><p>The modal terms add as complex numbers, so their <b>real and imaginary parts "

@@ -89,7 +89,7 @@ holds up its weight, out of the page.</p>";
 const ENERGY_TIP: &str = "<p>Where the energy went: what your hand put in (a pluck), what the damper took out, what \
 each change did (shortening the string as it swings, a heavier bob caught, gravity changed), and what's stored now. \
 Put in, less taken out, with the changes, is what's stored, at every instant.</p>";
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the pendulum, some ask you to predict what you'll see first.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `PendulumTrial`).
@@ -755,7 +755,7 @@ impl PendulumPage {
             _ => {
                 rich::label(
                     ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                     false,
                 );
             }

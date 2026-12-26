@@ -664,10 +664,10 @@ pub fn detail_header(
         );
         let zeros = antiresonance_count(data.n(), j, k);
         parts += &if zeros == 0 {
-            " Undamped, it has no antiresonances (see Theory).".to_string()
+            " Undamped, it has no antiresonances (see the notes).".to_string()
         } else {
             format!(
-                " Undamped, it has {zeros} antiresonance{}{} (see Theory).",
+                " Undamped, it has {zeros} antiresonance{}{} (see the notes).",
                 if zeros > 1 { "s" } else { "" },
                 if zeros > 1 { ", counting any that coincide" } else { "" }
             )

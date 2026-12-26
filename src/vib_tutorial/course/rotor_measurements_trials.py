@@ -423,7 +423,7 @@ TIPS = {
     "still passes half the power. The longer, the narrower its band and the less noise gets through, but the more "
     "it lags and clips a peak the speed sweeps through, and smooths away the ringing after it, which is real. Keep "
     "it shorter than the time the run takes to cross a critical's half-power band; the one-revolution DFT follows "
-    "the shaft's own motion (the Theory: <i>Which tracker is right?</i>).</p>",
+    "the shaft's own motion (the notes: <i>Which tracker is right?</i>).</p>",
     "noise": "<p>Noise on the probes' signals, µm RMS (the pedestals' transducers get the same share).</p>",
     "bow": "<p>A bowed shaft: an arc between the bearings, this much at midspan. It pushes with the shaft's own "
     "stiffness at every speed, and the probes read it at slow roll.</p>",

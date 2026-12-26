@@ -60,7 +60,7 @@ const SHRINK: f64 = 0.5;
 const FINE: usize = 8; // the true orientation, stepped this much finer (`compare`'s default)
 const FLOOR: f64 = 1e-12; // the drift plots' floor
 const READOUT_PX: f32 = 52.0;
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the body, some ask you to predict what you'll see first.</p>";
 const SNAPSHOT_TIP: &str = "<p>The equations of motion at one instant, in the axes picked, with the numbers. While it \
 runs it is the latest instant; pause it and drag the line across the plot to see any other.</p>";
@@ -726,7 +726,7 @@ impl RigidBodyPage {
                 _ => {
                     rich::label(
                         ui,
-                        "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                        "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                         false,
                     );
                 }

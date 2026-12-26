@@ -50,7 +50,7 @@ const REACH: f64 = 0.75; // of a row the largest displacement reaches
 const GRIP: f64 = 0.045; // of the length: how near a grip a press takes it
 const DECAY: f64 = 0.98; // each frame the scale may shrink by this, toward the motion's size
 const LINE_REACH_PX: f32 = 8.0; // how near the frequency line a press takes it
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the run, some ask you to predict what you'll see first.</p>";
 const BODY_NAME: &str = "The continuum and its mesh";
 const PLATE_NAME: &str = "The plate, its deflection in color";
@@ -1424,7 +1424,7 @@ impl ContinuumPage {
             _ => {
                 rich::label(
                     ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                     false,
                 );
             }

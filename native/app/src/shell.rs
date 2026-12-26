@@ -855,8 +855,8 @@ impl Shell {
             let hint = if notes {
                 "The page's notes, in the browser (F1)".to_owned()
             } else {
-                "Export the notes first: uv run python scripts/export_notes.py notes, then run the app with \
-                 VIB_NOTES set to that folder"
+                "The notes aren't beside the app: unpack the whole download, keeping the notes folder next to \
+                 the app. (Built from source: scripts/export_notes.py writes them, and VIB_NOTES names their folder.)"
                     .to_owned()
             };
             if ui

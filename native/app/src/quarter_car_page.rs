@@ -57,7 +57,7 @@ const BUMP: (f64, f64) = (0.05, 0.5); // m: the button's bump, high and long
 const TRIALS_TIP: &str = "<p>Drives to come back to, started at once. Once you've handled the car, some ask you to \
 predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+bar, or F1.</p>";
 
 /// What each grip sets: e times every `per` display units dragged, within its box's range (`GRIPS`).
 pub fn grip(name: &str) -> Option<Grip> {

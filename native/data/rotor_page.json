@@ -326,7 +326,7 @@
     "stick": "<p>Stick the trial weight on in the plane picked, as it runs: any trial weight in another plane comes off.</p>",
     "correct": "<p>Take the trial weights off and put the correction the readings call for on.</p>",
     "again": "<p>Forget the readings and take every weight back off, to the rotor as found.</p>",
-    "trials": "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the rotor, some ask you to predict what you'll see first.</p>",
+    "trials": "<p>Setups to come back to, each showing one idea from the notes. Once you've handled the rotor, some ask you to predict what you'll see first.</p>",
     "reset": "<p>Start the rotor again from rest, held until started; your points are kept.</p>",
     "bode_plot": "<p>The 1X at the picked station and probe against speed, a revolution a point as it runs: its amplitude, and its phase, the angle the vibration peaks at measured from the keyphasor mark (a lag is negative). Points on a rotor since changed are paler. <i>Show the theory</i> adds the steady response and the critical speeds.</p>",
     "polar_plot": "<p>The 1X as a vector each revolution: amplitude out from the center, phase round it. A run through a critical draws a loop, its widest point at the critical.</p>",

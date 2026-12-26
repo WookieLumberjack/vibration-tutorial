@@ -95,7 +95,7 @@ every basis. The modes make VᵀMV and VᵀKV diagonal, but VᵀCV only for some
 const ENERGY_TIP: &str = "<p>Where the energy went: what your hand put in (a pluck), what keeping or turning one arrow \
 did, what each change cost or added (a spring changed at a stretch, mass caught or dropped), what the dampers took \
 out, and what's stored now. Put in, less taken out, with the changes, is what's stored, at every instant.</p>";
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the masses, some ask you to predict what you'll see first.</p>";
 
 /// The theme's roles these pages paint with, by name ("mass.0", "block_tints.b|i"), gray where one is missing.
@@ -887,7 +887,7 @@ impl BasesPage {
             _ => {
                 rich::label(
                     ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                     false,
                 );
             }

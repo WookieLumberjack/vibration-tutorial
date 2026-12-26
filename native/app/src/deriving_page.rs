@@ -81,7 +81,7 @@ never needed, worked out from the run: the contact force rolling takes at the di
 const ENERGY_TIP: &str = "<p>Where the energy went: what your hand put in (a pluck), what the dampers and the floor's \
 friction took out (friction only while the block slides), what each change did, and what's stored now. Put in, less \
 taken out, with the changes, is what's stored, at every instant.</p>";
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the system, some ask you to predict what you'll see first.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `DerivingTrial`).
@@ -1033,7 +1033,7 @@ impl DerivingPage {
             _ => {
                 rich::label(
                     ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                     false,
                 );
             }

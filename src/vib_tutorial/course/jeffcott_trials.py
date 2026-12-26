@@ -100,7 +100,7 @@ FORCES_TIP = (
 
 
 TRIALS_TIP = (
-    "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled the rotor, some ask "
+    "<p>Setups to come back to, each showing one idea from the notes. Once you've handled the rotor, some ask "
     "you to predict what you'll see first.</p>"
 )
 RESET_TIP = "<p>Start the rotor again from rest, held until started; your points are kept.</p>"
