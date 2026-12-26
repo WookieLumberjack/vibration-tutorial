@@ -40,5 +40,4 @@ def ready() -> Ready:
         _updating_views,
         lambda: updating_trials.TRIALS,
         lambda: updating_trials.PROBLEMS,
-        qt_free_notes=True,
     )

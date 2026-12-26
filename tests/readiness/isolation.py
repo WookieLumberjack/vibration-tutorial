@@ -40,5 +40,4 @@ def ready() -> Ready:
         _isolation_views,
         lambda: isolation_trials.TRIALS,
         lambda: isolation_trials.PROBLEMS,
-        qt_free_notes=True,
     )

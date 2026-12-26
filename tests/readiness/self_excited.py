@@ -47,5 +47,4 @@ def ready() -> Ready:
         _self_views,
         lambda: self_excited_trials.TRIALS,
         lambda: self_excited_trials.PROBLEMS,
-        qt_free_notes=True,
     )

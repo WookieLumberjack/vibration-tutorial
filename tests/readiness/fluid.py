@@ -38,5 +38,4 @@ def ready() -> Ready:
         _fluid_views,
         lambda: fluid_trials.TRIALS,
         lambda: fluid_trials.PROBLEMS,
-        qt_free_notes=True,
     )

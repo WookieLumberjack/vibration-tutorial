@@ -54,5 +54,4 @@ def ready() -> Ready:
         _acoustics_views,
         lambda: acoustics_trials.TRIALS,
         lambda: acoustics_trials.PROBLEMS,
-        qt_free_notes=True,
     )

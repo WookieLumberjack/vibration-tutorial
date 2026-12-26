@@ -49,5 +49,4 @@ def ready() -> Ready:
         _gyroscope_views,
         lambda: gyroscope_trials.TRIALS,
         lambda: gyroscope_trials.PROBLEMS,
-        qt_free_notes=True,
     )

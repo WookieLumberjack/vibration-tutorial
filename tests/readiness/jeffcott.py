@@ -44,5 +44,4 @@ def ready() -> Ready:
         _jeffcott_views,
         lambda: jeffcott_trials.TRIALS,
         lambda: jeffcott_trials.PROBLEMS,
-        qt_free_notes=True,
     )

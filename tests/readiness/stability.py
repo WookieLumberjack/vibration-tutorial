@@ -43,5 +43,4 @@ def ready() -> Ready:
         _stability_views,
         lambda: stability_trials.TRIALS,
         lambda: stability_trials.PROBLEMS,
-        qt_free_notes=True,
     )

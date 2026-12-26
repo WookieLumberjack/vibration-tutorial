@@ -142,10 +142,10 @@ StabilityPage  # unused class (gui/stability.py): built by name from links.PAGE_
 BearingsPage  # unused class (gui/bearings.py): built by name from links.PAGE_CLASSES
 _.bearing_length  # unused variable (course/bearings_trials.py): read by name (FILM_FIELDS)
 _.bearing_diameter  # unused variable (course/bearings_trials.py): read by name (FILM_FIELDS)
-# The Rotor stability page's live model and panels (view_models/live_rotor.py, view_models/stability.py, #478
-# Phase 5), landed before the page that calls them; tests/test_live_stability.py uses them meanwhile.
-# The rotor model the old rotor page drove (#478 Phase 5 retired it): kept in core for the pages ahead (Machinery
-# diagnostics' crack and Newkirk effect, Rotor builder), and held by its tests (tests/test_rotor_*.py) meanwhile.
+# The rotor model the old rotor page drove (#478 Phase 5 retired it; decided in #689 item 19 to keep): the
+# reference the rotor pages' live models, the egui port's golden fixtures (tests/golden.py: fixed_interface_freqs,
+# circulatory, influence_matrix) and the notes' numbers (tests/numbers/test_numbers_rotor.py) are held to, and the
+# theory its tests check against the simulation (crack, gravity, asymmetric shaft, rub: tests/test_rotor_*.py).
 _.omega_at  # unused method (core/fluid_bearing.py)
 YB  # unused variable (core/rotor.py)
 _.overhung  # unused property (core/rotor.py)
@@ -218,3 +218,9 @@ _.H2  # unused variable (core/measurement.py)
 modal_damping_estimate  # unused function (core/active_control.py)
 mac_by_speed  # unused function (core/rotor_fits.py): the exact reference the page's grid MAC is tested against, and the Rust mirrors
 NOT_ABBREVIATIONS  # unused variable (course/abbreviations.py): the capitals that aren't abbreviations, which tests/test_abbreviations.py reads
+
+# The KaTeX build the notes ship (src/vib_tutorial/katex/): its version and hashes, which
+# tests/test_notes_export.py's test_the_katex_copy_is_the_pinned_build holds the copy to.
+KATEX  # unused variable (course/notes_export.py)
+KATEX_JS  # unused variable (course/notes_export.py)
+KATEX_CSS  # unused variable (course/notes_export.py)

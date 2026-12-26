@@ -44,5 +44,4 @@ def ready() -> Ready:
         _pendulum_views,
         lambda: pendulum_trials.TRIALS,
         lambda: pendulum_trials.PROBLEMS,
-        qt_free_notes=True,
     )

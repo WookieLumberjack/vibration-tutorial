@@ -36,5 +36,4 @@ def ready() -> Ready:
         _integration_views,
         lambda: integration_trials.TRIALS,
         lambda: integration_trials.PROBLEMS,
-        qt_free_notes=True,
     )

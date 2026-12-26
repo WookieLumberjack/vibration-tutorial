@@ -36,5 +36,4 @@ def ready() -> Ready:
         _signals_views,
         lambda: signals_trials.TRIALS,
         lambda: signals_trials.PROBLEMS,
-        qt_free_notes=True,
     )

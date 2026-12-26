@@ -43,5 +43,4 @@ def ready() -> Ready:
         _planning_views,
         lambda: planning_trials.TRIALS,
         lambda: planning_trials.PROBLEMS,
-        qt_free_notes=True,
     )

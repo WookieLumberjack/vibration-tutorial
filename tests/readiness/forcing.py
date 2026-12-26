@@ -38,5 +38,4 @@ def ready() -> Ready:
         _forcing_views,
         lambda: forcing_trials.TRIALS,
         lambda: forcing_trials.PROBLEMS,
-        qt_free_notes=True,
     )

@@ -16,4 +16,3 @@ class Ready:
     views: Callable[[Any], Iterable[Any]]  # each panel's view of a state
     trials: Callable[[], tuple] = tuple  # its Things to try, as states
     problems: Callable[[], tuple] = tuple
-    qt_free_notes: bool = False

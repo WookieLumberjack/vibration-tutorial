@@ -45,5 +45,4 @@ def ready() -> Ready:
         _torsional_views,
         lambda: torsional_trials.TRIALS,
         lambda: torsional_trials.PROBLEMS,
-        qt_free_notes=True,
     )

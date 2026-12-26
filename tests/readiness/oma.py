@@ -44,5 +44,4 @@ def ready() -> Ready:
         _oma_views,
         lambda: oma_trials.TRIALS,
         lambda: oma_trials.PROBLEMS,
-        qt_free_notes=True,
     )

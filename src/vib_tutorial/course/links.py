@@ -704,7 +704,7 @@ PAGE_CLASSES = {
 
 
 # A page keeps its notes (`NOTES_HTML`) in a Qt-free module, named here, so they gather
-# and export without Qt (`notes_pages.page_html`; `tests/test_readiness.py`'s `qt_free_notes`).
+# and export without Qt (`notes_pages.page_html`; `tests/test_readiness.py`).
 NOTES_MODULES = {
     "sdof_page": "sdof_trials",
     "isolation_page": "isolation_trials",

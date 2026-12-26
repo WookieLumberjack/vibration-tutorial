@@ -39,5 +39,4 @@ def ready() -> Ready:
         _duffing_views,
         lambda: duffing_trials.TRIALS,
         lambda: duffing_trials.PROBLEMS,
-        qt_free_notes=True,
     )

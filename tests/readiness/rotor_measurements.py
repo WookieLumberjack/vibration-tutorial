@@ -42,5 +42,4 @@ def ready() -> Ready:
         _measurement_views,
         lambda: rotor_measurements_trials.TRIALS,
         lambda: rotor_measurements_trials.PROBLEMS,
-        qt_free_notes=True,
     )

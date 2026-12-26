@@ -34,5 +34,4 @@ def ready() -> Ready:
         _continuum_views,
         lambda: continuum_trials.TRIALS,
         lambda: continuum_trials.PROBLEMS,
-        qt_free_notes=True,
     )
