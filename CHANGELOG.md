@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The rotor pages' 3D view (both apps) draws the rotor about where gravity holds it, as its orbits are (#910): under
+  gravity it drew the sag, hundreds of times the whirl, at the whirl's magnification, and Partial rub's shaft (in
+  the egui app, its supports) landed far off the view.
 - Coordinates & bases (both apps): the plane's grid fills the view however far v₁ turns toward v₂ (#910). It drew at
   most twelve lines a side, which skewed arrows crowd into a band down the middle; it now draws every line that
   reaches the plane, up to 150 a side, each across the whole view.

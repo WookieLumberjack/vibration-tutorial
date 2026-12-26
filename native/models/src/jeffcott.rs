@@ -78,7 +78,13 @@ pub fn body(live: &LiveRotor, at: Option<f64>) -> Body {
     let (row, end) = row_at(live, at);
     let n = live.system().n_dof();
     let q: Vec<f64> = match at {
-        None => live.sim.state[..n].to_vec(),
+        // about where gravity holds it, as the record's orbits and peak are: its sag, which may be thousands of
+        // times its whirl, can't be drawn at the whirl's scale (#910)
+        None => {
+            let sim = &live.sim;
+            let sag = live.sag_at(sim.omega, sim.omega == sim.target);
+            sim.state[..n].iter().zip(&sag).map(|(q, s)| q - s).collect()
+        }
         Some(_) => {
             let mut q = vec![0.0; n];
             for (i, c) in ["xA", "xD", "tx", "xB", "yA", "yD", "ty", "yB"].iter().enumerate() {

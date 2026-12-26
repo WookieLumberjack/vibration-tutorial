@@ -85,6 +85,23 @@ def vibration(system: RotorSystem, q: np.ndarray, omega: np.ndarray) -> np.ndarr
     return q - system.static_deflection(omega)
 
 
+def sag_at(system: RotorSystem, omega: float, steady: bool) -> np.ndarray:
+    """Where gravity holds the rotor at Ω (n_dof,), as `vibration` takes it off q: a turning shaft's own sag at a
+    steady speed, and through a ramp interpolated between the sags SAG_NODE apart either side of Ω (each kept with
+    the system); zero without gravity. The 3D view draws q less this, about the same origin as the record's orbits
+    (#910)."""
+    if not system.gravity:
+        return np.zeros(system.n_dof)
+    if system.periodic:
+        if steady:
+            return _sag(system, omega)
+        lo = math.floor(omega / SAG_NODE)
+        grid = SAG_NODE * np.array([lo, lo + 1], dtype=float)
+        sag = np.array([_sag(system, float(w)) for w in grid])
+        return np.array([np.interp(omega, grid, col) for col in sag.T])
+    return system.static_deflection(omega)
+
+
 def _sag(system: RotorSystem, omega: float) -> np.ndarray:
     """A turning shaft's sag at Ω (n_dof,), kept with the system (its harmonic balance is the costly part)."""
     return _cached(system, "_sag_cache", omega, lambda: system.static_deflection(omega), SAG_CACHE)

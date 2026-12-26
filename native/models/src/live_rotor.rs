@@ -421,6 +421,34 @@ impl LiveRotor {
         Ok(steps)
     }
 
+    /// Where gravity holds the rotor at Ω (n_dof), as `vibration` takes it off q (`rotor_sweep.sag_at`): a turning
+    /// shaft's own sag at a steady speed, and through a ramp interpolated between the sags SAG_NODE apart either
+    /// side of Ω; zero without gravity. Read from the kept sags where the record's steps left them, else worked
+    /// out. The 3D view draws q less this, about the same origin as the record's orbits (#910).
+    pub fn sag_at(&self, omega: f64, steady: bool) -> Vec<f64> {
+        let system = &self.sim.system;
+        let n = system.n_dof();
+        if system.gravity == 0.0 {
+            return vec![0.0; n];
+        }
+        let sag = |w: f64| -> Vec<f64> {
+            match self.sags.get(&(w.to_bits() as i64)) {
+                Some(s) => s.clone(),
+                None => system.static_deflection(w).unwrap_or_else(|_| vec![0.0; n]),
+            }
+        };
+        if !system.periodic() {
+            return system.static_deflection(omega).unwrap_or_else(|_| vec![0.0; n]);
+        }
+        if steady {
+            return sag(omega);
+        }
+        let lo = (omega / SAG_NODE).floor();
+        let grid = [SAG_NODE * lo, SAG_NODE * (lo + 1.0)];
+        let (a, b) = (sag(grid[0]), sag(grid[1]));
+        (0..n).map(|i| interp(omega, &grid, &[a[i], b[i]])).collect()
+    }
+
     /// A turning shaft's sag at Ω, kept (its harmonic balance is the costly part).
     fn sag(&mut self, omega: f64) -> Result<Vec<f64>> {
         let key = omega.to_bits() as i64;
