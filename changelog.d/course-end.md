@@ -1,0 +1,1 @@
+- The course ends with a closing note in Active control's notes, and the egui app shows a one-time strip pointing to it once every page is done.

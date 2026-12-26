@@ -42,6 +42,9 @@ pub struct Saved {
     /// Each group's review rounds finished in Practice, by name.
     #[serde(default)]
     pub reviewed: BTreeMap<String, usize>,
+    /// Whether the course's end has shown (once, when every page is done).
+    #[serde(default)]
+    pub finished: bool,
 }
 
 /// The settings and where they're kept (nowhere, for `none`).

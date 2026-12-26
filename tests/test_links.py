@@ -112,6 +112,11 @@ def test_every_group_has_its_recap():
         assert text.endswith(".") and len(text.split()) <= 70, f"{group}'s recap: a few lines, ending a sentence"
 
 
+def test_the_last_page_closes_the_course():
+    # the egui app's course-end strip opens the last page's notes at this section
+    assert '<a name="course-end"></a>' in notes()[ORDER[-1]]
+
+
 def test_every_page_but_the_main_windows_names_its_class():
     from PySide6 import QtWidgets
 
