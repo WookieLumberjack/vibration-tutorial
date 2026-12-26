@@ -1713,33 +1713,6 @@ pub fn solve_real(k: &Mat<f64>, f: &[f64]) -> Vec<f64> {
     (0..f.len()).map(|i| x[(i, 0)]).collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The disk at midspan of a shaft on rigid supports: 48 EI / L³.
-    #[test]
-    fn the_shaft_at_midspan_is_48_ei_over_l_cubed() {
-        let s = RotorSystem::default();
-        let want = 48.0 * s.ei() / s.length.powi(3);
-        assert!((s.disc_stiffness() / want - 1.0).abs() < 1e-12);
-    }
-
-    /// An overhung disk is still a disk on a shaft: its deflection at the disk is the station's.
-    #[test]
-    fn the_shape_passes_through_the_stations() {
-        let s = RotorSystem {
-            position: 1.3,
-            ..Default::default()
-        };
-        let q = [1e-4, 3e-4, 2e-3, -1e-4, 0.0, 0.0, 0.0, 0.0];
-        let d = s.deflection(&q, &[0.0, s.a(), s.length]);
-        for (got, want) in d.iter().zip([q[XA], q[XD], q[XB]]) {
-            assert!((got.0 - want).abs() < 1e-15, "{got:?} against {want}");
-        }
-    }
-}
-
 /// A(Ω)'s parts that don't change with the speed (`RotorSystem::state_parts`): a run-up needs A at a new speed every
 /// chunk, and a cracked shaft's matrices take a millisecond to assemble (#911). `at` builds A as `state_matrix`
 /// always has, the same sums in the same order, so its numbers are the same to the bit.
@@ -1812,5 +1785,32 @@ impl StateParts {
                 0.0
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The disk at midspan of a shaft on rigid supports: 48 EI / L³.
+    #[test]
+    fn the_shaft_at_midspan_is_48_ei_over_l_cubed() {
+        let s = RotorSystem::default();
+        let want = 48.0 * s.ei() / s.length.powi(3);
+        assert!((s.disc_stiffness() / want - 1.0).abs() < 1e-12);
+    }
+
+    /// An overhung disk is still a disk on a shaft: its deflection at the disk is the station's.
+    #[test]
+    fn the_shape_passes_through_the_stations() {
+        let s = RotorSystem {
+            position: 1.3,
+            ..Default::default()
+        };
+        let q = [1e-4, 3e-4, 2e-3, -1e-4, 0.0, 0.0, 0.0, 0.0];
+        let d = s.deflection(&q, &[0.0, s.a(), s.length]);
+        for (got, want) in d.iter().zip([q[XA], q[XD], q[XB]]) {
+            assert!((got.0 - want).abs() < 1e-15, "{got:?} against {want}");
+        }
     }
 }
