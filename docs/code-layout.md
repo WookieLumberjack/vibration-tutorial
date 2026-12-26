@@ -559,7 +559,9 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   labeled as `mac_timings.py` labels the same run), and writes the same report from the app's frame log
   (`native/app/src/timing.rs`: the work split into step, measure and draw as `frame_stats` splits it, a page's
   clock and speed by `Page::sim_clock` and `set_speed`, its stepping counted where it wraps it in
-  `timing::stepping`). `tests/timing.rs` checks every scenario's page, trial, tab and speed. `--startup` times
+  `timing::stepping`); it opens with the pages panel folded, so each page has the room the Python's window gives
+  it, and shows the frame-rate overlay (`timing::Overlay`, also shown when the app starts with
+  `VIB_FRAME_STATS` set, as the Python's is). `tests/timing.rs` checks every scenario's page, trial, tab and speed. `--startup` times
   the app to its first painted frame (`timing::Startup`). `scripts/compare_timings.py` runs both apps back to back
   and puts their reports side by side by label; the few `mac_timings.py` scenarios that need more than a page, a
   trial, a tab and a speed (a damping law, a drag, a kept MAC) stay Python-only, "—" on the egui side.

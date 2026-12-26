@@ -80,6 +80,8 @@ pub struct Shell {
     rotor: (Rotor, f64),
     /// The timing scenarios driving the pages, and their frame log (`--timings`).
     timing: Option<Scenarios>,
+    /// The frame-rate overlay (`VIB_FRAME_STATS`, or a timing run).
+    stats: Option<timing::Overlay>,
     /// The start-up timed, the window closed once it's painted (`--startup`).
     startup: Option<timing::Startup>,
     /// What's kept between runs (`settings`): none until `with_settings`.
@@ -146,6 +148,7 @@ impl Shell {
             chain: ChainSystem::uniform(4, 1.0, 400.0, 2.0).expect("the default chain"),
             rotor: (builder_trials::opening_rotor(), builder_trials::opening().top_rpm),
             timing: None,
+            stats: timing::overlay_asked(std::env::var("VIB_FRAME_STATS").ok()).then(timing::Overlay::new),
             startup: None,
             settings: Settings::none(),
             seen: BTreeSet::new(),
@@ -161,6 +164,18 @@ impl Shell {
     /// Run `scenarios`, logging every frame, and close the window after the last.
     pub fn time(&mut self, scenarios: Scenarios) {
         self.timing = Some(scenarios);
+        self.show_list = false; // each page with the room the Python's window gives it (#910)
+        self.stats.get_or_insert_with(timing::Overlay::new);
+    }
+
+    /// The frame-rate overlay's summary now, if it's shown.
+    pub fn frame_stats(&self) -> Option<String> {
+        self.stats.as_ref().map(timing::Overlay::summary)
+    }
+
+    /// Whether the course list shows.
+    pub fn list_shown(&self) -> bool {
+        self.show_list
     }
 
     /// Time the start-up: once the first frame is painted, write its times and close.
@@ -504,6 +519,19 @@ impl Shell {
         if let Some(i) = self.themes.iter().position(|t| t.name == name) {
             self.theme = i;
         }
+    }
+
+    /// The frame-rate overlay, in the window's bottom-right corner, never in the way of the mouse.
+    fn stats_overlay(ctx: &egui::Context, text: &str) {
+        egui::Area::new(egui::Id::unique("frame stats"))
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-12.0, -40.0))
+            .interactable(false)
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    ui.add(egui::Label::new(egui::RichText::new(text).monospace().size(11.0)).extend());
+                });
+            });
     }
 
     /// Show or fold the course list.
@@ -932,7 +960,7 @@ impl eframe::App for Shell {
         self.keys_pressed(&ctx);
         let dt = f64::from(ctx.input(|i| i.stable_dt).min(0.1));
         let step_began = Instant::now();
-        timing::record(self.timing.is_some());
+        timing::record(self.timing.is_some() || self.stats.is_some());
         self.sync_tried(); // before the page draws its Things to try
         let page = self.page();
         page.frame(dt);
@@ -976,21 +1004,24 @@ impl eframe::App for Shell {
         if self.strip != strip {
             ctx.request_repaint(); // the strip comes or goes on the next frame
         }
-        if self.timing.is_some() {
-            let clock = self.page().sim_clock();
-            let last_cpu_ms = frame.info().cpu_usage.map(|s| f64::from(s) * 1e3);
-            if let Some(t) = &mut self.timing {
-                t.log.frame(timing::Frame {
-                    page: self.order[self.current].attr.clone(),
-                    frame_ms,
-                    stepping_ms,
-                    draw_ms,
-                    update_ms: update_began.elapsed().as_secs_f64() * 1e3,
-                    last_cpu_ms,
-                    clock,
-                });
+        if self.timing.is_some() || self.stats.is_some() {
+            let f = timing::Frame {
+                page: self.order[self.current].attr.clone(),
+                frame_ms,
+                stepping_ms,
+                draw_ms,
+                update_ms: update_began.elapsed().as_secs_f64() * 1e3,
+                last_cpu_ms: frame.info().cpu_usage.map(|s| f64::from(s) * 1e3),
+                clock: self.page().sim_clock(),
+            };
+            if let Some(stats) = &mut self.stats {
+                stats.frame(&f);
+                Self::stats_overlay(&ctx, stats.text());
             }
-            ctx.request_repaint(); // every frame, as the display allows, while the scenarios run
+            if let Some(t) = &mut self.timing {
+                t.log.frame(f);
+                ctx.request_repaint(); // every frame, as the display allows, while the scenarios run
+            }
         }
         if let Some(startup) = &mut self.startup {
             if startup.frame() {

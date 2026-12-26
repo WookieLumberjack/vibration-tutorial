@@ -14,12 +14,17 @@
 //!   rows of kind `input` (the Python's marks, `mac_timings: start <label>` and `end`), and the run stopped after
 //!   it. When the last is done, the window closes.
 //!
+//! - `Overlay` keeps the last `OVERLAY_FRAMES` frames and summarizes them in the window's corner, as the Python's
+//!   `frame_stats.Overlay`: shown with `VIB_FRAME_STATS` set (not `0`), and while the scenarios run, so a run can
+//!   be watched as it goes.
+//!
 //! The app runs them with `--timings <scenarios.json> --frames <frames.csv>` (`main.rs`).
 //!
 //! Working on it: a scenario names its trial and tab as the page does; `tests/timing.rs` checks each one exists,
 //! so a renamed trial fails there and not on the Mac.
 
 use std::cell::Cell;
+use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -308,5 +313,135 @@ impl Startup {
             eprintln!("{}: {why}", self.path.display());
         }
         true
+    }
+}
+
+/// The frames the overlay summarizes (~2 s at 60 fps, as the Python's `WINDOW`).
+pub const OVERLAY_FRAMES: usize = 120;
+/// s between the overlay's rewrites, so its numbers can be read.
+const OVERLAY_EVERY: f64 = 0.5;
+/// A frame is late if its interval is over this many times the window's median (the display's refresh, near
+/// enough, as it keeps up).
+const LATE: f64 = 1.5;
+
+/// True if `VIB_FRAME_STATS` asks for the overlay: set, and not `0`.
+pub fn overlay_asked(value: Option<String>) -> bool {
+    value.is_some_and(|v| !v.is_empty() && v != "0")
+}
+
+struct Timed {
+    at: Instant,
+    /// ms: since the frame before (None: the first).
+    interval: Option<f64>,
+    work: f64,
+    step: Option<f64>,
+    draw: f64,
+    /// ms: the frame before's paint (eframe's CPU time less its update), known a frame late.
+    paint: Option<f64>,
+    clock: Option<(f64, f64)>,
+}
+
+/// The frame-rate overlay (`Overlay::frame` each frame, `Overlay::text` to show).
+pub struct Overlay {
+    frames: VecDeque<Timed>,
+    page: String,
+    last_update_ms: Option<f64>,
+    text: String,
+    written: Option<Instant>,
+}
+
+impl Default for Overlay {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn median_p95(mut v: Vec<f64>) -> Option<(f64, f64)> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_by(f64::total_cmp);
+    let at = |q: f64| v[((q * (v.len() - 1) as f64).round() as usize).min(v.len() - 1)];
+    Some((at(0.5), at(0.95)))
+}
+
+impl Overlay {
+    pub fn new() -> Self {
+        Self {
+            frames: VecDeque::new(),
+            page: String::new(),
+            last_update_ms: None,
+            text: "frame stats: waiting for frames".into(),
+            written: None,
+        }
+    }
+
+    /// One frame: what it took, on which page (a new page starts the window afresh).
+    pub fn frame(&mut self, f: &Frame) {
+        let now = Instant::now();
+        if f.page != self.page {
+            self.frames.clear();
+            self.page = f.page.clone();
+        }
+        let interval = self.frames.back().map(|l| (now - l.at).as_secs_f64() * 1e3);
+        let paint = match (f.last_cpu_ms, self.last_update_ms) {
+            (Some(cpu), Some(update)) => Some((cpu - update).max(0.0)),
+            _ => None,
+        };
+        self.last_update_ms = Some(f.update_ms);
+        self.frames.push_back(Timed {
+            at: now,
+            interval,
+            work: f.update_ms,
+            step: f.stepping_ms.or(Some(f.frame_ms)),
+            draw: f.draw_ms,
+            paint,
+            clock: f.clock,
+        });
+        while self.frames.len() > OVERLAY_FRAMES {
+            self.frames.pop_front();
+        }
+        if self.written.is_none_or(|w| (now - w).as_secs_f64() >= OVERLAY_EVERY) {
+            self.text = self.summary();
+            self.written = Some(now);
+        }
+    }
+
+    /// The summary as last written.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The summary of the frames kept, worked out now.
+    pub fn summary(&self) -> String {
+        let intervals: Vec<f64> = self.frames.iter().filter_map(|f| f.interval).collect();
+        let Some((interval_med, interval_p95)) = median_p95(intervals.clone()) else {
+            return "frame stats: waiting for frames".into();
+        };
+        let fps = 1e3 * intervals.len() as f64 / intervals.iter().sum::<f64>();
+        let late = intervals.iter().filter(|i| **i > LATE * interval_med).count() as f64 / intervals.len() as f64;
+        let row =
+            |name: &str, v: Vec<f64>| median_p95(v).map(|(m, p)| format!("{name:<6} med {m:6.1}   p95 {p:6.1} ms"));
+        let mut lines = vec![
+            format!("{}  ·  {} frames", self.page, self.frames.len()),
+            format!("fps        {fps:6.1}   interval p95 {interval_p95:6.1} ms"),
+        ];
+        lines.extend(row("work", self.frames.iter().map(|f| f.work).collect()));
+        lines.extend(row("  step", self.frames.iter().filter_map(|f| f.step).collect()));
+        lines.extend(row("  draw", self.frames.iter().map(|f| f.draw).collect()));
+        lines.extend(row("paint", self.frames.iter().filter_map(|f| f.paint).collect()));
+        lines.push(format!("late       {:5.0} % of frames", 100.0 * late));
+        let clocks: Vec<(Instant, f64)> = self
+            .frames
+            .iter()
+            .filter_map(|f| f.clock.map(|c| (f.at, c.0)))
+            .collect();
+        if let (Some(a), Some(b)) = (clocks.first(), clocks.last()) {
+            let wall = (b.0 - a.0).as_secs_f64();
+            if wall > 0.0 {
+                lines.push(format!("sim speed  {:6.2}x real time", (b.1 - a.1) / wall));
+            }
+        }
+        lines.join("\n")
     }
 }

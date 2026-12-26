@@ -84,6 +84,13 @@ fn the_shell_runs_the_scenarios_through_and_closes() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     assert!(h.state().timed(), "the scenarios didn't finish");
+    // each page with the room the Python's window gives it, and the frame rate shown as it runs (#910)
+    assert!(
+        !h.state().list_shown(),
+        "a timing run opens with the pages panel folded"
+    );
+    let stats = h.state().frame_stats().expect("a timing run shows the frame stats");
+    assert!(stats.contains("fps") && stats.contains("work"), "{stats}");
     let log = std::fs::read_to_string(&frames).unwrap();
     let mut lines = log.lines();
     assert_eq!(
@@ -131,4 +138,52 @@ fn the_start_up_is_written_once_the_first_frame_is_painted() {
         "since the Unix epoch, as launched at 0"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_frame_stats_overlay_is_asked_for_as_the_pythons_is() {
+    assert!(!timing::overlay_asked(None));
+    assert!(!timing::overlay_asked(Some(String::new())));
+    assert!(!timing::overlay_asked(Some("0".into())));
+    assert!(timing::overlay_asked(Some("1".into())));
+    assert!(timing::overlay_asked(Some("frames.csv".into())));
+    // not asked for, the app shows none
+    assert!(Shell::new(None, Box::new(|_| {})).frame_stats().is_none());
+}
+
+#[test]
+fn the_overlay_summarizes_the_last_frames_of_the_page_showing() {
+    let mut o = timing::Overlay::new();
+    assert!(o.summary().contains("waiting"));
+    for k in 0..10 {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        o.frame(&timing::Frame {
+            page: "sdof_page".into(),
+            frame_ms: 1.0,
+            stepping_ms: Some(0.5),
+            draw_ms: 2.0,
+            update_ms: 3.0,
+            last_cpu_ms: Some(4.0),
+            clock: Some((0.01 * k as f64, 1.0)),
+        });
+    }
+    let s = o.summary();
+    assert!(s.starts_with("sdof_page  ·  10 frames"), "{s}");
+    for part in [
+        "fps",
+        "work   med    3.0",
+        "  step med    0.5",
+        "  draw med    2.0",
+        "paint  med    1.0",
+        "late",
+        "sim speed",
+    ] {
+        assert!(s.contains(part), "no {part:?} in\n{s}");
+    }
+    // another page starts the window afresh
+    o.frame(&timing::Frame {
+        page: "random_page".into(),
+        ..Default::default()
+    });
+    assert!(o.summary().contains("waiting"));
 }
