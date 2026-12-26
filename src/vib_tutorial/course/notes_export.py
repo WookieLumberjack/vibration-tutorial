@@ -314,7 +314,7 @@ def _scaled(svg: str) -> str:
     """`svg` drawn `FIG_SCALE` times its size (its viewBox keeps the drawing; the stylesheet keeps it in the column)."""
 
     def size(m: re.Match[str]) -> str:
-        return f"{m.group(1)}='{float(m.group(2)) * FIG_SCALE:g}'"
+        return f"{m.group(1)}='{round(float(m.group(2)) * FIG_SCALE, 1)}'"
 
     end = svg.index(">")
     return re.sub(r"\b(width|height)=['\"]([\d.]+)['\"]", size, svg[:end], count=2) + svg[end:]
