@@ -77,6 +77,27 @@ REFERENCES = (
         "the model of a stress that relaxes, a spring and a viscosity in series",
     ),
     Reference(
+        "ungar-kerwin",
+        "Ungar and Kerwin 1962",
+        "E. E. Ungar and E. M. Kerwin, Loss factors of viscoelastic systems in terms of energy concepts, <i>The "
+        "Journal of the Acoustical Society of America</i> 34(7), 954–957, 1962",
+        "a structure's loss factor as its parts', weighted by their strain energy",
+    ),
+    Reference(
+        "oberst",
+        "Oberst 1952",
+        "H. Oberst, Über die Dämpfung der Biegeschwingungen dünner Bleche durch fest haftende Beläge, <i>Acustica</i> "
+        "2, Akustische Beihefte 4, 181–194, 1952",
+        "the free damping layer on a bending plate: theory and measurements",
+    ),
+    Reference(
+        "kerwin-1959",
+        "Kerwin 1959",
+        "E. M. Kerwin, Damping of flexural waves by a constrained viscoelastic layer, <i>The Journal of the "
+        "Acoustical Society of America</i> 31(7), 952–962, 1959",
+        "the constrained layer: the shear that damps, and its band of wavelengths",
+    ),
+    Reference(
         "nashif",
         "Nashif, Jones and Henderson 1985",
         "A. D. Nashif, D. I. G. Jones and J. P. Henderson, <i>Vibration Damping</i>, Wiley, 1985",

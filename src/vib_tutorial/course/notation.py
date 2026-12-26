@@ -326,6 +326,14 @@ SYMBOLS = (
         "viscous",
     ),
     Symbol(
+        "layers",
+        "η<sub>j</sub>, U<sub>j</sub>, E<sub>1</sub>, E<sub>2</sub>, h<sub>1</sub>, h<sub>2</sub>",
+        "a part's loss factor and strain energy; a bar's (1) and its damping layer's (2) Young's moduli and depths",
+        "–, J, Pa, m",
+        "sdof_page",
+        "damping-layers",
+    ),
+    Symbol(
         "eta",
         "η",
         "loss factor, K″/K′ = W<sub>d</sub>/2πU: structural (hysteretic) damping's; ≈ 2ζ at resonance",
@@ -3427,7 +3435,7 @@ RESERVED: dict[str, tuple[str, frozenset[str]]] = {
     ),
     "η": (
         "a loss factor (and, by convention, a sloshing surface's height)",
-        frozenset({"eta", "sea_terms", "room", "eta_rad", "eta_ij", "slosh"}),
+        frozenset({"eta", "sea_terms", "room", "eta_rad", "eta_ij", "slosh", "layers"}),
     ),
     "Γ": ("a participation factor (and Γ( ), by convention, the gamma function)", frozenset({"Gamma_r", "gamma_fn"})),
     "κ": (
