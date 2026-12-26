@@ -656,6 +656,7 @@ pub fn disk_forces(
     let (_, c0, gm, _) = s.matrices();
     let c = s.damping(w) + faer::Scale(w) * gm;
     let _ = c0;
+    let harmonics = if s.periodic() { s.harmonics() } else { Vec::new() };
     (0..q.len())
         .map(|r| {
             let every = sim.force(phase[r], omega[r], alpha[r], w, None);
@@ -664,11 +665,12 @@ pub fn disk_forces(
                 v.iter().enumerate().map(|(j, x)| m(row, j) * x).sum()
             };
             let cross = c64::new(-dot(XD, &skew, &q[r]), -dot(YD, &skew, &q[r]));
-            let kt = if s.periodic() {
-                s.stiffness_at(w, phase[r])
-            } else {
-                k.clone()
-            };
+            // `stiffness_at(w, φ)`, its harmonics built once a call: they took a cracked shaft's every frame (#911)
+            let mut kt = k.clone();
+            for (h, e) in &harmonics {
+                let turn = c64::from_polar(2.0, *h as f64 * phase[r]);
+                kt += Mat::from_fn(e.nrows(), e.ncols(), |i, j| (turn * e[(i, j)]).re);
+            }
             let sym = |i: usize, j: usize| kt[(i, j)] - skew(i, j);
             let bend = c64::new(-dot(XD, &sym, &q[r]), -dot(YD, &sym, &q[r]));
             let spring = bend + c64::new(every[XD], every[YD]) - unb - grav - hand;

@@ -1420,38 +1420,21 @@ impl RotorSystem {
 
     /// A(Ω) (n_states square) for z = [q, q', x_c]: z' = A z + B u.
     pub fn state_matrix(&self, omega: f64) -> Mat<f64> {
-        let g = self.matrices().2;
-        let k = self.stiffness(omega);
-        let c = self.damping(omega) + faer::Scale(omega) * g;
-        let minv = self.mass_inverse();
-        let (mk, mc) = (&minv * &k, &minv * &c);
-        let n = k.nrows();
-        let mut a = Mat::from_fn(self.n_states(), self.n_states(), |i, j| match (i < n, j < n) {
-            (true, true) => 0.0,
-            (true, false) => f64::from(u8::from(j - n == i)),
-            (false, true) if i < 2 * n => -mk[(i - n, j)],
-            (false, false) if i < 2 * n && j < 2 * n => -mc[(i - n, j - n)],
-            _ => 0.0,
-        });
-        if self.magnets() {
-            let (ac, bc, fc) = self.control();
-            let mf = &minv * &fc;
-            let nc = ac.nrows();
-            for i in 0..n {
-                for j in 0..nc {
-                    a[(n + i, 2 * n + j)] = mf[(i, j)];
-                }
-            }
-            for i in 0..nc {
-                for j in 0..n {
-                    a[(2 * n + i, j)] = bc[(i, j)];
-                }
-                for j in 0..nc {
-                    a[(2 * n + i, 2 * n + j)] = ac[(i, j)];
-                }
-            }
+        self.state_parts().at(self, omega)
+    }
+
+    /// A(Ω)'s parts that don't change with the speed, to build A at many speeds (`StateParts::at`).
+    pub fn state_parts(&self) -> StateParts {
+        let (_, c, g, k) = self.matrices();
+        StateParts {
+            g,
+            k,
+            circulatory: self.speed_dependent().then(|| self.circulatory()),
+            c,
+            minv: self.mass_inverse(),
+            control: self.magnets().then(|| self.control()),
+            n_states: self.n_states(),
         }
-        a
     }
 
     /// B (n_states × n): the inputs u = f (n), a force or moment on each DOF.
@@ -1728,6 +1711,81 @@ fn fixed_interface_modes(k: &Mat<f64>, m: &Mat<f64>) -> (Vec<f64>, Mat<f64>) {
 pub fn solve_real(k: &Mat<f64>, f: &[f64]) -> Vec<f64> {
     let x = k.partial_piv_lu().solve(Mat::from_fn(f.len(), 1, |i, _| f[i]));
     (0..f.len()).map(|i| x[(i, 0)]).collect()
+}
+
+/// A(Ω)'s parts that don't change with the speed (`RotorSystem::state_parts`): a run-up needs A at a new speed every
+/// chunk, and a cracked shaft's matrices take a millisecond to assemble (#911). `at` builds A as `state_matrix`
+/// always has, the same sums in the same order, so its numbers are the same to the bit.
+#[derive(Clone, Debug)]
+pub struct StateParts {
+    g: Mat<f64>,
+    /// The stiffness at rest (K, with a crack's mean).
+    k: Mat<f64>,
+    /// H, where the stiffness turns with the speed (`speed_dependent`): K + Ω H.
+    circulatory: Option<Mat<f64>>,
+    c: Mat<f64>,
+    pub minv: Mat<f64>,
+    /// The magnets' controllers (A_c, B_c, F_c).
+    control: Option<(Mat<f64>, Mat<f64>, Mat<f64>)>,
+    n_states: usize,
+}
+
+impl StateParts {
+    /// A(Ω) of `system`, the one these parts are of (its films, if any, are worked out at Ω here).
+    pub fn at(&self, system: &RotorSystem, omega: f64) -> Mat<f64> {
+        let films = system.films().then(|| system.film_terms(omega));
+        // `stiffness`: the films' terms join only a speed-dependent rotor's
+        let k = match (&self.circulatory, &films) {
+            (Some(h), Some(f)) => &self.k + faer::Scale(omega) * h + &f.k,
+            (Some(h), None) => &self.k + faer::Scale(omega) * h,
+            (None, _) => self.k.clone(),
+        };
+        let c = match &films {
+            Some(f) => &self.c + &f.c,
+            None => self.c.clone(),
+        };
+        let c = c + faer::Scale(omega) * &self.g;
+        let minv = &self.minv;
+        let (mk, mc) = (minv * &k, minv * &c);
+        let n = k.nrows();
+        let mut a = Mat::from_fn(self.n_states, self.n_states, |i, j| match (i < n, j < n) {
+            (true, true) => 0.0,
+            (true, false) => f64::from(u8::from(j - n == i)),
+            (false, true) if i < 2 * n => -mk[(i - n, j)],
+            (false, false) if i < 2 * n && j < 2 * n => -mc[(i - n, j - n)],
+            _ => 0.0,
+        });
+        if let Some((ac, bc, fc)) = &self.control {
+            let mf = minv * fc;
+            let nc = ac.nrows();
+            for i in 0..n {
+                for j in 0..nc {
+                    a[(n + i, 2 * n + j)] = mf[(i, j)];
+                }
+            }
+            for i in 0..nc {
+                for j in 0..n {
+                    a[(2 * n + i, j)] = bc[(i, j)];
+                }
+                for j in 0..nc {
+                    a[(2 * n + i, 2 * n + j)] = ac[(i, j)];
+                }
+            }
+        }
+        a
+    }
+
+    /// B (n_states × n), as `RotorSystem::input_matrix`.
+    pub fn input_matrix(&self) -> Mat<f64> {
+        let n = self.minv.nrows();
+        Mat::from_fn(self.n_states, n, |i, j| {
+            if (n..2 * n).contains(&i) {
+                self.minv[(i - n, j)]
+            } else {
+                0.0
+            }
+        })
+    }
 }
 
 #[cfg(test)]

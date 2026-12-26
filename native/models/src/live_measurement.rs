@@ -23,6 +23,8 @@
 //! `tests/golden/rotor_measurements_live.json` (whole runs of the opening rotor, a bowed one with runout and a
 //! single mode, the Python's generator replaced by the app's).
 
+use std::cell::OnceCell;
+
 use faer::c64;
 
 use crate::Result;
@@ -31,8 +33,8 @@ use crate::live_signals::SampleBuffer;
 use crate::practice::Rng;
 use crate::rotor_builder::{RPM, Rotor, TWO_PI};
 use crate::rotor_measurements::{
-    BandFilter, Bow, Kind, PROBE_INBOARD, Reading, Revolutions, Runout, Sensor, bow_load, bow_shape, push_load, rows,
-    sensors, steady_vectors,
+    BandFilter, Bow, Compatibility, Kind, PROBE_INBOARD, Reading, Revolutions, Runout, Sensor, bow_load, bow_shape,
+    compatibility, push_load, rows, sensors, steady_vectors,
 };
 
 /// Revolutions at slow roll before the run-up.
@@ -182,6 +184,11 @@ pub struct LiveMeasurement {
     pub legs: Vec<Leg>,
     pub stage: Stage,
     since: f64,
+    /// The rotor's criticals to the top speed, worked out once a run (`compatibility`): its Campbell sweep is
+    /// far too slow for a frame (#911).
+    compat: OnceCell<Compatibility>,
+    /// The steady 1X curve (`rotor_measurements_views::exact`), worked out once a run, for the same reason.
+    pub(crate) steady: OnceCell<(Vec<f64>, Vec<Vec<c64>>)>,
 }
 
 impl LiveMeasurement {
@@ -207,9 +214,23 @@ impl LiveMeasurement {
             legs: vec![],
             stage: Stage::SlowRoll,
             since: 0.0,
+            compat: OnceCell::new(),
+            steady: OnceCell::new(),
         };
         run.start(rotor)?;
         Ok(run)
+    }
+
+    /// `rotor_measurements::compatibility` of the run's rotor and top speed, worked out the first time it's asked.
+    pub fn compatibility(&self) -> &Compatibility {
+        self.compat.get_or_init(|| compatibility(&self.live.rotor, self.top))
+    }
+
+    /// Hand the run `compatibility(rotor, top)` worked out already, kept if it's this run's rotor and top speed.
+    pub fn knows(&self, rotor: &Rotor, top: f64, c: &Compatibility) {
+        if *rotor == self.live.rotor && top == self.top {
+            let _ = self.compat.set(c.clone());
+        }
     }
 
     // ------------------------------------------------------------- the run
@@ -218,6 +239,8 @@ impl LiveMeasurement {
     pub fn start(&mut self, rotor: Rotor) -> Result<()> {
         let slow_rpm = self.slow;
         self.live.start(rotor, slow_rpm, true)?;
+        self.compat = OnceCell::new();
+        self.steady = OnceCell::new();
         let s = self.setup.clone();
         let rotor = self.live.rotor.clone();
         self.sensors = sensors(&rotor, &s.angles, s.distance);

@@ -26,7 +26,7 @@ use vib_kernels::linalg::{Mat as KMat, RowsMut, expm_foh};
 use vib_kernels::rub::RubSteps;
 
 use crate::Result;
-use crate::rotor_system::{N_DOF, RotorSystem, XA, XB, XD, YA, YD};
+use crate::rotor_system::{N_DOF, RotorSystem, StateParts, XA, XB, XD, YA, YD};
 use crate::simulator::{MAX_STEP, STEPS_PER_PERIOD};
 use crate::stepping::MAX_STEPS;
 
@@ -208,6 +208,9 @@ pub struct RotorSimulator {
     kick: Vec<(f64, faer::Mat<f64>, faer::Mat<f64>)>,
     /// M⁻¹, kept with the system.
     minv: faer::Mat<f64>,
+    /// A(Ω)'s parts and B, kept with the system: a run-up builds A at a new speed every chunk (#911).
+    parts: StateParts,
+    b: KMat,
 }
 
 impl RotorSimulator {
@@ -215,6 +218,8 @@ impl RotorSimulator {
         system.check()?;
         let n = system.n_dof();
         let minv = system.mass_inverse();
+        let parts = system.state_parts();
+        let b = kmat(&parts.input_matrix());
         let mut s = Self {
             system,
             t: 0.0,
@@ -237,6 +242,8 @@ impl RotorSimulator {
             film_bow: c64::new(0.0, 0.0),
             n,
             minv,
+            parts,
+            b,
             kick: Vec::new(),
         };
         s.kick = s.kicks();
@@ -270,6 +277,8 @@ impl RotorSimulator {
         }
         self.n = n1;
         self.minv = system.mass_inverse();
+        self.parts = system.state_parts();
+        self.b = kmat(&self.parts.input_matrix());
         self.system = system;
         self.cache.clear();
         self.gravity_at = (f64::NAN, Vec::new());
@@ -416,7 +425,7 @@ impl RotorSimulator {
         if let Some((_, f)) = self.cache.iter().find(|(k, _)| *k == key) {
             return f.clone();
         }
-        let mut a = self.system.state_matrix(omega);
+        let mut a = self.parts.at(&self.system, omega);
         if let Some(phi) = phase {
             let n = self.n;
             let mk = &self.minv * self.system.stiffness_at(omega, phi);
@@ -426,7 +435,7 @@ impl RotorSimulator {
                 }
             }
         }
-        let (phi, g1, g2) = expm_foh(&kmat(&a), &input_matrix(&self.system), h);
+        let (phi, g1, g2) = expm_foh(&kmat(&a), &self.b, h);
         let out = std::rc::Rc::new(Foh {
             phi,
             g0: g1.combine(1.0, &g2, -1.0),
