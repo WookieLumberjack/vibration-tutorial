@@ -2,8 +2,9 @@
 
 What changed in each release, in brief. The pull requests have the detail, and each
 [release](https://github.com/WookieLumberjack/vibration-tutorial/releases) lists them. What's merged but not
-yet released is under *Unreleased*, added with each pull request that changes what the app does; a release,
-about monthly or when a group of pages is done, renames it to its version.
+yet released is under *Unreleased*. A pull request that changes what the app does adds its line as a fragment in
+[`changelog.d/`](changelog.d/README.md), which `scripts/changelog.py` folds in here; a release, about monthly or
+when a group of pages is done, folds them and renames *Unreleased* to its version.
 
 ## Unreleased
 
