@@ -1196,6 +1196,15 @@ impl Page for RigidBodyPage {
         "Nothing to pluck: the body turns freely as it's thrown. Space starts it.".into()
     }
 
+    fn scrub(&self) -> Option<f64> {
+        // paused, the instant shown: the one dragged to, or the latest sample's
+        let r = &self.live.record;
+        if self.running || r.len() < 2 {
+            return None;
+        }
+        Some(self.snap_t.unwrap_or(r.t[self.instant()]))
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

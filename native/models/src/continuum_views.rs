@@ -6,6 +6,7 @@
 //! Working on it: each mirrors its Python line for line, texts included; `tests/continuum_views.rs` holds them to
 //! `tests/golden/continuum_views.json`.
 
+use std::collections::VecDeque;
 use std::f64::consts::PI;
 
 use crate::beams_plates::{Beam, Material, Plate, Theory, beam_omega};
@@ -356,6 +357,15 @@ pub fn live(state: &ContinuumState) -> LiveContinuum {
     run
 }
 
+/// Where P plucks it, and where the time strip follows it: 0.4 of the way along; on a plate, 0.4 of each side.
+pub fn pluck_at(state: &ContinuumState) -> At {
+    if state.plate() {
+        At::Point(0.4 * state.length, 0.4 * state.side)
+    } else {
+        At::Along(0.4)
+    }
+}
+
 /// How far a pluck pulls (m): a fiftieth of a string's or beam's length, a five-hundredth of a bar's, a hundredth
 /// of a plate's side.
 pub fn start_size(state: &ContinuumState) -> f64 {
@@ -585,6 +595,159 @@ pub fn plate_view(run: &LiveContinuum) -> PlateView {
         b: p.b,
         drive: run.drive.on().then(|| run.drive_point()),
         held,
+    }
+}
+
+// ------------------------------------------------------------------ the scrub
+
+/// Seconds of the page's run kept for the scrub to go back over.
+pub const HISTORY_SECONDS: f64 = 2.0;
+/// The shortest gap between kept drawings (s of the page's run): a frame's.
+pub const HISTORY_GAP: f64 = 1.0 / 60.0;
+
+/// What the bodies drew at an instant.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Drawn {
+    Body(BodyView),
+    Plate(PlateView),
+}
+
+/// A drawing kept: when (the page's run and the medium's clock), what was drawn, and the displacement at the probe
+/// (the continuum's, and the mesh's: None on a plate).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    pub run_time: f64,
+    pub t: f64,
+    pub drawn: Drawn,
+    pub probe: (f64, Option<f64>),
+}
+
+/// The drawings of the last `HISTORY_SECONDS`, a frame's apart, for the scrub (the bodies keep no record of their
+/// own: the modal ones are evaluated at a time, the waveguide steps). A change of kind, or the clock going back,
+/// starts it again.
+#[derive(Clone, Debug, Default)]
+pub struct History {
+    pub kept: VecDeque<Kept>,
+}
+
+impl History {
+    pub fn clear(&mut self) {
+        self.kept.clear();
+    }
+
+    /// Keep what's drawn now, at the page's `run_time`, if a gap has passed since the last.
+    pub fn keep(&mut self, run_time: f64, run: &LiveContinuum, at: At) {
+        if let Some(last) = self.kept.back() {
+            if run.t < last.t || run_time < last.run_time {
+                self.clear();
+            } else if run_time - last.run_time < HISTORY_GAP - 1e-12 {
+                return;
+            }
+        }
+        let (drawn, probe) = if run.setup.plate() {
+            let pv = plate_view(run);
+            let p = plate_probe(&pv, at);
+            (Drawn::Plate(pv), (p, None))
+        } else {
+            let bv = body_view(run);
+            let x = probe_s(at) * bv.length;
+            let probe = (interp(x, &bv.x, &bv.u), Some(interp(x, &bv.curve_x, &bv.curve)));
+            (Drawn::Body(bv), probe)
+        };
+        if self
+            .kept
+            .back()
+            .is_some_and(|k| matches!(k.drawn, Drawn::Plate(_)) != matches!(drawn, Drawn::Plate(_)))
+        {
+            self.clear();
+        }
+        self.kept.push_back(Kept {
+            run_time,
+            t: run.t,
+            drawn,
+            probe,
+        });
+        while self
+            .kept
+            .front()
+            .is_some_and(|k| k.run_time < run_time - HISTORY_SECONDS)
+        {
+            self.kept.pop_front();
+        }
+    }
+
+    /// The drawing kept nearest the medium's time `t` (what was on screen then); None if `t` is outside.
+    pub fn at(&self, t: f64) -> Option<&Kept> {
+        let (first, last) = (self.kept.front()?, self.kept.back()?);
+        if t < first.t - 1e-12 || t > last.t + 1e-12 {
+            return None;
+        }
+        let j = self.kept.partition_point(|k| k.t < t).min(self.kept.len() - 1);
+        if j > 0 && (t - self.kept[j - 1].t) < (self.kept[j].t - t) {
+            return Some(&self.kept[j - 1]);
+        }
+        Some(&self.kept[j])
+    }
+
+    /// The first time kept (the medium's), if any.
+    pub fn first(&self) -> Option<f64> {
+        self.kept.front().map(|k| k.t)
+    }
+}
+
+fn probe_s(at: At) -> f64 {
+    match at {
+        At::Along(s) => s,
+        At::Point(x, _) => x,
+    }
+}
+
+/// The plate's displacement at the grid point nearest `at` (0 off a circular plate).
+fn plate_probe(pv: &PlateView, at: At) -> f64 {
+    let At::Point(x, y) = at else {
+        return 0.0;
+    };
+    let nearest = |v: &[f64], a: f64| {
+        (0..v.len())
+            .min_by(|i, j| (v[*i] - a).abs().total_cmp(&(v[*j] - a).abs()))
+            .unwrap_or(0)
+    };
+    let (i, j) = (nearest(&pv.x, x), nearest(&pv.y, y));
+    pv.u.get(j * pv.x.len() + i)
+        .copied()
+        .filter(|u| u.is_finite())
+        .unwrap_or(0.0)
+}
+
+/// The time strip: the probe's displacement against the medium's time over what's kept (m), the continuum's and the
+/// mesh's, and the changes made in it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StripView {
+    pub t: Vec<f64>,
+    pub continuum: Vec<f64>,
+    pub mesh: Option<Vec<f64>>,
+    /// (first, last) of the span shown (s).
+    pub span: (f64, f64),
+    pub edits: Vec<f64>,
+    pub label: String,
+}
+
+pub fn strip_view(history: &History, run: &LiveContinuum) -> StripView {
+    let span_t = HISTORY_SECONDS * lc::pace(&run.setup);
+    let span = ((run.t - span_t).max(0.0), run.t.max(span_t));
+    let k = &history.kept;
+    let plate = run.setup.plate();
+    StripView {
+        t: k.iter().map(|k| k.t).collect(),
+        continuum: k.iter().map(|k| k.probe.0).collect(),
+        mesh: (!plate).then(|| k.iter().map(|k| k.probe.1.unwrap_or(0.0)).collect()),
+        span,
+        edits: run.edits.iter().copied().filter(|e| *e >= span.0).collect(),
+        label: if plate {
+            "w at the dot (m)".into()
+        } else {
+            "u at 0.4 L (m)".into()
+        },
     }
 }
 

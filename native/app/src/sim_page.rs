@@ -2095,6 +2095,10 @@ impl Page for SimPage {
         self.chain_did(vec![ChainDid::LetGo(0)]);
     }
 
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

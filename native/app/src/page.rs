@@ -26,6 +26,12 @@ pub trait Page {
 
     fn set_running(&mut self, _on: bool) {}
 
+    /// Paused, the instant the page's scrub sits at: a press or drag on its time plot draws the body as it was then
+    /// (`plots::scrub_diamond`). None while it runs, or on a page with no scrub (`tests/scrubs.rs` names those).
+    fn scrub(&self) -> Option<f64> {
+        None
+    }
+
     /// Back to t = 0 at rest, stopped.
     fn reset(&mut self) {}
 

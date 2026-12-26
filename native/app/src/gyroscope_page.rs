@@ -1135,6 +1135,10 @@ impl Page for GyroscopePage {
         "Nothing to pluck: drag the top to push it. Space starts it.".into()
     }
 
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

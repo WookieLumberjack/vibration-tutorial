@@ -1128,6 +1128,10 @@ impl Page for TorsionalPage {
         "Nothing to pluck: drag a disc to twist the train. Space starts it.".into()
     }
 
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

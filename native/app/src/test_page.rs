@@ -1471,6 +1471,10 @@ impl Page for ModalTestPage {
         "Nothing to pluck: Space starts the test's force.".into()
     }
 
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

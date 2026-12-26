@@ -7,6 +7,11 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app's Continuous systems scrubs: a time strip under the bodies follows the continuum and its mesh at
+  0.4 of the length (on a plate, a dot), and paused, a press or drag on it draws the bodies as they were then. Every
+  page with motion now scrubs but four, on purpose: FRF matrix, Random vibration, Signals and Vibro-acoustics.
+- Jeffcott and Rotor stability: a run asked for less than one of the rotor's steps no longer loops for ever, as
+  Bearings' no longer did.
 - The egui app's Rotor builder scrubs: its Response tab gains a time strip of the probe's x over the last two
   seconds, and paused, a press or drag on it draws the rotor and its whirl as they were then (the forces stay at
   the pause: the kept shapes have no velocities).

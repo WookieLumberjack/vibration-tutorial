@@ -231,8 +231,12 @@ impl StabilityPage {
         let end = self.session.live.t() + duration;
         while self.session.live.t() < end - 1e-9 && !self.view.held() && !self.session.live.tripped {
             let slice = (end - self.session.live.t()).min(STEP) + 1e-12;
+            let before = self.session.live.t();
             let r = self.session.advance(slice);
             self.report(r);
+            if self.session.live.t() <= before {
+                break; // the rotor steps on its own grid: what's left is under one of its steps
+            }
         }
         self.after_run();
     }
@@ -883,6 +887,10 @@ impl Page for StabilityPage {
 
     fn pluck_release(&mut self) {
         self.hand(vec![RotorDid::LetGo]);
+    }
+
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {

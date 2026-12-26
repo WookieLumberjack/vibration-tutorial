@@ -917,6 +917,10 @@ impl Page for QuarterCarPage {
         "Nothing to pluck: Space starts the road.".into()
     }
 
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

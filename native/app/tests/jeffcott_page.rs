@@ -203,3 +203,15 @@ fn defaults_and_a_practice_setup_load_through_the_state() {
     assert_eq!(page.practice(), opening, "Defaults puts it back as it first showed");
     assert!(!page.running && page.live.t() == 0.0);
 }
+
+#[test]
+fn a_run_shorter_than_the_rotors_step_comes_back() {
+    // the rotor steps on its own grid: a slice under one of its steps used to loop for ever (found by the scrub test)
+    let mut p = JeffcottPage::new();
+    p.set_running(true);
+    p.step(0.3);
+    let before = p.live.t();
+    p.run_for(1e-5);
+    p.step(0.3);
+    assert!(p.live.t() > before, "it ran on");
+}
