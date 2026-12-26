@@ -1224,6 +1224,20 @@ impl Page for StatePage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// m₁ pulled out the most a pluck pulls, m₂ held at rest, as Coordinates & bases.
+    fn pluck_hold(&mut self) {
+        self.chain_hand(vec![Did::Grabbed(0)]);
+        self.live.hold([vib_models::bases_trials::PLUCK, 0.0]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.chain_hand(vec![Did::LetGo]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

@@ -1192,6 +1192,10 @@ impl Page for RigidBodyPage {
         self.trial_box.unpick();
     }
 
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck: the body turns freely as it's thrown. Space starts it.".into()
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

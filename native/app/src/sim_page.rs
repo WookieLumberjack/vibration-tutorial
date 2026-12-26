@@ -2081,6 +2081,20 @@ impl Page for SimPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// m₁ held the plots' amplitude out, the rest of the chain in static balance.
+    fn pluck_hold(&mut self) {
+        self.chain_did(vec![ChainDid::Grabbed(0)]);
+        self.drag_mass(0, 1e-3 * self.shown.amplitude);
+    }
+
+    fn pluck_release(&mut self) {
+        self.chain_did(vec![ChainDid::LetGo(0)]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

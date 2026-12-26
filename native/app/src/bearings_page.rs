@@ -331,9 +331,10 @@ impl BearingsPage {
         let end = self.live.t() + duration;
         while self.live.t() < end - 1e-9 && self.grip.is_none() && !self.live.live.tripped {
             let slice = (end - self.live.t()).min(STEP) + 1e-12;
+            let before = self.live.t();
             let r = self.live.advance(slice);
-            if self.report(r).is_none() {
-                break;
+            if self.report(r).is_none() || self.live.t() <= before {
+                break; // the rotor steps on its own grid: what's left is under one of its steps
             }
         }
         self.after_run(true);
@@ -1021,6 +1022,20 @@ impl Page for BearingsPage {
         self.apply(&setup);
         self.running = false;
         self.trial_box.unpick();
+    }
+
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The journal pushed aside by a hand, held while P is down.
+    fn pluck_hold(&mut self) {
+        self.push(0.2, 0.0);
+        self.running = true; // a push shows only while it runs
+    }
+
+    fn pluck_release(&mut self) {
+        self.let_go();
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {

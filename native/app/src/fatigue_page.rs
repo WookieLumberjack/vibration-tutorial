@@ -854,6 +854,10 @@ impl Page for FatiguePage {
         self.state.tab = tab;
     }
 
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck: Space starts the shaking.".into()
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

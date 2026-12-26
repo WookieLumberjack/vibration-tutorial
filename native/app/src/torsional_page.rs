@@ -1124,6 +1124,10 @@ impl Page for TorsionalPage {
         self.trial_box.unpick();
     }
 
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck: drag a disc to twist the train. Space starts it.".into()
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

@@ -846,6 +846,19 @@ impl Page for IntegrationPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The mass pulled 10 mm.
+    fn pluck_hold(&mut self) {
+        self.hand(vec![Did::Grabbed, Did::Pulled(0.01)]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![Did::LetGo]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

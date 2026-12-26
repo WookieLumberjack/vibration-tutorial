@@ -1225,6 +1225,19 @@ impl Page for DuffingPage {
         self.trial_box.unpick();
     }
 
+    fn can_pluck(&self) -> bool {
+        true
+    }
+
+    /// The mass pulled 50 mm.
+    fn pluck_hold(&mut self) {
+        self.hand(vec![Did::Grabbed, Did::Pulled(0.05)]);
+    }
+
+    fn pluck_release(&mut self) {
+        self.hand(vec![Did::LetGo]);
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

@@ -913,6 +913,10 @@ impl Page for QuarterCarPage {
         self.state.tab = tab;
     }
 
+    fn no_pluck(&self) -> String {
+        "Nothing to pluck: Space starts the road.".into()
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }
