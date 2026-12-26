@@ -7,7 +7,8 @@
 //! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
 //!   run bar names the group and the page showing.
 //! - Once every page of a group is done, a strip puts up the group's recap (`group_recap`, once a group, kept in
-//!   the settings) with Review: a round of the group's problems mixed together in Practice (`practice`).
+//!   the settings) with Review: a round of the group's problems mixed together in Practice (`practice`). Once every
+//!   page is done, another (`course_end`, once) points to the closing note in the last page's notes.
 //! - A group's header shows its progress (`group_label`): "n/N" pages done once one is, a ✓ once all are; a
 //!   page is done when every goal is met (`page_done`), and the run bar's group name carries the same.
 //! - Pages are made the first time they're shown and kept after (a page once built stays built, as in the Python
@@ -99,12 +100,17 @@ pub struct Shell {
     /// Whether each page's trial box has had the trials tried in earlier runs put back.
     restored: Vec<bool>,
     /// What was last kept: the theme, how many pages seen, problems solved, trials tried, groups recapped and
-    /// review rounds finished (each but the theme only grows); None before the first frame.
-    kept: Option<(usize, usize, usize, usize, usize, usize)>,
+    /// review rounds finished (each but the theme only grows), and whether the course's end has shown; None before
+    /// the first frame.
+    kept: Option<(usize, usize, usize, usize, usize, usize, bool)>,
     /// The groups whose recap has shown, by name.
     recapped: BTreeSet<String>,
     /// The group whose recap strip shows, until it's closed or its review starts.
     recap: Option<usize>,
+    /// Whether the course's end has shown, in this run or an earlier one (once every page is done).
+    finished: bool,
+    /// Whether the course's end strip is up.
+    ending: bool,
     /// The page whose first-visit strip shows, until it's closed or the reader moves on.
     strip: Option<usize>,
     /// Whether P is down, holding the page's body pulled out.
@@ -168,6 +174,8 @@ impl Shell {
             kept: None,
             recapped: BTreeSet::new(),
             recap: None,
+            finished: false,
+            ending: false,
             strip: None,
             plucking: false,
             note: None,
@@ -367,6 +375,7 @@ impl Shell {
             }
         }
         self.recapped.extend(saved.recapped.iter().cloned());
+        self.finished = saved.finished;
         for (group, &rounds) in &saved.reviewed {
             self.practice.mark_reviewed(group, rounds);
         }
@@ -389,7 +398,7 @@ impl Shell {
         self.seen.contains(attr)
     }
 
-    fn keeping(&self) -> Option<(usize, usize, usize, usize, usize, usize)> {
+    fn keeping(&self) -> Option<(usize, usize, usize, usize, usize, usize, bool)> {
         let tried = self.tried.iter().map(BTreeSet::len).sum();
         let reviewed = self.practice.reviewed().values().sum();
         Some((
@@ -399,6 +408,7 @@ impl Shell {
             tried,
             self.recapped.len(),
             reviewed,
+            self.finished,
         ))
     }
 
@@ -486,11 +496,16 @@ impl Shell {
             tried,
             recapped: self.recapped.clone(),
             reviewed: self.practice.reviewed().clone(),
+            finished: self.finished,
         });
     }
 
     /// Put up the recap of a group the reader has finished (every page done) and not yet seen it for: once a group.
     fn recap_done_group(&mut self) {
+        if !self.finished && (0..self.order.len()).all(|i| self.page_done(i)) {
+            self.finished = true; // every page done: the course's end, once, beside the last group's recap
+            self.ending = true;
+        }
         if self.recap.is_some() {
             return;
         }
@@ -501,6 +516,39 @@ impl Shell {
         if let Some(g) = done {
             self.recapped.insert(self.groups[g].name.clone());
             self.recap = Some(g);
+        }
+    }
+
+    /// Whether the course's end strip is up.
+    pub fn ending_showing(&self) -> bool {
+        self.ending
+    }
+
+    /// The course's end, once every page is done: the last page's closing note (`#course-end` in its notes), and
+    /// Practice's Review for coming back.
+    fn course_end(&mut self, ui: &mut egui::Ui) {
+        let (mut read, mut close) = (false, false);
+        ui.horizontal_wrapped(|ui| {
+            ui.strong("✓ Every page done: that's the whole course.");
+            read = ui
+                .button("The closing note")
+                .on_hover_text("The last page's notes, where the course sums itself up")
+                .clicked();
+            ui.weak("Practice's Review mixes a group's problems, for coming back to them.");
+            let r = ui.small_button("✕").on_hover_text("Close this");
+            let enabled = r.enabled();
+            r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, enabled, "Close the course's end"));
+            close = r.clicked();
+        });
+        if read {
+            let last = self.order.last().expect("a course").attr.clone();
+            self.show(&last);
+            if let Some(url) = self.notes_url_at(&last, "course-end") {
+                (self.opener)(&url);
+            }
+        }
+        if read || close {
+            self.ending = false;
         }
     }
 
@@ -1063,6 +1111,9 @@ impl eframe::App for Shell {
         }
         if self.recap.is_some() {
             egui::Panel::top("group recap").show(ui, |ui| self.group_recap(ui));
+        }
+        if self.ending {
+            egui::Panel::top("course end").show(ui, |ui| self.course_end(ui));
         }
         if self.show_list {
             egui::Panel::left("course")

@@ -317,3 +317,31 @@ fn a_finished_group_recaps_once_and_its_review_is_kept() {
     assert_eq!(h.state().recap_showing(), None, "shown once, not every run");
     assert_eq!(h.state_mut().practice().reviewed().get(&group.name), Some(&1));
 }
+
+#[test]
+fn every_page_done_shows_the_courses_end_once() {
+    let pages: Vec<_> = vib_app::data::course().into_iter().flat_map(|g| g.pages).collect();
+    let path = folder("end").join(FILE);
+    std::fs::write(&path, serde_json::to_string(&done(&pages[..pages.len() - 1])).unwrap()).unwrap();
+    let mut h = harness(Settings::at(path.clone()));
+    h.run();
+    assert!(!h.state().ending_showing(), "not while a page is left");
+    drop(h);
+    std::fs::write(&path, serde_json::to_string(&done(&pages)).unwrap()).unwrap();
+    let mut h = harness(Settings::at(path.clone()));
+    h.run();
+    assert!(h.state().ending_showing(), "every page done: the course's end");
+    assert!(read(&path).finished, "kept: it shows once");
+    h.get_by_label("The closing note").click();
+    h.run();
+    assert_eq!(
+        h.state().current().attr,
+        pages.last().unwrap().attr,
+        "on the last page, its note"
+    );
+    assert!(!h.state().ending_showing());
+    drop(h);
+    let mut h = harness(Settings::at(path));
+    h.run();
+    assert!(!h.state().ending_showing(), "shown once, not every run");
+}
