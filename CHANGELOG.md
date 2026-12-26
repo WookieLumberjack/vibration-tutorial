@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui Coordinates & bases plane draws its x₁ and x₂ axes across the whole view: on a wide window they
+  stopped at ±60 mm (#910).
 - The notes and tips no longer send an egui reader to a Theory tab or Theory window it doesn't have: they say
   "the notes" (F1), the egui app's keys list leaves out the Python app's own keys, and Notes, when the notes are
   missing, says to keep the notes folder beside the app (#915).

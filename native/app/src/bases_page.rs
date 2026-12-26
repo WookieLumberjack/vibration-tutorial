@@ -197,6 +197,10 @@ fn pieces(xs: &[f64], ys: &[f64]) -> Vec<Vec<[f64; 2]>> {
     out
 }
 
+/// How far past the plane's span its two axis lines run: the view keeps a 1:1 aspect, so a wide window shows x₁
+/// well past ±span, where axes drawn only to it stopped short (#910).
+const AXIS_REACH: f64 = 10.0;
+
 /// What the hand did on the plane this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlaneDid {
@@ -642,7 +646,8 @@ impl BasesPage {
             .collect();
         let rail: Vec<[f64; 2]> = p.rail.0.iter().zip(&p.rail.1).map(|(a, b)| [*a, *b]).collect();
         let labels: Vec<&'static str> = p.labels.clone();
-        let s = p.span;
+        // the axes drawn well past the view: its 1:1 aspect widens it beyond ±span on a wide window
+        let s = p.span * AXIS_REACH;
         let pressed = ui.input(|i| i.pointer.press_origin());
         let response = still(ui, "plane", h, &ax, &ay)
             .with(|plot| plot.data_aspect(1.0).show_grid(false))
