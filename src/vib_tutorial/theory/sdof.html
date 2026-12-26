@@ -391,6 +391,31 @@ straight line, has no single <m>δ</m>: that itself says the loss isn't viscous)
 <a href="page:acoustics_page">Vibro-acoustics &amp; SEA page</a>, later, balances whole structures' power
 this way.</p>
 
+<h3><a name="damping-layers"></a>Damping layers: putting the loss where the strain is</h3>
+<p>A steel or aluminum part damps very little, <m>η</m> around 10<sup>−4</sup> to 10<sup>−3</sup>; a viscoelastic
+polymer at its loss peak has <m>η</m> near 1, but it is soft. Bonding a layer of one to the other is the usual cure,
+and how well it works follows from the loss factor's energy form. Each part <m>j</m> of a structure loses
+<m>2πη<sub>j</sub>U<sub>j</sub></m> a cycle, so the whole has</p>
+<eq>\eta = \frac{\sum_j \eta_j U_j}{\sum_j U_j}</eq>
+<p>each part's loss factor weighted by its share of the strain energy (<cite>ungar-kerwin</cite>). Damping
+material only damps where it is strained. Two springs side by side stretch together, so each stores energy in
+proportion to its stiffness: a steel spring (<m>η</m> = 0.001) with a rubber pad beside it a twentieth as stiff
+(<m>η</m> = 1) has <m>η</m> = (0.001 + 0.05)/1.05 = 0.049, fifty times the steel's.</p>
+<p><b>A free layer.</b> A layer bonded to one face of a bar stretches and shrinks as the bar bends. For a layer
+much softer than the bar (<m>E<sub>2</sub> ≪ E<sub>1</sub></m>), with depths <m>h<sub>1</sub></m> and
+<m>h<sub>2</sub></m>, the layer adds to the bending stiffness, and stores energy against the bar's in the same
+ratio (<cite>oberst</cite>):</p>
+<eq>\frac{U_2}{U_1} = \frac{E_2h_2}{E_1h_1}\left(3 + 6\frac{h_2}{h_1} + 4\frac{h_2^2}{h_1^2}\right), \qquad \eta = \eta_2\,\frac{U_2}{U_1 + U_2}</eq>
+<p>On a 2 mm steel bar (200 GPa), a 2 mm layer of a stiff damping compound (2 GPa, <m>η<sub>2</sub></m> = 1)
+gives <m>η</m> = 0.12; a 4 mm layer gives 0.38. Thickness pays more than in proportion, since the layer's
+outer face moves further from the bar's neutral axis.</p>
+<p><b>A constrained layer.</b> Cover the soft layer with a thin stiff sheet and, as the bar bends, the sheet
+holds the layer's outer face while the bar drags its inner one: the layer shears. A thin soft layer can then
+take much of the energy, but only over a band of wavelengths: too long and the sheet moves with the bar, so
+the layer barely shears; too short and the soft layer lets the sheet go its own way, so it stores little
+(<cite>kerwin-1959</cite>). The layer is tuned like the Zener element above: to
+the modes to be damped and to the temperature they run at (<cite>nashif</cite>).</p>
+
 <h3><a name="computing"></a>How the page runs the other laws</h3>
 <p>The mass is stepped as it runs, exactly for each law: the viscous damper and the hysteretic stand-in by the
 matrix exponential (<a href="page:sdof_page#live-changes">Handling it</a>, above); friction from
@@ -468,5 +493,5 @@ under the time plot (each peak 3.14 mm lower, stuck 575 µm off center).</p>
 <li>Any loss can be stood in for by <m>c<sub>eq</sub> = W<sub>d</sub>/πΩX²</m>, at one amplitude; the loop, the decay and the bandwidth all measure <m>η</m>.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x x0 f omega_n zeta c_c omega_d tau delta n_count Omega r H X phi Q half_power s unbalance g section b_h change T_V W_d U_peak K_star eta friction tau_relax zener drag P_loss</notation>
+<notation>m x x0 f omega_n zeta c_c omega_d tau delta n_count Omega r H X phi Q half_power s unbalance g section b_h change T_V W_d U_peak K_star eta friction tau_relax zener drag P_loss layers</notation>
 <reading>inman rao thomson den-hartog nashif</reading>

@@ -197,3 +197,18 @@ def test_the_dwell_lands_when_two_estimates_agree_to_half_a_percent():
     from vib_tutorial.view_models.recorder import TOLERANCE
 
     assert TOLERANCE * 100 == quoted("sdof", "0.5 %")
+
+
+def test_damping_layers():
+    """Damping layers (#689 C-20): a part's loss weighted by its strain energy (Ungar and Kerwin), and Oberst's free
+    layer on a bending bar."""
+    steel, rubber = quoted("sdof", "0.001"), 1.0  # η's, beside it a pad a twentieth as stiff
+    assert 1 + 1 / 20 == pytest.approx(quoted("sdof", "1.05")) and rubber / 20 == pytest.approx(quoted("sdof", "0.05"))
+    assert (steel * 1 + rubber / 20) / (1 + 1 / 20) == pytest.approx(quoted("sdof", "0.049"), abs=0.0005)
+
+    def free_layer(e1, h1, e2, h2, eta2):  # the layer's strain energy over the bar's, then its share of the loss
+        ratio = (e2 * h2) / (e1 * h1) * (3 + 6 * h2 / h1 + 4 * (h2 / h1) ** 2)
+        return eta2 * ratio / (1 + ratio)
+
+    assert free_layer(200e9, 2e-3, 2e9, 2e-3, 1.0) == pytest.approx(quoted("sdof", "0.12"), abs=0.005)
+    assert free_layer(200e9, 2e-3, 2e9, 4e-3, 1.0) == pytest.approx(quoted("sdof", "0.38"), abs=0.005)
