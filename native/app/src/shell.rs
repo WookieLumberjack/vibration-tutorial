@@ -6,6 +6,8 @@
 //! - Defaults (Ctrl+R) puts the page showing back as it opened (`Page::defaults`), as the Python app's does.
 //! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
 //!   run bar names the group and the page showing.
+//! - A group's header shows its progress (`group_label`): "n/N" pages done once one is, a ✓ once all are; a
+//!   page is done when every goal is met (`page_done`), and the run bar's group name carries the same.
 //! - Pages are made the first time they're shown and kept after (a page once built stays built, as in the Python
 //!   app): a page keeps its run, and whether it's running, while another shows. Only the page showing steps.
 //! - The keys are the Python app's (`links.KEYS`): Space starts or pauses the page's motion, Ctrl+PgDown/PgUp the
@@ -389,6 +391,24 @@ impl Shell {
                 .goals
                 .iter()
                 .all(|g| self.tried[i].contains(&(g.trial - 1)) && self.practice.is_solved(&page.attr, &g.problem))
+    }
+
+    /// Group `g`'s progress: how many of its pages are done (`page_done`), and how many it has.
+    pub fn group_progress(&self, g: usize) -> (usize, usize) {
+        let pages = (0..self.order.len()).filter(|&i| self.group_of[i] == g);
+        let (done, total) = pages.fold((0, 0), |(d, t), i| (d + usize::from(self.page_done(i)), t + 1));
+        (done, total)
+    }
+
+    /// Group `g`'s name as the course list and the run bar show it: "✓ name" once every page is done, else
+    /// "name n/N" once one is, else just the name.
+    pub fn group_label(&self, g: usize) -> String {
+        let name = &self.groups[g].name;
+        match self.group_progress(g) {
+            (done, total) if done == total => format!("✓ {name}"),
+            (0, _) => name.clone(),
+            (done, total) => format!("{name} {done}/{total}"),
+        }
     }
 
     /// Whether trial `n` (from 0) of page `attr` has been tried, in this run or an earlier one.
@@ -789,7 +809,7 @@ impl Shell {
                 self.go(self.current + 1);
             }
             if !self.show_list {
-                let group = &self.groups[self.group_of[self.current]].name;
+                let group = self.group_label(self.group_of[self.current]);
                 ui.label(format!("{group}: {}", self.order[self.current].title));
             }
             ui.separator();
@@ -897,10 +917,11 @@ impl Shell {
         egui::ScrollArea::vertical().show(ui, |ui| {
             let done: Vec<bool> = (0..self.order.len()).map(|i| self.page_done(i)).collect();
             let mut at = 0;
+            let labels: Vec<String> = (0..self.groups.len()).map(|g| self.group_label(g)).collect();
             let mut chosen = None;
             for (g, group) in self.groups.iter().enumerate() {
                 let open = self.group_of[self.current] == g;
-                egui::CollapsingHeader::new(&group.name)
+                egui::CollapsingHeader::new(&labels[g])
                     .id_salt(("group", g))
                     .open(open.then_some(true))
                     .show(ui, |ui| {

@@ -247,3 +247,42 @@ fn a_page_is_ticked_once_every_goal_is_met() {
         assert_eq!(h.query_by_label(&label).is_some(), ticked, "{label} in the course list");
     }
 }
+
+/// What's saved when `pages` have every goal met.
+fn done(pages: &[vib_app::data::PageInfo]) -> Saved {
+    Saved {
+        seen: pages.iter().map(|p| p.attr.clone()).collect(),
+        tried: pages
+            .iter()
+            .map(|p| (p.attr.clone(), p.goals.iter().map(|g| g.trial).collect()))
+            .collect(),
+        solved: pages
+            .iter()
+            .map(|p| (p.attr.clone(), p.goals.iter().map(|g| g.problem.clone()).collect()))
+            .collect(),
+        ..Saved::default()
+    }
+}
+
+#[test]
+fn a_group_counts_its_pages_done_and_is_ticked_once_all_are() {
+    let group = vib_app::data::course().remove(0);
+    let n = group.pages.len();
+    assert!(n > 1, "a group of several pages, so 1/N shows between none and all");
+    for (k, label) in [
+        (0, group.name.clone()),
+        (1, format!("{} 1/{n}", group.name)),
+        (n, format!("✓ {}", group.name)),
+    ] {
+        let path = folder(&format!("group-{k}")).join(FILE);
+        std::fs::write(&path, serde_json::to_string(&done(&group.pages[..k])).unwrap()).unwrap();
+        let mut h = harness(Settings::at(path));
+        h.run();
+        assert_eq!(h.state().group_progress(0), (k, n), "{k} of the group's pages done");
+        assert_eq!(h.state().group_label(0), label);
+        assert!(
+            h.query_by_label(&label).is_some(),
+            "{label} heads the group in the course list"
+        );
+    }
+}
