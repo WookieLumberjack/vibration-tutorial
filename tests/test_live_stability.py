@@ -295,3 +295,19 @@ def test_the_waterfall_view_holds_the_runs_spectra():
 
 def test_it_takes_the_old_pages_problems():
     assert tuple(p.key for p in PROBLEMS) == MOVES
+
+
+def test_under_gravity_the_drawn_rotor_stays_in_its_view():
+    """#910: the 3D view sizes its gain on the record's whirl, which is about where gravity holds the rotor, and drew
+    q, sag and all, at that gain: Partial rub's shaft landed thousands of display units off a view of ±3. Drawn about
+    its sag, every point of the shaft is within the whirl it's magnified to."""
+    t = trial("Partial rub")
+    lr = live(t.system(), t.target_rpm)
+    assert lr.system.gravity
+    for _ in range(4):
+        lr.advance(1.0)
+        b = jeffcott.body(lr)
+        gain = jeffcott.SWING / max(b.peak, 1e-9)
+        z = np.linspace(0.0, lr.system.length, 41)
+        drawn = np.abs(lr.system.deflection(b.q, z)).max() * gain
+        assert drawn < 2 * jeffcott.SWING, f"at {lr.t:.1f} s the shaft is drawn {drawn:.3g} units off"

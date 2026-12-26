@@ -36,7 +36,7 @@ from ..core.rotor_balance import corrections
 from ..core.rotor_modes import campbell as whirl_branches
 from ..core.rotor_modes import whirl_modes
 from ..core.rotor_simulator import RPM
-from ..core.rotor_sweep import STATIONS, phase_degrees, probe, steady_vectors
+from ..core.rotor_sweep import STATIONS, phase_degrees, probe, sag_at, steady_vectors
 from .free_body import Arrow, ArrowScale, FreeBody, Outline, force
 from .live_rotor import COL, STATION_NAMES, LiveRotor
 from .text import fmt, number
@@ -149,15 +149,18 @@ class Body:
 
 
 def body(live: LiveRotor, at: float | None = None) -> Body:
-    """The rotor as it is now, or as recorded at time `at` (scrubbing back): there q is the stations' whirl and
-    the disk's slopes, which are the whole of a massless shaft's (a shaft with its own mass is drawn without its
-    modes)."""
+    """The rotor as it is now, or as recorded at time `at` (scrubbing back), about where gravity holds it
+    (`sag_at`): scrubbed, q is the stations' whirl and the disk's slopes, which are the whole of a massless shaft's
+    (a shaft with its own mass is drawn without its modes)."""
     s = live.system
     r = live.record
     t_all, y_all = r.t[: r.size], r.y[: r.size]
     if at is None:
         row = live.last()
-        q = np.array(live.sim.state[: s.n_dof], dtype=float)
+        # about where gravity holds it, as the record's orbits and peak are: its sag, which may be thousands of
+        # times its whirl, can't be drawn at the whirl's scale (#910)
+        sim = live.sim
+        q = np.array(sim.state[: s.n_dof], dtype=float) - sag_at(s, sim.omega, sim.omega == sim.target)
         end = t_all.size
     else:
         end = min(int(np.searchsorted(t_all, at, side="right")), t_all.size)
