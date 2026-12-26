@@ -504,3 +504,35 @@ fn a_title_reads_one_ampersand_not_qts_two() {
     assert!(titles.iter().any(|t| t == "Signals & spectra"), "{titles:?}");
     assert!(titles.iter().all(|t| !t.contains("&&")), "{titles:?}");
 }
+
+#[test]
+fn a_page_s_plots_keep_their_own_ranges() {
+    // Torsional pins its "strip" to its torque every frame; the Single oscillator's "strip" must still fit its own
+    // displacement afterward, not keep Torsional's range in meters (#910)
+    let mut h = harness(None, quiet());
+    h.state_mut().show("torsional_page");
+    let page = h.state_mut().page_mut();
+    let gears = page
+        .trial_names()
+        .iter()
+        .position(|n| n.starts_with("The gears"))
+        .unwrap();
+    page.load_trial(gears);
+    h.run_steps(90);
+    h.state_mut().show("sdof_page");
+    let page = h.state_mut().page_mut();
+    let sweep = page
+        .trial_names()
+        .iter()
+        .position(|n| n.starts_with("Building the frequency"))
+        .unwrap();
+    page.load_trial(sweep);
+    h.run_steps(240);
+    vib_app::shown::start();
+    h.run_steps(1);
+    let painted = vib_app::shown::take();
+    assert!(
+        painted.iter().any(|t| t == "axis: Displacement x (mm)"),
+        "the strip fits a swing of millimeters: {painted:?}"
+    );
+}
