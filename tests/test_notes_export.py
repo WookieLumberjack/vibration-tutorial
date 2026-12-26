@@ -20,7 +20,7 @@ def test_a_page_exports_with_its_equations_figures_and_links(tmp_path):
     assert (tmp_path / "katex" / "katex.min.js").exists() and (tmp_path / "katex" / "LICENSE").exists()
     page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
     assert not LEFT_BEHIND.search(page)  # nothing only the app can show or follow
-    assert page.count('<span class="eq"') > 5 and page.count('<span class="fig"><svg') >= 2
+    assert page.count('<span class="eq"') > 5 and page.count('<figure class="fig"><svg') >= 2
     assert "Try it" not in page and "Practice it" not in page  # a goal's links set up the running page
     pages = set(links.order())
     targets = re.findall(r'href="([a-z_]+)\.html(?:#[^"]*)?"', page)
@@ -48,7 +48,7 @@ def test_a_page_has_the_course_beside_it_its_contents_and_the_pages_either_side(
     pager = page.split('<nav class="pager"')[1].split("</nav>")[0]
     assert 'rel="prev" href="pendulum_page.html"' in pager and 'rel="next" href="forcing_page.html"' in pager
     assert "Next: " not in page, "the pager replaces the notes' own Next line"
-    widths = [float(w) for w in re.findall(r"<span class=\"fig\"><svg[^>]*? width='([\d.]+)'", page)]
+    widths = [float(w) for w in re.findall(r"<figure class=\"fig\"><svg[^>]*? width='([\d.]+)'", page)]
     assert widths and min(widths) > 400, "figures drawn for Qt's ~360 px pane, larger in a browser"
     rotor = (tmp_path / "bearings_page.html").read_text(encoding="utf-8")
     assert "<h2>Bearings</h2>" not in rotor and '<h2 id="film">1. The fluid-film bearing</h2>' in rotor
@@ -56,6 +56,29 @@ def test_a_page_has_the_course_beside_it_its_contents_and_the_pages_either_side(
     glossary = (tmp_path / "glossary.html").read_text(encoding="utf-8")
     assert 'class="pager"' not in glossary and 'aria-current="page">Glossary of symbols' in glossary
     assert 'class="course"' not in (tmp_path / "index.html").read_text(encoding="utf-8"), "the index is the list"
+
+
+def test_figures_are_named_and_captioned_and_the_notation_is_a_table_with_headers(tmp_path):
+    """#915 accessibility: a figure is a <figure>, its SVG an image named by the docstring of the function that draws
+    it, a caption its <figcaption> (not Qt's centering table); the notation table has a caption and scoped headers;
+    a skip link leads past the course to the notes."""
+    from vib_tutorial.course import figures
+
+    notes_export.export(tmp_path, "Light", ["isolation_page", "bearings_page"])
+    page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
+    draw = figures.FIGURES["fig:mounts"]
+    name = " ".join(draw.__doc__.strip().split("\n\n")[0].split()).replace("'", "&#x27;")
+    assert f'<svg role="img" aria-label="{name}"' in page
+    assert '<table width="100%"><tr><td align="center"><figure' not in page and "<p><figure" not in page
+    notation = page.split('<h2 id="notation">')[1].split("</table>")[0]
+    assert "<caption>" in notation and notation.count('<th scope="col"') == 3
+    body = page.split("<body>")[1]
+    assert body.lstrip().startswith('<a class="skip" href="#content">'), "the first thing a keyboard reaches"
+    rotor = (tmp_path / "bearings_page.html").read_text(encoding="utf-8")
+    caption = re.search(r"<figure class=\"fig\"><svg.*?</svg><figcaption>(.*?)</figcaption></figure>", rotor, re.S)
+    assert caption and caption.group(1).startswith("A plain journal bearing"), "the caption row, not italics in a cell"
+    css = (tmp_path / "notes.css").read_text(encoding="utf-8")
+    assert ".skip:focus" in css and "figcaption" in css
 
 
 def test_one_stylesheet_paints_every_theme_and_the_figures_take_its_colors(tmp_path):
@@ -68,7 +91,7 @@ def test_one_stylesheet_paints_every_theme_and_the_figures_take_its_colors(tmp_p
     head = page.split("<body>")[0]
     assert '<link rel="stylesheet" href="notes.css">' in head and '<script src="notes.js"></script>' in head
     assert "<style" not in page and "STIX Two Text'; white-space" not in page, "nothing styled page by page"
-    figs = re.findall(r'<span class="fig">(<svg.*?</svg>)</span>', page, re.S)
+    figs = re.findall(r'<figure class="fig">(<svg.*?</svg>)', page, re.S)
     assert len(figs) >= 2 and all("var(--" in f for f in figs)
     assert not any(re.search(r"(?:fill|stroke)=['\"]#", f) for f in figs), "the figures' colors are the theme's"
     css = (tmp_path / "notes.css").read_text(encoding="utf-8")
@@ -119,6 +142,10 @@ def test_the_script_exports_every_page(tmp_path):
     for name, text in texts.items():
         assert not LEFT_BEHIND.search(text), name
         assert text.count("<h1>") == 1 and "<a name=" not in text, name
+        assert '<a class="skip" href="#content">' in text and '<main id="content"' in text, name
+        figs = re.findall(r'<figure class="fig"><svg role="img" aria-label="([^"]+)"', text)
+        assert len(figs) == text.count("<figure") == text.count("<svg role="), f"{name}: every figure named"
+        assert '<span class="fig">' not in text and "<td align=\"center\"><figure" not in text, name
         for target, anchor in re.findall(r'href="([a-z_]+\.html)#([^"]+)"', text):
             assert anchor in ids[target], f"{name} links to {target}#{anchor}, which has no such id"
         for anchor in re.findall(r'href="#([^"]+)"', text):
