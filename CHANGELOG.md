@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app's Frame builder scrubs: paused, press or drag across the Response tab's trace to see the frame as it
+  was then, its members' forces colored (the supports' reactions aren't drawn there: the record keeps no
+  accelerations).
 - Bearings: a run asked for less than one of the rotor's steps no longer loops for ever (the timing runs and tests
   could hang there).
 - The egui app's P key plucks a page's body: hold P and it's pulled out and held, let go and it swings (18 pages; on

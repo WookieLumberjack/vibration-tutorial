@@ -18,7 +18,7 @@ use std::sync::OnceLock;
 use faer::c64;
 use vib_kernels::linalg::Mat;
 
-use crate::frame::{Assembly, Frame, Kind, Modes, Theory, assemble, dof_label, member_curve, modes};
+use crate::frame::{Assembly, Frame, Kind, Modes, Theory, assemble, dof_label, member_curve, member_forces, modes};
 use crate::frame_response::{FRF_POINTS, Formulations, formulations, frf, frf_grid, transpose_times};
 use crate::live_frame::{Drive, LiveFrame, first_hz};
 use crate::text::{fmt, number, tint};
@@ -506,6 +506,30 @@ pub fn canvas_view(state: &FrameState, run: &LiveFrame, display: &mut Display) -
         reactions: rs,
         text,
     }
+}
+
+/// The canvas as it was at time `s`, from the record (paused, scrubbed): the frame's shape and its members' forces,
+/// which follow from the displacements alone, drawn at the gain shown now. The supports' reactions need the
+/// velocities and accelerations the record doesn't keep, so none are drawn. None if `s` is outside the record.
+pub fn canvas_at(state: &FrameState, run: &LiveFrame, display: &Display, s: f64) -> Option<CanvasView> {
+    let frame = &run.frame;
+    let q = run.records.at(s, frame.n_dof())?;
+    let forces = member_forces(&run.assembly, &q);
+    let gain = display.gain(frame);
+    let drawn: Vec<f64> = q.iter().map(|x| x * gain).collect();
+    let strokes = if run.model.is_some() {
+        strokes(frame, &drawn, &forces, state.color, display)
+    } else {
+        vec![]
+    };
+    let text = live_text(state, run, &forces, gain).replace(" now ", " then ");
+    Some(CanvasView {
+        q: drawn,
+        gain,
+        strokes,
+        reactions: vec![],
+        text,
+    })
 }
 
 fn strokes(frame: &Frame, drawn: &[f64], forces: &[[f64; 3]], color: Color, display: &Display) -> Vec<Stroke> {

@@ -504,6 +504,8 @@ pub struct FramePage {
     tips: HashMap<String, String>,
     hints: HashMap<String, String>,
     pub running: bool,
+    /// Paused, the instant the canvas shows, pressed on the trace (`Scrub`); None: now.
+    pub scrub: Option<f64>,
     pub speed: usize,
     pub run_time: f64, // s of the page's run (each `pace` s of the frame's)
     handled_at: Option<f64>,
@@ -584,6 +586,7 @@ impl FramePage {
             tips: strings("tips"),
             hints: strings("tools"),
             running: false,
+            scrub: None,
             speed: SPEED,
             run_time: 0.0,
             handled_at: None,
@@ -668,6 +671,7 @@ impl FramePage {
 
     /// The frame edited: its run carries on, or stops at rest if its layout changed (`_set_frame`).
     pub fn set_frame(&mut self, frame: Frame, record: bool, selection: Option<Sel>, fit: bool) {
+        self.scrub = None;
         if record && frame != self.state.frame {
             self.record();
         }
@@ -744,6 +748,7 @@ impl FramePage {
     }
 
     fn touched(&mut self) {
+        self.scrub = None; // a hand on it: back to now
         if self.handled_at.is_none() {
             self.handled_at = Some(self.run_time);
         }
@@ -1254,11 +1259,24 @@ impl FramePage {
     }
 
     pub fn clock(&self) -> String {
-        format!("t = {} s", number(self.live.t, 4))
+        match self.scrubbed() {
+            Some(s) => format!("t = {} s (paused at {} s)", number(s, 4), number(self.live.t, 4)),
+            None => format!("t = {} s", number(self.live.t, 4)),
+        }
     }
 
-    /// The canvas as drawn now, the display carried on (`_draw_live`).
+    /// The instant scrubbed to, if it's before now.
+    pub fn scrubbed(&self) -> Option<f64> {
+        self.scrub.filter(|s| *s < self.live.t - 1e-9)
+    }
+
+    /// The canvas as drawn now, the display carried on (`_draw_live`); paused and scrubbed, as it was then.
     pub fn canvas_view(&mut self) -> view::CanvasView {
+        if let Some(s) = self.scrubbed()
+            && let Some(then) = view::canvas_at(&self.state, &self.live, &self.display, s)
+        {
+            return then;
+        }
         view::canvas_view(&self.state, &self.live, &mut self.display)
     }
 
@@ -2179,6 +2197,7 @@ impl FramePage {
         let top_y = rv.y.iter().fold(0.0f64, |m, y| m.max(y.abs()));
         let top_y = if top_y > 0.0 { top_y } else { 1.0 }; // at rest: in m, as the Python's
         let label = format!("{} ({})", rv.trace_label, rv.trace_unit);
+        let scrub_at = self.scrub;
         let response = still(ui, "frame trace", h, "Time (s)", &label).show(ui, move |p| {
             p.set_plot_bounds_x(tx0..=tx1);
             p.set_plot_bounds_y(-1.1 * top_y..=1.1 * top_y);
@@ -2187,8 +2206,27 @@ impl FramePage {
                     .color(strong)
                     .width(1.5),
             );
+            if let Some(s) = scrub_at {
+                p.vline(egui_plot::VLine::new("", s).color(strong).width(1.5));
+            }
+            (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
         });
+        if let Some(s) = scrub_at {
+            plots::scrub_diamond(ui, &response.transform, s, strong);
+        }
         plots::named(&response.response, "The plotted DOF as it moves");
+        rich::tip(
+            response.response.clone(),
+            "<p>The plotted DOF as it moves. Paused, press or drag across it to see the frame then.</p>",
+        );
+        let (pointer, pressed) = response.inner;
+        if pressed
+            && !self.running
+            && let Some(at) = pointer
+            && let (Some(first), Some(last)) = (self.live.records.t.first(), self.live.records.t.last())
+        {
+            self.scrub = Some(at.x.clamp(first.max(tx0), *last));
+        }
     }
 
     fn formulations(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -2414,9 +2452,11 @@ impl Page for FramePage {
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
+        self.scrub = (!on && self.live.records.len() > 1).then_some(self.live.t);
     }
 
     fn reset(&mut self) {
+        self.scrub = None;
         self.live.reset();
         self.display.reset();
         self.running = false;
