@@ -272,7 +272,7 @@
     }
   ],
   "tips": {
-    "trials": "<p>Each sets up the chain and the plots to show one idea from the Theory tab. Loading one replaces the Simulation page's chain.</p>",
+    "trials": "<p>Each sets up the chain and the plots to show one idea from the notes. Loading one replaces the Simulation page's chain.</p>",
     "quantity": "<p>What each small plot shows. The large plot on the right shows the pair: magnitude with phase, or real with imaginary part.</p><p>The modal terms add as complex numbers, so their <b>real and imaginary parts add directly</b>; their magnitudes and phases do not.</p>",
     "expansion": "<p><b>Exact:</b> each eigenvalue pair of the state-space model contributes R/(iΩ − λ) + R*/(iΩ − λ*). The sum of all of them is the full solution for any damping.</p><p><b>Classical:</b> each undamped mode contributes φφᵀ/(ω<sub>r</sub>² − Ω² + 2iζ<sub>r</sub>ω<sub>r</sub>Ω). With non-proportional damping even the sum of all modes misses the full solution, because the coupling terms of ΦᵀCΦ are dropped.</p>",
     "build": "<p>Sum the modal terms from the first: the slider ticks the first ones and leaves the rest out, and <i>Start</i> on the run bar (Build H, Space) steps it from one term to all of them, so each mode's term can be seen adding its peak, and the dips appearing where neighboring terms cancel. Reset sums them all.</p>",

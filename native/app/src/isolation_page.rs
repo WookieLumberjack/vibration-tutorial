@@ -86,7 +86,7 @@ isolation. The circle is this machine.</p>";
 const FORCES_FBD_TIP: &str = "<p>The forces on the machine as it is now, up or down: the mounts' spring and damper, \
 the unbalance's pull, your hand's while you hold it, and (dashed) their sum, its mass times its acceleration. Aside, \
 on a scale of its own, the force the mounts put on the floor.</p>";
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the machine, some ask you to predict what you'll see first.</p>";
 const SWEEP_TIP: &str = "Step the speed across the mounts' resonance, from 0.4 to 5 fₙ, dwelling at each until its \
 point lands. Press again to stop.";
@@ -1004,7 +1004,7 @@ impl IsolationPage {
             _ => {
                 rich::label(
                     ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                     false,
                 );
             }

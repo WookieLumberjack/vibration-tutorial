@@ -72,7 +72,7 @@ const STEP: f64 = 0.05; // s: a test's step's slice
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const TEXT_EVERY: f64 = 0.1; // s between rewrites of the free body's sizes
 const THEORY_TEXT: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the \
-run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+run bar, or F1.</p>";
 const EMPTY_NOTE: &str = "Nothing picked: pick the Select tool and click a section or a part.";
 const DELETE_TIP: &str = "<p>Remove the picked section or part. Del does it too.</p>";
 

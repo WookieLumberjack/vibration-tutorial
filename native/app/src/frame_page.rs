@@ -56,7 +56,7 @@ const FREQ_BOUNDS: (f64, f64) = (0.01, 1e5); // Hz
 const NODE_PX: f64 = 10.0; // how near a click has to be to pick a node
 const ELEMENT_PX: f64 = 7.0; // ... or an element
 const LINE_REACH_PX: f32 = 8.0; // how near the shaker's line a press takes it
-const TRIALS_TIP: &str = "<p>Frames to come back to, each showing one idea from the Theory tab; then they're yours to \
+const TRIALS_TIP: &str = "<p>Frames to come back to, each showing one idea from the notes; then they're yours to \
 change. Once you've handled the frame, some ask you to predict what you'll see first.</p>";
 const CANVAS_NAME: &str = "The frame on its grid";
 const EMPTY_NOTE: &str = "Nothing picked: pick the Select tool and click a node or an element.";
@@ -2043,7 +2043,7 @@ impl FramePage {
             _ => {
                 rich::label(
                     ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>",
+                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
                     false,
                 );
             }

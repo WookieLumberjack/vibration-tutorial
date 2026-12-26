@@ -84,7 +84,7 @@ FRF_POINT_NAMES = {"interface": "A's tip (the interface)", "free": "B's tip (the
 # The page's tooltips and its tables' headers, read by gui/modal_coupling.py and exported for the port
 TIPS = {
     "trials": "<p>Each loads a chain into the Simulation page and splits and couples it to show one idea from the "
-    "Theory tab.</p>",
+    "notes.</p>",
     "mode": "The mode of this subsystem that becomes its oscillator. Or click its row in the table below.",
     "split": SPLIT_TIP,
     "a_mass": A_MASS_TIP,

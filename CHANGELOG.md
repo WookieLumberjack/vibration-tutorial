@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The notes and tips no longer send an egui reader to a Theory tab or Theory window it doesn't have: they say
+  "the notes" (F1), the egui app's keys list leaves out the Python app's own keys, and Notes, when the notes are
+  missing, says to keep the notes folder beside the app (#915).
 - The egui app opens the notes from a folder whose path has spaces or accents, and on Windows, and the Practice
   hint's *Read it in the notes* lands at its section in any browser (#915).
 - The egui app shows a frame-rate overlay when started with `VIB_FRAME_STATS=1`, as the Python app does, and while

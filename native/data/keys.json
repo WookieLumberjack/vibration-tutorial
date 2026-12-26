@@ -1,5 +1,5 @@
 {
-  "about": "The app's keys (links.KEYS), and macOS's spelling, applied last to first (links.MAC_KEYS). Written by scripts/export_native_data.py.",
+  "about": "The app's keys (links.KEYS, but the Python app's own), and macOS's spelling, applied last to first (links.MAC_KEYS). Written by scripts/export_native_data.py.",
   "keys": [
     {
       "keys": "Space",
@@ -7,7 +7,7 @@
     },
     {
       "keys": "F1",
-      "what": "the page's Theory tab"
+      "what": "the page's notes"
     },
     {
       "keys": "Ctrl+R",
@@ -20,22 +20,6 @@
     {
       "keys": "H / Shift+H",
       "what": "hold the curves on the plots showing, in gray, to compare a change against / clear them"
-    },
-    {
-      "keys": "F5",
-      "what": "Present: the controls folded away, then the right-hand tabs too (the plots the whole width), then back"
-    },
-    {
-      "keys": "F6 / F7",
-      "what": "a pointer that follows the mouse / ink: drag to draw on the page (F7 again to use the page)"
-    },
-    {
-      "keys": "Esc",
-      "what": "the ink cleared, the pointer and ink off, and a Thing to try's large note hidden"
-    },
-    {
-      "keys": "Ctrl+F1",
-      "what": "the Theory window: any page's notes beside the page, the search and the glossary"
     },
     {
       "keys": "Ctrl+F2",
@@ -56,18 +40,6 @@
     {
       "keys": "Alt+PgDown / Alt+PgUp",
       "what": "the page's next or previous Thing to try (◂ ▸ beside them); presenting, its note shows large"
-    },
-    {
-      "keys": "Ctrl+F",
-      "what": "search every page's notes, in the Theory window (from a page, it opens the window there)"
-    },
-    {
-      "keys": "Alt+← / Alt+→",
-      "what": "back and forward in the Theory window"
-    },
-    {
-      "keys": "Ctrl+= or Ctrl++ / Ctrl+- / Ctrl+0 / Ctrl+wheel",
-      "what": "larger, smaller or the usual text in the notes"
     },
     {
       "keys": "Ctrl+Z / Ctrl+Shift+Z",

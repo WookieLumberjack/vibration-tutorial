@@ -54,10 +54,10 @@ const TEXT_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's si
 const SPEED: usize = 3; // 1×
 const BODY_NAME: &str = "The body on its spring and damper, an accelerometer on it";
 const FORCES_NAME: &str = "The forces on the body";
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the body and the analyzer, some ask you to predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+bar, or F1.</p>";
 
 /// What a control belongs to: the body, the force, the analyzer (each changes the run), or the view alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -57,7 +57,7 @@ const MEASURE_EVERY: f64 = 0.25; // s of run between the dwell's looks
 const TEXT_EVERY: usize = 6; // frames between the readout's rewrites
 const SIZES_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's sizes
 const READOUT_PX: f32 = 70.0;
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the top, some ask you to predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
 bar, or F1.</p>";

@@ -136,7 +136,7 @@ FORCES_TIP = (
 
 
 TRIALS_TIP = (
-    "<p>Rotors to come back to, each showing one idea from the Theory tab; then they're yours to change. Once "
+    "<p>Rotors to come back to, each showing one idea from the notes; then they're yours to change. Once "
     "you've handled the rotor, some ask you to predict what you'll see first.</p>"
 )
 RESET_TIP = "<p>Back to t = 0, at rest and still.</p>"

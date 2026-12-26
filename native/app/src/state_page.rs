@@ -85,10 +85,10 @@ const SHAPE_TIP: &str = "<p>The masses' displacements, (x₁, x₂), as one poin
 state-space mode's shape, the real part of ψ thick and the imaginary part thin, and the dashed curve is the path the \
 mode alone would trace: a line when the shape is real, an ellipse when it's complex.</p><p><b>Drag</b> to take the \
 masses there from rest, and let go to pluck them.</p>";
-const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the Theory tab. Once you've handled \
+const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the masses, some ask you to predict what you'll see first.</p>";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p><p>They are the Python app's, exported as HTML (<i>scripts/export_notes.py</i>).</p>";
+bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `StateTrial`).
 pub fn trial(v: &Value) -> StateTrial {

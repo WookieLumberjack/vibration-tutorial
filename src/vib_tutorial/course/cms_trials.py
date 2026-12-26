@@ -51,7 +51,7 @@ METHOD_TIP = (
 )
 TRIALS_TIP = (
     "<p>Each loads the 8-mass chain into the Simulation page and sets the cut, the "
-    "modes kept and the method to show one idea from the Theory tab.</p>"
+    "modes kept and the method to show one idea from the notes.</p>"
 )
 COMPONENTS_TIP = (
     "Click a row to draw this component mode over the coupled mode it becomes "

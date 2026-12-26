@@ -358,10 +358,10 @@ def detail_header(
         )
         zeros = antiresonance_count(data.n, j, k)
         parts += (
-            " Undamped, it has no antiresonances (see Theory)."
+            " Undamped, it has no antiresonances (see the notes)."
             if zeros == 0
             else f" Undamped, it has {zeros} antiresonance{'s' if zeros > 1 else ''}"
-            f"{', counting any that coincide' if zeros > 1 else ''} (see Theory)."
+            f"{', counting any that coincide' if zeros > 1 else ''} (see the notes)."
         )
     else:
         names = ", ".join(f"m{k + 1}" for k in inputs)

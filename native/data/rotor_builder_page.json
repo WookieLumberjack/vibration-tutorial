@@ -1453,7 +1453,7 @@
     "top_rpm": "<p>The top of the speed range the Campbell diagram, its damping and the steady unbalance response sweep.</p>",
     "probe": "<p>The node whose orbit the Response tab plots against the speed.</p>",
     "matrix": "<p>The matrix the Assembly tab shows, at the speed now.</p>",
-    "trials": "<p>Rotors to come back to, each showing one idea from the Theory tab; then they're yours to change. Once you've handled the rotor, some ask you to predict what you'll see first.</p>",
+    "trials": "<p>Rotors to come back to, each showing one idea from the notes; then they're yours to change. Once you've handled the rotor, some ask you to predict what you'll see first.</p>",
     "reset": "<p>Back to t = 0, at rest and still.</p>",
     "table": "<p>The modes at the speed now: each one's damped frequency, its damping ratio and log decrement (negative: it grows, the rotor is unstable), and whether it whirls with the spin (forward) or against it. Click a row to set the rotor whirling in it.</p>",
     "assembly": "<p>The global matrix, node by node [x, θx, y, θy]: tinted, the picked part's share. A dot is an exact zero.</p>",

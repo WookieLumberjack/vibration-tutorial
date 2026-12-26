@@ -77,9 +77,9 @@ const COORD_NAMES: [&str; 4] = [
     "Element forces: springs and dampers",
 ];
 const TRIALS_TIP: &str = "<p>Sets up the chain and the controls to show one idea, and says what to look for. The \
-Theory tab (F1) lists them all.</p>";
+notes (F1) list them all.</p>";
 const OPENING_NOTE: &str = "New here? Press <b>Apply force</b> on the left, or pick one of these. Then read the \
-<i>Theory</i> tab (F1).";
+notes (F1).";
 const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
 bar (F1).</p>";
 
