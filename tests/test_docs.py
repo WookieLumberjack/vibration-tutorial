@@ -119,6 +119,28 @@ def test_the_changelog_opens_on_whats_unreleased_or_on_this_version():
     assert headings.count("Unreleased") <= 1
 
 
+def test_the_changelog_fragments_are_one_bullet_each_and_fold_in():
+    """A pull request's CHANGELOG line is a fragment in changelog.d (its README), so pull requests never conflict
+    over the changelog; `scripts/changelog.py` folds them under *Unreleased*, newest at the top."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("changelog", ROOT / "scripts" / "changelog.py")
+    assert spec is not None and spec.loader is not None
+    changelog = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(changelog)
+    assert [p for path in changelog.fragments() if (p := changelog.problem(path))] == []
+    top = "# Changelog\n\nIntro.\n\n"
+    released = "## 0.3.0 (2026-12-26)\n\n- shipped\n"
+    new = ["- newer (#2)", "- new\n  wrapped (#1)"]
+    assert changelog.fold(top + "## Unreleased\n\n- old\n\n" + released, new) == (
+        top + "## Unreleased\n\n- newer (#2)\n- new\n  wrapped (#1)\n- old\n\n" + released
+    )
+    assert changelog.fold(top + released, new[:1]) == top + "## Unreleased\n\n- newer (#2)\n\n" + released
+    assert changelog.fold(top + "## Unreleased\n\n" + released, new[:1]) == (
+        top + "## Unreleased\n\n- newer (#2)\n\n" + released
+    )
+
+
 def test_every_test_the_docs_name_exists():
     """A test named in backticks in the docs, CLAUDE.md, a docstring or a comment (a module's path or a test's name)
     exists, as a test module or a test function (Python or Rust); a name ending in an underscore or "..." is a
