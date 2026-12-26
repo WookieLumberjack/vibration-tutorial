@@ -41,5 +41,4 @@ def ready() -> Ready:
         _modal_test_views,
         lambda: modal_test_trials.TRIALS,
         lambda: modal_test_trials.PROBLEMS,
-        qt_free_notes=True,
     )

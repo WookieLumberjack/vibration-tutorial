@@ -33,5 +33,4 @@ def ready() -> Ready:
         _frame_views,
         lambda: frame_builder_trials.TRIALS,
         lambda: frame_builder_trials.PROBLEMS,
-        qt_free_notes=True,
     )

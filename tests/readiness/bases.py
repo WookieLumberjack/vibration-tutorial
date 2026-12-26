@@ -43,5 +43,4 @@ def ready() -> Ready:
         _bases_views,
         lambda: bases_trials.TRIALS,
         lambda: bases_trials.PROBLEMS,
-        qt_free_notes=True,
     )

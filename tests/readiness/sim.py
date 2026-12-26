@@ -55,5 +55,4 @@ def ready() -> Ready:
         _sim_views,
         lambda: sim_trials.TRIALS,
         lambda: sim_trials.PROBLEMS,
-        qt_free_notes=True,
     )

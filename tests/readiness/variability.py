@@ -44,5 +44,4 @@ def ready() -> Ready:
         _variability_views,
         lambda: variability_trials.TRIALS,
         lambda: variability_trials.PROBLEMS,
-        qt_free_notes=True,
     )

@@ -41,5 +41,4 @@ def ready() -> Ready:
         _shock_views,
         lambda: shock_trials.TRIALS,
         lambda: shock_trials.PROBLEMS,
-        qt_free_notes=True,
     )

@@ -37,5 +37,4 @@ def ready() -> Ready:
         _mounts_views,
         lambda: mounts_trials.TRIALS,
         lambda: mounts_trials.PROBLEMS,
-        qt_free_notes=True,
     )

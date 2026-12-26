@@ -45,5 +45,4 @@ def ready() -> Ready:
         _state_views,
         lambda: state_space_trials.TRIALS,
         lambda: state_space_trials.PROBLEMS,
-        qt_free_notes=True,
     )

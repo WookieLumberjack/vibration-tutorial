@@ -43,5 +43,4 @@ def ready() -> Ready:
         _rigid_views,
         lambda: rigid_body_trials.TRIALS,
         lambda: rigid_body_trials.PROBLEMS,
-        qt_free_notes=True,
     )

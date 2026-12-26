@@ -36,5 +36,4 @@ def ready() -> Ready:
         _frf_views,
         lambda: frf_trials.TRIALS,
         lambda: frf_trials.PROBLEMS,
-        qt_free_notes=True,
     )

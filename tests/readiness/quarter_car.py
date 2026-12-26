@@ -41,5 +41,4 @@ def ready() -> Ready:
         _car_views,
         lambda: quarter_car_trials.TRIALS,
         lambda: quarter_car_trials.PROBLEMS,
-        qt_free_notes=True,
     )

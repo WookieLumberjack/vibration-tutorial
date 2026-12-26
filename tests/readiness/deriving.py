@@ -48,5 +48,4 @@ def ready() -> Ready:
         _deriving_views,
         lambda: deriving_trials.TRIALS,
         lambda: deriving_trials.PROBLEMS,
-        qt_free_notes=True,
     )

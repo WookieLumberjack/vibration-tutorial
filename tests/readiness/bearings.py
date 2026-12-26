@@ -43,5 +43,4 @@ def ready() -> Ready:
         _bearings_views,
         lambda: bearings_trials.TRIALS,
         lambda: bearings_trials.PROBLEMS,
-        qt_free_notes=True,
     )

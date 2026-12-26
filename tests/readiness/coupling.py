@@ -36,5 +36,4 @@ def ready() -> Ready:
         _coupling_views,
         lambda: coupling_trials.TRIALS,
         lambda: coupling_trials.PROBLEMS,
-        qt_free_notes=True,
     )

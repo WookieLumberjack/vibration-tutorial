@@ -39,5 +39,4 @@ def ready() -> Ready:
         _sdof_views,
         lambda: sdof_trials.TRIALS,
         lambda: sdof_trials.PROBLEMS,
-        qt_free_notes=True,
     )
