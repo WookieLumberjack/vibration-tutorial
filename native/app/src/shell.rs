@@ -12,7 +12,8 @@
 //!   next or previous page, Ctrl+Shift+PgDown/PgUp the next or previous group (at the page it last showed),
 //!   Ctrl+1 … Ctrl+9 a group, F1 the page's notes.
 //! - The notes stay HTML (#689 item 14): `scripts/export_notes.py` writes them, `<attr>.html` a page, and Notes
-//!   opens the page's in the browser. Without them, Notes says how to export them.
+//!   opens the page's in the browser (`notes_link`: a percent-encoded URL, a section reached through a redirect
+//!   page). Without them, Notes says how to export them.
 //! - A page's first show (ever) puts up a strip over it (`first_visit`): what it builds on, its first goal with
 //!   Try it, F1 for the notes; it goes when closed, or when the reader moves on.
 //! - P (`pluck_key`) pulls the page's body out while it's down and lets go when it comes up, as the body's drag
@@ -38,6 +39,7 @@ use vib_models::rotor_builder_trials as builder_trials;
 
 use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
+use crate::notes_link;
 use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
@@ -575,13 +577,8 @@ impl Shell {
                     practice.check_spec(built(pages, order, i).practice_state());
                 }
                 Action::OpenNotes { attr, anchor } => {
-                    if let Some(url) = self.notes_url_of(&attr) {
-                        let at = if anchor.is_empty() {
-                            url
-                        } else {
-                            format!("{url}#{anchor}")
-                        };
-                        (self.opener)(&at);
+                    if let Some(url) = self.notes_url_at(&attr, &anchor) {
+                        (self.opener)(&url);
                     }
                 }
             }
@@ -600,12 +597,13 @@ impl Shell {
 
     /// The URL of the page's notes, if they've been exported.
     pub fn notes_url(&self) -> Option<String> {
-        self.notes_url_of(&self.current().attr)
+        self.notes_url_at(&self.current().attr, "")
     }
 
-    fn notes_url_of(&self, attr: &str) -> Option<String> {
+    /// The URL of page `attr`'s notes at section `anchor` (none if empty), percent-encoded (`notes_link`).
+    fn notes_url_at(&self, attr: &str, anchor: &str) -> Option<String> {
         let path = self.notes.as_ref()?.join(format!("{attr}.html"));
-        path.is_file().then(|| format!("file://{}", path.display()))
+        path.is_file().then(|| notes_link::file_url(&path, anchor))?
     }
 
     fn open_notes(&mut self) {
