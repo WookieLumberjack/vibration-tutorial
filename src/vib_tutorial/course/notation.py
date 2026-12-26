@@ -2392,6 +2392,15 @@ SYMBOLS = (
         "forces",
     ),
     Symbol(
+        "tpa",
+        "H<sup>r</sup>, H<sup>s</sup>, f<sub>bl</sub>",
+        "transfer paths: the receiving structure's and the source's receptance at an interface; the source's "
+        "blocked force there",
+        "m/N, m/N, N",
+        "frf_page",
+        "transfer-paths",
+    ),
+    Symbol(
         "scatter",
         "V<sub>m</sub>, V<sub>k</sub>, V<sub>c</sub>, σ<sub>L</sub>, μ<sub>L</sub>, s<sub>i</sub>, t<sub>i</sub>, σ<sub>f</sub>, δ, N<sub>s</sub>",
         "scatter: the coefficients of variation (σ over the mean) of the masses, springs and dampers; a lognormal "

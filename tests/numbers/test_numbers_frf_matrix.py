@@ -143,3 +143,19 @@ def test_frf_matrix_worked_example():
     )  # the third is washed out
     assert len(find_peaks(np.log(h))[0]) == 3  # and so is the fourth peak
     assert abs(-((2 * np.pi * 50) ** 2) * frf(s, np.array([50.0]), 0)[0, 0]) == pytest.approx(1, abs=0.01)
+
+
+def test_transfer_paths():
+    """Transfer paths (#689 C-18): two paths that partly cancel, and an interface force from the blocked force."""
+    import cmath
+    import math
+
+    paths = [3.0, 2.0 * cmath.exp(1j * math.radians(150))]
+    assert abs(sum(paths)) == pytest.approx(quoted("frf_matrix", "1.6"), abs=0.05)
+    assert abs(paths[0]) > abs(sum(paths)), "silencing the smaller path raises the target"
+
+    def interface(h_source, h_receiver, blocked):
+        return h_source / (h_source + h_receiver) * blocked
+
+    assert interface(1e-6, 0.0, 10.0) == pytest.approx(10.0)  # a rigid floor takes the whole blocked force
+    assert interface(1e-6, 1e-6, 10.0) == pytest.approx(5.0)  # a floor as soft as the machine, half

@@ -98,6 +98,13 @@ REFERENCES = (
         "the constrained layer: the shear that damps, and its band of wavelengths",
     ),
     Reference(
+        "moorhouse-2009",
+        "Moorhouse, Elliott and Evans 2009",
+        "A. T. Moorhouse, A. S. Elliott and T. A. Evans, In situ measurement of the blocked force of structure-borne "
+        "sound sources, <i>Journal of Sound and Vibration</i> 325(4–5), 679–685, 2009",
+        "a source's blocked force, measured with it still on its receiver",
+    ),
+    Reference(
         "nashif",
         "Nashif, Jones and Henderson 1985",
         "A. D. Nashif, D. I. G. Jones and J. P. Henderson, <i>Vibration Damping</i>, Wiley, 1985",

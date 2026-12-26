@@ -97,6 +97,28 @@ residual grows as the force is smoothed away. Its corner balances them. With the
 noise only fits the noise. No <m>α</m> brings back what <m>G</m> filtered out, though: a sensor that feels the
 force directly (an accelerometer on the force's own mass) helps far more than any choice of <m>α</m>.</p>
 
+<h3><a name="transfer-paths"></a>Transfer paths: which way the vibration came</h3>
+<p>A machine on mounts shakes a floor, and a sensor somewhere on the floor reads too much. The machine reaches the
+floor only through its mounts, so the response at the target <m>j</m> is the sum above with the forces at the
+mounts, the <b>interface forces</b> <m>F<sub>k</sub></m>, and the floor's own FRFs from each mount to the target:</p>
+<eq>X_j = \sum_k H^{r}_{jk}\, F_k</eq>
+<p>Each term is one <b>path</b>'s contribution, and <b>transfer path analysis</b> ranks them, frequency by
+frequency, to find which mount to fix. The terms are complex, so a path can cancel another: with two paths of
+3 and 2 (in any unit) at 150° to each other, the target reads 1.6, and silencing the smaller path <i>raises</i> it
+to 3. A path is judged by its term's share of the sum, not by its size alone.</p>
+<p><b>Finding the forces.</b> Load cells under the mounts measure <m>F<sub>k</sub></m> directly, but they rarely fit.
+A mount whose dynamic stiffness is known gives its force from the motion across it. Otherwise the forces are
+found from responses at more <b>indicator</b> points than paths, through the floor's measured FRFs: the inverse
+problem above, as badly conditioned, and solved the same way, by least squares with regularization.</p>
+<p><b>Blocked forces.</b> The interface forces belong to the pair: the same machine on a softer floor pushes
+differently. The <b>blocked force</b>, the force the machine would put into a perfectly rigid support, belongs
+to the machine alone, and it can be found with the machine still in place, from the assembly's own FRFs and
+its running response (<cite>moorhouse-2009</cite>). For one interface, with the machine's receptance
+<m>H<sup>s</sup></m> at its foot and the floor's <m>H<sup>r</sup></m> there,</p>
+<eq>F = \frac{H^{s}}{H^{s} + H^{r}}\, f_{\mathrm{bl}}</eq>
+<p>a rigid floor (<m>H<sup>r</sup></m> = 0) takes the whole blocked force, and a floor as soft as the machine
+half of it. Measured once, a blocked force drives a model of any other floor.</p>
+
 <h3><a name="sum-of-modes"></a>Every entry is a sum of modes</h3>
 <p>With mass-normalized undamped mode shapes <m>φ<sub>r</sub></m> and proportional damping, the modal coordinates
 uncouple (<m>ΦᵀMΦ = I</m>, <m>ΦᵀKΦ</m> and <m>ΦᵀCΦ</m> diagonal: <a href="page:bases_page#modes">the basis that
@@ -238,5 +260,5 @@ the dips and away from the peaks.</li>
 <li>With non-proportional damping only the complex-mode (exact) sum is exact.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>chain_i N_dof x f matrices Omega H H_jk flex phi_i omega_i zeta gamma_step modal_const residuals identity state lambda residue foh force_id</notation>
+<notation>chain_i N_dof x f matrices Omega H H_jk flex phi_i omega_i zeta gamma_step modal_const residuals identity state lambda residue foh force_id tpa</notation>
 <reading>ewins inman</reading>
