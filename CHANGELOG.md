@@ -7,6 +7,8 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app opens the notes from a folder whose path has spaces or accents, and on Windows, and the Practice
+  hint's *Read it in the notes* lands at its section in any browser (#915).
 - The egui app shows a frame-rate overlay when started with `VIB_FRAME_STATS=1`, as the Python app does, and while
   `--timings` runs its scenarios, which now open with the pages panel folded (#910).
 - The rotor pages' 3D view (both apps) draws the rotor about where gravity holds it, as its orbits are (#910): under

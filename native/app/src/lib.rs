@@ -49,6 +49,7 @@ pub mod matrix_plot;
 pub mod measurements_page;
 pub mod mounts_drawn;
 pub mod mounts_page;
+pub mod notes_link;
 pub mod oma_page;
 pub mod page;
 pub mod pendulum_drawn;

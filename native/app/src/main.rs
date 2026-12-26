@@ -76,7 +76,7 @@ fn notes_folder() -> Option<PathBuf> {
         let exe = std::env::current_exe().ok()?;
         Some(exe.parent()?.join("notes"))
     })?;
-    folder.is_dir().then(|| folder.canonicalize().unwrap_or(folder))
+    folder.is_dir().then(|| dunce::canonicalize(&folder).unwrap_or(folder))
 }
 
 fn main() -> eframe::Result {
@@ -120,9 +120,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             look::install_fonts(&cc.egui_ctx);
-            let open: vib_app::shell::Opener = Box::new(|url| {
-                let _ = webbrowser::open(url);
-            });
+            let open: vib_app::shell::Opener = Box::new(vib_app::notes_link::open);
             let mut shell = Shell::new(notes_folder(), open);
             if run.is_none() && startup.is_none() {
                 shell = shell.with_settings(Settings::user()); // the timing runs keep nothing
