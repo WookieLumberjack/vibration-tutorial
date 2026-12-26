@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- The egui app's displacement strips fit their own swing again after a visit to Torsional: each page's plots keep
+  their own ranges, where a plot named alike on another page shared them and froze the strip flat, reading meters
+  (#910).
 - The notes and tips no longer send an egui reader to a Theory tab or Theory window it doesn't have: they say
   "the notes" (F1), the egui app's keys list leaves out the Python app's own keys, and Notes, when the notes are
   missing, says to keep the notes folder beside the app (#915).

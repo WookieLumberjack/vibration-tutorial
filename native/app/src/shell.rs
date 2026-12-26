@@ -979,9 +979,12 @@ impl eframe::App for Shell {
         }
         let theme = self.themes[self.theme].clone();
         let mut draw_ms = 0.0;
+        let attr = self.current().attr.clone();
         egui::CentralPanel::default().show(ui, |ui| {
             let draw_began = Instant::now();
-            self.page().ui(ui, &theme);
+            // each page under its own id: its plots' memories (bounds, whether they fit the data) are its own, not
+            // shared with another page's plot of the same name (#910: Torsional's pinned "strip" froze the next's)
+            ui.push_id(&attr, |ui| self.page().ui(ui, &theme));
             draw_ms = draw_began.elapsed().as_secs_f64() * 1e3;
         });
         if let Some(key) = self.page().take_solved() {
