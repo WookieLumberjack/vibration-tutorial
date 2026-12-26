@@ -37,6 +37,8 @@ pub struct Goal {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Group {
     pub name: String,
+    /// What the group built, rich text: shown once every page in it is done (`links.GROUP_RECAPS`).
+    pub recap: String,
     pub pages: Vec<PageInfo>,
 }
 

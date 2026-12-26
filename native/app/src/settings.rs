@@ -1,5 +1,5 @@
-//! What the app keeps between runs: the theme, the pages the reader has shown, the Things to try tried and the
-//! practice problems solved, in one JSON file, `egui-settings.json` in the platform's settings folder
+//! What the app keeps between runs: the theme, the pages the reader has shown, the Things to try tried, the
+//! practice problems solved and the groups recapped and reviewed, in one JSON file, `egui-settings.json` in the platform's settings folder
 //! (`vib-tutorial` under `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or
 //! `~/.config` elsewhere), or in the folder `VIB_SETTINGS` names, as the Python app's tests point its settings
 //! (`theming.settings`).
@@ -36,6 +36,12 @@ pub struct Saved {
     /// The Things to try tried: each page's attribute, its trials' numbers from 1 (as a goal names them).
     #[serde(default)]
     pub tried: BTreeMap<String, BTreeSet<usize>>,
+    /// The groups whose recap has shown (once each, as the group is done), by name.
+    #[serde(default)]
+    pub recapped: BTreeSet<String>,
+    /// Each group's review rounds finished in Practice, by name.
+    #[serde(default)]
+    pub reviewed: BTreeMap<String, usize>,
 }
 
 /// The settings and where they're kept (nowhere, for `none`).

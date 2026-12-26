@@ -286,3 +286,34 @@ fn a_group_counts_its_pages_done_and_is_ticked_once_all_are() {
         );
     }
 }
+
+#[test]
+fn a_finished_group_recaps_once_and_its_review_is_kept() {
+    let group = vib_app::data::course().remove(0);
+    let path = folder("recap").join(FILE);
+    std::fs::write(&path, serde_json::to_string(&done(&group.pages)).unwrap()).unwrap();
+    let mut h = harness(Settings::at(path.clone()));
+    h.run();
+    assert_eq!(
+        h.state().recap_showing(),
+        Some(group.name.as_str()),
+        "the group done: its recap"
+    );
+    h.get_by_label_contains(&group.recap[..40]);
+    assert!(read(&path).recapped.contains(&group.name), "kept: it shows once");
+    h.get_by_label(&format!("Review: {}", group.name)).click();
+    h.run();
+    assert_eq!(h.state().recap_showing(), None, "the review started: the strip goes");
+    assert!(h.state_mut().practice().open, "in Practice");
+    assert!(h.state_mut().practice().review().is_some(), "a round under way");
+    for _ in 0..vib_app::practice::ROUND {
+        h.state_mut().practice().next_in_review();
+    }
+    h.run();
+    assert_eq!(read(&path).reviewed.get(&group.name), Some(&1), "the round kept");
+    drop(h);
+    let mut h = harness(Settings::at(path));
+    h.run();
+    assert_eq!(h.state().recap_showing(), None, "shown once, not every run");
+    assert_eq!(h.state_mut().practice().reviewed().get(&group.name), Some(&1));
+}
