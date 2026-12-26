@@ -29,6 +29,35 @@ def test_a_page_exports_with_its_equations_figures_and_links(tmp_path):
     assert all(f'href="{p}.html"' in index for p in pages)
 
 
+def test_a_page_has_the_course_beside_it_its_contents_and_the_pages_either_side(tmp_path):
+    """#915 navigation: the course down the side (this page marked), an <h1> title, the "Before this page" line as
+    chips, a table of contents of its sections (each heading's anchor its id), previous and next, figures larger."""
+    notes_export.export(tmp_path, "Light", ["isolation_page", "bearings_page", "glossary"])
+    page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
+    course = page.split('<nav class="course"')[1].split("</nav>")[0]
+    assert course.count("<li>") == len(links.order()) + 2  # every page, Contents and the glossary
+    assert '<a href="isolation_page.html" aria-current="page">Vibration isolation</a>' in course
+    assert "Coordinates &amp; bases" in course and "&amp;&amp;" not in page, "a title's && is Qt's escape"
+    assert "<h1>Vibration isolation</h1>" in page
+    chips = page.split('<nav class="before"')[1].split("</nav>")[0]
+    assert chips.count('class="chip"') == 3 and '<span class="chip-page">Single oscillator</span>' in chips
+    assert "Before this page:" not in page.split("</nav>", 3)[-1]
+    toc = page.split('<nav class="toc"')[1].split("</nav>")[0]
+    assert '<a href="#transmissibility">Transmissibility</a>' in toc and '<h2 id="transmissibility">' in page
+    assert '<h2 id="goals">' in page and "<h3" not in page  # the sections are the top level
+    pager = page.split('<nav class="pager"')[1].split("</nav>")[0]
+    assert 'rel="prev" href="pendulum_page.html"' in pager and 'rel="next" href="forcing_page.html"' in pager
+    assert "Next: " not in page, "the pager replaces the notes' own Next line"
+    widths = [float(w) for w in re.findall(r"<span class=\"fig\"><svg[^>]*? width='([\d.]+)'", page)]
+    assert widths and min(widths) > 400, "figures drawn for Qt's ~360 px pane, larger in a browser"
+    rotor = (tmp_path / "bearings_page.html").read_text(encoding="utf-8")
+    assert "<h2>Bearings</h2>" not in rotor and '<h2 id="film">1. The fluid-film bearing</h2>' in rotor
+    assert '<h2 id="goals">' in rotor and '<h3 id="coefficients">' in rotor and '<h2 id="further-reading">' in rotor
+    glossary = (tmp_path / "glossary.html").read_text(encoding="utf-8")
+    assert 'class="pager"' not in glossary and 'aria-current="page">Glossary of symbols' in glossary
+    assert 'class="course"' not in (tmp_path / "index.html").read_text(encoding="utf-8"), "the index is the list"
+
+
 def test_one_stylesheet_paints_every_theme_and_the_figures_take_its_colors(tmp_path):
     """#915: the pages share notes.css, every theme's colors in it as CSS variables (Light unless the system is dark,
     or `?theme=` picks one, through notes.js), and the figures paint with them, no color of their own baked in."""
@@ -85,8 +114,15 @@ def test_the_script_exports_every_page(tmp_path):
         check=True,
     ).stdout
     assert out.startswith(f"{len(links.order()) + 2} files")  # the index, the glossary and every page
-    for page in links.order():
-        assert not LEFT_BEHIND.search((tmp_path / f"{page}.html").read_text(encoding="utf-8")), page
+    texts = {f.name: f.read_text(encoding="utf-8") for f in tmp_path.glob("*.html")}
+    ids = {name: set(re.findall(r' id="([^"]+)"', text)) for name, text in texts.items()}
+    for name, text in texts.items():
+        assert not LEFT_BEHIND.search(text), name
+        assert text.count("<h1>") == 1 and "<a name=" not in text, name
+        for target, anchor in re.findall(r'href="([a-z_]+\.html)#([^"]+)"', text):
+            assert anchor in ids[target], f"{name} links to {target}#{anchor}, which has no such id"
+        for anchor in re.findall(r'href="#([^"]+)"', text):
+            assert anchor in ids[name], f"{name} links to its own #{anchor}, which has no such id"
 
 
 KATEX = notes_export.KATEX_DIR
