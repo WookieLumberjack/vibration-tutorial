@@ -326,3 +326,46 @@ fn the_views_match_the_python() {
     }
     assert_eq!(seen, 13);
 }
+
+/// #910: v₁ turned toward v₂, each family's lines crowd together, and twelve a side filled only a band down the
+/// middle. At 80° every corner of the widest view (±109 × ±62 mm) lies between two lines of each family, and every
+/// line crosses the whole view.
+#[test]
+fn the_grid_reaches_the_planes_corners_however_skewed_the_arrows() {
+    let (a, c) = (b::direction(80.0), b::direction(90.0));
+    let v: M2 = [[a[0], c[0]], [a[1], c[1]]];
+    let det = v[0][0] * v[1][1] - v[0][1] * v[1][0];
+    let q = |p: [f64; 2], i: usize| {
+        if i == 0 {
+            (v[1][1] * p[0] - v[0][1] * p[1]) / det
+        } else {
+            (-v[1][0] * p[0] + v[0][0] * p[1]) / det
+        }
+    };
+    let (xs, ys) = bv::plane_view(&TwoMass::default(), &v, false, false, false).grid;
+    let lines: Vec<([f64; 2], [f64; 2])> = (0..xs.len())
+        .step_by(3)
+        .map(|j| ([xs[j], ys[j]], [xs[j + 1], ys[j + 1]]))
+        .collect();
+    let half = lines.len() / 2;
+    let reach = 109f64.hypot(62.0);
+    for (i, family) in [&lines[..half], &lines[half..]].into_iter().enumerate() {
+        let qs: Vec<f64> = family
+            .iter()
+            .map(|(e, f)| q([0.5 * (e[0] + f[0]), 0.5 * (e[1] + f[1])], i))
+            .collect();
+        let (lo, hi) = qs
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), x| (l.min(*x), h.max(*x)));
+        for corner in [[-109.0, -62.0], [-109.0, 62.0], [109.0, -62.0], [109.0, 62.0]] {
+            let qc = q(corner, i);
+            assert!(lo < qc && qc < hi, "family {i}: corner at q {qc}, lines {lo} to {hi}");
+        }
+        for (e, f) in family {
+            assert!(
+                0.5 * (f[0] - e[0]).hypot(f[1] - e[1]) > reach,
+                "a line short of the view"
+            );
+        }
+    }
+}
