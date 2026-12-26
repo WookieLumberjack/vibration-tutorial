@@ -303,3 +303,29 @@ fn a_practice_design_meets_its_goal_on_the_page() {
         assert!(goal(&state(&h)).iter().all(|r| r.met), "{key}: its design does");
     }
 }
+
+#[test]
+fn paused_the_trace_scrubs_the_frame_back() {
+    let mut h = harness();
+    h.state_mut().pluck(4, 0.0, 0.05);
+    h.state_mut().run_for(0.3);
+    let now = h.state().live.t;
+    let shape_now = h.state_mut().canvas_view().q;
+    h.state_mut().set_running(false);
+    assert_eq!(h.state().scrub, Some(now), "paused: the scrub at now");
+    assert_eq!(h.state().scrubbed(), None, "which is now");
+    let then = h.state().live.records.t[h.state().live.records.len() / 3];
+    h.state_mut().scrub = Some(then);
+    let shape_then = h.state_mut().canvas_view().q;
+    assert_ne!(shape_then, shape_now, "the frame as it was then");
+    assert!(h.state().clock().contains("paused at"), "{}", h.state().clock());
+    let text = h.state_mut().canvas_view().text;
+    assert!(!text.contains(" now "), "{text}");
+    assert!(
+        h.state_mut().canvas_view().reactions.is_empty(),
+        "no reactions: the record keeps no accelerations"
+    );
+    h.state_mut().set_running(true);
+    assert_eq!(h.state().scrub, None, "running: back to now");
+    assert_eq!(h.state_mut().canvas_view().q.len(), shape_now.len());
+}

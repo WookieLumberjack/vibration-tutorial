@@ -263,3 +263,15 @@ fn the_canvas_draws_as_the_pythons() {
         }
     }
 }
+
+#[test]
+fn the_record_is_read_between_its_rows() {
+    let mut r = vib_models::live_frame::FrameRecord::new(2);
+    r.t = vec![0.0, 1.0, 2.0];
+    r.y = vec![0.0, 10.0, 1.0, 20.0, 3.0, 40.0];
+    assert_eq!(r.at(1.0, 2), Some(vec![1.0, 20.0]));
+    assert_eq!(r.at(1.5, 1), Some(vec![2.0]));
+    assert_eq!(r.at(0.0, 2), Some(vec![0.0, 10.0]));
+    assert_eq!(r.at(2.5, 1), None, "outside it");
+    assert_eq!(r.at(1.0, 3), None, "more columns than it keeps");
+}

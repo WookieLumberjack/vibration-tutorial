@@ -103,6 +103,22 @@ impl FrameRecord {
         self.y.extend(&y[(t.len() - k) * self.columns..]);
     }
 
+    /// The first `n` columns at time `s`, between the rows either side of it (None outside the record).
+    pub fn at(&self, s: f64, n: usize) -> Option<Vec<f64>> {
+        let (first, last) = (*self.t.first()?, *self.t.last()?);
+        if s < first || s > last || n > self.columns {
+            return None;
+        }
+        let j = self.t.partition_point(|t| *t < s).min(self.t.len() - 1);
+        if j == 0 || self.t[j] == s {
+            return Some(self.row(j)[..n].to_vec());
+        }
+        let (t0, t1) = (self.t[j - 1], self.t[j]);
+        let w = (s - t0) / (t1 - t0);
+        let (a, b) = (self.row(j - 1), self.row(j));
+        Some((0..n).map(|i| a[i] + w * (b[i] - a[i])).collect())
+    }
+
     /// The first row within the last `seconds` (`SampleBuffer.window`).
     pub fn window_start(&self, seconds: f64) -> usize {
         self.t
