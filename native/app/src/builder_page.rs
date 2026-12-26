@@ -2317,6 +2317,10 @@ impl Page for BuilderPage {
         "Nothing to pluck: pull a node with the Hand tool. Space starts the run.".into()
     }
 
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

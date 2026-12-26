@@ -232,3 +232,55 @@ fn a_practice_design_meets_its_goal_on_the_page() {
         assert!(goal(&state(&h)).iter().all(|r| r.met), "{key}: its design does");
     }
 }
+
+#[test]
+fn paused_the_strip_scrubs_the_bodies_back() {
+    let mut p = ContinuumPage::new();
+    p.tap(vib_models::live_continuum::At::Along(0.4));
+    p.step(0.5);
+    let now = p.live.t;
+    let shape_now = p.body_view().u;
+    p.set_running(false);
+    assert_eq!(p.scrub, Some(now), "paused: the scrub at now");
+    assert_eq!(p.scrubbed(), None, "which is now");
+    let strip = vib_models::continuum_views::strip_view(&p.history, &p.live);
+    assert!(strip.t.len() > 10, "a drawing a frame: {}", strip.t.len());
+    assert!(
+        strip.continuum.iter().any(|u| u.abs() > 0.0),
+        "the tap shows on the strip"
+    );
+    assert_eq!(
+        strip.mesh.as_ref().map(Vec::len),
+        Some(strip.t.len()),
+        "the mesh's beside it"
+    );
+    let then = strip.t[strip.t.len() / 3];
+    p.scrub = Some(then);
+    assert_eq!(p.scrubbed(), Some(then));
+    assert_ne!(p.body_view().u, shape_now, "the bodies as they were then");
+    assert!(p.clock().contains("paused at"), "{}", p.clock());
+    p.set_running(true);
+    assert_eq!(p.scrub, None, "running: back to now");
+}
+
+#[test]
+fn the_history_keeps_two_seconds_a_frame_apart() {
+    let mut p = ContinuumPage::new();
+    p.tap(vib_models::live_continuum::At::Along(0.4));
+    p.step(3.0);
+    let k = &p.history.kept;
+    let span = vib_models::continuum_views::HISTORY_SECONDS;
+    let (first, last) = (k.front().unwrap().run_time, k.back().unwrap().run_time);
+    assert!(
+        last - first <= span + 1e-9 && last - first >= span - 0.05,
+        "{first}..{last}"
+    );
+    let gap = vib_models::continuum_views::HISTORY_GAP;
+    assert!(
+        k.iter()
+            .zip(k.iter().skip(1))
+            .all(|(a, b)| b.run_time - a.run_time >= gap - 1e-9)
+    );
+    p.reset();
+    assert!(p.history.kept.is_empty(), "Reset starts it again");
+}

@@ -162,6 +162,10 @@ pub struct ContinuumPage {
     pub trial_box: TrialBox,
     tips: HashMap<String, String>,
     pub running: bool,
+    /// The drawings of the last seconds, for the scrub.
+    pub history: view::History,
+    /// Paused, the medium's instant the bodies are drawn at, pressed on the time strip (`Scrub`); None: now.
+    pub scrub: Option<f64>,
     pub speed: usize,
     pub run_time: f64, // s of the page's run (each `pace` s of the medium's)
     handled_at: Option<f64>,
@@ -201,6 +205,8 @@ impl ContinuumPage {
             trial_box,
             tips,
             running: false,
+            history: view::History::default(),
+            scrub: None,
             speed: SPEED,
             run_time: 0.0,
             handled_at: None,
@@ -233,6 +239,7 @@ impl ContinuumPage {
     }
 
     fn touched(&mut self) {
+        self.scrub = None; // a hand on it: back to now
         if self.handled_at.is_none() {
             self.handled_at = Some(self.run_time);
         }
@@ -264,6 +271,8 @@ impl ContinuumPage {
 
     /// Back to t = 0 at rest, waiting; the measured points kept (`reset`).
     fn reset_run(&mut self) {
+        self.scrub = None;
+        self.history.clear();
         self.live.reset();
         self.running = false;
         self.budget.forget();
@@ -304,6 +313,7 @@ impl ContinuumPage {
             let wall = (end - self.run_time).min(STEP) + 1e-12;
             self.live.advance(wall * pace(&self.live.setup));
             self.run_time += wall;
+            self.keep();
         }
         self.after_step();
         self.refit();
@@ -791,7 +801,105 @@ impl ContinuumPage {
     // ------------------------------------------------------------- the center
 
     pub fn clock(&self) -> String {
-        format!("t = {} s", number(self.live.t, 4))
+        match self.scrubbed() {
+            Some(s) => format!("t = {} s (paused at {} s)", number(s, 4), number(self.live.t, 4)),
+            None => format!("t = {} s", number(self.live.t, 4)),
+        }
+    }
+
+    /// Keep what's drawn now for the scrub.
+    fn keep(&mut self) {
+        self.history
+            .keep(self.run_time, &self.live, view::pluck_at(&self.state));
+    }
+
+    /// The medium's instant scrubbed to, if it's before now and kept.
+    pub fn scrubbed(&self) -> Option<f64> {
+        let first = self.history.first()?;
+        self.scrub.filter(|s| *s < self.live.t - 1e-9 && *s >= first - 1e-12)
+    }
+
+    /// The 1D bodies as drawn: now, or paused and scrubbed, as they were then.
+    pub fn body_view(&self) -> BodyView {
+        if let Some(s) = self.scrubbed()
+            && let Some(view::Kept {
+                drawn: view::Drawn::Body(bv),
+                ..
+            }) = self.history.at(s)
+        {
+            return bv.clone();
+        }
+        view::body_view(&self.live)
+    }
+
+    /// The plate as drawn: now, or paused and scrubbed, as it was then.
+    pub fn plate_view(&self) -> view::PlateView {
+        if let Some(s) = self.scrubbed()
+            && let Some(view::Kept {
+                drawn: view::Drawn::Plate(pv),
+                ..
+            }) = self.history.at(s)
+        {
+            return pv.clone();
+        }
+        view::plate_view(&self.live)
+    }
+
+    /// The probe's displacement against time, the scrub on it: paused, a press or a drag draws the bodies as they
+    /// were then.
+    fn strip(&mut self, ui: &mut egui::Ui, h: f32, paint: &dyn Fn(&str) -> Color32) {
+        let sv = view::strip_view(&self.history, &self.live);
+        let (x0, x1) = sv.span;
+        let pts = |y: &[f64]| -> PlotPoints<'static> {
+            PlotPoints::from(sv.t.iter().zip(y).map(|(a, b)| [*a, *b]).collect::<Vec<_>>())
+        };
+        let top = sv
+            .continuum
+            .iter()
+            .chain(sv.mesh.iter().flatten())
+            .fold(0.0f64, |m, x| m.max(x.abs()));
+        let top = if top > 0.0 { 1.1 * top } else { 1e-3 };
+        let continuum = pts(&sv.continuum);
+        let mesh = sv.mesh.as_deref().map(pts);
+        let (strong, faint, mode0) = (paint("strong"), paint("faint"), paint("mode.0"));
+        let edits = sv.edits.clone();
+        let scrub_at = self.scrub;
+        let r = still(ui, "continuum strip", h, "Time (s)", &sv.label).show(ui, move |p| {
+            p.set_plot_bounds(PlotBounds::from_min_max([x0, -top], [x1, top]));
+            p.line(egui_plot::Line::new("", continuum).color(strong).width(1.5));
+            if let Some(m) = mesh {
+                p.line(egui_plot::Line::new("", m).color(mode0).width(1.5));
+            }
+            for e in &edits {
+                p.vline(
+                    egui_plot::VLine::new("change", *e)
+                        .color(faint)
+                        .style(LineStyle::Dashed { length: 5.0 }),
+                );
+            }
+            if let Some(s) = scrub_at {
+                p.vline(egui_plot::VLine::new("", s).color(strong).width(1.5));
+            }
+            (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
+        });
+        if let Some(s) = scrub_at {
+            plots::scrub_diamond(ui, &r.transform, s, strong);
+        }
+        plots::named(&r.response, "The probe's displacement against time");
+        rich::tip(
+            r.response.clone(),
+            "<p>The displacement at the dotted line (on a plate, the dot) over the last two seconds of the run: the \
+             continuum's dark, the mesh's colored, a change dashed. Paused, press or drag across it to see the bodies \
+             then.</p>",
+        );
+        let (pointer, pressed) = r.inner;
+        if pressed
+            && !self.running
+            && let Some(at) = pointer
+            && let Some(first) = self.history.first()
+        {
+            self.scrub = Some(at.x.clamp(first.max(x0), self.live.t));
+        }
     }
 
     /// The readout under the bodies (`_readout`).
@@ -824,12 +932,14 @@ impl ContinuumPage {
     }
 
     fn center(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        let height = (ui.available_height() - 90.0).clamp(220.0, 640.0);
+        let strip_h = (ui.available_height() * 0.22).clamp(110.0, 170.0);
+        let height = (ui.available_height() - 90.0 - strip_h).clamp(200.0, 560.0);
         if self.state.plate() {
             self.plate_ui(ui, height, paint);
         } else {
             self.body_ui(ui, height, paint);
         }
+        self.strip(ui, strip_h, paint);
         ui.horizontal_wrapped(|ui| {
             ui.label("Speed:");
             let speed = egui::ComboBox::from_id_salt("speed")
@@ -909,10 +1019,11 @@ impl ContinuumPage {
     }
 
     fn body_ui(&mut self, ui: &mut egui::Ui, height: f32, paint: &dyn Fn(&str) -> Color32) {
-        let bv = view::body_view(&self.live);
+        let bv = self.body_view();
         let g = self.gain(&bv);
         let l = bv.length;
         let pad = 0.06 * l;
+        let probe_x = 0.4 * l;
         let (strong, faint, muted, mode0, mode1, structure, force) = (
             paint("strong"),
             paint("faint"),
@@ -935,6 +1046,13 @@ impl ContinuumPage {
             .show(ui, move |pu| {
                 let bv = bv2;
                 pu.set_plot_bounds(PlotBounds::from_min_max([-pad, -2.1 * ROW], [l + pad, 2.1 * ROW]));
+                // where the time strip follows
+                pu.line(
+                    egui_plot::Line::new("", PlotPoints::from(vec![[probe_x, -2.0 * ROW], [probe_x, 2.0 * ROW]]))
+                        .color(faint)
+                        .width(1.0)
+                        .style(LineStyle::Dotted { spacing: 3.0 }),
+                );
                 for y in [ROW, -ROW] {
                     pu.line(
                         egui_plot::Line::new("", PlotPoints::from(vec![[0.0, y], [l, y]]))
@@ -1139,7 +1257,7 @@ impl ContinuumPage {
     }
 
     fn plate_ui(&mut self, ui: &mut egui::Ui, height: f32, paint: &dyn Fn(&str) -> Color32) {
-        let pv = view::plate_view(&self.live);
+        let pv = self.plate_view();
         let size = if self.press.is_some_and(|p| p.pulling) {
             self.plate_scale.size
         } else {
@@ -1167,6 +1285,11 @@ impl ContinuumPage {
             });
         let painter = ui.painter_at(*response.transform.frame());
         Self::paint_plate(&painter, &response.transform, &pv, size, paint);
+        if let At::Point(x, y) = view::pluck_at(&self.state) {
+            // where the time strip follows
+            let at = response.transform.position_from_point(&PlotPoint::new(x, y));
+            painter.circle_stroke(at, 4.0, egui::Stroke::new(1.5, paint("strong")));
+        }
         rich::tip(response.response.clone(), &self.tip("plate"));
         plots::named(&response.response, PLATE_NAME);
         let inside = |p: PlotPoint| -> bool {
@@ -1589,6 +1712,7 @@ impl Page for ContinuumPage {
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
+        self.scrub = (!on && self.history.kept.len() > 1).then_some(self.live.t);
     }
 
     fn reset(&mut self) {
@@ -1619,12 +1743,7 @@ impl Page for ContinuumPage {
 
     /// Held at 0.4 of the length (of each side, on a plate), off the middle so more than one mode rings, by the pluck the drawing starts at.
     fn pluck_hold(&mut self) {
-        let s = &self.state;
-        let at = if s.plate() {
-            At::Point(0.4 * s.length, 0.4 * s.side)
-        } else {
-            At::Along(0.4)
-        };
+        let at = view::pluck_at(&self.state);
         let size = view::start_size(&self.state);
         self.grab(at);
         self.pull(size);
@@ -1632,6 +1751,10 @@ impl Page for ContinuumPage {
 
     fn pluck_release(&mut self) {
         self.let_go();
+    }
+
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
@@ -1703,6 +1826,7 @@ impl Page for ContinuumPage {
         if ran > 0.0 {
             self.budget.spent(began.elapsed().as_secs_f64(), ran);
             self.run_time += ran / pace;
+            self.keep();
         }
         self.after_step();
         self.refit();

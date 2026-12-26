@@ -1320,6 +1320,10 @@ impl Page for BasesPage {
         self.chain_hand(vec![Did::LetGo]);
     }
 
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
+    }
+
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
         Some(&mut self.trial_box)
     }

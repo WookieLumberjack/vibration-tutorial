@@ -325,9 +325,10 @@ impl JeffcottPage {
         let end = self.live.t() + duration;
         while self.live.t() < end - 1e-9 && !self.view.held() {
             let slice = (end - self.live.t()).min(STEP) + 1e-12;
+            let before = self.live.t();
             let r = self.live.advance(slice);
-            if self.report(r).is_none() {
-                break;
+            if self.report(r).is_none() || self.live.t() <= before {
+                break; // the rotor steps on its own grid: what's left is under one of its steps
             }
         }
         self.after_run(true);
@@ -1154,6 +1155,10 @@ impl Page for JeffcottPage {
 
     fn pluck_release(&mut self) {
         self.hand(vec![RotorDid::LetGo]);
+    }
+
+    fn scrub(&self) -> Option<f64> {
+        self.scrub
     }
 
     fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
