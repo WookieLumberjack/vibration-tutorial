@@ -176,6 +176,45 @@ def test_the_one_arrow_tab_lands_each_angle_and_keeps_its_axes_with_the_theory()
     assert "2 angles so far" in plain.note
 
 
+def _families(V: np.ndarray, grid: tuple[np.ndarray, np.ndarray]) -> list[list[tuple[np.ndarray, np.ndarray]]]:
+    """The grid's lines (mm, end to end) in its two families: constant q₁, then constant q₂."""
+    xs, ys = grid
+    lines = [(np.array([xs[j], ys[j]]), np.array([xs[j + 1], ys[j + 1]])) for j in range(0, xs.size, 3)]
+    half = len(lines) // 2
+    return [lines[:half], lines[half:]]
+
+
+@pytest.mark.parametrize("angle", [0.0, 60.0, 80.0])
+def test_the_grid_reaches_the_planes_corners_however_skewed_the_arrows(angle):
+    """#910: v₁ turned toward v₂, each family's lines crowd together, and twelve a side filled only a band down the
+    middle. Every corner of the widest view (1440×900: ±109 × ±62 mm) lies between two lines of each family, and
+    every line crosses the whole view."""
+    V = np.column_stack([direction(angle), direction(90.0)])
+    inv = np.linalg.inv(V)
+    corners = [np.array([sx * 109.0, sy * 62.0]) for sx in (-1, 1) for sy in (-1, 1)]
+    reach = math.hypot(109.0, 62.0)
+    families = _families(V, view.plane_view(TwoMass(), V, False, False).grid)
+    for i, lines in enumerate(families):
+        q = sorted((inv @ (0.5 * (a + b)))[i] for a, b in lines)
+        for c in corners:
+            qc = (inv @ c)[i]
+            assert q[0] < qc < q[-1], (angle, i, qc, q[0], q[-1])
+        for a, b in lines:
+            d = (b - a) / np.linalg.norm(b - a)
+            mid = 0.5 * (a + b)
+            # the line's nearest point to the origin is its middle, and it runs past the view either way
+            assert abs(mid @ d) < 1e-6
+            assert np.linalg.norm(b - a) / 2 > reach
+    if angle == 0.0:
+        assert [len(f) for f in families] == [24, 24], "square arrows: the grid as it always was"
+
+
+def test_a_nearly_flat_basis_draws_no_more_than_its_cap():
+    V = np.column_stack([direction(89.9), direction(90.0)])
+    xs, _ = view.plane_view(TwoMass(), V, False, False).grid
+    assert xs.size <= 2 * 2 * view.GRID_LINES * 3
+
+
 def test_a_trial_survives_json_and_the_views_are_plain():
     import json
 

@@ -203,20 +203,27 @@ def _line(d: np.ndarray, reach: float) -> tuple[np.ndarray, np.ndarray]:
     return np.array([-u[0], u[0]]) * reach * MM, np.array([-u[1], u[1]]) * reach * MM
 
 
+GRID_LINES = 150  # the most lines each side of zero in a family: a nearly flat basis would need thousands
+
+
 def _grid(V: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Lines of constant q₁ and q₂, GRID apart, across the plane."""
+    """Lines of constant q₁ and q₂, GRID apart, across the plane: every line that comes within `far` of the
+    origin (at most GRID_LINES each side), each drawn `far` either way of its nearest point to it. A family's
+    lines are GRID |a| sin θ apart across, θ the angle between the arrows: skewed, they crowd together and
+    more of them fill the plane (#910)."""
     xs: list[float] = []
     ys: list[float] = []
     far = 4 * REACH
     for i in range(2):
         a, b = V[:, i], V[:, 1 - i]
-        step = GRID
-        span = int(far / (step * max(float(np.hypot(*a)), 1e-6))) + 1
         bn = b / float(np.hypot(*b))
-        for k in range(-min(span, 12), min(span, 12) + 1):
+        across = abs(float(a[0] * bn[1] - a[1] * bn[0]))  # the lines' spacing across, per unit of q
+        span = min(math.floor(far / (GRID * max(across, 1e-9)) + 1e-9), GRID_LINES)
+        for k in range(-span, span + 1):
             if k == 0:
                 continue
-            p = k * step * a
+            p = k * GRID * a
+            p = p - float(p @ bn) * bn  # the line's nearest point to the origin
             for end in (p - far * bn, p + far * bn):
                 xs.append(float(end[0]) * MM)
                 ys.append(float(end[1]) * MM)

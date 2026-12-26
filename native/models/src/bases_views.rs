@@ -43,21 +43,29 @@ fn line(d: [f64; 2], reach: f64) -> (Vec<f64>, Vec<f64>) {
     )
 }
 
-/// Lines of constant q₁ and q₂, GRID apart, across the plane.
+/// The most lines each side of zero in a family: a nearly flat basis would need thousands.
+pub const GRID_LINES: i64 = 150;
+
+/// Lines of constant q₁ and q₂, GRID apart, across the plane: every line that comes within `far` of the origin (at
+/// most GRID_LINES each side), each drawn `far` either way of its nearest point to it. A family's lines are
+/// GRID |a| sin θ apart across, θ the angle between the arrows: skewed, they crowd together and more of them fill
+/// the plane (#910).
 fn grid(v: &M2) -> (Vec<f64>, Vec<f64>) {
     let (mut xs, mut ys) = (Vec::new(), Vec::new());
     let far = 4.0 * REACH;
     for i in 0..2 {
         let (a, b) = (column(v, i), column(v, 1 - i));
-        let span = (far / (GRID * a[0].hypot(a[1]).max(1e-6))) as i64 + 1;
         let bl = b[0].hypot(b[1]);
         let bn = [b[0] / bl, b[1] / bl];
-        let reach = span.min(12);
-        for k in -reach..=reach {
+        let across = (a[0] * bn[1] - a[1] * bn[0]).abs(); // the lines' spacing across, per unit of q
+        let span = ((far / (GRID * across.max(1e-9)) + 1e-9).floor() as i64).min(GRID_LINES);
+        for k in -span..=span {
             if k == 0 {
                 continue;
             }
             let p = [k as f64 * GRID * a[0], k as f64 * GRID * a[1]];
+            let along = p[0] * bn[0] + p[1] * bn[1];
+            let p = [p[0] - along * bn[0], p[1] - along * bn[1]]; // the line's nearest point to the origin
             for sign in [-1.0, 1.0] {
                 xs.push((p[0] + sign * far * bn[0]) * MM);
                 ys.push((p[1] + sign * far * bn[1]) * MM);

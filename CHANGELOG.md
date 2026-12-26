@@ -7,6 +7,9 @@ about monthly or when a group of pages is done, renames it to its version.
 
 ## Unreleased
 
+- Coordinates & bases (both apps): the plane's grid fills the view however far v₁ turns toward v₂ (#910). It drew at
+  most twelve lines a side, which skewed arrows crowd into a band down the middle; it now draws every line that
+  reaches the plane, up to 150 a side, each across the whole view.
 - The egui app's Rotor measurements keeps up again (#911): the rotor's criticals and the steady 1X curve are
   worked out once a run, and the controls' check once a change, not every frame (a frame took 0.3 s on the Bode
   tab, now about a millisecond). Machinery diagnostics' cracked shaft steps about five times faster: the rotor's
