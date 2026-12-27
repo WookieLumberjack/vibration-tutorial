@@ -76,9 +76,15 @@ enum Hand {
     Grip(&'static str, Point),
 }
 
-/// The meters-to-screen map for a range [x0, y0, w, h] drawn in `rect`: fitted in, its aspect kept, centered.
+/// px: the room the views' two-line values take at the top.
+const VALUES_PX: f32 = 2.7 * crate::look::TEXT_PX;
+
+/// The meters-to-screen map for a range [x0, y0, w, h] drawn in `rect` under its values: fitted in, its aspect
+/// kept, centered.
 #[allow(clippy::type_complexity)] // two closures, each way between meters and pixels
 fn mapping(range: [f64; 4], rect: Rect) -> (impl Fn(Point) -> Pos2 + Copy, impl Fn(Pos2) -> Point + Copy) {
+    // under the values' two lines at the top (`values`; #950 A11: drawn in meters, they ran into the body)
+    let rect = Rect::from_min_max(rect.min + vec2(0.0, VALUES_PX.min(0.4 * rect.height())), rect.max);
     let [x0, y0, w, h] = range;
     let scale = (rect.width() as f64 / w).min(rect.height() as f64 / h);
     let (cx, cy) = (x0 + w / 2.0, y0 + h / 2.0);
@@ -437,7 +443,7 @@ impl DiscBlockView {
         }
         values(
             &painter,
-            to((WALL + 0.01, self.top())),
+            painter.clip_rect().left_top() + vec2(4.0, 2.0),
             &self.values_text(),
             paint.muted,
         );
@@ -681,10 +687,9 @@ impl DoublePendulumView {
         for (_, spot) in self.grip_spots() {
             painter.circle(to(spot), g, paint.background, look::stroke(2.0, paint.strong));
         }
-        let s = self.span;
         values(
             &painter,
-            to((-s + 0.02 * s, s - 0.02 * s)),
+            painter.clip_rect().left_top() + vec2(4.0, 2.0),
             &self.values_text(),
             paint.muted,
         );

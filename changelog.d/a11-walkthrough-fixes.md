@@ -1,0 +1,1 @@
+- Free-body diagrams fit their pane: rows no longer run into each other and values no longer run together or off the edge, at 1440 px and in a 1280 px window; there, a time plot and its diagram stack rather than squeeze the plot, the run bar's note keeps to one line, and the body's labels stay clear of the wall. Duffing's Defaults leaves it at rest, as it opened (#950 A11).

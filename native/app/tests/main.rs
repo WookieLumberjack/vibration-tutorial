@@ -26,6 +26,7 @@ mod isolation_page;
 mod jeffcott_page;
 mod measurements_page;
 mod mounts_page;
+mod narrow;
 mod oma_page;
 mod pendulum_page;
 mod planning_page;

@@ -23,6 +23,8 @@ const MAX_DRAG: f64 = 0.45;
 pub const PLUCK_GAIN: f64 = SWING / 0.02;
 const MIN_PEAK: f64 = 1e-6;
 const GRIP_R: f64 = 0.06;
+/// px: the smallest the mass's label is drawn inside the block; smaller, it goes beside the block.
+const MASS_TEXT_MIN: f32 = 10.0;
 const VIEW: (f64, f64, f64, f64) = (-0.25, -0.85, 2.7, 0.6); // x0, y0, x1, y1
 
 pub const BODY_TIP: &str = "<p>The mass on its spring and damper, moving as it runs (magnified: the bar underneath \
@@ -317,21 +319,46 @@ impl BodyView {
         for label in &self.labels {
             crate::shown::record("label", label);
         }
-        painter.text(block.center(), Align2::CENTER_CENTER, &self.labels[0], small, text_on);
-        painter.text(
-            to((0.45 * left, SPRING_Y + 0.17)),
-            Align2::CENTER_BOTTOM,
-            &self.labels[1],
-            font.clone(),
-            paint.muted,
-        );
-        painter.text(
-            to((0.45 * left, DAMPER_Y - 0.17)),
-            Align2::CENTER_TOP,
-            &self.labels[2],
-            font.clone(),
-            paint.muted,
-        );
+        if room >= MASS_TEXT_MIN {
+            painter.text(block.center(), Align2::CENTER_CENTER, &self.labels[0], small, text_on);
+        } else {
+            // too small a block to hold it readably (#950 A11, a narrow pane): beside it, past its grip, where that
+            // fits the pane, else over it
+            let w = painter
+                .layout_no_wrap(self.labels[0].clone(), font.clone(), paint.muted)
+                .size()
+                .x;
+            let beside = block.right_center() + vec2(0.6 * GRIP_R as f32 * scale as f32 + 4.0, 0.0);
+            let (at, align) = if beside.x + w <= painter.clip_rect().right() {
+                (beside, Align2::LEFT_CENTER)
+            } else {
+                // above the spring's label's line too, so the two don't run together
+                let spring_top = to((0.45 * left, SPRING_Y + 0.17)).y - LINE * crate::look::TEXT_PX;
+                let y = (block.top() - 0.6 * GRIP_R as f32 * scale as f32 - 2.0).min(spring_top - 2.0);
+                (pos2(block.center().x, y), Align2::CENTER_BOTTOM)
+            };
+            painter.text(at, align, &self.labels[0], font.clone(), paint.muted);
+        }
+        // the spring's and damper's labels centered on them, but clear of the wall (#950 A11: in a narrow pane a
+        // centered label ran into the hatching)
+        let wall = to((0.0, 0.0)).x + 4.0;
+        for (label, y, align) in [
+            (&self.labels[1], SPRING_Y + 0.17, Align2::LEFT_BOTTOM),
+            (&self.labels[2], DAMPER_Y - 0.17, Align2::LEFT_TOP),
+        ] {
+            let at = to((0.45 * left, y));
+            let w = painter
+                .layout_no_wrap(label.clone(), font.clone(), paint.muted)
+                .size()
+                .x;
+            painter.text(
+                pos2((at.x - w / 2.0).max(wall), at.y),
+                align,
+                label,
+                font.clone(),
+                paint.muted,
+            );
+        }
         if let Some(a) = self.accelerometer {
             self.draw_accelerometer(&painter, &to, &a, paint);
         }
@@ -433,6 +460,11 @@ impl BodyView {
     }
 }
 
+/// A line of the free-body diagrams' text, in text heights.
+const LINE: f32 = 1.3;
+/// The least the free-body diagrams' text shrinks to, to fit a narrow pane.
+const MIN_SHRINK: f32 = 0.7;
+
 /// The free-body diagram, laid out as the Python's `free_body_view` (in its units, the pane's width
 /// `COLUMN + 2 · RIGHT`): a row a force, its symbol and size in a column on the left that never moves; the body held
 /// still to their right, filled in the mass's color, each arrow leaving its side toward where the force pushes, the
@@ -461,19 +493,25 @@ pub fn free_body_named(
     let response = response.on_hover_text("The forces on the mass, held still: each arrow grows and turns as its force does; the dashed one under the rule is their sum, m·ẍ.");
     response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, name));
     let painter = ui.painter_at(rect);
-    let font = FontId::proportional(crate::look::TEXT_PX);
+    let rows = body.arrows.len() + 1;
     // the words' column: COLUMN units, or wider where its widest symbol and size need it (Signals' "sensor")
+    let full = FontId::proportional(crate::look::TEXT_PX);
     let wide = |texts: &mut dyn Iterator<Item = &String>| {
         texts
-            .map(|t| painter.layout_no_wrap(t.clone(), font.clone(), Color32::WHITE).size().x)
+            .map(|t| painter.layout_no_wrap(t.clone(), full.clone(), Color32::WHITE).size().x)
             .fold(0.0f32, f32::max)
     };
     let symbols = wide(&mut body.arrows.iter().chain([&body.net]).map(|a| &a.symbol));
     let needed = 4.0 + symbols + 10.0 + wide(&mut labels.iter());
     let column = (rect.width() * COLUMN / (COLUMN + 2.0 * RIGHT)).max(needed.min(0.6 * rect.width()));
     let unit = (rect.width() - column) / (2.0 * RIGHT);
-    let pitch = GAP * unit;
-    let rows = body.arrows.len() + 1;
+    // a row is at least a line of text, and the rows fit the pane's height (#950 A11: in a narrow pane the width's
+    // pitch ran the rows into each other); where even that's too tight, or the words outrun their column, the text
+    // shrinks to fit
+    let line = LINE * crate::look::TEXT_PX;
+    let pitch = (GAP * unit).max(line).min(rect.height() / (rows as f32 + 0.5));
+    let shrink = (pitch / line).min(column / needed).clamp(MIN_SHRINK, 1.0);
+    let font = FontId::proportional(crate::look::TEXT_PX * shrink);
     let net = rows - 1;
     let span = pitch * (net as f32 + 0.5);
     let top = rect.center().y - span / 2.0;
@@ -570,16 +608,27 @@ pub fn free_body_columns(
     let column =
         |i: usize| GAP * (i as f64 + if i >= net && net > 0 { 0.5 } else { 0.0 } + if i > net { 0.5 } else { 0.0 });
     let words = -HALF - ROOM - 0.08; // the symbols' top; the sizes a line under them
-    let (low, high) = (words - 0.75, HALF + ROOM + 0.05);
     let (first, last) = (column(0) - 0.5 * GAP, column(n - 1) + 0.5 * GAP);
-    let (sx, sy) = (
-        rect.width() as f64 / (last - first),
-        rect.height() as f64 / (high - low),
-    );
+    let sx = rect.width() as f64 / (last - first);
+    // the words take two lines of text, in pixels, under the arrows' room (#950 A11: held in the arrows' units, a
+    // short pane cut the sizes' line off); the text shrinks where a size is wider than its column
+    let full = FontId::proportional(crate::look::TEXT_PX);
+    let widest = all
+        .iter()
+        .map(|a| &a.symbol)
+        .chain(labels.iter())
+        .map(|t| painter.layout_no_wrap(t.clone(), full.clone(), Color32::WHITE).size().x)
+        .fold(1.0f32, f32::max);
+    let shrink = ((GAP * sx) as f32 / (widest + 6.0)).clamp(MIN_SHRINK, 1.0);
+    let font = FontId::proportional(crate::look::TEXT_PX * shrink);
+    let line_px = LINE * crate::look::TEXT_PX * shrink; // a line of text
+    let text_px = 2.0 * line_px + 4.0;
+    let (low, high) = (words, HALF + ROOM + 0.05);
+    let sy = ((rect.height() - text_px).max(1.0) as f64) / (high - low);
     let to = |x: f64, y: f64| {
         pos2(
             rect.left() + ((x - first) * sx) as f32,
-            rect.bottom() - ((y - low) * sy) as f32,
+            rect.bottom() - text_px - ((y - low) * sy) as f32,
         )
     };
     let mass = color("mass.0");
@@ -598,8 +647,6 @@ pub fn free_body_columns(
     if net + 1 < n {
         rule(0.5 * (column(net) + column(net + 1)));
     }
-    let font = FontId::proportional(crate::look::TEXT_PX);
-    let line_px = 1.3 * crate::look::TEXT_PX; // a line of text
     for (i, a) in all.iter().enumerate() {
         let x = column(i);
         let c = color(&a.role);
@@ -638,5 +685,32 @@ pub fn free_body_columns(
             c,
             Stroke::NONE,
         ));
+    }
+}
+
+/// The narrowest a time plot beside a free-body diagram is drawn (`beside`); a narrower pane stacks them.
+const BESIDE_PLOT: f32 = 300.0;
+/// The free-body diagram's width beside a plot (`beside`).
+const BESIDE_FORCES: f32 = 230.0;
+
+/// A time plot and its free-body diagram, `height` tall: side by side, the plot taking `share` of the width and
+/// the diagram at least `BESIDE_FORCES`, where the pane holds both; else the diagram under the plot (#950 A11: at
+/// 1280 px with the course list shown, side by side squeezed the plot to a sliver).
+pub fn beside(
+    ui: &mut egui::Ui,
+    height: f32,
+    share: f32,
+    plot: impl FnOnce(&mut egui::Ui),
+    forces: impl FnOnce(&mut egui::Ui),
+) {
+    let width = ui.available_width();
+    if width >= BESIDE_PLOT + BESIDE_FORCES {
+        ui.horizontal(|ui| {
+            ui.allocate_ui(vec2((share * width).min(width - BESIDE_FORCES), height), plot);
+            ui.allocate_ui(vec2(ui.available_width(), height), forces);
+        });
+    } else {
+        ui.allocate_ui(vec2(width, height), plot);
+        ui.allocate_ui(vec2(width, (0.6 * height).max(120.0)), forces);
     }
 }

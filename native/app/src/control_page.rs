@@ -950,18 +950,22 @@ impl ControlPage {
         }
         let forces_tip = self.tip("forces_plot");
         let height = (4.0 * parts).clamp(200.0, 420.0);
-        let width = ui.available_width();
-        ui.horizontal(|ui| {
-            ui.allocate_ui(egui::vec2((0.6 * width).min(width - 230.0).max(0.0), height), |ui| {
+        let labels = self.labels.clone();
+        crate::drawn::beside(
+            ui,
+            height,
+            0.6,
+            |ui| {
                 ui.vertical(|ui| self.traces(ui, height, paint, scrubbed));
-            });
-            let r = ui
-                .allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                    free_body_named(ui, height, &fb, &self.labels, FORCES_NAME, paint)
-                })
-                .response;
-            rich::tip(r, &forces_tip);
-        });
+            },
+            |ui| {
+                let h = ui.available_height().min(height);
+                let r = ui
+                    .scope(|ui| free_body_named(ui, h, &fb, &labels, FORCES_NAME, paint))
+                    .response;
+                rich::tip(r, &forces_tip);
+            },
+        );
         if let Ok(text) = view::readout(&self.live) {
             rich::label(ui, &text, false);
         }
