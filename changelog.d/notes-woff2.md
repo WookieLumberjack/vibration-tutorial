@@ -1,0 +1,1 @@
+- The browser notes' fonts are WOFF2, the IBM Plex Sans and STIX Two Text projects' own files: 0.9 MB instead of 1.8 MB (#915).
