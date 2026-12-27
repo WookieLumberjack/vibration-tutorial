@@ -215,9 +215,10 @@ and what you clicked, typed or picked in between. `uv run python scripts/frame_r
 frames.csv` then summarizes it by view and input: frames per second, computing and drawing
 time for each.
 
-`scripts/readme_screenshots.py` regenerates the images in `docs/images` (offscreen, each in
-the state its caption describes): `uv run python scripts/readme_screenshots.py`, or name the
-shots to retake, e.g. `... chirp pluck`.
+`scripts/egui_screenshots.py` regenerates the images in `docs/images` from the egui app, each in
+the state its caption describes, drawn headless through wgpu (`native/app/examples/screenshots.rs`
+sets each up): `uv run python scripts/egui_screenshots.py`, or name the shots to retake, e.g.
+`... chirp pluck`.
 
 The `core` package has no Qt dependency, so you can use it from scripts or notebooks. Two whole
 studies are in [`examples/`](../examples): a tuned mass damper's effect against its mass, and a

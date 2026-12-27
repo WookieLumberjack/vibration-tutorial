@@ -224,7 +224,7 @@ and two proximity probes at the disk. It builds on the Bearings page's live shaf
 - **Things to try**: a healthy gearbox, an eccentric pinion, a cracked tooth, outer and inner race defects, a
   run-up through a resonance, a cracked shaft run up, and the Newkirk then the Morton effect.
 
-![Machinery diagnostics page: an outer race defect in a noisy machine at 1797 rpm, the spall flashing at the bottom of the magnified bearing as a ball strikes it; the plain spectrum loses its strikes in the noise, but the band round the 3 kHz resonance has a kurtosis of 5.5 and its envelope spectrum reads 0.45, 0.34 and 0.24 m/s² at BPFO = 107.4 Hz and its harmonics](images/machinery_diagnostics.png)
+![Machinery diagnostics page: an outer race defect in a noisy machine at 1797 rpm, the spall flashing at the bottom of the magnified bearing as a ball strikes it; the plain spectrum loses its strikes in the noise, but the band round the 3 kHz resonance has a kurtosis of 5.6 and its envelope spectrum reads 0.46 m/s² at BPFO = 107.4 Hz, with lines at its harmonics](images/machinery_diagnostics.png)
 
 ---
 

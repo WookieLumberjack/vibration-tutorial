@@ -56,7 +56,7 @@ exact modes:
   exponential window's damping can be taken off the poles, and *Real modes* fits each mode's constants real, the
   model of proportional damping, on the same poles.
 
-![Stabilization diagram of a hammer test with 20 % noise on the force: modes 1 and 2 stand in stable columns and are picked automatically; modes 3 and 4 scatter](images/modal_extraction.png)
+![Stabilization diagram of a hammer test with 20 % noise on the force: all four modes stand in columns of stable poles and are picked automatically, among the scattered spurious ones](images/modal_extraction.png)
 
 ![Modes tab of the chain with one 20 N·s/m damper at the base: every shape found with a MAC of 1; mode 3's entries spread off their best-fit line, MPC 0.2 and MPD 28.8°](images/modal_test_complex.png)
 
@@ -158,7 +158,7 @@ A probe at 45° reads both halves of the split critical, at 2584 rpm sideways an
 finds one peak between them, its damping nearly three times the upper half's; the MAC tab shows the measured
 shape changing from one mode to the other.
 
-![Rotor measurements fitting a fast run (2000 rpm/s up, 1000 down) by half-power on one probe: the run-up reads the critical 10 % high, the coast-down about 6 % low, the damping four to six times too high](images/rotor_measurements_fit.png)
+![Rotor measurements fitting a fast run (2000 rpm/s up, 1000 down) by half-power on one probe: the run-up reads the critical 11 % high, the coast-down about 6 % low, the damping four to six times too high](images/rotor_measurements_fit.png)
 
 ## Model updating
 
@@ -187,14 +187,14 @@ check what the correlation says against what is actually wrong. It opens with th
   dampers twice too strong; two sensors; no error at all, which leaves the test's own scatter; and three
   updates: the stiff spring found, masses and springs together (not unique), a strong regularization.
 
-![Model updating page: the model's k3 is 30 % too stiff. The structure swings a quarter period behind the force at mode 1, the model less behind and smaller; the MAC pairs every test mode with its model mode at 0.99 and up, while the model's frequencies are up to 6.5 % high](images/model_updating.png)
+![Model updating page: the model's k3 is 30 % too stiff. The structure swings a quarter period behind the force at mode 1, the model less behind and smaller; the MAC pairs every test mode with its model mode at 0.985 and up, while the model's frequencies are up to 6.2 % high](images/model_updating.png)
 
 With the model's third spring 30 % too stiff, every frequency comes out high, mode 4's most and mode 3's
 least, since that spring hardly stretches in mode 3. Driven at the structure's first mode, the model swings
 ahead of it and smaller, its own mode above the drive. The MACs stay at 0.99 and up: the shapes don't show the
 error, the pattern of frequency errors does.
 
-![Model updating page, the Updating tab: the springs updated against the hammer test's three frequencies and shapes. k3 falls from 1.30 of the structure's to 1.02 in a few presses while k1, k2 and k4 stay within 3.5 % of 1; the model, ahead of the structure before, is now a little behind it](images/model_updating_springs.png)
+![Model updating page, the Updating tab: the springs updated against the hammer test's three frequencies and shapes. k3 falls from 1.30 of the structure's to 1.03 in four presses while k1, k2 and k4 stay within 4 % of 1; the model, ahead of the structure before, is now a little behind it](images/model_updating_springs.png)
 
 Updated against the hammer test's three frequencies and shapes, the springs find the error: k3 falls from
 1.30 to 1.02 of the structure's in a few presses, and the model closes in on the structure, from well ahead

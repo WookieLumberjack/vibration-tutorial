@@ -31,7 +31,7 @@ webbrowser = "1.2.8"
 
 [dev-dependencies]
 # Runs the app headless and finds its widgets through AccessKit, as a screen reader would.
-egui_kittest = { version = "0.38.1", features = ["eframe"] }
+egui_kittest = { version = "0.38.1", features = ["eframe", "wgpu"] }
 
 [[test]]
 name = "main"
