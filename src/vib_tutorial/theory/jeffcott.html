@@ -232,6 +232,7 @@ else on the page rests on these equations. The Rotor builder page, later in the 
 machines from the same pieces.</p>
 
 <h3><a name="gyro-derivation"></a>The gyroscopic moment from angular momentum</h3>
+<derivation summary="From the tilting disk's angular momentum to part 2's two equations">
 <p>Hold the disk's center still and let it tilt by the small slopes <m>θ<sub>x</sub></m> and
 <m>θ<sub>y</sub></m>. Its axis then points along (<m>θ<sub>x</sub></m>, <m>θ<sub>y</sub></m>, 1). Its
 angular momentum <m>L<sub>a</sub></m> has two parts. The spin's, <m>I<sub>p</sub>Ω</m> along the axis, is
@@ -249,6 +250,7 @@ planes they bend: a moment about +y turns the axis toward +x, so it is the <m>M<
 The y component and minus the x component then give part 2's two equations:</p>
 <eq>I_d\ddot\theta_x + \Omega I_p\dot\theta_y = M_x,</eq>
 <eq>I_d\ddot\theta_y - \Omega I_p\dot\theta_x = M_y</eq>
+</derivation>
 <p>How much it stiffens: for a whirl at <m>ω</m> with the tilt <m>θ</m> on a circle (the figure in
 <a href="#gyroscopic">The gyroscopic effect</a>), the sideways angular momentum turns at
 <m>I<sub>p</sub>Ωωθ</m>, a moment in step with the tilt: on a forward whirl a spring of
@@ -324,11 +326,14 @@ the <a href="page:stability_page#cross-coupling">Rotor stability page</a>, next,
 <p>Its middle entry is part 1's <m>k<sub>s</sub> = 48EI/L³</m>, and its <m>θ<sub>x</sub></m> entry the
 <m>k<sub>θ</sub> = 12EI/L</m> above. It takes no force to move the shaft rigidly: a rigid shift,
 [1, 1, 0, 1], times each row adds up to zero.</p>
-<p><b>What each does to the energy.</b> Split <m>K</m> into its symmetric part <m>K<sub>sym</sub></m> and its
+<p><b>What each does to the energy.</b></p>
+<derivation summary="The energy balance: multiply by q̇ᵀ">
+<p>Split <m>K</m> into its symmetric part <m>K<sub>sym</sub></m> and its
 skew part <m>K<sub>skew</sub></m> (the cross-coupling). Multiply the equations by <m>q̇<sup>T</sup></m>, and
 the terms of each kind collect into</p>
 <eq>\frac{d}{dt}\Bigl(\tfrac12\dot q^{\mathsf T}M\dot q + \tfrac12 q^{\mathsf T}K_{\text{sym}}q\Bigr) = \dot q^{\mathsf T}f</eq>
 <eq>-\ \dot q^{\mathsf T}C\dot q - \dot q^{\mathsf T}(K_{\text{skew}} + \Omega H)\,q</eq>
+</derivation>
 <p><m>M</m> and <m>K<sub>sym</sub></m> store energy. <m>C</m> only takes it out, since
 <m>q̇<sup>T</sup>Cq̇</m> ≥ 0. <m>G</m> is not there at all. The skew stiffnesses neither store energy nor
 always take it out: on a forward circle they feed it in. A rotor goes unstable when they feed in more than

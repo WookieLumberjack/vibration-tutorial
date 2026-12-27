@@ -43,6 +43,9 @@ letters one by one. With JavaScript, `notes.js` shows that as a popover instead,
 the page's `symbols` (a JSON script of its notation rows), with a link to the symbol's row in the glossary
 (`glossary.html#sym-<key>`). The notation table itself is left as it is.
 
+A derivation (`<derivation summary="…">`, `links.derivation`'s div) is folded into a `<details>` under its summary
+(`DERIVATION`), opened when a link lands inside it and for printing (`notes.js`).
+
 A page is laid out for reading in a browser (#915): the course down the side (`_sidebar`, this page marked, folded on a
 narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
 (`_headings`: each heading's `<a name>` its `id`, so the app's deep links still land, and its levels under the
@@ -218,6 +221,7 @@ def standalone(name: str, html: str, equations: str = "katex") -> str:
     body = EQ_IMG.sub(equation, html)
     body = _figures(FIG_IMG.sub(figure, body))
     body = NOTATION.sub(_notation, body)
+    body = DERIVATION.sub(r'<details class="derivation"><summary>\1</summary>\2</details>', body)
     body = NEXT_LINE.sub("", body)  # the pager says it
     body = PAGE_LINK.sub(lambda m: f'href="{file_name(m.group(1))}{m.group(2) or ""}"', body)
     body = app_links(body)
@@ -432,6 +436,7 @@ def _pager(name: str) -> str:
     return f'<nav class="pager" aria-label="Previous and next">{"".join(parts)}</nav>'
 
 
+DERIVATION = re.compile(r'<div class="derivation"><p><b>(.*?)</b></p>(.*?)</div>', re.S)  # `links.derivation`
 FIG_SPAN = r'<span class="fig">(<svg.*?</svg>)</span>'
 FIG_WRAPPED = re.compile(
     rf"<table[^>]*>\s*<tr><td[^>]*>\s*{FIG_SPAN}\s*</td></tr>(?:\s*<tr><td[^>]*>(.*?)</td></tr>)?\s*</table>"
@@ -607,6 +612,10 @@ abbr.sym {{ text-decoration: underline dotted color-mix(in srgb, var(--page-text
             border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }}
 .sym-tip .units {{ color: var(--muted); }}
 .sym-tip a {{ display: inline-block; margin-top: 2px; font-size: 0.9em; }}
+
+details.derivation {{ margin: 1em 0; padding: 0.1em 0 0.1em 14px; border-left: 3px solid var(--faint); }}
+details.derivation > summary {{ cursor: pointer; font-weight: bold; color: var(--page-link); }}
+details.derivation[open] > summary {{ margin-bottom: 0.4em; }}
 .skip {{ position: absolute; left: 8px; top: -40px; padding: 4px 10px; background: var(--page-background);
          border: 1px solid var(--page-link); z-index: 1; }}
 .skip:focus {{ top: 8px; }}
@@ -686,8 +695,22 @@ if (typeof document !== "undefined") (function () {
     theme = theme.toLowerCase();
     document.documentElement.setAttribute("data-theme", theme);
   }
+  // A derivation is folded (#915): opened when a link lands inside it, and while the page prints.
+  function reveal() {
+    var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))), opened = false;
+    for (var e = target; e; e = e.parentElement) if (e.tagName === "DETAILS" && !e.open) e.open = opened = true;
+    if (opened) target.scrollIntoView();
+  }
+  window.addEventListener("hashchange", reveal);
+  var closed = [];
+  window.addEventListener("beforeprint", function () {
+    closed = [].filter.call(document.querySelectorAll("details.derivation"), function (d) { return !d.open; });
+    closed.forEach(function (d) { d.open = true; });
+  });
+  window.addEventListener("afterprint", function () { closed.forEach(function (d) { d.open = false; }); });
   document.addEventListener("DOMContentLoaded", function () {
     symbols();
+    reveal();
     // The course list: folded on a narrow screen, scrolled to this page on a wide one.
     var course = document.querySelector(".course"), here = document.querySelector('.course [aria-current="page"]');
     if (course && window.matchMedia("(max-width: 1000px)").matches) course.querySelector("details").removeAttribute("open");
