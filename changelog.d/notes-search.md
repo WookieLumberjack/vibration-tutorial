@@ -1,1 +1,0 @@
-- The browser notes have a search box on every page and the contents: it finds the sections holding every word typed, and works offline (#915).

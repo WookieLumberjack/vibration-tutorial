@@ -1,1 +1,0 @@
-- The notes' goals have their *Try it* and *Practice it* links again: the egui app serves the notes to the browser from this computer only, and a link sets up the page's trial, or opens its problem in Practice, in the app (#915).

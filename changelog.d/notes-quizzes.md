@@ -1,1 +1,0 @@
-- Each page of the browser notes ends with Check yourself: its Things to try's predictions and its practice problems, to answer right there, each wrong choice saying why and each answer's working a click away (#915).

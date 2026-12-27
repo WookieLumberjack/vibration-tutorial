@@ -1,1 +1,0 @@
-- The egui app's course list shows each group's progress: "n/N" pages done, and a ✓ once all are; the run bar's group name carries it too.
