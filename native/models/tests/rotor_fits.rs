@@ -283,6 +283,11 @@ fn rtol(method: Method) -> f64 {
 
 #[test]
 fn lscf_and_lsrf_fit_the_steady_vectors_as_the_python() {
+    // Linux only, as `tests/golden.py`'s LINUX_ONLY has the fixture: its picks are poles by (order, index), and on
+    // Windows a pole round-off leaves stable (2878 rpm) joins order 10, moving every index after it (#950 A6)
+    if !cfg!(target_os = "linux") {
+        return;
+    }
     let c = &cases()["steady"];
     let (rotor, sensors, p, criticals) = steady_setup();
     for (name, case) in c["poles"].as_object().unwrap() {

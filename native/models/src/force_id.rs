@@ -386,7 +386,9 @@ pub fn l_curve(p: &Problem, points: usize) -> LCurve {
         for (s, b) in p.s.iter().zip(&beta) {
             let filt = s * s / (s * s + lam * lam);
             r2 += ((1.0 - filt) * b).powi(2);
-            f2 += (filt * b / s).powi(2);
+            // filt·β/s written as s·β/(s² + λ²): the same, and 0 where the SVD gives a singular value of exactly 0
+            // (macOS's did, #950 A6), not 0/0
+            f2 += (s * b / (s * s + lam * lam)).powi(2);
         }
         residual.push((r2 + out).sqrt());
         size.push(f2.sqrt());

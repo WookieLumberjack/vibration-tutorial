@@ -181,7 +181,9 @@ def l_curve(p: Problem, points: int = LAMBDAS) -> LCurve:
     outside = float(np.linalg.norm(p.y) ** 2 - np.sum(beta**2))  # the part of y no f can reach
     filt = p.s[None] ** 2 / (p.s[None] ** 2 + lams[:, None] ** 2)
     residual = np.sqrt(np.sum(((1 - filt) * beta[None]) ** 2, axis=1) + max(outside, 0.0))
-    size = np.sqrt(np.sum((filt * beta[None] / p.s[None]) ** 2, axis=1))
+    # filt·β/s written as s·β/(s² + λ²): the same, and 0 where an SVD gives a singular value of exactly 0 (macOS's
+    # did, #950 A6), not 0/0
+    size = np.sqrt(np.sum((p.s[None] * beta[None] / (p.s[None] ** 2 + lams[:, None] ** 2)) ** 2, axis=1))
     x, y = np.log(residual), np.log(size)
     t = np.log(lams)
     dx, dy = np.gradient(x, t), np.gradient(y, t)

@@ -165,6 +165,37 @@ fn check_mac(what: &str, got: &v::MacMatrix, w: &Value, rtol: f64) {
     assert_eq!(got.boxes, boxes, "{what}: boxes");
 }
 
+/// The same text, or the same but for its numbers, each to 1 % (or 1e-6 at least): a converged error of
+/// +0.00024 % printed as +0.000239 % on Windows, its round-off a digit over the rounding (#950 A6).
+fn same_text(got: &str, want: &str) -> bool {
+    fn split(s: &str) -> (String, Vec<f64>) {
+        let (mut words, mut numbers, mut digits) = (String::new(), Vec::new(), String::new());
+        for c in s.chars().chain(std::iter::once(' ')) {
+            if c.is_ascii_digit() || (c == '.' && !digits.is_empty()) {
+                digits.push(c);
+            } else {
+                if !digits.is_empty() {
+                    numbers.push(digits.parse().unwrap_or(f64::NAN));
+                    words.push('#');
+                    digits.clear();
+                }
+                words.push(c);
+            }
+        }
+        (words, numbers)
+    }
+    if got == want {
+        return true;
+    }
+    let ((gw, gn), (ww, wn)) = (split(got), split(want));
+    gw == ww
+        && gn.len() == wn.len()
+        && gn
+            .iter()
+            .zip(&wn)
+            .all(|(g, w)| (g - w).abs() <= (0.01 * w.abs()).max(1e-6))
+}
+
 fn check_rows(what: &str, got: &[Vec<v::Cell>], w: &Value) {
     let rows = w.as_array().unwrap();
     assert_eq!(got.len(), rows.len(), "{what}: rows");
@@ -172,7 +203,11 @@ fn check_rows(what: &str, got: &[Vec<v::Cell>], w: &Value) {
         let cells = wr.as_array().unwrap();
         assert_eq!(r.len(), cells.len(), "{what}: cells");
         for ((t, role, tip), c) in r.iter().zip(cells) {
-            assert_eq!(t, c[0].as_str().unwrap(), "{what}: a cell");
+            assert!(
+                same_text(t, c[0].as_str().unwrap()),
+                "{what}: a cell: {t} against {}",
+                c[0]
+            );
             assert_eq!(role.as_deref(), c[1].as_str(), "{what}: a cell's role");
             assert_eq!(tip, c[2].as_str().unwrap(), "{what}: a cell's tip");
         }
