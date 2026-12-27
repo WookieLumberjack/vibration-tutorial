@@ -46,6 +46,12 @@ the page's `symbols` (a JSON script of its notation rows), with a link to the sy
 A derivation (`<derivation summary="…">`, `links.derivation`'s div) is folded into a `<details>` under its summary
 (`DERIVATION`), opened when a link lands inside it and for printing (`notes.js`).
 
+Check yourself (#915 phase 2): each page ends, before its notation, with its own questions to try in the browser
+(`quiz_html`): every trial's prediction (its choices in the order the page shows them, each wrong one's `why`, and
+the trial's note as the answer), then every practice problem but the specs (which need the page's controls), asked
+once with seed `QUIZ_SEED` (a number is typed and checked within its tolerance; a choice says why it's wrong) with
+its working as the answer. Without JavaScript, each answer still opens by hand.
+
 A page is laid out for reading in a browser (#915): the course down the side (`_sidebar`, this page marked, folded on a
 narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
 (`_headings`: each heading's `<a name>` its `id`, so the app's deep links still land, and its levels under the
@@ -68,6 +74,7 @@ from __future__ import annotations
 
 import dataclasses
 import html as html_lib
+import importlib
 import json
 import re
 import shutil
@@ -75,6 +82,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from ..core.practice import Prediction
 from . import figures, links, maths, notation, style
 from .notes_pages import GLOSSARY, page_html
 
@@ -195,6 +203,8 @@ def standalone(name: str, html: str, equations: str = "katex") -> str:
     if equations not in EQUATIONS:
         raise ValueError(f"equations are one of {EQUATIONS}, not {equations!r}")
     probe, roles = _probe()
+    if name in links.NOTES_MODULES:
+        html = _with_quiz(html, quiz_html(name))
 
     def equation(m: re.Match[str]) -> str:
         latex = maths.EQUATIONS[m.group(1)]
@@ -241,7 +251,7 @@ ANCHOR = re.compile(r'<a name="([^"]+)"></a>')
 TAGS = re.compile(r"<[^>]+>")
 # The sections every page's notes share (`links`' markup writes them as <h3>): the top level, whatever the page's own
 # sections are (the rotor pages' are <h2> parts).
-TOP_LEVEL = {"goals", "try-it", "takeaways", "notation", "further-reading"}
+TOP_LEVEL = {"goals", "try-it", "takeaways", "check-yourself", "notation", "further-reading"}
 FIG_SCALE = 1.4  # a figure is drawn ~360 px wide for Qt's notes pane; a browser's column has the room
 
 
@@ -338,6 +348,71 @@ def _symbols(body: str, symbols: list[notation.Symbol]) -> str:
         return body
     rows = {k: [maths.inline(s.symbol).replace(INLINE_MATH_STYLE, ""), s.meaning, s.units] for k, s in used.items()}
     return body + "\n" + SYMBOLS_JSON.format(json.dumps(rows, ensure_ascii=False).replace("</", "<\\/"))
+
+
+QUIZ_SEED = 1  # the one set of numbers a page's problems are asked with in the notes
+
+
+def quiz_html(page: str) -> str:
+    """Page `page`'s Check yourself: its trials' predictions and its problems, but the specs (see the module)."""
+    module = importlib.import_module(f"vib_tutorial.course.{links.NOTES_MODULES[page]}")
+    blocks = []
+    for trial in getattr(module, "TRIALS", ()):
+        p = getattr(trial, "predict", None)
+        if isinstance(p, Prediction):
+            choices = [(p.choices[i], i == p.answer, p.why[i] if p.why else "") for i in p.shown_order()]
+            blocks.append(_choice(f"Predict: {trial.name}", p.prompt, choices, maths.markup(trial.note)))
+    for problem in getattr(module, "PROBLEMS", ()):
+        q = problem.question(QUIZ_SEED)
+        if q.is_spec:
+            continue
+        kind = f"Problem: {problem.title}"
+        if q.is_choice:
+            choices = [(c, i == q.answer, q.why[i] if q.why else "") for i, c in enumerate(q.choices)]
+            blocks.append(_choice(kind, q.prompt, choices, q.solution))
+        else:
+            blocks.append(_number(kind, q.prompt, float(q.answer), q.tolerance, q.unit, q.solution))
+    if not blocks:
+        return ""
+    lead = (
+        "<p>This page's questions, to try here: the predictions its Things to try ask, and its practice problems "
+        "with one set of numbers (the app's Practice window asks them afresh each time).</p>"
+    )
+    return '<h3><a name="check-yourself"></a>Check yourself</h3>\n' + lead + "\n" + "\n".join(blocks) + "\n"
+
+
+def _choice(kind: str, prompt: str, choices: list[tuple[str, bool, str]], answer: str) -> str:
+    items = "".join(
+        f'<li><button type="button" class="quiz-choice"{" data-right" if right else ""}>{text}</button>'
+        + (f'<div class="quiz-why" hidden>{why}</div>' if why and not right else "")
+        + "</li>"
+        for text, right, why in choices
+    )
+    right = next(text for text, r, _ in choices if r)
+    return (
+        f'<div class="quiz"><p class="quiz-kind">{kind}</p><div class="quiz-prompt">{maths.markup(prompt)}</div>'
+        f'<ul class="quiz-choices">{items}</ul><details class="quiz-answer"><summary>The answer</summary>'
+        f"<p><b>{right}</b></p><p>{maths.markup(answer)}</p></details></div>"
+    )
+
+
+def _number(kind: str, prompt: str, answer: float, tolerance: float, unit: str, working: str) -> str:
+    unit_html = f' <span class="quiz-unit">{unit}</span>' if unit else ""
+    return (
+        f'<div class="quiz"><p class="quiz-kind">{kind}</p><div class="quiz-prompt">{maths.markup(prompt)}</div>'
+        f'<form class="quiz-number" data-answer="{answer!r}" data-tolerance="{tolerance!r}">'
+        f'<input type="text" inputmode="decimal" autocomplete="off" aria-label="Your answer{" in " + _text(unit) if unit else ""}">'
+        f'{unit_html} <button type="submit">Check</button><span class="quiz-verdict" aria-live="polite"></span></form>'
+        f'<details class="quiz-answer"><summary>The answer</summary><p>{maths.markup(working)}</p></details></div>'
+    )
+
+
+def _with_quiz(html: str, quiz: str) -> str:
+    """`html` with `quiz` before its notation (or its Further reading, or at its end)."""
+    for anchor in ('<h3><a name="notation"></a>', '<h3><a name="further-reading"></a>'):
+        if anchor in html:
+            return html.replace(anchor, quiz + anchor, 1)
+    return html + quiz
 
 
 def page_title(page: str) -> str:
@@ -616,6 +691,30 @@ abbr.sym {{ text-decoration: underline dotted color-mix(in srgb, var(--page-text
 details.derivation {{ margin: 1em 0; padding: 0.1em 0 0.1em 14px; border-left: 3px solid var(--faint); }}
 details.derivation > summary {{ cursor: pointer; font-weight: bold; color: var(--page-link); }}
 details.derivation[open] > summary {{ margin-bottom: 0.4em; }}
+
+.quiz {{ margin: 1em 0; padding: 0.6em 1em; border: 1px solid var(--faint); border-radius: 8px; }}
+.quiz-kind {{ margin: 0 0 0.3em; font-size: 0.85em; color: var(--muted); }}
+.quiz-prompt p {{ margin: 0.3em 0; }}
+.quiz-choices {{ list-style: none; margin: 0.5em 0; padding: 0; }}
+.quiz-choices li {{ margin: 0.3em 0; }}
+.quiz-choice {{ font: inherit; text-align: left; color: var(--page-text); background: transparent; cursor: pointer;
+               padding: 3px 10px; border: 1px solid var(--faint); border-radius: 6px; }}
+.quiz-choice:hover:not(:disabled) {{ border-color: var(--page-link); }}
+.quiz-choice.right {{ border-color: var(--good); box-shadow: inset 3px 0 0 var(--good); }}
+.quiz-choice.wrong {{ border-color: var(--poor); box-shadow: inset 3px 0 0 var(--poor); }}
+.quiz-choice.right::after {{ content: " ✓"; color: var(--good); }}
+.quiz-choice.wrong::after {{ content: " ✗"; color: var(--poor); }}
+.quiz-why {{ margin: 0.2em 0 0.4em 1em; font-size: 0.9em; color: var(--muted); }}
+.quiz-number {{ margin: 0.5em 0; }}
+.quiz-number input {{ font: inherit; width: 8em; padding: 2px 6px; color: var(--page-text); background: transparent;
+                      border: 1px solid var(--faint); border-radius: 4px; }}
+.quiz-number button {{ font: inherit; padding: 2px 10px; cursor: pointer; }}
+.quiz-verdict {{ margin-left: 0.6em; }}
+.quiz-verdict.right {{ color: var(--good); }}
+.quiz-verdict.wrong {{ color: var(--poor); }}
+html:not(.js) .quiz-number {{ display: none; }}
+.quiz-answer > summary {{ cursor: pointer; color: var(--page-link); }}
+.quiz-answer p {{ margin: 0.3em 0; }}
 .skip {{ position: absolute; left: 8px; top: -40px; padding: 4px 10px; background: var(--page-background);
          border: 1px solid var(--page-link); z-index: 1; }}
 .skip:focus {{ top: 8px; }}
@@ -689,6 +788,8 @@ function notesSearch(index, query, limit) {
 if (typeof document !== "undefined") (function () {
   var key = "vib-theme", theme = null;
   if (/^https?:$/.test(location.protocol)) document.documentElement.classList.add("served");
+
+  document.documentElement.classList.add("js");
   try { theme = new URLSearchParams(location.search).get("theme"); } catch (e) {}
   try { if (theme) localStorage.setItem(key, theme); else theme = localStorage.getItem(key); } catch (e) {}
   if (theme) {
@@ -708,6 +809,34 @@ if (typeof document !== "undefined") (function () {
     closed.forEach(function (d) { d.open = true; });
   });
   window.addEventListener("afterprint", function () { closed.forEach(function (d) { d.open = false; }); });
+
+  // Check yourself (#915): a choice says whether it's right (and if not, why), a number whether it's within its
+  // tolerance; a right answer opens the working.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".quiz-choice") : null;
+    if (!b || b.disabled) return;
+    var quiz = b.closest(".quiz"), right = b.hasAttribute("data-right"), why = b.parentElement.querySelector(".quiz-why");
+    b.classList.add(right ? "right" : "wrong");
+    if (why) why.hidden = false;
+    if (right) {
+      quiz.querySelectorAll(".quiz-choice").forEach(function (c) { c.disabled = true; });
+      quiz.querySelector(".quiz-answer").open = true;
+    }
+  });
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.classList || !form.classList.contains("quiz-number")) return;
+    e.preventDefault();
+    var text = form.querySelector("input").value.trim().replace(/\\u2212/g, "-").replace(/,/g, ".").replace(/\\s/g, "")
+      .replace(/[x×*]10\\^/, "e");
+    var value = text === "" ? NaN : Number(text), answer = Number(form.dataset.answer);
+    var verdict = form.querySelector(".quiz-verdict"), quiz = form.closest(".quiz");
+    if (!isFinite(value)) { verdict.className = "quiz-verdict"; verdict.textContent = "Type a number."; return; }
+    var right = Math.abs(value - answer) <= Number(form.dataset.tolerance) * Math.abs(answer);
+    verdict.className = "quiz-verdict " + (right ? "right" : "wrong");
+    verdict.textContent = right ? "Right." : "Not quite: try again, or open the answer.";
+    if (right) quiz.querySelector(".quiz-answer").open = true;
+  });
   document.addEventListener("DOMContentLoaded", function () {
     symbols();
     reveal();
