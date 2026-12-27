@@ -2,7 +2,7 @@
 //! sections (`butter_sos`, `scipy.signal.butter(..., output="sos")`), filtering by them forward
 //! (`sosfilt`, its state carried) and forward and back (`sosfiltfilt`), a recursive filter with its state
 //! (`lfilter`), the analytic signal's envelope (`hilbert`), the discrete Fourier transform of any length (`dft`,
-//! Bluestein's on the power-of-two one) and its real inverse (`irfft`), the not-a-knot cubic spline
+//! rustfft's, which every spectrum in the crate takes) and its real inverse (`irfft`), the not-a-knot cubic spline
 //! (`CubicSpline`), the kurtosis and NumPy's `interp`.
 //!
 //! The sections take the poles in conjugate pairs, ordered by their real parts rather than as SciPy's `zpk2sos`
@@ -11,8 +11,6 @@
 use std::f64::consts::PI;
 
 use faer::c64;
-
-use crate::rotor_waterfall::fft;
 
 /// A second-order section [b0, b1, b2, 1, a1, a2].
 pub type Section = [f64; 6];
@@ -236,38 +234,17 @@ pub fn lfilter(b: &[f64], a: &[f64], x: &[f64], zi: [f64; 2]) -> (Vec<f64>, [f64
     (y, z[0])
 }
 
-/// The discrete Fourier transform of any length in place (NumPy's `fft`): the power-of-two one directly, any other
-/// length by Bluestein's chirp on it.
+/// The discrete Fourier transform of any length in place (NumPy's `fft`, unnormalized), by rustfft: mixed radix, and
+/// Rader's or Bluestein's for a large prime factor. Its plans are kept a thread, so a record's length planned once.
 pub fn dft(a: &mut [c64]) {
-    let n = a.len();
-    if n.is_power_of_two() || n < 2 {
-        fft(a);
+    if a.len() < 2 {
         return;
     }
-    let m = (2 * n - 1).next_power_of_two();
-    // w_k = e^{-iπk²/n}, k² reduced mod 2n: exact as k grows
-    let chirp: Vec<c64> = (0..n)
-        .map(|k| c64::from_polar(1.0, -PI * ((k * k) % (2 * n)) as f64 / n as f64))
-        .collect();
-    let mut u = vec![c64::new(0.0, 0.0); m];
-    for k in 0..n {
-        u[k] = a[k] * chirp[k];
+    thread_local! {
+        static PLANNER: std::cell::RefCell<rustfft::FftPlanner<f64>> = std::cell::RefCell::new(rustfft::FftPlanner::new());
     }
-    let mut v = vec![c64::new(0.0, 0.0); m];
-    v[0] = chirp[0].conj();
-    for k in 1..n {
-        v[k] = chirp[k].conj();
-        v[m - k] = chirp[k].conj();
-    }
-    fft(&mut u);
-    fft(&mut v);
-    for (x, y) in u.iter_mut().zip(&v) {
-        *x = (*x * y).conj();
-    }
-    fft(&mut u); // the inverse, by conjugating on either side
-    for k in 0..n {
-        a[k] = u[k].conj() / m as f64 * chirp[k];
-    }
+    let plan = PLANNER.with(|p| p.borrow_mut().plan_fft_forward(a.len()));
+    plan.process(a);
 }
 
 /// The inverse transform (NumPy's `ifft`).

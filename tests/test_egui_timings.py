@@ -60,6 +60,17 @@ def test_the_log_is_cut_by_its_marks_and_summarized(tmp_path):
     assert rows[3].startswith("| Rotor stability: full rub | 0 frames")
 
 
+def test_a_run_that_ends_in_the_window_is_timed_until_its_clock_stops():
+    def frame(wall, sim):
+        return {"wall_s": f"{wall}", "interval_ms": "10", "work_ms": "1", "paint_ms": "1", "sim_t": f"{sim}"}
+
+    running = [frame(0.01 * i, 0.01 * i) for i in range(11)]  # 1× for 0.1 s
+    stopped = [frame(0.1 + 0.01 * i, 0.1) for i in range(1, 11)]  # then the run ends: the clock holds
+    row = egui_timings.mac_timings.summarize(running + stopped, 1.0)
+    assert row.endswith("| 1.00× of 1×, ended at 0.1 s |"), row
+    assert egui_timings.mac_timings.summarize(running, 1.0).endswith("| 1.00× of 1× |")
+
+
 compare_timings = importlib.import_module("compare_timings")
 
 PYTHON_REPORT = """## Frame timings

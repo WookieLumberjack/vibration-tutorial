@@ -10,7 +10,7 @@
 //!   (`IntegrationInfo::cpu_usage`: the app's update, egui's tessellation and the OpenGL calls, not the wait on
 //!   the swap) less the app's own update: it's known a frame late, so it's written on the next frame's row.
 //! - `Scenarios` runs a list (`scripts/egui_timing_scenarios.json`): each shows its page, picks its Thing to try and
-//!   its tab, sets its speed, and starts the run; after `SETTLE_S` the counted stretch is marked in the log by
+//!   its tab, sets its speed, and starts the run; after `SETTLE_S` (the first, `FIRST_SETTLE` times as long) the counted stretch is marked in the log by
 //!   rows of kind `input` (the Python's marks, `mac_timings: start <label>` and `end`), and the run stopped after
 //!   it. When the last is done, the window closes.
 //!
@@ -34,6 +34,10 @@ use serde::Deserialize;
 
 /// The second a scenario's run is given to settle before its frames are counted (the Python's `SETTLE_S`).
 pub const SETTLE_S: f64 = 1.0;
+/// The first scenario settles this many times as long: its window is the app's own start too (the first page
+/// built, the fonts, a window going full screen), whose stalls lose a capped frame's time and read as the page's
+/// (#922: Simulation, first in the list, ran at 0.93× full screen and at 1× in a window).
+pub const FIRST_SETTLE: f64 = 3.0;
 
 /// The mark that starts and ends a scenario's counted frames (the Python's `MARK`).
 pub const MARK: &str = "mac_timings: ";
@@ -248,7 +252,12 @@ impl Scenarios {
                 Ask::Close
             }
             Stage::SetUp(i) => {
-                self.stage = Stage::Settle(i, now + self.settle);
+                let settle = if i == 0 {
+                    FIRST_SETTLE * self.settle
+                } else {
+                    self.settle
+                };
+                self.stage = Stage::Settle(i, now + settle);
                 Ask::SetUp(self.list[i].clone())
             }
             Stage::Settle(i, until) if now >= until => {

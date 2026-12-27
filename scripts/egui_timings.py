@@ -9,8 +9,9 @@ for the port (#689 item 14).
 It builds the app (`cargo build --release -p vib-app` in `native/`, unless `--app` names one), and runs it with
 `--timings`: the app opens its window on the real display, runs each scenario in
 `scripts/egui_timing_scenarios.json` (a page, its Thing to try and tab, its speed), and logs every frame to
-<out>/frames.csv (`native/app/src/timing.rs` says what it records). Each scenario gets a second to settle, then
-`--seconds` of frames are counted, marked in the log as `mac_timings.py` marks them. <out>/report.md has a line
+<out>/frames.csv (`native/app/src/timing.rs` says what it records). Each scenario gets a second to settle (the
+first gets three, as its window is the app's start too), then `--seconds` of frames are counted, marked in the
+log as `mac_timings.py` marks them. <out>/report.md has a line
 per scenario, in `mac_timings.py`'s columns: frames per second, the work and paint per frame (median and 95th
 percentile), the work split into stepping the model and drawing the page, how many frames were late, and how
 fast the simulation ran against what was asked.

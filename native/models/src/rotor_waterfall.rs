@@ -16,47 +16,9 @@ const OVERLAP: f64 = 0.5;
 /// The oldest blocks are dropped past this.
 const MAX_BLOCKS: usize = 400;
 
-/// The discrete Fourier transform in place (NumPy's `fft`, unnormalized): radix 2 a power of two long, directly
-/// otherwise (a ring's spectrum, cut short).
+/// The discrete Fourier transform in place (NumPy's `fft`, unnormalized), of any length: `filters::dft`'s.
 pub fn fft(a: &mut [c64]) {
-    let n = a.len();
-    if !n.is_power_of_two() {
-        let x = a.to_vec();
-        for (k, out) in a.iter_mut().enumerate() {
-            // The twiddle's angle reduced to a turn first: exact as k j grows.
-            *out = x
-                .iter()
-                .enumerate()
-                .map(|(j, v)| v * c64::from_polar(1.0, -2.0 * PI * ((k * j) % n) as f64 / n as f64))
-                .sum();
-        }
-        return;
-    }
-    let mut j = 0;
-    for i in 1..n {
-        let mut bit = n >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j |= bit;
-        if i < j {
-            a.swap(i, j);
-        }
-    }
-    let mut len = 2;
-    while len <= n {
-        let step = -2.0 * PI / len as f64;
-        for start in (0..n).step_by(len) {
-            for k in 0..len / 2 {
-                let w = c64::from_polar(1.0, step * k as f64);
-                let (u, v) = (a[start + k], a[start + k + len / 2] * w);
-                a[start + k] = u + v;
-                a[start + k + len / 2] = u - v;
-            }
-        }
-        len <<= 1;
-    }
+    crate::filters::dft(a);
 }
 
 /// NumPy's `hanning(n)`.
