@@ -152,6 +152,21 @@ def test_the_script_exports_every_page(tmp_path):
             assert anchor in ids[name], f"{name} links to its own #{anchor}, which has no such id"
 
 
+def test_a_page_prints_as_its_notes_alone_in_light():
+    """#915 print stylesheet: the navigation hidden, Light's colors whatever the theme, nothing broken inside an
+    equation or a figure, and a link out printed with where it goes."""
+    from vib_tutorial.course import style
+
+    css = notes_export.stylesheet("Light")
+    printed = css.split("@media print {")[1]
+    assert css.index("@media print") > css.index(':root[data-theme="dark"]'), "after the themes, so it wins"
+    light = notes_export.color_roles(style.THEMES["Light"])
+    assert f"--page-background: {light['page-background']}" in printed.split("}")[0]
+    assert ".course, .toc, .pager, .skip" in printed and "display: none" in printed
+    assert ".eq, .fig, figure, table" in printed and "break-inside: avoid" in printed
+    assert 'a[href^="http"]::after { content: " (" attr(href) ")"' in printed
+
+
 KATEX = notes_export.KATEX_DIR
 
 
