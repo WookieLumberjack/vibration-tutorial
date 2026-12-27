@@ -152,7 +152,11 @@ mod tests {
         // #950 A3: declared in themes.json, applied by every drawn stroke and the plots' series
         for theme in crate::data::themes() {
             set_scales(&theme);
-            let (line, marker) = if theme.name == "Projector" { (2.0, 1.4) } else { (1.0, 1.0) };
+            let (line, marker) = if theme.name == "Projector" {
+                (2.0, 1.4)
+            } else {
+                (1.0, 1.0)
+            };
             assert_eq!((line_scale(), marker_scale()), (line, marker), "{}", theme.name);
             assert_eq!(stroke(1.5, Color32::RED).width, 1.5 * line, "{}", theme.name);
         }
