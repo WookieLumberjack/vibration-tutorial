@@ -1,0 +1,1 @@
+- The egui app's Simulation strip follows the motion again with Auto-scale on (it stayed at its at-rest span), and holds its range with Auto-scale off; plots on Fatigue, Virtual modal test, Quarter-car, Signals and Variability that fit their y axis only some frames no longer keep a stale range.

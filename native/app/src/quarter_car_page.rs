@@ -43,7 +43,7 @@ use crate::drawn::free_body_columns;
 use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::plane_free_body;
-use crate::plots::{SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::plots::{self, SteadyRange, dashed, dots, line, named, scrub_diamond, still};
 use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
@@ -619,9 +619,7 @@ impl QuarterCarPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(tv.span.0..=tv.span.1);
-                if let Some((lo, hi)) = y {
-                    p.set_plot_bounds_y(lo..=hi);
-                }
+                plots::y_range(p, y);
                 for m in &tv.marks {
                     p.vline(
                         VLine::new("", *m)
@@ -712,9 +710,7 @@ impl QuarterCarPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(PSD_BAND.0.log10()..=PSD_BAND.1.log10());
-                if top.is_finite() {
-                    p.set_plot_bounds_y((top.log10() - 6.0)..=(top.log10() + 0.5));
-                }
+                plots::y_range(p, top.is_finite().then(|| (top.log10() - 6.0, top.log10() + 0.5)));
                 for m in &pv.modes {
                     p.vline(
                         VLine::new("", m.log10())

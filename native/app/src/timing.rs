@@ -7,7 +7,7 @@
 //!   measuring and checking the run (the rest of `Page::frame`) and the draw (`Page::ui`: its views and the
 //!   shapes egui lays out); the paint; the page's simulated time and the speed it was asked for
 //!   (`Page::sim_clock`). A page that wraps nothing has its whole frame as its step and no measure. The paint is what eframe reports of a frame's CPU time
-//!   (`IntegrationInfo::cpu_usage`: the app's update, egui's tessellation and the OpenGL calls, not the wait on
+//!   (`IntegrationInfo::cpu_usage`: the app's update, egui's tessellation and the wgpu calls, not the wait on
 //!   the swap) less the app's own update: it's known a frame late, so it's written on the next frame's row.
 //! - `Scenarios` runs a list (`scripts/egui_timing_scenarios.json`): each shows its page, picks its Thing to try and
 //!   its tab, sets its speed, and starts the run; after `SETTLE_S` (the first, `FIRST_SETTLE` times as long) the counted stretch is marked in the log by

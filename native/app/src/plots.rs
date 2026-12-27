@@ -991,6 +991,22 @@ pub fn named(response: &egui::Response, name: &str) {
     response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, &name));
 }
 
+/// The y axis: `y` where there's a range, egui_plot's own fit of the data where there isn't. A set range turns
+/// egui_plot's y auto-bounds off in its memory, and nothing turns them back on, so a plot that sets one only some
+/// frames would keep its last range for good (#950 A2: the Simulation strip stayed at its rest span once the
+/// motion grew). Call it after `set_plot_bounds_x`: the x axis stays as that set it.
+pub fn y_range(p: &mut PlotUi, y: Option<(f64, f64)>) {
+    match y {
+        Some((lo, hi)) => p.set_plot_bounds_y(lo..=hi),
+        None => p.set_auto_bounds(egui::Vec2b::new(false, true)),
+    }
+}
+
+/// The y axis held where it was last frame, after `set_plot_bounds_x`.
+pub fn y_frozen(p: &mut PlotUi) {
+    p.set_auto_bounds(egui::Vec2b::new(false, false));
+}
+
 /// One axis following its data's span with `HEADROOM` round it, but moved only when the data passes the range or
 /// shrinks to under `SHRINK` of it: the Python's `plots.SteadyRange` (an axis refitted every frame jitters).
 #[derive(Clone, Copy, Debug, Default)]
@@ -1025,6 +1041,29 @@ impl SteadyRange {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_range_set_some_frames_gives_the_fit_back_the_others() {
+        // (#950 A2) the data small and the range set, then the data a hundred times larger and no range set
+        let mut h = egui_kittest::Harness::new_ui_state(
+            |ui, (big, top): &mut (bool, f64)| {
+                let big = *big;
+                let peak = if big { 100.0 } else { 0.5 };
+                let r = still(ui, "y range", 200.0, "", "").show(ui, move |p| {
+                    p.set_plot_bounds_x(0.0..=1.0);
+                    y_range(p, (!big).then_some((-1.0, 1.0)));
+                    p.line(Line::new("", PlotPoints::from(vec![[0.0, 0.0], [1.0, peak]])));
+                });
+                *top = r.transform.bounds().max()[1];
+            },
+            (false, 0.0),
+        );
+        h.run_steps(2);
+        assert_eq!(h.state().1, 1.0);
+        h.state_mut().0 = true;
+        h.run_steps(2);
+        assert!(h.state().1 >= 100.0, "{}", h.state().1);
+    }
 
     #[test]
     fn the_si_prefix_is_pyqtgraphs() {
