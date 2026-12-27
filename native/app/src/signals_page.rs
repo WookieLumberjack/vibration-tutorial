@@ -1031,7 +1031,13 @@ impl Page for SignalsPage {
             .resizable(true)
             .default_size(430.0)
             .size_range(320.0..=640.0)
-            .show(ui, |ui| self.tabs(ui, &paint, theme));
+            .show(ui, |ui| {
+                // scrolled, so a long caption under a plot can be read (#950 A11)
+                egui::ScrollArea::vertical()
+                    .id_salt("tabs scroll")
+                    .auto_shrink(false)
+                    .show(ui, |ui| self.tabs(ui, &paint, theme));
+            });
         egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
     }
 }
