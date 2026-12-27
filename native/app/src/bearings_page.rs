@@ -38,6 +38,7 @@ use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1117,7 +1118,7 @@ impl Page for BearingsPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("bearings controls")
+        present::left("bearings controls")
             .resizable(true)
             .default_size(255.0)
             .size_range(220.0..=380.0)
@@ -1126,7 +1127,7 @@ impl Page for BearingsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("bearings tabs")
+        present::right("bearings tabs")
             .resizable(true)
             .default_size(420.0)
             .size_range(320.0..=640.0)

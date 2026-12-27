@@ -42,6 +42,7 @@ use crate::fluid_drawn::{FluidDid, FluidPaint, FluidView};
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1159,7 +1160,7 @@ impl Page for FluidPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("fluid controls")
+        present::left("fluid controls")
             .resizable(true)
             .default_size(250.0)
             .size_range(220.0..=380.0)
@@ -1168,7 +1169,7 @@ impl Page for FluidPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("fluid tabs")
+        present::right("fluid tabs")
             .resizable(true)
             .default_size(420.0)
             .size_range(320.0..=640.0)

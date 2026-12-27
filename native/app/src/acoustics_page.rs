@@ -49,6 +49,7 @@ use crate::drawn::free_body_columns;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{dashed, dots, line, named, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1218,7 +1219,7 @@ impl Page for AcousticsPage {
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         self.collect();
         let paint = self.paint(theme);
-        egui::Panel::left("acoustics controls")
+        present::left("acoustics controls")
             .resizable(true)
             .default_size(250.0)
             .size_range(220.0..=400.0)
@@ -1227,7 +1228,7 @@ impl Page for AcousticsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, &paint));
             });
-        egui::Panel::right("acoustics tabs")
+        present::right("acoustics tabs")
             .resizable(true)
             .default_size(460.0)
             .size_range(340.0..=700.0)

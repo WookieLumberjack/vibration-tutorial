@@ -46,6 +46,7 @@ use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::table_drawn::{TableDid, TablePaint, TableView};
 use crate::trials::{Ask, Run, TrialBox};
@@ -1172,7 +1173,7 @@ impl Page for ShockPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("shock controls")
+        present::left("shock controls")
             .resizable(true)
             .default_size(290.0)
             .size_range(230.0..=400.0)
@@ -1181,7 +1182,7 @@ impl Page for ShockPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("shock tabs")
+        present::right("shock tabs")
             .resizable(true)
             .default_size(560.0)
             .size_range(340.0..=700.0)

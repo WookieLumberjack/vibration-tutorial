@@ -46,6 +46,7 @@ use crate::data::ThemeData;
 use crate::look;
 use crate::page::Page;
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sim_drawn::{EnergyPaint, energy_bars, legend, thinned};
 use crate::trials::{Run, TrialBox};
@@ -2187,7 +2188,7 @@ impl Page for SimPage {
         let paint = paint_of(theme);
         self.mass_colors = (0..MAX_DOF).map(|i| paint(&format!("mass.{i}"))).collect();
         self.force_color = paint("force");
-        egui::Panel::left("sim controls")
+        present::left("sim controls")
             .resizable(true)
             .default_size(320.0)
             .size_range(280.0..=420.0)
@@ -2196,7 +2197,7 @@ impl Page for SimPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("sim tabs")
+        present::right("sim tabs")
             .resizable(true)
             .default_size(390.0)
             .size_range(320.0..=640.0)

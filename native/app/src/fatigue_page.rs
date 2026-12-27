@@ -41,6 +41,7 @@ use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -938,7 +939,7 @@ impl Page for FatiguePage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("fatigue controls")
+        present::left("fatigue controls")
             .resizable(true)
             .default_size(230.0)
             .size_range(210.0..=400.0)
@@ -947,7 +948,7 @@ impl Page for FatiguePage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("fatigue tabs")
+        present::right("fatigue tabs")
             .resizable(true)
             .default_size(490.0)
             .size_range(340.0..=700.0)

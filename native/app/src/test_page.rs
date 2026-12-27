@@ -50,6 +50,7 @@ use crate::look::color;
 use crate::matrix_plot::{Matrix, matrix_plot};
 use crate::page::Page;
 use crate::plots::{SteadyRange, dashed, dots, line, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1557,7 +1558,7 @@ impl Page for ModalTestPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("modal test controls")
+        present::left("modal test controls")
             .resizable(true)
             .default_size(290.0)
             .size_range(230.0..=400.0)
@@ -1566,7 +1567,7 @@ impl Page for ModalTestPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("modal test tabs")
+        present::right("modal test tabs")
             .resizable(true)
             .default_size(470.0)
             .size_range(340.0..=680.0)

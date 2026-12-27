@@ -45,6 +45,7 @@ use crate::drawn::{BodyView, Did, Paint, free_body};
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, dots, line, pieces, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1314,7 +1315,7 @@ impl Page for DuffingPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("duffing controls")
+        present::left("duffing controls")
             .resizable(true)
             .default_size(280.0)
             .size_range(220.0..=380.0)
@@ -1323,7 +1324,7 @@ impl Page for DuffingPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("duffing tabs")
+        present::right("duffing tabs")
             .resizable(true)
             .default_size(440.0)
             .size_range(320.0..=640.0)

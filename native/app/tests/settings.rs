@@ -57,6 +57,20 @@ fn the_theme_the_pages_seen_and_the_problems_solved_carry_to_the_next_run() {
 }
 
 #[test]
+fn the_size_carries_to_the_next_run() {
+    let path = folder("size").join(FILE);
+    let mut h = harness(Settings::at(path.clone()));
+    assert_eq!(read(&path).size, None, "100 % isn't written");
+    h.ctx.set_zoom_factor(1.5); // as the Size box or Ctrl+= sets it
+    h.run();
+    assert_eq!(read(&path).size, Some(150));
+    drop(h);
+    let h = harness(Settings::at(path.clone()));
+    assert_eq!(h.state().size(), 1.5);
+    assert_eq!(h.ctx.zoom_factor(), 1.5, "the next run opens at the size left");
+}
+
+#[test]
 fn a_file_that_cant_be_read_is_put_aside_not_written_over() {
     let dir = folder("bad");
     let path = dir.join(FILE);

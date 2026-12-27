@@ -56,6 +56,7 @@ use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{dots, line, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -2641,7 +2642,7 @@ impl Page for MeasurementsPage {
             self.hear();
             ui.ctx().request_repaint(); // the swept fit's steps as they come
         }
-        egui::Panel::left("measure controls")
+        present::left("measure controls")
             .resizable(true)
             .default_size(300.0)
             .size_range(230.0..=400.0)
@@ -2650,7 +2651,7 @@ impl Page for MeasurementsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("measure tabs")
+        present::right("measure tabs")
             .resizable(true)
             .default_size(470.0)
             .size_range(380.0..=720.0)
