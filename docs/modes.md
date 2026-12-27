@@ -129,7 +129,7 @@ chain without its last mass*).
   mode, with a damper on the roof sized from mode 1's *modal mass* there
   (1/φ<sub>roof</sub>², φ mass-normalized).
 
-Edit the absorber's k and c to see what mistuning does. The *Theory* tab derives the
+Edit the absorber's k and c to see what mistuning does. The notes (F1) derive the
 antiresonance, the fixed points and Den Hartog's tuning.
 
 ![Tuned mass damper: driven at the old resonance, the primary m1 moves under a third as much as the absorber; its FRF has two low peaks where it had one tall one (dashed)](images/tuned_mass_damper.png)
@@ -257,7 +257,7 @@ plots (row: response, column: force), on shared axes so their sizes compare dire
   reading, y = Gf with G the chain's sampled impulse response: plainly (the noise blows it up),
   by truncated SVD, or by Tikhonov's α, set from the L-curve's corner or the noise. Below, the
   L-curve and the Picard plot (G's singular values and the data's coefficients).
-- **Theory**: reciprocity, modal constants, why antiresonances appear (and how many), truncation,
+- **The notes**: reciprocity, modal constants, why antiresonances appear (and how many), truncation,
   and identifying a force.
 
 ![FRF matrix page: mode 4 left out of the sum; the end-to-end term H14 misses above 5 Hz](images/frf_matrix.png)

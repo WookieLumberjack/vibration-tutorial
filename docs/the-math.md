@@ -2,7 +2,7 @@
 
 # The math, briefly
 
-The *Theory* tab in the app explains this in more depth; this is the outline.
+The Simulation page's notes (F1) explain this in more depth; this is the outline.
 
 **Model.** Newton's second law for each mass gives
 

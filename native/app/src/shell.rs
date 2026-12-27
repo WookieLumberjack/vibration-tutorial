@@ -67,6 +67,10 @@ const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it o
 /// The app's version, the release's (native/Cargo.toml's workspace version, pyproject.toml's too).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// What the Python app's About box said under its keys (#950 A9): the Keys window says it under the version.
+pub const DISCLAIMER: &str = "For educational use only, with no warranty: its results aren't guaranteed to be \
+     technically correct (the README's disclaimer). Released under the MIT License (LICENSE, in the download).";
+
 /// How long a plot's "Saved …" note shows in the run bar (s).
 const SAVED_SECONDS: f64 = 8.0;
 
@@ -1251,6 +1255,7 @@ impl Shell {
             });
             ui.separator();
             ui.weak(format!("Vibration tutorial {}", VERSION));
+            ui.weak(DISCLAIMER);
         });
         self.show_keys = open;
     }

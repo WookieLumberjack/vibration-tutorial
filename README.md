@@ -1,9 +1,10 @@
 # Vibration Tutorial
 
-An interactive, real-time teaching tool for multi-degree-of-freedom mechanical vibration.
-It simulates a chain of lumped masses connected by springs and dampers, animates the
-motion, and shows the modal-analysis solution for reference, all updating live while
-you change parameters.
+An interactive course in mechanical vibration, in 39 pages: on each, a system runs live on screen (a mass on a
+spring, a chain of them, a rotor, a car on a road, a bracket shaken to fatigue), and you change its masses, springs,
+dampers and forcing as it moves. Its forces are drawn on it, and its plots (frequency responses, spectra, modes)
+build up from the run. Each page has notes that open in your browser, Things to try, and practice problems with new
+numbers each time.
 
 > **Disclaimer:** This entire project was created with [Claude Code](https://claude.com/claude-code).
 > It is for educational use only, with no warranty, and its results are not guaranteed to be
@@ -27,61 +28,42 @@ for teaching, not design.
 
 ## Quick start
 
-Standalone builds for Windows, macOS (Apple Silicon) and Linux, which need no Python
-install, are on the [Releases](https://github.com/WookieLumberjack/vibration-tutorial/releases)
-page. They aren't code-signed, so the system warns the first time you open one:
+Builds for Windows, macOS (Apple Silicon) and Linux are on the
+[Releases](https://github.com/WookieLumberjack/vibration-tutorial/releases) page: unpack one and run it, with nothing
+else to install. Keep the `notes` folder beside the app: the notes open from it in your browser (F1). The builds
+aren't code-signed, so the system warns the first time you open one:
 
-- **Windows:** unzip and run `vib-tutorial\vib-tutorial.exe`. If SmartScreen says "Windows
-  protected your PC", click **More info → Run anyway**.
-- **macOS:** unzip to get **Vibration Tutorial.app**. If macOS says the app "is damaged" or
-  "can't be opened", run `xattr -dr com.apple.quarantine "Vibration Tutorial.app"` in
-  Terminal once, then open it.
-- **Linux:** unpack the `.tar.gz` and run `vib-tutorial/vib-tutorial` (needs an X11 or
-  Wayland desktop).
+- **Windows:** unzip and run `vib-tutorial\vib-tutorial-egui.exe`. If SmartScreen says "Windows protected your PC",
+  click **More info → Run anyway**.
+- **macOS:** unzip to get **Vibration Tutorial.app**. If macOS says the app "is damaged" or "can't be opened", run
+  `xattr -dr com.apple.quarantine "Vibration Tutorial.app"` in Terminal once, then open it.
+- **Linux:** unpack the `.tar.gz` and run `vib-tutorial/vib-tutorial-egui` (needs an X11 or Wayland desktop, and
+  `libxkbcommon-x11-0` on X11).
 
-To run from source instead, you need [uv](https://docs.astral.sh/uv/) and a
-[Rust toolchain](https://rustup.rs/) (uv builds the app's Rust kernels, in `native/`, on
-the first sync).
+[The window](docs/the-window.md) describes the run bar, the notes, Practice, the themes and presenting.
+
+### From source
+
+The app is written in Rust, with an [egui](https://www.egui.rs/) interface, in `native/`. To build it you need the
+[Rust toolchain](https://rustup.rs/) (on macOS, also Xcode's command-line tools: `xcode-select --install`; on Linux,
+the usual desktop libraries). The notes and the course's content are exported by the Python package, which needs
+[uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv sync               # create .venv and install dependencies
-uv run vib-tutorial   # launch the app (or: uv run python -m vib_tutorial)
-uv run pytest         # run the tests
-uv run ruff check     # lint (and `uv run ruff format` to format)
-uv run mypy           # type-check
-uvx pre-commit install  # run ruff and mypy before each commit
+uv run python scripts/export_notes.py notes            # the notes, once (from the repository's root)
+cd native && VIB_NOTES=../notes cargo run --release -p vib-app   # build and launch it (the first build takes a few minutes)
 ```
-
-### The Rust app, being ported
-
-The app is being ported to Rust, with an [egui](https://www.egui.rs/) interface
-([#689](https://github.com/WookieLumberjack/vibration-tutorial/issues/689) tracks it, page by page).
-Only the Single oscillator is ported so far; the other pages say "Not ported yet". There's no
-release build yet, so run it from source: it needs only the [Rust toolchain](https://rustup.rs/)
-(on macOS, also Xcode's command-line tools: `xcode-select --install`).
 
 ```bash
 cd native
-cargo run --release -p vib-app   # build and launch it (the first build takes a few minutes)
-cargo test -p vib-app            # its tests, run headless
-cargo test -p vib-app --test main isolation_page::   # one page's
+cargo test -p vib-app                                  # the app's tests, run headless
+cargo test -p vib-app --test main isolation_page::     # one page's
+cargo test -p vib-models                               # the models', against the Python's goldens
+uv run pytest -m "not gui and not slow"                # the course's content, its notes' numbers and problems
 ```
 
-Each crate's tests are one program, `tests/main.rs`, with a module for each file in `tests/`: add a new
-file's `mod` there.
-
-Its Notes button (F1) opens the page's notes in the browser, from a folder you export once:
-
-```bash
-uv run python scripts/export_notes.py notes     # from the repository's root
-cd native && VIB_NOTES=../notes cargo run --release -p vib-app
-```
-
-The app serves the notes to your browser from this computer only (127.0.0.1), so each goal's *Try it* and
-*Practice it* in them sets the page up in the app.
-
-On Linux it needs the usual desktop libraries (X11 or Wayland, `libxkbcommon`). The
-[code layout](docs/code-layout.md) describes the crates.
+[Contributing](CONTRIBUTING.md) has the checks a pull request passes, and the [code layout](docs/code-layout.md)
+describes the crates and the Python package.
 
 ## Contents
 
@@ -161,7 +143,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 
 **Reference**
 
-- [The window](docs/the-window.md): the panes, the tabs, the Theory and Practice windows, and the themes
+- [The window](docs/the-window.md): the run bar, the course list, the notes, Practice, the themes and presenting
 - [The math, briefly](docs/the-math.md): the equations behind the Simulation page
 - [Code layout](docs/code-layout.md): the modules, the Rust kernels, and scripting the core
 - [The page standard](docs/page-standard.md): what every page meets (live body, free-body diagram, discovery first, the view-model template), and why

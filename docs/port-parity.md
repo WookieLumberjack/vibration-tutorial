@@ -4,7 +4,7 @@ What each ported page of the egui app (`native/app/`, #689 item 14) has of the P
 control, tab, plot, key and button, each marked as one of these:
 
 - **ported**: it's there and shows the same;
-- **gap**: it's missing or shows differently, to be fixed;
+- **gap**: it's missing or shows differently, to be fixed (none is left: v0.4.0 marked every row ported or dropped);
 - **dropped**: left out on purpose, for the reason given.
 
 A page's port PR adds its table. A PR that closes a gap marks its row in the same commit.
@@ -38,7 +38,7 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | Theory, F1 (the page's Theory tab) | Notes, F1: the page's notes in the browser | dropped: the notes are exported HTML, read in the browser (step 1) |
 | Theory window, Ctrl+F1; Ctrl+F; Alt+← / →; Ctrl+= / − / 0 | the browser's own search, history and zoom | dropped: the notes are in the browser |
 | Size box (scales the window, after a restart) | Size (egui's zoom factor, at once; Ctrl+= / − / 0 step it), kept between runs (#950 A3) | ported |
-| About | none | gap |
+| About: the version, the keys, the disclaimer and the license | Keys: the keys, then the version, the disclaimer and the license (`shell::DISCLAIMER`, #950 A9); LICENSE in each download | ported, in the Keys window |
 | Run bar: Start/Pause/Resume, Reset, Speed, the clock | the same; Speed and the clock on the page | ported |
 | Run bar: what Start runs, where a page says ("Build H") | the same (`Page::motion_label`) | ported |
 | The chain the pages follow: a trial on one replaces it on all, Defaults puts back the one they opened with | the same: the shell keeps it, hands it to a page that follows it as it shows and takes back the one it leaves (`Page::chain`) | ported |
@@ -46,10 +46,10 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | A plot's right-click menu: Copy data as CSV, Save data as CSV…, Save image as PNG…, Show all, Hold these curves, Clear held curves; none on an editing canvas | the same but Show all (no plot can be zoomed or panned); the files go to Downloads (the home folder without one), with no dialog, named after the plot, and the run bar says where (`plots.rs`, #950 A4); none on the Frame builder's canvas | ported |
 | Hovering a curve reads its value | none | not ported (optional in #950 A4) |
 | F5 Present (its three levels), Show panes | the same, the course list folded too; for the session only (#689 decision 7), not kept (`present.rs`, #950 A3) | ported |
-| F6 pointer, F7 ink, Esc | none | gap: after v0.4.0 (#950 B7) |
+| F6 pointer, F7 ink, Esc | none | dropped from v0.4.0: they follow after it (#950 decision 1, B7) |
 | Alt+PgDown / PgUp (next and previous Thing to try) | the same | ported |
 | Keys (the list of keys) | Keys | ported |
-| Ctrl+Z / Ctrl+Shift+Z (builders only) | none | not yet: no builder is ported |
+| Ctrl+Z / Ctrl+Shift+Z (builders only) | the same, on the Frame and Rotor builders (Ctrl+Y redoes too) | ported |
 
 ## Single oscillator (`sdof_page`)
 
@@ -91,7 +91,7 @@ below except those marked.
 | An empty plot over 0 to 1; a flat series ±0.5 about it | the same | ported |
 | pyqtgraph's ticks: the major step from the axis' length, minor labels only while they fit, none sticking out past an end; each decade's 1, 2, 5 on log axes; the lag's 0, 45, 90, 135, 180 | the same (`plots.rs`'s `tick_spacing`, from Rotor stability's PR) | ported |
 | The grid: three levels of line at the Python's alpha 0.15, the finer ones fainter | the same (`grid_mark`) | ported |
-| Legends in the order added, moved off the data, every law listed even when empty | the same, in egui's four corners: the Python also has the middle of each edge, and above the plot where every spot covers data (the Energy tab's) | ported; above the plot, a gap egui_plot can't close |
+| Legends in the order added, moved off the data, every law listed even when empty | the same, in egui's four corners: the Python also has the middle of each edge, and above the plot where every spot covers data (the Energy tab's) | ported; above the plot dropped: egui_plot can't place a legend outside the plot |
 | A plot's screen-reader name, "⟨y⟩ against ⟨x⟩" | the same | ported |
 | The scrub: a line with a diamond on both time plots | the same | ported |
 | Poles: red dots 14 px across, draggable | the same | ported |

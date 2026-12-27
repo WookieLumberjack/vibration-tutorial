@@ -36,7 +36,7 @@ page's; the page builds on Random vibration's run, with a force you choose in pl
   blocks already in, without measuring again.
 - **Things to try**: a force at a node, noise against H1 and H2, a short block, the exponential window's damping,
   burst random, friction's linearity check, two accelerometers, and one damper at the base, whose modes are complex.
-- **Theory**: sampling and aliasing, the DFT and leakage, windows, averaging, H1 against H2, coherence, the
+- **The notes**: sampling and aliasing, the DFT and leakage, windows, averaging, H1 against H2, coherence, the
   excitation types, fitting the modes, complex modes (MPC, MPD, real against complex fits), and what friction does
   to a measured FRF.
 
