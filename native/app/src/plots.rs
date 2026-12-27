@@ -173,6 +173,14 @@ impl<'a> Still<'a> {
         let last = PlotMemory::load(&ctx, id).map(|m| *m.bounds());
         let range = |axis: usize| last.map(|b| [b.min()[axis], b.max()[axis]]);
         let mut plot = self.plot;
+        // room for a legend that covered data in every corner (`best_corner`): a margin above and below, so a
+        // top corner sits clear of it (#950 A11), kept while the plot shows the same series
+        let room_id = id.with("legend room");
+        if self.legend
+            && let Some((room, _)) = ctx.data(|d| d.get_temp::<(f32, Vec<String>)>(room_id))
+        {
+            plot = plot.set_margin_fraction(Vec2::new(0.05, room));
+        }
         // pyqtgraph's range where the data give none: 0 to 1 with nothing drawn, ±0.5 about a flat series
         match ctx.data(|d| d.get_temp::<Extent>(id.with("extent"))) {
             Some(Extent::Empty) => {
@@ -391,8 +399,27 @@ impl<'a> Still<'a> {
             }
             ctx.data_mut(|d| d.insert_temp(entries_id, entries));
             let was = ctx.data(|d| d.get_temp::<usize>(corner_id)).unwrap_or(first);
-            let now = best_corner(&cells, *t.frame(), size, was);
+            let (now, least) = best_corner(&cells, *t.frame(), size, was);
             ctx.data_mut(|d| d.insert_temp(corner_id, now));
+            let names: Vec<String> = kept
+                .iter()
+                .filter(|k| !k.name.is_empty())
+                .map(|k| k.name.clone())
+                .collect();
+            let room_id = id.with("legend room");
+            let had = ctx.data(|d| d.get_temp::<(f32, Vec<String>)>(room_id));
+            match had {
+                Some((_, was_names)) if was_names != names => {
+                    ctx.data_mut(|d| d.remove_temp::<(f32, Vec<String>)>(room_id));
+                }
+                // only where the room clears it: a legend taller than that would just squash the data
+                None if least > KEEP && t.frame().height() > 0.0 && size.y / t.frame().height() + 0.05 <= MAX_ROOM => {
+                    let room = size.y / t.frame().height() + 0.05;
+                    ctx.data_mut(|d| d.insert_temp(room_id, (room, names)));
+                    ctx.request_repaint();
+                }
+                _ => {}
+            }
         }
         response
     }
@@ -836,6 +863,7 @@ const CORNERS: [Corner; 4] = [
 ];
 const CELL: f32 = 4.0; // px a side
 const KEEP: usize = 2; // cells a legend may cover before it looks for a better corner
+const MAX_ROOM: f32 = 0.4; // the most of a plot's height a legend's room takes, either side
 
 /// The 4 px cells the series cover on screen inside `frame` (where a legend can go): their points, and the lines
 /// between a line's points, clipped to it. A plot whose bounds just jumped draws its data far outside for a frame:
@@ -895,8 +923,8 @@ fn clipped(a: Pos2, b: Pos2, rect: &Rect) -> Option<(Pos2, Pos2)> {
 }
 
 /// The legend's corner: `was` while it covers at most `KEEP` cells, else the one covering fewest (ties: `was`,
-/// then the corners' order).
-fn best_corner(cells: &std::collections::HashSet<(i32, i32)>, frame: Rect, size: Vec2, was: usize) -> usize {
+/// then the corners' order); and the fewest cells a corner covers.
+fn best_corner(cells: &std::collections::HashSet<(i32, i32)>, frame: Rect, size: Vec2, was: usize) -> (usize, usize) {
     let margin = 6.0;
     let place = |i: usize| -> Rect {
         let x = if i.is_multiple_of(2) {
@@ -923,15 +951,11 @@ fn best_corner(cells: &std::collections::HashSet<(i32, i32)>, frame: Rect, size:
             .count()
     };
     let counts: Vec<usize> = (0..4).map(|i| count(place(i))).collect();
-    if counts[was] <= KEEP {
-        return was;
-    }
     let least = *counts.iter().min().unwrap();
-    if counts[was] == least {
-        was
-    } else {
-        counts.iter().position(|&c| c == least).unwrap()
+    if counts[was] <= KEEP || counts[was] == least {
+        return (was, least);
     }
+    (counts.iter().position(|&c| c == least).unwrap(), least)
 }
 
 /// A curve's stretches between NaNs, each a line of its own (egui_plot joins across a gap).
@@ -1492,9 +1516,9 @@ mod tests {
             &frame,
             std::iter::once((vec![Pos2::new(250.0, 20.0), Pos2::new(395.0, 20.0)], true)),
         );
-        assert_eq!(best_corner(&top_right, frame, size, 0), 1);
+        assert_eq!(best_corner(&top_right, frame, size, 0).0, 1);
         // nothing under the corner it's in: it stays
-        assert_eq!(best_corner(&top_right, frame, size, 3), 3);
+        assert_eq!(best_corner(&top_right, frame, size, 3).0, 3);
     }
 
     #[test]

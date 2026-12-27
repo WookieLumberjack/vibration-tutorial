@@ -647,13 +647,13 @@ impl StatePage {
                 ui.set_width(side);
                 ui.vertical_centered(|ui| {
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(side, title_h), egui::Sense::hover());
-                    ui.painter().text(
-                        rect.center(),
-                        Align2::CENTER_CENTER,
-                        title,
-                        egui::FontId::proportional(crate::look::TEXT_PX + 2.0),
-                        ui.visuals().text_color(),
-                    );
+                    // shrunk to its plane's width and kept on it (#950 A11: side by side, the titles ran together)
+                    let painter = ui.painter_at(rect);
+                    let full = egui::FontId::proportional(crate::look::TEXT_PX + 2.0);
+                    let color = ui.visuals().text_color();
+                    let w = painter.layout_no_wrap(title.to_string(), full.clone(), color).size().x;
+                    let font = egui::FontId::proportional(full.size * ((side - 4.0) / w).clamp(0.6, 1.0));
+                    painter.text(rect.center(), Align2::CENTER_CENTER, title, font, color);
                     let s = span * 1.02;
                     still(ui, id, side - title_h, axes.0, axes.1)
                         .x_unprefixed()
@@ -1327,7 +1327,13 @@ impl Page for StatePage {
             .resizable(true)
             .default_size(460.0)
             .size_range(320.0..=640.0)
-            .show(ui, |ui| self.tabs(ui, &paint));
+            .show(ui, |ui| {
+                // scrolled, so a long caption under a plot can be read (#950 A11)
+                egui::ScrollArea::vertical()
+                    .id_salt("tabs scroll")
+                    .auto_shrink(false)
+                    .show(ui, |ui| self.tabs(ui, &paint));
+            });
         egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
     }
 }
