@@ -18,7 +18,9 @@ LEFT_BEHIND = re.compile(r'src="(?:eq|fig):|href="(?:page|trial|practice):')
 def test_a_page_exports_with_its_equations_figures_and_links(tmp_path):
     written = notes_export.export(tmp_path, "Light", ["glossary", "isolation_page"])
     assert [p.name for p in written] == ["index.html", "glossary.html", "isolation_page.html"]
-    assert (tmp_path / "fonts" / "STIXTwoText-Regular.otf").exists()
+    fonts = {p.name for p in (tmp_path / "fonts").iterdir()}
+    assert "STIXTwoText-Regular.woff2" in fonts and "OFL-IBMPlexSans.txt" in fonts and "OFL.txt" in fonts
+    assert not any(name.endswith(".otf") for name in fonts), "the web fonts, not the app's"
     assert (tmp_path / "katex" / "katex.min.js").exists() and (tmp_path / "katex" / "LICENSE").exists()
     page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
     assert not LEFT_BEHIND.search(page)  # nothing only the app can show or follow
@@ -291,6 +293,21 @@ def test_each_page_ends_with_its_own_questions_to_check_yourself(tmp_path):
         assert f'data-answer="{float(q.answer)!r}" data-tolerance="{q.tolerance!r}"' in block
     script = (tmp_path / "notes.js").read_text(encoding="utf-8")
     assert '"quiz-number"' in script and 'closest(".quiz-choice")' in script
+
+
+def test_the_web_fonts_are_the_apps_fonts_as_released_woff2():
+    """#915: the notes' fonts are the app's (`fonts/*.otf`), each as its project's own WOFF2 file, with the licenses
+    beside them; every one is @font-face'd in the stylesheet."""
+    web = notes_export.WEBFONTS
+    app = notes_export.WEBFONTS.parent / "fonts"
+    woff2 = sorted(p.stem for p in web.glob("*.woff2"))
+    assert woff2 == sorted(p.stem for p in app.glob("*.otf"))
+    assert all((web / f"{stem}.woff2").read_bytes()[:4] == b"wOF2" for stem in woff2)
+    for license in ("OFL.txt", "OFL-IBMPlexSans.txt"):
+        assert (web / license).read_text(encoding="utf-8") == (app / license).read_text(encoding="utf-8")
+    css = notes_export.stylesheet()
+    assert all(f"url('fonts/{stem}.woff2') format('woff2')" in css for stem in woff2)
+    assert ".otf" not in css
 
 
 KATEX = notes_export.KATEX_DIR

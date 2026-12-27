@@ -19,7 +19,10 @@ glossary to `glossary.html` and the contents to `index.html`, with the bundled f
   trial set up or its problem in Practice. `notes.js` marks a served page (`<html class="served">`); anywhere else
   (a file, no JavaScript) there's no app to answer, so the goals' pair stays hidden and a recap's problem reads as
   its title (`app_links`);
-- inline math keeps its STIX Two Text and the text its IBM Plex Sans, from the bundled fonts.
+- inline math keeps its STIX Two Text and the text its IBM Plex Sans: the same fonts as the app's, as the
+  projects' own unmodified WOFF2 release files (`WEBFONTS`, its README: about half the size of the `.otf`s, and a
+  subset would be an OFL Modified Version, barred from Plex's Reserved Font Name), copied to `<out>/fonts` with
+  their licenses.
 
 Every page shares `notes.css` (`stylesheet`: the fonts, the page's look, and each of `style.THEMES`' colors as CSS
 variables) and `notes.js` (`SCRIPT`), which picks the theme before the page paints: `?theme=<name>` (the egui app
@@ -86,7 +89,7 @@ from ..core.practice import Prediction
 from . import figures, links, maths, notation, style
 from .notes_pages import GLOSSARY, page_html
 
-FONTS = Path(__file__).resolve().parent.parent / "fonts"
+WEBFONTS = Path(__file__).resolve().parent.parent / "webfonts"
 TEXT_PX = 16  # the text's size in a browser; the equations are typeset to match it
 EQ_IMG = re.compile(r'<img src="eq:([0-9a-f]+)"(?: alt="([^"]*)")?[^>]*>')
 FIG_IMG = re.compile(r'<img src="fig:([^"]+)"[^>]*>')
@@ -112,13 +115,13 @@ def file_name(name: str) -> str:
 
 def _font_faces() -> str:
     faces = []
-    for path in sorted(FONTS.glob("*.otf")):
+    for path in sorted(WEBFONTS.glob("*.woff2")):
         family = "STIX Two Text" if path.name.startswith("STIX") else "IBM Plex Sans"
         stem = path.stem.split("-", 1)[1]
         weight = "bold" if "Bold" in stem else "normal"
         slant = "italic" if "Italic" in stem else "normal"
         faces.append(
-            f"@font-face {{ font-family: '{family}'; src: url('fonts/{path.name}'); "
+            f"@font-face {{ font-family: '{family}'; src: url('fonts/{path.name}') format('woff2'); "
             f"font-weight: {weight}; font-style: {slant}; }}"
         )
     return "\n".join(faces)
@@ -969,7 +972,7 @@ def export(out: Path, theme: str = "Light", pages: Sequence[str] | None = None, 
     if theme not in style.THEMES:
         raise ValueError(f"the theme is one of {sorted(style.THEMES)}, not {theme!r}")
     out.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(FONTS, out / "fonts", dirs_exist_ok=True)
+    shutil.copytree(WEBFONTS, out / "fonts", dirs_exist_ok=True, ignore=shutil.ignore_patterns("README.md"))
     if equations == "katex":
         shutil.copytree(KATEX_DIR, out / "katex", dirs_exist_ok=True)  # its script, stylesheet, fonts and license
     (out / "notes.css").write_text(stylesheet(theme), encoding="utf-8")
