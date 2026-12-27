@@ -721,51 +721,6 @@ PAGE_TITLES = {
 }
 
 
-# Where each page's class lives: its module in gui/ and the class, by the page's attribute in COURSE (the
-# Simulation page is built with the main window). A page's module is imported when the page is first built, or when
-# its notes or problems are wanted without building it.
-PAGE_CLASSES = {
-    "sdof_page": "sdof.SdofPage",
-    "pendulum_page": "pendulum.PendulumPage",
-    "isolation_page": "isolation.IsolationPage",
-    "forcing_page": "forcing.ForcingPage",
-    "deriving_page": "deriving.DerivingPage",
-    "bases_page": "bases.BasesPage",
-    "state_page": "state_space.StateSpacePage",
-    "rigid_body_page": "rigid_body.RigidBodyPage",
-    "frf_page": "frf_matrix.FrfMatrixPage",
-    "mounts_page": "rigid_mounts.MountsPage",
-    "coupling_page": "modal_coupling.ModalCouplingPage",
-    "cms_page": "substructuring.SubstructuringPage",
-    "integration_page": "integration.IntegrationPage",
-    "continuum_page": "continuum.ContinuumPage",
-    "frame_page": "frame_builder.FramePage",
-    "signals_page": "signals.SignalsPage",
-    "random_page": "random_vibration.RandomVibrationPage",
-    "gyroscope_page": "gyroscope.GyroscopePage",
-    "torsional_page": "torsional.TorsionalPage",
-    "rotor_page": "jeffcott.JeffcottPage",
-    "stability_page": "stability.StabilityPage",
-    "bearings_page": "bearings.BearingsPage",
-    "rotor_builder_page": "rotor_builder.RotorBuilderPage",
-    "diagnostics_page": "diagnostics.DiagnosticsPage",
-    "test_page": "modal_test.ModalTestPage",
-    "oma_page": "oma.OmaPage",
-    "rotor_measurements_page": "rotor_measurements.RotorMeasurementsPage",
-    "updating_page": "model_updating.ModelUpdatingPage",
-    "planning_page": "test_planning.TestPlanningPage",
-    "variability_page": "variability.VariabilityPage",
-    "shock_page": "shock.ShockPage",
-    "quarter_car_page": "quarter_car.QuarterCarPage",
-    "fatigue_page": "fatigue.FatiguePage",
-    "acoustics_page": "vibroacoustics.VibroAcousticsPage",
-    "duffing_page": "duffing.DuffingPage",
-    "fluid_page": "fluid_structure.FluidStructurePage",
-    "self_excited_page": "self_excited.SelfExcitedPage",
-    "active_control_page": "active_control.ActiveControlPage",
-}
-
-
 # A page keeps its notes (`NOTES_HTML`) in a Qt-free module, named here, so they gather
 # and export without Qt (`notes_pages.page_html`; `tests/test_readiness.py`).
 NOTES_MODULES = {
@@ -849,12 +804,5 @@ def builds_on(attr: str) -> tuple[str, ...]:
 
 
 def page_module(attr: str):
-    """The module of page `attr` (imported now if it isn't yet: it imports Qt); the Simulation page's too, which the
-    main window builds itself."""
-    module = "simulation_page" if attr == "sim_page" else PAGE_CLASSES[attr].split(".")[0]
-    return importlib.import_module(f"vib_tutorial.gui.{module}")
-
-
-def page_class(attr: str) -> type:
-    """The class of page `attr`, its module imported."""
-    return getattr(page_module(attr), PAGE_CLASSES[attr].split(".")[1])
+    """The Qt-free module of page `attr` (`NOTES_MODULES`): its state, `TRIALS`, `PROBLEMS` and `NOTES_HTML`."""
+    return importlib.import_module(f"vib_tutorial.course.{NOTES_MODULES[attr]}")

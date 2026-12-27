@@ -23,7 +23,7 @@ dampers take out over each step is exact, zᵀWz with W from Van Loan's exponent
 (`simulator.quadratic_integrals`). It's a `stepping.Stepper`; what a live change keeps is the page's
 (`view_models/live_bases.py`).
 
-Working on it: Qt-free (`tests/test_qt_free.py`); `tests/test_bases.py` checks the matrices, the invariance of
+Working on it: `tests/test_bases.py` checks the matrices, the invariance of
 the frequencies, the modes' orthogonality, Rayleigh's bounds and the stepper against the closed form.
 """
 

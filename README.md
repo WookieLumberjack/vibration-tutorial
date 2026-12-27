@@ -59,7 +59,7 @@ cd native
 cargo test -p vib-app                                  # the app's tests, run headless
 cargo test -p vib-app --test main isolation_page::     # one page's
 cargo test -p vib-models                               # the models', against the Python's goldens
-uv run pytest -m "not gui and not slow"                # the course's content, its notes' numbers and problems
+uv run pytest -m "not slow"                            # the course's content, its notes' numbers and problems
 ```
 
 [Contributing](CONTRIBUTING.md) has the checks a pull request passes, and the [code layout](docs/code-layout.md)

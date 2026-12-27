@@ -1,4 +1,4 @@
-//! Forcing an oscillator, ported: run headless, as `tests/test_forcing_page.py` runs the Python page. Its controls
+//! Forcing an oscillator: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; a pluck and a grip are dragged with the pointer on the
 //! drawn mass; a hit, a push let go, a pulse landing on the spectrum, a wave's harmonics, the convolution, the
 //! predictions after play, Defaults and a practice setup are driven through the page.

@@ -1,5 +1,4 @@
-"""Shock and earthquakes' course content (#478 Phase 5): its Things to try, practice problems, tips and notes, without
-Qt (`tests/test_qt_free.py`).
+"""Shock and earthquakes' course content (#478 Phase 5): its Things to try, practice problems, tips and notes.
 
 Each trial is a `view_models/shock.ShockState`: a shot fired on the table at once. The pulses' trials leave the
 building and the pulse's duration to the page's (the Simulation chain); the earthquakes' stand a five-story

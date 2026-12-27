@@ -1,4 +1,4 @@
-//! Coordinates & bases, ported: run headless, as `tests/test_bases_page.py` runs the Python page. Its controls are
+//! Coordinates & bases: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; plucks and grips are dragged with the pointer on the drawn
 //! masses; the arrows, the rail, Defaults and a practice setup are driven through the page.
 

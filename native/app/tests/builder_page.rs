@@ -1,4 +1,4 @@
-//! Rotor builder, ported: run headless, as `tests/test_rotor_builder.py` runs the Python page. Its controls are found
+//! Rotor builder: run headless. Its controls are found
 //! through AccessKit, as a screen reader finds them; a trial, a part built and dragged, the Hand's push and tap, a
 //! change as it runs, Undo and Redo, the sweeps on the worker, a rotor that can't be worked out and a practice setup
 //! are driven through the page itself.

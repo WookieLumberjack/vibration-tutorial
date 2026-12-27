@@ -19,8 +19,7 @@ The page runs a `live_rigid_body.LiveRigidBody` built from it, and each panel ha
 - `kick_impulse(axis, size)`, `drag_kick(...)`, `GRIPS`, `side_dragged`: how the Kick button, a drag on the body
   and the grips act.
 
-Working on it: Qt-free (the package's docstring). `tests/test_rigid_body_page.py` checks the panels through the
-page, `tests/test_readiness.py` their plainness.
+Working on it: `tests/test_readiness.py` checks the panels' plainness, `tests/test_live_rigid_body.py` the run.
 """
 
 from __future__ import annotations

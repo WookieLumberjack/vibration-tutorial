@@ -15,8 +15,7 @@ waiting on it should see what it's doing, not "Updating…" (note 7).
   outside any `reporting`. The worker's sink sends it to the GUI thread, where the page words and draws it.
 
 Working on it: Qt-free (a `core` module), so the course's work can stop and report without knowing who runs it.
-`tests/test_recompute.py` checks a job stops when a newer one comes or `stop_all` is called, and that its reports
-arrive on the GUI thread.
+The swept fit's tests (`tests/test_rotor_swept_fit.py`) run a job through it.
 """
 
 from __future__ import annotations

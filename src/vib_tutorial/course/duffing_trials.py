@@ -7,7 +7,7 @@ to look for. Its prediction is asked only once the reader has handled the oscill
 (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
 
 Working on it: `tests/test_duffing_view.py` checks the trials' numbers against runs, `tests/test_practice.py` the
-problems, `tests/test_qt_free.py` that this loads no Qt.
+problems.
 """
 
 from __future__ import annotations

@@ -53,7 +53,7 @@ oscillator read by the page's own trackers, the steady limit against the steady 
 fit on a fast live run of the opening rotor: near the exact speed and ζ where half-power reads ζ several times too
 high. On a worker thread it stops at its next model run when asked (`worker.check()` in the residual) and reports
 each step as a `Step` (`worker.report`; the misfit no oftener than `STEP_EVERY`), which the page words and draws
-(`tests/test_rotor_measurements_page.py`, `test_the_swept_fit_says_what_its_doing_...`). Keep a report plain data,
+(the egui app's `tests/measurements_page.rs`). Keep a report plain data,
 and cheap: it runs inside the search.
 """
 

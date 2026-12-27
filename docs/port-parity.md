@@ -1,27 +1,16 @@
 # The egui port's parity
 
-What each ported page of the egui app (`native/app/`, #689 item 14) has of the Python page it replaces: every
-control, tab, plot, key and button, each marked as one of these:
+A record of the port (#689 item 14): what each page of the egui app (`native/app/`) has of the Python page it
+replaced, every control, tab, plot, key and button, each marked as one of these:
 
 - **ported**: it's there and shows the same;
-- **gap**: it's missing or shows differently, to be fixed (none is left: v0.4.0 marked every row ported or dropped);
+- **gap**: it was missing or showed differently, to be fixed (none is left: v0.4.0 marked every row ported or dropped);
 - **dropped**: left out on purpose, for the reason given.
 
-A page's port PR adds its table. A PR that closes a gap marks its row in the same commit.
-
-`scripts/parity.py` builds the evidence:
-
-- It puts both apps in the same states: as each page opens, and a few of its Things to try run on by the same
-  simulated time.
-- It shows them side by side on every tab, in Light, and in Dark for the first two states.
-- It lists the texts only one side shows, and the near-matches with the words that differ.
-
-Every port PR runs it and says in its description what the pairs and texts showed. It needs the Rust toolchain, and
-a display or `xvfb-run`:
-
-```
-uv run python scripts/parity.py sdof_page      # parity/sdof_page/report.html
-```
+The Python app was retired after v0.3.0 (#950 A12), so the tables are no longer kept up: they say what the port
+matched, as of each page's comparison. `scripts/parity.py` built the evidence (it's in the git history): both apps
+put in the same states, as each page opens and a few of its Things to try run on by the same simulated time, shown
+side by side on every tab, with the texts only one side showed.
 
 The window chrome the pages share is listed once, under [The shell](#the-shell).
 
@@ -1946,7 +1935,7 @@ mass law, the infinite panel and field incidence, and the loss factors and power
 
 - The Python labeled a sweep's slice with the next band's frequency and worked its axes out for it: the slicer's
   request read a variable the sweep then rebound (`gui/vibroacoustics.py`'s `_measure`). Fixed there, and a check
-  added to `tests/test_acoustics_page.py`.
+  added to the Python page's tests.
 - The Python's velocity axis read "mmm/s" and "µmm/s", pyqtgraph's prefix on a unit that had one: both apps now plot
   it in m/s, prefixed.
 - The free body was drawn in rows: it's now the Python's columns (`drawn::free_body_columns`).

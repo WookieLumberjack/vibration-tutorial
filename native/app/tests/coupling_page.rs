@@ -1,4 +1,4 @@
-//! Modal coupling, ported: run headless, as `tests/test_coupling_view.py` and `tests/smoke/` run the Python page. Its
+//! Modal coupling: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; the trials, a split, a mode picked from its
 //! row, each tab, a new chain, Defaults and a practice design are driven through the page.
 

@@ -254,19 +254,6 @@ def test_drive_trials():
     assert np.delete(spun, [3, 5]) == pytest.approx(np.delete(still, [3, 5]), rel=1e-9)  # the others untouched
 
 
-def test_a_leaning_spring_keeps_its_zigzag_on_one_side():
-    # Mode 1 leans the springs along x; past ~26° the side used to flip, for a frame or two at each extreme.
-    from vib_tutorial.gui.mounts_view import coil as zigzag
-
-    rest = np.array([0.0, 0.0, 1.0])
-    bottom = np.zeros(3)
-    sides = []
-    for lean in np.radians(np.linspace(-45.0, 45.0, 91)):
-        coil = zigzag(bottom, np.array([math.sin(lean), 0.0, math.cos(lean)]), rest)
-        sides.append(coil[2] - (coil[2] @ coil[-1]) * coil[-1])  # the first zig, off the axis
-    assert all(s[1] > 0 for s in sides) or all(s[1] < 0 for s in sides)
-
-
 @pytest.mark.parametrize("kind", list(Excitation))
 def test_the_batched_spectrum_matches_a_solve_at_each_speed(kind):
     """`spectrum` solves every speed in one batch (#409 P-9): the same as solving Z(ω) q = Q a speed at a time."""

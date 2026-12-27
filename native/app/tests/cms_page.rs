@@ -1,4 +1,4 @@
-//! Substructuring, ported: run headless, as `tests/test_cms_view.py` and `tests/smoke/` run the Python page. Its
+//! Substructuring: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; the trials, a cut, the modes kept, a mode
 //! picked from its row, a component drawn over it, the live tabs stepped, a new chain, Defaults and a practice
 //! design are driven through the page.

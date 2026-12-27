@@ -1,4 +1,4 @@
-//! Duffing & Mathieu, ported: run headless, as `tests/test_duffing_page.py` runs the Python page. Its controls are
+//! Duffing & Mathieu: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a pluck and a grip are dragged with the pointer on the drawn
 //! mass; a dwell landing a point, a sweep, a pluck on the backbone, a pump's point and a chart click, the predictions
 //! after play, Defaults and a practice setup are driven through the page.

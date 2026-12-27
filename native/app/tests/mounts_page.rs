@@ -1,4 +1,4 @@
-//! Rigid body on mounts, ported: run headless, as `tests/test_mounts_page.py` runs the Python page. Its controls are
+//! Rigid body on mounts: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a pull and a grip are dragged with the pointer on the drawn
 //! box; a mode let go, a run up, points landing, Defaults and a practice setup are driven through the page.
 
@@ -173,7 +173,7 @@ fn a_run_up_builds_the_floor_force_and_lights_its_button_until_it_gets_there() {
         "the ramp has ended: its button goes out"
     );
     assert!((page.live.rpm() - page.state.rpm).abs() < 1e-6);
-    // the Python's numbers (`test_a_run_up_builds_the_floor_force_by_speed`), after 8.6 s
+    // the Python page's numbers, after 8.6 s
     page.run_for(8.6 - 1.5 * page.state.ramp);
     let (rpm, peaks) = page.force_turns();
     let total: Vec<f64> = peaks.iter().map(|p| p[4]).collect();

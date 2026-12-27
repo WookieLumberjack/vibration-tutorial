@@ -1,4 +1,4 @@
-//! Active control, ported: run headless, as `tests/test_control_page.py` runs the Python page. Its controls are
+//! Active control: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a mass is clicked (a tap), a sensor or actuator spot
 //! clicked and a grip dragged with the pointer on the drawn chain; a tap landing its poles, a dwell and a sweep, the
 //! locus following the gain, a pole dragged, the trials and predictions after play, Reset, Defaults, a practice

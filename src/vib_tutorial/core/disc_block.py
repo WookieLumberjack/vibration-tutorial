@@ -32,7 +32,7 @@ state. Stopped, the block sticks if the floor can hold it (`model.held`, the cha
 otherwise. The dampers' loss over each step is exact (zᵀWz, Van Loan's exponential,
 `simulator.quadratic_integrals`), and friction's heat is −F Δx, exactly, since F is constant between events.
 
-Working on it: Qt-free (`tests/test_qt_free.py`); `tests/test_disc_block.py` checks the matrices against T, V
+Working on it: `tests/test_disc_block.py` checks the matrices against T, V
 and D, the coordinates' invariance, the frictionless stepper against the closed form, the Coulomb limit (a light
 disc: 4F/k₁ lost a cycle, stopped within F/k₁), sticking while the disc swings, and the energy closing.
 """

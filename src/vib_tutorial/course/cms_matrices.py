@@ -1,5 +1,5 @@
 """The Substructuring page's Matrices tab: every step of the reduction with the current numbers, as theme-colored
-HTML (Qt-free, as the notes are: `tests/test_qt_free.py`)."""
+HTML."""
 
 from __future__ import annotations
 

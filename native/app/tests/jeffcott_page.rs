@@ -1,4 +1,4 @@
-//! The Jeffcott rotor, ported: run headless, as `tests/test_jeffcott_page.py` runs the Python page. Its controls are
+//! The Jeffcott rotor: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; its run, the Bode points it builds, a box changed as it
 //! runs, a tap landing its rings, balancing by hand (blind), Defaults and a practice setup are driven through the
 //! page itself.

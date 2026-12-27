@@ -1,4 +1,4 @@
-//! Signals & spectra, ported: run headless, as `tests/test_signals_page.py` runs the Python page. Its controls are
+//! Signals & spectra: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a strike and a grip are pressed with the pointer on the
 //! drawn body; blocks joining the average, aliasing and the filter, the spectrogram, predictions after play, Defaults
 //! and a practice setup are driven through the page.

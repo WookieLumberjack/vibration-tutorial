@@ -11,7 +11,7 @@ amount a cycle).
 
 Working on it: Qt-free (the package's docstring). `tests/test_live_parts.py` checks the laws run as matched (the
 Zener decay against `Matched.free_decay`, friction's stop against `coulomb_stop`), the loop's energy and the phasors
-closing; `tests/test_sdof_page.py` the page.
+closing.
 """
 
 from __future__ import annotations

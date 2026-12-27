@@ -42,7 +42,7 @@ and a mode alone traces an ellipse in the (x₁, x₂) plane, Re ψ cos ωt − 
 scaled to unit length and turned to be as real as it can be (ψᵀψ real and positive), its larger real part
 positive, so with proportional damping it is the undamped mode's φᵣ exactly.
 
-Working on it: Qt-free (`tests/test_qt_free.py`); `tests/test_state_modes.py` checks each basis's blocks, the
+Working on it: `tests/test_state_modes.py` checks each basis's blocks, the
 eigen pairs against A, the spiral's exact decay, the proportional case against the last page's modes, and the
 overdamped pair.
 """

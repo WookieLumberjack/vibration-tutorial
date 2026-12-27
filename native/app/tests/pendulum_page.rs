@@ -1,4 +1,4 @@
-//! Pendulums, ported: run headless, as `tests/test_pendulum_page.py` runs the Python page. Its controls are found
+//! Pendulums: run headless. Its controls are found
 //! through AccessKit, as a screen reader finds them; a pluck and a grip are dragged with the pointer on the drawn
 //! pendulum; a trial landing its swings, the theory, Defaults and a practice setup are driven through the page.
 

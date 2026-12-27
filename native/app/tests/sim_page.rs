@@ -1,4 +1,4 @@
-//! Simulation & modal analysis, ported: run headless, as `tests/smoke/test_smoke_modes.py` runs the Python page.
+//! Simulation & modal analysis: run headless.
 //! Its controls are found through AccessKit, as a screen reader finds them; a mass is dragged with the pointer; the
 //! force, a release, the trials, the tabs, a preset, the Damping tab's landing, Defaults and a practice setup are
 //! driven through the page.

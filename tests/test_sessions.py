@@ -1,6 +1,6 @@
 """The spike pages' sessions (#689 item 10): scripted runs of the Single oscillator's and Rotor stability's sessions
 with no Qt, as another front end would drive them; and a fresh interpreter's check that a whole session never loads
-Qt. The pages' own tests (`test_sdof_page.py`, `test_stability_page.py`) check the widgets drive them so."""
+Qt."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-//! Shock and earthquakes, ported: run headless, as `tests/test_shock_page.py` runs the Python page. Its controls are
+//! Shock and earthquakes: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a reed is clicked and a floor's handle dragged with the
 //! pointer on the drawn table; a shot fired and its peaks reached, Start firing it, the mount and the bearings, the
 //! tabs, the trials and predictions after play, Reset, Defaults, a practice setup and following the course's chain are

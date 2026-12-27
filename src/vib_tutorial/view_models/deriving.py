@@ -18,8 +18,7 @@ has a function here:
 - The Energy tab is the live models' `energy_view`.
 - `GRIPS`: how the drawn bodies' grips set M, m, r, k₁, k₂, c₁, c₂ and L₁, L₂, m₁, m₂.
 
-Working on it: Qt-free (the package's docstring). `tests/test_deriving_page.py` and `tests/test_view_models.py`
-check the panels; the free-body diagrams' rows sum to the mass times the acceleration (a test checks).
+Working on it: `tests/test_view_models.py` checks the panels; the free-body diagrams' rows sum to the mass times the acceleration (a test checks).
 """
 
 from __future__ import annotations

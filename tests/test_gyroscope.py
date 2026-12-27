@@ -156,7 +156,7 @@ def test_the_free_top():
 
 
 def test_trials():
-    from vib_tutorial.gui.gyroscope import PLAYBACK, TRIALS
+    from vib_tutorial.course.gyroscope_trials import PLAYBACK, TRIALS
 
     by = {t.name: t for t in TRIALS}
     assert all(0 <= t.playback < len(PLAYBACK) for t in TRIALS)
@@ -229,7 +229,7 @@ def test_euler_poinsot(height):
 @pytest.mark.parametrize("height, flips", [(0.005, False), (0.015, True), (0.025, True), (0.035, False)])
 def test_the_middle_axis_flips(height, flips):
     """The tennis-racket problem's setups: about the middle axis it flips over, about the others it doesn't."""
-    from vib_tutorial.gui.gyroscope import GyroTrial, Launch
+    from vib_tutorial.course.gyroscope_trials import GyroTrial, Launch
 
     t = GyroTrial(
         "",

@@ -1,4 +1,4 @@
-//! Numerical integration, ported: run headless, as `tests/test_integration_page.py` runs the Python page. Its
+//! Numerical integration: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; the trials, a pluck with the pointer, the step
 //! dragged landing points, a blow-up and a pluck after it, a live change of k keeping Δt, Defaults and a practice
 //! design are driven through the page.

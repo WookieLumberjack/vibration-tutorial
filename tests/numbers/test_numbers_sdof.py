@@ -60,7 +60,7 @@ def test_single_oscillator_worked_example_and_springs():
     assert math.hypot(1 - r**2, 2 * osc.zeta * r) == pytest.approx(0.1462, abs=0.00005)
     assert 2.5 / 0.1462 == pytest.approx(17.1, abs=0.05)  # mm, from the rounded numbers
     h = receptance(osc, np.array([3.0]))[0]
-    assert abs(h) * 1e3 == pytest.approx(17.1, abs=0.05)  # mm, for 1 N
+    assert abs(h) * 1e3 == pytest.approx(quoted("sdof", "17.1"), abs=0.05)  # mm, for 1 N
     assert abs(h) * osc.stiffness == pytest.approx(quoted("sdof", "6.84"), abs=0.005)
     assert -math.degrees(math.atan2(h.imag, h.real)) == pytest.approx(quoted("sdof", "40.1"), abs=0.05)
     assert math.degrees(math.atan2(0.0942, 0.1117)) == pytest.approx(

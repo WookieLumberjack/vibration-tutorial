@@ -1,19 +1,25 @@
-"""Practice problems: marking, every problem's own answer over many seeds, and the Practice window."""
+"""Practice problems: marking, and every problem's own answer over many seeds (the egui app's Practice window is
+`native/app/tests/practice.rs`)."""
 
 import math
-import os
 import re
-from functools import partial
 
 import pytest
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-from PySide6 import QtCore  # noqa: E402
+from vib_tutorial.core.practice import Placement, Prediction, Question, check, number, parse_number, rounded
+from vib_tutorial.course import links
+from vib_tutorial.course.links import COURSE
 
-from vib_tutorial.core.practice import Placement, Prediction, Question, check, number, parse_number, rounded  # noqa: E402
-from vib_tutorial.course.links import COURSE  # noqa: E402
-from vib_tutorial.gui.practice import pages, problems  # noqa: E402
+
+def problems(name: str) -> tuple:
+    """Page `name`'s practice problems, from its course module."""
+    return getattr(links.page_module(name), "PROBLEMS", ())
+
+
+def pages() -> tuple[str, ...]:
+    """The pages that have problems, in the course's order."""
+    return tuple(name for _, group in COURSE for name, _, _ in group if problems(name))
+
 
 SEEDS = range(50)
 ALL = [p for page in pages() for p in problems(page)]
@@ -47,8 +53,7 @@ def test_number_prints_as_rounded_keeps():
 
 # ------------------------------------------------------------------ the problems
 def test_the_pages_with_problems_are_listed():
-    from vib_tutorial.gui.practice import problems as found
-
+    found = problems
     course = [name for _, group in COURSE for name, _, _ in group]
     assert list(pages()) == [name for name in course if found(name)] and "sim_page" in pages()
     keys = [(p.page, p.key) for p in ALL]
@@ -143,8 +148,7 @@ def test_choices_are_shuffled():
 
 def test_the_short_cuts_the_solutions_offer_pass():
     """The log decrement's δ/2π and the half-power Δf/2f_n, worked from the printed numbers, are marked right."""
-    from vib_tutorial.gui import sdof
-
+    sdof = links.page_module("sdof_page")
     by_key = {p.key: p for p in sdof.PROBLEMS}
     for seed in SEEDS:
         q = by_key["log-decrement"].question(seed)
@@ -159,8 +163,7 @@ def test_the_short_cuts_the_solutions_offer_pass():
 
 def test_the_isolation_numbers_follow_the_rule_of_thumb():
     """15.76/√δ (δ in mm), as the solutions write it, is marked right."""
-    from vib_tutorial.gui import isolation
-
+    isolation = links.page_module("isolation_page")
     problem = next(p for p in isolation.PROBLEMS if p.key == "mount-frequency")
     for seed in SEEDS:
         q = problem.question(seed)
@@ -179,178 +182,7 @@ def test_hints_link_to_sections_that_exist():
             assert f'<a name="{anchor}">' in html[page], f"{problem.key} links to {page}#{anchor}"
 
 
-# ------------------------------------------------------------------ the window
-@pytest.mark.timeout(900)  # every page x problem x 10 seeds: ~4.7 min on CI's Linux runner
-@pytest.mark.parametrize("name", pages())  # a page a test, so the workers share them (#689 item 20)
-def test_every_setup_loads_on_its_page(app, name):
-    from vib_tutorial.course.links import page_class
-    from vib_tutorial.gui import close_graphics
-    from vib_tutorial.gui.main_window import MainWindow
-
-    if name == "sim_page":  # the main window's own page: set up and read through the window
-        window = MainWindow()
-        load, state = partial(window.set_up_page, "sim_page"), window.sim_page.practice_state
-    else:
-        window = page = page_class(name)()
-        load, state = page.load_setup, page.practice_state
-    for problem in problems(name):
-        for seed in range(10):
-            q = problem.question(seed)
-            if q.setup is not None:
-                load(q.setup)
-            if q.is_spec:  # through the page's own boxes: the design still meets it, the start doesn't
-                assert not check(q, state()).right, (problem.key, seed)
-                load(q.design)
-                assert check(q, state()).right, (problem.key, seed)
-    window.close()
-    close_graphics(window)  # before it's dropped: freed with its plots in their scenes segfaults
-
-
-def test_practice_window(app):
-    from PySide6 import QtGui
-
-    from vib_tutorial.gui.main_window import MainWindow
-    from vib_tutorial.gui.practice import TICK
-
-    w = MainWindow()
-    w.show()
-    shortcuts = {s.key().toString(): s for s in w.findChildren(QtGui.QShortcut)}
-    shortcuts["Ctrl+F2"].activated.emit()
-    p = w.practice_window
-    assert p.isVisible() and p.problem.page == "sim_page"  # the page showing's first problem
-    assert list(w._built) == ["sim_page"] and p.check_button.isEnabled()
-
-    # A number: wrong, then right, and the problem is ticked.
-    p.show_problem("sdof_page", "natural-frequency", seed=3)
-    assert list(w._built) == ["sim_page"]  # asking builds no page
-    assert not p.solution_button.isEnabled() and p.check_button.isDefault()  # an answer first (#409 U-25)
-    p.show_hint()
-    assert p.solution_button.isEnabled()  # or the hint
-    p.show_problem("sdof_page", "natural-frequency", seed=3)
-    assert not p.solution_button.isEnabled()
-    q = p.question
-    p.number.setText(str(q.answer * 2 * math.pi))
-    p.check()
-    assert p.solution_button.isEnabled()
-    assert "2π" in p.text.toPlainText() and not p._problem_items["sdof_page", "natural-frequency"].text(0).startswith(
-        TICK
-    )
-    p.number.setText(number(q.answer))
-    p.number.returnPressed.emit()
-    assert "Right" in p.text.toPlainText()
-    assert p._problem_items["sdof_page", "natural-frequency"].text(0).startswith(TICK)
-    assert "(1/" in p._page_items["sdof_page"].text(0)
-    p.page_button.click()  # a number's setup is there from the start
-    assert w.pages.currentWidget() is w.sdof_page and w.sdof_page.stiffness.value() == q.setup["stiffness"]
-
-    # A hint's link opens the Theory window at its section.
-    p.show_hint()
-    assert "Free vibration" in p.text.toPlainText()
-    p.text.anchorClicked.emit(QtCore.QUrl("page:sdof_page#free-vibration"))
-    assert w.theory_window.isVisible() and w.theory_window.page == "sdof_page"
-
-    # A prediction: the page is offered only once answered, and checking it runs it there.
-    p.show_problem("isolation_page", "damping-above", seed=1)
-    assert not p.page_button.isEnabled() and "isolation_page" not in w._built
-    p.check()
-    assert "Pick one first" in p.text.toPlainText()
-    p._choices[p.question.answer].setChecked(True)
-    p.check()
-    assert w.pages.currentWidget() is w.isolation_page
-    assert w.isolation_page.zeta.value() == pytest.approx(p.question.setup["zeta"])
-    assert p.page_button.isEnabled() and "Solution" in p.text.toPlainText()
-
-    # A spec: Check reads the page, the solution offers a design that meets it.
-    p.show_problem("isolation_page", "isolate-spec", seed=2)
-    assert p.page_button.isEnabled() and not p.answer_area.isVisible()
-    p.page_button.click()
-    assert w.isolation_page.rpm.value() == p.question.setup["rpm"]
-    p.check()
-    assert "Not yet" in p.text.toPlainText() and "✗" in p.text.toPlainText()
-    p.show_solution()
-    assert p.page_button.text() == "Show a design on the page"
-    p.page_button.click()
-    assert w.isolation_page.deflection.value() == pytest.approx(p.question.design["deflection_mm"])
-    p.check()
-    assert "It meets the spec" in p.text.toPlainText()
-    assert not p._problem_items["isolation_page", "isolate-spec"].text(0).startswith(TICK)  # shown, not solved
-    p.show_problem("isolation_page", "isolate-spec", seed=2)
-    p.page_button.click()
-    w.isolation_page.deflection.setValue(p.question.design["deflection_mm"])  # tuned by hand
-    p.check()
-    assert p._problem_items["isolation_page", "isolate-spec"].text(0).startswith(TICK)
-
-    # A wrong choice says why; a figure shows above its question.
-    p.show_problem("sdof_page", "heavier", seed=0)
-    q = p.question
-    wrong = next(i for i in range(len(q.choices)) if i != q.answer)
-    p._choices[wrong].setChecked(True)
-    p.check()
-    assert "Not that one" in p.text.toPlainText() and q.why[wrong][:30] in p.text.toPlainText()
-    p.show_problem("sdof_page", "natural-frequency", seed=0)
-    assert 'src="fig:oscillator"' in p.text.toHtml()
-    assert all(b.isHidden() for b in p.findChildren(QtWidgets.QRadioButton) if b not in p._choices)
-
-    # The filter keeps the pages and problems that match; Next unsolved skips the solved ones.
-    p.filter.setText("wheel hop")
-    shown = [k for k, item in p._problem_items.items() if not item.isHidden()]
-    assert shown == [("quarter_car_page", "wheel-hop")]
-    assert not p._page_items["quarter_car_page"].isHidden() and p._page_items["sdof_page"].isHidden()
-    p.filter.setText("single oscillator")  # a page's name: all its problems
-    assert all(not p._problem_items["sdof_page", x.key].isHidden() for x in problems("sdof_page"))
-    p.filter.clear()
-    assert not any(item.isHidden() for item in p._problem_items.values())
-    p.show_problem("sdof_page", "log-decrement", seed=0)
-    p.next_unsolved()  # natural-frequency, before it, is solved; the next one after it isn't
-    after = [x.key for x in problems("sdof_page")]
-    assert p.problem.key == after[after.index("log-decrement") + 1]
-    p.show_problem("isolation_page", "isolate-spec", seed=2)
-    w.pages.setCurrentWidget(w.isolation_page)  # (checking the prediction above ran it on the sdof page)
-
-    # New numbers ask again; following the page turns to its problems.
-    p.new_numbers()
-    assert p.problem.key == "isolate-spec" and "Solution" not in p.text.toPlainText()
-    p.follow.setChecked(True)
-    w.pages.setCurrentWidget(w.sdof_page)
-    assert p.problem.page == "sdof_page" and p.problem.key != "natural-frequency"  # the first one unsolved
-    p.follow.setChecked(False)
-
-    w.set_theme("Dark")
-    assert p.question.prompt[:20] in p.text.toHtml()
-    w.set_theme("Light")
-    w.close()
-    assert not p.isVisible()
-
-
-def test_course_map_counts_the_problems_solved(app, main_window):
-    """The first page's course map counts each page's problems solved (none: the notes as built), in its Theory
-    tab and the Theory window; Reset progress forgets them."""
-    from vib_tutorial.gui import practice, sdof
-    from vib_tutorial.gui.theory_window import page_html
-
-    practice.reset_progress()
-    assert sdof.notes_html() is sdof.NOTES_HTML
-    first, second = practice.problems("forcing_page")[:2]
-    total = len(practice.problems("forcing_page"))
-    practice.mark_solved(first)
-    assert practice.progress() == {"forcing_page": (1, total)}
-    assert f"(1 of {total} solved)" in page_html("sdof_page")
-    main_window.show_page("sdof_page")
-    page = main_window.pages.currentWidget()
-    main_window.show_theory()
-    assert f"(1 of {total} solved)" in page.notes.toPlainText()
-    for p in practice.problems("forcing_page"):
-        practice.mark_solved(p)
-    page.tabs.setCurrentIndex(0)
-    main_window.show_theory()  # the map is redrawn as the notes show
-    assert f"all {total} problems solved" in page.notes.toPlainText()
-    window = main_window.open_practice_window()
-    assert f"({total}/{total})" in window._page_items["forcing_page"].text(0)
-    window.reset()
-    assert practice.progress() == {} and "(0/" in window._page_items["forcing_page"].text(0)
-    assert second.key  # two problems at least, so "1 of" was a part
-
-
+# ------------------------------------------------------------------ the trials' predictions
 def _trial_predictions():
     """Every trial's Prediction in the course, once each."""
     from vib_tutorial.course import links, sim_trials
@@ -439,7 +271,9 @@ def test_a_placement_is_judged_by_where_the_guess_lands():
 
 def test_the_placements_answers_are_the_pages_numbers():
     """Each trial asked as a Placement has the answer its page works out (and its notes quote)."""
-    from vib_tutorial.gui import forcing, isolation, pendulum, sdof
+    forcing, isolation, pendulum, sdof = (
+        links.page_module(f"{name}_page") for name in ("forcing", "isolation", "pendulum", "sdof")
+    )
 
     def placement(trials, start: str) -> Placement:
         p = next(t.predict for t in trials if isinstance(t.predict, Placement) and t.predict.prompt.startswith(start))

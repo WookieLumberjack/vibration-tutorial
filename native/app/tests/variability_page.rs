@@ -1,4 +1,4 @@
-//! Variability & localization, ported: run headless, as `tests/test_variability_page.py` runs the Python page. Its
+//! Variability & localization: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; a blade is clicked and the handles dragged
 //! with the pointer on the drawn ring; the amplitudes settling, Roll, the sweep, the tabs, the trials and predictions
 //! after play, Reset, Defaults, a practice setup and following the course's chain are driven through the page.

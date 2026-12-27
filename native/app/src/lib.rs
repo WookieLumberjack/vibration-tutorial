@@ -1,10 +1,10 @@
-//! vib_tutorial in egui (#689 item 14): the app shell the ported pages run in, natively first.
+//! vib_tutorial in egui (#689 item 14): the app, natively first.
 //!
-//! The Python app stays the reference and keeps shipping until the port reaches parity. The models are
+//! The Python app it replaced was retired after v0.3.0 (#950 A12); its models stay as the reference. The models are
 //! `native/models` (golden-checked against the Python); what the shell shares with the Python (the course's order,
 //! the themes, the keys) is read from `native/data/`, which the Python exports (`data`). `shell` is the app,
 //! `page` what a page is to it, `look` the fonts and themes, `controls` the shared controls, `practice` the Practice window, `shown` the painted
-//! texts the parity check reads (`examples/parity.rs`); the ported pages (`sdof_page`) draw with `drawn`'s body and
+//! texts the tests read; the ported pages (`sdof_page`) draw with `drawn`'s body and
 //! free-body diagram, `plots`' still plots, `rich`'s text, `trials`' Things to try and
 //! `challenge`'s spec problems tuned on the page.
 

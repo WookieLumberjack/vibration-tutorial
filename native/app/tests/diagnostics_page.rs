@@ -1,4 +1,4 @@
-//! Machinery diagnostics, ported: run headless, as `tests/test_diagnostics_page.py` runs the Python page. Its
+//! Machinery diagnostics: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; a trial, a live fault, a knock, the band, a
 //! run-up, a trip and a practice setup are driven through the page itself.
 

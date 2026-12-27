@@ -1,4 +1,4 @@
-//! Vibration isolation, ported: run headless, as `tests/test_isolation_page.py` runs the Python page. Its controls
+//! Vibration isolation: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; a pull and a grip are dragged with the pointer on the
 //! drawn machine; a dwell landing T both ways, a run up, a challenge met, Defaults and a practice setup are driven
 //! through the page.

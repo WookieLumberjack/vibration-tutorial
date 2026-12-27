@@ -19,7 +19,7 @@ session holds the live mass and its viscous ghost (`live_mass.LiveMass`, stepped
   record, and the body's scale fitted to the swing in the `PEAK_SECONDS` before `t`.
 
 Working on it: `tests/test_sessions.py` runs a scripted session (a pluck, a change, a sweep landing points, a
-scrub) with no Qt; `tests/test_sdof_page.py` checks the page through its widgets.
+scrub).
 """
 
 from __future__ import annotations

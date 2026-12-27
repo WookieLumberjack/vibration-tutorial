@@ -1,4 +1,4 @@
-//! The Quarter-car, ported: run headless, as `tests/test_quarter_car_page.py` runs the Python page. Its controls are
+//! The Quarter-car: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; the grips are dragged with the pointer on the drawn car;
 //! a drive, a bump, the switch to the half car, the tabs, the trials and predictions after play, Reset, Defaults and a
 //! practice setup are driven through the page.
