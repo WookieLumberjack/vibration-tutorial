@@ -862,10 +862,14 @@ checksum = "be56f03a22813b10801b61e4f4e7e1ee26fae0f461c617920387bde44749f101"
 dependencies = [
  "eframe",
  "egui",
+ "egui-wgpu",
+ "image",
  "kittest",
  "log",
+ "pollster",
  "serde",
  "toml",
+ "wgpu",
 ]
 
 [[package]]
@@ -3809,7 +3813,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vib-app"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "dunce",
  "eframe",

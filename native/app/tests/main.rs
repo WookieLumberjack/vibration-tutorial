@@ -8,6 +8,7 @@ mod bearings_page;
 mod builder_page;
 mod cms_page;
 mod continuum_page;
+mod contrast;
 mod control_page;
 mod coupling_page;
 mod deriving_page;

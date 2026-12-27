@@ -49,7 +49,7 @@ build = [
 ]
 dev = [
     "mypy>=2.4.1",
-    "pillow>=11.0",  # scripts/readme_screenshots.py: 256-colour PNGs
+    "pillow>=11.0",  # scripts/egui_screenshots.py: 256-color PNGs
     "pytest>=9.1.1",
     "pytest-timeout>=2.4.0",
     "quickjs>=1.19.4",  # runs KaTeX in the tests: every equation must parse (test_notes_export)

@@ -585,6 +585,15 @@ fn the_served_notes_open_over_http_and_their_goals_come_back_to_the_app() {
 }
 
 #[test]
+fn the_keys_window_names_the_apps_version() {
+    let mut h = harness(None, quiet());
+    h.get_by_label("Keys").click();
+    h.run();
+    h.get_by_label(&format!("Vibration tutorial {}", vib_app::shell::VERSION));
+    assert_eq!(vib_app::shell::VERSION, env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
 fn every_control_is_named_and_the_keys_are_listed() {
     let mut h = harness(None, quiet());
     h.check_accessibility();

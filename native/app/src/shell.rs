@@ -64,6 +64,9 @@ const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it o
                             waiting for Start. A page that shows the chain puts back the chain it opened with too, on \
                             every page.";
 
+/// The app's version, the release's (native/Cargo.toml's workspace version, pyproject.toml's too).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// How long a plot's "Saved …" note shows in the run bar (s).
 const SAVED_SECONDS: f64 = 8.0;
 
@@ -383,6 +386,21 @@ impl Shell {
         {
             self.chain = c;
         }
+    }
+
+    /// The course's chain set, for the pages that follow it, as the Simulation page's boxes would (the screenshots).
+    pub fn set_chain(&mut self, chain: ChainSystem) {
+        self.chain = chain;
+    }
+
+    /// The course's rotor and its top speed set, for the pages that follow it (the screenshots).
+    pub fn set_rotor(&mut self, rotor: Rotor, top_rpm: f64) {
+        self.rotor = (rotor, top_rpm);
+    }
+
+    /// Every page counted as seen, so no first-visit strip shows (the screenshots, `examples/screenshots.rs`).
+    pub fn hide_first_visits(&mut self) {
+        self.seen = self.order.iter().map(|p| p.attr.clone()).collect();
     }
 
     /// The chain the pages that show one follow.
@@ -1231,6 +1249,8 @@ impl Shell {
                     ui.end_row();
                 }
             });
+            ui.separator();
+            ui.weak(format!("Vibration tutorial {}", VERSION));
         });
         self.show_keys = open;
     }

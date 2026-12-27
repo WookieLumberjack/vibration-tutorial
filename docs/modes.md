@@ -71,7 +71,7 @@ static friction, and then slide only until the pull has fallen to the sliding fr
 shape depends on the path: drag a mass out and back and the others stay out, held by
 friction, and when you let go nothing may move.
 
-![Holding m2 after an earlier pluck: the static shape, the holding force, and the shares of its energy in each mode](images/pluck.png)
+![After a pluck at m2: the chain swinging mostly in mode 1, and the shares of its 360 mJ in each mode (76, 17, 1 and 6 %)](images/pluck.png)
 
 ### Chirp and ground motion
 

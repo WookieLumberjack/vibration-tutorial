@@ -25,7 +25,7 @@ uvx pre-commit install  # ruff and mypy before each commit
 - `uv run pytest`: the whole suite, about six minutes on four workers. The CI runs only the
   quick loop on pull requests (the *Tests* workflow), so run the whole suite yourself.
   `uv run pytest -m "not gui and not slow"` is that quick loop (~30 s) while you work.
-- After a visible change, rerun the affected shots in `scripts/readme_screenshots.py` and
+- After a visible change, rerun the affected shots with `scripts/egui_screenshots.py` and
   check that the captions' numbers in `docs/` still hold.
 
 One change per pull request, based on `main`. Say in the description what changed, why, and

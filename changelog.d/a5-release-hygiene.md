@@ -1,0 +1,1 @@
+- The release's downloads are the egui app, named `vib-tutorial-*` (no longer "preview"), its macOS bundle **Vibration Tutorial.app**; the app shows its version in its title and its Keys window, and the release notes say progress starts over.

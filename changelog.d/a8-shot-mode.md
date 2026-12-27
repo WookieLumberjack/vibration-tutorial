@@ -1,0 +1,1 @@
+- The README's and docs' 77 screenshots are retaken from the egui app, drawn headless through wgpu by `scripts/egui_screenshots.py`, with their captions' numbers checked against the new pictures; the Qt screenshot script is retired.

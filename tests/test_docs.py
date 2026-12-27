@@ -174,3 +174,14 @@ def test_every_test_the_docs_name_exists():
             if not (tests / m.group(1)).exists():
                 stale.append(f"{path.relative_to(ROOT)}: tests/{m.group(1)}")
     assert not stale, f"tests named that don't exist: {sorted(set(stale))}"
+
+
+def test_the_egui_app_and_the_package_share_a_version():
+    """The egui app's version (native/Cargo.toml's workspace, which vib-app and vib-native take) is
+    pyproject.toml's: the release's tag check reads both (#950 A5)."""
+    py = re.search(r'^version = "([^"]+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    cargo = (ROOT / "native" / "Cargo.toml").read_text(encoding="utf-8")
+    ws = re.search(r'^\[workspace\.package\]\nversion = "([^"]+)"', cargo, re.M)
+    assert py and ws and py.group(1) == ws.group(1)
+    for crate in ("app",):
+        assert "version.workspace = true" in (ROOT / "native" / crate / "Cargo.toml").read_text(encoding="utf-8")

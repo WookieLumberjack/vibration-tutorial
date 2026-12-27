@@ -38,7 +38,7 @@ oscillator's eight and then the laws'; their predictions are asked once you've h
 
 ![Single oscillator page after a sweep: m = 1 kg, k = 400 N/m, c = 2 N·s/m (f<sub>n</sub> = 3.18 Hz, ζ = 0.05), 15 points measured from 1.05 to 9.55 Hz (the sweep's range and points set beside its button) and joined by a smooth curve, the theory's curve over them, the half-power band 3.01–3.33 Hz giving ζ ≈ 0.0503, the lag through 90° at f<sub>n</sub> and the Nyquist circle; the mass still driven at 9.55 Hz, swinging ±312 µm and lagging by 178°, with the forces on it drawn beside it](images/single_oscillator.png)
 
-![Single oscillator page with the viscous damper driven by 0.4 N at f<sub>n</sub> = 3.18 Hz, swinging ±10 mm, on the Loop & loss tab: its own loop, an arrowhead showing which way it's traced, encloses about 12.5 mJ a cycle, beside the four laws' loops at that cycle (three ellipses enclosing 12.6 mJ and friction's ±0.31 N rectangle); the loss factors meet at 0.1 at f<sub>n</sub>, where the Zener element's peaks](images/single_oscillator_damping.png)
+![Single oscillator page with the viscous damper driven by 0.4 N at f<sub>n</sub> = 3.18 Hz, swinging ±10 mm, on the Loop & loss tab: its own loop encloses about 12.5 mJ a cycle, beside the four laws' loops at that cycle (three ellipses enclosing 12.6 mJ and friction's ±0.31 N rectangle); the loss factors meet at 0.1 at f<sub>n</sub>, where the Zener element's peaks](images/single_oscillator_damping.png)
 
 ## Pendulums
 
@@ -69,7 +69,7 @@ through resonance at a steady rate, and the *Floor force* tab builds each turn's
 speed. Mounts can be a spring and damper, a relaxation mount (the damper on a spring) or two stages, picked as
 it runs, and an inertia block can be added. The *Design chart* gives the sag each isolation needs.
 
-![Vibration isolation page: a 100 kg machine with a 0.01 kg·m unbalance on mounts that sag 5 mm (f<sub>n</sub> = 7.05 Hz, 423 rpm), live; a sweep has measured its transmissibility at 12 speeds from 0.4 to 5 f<sub>n</sub>, on the theory's curve, and then, the floor shaking ±0.1 mm at 1500 rpm, the machine moves ±9.16 µm: T = 0.0916, the floor's point on the machine's, 90.8 % isolation either way](images/vibration_isolation.png)
+![Vibration isolation page: a 100 kg machine with a 0.01 kg·m unbalance on mounts that sag 5 mm (f<sub>n</sub> = 7.05 Hz, 423 rpm), live; a sweep has measured its transmissibility at 13 speeds from 0.4 to 5 f<sub>n</sub>, on the theory's curve, and then, the floor shaking ±0.1 mm at 1500 rpm, the machine moves ±9.16 µm: T = 0.0916, the floor's point on the machine's, 90.8 % isolation either way](images/vibration_isolation.png)
 
 ## Forcing an oscillator
 
