@@ -636,18 +636,22 @@ impl VariabilityPage {
         }
         let forces_tip = self.tip("forces_plot");
         let height = (2.0 * parts).clamp(150.0, 260.0);
-        let width = ui.available_width();
-        ui.horizontal(|ui| {
-            ui.allocate_ui(egui::vec2((width - 220.0).max(0.5 * width), height), |ui| {
+        let labels = self.labels.clone();
+        crate::drawn::beside(
+            ui,
+            height,
+            0.6,
+            |ui| {
                 self.trace(ui, height, blade, paint, scrubbed);
-            });
-            let r = ui
-                .allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                    free_body_named(ui, height, &fb, &self.labels, FORCES_NAME, paint)
-                })
-                .response;
-            rich::tip(r, &forces_tip);
-        });
+            },
+            |ui| {
+                let h = ui.available_height().min(height);
+                let r = ui
+                    .scope(|ui| free_body_named(ui, h, &fb, &labels, FORCES_NAME, paint))
+                    .response;
+                rich::tip(r, &forces_tip);
+            },
+        );
         let bv = view::blades_view(&self.live);
         self.blades(ui, (2.0 * parts).clamp(120.0, 220.0), &bv, paint);
         rich::label(ui, &view::readout(&self.live, &bv), false);

@@ -1154,7 +1154,16 @@ impl Shell {
             let now = ui.input(|i| i.time);
             if let Some(text) = self.run_bar_note(now) {
                 ui.separator();
-                ui.weak(text);
+                // one line: in a narrow window only its head ("At rest"), whole on hover (#950 A11: at 1280 px it wrapped under the bar)
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let color = ui.visuals().weak_text_color();
+                let w = ui.painter().layout_no_wrap(text.clone(), font, color).size().x;
+                let short = match text.split_once(':') {
+                    Some((head, _)) if w > ui.available_size_before_wrap().x => head.to_string(), // what's left of the row
+                    _ => text.clone(),
+                };
+                ui.add(egui::Label::new(egui::RichText::new(short).color(color)).wrap_mode(egui::TextWrapMode::Extend))
+                    .on_hover_text(text);
             }
             if let Some((_, until)) = &self.note {
                 if now < *until {

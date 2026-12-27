@@ -1223,6 +1223,7 @@ impl Page for DuffingPage {
             tab,
             ..DuffingState::default()
         });
+        self.running = false; // as it opened: at rest, waiting for Start (a trial's setup starts a drive)
         self.trial_box.unpick();
     }
 

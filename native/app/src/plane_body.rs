@@ -12,6 +12,10 @@ use vib_models::free_body::{Arrow, FreeBody};
 const PLANAR: f64 = 1.15; // the body's room either side of 0, arrows and all
 const PLANAR_ROOM: f64 = 0.65; // the largest force's arrow there
 const ROW_PX: f32 = 21.0;
+/// The most of the pane's width the words' column takes before its text shrinks.
+const WORDS_SHARE: f32 = 0.6;
+/// The least the text shrinks to.
+const MIN_SHRINK: f32 = 0.7;
 const WORDS_GAP_PX: f32 = 14.0;
 const ROUNDING: f64 = 1e-9;
 const ARC_POINTS: usize = 40;
@@ -83,14 +87,29 @@ pub fn plane_free_body(
     let name = name.to_string();
     response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, &name));
     let painter = ui.painter_at(rect);
-    let font = FontId::proportional(crate::look::TEXT_PX);
     let all = rows(body);
-    let measure = |t: &str| ui.fonts_mut(|f| f.layout_no_wrap(t.to_string(), font.clone(), Color32::WHITE).size().x);
-    let symbols = all.iter().map(|a| measure(&a.symbol)).fold(0.0, f32::max);
-    let widest = all
-        .iter()
-        .map(|a| measure(&format!("888.8 m{}", a.unit)))
-        .fold(0.0, f32::max);
+    let (ys, rules) = layout(&all, body.aside.len());
+    // the rows fit the pane's height, the text shrinking with them (#950 A11: a short pane cut the last row off)
+    let lines = -ys.iter().copied().fold(0.0f32, f32::min) + 1.5; // the rows run down from 0
+    let row_px = ROW_PX.min(rect.height() / lines);
+    // the words' column at most WORDS_SHARE of the width, the text shrinking to fit it (#950 A11: in a narrow pane
+    // the sizes ran off its right edge)
+    let measure = |t: &str, font: &FontId| {
+        ui.fonts_mut(|f| f.layout_no_wrap(t.to_string(), font.clone(), Color32::WHITE).size().x)
+    };
+    let words = |font: &FontId| {
+        let symbols = all.iter().map(|a| measure(&a.symbol, font)).fold(0.0, f32::max);
+        let widest = all
+            .iter()
+            .map(|a| measure(&format!("888.8 m{}", a.unit), font))
+            .fold(0.0, f32::max);
+        (symbols, widest)
+    };
+    let by_rows = (row_px / ROW_PX).max(MIN_SHRINK);
+    let (symbols, widest) = words(&FontId::proportional(crate::look::TEXT_PX));
+    let by_width = (WORDS_SHARE * rect.width() / (symbols + widest + 2.0 * WORDS_GAP_PX)).clamp(MIN_SHRINK, 1.0);
+    let font = FontId::proportional(crate::look::TEXT_PX * by_rows.min(by_width));
+    let (symbols, widest) = words(&font);
     let column = symbols + widest + 2.0 * WORDS_GAP_PX;
     let (w, h) = (rect.width().max(100.0), rect.height().max(100.0));
     let per = ((w - column) / (2.0 * PLANAR as f32))
@@ -102,9 +121,12 @@ pub fn plane_free_body(
     // the words
     let left = rect.left() + WORDS_GAP_PX;
     let sizes_x = left + symbols + WORDS_GAP_PX + widest;
-    let (ys, rules) = layout(&all, body.aside.len());
-    let top_y = (0.5 * h).min(PLANAR as f32 * per + 0.5 * ROW_PX) - ROW_PX;
-    let row_y = |r: f32| center.y - (top_y + r * ROW_PX);
+    // level with the body's top, but low enough for the last row to stay in the pane
+    let half = 0.5 * rect.height();
+    let top_y = ((half).min(PLANAR as f32 * per + 0.5 * row_px) - row_px)
+        .max((lines - 1.0) * row_px - half)
+        .min(half - 0.5 * row_px);
+    let row_y = |r: f32| center.y - (top_y + r * row_px);
     for (i, a) in all.iter().enumerate() {
         let c = color(&a.role);
         let size = sizes.get(i).cloned().unwrap_or_default();

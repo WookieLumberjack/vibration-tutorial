@@ -227,8 +227,8 @@ fn defaults_put_it_back_as_it_opened() {
     let mut want = opened;
     want.tab = page.state.tab;
     assert_eq!(page.state, want);
-    // driven, it starts at once from rest, as the Python's `apply_trial` does
-    assert!(page.live.t() == 0.0 && page.running == (want.mode != Mode::Free));
+    // at rest, as it opened, though the opening drive would start a trial's setup (#950 A11)
+    assert!(page.live.t() == 0.0 && !page.running);
 }
 
 #[test]

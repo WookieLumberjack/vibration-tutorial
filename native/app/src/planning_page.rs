@@ -742,18 +742,22 @@ impl PlanningPage {
         }
         let forces_tip = self.tip("forces_plot");
         let height = (2.0 * parts).clamp(150.0, 300.0);
-        let width = ui.available_width();
-        ui.horizontal(|ui| {
-            ui.allocate_ui(egui::vec2((0.6 * width).min(width - 230.0), height), |ui| {
+        let labels = self.labels.clone();
+        crate::drawn::beside(
+            ui,
+            height,
+            0.6,
+            |ui| {
                 self.trace(ui, height, element, paint, scrubbed);
-            });
-            let r = ui
-                .allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                    free_body_named(ui, height, &fb, &self.labels, FORCES_NAME, paint)
-                })
-                .response;
-            rich::tip(r, &forces_tip);
-        });
+            },
+            |ui| {
+                let h = ui.available_height().min(height);
+                let r = ui
+                    .scope(|ui| free_body_named(ui, h, &fb, &labels, FORCES_NAME, paint))
+                    .response;
+                rich::tip(r, &forces_tip);
+            },
+        );
         let ov = view::ods_view(&self.live, &self.plan);
         self.ods(ui, (3.0 * parts).clamp(150.0, 320.0), &ov, paint);
         rich::label(ui, &view::readout(&self.live, &ov), false);
