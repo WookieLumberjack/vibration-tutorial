@@ -389,6 +389,13 @@ def _graded(value: float, good: float, fair: float) -> str:
     return "good" if v <= good else "fair" if v <= fair else "poor"
 
 
+# a mode's found cells before any block is averaged: not fitted yet, not missed (#950 A11)
+_PENDING: tuple[Cell, Cell] = (
+    ("–", None, "Not fitted yet: the modes are found once blocks are averaged"),
+    ("", None, ""),
+)
+
+
 def _found_cells(r: ModeMatch | None, fe: float, ze: float) -> tuple[Cell, Cell]:
     if r is None or r.identified is None:
         return ("missed", "poor", "No peak or pole matched this mode"), ("", None, "")
@@ -437,7 +444,7 @@ def modes_view(live: LiveOma, a: Analysis, ssi: SsiFit | None) -> ModesView:
             (str(m.index), f"mode.{(m.index - 1) % MODE_COLORS}", ""),
             (sig(fe, 4), None, "The exact natural frequency (Hz)"),
             (fixed(100 * ze, 2) + " %", None, "The exact damping ratio"),
-            *_found_cells(efdd.get(m.index), fe, ze),
+            *(_found_cells(efdd.get(m.index), fe, ze) if a.blocks else _PENDING),
         ]
         cells += _found_cells(by_ssi.get(m.index), fe, ze) if ssi else [("", None, ""), ("", None, "")]
         rows.append(tuple(cells))

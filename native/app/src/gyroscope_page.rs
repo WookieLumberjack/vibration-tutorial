@@ -1025,7 +1025,8 @@ impl GyroscopePage {
             );
             let curve = Curve::new(pv.theta.clone(), pv.u.clone());
             let now = Curve::point(pv.now, pv.level);
-            let response = still(ui, "potential", h, "Tilt θ (°)", "E (J)").show(ui, |p| {
+            // a plot of its own: the cup's kept its bounds, which the table's energies fell outside (#950 A11)
+            let response = still(ui, "table potential", h, "Tilt θ (°)", "E (J)").show(ui, |p| {
                 p.line(line("", &trace, paint("mass.1"), 1.0, lin).allow_band(false));
                 p.line(line("", &curve, paint("mass.0"), 2.0, lin));
                 p.points(dots("", &now, paint("strong"), 5.0, true, lin));

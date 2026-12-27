@@ -290,7 +290,7 @@ pub fn run_up(live: &LiveMachine) -> RunUpView {
     let note = format!(
         "From {} to {} rpm. Tracked, the 1X peaks at {} m/s² at {} rpm, crossing the casing's {} Hz mode; its steady \
          curve peaks at {} at {} rpm.",
-        number(lo * 60.0, 4),
+        number((lo * 60.0).round(), 4), // the start to the whole rpm, not "0.04883" (#950 A11)
         number(top_speed * 60.0, 4),
         number(one[i], 3),
         number(om.speed[i] * 60.0, 4),

@@ -269,7 +269,8 @@ def damping_view(live: LiveControl, landed: Landed) -> DampingView:
     grid = gains(c.law)[1:]
     key = live.key()
     mine = [p for p in landed.points if p.key == key]
-    others = [p for p in landed.points if p.key != key]
+    # earlier systems' points under the same law only: another law's gain is in other units (#950 A11)
+    others = [p for p in landed.points if p.key != key and p.key.control.law == c.law]
 
     def dots(points: list[DampingPoint]) -> Curve:
         g = [max(p.gain, grid[0]) for p in points for _ in p.zeta]
