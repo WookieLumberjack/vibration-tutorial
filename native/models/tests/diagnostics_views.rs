@@ -2,28 +2,12 @@
 //! `diagnostics_views`): each trial started as the page starts it, its casing's draws replayed, every panel read
 //! after `DIAG_FRAMES` frames.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::diagnostics::{BearingFault, Draws, GearFault};
 use vib_models::diagnostics_trials::{DiagnosticsTrial, RAMP, TRIP};
 use vib_models::diagnostics_views::{MapImage, STRIP_S, body, gear_bearing, readout, run_up, shaft, strip};
 use vib_models::live_machine::{LiveMachine, ShaftFault};
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "diagnostics_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -138,7 +122,7 @@ fn map(what: &str, got: &Option<MapImage>, want: &Value) {
 
 #[test]
 fn every_trials_panels_are_the_pythons() {
-    let g = fixture();
+    let g = golden("diagnostics_views.json");
     for (name, case) in g["cases"].as_object().unwrap() {
         let t = trial(&case["inputs"]["trial"]);
         let mut m = LiveMachine::new(t.shaft, t.casing(), 0.0).unwrap();

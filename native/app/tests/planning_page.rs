@@ -4,11 +4,10 @@
 //! trials and predictions after play, Reset, Defaults, a practice setup and following the course's chain are driven
 //! through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::planning_page::{CHAIN_NAME, FORCES_NAME, PlanningPage, TABS};
 use vib_models::chain::ChainSystem;
@@ -18,16 +17,7 @@ use vib_models::practice::Draw;
 use vib_models::test_planning::Method;
 
 fn harness() -> Harness<'static, PlanningPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut PlanningPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        PlanningPage::new(),
-    );
-    h.run();
-    h
+    page_harness(PlanningPage::new())
 }
 
 fn trial(page: &PlanningPage, name: &str) -> usize {

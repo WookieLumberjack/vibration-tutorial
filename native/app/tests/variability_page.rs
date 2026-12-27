@@ -3,11 +3,10 @@
 //! with the pointer on the drawn ring; the amplitudes settling, Roll, the sweep, the tabs, the trials and predictions
 //! after play, Reset, Defaults, a practice setup and following the course's chain are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::ring_drawn::{NAME, RingView};
 use vib_app::variability_page::{FORCES_NAME, TABS, VariabilityPage};
@@ -17,16 +16,7 @@ use vib_models::variability_trials::{self as trials, TAB_FORCED, TAB_MODES, TAB_
 use vib_models::variability_views as view;
 
 fn harness() -> Harness<'static, VariabilityPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut VariabilityPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        VariabilityPage::new(),
-    );
-    h.run();
-    h
+    page_harness(VariabilityPage::new())
 }
 
 fn trial(page: &VariabilityPage, name: &str) -> usize {

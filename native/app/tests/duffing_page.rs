@@ -3,9 +3,9 @@
 //! mass; a dwell landing a point, a sweep, a pluck on the backbone, a pump's point and a chart click, the predictions
 //! after play, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::duffing_page::{BODY_NAME, CHART_NAME, DuffingPage, TABS};
 use vib_app::look;
 use vib_app::page::Page;
@@ -15,16 +15,7 @@ use vib_models::duffing_trials::{DuffingState, TAB_CHART, TAB_PHASE};
 use vib_models::live_duffing::Mode;
 
 fn harness() -> Harness<'static, DuffingPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut DuffingPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        DuffingPage::new(),
-    );
-    h.run();
-    h
+    page_harness(DuffingPage::new())
 }
 
 fn trial(page: &DuffingPage, name: &str) -> usize {

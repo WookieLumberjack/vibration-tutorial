@@ -3,8 +3,7 @@
 //! oscillators, the 2-DOF model, its modes paired with the chain's, the FRFs and both sweeps; and the cases it refuses,
 //! with why. Texts exactly; numbers to RTOL of the largest in their array (a lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_kernels::linalg::Mat;
@@ -15,21 +14,6 @@ use vib_models::modal_coupling::{
 };
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "modal_coupling.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -157,7 +141,7 @@ fn side(s: &Subsystem) -> Value {
 
 #[test]
 fn every_split_s_model_frfs_and_sweeps() {
-    let f = fixture();
+    let f = golden("modal_coupling.json");
     let freqs = arr(&f["freqs"]);
     let cases = f["cases"].as_array().unwrap();
     assert!(cases.len() >= 9);
@@ -247,7 +231,7 @@ fn every_split_s_model_frfs_and_sweeps() {
 
 #[test]
 fn it_refuses_what_the_python_refuses_with_its_reasons() {
-    let f = fixture();
+    let f = golden("modal_coupling.json");
     for r in f["refused"].as_array().unwrap() {
         let at = |k: &str| r[k].as_u64().unwrap() as usize;
         let why = coupled_model(

@@ -3,10 +3,10 @@
 //! Forces tab's α buttons, Defaults and a practice design are driven through the page, and the chain it shares with
 //! the Simulation page through the shell.
 
+use crate::helpers::page_harness_stepped;
 use eframe::egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::frf_page::{BUILD_S, FrfPage, TAB_ANTIRESONANCES, TAB_FORCES, TAB_SELECTED, TABS};
 use vib_app::look;
 use vib_app::page::Page;
@@ -16,16 +16,7 @@ use vib_models::frf_views::FrfTrial;
 use vib_models::practice::Draw;
 
 fn harness() -> Harness<'static, FrfPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut FrfPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        FrfPage::new(),
-    );
-    h.run_steps(3);
-    h
+    page_harness_stepped(FrfPage::new())
 }
 
 fn trial(page: &FrfPage, name: &str) -> usize {

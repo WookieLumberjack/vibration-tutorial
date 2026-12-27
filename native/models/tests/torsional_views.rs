@@ -3,8 +3,7 @@
 //! the boxes, the layout, the drawing, the free-body diagrams, the interference diagram, the response, the mode
 //! shapes, Holzer's walks, the strip and the readout; the hand; the editing helpers.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::free_body::{Arrow, FreeBody};
 use vib_models::live_train::LiveTrain;
@@ -18,21 +17,6 @@ const RTOL: f64 = 1e-9;
 /// What the live run feeds: a twist or a link's torque cancels the whole turn's angles (`tests/torsional.rs`), so
 /// these are held to the run's agreement, not the fixture's digits.
 const LIVE: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "torsional_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -242,7 +226,7 @@ fn run(s: &TorsionalState) -> LiveTrain {
 
 #[test]
 fn every_trials_panels_are_the_pythons() {
-    let f = fixture();
+    let f = golden("torsional_views.json");
     for (name, case) in f["cases"].as_object().unwrap() {
         let s = state(&case["state"]);
         let tr = s.drive_train();
@@ -510,7 +494,7 @@ fn every_trials_panels_are_the_pythons() {
 
 #[test]
 fn the_hand_and_the_edits_are_the_pythons() {
-    let f = fixture();
+    let f = golden("torsional_views.json");
     let s = TorsionalState {
         element: 2,
         playback: 1,

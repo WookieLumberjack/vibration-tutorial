@@ -6,8 +6,7 @@
 //! sessions (plucked and scrubbed; swept, each look of the recorder's), the sweep's frequencies and the
 //! oscillator's closed forms; and the numbers as the pages print them.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::Mat;
 use serde_json::Value;
 use vib_models::damping_models::{Matched, Model};
@@ -25,18 +24,7 @@ const RTOL: f64 = 1e-6;
 const RPM: f64 = 60.0 / (2.0 * std::f64::consts::PI);
 
 fn fixture(name: &str) -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        &format!("{name}.json"),
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
+    golden(&format!("{name}.json"))
 }
 
 /// A number, or a non-finite one spelled as the fixtures do ("nan", "inf", "-inf").

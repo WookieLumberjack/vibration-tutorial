@@ -2,8 +2,7 @@
 //! holds): two plates' critical frequency, efficiencies, losses, transmission and mass law; the half-wave
 //! transforms, the plane wave's forces, the radiated power of three velocity patterns and a pressure slice.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::beams_plates::{Material, Plate};
@@ -14,21 +13,6 @@ use vib_models::radiation::{
 };
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "radiation.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -135,7 +119,7 @@ fn modes() -> Modes {
 
 #[test]
 fn the_plates_are_the_pythons() {
-    let g = fixture();
+    let g = golden("radiation.json");
     let freqs = [50.0, 400.0, 2000.0, 6000.0];
     let (mm, nn, patterns) = modes();
     for (name, plate) in plates() {

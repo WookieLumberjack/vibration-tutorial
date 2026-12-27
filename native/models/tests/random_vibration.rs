@@ -3,8 +3,7 @@
 //! Miles' estimates, Rice's rates and moments, the statistical bandwidth and scatter, the peak factors and the
 //! settling time; and Davenport, Vanmarcke, the Gaussian exceedances and Rice's peak distribution.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::modal::modal_analysis;
@@ -15,21 +14,6 @@ use vib_models::random_vibration::{
 };
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "random_vibration.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -102,7 +86,7 @@ fn every<T: Copy>(v: &[T], k: usize) -> Vec<T> {
 
 #[test]
 fn each_case_is_the_pythons() {
-    let fx = fixture();
+    let fx = golden("random_vibration.json");
     let lines = flat(&fx["lines"]);
     for (name, want) in fx["cases"].as_object().unwrap() {
         let system = chain(&fx["chains"][want["chain"].as_str().unwrap()]);
@@ -208,7 +192,7 @@ fn each_case_is_the_pythons() {
 
 #[test]
 fn the_peak_statistics_are_the_pythons() {
-    let fx = fixture();
+    let fx = golden("random_vibration.json");
     for row in fx["davenport"].as_array().unwrap() {
         let r = flat(row);
         one(&format!("Davenport {}", r[0]), davenport(r[0]), &Value::from(r[1]));

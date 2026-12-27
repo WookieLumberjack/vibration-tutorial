@@ -3,8 +3,7 @@
 //! own, resolved, planned and run from rest, every panel; the first trial's sensors toggled by hand and then
 //! `configure`d to another operating point, every panel again.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::free_body::FreeBody;
@@ -17,21 +16,6 @@ use vib_models::test_planning::Method;
 
 /// The fixture keeps ten figures; the run's response carries the steps' round-off past them.
 const RUN: f64 = 1e-7;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "planning_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -283,7 +267,7 @@ fn check_panels(what: &str, run: &LivePlanning, p: &Plan, w: &Value) {
 
 #[test]
 fn every_panel_matches_the_python() {
-    let data = fixture();
+    let data = golden("planning_views.json");
     let chain = ChainSystem::uniform(4, 1.0, 400.0, 2.0).unwrap();
     for case in data["cases"].as_array().unwrap() {
         let trial = state(&case["trial"]);

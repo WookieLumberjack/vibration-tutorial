@@ -3,26 +3,16 @@
 //! change as it runs, Undo and Redo, the sweeps on the worker, a rotor that can't be worked out and a practice setup
 //! are driven through the page itself.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use vib_app::builder_page::{BuilderPage, TABS, Tool};
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::rotor_builder::{AnyPart, Bearing};
 use vib_models::rotor_builder_trials::{TAB_ASSEMBLY, TAB_CAMPBELL, TAB_RESPONSE};
 
 fn harness() -> Harness<'static, BuilderPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut BuilderPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        BuilderPage::new(),
-    );
-    h.run();
-    h
+    page_harness(BuilderPage::new())
 }
 
 fn trial(page: &BuilderPage, name: &str) -> usize {

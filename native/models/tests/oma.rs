@@ -3,8 +3,7 @@
 //! EFDD's modes (the bell, the autocorrelation, the extremes and crossings, fₙ and ζ), the kurtosis and the
 //! harmonics, and SSI-cov's stabilization with the poles picked and their shapes.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::identification::auto_select;
@@ -15,14 +14,6 @@ use vib_models::oma::{
 
 /// The record is kept to 10 figures, which the fits carry: past that the Rust and NumPy round apart.
 const RTOL: f64 = 1e-7;
-
-fn fixture() -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", "oma.json"]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -77,7 +68,7 @@ fn record(v: &Value) -> Vec<Vec<f64>> {
 
 #[test]
 fn oma_matches_the_python_on_its_records() {
-    let data = fixture();
+    let data = golden("oma.json");
     for case in data["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
         let what = |s: &str| format!("{name}: {s}");

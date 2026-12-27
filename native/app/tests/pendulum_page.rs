@@ -2,26 +2,16 @@
 //! through AccessKit, as a screen reader finds them; a pluck and a grip are dragged with the pointer on the drawn
 //! pendulum; a trial landing its swings, the theory, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::pendulum_page::{PendulumPage, TABS};
 use vib_models::pendulum::Kind;
 use vib_models::pendulum_trials::{PendulumTrial, TAB_PERIOD, TAB_PHASE};
 
 fn harness() -> Harness<'static, PendulumPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut PendulumPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        PendulumPage::new(),
-    );
-    h.run();
-    h
+    page_harness(PendulumPage::new())
 }
 
 fn trial(page: &PendulumPage, name: &str) -> usize {

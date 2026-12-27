@@ -3,9 +3,9 @@
 //! drawn body; a pluck landing its added mass, a tap its slosh, a dwell its swing, the predictions after play,
 //! Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::fluid_drawn::{FluidView, NAME};
 use vib_app::fluid_page::{FluidPage, TABS};
 use vib_app::look;
@@ -16,16 +16,7 @@ use vib_models::fluid_trials::{FluidState, TAB_DAMPER, TAB_SLOSH};
 use vib_models::live_fluid::{Hold, Kind, Mode};
 
 fn harness() -> Harness<'static, FluidPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut FluidPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        FluidPage::new(),
-    );
-    h.run();
-    h
+    page_harness(FluidPage::new())
 }
 
 fn trial(page: &FluidPage, name: &str) -> usize {

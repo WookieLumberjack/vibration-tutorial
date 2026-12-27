@@ -6,8 +6,7 @@
 //! The noise isn't NumPy's (`live_signals`' module), so the random force and the measurement noise are checked here by
 //! their statistics: the force's RMS and its averaged PSD against `random_psd`, and the noise's RMS on a quiet body.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::live_signals::{
@@ -19,21 +18,6 @@ use vib_models::stepping::Stepper;
 
 /// A run is thousands of exact steps: each the Python's to round-off, their sum drifts further.
 const MOTION: f64 = 1e-7;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_signals.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -257,7 +241,7 @@ fn check(what: &str, live: &LiveSignals, want: &Value, steps: Option<usize>) {
 
 #[test]
 fn the_scripts_step_as_the_pythons() {
-    let f = fixture();
+    let f = golden("live_signals.json");
     for (name, case) in f["runs"].as_object().unwrap() {
         let mut live = LiveSignals::new(
             body(&case["body"]),
@@ -296,7 +280,7 @@ fn the_scripts_step_as_the_pythons() {
 
 #[test]
 fn the_truths_the_spectra_are_read_against() {
-    let f = fixture();
+    let f = golden("live_signals.json");
     let hz = flat(&f["hz"]);
     let bodies = [
         ("default", Body::default(), Sensor::default()),

@@ -4,11 +4,10 @@
 //! accelerometers, the modes and their poles picked, the scrub, predictions after play, Defaults, a practice setup
 //! and following the course's chain are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::test_page::{CHAIN_NAME, Changed, FORCES_NAME, ModalTestPage, TABS};
 use vib_models::chain::ChainSystem;
@@ -19,16 +18,7 @@ use vib_models::modal_test_trials::{ModalTestState, TAB_MODES, TAB_STABILIZATION
 use vib_models::practice::Draw;
 
 fn harness() -> Harness<'static, ModalTestPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut ModalTestPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        ModalTestPage::new(),
-    );
-    h.run();
-    h
+    page_harness(ModalTestPage::new())
 }
 
 fn trial(page: &ModalTestPage, name: &str) -> usize {

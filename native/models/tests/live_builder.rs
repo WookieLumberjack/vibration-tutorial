@@ -1,7 +1,7 @@
 //! The Rotor builder's live run against the Python's (`tests/golden/builder_live.json`; `tests/golden.py`'s
 //! `builder_live` says what it holds): scripted runs, a snapshot at each look.
 
-mod builder_plain;
+use crate::builder_plain;
 
 use builder_plain::{close, close_to, complex, fixture, flat, number, rotor};
 use faer::c64;

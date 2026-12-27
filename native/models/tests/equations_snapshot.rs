@@ -1,26 +1,10 @@
 //! The equations at an instant written out, against the Python's (`tests/golden/equations_snapshot.json`;
 //! `tests/golden.py` says what it holds): each snapshot made from the same samples, and its rich text, exactly.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::equations_snapshot::{self as es, Piece, bracket, column, html, snapshot_parts};
 use vib_models::rotation::{M3, Turning, V3, snapshot};
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "equations_snapshot.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn f(v: &Value) -> f64 {
     v.as_f64().unwrap()
@@ -40,7 +24,7 @@ fn list<T>(v: &Value, each: fn(&Value) -> T) -> Vec<T> {
 
 #[test]
 fn every_snapshot_is_written_as_the_python_writes_it() {
-    let fx = fixture();
+    let fx = golden("equations_snapshot.json");
     let cases = fx["cases"].as_object().unwrap();
     for (name, case) in cases.iter().filter(|(k, _)| *k != "brackets") {
         let i = &case["inputs"];

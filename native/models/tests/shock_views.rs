@@ -2,8 +2,7 @@
 //! `shock_views` says what it holds): the table picture, the free body, the trace, the dots, the readout and the
 //! three tabs, through a half-sine's run, the row on a floor of a building on bearings, and an earthquake.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::live_shock::{LiveShock, MAX_STEPS, Records};
@@ -16,21 +15,6 @@ use vib_models::shock_views::{
 };
 
 const RTOL: f64 = 1e-7;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "shock_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -255,7 +239,7 @@ fn run_to(run: &mut LiveShock, seconds: f64) {
 
 #[test]
 fn the_panels_match_the_python() {
-    let g = fixture();
+    let g = golden("shock_views.json");
     let chain = ChainSystem::uniform(4, 1.0, 400.0, 2.0).unwrap();
     let s = resolve(&ShockState::default(), &chain).unwrap();
     one("duration", s.ms(), &g["resolved"]["duration"], 1e-12);

@@ -3,11 +3,10 @@
 //! dragged landing points, a blow-up and a pluck after it, a live change of k keeping Δt, Defaults and a practice
 //! design are driven through the page.
 
+use crate::helpers::page_harness_stepped;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::integration_page::{Changed, IntegrationPage, TABS};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::integration::Scheme;
 use vib_models::integration_views::{IntegrationTrial, TAB_DAMPING, scheme_rows};
@@ -15,16 +14,7 @@ use vib_models::live_integration::period;
 use vib_models::practice::Draw;
 
 fn harness() -> Harness<'static, IntegrationPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut IntegrationPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        IntegrationPage::new(),
-    );
-    h.run_steps(3);
-    h
+    page_harness_stepped(IntegrationPage::new())
 }
 
 /// Draws that always pick the same: a problem's `k`th choices.

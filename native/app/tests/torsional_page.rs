@@ -3,11 +3,10 @@
 //! drawing; a trial's run up landing its points, a live change, Holzer's walk, add and remove, a preset and a motor
 //! starting it again, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::torsional_drawn::NAME;
 use vib_app::torsional_page::{Field, TorsionalPage};
@@ -15,16 +14,7 @@ use vib_models::torsional_startup::MotorKind;
 use vib_models::torsional_views::{COMPRESSOR_NAME, TAB_CRITICALS, TAB_MODES, TAB_THEORY, TABS, TorsionalState};
 
 fn harness() -> Harness<'static, TorsionalPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut TorsionalPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        TorsionalPage::new(),
-    );
-    h.run();
-    h
+    page_harness(TorsionalPage::new())
 }
 
 fn trial(page: &TorsionalPage, name: &str) -> usize {

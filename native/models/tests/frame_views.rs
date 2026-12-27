@@ -3,7 +3,7 @@
 //! a short run, and the canvas through scripts, its `Display` carried along. Texts match exactly; numbers to 1e-9
 //! where worked directly, 1e-6 where they come through an eigensolver or a run.
 
-mod frame_plain;
+use crate::frame_plain;
 
 use frame_plain::{bools, close, close_c, close_floor, complex, fixture, flat, frame, number};
 use serde_json::Value;

@@ -2,25 +2,15 @@
 //! found through AccessKit, as a screen reader finds them; its run, a tap landing its ζ, a box changed as it runs,
 //! the trip and the start after it, the waterfall, Defaults and a practice setup are driven through the page itself.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::stability_page::{StabilityPage, TABS};
 use vib_models::stability_trials::{StabilityTrial, TAB_WATERFALL};
 
 fn harness() -> Harness<'static, StabilityPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut StabilityPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        StabilityPage::new(),
-    );
-    h.run();
-    h
+    page_harness(StabilityPage::new())
 }
 
 fn trial(page: &StabilityPage, name: &str) -> usize {

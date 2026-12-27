@@ -4,8 +4,7 @@
 //! the kicks and the drags. Texts exactly; numbers to RTOL of the largest in their array (a lone number, of itself
 //! or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::{Value, json};
 use vib_models::components::{self as cv, InAxes};
 use vib_models::rigid_body::{Drift, Shape, Torque};
@@ -14,21 +13,6 @@ use vib_models::rigid_body_views as v;
 use vib_models::rotation::{EYE, M3, Q, V3};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "rigid_body_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -172,7 +156,7 @@ fn trial(w: &Value) -> RigidTrial {
 
 #[test]
 fn every_state_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("rigid_body_views.json");
     let cases = fx["cases"].as_object().unwrap();
     assert_eq!(
         cases.len(),
@@ -253,7 +237,7 @@ fn every_state_matches_the_python() {
 
 #[test]
 fn the_notes_readouts_kicks_and_drags_match_the_python() {
-    let fx = fixture();
+    let fx = golden("rigid_body_views.json");
     let want = &fx["cases"]["notes"];
     for show in 0..4 {
         for frame in FRAMES {

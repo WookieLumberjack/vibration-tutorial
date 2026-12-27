@@ -3,12 +3,11 @@
 //! drawn body; blocks joining the average, aliasing and the filter, the spectrogram, predictions after play, Defaults
 //! and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::drawn::{BodyView, REST_X};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::signals_page::{Changed, SignalsPage, TABS};
 use vib_models::practice::Draw;
@@ -17,16 +16,7 @@ use vib_models::signals_views::{self as view, SignalsState, TAB_SENSORS, TAB_SPE
 const BODY: &str = "The body on its spring and damper, an accelerometer on it";
 
 fn harness() -> Harness<'static, SignalsPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut SignalsPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        SignalsPage::new(),
-    );
-    h.run();
-    h
+    page_harness(SignalsPage::new())
 }
 
 fn trial(page: &SignalsPage, name: &str) -> usize {

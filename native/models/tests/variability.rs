@@ -2,8 +2,7 @@
 //! what it holds): the chain's scattered samples and Monte Carlo, the first-order spreads, rings tuned and mistuned
 //! (their patterns, modes, participation, engine-order responses and amplification), and the amplification curve.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::chain::ChainSystem;
@@ -13,21 +12,6 @@ use vib_models::variability::{
 };
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "variability.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -77,7 +61,7 @@ fn chain(v: &Value) -> ChainSystem {
 
 #[test]
 fn the_chains_scatter_matches_the_python() {
-    let data = fixture();
+    let data = golden("variability.json");
     let system = chain(&data["chain"]);
     let f = flat(&data["f"]);
     for (name, want) in data["chains"].as_object().unwrap() {
@@ -133,7 +117,7 @@ fn the_chains_scatter_matches_the_python() {
 
 #[test]
 fn the_rings_match_the_python() {
-    let data = fixture();
+    let data = golden("variability.json");
     for (name, want) in data["rings"].as_object().unwrap() {
         let r = flat(&want["ring"]);
         let ring = Ring {
@@ -187,7 +171,7 @@ fn the_rings_match_the_python() {
 
 #[test]
 fn the_amplification_curve_matches_the_python() {
-    let data = fixture();
+    let data = golden("variability.json");
     let want = &data["curve"];
     let levels = flat(&want["levels"]);
     let (mean, top) = amplification_curve(&Ring::default(), 3, &levels, want["seeds"].as_u64().unwrap());

@@ -3,28 +3,18 @@
 //! pluck with the pointer, a tap, a mode started from either table, the shaker's frequency moved, Defaults and a
 //! practice design are driven through the page.
 
+use crate::helpers::page_harness_stepped;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::frame_page::{FramePage, Sel, TABS, Tool};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::frame::{Kind, Support};
 use vib_models::frame_views::{FrameState, Start, TAB_FORMULATIONS};
 use vib_models::practice::Draw;
 
 fn harness() -> Harness<'static, FramePage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut FramePage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        FramePage::new(),
-    );
-    h.run_steps(3);
-    h
+    page_harness_stepped(FramePage::new())
 }
 
 /// Draws that always pick the same: a problem's `k`th choices.

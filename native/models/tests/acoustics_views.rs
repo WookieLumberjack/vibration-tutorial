@@ -2,8 +2,7 @@
 //! `acoustics_views` says what it holds): every panel at rest, landed under the shaker, moved on, and landed under
 //! sound; the tabs' curves for a glass panel.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::acoustics_trials::{AcousticsState, configure, live, panel, sweep};
 use vib_models::acoustics_views::{
@@ -15,21 +14,6 @@ use vib_models::plot::Curve;
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a run of exact steps and least-squares fits, against NumPy's
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "acoustics_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -228,7 +212,7 @@ fn panels(what: &str, run: &LiveAcoustics, env: &Envelope, field: Option<&[Vec<f
 
 #[test]
 fn the_panels_are_the_pythons() {
-    let g = fixture();
+    let g = golden("acoustics_views.json");
     let s = AcousticsState::default();
     let mut run = live(&s);
     let mut env = Envelope::default();

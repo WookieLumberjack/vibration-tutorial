@@ -3,8 +3,7 @@
 //! element matrices and dispersion in each scheme, meshes' modes, a shape between the nodes, the errors and the
 //! convergence; Timoshenko's and the other theories' branches; the rectangle's and the clamped circle's modes.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::beams_plates::{
     self as bp, Beam, Material, Plate, THEORIES, Theory, beam_frequencies, beam_omega, circular_modes, circular_radial,
@@ -17,21 +16,6 @@ use vib_models::continuum::{
 use vib_models::numeric::{bessel_ie, bessel_j};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "continuum.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -90,7 +74,7 @@ fn medium(v: &Value) -> Continuum {
 
 #[test]
 fn the_media_and_their_meshes_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if name.starts_with("beam") && !name.contains('-') {
@@ -202,7 +186,7 @@ fn the_media_and_their_meshes_match_the_python() {
 
 #[test]
 fn the_beams_roots_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum.json");
     let roots = &fx["cases"]["beam roots"]["outputs"];
     for (key, want) in roots.as_object().unwrap() {
         let parts: Vec<&str> = key.split(' ').collect();
@@ -214,7 +198,7 @@ fn the_beams_roots_match_the_python() {
 
 #[test]
 fn the_thick_beams_and_plates_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum.json");
     let o = &fx["cases"]["beams and plates"]["outputs"];
     let beam = Beam::new(1.0, 0.1, 0.05, Material::default());
     let ks = [0.5, 3.0, 10.0, 31.4, 100.0, 300.0];

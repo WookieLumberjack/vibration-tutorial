@@ -5,8 +5,8 @@
 //! what's compared is what they move.
 
 use std::f64::consts::PI;
-use std::path::PathBuf;
 
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::beams_plates::{Material, Plate, Theory};
@@ -19,21 +19,6 @@ use vib_models::continuum_bodies::{
 use vib_models::periodic::interp;
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "continuum_bodies.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -149,7 +134,7 @@ fn first_positive(omega: &[f64]) -> f64 {
 
 #[test]
 fn the_continua_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum_bodies.json");
     let cols: Vec<usize> = (0..S_POINTS).step_by(40).collect();
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
@@ -212,7 +197,7 @@ fn the_continua_match_the_python() {
 
 #[test]
 fn the_meshes_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum_bodies.json");
     let s = s_grid(S_POINTS);
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
@@ -289,7 +274,7 @@ fn the_meshes_match_the_python() {
 
 #[test]
 fn the_waveguides_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum_bodies.json");
     let s = s_grid(S_POINTS);
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
@@ -345,7 +330,7 @@ fn the_waveguides_match_the_python() {
 
 #[test]
 fn the_plates_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum_bodies.json");
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("plate: ") {
             continue;
@@ -403,7 +388,7 @@ fn the_plates_match_the_python() {
 
 #[test]
 fn the_wavenumbers_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum_bodies.json");
     let o = &fx["cases"]["wavenumbers"]["outputs"];
     for (name, p) in o["patterns"].as_object().unwrap() {
         let a = complex(&p["amplitudes"]);

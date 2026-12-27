@@ -3,8 +3,7 @@
 //! tabs and the Matrices tab's numbers. Texts exactly; numbers to RTOL of the largest in their array (a lone number,
 //! of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::{Value, json};
 use vib_kernels::linalg::Mat;
 use vib_models::chain::ChainSystem;
@@ -18,21 +17,6 @@ use vib_models::table::Row;
 const RTOL: f64 = 1e-6;
 const EVERY: usize = 6; // `COUPLING_EVERY`
 const FRF_EVERY: usize = 50; // `COUPLING_FRF_EVERY`
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "coupling_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -185,7 +169,7 @@ fn state(s: &Value) -> CouplingTrial {
 
 #[test]
 fn every_state_s_views() {
-    let f = fixture();
+    let f = golden("coupling_views.json");
     let cases = f["cases"].as_object().unwrap();
     assert!(cases.len() >= 13);
     for (name, c) in cases {

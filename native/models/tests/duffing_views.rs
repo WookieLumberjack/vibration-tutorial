@@ -2,8 +2,7 @@
 //! `duffing_views` says what it holds): the info line, harmonic balance's curves, the response, phase and chart views
 //! and the readout along scripted live runs, the steady states and Floquet's chart.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::duffing::Sweep;
 use vib_models::duffing_trials::{DuffingState, span};
@@ -18,21 +17,6 @@ use vib_models::plot::Curve;
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a live run's thousands of exact steps
 const MEASURED: f64 = 1e-6; // what's measured from a run: its cycles' sums, a fit
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "duffing_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -155,7 +139,7 @@ fn state(name: &str) -> DuffingState {
 
 #[test]
 fn info_and_harmonic_balance_match() {
-    let want = fixture();
+    let want = golden("duffing_views.json");
     for (name, s) in states() {
         text(&format!("info {name}"), &info(&s), &want["info"][name]);
     }
@@ -204,7 +188,7 @@ fn info_and_harmonic_balance_match() {
 
 #[test]
 fn floquets_chart_matches() {
-    let want = &fixture()["chart"];
+    let want = &golden("duffing_views.json")["chart"];
     for z in [0.025, 0.1] {
         let c = chart(z);
         let w = &want[z.to_string().as_str()];
@@ -352,7 +336,7 @@ fn run(mut state: DuffingState, script: &[Op], want: &Value) {
 
 #[test]
 fn the_panels_follow_the_runs() {
-    let want = fixture();
+    let want = golden("duffing_views.json");
     let runs = &want["runs"];
     let theory = DuffingState {
         freq_hz: 4.0,

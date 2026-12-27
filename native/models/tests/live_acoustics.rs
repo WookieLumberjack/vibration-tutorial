@@ -2,29 +2,13 @@
 //! says what it holds): four panels' mode counts; the opening panel shaken until a point lands, its slice and steady
 //! phasors; the loss factor and then the thickness changed as it runs; sound until a point lands; a reset.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::live_acoustics::{Drive, Kind, LiveAcoustics, Panel, Point, first_mode, mode_count, pace};
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a run of exact steps and least-squares fits, against NumPy's
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_acoustics.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -92,7 +76,7 @@ fn until_landed(run: &mut LiveAcoustics, most: f64) -> f64 {
 
 #[test]
 fn the_panel_runs_as_the_pythons() {
-    let g = fixture();
+    let g = golden("live_acoustics.json");
     let panels = [
         Panel::default(),
         Panel {

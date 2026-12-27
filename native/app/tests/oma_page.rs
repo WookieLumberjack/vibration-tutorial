@@ -4,11 +4,10 @@
 //! scrub, predictions after play, Defaults, a practice setup and following the course's chain are driven through the
 //! page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::oma_page::{CHAIN_NAME, Changed, FORCES_NAME, OmaPage, TABS};
 use vib_app::page::Page;
 use vib_models::chain::ChainSystem;
@@ -17,16 +16,7 @@ use vib_models::oma_trials::{OmaState, TAB_MODES, TAB_STABILIZATION};
 use vib_models::practice::Draw;
 
 fn harness() -> Harness<'static, OmaPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut OmaPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        OmaPage::new(),
-    );
-    h.run();
-    h
+    page_harness(OmaPage::new())
 }
 
 fn trial(page: &OmaPage, name: &str) -> usize {

@@ -3,28 +3,12 @@
 //! across kinds and masses; `deflection_for`; and live runs scripted through dwells, ramps, live changes, a pluck,
 //! a switch of what shakes and a reset.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::isolation::{Isolator, Mount, carry, deflection_for, held, live_system};
 use vib_models::live_isolation::{CAPACITY, LiveIsolation, N_COLUMNS, Shaking, by_speed, col, dwell, free_body};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "isolation.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -87,7 +71,7 @@ fn shaking(v: &Value) -> Shaking {
 
 #[test]
 fn each_isolator_is_the_pythons() {
-    let f = fixture();
+    let f = golden("isolation.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if name.contains(": ") || name == "deflection_for" {
@@ -144,7 +128,7 @@ fn each_isolator_is_the_pythons() {
 
 #[test]
 fn carry_is_the_pythons() {
-    let f = fixture();
+    let f = golden("isolation.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("carry: ") {
@@ -165,7 +149,7 @@ fn carry_is_the_pythons() {
 
 #[test]
 fn deflection_for_is_the_pythons() {
-    let f = fixture();
+    let f = golden("isolation.json");
     let case = &f["cases"]["deflection_for"];
     let found: Vec<f64> = case["inputs"]["pairs"]
         .as_array()
@@ -202,7 +186,7 @@ fn run(case: &Value) -> LiveIsolation {
 
 #[test]
 fn the_live_runs_are_the_pythons() {
-    let f = fixture();
+    let f = golden("isolation.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

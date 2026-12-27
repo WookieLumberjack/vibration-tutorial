@@ -3,26 +3,16 @@
 //! notes' minute, the tabs, the trials and predictions after play, the scrub, Reset, Defaults and a practice setup
 //! are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::fatigue_page::{CHAIN_NAME, FORCES_NAME, FatiguePage, TABS};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::fatigue_trials::{FatigueState, TAB_DAMAGE, TAB_RAINFLOW, TAB_RANGES};
 
 fn harness() -> Harness<'static, FatiguePage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut FatiguePage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        FatiguePage::new(),
-    );
-    h.run();
-    h
+    page_harness(FatiguePage::new())
 }
 
 fn trial(page: &FatiguePage, name: &str) -> usize {

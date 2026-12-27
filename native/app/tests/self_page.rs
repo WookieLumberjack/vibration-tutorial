@@ -3,9 +3,9 @@
 //! body; a tap landing its onset, a steady swing its amplitude, the predictions after play, Defaults and a practice
 //! setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::look;
 use vib_app::page::Page;
 use vib_app::self_drawn::{NAME, SelfView};
@@ -16,16 +16,7 @@ use vib_models::self_trials::{SelfState, TAB_AMPLITUDE, TAB_ONSET};
 use vib_models::self_views::onset_view;
 
 fn harness() -> Harness<'static, SelfPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut SelfPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        SelfPage::new(),
-    );
-    h.run();
-    h
+    page_harness(SelfPage::new())
 }
 
 fn trial(page: &SelfPage, name: &str) -> usize {

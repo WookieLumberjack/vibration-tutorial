@@ -4,8 +4,7 @@
 //! and `TrainSimulator` scripted (a start on the line, a drive's run-up, live changes, the hand, a synchronous
 //! start), sample by sample, column by column.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::torsional::{
@@ -16,21 +15,6 @@ use vib_models::torsional_run::{TrainSimulator, pulses, same_shape, steady_slip}
 use vib_models::torsional_startup::{Motor, MotorKind, compressor_start, drag, fan_start};
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "torsional.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -155,7 +139,7 @@ fn option(v: &Value) -> Option<f64> {
 
 #[test]
 fn the_presets_are_the_pythons() {
-    let f = fixture();
+    let f = golden("torsional.json");
     let ps = presets();
     for (p, want) in ps.iter().zip(f["presets"].as_array().unwrap()) {
         assert_eq!(p.name, want["name"].as_str().unwrap());
@@ -173,7 +157,7 @@ fn the_presets_are_the_pythons() {
 
 #[test]
 fn the_edits_make_the_pythons_trains() {
-    let f = fixture();
+    let f = golden("torsional.json");
     let t = &f["trains"];
     let (fan, comp, genset) = (
         train(&t["fan"]["train"]),
@@ -209,7 +193,7 @@ fn the_edits_make_the_pythons_trains() {
 
 #[test]
 fn every_trains_model_is_the_pythons() {
-    let f = fixture();
+    let f = golden("torsional.json");
     for (name, want) in f["trains"].as_object().unwrap() {
         let tr = train(&want["train"]);
         close(&format!("{name} speeds"), &tr.speeds(), &flat(&want["speeds"]), RTOL);
@@ -400,7 +384,7 @@ fn every_trains_model_is_the_pythons() {
 
 #[test]
 fn the_motors_torques_the_drag_and_the_slip_are_the_pythons() {
-    let f = fixture();
+    let f = golden("torsional.json");
     for (name, want) in f["motors"].as_object().unwrap() {
         let m = motor(&want["motor"]);
         close(
@@ -458,7 +442,7 @@ fn thin(rows: &[Vec<f64>]) -> Vec<Vec<f64>> {
 
 #[test]
 fn the_live_train_steps_as_the_pythons() {
-    let f = fixture();
+    let f = golden("torsional.json");
     for (name, run) in f["runs"].as_object().unwrap() {
         let mut sim = TrainSimulator::new(
             train(&run["train"]),

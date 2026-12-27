@@ -2,8 +2,7 @@
 //! `live_planning` says what it holds): a scripted run's state after each of the reader's changes, its ODS built live
 //! and what a test records of it, and that the ODS settles onto the steady response.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -12,21 +11,6 @@ use vib_models::test_planning as tp;
 
 /// The steps' round-off over a run of thousands, past the fixture's ten figures.
 const RTOL: f64 = 1e-7;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_planning.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -118,7 +102,7 @@ fn check(live: &LivePlanning, want: &Value) {
 
 #[test]
 fn a_scripted_run_matches_the_python_and_the_ods_settles() {
-    let data = fixture();
+    let data = golden("live_planning.json");
     let steps = data["steps"].as_array().unwrap();
     let system = ChainSystem::new(
         vec![1.0, 2.0, 0.5, 1.2],

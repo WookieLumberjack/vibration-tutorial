@@ -2,8 +2,7 @@
 //! `fluid_views` says what it holds): the texts on seven states, and scripted live runs with points landed as the
 //! page lands them, at each the three tabs' views and the readout.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::added_mass::AIR;
 use vib_models::fluid_trials::{FluidState, Lander};
@@ -13,21 +12,6 @@ use vib_models::plot::Curve;
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-6; // a point measured on a run of thousands of exact steps
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "fluid_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -122,7 +106,7 @@ fn states() -> Vec<(&'static str, FluidState)> {
 
 #[test]
 fn the_texts() {
-    let g = fixture();
+    let g = golden("fluid_views.json");
     for (name, s) in states() {
         text(&format!("{name}: info"), &info(&s), &g["info"][name]);
         text(
@@ -163,7 +147,7 @@ enum Op {
 }
 
 fn run(name: &str, mut state: FluidState, script: &[Op]) {
-    let g = fixture();
+    let g = golden("fluid_views.json");
     let want = g["runs"][name].as_array().unwrap();
     let mut looks = want.iter();
     let mut live = LiveFluid::new(state.params(), state.excitation(), CAPACITY);

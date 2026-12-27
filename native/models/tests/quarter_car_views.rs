@@ -2,8 +2,7 @@
 //! `quarter_car_views` says what it holds): the car drawn, the free body, the trace, the readout, the PSDs, Trade-off
 //! and Half car tabs, at rest, driving, changed as it drives and as the half car.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::free_body::Arrow;
 use vib_models::live_car::{LiveCar, MAX_STEPS};
@@ -15,14 +14,6 @@ use vib_models::quarter_car_views::{
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RTOL: f64 = 1e-8;
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -210,7 +201,7 @@ fn half(what: &str, s: &CarState, run: &LiveCar, want: &Value) {
 
 #[test]
 fn the_panels_match_the_python() {
-    let g = fixture("quarter_car_views.json");
+    let g = golden("quarter_car_views.json");
     let s = CarState::default();
     let mut run = live(&s).unwrap();
     let w = &g["rest"];

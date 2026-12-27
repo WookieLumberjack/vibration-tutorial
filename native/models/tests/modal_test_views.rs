@@ -3,8 +3,7 @@
 //! draws replayed (`Replay`), every panel read early and again once the averages are in; LSCF's poles picked by hand
 //! on the opening state's.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::identification::{Method, Stability};
@@ -18,21 +17,6 @@ use vib_models::plot::Curve;
 const RTOL: f64 = 1e-6;
 /// The fixture keeps 10 significant figures.
 const STORED: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "modal_test_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -396,7 +380,7 @@ fn check_panels(
 
 #[test]
 fn every_panel_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("modal_test_views.json");
     let cases = fx["cases"].as_object().unwrap();
     assert_eq!(cases.len(), 9, "the opening state and the eight trials");
     for (name, case) in cases {

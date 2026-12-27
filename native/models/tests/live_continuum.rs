@@ -2,8 +2,7 @@
 //! what it holds): each script's actions replayed, and after each the time, both bodies' fields, which windows
 //! have landed and the points landed so far.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::beams_plates::{Material, Plate, Theory};
 use vib_models::continuum::{Continuum, End, Kind, Scheme};
@@ -11,21 +10,6 @@ use vib_models::continuum_bodies::MeshSpec;
 use vib_models::live_continuum::{At, Drive, LiveContinuum, Medium, Setup, pace};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_continuum.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -172,7 +156,7 @@ fn check(live: &LiveContinuum, want: &Value, what: &str) {
 
 #[test]
 fn the_live_run_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("live_continuum.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         let mut live = LiveContinuum::new(setup(&case["inputs"]["setup"]), drive(&case["inputs"]["drive"]));

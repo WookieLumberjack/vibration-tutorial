@@ -3,29 +3,13 @@
 //! readout, the path, the potential (or E_λ), the log's points beside the steady rates, the free-body diagram;
 //! then a push and the hand on the rim.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::free_body::{Arrow, FreeBody};
 use vib_models::gyroscope::{Launch, Shape};
 use vib_models::gyroscope_views::{self as view, GyroState, PrecessionLog, Setting};
 use vib_models::live_top::{AXIS, CAPACITY, LiveTop, MOMENTUM, col};
 use vib_models::stepping::Stepper;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "gyroscope_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -274,7 +258,7 @@ const RTOL: f64 = 1e-9;
 
 #[test]
 fn each_trial_run_live_shows_what_the_python_does() {
-    let fx = fixture();
+    let fx = golden("gyroscope_views.json");
     for (name, case) in fx["cases"].as_object().unwrap() {
         let trial = state(&case["state"]);
         assert_eq!(view::info(&trial.top()), case["info"].as_str().unwrap(), "{name}: info");
@@ -312,7 +296,7 @@ fn each_trial_run_live_shows_what_the_python_does() {
 
 #[test]
 fn a_push_and_the_hand_on_the_rim_as_the_python() {
-    let fx = fixture();
+    let fx = golden("gyroscope_views.json");
     let w = &fx["hand"];
     let trial = state(&fx["cases"]["Let go at rest"]["state"]);
     let mut live = LiveTop::new(Some(trial.motion()), None, CAPACITY);

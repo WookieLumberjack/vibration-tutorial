@@ -2,12 +2,11 @@
 //! controls are found through AccessKit, as a screen reader finds them; a trial, a live fault, a knock, the band, a
 //! run-up, a trip and a practice setup are driven through the page itself.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::diagnostics_page::{DiagnosticsPage, TABS};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::diagnostics::BearingFault;
 use vib_models::diagnostics_trials::{DiagnosticsTrial, TAB_GEAR, TAB_RUNUP, TAB_SHAFT, TRIP, VIEW_CEPSTRUM};
@@ -15,16 +14,7 @@ use vib_models::diagnostics_views as view;
 use vib_models::live_machine::ShaftFault;
 
 fn harness() -> Harness<'static, DiagnosticsPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut DiagnosticsPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        DiagnosticsPage::new(),
-    );
-    h.run();
-    h
+    page_harness(DiagnosticsPage::new())
 }
 
 fn trial(page: &DiagnosticsPage, name: &str) -> usize {

@@ -4,8 +4,7 @@
 //! `spectral`, its curves and the stable limits; and live runs scripted through Δt changed, live changes, schemes
 //! swapped, α, the drive, a pluck, a reset and a run blowing up.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::integration::{self as ci, Load, Model, SCHEMES, Scheme};
@@ -13,21 +12,6 @@ use vib_models::live_integration::{Drive, LiveIntegration, period};
 
 const RTOL: f64 = 1e-6;
 const FLOOR: f64 = 1e-12; // round-off: two numbers this close are the same
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "integration.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -82,7 +66,7 @@ fn mat(m: &Mat, want: &Value, what: &str) {
 
 #[test]
 fn the_models_match_the_python() {
-    let fx = fixture();
+    let fx = golden("integration.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("model: ") {
@@ -138,7 +122,7 @@ fn the_models_match_the_python() {
 
 #[test]
 fn the_spectral_properties_match_the_python() {
-    let fx = fixture();
+    let fx = golden("integration.json");
     let case = &fx["cases"]["spectral"];
     let omegas = flat(&case["inputs"]["omegas"]);
     let mut seen = 0;
@@ -197,7 +181,7 @@ fn scheme(v: &Value) -> Scheme {
 
 #[test]
 fn the_live_runs_match_the_python() {
-    let fx = fixture();
+    let fx = golden("integration.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

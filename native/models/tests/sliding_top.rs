@@ -3,27 +3,11 @@
 //! rate; the launch state; and `SlidingSimulator` scripted with the hand's push and spin and a live change, to the
 //! rim's event, sample by sample.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::sliding_top::{Event, RoundTop, SlidingSimulator, launch_state};
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "sliding_top.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -73,7 +57,7 @@ fn round_top(v: &Value) -> RoundTop {
 
 #[test]
 fn round_tops_match() {
-    let f = fixture();
+    let f = golden("sliding_top.json");
     let theta = flat(&f["theta"]);
     for (name, t) in f["tops"].as_object().unwrap() {
         let top = round_top(&t["top"]);
@@ -128,7 +112,7 @@ fn round_tops_match() {
 
 #[test]
 fn the_simulator_steps_as_the_pythons() {
-    let f = fixture();
+    let f = golden("sliding_top.json");
     for (name, r) in f["runs"].as_object().unwrap() {
         let mut sim = SlidingSimulator::new(round_top(&r["top"]), number(&r["spin"]), number(&r["tilt"]));
         for (k, step) in r["steps"].as_array().unwrap().iter().enumerate() {
@@ -199,7 +183,7 @@ fn the_simulator_steps_as_the_pythons() {
 
 #[test]
 fn a_shape_cant_change_as_it_runs() {
-    let f = fixture();
+    let f = golden("sliding_top.json");
     let disk = round_top(&f["tops"]["disk"]["top"]);
     let mut sim = SlidingSimulator::new(disk, 100.0, 0.2);
     let rounder = RoundTop {

@@ -4,11 +4,10 @@
 //! settings and the mode driven, the trials and predictions after play, Reset, Defaults, a practice setup and
 //! following the course's chain are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::updating_page::{Changed, FORCES_NAME, MODEL_NAME, STRUCTURE_NAME, TABS, UpdatingPage};
 use vib_models::chain::ChainSystem;
@@ -17,16 +16,7 @@ use vib_models::practice::Draw;
 use vib_models::updating_trials::{TAB_SENSORS, TAB_UPDATING, UpdatingState};
 
 fn harness() -> Harness<'static, UpdatingPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut UpdatingPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        UpdatingPage::new(),
-    );
-    h.run();
-    h
+    page_harness(UpdatingPage::new())
 }
 
 fn trial(page: &UpdatingPage, name: &str) -> usize {

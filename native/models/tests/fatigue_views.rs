@@ -2,8 +2,7 @@
 //! `fatigue_views` says what it holds): the bracket drawn now and back, the free body, the trace, the readout, the
 //! Rainflow, Ranges and Damage tabs, at rest, running, and changed as it runs; the lives as printed and Dirlik's.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::fatigue_trials::{FatigueState, configure, dirlik_hours, live};
 use vib_models::fatigue_views::{
@@ -16,14 +15,6 @@ use vib_models::random_views::ChainDrawing;
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a run of thousands of exact steps, against NumPy's matrix exponential
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -204,7 +195,7 @@ fn panels(what: &str, run: &LiveFatigue, want: &Value) {
 
 #[test]
 fn the_panels_are_the_pythons() {
-    let g = fixture("fatigue_views.json");
+    let g = golden("fatigue_views.json");
     let s = FatigueState::default();
     let mut run = live(&s).unwrap();
     panels("rest", &run, &g["rest"]);

@@ -2,8 +2,7 @@
 //! `tests/golden.py` says what it holds): each pendulum's properties, periods, moments, orbits and tilted rest; RK4
 //! runs; and live runs scripted through plucks, live changes, a grab mid-swing and a reset.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::live_pendulum::{LivePendulum, energy_view, ghost_angle};
 use vib_models::pendulum::{
@@ -11,21 +10,6 @@ use vib_models::pendulum::{
 };
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "pendulum.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -85,7 +69,7 @@ pub fn pendulum(v: &Value) -> Pendulum {
 
 #[test]
 fn each_pendulum_is_the_pythons() {
-    let f = fixture();
+    let f = golden("pendulum.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if name.contains(": ") {
@@ -153,7 +137,7 @@ fn each_pendulum_is_the_pythons() {
 
 #[test]
 fn rk4_runs_are_the_pythons() {
-    let f = fixture();
+    let f = golden("pendulum.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("rk4: ") {
@@ -183,7 +167,7 @@ fn rk4_runs_are_the_pythons() {
 
 #[test]
 fn live_runs_are_the_pythons() {
-    let f = fixture();
+    let f = golden("pendulum.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

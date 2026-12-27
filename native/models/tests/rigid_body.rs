@@ -4,29 +4,13 @@
 //! stepping compared, and a live run with its books. Texts exactly; numbers to RTOL of the largest in their array (a
 //! lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::{Value, json};
 use vib_models::live_rigid_body::{self as lrb, LiveRigidBody};
 use vib_models::rigid_body::{Body, Samples, Shape, Torque, Tumbler, compare, in_frame, products_share, snapped};
 use vib_models::rotation::{self as rot, M3, Turning};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "rigid_body.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -158,7 +142,7 @@ fn body(w: &Value) -> Body {
 
 #[test]
 fn the_rotations_match() {
-    let want = &fixture()["cases"];
+    let want = &golden("rigid_body.json")["cases"];
     let qs: Vec<[f64; 4]> = want["quaternions"]
         .as_array()
         .unwrap()
@@ -228,7 +212,7 @@ fn the_rotations_match() {
 
 #[test]
 fn the_bodies_and_frames_match() {
-    let want = &fixture()["cases"];
+    let want = &golden("rigid_body.json")["cases"];
     for (name, case) in want["bodies"].as_object().unwrap() {
         let b = body(&case["body"]);
         let (moments, p) = b.principal();
@@ -268,8 +252,8 @@ fn the_bodies_and_frames_match() {
 
 #[test]
 fn the_transport_theorem_matches_at_a_runs_samples() {
-    let want = &fixture()["cases"]["snapshot"];
-    let lumpy = body(&fixture()["cases"]["bodies"]["box with a point mass"]["body"]);
+    let want = &golden("rigid_body.json")["cases"]["snapshot"];
+    let lumpy = body(&golden("rigid_body.json")["cases"]["bodies"]["box with a point mass"]["body"]);
     let mut sim = Tumbler::new(lumpy, [1.0, 5.0, 0.5], [1.0, 0.0, 0.0, 0.0]);
     let s = sim.advance(0.2, vib_models::rigid_body::MAX_STEPS_PER_ADVANCE, false);
     let rows: Vec<M3> = s.q.iter().map(|q| rot::transpose(&rot::matrix(q))).collect();
@@ -293,7 +277,7 @@ fn the_transport_theorem_matches_at_a_runs_samples() {
 
 #[test]
 fn a_tumbler_matches_free_thinned_kicked_and_changed() {
-    let cases = &fixture()["cases"];
+    let cases = &golden("rigid_body.json")["cases"];
     let want = &cases["tumbler"];
     let lumpy = body(&cases["bodies"]["box with a point mass"]["body"]);
     let omega = lrb::start_rate(&lumpy, 1, 20.0, 2.0);
@@ -323,7 +307,7 @@ fn a_tumbler_matches_free_thinned_kicked_and_changed() {
 
 #[test]
 fn the_three_ways_of_stepping_compare_as_the_pythons() {
-    let cases = &fixture()["cases"];
+    let cases = &golden("rigid_body.json")["cases"];
     let want = &cases["compare"];
     let lumpy = body(&cases["bodies"]["box with a point mass"]["body"]);
     let q0 = rot::quaternion(&rot::from_euler(0.4, 0.9, -0.3));
@@ -343,7 +327,7 @@ fn the_three_ways_of_stepping_compare_as_the_pythons() {
 
 #[test]
 fn a_live_run_matches_started_changed_and_kicked() {
-    let cases = &fixture()["cases"];
+    let cases = &golden("rigid_body.json")["cases"];
     let want = &cases["live"];
     let lumpy = body(&cases["bodies"]["box with a point mass"]["body"]);
     let start = Body {

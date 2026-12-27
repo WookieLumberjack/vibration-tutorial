@@ -6,8 +6,7 @@
 //! its samples, spectrum, forces and spectrogram are compared by what doesn't depend on the draws (the clock, the
 //! spans, the truths, the tones, the readout, the spectrogram's shape and note).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::live_signals::{Channel, Drive, LiveSignals};
 use vib_models::plot::Curve;
@@ -20,21 +19,6 @@ use vib_models::stepping::Stepper;
 
 /// A run is thousands of exact steps: each the Python's to round-off, their sum drifts further.
 const MOTION: f64 = 1e-7;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "signals_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -285,7 +269,7 @@ fn views(what: &str, run: &LiveSignals, st: &SignalsState, want: &Value, noisy: 
 
 #[test]
 fn every_state_shows_as_the_pythons() {
-    let f = fixture();
+    let f = golden("signals_views.json");
     let frame = number(&f["frame"]);
     let (early, most) = (number(&f["early"]) as usize, number(&f["most"]) as usize);
     for (name, case) in f["cases"].as_object().unwrap() {

@@ -2,7 +2,7 @@
 //! `builder_views` says what it holds): every trial run live as the page starts it, a push and a tap, an edit, a
 //! rotor that can't be worked out, and the Assembly tab on every kind of part.
 
-mod builder_plain;
+use crate::builder_plain;
 
 use builder_plain::{close, close_to, complex, fixture, flat, number, rotor};
 use faer::c64;

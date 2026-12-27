@@ -4,8 +4,7 @@
 //! diagram, the drawing's magnification and the readout. A group of modes sharing a frequency is compared sorted by
 //! main coordinate, as the fixture keeps it.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::live_mounts::{CAPACITY, LiveMounts};
 use vib_models::mounts_trials::{Against, MountsTrial, Start};
@@ -16,21 +15,6 @@ use vib_models::plot::Curve;
 use vib_models::rigid_mounts::Excitation;
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "mounts_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -177,7 +161,7 @@ type Run<'a> = (&'a [f64], &'a [[f64; 5]], bool);
 
 #[test]
 fn each_states_panels_are_the_pythons() {
-    let f = fixture();
+    let f = golden("mounts_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if name.starts_with("live: ") {
@@ -280,7 +264,7 @@ fn each_states_panels_are_the_pythons() {
 
 #[test]
 fn the_live_runs_panels_are_the_pythons() {
-    let f = fixture();
+    let f = golden("mounts_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

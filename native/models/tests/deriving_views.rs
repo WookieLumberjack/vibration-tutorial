@@ -2,8 +2,7 @@
 //! what it holds): each state's numbers under the boxes and its derivations in both coordinates, each body's
 //! free-body diagram unscaled and on scales through time, and the Two ways tab's constraint forces from live runs.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::deriving_trials::{DISC, DerivingTrial};
 use vib_models::deriving_views::{
@@ -19,21 +18,6 @@ use vib_models::live_double_pendulum::LiveDoublePendulum;
 const RTOL: f64 = 1e-6;
 const EVERY: usize = 10;
 const SECONDS: f64 = vib_models::deriving_views::CONSTRAINT_SECONDS;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "deriving_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -181,7 +165,7 @@ const BOBS: [([f64; 4], bool); 3] = [
 
 #[test]
 fn each_states_numbers_derivations_and_free_bodies_are_the_pythons() {
-    let cases = fixture()["cases"].as_object().unwrap().clone();
+    let cases = golden("deriving_views.json")["cases"].as_object().unwrap().clone();
     let mut seen = 0;
     for (name, case) in &cases {
         if name.starts_with("live: ") {
@@ -290,7 +274,7 @@ fn constraint(v: &ConstraintView, want: &Value, what: &str) {
 
 #[test]
 fn the_constraint_forces_from_live_runs_are_the_pythons() {
-    let cases = fixture()["cases"].as_object().unwrap().clone();
+    let cases = golden("deriving_views.json")["cases"].as_object().unwrap().clone();
     let mut seen = 0;
     for (name, case) in &cases {
         if !name.starts_with("live: ") {

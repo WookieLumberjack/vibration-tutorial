@@ -3,8 +3,7 @@
 //! from made-up points and turns; and live runs as the page makes them, the dwells landed on the Transmissibility
 //! tab and the turns built on the Floor force tab.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::isolation::{Isolator, Mount};
@@ -17,21 +16,6 @@ use vib_models::plot::Curve;
 use vib_models::recorder::{Point, Recorder};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "isolation_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -170,7 +154,7 @@ fn same_chart(found: &Chart, want: &Value, what: &str) {
 
 #[test]
 fn each_trials_isolator_is_the_pythons() {
-    let f = fixture();
+    let f = golden("isolation_views.json");
     for t in f["trials"].as_array().unwrap() {
         let s = state(&t["setup"]);
         let (found, want) = (s.isolator(), isolator(&t["isolator"]));
@@ -184,7 +168,7 @@ fn each_trials_isolator_is_the_pythons() {
 
 #[test]
 fn each_states_views_are_the_pythons() {
-    let f = fixture();
+    let f = golden("isolation_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if name.starts_with("live: ") {
@@ -261,7 +245,7 @@ fn each_states_views_are_the_pythons() {
 
 #[test]
 fn the_live_views_are_the_pythons() {
-    let f = fixture();
+    let f = golden("isolation_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

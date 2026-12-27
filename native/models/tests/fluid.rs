@@ -3,8 +3,7 @@
 //! body, a tank's modes, a tuned liquid damper and Den Hartog's tuning; and the live cylinder and tank scripted
 //! through what the reader does, with what its tabs measure.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::added_mass::{AIR, Body, Shape, WATER, flow, wet_frequency};
 use vib_models::live_fluid::{
@@ -18,14 +17,6 @@ use vib_models::sloshing::{
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // thousands of exact steps, against NumPy's matrix exponential
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -85,7 +76,7 @@ fn complex_close(what: &str, got: &[faer::c64], want: &Value, rtol: f64) {
 
 #[test]
 fn added_masses_open_and_walled() {
-    let g = fixture("fluid.json");
+    let g = golden("fluid.json");
     let bodies = &g["cases"]["bodies"]["outputs"];
     for shape in [Shape::Sphere, Shape::Cylinder] {
         for (outer, text) in [(f64::INFINITY, "inf"), (0.08, "0.08"), (0.051, "0.051")] {
@@ -116,7 +107,7 @@ fn added_masses_open_and_walled() {
 
 #[test]
 fn the_flow_about_a_body() {
-    let g = fixture("fluid.json");
+    let g = golden("fluid.json");
     let case = &g["cases"]["flow"];
     let x = flat(&case["inputs"]["x"]);
     let want = &case["outputs"];
@@ -144,7 +135,7 @@ fn the_flow_about_a_body() {
 
 #[test]
 fn a_tanks_modes() {
-    let g = fixture("fluid.json");
+    let g = golden("fluid.json");
     let want = &g["cases"]["tanks"]["outputs"];
     for (l, h, b, name) in [
         (1.0, 0.5, 1.0, "1.0 0.5 1.0"),
@@ -183,7 +174,7 @@ fn a_tanks_modes() {
 
 #[test]
 fn a_tuned_liquid_damper() {
-    let g = fixture("fluid.json");
+    let g = golden("fluid.json");
     let want = &g["cases"]["dampers"]["outputs"];
     let s = Structure::default();
     for (depth, count, zeta, name) in [
@@ -408,7 +399,7 @@ fn run(live: &mut LiveFluid, seconds: f64, chunk: f64) {
 }
 
 fn script(name: &str) -> Vec<Value> {
-    fixture("live_fluid.json")["cases"][name]["outputs"]
+    golden("live_fluid.json")["cases"][name]["outputs"]
         .as_array()
         .unwrap()
         .clone()

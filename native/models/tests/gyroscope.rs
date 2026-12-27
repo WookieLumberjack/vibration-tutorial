@@ -3,8 +3,7 @@
 //! turning points, a let-go motion's cubic, roots, nutation period, mean precession and path), and `TopSimulator`
 //! scripted with the hand's push and spin and a live change of the top, sample by sample.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::gyroscope::{
     Launch, Motion, Path, RPM, Shape, Top, TopSimulator, effective_potential, least_spin, steady_precession,
@@ -13,21 +12,6 @@ use vib_models::gyroscope::{
 use vib_models::numeric::{cubic_roots, ellipk, leggauss};
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "gyroscope.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -130,7 +114,7 @@ fn the_numeric_pieces_are_scipys() {
 
 #[test]
 fn the_tops_moments_and_closed_forms_match() {
-    let f = fixture();
+    let f = golden("gyroscope.json");
     for (name, t) in f["tops"].as_object().unwrap() {
         let tp = top(&t["top"]);
         assert_eq!(tp.symmetric(), t["symmetric"].as_bool().unwrap(), "{name}");
@@ -186,7 +170,7 @@ fn the_tops_moments_and_closed_forms_match() {
 
 #[test]
 fn let_go_motions_match() {
-    let f = fixture();
+    let f = golden("gyroscope.json");
     for (name, m) in f["motions"].as_object().unwrap() {
         let tp = top(&m["top"]);
         let mo = Motion::launched(
@@ -254,7 +238,7 @@ fn let_go_motions_match() {
 
 #[test]
 fn the_simulator_steps_as_the_pythons() {
-    let f = fixture();
+    let f = golden("gyroscope.json");
     let tops = &f["tops"];
     for (name, r) in f["runs"].as_object().unwrap() {
         let mo = Motion::launched(

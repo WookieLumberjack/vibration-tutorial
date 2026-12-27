@@ -2,8 +2,7 @@
 //! `control_views` says what it holds): its scripts replayed, a state set, a tap rung and landed, a dwell run until
 //! its point lands, and at each look the chain, the trace, the three tabs, the readout and the sweep.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::active_control::Law;
 use vib_models::chain::ChainSystem;
@@ -12,21 +11,6 @@ use vib_models::control_views::{self as cv, ResponseKey};
 use vib_models::live_control::{self as lc, Kind};
 use vib_models::plot::Curve;
 use vib_models::recorder::Recorder;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "control_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -144,7 +128,7 @@ fn state_matches(s: &ControlState, want: &Value, what: &str) {
 
 #[test]
 fn every_panel_on_the_scripts_is_the_pythons() {
-    let fx = fixture();
+    let fx = golden("control_views.json");
     for (r, run) in fx["runs"].as_array().unwrap().iter().enumerate() {
         let sys = &run["system"];
         let masses = flat(&sys[0]);

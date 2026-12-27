@@ -4,8 +4,7 @@
 //! Damping tab through landed values, a changed chain and the curves. Texts exactly; numbers to RTOL of the largest
 //! in their array (a lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_models::chain::ChainSystem;
@@ -20,21 +19,6 @@ use vib_models::sim_views::{
 };
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "sim_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -221,7 +205,7 @@ fn damping_plain(v: &DampingView) -> Value {
 
 #[test]
 fn every_state_s_panels() {
-    let f = fixture();
+    let f = golden("sim_views.json");
     for (name, c) in f["cases"].as_object().unwrap() {
         if c.get("state").is_none() {
             continue;
@@ -294,7 +278,7 @@ fn every_state_s_panels() {
 
 #[test]
 fn the_damping_tab_clock_and_drive() {
-    let f = fixture();
+    let f = golden("sim_views.json");
     let tab = &f["cases"]["damping tab"];
     let base = ChainSystem::uniform(4, 1.0, 400.0, 2.0).unwrap();
     let mut sweeps = Sweeps::default();

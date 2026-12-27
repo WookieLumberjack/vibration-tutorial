@@ -3,11 +3,10 @@
 //! panel; a point landing and its sound, a sweep, the tabs, the trials and predictions after play, Reset, Defaults
 //! and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
 use vib_app::acoustics_page::{AcousticsPage, EDGE, FORCES_NAME, PANEL_NAME, SLICE_NAME, TABS};
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::acoustics_trials::{self as trials, AcousticsState, TAB_SEA, TAB_TRANSMISSION, sweep};
 use vib_models::live_acoustics::Kind;
@@ -15,16 +14,7 @@ use vib_models::live_acoustics::Kind;
 const LANDS: f64 = 160.0; // s of the page's clock: enough for a point to land at 500 Hz
 
 fn harness() -> Harness<'static, AcousticsPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut AcousticsPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        AcousticsPage::new(),
-    );
-    h.run();
-    h
+    page_harness(AcousticsPage::new())
 }
 
 fn trial(page: &AcousticsPage, name: &str) -> usize {

@@ -2,8 +2,7 @@
 //! `live_updating` says what it holds): the two chains under the drive, a grip's change to the model, another mode
 //! driven, update presses, other sensors and a reset, the run's state after each.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -12,21 +11,6 @@ use vib_models::model_updating::{Errors, Kind, Residuals, Source, measure};
 
 const RTOL: f64 = 1e-7; // the fixture keeps ten figures; the steps' round-off grows past them over a run
 const STEP: f64 = 1e-5; // an update's step: J by finite differences of 1e-6
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_updating.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -141,7 +125,7 @@ fn check(live: &LiveUpdating, want: &Value, updated: bool) {
 
 #[test]
 fn the_live_run_matches_the_python() {
-    let data = fixture();
+    let data = golden("live_updating.json");
     let structure = ChainSystem::new(
         vec![1.0, 1.5, 2.0],
         vec![4000.0, 3000.0, 2500.0],

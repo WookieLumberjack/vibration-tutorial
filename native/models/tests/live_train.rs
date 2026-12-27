@@ -3,29 +3,13 @@
 //! new motor; the compressor's synchronous start with the excitation changed and the mesh's error taken away; the
 //! record row by row (thinned), its marks, the tracker's points and the books.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::live_train::{LiveTrain, columns};
 use vib_models::torsional::{Disc, DriveTrain, Excitation, Link, Mesh, Shaft};
 use vib_models::torsional_startup::{Motor, MotorKind};
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_train.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -146,7 +130,7 @@ fn option(v: &Value) -> Option<f64> {
 
 #[test]
 fn the_live_train_records_as_the_pythons() {
-    let f = fixture();
+    let f = golden("live_train.json");
     for (name, case) in f.as_object().unwrap() {
         let s = &case["start"];
         let tr = train(&s["train"]);

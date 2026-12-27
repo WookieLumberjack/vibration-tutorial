@@ -2,27 +2,17 @@
 //! found through AccessKit, as a screen reader finds them; a pull and a grip are dragged with the pointer on the drawn
 //! box; a mode let go, a run up, points landing, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui::Pos2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::mounts_page::{MountsPage, TABS};
 use vib_app::page::Page;
 use vib_models::mounts_trials::{Against, MountsTrial, Start, TAB_FORCE};
 use vib_models::rigid_mounts::Excitation;
 
 fn harness() -> Harness<'static, MountsPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut MountsPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        MountsPage::new(),
-    );
-    h.run();
-    h
+    page_harness(MountsPage::new())
 }
 
 fn trial(page: &MountsPage, name: &str) -> usize {

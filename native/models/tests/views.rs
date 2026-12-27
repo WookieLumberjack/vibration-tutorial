@@ -4,8 +4,7 @@
 //! `tests/golden.py` compares: numbers to 1e-6 of the largest in their array, text exactly. A field the Python has
 //! and the port doesn't (a plane body's outline) is left out of the comparison, never one the port has.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_models::damping::{self, LoopView, LossView, Phasor, Turn};
@@ -21,17 +20,7 @@ use vib_models::sdof::{FrfView, Key, PolesView, SdofTrial, pole_drag, poles_view
 const RTOL: f64 = 1e-6;
 
 fn fixture(name: &str) -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        &format!("{name}.json"),
-    ]
-    .iter()
-    .collect();
-    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+    golden(&format!("{name}.json"))
 }
 
 fn number(v: &Value) -> f64 {

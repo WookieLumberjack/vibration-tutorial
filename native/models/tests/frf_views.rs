@@ -3,8 +3,7 @@
 //! and for the Forces tab's states the force worked back, the L-curve and the Picard plot. Texts exactly; numbers to
 //! RTOL of the largest in their array (a lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_models::force_id::{Method, Output, Shape};
@@ -17,21 +16,6 @@ use vib_models::modal::modal_analysis;
 
 const RTOL: f64 = 1e-6;
 const EVERY: usize = 20; // tests/golden.py's FRF_EVERY
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "frf_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -302,7 +286,7 @@ fn case(t: &FrfTrial) -> Value {
 
 #[test]
 fn every_state_s_panels() {
-    let f = fixture();
+    let f = golden("frf_views.json");
     for (name, c) in f["cases"].as_object().unwrap() {
         let t = trial(&c["state"]);
         let found = case(&t);
@@ -317,7 +301,7 @@ fn every_state_s_panels() {
 
 #[test]
 fn log_ticks_and_hz_lists() {
-    let f = fixture();
+    let f = golden("frf_views.json");
     for (key, mantissas) in [("1e-05 0.03 (1,)", vec![1]), ("0.2 15.0 (1, 2, 5)", vec![1, 2, 5])] {
         let parts: Vec<&str> = key.split(' ').collect();
         let (lo, hi) = (parts[0].parse::<f64>().unwrap(), parts[1].parse::<f64>().unwrap());

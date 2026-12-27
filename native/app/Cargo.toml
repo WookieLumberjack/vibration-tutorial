@@ -5,6 +5,9 @@ edition = "2024"
 publish = false
 description = "vib_tutorial in egui (#689 item 14): the app shell the ported pages run in, natively"
 license = "MIT"
+# The tests are one program, tests/main.rs, a module a file (#923): a change links one test binary, not one a file.
+# Off, a new file in tests/ would quietly become a program of its own: add its `mod` to main.rs.
+autotests = false
 
 [[bin]]
 name = "vib-tutorial-egui"
@@ -26,3 +29,7 @@ webbrowser = "1.2.8"
 [dev-dependencies]
 # Runs the app headless and finds its widgets through AccessKit, as a screen reader would.
 egui_kittest = { version = "0.38.1", features = ["eframe"] }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

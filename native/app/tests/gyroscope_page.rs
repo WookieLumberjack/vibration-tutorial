@@ -3,12 +3,11 @@
 //! view; a live change, a change that lets it go again, the dwell's points, the table, predictions after play,
 //! Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::gyroscope_page::{Field, GyroscopePage};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::gyroscope::{Launch, Shape};
 use vib_models::gyroscope_views::{GyroState, Setting, TAB_PATH, TAB_POTENTIAL, TAB_PRECESSION, TABS};
@@ -17,16 +16,7 @@ use vib_models::stepping::Stepper;
 const TOP: &str = "The top in 3D";
 
 fn harness() -> Harness<'static, GyroscopePage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut GyroscopePage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        GyroscopePage::new(),
-    );
-    h.run();
-    h
+    page_harness(GyroscopePage::new())
 }
 
 fn trial(page: &GyroscopePage, name: &str) -> usize {

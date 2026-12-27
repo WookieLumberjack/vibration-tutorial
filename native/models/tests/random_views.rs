@@ -2,8 +2,7 @@
 //! holds): each state resolved on the default chain, then its run (the knots silenced from a state set by hand) at
 //! two checkpoints, every panel's numbers and texts; and the opening's run changed to a trial as it runs.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::live_random::{LiveRandom, MAX_STEPS};
@@ -15,21 +14,6 @@ use vib_models::random_views::{
 };
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "random_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -302,7 +286,7 @@ fn same_resolved(what: &str, got: &RandomState, want: &Value) {
 
 #[test]
 fn every_state_resolves_and_shows_as_the_pythons() {
-    let fx = fixture();
+    let fx = golden("random_views.json");
     let c = &fx["chain"];
     let masses = flat(&c["masses"]);
     let n = masses.len();
@@ -331,7 +315,7 @@ fn every_state_resolves_and_shows_as_the_pythons() {
 
 #[test]
 fn the_run_changed_to_a_trial_as_it_runs() {
-    let fx = fixture();
+    let fx = golden("random_views.json");
     let c = &fx["chain"];
     let chain = ChainSystem::new(
         flat(&c["masses"]),

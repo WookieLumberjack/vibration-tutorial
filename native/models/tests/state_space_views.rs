@@ -3,29 +3,13 @@
 //! the (x₁, x₂) plane, the starts, the Sizes tab, a state placed on a plane, and drags snapped. Texts exactly; numbers
 //! to RTOL of the largest in their array (a lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_models::state_space_trials::{OWN, StateTrial};
 use vib_models::state_space_views::{self as v, Grid, MatricesView, PairShape, PlaneLabels};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "state_space_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -158,7 +142,7 @@ fn trial(w: &Value) -> StateTrial {
 
 #[test]
 fn every_state_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("state_space_views.json");
     let cases = fx["cases"].as_object().unwrap();
     assert_eq!(cases.len(), 12, "the opening, 8 trials and 3 more");
     let x = [[0.03, -0.01], [0.0, 0.02], [-0.012, 0.004]];
