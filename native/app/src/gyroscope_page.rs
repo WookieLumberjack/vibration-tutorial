@@ -38,6 +38,7 @@ use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
@@ -1218,7 +1219,7 @@ impl Page for GyroscopePage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("gyroscope controls")
+        present::left("gyroscope controls")
             .resizable(true)
             .default_size(300.0)
             .size_range(230.0..=400.0)
@@ -1227,7 +1228,7 @@ impl Page for GyroscopePage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("gyroscope tabs")
+        present::right("gyroscope tabs")
             .resizable(true)
             .default_size(430.0)
             .size_range(320.0..=640.0)

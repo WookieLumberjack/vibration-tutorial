@@ -41,6 +41,7 @@ use crate::data::ThemeData;
 use crate::look::{TEXT_PX, color};
 use crate::page::Page;
 use crate::plots::{self, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Run, TrialBox};
@@ -1401,7 +1402,7 @@ impl Page for BasesPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("bases controls")
+        present::left("bases controls")
             .resizable(true)
             .default_size(270.0)
             .size_range(230.0..=380.0)
@@ -1410,7 +1411,7 @@ impl Page for BasesPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("bases tabs")
+        present::right("bases tabs")
             .resizable(true)
             .default_size(460.0)
             .size_range(320.0..=640.0)

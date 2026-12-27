@@ -53,6 +53,7 @@ use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -2408,7 +2409,7 @@ impl Page for BuilderPage {
         }
         self.keys(ui);
         let paint = self.paint(theme);
-        egui::Panel::left("builder controls")
+        present::left("builder controls")
             .resizable(true)
             .default_size(270.0)
             .size_range(230.0..=400.0)
@@ -2417,7 +2418,7 @@ impl Page for BuilderPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("builder tabs")
+        present::right("builder tabs")
             .resizable(true)
             .default_size(420.0)
             .size_range(320.0..=640.0)

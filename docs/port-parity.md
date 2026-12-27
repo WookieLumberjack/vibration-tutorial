@@ -37,13 +37,14 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | The Projector theme: every pen twice as wide, every marker 1.4 times as large (`plot_patches.mkPen`) | the plots' series and every stroke of a drawn body (`look::set_scales`, #950 A3); a page's own markers on a plot (a scrub line, a drive's line) keep their width | ported |
 | Theory, F1 (the page's Theory tab) | Notes, F1: the page's notes in the browser | dropped: the notes are exported HTML, read in the browser (step 1) |
 | Theory window, Ctrl+F1; Ctrl+F; Alt+← / →; Ctrl+= / − / 0 | the browser's own search, history and zoom | dropped: the notes are in the browser |
-| Size box (scales the window) | none | gap |
+| Size box (scales the window, after a restart) | Size (egui's zoom factor, at once; Ctrl+= / − / 0 step it), kept between runs (#950 A3) | ported |
 | About | none | gap |
 | Run bar: Start/Pause/Resume, Reset, Speed, the clock | the same; Speed and the clock on the page | ported |
 | Run bar: what Start runs, where a page says ("Build H") | the same (`Page::motion_label`) | ported |
 | The chain the pages follow: a trial on one replaces it on all, Defaults puts back the one they opened with | the same: the shell keeps it, hands it to a page that follows it as it shows and takes back the one it leaves (`Page::chain`) | ported |
 | Run bar: Hold curves, Clear held, H / Shift+H; Defaults clears them | the same (`plots.rs`) | ported |
-| F5 Present; F6 pointer, F7 ink, Esc | none | gap |
+| F5 Present (its three levels), Show panes | the same, the course list folded too; for the session only (#689 decision 7), not kept (`present.rs`, #950 A3) | ported |
+| F6 pointer, F7 ink, Esc | none | gap: after v0.4.0 (#950 B7) |
 | Alt+PgDown / PgUp (next and previous Thing to try) | the same | ported |
 | Keys (the list of keys) | Keys | ported |
 | Ctrl+Z / Ctrl+Shift+Z (builders only) | none | not yet: no builder is ported |

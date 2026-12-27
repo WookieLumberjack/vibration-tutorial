@@ -38,6 +38,7 @@ use crate::drawn::{BodyView, Did, Paint};
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, SteadyRange, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::{SPEEDS, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
@@ -936,7 +937,7 @@ impl Page for IntegrationPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = Self::paint(theme);
-        egui::Panel::left("integration controls")
+        present::left("integration controls")
             .resizable(true)
             .default_size(290.0)
             .size_range(230.0..=400.0)
@@ -945,7 +946,7 @@ impl Page for IntegrationPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("integration tabs")
+        present::right("integration tabs")
             .resizable(true)
             .default_size(440.0)
             .size_range(320.0..=640.0)

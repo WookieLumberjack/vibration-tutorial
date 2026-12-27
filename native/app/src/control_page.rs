@@ -48,6 +48,7 @@ use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{SteadyRange, dots, line, named, pieces, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1465,7 +1466,7 @@ impl Page for ControlPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("control controls")
+        present::left("control controls")
             .resizable(true)
             .default_size(290.0)
             .size_range(230.0..=400.0)
@@ -1474,7 +1475,7 @@ impl Page for ControlPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("control tabs")
+        present::right("control tabs")
             .resizable(true)
             .default_size(500.0)
             .size_range(340.0..=680.0)

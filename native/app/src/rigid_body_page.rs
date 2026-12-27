@@ -41,6 +41,7 @@ use crate::equations_ui::parts_ui;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, dashed, line, still};
+use crate::present;
 use crate::rich;
 use crate::rigid_drawn::{BodyView, FrameView, RigidDid, RigidPaint};
 use crate::sdof_page::{SPEEDS, speed_text};
@@ -1268,7 +1269,7 @@ impl Page for RigidBodyPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("rigid body controls")
+        present::left("rigid body controls")
             .resizable(true)
             .default_size(270.0)
             .size_range(230.0..=380.0)
@@ -1277,7 +1278,7 @@ impl Page for RigidBodyPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("rigid body tabs")
+        present::right("rigid body tabs")
             .resizable(true)
             .default_size(460.0)
             .size_range(320.0..=640.0)

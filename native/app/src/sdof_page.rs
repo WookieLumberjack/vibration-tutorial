@@ -37,6 +37,7 @@ use crate::drawn::{BodyView, Did, Paint, free_body};
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1399,7 +1400,7 @@ impl Page for SdofPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("sdof controls")
+        present::left("sdof controls")
             .resizable(true)
             .default_size(255.0)
             .size_range(220.0..=380.0)
@@ -1408,7 +1409,7 @@ impl Page for SdofPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, paint("force")));
             });
-        egui::Panel::right("sdof tabs")
+        present::right("sdof tabs")
             .resizable(true)
             .default_size(390.0)
             .size_range(320.0..=640.0)

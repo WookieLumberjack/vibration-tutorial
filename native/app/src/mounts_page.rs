@@ -40,6 +40,7 @@ use crate::look::color;
 use crate::mounts_drawn::{MountDid, MountView, MountsPaint, SPRING, Shown, forces_ui};
 use crate::page::Page;
 use crate::plots::{self, dashed, dots, line, pieces, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
@@ -1335,7 +1336,7 @@ impl Page for MountsPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("mounts controls")
+        present::left("mounts controls")
             .resizable(true)
             .default_size(290.0)
             .size_range(220.0..=400.0)
@@ -1344,7 +1345,7 @@ impl Page for MountsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, paint("force")));
             });
-        egui::Panel::right("mounts tabs")
+        present::right("mounts tabs")
             .resizable(true)
             .default_size(430.0)
             .size_range(320.0..=640.0)

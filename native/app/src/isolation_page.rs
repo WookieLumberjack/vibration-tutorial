@@ -44,6 +44,7 @@ use crate::look::color;
 use crate::page::Page;
 use crate::plane_body;
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
@@ -1365,7 +1366,7 @@ impl Page for IsolationPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("isolation controls")
+        present::left("isolation controls")
             .resizable(true)
             .default_size(270.0)
             .size_range(220.0..=380.0)
@@ -1374,7 +1375,7 @@ impl Page for IsolationPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, paint("force")));
             });
-        egui::Panel::right("isolation tabs")
+        present::right("isolation tabs")
             .resizable(true)
             .default_size(430.0)
             .size_range(320.0..=640.0)

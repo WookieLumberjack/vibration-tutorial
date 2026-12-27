@@ -41,6 +41,7 @@ use crate::drawn::{free_body_columns, free_body_named};
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::self_drawn::{MAX_DRAG, SWING, SelfDid, SelfPaint, SelfView, Trail, WAKE_WAVE};
 use crate::trials::{Ask, Run, TrialBox};
@@ -1207,7 +1208,7 @@ impl Page for SelfPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("self controls")
+        present::left("self controls")
             .resizable(true)
             .default_size(260.0)
             .size_range(220.0..=380.0)
@@ -1216,7 +1217,7 @@ impl Page for SelfPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("self tabs")
+        present::right("self tabs")
             .resizable(true)
             .default_size(420.0)
             .size_range(320.0..=640.0)

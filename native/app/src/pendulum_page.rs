@@ -38,6 +38,7 @@ use crate::page::Page;
 use crate::pendulum_drawn::{Did, PendulumPaint, PendulumView};
 use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
@@ -1090,7 +1091,7 @@ impl Page for PendulumPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("pendulum controls")
+        present::left("pendulum controls")
             .resizable(true)
             .default_size(250.0)
             .size_range(220.0..=380.0)
@@ -1099,7 +1100,7 @@ impl Page for PendulumPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("pendulum tabs")
+        present::right("pendulum tabs")
             .resizable(true)
             .default_size(430.0)
             .size_range(320.0..=640.0)

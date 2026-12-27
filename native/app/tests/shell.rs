@@ -305,6 +305,61 @@ fn pages_folds_the_course_list_away_and_back() {
 const FORCES_NAME_SHOCK: &str = vib_app::shock_page::FORCES_NAME;
 
 /// A placeholder, as a page not ported would be (every page is now): the last page's place given one.
+#[test]
+fn f5_folds_the_panes_level_by_level_and_show_panes_brings_them_back() {
+    // #950 A3: the controls, then the tabs too, then back; the course list folded while presenting
+    let mut h = harness(None, quiet());
+    let groups = data::course();
+    let shown = |h: &Harness<'_, Shell>, text: &str| h.query_all_by_label(text).count() > 0;
+    let (control, tab, group) = ("Mass m:", "Frequency response", groups[1].name.as_str());
+    for name in [control, tab, group] {
+        assert!(shown(&h, name), "{name} at first");
+    }
+    assert!(!shown(&h, "Show panes"));
+    h.key_press(egui::Key::F5);
+    h.run();
+    assert!(
+        !shown(&h, control) && shown(&h, tab) && !shown(&h, group),
+        "no controls"
+    );
+    assert!(shown(&h, "Show panes"));
+    h.key_press(egui::Key::F5);
+    h.run();
+    assert!(!shown(&h, control) && !shown(&h, tab), "center only");
+    // moving on keeps presenting: the next page's panes fold too
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageDown);
+    h.run();
+    assert!(shown(&h, "Show panes"));
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::PageUp);
+    h.run();
+    h.get_by_label("Show panes").click();
+    h.run();
+    assert!(
+        shown(&h, control) && shown(&h, tab) && shown(&h, group),
+        "every pane back"
+    );
+    assert!(!shown(&h, "Show panes"));
+    // and F5 from the last level comes back round
+    for _ in 0..3 {
+        h.key_press(egui::Key::F5);
+        h.run();
+    }
+    assert!(shown(&h, control) && !shown(&h, "Show panes"));
+}
+
+#[test]
+fn size_and_the_zoom_keys_scale_the_whole_app() {
+    let mut h = harness(None, quiet());
+    assert_eq!(h.ctx.zoom_factor(), 1.0);
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Equals);
+    h.run();
+    assert!((h.ctx.zoom_factor() - 1.1).abs() < 1e-6, "{}", h.ctx.zoom_factor());
+    assert!((h.state().size() - 1.1).abs() < 1e-6, "the Size box follows the keys");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Num0);
+    h.run();
+    assert_eq!(h.state().size(), 1.0);
+}
+
 fn unported(h: &mut Harness<'static, Shell>) -> String {
     let info = data::course().last().unwrap().pages.last().unwrap().clone();
     let attr = info.attr.clone();
