@@ -1,0 +1,1 @@
+- The notes' Check yourself shows each choice problem's options in an order of its own (the right answer was first in 138 of 149), leaves out the trials' predictions (the app asks them after play), a wide equation scrolls in its own box on a phone, and the keys table lists only the egui app's keys.

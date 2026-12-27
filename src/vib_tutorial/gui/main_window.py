@@ -657,7 +657,7 @@ class MainWindow(QtWidgets.QMainWindow):
         box = QtWidgets.QMessageBox(self)
         box.setWindowTitle("About Vibration Tutorial")
         box.setTextFormat(QtCore.Qt.TextFormat.RichText)
-        box.setText(ABOUT_HTML.format(version=v, keys=links.keys_html()))
+        box.setText(ABOUT_HTML.format(version=v, keys=links.keys_html(python=True)))
         box.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextBrowserInteraction)
         box.exec()
 

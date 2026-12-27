@@ -310,11 +310,11 @@ def test_a_pages_first_show_opens_its_theory(app):
     assert tab() != "Theory"  # and that was its first show
     assert set(str(theming.settings().value(INTRODUCED)).split(",")) == {"sdof_page", "forcing_page", "pendulum_page"}
     practice = "⌘F2" if sys.platform == "darwin" else "Ctrl+F2"  # the keys as this platform writes them
-    assert practice in text and practice in ABOUT_HTML.format(version="", keys=links.keys_html())
+    assert practice in text and practice in ABOUT_HTML.format(version="", keys=links.keys_html(python=True))
     listed = " ".join(keys for keys, _ in links.KEYS)
     shortcuts = {s.key().toString() for s in w.findChildren(QtGui.QShortcut) if s.parent() is w}
     assert shortcuts and all(key in listed for key in shortcuts - {f"Ctrl+{i}" for i in range(2, 9)}), shortcuts
-    mac = links.keys_html(mac=True)
+    mac = links.keys_html(mac=True, python=True)  # every row, the Python app's too
     assert "⌘F2" in mac and "⌘[ / ⌘]" in mac and "Ctrl" not in mac and "Alt" not in mac
 
 

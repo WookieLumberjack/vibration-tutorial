@@ -50,10 +50,11 @@ A derivation (`<derivation summary="…">`, `links.derivation`'s div) is folded 
 (`DERIVATION`), opened when a link lands inside it and for printing (`notes.js`).
 
 Check yourself (#915 phase 2): each page ends, before its notation, with its own questions to try in the browser
-(`quiz_html`): every trial's prediction (its choices in the order the page shows them, each wrong one's `why`, and
-the trial's note as the answer), then every practice problem but the specs (which need the page's controls), asked
-once with seed `QUIZ_SEED` (a number is typed and checked within its tolerance; a choice says why it's wrong) with
-its working as the answer. Without JavaScript, each answer still opens by hand.
+(`quiz_html`): every practice problem but the specs (which need the page's controls), asked once with seed
+`QUIZ_SEED` (a number is typed and checked within its tolerance; a choice says why it's wrong, its options in an
+order of its own, `_quiz_order`) with its working as the answer. Without JavaScript, each answer still opens by hand.
+The trials' predictions stay in the app, asked after play about a case not yet tried (#950 A10, C-3): a page
+read first would give them away.
 
 A page is laid out for reading in a browser (#915): the course down the side (`_sidebar`, this page marked, folded on a
 narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
@@ -81,11 +82,14 @@ import importlib
 import json
 import re
 import shutil
+import zlib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from ..core.practice import Prediction
+import numpy as np
+
+from ..core.practice import Question
 from . import figures, links, maths, notation, style
 from .notes_pages import GLOSSARY, page_html
 
@@ -357,31 +361,36 @@ QUIZ_SEED = 1  # the one set of numbers a page's problems are asked with in the 
 
 
 def quiz_html(page: str) -> str:
-    """Page `page`'s Check yourself: its trials' predictions and its problems, but the specs (see the module)."""
+    """Page `page`'s Check yourself: its problems, but the specs (see the module)."""
     module = importlib.import_module(f"vib_tutorial.course.{links.NOTES_MODULES[page]}")
     blocks = []
-    for trial in getattr(module, "TRIALS", ()):
-        p = getattr(trial, "predict", None)
-        if isinstance(p, Prediction):
-            choices = [(p.choices[i], i == p.answer, p.why[i] if p.why else "") for i in p.shown_order()]
-            blocks.append(_choice(f"Predict: {trial.name}", p.prompt, choices, maths.markup(trial.note)))
     for problem in getattr(module, "PROBLEMS", ()):
         q = problem.question(QUIZ_SEED)
         if q.is_spec:
             continue
         kind = f"Problem: {problem.title}"
         if q.is_choice:
-            choices = [(c, i == q.answer, q.why[i] if q.why else "") for i, c in enumerate(q.choices)]
+            choices = [
+                (q.choices[i], i == q.answer, q.why[i] if q.why else "") for i in _quiz_order(page, problem.title, q)
+            ]
             blocks.append(_choice(kind, q.prompt, choices, q.solution))
         else:
             blocks.append(_number(kind, q.prompt, float(q.answer), q.tolerance, q.unit, q.solution))
     if not blocks:
         return ""
     lead = (
-        "<p>This page's questions, to try here: the predictions its Things to try ask, and its practice problems "
-        "with one set of numbers (the app's Practice window asks them afresh each time).</p>"
+        "<p>This page's practice problems, to try here with one set of numbers (the app's Practice window asks them "
+        "afresh each time).</p>"
     )
     return '<h3><a name="check-yourself"></a>Check yourself</h3>\n' + lead + "\n" + "\n".join(blocks) + "\n"
+
+
+def _quiz_order(page: str, title: str, q: Question) -> tuple[int, ...]:
+    """A choice problem's options in the order its Check yourself shows them, seeded by its page and title: the
+    same in every export. `QUIZ_SEED` alone gave every 3-choice problem one order (most draw nothing), the right
+    answer, written first, still first in 138 of 149 (#950 A10, N-1)."""
+    rng = np.random.default_rng(zlib.crc32(f"{page}/{title}".encode()))
+    return tuple(int(k) for k in rng.permutation(len(q.choices)))
 
 
 def _choice(kind: str, prompt: str, choices: list[tuple[str, bool, str]], answer: str) -> str:
@@ -675,7 +684,7 @@ main > .search {{ max-width: 28rem; margin: 0 0 1.5em; }}
 }}
 .m {{ font-family: 'STIX Two Text', serif; white-space: nowrap; font-size: {maths.INLINE_SIZE}em; }}
 .eq > svg, .fig > svg {{ max-width: 100%; height: auto; }}  /* not KaTeX's own: its radicals are SVGs */
-.eq[data-tex] {{ display: block; text-align: center; margin: 0.5em 0; }}
+.eq[data-tex] {{ display: block; text-align: center; margin: 0.5em 0; overflow-x: auto; overflow-y: hidden; }}
 .fig {{ display: block; text-align: center; margin: 1em 0; }}
 figcaption {{ max-width: 560px; margin: 0.4em auto 0; text-align: left; font-size: 0.9em; color: var(--muted); }}
 td .m {{ white-space: normal; }}  /* a notation row's long list of symbols wraps */

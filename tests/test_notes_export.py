@@ -264,10 +264,9 @@ def test_a_derivation_needs_its_summary(tmp_path, monkeypatch):
 
 
 def test_each_page_ends_with_its_own_questions_to_check_yourself(tmp_path):
-    """#915 self-check quizzes: before the notation, every trial's prediction and every problem but the specs, a
-    choice with one right answer and each wrong one's why, a number checked against the answer worked for
-    QUIZ_SEED, and the working (or the trial's note) under The answer."""
-    from vib_tutorial.core.practice import Prediction
+    """#915 self-check quizzes: before the notation, every problem but the specs, a choice with one right answer and
+    each wrong one's why, a number checked against the answer worked for QUIZ_SEED, and the working under The
+    answer; no trial's prediction, which the app asks after play (#950 A10, C-3)."""
     from vib_tutorial.course import isolation_trials as trials
 
     notes_export.export(tmp_path, "Light", ["isolation_page"])
@@ -276,23 +275,36 @@ def test_each_page_ends_with_its_own_questions_to_check_yourself(tmp_path):
     assert page.index('id="check-yourself"') < page.index('id="notation"')
     quiz = page.split('<h2 id="check-yourself">')[1].split('<h2 id="notation">')[0]
     blocks = quiz.split('<div class="quiz">')[1:]
-    predictions = [t for t in trials.TRIALS if isinstance(getattr(t, "predict", None), Prediction)]
     questions = [(p, p.question(notes_export.QUIZ_SEED)) for p in trials.PROBLEMS]
     asked = [(p, q) for p, q in questions if not q.is_spec]
-    assert len(blocks) == len(predictions) + len(asked) and len(asked) < len(questions), "the specs are left out"
+    assert len(blocks) == len(asked) and len(asked) < len(questions), "the specs are left out"
     for block in blocks:
         assert block.count('<details class="quiz-answer">') == 1
         if "quiz-choice" in block:
             assert block.count(" data-right>") == 1
             assert block.count('class="quiz-why"') == block.count('class="quiz-choice"') - 1
-    first = blocks[0]
-    assert f"Predict: {predictions[0].name}" in first and "100 kg machine" in first, "the trial's note answers it"
+    assert 'class="quiz-kind">Predict' not in quiz
     numbers = [(p, q) for p, q in asked if not q.is_choice]
     for problem, q in numbers:
         block = next(b for b in blocks if f"Problem: {problem.title}<" in b)
         assert f'data-answer="{float(q.answer)!r}" data-tolerance="{q.tolerance!r}"' in block
     script = (tmp_path / "notes.js").read_text(encoding="utf-8")
     assert '"quiz-number"' in script and 'closest(".quiz-choice")' in script
+
+
+def test_a_quizs_right_choice_is_anywhere():
+    """#950 A10 (N-1): the right answer, which `make` mostly writes first, is first in about its share of the
+    course's choice problems (it was 138 of 149), and each problem's order is the same in every export."""
+    first = asked = 0
+    for page in links.NOTES_MODULES:
+        quiz = notes_export.quiz_html(page)
+        assert quiz == notes_export.quiz_html(page), "a fixed order"
+        for block in quiz.split('<div class="quiz">')[1:]:
+            choices = re.findall(r'<button type="button" class="quiz-choice"[^>]*>', block)
+            if choices:
+                asked += 1
+                first += " data-right" in choices[0]
+    assert asked > 100 and first < 0.45 * asked, (first, asked)
 
 
 def test_the_web_fonts_are_the_apps_fonts_as_released_woff2():
@@ -401,3 +413,13 @@ def test_every_equation_parses_in_katex():
         if sum(c.nodeType == c.ELEMENT_NODE for c in node.childNodes) != n
     ]
     assert not malformed, "\n".join(f"<{tag}> in {tex}" for tag, tex in malformed)
+
+
+def test_the_notes_keys_are_the_egui_apps_and_an_equation_scrolls_in_its_own_box(tmp_path):
+    """#950 A10: the Single oscillator's keys table leaves the Python app's own keys out (N-5), which its About box
+    keeps; a display equation wider than a phone scrolls sideways by itself, not the page (N-2)."""
+    notes_export.export(tmp_path, "Light", ["sdof_page"])
+    page = (tmp_path / "sdof_page.html").read_text(encoding="utf-8")
+    assert "Space" in page and links.PYTHON_ONLY not in page
+    assert links.PYTHON_ONLY in links.keys_html(python=True)
+    assert "overflow-x: auto" in notes_export.stylesheet().split(".eq[data-tex]")[1].split("}")[0]

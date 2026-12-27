@@ -140,9 +140,14 @@ def key_text(keys: str, mac: bool | None = None) -> str:
     return keys
 
 
-def keys_html(mac: bool | None = None) -> str:
-    """`KEYS` as a table, as this platform writes them (`key_text`)."""
-    rows = [f"<tr><td><b>{key_text(keys, mac)}</b></td><td>{what}</td></tr>" for keys, what in KEYS]
+def keys_html(mac: bool | None = None, *, python: bool = False) -> str:
+    """`KEYS` as a table, as this platform writes them (`key_text`): the Python app's own keys only with `python`
+    (its About box), not in the notes, which the egui app opens (#950 A10, N-5)."""
+    rows = [
+        f"<tr><td><b>{key_text(keys, mac)}</b></td><td>{what}</td></tr>"
+        for keys, what in KEYS
+        if python or not what.endswith(PYTHON_ONLY)
+    ]
     return '<table cellspacing="0" cellpadding="3">' + "".join(rows) + "</table>"
 
 
