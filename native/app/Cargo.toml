@@ -19,6 +19,7 @@ path = "src/main.rs"
 eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "x11", "wayland"] }
 dunce = "1.0.5"
 egui_plot = "0.39"
+image = { version = "0.25", default-features = false, features = ["png"] } # a plot saved as PNG
 faer = { version = "0.24.4", default-features = false, features = ["std"] }
 percent-encoding = "2.3.2"
 serde = { version = "1", features = ["derive"] }

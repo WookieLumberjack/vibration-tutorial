@@ -43,6 +43,8 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | Run bar: what Start runs, where a page says ("Build H") | the same (`Page::motion_label`) | ported |
 | The chain the pages follow: a trial on one replaces it on all, Defaults puts back the one they opened with | the same: the shell keeps it, hands it to a page that follows it as it shows and takes back the one it leaves (`Page::chain`) | ported |
 | Run bar: Hold curves, Clear held, H / Shift+H; Defaults clears them | the same (`plots.rs`) | ported |
+| A plot's right-click menu: Copy data as CSV, Save data as CSV…, Save image as PNG…, Show all, Hold these curves, Clear held curves; none on an editing canvas | the same but Show all (no plot can be zoomed or panned); the files go to Downloads (the home folder without one), with no dialog, named after the plot, and the run bar says where (`plots.rs`, #950 A4); none on the Frame builder's canvas | ported |
+| Hovering a curve reads its value | none | not ported (optional in #950 A4) |
 | F5 Present (its three levels), Show panes | the same, the course list folded too; for the session only (#689 decision 7), not kept (`present.rs`, #950 A3) | ported |
 | F6 pointer, F7 ink, Esc | none | gap: after v0.4.0 (#950 B7) |
 | Alt+PgDown / PgUp (next and previous Thing to try) | the same | ported |

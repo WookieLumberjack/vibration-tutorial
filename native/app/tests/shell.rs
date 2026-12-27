@@ -306,6 +306,47 @@ const FORCES_NAME_SHOCK: &str = vib_app::shock_page::FORCES_NAME;
 
 /// A placeholder, as a page not ported would be (every page is now): the last page's place given one.
 #[test]
+fn a_plots_right_click_menu_copies_its_csv_and_holds_its_curves() {
+    // #950 A4: the Python's plot_export menu, on Single oscillator's strip, running
+    let mut h = harness(None, quiet());
+    h.key_press(egui::Key::Space);
+    h.run_steps(20);
+    let plot = "Displacement x against Time";
+    h.get_by_label(plot).click_secondary();
+    h.run_steps(2);
+    for item in [
+        "Save data as CSV",
+        "Save image as PNG",
+        "Hold these curves",
+        "Clear held curves",
+    ] {
+        h.get_by_label(item);
+    }
+    h.get_by_label("Copy data as CSV").click();
+    let mut copied = None;
+    for _ in 0..4 {
+        h.step();
+        for c in &h.output().platform_output.commands {
+            if let egui::OutputCommand::CopyText(text) = c {
+                copied = Some(text.clone());
+            }
+        }
+    }
+    let copied = copied.expect("the CSV copied");
+    let mut lines = copied.lines();
+    let header = lines.next().unwrap();
+    assert!(header.starts_with("Time (s),\"Displacement x (m), "), "{header}");
+    assert!(lines.count() > 5, "a row a sample");
+    assert!(!vib_app::plots::any_held());
+    h.get_by_label(plot).click_secondary();
+    h.run_steps(2);
+    h.get_by_label("Hold these curves").click();
+    h.run_steps(3);
+    assert!(vib_app::plots::any_held(), "the strip's curves held");
+    assert!(h.query_by_label("Copy data as CSV").is_none(), "the menu closed");
+}
+
+#[test]
 fn f5_folds_the_panes_level_by_level_and_show_panes_brings_them_back() {
     // #950 A3: the controls, then the tabs too, then back; the course list folded while presenting
     let mut h = harness(None, quiet());
