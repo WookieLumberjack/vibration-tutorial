@@ -215,6 +215,25 @@ def test_the_notes_are_searched_by_their_plain_text(tmp_path):
     assert search("zzqx") == [] and search("   ") == []
 
 
+def test_a_symbol_on_its_own_says_what_it_is_and_links_to_the_glossary(tmp_path):
+    """#915 notation hover: an inline maths that is one of the page's notation symbols, alone, is an <abbr> whose
+    title is its row; its rows ride along as JSON for notes.js's popover, which links to the glossary's row. The
+    notation table itself is left alone."""
+    notes_export.export(tmp_path, "Light", ["isolation_page", "glossary"])
+    page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
+    zeta = '<abbr class="sym" data-sym="zeta" title="ζ: damping ratio, c/cc"><span class="m"><i>ζ</i></span></abbr>'
+    assert zeta in page
+    table = page.split("<caption>Each symbol on this page")[1].split("</table>")[0]
+    assert "<abbr" not in table, "the notation table says it already"
+    rows = json.loads(page.split('<script type="application/json" id="symbols">')[1].split("</script>")[0])
+    assert set(rows) == set(re.findall(r'data-sym="([^"]+)"', page)) and rows["zeta"][1].startswith("damping ratio")
+    glossary = (tmp_path / "glossary.html").read_text(encoding="utf-8")
+    assert all(f'id="sym-{key}"' in glossary for key in rows), "each links to its glossary row"
+    assert "<abbr" not in glossary
+    script = (tmp_path / "notes.js").read_text(encoding="utf-8")
+    assert '"#sym-" + abbr.dataset.sym' in script and 'getElementById("symbols")' in script
+
+
 KATEX = notes_export.KATEX_DIR
 
 
