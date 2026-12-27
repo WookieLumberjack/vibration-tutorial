@@ -18,7 +18,7 @@ in your browser (F1, or **Notes**).
 
 | System | File | How to run |
 |---|---|---|
-| Windows 10/11 (64-bit) | `vib-tutorial-egui-preview-*-windows-x64.zip` | Unzip, then run `vib-tutorial-egui\vib-tutorial-egui.exe` (SmartScreen as above). Needs OpenGL 2 or later: any graphics driver. |
+| Windows 10/11 (64-bit) | `vib-tutorial-egui-preview-*-windows-x64.zip` | Unzip, then run `vib-tutorial-egui\vib-tutorial-egui.exe` (SmartScreen as above). Draws with Direct3D 12, or Windows's software renderer (WARP) where there's no graphics driver. |
 | macOS (Apple Silicon) | `vib-tutorial-egui-preview-*-macos-arm64.zip` | Unzip to get **Vibration Tutorial (egui preview).app**; if macOS refuses it, the same `xattr -dr com.apple.quarantine` as above, on this app. |
 | Linux (x86-64) | `vib-tutorial-egui-preview-*-linux-x86_64.tar.gz` | Unpack, then run `vib-tutorial-egui/vib-tutorial-egui`. Needs `libxkbcommon-x11-0` on X11 (`sudo apt install libxkbcommon-x11-0` on Debian or Ubuntu). |
 

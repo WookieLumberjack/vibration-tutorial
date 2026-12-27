@@ -193,7 +193,8 @@ jobs:
 
       - uses: astral-sh/setup-uv@v10.2.0
 
-      # The X11 libraries winit loads, Mesa's software OpenGL and Xvfb, for the launch below.
+      # The X11 libraries winit loads, Mesa's software OpenGL (wgpu's GL backend, through EGL) and Xvfb, for the
+      # launch below.
       - name: Install X11 and OpenGL
         if: runner.os == 'Linux'
         run: |
@@ -220,8 +221,8 @@ jobs:
           uv run python scripts/export_notes.py egui/notes
 
       # To the first painted window and out, twice, the start-up in the job summary. Under Xvfb on Linux;
-      # on Windows the runner has no GPU and only OpenGL 1.1, which egui can't draw with, so a failed
-      # launch there is noted, not fatal (a reader's machine has a driver).
+      # on Windows the runner has no GPU, so wgpu should paint through Direct3D 12's WARP; a failed launch
+      # there is still noted, not fatal, until a nightly shows it painting (#950 A6).
       - name: Smoke-test the build
         run: |
           case "$RUNNER_OS" in
@@ -240,7 +241,7 @@ jobs:
             fi
             if [ ! -s "startup-$run.json" ]; then
               if [ "$RUNNER_OS" = Windows ]; then
-                echo "::warning::The $run launch painted no window (no OpenGL 2+ on the runner)"
+                echo "::warning::The $run launch painted no window (no Direct3D 12 adapter, not even WARP?)"
                 continue
               fi
               echo "::error::The $run launch quit without painting its window"

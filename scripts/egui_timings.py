@@ -17,7 +17,7 @@ percentile), the work split into stepping the model and drawing the page, how ma
 fast the simulation ran against what was asked.
 
 A scenario's label is `mac_timings.py`'s for the same run, so the two reports line up row by row. The egui app's
-paint is what eframe reports of a frame's CPU time less the app's own update: egui's tessellation and the OpenGL
+paint is what eframe reports of a frame's CPU time less the app's own update: egui's tessellation and the wgpu
 calls; the GPU's own time and the wait on the display aren't in it (they show in the frame rate).
 
 With `--startup`, the app's start-up is timed too, cold then warm (`--startup <file>`: to its first painted frame,
@@ -155,7 +155,7 @@ def main() -> int:
         "",
         "Work and paint: median / 95th percentile per frame (ms); late: frames over 25 ms after the last. Step and"
         " draw split the work: stepping the model, and drawing the page (its views and the shapes egui lays out);"
-        " paint: egui's tessellation and the OpenGL calls.",
+        " paint: egui's tessellation and the wgpu calls.",
         "",
         *table(picked, frames),
     ]
