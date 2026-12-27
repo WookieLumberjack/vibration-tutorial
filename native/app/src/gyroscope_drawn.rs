@@ -7,6 +7,7 @@
 //! the end of the axis let go is a push (the drag in space, m, and where it was taken); the ring on the rim held and
 //! dragged along it spins it up (with the spin, +1) or down (−1), reported again as the way changes, and let go.
 
+use crate::look;
 use std::f64::consts::PI;
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape as EShape, Stroke, pos2, vec2};
@@ -250,7 +251,7 @@ impl TopView {
         painter.add(EShape::convex_polygon(
             table,
             Color32::from_rgba_unmultiplied(g.r(), g.g(), g.b(), 40),
-            Stroke::new(1.0, g),
+            look::stroke(1.0, g),
         ));
         painter.extend(EShape::dotted_line(
             &[s.at([0.0; 3]), s.at([0.0, 0.0, 1.15 * r])],
@@ -285,11 +286,11 @@ impl TopView {
                     }
                 })
                 .collect();
-            polyline(&ends, Stroke::new(1.5, paint.mass[1]));
+            polyline(&ends, look::stroke(1.5, paint.mass[1]));
         }
         if !f.track.is_empty() {
             let flat: Vec<V3> = f.track.iter().map(|p| [p[0] - here[0], p[1] - here[1], 0.0]).collect();
-            polyline(&flat, Stroke::new(1.5, paint.mass[2]));
+            polyline(&flat, look::stroke(1.5, paint.mass[2]));
         }
 
         // the body
@@ -297,7 +298,7 @@ impl TopView {
             let m = paint.mass[0];
             Color32::from_rgba_unmultiplied(m.r(), m.g(), m.b(), 110)
         };
-        let strong3 = Stroke::new(3.0, paint.strong);
+        let strong3 = look::stroke(3.0, paint.strong);
         let (rim, spoke, start): (Vec<V3>, [V3; 2], V3) = if self.ball {
             let rt = self.round.expect("a ball is only ever on a table");
             // its outline is a circle on the screen whatever the view; its equator turns with it
@@ -336,15 +337,15 @@ impl TopView {
             let k = if top.shape == Shape::Disc { 1.0 } else { 0.5 };
             if let Some(rt) = self.round {
                 let hub = s.at(add(anchor, scale(f.axis, rt.radius)));
-                painter.circle_stroke(hub, (rt.radius * s.per) as f32, Stroke::new(2.0, paint.strong));
+                painter.circle_stroke(hub, (rt.radius * s.per) as f32, look::stroke(2.0, paint.strong));
             }
             polyline(&[anchor, gc], strong3);
             (rim, [gc, add(gc, scale(f.mark, k * top.radius))], gc)
         };
-        polyline(&rim, Stroke::new(2.0, paint.mass[0]));
+        polyline(&rim, look::stroke(2.0, paint.mass[0]));
         polyline(&spoke, strong3);
         let end = add(anchor, scale(f.axis, r));
-        polyline(&[start, end], Stroke::new(1.5, paint.strong));
+        polyline(&[start, end], look::stroke(1.5, paint.strong));
 
         // the vectors
         if self.show_vectors && norm(f.momentum) > 0.0 {
@@ -380,7 +381,7 @@ impl TopView {
                     continue;
                 }
                 let tip = add(origin, scale(v, length / n));
-                polyline(&[origin, tip], Stroke::new(2.5, color));
+                polyline(&[origin, tip], look::stroke(2.5, color));
                 crate::shown::record("label", name);
                 painter.text(
                     s.at(add(origin, scale(sub(tip, origin), 1.1))),
@@ -397,11 +398,11 @@ impl TopView {
         if let (Some((Hold::End, from)), Some(to)) = (self.hold, self.push_to) {
             painter.line_segment(
                 [s.place(from.0, from.1), s.place(to.0, to.1)],
-                Stroke::new(2.5, paint.force),
+                look::stroke(2.5, paint.force),
             );
         }
         self.place_grip(f.axis, gc, f.momentum, end);
-        painter.circle_stroke(s.at(self.rim_at), GRIP_PX, Stroke::new(2.0, paint.strong));
+        painter.circle_stroke(s.at(self.rim_at), GRIP_PX, look::stroke(2.0, paint.strong));
         self.drawn = true;
         did
     }

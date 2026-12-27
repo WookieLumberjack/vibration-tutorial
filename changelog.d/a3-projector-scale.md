@@ -1,0 +1,1 @@
+- The egui app's Projector theme draws lines twice as wide and markers larger, on the plots and the drawn bodies, as the Python app's does.

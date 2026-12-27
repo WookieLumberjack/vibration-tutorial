@@ -29,6 +29,7 @@ use vib_models::text::{fmt_with, number_with};
 
 use crate::bases_drawn::{dashpot, spring};
 use crate::controls::text_on;
+use crate::look;
 use crate::look::TEXT_PX;
 
 type Point = (f64, f64); // display units
@@ -453,7 +454,7 @@ impl ChainView {
             let tip = xc + f.signum() * len;
             let head = (18.0 / px).min(0.8 * len);
             let back = tip - f.signum() * head;
-            let line = Stroke::new(4.0, paint.force);
+            let line = look::stroke(4.0, paint.force);
             painter.add(Shape::line(vec![to((xc, y)), to((back, y))], line));
             let half = head * (20f64).to_radians().tan();
             painter.add(Shape::convex_polygon(
@@ -486,9 +487,9 @@ impl ChainView {
                 };
                 if on {
                     let fill = if sensor { spots.fill } else { paint.force };
-                    painter.add(Shape::convex_polygon(points, fill, Stroke::new(1.0, spots.background)));
+                    painter.add(Shape::convex_polygon(points, fill, look::stroke(1.0, spots.background)));
                 } else {
-                    painter.add(Shape::closed_line(points, Stroke::new(1.0, spots.off)));
+                    painter.add(Shape::closed_line(points, look::stroke(1.0, spots.off)));
                 }
             }
         }
@@ -497,7 +498,7 @@ impl ChainView {
         {
             let xc = (a + 1) as f64 * SPACING + self.gain * x;
             let base = self.height(a) / 2.0 + 0.18; // set on its mass, as a tuned mass damper on a roof
-            let stroke = Stroke::new(1.5, paint.structure);
+            let stroke = look::stroke(1.5, paint.structure);
             let mass_x = self.centers[a] + MASS_WIDTH / 4.0;
             painter.add(Shape::line(
                 vec![to((mass_x, self.height(a) / 2.0)), to((xc, base))],
@@ -514,14 +515,14 @@ impl ChainView {
     fn paint(&self, ui: &egui::Ui, rect: Rect, state: &ChainState, paint: &ChainPaint) {
         let (to, _) = self.mapping(rect);
         let painter = ui.painter_at(rect);
-        let structure = Stroke::new(2.0, paint.structure);
+        let structure = look::stroke(2.0, paint.structure);
         let line = |pts: &[Point], stroke: Stroke| {
             painter.add(Shape::line(pts.iter().map(|p| to(*p)).collect(), stroke));
         };
         let font = FontId::proportional(TEXT_PX);
         // the wall, hatched, moving with the ground
         let wall = self.gain * state.ground;
-        line(&[(wall, -0.45), (wall, 0.45)], Stroke::new(4.0, paint.structure));
+        line(&[(wall, -0.45), (wall, 0.45)], look::stroke(4.0, paint.structure));
         for k in 0..9 {
             let y = -0.4 + 0.85 * f64::from(k) / 8.0;
             line(&[(wall, y), (wall - 0.1, y - 0.1)], structure);
@@ -529,7 +530,7 @@ impl ChainView {
         // the scale bar
         line(
             &[(0.05, -0.55), (0.05 + MAX_SWING, -0.55)],
-            Stroke::new(2.0, paint.grey),
+            look::stroke(2.0, paint.grey),
         );
         let scale = format!("= {}", length(MAX_SWING / self.gain));
         crate::shown::record("label", &scale);
@@ -547,11 +548,11 @@ impl ChainView {
         let watched_color = self.grips.map_or(outline, |g| g.edge);
         for (i, center) in self.centers.iter().enumerate().take(n) {
             let xr = (i + 1) as f64 * SPACING;
-            line(&[(xr, -0.5), (xr, -0.42)], Stroke::new(1.0, paint.grey));
+            line(&[(xr, -0.5), (xr, -0.42)], look::stroke(1.0, paint.grey));
             let left = center - MASS_WIDTH / 2.0;
             let gap = if i > 0 { rest_gap } else { SPACING - MASS_WIDTH / 2.0 };
             let coil = if self.watched == Some(Watched::Spring(i)) {
-                Stroke::new(4.0, watched_color)
+                look::stroke(4.0, watched_color)
             } else {
                 structure
             };
@@ -577,12 +578,12 @@ impl ChainView {
                     r.left_bottom(),
                     r.left_top(),
                 ];
-                painter.extend(Shape::dashed_line(&corners, Stroke::new(2.5, fill), 6.0, 4.0));
+                painter.extend(Shape::dashed_line(&corners, look::stroke(2.5, fill), 6.0, 4.0));
             } else {
                 let edge = if self.watched == Some(Watched::Mass(i)) {
-                    Stroke::new(4.0, watched_color)
+                    look::stroke(4.0, watched_color)
                 } else {
-                    Stroke::new(1.5, paint.structure)
+                    look::stroke(1.5, paint.structure)
                 };
                 painter.rect(r, 0.0, fill, edge, egui::StrokeKind::Middle);
             }
@@ -599,7 +600,7 @@ impl ChainView {
         if let Some(g) = self.grips {
             let px = f64::from(to((1.0, 0.0)).x - to((0.0, 0.0)).x);
             for (_, _, at) in &self.spots {
-                painter.circle(to(*at), (GRIP_R * px) as f32, g.fill, Stroke::new(2.0, g.edge));
+                painter.circle(to(*at), (GRIP_R * px) as f32, g.fill, look::stroke(2.0, g.edge));
             }
         }
         let (f, target) = (state.force, state.target);
@@ -613,7 +614,7 @@ impl ChainView {
             let px = f64::from(to((1.0, 0.0)).x - to((0.0, 0.0)).x); // px a display unit
             let head = (18.0 / px).min(0.8 * len); // the head's length, 18 px
             let back = tip - f.signum() * head;
-            line(&[(xc, y), (back, y)], Stroke::new(4.0, paint.force));
+            line(&[(xc, y), (back, y)], look::stroke(4.0, paint.force));
             let half = head * (20f64).to_radians().tan();
             painter.add(Shape::convex_polygon(
                 vec![to((tip, y)), to((back, y + half)), to((back, y - half))],
@@ -633,7 +634,7 @@ impl ChainView {
                         square,
                         0.0,
                         spots.fill,
-                        Stroke::new(1.0, spots.edge),
+                        look::stroke(1.0, spots.edge),
                         egui::StrokeKind::Middle,
                     );
                 } else {
@@ -641,12 +642,12 @@ impl ChainView {
                         square,
                         0.0,
                         Color32::TRANSPARENT,
-                        Stroke::new(1.0, spots.off),
+                        look::stroke(1.0, spots.off),
                         egui::StrokeKind::Middle,
                     );
                 }
                 if i == spots.reference {
-                    painter.circle_stroke(at, 9.0, Stroke::new(2.0, spots.ring));
+                    painter.circle_stroke(at, 9.0, look::stroke(2.0, spots.ring));
                 }
             }
         }
@@ -658,7 +659,7 @@ impl ChainView {
                     square,
                     0.0,
                     sensors.fill,
-                    Stroke::new(1.0, sensors.edge),
+                    look::stroke(1.0, sensors.edge),
                     egui::StrokeKind::Middle,
                 );
             }

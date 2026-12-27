@@ -10,6 +10,7 @@
 //! on the rod's pivot, slid along the rod. The view fits the pendulum's reach, only the half of the plane it swings
 //! in while it swings within about 80° (`frame`), and holds still while a grip is dragged.
 
+use crate::look;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::grips::body_size;
 use vib_models::pendulum::{Kind, Pendulum};
@@ -319,12 +320,12 @@ impl PendulumView {
         let (p, r) = (self.pendulum, self.reach);
         let scale = f64::from(to((1.0, 0.0)).x - to((0.0, 0.0)).x); // px a meter
         let segment = |a: (f64, f64), b: (f64, f64), stroke: Stroke| painter.line_segment([to(a), to(b)], stroke);
-        let structure = Stroke::new(1.5, paint.structure);
+        let structure = look::stroke(1.5, paint.structure);
         // the disk, the support, the rest line, the spring
         match p.kind {
             Kind::Torsion => {
                 let fill = Color32::from_rgba_unmultiplied(paint.mass.r(), paint.mass.g(), paint.mass.b(), 70);
-                painter.circle(to((0.0, 0.0)), (r * scale) as f32, fill, Stroke::new(2.0, paint.mass));
+                painter.circle(to((0.0, 0.0)), (r * scale) as f32, fill, look::stroke(2.0, paint.mass));
             }
             Kind::Inverted => {
                 for [a, b] in hatch(-0.25 * r, 0.25 * r, -0.06 * r, true) {
@@ -344,7 +345,7 @@ impl PendulumView {
         };
         painter.extend(Shape::dashed_line(
             &[to((0.0, 0.0)), to((0.0, rest_to))],
-            Stroke::new(1.0, paint.grey),
+            look::stroke(1.0, paint.grey),
             5.0,
             4.0,
         ));
@@ -364,30 +365,30 @@ impl PendulumView {
             && self.hand.is_none()
         {
             let ([a, b], bob) = self.shape(g);
-            segment(a, b, Stroke::new(3.0, paint.faint));
+            segment(a, b, look::stroke(3.0, paint.faint));
             if let Some(c) = bob {
-                painter.circle_stroke(to(c), bob_px, Stroke::new(1.5, paint.faint));
+                painter.circle_stroke(to(c), bob_px, look::stroke(1.5, paint.faint));
             }
         }
         let ([a, b], bob) = self.shape(self.theta);
         let body = match p.kind {
-            Kind::Rod => Stroke::new(9.0, paint.mass),
-            Kind::Torsion => Stroke::new(3.0, paint.structure),
-            _ => Stroke::new(2.0, paint.structure),
+            Kind::Rod => look::stroke(9.0, paint.mass),
+            Kind::Torsion => look::stroke(3.0, paint.structure),
+            _ => look::stroke(2.0, paint.structure),
         };
         segment(a, b, body);
         if let Some(c) = bob {
-            painter.circle(to(c), bob_px, paint.mass, Stroke::new(1.5, paint.structure));
+            painter.circle(to(c), bob_px, paint.mass, look::stroke(1.5, paint.structure));
         }
         painter.circle(
             to((0.0, 0.0)),
             (0.035 * r * scale) as f32,
             paint.background,
-            Stroke::new(1.0, paint.structure),
+            look::stroke(1.0, paint.structure),
         );
         let g = (GRIP_R * r * scale) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), g, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(to(spot), g, paint.background, look::stroke(2.0, paint.strong));
         }
     }
 }

@@ -16,6 +16,7 @@ use vib_models::diagnostics_views::{BodyView, WHIRL};
 use vib_models::live_machine::ShaftFault;
 use vib_models::text::number;
 
+use crate::look;
 use crate::rich;
 
 /// The pinion's pitch radius.
@@ -107,9 +108,9 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
 
     // the casing, its outline shaken by a knock, and the accelerometer on it
     let casing = if b.knock > 0.0 {
-        Stroke::new(4.0, force)
+        look::stroke(4.0, force)
     } else {
-        Stroke::new(2.0, strong)
+        look::stroke(2.0, strong)
     };
     painter.rect_stroke(boxed(CASING), 0.0, casing, egui::StrokeKind::Middle);
     let sensor = paint("mass.0");
@@ -131,13 +132,13 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
     };
     path(
         &gear_outline(b.wheel_teeth, WHEEL_X - PINION, b.wheel, WHEEL_X, 0.0),
-        Stroke::new(1.5, strong),
+        look::stroke(1.5, strong),
     );
     path(
         &gear_outline(b.teeth, PINION, b.pinion, off.0, off.1),
-        Stroke::new(2.0, paint("mass.1")),
+        look::stroke(2.0, paint("mass.1")),
     );
-    let faint = Stroke::new(1.0, paint("faint"));
+    let faint = look::stroke(1.0, paint("faint"));
     path(&circle(0.08, off.0, off.1, 73), faint);
     path(&circle(0.08, WHEEL_X, 0.0, 73), faint);
     if b.gear == GearFault::Crack {
@@ -146,7 +147,7 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
     }
 
     // the bearing: the inner race turns with the shaft (its tick), the balls with the cage
-    let race = Stroke::new(2.0, strong);
+    let race = look::stroke(2.0, strong);
     path(&circle(OUTER, BEARING_X, 0.0, 73), race);
     path(&circle(INNER, BEARING_X, 0.0, 73), race);
     let tick = (INNER * b.pinion.cos(), INNER * b.pinion.sin());
@@ -162,7 +163,7 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
         painter.circle_stroke(
             at(BEARING_X + BALL_PITCH * a.cos(), BALL_PITCH * a.sin()),
             ball_px.max(2.0),
-            Stroke::new(1.5, strong),
+            look::stroke(1.5, strong),
         );
     }
     if let Some(defect) = b.defect {
@@ -207,21 +208,21 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
         painter.rect_stroke(
             boxed((x - 0.15, -0.15, 0.3, 0.3)),
             0.0,
-            Stroke::new(2.0, strong),
+            look::stroke(2.0, strong),
             egui::StrokeKind::Middle,
         );
     }
-    path(&shaft, Stroke::new(3.0, strong));
+    path(&shaft, look::stroke(3.0, strong));
     painter.rect_stroke(
         boxed((DISK_X - DISK_W, dy - DISK_H / 2.0, 2.0 * DISK_W, DISK_H)),
         0.0,
-        Stroke::new(2.0, paint("mass.1")),
+        look::stroke(2.0, paint("mass.1")),
         egui::StrokeKind::Middle,
     );
     if b.shaft == ShaftFault::Rub {
         let (y0, y1) = (DISK_H / 2.0 + RING_GAP * 0.5, -DISK_H / 2.0 - RING_GAP * 1.5);
         for y in [y0, y1] {
-            path(&[(DISK_X - 0.3, y), (DISK_X + 0.3, y)], Stroke::new(2.0, force));
+            path(&[(DISK_X - 0.3, y), (DISK_X + 0.3, y)], look::stroke(2.0, force));
         }
     }
     if b.shaft == ShaftFault::Crack {
@@ -229,11 +230,11 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
         let cx = DISK_X + DISK_W + 0.25;
         path(
             &[(cx - 0.05, -open), (cx, 0.0), (cx + 0.05, -open)],
-            Stroke::new(3.0, force),
+            look::stroke(3.0, force),
         );
     }
     let top = DISK_H / 2.0 + SWING + 0.1;
-    let probe = Stroke::new(3.0, paint("mass.2"));
+    let probe = look::stroke(3.0, paint("mass.2"));
     path(&[(DISK_X, top), (DISK_X, top + 0.4)], probe);
     path(&[(DISK_X + 0.2, top - 0.05), (DISK_X + 0.45, top + 0.35)], probe);
     for (text, x, y, align) in [
@@ -245,7 +246,7 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
     }
     // the whirl's scale bar
     let bar = (SHAFT_B, -DISK_H / 2.0 - SWING);
-    path(&[bar, (bar.0, bar.1 + SWING)], Stroke::new(2.0, muted));
+    path(&[bar, (bar.0, bar.1 + SWING)], look::stroke(2.0, muted));
     label(
         at(SHAFT_B + 0.12, bar.1 + SWING / 2.0),
         Align2::LEFT_CENTER,
