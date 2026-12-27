@@ -1,0 +1,1 @@
+- The browser notes fold a derivation away under its summary, to open when wanted (and opened for printing); the first are Jeffcott's gyroscopic moment and energy balance and Modal coupling's one-entry modal mass (#915).

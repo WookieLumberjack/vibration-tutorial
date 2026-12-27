@@ -78,7 +78,8 @@ resonance the tip receptance is</p>
 The tip moves more than the rest of A, so per unit of tip motion the mode looks light:
 <m>m<sub>a</sub></m> is less than A's total mass. This is the same modal mass the vibration
 absorber presets use for their primary.</p>
-<p><b>Why one entry of φ, squared, is a mass.</b> A mode shape by itself has no size: the
+<derivation summary="Why one entry of φ, squared, is a mass">
+<p>A mode shape by itself has no size: the
 eigenproblem fixes only its <i>shape</i>. Scaled to 1 at the tip, <m>φ̃ = φ/φ<sub>tip</sub></m> is
 dimensionless (meters per meter of tip motion), and its <i>generalized mass</i>
 <m>φ̃<sup>T</sup>Mφ̃ = Σm<sub>i</sub>φ̃<sub>i</sub><sup>2</sup></m> is in kg. Mass-normalizing divides the
@@ -88,6 +89,7 @@ inverting it only undoes the normalization:</p>
 <eq>\frac{1}{\varphi_{\text{tip}}^2} = \tilde\varphi^{\mathsf{T}} M \tilde\varphi = \sum_i m_i \Bigl(\frac{\varphi_i}{\varphi_{\text{tip}}}\Bigr)^2</eq>
 <p>The one entry stands for the whole sum, because the normalization put the whole mode's mass
 into it.</p>
+</derivation>
 <p><b>Why only one entry.</b> Compare B's participation <m>Γ = φ<sup>T</sup>M<b>r</b></m>, the mode
 projected on its load, which is spread over every mass. B pushes on A only at A's tip, so A's
 load is a <i>point load</i>, <m>F<b>e</b><sub>tip</sub></m>, with <m><b>e</b><sub>tip</sub></m> = [0, …,

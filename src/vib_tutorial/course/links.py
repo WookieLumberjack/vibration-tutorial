@@ -11,7 +11,8 @@ loader writes out: `<before>`, the page: links to read first; `<goals page="…"
 to teach, an `<li trial="n" problem="key">` each, whose links set up its Thing to try number n and ask its
 practice problem `key` (`trial:` and `practice:` links, `notes_view.ACTIONS`); `<recap problems="key …">`, a
 part's closing points (an `<li>` each) and links to its problems (`load_notes(..., problems=PROBLEMS)`); `<takeaways>`,
-one `<li>` each; `<eq>` (a
+one `<li>` each; `<derivation summary="…">`, a derivation a reader may skip (the summary plain text), which the
+app shows in full under its summary in bold and the exported notes fold away (`derivation`); `<eq>` (a
 display equation in LaTeX) and `<m>` (inline math), see `maths`; `<notation>`, the page's table of
 symbols, see `notation`; `<cite>` and `<reading>`, its Further reading, see `references`. Figures are
 `<img src="fig:…">`, see `figures`. Show the notes in a `notes_view.NotesBrowser`, which draws them.
@@ -48,6 +49,12 @@ def goals(page: str, *items: tuple[str, str, str]) -> str:
     return f'<h3><a name="goals"></a>On this page you\'ll</h3><ul>{lines}</ul>'
 
 
+def derivation(summary: str, body: str) -> str:
+    """A derivation (`<derivation summary="…">`): its summary in bold over it, in a `derivation` div, which the
+    exported notes fold into a `<details>` (`notes_export`)."""
+    return f'<div class="derivation"><p><b>{summary}</b></p>{body.strip()}</div>'
+
+
 def takeaways(*points: str) -> str:
     """A page's closing list of what to remember."""
     return (
@@ -74,6 +81,7 @@ LINK = re.compile(r'<a href="page:([a-z_]+)#([^"]+)">(.*?)</a>', re.S)
 ITEM = re.compile(r"<li>(.*?)</li>", re.S)
 PART = re.compile(r"<!--([A-Z_]+)-->")
 EQ = re.compile(r"<eq>(.*?)</eq>", re.S)  # a display equation, in LaTeX (`maths`)
+DERIVATION = re.compile(r'<derivation summary="([^"<>]+)">(.*?)</derivation>', re.S)
 
 # The keys, as the first page's notes and the About box list them (macOS shows ⌘ for Ctrl: `keys_html`); a key
 # only one app has says which (`PYTHON_ONLY`), and the egui app's list leaves the Python app's out (`native_data.keys`).
@@ -161,6 +169,9 @@ def load_notes(
         return recap(ITEM.findall(m.group(2)), [(by_key[k].page, k, by_key[k].title) for k in keys])
 
     html = RECAP.sub(_recap, html)
+    html = DERIVATION.sub(lambda m: derivation(m.group(1), m.group(2)), html)
+    if "<derivation" in html:
+        raise ValueError(f"{name}.html has a <derivation> without a summary=\"…\" (or one inside another)")
     html = notation.NOTATION.sub(lambda m: notation.notation_html(m.group(1).split()), html)
     reading = list(dict.fromkeys(references.CITE.findall(html)))
     for found in references.READING.findall(html):

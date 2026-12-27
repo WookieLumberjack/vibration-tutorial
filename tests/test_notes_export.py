@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from xml.dom import minidom
 
+import pytest
+
 from vib_tutorial.course import links, notes_export
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -232,6 +234,31 @@ def test_a_symbol_on_its_own_says_what_it_is_and_links_to_the_glossary(tmp_path)
     assert "<abbr" not in glossary
     script = (tmp_path / "notes.js").read_text(encoding="utf-8")
     assert '"#sym-" + abbr.dataset.sym' in script and 'getElementById("symbols")' in script
+
+
+def test_a_derivation_is_folded_under_its_summary(tmp_path):
+    """#915 collapsible derivations: `<derivation summary="…">` is the app's bold lead over the text, and the
+    exported notes' <details>, opened by notes.js for a link into it and for printing."""
+    from vib_tutorial.course.notes_pages import page_html
+
+    app = page_html("coupling_page")
+    assert '<div class="derivation"><p><b>Why one entry of φ, squared, is a mass</b></p><p>A mode shape' in app
+    notes_export.export(tmp_path, "Light", ["coupling_page"])
+    page = (tmp_path / "coupling_page.html").read_text(encoding="utf-8")
+    folded = page.split('<details class="derivation"><summary>Why one entry of φ, squared, is a mass</summary>')[1]
+    assert folded.lstrip().startswith("<p>A mode shape") and '<span class="eq"' in folded.split("</details>")[0]
+    assert 'class="derivation"><p><b>' not in page
+    script = (tmp_path / "notes.js").read_text(encoding="utf-8")
+    assert '"beforeprint"' in script and 'e.tagName === "DETAILS"' in script
+
+
+def test_a_derivation_needs_its_summary(tmp_path, monkeypatch):
+    from vib_tutorial.course import links
+
+    (tmp_path / "bare.html").write_text("<p>a</p><derivation>b</derivation>", encoding="utf-8")
+    monkeypatch.setattr(links, "THEORY", tmp_path)
+    with pytest.raises(ValueError, match="without a summary"):
+        links.load_notes("bare")
 
 
 KATEX = notes_export.KATEX_DIR

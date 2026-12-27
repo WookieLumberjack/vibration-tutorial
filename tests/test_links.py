@@ -224,7 +224,7 @@ NOTES_TAGS = {
     "tr",
     "ul",
 }
-NOTES_TAGS |= {"before", "goals", "recap", "takeaways", "eq", "m", "rm", "notation", "cite", "reading"}
+NOTES_TAGS |= {"before", "goals", "recap", "takeaways", "derivation", "eq", "m", "rm", "notation", "cite", "reading"}
 ENTITIES = {"amp", "lt", "gt", "nbsp"}
 
 
