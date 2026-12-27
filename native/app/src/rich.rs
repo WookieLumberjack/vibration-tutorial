@@ -179,6 +179,15 @@ pub fn label(ui: &mut egui::Ui, text: &str, weak: bool) -> egui::Response {
     ui.add(egui::Label::new(job).wrap())
 }
 
+/// As `label`, on one line, never wrapped: a control's short name in a grid (#950 A11: Shock's "Duration:" wrapped
+/// in its narrow column).
+pub fn line(ui: &mut egui::Ui, text: &str, weak: bool) -> egui::Response {
+    let v = ui.visuals();
+    let color = if weak { v.weak_text_color() } else { v.text_color() };
+    let job = job(text, color, v.strong_text_color(), f32::INFINITY);
+    ui.add(egui::Label::new(job).extend())
+}
+
 /// As `label`, a `<span role="…">`'s run in its role's color (`paint`).
 pub fn painted(ui: &mut egui::Ui, text: &str, weak: bool, paint: &dyn Fn(&str) -> Color32) -> egui::Response {
     let v = ui.visuals();

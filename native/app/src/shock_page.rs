@@ -334,7 +334,14 @@ impl ShockPage {
         let l = &self.live;
         let b = &l.building;
         let shot = l.rec.as_ref().map_or(0, |r| r.a.len() as u64);
+        // the shot's samples too: a pulse of another shape and the same length is news (#950 A11: the sawtooth's
+        // spectrum kept the half-sine's curve)
+        let samples = l
+            .rec
+            .as_ref()
+            .map_or(0, |r| r.a.iter().fold(0u64, |h, v| h.rotate_left(5) ^ v.to_bits()));
         [
+            samples,
             l.changed_at.to_bits(),
             shot,
             l.zeta.to_bits(),
@@ -389,7 +396,7 @@ impl ShockPage {
         tip: &str,
         enabled: bool,
     ) -> bool {
-        let l = rich::label(ui, label, false); // the Python's rich text: a<sub>g</sub>
+        let l = rich::line(ui, label, false); // the Python's rich text: a<sub>g</sub>
         let speed = (*value).abs().max(range.0.abs().max(0.1)) * 0.005;
         let r = ui
             .add_enabled(

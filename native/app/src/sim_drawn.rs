@@ -79,9 +79,29 @@ pub fn energy_bars(
             pos2(group.right(), group.bottom() - LABEL),
         )
     };
+    // a text's font, shrunk (to 70 % at least) to fit `width` (#950 A11: in a narrow pane the bars' sizes and the
+    // two captions ran together)
+    let fitted = |text: &str, width: f32| {
+        let w = text
+            .split('\n')
+            .map(|l| {
+                painter
+                    .layout_no_wrap(l.to_string(), font.clone(), c.foreground)
+                    .size()
+                    .x
+            })
+            .fold(1.0f32, f32::max);
+        FontId::proportional(font.size * (width / w).clamp(0.7, 1.0))
+    };
     let caption = |group: Rect, text: &str| {
         crate::shown::record("label", text);
-        painter.text(group.left_top(), Align2::LEFT_TOP, text, font.clone(), c.foreground);
+        painter.text(
+            group.left_top(),
+            Align2::LEFT_TOP,
+            text,
+            fitted(text, group.width()),
+            c.foreground,
+        );
     };
     let label = |x: f32, w: f32, bars: Rect, lines: &str| {
         for line in lines.split('\n') {
@@ -91,7 +111,7 @@ pub fn energy_bars(
             pos2(x + w / 2.0, bars.bottom() + 2.0),
             Align2::CENTER_TOP,
             lines,
-            font.clone(),
+            fitted(lines, w / 0.6 - 4.0), // the slot's pitch (`slots`: a bar is 0.6 of it)
             c.foreground,
         );
     };

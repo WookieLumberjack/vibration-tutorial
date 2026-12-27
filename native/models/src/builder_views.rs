@@ -555,7 +555,14 @@ pub fn free_body(state: &BuilderState, run: Option<&LiveBuilder>, display: &mut 
         );
     };
     let (kind, i) = part;
-    let forces = run.part_forces(part);
+    let mut forces = run.part_forces(part);
+    if run.t() == 0.0 && run.rpm() == 0.0 && !run.held() {
+        // still, not yet started: nothing acts on it (#950 A11: the ramp's U Ω̇, which the run puts on from its
+        // first step, read as forces on a disk at rest)
+        for f in forces.values_mut() {
+            *f = c64::new(0.0, 0.0);
+        }
+    }
     let names: [&str; 3] = match kind {
         "disc" => ["unbalance", "shaft", "hand"],
         "pedestal" => ["bearing", "spring", "damper"],

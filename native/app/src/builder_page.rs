@@ -52,7 +52,7 @@ use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
-use crate::plots::{self, dashed, dots, line, still};
+use crate::plots::{self, broken, dots, line, still};
 use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
@@ -2000,8 +2000,8 @@ impl BuilderPage {
             .legend_top_left()
             .show(ui, move |p| {
                 p.set_plot_bounds(PlotBounds::from_min_max([0.0, 0.0], [top, hz_top]));
-                p.line(line("Forward whirl", &forward, m0, 2.0, lin));
-                p.line(dashed("Backward whirl", &backward, m1, 2.0, lin));
+                broken(p, "Forward whirl", &forward, m0, 2.0, lin, false);
+                broken(p, "Backward whirl", &backward, m1, 2.0, lin, true);
                 p.line(line("1X: the shaft's speed", &one_x, force, 1.5, lin));
                 p.points(dots("", &sharp, force, 5.0, true, lin));
                 p.points(dots("", &soft, force, 5.0, false, lin));
@@ -2018,8 +2018,8 @@ impl BuilderPage {
             .y_unprefixed()
             .show(ui, move |p| {
                 p.set_plot_bounds(PlotBounds::from_min_max([0.0, z0], [top, z1]));
-                p.line(line("", &zf, m0, 2.0, lin));
-                p.line(dashed("", &zb, m1, 2.0, lin));
+                broken(p, "", &zf, m0, 2.0, lin, false);
+                broken(p, "", &zb, m1, 2.0, lin, true);
                 p.hline(egui_plot::HLine::new("", 0.0).color(muted).width(1.0));
                 if let Some(at) = onset {
                     p.vline(VLine::new("", at).color(force).width(1.5));
@@ -2108,7 +2108,7 @@ impl BuilderPage {
             .show(ui, move |p| {
                 p.set_plot_bounds(PlotBounds::from_min_max([0.0, 0.0], [top, 360.0]));
                 if !lag.x.is_empty() {
-                    p.line(line("", &lag, strong, 2.0, lin));
+                    broken(p, "", &lag, strong, 2.0, lin, false);
                 }
                 p.points(dots("", &now_lag, fit, 2.0, true, lin));
                 p.points(dots("", &old_lag, grey, 2.0, true, lin));

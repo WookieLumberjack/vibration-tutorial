@@ -189,7 +189,7 @@ def run_up(live: LiveMachine) -> RunUpView:
     s1, s2 = c.steady(1, fine), c.steady(2, fine)
     i = int(np.argmax(one))
     note = (
-        f"From {number(lo * 60, 4)} to {number(hi * 60, 4)} rpm. Tracked, the 1X peaks at {number(one[i], 3)} m/s² "
+        f"From {number(round(lo * 60), 4)} to {number(hi * 60, 4)} rpm. Tracked, the 1X peaks at {number(one[i], 3)} m/s² "
         f"at {number(om.speed[i] * 60, 4)} rpm, crossing the casing's {number(c.mode, 3)} Hz mode; its steady curve "
         f"peaks at {number(float(s1.max()), 3)} at {number(float(fine[np.argmax(s1)]) * 60, 4)} rpm."
     )

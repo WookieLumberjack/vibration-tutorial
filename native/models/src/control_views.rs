@@ -153,7 +153,13 @@ pub fn damping_view(live: &LiveControl, landed: &Landed) -> DampingView {
     let grid: Vec<f64> = gains(c.law)[1..].to_vec();
     let key = live.key(false);
     let mine: Vec<&DampingPoint> = landed.points.iter().filter(|p| p.key == key).collect();
-    let others: Vec<&DampingPoint> = landed.points.iter().filter(|p| p.key != key).collect();
+    // earlier systems' points under the same law only: another law's gain is in other units (#950 A11: after
+    // Position instead, the velocity gains' points sat on the N/m axis)
+    let others: Vec<&DampingPoint> = landed
+        .points
+        .iter()
+        .filter(|p| p.key != key && p.key.control.law == c.law)
+        .collect();
     let dots = |points: &[&DampingPoint]| {
         let g: Vec<f64> = points
             .iter()

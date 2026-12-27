@@ -583,7 +583,19 @@ pub fn modes_view(live: &LiveOma, a: &Analysis, ssi: Option<&SsiFit>) -> ModesVi
             cell(&sig(fe, 4), None, "The exact natural frequency (Hz)"),
             cell(&(fixed(100.0 * ze, 2) + " %"), None, "The exact damping ratio"),
         ];
-        let (f, z) = found_cells(by(&efdd_rows, m.index).as_ref(), fe, ze);
+        let (f, z) = if a.blocks > 0 {
+            found_cells(by(&efdd_rows, m.index).as_ref(), fe, ze)
+        } else {
+            // before any block is averaged: not fitted yet, not missed (#950 A11)
+            (
+                cell(
+                    "–",
+                    None,
+                    "Not fitted yet: the modes are found once blocks are averaged",
+                ),
+                blank(),
+            )
+        };
         cells.extend([f, z]);
         if ssi.is_some() {
             let (f, z) = found_cells(by(&ssi_rows, m.index).as_ref(), fe, ze);

@@ -952,6 +952,31 @@ pub fn pieces(c: &Curve) -> Vec<Curve> {
     out
 }
 
+/// A curve with NaN gaps drawn as its stretches (`pieces`), each a line of its own, named once for the legend
+/// (#950 A11: one `line` joined the Rotor builder's Campbell branches straight across their gaps).
+pub fn broken(
+    p: &mut egui_plot::PlotUi,
+    name: &str,
+    c: &Curve,
+    color: Color32,
+    width: f32,
+    logs: (bool, bool),
+    dash: bool,
+) {
+    let mut parts = pieces(c);
+    if parts.is_empty() {
+        parts.push(Curve::empty()); // its name still in the legend
+    }
+    for (i, piece) in parts.iter().enumerate() {
+        let n = if i == 0 { name } else { "" };
+        p.line(if dash {
+            dashed(n, piece, color, width, logs)
+        } else {
+            line(n, piece, color, width, logs)
+        });
+    }
+}
+
 /// The curve's points, x and y each through log₁₀ if asked (a point that can't be: left out).
 pub fn points(c: &Curve, lx: bool, ly: bool) -> Vec<[f64; 2]> {
     let f = |v: f64, log: bool| {

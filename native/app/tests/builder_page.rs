@@ -336,3 +336,16 @@ fn the_shapes_keep_the_last_two_seconds() {
     let mid = kept.at(0.5 * (first + last)).unwrap();
     assert_eq!(mid.len(), kept.columns);
 }
+
+#[test]
+fn a_rotor_at_rest_has_no_forces_on_its_disk() {
+    // as it opens, "Still, at 0 rpm": nothing acts yet, though the ramp will push U Ω̇ from its first step
+    // (#950 A11: it read 9.42 mN on the disk)
+    let page = BuilderPage::new();
+    let mut display = vib_models::builder_views::Display::default();
+    let (fb, _) = vib_models::builder_views::free_body(&page.state, page.live.as_ref(), &mut display);
+    let fb = fb.expect("the disk is picked as it opens");
+    for a in fb.arrows.iter().chain([&fb.net]) {
+        assert_eq!(a.value, 0.0, "{} at rest", a.name);
+    }
+}

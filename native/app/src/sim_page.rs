@@ -1868,7 +1868,7 @@ impl SimPage {
         crate::shown::record("label", &view.title);
         ui.label(egui::RichText::new(&view.title).small());
         let drive_line = drive.map(f64::log10);
-        still(ui, "frf magnitude", total * 0.62 - 24.0, "", view.label)
+        still(ui, "frf magnitude", total * 0.62 - 24.0, "", &rich::plain(view.label)) // an axis takes no markup (#950 A11)
             .logs(true, true)
             .legend()
             .show(ui, move |p| {
