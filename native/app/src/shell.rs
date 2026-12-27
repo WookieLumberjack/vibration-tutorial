@@ -64,6 +64,9 @@ const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it o
                             waiting for Start. A page that shows the chain puts back the chain it opened with too, on \
                             every page.";
 
+/// The app's version, the release's (native/Cargo.toml's workspace version, pyproject.toml's too).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// How long a plot's "Saved …" note shows in the run bar (s).
 const SAVED_SECONDS: f64 = 8.0;
 
@@ -1246,6 +1249,8 @@ impl Shell {
                     ui.end_row();
                 }
             });
+            ui.separator();
+            ui.weak(format!("Vibration tutorial {}", VERSION));
         });
         self.show_keys = open;
     }
