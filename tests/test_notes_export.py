@@ -175,6 +175,46 @@ def test_a_page_prints_as_its_notes_alone_in_light():
     assert 'a[href^="http"]::after { content: " (" attr(href) ")"' in printed
 
 
+def test_the_notes_are_searched_by_their_plain_text(tmp_path):
+    """#915 search: a box on every page and the contents (hidden without JavaScript), the notes' text a section a
+    row in search-index.js, and notes.js's search over it (run here in QuickJS): every word, accents and case
+    ignored, a heading's words first, the words marked in the snippet."""
+    import quickjs
+
+    notes_export.export(tmp_path, "Light", ["isolation_page", "sdof_page", "glossary"])
+    for name in ("isolation_page.html", "index.html"):
+        text = (tmp_path / name).read_text(encoding="utf-8")
+        assert '<form class="search" role="search" hidden>' in text, name
+    index_js = (tmp_path / "search-index.js").read_text(encoding="utf-8")
+    assert index_js.startswith("window.NOTES_SEARCH = ")
+    index = json.loads(index_js.removeprefix("window.NOTES_SEARCH = ").rstrip().removesuffix(";"))
+    pages = {file: (title, sections) for file, title, sections in index}
+    assert set(pages) == {"isolation_page.html", "sdof_page.html", "glossary.html"}
+    title, rows = pages["isolation_page.html"]
+    assert title == "Vibration isolation"
+    ids = [row[0] for row in rows]
+    assert "transmissibility" in ids and "goals" in ids
+    text = " ".join(row[2] for row in rows)
+    assert "<" not in text and "Previous and next" not in text and "Vibration isolation" not in rows[0][2]
+    ctx = quickjs.Context()
+    ctx.eval((tmp_path / "notes.js").read_text(encoding="utf-8"))  # no document here: only notesSearch is made
+    run = ctx.eval("(function (index, q) { return JSON.stringify(notesSearch(JSON.parse(index), q, 30)) })")
+
+    def search(query):
+        return json.loads(run(json.dumps(index), query))
+
+    found = search("TRANSMISSIBÍLITY")
+    assert found and (found[0]["file"], found[0]["id"]) == ("isolation_page.html", "transmissibility")
+    assert "<mark>" in found[0]["snippet"] and "<" not in found[0]["snippet"].replace("<mark>", "").replace(
+        "</mark>", ""
+    )
+    assert all(
+        "isolation" in f["title"].lower() or "isolat" in (f["heading"] + f["snippet"]).lower()
+        for f in search("isolation transmissibility")
+    )
+    assert search("zzqx") == [] and search("   ") == []
+
+
 KATEX = notes_export.KATEX_DIR
 
 
