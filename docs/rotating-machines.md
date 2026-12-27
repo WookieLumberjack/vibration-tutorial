@@ -35,7 +35,7 @@ on a slippery table a disk on a round tip rises toward sleeping, and a tippe top
 top if 1 − α < I₁/I₃ < 1 + α, ending with its own spin reversed at the rate λ gives. An asymmetric body
 (the tennis-racket flip) runs on the 3D rigid body page.
 
-![Gyroscope page, a tippe top on a table: a 20 g ball weighted 4.5 mm below its center, spun at 1200 rpm, turned past 150° in 2 s, its energy sinking onto the least that Jellett's constant allows](images/gyroscope_table.png)
+![Gyroscope page, a tippe top on a table: a 20 g ball weighted 4.5 mm below its center, spun at 1200 rpm, turned to nearly 150° in 2 s, its energy sinking onto the least that Jellett's constant allows](images/gyroscope_table.png)
 
 ![Gyroscope page, let go at rest: a 0.5 kg disk 40 mm in radius, 30 mm up its stem, spun at 1500 rpm and let go at 30° nods between 30° and 31.48° while it precesses, its axis tracing cusps, the forces on it drawn beside it](images/gyroscope.png)
 

@@ -34,8 +34,6 @@ struct Shot {
     name: &'static str,
     theme: &'static str,
     list: bool,
-    /// Left running (a mass held mid-drag shows only while its page runs); every other shot is paused.
-    running: bool,
     set_up: fn(&mut Shell),
 }
 
@@ -44,7 +42,6 @@ const fn shot(name: &'static str, set_up: fn(&mut Shell)) -> Shot {
         name,
         theme: "Light",
         list: false,
-        running: false,
         set_up,
     }
 }
@@ -146,7 +143,7 @@ fn dark_theme(shell: &mut Shell) {
 }
 
 fn pluck(shell: &mut Shell) {
-    // m2 pulled out and let go, its energy shown by mode, then caught again mid-swing and held
+    // m2 pulled out and let go, its energy shown by mode
     let t = SimTrial {
         by_mode: true,
         window: 4.0,
@@ -156,8 +153,6 @@ fn pluck(shell: &mut Shell) {
         p.drag_mass(1, 0.16);
         p.running = true;
         p.run_for(3.1);
-        p.chain.held = Some(1);
-        p.drag_mass(1, -0.06);
     });
 }
 
@@ -193,6 +188,7 @@ fn damping_sweep(shell: &mut Shell) {
         ..Default::default()
     };
     sim(shell, t, 0.0, |p| {
+        p.shown.curves = true; // before the points land: each update draws them
         for c in [0.5, 2.0, 5.0, 15.0, 50.0, 200.0, 1000.0] {
             let s = p.system().clone();
             let mut d = s.damping().to_vec();
@@ -210,8 +206,6 @@ fn damping_sweep(shell: &mut Shell) {
             p.run_for(0.8);
             p.settle_damping(true);
         }
-        p.shown.curves = true;
-        p.settle_damping(true);
         p.tab = TAB_DAMPING;
     });
 }
@@ -551,8 +545,8 @@ fn duffing_pump(shell: &mut Shell) {
     on(shell, "duffing_page", DuffingPage::new(), |p| {
         trial(p, "Pump a hardening spring");
         p.step(40.0);
+        p.state.theory = true; // before the tab: picking it works Floquet's chart out at once
         tab(p, "Ince");
-        p.state.theory = true;
     });
 }
 
@@ -972,10 +966,7 @@ const SHOTS: &[Shot] = &[
         theme: "Dark",
         ..shot("dark_theme", dark_theme)
     },
-    Shot {
-        running: true,
-        ..shot("pluck", pluck)
-    },
+    shot("pluck", pluck),
     shot("chirp", chirp),
     shot("base_excitation", base_excitation),
     shot("damping_sweep", damping_sweep),
@@ -1063,9 +1054,7 @@ fn take(s: &Shot, out: &Path) -> Result<(), String> {
     shell.set_theme(s.theme);
     shell.set_list(s.list);
     (s.set_up)(shell);
-    if !s.running {
-        pause(shell.page_mut());
-    }
+    pause(shell.page_mut());
     h.run_steps(SETTLE_FRAMES);
     let image = h.render()?;
     let path = out.join(format!("{}.png", s.name));

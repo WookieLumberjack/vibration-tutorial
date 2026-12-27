@@ -95,7 +95,7 @@ beside the state space's, its f, ζ and MPC, with the complex shape in the compl
 frame swings in it, its nodes out of step. A tuned mass damper is the worst case: its peaks come out a third
 too low conventionally.
 
-![Frame builder page: a cantilever with a tuned mass damper at its tip; the Response tab shows the tip's receptance with two peaks, the state space's (solid) a third higher than the conventional model's (dashed), and the tip shaken at 40 Hz from rest, its swing building up](images/frame_response.png)
+![Frame builder page: a cantilever with a tuned mass damper at its tip; the Response tab shows the tip's receptance near 40 Hz, the conventional model's (dashed) off by up to 57.8 % of the state space's (solid) peak, and the tip shaken at 40 Hz from rest, its swing building up](images/frame_response.png)
 
 ---
 

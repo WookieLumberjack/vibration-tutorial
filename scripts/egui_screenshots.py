@@ -20,6 +20,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "images"
 COLOURS = 256
+# A shot the docs show small, cut to the pane it's of (left, top, right, bottom, in the 1440 × 900 shot's pixels)
+CROPS = {"frequency_response": (1044, 80, 1440, 850)}  # modes.md's FRF, 420 px wide
 
 
 def main(names: list[str]) -> int:
@@ -33,7 +35,10 @@ def main(names: list[str]) -> int:
             env=env,
         )
         for shot in sorted(Path(folder).glob("*.png")):
-            Image.open(shot).convert("RGB").quantize(COLOURS).save(OUT / shot.name, optimize=True)
+            picture = Image.open(shot).convert("RGB")
+            if shot.stem in CROPS:
+                picture = picture.crop(CROPS[shot.stem])
+            picture.quantize(COLOURS).save(OUT / shot.name, optimize=True)
             print("wrote", (OUT / shot.name).relative_to(ROOT))
     return run.returncode
 
