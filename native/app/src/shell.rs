@@ -1159,6 +1159,7 @@ impl eframe::App for Shell {
             self.applied = Some(self.theme);
         }
         let theme = &self.themes[self.theme];
+        look::set_scales(theme); // each frame: a test's or a timing run's theme set straight on the shell too
         let grey = theme.role("grey").and_then(look::color).unwrap_or(egui::Color32::GRAY);
         plots::frame_start(grey);
         self.keys_pressed(&ctx);

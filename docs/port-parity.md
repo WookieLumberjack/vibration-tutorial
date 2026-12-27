@@ -34,6 +34,7 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | Defaults, Ctrl+R | Defaults, Ctrl+R (#746) | ported |
 | Practice, Ctrl+F2 | Practice, Ctrl+F2 (#748) | ported |
 | Theme box | Theme box | ported |
+| The Projector theme: every pen twice as wide, every marker 1.4 times as large (`plot_patches.mkPen`) | the plots' series and every stroke of a drawn body (`look::set_scales`, #950 A3); a page's own markers on a plot (a scrub line, a drive's line) keep their width | ported |
 | Theory, F1 (the page's Theory tab) | Notes, F1: the page's notes in the browser | dropped: the notes are exported HTML, read in the browser (step 1) |
 | Theory window, Ctrl+F1; Ctrl+F; Alt+← / →; Ctrl+= / − / 0 | the browser's own search, history and zoom | dropped: the notes are in the browser |
 | Size box (scales the window) | none | gap |

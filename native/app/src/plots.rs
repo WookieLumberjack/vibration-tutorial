@@ -927,7 +927,7 @@ pub fn line(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool
     keep(name, &pts, true, color);
     Line::new(name.to_string(), shown(name, pts))
         .color(color)
-        .width(width)
+        .width(width * crate::look::line_scale())
         .allow_hover(false)
 }
 
@@ -943,7 +943,7 @@ pub fn dots(name: &str, c: &Curve, color: Color32, radius: f32, filled: bool, lo
     keep(name, &pts, false, color);
     Points::new(name.to_string(), shown(name, pts))
         .color(color)
-        .radius(radius)
+        .radius(radius * crate::look::marker_scale())
         .filled(filled)
         .allow_hover(false)
 }

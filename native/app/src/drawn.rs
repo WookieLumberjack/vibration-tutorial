@@ -8,6 +8,7 @@
 //! motion magnified so the largest recent swing fills `SWING` (the scale bar under it is to scale), held still
 //! under the hand.
 
+use crate::look;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::free_body::FreeBody;
 use vib_models::grips::body_size;
@@ -264,13 +265,13 @@ impl BodyView {
         let line = |pts: &[(f64, f64)], stroke: Stroke| {
             painter.add(Shape::line(pts.iter().map(|p| to(*p)).collect(), stroke));
         };
-        let structure = Stroke::new(2.0, paint.structure);
-        line(&[(0.0, -0.45), (0.0, 0.45)], Stroke::new(4.0, paint.structure));
+        let structure = look::stroke(2.0, paint.structure);
+        line(&[(0.0, -0.45), (0.0, 0.45)], look::stroke(4.0, paint.structure));
         for i in 0..9 {
             let y = -0.4 + 0.85 * i as f64 / 8.0;
             line(&[(0.0, y), (-0.1, y - 0.1)], structure);
         }
-        line(&[(REST_X, -0.62), (REST_X, -0.52)], Stroke::new(1.0, paint.grey));
+        line(&[(REST_X, -0.62), (REST_X, -0.52)], look::stroke(1.0, paint.grey));
         self.centre = REST_X + self.gain * if self.gone { ghost.unwrap_or(0.0) } else { x };
         let s = self.side;
         let left = self.centre - s / 2.0;
@@ -292,7 +293,7 @@ impl BodyView {
                     r.left_bottom(),
                     r.left_top(),
                 ],
-                Stroke::new(2.0, paint.grey),
+                look::stroke(2.0, paint.grey),
                 6.0,
                 4.0,
             );
@@ -307,7 +308,7 @@ impl BodyView {
             block,
             0.0,
             paint.mass,
-            Stroke::new(1.5, paint.structure),
+            look::stroke(1.5, paint.structure),
             egui::StrokeKind::Middle,
         );
         let text_on = crate::controls::text_on(paint.mass);
@@ -336,7 +337,7 @@ impl BodyView {
         }
         let r = (GRIP_R * scale) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), r, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(to(spot), r, paint.background, look::stroke(2.0, paint.strong));
         }
         self.scale_bar(&painter, &to, &font, paint);
         did
@@ -368,12 +369,12 @@ impl BodyView {
                 ))
             })
             .collect();
-        painter.add(Shape::line(cable, Stroke::new(1.5, paint.grey)));
+        painter.add(Shape::line(cable, look::stroke(1.5, paint.grey)));
         painter.rect(
             rect(xc - w / 2.0, top, xc + w / 2.0, top + h),
             0.0,
             paint.background,
-            Stroke::new(1.5, paint.structure),
+            look::stroke(1.5, paint.structure),
             egui::StrokeKind::Middle,
         );
         painter.rect_filled(
@@ -397,7 +398,7 @@ impl BodyView {
             ];
             painter.add(Shape::line(
                 arrow.iter().map(|p| to(*p)).collect(),
-                Stroke::new(4.0, a.force),
+                look::stroke(4.0, a.force),
             ));
         }
     }
@@ -406,7 +407,7 @@ impl BodyView {
     fn scale_bar(&self, painter: &egui::Painter, to: &dyn Fn((f64, f64)) -> Pos2, font: &FontId, paint: &Paint) {
         painter.add(Shape::line(
             vec![to((0.0, -0.68)), to((SWING, -0.68))],
-            Stroke::new(2.0, paint.grey),
+            look::stroke(2.0, paint.grey),
         ));
         let bar = format!("= {}", fmt_with(SWING / self.gain, "m", 3, "", "µ", false));
         crate::shown::record("label", &bar);
@@ -487,13 +488,13 @@ pub fn free_body_named(
         ),
         0.0,
         mass.gamma_multiply(0.25),
-        Stroke::new(2.0, mass),
+        look::stroke(2.0, mass),
         egui::StrokeKind::Middle,
     );
     let rule = 0.5 * (row_y(net - 1) + row_y(net));
     painter.line_segment(
         [pos2(rect.left(), rule), pos2(rect.right(), rule)],
-        Stroke::new(1.0, color("faint")),
+        look::stroke(1.0, color("faint")),
     );
     for (i, a) in body.arrows.iter().chain([&body.net]).enumerate() {
         let y = row_y(i);
@@ -522,7 +523,7 @@ pub fn free_body_named(
         let tip = start + len;
         let head = HEAD.min(len.abs());
         let back = tip - head * len.signum();
-        let stroke = Stroke::new(3.0, c);
+        let stroke = look::stroke(3.0, c);
         if i == net {
             painter.extend(Shape::dashed_line(&[pos2(start, y), pos2(back, y)], stroke, 5.0, 3.0));
         } else {
@@ -586,10 +587,10 @@ pub fn free_body_columns(
         Rect::from_two_pos(to(first, -HALF), to(column(net) + 0.5 * GAP, HALF)),
         0.0,
         mass.gamma_multiply(0.25),
-        Stroke::new(2.0, mass),
+        look::stroke(2.0, mass),
         egui::StrokeKind::Middle,
     );
-    let faint = Stroke::new(1.0, color("faint"));
+    let faint = look::stroke(1.0, color("faint"));
     let rule = |x: f64| painter.line_segment([to(x, low), to(x, HALF + ROOM)], faint);
     if net > 0 {
         rule(0.5 * (column(net - 1) + column(net)));
@@ -615,7 +616,7 @@ pub fn free_body_columns(
         let from = if length >= 0.0 { HALF } else { -HALF };
         let start = to(x, from);
         let tip = to(x, from + length);
-        let stroke = Stroke::new(3.0, c);
+        let stroke = look::stroke(3.0, c);
         let shown = length.abs() > 0.02;
         let way = (tip.y - start.y).signum();
         let head = HEAD.min((tip.y - start.y).abs());

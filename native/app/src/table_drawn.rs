@@ -7,6 +7,7 @@
 //! takes it, then moves it (display units sideways since it was taken, + to the right), then lets it go; a click on a
 //! reed's tip picks it. What a drag means is the page's (`shock_page::STORY`).
 
+use crate::look;
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::plot::Curve;
 use vib_models::shock_views::{Spot, TablePicture};
@@ -171,7 +172,7 @@ impl TableView {
             Rect::from_two_pos(to((x0, y0)), to((x1, y1))),
             0.0,
             fill,
-            Stroke::new(1.5, s),
+            look::stroke(1.5, s),
             egui::StrokeKind::Middle,
         );
         let line = |c: &Curve, stroke: Stroke| {
@@ -179,24 +180,24 @@ impl TableView {
                 painter.add(Shape::line(run.iter().map(|q| to(*q)).collect(), stroke));
             }
         };
-        line(&p.columns, Stroke::new(1.5, s));
+        line(&p.columns, look::stroke(1.5, s));
         let half = p.slab_width / 2.0;
         for (x, y) in p.floors.x.iter().zip(&p.floors.y) {
-            painter.line_segment([to((x - half, *y)), to((x + half, *y))], Stroke::new(6.0, paint.slab));
+            painter.line_segment([to((x - half, *y)), to((x + half, *y))], look::stroke(6.0, paint.slab));
         }
-        line(&p.shelf, Stroke::new(3.0, s));
-        line(&p.reeds, Stroke::new(2.0, paint.reed));
+        line(&p.shelf, look::stroke(3.0, s));
+        line(&p.reeds, look::stroke(2.0, paint.reed));
         for (j, (x, y)) in p.tips.x.iter().zip(&p.tips.y).enumerate() {
             let solid = p.reached.get(j).copied().unwrap_or(false);
             painter.circle(
                 to((*x, *y)),
                 4.5,
                 if solid { paint.reed } else { paint.background },
-                Stroke::new(1.5, paint.reed),
+                look::stroke(1.5, paint.reed),
             );
         }
         if let (Some(x), Some(y)) = (p.picked.x.first(), p.picked.y.first()) {
-            painter.circle_stroke(to((*x, *y)), 10.0, Stroke::new(2.0, paint.strong));
+            painter.circle_stroke(to((*x, *y)), 10.0, look::stroke(2.0, paint.strong));
         }
         for (kind, _, x, y) in &p.spots {
             if *kind == Spot::Floor {
@@ -204,7 +205,7 @@ impl TableView {
                     to((x + half, *y)),
                     GRIP_R as f32 * scale,
                     paint.background,
-                    Stroke::new(2.0, paint.strong),
+                    look::stroke(2.0, paint.strong),
                 );
             }
         }

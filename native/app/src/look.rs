@@ -3,6 +3,7 @@
 //! Python app, and a theme from `native/data/themes.json` as egui's visuals. A theme's widget colors left `null`
 //! (Light's) keep egui's own light or dark ones.
 
+use std::cell::Cell;
 use std::sync::Arc;
 
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, TextStyle};
@@ -101,8 +102,37 @@ pub fn visuals(theme: &ThemeData) -> egui::Visuals {
     v
 }
 
+thread_local! {
+    /// The theme's `line_scale` and `marker_scale` (`set_scales`).
+    static SCALES: Cell<(f32, f32)> = const { Cell::new((1.0, 1.0)) };
+}
+
+/// The theme's line and marker scales, for what's drawn from now on: the Projector theme's wider lines and larger
+/// markers (2 and 1.4; every other theme's 1), as the Python's `plot_patches.mkPen` scales every pen. The plots'
+/// series take them (`plots::line`, `dots`), and so does every stroke a drawn body makes (`stroke`).
+pub fn set_scales(theme: &ThemeData) {
+    let scale = |name: &str| theme.number(name).filter(|s| s.is_finite() && *s > 0.0).unwrap_or(1.0) as f32;
+    SCALES.set((scale("line_scale"), scale("marker_scale")));
+}
+
+/// Lines' widths times this.
+pub fn line_scale() -> f32 {
+    SCALES.get().0
+}
+
+/// Markers' sizes times this.
+pub fn marker_scale() -> f32 {
+    SCALES.get().1
+}
+
+/// A stroke `width` wide in the usual themes, wider in the Projector's (`set_scales`).
+pub fn stroke(width: f32, color: impl Into<Color32>) -> egui::Stroke {
+    egui::Stroke::new(width * line_scale(), color)
+}
+
 /// Put `theme` on the whole app, whichever of light or dark the system asks for.
 pub fn apply(ctx: &egui::Context, theme: &ThemeData) {
+    set_scales(theme);
     let v = visuals(theme);
     ctx.set_visuals_of(egui::Theme::Light, v.clone());
     ctx.set_visuals_of(egui::Theme::Dark, v);
@@ -111,4 +141,21 @@ pub fn apply(ctx: &egui::Context, theme: &ThemeData) {
     } else {
         egui::Theme::Light
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_projector_draws_wider_lines_and_larger_markers() {
+        // #950 A3: declared in themes.json, applied by every drawn stroke and the plots' series
+        for theme in crate::data::themes() {
+            set_scales(&theme);
+            let (line, marker) = if theme.name == "Projector" { (2.0, 1.4) } else { (1.0, 1.0) };
+            assert_eq!((line_scale(), marker_scale()), (line, marker), "{}", theme.name);
+            assert_eq!(stroke(1.5, Color32::RED).width, 1.5 * line, "{}", theme.name);
+        }
+        SCALES.set((1.0, 1.0));
+    }
 }

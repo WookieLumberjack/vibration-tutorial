@@ -15,6 +15,7 @@
 //!
 //! Each fits its bodies, and holds still while a grip is dragged so the change is seen.
 
+use crate::look;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::disc_block::{DiscBlock, Shape as Rolling};
 use vib_models::double_pendulum::DoublePendulum;
@@ -382,7 +383,7 @@ impl DiscBlockView {
         let (x, s, r) = (self.x, self.s, p.radius);
         let (cx, cy) = self.center(x, s);
         let post = x + POST_AT;
-        let structure = Stroke::new(1.5, paint.structure);
+        let structure = look::stroke(1.5, paint.structure);
         let mut ground = hatch(WALL, WALL + 1.3, 0.0, true);
         ground.extend(wall(WALL, 0.0, h + 0.05));
         lines(&painter, to, &ground, structure);
@@ -400,39 +401,39 @@ impl DiscBlockView {
             Rect::from_two_pos(to((x, 0.0)), to((x + w, h))),
             0.0,
             fill,
-            Stroke::new(2.0, paint.mass[0]),
+            look::stroke(2.0, paint.mass[0]),
             egui::StrokeKind::Middle,
         );
         painter.line_segment(
             [to((post, h)), to((post, cy + 0.01))],
-            Stroke::new(4.0, paint.structure),
+            look::stroke(4.0, paint.structure),
         );
         let (c, rp) = (to((cx, cy)), (r * px) as f32);
         if p.shape == Rolling::Ring {
-            painter.circle_stroke(c, rp, Stroke::new(6.0, paint.mass[1]));
+            painter.circle_stroke(c, rp, look::stroke(6.0, paint.mass[1]));
         } else {
             painter.circle(c, rp, paint.mass[1], structure);
         }
         let theta = if p.spin() > 0.0 { s / r } else { 0.0 }; // rolling forward turns it clockwise
         painter.line_segment(
             [c, to((cx + 0.85 * r * theta.sin(), cy + 0.85 * r * theta.cos()))],
-            Stroke::new(2.5, paint.background),
+            look::stroke(2.5, paint.background),
         );
         painter.circle(
             c,
             (0.008 * px) as f32,
             paint.background,
-            Stroke::new(1.0, paint.structure),
+            look::stroke(1.0, paint.structure),
         );
         if self.stuck {
             painter.line_segment(
                 [to((x + 0.1 * w, -0.008)), to((x + 0.9 * w, -0.008))],
-                Stroke::new(6.0, paint.friction),
+                look::stroke(6.0, paint.friction),
             );
         }
         let g = (GRIP_R * px) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), g, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(to(spot), g, paint.background, look::stroke(2.0, paint.strong));
         }
         values(
             &painter,
@@ -648,7 +649,7 @@ impl DoublePendulumView {
             &painter,
             to,
             &hatch(-0.2 * reach, 0.2 * reach, 0.0, false),
-            Stroke::new(1.5, paint.structure),
+            look::stroke(1.5, paint.structure),
         );
         let (r1, r2) = self.radii();
         let rods = |a: Point| {
@@ -657,28 +658,28 @@ impl DoublePendulumView {
         };
         let holding = self.hand.is_some();
         if let Some(g) = self.ghost.filter(|g| !holding && g.0.is_finite() && g.1.is_finite()) {
-            painter.add(Shape::line(rods(g), Stroke::new(2.0, paint.grey)));
+            painter.add(Shape::line(rods(g), look::stroke(2.0, paint.grey)));
         }
         if let Some(tw) = self.twin.filter(|_| !holding) {
             let pts = rods(tw);
-            painter.add(Shape::line(pts.clone(), Stroke::new(1.0, paint.faint)));
-            painter.circle_stroke(pts[1], (r1 * px) as f32, Stroke::new(1.5, paint.faint));
-            painter.circle_stroke(pts[2], (r2 * px) as f32, Stroke::new(1.5, paint.faint));
+            painter.add(Shape::line(pts.clone(), look::stroke(1.0, paint.faint)));
+            painter.circle_stroke(pts[1], (r1 * px) as f32, look::stroke(1.5, paint.faint));
+            painter.circle_stroke(pts[2], (r2 * px) as f32, look::stroke(1.5, paint.faint));
         }
         let pts = rods(self.angles);
-        painter.add(Shape::line(pts.clone(), Stroke::new(2.5, paint.structure)));
-        let bob = Stroke::new(1.5, paint.structure);
+        painter.add(Shape::line(pts.clone(), look::stroke(2.5, paint.structure)));
+        let bob = look::stroke(1.5, paint.structure);
         painter.circle(pts[1], (r1 * px) as f32, paint.mass[0], bob);
         painter.circle(pts[2], (r2 * px) as f32, paint.mass[1], bob);
         painter.circle(
             pts[0],
             (0.025 * reach * px) as f32,
             paint.background,
-            Stroke::new(1.0, paint.structure),
+            look::stroke(1.0, paint.structure),
         );
         let g = (0.03 * reach * px) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), g, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(to(spot), g, paint.background, look::stroke(2.0, paint.strong));
         }
         let s = self.span;
         values(

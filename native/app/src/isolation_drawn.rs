@@ -17,6 +17,7 @@ use vib_models::isolation::Mount;
 use vib_models::text::number;
 
 use crate::drawn::Did;
+use crate::look;
 
 const FLOOR_HALF: f64 = 1.6;
 const MOUNT_X: f64 = 0.6; // the mounts' centers, either side
@@ -364,11 +365,11 @@ impl IsolationView {
             painter.add(Shape::line(pts.iter().map(|p| to(*p)).collect(), stroke));
         };
         let s = self.state;
-        let structure = Stroke::new(2.0, paint.structure);
+        let structure = look::stroke(2.0, paint.structure);
         let ground = (self.gain * s.g).clamp(-MOST, MOST); // the floor, shaking
         line(
             &[(-FLOOR_HALF, ground), (FLOOR_HALF, ground)],
-            Stroke::new(3.0, paint.structure),
+            look::stroke(3.0, paint.structure),
         );
         for i in 0..16 {
             let hx = -FLOOR_HALF + 0.1 + (2.0 * FLOOR_HALF - 0.1) * i as f64 / 15.0;
@@ -377,7 +378,7 @@ impl IsolationView {
         let rest = self.base() + if self.block { BLOCK_H } else { 0.0 };
         painter.extend(Shape::dashed_line(
             &[to((MACHINE_HALF + 0.08, rest)), to((MACHINE_HALF + 0.55, rest))],
-            Stroke::new(1.0, paint.grey),
+            look::stroke(1.0, paint.grey),
             5.0,
             3.0,
         ));
@@ -387,7 +388,7 @@ impl IsolationView {
                 Rect::from_two_pos(to((x0, y0)), to((x1, y1))),
                 0.0,
                 fill,
-                Stroke::new(1.5, paint.structure),
+                look::stroke(1.5, paint.structure),
                 egui::StrokeKind::Middle,
             );
         };
@@ -414,7 +415,7 @@ impl IsolationView {
 
         // The unbalance: a disk and a mass on a crank, round in pixels.
         let centre = to((0.0, bottom + MACHINE_H / 2.0));
-        let stroke = Stroke::new(1.5, paint.structure);
+        let stroke = look::stroke(1.5, paint.structure);
         painter.circle(centre, DISC_PX, paint.background, stroke);
         let r = 0.7 * DISC_PX;
         let end = centre + vec2(r * s.phase.sin() as f32, -r * s.phase.cos() as f32);
@@ -434,9 +435,9 @@ impl IsolationView {
                 continue; // no force: nothing drawn (a zero-length line would paint a dot)
             }
             if dashed {
-                painter.extend(Shape::dashed_line(&[a, tail], Stroke::new(2.0, color), 5.0, 3.0));
+                painter.extend(Shape::dashed_line(&[a, tail], look::stroke(2.0, color), 5.0, 3.0));
             } else {
-                painter.line_segment([a, tail], Stroke::new(4.0, color));
+                painter.line_segment([a, tail], look::stroke(4.0, color));
             }
             if shown {
                 let wide = HEAD_PX * 20f32.to_radians().tan();
@@ -460,7 +461,7 @@ impl IsolationView {
         let gap = 2.2 * GRIP_PX;
         for (name, spot) in self.grip_spots() {
             let p = to(spot);
-            painter.circle(p, GRIP_PX, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(p, GRIP_PX, paint.background, look::stroke(2.0, paint.strong));
             let (text, at, align) = match name {
                 "mass" => (&self.labels[0], to((mx0, my1)), Align2::LEFT_BOTTOM),
                 "deflection_mm" => (&self.labels[1], pos2(p.x - gap, p.y), Align2::RIGHT_CENTER),

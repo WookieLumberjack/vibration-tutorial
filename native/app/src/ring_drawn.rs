@@ -7,7 +7,8 @@
 //! it (display units outward since it was taken, + to grow), then lets it go; a click on a blade picks it. What a drag
 //! means is the page's (`variability_page::grip`).
 
-use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
+use crate::look;
+use eframe::egui::{self, Color32, Pos2, Rect, Sense, Shape, pos2, vec2};
 use vib_models::plot::Curve;
 use vib_models::variability_views::{BLADE_R, DISK_R, RingPicture};
 
@@ -168,11 +169,11 @@ impl RingView {
         let scale = to((1.0, 0.0)).x - to((0.0, 0.0)).x; // px a display unit
         let s = paint.structure;
         let fill = Color32::from_rgba_unmultiplied(s.r(), s.g(), s.b(), 40);
-        painter.circle(to((0.0, 0.0)), DISK_R as f32 * scale, fill, Stroke::new(2.0, s));
+        painter.circle(to((0.0, 0.0)), DISK_R as f32 * scale, fill, look::stroke(2.0, s));
         let strokes = [
-            (&p.springs, Stroke::new(1.5, s)),
-            (&p.couplings, Stroke::new(1.2, paint.grey)),
-            (&p.forces, Stroke::new(2.0, paint.force)),
+            (&p.springs, look::stroke(1.5, s)),
+            (&p.couplings, look::stroke(1.2, paint.grey)),
+            (&p.forces, look::stroke(2.0, paint.force)),
         ];
         for (curve, stroke) in strokes {
             for run in runs(curve) {
@@ -180,7 +181,7 @@ impl RingView {
             }
         }
         if let (Some(x), Some(y)) = (p.picked.x.first(), p.picked.y.first()) {
-            painter.circle_stroke(to((*x, *y)), 14.0, Stroke::new(2.0, paint.strong));
+            painter.circle_stroke(to((*x, *y)), 14.0, look::stroke(2.0, paint.strong));
         }
         for (j, (x, y)) in p.masses.x.iter().zip(&p.masses.y).enumerate() {
             let heat = p.heat.get(j).copied().unwrap_or(0.0);
@@ -189,7 +190,7 @@ impl RingView {
                 square,
                 0.0,
                 mix(paint.background, paint.force, heat),
-                Stroke::new(1.5, paint.strong),
+                look::stroke(1.5, paint.strong),
                 egui::StrokeKind::Middle,
             );
         }
@@ -198,7 +199,7 @@ impl RingView {
                 to((*x, *y)),
                 GRIP_R as f32 * scale,
                 paint.background,
-                Stroke::new(2.0, paint.strong),
+                look::stroke(2.0, paint.strong),
             );
         }
     }
