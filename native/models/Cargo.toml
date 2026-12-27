@@ -13,6 +13,9 @@ autotests = false
 # Dense linear algebra with a general (complex) eigensolver, which the asymmetric shaft's rotating frame needs and
 # nalgebra lacks. No default features: rayon, rand and npy don't build for wasm32 or aren't needed.
 faer = { version = "0.24.4", default-features = false, features = ["std"] }
+# Transforms of any length (`filters::dft`: the Hilbert envelope, the inverse real transform) by mixed radix where
+# a radix-2 one with Bluestein's chirp took 76 ms on a 4 s record (#922); plain Rust, its SIMD found at run time.
+rustfft = "6.4.1"
 # The kernels' matrix exponential and steps (linear and with friction), which the simulator builds on.
 vib-kernels = { path = "../kernels" }
 

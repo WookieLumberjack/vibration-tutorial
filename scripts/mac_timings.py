@@ -1149,10 +1149,17 @@ def summarize(frames: list[dict[str, str]], asked: float) -> str:
     fps = 1000.0 / iv.mean() if iv.size else float("nan")
     late = float(np.mean(iv > 25.0)) if iv.size else 0.0
     sims = [(float(f["wall_s"]), float(f["sim_t"])) for f in frames if f["sim_t"]]
+    # A run that ends inside the window (a run-up through to its coast-down) stops its clock: its speed is up to
+    # the frame its clock last moved, not the frozen frames after, which would read as a slow page (#922).
+    end = len(sims) - 1
+    while end > 0 and sims[end][1] == sims[end - 1][1]:
+        end -= 1
     speed = ""
-    if len(sims) > 1 and sims[-1][0] > sims[0][0]:
-        ran = (sims[-1][1] - sims[0][1]) / (sims[-1][0] - sims[0][0])
+    if end > 0 and sims[end][0] > sims[0][0]:
+        ran = (sims[end][1] - sims[0][1]) / (sims[end][0] - sims[0][0])
         speed = f"{ran:.2f}× of {asked:g}×" if math.isfinite(asked) else f"{ran:.3g}×"
+        if end < len(sims) - 1:
+            speed += f", ended at {sims[end][0] - sims[0][0]:.1f} s"
     return (
         f"| {fps:.1f} | {np.median(work):.1f} / {np.percentile(work, 95):.1f} "
         f"| {_med_p95(frames, 'step_ms')} | {_med_p95(frames, 'draw_ms')} "
