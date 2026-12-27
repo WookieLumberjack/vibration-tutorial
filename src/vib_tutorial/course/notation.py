@@ -3527,7 +3527,8 @@ def notation_html(keys: list[str]) -> str:
 
 
 def glossary_html() -> str:
-    """Every symbol, a table per course group, each with a link to the page that brings it in."""
+    """Every symbol, a table per course group, each with a link to the page that brings it in, and its row anchored
+    `sym-<key>` (the exported notes' symbols link there, `notes_export`)."""
     from . import links
 
     order = {page: i for i, (page, _, _) in enumerate(p for _, pages in links.COURSE for p in pages)}
@@ -3543,7 +3544,7 @@ def glossary_html() -> str:
             target = f"{s.page}#{s.anchor}" if s.anchor else s.page
             title = links.PAGE_TITLES[s.page].removesuffix(" page")
             rows.append(
-                f"<tr><td>{maths.inline(s.symbol)}</td><td>{s.meaning}</td><td>{s.units}</td>"
+                f'<tr><td><a name="sym-{s.key}"></a>{maths.inline(s.symbol)}</td><td>{s.meaning}</td><td>{s.units}</td>'
                 f'<td><a href="page:{target}">{title}</a></td></tr>'
             )
         parts.append(

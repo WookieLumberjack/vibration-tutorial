@@ -1,0 +1,1 @@
+- In the browser notes, a symbol from the page's notation table says what it means and its units when the pointer is over it, with a link to its row in the glossary (#915).

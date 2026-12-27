@@ -36,6 +36,13 @@ JSON, since a browser won't fetch a file from a `file://` page), which `notes.js
 used; its `notesSearch` finds the sections holding every word typed (accents and case ignored), the words as
 typed together and a heading's words first, and lists them with the words marked in a snippet.
 
+Symbols (#915 phase 2): an inline maths that is one of the symbols in the page's notation table, alone (`<m>ζ</m>`,
+not `<m>ζ = c/c<sub>c</sub></m>`), becomes an `<abbr class="sym">` (`_symbols`), its row (the symbols it writes, their meaning and units)
+its `title`, so a pointer over it says what it is: the whole row, since a row's meanings don't pair with its
+letters one by one. With JavaScript, `notes.js` shows that as a popover instead, from
+the page's `symbols` (a JSON script of its notation rows), with a link to the symbol's row in the glossary
+(`glossary.html#sym-<key>`). The notation table itself is left as it is.
+
 A page is laid out for reading in a browser (#915): the course down the side (`_sidebar`, this page marked, folded on a
 narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
 (`_headings`: each heading's `<a name>` its `id`, so the app's deep links still land, and its levels under the
@@ -65,7 +72,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from . import figures, links, maths, style
+from . import figures, links, maths, notation, style
 from .notes_pages import GLOSSARY, page_html
 
 FONTS = Path(__file__).resolve().parent.parent / "fonts"
@@ -218,6 +225,8 @@ def standalone(name: str, html: str, equations: str = "katex") -> str:
     title = "Glossary of symbols" if name == GLOSSARY else page_title(name)
     body, toc = _headings(body, title)
     body = BEFORE.sub(_chips, body, count=1)
+    if name != GLOSSARY:
+        body = _symbols(body, page_symbols(name))
     head = f"<h1>{html_lib.escape(title)}</h1>\n{toc}"
     main = f"{head}\n{body}\n{_pager(name)}"
     return _document(title, main, katex=equations == "katex" and 'data-tex="' in body, sidebar=_sidebar(name))
@@ -282,6 +291,49 @@ def search_index(documents: dict[str, str]) -> str:
         for name, doc in documents.items()
     ]
     return "window.NOTES_SEARCH = " + json.dumps(rows, ensure_ascii=False, separators=(",", ":")) + ";\n"
+
+
+INLINE_MATH = re.compile(r'<span class="m">((?:(?!</?span\b).)*)</span>', re.S)
+SYMBOLS_JSON = '<script type="application/json" id="symbols">{}</script>'
+
+
+def page_symbols(page: str) -> list[notation.Symbol]:
+    """The symbols page `page`'s notation table lists, in its order."""
+    keys = " ".join(notation.NOTATION.findall(links.notes_source(page))).split()
+    return [notation.BY_KEY[k] for k in keys]
+
+
+def _symbols(body: str, symbols: list[notation.Symbol]) -> str:
+    """`body` with each inline maths that is one of `symbols`, alone, an `<abbr class="sym">` naming it (see the
+    module), outside the notation table; and the rows, for `notes.js`'s popover, as a JSON script at its end."""
+    by_text: dict[str, notation.Symbol] = {}
+    for s in symbols:
+        for letter in notation.letters(s):
+            by_text.setdefault(letter, s)
+    if not by_text:
+        return body
+    used: dict[str, notation.Symbol] = {}
+
+    def wrap(m: re.Match[str]) -> str:
+        s = by_text.get(_text(m.group(1)))
+        if s is None:
+            return m.group(0)
+        used[s.key] = s
+        units = "" if s.units in ("–", "") else f" ({_text(s.units)})"
+        tip = html_lib.escape(f"{_text(s.symbol)}: {_text(s.meaning)}{units}", quote=True)
+        return f'<abbr class="sym" data-sym="{s.key}" title="{tip}">{m.group(0)}</abbr>'
+
+    caption = body.find("<caption>Each symbol on this page")
+    if caption >= 0:
+        start = body.rfind("<table", 0, caption)
+        end = body.index("</table>", caption) + len("</table>")
+        body = INLINE_MATH.sub(wrap, body[:start]) + body[start:end] + INLINE_MATH.sub(wrap, body[end:])
+    else:
+        body = INLINE_MATH.sub(wrap, body)
+    if not used:
+        return body
+    rows = {k: [maths.inline(s.symbol).replace(INLINE_MATH_STYLE, ""), s.meaning, s.units] for k, s in used.items()}
+    return body + "\n" + SYMBOLS_JSON.format(json.dumps(rows, ensure_ascii=False).replace("</", "<\\/"))
 
 
 def page_title(page: str) -> str:
@@ -547,6 +599,14 @@ td .m {{ white-space: normal; }}  /* a notation row's long list of symbols wraps
 caption {{ caption-side: top; text-align: left; font-size: 0.9em; color: var(--muted); padding: 0 8px 4px; }}
 html:not(.served) .app-actions {{ display: none; }}
 html:not(.served) a.app-link {{ color: inherit; text-decoration: none; pointer-events: none; }}
+
+abbr.sym {{ text-decoration: underline dotted color-mix(in srgb, var(--page-text) 45%, transparent);
+            text-underline-offset: 0.2em; cursor: help; }}
+.sym-tip {{ position: absolute; z-index: 2; max-width: 22rem; padding: 6px 10px; font-size: 0.875em; line-height: 1.4;
+            color: var(--page-text); background: var(--page-background); border: 1px solid var(--faint);
+            border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }}
+.sym-tip .units {{ color: var(--muted); }}
+.sym-tip a {{ display: inline-block; margin-top: 2px; font-size: 0.9em; }}
 .skip {{ position: absolute; left: 8px; top: -40px; padding: 4px 10px; background: var(--page-background);
          border: 1px solid var(--page-link); z-index: 1; }}
 .skip:focus {{ top: 8px; }}
@@ -627,6 +687,7 @@ if (typeof document !== "undefined") (function () {
     document.documentElement.setAttribute("data-theme", theme);
   }
   document.addEventListener("DOMContentLoaded", function () {
+    symbols();
     // The course list: folded on a narrow screen, scrolled to this page on a wide one.
     var course = document.querySelector(".course"), here = document.querySelector('.course [aria-current="page"]');
     if (course && window.matchMedia("(max-width: 1000px)").matches) course.querySelector("details").removeAttribute("open");
@@ -690,6 +751,44 @@ if (typeof document !== "undefined") (function () {
     input.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { input.value = ""; show(); }
     });
+  }
+
+  // A symbol's popover (#915): its meaning and units from the page's notation rows, and a link to the glossary.
+  // Shown while the pointer is over the symbol or the popover, or by a click (a touch); Escape or a click away
+  // closes it.
+  function symbols() {
+    var data = document.getElementById("symbols");
+    if (!data) return;
+    var rows = JSON.parse(data.textContent), tip = null, at = null, timer = null;
+    function hide() { if (tip) { tip.remove(); tip = null; } if (at) at.removeAttribute("aria-describedby"); at = null; }
+    function show(abbr) {
+      if (at === abbr) return;
+      hide();
+      var row = rows[abbr.dataset.sym];
+      if (!row) return;
+      tip = document.createElement("div");
+      tip.className = "sym-tip"; tip.id = "sym-tip"; tip.setAttribute("role", "tooltip");
+      var units = row[2] && row[2] !== "–" ? ' <span class="units">(' + row[2] + ")</span>" : "";
+      var glossary = "glossary.html" + (theme ? "?theme=" + encodeURIComponent(theme) : "") + "#sym-" + abbr.dataset.sym;
+      tip.innerHTML = row[0] + ": " + row[1] + units + '<br><a href="' + glossary + '">In the glossary</a>';
+      document.body.appendChild(tip);
+      var r = abbr.getBoundingClientRect(), w = tip.offsetWidth, room = document.documentElement.clientWidth;
+      tip.style.left = (window.scrollX + Math.max(8, Math.min(r.left, room - w - 8))) + "px";
+      tip.style.top = (window.scrollY + r.bottom + 6) + "px";
+      tip.addEventListener("mouseenter", function () { clearTimeout(timer); });
+      tip.addEventListener("mouseleave", later);
+      at = abbr;
+      abbr.setAttribute("aria-describedby", "sym-tip");
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(hide, 250); }
+    document.querySelectorAll("abbr.sym").forEach(function (abbr) {
+      abbr.removeAttribute("title"); // the popover says it
+      abbr.addEventListener("mouseenter", function () { clearTimeout(timer); show(abbr); });
+      abbr.addEventListener("mouseleave", later);
+      abbr.addEventListener("click", function (e) { e.stopPropagation(); if (at === abbr) hide(); else show(abbr); });
+    });
+    document.addEventListener("click", function (e) { if (tip && !tip.contains(e.target)) hide(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
   }
 })();
 """
