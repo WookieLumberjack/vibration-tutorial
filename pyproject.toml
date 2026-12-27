@@ -9,16 +9,13 @@ authors = [
     { email = "30199313+WookieLumberjack@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
+# The course's content, its reference models and the notes' export: no Qt (#950 A12). The Python app in gui/,
+# until it's removed, takes the `gui` group, which `uv sync` installs by default (`default-groups`).
 dependencies = [
     "numpy>=2.5.3",
-    "pyqtgraph>=0.14.0",
-    "pyside6-essentials>=6.12.1",
     "scipy>=1.18.1",
     "ziamath>=0.13",
 ]
-
-[project.scripts]
-vib-tutorial = "vib_tutorial:main"
 
 [build-system]
 requires = ["maturin>=1.15,<2.0"]
@@ -34,6 +31,7 @@ features = ["pyo3/extension-module"]
 
 # Rebuild the package (and so the kernels) on `uv sync` / `uv run` when the Rust changes.
 [tool.uv]
+default-groups = ["dev", "gui"]
 cache-keys = [
     { file = "pyproject.toml" },
     { file = "native/Cargo.toml" },
@@ -44,8 +42,9 @@ cache-keys = [
 ]
 
 [dependency-groups]
-build = [
-    "pyinstaller>=6.22.3",
+gui = [
+    "pyqtgraph>=0.14.0",
+    "pyside6-essentials>=6.12.1",
 ]
 dev = [
     "mypy>=2.4.1",

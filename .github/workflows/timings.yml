@@ -1,13 +1,13 @@
-# Frame timings on GitHub's runners, by hand from the Actions tab (#689 item 4). The runners' CPUs
-# (AMD EPYC 7763, Intel Xeon 8573C) are slower than a recent Mac's, and their frames overran 16 ms
-# (#687), so they stand in for weaker hardware. Run `scripts/mac_timings.py` on a real display:
-# Xvfb on Linux (X11 raster painting, 1x), the runner's own desktop on Windows. Its report (fps;
-# work split into step and draw; paint; late frames; sim speed) goes in the job summary, and the
-# report and the frame log are kept as artifacts.
+# Frame timings of the egui app on GitHub's runners, by hand from the Actions tab (#689 item 4; #950 A12). The
+# runners' CPUs (AMD EPYC 7763, Intel Xeon 8573C) are slower than a recent Mac's and have no GPU, so they stand in
+# for weaker hardware. `scripts/egui_timings.py` builds the app for release and runs its scenarios on a real
+# display: Xvfb on Linux (wgpu through Mesa's software OpenGL), the runner's own desktop on Windows (Direct3D 12's
+# WARP). Its report (fps; work split into step and draw; paint; late frames; sim speed) goes in the job summary,
+# and the report and the frame log are kept as artifacts.
 #
-# How to read it: if `step` is most of a page's busy time, stepping in Rust pays; if `draw` is, the
-# cost is Python around pyqtgraph; if `paint` is, the cure is drawing less, or another renderer.
-# `VIB_NATIVE=0` steps in Python throughout: an upper bound on what the Rust kernels already save.
+# How to read it: if `step` is most of a page's busy time, the model's stepping is the cost; if `draw` is, building
+# the page's shapes; if `paint` is, egui's tessellation and wgpu's calls (on software rendering here, which a GPU
+# doesn't pay).
 name: Frame timings
 
 on:
@@ -21,12 +21,6 @@ on:
         description: "Seconds of frames counted per scenario"
         required: false
         default: "4"
-      native:
-        description: "The Rust kernels (1) or the Python references (0)"
-        required: false
-        default: "1"
-        type: choice
-        options: ["1", "0"]
 
 permissions:
   contents: read
@@ -43,31 +37,30 @@ jobs:
       run:
         shell: bash
     env:
-      VIB_NATIVE: ${{ inputs.native }}
       PYTHONUTF8: "1"  # the scenarios' labels (v₁, °) print on Windows' cp1252 console too
     steps:
       - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v10.2.0
 
-      - name: Install Qt's X11 libraries and Xvfb
+      # The X11 libraries winit loads, Mesa's software OpenGL (wgpu's GL backend, through EGL) and Xvfb.
+      - name: Install X11, OpenGL and Xvfb
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
-            libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxcb-shape0
+          sudo apt-get install -y libxkbcommon-x11-0 libxcursor1 libxrandr2 libxi6 libgl1 libegl1 \
+            libgl1-mesa-dri xvfb
 
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
 
+      # The script's report columns come from the Python package; no Qt or dev tools needed.
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --no-default-groups
 
-      # The script builds a main window: its settings go in a folder of its own, not a user's.
       - name: Time the scenarios
         run: |
-          export VIB_SETTINGS="$RUNNER_TEMP/vib-settings"
-          run=(uv run python scripts/mac_timings.py ${{ inputs.only }} --seconds "${{ inputs.seconds }}" \
+          run=(uv run --no-sync python scripts/egui_timings.py ${{ inputs.only }} --seconds "${{ inputs.seconds }}" \
             --size 1280x800 --out timings)
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a -s "-screen 0 1920x1080x24" "${run[@]}"
@@ -75,7 +68,7 @@ jobs:
             "${run[@]}"
           fi
           {
-            echo "### ${{ matrix.os }}, VIB_NATIVE=${{ inputs.native }}"
+            echo "### ${{ matrix.os }}"
             echo
             lscpu 2>/dev/null | grep -m1 "Model name" || powershell -NoProfile -Command "(Get-CimInstance Win32_Processor).Name" || true
             echo
@@ -85,6 +78,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: timings-${{ matrix.os }}-native${{ inputs.native }}
+          name: timings-${{ matrix.os }}
           path: timings/
           retention-days: 30
