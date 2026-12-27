@@ -1,8 +1,8 @@
-# Builds unsigned standalone apps for Linux, Windows and macOS with PyInstaller, and the egui app
-# (native/app, #689 item 14) beside them as a preview: its release binary and the notes it opens.
+# Builds the egui app (native/app) for Linux, Windows and macOS, unsigned: its release binary and the notes it
+# opens; and, until the Python front end retires (#950 A12), the Python app with PyInstaller beside it.
 #
 # Pushing a version tag (git tag v0.2.0 && git push origin v0.2.0) builds all three and
-# publishes them as a GitHub Release. The tag must match the version in pyproject.toml.
+# publishes them as a GitHub Release. The tag must match the version in pyproject.toml and native/Cargo.toml.
 # "Run workflow" on the Actions tab builds them without a release, as does a merge into main
 # that changes the packaging or the dependencies (once, not on every push to an open PR);
 # the zips are kept as workflow artifacts.
@@ -82,8 +82,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml version $version"
+          cargo=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('native/Cargo.toml', 'rb'))['workspace']['package']['version'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ] || [ "v$cargo" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml's $version and native/Cargo.toml's $cargo"
             exit 1
           fi
 
@@ -149,7 +150,7 @@ jobs:
         run: |
           label="${GITHUB_REF_NAME//\//-}"
           [ "$GITHUB_REF_TYPE" = tag ] || label="${label}-${GITHUB_SHA::7}"
-          base="vib-tutorial-${label}-${{ matrix.name }}"
+          base="vib-tutorial-python-${label}-${{ matrix.name }}"
           cd dist
           case "$RUNNER_OS" in
             Linux) tar czf "../$base.tar.gz" vib-tutorial ;;
@@ -158,19 +159,18 @@ jobs:
             macOS) ditto -c -k --keepParent "Vibration Tutorial.app" "../$base.zip" ;;
           esac
           cd ..
-          ls -lh vib-tutorial-*
+          ls -lh vib-tutorial-python-*
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: vib-tutorial-*
+          path: vib-tutorial-python-*
           if-no-files-found: error
           compression-level: 0  # already compressed
           retention-days: ${{ github.event_name == 'schedule' && 5 || 0 }}  # nightly builds: 5 days; else the default
 
   # The egui app, natively (#689 item 14): the release binary, the notes exported beside it (the app
   # opens notes/ next to its executable), launched once to its first painted window (`--startup`).
-  # A preview beside the Python app until it replaces it.
   egui:
     needs: changed
     if: needs.changed.outputs.run == 'true'
@@ -192,6 +192,16 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v10.2.0
+
+      - name: Check the tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          cargo=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('native/Cargo.toml', 'rb'))['workspace']['package']['version'])")
+          if [ "v$version" != "$GITHUB_REF_NAME" ] || [ "v$cargo" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml's $version and native/Cargo.toml's $cargo"
+            exit 1
+          fi
 
       # The X11 libraries winit loads, Mesa's software OpenGL (wgpu's GL backend, through EGL) and Xvfb, for the
       # launch below.
@@ -258,18 +268,18 @@ jobs:
         run: |
           label="${GITHUB_REF_NAME//\//-}"
           [ "$GITHUB_REF_TYPE" = tag ] || label="${label}-${GITHUB_SHA::7}"
-          base="vib-tutorial-egui-preview-${label}-${{ matrix.name }}"
+          base="vib-tutorial-${label}-${{ matrix.name }}"
           case "$RUNNER_OS" in
             Linux)
-              mv egui vib-tutorial-egui
-              tar czf "$base.tar.gz" vib-tutorial-egui ;;
+              mv egui vib-tutorial
+              tar czf "$base.tar.gz" vib-tutorial ;;
             Windows)
               # copied, not moved: the folder of an app that has just closed can stay locked a moment
-              cp -r egui vib-tutorial-egui
-              7z a -tzip -mx=9 "$base.zip" vib-tutorial-egui > /dev/null ;;
+              cp -r egui vib-tutorial
+              7z a -tzip -mx=9 "$base.zip" vib-tutorial > /dev/null ;;
             macOS)
               # A plain bundle: the binary and its notes in Contents/MacOS, where the app looks for them.
-              app="Vibration Tutorial (egui preview).app"
+              app="Vibration Tutorial.app"
               mkdir -p "$app/Contents/MacOS"
               mv egui/vib-tutorial-egui egui/notes "$app/Contents/MacOS/"
               version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
@@ -277,9 +287,9 @@ jobs:
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>CFBundleName</key><string>Vibration Tutorial (egui preview)</string>
+            <key>CFBundleName</key><string>Vibration Tutorial</string>
             <key>CFBundleExecutable</key><string>vib-tutorial-egui</string>
-            <key>CFBundleIdentifier</key><string>io.github.wookielumberjack.vib-tutorial-egui</string>
+            <key>CFBundleIdentifier</key><string>io.github.wookielumberjack.vib-tutorial</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleShortVersionString</key><string>$version</string>
             <key>NSHighResolutionCapable</key><true/>
@@ -288,12 +298,12 @@ jobs:
               codesign --force --deep --sign - "$app"  # ad hoc: Apple Silicon runs nothing unsigned
               ditto -c -k --keepParent "$app" "$base.zip" ;;
           esac
-          ls -lh vib-tutorial-egui-preview-*
+          ls -lh vib-tutorial-*
 
       - uses: actions/upload-artifact@v7
         with:
           name: egui-${{ matrix.name }}
-          path: vib-tutorial-egui-preview-*
+          path: vib-tutorial-*
           if-no-files-found: error
           compression-level: 0
           retention-days: ${{ github.event_name == 'schedule' && 5 || 0 }}

@@ -60,6 +60,9 @@ const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it o
                             waiting for Start. A page that shows the chain puts back the chain it opened with too, on \
                             every page.";
 
+/// The app's version, the release's (native/Cargo.toml's workspace version, pyproject.toml's too).
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// How long P's note shows, on a page it doesn't pluck (s).
 const NOTE_SECONDS: f64 = 4.0;
 
@@ -1141,6 +1144,8 @@ impl Shell {
                     ui.end_row();
                 }
             });
+            ui.separator();
+            ui.weak(format!("Vibration tutorial {}", VERSION));
         });
         self.show_keys = open;
     }

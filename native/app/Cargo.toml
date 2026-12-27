@@ -1,6 +1,6 @@
 [package]
 name = "vib-app"
-version = "0.1.0"
+version.workspace = true
 edition = "2024"
 publish = false
 description = "vib_tutorial in egui (#689 item 14): the app shell the ported pages run in, natively"

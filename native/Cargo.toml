@@ -1,6 +1,6 @@
 [package]
 name = "vib-native"
-version = "0.3.0"
+version.workspace = true
 edition = "2024"
 publish = false
 description = "The Python binding of vib_tutorial's Rust kernels (native/kernels), imported as vib_tutorial._native"
@@ -20,9 +20,15 @@ vib-kernels = { path = "kernels" }
 [workspace]
 members = ["app", "kernels", "models"]
 
+# The release's version, pyproject.toml's too (tests/test_docs.py checks they agree; release.yml's tag checks both).
+[workspace.package]
+version = "0.3.0"
+
 [profile.release]
 codegen-units = 1
 lto = "fat"
+# no symbols in what ships: 41 MB unstripped, about a quarter less stripped (#950 A5)
+strip = true
 
 # The tests run the dev profile: faer's eigensolvers and the kernels' and models' steps unoptimized take the
 # rotor's golden runs from 2 s to 100 s (#689 step 3). faer's generic code is compiled in the crate calling it, so

@@ -112,7 +112,7 @@ fn main() -> eframe::Result {
     let size = timing.as_ref().map_or([1280.0, 800.0], |t| t.size);
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
-            .with_title("Vibration tutorial")
+            .with_title(format!("Vibration tutorial {}", env!("CARGO_PKG_VERSION")))
             .with_inner_size(size),
         ..Default::default()
     };
