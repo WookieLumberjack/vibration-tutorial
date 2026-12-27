@@ -13,8 +13,12 @@ glossary to `glossary.html` and the contents to `index.html`, with the bundled f
 - a figure (`fig:` name) becomes its SVG, drawn by its figure module in `_probe`'s theme, each color one no theme
   uses, then each `fill`/`stroke` turned into its role's CSS variable (`themed`), so the stylesheet paints it in
   any theme;
-- a `page:` link becomes a link to that page's file, at the same anchor; a goal's *Try it · Practice it*, which
-  sets up the running page, goes, since there's no page to set up, and a recap's problem keeps its title as text;
+- a `page:` link becomes a link to that page's file, at the same anchor; a `trial:` or `practice:` link (a goal's
+  *Try it · Practice it*, a recap's problems), which sets up the running page, becomes `go?page=…&trial=…` (or
+  `&problem=…`), which the egui app answers when it serves the notes (`notes_server.rs`): the page shown, its
+  trial set up or its problem in Practice. `notes.js` marks a served page (`<html class="served">`); anywhere else
+  (a file, no JavaScript) there's no app to answer, so the goals' pair stays hidden and a recap's problem reads as
+  its title (`app_links`);
 - inline math keeps its STIX Two Text and the text its IBM Plex Sans, from the bundled fonts.
 
 Every page shares `notes.css` (`stylesheet`: the fonts, the page's look, and each of `style.THEMES`' colors as CSS
@@ -59,8 +63,8 @@ TEXT_PX = 16  # the text's size in a browser; the equations are typeset to match
 EQ_IMG = re.compile(r'<img src="eq:([0-9a-f]+)"(?: alt="([^"]*)")?[^>]*>')
 FIG_IMG = re.compile(r'<img src="fig:([^"]+)"[^>]*>')
 PAGE_LINK = re.compile(r'href="page:([a-z_]+)(#[^"]*)?"')
-# A goal's "Try it · Practice it" (`links.goals`) sets up the running page: with no page, the pair goes.
-GOAL_ACTIONS = re.compile(r' <a href="trial:[^"]*">[^<]*</a> · <a href="practice:[^"]*">[^<]*</a>')
+# A goal's "Try it · Practice it" (`links.goals`) sets up the running page: shown only where the app answers it.
+GOAL_ACTIONS = re.compile(r' (<a href="trial:[^"]*">[^<]*</a> · <a href="practice:[^"]*">[^<]*</a>)')
 # KaTeX for the "katex" equations: the package's copy (its script and stylesheet as npm's katex@KATEX ships them,
 # by their sha384 hashes, and its woff2 fonts), copied beside the notes; the tests run the same script.
 KATEX = "0.19.1"
@@ -71,7 +75,7 @@ KATEX_CSS = "sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfb
 KATEX_OPTIONS = {"displayMode": True, "throwOnError": False, "strict": "error", "output": "htmlAndMathml"}
 EQUATIONS = ("svg", "katex")
 INLINE_MATH_STYLE = ' style="font-family:\'STIX Two Text\'; white-space:nowrap"'  # Qt's, on each <m>
-ACTION_LINK = re.compile(r'<a href="(?:trial|practice):[^"]*">(.*?)</a>', re.S)  # a recap's problem: its title
+ACTION_LINK = re.compile(r'<a href="(trial|practice):([a-z_]+)#([^"]+)">(.*?)</a>', re.S)
 
 
 def file_name(name: str) -> str:
@@ -199,7 +203,7 @@ def standalone(name: str, html: str, equations: str = "katex") -> str:
     body = NOTATION.sub(_notation, body)
     body = NEXT_LINE.sub("", body)  # the pager says it
     body = PAGE_LINK.sub(lambda m: f'href="{file_name(m.group(1))}{m.group(2) or ""}"', body)
-    body = ACTION_LINK.sub(r"\1", GOAL_ACTIONS.sub("", body))
+    body = app_links(body)
     body = body.replace(INLINE_MATH_STYLE, "")  # the stylesheet's .m
     title = "Glossary of symbols" if name == GLOSSARY else page_title(name)
     body, toc = _headings(body, title)
@@ -216,6 +220,21 @@ TAGS = re.compile(r"<[^>]+>")
 # sections are (the rotor pages' are <h2> parts).
 TOP_LEVEL = {"goals", "try-it", "takeaways", "notation", "further-reading"}
 FIG_SCALE = 1.4  # a figure is drawn ~360 px wide for Qt's notes pane; a browser's column has the room
+
+
+def app_links(body: str) -> str:
+    """`body`'s `trial:` and `practice:` links as the app's `go` links, each marked `app-link`, and a goal's pair in an
+    `app-actions` span (hidden unless served, see the module)."""
+    body = GOAL_ACTIONS.sub(r' <span class="app-actions">\1</span>', body)
+
+    def link(m: re.Match[str]) -> str:
+        scheme, page, what, text = m.groups()
+        ask = "trial" if scheme == "trial" else "problem"
+        title = "Set this up in the app" if scheme == "trial" else "Open this problem in the app's Practice window"
+        href = f"go?page={page}&amp;{ask}={html_lib.escape(what, quote=True)}"
+        return f'<a class="app-link" href="{href}" title="{title}">{text}</a>'
+
+    return ACTION_LINK.sub(link, body)
 
 
 def page_title(page: str) -> str:
@@ -462,6 +481,8 @@ h3 {{ font-size: 1.1em; }}
 figcaption {{ max-width: 560px; margin: 0.4em auto 0; text-align: left; font-size: 0.9em; color: var(--muted); }}
 td .m {{ white-space: normal; }}  /* a notation row's long list of symbols wraps */
 caption {{ caption-side: top; text-align: left; font-size: 0.9em; color: var(--muted); padding: 0 8px 4px; }}
+html:not(.served) .app-actions {{ display: none; }}
+html:not(.served) a.app-link {{ color: inherit; text-decoration: none; pointer-events: none; }}
 .skip {{ position: absolute; left: 8px; top: -40px; padding: 4px 10px; background: var(--page-background);
          border: 1px solid var(--page-link); z-index: 1; }}
 .skip:focus {{ top: 8px; }}
@@ -474,9 +495,11 @@ td, th {{ padding: 2px 8px; vertical-align: top; }}
 
 # `notes.js`: the theme, before the page paints (#915).
 SCRIPT = """// The notes' theme (#915): ?theme=<name> (the app passes its own), else the one chosen last, else the system's
-// light or dark (notes.css). Carried on to the next page by its links.
+// light or dark (notes.css). Carried on to the next page by its links. Served over HTTP (by the running app), the
+// page is marked "served", which shows the links back into the app (a goal's Try it and Practice it).
 (function () {
   var key = "vib-theme", theme = null;
+  if (/^https?:$/.test(location.protocol)) document.documentElement.classList.add("served");
   try { theme = new URLSearchParams(location.search).get("theme"); } catch (e) {}
   try { if (theme) localStorage.setItem(key, theme); else theme = localStorage.getItem(key); } catch (e) {}
   if (theme) {

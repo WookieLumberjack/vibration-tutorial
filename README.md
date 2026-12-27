@@ -77,6 +77,9 @@ uv run python scripts/export_notes.py notes     # from the repository's root
 cd native && VIB_NOTES=../notes cargo run --release -p vib-app
 ```
 
+The app serves the notes to your browser from this computer only (127.0.0.1), so each goal's *Try it* and
+*Practice it* in them sets the page up in the app.
+
 On Linux it needs the usual desktop libraries (X11 or Wayland, `libxkbcommon`). The
 [code layout](docs/code-layout.md) describes the crates.
 

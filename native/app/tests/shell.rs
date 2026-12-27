@@ -423,6 +423,69 @@ fn notes_open_the_pages_exported_html() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// A GET of `path` from the served notes at `base` (`http://127.0.0.1:<port>/<token>/`): the status line and the body.
+fn fetch(base: &str, path: &str) -> (String, String) {
+    use std::io::{Read, Write};
+    let rest = base.strip_prefix("http://").unwrap();
+    let (host, prefix) = rest.split_once('/').unwrap();
+    let mut stream = std::net::TcpStream::connect(host).unwrap();
+    write!(stream, "GET /{prefix}{path} HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply).unwrap();
+    let (head, body) = reply.split_once("\r\n\r\n").unwrap();
+    (head.lines().next().unwrap().to_owned(), body.to_owned())
+}
+
+#[test]
+fn the_served_notes_open_over_http_and_their_goals_come_back_to_the_app() {
+    let folder = std::env::temp_dir().join(format!("vib-app-served-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("sdof_page.html"), "<p>notes</p>").unwrap();
+    let opened = Rc::new(RefCell::new(Vec::<String>::new()));
+    let sink = opened.clone();
+    let mut h = harness(
+        Some(folder.clone()),
+        Box::new(move |url| sink.borrow_mut().push(url.to_owned())),
+    );
+    assert!(h.state_mut().serve_notes(|| {}));
+    let base = h.state().notes_base().unwrap().to_owned();
+    assert!(base.starts_with("http://127.0.0.1:") && base.ends_with('/'), "{base}");
+    h.key_press(egui::Key::F1);
+    h.run();
+    assert_eq!(*opened.borrow(), vec![format!("{base}sdof_page.html?theme=light")]);
+    assert_eq!(
+        fetch(&base, "sdof_page.html?theme=light"),
+        ("HTTP/1.1 200 OK".into(), "<p>notes</p>".into())
+    );
+    assert!(fetch(&base, "../shell.rs").0.contains("404"));
+    let wrong_token = format!("{}x/", base.trim_end_matches('/'));
+    assert!(fetch(&wrong_token, "sdof_page.html").0.contains("404"));
+
+    // A goal's Try it: its page shown, its trial set up and tried.
+    let info = data::course().iter().flat_map(|g| g.pages.clone()).nth(1).unwrap();
+    let goal = info.goals.first().expect("a page has goals").clone();
+    let asked = format!("go?page={}&trial={}", info.attr, goal.trial);
+    assert_eq!(fetch(&base, &asked).0, "HTTP/1.1 204 No Content");
+    h.run_steps(3); // a trial may set the page going
+    assert_eq!(h.state().current().attr, info.attr);
+    assert!(h.state().trial_tried(&info.attr, goal.trial - 1));
+
+    // Its Practice it: the problem in the Practice window, on the page it's about.
+    h.state_mut().show("sdof_page");
+    h.run_steps(3);
+    assert_eq!(
+        fetch(&base, &format!("go?page={}&problem={}", info.attr, goal.problem)).0,
+        "HTTP/1.1 204 No Content"
+    );
+    h.run_steps(3);
+    assert_eq!(h.state().current().attr, info.attr);
+    assert_eq!(
+        h.state_mut().practice().at(),
+        Some((info.attr.as_str(), goal.problem.as_str()))
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[test]
 fn every_control_is_named_and_the_keys_are_listed() {
     let mut h = harness(None, quiet());

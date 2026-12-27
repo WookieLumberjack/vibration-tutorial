@@ -430,8 +430,9 @@ each piece lives. Python paths are under `src/vib_tutorial/`, the egui app's und
   `gui/theming.py`; `gui/layouts.py` and `gui/panels.py`, the forms and panes that fit 1280 px. In egui:
   `look.rs`, the fonts and the theme, and `rich.rs`, the notes' rich text.
 - **The notes:** `theory/<page>.html`, read by `links.load_notes`, shown in `gui/notes_view.py`'s `NotesBrowser`,
-  and exported as static HTML by `course/notes_export.py` (`scripts/export_notes.py`), which the egui app opens in
-  the browser (`notes_link.rs`, the URL and the redirect that keeps a section's anchor).
+  and exported as static HTML by `course/notes_export.py` (`scripts/export_notes.py`), which the egui app serves to
+  the browser on the loopback address (`notes_server.rs`), so a goal's *Try it* and *Practice it* come back to the
+  app; unserved, it opens them as files (`notes_link.rs`, the URL and the redirect that keeps a section's anchor).
 - **Object lifetimes (Python only):** `gui/weak.py`, a signal's slot that doesn't keep its window, and
   `close_graphics`, which tears a page's plots down before PySide does.
 

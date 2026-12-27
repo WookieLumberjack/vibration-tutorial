@@ -46,10 +46,10 @@ pub fn redirect_page(url: &str) -> String {
     )
 }
 
-/// Opens `url` in the browser: straight, or through `redirect_page` in the temp folder if it has a fragment or a
-/// query a browser might drop.
+/// Opens `url` in the browser: straight, or through `redirect_page` in the temp folder if it's a file's with a
+/// fragment or a query a browser might drop (the served notes', `notes_server`, keep theirs).
 pub fn open(url: &str) {
-    let target = if url.contains(['#', '?']) {
+    let target = if url.starts_with("file:") && url.contains(['#', '?']) {
         let page = std::env::temp_dir().join("vib-tutorial-notes.html");
         match std::fs::write(&page, redirect_page(url)) {
             Ok(()) => file_url(&page, "").unwrap_or_else(|| url.to_owned()),
