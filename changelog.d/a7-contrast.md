@@ -1,0 +1,1 @@
+- The egui app's muted text (notes in the run bar, hints, secondary labels) is drawn in the theme's muted color, at 4.5:1 or more on every theme; egui's own faded text was 2.9:1 in Light.
