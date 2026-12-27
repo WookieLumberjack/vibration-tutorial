@@ -79,7 +79,8 @@ def index() -> list[tuple[str, str, str, str]]:
         out = []
         for name in [GLOSSARY, *(n for _, pages in links.COURSE for n, _, _ in pages)]:
             html = page_html(name)
-            cuts = [(m.start(), m.group(1)) for m in ANCHOR.finditer(html)]
+            # a glossary row's own anchor (`sym-<key>`, the browser notes' symbols link to it) is no section
+            cuts = [(m.start(), m.group(1)) for m in ANCHOR.finditer(html) if not m.group(1).startswith("sym-")]
             titles = dict(sections(html))
             starts = [(0, "")] + cuts
             for (start, anchor), end in zip(starts, [c for c, _ in cuts] + [len(html)]):
