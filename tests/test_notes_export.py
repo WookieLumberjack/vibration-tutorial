@@ -261,6 +261,38 @@ def test_a_derivation_needs_its_summary(tmp_path, monkeypatch):
         links.load_notes("bare")
 
 
+def test_each_page_ends_with_its_own_questions_to_check_yourself(tmp_path):
+    """#915 self-check quizzes: before the notation, every trial's prediction and every problem but the specs, a
+    choice with one right answer and each wrong one's why, a number checked against the answer worked for
+    QUIZ_SEED, and the working (or the trial's note) under The answer."""
+    from vib_tutorial.core.practice import Prediction
+    from vib_tutorial.course import isolation_trials as trials
+
+    notes_export.export(tmp_path, "Light", ["isolation_page"])
+    page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
+    assert '<h2 id="check-yourself">Check yourself</h2>' in page and '<a href="#check-yourself">' in page
+    assert page.index('id="check-yourself"') < page.index('id="notation"')
+    quiz = page.split('<h2 id="check-yourself">')[1].split('<h2 id="notation">')[0]
+    blocks = quiz.split('<div class="quiz">')[1:]
+    predictions = [t for t in trials.TRIALS if isinstance(getattr(t, "predict", None), Prediction)]
+    questions = [(p, p.question(notes_export.QUIZ_SEED)) for p in trials.PROBLEMS]
+    asked = [(p, q) for p, q in questions if not q.is_spec]
+    assert len(blocks) == len(predictions) + len(asked) and len(asked) < len(questions), "the specs are left out"
+    for block in blocks:
+        assert block.count('<details class="quiz-answer">') == 1
+        if "quiz-choice" in block:
+            assert block.count(" data-right>") == 1
+            assert block.count('class="quiz-why"') == block.count('class="quiz-choice"') - 1
+    first = blocks[0]
+    assert f"Predict: {predictions[0].name}" in first and "100 kg machine" in first, "the trial's note answers it"
+    numbers = [(p, q) for p, q in asked if not q.is_choice]
+    for problem, q in numbers:
+        block = next(b for b in blocks if f"Problem: {problem.title}<" in b)
+        assert f'data-answer="{float(q.answer)!r}" data-tolerance="{q.tolerance!r}"' in block
+    script = (tmp_path / "notes.js").read_text(encoding="utf-8")
+    assert '"quiz-number"' in script and 'closest(".quiz-choice")' in script
+
+
 KATEX = notes_export.KATEX_DIR
 
 
