@@ -231,8 +231,7 @@ jobs:
           uv run python scripts/export_notes.py egui/notes
 
       # To the first painted window and out, twice, the start-up in the job summary. Under Xvfb on Linux;
-      # on Windows the runner has no GPU, so wgpu should paint through Direct3D 12's WARP; a failed launch
-      # there is still noted, not fatal, until a nightly shows it painting (#950 A6).
+      # on Windows the runner has no GPU, and wgpu paints through Direct3D 12's WARP (#950 A1, A6).
       - name: Smoke-test the build
         run: |
           case "$RUNNER_OS" in
@@ -250,10 +249,6 @@ jobs:
               "${limit[@]}" "$exe" --startup "startup-$run.json" || true
             fi
             if [ ! -s "startup-$run.json" ]; then
-              if [ "$RUNNER_OS" = Windows ]; then
-                echo "::warning::The $run launch painted no window (no Direct3D 12 adapter, not even WARP?)"
-                continue
-              fi
               echo "::error::The $run launch quit without painting its window"
               exit 1
             fi
@@ -308,9 +303,39 @@ jobs:
           compression-level: 0
           retention-days: ${{ github.event_name == 'schedule' && 5 || 0 }}
 
+  # The Rust crates' tests on macOS and Windows (#950 A6); the pull requests' checks run them on Linux only. The
+  # models' goldens (native/models/tests/golden.rs) have no platform masks, so a value another platform's rounding
+  # moves shows here.
+  cargo:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # vib-native, the Python binding, has no Rust tests of its own and links libpython: left out.
+      - name: Tests
+        run: cargo test --workspace --exclude vib-native --locked
+
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build, egui]
+    needs: [build, egui, cargo]
     runs-on: ubuntu-latest
     permissions:
       contents: write

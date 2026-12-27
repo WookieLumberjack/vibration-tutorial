@@ -42,7 +42,8 @@ fn close(found: &[f64], want: &[f64], what: &str) {
         .max(1e-12);
     for (i, (f, w)) in found.iter().zip(want).enumerate() {
         let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
+            // and 1e-15 at least: a force that is 0 here came out 7e-18 on macOS (#950 A6)
+            (f - w).abs() <= (RTOL * scale).max(1e-15)
         } else {
             w.is_nan() && f.is_nan() || f == w
         };

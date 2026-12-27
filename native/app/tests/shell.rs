@@ -510,7 +510,9 @@ fn notes_open_the_pages_exported_html() {
     h.run();
     h.key_press(egui::Key::F1);
     h.run();
-    let want = format!("file://{}?theme=light", folder.join("sdof_page.html").display());
+    // the URL as `notes_link` spells it (`file:///C:/…` on Windows, its unit tests)
+    let page = vib_app::notes_link::file_url(&folder.join("sdof_page.html"), "").unwrap();
+    let want = vib_app::notes_link::with_theme(&page, "Light");
     assert_eq!(*opened.borrow(), vec![want.clone(), want]);
     // A page whose notes aren't there: nothing opens.
     h.get_by_label("Next").click();
