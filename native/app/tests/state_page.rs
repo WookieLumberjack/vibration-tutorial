@@ -1,4 +1,4 @@
-//! State-space modes, ported: run headless, as `tests/test_state_space_page.py` runs the Python page. Its controls
+//! State-space modes: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; plucks, grips and the masses' plane are dragged with
 //! the pointer; the pairs' planes, your own shapes, Defaults and a practice setup are driven through the page.
 

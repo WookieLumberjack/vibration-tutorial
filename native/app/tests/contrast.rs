@@ -1,4 +1,4 @@
-//! The themes read (#950 A7, in place of the Qt-only check in `tests/test_style.py`): every curve the reader meets
+//! The themes read (#950 A7, in place of the Python app's Qt-only check): every curve the reader meets
 //! first at 3:1 or more on its plot's background, and the text the egui app draws at 4.5:1 or more on every
 //! ground it draws it on (WCAG 2's ratios, `style.contrast`).
 

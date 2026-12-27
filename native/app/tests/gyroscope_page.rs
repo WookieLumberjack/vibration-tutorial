@@ -1,4 +1,4 @@
-//! The Gyroscope, ported: run headless, as `tests/smoke/test_smoke_rotating.py` runs the Python page. Its controls
+//! The Gyroscope: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; the top is pushed and spun with the pointer on the 3D
 //! view; a live change, a change that lets it go again, the dwell's points, the table, predictions after play,
 //! Defaults and a practice setup are driven through the page.

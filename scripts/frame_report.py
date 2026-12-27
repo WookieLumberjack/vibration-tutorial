@@ -15,9 +15,62 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
+import subprocess
 from dataclasses import dataclass, field
 
 import numpy as np
+
+# A timed run's report (`egui_timings.py`), once `mac_timings.py`'s for the Python app (#950 A12): the app marks each
+# scenario's start and end in its frame log with input rows that start with MARK (`native/app/src/timing.rs`), and
+# lets each settle SETTLE_S before its frames count.
+MARK = "mac_timings: "
+SETTLE_S = 1.0
+
+
+def _med_p95(frames: list[dict[str, str]], column: str) -> str:
+    """`median / 95th percentile` of a column over the frames that have it ("" if none: not a live page)."""
+    values = np.array([float(f[column]) for f in frames if f.get(column)])
+    return f"{np.median(values):.1f} / {np.percentile(values, 95):.1f}" if values.size else ""
+
+
+def summarize(frames: list[dict[str, str]], asked: float) -> str:
+    if len(frames) < 2:
+        return f"| {len(frames)} frames | | | | | | | |"
+    iv = np.array([float(f["interval_ms"]) for f in frames])
+    iv = iv[np.isfinite(iv)]
+    work = np.array([float(f["work_ms"]) for f in frames])
+    paint = np.array([float(f["paint_ms"]) for f in frames])
+    fps = 1000.0 / iv.mean() if iv.size else float("nan")
+    late = float(np.mean(iv > 25.0)) if iv.size else 0.0
+    sims = [(float(f["wall_s"]), float(f["sim_t"])) for f in frames if f["sim_t"]]
+    # A run that ends inside the window (a run-up through to its coast-down) stops its clock: its speed is up to
+    # the frame its clock last moved, not the frozen frames after, which would read as a slow page (#922).
+    end = len(sims) - 1
+    while end > 0 and sims[end][1] == sims[end - 1][1]:
+        end -= 1
+    speed = ""
+    if end > 0 and sims[end][0] > sims[0][0]:
+        ran = (sims[end][1] - sims[0][1]) / (sims[end][0] - sims[0][0])
+        speed = f"{ran:.2f}× of {asked:g}×" if math.isfinite(asked) else f"{ran:.3g}×"
+        if end < len(sims) - 1:
+            speed += f", ended at {sims[end][0] - sims[0][0]:.1f} s"
+    return (
+        f"| {fps:.1f} | {np.median(work):.1f} / {np.percentile(work, 95):.1f} "
+        f"| {_med_p95(frames, 'step_ms')} | {_med_p95(frames, 'draw_ms')} "
+        f"| {np.median(paint):.1f} / {np.percentile(paint, 95):.1f} | {late:.0%} | {speed} |"
+    )
+
+
+def git_head() -> str:
+    """The checkout's short commit, for the report's heading ("?" outside git)."""
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "?"
+
 
 LATE = 25.0  # ms between frames that counts as late (1.5 refreshes at 60 Hz)
 

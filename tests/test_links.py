@@ -10,91 +10,10 @@ from vib_tutorial.course.links import COURSE, PAGE_TITLES
 
 
 def notes() -> dict[str, str]:
-    from vib_tutorial.course import (
-        bearings_trials,
-        cms_trials,
-        continuum_trials,
-        coupling_trials,
-        frf_trials,
-        integration_trials,
-        jeffcott_trials,
-        sim_trials,
-        stability_trials,
-    )
-    from vib_tutorial.gui import (
-        active_control,
-        bases,
-        deriving,
-        diagnostics,
-        duffing,
-        fatigue,
-        fluid_structure,
-        forcing,
-        frame_builder,
-        gyroscope,
-        isolation,
-        modal_test,
-        model_updating,
-        oma,
-        pendulum,
-        quarter_car,
-        random_vibration,
-        rigid_body,
-        rigid_mounts,
-        rotor_builder,
-        rotor_measurements,
-        sdof,
-        self_excited,
-        shock,
-        signals,
-        state_space,
-        test_planning,
-        torsional,
-        variability,
-        vibroacoustics,
-    )
+    """Every page's notes, from its course module (`links.page_module`)."""
+    from vib_tutorial.course.links import NOTES_MODULES, page_module
 
-    return {
-        "sdof_page": sdof.NOTES_HTML,
-        "forcing_page": forcing.NOTES_HTML,
-        "isolation_page": isolation.NOTES_HTML,
-        "deriving_page": deriving.NOTES_HTML,
-        "bases_page": bases.NOTES_HTML,
-        "state_page": state_space.NOTES_HTML,
-        "sim_page": sim_trials.NOTES_HTML,
-        "frf_page": frf_trials.NOTES_HTML,
-        "continuum_page": continuum_trials.NOTES_HTML,
-        "random_page": random_vibration.NOTES_HTML,
-        "shock_page": shock.NOTES_HTML,
-        "coupling_page": coupling_trials.NOTES_HTML,
-        "cms_page": cms_trials.NOTES_HTML,
-        "frame_page": frame_builder.NOTES_HTML,
-        "planning_page": test_planning.NOTES_HTML,
-        "signals_page": signals.NOTES_HTML,
-        "test_page": modal_test.NOTES_HTML,
-        "oma_page": oma.NOTES_HTML,
-        "rotor_measurements_page": rotor_measurements.NOTES_HTML,
-        "updating_page": model_updating.NOTES_HTML,
-        "torsional_page": torsional.NOTES_HTML,
-        "duffing_page": duffing.NOTES_HTML,
-        "fluid_page": fluid_structure.NOTES_HTML,
-        "rotor_page": jeffcott_trials.NOTES_HTML,
-        "stability_page": stability_trials.NOTES_HTML,
-        "bearings_page": bearings_trials.NOTES_HTML,
-        "rotor_builder_page": rotor_builder.NOTES_HTML,
-        "diagnostics_page": diagnostics.NOTES_HTML,
-        "variability_page": variability.NOTES_HTML,
-        "quarter_car_page": quarter_car.NOTES_HTML,
-        "mounts_page": rigid_mounts.NOTES_HTML,
-        "acoustics_page": vibroacoustics.NOTES_HTML,
-        "pendulum_page": pendulum.NOTES_HTML,
-        "active_control_page": active_control.NOTES_HTML,
-        "self_excited_page": self_excited.NOTES_HTML,
-        "fatigue_page": fatigue.NOTES_HTML,
-        "integration_page": integration_trials.NOTES_HTML,
-        "gyroscope_page": gyroscope.NOTES_HTML,
-        "rigid_body_page": rigid_body.NOTES_HTML,
-    }
+    return {page: page_module(page).NOTES_HTML for page in NOTES_MODULES}
 
 
 ORDER = [name for _, pages in COURSE for name, _, _ in pages]
@@ -115,16 +34,6 @@ def test_every_group_has_its_recap():
 def test_the_last_page_closes_the_course():
     # the egui app's course-end strip opens the last page's notes at this section
     assert '<a name="course-end"></a>' in notes()[ORDER[-1]]
-
-
-def test_every_page_but_the_main_windows_names_its_class():
-    from PySide6 import QtWidgets
-
-    from vib_tutorial.course.links import PAGE_CLASSES, page_class
-
-    assert list(PAGE_CLASSES) == [name for name in ORDER if name != "sim_page"], "in the course's order"
-    for name in PAGE_CLASSES:
-        assert issubclass(page_class(name), QtWidgets.QWidget), name
 
 
 @pytest.mark.parametrize("page", ORDER)
@@ -180,12 +89,9 @@ def test_every_notes_file_is_loaded():
 
     from vib_tutorial.course import links
 
-    package = Path(links.__file__).parent.parent  # course/ and gui/: a page's notes load in either
+    package = Path(links.__file__).parent  # course/, where every page's notes load
     loaded = set(
-        re.findall(
-            r'load_notes\(\s*"([a-z_]+)"',
-            "".join(p.read_text(encoding="utf-8") for d in ("course", "gui") for p in (package / d).glob("*.py")),
-        )
+        re.findall(r'load_notes\(\s*"([a-z_]+)"', "".join(p.read_text(encoding="utf-8") for p in package.glob("*.py")))
     )
     files = {p.stem for p in Path(str(links.THEORY)).glob("*.html")}
     assert files == loaded
@@ -363,7 +269,9 @@ def test_goals_set_up_the_pages_own_trials_and_problems(page):
     """A goal's or a recap's `trial:` and `practice:` links name its own page, a Thing to try it has and a problem
     it asks."""
     from vib_tutorial.course.links import page_module
-    from vib_tutorial.gui.practice import problems
+
+    def problems(name: str) -> tuple:
+        return getattr(page_module(name), "PROBLEMS", ())
 
     text = notes()[page]
     found = re.findall(r'href="(trial|practice):([a-z_]+)#([^"]+)"', text)
@@ -413,35 +321,6 @@ def test_goals_are_written_out_with_their_links():
     )
 
 
-def test_every_page_closes_with_a_link_to_the_next_and_the_keys_step_through_them(main_window):
-    """The notes end on "Next: … →" (the last page's on nothing), in the Theory window and the page's tab alike;
-    Ctrl+PgDown and Ctrl+PgUp step through the course in its order."""
-    from PySide6 import QtGui
-
-    from vib_tutorial.course.links import next_html, order, title
-    from vib_tutorial.course.notes_pages import page_html
-
-    pages = order()
-    for name, after in itertools.pairwise(pages):
-        assert page_html(name).endswith(
-            f'<a href="page:{after}"><b>Next: {title(after).replace('&&', '&amp;')} →</b></a></p>'
-        ), name
-    assert next_html(pages[-1]) == "" and "Next:" not in page_html(pages[-1])[-300:]
-
-    w = main_window
-    keys = {s.key().toString(): s for s in w.findChildren(QtGui.QShortcut)}
-    w.show_page("sim_page")
-    assert f"Next: {title(pages[pages.index('sim_page') + 1])} →" in w.sim_page.theory.toPlainText()
-    keys["Ctrl+PgDown"].activated.emit()
-    assert w.page_name(w.pages.currentWidget()) == pages[pages.index("sim_page") + 1]
-    keys["Ctrl+PgUp"].activated.emit()
-    keys["Ctrl+PgUp"].activated.emit()
-    assert w.page_name(w.pages.currentWidget()) == pages[pages.index("sim_page") - 1]
-    w.show_page(pages[0])
-    keys["Ctrl+PgUp"].activated.emit()  # the first has none before it
-    assert w.page_name(w.pages.currentWidget()) == pages[0]
-
-
 def test_the_next_line_prints_an_ampersand_once():
     """A course title's && is Qt's mnemonic escape for one &: the notes' "Next: … →" line shows one (the Theory
     Notes Audit's P2: eight pages ended "Next: Coordinates && bases →")."""
@@ -470,3 +349,16 @@ def test_each_page_opens_on_what_it_builds_on():
     missing = [page for page in links.order()[1:] if not links.builds_on(page)]
     assert not missing, f"open on the earlier page each builds on: {missing}"
     assert links.builds_on(links.order()[0]) == ()
+
+
+def test_every_page_closes_with_a_link_to_the_next():
+    """The notes end on "Next: … →", in the course's order (the last page's on nothing)."""
+    from vib_tutorial.course.links import next_html, order, title
+    from vib_tutorial.course.notes_pages import page_html
+
+    pages = order()
+    for name, after in itertools.pairwise(pages):
+        assert page_html(name).endswith(
+            f'<a href="page:{after}"><b>Next: {title(after).replace("&&", "&amp;")} →</b></a></p>'
+        ), name
+    assert next_html(pages[-1]) == "" and "Next:" not in page_html(pages[-1])[-300:]

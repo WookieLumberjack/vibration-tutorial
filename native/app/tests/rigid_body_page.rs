@@ -1,4 +1,4 @@
-//! 3D rigid body, ported: run headless, as `tests/test_rigid_body_page.py` runs the Python page. Its controls are
+//! 3D rigid body: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; the grips, the point mass, a kick and the frame are
 //! dragged with the pointer; the trials, the tabs, Defaults and a practice setup are driven through the page.
 

@@ -8,8 +8,7 @@ the two sides agree. Each bracket has its own power of ten, so a 10⁻⁴ kg·m�
 says in words where its axes are and, for a frame of its own, what A and AᵀB are and how the frame turns.
 
 Working on it: `tests/test_gyroscope.py`'s `test_a_snapshot_of_the_equations` and `tests/test_rotation.py` check
-the numbers, and `tests/test_rigid_body_page.py` and
-`tests/smoke/test_smoke_layout.py` the tabs.
+the numbers, and the egui app's `tests/rigid_body_page.rs` the tabs.
 """
 
 from __future__ import annotations

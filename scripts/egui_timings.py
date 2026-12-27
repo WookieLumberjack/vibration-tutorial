@@ -1,5 +1,4 @@
-"""Frame timings of the egui app on this machine's own display, scenario by scenario: `mac_timings.py`'s report
-for the port (#689 item 14).
+"""Frame timings of the egui app on this machine's own display, scenario by scenario (#689 item 14).
 
     uv run python scripts/egui_timings.py                    # every scenario
     uv run python scripts/egui_timings.py --seconds 4 rotor  # just the scenarios whose label has "rotor"
@@ -11,18 +10,17 @@ It builds the app (`cargo build --release -p vib-app` in `native/`, unless `--ap
 `scripts/egui_timing_scenarios.json` (a page, its Thing to try and tab, its speed), and logs every frame to
 <out>/frames.csv (`native/app/src/timing.rs` says what it records). Each scenario gets a second to settle (the
 first gets three, as its window is the app's start too), then `--seconds` of frames are counted, marked in the
-log as `mac_timings.py` marks them. <out>/report.md has a line
-per scenario, in `mac_timings.py`'s columns: frames per second, the work and paint per frame (median and 95th
+log by `frame_report.MARK`'s rows. <out>/report.md has a line
+per scenario (`frame_report.summarize`): frames per second, the work and paint per frame (median and 95th
 percentile), the work split into stepping the model and drawing the page, how many frames were late, and how
 fast the simulation ran against what was asked.
 
-A scenario's label is `mac_timings.py`'s for the same run, so the two reports line up row by row. The egui app's
+A scenario's label is the one the Python app's timings gave the same run, so old reports line up. The egui app's
 paint is what eframe reports of a frame's CPU time less the app's own update: egui's tessellation and the wgpu
 calls; the GPU's own time and the wait on the display aren't in it (they show in the frame rate).
 
 With `--startup`, the app's start-up is timed too, cold then warm (`--startup <file>`: to its first painted frame,
-since the process began and since the launch), as `mac_timings.py --app` times the packaged Python app's.
-`scripts/compare_timings.py` runs this and `mac_timings.py` back to back and puts their reports side by side.
+since the process began and since the launch).
 
 Leave the window alone while it runs: a click or a key changes the run. To share a run, paste <out>/report.md
 into the issue as it is.
@@ -45,8 +43,7 @@ NATIVE = ROOT / "native"
 SCENARIOS = Path(__file__).resolve().parent / "egui_timing_scenarios.json"
 BINARY = NATIVE / "target" / "release" / ("vib-tutorial-egui.exe" if sys.platform == "win32" else "vib-tutorial-egui")
 
-sys.path.insert(0, str(Path(__file__).parent))  # mac_timings and frame_report, beside this script
-mac_timings = importlib.import_module("mac_timings")
+sys.path.insert(0, str(Path(__file__).parent))  # frame_report, beside this script
 frame_report = importlib.import_module("frame_report")
 
 
@@ -70,7 +67,7 @@ def run(app: Path, picked: list[dict], out: Path, seconds: float, size: str, the
     frames = out / "frames.csv"
     command = [str(app), "--timings", str(listed), "--frames", str(frames), "--seconds", f"{seconds:g}"]
     command += ["--size", size, "--theme", theme]
-    timeout = 60 + len(picked) * (seconds + mac_timings.SETTLE_S + 5)  # the pages' first builds take a moment
+    timeout = 60 + len(picked) * (seconds + frame_report.SETTLE_S + 5)  # the pages' first builds take a moment
     subprocess.run(command, check=True, timeout=timeout)
     return frames
 
@@ -83,8 +80,8 @@ def cut(rows: list[dict[str, str]]) -> tuple[dict[str, list[dict[str, str]]], li
     failed: list[str] = []
     current: str | None = None
     for r in rows:
-        if r["kind"] == "input" and r["detail"].startswith(mac_timings.MARK):
-            what, _, label = r["detail"][len(mac_timings.MARK) :].partition(" ")
+        if r["kind"] == "input" and r["detail"].startswith(frame_report.MARK):
+            what, _, label = r["detail"][len(frame_report.MARK) :].partition(" ")
             current = label if what == "start" else None
         elif r["kind"] == "info":
             (failed if r["detail"].startswith("failed ") else infos).append(r["detail"])
@@ -100,14 +97,14 @@ def asked(frames: list[dict[str, str]]) -> float:
 
 
 def table(picked: list[dict], frames: dict[str, list[dict[str, str]]]) -> list[str]:
-    """A line per scenario, in `mac_timings.py`'s columns."""
+    """A line per scenario, in `frame_report.summarize`'s columns."""
     lines = [
         "| Scenario | fps | Work | Step | Draw | Paint | Late | Sim speed |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for s in picked:
         got = frames.get(s["label"], [])
-        lines.append(f"| {s['label']} " + mac_timings.summarize(got, asked(got)))
+        lines.append(f"| {s['label']} " + frame_report.summarize(got, asked(got)))
     return lines
 
 
@@ -151,7 +148,7 @@ def main() -> int:
     lines = [
         "## Frame timings, the egui app",
         "",
-        f"{platform.platform()}, {platform.machine()}; {window}; git {mac_timings._git_head()}",
+        f"{platform.platform()}, {platform.machine()}; {window}; git {frame_report.git_head()}",
         "",
         "Work and paint: median / 95th percentile per frame (ms); late: frames over 25 ms after the last. Step and"
         " draw split the work: stepping the model, and drawing the page (its views and the shapes egui lays out);"

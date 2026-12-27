@@ -1,4 +1,4 @@
-//! Operational modal analysis, ported: run headless, as `tests/test_oma_page.py` runs the Python page. Its controls
+//! Operational modal analysis: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; a grip is dragged with the pointer on the drawn chain;
 //! a record building and its modes found, the live changes, the accelerometers, peaks and poles picked, Fit now, the
 //! scrub, predictions after play, Defaults, a practice setup and following the course's chain are driven through the

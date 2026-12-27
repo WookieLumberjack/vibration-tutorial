@@ -25,8 +25,7 @@ edit would be drawn past `SWING` of the frame's size; then less. A decaying swin
 growing one grows until it fills it. The members' shading and the reactions' arrows are sized to their largest
 since the last such event, the same way.
 
-Working on it: Qt-free (the package's docstring); `tests/readiness/frame.py` and the Frame builder's smoke tests in
-`tests/smoke/test_smoke_continuous.py` check the panels, and `tests/golden/frame_views.json` holds them for the port.
+Working on it: `tests/readiness/frame.py` checks the panels, and `tests/golden/frame_views.json` holds them for the port.
 """
 
 from __future__ import annotations

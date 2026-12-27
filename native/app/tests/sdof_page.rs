@@ -1,4 +1,4 @@
-//! The Single oscillator, ported: run headless, as `tests/test_sdof_page.py` runs the Python page. Its controls
+//! The Single oscillator: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; its run, its pluck and grips, its trials (and their
 //! predictions after play), the sweep and a pole dragged are driven through the page itself.
 

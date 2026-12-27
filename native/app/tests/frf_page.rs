@@ -1,4 +1,4 @@
-//! FRF matrix, ported: run headless, as `tests/test_frf_view.py` and `tests/smoke/` run the Python page. Its controls
+//! FRF matrix: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; the trials, the cells, the build-up, the tabs, the
 //! Forces tab's α buttons, Defaults and a practice design are driven through the page, and the chain it shares with
 //! the Simulation page through the shell.

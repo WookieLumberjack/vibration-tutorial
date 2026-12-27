@@ -2,6 +2,17 @@
 
 # Code layout
 
+The app is Rust, in `native/`: `app/` the egui app (`vib-app`), `models/` its models (`vib-models`), `kernels/` the
+numerical kernels both share (`vib-kernels`), and `src/` the kernels' binding for Python (`vib-native`). The Python
+package, `src/vib_tutorial/`, holds the course's content: each page's trials, problems and notes (`course/`), the
+reference models the Rust is checked against (`core/`), and what a page shows, worked out without drawing it
+(`view_models/`). It exports the notes and the course's data for the app, and has no Qt (#950 A12: the Python app
+that drew the pages with PySide6 was retired after v0.3.0; its code is in the git history).
+
+## The Python package
+
+Paths below are under `src/vib_tutorial/`.
+
 - `core/model.py`: assembles $M$, $C$, $K$ and the state-space matrices, and the force in each element.
 - `core/modal.py`: classical modes (`scipy.linalg.eigh`), all 2N state-space eigenpairs
   (`scipy.linalg.eig`), the MAC pairing, the modal-coordinate map, and the frequency response.
@@ -174,53 +185,32 @@
   complex-numerator LSCF on one sensor or all, compared with the exact criticals; complex MAC against speed.
 - `core/rotor_swept_fit.py`: the swept fit: each critical modeled as an oscillator driven as the run drove it
   (the leg's ramp, its tracker, the 2X image), its speed and damping searched, its coefficients solved linearly.
-- `course/`: the course's content without Qt: its order and links (`links.py`), symbols (`notation.py`),
-  reading (`references.py`) and color themes (`style.py`); each page's trials, problems and notes
+- `course/`: the course's content: its order and links (`links.py`), symbols (`notation.py`), reading
+  (`references.py`), color themes (`style.py`) and keys (`links.KEYS`); each page's state, trials, problems and notes
   (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered and exported (`notes_pages.py`,
-  `notes_export.py`). It imports `core/` and `view_models/` but never Qt or `gui/`
-  (`tests/test_qt_free.py`), so a second front end (a web one) imports the same package.
-- `gui/`: the PySide6 and pyqtgraph interface. It runs on a ~60 fps timer that advances
-  the simulator by wall-clock time × speed. `course/style.py` holds the color themes; every
-  widget reads its colors from the current one (`colors.mass[i]`, `colors.force`) and
-  redraws in a new one through its `apply_theme()`. Log axes use `gui/axes.py`, which labels
-  only as many ticks as fit. What the reader drags on a plot is `gui/drag.py`'s: a `DragLine` (a value,
-  with a grip) a `DragDot` (a point sliding along a curve) or a `DragPoint` (a point dragged anywhere, a pole), each a signal the page binds to its box.
-  A mode shape swings on a plot by `gui/mode_swing.py`'s `ModeSwing` (Re(ψ e<sup>iθ</sup>) and its moving
-  nodes, on its own frame loop): Modal coupling.
-  A page runs its body live: the
-  Single oscillator's mass (`view_models/live_mass.py`, the chain's `Simulator` with one
-  mass or `core/arm_mass.py`'s Zener arm), Vibration isolation's machine on its mounts
-  (`view_models/live_isolation.py`, drawn with its grips by `gui/isolation_view.py`), drawn with its grips (`gui/live_body.py`) and its forces beside it on the mass held still
-  (`gui/free_body_view.py`), with the
-  parts they share (`gui/live_parts.py`: the energy tab, the damping laws' loop tab, the change marks, the run's controls). A page's practice specs can sit on
-  the page as challenges, checked live as its controls move (`gui/challenge.py`'s `ChallengeBox`).
-- `view_models/`: what a page shows, worked out without Qt (its curves, markers, ranges and readout
-  texts, from its settings), so its readouts are tested as printed and its plots could be drawn
-  elsewhere; the page's widget only binds them. Every page has one;
-  `tests/test_view_models.py` and each page's own tests check them.
-- The Theory notes are HTML files in `theory/`, read by `course/links.py`'s `load_notes`. Their display
-  equations are written in LaTeX and typeset by [ziamath](https://github.com/cdelker/ziamath)
-  (`course/maths.py`); the app's text is set in the bundled IBM Plex Sans and inline math in the bundled STIX Two Text font (`fonts/`, both under the SIL Open
-  Font License). Each page's table of symbols and the glossary come from one list, `course/notation.py`, and
-  its *Further reading* from `course/references.py`. The figures are SVG drawn in the theme's colors
-  (`course/figures.py`), and `gui/notes_view.py`'s browser draws the equations and figures.
+  `notes_export.py`); and what the egui app reads of it (`native_data.py`, written to `native/data/` by
+  `scripts/export_native_data.py`). It imports `core/` and `view_models/`.
+- `view_models/`: what a page shows, worked out from its state without drawing it (its curves, markers, ranges and
+  readout texts): the reference the egui pages' views in `native/models` are checked against, and the live runs'
+  (`live_*.py`) the same. `tests/test_view_models.py` and each page's own tests check them.
+- The notes are HTML files in `theory/`, read by `course/links.py`'s `load_notes`. Their display equations are
+  written in LaTeX, typeset in the browser by KaTeX (`notes_export`), and by
+  [ziamath](https://github.com/cdelker/ziamath) for the figures (`course/maths.py`); the app's text is set in the
+  bundled IBM Plex Sans and the math in STIX Two Text (`fonts/`, both under the SIL Open Font License). Each page's
+  table of symbols and the glossary come from one list, `course/notation.py`, and its *Further reading* from
+  `course/references.py`. The figures are SVG drawn in the theme's colors (`course/figures.py`).
 
-To measure the frame rate on your own display, start the app with `VIB_FRAME_STATS=1`
-(e.g. `VIB_FRAME_STATS=1 uv run python -m vib_tutorial`): an overlay in the corner shows the running
-page's frames per second, the time each frame spends computing and painting (median and 95th
-percentile) against the display's refresh, the share of late frames, and the simulation's speed
-against real time. `VIB_FRAME_STATS=frames.csv` also logs every frame to that file, with
-what was on screen (page, sub-tab, rotor preset, window size, display scale and refresh rate)
-and what you clicked, typed or picked in between. `uv run python scripts/frame_report.py
-frames.csv` then summarizes it by view and input: frames per second, computing and drawing
-time for each.
+To see the frame rate on your own display, start the egui app with `VIB_FRAME_STATS=1`: an overlay in the corner
+shows the page's frames per second and the time each frame spends stepping, drawing and painting
+(`native/app/src/timing.rs`). `uv run python scripts/egui_timings.py` times the course's scenarios one by one and
+writes a report (`scripts/frame_report.py` summarizes a frame log).
 
 `scripts/egui_screenshots.py` regenerates the images in `docs/images` from the egui app, each in
 the state its caption describes, drawn headless through wgpu (`native/app/examples/screenshots.rs`
 sets each up): `uv run python scripts/egui_screenshots.py`, or name the shots to retake, e.g.
 `... chirp pluck`.
 
-The `core` package has no Qt dependency, so you can use it from scripts or notebooks. Two whole
+The `core` package is plain NumPy and SciPy, so you can use it from scripts or notebooks. Two whole
 studies are in [`examples/`](../examples): a tuned mass damper's effect against its mass, and a
 rotor's critical speeds as its bearings stiffen. The tour below, and the examples, run in the tests
 (`tests/test_examples.py`), so they keep up with the code:
@@ -400,122 +390,108 @@ balanced = skewed.with_(plane_weights=tuple(p._replace(weight=w) for p, w in zip
 
 ## Page machinery
 
-What every page is built from, by job, in both apps. CLAUDE.md's *Page machinery* holds the rules; this says where
-each piece lives. Python paths are under `src/vib_tutorial/`, the egui app's under `native/app/src/`.
+What every page is built from, by job. CLAUDE.md's *Page machinery* holds the rules; this says where each piece
+lives. The app's paths are under `native/app/src/`, the models' under `native/models/src/`, the Python's under
+`src/vib_tutorial/`.
 
-- **The registry and the course:** `course/links.py` (`COURSE`, the order; `PAGE_CLASSES`, which the window builds
-  the pages from; `KEYS`; the paths and the notes' links). `gui/main_window.py` holds the pages and what spans
-  them: the chain the pages follow, Defaults, the Theory and Practice windows, the theme, present mode and the keys.
-  In egui, `shell.rs` is the window and `page.rs` the trait a page implements (`page::make` returns it). Both read
-  the course from `course/native_data.py`'s export, the egui app through `data.rs`.
-- **A live page:** `view_models/live_run.py`'s `LiveRun`, a live model's record, clock and changes' marks with no Qt,
-  stepped by `core/stepping.py`'s `Stepper`; `gui/live_page.py`'s `LivePage`, its frame, its budget, Start and Pause, and
-  when the reader has played. The model is the Single oscillator: `view_models/live_mass.py` with
-  `view_models/grips.py` and `view_models/free_body.py`, drawn by `gui/live_body.py` and
-  `gui/free_body_view.py`; in egui, `drawn.rs`, and `plane_body.rs` for a body cut free in the plane.
-- **The state and its controls:** `view_models/chain_state.py`'s `ChainFields` for a page that follows the chain;
-  `gui/bindings.py`, the controls bound to the state, so Defaults round-trips; `core/plain.py`, a state, trial or
-  problem to JSON and back. egui's controls are `controls.rs`.
-- **Trials, practice and challenges:** `gui/lesson.py` (`TrialCombo`, `TrialSteps`, `RunButton`, `Dot`) runs a
-  page's `TRIALS`; `core/practice.py` and `gui/practice.py` its `PROBLEMS` and the Practice window;
-  `gui/challenge.py` a spec checked on the page. In egui: `trials.rs`, `practice.rs`, `challenge.rs`.
-- **Measuring as it runs:** `view_models/recorder.py`, a steady response measured at the drive; `gui/scrub.py`, the
-  paused run's scrub.
-- **The frame:** `gui/frame_loop.py`'s `FrameLoop`, timed by `gui/frame_stats.py` (`VIB_FRAME_STATS=1`, and
-  `scripts/mac_timings.py`'s scenarios); `gui/recompute.py`, work over ~100 ms off the frame; `gui/coalesce.py`,
-  one redraw for a batch of changes. The egui app's timings are `timing.rs`, run by `scripts/egui_timings.py`.
-- **Painting:** `gui/plot_patches.py` (with the measurements behind its rules), `gui/live_label.py`'s `LiveLabel`,
-  `gui/drag.py` (a value dragged on a plot), `gui/plot_export.py` (every plot's right-click menu); in egui,
-  `plots.rs`, `tables.rs` and `shown.rs` (the painted texts kept for AccessKit).
-- **The text and the look:** `view_models/text.py`, every number printed; `course/style.py`'s themes, read through
-  `gui/theming.py`; `gui/layouts.py` and `gui/panels.py`, the forms and panes that fit 1280 px. In egui:
-  `look.rs`, the fonts and the theme, and `rich.rs`, the notes' rich text.
-- **The notes:** `theory/<page>.html`, read by `links.load_notes`, shown in `gui/notes_view.py`'s `NotesBrowser`,
-  and exported as static HTML by `course/notes_export.py` (`scripts/export_notes.py`), which the egui app serves to
-  the browser on the loopback address (`notes_server.rs`), so a goal's *Try it* and *Practice it* come back to the
-  app; unserved, it opens them as files (`notes_link.rs`, the URL and the redirect that keeps a section's anchor).
-- **Object lifetimes (Python only):** `gui/weak.py`, a signal's slot that doesn't keep its window, and
-  `close_graphics`, which tears a page's plots down before PySide does.
+- **The registry and the course:** `course/links.py` (`COURSE`, the order; `NOTES_MODULES`, each page's course
+  module; `KEYS`; the paths and the notes' links), exported to `native/data/` and read by `data.rs`. `shell.rs` is
+  the window: the course list, the run bar, what spans the pages (the chain and the rotor they follow, Defaults,
+  Practice, the theme, Size, presenting, the keys, the notes). `page.rs` is the trait a page implements;
+  `page::make` returns each.
+- **A live page:** a model stepped by the kernels' exact updates (`vib-models`' `stepping`, `live_run`), drawn with
+  its grips and its forces by `drawn.rs` (the body and its free-body diagram) and `plane_body.rs` (a body cut free
+  in the plane). The model is the Single oscillator: `sdof_page.rs` on `vib-models`' `live_mass`, `grips`,
+  `free_body` and `sdof_session`.
+- **The state and its controls:** a page's state, trials and problems are `vib-models`' `<page>_trials` and
+  `<page>_problems`, from the Python's (`course/<page>_trials.py`, through `native/data/<page>.json`); `controls.rs`
+  the boxes and toggles; Defaults puts a page's state back (`Page::defaults`).
+- **Trials, practice and challenges:** `trials.rs` runs a page's Things to try (predictions after play);
+  `practice.rs` the Practice window; `challenge.rs` a spec checked on the page. `core/practice.py` is the
+  problems' reference.
+- **Measuring as it runs:** `vib-models`' `recorder`, a steady response measured at the drive; a page's scrub, the
+  paused run.
+- **The frame:** a page steps once a frame (`Page::step`), its frames budgeted; `timing.rs`, the frame log and the
+  overlay, run by `scripts/egui_timings.py`.
+- **Painting:** `plots.rs` (egui_plot held still, with SI-prefixed units, the ticks, legends kept off the data, held
+  curves and the right-click menu), `tables.rs`, `matrix_plot.rs`, and `shown.rs` (the painted texts kept for
+  AccessKit).
+- **The text and the look:** `vib-models`' `text`, every number printed (`view_models/text.py`'s rules);
+  `look.rs`, the fonts and the theme; `rich.rs`, the course's rich text; `present.rs`, F5's folded panes.
+- **The notes:** `theory/<page>.html`, read by `links.load_notes`, exported as static HTML by
+  `course/notes_export.py` (`scripts/export_notes.py`), which the app serves to the browser on the loopback address
+  (`notes_server.rs`), so a goal's *Try it* and *Practice it* come back to the app; unserved, it opens them as files
+  (`notes_link.rs`, the URL and the redirect that keeps a section's anchor).
 
 ## The pages, module by module
 
-Each page in the course's order (`links.COURSE`): its GUI module and the core modules it uses. Paths are under `src/vib_tutorial/`; a page's `*_trials.py` and `*_figures.py` are in `course/`. `links.PAGE_CLASSES` is the registry the window builds the pages from.
+Each page in the course's order (`links.COURSE`): its egui module and the Python modules it's checked against.
 
 - One oscillator:
-  - Single oscillator (`sdof_page`): `gui/sdof.py` (#478's pilot, live, with the Damping models page merged in: its damper's law picked as it runs; its view model `view_models/sdof.py`, its session `view_models/sdof_session.py` (the run, the recorder, the sweep and the scrub, no Qt), the laws' panels `view_models/damping.py`; `sdof_trials.py`, its trials, problems and notes, the laws' from `damping_trials.py`; `live_body.py`, the mass drawn with its grips; `free_body_view.py`, its forces beside it; `live_parts.py`, the Energy and Loop & loss tabs; `bindings.py`); core `sdof`, `simulator`, `damping_models`, `arm_mass`
-  - Pendulums (`pendulum_page`): `gui/pendulum.py` (#478 Phase 4's first, live: its view model `view_models/pendulum.py`, stepping `view_models/live_pendulum.py`; `pendulum_trials.py`, its trials, problems and notes; `pendulum_view.py`, the pendulum drawn with its grips; the moments beside it by `free_body_view.py`; the Energy tab `live_parts.py`'s); core `pendulum`
-  - Vibration isolation (`isolation_page`): `gui/isolation.py` (#478 Phase 4, live: its view model `view_models/isolation.py`, stepping `view_models/live_isolation.py`, shaken by the machine or the floor; `isolation_trials.py`, its trials, problems and notes; `isolation_view.py`, the machine on its mounts drawn with its grips; its forces beside it by `free_body_view.py`); core `isolation`, `sdof`
-  - Forcing an oscillator (`forcing_page`): `gui/forcing.py` (#478 Phase 4, live, Transient response and Periodic forcing merged: its view model `view_models/forcing.py`, stepping `view_models/live_forcing.py`; `forcing_trials.py`, its trials, problems and notes; `forcing_figures.py`, both halves' figures; the mass drawn by `live_body.py`, its forces by `free_body_view.py`); core `sdof`, `transient`, `periodic`
+  - Single oscillator (`sdof_page`): `sdof_page.rs`; `course/sdof_trials.py`, its trials, problems and notes; core `sdof`, `simulator`, `damping_models`, `arm_mass`
+  - Pendulums (`pendulum_page`): `pendulum_page.rs`, drawn by `pendulum_drawn.rs`; `course/pendulum_trials.py`, its trials, problems and notes; core `pendulum`
+  - Vibration isolation (`isolation_page`): `isolation_page.rs`, drawn by `isolation_drawn.rs`; `course/isolation_trials.py`, its trials, problems and notes; core `isolation`, `sdof`
+  - Forcing an oscillator (`forcing_page`): `forcing_page.rs`; `course/forcing_trials.py`, its trials, problems and notes; core `sdof`, `transient`, `periodic`
 - Equations:
-  - Deriving the equations (`deriving_page`): `gui/deriving.py` (#478 Phase 4, live: a disc rolling on a sliding block, or a double pendulum; its view model `view_models/deriving.py`, stepping `view_models/live_disc_block.py` and `live_double_pendulum.py`; `deriving_trials.py`, its trials, problems and notes; `deriving_view.py`, both bodies drawn with their grips; each body's forces by `free_body_view.py`); core `disc_block`, `double_pendulum`
-  - Coordinates & bases (`bases_page`): `gui/bases.py` (#478 Phase 4's new page, live: its view model `view_models/bases.py`, stepping `view_models/live_bases.py`; `bases_trials.py`, its trials, problems and notes; `bases_view.py`, the two masses drawn with their grips; `bases_plane.py`, the (x₁, x₂) plane with the basis's arrows; the Energy tab `live_parts.py`'s); core `bases`
-  - State-space modes (`state_page`): `gui/state_space.py` (#478 Phase 4, live, after Coordinates & bases on its masses: its view model `view_models/state_space.py`, stepping `view_models/live_bases.py`; `state_space_trials.py`, its trials, problems and notes; `state_planes.py`, the (x₁, x₂) plane with the modes' shapes and the coordinate pairs' planes; the masses drawn by `bases_view.py`); core `bases`, `state_modes`
-  - 3D rigid body (`rigid_body_page`): `gui/rigid_body.py` (#478 Phase 4, live: its view model `view_models/rigid_body.py`, stepping `view_models/live_rigid_body.py`; `rigid_body_trials.py`, its trials, problems and notes; `rigid_body_view.py`, the body drawn with its grips, point mass and kick, and the frame turned by hand; `equations_snapshot.py`; `components_tab.py`, its Components tab); core `rigid_body`, `rotation`
+  - Deriving the equations (`deriving_page`): `deriving_page.rs`, drawn by `deriving_drawn.rs`; `course/deriving_trials.py`, its trials, problems and notes; core `disc_block`, `double_pendulum`
+  - Coordinates & bases (`bases_page`): `bases_page.rs`, drawn by `bases_drawn.rs`; `course/bases_trials.py`, its trials, problems and notes; core `bases`
+  - State-space modes (`state_page`): `state_page.rs`; `course/state_space_trials.py`, its trials, problems and notes; core `bases`, `state_modes`
+  - 3D rigid body (`rigid_body_page`): `rigid_body_page.rs`; `course/rigid_body_trials.py`, its trials, problems and notes; core `rigid_body`, `rotation`
 - Modes:
-  - Simulation & modal analysis (`sim_page`): `gui/simulation_page.py` (on the Qt-free template, its content not yet rebuilt: its view model and state `view_models/simulation.py`; `sim_trials.py`, its trials, problems and notes; `panels.py`, the chain's and the force's boxes; `plots.py`, its table, mode shapes, phasors, FRF and strip chart; `animation.py`, the chain drawn; `damping_tab.py`, the Damping tab, one damper swept by hand, its model `view_models/damper_sweep.py`); core `simulator`, `modal`, `model`, `forcing`, `energy`, `presets`
-  - FRF matrix (`frf_page`): `gui/frf_matrix.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/frf_matrix.py`, the Antiresonances tab's model too; the Forces tab's `view_models/frf_forces.py` and `gui/frf_forces.py`; `frf_trials.py`, its trials, problems, tooltips and notes); core `frf_matrix`, `force_id`
-  - Rigid body on mounts (`mounts_page`): `gui/rigid_mounts.py` (#478 Phase 4, live, a spinning disc on the box: its view model `view_models/mounts.py`, stepping `view_models/live_mounts.py`; `mounts_trials.py`, its trials, problems and notes; `mounts_view.py`, the box in 3D with its grips and its forces beside it); core `rigid_mounts`
+  - Simulation & modal analysis (`sim_page`): `sim_page.rs`, drawn by `sim_drawn.rs`; `course/sim_trials.py`, its trials, problems and notes; core `simulator`, `modal`, `model`, `forcing`, `energy`, `presets`
+  - FRF matrix (`frf_page`): `frf_page.rs`; `course/frf_trials.py`, its trials, problems and notes; core `frf_matrix`, `force_id`
+  - Rigid body on mounts (`mounts_page`): `mounts_page.rs`, drawn by `mounts_drawn.rs`; `course/mounts_trials.py`, its trials, problems and notes; core `rigid_mounts`
 - Building models:
-  - Modal coupling (`coupling_page`): `gui/modal_coupling.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/coupling.py`; `coupling_trials.py`, its trials, problems and notes; `coupling_matrices.py`, the Matrices tab); core `modal_coupling`
-  - Substructuring (CMS) (`cms_page`): `gui/substructuring.py` (on the Qt-free template, follows the Simulation page's chain with no live body of its own (the user's call): its view model and state `view_models/cms.py`; `cms_trials.py`, its trials, problems, notes and controls' tips (the port's too); `cms_matrices.py`, the Matrices tab; `cms_time.py` and `cms_recovery.py`, the Time response and Back expansion tabs' live runs; `view_tables.py` draws its and Modal coupling's tables); core `substructure`, `back_expansion`
-  - Numerical integration (`integration_page`): `gui/integration.py` (#478 Phase 4, live: two schemes' masses stepping beside the true motion, Δt dragged on the spectral plots; its view model `view_models/integration.py`, stepping `view_models/live_integration.py`; `integration_trials.py`, its trials, problems and notes; the masses drawn by `live_body.py`); core `integration`
+  - Modal coupling (`coupling_page`): `coupling_page.rs`; `course/coupling_trials.py`, its trials, problems and notes; core `modal_coupling`
+  - Substructuring (CMS) (`cms_page`): `cms_page.rs`; `course/cms_trials.py`, its trials, problems and notes; core `substructure`, `back_expansion`
+  - Numerical integration (`integration_page`): `integration_page.rs`; `course/integration_trials.py`, its trials, problems and notes; core `integration`
 - Continuous systems:
-  - Continuous systems (`continuum_page`): `gui/continuum.py` (#478 Phase 4, live, Beams & plates merged in: a string, bar, beam or plate above, the mesh that copies it below; its view model `view_models/continuum.py`, stepping `view_models/live_continuum.py`; `continuum_trials.py`, its trials, problems and notes; `continuum_view.py`, both bodies drawn with their grips, and the plate from above); core `continuum`, `continuum_bodies`, `beams_plates` (`continuum_waves`, the waveguide's reference)
-  - Frame builder (`frame_page`): `gui/frame_builder.py` (#478 Phase 4, live: plucked, tapped and shaken by hand, its members shaded by their forces; its view model `view_models/frame_builder.py`, stepping `view_models/live_frame.py`; `frame_builder_trials.py`, its trials, problems, notes and tips (the egui port reads them too); `frame_builder_canvas.py`, the canvas, built and handled); core `frame`, `frame_response`
+  - Continuous systems (`continuum_page`): `continuum_page.rs`; `course/continuum_trials.py`, its trials, problems and notes; core `continuum`, `continuum_bodies`, `beams_plates` (`continuum_waves`, the waveguide's reference)
+  - Frame builder (`frame_page`): `frame_page.rs`; `course/frame_builder_trials.py`, its trials, problems and notes; core `frame`, `frame_response`
 - Signals and random:
-  - Signals & spectra (`signals_page`): `gui/signals.py` (#478 Phase 4, live: a body shaken or struck, an accelerometer on it, sampled and analyzed as it runs, the spectrum built block by block against the truth; its view model `view_models/signals.py`, stepping `view_models/live_signals.py`; `signals_trials.py`, its trials, problems and notes; `signals_view.py`, the body drawn with its accelerometer and grips; its forces beside it by `free_body_view.py`); core `signals`
-  - Random vibration (`random_page`): `gui/random_vibration.py` (#478 Phase 4, live: the chain shaken as it runs, its response's RMS, PSD and statistics counted against the exact ones, up to 100×; follows the Simulation page's chain, changed live on this page only; its view model `view_models/random_vibration.py`, stepping `view_models/live_random.py`; `random_trials.py`, its trials, problems and notes; `random_chain_view.py`, the chain drawn with its handles); core `random_vibration`
+  - Signals & spectra (`signals_page`): `signals_page.rs`; `course/signals_trials.py`, its trials, problems and notes; core `signals`
+  - Random vibration (`random_page`): `random_page.rs`; `course/random_trials.py`, its trials, problems and notes; core `random_vibration`
 - Rotating machines:
-  - Gyroscope (`gyroscope_page`): `gui/gyroscope.py` (#478 Phase 5, live: its view model `view_models/gyroscope.py`, stepping `view_models/live_top.py`; `gyroscope_trials.py`, its trials, problems and notes; `gyroscope_view.py`, the 3D view with its push and spin grips; the tips in `course/gyroscope_trials.py`, for the export too); core `gyroscope`, `rotation`, `sliding_top`
-  - Torsional vibration (`torsional_page`): `gui/torsional.py` (with `torsional_view.py`, the train drawn; its tips in `course/torsional_trials.py`, for the export too); course `torsional_trials`, `torsional_figures`; view models `torsional`, `live_train`; core `torsional`, `torsional_startup`, `torsional_run`
-  - Jeffcott rotor (`rotor_page`): `gui/jeffcott.py` (with `jeffcott_view.py`, the rotor handled by hand, on `rotor_view.py`; its tips in `course/jeffcott_trials.py`, for the export too); course `jeffcott_trials` (its notes `theory/jeffcott.html`), `rotor_figures`, `rotor_practice`; view models `jeffcott`, `live_rotor`; core `rotor`, `rotor_modes`, `rotor_simulator`, `rotor_sweep`, `rotor_balance`, `rotor_presets`
-  - Rotor stability (`stability_page`): `gui/stability.py` (on the Jeffcott page's `jeffcott_view.py`); course `stability_trials` (its notes `theory/stability.html`), `rotor_practice`; view models `stability`, `stability_session` (the rotor and its run's rules, no Qt), `jeffcott` (the body, the forces, the strip), `live_rotor` (with its waterfall and trip); core `rotor` (its `Seal`), `rotor_stability`, `rotor_waterfall`
-  - Bearings (`bearings_page`): `gui/bearings.py` (with `bearing_view.py`, the journal in its bearing, pushed by hand); course `bearings_trials` (its notes `theory/bearings.html`), `rotor_figures`; view models `bearings`, `live_bearing` (journal A watched: its locus and the shaker's dynamic stiffness, on `live_rotor`); core `fluid_bearing`, `magnetic_bearing`, `rotor`, `rotor_simulator` (its `hand_at` and `shake`), `rotor_stability`
-  - Rotor builder (`rotor_builder_page`): `gui/rotor_builder.py` (#478 Phase 5, live; with `rotor_builder_views.py`, the side view with its Hand and the 3D whirl); course `rotor_builder_trials` (its trials, problems and notes `theory/rotor_builder.html`), `rotor_builder_figures`; view models `rotor_builder`, `live_builder` (stepped in the Ritz basis); core `rotor_builder`, `rotor_builder_sweep`, `rotor_sweep`, `fluid_bearing`, `magnetic_bearing`
-  - Machinery diagnostics (`diagnostics_page`): `gui/diagnostics.py` (#478 Phase 5, live; with `machine_view.py`, the machine turning, knocked by a press); course `diagnostics_trials` (its trials, problems and notes `theory/diagnostics.html`), `diagnostics_figures`; view models `diagnostics`, `live_machine` (the casing fed the shaft's angle each step, on `live_rotor`); core `diagnostics` (its `Casing` and `CasingStepper`), `rotor` (the crack, the rub's ring, `Morton`), `rotor_simulator`
+  - Gyroscope (`gyroscope_page`): `gyroscope_page.rs`, drawn by `gyroscope_drawn.rs`; `course/gyroscope_trials.py`, its trials, problems and notes; core `gyroscope`, `rotation`, `sliding_top`
+  - Torsional vibration (`torsional_page`): `torsional_page.rs`, drawn by `torsional_drawn.rs`; `course/torsional_trials.py`, its trials, problems and notes; core `torsional`, `torsional_startup`, `torsional_run`
+  - Jeffcott rotor (`rotor_page`): `jeffcott_page.rs`; `course/jeffcott_trials.py`, its trials, problems and notes; core `rotor`, `rotor_modes`, `rotor_simulator`, `rotor_sweep`, `rotor_balance`, `rotor_presets`
+  - Rotor stability (`stability_page`): `stability_page.rs`; `course/stability_trials.py`, its trials, problems and notes; core `rotor` (its `Seal`), `rotor_stability`, `rotor_waterfall`
+  - Bearings (`bearings_page`): `bearings_page.rs`; `course/bearings_trials.py`, its trials, problems and notes; core `fluid_bearing`, `magnetic_bearing`, `rotor`, `rotor_simulator` (its `hand_at` and `shake`), `rotor_stability`
+  - Rotor builder (`rotor_builder_page`): `builder_page.rs`, drawn by `builder_drawn.rs`; `course/rotor_builder_trials.py`, its trials, problems and notes; core `rotor_builder`, `rotor_builder_sweep`, `rotor_sweep`, `fluid_bearing`, `magnetic_bearing`
+  - Machinery diagnostics (`diagnostics_page`): `diagnostics_page.rs`, drawn by `diagnostics_drawn.rs`; `course/diagnostics_trials.py`, its trials, problems and notes; core `diagnostics` (its `Casing` and `CasingStepper`), `rotor` (the crack, the rub's ring, `Morton`), `rotor_simulator`
 - Testing:
-  - Virtual modal test (`test_page`): `gui/modal_test.py` (with `modal_extraction.py`'s MAC matrix); `view_models/modal_test.py`, `live_modal_test.py`; `course/modal_test_trials.py`; core `identification`, `measurement`
-  - Model updating (`updating_page`): `gui/model_updating.py`; `course/updating_trials.py`; `view_models/updating.py`, `live_updating.py`; core `complex_modes`, `model_updating`
-  - Operational modal analysis (`oma_page`): `gui/oma.py`; `view_models/oma.py`, `live_oma.py`; `course/oma_trials.py`; core `identification`, `measurement`, `oma`
-  - Rotor measurements (`rotor_measurements_page`): `gui/rotor_measurements.py` (#478 Phase 6, live; the Rotor builder's rotor, its `WhirlView`, beside the shown bearing end on); course `rotor_measurements_trials` (its trials, problems and notes `theory/rotor_measurements.html`); view models `rotor_measurements`, `live_measurement` (on `live_builder`: the run-up and coast-down, the sensors, the trackers); core `rotor_measurements` (sensors, bow, runout, the trackers, compatibility), `rotor_fits` (half-power, phase slope, circle and LSCF over speed; MAC against speed), `rotor_swept_fit` (the run modeled at its ramps), `identification`
-  - Test planning (`planning_page`): `gui/test_planning.py`; `course/planning_trials.py`; `view_models/planning.py`, `live_planning.py`; core `test_planning`
-  - Variability & localization (`variability_page`): `gui/variability.py`, `ring_view.py`; `course/variability_trials.py`; `view_models/variability.py`, `live_ring.py`; core `random_vibration`, `variability`
+  - Virtual modal test (`test_page`): `test_page.rs`; `course/modal_test_trials.py`, its trials, problems and notes; core `identification`, `measurement`
+  - Operational modal analysis (`oma_page`): `oma_page.rs`; `course/oma_trials.py`, its trials, problems and notes; core `identification`, `measurement`, `oma`
+  - Rotor measurements (`rotor_measurements_page`): `measurements_page.rs`; `course/rotor_measurements_trials.py`, its trials, problems and notes; core `rotor_measurements` (sensors, bow, runout, the trackers, compatibility), `rotor_fits` (half-power, phase slope, circle and LSCF over speed; MAC against speed), `rotor_swept_fit` (the run modeled at its ramps), `identification`
+  - Model updating (`updating_page`): `updating_page.rs`; `course/updating_trials.py`, its trials, problems and notes; core `complex_modes`, `model_updating`
+  - Test planning (`planning_page`): `planning_page.rs`; `course/planning_trials.py`, its trials, problems and notes; core `test_planning`
+  - Variability & localization (`variability_page`): `variability_page.rs`; `course/variability_trials.py`, its trials, problems and notes; core `random_vibration`, `variability`
 - Environments:
-  - Shock and earthquakes (`shock_page`): `gui/shock.py`, `table_view.py`; `course/shock_trials.py`, `shock_figures.py`; `view_models/shock.py`, `live_shock.py`; core `random_vibration`, `seismic`, `shock`
-  - Quarter-car (`quarter_car_page`): `gui/quarter_car.py` (#478 Phase 5, live: a car driven over a road laid as it goes, the quarter car or half a car; its view model `view_models/quarter_car.py`, stepping `view_models/live_car.py`; `quarter_car_trials.py`, its trials, problems and notes; `car_view.py`, the car drawn with its grips; the body's forces by `free_body_view.py`); core `quarter_car`
-  - Fatigue (`fatigue_page`): `gui/fatigue.py` (#478 Phase 5, live: a bracket on a randomly shaken base, its root's stress counted by rainflow as it runs; its view model `view_models/fatigue.py`, stepping `view_models/live_fatigue.py` on Random vibration's run; `fatigue_trials.py`, its trials, problems and notes; the bracket drawn by `random_chain_view.py`, its forces by `free_body_view.py`); core `fatigue`, `random_vibration`
-  - Vibro-acoustics & SEA (`acoustics_page`): `gui/vibroacoustics.py` (#478 Phase 5, live: a panel in a wall driven by a shaker or sound, its σ, TL and loss factors built by dwelling; its view model `view_models/acoustics.py`, stepping `view_models/live_acoustics.py`; `acoustics_trials.py`, its trials, problems and notes; `acoustics_view.py`, the panel and the slice of sound; the forces by `free_body_view.py`); core `beams_plates`, `continuum_bodies`, `radiation`, `sea`
+  - Shock and earthquakes (`shock_page`): `shock_page.rs`; `course/shock_trials.py`, its trials, problems and notes; core `random_vibration`, `seismic`, `shock`
+  - Quarter-car (`quarter_car_page`): `quarter_car_page.rs`; `course/quarter_car_trials.py`, its trials, problems and notes; core `quarter_car`
+  - Fatigue (`fatigue_page`): `fatigue_page.rs`; `course/fatigue_trials.py`, its trials, problems and notes; core `fatigue`, `random_vibration`
+  - Vibro-acoustics & SEA (`acoustics_page`): `acoustics_page.rs`; `course/acoustics_trials.py`, its trials, problems and notes; core `beams_plates`, `continuum_bodies`, `radiation`, `sea`
 - Nonlinear and flow:
-  - Duffing & Mathieu (`duffing_page`): `gui/duffing.py` (#478, live: a mass on a hardening or softening spring, free, driven or pumped, its response, backbone and Ince–Strutt points built by hand; its view model `view_models/duffing.py`, stepping `view_models/live_duffing.py`; `duffing_trials.py`, its trials, problems and notes; the mass drawn by `live_body.py`, its forces by `free_body_view.py`); core `duffing`
-  - Fluid–structure (`fluid_page`): `gui/fluid_structure.py` (#478, live; with `fluid_view.py`, the cylinder and its flow, or the tank); course `fluid_trials` (its trials, problems and notes `theory/fluid_structure.html`), `fluid_structure_figures`; view models `fluid`, `live_fluid` (the cylinder, the held tank or the tank on its structure, stepped by FOH); core `added_mass`, `sloshing`, `beams_plates` (the notes' plate)
-  - Self-excited vibration (`self_excited_page`): `gui/self_excited.py` (#478, live; with `self_view.py`, the block on its belt, or the square, the cylinder and its wake, or the wing, on its springs in the flow); course `self_excited_trials` (its trials, problems and notes `theory/self_excited.html`), `self_excited_figures`; view models `self_excited`, `live_self` (the four bodies, stepped by RK4); core `self_excited`
+  - Duffing & Mathieu (`duffing_page`): `duffing_page.rs`; `course/duffing_trials.py`, its trials, problems and notes; core `duffing`
+  - Fluid–structure (`fluid_page`): `fluid_page.rs`, drawn by `fluid_drawn.rs`; `course/fluid_trials.py`, its trials, problems and notes; core `added_mass`, `sloshing`, `beams_plates` (the notes' plate)
+  - Self-excited vibration (`self_excited_page`): `self_page.rs`, drawn by `self_drawn.rs`; `course/self_excited_trials.py`, its trials, problems and notes; core `self_excited`
 - Control:
-  - Active control (`active_control_page`): `gui/active_control.py` (#478, live: the chain with its sensor, actuator and absorber drawn on it); course `active_control_trials` (its trials, problems and notes `theory/active_control.html`), `active_control_figures`; view models `active_control` (the page's state and panels), `live_control` (the chain with its loop, stepped by FOH, saturating at the actuator's limit; a tap's ring split into its poles); core `active_control`
+  - Active control (`active_control_page`): `control_page.rs`; `course/active_control_trials.py`, its trials, problems and notes; core `active_control`
 
-## Running in a browser (Pyodide)
+## The Rust crates
 
-The numerics (`core/`), the course's data, the view models and the notes' figures and math load without Qt
-(`tests/test_qt_free.py`), so a browser front end could run them under [Pyodide](https://pyodide.org). Recorded
-2026-11-16 (#316 D9), what stands in the way, each with the change it would take:
+The kernels and the models build for WebAssembly too (`wasm32-unknown-unknown`; the *Tests* workflow builds both
+and holds the models' build to a size budget), for a browser front end.
 
-- **Threads.** Pyodide's standard build can't start a thread. Two pools would: the Simulation page's stepping
-  worker (`core/simulator.py`, `_STEPS`, a one-thread `ThreadPoolExecutor` that steps ahead while a frame draws)
-  and `gui/recompute.py`'s `Recompute` (a slow control change worked out off the UI thread). The stepper needs
-  no change: it hands steps to its worker only for friction in Rust (`Simulator.steps_aside`), and without
-  `_native` (below) it steps inline already. A `Recompute` would run its job inline as its `now(job)` does (the
-  job is a pure function of the controls' values), the page waiting for it.
-- **Version floors.** `pyproject.toml` asks for numpy ≥ 2.5.3 and scipy ≥ 1.18.1, the versions it's tested on.
-  Pyodide ships its own builds, often a release or two behind: check its package list, and run the suite on its
-  versions before lowering a floor.
-- **The port's shared data.** `native/data/` holds what the egui shell takes from the Python rather than a copy kept
+- **The course's data.** `native/data/` holds what the egui app takes from the Python rather than a copy kept
   by hand: the course's order (`course.json`), the themes (`themes.json`), the keys (`keys.json`) and each ported
   page's Things to try and tips (`sdof_page.json`, `stability_page.json`), written by
   `scripts/export_native_data.py` from `course/native_data.py`. `tests/test_native_data.py` fails while they're
   out of date.
-- **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the shell the ported pages run in: the course's pages
+- **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the app: the course's pages
   down the left in their groups, the run bar (Pages, which folds that list away; Previous, n / N, Next; Start/Pause
-  and Reset; Defaults, the page as it opened (Ctrl+R); the theme; the keys; the notes, opened in the browser from `scripts/export_notes.py`'s folder; Practice (Ctrl+F2), `practice.rs`'s window of each page's problems, their questions `vib-models`'), and the page. A page is a `page::Page`;
-  until it's ported, an `Unported` placeholder (`page::PORTED` lists those that are: every page now). Ported: the Single oscillator
+  and Reset; Defaults, the page as it opened (Ctrl+R); the theme; the keys; the notes, opened in the browser from `scripts/export_notes.py`'s folder; Practice (Ctrl+F2), `practice.rs`'s window of each page's problems, their questions `vib-models`'), and the page. A page is a `page::Page`
+  (`page::PORTED` lists them all). The pages: the Single oscillator
   (`sdof_page.rs`, on `vib-models`' session and views), Pendulums (`pendulum_page.rs`, the pendulum drawn and
   handled by `pendulum_drawn.rs`), Vibration isolation (`isolation_page.rs`, the machine on its mounts drawn and
   handled by `isolation_drawn.rs`, its forces in columns by `drawn.rs`, its specs tuned on the page in
@@ -552,27 +528,18 @@ The numerics (`core/`), the course's data, the view models and the notes' figure
   (`tests/shell.rs`, `tests/sdof_page.rs`, `tests/pendulum_page.rs`, `tests/isolation_page.rs`, `tests/forcing_page.rs`, `tests/deriving_page.rs`, `tests/bases_page.rs`, `tests/state_page.rs`, `tests/rigid_body_page.rs`, `tests/sim_page.rs`, `tests/frf_page.rs`, `tests/mounts_page.rs`, `tests/coupling_page.rs`, `tests/cms_page.rs`, `tests/integration_page.rs`, `tests/continuum_page.rs`, `tests/frame_page.rs`, `tests/signals_page.rs`, `tests/random_page.rs`, `tests/gyroscope_page.rs`, `tests/torsional_page.rs`, `tests/jeffcott_page.rs`, `tests/stability_page.rs`, `tests/bearings_page.rs`, `tests/builder_page.rs`, `tests/diagnostics_page.rs`, `tests/test_page.rs`, `tests/oma_page.rs`, `tests/measurements_page.rs`, `tests/updating_page.rs`, `tests/planning_page.rs`, `tests/variability_page.rs`, `tests/shock_page.rs`, `tests/quarter_car_page.rs`, `tests/fatigue_page.rs`, `tests/acoustics_page.rs`, `tests/duffing_page.rs`, `tests/fluid_page.rs`, `tests/self_page.rs`, `tests/control_page.rs`, `tests/practice.rs`) run it headless through
   AccessKit. They build as one program, `tests/main.rs`, a module a file (`autotests = false`), so a change links
   one test binary rather than one a file; one page's: `cargo test -p vib-app --test main isolation_page::`.
-- **The port's parity.** `scripts/parity.py` puts a ported page in the same states in both apps (as it opens, and a
-  few Things to try run on by the same time) and shows them side by side on every tab, with the texts only one
-  shows: the Python's widgets' against the egui's AccessKit texts and its painted ones (`shown.rs`, which
-  `plots.rs` and `drawn.rs` feed only while the check runs), from `native/app/examples/parity.rs`. What each page
-  has ported, and its gaps, are in [`port-parity.md`](port-parity.md).
-- **The port's frame timings.** `scripts/egui_timings.py` is `scripts/mac_timings.py` for the egui app: it runs the
-  app with `--timings` on the real display, through the scenarios in `scripts/egui_timing_scenarios.json` (each
-  labeled as `mac_timings.py` labels the same run), and writes the same report from the app's frame log
-  (`native/app/src/timing.rs`: the work split into step, measure and draw as `frame_stats` splits it, a page's
-  clock and speed by `Page::sim_clock` and `set_speed`, its stepping counted where it wraps it in
-  `timing::stepping`); it opens with the pages panel folded, so each page has the room the Python's window gives
-  it, and shows the frame-rate overlay (`timing::Overlay`, also shown when the app starts with
-  `VIB_FRAME_STATS` set, as the Python's is). `tests/timing.rs` checks every scenario's page, trial, tab and speed. `--startup` times
-  the app to its first painted frame (`timing::Startup`). `scripts/compare_timings.py` runs both apps back to back
-  and puts their reports side by side by label; the few `mac_timings.py` scenarios that need more than a page, a
-  trial, a tab and a speed (a damping law, a drag, a kept MAC) stay Python-only, "—" on the egui side.
-- **The Rust kernels.** `_native` is built for desktop Pythons, not Pyodide. `core/native.py` falls back to the
-  Python reference of every kernel when the module isn't built (as `VIB_NATIVE=0` forces), so the numbers are the
-  same, only slower (the torsional start-up, the films' stepping). The kernel crate (`native/kernels/`) already
-  builds for `wasm32-unknown-unknown`, so a front end could call it directly instead.
-- **The models crate.** `native/models/` (`vib-models`, plain Rust on faer and the kernels, #689) is the egui port's
+- **The frame timings.** `scripts/egui_timings.py` runs the app with `--timings` on the real display, through the
+  scenarios in `scripts/egui_timing_scenarios.json` (a page, its Thing to try and tab, its speed), and writes a report
+  from the app's frame log (`native/app/src/timing.rs`: the work split into step, measure and draw, a page's clock and
+  speed by `Page::sim_clock` and `set_speed`, its stepping counted where it wraps it in `timing::stepping`); it opens
+  with the pages panel folded and shows the frame-rate overlay (`timing::Overlay`, also shown when the app starts with
+  `VIB_FRAME_STATS` set). `tests/timing.rs` checks every scenario's page, trial, tab and speed. `--startup` times the
+  app to its first painted frame (`timing::Startup`). The *Frame timings* workflow runs it on GitHub's runners.
+- **The Rust kernels.** `native/kernels/` (`vib-kernels`, plain Rust) is the numerics the models and the Python
+  share; `native/src/` (`vib-native`) binds them for Python (`vib_tutorial._native`, built by maturin), and
+  `core/native.py` falls back to each kernel's Python reference when the module isn't built (as `VIB_NATIVE=0`
+  forces), so the numbers are the same, only slower.
+- **The models crate.** `native/models/` (`vib-models`, plain Rust on faer and the kernels, #689) is the egui app's
   core: models a Rust or WebAssembly front end runs whole. So far: the chain, its input and the step clock
   (`core/model.py`, `forcing.py`, `stepping.py`), the chain stepped with its energy ledger and live changes
   (`core/simulator.py`), the Single oscillator's closed forms (`core/sdof.py`), damping laws matched at

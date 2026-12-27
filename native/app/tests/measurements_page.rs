@@ -1,4 +1,4 @@
-//! Rotor measurements, ported: run headless, as `tests/test_rotor_measurements_page.py` runs the Python page. Its
+//! Rotor measurements: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; a run through and its fits, every tab and
 //! method drawn, the sensors, a pole picked, kept fits and MACs, the swept fit's thread, an incompatible rotor, the
 //! rotor handed over, Defaults and a practice setup are driven through the page.

@@ -1,4 +1,4 @@
-//! Model updating, ported: run headless, as `tests/test_updating_page.py` runs the Python page. Its controls are
+//! Model updating: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a grip is dragged with the pointer on the drawn model; the
 //! model settling against the structure and Update bringing it into step, the sensors and measuring, the updating's
 //! settings and the mode driven, the trials and predictions after play, Reset, Defaults, a practice setup and

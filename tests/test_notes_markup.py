@@ -5,16 +5,9 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import replace
 from pathlib import Path
 
-import pytest
-
 from vib_tutorial.course import links, maths, notation, references
-from vib_tutorial.gui import notes_render
-
-GUI = Path(links.__file__).parent.parent / "gui"  # the pages' modules
-
 
 ORDER = {page: i for i, (page, _, _) in enumerate(p for _, pages in links.COURSE for p in pages)}
 
@@ -86,17 +79,6 @@ def test_every_equation_is_known_latex_and_reads_as_text():
         assert not unknown, f"{latex}: LaTeX that ziamath doesn't know: {unknown}"
         text = maths.plain(latex)
         assert "\\" not in text and "{" not in text and "}" not in text, f"{latex} reads as {text!r}"
-
-
-def test_every_equation_renders_and_fits_the_theory_tab(app):
-    """Drawn at the tests' 12 px text, each is at most 360 px wide: the Theory tab is ~400 px at 1280 px, and
-    macOS's text is a little larger. Split a longer one over two <eq>s."""
-
-    all_notes()
-    for latex in maths.EQUATIONS.values():
-        image = notes_render.equation(latex, 12.0, "#000000")
-        assert not image.isNull(), latex
-        assert image.deviceIndependentSize().width() <= 360, f"{latex}: too wide for the Theory tab"
 
 
 # ------------------------------------------------------------------ symbols
@@ -201,113 +183,7 @@ def test_every_figure_named_in_the_notes_exists():
     assert named == set(figures.all_figures()), "every figure is shown, and every one shown is drawn"
 
 
-def test_figures_follow_the_theme(app):
-    """The figures are SVG drawn from the theme's colors, rendered as the notes are laid out, in the fonts the app
-    bundles (a generic family, `sans-serif`, made Qt search the Mac's aliases and draw in the system's)."""
-    from PySide6 import QtCore, QtGui
-
-    from vib_tutorial.course import figures, font_metrics, maths, style
-    from vib_tutorial.gui.notes_view import NotesBrowser
-
-    browser = NotesBrowser()
-    before = style.THEMES[style.colors.name]
-    try:
-        for theme in style.THEMES.values():
-            style.set_theme(theme)
-            for name, build in figures.all_figures().items():
-                svg = build()
-                assert "baseline-shift" not in svg and " dy=" not in svg, f"{name}: Qt ignores a tspan's shift"
-                families = set(re.findall(r"font-family=['\"]([^'\"]+)", svg))
-                assert families <= {font_metrics.SANS_FAMILY, maths.FONT}, f"{name} asks for {families}"
-                assert theme.background in svg and theme.foreground in svg
-                assert theme.mass[0] in svg or theme.force in svg, f"{name} draws its subject in the plots' color"
-                image = browser.loadResource(QtGui.QTextDocument.ResourceType.ImageResource, QtCore.QUrl(name))
-                assert isinstance(image, QtGui.QImage) and not image.isNull()
-                assert 300 < image.deviceIndependentSize().width() <= 560
-                pixels = {image.pixel(x, y) for x in range(0, image.width(), 7) for y in range(0, image.height(), 7)}
-                assert len(pixels) > 5, f"{name} is drawn, not blank"
-    finally:
-        style.set_theme(before)
-        browser.deleteLater()
-
-
-def test_a_figures_labels_are_measured_without_qt_as_qt_would(app):
-    """`font_metrics` has every character a figure's labels use, and measures a label as Qt does with the same
-    fonts (#316 D7): within 1 % for the bundled math font, and for the sans-serif on the machine that generated
-    the tables (another machine's UI font may differ: in the app, Qt measures)."""
-    from PySide6 import QtGui
-
-    from vib_tutorial.course import figures, font_metrics
-    from vib_tutorial.gui import notes_render
-
-    used = set()
-    for draw in figures.all_figures().values():
-        for text in re.findall(r"<text[^>]*>(.*?)</text>", draw(), re.S):
-            used |= set(re.sub(r"<[^>]+>", "", text))
-    missing = used - font_metrics.SANS.keys()
-    assert not missing, f"rerun scripts/font_metrics.py: {sorted(missing)}"
-    notes_render.install()  # as make_app does: the fonts registered, the labels measured by Qt
-    assert figures.measure is notes_render.text_width
-    for s in ("ω<sub>n</sub>", "k₁ = 400 N/m", "Heavy spot", "x(t)"):
-        # at 200 px: at 13 px Windows hints each glyph's advance to a whole pixel (3 % off on a short label)
-        assert font_metrics.width(s, True, 200) == pytest.approx(notes_render.text_width(s, True, 200), rel=0.01)
-    if QtGui.QFontInfo(QtGui.QFont()).family() == font_metrics.SANS_FAMILY:
-        for s in ("Heavy spot", "keyphasor", "whirl orbit"):
-            assert font_metrics.width(s, False, 200) == pytest.approx(notes_render.text_width(s, False, 200), rel=0.01)
-
-
 # ------------------------------------------------------------------ the browser
-def test_every_theory_tab_is_a_notes_browser():
-    """A browser given a page's notes is a NotesBrowser, or its equations and figures don't draw."""
-    notes = re.compile(r"(\S+)\.setHtml\((?:NOTES_HTML|THEORY_HTML|self\._notes_html|notes_html\(\))")
-    made = re.compile(r"(\S+) = (QtWidgets\.QTextBrowser|NotesBrowser)\(")
-    bad = []
-    for path in sorted(GUI.glob("*.py")):
-        source = path.read_text(encoding="utf-8")
-        kinds = {name: kind for name, kind in made.findall(source)}
-        for name in notes.findall(source):
-            if kinds.get(name) != "NotesBrowser":
-                bad.append(f"{path.name}: {name}")
-    assert not bad, "show the notes in a notes_view.NotesBrowser:\n" + "\n".join(bad)
-
-
-def test_notes_browser_redraws_its_equations_in_a_new_colour(app):
-    from PySide6 import QtCore, QtGui, QtWidgets
-
-    from vib_tutorial.gui.notes_view import NotesBrowser
-
-    html = maths.display(r"\omega_n = \sqrt{k/m}") + "<p>" + maths.inline("ω<sub>n</sub>") + "</p>"
-    name = QtCore.QUrl(re.search(r'src="([^"]+)"', html).group(1))
-    browser = NotesBrowser(html)
-    browser.resize(400, 200)
-    browser.show()
-
-    def ink() -> set[int]:
-        QtWidgets.QApplication.processEvents()
-        image = browser.document().resource(QtGui.QTextDocument.ResourceType.ImageResource, name)
-        assert isinstance(image, QtGui.QImage) and not image.isNull()
-        return {image.pixel(x, y) & 0xFFFFFF for x in range(image.width()) for y in range(image.height())}
-
-    from vib_tutorial.course import style
-
-    before = style.current()
-    try:
-        # Ink from the theme, not the palette: Qt sends the browser a new palette after the refresh.
-        style.set_theme(style.LIGHT)
-        browser.refresh()
-        assert 0xFF0000 not in ink()
-        style.set_theme(replace(style.DARK, text="#ff0000"))
-        browser.refresh()
-        assert 0xFF0000 in ink()
-        # Inline math is a little larger than the text round it.
-        sheet = browser.document().defaultStyleSheet()
-        assert f"font-size: {round(browser.text_px() * maths.INLINE_SIZE)}px" in sheet
-    finally:
-        style.set_theme(before)
-        browser.close()
-        browser.deleteLater()
-
-
 def test_fonts_are_bundled_with_their_licence():
     names = sorted(p.name for p in maths.FONTS.iterdir())
     # STIX Two Text (the math, OFL.txt) and IBM Plex Sans (the UI, #316 D10), four faces each
@@ -316,21 +192,6 @@ def test_fonts_are_bundled_with_their_licence():
         faces = [n for n in names if n.startswith(family + "-") and n.endswith(".otf")]
         assert len(faces) == 4, faces
         assert os.path.getsize(str(maths.FONTS / f"{family}-Regular.otf")) > 100_000
-
-
-def test_the_app_sets_its_text_in_the_bundled_ui_font(app):
-    """#316 D10: IBM Plex Sans at 12 logical px on every platform, so the layouts measure the same everywhere."""
-    from PySide6 import QtGui
-
-    from vib_tutorial.gui import notes_render
-
-    notes_render.install()
-    font = QtGui.QGuiApplication.font()
-    assert QtGui.QFontInfo(font).family() == notes_render.UI_FONT == "IBM Plex Sans"
-    assert QtGui.QFontInfo(font).pixelSize() == notes_render.UI_PX
-    bold = QtGui.QFont(font)
-    bold.setBold(True)
-    assert QtGui.QFontInfo(bold).family() == "IBM Plex Sans"  # its own bold face, not a synthesized one
 
 
 def test_a_typeset_equation_is_kept_and_read_back_in_any_colour(tmp_path, monkeypatch):

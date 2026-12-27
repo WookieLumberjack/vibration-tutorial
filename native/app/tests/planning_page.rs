@@ -1,4 +1,4 @@
-//! Test planning, ported: run headless, as `tests/test_planning_page.py` runs the Python page. Its controls are
+//! Test planning: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a sensor spot is clicked and a grip dragged with the
 //! pointer on the drawn chain; the ODS settling, the sensors placed by method and by hand, the operating point, the
 //! trials and predictions after play, Reset, Defaults, a practice setup and following the course's chain are driven

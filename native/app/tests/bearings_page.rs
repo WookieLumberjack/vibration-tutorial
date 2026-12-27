@@ -1,4 +1,4 @@
-//! Bearings, ported: run headless, as `tests/test_bearings_page.py` runs the Python page. Its controls are found
+//! Bearings: run headless. Its controls are found
 //! through AccessKit, as a screen reader finds them; a held speed's locus point, a box changed as it runs, a push by
 //! hand, the shaker's point, a landing, another rotor and a practice setup are driven through the page itself.
 

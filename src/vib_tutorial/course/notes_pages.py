@@ -1,22 +1,15 @@
-"""Every page's Theory notes as HTML, gathered without building a page or loading Qt itself (#478 item 9).
+"""Every page's notes as HTML, gathered from the course's Qt-free modules (#478 item 9; #950 A12).
 
-`page_html(name)` is a page's notes as its Theory tab shows them (the Theory window's, the search's and the static
-export's source): the page module's `NOTES_HTML` or `THEORY_HTML` (the Single oscillator's `notes_html()`, with
-its course map), its headings anchored and its "Next: …" line after them; or the glossary's. A page's notes are read from its module, so a page whose module is a Qt widget's still brings Qt
-in with it; one on the page standard (`docs/page-standard.md`) keeps its notes in a Qt-free module (`tests/test_readiness.py` checks
-the pages that have joined it). A rebuilt page names that module in `links.NOTES_MODULES`; with Qt loaded (the app),
-the page's own module is read instead, as it may add what only Qt can give (the Single oscillator's course map
-with the reader's progress, kept in Qt's settings).
+`page_html(name)` is a page's notes as the export writes them (`notes_export`): its module's `NOTES_HTML`
+(`links.page_module`, the module `links.NOTES_MODULES` names), its headings anchored and its "Next: …" line after
+them; or the glossary's.
 
-Working on it: `tests/test_qt_free.py` imports this module without Qt; `test_links` and `test_notes_markup` read
-every page through it.
+Working on it: `test_links` and `test_notes_markup` read every page through it.
 """
 
 from __future__ import annotations
 
-import importlib
 import re
-import sys
 
 from . import links
 
@@ -26,21 +19,13 @@ GLOSSARY = "glossary"  # the glossary's name where a page's would be
 
 
 def page_html(name: str) -> str:
-    """Page `name`'s Theory notes (an attribute from links.COURSE), as its Theory tab shows them; or the glossary."""
+    """Page `name`'s notes (an attribute from links.COURSE); or the glossary."""
     if name == GLOSSARY:
         from .abbreviations import abbreviations_html
         from .notation import glossary_html
 
         return anchored(links.load_notes("glossary", glossary=glossary_html(), abbreviations=abbreviations_html()))
-    if name in links.NOTES_MODULES and "PySide6" not in sys.modules:  # a rebuilt page's notes, without Qt
-        html = importlib.import_module(f"vib_tutorial.course.{links.NOTES_MODULES[name]}").NOTES_HTML
-    elif name == "sdof_page":
-        from ..gui.sdof import notes_html
-
-        html = notes_html()  # its course map with the problems solved
-    else:
-        module = links.page_module(name)
-        html = getattr(module, "NOTES_HTML", None) or module.THEORY_HTML
+    html = links.page_module(name).NOTES_HTML
     return anchored(html) + links.next_html(name)
 
 

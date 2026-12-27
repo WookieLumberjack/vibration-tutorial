@@ -8,7 +8,7 @@ about a case they haven't tried. One channel throughout: the two channels' ratio
 Virtual modal test's, later.
 
 Working on it: `tests/numbers/test_numbers_signals.py` checks the trials' numbers on the live run, `tests/test_practice.py`
-the problems, `tests/test_qt_free.py` that this loads no Qt.
+the problems.
 """
 
 from __future__ import annotations

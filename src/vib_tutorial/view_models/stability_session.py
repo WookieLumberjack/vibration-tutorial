@@ -20,7 +20,7 @@ rules:
   place of boxes when the part picked has none (`boxes_note`).
 
 Working on it: `tests/test_sessions.py` runs a scripted session (a preset, a box changed, a tap, the trip and the
-restart) with no Qt; `tests/test_stability_page.py` checks the page through its widgets.
+restart).
 """
 
 from __future__ import annotations

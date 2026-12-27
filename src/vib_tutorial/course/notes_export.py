@@ -70,8 +70,7 @@ widget's (see `notes_pages`), so exporting those loads Qt's libraries without us
 runs it.
 
 Working on it: `tests/test_notes_export.py` exports the glossary and a page and checks what they hold, checks the
-copy of KaTeX is the pinned build, and runs it (in QuickJS) over every equation the course loads, so each parses;
-`test_qt_free` imports this module without Qt.
+copy of KaTeX is the pinned build, and runs it (in QuickJS) over every equation the course loads, so each parses.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-//! Rotor stability, ported: run headless, as `tests/test_stability_page.py` runs the Python page. Its controls are
+//! Rotor stability: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; its run, a tap landing its ζ, a box changed as it runs,
 //! the trip and the start after it, the waterfall, Defaults and a practice setup are driven through the page itself.
 

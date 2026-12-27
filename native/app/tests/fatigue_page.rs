@@ -1,4 +1,4 @@
-//! Fatigue, ported: run headless, as `tests/test_fatigue_page.py` runs the Python page. Its controls are found
+//! Fatigue: run headless. Its controls are found
 //! through AccessKit, as a screen reader finds them; a grip is dragged with the pointer on the drawn bracket; the
 //! notes' minute, the tabs, the trials and predictions after play, the scrub, Reset, Defaults and a practice setup
 //! are driven through the page.

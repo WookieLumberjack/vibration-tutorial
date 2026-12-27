@@ -6,7 +6,7 @@ little off rest (a tap) and runs, and says what to look for. Its prediction is a
 handled the page (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
 
 Working on it: `tests/test_self_view.py` checks the trials' numbers against runs, `tests/test_practice.py` the
-problems, `tests/test_qt_free.py` that this loads no Qt.
+problems.
 """
 
 from __future__ import annotations

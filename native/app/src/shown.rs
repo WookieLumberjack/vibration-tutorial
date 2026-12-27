@@ -1,6 +1,6 @@
 //! The texts the app paints rather than lays out as widgets (plots' axis labels and their series' names, the body's and
-//! the free-body diagram's labels), which AccessKit can't read: kept while the parity check is on
-//! (`examples/parity.rs`), to compare with the Python page's (`scripts/parity.py`). Off, `record` does nothing.
+//! the free-body diagram's labels), which AccessKit can't read: kept while a test turns it on, to check what's painted
+//! (`tests/shell.rs`, `tests/sdof_page.rs`). Off, `record` does nothing.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};

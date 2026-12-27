@@ -14,7 +14,7 @@ def test_gyroscope_worked_example():
     import scipy.special
 
     from vib_tutorial.core import gyroscope as gy
-    from vib_tutorial.gui.gyroscope import TRIALS
+    from vib_tutorial.course.gyroscope_trials import TRIALS
 
     trial = TRIALS[0]
     assert (trial.mass, trial.radius, trial.height) == (

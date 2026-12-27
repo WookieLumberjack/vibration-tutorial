@@ -1,4 +1,4 @@
-//! Self-excited vibration, ported: run headless, as `tests/test_self_page.py` runs the Python page. Its controls are
+//! Self-excited vibration: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a tap and a grip are dragged with the pointer on the drawn
 //! body; a tap landing its onset, a steady swing its amplitude, the predictions after play, Defaults and a practice
 //! setup are driven through the page.

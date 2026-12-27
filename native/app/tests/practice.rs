@@ -1,5 +1,4 @@
-//! The Practice window, run headless in the shell and read through AccessKit (egui_kittest), as
-//! `tests/test_practice.py`'s `test_practice_window` drives the Python's: a number marked (right, out by a slip, not a number), a
+//! The Practice window, run headless in the shell and read through AccessKit (egui_kittest): a number marked (right, out by a slip, not a number), a
 //! prediction run on the page once it's answered, a spec checked on the page and its design, the hint's link into
 //! the notes, Next unsolved, the filter, following the page, and every control named.
 

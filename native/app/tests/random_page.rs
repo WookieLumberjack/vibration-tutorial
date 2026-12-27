@@ -1,4 +1,4 @@
-//! Random vibration, ported: run headless, as `tests/test_random_page.py` runs the Python page. Its controls are
+//! Random vibration: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; a grip is dragged with the pointer on the drawn chain; the
 //! run's estimates filling, a live change, the kinds of input, a band that can't be, predictions after play, Defaults,
 //! a practice setup and following the course's chain are driven through the page.

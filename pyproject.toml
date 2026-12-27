@@ -1,7 +1,7 @@
 [project]
 name = "vib-tutorial"
 version = "0.3.0"
-description = "Interactive real-time vibration tutorial: lumped mass-spring-damper chain with live modal analysis"
+description = "A vibration course: its content, reference models and notes, for the egui app in native/"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -9,8 +9,7 @@ authors = [
     { email = "30199313+WookieLumberjack@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
-# The course's content, its reference models and the notes' export: no Qt (#950 A12). The Python app in gui/,
-# until it's removed, takes the `gui` group, which `uv sync` installs by default (`default-groups`).
+# The course's content, its reference models and the notes' export, for the egui app: no Qt (#950 A12).
 dependencies = [
     "numpy>=2.5.3",
     "scipy>=1.18.1",
@@ -31,7 +30,6 @@ features = ["pyo3/extension-module"]
 
 # Rebuild the package (and so the kernels) on `uv sync` / `uv run` when the Rust changes.
 [tool.uv]
-default-groups = ["dev", "gui"]
 cache-keys = [
     { file = "pyproject.toml" },
     { file = "native/Cargo.toml" },
@@ -42,10 +40,6 @@ cache-keys = [
 ]
 
 [dependency-groups]
-gui = [
-    "pyqtgraph>=0.14.0",
-    "pyside6-essentials>=6.12.1",
-]
 dev = [
     "mypy>=2.4.1",
     "pillow>=11.0",  # scripts/egui_screenshots.py: 256-color PNGs
@@ -57,20 +51,16 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-# Worker processes, for speed: each GUI test's windows are freed after it (conftest's `free_windows`), so one
-# process can run them all (`-n0`, ~2 GB of address space). worksteal: the default `load` hands out runs of
-# consecutive tests, and one worker got the slow GUI ones (270 s a run against 150).
+# Worker processes, for speed (`-n0` runs them in one). worksteal: the default `load` hands out runs of consecutive
+# tests, and one worker got the slow ones.
 addopts = "-n auto --maxprocesses 4 --dist worksteal"
 # A test past 5 minutes has hung: pytest-timeout dumps every thread's stack and ends that worker, which xdist
-# replaces, so the run carries on and names the test (a hang in Qt's event loop would swallow the signal
-# method's exception in a slot, so the thread method). The slowest test takes ~4.7 min on CI's Linux; it
-# carries its own longer limit.
+# replaces, so the run carries on and names the test. A test that needs longer carries its own limit.
 timeout = 300
 timeout_method = "thread"
-testpaths = ["tests"]  # not src/: pytest takes gui/modal_test.py and gui/test_planning.py for test modules
+testpaths = ["tests"]
 markers = [
-    'gui: builds a QApplication (marked by conftest from the GUI fixtures); -m "not gui" skips them',
-    'slow: a test over 10 s outside the GUI ones; -m "not gui and not slow" is the quick loop',
+    'slow: a test over 10 s; -m "not slow" is the quick loop',
 ]
 
 [tool.ruff]
@@ -82,12 +72,10 @@ select = ["E", "F", "W", "I", "N", "B", "UP", "RUF"]
 ignore = [
     "E501",  # long lines: the formatter wraps the code; the notes' HTML strings stay as written
     "E741",  # I (inertia), l (length): the physics' own symbols
-    "N802",  # Qt's overrides: closeEvent, showEvent, ...
-    "N803", "N806",  # M, K, C, A, H, ...: matrices are capitals, as in the notes
+    "N802", "N803", "N806",  # M, K, C, A, H, ...: matrices are capitals, as in the notes (methods too: G, T)
     "RUF001", "RUF002", "RUF003",  # ×, −, σ, ...: the notes and comments write the maths in Unicode
     "B905",  # zip(strict=): many zips pair arrays of one length; not yet audited
     "RUF005",  # shape + (n,), tuple + (item,): the NumPy idiom reads better than unpacking
-    "RUF012",  # constant tables on Qt classes, never mutated
 ]
 
 [tool.ruff.format]
@@ -100,5 +88,5 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "pyqtgraph.*"]
+module = ["scipy.*"]
 ignore_missing_imports = true

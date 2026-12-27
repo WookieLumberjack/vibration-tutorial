@@ -21,7 +21,8 @@ cd native && VIB_NOTES=../notes cargo run --release -p vib-app
 uvx pre-commit install                         # ruff and mypy before each commit
 ```
 
-The Python app in `gui/` (PySide6) is being retired (#950 A12): change the egui app, not it.
+The Python app that drew the pages with PySide6 was retired after v0.3.0 (#950 A12): the Python package holds the
+course's content and reference models, with no Qt.
 
 ## Before you open a pull request
 
@@ -29,7 +30,7 @@ The Python app in `gui/` (PySide6) is being retired (#950 A12): change the egui 
   `cargo test -p vib-models`. Build the tests in the dev profile, never `cargo test --release`.
 - `uv run ruff format` and `uv run ruff check` over the whole repository, and `uv run mypy`: the CI's *Lint*
   workflow checks them, and `cargo fmt` and `clippy`.
-- `uv run pytest -m "not gui and not slow"`: the course's content, its notes' numbers and its problems (~30 s).
+- `uv run pytest -m "not slow"`: the course's content, its notes' numbers and its problems (~30 s).
   After changing a page's trials, a theme or the keys, rerun `scripts/export_native_data.py`, or
   `tests/test_native_data.py` fails.
 - After a visible change, rerun the affected shots with `scripts/egui_screenshots.py` and

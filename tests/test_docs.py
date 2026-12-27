@@ -83,14 +83,15 @@ def test_the_readme_describes_each_page_as_the_course_map_does():
 
 
 def test_code_layout_indexes_every_page():
-    """docs/code-layout.md's list of the pages' modules (CLAUDE.md points to it) has every page, by a GUI module
-    that exists."""
+    """docs/code-layout.md's list of the pages' modules (CLAUDE.md points to it) has every page, by its egui module and
+    its course module, both of which exist."""
     text = (ROOT / "docs" / "code-layout.md").read_text(encoding="utf-8")
     for _, pages in COURSE:
         for attr, _, _ in pages:
-            line = re.search(rf"^  - .*\(`{attr}`\): `gui/(\w+)\.py`", text, re.M)
+            line = re.search(rf"^  - .*\(`{attr}`\): `(\w+)\.rs`.*?`course/(\w+)\.py`", text, re.M)
             assert line, attr
-            assert (ROOT / "src/vib_tutorial/gui" / f"{line.group(1)}.py").exists(), attr
+            assert (ROOT / "native/app/src" / f"{line.group(1)}.rs").exists(), attr
+            assert (ROOT / "src/vib_tutorial/course" / f"{line.group(2)}.py").exists(), attr
 
 
 def test_no_text_counts_the_pages_by_hand():
@@ -102,7 +103,7 @@ def test_no_text_counts_the_pages_by_hand():
     texts = [
         *PAGES,
         *sorted((ROOT / "src/vib_tutorial/theory").glob("*.html")),
-        *(ROOT / "src/vib_tutorial/gui").glob("*.py"),
+        *(ROOT / "native/app/src").glob("*.rs"),
     ]
     for path in texts:
         for count in re.findall(r"\b(\d+) pages\b", path.read_text(encoding="utf-8")):

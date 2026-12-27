@@ -197,7 +197,7 @@ def peaks(freqs, H):
 
 
 def test_trials():
-    from vib_tutorial.gui.frame_builder import TRIALS
+    from vib_tutorial.course.frame_builder_trials import TRIALS
 
     by = {t.name: t for t in TRIALS}
     forms = formulations(dataclasses.replace(storeys(), zeta=0.02))  # Rayleigh damping: one answer

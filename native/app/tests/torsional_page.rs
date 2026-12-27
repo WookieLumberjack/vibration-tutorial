@@ -1,4 +1,4 @@
-//! Torsional vibration, ported: run headless, as `tests/test_torsional_page.py` drives the Python page. Its
+//! Torsional vibration: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; a disk is twisted with the pointer on the
 //! drawing; a trial's run up landing its points, a live change, Holzer's walk, add and remove, a preset and a motor
 //! starting it again, Defaults and a practice setup are driven through the page.

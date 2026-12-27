@@ -1,4 +1,4 @@
-//! Deriving the equations, ported: run headless, as `tests/test_deriving_page.py` runs the Python page. Its
+//! Deriving the equations: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; plucks and grips are dragged with the pointer
 //! on the drawn bodies; trials, the constraint forces, Defaults and a practice setup are driven through the page.
 

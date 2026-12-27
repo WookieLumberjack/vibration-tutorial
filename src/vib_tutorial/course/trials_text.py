@@ -5,7 +5,7 @@ page's trials no longer loads PySide6 for it).
 question alone, as its note gives the answer away (#409 C-9), its note put back once the reader has answered
 (`progress.marks` fills `ANSWER` from `NOTES`, keyed by `prompt_key`).
 
-Working on it: `tests/test_qt_free.py` imports it alone; `tests/test_practice.py` checks the predictions' notes.
+Working on it: `tests/test_practice.py` checks the predictions' notes.
 """
 
 from __future__ import annotations

@@ -25,7 +25,7 @@ Under another law than viscous, a *ghost*, the viscous mass with the same start 
   put (critical damping where two meet). The phase plane beside it is the live record's.
 - `ring_down` (`live_mass`): the strip chart's readout after a pluck (friction's, `damping.decay_readout`).
 
-Working on it: Qt-free (the package's docstring). `tests/test_sdof_page.py` checks the views and the page;
+Working on it: `tests/test_view_models.py` checks the views;
 `tests/test_live_parts.py` the laws run as matched; `tests/numbers/test_numbers_sdof.py` the trials' notes.
 """
 

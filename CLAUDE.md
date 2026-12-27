@@ -1,69 +1,155 @@
 # vib_tutorial
 
-Real-time teaching app for an N-mass spring-damper chain (PySide6 + pyqtgraph + NumPy/SciPy), managed with uv. A module's docstring says how it works and, under *Working on it*, what to keep and which tests check it: read it before changing the module, and keep it up to date there, not here. Each page's modules are listed in [`docs/code-layout.md`](docs/code-layout.md#the-pages-module-by-module).
+A real-time course in mechanical vibration: 39 pages, each a system running live that the reader handles. The app is
+Rust with an egui interface, in `native/`; the Python package in `src/vib_tutorial/`, managed with uv, holds the
+course's content (each page's trials, problems and notes), the reference models the Rust is checked against, and
+the notes' export. A module's docstring says how it works and, under *Working on it*, what to keep and which tests
+check it: read it before changing the module, and keep it up to date there, not here. Each page's modules are listed
+in [`docs/code-layout.md`](docs/code-layout.md#the-pages-module-by-module).
+
+**Option (b) (#950 A12):** the Python app (PySide6) that drew the pages was retired after v0.3.0; its code is in the
+git history. The Python stays as content and reference, with no Qt: the package, the notes' export and the tests must
+not need it. New pages and features are written in the egui app.
 
 ## Running, testing, style
 
-- Run: `uv run python -m vib_tutorial` (the Python app, being retired: #950 A12). Test: `uv run pytest` (headless, `QT_QPA_PLATFORM=offscreen`; up to 4 xdist workers). A PR's CI runs only the quick loop, `-m "not gui and not slow"`, and the Rust crates' tests (`.github/workflows/tests.yml`); the whole suite runs nightly on all three platforms (`release.yml`), so run it before pushing, and check the exit code, not just the summary (a teardown segfault exits 139 after "passed"). `-n0` debugs a test in one process. pytest-timeout fails a test past 300 s (a hang); a slower one takes `@pytest.mark.timeout(...)`.
-- A test that builds a QApplication is marked `gui` (conftest marks those using `app`, `main_window` or `free_windows`; mark others by hand); a core test over 10 s is marked `slow`. Tests that only build, read or set up pages take `main_window`. conftest's `free_windows`, autouse for every test using `app` or `main_window`, frees its windows and fails the test if one is still alive, a slot raised, or a mouse button was left pressed (its docstring); release every synthetic press.
-- A lambda, `partial` or closure over `self` connected to a signal keeps its window for good: connect a bound method, or `weak.slot(self, lambda self, ...: ...)` (`gui/weak.py`; `tests/test_weak.py`). Drop a window in a test only after `close_graphics`.
-- The tests a page PR touches are a module per page or group: its notes' numbers in `tests/numbers/test_numbers_<notes>.py`, its readiness entry in `tests/readiness/<page>.py`, its GUI smoke tests in `tests/smoke/test_smoke_<group>.py`, shared helpers in `tests/helpers.py`; a new lesson page joins `test_lesson_pages_trials_and_tabs` (`tests/smoke/test_smoke_window.py`).
-- Style: `uv run ruff check` and `uv run ruff format` over the whole repo (the *Lint* workflow checks both, and `cargo fmt --check` and `cargo clippy -- -D warnings` on `native/`). The ignored rules are deliberate (capital matrices, Unicode maths, Qt's camelCase): keep to them rather than adding `noqa`s. `uv run mypy` checks the whole package and is clean: keep it so, with no per-module exceptions (pyqtgraph is `Any`). `.pre-commit-config.yaml` runs both (`uvx pre-commit install`), and vulture for dead code: delete what nothing calls, or keep it in `vulture_whitelist.txt` under its reason.
-- Typing: an attribute worked out later is `X | None`, and the code that uses it asserts it's set and why (`assert self.record is not None, "drawn after recompute"`), or a getter makes it. A dataclass field `__post_init__` fills in is typed as what it becomes. `QApplication.instance()` is `theming.application()`. Don't name a control after a QWidget method (`self.width`, `self.window`). What the main window calls on its pages is spelled out as protocols in `main_window.py`.
+- Run: `cd native && VIB_NOTES=../notes cargo run --release -p vib-app`, after `uv run python scripts/export_notes.py
+  notes` once from the root (F1 opens the notes from that folder). Build the tests in the dev profile, never
+  `cargo test --release` (fat LTO across the test binaries).
+- The egui app's tests: `cargo test -p vib-app` runs it headless through AccessKit (egui_kittest): every control
+  named, every glyph in a font (`look.rs`). Each crate's tests are one program, `tests/main.rs`: give a new test file
+  its `mod` there. The models': `cargo test -p vib-models`, against the Python's golden fixtures.
+- The Python's: `uv run pytest` (up to 4 xdist workers); `-m "not slow"` is the quick loop a PR's CI runs, with the
+  Rust crates' tests (`.github/workflows/tests.yml`). The whole Python suite and the crates' tests run nightly on all
+  three platforms (`release.yml`): run the whole suite before pushing, and check the exit code, not just the
+  summary. `-n0` debugs a test in one process. pytest-timeout fails a test past 300 s; a slower one takes
+  `@pytest.mark.timeout(...)`. A core test over 10 s is marked `slow`.
+- Style: `cargo fmt` and `cargo clippy -- -D warnings` in `native/`; `uv run ruff check` and `uv run ruff format`
+  over the whole repo (the *Lint* workflow checks all four). The ignored ruff rules are deliberate (capital
+  matrices, Unicode maths): keep to them rather than adding `noqa`s. `uv run mypy` checks the whole package and is
+  clean: keep it so. `.pre-commit-config.yaml` runs ruff, mypy and vulture (dead code: delete what nothing calls,
+  or keep it in `vulture_whitelist.txt` under its reason).
+- Typing (Python): an attribute worked out later is `X | None`, and the code that uses it asserts it's set and why,
+  or a getter makes it. A dataclass field `__post_init__` fills in is typed as what it becomes.
+
+## The test policy (#950 decision 5)
+
+- The golden fixtures (`tests/golden/`, written by `tests/golden.py`) stay, frozen, as the fallback, above all where
+  SciPy is the reference. `LINUX_ONLY` masks the cases another platform's rounding moves.
+- New code gets Rust unit tests.
+- When a model changes on purpose, that page's Python unit tests move to Rust in the same PR, and its fixture is
+  rewritten from Rust and the diff reviewed (`VIB_WRITE_GOLDEN=1 uv run pytest tests/test_golden.py` while the Python
+  writes it). Moving the rest in batches is an option for later.
+- The Python app's GUI tests weren't ported; the content tests (notes, numbers, problems, links) move with the content.
 
 ## Architecture
 
-- `core/` is NumPy/SciPy with no Qt; so is `course/`, the course's content (`links`, `notation`, `abbreviations`, `references`, `style`, every page's `*_trials` and `*_figures`, `figures`, `maths`, `notes_pages`, `notes_export`, and `native_data`, what the egui port's shell shares with the Python, written to `native/data/` by `scripts/export_native_data.py`: rerun it after changing the pages, a theme or the keys, or `tests/test_native_data.py` fails). A course module imports `core/`, `view_models/` and `course/` only (a page module it must name, lazily); `tests/test_qt_free.py` fails on any Qt.
-- `view_models/` is what a page shows (curves, markers, ranges, readout texts), worked out from its state with no Qt, one function per panel; the widget only binds controls → state → view → `setData`/`setText`, picking colors from the theme (`tests/test_view_models.py`).
-- Numbers print through `view_models/text.py` (`fmt`, `number`, `plain`, `fixed`, `entry`: one rule for trailing zeros, no e-notation), never a page's own formatter; in an f-string `{sig(x, 4)}`, never `{x:.4g}` (a test checks; SVG, LaTeX and CSV keep theirs).
-- `gui/` holds the Qt widgets. `main_window.py` holds the pages and what spans them (the chain the pages follow, Defaults, the Theory and Practice windows, theme, present mode, keys); `simulation_page.py` owns the chain and wires its panels to `Simulator`.
-- Rust kernels live in `native/kernels/` (plain Rust, no PyO3 or numpy, so they build for WebAssembly too), with `native/src/lib.rs` a thin PyO3 binding (abi3), built by maturin into `vib_tutorial._native`. Put the numerics in the kernel crate, never in the binding. Each kernel replaces a Python function that stays as the reference, named `<name>_reference`, the public name the dispatch (`core/native.py`'s `kernel(name, reference)`; `VIB_NATIVE=0` runs the Python; `tests/test_native.py` compares them). Declare each kernel in `_native.pyi`, and call a kernel class through `core/native.py`'s re-export. `native/models/` is the egui port's core (#689 item 14): plain-Rust models on faer and the kernels, each named after the Python it mirrors and checked against `tests/golden/` (`tests/golden.py`); the Python app doesn't call it.
-- `native/app/` is the egui app the port's pages run in (#689 item 14): `cargo run --release -p vib-app` in `native/` (the notes from the folder `VIB_NOTES` names). A page is ported by implementing `page::Page` and returning it from `page::make`; until then it's an `Unported` placeholder. `cargo test -p vib-app` runs it headless through AccessKit (egui_kittest; each crate's tests are one program, `tests/main.rs`: give a new test file its `mod` there): every control named, and every glyph in a font (`look.rs`: Plex, STIX Two, a cut of DejaVu Sans).
-- The simulator uses an exact FOH matrix-exponential discretization: don't replace it with an explicit integrator, because stiff user inputs must stay stable. `Simulator.advance` caps its steps per call (`MAX_STEPS_PER_ADVANCE`): loop over it for long runs (`tests/helpers.advance_for`). BLAS runs on one thread (`vib_tutorial.main` sets it before NumPy loads): measure before letting it thread again.
+- `native/kernels/` (`vib-kernels`): plain-Rust numerics (no PyO3), so they build for WebAssembly too.
+  `native/src/` (`vib-native`) is a thin PyO3 binding (abi3), built by maturin into `vib_tutorial._native`: put the
+  numerics in the kernel crate, never the binding. Each kernel replaces a Python function that stays as the
+  reference, named `<name>_reference`, the public name the dispatch (`core/native.py`'s `kernel(name, reference)`;
+  `VIB_NATIVE=0` runs the Python; `tests/test_native.py` compares them). Declare each kernel in `_native.pyi`.
+- `native/models/` (`vib-models`): the app's models on faer and the kernels, each named after the Python it mirrors
+  and checked against `tests/golden/` (`tests/golden.py`): a page's model, its state, trials and problems
+  (`<page>_trials.rs`, `<page>_problems.rs`) and what it shows (`<page>_views.rs`).
+- `native/app/` (`vib-app`): the egui app. `shell.rs` is the window (the course list, the run bar, what spans the
+  pages); a page implements `page::Page` and `page::make` returns it. It reads the course from `native/data/`
+  (`data.rs`), which `scripts/export_native_data.py` writes from `course/native_data.py`: rerun it after changing a
+  page's trials, a theme or the keys, or `tests/test_native_data.py` fails.
+- `src/vib_tutorial/core/`: the reference models, NumPy/SciPy. `course/`: the course's content (`links`,
+  `notation`, `abbreviations`, `references`, `style`, every page's `*_trials` and `*_figures`, `figures`, `maths`,
+  `notes_pages`, `notes_export`, `native_data`); it imports `core/`, `view_models/` and `course/` only.
+  `view_models/`: what a page shows, worked out from its state, one function per panel: the reference for the
+  Rust's views. Numbers print through `view_models/text.py`'s rules (`vib-models`' `text` mirrors them).
+- The simulator uses an exact FOH matrix-exponential discretization, in both languages: don't replace it with an
+  explicit integrator, because stiff user inputs must stay stable. BLAS runs on one thread in the tests (conftest).
 - Units are SI throughout (kg, N/m, N·s/m, m, N; Hz in the UI, rad/s internally where named `omega`).
-- The app's text (notes, tooltips, readouts, trials, docs) is in **US English**, spelling and wording ("color", "center", "zero", "toward"). Code names keep what they are (`colors.grey`) until a sweep renames them.
+- The app's text (notes, tooltips, readouts, trials, docs) is in **US English**, spelling and wording ("color",
+  "center", "zero", "toward"). Code names keep what they are (`colors.grey`) until a sweep renames them.
 
 ## The page standard
 
-Every page meets it, a new page from the start and a page being reworked; [`docs/page-standard.md`](docs/page-standard.md) holds it in full, with the reasons and the rules a live change obeys. The short form:
+Every page meets it, a new page from the start and a page being reworked; [`docs/page-standard.md`](docs/page-standard.md)
+holds it in full, with the reasons (its file names are the Python app's; the rules hold in egui). The short form:
 
-1. Its body is on screen and runs live, stepped (a `stepping.Stepper`, FOH where linear), not worked out in advance and played back; each time history shows the thing it's the displacement of. The Single oscillator is the model (`view_models/live_mass.py`, `grips.py`, `free_body.py`, `recorder.py`, `gui/live_body.py`, `gui/free_body_view.py`, `bindings.py`, `TrialBox(ask_after_play=True)`); a live model builds on `view_models/live_run.py`'s `LiveRun`, and its page on `gui/live_page.py`'s `LivePage` (the frame, the budget, a test's `step`, Start and Pause, when the reader has played).
-2. What's hidden is drawn on the body: forces as a live free-body diagram beside the body held still (`free_body_view`: a row a force, its symbol and size in a column that never moves, only the arrows turning and growing); a body that turns or moves in the plane is drawn as itself, cut free (`free_body.Outline`).
-3. The first plot of a kind (an FRF, transmissibility, a spectrum, a PSD) the reader builds from the live run, by dwelling or sweeping, before a later page shows many.
-4. Discovery comes from handling the system: m, k, c (friction, the drive, the base) change while it runs, by a grip on the body and in the boxes, and the motion carries on by the physics (`Simulator.set_system`'s rules: a capture keeps momentum, a spring change books ½Δk·x², each jump its own term in the energy balance; never smoothed to look right). The trace keeps what came before, the change marked. No Apply, nothing hidden in a trial or a tab. **Things to try comes after the system** in the controls. **Predictions come after play**, about a case the reader hasn't tried; a prompt is an invitation, never a gate, and no text gives a result away first.
+1. Its body is on screen and runs live, stepped (FOH where linear), not worked out in advance and played back; each
+   time history shows the thing it's the displacement of. The Single oscillator is the model (`sdof_page.rs`, on
+   `vib-models`' `live_mass`, `grips`, `free_body`, `sdof_session`, drawn by `drawn.rs`).
+2. What's hidden is drawn on the body: forces as a live free-body diagram beside the body held still (a row a force,
+   its symbol and size in a column that never moves, only the arrows turning and growing); a body that turns or
+   moves in the plane is drawn as itself, cut free (`plane_body.rs`).
+3. The first plot of a kind (an FRF, transmissibility, a spectrum, a PSD) the reader builds from the live run, by
+   dwelling or sweeping, before a later page shows many.
+4. Discovery comes from handling the system: m, k, c (friction, the drive, the base) change while it runs, by a
+   grip on the body and in the boxes, and the motion carries on by the physics (a capture keeps momentum, a spring
+   change books ½Δk·x², each jump its own term in the energy balance; never smoothed to look right). The trace keeps
+   what came before, the change marked. No Apply, nothing hidden in a trial or a tab. **Things to try comes after
+   the system** in the controls. **Predictions come after play**, about a case the reader hasn't tried; a prompt is
+   an invitation, never a gate, and no text gives a result away first.
 5. It builds on the last page's system and says so in one line.
 6. One goal: about 8 controls in view, at most 3 tabs plus Theory, 5–8 trials.
-7. The view-model template: state, trials and problems in a Qt-free module; one pure function per panel; controls bound declaratively (`bindings.py`), so Defaults round-trips by construction. A page that follows the chain holds it in a state inheriting `view_models/chain_state.py`'s `ChainFields`.
+7. State, trials and problems in plain data (`course/<page>_trials.py`, mirrored by `vib-models`' `<page>_trials`);
+   one pure function per panel; Defaults round-trips by construction (`Page::defaults`).
 8. Its notes meet #218's bar (below), revised with the page.
-9. Ready for another front end: it joins `tests/test_readiness.py` (a `tests/readiness/<page>.py`), its notes' Qt-free module named in `links.NOTES_MODULES`: its state, trials and problems survive JSON (`core/plain.py`), its view model returns plain data (colors as theme roles' names), its notes gather without Qt and export as static HTML (`scripts/export_notes.py`). Its interaction logic (what a live change keeps, how a grip maps to m, k, c, the recorder) is in its view model, not in Qt handlers.
+9. Its interaction logic (what a live change keeps, how a grip maps to m, k, c, the recorder) is in its model or
+   view model, not in the page's UI code.
 
 ## Notes
 
-- A page's notes are brought to #218's quality bar one page per PR, scored in the PR (Single oscillator, #229, is the model): every equation in `<eq>` and inline maths in `<m>`, the trials' notes too; a figure wherever the text describes geometry no plot shows; a `<notation>` table of every symbol the page uses, from `notation.SYMBOLS` (a letter one job per page; add a new symbol there); the page's gaps filled; a worked example on the page's defaults matching its readouts; Further reading with editions checked and a verified citation for each result named after someone.
-- Every decimal and percentage the notes quote is tied to a test by `quoted("<notes>", "<number>")` (`tests/notes_quoting.py`; any test module may call it). `test_every_quoted_number_is_checked` fails on one no call ties; a number nothing can work out (a typical range, a rule of thumb) is tied in `tests/numbers/test_numbers_given.py`.
-- The notes' text lives in `theory/<module>.html`, read by `links.load_notes(name, **parts)`: Qt's rich text plus `<before>`, `<takeaways>`, `<goals>`, `<derivation summary="…">` (the browser notes fold it), `<eq>` (raw LaTeX, under 360 px), `<m>`, `<notation>`, `<cite>`/`<reading>` and `<!--PART-->` markers (the `links` docstring). Write notes there, not in Python strings. A figure is `<img src="fig:name">` from the page's `course/<page>_figures.py` `FIGURES` (house style in `course/figures.py`; ~360 px, as the notes must fit a 1280 px window). Show notes in a `notes_view.NotesBrowser`; keep a page's Theory in its module's `NOTES_HTML` (or `THEORY_HTML`), which the Theory window reads without building the page.
-- Notes link with `page:<attribute>#<anchor>`. The course's order is `links.COURSE` (each page uses only ideas from the pages before it): a link to a later page says so in its sentence ("later", "ahead", "next"), and `tests/test_links.py` checks it, the anchors, the goals' trials and problems, and that `links.PATHS` hold every page they build on.
+- A page's notes are brought to #218's quality bar (Single oscillator, #229, is the model): every equation in `<eq>`
+  and inline maths in `<m>`, the trials' notes too; a figure wherever the text describes geometry no plot shows; a
+  `<notation>` table of every symbol the page uses, from `notation.SYMBOLS` (a letter one job per page); the page's
+  gaps filled; a worked example on the page's defaults matching its readouts; Further reading with editions checked
+  and a verified citation for each result named after someone.
+- Every decimal and percentage the notes quote is tied to a test by `quoted("<notes>", "<number>")`
+  (`tests/notes_quoting.py`). `test_every_quoted_number_is_checked` fails on one no call ties; a number nothing can
+  work out (a typical range, a rule of thumb) is tied in `tests/numbers/test_numbers_given.py`.
+- The notes' text lives in `theory/<module>.html`, read by `links.load_notes(name, **parts)`: rich text plus
+  `<before>`, `<takeaways>`, `<goals>`, `<derivation summary="…">`, `<eq>` (raw LaTeX), `<m>`, `<notation>`,
+  `<cite>`/`<reading>` and `<!--PART-->` markers (the `links` docstring). A figure is `<img src="fig:name">` from the
+  page's `course/<page>_figures.py` `FIGURES` (house style in `course/figures.py`; ~360 px). The notes are exported
+  as static HTML (`scripts/export_notes.py`, KaTeX for the equations), which the app serves to the browser
+  (`notes_server.rs`). The Python exporter gets only small fixes now; a Rust one is planned (#950 decision 7, B2).
+- Notes link with `page:<attribute>#<anchor>`. The course's order is `links.COURSE` (each page uses only ideas from
+  the pages before it): a link to a later page says so in its sentence ("later", "ahead", "next"), and
+  `tests/test_links.py` checks it, the anchors, the goals' trials and problems, and that `links.PATHS` hold every
+  page they build on.
 
 ## Page machinery
 
-- A page registers in `links.COURSE` and `links.PAGE_CLASSES` (the one registry: the window builds it and makes `window.<attribute>`), and gets a section in its group's `docs/<group>.md` and a line in the README's Contents (`tests/test_docs.py`). A page once built stays built (#316 E8): don't free pages to save memory without measuring a need.
-- Things to try are a `TRIALS` tuple (`lesson.TrialCombo` and `TrialSteps`); a trial may carry a `Prediction` (every wrong choice with its `why`) or a `Placement`. A trial that changes the chain emits `system_requested`. A trial's setup, a practice setup and Defaults run in a `coalesce.batch()`: mark a page's outermost redraw `@coalesce.coalesced`, and `tests/test_trial_redraws.py` holds it to its redraw `BUDGET`.
-- Practice (`core/practice.py`, `gui/practice.py`): a page's `PROBLEMS` sit beside its `TRIALS`. A problem's `make(rng)` prints its inputs round and works the answer from them as printed, with the page's own `core` functions; every choice has a `why`. A spec's `goal` takes the page's `practice_state()` and returns `Requirement`s (`kept` for its given numbers); its `setup` must fail and `design` pass, through the page's boxes. A page's trials, problems and Defaults share one state type, a field left to the chain `None`; so a page with problems has `load_setup` (and `practice_state`), and its state a field for every control they set or read. A page has at least 6 problems and 2 trials with a prediction (`test_every_page_meets_the_practice_floors`). `tests/test_practice.py` checks every problem over 50 seeds. GUI tests touching progress point QSettings at a temporary directory.
-- *Defaults* (Ctrl+R) puts the page back as it first showed, through `practice_state()` → `load_setup`, which must round-trip (`tests/test_defaults.py`).
-- A page's motion has one control, `lesson.RunButton` (Space through `panels.space_bar`), beside a Reset; the window's run bar drives it through the page's `transport()` (`tests/test_transport.py`). A page that simulates a response opens at rest and waits for Start; a trial starts it; a control neither starts nor stops it. Paused, a page that simulates as it runs shows a `gui/scrub.py` `Scrub`. The app's keys are listed once, in `links.KEYS`.
-- A page's frame loop is a `gui/frame_loop.py` `FrameLoop` (under the tests every loop starts held still; `helpers.frames_on(page)` turns a page's on, for a test of the loops), timed by `gui/frame_stats.py` (`VIB_FRAME_STATS=1`); give a page a `frame_context()` if what it shows isn't in its tabs. Work over ~100 ms on a control change goes through a `gui/recompute.py` `Recompute`, a pure job touching no widget. A value dragged on a plot is a `gui/drag.py` `DragLine`, `DragDot` or `DragPoint`, bound to the page's box by a bound method.
-- Painting: don't touch a plot's items in a frame where nothing on it changed; a marker moving every frame is a `lesson.Dot`; a plot whose curves stay still under something moving is `plot_patches.hold_still`; a text rewritten every frame is a `LiveLabel`, not a QLabel (`tests/test_live_labels.py`); a curve over ~10 points a pixel is decimated by `plots.py`'s policy; markers on a log axis are `PlotDataItem(pen=None, symbol=…)`. `gui/plot_patches.py`'s docstring has the measurements behind these.
-- Every plot gets `gui/plot_export.py`'s right-click menu; a legend is made with `theming.add_legend`, which keeps it off the data (`test_no_legend_hides_data`).
-- Every control needs a name a screen reader can read (`Form.add`, `layouts.form_row` and `layouts.group` name theirs; others get a buddy label or `setAccessibleName`; a plot with no title or axes, `setAccessibleName`; `tests/test_accessible.py`).
+- A page registers in `links.COURSE` and `links.NOTES_MODULES` (its course module) and in `page::make`, and gets a
+  section in its group's `docs/<group>.md` and a line in the README's Contents (`tests/test_docs.py`). A page once
+  built stays built.
+- Things to try are a `TRIALS` tuple in the page's course module, run by `trials.rs`; a trial may carry a
+  `Prediction` (every wrong choice with its `why`) or a `Placement`.
+- Practice: a page's `PROBLEMS` sit beside its `TRIALS` (`core/practice.py`), mirrored by `vib-models`'
+  `<page>_problems` and asked by `practice.rs`. A problem's `make(rng)` prints its inputs round and works the answer
+  from them as printed, with the page's own model; every choice has a `why`. A spec's `goal` returns `Requirement`s;
+  its `setup` must fail and `design` pass. A page has at least 6 problems and 2 trials with a prediction
+  (`test_every_page_meets_the_practice_floors`); `tests/test_practice.py` checks every problem over 50 seeds.
+- *Defaults* (Ctrl+R) puts the page back as it first showed (`Page::defaults`). The motion has one control, Start /
+  Pause (Space) and Reset on the run bar; a page that simulates opens at rest and waits for Start; a trial starts it;
+  a control neither starts nor stops it. Paused, a page that simulates as it runs shows a scrub. The app's keys are
+  listed once, in `links.KEYS`.
+- Every plot gets `plots.rs`' right-click menu and keeps its legend off the data; every control needs a name a
+  screen reader can read (the app's tests check through AccessKit).
 
 ## Layout and look
 
-- The window fits a 1280 px screen (`test_window_fits_a_1280_px_screen`): don't put a long row of controls in a QHBoxLayout (use `layouts.FlowLayout` with `group(...)`); tall panes are `ColumnScroll`s with plots given `plot_height`; a table's columns are a `layouts.FitColumns`, not Qt's `Stretch`; forms are `layouts.form_layout`; a combo with long items gets `AdjustToMinimumContentsLengthWithIcon`. Check a layout at 1280×800, not just 1700×900; a page whose tabs need more room takes `sizes=lesson.TAB_ROOM`. Keep a page's controls and tabs in its outer splitter (`three_panes`), which F5 folds for presenting. Lay out for 100 % (the *Size* box scales). The text is the bundled IBM Plex Sans at 12 px everywhere; regenerate `course/font_metrics.py` if it changes.
-- Colors come from the theme in `course/style.py`, read at draw time through `colors`; never hard-code one (aim for 3:1 contrast for curves, 4.5:1 for text, `style.contrast`). Make pens with `pg.mkPen`; a widget that keeps pens across redraws has an `apply_theme()`, called from `MainWindow._restyle`; mute secondary labels with `theming.mute`. `tests/test_style.py` checks every theme, including the color-blind spacing of the first four mass colors.
-- To check a UI change, screenshot offscreen: `QT_QPA_PLATFORM=offscreen`, `gui.make_app("Light")`, build `MainWindow`, resize to 1700×900, run the event loop briefly, `window.grab().save(path)`; check Light and Dark at least. The README's and docs' images come from the egui app, `scripts/egui_screenshots.py` (each shot set up in `native/app/examples/screenshots.rs`): rerun the affected shots after a visible change and check the captions' numbers in `docs/` (`tests/test_scripts.py` runs `scripts/mac_timings.py`'s scenarios).
+- The window fits a 1280 px screen: check a layout at 1280×800 too. Lay out for 100 % (Size scales); F5 folds a
+  page's side panes (`present.rs`'s `left` and `right`).
+- Colors come from the theme in `course/style.py` (exported to `native/data/themes.json`), read at draw time as
+  theme roles; never hard-code one (aim for 3:1 contrast for curves, 4.5:1 for text: `style.contrast`,
+  `tests/test_style.py`, and the app's `tests/contrast.rs`).
+- To check a UI change, screenshot it headless: `native/app/examples/screenshots.rs` sets up the docs' shots, and
+  `scripts/egui_screenshots.py` takes them (rerun the affected shots after a visible change and check the captions'
+  numbers in `docs/`). Check Light and Dark at least.
 
-## Releases and Qt traps
+## Releases
 
-- A PR that changes what the app does adds its CHANGELOG line as a fragment, `changelog.d/<branch>.md` (one bullet; its README), never editing CHANGELOG.md itself, so PRs don't conflict over it; a release runs `scripts/changelog.py` to fold them under *Unreleased*, then renames that to its version (`test_docs`). Pushing a `v*` tag matching `pyproject.toml`'s and `native/Cargo.toml`'s version runs `release.yml`: the egui app, unsigned, with its notes, on Linux, Windows and macOS, smoke-tested and published (`.github/release-notes.md`); the Python package is tested there, no longer packaged (#950 A12). Qt is the `gui` dependency group: the package itself, and the notes' export, must not need it. Try the builds on a branch with `gh workflow run release.yml --ref <branch>`.
-- pyqtgraph views left in a scene until exit can segfault in PySide's teardown: `gui.close_graphics(widget)` tears them down (`gui.run()` and the tests call it).
-- Don't let Qt delete a layout item behind PySide's back (`setParent(None)` on a widget in a layout, as `PlotWidget.close()` does): take it out with `layout.takeAt()` first, as `close_graphics` does.
+- A PR that changes what the app does adds its CHANGELOG line as a fragment, `changelog.d/<branch>.md` (one bullet;
+  its README), never editing CHANGELOG.md itself; a release runs `scripts/changelog.py` to fold them under
+  *Unreleased*, then renames that to its version (`test_docs`).
+- Pushing a `v*` tag matching `pyproject.toml`'s and `native/Cargo.toml`'s version runs `release.yml`: the egui app,
+  unsigned, with its notes and LICENSE, on Linux, Windows and macOS, smoke-tested and published
+  (`.github/release-notes.md`). Try the builds on a branch with `gh workflow run release.yml --ref <branch>`.

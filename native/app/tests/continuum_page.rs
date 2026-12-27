@@ -1,4 +1,4 @@
-//! Continuous systems, ported: run headless, as `tests/test_continuum_view.py` runs the Python page. Its controls are
+//! Continuous systems: run headless. Its controls are
 //! found through AccessKit, as a screen reader finds them; the trials, a pluck with the pointer, a tap, a shaken string
 //! landing points, the frequency moved, the length's grip, the plate, Defaults and a practice design are driven through
 //! the page.

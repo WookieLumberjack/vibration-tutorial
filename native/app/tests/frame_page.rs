@@ -1,4 +1,4 @@
-//! Frame builder, ported: run headless, as `tests/smoke/test_smoke_continuous.py` runs the Python page. Its controls
+//! Frame builder: run headless. Its controls
 //! are found through AccessKit, as a screen reader finds them; the trials, building with the tools, Undo and Redo, a
 //! pluck with the pointer, a tap, a mode started from either table, the shaker's frequency moved, Defaults and a
 //! practice design are driven through the page.

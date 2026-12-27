@@ -1,4 +1,4 @@
-//! The Virtual modal test, ported: run headless, as `tests/test_modal_test_page.py` runs the Python page. Its
+//! The Virtual modal test: run headless. Its
 //! controls are found through AccessKit, as a screen reader finds them; a grip is dragged with the pointer on the
 //! drawn chain; a hammer test filling its blocks, a hit inside a block, the live changes and the friction box, the
 //! accelerometers, the modes and their poles picked, the scrub, predictions after play, Defaults, a practice setup

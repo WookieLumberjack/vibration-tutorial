@@ -253,7 +253,7 @@ def test_no_page_prints_with_a_g_or_e_format_code():
 
     root = Path(view_models.__file__).parent.parent
     found = []
-    for path in sorted(p for d in ("gui", "course", "view_models") for p in (root / d).glob("*.py")):
+    for path in sorted(p for d in ("course", "view_models") for p in (root / d).glob("*.py")):
         if path.name in G_FORMAT_KEPT or path.name.endswith("_figures.py"):
             continue
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -265,9 +265,6 @@ def test_no_page_prints_with_a_g_or_e_format_code():
 def test_numbers_print_one_way():
     """`view_models/text.py` (#316 D8): figures with trailing zeros dropped unless asked, no −0, SI prefixes in
     a range, and the pages' own formatters are calls to it."""
-    from vib_tutorial.gui.animation import _fmt_len
-    from vib_tutorial.gui.cms_time import _fmt as cms_length
-    from vib_tutorial.gui.energy import fmt_energy
     from vib_tutorial.view_models.duffing import fmt_length, sig3
     from vib_tutorial.view_models.text import entry, fixed, fmt, number, plain
     from vib_tutorial.view_models.torsional import fmt_torque
@@ -289,16 +286,12 @@ def test_numbers_print_one_way():
         and entry(1.25e10) == "1.25×10¹⁰"
         and entry(-0.5) == "-0.5"
     )
-    assert fmt_energy(0.0) == "0 J" and fmt_energy(2e-12) == "2 pJ" and fmt_energy(3e-4) == "300 µJ"
     assert (
         plain(0.6612, "g", 4) == "0.6612 g"
         and fixed(-0.04, 1) == "0"
         and fixed(2.0, 1) == "2"
         and fixed(2.25, 2) == "2.25"
     )
-    # the pages' own (#409 S-13): calls to fmt
-    assert cms_length(3e-9) == "3 nm"
-    assert _fmt_len(1.5) == "1.5 m" and _fmt_len(0.02) == "20 mm"
 
 
 def test_record_buffers_keep_the_latest():
@@ -321,3 +314,26 @@ def test_record_buffers_keep_the_latest():
     assert h.t[h.size - 1] == 19.0 and h.offset + h.size == 20, "every sample numbered"
     h.reset(2)
     assert h.size == 0 and h.offset == 20 and h.x.shape[1] == 2
+
+
+def test_history_offset_numbers_samples():
+    import numpy as np
+
+    from vib_tutorial.view_models.record import ENERGY_COLUMNS, History
+
+    h = History(1, capacity=100)
+    count = 0
+
+    def extend(k):
+        nonlocal count
+        ts = np.arange(count, count + k, dtype=float)  # t is the sample's number
+        e = np.zeros((k, len(ENERGY_COLUMNS)))
+        h.extend(ts, np.zeros((k, 1)), np.zeros((k, 1)), np.zeros(k), e, np.zeros((k, 2)))
+        count += k
+        assert h.t[0] == h.offset and h.offset + h.size == count
+
+    for k in (30, 40, 50, 7, 250, 60):  # compactions, and a batch larger than the buffer
+        extend(k)
+    h.reset(1)
+    assert h.offset == count  # numbering continues after a reset
+    extend(10)
