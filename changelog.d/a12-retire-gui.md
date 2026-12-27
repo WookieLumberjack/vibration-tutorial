@@ -1,1 +1,0 @@
-- The Python app's code is gone: `gui/`, its tests and the scripts that drove it (parity, Mac timings, font metrics). The Python package keeps the course's content, its reference models and the notes' export, with no Qt; CLAUDE.md and the code layout describe the egui app (#950 A12).

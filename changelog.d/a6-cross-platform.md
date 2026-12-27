@@ -1,1 +1,0 @@
-- The nightly runs the Rust crates' tests on macOS and Windows too, treats a Windows launch that paints nothing as a failure, and runs a build again when it only lost its runner.

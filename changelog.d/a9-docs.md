@@ -1,1 +1,0 @@
-- The README, *The window*, CONTRIBUTING and the port's parity table describe the egui app; the Keys window names the app's disclaimer and license, each download carries LICENSE, and the keys list says how to reach the last two groups (#950 A9).

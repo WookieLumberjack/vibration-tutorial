@@ -1,1 +1,0 @@
-- The Python app is no longer built or published: the release is the egui app alone, the PyInstaller packaging and the `vib-tutorial` command are gone, Qt is an optional dependency group the notes' export doesn't need, and the Frame timings workflow times the egui app (#950 A12).

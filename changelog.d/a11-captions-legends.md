@@ -1,1 +1,0 @@
-- Every page's tabs pane scrolls, so a long caption under a plot can be read to its end; a plot's legend that covers data in every corner gets room above the data where it fits; State-space modes' plane titles fit their planes (#950 A11).

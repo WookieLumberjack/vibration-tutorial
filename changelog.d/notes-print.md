@@ -1,1 +1,0 @@
-- The browser notes print as the notes alone, in Light whatever the theme on screen: no course list or contents, no equation or figure split across pages, and each link out printed with where it goes (#915).

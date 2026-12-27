@@ -6,8 +6,59 @@ yet released is under *Unreleased*. A pull request that changes what the app doe
 [`changelog.d/`](changelog.d/README.md), which `scripts/changelog.py` folds in here; a release, about monthly or
 when a group of pages is done, folds them and renames *Unreleased* to its version.
 
-## Unreleased
+## 0.4.0 (2026-12-27)
 
+The course is the egui app alone (#950 Phase A): the Python app is retired, and the download is the Rust app, 15–19
+MB, for Windows, macOS and Linux. The Python stays in the repository as the course's content, the reference models
+the Rust is checked against, and the notes' export.
+
+- Every page's tabs pane scrolls, so a long caption under a plot can be read to its end; a plot's legend that covers data in every corner gets room above the data where it fits; State-space modes' plane titles fit their planes (#950 A11).
+- Fixed what some pages showed wrong: the Rotor builder's forces on a rotor at rest and its Campbell branches joined across their gaps; Simulation's raw `<sub>` in an axis label and its crowded energy bars; Shock's spectrum keeping the last pulse's curve and its wrapped "Duration:"; the Gyroscope's empty Potential tab on the table; Active control's earlier points from the other feedback law; Diagnostics' "From 0.04883 rpm"; and OMA's "missed" before any fit (#950 A11).
+- Free-body diagrams fit their pane: rows no longer run into each other and values no longer run together or off the edge, at 1440 px and in a 1280 px window; there, a time plot and its diagram stack rather than squeeze the plot, the run bar's note keeps to one line, and the body's labels stay clear of the wall. Duffing's Defaults leaves it at rest, as it opened (#950 A11).
+- The Python app's code is gone: `gui/`, its tests and the scripts that drove it (parity, Mac timings, font metrics). The Python package keeps the course's content, its reference models and the notes' export, with no Qt; CLAUDE.md and the code layout describe the egui app (#950 A12).
+- The Python app is no longer built or published: the release is the egui app alone, the PyInstaller packaging and the `vib-tutorial` command are gone, Qt is an optional dependency group the notes' export doesn't need, and the Frame timings workflow times the egui app (#950 A12).
+- The README, *The window*, CONTRIBUTING and the port's parity table describe the egui app; the Keys window names the app's disclaimer and license, each download carries LICENSE, and the keys list says how to reach the last two groups (#950 A9).
+- The notes' Check yourself shows each choice problem's options in an order of its own (the right answer was first in 138 of 149), leaves out the trials' predictions (the app asks them after play), a wide equation scrolls in its own box on a phone, and the keys table lists only the egui app's keys.
+- The README's and docs' 77 screenshots are retaken from the egui app, drawn headless through wgpu by `scripts/egui_screenshots.py`, with their captions' numbers checked against the new pictures; the Qt screenshot script is retired.
+- The nightly runs the Rust crates' tests on macOS and Windows too, treats a Windows launch that paints nothing as a failure, and runs a build again when it only lost its runner.
+- The egui app's muted text (notes in the run bar, hints, secondary labels) is drawn in the theme's muted color, at 4.5:1 or more on every theme; egui's own faded text was 2.9:1 in Light.
+- The release's downloads are the egui app, named `vib-tutorial-*` (no longer "preview"), its macOS bundle **Vibration Tutorial.app**; the app shows its version in its title and its Keys window, and the release notes say progress starts over.
+- The egui app's plots have the right-click menu: copy or save their curves as CSV, save the plot as a PNG, and hold or clear one plot's curves. Files go to your Downloads folder.
+- The egui app's Projector theme draws lines twice as wide and markers larger, on the plots and the drawn bodies, as the Python app's does.
+- The egui app presents: F5 folds every page's controls, then its tabs too, then brings them back (the course list folds while presenting, and Show panes brings everything back); Size, beside Theme, draws the whole app larger at once (Ctrl+= / Ctrl+- / Ctrl+0 step it) and is remembered.
+- The egui app's Simulation strip follows the motion again with Auto-scale on (it stayed at its at-rest span), and holds its range with Auto-scale off; plots on Fatigue, Virtual modal test, Quarter-car, Signals and Variability that fit their y axis only some frames no longer keep a stale range.
+- The browser notes' fonts are WOFF2, the IBM Plex Sans and STIX Two Text projects' own files: 0.9 MB instead of 1.8 MB (#915).
+- Each page of the browser notes ends with Check yourself: its Things to try's predictions and its practice problems, to answer right there, each wrong choice saying why and each answer's working a click away (#915).
+- The browser notes fold a derivation away under its summary, to open when wanted (and opened for printing); the first are Jeffcott's gyroscopic moment and energy balance and Modal coupling's one-entry modal mass (#915).
+- In the browser notes, a symbol from the page's notation table says what it means and its units when the pointer is over it, with a link to its row in the glossary (#915).
+- The browser notes have a search box on every page and the contents: it finds the sections holding every word typed, and works offline (#915).
+- The browser notes print as the notes alone, in Light whatever the theme on screen: no course list or contents, no equation or figure split across pages, and each link out printed with where it goes (#915).
+- The notes' goals have their *Try it* and *Practice it* links again: the egui app serves the notes to the browser from this computer only, and a link sets up the page's trial, or opens its problem in Practice, in the app (#915).
+- egui: Machinery diagnostics' Gear & bearing tab no longer stalls a frame every quarter second (its spectra by a
+  mixed-radix FFT, 110 ms down to about 9 ms on a 4 s record), and the frame-timing report no longer reads a run that
+  ended or the app's own start-up as a slow page (#922).
+- The course ends with a closing note in Active control's notes, and the egui app shows a one-time strip pointing to it once every page is done.
+- The egui app recaps a group once every page in it is done, and Practice can review a group: a round of its problems mixed together, with new numbers, counted as reviewed.
+- The egui app's course list shows each group's progress: "n/N" pages done, and a ✓ once all are; the run bar's group name carries it too.
+- FRF matrix notes: transfer paths, ranking each mount's contribution (and why the larger path isn't always the
+  culprit), finding interface forces, and blocked forces (#689 C-18).
+- Single oscillator notes: damping layers, a structure's loss factor as its parts' weighted by strain energy, the free
+  layer (Oberst) with numbers on a steel bar, and the constrained layer (#689 C-20).
+- Jeffcott rotor notes: five parts instead of four ("Beyond the classic case" takes spin, supports and the shaft's
+  mass), sweeping through a critical under its own heading, the phase convention beside balancing, and the gyroscopic
+  figure with the idea it shows (#689).
+- The exported notes for a screen reader and a keyboard: each figure a named image in a `<figure>`, its caption a
+  `<figcaption>`, the notation tables captioned with scoped headers, and a skip link past the course list (#915).
+- The exported notes read like a site: the course down the side, a contents list and the pages either side on
+  each page, an `<h1>` title, the "Before this page" sections as chips, and larger figures (#915).
+- The exported notes follow the app's theme (it opens them with `?theme=`), or the system's light or dark: one
+  stylesheet holds every theme's colors, and the figures paint with them rather than baked-in Light colors (#915).
+- The egui app's displacement strips fit their own swing again after a visit to Torsional: each page's plots keep
+  their own ranges, where a plot named alike on another page shared them and froze the strip flat, reading meters
+  (#910).
+- The exported notes typeset their equations with KaTeX, shipped beside them in `notes/katex/`, so they work offline,
+  and the equations can be selected, searched and copied, with MathML for screen readers; the notes shrink from
+  about 15 MB to 5 MB (#915).
 - The egui Coordinates & bases plane draws its x₁ and x₂ axes across the whole view: on a wide window they
   stopped at ±60 mm (#910).
 - The notes and tips no longer send an egui reader to a Theory tab or Theory window it doesn't have: they say

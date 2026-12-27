@@ -1,1 +1,0 @@
-- The egui app recaps a group once every page in it is done, and Practice can review a group: a round of its problems mixed together, with new numbers, counted as reviewed.
