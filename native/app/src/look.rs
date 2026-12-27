@@ -99,6 +99,11 @@ pub fn visuals(theme: &ThemeData) -> egui::Visuals {
     if let Some(c) = role("link") {
         v.hyperlink_color = c;
     }
+    // egui's weak text is its text at 60 % alpha, 2.9:1 on Light's panel: the theme's muted gray reads at 4.5:1
+    // or more on every ground, as the Python's `theming.mute` (#950 A7, `tests/contrast.rs`)
+    if let Some(c) = role("muted") {
+        v.weak_text_color = Some(c);
+    }
     v
 }
 
