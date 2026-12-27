@@ -49,7 +49,7 @@ use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::matrix_plot::{Matrix, matrix_plot};
 use crate::page::Page;
-use crate::plots::{SteadyRange, dashed, dots, line, scrub_diamond, still};
+use crate::plots::{self, SteadyRange, dashed, dots, line, scrub_diamond, still};
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -942,9 +942,7 @@ impl ModalTestPage {
                 .x_unprefixed()
                 .show(ui, |p| {
                     p.set_plot_bounds_x(sv.span.0..=sv.span.1);
-                    if let Some((lo, hi)) = y {
-                        p.set_plot_bounds_y(lo..=hi);
-                    }
+                    plots::y_range(p, y);
                     for m in &sv.marks {
                         p.vline(
                             VLine::new("change", *m)

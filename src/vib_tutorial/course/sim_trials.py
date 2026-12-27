@@ -977,7 +977,7 @@ FIT_TIP = (
 
 AUTO_SCALE_TIP = (
     "On: magnify the animation and fit the plot axes to the recent motion.\n"
-    "Off: freeze the current magnification and plot ranges (drag an axis to adjust)."
+    "Off: freeze the current magnification and plot ranges."
 )
 
 DAMPING_TIP = (
