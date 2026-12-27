@@ -30,6 +30,12 @@ Printed (#915 phase 2, `PRINT`), a page is its notes alone, in Light whatever th
 contents, pager or skip link; no break inside an equation, a figure or a table, nor straight after a heading; and
 each link out of the notes followed by where it goes.
 
+Search (#915 phase 2): every page and the contents have a search box (`SEARCH_FORM`, hidden without JavaScript).
+The export writes the notes' plain text, a section a row, to `search-index.js` (`search_index`: a script, not
+JSON, since a browser won't fetch a file from a `file://` page), which `notes.js` loads the first time the box is
+used; its `notesSearch` finds the sections holding every word typed (accents and case ignored), the words as
+typed together and a heading's words first, and lists them with the words marked in a snippet.
+
 A page is laid out for reading in a browser (#915): the course down the side (`_sidebar`, this page marked, folded on a
 narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
 (`_headings`: each heading's `<a name>` its `id`, so the app's deep links still land, and its levels under the
@@ -241,6 +247,43 @@ def app_links(body: str) -> str:
     return ACTION_LINK.sub(link, body)
 
 
+SEARCH_FORM = (
+    '<form class="search" role="search" hidden><input type="search" aria-label="Search the notes" '
+    'placeholder="Search the notes" autocomplete="off"><p class="search-count" aria-live="polite"></p>'
+    '<ol class="search-results"></ol></form>'
+)
+SECTION = re.compile(r'<h([23]) id="([^"]+)">(.*?)</h\1>', re.S)
+UNSEARCHED = re.compile(
+    r'<span class="eq"[^>]*>.*?</span>|<nav\b.*?</nav>|<svg\b.*?</svg>|<script\b.*?</script>|<caption>.*?</caption>|<h1>.*?</h1>',
+    re.S,
+)
+
+
+def sections(document: str) -> list[tuple[str, str, str]]:
+    """A page's notes (`standalone`'s) as plain text, a section a row: its heading's id ("" before the first), the
+    heading and the text under it (its inline maths kept; the display equations, navigation, figures and scripts left
+    out: an equation's plain text is a screen reader's, which reads poorly as a snippet)."""
+    main = document.split("<main", 1)[1].split("</main>", 1)[0]
+    parts = SECTION.split(UNSEARCHED.sub(" ", main.split(">", 1)[1]))
+    rows = [("", "", _plain(parts[0]))] if _plain(parts[0]) else []
+    for i in range(1, len(parts), 4):
+        rows.append((parts[i + 1], _plain(parts[i + 2]), _plain(parts[i + 3])))
+    return rows
+
+
+def _plain(fragment: str) -> str:
+    return " ".join(html_lib.unescape(TAGS.sub(" ", fragment)).split())
+
+
+def search_index(documents: dict[str, str]) -> str:
+    """`search-index.js`: each page (`documents`, its notes by name) as its file, its title and its `sections`."""
+    rows = [
+        [file_name(name), "Glossary of symbols" if name == GLOSSARY else page_title(name), sections(doc)]
+        for name, doc in documents.items()
+    ]
+    return "window.NOTES_SEARCH = " + json.dumps(rows, ensure_ascii=False, separators=(",", ":")) + ";\n"
+
+
 def page_title(page: str) -> str:
     """A page's title as the reader sees it (`links.COURSE` doubles an "&" for Qt's labels)."""
     return links.title(page).replace("&&", "&")
@@ -313,9 +356,9 @@ def _sidebar(current: str) -> str:
         for group, pages in links.COURSE
     )
     return (
-        '<nav class="course" aria-label="The course"><details open><summary>The course</summary>'
+        f'<div class="side">{SEARCH_FORM}<nav class="course" aria-label="The course"><details open><summary>The course</summary>'
         f'<ul class="top"><li><a href="index.html">Contents</a></li>{item(GLOSSARY, "Glossary of symbols")}</ul>'
-        f"{groups}</details></nav>"
+        f"{groups}</details></nav></div>"
     )
 
 
@@ -451,8 +494,24 @@ a {{ color: var(--page-link); }}
 h1 {{ font-size: 1.75em; line-height: 1.2; margin: 0.4em 0 0.6em; }}
 h2 {{ font-size: 1.3em; margin-top: 1.6em; }}
 h3 {{ font-size: 1.1em; }}
-.course {{ position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; font-size: 0.875em;
-          line-height: 1.35; }}
+.side {{ position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column;
+         gap: 0.6em; }}
+.course {{ overflow-y: auto; min-height: 0; flex: 1 1 auto; font-size: 0.875em; line-height: 1.35; }}
+.search input {{ width: 100%; box-sizing: border-box; font: inherit; font-size: 0.9em; padding: 4px 8px;
+                color: var(--page-text); background: var(--page-background); border: 1px solid var(--faint);
+                border-radius: 6px; }}
+.search input:focus {{ outline: 2px solid var(--page-link); outline-offset: 0; }}
+.search-count {{ margin: 0.3em 0 0; font-size: 0.8em; color: var(--muted); }}
+.search-count:empty {{ display: none; }}
+.search-results {{ list-style: none; margin: 0.3em 0 0; padding: 0; max-height: 50vh; overflow-y: auto;
+                   font-size: 0.85em; line-height: 1.35; }}
+.search-results li {{ margin: 0 0 0.6em; }}
+.search-results a {{ font-weight: bold; text-decoration: none; }}
+.search-results a:hover {{ text-decoration: underline; }}
+.search-results .where {{ color: var(--muted); font-weight: normal; }}
+.search-results p {{ margin: 0.1em 0 0; }}
+mark {{ background: color-mix(in srgb, var(--page-link) 25%, transparent); color: inherit; }}
+main > .search {{ max-width: 28rem; margin: 0 0 1.5em; }}
 .course summary {{ font-weight: bold; cursor: pointer; }}
 .course ul {{ list-style: none; margin: 0 0 0.6em; padding: 0; }}
 .course li a {{ display: block; padding: 2px 6px; border-radius: 4px; text-decoration: none; }}
@@ -477,7 +536,7 @@ h3 {{ font-size: 1.1em; }}
 .pager a[rel="next"] {{ margin-left: auto; text-align: right; }}
 @media (max-width: 1000px) {{
   .layout {{ grid-template-columns: minmax(0, 760px); gap: 0.5em; }}
-  .course {{ position: static; max-height: none; }}
+  .side {{ position: static; max-height: none; }}
 }}
 .m {{ font-family: 'STIX Two Text', serif; white-space: nowrap; font-size: {maths.INLINE_SIZE}em; }}
 .eq > svg, .fig > svg {{ max-width: 100%; height: auto; }}  /* not KaTeX's own: its radicals are SVGs */
@@ -514,11 +573,51 @@ PRINT = """@media print {
   main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
 }"""
 
-# `notes.js`: the theme, before the page paints (#915).
+# `notes.js`: the theme, before the page paints, and the search (#915).
 SCRIPT = """// The notes' theme (#915): ?theme=<name> (the app passes its own), else the one chosen last, else the system's
 // light or dark (notes.css). Carried on to the next page by its links. Served over HTTP (by the running app), the
 // page is marked "served", which shows the links back into the app (a goal's Try it and Practice it).
-(function () {
+// The sections of `index` (search-index.js) holding every word of `query`, best first: each a page's file, its
+// title, the section's id and heading, and a snippet of its text, the words in <mark>, as HTML.
+function notesSearch(index, query, limit) {
+  function fold(text) { return text.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase(); }
+  function escape(text) { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  var words = fold(query).split(/\\s+/).filter(function (w) { return w.length > 0; });
+  if (!words.length) return [];
+  var found = [], phrase = words.join(" ");
+  index.forEach(function (page) {
+    var title = fold(page[1]);
+    page[2].forEach(function (section) {
+      var heading = fold(section[1]), text = fold(section[2]), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHeading = heading.indexOf(w) >= 0, inTitle = title.indexOf(w) >= 0, n = 0, at = -1;
+        while (n < 5 && (at = text.indexOf(w, at + 1)) >= 0) n++;
+        if (!inHeading && !inTitle && !n) return;
+        score += (inHeading ? 10 : 0) + (inTitle ? 3 : 0) + n;
+      }
+      if (words.length > 1) score += (heading.indexOf(phrase) >= 0 ? 20 : 0) + (text.indexOf(phrase) >= 0 ? 8 : 0);
+      var raw = section[2], first = text.indexOf(words[0]), from = Math.max(0, first - 60);
+      var to = first < 0 ? 140 : first + 100, snippet = raw.slice(first < 0 ? 0 : from, to);
+      var folded = fold(snippet), marks = [], marked = "";
+      // each word marked where the folded snippet has it (folding keeps a letter a letter, so the places agree)
+      if (folded.length === snippet.length) words.forEach(function (w) {
+        for (var at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + 1))
+          for (var j = at; j < at + w.length; j++) marks[j] = true;
+      });
+      for (var j = 0; j <= snippet.length; j++) {
+        if (marks[j] && !marks[j - 1]) marked += "<mark>";
+        if (!marks[j] && marks[j - 1]) marked += "</mark>";
+        if (j < snippet.length) marked += escape(snippet[j]);
+      }
+      found.push({file: page[0], title: page[1], id: section[0], heading: section[1], score: score,
+                  snippet: (from > 0 && first >= 0 ? "… " : "") + marked + (to < raw.length ? " …" : "")});
+    });
+  });
+  found.sort(function (a, b) { return b.score - a.score; });
+  return found.slice(0, limit || 30);
+}
+
+if (typeof document !== "undefined") (function () {
   var key = "vib-theme", theme = null;
   if (/^https?:$/.test(location.protocol)) document.documentElement.classList.add("served");
   try { theme = new URLSearchParams(location.search).get("theme"); } catch (e) {}
@@ -532,14 +631,66 @@ SCRIPT = """// The notes' theme (#915): ?theme=<name> (the app passes its own), 
     var course = document.querySelector(".course"), here = document.querySelector('.course [aria-current="page"]');
     if (course && window.matchMedia("(max-width: 1000px)").matches) course.querySelector("details").removeAttribute("open");
     else if (course && here) course.scrollTop = here.offsetTop - course.clientHeight / 3;
+    search();
     if (!theme) return;
-    document.querySelectorAll("a[href]").forEach(function (a) {
-      var href = a.getAttribute("href"), at = href.indexOf("#");
-      if (!/^[a-z_]+\\.html(#|$)/.test(href)) return;
-      var page = at < 0 ? href : href.slice(0, at), anchor = at < 0 ? "" : href.slice(at);
-      a.setAttribute("href", page + "?theme=" + encodeURIComponent(theme) + anchor);
-    });
+    document.querySelectorAll("a[href]").forEach(carryTheme);
   });
+
+  function carryTheme(a) {
+    if (!theme) return;
+    var href = a.getAttribute("href"), at = href.indexOf("#");
+    if (!/^[a-z_]+\\.html(#|$)/.test(href)) return;
+    var page = at < 0 ? href : href.slice(0, at), anchor = at < 0 ? "" : href.slice(at);
+    a.setAttribute("href", page + "?theme=" + encodeURIComponent(theme) + anchor);
+  }
+
+  // The search box: search-index.js loaded the first time it's used, the results listed as each word is typed,
+  // Enter going to the first and Escape clearing it.
+  function search() {
+    var form = document.querySelector(".search");
+    if (!form) return;
+    var input = form.querySelector("input"), count = form.querySelector(".search-count"),
+        list = form.querySelector(".search-results"), loading = false, timer = null;
+    form.hidden = false;
+    function load(then) {
+      if (window.NOTES_SEARCH) return then();
+      if (loading) return;
+      loading = true;
+      var s = document.createElement("script");
+      s.src = "search-index.js";
+      s.onload = then;
+      s.onerror = function () { count.textContent = "The search's index is missing."; };
+      document.head.appendChild(s);
+    }
+    function show() {
+      var query = input.value.trim();
+      list.innerHTML = "";
+      if (!query) { count.textContent = ""; return; }
+      var found = notesSearch(window.NOTES_SEARCH, query, 30);
+      count.textContent = found.length ? (found.length === 30 ? "The first 30 sections" : found.length + (found.length === 1 ? " section" : " sections")) : "Nothing found";
+      found.forEach(function (f) {
+        var li = document.createElement("li"), a = document.createElement("a"), p = document.createElement("p");
+        a.setAttribute("href", f.file + (f.id ? "#" + f.id : ""));
+        a.innerHTML = (f.heading ? f.heading.replace(/&/g, "&amp;").replace(/</g, "&lt;") + ' <span class="where">· ' : '<span class="where">') + f.title.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>";
+        carryTheme(a);
+        p.innerHTML = f.snippet;
+        li.appendChild(a); li.appendChild(p); list.appendChild(li);
+      });
+    }
+    input.addEventListener("focus", function () { load(function () {}); });
+    input.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { load(show); }, 120);
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var first = list.querySelector("a");
+      if (first) location.href = first.href;
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { input.value = ""; show(); }
+    });
+  }
 })();
 """
 
@@ -548,6 +699,7 @@ def contents() -> str:
     """The index: the course's groups and pages in order, each linking to its notes, and the glossary."""
     parts = [
         "<h1>Vibration tutorial: the notes</h1>",
+        SEARCH_FORM,
         f'<p><a href="{file_name(GLOSSARY)}">Glossary of symbols</a></p>',
     ]
     for group, pages in links.COURSE:
@@ -572,11 +724,13 @@ def export(out: Path, theme: str = "Light", pages: Sequence[str] | None = None, 
     (out / "notes.css").write_text(stylesheet(theme), encoding="utf-8")
     (out / "notes.js").write_text(SCRIPT, encoding="utf-8")
     names = [GLOSSARY, *links.order()] if pages is None else list(pages)
-    written = []
+    written, documents = [], {}
     for name in names:
         path = out / file_name(name)
-        path.write_text(standalone(name, page_html(name), equations), encoding="utf-8")
+        documents[name] = standalone(name, page_html(name), equations)
+        path.write_text(documents[name], encoding="utf-8")
         written.append(path)
+    (out / "search-index.js").write_text(search_index(documents), encoding="utf-8")
     index = out / "index.html"
     index.write_text(contents(), encoding="utf-8")
     return [index, *written]
