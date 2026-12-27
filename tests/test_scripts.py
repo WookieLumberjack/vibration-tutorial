@@ -1,10 +1,9 @@
 """The scripts in scripts/: they drive the GUI's widgets directly (private attributes too), so a refactor can break
-them, and nothing else runs them (#278 and #279 broke both unnoticed). Each README shot runs here, its waits and
-its PNG write stubbed out, and each of mac_timings' scenarios sets up its page."""
+them, and nothing else runs them (#278 and #279 broke both unnoticed). Each of mac_timings' scenarios sets up its
+page here. The README's shots come from the egui app now (`scripts/egui_screenshots.py`, #950 A8)."""
 
 from __future__ import annotations
 
-import ast
 import os
 import sys
 from pathlib import Path
@@ -16,19 +15,6 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 from PySide6 import QtCore  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
-SLOW_SHOTS = {"jeffcott_cracked"}  # ~50 s: a cracked shaft's Hill's-method modes at each speed
-
-
-def _shot_names() -> list[str]:
-    """The SHOTS list's names, read from the script's source: collecting the tests builds no app."""
-    tree = ast.parse((SCRIPTS / "readme_screenshots.py").read_text(encoding="utf-8"))
-    shots = next(
-        node.value
-        for node in tree.body
-        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "SHOTS" for t in node.targets)
-    )
-    assert isinstance(shots, ast.List), "SHOTS is a list of the shot functions"
-    return [elt.id for elt in shots.elts if isinstance(elt, ast.Name)]
 
 
 def _import(name: str):
@@ -45,31 +31,12 @@ def _import(name: str):
             os.environ["XDG_CONFIG_HOME"] = xdg
 
 
-@pytest.fixture(scope="module")
-def screenshots(app):
-    return _import("readme_screenshots")
-
-
 def _pump(*_args, **_kwargs) -> None:
-    """What a wait does for the shots, at once: the events, and the windows closed since freed."""
+    """What a wait does for the scenarios, at once: the events, and the windows closed since freed."""
     app = QtWidgets.QApplication.instance()
     assert app is not None, "the module's app"
     app.processEvents()
     QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete)
-
-
-@pytest.mark.parametrize(
-    "name", [pytest.param(n, marks=pytest.mark.slow) if n in SLOW_SHOTS else n for n in _shot_names()]
-)
-def test_readme_shot_runs(screenshots, name, monkeypatch, tmp_path):
-    saved = []
-    monkeypatch.setattr(screenshots, "OUT", tmp_path)
-    monkeypatch.setattr(screenshots, "settle", _pump)
-    monkeypatch.setattr(screenshots.QTest, "qWait", staticmethod(_pump))
-    monkeypatch.setattr(screenshots, "write_png", lambda grab, path: saved.append((path.name, grab.size())))
-    getattr(screenshots, name)()
-    _pump()
-    assert saved and all(not size.isEmpty() for _, size in saved), saved  # a window (or a panel of one) grabbed
 
 
 def test_mac_timings_scenarios_set_up(main_window):

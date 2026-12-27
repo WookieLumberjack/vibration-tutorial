@@ -385,6 +385,21 @@ impl Shell {
         }
     }
 
+    /// The course's chain set, for the pages that follow it, as the Simulation page's boxes would (the screenshots).
+    pub fn set_chain(&mut self, chain: ChainSystem) {
+        self.chain = chain;
+    }
+
+    /// The course's rotor and its top speed set, for the pages that follow it (the screenshots).
+    pub fn set_rotor(&mut self, rotor: Rotor, top_rpm: f64) {
+        self.rotor = (rotor, top_rpm);
+    }
+
+    /// Every page counted as seen, so no first-visit strip shows (the screenshots, `examples/screenshots.rs`).
+    pub fn hide_first_visits(&mut self) {
+        self.seen = self.order.iter().map(|p| p.attr.clone()).collect();
+    }
+
     /// The chain the pages that show one follow.
     pub fn chain(&self) -> &ChainSystem {
         &self.chain

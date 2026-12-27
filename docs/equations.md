@@ -93,7 +93,7 @@ from the true orientation: the quaternion least, the matrix more (and it stops b
 angles most, and from a start near the lock they fail. The view can trace ω's path in space or on the body
 itself, where, torque-free, it runs round a closed loop (Poinsot's polhode).
 
-![3D rigid body page: the box with a 300 g point mass off its axes, its principal axes (dashed) tipped from its own x, y, z; on the Principal axes tab a frame turned partway toward them sees products of inertia of 6.37 % of the moments, 8° from clicking on](images/rigid_body.png)
+![3D rigid body page: the box with a 300 g point mass off its axes, its principal axes (dashed) tipped from its own x, y, z; on the Principal axes tab the box's own frame sees products of inertia of 13.8 % of the moments, its worst axis 18.2° from the nearest principal axis; turned to within 4° the frame clicks on](images/rigid_body.png)
 
 ---
 
