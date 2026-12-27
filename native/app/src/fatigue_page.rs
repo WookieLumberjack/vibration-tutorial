@@ -40,7 +40,7 @@ use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::page::Page;
-use crate::plots::{SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::plots::{self, SteadyRange, dashed, dots, line, named, scrub_diamond, still};
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -559,9 +559,7 @@ impl FatiguePage {
         let first = self.live.random.trace.t.first().copied();
         let response = still(ui, "fatigue trace", height, "Time (s)", "Root stress (MPa)").show(ui, |p| {
             p.set_plot_bounds_x(tv.span.0..=tv.span.1);
-            if let Some((lo, hi)) = y {
-                p.set_plot_bounds_y(lo..=hi);
-            }
+            plots::y_range(p, y);
             for m in &tv.marks {
                 p.vline(
                     VLine::new("", *m)
@@ -769,9 +767,8 @@ impl FatiguePage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x((lo.log10() - pad)..=(hi.log10() + pad));
-                if y_lo.is_finite() && y_hi > 0.0 {
-                    p.set_plot_bounds_y((y_lo.log10() - 0.05)..=(y_hi.log10() + 0.05));
-                }
+                let y = (y_lo.is_finite() && y_hi > 0.0).then(|| (y_lo.log10() - 0.05, y_hi.log10() + 0.05));
+                plots::y_range(p, y);
                 p.line(line("S–N curve", &dv.sn, paint("strong"), 2.0, logs));
                 p.line(line(
                     "counted, at least this range",

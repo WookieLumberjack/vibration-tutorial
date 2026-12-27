@@ -40,7 +40,7 @@ use crate::data::ThemeData;
 use crate::drawn::{Accelerometer, BodyView, Did, Paint, free_body_named};
 use crate::look::color;
 use crate::page::Page;
-use crate::plots::{SteadyRange, dashed, dots, line, still};
+use crate::plots::{self, SteadyRange, dashed, dots, line, still};
 use crate::rich;
 use crate::sdof_page::{SPEEDS, grip, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
@@ -682,9 +682,7 @@ impl SignalsPage {
         let y_label = format!("{} ({})", tv.label, tv.units);
         let response = still(ui, "time", h.max(90.0), "Time (s)", &y_label).show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
-            if let Some((lo, hi)) = y {
-                p.set_plot_bounds_y(lo..=hi);
-            }
+            plots::y_range(p, y);
             p.line(line("", &tv.analog, paint("grey"), 1.0, lin));
             if tv.dots {
                 p.points(dots("", &tv.samples, paint("mass.0"), 2.0, true, lin));

@@ -192,6 +192,8 @@ pub struct SimPage {
     pub cycles: u32,
     fit_mode: Option<String>,
     pub auto_scale: bool,
+    /// The y range the strip showed last frame (a test reads it).
+    pub strip_y: (f64, f64),
     frf: Option<FrfView>,
     friction_curves: Option<(Vec<f64>, Vec<FrfCurve>)>,
     sweeps: Sweeps,
@@ -262,6 +264,7 @@ impl SimPage {
             cycles: 10,
             fit_mode: None,
             auto_scale: true,
+            strip_y: (0.0, 0.0),
             frf: None,
             friction_curves: None,
             sweeps: Sweeps::default(),
@@ -1391,7 +1394,9 @@ impl SimPage {
         } else {
             view.min_span
         };
-        let span = (peak < min_span && self.auto_scale).then_some(min_span * 1.05);
+        // Auto-scale on: the rest span until the motion outgrows it, then egui_plot's fit; off: held as it was.
+        let span = (peak < min_span).then_some(min_span * 1.05);
+        let auto_scale = self.auto_scale;
         let marks: Vec<f64> = self
             .sim
             .edits
@@ -1415,8 +1420,10 @@ impl SimPage {
                 let marks = marks.clone();
                 move |p| {
                     p.set_plot_bounds_x(x0..=x1);
-                    if let Some(s) = span {
-                        p.set_plot_bounds_y(-s..=s);
+                    if auto_scale {
+                        plots::y_range(p, span.map(|s| (-s, s)));
+                    } else {
+                        plots::y_frozen(p);
                     }
                     p.hline(egui_plot::HLine::new("", 0.0).color(faint).width(1.0));
                     for (j, c) in upper.iter().enumerate() {
@@ -1440,6 +1447,8 @@ impl SimPage {
             "coords.classical"
         };
         rich::tip(response.response.clone(), &self.tip(tip));
+        let b = response.transform.bounds();
+        self.strip_y = (b.min()[1], b.max()[1]);
         self.scrubbed(response.inner, x0, end);
         let base = self.sim.force.settings.base;
         let force = paint("force");

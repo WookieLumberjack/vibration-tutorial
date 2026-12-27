@@ -45,7 +45,7 @@ use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::page::Page;
-use crate::plots::{SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::plots::{self, SteadyRange, dashed, dots, line, named, scrub_diamond, still};
 use crate::rich;
 use crate::ring_drawn::{RingDid, RingPaint, RingView};
 use crate::trials::{Ask, Run, TrialBox};
@@ -707,9 +707,7 @@ impl VariabilityPage {
             .x_unprefixed()
             .show(ui, |p| {
                 p.set_plot_bounds_x(tv.span.0..=tv.span.1);
-                if let Some((lo, hi)) = y {
-                    p.set_plot_bounds_y(lo..=hi);
-                }
+                plots::y_range(p, y);
                 for m in &marks {
                     p.vline(
                         VLine::new("", *m)

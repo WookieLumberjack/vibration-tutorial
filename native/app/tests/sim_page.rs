@@ -114,6 +114,41 @@ fn a_released_mode_rings_in_its_shape() {
 }
 
 #[test]
+fn the_strip_follows_the_motion_with_auto_scale_and_holds_without() {
+    // #950 A2: at rest the strip shows its least span (±1 µm); a ringing mode outgrows it, and the axis follows
+    let mut h = harness();
+    h.run_steps(3);
+    let rest = h.state().strip_y;
+    assert!(rest.1 < 1e-5, "at rest: {rest:?}");
+    h.state_mut().selected = Some(0);
+    h.get_by_role_and_label(Role::Button, "Release selected mode").click();
+    h.run_steps(3);
+    h.state_mut().step(0.5);
+    h.run_steps(3);
+    let ringing = h.state().strip_y;
+    let p = peak(h.state());
+    assert!(ringing.1 >= p && ringing.1 < 3.0 * p, "{ringing:?} for a peak of {p}");
+    // off: held, though the motion grows tenfold
+    h.state_mut().auto_scale = false;
+    h.run_steps(3);
+    let held = h.state().strip_y;
+    let (x, v) = (h.state().sim.displacement().to_vec(), h.state().sim.velocity().to_vec());
+    let ten = |z: &[f64]| z.iter().map(|q| 10.0 * q).collect::<Vec<_>>();
+    h.state_mut().sim.set_state(&ten(&x), &ten(&v));
+    h.state_mut().step(0.5);
+    h.run_steps(3);
+    assert_eq!(h.state().strip_y, held, "Auto-scale off holds the range");
+    // on again: it fits the larger motion
+    h.state_mut().auto_scale = true;
+    h.run_steps(3);
+    assert!(
+        h.state().strip_y.1 > 5.0 * held.1,
+        "{:?} against {held:?}",
+        h.state().strip_y
+    );
+}
+
+#[test]
 fn a_mass_dragged_holds_the_chain_and_lets_go() {
     let mut h = harness();
     let rect = h.get_by_label(CHAIN).rect();
