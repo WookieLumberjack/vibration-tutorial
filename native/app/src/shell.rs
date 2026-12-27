@@ -17,8 +17,11 @@
 //!   next or previous page, Ctrl+Shift+PgDown/PgUp the next or previous group (at the page it last showed),
 //!   Ctrl+1 … Ctrl+9 a group, F1 the page's notes.
 //! - The notes stay HTML (#689 item 14): `scripts/export_notes.py` writes them, `<attr>.html` a page, and Notes
-//!   opens the page's in the browser (`notes_link`: a percent-encoded URL, a section reached through a redirect
-//!   page). Without them, Notes says how to export them.
+//!   opens the page's in the browser. The running app serves them (`serve_notes`, `notes_server`: on the loopback
+//!   address, behind a random token), so a goal's *Try it* and *Practice it* in the notes come back to the app
+//!   (`follow`: the page shown, its trial set up or its problem in Practice); unserved (a test, or the server
+//!   failing to start), they open as files (`notes_link`: a percent-encoded URL, a section reached through a
+//!   redirect page) and those links stay hidden. Without the notes, Notes says how to export them.
 //! - A page's first show (ever) puts up a strip over it (`first_visit`): what it builds on, its first goal with
 //!   Try it, F1 for the notes; it goes when closed, or when the reader moves on.
 //! - P (`pluck_key`) pulls the page's body out while it's down and lets go when it comes up, as the body's drag
@@ -45,6 +48,7 @@ use vib_models::rotor_builder_trials as builder_trials;
 use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
 use crate::notes_link;
+use crate::notes_server::{Go, NotesServer};
 use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
@@ -80,6 +84,8 @@ pub struct Shell {
     show_list: bool,
     practice: PracticeWindow,
     notes: Option<PathBuf>,
+    /// The notes served to the browser, once `serve_notes` has started it.
+    served: Option<NotesServer>,
     opener: Opener,
     /// The chain the pages that show one follow (`Page::chain`): the last one a page left.
     chain: ChainSystem,
@@ -161,6 +167,7 @@ impl Shell {
             show_list: true,
             practice,
             notes,
+            served: None,
             opener,
             chain: ChainSystem::uniform(4, 1.0, 400.0, 2.0).expect("the default chain"),
             rotor: (builder_trials::opening_rotor(), builder_trials::opening().top_rpm),
@@ -640,11 +647,7 @@ impl Shell {
         match act {
             Some(Do::Show(attr)) => self.show(&attr),
             Some(Do::Try(i)) => {
-                let page = self.page();
-                page.load_trial(i);
-                if let Some(b) = page.trial_box() {
-                    b.ran(i); // tried, as if picked in Things to try
-                }
+                self.try_trial(i);
                 self.strip = None;
             }
             Some(Do::Close) => self.strip = None,
@@ -736,11 +739,73 @@ impl Shell {
         self.notes_url_at(&self.current().attr, "")
     }
 
-    /// The URL of page `attr`'s notes at section `anchor` (none if empty), percent-encoded (`notes_link`).
+    /// The URL of page `attr`'s notes at section `anchor` (none if empty): served (`serve_notes`), or a file's,
+    /// percent-encoded (`notes_link`).
     fn notes_url_at(&self, attr: &str, anchor: &str) -> Option<String> {
         let path = self.notes.as_ref()?.join(format!("{attr}.html"));
-        let url = path.is_file().then(|| notes_link::file_url(&path, anchor))??;
+        if !path.is_file() {
+            return None;
+        }
+        let url = match &self.served {
+            Some(server) => {
+                let fragment = if anchor.is_empty() {
+                    String::new()
+                } else {
+                    format!("#{anchor}")
+                };
+                format!("{}{attr}.html{fragment}", server.base())
+            }
+            None => notes_link::file_url(&path, anchor)?,
+        };
         Some(notes_link::with_theme(&url, &self.themes[self.theme].name)) // the notes in the app's theme
+    }
+
+    /// Serve the notes to the browser from here on (`notes_server`), `wake` asking for a frame when a link in them
+    /// asks something of the app; false if there are none, or the server couldn't start (they open as files).
+    pub fn serve_notes(&mut self, wake: impl Fn() + Send + 'static) -> bool {
+        let Some(folder) = self.notes.clone() else { return false };
+        match NotesServer::start(folder, wake) {
+            Ok(server) => {
+                self.served = Some(server);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    /// Where the served notes are (`serve_notes`), if they are.
+    pub fn notes_base(&self) -> Option<&str> {
+        self.served.as_ref().map(NotesServer::base)
+    }
+
+    /// What a link in the served notes asked: its page shown, with the trial set up or the problem in Practice,
+    /// and the window brought forward.
+    fn follow(&mut self, ctx: &egui::Context, go: Go) {
+        let attr = match &go {
+            Go::Trial { attr, .. } | Go::Problem { attr, .. } => attr.clone(),
+        };
+        let Some(i) = self.index(&attr) else { return };
+        self.go(i);
+        match go {
+            Go::Trial { trial, .. } => self.try_trial(trial - 1),
+            Go::Problem { key, .. } => {
+                self.practice.open = true;
+                self.practice.show_problem(&attr, &key, None);
+            }
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
+
+    /// Set up the page showing's trial `i` (from 0), tried as if picked in Things to try.
+    fn try_trial(&mut self, i: usize) {
+        let page = self.page();
+        if i >= page.trial_names().len() {
+            return;
+        }
+        page.load_trial(i);
+        if let Some(b) = page.trial_box() {
+            b.ran(i);
+        }
     }
 
     fn open_notes(&mut self) {
@@ -1086,6 +1151,9 @@ impl eframe::App for Shell {
         let update_began = Instant::now();
         let ctx = ui.ctx().clone();
         self.timing_frame(&ctx);
+        for go in self.served.as_ref().map(NotesServer::take).unwrap_or_default() {
+            self.follow(&ctx, go);
+        }
         if self.applied != Some(self.theme) {
             look::apply(&ctx, &self.themes[self.theme]);
             self.applied = Some(self.theme);

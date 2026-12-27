@@ -21,7 +21,15 @@ def test_a_page_exports_with_its_equations_figures_and_links(tmp_path):
     page = (tmp_path / "isolation_page.html").read_text(encoding="utf-8")
     assert not LEFT_BEHIND.search(page)  # nothing only the app can show or follow
     assert page.count('<span class="eq"') > 5 and page.count('<figure class="fig"><svg') >= 2
-    assert "Try it" not in page and "Practice it" not in page  # a goal's links set up the running page
+    goals = page.split('<h2 id="goals">')[1].split("</ul>")[0]
+    goal = links.goals_of("isolation_page")[0]  # (trial, problem, text)
+    assert (
+        f'<span class="app-actions"><a class="app-link" href="go?page=isolation_page&amp;trial={goal[0]}"' in goals
+        and f'href="go?page=isolation_page&amp;problem={goal[1]}"' in goals
+    ), "a goal's Try it and Practice it ask the app that serves the notes"
+    css = (tmp_path / "notes.css").read_text(encoding="utf-8")
+    assert "html:not(.served) .app-actions { display: none; }" in css, "hidden where no app answers"
+    assert 'classList.add("served")' in (tmp_path / "notes.js").read_text(encoding="utf-8")
     pages = set(links.order())
     targets = re.findall(r'href="([a-z_]+)\.html(?:#[^"]*)?"', page)
     assert "sdof_page" in targets and set(targets) <= pages | {"index", "glossary"}

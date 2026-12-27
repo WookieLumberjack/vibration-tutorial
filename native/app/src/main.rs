@@ -1,6 +1,7 @@
 //! The egui app, natively: `cargo run --release -p vib-app` (in `native/`). The notes open from the folder
 //! `VIB_NOTES` names, or `notes/` beside the executable: `uv run python scripts/export_notes.py <folder>` writes
-//! them.
+//! them. The app serves them to the browser on the loopback address (`notes_server`), so their goals' links come
+//! back to it.
 //!
 //! `--timings <scenarios.json> --frames <frames.csv>` runs the timing scenarios and logs every frame (`timing`;
 //! `scripts/egui_timings.py` passes these), with `--seconds <s>` of frames counted each (8), `--settle <s>` before
@@ -124,6 +125,8 @@ fn main() -> eframe::Result {
             let mut shell = Shell::new(notes_folder(), open);
             if run.is_none() && startup.is_none() {
                 shell = shell.with_settings(Settings::user()); // the timing runs keep nothing
+                let ctx = cc.egui_ctx.clone();
+                shell.serve_notes(move || ctx.request_repaint()); // a goal's Try it in the notes comes back here
             }
             if let Some((scenarios, theme)) = run {
                 shell.set_theme(&theme);
