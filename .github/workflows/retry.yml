@@ -1,0 +1,33 @@
+# A nightly or branch run of Release builds whose only trouble was a lost runner (a job cancelled, or never given a
+# runner, with none of its steps failed) is run again, up to three attempts, so a missing macOS runner doesn't
+# read as a failed build (#950 A6). A job that failed a step is left failed: that's a real failure.
+name: Retry lost runners
+
+on:
+  workflow_run:
+    workflows: [Release builds]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100" \
+            -q '[.jobs[] | {name, conclusion, failed: ([.steps[]? | select(.conclusion == "failure")] | length)}]')
+          echo "$jobs"
+          failed=$(echo "$jobs" | jq '[.[] | select(.conclusion == "failure" and .failed > 0)] | length')
+          lost=$(echo "$jobs" | jq '[.[] | select((.conclusion == "cancelled" or .conclusion == "failure") and .failed == 0)] | length')
+          if [ "$failed" -eq 0 ] && [ "$lost" -gt 0 ]; then
+            echo "::notice::$lost job(s) lost their runner: running them again"
+            gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"
+          else
+            echo "Nothing to retry: $failed job(s) failed a step, $lost lost a runner."
+          fi
