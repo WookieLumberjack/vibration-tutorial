@@ -229,6 +229,7 @@ jobs:
           esac
           uv sync --locked
           uv run python scripts/export_notes.py egui/notes
+          cp LICENSE egui/  # the MIT License travels with every copy
 
       # To the first painted window and out, twice, the start-up in the job summary. Under Xvfb on Linux;
       # on Windows the runner has no GPU, so wgpu should paint through Direct3D 12's WARP; a failed launch
@@ -281,7 +282,7 @@ jobs:
               # A plain bundle: the binary and its notes in Contents/MacOS, where the app looks for them.
               app="Vibration Tutorial.app"
               mkdir -p "$app/Contents/MacOS"
-              mv egui/vib-tutorial-egui egui/notes "$app/Contents/MacOS/"
+              mv egui/vib-tutorial-egui egui/notes egui/LICENSE "$app/Contents/MacOS/"
               version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
               cat > "$app/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>

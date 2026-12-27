@@ -4,126 +4,122 @@
 
 | Area | What it holds |
 |---|---|
-| **Left** | System parameters (m, k, c for each element and friction F<sub>f</sub> for each mass, 1 to 8 masses), the excitation (a force on a mass, or motion of the ground), and simulation controls (run/pause, speed, plot window, auto-scale) |
-| **Center** | Animation of the chain (with a scale bar for the real displacement) and live energy bars, above time histories of the applied force and of the motion (in physical or modal coordinates), of the energy, or of the force in each spring and damper |
-| **Right** | Tabs: *Modal analysis* (table, mode shapes, release), *Frequency response*, and *Theory* (notes written for students) |
-| **Top** | The pages, in 11 groups, and the *Theory*, *Theory window*, *About*, *Theme* and *Size* controls |
+| **Top** | The run bar: *Pages* (the course list, shown or folded away), *Previous*, the page's number and *Next*; *Start* / *Pause*, *Reset* and *Defaults*; *Hold curves* and *Clear held*; *Theme* and *Size*; *Keys*, *Notes* and *Practice* |
+| **Left** | The course list: the 11 groups of pages, the group showing opened. A group's header counts its pages done, and ticks itself once all are; a page is ticked once its goals are met (each goal's Thing to try tried and its problem solved) |
+| **Middle** | The page: its controls on the left (the system, then *Things to try*), its body running live with its plots in the center, and its tabs on the right |
 
-The pages are grouped in the order they are meant to be read, each using only ideas from the pages
-before it (Ctrl+1 to Ctrl+9 jump to the first nine groups, Ctrl+PgDown and Ctrl+PgUp to the next or previous page, and
-every page's notes end with a link on to the next). Each page opens on its Theory tab the first time it's shown, where its goals
-(*On this page you'll*) link to its Things to try and its problems; after that it opens on the tab you left. So
-the first run opens on the first page, *Single oscillator*, at its Theory: *Start here*, the map of the course (which counts each page's practice problems solved), four shorter *paths*
-through it (Essentials, Testing, Rotating machinery, Vibration environments: each with every page its pages
-build on), then *How a page works* and the keys (the *About* box lists the keys too). Ctrl+= and Ctrl+− (or Ctrl and the mouse wheel) make the notes' text, equations and figures larger or smaller in every Theory tab and the Theory window, and Ctrl+0 puts them back; the size is remembered. The *Theory window* (Ctrl+F1) shows any page's Theory in a
-window of its own, with the pages and their sections listed, a *Glossary of symbols* at the top, and a search
-box (Ctrl+F, ⌘F on a Mac, from the window or from a page) that finds a word or a symbol in every page's notes: it keeps its place as you move between pages,
-or follows them. Paused, a page that simulates as it runs (this one, Duffing & Mathieu, Torsional vibration and the Jeffcott rotor) shows a cursor on its time plots: drag it back to see the motion as it was then (the chain drawn, the state on the phase plane, the readings, each station's place on its orbit); Start carries on from where it was paused.
+The pages are grouped in the order they are meant to be read, each using only ideas from the pages before it.
+Ctrl+PgDown and Ctrl+PgUp (or *Next* and *Previous*) go to the next or previous page, Ctrl+Shift+PgDown and
+Ctrl+Shift+PgUp to the next or previous group, and Ctrl+1 to Ctrl+9 to the first nine groups (on a Mac, ⌘ for Ctrl).
+A group opens at the page it last showed. *Keys* lists every key, with the app's version.
 
-The groups (each one's page here describes its pages): the first six are the course's spine, read in order;
-the next five are branches into application areas.
+The first time a page shows, a strip over it says what the page builds on and offers its first goal, with *Try it*
+to set that goal's Thing to try up. F1 opens the page's notes. Once every page of a group is done, a strip offers the
+group's recap and *Review*, a round of the group's problems mixed together. The theme, the size, the pages you've
+seen, the Things to try you've tried and the problems you've solved are kept between runs.
 
-1. **[One oscillator](one-oscillator.md).** Single oscillator, Pendulums, Vibration isolation and Forcing an oscillator.
-2. **[Equations](equations.md).** Deriving the equations and 3D rigid body.
-3. **[Modes](modes.md).** *Simulation & modal analysis* (the chain above), FRF matrix and Rigid body on mounts.
-4. **[Building models](building-models.md).** Modal coupling, Substructuring (CMS) and Numerical integration.
-5. **[Continuous systems](continuous-systems.md).** Continuous systems and Frame builder.
-6. **[Signals and random](signals-and-random.md).** Signals & spectra and Random vibration.
-7. **[Rotating machines](rotating-machines.md).** Gyroscope, Torsional vibration, Jeffcott rotor, Rotor builder and Machinery diagnostics.
-8. **[Testing](testing.md).** Virtual modal test, Model updating, Operational modal analysis, Test planning and Variability & localization.
-9. **[Environments](environments.md).** Shock and earthquakes, Quarter-car, Fatigue and Vibro-acoustics & SEA.
-10. **[Nonlinear and flow](nonlinear-and-flow.md).** Duffing & Mathieu, Fluid–structure and Self-excited vibration.
-11. **[Control](control.md).** Active control.
+## The notes
 
-Every page has a *Theory* tab (the *Theory* button or F1 opens it) that starts with what to read first,
-links to the sections it builds on, and ends with *Things to try*, *What to take away*, a table of the
-page's symbols and books to read further (the pages are being brought to this form one by one). Most pages'
-*Things to try* are one click: pick one from the box at the top left and the page sets itself up. On the
-One mass pages (so far) some ask you to predict first: the question and its choices show in the box, and the page
-sets up only once you've picked one (or pressed *Just run it*), with the verdict above the note that
-explains it. Their notes also open with *On this page you'll*, two or three goals, each with a link
-that sets up its Thing to try and one that asks its practice problem. All of them are described below.
+**Notes** (F1) opens the page's notes in your web browser. They are HTML files in the `notes` folder that comes
+with the app, so keep that folder beside the app when you unpack it. The app serves them to the browser from this
+computer only (127.0.0.1). Each page's notes start with what to read first and link back to the sections the page
+builds on. They end with *Things to try*, *What to take away*, a table of the page's symbols, books to read
+further, and questions to check yourself. The first page's notes open with *Start here*: the map of the course,
+four shorter *paths* through it (Essentials, Testing, Rotating machinery, Vibration environments: each with every
+page its pages build on), *How a page works*, and the keys.
 
-Vibration isolation, Quarter-car, Active control, the Frame builder and the Jeffcott rotor also have a
-*Challenge* box under their Things to try: a spec to meet with the page's own controls (an isolation at a
-speed, a damper for comfort and grip). Pick one and the page sets up where it starts; as you tune, each
-requirement is ticked or crossed with what the page has now, and once all are met it counts as solved,
-as in the Practice window. *Start over* sets it up again, *New numbers* asks it afresh.
+A page's notes open with *On this page you'll*: two or three goals, each with two links. *Try it* brings the app
+forward with that goal's Thing to try set up, and *Practice it* opens its problem in the Practice window. Use the
+browser's own tools to search the notes (Ctrl+F), to go back and forward, and to make the text larger.
 
-The *Practice* window (Ctrl+F2) asks every page's problems with new numbers each time. The box above its list
-filters it by page or problem, *Next unsolved* goes on to the next one you haven't solved in the course's
-order, a wrong choice says why it's wrong (on the pages whose problems give their reasons so far), and some
-problems show a figure of the situation above the question.
+## Things to try, Practice and challenges
+
+Most pages' *Things to try* are one click: pick one from the box under the page's controls and the page sets itself
+up and starts. ◂ and ▸ beside the box, or Alt+PgUp and Alt+PgDown, step through them. Some ask you to predict
+first, after you've played with the page: the question and its choices show in the box, the page sets up once
+you've picked one (or pressed *Just run it*), and the verdict shows above the note that explains it.
+
+The **Practice** window (Ctrl+F2) asks every page's problems with new numbers each time:
+
+- The box above its list filters it by page or problem.
+- *Next unsolved* goes on to the next problem you haven't solved, in the course's order.
+- A wrong number says if it's out by one of the usual slips; a wrong choice says why it's wrong.
+- *Hint* links to the notes' section the problem draws on.
+- A spec (settings that meet some requirements, such as an isolation at a speed) is answered on the page: tune its
+  controls, and *Check* lists each requirement, met or not.
+- *Follow the page* turns the list to each page you turn to, and *Review*, beside a group's name, asks a round of
+  that group's problems.
+
+Vibration isolation and the Rotor builder also have a *Challenge* box under their Things to try: their specs, checked
+live as you tune. Pick one and the page sets up where it starts. As you tune, each requirement is ticked or crossed
+with what the page has now, and once all are met it counts as solved, as in the Practice window. *Start over* sets
+it up again, and *New numbers* asks it afresh.
+
+## The motion
+
+The run bar's **Start** / **Pause** (Space) runs whatever the page can run, and **Reset** takes it back to the start.
+A page that simulates a response opens at rest and waits for *Start*; picking a Thing to try starts it, and changing
+a control neither starts nor stops it. Where the page asks for something other than its motion, the run bar says
+what Start runs ("Build H"); at rest, it ends on a note of how to set the page going.
+
+The body is drawn on the page, moving as it runs, with its forces in a free-body diagram beside it. Drag a body's
+grips (its mass, spring and damper) while it runs, and the motion carries on from the change. Drag the body itself and
+let go to pluck it. Holding **P** pulls it out instead, and letting go plucks it. Paused, a page that simulates as it runs
+shows a cursor on its time plots: drag it back to see the motion as it was then, and *Start* carries on from where it
+paused.
 
 ## A plot's data
 
-Right-click a plot for its menu: **Copy data as CSV** puts its curves on the clipboard, to paste into a
-spreadsheet; **Save data as CSV…** writes them to a file, an x and a y column for each curve, named after
-the plot's axes and the curve's legend; **Save image as PNG…** saves the plot as it shows; **Show all**
-fits the plot to its data again after a zoom. **Hold these curves** keeps a gray dashed copy of what the plot
-shows behind it: change a control and compare the new curves with the held ones (hold again to add more).
-**Clear held curves** takes them off, as *Defaults* does. **Hold curves** on the run bar (H) holds every
-plot the page shows at once, and **Clear held** (Shift+H) takes them all off. (The frame and rotor builders' canvases keep their
-own right-click, which edits them.)
+Right-click a plot for its menu:
 
-A line with a ◆ grip, or a dot that grows under the mouse, can be dragged: the drive's frequency on the
-Single oscillator's Bode plot, the running speed on Vibration isolation's transmissibility, the damper on
-Quarter-car's trade-off and damper sweep, the speed on the Jeffcott rotor's Campbell diagram, the
-oscillator picked on Shock and earthquakes, and the instant on the
-Gyroscope's and 3D rigid body's component plots. The page's own box follows the drag, and the drag the box.
+- **Copy data as CSV** puts its curves on the clipboard, to paste into a spreadsheet.
+- **Save data as CSV** writes them to a file, an x and a y column for each curve.
+- **Save image as PNG** saves the plot as it shows. Both files go to your Downloads folder (your home folder
+  without one), named after the plot, and the run bar says where.
+- **Hold these curves** keeps a gray copy of what the plot shows behind it: change a control and compare the new
+  curves with the held ones. **Clear held curves** takes them off, as *Defaults* does.
 
-The **run bar** along the foot of the window holds the motion's controls on every page: **Start** /
-**Pause**, **Reset**, the speed and the time, and **Hold curves** / **Clear held**. It drives whatever the page and tab showing can run (a page with
-nothing that plays in time says so). Space does the same.
+**Hold curves** on the run bar (H) holds every plot the page shows at once, and **Clear held** (Shift+H) takes them
+all off. The Frame builder's canvas keeps its own right-click, which edits it.
 
-The Single oscillator draws the mass itself above its time plots, moving with the free vibration or the
-driven response: **Start** plays it (Space; at ¼ speed to begin with, as a 3 Hz swing is a blur), **Reset**
-takes it back to t = 0, and the time cursor on the plot it follows can be dragged to scrub. Drag the mass
-sideways and let go to pluck it: it vibrates freely from where you let go. Pendulums does the same with
-the pendulum (a bob, a rod, a disk on its wire seen from above, an inverted arm), swinging beside a faint
-ghost of the linearized swing: turn it about its pivot and let go to start it from that angle, either side.
-Vibration isolation runs
-the machine on its mounts live, its unbalance turning: pull it and let go and it rings on its mounts, or drag
-its grips as it runs.
+A line or a dot on a plot can often be dragged, and the page's box follows the drag, and the drag the box. Some
+examples are the running speed on Vibration isolation's transmissibility, the time step on Numerical integration's
+plots, the frequency on the Continuous systems' dispersion and the Frame builder's response, the band's edges on
+Random vibration's PSD, and a pole along Active control's root locus.
 
 ## Themes
 
-*Theme* (top right) switches the whole app between **Light**, **Dark**, **Solarized**,
-**Nord** and **Projector**, live, without resetting the simulation. **Projector** is Light with darker
-grays, every line twice as wide and every marker 40 % larger, which a projector's washed-out picture
-needs; its text stays at its usual size, so the first time it's picked the app offers to show everything
-at 125 % too (*Size*, below). **System** (the default) follows the
-desktop's light or dark setting, and changes with it. Each theme has its own palettes for
-the masses, modes and substructures, chosen so every curve, label and table entry stays
-legible on its background. The choice is remembered.
+*Theme* switches the whole app between **Light**, **Dark**, **Solarized**, **Nord** and **Projector**, live, without
+resetting the run. **Projector** is Light with every line twice as wide and every marker 40 % larger, which a
+projector's washed-out picture needs. Pair it with a larger *Size*, below. Each theme has its own palettes for the
+masses, modes and substructures, chosen so every curve, label and table entry stays legible on its background. The
+notes open in the theme the app shows.
 
 ![Dark theme: a harmonic force tuned to mode 2, plotted in modal coordinates, with non-proportional damping](images/dark_theme.png)
 
 ## Size, for presenting
 
-*Size* (in the run bar, beside *Theme*) draws the whole app larger, for a projector or a TV across the room:
-**125 %**, **150 %** or **200 %**, or a step at a time with **Ctrl+=** and **Ctrl+-** (**Ctrl+0** puts it
-back to 100 %). Text, lines, markers, plots and figures all grow together, at once, as on a high-resolution
-screen; the size is remembered for the next run. A page at a larger size has less room: fold its panes away
-(F5, below) to give its plots the width.
+*Size* draws the whole app larger, for a projector or a TV across the room: **125 %**, **150 %** or **200 %**, or a
+step at a time with **Ctrl+=** and **Ctrl+-** (**Ctrl+0** puts it back to 100 %). Text, lines, markers, plots and
+bodies all grow together, at once. A page at a larger size has less room: fold its panes away (F5, below) to give its
+plots the width.
 
-**F5** (*Present*) folds every page's side panes away: once for the controls (the plots take their room), again
-for the right-hand tabs too (the main plots the whole width), and once more for all of them back. The course
-list folds away while presenting, and *Show panes* in the run bar brings every pane back. Presenting lasts for
-the session: the app always opens with every pane. With the controls folded away, **Alt+PgDown** and
-**Alt+PgUp** still step through the page's *Things to try*.
-
-In the Python app, **F6** turns on a pointer, a large dot in the force color that follows the mouse, for pointing at a curve
-across the room. **F7** is ink: drag to draw on the page (circle a peak, sketch the curve you expect before
-showing it); F7 again gives the mouse back to the page with the ink left on it. **Esc** clears the ink and
-turns both off, and changing page clears the ink.
+**F5** (*Present*) folds every page's side panes away. Press it once to fold the controls (the plots take their
+room), again to fold the right-hand tabs too (the body and its plots take the whole width), and once more to bring
+them all back. The course list folds away while presenting, and *Show panes* in the run bar brings every pane back.
+Presenting lasts for the session: the app always opens with every pane. With the controls folded away, **Alt+PgDown**
+and **Alt+PgUp** still step through the page's *Things to try*.
 
 ## Defaults
 
-*Defaults* (top right, or Ctrl+R) puts the page showing back as it first opened: every control as it was,
-*Things to try* back at *Pick one…*, the motion at rest waiting for *Start* (or a mode shape swinging, on
-a page that opens showing one). A page that shows the chain puts back the chain it opened with too, on the
-Simulation page and every other page that shows it. The tab you're on stays.
+*Defaults* (Ctrl+R) puts the page showing back as it first opened:
+
+- every control as it was, and *Things to try* back at its prompt;
+- the motion at rest, waiting for *Start*;
+- the held curves taken off.
+
+A page that shows the chain puts back the chain it opened with too, on the Simulation page and every other page that
+shows it. The tab you're on stays.
 
 ---
 

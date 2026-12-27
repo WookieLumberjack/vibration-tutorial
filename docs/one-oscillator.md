@@ -82,7 +82,7 @@ what the two old pages showed from the run itself: the *Convolution* (Duhamel's 
 the force, h flipped and slid, their product, whose area matches the run), the *Pulse spectrum* (each pulse
 applied from rest lands its peak against its length over the natural period, the theory's curves on
 request) and the *Harmonics* (the force's and the response's lines, measured from the steady run). The
-Theory covers the impulse response, convolution, the Laplace transform and partial fractions, pulses,
+notes cover the impulse response, convolution, the Laplace transform and partial fractions, pulses,
 Fourier series, Gibbs and the steady state found from one period.
 
 ![Forcing an oscillator page: a ±1 N square wave at f<sub>n</sub>/3 = 1.06 Hz on the 3.18 Hz oscillator, live; once steady, the Harmonics tab measures its third harmonic swinging the mass three times as far as the fundamental, 89.7 % of the swing's power, on the series' lines](images/forcing.png)

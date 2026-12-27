@@ -31,7 +31,7 @@
     },
     {
       "keys": "Ctrl+1 … Ctrl+9",
-      "what": "a group of pages (the first nine), at the page it last showed"
+      "what": "a group of pages (the first nine: the next group's keys, below, reach the last two), at the page it last showed"
     },
     {
       "keys": "Ctrl+PgDown / Ctrl+PgUp",
@@ -43,7 +43,7 @@
     },
     {
       "keys": "Alt+PgDown / Alt+PgUp",
-      "what": "the page's next or previous Thing to try (◂ ▸ beside them); presenting, its note shows large"
+      "what": "the page's next or previous Thing to try (◂ ▸ beside them)"
     },
     {
       "keys": "Ctrl+= / Ctrl+- / Ctrl+0",

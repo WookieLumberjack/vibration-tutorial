@@ -103,12 +103,15 @@ KEYS = (
     ("Esc", "the ink cleared, the pointer and ink off, and a Thing to try's large note hidden (the Python app)"),
     ("Ctrl+F1", "the Theory window: any page's notes beside the page, the search and the glossary (the Python app)"),
     ("Ctrl+F2", "the Practice window: problems with new numbers each time"),
-    ("Ctrl+1 … Ctrl+9", "a group of pages (the first nine), at the page it last showed"),
+    (
+        "Ctrl+1 … Ctrl+9",
+        "a group of pages (the first nine: the next group's keys, below, reach the last two), at the page it last showed",
+    ),
     ("Ctrl+PgDown / Ctrl+PgUp", "the next or the previous page in the course"),
     ("Ctrl+Shift+PgDown / Ctrl+Shift+PgUp", "the next or the previous group of pages, at the page it last showed"),
     (
         "Alt+PgDown / Alt+PgUp",
-        "the page's next or previous Thing to try (◂ ▸ beside them); presenting, its note shows large",
+        "the page's next or previous Thing to try (◂ ▸ beside them)",
     ),
     (
         "Ctrl+F",

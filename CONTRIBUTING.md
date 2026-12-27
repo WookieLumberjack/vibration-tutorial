@@ -9,27 +9,34 @@ works and, under *Working on it*, which tests check it. Read those before changi
 
 ## Setting up
 
-You need [uv](https://docs.astral.sh/uv/) and a [Rust toolchain](https://rustup.rs/) (uv
-builds the Rust kernels in `native/` on the first sync).
+You need the [Rust toolchain](https://rustup.rs/) for the app, in `native/`, and
+[uv](https://docs.astral.sh/uv/) for the Python package in `src/vib_tutorial/`, which holds the course's
+content (each page's trials, problems and notes, and the reference models the Rust is checked against) and exports
+it for the app.
 
 ```bash
-uv sync                 # .venv, the dependencies and the Rust kernels
-uv run vib-tutorial     # the app
-uvx pre-commit install  # ruff and mypy before each commit
+uv sync                                        # .venv and the dependencies
+uv run python scripts/export_notes.py notes    # the notes, for the app's F1
+cd native && VIB_NOTES=../notes cargo run --release -p vib-app
+uvx pre-commit install                         # ruff and mypy before each commit
 ```
+
+The Python app in `gui/` (PySide6) is being retired (#950 A12): change the egui app, not it.
 
 ## Before you open a pull request
 
-- `uv run ruff format` and `uv run ruff check`: the CI's *Lint* workflow checks both.
-- `uv run mypy`: the whole package is clean, and stays so.
-- `uv run pytest`: the whole suite, about six minutes on four workers. The CI runs only the
-  quick loop on pull requests (the *Tests* workflow), so run the whole suite yourself.
-  `uv run pytest -m "not gui and not slow"` is that quick loop (~30 s) while you work.
+- In `native/`: `cargo fmt --check` and `cargo clippy -- -D warnings`, then `cargo test -p vib-app` and
+  `cargo test -p vib-models`. Build the tests in the dev profile, never `cargo test --release`.
+- `uv run ruff format` and `uv run ruff check` over the whole repository, and `uv run mypy`: the CI's *Lint*
+  workflow checks them, and `cargo fmt` and `clippy`.
+- `uv run pytest -m "not gui and not slow"`: the course's content, its notes' numbers and its problems (~30 s).
+  After changing a page's trials, a theme or the keys, rerun `scripts/export_native_data.py`, or
+  `tests/test_native_data.py` fails.
 - After a visible change, rerun the affected shots with `scripts/egui_screenshots.py` and
   check that the captions' numbers in `docs/` still hold.
 
 One change per pull request, based on `main`. Say in the description what changed, why, and
-how you checked it.
+how you checked it. A change to what the app does adds its changelog line as a fragment, `changelog.d/<branch>.md`.
 
 ## Notes and numbers
 
@@ -39,31 +46,31 @@ worked out already), tied to the notes with `quoted("<notes file>", "1.7 %")` fr
 `tests/notes_quoting.py`: a test fails on a decimal or percentage in the notes that no
 `quoted` call in any test module ties. A number nothing can work out (a typical range, a rule of thumb, a code's
 requirement) is tied in `tests/numbers/test_numbers_given.py`, with what it is. A result named after someone gets a
-citation from `gui/references.py`. A new symbol goes in `gui/notation.py`'s `SYMBOLS`.
+citation from `course/references.py`. A new symbol goes in `course/notation.py`'s `SYMBOLS`.
 CLAUDE.md lists the full quality bar a page's notes are held to.
 
 ## Adding a page
 
 A new page touches several places. Each is checked by a test, but here is the list:
 
-1. `src/vib_tutorial/core/<topic>.py`: the model, in NumPy/SciPy with no Qt, and
-   `tests/test_<topic>.py`.
-2. `src/vib_tutorial/gui/<page>.py`: the page, built from `gui/lesson.py` (`plot`, `Form`,
-   `TrialCombo`, `RunButton`), with a `TRIALS` tuple. A page that animates holds a
-   `gui/frame_loop.py` `FrameLoop`.
+1. `src/vib_tutorial/core/<topic>.py`: the reference model, in NumPy/SciPy, and `tests/test_<topic>.py`.
+2. `src/vib_tutorial/course/<page>_trials.py`: its state, `TRIALS` and `PROBLEMS`, with no Qt; its notes'
+   module in `links.NOTES_MODULES`. Rerun `scripts/export_native_data.py`.
 3. `src/vib_tutorial/theory/<page>.html`: its notes, with `<before>`, `<takeaways>`,
-   `<notation>` and *Further reading*. Add a figure module, `gui/<page>_figures.py`, if the
+   `<notation>` and *Further reading*. Add a figure module, `course/<page>_figures.py`, if the
    notes need figures.
-4. `gui/links.py`'s `COURSE`: where it sits in the course. It may use only ideas from the
+4. `course/links.py`'s `COURSE`: where it sits in the course. It may use only ideas from the
    pages before it.
-5. The main window's protocols in `gui/main_window.py`, if the window calls something new
-   on it.
-6. `tests/smoke/test_smoke_window.py`'s `test_lesson_pages_trials_and_tabs` list, and the notes'
-   numbers in `tests/numbers/test_numbers_<notes file>.py`.
-7. Optional: `PROBLEMS` for the Practice window, with `load_setup`.
+5. `native/models/src/`: the model in Rust (`<topic>.rs`), and the page's trials, problems and views
+   (`<page>_trials.rs`, `_problems.rs`, `_views.rs`), checked against goldens from the Python
+   (`tests/golden.py`).
+6. `native/app/src/<page>.rs`: the page, implementing `page::Page`, returned from `page::make`; its
+   tests in `native/app/tests/<page>.rs`, with a `mod` line in `tests/main.rs`.
+7. The notes' numbers in `tests/numbers/test_numbers_<notes file>.py`.
 8. A `##` section in its group's `docs/<group>.md`, and a line in the README's Contents.
-9. The page in CLAUDE.md's *Pages* list.
 
-## Licence
+[The page standard](docs/page-standard.md) is what every page meets.
+
+## License
 
 By contributing you agree your work is released under the project's [MIT License](LICENSE).

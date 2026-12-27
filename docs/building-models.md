@@ -109,7 +109,7 @@ Everything on the page follows the selector:
   constraint modes Ψ or the residual flexibility G<sub>d</sub>, the transformation T, the
   reduced matrices, the assembled reduced model, and each substructure's recovery (OTM) and
   loads (LTM) transformation matrices.
-- **Theory**: what a basis is (with a 2-mass worked example) and why Craig–Bampton chooses
+- **The notes**: what a basis is (with a 2-mass worked example) and why Craig–Bampton chooses
   its shapes, original vs substructured formulation side by side, Hurty vs Craig–Bampton,
   Guyan reduction as the zero-mode case, why free-interface modes need residual flexibility,
   MacNeal vs Rubin, the three methods side by side, back expansion (data recovery), one-click "Things to try"
