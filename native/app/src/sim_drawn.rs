@@ -2,10 +2,11 @@
 //! stored now and the balance since the reset, or each mode's share) and the strip chart's thinning (the samples
 //! that keep every curve's extremes, as `gui/plots.py`'s `Decimator`).
 
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, pos2};
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, pos2};
 use vib_models::sim_views::EnergyState;
 use vib_models::text::fmt_with;
 
+use crate::look;
 use crate::look::TEXT_PX;
 
 const MARGIN: f32 = 8.0;
@@ -107,7 +108,7 @@ pub fn energy_bars(
         }
     };
     let axis = |bars: Rect| {
-        painter.line_segment([bars.left_bottom(), bars.right_bottom()], Stroke::new(1.0, c.grey));
+        painter.line_segment([bars.left_bottom(), bars.right_bottom()], look::stroke(1.0, c.grey));
     };
     let stored = state.stored();
     if by_mode {
@@ -172,7 +173,7 @@ pub fn energy_bars(
             pos2(right.left() - 4.0, area.top()),
             pos2(right.left() - 4.0, area.bottom()),
         ],
-        Stroke::new(1.0, c.faint),
+        look::stroke(1.0, c.faint),
     );
     // the balance since the reset: what came in, and where it is or went; a negative term changes sides
     let right = Rect::from_min_max(pos2(right.left() + 4.0, right.top()), right.max);
@@ -202,7 +203,7 @@ pub fn energy_bars(
 fn dotted(painter: &egui::Painter, a: Pos2, b: Pos2, color: Color32) {
     let mut x = a.x;
     while x < b.x {
-        painter.line_segment([pos2(x, a.y), pos2((x + 1.5).min(b.x), a.y)], Stroke::new(1.0, color));
+        painter.line_segment([pos2(x, a.y), pos2((x + 1.5).min(b.x), a.y)], look::stroke(1.0, color));
         x += 4.0;
     }
 }

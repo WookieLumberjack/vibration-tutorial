@@ -10,6 +10,7 @@
 //! damper (drag up: stiffer). It only draws and reports what the hand does (`CarDid`); what a drag means is the
 //! page's (`quarter_car_page::GRIPS`).
 
+use crate::look;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::plot::Curve;
 use vib_models::quarter_car_views::{BODY_H, CarPicture, SUSP_H, SWING, TYRE_H, WHEEL_H};
@@ -141,24 +142,24 @@ impl CarView {
                 painter.add(Shape::line(run.iter().map(|q| to(*q)).collect(), stroke));
             }
         };
-        line(&p.road, Stroke::new(3.0, paint.structure));
+        line(&p.road, look::stroke(3.0, paint.structure));
         if let (Some(&x0), Some(&x1), Some(&y)) = (p.rest.x.first(), p.rest.x.last(), p.rest.y.first()) {
             painter.add(Shape::dashed_line(
                 &[to((x0, y)), to((x1, y))],
-                Stroke::new(1.0, paint.grey),
+                look::stroke(1.0, paint.grey),
                 6.0,
                 4.0,
             ));
         }
         for c in [&p.tyres, &p.springs, &p.dampers] {
-            line(c, Stroke::new(2.0, paint.structure));
+            line(c, look::stroke(2.0, paint.structure));
         }
         for [x0, y0, x1, y1] in &p.wheels {
             painter.rect(
                 Rect::from_two_pos(to((*x0, *y0)), to((*x1, *y1))),
                 0.0,
                 paint.wheel,
-                Stroke::new(1.5, paint.structure),
+                look::stroke(1.5, paint.structure),
                 egui::StrokeKind::Middle,
             );
         }
@@ -169,12 +170,12 @@ impl CarView {
         painter.add(Shape::convex_polygon(
             outline,
             paint.body,
-            Stroke::new(1.5, paint.structure),
+            look::stroke(1.5, paint.structure),
         ));
         let font = FontId::proportional(12.0);
         for (name, x, y) in &p.spots {
             let at = to((*x, *y));
-            painter.circle(at, GRIP_PX, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(at, GRIP_PX, paint.background, look::stroke(2.0, paint.strong));
             let said = p.values.iter().find(|(n, _)| n == name).map_or("", |(_, v)| v.as_str());
             // each label beside its grip, away from the others: the body's above its corner to the left, the
             // spring's to its left, the damper's and the wheel's to their right

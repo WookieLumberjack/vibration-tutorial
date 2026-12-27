@@ -44,6 +44,7 @@ use crate::look::{TEXT_PX, color};
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::trials::{Run, TrialBox};
@@ -1407,7 +1408,7 @@ impl Page for DerivingPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("deriving controls")
+        present::left("deriving controls")
             .resizable(true)
             .default_size(270.0)
             .size_range(230.0..=380.0)
@@ -1416,7 +1417,7 @@ impl Page for DerivingPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("deriving tabs")
+        present::right("deriving tabs")
             .resizable(true)
             .default_size(460.0)
             .size_range(320.0..=640.0)

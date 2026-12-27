@@ -43,6 +43,7 @@ use crate::data::ThemeData;
 use crate::look;
 use crate::page::Page;
 use crate::plots::{dashed, line, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Run, TrialBox};
 
@@ -1037,7 +1038,7 @@ impl Page for CmsPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = paint_of(theme);
-        egui::Panel::left("cms controls")
+        present::left("cms controls")
             .resizable(true)
             .default_size(560.0)
             .size_range(420.0..=700.0)

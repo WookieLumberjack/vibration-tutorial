@@ -1,0 +1,1 @@
+- The egui app presents: F5 folds every page's controls, then its tabs too, then brings them back (the course list folds while presenting, and Show panes brings everything back); Size, beside Theme, draws the whole app larger at once (Ctrl+= / Ctrl+- / Ctrl+0 step it) and is remembered.

@@ -41,6 +41,7 @@ use crate::drawn::{Accelerometer, BodyView, Did, Paint, free_body_named};
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, SteadyRange, dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::{SPEEDS, grip, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
@@ -1017,7 +1018,7 @@ impl Page for SignalsPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("signals controls")
+        present::left("signals controls")
             .resizable(true)
             .default_size(290.0)
             .size_range(230.0..=400.0)
@@ -1026,7 +1027,7 @@ impl Page for SignalsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("signals tabs")
+        present::right("signals tabs")
             .resizable(true)
             .default_size(430.0)
             .size_range(320.0..=640.0)

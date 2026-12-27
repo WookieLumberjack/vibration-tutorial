@@ -37,6 +37,7 @@ use crate::data::ThemeData;
 use crate::look;
 use crate::page::Page;
 use crate::plots::{dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Run, TrialBox};
 
@@ -1477,7 +1478,7 @@ impl Page for FrfPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = paint_of(theme);
-        egui::Panel::left("frf controls")
+        present::left("frf controls")
             .resizable(true)
             .default_size(320.0)
             .size_range(280.0..=420.0)
@@ -1486,7 +1487,7 @@ impl Page for FrfPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, &paint));
             });
-        egui::Panel::right("frf tabs")
+        present::right("frf tabs")
             .resizable(true)
             .default_size(420.0)
             .size_range(320.0..=640.0)

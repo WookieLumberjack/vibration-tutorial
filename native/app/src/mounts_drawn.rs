@@ -10,6 +10,7 @@
 //! mass "com", the foot of the mount nearest the eye "mount", its top "tilt", the disc "disc", the end of its axis
 //! "axis", a top corner "mass").
 
+use crate::look;
 use std::f64::consts::PI;
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
@@ -378,7 +379,7 @@ impl MountView {
             paint.grey.gamma_multiply(40.0 / 255.0),
             Stroke::NONE,
         ));
-        painter.add(Shape::closed_line(floor, Stroke::new(1.0, paint.grey)));
+        painter.add(Shape::closed_line(floor, look::stroke(1.0, paint.grey)));
         for (a, c) in edges(&corners(layout)) {
             painter.extend(Shape::dotted_line(
                 &[screen.at(&a), screen.at(&c)],
@@ -387,13 +388,13 @@ impl MountView {
                 0.6,
             ));
         }
-        let pad = Stroke::new(3.0, paint.strong);
+        let pad = look::stroke(3.0, paint.strong);
         for g in &feet {
             for d in [[0.03, 0.0, 0.0], [0.0, 0.03, 0.0]] {
                 painter.line_segment([screen.at(&add(*g, d)), screen.at(&sub(*g, d))], pad);
             }
         }
-        let cross_stroke = Stroke::new(2.5, paint.fit);
+        let cross_stroke = look::stroke(2.5, paint.fit);
         for k in 0..3 {
             let mut d = [0.0; 3];
             d[k] = 0.03;
@@ -407,12 +408,12 @@ impl MountView {
             let a = torque_roll_axis(&b, s.drive.axis());
             painter.line_segment(
                 [screen.at(&scale(a, -long)), screen.at(&scale(a, long))],
-                Stroke::new(2.0, paint.roll_axis),
+                look::stroke(2.0, paint.roll_axis),
             );
         }
 
         // what moves: the springs, the box, the disc and its axis, the center of mass
-        let spring = Stroke::new(1.5, paint.strong);
+        let spring = look::stroke(1.5, paint.strong);
         for (m, foot) in layout.mounts().iter().zip(&feet) {
             let pts: Vec<Pos2> = coil(*foot, s.moved(m.position), m.axis)
                 .iter()
@@ -420,7 +421,7 @@ impl MountView {
                 .collect();
             painter.add(Shape::line(pts, spring));
         }
-        let edge = Stroke::new(2.5, paint.body);
+        let edge = look::stroke(2.5, paint.body);
         let moved: Vec<V3> = corners(layout).iter().map(|c| s.moved(*c)).collect();
         for (a, c) in edges(&moved) {
             painter.line_segment([screen.at(&a), screen.at(&c)], edge);
@@ -431,13 +432,13 @@ impl MountView {
                 screen.at(&s.moved(sub(at, scale(n, AXIS)))),
                 screen.at(&s.moved(add(at, scale(n, AXIS)))),
             ],
-            Stroke::new(2.0, paint.grey),
+            look::stroke(2.0, paint.grey),
             6.0,
             4.0,
         ));
         let (rim, spot) = disc_rim(s.drive, s.phase);
         let rim: Vec<Pos2> = rim.iter().map(|p| screen.at(&s.moved(*p))).collect();
-        painter.add(Shape::line(rim, Stroke::new(2.0, paint.force)));
+        painter.add(Shape::line(rim, look::stroke(2.0, paint.force)));
         painter.circle_filled(screen.at(&s.moved(spot)), 3.5, paint.force);
         painter.circle_filled(screen.at(&s.moved([0.0; 3])), 4.5, paint.strong);
         let lowest = z0.min(-0.5 * b.height);
@@ -456,7 +457,11 @@ impl MountView {
             paint.muted,
         );
         for name in GRIPS {
-            painter.circle_stroke(self.press_point(rect, s, name), GRIP_PX, Stroke::new(1.5, paint.strong));
+            painter.circle_stroke(
+                self.press_point(rect, s, name),
+                GRIP_PX,
+                look::stroke(1.5, paint.strong),
+            );
         }
         did
     }
@@ -528,7 +533,7 @@ pub fn forces_ui(
         let reach = 0.75 * b.length.max(b.width).max(b.height) + 0.15;
         let screen = Screen::new(rect, (0.0, 0.0), (reach, reach), orbit);
         let painter = ui.painter_at(rect);
-        let outline = Stroke::new(1.0, paint("grey"));
+        let outline = look::stroke(1.0, paint("grey"));
         for (a, c) in edges(&corners(layout)) {
             painter.line_segment([screen.at(&a), screen.at(&c)], outline);
         }
@@ -540,7 +545,7 @@ pub fn forces_ui(
             let (x1, y1) = orbit.view(&tip);
             let (dx, dy) = (x1 - x0, y1 - y0);
             let length = dx.hypot(dy);
-            let stroke = Stroke::new(2.5, paint(&f.role));
+            let stroke = look::stroke(2.5, paint(&f.role));
             if length > 0.0 {
                 painter.line_segment([screen.place(x0, y0), screen.place(x1, y1)], stroke);
             }

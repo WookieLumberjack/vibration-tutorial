@@ -16,6 +16,7 @@ use vib_models::bases_trials::PLUCK;
 use vib_models::grips::body_size;
 use vib_models::text::{fmt_with, number};
 
+use crate::look;
 use crate::look::TEXT_PX;
 
 type Point = (f64, f64); // display units
@@ -257,7 +258,7 @@ impl ChainView {
         let (to, _) = self.mapping(rect);
         let painter = ui.painter_at(rect);
         let px = f64::from(to((1.0, 0.0)).x - to((0.0, 0.0)).x); // px a display unit
-        let structure = Stroke::new(2.0, paint.structure);
+        let structure = look::stroke(2.0, paint.structure);
         let line = |pts: &[Point], stroke: Stroke| {
             painter.add(Shape::line(pts.iter().map(|p| to(*p)).collect(), stroke));
         };
@@ -270,7 +271,7 @@ impl ChainView {
             }
         }
         for r in REST {
-            line(&[(r, -0.42), (r, -0.34)], Stroke::new(1.0, paint.grey));
+            line(&[(r, -0.42), (r, -0.34)], look::stroke(1.0, paint.grey));
         }
         let edges = self.edges(self.x);
         let gaps = self.rest_gaps();
@@ -308,7 +309,7 @@ impl ChainView {
                 Rect::from_two_pos(to((left, -s / 2.0)), to((right, s / 2.0))),
                 0.0,
                 paint.mass[i],
-                Stroke::new(1.5, paint.structure),
+                look::stroke(1.5, paint.structure),
                 egui::StrokeKind::Middle,
             );
             painter.text(
@@ -325,7 +326,7 @@ impl ChainView {
         }
         let g = (GRIP_R * px) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), g, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(to(spot), g, paint.background, look::stroke(2.0, paint.strong));
         }
     }
 }

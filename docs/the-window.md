@@ -101,24 +101,19 @@ legible on its background. The choice is remembered.
 
 ## Size, for presenting
 
-*Size* (top right, beside *Theme*) draws the whole app larger, for a projector or a TV across the room:
-**125 %**, **150 %** or **200 %**. Text, lines, markers, plots and figures all grow together, as on a
-high-resolution screen, so every page looks as it does at 100 %, only larger. The app restarts to change
-it, back on the page it showed; the choice is remembered. At 150 % the window needs a screen about
-1,700 px wide (a 1080p projector or TV), and a size the screen can't hold is refused. If the app opens on
-a smaller screen than the size was picked for, it goes back to 100 %. The notes' text has its own size as
-well (Ctrl+= and Ctrl+-), for reading closely at any size.
+*Size* (in the run bar, beside *Theme*) draws the whole app larger, for a projector or a TV across the room:
+**125 %**, **150 %** or **200 %**, or a step at a time with **Ctrl+=** and **Ctrl+-** (**Ctrl+0** puts it
+back to 100 %). Text, lines, markers, plots and figures all grow together, at once, as on a high-resolution
+screen; the size is remembered for the next run. A page at a larger size has less room: fold its panes away
+(F5, below) to give its plots the width.
 
 **F5** (*Present*) folds every page's side panes away: once for the controls (the plots take their room), again
-for the right-hand tabs too (the main plots the whole width), and once more for all of them back. The window
-then needs less room: about 760 px wide without the controls and 740 without either side, against 1,184, so a
-larger *Size* fits a smaller screen (its height, about 660 px, is still the plots'). The choice is remembered,
-across the restart a new *Size* takes; while it's on, *Show panes* in the top-right corner brings every pane back.
-With the controls folded away, **Alt+PgDown** and **Alt+PgUp** still step through the page's *Things to try*,
-and each step's note shows large over the top of the page, so the room can read it; a step that asks a
-prediction shows its question and choices there, to answer from the front. The × or **Esc** hides it.
+for the right-hand tabs too (the main plots the whole width), and once more for all of them back. The course
+list folds away while presenting, and *Show panes* in the run bar brings every pane back. Presenting lasts for
+the session: the app always opens with every pane. With the controls folded away, **Alt+PgDown** and
+**Alt+PgUp** still step through the page's *Things to try*.
 
-**F6** turns on a pointer, a large dot in the force color that follows the mouse, for pointing at a curve
+In the Python app, **F6** turns on a pointer, a large dot in the force color that follows the mouse, for pointing at a curve
 across the room. **F7** is ink: drag to draw on the page (circle a peak, sketch the curve you expect before
 showing it); F7 again gives the mouse back to the page with the ink left on it. **Esc** clears the ink and
 turns both off, and changing page clears the ink.

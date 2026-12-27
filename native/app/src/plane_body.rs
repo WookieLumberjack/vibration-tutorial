@@ -5,6 +5,7 @@
 //! drawn (a wire's pull, out of the plane). Rotor stability's disk, Pendulums' pendulum and
 //! Deriving the equations' bodies use it.
 
+use crate::look;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::free_body::{Arrow, FreeBody};
 
@@ -120,7 +121,7 @@ pub fn plane_free_body(
     for r in rules {
         painter.line_segment(
             [pos2(left, row_y(r)), pos2(sizes_x, row_y(r))],
-            Stroke::new(1.0, color("faint")),
+            look::stroke(1.0, color("faint")),
         );
     }
 
@@ -130,27 +131,27 @@ pub fn plane_free_body(
         let role = color(&o.role);
         let fill = Color32::from_rgba_unmultiplied(role.r(), role.g(), role.b(), 89);
         for c in &o.circles {
-            painter.circle(to_screen(c[0], c[1]), c[2] as f32 * per, fill, Stroke::new(2.0, role));
+            painter.circle(to_screen(c[0], c[1]), c[2] as f32 * per, fill, look::stroke(2.0, role));
         }
         for b in &o.boxes {
             let r = egui::Rect::from_two_pos(to_screen(b[0], b[1]), to_screen(b[2], b[3]));
-            painter.rect(r, 0.0, fill, Stroke::new(2.0, role), egui::StrokeKind::Middle);
+            painter.rect(r, 0.0, fill, look::stroke(2.0, role), egui::StrokeKind::Middle);
         }
         for l in &o.lines {
             painter.line_segment(
                 [to_screen(l[0], l[1]), to_screen(l[2], l[3])],
-                Stroke::new(1.5, color("structure")),
+                look::stroke(1.5, color("structure")),
             );
         }
         for b in &o.bars {
-            painter.line_segment([to_screen(b[0], b[1]), to_screen(b[2], b[3])], Stroke::new(7.0, role));
+            painter.line_segment([to_screen(b[0], b[1]), to_screen(b[2], b[3])], look::stroke(7.0, role));
         }
         for (x, y) in &o.pins {
             painter.circle(
                 to_screen(*x, *y),
                 0.035 * per,
                 color("background"),
-                Stroke::new(1.5, color("structure")),
+                look::stroke(1.5, color("structure")),
             );
         }
     }
@@ -163,7 +164,7 @@ pub fn plane_free_body(
         let c = color(&a.role);
         let dashed = a.name == "net";
         let force = a.unit == "N";
-        let stroke = Stroke::new(if force { 3.0 } else { 2.0 }, c);
+        let stroke = look::stroke(if force { 3.0 } else { 2.0 }, c);
         let points: Vec<Pos2> = if force {
             let length = a.value * body.scale * PLANAR_ROOM * room;
             if length <= 0.02 {

@@ -9,6 +9,7 @@
 //! face's ring dragged out or in (m outward), the corner's dragged up (m), the point mass dragged (m, in the body's
 //! axes, from where it was taken), or a drag across the body let go (the kick's impulse, in space).
 
+use crate::look;
 use std::f64::consts::PI;
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
@@ -447,7 +448,7 @@ impl BodyView {
         }
         // the faces toward the viewer, filled and lit (a convex body hides the rest)
         let edge = if body.shape == BodyShape::Cuboid {
-            Stroke::new(1.5, paint.body)
+            look::stroke(1.5, paint.body)
         } else {
             Stroke::NONE
         };
@@ -480,7 +481,7 @@ impl BodyView {
                 let k = i as f32 / 16.0;
                 painter.circle_filled(centre + spot * k, r * (1.0 - k), shade(paint.body, f64::from(k)));
             }
-            painter.circle_stroke(centre, r, Stroke::new(1.0, paint.body));
+            painter.circle_stroke(centre, r, look::stroke(1.0, paint.body));
         }
         for line in shape_lines(&body) {
             let mut run: Vec<Pos2> = Vec::new();
@@ -488,26 +489,26 @@ impl BodyView {
                 if dot(mul(&b, &n), toward) > 0.0 {
                     run.push(screen.at(&mul(&b, &p)));
                 } else if run.len() > 1 {
-                    painter.add(Shape::line(std::mem::take(&mut run), Stroke::new(2.0, paint.body)));
+                    painter.add(Shape::line(std::mem::take(&mut run), look::stroke(2.0, paint.body)));
                 } else {
                     run.clear();
                 }
             }
             if run.len() > 1 {
-                painter.add(Shape::line(run, Stroke::new(2.0, paint.body)));
+                painter.add(Shape::line(run, look::stroke(2.0, paint.body)));
             }
         }
         // ω's paths
         if [PATH_SPACE, PATH_BOTH].contains(&self.path_mode) && trail.len() > 1 {
             let pts = trail.iter().map(|d| screen.at(&scale(*d, 1.05 * reach))).collect();
-            painter.add(Shape::line(pts, Stroke::new(1.0, paint.frame[1])));
+            painter.add(Shape::line(pts, look::stroke(1.0, paint.frame[1])));
         }
         if [PATH_BODY, PATH_BOTH].contains(&self.path_mode) && on_body.len() > 1 {
             let pts = on_body
                 .iter()
                 .map(|d| screen.at(&mul(&b, &scale(*d, 1.05 * reach))))
                 .collect();
-            painter.add(Shape::line(pts, Stroke::new(1.5, paint.frame[0])));
+            painter.add(Shape::line(pts, look::stroke(1.5, paint.frame[0])));
         }
         // its own axes from the shape's center, its principal axes dashed, and the vectors
         let (_, p_axes) = body.principal();
@@ -516,7 +517,7 @@ impl BodyView {
             let end = add(c_shape, scale(e, 0.8 * reach));
             painter.line_segment(
                 [screen.at(&c_shape), screen.at(&end)],
-                Stroke::new(2.0, paint.body_axes),
+                look::stroke(2.0, paint.body_axes),
             );
             label(
                 &painter,
@@ -529,7 +530,7 @@ impl BodyView {
                 let end = scale(d, 0.95 * reach);
                 painter.extend(Shape::dashed_line(
                     &[screen.at(&[0.0; 3]), screen.at(&end)],
-                    Stroke::new(2.0, paint.strong),
+                    look::stroke(2.0, paint.strong),
                     6.0,
                     4.0,
                 ));
@@ -554,25 +555,25 @@ impl BodyView {
                 let d = scale(*v, 1.0 / n);
                 painter.line_segment(
                     [screen.at(&[0.0; 3]), screen.at(&scale(d, length * reach))],
-                    Stroke::new(2.5, color),
+                    look::stroke(2.5, color),
                 );
                 label(&painter, screen.at(&scale(d, 1.12 * length * reach)), name, color);
             }
         }
         if body.point > 0.0 && norm(&c_shape) > 1e-9 {
             let (a, z) = (screen.at(&[0.0; 3]), screen.at(&c_shape));
-            painter.extend(Shape::dashed_line(&[a, z], Stroke::new(1.5, paint.grey), 5.0, 3.0));
+            painter.extend(Shape::dashed_line(&[a, z], look::stroke(1.5, paint.grey), 5.0, 3.0));
             label(&painter, a + 0.5 * (z - a), "d", paint.grey);
         }
         if let (Some((Hold::Body, from)), Some(to)) = (self.hold, self.kick_to) {
             painter.line_segment(
                 [screen.place(from.0, from.1), screen.place(to.0, to.1)],
-                Stroke::new(2.5, paint.force),
+                look::stroke(2.5, paint.force),
             );
         }
         for (name, _) in self.grip_spots() {
             let at = self.press_point(rect, name);
-            painter.circle(at, GRIP_PX, paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(at, GRIP_PX, paint.background, look::stroke(2.0, paint.strong));
         }
         painter.circle_filled(screen.at(&[0.0; 3]), 2.5, paint.grey);
         if body.point > 0.0 {
@@ -727,7 +728,7 @@ impl FrameView {
         for line in outline(body) {
             painter.add(Shape::line(
                 line.iter().map(|p| screen.at(p)).collect(),
-                Stroke::new(1.5, paint.body),
+                look::stroke(1.5, paint.body),
             ));
         }
         let c = body.centre().map(|v| -v);
@@ -751,8 +752,8 @@ impl FrameView {
         for k in 0..3 {
             let tip = scale(column(r, k), reach);
             let at = screen.at(&tip);
-            painter.line_segment([screen.at(&[0.0; 3]), at], Stroke::new(3.0, paint.frame[k]));
-            painter.circle(at, 5.5, paint.frame[k], Stroke::new(1.5, paint.background));
+            painter.line_segment([screen.at(&[0.0; 3]), at], look::stroke(3.0, paint.frame[k]));
+            painter.circle(at, 5.5, paint.frame[k], look::stroke(1.5, paint.background));
             label(
                 &painter,
                 screen.at(&scale(tip, 1.12)),
