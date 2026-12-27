@@ -42,6 +42,7 @@ use crate::diagnostics_drawn::machine;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{dashed, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1111,7 +1112,7 @@ impl Page for DiagnosticsPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("diagnostics controls")
+        present::left("diagnostics controls")
             .resizable(true)
             .default_size(255.0)
             .size_range(220.0..=380.0)
@@ -1120,7 +1121,7 @@ impl Page for DiagnosticsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("diagnostics tabs")
+        present::right("diagnostics tabs")
             .resizable(true)
             .default_size(460.0)
             .size_range(320.0..=680.0)

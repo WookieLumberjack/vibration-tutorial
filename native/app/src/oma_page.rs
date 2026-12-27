@@ -47,6 +47,7 @@ use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{SteadyRange, dashed, dots, line, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1439,7 +1440,7 @@ impl Page for OmaPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("oma controls")
+        present::left("oma controls")
             .resizable(true)
             .default_size(300.0)
             .size_range(230.0..=400.0)
@@ -1448,7 +1449,7 @@ impl Page for OmaPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("oma tabs")
+        present::right("oma tabs")
             .resizable(true)
             .default_size(470.0)
             .size_range(340.0..=680.0)

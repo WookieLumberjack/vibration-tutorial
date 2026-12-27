@@ -40,6 +40,7 @@ use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, dots, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
 use crate::torsional_drawn::{TrainDid, TrainDrawn, TrainPaint};
@@ -1207,7 +1208,7 @@ impl Page for TorsionalPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("torsional controls")
+        present::left("torsional controls")
             .resizable(true)
             .default_size(300.0)
             .size_range(230.0..=400.0)
@@ -1216,7 +1217,7 @@ impl Page for TorsionalPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("torsional tabs")
+        present::right("torsional tabs")
             .resizable(true)
             .default_size(470.0)
             .size_range(320.0..=640.0)

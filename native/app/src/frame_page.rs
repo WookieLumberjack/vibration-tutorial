@@ -41,6 +41,7 @@ use crate::data::ThemeData;
 use crate::look::{TEXT_PX, color};
 use crate::page::Page;
 use crate::plots::{self, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::{SPEEDS, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
@@ -2583,7 +2584,7 @@ impl Page for FramePage {
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = Self::paint(theme);
         self.keys(ui);
-        egui::Panel::left("frame controls")
+        present::left("frame controls")
             .resizable(true)
             .default_size(300.0)
             .size_range(230.0..=400.0)
@@ -2592,7 +2593,7 @@ impl Page for FramePage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("frame tabs")
+        present::right("frame tabs")
             .resizable(true)
             .default_size(460.0)
             .size_range(320.0..=700.0)

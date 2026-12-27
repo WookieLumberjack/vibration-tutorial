@@ -93,8 +93,8 @@ KEYS = (
     ("H / Shift+H", "hold the curves on the plots showing, in gray, to compare a change against / clear them"),
     (
         "F5",
-        "Present: the controls folded away, then the right-hand tabs too (the plots the whole width), then back"
-        " (the Python app)",
+        "Present: the controls folded away, then the right-hand tabs too (the plots the whole width), then back;"
+        " Show panes brings them all back",
     ),
     (
         "F6 / F7",
@@ -118,6 +118,10 @@ KEYS = (
     (
         "Ctrl+= or Ctrl++ / Ctrl+- / Ctrl+0 / Ctrl+wheel",
         "larger, smaller or the usual text in the notes (the Python app)",
+    ),
+    (
+        "Ctrl+= / Ctrl+- / Ctrl+0",
+        "the whole app larger, smaller or at its usual size (Size) (the egui app)",
     ),
     ("Ctrl+Z / Ctrl+Shift+Z", "undo and redo, in the Frame and Rotor builders"),
 )

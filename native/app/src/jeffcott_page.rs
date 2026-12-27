@@ -36,6 +36,7 @@ use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, dashed, line, still};
+use crate::present;
 use crate::rich;
 use crate::rotor_drawn::{BEARING_A, BEARING_B, DISK, RotorDid, RotorPaint, RotorView, SHAFT};
 use crate::trials::{Ask, Run, TrialBox};
@@ -1233,7 +1234,7 @@ impl Page for JeffcottPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("jeffcott controls")
+        present::left("jeffcott controls")
             .resizable(true)
             .default_size(255.0)
             .size_range(220.0..=380.0)
@@ -1242,7 +1243,7 @@ impl Page for JeffcottPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("jeffcott tabs")
+        present::right("jeffcott tabs")
             .resizable(true)
             .default_size(420.0)
             .size_range(320.0..=640.0)

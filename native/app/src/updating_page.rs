@@ -49,6 +49,7 @@ use crate::look::color;
 use crate::matrix_plot::{Matrix, matrix_plot};
 use crate::page::Page;
 use crate::plots::{SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -1333,7 +1334,7 @@ impl Page for UpdatingPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("updating controls")
+        present::left("updating controls")
             .resizable(true)
             .default_size(350.0)
             .size_range(230.0..=400.0)
@@ -1342,7 +1343,7 @@ impl Page for UpdatingPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("updating tabs")
+        present::right("updating tabs")
             .resizable(true)
             .default_size(430.0)
             .size_range(340.0..=680.0)

@@ -24,6 +24,9 @@
 //!   redirect page) and those links stay hidden. Without the notes, Notes says how to export them.
 //! - A page's first show (ever) puts up a strip over it (`first_visit`): what it builds on, its first goal with
 //!   Try it, F1 for the notes; it goes when closed, or when the reader moves on.
+//! - F5 presents (`present`): the pages' side panes folded away level by level, the course list with them, and
+//!   *Show panes* in the run bar; Size (`size_box`) is egui's zoom factor, which Ctrl+= / − / 0 step too, kept in
+//!   the settings.
 //! - P (`pluck_key`) pulls the page's body out while it's down and lets go when it comes up, as the body's drag
 //!   grip does (`Page::can_pluck`); on a page with nothing to pluck it says what moves it. A page at rest ends the
 //!   run bar on a muted note of how to set it going (`run_bar_note`).
@@ -52,6 +55,7 @@ use crate::notes_server::{Go, NotesServer};
 use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
+use crate::present;
 use crate::settings::{Saved, Settings};
 use crate::timing::{self, Ask, Scenario, Scenarios};
 
@@ -62,6 +66,25 @@ const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it o
 
 /// How long a plot's "Saved …" note shows in the run bar (s).
 const SAVED_SECONDS: f64 = 8.0;
+
+/// What was last kept, to tell when to save: the theme, the counts of pages seen, problems solved, trials tried,
+/// groups recapped and review rounds, whether the course's end has shown, and the Size in percent.
+type Kept = (usize, usize, usize, usize, usize, usize, bool, u32);
+
+/// The Size box's sizes, the Python's (`display_size.SIZES`).
+const SIZES: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
+/// A kept Size outside these is ignored (egui's own zoom keys stop at 0.2 and 5).
+const MIN_PERCENT: u32 = 50;
+const MAX_PERCENT: u32 = 300;
+
+const SIZE_TIP: &str = "Everything larger, for a projector or a screen across the room: text, lines, plots and \
+                        figures alike (Ctrl+= and Ctrl+- step it, Ctrl+0 puts it back). Presenting (F5) folds the \
+                        side panes away to give a larger size the room.";
+
+/// A size as a whole percentage.
+fn size_percent(size: f32) -> u32 {
+    (size * 100.0).round() as u32
+}
 
 /// How long P's note shows, on a page it doesn't pluck (s).
 const NOTE_SECONDS: f64 = 4.0;
@@ -83,8 +106,12 @@ pub struct Shell {
     applied: Option<usize>,
     keys: Vec<KeyInfo>,
     show_keys: bool,
-    /// Whether the course list shows down the left.
+    /// Whether the course list shows down the left (folded while presenting, whatever this says).
     show_list: bool,
+    /// The Size: egui's zoom factor, kept between runs (Ctrl+= / − / 0 change it too).
+    size: f32,
+    /// Whether `size` has been set on egui's context (the first frame does it).
+    size_applied: bool,
     practice: PracticeWindow,
     notes: Option<PathBuf>,
     /// The notes served to the browser, once `serve_notes` has started it.
@@ -111,7 +138,7 @@ pub struct Shell {
     /// What was last kept: the theme, how many pages seen, problems solved, trials tried, groups recapped and
     /// review rounds finished (each but the theme only grows), and whether the course's end has shown; None before
     /// the first frame.
-    kept: Option<(usize, usize, usize, usize, usize, usize, bool)>,
+    kept: Option<Kept>,
     /// The groups whose recap has shown, by name.
     recapped: BTreeSet<String>,
     /// The group whose recap strip shows, until it's closed or its review starts.
@@ -168,6 +195,8 @@ impl Shell {
             keys: data::keys(cfg!(target_os = "macos")),
             show_keys: false,
             show_list: true,
+            size: 1.0,
+            size_applied: false,
             practice,
             notes,
             served: None,
@@ -386,6 +415,9 @@ impl Shell {
         }
         self.recapped.extend(saved.recapped.iter().cloned());
         self.finished = saved.finished;
+        if let Some(percent) = saved.size.filter(|p| (MIN_PERCENT..=MAX_PERCENT).contains(p)) {
+            self.size = percent as f32 / 100.0;
+        }
         for (group, &rounds) in &saved.reviewed {
             self.practice.mark_reviewed(group, rounds);
         }
@@ -408,7 +440,7 @@ impl Shell {
         self.seen.contains(attr)
     }
 
-    fn keeping(&self) -> Option<(usize, usize, usize, usize, usize, usize, bool)> {
+    fn keeping(&self) -> Option<Kept> {
         let tried = self.tried.iter().map(BTreeSet::len).sum();
         let reviewed = self.practice.reviewed().values().sum();
         Some((
@@ -419,6 +451,7 @@ impl Shell {
             self.recapped.len(),
             reviewed,
             self.finished,
+            size_percent(self.size),
         ))
     }
 
@@ -507,6 +540,7 @@ impl Shell {
             recapped: self.recapped.clone(),
             reviewed: self.practice.reviewed().clone(),
             finished: self.finished,
+            size: Some(size_percent(self.size)).filter(|&p| p != 100),
         });
     }
 
@@ -835,7 +869,7 @@ impl Shell {
         let ctrl_shift = Modifiers::COMMAND | Modifiers::SHIFT;
         let (mut step, mut group_step, mut group) = (0i32, 0i32, None);
         let (mut notes, mut run, mut defaults, mut practice) = (false, false, false, false);
-        let (mut hold, mut unhold, mut trial) = (false, false, 0);
+        let (mut hold, mut unhold, mut trial, mut present) = (false, false, 0, false);
         ctx.input_mut(|i| {
             if i.consume_key(ctrl_shift, Key::PageDown) {
                 group_step = 1;
@@ -865,6 +899,7 @@ impl Shell {
             notes = i.consume_key(Modifiers::NONE, Key::F1);
             practice = i.consume_key(Modifiers::COMMAND, Key::F2);
             defaults = i.consume_key(Modifiers::COMMAND, Key::R);
+            present = i.consume_key(Modifiers::NONE, Key::F5);
         });
         // Space is a text box's while it has the focus.
         if !ctx.egui_wants_keyboard_input() {
@@ -908,6 +943,9 @@ impl Shell {
         }
         if practice {
             self.toggle_practice();
+        }
+        if present {
+            present::set_level(ctx, present::next(present::level(ctx)));
         }
     }
 
@@ -975,6 +1013,15 @@ impl Shell {
                 "Show the course list"
             };
             ui.toggle_value(&mut self.show_list, "Pages").on_hover_text(hint);
+            let level = present::level(ui.ctx());
+            if level != 0
+                && ui
+                    .button("Show panes")
+                    .on_hover_text(format!("{} Now: {}.", present::TIP, present::LEVELS[level]))
+                    .clicked()
+            {
+                present::set_level(ui.ctx(), 0);
+            }
             ui.separator();
             let n = self.order.len();
             if ui
@@ -992,7 +1039,7 @@ impl Shell {
             {
                 self.go(self.current + 1);
             }
-            if !self.show_list {
+            if !self.list_showing(ui.ctx()) {
                 let group = self.group_label(self.group_of[self.current]);
                 ui.label(format!("{group}: {}", self.order[self.current].title));
             }
@@ -1055,6 +1102,7 @@ impl Shell {
                 })
                 .response
                 .labelled_by(label.id);
+            self.size_box(ui);
             ui.toggle_value(&mut self.show_keys, "Keys");
             let notes = self.notes_url().is_some();
             let hint = if notes {
@@ -1134,6 +1182,45 @@ impl Shell {
         });
     }
 
+    /// Whether the course list shows: as Pages says, but folded while presenting.
+    fn list_showing(&self, ctx: &egui::Context) -> bool {
+        self.show_list && present::level(ctx) == 0
+    }
+
+    /// The Size, as egui's zoom factor.
+    pub fn size(&self) -> f32 {
+        self.size
+    }
+
+    /// Size: the whole app larger or smaller, text, lines and plots alike (egui's zoom factor), as the Python's Size
+    /// box scales its window; Ctrl+= / − / 0 step it too. Kept between runs.
+    fn size_box(&mut self, ui: &mut egui::Ui) {
+        let label = ui.label("Size");
+        let mut picked = None;
+        egui::ComboBox::from_id_salt("size")
+            .selected_text(format!("{} %", size_percent(self.size)))
+            .show_ui(ui, |ui| {
+                for s in SIZES {
+                    if ui
+                        .selectable_label(
+                            size_percent(self.size) == size_percent(s),
+                            format!("{} %", size_percent(s)),
+                        )
+                        .clicked()
+                    {
+                        picked = Some(s);
+                    }
+                }
+            })
+            .response
+            .labelled_by(label.id)
+            .on_hover_text(SIZE_TIP);
+        if let Some(s) = picked {
+            self.size = s;
+            ui.ctx().set_zoom_factor(s);
+        }
+    }
+
     fn keys_window(&mut self, ctx: &egui::Context) {
         let mut open = self.show_keys;
         egui::Window::new("Keys").open(&mut open).show(ctx, |ui| {
@@ -1161,7 +1248,14 @@ impl eframe::App for Shell {
             look::apply(&ctx, &self.themes[self.theme]);
             self.applied = Some(self.theme);
         }
+        if self.size_applied {
+            self.size = ctx.zoom_factor(); // as Ctrl+= / − / 0 left it
+        } else {
+            ctx.set_zoom_factor(self.size);
+            self.size_applied = true;
+        }
         let theme = &self.themes[self.theme];
+        look::set_scales(theme); // each frame: a test's or a timing run's theme set straight on the shell too
         let grey = theme.role("grey").and_then(look::color).unwrap_or(egui::Color32::GRAY);
         plots::frame_start(grey);
         self.keys_pressed(&ctx);
@@ -1186,7 +1280,7 @@ impl eframe::App for Shell {
         if self.ending {
             egui::Panel::top("course end").show(ui, |ui| self.course_end(ui));
         }
-        if self.show_list {
+        if self.list_showing(&ctx) {
             egui::Panel::left("course")
                 .resizable(false)
                 .exact_size(230.0)

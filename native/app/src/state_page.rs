@@ -40,6 +40,7 @@ use crate::bases_page::{BasesPage, theme_paint};
 use crate::data::ThemeData;
 use crate::page::Page;
 use crate::plots::{self, line, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::{SPEEDS, speed_text};
 use crate::trials::{Run, TrialBox};
@@ -1313,7 +1314,7 @@ impl Page for StatePage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = theme_paint(theme);
-        egui::Panel::left("state controls")
+        present::left("state controls")
             .resizable(true)
             .default_size(270.0)
             .size_range(230.0..=380.0)
@@ -1322,7 +1323,7 @@ impl Page for StatePage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("state tabs")
+        present::right("state tabs")
             .resizable(true)
             .default_size(460.0)
             .size_range(320.0..=640.0)

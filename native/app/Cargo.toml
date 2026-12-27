@@ -14,8 +14,9 @@ name = "vib-tutorial-egui"
 path = "src/main.rs"
 
 [dependencies]
-# glow (OpenGL) rather than wgpu: a smaller build, and it runs under Xvfb (the spike's choice).
-eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow", "x11", "wayland"] }
+# wgpu, not glow (#950 A1): Direct3D 12 on Windows (WARP where there's no GPU), Metal on macOS, Vulkan or
+# Mesa's OpenGL on Linux, so a machine without OpenGL 2 still gets a window.
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "x11", "wayland"] }
 dunce = "1.0.5"
 egui_plot = "0.39"
 image = { version = "0.25", default-features = false, features = ["png"] } # a plot saved as PNG

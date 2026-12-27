@@ -18,6 +18,7 @@
 //! water near the far wall pulled up or down, and the grips: the cylinder's handle (its density), the spring and the
 //! damper (drag up: more), the structure's (its mass). What a drag means is the page's.
 
+use crate::look;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::added_mass::{Body, flow};
 use vib_models::live_fluid::{Hold, Kind, MODES, Params, surface};
@@ -527,14 +528,14 @@ impl FluidView {
         let px = |d: f64| (s * d) as f32;
         let p = &self.params;
         let water = paint.water.gamma_multiply(45.0 / 255.0);
-        let structure = Stroke::new(2.0, paint.structure);
+        let structure = look::stroke(2.0, paint.structure);
         let font = FontId::proportional(crate::look::TEXT_PX);
         let text = |at: (f64, f64), align: Align2, t: &str, c: Color32| {
             crate::shown::record("label", t);
             painter.text(to(at), align, t, font.clone(), c);
         };
         let wall = |bottom: f64, top: f64| {
-            line(&[(0.0, bottom), (0.0, top)], Stroke::new(4.0, paint.structure));
+            line(&[(0.0, bottom), (0.0, top)], look::stroke(4.0, paint.structure));
             for i in 0..7 {
                 let yy = bottom + 0.05 + (top - bottom - 0.05) * i as f64 / 6.0;
                 line(&[(0.0, yy), (-0.1, yy - 0.1)], structure);
@@ -578,7 +579,7 @@ impl FluidView {
                         }
                     }
                     painter.add(Shape::mesh(mesh));
-                    let stroke = Stroke::new(1.0, paint.strong.gamma_multiply(fade));
+                    let stroke = look::stroke(1.0, paint.strong.gamma_multiply(fade));
                     for [a, b] in &self.streamlines {
                         painter.line_segment([to((x + a.0, a.1)), to((x + b.0, b.1))], stroke);
                     }
@@ -587,9 +588,9 @@ impl FluidView {
                 let left = x - RC;
                 springs(left, 0.0, REST_X - RC);
                 if walled {
-                    painter.circle_stroke(to((REST_X, 0.0)), px(ro), Stroke::new(4.0, paint.structure));
+                    painter.circle_stroke(to((REST_X, 0.0)), px(ro), look::stroke(4.0, paint.structure));
                 }
-                painter.circle(to((x, 0.0)), px(RC), paint.fill, Stroke::new(1.5, paint.structure));
+                painter.circle(to((x, 0.0)), px(RC), paint.fill, look::stroke(1.5, paint.structure));
                 text((x, -0.64), Align2::CENTER_TOP, &self.labels.body, paint.muted);
                 text(
                     (0.45 * left, SPRING_Y + 0.15),
@@ -659,7 +660,7 @@ impl FluidView {
                 painter.add(Shape::mesh(mesh));
                 painter.extend(Shape::dashed_line(
                     &[to((x0, floor + d)), to((x0 + width, floor + d))],
-                    Stroke::new(1.0, paint.grey),
+                    look::stroke(1.0, paint.grey),
                     5.0,
                     3.0,
                 ));
@@ -669,15 +670,15 @@ impl FluidView {
                         Rect::from_two_pos(to((bx + off, by)), to((bx + off + bw, by + bh))),
                         0.0,
                         paint.fill,
-                        Stroke::new(1.5, paint.structure),
+                        look::stroke(1.5, paint.structure),
                         egui::StrokeKind::Middle,
                     );
                 }
-                line(&pts, Stroke::new(3.0, paint.water));
+                line(&pts, look::stroke(3.0, paint.water));
                 let top = floor + d + FREEBOARD;
                 line(
                     &[(x0, top), (x0, floor), (x0 + width, floor), (x0 + width, top)],
-                    Stroke::new(3.0, paint.structure),
+                    look::stroke(3.0, paint.structure),
                 );
                 if on {
                     let (bx, by, bw, bh) = BLOCK;
@@ -708,9 +709,9 @@ impl FluidView {
             }
         }
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), px(GRIP_R), paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(to(spot), px(GRIP_R), paint.background, look::stroke(2.0, paint.strong));
         }
-        line(&[(0.0, SCALE_Y), (SWING, SCALE_Y)], Stroke::new(2.0, paint.grey));
+        line(&[(0.0, SCALE_Y), (SWING, SCALE_Y)], look::stroke(2.0, paint.grey));
         let body = format!("= {}", length(SWING / self.gain));
         let surf = format!("= {} of the surface", length(SWING / self.surface_gain));
         let scale = match p.body {

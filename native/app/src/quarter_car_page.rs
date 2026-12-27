@@ -44,6 +44,7 @@ use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::plane_free_body;
 use crate::plots::{self, SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
@@ -991,7 +992,7 @@ impl Page for QuarterCarPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("car controls")
+        present::left("car controls")
             .resizable(true)
             .default_size(280.0)
             .size_range(230.0..=400.0)
@@ -1000,7 +1001,7 @@ impl Page for QuarterCarPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("car tabs")
+        present::right("car tabs")
             .resizable(true)
             .default_size(560.0)
             .size_range(340.0..=700.0)

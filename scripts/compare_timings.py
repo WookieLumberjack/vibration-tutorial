@@ -16,7 +16,7 @@ times shows "—" on the egui side. The egui app's start-up is timed too, cold t
 app's with `--python-app`.
 
 The two apps' work and paint aren't the same measure: the Python's paint is Qt's repaint (raster, on the CPU),
-the egui app's its tessellation and OpenGL calls, its GPU time in neither. The frame rate, the late frames and the
+the egui app's its tessellation and wgpu calls, its GPU time in neither. The frame rate, the late frames and the
 simulation's speed are alike in both. Leave the windows alone while they run.
 """
 
@@ -115,7 +115,7 @@ def main() -> int:
         "egui: " + (egui.splitlines()[2] if len(egui.splitlines()) > 2 else ""),
         "",
         "Work and paint: median / 95th percentile per frame (ms); late: frames over 25 ms after the last. The paint"
-        " isn't the same measure in both (Qt's raster repaint; egui's tessellation and OpenGL calls); the frame"
+        " isn't the same measure in both (Qt's raster repaint; egui's tessellation and wgpu calls); the frame"
         " rate, late frames and sim speed are. Each app's own report, with its step and draw split, is beside this"
         " one.",
         "",

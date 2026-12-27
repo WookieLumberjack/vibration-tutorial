@@ -45,6 +45,9 @@ pub struct Saved {
     /// Whether the course's end has shown (once, when every page is done).
     #[serde(default)]
     pub finished: bool,
+    /// The Size in percent (egui's zoom factor × 100), if not 100.
+    #[serde(default)]
+    pub size: Option<u32>,
 }
 
 /// The settings and where they're kept (nowhere, for `none`).

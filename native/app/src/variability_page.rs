@@ -46,6 +46,7 @@ use crate::drawn::free_body_named;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, SteadyRange, dashed, dots, line, named, scrub_diamond, still};
+use crate::present;
 use crate::rich;
 use crate::ring_drawn::{RingDid, RingPaint, RingView};
 use crate::trials::{Ask, Run, TrialBox};
@@ -1227,7 +1228,7 @@ impl Page for VariabilityPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = self.paint(theme);
-        egui::Panel::left("variability controls")
+        present::left("variability controls")
             .resizable(true)
             .default_size(290.0)
             .size_range(230.0..=400.0)
@@ -1236,7 +1237,7 @@ impl Page for VariabilityPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("variability tabs")
+        present::right("variability tabs")
             .resizable(true)
             .default_size(560.0)
             .size_range(340.0..=700.0)

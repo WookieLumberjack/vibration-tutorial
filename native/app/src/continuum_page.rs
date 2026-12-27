@@ -35,6 +35,7 @@ use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, still};
+use crate::present;
 use crate::rich;
 use crate::sdof_page::{SPEEDS, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
@@ -1834,7 +1835,7 @@ impl Page for ContinuumPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         let paint = Self::paint(theme);
-        egui::Panel::left("continuum controls")
+        present::left("continuum controls")
             .resizable(true)
             .default_size(300.0)
             .size_range(230.0..=400.0)
@@ -1843,7 +1844,7 @@ impl Page for ContinuumPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui));
             });
-        egui::Panel::right("continuum tabs")
+        present::right("continuum tabs")
             .resizable(true)
             .default_size(440.0)
             .size_range(320.0..=640.0)

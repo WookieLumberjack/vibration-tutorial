@@ -20,6 +20,7 @@
 //! the body (its mass: drag up or right), on the spring and the damper (drag up: more), on the belt's or the flow's
 //! arrow (faster: drag right). What a drag means is the page's.
 
+use crate::look;
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
 use vib_models::grips::body_size;
 use vib_models::live_self::{Body, Params, defaults};
@@ -465,7 +466,7 @@ impl SelfView {
         };
         let px = |d: f64| (s * d) as f32;
         let p = &self.params;
-        let structure = Stroke::new(2.0, paint.structure);
+        let structure = look::stroke(2.0, paint.structure);
         let font = FontId::proportional(crate::look::TEXT_PX);
         let text = |at: (f64, f64), align: Align2, t: &str, c: Color32| {
             crate::shown::record("label", t);
@@ -482,7 +483,7 @@ impl SelfView {
         } else {
             FLOW_ROWS.iter().map(|y| (FLOW_LEFT, *y)).collect()
         };
-        let arrow = Stroke::new(2.0, paint.faint);
+        let arrow = look::stroke(2.0, paint.faint);
         for (x, y) in &rows {
             line(&[(*x, *y), (x + n, *y)], arrow);
             line(&[(x + n, *y), (x + n - 0.08, y + 0.05)], arrow);
@@ -497,7 +498,7 @@ impl SelfView {
             );
             // the wall
             let (bottom, top) = (BELT_TOP - 0.02, BELT_TOP + 0.75);
-            line(&[(0.0, bottom), (0.0, top)], Stroke::new(4.0, paint.structure));
+            line(&[(0.0, bottom), (0.0, top)], look::stroke(4.0, paint.structure));
             for i in 0..8 {
                 let yy = bottom + 0.05 + (top - bottom - 0.05) * i as f64 / 7.0;
                 line(&[(0.0, yy), (-0.1, yy - 0.1)], structure);
@@ -514,7 +515,7 @@ impl SelfView {
             let pace = 0.6 * p.speed / (p.speed + defaults(Body::Belt).speed);
             let shift = (pace * t).rem_euclid(MARK_GAP);
             let low = BELT_TOP - BELT_THICK;
-            let marks = Stroke::new(2.0, paint.grey);
+            let marks = look::stroke(2.0, paint.grey);
             let mut x = BELT_LEFT + shift;
             while x < BELT_RIGHT {
                 line(
@@ -536,7 +537,7 @@ impl SelfView {
             dashed(
                 (REST_X, BELT_TOP + sd + 0.04),
                 (REST_X, BELT_TOP + sd + 0.12),
-                Stroke::new(1.0, paint.grey),
+                look::stroke(1.0, paint.grey),
             );
             line(&spring(0.0, left, mid + 0.09), structure);
             for piece in damper(0.0, left, mid - 0.09, rest_left) {
@@ -546,7 +547,7 @@ impl SelfView {
                 Rect::from_two_pos(to((left, BELT_TOP)), to((left + sd, BELT_TOP + sd))),
                 0.0,
                 paint.fill,
-                Stroke::new(1.5, paint.structure),
+                look::stroke(1.5, paint.structure),
                 egui::StrokeKind::Middle,
             );
             text(
@@ -579,7 +580,7 @@ impl SelfView {
             );
             // the ground
             let (x0, x1) = (BODY_X - 0.42, BODY_X + 0.42);
-            line(&[(x0, GROUND), (x1, GROUND)], Stroke::new(4.0, paint.structure));
+            line(&[(x0, GROUND), (x1, GROUND)], look::stroke(4.0, paint.structure));
             for i in 0..9 {
                 let xx = x0 + 0.05 + (x1 - x0 - 0.05) * i as f64 / 8.0;
                 line(&[(xx, GROUND), (xx - 0.1, GROUND - 0.1)], structure);
@@ -587,7 +588,7 @@ impl SelfView {
             dashed(
                 (BODY_X + 0.5, BODY_Y),
                 (BODY_X + 0.62, BODY_Y),
-                Stroke::new(1.0, paint.grey),
+                look::stroke(1.0, paint.grey),
             );
             let y = BODY_Y + off;
             // the cylinder's wake, carried downstream
@@ -608,7 +609,7 @@ impl SelfView {
                     })
                     .filter(|(wx, _)| *wx <= VIEW.0 + VIEW.2)
                     .collect();
-                line(&pts, Stroke::new(2.0, paint.faint));
+                line(&pts, look::stroke(2.0, paint.faint));
             }
             let bottom = if p.body == Body::Wing { y } else { y - SECTION / 2.0 };
             line(&swap(spring(GROUND, bottom, BODY_X - SPREAD)), structure);
@@ -636,12 +637,12 @@ impl SelfView {
                 painter.add(Shape::mesh(mesh));
                 let mut closed = shape.clone();
                 closed.push(shape[0]);
-                painter.add(Shape::line(closed, Stroke::new(1.5, paint.structure)));
+                painter.add(Shape::line(closed, look::stroke(1.5, paint.structure)));
             } else {
                 painter.add(Shape::convex_polygon(
                     shape,
                     paint.fill,
-                    Stroke::new(1.5, paint.structure),
+                    look::stroke(1.5, paint.structure),
                 ));
             }
             if p.body != Body::Wing {
@@ -659,17 +660,17 @@ impl SelfView {
                     to((BODY_X, y)),
                     px(0.035),
                     paint.background,
-                    Stroke::new(1.0, paint.structure),
+                    look::stroke(1.0, paint.structure),
                 );
                 let gx = p.x_cg * SEMICHORD;
                 let c = (BODY_X + gx * self.pitch.cos(), y - gx * self.pitch.sin());
-                painter.circle_stroke(to(c), px(0.045), Stroke::new(2.0, paint.strong));
+                painter.circle_stroke(to(c), px(0.045), look::stroke(2.0, paint.strong));
             }
         }
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), px(GRIP_R), paint.background, Stroke::new(2.0, paint.strong));
+            painter.circle(to(spot), px(GRIP_R), paint.background, look::stroke(2.0, paint.strong));
         }
-        line(&[(0.0, SCALE_Y), (SWING, SCALE_Y)], Stroke::new(2.0, paint.grey));
+        line(&[(0.0, SCALE_Y), (SWING, SCALE_Y)], look::stroke(2.0, paint.grey));
         let scale = format!("= {}", length(SWING / self.gain));
         text((SWING + 0.05, SCALE_Y), Align2::LEFT_CENTER, &scale, paint.muted);
     }

@@ -9,6 +9,7 @@
 //! growing slowly). Press the disk and drag to push it; press a bearing or the shaft to pick it; drag elsewhere to
 //! turn the view, double-click to put it back.
 
+use crate::look;
 use std::f64::consts::PI;
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Sense, Shape, Stroke, pos2, vec2};
@@ -234,7 +235,7 @@ impl RotorView {
         };
 
         // what doesn't move: the plate, the walls, the axis, the triad and the bearings' letters
-        let thin = Stroke::new(1.0, paint.faint);
+        let thin = look::stroke(1.0, paint.faint);
         polyline(
             &[
                 [-w, -h, -half],
@@ -271,7 +272,7 @@ impl RotorView {
             ("y", [0.0, 0.45, 0.0]),
             ("z", [0.0, 0.0, -0.45]),
         ] {
-            polyline(&[o, add(o, e)], Stroke::new(1.0, paint.muted));
+            polyline(&[o, add(o, e)], look::stroke(1.0, paint.muted));
             crate::shown::record("label", label);
             painter.text(
                 to_screen(add(o, mul(e, 1.3))),
@@ -323,7 +324,7 @@ impl RotorView {
             .collect();
 
         // the supports: a spring and a damper below and to the side wall, or an oil film's housing on a pedestal
-        let structure = Stroke::new(1.0, paint.structure);
+        let structure = look::stroke(1.0, paint.structure);
         for (station, bearing) in [(0, &s.bearing_a), (3, &s.bearing_b)] {
             let j = here[station];
             if bearing.film.is_some() {
@@ -349,7 +350,7 @@ impl RotorView {
                 continue;
             }
             let pts: Vec<P3> = trail.iter().map(|(x, y)| [x * g, y * g, here[i][2]]).collect();
-            polyline(&pts, Stroke::new(1.0, paint.mass[i]));
+            polyline(&pts, look::stroke(1.0, paint.mass[i]));
         }
 
         // the shaft's center line
@@ -363,7 +364,7 @@ impl RotorView {
             .zip(&z)
             .map(|((x, y), z)| [x * g, y * g, zd(*z)])
             .collect();
-        polyline(&line, Stroke::new(3.0, paint.structure));
+        polyline(&line, look::stroke(3.0, paint.structure));
 
         // the disk: a circle square to its own (magnified) axis
         let k = g * metres;
@@ -377,23 +378,23 @@ impl RotorView {
             .collect();
         let fill = Color32::from_rgba_unmultiplied(paint.mass[1].r(), paint.mass[1].g(), paint.mass[1].b(), 150);
         painter.add(Shape::convex_polygon(rim.clone(), fill, Stroke::NONE));
-        painter.add(Shape::closed_line(rim, Stroke::new(2.0, paint.mass[1])));
+        painter.add(Shape::closed_line(rim, look::stroke(2.0, paint.mass[1])));
         let phase = body.phase;
         let net = s.mass_unbalance();
         if net.norm() > 0.0 && self.show_heavy {
             let spot = on_disc(phase + net.im.atan2(net.re), 0.8);
-            polyline(&[c, spot], Stroke::new(2.0, paint.force));
-            painter.circle(to_screen(spot), 4.5, paint.force, Stroke::new(1.0, paint.background));
+            polyline(&[c, spot], look::stroke(2.0, paint.force));
+            painter.circle(to_screen(spot), 4.5, paint.force, look::stroke(1.0, paint.background));
         }
         polyline(
             &[on_disc(phase, 0.88), on_disc(phase, 1.12)],
-            Stroke::new(2.0, paint.strong),
+            look::stroke(2.0, paint.strong),
         );
         if s.asymmetry != 0.0 {
             let angle = phase + s.asymmetry_angle;
             painter.extend(Shape::dashed_line(
                 &[to_screen(on_disc(angle, 0.75)), to_screen(on_disc(angle + PI, 0.75))],
-                Stroke::new(1.5, paint.strong),
+                look::stroke(1.5, paint.strong),
                 5.0,
                 3.0,
             ));
@@ -402,7 +403,7 @@ impl RotorView {
             if i == 2 && !midspan_shown {
                 continue;
             }
-            painter.circle(to_screen(*p), 4.0, paint.mass[i], Stroke::new(1.0, paint.background));
+            painter.circle(to_screen(*p), 4.0, paint.mass[i], look::stroke(1.0, paint.background));
         }
 
         // handling: the disk pushed, a part picked, or the view turned

@@ -7,6 +7,7 @@
 //! Working on it: the page (`builder_page.rs`) passes the rotor, the motion and the selection in; the side view is
 //! drawn on an egui_plot (data coordinates, meters), the 3D view on a painter. `tests/builder_page.rs` presses them.
 
+use crate::look;
 use std::f64::consts::TAU;
 
 use eframe::egui::{self, Color32, Pos2, Sense, Stroke, pos2, vec2};
@@ -552,14 +553,14 @@ pub fn whirl_view(
     for l in &w.axis {
         let pts: Vec<Pos2> = l.iter().map(|p| at(*p)).collect();
         if pts.len() > 1 {
-            painter.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, grey), 8.0, 4.0));
+            painter.extend(egui::Shape::dashed_line(&pts, look::stroke(1.0, grey), 8.0, 4.0));
         }
     }
-    draw(&w.supports, Stroke::new(1.5, paint("structure")));
-    draw(&w.orbits, Stroke::new(1.0, grey));
-    draw(std::slice::from_ref(&w.line), Stroke::new(3.0, paint("strong")));
-    draw(&w.discs, Stroke::new(2.0, paint("mass.0")));
-    draw(&w.pedestals, Stroke::new(2.0, paint("mass.2")));
+    draw(&w.supports, look::stroke(1.5, paint("structure")));
+    draw(&w.orbits, look::stroke(1.0, grey));
+    draw(std::slice::from_ref(&w.line), look::stroke(3.0, paint("strong")));
+    draw(&w.discs, look::stroke(2.0, paint("mass.0")));
+    draw(&w.pedestals, look::stroke(2.0, paint("mass.2")));
     for d in &w.dots {
         painter.circle_filled(at(*d), 2.5, paint("strong"));
     }

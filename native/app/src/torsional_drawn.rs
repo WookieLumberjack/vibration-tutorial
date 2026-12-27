@@ -9,7 +9,8 @@
 //! disk up or down twists it (the drag's height in the drawing's units: the page makes it a torque), and letting go
 //! lets it ring.
 
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, Stroke, pos2, vec2};
+use crate::look;
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Shape, pos2, vec2};
 use vib_models::text::number;
 use vib_models::torsional::{DriveTrain, Link};
 use vib_models::torsional_views::{Drawing, layout};
@@ -202,7 +203,7 @@ impl TrainDrawn {
             let width = (1.5 + 5.0 * link.share) as f32;
             painter.line_segment(
                 [to((link.x0, link.y0)), to((link.x1, link.y1))],
-                Stroke::new(width, color),
+                look::stroke(width, color),
             );
         }
         for (i, s) in d.disks.iter().enumerate() {
@@ -215,7 +216,7 @@ impl TrainDrawn {
                 ),
                 0.0,
                 Color32::from_rgba_unmultiplied(fill.r(), fill.g(), fill.b(), 110),
-                Stroke::new(
+                look::stroke(
                     if picked { 3.0 } else { 1.0 },
                     if picked { paint.strong } else { paint.structure },
                 ),
@@ -227,7 +228,7 @@ impl TrainDrawn {
             .iter()
             .map(|s| to((s.x + DISK_WIDTH / 2.0, s.y + 0.85 * s.radius * s.mark.sin())))
             .collect();
-        painter.extend(Shape::dashed_line(&marks, Stroke::new(1.0, paint.strong), 5.0, 3.0));
+        painter.extend(Shape::dashed_line(&marks, look::stroke(1.0, paint.strong), 5.0, 3.0));
         for p in &marks {
             painter.circle_filled(*p, 4.5, paint.strong);
         }
@@ -238,10 +239,10 @@ impl TrainDrawn {
                 to((cx + DIAL * a.cos(), cy + DIAL * a.sin()))
             })
             .collect();
-        painter.add(Shape::line(ring, Stroke::new(1.0, paint.structure)));
+        painter.add(Shape::line(ring, look::stroke(1.0, paint.structure)));
         painter.line_segment(
             [to((cx, cy)), to((cx + DIAL * d.angle.sin(), cy + DIAL * d.angle.cos()))],
-            Stroke::new(2.0, paint.mass),
+            look::stroke(2.0, paint.mass),
         );
         let font = FontId::proportional(12.0);
         if d.gain > 0.0 {
