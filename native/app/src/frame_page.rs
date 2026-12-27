@@ -1902,6 +1902,7 @@ impl FramePage {
         crate::shown::record("label", CANVAS_NAME);
         let pressed = ui.input(|i| i.pointer.press_origin());
         let response = still(ui, "frame canvas", height, "x (m)", "y (m)")
+            .editing()
             .x_unprefixed()
             .y_unprefixed()
             .with(|p| p.data_aspect(1.0))

@@ -14,10 +14,16 @@
 //!   them, to compare a change against (`hold_next`); *Clear held* (Shift+H) and Defaults take them off
 //!   (`clear_held`).
 //!
+//! - **The right-click menu** (`plot_menu`, #950 A4; the Python's `plot_export`): Copy data as CSV, Save data as
+//!   CSV, Save image as PNG, Hold these curves, Clear held curves. A pick is done the next frame, when the plot keeps
+//!   its curves for it; the files go to Downloads (`save_folder`) and the run bar says so (`take_note`). A canvas
+//!   whose right-click edits has none (`Still::editing`).
+//!
 //! The series a plot draws go through `line`, `dashed` and `dots` inside `Still::show`, which keeps them while it
 //! needs them (a legend to place, curves to hold).
 
 use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Ui, Vec2};
@@ -25,6 +31,7 @@ use egui_plot::{
     Axis, AxisHints, Corner, GridInput, GridMark, Legend, Line, LineStyle, Plot, PlotMemory, PlotPoints, PlotResponse,
     PlotUi, Points,
 };
+use image::ImageEncoder;
 use vib_models::plot::Curve;
 use vib_models::text::number;
 
@@ -42,6 +49,7 @@ pub struct Still<'a> {
     y_prefixed: bool,
     x_names: Option<Vec<String>>, // the x axis ticked by name at 0, 1, 2… (a bar chart's)
     decades: bool,                // its log axes ticked at powers of ten only, labeled 10ⁿ
+    menu: bool,                   // the right-click menu (`MenuAction`); off on a canvas whose right-click edits
 }
 
 /// A still plot `id` (unique on the page), `height` px tall, its axes named `x` and `y`.
@@ -75,6 +83,7 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         y_prefixed: true,
         x_names: None,
         decades: false,
+        menu: true,
     }
 }
 
@@ -141,6 +150,13 @@ impl<'a> Still<'a> {
     /// `frf_forces.decades`, where pyqtgraph's own labels crowd.
     pub fn decades(mut self) -> Self {
         self.decades = true;
+        self
+    }
+
+    /// No right-click menu: a canvas whose right-click is the page's own (the Frame builder's), as the Python's
+    /// `plot_export.handles_mouse` leaves such a view out.
+    pub fn editing(mut self) -> Self {
+        self.menu = false;
         self
     }
 
@@ -255,11 +271,14 @@ impl<'a> Still<'a> {
             }
             plot = plot.legend(Legend::default().follow_insertion_order(true).position(CORNERS[corner]));
         }
-        let holding = HOLDING.get();
-        let keep = holding || self.legend;
+        // a menu item picked last frame acts on this frame's curves, kept for it
+        let action = ctx.data_mut(|d| d.remove_temp::<MenuAction>(id.with("menu")));
+        let holding = HOLDING.get() || action == Some(MenuAction::Hold);
+        let keep = holding || self.legend || matches!(action, Some(MenuAction::Copy | MenuAction::SaveCsv));
         let held = ctx
             .data(|d| d.get_temp::<Vec<Held>>(id.with("held")))
             .unwrap_or_default();
+        let has_held = !held.is_empty();
         let grey = GREY.get();
         let outer = LEGEND.replace(self.legend);
         let outer_kept = KEPT.replace(keep.then(Vec::new));
@@ -269,30 +288,34 @@ impl<'a> Still<'a> {
             f64::INFINITY,
             f64::NEG_INFINITY,
         ]));
-        let response = plot.show(ui, move |p| {
-            for e in &lead {
-                if e.line {
-                    p.line(Line::new(e.name.clone(), placeholder()).color(e.color));
-                } else {
-                    p.points(Points::new(e.name.clone(), placeholder()).color(e.color));
+        // in a scope, so its whole rect (the axes too) is known, for a PNG
+        let shown = ui.scope(|ui| {
+            plot.show(ui, move |p| {
+                for e in &lead {
+                    if e.line {
+                        p.line(Line::new(e.name.clone(), placeholder()).color(e.color));
+                    } else {
+                        p.points(Points::new(e.name.clone(), placeholder()).color(e.color));
+                    }
                 }
-            }
-            for h in &held {
-                let pts: PlotPoints<'static> = h.points.iter().copied().collect();
-                if h.line {
-                    p.line(
-                        Line::new("", pts)
-                            .color(grey)
-                            .width(1.0)
-                            .style(LineStyle::Dashed { length: 6.0 })
-                            .allow_hover(false),
-                    );
-                } else {
-                    p.points(Points::new("", pts).color(grey).radius(2.5).allow_hover(false));
+                for h in &held {
+                    let pts: PlotPoints<'static> = h.points.iter().copied().collect();
+                    if h.line {
+                        p.line(
+                            Line::new("", pts)
+                                .color(grey)
+                                .width(1.0)
+                                .style(LineStyle::Dashed { length: 6.0 })
+                                .allow_hover(false),
+                        );
+                    } else {
+                        p.points(Points::new("", pts).color(grey).radius(2.5).allow_hover(false));
+                    }
                 }
-            }
-            build(p)
+                build(p)
+            })
         });
+        let (whole, response) = (shown.response.rect, shown.inner);
         // named for a screen reader as the Python's are: "<y> against <x>", or the one axis with a name
         let (y, x) = (&self.y_label.0, &self.x_label.0);
         let name = match (y.is_empty(), x.is_empty()) {
@@ -301,6 +324,9 @@ impl<'a> Still<'a> {
             (false, true) => y.clone(),
         };
         named(&response.response, &name);
+        if self.menu {
+            plot_menu(&ctx, &response.response, id, has_held);
+        }
         LEGEND.set(outer);
         let kept = KEPT.replace(outer_kept).unwrap_or_default();
         let extent = match EXTENT.replace(outer_extent) {
@@ -308,6 +334,29 @@ impl<'a> Still<'a> {
             _ => Extent::Empty,
         };
         ctx.data_mut(|d| d.insert_temp(id.with("extent"), extent));
+        let held = || {
+            ctx.data(|d| d.get_temp::<Vec<Held>>(id.with("held")))
+                .unwrap_or_default()
+        };
+        match action {
+            Some(MenuAction::Copy) => ctx.copy_text(csv(&kept, &held(), &self.x_label, &self.y_label, self.logs)),
+            Some(MenuAction::SaveCsv) => {
+                let text = csv(&kept, &held(), &self.x_label, &self.y_label, self.logs);
+                saved_note(save(&name, "csv", text.as_bytes()));
+            }
+            Some(MenuAction::SavePng) => {
+                let (rect, ppp, name, wake) = (whole, ctx.pixels_per_point(), name.clone(), ctx.clone());
+                let done = egui::ScreenshotCallback::new(move |image| {
+                    saved_note(png(&image, rect, ppp).and_then(|b| save(&name, "png", &b)));
+                    wake.request_repaint();
+                });
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(done));
+            }
+            _ => {}
+        }
+        if action == Some(MenuAction::Hold) && kept.is_empty() {
+            ctx.request_repaint();
+        }
         if holding && !kept.is_empty() {
             ctx.data_mut(|d| {
                 let all = d.get_temp_mut_or_default::<Vec<Held>>(id.with("held"));
@@ -991,6 +1040,223 @@ pub fn named(response: &egui::Response, name: &str) {
     response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, &name));
 }
 
+/// What a plot's right-click menu asks of it (#950 A4, the Python's `plot_export.menu`), done the frame after it's
+/// picked, when the plot keeps its curves for it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum MenuAction {
+    #[default]
+    Copy,
+    SaveCsv,
+    SavePng,
+    Hold,
+}
+
+/// The menu: Copy data as CSV, Save data as CSV, Save image as PNG, Hold these curves and Clear held curves.
+fn plot_menu(ctx: &egui::Context, response: &egui::Response, id: Id, has_held: bool) {
+    let ask = |a: MenuAction| {
+        ctx.data_mut(|d| d.insert_temp(id.with("menu"), a));
+        ctx.request_repaint();
+    };
+    response.context_menu(|ui| {
+        for (text, action) in [
+            ("Copy data as CSV", MenuAction::Copy),
+            ("Save data as CSV", MenuAction::SaveCsv),
+            ("Save image as PNG", MenuAction::SavePng),
+            ("Hold these curves", MenuAction::Hold),
+        ] {
+            if ui.button(text).clicked() {
+                ask(action);
+                ui.close();
+            }
+        }
+        if ui
+            .add_enabled(has_held, egui::Button::new("Clear held curves"))
+            .clicked()
+        {
+            ctx.data_mut(|d| d.remove::<Vec<Held>>(id.with("held")));
+            HELD.with(|h| h.borrow_mut().retain(|&k| k != id.with("held")));
+            ui.close();
+        }
+        ui.weak(format!("Files are saved in {}", save_folder().display()));
+    });
+}
+
+/// The part of `image` (the whole window, in physical pixels) under `rect` (points), as PNG bytes.
+fn png(image: &egui::ColorImage, rect: Rect, pixels_per_point: f32) -> Result<Vec<u8>, String> {
+    let part = image.region(&rect, Some(pixels_per_point));
+    let [w, h] = part.resolution();
+    let rgba: Vec<u8> = part.pixels().iter().flat_map(|c| c.to_array()).collect();
+    let mut bytes = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut bytes)
+        .write_image(&rgba, w as u32, h as u32, image::ExtendedColorType::Rgba8)
+        .map_err(|e| e.to_string())?;
+    Ok(bytes)
+}
+
+/// The plot's curves as CSV, the Python's (`plot_export.csv_text`): an x and a y column for each, named after the
+/// axes and the curve, as long as the longest, the rest blank; held curves last, "held: …". On a log axis the
+/// values are the data's, not their log₁₀.
+fn csv(
+    kept: &[Held],
+    held: &[Held],
+    x: &(String, Option<String>),
+    y: &(String, Option<String>),
+    logs: (bool, bool),
+) -> String {
+    let axis = |(name, unit): &(String, Option<String>), fallback: &str| match (name.is_empty(), unit) {
+        (false, Some(u)) => format!("{name} ({u})"),
+        (false, None) => name.clone(),
+        (true, Some(u)) => format!("({u})"),
+        (true, None) => fallback.to_string(),
+    };
+    let (xn, yn) = (axis(x, "x"), axis(y, "y"));
+    let mut columns: Vec<(String, String, Vec<[f64; 2]>)> = Vec::new();
+    for (k, c) in kept.iter().enumerate() {
+        let name = if c.name.is_empty() {
+            format!("curve {}", k + 1)
+        } else {
+            c.name.clone()
+        };
+        columns.push((xn.clone(), format!("{yn}, {name}"), c.points.clone()));
+    }
+    for (k, c) in held.iter().enumerate() {
+        let name = if c.name.is_empty() {
+            format!("curve {}", k + 1)
+        } else {
+            c.name.clone()
+        };
+        columns.push((xn.clone(), format!("{yn}, held: {name}"), c.points.clone()));
+    }
+    let unlog = |v: f64, log: bool| if log { 10f64.powf(v) } else { v };
+    for c in &mut columns {
+        c.2.retain(|p| p[0].is_finite() && p[1].is_finite());
+        for p in &mut c.2 {
+            *p = [unlog(p[0], logs.0), unlog(p[1], logs.1)];
+        }
+    }
+    let quote = |s: &str| {
+        if s.contains([',', '"', '\n']) {
+            format!("\"{}\"", s.replace('"', "\"\""))
+        } else {
+            s.to_string()
+        }
+    };
+    let mut out: Vec<String> = vec![
+        columns
+            .iter()
+            .flat_map(|(x, y, _)| [quote(x), quote(y)])
+            .collect::<Vec<_>>()
+            .join(","),
+    ];
+    let rows = columns.iter().map(|c| c.2.len()).max().unwrap_or(0);
+    for r in 0..rows {
+        let cells: Vec<String> = columns
+            .iter()
+            .flat_map(|c| match c.2.get(r) {
+                Some(p) => [g10(p[0]), g10(p[1])],
+                None => [String::new(), String::new()],
+            })
+            .collect();
+        out.push(cells.join(","));
+    }
+    out.join("\n") + "\n"
+}
+
+/// `v` as C's `%.10g` (Python's `f"{v:.10g}"`, which the Python's CSV writes): 10 significant figures, trailing
+/// zeros dropped, an exponent below 1e-4 or from 1e10.
+fn g10(v: f64) -> String {
+    if v == 0.0 {
+        return "0".to_string();
+    }
+    let e = format!("{v:.9e}");
+    let (mantissa, exp) = e.split_once('e').expect("an exponent");
+    let exp: i32 = exp.parse().expect("an integer");
+    let trim = |s: String| {
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        } else {
+            s
+        }
+    };
+    if (-4..10).contains(&exp) {
+        trim(format!("{v:.*}", (9 - exp) as usize))
+    } else {
+        format!(
+            "{}e{}{:02}",
+            trim(mantissa.to_string()),
+            if exp < 0 { '-' } else { '+' },
+            exp.abs()
+        )
+    }
+}
+
+/// Where a plot's files go: the reader's Downloads folder, or their home folder without one.
+pub fn save_folder() -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let downloads = home.join("Downloads");
+    if downloads.is_dir() { downloads } else { home }
+}
+
+/// `bytes` written to a new file in `save_folder`, named after the plot ("<name>.<ext>", or "<name> 2.<ext>"…).
+fn save(name: &str, ext: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    save_in(&save_folder(), name, ext, bytes)
+}
+
+fn save_in(folder: &std::path::Path, name: &str, ext: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let stem: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " -_.()".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(60)
+        .collect();
+    let stem = if stem.trim().is_empty() {
+        "plot".to_string()
+    } else {
+        stem.trim().to_string()
+    };
+    let path = (1..1000)
+        .map(|n| {
+            folder.join(if n == 1 {
+                format!("{stem}.{ext}")
+            } else {
+                format!("{stem} {n}.{ext}")
+            })
+        })
+        .find(|p| !p.exists())
+        .ok_or("too many files of that name")?;
+    std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(path)
+}
+
+/// What the last save did, until the run bar takes it (`take_note`): a PNG is saved when its screenshot comes,
+/// from eframe's paint, so not inside a frame.
+static SAVED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn saved_note(saved: Result<PathBuf, String>) {
+    let note = match saved {
+        Ok(p) => {
+            let (file, folder) = (p.file_name(), p.parent().and_then(|f| f.file_name()));
+            let name = |n: Option<&std::ffi::OsStr>| n.map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            format!("Saved {} in {}", name(file), name(folder))
+        }
+        Err(why) => format!("Not saved: {why}"),
+    };
+    *SAVED.lock().unwrap_or_else(|e| e.into_inner()) = Some(note);
+}
+
+/// The note of a plot's file saved since last asked, for the run bar.
+pub fn take_note() -> Option<String> {
+    SAVED.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
 /// The y axis: `y` where there's a range, egui_plot's own fit of the data where there isn't. A set range turns
 /// egui_plot's y auto-bounds off in its memory, and nothing turns them back on, so a plot that sets one only some
 /// frames would keep its last range for good (#950 A2: the Simulation strip stayed at its rest span once the
@@ -1041,6 +1307,80 @@ impl SteadyRange {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn csv_numbers_read_as_pythons_10g() {
+        let cases = [
+            (0.0, "0"),
+            (0.1, "0.1"),
+            (3.0, "3"),
+            (1.0 / 3.0, "0.3333333333"),
+            (-2.5e-5, "-2.5e-05"),
+            (1e-7, "1e-07"),
+            (123456789012.0, "1.23456789e+11"),
+            (9999999999.0, "9999999999"),
+            (0.0001, "0.0001"),
+        ];
+        for (v, want) in cases {
+            assert_eq!(g10(v), want, "{v}");
+        }
+    }
+
+    #[test]
+    fn the_csv_has_an_x_and_a_y_column_a_curve_and_held_ones_last() {
+        let curve = |name: &str, points: Vec<[f64; 2]>| Held {
+            name: name.into(),
+            points,
+            line: true,
+            color: Color32::RED,
+        };
+        let kept = [
+            curve("x₁", vec![[0.0, 1.0], [1.0, 2.0]]),
+            curve("", vec![[0.0, f64::NAN], [0.5, 3.0], [1.0, 4.0]]),
+        ];
+        let held = [curve("x₁", vec![[0.0, 0.0]])];
+        let x = ("Frequency".to_string(), Some("Hz".to_string()));
+        let y = ("Receptance".to_string(), Some("m/N".to_string()));
+        let text = csv(&kept, &held, &x, &y, (false, true)); // y on a log axis: written as the data, not log₁₀
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[0],
+            "Frequency (Hz),\"Receptance (m/N), x₁\",Frequency (Hz),\"Receptance (m/N), curve 2\",Frequency (Hz),\"Receptance (m/N), held: x₁\""
+        );
+        assert_eq!(lines[1], "0,10,0.5,1000,0,1");
+        assert_eq!(lines[2], "1,100,1,10000,,");
+        assert_eq!(lines.len(), 3);
+    }
+
+    #[test]
+    fn a_file_saved_twice_takes_a_new_name() {
+        let dir = std::env::temp_dir().join(format!("vib-plot-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let first = save_in(&dir, "Displacement x against Time", "csv", b"a").unwrap();
+        let second = save_in(&dir, "Displacement x against Time", "csv", b"b").unwrap();
+        assert_eq!(first.file_name().unwrap(), "Displacement x against Time.csv");
+        assert_eq!(second.file_name().unwrap(), "Displacement x against Time 2.csv");
+        assert_eq!(
+            save_in(&dir, "a/b: c?", "png", b"c").unwrap().file_name().unwrap(),
+            "a_b_ c_.png"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_png_is_the_plots_part_of_the_window() {
+        // a 40 × 20 px window at 2 px a point, the plot's rect 5 × 5 points from (2, 1): 10 × 10 px
+        let mut window = egui::ColorImage::filled([40, 20], Color32::WHITE);
+        window[(4, 2)] = Color32::RED;
+        let rect = Rect::from_min_size(Pos2::new(2.0, 1.0), Vec2::splat(5.0));
+        let bytes = png(&window, rect, 2.0).unwrap();
+        let decoded = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            .unwrap()
+            .to_rgba8();
+        assert_eq!(decoded.dimensions(), (10, 10));
+        assert_eq!(decoded.get_pixel(0, 0).0, [255, 0, 0, 255], "the plot's corner pixel");
+    }
 
     #[test]
     fn a_range_set_some_frames_gives_the_fit_back_the_others() {

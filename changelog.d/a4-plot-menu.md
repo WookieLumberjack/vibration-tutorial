@@ -1,0 +1,1 @@
+- The egui app's plots have the right-click menu: copy or save their curves as CSV, save the plot as a PNG, and hold or clear one plot's curves. Files go to your Downloads folder.

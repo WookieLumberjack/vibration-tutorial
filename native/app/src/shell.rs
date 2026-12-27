@@ -60,6 +60,9 @@ const DEFAULTS_TIP: &str = "Put this page's controls back as they were when it o
                             waiting for Start. A page that shows the chain puts back the chain it opened with too, on \
                             every page.";
 
+/// How long a plot's "Saved …" note shows in the run bar (s).
+const SAVED_SECONDS: f64 = 8.0;
+
 /// How long P's note shows, on a page it doesn't pluck (s).
 const NOTE_SECONDS: f64 = 4.0;
 
@@ -1199,6 +1202,11 @@ impl eframe::App for Shell {
             ui.push_id(&attr, |ui| self.page().ui(ui, &theme));
             draw_ms = draw_began.elapsed().as_secs_f64() * 1e3;
         });
+        if let Some(text) = plots::take_note() {
+            let now = ctx.input(|i| i.time);
+            self.note = Some((text, now + SAVED_SECONDS)); // a plot's file saved, from its right-click menu
+            ctx.request_repaint();
+        }
         if let Some(key) = self.page().take_solved() {
             let attr = self.current().attr.clone();
             self.practice.mark_solved(&attr, &key); // a challenge met on the page counts, as in the Practice window

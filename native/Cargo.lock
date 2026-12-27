@@ -3678,6 +3678,7 @@ dependencies = [
  "egui_kittest",
  "egui_plot",
  "faer",
+ "image",
  "percent-encoding",
  "serde",
  "serde_json",
