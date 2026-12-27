@@ -26,6 +26,10 @@ variables) and `notes.js` (`SCRIPT`), which picks the theme before the page pain
 passes its own, `notes_link.rs`), else the one chosen last, else the system's light or dark, and carries it on in
 the pages' links.
 
+Printed (#915 phase 2, `PRINT`), a page is its notes alone, in Light whatever the theme on screen: no course list,
+contents, pager or skip link; no break inside an equation, a figure or a table, nor straight after a heading; and
+each link out of the notes followed by where it goes.
+
 A page is laid out for reading in a browser (#915): the course down the side (`_sidebar`, this page marked, folded on a
 narrow screen), an `<h1>` title, the "Before this page" line as chips (`_chips`), a table of contents of its sections
 (`_headings`: each heading's `<a name>` its `id`, so the app's deep links still land, and its levels under the
@@ -436,6 +440,7 @@ def stylesheet(default: str = "Light") -> str:
             f"@media (prefers-color-scheme: dark) {{ :root:not([data-theme]) {{ {_variables(themes['Dark'])} }} }}"
         )
     blocks += [f':root[data-theme="{slug(n)}"] {{ {_variables(t)} }}' for n, t in themes.items()]
+    printed = PRINT.replace("VARIABLES", _variables(themes["Light"]))
     rules = f"""body {{ font-family: 'IBM Plex Sans', sans-serif; font-size: {TEXT_PX}px; line-height: 1.5;
        color: var(--page-text); background: var(--page-background); margin: 0; padding: 16px; }}
 main {{ max-width: 760px; margin: 0 auto; min-width: 0; }}
@@ -490,8 +495,24 @@ main:focus {{ outline: none; }}
 table {{ border-collapse: collapse; }}
 td, th {{ padding: 2px 8px; vertical-align: top; }}
 """
-    return "\n".join([_font_faces(), *blocks, rules]) + "\n"
+    return "\n".join([_font_faces(), *blocks, rules, printed]) + "\n"
 
+
+# Printing: the notes alone, in Light (`VARIABLES`, `stylesheet`'s), kept together where a break would hurt.
+PRINT = """@media print {
+  :root, :root[data-theme] { VARIABLES; }
+  @page { margin: 18mm 16mm; }
+  body { font-size: 10.5pt; line-height: 1.4; padding: 0; background: none; }
+  .layout { display: block; }
+  main, .layout > main { max-width: none; margin: 0; }
+  .side, .course, .toc, .pager, .skip, .search { display: none !important; }
+  h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+  .eq, .fig, figure, table, pre, .quiz { break-inside: avoid; page-break-inside: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  .fig > svg { max-width: 100%; height: auto; }
+  main a { color: inherit; }
+  main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
+}"""
 
 # `notes.js`: the theme, before the page paints (#915).
 SCRIPT = """// The notes' theme (#915): ?theme=<name> (the app passes its own), else the one chosen last, else the system's
