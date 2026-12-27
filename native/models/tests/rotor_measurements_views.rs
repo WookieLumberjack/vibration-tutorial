@@ -2,8 +2,8 @@
 //! `rotor_measurements_views` says what it holds). The Python drew the app's generator's noise, so the runs here are
 //! the app's own.
 
-mod builder_plain;
-mod measure_plain;
+use crate::builder_plain;
+use crate::measure_plain;
 
 use builder_plain::{close, fixture, flat, number, rotor};
 use faer::c64;

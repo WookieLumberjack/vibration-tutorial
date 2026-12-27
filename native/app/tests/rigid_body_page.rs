@@ -2,12 +2,11 @@
 //! found through AccessKit, as a screen reader finds them; the grips, the point mass, a kick and the frame are
 //! dragged with the pointer; the trials, the tabs, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui::accesskit::Role;
 use eframe::egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::rigid_body_page::{RigidBodyPage, TABS};
 use vib_models::rigid_body_trials::{RigidTrial, TAB_AXES, TAB_COMPONENTS, TAB_ORIENTATION};
@@ -17,16 +16,7 @@ const BODY: &str = "The body in 3D";
 const FRAME: &str = "The body and a frame to turn";
 
 fn harness() -> Harness<'static, RigidBodyPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut RigidBodyPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        RigidBodyPage::new(),
-    );
-    h.run();
-    h
+    page_harness(RigidBodyPage::new())
 }
 
 fn trial(page: &RigidBodyPage, name: &str) -> usize {

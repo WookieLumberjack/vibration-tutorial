@@ -2,8 +2,7 @@
 //! `self_views` says what it holds): the texts on six states, and scripted live runs with points landed as the page
 //! lands them, at each the three tabs' views and the readout.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::live_self::{Body, CAPACITY, LiveSelf, REST, col};
 use vib_models::plot::Curve;
@@ -16,19 +15,7 @@ const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-6; // a point measured on a run of thousands of steps
 
 fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "self_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let v: Value = serde_json::from_str(&text).unwrap();
-    v["cases"].clone()
+    golden("self_views.json")["cases"].clone()
 }
 
 fn number(v: &Value) -> f64 {

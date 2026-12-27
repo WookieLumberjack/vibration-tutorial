@@ -3,8 +3,7 @@
 //! Rayleigh's quotient along five rails, the state matrix and the exact steps; and the live two masses scripted
 //! through plucks, rails put on, turned and taken off, live changes, holds and resets.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::bases::{self as b, Steps, TwoMass};
@@ -12,14 +11,6 @@ use vib_models::live_bases::{self as lb, LiveBases};
 use vib_models::live_run::EnergyView;
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", "bases.json"]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -113,7 +104,7 @@ fn record<const N: usize>(t: &[f64], rows: &[[f64; N]], want: &Value, columns: &
 
 #[test]
 fn the_two_masses_match_the_python() {
-    let fx = fixture();
+    let fx = golden("bases.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("system: ") {
@@ -189,7 +180,7 @@ fn the_two_masses_match_the_python() {
 
 #[test]
 fn the_live_two_masses_match_the_python() {
-    let fx = fixture();
+    let fx = golden("bases.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

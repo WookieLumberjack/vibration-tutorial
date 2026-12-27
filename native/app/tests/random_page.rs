@@ -3,11 +3,10 @@
 //! run's estimates filling, a live change, the kinds of input, a band that can't be, predictions after play, Defaults,
 //! a practice setup and following the course's chain are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::random_page::{Changed, RandomPage, TABS};
 use vib_models::chain::ChainSystem;
@@ -18,16 +17,7 @@ use vib_models::random_views::{self as view, RandomState, TAB_MILES, TAB_STATIST
 const CHAIN: &str = "The chain, shaken as it runs";
 
 fn harness() -> Harness<'static, RandomPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut RandomPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        RandomPage::new(),
-    );
-    h.run();
-    h
+    page_harness(RandomPage::new())
 }
 
 fn trial(page: &RandomPage, name: &str) -> usize {

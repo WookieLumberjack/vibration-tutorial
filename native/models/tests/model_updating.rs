@@ -3,8 +3,7 @@
 //! app's draws (its blocks, H1, the modes found), the exact modes plus noise, the correlation of a wrong model with
 //! each test, the sensitivities, the residuals and the updating's steps.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -27,21 +26,6 @@ const SIGNAL: f64 = 1e-7;
 const FIT: f64 = 1e-6;
 const TIGHT: f64 = 1e-8; // the fixture keeps ten figures
 const DRAWS: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "model_updating.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -97,7 +81,7 @@ fn errors(v: &Value) -> Errors {
 
 #[test]
 fn the_elliptic_filter_and_functions_match_scipy() {
-    let data = fixture();
+    let data = golden("model_updating.json");
     for f in data["filters"].as_array().unwrap() {
         let fs = number(&f["fs"]);
         let sos = ellip_sos(
@@ -147,7 +131,7 @@ fn the_elliptic_filter_and_functions_match_scipy() {
 
 #[test]
 fn the_batch_hammer_test_matches_the_python() {
-    let data = fixture();
+    let data = golden("model_updating.json");
     let structure = chain(&data["structure"]);
     let result = modal_analysis(&structure).unwrap();
     let h = &data["hammer"];
@@ -223,7 +207,7 @@ fn the_batch_hammer_test_matches_the_python() {
 
 #[test]
 fn correlation_and_updating_match_the_python() {
-    let data = fixture();
+    let data = golden("model_updating.json");
     let structure = chain(&data["structure"]);
     let wrong = errors(&data["wrong"]);
     let sensors = vec![true, false, true];

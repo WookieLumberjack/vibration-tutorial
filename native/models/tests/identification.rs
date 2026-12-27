@@ -3,8 +3,7 @@
 //! LSRF's stabilization, the automatic choice, LSFD (real and complex), the fitted FRF, the match with the exact
 //! modes, the MACs, complexity and real-mode LSFD; SciPy's peaks and prominences; `%.3g`.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -17,21 +16,6 @@ use vib_models::modal::modal_analysis;
 const RTOL: f64 = 1e-6; // the fixture's own (tests/golden.py): LSFD sits on order-24 poles, its least squares no better
 const CIRCLE_RTOL: f64 = 1e-5; // SciPy's trust region against Levenberg–Marquardt: the same minimum, to its tolerance
 const NEAR_EXACT: f64 = 0.01; // a circle fit's mode this near an exact one is a mode, not a noise peak
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "identification.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -191,7 +175,7 @@ fn check_stab(what: &str, got: &Stabilization, want: &Value) {
 
 #[test]
 fn identification_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("identification.json");
     for name in ["chain", "close", "noisy"] {
         let case = &fx["cases"][name];
         let (i, o) = (&case["inputs"], &case["outputs"]);
@@ -308,7 +292,7 @@ fn identification_matches_the_python() {
 
 #[test]
 fn scipys_peaks_and_python_g() {
-    let fx = fixture();
+    let fx = golden("identification.json");
     let p = &fx["cases"]["peaks"];
     let (found, proms) = find_peaks_prominent(&flat(&p["inputs"]["x"]), 0.05);
     let want: Vec<usize> = p["outputs"]["peaks"]

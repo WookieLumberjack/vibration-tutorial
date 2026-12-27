@@ -3,8 +3,7 @@
 //! page makes them, every panel at each checkpoint. Texts exactly; numbers to RTOL of the largest in their array, or
 //! FLOOR where that's looser (round-off).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::integration::Scheme;
 use vib_models::integration_views::{self as view, Dots, IntegrationTrial, Measured, SpectralRecorder};
@@ -12,21 +11,6 @@ use vib_models::live_integration::{Drive, LiveIntegration, period};
 
 const RTOL: f64 = 1e-6;
 const FLOOR: f64 = 1e-9; // round-off: an undamped scheme's damping in %, a fit at the last figures
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "integration_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -113,7 +97,7 @@ fn measured(m: Option<Measured>, want: &Value, what: &str) {
 
 #[test]
 fn the_states_match_the_python() {
-    let fx = fixture();
+    let fx = golden("integration_views.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("state: ") {
@@ -141,7 +125,7 @@ fn the_states_match_the_python() {
 
 #[test]
 fn a_measurement_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("integration_views.json");
     let case = &fx["cases"]["measure"];
     for (name, inp) in case["inputs"].as_object().unwrap() {
         let m = view::measure(
@@ -244,7 +228,7 @@ fn checkpoint(live: &LiveIntegration, recorder: &SpectralRecorder, want: &Value,
 
 #[test]
 fn the_live_runs_match_the_python() {
-    let fx = fixture();
+    let fx = golden("integration_views.json");
     let cases = fx["cases"].as_object().unwrap();
     let mut seen = 0;
     for (name, case) in cases {

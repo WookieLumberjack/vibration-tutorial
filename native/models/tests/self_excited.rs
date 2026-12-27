@@ -3,8 +3,7 @@
 //! onset, galloping's net power and branches, the wing's poles, modes and flutter speed; and each live body scripted
 //! through what the reader does, with what its tabs measure.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::live_self::{
     Body, LiveSelf, N_COLUMNS, Params, amplitude_point, cycles, defaults, energy_view, free_body, onset_point,
@@ -13,14 +12,6 @@ use vib_models::self_excited::{Belt, Flutter, Galloping, VanDerPol, Viv, force_c
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // thousands of exact steps, against NumPy's matrix exponential
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -80,7 +71,7 @@ fn complex_close(what: &str, got: &[faer::c64], want: &Value, rtol: f64) {
 
 #[test]
 fn the_belt_galloping_and_lock_in() {
-    let g = fixture("self_excited.json");
+    let g = golden("self_excited.json");
     let c = &g["cases"];
     for v in [0.05, 0.1, 0.2, 0.3] {
         let b = Belt {
@@ -149,7 +140,7 @@ fn the_belt_galloping_and_lock_in() {
 
 #[test]
 fn the_wing_flutters_where_its_modes_meet() {
-    let g = fixture("self_excited.json");
+    let g = golden("self_excited.json");
     let w = &g["cases"]["flutter"]["outputs"];
     let cases = [
         ("steady", Flutter::default()),
@@ -292,7 +283,7 @@ fn run(live: &mut LiveSelf, seconds: f64, chunk: f64) {
 
 #[test]
 fn the_belt_sticks_and_slips_as_the_python_does() {
-    let g = fixture("live_self.json");
+    let g = golden("live_self.json");
     let out = g["cases"]["belt"]["outputs"].as_array().unwrap();
     let mut live = LiveSelf::default();
     let rest = live.params.rest();
@@ -335,7 +326,7 @@ fn the_belt_sticks_and_slips_as_the_python_does() {
 
 #[test]
 fn the_section_gallops_as_the_python_does() {
-    let g = fixture("live_self.json");
+    let g = golden("live_self.json");
     let out = g["cases"]["gallop"]["outputs"].as_array().unwrap();
     let mut live = LiveSelf::new(defaults(Body::Gallop), 200_000);
     live.hold(0.002);
@@ -354,7 +345,7 @@ fn the_section_gallops_as_the_python_does() {
 
 #[test]
 fn the_cylinder_locks_in_as_the_python_does() {
-    let g = fixture("live_self.json");
+    let g = golden("live_self.json");
     let out = g["cases"]["viv"]["outputs"].as_array().unwrap();
     let mut live = LiveSelf::new(defaults(Body::Viv), 200_000);
     run(&mut live, 30.0, 0.5);
@@ -374,7 +365,7 @@ fn the_cylinder_locks_in_as_the_python_does() {
 
 #[test]
 fn the_wing_flutters_as_the_python_does() {
-    let g = fixture("live_self.json");
+    let g = golden("live_self.json");
     let out = g["cases"]["wing"]["outputs"].as_array().unwrap();
     let mut live = LiveSelf::new(defaults(Body::Wing), 200_000);
     live.hold(0.003);

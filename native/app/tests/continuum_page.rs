@@ -3,28 +3,18 @@
 //! landing points, the frequency moved, the length's grip, the plate, Defaults and a practice design are driven through
 //! the page.
 
+use crate::helpers::page_harness_stepped;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use vib_app::continuum_page::{ContinuumPage, TABS};
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::continuum_views::{ContinuumState, Medium, TAB_ERRORS};
 use vib_models::live_continuum::At;
 use vib_models::practice::Draw;
 
 fn harness() -> Harness<'static, ContinuumPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut ContinuumPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        ContinuumPage::new(),
-    );
-    h.run_steps(3);
-    h
+    page_harness_stepped(ContinuumPage::new())
 }
 
 /// Draws that always pick the same: a problem's `k`th choices.

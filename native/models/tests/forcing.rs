@@ -3,8 +3,7 @@
 //! responses and the step's shape, each wave's force, series and steady state; and live runs scripted through
 //! hits, pushes let go, pulses, waves changed and stopped, live changes, a pluck and a reset.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::live_forcing::{CAPACITY, COLUMNS, LiveForcing, N_COLUMNS, convolution, harmonics, pulse_peak};
@@ -13,21 +12,6 @@ use vib_models::periodic::{Forcing, Wave, periodic_steady, response_coefficients
 use vib_models::transient::{Pulse, PulseKind, peak_ratio, peak_ratio_undamped, step_metrics};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "forcing.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -92,7 +76,7 @@ fn forcing(v: &Value) -> Forcing {
 
 #[test]
 fn the_pulses_are_the_pythons() {
-    let f = fixture();
+    let f = golden("forcing.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         let Some(kind) = name.strip_prefix("pulse: ") else {
@@ -115,7 +99,7 @@ fn the_pulses_are_the_pythons() {
 
 #[test]
 fn the_pulse_spectrum_is_the_pythons() {
-    let f = fixture();
+    let f = golden("forcing.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("peak_ratio: ") {
@@ -142,7 +126,7 @@ fn the_pulse_spectrum_is_the_pythons() {
 
 #[test]
 fn the_closed_forms_are_the_pythons() {
-    let f = fixture();
+    let f = golden("forcing.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("oscillator: ") {
@@ -176,7 +160,7 @@ fn the_closed_forms_are_the_pythons() {
 
 #[test]
 fn the_waves_are_the_pythons() {
-    let f = fixture();
+    let f = golden("forcing.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("wave: ") {
@@ -245,7 +229,7 @@ fn optional(found: Option<f64>, want: &Value, what: &str) {
 
 #[test]
 fn the_live_runs_are_the_pythons() {
-    let f = fixture();
+    let f = golden("forcing.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

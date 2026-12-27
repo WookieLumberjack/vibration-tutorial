@@ -3,7 +3,7 @@
 //! in the Ritz basis, its slowest mode, a sweep with its criticals and onset, the unbalance response and the
 //! deflection; the edits; and what the check says of a rotor it can't work out.
 
-mod builder_plain;
+use crate::builder_plain;
 
 use builder_plain::{RTOL, close, close_to, fixture, flat, mat, number, ratio_close, rotor, whirl_close};
 use serde_json::Value;

@@ -3,10 +3,9 @@
 //! method drawn, the sensors, a pole picked, kept fits and MACs, the swept fit's thread, an incompatible rotor, the
 //! rotor handed over, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::measurements_page::{END_NAME, MeasurementsPage, TABS};
 use vib_app::page::Page;
 use vib_models::live_measurement::Stage;
@@ -15,16 +14,7 @@ use vib_models::rotor_fits::Method;
 use vib_models::rotor_measurements_trials::{MeasureState, System, TAB_FIT, TAB_MAC};
 
 fn harness() -> Harness<'static, MeasurementsPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut MeasurementsPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        MeasurementsPage::new(),
-    );
-    h.run();
-    h
+    page_harness(MeasurementsPage::new())
 }
 
 fn trial(page: &MeasurementsPage, name: &str) -> usize {

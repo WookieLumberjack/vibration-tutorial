@@ -3,8 +3,7 @@
 //! and synthesized records, the chain on a shaken base; the buildings, the design spectrum, the modes and their
 //! combinations, and the ground motions matched to the spectrum.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::live_shock::{LiveShock, MAX_STEPS, Peaks, Shot};
@@ -19,14 +18,6 @@ use vib_models::shock::{
 
 const RTOL: f64 = 1e-8;
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -121,7 +112,7 @@ fn the_chain() -> ChainSystem {
 
 #[test]
 fn the_classical_pulses_and_their_spectra_match_the_python() {
-    let g = fixture("shock.json");
+    let g = golden("shock.json");
     for shape in SHAPES.into_iter().filter(|s| !s.measured() && !s.synthesized()) {
         let want = &g["classical"][shape.name()];
         let pulse = Pulse {
@@ -179,7 +170,7 @@ fn the_classical_pulses_and_their_spectra_match_the_python() {
 
 #[test]
 fn the_measured_and_synthesized_records_and_the_chain_match_the_python() {
-    let g = fixture("shock.json");
+    let g = golden("shock.json");
     let chain = the_chain();
     let result = modal_analysis(&chain).unwrap();
     for (name, pulse) in [
@@ -312,7 +303,7 @@ fn the_measured_and_synthesized_records_and_the_chain_match_the_python() {
 
 #[test]
 fn the_buildings_spectrum_and_modes_match_the_python() {
-    let g = fixture("seismic.json");
+    let g = golden("seismic.json");
     let b = building(5, 1e4, 5e6, 0.05).unwrap();
     let systems = [
         ("building", b.clone()),
@@ -406,7 +397,7 @@ fn the_buildings_spectrum_and_modes_match_the_python() {
 
 #[test]
 fn the_ground_motions_match_the_python() {
-    let g = fixture("seismic.json");
+    let g = golden("seismic.json");
     let a = accelerogram(&Design::default(), 1).unwrap();
     thin("accelerogram", &a.a, &g["accelerogram"]["a"], 17, 1e-7);
     close("accelerogram: f", &a.f, &flat(&g["accelerogram"]["f"]), 1e-12);
@@ -464,7 +455,7 @@ fn now_close(what: &str, run: &LiveShock, want: &Value) {
 
 #[test]
 fn the_live_run_matches_the_python() {
-    let g = fixture("live_shock.json");
+    let g = golden("live_shock.json");
     let b = building(3, 1e4, 2e6, 0.05).unwrap();
     let mut run = LiveShock::new(&b, None, 0.05, None).unwrap();
     one("rest: h", run.h, &g["rest"]["h"], 1e-12);

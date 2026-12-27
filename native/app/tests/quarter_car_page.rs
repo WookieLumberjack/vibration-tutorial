@@ -3,27 +3,17 @@
 //! a drive, a bump, the switch to the half car, the tabs, the trials and predictions after play, Reset, Defaults and a
 //! practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use vib_app::car_drawn::{CarView, NAME};
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::quarter_car_page::{FORCES_NAME, QuarterCarPage, TABS};
 use vib_models::quarter_car_trials::{CarState, TAB_HALF, TAB_PSD, TAB_TRADE, TYRE};
 
 fn harness() -> Harness<'static, QuarterCarPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut QuarterCarPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        QuarterCarPage::new(),
-    );
-    h.run();
-    h
+    page_harness(QuarterCarPage::new())
 }
 
 fn trial(page: &QuarterCarPage, name: &str) -> usize {

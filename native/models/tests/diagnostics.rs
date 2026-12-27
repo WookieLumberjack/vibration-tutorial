@@ -14,24 +14,10 @@ use vib_models::diagnostics::{
     ring_filter, sidebands,
 };
 
+use crate::helpers::golden;
 use vib_models::live_machine::{LiveMachine, SHAFT_FAULTS, SIGNAL_S, ShaftFault};
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "diagnostics.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -156,7 +142,7 @@ fn record() -> RunRecord {
 
 #[test]
 fn the_bearing_and_the_casing_are_the_pythons() {
-    let g = fixture();
+    let g = golden("diagnostics.json");
     for deg in [0.0, 15.0] {
         let f = Bearing {
             contact_deg: deg,
@@ -230,7 +216,7 @@ fn the_bearing_and_the_casing_are_the_pythons() {
 
 #[test]
 fn a_records_readings_are_the_pythons() {
-    let g = fixture();
+    let g = golden("diagnostics.json");
     let c = &g["signal"];
     let n = number(&c["inputs"]["n"]) as usize;
     let block = number(&c["inputs"]["block"]) as usize;
@@ -267,7 +253,7 @@ fn a_records_readings_are_the_pythons() {
 
 #[test]
 fn a_run_ups_maps_are_the_pythons() {
-    let g = fixture();
+    let g = golden("diagnostics.json");
     let out = &g["run-up"]["outputs"];
     let rec = record();
     let (angles, y) = resample_by_angle(&rec, PER_REV);
@@ -297,7 +283,7 @@ fn a_run_ups_maps_are_the_pythons() {
 
 #[test]
 fn the_casings_live_runs_are_the_pythons() {
-    let g = fixture();
+    let g = golden("diagnostics.json");
     const CHUNK: usize = 37;
     for name in [
         "outer race at 30 Hz",
@@ -360,7 +346,7 @@ fn the_casings_live_runs_are_the_pythons() {
 
 #[test]
 fn the_decimator_is_the_pythons() {
-    let g = fixture();
+    let g = golden("diagnostics.json");
     let c = &g["decimator"];
     let x = signal(20480, FS);
     let mut dec = Decimator::default();

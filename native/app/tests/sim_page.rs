@@ -3,12 +3,11 @@
 //! force, a release, the trials, the tabs, a preset, the Damping tab's landing, Defaults and a practice setup are
 //! driven through the page.
 
+use crate::helpers::page_harness_stepped;
 use eframe::egui::accesskit::Role;
 use eframe::egui::{Pos2, pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::sim_page::{SimPage, TAB_DAMPING, TAB_FRF, TAB_MODAL, TABS};
 use vib_models::sim_trials::SimTrial;
@@ -16,16 +15,7 @@ use vib_models::sim_trials::SimTrial;
 const CHAIN: &str = "The chain of masses, moving";
 
 fn harness() -> Harness<'static, SimPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut SimPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        SimPage::new(),
-    );
-    h.run_steps(3);
-    h
+    page_harness_stepped(SimPage::new())
 }
 
 fn trial(page: &SimPage, name: &str) -> usize {

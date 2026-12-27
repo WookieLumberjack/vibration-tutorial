@@ -3,8 +3,7 @@
 //! made-up harmonics; and live runs as the page makes them, at each checkpoint the drive note, the Convolution tab,
 //! the Harmonics tab and the Pulse spectrum from the peaks landed.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::forcing_trials::{ForcingTrial, Start};
@@ -17,21 +16,6 @@ use vib_models::plot::Curve;
 use vib_models::transient::PulseKind;
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "forcing_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -180,7 +164,7 @@ fn made_up_harmonics(s: &ForcingTrial, steady: bool) -> Harmonics {
 
 #[test]
 fn each_states_views_are_the_pythons() {
-    let f = fixture();
+    let f = golden("forcing_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if name.starts_with("live: ") {
@@ -224,7 +208,7 @@ fn each_states_views_are_the_pythons() {
 
 #[test]
 fn the_live_views_are_the_pythons() {
-    let f = fixture();
+    let f = golden("forcing_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

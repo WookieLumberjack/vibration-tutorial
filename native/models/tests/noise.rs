@@ -3,21 +3,12 @@
 //! driven by streams through a filter or straight in. The knots' draws are the app's own generator's, so they're
 //! checked by what they must do: linear between samples `per` steps apart, each stream drawn alike, unit variance.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::chain::ChainSystem;
 use vib_models::noise::{BASE, Knots, butterworth, driven_chain, knot_psd};
 use vib_models::practice::Rng;
-
-fn fixture() -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", "noise.json"]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     v.as_f64().unwrap_or_else(|| panic!("not a number: {v}"))
@@ -59,7 +50,7 @@ fn entries(m: &Mat) -> Vec<f64> {
 
 #[test]
 fn the_bands_are_scipys_states_and_gains() {
-    let fx = fixture();
+    let fx = golden("noise.json");
     let f = flat(&fx["f"]);
     for (name, want) in fx["bands"].as_object().unwrap() {
         let order = want["order"].as_u64().unwrap() as usize;
@@ -82,7 +73,7 @@ fn the_bands_are_scipys_states_and_gains() {
 
 #[test]
 fn the_driven_chain_is_the_pythons() {
-    let fx = fixture();
+    let fx = golden("noise.json");
     let ch = &fx["chain"];
     let n = flat(&ch["masses"]).len();
     let chain = ChainSystem::new(

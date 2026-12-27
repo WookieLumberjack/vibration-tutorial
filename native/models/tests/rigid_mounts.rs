@@ -3,8 +3,7 @@
 //! drive's load, spectrum, live state space and spinning modes; `carry` across masses and sizes; and live runs
 //! scripted through ramps, live changes, a hold, a released mode and a reset.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::live_mounts::{CAPACITY, COLUMNS, LiveMounts, by_speed, col};
 use vib_models::rigid_mounts::{
@@ -13,21 +12,6 @@ use vib_models::rigid_mounts::{
 };
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "rigid_mounts.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -126,7 +110,7 @@ fn names(v: &Value) -> Vec<String> {
 
 #[test]
 fn each_layout_is_the_pythons() {
-    let f = fixture();
+    let f = golden("rigid_mounts.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("layout: ") {
@@ -184,7 +168,7 @@ fn each_layout_is_the_pythons() {
 
 #[test]
 fn each_drive_is_the_pythons() {
-    let f = fixture();
+    let f = golden("rigid_mounts.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("drive: ") {
@@ -246,7 +230,7 @@ fn each_drive_is_the_pythons() {
 
 #[test]
 fn carry_is_the_pythons() {
-    let f = fixture();
+    let f = golden("rigid_mounts.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("carry: ") {
@@ -288,7 +272,7 @@ fn run(case: &Value) -> LiveMounts {
 
 #[test]
 fn the_live_runs_are_the_pythons() {
-    let f = fixture();
+    let f = golden("rigid_mounts.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

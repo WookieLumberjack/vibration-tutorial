@@ -3,8 +3,7 @@
 //! records' averaged spectra and the lines tones read on, a seismic sensor's readings and usable band, mass loading
 //! and the anti-alias filter.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::signals::{
     FILTER_POLES, FILTER_RATIO, WINDOWS, Window, anti_alias, apparent, base_excited, blocks_needed, kernel,
@@ -12,21 +11,6 @@ use vib_models::signals::{
 };
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "signals.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -69,7 +53,7 @@ fn named(name: &str) -> Window {
 
 #[test]
 fn the_windows_and_their_properties() {
-    let f = fixture();
+    let f = golden("signals.json");
     for w in WINDOWS {
         for (n, want) in f["windows"][w.name()].as_object().unwrap() {
             close(
@@ -114,7 +98,7 @@ fn the_windows_and_their_properties() {
 
 #[test]
 fn folding_and_blocks() {
-    let f = fixture();
+    let f = golden("signals.json");
     for c in f["apparent"].as_array().unwrap() {
         let c = flat(c);
         close("apparent", &[apparent(c[0], c[1])], &[c[2]], RTOL);
@@ -131,7 +115,7 @@ fn folding_and_blocks() {
 
 #[test]
 fn the_averaged_spectra_and_the_lines_tones_read_on() {
-    let f = fixture();
+    let f = golden("signals.json");
     for case in f["spectra"].as_array().unwrap() {
         let x = flat(&f["records"][case["record"].as_str().unwrap()]);
         let (fs, block) = (number(&case["fs"]), case["block"].as_u64().unwrap() as usize);
@@ -176,7 +160,7 @@ fn the_averaged_spectra_and_the_lines_tones_read_on() {
 
 #[test]
 fn transducers_and_the_filter() {
-    let f = fixture();
+    let f = golden("signals.json");
     for (z, want) in f["base_excited"].as_object().unwrap() {
         let zeta: f64 = z.parse().unwrap();
         let rs = flat(&want["r"]);

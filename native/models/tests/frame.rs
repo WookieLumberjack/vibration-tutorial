@@ -5,7 +5,7 @@
 //! the editing. The exact poles come from a general eigensolver on a stiff state matrix, good to ~1e-8 of the
 //! largest in NumPy as in faer: what comes of them is compared to 1e-6.
 
-mod frame_plain;
+use crate::frame_plain;
 
 use frame_plain::{bools, close, close_c, complex, fixture, flat, frame, number, same};
 use vib_models::frame::{self as fr, Section, Shape, Support, assemble, local, member_curve, member_forces, modes};

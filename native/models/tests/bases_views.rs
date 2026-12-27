@@ -3,8 +3,7 @@
 //! angle, arrows dragged and snapped, the parallelogram; and from a live run plucked as the page plucks it, the
 //! coordinates, the energy along each arrow, its bars and triangles, and the One arrow tab with rails landed.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::bases::{self as b, M2, TwoMass};
 use vib_models::bases_trials::{self as bt, BasesTrial};
@@ -12,21 +11,6 @@ use vib_models::bases_views::{self as bv, Matrix, RailRecorder};
 use vib_models::live_bases::{self as lb, LiveBases};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "bases_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -119,7 +103,7 @@ fn curve(found: &(Vec<f64>, Vec<f64>), want: &Value, what: &str) {
 
 #[test]
 fn the_views_match_the_python() {
-    let fx = fixture();
+    let fx = golden("bases_views.json");
     let tips = [
         [0.03, 0.031],
         [-0.01, 0.0405],

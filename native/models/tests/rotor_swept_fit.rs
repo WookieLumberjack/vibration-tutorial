@@ -3,7 +3,7 @@
 //! each stopping at its own tolerance on the same minimum: the speeds agree to `RPM_TOL`, ζ and what follows from it
 //! (the shapes, the curves, the misfit) to `TOL`.
 
-mod builder_plain;
+use crate::builder_plain;
 
 use builder_plain::{close_to, fixture, flat, number};
 use faer::c64;

@@ -2,28 +2,12 @@
 //! cup and on a table, let go, run, pushed, spun on the rim, changed as it turns (and a change it can't carry),
 //! the record thinned to RECORD_DT row by row, its marks, the change's time and the books.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::gyroscope::{Motion, RPM, Shape, Top};
 use vib_models::live_top::{CAPACITY, LiveTop, N_COLUMNS};
 use vib_models::sliding_top::RoundTop;
 use vib_models::stepping::Stepper;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_top.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -85,7 +69,7 @@ fn near(what: &str, got: f64, want: f64, scale: f64, rtol: f64) {
 
 #[test]
 fn the_live_top_runs_as_the_pythons() {
-    let f = fixture();
+    let f = golden("live_top.json");
     for (name, run) in f.as_object().unwrap() {
         let m = &run["motion"];
         let motion = Motion::new(top(&m["top"]), number(&m["rpm"]) * RPM, number(&m["tilt"]), 0.0);

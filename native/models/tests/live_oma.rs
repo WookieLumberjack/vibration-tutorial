@@ -3,8 +3,7 @@
 //! knots' stream and 1000 + 7919 marks for a record's noise), every script steps as the Python's: the clock through a
 //! change of sample rate, the books, the record's ends, the spectra and the exact cross-spectra.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::live_oma::{Ambient, LiveOma, OmaDraws, OmaProcessing};
@@ -12,21 +11,6 @@ use vib_models::noise::Normal;
 use vib_models::oma::Colour;
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_oma.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -238,7 +222,7 @@ fn check(name: &str, k: usize, live: &mut LiveOma, want: &Value) {
 
 #[test]
 fn every_script_runs_as_the_pythons() {
-    let data = fixture();
+    let data = golden("live_oma.json");
     let frame = number(&data["frame"]);
     for (name, case) in data["cases"].as_object().unwrap() {
         let inputs = &case["inputs"];

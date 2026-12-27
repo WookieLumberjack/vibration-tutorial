@@ -5,8 +5,8 @@
 //! slip, and a spec's setup and design.
 
 use std::collections::{BTreeSet, VecDeque};
-use std::path::PathBuf;
 
+use crate::helpers::golden;
 use serde_json::{Value, json};
 use vib_models::bases_trials::BasesTrial;
 use vib_models::cms_views::CmsTrial;
@@ -41,18 +41,7 @@ use vib_models::torsional::{DriveTrain, Link};
 use vib_models::torsional_views::TorsionalState;
 
 fn fixture(name: &str) -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        &format!("{name}.json"),
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
+    golden(&format!("{name}.json"))
 }
 
 fn close(found: f64, want: &Value, what: &str) {

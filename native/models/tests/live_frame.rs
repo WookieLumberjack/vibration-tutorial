@@ -7,7 +7,7 @@
 //! drift to 1e-7 of its motion, against 1e-12 for a short free run. So the motion (and the energy's jumps) is
 //! compared to `MOTION`, and the forces and reactions, the motion times a member's axial stiffness, to `FORCES`.
 
-mod frame_plain;
+use crate::frame_plain;
 
 use frame_plain::{close, fixture, flat, frame, number};
 use serde_json::Value;

@@ -3,8 +3,7 @@
 //! the response and the tradeoff, the road laid knot by knot; and the drive, changed as it goes, its counts, Welch's
 //! spectra and the prediction.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::live_car::{LiveCar, MAX_STEPS};
@@ -14,14 +13,6 @@ use vib_models::quarter_car::{
 };
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -66,7 +57,7 @@ fn sparse(what: &str, got: &[f64], want: &Value, every: usize, rtol: f64) {
 
 #[test]
 fn the_cars_the_response_and_the_road_match_the_python() {
-    let g = fixture("quarter_car.json");
+    let g = golden("quarter_car.json");
     let car = Car::default();
     let (m, c, k) = car.matrices();
     let gc = &g["car"];
@@ -181,7 +172,7 @@ fn same(what: &str, run: &LiveCar, want: &Value, rtol: f64) {
 
 #[test]
 fn the_drive_matches_the_python() {
-    let g = fixture("live_car.json");
+    let g = golden("live_car.json");
     let mut run = LiveCar::new(Car::default(), 20.0, "C", None, 1).unwrap();
     assert!(run.record.is_empty() && run.z.iter().all(|z| *z == 0.0), "at rest");
     for _ in 0..3 {

@@ -3,8 +3,7 @@
 //! damping tracked over the gain, the best gain, the absorber and the skyhook; and the live run scripted, its state,
 //! the damping a tap lands, the dwell and the free body after each of the reader's changes.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::active_control::{self as ac, Controller, Law};
@@ -13,14 +12,6 @@ use vib_models::live_control::{self as lc, Control, Disturbance, Kind, LiveContr
 
 /// The steps' round-off over a run of thousands, past the fixture's ten figures.
 const RTOL: f64 = 1e-7;
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -87,7 +78,7 @@ fn controller(v: &Value) -> Controller {
 
 #[test]
 fn each_loop_is_the_pythons() {
-    let fx = fixture("active_control.json");
+    let fx = golden("active_control.json");
     let f = flat(&fx["f"]);
     let gains = flat(&fx["gains"]);
     for (sname, want) in fx["systems"].as_object().unwrap() {
@@ -268,7 +259,7 @@ fn check(live: &LiveControl, want: &Value) {
 
 #[test]
 fn a_scripted_run_is_the_pythons() {
-    let fx = fixture("live_control.json");
+    let fx = golden("live_control.json");
     let steps = fx["steps"].as_array().unwrap();
     let chain = ChainSystem::uniform(4, 1.0, 400.0, 2.0).unwrap();
     let mut live = LiveControl::new(

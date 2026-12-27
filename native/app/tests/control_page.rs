@@ -4,12 +4,11 @@
 //! locus following the gain, a pole dragged, the trials and predictions after play, Reset, Defaults, a practice
 //! setup and following the course's chain are driven through the page.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use vib_app::control_page::{CHAIN_NAME, ControlPage, FORCES_NAME, TABS};
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::active_control::Law;
 use vib_models::chain::ChainSystem;
@@ -18,16 +17,7 @@ use vib_models::live_control::Kind;
 use vib_models::practice::Draw;
 
 fn harness() -> Harness<'static, ControlPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut ControlPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        ControlPage::new(),
-    );
-    h.run();
-    h
+    page_harness(ControlPage::new())
 }
 
 fn trial(page: &ControlPage, name: &str) -> usize {

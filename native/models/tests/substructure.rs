@@ -4,8 +4,7 @@
 //! and the time responses with the back expansion. Texts exactly; numbers to RTOL of the largest in their array (a
 //! lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_kernels::linalg::Mat;
@@ -19,21 +18,6 @@ use vib_models::substructure::{
 };
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "substructure.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -185,7 +169,7 @@ fn sub_case(s: &Substructure) -> Value {
 
 #[test]
 fn every_reduction_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("substructure.json");
     let freqs = arr(&fx["freqs"]);
     let cases = fx["cases"].as_array().unwrap();
     assert!(cases.len() >= 30);
@@ -233,7 +217,7 @@ fn every_reduction_matches_the_python() {
 
 #[test]
 fn the_refusals_say_why() {
-    let fx = fixture();
+    let fx = golden("substructure.json");
     let eight = ChainSystem::uniform(8, 1.0, 400.0, 2.0).unwrap();
     let mut floating = eight.clone();
     let mut k = floating.stiffness().to_vec();
@@ -263,7 +247,7 @@ fn the_refusals_say_why() {
 
 #[test]
 fn the_time_responses_and_their_recoveries_match_the_python() {
-    let fx = fixture();
+    let fx = golden("substructure.json");
     let every = 25;
     for (i, case) in fx["runs"].as_array().unwrap().iter().enumerate() {
         let s = chain(case);

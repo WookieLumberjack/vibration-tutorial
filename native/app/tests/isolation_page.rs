@@ -3,27 +3,17 @@
 //! drawn machine; a dwell landing T both ways, a run up, a challenge met, Defaults and a practice setup are driven
 //! through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::isolation_page::{IsolationPage, TABS};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::isolation::Mount;
 use vib_models::isolation_trials::{IsolationTrial, Start, TAB_CHART};
 use vib_models::live_isolation::Shaking;
 
 fn harness() -> Harness<'static, IsolationPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut IsolationPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        IsolationPage::new(),
-    );
-    h.run();
-    h
+    page_harness(IsolationPage::new())
 }
 
 fn trial(page: &IsolationPage, name: &str) -> usize {

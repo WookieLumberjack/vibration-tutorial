@@ -2,8 +2,7 @@
 //! says what it holds): on four chains, the modes, each target count's shares and driving-point residues, every
 //! placement with EfI's steps and its quality, and the ODS, its parts, spectrum and phase, and the spectrum's grid.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -11,21 +10,6 @@ use vib_models::test_planning as tp;
 
 /// An eigensolve's and a solve's round-off against LAPACK's, past the fixture's ten figures.
 const RTOL: f64 = 1e-8;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "test_planning.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -71,7 +55,7 @@ fn joint(z: &[Vec<c64>]) -> Vec<f64> {
 
 #[test]
 fn every_placement_and_the_ods_match_the_python() {
-    let data = fixture();
+    let data = golden("test_planning.json");
     for (name, case) in data["cases"].as_object().unwrap() {
         let c = &case["chain"];
         let system = ChainSystem::new(

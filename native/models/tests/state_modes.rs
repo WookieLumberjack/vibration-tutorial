@@ -2,29 +2,13 @@
 //! what it holds): for each system, A's modes, the four bases and A in each, their coupling and what each pair
 //! passes, the complex columns, coordinates, and guessed shapes with the λ they ask for.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::bases::TwoMass;
 use vib_models::state_modes::{self as sm, M4, Pair};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "state_modes.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -82,7 +66,7 @@ fn ratio(v: &Value) -> c64 {
 
 #[test]
 fn every_system_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("state_modes.json");
     let cases = fx["cases"].as_object().unwrap();
     assert_eq!(cases.len(), 7);
     for (name, case) in cases {

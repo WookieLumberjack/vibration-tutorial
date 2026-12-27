@@ -1,7 +1,7 @@
 //! The Rotor measurements fits against the Python's numbers (`tests/golden/rotor_fits.json`; `tests/golden.py`'s
 //! `rotor_fits` says what it holds).
 
-mod builder_plain;
+use crate::builder_plain;
 
 use builder_plain::{close, close_to, fixture, flat, number};
 use faer::c64;

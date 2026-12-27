@@ -2,8 +2,7 @@
 //! it holds): each trial's state, each pendulum's readout, pull, free-body diagram, moment, phase plane and Period
 //! tab's theory, and live runs as the page makes them, swings landed on the Period tab through changes and a reset.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::free_body::{Arrow, ArrowScale, FreeBody, Outline};
 use vib_models::live_pendulum::LivePendulum;
@@ -17,21 +16,6 @@ use vib_models::plot::Curve;
 
 const RTOL: f64 = 1e-6;
 const EVERY: usize = 10;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "pendulum_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -176,7 +160,7 @@ fn phase(v: &PhaseView, want: &Value, orbits: bool, what: &str) {
 
 #[test]
 fn every_trial_sets_up_the_pythons_pendulum() {
-    let f = fixture();
+    let f = golden("pendulum_views.json");
     let trials = f["trials"].as_array().unwrap();
     assert_eq!(trials.len(), 8);
     for t in trials {
@@ -198,7 +182,7 @@ fn every_trial_sets_up_the_pythons_pendulum() {
 
 #[test]
 fn each_pendulums_views_are_the_pythons() {
-    let f = fixture();
+    let f = golden("pendulum_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if name.starts_with("live: ") || !case["inputs"]["pendulum"].is_object() {
@@ -269,7 +253,7 @@ fn each_pendulums_views_are_the_pythons() {
 
 #[test]
 fn live_runs_land_the_pythons_swings() {
-    let f = fixture();
+    let f = golden("pendulum_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {

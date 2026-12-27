@@ -2,8 +2,7 @@
 //! what it holds): each state coerced, its texts, the error and density views, and the run it makes, its bodies and
 //! the dispersion view with and without the theory.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::continuum::End;
 use vib_models::continuum_views::{
@@ -12,21 +11,6 @@ use vib_models::continuum_views::{
 use vib_models::live_continuum::pace;
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "continuum_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -220,7 +204,7 @@ fn floor(x: &[f64]) -> Vec<f64> {
 
 #[test]
 fn the_views_match_the_python() {
-    let fx = fixture();
+    let fx = golden("continuum_views.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         let st = state(&case["inputs"]["state"]);

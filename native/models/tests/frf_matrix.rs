@@ -3,8 +3,7 @@
 //! measurement, G's singular values, the L-curve, its corner, the discrepancy principle's λ and the regularized
 //! solutions. Texts exactly; numbers to RTOL of the largest in their array (a lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_models::chain::ChainSystem;
@@ -17,21 +16,6 @@ use vib_models::frf_matrix::{Frf, frf_matrix, modal_frf_terms};
 use vib_models::modal::modal_analysis;
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "frf_matrix.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -138,7 +122,7 @@ fn frf(h: &Frf) -> Value {
 
 #[test]
 fn every_chain_s_frf_matrix_and_its_modal_terms() {
-    let f = fixture();
+    let f = golden("frf_matrix.json");
     let freqs = arr(&f["freqs"]);
     for (name, c) in f["chains"].as_object().unwrap() {
         let s = chain(c);
@@ -168,7 +152,7 @@ fn every_chain_s_frf_matrix_and_its_modal_terms() {
 
 #[test]
 fn the_draws_are_numpys() {
-    let f = fixture();
+    let f = golden("frf_matrix.json");
     let want = arr(&f["draws"]);
     for (i, (got, w)) in DRAWS.iter().zip(&want).enumerate() {
         assert!(
@@ -180,7 +164,7 @@ fn the_draws_are_numpys() {
 
 #[test]
 fn force_identification_from_the_same_draws() {
-    let f = fixture();
+    let f = golden("frf_matrix.json");
     let draws = arr(&f["draws"]);
     for (name, c) in f["force_id"].as_object().unwrap() {
         let s = chain(c);

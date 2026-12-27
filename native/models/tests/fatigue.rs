@@ -3,8 +3,7 @@
 //! and Dirlik estimates, the rainflow count whole and as it arrives, Miner's sum; and the bracket's run, changed as it
 //! goes, its count and damage, and the notes' seeded minute.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::fatigue::{
     Curve, Rainflow, dirlik_parameters_of, dirlik_pdf_of, dirlik_rate, histogram, miner, narrow_band_rate, rainflow,
@@ -15,14 +14,6 @@ use vib_models::numeric::gamma;
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a run of thousands of exact steps, against NumPy's matrix exponential
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -83,7 +74,7 @@ fn gamma_is_maths() {
 
 #[test]
 fn the_core_is_the_pythons() {
-    let g = fixture("fatigue.json");
+    let g = golden("fatigue.json");
     let s = flat(&g["S"]);
     let curves: Vec<Curve> = g["curves"].as_array().unwrap().iter().map(curve).collect();
     for (c, want) in curves.iter().zip(g["curves"].as_array().unwrap()) {
@@ -236,7 +227,7 @@ fn check(what: &str, run: &LiveFatigue, want: &Value) {
 
 #[test]
 fn the_run_is_the_pythons() {
-    let g = fixture("live_fatigue.json");
+    let g = golden("live_fatigue.json");
     let curve0 = Curve::default();
     check_spectral(
         "spectral",
@@ -275,7 +266,7 @@ fn the_run_is_the_pythons() {
 
 #[test]
 fn the_notes_minute_is_the_pythons() {
-    let g = fixture("live_fatigue.json");
+    let g = golden("live_fatigue.json");
     let mut run = LiveFatigue::new(Bracket::default(), OPENING, Curve::default(), 1).unwrap();
     for _ in 0..60 {
         run.advance(1.0, usize::MAX);

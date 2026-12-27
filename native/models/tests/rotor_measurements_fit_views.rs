@@ -3,8 +3,8 @@
 //! branches against the Rust's own `rotor_fits` and `rotor_swept_fit` (on a run their poles are the machine's BLAS's
 //! to say, so the Python's can't be matched; those modules' own fixtures check them against the Python).
 
-mod builder_plain;
-mod measure_plain;
+use crate::builder_plain;
+use crate::measure_plain;
 
 use builder_plain::{close, close_to, fixture, flat, number, rotor};
 use faer::c64;

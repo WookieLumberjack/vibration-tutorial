@@ -4,8 +4,7 @@
 //! describing-function responses; the comparison with the approximation and two sweeps; pole matching; and the
 //! presets. Texts exactly; numbers to RTOL of the largest in their array (a lone number, of itself or 1).
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::{Value, json};
 use vib_kernels::linalg::Mat;
@@ -19,14 +18,6 @@ use vib_models::modal::{
 use vib_models::presets::{den_hartog, modal_mass, presets, without_absorber};
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", "modal.json"]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -190,7 +181,7 @@ fn modal_case(s: &ChainSystem, c: &Value, free: bool) -> Value {
 
 #[test]
 fn every_chain_s_modes_responses_and_shapes() {
-    let f = fixture();
+    let f = golden("modal.json");
     for (name, c) in f["chains"].as_object().unwrap() {
         let s = chain(c);
         let mut found = modal_case(&s, c, name == "free");
@@ -212,7 +203,7 @@ fn every_chain_s_modes_responses_and_shapes() {
 
 #[test]
 fn friction_s_describing_function_responses() {
-    let f = fixture();
+    let f = golden("modal.json");
     let s = chain(&f["chains"]["friction"]);
     let freqs = arr(&f["chains"]["friction"]["freqs"]);
     for amplitude in [2.0, 6.0] {
@@ -232,7 +223,7 @@ fn friction_s_describing_function_responses() {
 
 #[test]
 fn the_exact_modes_against_the_approximation_and_the_sweeps() {
-    let f = fixture();
+    let f = golden("modal.json");
     let graded = chain(&f["chains"]["graded"]);
     let over = chain(&f["chains"]["overdamped"]);
     let mut compared = Vec::new();
@@ -274,7 +265,7 @@ fn the_exact_modes_against_the_approximation_and_the_sweeps() {
 
 #[test]
 fn matching_complexity_and_the_small_formulas() {
-    let f = fixture();
+    let f = golden("modal.json");
     let poles = [c64::new(-1.0, 10.0), c64::new(-0.5, 31.0), c64::new(-3.0, 20.0)];
     let reference = [
         c64::new(-0.4, 30.0),
@@ -320,7 +311,7 @@ fn matching_complexity_and_the_small_formulas() {
 
 #[test]
 fn the_presets() {
-    let f = fixture();
+    let f = golden("modal.json");
     let found: Vec<Value> = presets()
         .unwrap()
         .iter()

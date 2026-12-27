@@ -2,10 +2,9 @@
 //! are found through AccessKit, as a screen reader finds them; plucks, grips and the masses' plane are dragged with
 //! the pointer; the pairs' planes, your own shapes, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_app::state_page::{StatePage, TABS};
 use vib_models::state_modes::ratio;
@@ -13,16 +12,7 @@ use vib_models::state_space_trials::{OWN, STATE, STATE_ONE, StateTrial, TAB_MATR
 use vib_models::state_space_views::{modes, pairs, start_state};
 
 fn harness() -> Harness<'static, StatePage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut StatePage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        StatePage::new(),
-    );
-    h.run();
-    h
+    page_harness(StatePage::new())
 }
 
 fn trial(page: &StatePage, name: &str) -> usize {

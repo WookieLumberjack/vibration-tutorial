@@ -3,10 +3,9 @@
 //! note, the schematic, each mode's shape, the FRF, the basis and the three methods compared. Texts exactly; numbers
 //! to RTOL of the largest in their array (a lone number, of itself or 1).
 
-use std::path::PathBuf;
-
 use serde_json::{Value, json};
 
+use crate::helpers::golden;
 use vib_models::chain::ChainSystem;
 use vib_models::cms_views::{
     COMPONENT_HEADERS, CONVERGENCE_NOTE, CmsTrial, Curve, basis_view, comparison_headers, comparison_rows,
@@ -18,21 +17,6 @@ use vib_models::table::Row;
 
 const RTOL: f64 = 1e-6;
 const FRF_EVERY: usize = 50; // `COUPLING_FRF_EVERY`
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "cms_views.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 /// A number as the fixture writes it: a string where it isn't finite.
 fn num(x: f64) -> Value {
@@ -179,7 +163,7 @@ fn state(s: &Value) -> CmsTrial {
 
 #[test]
 fn every_state_s_views() {
-    let f = fixture();
+    let f = golden("cms_views.json");
     assert_eq!(
         json!([COMPONENT_HEADERS, methods_headers(), methods_tips()]),
         f["headers"]

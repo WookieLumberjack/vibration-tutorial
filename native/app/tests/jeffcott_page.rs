@@ -3,27 +3,17 @@
 //! runs, a tap landing its rings, balancing by hand (blind), Defaults and a practice setup are driven through the
 //! page itself.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::jeffcott_page::{JeffcottPage, TABS};
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::jeffcott;
 use vib_models::jeffcott_trials::{JeffcottTrial, TAB_BALANCING, TAB_CAMPBELL};
 use vib_models::rotor_modes::OVERHUNG;
 
 fn harness() -> Harness<'static, JeffcottPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut JeffcottPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        JeffcottPage::new(),
-    );
-    h.run();
-    h
+    page_harness(JeffcottPage::new())
 }
 
 fn trial(page: &JeffcottPage, name: &str) -> usize {

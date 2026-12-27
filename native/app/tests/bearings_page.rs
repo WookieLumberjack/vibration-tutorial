@@ -2,28 +2,18 @@
 //! through AccessKit, as a screen reader finds them; a held speed's locus point, a box changed as it runs, a push by
 //! hand, the shaker's point, a landing, another rotor and a practice setup are driven through the page itself.
 
+use crate::helpers::page_harness;
 use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use vib_app::bearings_page::{BearingsPage, TABS};
-use vib_app::data;
-use vib_app::look;
 use vib_app::page::Page;
 use vib_models::bearings;
 use vib_models::bearings_trials::{BearingsTrial, TAB_FILM, TAB_MAGNET, TRIP};
 use vib_models::rotor_modes::MAGNETIC;
 
 fn harness() -> Harness<'static, BearingsPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut BearingsPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        BearingsPage::new(),
-    );
-    h.run();
-    h
+    page_harness(BearingsPage::new())
 }
 
 fn trial(page: &BearingsPage, name: &str) -> usize {

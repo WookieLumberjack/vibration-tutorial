@@ -3,8 +3,7 @@
 //! random with a heavier mass as it runs; burst random on a chain with friction, its sensors changed), the Python's
 //! NumPy draws replayed (`Replay`); and the measurement's helpers.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -16,21 +15,6 @@ use vib_models::measurement::{
 use vib_models::modal::modal_analysis;
 
 const RTOL: f64 = 1e-8;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_modal_test.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -270,7 +254,7 @@ fn check(what: &str, live: &mut LiveModalTest, want: &Value) {
 
 #[test]
 fn live_runs_match_the_python() {
-    let fx = fixture();
+    let fx = golden("live_modal_test.json");
     for name in ["hammer", "random", "burst, friction"] {
         let i = &fx["cases"][name]["inputs"];
         let checkpoints = fx["cases"][name]["outputs"]["checkpoints"].as_array().unwrap();
@@ -306,7 +290,7 @@ fn live_runs_match_the_python() {
 
 #[test]
 fn helpers_match_the_python() {
-    let fx = fixture();
+    let fx = golden("live_modal_test.json");
     let (i, o) = (&fx["cases"]["helpers"]["inputs"], &fx["cases"]["helpers"]["outputs"]);
     let settings = MeasurementSettings {
         fs: number(&i["settings"]["fs"]),

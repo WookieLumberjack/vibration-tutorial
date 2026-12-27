@@ -3,8 +3,7 @@
 //! pump's tongue, Floquet, the drive's plan, every preset's run (noise and all: the generator is the Python's), the
 //! sweeps' jumps; and the live oscillator scripted through what the reader does, with what its tabs measure.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::duffing::{
     Drive, Duffing, DuffingSimulator, Leg, ResponseCurve, Sweep, amplitudes, floquet_growth, gap_stiffness,
@@ -17,14 +16,6 @@ use vib_models::live_duffing::{
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // thousands of exact steps with Newton, against NumPy's matrix exponential
-
-fn fixture(name: &str) -> Value {
-    let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "..", "..", "tests", "golden", name]
-        .iter()
-        .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -116,7 +107,7 @@ fn check_curve(what: &str, c: &ResponseCurve, want: &Value) {
 
 #[test]
 fn oscillators_match_the_python() {
-    let case = &fixture("duffing.json")["cases"]["oscillators"];
+    let case = &golden("duffing.json")["cases"]["oscillators"];
     let amps = flat(&case["inputs"]["amplitudes"]);
     for (name, want) in case["outputs"].as_object().unwrap() {
         let osc = oscillator(&want["osc"]);
@@ -210,7 +201,7 @@ fn leg(v: &Value) -> Leg {
 
 #[test]
 fn the_drive_plans_as_it_advances() {
-    let want = &fixture("duffing.json")["cases"]["plan"]["outputs"];
+    let want = &golden("duffing.json")["cases"]["plan"]["outputs"];
     let make = || {
         let mut d = Drive {
             freq_hz: 3.0,
@@ -245,7 +236,7 @@ fn the_drive_plans_as_it_advances() {
 
 #[test]
 fn every_preset_runs_as_the_python() {
-    let want = &fixture("duffing.json")["cases"]["runs"]["outputs"];
+    let want = &golden("duffing.json")["cases"]["runs"]["outputs"];
     for p in presets() {
         let w = &want[p.name];
         let drive = Drive {
@@ -334,7 +325,7 @@ fn every_preset_runs_as_the_python() {
 
 #[test]
 fn start_on_puts_it_on_the_branch() {
-    let want = &fixture("duffing.json")["cases"]["start_on"]["outputs"];
+    let want = &golden("duffing.json")["cases"]["start_on"]["outputs"];
     let mut sim = DuffingSimulator::new(Duffing::default(), Drive::held(4.0));
     sim.drive.phase = 1.1;
     sim.start_on(0.03, false);
@@ -367,7 +358,7 @@ fn swept(osc: Duffing, lo: f64, hi: f64, time: f64, mode: Sweep) -> Vec<vib_mode
 
 #[test]
 fn sweeps_jump_where_the_python_says() {
-    let want = &fixture("duffing.json")["cases"]["jumps"]["outputs"];
+    let want = &golden("duffing.json")["cases"]["jumps"]["outputs"];
     let hard = swept(Duffing::default(), 2.0, 6.0, 60.0, Sweep::UpDown);
     let pump = swept(
         Duffing {
@@ -396,7 +387,7 @@ fn sweeps_jump_where_the_python_says() {
 
 #[test]
 fn floquet_and_the_gap_match() {
-    let want = &fixture("duffing.json")["cases"]["floquet"]["outputs"];
+    let want = &golden("duffing.json")["cases"]["floquet"]["outputs"];
     let growth = floquet_growth(0.025, &linspace(0.6, 2.6, 9), &[0.0, 0.3, 0.6], 400);
     close("floquet", &growth.concat(), &want["growth"], 1e-8);
     let gap: Vec<f64> = [0.001, 0.002, 0.003, 0.01, 0.1]
@@ -547,7 +538,7 @@ fn run(live: &mut LiveDuffing, seconds: f64, chunk: f64) {
 
 #[test]
 fn a_driven_run_is_the_pythons() {
-    let want = fixture("live_duffing.json")["cases"]["drive"]["outputs"].clone();
+    let want = golden("live_duffing.json")["cases"]["drive"]["outputs"].clone();
     let want = want.as_array().unwrap();
     let mut live = LiveDuffing::default();
     let mut at = 0;
@@ -600,7 +591,7 @@ fn a_driven_run_is_the_pythons() {
 
 #[test]
 fn a_free_swing_is_the_pythons() {
-    let want = fixture("live_duffing.json")["cases"]["free"]["outputs"].clone();
+    let want = golden("live_duffing.json")["cases"]["free"]["outputs"].clone();
     let want = want.as_array().unwrap();
     let mut live = LiveDuffing::new(
         Params::default(),
@@ -625,7 +616,7 @@ fn a_free_swing_is_the_pythons() {
 
 #[test]
 fn a_pumped_rest_is_the_pythons() {
-    let want = fixture("live_duffing.json")["cases"]["pump"]["outputs"].clone();
+    let want = golden("live_duffing.json")["cases"]["pump"]["outputs"].clone();
     let want = want.as_array().unwrap();
     for (i, f) in [6.2, 8.0].into_iter().enumerate() {
         let mut live = LiveDuffing::new(

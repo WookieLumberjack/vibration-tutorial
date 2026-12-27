@@ -2,8 +2,7 @@
 //! what it holds): a scripted run's state after each of the reader's changes, its amplitudes fitted live, a sweep's
 //! frequency and peaks, and that the amplitudes settle onto the steady response.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use faer::c64;
 use serde_json::Value;
 use vib_models::live_ring::{Drive, LiveRing, MAX_STEPS, PERIODS};
@@ -11,21 +10,6 @@ use vib_models::variability::{Ring, forced};
 
 /// The steps' round-off over a run of thousands, past the fixture's ten figures.
 const RTOL: f64 = 1e-7;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_ring.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -117,7 +101,7 @@ fn check(live: &LiveRing, want: &Value) {
 
 #[test]
 fn a_scripted_run_matches_the_python_and_the_amplitudes_settle() {
-    let data = fixture();
+    let data = golden("live_ring.json");
     let steps = data["steps"].as_array().unwrap();
     let ring = Ring {
         blades: 6,

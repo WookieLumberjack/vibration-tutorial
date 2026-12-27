@@ -4,8 +4,7 @@
 //! matrices, free-body rows, damping and modes in both angles, accelerations, RK4 steps, momenta and speeds; and
 //! both live models scripted through plucks, live changes, holds and resets.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::disc_block::{self as db, COORDINATES, DiscBlock, Shape, Steps};
 use vib_models::double_pendulum::{self as dp, ANGLES, DoublePendulum};
@@ -14,21 +13,6 @@ use vib_models::live_double_pendulum::{self as ldp, LiveDoublePendulum};
 use vib_models::live_run::EnergyView;
 
 const RTOL: f64 = 1e-6;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "deriving.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -134,7 +118,7 @@ fn record<const N: usize>(t: &[f64], rows: &[[f64; N]], want: &Value, columns: &
 
 #[test]
 fn the_disc_on_the_block_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("deriving.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("disc: ") {
@@ -207,7 +191,7 @@ fn the_disc_on_the_block_matches_the_python() {
 
 #[test]
 fn the_double_pendulum_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("deriving.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("pendulum: ") {
@@ -267,7 +251,7 @@ fn the_double_pendulum_matches_the_python() {
 
 #[test]
 fn the_live_disc_on_the_block_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("deriving.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("live disc: ") {
@@ -326,7 +310,7 @@ fn the_live_disc_on_the_block_matches_the_python() {
 
 #[test]
 fn the_live_double_pendulum_matches_the_python() {
-    let fx = fixture();
+    let fx = golden("deriving.json");
     let mut seen = 0;
     for (name, case) in fx["cases"].as_object().unwrap() {
         if !name.starts_with("live pendulum: ") {

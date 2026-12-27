@@ -64,7 +64,11 @@ release build yet, so run it from source: it needs only the [Rust toolchain](htt
 cd native
 cargo run --release -p vib-app   # build and launch it (the first build takes a few minutes)
 cargo test -p vib-app            # its tests, run headless
+cargo test -p vib-app --test main isolation_page::   # one page's
 ```
+
+Each crate's tests are one program, `tests/main.rs`, with a module for each file in `tests/`: add a new
+file's `mod` there.
 
 Its Notes button (F1) opens the page's notes in the browser, from a folder you export once:
 

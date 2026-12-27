@@ -4,8 +4,7 @@
 //! checked by what it must make: the exact RMS and PSD, Rice's rates, Gaussian statistics; and the live changes'
 //! rules on a noisy run, as `tests/test_live_random.py` checks the Python's.
 
-use std::path::PathBuf;
-
+use crate::helpers::golden;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::live_random::{LiveRandom, MAX_STEPS, STRETCH, shaped};
@@ -14,21 +13,6 @@ use vib_models::random_vibration::{
 };
 
 const RTOL: f64 = 1e-9;
-
-fn fixture() -> Value {
-    let path: PathBuf = [
-        env!("CARGO_MANIFEST_DIR"),
-        "..",
-        "..",
-        "tests",
-        "golden",
-        "live_random.json",
-    ]
-    .iter()
-    .collect();
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str(&text).unwrap()
-}
 
 fn number(v: &Value) -> f64 {
     match v {
@@ -177,7 +161,7 @@ fn check(what: &str, live: &LiveRandom, want: &Value, steps: Option<usize>) {
 
 #[test]
 fn the_scripts_step_as_the_pythons() {
-    let fx = fixture();
+    let fx = golden("live_random.json");
     for (name, script) in fx["scripts"].as_object().unwrap() {
         let setup = &script["setup"];
         let i = &setup["input"];

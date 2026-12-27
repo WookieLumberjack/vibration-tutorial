@@ -1,0 +1,68 @@
+//! vib-app's tests, one program (#923): a module a file, so a change links one test binary, not one a file.
+//! `autotests = false` in Cargo.toml keeps a new file from becoming a program of its own: add its `mod` here.
+//! One page's tests: `cargo test -p vib-app --test main isolation_page::`.
+
+mod acoustics_page;
+mod bases_page;
+mod bearings_page;
+mod builder_page;
+mod cms_page;
+mod continuum_page;
+mod control_page;
+mod coupling_page;
+mod deriving_page;
+mod diagnostics_page;
+mod duffing_page;
+mod fatigue_page;
+mod fluid_page;
+mod forcing_page;
+mod frame_page;
+mod frf_page;
+mod gyroscope_page;
+mod helpers;
+mod integration_page;
+mod isolation_page;
+mod jeffcott_page;
+mod measurements_page;
+mod mounts_page;
+mod oma_page;
+mod pendulum_page;
+mod planning_page;
+mod pluck;
+mod practice;
+mod quarter_car_page;
+mod random_page;
+mod rigid_body_page;
+mod scrubs;
+mod sdof_page;
+mod self_page;
+mod settings;
+mod shell;
+mod shock_page;
+mod signals_page;
+mod sim_page;
+mod stability_page;
+mod state_page;
+mod test_page;
+mod timing;
+mod torsional_page;
+mod updating_page;
+mod variability_page;
+
+/// Every file and folder in tests/ is a module here: with `autotests = false`, one left out would never build.
+#[test]
+fn every_test_file_is_a_module() {
+    let main = include_str!("main.rs");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let module = (path.extension().is_some_and(|e| e == "rs") && stem != "main") || path.join("mod.rs").exists();
+        if module {
+            assert!(
+                main.contains(&format!("\nmod {stem};\n")),
+                "tests/{stem} isn't a module of main.rs"
+            );
+        }
+    }
+}

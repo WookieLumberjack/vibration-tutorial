@@ -3,9 +3,9 @@
 //! drawn mass; a hit, a push let go, a pulse landing on the spectrum, a wave's harmonics, the convolution, the
 //! predictions after play, Defaults and a practice setup are driven through the page.
 
+use crate::helpers::page_harness;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use vib_app::data;
 use vib_app::forcing_page::{ForcingPage, TABS};
 use vib_app::look;
 use vib_app::page::Page;
@@ -15,16 +15,7 @@ use vib_models::periodic::Wave;
 use vib_models::transient::PulseKind;
 
 fn harness() -> Harness<'static, ForcingPage> {
-    let theme = data::themes().remove(0);
-    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
-        move |ui, page: &mut ForcingPage| {
-            look::install_fonts(ui.ctx());
-            page.ui(ui, &theme)
-        },
-        ForcingPage::new(),
-    );
-    h.run();
-    h
+    page_harness(ForcingPage::new())
 }
 
 fn trial(page: &ForcingPage, name: &str) -> usize {
