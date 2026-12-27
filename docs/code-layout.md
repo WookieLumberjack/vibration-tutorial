@@ -206,7 +206,7 @@
   (`course/figures.py`), and `gui/notes_view.py`'s browser draws the equations and figures.
 
 To measure the frame rate on your own display, start the app with `VIB_FRAME_STATS=1`
-(e.g. `VIB_FRAME_STATS=1 uv run vib-tutorial`): an overlay in the corner shows the running
+(e.g. `VIB_FRAME_STATS=1 uv run python -m vib_tutorial`): an overlay in the corner shows the running
 page's frames per second, the time each frame spends computing and painting (median and 95th
 percentile) against the display's refresh, the share of late frames, and the simulation's speed
 against real time. `VIB_FRAME_STATS=frames.csv` also logs every frame to that file, with

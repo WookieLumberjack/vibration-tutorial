@@ -1,11 +1,12 @@
 # Builds the egui app (native/app) for Linux, Windows and macOS, unsigned: its release binary and the notes it
-# opens; and, until the Python front end retires (#950 A12), the Python app with PyInstaller beside it.
+# opens. The Python package (the course's content, its reference models, the notes' export) is tested on all three;
+# it's no longer packaged (#950 A12).
 #
 # Pushing a version tag (git tag v0.2.0 && git push origin v0.2.0) builds all three and
 # publishes them as a GitHub Release. The tag must match the version in pyproject.toml and native/Cargo.toml.
 # "Run workflow" on the Actions tab builds them without a release, as does a merge into main
-# that changes the packaging or the dependencies (once, not on every push to an open PR);
-# the zips are kept as workflow artifacts.
+# that changes this workflow, the release notes or the Python dependencies (once, not on every push to an open
+# PR); the zips are kept as workflow artifacts.
 #
 # Every night it also runs on main, when main has changed since its last green run here: the
 # full suite on all three platforms, since the PR checks run only the quick loop on Linux and the
@@ -19,7 +20,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/release.yml
-      - packaging/**
+      - .github/release-notes.md
       - pyproject.toml
       - uv.lock
   workflow_dispatch:
@@ -53,20 +54,14 @@ jobs:
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
-  build:
+  # The Python package's whole suite; until gui/ goes (#950 A12 (ii)), its tests too, with Qt (the `gui` group).
+  python:
     needs: changed
     if: needs.changed.outputs.run == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # The oldest Ubuntu runner, so the build works on older glibc versions too.
-          - os: ubuntu-22.04
-            name: linux-x86_64
-          - os: windows-latest
-            name: windows-x64
-          - os: macos-latest
-            name: macos-arm64
+        os: [ubuntu-22.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -77,16 +72,6 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: astral-sh/setup-uv@v10.2.0  # no floating major tags since v8
-
-      - name: Check the tag matches the package version
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          version=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
-          cargo=$(uv run --no-project python -c "import tomllib; print(tomllib.load(open('native/Cargo.toml', 'rb'))['workspace']['package']['version'])")
-          if [ "v$version" != "$GITHUB_REF_NAME" ] || [ "v$cargo" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml's $version and native/Cargo.toml's $cargo"
-            exit 1
-          fi
 
       - name: Install Qt's X11 libraries
         if: runner.os == 'Linux'
@@ -100,74 +85,13 @@ jobs:
         run: rustup toolchain install stable --profile minimal && rustup default stable
 
       - name: Install dependencies
-        run: uv sync --locked --group build
+        run: uv sync --locked
 
       # -v names each test as it finishes; pytest-timeout (pyproject) fails a test that hangs and
       # lets the run carry on; the step's limit is the backstop, with room over Linux's ~17 min.
       - name: Run tests
         timeout-minutes: 40
         run: uv run pytest --durations=15 -v
-
-      - name: Build
-        run: uv run pyinstaller packaging/vib-tutorial.spec --noconfirm
-
-      # Launch the packaged app and quit after 2 s, to catch missing modules or plugins. Twice,
-      # cold then warm, recording the time to the first painted window so startup regressions
-      # show in the job summary. "launch" counts from just before starting the executable, so it
-      # includes the bootloader (and macOS's first-launch checks on the cold run); "python" from
-      # the interpreter reaching the package; "window" is when MainWindow() was built.
-      - name: Smoke-test the build
-        run: |
-          case "$RUNNER_OS" in
-            Linux) exe=dist/vib-tutorial/vib-tutorial ;;
-            Windows) exe=dist/vib-tutorial/vib-tutorial.exe ;;
-            macOS) exe="dist/Vibration Tutorial.app/Contents/MacOS/vib-tutorial" ;;
-          esac
-          for run in cold warm; do
-            export VIB_TUTORIAL_STARTUP_FILE="startup-$run.json"  # relative: bash and the .exe agree on it
-            export VIB_TUTORIAL_LAUNCHED_AT=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
-            "$exe" --smoke-test
-            if [ ! -s "$VIB_TUTORIAL_STARTUP_FILE" ]; then
-              echo "::error::The $run launch quit without painting its window"
-              exit 1
-            fi
-          done
-          uv run --no-project python - <<'PY'
-          import json, os
-          rows = []
-          for run in ("cold", "warm"):
-              with open(f"startup-{run}.json") as f:
-                  t = json.load(f)
-              rows.append(f"| {run} | {t['launch']:.2f} | {t['python']:.2f} | {t['window']:.2f} |")
-              print(f"::notice title=Startup ({run})::first window after {t['launch']:.2f} s")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write("### Startup time, ${{ matrix.name }}\n\n"
-                      "| Run | To first window (s) | Since Python start (s) | MainWindow built (s) |\n"
-                      "| --- | --- | --- | --- |\n" + "\n".join(rows) + "\n")
-          PY
-
-      - name: Package
-        run: |
-          label="${GITHUB_REF_NAME//\//-}"
-          [ "$GITHUB_REF_TYPE" = tag ] || label="${label}-${GITHUB_SHA::7}"
-          base="vib-tutorial-python-${label}-${{ matrix.name }}"
-          cd dist
-          case "$RUNNER_OS" in
-            Linux) tar czf "../$base.tar.gz" vib-tutorial ;;
-            Windows) 7z a -tzip -mx=9 "../$base.zip" vib-tutorial > /dev/null ;;
-            # ditto keeps the bundle's symlinks and code signature intact.
-            macOS) ditto -c -k --keepParent "Vibration Tutorial.app" "../$base.zip" ;;
-          esac
-          cd ..
-          ls -lh vib-tutorial-python-*
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.name }}
-          path: vib-tutorial-python-*
-          if-no-files-found: error
-          compression-level: 0  # already compressed
-          retention-days: ${{ github.event_name == 'schedule' && 5 || 0 }}  # nightly builds: 5 days; else the default
 
   # The egui app, natively (#689 item 14): the release binary, the notes exported beside it (the app
   # opens notes/ next to its executable), launched once to its first painted window (`--startup`).
@@ -178,7 +102,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04  # the oldest runner, for older glibc, as the Python build
+          - os: ubuntu-22.04  # the oldest runner, so the build works on older glibc versions too
             name: linux-x86_64
           - os: windows-latest
             name: windows-x64
@@ -219,7 +143,8 @@ jobs:
         working-directory: native
         run: cargo build --release -p vib-app --locked
 
-      # The notes stay HTML (#689 item 14): exported by the Python package, which this job builds only for that.
+      # The notes stay HTML (#689 item 14): exported by the Python package, which this job builds only for that,
+      # without Qt or the dev tools (#950 A12).
       - name: Export the notes
         run: |
           mkdir -p egui
@@ -227,7 +152,7 @@ jobs:
             Windows) cp native/target/release/vib-tutorial-egui.exe egui/ ;;
             *) cp native/target/release/vib-tutorial-egui egui/ ;;
           esac
-          uv sync --locked
+          uv sync --locked --no-default-groups
           uv run python scripts/export_notes.py egui/notes
           cp LICENSE egui/  # the MIT License travels with every copy
 
@@ -336,7 +261,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build, egui, cargo]
+    needs: [python, egui, cargo]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -354,5 +279,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" assets/* \
             --title "Vibration Tutorial $GITHUB_REF_NAME" \
-            --notes-file packaging/release-notes.md \
+            --notes-file .github/release-notes.md \
             --generate-notes
