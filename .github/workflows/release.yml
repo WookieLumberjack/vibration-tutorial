@@ -264,7 +264,8 @@ jobs:
               mv egui vib-tutorial-egui
               tar czf "$base.tar.gz" vib-tutorial-egui ;;
             Windows)
-              mv egui vib-tutorial-egui
+              # copied, not moved: the folder of an app that has just closed can stay locked a moment
+              cp -r egui vib-tutorial-egui
               7z a -tzip -mx=9 "$base.zip" vib-tutorial-egui > /dev/null ;;
             macOS)
               # A plain bundle: the binary and its notes in Contents/MacOS, where the app looks for them.
