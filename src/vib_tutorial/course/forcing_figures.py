@@ -1,6 +1,6 @@
 """Forcing an oscillator's notes' figures: the pulses and the steps that build them (`transient_figures`), and a
 square wave built from its harmonics and a coefficient found by an average (`periodic_figures`), the two halves
-of the merged page (#478 Phase 4). """
+of the merged page (#478 Phase 4)."""
 
 from __future__ import annotations
 
