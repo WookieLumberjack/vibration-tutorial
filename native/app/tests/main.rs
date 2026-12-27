@@ -60,7 +60,7 @@ fn every_test_file_is_a_module() {
         let module = (path.extension().is_some_and(|e| e == "rs") && stem != "main") || path.join("mod.rs").exists();
         if module {
             assert!(
-                main.contains(&format!("\nmod {stem};\n")),
+                main.lines().any(|l| l == format!("mod {stem};")), // `lines`: a Windows checkout's CRLF too
                 "tests/{stem} isn't a module of main.rs"
             );
         }

@@ -147,10 +147,9 @@ fn the_hint_opens_the_notes_at_its_section() {
     );
     h.get_by_label("Read it in the notes").click();
     h.run();
-    let want = format!(
-        "file://{}?theme=light#free-vibration",
-        folder.join("sdof_page.html").display()
-    );
+    // the URL as `notes_link` spells it (`file:///C:/…` on Windows, its unit tests)
+    let at = vib_app::notes_link::file_url(&folder.join("sdof_page.html"), "free-vibration").unwrap();
+    let want = vib_app::notes_link::with_theme(&at, "Light");
     assert_eq!(*opened.borrow(), vec![want]);
     std::fs::remove_dir_all(&folder).unwrap();
 }
