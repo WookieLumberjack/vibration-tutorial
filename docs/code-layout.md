@@ -543,7 +543,8 @@ and holds the models' build to a size budget), for a browser front end.
   back as LaTeX for KaTeX, `inline_tex.rs`, the Unicode kept as its fallback), the stylesheet with
   every theme's colors (`style.rs`), the search index, and each page's Check yourself asked by `vib-models`'
   problems (`quiz.rs`, `problems::ask`). It took over from the Python's `course/notes_export.py` (retired; in the git
-  history) writing the same pages but the quizzes' numbers; its tests export the whole course and check them, and
+  history) writing the same pages but the quizzes' numbers; its tests export the whole course and check them (and
+  drive a page in a headless Chromium, `tests/smoke.js`), and
   `tests/test_notes_assets.py` what it takes from the package (the fonts, the pinned KaTeX, `notes.js`).
 - **The Rust kernels.** `native/kernels/` (`vib-kernels`, plain Rust) is the numerics the models and the Python
   share; `native/src/` (`vib-native`) binds them for Python (`vib_tutorial._native`, built by maturin), and

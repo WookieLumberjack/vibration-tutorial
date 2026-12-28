@@ -12,7 +12,9 @@
 //! `index.html`, `search-index.js`, `notes.css` and `notes.js`, with the fonts in `<out>/fonts` and KaTeX in
 //! `<out>/katex`. `cargo run -p vib-notes -- <out>` runs it.
 //!
-//! Working on it: `tests/main.rs` exports the notes once and checks what they hold, page by page;
+//! Working on it: `tests/main.rs` exports the notes once and checks what they hold, page by page, and drives a page
+//! in a headless Chromium (`tests/smoke.js`: KaTeX, the quiz, print, the popover, search; skipped where there's
+//! none, `VIB_BROWSER` names one, never skipped on CI);
 //! `tests/test_notes_assets.py` checks what it takes from the package (the fonts, the pinned KaTeX, `notes.js`).
 
 pub mod data;

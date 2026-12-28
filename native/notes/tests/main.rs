@@ -537,3 +537,102 @@ fn the_pages_carry_no_qt_layout_and_say_a_quizs_verdict_in_words() {
         "ωn is the rate"
     );
 }
+
+/// A headless Chromium to drive the notes in: `VIB_BROWSER`, Chrome or Chromium on the path, or Playwright's
+/// headless shell if it's been installed.
+fn browser() -> Option<PathBuf> {
+    if let Some(b) = std::env::var_os("VIB_BROWSER").filter(|b| !b.is_empty()) {
+        return Some(PathBuf::from(b));
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for name in [
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+        "chrome",
+        "chrome.exe",
+    ] {
+        if let Some(found) = std::env::split_paths(&path).map(|d| d.join(name)).find(|p| p.is_file()) {
+            return Some(found);
+        }
+    }
+    // where Chrome installs itself on macOS and Windows (GitHub's runners have it there)
+    let installed = [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    ];
+    if let Some(found) = installed.iter().map(PathBuf::from).find(|p| p.is_file()) {
+        return Some(found);
+    }
+    let cache = PathBuf::from(std::env::var_os("HOME")?)
+        .join(".cache")
+        .join("ms-playwright");
+    std::fs::read_dir(cache).ok()?.flatten().find_map(|e| {
+        let shell = e
+            .path()
+            .join("chrome-headless-shell-linux64")
+            .join("chrome-headless-shell");
+        (e.file_name().to_string_lossy().starts_with("chromium_headless_shell") && shell.is_file()).then_some(shell)
+    })
+}
+
+#[test]
+fn the_notes_run_in_a_browser() {
+    // T-6: notes.js's quiz, print, popover and search, and KaTeX, run in a real browser on an exported page
+    // (tests/smoke.js says what it checks). On a machine with none, skipped, but never on CI.
+    let Some(browser) = browser() else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "no headless Chromium on CI: set VIB_BROWSER"
+        );
+        eprintln!("the_notes_run_in_a_browser: no Chrome or Chromium found, skipped");
+        return;
+    };
+    let smoke = include_str!("smoke.js");
+    std::fs::write(OUT.join("smoke.js"), smoke).unwrap();
+    let html = page("isolation_page.html").replace("</body>", "<script src=\"smoke.js\"></script>\n</body>");
+    std::fs::write(OUT.join("smoke_page.html"), html).unwrap();
+    let url = url_of(&OUT.join("smoke_page.html")) + "?theme=dark";
+    let run = std::process::Command::new(&browser)
+        .args([
+            "--headless",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--no-first-run",
+            "--allow-file-access-from-files",
+            "--virtual-time-budget=10000",
+            "--dump-dom",
+            &url,
+        ])
+        .output()
+        .unwrap_or_else(|e| panic!("{}: {e}", browser.display()));
+    let dom = String::from_utf8_lossy(&run.stdout);
+    let found = dom
+        .split_once("<pre id=\"smoke\">")
+        .and_then(|(_, rest)| rest.split_once("</pre>"))
+        .map(|(lines, _)| lines.to_string())
+        .unwrap_or_else(|| {
+            panic!(
+                "no result from {}: {}",
+                browser.display(),
+                String::from_utf8_lossy(&run.stderr)
+            )
+        });
+    let failed: Vec<&str> = found.lines().filter(|l| !l.starts_with("ok ")).collect();
+    assert!(failed.is_empty(), "in the browser:\n{found}");
+    assert!(found.lines().count() >= 14, "every check ran:\n{found}");
+}
+
+/// A file's `file://` URL.
+fn url_of(path: &std::path::Path) -> String {
+    let path = path.canonicalize().unwrap();
+    let text = path.to_string_lossy();
+    let text = text.trim_start_matches(r"\\?\").replace('\\', "/"); // Windows' verbatim prefix
+    if text.starts_with('/') {
+        format!("file://{text}")
+    } else {
+        format!("file:///{text}")
+    }
+}
