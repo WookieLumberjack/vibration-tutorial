@@ -53,7 +53,7 @@ use crate::ring_drawn::{RingDid, RingPaint, RingView};
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/variability_page.json");
-pub const TABS: [&str; 4] = ["Scatter", "Ring modes", "Forced", "Theory"];
+pub const TABS: [&str; 3] = ["Scatter", "Ring modes", "Forced"];
 pub const FORCES_NAME: &str = "The forces on the picked blade";
 const MAX_DOF: usize = 8;
 const PLAYED_AFTER: f64 = 10.0; // s of run: long enough for the response to settle after a change
@@ -62,8 +62,6 @@ const TEXT_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's si
 const DOF_TIP: &str = "Same chain as the Simulation page; changing it here changes it there too.";
 const TRIALS_TIP: &str = "<p>Scatter and rings to come back to, the ring set running at once. Once you've handled \
                           it, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-                      bar, or F1.</p>";
 const EDIT_NOTE: &str = "Its nominal masses, springs and dampers are edited on the Simulation page.";
 
 /// A handle's limits and feel (`GRIPS`): the blade's stiffness factor 1 + δ, the coupling k_c / k.
@@ -738,9 +736,7 @@ impl VariabilityPage {
                 TAB_SCATTER => self.scatter_tab(ui, paint),
                 TAB_MODES => self.modes_tab(ui, paint),
                 TAB_FORCED => self.forced_tab(ui, paint),
-                _ => {
-                    rich::label(ui, THEORY, false);
-                }
+                _ => {}
             });
     }
 

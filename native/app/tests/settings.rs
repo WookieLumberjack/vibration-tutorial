@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use vib_app::look;
@@ -117,7 +118,10 @@ fn a_pages_first_visit_puts_up_its_strip_once() {
     let mut h = harness(Settings::at(path.clone()));
     assert!(h.state().strip_showing(), "the first page, first shown");
     h.get_by_label("The course starts here.");
-    h.get_by_label("F1 opens the page's notes.");
+    assert!(
+        h.query_by_label("F1 opens the page's notes.").is_none(),
+        "no notes here (this shell has no folder of them): no F1 to name"
+    );
     h.get_by_label("Close the first-visit strip").click();
     h.run();
     assert!(!h.state().strip_showing(), "closed");
@@ -358,4 +362,56 @@ fn every_page_done_shows_the_courses_end_once() {
     let mut h = harness(Settings::at(path));
     h.run();
     assert!(!h.state().ending_showing(), "shown once, not every run");
+}
+
+#[test]
+fn the_windows_place_is_kept_as_it_closes() {
+    // #950 B7 (U-5): the window's size (and where the platform says, its corner) written as the app closes, for
+    // main.rs to open it there next time
+    use eframe::App;
+    let path = folder("place").join(FILE);
+    let mut h = harness(Settings::at(path.clone()));
+    // where the platform says the window is (kittest says nothing of it)
+    let info = h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default();
+    info.inner_rect = Some(egui::Rect::from_min_size(
+        egui::pos2(108.0, 90.0),
+        egui::vec2(1280.0, 800.0),
+    ));
+    info.outer_rect = Some(egui::Rect::from_min_size(
+        egui::pos2(100.0, 60.0),
+        egui::vec2(1296.0, 838.0),
+    ));
+    h.run_steps(2);
+    let place = h.state().place().expect("the window's place noted");
+    assert_eq!(
+        (place.x, place.y, place.width, place.height),
+        (Some(100.0), Some(60.0), 1280.0, 800.0)
+    );
+    h.state_mut().on_exit();
+    assert_eq!(read(&path).window, Some(place));
+    assert_eq!(
+        Settings::at(path).saved().window,
+        Some(place),
+        "read back by the next run"
+    );
+}
+
+#[test]
+fn the_strip_names_f1_where_the_page_has_notes() {
+    // #950 B7 (U-7): a folder holding the first page's notes, so F1 has something to open
+    let notes = folder("strip-notes");
+    let mut settings = Some(Settings::at(folder("strip-notes-settings").join(FILE)));
+    let first = vib_app::data::course()[0].pages[0].attr.clone();
+    std::fs::write(
+        notes.join(format!("{first}.html")),
+        "<!doctype html><title>notes</title>",
+    )
+    .unwrap();
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(move |cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(Some(notes.clone()), Box::new(|_| {})).with_settings(settings.take().expect("built once"))
+    });
+    h.run();
+    assert!(h.state().strip_showing());
+    h.get_by_label("F1 opens the page's notes.");
 }

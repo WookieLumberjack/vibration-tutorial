@@ -48,7 +48,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/diagnostics_page.json");
-pub const TABS: [&str; 4] = ["Run-up", "Gear & bearing", "Shaft", "Theory"];
+pub const TABS: [&str; 3] = ["Run-up", "Gear & bearing", "Shaft"];
 pub const GEAR_FAULTS: [GearFault; 3] = [GearFault::None, GearFault::Eccentric, GearFault::Crack];
 pub const BEARING_FAULTS: [BearingFault; 4] = [
     BearingFault::None,
@@ -644,13 +644,7 @@ impl DiagnosticsPage {
             TAB_RUNUP => self.run_up_tab(ui, paint),
             TAB_GEAR => self.gear_tab(ui, paint),
             TAB_SHAFT => self.shaft_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

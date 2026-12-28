@@ -61,8 +61,6 @@ const READOUT_PX: f32 = 54.0;
 const CAPACITY: usize = 60_000; // rows: a minute at a row a millisecond
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the train, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 const CLEAR_TIP: &str = "<p>Forget the measured points.</p>";
 const RESET_TIP: &str = "<p>Start the train again from rest, held until started; your points are kept.</p>";
 const NO_WALK: &str = "Walk the train at a frequency: what's left over past the last disk is zero at a natural \
@@ -774,9 +772,7 @@ impl TorsionalPage {
         match self.state.tab {
             TAB_CRITICALS => self.criticals_tab(ui, paint),
             TAB_MODES => self.modes_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

@@ -23,8 +23,9 @@ const MAX_DRAG: f64 = 0.45;
 pub const PLUCK_GAIN: f64 = SWING / 0.02;
 const MIN_PEAK: f64 = 1e-6;
 const GRIP_R: f64 = 0.06;
-/// px: the smallest the mass's label is drawn inside the block; smaller, it goes beside the block.
-const MASS_TEXT_MIN: f32 = 10.0;
+/// px: the mass's label inside the block only at the house size (#950 B7, U-8: it was shrunk to 8 px, then 10);
+/// where the block can't hold it so, it goes beside the block.
+const MASS_TEXT_MIN: f32 = crate::look::TEXT_PX;
 const VIEW: (f64, f64, f64, f64) = (-0.25, -0.85, 2.7, 0.6); // x0, y0, x1, y1
 
 pub const BODY_TIP: &str = "<p>The mass on its spring and damper, moving as it runs (magnified: the bar underneath \
@@ -315,7 +316,7 @@ impl BodyView {
         );
         let text_on = crate::controls::text_on(paint.mass);
         let room = 0.9 * block.width() / (0.55 * self.labels[0].chars().count() as f32); // the label's font fits the block
-        let small = FontId::proportional(room.clamp(8.0, crate::look::TEXT_PX));
+        let small = FontId::proportional(room.clamp(MASS_TEXT_MIN, crate::look::TEXT_PX));
         for label in &self.labels {
             crate::shown::record("label", label);
         }
@@ -364,7 +365,7 @@ impl BodyView {
         }
         let r = (GRIP_R * scale) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), r, paint.background, look::stroke(2.0, paint.strong));
+            crate::grip::ring(&painter, to(spot), r, paint.background, paint.strong);
         }
         self.scale_bar(&painter, &to, &font, paint);
         did

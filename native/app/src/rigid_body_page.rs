@@ -50,7 +50,7 @@ use crate::tables::{Table, table};
 use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/rigid_body_page.json");
-pub const TABS: [&str; 5] = ["Principal axes", "Components", "Energy", "Orientation", "Theory"];
+pub const TABS: [&str; 4] = ["Principal axes", "Components", "Energy", "Orientation"];
 const PROBE_STEPS: f64 = 200.0; // steps in a frame while the cost of a step isn't known yet
 const CHECK_POINTS: usize = 2000; // the plots' samples, at most
 const TRAIL: f64 = 3.0; // s of ω's direction drawn
@@ -678,13 +678,7 @@ impl RigidBodyPage {
                 TAB_COMPONENTS => self.components_tab(ui, paint),
                 TAB_ENERGY => self.energy_tab(ui, paint),
                 TAB_ORIENTATION => self.orientation_tab(ui, paint),
-                _ => {
-                    rich::label(
-                        ui,
-                        "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                        false,
-                    );
-                }
+                _ => {}
             });
     }
 

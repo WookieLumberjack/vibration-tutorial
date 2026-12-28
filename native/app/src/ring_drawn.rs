@@ -120,6 +120,10 @@ impl RingView {
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, NAME));
         let response = crate::rich::tip(response, tip);
         let (_, from) = Self::mapping(rect);
+        crate::grip::body(
+            &response,
+            response.hover_pos().is_some_and(|p| self.grab_at(from(p)).is_some()),
+        );
         let mut did = Vec::new();
         // what's under the press, as Qt takes it there (egui starts a drag a few pixels on)
         let pressed_at = ui

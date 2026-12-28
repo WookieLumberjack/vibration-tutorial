@@ -52,7 +52,7 @@ use crate::rich;
 use crate::table_drawn::{TableDid, TablePaint, TableView};
 use crate::trials::{Ask, Run, TrialBox};
 
-pub const TABS: [&str; 4] = ["Spectrum", "Building", "Design", "Theory"];
+pub const TABS: [&str; 3] = ["Spectrum", "Building", "Design"];
 pub const FORCES_NAME: &str = "The forces on the picked oscillator";
 pub const DATA: &str = include_str!("../../data/shock_page.json");
 const MAX_DOF: usize = 8;
@@ -62,8 +62,6 @@ const TEXT_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's si
 const DOF_TIP: &str = "Same chain as the Simulation page; changing it here changes it there too.";
 const TRIALS_TIP: &str = "<p>Shots to come back to, fired at once. Once you've handled the table, some ask you to \
 predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 const EDIT_LINK: &str = "Its floors, stories and dampers are the <a href='#sim'>Simulation page</a>'s chain.";
 
 /// A story's stiffness factor: e times every 0.5 display units sideways (`STORY`).
@@ -728,9 +726,7 @@ impl ShockPage {
                 TAB_SPECTRUM => self.spectrum_tab(ui, paint),
                 TAB_BUILDING => self.building_tab(ui, paint),
                 TAB_DESIGN => self.design_tab(ui, paint),
-                _ => {
-                    rich::label(ui, THEORY, false);
-                }
+                _ => {}
             });
     }
 

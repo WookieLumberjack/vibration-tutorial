@@ -55,7 +55,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/updating_page.json");
-pub const TABS: [&str; 4] = ["Correlation", "Sensors", "Updating", "Theory"];
+pub const TABS: [&str; 3] = ["Correlation", "Sensors", "Updating"];
 pub const STRUCTURE_NAME: &str = "The structure, as tested";
 pub const MODEL_NAME: &str = "The model, to handle as it runs";
 pub const FORCES_NAME: &str = "The forces on the model's picked mass";
@@ -67,8 +67,6 @@ const TEXT_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's si
 const DOF_TIP: &str = "Same chain as the Simulation page; changing it here changes it there too.";
 const TRIALS_TIP: &str = "<p>Errors to come back to, each set going at once. Once you've watched the model against \
                           the structure, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-                      bar, or F1.</p>";
 
 /// A handle's limits and feel (`GRIPS`).
 pub fn grip(name: &str) -> Grip {
@@ -874,9 +872,7 @@ impl UpdatingPage {
                 TAB_CORRELATION => self.correlation_tab(ui, paint),
                 TAB_SENSORS => self.sensors_tab(ui, paint),
                 TAB_UPDATING => self.updating_tab(ui, paint),
-                _ => {
-                    rich::label(ui, THEORY, false);
-                }
+                _ => {}
             });
     }
 

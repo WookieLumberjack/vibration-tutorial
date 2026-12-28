@@ -27,7 +27,7 @@ use egui_plot::{HLine, LineStyle, MarkerShape, PlotPoint, VLine};
 use serde_json::Value;
 use vib_models::grips::Grip;
 use vib_models::integration::{SCHEMES, Scheme};
-use vib_models::integration_views::{self as view, IntegrationTrial, ROLES, SpectralRecorder, TABS as SPECTRAL_TABS};
+use vib_models::integration_views::{self as view, IntegrationTrial, ROLES, SpectralRecorder};
 use vib_models::live_integration::{LiveIntegration, period};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
@@ -45,7 +45,7 @@ use crate::sdof_page::{SPEEDS, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/integration_page.json");
-pub const TABS: [&str; 4] = ["Spectral radius", "Period error", "Numerical damping", "Theory"];
+pub const TABS: [&str; 3] = ["Spectral radius", "Period error", "Numerical damping"];
 const STEP: f64 = 1.0 / 60.0; // s: a test's step's slice (the Python's IntegrationPage.STEP)
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const RATIO_BOUNDS: (f64, f64) = (0.01, 10.0); // Δt/T the step line drags between (the plots' span)
@@ -635,15 +635,7 @@ impl IntegrationPage {
             }
         });
         ui.separator();
-        if self.state.tab < SPECTRAL_TABS.len() {
-            self.spectral(ui, paint);
-        } else {
-            rich::label(
-                ui,
-                "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                false,
-            );
-        }
+        self.spectral(ui, paint); // every tab is one of the spectral ones
     }
 
     fn spectral(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {

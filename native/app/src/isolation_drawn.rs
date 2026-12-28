@@ -461,7 +461,7 @@ impl IsolationView {
         let gap = 2.2 * GRIP_PX;
         for (name, spot) in self.grip_spots() {
             let p = to(spot);
-            painter.circle(p, GRIP_PX, paint.background, look::stroke(2.0, paint.strong));
+            crate::grip::ring(&painter, p, GRIP_PX, paint.background, paint.strong);
             let (text, at, align) = match name {
                 "mass" => (&self.labels[0], to((mx0, my1)), Align2::LEFT_BOTTOM),
                 "deflection_mm" => (&self.labels[1], pos2(p.x - gap, p.y), Align2::RIGHT_CENTER),

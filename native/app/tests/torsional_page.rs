@@ -11,7 +11,7 @@ use vib_app::page::Page;
 use vib_app::torsional_drawn::NAME;
 use vib_app::torsional_page::{Field, TorsionalPage};
 use vib_models::torsional_startup::MotorKind;
-use vib_models::torsional_views::{COMPRESSOR_NAME, TAB_CRITICALS, TAB_MODES, TAB_THEORY, TABS, TorsionalState};
+use vib_models::torsional_views::{COMPRESSOR_NAME, TAB_CRITICALS, TAB_MODES, TABS, TorsionalState};
 
 fn harness() -> Harness<'static, TorsionalPage> {
     page_harness(TorsionalPage::new())
@@ -87,8 +87,6 @@ fn every_control_is_named_and_it_opens_at_rest() {
         h.get_by_label(name);
     }
     h.check_accessibility();
-    h.state_mut().set_tab(TAB_THEORY);
-    h.run();
 }
 
 #[test]

@@ -54,7 +54,7 @@ use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
-pub const TABS: [&str; 4] = ["Radiation", "Transmission", "SEA", "Theory"];
+pub const TABS: [&str; 3] = ["Radiation", "Transmission", "SEA"];
 pub const PANEL_NAME: &str = "The panel from the room, its deflection in color";
 pub const SLICE_NAME: &str = "The sound in a slice across the panel's middle, out into the room";
 pub const FORCES_NAME: &str = "The forces on the panel";
@@ -71,8 +71,6 @@ const SPEED_TIP: &str = "<p>Drive periods a second, over two: 1× is two periods
 const CLEAR_TIP: &str = "<p>Take every landed point off the tabs.</p>";
 const TRIALS_TIP: &str = "<p>Setups to come back to, started at once. Once you've handled the panel, some ask you to \
 predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `AcousticsState`), its prediction left to the trial
 /// box: a field it leaves out, the default's.
@@ -726,9 +724,7 @@ impl AcousticsPage {
                 Some(TabView::Radiation(rv)) => radiation_tab(ui, rv, paint, &tips),
                 Some(TabView::Transmission(tv)) => transmission_tab(ui, tv, paint, &tips),
                 Some(TabView::Sea(sv)) => sea_tab(ui, sv, paint, &tips),
-                None => {
-                    rich::label(ui, THEORY, false);
-                }
+                None => {}
             });
     }
 }

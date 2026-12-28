@@ -48,7 +48,7 @@ use crate::sdof_page::{SPEEDS, grip, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/signals_page.json");
-pub const TABS: [&str; 4] = ["Windows", "Spectrogram", "Transducers", "Theory"];
+pub const TABS: [&str; 3] = ["Windows", "Spectrogram", "Transducers"];
 const STEP: f64 = 0.5; // s: a test's step's slice (the Python page's STEP)
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const BLOW_SHOWN: f64 = 0.12; // s (on screen, at the run's speed) the hammer's arrow shows after a blow
@@ -58,8 +58,6 @@ const BODY_NAME: &str = "The body on its spring and damper, an accelerometer on 
 const FORCES_NAME: &str = "The forces on the body";
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the body and the analyzer, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 
 /// What a control belongs to: the body, the force, the analyzer (each changes the run), or the view alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -666,9 +664,7 @@ impl SignalsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.sensors_tab(ui, paint));
             }
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

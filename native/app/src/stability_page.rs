@@ -44,13 +44,13 @@ use crate::trials::{Ask, Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/stability_page.json");
 pub const PRESETS: [&str; 6] = [CLASSIC, SWIRL, OIL_WHIRL, ASYMMETRIC, PARTIAL_RUB, FULL_RUB];
-pub const TABS: [&str; 3] = ["Stability", "Waterfall", "Theory"];
+pub const TABS: [&str; 2] = ["Stability", "Waterfall"];
 pub const STRIP_SECONDS: f64 = 5.0;
 const STEP: f64 = 0.02; // s: a test's step's slice
 const TEXT_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's sizes
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const SPEED_RANGE: (f64, f64) = (0.0, 20000.0);
-const PRESET_WIDTH: f32 = 130.0; // px: the preset's box, as narrow as the Python's
+const PRESET_WIDTH: f32 = 130.0; // px: the preset's box at its narrowest (it takes the room beside its label)
 
 const PRESET_TIP: &str = "<p>A rotor: the classic Jeffcott rotor; with its bearings' oil swirling round at half the \
 speed; upright in plain journal bearings; a two-pole rotor, its shaft stiffer one way; a seal ring the sagging disk \
@@ -272,13 +272,14 @@ impl StabilityPage {
         egui::Grid::new("rotor").num_columns(2).show(ui, |ui| {
             let l = ui.label("Rotor:");
             let before = self.state.preset.clone();
-            // as wide as the Python's box, the name cut short there
+            // the room beside its label, a long name cut short there (its full name in the list)
             let r = ui
                 .scope(|ui| {
-                    ui.set_max_width(PRESET_WIDTH);
+                    let width = (ui.available_width() - 4.0).max(PRESET_WIDTH); // the room there (#950 B7, U-6)
+                    ui.set_max_width(width);
                     egui::ComboBox::from_id_salt("preset")
                         .selected_text(self.state.preset.as_str())
-                        .width(PRESET_WIDTH)
+                        .width(width)
                         .truncate()
                         .show_ui(ui, |ui| {
                             for p in PRESETS {
@@ -508,13 +509,7 @@ impl StabilityPage {
         match self.state.tab {
             TAB_STABILITY => self.stability_tab(ui, paint),
             TAB_WATERFALL => self.waterfall_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 
@@ -654,10 +649,11 @@ impl StabilityPage {
 
     fn stability_text(&self, sv: &StabilityView, known: Option<&StabilityView>) -> String {
         if self.session.live.ringing() {
-            return "It's ringing: hold the speed a second and how fast it dies away lands here.".into();
+            return "It's ringing: hold the speed for a second and how fast it dies away lands here, as a point."
+                .into();
         }
         let n = sv.rpm.len();
-        let ask = "Tap the disk at a steady speed: a second later how damped its whirl is lands at that speed.";
+        let ask = "Tap the disk while it turns at a steady speed: a second later its whirl's damping ratio lands here, at that speed.";
         let mut text = if n > 0 {
             format!("{n} point{} landed. {ask}", if n != 1 { "s" } else { "" })
         } else {

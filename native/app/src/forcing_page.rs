@@ -51,7 +51,7 @@ use crate::trials::{Ask, Run, TrialBox};
 const PLUCK_M: f64 = 0.02;
 
 pub(crate) const DATA: &str = include_str!("../../data/forcing_page.json");
-pub const TABS: [&str; 4] = ["Convolution", "Pulse spectrum", "Harmonics", "Theory"];
+pub const TABS: [&str; 3] = ["Convolution", "Pulse spectrum", "Harmonics"];
 pub use crate::sdof_page::SPEEDS;
 pub const STRIP_SECONDS: f64 = 8.0; // the time plots' window
 const PEAK_SECONDS: f64 = 3.0; // the body's scale fits the largest swing this recent
@@ -839,13 +839,7 @@ impl ForcingPage {
             TAB_CONV => self.conv_tab(ui, paint),
             TAB_PULSE => self.pulse_tab(ui, paint),
             TAB_HARM => self.harm_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

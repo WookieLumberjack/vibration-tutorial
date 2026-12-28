@@ -27,8 +27,7 @@ use crate::transient::linspace;
 // ----------------------------------------------------------------- the state (`course/torsional_trials.py`)
 pub const TAB_CRITICALS: usize = 0;
 pub const TAB_MODES: usize = 1;
-pub const TAB_THEORY: usize = 2;
-pub const TABS: [&str; 3] = ["Criticals", "Modes", "Theory"];
+pub const TABS: [&str; 2] = ["Criticals", "Modes"];
 pub const PLAYBACK: [f64; 8] = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0];
 pub const REAL_TIME: usize = 6;
 pub const MARGIN: f64 = 10.0; // % either side of the running speed a critical should stay out of (API 617's 10 %)

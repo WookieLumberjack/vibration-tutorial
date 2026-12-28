@@ -46,7 +46,7 @@ use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
-pub const TABS: [&str; 4] = ["Rainflow", "Ranges", "Damage", "Theory"];
+pub const TABS: [&str; 3] = ["Rainflow", "Ranges", "Damage"];
 pub const CHAIN_NAME: &str = "The bracket and its payload, shaken as it runs";
 pub const FORCES_NAME: &str = "The forces on the bracket";
 pub const DATA: &str = include_str!("../../data/fatigue_page.json");
@@ -57,8 +57,6 @@ const TAB_EVERY: usize = 10; // frames between redraws of the Ranges and Damage 
 const SPEED_TIP: &str = "<p>Simulated seconds per second.</p>";
 const TRIALS_TIP: &str = "<p>Setups to come back to, started at once. Once you've handled the bracket, some ask you \
 to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 
 /// What each grip sets (the boxes' fields): e times every `per` display units dragged, within the box's range.
 pub fn grip(field: &str) -> Option<Grip> {
@@ -575,9 +573,7 @@ impl FatiguePage {
                 TAB_RAINFLOW => self.rainflow_tab(ui, paint),
                 TAB_RANGES => self.ranges_tab(ui, paint),
                 TAB_DAMAGE => self.damage_tab(ui, paint),
-                _ => {
-                    rich::label(ui, THEORY, false);
-                }
+                _ => {}
             });
     }
 

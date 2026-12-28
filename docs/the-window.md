@@ -110,6 +110,10 @@ them all back. The course list folds away while presenting, and *Show panes* in 
 Presenting lasts for the session: the app always opens with every pane. With the controls folded away, **Alt+PgDown**
 and **Alt+PgUp** still step through the page's *Things to try*.
 
+**F6** puts a pointer on the page: a large dot in the force color follows the mouse, and clicks still reach the page
+under it. **F7** is ink: drag to draw on the page (the page's own grips wait), and F7 again gives the mouse back with
+the ink left showing. **Esc** clears the ink and turns both off; another page clears the ink too.
+
 ## Defaults
 
 *Defaults* (Ctrl+R) puts the page showing back as it first opened:

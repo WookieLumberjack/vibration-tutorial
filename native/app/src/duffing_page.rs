@@ -50,7 +50,7 @@ use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
-pub const TABS: [&str; 4] = ["Response", "Phase plane", "Ince–Strutt", "Theory"];
+pub const TABS: [&str; 3] = ["Response", "Phase plane", "Ince–Strutt"];
 pub const DATA: &str = include_str!("../../data/duffing_page.json");
 pub const BODY_NAME: &str = "The mass on its spring and damper, moving";
 pub const CHART_NAME: &str = "Pump depth μ against Pump frequency / natural frequency";
@@ -66,8 +66,6 @@ const READOUT_PX: f32 = 40.0; // the readout under the plot: room for two lines
 const LEVELS: (f64, f64) = (-0.05, GROWTH_TOP); // the chart's color scale, σ / ω_n
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the oscillator, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 const CLEAR_TIP: &str = "<p>Forget the landed points, the sweep's dots and the chart's points.</p>";
 
 fn speed_text(s: f64) -> String {
@@ -896,9 +894,7 @@ impl DuffingPage {
             TAB_RESPONSE => self.response_tab(ui, paint),
             TAB_PHASE => self.phase_tab(ui, paint),
             TAB_CHART => self.chart_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

@@ -56,7 +56,7 @@ use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
 use crate::present;
-use crate::settings::{Saved, Settings};
+use crate::settings::{Place, Saved, Settings};
 use crate::timing::{self, Ask, Scenario, Scenarios};
 
 /// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`).
@@ -142,6 +142,7 @@ pub struct Shell {
     startup: Option<timing::Startup>,
     /// What's kept between runs (`settings`): none until `with_settings`.
     settings: Settings,
+    place: Option<Place>, // the window's, as the platform last told it: kept as it closes
     /// The pages shown, in this run or an earlier one.
     seen: BTreeSet<String>,
     /// Each page's Things to try tried (by number from 0), in this run or an earlier one, by its place in `order`.
@@ -164,6 +165,8 @@ pub struct Shell {
     strip: Option<usize>,
     /// Whether P is down, holding the page's body pulled out.
     plucking: bool,
+    /// F6's pointer and F7's ink over the page (`ink.rs`).
+    ink: crate::ink::Ink,
     /// A note in the run bar until a time (egui's clock, s): what P does on a page it doesn't pluck.
     note: Option<(String, f64)>,
 }
@@ -220,6 +223,7 @@ impl Shell {
             stats: timing::overlay_asked(std::env::var("VIB_FRAME_STATS").ok()).then(timing::Overlay::new),
             startup: None,
             settings: Settings::none(),
+            place: None,
             seen: BTreeSet::new(),
             tried: vec![BTreeSet::new(); n_pages],
             restored: vec![false; n_pages],
@@ -230,6 +234,7 @@ impl Shell {
             ending: false,
             strip: None,
             plucking: false,
+            ink: Default::default(),
             note: None,
         }
     }
@@ -343,6 +348,11 @@ impl Shell {
         self.pages[i] = Some(page);
     }
 
+    /// F6's pointer and F7's ink over the page.
+    pub fn ink(&self) -> &crate::ink::Ink {
+        &self.ink
+    }
+
     pub fn show(&mut self, attr: &str) {
         let i = self.index(attr).unwrap_or_else(|| panic!("no page {attr}"));
         self.go(i);
@@ -358,6 +368,7 @@ impl Shell {
             self.plucking = false;
         }
         self.note = None; // it was about the page left
+        self.ink.page_changed(); // drawn on the page left
         self.current = i;
         self.last_in_group[self.group_of[i]] = i;
         let attr = self.order[i].attr.clone();
@@ -443,6 +454,7 @@ impl Shell {
         }
         self.recapped.extend(saved.recapped.iter().cloned());
         self.finished = saved.finished;
+        self.place = saved.window;
         if let Some(percent) = saved.size.filter(|p| (MIN_PERCENT..=MAX_PERCENT).contains(p)) {
             self.size = percent as f32 / 100.0;
         }
@@ -549,6 +561,11 @@ impl Shell {
         }
         self.recap_done_group();
         self.kept = self.keeping(); // the first frame too: a group finished in an earlier run recaps now
+        self.save_settings();
+    }
+
+    /// Everything kept written out now: `keep` when something's newly done, and the window's place as it closes.
+    fn save_settings(&mut self) {
         let mut solved: std::collections::BTreeMap<String, BTreeSet<String>> = Default::default();
         for (attr, key) in self.practice.solved() {
             solved.entry(attr.clone()).or_default().insert(key.clone());
@@ -569,6 +586,7 @@ impl Shell {
             reviewed: self.practice.reviewed().clone(),
             finished: self.finished,
             size: Some(size_percent(self.size)).filter(|&p| p != 100),
+            window: self.place,
         });
     }
 
@@ -669,6 +687,7 @@ impl Shell {
             Close,
         }
         let info = self.order[self.current].clone();
+        let has_notes = self.notes_url().is_some();
         let mut act = None;
         ui.horizontal_wrapped(|ui| {
             if info.builds_on.is_empty() {
@@ -699,7 +718,9 @@ impl Shell {
                     act = Some(Do::Try(goal.trial - 1));
                 }
             }
-            ui.weak("F1 opens the page's notes.");
+            if has_notes {
+                ui.weak("F1 opens the page's notes."); // only where there are notes to open (#950 B7, U-7)
+            }
             let r = ui.small_button("✕").on_hover_text("Close this");
             let enabled = r.enabled();
             r.widget_info(move || {
@@ -902,6 +923,8 @@ impl Shell {
         let (mut step, mut group_step, mut group) = (0i32, 0i32, None);
         let (mut notes, mut run, mut defaults, mut practice) = (false, false, false, false);
         let (mut hold, mut unhold, mut trial, mut present) = (false, false, 0, false);
+        let (mut pointer, mut ink, mut unink) = (false, false, false);
+        let inked = self.ink.active(); // Esc is the ink's only while there's some, or a pointer
         ctx.input_mut(|i| {
             if i.consume_key(ctrl_shift, Key::PageDown) {
                 group_step = 1;
@@ -932,6 +955,9 @@ impl Shell {
             practice = i.consume_key(Modifiers::COMMAND, Key::F2);
             defaults = i.consume_key(Modifiers::COMMAND, Key::R);
             present = i.consume_key(Modifiers::NONE, Key::F5);
+            pointer = i.consume_key(Modifiers::NONE, Key::F6);
+            ink = i.consume_key(Modifiers::NONE, Key::F7);
+            unink = inked && i.consume_key(Modifiers::NONE, Key::Escape);
         });
         // Space is a text box's while it has the focus.
         if !ctx.egui_wants_keyboard_input() {
@@ -978,6 +1004,15 @@ impl Shell {
         }
         if present {
             present::set_level(ctx, present::next(present::level(ctx)));
+        }
+        if pointer {
+            self.ink.toggle(crate::ink::Mode::Pointer);
+        }
+        if ink {
+            self.ink.toggle(crate::ink::Mode::Ink);
+        }
+        if unink {
+            self.ink.clear();
         }
     }
 
@@ -1280,10 +1315,40 @@ impl Shell {
     }
 }
 
+impl Shell {
+    /// The window's place as the platform tells it, noted each frame (written out as it closes, `on_exit`):
+    /// not while it's maximized or full screen, whose size isn't the reader's to come back to.
+    fn track_place(&mut self, ctx: &egui::Context) {
+        let place = ctx.input(|i| {
+            let v = i.viewport();
+            if v.maximized == Some(true) || v.fullscreen == Some(true) || v.minimized == Some(true) {
+                return None;
+            }
+            let inner = v.inner_rect?;
+            let outer = v.outer_rect;
+            Some(Place {
+                x: outer.map(|r| r.min.x.round()),
+                y: outer.map(|r| r.min.y.round()),
+                width: inner.width().round(),
+                height: inner.height().round(),
+            })
+        });
+        if place.is_some() {
+            self.place = place;
+        }
+    }
+
+    /// The window's place as last noted, if any.
+    pub fn place(&self) -> Option<Place> {
+        self.place
+    }
+}
+
 impl eframe::App for Shell {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let update_began = Instant::now();
         let ctx = ui.ctx().clone();
+        self.track_place(&ctx);
         self.timing_frame(&ctx);
         for go in self.served.as_ref().map(NotesServer::take).unwrap_or_default() {
             self.follow(&ctx, go);
@@ -1336,13 +1401,21 @@ impl eframe::App for Shell {
         let theme = self.themes[self.theme].clone();
         let mut draw_ms = 0.0;
         let attr = self.current().attr.clone();
-        egui::CentralPanel::default().show(ui, |ui| {
-            let draw_began = Instant::now();
-            // each page under its own id: its plots' memories (bounds, whether they fit the data) are its own, not
-            // shared with another page's plot of the same name (#910: Torsional's pinned "strip" froze the next's)
-            ui.push_id(&attr, |ui| self.page().ui(ui, &theme));
-            draw_ms = draw_began.elapsed().as_secs_f64() * 1e3;
-        });
+        let page_rect = egui::CentralPanel::default()
+            .show(ui, |ui| {
+                let draw_began = Instant::now();
+                // each page under its own id: its plots' memories (bounds, whether they fit the data) are its own, not
+                // shared with another page's plot of the same name (#910: Torsional's pinned "strip" froze the next's)
+                ui.push_id(&attr, |ui| self.page().ui(ui, &theme));
+                draw_ms = draw_began.elapsed().as_secs_f64() * 1e3;
+            })
+            .response
+            .rect;
+        let force = theme
+            .role("force")
+            .and_then(look::color)
+            .unwrap_or(ctx.global_style().visuals.error_fg_color);
+        self.ink.ui(&ctx, page_rect, force);
         if let Some(text) = plots::take_note() {
             let now = ctx.input(|i| i.time);
             self.note = Some((text, now + SAVED_SECONDS)); // a plot's file saved, from its right-click menu
@@ -1393,6 +1466,11 @@ impl eframe::App for Shell {
                 ctx.request_repaint(); // the frame that shows the first one painted
             }
         }
+    }
+
+    /// Closing: the window's place kept with the rest, so it opens there next time (#950 B7, U-5).
+    fn on_exit(&mut self) {
+        self.save_settings();
     }
 }
 

@@ -304,15 +304,19 @@ impl RotorView {
             self.gain + 0.08 * (target - self.gain)
         };
         let g = self.gain;
-        let scale = format!("motion ×{}", round_gain(g * metres));
-        crate::shown::record("label", &scale);
-        painter.text(
-            rect.right_top() + vec2(-6.0, 4.0),
-            Align2::RIGHT_TOP,
-            scale,
-            font.clone(),
-            paint.muted,
-        );
+        // only once there's motion to magnify: at rest the gain is its cap's, a number that means nothing
+        // (#950 B7, U-6: "motion ×62,000,000" on a stopped rotor)
+        if peak > MIN_PEAK {
+            let scale = format!("motion ×{}", round_gain(g * metres));
+            crate::shown::record("label", &scale);
+            painter.text(
+                rect.right_top() + vec2(-6.0, 4.0),
+                Align2::RIGHT_TOP,
+                scale,
+                font.clone(),
+                paint.muted,
+            );
+        }
 
         // the stations, where they are now
         let zs = [0.0, s.a(), 0.5 * s.length, s.length];
@@ -415,6 +419,15 @@ impl RotorView {
         };
         if response.double_clicked() {
             (self.yaw, self.pitch) = (YAW, PITCH);
+        }
+        // the disk is what a drag pushes (elsewhere a drag turns the view)
+        let on_disk = response.hover_pos().is_some_and(|at| {
+            let p = to_view(at);
+            let (x, y) = project(here[1], yaw, pitch);
+            (x - p.0).hypot(y - p.1) <= GRAB * disc_r
+        });
+        if on_disk || self.grip.is_some() {
+            crate::grip::body(&response, on_disk);
         }
         if response.drag_started()
             && let Some(at) = response.interact_pointer_pos()

@@ -472,6 +472,10 @@ impl MountView {
             self.orbit = Orbit::default();
         }
         let screen = self.screen(rect, s.layout);
+        let on = response
+            .hover_pos()
+            .is_some_and(|p| !matches!(self.hit(rect, s, p), Hold::Turning));
+        crate::grip::body(response, on);
         if response.drag_started()
             && let Some(at) = ui
                 .input(|i| i.pointer.press_origin())

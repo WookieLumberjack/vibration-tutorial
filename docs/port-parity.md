@@ -24,7 +24,7 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | Practice, Ctrl+F2 | Practice, Ctrl+F2 (#748) | ported |
 | Theme box | Theme box | ported |
 | The Projector theme: every pen twice as wide, every marker 1.4 times as large (`plot_patches.mkPen`) | the plots' series and every stroke of a drawn body (`look::set_scales`, #950 A3); a page's own markers on a plot (a scrub line, a drive's line) keep their width | ported |
-| Theory, F1 (the page's Theory tab) | Notes, F1: the page's notes in the browser | dropped: the notes are exported HTML, read in the browser (step 1) |
+| Theory, F1 (the page's Theory tab) | Notes, F1: the page's notes in the browser; no Theory tab (#950 B7, U-2) | dropped: the notes are exported HTML, read in the browser (step 1) |
 | Theory window, Ctrl+F1; Ctrl+F; Alt+← / →; Ctrl+= / − / 0 | the browser's own search, history and zoom | dropped: the notes are in the browser |
 | Size box (scales the window, after a restart) | Size (egui's zoom factor, at once; Ctrl+= / − / 0 step it), kept between runs (#950 A3) | ported |
 | About: the version, the keys, the disclaimer and the license | Keys: the keys, then the version, the disclaimer and the license (`shell::DISCLAIMER`, #950 A9); LICENSE in each download | ported, in the Keys window |
@@ -35,7 +35,7 @@ The window chrome the pages share is listed once, under [The shell](#the-shell).
 | A plot's right-click menu: Copy data as CSV, Save data as CSV…, Save image as PNG…, Show all, Hold these curves, Clear held curves; none on an editing canvas | the same but Show all (no plot can be zoomed or panned); the files go to Downloads (the home folder without one), with no dialog, named after the plot, and the run bar says where (`plots.rs`, #950 A4); none on the Frame builder's canvas | ported |
 | Hovering a curve reads its value | none | not ported (optional in #950 A4) |
 | F5 Present (its three levels), Show panes | the same, the course list folded too; for the session only (#689 decision 7), not kept (`present.rs`, #950 A3) | ported |
-| F6 pointer, F7 ink, Esc | none | dropped from v0.4.0: they follow after it (#950 decision 1, B7) |
+| F6 pointer, F7 ink, Esc | the same: the dot and the strokes in the force color, over the page only; Esc taken only while there's a pointer or ink (`ink.rs`, #950 B7) | ported |
 | Alt+PgDown / PgUp (next and previous Thing to try) | the same | ported |
 | Keys (the list of keys) | Keys | ported |
 | Ctrl+Z / Ctrl+Shift+Z (builders only) | the same, on the Frame and Rotor builders (Ctrl+Y redoes too) | ported |
@@ -90,7 +90,7 @@ below except those marked.
 
 | Python | egui | Status |
 |---|---|---|
-| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| The notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -161,7 +161,7 @@ Dark for the first two. Past the run bar's names, the texts match.
 
 | Python | egui | Status |
 |---|---|---|
-| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| The notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -223,7 +223,7 @@ on the soft mounts; 111 N at 560 rpm on the run up; T = 0.038 on two stages).
 
 | Python | egui | Status |
 |---|---|---|
-| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| The notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -282,7 +282,7 @@ wave's power 89.7 % in its 3rd harmonic; the hammer blows' 2.03 mm).
 
 | Python | egui | Status |
 |---|---|---|
-| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| The notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -337,7 +337,7 @@ twin 6.07×10⁻⁷ rad away in the slower mode, 0.0013 rad at 4 s from 120°), 
 | Equations: Coordinates (or Angles), Lagrange's derivation in a text browser, its matrices a bracketed table, the coupling entries bold | the same, the matrices drawn bracketed beside their names; bold shows as the strong color, as everywhere in the egui's rich text | ported |
 | Two ways: the free-body diagrams' derivation; the force of constraint against time, the last 10 s; its note | the same (`contact_view`, `pulls_view`) | ported |
 | Energy: put in, taken out, the changes, stored; the ledger and its sentence | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -394,7 +394,7 @@ tab's note, and the energy books.
 | Coupling: the energy along each arrow and the cross term, the last 10 s; the sum in bars; the kinetic and potential triangles with their notes | the same | ported |
 | One arrow: Show the theory, Clear points; the frequency against the angle, earlier points faded | the same | ported |
 | Energy: put in, taken out, the changes, stored; the ledger and its sentence | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -456,7 +456,7 @@ tab's note.
 |---|---|---|
 | Matrices: each pair as a shape (m₂'s phasor beside m₁'s; in your own basis dragged, snapped onto A's own, with How near A's own and Back to the modes of M and K); the basis written real (T) or complex (Y); T and T⁻¹AT, the modes, M, C, K and A as tables, tinted by block, a coupling entry in color, the dragged pair's columns lit | the same, the tables painted (`tables.rs`) | ported |
 | Sizes: each pair's size on a log axis in both modal bases, the last 8 s, and the note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -516,7 +516,7 @@ I, L = Iω, dL/dt + ω × L = τ and how closely they agree), the orientation fo
 | Components: Show, In axes, Over; the components against time with |·| dashed; the note; the equations at an instant, the line dragged to pick it while paused | the same, the brackets painted (`equations_ui.rs`) | ported |
 | Energy: the balance and the ledger, the changes marked | the same | ported |
 | Orientation: the start's Euler angles; the orientation four ways at the instant; Step it three ways, the two log plots and the note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -575,7 +575,7 @@ points and note (the locked joint's 1.42, 3.97, 5.74 Hz).
 | Frequency response: Compare with the chain without its last mass; friction's note; \|X/F\| or \|X/X<sub>g</sub>\| and the phase, the modes dotted, the drive dashed | the same | ported |
 | Damping: Damper, Show the curves, Clear points; each mode's ζ against c, a point a value, the earlier chain's hollow; the note | the same; the sweep worked out in the frame, not a worker | ported |
 | Damping: the c axis's log ticks, 1, 10, 100, 1000 at the tab's width | the same: a log axis labels its 2s and 5s only where a decade has the room | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -628,7 +628,7 @@ acceleration: off by 5.05 %, the singular values over 3.06 decades).
 | Selected: the header (what the sum misses, the static compliance and each mode's share, colored); the cell large, its terms, their sum and the full solution, the natural frequencies dotted, the worst band shaded | the same | ported |
 | Antiresonances: the header (each mode's constant); the cell undamped, its terms, their sum and the antiresonances; damped, the antiresonances marked; the note | the same | ported |
 | Forces: Force, Lasting, Sensor reads, Noise, Solved by, log₁₀ α or Keep q, α at the corner, α from the noise; the force against the true one, the L-curve (its ticks at powers of ten), the Picard plot; their notes | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -693,7 +693,7 @@ run up at 2250 rpm), the readouts and the tabs' notes.
 
 | Python | egui | Status |
 |---|---|---|
-| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| The notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -742,7 +742,7 @@ notes, and the Matrices tab's steps.
 | Mode shapes: each 2-DOF mode on the chain over the chain's mode it stands for, the split marked; the chain's mode swinging, its nodes marked | the same; it swings while the tab shows, and Space pauses it (the run bar) | ported |
 | Drive-point FRF: Force and response at (A's tip or B's); the chain, the 2-DOF model, A and B alone, the 2-DOF frequencies dotted | the same | ported |
 | Matrices (step by step): the nine steps, the matrices tinted by block, the term-by-term tables with their totals; the notes' notation table at the end | the same; the notation is the notes' (Notes, F1) | changed |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -791,7 +791,7 @@ basis's titles, the live tabs' headers and chains' titles, and the Matrices tab'
 | Compare methods: the three methods' errors; each method's error as it keeps more, the settings circled; the note | the same | ported |
 | Basis (T): every column of T a shape, two to a row | the same | ported |
 | Matrices (step by step): the ten steps, the matrices tinted by block, discarded modes gray | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: twelve problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -838,7 +838,7 @@ trials' notes.
 | Python | egui | Status |
 |---|---|---|
 | Spectral radius, Period error, Numerical damping: Clear points, Show the theory; each run's measured point, the faded ones, the theory's curves, the unit line, the stiff mode's Δt/T dotted; the step line dragged to try another Δt; the note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: ten problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -885,7 +885,7 @@ plate's colors and nodal lines, and each tab's curves and points match pair by p
 | Dispersion: Clear points, Show the theory; the landed points (hollow where no wave travels, faded from an earlier setup), the theory's curves, the cut-off dotted, the frequency line dragged; the note | the same | ported |
 | Mesh error: each scheme's error by mode (click to choose a mode), the chosen mode's against N; the note | the same | ported |
 | Modes per hertz: the continuum's and the mesh's staircases, the asymptote dashed; the note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: twenty problems, two of them specs | the same (`practice.rs`) | ported |
 
@@ -933,7 +933,7 @@ and probe square, and each tab's curves match pair by pair.
 | Assembly: the note; the global matrix (its power of ten in the corner, a dot for a zero, the picked element's share tinted, held and unused DOFs grayed and struck); the element's text and its own matrices, or the picked node's | the same, each matrix painted as a table | ported |
 | Response: the note; the receptance by both models, the shaker's frequency dragged on it; the phase; the plotted DOF's trace | the same | ported |
 | Formulations: the note; the table of undamped and state-space modes (click a row to start the damped mode); the picked mode's shape in the complex plane and its note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: twelve problems, two of them specs | the same (`practice.rs`) | ported |
 
@@ -985,7 +985,7 @@ the sensors' curves match pair by pair.
 | Windows: the three windows' spectra about a line, the one in use thicker, the ±½ line marks; their shapes across the block; the note | the same | ported |
 | Spectrogram: a column a block, filling as each lands, in dB below the strongest; the note | the same, painted as a texture | ported |
 | Transducers: Its mass mₛ, Its fₙ, Its damping ζ; reading over truth for an accelerometer and a seismometer, the ±5 % band, the tones on the curve; the accelerometer's lag; the note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: ten problems, one of them a spec | the same (`practice.rs`) | ported |
 
@@ -1060,7 +1060,7 @@ Past the run bar's names listed under the Single oscillator, the texts differ on
 
 | Python | egui | Status |
 |---|---|---|
-| The notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| The notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 
 ### Known differences the check lists
 
@@ -1107,7 +1107,7 @@ H G Hᴴ, the cumulative RMS against Miles', and the two histograms against the 
 | PSD: the input's PSD, its band's edges dragged; the response PSD, Welch's estimate so far against H G Hᴴ, the modes marked; the cumulative RMS, exact and estimated, against Miles'; the note | the same | ported |
 | Statistics: the amplitude histogram against the Gaussian; the peaks' against Rice; the table (time beyond 1, 2, 3σ, skewness, kurtosis, the rates, α); Largest value over; the largest values' note | the same | ported |
 | Miles: the table (mode, fn, ζ, Q, the input there, its RMS); the note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: eleven problems, one of them a spec | the same (`practice.rs`) | ported |
 
@@ -1160,7 +1160,7 @@ the steady rates, and the potential or E_λ with the energy's trace match pair b
 | Path: the axis's end from above since the last change, the turning points' circles; on a table the tip's track in mm | the same | ported |
 | Precession (the cup's only): the points by dwelling 3 s, Show the theory, Clear points, the note | the same | ported |
 | Potential: U(θ) about the nod with E′ and the turning points; on a table E_λ(θ) and the energy's trace | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: seventeen problems, two of them specs | the same (`practice.rs`) | ported |
 
@@ -1209,7 +1209,7 @@ against speed, the mode shapes and Holzer's walk match pair by pair.
 |---|---|---|
 | Criticals: the interference diagram built as it runs (points sized by their swing, the ±10 % band, the speed now), Show the theory (the modes, the orders' lines, the crossings, the steady response), Clear points, the swing against speed, the note | the same, the points' sizes in six steps | ported |
 | Modes: the shapes ticked at each disk with the mode list (the gears made rigid), Holzer's frequency, Walk the train, Show the curve, the note | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened, the tab kept | the same | ported |
 | Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1257,7 +1257,7 @@ supports), the Campbell diagram and the balancing form match pair by pair.
 | Polar: each revolution's vector, the steady one's loop asked for | the same, square | ported |
 | Campbell: each ring's peaks (forward filled, backward hollow, sized by their share), 1X dashed, the speed now; the branches (forward solid, backward dashed) and the crossings asked for; the note | the same (`jeffcott::campbell`) | ported |
 | Balancing: Planes, Trial weight, At, In (two planes), Read it, Stick it on, Put the correction on, Start over; the runs' table, the status, the influence and the correction | the same (`BalanceLog`, `jeffcott::stuck`, `corrected`, `with_planes`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened | the same | ported |
 | Practice: eleven problems, three predictions with their setups, one a spec | the same (`practice.rs`) | ported |
 
@@ -1303,7 +1303,7 @@ pair.
 | Fluid film: Show the theory, Clear points; the locus a point per held speed, stale ones muted, the journal now, the short bearing's locus asked for; the coefficients' table; the note | the same (`bearings::fluid_film`), the table as a grid | ported |
 | Magnetic: Shake journal A, its frequency, Show the theory; the spring and damper a point per frequency, the controller's asked for, the damped band dotted; the note | the same (`bearings::magnetic`) | ported |
 | The two tabs' Show the theory, one box | one state field | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened | the same | ported |
 | Practice: four problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1353,7 +1353,7 @@ run's points on it, and the global matrix with the picked part's share tinted ma
 | Response: the steady orbit and lag at the node, the criticals, the run's points (muted before a change) | the same (`response_view`) | ported |
 | Assembly: the global matrix about the picked part, its share tinted, then the part's own | the same (`assembly_view`, the Frame builder's table) | ported |
 | The sweeps worked out off the frame after a change (`Recompute`), at once for a trial | the same, on a worker thread | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened | the same | ported |
 | Practice: twelve problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1400,7 +1400,7 @@ trend and the 1X, 2X and 3X against the speed match pair by pair.
 | Gear & bearing: Whole spectrum / Round the mesh / Cepstrum, the envelope's band from and to; the spectrum with the mesh's lines, its sidebands' dots and the band; the envelope's spectrum with the defect's lines | the same (`diagnostics_views::gear_bearing`) | ported |
 | Shaft: the probes' orbit, the 1X vector's polar trend, the 1X, 2X and 3X against the speed | the same (`diagnostics_views::shaft`) | ported |
 | The tab worked out again every 0.25 s as it runs (the maps every 0.5 s), at once after a change | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened | the same | ported |
 | Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1448,7 +1448,7 @@ plane, the MAC matrix and the stabilization diagram match pair by pair.
 | Measurement: Show, Window (to … % at the end for the exponential), Estimator, the noise on the force and the responses; the block under its window, the FRF against the exact one with the modes' fit, its phase, the coherence, the note | the same (`modal_test_views::block_view`, `frf_view`) | ported |
 | Modes: Method, Highest order (LSCF's), Remove the window's damping, Real modes; the table against the exact modes, the note, the shape in the complex plane, the MAC matrix | the same (`modal_test_views::modes_view`, `shape_view`), the MAC painted cell by cell | ported |
 | Stabilization: LSCF's poles at each order by status, those used ringed, the mode indicator behind; a pole clicked used or dropped; Pick automatically, Clear the poles | the same | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened | the same | ported |
 | Practice: thirteen problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1500,7 +1500,7 @@ autocorrelation with the decay fitted, and SSI's stabilization diagram match pai
 | Spectrum: s₁ and the smaller singular values as the blocks come in, each peak's bell filled, the harmonics crossed out with their kurtosis, the exact modes' lines; a click near a peak drops it, elsewhere adds the highest line there | the same (`oma_views::spectrum_view`, `OmaPage::click_spectrum`) | ported |
 | Modes: the exact modes against EFDD's and SSI's (harmonics and extras listed after), the note, EFDD of peak, its bell and autocorrelation with the decay fitted, the note | the same (`oma_views::modes_view`, `efdd_view`) | ported |
 | Stabilization: SSI's poles at each order by status, those used ringed, s₁ behind; a pole clicked used or dropped; Pick automatically (the peaks too) | the same (`oma_views::ssi_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened | the same | ported |
 | Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1552,7 +1552,7 @@ with its tables match pair by pair.
 | Bode & polar: each checked sensor's 1X amplitude and lag, each leg, beside the steady response; the polar plot; the note | the same (`rotor_measurements_views::bode`, `polar`) | ported |
 | Fit: Method, Forcing (the swept fit), Weight, Band (dragged on the plot too), Keep this fit, Clear kept, Clear picks; the fit plot, phase slope's lag or the circle fit's polar, LSCF's and LSRF's stabilization diagram (a pole picked by a click, its speed and ζ on hover) and pole table (a cell picks its pole), the table with the kept fits on top, the note | the same (`fit_view`, `keep`); the swept fit on a thread of its own, its running model and its steps shown as it searches | ported |
 | MAC: Keep this MAC, Clear kept; each exact mode's MAC against speed, the kept layouts' dotted, the found shapes' speeds; the found shapes' MAC table and the modes' AutoMAC; the note | the same (`mac_view`, `keep_mac`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (a single mode) | the same | ported |
 | Practice: four problems | the same (`practice.rs`) | ported |
 
@@ -1604,7 +1604,7 @@ press by press, the residual and the sensitivities match pair by pair.
 | Correlation: the MAC of test against model shapes, the pairs outlined; the pairs' table; each pair's frequency error, a bar in its model mode's color; the note | the same (`updating_views::correlation_view`) | ported |
 | Sensors: the test's auto-MAC and its note; the COMAC, a bar a sensor, and its note | the same (`sensors_view`) | ported |
 | Updating: Fit the frequencies and the shapes, the damping ratios; each parameter's factor press by press (k solid, m dashed, c dotted); the residual on a log axis; the sensitivities ∂ln f/∂ln p, signed; the note | the same (`updating_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (k3 30 % too stiff) | the same | ported |
 | Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1657,7 +1657,7 @@ ODS's dots and each mode's share match pair by pair.
 |---|---|---|
 | Placement: the target modes along the chain with the sensors on them and a line at each; the summary; EfI's eliminations (the dropped one red, the kept bold) and their note; this placement against the methods' and its note; the auto-MAC (an off-diagonal over 0.5 marked) | the same (`planning_views::placement_view`) | ported |
 | ODS: every mass's response per newton over frequency, log–log, the operating frequency dashed, the ODS's dots in each mass's color; each mode's share, a bar a mode; the note | the same (`spectrum_curves`, worked out again only when the chain or the driven mass changes; `spectrum_dots`, `parts_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (three sensors by EfI, the force and the reference on the last mass, at mode 1) | the same | ported |
 | Practice: eight problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1708,7 +1708,7 @@ chains and patterns with the egui app's generator (`core/xoshiro.py`, #861), so 
 | Scatter: Masses (the course's chain), the masses', springs' and dampers' scatter, Chains drawn; the receptance's 5–95 % band, five chains and the nominal; each mode's spread by Monte Carlo and to first order; the peak's band; the deviations' histograms and normals; the note | the same (`variability_views::chains_view`, the chains worked out again only when the chain, a scatter or the count changes) | ported |
 | Ring modes: Mode; its shape, tuned outlined and this ring's filled; the participation numbers, tuned and this ring's, the drive's frequency marked; the note | the same (`modes_view`) | ported |
 | Forced: each blade's response over the band, the tuned ring's dashed, the drive's frequency; the worst blade against mistuning, the mean and worst of 12 patterns, this ring, Whitehead's bound; the note | the same (`forced_view`, the curve worked out once for each ring and order) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (12 tuned blades, engine order 3 at its resonance, 5 % scatter in the springs) | the same | ported |
 | Practice: eleven problems, one a spec | the same (`practice.rs`) | ported |
 
@@ -1763,7 +1763,7 @@ the same record.
 | Spectrum: Primary and residual, Four-way paper; the maximax, the table's peak, the impulse's asymptote, the dots reached; the note | the same (`shock_views::spectrum_view`) | ported |
 | Building: Rule; the run's story shears against the spectrum's; the modes' table; the note | the same (`building_view`) | ported |
 | Design: a<sub>g</sub>, Ground, ζ, Record; the design spectrum, the records' mean, the building's modes; the note | the same (`design_view`, the records kept by the run's `Records`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (a 10 g, 100 ms half-sine on the four-story chain) | the same | ported |
 | Practice: twenty-four problems, three of them specs | the same (`practice.rs`) | ported |
 
@@ -1812,7 +1812,7 @@ apps lay the road with the egui app's generator (`core/xoshiro.py`, #867), so a 
 | PSDs: Output, Exact PSD; the PSD built by driving, the exact one, the modes; the note | the same (`quarter_car_views::psd_view`) | ported |
 | Trade-off: comfort against grip over dampers for four springs, this car, the drive's point; the note | the same (`trade_view`, the sweep kept by the page) | ported |
 | Half car: Dynamic index, Rear spring; the shares of the road to bounce and to pitch, the body's modes; the note | the same (`half_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (a quarter of a family car at 72 km/h on a class C road) | the same | ported |
 | Practice: twelve problems, one of them a spec | the same (`practice.rs`) | ported |
 
@@ -1863,7 +1863,7 @@ base with the egui app's generator (`core/xoshiro.py`, #871), so a seed gives th
 | Rainflow: the last 40 reversals, the cycles counted full and half, the open stack; the note | the same (`fatigue_views::rainflow_view`) | ported |
 | Ranges: the counted density against Rayleigh's and Dirlik's, each weighted by its damage; the note | the same (`ranges_view`) | ported |
 | Damage: Slope b, Range at 2 million; the S–N curve with the counted exceedance, Miner's sum against the estimates; the note | the same (`damage_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (a 2 kg bracket and a 1 kg payload at 0.02 g²/Hz) | the same | ported |
 | Practice: nine problems, one of them a spec | the same (`practice.rs`) | ported |
 
@@ -1915,7 +1915,7 @@ mass law, the infinite panel and field incidence, and the loss factors and power
 | Radiation: σ landed now and earlier against Maidanik's and the infinite plate's, f<sub>c</sub> and the drive marked; the wavenumbers; the note | the same (`acoustics_views::radiation_view`) | ported |
 | Transmission: the TL landed now and earlier against the mass law, the infinite panel at the angle and field incidence, the angle's coincidence marked; the note | the same (`transmission_view`) | ported |
 | SEA: η<sub>rad</sub> against ρcσ/ωm″ and η; the shaker's power in and the sound out against SEA's; the note | the same (`sea_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (3 mm steel, the shaker at 500 Hz) | the same | ported |
 | Practice: twelve problems, one of them a spec | the same (`practice.rs`) | ported |
 
@@ -1968,7 +1968,7 @@ by pair.
 | Response: the points landed by dwelling now and before a change, a sweep's cycles by leg, a free swing's on the backbone, harmonic balance's curves on request; Show the theory, Clear points; the note | the same (`duffing_views::response_view`), worked out again every 0.2 s of run and on a change | ported |
 | Phase plane: the path since the change, the Poincaré section, the harmonics in the note | the same (`phase_view`) | ported |
 | Ince–Strutt: a point for each pump setting tried from rest, the pump now; Floquet's chart with its zero line and harmonic balance's tongue on request, off the GUI thread; a click pumps there from rest | the same (`chart_view`, `chart`; the chart on a worker thread, at once when its tab is picked) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (the hardening spring driven at 3 Hz, started as the Python's `apply_trial` starts it) | the same | ported |
 | Practice: sixteen problems | the same (`practice.rs`) | ported |
 
@@ -2018,7 +2018,7 @@ pair.
 | Added mass: each ring's C<sub>a</sub> against the gap, and its frequency's fall against the density ratio, the theory on request; Show the theory, Clear points; the note | the same (`fluid_views::added_view`); the run looked at every 0.2 s by `fluid_trials::Lander`, the Python's `_measure` | ported |
 | Sloshing: each tap's slosh frequency against the depth, shallow, deep and exact on request | the same (`slosh_view`) | ported |
 | Damper: the structure's swing at each frequency held, now and before a change; bare, Den Hartog's and the tank's response on request | the same (`damper_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (the cylinder in open water, at rest) | the same | ported |
 | Practice: fourteen problems | the same (`practice.rs`) | ported |
 
@@ -2072,7 +2072,7 @@ against the theory and the phase plane's path match pair by pair.
 | Onset: each tap's ζ and frequency against the speed (the wing's two modes), the linearized theory on request; Show the theory, Clear points; the note | the same (`self_views::onset_view`); the run looked at every 0.2 s by `self_trials::Lander`, the Python's `_measure` | ported |
 | Amplitude: each steady swing and its frequency over the body's own against the speed (the cylinder's reduced velocity), the onset, galloping's branches and the Strouhal line on request | the same (`amplitude_view`) | ported |
 | Phase plane: the path since the change over its last eight periods, the belt's speed, the last cycle's books | the same (`phase_view`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (the block on its belt, at rest) | the same | ported |
 | Practice: fifteen problems | the same (`practice.rs`) | ported |
 
@@ -2121,7 +2121,7 @@ curves match pair by pair.
 | Damping: each tap's poles landed once its ring is long enough, against the gain, each mode's exact ζ (a line that ends: overdamped), the gain set; Clear points; the note | the same (`control_views::damping_view`, `live_control::damping_point`) | ported |
 | Root locus: the poles at the gain set, the gains visited, the open loop's poles, the whole locus on request; a pole dragged along its path sets the gain | the same (`locus_view`); the drag picks the path's point nearest the pointer on the screen, as the Python's `DragDot` | ported |
 | Response: Response of mass, the tuned mass damper and its mass ratio; a dwell every 0.25 s once steady, Sweep (an action toggle), Clear points; the exact curves (no control, the loop, the absorber), the drive's line | the same (`response_view`, `recorder::Sweep`) | ported |
-| Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
+| Theory: the notes, in the tab | no tab: Notes in the run bar, or F1 (#950 B7) | dropped: see the shell |
 | Defaults: the page as it opened (the course's four masses, at rest) | the same | ported |
 | Practice: twelve problems | the same (`practice.rs`) | ported |
 

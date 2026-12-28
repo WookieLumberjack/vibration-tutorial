@@ -1,5 +1,5 @@
 //! What the app keeps between runs: the theme, the pages the reader has shown, the Things to try tried, the
-//! practice problems solved and the groups recapped and reviewed, in one JSON file, `egui-settings.json` in the platform's settings folder
+//! practice problems solved, the groups recapped and reviewed, and the window's place, in one JSON file, `egui-settings.json` in the platform's settings folder
 //! (`vib-tutorial` under `%APPDATA%` on Windows, `~/Library/Application Support` on macOS, `$XDG_CONFIG_HOME` or
 //! `~/.config` elsewhere), or in the folder `VIB_SETTINGS` names, as the Python app's tests point its settings
 //! (`theming.settings`).
@@ -48,7 +48,22 @@ pub struct Saved {
     /// The Size in percent (egui's zoom factor × 100), if not 100.
     #[serde(default)]
     pub size: Option<u32>,
+    /// Where the window was and how big, as it closed (#950 B7, U-5): it opens there again.
+    #[serde(default)]
+    pub window: Option<Place>,
 }
+
+/// A window's place: its outer top-left corner (where the platform says, not on Wayland) and its inner size, in
+/// points.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Place {
+    pub x: Option<f32>,
+    pub y: Option<f32>,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Eq for Place {}
 
 /// The settings and where they're kept (nowhere, for `none`).
 #[derive(Debug, Default)]

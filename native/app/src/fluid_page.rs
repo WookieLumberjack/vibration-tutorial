@@ -47,7 +47,7 @@ use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
-pub const TABS: [&str; 4] = ["Added mass", "Sloshing", "Damper", "Theory"];
+pub const TABS: [&str; 3] = ["Added mass", "Sloshing", "Damper"];
 pub const DATA: &str = include_str!("../../data/fluid_page.json");
 pub const SPEEDS: [f64; 8] = [0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0];
 pub const STRIP_SECONDS: f64 = 20.0; // the strip's window
@@ -58,8 +58,6 @@ const TEXT_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's si
 const READOUT_PX: f32 = 40.0; // the readout under the plot: room for two lines
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the body, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 const CLEAR_TIP: &str = "<p>Forget the landed points, on every tab.</p>";
 pub const FLUIDS: [f64; 2] = [WATER, AIR];
 
@@ -791,9 +789,7 @@ impl FluidPage {
             TAB_ADDED => self.added_tab(ui, paint),
             TAB_SLOSH => self.slosh_tab(ui, paint),
             TAB_DAMPER => self.damper_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

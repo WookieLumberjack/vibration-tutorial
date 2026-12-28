@@ -452,6 +452,8 @@ impl TopView {
             self.yaw = YAW;
             self.pitch = PITCH;
         }
+        let on = response.hover_pos().is_some_and(|p| self.hit(rect, p).is_some());
+        crate::grip::body(response, on);
         if response.drag_started()
             && let Some(at) = ui
                 .input(|i| i.pointer.press_origin())

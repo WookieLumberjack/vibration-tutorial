@@ -48,17 +48,10 @@ const PLUCK_M: f64 = 0.02;
 pub(crate) const DATA: &str = include_str!("../../data/sdof_page.json");
 pub const STRIP_SECONDS: f64 = 10.0;
 const PHASE_SECONDS: f64 = 3.0;
-const TAB_THEORY: usize = 4;
 pub const SPEEDS: [f64; 6] = [0.1, 0.25, 0.5, 1.0, 2.0, 5.0];
 const TEXT_EVERY: f64 = 0.25; // s of run between rewriting the free-body diagram's sizes
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
-pub const TABS: [&str; 5] = [
-    "Energy",
-    "Frequency response",
-    "Loop & loss",
-    "Poles & phase plane",
-    "Theory",
-];
+pub const TABS: [&str; 4] = ["Energy", "Frequency response", "Loop & loss", "Poles & phase plane"];
 
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the oscillator, some ask you to predict what you'll see first.</p>";
@@ -819,15 +812,15 @@ impl SdofPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match self.state.tab {
-            TAB_ENERGY => self.energy_tab(ui, paint),
-            TAB_FRF => self.frf_tab(ui, paint),
-            TAB_LOOP => self.loop_tab(ui, paint),
-            TAB_POLES => self.poles_tab(ui, paint),
-            _ => {
-                rich::label(ui, "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>", false);
-            }
-        });
+        egui::ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(ui, |ui| match self.state.tab {
+                TAB_ENERGY => self.energy_tab(ui, paint),
+                TAB_FRF => self.frf_tab(ui, paint),
+                TAB_LOOP => self.loop_tab(ui, paint),
+                TAB_POLES => self.poles_tab(ui, paint),
+                _ => {}
+            });
     }
 
     fn energy_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -1307,6 +1300,5 @@ impl Page for SdofPage {
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
         egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
-        let _ = TAB_THEORY;
     }
 }

@@ -56,7 +56,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/test_page.json");
-pub const TABS: [&str; 4] = ["Measurement", "Modes", "Stabilization", "Theory"];
+pub const TABS: [&str; 3] = ["Measurement", "Modes", "Stabilization"];
 pub const CHAIN_NAME: &str = "The chain under test";
 pub const FORCES_NAME: &str = "The forces on the struck mass";
 const MAX_DOF: usize = 8;
@@ -95,8 +95,6 @@ const HEADER_TIPS: [&str; 9] = [
     "The modal phase collinearity of the identified shape: 1 when its entries lie on one line in the complex plane \
      (a real mode), less the more they spread",
 ];
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-                      bar, or F1.</p>";
 
 /// A handle's limits and feel (`GRIPS`).
 pub fn grip(name: &str) -> Grip {
@@ -928,9 +926,7 @@ impl ModalTestPage {
                     .show(ui, |ui| self.modes_tab(ui, paint));
             }
             TAB_STABILIZATION => self.stabilization_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

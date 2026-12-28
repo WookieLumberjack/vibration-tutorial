@@ -417,7 +417,8 @@ lives. The app's paths are under `native/app/src/`, the models' under `native/mo
   curves and the right-click menu), `tables.rs`, `matrix_plot.rs`, and `shown.rs` (the painted texts kept for
   AccessKit).
 - **The text and the look:** `vib-models`' `text`, every number printed (`view_models/text.py`'s rules);
-  `look.rs`, the fonts and the theme; `rich.rs`, the course's rich text; `present.rs`, F5's folded panes.
+  `look.rs`, the fonts and the theme; `rich.rs`, the course's rich text; `present.rs`, F5's folded panes; `ink.rs`,
+  F6's pointer and F7's ink; `grip.rs`, the grips' hand cursor and halo.
 - **The notes:** `theory/<page>.html`, read by `links.load_notes`, exported as static HTML by `vib-notes`
   (`native/notes`), which the app serves to the browser on the loopback address
   (`notes_server.rs`: the same address every run, a thread a request), so a goal's *Try it* and *Practice it* come

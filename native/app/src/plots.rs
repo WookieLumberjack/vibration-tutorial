@@ -213,6 +213,7 @@ impl<'a> Still<'a> {
             .label(y.0)
             .label_spacing(0.0..=1.0)
             .min_thickness(36.0);
+        let ticked = self.y_ticks.is_some() || self.x_names.is_some(); // its axes labeled its own way
         if let Some(names) = self.x_names {
             let n = names.len();
             plot = plot.x_grid_spacer(Box::new(move |_| {
@@ -263,6 +264,18 @@ impl<'a> Still<'a> {
             let decided = labeled.clone();
             plot = plot.y_grid_spacer(Box::new(move |i| pyqtgraph_ticks(i, Axis::Y, scale, &decided)));
             y_axis = y_axis.formatter(move |m, r| labeled_tick(m, r, scale, labeled.get()));
+        }
+        // drawn empty last frame (nothing in it, its view pyqtgraph's bare 0 to 1): the numbers along its axes
+        // would only label that, so it shows none, and says it waits (#950 B7, U-6)
+        // (x too where its span is the bare 0 to 1; a page may set a time plot's, which keeps its numbers)
+        let was_empty = ctx
+            .data(|d| d.get_temp::<(bool, bool)>(id.with("empty")))
+            .unwrap_or_default();
+        if was_empty.0 {
+            y_axis = y_axis.formatter(|_, _| String::new());
+        }
+        if was_empty.0 && was_empty.1 {
+            x_axis = x_axis.formatter(|_, _| String::new());
         }
         plot = plot.custom_x_axes(vec![x_axis]).custom_y_axes(vec![y_axis]);
         let corner_id = id.with("legend corner");
@@ -342,6 +355,30 @@ impl<'a> Still<'a> {
             _ => Extent::Empty,
         };
         ctx.data_mut(|d| d.insert_temp(id.with("extent"), extent));
+        // empty: no series of its own, and nothing drawn straight into it either (a bare view's y is exactly 0 to 1,
+        // no margin; a line drawn widens it or gives it one)
+        let bounds = response.transform.bounds();
+        let empty = matches!(extent, Extent::Empty)
+            && !self.logs.1
+            && !ticked
+            && bounds.min()[1] == 0.0
+            && bounds.max()[1] == 1.0;
+        let bare_x = !self.logs.0 && bounds.min()[0] == 0.0 && bounds.max()[0] == 1.0;
+        if (empty, bare_x) != was_empty {
+            ctx.data_mut(|d| d.insert_temp(id.with("empty"), (empty, bare_x)));
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(1.0 / 60.0)); // its axes' numbers follow
+        }
+        if empty {
+            crate::shown::record("empty plot", &name);
+            let frame = *response.transform.frame();
+            ui.painter_at(frame).text(
+                frame.center(),
+                egui::Align2::CENTER_CENTER,
+                EMPTY_NOTE,
+                egui::FontId::proportional(13.0 * crate::look::line_scale().max(1.0)),
+                ui.visuals().weak_text_color(),
+            );
+        }
         let held = || {
             ctx.data(|d| d.get_temp::<Vec<Held>>(id.with("held")))
                 .unwrap_or_default()
@@ -1016,6 +1053,9 @@ pub fn points(c: &Curve, lx: bool, ly: bool) -> Vec<[f64; 2]> {
         .filter(|[x, y]| x.is_finite() && y.is_finite())
         .collect()
 }
+
+/// What an empty plot says in its middle (#950 B7, U-6), as its run waits for Start.
+pub const EMPTY_NOTE: &str = "Nothing yet";
 
 /// The most points a line is drawn with (#950 B6): a longer one is thinned (`decimated`) to about this, more than
 /// a plot at 1280 px has pixels across (a few to a pixel), so the line looks the same and costs a fraction to draw.

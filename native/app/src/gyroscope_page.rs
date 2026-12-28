@@ -61,8 +61,6 @@ const SIZES_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's s
 const READOUT_PX: f32 = 70.0;
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the top, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 const PATH_NOTE: &str = "The end of the axis from above since the last change: a circle is steady precession; waves, \
 cusps or loops, nodding as it goes.";
 const TRACK_NOTE: &str = "The tip's track on the table (mm), since the last change.";
@@ -796,9 +794,7 @@ impl GyroscopePage {
             TAB_PATH => self.path_tab(ui, paint),
             TAB_PRECESSION => self.precession_tab(ui, paint),
             TAB_POTENTIAL => self.potential_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

@@ -175,7 +175,7 @@ impl CarView {
         let font = FontId::proportional(12.0);
         for (name, x, y) in &p.spots {
             let at = to((*x, *y));
-            painter.circle(at, GRIP_PX, paint.background, look::stroke(2.0, paint.strong));
+            crate::grip::ring(&painter, at, GRIP_PX, paint.background, paint.strong);
             let said = p.values.iter().find(|(n, _)| n == name).map_or("", |(_, v)| v.as_str());
             // each label beside its grip, away from the others: the body's above its corner to the left, the
             // spring's to its left, the damper's and the wheel's to their right

@@ -53,7 +53,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/oma_page.json");
-pub const TABS: [&str; 4] = ["Spectrum", "Modes", "Stabilization", "Theory"];
+pub const TABS: [&str; 3] = ["Spectrum", "Modes", "Stabilization"];
 pub const CHAIN_NAME: &str = "The chain under test";
 pub const FORCES_NAME: &str = "The forces on the picked mass";
 pub const COLOURS: [Colour; 2] = [Colour::White, Colour::LowPass];
@@ -73,8 +73,6 @@ const FIT_TIP: &str = "<p>Run SSI-cov on the record so far (it runs on its own o
 const AUTO_TIP: &str = "<p>Forget the peaks and poles picked by hand: s₁'s most prominent peaks, and one pole from \
                         each column that stays stable over five orders or more.</p>";
 const STRIP_TITLE: &str = "Recorded: the accelerations alone, never the forces";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-                      bar, or F1.</p>";
 
 /// A handle's limits and feel (`GRIPS`).
 pub fn grip(name: &str) -> Grip {
@@ -996,9 +994,7 @@ impl OmaPage {
                     .show(ui, |ui| self.modes_tab(ui, paint));
             }
             TAB_STABILIZATION => self.stabilization_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

@@ -101,9 +101,9 @@ KEYS = (
     ),
     (
         "F6 / F7",
-        "a pointer that follows the mouse / ink: drag to draw on the page (F7 again to use the page) (the Python app)",
+        "a pointer that follows the mouse / ink: drag to draw on the page (F7 again to use the page)",
     ),
-    ("Esc", "the ink cleared, the pointer and ink off, and a Thing to try's large note hidden (the Python app)"),
+    ("Esc", "the ink cleared, and the pointer and ink off"),
     ("Ctrl+F1", "the Theory window: any page's notes beside the page, the search and the glossary (the Python app)"),
     ("Ctrl+F2", "the Practice window: problems with new numbers each time"),
     (

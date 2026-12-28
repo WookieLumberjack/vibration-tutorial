@@ -48,7 +48,7 @@ use crate::sdof_page::speed_text;
 use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/bases_page.json");
-pub const TABS: [&str; 5] = ["Matrices", "Coupling", "One arrow", "Energy", "Theory"];
+pub const TABS: [&str; 4] = ["Matrices", "Coupling", "One arrow", "Energy"];
 pub use crate::sdof_page::SPEEDS; // the Python's `live_parts.SPEEDS`, shared
 pub const STRIP_SECONDS: f64 = 10.0; // the coordinates' and the Coupling tab's window
 const TRAIL_SECONDS: f64 = 3.0; // the plane's path
@@ -837,13 +837,7 @@ impl BasesPage {
             TAB_COUPLING => self.coupling_tab(ui, paint),
             TAB_RAIL => self.rail_tab(ui, paint),
             TAB_ENERGY => self.energy_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

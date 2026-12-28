@@ -48,20 +48,17 @@ use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/cms_page.json");
 
-pub const TABS: [&str; 7] = [
+pub const TABS: [&str; 6] = [
     "Modes & FRF",
     "Time response",
     "Back expansion",
     "Compare methods",
     "Basis (T)",
     "Matrices (step by step)",
-    "Theory",
 ];
 pub const MAX_DOF: usize = 8;
 const SCHEMATIC_PX: f32 = 190.0;
 const MASS_WIDTH: f64 = 0.4; // `animation.MASS_WIDTH`
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar (F1).</p>";
 const EDIT_NOTE: &str = "Masses, springs and dampers are edited on the Simulation page.";
 const SCHEMATIC_NAME: &str = "The substructures and their interfaces";
 
@@ -556,9 +553,7 @@ impl CmsPage {
                         }
                     });
             }
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 
@@ -908,7 +903,8 @@ fn basis_ui(ui: &mut egui::Ui, view: &BasisView, paint: &dyn Fn(&str) -> Color32
                     let boundary = view.boundary.clone();
                     let (lo, hi) = col.y_range;
                     let pad = 0.05 * n as f64;
-                    still(ui, &format!("cms basis {}", 2 * pair + j), height, "", "")
+                    let title = rich::plain(&col.title);
+                    let shown = still(ui, &format!("cms basis {}", 2 * pair + j), height, "", "")
                         .x_names(&names)
                         .y_unprefixed()
                         .with(move |p| p.width(width))
@@ -932,6 +928,8 @@ fn basis_ui(ui: &mut egui::Ui, view: &BasisView, paint: &dyn Fn(&str) -> Color32
                                     .color(color),
                             );
                         });
+                    // its axes unnamed (masses along, a shape's size up), the column's title names it (#950 B7)
+                    crate::plots::named(&shown.response, &format!("Column {title}"));
                 });
             }
         });

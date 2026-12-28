@@ -91,7 +91,7 @@ holds it in full, with the reasons (its file names are the Python app's; the rul
    the system** in the controls. **Predictions come after play**, about a case the reader hasn't tried; a prompt is
    an invitation, never a gate, and no text gives a result away first.
 5. It builds on the last page's system and says so in one line.
-6. One goal: about 8 controls in view, at most 3 tabs plus Theory, 5–8 trials.
+6. One goal: about 8 controls in view, at most 3 tabs (the notes in the browser), 5–8 trials.
 7. State, trials and problems in plain data (`course/<page>_trials.py`, mirrored by `vib-models`' `<page>_trials`);
    one pure function per panel; Defaults round-trips by construction (`Page::defaults`).
 8. Its notes meet #218's bar (below), revised with the page.

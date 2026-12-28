@@ -57,7 +57,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/rotor_builder_page.json");
-pub const TABS: [&str; 4] = ["Campbell", "Response", "Assembly", "Theory"];
+pub const TABS: [&str; 3] = ["Campbell", "Response", "Assembly"];
 /// m: the spacings parts and cuts snap to.
 pub const GRIDS: [f64; 5] = [0.005, 0.01, 0.025, 0.05, 0.1];
 /// The run's speeds, × real time (`live_parts.SPEEDS`).
@@ -71,8 +71,6 @@ const TABLE_EVERY: f64 = 0.2;
 const STEP: f64 = 0.05; // s: a test's step's slice
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const TEXT_EVERY: f64 = 0.1; // s between rewrites of the free body's sizes
-const THEORY_TEXT: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the \
-run bar, or F1.</p>";
 const EMPTY_NOTE: &str = "Nothing picked: pick the Select tool and click a section or a part.";
 const DELETE_TIP: &str = "<p>Remove the picked section or part. Del does it too.</p>";
 
@@ -1901,9 +1899,7 @@ impl BuilderPage {
             TAB_CAMPBELL => self.campbell(ui, paint),
             TAB_RESPONSE => self.response(ui, paint),
             TAB_ASSEMBLY => self.assembly(ui, paint),
-            _ => {
-                rich::label(ui, THEORY_TEXT, false);
-            }
+            _ => {}
         }
     }
 
