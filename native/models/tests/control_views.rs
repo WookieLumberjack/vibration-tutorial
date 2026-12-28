@@ -2,7 +2,7 @@
 //! `control_views` says what it holds): its scripts replayed, a state set, a tap rung and landed, a dwell run until
 //! its point lands, and at each look the chain, the trace, the three tabs, the readout and the sweep.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat, golden, number};
 use serde_json::Value;
 use vib_models::active_control::Law;
 use vib_models::chain::ChainSystem;
@@ -12,43 +12,8 @@ use vib_models::live_control::{self as lc, Kind};
 use vib_models::plot::Curve;
 use vib_models::recorder::Recorder;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
-
 fn text(v: &Value) -> &str {
     v.as_str().unwrap_or_else(|| panic!("not a string: {v}"))
-}
-
-/// Each within `rtol` of the largest finite value wanted; NaN where the Python's is.
-fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
-    assert_eq!(got.len(), want.len(), "{what}: length");
-    let scale = want
-        .iter()
-        .filter(|v| v.is_finite())
-        .fold(0.0f64, |m, v| m.max(v.abs()))
-        .max(1e-300);
-    for (i, (g, w)) in got.iter().zip(want).enumerate() {
-        if w.is_nan() {
-            assert!(g.is_nan(), "{what}[{i}]: {g}, the Python's NaN");
-        } else if w.is_infinite() {
-            assert_eq!(g, w, "{what}[{i}]");
-        } else {
-            assert!((g - w).abs() <= rtol * scale, "{what}[{i}]: {g}, the Python's {w}");
-        }
-    }
 }
 
 fn five(x: f64) -> f64 {

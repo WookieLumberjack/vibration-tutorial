@@ -2,7 +2,7 @@
 //! `duffing_views` says what it holds): the info line, harmonic balance's curves, the response, phase and chart views
 //! and the readout along scripted live runs, the steady states and Floquet's chart.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::duffing::Sweep;
 use vib_models::duffing_trials::{DuffingState, span};
@@ -17,21 +17,6 @@ use vib_models::plot::Curve;
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a live run's thousands of exact steps
 const MEASURED: f64 = 1e-6; // what's measured from a run: its cycles' sums, a fit
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 /// Each value within `rtol` of the largest finite one of `want`, NaN where it's NaN.
 fn close(what: &str, got: &[f64], want: &Value, rtol: f64) {

@@ -3,7 +3,7 @@
 //! angle, arrows dragged and snapped, the parallelogram; and from a live run plucked as the page plucks it, the
 //! coordinates, the energy along each arrow, its bars and triangles, and the One arrow tab with rails landed.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::bases::{self as b, M2, TwoMass};
 use vib_models::bases_trials::{self as bt, BasesTrial};
@@ -12,46 +12,12 @@ use vib_models::live_bases::{self as lb, LiveBases};
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn one(found: f64, want: &Value, what: &str) {
-    close(&[found], &[number(want)], what);
+    close(what, &[found], &[number(want)], RTOL);
 }
 
 fn pair(v: &Value) -> [f64; 2] {
-    let a = flat(v);
+    let a = flat_nan(v);
     [a[0], a[1]]
 }
 
@@ -97,8 +63,8 @@ fn same_matrix(m: &Matrix, want: &Value, what: &str) {
 }
 
 fn curve(found: &(Vec<f64>, Vec<f64>), want: &Value, what: &str) {
-    close(&found.0, &flat(&want[0]), &format!("{what} x"));
-    close(&found.1, &flat(&want[1]), &format!("{what} y"));
+    close(&format!("{what} x"), &found.0, &flat_nan(&want[0]), RTOL);
+    close(&format!("{what} y"), &found.1, &flat_nan(&want[1]), RTOL);
 }
 
 #[test]
@@ -122,14 +88,19 @@ fn the_views_match_the_python() {
         // the plane
         let p = bv::plane_view(&s, &v, st.rail, st.modes, st.weighted);
         let pw = &out["plane"];
-        close(&p.arrows.concat(), &flat(&pw["arrows"]), &w("arrows"));
+        close(&w("arrows"), &p.arrows.concat(), &flat_nan(&pw["arrows"]), RTOL);
         assert_eq!(p.labels, strs(&pw["labels"]), "{name}: labels");
         curve(&p.grid, &pw["grid"], &w("grid"));
         assert_eq!(p.modes.len(), pw["modes"].as_array().unwrap().len(), "{name}: modes");
         for (i, m) in p.modes.iter().enumerate() {
             curve(m, &pw["modes"][i], &w("mode line"));
         }
-        close(&p.mode_tips.concat(), &flat(&pw["mode_tips"]), &w("mode tips"));
+        close(
+            &w("mode tips"),
+            &p.mode_tips.concat(),
+            &flat_nan(&pw["mode_tips"]),
+            RTOL,
+        );
         curve(&p.rail, &pw["rail"], &w("rail"));
         one(p.span, &pw["span"], &w("span"));
         assert_eq!(p.note, pw["note"].as_str().unwrap(), "{name}: plane note");
@@ -144,30 +115,37 @@ fn the_views_match_the_python() {
                 same_matrix(f, x, &w(key));
             }
         }
-        close(&m.hz, &flat(&mw["hz"]), &w("hz"));
-        close(&m.alone, &flat(&mw["alone"]), &w("alone"));
+        close(&w("hz"), &m.hz, &flat_nan(&mw["hz"]), RTOL);
+        close(&w("alone"), &m.alone, &flat_nan(&mw["alone"]), RTOL);
         assert_eq!(m.sums, strs(&mw["sums"]), "{name}: sums");
         assert_eq!(m.note, mw["note"].as_str().unwrap(), "{name}: matrices note");
         // the small things
-        close(&wt, &flat(&out["weights"]), &w("weights"));
+        close(&w("weights"), &wt, &flat_nan(&out["weights"]), RTOL);
         close(
-            &[bt::mode_angle(&s, false), bt::mode_angle(&s, true)],
-            &flat(&out["mode_angle"]),
             &w("mode angle"),
+            &[bt::mode_angle(&s, false), bt::mode_angle(&s, true)],
+            &flat_nan(&out["mode_angle"]),
+            RTOL,
         );
         let targets = bt::snap_targets(&s);
-        close(&targets.concat(), &flat(&out["snap_targets"]), &w("snap targets"));
+        close(
+            &w("snap targets"),
+            &targets.concat(),
+            &flat_nan(&out["snap_targets"]),
+            RTOL,
+        );
         for (key, with) in [("dragged", &targets[..]), ("dragged free", &[][..])] {
             for (tip, want) in tips.iter().zip(out[key].as_array().unwrap()) {
                 let (arrow, snapped) = bt::arrow_dragged(*tip, with);
-                close(&arrow, &flat(&want[0]), &w(key));
+                close(&w(key), &arrow, &flat_nan(&want[0]), RTOL);
                 assert_eq!(snapped.map(|i| i as u64), want[1].as_u64(), "{name}: {key} snapped");
             }
         }
         close(
-            &bt::unweighted(&wt, [0.01, -0.02]),
-            &flat(&out["unweighted"]),
             &w("unweighted"),
+            &bt::unweighted(&wt, [0.01, -0.02]),
+            &flat_nan(&out["unweighted"]),
+            RTOL,
         );
         let mut i = 0;
         for x in [[0.02, 0.01], [-0.013, 0.027]] {
@@ -211,14 +189,14 @@ fn the_views_match_the_python() {
         let every = 10;
         let q = bv::coordinates(&v, st.rail, &x);
         let qs: Vec<f64> = q.iter().step_by(every).flatten().copied().collect();
-        close(&qs, &flat(&lw["q"]), &w("q"));
+        close(&w("q"), &qs, &flat_nan(&lw["q"]), RTOL);
         let sh = bv::shares(&s, &v, st.rail, &x, &vel);
         for (e, want) in sh.own.iter().zip(lw["own"].as_array().unwrap()) {
             let thin: Vec<f64> = e.iter().copied().step_by(every).collect();
-            close(&thin, &flat(want), &w("own"));
+            close(&w("own"), &thin, &flat_nan(want), RTOL);
         }
         let thin: Vec<f64> = sh.coupling.iter().copied().step_by(every).collect();
-        close(&thin, &flat(&lw["coupling"]), &w("coupling"));
+        close(&w("coupling"), &thin, &flat_nan(&lw["coupling"]), RTOL);
         assert_eq!(sh.note, lw["note"].as_str().unwrap(), "{name}: shares note");
         let sum = bv::energy_sum(&sh);
         let bars = lw["sum"]["bars"].as_array().unwrap();
@@ -241,7 +219,7 @@ fn the_views_match_the_python() {
             let what = |k: &str| w(&format!("{} {k}", t.title));
             assert_eq!(t.title, want["title"].as_str().unwrap());
             let tol = |found: &[f64], k: &str| {
-                for (f, x) in found.iter().zip(flat(&want[k])) {
+                for (f, x) in found.iter().zip(flat_nan(&want[k])) {
                     let same = (f.is_nan() && x.is_nan()) || (f - x).abs() <= RTOL * t.span;
                     assert!(same, "{}: {f} against {x}", what(k));
                 }
@@ -256,7 +234,7 @@ fn the_views_match_the_python() {
                 Some(a) => one(a, &want["apart"], &what("apart")),
             }
             one(t.span, &want["span"], &what("span"));
-            close(&t.lines.concat(), &flat(&want["lines"]), &what("lines"));
+            close(&what("lines"), &t.lines.concat(), &flat_nan(&want["lines"]), RTOL);
         }
         match live.rail_hz() {
             None => assert!(lw["rail_hz"].is_null(), "{name}: rail hz"),
@@ -283,7 +261,7 @@ fn the_views_match_the_python() {
             .collect();
         assert_eq!(landed, want, "{name}: landed");
         let points: Vec<f64> = rec.points.iter().flat_map(|p| [p.angle, p.hz, p.t]).collect();
-        close(&points, &flat(&rw["points"]), &w("points"));
+        close(&w("points"), &points, &flat_nan(&rw["points"]), RTOL);
         let (current, earlier) = (rec.current(key), rec.earlier(key));
         let cases = [
             (0, false, None),
@@ -297,14 +275,24 @@ fn the_views_match_the_python() {
             curve(&r.points, &want["points"], &w("rail points"));
             curve(&r.earlier, &want["earlier"], &w("rail earlier"));
             curve(&r.quotient, &want["quotient"], &w("quotient"));
-            close(&r.levels, &flat(&want["levels"]), &w("levels"));
-            close(&r.mode_angles, &flat(&want["mode_angles"]), &w("mode angles"));
+            close(&w("levels"), &r.levels, &flat_nan(&want["levels"]), RTOL);
+            close(&w("mode angles"), &r.mode_angles, &flat_nan(&want["mode_angles"]), RTOL);
             match r.now {
                 None => assert!(want["now"].is_null()),
                 Some(a) => one(a, &want["now"], &w("now")),
             }
-            close(&[r.x_span.0, r.x_span.1], &flat(&want["x_span"]), &w("x span"));
-            close(&[r.y_span.0, r.y_span.1], &flat(&want["y_span"]), &w("y span"));
+            close(
+                &w("x span"),
+                &[r.x_span.0, r.x_span.1],
+                &flat_nan(&want["x_span"]),
+                RTOL,
+            );
+            close(
+                &w("y span"),
+                &[r.y_span.0, r.y_span.1],
+                &flat_nan(&want["y_span"]),
+                RTOL,
+            );
             assert_eq!(r.note, want["note"].as_str().unwrap(), "{name}: rail note");
         }
     }

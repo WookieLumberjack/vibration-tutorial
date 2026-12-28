@@ -2,44 +2,12 @@
 //! `diagnostics_views`): each trial started as the page starts it, its casing's draws replayed, every panel read
 //! after `DIAG_FRAMES` frames.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat, golden, number};
 use serde_json::Value;
 use vib_models::diagnostics::{BearingFault, Draws, GearFault};
 use vib_models::diagnostics_trials::{DiagnosticsTrial, RAMP, TRIP};
 use vib_models::diagnostics_views::{MapImage, STRIP_S, body, gear_bearing, readout, run_up, shaft, strip};
 use vib_models::live_machine::{LiveMachine, ShaftFault};
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => Vec::new(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each of `got` within `rtol` of the largest of `want`, NaN for NaN.
-fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
-    assert_eq!(got.len(), want.len(), "{what}: length");
-    let scale = want
-        .iter()
-        .filter(|v| v.is_finite())
-        .fold(0.0f64, |m, v| m.max(v.abs()))
-        .max(1e-300);
-    for (i, (g, w)) in got.iter().zip(want).enumerate() {
-        if w.is_nan() {
-            assert!(g.is_nan(), "{what}[{i}]: {g}, the Python's NaN");
-        } else {
-            assert!((g - w).abs() <= rtol * scale, "{what}[{i}]: {g}, the Python's {w}");
-        }
-    }
-}
 
 fn every<T: Copy>(v: &[T], k: usize) -> Vec<T> {
     v.iter().step_by(k).copied().collect()

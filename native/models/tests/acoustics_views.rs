@@ -2,7 +2,7 @@
 //! `acoustics_views` says what it holds): every panel at rest, landed under the shaker, moved on, and landed under
 //! sound; the tabs' curves for a glass panel.
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::acoustics_trials::{AcousticsState, configure, live, panel, sweep};
 use vib_models::acoustics_views::{
@@ -14,21 +14,6 @@ use vib_models::plot::Curve;
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a run of exact steps and least-squares fits, against NumPy's
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 /// Each value within `rtol` of the largest of `want` (NaN where the Python's is).
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
@@ -51,8 +36,8 @@ fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
 }
 
 fn line(what: &str, c: &Curve, want: &Value, rtol: f64) {
-    close(&format!("{what}: x"), &c.x, &flat(&want[0]), rtol);
-    close(&format!("{what}: y"), &c.y, &flat(&want[1]), rtol);
+    close(&format!("{what}: x"), &c.x, &flat_nan(&want[0]), rtol);
+    close(&format!("{what}: y"), &c.y, &flat_nan(&want[1]), rtol);
 }
 
 fn text(what: &str, got: &str, want: &Value) {
@@ -74,7 +59,7 @@ fn panels(what: &str, run: &LiveAcoustics, env: &Envelope, field: Option<&[Vec<f
     close(
         &format!("{what}: panel"),
         &every(&pd.u, 29),
-        &flat(&w["panel"]["u"]),
+        &flat_nan(&w["panel"]["u"]),
         RUN,
     );
     close(
@@ -87,7 +72,7 @@ fn panels(what: &str, run: &LiveAcoustics, env: &Envelope, field: Option<&[Vec<f
     close(
         &format!("{what}: shaker"),
         &shaker,
-        &flat(&w["panel"]["shaker"])
+        &flat_nan(&w["panel"]["shaker"])
             .into_iter()
             .filter(|v| !v.is_nan())
             .collect::<Vec<_>>(),
@@ -96,13 +81,13 @@ fn panels(what: &str, run: &LiveAcoustics, env: &Envelope, field: Option<&[Vec<f
     text(&format!("{what}: kind"), pd.kind.text(), &w["panel"]["kind"]);
     let sd = slice_drawing(run, field, hz);
     let ws = &w["slice"];
-    close(&format!("{what}: slice x"), &sd.x, &flat(&ws["x"]), 1e-12);
-    close(&format!("{what}: slice z"), &sd.z, &flat(&ws["z"]), 1e-12);
+    close(&format!("{what}: slice x"), &sd.x, &flat_nan(&ws["x"]), 1e-12);
+    close(&format!("{what}: slice z"), &sd.z, &flat_nan(&ws["z"]), 1e-12);
     match &sd.p {
         Some(p) => close(
             &format!("{what}: slice p"),
             &every(&p.concat(), 7),
-            &flat(&ws["p"]),
+            &flat_nan(&ws["p"]),
             RUN,
         ),
         None => assert!(ws["p"].is_null(), "{what}: no field yet"),
@@ -117,7 +102,7 @@ fn panels(what: &str, run: &LiveAcoustics, env: &Envelope, field: Option<&[Vec<f
     close(
         &format!("{what}: incoming"),
         &option(sd.incoming, &ws["incoming"]),
-        &flat(&ws["incoming"])
+        &flat_nan(&ws["incoming"])
             .into_iter()
             .filter(|v| !v.is_nan())
             .collect::<Vec<_>>(),
@@ -142,14 +127,14 @@ fn panels(what: &str, run: &LiveAcoustics, env: &Envelope, field: Option<&[Vec<f
     close(
         &format!("{what}: span"),
         &[tv.span.0, tv.span.1],
-        &flat(&wt["span"]),
+        &flat_nan(&wt["span"]),
         1e-12,
     );
-    close(&format!("{what}: marks"), &tv.marks, &flat(&wt["marks"]), 1e-12);
+    close(&format!("{what}: marks"), &tv.marks, &flat_nan(&wt["marks"]), 1e-12);
     close(
         &format!("{what}: settled"),
         &option(tv.settled_at, &wt["settled_at"]),
-        &flat(&wt["settled_at"])
+        &flat_nan(&wt["settled_at"])
             .into_iter()
             .filter(|v| !v.is_nan())
             .collect::<Vec<_>>(),
@@ -187,7 +172,7 @@ fn panels(what: &str, run: &LiveAcoustics, env: &Envelope, field: Option<&[Vec<f
     close(
         &format!("{what}: coincidence"),
         &option(tr.coincidence, &w["transmission"]["coincidence"]),
-        &flat(&w["transmission"]["coincidence"])
+        &flat_nan(&w["transmission"]["coincidence"])
             .into_iter()
             .filter(|v| !v.is_nan())
             .collect::<Vec<_>>(),
@@ -254,17 +239,17 @@ fn the_panels_are_the_pythons() {
         loss: 0.02,
         ..s
     });
-    close("f", &curve_freqs(), &flat(&c["f"]), 1e-12);
+    close("f", &curve_freqs(), &flat_nan(&c["f"]), 1e-12);
     let (maid, wave) = radiation_curves(&glass);
-    close("Maidanik", &maid, &flat(&c["maidanik"]), 1e-12);
-    close("the infinite plate", &wave, &flat(&c["wave"]), 1e-12);
+    close("Maidanik", &maid, &flat_nan(&c["maidanik"]), 1e-12);
+    close("the infinite plate", &wave, &flat_nan(&c["wave"]), 1e-12);
     let (mass, oblique, field) = transmission_curves(&glass, 30.0);
-    close("mass law", &mass, &flat(&c["mass"]), 1e-12);
-    close("oblique", &oblique, &flat(&c["oblique"]), 1e-10);
-    close("field", &field, &flat(&c["field"]), 1e-10);
+    close("mass law", &mass, &flat_nan(&c["mass"]), 1e-12);
+    close("oblique", &oblique, &flat_nan(&c["oblique"]), 1e-10);
+    close("field", &field, &flat_nan(&c["field"]), 1e-10);
     let (eta_rad, p_inf, w_sea) = sea_curves(&glass);
-    close("η_rad", &eta_rad, &flat(&c["eta_rad"]), 1e-12);
+    close("η_rad", &eta_rad, &flat_nan(&c["eta_rad"]), 1e-12);
     close("P∞", &[p_inf], &[number(&c["p_inf"])], 1e-12);
-    close("SEA's sound", &w_sea, &flat(&c["w_sea"]), 1e-12);
-    close("the sweep", &sweep(), &flat(&g["sweep"]), 1e-12);
+    close("SEA's sound", &w_sea, &flat_nan(&c["w_sea"]), 1e-12);
+    close("the sweep", &sweep(), &flat_nan(&g["sweep"]), 1e-12);
 }

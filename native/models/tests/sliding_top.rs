@@ -3,25 +3,11 @@
 //! rate; the launch state; and `SlidingSimulator` scripted with the hand's push and spin and a live change, to the
 //! rim's event, sample by sample.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::sliding_top::{Event, RoundTop, SlidingSimulator, launch_state};
 
 const RTOL: f64 = 1e-9;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {v}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 /// Each of `got` within `rtol` of the largest of `want` (NaN where the Python's is).
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {

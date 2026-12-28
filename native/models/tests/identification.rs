@@ -3,7 +3,7 @@
 //! LSRF's stabilization, the automatic choice, LSFD (real and complex), the fitted FRF, the match with the exact
 //! modes, the MACs, complexity and real-mode LSFD; SciPy's peaks and prominences; `%.3g`.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -16,28 +16,6 @@ use vib_models::modal::modal_analysis;
 const RTOL: f64 = 1e-6; // the fixture's own (tests/golden.py): LSFD sits on order-24 poles, its least squares no better
 const CIRCLE_RTOL: f64 = 1e-5; // SciPy's trust region against Levenberg–Marquardt: the same minimum, to its tolerance
 const NEAR_EXACT: f64 = 0.01; // a circle fit's mode this near an exact one is a mode, not a noise peak
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
-    assert_eq!(got.len(), want.len(), "{what}: length");
-    let scale = want.iter().fold(0.0f64, |m, v| m.max(v.abs())).max(1e-300);
-    for (i, (g, w)) in got.iter().zip(want).enumerate() {
-        assert!((g - w).abs() <= rtol * scale, "{what}[{i}]: {g}, the Python's {w}");
-    }
-}
 
 /// A complex array kept as {"re": …, "im": …}, flattened.
 fn complex(v: &Value) -> Vec<c64> {

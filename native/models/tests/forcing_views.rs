@@ -3,7 +3,7 @@
 //! made-up harmonics; and live runs as the page makes them, at each checkpoint the drive note, the Convolution tab,
 //! the Harmonics tab and the Pulse spectrum from the peaks landed.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::forcing_trials::{ForcingTrial, Start};
@@ -17,42 +17,9 @@ use vib_models::transient::PulseKind;
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array; NaN against NaN, ∞ against ∞.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn curve(found: &Curve, want: &Value, what: &str) {
-    close(&found.x, &flat(&want["x"]), &format!("{what} x"));
-    close(&found.y, &flat(&want["y"]), &format!("{what} y"));
+    close(&format!("{what} x"), &found.x, &flat_nan(&want["x"]), RTOL);
+    close(&format!("{what} y"), &found.y, &flat_nan(&want["y"]), RTOL);
 }
 
 fn text(found: &str, want: &Value, what: &str) {
@@ -107,9 +74,10 @@ fn same_harmonics(found: &HarmonicsView, want: &Value, what: &str) {
         curve(c, &want[name], &format!("{what} {name}"));
     }
     close(
+        &format!("{what} f_n"),
         &[found.natural_hz],
         &[number(&want["natural_hz"])],
-        &format!("{what} f_n"),
+        RTOL,
     );
     text(&found.note, &want["note"], &format!("{what} note"));
 }
@@ -123,7 +91,7 @@ fn same_conv(found: &ConvView, want: &Value, what: &str) {
     ] {
         curve(c, &want[name], &format!("{what} {name}"));
     }
-    close(&[found.at], &[number(&want["at"])], &format!("{what} at"));
+    close(&format!("{what} at"), &[found.at], &[number(&want["at"])], RTOL);
     text(&found.note, &want["note"], &format!("{what} note"));
 }
 
@@ -177,7 +145,7 @@ fn each_states_views_are_the_pythons() {
         let wave = s.forcing();
         let w = |k: &str| format!("{name}: {k}");
         text(&info(&osc), &out["info"], &w("info"));
-        close(&[s.wave_hz()], &[number(&out["wave_hz"])], &w("wave_hz"));
+        close(&w("wave_hz"), &[s.wave_hz()], &[number(&out["wave_hz"])], RTOL);
         let peaks = made_up_peaks(osc.zeta());
         let pv = out["pulse_view"].as_array().unwrap();
         same_pulse(&pulse_view(&peaks, osc.zeta(), false), &pv[0], &w("pulse_view 0"));
@@ -240,7 +208,7 @@ fn the_live_views_are_the_pythons() {
                 }
                 let want = &checkpoints[at];
                 let w = |k: &str| format!("{name}, checkpoint {at}: {k}");
-                close(&[live.t], &[number(&want["t"])], &w("t"));
+                close(&w("t"), &[live.t], &[number(&want["t"])], RTOL);
                 text(&drive_note(&live), &want["drive_note"], &w("drive_note"));
                 let osc = live.osc;
                 same_conv(

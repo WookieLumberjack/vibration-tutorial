@@ -3,7 +3,7 @@
 //! own, resolved, planned and run from rest, every panel; the first trial's sensors toggled by hand and then
 //! `configure`d to another operating point, every panel again.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::free_body::FreeBody;
@@ -16,21 +16,6 @@ use vib_models::test_planning::Method;
 
 /// The fixture keeps ten figures; the run's response carries the steps' round-off past them.
 const RUN: f64 = 1e-7;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 fn indices(v: &Value) -> Vec<usize> {
     v.as_array()

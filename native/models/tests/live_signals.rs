@@ -6,7 +6,7 @@
 //! The noise isn't NumPy's (`live_signals`' module), so the random force and the measurement noise are checked here by
 //! their statistics: the force's RMS and its averaged PSD against `random_psd`, and the noise's RMS on a quiet body.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::live_signals::{
@@ -18,21 +18,6 @@ use vib_models::stepping::Stepper;
 
 /// A run is thousands of exact steps: each the Python's to round-off, their sum drifts further.
 const MOTION: f64 = 1e-7;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 fn complex(v: &Value) -> Vec<c64> {
     if let Value::Array(a) = v {

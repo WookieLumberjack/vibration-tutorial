@@ -3,7 +3,7 @@
 //! responses and the step's shape, each wave's force, series and steady state; and live runs scripted through
 //! hits, pushes let go, pulses, waves changed and stopped, live changes, a pluck and a reset.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::live_forcing::{CAPACITY, COLUMNS, LiveForcing, N_COLUMNS, convolution, harmonics, pulse_peak};
@@ -13,52 +13,19 @@ use vib_models::transient::{Pulse, PulseKind, peak_ratio, peak_ratio_undamped, s
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array; NaN against NaN, ∞ against ∞.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn one(found: f64, want: &Value, what: &str) {
-    close(&[found], &[number(want)], what);
+    close(what, &[found], &[number(want)], RTOL);
 }
 
 fn complex(found: &[c64], want: &Value, what: &str) {
     let re: Vec<f64> = found.iter().map(|c| c.re).collect();
     let im: Vec<f64> = found.iter().map(|c| c.im).collect();
     // one scale for both parts: a part that is zero in exact arithmetic is rounding either side
-    let mut both = flat(&want["re"]);
-    both.extend(flat(&want["im"]));
+    let mut both = flat_nan(&want["re"]);
+    both.extend(flat_nan(&want["im"]));
     let mut mine = re;
     mine.extend(im);
-    close(&mine, &both, what);
+    close(what, &mine, &both, RTOL);
 }
 
 fn oscillator(v: &Value) -> Oscillator {
@@ -87,10 +54,10 @@ fn the_pulses_are_the_pythons() {
         let kind = PulseKind::from_name(kind).unwrap();
         assert_eq!(p["kind"].as_str().unwrap(), kind.name(), "{name}: kind");
         let pulse = Pulse::new(kind, number(&p["amplitude"]), number(&p["duration"]));
-        let t = flat(&case["inputs"]["t"]);
+        let t = flat_nan(&case["inputs"]["t"]);
         let out = &case["outputs"];
         let force: Vec<f64> = t.iter().map(|&t| pulse.force(t)).collect();
-        close(&force, &flat(&out["force"]), &format!("{name}: force"));
+        close(&format!("{name}: force"), &force, &flat_nan(&out["force"]), RTOL);
         one(pulse.impulse(), &out["impulse"], &format!("{name}: impulse"));
         assert_eq!(pulse.has_duration(), out["has_duration"].as_bool().unwrap(), "{name}");
     }
@@ -108,16 +75,21 @@ fn the_pulse_spectrum_is_the_pythons() {
         seen += 1;
         let i = &case["inputs"];
         let kind = PulseKind::from_name(i["kind"].as_str().unwrap()).unwrap();
-        let ratios = flat(&i["ratios"]);
+        let ratios = flat_nan(&i["ratios"]);
         let out = &case["outputs"];
-        for (z, want) in flat(&i["zetas"]).iter().zip(out["peak"].as_array().unwrap()) {
-            close(&peak_ratio(*z, kind, &ratios), &flat(want), &format!("{name}: ζ {z}"));
+        for (z, want) in flat_nan(&i["zetas"]).iter().zip(out["peak"].as_array().unwrap()) {
+            close(
+                &format!("{name}: ζ {z}"),
+                &peak_ratio(*z, kind, &ratios),
+                &flat_nan(want),
+                RTOL,
+            );
         }
         match &out["undamped"] {
             Value::Null => assert!(peak_ratio_undamped(kind, 0.3).is_none(), "{name}"),
             want => {
                 let found: Vec<f64> = ratios.iter().map(|r| peak_ratio_undamped(kind, *r).unwrap()).collect();
-                close(&found, &flat(want), &format!("{name}: undamped"));
+                close(&format!("{name}: undamped"), &found, &flat_nan(want), RTOL);
             }
         }
     }
@@ -134,15 +106,21 @@ fn the_closed_forms_are_the_pythons() {
         }
         seen += 1;
         let osc = oscillator(&case["inputs"]["osc"]);
-        let t = flat(&case["inputs"]["t"]);
+        let t = flat_nan(&case["inputs"]["t"]);
         let out = &case["outputs"];
         let w = |k: &str| format!("{name}: {k}");
         close(
-            &osc.impulse_response(&t),
-            &flat(&out["impulse_response"]),
             &w("impulse"),
+            &osc.impulse_response(&t),
+            &flat_nan(&out["impulse_response"]),
+            RTOL,
         );
-        close(&osc.step_response(&t), &flat(&out["step_response"]), &w("step"));
+        close(
+            &w("step"),
+            &osc.step_response(&t),
+            &flat_nan(&out["step_response"]),
+            RTOL,
+        );
         one(osc.step_overshoot(), &out["step_overshoot"], &w("overshoot"));
         let m = step_metrics(&osc);
         let sm = &out["step_metrics"];
@@ -168,16 +146,21 @@ fn the_waves_are_the_pythons() {
         }
         seen += 1;
         let i = &case["inputs"];
-        let (fo, osc, t) = (forcing(&i["forcing"]), oscillator(&i["osc"]), flat(&i["t"]));
+        let (fo, osc, t) = (forcing(&i["forcing"]), oscillator(&i["osc"]), flat_nan(&i["t"]));
         let out = &case["outputs"];
         let w = |k: &str| format!("{name}: {k}");
-        close(&periodic_steady(&osc, &fo, &t), &flat(&out["steady"]), &w("steady"));
+        close(
+            &w("steady"),
+            &periodic_steady(&osc, &fo, &t),
+            &flat_nan(&out["steady"]),
+            RTOL,
+        );
         if out.get("force").is_none() {
             continue;
         }
         let n = i["harmonics"].as_u64().unwrap() as usize;
         let force: Vec<f64> = t.iter().map(|&t| fo.force(t)).collect();
-        close(&force, &flat(&out["force"]), &w("force"));
+        close(&w("force"), &force, &flat_nan(&out["force"]), RTOL);
         complex(&fo.coefficients(n), &out["coefficients"], &w("coefficients"));
         complex(&response_coefficients(&osc, &fo, n), &out["response"], &w("response"));
     }
@@ -243,13 +226,13 @@ fn the_live_runs_are_the_pythons() {
         let rec = &out["record"];
         let every = rec["every"].as_u64().unwrap() as usize;
         let t: Vec<f64> = live.record.t.iter().copied().step_by(every).collect();
-        close(&t, &flat(&rec["t"]), &w("record t"));
+        close(&w("record t"), &t, &flat_nan(&rec["t"]), RTOL);
         let rows = rec["columns"].as_array().unwrap();
         assert_eq!(rows.len(), t.len(), "{name}: rows");
         for c in 0..N_COLUMNS {
             let found: Vec<f64> = live.record.rows.iter().step_by(every).map(|r| r[c]).collect();
             let want: Vec<f64> = rows.iter().map(|r| number(&r[c])).collect();
-            close(&found, &want, &w(&format!("record {}", COLUMNS[c])));
+            close(&w(&format!("record {}", COLUMNS[c])), &found, &want, RTOL);
         }
 
         let b = &out["books"];
@@ -263,10 +246,10 @@ fn the_live_runs_are_the_pythons() {
         ] {
             one(v, &b[k], &w(k));
         }
-        close(&live.z, &flat(&b["z"]), &w("z"));
-        close(&live.edits, &flat(&b["edits"]), &w("edits"));
+        close(&w("z"), &live.z, &flat_nan(&b["z"]), RTOL);
+        close(&w("edits"), &live.edits, &flat_nan(&b["edits"]), RTOL);
         let hits: Vec<f64> = live.hits.iter().flat_map(|(t, i)| [*t, *i]).collect();
-        close(&hits, &flat(&b["hits"]), &w("hits"));
+        close(&w("hits"), &hits, &flat_nan(&b["hits"]), RTOL);
         assert_eq!(live.holding(), b["holding"].as_bool().unwrap(), "{name}: holding");
         optional(live.held_at, &b["held_at"], &w("held_at"));
 
@@ -284,9 +267,10 @@ fn the_live_runs_are_the_pythons() {
                 (v, Some(pk)) => {
                     assert_eq!(pk.kind, p.pulse.kind);
                     close(
+                        &pw("peak"),
                         &[pk.ratio, pk.peak, pk.zeta],
                         &[number(&v["ratio"]), number(&v["peak"]), number(&v["zeta"])],
-                        &pw("peak"),
+                        RTOL,
                     );
                 }
                 (v, None) => panic!("{}: {v} against none", pw("peak")),
@@ -312,12 +296,12 @@ fn the_live_runs_are_the_pythons() {
                     let cw = |k: &str| format!("{name}: convolution {key} {k}");
                     assert_eq!(c.tau.len() as u64, v["size"].as_u64().unwrap(), "{}", cw("size"));
                     let thin = |a: &[f64]| a.iter().copied().step_by(10).collect::<Vec<_>>();
-                    close(&thin(&c.tau), &flat(&v["tau"]), &cw("tau"));
-                    close(&thin(&c.force), &flat(&v["force"]), &cw("force"));
-                    close(&thin(&c.h), &flat(&v["h"]), &cw("h"));
-                    close(&thin(&c.product), &flat(&v["product"]), &cw("product"));
+                    close(&cw("tau"), &thin(&c.tau), &flat_nan(&v["tau"]), RTOL);
+                    close(&cw("force"), &thin(&c.force), &flat_nan(&v["force"]), RTOL);
+                    close(&cw("h"), &thin(&c.h), &flat_nan(&v["h"]), RTOL);
+                    close(&cw("product"), &thin(&c.product), &flat_nan(&v["product"]), RTOL);
                     let hits: Vec<f64> = c.hits.iter().flat_map(|(t, i)| [*t, *i]).collect();
-                    close(&hits, &flat(&v["hits"]), &cw("hits"));
+                    close(&cw("hits"), &hits, &flat_nan(&v["hits"]), RTOL);
                     for (k, x) in [("area", c.area), ("x", c.x), ("since", c.since), ("at", c.at)] {
                         one(x, &v[k], &cw(k));
                     }

@@ -2,7 +2,7 @@
 //! what it holds): each script's actions replayed, and after each the time, both bodies' fields, which windows
 //! have landed and the points landed so far.
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::beams_plates::{Material, Plate, Theory};
 use vib_models::continuum::{Continuum, End, Kind, Scheme};
@@ -11,24 +11,9 @@ use vib_models::live_continuum::{At, Drive, LiveContinuum, Medium, Setup, pace};
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
 /// Each number to RTOL of the largest in its array, or to `floor` if that's looser.
 fn close(found: &[f64], want: &Value, floor: f64, what: &str) {
-    let want = flat(want);
+    let want = flat_nan(want);
     assert_eq!(found.len(), want.len(), "{what}: lengths");
     let scale = want.iter().fold(0.0f64, |m, w| m.max(w.abs()));
     let tol = (RTOL * scale).max(floor);
@@ -99,7 +84,7 @@ fn drive(v: &Value) -> Drive {
 }
 
 fn at(v: &Value) -> At {
-    let a = flat(v);
+    let a = flat_nan(v);
     if a.len() == 1 {
         At::Along(a[0])
     } else {

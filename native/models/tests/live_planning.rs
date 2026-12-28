@@ -2,7 +2,7 @@
 //! `live_planning` says what it holds): a scripted run's state after each of the reader's changes, its ODS built live
 //! and what a test records of it, and that the ODS settles onto the steady response.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -11,21 +11,6 @@ use vib_models::test_planning as tp;
 
 /// The steps' round-off over a run of thousands, past the fixture's ten figures.
 const RTOL: f64 = 1e-7;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
     assert_eq!(got.len(), want.len(), "{what}: length");

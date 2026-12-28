@@ -4,7 +4,7 @@
 //! `spectral`, its curves and the stable limits; and live runs scripted through Δt changed, live changes, schemes
 //! swapped, α, the drive, a pluck, a reset and a run blowing up.
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::integration::{self as ci, Load, Model, SCHEMES, Scheme};
@@ -12,21 +12,6 @@ use vib_models::live_integration::{Drive, LiveIntegration, period};
 
 const RTOL: f64 = 1e-6;
 const FLOOR: f64 = 1e-12; // round-off: two numbers this close are the same
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 /// Each number to RTOL of the largest finite one in its array, or to `floor` if that's looser.
 fn close_to(found: &[f64], want: &[f64], floor: f64, what: &str) {
@@ -47,7 +32,7 @@ fn close_to(found: &[f64], want: &[f64], floor: f64, what: &str) {
 }
 
 fn close(found: &[f64], want: &Value, what: &str) {
-    close_to(found, &flat(want), 0.0, what);
+    close_to(found, &flat_nan(want), 0.0, what);
 }
 
 fn model(v: &Value) -> Model {
@@ -85,7 +70,7 @@ fn the_models_match_the_python() {
         mat(&b, &out["B"], &w("B"));
         close(&m.frequencies_hz(), &out["frequencies_hz"], &w("frequencies"));
         close(&[period(&m)], &out["period"], &w("period"));
-        let (z0, taus) = (flat(&inp["z0"]), flat(&inp["taus"]));
+        let (z0, taus) = (flat_nan(&inp["z0"]), flat_nan(&inp["taus"]));
         let cf: Vec<f64> = ci::closed_form(&m, &z0, 2.0, 3.5, 0.7, &taus).concat();
         close(&cf, &out["closed_form"], &w("closed form"));
         let cf: Vec<f64> = ci::closed_form(&m, &z0, 0.0, 3.5, 0.0, &taus).concat();
@@ -124,7 +109,7 @@ fn the_models_match_the_python() {
 fn the_spectral_properties_match_the_python() {
     let fx = golden("integration.json");
     let case = &fx["cases"]["spectral"];
-    let omegas = flat(&case["inputs"]["omegas"]);
+    let omegas = flat_nan(&case["inputs"]["omegas"]);
     let mut seen = 0;
     for (key, out) in case["outputs"].as_object().unwrap() {
         seen += 1;
@@ -158,7 +143,12 @@ fn the_spectral_properties_match_the_python() {
         let grid: Vec<f64> = (0..25).map(|i| 0.01 * (3000f64).powf(i as f64 / 24.0)).collect();
         let curves = ci::spectral_curves(scheme, &grid, zeta, alpha);
         for (c, (curve, what)) in curves.iter().zip(["ρ", "period", "damping"]).enumerate() {
-            close_to(curve, &flat(&out["curves"][c]), FLOOR, &format!("{key}: {what} curve"));
+            close_to(
+                curve,
+                &flat_nan(&out["curves"][c]),
+                FLOOR,
+                &format!("{key}: {what} curve"),
+            );
         }
         close(
             &[ci::stable_limit(scheme, zeta, alpha)],
@@ -231,7 +221,7 @@ fn the_live_runs_match_the_python() {
         let ts: Vec<f64> = live.record.t.iter().copied().step_by(every).collect();
         close(&ts, &rec["t"], &w("record t"));
         let rows: Vec<f64> = live.record.rows.iter().step_by(every).flatten().copied().collect();
-        close_to(&rows, &flat(&rec["columns"]), FLOOR, &w("record"));
+        close_to(&rows, &flat_nan(&rec["columns"]), FLOOR, &w("record"));
         for (i, want) in out["steps"].as_array().unwrap().iter().enumerate() {
             let b = &live.steps[i];
             let wi = |k: &str| format!("{name}: slot {i} {k}");
@@ -253,8 +243,8 @@ fn the_live_runs_match_the_python() {
             match (&live.runs[i], &want["x"]) {
                 (None, Value::Null) => {}
                 (Some(run), x) => {
-                    close_to(run.x(), &flat(x), FLOOR, &wi("x"));
-                    close_to(&run.v(), &flat(&want["v"]), FLOOR, &wi("v"));
+                    close_to(run.x(), &flat_nan(x), FLOOR, &wi("x"));
+                    close_to(&run.v(), &flat_nan(&want["v"]), FLOOR, &wi("v"));
                 }
                 (None, x) => panic!("{}: blown up, the Python's at {x}", wi("run")),
             }
@@ -267,7 +257,7 @@ fn the_live_runs_match_the_python() {
         );
         close_to(
             &live.true_state(live.t),
-            &flat(&books["true_state"]),
+            &flat_nan(&books["true_state"]),
             FLOOR,
             &w("true state"),
         );

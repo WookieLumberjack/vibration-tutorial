@@ -4,7 +4,7 @@
 //! `tests/golden.py` compares: numbers to 1e-6 of the largest in their array, text exactly. A field the Python has
 //! and the port doesn't (a plane body's outline) is left out of the comparison, never one the port has.
 
-use crate::helpers::golden;
+use crate::helpers::{golden, number};
 use faer::c64;
 use serde_json::{Value, json};
 use vib_models::damping::{self, LoopView, LossView, Phasor, Turn};
@@ -21,13 +21,6 @@ const RTOL: f64 = 1e-6;
 
 fn fixture(name: &str) -> Value {
     golden(&format!("{name}.json"))
-}
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
 }
 
 fn numbers(v: &Value) -> Vec<f64> {

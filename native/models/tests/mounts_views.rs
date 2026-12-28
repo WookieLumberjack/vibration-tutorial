@@ -4,7 +4,7 @@
 //! diagram, the drawing's magnification and the readout. A group of modes sharing a frequency is compared sorted by
 //! main coordinate, as the fixture keeps it.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::live_mounts::{CAPACITY, LiveMounts};
 use vib_models::mounts_trials::{Against, MountsTrial, Start};
@@ -16,41 +16,8 @@ use vib_models::rigid_mounts::Excitation;
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array; NaN against NaN, ∞ against ∞.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn one(found: f64, want: &Value, what: &str) {
-    close(&[found], &[number(want)], what);
+    close(what, &[found], &[number(want)], RTOL);
 }
 
 fn text(found: &str, want: &Value, what: &str) {
@@ -58,8 +25,8 @@ fn text(found: &str, want: &Value, what: &str) {
 }
 
 fn curve(found: &Curve, want: &Value, what: &str) {
-    close(&found.x, &flat(&want["x"]), &format!("{what} x"));
-    close(&found.y, &flat(&want["y"]), &format!("{what} y"));
+    close(&format!("{what} x"), &found.x, &flat_nan(&want["x"]), RTOL);
+    close(&format!("{what} y"), &found.y, &flat_nan(&want["y"]), RTOL);
 }
 
 fn curves(found: &[Curve], want: &Value, what: &str) {
@@ -126,9 +93,14 @@ fn same_point(p: &Point, want: &Value, what: &str) {
     let order = canonical(&p.frequencies, &p.dominant);
     one(p.x, &want["x"], &format!("{what} x"));
     let f: Vec<f64> = order.iter().map(|c| p.frequencies[*c]).collect();
-    close(&f, &flat(&want["frequencies"]), &format!("{what} frequencies"));
+    close(
+        &format!("{what} frequencies"),
+        &f,
+        &flat_nan(&want["frequencies"]),
+        RTOL,
+    );
     let d: Vec<f64> = order.iter().map(|c| p.dominant[*c] as f64).collect();
-    close(&d, &flat(&want["dominant"]), &format!("{what} dominant"));
+    close(&format!("{what} dominant"), &d, &flat_nan(&want["dominant"]), RTOL);
 }
 
 /// The made-up points as the fixture lists them: each one's numbers, and whether it's on this system (else on
@@ -144,8 +116,8 @@ fn points(t: &MountsTrial, v: &Value) -> Vec<Point> {
             } else {
                 (against, vec![u64::MAX])
             };
-            let f = flat(&p["frequencies"]);
-            let d = flat(&p["dominant"]);
+            let f = flat_nan(&p["frequencies"]);
+            let d = flat_nan(&p["dominant"]);
             Point {
                 x: number(&p["x"]),
                 frequencies: std::array::from_fn(|i| f[i]),
@@ -182,14 +154,14 @@ fn each_states_panels_are_the_pythons() {
             let order = canonical(&v.frequencies, &dominant);
             let at = |k: &str| format!("{name}: modes at {rpm} rpm, {k}");
             let freqs: Vec<f64> = order.iter().map(|c| v.frequencies[*c]).collect();
-            close(&freqs, &flat(&m["frequencies"]), &at("frequencies"));
+            close(&at("frequencies"), &freqs, &flat_nan(&m["frequencies"]), RTOL);
             let energy: Vec<f64> = (0..6)
                 .flat_map(|r| order.iter().map(move |c| (r, *c)))
                 .map(|(r, c)| v.energy.at(r, c))
                 .collect();
-            close(&energy, &flat(&m["energy"]), &at("energy"));
+            close(&at("energy"), &energy, &flat_nan(&m["energy"]), RTOL);
             let driven: Vec<f64> = order.iter().map(|c| v.driven[*c]).collect();
-            close(&driven, &flat(&m["driven"]), &at("driven"));
+            close(&at("driven"), &driven, &flat_nan(&m["driven"]), RTOL);
             let names: Vec<&str> = order.iter().map(|c| v.names[*c].as_str()).collect();
             let want: Vec<&str> = m["names"]
                 .as_array()
@@ -213,7 +185,12 @@ fn each_states_panels_are_the_pythons() {
             curve(&v.load_line, &fv["load_line"], &at("load line"));
             one(v.now, &fv["now"], &at("now"));
             one(v.focus, &fv["focus"], &at("focus"));
-            close(&[v.x_range.0, v.x_range.1], &flat(&fv["x_range"]), &at("x range"));
+            close(
+                &at("x range"),
+                &[v.x_range.0, v.x_range.1],
+                &flat_nan(&fv["x_range"]),
+                RTOL,
+            );
             one(v.y_top, &fv["y_top"], &at("y top"));
             text(&v.label, &fv["label"], &at("label"));
             text(&v.note, &fv["note"], &at("note"));
@@ -231,13 +208,13 @@ fn each_states_panels_are_the_pythons() {
         }
         text(&c.note, &out["centre"]["note"], &w("centre note"));
 
-        let rpm = flat(&i["rpm"]);
+        let rpm = flat_nan(&i["rpm"]);
         let peaks: Vec<[f64; 5]> = i["peaks"]
             .as_array()
             .unwrap()
             .iter()
             .map(|r| {
-                let r = flat(r);
+                let r = flat_nan(r);
                 std::array::from_fn(|k| r[k])
             })
             .collect();
@@ -251,11 +228,17 @@ fn each_states_panels_are_the_pythons() {
             curves(&v.theory, &fv["theory"], &at("theory"));
             curve(&v.modes, &fv["modes"], &at("modes"));
             close(
-                &[v.rpm_range.0, v.rpm_range.1],
-                &flat(&fv["rpm_range"]),
                 &at("rpm range"),
+                &[v.rpm_range.0, v.rpm_range.1],
+                &flat_nan(&fv["rpm_range"]),
+                RTOL,
             );
-            close(&[v.y_range.0, v.y_range.1], &flat(&fv["y_range"]), &at("y range"));
+            close(
+                &at("y range"),
+                &[v.y_range.0, v.y_range.1],
+                &flat_nan(&fv["y_range"]),
+                RTOL,
+            );
             text(&v.note, &fv["note"], &at("note"));
         }
     }
@@ -281,7 +264,7 @@ fn the_live_runs_panels_are_the_pythons() {
                 continue;
             }
             match step[0].as_str().unwrap() {
-                "hold" => live.hold(&flat(&step[1])),
+                "hold" => live.hold(&flat_nan(&step[1])),
                 "speed" => live.set_speed(number(&step[1]), number(&step[2])),
                 "release" => live
                     .release(step[1].as_u64().unwrap() as usize, number(&step[2]))
@@ -304,8 +287,13 @@ fn the_live_runs_panels_are_the_pythons() {
             text(&a.name, &v["name"], &w("name"));
             text(&a.label, &v["label"], &w(&format!("{} label", a.name)));
             text(&a.role, &v["role"], &w(&format!("{} role", a.name)));
-            close(&a.at, &flat(&v["at"]), &w(&format!("{} at", a.name)));
-            close(&a.vector, &flat(&v["vector"]), &w(&format!("{} vector", a.name)));
+            close(&w(&format!("{} at", a.name)), &a.at, &flat_nan(&v["at"]), RTOL);
+            close(
+                &w(&format!("{} vector", a.name)),
+                &a.vector,
+                &flat_nan(&v["vector"]),
+                RTOL,
+            );
         }
         text(&fb.moment, &want["moment"], &w("moment"));
         one(fb.scale, &want["scale"], &w("scale"));

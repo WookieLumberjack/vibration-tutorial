@@ -4,7 +4,7 @@
 //! checked by what it must make: the exact RMS and PSD, Rice's rates, Gaussian statistics; and the live changes'
 //! rules on a noisy run, as `tests/test_live_random.py` checks the Python's.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat, golden, number};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::live_random::{LiveRandom, MAX_STEPS, STRETCH, shaped};
@@ -13,33 +13,6 @@ use vib_models::random_vibration::{
 };
 
 const RTOL: f64 = 1e-9;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
-
-/// Each of `got` within `rtol` of the largest of `want`.
-fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
-    assert_eq!(got.len(), want.len(), "{what}: length");
-    let scale = want.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    for (i, (g, w)) in got.iter().zip(want).enumerate() {
-        assert!(
-            (g - w).abs() <= rtol * scale.max(1e-300),
-            "{what}[{i}]: {g}, the Python's {w}"
-        );
-    }
-}
 
 fn chain(v: &Value) -> ChainSystem {
     let masses = flat(&v["masses"]);

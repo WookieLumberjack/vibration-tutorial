@@ -2,7 +2,7 @@
 //! `live_updating` says what it holds): the two chains under the drive, a grip's change to the model, another mode
 //! driven, update presses, other sensors and a reset, the run's state after each.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -11,21 +11,6 @@ use vib_models::model_updating::{Errors, Kind, Residuals, Source, measure};
 
 const RTOL: f64 = 1e-7; // the fixture keeps ten figures; the steps' round-off grows past them over a run
 const STEP: f64 = 1e-5; // an update's step: J by finite differences of 1e-6
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
     assert_eq!(got.len(), want.len(), "{what}: length");

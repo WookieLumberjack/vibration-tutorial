@@ -6,7 +6,7 @@
 
 use std::f64::consts::PI;
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::beams_plates::{Material, Plate, Theory};
@@ -20,24 +20,8 @@ use vib_models::periodic::interp;
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        Value::Bool(b) => f64::from(*b),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
 fn complex(v: &Value) -> Vec<c64> {
-    let (re, im) = (flat(&v["re"]), flat(&v["im"]));
+    let (re, im) = (flat_nan(&v["re"]), flat_nan(&v["im"]));
     re.iter().zip(&im).map(|(r, i)| c64::new(*r, *i)).collect()
 }
 
@@ -60,11 +44,11 @@ fn close_to(found: &[f64], want: &[f64], floor: f64, what: &str) {
 }
 
 fn close(found: &[f64], want: &Value, what: &str) {
-    close_to(found, &flat(want), 1e-12, what);
+    close_to(found, &flat_nan(want), 1e-12, what);
 }
 
 fn close_up_to_sign(found: &[f64], want: &Value, what: &str) {
-    let w = flat(want);
+    let w = flat_nan(want);
     let flip = found.iter().zip(&w).map(|(f, w)| f * w).sum::<f64>() < 0.0;
     let f: Vec<f64> = found.iter().map(|x| if flip { -x } else { *x }).collect();
     close_to(&f, &w, 1e-9, what);
@@ -164,7 +148,12 @@ fn the_continua_match_the_python() {
                 .iter()
                 .map(|x| if x.abs() < 1e-12 { 0.0 } else { *x })
                 .collect();
-            close_to(&st, &flat(&o["static"][&key]), 1e-9, &format!("{name}: static at {at}"));
+            close_to(
+                &st,
+                &flat_nan(&o["static"][&key]),
+                1e-9,
+                &format!("{name}: static at {at}"),
+            );
         }
         for (key, theory) in [
             ("EULER", Theory::Euler),
@@ -363,7 +352,7 @@ fn the_plates_match_the_python() {
             .iter()
             .map(|x| if x.abs() < 1e-12 { 0.0 } else { *x })
             .collect();
-        close_to(&st, &flat(&o["static"]), 1e-9, &format!("{name}: static"));
+        close_to(&st, &flat_nan(&o["static"]), 1e-9, &format!("{name}: static"));
         let held: Vec<f64> = shape.iter().map(|x| 0.003 * x).collect();
         let other = Plate {
             a: plate.a * 1.3,
@@ -375,7 +364,7 @@ fn the_plates_match_the_python() {
             .iter()
             .map(|x| if x.abs() < 1e-12 { 0.0 } else { *x })
             .collect();
-        close_to(&moved, &flat(&o["resampled"]), 1e-9, &format!("{name}: resampled"));
+        close_to(&moved, &flat_nan(&o["resampled"]), 1e-9, &format!("{name}: resampled"));
         let coords = plate_coords(&body, &plate, &grid, &held, &vec![0.0; held.len()]);
         let f1 = body.omega[0];
         let drives = [

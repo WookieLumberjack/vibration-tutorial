@@ -3,7 +3,7 @@
 //! page makes them, every panel at each checkpoint. Texts exactly; numbers to RTOL of the largest in their array, or
 //! FLOOR where that's looser (round-off).
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::integration::Scheme;
 use vib_models::integration_views::{self as view, Dots, IntegrationTrial, Measured, SpectralRecorder};
@@ -12,23 +12,8 @@ use vib_models::live_integration::{Drive, LiveIntegration, period};
 const RTOL: f64 = 1e-6;
 const FLOOR: f64 = 1e-9; // round-off: an undamped scheme's damping in %, a fit at the last figures
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
 fn close(found: &[f64], want: &Value, what: &str) {
-    let want = flat(want);
+    let want = flat_nan(want);
     assert_eq!(found.len(), want.len(), "{what}: lengths");
     let scale = want
         .iter()
@@ -129,7 +114,7 @@ fn a_measurement_matches_the_python() {
     let case = &fx["cases"]["measure"];
     for (name, inp) in case["inputs"].as_object().unwrap() {
         let m = view::measure(
-            &flat(&inp["x"]),
+            &flat_nan(&inp["x"]),
             number(&inp["omega_h"]),
             number(&inp["z"]),
             inp["blown"].as_bool().unwrap(),

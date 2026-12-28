@@ -3,28 +3,13 @@
 //! records' averaged spectra and the lines tones read on, a seismic sensor's readings and usable band, mass loading
 //! and the anti-alias filter.
 
-use crate::helpers::golden;
-use serde_json::Value;
+use crate::helpers::{flat, golden, number};
 use vib_models::signals::{
     FILTER_POLES, FILTER_RATIO, WINDOWS, Window, anti_alias, apparent, base_excited, blocks_needed, kernel,
     mass_loaded, nearest_line_reading, spectrum, usable_band, window, window_props,
 };
 
 const RTOL: f64 = 1e-9;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 /// Each of `got` within `rtol` of the largest of `want` (the fixture keeps 10 significant digits).
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {

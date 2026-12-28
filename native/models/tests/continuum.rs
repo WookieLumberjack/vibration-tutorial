@@ -3,7 +3,7 @@
 //! element matrices and dispersion in each scheme, meshes' modes, a shape between the nodes, the errors and the
 //! convergence; Timoshenko's and the other theories' branches; the rectangle's and the clamped circle's modes.
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::beams_plates::{
     self as bp, Beam, Material, Plate, THEORIES, Theory, beam_frequencies, beam_omega, circular_modes, circular_radial,
@@ -17,21 +17,6 @@ use vib_models::numeric::{bessel_ie, bessel_j};
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
 /// Each number to RTOL of the largest in its array, or to `floor` if that's looser.
 fn close_to(found: &[f64], want: &[f64], floor: f64, what: &str) {
     assert_eq!(found.len(), want.len(), "{what}: lengths");
@@ -43,13 +28,13 @@ fn close_to(found: &[f64], want: &[f64], floor: f64, what: &str) {
 }
 
 fn close(found: &[f64], want: &Value, what: &str) {
-    close_to(found, &flat(want), 0.0, what);
+    close_to(found, &flat_nan(want), 0.0, what);
 }
 
 /// The same up to its sign: a shape whose largest deflection ties with its mirror image is scaled by whichever
 /// round-off makes the larger.
 fn close_up_to_sign(found: &[f64], want: &Value, what: &str) {
-    let w = flat(want);
+    let w = flat_nan(want);
     let flip = found.iter().zip(&w).map(|(f, w)| f * w).sum::<f64>() < 0.0;
     let f: Vec<f64> = found.iter().map(|x| if flip { -x } else { *x }).collect();
     close_to(&f, &w, 1e-9, what);
@@ -114,7 +99,7 @@ fn the_media_and_their_meshes_match_the_python() {
             let d: Vec<f64> = dispersion(&c, h, scheme, &ks).into_iter().flatten().collect();
             close_to(
                 &d,
-                &flat(&o[format!("dispersion {s}")]),
+                &flat_nan(&o[format!("dispersion {s}")]),
                 1e-6,
                 &what(&format!("dispersion {s}")),
             );
@@ -154,7 +139,7 @@ fn the_media_and_their_meshes_match_the_python() {
                 let (exact, err) = errors(&model);
                 close(&exact, &w["exact"], &format!("{label}: exact"));
                 let err: Vec<f64> = err.iter().map(|e| if e.abs() < 1e-12 { 0.0 } else { *e }).collect();
-                close_to(&err, &flat(&w["errors"]), 1e-10, &format!("{label}: errors"));
+                close_to(&err, &flat_nan(&w["errors"]), 1e-10, &format!("{label}: errors"));
             }
             for mode in [1, 2, 3] {
                 let w = &o[format!("convergence {s} {mode}")];
@@ -167,7 +152,7 @@ fn the_media_and_their_meshes_match_the_python() {
                     .map(|v| v.as_u64().unwrap() as usize)
                     .collect();
                 assert_eq!(counts, want, "{label}: counts");
-                close_to(&errs, &flat(&w["errors"]), 1e-10, &label);
+                close_to(&errs, &flat_nan(&w["errors"]), 1e-10, &label);
                 match order(&counts, &errs) {
                     Some(p) => close_to(
                         &[(p * 10.0).round() / 10.0],
@@ -261,7 +246,7 @@ fn the_thick_beams_and_plates_match_the_python() {
     close(&flat_modes, &p["circular"], "the circle's modes");
     for (k, m) in modes.iter().step_by(10).enumerate() {
         let r: Vec<f64> = (0..6).map(|i| circular_radial(m, i as f64 / 5.0)).collect();
-        close_to(&r, &flat(&p["radial"][k]), 1e-9, &format!("radial {k}"));
+        close_to(&r, &flat_nan(&p["radial"][k]), 1e-9, &format!("radial {k}"));
     }
     let _ = bp::TWO_PI;
 }

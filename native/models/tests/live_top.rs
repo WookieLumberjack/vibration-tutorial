@@ -2,26 +2,12 @@
 //! cup and on a table, let go, run, pushed, spun on the rim, changed as it turns (and a change it can't carry),
 //! the record thinned to RECORD_DT row by row, its marks, the change's time and the books.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::gyroscope::{Motion, RPM, Shape, Top};
 use vib_models::live_top::{CAPACITY, LiveTop, N_COLUMNS};
 use vib_models::sliding_top::RoundTop;
 use vib_models::stepping::Stepper;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {v}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 fn top(v: &Value) -> Top {
     Top {

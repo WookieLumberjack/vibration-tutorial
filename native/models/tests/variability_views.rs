@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+use crate::helpers::{flat, number};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::free_body::FreeBody;
@@ -24,21 +25,6 @@ fn read(parts: &[&str]) -> Value {
     path.extend(parts);
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     serde_json::from_str(&text).unwrap()
-}
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
 }
 
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {

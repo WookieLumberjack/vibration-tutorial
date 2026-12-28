@@ -2,7 +2,7 @@
 //! what it holds): each state's numbers under the boxes and its derivations in both coordinates, each body's
 //! free-body diagram unscaled and on scales through time, and the Two ways tab's constraint forces from live runs.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::deriving_trials::{DISC, DerivingTrial};
 use vib_models::deriving_views::{
@@ -18,38 +18,6 @@ use vib_models::live_double_pendulum::LiveDoublePendulum;
 const RTOL: f64 = 1e-6;
 const EVERY: usize = 10;
 const SECONDS: f64 = vib_models::deriving_views::CONSTRAINT_SECONDS;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
 
 fn text(found: &str, want: &Value, what: &str) {
     assert_eq!(found, want.as_str().unwrap(), "{what}");
@@ -86,7 +54,7 @@ fn state(v: &Value) -> DerivingTrial {
 }
 
 fn pair(found: (f64, f64), want: &Value, what: &str) {
-    close(&[found.0, found.1], &flat(want), what);
+    close(what, &[found.0, found.1], &flat_nan(want), RTOL);
 }
 
 fn arrow(a: &Arrow, want: &Value, what: &str) {
@@ -101,9 +69,10 @@ fn arrow(a: &Arrow, want: &Value, what: &str) {
         assert_eq!(v, want[k].as_str().unwrap(), "{what}: {k}");
     }
     close(
+        &what,
         &[a.value, a.radius],
         &[number(&want["value"]), number(&want["radius"])],
-        &what,
+        RTOL,
     );
     for (k, v) in [("at", a.at), ("direction", a.direction)] {
         match v {
@@ -114,18 +83,34 @@ fn arrow(a: &Arrow, want: &Value, what: &str) {
 }
 
 fn outline(o: &Outline, want: &Value, what: &str) {
-    close(&o.lines.concat(), &flat(&want["lines"]), &format!("{what}: lines"));
-    close(&o.bars.concat(), &flat(&want["bars"]), &format!("{what}: bars"));
     close(
-        &o.circles.concat(),
-        &flat(&want["circles"]),
-        &format!("{what}: circles"),
+        &format!("{what}: lines"),
+        &o.lines.concat(),
+        &flat_nan(&want["lines"]),
+        RTOL,
     );
-    close(&o.boxes.concat(), &flat(&want["boxes"]), &format!("{what}: boxes"));
+    close(
+        &format!("{what}: bars"),
+        &o.bars.concat(),
+        &flat_nan(&want["bars"]),
+        RTOL,
+    );
+    close(
+        &format!("{what}: circles"),
+        &o.circles.concat(),
+        &flat_nan(&want["circles"]),
+        RTOL,
+    );
+    close(
+        &format!("{what}: boxes"),
+        &o.boxes.concat(),
+        &flat_nan(&want["boxes"]),
+        RTOL,
+    );
     let pins: Vec<f64> = o.pins.iter().flat_map(|p| [p.0, p.1]).collect();
-    close(&pins, &flat(&want["pins"]), &format!("{what}: pins"));
+    close(&format!("{what}: pins"), &pins, &flat_nan(&want["pins"]), RTOL);
     assert_eq!(o.role, want["role"].as_str().unwrap(), "{what}: role");
-    close(&[o.room], &[number(&want["room"])], &format!("{what}: room"));
+    close(&format!("{what}: room"), &[o.room], &[number(&want["room"])], RTOL);
 }
 
 fn body(b: &FreeBody, want: &Value, what: &str) {
@@ -140,13 +125,14 @@ fn body(b: &FreeBody, want: &Value, what: &str) {
     arrow(&b.net, &want["net"], &format!("{what}: net"));
     rows(&b.aside, &want["aside"], "aside");
     close(
+        &format!("{what}: scales"),
         &[b.scale, b.aside_scale, b.turn],
         &[
             number(&want["scale"]),
             number(&want["aside_scale"]),
             number(&want["turn"]),
         ],
-        &format!("{what}: scales"),
+        RTOL,
     );
     outline(b.outline.as_ref().unwrap(), &want["outline"], what);
 }
@@ -267,8 +253,8 @@ fn constraint(v: &ConstraintView, want: &Value, what: &str) {
         assert_eq!(c.x.len() as u64, w["n"].as_u64().unwrap(), "{what} {i}: points");
         let x: Vec<f64> = c.x.iter().step_by(EVERY).copied().collect();
         let y: Vec<f64> = c.y.iter().step_by(EVERY).copied().collect();
-        close(&x, &flat(&w["x"]), &format!("{what} {i}: t"));
-        close(&y, &flat(&w["y"]), &format!("{what} {i}: force"));
+        close(&format!("{what} {i}: t"), &x, &flat_nan(&w["x"]), RTOL);
+        close(&format!("{what} {i}: force"), &y, &flat_nan(&w["y"]), RTOL);
     }
 }
 
@@ -291,7 +277,7 @@ fn the_constraint_forces_from_live_runs_are_the_pythons() {
             .collect();
         let check = |v: &ConstraintView, i: usize, t: f64, n: usize| {
             let w = &want["checkpoints"][i];
-            close(&[t], &[number(&w["t"])], &format!("{name} {i}: t"));
+            close(&format!("{name} {i}: t"), &[t], &[number(&w["t"])], RTOL);
             assert_eq!(n as u64, w["n"].as_u64().unwrap(), "{name} {i}: samples in the window");
             constraint(v, w, &format!("{name} {i}"));
         };

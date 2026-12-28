@@ -2,7 +2,7 @@
 //! says what it holds): on four chains, the modes, each target count's shares and driving-point residues, every
 //! placement with EfI's steps and its quality, and the ODS, its parts, spectrum and phase, and the spectrum's grid.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -10,21 +10,6 @@ use vib_models::test_planning as tp;
 
 /// An eigensolve's and a solve's round-off against LAPACK's, past the fixture's ten figures.
 const RTOL: f64 = 1e-8;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 fn indices(v: &Value) -> Vec<usize> {
     v.as_array()

@@ -3,7 +3,7 @@
 //! EFDD's modes (the bell, the autocorrelation, the extremes and crossings, fₙ and ζ), the kurtosis and the
 //! harmonics, and SSI-cov's stabilization with the poles picked and their shapes.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::identification::auto_select;
@@ -14,21 +14,6 @@ use vib_models::oma::{
 
 /// The record is kept to 10 figures, which the fits carry: past that the Rust and NumPy round apart.
 const RTOL: f64 = 1e-7;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 fn indices(v: &Value) -> Vec<usize> {
     v.as_array()

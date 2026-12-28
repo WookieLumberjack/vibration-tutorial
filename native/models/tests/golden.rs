@@ -6,7 +6,7 @@
 //! sessions (plucked and scrubbed; swept, each look of the recorder's), the sweep's frequencies and the
 //! oscillator's closed forms; and the numbers as the pages print them.
 
-use crate::helpers::golden;
+use crate::helpers::{golden, number};
 use faer::Mat;
 use serde_json::Value;
 use vib_models::damping_models::{Matched, Model};
@@ -25,14 +25,6 @@ const RPM: f64 = 60.0 / (2.0 * std::f64::consts::PI);
 
 fn fixture(name: &str) -> Value {
     golden(&format!("{name}.json"))
-}
-
-/// A number, or a non-finite one spelled as the fixtures do ("nan", "inf", "-inf").
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
 }
 
 fn numbers(v: &Value) -> Vec<f64> {

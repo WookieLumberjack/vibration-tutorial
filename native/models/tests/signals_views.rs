@@ -6,7 +6,7 @@
 //! its samples, spectrum, forces and spectrogram are compared by what doesn't depend on the draws (the clock, the
 //! spans, the truths, the tones, the readout, the spectrogram's shape and note).
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::live_signals::{Channel, Drive, LiveSignals};
 use vib_models::plot::Curve;
@@ -19,21 +19,6 @@ use vib_models::stepping::Stepper;
 
 /// A run is thousands of exact steps: each the Python's to round-off, their sum drifts further.
 const MOTION: f64 = 1e-7;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 /// Each of `got` within `rtol` of the largest of `want`.
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {

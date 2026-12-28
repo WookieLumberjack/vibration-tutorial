@@ -3,27 +3,13 @@
 //! readout, the path, the potential (or E_λ), the log's points beside the steady rates, the free-body diagram;
 //! then a push and the hand on the rim.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::free_body::{Arrow, FreeBody};
 use vib_models::gyroscope::{Launch, Shape};
 use vib_models::gyroscope_views::{self as view, GyroState, PrecessionLog, Setting};
 use vib_models::live_top::{AXIS, CAPACITY, LiveTop, MOMENTUM, col};
 use vib_models::stepping::Stepper;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {v}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 /// The page's state from its plain form.
 pub fn state(v: &Value) -> GyroState {
