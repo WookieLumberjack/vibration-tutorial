@@ -1,10 +1,12 @@
 """scripts/egui_timings.py, the egui app's frame timings: each scenario labeled once, and the app's frame log
 (`native/app/src/timing.rs`, whose own test checks what it writes) cut by its marks and summarized in
-`frame_report.summarize`'s columns. No window: the app's side runs on a real display."""
+`frame_report.summarize`'s columns, and the run's peak memory its own. No window: the app's side runs on a real
+display."""
 
 from __future__ import annotations
 
 import importlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -61,3 +63,17 @@ def test_a_run_that_ends_in_the_window_is_timed_until_its_clock_stops():
     row = frame_report.summarize(running + stopped, 1.0)
     assert row.endswith("| 1.00× of 1×, ended at 0.1 s |"), row
     assert frame_report.summarize(running, 1.0).endswith("| 1.00× of 1× |")
+
+
+def test_peak_memory_is_the_apps_own():
+    # a child that holds 60 MB reads at least that, and this process's own (larger, with pytest) isn't it
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import time; x = bytearray(60_000_000); x[::4096] = b'1' * len(x[::4096]); time.sleep(1)",
+        ]
+    )
+    peak = egui_timings.peak_mb(proc)
+    assert proc.returncode == 0
+    assert peak is not None and 60 <= peak < 400, peak

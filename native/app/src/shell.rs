@@ -40,7 +40,7 @@
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Key, Modifiers};
 
@@ -95,6 +95,12 @@ fn size_percent(size: f32) -> u32 {
 
 /// How long P's note shows, on a page it doesn't pluck (s).
 const NOTE_SECONDS: f64 = 4.0;
+/// The frame a running page is drawn at most once in: 60 a second.
+const FRAME_S: f64 = 1.0 / 60.0;
+/// Asked for this much early: eframe counts a repaint's delay from when it's asked (here, `update_began` plus the
+/// time so far), so frames start `FRAME_S` less this apart, and a timer that wakes a little late doesn't push a
+/// frame past its vsync to the one after (a 120 Hz display's 25 ms, 40 a second).
+const FRAME_MARGIN_S: f64 = 0.001;
 
 /// What opens a URL: the browser, or a test's recorder.
 pub type Opener = Box<dyn FnMut(&str)>;
@@ -1306,7 +1312,10 @@ impl eframe::App for Shell {
         let frame_ms = step_began.elapsed().as_secs_f64() * 1e3;
         let stepping_ms = timing::take_stepping();
         if page.running() {
-            ctx.request_repaint();
+            // at most 60 frames a second while it runs (#950 B6): a 120 Hz display would otherwise give a page
+            // half the time a frame, for motion no smoother to read; a timing run asks for every frame (below)
+            let left = FRAME_S - update_began.elapsed().as_secs_f64() - FRAME_MARGIN_S;
+            ctx.request_repaint_after(Duration::from_secs_f64(left.max(0.0)));
         }
         egui::Panel::top("run bar").show(ui, |ui| self.run_bar(ui));
         if self.strip_showing() {

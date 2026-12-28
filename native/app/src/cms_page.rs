@@ -100,6 +100,9 @@ pub struct CmsPage {
     method_items: Vec<String>,
     pub time: TimeRun,
     pub recovery: RecoveryRun,
+    /// Whether the live tab's run is going: on the run bar (Start/Pause, Space), started by a trial; paused, the
+    /// page asks for no frames (#950 B6).
+    pub running: bool,
     practice: CmsTrial,
 }
 
@@ -150,6 +153,7 @@ impl CmsPage {
             method_items,
             time: TimeRun::new(),
             recovery: RecoveryRun::new(),
+            running: false,
             practice: CmsTrial::default(),
         };
         page.refresh();
@@ -951,6 +955,7 @@ impl Page for CmsPage {
         self.apply_trial(&CmsTrial::default());
         self.shown.tab = tab;
         self.trial_box.unpick();
+        self.reset();
     }
 
     fn load_trial(&mut self, i: usize) {
@@ -958,6 +963,44 @@ impl Page for CmsPage {
         self.apply_trial(&t);
         self.finish_trial(&t);
         self.trial_box.show_note(i);
+        self.running = true; // a trial starts it
+    }
+
+    /// The run bar drives the live tabs' runs (Time response, Back expansion), which open at rest.
+    fn has_motion(&self) -> bool {
+        matches!(self.shown.tab, TAB_TIME | TAB_RECOVERY)
+    }
+
+    fn running(&self) -> bool {
+        self.running && self.has_motion()
+    }
+
+    fn set_running(&mut self, on: bool) {
+        self.running = on;
+    }
+
+    fn started(&self) -> bool {
+        match self.shown.tab {
+            TAB_TIME => self.time.t() > 0.0,
+            TAB_RECOVERY => self.recovery.t() > 0.0,
+            _ => false,
+        }
+    }
+
+    /// The live tab's run's clock and speed, for a timing scenario.
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        match self.shown.tab {
+            TAB_TIME => Some((self.time.t(), self.time.drive.speed)),
+            TAB_RECOVERY => Some((self.recovery.t(), self.recovery.drive.speed)),
+            _ => None,
+        }
+    }
+
+    /// Both runs back to rest, the force off, stopped.
+    fn reset(&mut self) {
+        self.time.reset();
+        self.recovery.reset();
+        self.running = false;
     }
 
     fn set_tab(&mut self, i: usize) {
@@ -975,8 +1018,11 @@ impl Page for CmsPage {
         self.apply_trial(t);
     }
 
-    /// The live tab showing runs on, as the Python's frame loop does while its tab shows.
+    /// The live tab showing runs on while the run bar runs it.
     fn frame(&mut self, dt: f64) {
+        if !self.running {
+            return;
+        }
         match self.shown.tab {
             TAB_TIME => self.time.step(dt * self.time.drive.speed),
             TAB_RECOVERY => self.recovery.step(dt * self.recovery.drive.speed),
@@ -995,10 +1041,7 @@ impl Page for CmsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.tabs(ui, &paint));
-        if matches!(self.shown.tab, TAB_TIME | TAB_RECOVERY) {
-            ui.ctx().request_repaint(); // the live runs move
-        }
+        egui::CentralPanel::default().show(ui, |ui| self.tabs(ui, &paint)); // running, the shell repaints
     }
 }
 

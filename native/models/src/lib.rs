@@ -187,6 +187,7 @@ pub mod live_train;
 pub mod live_updating;
 pub mod magnetic_bearing;
 pub mod measurement;
+pub mod memo;
 pub mod modal;
 pub mod modal_coupling;
 pub mod modal_test_problems;

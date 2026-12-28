@@ -739,7 +739,7 @@ notes, and the Matrices tab's steps.
 | Python | egui | Status |
 |---|---|---|
 | Veering & splitting: Sweep (B's frequency or the mass ratio); the chain's frequencies (thick: the two paired), the 2-DOF model's dashed, A's and B's alone dotted, the current point circled under "now"; the note | the same | ported |
-| Mode shapes: each 2-DOF mode on the chain over the chain's mode it stands for, the split marked; the chain's mode swinging, its nodes marked | the same; it swings whenever the tab shows | ported |
+| Mode shapes: each 2-DOF mode on the chain over the chain's mode it stands for, the split marked; the chain's mode swinging, its nodes marked | the same; it swings while the tab shows, and Space pauses it (the run bar) | ported |
 | Drive-point FRF: Force and response at (A's tip or B's); the chain, the 2-DOF model, A and B alone, the 2-DOF frequencies dotted | the same | ported |
 | Matrices (step by step): the nine steps, the matrices tinted by block, the term-by-term tables with their totals; the notes' notation table at the end | the same; the notation is the notes' (Notes, F1) | changed |
 | Theory: the notes, in the tab | a pointer to the notes in the browser | dropped: see the shell |
@@ -786,7 +786,7 @@ basis's titles, the live tabs' headers and chains' titles, and the Matrices tab'
 | Python | egui | Status |
 |---|---|---|
 | Modes & FRF: the picked mode, true and reduced, the interfaces marked, a component drawn over it; the tip's FRF and the interfaces', the reduced model's frequencies dotted | the same | ported |
-| Time response: Force at tip (step, harmonic tuned to a mode, pulse), Apply force, Reset, Speed, Window; the two chains; the tip and interfaces full and reduced, their difference; the RMS note | the same; it runs while its tab shows | ported |
+| Time response: Force at tip (step, harmonic tuned to a mode, pulse), Apply force, Reset, Speed, Window; the two chains; the tip and interfaces full and reduced, their difference; the RMS note | the same; it runs while its tab shows, on the run bar (opens at rest; Start, Space, or a trial starts it) | ported |
 | Back expansion: the same force controls; Interior mass, Spring, Lower chain; the true and the recovered chain, the recovered masses hollow; the mass, the errors and the spring's force, three recoveries; the note | the same | ported |
 | Compare methods: the three methods' errors; each method's error as it keeps more, the settings circled; the note | the same | ported |
 | Basis (T): every column of T a shape, two to a row | the same | ported |

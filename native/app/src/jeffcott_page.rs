@@ -25,6 +25,7 @@ use vib_models::free_body::ArrowScale;
 use vib_models::jeffcott::{self, BalanceLog, Body, CampbellView, ResponseView};
 use vib_models::jeffcott_trials::{JeffcottTrial, PLAYBACK, TAB_BALANCING, TAB_CAMPBELL, TAB_RESPONSE};
 use vib_models::live_rotor::LiveRotor;
+use vib_models::memo::Memo;
 use vib_models::plot::Curve;
 use vib_models::rotor_modes::{ANISOTROPIC, CLASSIC, LONG, OFF_CENTER, OVERHUNG};
 use vib_models::rotor_system::RotorSystem;
@@ -72,9 +73,10 @@ type Kept<K, V> = Option<(K, V)>;
 
 pub struct JeffcottPage {
     pub live: LiveRotor,
-    pub system: RotorSystem,  // the rotor as changed
-    loaded: JeffcottTrial,    // the setup the rotor came from (its hidden unbalance, its fields)
-    pub state: JeffcottTrial, // the controls' values over it: what Defaults and a practice spec read
+    pub system: RotorSystem,                // the rotor as changed
+    loaded: JeffcottTrial,                  // the setup the rotor came from (its hidden unbalance, its fields)
+    pub state: JeffcottTrial,               // the controls' values over it: what Defaults and a practice spec read
+    rest_memo: Memo<RotorSystem, Vec<f64>>, // its rest frequencies, kept while the rotor stays (#950 B6)
     opening: JeffcottTrial,
     pub trials: Vec<JeffcottTrial>,
     pub trial_box: TrialBox,
@@ -132,6 +134,7 @@ impl JeffcottPage {
         let mut page = Self {
             live: LiveRotor::new(system.clone(), 0.0).expect("the first trial's rotor"),
             system,
+            rest_memo: Memo::new(),
             loaded: first.clone(),
             state: first.clone(),
             opening: first.clone(),
@@ -447,7 +450,9 @@ impl JeffcottPage {
                 }
             }
         });
-        let rings = jeffcott::rest_hz(&self.system, 3).unwrap_or_default();
+        let rings = self
+            .rest_memo
+            .get(&self.system, |s| jeffcott::rest_hz(s, 3).unwrap_or_default());
         let text: Vec<String> = rings.iter().map(|f| format!("{} Hz", number(*f, 3))).collect();
         rich::label(ui, &format!("At rest it rings at {}.", text.join(", ")), true);
         if let Some(e) = &self.error {

@@ -38,6 +38,7 @@ use crate::measurement::{
     Estimate, Estimator, MeasurementSettings, PRETRIGGER, Processing, Response, add_noise, block_windows, settle_time,
     transfer,
 };
+use crate::memo::Memo;
 use crate::modal::{ModalResult, modal_analysis};
 use crate::oscillator::TWO_PI;
 use crate::practice::Rng;
@@ -245,7 +246,13 @@ pub struct LiveModalTest {
     origin: i64,
     sums: Option<Sums>,
     draws: Box<dyn Draws>,
+    /// The exact accelerance, kept while the chain, the force's mass, the sensors and the frequencies stay (#950 B6:
+    /// the FRF tab asks for it each frame, a solve a frequency).
+    truth_memo: Memo<TruthKey, Vec<Vec<c64>>>,
 }
+
+/// What the exact accelerance is worked out from: the chain, the force's mass, the sensors and the frequencies.
+type TruthKey = (ChainSystem, usize, Vec<usize>, Vec<f64>);
 
 impl LiveModalTest {
     pub fn new(system: ChainSystem, test: Measurement, processing: Processing, seed: u64) -> Result<Self> {
@@ -296,6 +303,7 @@ impl LiveModalTest {
             origin: 0,
             sums: None,
             draws: Box::new(OwnDraws { rng: Rng::new(seed) }),
+            truth_memo: Memo::new(),
         };
         live.reset()?;
         Ok(live)
@@ -884,17 +892,21 @@ impl LiveModalTest {
 
     /// The exact accelerance (m/s² per N) at each sensor, the force at `Measurement::at`, friction left out: a row
     /// a frequency.
-    pub fn truth(&self, freqs: &[f64]) -> Vec<Vec<c64>> {
-        let h = transfer(&self.system, freqs, self.test.at);
-        let sensors = self.sensors();
-        freqs
-            .iter()
-            .zip(&h)
-            .map(|(f, row)| {
-                let w = TWO_PI * f;
-                sensors.iter().map(|&s| -(w * w) * row[s]).collect()
+    pub fn truth(&mut self, freqs: &[f64]) -> Vec<Vec<c64>> {
+        let key = (self.system.clone(), self.test.at, self.sensors(), freqs.to_vec());
+        self.truth_memo
+            .get(&key, |(system, at, sensors, freqs)| {
+                let h = transfer(system, freqs, *at);
+                freqs
+                    .iter()
+                    .zip(&h)
+                    .map(|(f, row)| {
+                        let w = TWO_PI * f;
+                        sensors.iter().map(|&s| -(w * w) * row[s]).collect()
+                    })
+                    .collect()
             })
-            .collect()
+            .clone()
     }
 
     /// Each mode's lines across its half-power width, 2ζ f_n / Δf (C-15: four or more).

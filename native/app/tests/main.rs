@@ -18,6 +18,7 @@ mod duffing_page;
 mod fatigue_page;
 mod fluid_page;
 mod forcing_page;
+mod frame_budget;
 mod frame_page;
 mod frf_page;
 mod gyroscope_page;

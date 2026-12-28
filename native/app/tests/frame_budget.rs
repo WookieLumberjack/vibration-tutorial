@@ -1,0 +1,50 @@
+//! Every page and tab paused, its frames timed (#950 B6): a page that redoes a solve every frame while nothing moves
+//! (P-2: the Virtual modal test's exact FRF, Jeffcott's rest frequencies, Torsional's modes, the Rotor builder's
+//! assembly) shows here as a slow frame, long before a Mac run would.
+
+use std::time::Instant;
+
+use egui_kittest::Harness;
+use vib_app::{data, look, page};
+
+/// A paused frame's time (the median of three, past the first two, where a page builds what it keeps), in this test
+/// build: the app unoptimized, the models at opt-level 2. The slowest reads about 30 ms here (the Rotor builder's
+/// first tab) and a CI runner's about twice that; a frame that re-solves a model reads in hundreds.
+const BUDGET_MS: f64 = 100.0;
+
+#[test]
+fn every_page_and_tab_paints_paused_within_its_budget() {
+    let theme = data::themes().remove(0);
+    let mut times: Vec<(f64, String)> = Vec::new();
+    for info in data::course().iter().flat_map(|g| g.pages.clone()) {
+        let made = page::make(&info);
+        let tabs = made.tab_names().len().max(1);
+        let theme = theme.clone();
+        let mut h = Harness::builder().with_size([1280.0, 800.0]).build_ui_state(
+            move |ui, page: &mut Box<dyn page::Page>| {
+                look::install_fonts(ui.ctx());
+                page.ui(ui, &theme)
+            },
+            made,
+        );
+        for tab in 0..tabs {
+            h.state_mut().set_tab(tab);
+            h.run_steps(2); // built, laid out
+            let mut frames: Vec<f64> = (0..3)
+                .map(|_| {
+                    let t = Instant::now();
+                    h.step();
+                    t.elapsed().as_secs_f64() * 1e3
+                })
+                .collect();
+            frames.sort_by(f64::total_cmp);
+            times.push((frames[1], format!("{} tab {tab}", info.attr)));
+        }
+    }
+    times.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (ms, what) in times.iter().take(5) {
+        eprintln!("{ms:8.1} ms  {what}"); // the slowest, for `--nocapture`
+    }
+    let slow: Vec<_> = times.iter().filter(|(ms, _)| *ms > BUDGET_MS).collect();
+    assert!(slow.is_empty(), "paused frames over {BUDGET_MS} ms: {slow:?}");
+}
