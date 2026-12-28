@@ -485,7 +485,6 @@ impl FluidPage {
                 ui.end_row();
                 p |= controls::Number::new("Pipe R<sub>o</sub>/R:", &mut s.ratio, (1.02, 20.0))
                     .digits(3)
-                    .suffix("")
                     .tip(&tips["ratio"])
                     .enabled(s.walled)
                     .show(ui);

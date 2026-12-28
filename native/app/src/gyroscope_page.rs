@@ -508,7 +508,6 @@ impl GyroscopePage {
                 }
                 if controls::Number::new("I₁/I₃:", &mut s.ratio, (0.1, 3.0))
                     .digits(2)
-                    .suffix("")
                     .tip(&tips["ratio"])
                     .show(ui)
                 {
@@ -518,7 +517,6 @@ impl GyroscopePage {
             if !cup
                 && controls::Number::new("Friction μ:", &mut s.friction, (0.0, 2.0))
                     .digits(3)
-                    .suffix("")
                     .tip(&tips["friction"])
                     .show(ui)
             {

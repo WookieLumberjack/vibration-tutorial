@@ -681,7 +681,6 @@ impl UpdatingPage {
             if controls::Number::new("Regularization λ:", &mut self.state.regularization, (0.0, 1e3))
                 .name("Regularization λ")
                 .digits(2)
-                .suffix("")
                 .tip(&tips["regularization"])
                 .show(ui)
             {

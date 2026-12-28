@@ -577,7 +577,6 @@ impl ForcingPage {
             if s.wave == Wave::Pulses {
                 wave |= controls::Number::new("Duty d:", &mut s.duty, (0.01, 0.99))
                     .digits(2)
-                    .suffix("")
                     .tip(&tips["duty"])
                     .show(ui);
             }

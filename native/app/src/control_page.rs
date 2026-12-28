@@ -1192,7 +1192,6 @@ impl ControlPage {
             ui.end_row();
             changed |= controls::Number::new("Its mass ratio:", &mut s.ratio, (0.005, 0.5))
                 .digits(3)
-                .suffix("")
                 .tip(&ratio_tip)
                 .enabled(s.absorber)
                 .show(ui);

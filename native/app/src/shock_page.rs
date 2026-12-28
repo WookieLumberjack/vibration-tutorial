@@ -467,7 +467,6 @@ impl ShockPage {
             if controls::Number::new("Q:", &mut s.q, (1.0, 200.0))
                 .name("Q")
                 .digits(1)
-                .suffix("")
                 .tip(&t_q)
                 .show(ui)
             {

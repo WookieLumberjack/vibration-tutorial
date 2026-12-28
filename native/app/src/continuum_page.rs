@@ -681,7 +681,6 @@ impl ContinuumPage {
             if two
                 && controls::Number::new("Heavy / light:", &mut s.cell_ratio, (1.1, 20.0))
                     .digits(2)
-                    .suffix("")
                     .tip(&tips["cell_ratio"])
                     .show(ui)
             {
@@ -697,7 +696,6 @@ impl ContinuumPage {
                 egui::Grid::new("joint").num_columns(2).show(ui, |ui| {
                     if controls::Number::new("Impedance ratio:", &mut s.joint_ratio, (0.1, 10.0))
                         .digits(2)
-                        .suffix("")
                         .tip(&tips["joint_ratio"])
                         .show(ui)
                     {

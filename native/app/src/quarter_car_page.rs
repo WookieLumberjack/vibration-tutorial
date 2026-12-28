@@ -782,7 +782,6 @@ impl QuarterCarPage {
             if controls::Number::new("Dynamic index:", &mut s.index, (0.5, 2.0))
                 .name("Dynamic index")
                 .digits(2)
-                .suffix("")
                 .tip(&t_index)
                 .show(ui)
             {

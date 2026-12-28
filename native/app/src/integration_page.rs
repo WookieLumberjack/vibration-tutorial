@@ -404,7 +404,6 @@ impl IntegrationPage {
             if controls::Number::new("Steps a period:", &mut s.per_period, (0.1, 1000.0))
                 .name("Steps a period")
                 .digits(2)
-                .suffix("")
                 .tip(&tips["per_period"])
                 .show(ui)
             {
@@ -420,7 +419,6 @@ impl IntegrationPage {
                 && controls::Number::new("HHT α:", &mut s.alpha, (-1.0 / 3.0, 0.0))
                     .name("HHT α")
                     .digits(3)
-                    .suffix("")
                     .tip(&tips["alpha"])
                     .show(ui)
             {

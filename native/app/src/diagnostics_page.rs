@@ -482,7 +482,6 @@ impl DiagnosticsPage {
             let mut teeth = f64::from(self.state.teeth);
             if controls::Number::new("Pinion teeth:", &mut teeth, (8.0, 80.0))
                 .digits(0)
-                .suffix("")
                 .tip(&tips["teeth"])
                 .floor(1e-2)
                 .show(ui)

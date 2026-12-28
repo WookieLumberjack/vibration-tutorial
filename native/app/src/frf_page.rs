@@ -738,7 +738,6 @@ impl FrfPage {
                         controls::Number::new("", &mut s.log_lam, (-16.0, 6.0))
                             .name("log₁₀ α")
                             .digits(2)
-                            .suffix("")
                             .tip(&self.tip("lam"))
                             .alone()
                             .show(ui);
@@ -750,7 +749,6 @@ impl FrfPage {
                         if controls::Number::new("", &mut keep, (1.0, SAMPLES as f64))
                             .name("Keep q")
                             .digits(0)
-                            .suffix("")
                             .tip(&self.tip("keep"))
                             .alone()
                             .show(ui)
