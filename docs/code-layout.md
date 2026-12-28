@@ -418,8 +418,8 @@ lives. The app's paths are under `native/app/src/`, the models' under `native/mo
   AccessKit).
 - **The text and the look:** `vib-models`' `text`, every number printed (`view_models/text.py`'s rules);
   `look.rs`, the fonts and the theme; `rich.rs`, the course's rich text; `present.rs`, F5's folded panes.
-- **The notes:** `theory/<page>.html`, read by `links.load_notes`, exported as static HTML by
-  `course/notes_export.py` (`scripts/export_notes.py`), which the app serves to the browser on the loopback address
+- **The notes:** `theory/<page>.html`, read by `links.load_notes`, exported as static HTML by `vib-notes`
+  (`native/notes`, a port of `course/notes_export.py`), which the app serves to the browser on the loopback address
   (`notes_server.rs`), so a goal's *Try it* and *Practice it* come back to the app; unserved, it opens them as files
   (`notes_link.rs`, the URL and the redirect that keeps a section's anchor).
 
@@ -485,12 +485,13 @@ and holds the models' build to a size budget), for a browser front end.
 
 - **The course's data.** `native/data/` holds what the egui app takes from the Python rather than a copy kept
   by hand: the course's order (`course.json`), the themes (`themes.json`), the keys (`keys.json`) and each ported
-  page's Things to try and tips (`sdof_page.json`, `stability_page.json`), written by
+  page's Things to try and tips (`sdof_page.json`, `stability_page.json`), and what the notes' exporter takes from
+  the Python (`notes.json`, every figure frozen in `figures/`), written by
   `scripts/export_native_data.py` from `course/native_data.py`. `tests/test_native_data.py` fails while they're
   out of date.
 - **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the app: the course's pages
   down the left in their groups, the run bar (Pages, which folds that list away; Previous, n / N, Next; Start/Pause
-  and Reset; Defaults, the page as it opened (Ctrl+R); the theme; the keys; the notes, opened in the browser from `scripts/export_notes.py`'s folder; Practice (Ctrl+F2), `practice.rs`'s window of each page's problems, their questions `vib-models`'), and the page. A page is a `page::Page`
+  and Reset; Defaults, the page as it opened (Ctrl+R); the theme; the keys; the notes, opened in the browser from `vib-notes`' folder; Practice (Ctrl+F2), `practice.rs`'s window of each page's problems, their questions `vib-models`'), and the page. A page is a `page::Page`
   (`page::PORTED` lists them all). The pages: the Single oscillator
   (`sdof_page.rs`, on `vib-models`' session and views), Pendulums (`pendulum_page.rs`, the pendulum drawn and
   handled by `pendulum_drawn.rs`), Vibration isolation (`isolation_page.rs`, the machine on its mounts drawn and
@@ -535,6 +536,12 @@ and holds the models' build to a size budget), for a browser front end.
   with the pages panel folded and shows the frame-rate overlay (`timing::Overlay`, also shown when the app starts with
   `VIB_FRAME_STATS` set). `tests/timing.rs` checks every scenario's page, trial, tab and speed. `--startup` times the
   app to its first painted frame (`timing::Startup`). The *Frame timings* workflow runs it on GitHub's runners.
+- **The notes' exporter.** `native/notes/` (`vib-notes`, #950 B2): `cargo run -p vib-notes -- <out>` writes every
+  page's Theory as static HTML, the theory files' tags written out (`load.rs`), each page laid out for a browser
+  (`page.rs`: figures, headings and contents, chips, the course down the side, symbols named), the stylesheet with
+  every theme's colors (`style.rs`), the search index, and each page's Check yourself asked by `vib-models`'
+  problems (`quiz.rs`, `problems::ask`). It writes what the Python's `course/notes_export.py` wrote, page for page
+  but the quizzes' numbers (`scripts/compare_notes.py --no-quiz` checks); its tests export the whole course.
 - **The Rust kernels.** `native/kernels/` (`vib-kernels`, plain Rust) is the numerics the models and the Python
   share; `native/src/` (`vib-native`) binds them for Python (`vib_tutorial._native`, built by maturin), and
   `core/native.py` falls back to each kernel's Python reference when the module isn't built (as `VIB_NATIVE=0`

@@ -50,8 +50,8 @@ the usual desktop libraries). The notes and the course's content are exported by
 [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv run python scripts/export_notes.py notes            # the notes, once (from the repository's root)
-cd native && VIB_NOTES=../notes cargo run --release -p vib-app   # build and launch it (the first build takes a few minutes)
+cd native && cargo run -p vib-notes -- ../notes              # the notes, once
+VIB_NOTES=../notes cargo run --release -p vib-app   # build and launch it (the first build takes a few minutes)
 ```
 
 ```bash

@@ -69,6 +69,7 @@ mod pendulum;
 mod pendulum_views;
 mod planning_views;
 mod problems;
+mod problems_by_page;
 mod quarter_car;
 mod quarter_car_views;
 mod radiation;

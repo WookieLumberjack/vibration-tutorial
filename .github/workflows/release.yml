@@ -132,10 +132,9 @@ jobs:
 
       - name: Build
         working-directory: native
-        run: cargo build --release -p vib-app --locked
+        run: cargo build --release -p vib-app -p vib-notes --locked
 
-      # The notes stay HTML (#689 item 14): exported by the Python package, which this job builds only for that,
-      # without Qt or the dev tools (#950 A12).
+      # The notes stay HTML (#689 item 14), exported by the Rust (native/notes, #950 B2): no Python needed.
       - name: Export the notes
         run: |
           mkdir -p egui
@@ -143,8 +142,7 @@ jobs:
             Windows) cp native/target/release/vib-tutorial-egui.exe egui/ ;;
             *) cp native/target/release/vib-tutorial-egui egui/ ;;
           esac
-          uv sync --locked --no-default-groups
-          uv run python scripts/export_notes.py egui/notes
+          native/target/release/vib-notes egui/notes
           cp LICENSE egui/  # the MIT License travels with every copy
 
       # To the first painted window and out, twice, the start-up in the job summary. Under Xvfb on Linux;

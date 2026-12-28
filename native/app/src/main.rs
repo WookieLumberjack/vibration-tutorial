@@ -1,5 +1,5 @@
 //! The egui app, natively: `cargo run --release -p vib-app` (in `native/`). The notes open from the folder
-//! `VIB_NOTES` names, or `notes/` beside the executable: `uv run python scripts/export_notes.py <folder>` writes
+//! `VIB_NOTES` names, or `notes/` beside the executable: `cargo run -p vib-notes -- <folder>` writes
 //! them. The app serves them to the browser on the loopback address (`notes_server`), so their goals' links come
 //! back to it.
 //!

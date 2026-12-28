@@ -13,8 +13,8 @@ not need it. New pages and features are written in the egui app.
 
 ## Running, testing, style
 
-- Run: `cd native && VIB_NOTES=../notes cargo run --release -p vib-app`, after `uv run python scripts/export_notes.py
-  notes` once from the root (F1 opens the notes from that folder). Build the tests in the dev profile, never
+- Run: `cd native && VIB_NOTES=../notes cargo run --release -p vib-app`, after `cargo run -p vib-notes -- ../notes`
+  once (F1 opens the notes from that folder). Build the tests in the dev profile, never
   `cargo test --release` (fat LTO across the test binaries).
 - The egui app's tests: `cargo test -p vib-app` runs it headless through AccessKit (egui_kittest): every control
   named, every glyph in a font (`look.rs`). Each crate's tests are one program, `tests/main.rs`: give a new test file
@@ -109,8 +109,11 @@ holds it in full, with the reasons (its file names are the Python app's; the rul
   `<before>`, `<takeaways>`, `<goals>`, `<derivation summary="…">`, `<eq>` (raw LaTeX), `<m>`, `<notation>`,
   `<cite>`/`<reading>` and `<!--PART-->` markers (the `links` docstring). A figure is `<img src="fig:name">` from the
   page's `course/<page>_figures.py` `FIGURES` (house style in `course/figures.py`; ~360 px). The notes are exported
-  as static HTML (`scripts/export_notes.py`, KaTeX for the equations), which the app serves to the browser
-  (`notes_server.rs`). The Python exporter gets only small fixes now; a Rust one is planned (#950 decision 7, B2).
+  as static HTML by `native/notes` (`vib-notes`, KaTeX for the equations; #950 B2), which the app serves to the
+  browser (`notes_server.rs`). It takes what the Python works out from `native/data/` (`notes.json`, the figures
+  frozen in `figures/`): rerun `scripts/export_native_data.py` after changing a notes module's parts or a figure.
+  The Python exporter (`scripts/export_notes.py`) stays until it's retired; `scripts/compare_notes.py` compares the
+  two.
 - Notes link with `page:<attribute>#<anchor>`. The course's order is `links.COURSE` (each page uses only ideas from
   the pages before it): a link to a later page says so in its sentence ("later", "ahead", "next"), and
   `tests/test_links.py` checks it, the anchors, the goals' trials and problems, and that `links.PATHS` hold every
