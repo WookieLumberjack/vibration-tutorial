@@ -170,7 +170,7 @@ def test_a_page_prints_as_its_notes_alone_in_light():
     from vib_tutorial.course import style
 
     css = notes_export.stylesheet("Light")
-    printed = css.split("@media print {")[1]
+    printed = "".join(css.split("@media print {")[1:])  # its Light colors, then its rules (notes_static/notes.css)
     assert css.index("@media print") > css.index(':root[data-theme="dark"]'), "after the themes, so it wins"
     light = notes_export.color_roles(style.THEMES["Light"])
     assert f"--page-background: {light['page-background']}" in printed.split("}")[0]
