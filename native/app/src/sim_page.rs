@@ -2007,13 +2007,7 @@ impl Default for SimPage {
 }
 
 impl Page for SimPage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(trials, tab_names, defaults, motion, scrub, step, pluck);
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
@@ -2031,19 +2025,11 @@ impl Page for SimPage {
         self.t() > 0.0
     }
 
-    fn has_defaults(&self) -> bool {
-        true
-    }
-
     fn defaults(&mut self) {
         self.apply_trial(&SimTrial::default());
         self.preset_note = None;
         self.running = false;
         self.trial_box.unpick();
-    }
-
-    fn can_pluck(&self) -> bool {
-        true
     }
 
     /// m₁ held the plots' amplitude out, the rest of the chain in static balance.
@@ -2054,33 +2040,6 @@ impl Page for SimPage {
 
     fn pluck_release(&mut self) {
         self.chain_did(vec![ChainDid::LetGo(0)]);
-    }
-
-    fn scrub(&self) -> Option<f64> {
-        self.scrub
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
-    fn trial_names(&self) -> Vec<String> {
-        self.trials.iter().map(|t| t.name.clone()).collect()
-    }
-
-    fn load_trial(&mut self, i: usize) {
-        let t = self.trials[i].clone();
-        self.apply_trial(&t);
-        self.trial_box.show_note(i);
-    }
-
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
     }
 
     fn set_tab(&mut self, i: usize) {
@@ -2108,10 +2067,6 @@ impl Page for SimPage {
             .downcast_ref::<SimTrial>()
             .expect("Simulation & modal analysis's setup is its state");
         self.apply_trial(t);
-    }
-
-    fn step(&mut self, seconds: f64) {
-        self.run_for(seconds);
     }
 
     fn sim_clock(&self) -> Option<(f64, f64)> {

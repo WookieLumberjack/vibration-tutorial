@@ -465,3 +465,24 @@ fn review_asks_a_round_of_the_groups_problems_mixed_and_counts_it() {
     assert_eq!(h.state_mut().practice().review(), None, "the round is over");
     h.get_by_label("reviewed 1×");
 }
+
+/// Every problem key a page exports is one its Rust asks (#950 A-7): a key the data and the port disagree on would
+/// panic in `practice.rs` only when a reader opened it.
+#[test]
+fn every_exported_problem_key_is_asked_on_every_page() {
+    let mut asked = 0;
+    for attr in vib_app::page::PORTED {
+        let (infos, ask) = vib_app::practice::problems(attr).unwrap_or_else(|| panic!("{attr}: no problems"));
+        assert!(
+            infos.len() >= 6,
+            "{attr}: {} problems, under the floor of 6",
+            infos.len()
+        );
+        for info in &infos {
+            let a = std::panic::catch_unwind(|| ask(&info.key, 1));
+            assert!(a.is_ok(), "{attr}: problem {} isn't asked", info.key);
+            asked += 1;
+        }
+    }
+    assert!(asked > 400, "{asked} problems");
+}

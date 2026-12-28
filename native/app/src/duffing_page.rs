@@ -20,7 +20,6 @@
 //! backbone, a pump's point and a chart click, the grips, the predictions after play, Defaults, a practice setup).
 
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Stroke};
@@ -43,6 +42,7 @@ use vib_models::text::{fmt, fmt_with, number};
 use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::{BodyView, Did, Paint, free_body};
+use crate::jobs::Worker;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, dots, line, pieces, still};
@@ -116,7 +116,7 @@ pub struct DuffingPage {
     pub scrub: Option<f64>,
     pub chart: Option<Chart>, // Floquet's chart, for the damping ratio `chart_zeta` once it's in
     chart_zeta: Option<f64>,
-    chart_job: Option<Receiver<Chart>>,
+    chart_job: Worker<Chart>,
 }
 
 impl DuffingPage {
@@ -164,7 +164,7 @@ impl DuffingPage {
             scrub: None,
             chart: None,
             chart_zeta: None,
-            chart_job: None,
+            chart_job: Worker::new(),
         };
         page.push_params();
         page.push_excitation();
@@ -518,24 +518,20 @@ impl DuffingPage {
         self.chart_zeta = Some(zeta);
         if now {
             self.chart = Some(view::chart(zeta));
-            self.chart_job = None;
+            self.chart_job.cancel();
         } else {
-            let (tx, rx) = channel();
-            std::thread::spawn(move || {
-                let _ = tx.send(view::chart(zeta)); // the page may have moved on: nothing to tell
+            self.chart_job.ask(move |tell| {
+                tell.say(view::chart(zeta));
             });
-            self.chart_job = Some(rx);
         }
     }
 
     /// The worker's chart in, if it's for the damping now.
     fn collect_chart(&mut self) {
-        let Some(rx) = &self.chart_job else { return };
-        if let Ok(c) = rx.try_recv() {
-            self.chart_job = None;
-            if Some(c.zeta) == self.chart_zeta {
-                self.chart = Some(c);
-            }
+        if let Some(c) = self.chart_job.heard().pop()
+            && Some(c.zeta) == self.chart_zeta
+        {
+            self.chart = Some(c);
         }
     }
 
@@ -995,7 +991,7 @@ impl DuffingPage {
 
     fn chart_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         self.collect_chart();
-        if self.chart_job.is_some() {
+        if self.chart_job.busy() {
             ui.ctx().request_repaint(); // the worker's chart comes in on a later frame
         }
         let cv = self.chart_view();
@@ -1138,13 +1134,9 @@ impl Default for DuffingPage {
 }
 
 impl Page for DuffingPage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(
+        trials, tab_names, practice, defaults, motion, scrub, reset, step, speed, pluck
+    );
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
@@ -1152,16 +1144,8 @@ impl Page for DuffingPage {
         self.scrub = (!on && self.live.record.len() > 1).then_some(t);
     }
 
-    fn reset(&mut self) {
-        self.reset_run();
-    }
-
     fn started(&self) -> bool {
         self.live.t() > 0.0
-    }
-
-    fn has_defaults(&self) -> bool {
-        true
     }
 
     fn defaults(&mut self) {
@@ -1174,10 +1158,6 @@ impl Page for DuffingPage {
         self.trial_box.unpick();
     }
 
-    fn can_pluck(&self) -> bool {
-        true
-    }
-
     /// The mass pulled 50 mm.
     fn pluck_hold(&mut self) {
         self.hand(vec![Did::Grabbed, Did::Pulled(0.05)]);
@@ -1187,39 +1167,8 @@ impl Page for DuffingPage {
         self.hand(vec![Did::LetGo]);
     }
 
-    fn scrub(&self) -> Option<f64> {
-        self.scrub
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
-    fn trial_names(&self) -> Vec<String> {
-        self.trials.iter().map(|t| t.name.clone()).collect()
-    }
-
-    fn load_trial(&mut self, i: usize) {
-        let t = self.trials[i].clone();
-        self.apply_trial(&t);
-        self.trial_box.show_note(i);
-    }
-
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
-    }
-
     fn set_tab(&mut self, i: usize) {
         self.set_tab_to(i);
-    }
-
-    fn practice_state(&self) -> Option<&dyn std::any::Any> {
-        Some(&self.state)
     }
 
     fn load_setup(&mut self, setup: &dyn std::any::Any) {
@@ -1229,20 +1178,8 @@ impl Page for DuffingPage {
         self.apply_trial(t);
     }
 
-    fn step(&mut self, seconds: f64) {
-        self.run_for(seconds);
-    }
-
     fn sim_clock(&self) -> Option<(f64, f64)> {
         Some((self.live.t(), SPEEDS[self.speed]))
-    }
-
-    fn set_speed(&mut self, speed: f64) -> bool {
-        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
-            return false;
-        };
-        self.speed = i;
-        true
     }
 
     fn frame(&mut self, dt: f64) {

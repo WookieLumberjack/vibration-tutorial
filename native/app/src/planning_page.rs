@@ -1055,22 +1055,12 @@ impl Default for PlanningPage {
 }
 
 impl Page for PlanningPage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(trials, tabs, practice, defaults, motion, scrub, reset, started, step);
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
         let t = self.live.t;
         self.scrub = (!on && t > 0.0).then_some(t);
-    }
-
-    fn reset(&mut self) {
-        self.reset_run();
     }
 
     fn chain(&self) -> Option<&ChainSystem> {
@@ -1079,14 +1069,6 @@ impl Page for PlanningPage {
 
     fn follow_chain(&mut self, system: &ChainSystem) {
         self.follow(system);
-    }
-
-    fn started(&self) -> bool {
-        self.live.t > 0.0
-    }
-
-    fn has_defaults(&self) -> bool {
-        true
     }
 
     fn defaults(&mut self) {
@@ -1100,41 +1082,6 @@ impl Page for PlanningPage {
 
     fn no_pluck(&self) -> String {
         "Nothing to pluck: Space starts the sine.".into()
-    }
-
-    fn scrub(&self) -> Option<f64> {
-        self.scrub
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
-    fn trial_names(&self) -> Vec<String> {
-        self.trials.iter().map(|t| t.name.clone()).collect()
-    }
-
-    fn load_trial(&mut self, i: usize) {
-        let t = self.trials[i].clone();
-        self.apply_trial(&t);
-        self.trial_box.show_note(i);
-    }
-
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
-    }
-
-    fn set_tab(&mut self, i: usize) {
-        self.state.tab = i.min(TABS.len() - 1);
-    }
-
-    fn practice_state(&self) -> Option<&dyn std::any::Any> {
-        Some(&self.state)
     }
 
     /// A practice problem's setup (or Defaults'): its chain handed to the course, then the settings, at rest
@@ -1153,10 +1100,6 @@ impl Page for PlanningPage {
             None => self.live.system.clone(),
         };
         self.setup(&t, &system, false);
-    }
-
-    fn step(&mut self, seconds: f64) {
-        self.run_for(seconds);
     }
 
     fn sim_clock(&self) -> Option<(f64, f64)> {

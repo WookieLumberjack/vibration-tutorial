@@ -162,6 +162,111 @@ pub trait Page {
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData);
 }
 
+/// The `Page` methods most pages write the same way, written once: `page_methods!(trials, tabs, …)` inside a page's
+/// `impl Page` expands to each part named. A page whose method differs writes its own and leaves its part out.
+///
+/// The parts, and what each reads on the page (by name, at the page):
+/// - `trials`: `trial_box`, `trial_names`, `load_trial`, `step_trial`, from `self.trial_box`, `self.trials` (each
+///   with a `name`), `self.apply_trial(&t)` and `self.act(runs)`; or each of the four alone.
+/// - `tabs`: `tab_names`, `set_tab`, from the module's `TABS` and `self.state.tab`; or `tab_names` alone.
+/// - `practice`: `practice_state`, `&self.state`.
+/// - `defaults`: `has_defaults`, true (the page writes `defaults`).
+/// - `motion`: `has_motion`, true, and `running`, `self.running`; `scrub`: `self.scrub`; `reset`: `self.reset_run()`;
+///   `started`: `self.live.t > 0`; `step`: `self.run_for(seconds)`; `speed`: `set_speed` among the module's `SPEEDS`,
+///   into `self.speed`; `pluck`: `can_pluck`, true (the page writes the hold and the release).
+#[macro_export]
+macro_rules! page_methods {
+    ($($part:ident),* $(,)?) => { $( $crate::page_methods!(@ $part); )* };
+    (@ trials) => { $crate::page_methods!(trial_box, trial_names, load_trial, step_trial); };
+    (@ trial_box) => {
+        fn trial_box(&mut self) -> Option<&mut $crate::trials::TrialBox> {
+            Some(&mut self.trial_box)
+        }
+    };
+    (@ trial_names) => {
+        fn trial_names(&self) -> Vec<String> {
+            self.trials.iter().map(|t| t.name.clone()).collect()
+        }
+    };
+    (@ load_trial) => {
+        fn load_trial(&mut self, i: usize) {
+            let t = self.trials[i].clone();
+            self.apply_trial(&t);
+            self.trial_box.show_note(i);
+        }
+    };
+    (@ step_trial) => {
+        fn step_trial(&mut self, by: i32) {
+            let run = self.trial_box.step(by);
+            self.act(run.into_iter().collect());
+        }
+    };
+    (@ tabs) => { $crate::page_methods!(tab_names, set_tab); };
+    (@ tab_names) => {
+        fn tab_names(&self) -> Vec<String> {
+            TABS.iter().map(|t| t.to_string()).collect()
+        }
+    };
+    (@ set_tab) => {
+        fn set_tab(&mut self, i: usize) {
+            self.state.tab = i.min(TABS.len() - 1);
+        }
+    };
+    (@ practice) => {
+        fn practice_state(&self) -> Option<&dyn std::any::Any> {
+            Some(&self.state)
+        }
+    };
+    (@ defaults) => {
+        fn has_defaults(&self) -> bool {
+            true
+        }
+    };
+    (@ motion) => {
+        fn has_motion(&self) -> bool {
+            true
+        }
+
+        fn running(&self) -> bool {
+            self.running
+        }
+    };
+    (@ scrub) => {
+        fn scrub(&self) -> Option<f64> {
+            self.scrub
+        }
+    };
+    (@ reset) => {
+        fn reset(&mut self) {
+            self.reset_run();
+        }
+    };
+    (@ started) => {
+        fn started(&self) -> bool {
+            self.live.t > 0.0
+        }
+    };
+    (@ step) => {
+        fn step(&mut self, seconds: f64) {
+            self.run_for(seconds);
+        }
+    };
+    (@ speed) => {
+        fn set_speed(&mut self, speed: f64) -> bool {
+            let Some(i) = $crate::timing::speed_index(&SPEEDS, speed) else {
+                return false;
+            };
+            self.speed = i;
+            true
+        }
+    };
+    (@ pluck) => {
+        fn can_pluck(&self) -> bool {
+            true
+        }
+    };
+}
+
 /// A page not ported yet: its title, what it's about, and where it runs now.
 pub struct Unported {
     pub info: PageInfo,

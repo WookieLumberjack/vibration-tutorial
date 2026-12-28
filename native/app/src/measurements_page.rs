@@ -24,9 +24,6 @@
 //! sensors, a pick, kept fits and MACs, an incompatible rotor, the rotor handed over, Defaults, a practice setup).
 
 use std::collections::HashMap;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Pos2, Sense, Stroke, vec2};
@@ -54,6 +51,7 @@ use crate::builder_drawn;
 use crate::builder_page::rotor_of;
 use crate::controls;
 use crate::data::ThemeData;
+use crate::jobs::Worker;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{dots, line, scrub_diamond, still};
@@ -137,19 +135,6 @@ enum Said {
     Done(Box<(FitKey, FitView)>),
 }
 
-/// The swept fit, off the frame (`Recompute`): asked once for a key, stopped when another is asked.
-struct Swept {
-    key: FitKey,
-    stop: Arc<AtomicBool>,
-    said: Receiver<Said>,
-}
-
-impl Drop for Swept {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
-
 /// A band dragged on the Fit plot: which part, and the band and the pointer when it was taken.
 #[derive(Clone, Copy, Debug)]
 enum BandPart {
@@ -180,7 +165,8 @@ pub struct MeasurementsPage {
     fit: Option<(FitKey, FitView)>,
     /// The last fit drawn, kept while the swept fit's thread makes the next.
     pub fit_shown: Option<FitView>,
-    swept: Option<Swept>,
+    swept: Option<FitKey>, // the swept fit asked for, off the frame (`Recompute`), stopped when another is
+    fit_job: Worker<Said>,
     pub step_text: String,
     step_curves: Vec<view::Curve>,
     pub kept: Vec<KeptFit>,
@@ -232,6 +218,7 @@ impl MeasurementsPage {
             fit: None,
             fit_shown: None,
             swept: None,
+            fit_job: Worker::new(),
             step_text: String::new(),
             step_curves: Vec::new(),
             kept: Vec::new(),
@@ -338,6 +325,7 @@ impl MeasurementsPage {
         }
         self.fit = None;
         self.swept = None;
+        self.fit_job.cancel();
         self.step_curves.clear();
         self.step_text.clear();
         self.legs_seen.clear();
@@ -521,9 +509,16 @@ impl MeasurementsPage {
 
     /// The swept fit's thread's news: its steps as they come, its fit when done (`_on_step`, `_on_fitted`).
     fn hear(&mut self) {
-        let Some(swept) = &self.swept else { return };
+        if self.swept.is_some() {
+            let said = self.fit_job.heard();
+            self.hear_all(said);
+        }
+    }
+
+    /// What the swept fit's thread said, taken in.
+    fn hear_all(&mut self, said: Vec<Said>) {
         let mut done = None;
-        while let Ok(said) = swept.said.try_recv() {
+        for said in said {
             match said {
                 Said::Step(text, curves) => {
                     self.step_text = text;
@@ -542,6 +537,8 @@ impl MeasurementsPage {
                 self.fit_shown = Some(fv.clone());
                 self.fit = Some((key, fv));
             }
+        } else if !self.fit_job.busy() {
+            self.swept = None; // it ended without a fit
         }
     }
 
@@ -559,7 +556,7 @@ impl MeasurementsPage {
         let data = view::fit_data(run, &self.state);
         let picks = (!self.picks.is_empty()).then(|| self.picks.clone());
         if self.state.method == Method::Swept {
-            if self.swept.as_ref().is_none_or(|s| s.key != key) {
+            if self.swept.as_ref().is_none_or(|k| *k != key) {
                 let ks = view::checked(run, &self.state);
                 let labels: Vec<String> = run.sensors.iter().map(|s| s.label()).collect();
                 self.ask_swept(key, data, picks, ks, labels);
@@ -580,34 +577,30 @@ impl MeasurementsPage {
         ks: Vec<usize>,
         labels: Vec<String>,
     ) {
-        self.swept = None; // the last one stops
-        let (tx, rx) = channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let stopped = stop.clone();
         let state = self.state.clone();
         let asked = key.clone();
-        std::thread::spawn(move || {
+        self.fit_job.ask(move |tell| {
+            // the last one stops: `ask` tells it
             let mut report = |p: Progress| {
                 let curves = match &p {
                     Progress::Step(step) if !step.curves.is_empty() => view::step_curves(step, &ks, &labels),
                     _ => Vec::new(),
                 };
-                let _ = tx.send(Said::Step(view::step_text(&p), curves));
-                !stopped.load(Ordering::Relaxed)
+                tell.say(Said::Step(view::step_text(&p), curves))
             };
             if let Ok(fv) = view::fit_from(&data, &state, picks.as_deref(), &mut report) {
-                let _ = tx.send(Said::Done(Box::new((asked, fv))));
+                tell.say(Said::Done(Box::new((asked, fv))));
             }
         });
-        self.swept = Some(Swept { key, stop, said: rx });
+        self.swept = Some(key);
     }
 
     /// Wait for the swept fit's thread (tests and the parity check).
     pub fn settle(&mut self) {
         let _ = self.current_fit();
         while self.swept.is_some() {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            self.hear();
+            let said = self.fit_job.wait();
+            self.hear_all(said);
         }
     }
 
@@ -2430,13 +2423,7 @@ impl Default for MeasurementsPage {
 }
 
 impl Page for MeasurementsPage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(trials, tabs, practice, defaults, motion, scrub, reset);
 
     /// Start, or Pause; done, Start runs it again (`_resumed`).
     fn set_running(&mut self, on: bool) {
@@ -2446,10 +2433,6 @@ impl Page for MeasurementsPage {
         self.running = on && self.live.is_some();
         let t = self.run_t();
         self.scrub = (!on && t > 0.0).then_some(t);
-    }
-
-    fn reset(&mut self) {
-        self.reset_run();
     }
 
     fn rotor(&self) -> Option<(&Rotor, f64)> {
@@ -2479,10 +2462,6 @@ impl Page for MeasurementsPage {
         self.run_t() > 0.0
     }
 
-    fn has_defaults(&self) -> bool {
-        true
-    }
-
     fn defaults(&mut self) {
         let tab = self.state.tab;
         let (_, top) = opening_rotor();
@@ -2496,41 +2475,6 @@ impl Page for MeasurementsPage {
 
     fn no_pluck(&self) -> String {
         "Nothing to pluck: Space starts the run.".into()
-    }
-
-    fn scrub(&self) -> Option<f64> {
-        self.scrub
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
-    fn trial_names(&self) -> Vec<String> {
-        self.trials.iter().map(|t| t.name.clone()).collect()
-    }
-
-    fn load_trial(&mut self, i: usize) {
-        let t = self.trials[i].clone();
-        self.apply_trial(&t);
-        self.trial_box.show_note(i);
-    }
-
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
-    }
-
-    fn set_tab(&mut self, i: usize) {
-        self.state.tab = i.min(TABS.len() - 1);
-    }
-
-    fn practice_state(&self) -> Option<&dyn std::any::Any> {
-        Some(&self.state)
     }
 
     /// A practice problem's setup (or Defaults'): its fields, at rest (`load_setup`).
