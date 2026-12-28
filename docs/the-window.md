@@ -104,6 +104,9 @@ step at a time with **Ctrl+=** and **Ctrl+-** (**Ctrl+0** puts it back to 100 %)
 bodies all grow together, at once. A page at a larger size has less room: fold its panes away (F5, below) to give its
 plots the width.
 
+On a large screen the page's plots take the window's height, and the right-hand tabs can be dragged wider by their
+edge, up to nearly half the window (on a 1280 px screen, each page's own limit).
+
 **F5** (*Present*) folds every page's side panes away. Press it once to fold the controls (the plots take their
 room), again to fold the right-hand tabs too (the body and its plots take the whole width), and once more to bring
 them all back. The course list folds away while presenting, and *Show panes* in the run bar brings every pane back.

@@ -695,8 +695,8 @@ const BESIDE_PLOT: f32 = 300.0;
 const BESIDE_FORCES: f32 = 230.0;
 
 /// A time plot and its free-body diagram, `height` tall: side by side, the plot taking `share` of the width and
-/// the diagram at least `BESIDE_FORCES`, where the pane holds both; else the diagram under the plot (#950 A11: at
-/// 1280 px with the course list shown, side by side squeezed the plot to a sliver).
+/// the diagram at least `BESIDE_FORCES`, where the pane holds both; else the diagram under the plot, the two in
+/// `height` (#950 A11: at 1280 px with the course list shown, side by side squeezed the plot to a sliver).
 pub fn beside(
     ui: &mut egui::Ui,
     height: f32,
@@ -711,7 +711,8 @@ pub fn beside(
             ui.allocate_ui(vec2(ui.available_width(), height), forces);
         });
     } else {
-        ui.allocate_ui(vec2(width, height), plot);
-        ui.allocate_ui(vec2(width, (0.6 * height).max(120.0)), forces);
+        let forces_h = (0.38 * height).max(120.0); // the two in `height`, the plot the larger
+        ui.allocate_ui(vec2(width, (height - forces_h).max(120.0)), plot);
+        ui.allocate_ui(vec2(width, forces_h), forces);
     }
 }

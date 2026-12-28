@@ -1816,8 +1816,16 @@ impl BuilderPage {
 
     fn center(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         self.tools(ui);
-        let height = (ui.available_height() * 0.32).clamp(150.0, 320.0);
+        // the whirl's size from the whole center, as it was under a canvas of its old share, so the canvas growing
+        // doesn't shrink it
+        let body_h = ((ui.available_height() - 380.0) * 0.35).clamp(170.0, 260.0);
+        // the canvas takes what the rows under it leave (their height last frame; #950, after B7), at least its old
+        // share: the whirl beside the forces is as wide as it is tall, so it keeps its size
+        let below_id = ui.scope_id().with("under the canvas");
+        let below = ui.data(|d| d.get_temp::<f32>(below_id)).unwrap_or(f32::INFINITY);
+        let height = present::rest(ui, below, (ui.available_height() * 0.32).clamp(150.0, 320.0));
         let text = self.canvas(ui, height, paint);
+        let top = ui.cursor().top();
         ui.horizontal_wrapped(|ui| {
             let l = ui.label("Speed:");
             let r = egui::ComboBox::from_id_salt("playback")
@@ -1851,7 +1859,6 @@ impl BuilderPage {
             self.sizes = plane_body::sizes(&body);
             self.sizes_at = t;
         }
-        let body_h = (ui.available_height() * 0.35).clamp(170.0, 260.0);
         let width = ui.available_width();
         let frame = match (self.scrubbed(), self.live.as_ref()) {
             (Some(s), Some(live)) => vb::whirl_view_at(live, s).or_else(|| vb::whirl_view(Some(live))),
@@ -1884,6 +1891,8 @@ impl BuilderPage {
         });
         self.modes_table(ui, paint);
         rich::painted(ui, &self.summary.clone(), false, paint);
+        let below = ui.cursor().top() - top;
+        ui.data_mut(|d| d.insert_temp(below_id, below));
     }
 
     // ------------------------------------------------------------- the right: the tabs
@@ -2347,10 +2356,10 @@ impl Page for BuilderPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| {
+        present::center(ui, |ui| {
             egui::ScrollArea::vertical()
                 .auto_shrink(false)
-                .show(ui, |ui| self.center(ui, &paint));
+                .show(ui, |ui| present::measured(ui, |ui| self.center(ui, &paint)));
         });
     }
 }

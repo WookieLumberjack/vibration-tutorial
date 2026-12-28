@@ -2119,7 +2119,7 @@ impl Page for SimPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
         // Running, the shell repaints; paused, only the shapes turning and a value waiting to land need it.
         if self.tab == TAB_MODAL && self.shown.animate && !self.running {
             ui.ctx().request_repaint();

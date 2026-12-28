@@ -503,7 +503,7 @@ impl FatiguePage {
             };
             ui.label(clock);
         });
-        self.trace(ui, (3.0 * parts).clamp(110.0, 280.0), paint, scrubbed);
+        self.trace(ui, present::rest(ui, present::READOUT_PX, 110.0), paint, scrubbed);
         rich::label(ui, &view::readout(&self.live), false);
     }
 
@@ -862,6 +862,6 @@ impl Page for FatiguePage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

@@ -1426,7 +1426,7 @@ impl Page for FrfPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
         if self.building {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_secs_f64(BUILD_S / 3.0));

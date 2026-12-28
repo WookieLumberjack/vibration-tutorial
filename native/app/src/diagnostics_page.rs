@@ -596,7 +596,7 @@ impl DiagnosticsPage {
             .collect();
         let lin = (false, false);
         let curve = thin(&sv.t, &sv.x, STRIP_POINTS);
-        let h = (ui.available_height() - 50.0).clamp(110.0, 260.0);
+        let h = present::rest(ui, present::READOUT_PX, 110.0); // the height left (#950, after B7)
         let scrub_at = scrubbed.or(self.scrub);
         let response = still(ui, "accelerometer", h, "Time (s)", "Accelerometer (m/s²)").show(ui, |p| {
             p.set_plot_bounds_x((end - STRIP_S)..=end);
@@ -1042,6 +1042,6 @@ impl Page for DiagnosticsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

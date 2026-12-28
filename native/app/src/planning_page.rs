@@ -685,7 +685,9 @@ impl PlanningPage {
             self.labels_at = t;
         }
         let forces_tip = self.tip("forces_plot");
-        let height = (2.0 * parts).clamp(150.0, 300.0);
+        // the motion and the ODS share the height left, 2 : 3 (#950, after B7)
+        let rest = present::rest(ui, present::READOUT_PX, 300.0) - ui.spacing().item_spacing.y;
+        let height = 0.4 * rest;
         let labels = self.labels.clone();
         crate::drawn::beside(
             ui,
@@ -703,7 +705,7 @@ impl PlanningPage {
             },
         );
         let ov = view::ods_view(&self.live, &self.plan);
-        self.ods(ui, (3.0 * parts).clamp(150.0, 320.0), &ov, paint);
+        self.ods(ui, rest - height, &ov, paint);
         rich::label(ui, &view::readout(&self.live, &ov), false);
     }
 
@@ -1147,6 +1149,6 @@ impl Page for PlanningPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }
