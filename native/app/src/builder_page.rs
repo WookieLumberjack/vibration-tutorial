@@ -21,7 +21,6 @@
 //! box changed as it runs, Undo and Redo, the sweeps' tabs, a practice setup, every control named).
 
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Key, Modifiers, vec2};
@@ -50,6 +49,7 @@ use crate::builder_drawn::{self as drawn, pieces};
 use crate::challenge::ChallengeBox;
 use crate::controls;
 use crate::data::ThemeData;
+use crate::jobs;
 use crate::look::color;
 use crate::page::Page;
 use crate::plane_body::{self, plane_free_body};
@@ -295,36 +295,37 @@ enum Done {
     Steady(u64, Result<Steady, String>),
 }
 
-/// The sweeps worked out off the frame: one of each kind at a time, the newest change's asked for once it's done.
+/// The sweeps worked out off the frame (`jobs`): one of each kind at a time, the newest change's asked for once
+/// it's done.
 struct Worker {
-    tx: Sender<Done>,
-    rx: Receiver<Done>,
-    busy: [Option<u64>; 2],  // the change each kind's job in flight is for
-    asked: [Option<u64>; 2], // and the change each was last asked for
+    jobs: [jobs::Worker<Done>; 2],
+    asked: [Option<u64>; 2], // the change each was last asked for
 }
 
 impl Worker {
     fn new() -> Self {
-        let (tx, rx) = channel();
         Self {
-            tx,
-            rx,
-            busy: [None, None],
+            jobs: [jobs::Worker::new(), jobs::Worker::new()],
             asked: [None, None],
         }
     }
 
     fn spawn(&mut self, which: usize, change: u64, rotor: Rotor, top: f64) {
-        self.busy[which] = Some(change);
-        let tx = self.tx.clone();
-        std::thread::spawn(move || {
-            let done = if which == 0 {
+        self.jobs[which].ask(move |tell| {
+            tell.say(if which == 0 {
                 Done::Sweep(change, vb::swept(&rotor, top))
             } else {
                 Done::Steady(change, vb::steady(&rotor, top))
-            };
-            let _ = tx.send(done); // the page may be gone
+            });
         });
+    }
+
+    fn busy(&self, which: usize) -> bool {
+        self.jobs[which].busy()
+    }
+
+    fn any_busy(&self) -> bool {
+        self.jobs.iter().any(jobs::Worker::busy)
     }
 }
 
@@ -898,22 +899,14 @@ impl BuilderPage {
 
     /// The worker's results in, an older change's dropped; the newest change's asked for where one's done.
     fn collect(&mut self) {
-        while let Ok(done) = self.worker.rx.try_recv() {
-            let (which, change) = match &done {
-                Done::Sweep(c, _) => (0, *c),
-                Done::Steady(c, _) => (1, *c),
-            };
-            self.worker.busy[which] = None;
-            if change == self.change {
-                match done {
-                    Done::Sweep(_, r) => self.sweep = Some(r),
-                    Done::Steady(_, r) => self.steady = Some(r),
-                }
+        for which in 0..2 {
+            for done in self.worker.jobs[which].heard() {
+                self.take(done);
             }
         }
         for which in 0..2 {
             let wanted = self.worker.asked[which] == Some(self.change)
-                && self.worker.busy[which].is_none()
+                && !self.worker.busy(which)
                 && if which == 0 {
                     self.sweep.is_none()
                 } else {
@@ -941,7 +934,7 @@ impl BuilderPage {
         }
         if self.worker.asked[which] != Some(self.change) {
             self.worker.asked[which] = Some(self.change);
-            if self.worker.busy[which].is_none() {
+            if !self.worker.busy(which) {
                 let (rotor, top) = (self.state.rotor.clone(), self.state.top_rpm);
                 self.worker.spawn(which, self.change, rotor, top);
             }
@@ -949,15 +942,26 @@ impl BuilderPage {
         true
     }
 
+    /// A sweep's result in, if it's for the rotor as it is now.
+    fn take(&mut self, done: Done) {
+        match done {
+            Done::Sweep(c, r) if c == self.change => self.sweep = Some(r),
+            Done::Steady(c, r) if c == self.change => self.steady = Some(r),
+            _ => {}
+        }
+    }
+
     /// Wait for the worker (a test, the parity check): its results in.
     pub fn settle(&mut self) {
         loop {
             self.collect();
-            if self.worker.busy.iter().all(Option::is_none) {
+            if !self.worker.any_busy() {
                 break;
             }
-            if let Ok(done) = self.worker.rx.recv() {
-                let _ = self.worker.tx.send(done); // back on the queue for `collect`
+            for which in 0..2 {
+                for done in self.worker.jobs[which].wait() {
+                    self.take(done);
+                }
             }
         }
     }
@@ -2198,7 +2202,7 @@ impl BuilderPage {
 
     /// Whether a sweep is being worked out on the worker.
     pub fn working(&self) -> bool {
-        self.worker.busy.iter().any(Option::is_some)
+        self.worker.any_busy()
     }
 
     /// The modes' table, as last worked out.
@@ -2341,7 +2345,7 @@ impl Page for BuilderPage {
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         self.collect();
-        if self.worker.busy.iter().any(Option::is_some) {
+        if self.worker.any_busy() {
             ui.ctx().request_repaint(); // its result shows when it comes
         }
         self.keys(ui);

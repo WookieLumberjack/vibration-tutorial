@@ -3,7 +3,7 @@
 //! The Python app it replaced was retired after v0.3.0 (#950 A12); its models stay as the reference. The models are
 //! `native/models` (golden-checked against the Python); what the shell shares with the Python (the course's order,
 //! the themes, the keys) is read from `native/data/`, which the Python exports (`data`). `shell` is the app,
-//! `page` what a page is to it, `look` the fonts and themes, `controls` the shared controls, `practice` the Practice window, `shown` the painted
+//! `page` what a page is to it, `look` the fonts and themes, `controls` the shared controls, `jobs` the work done off the frame, `practice` the Practice window, `shown` the painted
 //! texts the tests read; the ported pages (`sdof_page`) draw with `drawn`'s body and
 //! free-body diagram, `plots`' still plots, `rich`'s text, `trials`' Things to try and
 //! `challenge`'s spec problems tuned on the page.
@@ -44,6 +44,7 @@ pub mod integration_page;
 pub mod isolation_drawn;
 pub mod isolation_page;
 pub mod jeffcott_page;
+pub mod jobs;
 pub mod look;
 pub mod matrix_plot;
 pub mod measurements_page;
