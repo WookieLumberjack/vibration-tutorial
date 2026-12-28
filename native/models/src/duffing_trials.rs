@@ -40,6 +40,7 @@ pub fn grips() -> [Grip; 3] {
 /// The page's settings, as a trial sets them; a trial also starts the run its way: a sweep (`sweep`), a pluck from
 /// `pluck_mm`, or a hand putting the mass on harmonic balance's upper branch (`upper`).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct DuffingState {
     pub name: String,
     pub note: String,
@@ -129,3 +130,6 @@ pub fn span(state: &DuffingState, freq_hz: Option<f64>) -> (f64, f64) {
     let f = freq_hz.unwrap_or(state.freq_hz);
     ((lo * fn_).min(0.95 * f), (hi * fn_).max(1.05 * f))
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Sweep, all SWEEPS);

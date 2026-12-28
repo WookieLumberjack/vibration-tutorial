@@ -365,3 +365,6 @@ pub fn records(design: &Design, count: usize) -> Result<Vec<Accelerogram>> {
         })
         .collect()
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Rule, Rule::from_name);

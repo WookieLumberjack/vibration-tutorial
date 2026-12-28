@@ -54,6 +54,9 @@
 //! Working on it: no Python, no I/O, nothing that doesn't build for wasm32-unknown-unknown (CI builds
 //! `examples/size.rs` there and holds it to a size budget). Name each model after the Python it mirrors.
 //!
+//! With the `serde` feature (the app turns it on), each page's state reads from its exported JSON by derive
+//! (`plain`), not by indexing the JSON by hand.
+//!
 //! Memo caches (#950 A-5): a few models keep what's slow to work out and asked for again in a `thread_local!`, so
 //! each thread (a page's worker, a test) has its own. Each is bounded by what it's keyed on, not by a size limit,
 //! which keeps them small: `radiation`'s Gauss–Legendre rules (a few orders), `beams_plates`' clamped-circle roots
@@ -206,6 +209,7 @@ pub mod pendulum_problems;
 pub mod pendulum_trials;
 pub mod pendulum_views;
 pub mod periodic;
+pub mod plain;
 pub mod plot;
 pub mod practice;
 pub mod presets;

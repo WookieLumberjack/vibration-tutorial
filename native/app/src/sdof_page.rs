@@ -103,38 +103,7 @@ pub(crate) fn grip(name: &str) -> Grip {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `SdofTrial`).
 pub fn trial(v: &Value) -> SdofTrial {
-    let n = |k: &str| v[k].as_f64().unwrap_or_else(|| panic!("{k}"));
-    let model = Model::ALL
-        .into_iter()
-        .find(|m| format!("{m:?}").to_uppercase() == v["model"].as_str().unwrap_or_default())
-        .expect("a law");
-    SdofTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        mass: n("mass"),
-        stiffness: n("stiffness"),
-        damping: n("damping"),
-        model,
-        friction_mm: n("friction_mm"),
-        relax: n("relax"),
-        ghost: v["ghost"].as_bool().unwrap_or(true),
-        x0_mm: n("x0_mm"),
-        drive: v["drive"].as_bool().unwrap_or(false),
-        kind: if v["kind"].as_u64() == Some(1) {
-            DriveKind::Unbalance
-        } else {
-            DriveKind::Force
-        },
-        amplitude: n("amplitude"),
-        freq_hz: n("freq_hz"),
-        tune: v["tune"].as_bool().unwrap_or(false),
-        sweep: v["sweep"].as_bool().unwrap_or(false),
-        sweep_from: n("sweep_from"),
-        sweep_to: n("sweep_to"),
-        sweep_points: v["sweep_points"].as_u64().unwrap_or(15) as usize,
-        damping_only: v["damping_only"].as_bool().unwrap_or(true),
-        tab: v["tab"].as_u64().unwrap_or(0) as usize,
-    }
+    crate::data::trial(v)
 }
 
 /// A pole being dragged: which, the other as the drag began, and the plot's range, held still under the hand.

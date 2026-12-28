@@ -18,11 +18,14 @@ pub enum Start {
     Wave,
 }
 
+crate::plain_by_index!(Start, [Start::Apply, Start::Wave]);
+
 /// The page's state: the oscillator (m, k, c), the one-off force *Apply* fires (its kind, size and length), the
 /// periodic force *Wave* switches on (its shape, size, frequency or a tune to f<sub>n</sub>/n, and duty), how many
 /// harmonics the Harmonics tab shows, the tab, whether the theory is drawn, and how a trial sets it going (None: at
 /// rest).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct ForcingTrial {
     pub name: String,
     pub note: String,

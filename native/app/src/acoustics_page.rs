@@ -77,26 +77,7 @@ bar, or F1.</p>";
 /// A trial from the exported JSON (`core/plain.py`'s form of `AcousticsState`), its prediction left to the trial
 /// box: a field it leaves out, the default's.
 pub fn trial(v: &Value) -> AcousticsState {
-    let d = AcousticsState::default();
-    let f = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
-    AcousticsState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        kind: match v["kind"].as_str() {
-            Some("SOUND") => Kind::Sound,
-            _ => Kind::Shaker,
-        },
-        freq: f("freq", d.freq),
-        at_x: f("at_x", d.at_x),
-        at_y: f("at_y", d.at_y),
-        angle: f("angle", d.angle),
-        sweep: v["sweep"].as_bool().unwrap_or(d.sweep),
-        thickness: f("thickness", d.thickness),
-        material: v["material"].as_str().map_or(d.material.clone(), String::from),
-        loss: f("loss", d.loss),
-        tab: v["tab"].as_u64().map_or(d.tab, |x| x as usize),
-        speed: f("speed", d.speed),
-    }
+    crate::data::trial(v)
 }
 
 fn speed_text(s: f64) -> String {

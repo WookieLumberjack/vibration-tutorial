@@ -584,3 +584,6 @@ pub fn hammer_modes(
     modes.sort_by(|a, b| a.fn_hz().total_cmp(&b.fn_hz()));
     Ok((modes, tau))
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Colour, [Colour::White, Colour::LowPass]);

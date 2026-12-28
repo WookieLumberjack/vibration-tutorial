@@ -76,43 +76,7 @@ const CLEAR_TIP: &str = "<p>Forget your measured points.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `GyroTrial`).
 pub fn trial(v: &Value) -> GyroState {
-    let d = GyroState::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let u = |k: &str, dv: usize| v[k].as_u64().map_or(dv, |n| n as usize);
-    GyroState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        mass: f("mass", d.mass),
-        radius: f("radius", d.radius),
-        height: f("height", d.height),
-        gravity: f("gravity", d.gravity),
-        spin_rpm: f("spin_rpm", d.spin_rpm),
-        tilt: f("tilt", d.tilt),
-        launch: match v["launch"].as_str() {
-            Some("SLOW") => Launch::Slow,
-            Some("FAST") => Launch::Fast,
-            Some("SET") => Launch::Set,
-            _ => Launch::Rest,
-        },
-        precession: f("precession", d.precession),
-        playback: u("playback", d.playback),
-        tab: u("tab", d.tab),
-        setting: match v["setting"].as_str() {
-            Some("TABLE") => Setting::Table,
-            Some("TIPPE") => Setting::Tippe,
-            _ => Setting::Cup,
-        },
-        tip_radius: f("tip_radius", d.tip_radius),
-        friction: f("friction", d.friction),
-        low: f("low", d.low),
-        ratio: f("ratio", d.ratio),
-        shape: match v["shape"].as_str() {
-            Some("SQUARE") => Shape::Square,
-            Some("RECTANGLE") => Shape::Rectangle,
-            _ => Shape::Disc,
-        },
-        breadth: f("breadth", d.breadth),
-    }
+    crate::data::trial(v)
 }
 
 /// A control's field: what its change does (`_on_field`).

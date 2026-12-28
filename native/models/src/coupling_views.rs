@@ -75,6 +75,7 @@ pub fn chain(kind: &str) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
 
 /// The page's state (`CouplingTrial`): a chain (for the Simulation page) and how this page splits and couples it.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct CouplingTrial {
     pub name: String,
     pub note: String,

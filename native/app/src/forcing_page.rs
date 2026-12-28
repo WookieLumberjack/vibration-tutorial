@@ -88,32 +88,7 @@ fn grip(name: &str) -> Grip {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `ForcingTrial`).
 pub fn trial(v: &Value) -> ForcingTrial {
-    let d = ForcingTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let u = |k: &str, dv: usize| v[k].as_u64().map_or(dv, |n| n as usize);
-    ForcingTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        mass: f("mass", d.mass),
-        stiffness: f("stiffness", d.stiffness),
-        damping: f("damping", d.damping),
-        kind: v["kind"].as_str().and_then(PulseKind::from_name).unwrap_or(d.kind),
-        amplitude: f("amplitude", d.amplitude),
-        duration: f("duration", d.duration),
-        wave: v["wave"].as_str().and_then(Wave::from_name).unwrap_or(d.wave),
-        wave_amplitude: f("wave_amplitude", d.wave_amplitude),
-        freq_hz: f("freq_hz", d.freq_hz),
-        duty: f("duty", d.duty),
-        harmonics: u("harmonics", d.harmonics),
-        tune: u("tune", d.tune),
-        tab: u("tab", d.tab),
-        theory: v["theory"].as_bool().unwrap_or(false),
-        start: match v["start"].as_u64() {
-            Some(0) => Some(Start::Apply),
-            Some(1) => Some(Start::Wave),
-            _ => None,
-        },
-    }
+    crate::data::trial(v)
 }
 
 /// A field a grip or a box sets.

@@ -22,6 +22,7 @@ pub const SEED: u64 = 3; // the page's first record
 
 /// The page's state, and a trial (see the module).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct OmaState {
     pub name: String,
     pub note: String,

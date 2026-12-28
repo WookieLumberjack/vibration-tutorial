@@ -99,6 +99,7 @@ keyed!(Legs {
 
 /// The page's state (see the module). Lengths as the boxes show them: µm, mm.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct MeasureState {
     pub name: String,
     pub note: String,
@@ -109,6 +110,7 @@ pub struct MeasureState {
     pub zeta: f64,
     pub drive: Drive,
     /// A trial's rotor, loaded into the Rotor builder (None: the builder's, as it is).
+    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
     pub rotor: Option<Rotor>,
     /// Its top speed (None: the speed the builder heads for).
     pub top_rpm: Option<f64>,
@@ -292,3 +294,10 @@ pub fn live(state: &MeasureState, rotor: &Rotor, top_rpm: f64) -> Result<Option<
     }
     LiveMeasurement::new(rotor.clone(), top_rpm, c.slow_roll, setup(state, rotor)).map(Some)
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(System, System::from_key);
+crate::plain_by_name!(Drive, Drive::from_key);
+crate::plain_by_name!(Layout, Layout::from_key);
+crate::plain_by_name!(Tracking, Tracking::from_key);
+crate::plain_by_name!(Legs, Legs::from_key);

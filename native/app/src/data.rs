@@ -147,3 +147,12 @@ pub fn keys(mac: bool) -> Vec<Key> {
     }
     keys
 }
+
+/// A page's trial read from its export (`vib_models::plain`): the state's defaults where the export leaves a field
+/// out. A trial that doesn't read is the export and the port disagreeing: it panics, which every page's tests catch.
+pub fn trial<T: serde::de::DeserializeOwned>(v: &Value) -> T {
+    T::deserialize(v).unwrap_or_else(|e| {
+        let name = v["name"].as_str().unwrap_or("?");
+        panic!("the trial {name:?} doesn't read as {}: {e}", std::any::type_name::<T>())
+    })
+}

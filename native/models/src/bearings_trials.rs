@@ -19,6 +19,7 @@ pub const SHAKE: f64 = 2.0;
 
 /// The page's state (see the module); None: the preset's (or its bearings') own.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct BearingsTrial {
     pub name: String,
     pub note: String,
@@ -34,6 +35,7 @@ pub struct BearingsTrial {
     pub target_rpm: Option<f64>,
     pub top_rpm: Option<f64>,
     /// The whole rotor, as it was changed.
+    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
     pub rotor: Option<RotorSystem>,
     /// m, the film's L.
     pub bearing_length: Option<f64>,

@@ -932,3 +932,7 @@ pub fn shape_mac(assembly: &Assembly, sensors: &[Sensor], found: &Found, branche
     }
     out
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Method, Method::from_key);
+crate::plain_by_name!(Weight, |n: &str| Weight::ALL.into_iter().find(|w| w.key() == n));

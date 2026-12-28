@@ -428,3 +428,6 @@ pub fn spectrum_grid(hz: &[f64], points: usize) -> Vec<f64> {
     all.dedup();
     all
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Method, Method::from_key);

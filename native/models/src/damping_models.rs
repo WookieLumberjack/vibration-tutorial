@@ -23,6 +23,8 @@ pub enum Model {
     Zener,
 }
 
+crate::plain_by_name!(Model, all Model::ALL);
+
 impl Model {
     pub const ALL: [Model; 4] = [Model::Viscous, Model::Hysteretic, Model::Coulomb, Model::Zener];
 

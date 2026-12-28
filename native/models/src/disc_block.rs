@@ -35,6 +35,8 @@ pub enum Shape {
     Slider,
 }
 
+crate::plain_by_name!(Shape, Shape::from_name);
+
 pub const SHAPES: [Shape; 3] = [Shape::Disc, Shape::Ring, Shape::Slider];
 
 impl Shape {
@@ -74,6 +76,8 @@ pub enum Coordinates {
     Relative,
     Absolute,
 }
+
+crate::plain_by_name!(Coordinates, Coordinates::from_name);
 
 pub const COORDINATES: [Coordinates; 2] = [Coordinates::Relative, Coordinates::Absolute];
 

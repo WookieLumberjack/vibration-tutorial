@@ -83,6 +83,8 @@ pub enum Drive {
     Noise,
 }
 
+crate::plain_by_name!(Drive, [Drive::None, Drive::Tones, Drive::Chirp, Drive::Noise]);
+
 pub const DRIVES: [Drive; 4] = [Drive::None, Drive::Tones, Drive::Chirp, Drive::Noise];
 
 impl Drive {
@@ -105,6 +107,8 @@ pub enum Channel {
     Acceleration,
     Force,
 }
+
+crate::plain_by_name!(Channel, [Channel::Acceleration, Channel::Force]);
 
 pub const CHANNELS: [Channel; 2] = [Channel::Acceleration, Channel::Force];
 

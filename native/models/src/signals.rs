@@ -30,6 +30,8 @@ pub enum Window {
     FlatTop,
 }
 
+crate::plain_by_name!(Window, [Window::Rectangular, Window::Hann, Window::FlatTop]);
+
 pub const WINDOWS: [Window; 3] = [Window::Rectangular, Window::Hann, Window::FlatTop];
 
 impl Window {

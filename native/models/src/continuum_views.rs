@@ -51,6 +51,11 @@ pub enum Medium {
     Circle,
 }
 
+crate::plain_by_name!(
+    Medium,
+    [Medium::String, Medium::Bar, Medium::Beam, Medium::Rect, Medium::Circle]
+);
+
 pub const MEDIA: [Medium; 5] = [Medium::String, Medium::Bar, Medium::Beam, Medium::Rect, Medium::Circle];
 
 impl Medium {
@@ -86,6 +91,8 @@ pub enum Masses {
     Two,
 }
 
+crate::plain_by_name!(Masses, [Masses::Lumped, Masses::Consistent, Masses::Mixed, Masses::Two]);
+
 pub const MASSES: [Masses; 4] = [Masses::Lumped, Masses::Consistent, Masses::Mixed, Masses::Two];
 
 impl Masses {
@@ -119,6 +126,8 @@ pub enum Start {
     Tap,
 }
 
+crate::plain_by_name!(Start, [Start::Rest, Start::Pluck, Start::Tap]);
+
 pub const STARTS: [Start; 3] = [Start::Rest, Start::Pluck, Start::Tap];
 
 impl Start {
@@ -142,6 +151,7 @@ pub const RIGHT_ENDS: [End; 4] = LEFT_ENDS;
 /// The page's state (`ContinuumState`). Lengths in m, the material in SI; `length` is a plate's side a, or a
 /// circular plate's radius.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct ContinuumState {
     pub medium: Medium,
     pub length: f64,

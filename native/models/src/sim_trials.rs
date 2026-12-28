@@ -19,6 +19,7 @@ pub const SPEEDS: [f64; 6] = [0.05, 0.1, 0.25, 0.5, 1.0, 2.0];
 /// The page's state (`simulation.SimTrial`): the chain element by element (or a preset's), the force or ground
 /// motion, and how the page shows it.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct SimTrial {
     pub name: String,
     pub note: String,
@@ -30,6 +31,7 @@ pub struct SimTrial {
     pub damping: Vec<(usize, f64)>, // (element, c) changed on the chain
     pub friction: f64,              // N on every mass
     pub state_space: bool,
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "coords_index"))]
     pub coords: usize, // `COORDS`
     pub by_mode: bool,
     pub speed: f64,
@@ -204,4 +206,11 @@ pub fn state_of(system: &ChainSystem, s: &ForceSettings, shown: &SimTrial) -> Si
         force: Some(s.amplitude),
         ..shown.with_system(system)
     }
+}
+
+/// A trial's coordinates, which the export writes by name (`COORDS`): its place in the list, 0 if it isn't one.
+#[cfg(feature = "serde")]
+fn coords_index<'de, D: serde::Deserializer<'de>>(d: D) -> core::result::Result<usize, D::Error> {
+    let name = <Option<String> as serde::Deserialize>::deserialize(d)?;
+    Ok(COORDS.iter().position(|c| name.as_deref() == Some(*c)).unwrap_or(0))
 }

@@ -19,6 +19,8 @@ pub enum MotorKind {
     Drive, // an induction motor on a variable-frequency supply (`torsional_run`)
 }
 
+crate::plain_by_name!(MotorKind, MotorKind::from_name);
+
 impl MotorKind {
     /// The enum's member name, as `core/plain.py` writes it.
     pub fn from_name(name: &str) -> Option<Self> {

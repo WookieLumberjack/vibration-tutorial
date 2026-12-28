@@ -39,9 +39,7 @@ use vib_models::rotor_builder::{
     Seal, Section, Selection, THEORIES, Theory, film_state,
 };
 use vib_models::rotor_builder_sweep::Sweep;
-use vib_models::rotor_builder_trials::{
-    BuilderState, MATRICES, STARTS, Start, TAB_ASSEMBLY, TAB_CAMPBELL, TAB_RESPONSE,
-};
+use vib_models::rotor_builder_trials::{BuilderState, MATRICES, Start, TAB_ASSEMBLY, TAB_CAMPBELL, TAB_RESPONSE};
 use vib_models::stepping::Budget;
 use vib_models::text::{fmt, number};
 
@@ -244,33 +242,15 @@ fn kind_of(name: &str) -> &'static str {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `BuilderState`).
 pub fn trial(v: &Value) -> BuilderState {
-    let d = BuilderState::default();
-    BuilderState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        rotor: rotor_of(&v["rotor"]),
-        rpm: v["rpm"].as_f64().unwrap_or(d.rpm),
-        ramp: v["ramp"].as_f64().unwrap_or(d.ramp),
-        start: v["start"]
-            .as_str()
-            .and_then(|s| STARTS.iter().copied().find(|x| x.name() == s))
-            .unwrap_or(d.start),
-        mode: v["mode"].as_u64().map_or(d.mode, |m| m as usize),
-        tab: v["tab"].as_u64().map_or(d.tab, |t| t as usize),
-        picked: v["picked"].as_array().map(|a| {
-            (
-                kind_of(a[0].as_str().unwrap_or("section")),
-                a[1].as_u64().unwrap_or(0) as usize,
-            )
-        }),
-        matrix: v["matrix"]
-            .as_str()
-            .and_then(|s| MATRICES.iter().copied().find(|m| m.name() == s))
-            .unwrap_or(d.matrix),
-        grid: v["grid"].as_f64().unwrap_or(d.grid),
-        top_rpm: v["top_rpm"].as_f64().unwrap_or(d.top_rpm),
-        probe: v["probe"].as_u64().map(|p| p as usize),
-    }
+    let mut t: BuilderState = crate::data::trial(v);
+    t.rotor = rotor_of(&v["rotor"]);
+    t.picked = v["picked"].as_array().map(|a| {
+        (
+            kind_of(a[0].as_str().unwrap_or("section")),
+            a[1].as_u64().unwrap_or(0) as usize,
+        )
+    });
+    t
 }
 
 fn speed_text(s: f64) -> String {

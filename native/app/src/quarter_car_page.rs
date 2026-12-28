@@ -75,29 +75,7 @@ pub fn grip(name: &str) -> Option<Grip> {
 /// A trial from the exported JSON (`core/plain.py`'s form of `CarState`), its prediction left to the trial box: a
 /// field it leaves out, the default's.
 pub fn trial(v: &Value) -> CarState {
-    let d = CarState::default();
-    let f = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
-    let b = |k: &str, d: bool| v[k].as_bool().unwrap_or(d);
-    let u = |k: &str, d: usize| v[k].as_u64().map_or(d, |x| x as usize);
-    CarState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        grade: v["grade"].as_str().map_or(d.grade.clone(), Into::into),
-        kmh: f("kmh", d.kmh),
-        sprung: f("sprung", d.sprung),
-        unsprung: f("unsprung", d.unsprung),
-        spring: f("spring", d.spring),
-        damper: f("damper", d.damper),
-        tyre: f("tyre", d.tyre),
-        half: b("half", d.half),
-        index: f("index", d.index),
-        rear: f("rear", d.rear),
-        channel: u("channel", d.channel),
-        theory: b("theory", d.theory),
-        tab: u("tab", d.tab),
-        speed: f("speed", d.speed),
-        bump: f("bump", d.bump),
-    }
+    crate::data::trial(v)
 }
 
 fn speed_text(s: f64) -> String {

@@ -69,30 +69,7 @@ fn speed_text(s: f64) -> String {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `FluidTrial`): a field it leaves out, the default's.
 pub fn trial(v: &Value) -> FluidState {
-    let d = FluidState::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    FluidState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        body: v["body"].as_str().and_then(Kind::from_text).unwrap_or(d.body),
-        density: f("density", d.density),
-        stiffness: f("stiffness", d.stiffness),
-        damping: f("damping", d.damping),
-        fluid: f("fluid", d.fluid),
-        walled: v["walled"].as_bool().unwrap_or(d.walled),
-        ratio: f("ratio", d.ratio),
-        length: f("length", d.length),
-        depth: f("depth", d.depth),
-        screens: f("screens", d.screens),
-        structure_mass: f("structure_mass", d.structure_mass),
-        structure_hz: f("structure_hz", d.structure_hz),
-        mode: v["mode"].as_str().and_then(Mode::from_text).unwrap_or(d.mode),
-        freq_hz: f("freq_hz", d.freq_hz),
-        pluck_mm: f("pluck_mm", d.pluck_mm),
-        tap_mm: f("tap_mm", d.tap_mm),
-        theory: v["theory"].as_bool().unwrap_or(d.theory),
-        tab: v["tab"].as_u64().map_or(d.tab, |x| x as usize),
-    }
+    crate::data::trial(v)
 }
 
 /// What a control changed this frame (`_on_field`'s groups).

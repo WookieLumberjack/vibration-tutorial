@@ -356,3 +356,6 @@ pub fn skyhook(r: &[f64], zeta_passive: f64, zeta_sky: f64) -> (Vec<f64>, Vec<f6
     }
     (passive, sky, both)
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Law, Law::from_text);

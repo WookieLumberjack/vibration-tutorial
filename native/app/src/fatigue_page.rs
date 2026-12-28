@@ -86,22 +86,7 @@ pub fn field_of(name: &str, i: usize) -> &'static str {
 /// A trial from the exported JSON (`core/plain.py`'s form of `FatigueState`), its prediction left to the trial box:
 /// a field it leaves out, the default's.
 pub fn trial(v: &Value) -> FatigueState {
-    let d = FatigueState::default();
-    let f = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
-    FatigueState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        level: f("level", d.level),
-        arm: f("arm", d.arm),
-        payload: f("payload", d.payload),
-        k_arm: f("k_arm", d.k_arm),
-        k_mount: f("k_mount", d.k_mount),
-        zeta: f("zeta", d.zeta),
-        b: f("b", d.b),
-        s_ref: f("s_ref", d.s_ref),
-        tab: v["tab"].as_u64().map_or(d.tab, |x| x as usize),
-        speed: f("speed", d.speed),
-    }
+    crate::data::trial(v)
 }
 
 fn speed_text(s: f64) -> String {

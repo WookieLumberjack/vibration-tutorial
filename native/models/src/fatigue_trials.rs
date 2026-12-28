@@ -23,6 +23,7 @@ pub const HOUR: f64 = 3600.0;
 
 /// The page's state, and a trial (see the module).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct FatigueState {
     pub name: String,
     pub note: String,

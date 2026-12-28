@@ -690,3 +690,10 @@ impl LiveAcoustics {
         self.body.steady.iter().map(|g| g * self.drive.omega()).collect()
     }
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Kind, |n: &str| Some(if n == "SOUND" {
+    Kind::Sound
+} else {
+    Kind::Shaker
+}));

@@ -24,6 +24,8 @@ pub enum Wave {
     Impulses,
 }
 
+crate::plain_by_name!(Wave, Wave::from_name);
+
 pub const WAVES: [Wave; 6] = [
     Wave::Square,
     Wave::Sawtooth,

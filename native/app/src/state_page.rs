@@ -94,29 +94,7 @@ bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `StateTrial`).
 pub fn trial(v: &Value) -> StateTrial {
-    let d = StateTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let n = |k: &str| v[k].as_u64().map(|n| n as usize);
-    let pair = |k: &str| match v[k].as_array() {
-        Some(a) if a.len() == 2 => Some([a[0].as_f64().unwrap_or(0.0), a[1].as_f64().unwrap_or(0.0)]),
-        _ => None,
-    };
-    StateTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        m1: f("m1", d.m1),
-        m2: f("m2", d.m2),
-        k1: f("k1", d.k1),
-        k2: f("k2", d.k2),
-        k3: f("k3", d.k3),
-        c: f("c", d.c),
-        basis: n("basis").unwrap_or(d.basis),
-        start: n("start"),
-        tab: n("tab").unwrap_or(d.tab),
-        written: n("written").unwrap_or(d.written),
-        own1: pair("own1"),
-        own2: pair("own2"),
-    }
+    crate::data::trial(v)
 }
 
 /// A grip's field in the state.

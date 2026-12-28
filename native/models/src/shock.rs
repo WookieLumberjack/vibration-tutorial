@@ -724,3 +724,6 @@ pub fn synthesize(pulse: &Pulse, fs: f64) -> Result<Record> {
     });
     Ok(rec)
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Shape, Shape::from_key);

@@ -110,6 +110,7 @@ impl Shape {
 
 /// The page's state: its trials, `practice_state()` and `load_setup` all use one.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct RigidTrial {
     pub name: String,
     pub note: String,
@@ -229,3 +230,8 @@ pub fn offset_dragged(start: &V3, moved: &V3) -> V3 {
         p.map(|v| v * OFFSET_RANGE / reach)
     }
 }
+
+crate::plain_by_name!(crate::rigid_body::Shape, |n: &str| Some(
+    crate::rigid_body::Shape::from_key(n)
+));
+crate::plain_by_name!(Axes, |n: &str| Some(Axes::from_key(n)));

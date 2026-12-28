@@ -88,42 +88,7 @@ pub fn grip(name: &str) -> Grip {
 /// A trial from the exported JSON (`core/plain.py`'s form of `OmaState`), its prediction left to the trial box: a
 /// field it leaves out, the default's.
 pub fn trial(v: &Value) -> OmaState {
-    let d = OmaState::default();
-    let f = |k: &str, x: f64| v[k].as_f64().unwrap_or(x);
-    let u = |k: &str, x: usize| v[k].as_u64().map_or(x, |n| n as usize);
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    let colour = match v["colour"].as_str() {
-        Some("LOW_PASS") => Colour::LowPass,
-        Some("WHITE") => Colour::White,
-        _ => d.colour,
-    };
-    OmaState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        forces: u("forces", d.forces),
-        colour,
-        corner: f("corner", d.corner),
-        machine_hz: f("machine_hz", d.machine_hz),
-        machine_force: f("machine_force", d.machine_force),
-        sensors: v["sensors"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_i64).collect())
-            .unwrap_or_default(),
-        duration: f("duration", d.duration),
-        block: u("block", d.block),
-        noise: f("noise", d.noise),
-        mode: u("mode", d.mode),
-        speed: f("speed", d.speed),
-        tab: u("tab", d.tab),
-        machine: v["machine"].as_str().unwrap_or_default().into(),
-    }
+    crate::data::trial(v)
 }
 
 fn opening_chain() -> ChainSystem {

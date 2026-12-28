@@ -17,10 +17,13 @@ pub enum Start {
     RunUp,
 }
 
+crate::plain_by_index!(Start, [Start::Run, Start::RunUp]);
+
 /// The page's state: the machine (its mass, speed and unbalance, an inertia block), its mounts (their kind, sag and
 /// damping, the relaxation's spring, the intermediate mass), what shakes, the run-up's time, the isolation wanted,
 /// the tab and whether the theory is drawn over what's measured; and how a trial sets it going (None: at rest).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct IsolationTrial {
     pub name: String,
     pub note: String,

@@ -29,6 +29,8 @@ pub enum Angles {
     Relative,
 }
 
+crate::plain_by_name!(Angles, Angles::from_name);
+
 pub const ANGLES: [Angles; 2] = [Angles::Absolute, Angles::Relative];
 
 impl Angles {

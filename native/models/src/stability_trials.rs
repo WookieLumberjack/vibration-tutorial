@@ -16,6 +16,7 @@ pub const TRIP: f64 = 10e-3;
 
 /// The page's state (see the module); None: the preset's own.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct StabilityTrial {
     pub name: String,
     pub note: String,
@@ -31,6 +32,7 @@ pub struct StabilityTrial {
     pub target_rpm: Option<f64>,
     pub top_rpm: Option<f64>,
     /// The whole rotor, as it was changed.
+    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
     pub rotor: Option<RotorSystem>,
     pub seal_c: Option<f64>,
     pub seal_swirl: Option<f64>,

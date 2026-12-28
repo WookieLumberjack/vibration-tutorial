@@ -40,6 +40,8 @@ pub enum Quantity {
     Imag,
 }
 
+crate::plain_by_name!(Quantity, |n: &str| Quantity::ALL.into_iter().find(|q| q.name() == n));
+
 impl Quantity {
     pub const ALL: [Quantity; 4] = [Quantity::Magnitude, Quantity::Phase, Quantity::Real, Quantity::Imag];
 
@@ -88,6 +90,10 @@ pub enum Expansion {
     Classical,
 }
 
+crate::plain_by_name!(Expansion, |n: &str| [Expansion::Exact, Expansion::Classical]
+    .into_iter()
+    .find(|e| e.name() == n));
+
 impl Expansion {
     pub fn label(self) -> &'static str {
         match self {
@@ -107,6 +113,7 @@ impl Expansion {
 /// The page's state (`FrfTrial`): a chain (the uniform 4-mass one, its dampers and springs changed) and what to show
 /// of its H, and the Forces tab's measurement.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct FrfTrial {
     pub name: String,
     pub note: String,

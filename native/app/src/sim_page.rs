@@ -30,9 +30,7 @@ use vib_models::forcing::{ForceKind, ForceSettings};
 use vib_models::modal::{ModalResult, friction_zeta, modal_analysis, modal_coordinate_map};
 use vib_models::plot::Curve;
 use vib_models::presets::{Preset, presets, without_absorber};
-use vib_models::sim_trials::{
-    COORD_FORCES, COORDS, SPEEDS, SimTrial, chain, force_settings, kind_from_key, preset, state_of,
-};
+use vib_models::sim_trials::{COORD_FORCES, SPEEDS, SimTrial, chain, force_settings, preset, state_of};
 use vib_models::sim_views::{
     self as sv, FrfCurve, FrfView, Method, ModeEntry, clock_text, drive_hz, energy_state, frf_view, friction_view,
     modal_note, mode_entries, plot_curves, plot_row, release_state, rotate, store_stride, table_view,
@@ -87,59 +85,7 @@ bar (F1).</p>";
 
 /// A state from its plain JSON (`plain(SimTrial)`, the export's).
 pub fn trial(v: &Value) -> SimTrial {
-    let num = |k: &str| v[k].as_f64();
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    let index = |k: &str| v[k].as_u64().map(|i| i as usize);
-    SimTrial {
-        name: v["name"].as_str().unwrap_or("").into(),
-        note: v["note"].as_str().unwrap_or("").into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        preset: v["preset"].as_str().unwrap_or("").into(),
-        n: index("n").unwrap_or(4),
-        damping: v["damping"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|p| (p[0].as_u64().unwrap_or(0) as usize, p[1].as_f64().unwrap_or(0.0)))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        friction: num("friction").unwrap_or(0.0),
-        state_space: v["state_space"].as_bool().unwrap_or(false),
-        coords: COORDS.iter().position(|c| v["coords"].as_str() == Some(c)).unwrap_or(0),
-        by_mode: v["by_mode"].as_bool().unwrap_or(false),
-        speed: num("speed").unwrap_or(1.0),
-        window: num("window").unwrap_or(10.0),
-        release: index("release"),
-        amplitude: num("amplitude").unwrap_or(20.0),
-        animate: v["animate"].as_bool().unwrap_or(false),
-        tune: index("tune").unwrap_or(0),
-        kind: v["kind"].as_str().and_then(kind_from_key),
-        sweep: v["sweep"].as_array().map(|a| {
-            (
-                a[0].as_f64().unwrap_or(0.0),
-                a[1].as_f64().unwrap_or(0.0),
-                a[2].as_f64().unwrap_or(0.0),
-            )
-        }),
-        base: v["base"]
-            .as_array()
-            .map(|a| (a[0].as_f64().unwrap_or(0.0), a[1].as_f64().unwrap_or(0.0))),
-        apply: v["apply"].as_bool().unwrap_or(false),
-        frf_tab: v["frf_tab"].as_bool().unwrap_or(false),
-        damping_tab: v["damping_tab"].as_bool().unwrap_or(false),
-        swept: index("swept").unwrap_or(0),
-        curves: v["curves"].as_bool().unwrap_or(false),
-        target: index("target"),
-        freq_hz: num("freq_hz"),
-        force: num("force"),
-    }
+    crate::data::trial(v)
 }
 
 /// A theme role's color by name: a mass's, a mode's, an energy's (work is the force's), or any other.

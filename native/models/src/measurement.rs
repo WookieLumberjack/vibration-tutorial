@@ -508,3 +508,7 @@ pub fn estimate_blocks(
         response,
     })
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Window, Window::from_name);
+crate::plain_by_name!(Estimator, Estimator::from_name);

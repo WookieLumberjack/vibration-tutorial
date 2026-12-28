@@ -66,47 +66,7 @@ bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `MountsTrial`).
 pub fn trial(v: &Value) -> MountsTrial {
-    let d = MountsTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    MountsTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        mass: f("mass", d.mass),
-        length: f("length", d.length),
-        width: f("width", d.width),
-        height: f("height", d.height),
-        offset: f("offset", d.offset),
-        span: f("span", d.span),
-        track: f("track", d.track),
-        drop: f("drop", d.drop),
-        tilt: f("tilt", d.tilt),
-        stiffness: f("stiffness", d.stiffness),
-        shear_ratio: f("shear_ratio", d.shear_ratio),
-        zeta: f("zeta", d.zeta),
-        excitation: if v["excitation"].as_str() == Some("TORQUE") {
-            Excitation::Torque
-        } else {
-            Excitation::Unbalance
-        },
-        rpm: f("rpm", d.rpm),
-        unbalance: f("unbalance", d.unbalance),
-        torque: f("torque", d.torque),
-        at_x: f("at_x", d.at_x),
-        at_z: f("at_z", d.at_z),
-        crank: f("crank", d.crank),
-        spin_inertia: f("spin_inertia", d.spin_inertia),
-        ramp: f("ramp", d.ramp),
-        against: v["against"].as_str().and_then(Against::from_name).unwrap_or(d.against),
-        curves: v["curves"].as_bool().unwrap_or(false),
-        theory: v["theory"].as_bool().unwrap_or(false),
-        tab: v["tab"].as_u64().map_or(d.tab, |t| t as usize),
-        start: match v["start"].as_u64() {
-            Some(0) => Some(Start::Run),
-            Some(1) => Some(Start::RunUp),
-            _ => None,
-        },
-        release: v["release"].as_u64().map(|r| r as usize),
-    }
+    crate::data::trial(v)
 }
 
 /// A value rounded to `digits` decimals, as a spin box holding it shows it (`set_quietly`).

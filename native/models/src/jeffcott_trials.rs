@@ -17,6 +17,7 @@ pub const TWO_PLANES: [f64; 2] = [0.1, 0.9];
 
 /// The page's state (see the module); None: the preset's own.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct JeffcottTrial {
     pub name: String,
     pub note: String,
@@ -32,6 +33,7 @@ pub struct JeffcottTrial {
     pub target_rpm: Option<f64>,
     pub top_rpm: Option<f64>,
     /// The whole rotor, as it was changed.
+    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
     pub rotor: Option<RotorSystem>,
     /// g·mm.
     pub unbalance: Option<f64>,

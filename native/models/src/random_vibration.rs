@@ -42,6 +42,8 @@ pub enum Input {
     Base,
 }
 
+crate::plain_by_name!(Input, [Input::ForceOne, Input::ForceAll, Input::Base]);
+
 pub const INPUTS: [Input; 3] = [Input::ForceOne, Input::ForceAll, Input::Base];
 
 impl Input {
@@ -60,6 +62,11 @@ pub enum Quantity {
     Acceleration,
     Spring,
 }
+
+crate::plain_by_name!(
+    Quantity,
+    [Quantity::Displacement, Quantity::Acceleration, Quantity::Spring]
+);
 
 pub const QUANTITIES: [Quantity; 3] = [Quantity::Displacement, Quantity::Acceleration, Quantity::Spring];
 

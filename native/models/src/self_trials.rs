@@ -54,6 +54,7 @@ pub fn grips() -> [Grip; 4] {
 
 /// The page's settings, as a trial sets them; a trial also lets the body go from `start_mm` off rest and runs.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct SelfState {
     pub name: String,
     pub note: String,

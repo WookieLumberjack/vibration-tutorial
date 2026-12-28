@@ -72,25 +72,7 @@ fn speed_text(s: f64) -> String {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `SelfTrial`): a field it leaves out, the default's.
 pub fn trial(v: &Value) -> SelfState {
-    let d = SelfState::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    SelfState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        body: v["body"].as_str().and_then(Body::from_text).unwrap_or(d.body),
-        speed: v["speed"].as_f64(),
-        mass: v["mass"].as_f64(),
-        stiffness: v["stiffness"].as_f64(),
-        damping: v["damping"].as_f64(),
-        static_mu: f("static", d.static_mu),
-        kinetic: f("kinetic", d.kinetic),
-        side: f("side", d.side),
-        diameter: f("diameter", d.diameter),
-        x_cg: f("x_cg", d.x_cg),
-        start_mm: f("start_mm", d.start_mm),
-        theory: v["theory"].as_bool().unwrap_or(d.theory),
-        tab: v["tab"].as_u64().map_or(d.tab, |x| x as usize),
-    }
+    crate::data::trial(v)
 }
 
 /// A curve's pieces between its NaNs (the Python's `connect="finite"`).

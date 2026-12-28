@@ -1139,3 +1139,6 @@ pub fn real_mode_lsfd(freqs: &[f64], h: &[Vec<c64>], poles: &[c64]) -> (Vec<Iden
         .collect();
     (modes, fit)
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Method, Method::from_name);

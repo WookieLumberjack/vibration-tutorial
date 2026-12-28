@@ -258,6 +258,8 @@ pub enum DriveKind {
     Unbalance,
 }
 
+crate::plain_by_index!(DriveKind, [DriveKind::Force, DriveKind::Unbalance]);
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Drive {
     pub on: bool,
