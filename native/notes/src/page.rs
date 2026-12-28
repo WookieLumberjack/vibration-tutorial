@@ -89,19 +89,21 @@ pub fn standalone(course: &Course, name: &str, html: &str) -> String {
         format!("href=\"{}{}\"", file_name(&c[1]), c.get(2).map_or("", |m| m.as_str()))
     });
     let body = app_links(&body).replace(INLINE_MATH_STYLE, "");
+    let body = modern(&body); // last: the steps above find the notes' own markup
     let title = if name == GLOSSARY {
         "Glossary of symbols".to_string()
     } else {
         course.page_title(name)
     };
-    let (body, toc) = headings(&body, &title);
+    let (body, toc, title_anchor) = headings(&body, &title);
     let body = BEFORE.replacen(&body, 1, |c: &Captures| chips(&c[1])).into_owned();
     let body = if name == GLOSSARY {
         body
     } else {
         symbols(&body, &page_symbols(course, name))
     };
-    let head = format!("<h1>{}</h1>\n{toc}", escape(&title));
+    let id = title_anchor.map_or(String::new(), |a| format!(" id=\"{a}\""));
+    let head = format!("<h1{id}>{}</h1>\n{toc}", escape(&title));
     let main = format!("{head}\n{body}\n{}", pager(course, name));
     let katex = body.contains("data-tex=\"");
     document(&title, &main, katex, &sidebar(course, name))
@@ -126,6 +128,37 @@ fn app_links(body: &str) -> String {
         .into_owned()
 }
 
+static OLD_TAG: LazyLock<Regex> = LazyLock::new(|| re(r"<(p|td|th|table)\b([^>]*)>"));
+static OLD_ATTR: LazyLock<Regex> =
+    LazyLock::new(|| re(r#"\s(align|cellspacing|cellpadding|border|width)=(?:"([^"]*)"|'([^']*)')"#));
+
+/// The notes' Qt-era layout attributes as the stylesheet's classes: `align` a paragraph's, a cell's or a table's
+/// `center` or `right` (left is the default, a header cell's too), `border` a table's `grid`; a table's
+/// `cellspacing`, `cellpadding` and `width` dropped, the stylesheet's padding and collapsed borders in their place.
+fn modern(body: &str) -> String {
+    OLD_TAG
+        .replace_all(body, |c: &Captures| {
+            let mut classes: Vec<&str> = Vec::new();
+            for a in OLD_ATTR.captures_iter(&c[2]) {
+                let value = a.get(2).or(a.get(3)).map_or("", |m| m.as_str());
+                match (&a[1], value) {
+                    ("align", "center") => classes.push("center"),
+                    ("align", "right") => classes.push("right"),
+                    ("border", v) if v != "0" => classes.push("grid"),
+                    _ => {}
+                }
+            }
+            let rest = OLD_ATTR.replace_all(&c[2], "");
+            let class = if classes.is_empty() {
+                String::new()
+            } else {
+                format!(" class=\"{}\"", classes.join(" "))
+            };
+            format!("<{}{class}{rest}>", &c[1])
+        })
+        .into_owned()
+}
+
 /// Each figure's wrapper (a centering table, its second row a caption, or a paragraph of its own) a `<figure>`.
 fn figures(body: &str) -> String {
     let out = FIG_WRAPPED
@@ -146,14 +179,16 @@ fn figures(body: &str) -> String {
 }
 
 /// `body`'s headings under the page's `<h1>`, each one's anchor its `id`, and the table of contents of its top level.
-fn headings(body: &str, title: &str) -> (String, String) {
+fn headings(body: &str, title: &str) -> (String, String, Option<String>) {
     let mut body = body.to_string();
     let named = HEADING
         .captures_iter(&body)
-        .find(|c| &c[1] == "2" && text(&c[3]) == title)
-        .map(|c| c.get(0).unwrap().range());
-    if let Some(r) = named {
+        .find(|c| text(&c[3]) == title) // the notes' own title, the <h1> now, at any level (N-12)
+        .map(|c| (c.get(0).unwrap().range(), c.get(2).map(|a| a.as_str().to_string())));
+    let mut title_anchor = None;
+    if let Some((r, anchor)) = named {
         body = format!("{}{}", &body[..r.start], body[r.end..].trim_start_matches('\n'));
+        title_anchor = anchor;
     }
     let levels: Vec<i32> = HEADING
         .captures_iter(&body)
@@ -201,7 +236,7 @@ fn headings(body: &str, title: &str) -> (String, String) {
     } else {
         String::new()
     };
-    (body, toc)
+    (body, toc, title_anchor)
 }
 
 /// The "Before this page" line as a row of chips, each a section and the page it's on.

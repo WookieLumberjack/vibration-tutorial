@@ -26,6 +26,8 @@ pub fn unescape(text: &str) -> String {
 }
 
 pub static TAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]+>").unwrap());
+static INLINE_TAGS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"</?(?:i|b|em|strong|sub|sup|span|abbr)\b[^>]*>").unwrap());
 
 /// A fragment's text: its tags dropped, its references read, trimmed.
 pub fn text(fragment: &str) -> String {
@@ -33,8 +35,11 @@ pub fn text(fragment: &str) -> String {
 }
 
 /// A fragment's words, one space apart: its tags spaces.
+/// A fragment's words, one space apart: a tag a space, but the inline ones (italics, a subscript), which join
+/// what they mark to its word, so `ω<sub>n</sub>` reads (and is found) as ωn.
 pub fn words(fragment: &str) -> String {
-    unescape(&TAGS.replace_all(fragment, " "))
+    let joined = INLINE_TAGS.replace_all(fragment, "");
+    unescape(&TAGS.replace_all(&joined, " "))
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")

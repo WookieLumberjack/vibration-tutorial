@@ -3,10 +3,22 @@
 // page is marked "served", which shows the links back into the app (a goal's Try it and Practice it).
 // The sections of `index` (search-index.js) holding every word of `query`, best first: each a page's file, its
 // title, the section's id and heading, and a snippet of its text, the words in <mark>, as HTML.
+// A word typed as a Greek letter's name finds the letter (zeta: ζ; omega_n: ωn), and any dash any other
+// (Craig-Bampton: Craig–Bampton) (N-10).
+var GREEK = {alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", zeta: "ζ", eta: "η", theta: "θ",
+             kappa: "κ", lambda: "λ", mu: "μ", nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ",
+             phi: "φ", chi: "χ", psi: "ψ", omega: "ω"};
 function notesSearch(index, query, limit) {
-  function fold(text) { return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function fold(text) {
+    return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2010-\u2015\u2212]/g, "-")
+      .replace(/ϕ/g, "φ").replace(/ϵ/g, "ε").toLowerCase();
+  }
   function escape(text) { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-  var words = fold(query).split(/\s+/).filter(function (w) { return w.length > 0; });
+  function greek(word) {
+    var m = /^([a-z]+)(?:_(.*))?$/.exec(word);
+    return m && GREEK.hasOwnProperty(m[1]) ? GREEK[m[1]] + (m[2] || "") : word;
+  }
+  var words = fold(query).split(/\s+/).filter(function (w) { return w.length > 0; }).map(greek);
   if (!words.length) return [];
   var found = [], phrase = words.join(" ");
   index.forEach(function (page) {
@@ -52,7 +64,8 @@ if (typeof document !== "undefined") (function () {
     theme = theme.toLowerCase();
     document.documentElement.setAttribute("data-theme", theme);
   }
-  // A derivation is folded (#915): opened when a link lands inside it, and while the page prints.
+  // A derivation is folded (#915): opened when a link lands inside it, and while the page prints; so is a
+  // question's answer (N-14), so a printed page says it.
   function reveal() {
     var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))), opened = false;
     for (var e = target; e; e = e.parentElement) if (e.tagName === "DETAILS" && !e.open) e.open = opened = true;
@@ -61,19 +74,24 @@ if (typeof document !== "undefined") (function () {
   window.addEventListener("hashchange", reveal);
   var closed = [];
   window.addEventListener("beforeprint", function () {
-    closed = [].filter.call(document.querySelectorAll("details.derivation"), function (d) { return !d.open; });
+    var folded = document.querySelectorAll("details.derivation, details.quiz-answer");
+    closed = [].filter.call(folded, function (d) { return !d.open; });
     closed.forEach(function (d) { d.open = true; });
   });
   window.addEventListener("afterprint", function () { closed.forEach(function (d) { d.open = false; }); });
 
   // Check yourself (#915): a choice says whether it's right (and if not, why), a number whether it's within its
-  // tolerance; a right answer opens the working.
+  // tolerance; a right answer opens the working. Each says so in words, read out by a screen reader (N-9), not by
+  // its color and mark alone.
   document.addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest(".quiz-choice") : null;
     if (!b || b.disabled) return;
     var quiz = b.closest(".quiz"), right = b.hasAttribute("data-right"), why = b.parentElement.querySelector(".quiz-why");
     b.classList.add(right ? "right" : "wrong");
+    b.setAttribute("aria-label", b.textContent + (right ? ": right" : ": not this one"));
     if (why) why.hidden = false;
+    var said = quiz.querySelector(".quiz-said");
+    if (said) said.textContent = right ? "Right." : "Not this one" + (why ? ": " + why.textContent : ".");
     if (right) {
       quiz.querySelectorAll(".quiz-choice").forEach(function (c) { c.disabled = true; });
       quiz.querySelector(".quiz-answer").open = true;
@@ -162,8 +180,9 @@ if (typeof document !== "undefined") (function () {
   }
 
   // A symbol's popover (#915): its meaning and units from the page's notation rows, and a link to the glossary.
-  // Shown while the pointer is over the symbol or the popover, or by a click (a touch); Escape or a click away
-  // closes it.
+  // Shown while the pointer is over the symbol or the popover, by a click (a touch), or while the symbol has the
+  // keyboard's focus (N-4: Tab reaches each); Escape or a click away closes it. Without the script, its title says
+  // it.
   function symbols() {
     var data = document.getElementById("symbols");
     if (!data) return;
@@ -191,6 +210,9 @@ if (typeof document !== "undefined") (function () {
     function later() { clearTimeout(timer); timer = setTimeout(hide, 250); }
     document.querySelectorAll("abbr.sym").forEach(function (abbr) {
       abbr.removeAttribute("title"); // the popover says it
+      abbr.tabIndex = 0;
+      abbr.addEventListener("focus", function () { clearTimeout(timer); show(abbr); });
+      abbr.addEventListener("blur", function (e) { if (!(tip && tip.contains(e.relatedTarget))) later(); });
       abbr.addEventListener("mouseenter", function () { clearTimeout(timer); show(abbr); });
       abbr.addEventListener("mouseleave", later);
       abbr.addEventListener("click", function (e) { e.stopPropagation(); if (at === abbr) hide(); else show(abbr); });

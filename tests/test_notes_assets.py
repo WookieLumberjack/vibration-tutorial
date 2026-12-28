@@ -143,6 +143,10 @@ def test_the_notes_are_searched_by_their_plain_text():
     both = search("isolation damping")
     assert [f["file"] for f in both] == ["sdof_page.html"], "every word, in one section"
     assert search("zzqx") == [] and search("   ") == []
+    # a Greek letter by its name, a dash by any other (N-10)
+    index[1][2].append(["natural", "ζ and ωn", "The ratio ζ sets the Craig–Bampton reduction’s decay."])
+    assert search("zeta")[0]["id"] == "natural" and search("omega_n")[0]["id"] == "natural"
+    assert search("craig-bampton")[0]["id"] == "natural"
 
 
 def test_the_notes_keys_leave_the_python_apps_out():
