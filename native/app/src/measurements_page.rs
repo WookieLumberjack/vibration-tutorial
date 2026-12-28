@@ -2482,13 +2482,7 @@ impl Default for MeasurementsPage {
 }
 
 impl Page for MeasurementsPage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(trials, tabs, practice, defaults, motion, scrub, reset);
 
     /// Start, or Pause; done, Start runs it again (`_resumed`).
     fn set_running(&mut self, on: bool) {
@@ -2498,10 +2492,6 @@ impl Page for MeasurementsPage {
         self.running = on && self.live.is_some();
         let t = self.run_t();
         self.scrub = (!on && t > 0.0).then_some(t);
-    }
-
-    fn reset(&mut self) {
-        self.reset_run();
     }
 
     fn rotor(&self) -> Option<(&Rotor, f64)> {
@@ -2531,10 +2521,6 @@ impl Page for MeasurementsPage {
         self.run_t() > 0.0
     }
 
-    fn has_defaults(&self) -> bool {
-        true
-    }
-
     fn defaults(&mut self) {
         let tab = self.state.tab;
         let (_, top) = opening_rotor();
@@ -2548,41 +2534,6 @@ impl Page for MeasurementsPage {
 
     fn no_pluck(&self) -> String {
         "Nothing to pluck: Space starts the run.".into()
-    }
-
-    fn scrub(&self) -> Option<f64> {
-        self.scrub
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
-    fn trial_names(&self) -> Vec<String> {
-        self.trials.iter().map(|t| t.name.clone()).collect()
-    }
-
-    fn load_trial(&mut self, i: usize) {
-        let t = self.trials[i].clone();
-        self.apply_trial(&t);
-        self.trial_box.show_note(i);
-    }
-
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
-    }
-
-    fn set_tab(&mut self, i: usize) {
-        self.state.tab = i.min(TABS.len() - 1);
-    }
-
-    fn practice_state(&self) -> Option<&dyn std::any::Any> {
-        Some(&self.state)
     }
 
     /// A practice problem's setup (or Defaults'): its fields, at rest (`load_setup`).

@@ -955,13 +955,7 @@ impl Default for BearingsPage {
 }
 
 impl Page for BearingsPage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(trials, tabs, practice, defaults, motion, scrub, step, pluck);
 
     fn set_running(&mut self, on: bool) {
         if on && self.live.live.tripped {
@@ -983,20 +977,12 @@ impl Page for BearingsPage {
         self.live.t() > 0.0
     }
 
-    fn has_defaults(&self) -> bool {
-        true
-    }
-
     fn defaults(&mut self) {
         let setup = self.opening.clone(); // the tab too, as the Python's load_setup sets it
         self.error = None;
         self.apply(&setup);
         self.running = false;
         self.trial_box.unpick();
-    }
-
-    fn can_pluck(&self) -> bool {
-        true
     }
 
     /// The journal pushed aside by a hand, held while P is down.
@@ -1009,50 +995,11 @@ impl Page for BearingsPage {
         self.let_go();
     }
 
-    fn scrub(&self) -> Option<f64> {
-        self.scrub
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
-    fn trial_names(&self) -> Vec<String> {
-        self.trials.iter().map(|t| t.name.clone()).collect()
-    }
-
-    fn load_trial(&mut self, i: usize) {
-        let t = self.trials[i].clone();
-        self.apply_trial(&t);
-        self.trial_box.show_note(i);
-    }
-
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
-    }
-
-    fn set_tab(&mut self, i: usize) {
-        self.state.tab = i.min(TABS.len() - 1);
-    }
-
-    fn practice_state(&self) -> Option<&dyn std::any::Any> {
-        Some(&self.state)
-    }
-
     fn load_setup(&mut self, setup: &dyn std::any::Any) {
         let t = setup
             .downcast_ref::<BearingsTrial>()
             .expect("the Bearings page's setup is its state");
         self.apply_trial(t);
-    }
-
-    fn step(&mut self, seconds: f64) {
-        self.run_for(seconds);
     }
 
     fn sim_clock(&self) -> Option<(f64, f64)> {
