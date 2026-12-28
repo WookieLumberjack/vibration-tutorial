@@ -5,17 +5,25 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import sys
 from pathlib import Path
 
 from vib_tutorial.course import links, native_data, style
 
 
 def test_the_ports_data_is_current():
-    stale = [
-        name
-        for name, text in native_data.texts().items()
-        if not (native_data.FOLDER / name).is_file() or (native_data.FOLDER / name).read_text(encoding="utf-8") != text
-    ]
+    """Every file as the Python makes it; a figure on Linux only, where they're frozen (another platform's rounding
+    moves a point drawn at a boundary: Windows draws `ring.svg` differently), else only that it's there."""
+
+    def out_of_date(name: str, text: str) -> bool:
+        path = native_data.FOLDER / name
+        if not path.is_file():
+            return True
+        if name.startswith("figures/") and sys.platform != "linux":
+            return False
+        return path.read_text(encoding="utf-8") != text
+
+    stale = [name for name, text in native_data.texts().items() if out_of_date(name, text)]
     assert not stale, f"{stale} out of date: run `uv run python scripts/export_native_data.py`"
 
 
