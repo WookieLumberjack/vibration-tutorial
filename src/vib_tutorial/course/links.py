@@ -51,7 +51,7 @@ def goals(page: str, *items: tuple[str, str, str]) -> str:
 
 def derivation(summary: str, body: str) -> str:
     """A derivation (`<derivation summary="…">`): its summary in bold over it, in a `derivation` div, which the
-    exported notes fold into a `<details>` (`notes_export`)."""
+    exported notes fold into a `<details>` (`native/notes`)."""
     return f'<div class="derivation"><p><b>{summary}</b></p>{body.strip()}</div>'
 
 

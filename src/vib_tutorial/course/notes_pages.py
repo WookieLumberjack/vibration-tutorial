@@ -1,6 +1,6 @@
 """Every page's notes as HTML, gathered from the course's Qt-free modules (#478 item 9; #950 A12).
 
-`page_html(name)` is a page's notes as the export writes them (`notes_export`): its module's `NOTES_HTML`
+`page_html(name)` is a page's notes as the export starts from them (`native/notes`' `load.rs` does the same): its module's `NOTES_HTML`
 (`links.page_module`, the module `links.NOTES_MODULES` names), its headings anchored and its "Next: …" line after
 them; or the glossary's.
 

@@ -1,8 +1,9 @@
 //! The notes' exporter (#950 B2): every page's Theory as static HTML, readable in any browser and served by the
 //! app (`notes_server.rs`), from the theory files (`src/vib_tutorial/theory/`) and `native/data/`.
 //!
-//! A port of the Python's `course/notes_export.py`, whose docstring says what a page holds and why; this crate
-//! writes the same pages. What the Python works out that this doesn't yet (a page's course map, keys and window
+//! It took over from the Python's `course/notes_export.py` (in the git history), writing the same pages: each
+//! page a document of its own, laid out for a browser (`page`), its equations typeset there by KaTeX, its
+//! figures in the stylesheet's colors, its Check yourself asked by `vib-models`' problems (`quiz`). What the Python works out that this doesn't yet (a page's course map, keys and window
 //! table, the glossary) it reads from `notes.json`, and the figures from `figures/`, frozen as the Python draws
 //! them (`course/native_data.py` writes both; `tests/test_native_data.py` keeps them current). The trials' list
 //! it writes from each `<page>.json`'s trials.
@@ -11,8 +12,8 @@
 //! `index.html`, `search-index.js`, `notes.css` and `notes.js`, with the fonts in `<out>/fonts` and KaTeX in
 //! `<out>/katex`. `cargo run -p vib-notes -- <out>` runs it.
 //!
-//! Working on it: `tests/main.rs` exports the notes and checks what they hold; `scripts/compare_notes.py`
-//! compares them with the Python's, page by page, while both exist.
+//! Working on it: `tests/main.rs` exports the notes once and checks what they hold, page by page;
+//! `tests/test_notes_assets.py` checks what it takes from the package (the fonts, the pinned KaTeX, `notes.js`).
 
 pub mod data;
 pub mod html;

@@ -187,15 +187,15 @@ Paths below are under `src/vib_tutorial/`.
   (the leg's ramp, its tracker, the 2X image), its speed and damping searched, its coefficients solved linearly.
 - `course/`: the course's content: its order and links (`links.py`), symbols (`notation.py`), reading
   (`references.py`), color themes (`style.py`) and keys (`links.KEYS`); each page's state, trials, problems and notes
-  (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered and exported (`notes_pages.py`,
-  `notes_export.py`); and what the egui app reads of it (`native_data.py`, written to `native/data/` by
+  (`*_trials.py`) and its notes' figures (`*_figures.py`); the notes gathered (`notes_pages.py`); and what the egui app
+  and the notes' exporter read of it (`native_data.py`, written to `native/data/` by
   `scripts/export_native_data.py`). It imports `core/` and `view_models/`.
 - `view_models/`: what a page shows, worked out from its state without drawing it (its curves, markers, ranges and
   readout texts): the reference the egui pages' views in `native/models` are checked against, and the live runs'
   (`live_*.py`) the same. `tests/test_view_models.py` and each page's own tests check them.
 - The notes are HTML files in `theory/`, read by `course/links.py`'s `load_notes`. Their display equations are
-  written in LaTeX, typeset in the browser by KaTeX (`notes_export`), and by
-  [ziamath](https://github.com/cdelker/ziamath) for the figures (`course/maths.py`); the app's text is set in the
+  written in LaTeX, typeset in the browser by KaTeX (the exported notes, `native/notes`; `course/maths.py` reads each as plain
+  text for its name and the search); the app's text is set in the
   bundled IBM Plex Sans and the math in STIX Two Text (`fonts/`, both under the SIL Open Font License). Each page's
   table of symbols and the glossary come from one list, `course/notation.py`, and its *Further reading* from
   `course/references.py`. The figures are SVG drawn in the theme's colors (`course/figures.py`).
@@ -419,7 +419,7 @@ lives. The app's paths are under `native/app/src/`, the models' under `native/mo
 - **The text and the look:** `vib-models`' `text`, every number printed (`view_models/text.py`'s rules);
   `look.rs`, the fonts and the theme; `rich.rs`, the course's rich text; `present.rs`, F5's folded panes.
 - **The notes:** `theory/<page>.html`, read by `links.load_notes`, exported as static HTML by `vib-notes`
-  (`native/notes`, a port of `course/notes_export.py`), which the app serves to the browser on the loopback address
+  (`native/notes`), which the app serves to the browser on the loopback address
   (`notes_server.rs`), so a goal's *Try it* and *Practice it* come back to the app; unserved, it opens them as files
   (`notes_link.rs`, the URL and the redirect that keeps a section's anchor).
 
@@ -540,8 +540,9 @@ and holds the models' build to a size budget), for a browser front end.
   page's Theory as static HTML, the theory files' tags written out (`load.rs`), each page laid out for a browser
   (`page.rs`: figures, headings and contents, chips, the course down the side, symbols named), the stylesheet with
   every theme's colors (`style.rs`), the search index, and each page's Check yourself asked by `vib-models`'
-  problems (`quiz.rs`, `problems::ask`). It writes what the Python's `course/notes_export.py` wrote, page for page
-  but the quizzes' numbers (`scripts/compare_notes.py --no-quiz` checks); its tests export the whole course.
+  problems (`quiz.rs`, `problems::ask`). It took over from the Python's `course/notes_export.py` (retired; in the git
+  history) writing the same pages but the quizzes' numbers; its tests export the whole course and check them, and
+  `tests/test_notes_assets.py` what it takes from the package (the fonts, the pinned KaTeX, `notes.js`).
 - **The Rust kernels.** `native/kernels/` (`vib-kernels`, plain Rust) is the numerics the models and the Python
   share; `native/src/` (`vib-native`) binds them for Python (`vib_tutorial._native`, built by maturin), and
   `core/native.py` falls back to each kernel's Python reference when the module isn't built (as `VIB_NATIVE=0`

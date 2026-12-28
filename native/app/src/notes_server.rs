@@ -2,7 +2,7 @@
 //!
 //! `NotesServer::start` serves the notes folder on `http://127.0.0.1:<port>/<token>/` from a thread of its own, so
 //! a goal's *Try it* and *Practice it* in the notes (`go?page=<attr>&trial=<n>` or `&problem=<key>`, which
-//! `course/notes_export.py` writes) reach the app: the thread hands each one to the shell as a `Go` (`take`) and
+//! `vib-notes` writes) reach the app: the thread hands each one to the shell as a `Go` (`take`) and
 //! wakes it (the `wake` it was given, which asks egui for a frame), and answers 204, so the browser stays on the
 //! notes. Served over HTTP, the notes keep a link's `#section` (a `file://` URL may lose it on the way to the
 //! browser, `notes_link`), and `notes.js` shows the goals' links only there.

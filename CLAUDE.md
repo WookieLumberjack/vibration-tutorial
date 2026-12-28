@@ -59,7 +59,7 @@ not need it. New pages and features are written in the egui app.
   `tests/test_native_data.py` fails.
 - `src/vib_tutorial/core/`: the reference models, NumPy/SciPy. `course/`: the course's content (`links`,
   `notation`, `abbreviations`, `references`, `style`, every page's `*_trials` and `*_figures`, `figures`, `maths`,
-  `notes_pages`, `notes_export`, `native_data`); it imports `core/`, `view_models/` and `course/` only.
+  `notes_pages`, `native_data`); it imports `core/`, `view_models/` and `course/` only.
   `view_models/`: what a page shows, worked out from its state, one function per panel: the reference for the
   Rust's views. Numbers print through `view_models/text.py`'s rules (`vib-models`' `text` mirrors them).
 - The simulator uses an exact FOH matrix-exponential discretization, in both languages: don't replace it with an
@@ -112,8 +112,6 @@ holds it in full, with the reasons (its file names are the Python app's; the rul
   as static HTML by `native/notes` (`vib-notes`, KaTeX for the equations; #950 B2), which the app serves to the
   browser (`notes_server.rs`). It takes what the Python works out from `native/data/` (`notes.json`, the figures
   frozen in `figures/`): rerun `scripts/export_native_data.py` after changing a notes module's parts or a figure.
-  The Python exporter (`scripts/export_notes.py`) stays until it's retired; `scripts/compare_notes.py` compares the
-  two.
 - Notes link with `page:<attribute>#<anchor>`. The course's order is `links.COURSE` (each page uses only ideas from
   the pages before it): a link to a later page says so in its sentence ("later", "ahead", "next"), and
   `tests/test_links.py` checks it, the anchors, the goals' trials and problems, and that `links.PATHS` hold every

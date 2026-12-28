@@ -1,10 +1,7 @@
 """Test-wide setup, run before any test module imports NumPy."""
 
-import atexit
 import os
 import re
-import shutil
-import tempfile
 
 import pytest
 
@@ -15,16 +12,6 @@ from vib_tutorial import ONE_THREAD
 for name in ONE_THREAD:
     os.environ.setdefault(name, "1")
 
-
-def _temporary(prefix: str) -> str:
-    """A new temporary directory, removed when the process exits (left behind, each run's ~11 MB of typeset
-    equations piled up until they filled a tmpfs /tmp)."""
-    path = tempfile.mkdtemp(prefix=prefix)
-    atexit.register(shutil.rmtree, path, ignore_errors=True)
-    return path
-
-
-os.environ["VIB_CACHE"] = _temporary("vib-cache-")  # typeset equations (maths.cache_dir), not the user's
 
 WARN_SHARE = 0.8  # warn when a worker's peak address space passes this share of `ulimit -v`
 

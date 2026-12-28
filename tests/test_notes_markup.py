@@ -71,12 +71,10 @@ def test_plain_text_reads_an_equation():
     assert maths.plain(r"\sqrt{1 - \zeta^2}") == "√(1 - ζ²)"
 
 
-def test_every_equation_is_known_latex_and_reads_as_text():
+def test_every_equation_reads_as_text():
     all_notes()
     assert maths.EQUATIONS, "the notes have equations"
     for latex in maths.EQUATIONS.values():
-        unknown = re.findall(r"<mi>(\\[A-Za-z]+)</mi>", maths.mathml(latex))
-        assert not unknown, f"{latex}: LaTeX that ziamath doesn't know: {unknown}"
         text = maths.plain(latex)
         assert "\\" not in text and "{" not in text and "}" not in text, f"{latex} reads as {text!r}"
 
@@ -192,26 +190,3 @@ def test_fonts_are_bundled_with_their_licence():
         faces = [n for n in names if n.startswith(family + "-") and n.endswith(".otf")]
         assert len(faces) == 4, faces
         assert os.path.getsize(str(maths.FONTS / f"{family}-Regular.otf")) > 100_000
-
-
-def test_a_typeset_equation_is_kept_and_read_back_in_any_colour(tmp_path, monkeypatch):
-    """`equation_svg` typesets once, keeps it in the cache (`VIB_CACHE`), and reads it back in any color."""
-    from vib_tutorial.course import maths
-
-    monkeypatch.setenv(maths.CACHE_ENV, str(tmp_path))
-    typeset: list[str] = []
-    real = maths._typeset
-
-    def counted(latex: str, px: float) -> str:
-        typeset.append(latex)
-        return real(latex, px)
-
-    monkeypatch.setattr(maths, "_typeset", counted)
-    eq = r"\omega_n = \sqrt{k/m}"
-    red = maths.equation_svg(eq, 13.0, "#ff0000")
-    blue = maths.equation_svg(eq, 13.0, "#0000ff")
-    assert typeset == [eq] and len(list((tmp_path / "equations").glob("*.svg"))) == 1
-    assert 'fill="#ff0000"' in red and 'fill="#0000ff"' in blue and maths.PLACEHOLDER not in red
-    assert red.replace("#ff0000", "#0000ff") == blue
-    maths.equation_svg(eq, 14.0, "#ff0000")  # another size: typeset again
-    assert len(typeset) == 2

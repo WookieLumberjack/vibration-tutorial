@@ -63,7 +63,7 @@ course is for self-study first (with a presenter mode for two peers), so the pro
    - interaction logic (what a live change keeps, how a grip maps to m, k and c, the recorder) is in the view
      model, not in Qt handlers: the widget forwards events and draws;
    - live pages step through `Stepper`, with the step in `vib-kernels` (Rust) where it's hot;
-   - notes need nothing from Qt: they export as static HTML and SVG (`scripts/export_notes.py`).
+   - notes need nothing from Qt: they export as static HTML and SVG (`native/notes`, `vib-notes`).
 
    `tests/test_readiness.py` checks it, a `tests/readiness/<page>.py` a page.
 

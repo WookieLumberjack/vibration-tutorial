@@ -11,7 +11,7 @@ other than Qt (a Rust UI, WebAssembly) could take it over. A page joins with a m
   colors as theme roles' names.
 - **Its notes need no Qt**: `notes_pages.page_html` gathers them in a fresh interpreter without loading Qt (so they
   live in a Qt-free module, not the page's widget's), every ready page's and the glossary's. The static export
-  itself is `test_notes_export`'s.
+  itself is `native/notes`' (its own tests).
 - **Its widgets do no sums** (#574 N6): its `gui/` modules (the page's and those named after it, `rigid_body_view`)
   call nothing in `np.linalg` but `norm`: a solve, an inverse or an eigenproblem belongs in its view model or
   `core/`, where another front end finds it.
