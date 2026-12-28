@@ -20,8 +20,7 @@ use crate::text::{fmt, number};
 pub const TAB_PATH: usize = 0;
 pub const TAB_PRECESSION: usize = 1;
 pub const TAB_POTENTIAL: usize = 2;
-pub const TAB_THEORY: usize = 3;
-pub const TABS: [&str; 4] = ["Path", "Precession", "Potential", "Theory"];
+pub const TABS: [&str; 3] = ["Path", "Precession", "Potential"];
 pub const PLAYBACK: [f64; 7] = [0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0];
 pub const REAL_TIME: usize = 5; // PLAYBACK's 1.0
 pub const DWELL: f64 = 3.0; // s a stretch runs before its precession lands as a point

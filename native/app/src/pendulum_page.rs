@@ -53,7 +53,7 @@ type Curves = (Vec<f64>, Vec<f64>);
 pub(crate) const DATA: &str = include_str!("../../data/pendulum_page.json");
 /// The readout under the plots: two lines at the panel's width.
 const READOUT_PX: f32 = 34.0;
-pub const TABS: [&str; 4] = ["Period", "Phase plane", "Energy", "Theory"];
+pub const TABS: [&str; 3] = ["Period", "Phase plane", "Energy"];
 pub use crate::sdof_page::SPEEDS; // the Python's `live_parts.SPEEDS`, shared
 pub const STRIP_SECONDS: f64 = 20.0; // the swing plot's window: ten swings of the 1 m pendulum
 const PEAK_SECONDS: f64 = 4.0; // the drawing's half or whole plane, and the moment plot's reach, follow this recent
@@ -703,13 +703,7 @@ impl PendulumPage {
             TAB_PERIOD => self.period_tab(ui, paint),
             TAB_PHASE => self.phase_tab(ui, paint),
             TAB_ENERGY => self.energy_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

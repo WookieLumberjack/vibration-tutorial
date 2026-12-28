@@ -80,6 +80,9 @@ fn notes_folder() -> Option<PathBuf> {
     folder.is_dir().then(|| dunce::canonicalize(&folder).unwrap_or(folder))
 }
 
+/// The smallest the window goes (#950 B7, U-5): the course list, a page's side pane and room for its plots.
+const MIN_SIZE: [f32; 2] = [960.0, 600.0];
+
 fn main() -> eframe::Result {
     let began = Instant::now();
     let timing = match timing_args() {
@@ -109,11 +112,29 @@ fn main() -> eframe::Result {
         }
         _ => None,
     };
-    let size = timing.as_ref().map_or([1280.0, 800.0], |t| t.size);
+    // the reader's settings, read before the window opens so it opens where it closed (the timing runs keep none)
+    let settings = (run.is_none() && startup.is_none()).then(Settings::user);
+    let place = settings
+        .as_ref()
+        .and_then(|s| s.saved().window)
+        .filter(|p| p.width >= MIN_SIZE[0] && p.height >= MIN_SIZE[1] && p.width <= 16_384.0 && p.height <= 16_384.0);
+    let size = timing
+        .as_ref()
+        .map(|t| t.size)
+        .or(place.map(|p| [p.width, p.height]))
+        .unwrap_or([1280.0, 800.0]);
+    let mut viewport = eframe::egui::ViewportBuilder::default()
+        .with_title(format!("Vibration tutorial {}", env!("CARGO_PKG_VERSION")))
+        .with_inner_size(size)
+        .with_min_inner_size(MIN_SIZE)
+        .with_icon(std::sync::Arc::new(vib_app::icon::icon()));
+    if let Some(p) = place.filter(|_| timing.is_none())
+        && let (Some(x), Some(y)) = (p.x, p.y)
+    {
+        viewport = viewport.with_position([x, y]);
+    }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title(format!("Vibration tutorial {}", env!("CARGO_PKG_VERSION")))
-            .with_inner_size(size),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(
@@ -123,8 +144,8 @@ fn main() -> eframe::Result {
             look::install_fonts(&cc.egui_ctx);
             let open: vib_app::shell::Opener = Box::new(vib_app::notes_link::open);
             let mut shell = Shell::new(notes_folder(), open);
-            if run.is_none() && startup.is_none() {
-                shell = shell.with_settings(Settings::user()); // the timing runs keep nothing
+            if let Some(settings) = settings {
+                shell = shell.with_settings(settings); // the timing runs keep nothing
                 let ctx = cc.egui_ctx.clone();
                 shell.serve_notes(move || ctx.request_repaint()); // a goal's Try it in the notes comes back here
             }

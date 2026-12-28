@@ -54,7 +54,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/active_control_page.json");
-pub const TABS: [&str; 4] = ["Damping", "Root locus", "Response", "Theory"];
+pub const TABS: [&str; 3] = ["Damping", "Root locus", "Response"];
 pub const CHAIN_NAME: &str = "The chain with its loop: the sensor, the actuator and its push";
 pub const FORCES_NAME: &str = "The forces on the actuator's mass";
 const MAX_DOF: usize = 8;
@@ -73,8 +73,6 @@ const CLEAR_TAPS_TIP: &str = "<p>Forget the taps' points.</p>";
 const CLEAR_DWELLS_TIP: &str = "<p>Forget the measured points.</p>";
 const SWEEP_TIP: &str = "<p>Step the drive's frequency across the modes, dwelling at each until its point lands. \
                          Press again to stop.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-                      bar, or F1.</p>";
 
 /// A handle's limits and feel (`GRIPS`).
 pub fn grip(name: &str) -> Grip {
@@ -1016,9 +1014,7 @@ impl ControlPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.response_tab(ui, paint));
             }
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

@@ -49,7 +49,7 @@ use crate::present;
 use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
-pub const TABS: [&str; 4] = ["PSDs", "Trade-off", "Half car", "Theory"];
+pub const TABS: [&str; 3] = ["PSDs", "Trade-off", "Half car"];
 pub const FORCES_NAME: &str = "The forces on the body";
 pub const DATA: &str = include_str!("../../data/quarter_car_page.json");
 const PLAYED_AFTER: f64 = 3.0; // s of driving after a touch before a prediction is asked
@@ -58,8 +58,6 @@ const TEXT_EVERY: f64 = 0.2; // s between rewrites of the free-body diagram's si
 const BUMP: (f64, f64) = (0.05, 0.5); // m: the button's bump, high and long
 const TRIALS_TIP: &str = "<p>Drives to come back to, started at once. Once you've handled the car, some ask you to \
 predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 
 /// What each grip sets: e times every `per` display units dragged, within its box's range (`GRIPS`).
 pub fn grip(name: &str) -> Option<Grip> {
@@ -615,9 +613,7 @@ impl QuarterCarPage {
                 TAB_PSD => self.psd_tab(ui, paint),
                 TAB_TRADE => self.trade_tab(ui, paint),
                 TAB_HALF => self.half_tab(ui, paint),
-                _ => {
-                    rich::label(ui, THEORY, false);
-                }
+                _ => {}
             });
     }
 

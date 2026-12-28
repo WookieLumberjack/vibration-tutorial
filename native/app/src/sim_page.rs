@@ -52,7 +52,7 @@ use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/sim_page.json");
 
-pub const TABS: [&str; 4] = ["Modal analysis", "Frequency response", "Damping", "Theory"];
+pub const TABS: [&str; 3] = ["Modal analysis", "Frequency response", "Damping"];
 pub const TAB_MODAL: usize = 0;
 pub const TAB_FRF: usize = 1;
 pub const TAB_DAMPING: usize = 2;
@@ -80,8 +80,6 @@ const TRIALS_TIP: &str = "<p>Sets up the chain and the controls to show one idea
 notes (F1) list them all.</p>";
 const OPENING_NOTE: &str = "New here? Press <b>Apply force</b> on the left, or pick one of these. Then read the \
 notes (F1).";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar (F1).</p>";
 
 /// A state from its plain JSON (`plain(SimTrial)`, the export's).
 pub fn trial(v: &Value) -> SimTrial {
@@ -1461,9 +1459,7 @@ impl SimPage {
             }
             TAB_FRF => self.frf_tab(ui, paint),
             TAB_DAMPING => self.damping_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

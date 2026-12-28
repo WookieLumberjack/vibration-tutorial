@@ -47,7 +47,7 @@ use crate::sdof_page::speed_text;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/mounts_page.json");
-pub const TABS: [&str; 4] = ["Frequencies", "Elastic center", "Floor force", "Theory"];
+pub const TABS: [&str; 3] = ["Frequencies", "Elastic center", "Floor force"];
 pub use crate::sdof_page::SPEEDS;
 pub const STRIP_SECONDS: f64 = 6.0; // the time plots' window
 pub const RELEASE: f64 = 0.005; // m: a mode let go with its farthest corner this far from rest
@@ -61,8 +61,6 @@ const READOUT_PX: f32 = 34.0; // the readout under the plots: two lines
 
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the box, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `MountsTrial`).
 pub fn trial(v: &Value) -> MountsTrial {
@@ -948,9 +946,7 @@ impl MountsPage {
             TAB_FREQUENCIES => self.frequencies_tab(ui, paint),
             TAB_CENTRE => self.centre_tab(ui, paint),
             TAB_FORCE => self.force_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

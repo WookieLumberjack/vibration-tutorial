@@ -55,7 +55,7 @@ const PLUCK_M: f64 = 0.02;
 const PLUCK_RAD: f64 = 10.0 * std::f64::consts::PI / 180.0;
 
 pub(crate) const DATA: &str = include_str!("../../data/deriving_page.json");
-pub const TABS: [&str; 4] = ["Equations", "Two ways", "Energy", "Theory"];
+pub const TABS: [&str; 3] = ["Equations", "Two ways", "Energy"];
 pub use crate::sdof_page::SPEEDS; // the Python's `live_parts.SPEEDS`, shared
 pub const STRIP_SECONDS: f64 = 10.0; // the time plot's window
 const STEP: f64 = 0.1; // s: a test's step's slice (the page's `STEP`)
@@ -972,13 +972,7 @@ impl DerivingPage {
             TAB_EQUATIONS => self.equations_tab(ui),
             TAB_TWO_WAYS => self.two_ways_tab(ui, paint),
             TAB_ENERGY => self.energy_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

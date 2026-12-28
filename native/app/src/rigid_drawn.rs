@@ -573,7 +573,7 @@ impl BodyView {
         }
         for (name, _) in self.grip_spots() {
             let at = self.press_point(rect, name);
-            painter.circle(at, GRIP_PX, paint.background, look::stroke(2.0, paint.strong));
+            crate::grip::ring(&painter, at, GRIP_PX, paint.background, paint.strong);
         }
         painter.circle_filled(screen.at(&[0.0; 3]), 2.5, paint.grey);
         if body.point > 0.0 {

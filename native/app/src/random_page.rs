@@ -48,7 +48,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/random_page.json");
-pub const TABS: [&str; 4] = ["PSD", "Statistics", "Miles", "Theory"];
+pub const TABS: [&str; 3] = ["PSD", "Statistics", "Miles"];
 const STEP: f64 = 10.0; // s: a test's step's slice (the Python page's `step`)
 const PLAYED_AFTER: f64 = 5.0; // s: a random run needs longer than a swing to show what changed
 const MAX_DOF: usize = 8;
@@ -60,8 +60,6 @@ const SPEED_TIP: &str = "<p>Simulated seconds per second. A lightly damped mode 
 speed it up to watch the estimates settle.</p>";
 const TRIALS_TIP: &str = "<p>Setups to come back to, each started as a long-shaken chain would be. Once you've \
 handled the chain, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 
 /// What a control belongs to: the chain's element, the input's kind, the rest of the input or the response or the
 /// analyzer (each changes the run), or the view alone.
@@ -682,9 +680,7 @@ impl RandomPage {
                     .show(ui, |ui| self.statistics_tab(ui, paint));
             }
             TAB_MILES => self.miles_tab(ui),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

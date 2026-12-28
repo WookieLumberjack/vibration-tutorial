@@ -600,7 +600,7 @@ impl ChainView {
         if let Some(g) = self.grips {
             let px = f64::from(to((1.0, 0.0)).x - to((0.0, 0.0)).x);
             for (_, _, at) in &self.spots {
-                painter.circle(to(*at), (GRIP_R * px) as f32, g.fill, look::stroke(2.0, g.edge));
+                crate::grip::ring(&painter, to(*at), (GRIP_R * px) as f32, g.fill, g.edge);
             }
         }
         let (f, target) = (state.force, state.target);

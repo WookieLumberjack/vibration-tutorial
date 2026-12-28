@@ -44,12 +44,11 @@ use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/coupling_page.json");
 
-pub const TABS: [&str; 5] = [
+pub const TABS: [&str; 4] = [
     "Veering & splitting",
     "Mode shapes",
     "Drive-point FRF",
     "Matrices (step by step)",
-    "Theory",
 ];
 pub const MAX_DOF: usize = 8;
 pub const SECONDS_PER_CYCLE: f64 = 2.0; // a mode shape's swing (`mode_swing.SECONDS_PER_CYCLE`)
@@ -57,8 +56,6 @@ const SCHEMATIC_PX: f32 = 250.0;
 const SHAPE_PX: f32 = 220.0; // each shape's plot, at least
 const GAP: f64 = 0.6; // the schematic's extra room before B, for its own ground
 const MASS_WIDTH: f64 = 0.4; // `animation.MASS_WIDTH`
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar (F1).</p>";
 const EDIT_NOTE: &str = "Masses, springs and dampers are edited on the Simulation page.";
 const A_MASS_NAMES: [&str; 2] = ["Modal mass at the interface", "Effective mass (base)"]; // `A_MASS_NAMES`, capitalized
 const SCHEMATIC_NAME: &str = "The two subsystems and their coupling";
@@ -493,9 +490,7 @@ impl CouplingPage {
                         }
                     });
             }
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

@@ -44,7 +44,7 @@ use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/frf_page.json");
 
-pub const TABS: [&str; 4] = ["Selected", "Antiresonances", "Forces", "Theory"];
+pub const TABS: [&str; 3] = ["Selected", "Antiresonances", "Forces"];
 pub const TAB_SELECTED: usize = 0;
 pub const TAB_ANTIRESONANCES: usize = 1;
 pub const TAB_FORCES: usize = 2;
@@ -52,8 +52,6 @@ pub const MAX_DOF: usize = 8;
 pub const BUILD_S: f64 = 0.9; // each step of the build-up
 const PLOTS_PX: f32 = 480.0; // the Antiresonances tab's two plots together, at least
 const FORCE_PLOT_PX: f32 = 190.0;
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar (F1).</p>";
 const IO_NOTE: &str = "Click a plot to select it. Ctrl+click more plots in the same row, or tick more forces, to apply \
 several forces at once: x<sub>j</sub> = Σ<sub>k</sub> H<sub>jk</sub>F<sub>k</sub>, the sum along the row.";
 const EDIT_NOTE: &str = "Masses, springs and dampers are edited on the Simulation page.";
@@ -636,9 +634,7 @@ impl FrfPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.forces_tab(ui, paint));
             }
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

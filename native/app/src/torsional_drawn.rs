@@ -155,6 +155,11 @@ impl TrainDrawn {
         });
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, NAME));
         let m = self.mapping(rect);
+        let on = response.hover_pos().is_some_and(|p| {
+            let at = m.from(p);
+            self.hit(at.0, at.1).is_some_and(|e| e.is_multiple_of(2)) // a disk, which a drag turns
+        });
+        crate::grip::body(&response, on);
         let mut did = Vec::new();
         // what's under the press, as Qt takes it there (egui starts a drag a few pixels on)
         let pressed_at = ui

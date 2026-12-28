@@ -46,8 +46,9 @@ course is for self-study first (with a presenter mode for two peers), so the pro
 5. **It builds on the last page's system,** and says so on the page in one line: what it builds on and what it's
    needed for. A new system arrives only as an application.
 
-6. **One goal.** About 8 controls in view, at most 3 tabs plus Theory, 5–8 trials. These are targets, not caps: a
-   page over them says why (the Single oscillator took in Damping models whole, so it has 16 trials).
+6. **One goal.** About 8 controls in view, at most 3 tabs (the notes open in the browser, not in a tab), 5–8
+   trials. These are targets, not caps: a page over them says why (the Single oscillator took in Damping models
+   whole, so it has 16 trials).
 
 7. **The view-model template.** State, trials and problems in a Qt-free module; one pure function per panel;
    controls bound declaratively (`bindings.py`), so Defaults round-trips by construction. A page that follows the

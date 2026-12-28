@@ -54,7 +54,7 @@ use crate::trials::{Ask, Run, TrialBox};
 const PLUCK_M: f64 = 0.005;
 
 pub(crate) const DATA: &str = include_str!("../../data/isolation_page.json");
-pub const TABS: [&str; 4] = ["Transmissibility", "Floor force", "Design chart", "Theory"];
+pub const TABS: [&str; 3] = ["Transmissibility", "Floor force", "Design chart"];
 pub use crate::sdof_page::SPEEDS;
 pub const STRIP_SECONDS: f64 = 8.0; // the time plots' window
 const PEAK_SECONDS: f64 = 3.0; // the drawing's scale fits the largest swing this recent
@@ -945,13 +945,7 @@ impl IsolationPage {
             TAB_T => self.t_tab(ui, paint),
             TAB_FORCE => self.force_tab(ui, paint),
             TAB_CHART => self.chart_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

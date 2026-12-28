@@ -60,7 +60,7 @@ use crate::rich;
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/rotor_measurements_page.json");
-pub const TABS: [&str; 4] = ["Bode & polar", "Fit", "MAC", "Theory"];
+pub const TABS: [&str; 3] = ["Bode & polar", "Fit", "MAC"];
 pub const END_NAME: &str = "The bearing end on";
 const WAVE_SECONDS: f64 = 0.5;
 const SCRUB_SPAN: f64 = WAVE_SECONDS;
@@ -77,8 +77,6 @@ const KEPT_STYLES: [LineStyle; 3] = [
     LineStyle::Dashed { length: 10.0 },
     LineStyle::Dashed { length: 3.0 },
 ]; // a kept MAC's, by layout
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-                      bar, or F1.</p>";
 const SPEED_TIP: &str = "<p>How fast the run plays against real time.</p>";
 const NO_RUN: &str = "No run: the rotor can't be measured here.";
 
@@ -1315,7 +1313,7 @@ impl MeasurementsPage {
             }
         });
         ui.separator();
-        if self.live.is_none() && self.state.tab != trials::TAB_THEORY {
+        if self.live.is_none() {
             rich::label(ui, NO_RUN, true);
             return;
         }
@@ -1335,9 +1333,7 @@ impl MeasurementsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.mac_tab(ui, paint));
             }
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

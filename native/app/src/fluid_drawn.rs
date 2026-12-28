@@ -709,7 +709,7 @@ impl FluidView {
             }
         }
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), px(GRIP_R), paint.background, look::stroke(2.0, paint.strong));
+            crate::grip::ring(&painter, to(spot), px(GRIP_R), paint.background, paint.strong);
         }
         line(&[(0.0, SCALE_Y), (SWING, SCALE_Y)], look::stroke(2.0, paint.grey));
         let body = format!("= {}", length(SWING / self.gain));

@@ -48,7 +48,7 @@ use crate::sdof_page::{SPEEDS, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/frame_page.json");
-pub const TABS: [&str; 4] = ["Assembly", "Response", "Formulations", "Theory"];
+pub const TABS: [&str; 3] = ["Assembly", "Response", "Formulations"];
 const STEP: f64 = 1.0 / 60.0; // s of the page's run: a test's step's slice
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const SPEED: usize = 3; // 1×
@@ -1995,13 +1995,7 @@ impl FramePage {
             TAB_ASSEMBLY => self.assembly(ui, paint),
             TAB_RESPONSE => self.response(ui, paint),
             TAB_FORMULATIONS => self.formulations(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

@@ -48,7 +48,7 @@ use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/state_page.json");
 
-pub const TABS: [&str; 3] = ["Matrices", "Sizes", "Theory"];
+pub const TABS: [&str; 2] = ["Matrices", "Sizes"];
 pub const STRIP_SECONDS: f64 = 8.0; // the coordinates' and the Sizes tab's window
 const TRAIL_SECONDS: f64 = 2.0; // the planes' paths
 const STEP: f64 = 0.2; // s: a test's step's slice
@@ -89,8 +89,6 @@ mode alone would trace: a line when the shape is real, an ellipse when it's comp
 masses there from rest, and let go to pluck them.</p>";
 const TRIALS_TIP: &str = "<p>Setups to come back to, each showing one idea from the notes. Once you've handled \
 the masses, some ask you to predict what you'll see first.</p>";
-const THEORY: &str = "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run \
-bar, or F1.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `StateTrial`).
 pub fn trial(v: &Value) -> StateTrial {
@@ -899,9 +897,7 @@ impl StatePage {
                     .show(ui, |ui| self.matrices_tab(ui, paint));
             }
             TAB_SIZES => self.sizes_tab(ui, paint),
-            _ => {
-                rich::label(ui, THEORY, false);
-            }
+            _ => {}
         }
     }
 

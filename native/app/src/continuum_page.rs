@@ -42,7 +42,7 @@ use crate::sdof_page::{SPEEDS, speed_text};
 use crate::trials::{Ask, Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/continuum_page.json");
-pub const TABS: [&str; 4] = ["Dispersion", "Mesh error", "Modes per hertz", "Theory"];
+pub const TABS: [&str; 3] = ["Dispersion", "Mesh error", "Modes per hertz"];
 const STEP: f64 = 1.0 / 60.0; // s of the page's run: a test's step's slice (the Python's ContinuumPage.STEP)
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const SPEED: usize = 3; // 1×
@@ -1317,13 +1317,7 @@ impl ContinuumPage {
             TAB_DISPERSION => self.dispersion(ui, paint),
             TAB_ERRORS => self.errors(ui, paint),
             TAB_DENSITY => self.density(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

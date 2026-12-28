@@ -46,7 +46,7 @@ use crate::trials::{Ask, Run, TrialBox};
 pub(crate) const DATA: &str = include_str!("../../data/rotor_page.json");
 /// The rotors the page offers, in its order (`jeffcott_trials.PRESETS`).
 pub const PRESETS: [&str; 5] = [CLASSIC, OFF_CENTER, ANISOTROPIC, OVERHUNG, LONG];
-pub const TABS: [&str; 4] = ["Response", "Campbell", "Balancing", "Theory"];
+pub const TABS: [&str; 3] = ["Response", "Campbell", "Balancing"];
 pub const PROBES: [&str; 2] = ["x", "y"];
 pub const PLANES: [usize; 2] = [1, 2];
 pub const TRIAL_PLANES: [&str; 2] = ["Plane 1, near A", "Plane 2, near B"];
@@ -55,7 +55,7 @@ const STEP: f64 = 0.02; // s: a test's step's slice
 const TEXT_EVERY: f64 = 0.1; // s between rewrites of the readout, the Bode plot's points and the free body's sizes
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const SPEED_RANGE: (f64, f64) = (0.0, 20000.0);
-const PRESET_WIDTH: f32 = 130.0; // px: the preset's box, as narrow as the Python's
+const PRESET_WIDTH: f32 = 130.0; // px: the preset's box at its narrowest (it takes the room beside its label)
 const NOT_STEADY: &str = "Not yet: hold a steady speed for 10 revolutions, then read it.";
 const CORRECTED: &str = "The correction is on: read it again.";
 
@@ -403,13 +403,14 @@ impl JeffcottPage {
         egui::Grid::new("rotor").num_columns(2).show(ui, |ui| {
             let l = ui.label("Rotor:");
             let before = self.state.preset.clone();
-            // as wide as the Python's box, the name cut short there
+            // the room beside its label, a long name cut short there (its full name in the list)
             let r = ui
                 .scope(|ui| {
-                    ui.set_max_width(PRESET_WIDTH);
+                    let width = (ui.available_width() - 4.0).max(PRESET_WIDTH); // the room there (#950 B7, U-6)
+                    ui.set_max_width(width);
                     egui::ComboBox::from_id_salt("preset")
                         .selected_text(self.state.preset.as_str())
-                        .width(PRESET_WIDTH)
+                        .width(width)
                         .truncate()
                         .show_ui(ui, |ui| {
                             for p in PRESETS {
@@ -651,13 +652,7 @@ impl JeffcottPage {
             TAB_RESPONSE => self.response_tab(ui, paint),
             TAB_CAMPBELL => self.campbell_tab(ui, paint),
             TAB_BALANCING => self.balancing_tab(ui),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 

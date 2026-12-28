@@ -439,7 +439,7 @@ impl DiscBlockView {
         }
         let g = (GRIP_R * px) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), g, paint.background, look::stroke(2.0, paint.strong));
+            crate::grip::ring(&painter, to(spot), g, paint.background, paint.strong);
         }
         values(
             &painter,
@@ -685,7 +685,7 @@ impl DoublePendulumView {
         );
         let g = (0.03 * reach * px) as f32;
         for (_, spot) in self.grip_spots() {
-            painter.circle(to(spot), g, paint.background, look::stroke(2.0, paint.strong));
+            crate::grip::ring(&painter, to(spot), g, paint.background, paint.strong);
         }
         values(
             &painter,

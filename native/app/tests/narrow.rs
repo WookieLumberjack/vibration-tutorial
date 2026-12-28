@@ -4,7 +4,7 @@
 
 use eframe::egui;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use vib_app::look;
 use vib_app::shell::Shell;
 
@@ -66,4 +66,51 @@ fn the_run_bars_note_keeps_to_one_line_at_1280_px() {
         note.center().y,
         bar.center().y
     );
+}
+
+#[test]
+fn every_page_and_tab_fits_1280_by_800_with_the_course_list_open() {
+    // #950 B7 (U-3): the window as it opens (the course list shown), every page and tab: no named control reaches
+    // past the window's right edge, where it can't be seen or reached
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(|cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(None, Box::new(|_| {}))
+    });
+    h.run_steps(3);
+    assert!(h.state().list_shown(), "the course list is open as the window opens");
+    let mut over = Vec::new();
+    let mut seen = 0;
+    let mut unnamed = Vec::new();
+    for info in h.state().order().to_vec() {
+        h.state_mut().show(&info.attr);
+        let tabs = h.state_mut().page_mut().tab_names().len().max(1);
+        for tab in 0..tabs {
+            h.state_mut().page_mut().set_tab(tab);
+            h.run_steps(3);
+            // and every plot or drawing (an image to a screen reader) named (U-4)
+            for node in h.query_all(egui_kittest::kittest::by().role(egui::accesskit::Role::Image)) {
+                let label = node.accesskit_node().label().unwrap_or_default();
+                if label.trim().is_empty() {
+                    unnamed.push(format!("{} tab {tab}", info.attr));
+                }
+            }
+            for node in h.query_all(egui_kittest::kittest::by().predicate(|n| n.label().is_some())) {
+                let n = node.accesskit_node();
+                let Some(r) = n.bounding_box() else { continue };
+                seen += 1;
+                if r.x1 - r.x0 > 0.0 && r.x1 > 1280.5 {
+                    over.push(format!(
+                        "{} tab {tab}: {:?} at {:.0}",
+                        info.attr,
+                        n.label().unwrap_or_default(),
+                        r.x1
+                    ));
+                }
+            }
+        }
+    }
+    assert!(seen > 5000, "only {seen} named controls seen");
+    unnamed.dedup();
+    assert!(unnamed.is_empty(), "plots or drawings with no name: {unnamed:?}");
+    assert!(over.is_empty(), "{} past the edge:\n{}", over.len(), over.join("\n"));
 }

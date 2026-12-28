@@ -46,7 +46,7 @@ use crate::trials::{Ask, Run, TrialBox};
 pub(crate) const DATA: &str = include_str!("../../data/bearings_page.json");
 /// The rotors the page offers, in its order (`bearings_trials.PRESETS`).
 pub const PRESETS: [&str; 2] = [JOURNAL, MAGNETIC];
-pub const TABS: [&str; 3] = ["Fluid film", "Magnetic", "Theory"];
+pub const TABS: [&str; 2] = ["Fluid film", "Magnetic"];
 pub const STRIP_SECONDS: f64 = 5.0;
 const STEP: f64 = 0.02; // s: a test's step's slice
 const TEXT_EVERY: f64 = 0.1; // s between rewrites of the readout, the coefficients and the free body's sizes
@@ -379,10 +379,11 @@ impl BearingsPage {
             let before = self.state.preset.clone();
             let r = ui
                 .scope(|ui| {
-                    ui.set_max_width(PRESET_WIDTH);
+                    let width = (ui.available_width() - 4.0).max(PRESET_WIDTH); // the room there (#950 B7, U-6)
+                    ui.set_max_width(width);
                     egui::ComboBox::from_id_salt("preset")
                         .selected_text(self.state.preset.as_str())
-                        .width(PRESET_WIDTH)
+                        .width(width)
                         .truncate()
                         .show_ui(ui, |ui| {
                             for p in PRESETS {
@@ -642,6 +643,13 @@ impl BearingsPage {
         painter.line_segment([to_screen(b.x, b.y), tip_end], Stroke::new(2.0, mass));
         painter.circle_filled(to_screen(b.x, b.y), 3.5, mass);
         self.here = (b.x, b.y);
+        let on = response.hover_pos().is_some_and(|p| {
+            let (x, y) = from_screen(p);
+            (x - self.here.0).hypot(y - self.here.1) <= JOURNAL_R
+        });
+        if on || self.grip.is_some() {
+            crate::grip::body(&response, on);
+        }
 
         let mut did = Vec::new();
         if response.drag_started()
@@ -728,13 +736,7 @@ impl BearingsPage {
         match self.state.tab {
             TAB_FILM => self.film_tab(ui, paint),
             TAB_MAGNET => self.magnet_tab(ui, paint),
-            _ => {
-                rich::label(
-                    ui,
-                    "<p>The notes, with their equations and figures, open in the browser: <b>Notes</b> in the run bar, or F1.</p>",
-                    false,
-                );
-            }
+            _ => {}
         }
     }
 
