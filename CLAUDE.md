@@ -38,8 +38,10 @@ not need it. New pages and features are written in the egui app.
   SciPy is the reference. `LINUX_ONLY` masks the cases another platform's rounding moves.
 - New code gets Rust unit tests.
 - When a model changes on purpose, that page's Python unit tests move to Rust in the same PR, and its fixture is
-  rewritten from Rust and the diff reviewed (`VIB_WRITE_GOLDEN=1 uv run pytest tests/test_golden.py` while the Python
-  writes it). Moving the rest in batches is an option for later.
+  rewritten from Rust and the diff reviewed: `VIB_BLESS=1 cargo test -p vib-models <page>` writes the Rust's values
+  where they moved (its tests compare through `helpers::fixture` and `near`), marks the fixture the Rust's (which
+  `test_golden.py` then skips), and `scripts/golden_diff.py` lists what changed. A fixture records the machine that
+  wrote it (`"written"`). Moving the rest in batches is an option for later.
 - The Python app's GUI tests weren't ported; the content tests (notes, numbers, problems, links) move with the content.
 
 ## Architecture

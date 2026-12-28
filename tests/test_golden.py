@@ -11,23 +11,35 @@ import os
 import sys
 
 import pytest
-from golden import FIXTURES, FLOORS, GOLDEN, LINUX_ONLY, LOOSE, RTOL, compare
+from golden import FIXTURES, FLOORS, GOLDEN, LINUX_ONLY, LOOSE, RTOL, compare, machine, rust_owned
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))
 def test_the_python_still_matches_its_golden_fixture(name):
     if name in LINUX_ONLY and not sys.platform.startswith("linux") and os.environ.get("VIB_WRITE_GOLDEN") != "1":
         pytest.skip(f"compared on Linux only: {LINUX_ONLY[name]}")
-    built = FIXTURES[name]()
     path = GOLDEN / f"{name}.json"
+    if path.exists() and rust_owned(json.loads(path.read_text(encoding="utf-8"))):
+        pytest.skip("blessed by the Rust: its model moved on purpose, and the Rust owns the fixture")
+    built = FIXTURES[name]()
     if os.environ.get("VIB_WRITE_GOLDEN") == "1":
         GOLDEN.mkdir(exist_ok=True)
-        path.write_text(json.dumps(built, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        written = {"written": machine(), **built} if isinstance(built, dict) else built
+        path.write_text(json.dumps(written, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8")
     kept = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(kept, dict):
+        kept.pop("written", None)
     differences = compare(
         json.loads(json.dumps(built, allow_nan=False)), kept, floors=FLOORS.get(name), rtol=LOOSE.get(name, RTOL)
     )
     assert not differences, "\n".join(differences[:20])
+
+
+def test_a_fixture_says_who_wrote_it_and_a_blessed_one_is_the_rusts():
+    m = machine()
+    assert m["by"] == "python" and m["os"] in ("linux", "macos", "windows") and m["arch"]
+    assert rust_owned({"written": {"by": "rust"}, "cases": {}})
+    assert not rust_owned({"written": m}) and not rust_owned({"cases": {}}) and not rust_owned([1])
 
 
 def test_compare_holds_to_the_tolerances():

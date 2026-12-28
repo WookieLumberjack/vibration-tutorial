@@ -92,7 +92,12 @@ frequency is simple: in a repeated one any basis of the pair is as right. `ARBIT
 compared at all, and why (the whirl cases start at 100 rpm for the same reason).
 
 Regenerate after a change that moves the numbers on purpose: `VIB_WRITE_GOLDEN=1 uv run pytest
-tests/test_golden.py`, and say why in the commit.
+tests/test_golden.py`, and say why in the commit. Each fixture written records the machine that wrote it
+(`"written"`: by, os, arch, cpu; `machine()`), which `compare` leaves out.
+
+A fixture the Rust has blessed (#950 B4, decision 5: `VIB_BLESS=1 cargo test -p vib-models <page>` after its model
+changed on purpose; `"written"` by "rust") is the Rust's: the Python neither compares nor rewrites it
+(`rust_owned`), since its model no longer matches, and that page's Python unit tests move to Rust with it.
 """
 
 from __future__ import annotations
@@ -101,6 +106,7 @@ import cmath
 import dataclasses
 import importlib.util
 import math
+import sys
 import types
 from dataclasses import asdict, replace
 from enum import Enum
@@ -114,6 +120,33 @@ from vib_tutorial.core.damping_models import Matched
 from vib_tutorial.core.plain import to_plain
 
 GOLDEN = Path(__file__).parent / "golden"
+
+
+def machine() -> dict[str, str]:
+    """The machine writing a fixture, for its `"written"`: the floating point it holds depends on it."""
+    import platform
+
+    cpu = platform.processor()
+    try:
+        cpu = next(
+            line.split(":", 1)[1].strip()
+            for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
+            if line.startswith("model name")
+        )
+    except (OSError, StopIteration):
+        pass
+    arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(platform.machine().lower(), platform.machine().lower())
+    os_name = {"darwin": "macos", "win32": "windows"}.get(
+        sys.platform, "linux" if sys.platform.startswith("linux") else sys.platform
+    )
+    return {"arch": arch, "by": "python", "cpu": cpu, "os": os_name}
+
+
+def rust_owned(kept: dict) -> bool:
+    """Whether a fixture is the Rust's: blessed by `vib-models`' tests (the module)."""
+    return isinstance(kept, dict) and isinstance(kept.get("written"), dict) and kept["written"].get("by") == "rust"
+
+
 EVERY = 10  # a record keeps every 10th row: the fixtures stay small, and a port that drifts still shows
 SDOF_TRIALS = (  # one trial of each law and drive beside the opening state's viscous ring-down
     "Overdamped: two real poles",

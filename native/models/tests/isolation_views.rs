@@ -3,7 +3,7 @@
 //! from made-up points and turns; and live runs as the page makes them, the dwells landed on the Transmissibility
 //! tab and the turns built on the Floor force tab.
 
-use crate::helpers::{close, flat_nan, golden, number};
+use crate::helpers::{fixture, flat_nan, near, near_nan, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::isolation::{Isolator, Mount};
@@ -70,8 +70,8 @@ fn state(v: &Value) -> IsolationTrial {
 }
 
 fn curve(found: &Curve, want: &Value, what: &str) {
-    close(&format!("{what} x"), &found.x, &flat_nan(&want["x"]), RTOL);
-    close(&format!("{what} y"), &found.y, &flat_nan(&want["y"]), RTOL);
+    near_nan(&format!("{what} x"), &found.x, &want["x"], RTOL);
+    near_nan(&format!("{what} y"), &found.y, &want["y"], RTOL);
 }
 
 fn same_t(found: &TView, want: &Value, what: &str) {
@@ -84,12 +84,7 @@ fn same_t(found: &TView, want: &Value, what: &str) {
     for (c, w) in found.family.iter().zip(family) {
         curve(c, w, &format!("{what}: family"));
     }
-    close(
-        &format!("{what}: speed"),
-        &[found.speed],
-        &[number(&want["speed"])],
-        RTOL,
-    );
+    near(&format!("{what}: speed"), &[found.speed], &want["speed"], RTOL);
     text(&found.note, &want["note"], &format!("{what}: note"));
 }
 
@@ -97,10 +92,10 @@ fn same_force(found: &ForceView, want: &Value, what: &str) {
     curve(&found.built, &want["built"], &format!("{what}: built"));
     curve(&found.rigid, &want["rigid"], &format!("{what}: rigid"));
     curve(&found.theory, &want["theory"], &format!("{what}: theory"));
-    close(
+    near_nan(
         &format!("{what}: range"),
         &[found.rpm_range.0, found.rpm_range.1],
-        &flat_nan(&want["rpm_range"]),
+        &want["rpm_range"],
         RTOL,
     );
     text(&found.title, &want["title"], &format!("{what}: title"));
@@ -117,10 +112,10 @@ fn same_chart(found: &Chart, want: &Value, what: &str) {
         curve(c, w, &format!("{what}: level"));
     }
     curve(&found.now, &want["now"], &format!("{what}: now"));
-    close(
+    near_nan(
         &format!("{what}: range"),
         &[found.rpm_range.0, found.rpm_range.1],
-        &flat_nan(&want["rpm_range"]),
+        &want["rpm_range"],
         RTOL,
     );
     text(&found.note, &want["note"], &format!("{what}: note"));
@@ -128,7 +123,7 @@ fn same_chart(found: &Chart, want: &Value, what: &str) {
 
 #[test]
 fn each_trials_isolator_is_the_pythons() {
-    let f = golden("isolation_views.json");
+    let f = fixture("isolation_views.json");
     for t in f["trials"].as_array().unwrap() {
         let s = state(&t["setup"]);
         let (found, want) = (s.isolator(), isolator(&t["isolator"]));
@@ -142,7 +137,7 @@ fn each_trials_isolator_is_the_pythons() {
 
 #[test]
 fn each_states_views_are_the_pythons() {
-    let f = golden("isolation_views.json");
+    let f = fixture("isolation_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if name.starts_with("live: ") {
@@ -184,12 +179,7 @@ fn each_states_views_are_the_pythons() {
             );
         }
         same_chart(&chart(&iso), &out["chart"], &format!("{name}: chart"));
-        close(
-            &format!("{name}: sweep"),
-            &sweep_speeds(&s),
-            &flat_nan(&out["sweep_speeds"]),
-            RTOL,
-        );
+        near_nan(&format!("{name}: sweep"), &sweep_speeds(&s), &out["sweep_speeds"], RTOL);
         for (k, (ps, theory)) in [(&points[..], false), (&points[..], true), (&[][..], false)]
             .into_iter()
             .enumerate()
@@ -220,7 +210,7 @@ fn each_states_views_are_the_pythons() {
 
 #[test]
 fn the_live_views_are_the_pythons() {
-    let f = golden("isolation_views.json");
+    let f = fixture("isolation_views.json");
     let mut seen = 0;
     for (name, case) in f["cases"].as_object().unwrap() {
         if !name.starts_with("live: ") {
@@ -241,7 +231,7 @@ fn the_live_views_are_the_pythons() {
                 }
                 let want = checkpoints.next().unwrap();
                 let what = format!("{name} at {}", live.t);
-                close(&format!("{what}: t"), &[live.t], &[number(&want["t"])], RTOL);
+                near(&format!("{what}: t"), &[live.t], &want["t"], RTOL);
                 assert_eq!(
                     recorder.points.len() as u64,
                     want["landed"].as_u64().unwrap(),

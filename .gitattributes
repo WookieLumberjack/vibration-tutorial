@@ -1,4 +1,4 @@
 tests/golden/*.json -diff linguist-generated=true
 # KaTeX as npm ships it, byte for byte: the notes load it under its sha384 (SRI), which a Windows checkout's CRLF
-# line endings would break (tests/test_notes_export.py::test_the_katex_copy_is_the_pinned_build).
+# line endings would break (tests/test_notes_assets.py::test_the_katex_copy_is_the_pinned_build).
 src/vib_tutorial/katex/** -text
