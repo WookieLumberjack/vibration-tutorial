@@ -140,7 +140,10 @@ pub fn export(course: &Course, out: &Path, theme: &str, pages: Option<&[&str]>) 
     copy_tree(&package.join("webfonts"), &out.join("fonts"), &["README.md"])?;
     copy_tree(&package.join("katex"), &out.join("katex"), &[])?;
     fs::write(out.join("notes.css"), style::stylesheet(course, theme))?;
-    fs::copy(package.join("notes_static").join("notes.js"), out.join("notes.js"))?;
+    fs::write(
+        out.join("notes.js"),
+        data::read(&package.join("notes_static").join("notes.js")),
+    )?;
     let names: Vec<&str> = match pages {
         Some(p) => p.to_vec(),
         None => std::iter::once(GLOSSARY).chain(course.order()).collect(),

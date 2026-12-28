@@ -51,6 +51,9 @@ pub fn page_html(course: &Course, name: &str) -> String {
             trials_html(course.trials.get(name).map_or(&[][..], |t| t)),
         );
     }
+    if course.sources.theory(&notes.file).contains("<!--KEYS-->") {
+        parts.insert("keys".into(), keys_html(course, cfg!(target_os = "macos")));
+    }
     let problems = course.problems.get(name).map_or(&[][..], |p| p);
     let html = anchored(&load(course, &notes.file, name, problems, &parts));
     if name == GLOSSARY {
@@ -240,6 +243,25 @@ pub fn trials_html(trials: &[Trial]) -> String {
         })
         .collect();
     format!("<ol>{items}</ol>")
+}
+
+/// The app's keys as a table, as a Mac writes them when `mac` (⌘ for Ctrl, ⌥ for Alt: `links.keys_html`).
+pub fn keys_html(course: &Course, mac: bool) -> String {
+    let rows: String = course
+        .keys
+        .keys
+        .iter()
+        .map(|k| {
+            let mut keys = k.keys.clone();
+            if mac {
+                for m in course.keys.mac.iter().rev() {
+                    keys = keys.replace(&m.pc, &m.mac); // the whole Alt pair first: its ⌘ is no Ctrl+
+                }
+            }
+            format!("<tr><td><b>{keys}</b></td><td>{}</td></tr>", k.what)
+        })
+        .collect();
+    format!("<table cellspacing=\"0\" cellpadding=\"3\">{rows}</table>")
 }
 
 /// `html` with an anchor on every `<h3>` that lacks one (section-1, section-2, …).

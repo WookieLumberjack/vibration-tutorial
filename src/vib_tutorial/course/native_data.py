@@ -892,6 +892,8 @@ PORTED = {
 
 
 NOTES_PARTS = ("trials", "presets")  # the part a page's notes list its Things to try in, which the Rust writes
+# Parts the Rust writes itself: the keys, from `keys.json`, as the platform it runs on writes them (⌘ on a Mac).
+RUST_PARTS = ("keys",)
 
 
 def notes() -> dict[str, Any]:
@@ -913,7 +915,7 @@ def notes() -> dict[str, Any]:
         pages[attr] = {
             "file": name.group(1),
             "trials": trials[0] if trials else None,
-            "parts": {k: v for k, v in sorted(parts.items()) if k not in trials},
+            "parts": {k: v for k, v in sorted(parts.items()) if k not in trials and k not in RUST_PARTS},
         }
     pages["glossary"] = {
         "file": "glossary",

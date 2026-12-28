@@ -40,14 +40,18 @@ impl Sources {
 
     pub fn figure(&self, name: &str) -> Option<String> {
         let path = self.data.join("figures").join(format!("{name}.svg"));
-        fs::read_to_string(path)
-            .ok()
-            .map(|s| s.trim_end_matches('\n').to_string())
+        path.is_file().then(|| read(&path).trim_end().to_string())
     }
 }
 
+/// A text file, its line endings `\n` whatever the checkout wrote (as Python reads text).
 pub fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()))
+    let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
+    if text.contains('\r') {
+        text.replace("\r\n", "\n")
+    } else {
+        text
+    }
 }
 
 fn json<T: for<'de> Deserialize<'de>>(path: &Path) -> T {
@@ -120,6 +124,25 @@ pub struct Trial {
 pub struct Problem {
     pub key: String,
     pub title: String,
+}
+
+/// The app's keys and how a Mac writes them (`keys.json`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Key {
+    pub keys: String,
+    pub what: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct MacKey {
+    pub pc: String,
+    pub mac: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Keys {
+    pub keys: Vec<Key>,
+    pub mac: Vec<MacKey>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -196,6 +219,7 @@ pub struct Course {
     pub by_key: HashMap<String, Symbol>,
     pub references: HashMap<String, Reference>,
     pub themes: Vec<Theme>,
+    pub keys: Keys,
     pub trials: HashMap<String, Vec<Trial>>,
     pub problems: HashMap<String, Vec<Problem>>,
 }
@@ -205,6 +229,7 @@ impl Course {
         let course: CourseJson = json(&sources.data.join("course.json"));
         let notes: NotesJson = json(&sources.data.join("notes.json"));
         let themes: ThemesJson = json(&sources.data.join("themes.json"));
+        let keys: Keys = json(&sources.data.join("keys.json"));
         let mut trials = HashMap::new();
         let mut problems = HashMap::new();
         for page in course.groups.iter().flat_map(|g| &g.pages) {
@@ -227,6 +252,7 @@ impl Course {
             by_key,
             references,
             themes: themes.themes,
+            keys,
             trials,
             problems,
         }

@@ -67,7 +67,7 @@ def test_the_notes_data_holds_every_page_and_figure():
     assert notes["pages"]["sdof_page"] == {
         "file": "sdof",
         "trials": "trials",
-        "parts": {k: notes["pages"]["sdof_page"]["parts"][k] for k in ("course", "keys", "paths")},
+        "parts": {k: notes["pages"]["sdof_page"]["parts"][k] for k in ("course", "paths")},  # the keys the Rust's
     }
     assert notes["pages"]["duffing_page"]["trials"] == "presets"
     shown = {

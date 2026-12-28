@@ -115,6 +115,20 @@ fn the_glossary_index_and_search_are_written() {
 }
 
 #[test]
+fn the_keys_are_as_the_platform_writes_them() {
+    let course = Course::load(Sources::repo());
+    let pc = vib_notes::load::keys_html(&course, false);
+    let mac = vib_notes::load::keys_html(&course, true);
+    assert!(pc.contains("<b>Ctrl+R</b>") && !pc.contains('⌘'));
+    assert!(mac.contains("<b>⌘R</b>") && mac.contains("⌥PgDown"), "{mac}");
+    let html = page("sdof_page.html");
+    assert!(
+        html.contains(if cfg!(target_os = "macos") { &mac } else { &pc }),
+        "the page's keys, this platform's"
+    );
+}
+
+#[test]
 fn a_page_reads_as_sections_for_the_search() {
     let rows = sections(&page("sdof_page.html"));
     assert!(
@@ -127,4 +141,11 @@ fn a_page_reads_as_sections_for_the_search() {
             "plain text: {text}"
         );
     }
+}
+
+#[test]
+fn a_windows_checkouts_line_endings_read_as_python_reads_them() {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("crlf.html");
+    std::fs::write(&path, "<p>one</p>\r\n<p>two</p>\r\n").unwrap();
+    assert_eq!(vib_notes::data::read(&path), "<p>one</p>\n<p>two</p>\n");
 }
