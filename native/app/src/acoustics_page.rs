@@ -23,7 +23,6 @@
 //! tabs, the trials and predictions after play, Reset and Defaults, a practice setup).
 
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Pos2, Stroke};
@@ -47,6 +46,7 @@ use vib_models::text::number;
 use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_columns;
+use crate::jobs::Worker;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{dashed, dots, line, named, still};
@@ -148,8 +148,8 @@ fn value_of<'a>(s: &'a mut AcousticsState, field: &str) -> &'a mut f64 {
     }
 }
 
-/// A landed point's sound worked out: which request it answers, its frequency, the field.
-type Sliced = (u64, f64, Vec<Vec<c64>>);
+/// A landed point's sound worked out: its frequency, the field.
+type Sliced = (f64, Vec<Vec<c64>>);
 
 /// The tab shown, as last worked out.
 enum TabView {
@@ -173,9 +173,7 @@ pub struct AcousticsPage {
     pub envelope: Envelope,
     /// The last landed point's sound, and its frequency.
     pub field: Option<(Vec<Vec<c64>>, f64)>,
-    asked: u64, // the newest request for a landed point's sound: an older answer is dropped
-    tx: Sender<Sliced>,
-    rx: Receiver<Sliced>,
+    sound: Worker<Sliced>, // a landed point's sound, worked out off the frame: an older answer is dropped
     arrows: ArrowScale,
     labels: Vec<String>, // the free-body diagram's sizes as last written
     labels_at: f64,
@@ -210,7 +208,6 @@ impl AcousticsPage {
             })
             .unwrap_or_default();
         let opening = AcousticsState::default();
-        let (tx, rx) = channel();
         let mut page = Self {
             live: trials::live(&opening),
             state: opening.clone(),
@@ -225,9 +222,7 @@ impl AcousticsPage {
             was_landed: false,
             envelope: Envelope::default(),
             field: None,
-            asked: 0,
-            tx,
-            rx,
+            sound: Worker::new(),
             arrows: ArrowScale::new(1.0),
             labels: Vec::new(),
             labels_at: f64::NEG_INFINITY,
@@ -270,7 +265,7 @@ impl AcousticsPage {
     fn restarted(&mut self) {
         self.page_t = 0.0;
         self.field = None;
-        self.asked += 1;
+        self.sound.cancel();
         self.was_landed = false;
         self.envelope.clear();
         self.arrows = ArrowScale::new(1.0);
@@ -378,13 +373,12 @@ impl AcousticsPage {
             self.was_landed = true;
             self.tab_view = None;
             let (job, f) = (self.live.slice_job(None), self.live.landed_hz);
-            self.asked += 1;
             if now {
+                self.sound.cancel();
                 self.field = Some((job(), f));
             } else {
-                let (tx, id) = (self.tx.clone(), self.asked);
-                std::thread::spawn(move || {
-                    let _ = tx.send((id, f, job())); // the page may be gone
+                self.sound.ask(move |tell| {
+                    tell.say((f, job()));
                 });
             }
             if let Some(sw) = self.sweep.as_mut() {
@@ -399,10 +393,8 @@ impl AcousticsPage {
 
     /// The worker's answers in: the newest request's sound kept.
     fn collect(&mut self) {
-        while let Ok((id, f, field)) = self.rx.try_recv() {
-            if id == self.asked {
-                self.field = Some((field, f));
-            }
+        if let Some((f, field)) = self.sound.heard().pop() {
+            self.field = Some((field, f));
         }
     }
 

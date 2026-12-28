@@ -20,7 +20,6 @@
 //! backbone, a pump's point and a chart click, the grips, the predictions after play, Defaults, a practice setup).
 
 use std::collections::HashMap;
-use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Stroke};
@@ -43,6 +42,7 @@ use vib_models::text::{fmt, fmt_with, number};
 use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::{BodyView, Did, Paint, free_body};
+use crate::jobs::Worker;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, dots, line, pieces, still};
@@ -140,7 +140,7 @@ pub struct DuffingPage {
     pub scrub: Option<f64>,
     pub chart: Option<Chart>, // Floquet's chart, for the damping ratio `chart_zeta` once it's in
     chart_zeta: Option<f64>,
-    chart_job: Option<Receiver<Chart>>,
+    chart_job: Worker<Chart>,
 }
 
 impl DuffingPage {
@@ -188,7 +188,7 @@ impl DuffingPage {
             scrub: None,
             chart: None,
             chart_zeta: None,
-            chart_job: None,
+            chart_job: Worker::new(),
         };
         page.push_params();
         page.push_excitation();
@@ -542,24 +542,20 @@ impl DuffingPage {
         self.chart_zeta = Some(zeta);
         if now {
             self.chart = Some(view::chart(zeta));
-            self.chart_job = None;
+            self.chart_job.cancel();
         } else {
-            let (tx, rx) = channel();
-            std::thread::spawn(move || {
-                let _ = tx.send(view::chart(zeta)); // the page may have moved on: nothing to tell
+            self.chart_job.ask(move |tell| {
+                tell.say(view::chart(zeta));
             });
-            self.chart_job = Some(rx);
         }
     }
 
     /// The worker's chart in, if it's for the damping now.
     fn collect_chart(&mut self) {
-        let Some(rx) = &self.chart_job else { return };
-        if let Ok(c) = rx.try_recv() {
-            self.chart_job = None;
-            if Some(c.zeta) == self.chart_zeta {
-                self.chart = Some(c);
-            }
+        if let Some(c) = self.chart_job.heard().pop()
+            && Some(c.zeta) == self.chart_zeta
+        {
+            self.chart = Some(c);
         }
     }
 
@@ -1019,7 +1015,7 @@ impl DuffingPage {
 
     fn chart_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         self.collect_chart();
-        if self.chart_job.is_some() {
+        if self.chart_job.busy() {
             ui.ctx().request_repaint(); // the worker's chart comes in on a later frame
         }
         let cv = self.chart_view();
