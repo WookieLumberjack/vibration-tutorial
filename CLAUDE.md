@@ -24,11 +24,12 @@ not need it. New pages and features are written in the egui app.
   three platforms (`release.yml`): run the whole suite before pushing, and check the exit code, not just the
   summary. `-n0` debugs a test in one process. pytest-timeout fails a test past 300 s; a slower one takes
   `@pytest.mark.timeout(...)`. A core test over 10 s is marked `slow`.
-- Style: `cargo fmt` and `cargo clippy -- -D warnings` in `native/`; `uv run ruff check` and `uv run ruff format`
-  over the whole repo (the *Lint* workflow checks all four). The ignored ruff rules are deliberate (capital
-  matrices, Unicode maths): keep to them rather than adding `noqa`s. `uv run mypy` checks the whole package and is
-  clean: keep it so. `.pre-commit-config.yaml` runs ruff, mypy and vulture (dead code: delete what nothing calls,
-  or keep it in `vulture_whitelist.txt` under its reason).
+- Style: `cargo fmt` and `cargo clippy -- -D warnings` in `native/`; `uv run ruff check` and `uv run ruff format` over
+  the whole repo (the *Lint* workflow checks all four, and `cargo deny check` the dependencies, `native/deny.toml`). The
+  Rust is `rust-toolchain.toml`'s version everywhere; cargo runs `--locked` in CI. The ignored ruff rules are deliberate
+  (capital matrices, Unicode maths): keep to them rather than adding `noqa`s. `uv run mypy` checks the whole package and
+  is clean: keep it so. `.pre-commit-config.yaml` runs ruff, mypy, rustfmt, clippy and vulture (dead code: delete what
+  nothing calls, or keep it in `vulture_whitelist.txt` under its reason).
 - Typing (Python): an attribute worked out later is `X | None`, and the code that uses it asserts it's set and why,
   or a getter makes it. A dataclass field `__post_init__` fills in is typed as what it becomes.
 

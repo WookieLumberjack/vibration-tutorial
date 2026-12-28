@@ -1,6 +1,7 @@
 # Style checks on every push and pull request: ruff (lint and format) and mypy on the Python, rustfmt
-# and clippy on the Rust kernels, models and egui app (and their tests and examples). Quick, and separate from the
-# tests (tests.yml, where the Rust crates' tests and the wasm size budget run) and the release builds.
+# and clippy on the Rust kernels, models and egui app (and their tests and examples), and cargo-deny on the Rust's
+# dependencies. Quick, and separate from the tests (tests.yml, where the Rust crates' tests and the wasm size budget
+# run) and the release builds.
 name: Lint
 
 on:
@@ -42,9 +43,7 @@ jobs:
 
       # The runners come with rustup.
       - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
-          rustup default stable
+        run: rustup toolchain install  # rust-toolchain.toml's, with rustfmt and clippy
 
       # The dependencies' builds kept between runs; saved from main only, so pull requests read main's.
       - uses: Swatinem/rust-cache@v2.9.3
@@ -56,4 +55,16 @@ jobs:
         run: cargo fmt --all --check
 
       - name: clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # The dependencies (#950 B5, T-8): no crate with a security advisory or yanked, every one from crates.io, every
+  # license one the app can ship (native/deny.toml says which, and why an advisory is ignored).
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: native/Cargo.toml
+          arguments: --workspace
+          command: check

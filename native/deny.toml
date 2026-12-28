@@ -1,0 +1,48 @@
+# cargo-deny's checks of the workspace's dependencies (#950 B5, T-8), run by the Lint workflow: no crate with a
+# security advisory or yanked, every crate from crates.io, and every license one the project can ship (its own is
+# MIT; the app bundles them). `cargo deny check` runs them here.
+
+[graph]
+all-features = false
+
+[advisories]
+# a RustSec advisory or a yanked crate fails; an unmaintained crate deep in the tree (egui's, winit's) is reported
+unmaintained = "workspace"
+yanked = "deny"
+ignore = [
+    # zbus < 6.9: a malformed D-Bus message stops it reading. Only accesskit's AT-SPI bridge uses it (egui's screen
+    # reader support on Linux), as a client of the accessibility bus: at worst a local process cuts the app off from
+    # the screen reader. accesskit_unix needs zbus 5; drop this once egui's accesskit takes zbus 6.9.
+    { id = "RUSTSEC-2026-0724", reason = "no zbus 6 in accesskit yet; a client of the a11y bus only" },
+]
+
+[licenses]
+confidence-threshold = 0.9
+# permissive licenses, and the fonts' (egui's default fonts: OFL-1.1 and the Ubuntu Font Licence); a crate offering
+# GPL or LGPL as one choice of several (self_cell, r-efi) is taken under another
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unlicense",
+    "0BSD",
+    "CC0-1.0",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+]
+
+[bans]
+multiple-versions = "allow"  # the GUI stack pulls several versions of a few crates; not ours to unify
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
