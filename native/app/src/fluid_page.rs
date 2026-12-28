@@ -1017,6 +1017,6 @@ impl Page for FluidPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

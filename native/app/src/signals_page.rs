@@ -899,6 +899,6 @@ impl Page for SignalsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint, theme));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

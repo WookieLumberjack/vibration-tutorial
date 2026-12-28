@@ -667,7 +667,11 @@ impl SdofPage {
         let placing = self.trial_box.placing.and_then(|_| self.placement_span());
         let guessed = self.trial_box.guessed;
         let lin = (false, false);
-        let h = ((ui.available_height() - 140.0) * 0.62).clamp(110.0, 220.0);
+        // the two plots share the height left over the readout, the strip two thirds (#950, after B7: no cap, so a
+        // tall window's height goes to them)
+        let rest = present::rest(ui, present::READOUT_PX, 180.0) - ui.spacing().item_spacing.y;
+        let h = (rest * 2.0 / 3.0).max(110.0);
+        let force_h = (rest - h).max(70.0);
         let mut plot = still(ui, "strip", h, "Time (s)", "Displacement x (m)");
         if let Some(span) = placing {
             plot = plot.with(|p| p.include_y(span.0).include_y(span.1));
@@ -721,7 +725,7 @@ impl SdofPage {
         }
         let _ = r;
         let force = Curve::new(t, fs);
-        let response = still(ui, "force", (h * 0.5).max(70.0), "Time (s)", "Drive f (N)").show(ui, |p| {
+        let response = still(ui, "force", force_h, "Time (s)", "Drive f (N)").show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             p.line(line("f", &force, paint("force"), 1.5, lin));
             if let Some(s) = scrub_at {
@@ -1299,6 +1303,6 @@ impl Page for SdofPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

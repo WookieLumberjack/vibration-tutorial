@@ -817,7 +817,9 @@ impl ModalTestPage {
         if again {
             self.measure_again();
         }
-        self.strips(ui, parts, paint, scrubbed);
+        // the force and the response share the height left, 2 : 3 (#950, after B7)
+        let rest = present::rest(ui, present::READOUT_PX, 250.0) - ui.spacing().item_spacing.y;
+        self.strips(ui, rest / 5.0, paint, scrubbed);
         rich::label(ui, &view::readout(&self.live), false);
     }
 
@@ -1448,6 +1450,6 @@ impl Page for ModalTestPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

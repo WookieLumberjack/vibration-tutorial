@@ -1961,7 +1961,11 @@ impl FramePage {
 
     fn center(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         self.tools(ui);
-        let height = (ui.available_height() - 250.0).clamp(220.0, 620.0);
+        // the canvas takes what the rows under it leave (their height last frame; #950, after B7: no cap)
+        let below_id = ui.scope_id().with("under the canvas");
+        let below = ui.data(|d| d.get_temp::<f32>(below_id)).unwrap_or(250.0);
+        let height = present::rest(ui, below, 220.0);
+        let top = ui.cursor().top();
         let text = self.canvas(ui, height, paint);
         ui.horizontal_wrapped(|ui| {
             ui.label("Speed:");
@@ -1980,6 +1984,8 @@ impl FramePage {
         rich::label(ui, &text, false);
         self.modes_table(ui);
         rich::painted(ui, &view::summary(&self.worked), false, paint);
+        let below = ui.cursor().top() - top - height;
+        ui.data_mut(|d| d.insert_temp(below_id, below));
     }
 
     // ------------------------------------------------------------- the right: the tabs
@@ -2503,6 +2509,6 @@ impl Page for FramePage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

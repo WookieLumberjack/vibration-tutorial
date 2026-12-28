@@ -582,7 +582,7 @@ impl AcousticsPage {
             rich::tip(speed, SPEED_TIP);
             ui.label(format!("t = {} s", number(self.live.t, 4)));
         });
-        self.trace(ui, (2.0 * parts).clamp(110.0, 220.0), paint);
+        self.trace(ui, present::rest(ui, present::READOUT_PX, 110.0), paint); // the height left (#950, after B7)
         rich::label(ui, &view::readout(&self.live), false);
     }
 
@@ -1132,6 +1132,6 @@ impl Page for AcousticsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

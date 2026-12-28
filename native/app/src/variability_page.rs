@@ -572,7 +572,9 @@ impl VariabilityPage {
             self.labels_at = t;
         }
         let forces_tip = self.tip("forces_plot");
-        let height = (2.0 * parts).clamp(150.0, 260.0);
+        // the motion and the blades share the height left, half each (#950, after B7)
+        let rest = present::rest(ui, present::READOUT_PX, 270.0) - ui.spacing().item_spacing.y;
+        let height = 0.5 * rest;
         let labels = self.labels.clone();
         crate::drawn::beside(
             ui,
@@ -590,7 +592,7 @@ impl VariabilityPage {
             },
         );
         let bv = view::blades_view(&self.live);
-        self.blades(ui, (2.0 * parts).clamp(120.0, 220.0), &bv, paint);
+        self.blades(ui, rest - height, &bv, paint);
         rich::label(ui, &view::readout(&self.live, &bv), false);
     }
 
@@ -1121,6 +1123,6 @@ impl Page for VariabilityPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

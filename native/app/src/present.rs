@@ -13,7 +13,11 @@
 //! read the level the shell set this frame (`set_level`, kept in egui's memory, so a page needs no argument for
 //! it) and skip the pane it folds.
 //!
-//! Working on it: `tests/shell.rs` checks F5's levels, *Show panes*, and that every page folds its panes.
+//! A page's center goes through `center`, which measures the height it leaves empty: its last plots take what's left
+//! (`rest`), so a tall window has none to spare. A right pane may be dragged to `RIGHT_SHARE` of a wide window.
+//!
+//! Working on it: `tests/shell.rs` checks F5's levels, *Show panes*, and that every page folds its panes;
+//! `tests/fill.rs` that every page's center fills a tall window and fits 1280 × 800.
 
 use eframe::egui::{self, Id, InnerResponse, Ui};
 
@@ -49,10 +53,15 @@ enum Side {
     Right,
 }
 
+/// The share of the window a right pane may be dragged to, where that's wider than the page's own limit (#950, after
+/// B7: on a wide screen a page's 640–720 px held the tabs narrow); at 1280 px the page's limit is the wider.
+pub const RIGHT_SHARE: f32 = 0.45;
+
 /// A page's side pane: egui's `Panel`, folded away at the levels that fold its side.
 pub struct Pane {
     panel: egui::Panel,
     side: Side,
+    range: Option<egui::Rangef>,
 }
 
 /// The page's left pane (its controls), folded from level 1.
@@ -60,6 +69,7 @@ pub fn left(id: &str) -> Pane {
     Pane {
         panel: egui::Panel::left(id.to_owned()),
         side: Side::Left,
+        range: None,
     }
 }
 
@@ -68,6 +78,7 @@ pub fn right(id: &str) -> Pane {
     Pane {
         panel: egui::Panel::right(id.to_owned()),
         side: Side::Right,
+        range: None,
     }
 }
 
@@ -82,9 +93,20 @@ impl Pane {
         self
     }
 
+    /// The widths it may be dragged to; a right pane's widest is at least `RIGHT_SHARE` of the window.
     pub fn size_range(mut self, range: impl Into<egui::Rangef>) -> Self {
+        let range = range.into();
         self.panel = self.panel.size_range(range);
+        self.range = Some(range);
         self
+    }
+
+    /// The widest a pane on `side` may be dragged to in a window `window` px wide, its page's limit `max`.
+    fn widest_at(side: Side, max: f32, window: f32) -> f32 {
+        match side {
+            Side::Left => max,
+            Side::Right => max.max(RIGHT_SHARE * window),
+        }
     }
 
     /// Whether the pane shows at `level`.
@@ -101,8 +123,38 @@ impl Pane {
             ui.skip_ahead_auto_ids(1); // the widgets after it keep their ids, folded or not
             return None;
         }
-        Some(self.panel.show(ui, add_contents))
+        let mut panel = self.panel;
+        if let Some(range) = self.range {
+            let widest = Self::widest_at(self.side, range.max, ui.ctx().content_rect().width());
+            panel = panel.size_range(range.min..=widest);
+        }
+        Some(panel.show(ui, add_contents))
     }
+}
+
+/// The room a readout's two lines take under a page's plots.
+pub const READOUT_PX: f32 = 40.0;
+
+/// The height left for the plots that end a page's center, with `below` px kept for what follows them (a readout's
+/// lines) and the spacing before it, never under `min` (#950, after B7: the last plots take a tall window's height).
+pub fn rest(ui: &Ui, below: f32, min: f32) -> f32 {
+    (ui.available_height() - below - ui.spacing().item_spacing.y).max(min)
+}
+
+/// A page's center: egui's `CentralPanel`, its contents measured (`measured`).
+pub fn center<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    egui::CentralPanel::default().show(ui, |ui| measured(ui, add_contents))
+}
+
+/// `add_contents`, the height it left empty under it recorded for the tests (`shown`, as "center gap"): a page's
+/// plots take the height that's left, so a tall window has none to spare (#950, after B7).
+pub fn measured<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let bottom = ui.max_rect().bottom();
+    let r = add_contents(ui);
+    // the cursor, where the next widget would go: a panel's own rect is all of it, used or not
+    let end = ui.cursor().top() - ui.spacing().item_spacing.y;
+    crate::shown::record("center gap", &format!("{:.0}", bottom - end));
+    r
 }
 
 #[cfg(test)]
@@ -115,5 +167,12 @@ mod tests {
         let (l, r) = (left("l"), right("r"));
         assert_eq!([0, 1, 2].map(|n| l.shown_at(n)), [true, false, false]);
         assert_eq!([0, 1, 2].map(|n| r.shown_at(n)), [true, true, false]);
+    }
+
+    #[test]
+    fn a_right_pane_may_take_a_share_of_a_wide_window() {
+        assert_eq!(Pane::widest_at(Side::Right, 640.0, 1280.0), 640.0); // the page's own limit
+        assert_eq!(Pane::widest_at(Side::Right, 640.0, 2560.0), RIGHT_SHARE * 2560.0);
+        assert_eq!(Pane::widest_at(Side::Left, 380.0, 2560.0), 380.0);
     }
 }

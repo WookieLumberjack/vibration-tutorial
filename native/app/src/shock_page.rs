@@ -574,8 +574,10 @@ impl ShockPage {
             };
             ui.label(clock);
         });
-        self.trace(ui, (2.0 * parts).clamp(110.0, 220.0), j, paint, scrubbed);
-        self.dots(ui, (2.0 * parts).clamp(150.0, 260.0), j, paint);
+        // the trace and the dots share the height left, half each (#950, after B7)
+        let rest = present::rest(ui, present::READOUT_PX, 260.0) - ui.spacing().item_spacing.y;
+        self.trace(ui, 0.5 * rest, j, paint, scrubbed);
+        self.dots(ui, 0.5 * rest, j, paint);
         rich::label(ui, &view::readout(&self.live, j), false);
     }
 
@@ -1075,6 +1077,6 @@ impl Page for ShockPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

@@ -956,7 +956,7 @@ impl MeasurementsPage {
         if reset {
             self.reset_run();
         }
-        self.waves(ui, (ui.available_height() - 60.0).clamp(110.0, 260.0), paint, scrubbed);
+        self.waves(ui, present::rest(ui, present::READOUT_PX, 110.0), paint, scrubbed); // the height left (#950, after B7)
         let text = self
             .live
             .as_ref()
@@ -2541,6 +2541,6 @@ impl Page for MeasurementsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

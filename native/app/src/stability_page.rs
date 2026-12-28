@@ -463,7 +463,7 @@ impl StabilityPage {
         let lin = (false, false);
         let x = Curve::new(sv.t.clone(), sv.x);
         let y = Curve::new(sv.t, sv.y);
-        let h = (ui.available_height() - 40.0).clamp(110.0, 320.0);
+        let h = present::rest(ui, present::READOUT_PX, 110.0); // the height left (#950, after B7)
         let scrub_at = scrubbed.or(self.scrub);
         let response = still(ui, "whirl", h, "Time (s)", "Disk's whirl (µm)")
             .legend()
@@ -873,6 +873,6 @@ impl Page for StabilityPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

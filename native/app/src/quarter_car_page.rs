@@ -544,7 +544,7 @@ impl QuarterCarPage {
             };
             ui.label(clock);
         });
-        self.trace(ui, (3.0 * parts).clamp(130.0, 300.0), paint, scrubbed);
+        self.trace(ui, present::rest(ui, present::READOUT_PX, 130.0), paint, scrubbed); // the height left (#950, after B7)
         rich::label(ui, &view::readout(&self.live), false);
     }
 
@@ -893,6 +893,6 @@ impl Page for QuarterCarPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

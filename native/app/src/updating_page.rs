@@ -779,7 +779,13 @@ impl UpdatingPage {
         if again {
             self.measure_again();
         }
-        self.trace(ui, 2.0 * parts, element, paint, scrubbed);
+        self.trace(
+            ui,
+            present::rest(ui, present::READOUT_PX, 120.0),
+            element,
+            paint,
+            scrubbed,
+        ); // the height left (#950, after B7)
         rich::label(ui, &view::readout(&self.live), false);
     }
 
@@ -1208,6 +1214,6 @@ impl Page for UpdatingPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

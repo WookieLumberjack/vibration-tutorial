@@ -1039,7 +1039,7 @@ impl Page for CmsPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.tabs(ui, &paint)); // running, the shell repaints
+        present::center(ui, |ui| self.tabs(ui, &paint)); // running, the shell repaints
     }
 }
 

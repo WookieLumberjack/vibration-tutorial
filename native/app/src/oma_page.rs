@@ -898,7 +898,7 @@ impl OmaPage {
         if fit {
             self.fit_now();
         }
-        self.strip(ui, 3.0 * parts, paint, scrubbed);
+        self.strip(ui, present::rest(ui, present::READOUT_PX, 150.0), paint, scrubbed); // the height left (#950, after B7)
         rich::label(ui, &view::readout(&mut self.live), false);
     }
 
@@ -1332,6 +1332,6 @@ impl Page for OmaPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

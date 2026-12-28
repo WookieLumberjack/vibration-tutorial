@@ -854,7 +854,7 @@ impl ControlPage {
             self.labels_at = t;
         }
         let forces_tip = self.tip("forces_plot");
-        let height = (4.0 * parts).clamp(200.0, 420.0);
+        let height = present::rest(ui, present::READOUT_PX, 200.0); // the height left (#950, after B7)
         let labels = self.labels.clone();
         crate::drawn::beside(
             ui,
@@ -1330,6 +1330,6 @@ impl Page for ControlPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }

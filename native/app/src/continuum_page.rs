@@ -835,6 +835,8 @@ impl ContinuumPage {
         } else {
             self.body_ui(ui, height, paint);
         }
+        // the strip takes what the capped body leaves, over the speed row and the readout (#950, after B7)
+        let strip_h = present::rest(ui, 80.0, strip_h);
         self.strip(ui, strip_h, paint);
         ui.horizontal_wrapped(|ui| {
             ui.label("Speed:");
@@ -1686,6 +1688,6 @@ impl Page for ContinuumPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.center(ui, &paint));
+        present::center(ui, |ui| self.center(ui, &paint));
     }
 }
