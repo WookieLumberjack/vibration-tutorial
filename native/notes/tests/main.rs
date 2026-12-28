@@ -149,3 +149,346 @@ fn a_windows_checkouts_line_endings_read_as_python_reads_them() {
     std::fs::write(&path, "<p>one</p>\r\n<p>two</p>\r\n").unwrap();
     assert_eq!(vib_notes::data::read(&path), "<p>one</p>\n<p>two</p>\n");
 }
+
+fn between<'a>(text: &'a str, start: &str, end: &str) -> &'a str {
+    let from = text.split_once(start).unwrap_or_else(|| panic!("no {start}")).1;
+    from.split_once(end).map_or(from, |(t, _)| t)
+}
+
+fn ids(text: &str) -> std::collections::HashSet<String> {
+    regex::Regex::new(r#" id="([^"]+)""#)
+        .unwrap()
+        .captures_iter(text)
+        .map(|c| c[1].to_string())
+        .collect()
+}
+
+#[test]
+fn every_link_lands_on_an_id_and_every_figure_is_named() {
+    let course = Course::load(Sources::repo());
+    let mut names: Vec<String> = course.order().iter().map(|a| format!("{a}.html")).collect();
+    names.extend(["glossary.html".to_string(), "index.html".to_string()]);
+    let texts: Vec<(String, String)> = names.iter().map(|n| (n.clone(), page(n))).collect();
+    let by_name: std::collections::HashMap<&str, std::collections::HashSet<String>> =
+        texts.iter().map(|(n, t)| (n.as_str(), ids(t))).collect();
+    let out = regex::Regex::new(r#"href="([a-z_]+\.html)#([^"]+)""#).unwrap();
+    let own = regex::Regex::new(r##"href="#([^"]+)""##).unwrap();
+    let named = regex::Regex::new(r#"<figure class="fig"><svg role="img" aria-label="[^"]+""#).unwrap();
+    for (name, text) in &texts {
+        assert_eq!(text.matches("<h1>").count(), 1, "{name}");
+        assert!(!text.contains("<a name="), "{name}: every anchor an id");
+        assert!(
+            text.contains("<a class=\"skip\" href=\"#content\">") && text.contains("<main id=\"content\""),
+            "{name}"
+        );
+        let figures = named.find_iter(text).count();
+        assert!(
+            figures == text.matches("<figure").count() && figures == text.matches("<svg role=").count(),
+            "{name}: every figure named"
+        );
+        assert!(
+            !text.contains("<span class=\"fig\">") && !text.contains("<td align=\"center\"><figure"),
+            "{name}"
+        );
+        for c in out.captures_iter(text) {
+            assert!(
+                by_name[&c[1]].contains(&c[2]),
+                "{name} links to {}#{}, which has no such id",
+                &c[1],
+                &c[2]
+            );
+        }
+        for c in own.captures_iter(text) {
+            assert!(
+                by_name[name.as_str()].contains(&c[1]),
+                "{name} links to its own #{}, which has no such id",
+                &c[1]
+            );
+        }
+    }
+    let index = page("index.html");
+    assert!(
+        course
+            .order()
+            .iter()
+            .all(|p| index.contains(&format!("href=\"{p}.html\"")))
+    );
+    assert!(!index.contains("class=\"course\""), "the index is the list");
+}
+
+#[test]
+fn a_page_has_the_course_beside_it_its_contents_and_the_pages_either_side() {
+    let course = Course::load(Sources::repo());
+    let page_ = page("isolation_page.html");
+    let side = between(&page_, "<nav class=\"course\"", "</nav>");
+    assert_eq!(
+        side.matches("<li>").count(),
+        course.order().len() + 2,
+        "every page, Contents and the glossary"
+    );
+    assert!(side.contains("<a href=\"isolation_page.html\" aria-current=\"page\">Vibration isolation</a>"));
+    assert!(
+        side.contains("Coordinates &amp; bases") && !page_.contains("&amp;&amp;"),
+        "a title's && is one &"
+    );
+    let chips = between(&page_, "<nav class=\"before\"", "</nav>");
+    assert_eq!(chips.matches("class=\"chip\"").count(), 3);
+    assert!(chips.contains("<span class=\"chip-page\">Single oscillator</span>"));
+    let toc = between(&page_, "<nav class=\"toc\"", "</nav>");
+    assert!(
+        toc.contains("<a href=\"#transmissibility\">Transmissibility</a>")
+            && page_.contains("<h2 id=\"transmissibility\">")
+    );
+    assert!(
+        page_.contains("<h2 id=\"goals\">") && !page_.contains("<h3"),
+        "the sections are the top level"
+    );
+    let pager = between(&page_, "<nav class=\"pager\"", "</nav>");
+    assert!(
+        pager.contains("rel=\"prev\" href=\"pendulum_page.html\"")
+            && pager.contains("rel=\"next\" href=\"forcing_page.html\"")
+    );
+    assert!(!page_.contains("Next: "), "the pager replaces the notes' own Next line");
+    let width = regex::Regex::new(r#"<figure class="fig"><svg[^>]*? width='([\d.]+)'"#).unwrap();
+    let widths: Vec<f64> = width.captures_iter(&page_).map(|c| c[1].parse().unwrap()).collect();
+    assert!(
+        !widths.is_empty() && widths.iter().all(|w| *w > 400.0),
+        "figures larger in a browser: {widths:?}"
+    );
+    let rotor = page("bearings_page.html");
+    assert!(!rotor.contains("<h2>Bearings</h2>") && rotor.contains("<h2 id=\"film\">1. The fluid-film bearing</h2>"));
+    assert!(rotor.contains("<h3 id=\"coefficients\">") && rotor.contains("<h2 id=\"further-reading\">"));
+    let caption = between(&rotor, "</svg><figcaption>", "</figcaption>");
+    assert!(
+        caption.starts_with("A plain journal bearing"),
+        "the caption row, not italics in a cell"
+    );
+    let notation = between(&page_, "<h2 id=\"notation\">", "</table>");
+    assert!(notation.contains("<caption>") && notation.matches("<th scope=\"col\"").count() == 3);
+    let glossary = page("glossary.html");
+    assert!(!glossary.contains("class=\"pager\"") && glossary.contains("aria-current=\"page\">Glossary of symbols"));
+}
+
+#[test]
+fn one_stylesheet_paints_every_theme_and_prints_in_light() {
+    let course = Course::load(Sources::repo());
+    let page_ = page("isolation_page.html");
+    let head = between(&page_, "<head>", "<body>");
+    assert!(
+        head.contains("<link rel=\"stylesheet\" href=\"notes.css\">")
+            && head.contains("<script src=\"notes.js\"></script>")
+    );
+    assert!(
+        !head.contains("http"),
+        "nothing from the network: the notes work offline"
+    );
+    assert!(
+        !page_.contains("<style") && !page_.contains("STIX Two Text'; white-space"),
+        "nothing styled page by page"
+    );
+    let fill = regex::Regex::new(r#"(?:fill|stroke)=['"]#"#).unwrap();
+    for svg in page_
+        .split("<figure class=\"fig\">")
+        .skip(1)
+        .map(|f| f.split("</svg>").next().unwrap())
+    {
+        assert!(
+            svg.contains("var(--") && !fill.is_match(svg),
+            "a figure's colors are the theme's"
+        );
+    }
+    let css = page("notes.css");
+    let roles = |name: &str| {
+        let theme = course
+            .themes
+            .iter()
+            .find(|t| {
+                t.get("name")
+                    .and_then(vib_notes::data::Field::value)
+                    .and_then(|v| v.as_str())
+                    == Some(name)
+            })
+            .unwrap();
+        vib_notes::style::color_roles(theme)
+            .into_iter()
+            .collect::<std::collections::HashMap<_, _>>()
+    };
+    let (light, dark) = (roles("Light"), roles("Dark"));
+    assert!(
+        css.find(&format!("--force: {}", light["force"])).unwrap() < css.find("prefers-color-scheme: dark").unwrap()
+    );
+    assert!(between(&css, "prefers-color-scheme: dark", "}").contains(&format!("--page-text: {};", dark["page-text"])));
+    assert!(css.contains(":root[data-theme=\"light\"]") && css.contains(":root[data-theme=\"dark\"]"));
+    let printed = between(&css, "@media print {", "}");
+    assert!(
+        printed.contains(&format!("--page-background: {}", light["page-background"])),
+        "printed in Light"
+    );
+    assert!(
+        css.rfind("@media print").unwrap() > css.find(":root[data-theme=\"dark\"]").unwrap(),
+        "after the themes, so it wins"
+    );
+    assert!(css.contains(".course, .toc, .pager, .skip") && css.contains("break-inside: avoid"));
+    assert!(
+        css.contains("html:not(.served) .app-actions { display: none; }"),
+        "hidden where no app answers"
+    );
+    assert!(css.contains("overflow-x: auto") && css.contains(".skip:focus") && css.contains("figcaption"));
+    let faces = regex::Regex::new(r"url\('fonts/([^']+)\.woff2'\) format\('woff2'\)").unwrap();
+    assert!(faces.find_iter(&css).count() >= 4 && !css.contains(".otf"));
+    for f in faces.captures_iter(&css) {
+        assert!(
+            OUT.join("fonts").join(format!("{}.woff2", &f[1])).is_file(),
+            "{} is copied",
+            &f[1]
+        );
+    }
+    let fonts: Vec<String> = std::fs::read_dir(OUT.join("fonts"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    assert!(
+        fonts.contains(&"OFL.txt".to_string())
+            && fonts.contains(&"OFL-IBMPlexSans.txt".to_string())
+            && !fonts.contains(&"README.md".to_string())
+    );
+}
+
+#[test]
+fn a_symbol_on_its_own_says_what_it_is_and_links_to_the_glossary() {
+    let page_ = page("isolation_page.html");
+    let zeta = "<abbr class=\"sym\" data-sym=\"zeta\" title=\"ζ: damping ratio, c/cc\"><span class=\"m\"><i>ζ</i></span></abbr>";
+    assert!(page_.contains(zeta));
+    assert!(
+        !between(&page_, "<caption>Each symbol on this page", "</table>").contains("<abbr"),
+        "the table says it"
+    );
+    let rows: serde_json::Value = serde_json::from_str(between(
+        &page_,
+        "<script type=\"application/json\" id=\"symbols\">",
+        "</script>",
+    ))
+    .unwrap();
+    let rows = rows.as_object().unwrap();
+    let used: std::collections::HashSet<String> = regex::Regex::new(r#"data-sym="([^"]+)""#)
+        .unwrap()
+        .captures_iter(&page_)
+        .map(|c| c[1].to_string())
+        .collect();
+    assert_eq!(rows.keys().cloned().collect::<std::collections::HashSet<_>>(), used);
+    assert!(rows["zeta"][1].as_str().unwrap().starts_with("damping ratio"));
+    let glossary = page("glossary.html");
+    assert!(rows.keys().all(|k| glossary.contains(&format!("id=\"sym-{k}\""))) && !glossary.contains("<abbr"));
+}
+
+#[test]
+fn a_derivation_is_folded_under_its_summary() {
+    let page_ = page("coupling_page.html");
+    let folded = between(
+        &page_,
+        "<details class=\"derivation\"><summary>Why one entry of φ, squared, is a mass</summary>",
+        "</details>",
+    );
+    assert!(folded.trim_start().starts_with("<p>A mode shape") && folded.contains("<span class=\"eq\""));
+    assert!(!page_.contains("class=\"derivation\"><p><b>"));
+}
+
+#[test]
+fn each_page_ends_with_its_own_questions_and_their_answers_are_anywhere() {
+    let course = Course::load(Sources::repo());
+    let page_ = page("isolation_page.html");
+    assert!(page_.contains("<a href=\"#check-yourself\">"));
+    assert!(page_.find("id=\"check-yourself\"").unwrap() < page_.find("id=\"notation\"").unwrap());
+    let quiz = between(&page_, "<h2 id=\"check-yourself\">", "<h2 id=\"notation\">");
+    let blocks: Vec<&str> = quiz.split("<div class=\"quiz\">").skip(1).collect();
+    let keys = &course.problems["isolation_page"];
+    let asked = keys
+        .iter()
+        .filter(|p| {
+            !vib_models::problems::ask(
+                "isolation_page",
+                &p.key,
+                vib_notes::quiz::seed("isolation_page", &p.key),
+            )
+            .unwrap()
+            .spec
+        })
+        .count();
+    assert!(blocks.len() == asked && asked < keys.len(), "the specs are left out");
+    for block in &blocks {
+        assert_eq!(block.matches("<details class=\"quiz-answer\">").count(), 1);
+        if block.contains("quiz-choice") {
+            assert_eq!(block.matches(" data-right>").count(), 1);
+            assert_eq!(
+                block.matches("class=\"quiz-why\"").count(),
+                block.matches("class=\"quiz-choice\"").count() - 1
+            );
+        } else {
+            assert!(block.contains("data-answer=\"") && block.contains("data-tolerance=\""));
+        }
+    }
+    assert!(
+        !quiz.contains("class=\"quiz-kind\">Predict"),
+        "no trial's prediction: the app asks it after play"
+    );
+    // The right answer, which a problem mostly writes first, is first in about its share of the course's choices.
+    let (mut first, mut choices) = (0, 0);
+    let button = regex::Regex::new(r#"<button type="button" class="quiz-choice"[^>]*>"#).unwrap();
+    for attr in course.order() {
+        let text = page(&format!("{attr}.html"));
+        for block in text.split("<div class=\"quiz\">").skip(1) {
+            if let Some(b) = button.find(block) {
+                choices += 1;
+                first += usize::from(b.as_str().contains(" data-right"));
+            }
+        }
+    }
+    assert!(
+        choices > 100 && (first as f64) < 0.45 * choices as f64,
+        "{first} of {choices} first"
+    );
+    assert_eq!(
+        vib_notes::quiz::quiz_html(&course, "isolation_page"),
+        vib_notes::quiz::quiz_html(&course, "isolation_page"),
+        "the same every export"
+    );
+}
+
+#[test]
+fn the_equations_carry_their_latex_for_the_katex_beside_them() {
+    let page_ = page("isolation_page.html");
+    let eq =
+        regex::Regex::new(r#"<span class="eq" role="math" aria-label="([^"]*)" data-tex="([^"]*)">([^<]*)</span>"#)
+            .unwrap();
+    let eqs: Vec<_> = eq.captures_iter(&page_).collect();
+    assert!(
+        eqs.len() > 5 && eqs.iter().all(|c| c[1] == c[3]),
+        "named by the text it shows until it's typeset"
+    );
+    assert!(
+        page_.contains("<link rel=\"stylesheet\" href=\"katex/katex.min.css\">")
+            && page_.contains("<script defer src=\"katex/katex.min.js\"")
+    );
+    assert!(
+        page_.contains("&quot;displayMode&quot;: true")
+            && page_.contains("&quot;output&quot;: &quot;htmlAndMathml&quot;")
+    );
+    assert!(
+        page_.contains("removeAttribute(&#x27;aria-label&#x27;)"),
+        "the stand-in name goes once MathML is there"
+    );
+    assert!(
+        !page("glossary.html").contains("katex.min.js"),
+        "a page with no equations loads no KaTeX"
+    );
+    assert!(page("notes.js").contains("classList.add(\"served\")"));
+    let goals = between(&page_, "<h2 id=\"goals\">", "</ul>");
+    assert!(
+        goals.contains("<span class=\"app-actions\"><a class=\"app-link\" href=\"go?page=isolation_page&amp;trial=")
+    );
+    assert!(goals.contains("href=\"go?page=isolation_page&amp;problem="));
+    assert!(
+        !page("sdof_page.html").contains(" (the Python app)"),
+        "the egui app's keys only"
+    );
+}

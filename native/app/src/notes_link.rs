@@ -23,7 +23,7 @@ pub fn file_url(path: &Path, anchor: &str) -> Option<String> {
 }
 
 /// `url` asking the notes to show `theme` (the app's, by name): `?theme=<slug>`, "Light" as light, which the notes'
-/// `notes.js` reads (`course/notes_export.py`). The fragment stays.
+/// `notes.js` reads (`notes_static/notes.js`). The fragment stays.
 pub fn with_theme(url: &str, theme: &str) -> String {
     let Ok(mut parsed) = url::Url::parse(url) else {
         return url.to_owned();

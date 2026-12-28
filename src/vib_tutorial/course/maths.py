@@ -1,28 +1,21 @@
-"""The notes' math: display equations typeset from LaTeX, inline math set in a math text font.
+"""The notes' math: display equations in LaTeX, inline math set in a math text font.
 
 A notes file writes a display equation as ``<eq>LaTeX</eq>`` (raw LaTeX: ``&`` and ``<`` as they are) and
 inline maths as ``<m>…</m>`` (the notes' usual Unicode and HTML: ``ω<sub>n</sub> = √(k/m)``).
 `links.load_notes` turns them into HTML with `display` and `inline`:
 
 - A display equation becomes ``<img src="eq:<key>" alt="<plain text>">`` in a centered paragraph, its
-  LaTeX kept in `EQUATIONS`. `notes_view.NotesBrowser` draws it with `notes_render.equation` (ziamath's SVG, in STIX Two Math)
-  at the size of the browser's text, in its text color, so it follows the theme. The alt text
-  (`plain`) is what the Theory window's search reads.
+  LaTeX kept in `EQUATIONS`. The exported notes (`native/notes`, which does the same in Rust) typeset it in the
+  browser with KaTeX; the alt text (`plain`) names it until then, and is what the search reads.
 - Inline math stays text, kept on one line, set in STIX Two Text (`FONT`, bundled in ``vib_tutorial/fonts`` with its
-  license, registered by `notes_render.install` from `make_app`): letters italic as variables, upper-case Greek,
+  license): letters italic as variables, upper-case Greek,
   digits, the functions and units in `UPRIGHT` and a word of two or more letters in a sub- or superscript
   (a label, ``F<sub>floor</sub>``) upright, and so is an ``e`` raised to a power: Euler's number, as ISO 80000-2
   writes it, apart from a variable e (an eccentricity). In ``<eq>`` write it ``\\mathrm{e}``. ``<rm>…</rm>``
   keeps a stretch upright.
 
-Typesetting is ~27 ms an equation (the Jeffcott rotor's notes: 1.4 s the first time their tab showed), so
-`equation_svg` keeps each one's SVG on disk (`cache_dir`: the platform's cache folder, or `VIB_CACHE`), typeset in a
-placeholder color that's swapped for the theme's, keyed by the LaTeX, the size and ziamath's version: once
-typeset, any session and any theme reads it back (#409 P-18). A cache that can't be read or written is skipped.
-
-Working on it: `tests/test_notes_markup.py` renders every equation in the notes, checks no LaTeX command is left
-unknown or in the alt text, and checks the inline rules (and the cache; the suite's is a temporary folder,
-conftest's `VIB_CACHE`).
+Working on it: `tests/test_notes_markup.py` checks no LaTeX command is left in an equation's plain text and the
+inline rules; `tests/test_notes_assets.py` that every equation parses in KaTeX.
 """
 
 from __future__ import annotations
@@ -30,18 +23,12 @@ from __future__ import annotations
 import functools
 import hashlib
 import html as html_lib
-import os
 import re
-import sys
 import unicodedata
 from importlib import resources
-from importlib.metadata import PackageNotFoundError, version
-from pathlib import Path
 
 FONT = "STIX Two Text"
 FONTS = resources.files("vib_tutorial") / "fonts"
-EQ_SIZE = 1.15  # an equation's size over the text's (STIX's x-height is smaller than most UI fonts')
-INLINE_SIZE = 1.1  # inline math' size over the text's, for the same reason
 
 # LaTeX of every display equation loaded, by its key (`eq:<key>` in the notes' HTML).
 EQUATIONS: dict[str, str] = {}
@@ -61,7 +48,7 @@ MATH = re.compile(r"<m>(.*?)</m>", re.S)  # inline math in the notes, and in the
 JOINER = "\u2060"
 JOIN = str.maketrans({"|": "|" + JOINER, "/": "/" + JOINER})
 # A minus that starts an operand (after =, a bracket, a comma or a relation) is a sign: TeX spaces it as one
-# when it's written {-}, and ziamath otherwise spaces it as a binary minus.
+# when it's written {-}, and KaTeX otherwise spaces it as a binary minus.
 SIGN = re.compile(r"(^|[=(\[,<>]|\\(?:pm|mp|approx|le|ge|lt|gt|quad|qquad|left\(|left\[)\s?)\s*-")
 
 
@@ -117,67 +104,6 @@ def display(latex: str) -> str:
     EQUATIONS[key] = latex
     alt = html_lib.escape(plain(latex), quote=True)
     return f'<p align="center"><img src="eq:{key}" alt="{alt}"></p>'
-
-
-CACHE_ENV = "VIB_CACHE"  # a folder for the typeset equations instead of the platform's cache folder
-PLACEHOLDER = "#010203"  # the color equations are typeset and kept in, swapped for the theme's
-
-
-def cache_dir() -> Path:
-    """Where typeset equations are kept: `VIB_CACHE`, else the platform's cache folder."""
-    if root := os.environ.get(CACHE_ENV):
-        return Path(root) / "equations"
-    if sys.platform == "darwin":
-        base = Path.home() / "Library" / "Caches"
-    elif os.name == "nt":
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    else:
-        base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "vib-tutorial" / "equations"
-
-
-@functools.cache
-def _ziamath_version() -> str:
-    try:
-        return version("ziamath")
-    except PackageNotFoundError:  # a frozen app without its metadata: typeset afresh each session
-        return f"unknown-{os.getpid()}"
-
-
-def equation_svg(latex: str, px: float, color: str) -> str:
-    """`latex` typeset as SVG at `px` (the text's pixel size) in `color` (`notes_render.equation` draws it): read
-    from the cache if it's been typeset before (see the module's docstring)."""
-    key = hashlib.sha1(f"{_ziamath_version()}|{EQ_SIZE}|{px!r}|{latex}".encode()).hexdigest()
-    path = cache_dir() / f"{key}.svg"
-    try:
-        svg = path.read_text(encoding="utf-8")
-    except OSError:
-        svg = _typeset(latex, px)
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            part = path.with_name(f"{key}.{os.getpid()}.part")
-            part.write_text(svg, encoding="utf-8")
-            os.replace(part, path)  # whole or not at all: another window may be reading it
-        except OSError:
-            pass  # read-only or full: typeset each time
-    return svg.replace(f'fill="{PLACEHOLDER}"', f'fill="{color}"')
-
-
-def _typeset(latex: str, px: float) -> str:
-    import ziamath
-
-    ziamath.config.svg2 = False  # Qt's SVG renderer doesn't follow SVG 2's <symbol>/<use> glyphs
-    return ziamath.Latex(latex, size=px * EQ_SIZE, color=PLACEHOLDER).svg()
-
-
-def mathml(latex: str) -> str:
-    """`latex` as MathML (what ziamath lays out): the tests look in it for commands it didn't know. ziamath is
-    imported first: it teaches latex2mathml the commands it adds (`\\arg`), so without it the answer depended on
-    whether anything had typeset an equation yet."""
-    import latex2mathml.converter
-    import ziamath  # noqa: F401
-
-    return latex2mathml.converter.convert(latex)
 
 
 # ------------------------------------------------------------------ plain text
@@ -264,14 +190,71 @@ def _plain(tokens: list[str], i: int, stop: str | None) -> tuple[str, int]:
     return "".join(out), i
 
 
-@functools.cache
+# The character for each command the notes' equations use (latex2mathml's; `native/notes`' `maths.rs` holds the
+# same): an operator name like \sin has none, and its text stands in.
+SYMBOLS = {
+    r"\Delta": "Δ",
+    r"\Gamma": "Γ",
+    r"\Lambda": "Λ",
+    r"\Omega": "Ω",
+    r"\Phi": "Φ",
+    r"\Psi": "Ψ",
+    r"\Rightarrow": "⇒",
+    r"\Theta": "Θ",
+    r"\alpha": "α",
+    r"\approx": "≈",
+    r"\beta": "β",
+    r"\cdot": "·",
+    r"\chi": "χ",
+    r"\circ": "∘",
+    r"\ddots": "⋱",
+    r"\delta": "δ",
+    r"\dots": "…",
+    r"\eta": "η",
+    r"\gamma": "γ",
+    r"\ge": "≥",
+    r"\iint": "∬",
+    r"\infty": "∞",
+    r"\int": "∫",
+    r"\kappa": "κ",
+    r"\lambda": "λ",
+    r"\langle": "⟨",
+    r"\le": "≤",
+    r"\lvert": "|",
+    r"\mp": "∓",
+    r"\mu": "μ",
+    r"\nabla": "∇",
+    r"\ne": "≠",
+    r"\nu": "ν",
+    r"\oint": "∮",
+    r"\omega": "ω",
+    r"\overline": "\u0305",
+    r"\partial": "∂",
+    r"\phi": "ϕ",
+    r"\pi": "π",
+    r"\pm": "±",
+    r"\propto": "∝",
+    r"\psi": "ψ",
+    r"\rangle": "⟩",
+    r"\rho": "ρ",
+    r"\rvert": "|",
+    r"\sigma": "σ",
+    r"\sum": "∑",
+    r"\tau": "τ",
+    r"\theta": "θ",
+    r"\times": "×",
+    r"\to": "→",
+    r"\underbrace": "⏟",
+    r"\varepsilon": "ε",
+    r"\varphi": "φ",
+    r"\vdots": "⋮",
+    r"\xi": "ξ",
+    r"\zeta": "ζ",
+}
+
+
 def _symbol(command: str) -> str:
-    """A LaTeX command's Unicode character (latex2mathml's table), or its name if it has none."""
+    """A LaTeX command's Unicode character (`SYMBOLS`), or its name if it has none."""
     if len(command) == 2 and not command[1].isalpha():
         return command[1]  # \{ \| \%
-    from latex2mathml import symbols_parser
-
-    code = symbols_parser.convert_symbol(command)
-    if code is None:
-        return f" {command[1:]} "  # an operator name like \sin: its text
-    return "".join(chr(int(c, 16)) for c in code.split("-"))
+    return SYMBOLS.get(command, f" {command[1:]} ")

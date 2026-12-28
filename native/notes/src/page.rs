@@ -1,4 +1,4 @@
-//! A page's notes as a document of its own (`notes_export.standalone`): its figures as SVG in the stylesheet's
+//! A page's notes as a document of its own: its figures as SVG in the stylesheet's
 //! colors, its links to the other pages' files and into the app, its headings under an `<h1>` with a table of
 //! contents, its "Before this page" chips, its symbols named, the course down the side and a pager.
 

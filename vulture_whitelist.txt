@@ -177,12 +177,8 @@ _.H2  # unused variable (core/measurement.py)
 modal_damping_estimate  # unused function (core/active_control.py)
 mac_by_speed  # unused function (core/rotor_fits.py): the exact reference the page's grid MAC is tested against, and the Rust mirrors
 NOT_ABBREVIATIONS  # unused variable (course/abbreviations.py): the capitals that aren't abbreviations, which tests/test_abbreviations.py reads
+dark  # unused variable (course/style.py): a theme's field, which themes.json carries to the notes' exporter (native/notes' style.rs: color-scheme)
 
-# The KaTeX build the notes ship (src/vib_tutorial/katex/): its version and hashes, which
-# tests/test_notes_export.py's test_the_katex_copy_is_the_pinned_build holds the copy to.
-KATEX  # unused variable (course/notes_export.py)
-KATEX_JS  # unused variable (course/notes_export.py)
-KATEX_CSS  # unused variable (course/notes_export.py)
 pytest_sessionfinish  # pytest's hook (tests/conftest.py)
 pytest_testnodedown  # xdist's hook (tests/conftest.py)
 pytest_terminal_summary  # pytest's hook (tests/conftest.py)

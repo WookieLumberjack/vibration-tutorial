@@ -1,4 +1,4 @@
-/* The notes' look (#915), every page's: `notes_export.stylesheet` puts the fonts and each theme's colors as CSS
+/* The notes' look (#915), every page's: `native/notes`' `style.rs` puts the fonts and each theme's colors as CSS
    variables (with --text-size and --inline-maths) before it. */
 body { font-family: 'IBM Plex Sans', sans-serif; font-size: var(--text-size); line-height: 1.5;
        color: var(--page-text); background: var(--page-background); margin: 0; padding: 16px; }

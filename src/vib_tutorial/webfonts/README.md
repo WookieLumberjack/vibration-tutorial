@@ -1,6 +1,6 @@
 # The notes' web fonts
 
-The exported notes (`course/notes_export.py`) use these fonts instead of the app's `.otf` files in `../fonts`.
+The exported notes (`native/notes`) use these fonts instead of the app's `.otf` files in `../fonts`.
 They are the same fonts at the same versions, in WOFF2, and come to about half the size. Each is the project's own
 release file, **unmodified**:
 

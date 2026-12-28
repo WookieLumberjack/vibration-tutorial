@@ -933,16 +933,14 @@ def notes() -> dict[str, Any]:
 
 
 def figures() -> dict[str, str]:
-    """Every figure the notes show, by its name, as the exported notes put it (`notes_export.figure_svg`): frozen
-    here for the Rust exporter, until each figure is drawn in Rust (#950 B2)."""
+    """Every figure the notes show, by its name, as the exported notes show it (`figures.exported`): frozen here
+    for the Rust exporter, until each figure is drawn in Rust (#950 B2)."""
     from . import figures as registry
-    from . import notes_export
 
     for attr in links.order():
         links.page_module(attr)  # registers its notes' figures
-    return {
-        key.removeprefix("fig:"): notes_export.figure_svg(key.removeprefix("fig:")) for key in sorted(registry.FIGURES)
-    }
+    names = sorted(key.removeprefix("fig:") for key in registry.FIGURES)
+    return {name: registry.exported(name) for name in names}
 
 
 def texts() -> dict[str, str]:

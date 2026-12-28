@@ -17,3 +17,5 @@ vib-models = { path = "../models" }
 
 [dev-dependencies]
 serde_json = "1"
+regex = "1"
+vib-models = { path = "../models" }

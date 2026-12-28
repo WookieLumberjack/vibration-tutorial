@@ -23,17 +23,23 @@ The house style, so the figures read as one set:
 - 13 px labels (`FONT`), lines 1.5 px (1 px for guides), about 360 px wide: the narrowest Theory tab is ~400 px
   with the window at 1280 px, less its table cell's padding (the rotor's older figures are wider, and scroll there).
 
+The exported notes show each figure as `exported` makes it, frozen in `native/data/figures/` (`native_data`)
+until it's drawn in Rust: rerun `scripts/export_native_data.py` after changing one.
+
 Working on it: `tests/test_notes_markup.py` checks every ``fig:`` name in the notes has a figure, and draws each in
-every theme.
+every theme; `tests/test_native_data.py` that the frozen ones are current.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import html as html_lib
 import math
 import re
 from collections.abc import Callable
+from typing import Any
 
-from . import font_metrics
+from . import font_metrics, style
 from .maths import FONT as MATH_FONT
 from .style import colors
 
@@ -66,6 +72,86 @@ def all_figures() -> dict[str, Callable[[], str]]:
 def build(name: str) -> Callable[[], str] | None:
     """The function that draws figure `name` (``fig:…``), or None. The notes that show it registered it."""
     return FIGURES.get(name)
+
+
+# ------------------------------------------------------------------ as the exported notes show them
+EXPORT_SCALE = 1.4  # a figure is drawn ~360 px wide for the app's old notes pane; a browser's column has the room
+SVG_COLOR = re.compile(r"""\s(fill|stroke)=(['"])(#0[0-9a-f]{5})\2""")
+SVG_TAG = re.compile(r"<[a-zA-Z][^<>]*>")
+
+
+def exported(name: str) -> str:
+    """Figure `name` (without ``fig:``) as the exported notes show it (`native/notes`, from `native_data.figures`):
+    drawn in `probe`'s theme, its colors the stylesheet's (`themed`), named for a screen reader by the docstring
+    of the function that draws it, and `EXPORT_SCALE` times its size (its viewBox keeps the drawing)."""
+    draw = build(f"fig:{name}")
+    if draw is None:
+        raise KeyError(f"no figure module registered fig:{name}")
+    themed_by, roles = probe()
+    before = style.current()
+    style.set_theme(themed_by)
+    try:
+        svg = draw()
+    finally:
+        style.set_theme(before)
+    doc = (draw.__doc__ or "").strip().split("\n\n")[0]
+    if not doc:
+        raise ValueError(f"{draw.__qualname__} draws a figure with no docstring to name it by")
+    label = html_lib.escape(" ".join(doc.split()), quote=True)
+    named = svg.replace("<svg ", f'<svg role="img" aria-label="{label}" ', 1)
+    out = themed(named, roles)
+
+    def size(m: re.Match[str]) -> str:
+        return f"{m.group(1)}='{round(float(m.group(2)) * EXPORT_SCALE, 1)}'"
+
+    end = out.index(">")
+    return re.sub(r"\b(width|height)=['\"]([\d.]+)['\"]", size, out[:end], count=2) + out[end:]
+
+
+def probe() -> tuple[style.Theme, dict[str, str]]:
+    """Light, each of its color roles given a color of its own no theme uses (#0nnnnn), and the role each stands
+    for: a figure drawn in it says, color by color, which role it drew with."""
+    base = style.THEMES["Light"]
+    roles: dict[str, str] = {}
+
+    def own(role: str) -> str:
+        color = f"#0{len(roles) + 1:05x}"
+        roles[color] = role
+        return color
+
+    changes: dict[str, Any] = {}
+    for f in dataclasses.fields(base):
+        name, value = f.name.replace("_", "-"), getattr(base, f.name)
+        if isinstance(value, str) and value.startswith("#"):
+            changes[f.name] = own(name)
+        elif isinstance(value, tuple) and value and all(isinstance(v, str) for v in value):
+            changes[f.name] = tuple(own(f"{name}-{i}") for i in range(len(value)))
+        elif isinstance(value, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in value.items()):
+            changes[f.name] = {k: own(f"{name}-{k}") for k in value}
+    return dataclasses.replace(base, **changes), roles
+
+
+def themed(svg: str, roles: dict[str, str]) -> str:
+    """`svg` (drawn in `probe`'s theme) with each color a role's CSS variable, so the stylesheet's theme paints it:
+    a tag's `fill='#0nnnnn'` and `stroke=…` become its `style="fill:var(--role)"`."""
+
+    def tag(m: re.Match[str]) -> str:
+        props: list[str] = []
+
+        def take(a: re.Match[str]) -> str:
+            props.append(f"{a.group(1)}:var(--{roles[a.group(3)]})")
+            return ""
+
+        t = SVG_COLOR.sub(lambda a: take(a) if a.group(3) in roles else a.group(0), m.group(0))
+        if not props:
+            return t
+        end = -2 if t.endswith("/>") else -1
+        return f'{t[:end]} style="{";".join(props)}"{t[end:]}'
+
+    out = SVG_TAG.sub(tag, svg)
+    if left := sorted({c for c in re.findall(r"#0[0-9a-f]{5}\b", out) if c in roles}):
+        raise ValueError(f"a figure kept {left}: only fill and stroke take a theme's colors")
+    return out
 
 
 # ------------------------------------------------------------------ primitives
