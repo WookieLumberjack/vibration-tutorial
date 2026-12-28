@@ -57,7 +57,7 @@ fn choice(kind: &str, q: &Asked) -> String {
         .collect();
     format!(
         "<div class=\"quiz\"><p class=\"quiz-kind\">{kind}</p><div class=\"quiz-prompt\">{}</div>\
-         <ul class=\"quiz-choices\">{items}</ul><details class=\"quiz-answer\"><summary>The answer</summary>\
+         <ul class=\"quiz-choices\">{items}</ul><p class=\"quiz-said\" aria-live=\"polite\"></p><details class=\"quiz-answer\"><summary>The answer</summary>\
          <p><b>{}</b></p><p>{}</p></details></div>",
         markup(&q.prompt),
         q.choices[right],

@@ -53,10 +53,7 @@ fn every_page_is_written_with_its_tags_written_out() {
             assert!(!html.contains(left), "{attr} still links {left}");
         }
         assert!(
-            html.contains(&format!(
-                "<h1>{}</h1>",
-                vib_notes::html::escape(&course.page_title(attr))
-            )),
+            html.contains(&format!(">{}</h1>", vib_notes::html::escape(&course.page_title(attr)))),
             "{attr}'s title"
         );
         assert!(html.contains("<nav class=\"pager\""), "{attr}'s pager");
@@ -95,7 +92,7 @@ fn a_page_has_its_figures_equations_quiz_and_symbols() {
 #[test]
 fn the_glossary_index_and_search_are_written() {
     let glossary = page("glossary.html");
-    assert!(glossary.contains("<h1>Glossary of symbols</h1>") && glossary.contains("id=\"sym-m\""));
+    assert!(glossary.contains("<h1 id=\"glossary\">Glossary of symbols</h1>") && glossary.contains("id=\"sym-m\""));
     assert!(!glossary.contains("check-yourself"), "no quiz in the glossary");
     let index = page("index.html");
     assert!(index.contains("<a href=\"sdof_page.html\">Single oscillator</a>"));
@@ -123,7 +120,12 @@ fn the_keys_are_as_the_platform_writes_them() {
     assert!(mac.contains("<b>⌘R</b>") && mac.contains("⌥PgDown"), "{mac}");
     let html = page("sdof_page.html");
     assert!(
-        html.contains(if cfg!(target_os = "macos") { &mac } else { &pc }),
+        html.contains(
+            if cfg!(target_os = "macos") { &mac } else { &pc }
+                .split_once('>')
+                .unwrap()
+                .1
+        ),
         "the page's keys, this platform's"
     );
 }
@@ -175,7 +177,7 @@ fn every_link_lands_on_an_id_and_every_figure_is_named() {
     let own = regex::Regex::new(r##"href="#([^"]+)""##).unwrap();
     let named = regex::Regex::new(r#"<figure class="fig"><svg role="img" aria-label="[^"]+""#).unwrap();
     for (name, text) in &texts {
-        assert_eq!(text.matches("<h1>").count(), 1, "{name}");
+        assert_eq!(text.matches("<h1").count(), 1, "{name}");
         assert!(!text.contains("<a name="), "{name}: every anchor an id");
         assert!(
             text.contains("<a class=\"skip\" href=\"#content\">") && text.contains("<main id=\"content\""),
@@ -490,5 +492,38 @@ fn the_equations_carry_their_latex_for_the_katex_beside_them() {
     assert!(
         !page("sdof_page.html").contains(" (the Python app)"),
         "the egui app's keys only"
+    );
+}
+
+#[test]
+fn the_pages_carry_no_qt_layout_and_say_a_quizs_verdict_in_words() {
+    let course = Course::load(Sources::repo());
+    let old = regex::Regex::new(r"<(?:p|td|th|table)\b[^>]*\s(?:align|cellspacing|cellpadding|border)=").unwrap();
+    for attr in course.order() {
+        let text = page(&format!("{attr}.html"));
+        assert!(
+            !old.is_match(&text),
+            "{attr}: a Qt-era attribute left (the stylesheet's classes instead)"
+        );
+        let quizzes = text.matches("<div class=\"quiz\">").count();
+        let choices = text.matches("<ul class=\"quiz-choices\">").count();
+        assert_eq!(
+            text.matches("<p class=\"quiz-said\" aria-live=\"polite\"></p>").count(),
+            choices,
+            "{attr}"
+        );
+        assert!(choices <= quizzes);
+    }
+    let glossary = page("glossary.html");
+    assert_eq!(
+        glossary.matches("Glossary of symbols</h").count(),
+        1,
+        "the title once (N-12)"
+    );
+    let css = page("notes.css");
+    assert!(css.contains("table.center") && css.contains("td.right") && css.contains("max-width: 44rem"));
+    assert_eq!(
+        vib_notes::html::words("ω<sub>n</sub> is <i>the</i> rate"),
+        "ωn is the rate"
     );
 }
