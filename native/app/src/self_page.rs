@@ -34,8 +34,9 @@ use vib_models::self_views::{
     self as view, AmplitudeView, OnsetView, PHASE_PERIODS, amplitude_label, speed_axis, speed_label,
 };
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number};
+use vib_models::text::{fmt, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::{free_body_columns, free_body_named};
 use crate::look::color;
@@ -402,38 +403,6 @@ impl SelfPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let v = ui.visuals(); // the Python's rich text, μ<sub>s</sub>, on one line
-        let job = rich::job(label, v.text_color(), v.strong_text_color(), f32::INFINITY);
-        let l = ui.add(egui::Label::new(job).extend());
-        let speed = (*value).abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = rich::plain(label.trim_end_matches(':'));
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A box for a value the body gives until set (`None`): it shows the resolved value.
     #[allow(clippy::too_many_arguments)]
     fn own(
@@ -446,7 +415,7 @@ impl SelfPage {
         tip: &str,
     ) -> bool {
         let mut v = value.unwrap_or(range.0);
-        let changed = Self::number(ui, label, &mut v, range, digits, suffix, tip);
+        let changed = controls::number(ui, label, &mut v, range, digits, suffix, tip);
         if changed {
             *value = Some(v);
         }
@@ -543,7 +512,7 @@ impl SelfPage {
             Body::Belt => {
                 ui.strong("The belt's friction");
                 egui::Grid::new("the belt").num_columns(2).show(ui, |ui| {
-                    changed |= Self::number(
+                    changed |= controls::number(
                         ui,
                         "Static μ<sub>s</sub>:",
                         &mut s.static_mu,
@@ -552,7 +521,7 @@ impl SelfPage {
                         "",
                         &tips["static"],
                     );
-                    changed |= Self::number(
+                    changed |= controls::number(
                         ui,
                         "Sliding μ<sub>k</sub>:",
                         &mut s.kinetic,
@@ -566,13 +535,13 @@ impl SelfPage {
             Body::Gallop => {
                 ui.strong("The section");
                 egui::Grid::new("the section").num_columns(2).show(ui, |ui| {
-                    changed |= Self::number(ui, "Side D:", &mut s.side, (0.01, 1.0), 3, " m", &tips["side"]);
+                    changed |= controls::number(ui, "Side D:", &mut s.side, (0.01, 1.0), 3, " m", &tips["side"]);
                 });
             }
             Body::Viv => {
                 ui.strong("The cylinder");
                 egui::Grid::new("the cylinder").num_columns(2).show(ui, |ui| {
-                    changed |= Self::number(
+                    changed |= controls::number(
                         ui,
                         "Diameter D:",
                         &mut s.diameter,
@@ -586,7 +555,7 @@ impl SelfPage {
             Body::Wing => {
                 ui.strong("The wing");
                 egui::Grid::new("the wing").num_columns(2).show(ui, |ui| {
-                    changed |= Self::number(
+                    changed |= controls::number(
                         ui,
                         "Center of mass x<sub>cg</sub>:",
                         &mut s.x_cg,

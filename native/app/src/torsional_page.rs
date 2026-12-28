@@ -35,6 +35,7 @@ use vib_models::torsional_views::{
     TorsionalState, motor_name, picked_disc, picked_link, preset_train,
 };
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
@@ -152,38 +153,6 @@ fn band(t: &[f64], high: &[f64], low: &[f64], x0: f64, x1: f64, columns: usize) 
         i = j;
     }
     Curve::new(xs, ys)
-}
-
-/// A number box named `label` in a form's grid: whether it changed.
-#[allow(clippy::too_many_arguments)]
-fn number_box(
-    ui: &mut egui::Ui,
-    label: &str,
-    value: &mut f64,
-    range: (f64, f64),
-    digits: usize,
-    suffix: &str,
-    tip: &str,
-) -> bool {
-    let l = ui.label(label);
-    let speed = value.abs().max(range.0.abs().max(1e-3)) * 0.005;
-    let r = ui.add(
-        egui::DragValue::new(value)
-            .range(range.0..=range.1)
-            .speed(speed)
-            .max_decimals(digits)
-            .custom_formatter(move |v, _| box_text(v, digits))
-            .custom_parser(box_number)
-            .suffix(suffix),
-    );
-    let name = label.trim_end_matches(':').to_string();
-    let r = r.labelled_by(l.id);
-    r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-    let changed = r.changed();
-    rich::tip(l, tip);
-    rich::tip(r, tip);
-    ui.end_row();
-    changed
 }
 
 /// A combo box of `items` by index, named `label`, in a form's grid: whether it changed.
@@ -543,7 +512,7 @@ impl TorsionalPage {
                 what = Some(Field::Motor);
             }
             if s.motor == MotorKind::Drive
-                && number_box(ui, "Speed:", &mut s.rpm, (0.0, 6000.0), 0, " rpm", &tips["speed"])
+                && controls::number(ui, "Speed:", &mut s.rpm, (0.0, 6000.0), 0, " rpm", &tips["speed"])
             {
                 what = what.or(Some(Field::Speed));
             }
@@ -554,7 +523,7 @@ impl TorsionalPage {
             for (which, b) in [(0, &box_a), (1, &box_b)] {
                 let mut shown = b.value;
                 let tip = self.tips.get(b.tip).cloned().unwrap_or_default();
-                if number_box(ui, b.label, &mut shown, (b.low, b.high), b.decimals, b.unit, &tip) {
+                if controls::number(ui, b.label, &mut shown, (b.low, b.high), b.decimals, b.unit, &tip) {
                     edit = Some((which, shown));
                 }
             }
@@ -578,7 +547,7 @@ impl TorsionalPage {
             let mut a = exc.harmonics[k].1;
             egui::Grid::new("torsional order").num_columns(2).show(ui, |ui| {
                 combo(ui, "Order:", &mut self.state.harmonic, &orders, &tips["order"]);
-                if number_box(ui, "Amplitude:", &mut a, (0.0, 1e6), 1, " N·m", &tips["amplitude"]) {
+                if controls::number(ui, "Amplitude:", &mut a, (0.0, 1e6), 1, " N·m", &tips["amplitude"]) {
                     amplitude = Some(a);
                 }
             });

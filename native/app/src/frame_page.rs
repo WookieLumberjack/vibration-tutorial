@@ -35,8 +35,9 @@ use vib_models::frame_views::{
 use vib_models::live_frame::{LiveFrame, pace};
 use vib_models::practice;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::{TEXT_PX, color};
 use crate::page::Page;
@@ -1310,37 +1311,6 @@ impl FramePage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number_box(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = value.abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = label.trim_end_matches(':').to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
         name: &str,
@@ -1419,13 +1389,13 @@ impl FramePage {
                 ui.label(format!("Node {}", i + 1));
                 let mut changed = false;
                 egui::Grid::new("node").num_columns(2).show(ui, |ui| {
-                    changed |= Self::number_box(ui, "x:", &mut x, (-100.0, 100.0), 3, " m", &self.tip("x"));
-                    changed |= Self::number_box(ui, "y:", &mut y, (-100.0, 100.0), 3, " m", &self.tip("y"));
+                    changed |= controls::number(ui, "x:", &mut x, (-100.0, 100.0), 3, " m", &self.tip("x"));
+                    changed |= controls::number(ui, "y:", &mut y, (-100.0, 100.0), 3, " m", &self.tip("y"));
                     ui.label("Support:");
                     let items: Vec<(Support, String)> = SUPPORTS.iter().map(|s| (*s, s.name().to_string())).collect();
                     changed |= Self::combo(ui, "Support", &mut support, &items, 170.0, &self.tip("support"));
                     ui.end_row();
-                    changed |= Self::number_box(
+                    changed |= controls::number(
                         ui,
                         "Point mass m:",
                         &mut m,
@@ -1434,7 +1404,7 @@ impl FramePage {
                         " kg",
                         &self.tip("point_mass"),
                     );
-                    changed |= Self::number_box(
+                    changed |= controls::number(
                         ui,
                         "…its J:",
                         &mut j,
@@ -1443,7 +1413,7 @@ impl FramePage {
                         " kg·m²",
                         &self.tip("point_inertia"),
                     );
-                    changed |= Self::number_box(
+                    changed |= controls::number(
                         ui,
                         "Torsion spring:",
                         &mut torsion,
@@ -1452,7 +1422,7 @@ impl FramePage {
                         " kN·m/rad",
                         &self.tip("torsion"),
                     );
-                    changed |= Self::number_box(
+                    changed |= controls::number(
                         ui,
                         "Torsion damper:",
                         &mut torsion_c,
@@ -1495,7 +1465,7 @@ impl FramePage {
                     let shapes: Vec<(Shape, String)> = SHAPES.iter().map(|s| (*s, s.name().to_string())).collect();
                     changed |= Self::combo(ui, "Section", &mut shape, &shapes, 120.0, &self.tip("shape"));
                     ui.end_row();
-                    changed |= Self::number_box(
+                    changed |= controls::number(
                         ui,
                         "Depth (in plane):",
                         &mut depth,
@@ -1505,10 +1475,10 @@ impl FramePage {
                         &self.tip("depth"),
                     );
                     if shape == Shape::Tube {
-                        changed |= Self::number_box(ui, "Wall:", &mut wall, (0.1, 2500.0), 1, " mm", &self.tip("wall"));
+                        changed |= controls::number(ui, "Wall:", &mut wall, (0.1, 2500.0), 1, " mm", &self.tip("wall"));
                     } else {
                         changed |=
-                            Self::number_box(ui, "Width:", &mut width, (0.1, 5000.0), 1, " mm", &self.tip("width"));
+                            controls::number(ui, "Width:", &mut width, (0.1, 5000.0), 1, " mm", &self.tip("width"));
                     }
                 });
                 let length = f.length(&e);
@@ -1560,7 +1530,7 @@ impl FramePage {
                     } else {
                         ("Damping c:", " N·s/m")
                     };
-                    changed |= Self::number_box(ui, label, &mut shown, (0.0, 1e12), 3, suffix, &self.tip("value"));
+                    changed |= controls::number(ui, label, &mut shown, (0.0, 1e12), 3, suffix, &self.tip("value"));
                 });
                 let end = e.j.map_or("the ground".to_string(), |j| format!("node {}", j + 1));
                 rich::label(
@@ -1600,7 +1570,7 @@ impl FramePage {
             let theories: Vec<(Theory, String)> = THEORIES.iter().map(|t| (*t, t.name().to_string())).collect();
             model |= Self::combo(ui, "Beams", &mut theory, &theories, 150.0, &self.tip("theory"));
             ui.end_row();
-            model |= Self::number_box(ui, "Damping ζ:", &mut zeta, (0.0, 50.0), 2, " %", &self.tip("zeta"));
+            model |= controls::number(ui, "Damping ζ:", &mut zeta, (0.0, 50.0), 2, " %", &self.tip("zeta"));
             ui.label("Grid:");
             let grids: Vec<(u64, String)> = GRIDS
                 .iter()
@@ -1639,8 +1609,8 @@ impl FramePage {
                 changed = true;
             }
             let unit = if dof == 2 { " N·m" } else { " N" };
-            changed |= Self::number_box(ui, "Force F:", &mut s.force, (-1e7, 1e7), 3, unit, &self.tip("force"));
-            changed |= Self::number_box(
+            changed |= controls::number(ui, "Force F:", &mut s.force, (-1e7, 1e7), 3, unit, &self.tip("force"));
+            changed |= controls::number(
                 ui,
                 "Frequency f:",
                 &mut s.freq_hz,

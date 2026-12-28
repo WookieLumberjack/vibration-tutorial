@@ -37,6 +37,7 @@ use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
 use vib_models::text::{box_number, box_text, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::diagnostics_drawn::machine;
 use crate::look::color;
@@ -438,36 +439,6 @@ impl DiagnosticsPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-2)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A labeled combo over `items`, the picked one's index in `at`; true if it changed.
     fn combo(ui: &mut egui::Ui, id: &str, label: &str, items: &[&str], at: &mut usize, tip: &str) -> bool {
         let l = ui.label(label);
@@ -498,12 +469,23 @@ impl DiagnosticsPage {
         let (mut speed, mut shaft, mut casing) = (false, false, false);
         egui::Grid::new("machine").num_columns(2).show(ui, |ui| {
             let mut rpm = self.state.rpm;
-            if Self::number(ui, "Speed:", &mut rpm, SPEED_RANGE, 0, " rpm", &tips["rpm"]) {
+            if controls::Number::new("Speed:", &mut rpm, SPEED_RANGE)
+                .digits(0)
+                .suffix(" rpm")
+                .tip(&tips["rpm"])
+                .floor(1e-2)
+                .show(ui)
+            {
                 self.state.rpm = rpm.round();
                 speed = true;
             }
             let mut teeth = f64::from(self.state.teeth);
-            if Self::number(ui, "Pinion teeth:", &mut teeth, (8.0, 80.0), 0, "", &tips["teeth"]) {
+            if controls::Number::new("Pinion teeth:", &mut teeth, (8.0, 80.0))
+                .digits(0)
+                .tip(&tips["teeth"])
+                .floor(1e-2)
+                .show(ui)
+            {
                 self.state.teeth = teeth.round() as u32;
                 casing = true;
             }
@@ -529,7 +511,13 @@ impl DiagnosticsPage {
                 shaft = true;
             }
             let mut noise = self.state.noise;
-            if Self::number(ui, "Noise:", &mut noise, (0.0, 5.0), 2, " m/s²", &tips["noise"]) {
+            if controls::Number::new("Noise:", &mut noise, (0.0, 5.0))
+                .digits(2)
+                .suffix(" m/s²")
+                .tip(&tips["noise"])
+                .floor(1e-2)
+                .show(ui)
+            {
                 self.state.noise = (noise * 100.0).round() / 100.0;
                 casing = true;
             }
@@ -548,11 +536,23 @@ impl DiagnosticsPage {
         let mut run_up = false;
         egui::Grid::new("run-up").num_columns(2).show(ui, |ui| {
             let mut to = self.state.run_to;
-            if Self::number(ui, "To:", &mut to, (60.0, 6000.0), 0, " rpm", &tips["run_to"]) {
+            if controls::Number::new("To:", &mut to, (60.0, 6000.0))
+                .digits(0)
+                .suffix(" rpm")
+                .tip(&tips["run_to"])
+                .floor(1e-2)
+                .show(ui)
+            {
                 self.state.run_to = to.round();
             }
             let mut over = self.state.run_s;
-            if Self::number(ui, "Over:", &mut over, (1.0, 60.0), 1, " s", &tips["run_s"]) {
+            if controls::Number::new("Over:", &mut over, (1.0, 60.0))
+                .digits(1)
+                .suffix(" s")
+                .tip(&tips["run_s"])
+                .floor(1e-2)
+                .show(ui)
+            {
                 self.state.run_s = (over * 10.0).round() / 10.0;
             }
             run_up = rich::tip(ui.button("Run up"), &tips["run_up"]).clicked();

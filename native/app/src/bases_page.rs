@@ -37,6 +37,7 @@ use vib_models::stepping::Budget;
 use vib_models::text::{fmt_with, number};
 
 use crate::bases_drawn::{ChainPaint, ChainView, Did};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::{TEXT_PX, color};
 use crate::page::Page;
@@ -381,36 +382,6 @@ impl BasesPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| vib_models::text::box_text(v, digits))
-                .custom_parser(vib_models::text::box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn check(ui: &mut egui::Ui, value: &mut bool, text: &str, tip: &str) -> bool {
         let r = ui.checkbox(value, text);
         let changed = r.changed();
@@ -427,12 +398,12 @@ impl BasesPage {
         let mut changed = false;
         egui::Grid::new("masses").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            changed |= Self::number(ui, "Mass m₁:", &mut s.m1, (0.05, 100.0), 3, " kg", &tips["m1"]);
-            changed |= Self::number(ui, "Mass m₂:", &mut s.m2, (0.05, 100.0), 3, " kg", &tips["m2"]);
-            changed |= Self::number(ui, "Spring k₁:", &mut s.k1, (1.0, 1e5), 1, " N/m", &tips["k1"]);
-            changed |= Self::number(ui, "Coupling k₂:", &mut s.k2, (0.0, 1e5), 1, " N/m", &tips["k2"]);
-            changed |= Self::number(ui, "Spring k₃:", &mut s.k3, (1.0, 1e5), 1, " N/m", &tips["k3"]);
-            changed |= Self::number(ui, "Each damper c:", &mut s.c, (0.0, 100.0), 3, " N·s/m", &tips["c"]);
+            changed |= controls::number(ui, "Mass m₁:", &mut s.m1, (0.05, 100.0), 3, " kg", &tips["m1"]);
+            changed |= controls::number(ui, "Mass m₂:", &mut s.m2, (0.05, 100.0), 3, " kg", &tips["m2"]);
+            changed |= controls::number(ui, "Spring k₁:", &mut s.k1, (1.0, 1e5), 1, " N/m", &tips["k1"]);
+            changed |= controls::number(ui, "Coupling k₂:", &mut s.k2, (0.0, 1e5), 1, " N/m", &tips["k2"]);
+            changed |= controls::number(ui, "Spring k₃:", &mut s.k3, (1.0, 1e5), 1, " N/m", &tips["k3"]);
+            changed |= controls::number(ui, "Each damper c:", &mut s.c, (0.0, 100.0), 3, " N·s/m", &tips["c"]);
         });
         ui.separator();
         ui.strong("Basis");

@@ -33,9 +33,10 @@ use vib_models::live_fatigue::LiveFatigue;
 use vib_models::live_random::MAX_STEPS;
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, Watched};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
@@ -388,46 +389,19 @@ impl FatiguePage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// The boxes in `fields`, in a grid: the field changed, if one did.
     fn boxes(&self, ui: &mut egui::Ui, id: &str, s: &mut FatigueState, fields: &[Field]) -> Option<&'static str> {
         let mut changed = None;
         egui::Grid::new(id).num_columns(2).show(ui, |ui| {
             for (label, name, key, range, digits, unit) in fields {
                 let tip = self.tip(key);
-                if Self::number(ui, label, name, value_of(s, key), *range, *digits, unit, &tip) {
+                if controls::Number::new(label, value_of(s, key), *range)
+                    .name(name)
+                    .digits(*digits)
+                    .suffix(unit)
+                    .tip(&tip)
+                    .show(ui)
+                {
                     changed = Some(*key);
                 }
             }

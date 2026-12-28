@@ -36,9 +36,10 @@ use vib_models::planning_views::{self as view, COLORS, Table};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
 use vib_models::test_planning::{METHODS, Method};
-use vib_models::text::{box_number, box_text, fixed, number};
+use vib_models::text::{fixed, number};
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, MAX_SWING, SensorSpots};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
@@ -426,39 +427,6 @@ impl PlanningPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A whole-number box from 1 to `most`, labelled `label` and named `name`: whether it changed.
     fn count(ui: &mut egui::Ui, label: &str, name: &str, value: &mut usize, most: usize, on: bool, tip: &str) -> bool {
         let l = ui.label(label);
@@ -556,16 +524,12 @@ impl PlanningPage {
                 &tips["force"],
             );
             let mut hz = s.freq();
-            changed |= Self::number(
-                ui,
-                "Frequency:",
-                "Frequency",
-                &mut hz,
-                (0.001, 1e3),
-                3,
-                " Hz",
-                &tips["hz"],
-            );
+            changed |= controls::Number::new("Frequency:", &mut hz, (0.001, 1e3))
+                .name("Frequency")
+                .digits(3)
+                .suffix(" Hz")
+                .tip(&tips["hz"])
+                .show(ui);
             ui.label("At mode:");
             let r = egui::ComboBox::from_id_salt("At mode")
                 .selected_text("Pick a mode…")
@@ -626,7 +590,13 @@ impl PlanningPage {
             ] {
                 let mut v = self.element_value(name);
                 let title = label.trim_end_matches(':');
-                if Self::number(ui, label, title, &mut v, range, digits, suffix, &tips[key]) {
+                if controls::Number::new(label, &mut v, range)
+                    .name(title)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tips[key])
+                    .show(ui)
+                {
                     element_change = Some((name, v));
                 }
             }

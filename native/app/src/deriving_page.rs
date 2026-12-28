@@ -36,8 +36,9 @@ use vib_models::live_double_pendulum::{self as ldp, LiveDoublePendulum};
 use vib_models::live_run::EnergyView;
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, fmt_with, number};
+use vib_models::text::{fmt, fmt_with, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::deriving_drawn::{DerivingPaint, Did, DiscBlockView, DoublePendulumView};
 use crate::look::{TEXT_PX, color};
@@ -415,36 +416,6 @@ impl DerivingPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
         id: &str,
@@ -519,8 +490,8 @@ impl DerivingPage {
             ui.strong("The disc and the block");
             egui::Grid::new("disc").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
-                changed |= Self::number(ui, "Block m₁:", &mut s.block, (0.05, 100.0), 3, " kg", &tips["block"]);
-                changed |= Self::number(ui, "Disc m₂:", &mut s.disc, (0.05, 100.0), 3, " kg", &tips["disc"]);
+                changed |= controls::number(ui, "Block m₁:", &mut s.block, (0.05, 100.0), 3, " kg", &tips["block"]);
+                changed |= controls::number(ui, "Disc m₂:", &mut s.disc, (0.05, 100.0), 3, " kg", &tips["disc"]);
                 changed |= Self::combo(
                     ui,
                     "shape",
@@ -530,9 +501,9 @@ impl DerivingPage {
                     Shape::label,
                     &tips["shape"],
                 );
-                changed |= Self::number(ui, "Radius r:", &mut s.radius, (0.02, 0.4), 3, " m", &tips["radius"]);
-                changed |= Self::number(ui, "Wall spring k₁:", &mut s.k1, (1.0, 1e5), 4, " N/m", &tips["k1"]);
-                changed |= Self::number(
+                changed |= controls::number(ui, "Radius r:", &mut s.radius, (0.02, 0.4), 3, " m", &tips["radius"]);
+                changed |= controls::number(ui, "Wall spring k₁:", &mut s.k1, (1.0, 1e5), 4, " N/m", &tips["k1"]);
+                changed |= controls::number(
                     ui,
                     "Wall damper c₁:",
                     &mut s.c1,
@@ -541,8 +512,8 @@ impl DerivingPage {
                     " N·s/m",
                     &tips["c1"],
                 );
-                changed |= Self::number(ui, "Axle spring k₂:", &mut s.k2, (1.0, 1e5), 4, " N/m", &tips["k2"]);
-                changed |= Self::number(
+                changed |= controls::number(ui, "Axle spring k₂:", &mut s.k2, (1.0, 1e5), 4, " N/m", &tips["k2"]);
+                changed |= controls::number(
                     ui,
                     "Axle damper c₂:",
                     &mut s.c2,
@@ -551,7 +522,7 @@ impl DerivingPage {
                     " N·s/m",
                     &tips["c2"],
                 );
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Floor friction μ:",
                     &mut s.friction,
@@ -566,7 +537,7 @@ impl DerivingPage {
             ui.strong("The double pendulum");
             egui::Grid::new("pendulum").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Upper bob m₁:",
                     &mut s.upper,
@@ -575,7 +546,7 @@ impl DerivingPage {
                     " kg",
                     &tips["upper"],
                 );
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Lower bob m₂:",
                     &mut s.lower,
@@ -584,7 +555,7 @@ impl DerivingPage {
                     " kg",
                     &tips["lower"],
                 );
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Upper rod L₁:",
                     &mut s.upper_length,
@@ -593,7 +564,7 @@ impl DerivingPage {
                     " m",
                     &tips["upper_length"],
                 );
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Lower rod L₂:",
                     &mut s.lower_length,
@@ -602,7 +573,7 @@ impl DerivingPage {
                     " m",
                     &tips["lower_length"],
                 );
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Joint damping c:",
                     &mut s.damping,
@@ -611,7 +582,7 @@ impl DerivingPage {
                     " N·m·s/rad",
                     &tips["damping"],
                 );
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Gravity g:",
                     &mut s.gravity,

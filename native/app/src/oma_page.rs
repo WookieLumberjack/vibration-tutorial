@@ -42,6 +42,7 @@ use vib_models::stepping::Budget;
 use vib_models::text::{box_number, box_text, number};
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, Sensors};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
@@ -597,39 +598,6 @@ impl OmaPage {
         changed
     }
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A combo box of `items` (their names), named `name`: whether it changed.
     fn pick<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
@@ -707,7 +675,13 @@ impl OmaPage {
             ] {
                 let mut v = self.element_value(name);
                 let title = label.trim_end_matches(':');
-                if Self::number(ui, label, title, &mut v, range, digits, suffix, &tips[key]) {
+                if controls::Number::new(label, &mut v, range)
+                    .name(title)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tips[key])
+                    .show(ui)
+                {
                     element_change = Some((name, v));
                 }
             }
@@ -815,16 +789,13 @@ impl OmaPage {
                 .labelled_by(l.id);
             rich::tip(r, &tips["sensors"]);
             ui.end_row();
-            if Self::number(
-                ui,
-                "Record:",
-                "Record",
-                &mut s.duration,
-                (10.0, 20_000.0),
-                0,
-                " s",
-                &tips["duration"],
-            ) {
+            if controls::Number::new("Record:", &mut s.duration, (10.0, 20_000.0))
+                .name("Record")
+                .digits(0)
+                .suffix(" s")
+                .tip(&tips["duration"])
+                .show(ui)
+            {
                 what = Some(Changed::Run);
             }
             ui.label("Block:");
@@ -832,16 +803,13 @@ impl OmaPage {
                 what = Some(Changed::Run);
             }
             ui.end_row();
-            if Self::number(
-                ui,
-                "Sensor noise:",
-                "Sensor noise",
-                &mut s.noise,
-                (0.0, 500.0),
-                1,
-                " %",
-                &tips["noise"],
-            ) {
+            if controls::Number::new("Sensor noise:", &mut s.noise, (0.0, 500.0))
+                .name("Sensor noise")
+                .digits(1)
+                .suffix(" %")
+                .tip(&tips["noise"])
+                .show(ui)
+            {
                 what = Some(Changed::Run);
             }
         });

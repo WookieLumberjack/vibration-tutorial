@@ -10,6 +10,7 @@ mod cms_page;
 mod continuum_page;
 mod contrast;
 mod control_page;
+mod controls;
 mod coupling_page;
 mod deriving_page;
 mod diagnostics_page;

@@ -31,8 +31,9 @@ use vib_models::integration_views::{self as view, IntegrationTrial, ROLES, Spect
 use vib_models::live_integration::{LiveIntegration, period};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number, tint};
+use vib_models::text::{fmt, number, tint};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::{BodyView, Did, Paint};
 use crate::look::color;
@@ -290,38 +291,6 @@ impl IntegrationPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn scheme_combo(ui: &mut egui::Ui, label: &str, value: &mut Scheme, tip: &str) -> bool {
         let l = ui.label(label);
         let before = *value;
@@ -392,7 +361,13 @@ impl IntegrationPage {
                     "stiff",
                 ),
             ] {
-                if Self::number(ui, label, name, value, range, digits, suffix, &tips[tip]) {
+                if controls::Number::new(label, value, range)
+                    .name(name)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tips[tip])
+                    .show(ui)
+                {
                     changes.push(Changed::System);
                 }
             }
@@ -402,28 +377,22 @@ impl IntegrationPage {
         ui.strong("Force");
         let s = &mut self.state;
         egui::Grid::new("force").num_columns(2).show(ui, |ui| {
-            if Self::number(
-                ui,
-                "Force F:",
-                "Force F",
-                &mut s.force,
-                (0.0, 1e4),
-                3,
-                " N",
-                &tips["force"],
-            ) {
+            if controls::Number::new("Force F:", &mut s.force, (0.0, 1e4))
+                .name("Force F")
+                .digits(3)
+                .suffix(" N")
+                .tip(&tips["force"])
+                .show(ui)
+            {
                 changes.push(Changed::Drive);
             }
-            if Self::number(
-                ui,
-                "at f:",
-                "at f",
-                &mut s.freq_hz,
-                (0.01, 1e4),
-                3,
-                " Hz",
-                &tips["freq"],
-            ) {
+            if controls::Number::new("at f:", &mut s.freq_hz, (0.01, 1e4))
+                .name("at f")
+                .digits(3)
+                .suffix(" Hz")
+                .tip(&tips["freq"])
+                .show(ui)
+            {
                 changes.push(Changed::Drive);
             }
         });
@@ -432,16 +401,12 @@ impl IntegrationPage {
         let s = &mut self.state;
         let hht = self.live.schemes.contains(&Scheme::Hht);
         egui::Grid::new("stepping").num_columns(2).show(ui, |ui| {
-            if Self::number(
-                ui,
-                "Steps a period:",
-                "Steps a period",
-                &mut s.per_period,
-                (0.1, 1000.0),
-                2,
-                "",
-                &tips["per_period"],
-            ) {
+            if controls::Number::new("Steps a period:", &mut s.per_period, (0.1, 1000.0))
+                .name("Steps a period")
+                .digits(2)
+                .tip(&tips["per_period"])
+                .show(ui)
+            {
                 changes.push(Changed::Step);
             }
             if Self::scheme_combo(ui, "Scheme A:", &mut s.scheme_a, &tips["scheme"]) {
@@ -451,16 +416,11 @@ impl IntegrationPage {
                 changes.push(Changed::Schemes);
             }
             if hht
-                && Self::number(
-                    ui,
-                    "HHT α:",
-                    "HHT α",
-                    &mut s.alpha,
-                    (-1.0 / 3.0, 0.0),
-                    3,
-                    "",
-                    &tips["alpha"],
-                )
+                && controls::Number::new("HHT α:", &mut s.alpha, (-1.0 / 3.0, 0.0))
+                    .name("HHT α")
+                    .digits(3)
+                    .tip(&tips["alpha"])
+                    .show(ui)
             {
                 changes.push(Changed::Alpha);
             }

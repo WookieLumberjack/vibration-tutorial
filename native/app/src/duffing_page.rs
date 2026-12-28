@@ -38,8 +38,9 @@ use vib_models::free_body::ArrowScale;
 use vib_models::live_duffing::{self as ld, Dwell, Landed, LiveDuffing, Mode, ORDERS, PumpPoint};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, fmt_with, number};
+use vib_models::text::{fmt, fmt_with, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::{BodyView, Did, Paint, free_body};
 use crate::look::color;
@@ -595,36 +596,6 @@ impl DuffingPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo(ui: &mut egui::Ui, label: &str, at: &mut usize, names: &[&str], tip: &str, enabled: bool) -> bool {
         let l = ui.label(label);
         let before = *at;
@@ -668,8 +639,8 @@ impl DuffingPage {
         ui.strong("Oscillator");
         egui::Grid::new("oscillator").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            let mut params = Self::number(ui, "Mass m:", &mut s.mass, (0.05, 50.0), 3, " kg", &tips["mass"]);
-            params |= Self::number(
+            let mut params = controls::number(ui, "Mass m:", &mut s.mass, (0.05, 50.0), 3, " kg", &tips["mass"]);
+            params |= controls::number(
                 ui,
                 "Stiffness k:",
                 &mut s.stiffness,
@@ -678,8 +649,8 @@ impl DuffingPage {
                 " N/m",
                 &tips["stiffness"],
             );
-            params |= Self::number(ui, "Cubic k₃:", &mut s.cubic, (-1e6, 1e6), 1, " N/m³", &tips["cubic"]);
-            params |= Self::number(
+            params |= controls::number(ui, "Cubic k₃:", &mut s.cubic, (-1e6, 1e6), 1, " N/m³", &tips["cubic"]);
+            params |= controls::number(
                 ui,
                 "Damping c:",
                 &mut s.damping,
@@ -702,12 +673,12 @@ impl DuffingPage {
             let mut excitation = Self::combo(ui, "Mode:", &mut mode, &MODE_NAMES, &tips["mode"], true);
             s.mode = MODES[mode];
             if s.mode == Mode::Drive {
-                excitation |= Self::number(ui, "Force F:", &mut s.force, (0.0, 1e4), 3, " N", &tips["force"]);
+                excitation |= controls::number(ui, "Force F:", &mut s.force, (0.0, 1e4), 3, " N", &tips["force"]);
             }
             if s.mode == Mode::Pump {
-                excitation |= Self::number(ui, "Pump μ:", &mut s.pump, (0.0, 1.0), 3, "", &tips["pump"]);
+                excitation |= controls::number(ui, "Pump μ:", &mut s.pump, (0.0, 1.0), 3, "", &tips["pump"]);
             }
-            excitation |= Self::number(
+            excitation |= controls::number(
                 ui,
                 "Frequency f:",
                 &mut s.freq_hz,

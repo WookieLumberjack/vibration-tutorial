@@ -39,9 +39,10 @@ use vib_models::grips::Grip;
 use vib_models::live_control::{self as lc, Key, Kind, LiveControl, MAX_STEPS};
 use vib_models::recorder::{Recorder, Sweep};
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number};
+use vib_models::text::{fmt, number};
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, LoopSpots, Watched};
+use crate::controls;
 use crate::controls::action_toggle;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
@@ -626,55 +627,6 @@ impl ControlPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named after it: whether it changed. `none` reads 0 as
-    /// "none" (the actuator's limit).
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        on: bool,
-        none: bool,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let shown_suffix = if none && *value == 0.0 { "" } else { suffix };
-        let r = ui
-            .add_enabled(
-                on,
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| {
-                        if none && v == 0.0 {
-                            "none".into()
-                        } else {
-                            box_text(v, digits)
-                        }
-                    })
-                    .custom_parser(move |t| {
-                        if none && t.trim() == "none" {
-                            Some(0.0)
-                        } else {
-                            box_number(t)
-                        }
-                    })
-                    .suffix(shown_suffix), // "none" alone, as Qt's special text
-            )
-            .labelled_by(l.id);
-        let name = label.trim_end_matches(':').to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A mass's box, 1-based, labelled `label`: whether it changed.
     fn mass_box(ui: &mut egui::Ui, label: &str, value: &mut i64, n: usize, on: bool, tip: &str) -> bool {
         let l = ui.label(label);
@@ -761,39 +713,22 @@ impl ControlPage {
             changed |= Self::mass_box(ui, "Actuator on mass:", &mut s.actuator, n, true, &tips["actuator"]);
             changed |= Self::combo(ui, "Feeds back:", &mut s.law, &LAWS, law_name, &tips["law"]);
             let unit = format!(" {}", gain_unit(s.law));
-            changed |= Self::number(
-                ui,
-                "Gain:",
-                &mut s.gain,
-                (0.0, 50000.0),
-                2,
-                &unit,
-                true,
-                false,
-                &tips["gain"],
-            );
-            changed |= Self::number(
-                ui,
-                "Lags τ:",
-                &mut s.lag_ms,
-                (0.0, 500.0),
-                1,
-                " ms",
-                true,
-                false,
-                &tips["lag"],
-            );
-            changed |= Self::number(
-                ui,
-                "Actuator's limit:",
-                &mut s.limit,
-                (0.0, 1e4),
-                3,
-                " N",
-                true,
-                true,
-                &tips["limit"],
-            );
+            changed |= controls::Number::new("Gain:", &mut s.gain, (0.0, 50000.0))
+                .digits(2)
+                .suffix(&unit)
+                .tip(&tips["gain"])
+                .show(ui);
+            changed |= controls::Number::new("Lags τ:", &mut s.lag_ms, (0.0, 500.0))
+                .digits(1)
+                .suffix(" ms")
+                .tip(&tips["lag"])
+                .show(ui);
+            changed |= controls::Number::new("Actuator's limit:", &mut s.limit, (0.0, 1e4))
+                .digits(3)
+                .suffix(" N")
+                .tip(&tips["limit"])
+                .none_at_zero()
+                .show(ui);
             let r = ui.checkbox(&mut s.on, "Loop on");
             changed |= r.changed();
             rich::tip(r, &tips["on"]);
@@ -806,17 +741,13 @@ impl ControlPage {
             changed |= Self::combo(ui, "Disturbed by:", &mut s.kind, &Kind::ALL, kind_name, &tips["kind"]);
             changed |= Self::mass_box(ui, "On mass:", &mut s.mass, n, s.kind != Kind::Floor, &tips["mass"]);
             let mut hz = s.hz.unwrap_or(1.0);
-            if Self::number(
-                ui,
-                "Frequency:",
-                &mut hz,
-                (0.001, 1e3),
-                3,
-                " Hz",
-                s.kind != Kind::Tap,
-                false,
-                &tips["hz"],
-            ) {
+            if controls::Number::new("Frequency:", &mut hz, (0.001, 1e3))
+                .digits(3)
+                .suffix(" Hz")
+                .tip(&tips["hz"])
+                .enabled(s.kind != Kind::Tap)
+                .show(ui)
+            {
                 s.hz = Some(hz);
                 changed = true;
             }
@@ -840,7 +771,12 @@ impl ControlPage {
                 ("damping", "Its damper c:", (0.0, 1e7), 3, " N·s/m", "element_c"),
             ] {
                 let mut v = self.element_value(name);
-                if Self::number(ui, label, &mut v, range, digits, suffix, true, false, &tips[key]) {
+                if controls::Number::new(label, &mut v, range)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tips[key])
+                    .show(ui)
+                {
                     element_change = Some((name, v));
                 }
             }
@@ -1254,17 +1190,11 @@ impl ControlPage {
             changed |= r.changed();
             rich::tip(r, &absorber_tip);
             ui.end_row();
-            changed |= Self::number(
-                ui,
-                "Its mass ratio:",
-                &mut s.ratio,
-                (0.005, 0.5),
-                3,
-                "",
-                s.absorber,
-                false,
-                &ratio_tip,
-            );
+            changed |= controls::Number::new("Its mass ratio:", &mut s.ratio, (0.005, 0.5))
+                .digits(3)
+                .tip(&ratio_tip)
+                .enabled(s.absorber)
+                .show(ui);
         });
         if changed {
             self.apply(s);

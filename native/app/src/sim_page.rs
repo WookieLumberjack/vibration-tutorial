@@ -42,6 +42,7 @@ use vib_models::stepping::Budget;
 use vib_models::text::number;
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look;
 use crate::page::Page;
@@ -929,33 +930,6 @@ impl SimPage {
         *value != before
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn number_box(
-        ui: &mut egui::Ui,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let speed = value.abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| vib_models::text::box_text(v, digits))
-                .custom_parser(vib_models::text::box_number)
-                .suffix(suffix),
-        );
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        changed
-    }
-
     fn excitation(&mut self, ui: &mut egui::Ui) {
         ui.strong("Excitation");
         let mut s = self.sim.force.settings.clone();
@@ -981,18 +955,37 @@ impl SimPage {
             ui.label("Amplitude:");
             if s.base {
                 let mut mm = s.base_amplitude * 1e3;
-                if Self::number_box(ui, "Base amplitude", &mut mm, (-1e4, 1e4), 3, " mm", "") {
+                if controls::Number::new("", &mut mm, (-1e4, 1e4))
+                    .name("Base amplitude")
+                    .digits(3)
+                    .suffix(" mm")
+                    .tip("")
+                    .alone()
+                    .show(ui)
+                {
                     s.base_amplitude = mm * 1e-3;
                 }
             } else {
-                Self::number_box(ui, "Force amplitude", &mut s.amplitude, (-1e5, 1e5), 3, " N", "");
+                controls::Number::new("", &mut s.amplitude, (-1e5, 1e5))
+                    .name("Force amplitude")
+                    .digits(3)
+                    .suffix(" N")
+                    .tip("")
+                    .alone()
+                    .show(ui);
             }
             ui.end_row();
             match s.kind {
                 ForceKind::Harmonic => {
                     ui.label("Frequency:");
                     ui.horizontal(|ui| {
-                        Self::number_box(ui, "Frequency", &mut s.freq_hz, (0.001, 1000.0), 3, " Hz", "");
+                        controls::Number::new("", &mut s.freq_hz, (0.001, 1000.0))
+                            .name("Frequency")
+                            .digits(3)
+                            .suffix(" Hz")
+                            .tip("")
+                            .alone()
+                            .show(ui);
                         let r = egui::ComboBox::from_id_salt("tune")
                             .selected_text("Tune to…")
                             .show_ui(ui, |ui| {
@@ -1013,36 +1006,44 @@ impl SimPage {
                 }
                 ForceKind::Pulse => {
                     ui.label("Pulse length:");
-                    Self::number_box(ui, "Pulse length", &mut s.pulse_duration, (1e-4, 10.0), 4, " s", "");
+                    controls::Number::new("", &mut s.pulse_duration, (1e-4, 10.0))
+                        .name("Pulse length")
+                        .digits(4)
+                        .suffix(" s")
+                        .tip("")
+                        .alone()
+                        .show(ui);
                     ui.end_row();
                 }
                 ForceKind::Chirp => {
                     ui.label("Sweep:");
                     ui.horizontal(|ui| {
-                        Self::number_box(
-                            ui,
-                            "Sweep from",
-                            &mut s.sweep_start_hz,
-                            (0.001, 1000.0),
-                            3,
-                            " Hz",
-                            &chirp_tip,
-                        );
+                        controls::Number::new("", &mut s.sweep_start_hz, (0.001, 1000.0))
+                            .name("Sweep from")
+                            .digits(3)
+                            .suffix(" Hz")
+                            .tip(&chirp_tip)
+                            .alone()
+                            .show(ui);
                         ui.label("to");
-                        Self::number_box(
-                            ui,
-                            "Sweep to",
-                            &mut s.sweep_end_hz,
-                            (0.001, 1000.0),
-                            3,
-                            " Hz",
-                            &chirp_tip,
-                        );
+                        controls::Number::new("", &mut s.sweep_end_hz, (0.001, 1000.0))
+                            .name("Sweep to")
+                            .digits(3)
+                            .suffix(" Hz")
+                            .tip(&chirp_tip)
+                            .alone()
+                            .show(ui);
                     });
                     ui.end_row();
                     ui.label("Sweep time:");
                     ui.horizontal(|ui| {
-                        Self::number_box(ui, "Sweep time", &mut s.sweep_time, (0.1, 3600.0), 1, " s", &chirp_tip);
+                        controls::Number::new("", &mut s.sweep_time, (0.1, 3600.0))
+                            .name("Sweep time")
+                            .digits(1)
+                            .suffix(" s")
+                            .tip(&chirp_tip)
+                            .alone()
+                            .show(ui);
                         let r = ui.checkbox(&mut s.sweep_log, "Log sweep");
                         rich::tip(r, &chirp_tip);
                     });
@@ -1097,7 +1098,13 @@ impl SimPage {
                 self.shown.speed = SPEEDS[k];
             }
             ui.label("Plot window:");
-            Self::number_box(ui, "Plot window", &mut self.shown.window, (0.05, 120.0), 2, " s", "");
+            controls::Number::new("", &mut self.shown.window, (0.05, 120.0))
+                .name("Plot window")
+                .digits(2)
+                .suffix(" s")
+                .tip("")
+                .alone()
+                .show(ui);
             ui.end_row();
             ui.label("Fit window:");
             ui.horizontal(|ui| {
@@ -1607,15 +1614,13 @@ impl SimPage {
             }
             let l = ui.label("Initial displacement:");
             rich::tip(l, &amp_tip);
-            Self::number_box(
-                ui,
-                "Initial displacement",
-                &mut self.shown.amplitude,
-                (0.001, 1000.0),
-                3,
-                " mm",
-                &amp_tip,
-            );
+            controls::Number::new("", &mut self.shown.amplitude, (0.001, 1000.0))
+                .name("Initial displacement")
+                .digits(3)
+                .suffix(" mm")
+                .tip(&amp_tip)
+                .alone()
+                .show(ui);
             let b = ui.button("Release selected mode");
             let clicked = b.clicked();
             rich::tip(b, &release_tip);

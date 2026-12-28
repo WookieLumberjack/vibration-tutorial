@@ -35,9 +35,10 @@ use vib_models::random_views::{
     self as view, RandomState, SPEEDS, STRETCHES, TAB_MILES, TAB_PSD, TAB_STATISTICS, psd_units,
 };
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number};
+use vib_models::text::{fmt, number};
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, Watched};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
@@ -372,36 +373,6 @@ impl RandomPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A combo box of `items` (their names), named `label`, in a form's grid: whether it changed.
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
@@ -479,7 +450,7 @@ impl RandomPage {
                 ("damping", "Its damper c:", (0.0, 1e7), 3, " N·s/m", "element_c"),
             ] {
                 let mut v = self.element_value(name);
-                if Self::number(ui, label, &mut v, range, digits, suffix, &tips[key]) {
+                if controls::number(ui, label, &mut v, range, digits, suffix, &tips[key]) {
                     element_change = Some((name, v));
                 }
             }
@@ -501,7 +472,7 @@ impl RandomPage {
                 ("To:", &mut s.f_hi, (0.01, 1e5), 2, " Hz", "band"),
             ] {
                 let mut v = value.unwrap_or(0.0);
-                if Self::number(ui, label, &mut v, range, digits, suffix, &tips[key]) {
+                if controls::number(ui, label, &mut v, range, digits, suffix, &tips[key]) {
                     *value = Some(v);
                     run = true;
                 }

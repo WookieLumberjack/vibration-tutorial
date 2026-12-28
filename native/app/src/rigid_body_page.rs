@@ -34,8 +34,9 @@ use vib_models::rigid_body_trials::{
 use vib_models::rigid_body_views::{self as views, OrientationView};
 use vib_models::rotation::{self as rot, EYE, M3, Q, Turning, V3};
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, entry, fmt_with, number};
+use vib_models::text::{entry, fmt_with, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::equations_ui::parts_ui;
 use crate::look::color;
@@ -369,41 +370,6 @@ impl RigidBodyPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-        scale: f64,
-    ) -> bool {
-        let l = ui.label(label);
-        let mut shown = *value * scale;
-        let speed = shown.abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(&mut shown)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        if changed {
-            *value = shown / scale;
-        }
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo(ui: &mut egui::Ui, id: &str, label: &str, value: &mut usize, names: &[&str], tip: &str) -> bool {
         let l = ui.label(label);
         let before = *value;
@@ -456,27 +422,37 @@ impl RigidBodyPage {
                 s.shape = SHAPES[shape];
                 body_changed = true;
             }
-            body_changed |= Self::number(ui, "Mass:", &mut s.mass, (0.1, 50.0), 2, " kg", &tips["mass"], 1.0);
+            body_changed |= controls::Number::new("Mass:", &mut s.mass, (0.1, 50.0))
+                .digits(2)
+                .suffix(" kg")
+                .tip(&tips["mass"])
+                .show(ui);
             let (a_name, c_name) = if s.shape == Shape::Cuboid {
                 ("Side a (x):", "Side c (z):")
             } else {
                 ("Radius a:", "Length c (z):")
             };
-            body_changed |= Self::number(ui, a_name, &mut s.a, (10.0, 1000.0), 0, " mm", &tips["a"], 1000.0);
+            body_changed |= controls::Number::new(a_name, &mut s.a, (10.0, 1000.0))
+                .digits(0)
+                .suffix(" mm")
+                .tip(&tips["a"])
+                .scale(1000.0)
+                .show(ui);
             if s.shape == Shape::Cuboid {
-                body_changed |= Self::number(
-                    ui,
-                    "Side b (y):",
-                    &mut s.b,
-                    (10.0, 1000.0),
-                    0,
-                    " mm",
-                    &tips["b"],
-                    1000.0,
-                );
+                body_changed |= controls::Number::new("Side b (y):", &mut s.b, (10.0, 1000.0))
+                    .digits(0)
+                    .suffix(" mm")
+                    .tip(&tips["b"])
+                    .scale(1000.0)
+                    .show(ui);
             }
             if s.shape != Shape::Sphere {
-                body_changed |= Self::number(ui, c_name, &mut s.c, (10.0, 1000.0), 0, " mm", &tips["c"], 1000.0);
+                body_changed |= controls::Number::new(c_name, &mut s.c, (10.0, 1000.0))
+                    .digits(0)
+                    .suffix(" mm")
+                    .tip(&tips["c"])
+                    .scale(1000.0)
+                    .show(ui);
             }
         });
         rich::label(ui, &views::info(&self.live.body), true);
@@ -484,13 +460,22 @@ impl RigidBodyPage {
         ui.strong("Point mass");
         egui::Grid::new("point").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            body_changed |= Self::number(ui, "Mass:", &mut s.point, (0.0, 10.0), 2, " kg", &tips["point"], 1.0);
+            body_changed |= controls::Number::new("Mass:", &mut s.point, (0.0, 10.0))
+                .digits(2)
+                .suffix(" kg")
+                .tip(&tips["point"])
+                .show(ui);
             for (axis, v) in [
                 ("At x:", &mut s.point_x),
                 ("At y:", &mut s.point_y),
                 ("At z:", &mut s.point_z),
             ] {
-                body_changed |= Self::number(ui, axis, v, (-500.0, 500.0), 0, " mm", &tips["offset"], 1000.0);
+                body_changed |= controls::Number::new(axis, v, (-500.0, 500.0))
+                    .digits(0)
+                    .suffix(" mm")
+                    .tip(&tips["offset"])
+                    .scale(1000.0)
+                    .show(ui);
             }
         });
         ui.separator();
@@ -505,8 +490,16 @@ impl RigidBodyPage {
                 &SPIN_AXES,
                 &tips["spin_axis"],
             );
-            start_changed |= Self::number(ui, "Rate:", &mut s.rate, (0.0, 30.0), 2, " rad/s", &tips["rate"], 1.0);
-            start_changed |= Self::number(ui, "Nudge:", &mut s.nudge, (0.0, 90.0), 1, "°", &tips["nudge"], 1.0);
+            start_changed |= controls::Number::new("Rate:", &mut s.rate, (0.0, 30.0))
+                .digits(2)
+                .suffix(" rad/s")
+                .tip(&tips["rate"])
+                .show(ui);
+            start_changed |= controls::Number::new("Nudge:", &mut s.nudge, (0.0, 90.0))
+                .digits(1)
+                .suffix("°")
+                .tip(&tips["nudge"])
+                .show(ui);
         });
         ui.separator();
         ui.strong("Kick");
@@ -514,16 +507,11 @@ impl RigidBodyPage {
         egui::Grid::new("kick").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             Self::combo(ui, "kick axis", "About:", &mut s.kick_axis, &KICKS, &tips["kick_axis"]);
-            Self::number(
-                ui,
-                "Size:",
-                &mut s.kick_size,
-                (0.0005, 1.0),
-                4,
-                " N·m·s",
-                &tips["kick_size"],
-                1.0,
-            );
+            controls::Number::new("Size:", &mut s.kick_size, (0.0005, 1.0))
+                .digits(4)
+                .suffix(" N·m·s")
+                .tip(&tips["kick_size"])
+                .show(ui);
         });
         if rich::tip(ui.button("Kick"), &tips["kick"]).clicked() {
             kicked = true;
@@ -1047,36 +1035,21 @@ impl RigidBodyPage {
         let mut posed = false;
         egui::Grid::new("pose").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            posed |= Self::number(
-                ui,
-                "φ, about Z:",
-                &mut s.pose_phi,
-                (-180.0, 180.0),
-                1,
-                "°",
-                &pose_tip,
-                1.0,
-            );
-            posed |= Self::number(
-                ui,
-                "θ, then about x:",
-                &mut s.pose_theta,
-                (0.0, 180.0),
-                1,
-                "°",
-                &pose_tip,
-                1.0,
-            );
-            posed |= Self::number(
-                ui,
-                "ψ, then about z:",
-                &mut s.pose_psi,
-                (-180.0, 180.0),
-                1,
-                "°",
-                &pose_tip,
-                1.0,
-            );
+            posed |= controls::Number::new("φ, about Z:", &mut s.pose_phi, (-180.0, 180.0))
+                .digits(1)
+                .suffix("°")
+                .tip(&pose_tip)
+                .show(ui);
+            posed |= controls::Number::new("θ, then about x:", &mut s.pose_theta, (0.0, 180.0))
+                .digits(1)
+                .suffix("°")
+                .tip(&pose_tip)
+                .show(ui);
+            posed |= controls::Number::new("ψ, then about z:", &mut s.pose_psi, (-180.0, 180.0))
+                .digits(1)
+                .suffix("°")
+                .tip(&pose_tip)
+                .show(ui);
         });
         if posed {
             self.restart();

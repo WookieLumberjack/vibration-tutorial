@@ -44,10 +44,11 @@ use vib_models::rotor_builder_trials::{
     BuilderState, MATRICES, STARTS, Start, TAB_ASSEMBLY, TAB_CAMPBELL, TAB_RESPONSE,
 };
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number};
+use vib_models::text::{fmt, number};
 
 use crate::builder_drawn::{self as drawn, pieces};
 use crate::challenge::ChallengeBox;
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
@@ -1009,44 +1010,6 @@ impl BuilderPage {
 
     // ------------------------------------------------------------- the left: the boxes
 
-    #[allow(clippy::too_many_arguments)]
-    fn number_box(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = Self::grid_label(ui, label);
-        let speed = value.abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = rich::plain(label).trim_end_matches(':').to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
-    /// A box's label, rich text on one line (a grid's column fits it).
-    fn grid_label(ui: &mut egui::Ui, text: &str) -> egui::Response {
-        let v = ui.visuals();
-        let job = rich::job(text, v.text_color(), v.strong_text_color(), f32::INFINITY);
-        ui.add(egui::Label::new(job).extend())
-    }
-
     fn whole_box(ui: &mut egui::Ui, label: &str, value: &mut usize, range: (usize, usize), tip: &str) -> bool {
         let l = ui.label(label);
         let r = ui
@@ -1112,15 +1075,15 @@ impl BuilderPage {
         let tip = |k: &str| tips.get(k).cloned().unwrap_or_default();
         egui::Grid::new("section").num_columns(2).show(ui, |ui| {
             let mut v = s.length * 1000.0;
-            if Self::number_box(ui, "Length:", &mut v, (1.0, 10000.0), 1, " mm", &tip("length")) {
+            if controls::number(ui, "Length:", &mut v, (1.0, 10000.0), 1, " mm", &tip("length")) {
                 new.length = v / 1000.0;
             }
             let mut v = s.outer * 1000.0;
-            if Self::number_box(ui, "Diameter D:", &mut v, (1.0, 2000.0), 1, " mm", &tip("outer")) {
+            if controls::number(ui, "Diameter D:", &mut v, (1.0, 2000.0), 1, " mm", &tip("outer")) {
                 new.outer = v / 1000.0;
             }
             let mut v = s.inner * 1000.0;
-            if Self::number_box(ui, "Bore d:", &mut v, (0.0, 1999.0), 1, " mm", &tip("inner")) {
+            if controls::number(ui, "Bore d:", &mut v, (0.0, 1999.0), 1, " mm", &tip("inner")) {
                 new.inner = v / 1000.0;
             }
             let mut m = MATERIALS.iter().position(|m| m.name == s.material.name).unwrap_or(0);
@@ -1180,7 +1143,7 @@ impl BuilderPage {
         let tip = |k: &str| tips.get(k).cloned().unwrap_or_default();
         egui::Grid::new("disc").num_columns(2).show(ui, |ui| {
             let mut v = d.z;
-            if Self::number_box(ui, "At z:", &mut v, (0.0, top), 3, " m", &tip("z")) {
+            if controls::number(ui, "At z:", &mut v, (0.0, top), 3, " m", &tip("z")) {
                 new.z = v;
             }
             let mut l = names.iter().position(|n| *n == d.name).unwrap_or(0);
@@ -1188,31 +1151,31 @@ impl BuilderPage {
                 library = Some(l - 1);
             }
             let mut v = d.mass;
-            if Self::number_box(ui, "Mass m:", &mut v, (0.0, 1e5), 3, " kg", &tip("disc_mass")) {
+            if controls::number(ui, "Mass m:", &mut v, (0.0, 1e5), 3, " kg", &tip("disc_mass")) {
                 new.mass = v;
             }
             let mut v = d.ip;
-            if Self::number_box(ui, "Polar Ip:", &mut v, (0.0, 1e5), 5, " kg·m²", &tip("ip")) {
+            if controls::number(ui, "Polar Ip:", &mut v, (0.0, 1e5), 5, " kg·m²", &tip("ip")) {
                 new.ip = v;
             }
             let mut v = d.id;
-            if Self::number_box(ui, "Diametral Id:", &mut v, (0.0, 1e5), 5, " kg·m²", &tip("id")) {
+            if controls::number(ui, "Diametral Id:", &mut v, (0.0, 1e5), 5, " kg·m²", &tip("id")) {
                 new.id = v;
             }
             let mut v = d.diameter * 1000.0;
-            if Self::number_box(ui, "Diameter:", &mut v, (1.0, 5000.0), 1, " mm", &tip("diameter")) {
+            if controls::number(ui, "Diameter:", &mut v, (1.0, 5000.0), 1, " mm", &tip("diameter")) {
                 new.diameter = v / 1000.0;
             }
             let mut v = d.thickness * 1000.0;
-            if Self::number_box(ui, "Thickness:", &mut v, (1.0, 2000.0), 1, " mm", &tip("thickness")) {
+            if controls::number(ui, "Thickness:", &mut v, (1.0, 2000.0), 1, " mm", &tip("thickness")) {
                 new.thickness = v / 1000.0;
             }
             let mut v = d.unbalance * 1e6;
-            if Self::number_box(ui, "Unbalance:", &mut v, (0.0, 1e6), 1, " g·mm", &tip("unbalance")) {
+            if controls::number(ui, "Unbalance:", &mut v, (0.0, 1e6), 1, " g·mm", &tip("unbalance")) {
                 new.unbalance = v * 1e-6;
             }
             let mut v = d.unbalance_angle.to_degrees();
-            if Self::number_box(ui, "Heavy spot at:", &mut v, (-360.0, 360.0), 0, "°", &tip("heavy")) {
+            if controls::number(ui, "Heavy spot at:", &mut v, (-360.0, 360.0), 0, "°", &tip("heavy")) {
                 new.unbalance_angle = v.to_radians();
             }
         });
@@ -1253,7 +1216,7 @@ impl BuilderPage {
         let mut pedestal = on;
         egui::Grid::new("bearing").num_columns(2).show(ui, |ui| {
             let mut v = b.z;
-            if Self::number_box(ui, "At z:", &mut v, (0.0, top), 3, " m", &tip("z")) {
+            if controls::number(ui, "At z:", &mut v, (0.0, top), 3, " m", &tip("z")) {
                 new.z = v;
             }
             let mut k = BEARING_KINDS.iter().position(|k| *k == b.kind).unwrap_or(0);
@@ -1262,7 +1225,7 @@ impl BuilderPage {
             }
             let field = |ui: &mut egui::Ui, label: &str, value: f64, range, digits, unit: &str, key: &str| {
                 let mut v = value;
-                Self::number_box(ui, label, &mut v, range, digits, unit, &tip(key)).then_some(v)
+                controls::number(ui, label, &mut v, range, digits, unit, &tip(key)).then_some(v)
             };
             match b.kind {
                 BearingKind::Springs => {
@@ -1449,23 +1412,23 @@ impl BuilderPage {
         let tip = |k: &str| tips.get(k).cloned().unwrap_or_default();
         egui::Grid::new("seal").num_columns(2).show(ui, |ui| {
             let mut v = s.z;
-            if Self::number_box(ui, "At z:", &mut v, (0.0, top), 3, " m", &tip("z")) {
+            if controls::number(ui, "At z:", &mut v, (0.0, top), 3, " m", &tip("z")) {
                 new.z = v;
             }
             let mut v = s.k / 1e6;
-            if Self::number_box(ui, "Stiffness k:", &mut v, (0.0, 1e6), 3, " MN/m", &tip("seal_k")) {
+            if controls::number(ui, "Stiffness k:", &mut v, (0.0, 1e6), 3, " MN/m", &tip("seal_k")) {
                 new.k = v * 1e6;
             }
             let mut v = s.c / 1e3;
-            if Self::number_box(ui, "Damping c:", &mut v, (0.0, 1e6), 3, " kN·s/m", &tip("seal_c")) {
+            if controls::number(ui, "Damping c:", &mut v, (0.0, 1e6), 3, " kN·s/m", &tip("seal_c")) {
                 new.c = v * 1e3;
             }
             let mut v = s.swirl;
-            if Self::number_box(ui, "Swirl λ:", &mut v, (0.0, 1.0), 2, "", &tip("swirl")) {
+            if controls::number(ui, "Swirl λ:", &mut v, (0.0, 1.0), 2, "", &tip("swirl")) {
                 new.swirl = v;
             }
             let mut v = s.mass;
-            if Self::number_box(ui, "Added mass:", &mut v, (0.0, 1e4), 3, " kg", &tip("seal_mass")) {
+            if controls::number(ui, "Added mass:", &mut v, (0.0, 1e4), 3, " kg", &tip("seal_mass")) {
                 new.mass = v;
             }
         });
@@ -1501,7 +1464,7 @@ impl BuilderPage {
                 new.gravity = if g == 0 { GRAVITY } else { 0.0 };
             }
             let mut v = r.internal * 1e6;
-            if Self::number_box(
+            if controls::number(
                 ui,
                 "Internal damping τ<sub>i</sub>:",
                 &mut v,
@@ -1535,7 +1498,7 @@ impl BuilderPage {
         let nodes = self.state.rotor.nodes().len().max(1);
         let (mut speed, mut ramp, mut top, mut probe) = (false, false, false, false);
         egui::Grid::new("run").num_columns(2).show(ui, |ui| {
-            speed = Self::number_box(
+            speed = controls::number(
                 ui,
                 "Speed:",
                 &mut self.state.rpm,
@@ -1544,7 +1507,7 @@ impl BuilderPage {
                 " rpm",
                 &tip("rpm"),
             );
-            ramp = Self::number_box(
+            ramp = controls::number(
                 ui,
                 "Ramp:",
                 &mut self.state.ramp,
@@ -1553,7 +1516,7 @@ impl BuilderPage {
                 " rpm/s",
                 &tip("ramp"),
             );
-            top = Self::number_box(
+            top = controls::number(
                 ui,
                 "Sweep to:",
                 &mut self.state.top_rpm,

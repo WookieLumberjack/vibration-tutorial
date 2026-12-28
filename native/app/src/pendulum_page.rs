@@ -30,8 +30,9 @@ use vib_models::pendulum_views::{
 };
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt_with, number};
+use vib_models::text::{fmt_with, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
@@ -381,36 +382,6 @@ impl PendulumPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn controls(&mut self, ui: &mut egui::Ui) {
         ui.strong("Pendulum");
         let kind = self.state.kind;
@@ -435,15 +406,15 @@ impl PendulumPage {
             changed |= self.state.kind != before;
             ui.end_row();
             let s = &mut self.state;
-            changed |= Self::number(ui, "Mass m:", &mut s.mass, (0.01, 1e4), 3, " kg", &tips["mass"]);
+            changed |= controls::number(ui, "Mass m:", &mut s.mass, (0.01, 1e4), 3, " kg", &tips["mass"]);
             let length = if kind == Kind::Torsion {
                 "Radius r:"
             } else {
                 "Length L:"
             };
-            changed |= Self::number(ui, length, &mut s.length, (0.05, 20.0), 3, " m", &tips["length"]);
+            changed |= controls::number(ui, length, &mut s.length, (0.05, 20.0), 3, " m", &tips["length"]);
             if kind == Kind::Rod {
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Pivot from center:",
                     &mut s.pivot,
@@ -454,7 +425,7 @@ impl PendulumPage {
                 );
             }
             if matches!(kind, Kind::Torsion | Kind::Inverted) {
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Torsion spring:",
                     &mut s.spring,
@@ -465,7 +436,7 @@ impl PendulumPage {
                 );
             }
             if kind != Kind::Torsion {
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Gravity g:",
                     &mut s.gravity,
@@ -475,7 +446,7 @@ impl PendulumPage {
                     &tips["gravity"],
                 );
             }
-            changed |= Self::number(ui, "Damping ζ:", &mut s.zeta, (0.0, 2.0), 3, "", &tips["zeta"]);
+            changed |= controls::number(ui, "Damping ζ:", &mut s.zeta, (0.0, 2.0), 3, "", &tips["zeta"]);
         });
         if changed {
             self.handled();

@@ -35,9 +35,10 @@ use vib_models::quarter_car_views::{
     self as view, HalfView, PSD_BAND, PsdView, SPRING_FACTORS, SWING, Swept, TradeView,
 };
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
 use crate::car_drawn::{CarDid, CarPaint, CarView};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_columns;
 use crate::look::color;
@@ -390,39 +391,6 @@ impl QuarterCarPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.abs().max(0.1)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A combo box in a form's grid, labelled `label` and named `name`, over `items`: whether it changed.
     fn combo(ui: &mut egui::Ui, label: &str, name: &str, at: &mut usize, items: &[String], tip: &str) -> bool {
         let l = ui.label(label);
@@ -464,16 +432,13 @@ impl QuarterCarPage {
                 s.grade = CLASS_NAMES[at].into();
                 changed = Some("grade");
             }
-            if Self::number(
-                ui,
-                "Speed:",
-                "Speed",
-                &mut s.kmh,
-                (5.0, 200.0),
-                0,
-                " km/h",
-                &tips["kmh"],
-            ) {
+            if controls::Number::new("Speed:", &mut s.kmh, (5.0, 200.0))
+                .name("Speed")
+                .digits(0)
+                .suffix(" km/h")
+                .tip(&tips["kmh"])
+                .show(ui)
+            {
                 changed = Some("kmh");
             }
         });
@@ -499,7 +464,13 @@ impl QuarterCarPage {
                     "damper" => &mut s.damper,
                     _ => &mut s.tyre,
                 };
-                if Self::number(ui, label, name, value, range, digits, unit, &tips[key]) {
+                if controls::Number::new(label, value, range)
+                    .name(name)
+                    .digits(digits)
+                    .suffix(unit)
+                    .tip(&tips[key])
+                    .show(ui)
+                {
                     changed = Some(key);
                 }
             }
@@ -808,28 +779,21 @@ impl QuarterCarPage {
         let mut changed = None;
         ui.strong("The half car");
         egui::Grid::new("car half").num_columns(2).show(ui, |ui| {
-            if Self::number(
-                ui,
-                "Dynamic index:",
-                "Dynamic index",
-                &mut s.index,
-                (0.5, 2.0),
-                2,
-                "",
-                &t_index,
-            ) {
+            if controls::Number::new("Dynamic index:", &mut s.index, (0.5, 2.0))
+                .name("Dynamic index")
+                .digits(2)
+                .tip(&t_index)
+                .show(ui)
+            {
                 changed = Some("index");
             }
-            if Self::number(
-                ui,
-                "Rear spring:",
-                "Rear spring",
-                &mut s.rear,
-                (0.5, 2.0),
-                2,
-                " × front",
-                &t_rear,
-            ) {
+            if controls::Number::new("Rear spring:", &mut s.rear, (0.5, 2.0))
+                .name("Rear spring")
+                .digits(2)
+                .suffix(" × front")
+                .tip(&t_rear)
+                .show(ui)
+            {
                 changed = Some("rear");
             }
         });

@@ -34,13 +34,14 @@ use vib_models::grips::Grip;
 use vib_models::live_ring::{LiveRing, MAX_STEPS};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 use vib_models::variability::MonteCarlo;
 use vib_models::variability_trials::{
     self as trials, MAX_BLADES, SPEEDS, TAB_FORCED, TAB_MODES, TAB_SCATTER, VariabilityState,
 };
 use vib_models::variability_views::{self as view, COLORS, MAX_SWING, TRACE_S};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
@@ -411,39 +412,6 @@ impl VariabilityPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.abs().max(0.1)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A whole-number box from `low` to `most`, labelled `label` and named `name`: whether it changed.
     fn count(
         ui: &mut egui::Ui,
@@ -480,28 +448,24 @@ impl VariabilityPage {
             if Self::count(ui, "Blades:", "Blades", &mut s.blades, (2, MAX_BLADES), &t_blades) {
                 changed = Some("blades");
             }
-            if Self::number(
-                ui,
-                "Coupling:",
-                "Coupling",
-                &mut s.coupling,
-                (0.05, 100.0),
-                2,
-                " %",
-                &t_coupling,
-            ) {
+            if controls::Number::new("Coupling:", &mut s.coupling, (0.05, 100.0))
+                .name("Coupling")
+                .digits(2)
+                .suffix(" %")
+                .tip(&t_coupling)
+                .floor(0.1)
+                .show(ui)
+            {
                 changed = Some("coupling");
             }
-            if Self::number(
-                ui,
-                "Mistuning:",
-                "Mistuning",
-                &mut s.mistuning,
-                (0.0, 20.0),
-                2,
-                " %",
-                &t_mistuning,
-            ) {
+            if controls::Number::new("Mistuning:", &mut s.mistuning, (0.0, 20.0))
+                .name("Mistuning")
+                .digits(2)
+                .suffix(" %")
+                .tip(&t_mistuning)
+                .floor(0.1)
+                .show(ui)
+            {
                 changed = Some("mistuning");
             }
         });
@@ -527,7 +491,14 @@ impl VariabilityPage {
         ui.strong("The drive");
         egui::Grid::new("variability drive").num_columns(2).show(ui, |ui| {
             let mut hz = s.hz.unwrap_or(0.0);
-            if Self::number(ui, "Frequency:", "Frequency", &mut hz, (0.1, 100.0), 3, " Hz", &t_hz) {
+            if controls::Number::new("Frequency:", &mut hz, (0.1, 100.0))
+                .name("Frequency")
+                .digits(3)
+                .suffix(" Hz")
+                .tip(&t_hz)
+                .floor(0.1)
+                .show(ui)
+            {
                 s.hz = Some(hz);
                 changed = Some("hz");
             }
@@ -547,16 +518,14 @@ impl VariabilityPage {
                 s.blade = blade - 1;
             }
             let mut k = self.blade_change();
-            if Self::number(
-                ui,
-                "Its stiffness:",
-                "Its stiffness",
-                &mut k,
-                (-50.0, 100.0),
-                2,
-                " %",
-                &t_blade_k,
-            ) {
+            if controls::Number::new("Its stiffness:", &mut k, (-50.0, 100.0))
+                .name("Its stiffness")
+                .digits(2)
+                .suffix(" %")
+                .tip(&t_blade_k)
+                .floor(0.1)
+                .show(ui)
+            {
                 blade_k = Some(k);
             }
         });
@@ -828,36 +797,27 @@ impl VariabilityPage {
         ui.strong("Scatter (CoV)");
         let mut changed = false;
         egui::Grid::new("variability scatter").num_columns(2).show(ui, |ui| {
-            changed |= Self::number(
-                ui,
-                "Masses:",
-                "Scatter in the masses",
-                &mut s.mass,
-                (0.0, 30.0),
-                1,
-                " %",
-                &t_cov,
-            );
-            changed |= Self::number(
-                ui,
-                "Springs:",
-                "Scatter in the springs",
-                &mut s.stiffness,
-                (0.0, 30.0),
-                1,
-                " %",
-                &t_cov,
-            );
-            changed |= Self::number(
-                ui,
-                "Dampers:",
-                "Scatter in the dampers",
-                &mut s.damping,
-                (0.0, 100.0),
-                1,
-                " %",
-                &t_cov,
-            );
+            changed |= controls::Number::new("Masses:", &mut s.mass, (0.0, 30.0))
+                .name("Scatter in the masses")
+                .digits(1)
+                .suffix(" %")
+                .tip(&t_cov)
+                .floor(0.1)
+                .show(ui);
+            changed |= controls::Number::new("Springs:", &mut s.stiffness, (0.0, 30.0))
+                .name("Scatter in the springs")
+                .digits(1)
+                .suffix(" %")
+                .tip(&t_cov)
+                .floor(0.1)
+                .show(ui);
+            changed |= controls::Number::new("Dampers:", &mut s.damping, (0.0, 100.0))
+                .name("Scatter in the dampers")
+                .digits(1)
+                .suffix(" %")
+                .tip(&t_cov)
+                .floor(0.1)
+                .show(ui);
             changed |= Self::count(ui, "Chains drawn:", "Chains drawn", &mut s.count, (20, 2000), &t_count);
         });
         if let Some(system) = next_chain {
