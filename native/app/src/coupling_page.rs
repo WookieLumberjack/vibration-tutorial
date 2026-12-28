@@ -1603,6 +1603,8 @@ impl Default for CouplingPage {
 }
 
 impl Page for CouplingPage {
+    crate::page_methods!(trials, tab_names, defaults);
+
     fn chain(&self) -> Option<&ChainSystem> {
         Some(&self.system)
     }
@@ -1611,38 +1613,11 @@ impl Page for CouplingPage {
         self.set_system(system.clone());
     }
 
-    fn has_defaults(&self) -> bool {
-        true
-    }
-
     fn defaults(&mut self) {
         let tab = self.shown.tab;
         self.apply_trial(&CouplingTrial::default());
         self.shown.tab = tab;
         self.trial_box.unpick();
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
-    fn trial_names(&self) -> Vec<String> {
-        self.trials.iter().map(|t| t.name.clone()).collect()
-    }
-
-    fn load_trial(&mut self, i: usize) {
-        let t = self.trials[i].clone();
-        self.apply_trial(&t);
-        self.trial_box.show_note(i);
-    }
-
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
     }
 
     fn set_tab(&mut self, i: usize) {

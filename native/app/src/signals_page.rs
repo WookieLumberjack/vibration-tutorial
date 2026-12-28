@@ -883,28 +883,12 @@ impl Default for SignalsPage {
 }
 
 impl Page for SignalsPage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(
+        trial_box, step_trial, tabs, practice, defaults, motion, reset, started, step, speed
+    );
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
-    }
-
-    fn reset(&mut self) {
-        self.reset_run();
-    }
-
-    fn started(&self) -> bool {
-        self.live.t > 0.0
-    }
-
-    fn has_defaults(&self) -> bool {
-        true
     }
 
     fn defaults(&mut self) {
@@ -918,10 +902,6 @@ impl Page for SignalsPage {
         "Nothing to pluck: click the mass to strike it. Space starts the signal.".into()
     }
 
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
-    }
-
     fn trial_names(&self) -> Vec<String> {
         self.names.clone()
     }
@@ -932,23 +912,6 @@ impl Page for SignalsPage {
         self.trial_box.show_note(i);
     }
 
-    fn step_trial(&mut self, by: i32) {
-        let run = self.trial_box.step(by);
-        self.act(run.into_iter().collect());
-    }
-
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
-    }
-
-    fn set_tab(&mut self, i: usize) {
-        self.state.tab = i.min(TABS.len() - 1);
-    }
-
-    fn practice_state(&self) -> Option<&dyn std::any::Any> {
-        Some(&self.state)
-    }
-
     fn load_setup(&mut self, setup: &dyn std::any::Any) {
         let t = setup
             .downcast_ref::<SignalsState>()
@@ -956,20 +919,8 @@ impl Page for SignalsPage {
         self.apply_trial(t);
     }
 
-    fn step(&mut self, seconds: f64) {
-        self.run_for(seconds);
-    }
-
     fn sim_clock(&self) -> Option<(f64, f64)> {
         Some((self.live.t, SPEEDS[self.speed]))
-    }
-
-    fn set_speed(&mut self, speed: f64) -> bool {
-        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
-            return false;
-        };
-        self.speed = i;
-        true
     }
 
     fn frame(&mut self, dt: f64) {

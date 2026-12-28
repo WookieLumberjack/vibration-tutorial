@@ -2414,13 +2414,9 @@ impl Default for FramePage {
 }
 
 impl Page for FramePage {
-    fn has_motion(&self) -> bool {
-        true
-    }
-
-    fn running(&self) -> bool {
-        self.running
-    }
+    crate::page_methods!(
+        trial_box, tabs, practice, defaults, motion, scrub, started, step, speed, pluck
+    );
 
     fn set_running(&mut self, on: bool) {
         self.running = on;
@@ -2435,14 +2431,6 @@ impl Page for FramePage {
         self.budget.forget();
     }
 
-    fn started(&self) -> bool {
-        self.live.t > 0.0
-    }
-
-    fn has_defaults(&self) -> bool {
-        true
-    }
-
     fn defaults(&mut self) {
         let first = FrameState {
             tab: self.state.tab,
@@ -2451,10 +2439,6 @@ impl Page for FramePage {
         self.apply_trial(&first, true);
         self.running = false;
         self.trial_box.unpick();
-    }
-
-    fn can_pluck(&self) -> bool {
-        true
     }
 
     /// The picked node (the last if none is) pulled 0.05 m in the drawing, up.
@@ -2470,14 +2454,6 @@ impl Page for FramePage {
 
     fn pluck_release(&mut self) {
         self.released();
-    }
-
-    fn scrub(&self) -> Option<f64> {
-        self.scrub
-    }
-
-    fn trial_box(&mut self) -> Option<&mut crate::trials::TrialBox> {
-        Some(&mut self.trial_box)
     }
 
     fn trial_names(&self) -> Vec<String> {
@@ -2497,18 +2473,6 @@ impl Page for FramePage {
         }
     }
 
-    fn tab_names(&self) -> Vec<String> {
-        TABS.iter().map(|t| t.to_string()).collect()
-    }
-
-    fn set_tab(&mut self, i: usize) {
-        self.state.tab = i.min(TABS.len() - 1);
-    }
-
-    fn practice_state(&self) -> Option<&dyn std::any::Any> {
-        Some(&self.state)
-    }
-
     fn load_setup(&mut self, setup: &dyn std::any::Any) {
         let t = setup
             .downcast_ref::<FrameState>()
@@ -2516,20 +2480,8 @@ impl Page for FramePage {
         self.apply_trial(t, true);
     }
 
-    fn step(&mut self, seconds: f64) {
-        self.run_for(seconds);
-    }
-
     fn sim_clock(&self) -> Option<(f64, f64)> {
         Some((self.run_time, SPEEDS[self.speed]))
-    }
-
-    fn set_speed(&mut self, speed: f64) -> bool {
-        let Some(i) = crate::timing::speed_index(&SPEEDS, speed) else {
-            return false;
-        };
-        self.speed = i;
-        true
     }
 
     fn frame(&mut self, dt: f64) {
